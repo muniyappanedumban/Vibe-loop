@@ -54,7 +54,7 @@ async function uploadOnce(f: UploadFile, st: UploadState, onState: (s: UploadSta
         const j = await r.json().catch(() => ({})); const ra = parseInt(r.headers.get('retry-after') ?? '', 10);
         return { status: r.status, received: j.received as number | undefined, detail: typeof j.detail === 'string' ? j.detail : undefined, retryAfter: isFinite(ra) ? ra : undefined };
         }, () => new UploadError(408, 'The network is too slow right now — trying again'));
-        return putOnce(send, () => refreshAccess(sent));
+        return putOnce(send, () => refreshAccess(sent), () => new UploadError(0, 'Your sign-in could not be renewed right now — upload will resume automatically'));
       },
       complete: id => (mine(), call<any>('POST', `/uploads/${id}/complete`, undefined, COMPLETE_MS)),
     }, st, onState, { chunk: CHUNK, max: MAX_UPLOAD, onProgress });

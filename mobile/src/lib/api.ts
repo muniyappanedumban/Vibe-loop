@@ -32,7 +32,8 @@ export const useSession = create<Session>()(persist(set => ({
     let out = cur; moveTo(p?.activeId ?? cur.activeId, () => { out = { ...cur, ...(p ?? {}), ...(__DEV__ ? {} : { apiUrl: DEFAULT_URL }) }; }); return out; } }));
 
 export const online = () => useSession.getState().mode === 'online' && !!useSession.getState().token;
-/** Everything that reads or writes one account's sign-in and then acts on it runs alone for that account: nothing slips between a check and a delete. Not reentrant. */
+/** Everything that reads or writes one account's sign-in and then acts on it runs alone for that account: nothing slips between a check and a delete. Not reentrant: nothing run
+ *  inside may WAIT for another of these for the same account (leavers and the purge are not awaited, and must not be). */
 const locks = new Map<string, Promise<unknown>>();
 function alone<T>(id: string, fn: () => Promise<T>): Promise<T> {
   const p = (locks.get(id) ?? Promise.resolve()).then(fn, fn); const end = p.catch(() => {}); locks.set(id, end);
@@ -56,7 +57,7 @@ let purgeOutbox: ((account: string) => void) | undefined;
 export const registerOutboxPurge = (fn: (account: string) => void) => { purgeOutbox = fn; };
 export async function forgetAccount(id: string) { return alone(id, () => forget(id)); }
 async function forget(id: string) {
-  await secure.set(id, null); await secure.set('rt.' + id, null); purgeOutbox?.(id); const s = useSession.getState(); const rest = s.accounts.filter(a => a.id !== id);
+  await secure.set('rt.' + id, null); await secure.set(id, null); purgeOutbox?.(id); const s = useSession.getState(); const rest = s.accounts.filter(a => a.id !== id);
   const out = () => useSession.setState({ accounts: rest, ...(s.activeId === id ? { activeId: null, token: null, mode: 'none' as const } : {}) });
   s.activeId === id ? moveTo(null, out) : out();
 }
@@ -81,7 +82,8 @@ export const useGate = create<{ kind: null | 'update' | 'maintenance' | 'suspend
 /** EM-20-006 token rotation (dendo-01): on a 401, exchange the stored refresh token once (POST /auth/refresh) for a new
  *  access + refresh pair and retry. Concurrent 401s share one refresh (each refresh token works only once; replaying an
  *  old one ends the session on the server). A failed refresh signs the account out. Servers without /auth/refresh → no-op. */
-type Renewal = { token: string } | 'refused' | 'later' | 'none';
+/** found: not a new token, one that was already here. If it is refused too, that says nothing about the sign-in: later, the next request renews. */
+export type Renewal = { token: string; found?: boolean } | 'refused' | 'later' | 'none';
 const refreshing = new Map<string, Promise<Renewal>>();   // one per account, until it ends by itself: a refresh token works once
 /** The account changed while the request was on its way: its answer belongs to nobody on screen. status 0, so nothing treats it as the server's no. */
 export const ACCOUNT_CHANGED = 'account_changed', RENEW_LATER = 'renew_later';
@@ -105,9 +107,9 @@ async function renew(): Promise<Renewal> {
       // Also when that answer is a no: it is about the old one, and must not delete the new one and what it hasn't sent.
       const now = await secure.get(activeId);
       if ((await secure.get('rt.' + activeId)) !== rt || now !== had) {
-        if (!now) return 'later';
+        if (!now || now === had) return 'later';   // the token that has just been refused: the next try renews with the code that is here now
         if (useSession.getState().activeId === activeId) useSession.setState({ token: now });
-        return { token: now };
+        return { token: now, found: true };
       }
       if (got === 'refused') { await forget(activeId); return got; }
       // The new refresh token is stored BEFORE anything of the new pair is used: using it tells the server the old one is done. If it can't be
@@ -122,8 +124,14 @@ async function renew(): Promise<Renewal> {
   refreshing.set(activeId, p);
   try { return await p; } finally { if (refreshing.get(activeId) === p) refreshing.delete(activeId); }
 }
+/** How long anyone waits for a renewal. The phone's secure storage can hang; the renewal itself is never stopped or started twice, they just stop waiting. */
+export const RENEW_WAIT = { ms: 30_000 };
+async function renewal(): Promise<Renewal> {
+  let t: any; const late = new Promise<Renewal>(r => { t = setTimeout(() => r('later'), RENEW_WAIT.ms); });
+  try { return await Promise.race([renew(), late]); } finally { clearTimeout(t); }
+}
 /** `sent`: the token that was refused. A newer one that is already here is used first. */
-export async function refreshAccess(sent?: string | null): Promise<string | null> { const t = useSession.getState().token; if (sent && t && t !== sent) return t; const r = await renew(); return typeof r === 'string' ? null : r.token; }
+export async function refreshAccess(sent?: string | null): Promise<Renewal> { const t = useSession.getState().token; return sent && t && t !== sent ? { token: t, found: true } : renewal(); }
 
 export async function call<T = any>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried: false | 'renewed' | 'newer' = false): Promise<T> {
   const { apiUrl, token } = useSession.getState(); const mine = scope(); const gone = () => !!token && !same(mine);   // a sign-in (no token yet) is what changes the account
@@ -144,10 +152,10 @@ export async function call<T = any>(method: string, path: string, body?: any, ti
     if (ours && retried === 'newer') throw later();   // that one is over too: the next request renews it
     if (ours && !retried && !path.startsWith('/auth/')) {
       const newer = useSession.getState().token; if (newer && newer !== token) return call<T>(method, path, body, timeoutMs, stepUp, 'newer');   // renewed while this was on its way
-      const was = useSession.getState().activeId; const got = await renew();
+      const was = useSession.getState().activeId; const got = await renewal();
       if (got === 'refused' && !useSession.getState().activeId && was) { useGate.setState({ kind: 'session', message: SIGNED_OUT }); throw new ApiError(401, SIGNED_OUT); }   // nobody else took over meanwhile
       if (gone()) throw changed();
-      if (typeof got !== 'string') return call<T>(method, path, body, timeoutMs, stepUp, 'renewed');
+      if (typeof got !== 'string') return call<T>(method, path, body, timeoutMs, stepUp, got.found ? 'newer' : 'renewed');
       if (got === 'later') throw later();
     }
     // EM-17-140 session expired: a signed-in call answered 401 (not a step-up, not the sign-in endpoints themselves) and it can't be renewed

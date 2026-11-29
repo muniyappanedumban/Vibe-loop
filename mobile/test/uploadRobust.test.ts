@@ -7,10 +7,14 @@ import { uploadLoop, UploadError } from '../src/lib/uploadLoop.ts';
 const B = (s: string | number[]) => Uint8Array.from(typeof s === 'string' ? [...s].map(c => c.charCodeAt(0)) : s);
 const JPG = B([0xff, 0xd8, 0xff, 0xe0]), FT = (b: string) => B('\0\0\0\x18ftyp' + b);
 test('a 401 in mid-upload renews the session once and sends the same chunk again', async () => {
-  let n = 0, renewed = 0; const r = await putOnce(async () => ({ status: ++n === 1 ? 401 : 200 }), async () => { renewed++; return 'tok'; });
+  const L = () => new Error('later'); let k = 0;
+  await assert.rejects(putOnce(async () => ({ status: (k++, 401) }), async () => 'later', L), /later/); assert.equal(k, 1);
+  k = 0; await assert.rejects(putOnce(async () => ({ status: (k++, 401) }), async () => ({ found: true }), L), /later/); assert.equal(k, 2);
+  k = 0; assert.equal((await putOnce(async () => ({ status: ++k === 1 ? 401 : 200 }), async () => ({ found: true }), L)).status, 200);
+  let n = 0, renewed = 0; const r = await putOnce(async () => ({ status: ++n === 1 ? 401 : 200 }), async () => { renewed++; return { token: 'tok' }; }, L);
   assert.deepEqual([r.status, n, renewed], [200, 2, 1]);
-  n = 0; const bad = await putOnce(async () => ({ status: (n++, 401) }), async () => 'tok'); assert.deepEqual([bad.status, n], [401, 2]);   // once only
-  n = 0; await putOnce(async () => ({ status: (n++, 401) }), async () => null); assert.equal(n, 1);                                         // signed out: no resend
+  n = 0; const bad = await putOnce(async () => ({ status: (n++, 401) }), async () => ({ token: 'tok' }), L); assert.deepEqual([bad.status, n], [401, 2]);   // once only
+  n = 0; await putOnce(async () => ({ status: (n++, 401) }), async () => 'refused', L); assert.equal(n, 1);                                         // signed out: no resend
 });
 test('a request that never answers still ends', async () => {
   await assert.rejects(within(20, () => new Promise(() => {}), () => new UploadError(408, 'slow')), /slow/);

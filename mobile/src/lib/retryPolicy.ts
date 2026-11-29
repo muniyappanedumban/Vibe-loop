@@ -14,8 +14,10 @@ export async function within<T>(ms: number, fn: (signal: AbortSignal) => Promise
   const p = fn(ctl.signal); p.catch(() => {});
   try { return await Promise.race([p, late]); } finally { clearTimeout(timer); }
 }
-/** One PUT: on 401 the session is renewed once and the same chunk sent again. */
-export async function putOnce<R extends { status: number }>(put: () => Promise<R>, renew: () => Promise<unknown>): Promise<R> {
+/** One PUT: on 401 the session is renewed once and the same chunk sent again. `later`: it can't be renewed now, or the token that was found here is
+ *  refused too. Neither is a sign-out, so it isn't a 401: the upload goes on by itself. */
+export async function putOnce<R extends { status: number }>(put: () => Promise<R>, renew: () => Promise<{ found?: boolean } | string | null>, later: () => Error): Promise<R> {
   const r = await put(); if (r.status !== 401) return r;
-  return (await renew()) ? put() : r;
+  const got = await renew(); if (got === 'later') throw later(); if (!got || typeof got === 'string') return r;
+  const again = await put(); if (again.status === 401 && got.found) throw later(); return again;
 }
