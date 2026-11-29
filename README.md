@@ -37,11 +37,12 @@ Never use the seed in a shared or production environment.
 ## Tests
 
 ```bash
-cd backend && .venv/bin/python -m pytest -q          # needs a local Postgres; uses DATABASE_URL (default vibeloop_test)
+cd backend && DATABASE_URL=postgresql+psycopg://<user>@127.0.0.1:<port>/vibeloop_test .venv/bin/python -m pytest -q
 ```
 
-Each test resets its database. If several people or tools run tests on one machine at the same time, give each one
-its own database, e.g. `DATABASE_URL=postgresql+psycopg://localhost/vibeloop_test_<name>`.
+Each test **drops and recreates every table** of its database. Always set `DATABASE_URL` to a throwaway local Postgres on its own port:
+without it the tests use `localhost/vibeloop_test` on the machine's own server. If several people or tools run tests on one machine at the same time, give each one
+its own database, e.g. `DATABASE_URL=postgresql+psycopg://<user>@127.0.0.1:<port>/vibeloop_test_<name>`.
 
 Load smoke tests: [`scripts/loadtest/`](scripts/loadtest/) (`smoke.py` needs no extra install; `k6-smoke.js` for k6).
 Mobile screen crawler and E2E scripts: [`scripts/`](scripts/) (results in `crawl-report.json`).
