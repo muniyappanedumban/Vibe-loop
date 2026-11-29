@@ -53,6 +53,7 @@ SETTINGS = [
     _s("addons.hush.safeArrival", "hush", "Add-on: Safe Arrival (check-in timer that alerts friends)", "bool", True, True),
     _s("addons.hush.safeArrivalMaxHours", "hush", "Safe Arrival: longest timer (hours)", "int", 12, True, min=1, max=72),
     _s("limits.maxGroupSize", "hush", "Max group size", "int", 50, True, min=2, max=1024),
+    _s("limits.groupNotifyWindowMin", "hush", "Group messages: at most one push per person every (minutes)", "int", 10, True, min=1, max=1440),
     _s("limits.fileMaxMB", "hush", "Max chat file size (MB)", "int", 100, True, min=1, max=1024),
     _s("limits.voiceNoteMaxSec", "hush", "Voice note max length (s)", "int", 300, True, min=5, max=300),
     _s("limits.chatVideoMaxSec", "hush", "Chat video / video note max length (s)", "int", 60, True, min=5, max=600),

@@ -1163,10 +1163,10 @@ const FEATURE_KEYS = ['dswitch', 'swipeWorlds', 'chatBubble', 'post2chat', 'draf
   'chatCopy', 'quickPolish', 'phrasebook', 'smartChips', 'slashCommands', 'mysteryDrop', 'togetherTimer', 'placeDrop', 'partyChat', 'readAloud', 'chatExport', 'hopBack', 'hopShare', 'outbox', 'fileDrop', 'lenses', 'autoEdit', 'miniVote', 'pin3', 'saveStack', 'loveTrail', 'moodDrop', 'emojiSuggest',
   'realtime', 'readReceipts', 'typing', 'voiceNotes', 'calls', 'push', 'e2ee', 'snaps', 'storyViewers', 'followRequests', 'liveCamera', 'demoMode', 'chatMedia', 'moodMedia', 'hushSettings',
   'feedDial', 'moodRing', 'echoes', 'hiddenVault', 'showNotReady', 'blinkChains', 'canvasPosts', 'watchParty', 'personas', 'videoRender', 'callsV2', 'darkroom', 'autoCaptions', 'rtlLayout',
-  'searchV2', 'highlights', 'blinkStickers', 'wellbeing', 'copyrightFlow', 'commentsV2', 'notInterested', 'watchEvents', 'drafts', 'audioPosts', 'sounds', 'gifLibrary', 'moodCircle', 'richReplies', 'hoodWatch', 'places', 'orbit', 'shoppingTags', 'broadcastChannels'];
+  'searchV2', 'highlights', 'blinkStickers', 'wellbeing', 'copyrightFlow', 'commentsV2', 'notInterested', 'watchEvents', 'drafts', 'audioPosts', 'sounds', 'gifLibrary', 'moodCircle', 'richReplies', 'hoodWatch', 'places', 'orbit', 'shoppingTags', 'broadcastChannels', 'groupMessagePush'];
 const FEATURE_DESC: Record<string, string> = {
   rtlLayout: 'Right-to-left layout for Urdu, Kashmiri and Sindhi (opt-in until every screen is checked mirrored)',
-  moodCircle: 'Hush · Mood Circle (choose who sees a Mood, hide from, mute, report)', richReplies: 'Glow · Photo + VibeMoji comments', hoodWatch: 'Hush · Hood Watch (rules, join approvals, mod deletes, ban list)',
+  groupMessagePush: 'Hush · Group message notifications (one text-free push per window)', moodCircle: 'Hush · Mood Circle (choose who sees a Mood, hide from, mute, report)', richReplies: 'Glow · Photo + VibeMoji comments', hoodWatch: 'Hush · Hood Watch (rules, join approvals, mod deletes, ban list)',
   shoppingTags: 'Glow · Shopping tags on Drops (tag your Stash products; needs Stash on)', broadcastChannels: 'Hush · Broadcast channels (one-to-many updates, no ads)',
   searchV2: 'Search v2 (typo-tolerant people, suggestions, history)', highlights: 'Blink archive + Highlights', gifLibrary: 'GIFs from uploads (shared pack reviewed first)', blinkStickers: 'Blink stickers (quiz/slider/question/countdown/link)', wellbeing: 'Wellbeing (daily limit, breaks, bedtime, quiet mode)', copyrightFlow: 'Copyright reports + counter-notices', commentsV2: 'Comment edit + pin', notInterested: 'Not interested (feed)', watchEvents: 'View + watch-time tracking', drafts: 'Draft sync', audioPosts: 'Audio posts', sounds: 'Sound library', places: 'Places: location search, map previews, Nearby', orbit: 'Orbit Map: friend location sharing (off until privacy sign-off)',
   feedDial: 'Glow · Feed Dial (users tune For You: Friends↔Discover, Calm↔Hype)', moodRing: 'Mood Ring (live Mood colours avatar rings)', echoes: 'Glow · Echo (10-second voice reactions on Drops)',
@@ -1192,7 +1192,7 @@ const CFG_DEFAULTS: J = {
   modules: { social: true, chat: true },
   nav: { social: navDef([['Home', 'Home', 'home'], ['Explore', 'Explore', 'compass'], ['Create', 'Create', 'plus'], ['Motion', 'Motion', 'play'], ['Profile', 'Profile', 'user']]),
     chat: navDef([['Chats', 'Chats', 'message'], ['Friends', 'Friends', 'users'], ['Vibes', 'Vibes', 'sparkle'], ['Towns', 'Towns', 'town'], ['ChatMe', 'Me', 'user']]) },
-  screens: {}, features: Object.fromEntries(FEATURE_KEYS.map(k => [k, true])),
+  screens: {}, features: { ...Object.fromEntries(FEATURE_KEYS.map(k => [k, true])), groupMessagePush: false },
   limits: { maxAccounts: 5, maxGroupSize: 50, statusHours: 24, editWindowMin: 15, undoWindowMin: 60 }, fees: { platformFee: 0.08 }, languages: { strings: {} }, moduleNames: { social: 'Glow', chat: 'Hush' },
 };
 type ThemeMod = Record<string, string>;

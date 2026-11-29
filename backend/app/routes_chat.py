@@ -207,7 +207,10 @@ def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = N
     rr = feature(db, u, "readReceipts")
     newly = {}
     if rr: newly = mark_delivered_ids(db, u, msgs)
-    if before is None: set_state(c, u.id, lastRead=now)
+    if before is None:
+        set_state(c, u.id, lastRead=now)
+        from . import group_notices
+        group_notices.opened(db, c, u, next((m for m in reversed(msgs) if m.at <= now), None))
     db.commit()
     for s_, mid in newly.items(): publish([s_], {"type": "receipt", "convId": c.id, "messageId": mid, "userId": u.id, "kind": "delivered", "at": now})
     st = statuses(db, msgs, u, c) if rr else {}
@@ -267,6 +270,9 @@ def add_message(db: Session, c: M.Conv, u: M.User, kind: str, text: str, **kw) -
                 body = {"viewonce": "View-once message", "snap": "Sent you a snap", "voice": "Voice note"}.get(kind) or ("Sent a file" if kind == "file" and not text else (text or "New message")[:80])
                 if kw.get("enc"): body = "New message"  # E2EE: never put content in notices / pushes
                 chat_notice(db, t, "message", f"New message from {u.name}", body, "ChatThread", {"id": c.id})
+    if c.group and not kw.get("send_at"):
+        from . import group_notices
+        group_notices.track(db, m)
     if c.group and not kw.get("send_at") and "@" in (text or "") and not kw.get("enc"):
         import re as _re
         handles = {"@" + h.lower() for h in _re.findall(r"@([a-z0-9._]{3,20})", text.lower())}

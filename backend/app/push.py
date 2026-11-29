@@ -69,7 +69,8 @@ def queue(uid: str, kind: str, title: str, body: str, data: dict | None = None, 
 def _send_notice(uid: str, n: dict):
     _send(uid, n["kind"], n["title"], n.get("body") or "", {"route": n.get("route"), "params": n.get("params"), "kind": n["kind"], "noticeId": n.get("id")}, False, n.get("module"))
 
-def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False, module: str | None = None, _retrying: bool = False):
+def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False, module: str | None = None, _retrying: bool = False, lean: bool = False):
+    """lean (group summaries): no DB connection held during the HTTP call, no retry queue, no receipt wait on the shared pool."""
     db = SessionLocal()
     try:
         toks = db.scalars(select(M.PushToken).where(M.PushToken.user_id == uid)).all()
@@ -109,6 +110,7 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             data = {**data, **({"vibration": vib} if vib != "default" else {}), **({"sound": snd} if snd not in ("default", "none") else {})}  # app plays its bundled tone
             msgs = [{"to": t.token, "title": title[:100], "body": body[:180], "data": data, "sound": None if snd == "none" else "default", "channelId": cat,
                      "priority": "high" if cat in ("messages", "calls") else "default"} for t in expo]
+            if lean: db.flush(); db.expunge_all(); db.commit()   # gives the connection back; objects keep their loaded values
             try:
                 r = httpx.post(EXPO_URL, json=msgs, headers=hdr, timeout=10)
                 tickets = (r.json() or {}).get("data") if r.status_code == 200 else None
@@ -120,12 +122,12 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
                 errc = "" if ok else str((tk.get("details") or {}).get("error") or tk.get("message") or "error")[:300]
                 row = M.PushSend(user_id=uid, kind=kind, provider="expo", status="sent" if ok else "failed", error=errc); db.add(row)
                 if errc == "DeviceNotRegistered": db.execute(delete(M.PushToken).where(M.PushToken.token == t.token))
-                elif not ok and not _retrying:   # EM-21-031: temporary failure -> dead-letter queue, retried with backoff
+                elif not ok and not _retrying and not lean:   # EM-21-031: temporary failure -> dead-letter queue, retried with backoff
                     from .deadletter import dead_letter
                     dead_letter(db, "push", f"{uid}:{kind}", {"uid": uid, "kind": kind, "title": title, "body": body, "data": data, "module": module}, errc)
                 if ok and tk.get("id"): pending.append((row, tk["id"], t.token))
             db.flush()
-            if pending and not SYNC: POOL.submit(_receipts, [(r.id, tid, tok) for r, tid, tok in pending], hdr)   # tests call _receipts directly
+            if pending and not SYNC and not lean: POOL.submit(_receipts, [(r.id, tid, tok) for r, tid, tok in pending], hdr)   # tests call _receipts directly
         db.commit()
     except Exception as e:
         log.warning("push send failed (%s)", type(e).__name__); db.rollback()
