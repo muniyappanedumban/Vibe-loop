@@ -4,6 +4,7 @@ Installed by conftest before the app is imported. VIBELOOP_TESTS_OUTSIDE=1 switc
 Not seen: other programs (ffmpeg, curl, a Python we start), C libraries with their own sockets (libpq: tests/db_guard.py allows only a local
 database), and code that uses _socket directly. A call from a thread is put down to the test running at that moment."""
 import errno, ipaddress, os, socket, urllib.request
+import pytest
 
 OFF = "VIBELOOP_TESTS_OUTSIDE"
 hits: list[tuple[str, str]] = []   # (test, host)
@@ -67,3 +68,19 @@ def require_none():
     """Raised as a plain AssertionError so that it is a failed test, not a skipped one."""
     why = new()
     if why: raise AssertionError(why)
+
+
+# ---- pytest's hooks, taken over by conftest (and by test_net_guard's own small runs) ----
+@pytest.hookimpl(trylast=True)
+def pytest_runtest_teardown(item): require_none()   # after the fixtures: also what a swallowed error hid, beside the test's own failure
+def pytest_collection_finish(session): require_none()   # while importing
+@pytest.hookimpl(trylast=True)
+def pytest_sessionfinish(session):   # a thread that outlived the last test
+    why = new()
+    if not why: return
+    if hasattr(session.config, "workeroutput"): session.config.workeroutput["outside_network"] = why
+    else: session.exitstatus = 1; print("\n" + why)
+@pytest.hookimpl(optionalhook=True)
+def pytest_testnodedown(node, error):   # xdist: what a worker said at its end
+    why = getattr(node, "workeroutput", {}).get("outside_network")
+    if why: hits.append(("(after the last test of a worker)", why))

@@ -5,19 +5,7 @@ if _refused := _guard(os.environ): pytest.exit(_refused, returncode=4)   # befor
 from tests import net_guard
 net_guard.install(os.environ)   # before the app is imported, so nothing keeps an unguarded function
 
-@pytest.hookimpl(trylast=True)
-def pytest_runtest_teardown(item): net_guard.require_none()   # after the fixtures: also what a swallowed error hid
-def pytest_collection_finish(session): net_guard.require_none()   # while importing
-@pytest.hookimpl(trylast=True)
-def pytest_sessionfinish(session):   # a thread that outlived the last test
-    why = net_guard.new()
-    if not why: return
-    if hasattr(session.config, "workeroutput"): session.config.workeroutput["outside_network"] = why
-    else: session.exitstatus = 1; print("\n" + why)
-@pytest.hookimpl(optionalhook=True)
-def pytest_testnodedown(node, error):   # xdist: what a worker said at its end
-    why = getattr(node, "workeroutput", {}).get("outside_network")
-    if why: net_guard.hits.append(("(after the last test of a worker)", why))
+from tests.net_guard import pytest_collection_finish, pytest_runtest_teardown, pytest_sessionfinish, pytest_testnodedown  # noqa: E402,F401  hooks, found by name
 os.environ.setdefault("SANDBOX_MONEY", "0")  # tests exercise the real "not configured" paths; sandbox tests switch it on explicitly
 # Parallel runs (pytest -n N): every xdist worker gets its own database (<name>_gw0, _gw1, …) so the per-test
 # drop/create/seed in the `client` fixture never races another worker. Created on first use; tables come from create_all.

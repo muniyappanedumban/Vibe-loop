@@ -97,13 +97,46 @@ def test_a_swallowed_attempt_fails_its_test_and_names_only_host_and_test():
     assert ok and "c.invalid" in msg and "443" not in msg
     G.require_none()   # said once, not again for the next test
     del G.hits[n:]; G._seen = n
+def test_a_test_that_expects_the_refusal_fails_too():
+    """pytest.raises around an outside call doesn't make it allowed."""
+    import pytest
+    n = len(G.hits)
+    with pytest.raises(OSError): socket.create_connection(("d.invalid", 443), 1)
+    try: G.require_none(); msg = None
+    except AssertionError as e: msg = str(e)
+    assert msg and "d.invalid" in msg; del G.hits[n:]; G._seen = n
+
+# ---- the hooks, in small pytest runs of their own: no conftest, no app, no database ----
+OUT = "    try: socket.create_connection(('%s', 443), 1)\n    except OSError: pass\n"
+def small_run(tmp_path, body, *args):
+    import subprocess, sys
+    (tmp_path / "test_x.py").write_text("import os, socket, threading, time, pytest\nfrom tests import net_guard\nnet_guard.install(os.environ)\n" + body)
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTEST", "VIBELOOP_TESTS"))} | {"PYTHONPATH": os.pathsep.join([os.path.dirname(os.path.dirname(os.path.abspath(__file__))), str(tmp_path)])}
+    r = subprocess.run([sys.executable, "-m", "pytest", "-p", "tests.net_guard", "--noconftest", "-p", "no:cacheprovider", "-q", "--rootdir", str(tmp_path), *args, str(tmp_path / "test_x.py")], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=120)
+    return r.returncode, r.stdout + r.stderr
+def test_run_allowed_is_green(tmp_path): assert small_run(tmp_path, "def test_a():\n    a, b = socket.socketpair(); a.close(); b.close()\n")[0] == 0
+def test_run_swallowed_is_red(tmp_path): rc, o = small_run(tmp_path, "def test_a():\n" + OUT % "e1.invalid" + "def test_b(): pass\n"); assert rc == 1 and "e1.invalid" in o and "test_a" in o and "1 error" in o and "2 passed" in o
+def test_run_expected_is_red(tmp_path): rc, o = small_run(tmp_path, "def test_a():\n    with pytest.raises(OSError): socket.create_connection(('e2.invalid', 443), 1)\n"); assert rc == 1 and "e2.invalid" in o
+def test_run_shows_both_reasons(tmp_path): rc, o = small_run(tmp_path, "def test_a():\n" + OUT % "e3.invalid" + "    assert 'mine' == 'other'\n"); assert rc == 1 and "e3.invalid" in o and "'mine' == 'other'" in o and "1 failed" in o and "1 error" in o
+def test_run_import_is_red(tmp_path): rc, o = small_run(tmp_path, "try: socket.create_connection(('e4.invalid', 443), 1)\nexcept OSError: pass\ndef test_a(): pass\n"); assert rc != 0 and "e4.invalid" in o
+LATE = "def test_a():\n    def go():\n        time.sleep(0.5)\n        try: socket.create_connection(('e5.invalid', 443), 1)\n        except OSError: pass\n    threading.Thread(target=go).start()\n"
+def test_run_fixture_teardown_is_red(tmp_path): rc, o = small_run(tmp_path, "@pytest.fixture\ndef f():\n    yield\n" + OUT % "e6.invalid" + "def test_a(f): pass\n"); assert rc == 1 and "e6.invalid" in o
+def late(tmp_path):
+    (tmp_path / "late.py").write_text("import pytest, time\n@pytest.hookimpl(tryfirst=True)\ndef pytest_sessionfinish(session): time.sleep(1)\n")
+    return LATE
+def test_run_after_the_last_test_is_red(tmp_path): rc, o = small_run(tmp_path, late(tmp_path), "-p", "late"); assert rc == 1 and "e5.invalid" in o
+def test_run_after_the_last_test_of_a_worker_is_red(tmp_path):
+    import pytest; pytest.importorskip("xdist"); rc, o = small_run(tmp_path, late(tmp_path), "-p", "late", "-n", "2"); assert rc == 1 and "e5.invalid" in o
+def test_run_swallowed_in_a_worker_is_red(tmp_path):
+    import pytest; pytest.importorskip("xdist"); rc, o = small_run(tmp_path, "def test_a():\n" + OUT % "e7.invalid", "-n", "2"); assert rc == 1 and "e7.invalid" in o
+
 def test_off_only_when_asked():
     assert G.install({G.OFF: "1"}) is False and G.install({G.OFF: "0"}) is True and G.install({}) is True
 
 if __name__ == "__main__":
     G.install(os.environ); bad = 0
     for k, f in list(globals().items()):
-        if k.startswith("test_"):
+        if k.startswith("test_") and not k.startswith("test_run_"):   # those start pytest
             try: f(); print("ok", k)
             except BaseException as e:
                 if type(e).__name__ == "Skipped": print("SKIPPED", k, e); continue
