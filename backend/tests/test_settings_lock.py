@@ -381,7 +381,7 @@ def test_a_save_waits_for_the_erasure_and_writes_nothing(client):
         t.join(20)
     with S() as db: st = db.get(M.User, U).settings; assert out == [401] and set(st) == {"deletedAt", "deletedBy"}
 
-WITHOUT = {("privacy_act.py", "_start"): "called by act() under that lock", ("privacy_act.py", "_reject"): "called by act() under that lock", ("privacy_act.py", "after_suspension"): "called right after fresh_settings() by both", ("focus_modes.py", "save"): "called after fresh_settings()", ("focus_modes.py", "gate"): "a counter on a push worker: SKIP LOCKED, never waits", ("routes_trust.py", "purge_user"): "takes the row FOR UPDATE itself and replaces everything", ("routes_security.py", "mfa_setup"): "refreshes settings under FOR UPDATE itself", ("routes_security.py", "mfa_enable"): "the same"}
+WITHOUT = {("new_accounts.py", "apply_defaults"): "a new account, not committed yet", ("privacy_act.py", "_start"): "called by act() under that lock", ("privacy_act.py", "_reject"): "called by act() under that lock", ("privacy_act.py", "after_suspension"): "called right after fresh_settings() by both", ("focus_modes.py", "save"): "called after fresh_settings()", ("focus_modes.py", "gate"): "a counter on a push worker: SKIP LOCKED, never waits", ("routes_trust.py", "purge_user"): "takes the row FOR UPDATE itself and replaces everything", ("routes_security.py", "mfa_setup"): "refreshes settings under FOR UPDATE itself", ("routes_security.py", "mfa_enable"): "the same"}
 READS = {"st", "data", "rules", "prefs", "personalization"}
 def faults(name, src):
     """Functions that write .settings without asking first, or that read what they write BEFORE they ask."""
