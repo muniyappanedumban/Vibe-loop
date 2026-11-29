@@ -23,7 +23,7 @@ set -a; . ./.env; set +a
 .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8787
 ```
 Check: `curl localhost:8787/health/ready` → `{"ok":true,"db":"up",...}`
-Tests: `.venv/bin/python -m pytest -q`
+Tests (they drop and recreate every table, use a throwaway Postgres): `DATABASE_URL=postgresql+psycopg://<user>@127.0.0.1:<port>/vibeloop_test .venv/bin/python -m pytest -q`
 
 `--host 0.0.0.0` is required so phones on the same Wi-Fi can reach it.
 
