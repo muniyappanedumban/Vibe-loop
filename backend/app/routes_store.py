@@ -139,8 +139,7 @@ def store_order(b: StoreOrderIn, u: M.User = Depends(current_user), db: Session 
         if not db.get(M.StoreClaim, (u.id, p.id)):
             db.add(M.StoreClaim(user_id=u.id, product_id=p.id, creator_id=p.creator_id)); audit(db, u.handle, "store.claim_free", p.id); db.commit()
         return {"orderId": None, "status": "free", "payUrl": None, "provider": None, "testMode": False, "message": "This one is free — no payment needed.", "mediaUrl": file_link(p, db, u)}
-    PF.before_order(db, p.id)
-    return create_order(db, u, kind="product", ref_id=p.id, creator_id=p.creator_id, amount=p.price, currency=p.currency, provider=b.provider, description=p.title)
+    return create_order(db, u, kind="product", ref_id=p.id, creator_id=p.creator_id, amount=p.price, currency=p.currency, provider=b.provider, description=p.title, on_created=lambda o: PF.order_time(db, o))
 
 # ---------- admin moderation ----------
 from .perms import perm

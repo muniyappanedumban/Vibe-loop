@@ -33,7 +33,8 @@ def is_paid(db: Session, mid: str | None) -> bool:
     return bool(m and items(db, m))
 
 def lock_item(db: Session, pid: str) -> M.Product | None:
-    """Edits of an item and new orders for it take turns. Lock order everywhere: item → the buyer's pay lock → the NEW order; a payment being
+    """Edits of an item and new orders for it take turns. The lock ends with the commit that saves the order (create_order commits BEFORE it calls
+    the gateway: needs pay-order-safety), so a slow gateway holds nobody. Lock order everywhere: item → the buyer's pay lock → the NEW order; a payment being
     marked goes existing order → item, and nothing that holds an item's lock waits for an existing order."""
     return db.get(M.Product, pid, with_for_update=True, populate_existing=True)
 
@@ -41,12 +42,9 @@ def history(db: Session, pid: str) -> list:
     """[[when it was taken out, the file]], oldest first. One row per item, found by its key."""
     r = db.get(M.KV, (SWAPS, pid), populate_existing=True); return list(r.value.get("outs", [])) if r else []
 
-def before_order(db: Session, pid: str):
-    """With the item's lock held: the order's time must come after every swap already made (a clock that stood still or went back is waited out)."""
-    last = max([o[0] for o in history(db, pid)], default=0); end = time.monotonic() + 3
-    while M.now_ms() <= last:
-        if time.monotonic() > end: raise HTTPException(409, "This item was just changed. Try again in a moment")
-        time.sleep(0.002)
+def order_time(db: Session, o: M.Order):
+    """With the item's lock held, before the order is committed: its time comes after every swap already made, whatever the clock says. No waiting."""
+    o.at = max(o.at or M.now_ms(), 1 + max([x[0] for x in history(db, o.ref_id)], default=0))
 
 def ordered(db: Session, p: M.Product) -> bool:
     """Did anyone ever start to buy it? A payment can arrive long after, also for an order that looked failed."""
@@ -84,11 +82,16 @@ def check_file(db: Session, url: str | None, price: int):
 def _sig(name: str, key: str, exp: int) -> str:
     return hmac.new(JWT_SECRET.encode(), f"paid:{name}:{key}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
 
-def link_for(url: str, item: str, uid: str, staff: bool = False) -> str:
+def link_for(url: str, item: str, uid: str, staff: bool = False, kind: str = "") -> str:
     """Who and what is sealed: an address that is shared shows neither the buyer nor the item."""
     from .crypto_store import encrypt
-    name = url.split("/")[-1]; exp = int(time.time()) + LINK_SEC; key = encrypt(f"{'staff' if staff else 'buyer'}:{uid}:{item}")
+    name = url.split("/")[-1]; exp = int(time.time()) + LINK_SEC; key = encrypt(f"{kind or ('staff' if staff else 'buyer')}:{uid}:{item}")
     return f"/media/{name}?exp={exp}&sig={_sig(name, key, exp)}&key={quote(key, safe='')}"
+
+def attached(t: M.Ticket, mid: str) -> bool:
+    """Is this file an attachment of the report (as it was sent, or added later)?"""
+    import json
+    return any(mid_of(e) == mid for e in (t.evidence or [])) or f"/media/{mid}." in json.dumps(t.history or [])
 
 def link(p: M.Product, u: M.User) -> str: return link_for(p.media_url, p.id, u.id)
 
@@ -103,16 +106,22 @@ def _paid(db: Session, m: M.MediaFile, name: str, viewer, ln: Link) -> Access | 
     its = items(db, m)
     if not its: return None
     yes = Access(True, private=True, ttl=LINK_BUCKET_SEC, store=False)
+    from .routes_media import readable
     granted = m.view_once or db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == m.id).limit(1)) is not None
     if m.scan_status != "clean" and not granted and viewer is not None and viewer.id != m.owner_id:      # held for a safety check: its reviewer must be able to see it
         from .perms import user_perms
         if "moderation.read" in user_perms(db, viewer): return yes
+    if granted and not m.view_once and readable(db, m, name, viewer, ln.exp, ln.sig): return Access(True, private=True, ttl=LINK_BUCKET_SEC)   # sent in a chat before it was sold (it can't be any more): its members keep what they were given
     if viewer is not None and any(may_open(db, viewer, m, i) for i in its): return yes
     if not (ln.key and ln.exp and ln.sig) or not time.time() <= ln.exp <= time.time() + LINK_SEC + 60: return DENY
     if not hmac.compare_digest(ln.sig.encode("utf-8", "replace"), _sig(name, ln.key, ln.exp).encode()): return DENY
     from .crypto_store import decrypt
     who, uid, item = (decrypt(ln.key) or "::").split(":", 2); u = db.get(M.User, uid)
-    if item not in its: return DENY
+    if who != "report" and item not in its: return DENY
+    if who == "report":      # an attachment of one report, for its reviewer
+        from .perms import user_perms
+        t = db.get(M.Ticket, item)
+        return yes if u and not u.suspended and "moderation.read" in user_perms(db, u) and t and attached(t, m.id) else DENY
     if who == "staff":
         from .perms import user_perms
         return yes if u and not u.suspended and "finance.read" in user_perms(db, u) else DENY

@@ -3109,6 +3109,13 @@ function ReviewsPage() {
   </>;
 }
 
+/** An attachment of one report. Asking for it is written to the audit log; a file people pay for gets a link bound to this report. */
+function EvidenceLink({ ticket, url }: { ticket: string; url: string }) {
+  const [got, setGot] = useState<string | null>(null); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const ask = async () => { setBusy(true); setMsg(''); try { setGot((await api<{ url: string }>(`/admin/speakup/${encodeURIComponent(ticket)}/evidence`, { method: 'POST', body: { url } })).url); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  if (got) return <a className="tag" href={mediaSrc(got)!} target="_blank" rel="noopener noreferrer">Open {url}</a>;
+  return <span>{msg ? <small className="muted" role="status">{msg} </small> : null}<button className="tag" disabled={busy} onClick={ask}>{busy ? 'Asking…' : url}</button></span>;
+}
 type TicketRow = { id: string; ticket: string; category: string; targetType: string; targetId: string | null; details: string; evidence: string[]; priority: 'urgent' | 'high' | 'normal'; status: string; at: number; updatedAt: number;
   reporter: { id: string; handle: string; name: string } | null; target: { label: string; userId: string; [k: string]: unknown } | null;
   history: { at: number; by: string; status: string | null; note?: string | null; action?: string | null; result?: string | null; public?: string | null }[]; sla?: TicketSla };
@@ -3192,7 +3199,7 @@ function TicketDetail({ id, reload }: { id: string; reload: () => void }) {
         {x.sla && <><span>Acknowledge by</span><b>{when(x.sla.ackDueAt)} {x.sla.ackAt ? <Pill tone={x.sla.ackOverdue ? 'amber' : 'mint'}>{x.sla.ackOverdue ? 'acknowledged late' : 'acknowledged'}</Pill> : x.sla.ackOverdue && <Pill tone="red">overdue</Pill>}</b>
           <span>Resolve by</span><b>{when(x.sla.resolveDueAt)} <small className="muted">({x.sla.windowHours >= 48 ? x.sla.windowHours / 24 + ' days' : x.sla.windowHours + ' h'} window)</small> {x.sla.resolvedAt ? <Pill tone={x.sla.resolveOverdue ? 'amber' : 'mint'}>{x.sla.resolveOverdue ? 'resolved late' : 'resolved'}</Pill> : x.sla.resolveOverdue && <Pill tone="red">overdue</Pill>}</b></>}</div>
       <span className="lbl">What happened</span><blockquote className="sudetails">{x.details}</blockquote>
-      {!!x.evidence.length && <><span className="lbl">Evidence</span><div className="chips">{x.evidence.map(e => <a key={e} className="tag" href={mediaSrc(e)!} target="_blank" rel="noreferrer">{e}</a>)}</div></>}
+      {!!x.evidence.length && <><span className="lbl">Evidence</span><div className="chips">{x.evidence.map(e => e.startsWith('/media/') ? <EvidenceLink key={e} ticket={x.id} url={e} /> : <a key={e} className="tag" href={mediaSrc(e)!} target="_blank" rel="noreferrer">{e}</a>)}</div></>}
       <span className="lbl">Status</span>
       <div className="row">{['open', 'reviewing', 'actioned', 'closed'].map(s => <button key={s} className={'btn sm ' + (x.status === s ? 'prism' : 'ghost')} disabled={busy || x.status === s} onClick={() => send({ status: s }, `Status → ${s}`)}>{cap(s)}</button>)}</div>
       <span className="lbl">Actions on the target {!x.target && <small className="inl">— none available for this ticket</small>}</span>

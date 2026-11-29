@@ -215,6 +215,17 @@ def legal_order(b: LegalOrderIn, a: M.User = Depends(perm("moderation")), db: Se
     db.add(t); db.flush(); audit(db, a.handle, "speakup.legal_order", f"{t.code} {b.authority} ref {b.reference} {b.targetType}:{b.targetId}"); db.commit()
     return ticket_json(db, t, True)
 
+class EvidenceIn(BaseModel): url: str = Field(max_length=200, pattern=r"^/media/[\w.-]+$")
+
+@router.post("/admin/speakup/{tid}/evidence")
+def open_evidence(tid: str, b: EvidenceIn, a: M.User = Depends(perm("moderation.read")), db: Session = Depends(get_db)):
+    """One attachment of one report, for its reviewer; written to the audit log. A file people pay for gets a link bound to this report."""
+    from . import paid_files as PF
+    t = db.get(M.Ticket, tid); mid = PF.mid_of(b.url); m = db.get(M.MediaFile, mid or "")
+    if not t or not m or not PF.attached(t, m.id): raise HTTPException(404, "Not an attachment of this report")
+    audit(db, a.handle, "report.evidence_opened", f"{t.code} {m.id}"); db.commit()
+    return {"url": PF.link_for(b.url, t.id, a.id, kind="report") if PF.items(db, m) else b.url}
+
 @router.get("/admin/speakup/{tid}")
 def admin_get(tid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     t = db.get(M.Ticket, tid)

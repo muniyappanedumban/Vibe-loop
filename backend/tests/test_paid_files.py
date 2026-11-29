@@ -152,7 +152,7 @@ def test_public_and_paid(shop, riya, public_first):
 def test_making_an_item_paid_with_a_public_file_is_refused(shop, riya):
     pid = product(shop, riya, upload(public=True), 0); assert shop.patch(f"/store/products/{pid}", json={"price": 9900}, headers=riya).status_code == 400
 
-def test_a_chat_the_file_was_sent_in_does_not_open_it(shop, riya, buyer):
+def test_a_chat_the_reader_is_not_in_does_not_open_it(shop, riya, buyer):
     url = upload(); product(shop, riya, url)
     with SessionLocal() as db: db.add(M.MediaGrant(media_id=PF.mid_of(url), conv_id="cv_any")); db.commit()
     assert get(shop, url, buyer).status_code == 404
@@ -330,11 +330,8 @@ def test_a_clock_that_stands_still_or_goes_back_changes_nothing(shop, riya, monk
     t[0] += step; assert shop.patch(f"/store/products/{pid}", json={"mediaUrl": b}, headers=riya).status_code == 200
     with SessionLocal() as db:
         assert PF.bought(db, db.get(M.Product, pid), db.get(M.User, "u4")) == a and PF.history(db, pid)[0][0] > 10**12
-        if step:
-            from fastapi import HTTPException
-            monkeypatch.setattr(PF.time, "sleep", lambda s: None); n = iter([0.0, 1.0, 9.0, 9.0]); monkeypatch.setattr(PF.time, "monotonic", lambda: next(n))
-            with pytest.raises(HTTPException) as e: PF.before_order(db, pid)
-            assert e.value.status_code == 409
+        o = M.Order(user_id="u5", kind="product", ref_id=pid, creator_id="usr_riya", amount=1, provider="razorpay", status="paid"); PF.order_time(db, o); db.add(o); db.commit()
+        assert PF.bought(db, db.get(M.Product, pid), db.get(M.User, "u5")) == b
 
 def test_an_old_item_with_an_outside_address_still_reaches_its_buyer(shop, riya, buyer, other):
     pid = product(shop, riya, upload()); pay(pid)
@@ -353,13 +350,52 @@ def test_evidence_and_sale_exclude_each_other(shop, riya):
         u2 = upload(); db.add(M.Ticket(code="SU-T1", reporter_id="usr_riya", category="spam", target_type="none", details="x", evidence=[u2], at=M.now_ms(), updated_at=M.now_ms())); db.commit()
     assert shop.post("/store/products", json={"title": "x", "price": 9900, "mediaUrl": u2}, headers=riya).status_code == 400
 
-def test_a_reviewer_can_open_evidence_that_was_sold_before_this_rule_only_while_it_is_held(shop, riya):
+@pytest.mark.parametrize("status", ["clean", "pending"])
+@pytest.mark.parametrize("role,ok_", [("moderator", True), ("finance_admin", False), ("marketing_admin", False), ("creator", False)])
+def test_evidence_that_is_sold_opens_for_the_reports_reviewer_bound_and_audited(shop, riya, status, role, ok_):
     from tests.test_admin_roles import as_role
-    url = upload(); product(shop, riya, url)
-    with SessionLocal() as db: db.add(M.Ticket(code="SU-T2", reporter_id="usr_riya", category="spam", target_type="none", details="x", evidence=[url], at=M.now_ms(), updated_at=M.now_ms())); db.commit()
-    h = as_role(shop, "moderator"); assert get(shop, url, h).status_code == 404
-    with SessionLocal() as db: db.get(M.MediaFile, PF.mid_of(url)).scan_status = "pending"; db.commit()
-    assert get(shop, url, h).status_code == 200
+    url, else_ = upload(), upload(); product(shop, riya, url); product(shop, riya, else_)
+    with SessionLocal() as db:
+        ts = [M.Ticket(code=f"SU-{i}", reporter_id="usr_riya", category="spam", target_type="none", details="x", evidence=[u], at=M.now_ms(), updated_at=M.now_ms()) for i, u in enumerate((url, else_))]
+        db.add_all(ts); db.get(M.MediaFile, PF.mid_of(url)).scan_status = status; db.commit(); t, t2 = (x.id for x in ts)
+    h = as_role(shop, role); r = shop.post(f"/admin/speakup/{t}/evidence", json={"url": url}, headers=h); assert (r.status_code == 200) is ok_
+    with SessionLocal() as db: assert db.query(M.Audit).filter(M.Audit.action == "report.evidence_opened", M.Audit.detail.contains(PF.mid_of(url))).count() == int(ok_)
+    if not ok_: return
+    l = r.json()["url"]; assert get(shop, l, h).status_code == 200 and (get(shop, l).status_code == 200) is (status == "clean")
+    assert shop.post(f"/admin/speakup/{t}/evidence", json={"url": else_}, headers=h).status_code == 404 and get(shop, PF.link_for(else_, t, "u5", kind="report")).status_code == 404
+    with SessionLocal() as db: db.get(M.Ticket, t).evidence = []; db.commit()
+    assert get(shop, l, h).status_code == (404 if status == "clean" else 200)      # bound to the report; a held one is the reviewer's anyway
+    with SessionLocal() as db: db.get(M.Ticket, t).evidence = [url]; db.get(M.User, "u5").role = "creator"; db.commit()
+    assert get(shop, l).status_code == 404
+
+def test_members_of_an_old_chat_keep_the_photo_that_was_sold_later(shop, riya, buyer, other):
+    from app.routes_media import signed_attachment
+    url = upload(); pid = product(shop, riya, url)
+    with SessionLocal() as db:
+        c = db.query(M.Conv).first(); c.members = [{"id": "u4"}, {"id": "usr_riya"}] if c.members and isinstance(c.members[0], dict) else ["u4", "usr_riya"]
+        db.add(M.MediaGrant(media_id=PF.mid_of(url), conv_id=c.id)); db.commit()
+    assert get(shop, url, buyer).status_code == 200 and get(shop, url, other).status_code == 404 and get(shop, url).status_code == 404
+    assert get(shop, signed_attachment({"url": url})["url"]).status_code == 200      # the chat's own link, as they have it today
+
+@pytest.mark.parametrize("who", ["second buyer", "edit", "webhook"])
+def test_a_slow_gateway_holds_nobody_else(shop, riya, buyer, other, admin, monkeypatch, who):
+    import threading, time as T
+    from app.providers import razorpay
+    gate, inside, first, done = threading.Event(), threading.Event(), [], []
+    def slow(cfg, **k):
+        if not inside.is_set(): inside.set(); gate.wait(20)
+        return {"ref": "pl_" + k["order_id"], "url": "https://rzp.example/x"}
+    monkeypatch.setattr(razorpay, "create_link", slow); shop.put("/admin/integrations", json={"razorpay": {"keyId": "rzp_test_x", "keySecret": "s", "webhookSecret": "w"}}, headers=admin)
+    url = upload(); r = shop.post("/store/products", json={"title": "pop", "price": 9900, "mediaUrl": url, "stock": 9}, headers=riya); pid = r.json()["id"]
+    with SessionLocal() as db: o = M.Order(user_id="u6", kind="product", ref_id=pid, creator_id="usr_riya", amount=9900, provider="razorpay", provider_ref="pl_x", status="created"); db.add(o); db.commit(); oid = o.id
+    t = threading.Thread(target=lambda: first.append(shop.post("/store/orders", json={"productId": pid}, headers=buyer).status_code)); t.start(); assert inside.wait(10)
+    def other_one():
+        if who == "second buyer": done.append(shop.post("/store/orders", json={"productId": pid}, headers=other).status_code)
+        elif who == "edit": done.append(shop.patch(f"/store/products/{pid}", json={"title": "new"}, headers=riya).status_code)
+        else:
+            with SessionLocal() as db: mark_paid(db, oid, "razorpay"); db.commit(); done.append(200)
+    s = T.monotonic(); t2 = threading.Thread(target=other_one); t2.start(); t2.join(6); took = T.monotonic() - s; gate.set(); t.join(20); t2.join(20)
+    assert done == [200] and took < 5 and first == [200]
 
 @pytest.mark.parametrize("n", [1, 5])
 def test_queries_per_image_and_per_list_do_not_grow_with_what_was_sold(shop, riya, buyer, n):
