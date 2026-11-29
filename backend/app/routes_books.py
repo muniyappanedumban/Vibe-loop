@@ -18,14 +18,7 @@ router = APIRouter()
 FIN = perm("finance")
 
 
-def month_range(month: str | None) -> tuple[int, int, str]:
-    if month:
-        try: d = dt.datetime.strptime(month, "%Y-%m").replace(tzinfo=dt.timezone.utc)
-        except ValueError: raise HTTPException(400, "month must be YYYY-MM")  # noqa: B904
-    else:
-        n = dt.datetime.now(dt.timezone.utc); d = dt.datetime(n.year, n.month, 1, tzinfo=dt.timezone.utc)
-    nxt = dt.datetime(d.year + (d.month == 12), d.month % 12 + 1, 1, tzinfo=dt.timezone.utc)
-    return int(d.timestamp() * 1000), int(nxt.timestamp() * 1000), d.strftime("%Y-%m")
+from .routes_advertisers import month_range  # noqa: E402  (single source)
 
 def as_csv(rows: list[dict], name: str) -> Response:
     buf = io.StringIO()

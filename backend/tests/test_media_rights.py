@@ -49,3 +49,23 @@ def test_download_skus_proposed_off_and_need_ref(client, admin, riya):
     assert set(codes) == set(MR.SKU.values()) and PB.status_of("downloads") == "proposed"
     assert client.put(f"/admin/prices/{codes[0]}", json={"active": True}, headers=admin).status_code == 409
     assert client.post("/pricing/quote", headers=riya, json={"items": [{"code": codes[0], "ref": "p1:0"}]}).status_code == 400  # not live
+
+
+def test_clean_sku_blocked_until_burned_in_and_ref_checked(client, admin, riya):
+    from app import watermark as WM
+    assert WM.BURNED_IN is False
+    import pytest
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException) as e: PB.check_live("downloads", "downloads.watermark_free_download", 500, True)
+    assert "burned-in" in str(e.value.detail)
+    pid = _post([{"url": "/media/q1.jpg"}])
+    from sqlalchemy import select
+    db = SessionLocal()
+    try:
+        u = db.scalar(select(M.User).where(M.User.email == "admin@vibeloop.app"))
+        assert not MR.ref_ok(db, u, f"{pid}:0")  # downloads not allowed by the author
+        db.merge(M.KV(ns="mediadl", key=pid, value={"downloads": True})); db.commit()
+        assert MR.ref_ok(db, u, f"{pid}:0") and not MR.ref_ok(db, u, f"{pid}:5") and not MR.ref_ok(db, u, "nope:0")
+        assert not MR.ref_ok(db, db.get(M.User, "usr_riya"), f"{pid}:0")  # own media needs no unlock
+    finally:
+        db.rollback(); db.close()

@@ -1,0 +1,33 @@
+/* Service status notices (EM-17-128): what people see on the public status page (GET /status/public). Live checks
+   (API, database, realtime) are automatic; post a notice for anything else — level, affected part, optional end time. */
+import { useEffect, useState } from 'react';
+import { KIT } from '../App';
+import { api, useApi } from '../api';
+
+type N = { title: string; body: string; level: 'info' | 'degraded' | 'outage'; part: string | null; until: number | null };
+const PARTS = ['', 'api', 'database', 'realtime', 'media', 'payments', 'notifications', 'calls'];
+export function StatusNoticesPage() {
+  const { Gate, Card } = KIT;
+  const r = useApi<N[]>('/admin/status/notices'); const pub = useApi<any>('/status/public');
+  const [list, setList] = useState<N[]>([]); const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => { if (r.data) setList(r.data); }, [r.data]);
+  const save = async () => { setMsg(null); try { await api('/admin/status/notices', { method: 'PUT', body: list }); setMsg('Published'); r.reload(); pub.reload(); } catch (e: any) { setMsg(e?.message ?? 'Save failed'); } };
+  const set = (i: number, k: keyof N, v: any) => setList(l => l.map((n, j) => (j === i ? { ...n, [k]: v } : n)));
+  return <>
+    <Card title="Public status right now"><Gate rs={[pub]}>{() => <p><b>{pub.data.overall}</b> · {Object.entries(pub.data.parts).map(([k, v]) => `${k}: ${v}`).join(' · ')}</p>}</Gate></Card>
+    <Card title="Notices" extra={<span className="muted small">Shown to everyone, signed in or not. Don't include internal details.</span>}>
+      <Gate rs={[r]}>{() => <>
+        {list.map((n, i) => <div key={i} className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+          <input placeholder="Title" value={n.title} maxLength={120} onChange={e => set(i, 'title', e.target.value)} />
+          <input placeholder="Details (optional)" value={n.body} maxLength={600} onChange={e => set(i, 'body', e.target.value)} style={{ minWidth: 280 }} />
+          <select value={n.level} onChange={e => set(i, 'level', e.target.value)} aria-label="Level"><option value="info">Info</option><option value="degraded">Degraded</option><option value="outage">Outage</option></select>
+          <select value={n.part ?? ''} onChange={e => set(i, 'part', e.target.value || null)} aria-label="Part">{PARTS.map(p => <option key={p} value={p}>{p || 'Whole service'}</option>)}</select>
+          <input type="datetime-local" aria-label="Until" onChange={e => set(i, 'until', e.target.value ? new Date(e.target.value).getTime() : null)} />
+          <button className="btn sm ghost" onClick={() => setList(l => l.filter((_, j) => j !== i))}>Remove</button>
+        </div>)}
+        <button className="btn sm ghost" onClick={() => setList(l => [...l, { title: '', body: '', level: 'info', part: null, until: null }])}>Add notice</button>{' '}
+        <button className="btn sm ink" onClick={save}>Publish</button>{msg && <p className="note">{msg}</p>}
+      </>}</Gate>
+    </Card>
+  </>;
+}

@@ -111,8 +111,10 @@ def sign_in_or_challenge(db: Session, u: M.User, req: Request, how: str, extra: 
         ticket = jwt.encode({"sub": u.id, "act": "mfa", "how": how, "tv": u.token_version or 0, "exp": exp}, APPROVAL_SECRET, "HS256")
         db.commit()
         return {"mfaRequired": True, "mfaTicket": ticket, "expiresIn": MFA_TICKET_SEC}
-    tok = start_session(db, u, req, how); db.commit()
-    return {"token": tok, **(extra or {})}
+    tok = start_session(db, u, req, how)
+    from .refresh_tokens import issue, sid_of
+    rt = issue(db, u, sid_of(tok)); db.commit()
+    return {"token": tok, "refreshToken": rt, **(extra or {})}
 
 # ---------- 2FA endpoints ----------
 class MfaIn(BaseModel): ticket: str = Field(min_length=10, max_length=2000); code: str = Field(min_length=6, max_length=24)
@@ -140,11 +142,13 @@ def mfa_verify(b: MfaIn, req: Request, db: Session = Depends(get_db)):
         db.commit()
         raise HTTPException(400, "Wrong code")
     if how == "recovery": event(db, u, "recovery_code_used", "", client_ip(req))
-    tok = start_session(db, u, req, f"{data.get('how', 'code')} + {how}"); audit(db, u.handle, "auth.mfa_login"); db.commit()
+    tok = start_session(db, u, req, f"{data.get('how', 'code')} + {how}"); audit(db, u.handle, "auth.mfa_login")
+    from .refresh_tokens import issue, sid_of
+    rt = issue(db, u, sid_of(tok)); db.commit()
     from .v2common import user_json
     accounts = db.scalars(select(M.User).where(M.User.email == u.email, M.User.verified == True).order_by(M.User.created_at)).all()  # noqa: E712
     left = db.scalar(select(func.count()).select_from(M.RecoveryCode).where(M.RecoveryCode.user_id == u.id, M.RecoveryCode.used_at == None))  # noqa: E711
-    return {"token": tok, "user": {**user_json(u), "role": u.role}, "accounts": [user_json(a) for a in accounts], "recoveryCodesLeft": left}
+    return {"token": tok, "refreshToken": rt, "user": {**user_json(u), "role": u.role}, "accounts": [user_json(a) for a in accounts], "recoveryCodesLeft": left}
 
 @router.get("/me/2fa")
 def mfa_status(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -205,7 +209,9 @@ def my_sessions(u: M.User = Depends(current_user), sid: str | None = Depends(cur
 def revoke_session(ses_id: str, req: Request, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
     s = db.get(M.AuthSession, ses_id)
     if not s or s.user_id != u.id or s.revoked_at: raise HTTPException(404, "No such device")
-    s.revoked_at = M.now_ms(); event(db, u, "session_revoked", s.device_name, client_ip(req)); db.commit()
+    s.revoked_at = M.now_ms(); event(db, u, "session_revoked", s.device_name, client_ip(req))
+    from .routes_sealed import forget_device; forget_device(db, u.id, s.id)   # #54: a revoked device's encryption keys go too
+    db.commit()
     return {"ok": True, "signedOutSelf": ses_id == sid}
 
 @router.post("/me/sessions/revoke-others")
@@ -213,6 +219,7 @@ def revoke_others(req: Request, u: M.User = Depends(current_user), sid: str | No
     n = 0
     for s in db.scalars(select(M.AuthSession).where(M.AuthSession.user_id == u.id, M.AuthSession.revoked_at == None, M.AuthSession.id != (sid or ""))):  # noqa: E711
         s.revoked_at = M.now_ms(); n += 1
+        from .routes_sealed import forget_device; forget_device(db, u.id, s.id)
     if not sid: u.token_version = (u.token_version or 0) + 1  # legacy token without a session: fall back to logout-all
     event(db, u, "sessions_revoked", f"{n} device(s)", client_ip(req)); db.commit()
     return {"ok": True, "revoked": n}
