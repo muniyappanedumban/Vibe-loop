@@ -35,11 +35,6 @@ def private_use(db: Session, mf: M.MediaFile) -> bool:
     return bool(mf.view_once) or db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == mf.id).limit(1)) is not None or is_proof(db, mf)
 
 
-def private_use(db: Session, mf: M.MediaFile) -> bool:
-    """Somebody was given this file in private: a Zap, a chat, a report, a support request or a verification."""
-    return bool(mf.view_once) or db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == mf.id).limit(1)) is not None or is_proof(db, mf.id)
-
-
 def may_publish(db: Session, mf: M.MediaFile, uid: str) -> str | None:
     """None, or why not. A file that is public already stays so."""
     if mf.view_once: return "Snap media can't be reused"

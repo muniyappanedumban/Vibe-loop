@@ -88,16 +88,6 @@ def link_for(url: str, item: str, uid: str, staff: bool = False, kind: str = "")
     name = url.split("/")[-1]; exp = int(time.time()) + LINK_SEC; key = encrypt(f"{kind or ('staff' if staff else 'buyer')}:{uid}:{item}")
     return f"/media/{name}?exp={exp}&sig={_sig(name, key, exp)}&key={quote(key, safe='')}"
 
-def attached(t: M.Ticket, m: M.MediaFile) -> bool:
-    """Is this file an attachment of the report? Only the attachment fields count, by exact id, and only the reporter's own upload: never a word
-    in the details, a note or a rating, and never a list that staff typed (a legal order)."""
-    if m.owner_id != t.reporter_id: return False
-    urls = list(t.evidence or [])
-    for h in t.history or []:
-        if isinstance(h, dict) and h.get("from") == "user": urls += h.get("attachments") or []     # a reply on a support request
-    from .media_publish import _is_file      # one reading of "is this address that file" (vibeloop6)
-    return any(_is_file(u, m.id) for u in urls)
-
 def link(p: M.Product, u: M.User) -> str: return link_for(p.media_url, p.id, u.id)
 
 def may_open(db: Session, u: M.User | None, m: M.MediaFile, item: str) -> bool:
@@ -125,6 +115,7 @@ def _paid(db: Session, m: M.MediaFile, name: str, viewer, ln: Link) -> Access | 
     if who != "report" and item not in its: return DENY
     if who == "report":      # an attachment of one report, for its reviewer
         from .perms import user_perms
+        from .media_publish import attached
         t = db.get(M.Ticket, item)
         return yes if u and not u.suspended and "moderation.read" in user_perms(db, u) and t and attached(t, m) else DENY
     if who == "staff":

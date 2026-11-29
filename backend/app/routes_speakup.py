@@ -222,8 +222,9 @@ class EvidenceIn(BaseModel): url: str = Field(max_length=200, pattern=r"^/media/
 def open_evidence(tid: str, b: EvidenceIn, a: M.User = Depends(perm("moderation.read")), db: Session = Depends(get_db)):
     """One attachment of one report, for its reviewer; written to the audit log. A file people pay for gets a link bound to this report."""
     from . import paid_files as PF
+    from .media_publish import attached
     t = db.get(M.Ticket, tid); mid = PF.mid_of(b.url); m = db.get(M.MediaFile, mid or "")
-    if not t or not m or not PF.attached(t, m): raise HTTPException(404, "Not an attachment of this report")
+    if not t or not m or not attached(t, m): raise HTTPException(404, "Not an attachment of this report")
     audit(db, a.handle, "report.evidence_opened", f"{t.code} {m.id}"); db.commit()
     return {"url": PF.link_for(b.url, t.id, a.id, kind="report") if PF.items(db, m) else b.url}
 
