@@ -11,7 +11,7 @@ Every behaviour has an admin switch in User App Settings (privacy.*, safety.*, s
 """
 import hashlib, logging, os, threading
 from datetime import date
-import httpx
+from .resilience import http as httpx  # EM-21-032 circuit breaker per provider host
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, or_, and_

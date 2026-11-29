@@ -40,3 +40,11 @@ def login(c, email):
 def riya(client): return login(client, "riya@vibeloop.app")
 @pytest.fixture()
 def admin(client): return login(client, "admin@vibeloop.app")
+
+
+def plans_on(c, admin):
+    """The seeded demo plans (₹99 Backstage, ₹299 Creator Pro) start OFF — sandbox items until an admin turns them on
+    (pricing audit P-03). Tests that sell plans switch them on through the real admin endpoint."""
+    ps = c.get("/admin/money/plans", headers=admin).json()
+    r = c.put("/admin/money/plans", headers=admin, json=[{**{k: p[k] for k in ("id", "name", "perks", "period", "prices", "sort")}, "active": True} for p in ps])
+    assert r.status_code == 200, r.text
