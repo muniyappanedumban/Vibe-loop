@@ -1,5 +1,6 @@
 // Chat module state. Server-backed only (Chat needs the API — offline demo shows an honest sign-in prompt).
 // Real-time: WebSocket gateway (src/lib/realtime.ts) when the admin `realtime` flag is on; 5 s polling is the fallback.
+import { sendHelp } from '../lib/sendError';
 import { AppState } from 'react-native';
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -7,9 +8,11 @@ import { call, online, useSession, ApiError } from '../lib/api';
 import { enqueue, isNetworkError, onSent, useOutbox } from '../lib/outbox';
 import { UploadFile } from '../lib/uploads';
 import { feature } from '../lib/config';
-import { onEvent, rtSend } from '../lib/realtime';
+import { onEvent, rtSend, useRealtime } from '../lib/realtime';
 import { encryptFor, decrypt, Enc } from './e2ee';
 import { lexText } from '../lib/lexicon';
+import { PAGE } from '../lib/msgPages';
+import { chatSync } from '../lib/chatSync';
 const lastRead: Record<string, string> = {};
 async function decryptAll(convId: string, ms: Msg[]) {
   const c = useChat.getState().convs.find(x => x.id === convId); const peer = c && !c.group ? c.members[0]?.id : null; if (!peer) return;
@@ -33,18 +36,23 @@ export type Profile = { profile_video?: string | null; name: string; handle: str
 type S = {
   ready: boolean; error: string | null; profile: Profile | null;
   friends: CUser[]; incoming: { id: string; from: CUser; at: number }[]; outgoing: { id: string; to: CUser; at: number }[];
-  convs: Conv[]; msgs: Record<string, Msg[]>; statuses: Status[]; towns: Town[]; townMsgs: Record<string, TMsg[]>; pulse: { social: number; chat: number };
+  convs: Conv[]; msgs: Record<string, Msg[]>; older: Record<string, boolean>; statuses: Status[]; towns: Town[]; townMsgs: Record<string, TMsg[]>; pulse: { social: number; chat: number; detail?: { messages: number; requests: number; notices: number } };
 };
-const init: S = { ready: false, error: null, profile: null, friends: [], incoming: [], outgoing: [], convs: [], msgs: {}, statuses: [], towns: [], townMsgs: {}, pulse: { social: 0, chat: 0 } };
+const init: S = { ready: false, error: null, profile: null, friends: [], incoming: [], outgoing: [], convs: [], msgs: {}, older: {}, statuses: [], towns: [], townMsgs: {}, pulse: { social: 0, chat: 0 } };
 export const useChat = create<S>()(() => init);
 const set = useChat.setState; const get = useChat.getState;
 // Server sends `by`/`from` as "me" | userId plus a `user` object; the UI wants "me" | User.
 const normS = (xs: any[]): Status[] => xs.map(x => ({ ...x, by: x.by === 'me' ? 'me' : x.user ?? x.by }));
 const normT = (xs: any[]): TMsg[] => xs.map(x => ({ ...x, from: x.from === 'me' ? 'me' : x.user ?? x.from }));
+const sync = chatSync<Msg>({
+  page: (id, c) => call<Msg[]>('GET', `/conv/${id}/messages?limit=${PAGE}${c ? `&before=${c.at}&beforeId=${encodeURIComponent(c.id)}` : ''}`),
+  get: id => get().msgs[id] ?? [], older: id => get().older[id], account: () => useSession.getState().activeId,
+  set: (id, rows, older) => { set(s => ({ msgs: { ...s.msgs, [id]: rows }, older: { ...s.older, [id]: older } })); decryptAll(id, rows); },
+});
 const wrap = async <T,>(p: Promise<T>) => { try { const r = await p; set({ error: null }); return r; } catch (e: any) { set({ error: e.message }); throw e; } };
 
 export const chat = {
-  reset: () => set(init),
+  reset: () => { sync.reset(); set(init); },
   convsSorted: () => get().convs.filter(c => !c.request).sort((a, b) => (b.last?.at ?? 0) - (a.last?.at ?? 0)),
   /** Offline cache: restore the last synced chats for the active account (read old chats without internet). */
   async hydrate() { const id = useSession.getState().activeId; if (!id) return; try { const raw = await AsyncStorage.getItem(`vibeloop-chat-cache-${id}`); if (raw && !get().ready) set({ ...JSON.parse(raw), ready: true, error: 'Offline — showing saved chats' }); } catch {} },
@@ -74,14 +82,20 @@ export const chat = {
   },
   async pulse() { if (online()) set({ pulse: await call('GET', '/pulse') }); },
   async refreshConvs() { if (online()) set({ convs: await call('GET', '/conv') }); },
-  async openConv(id: string) { const m = await wrap(call<Msg[]>('GET', `/conv/${id}/messages`)); set(s => ({ msgs: { ...s.msgs, [id]: m } })); decryptAll(id, m); },
+  openConv: (id: string) => wrap(sync.open(id)),
+  /** The page before the oldest message on screen. Safe to call twice: the second call waits for the first. */
+  loadOlder: (id: string): Promise<void> => (online() ? wrap(sync.loadOlder(id)) : Promise.resolve()),
+  /** Reload everything on screen, so deletes and edits made while we weren't listening show. */
+  resync: (id: string) => sync.resync(id),
+  /** After acting on a message: the newest page, plus the page around it when it is further up. */
+  refreshMsg: (id: string, mid: string) => sync.refreshMsg(id, mid),
   /** Read receipts: tell the server everything up to the newest message from others is read (blue ticks for them). */
   async markRead(id: string) { const last = [...(get().msgs[id] ?? [])].reverse().find(m => m.from !== 'me' && !m.pending); if (!last || !feature('readReceipts') || lastRead[id] === last.id) return; lastRead[id] = last.id; if (!rtSend({ type: 'read', convId: id, upTo: last.id })) call('POST', `/conv/${id}/read`, { upTo: last.id }).catch(() => {}); },
   typing(id: string, on: boolean) { if (feature('typing')) rtSend({ type: 'typing', convId: id, on }); },
   /** End-to-end encrypted 1:1 text (NaCl box). Falls back to a clear error — never silently sends plaintext. */
   /** replyTo / sendAt stay outside the ciphertext (routing metadata). Returns keyChanged so the UI can warn. */
   async sendEncrypted(convId: string, peerId: string, text: string, meta: { replyTo?: string; sendAt?: number } = {}) { const { enc, keyChanged } = await encryptFor(peerId, text); await wrap(call('POST', `/conv/${convId}/messages`, { id: 'm_' + Math.random().toString(36).slice(2, 12), kind: 'text', enc, ...meta })); await Promise.all([chat.openConv(convId), chat.refreshConvs()]); return { keyChanged }; },
-  async openSnap(convId: string, id: string) { const r = await wrap(call<any>('POST', `/messages/${id}/open`)); await chat.openConv(convId); return r as { message: Msg; mediaUrl: string }; },
+  async openSnap(convId: string, id: string) { const r = await wrap(call<any>('POST', `/messages/${id}/open`)); await chat.refreshMsg(convId, id); return r as { message: Msg; mediaUrl: string }; },
   /** Send now if possible; otherwise queue in the outbox (shows as pending, sends automatically later). */
   async send(convId: string, body: { text: string; kind?: string; replyTo?: string; poll?: { q: string; options: string[] }; viewOnce?: boolean; sendAt?: number; durationSec?: number; enc?: any }, file?: UploadFile) {
     const id = 'm_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
@@ -94,11 +108,11 @@ export const chat = {
   },
   /** Pending (outbox) messages for a conversation, rendered after the synced ones. */
   pendingFor(convId: string): Msg[] {
-    return useOutbox.getState().items.filter(i => i.kind === 'msg' && i.path === `/conv/${convId}/messages`).map(i => ({ id: i.id, convId, from: 'me', kind: i.body.kind ?? 'text', text: i.body.text, replyTo: null, reactions: [], starred: false, pinned: false, edited: false, deleted: false, at: i.at, expiresAt: null, sendAt: null, poll: null, ref: null, opened: false, pending: true, progress: i.progress, failed: i.status === 'failed' ? i.error ?? 'failed' : undefined, attachment: i.file ? { url: i.file.uri, name: i.file.name, size: i.file.size, mime: i.file.mime, kind: i.file.mime.startsWith('image/') ? 'image' : i.file.mime.startsWith('video/') ? 'video' : 'file' } : null }));
+    return useOutbox.getState().items.filter(i => i.kind === 'msg' && i.path === `/conv/${convId}/messages`).map(i => ({ id: i.id, convId, from: 'me', kind: i.body.kind ?? 'text', text: i.body.text, replyTo: null, reactions: [], starred: false, pinned: false, edited: false, deleted: false, at: i.at, expiresAt: null, sendAt: null, poll: null, ref: null, opened: false, pending: true, progress: i.progress, failed: i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : undefined, attachment: i.file ? { url: i.file.uri, name: i.file.name, size: i.file.size, mime: i.file.mime, kind: i.file.mime.startsWith('image/') ? 'image' : i.file.mime.startsWith('video/') ? 'video' : 'file' } : null }));
   },
-  async msgAction(convId: string, id: string, action: 'react' | 'star' | 'pin' | 'vote' | 'open', body?: any) { const r = await wrap(call<any>('POST', `/messages/${id}/${action}`, body)); await chat.openConv(convId); return r; },
-  async edit(convId: string, id: string, text: string) { await wrap(call('PATCH', `/messages/${id}`, { text })); await chat.openConv(convId); },
-  async undo(convId: string, id: string) { await wrap(call('DELETE', `/messages/${id}`)); await chat.openConv(convId); },
+  async msgAction(convId: string, id: string, action: 'react' | 'star' | 'pin' | 'vote' | 'open', body?: any) { const r = await wrap(call<any>('POST', `/messages/${id}/${action}`, body)); await chat.refreshMsg(convId, id); return r; },
+  async edit(convId: string, id: string, text: string) { await wrap(call('PATCH', `/messages/${id}`, { text })); await chat.refreshMsg(convId, id); },
+  async undo(convId: string, id: string) { await wrap(call('DELETE', `/messages/${id}`)); await chat.refreshMsg(convId, id); },
   /** V7: Delete for me — hidden on this account only; everyone else keeps it. */
   async hideForMe(convId: string, id: string) { await wrap(call('POST', `/messages/${id}/hide`)); set({ msgs: { ...get().msgs, [convId]: (get().msgs[convId] ?? []).filter(m => m.id !== id) } }); },
   /** V7: shared photos & videos / files / links of one chat (newest first). */
@@ -125,7 +139,7 @@ export const chat = {
   async loadStatuses() { if (online()) set({ statuses: normS(await call('GET', '/status')) }); },
   /** Photo/video Moods still uploading (outbox) — shown first in the Moods grid with progress. */
   pendingStatuses(): Status[] {
-    return useOutbox.getState().items.filter(i => i.path === '/status' && i.file).map(i => ({ id: i.id, by: 'me', kind: i.body.kind, text: i.body.text ?? '', moji: null, bg: i.body.bg ?? null, audience: i.body.audience, at: i.at, expiresAt: i.at + 86400_000, pending: true, progress: i.progress, failed: i.status === 'failed' ? i.error ?? 'failed' : undefined, media: { url: i.file!.uri, kind: i.file!.mime.startsWith('video/') ? 'video' : 'image' } }));
+    return useOutbox.getState().items.filter(i => i.path === '/status' && i.file).map(i => ({ id: i.id, by: 'me', kind: i.body.kind, text: i.body.text ?? '', moji: null, bg: i.body.bg ?? null, audience: i.body.audience, at: i.at, expiresAt: i.at + 86400_000, pending: true, progress: i.progress, failed: i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : undefined, media: { url: i.file!.uri, kind: i.file!.mime.startsWith('video/') ? 'video' : 'image' } }));
   },
   async replyStatus(id: string, text: string) { await wrap(call('POST', `/status/${id}/reply`, { text })); await chat.refreshConvs(); },
   async deleteStatus(id: string) { await wrap(call('DELETE', `/status/${id}`)); set({ statuses: normS(await call('GET', '/status')) }); },
@@ -162,7 +176,7 @@ onSent(it => { if (it.path === '/status') chat.loadStatuses().catch(() => {}); i
 // Live updates from the WebSocket gateway: refetch only what changed.
 const live = new Set<string>(); export const watchConv = (id: string | null, on: boolean) => { if (id) on ? live.add(id) : live.delete(id); };
 onEvent('message.new', ev => { if (live.has(ev.convId)) chat.openConv(ev.convId).then(() => chat.markRead(ev.convId)).catch(() => {}); else rtSend({ type: 'delivered', convId: ev.convId, upTo: ev.message?.id }); chat.refreshConvs().catch(() => {}); });
-onEvent('message.updated', ev => { if (live.has(ev.convId)) chat.openConv(ev.convId).catch(() => {}); });
+onEvent('message.updated', ev => { if (ev.message?.id) sync.put(ev.convId, ev.message); if (live.has(ev.convId)) chat.openConv(ev.convId).catch(() => {}); });
 onEvent('receipt', ev => { if (live.has(ev.convId)) chat.openConv(ev.convId).catch(() => {}); });
 onEvent('conv.updated', () => { chat.refreshConvs().catch(() => {}); });
 // STUDIO-031: the inbox could keep "Offline — showing saved chats" after the connection came back (or after the app was
@@ -173,3 +187,12 @@ const retryIfStale = () => { const s = useChat.getState() as any; if (s.error ==
 useOutbox.subscribe((st, prev) => { if (st.online && !prev.online) retryIfStale(); });
 AppState.addEventListener('change', s => { if (s === 'active') retryIfStale(); });
 setInterval(() => { if (useOutbox.getState().online) retryIfStale(); }, 15_000);  // NetInfo can stay 'online' while one load failed
+
+// Back online after a dropped connection: whatever arrived, changed or was deleted in the gap was never pushed to us.
+let wasLive = false;
+useRealtime.subscribe((s, p) => {
+  if (s.status === p.status) return;
+  if (s.status === 'live') { if (wasLive) { sync.markStale(); live.forEach(id => chat.resync(id).then(() => chat.markRead(id)).catch(() => {})); chat.refreshConvs().catch(() => {}); } wasLive = true; }
+});
+// Without the socket, polling covers only the newest page. Older loaded pages are re-read one at a time (chatSync.sweep), never in the background.
+setInterval(() => { if (AppState.currentState === 'active' && online() && useRealtime.getState().status !== 'live') live.forEach(id => { sync.sweep(id, Date.now()).catch(() => {}); }); }, 15_000);

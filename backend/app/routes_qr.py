@@ -131,7 +131,8 @@ def preview(tok: str, u: M.User = Depends(write_limit("ping")), db: Session = De
     if x.target_kind == "group":
         c = db.get(M.Conv, x.target_id)
         if not c or not c.group or not c.members: raise HTTPException(410, "This group is no longer available")
-        from .routes_groups import settings
+        from .routes_groups import settings, need_parent
+        need_parent(db, c, u.id)   # an outsider learns nothing about a room
         return {"kind": x.kind, "target": {"kind": "group", "id": c.id, "name": c.title, "members": len(c.members), "purpose": settings(c)["purpose"]},
                 "alreadyMember": u.id in c.members, "expiresAt": x.expires_at}
     t = db.get(M.Town, x.target_id)
@@ -172,11 +173,12 @@ def _count_use(db: Session, x: QrToken):
 def _use_group(db: Session, x: QrToken, u: M.User, b: UseIn) -> dict:
     """join: the admin who made the code already approved, so the person is added (blocks with any member still refuse);
     request: lands in the group's request list for admins (GET/POST /conv/{cid}/requests)."""
-    from .routes_groups import settings, save, changed
+    from .routes_groups import settings, save, changed, need_parent
     from .v2common import blocked_between
     c = db.get(M.Conv, x.target_id)
     if not c or not c.group or not c.members: raise HTTPException(410, "This group is no longer available")
     if u.id in c.members: raise HTTPException(409, "Already a member")
+    need_parent(db, c, u.id)
     if any(blocked_between(db, u.id, m) for m in c.members): raise HTTPException(403, "You can't join this group")
     from .user_app import setting as ua_setting
     if len(c.members) + 1 > ua_setting(db, "limits.maxGroupSize", u): raise HTTPException(409, "This group is full")

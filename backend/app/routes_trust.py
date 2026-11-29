@@ -737,7 +737,9 @@ def admin_guardian_set(uid: str, b: GuardianAdminIn, a: M.User = Depends(PRIV), 
     _gc_save(db, u, g); audit(db, a.handle, f"guardian.{b.action}", f"{u.handle} {b.note.strip()[:120]}")
     db.add(M.Notice(user_id=u.id, kind="system", title="Guardian consent " + ("approved" if b.action == "grant" else "withdrawn"),
                     body="Your account is fully unlocked." if b.action == "grant" else "Posting and messaging are paused until a parent or guardian approves again."))
-    db.commit(); return gc_json(db, u)
+    db.commit()
+    if b.action != "grant": notify(u.id, "Guardian consent withdrawn", "Posting and messaging are paused until a parent or guardian approves again.", "GuardianConsent")
+    return gc_json(db, u)
 
 class NomineeIn(BaseModel):
     name: str = Field(min_length=2, max_length=80); relationship: str = Field(min_length=2, max_length=40)
