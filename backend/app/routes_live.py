@@ -104,7 +104,7 @@ class StartIn(BaseModel):
 @router.post("/live")
 def start(b: StartIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     _on(db, u)
-    if (u.profile or {}).get("teen"): raise HTTPException(403, "Going live is for adults")
+    from .adult import need_adult; need_adult(u, "Going live is for adults")
     from .routes_trust import assert_not_restricted
     assert_not_restricted(u); cfg = _server(db)
     if db.scalar(select(M.LiveEvent.id).where(M.LiveEvent.author_id == u.id, M.LiveEvent.status == "live")): raise HTTPException(409, "You're already live")
@@ -426,7 +426,7 @@ def set_guest(lid: str, b: GuestIn, u: M.User = Depends(current_user), db: Sessi
     row = _state(db, "live_mod", lid); m = dict(row.value or {}); guests = list(m.get("guests", []))
     if b.on:
         if p.id in m.get("removed", []): raise HTTPException(409, "Let them back in first")
-        if (p.profile or {}).get("teen"): raise HTTPException(403, "Guests on a live must be adults")
+        from .adult import need_adult; need_adult(p, "Guests on a live must be adults", "them")
         from .v2common import blocked_between
         if blocked_between(db, u.id, p.id): raise HTTPException(404, "No one with that @ID")
         if p.id not in guests:
@@ -467,7 +467,7 @@ def set_mod(lid: str, b: ModIn, u: M.User = Depends(current_user), db: Session =
     if p.id == u.id: raise HTTPException(400, "You're already the host")
     row = _state(db, "live_mod", lid); m = dict(row.value or {}); mods = list(m.get("mods", []))
     if b.on:
-        if (p.profile or {}).get("teen"): raise HTTPException(403, "Moderators must be adults")
+        from .adult import need_adult; need_adult(p, "Moderators must be adults", "them")
         if p.id in m.get("removed", []): raise HTTPException(409, "Let them back in first")
         if p.id not in mods:
             if len(mods) >= MAX_MODS: raise HTTPException(409, f"A live can have at most {MAX_MODS} moderators")

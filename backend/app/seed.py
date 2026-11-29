@@ -12,7 +12,7 @@ def run(reset=False):
     db = SessionLocal()
     if db.get(M.User, "usr_riya"): print("already seeded"); return
     t = int(time.time() * 1000); pw = hash_password(DEMO_PASSWORD)
-    U = lambda id, email, handle, name, role, hue=280, **k: M.User(id=id, email=email, handle=handle, name=name, role=role, hue=hue, password_hash=pw, verified=True, **k)
+    U = lambda id, email, handle, name, role, hue=280, **k: M.User(profile={"birthDate": "1995-01-01", "teen": False}, id=id, email=email, handle=handle, name=name, role=role, hue=hue, password_hash=pw, verified=True, **k)
     db.add_all([
         U("usr_admin", "admin@vibeloop.app", "@vibeloop.staff", "VibeLoop Staff", "owner", 250),
         U("usr_riya", "riya@vibeloop.app", "@riya.makes", "Riya Kapoor", "creator", 280, bio="Comedy shorts about office chai life · testing everything in Loops first",
@@ -97,10 +97,10 @@ def seed_v2(db, t):
     from .config_resolver import DEFAULT_ZONES, DEFAULT_SLABS, DEFAULT_LANGS
     MIN = 60_000
     db.add(M.User(id="usr_riya_chat", email="riya@vibeloop.app", handle="@riya.chats", name="Riya (Chat)", role="creator", hue=300, verified=True,
-                  password_hash="!otp-only", created_at=t - 100 * D, profile={"chat_bio": "Chat-only account · DMs open for collabs", "mood": 42}))
-    db.get(M.User, "usr_riya").profile = {"chat_bio": "Chai, comedy & Coimbatore", "mood": 118, "country": "IN", "lang": "en"}
+                  password_hash="!otp-only", created_at=t - 100 * D, profile={"birthDate": "1995-01-01", "teen": False, "chat_bio": "Chat-only account · DMs open for collabs", "mood": 42}))
+    db.get(M.User, "usr_riya").profile = {"birthDate": "1995-01-01", "teen": False, "chat_bio": "Chai, comedy & Coimbatore", "mood": 118, "country": "IN", "lang": "en"}
     for uid, bio in [("u1", "Dosa diaries"), ("u3", "Ask me about SIPs"), ("u4", "Drawing every day"), ("u6", "On a train somewhere")]:
-        db.get(M.User, uid).profile = {"chat_bio": bio}
+        db.get(M.User, uid).profile = {"birthDate": "1995-01-01", "teen": False, "chat_bio": bio}
     F = lambda a, b, since, close=False, bestie=False: [M.Friend(user_id=a, friend_id=b, close=close, bestie=bestie, since=since), M.Friend(user_id=b, friend_id=a, since=since)]
     db.add_all(F("usr_riya", "u1", t - 300 * D, close=True, bestie=True) + F("usr_riya", "u3", t - 200 * D, close=True) + F("usr_riya", "u4", t - 90 * D) + F("usr_riya", "u6", t - 30 * D)
                + F("u1", "u4", t - 50 * D) + F("u4", "u6", t - 40 * D) + F("u1", "u6", t - 20 * D))

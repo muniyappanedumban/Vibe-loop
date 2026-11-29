@@ -97,7 +97,7 @@ def test_two_connections_at_once(client, name):
     with S() as db: assert db.get(M.User, U).profile["social_private"] is True
 
 # Who writes u.profile / u.social without fresh(), and why that is right.
-WITHOUT = {"routes_trust.py": {"apply_age": "a new account, not committed yet"}, "private_account.py": {"set_private": "called after fresh()"}, "routes_onboarding.py": {"_social": "called after fresh()"}, "seed.py": None}
+WITHOUT = {"new_accounts.py": {"apply_defaults": "a new account, not committed yet"}, "routes_trust.py": {"apply_age": "a new account, not committed yet"}, "private_account.py": {"set_private": "called after fresh()"}, "routes_onboarding.py": {"_social": "called after fresh()"}, "seed.py": None}
 def writers(tree):
     for f in ast.walk(tree):
         if not isinstance(f, ast.FunctionDef): continue

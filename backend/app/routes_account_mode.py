@@ -52,8 +52,8 @@ def notify_allowed(db: Session, uid: str, scope: str, channel: str = "push") -> 
     return bool(state(db, u)["notifications"][scope].get(channel, True))
 
 def _adult(u: M.User) -> bool:
-    from .routes_trust import is_teen
-    return not is_teen(u)
+    from .adult import is_known_adult
+    return is_known_adult(u)
 
 def _org_seat(db: Session, uid: str) -> bool:
     r = db.get(M.KV, ("org_seat", uid))
@@ -62,7 +62,7 @@ def _org_seat(db: Session, uid: str) -> bool:
 def availability(db: Session, u: M.User) -> dict:
     out = {"general": {"ok": True}}
     if u.suspended: why = "Not available while the account is restricted"
-    elif not _adult(u): why = "Professional and organisation accounts are for adults (18+)"
+    elif not _adult(u): why = "Professional and organisation accounts are for adults (18+). Add your date of birth in Edit profile if it is missing."
     else: why = None
     out["professional"] = {"ok": why is None, **({"reason": why} if why else {})}
     if why is None and not _org_seat(db, u.id): why = "Needs a seat in a verified organisation — your organisation admin adds you"

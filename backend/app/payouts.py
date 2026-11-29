@@ -77,7 +77,7 @@ def my_kyc(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.put("/me/kyc")
 def submit_kyc(b: KycIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    if (u.profile or {}).get("teen"): raise HTTPException(403, "Payouts are for adults")
+    from .adult import need_adult; need_adult(u, "Payouts are for adults")
     pan = b.pan.upper().strip()
     if not PAN_RE.match(pan): raise HTTPException(400, "Enter a valid PAN (e.g. ABCDE1234F)")
     if not (b.bankAccount or b.vpa): raise HTTPException(400, "Add a bank account or a UPI id")

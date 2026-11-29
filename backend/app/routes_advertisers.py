@@ -105,7 +105,7 @@ def my_adv(db: Session, u: M.User) -> A.Advertiser:
 def create_account(b: AdvIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_money import gate
     gate(db, u, "ads")
-    if (u.profile or {}).get("teen"): raise HTTPException(403, "Business accounts are for adults")
+    from .adult import need_adult; need_adult(u, "Business accounts are for adults")
     if db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == u.id)): raise HTTPException(409, "You already have a business account")
     a = A.Advertiser(owner_id=u.id, business_name=b.businessName.strip(), legal_name=b.legalName.strip(), email=b.email.strip(), phone=b.phone.strip(),
                      category=b.category, website=b.website.strip(), address=b.address.strip(), tax_id=b.taxId.strip(), representative=b.representative.strip())
@@ -249,6 +249,11 @@ def _csv(r: dict):
 
 
 # ================= delivery =================
+def _known_adult(prof: dict) -> bool:
+    from types import SimpleNamespace
+    from .adult import is_known_adult
+    return is_known_adult(SimpleNamespace(profile=prof))
+
 def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int) -> bool:
     from .routes_money import country_of
     if place not in (c.placements or []): return False
@@ -257,7 +262,7 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int) -> boo
     if not MEAS.allowed(db, c.id, u): return False  # running A/B test: this viewer belongs to another arm
     if not c.start_at <= now < c.end_at: return False
     t = c.targeting or {}; prof = u.profile or {}
-    if (t.get("adultsOnly") or t.get("category") in RESTRICTED) and (prof.get("teen") or not prof.get("birthDate")): return False
+    if (t.get("adultsOnly") or t.get("category") in RESTRICTED) and not _known_adult(prof): return False
     if prof.get("teen") and t.get("category") in RESTRICTED: return False
     if t.get("countries") and country_of(u) not in [x.upper() for x in t["countries"]]: return False
     if not ZN.allowed(u, t): return False  # #177 ZoneLock (fail closed for paid campaigns)

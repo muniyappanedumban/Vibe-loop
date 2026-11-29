@@ -47,7 +47,7 @@ class ApplyIn(BaseModel):
 
 @router.post("/me/earn/apply")
 def apply(b: ApplyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    if (u.profile or {}).get("teen"): raise HTTPException(403, "Monetization is for adults")
+    from .adult import need_adult; need_adult(u, "Monetization is for adults")
     from .monetize_eligibility import check as eligibility  # EM-13-115: admin-set criteria, each failing rule named
     el = eligibility(db, u)
     if not el["eligible"]: raise HTTPException(403, {"code": "not_eligible", "message": "You don't meet the earning criteria yet", "rules": [r for r in el["rules"] if not r["ok"]]})
@@ -61,7 +61,8 @@ def apply(b: ApplyIn, u: M.User = Depends(current_user), db: Session = Depends(g
 @router.get("/me/earn/status")
 def earn_status(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     m = db.get(E.CreatorMonetization, u.id); s = earn_settings(db)
-    checks = {"adult": not (u.profile or {}).get("teen") and bool((u.profile or {}).get("birthDate")), "notSuspended": not u.suspended,
+    from .adult import is_known_adult
+    checks = {"adult": is_known_adult(u), "notSuspended": not u.suspended,
               "twoFactor": bool(u.totp_secret)}
     return {"status": m.status if m else "none", "features": (m.features if m else {}), "note": m.note if m else "", "requireApproval": s["requireApproval"],
             "checks": checks, "explain": "Monetization needs staff approval — it is never switched on automatically from follower counts."}
@@ -114,7 +115,7 @@ def send_gift(b: SendGiftIn, u: M.User = Depends(current_user), db: Session = De
     from .routes_money import create_order
     money_on(db, u); s = earn_settings(db)
     if not s["gifts"]: raise HTTPException(403, "Gifts are turned off")
-    if (u.profile or {}).get("teen"): raise HTTPException(403, "Gifts are for adults")
+    from .adult import need_adult; need_adult(u, "Gifts are for adults")
     to = db.get(M.User, b.to)
     if not to or to.suspended: raise HTTPException(404, "User not found")
     if to.id == u.id: raise HTTPException(400, "You can't gift yourself")

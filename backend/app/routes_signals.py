@@ -49,6 +49,7 @@ def _gate(db: Session, u: M.User):
 
 def record(db: Session, u: M.User, items: list[ViewItem]) -> dict:
     from .routes_feed import can_see
+    if (u.profile or {}).get("teen"): return {"recorded": 0, "ignored": len(items)}   # what an under-18 watches, and how long, is not kept
     day, now, rec, ign = _today(), M.now_ms(), 0, 0
     posts = {p.id: p for p in db.scalars(select(M.Post).where(M.Post.id.in_({i.postId for i in items}))).all()}
     for i in items:

@@ -48,6 +48,7 @@ def personalization(u) -> dict:
     """User switches (FSI-1, spec §1 §5): activity-based personalization on by default; using one module's activity in the
     other is off by default and only on with the user's consent."""
     p = ((u.settings or {}).get("personalization") or {})
+    if (u.profile or {}).get("teen"): return {"activity": False, "crossModule": False, "at": p.get("at"), "resetAt": p.get("resetAt"), "locked": True}   # under 18: nothing is ranked by what they watched or liked
     return {"activity": bool(p.get("activity", True)), "crossModule": bool(p.get("crossModule", False)), "at": p.get("at"), "resetAt": p.get("resetAt")}
 
 def validate(patch: dict) -> dict:

@@ -9,6 +9,7 @@ import { call, online, useSession } from '../lib/api';
 import { useChat, chat } from '../chat/useChat';
 import { useStore } from '../store/useStore';
 import { uploadMedia } from '../lib/uploads';
+import { BirthDateCard } from '../components/BirthDateCard';
 
 // All 28 states + 8 UTs (lib/india); same codes as before (TN, KA, KL, MH, DL, WB, TS, GJ …).
 // Avatar & cover use the same resumable /uploads flow as Drops and Blinks.
@@ -62,6 +63,7 @@ export function EditProfile({ navigation, route }: any) {
         <Text style={[T.small, { marginTop: 6 }]}>Tagline (optional)</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{TAGLINES.map(x => <Chip key={x} label={x} active={f.tagline === x} onPress={() => setF({ ...f, tagline: f.tagline === x ? '' : x })} />)}</View>
         <Field label="Or write your own (no links or @IDs)" value={f.tagline ?? ''} onChangeText={v => setF({ ...f, tagline: v })} maxLength={40} placeholder="Chai-powered storyteller" />
+        <BirthDateCard show={show} />
         <Field label="Pronouns (optional)" value={f.pronouns ?? ''} onChangeText={v => setF({ ...f, pronouns: v })} maxLength={20} placeholder="she/her" />
         <Field label="Glow bio (optional)" value={f.social_bio ?? ''} onChangeText={v => setF({ ...f, social_bio: v })} multiline maxLength={160} />
         <Field label="Hush bio (optional)" value={f.chat_bio ?? ''} onChangeText={v => setF({ ...f, chat_bio: v })} maxLength={140} />

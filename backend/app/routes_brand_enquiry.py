@@ -50,7 +50,8 @@ class OpenIn(BaseModel):
 @router.put("/me/enquiry-form")
 def set_open(b: OpenIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u)
-    if b.on and _teen(u): raise HTTPException(403, "Brand enquiries are for adult accounts")
+    if b.on:
+        from .adult import need_adult; need_adult(u, "Brand enquiries are for adult accounts")
     from .kvutil import kv_put
     kv_put(db, "enq_open", u.id, {"on": b.on, "note": b.note.strip()}); db.commit(); return {"on": b.on, "note": b.note.strip()}
 
@@ -66,9 +67,10 @@ def send(uid: str, b: EnqIn, u: M.User = Depends(current_user), db: Session = De
     _gate(db, u)
     t = db.get(M.User, uid)
     if not t or t.suspended or t.id == u.id: raise HTTPException(404, "Not found")
+    from .adult import is_known_adult
     from .v2common import blocked_between
-    if blocked_between(db, u.id, t.id) or not _open(db, uid).get("on") or _teen(t): raise HTTPException(404, "This creator isn't taking enquiries")
-    if _teen(u): raise HTTPException(403, "Brand enquiries are for adult accounts")
+    if blocked_between(db, u.id, t.id) or not _open(db, uid).get("on") or not is_known_adult(t): raise HTTPException(404, "This creator isn't taking enquiries")
+    from .adult import need_adult; need_adult(u, "Brand enquiries are for adult accounts")
     if not EMAIL.match(b.email.strip()): raise HTTPException(400, "Enter a valid contact email")
     if b.budget not in BUDGETS: raise HTTPException(400, f"Budget: one of {', '.join(BUDGETS)}")
     now = M.now_ms(); mine = []

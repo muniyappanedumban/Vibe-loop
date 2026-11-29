@@ -76,7 +76,7 @@ def _on(db: Session, u: M.User | None):
     if not feature(db, u, "leadForms"): raise HTTPException(403, "Lead forms are turned off")
 
 def _adult(u: M.User):
-    if (u.profile or {}).get("teen"): raise HTTPException(403, "Lead forms are for adults")
+    from .adult import need_adult; need_adult(u, "Lead forms are for adults")
 
 class Question(BaseModel):
     id: str = Field(pattern=r"^[a-z0-9_]{1,24}$"); label: str = Field(min_length=1, max_length=120)

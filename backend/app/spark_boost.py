@@ -203,7 +203,7 @@ def quote(budget: int = Query(ge=100, le=100_000_000), u: M.User = Depends(curre
 def buy(b: BoostIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = settings(db)
     if not s["enabled"]: raise HTTPException(403, "Spark Boost is turned off")
-    if (u.profile or {}).get("teen"): raise HTTPException(403, "Boosts are for adults")
+    from .adult import need_adult; need_adult(u, "Boosts are for adults")
     if b.budget < s["minBudget"]: raise HTTPException(400, f"Minimum boost is ₹{s['minBudget'] / 100:g}")
     if b.days > s["maxDays"]: raise HTTPException(400, f"Boosts run at most {s['maxDays']} days")
     _target(db, b.targetKind, b.targetId, u.id)

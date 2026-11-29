@@ -330,6 +330,10 @@ def _zone_ok(z: dict, countries: set, country: str, state: str, pin: str) -> boo
         elif strict: return False  # strict: nothing known to match → never served
     return True
 
+def _adult_of(u) -> bool:
+    from .adult import is_known_adult
+    return is_known_adult(u)
+
 def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surface: str | None = None, screen: str | None = None, module: str = "glow") -> list[Promotion]:
     from .promo_settings import settings as promo_settings
     s = promo_settings(db)
@@ -339,7 +343,7 @@ def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surfa
     if channel == "card": rows = [p for p in rows if surface in (p.surfaces or [])]
     else: rows = [p for p in rows if module in (p.modules or []) and (not p.screens or screen in p.screens)]
     if not rows: return []  # the usual case stops here: two small reads
-    prof = u.profile or {}; teen = bool(prof.get("teen")); adult = bool(prof.get("birthDate")) and not teen
+    prof = u.profile or {}; teen = bool(prof.get("teen")); adult = _adult_of(u)
     country = (prof.get("country") or "").upper()
     brands_ok = set(db.scalars(select(Brand.id).where(Brand.id.in_({p.brand_id for p in rows}), Brand.status == "active")))
     # cards: capped by how often the server showed it; in-app: by how often the app really drew it (it is offered on every screen change)

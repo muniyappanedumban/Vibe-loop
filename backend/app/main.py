@@ -143,6 +143,7 @@ from . import privacy_rules; app.include_router(privacy_rules.router)  # CAT10K 
 from . import group_tools; app.include_router(group_tools.router)  # CAT10K M029 groups + M030 moderation
 from . import routes_money, routes_store, routes_ads, routes_integrations
 for _r in (routes_money, routes_store, routes_ads, routes_integrations): app.include_router(_r.router)
+from . import adult as _adult_mod; app.include_router(_adult_mod.router)  # date of birth, known adults
 from . import routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed
 for _r in (routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed): app.include_router(_r.router)
 from . import routes_pages, routes_reviews, routes_speakup
