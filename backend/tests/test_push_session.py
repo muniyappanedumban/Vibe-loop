@@ -293,6 +293,27 @@ def test_email_change_tells_the_asking_phone_its_own_line_whenever_the_worker_ru
 def test_email_change_is_one_commit():
     src = (APP / "routes_recovery.py").read_text(); i = src.index("_signout_others(db, u, sid)"); assert src[i:src.index("return {\"email\"", i)].count("db.commit()") == 1
 
+@pytest.mark.parametrize("where", ["start_session", "issue", "move_phones", None])
+def test_email_change_happens_whole_or_not_at_all(client, three, bye, monkeypatch, where):
+    from app import refresh_tokens, routes_recovery as RR, routes_security
+    h = three[0]
+    def state():
+        with SessionLocal() as db:
+            u = db.get(M.User, UID)
+            return (u.email, u.token_version, sorted((s.id, bool(s.revoked_at)) for s in db.scalars(select(M.AuthSession).where(M.AuthSession.user_id == UID))), tokens(),
+                    bool(db.get(M.KV, ("recovery_cooldown", UID))), db.get(M.KV, ("email_change", UID)).value.get("newEmail"))
+    with SessionLocal() as db: db.add(M.KV(ns="email_change", key=UID, value={"newEmail": "new@vibeloop.app", "exp": M.now_ms() + 60_000, "tries": 0, "starts": [], "cur": RR._h(UID, "cur", "123456"), "new": RR._h(UID, "new", "654321")})); db.commit()
+    before = state(); body = {"currentCode": "123456", "newCode": "654321"}
+    if where:
+        def boom(*a, **k): raise RuntimeError("broken off")
+        monkeypatch.setattr({"start_session": routes_security, "issue": refresh_tokens, "move_phones": session_end}[where], where, boom)
+        with pytest.raises(RuntimeError): client.post("/me/email/change/confirm", headers=h, json=body)
+        assert state() == before and bye[1]() == [] and client.get("/me", headers=h).status_code == 200
+    else:
+        r = client.post("/me/email/change/confirm", headers=h, json=body); assert r.status_code == 200, r.text
+        new = {"Authorization": f"Bearer {r.json()['token']}"}
+        assert state()[0] == "new@vibeloop.app" and tokens() == ["1"] and live() == ["1"] and client.get("/me", headers=new).status_code == 200 and client.get("/me", headers=h).status_code == 401
+
 def test_a_session_made_before_end_ends_too(client, three):
     with SessionLocal() as db:
         s = M.AuthSession(user_id=UID, device_id="d", device_name="d", ip=""); db.add(s); db.flush(); assert s.id in session_end.end(db, UID); db.rollback()
