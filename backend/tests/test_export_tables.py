@@ -55,6 +55,14 @@ def test_no_side_gets_the_others_id_unless_they_chose_them():
     assert {(t, c) for t, s in X.TWO.items() for cols in s.values() for c in cols if (t, c) in fk} == chosen
 
 
+# Who wrote each text, said here a second time on purpose: the rules in app/export_tables.py are checked against this, not against themselves.
+WROTE = {"b10_compliment_cards": {"message": "from_id", "template": "from_id"}, "b11_shoutouts": {"note": "from_id"}, "b13_lang_requests": {"message": "from_id"},
+         "b15_appreciations": {"text": "from_id"}, "b15_wake_calls": {"note": "from_id"}, "b17_silent_checks": {"answer": "target_id", "note": "target_id"},
+         "b3_questions": {"text": "asker_id", "answer": "owner_id"}, "b3_swaps": {"message": "from_id"}, "b4_mentorships": {"note": "mentee_id", "topic": "mentor_id"},
+         "b5_office_slots": {"topic": "creator_id"}, "b5_thanks": {"text": "author_id"}, "b8_kind_notes": {"text": "from_id"}, "b8_reminders": {"note": "from_id"},
+         "kudos": {"note": "from_id"}}
+
+
 def test_every_two_person_row_keeps_the_other_side_out(client):
     """Words and ids of one side never reach the other side's export, for every table and side, with real rows."""
     from sqlalchemy import Boolean, Integer, BigInteger, Float, JSON, text
@@ -67,16 +75,22 @@ def test_every_two_person_row_keeps_the_other_side_out(client):
             for i, c in enumerate(tab.c):
                 if c.name in fk: row[c.name] = f"u{3 + fk.index(c.name)}"
                 elif c.primary_key: row[c.name] = 987650 + i if isinstance(c.type, (Integer, BigInteger)) else "x-row"
-                elif (t, c.name) == ("orbit_shares", "precision"): row[c.name] = "approx"   # the table allows only its own values
                 elif isinstance(c.type, Boolean): row[c.name] = False
                 elif isinstance(c.type, (Integer, BigInteger, Float)): row[c.name] = 1
                 elif isinstance(c.type, JSON): row[c.name] = []
                 else: row[c.name] = f"w-{c.name}"[: getattr(c.type, "length", None) or 30]
-            db.execute(text("SET LOCAL session_replication_role = replica")); db.execute(tab.delete()); db.execute(tab.insert().values(**row))
+            db.execute(text("SET LOCAL session_replication_role = replica")); db.execute(tab.delete())
+            for (ck,) in db.execute(text("select conname from pg_constraint where contype = 'c' and conrelid = cast(:t as regclass)"), {"t": t}).all():
+                db.execute(text(f'ALTER TABLE "{t}" DROP CONSTRAINT "{ck}"'))   # made-up values; the whole transaction is rolled back
+            db.execute(tab.insert().values(**row))
             for side in fk:
                 out, _ = T.export_other_tables(db, row[side]); got = out.get(t, [])
                 allowed = sides.get(side, [])
                 assert (not got) if not allowed else all(set(g) <= set(allowed) for g in got), (t, side, got)
+                if allowed: assert got, (t, side)
+                for c, writer in WROTE.get(t, {}).items():
+                    if writer != side: assert all(c not in g for g in got), (t, side, c)
+            assert t not in T.export_other_tables(db, "nobody-in-this-row")[0], t
         except AssertionError: raise
         except Exception as e: left.append(f"{t}: {type(e).__name__} {str(e)[:120]}")
         finally: db.rollback(); db.close()

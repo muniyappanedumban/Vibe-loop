@@ -232,7 +232,7 @@ TWO = {t: {side: cols.split() for side, cols in v.items()} for t, v in {
     "b13_lang_requests": {"from_id": "message"}, "b14_group_roles": {"user_id": "conv_id label"}, "b15_appreciations": {"from_id": "conv_id week text"},
     "b15_wake_calls": {"from_id": "due_at note", "to_id": "due_at status on_time woke_at"}, "b16_workout_nudges": {"from_id": "conv_id"},
     "b17_silent_checks": {"asker_id": "", "target_id": "answer note"}, "b3_questions": {"owner_id": "answer", "asker_id": "text"}, "b3_swaps": {"from_id": "message"},
-    "b4_mentorships": {"mentee_id": "topic note"}, "b5_office_slots": {"creator_id": "starts_at minutes status", "booked_by": "starts_at minutes topic status"},
+    "b4_mentorships": {"mentee_id": "note", "mentor_id": "topic"}, "b5_office_slots": {"creator_id": "starts_at minutes topic status", "booked_by": "starts_at minutes status"},
     "b5_thanks": {"author_id": "text"}, "b7_habits": {"owner_id": "title status"}, "b7_lends": {"lender_id": "item due_at returned", "borrower_id": "item due_at returned"},
     "b8_kind_notes": {"from_id": "text"}, "b8_reminders": {"from_id": "note due_at"}, "calls": {"caller_id": "media status started_at ended_at", "callee_id": "media status started_at ended_at"},
     "follow_requests": {"from_id": "to_id status"}, "friend_requests": {"from_id": "to_id status"}, "friends": {"user_id": "friend_id close bestie since"},
