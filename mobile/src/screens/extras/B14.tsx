@@ -1,5 +1,6 @@
 // Add-on batch 14 (Hush) — Night Owl Mode · Group Roles · Shared Shopping List · Polls with Deadlines · Voice Note Notes · Chat Streak.
 // Chat-bound screens take route.params.convId. Everything talks to /addons/b14/*; the server enforces every rule and the addons.hush.* switches (403 when off).
+import { useRefreshable } from '../../lib/refreshScope';
 import React, { useCallback, useState } from 'react';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -14,6 +15,7 @@ type U = { id: string; name: string; handle: string } | null;
 
 function useLoad<X>(path: string | null, needConv = true): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
+  useRefreshable(path ? () => call<X>('GET', path).then(x => { setD(x); setErr(null); }) : null, d !== null);
   const load = useCallback(() => { if (!path) { setErr(needConv ? 'Open this from a chat' : 'Nothing to show'); return; } setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path, needConv]);
   useFocusEffect(load);
   return [d, err, load];

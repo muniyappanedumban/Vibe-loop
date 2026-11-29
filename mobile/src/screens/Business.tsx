@@ -1,3 +1,4 @@
+import { useRefreshable } from '../lib/refreshScope';
 import { Fx, useMotion } from '../lib/motion';
 // #73 VibeLoop Ads Manager (works in the app and the web build). Business sign-up, verification status, ad wallet,
 // campaign wizard (objective → audience → placements → budget & schedule → creative → review), campaign reports with
@@ -25,6 +26,7 @@ export function SandboxBadge() { const api = useSession(x => x.apiUrl); return /
 
 function useLoad<T>(path: string | null, deps: any[] = []) {
   const [d, setD] = useState<T | null>(null); const [err, setErr] = useState<{ msg: string; status?: number } | null>(null); const [n, setN] = useState(0);
+  useRefreshable(path && online() ? () => call<T>('GET', path).then(x => { setD(x); setErr(null); }) : null, d !== null);
   useEffect(() => { if (!path) return; if (!online()) { setErr({ msg: 'Sign in to manage ads.' }); return; } setErr(null); call<T>('GET', path).then(setD).catch(e => setErr({ msg: e.message, status: e.status })); }, [path, n, ...deps]);
   return { d, err, reload: () => setN(x => x + 1), setD };
 }

@@ -1,5 +1,6 @@
 // Privacy & standing: Delete account (grace period + cancel), Download my data, Account standing + appeals.
 // Server: /me/delete, /me/deletion, /me/deletion/cancel, /me/export, /me/standing, /appeals. Admin switches: privacy.*, safety.*.
+import { useRefreshable } from '../lib/refreshScope';
 import React, { useCallback, useState } from 'react';
 import { View, Text, ActivityIndicator, Share, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -11,6 +12,7 @@ import { ago } from '../lib/util';
 
 function useLoad<X>(path: string): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
+  useRefreshable(path ? () => call<X>('GET', path).then(x => { setD(x); setErr(null); }) : null, d !== null);
   const load = useCallback(() => { setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
   useFocusEffect(load);
   return [d, err, load];

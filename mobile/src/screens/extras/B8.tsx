@@ -1,5 +1,6 @@
 // Add-on batch 8 (Hush): Emergency Card · Remind Them · Meeting Notes · Memory Jar · Kindness Streak · Quiet Reply.
 // Every screen talks to /addons/b8/* — the server enforces switches (addons.hush.*), friendship and chat membership.
+import { useRefreshable } from '../../lib/refreshScope';
 import React, { useCallback, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -14,6 +15,7 @@ type Friend = { id: string; name: string; handle: string };
 
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
+  useRefreshable(path ? () => call<X>('GET', path).then(x => { setD(x); setErr(null); }) : null, d !== null);
   const load = useCallback(() => { if (!path) return; setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
   useFocusEffect(load);
   return [d, err, load];

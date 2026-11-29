@@ -1,5 +1,6 @@
 // Add-on batch 13 (Glow): Curious Corner · Wander Lists · Tongue Swap · Lend-a-Hand.
 // Every screen talks to /addons/b13/* — the server enforces each switch (addons.glow.*), every limit and every privacy rule.
+import { useRefreshable } from '../../lib/refreshScope';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -13,6 +14,7 @@ type U = { id: string; name: string; handle: string } | null;
 
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
+  useRefreshable(path ? () => call<X>('GET', path).then(x => { setD(x); setErr(null); }) : null, d !== null);
   const load = useCallback(() => { if (!path) return; setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
   useFocusEffect(load);
   return [d, err, load];

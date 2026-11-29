@@ -1,5 +1,6 @@
 // Add-on batch 12 (Glow): Fit Check · Study Notes Exchange · Pet Corner · Local Deals Board · Daily Doodle Prompt · Creator Milestones.
 // Every screen talks to /addons/b12/* — the server enforces each switch (addons.glow.*), privacy, blocks and every rule.
+import { useRefreshable } from '../../lib/refreshScope';
 import React, { useCallback, useState } from 'react';
 import { View, Text, ActivityIndicator, Pressable, Image } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -17,6 +18,7 @@ const DAY = 86_400_000;
 
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
+  useRefreshable(path ? () => call<X>('GET', path).then(x => { setD(x); setErr(null); }) : null, d !== null);
   const load = useCallback(() => { if (!path) return; setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
   useFocusEffect(load);
   return [d, err, load];

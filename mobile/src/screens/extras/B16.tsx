@@ -1,5 +1,6 @@
 // Add-on batch 16 (Hush) — Recipe Swap Chat · Workout Log Pair · Packing Kits · Mood Weather · Question of the Night · Lost & Found Board.
 // Every screen lives inside a chat (route.params.convId), talks to /addons/b16/* and respects addons.hush.* switches (server returns 403 when off).
+import { useRefreshable } from '../../lib/refreshScope';
 import React, { useCallback, useState } from 'react';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -14,6 +15,7 @@ const GREEN = C.money;
 
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
+  useRefreshable(path ? () => call<X>('GET', path).then(x => { setD(x); setErr(null); }) : null, d !== null);
   const load = useCallback(() => { if (!path) { setErr('Open this from a chat'); return; } setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
   useFocusEffect(load);
   return [d, err, load];

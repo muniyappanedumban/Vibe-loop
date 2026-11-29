@@ -1,5 +1,6 @@
 // Add-on batch 4 (Glow): Photo Prompt · Mentor Match · Hidden Gems · Recipe Box · Book Nook · Meetup Board.
 // Every screen talks to /addons/b4/* — the server enforces the admin switches (addons.glow.*) and every rule.
+import { useRefreshable } from '../../lib/refreshScope';
 import React, { useCallback, useState } from 'react';
 import { View, Text, ActivityIndicator, Pressable, Image } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -16,6 +17,7 @@ type U = { id: string; name: string; handle: string } | null;
 
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
+  useRefreshable(path ? () => call<X>('GET', path).then(x => { setD(x); setErr(null); }) : null, d !== null);
   const load = useCallback(() => { if (!path) return; setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
   useFocusEffect(load);
   return [d, err, load];

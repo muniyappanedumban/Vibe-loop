@@ -8,16 +8,18 @@ const files = fs.readdirSync(SRC, { recursive: true }).filter(f => f.endsWith('.
 const LIST = new Set(['Screen', 'CScreen', 'FlatList', 'SectionList', 'ScrollView']), INPUT = new Set(['TextInput', 'Field', 'CInput', 'NumField']);
 export function scan(file, text) {
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX), out = [];
+  // Names of this file's data hooks that really register with the shared scope (lib/refreshScope).
+  const shared = new Set(sf.statements.filter(s => ts.isFunctionDeclaration(s) && s.name && /^use/.test(s.name.text) && /\buseRefreshable\(/.test(s.body?.getText(sf) ?? '')).map(s => s.name.text));
   const comp = (name, body) => {
-    const r = { name, lists: 0, refresh: 0, plain: 0, get: 0, form: 0, horizontalOnly: true, loaders: new Set() };
+    const r = { name, lists: 0, refresh: 0, plain: 0, scoped: 0, off: 0, get: 0, form: 0, horizontalOnly: true, loaders: new Set() };
     const walk = n => {
       if (ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) {
         const t = n.tagName.getText(sf), props = n.attributes.properties.filter(ts.isJsxAttribute), has = k => props.some(p => p.name.getText(sf) === k);
         if (INPUT.has(t)) r.form++;
-        if (LIST.has(t) && !has('horizontal')) { const real = t !== 'ScrollView' || has('refreshControl') || has('onRefresh'); r.lists++; r.horizontalOnly = false; if (t === 'Screen' || t === 'CScreen' || t === 'FlatList' || t === 'SectionList') r.main = t; else r.main ??= t; if (has('onRefresh') || has('refreshControl')) r.refresh++; else if (real || t === 'ScrollView') r.plain++; }
+        if (LIST.has(t) && !has('horizontal')) { const real = t !== 'ScrollView' || has('refreshControl') || has('onRefresh'); r.lists++; r.horizontalOnly = false; if (t === 'Screen' || t === 'CScreen' || t === 'FlatList' || t === 'SectionList') r.main = t; else r.main ??= t; if ((t === 'Screen' || t === 'CScreen') && props.some(p => p.name.getText(sf) === 'refresh' && p.initializer?.getText(sf) === '{false}')) r.off++; if ((t === 'Screen' || t === 'CScreen')) r.box = 1; if (has('onRefresh') || has('refreshControl')) r.refresh++; else if (real || t === 'ScrollView') r.plain++; }
       }
       if (ts.isCallExpression(n)) {
-        const c = n.expression.getText(sf), a = n.arguments[0];
+        const c = n.expression.getText(sf), a = n.arguments[0]; if (shared.has(c) || c === 'useRefreshable') r.scoped++;
         if (/^(call|apiCall|api)$/.test(c) && a && ts.isStringLiteralLike(a) && a.text === 'GET') r.get++;
         if (/^use\w*Load\w*$/.test(c)) { r.get++; r.loaders.add(c); }
         if (/^chat\.(load|refresh|open|ensure)\w*$/.test(c)) { r.get++; r.loaders.add(c); }
@@ -25,7 +27,7 @@ export function scan(file, text) {
       if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && /^(load|reload|refresh|fetch)\w*$/.test(n.name.text)) r.loaders.add(n.name.text);
       ts.forEachChild(n, walk);
     };
-    walk(body); if (r.lists) out.push(r);
+    walk(body); if (r.box && r.scoped && !r.off) r.refresh++; if (r.lists) out.push(r);
   };
   for (const s of sf.statements) {
     if (ts.isFunctionDeclaration(s) && s.name && /^[A-Z]/.test(s.name.text) && s.body) comp(s.name.text, s.body);

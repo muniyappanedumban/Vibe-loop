@@ -70,14 +70,14 @@ NEEDS (has text input): must be wired so a refresh reloads data without touching
 | screens/Account.tsx#AccountRecovery | Screen | 0 | 3 |  | NEEDS (has text input) |  |
 | screens/Account.tsx#ChangeEmail | Screen | 0 | 4 |  | NEEDS (has text input) |  |
 | screens/AccountMode.tsx#AccountMode | Screen | 1 | 1 | load | NEEDS (has text input) |  |
-| screens/Addons.tsx#Capsules | Screen | 1 | 2 | useLoad | NEEDS (has text input) |  |
-| screens/Addons.tsx#DailySpark | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
+| screens/Addons.tsx#Capsules | Screen | 1 | 2 | useLoad | HAS |  |
+| screens/Addons.tsx#DailySpark | Screen | 1 | 1 | useLoad | HAS |  |
 | screens/Addons.tsx#GlowExtras | Screen | 0 | 0 |  | NEEDS |  |
 | screens/Addons.tsx#HushExtras | Screen | 0 | 0 |  | NEEDS |  |
-| screens/Addons.tsx#HushTab | Screen | 1 | 2 | useLoad | NEEDS (has text input) |  |
-| screens/Addons.tsx#Kudos | Screen | 1 | 2 | useLoad | NEEDS (has text input) |  |
-| screens/Addons.tsx#Pacts | Screen | 1 | 3 | useLoad | NEEDS (has text input) |  |
-| screens/Addons.tsx#SafeArrival | Screen | 2 | 1 | useLoad | NEEDS (has text input) |  |
+| screens/Addons.tsx#HushTab | Screen | 1 | 2 | useLoad | HAS |  |
+| screens/Addons.tsx#Kudos | Screen | 1 | 2 | useLoad | HAS |  |
+| screens/Addons.tsx#Pacts | Screen | 1 | 3 | useLoad | HAS |  |
+| screens/Addons.tsx#SafeArrival | Screen | 2 | 1 | useLoad | HAS |  |
 | screens/AddPhone.tsx#AddPhone | Screen | 1 | 1 |  | NEEDS (has text input) |  |
 | screens/AdPreferences.tsx#AdPreferences | Screen | 1 | 0 | load | NEEDS |  |
 | screens/AskOrShare.tsx#AskOrShare | Screen | 0 | 2 |  | NEEDS (has text input) |  |
@@ -87,11 +87,11 @@ NEEDS (has text input): must be wired so a refresh reloads data without touching
 | screens/Boost.tsx#Boosts | Screen | 1 | 0 | load | NEEDS |  |
 | screens/BrandEnquiry.tsx#BrandEnquiries | Screen | 3 | 1 | load | NEEDS (has text input) |  |
 | screens/BrandEnquiry.tsx#WorkWithMe | Screen | 1 | 3 | load | NEEDS (has text input) |  |
-| screens/Business.tsx#Business | Screen | 2 | 6 | useLoad | NEEDS (has text input) |  |
-| screens/Business.tsx#BusinessBilling | Screen | 3 | 5 | useLoad | NEEDS (has text input) |  |
-| screens/Business.tsx#BusinessCampaign | Screen | 1 | 0 | useLoad | NEEDS |  |
-| screens/Business.tsx#BusinessCampaignNew | Screen | 4 | 7 | useLoad | NEEDS (has text input) |  |
-| screens/Business.tsx#BusinessLeads | Screen | 1 | 0 | useLoad | NEEDS |  |
+| screens/Business.tsx#Business | Screen | 2 | 6 | useLoad | HAS |  |
+| screens/Business.tsx#BusinessBilling | Screen | 3 | 5 | useLoad | HAS |  |
+| screens/Business.tsx#BusinessCampaign | Screen | 1 | 0 | useLoad | HAS |  |
+| screens/Business.tsx#BusinessCampaignNew | Screen | 4 | 7 | useLoad | HAS |  |
+| screens/Business.tsx#BusinessLeads | Screen | 1 | 0 | useLoad | HAS |  |
 | screens/Catalog.tsx#Features | Screen | 0 | 1 |  | NEEDS (has text input) |  |
 | screens/Chains.tsx#BlinkChainScreen | Screen | 1 | 0 |  | NEEDS |  |
 | screens/Chains.tsx#Personas | Screen | 1 | 2 |  | NEEDS (has text input) |  |
@@ -120,118 +120,118 @@ NEEDS (has text input): must be wired so a refresh reloads data without touching
 | screens/Extras.tsx#Growth | Screen | 0 | 0 |  | NEEDS |  |
 | screens/Extras.tsx#SettingsHub | Screen | 0 | 0 |  | NEEDS |  |
 | screens/Extras.tsx#Trust | Screen | 0 | 1 |  | NEEDS (has text input) |  |
-| screens/extras/B10.tsx#ComplimentCards | Screen | 2 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B10.tsx#ComplimentShelf | Screen | 1 | 0 | useLoad | NEEDS |  |
-| screens/extras/B10.tsx#CreatorPollsBoard | Screen | 1 | 2 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B10.tsx#CreatorPollsOf | Screen | 1 | 0 | useLoad | NEEDS |  |
-| screens/extras/B10.tsx#EventCountdowns | Screen | 1 | 2 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B10.tsx#NeighbourNod | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B10.tsx#RemixRelayChain | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B10.tsx#RemixRelays | Screen | 1 | 3 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B10.tsx#SunriseNotes | Screen | 2 | 2 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B11.tsx#BucketBoard | Screen | 2 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B11.tsx#BucketBoardPerson | Screen | 1 | 0 | useLoad | NEEDS |  |
-| screens/extras/B11.tsx#PlaylistPins | Screen | 1 | 4 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B11.tsx#ShoutoutSwap | Screen | 2 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B11.tsx#ThrowbackThursday | Screen | 2 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B11.tsx#TwoTruthsGame | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B11.tsx#TwoTruthsRound | Screen | 1 | 0 | useLoad | NEEDS |  |
-| screens/extras/B11.tsx#VibeSwap | Screen | 1 | 3 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B12.tsx#CreatorMilestone | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B12.tsx#CreatorMilestones | Screen | 1 | 0 | useLoad | NEEDS |  |
-| screens/extras/B12.tsx#DailyDoodlePrompt | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B12.tsx#FitCheck | Screen | 1 | 2 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B12.tsx#FitCheckPost | Screen | 1 | 0 | useLoad | NEEDS |  |
-| screens/extras/B12.tsx#LocalDealsBoard | Screen | 1 | 3 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B12.tsx#PetCorner | Screen | 1 | 2 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B12.tsx#PetCornerPet | Screen | 1 | 2 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B12.tsx#StudyNotesExchange | Screen | 1 | 3 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B12.tsx#StudyNoteView | Screen | 1 | 0 | useLoad | NEEDS |  |
-| screens/extras/B13.tsx#CuriousCorner | Screen | 2 | 4 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B13.tsx#CuriousQuestion | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B13.tsx#LendAHand | Screen | 1 | 5 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B13.tsx#LendAHandNeed | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B13.tsx#TongueSwap | Screen | 2 | 2 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B13.tsx#WanderList | Screen | 1 | 0 | useLoad | NEEDS |  |
+| screens/extras/B10.tsx#ComplimentCards | Screen | 2 | 1 | useLoad | HAS |  |
+| screens/extras/B10.tsx#ComplimentShelf | Screen | 1 | 0 | useLoad | HAS |  |
+| screens/extras/B10.tsx#CreatorPollsBoard | Screen | 1 | 2 | useLoad | HAS |  |
+| screens/extras/B10.tsx#CreatorPollsOf | Screen | 1 | 0 | useLoad | HAS |  |
+| screens/extras/B10.tsx#EventCountdowns | Screen | 1 | 2 | useLoad | HAS |  |
+| screens/extras/B10.tsx#NeighbourNod | Screen | 1 | 1 | useLoad | HAS |  |
+| screens/extras/B10.tsx#RemixRelayChain | Screen | 1 | 1 | useLoad | HAS |  |
+| screens/extras/B10.tsx#RemixRelays | Screen | 1 | 3 | useLoad | HAS |  |
+| screens/extras/B10.tsx#SunriseNotes | Screen | 2 | 2 | useLoad | HAS |  |
+| screens/extras/B11.tsx#BucketBoard | Screen | 2 | 1 | useLoad | HAS |  |
+| screens/extras/B11.tsx#BucketBoardPerson | Screen | 1 | 0 | useLoad | HAS |  |
+| screens/extras/B11.tsx#PlaylistPins | Screen | 1 | 4 | useLoad | HAS |  |
+| screens/extras/B11.tsx#ShoutoutSwap | Screen | 2 | 1 | useLoad | HAS |  |
+| screens/extras/B11.tsx#ThrowbackThursday | Screen | 2 | 1 | useLoad | HAS |  |
+| screens/extras/B11.tsx#TwoTruthsGame | Screen | 1 | 1 | useLoad | HAS |  |
+| screens/extras/B11.tsx#TwoTruthsRound | Screen | 1 | 0 | useLoad | HAS |  |
+| screens/extras/B11.tsx#VibeSwap | Screen | 1 | 3 | useLoad | HAS |  |
+| screens/extras/B12.tsx#CreatorMilestone | Screen | 1 | 1 | useLoad | HAS |  |
+| screens/extras/B12.tsx#CreatorMilestones | Screen | 1 | 0 | useLoad | HAS |  |
+| screens/extras/B12.tsx#DailyDoodlePrompt | Screen | 1 | 1 | useLoad | HAS |  |
+| screens/extras/B12.tsx#FitCheck | Screen | 1 | 2 | useLoad | HAS |  |
+| screens/extras/B12.tsx#FitCheckPost | Screen | 1 | 0 | useLoad | HAS |  |
+| screens/extras/B12.tsx#LocalDealsBoard | Screen | 1 | 3 | useLoad | HAS |  |
+| screens/extras/B12.tsx#PetCorner | Screen | 1 | 2 | useLoad | HAS |  |
+| screens/extras/B12.tsx#PetCornerPet | Screen | 1 | 2 | useLoad | HAS |  |
+| screens/extras/B12.tsx#StudyNotesExchange | Screen | 1 | 3 | useLoad | HAS |  |
+| screens/extras/B12.tsx#StudyNoteView | Screen | 1 | 0 | useLoad | HAS |  |
+| screens/extras/B13.tsx#CuriousCorner | Screen | 2 | 4 | useLoad | HAS |  |
+| screens/extras/B13.tsx#CuriousQuestion | Screen | 1 | 1 | useLoad | HAS |  |
+| screens/extras/B13.tsx#LendAHand | Screen | 1 | 5 | useLoad | HAS |  |
+| screens/extras/B13.tsx#LendAHandNeed | Screen | 1 | 1 | useLoad | HAS |  |
+| screens/extras/B13.tsx#TongueSwap | Screen | 2 | 2 | useLoad | HAS |  |
+| screens/extras/B13.tsx#WanderList | Screen | 1 | 0 | useLoad | HAS |  |
 | screens/extras/B13.tsx#WanderListEdit | Screen | 2 | 7 | loadGuide | NEEDS (has text input) |  |
-| screens/extras/B13.tsx#WanderLists | Screen | 1 | 0 | useLoad | NEEDS |  |
-| screens/extras/B14.tsx#HushChatStreak | Screen | 2 | 0 | useLoad | NEEDS |  |
-| screens/extras/B14.tsx#HushDeadlinePolls | Screen | 1 | 2 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B14.tsx#HushGroupRoles | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B14.tsx#HushNightOwl | Screen | 1 | 2 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B14.tsx#HushShopList | Screen | 1 | 3 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B14.tsx#HushVoiceNoteNotes | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B15.tsx#CountdownTogether | Screen | 1 | 2 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B15.tsx#ExpenseCards | Screen | 2 | 3 | useLoad, reload | NEEDS (has text input) |  |
-| screens/extras/B15.tsx#GratitudeRound | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B15.tsx#HouseRules | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B15.tsx#PlaceNoteDrop | Screen | 1 | 2 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B15.tsx#WakeUpBuddy | Screen | 2 | 2 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B16.tsx#LostFoundBoard | Screen | 1 | 4 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B16.tsx#MoodWeather | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B16.tsx#NightQuestion | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B16.tsx#PackingKits | Screen | 2 | 4 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B16.tsx#RecipeSwap | Screen | 4 | 7 | useLoad, loadBox, loadShelf | NEEDS (has text input) |  |
-| screens/extras/B16.tsx#WorkoutPair | Screen | 1 | 2 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B17.tsx#GroupAnniversary | Screen | 1 | 0 | useLoad | NEEDS |  |
-| screens/extras/B17.tsx#PollOfPlans | Screen | 1 | 3 | useLoad | NEEDS (has text input) |  |
+| screens/extras/B13.tsx#WanderLists | Screen | 1 | 0 | useLoad | HAS |  |
+| screens/extras/B14.tsx#HushChatStreak | Screen | 2 | 0 | useLoad | HAS |  |
+| screens/extras/B14.tsx#HushDeadlinePolls | Screen | 1 | 2 | useLoad | HAS |  |
+| screens/extras/B14.tsx#HushGroupRoles | Screen | 1 | 1 | useLoad | HAS |  |
+| screens/extras/B14.tsx#HushNightOwl | Screen | 1 | 2 | useLoad | HAS |  |
+| screens/extras/B14.tsx#HushShopList | Screen | 1 | 3 | useLoad | HAS |  |
+| screens/extras/B14.tsx#HushVoiceNoteNotes | Screen | 1 | 1 | useLoad | HAS |  |
+| screens/extras/B15.tsx#CountdownTogether | Screen | 1 | 2 | useLoad | HAS |  |
+| screens/extras/B15.tsx#ExpenseCards | Screen | 2 | 3 | useLoad, reload | HAS |  |
+| screens/extras/B15.tsx#GratitudeRound | Screen | 1 | 1 | useLoad | HAS |  |
+| screens/extras/B15.tsx#HouseRules | Screen | 1 | 1 | useLoad | HAS |  |
+| screens/extras/B15.tsx#PlaceNoteDrop | Screen | 1 | 2 | useLoad | HAS |  |
+| screens/extras/B15.tsx#WakeUpBuddy | Screen | 2 | 2 | useLoad | HAS |  |
+| screens/extras/B16.tsx#LostFoundBoard | Screen | 1 | 4 | useLoad | HAS |  |
+| screens/extras/B16.tsx#MoodWeather | Screen | 1 | 1 | useLoad | HAS |  |
+| screens/extras/B16.tsx#NightQuestion | Screen | 1 | 1 | useLoad | HAS |  |
+| screens/extras/B16.tsx#PackingKits | Screen | 2 | 4 | useLoad | HAS |  |
+| screens/extras/B16.tsx#RecipeSwap | Screen | 4 | 7 | useLoad, loadBox, loadShelf | HAS |  |
+| screens/extras/B16.tsx#WorkoutPair | Screen | 1 | 2 | useLoad | HAS |  |
+| screens/extras/B17.tsx#GroupAnniversary | Screen | 1 | 0 | useLoad | HAS |  |
+| screens/extras/B17.tsx#PollOfPlans | Screen | 1 | 3 | useLoad | HAS |  |
 | screens/extras/B17.tsx#SharedNotesPad | Screen | 1 | 1 | load | NEEDS (has text input) |  |
-| screens/extras/B17.tsx#SilentCheck | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B2.tsx#GratitudeJar | Screen | 2 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B2.tsx#HotTakeDuel | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B2.tsx#HotTakeDuels | Screen | 1 | 3 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B2.tsx#MicroChallenge | Screen | 1 | 2 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B2.tsx#MicroChallenges | Screen | 1 | 0 | useLoad | NEEDS |  |
-| screens/extras/B2.tsx#SpotlightWall | Screen | 1 | 0 | useLoad | NEEDS |  |
-| screens/extras/B2.tsx#StreakGarden | Screen | 1 | 0 | useLoad | NEEDS |  |
-| screens/extras/B2.tsx#VibeMeter | Screen | 1 | 0 | useLoad | NEEDS |  |
-| screens/extras/B3.tsx#AskBoxOf | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B3.tsx#AskInbox | Screen | 1 | 2 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B3.tsx#GoalLadder | Screen | 1 | 2 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B3.tsx#LocalPulse | Screen | 2 | 2 | useLoad, refresh | NEEDS (has text input) |  |
-| screens/extras/B3.tsx#MemoryLane | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B3.tsx#SkillSwapBoard | Screen | 3 | 3 | useLoad, refresh | NEEDS (has text input) |  |
-| screens/extras/B3.tsx#WishShelf | Screen | 2 | 3 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B4.tsx#BookNook | Screen | 2 | 3 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B4.tsx#HiddenGems | Screen | 1 | 3 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B4.tsx#MeetupBoard | Screen | 1 | 4 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B4.tsx#MentorMatch | Screen | 1 | 2 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B4.tsx#MentorNotes | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B4.tsx#PhotoPrompt | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B4.tsx#RecipeBox | Screen | 1 | 6 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B4.tsx#RecipeDetail | Screen | 1 | 0 | useLoad | NEEDS |  |
-| screens/extras/B5.tsx#CollabCanvas | Screen | 1 | 3 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B5.tsx#FanMissions | Screen | 1 | 3 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B5.tsx#MoodboardPins | Screen | 2 | 2 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B5.tsx#OfficeHours | Screen | 2 | 1 | useLoad, loadHost | NEEDS (has text input) |  |
-| screens/extras/B5.tsx#ThankYouStories | Screen | 1 | 2 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B5.tsx#TimeLockPolls | Screen | 1 | 2 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B6.tsx#BirthdayBuddy | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B6.tsx#CheckInCircle | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B6.tsx#DecisionDice | Screen | 1 | 2 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B6.tsx#GiftPool | Screen | 1 | 4 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B6.tsx#PlanBoard | Screen | 1 | 3 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B6.tsx#RideRota | Screen | 1 | 3 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B7.tsx#ChoreRotation | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B7.tsx#HabitBuddies | Screen | 2 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B7.tsx#LendLog | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
+| screens/extras/B17.tsx#SilentCheck | Screen | 1 | 1 | useLoad | HAS |  |
+| screens/extras/B2.tsx#GratitudeJar | Screen | 2 | 1 | useLoad | HAS |  |
+| screens/extras/B2.tsx#HotTakeDuel | Screen | 1 | 1 | useLoad | HAS |  |
+| screens/extras/B2.tsx#HotTakeDuels | Screen | 1 | 3 | useLoad | HAS |  |
+| screens/extras/B2.tsx#MicroChallenge | Screen | 1 | 2 | useLoad | HAS |  |
+| screens/extras/B2.tsx#MicroChallenges | Screen | 1 | 0 | useLoad | HAS |  |
+| screens/extras/B2.tsx#SpotlightWall | Screen | 1 | 0 | useLoad | HAS |  |
+| screens/extras/B2.tsx#StreakGarden | Screen | 1 | 0 | useLoad | HAS |  |
+| screens/extras/B2.tsx#VibeMeter | Screen | 1 | 0 | useLoad | HAS |  |
+| screens/extras/B3.tsx#AskBoxOf | Screen | 1 | 1 | useLoad | HAS |  |
+| screens/extras/B3.tsx#AskInbox | Screen | 1 | 2 | useLoad | HAS |  |
+| screens/extras/B3.tsx#GoalLadder | Screen | 1 | 2 | useLoad | HAS |  |
+| screens/extras/B3.tsx#LocalPulse | Screen | 2 | 2 | useLoad, refresh | HAS |  |
+| screens/extras/B3.tsx#MemoryLane | Screen | 1 | 1 | useLoad | HAS |  |
+| screens/extras/B3.tsx#SkillSwapBoard | Screen | 3 | 3 | useLoad, refresh | HAS |  |
+| screens/extras/B3.tsx#WishShelf | Screen | 2 | 3 | useLoad | HAS |  |
+| screens/extras/B4.tsx#BookNook | Screen | 2 | 3 | useLoad | HAS |  |
+| screens/extras/B4.tsx#HiddenGems | Screen | 1 | 3 | useLoad | HAS |  |
+| screens/extras/B4.tsx#MeetupBoard | Screen | 1 | 4 | useLoad | HAS |  |
+| screens/extras/B4.tsx#MentorMatch | Screen | 1 | 2 | useLoad | HAS |  |
+| screens/extras/B4.tsx#MentorNotes | Screen | 1 | 1 | useLoad | HAS |  |
+| screens/extras/B4.tsx#PhotoPrompt | Screen | 1 | 1 | useLoad | HAS |  |
+| screens/extras/B4.tsx#RecipeBox | Screen | 1 | 6 | useLoad | HAS |  |
+| screens/extras/B4.tsx#RecipeDetail | Screen | 1 | 0 | useLoad | HAS |  |
+| screens/extras/B5.tsx#CollabCanvas | Screen | 1 | 3 | useLoad | HAS |  |
+| screens/extras/B5.tsx#FanMissions | Screen | 1 | 3 | useLoad | HAS |  |
+| screens/extras/B5.tsx#MoodboardPins | Screen | 2 | 2 | useLoad | HAS |  |
+| screens/extras/B5.tsx#OfficeHours | Screen | 2 | 1 | useLoad, loadHost | HAS |  |
+| screens/extras/B5.tsx#ThankYouStories | Screen | 1 | 2 | useLoad | HAS |  |
+| screens/extras/B5.tsx#TimeLockPolls | Screen | 1 | 2 | useLoad | HAS |  |
+| screens/extras/B6.tsx#BirthdayBuddy | Screen | 1 | 1 | useLoad | HAS |  |
+| screens/extras/B6.tsx#CheckInCircle | Screen | 1 | 1 | useLoad | HAS |  |
+| screens/extras/B6.tsx#DecisionDice | Screen | 1 | 2 | useLoad | HAS |  |
+| screens/extras/B6.tsx#GiftPool | Screen | 1 | 4 | useLoad | HAS |  |
+| screens/extras/B6.tsx#PlanBoard | Screen | 1 | 3 | useLoad | HAS |  |
+| screens/extras/B6.tsx#RideRota | Screen | 1 | 3 | useLoad | HAS |  |
+| screens/extras/B7.tsx#ChoreRotation | Screen | 1 | 1 | useLoad | HAS |  |
+| screens/extras/B7.tsx#HabitBuddies | Screen | 2 | 1 | useLoad | HAS |  |
+| screens/extras/B7.tsx#LendLog | Screen | 1 | 1 | useLoad | HAS |  |
 | screens/extras/B7.tsx#Off | Screen | 0 | 0 |  | NEEDS |  |
-| screens/extras/B7.tsx#SecretSanta | Screen | 1 | 2 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B7.tsx#TripPlanner | Screen | 1 | 5 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B7.tsx#WatchQueue | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B8.tsx#EmergencyCard | Screen | 2 | 6 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B8.tsx#KindnessStreak | Screen | 2 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B8.tsx#MeetingNotes | Screen | 2 | 3 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B8.tsx#MemoryJar | Screen | 2 | 0 | useLoad | NEEDS |  |
+| screens/extras/B7.tsx#SecretSanta | Screen | 1 | 2 | useLoad | HAS |  |
+| screens/extras/B7.tsx#TripPlanner | Screen | 1 | 5 | useLoad | HAS |  |
+| screens/extras/B7.tsx#WatchQueue | Screen | 1 | 1 | useLoad | HAS |  |
+| screens/extras/B8.tsx#EmergencyCard | Screen | 2 | 6 | useLoad | HAS |  |
+| screens/extras/B8.tsx#KindnessStreak | Screen | 2 | 1 | useLoad | HAS |  |
+| screens/extras/B8.tsx#MeetingNotes | Screen | 2 | 3 | useLoad | HAS |  |
+| screens/extras/B8.tsx#MemoryJar | Screen | 2 | 0 | useLoad | HAS |  |
 | screens/extras/B8.tsx#QuietReply | Screen | 1 | 3 | reload | NEEDS (has text input) |  |
-| screens/extras/B8.tsx#RemindThem | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B9.tsx#ConfessionBox | Screen | 2 | 2 | useLoad, loadBox | NEEDS (has text input) |  |
+| screens/extras/B8.tsx#RemindThem | Screen | 1 | 1 | useLoad | HAS |  |
+| screens/extras/B9.tsx#ConfessionBox | Screen | 2 | 2 | useLoad, loadBox | HAS |  |
 | screens/extras/B9.tsx#Off | Screen | 0 | 0 |  | NEEDS |  |
-| screens/extras/B9.tsx#ReadLaterShelf | Screen | 1 | 3 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B9.tsx#SharedBudget | Screen | 1 | 4 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B9.tsx#StudySprint | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B9.tsx#TimeZoneBoard | Screen | 1 | 4 | useLoad | NEEDS (has text input) |  |
-| screens/extras/B9.tsx#VoteToPin | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
+| screens/extras/B9.tsx#ReadLaterShelf | Screen | 1 | 3 | useLoad | HAS |  |
+| screens/extras/B9.tsx#SharedBudget | Screen | 1 | 4 | useLoad | HAS |  |
+| screens/extras/B9.tsx#StudySprint | Screen | 1 | 1 | useLoad | HAS |  |
+| screens/extras/B9.tsx#TimeZoneBoard | Screen | 1 | 4 | useLoad | HAS |  |
+| screens/extras/B9.tsx#VoteToPin | Screen | 1 | 1 | useLoad | HAS |  |
 | screens/FeedPrefs.tsx#FeedPrefs | Screen | 5 | 1 | load | NEEDS (has text input) |  |
 | screens/FollowList.tsx#FollowList | Screen | 1 | 1 | load | NEEDS (has text input) |  |
 | screens/GetStarted.tsx#GetStarted | Screen | 3 | 0 | load, loadSug | NEEDS |  |
@@ -244,12 +244,12 @@ NEEDS (has text input): must be wired so a refresh reloads data without touching
 | screens/Hub.tsx#SpeakUp | Screen | 1 | 1 | loadMine | NEEDS (has text input) |  |
 | screens/IconKitScreen.tsx#IconKitScreen | FlatList | 0 | 1 |  | NEEDS (has text input) |  |
 | screens/Insights.tsx#BlinkArchive | Screen | 1 | 1 | load | NEEDS (has text input) |  |
-| screens/Insights.tsx#Copyright | Screen | 1 | 2 | useLoad | NEEDS (has text input) |  |
+| screens/Insights.tsx#Copyright | Screen | 1 | 2 | useLoad | HAS |  |
 | screens/Insights.tsx#CopyrightReport | Screen | 0 | 5 |  | NEEDS (has text input) |  |
-| screens/Insights.tsx#CreatorInsights | Screen | 1 | 0 | useLoad | NEEDS |  |
-| screens/Insights.tsx#Highlights | Screen | 1 | 0 | useLoad | NEEDS |  |
-| screens/Insights.tsx#PrivacyDashboard | Screen | 1 | 0 | useLoad | NEEDS |  |
-| screens/Insights.tsx#Wellbeing | Screen | 2 | 0 | useLoad | NEEDS |  |
+| screens/Insights.tsx#CreatorInsights | Screen | 1 | 0 | useLoad | HAS |  |
+| screens/Insights.tsx#Highlights | Screen | 1 | 0 | useLoad | HAS |  |
+| screens/Insights.tsx#PrivacyDashboard | Screen | 1 | 0 | useLoad | HAS |  |
+| screens/Insights.tsx#Wellbeing | Screen | 2 | 0 | useLoad | HAS |  |
 | screens/JoinClips.tsx#JoinClips | Screen | 2 | 3 | loadSounds | NEEDS (has text input) |  |
 | screens/Keepers.tsx#Vault | Screen | 0 | 0 |  | NEEDS |  |
 | screens/LeadFormFill.tsx#LeadFormFill | Screen | 1 | 2 | load | NEEDS (has text input) |  |
@@ -293,20 +293,20 @@ NEEDS (has text input): must be wired so a refresh reloads data without touching
 | screens/PostMedia.tsx#EditPost | Screen | 1 | 1 |  | NEEDS (has text input) |  |
 | screens/PostMedia.tsx#PostDetailScreen | Screen | 1 | 0 | load | NEEDS |  |
 | screens/PostMedia.tsx#Scheduled | Screen | 1 | 0 | load | NEEDS |  |
-| screens/Privacy.tsx#AccountStanding | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
+| screens/Privacy.tsx#AccountStanding | Screen | 1 | 1 | useLoad | HAS |  |
 | screens/Privacy.tsx#DeactivateAccount | Screen | 0 | 2 |  | NEEDS (has text input) |  |
-| screens/Privacy.tsx#DeleteAccount | Screen | 1 | 1 | useLoad | NEEDS (has text input) |  |
+| screens/Privacy.tsx#DeleteAccount | Screen | 1 | 1 | useLoad | HAS |  |
 | screens/Privacy.tsx#MyData | Screen | 1 | 0 |  | NEEDS |  |
 | screens/Recall.tsx#Recall | Screen | 1 | 0 | load | NEEDS |  |
 | screens/SafeSearch.tsx#SafeSearch | Screen | 1 | 0 | load | NEEDS |  |
-| screens/Security.tsx#AccountActivity | Screen | 1 | 0 | useLoad | NEEDS |  |
-| screens/Security.tsx#Devices | Screen | 1 | 0 | useLoad | NEEDS |  |
-| screens/Security.tsx#SecurityCenter | Screen | 1 | 0 | useLoad | NEEDS |  |
-| screens/Security.tsx#TwoFactor | Screen | 1 | 2 | useLoad | NEEDS (has text input) |  |
+| screens/Security.tsx#AccountActivity | Screen | 1 | 0 | useLoad | HAS |  |
+| screens/Security.tsx#Devices | Screen | 1 | 0 | useLoad | HAS |  |
+| screens/Security.tsx#SecurityCenter | Screen | 1 | 0 | useLoad | HAS |  |
+| screens/Security.tsx#TwoFactor | Screen | 1 | 2 | useLoad | HAS |  |
 | screens/ServiceStatus.tsx#ServiceStatus | Screen | 1 | 0 | load | NEEDS |  |
 | screens/SignIn.tsx#SignIn | Screen | 4 | 11 |  | NEEDS (has text input) |  |
 | screens/Social.tsx#Home | Screen | 5 | 0 | loadMore, fetchTab | HAS |  |
-| screens/Social.tsx#Motion | FlatList | 1 | 0 | load | HAS |  |
+| screens/Social.tsx#Motion | FlatList | 2 | 0 | load | HAS |  |
 | screens/SocOriginals.tsx#Cheers | Screen | 1 | 1 | load | NEEDS (has text input) |  |
 | screens/SocOriginals.tsx#ColorDay | Screen | 1 | 0 |  | NEEDS |  |
 | screens/SocOriginals.tsx#Fame | Screen | 1 | 0 | load | NEEDS |  |

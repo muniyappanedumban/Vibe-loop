@@ -1,3 +1,4 @@
+import { useScopeRefresh } from '../lib/refreshScope';
 import { useMotion } from '../lib/motion';
 import React from 'react';
 import { PressScale } from '../lib/motion';
@@ -18,7 +19,8 @@ export const ct = {
 };
 export const hue = (h: number, s = 70, l = 55) => `hsl(${h}, ${s}%, ${l}%)`;
 
-export function CScreen({ children, scroll = true, bottom = 120, onRefresh }: { children: React.ReactNode; scroll?: boolean; bottom?: number; onRefresh?: () => Promise<any> | void }) {
+export function CScreen({ children, scroll = true, bottom = 120, onRefresh: own, refresh = true }: { refresh?: boolean; children: React.ReactNode; scroll?: boolean; bottom?: number; onRefresh?: () => Promise<any> | void }) {
+  const scoped = useScopeRefresh(); const onRefresh = own ?? (refresh ? scoped : undefined);
   const ins = useSafeAreaInsets(); const moPull = useMotion('both.pull_to_refresh'); const [refreshing, setRefreshing] = React.useState(false); const [pullErr, setPullErr] = React.useState(false);
   const pull = onRefresh ? async () => { setRefreshing(true); setPullErr(false); try { await onRefresh(); } catch { setPullErr(true); } finally { setRefreshing(false); } } : undefined;
   const inner = <View style={{ paddingTop: ins.top + 8, paddingHorizontal: 18, paddingBottom: bottom }}>{children}</View>;

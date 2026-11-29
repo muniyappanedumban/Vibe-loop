@@ -1,5 +1,6 @@
 // vibeloop3 feature screens: Wellbeing, Blink archive + highlights, Creator insights, Privacy dashboard, Copyright.
 // All talk to the server (signed in only); offline they show a short explanation instead of fake data.
+import { useRefreshable } from '../lib/refreshScope';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -11,6 +12,7 @@ import { ago } from '../lib/util';
 
 function useLoad<X>(path: string | null, deps: any[] = []) {
   const [data, setData] = useState<X | null>(null); const [err, setErr] = useState('');
+  useRefreshable(path && online() ? () => call<X>('GET', path).then(x => { setData(x); setErr(''); }) : null, data !== null);
   const load = useCallback(() => {
     if (!path) return;
     if (!online()) { setErr('Sign in to use this.'); return; }
