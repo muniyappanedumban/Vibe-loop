@@ -76,6 +76,7 @@ def get_rules(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.put("/me/notif-rules")
 def put_rules(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh_settings; fresh_settings(db, u)
     r = rules(u)
     def ids(v, name, model):
         if not isinstance(v, list) or len(v) > 100 or not all(isinstance(x, str) for x in v): raise HTTPException(400, f"{name}: up to 100 ids")

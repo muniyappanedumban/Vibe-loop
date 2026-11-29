@@ -176,6 +176,7 @@ def mfa_status(u: M.User = Depends(current_user), db: Session = Depends(get_db))
 def mfa_setup(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not ua(db, "security.twoFactor"): raise HTTPException(403, "Two-factor sign-in is not available right now")
     db.refresh(u, attribute_names=["settings", "totp_secret"], with_for_update=True)
+    if (u.settings or {}).get("deletedAt"): db.rollback(); raise HTTPException(401, "This account has been deleted")   # erased while this waited
     if u.totp_secret: raise HTTPException(409, "Two-factor is already on")
     secret = new_secret(); st = dict(u.settings or {}); st["totpPending"] = encrypt(secret); u.settings = st; db.commit()
     label = quote(f"VibeLoop:{u.handle}")
@@ -186,6 +187,7 @@ class CodeIn(BaseModel): code: str = Field(min_length=6, max_length=24)
 def mfa_enable(b: CodeIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     enforce("mfa_verify", u.id, client_ip(req))
     db.refresh(u, attribute_names=["settings", "totp_secret"], with_for_update=True)      # settings are written whole below: from the newest copy, and nobody else meanwhile
+    if (u.settings or {}).get("deletedAt"): db.rollback(); raise HTTPException(401, "This account has been deleted")   # erased while this waited
     if u.totp_secret: raise HTTPException(409, "Two-factor is already on")      # a setup begun before must not replace a working secret
     st = dict(u.settings or {}); pending = decrypt(st.get("totpPending"))
     if not pending: raise HTTPException(400, "Start setup first")

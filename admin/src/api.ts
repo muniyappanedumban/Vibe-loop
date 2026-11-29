@@ -9,7 +9,7 @@ export interface Overview { users: number; creators: number; loops: number; reac
 export interface Report { id: string; reporter: string; target: string; reason: string; reasonCode: string | null; status: string; at: number }
 export interface ApiPayout { id: string; creator: string; amount: number; status: string; at: number; reviewedBy: string | null }
 export interface AuditRow { id: number; at: number; actor: string; action: string; detail: string }
-export interface PrivacyReq { id: string; user: string; kind: string; status: string; at: number }
+export interface PrivacyReq { id: string; user: string; kind: string; status: string; at: number; overdue?: boolean; undated?: boolean; deleteAt?: number | null; held?: boolean; heldSince?: number; first?: { action: string; by: string; until: number; reason?: string | null } | null }
 export interface ApiAnnouncement { id: string; title: string; body: string; audience: string; by: string; at: number }
 export interface SearchResult { users: ApiUser[]; posts: { id: string; text: string }[]; loops: { id: string; title: string }[]; audit: { id: number; action: string; detail: string }[];
   promos?: { id: string; title: string; active: boolean; placement: string[] }[]; uploads?: { id: string; name: string | null; kind: string; mime: string; size: number }[] }

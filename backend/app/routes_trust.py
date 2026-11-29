@@ -69,6 +69,8 @@ def request_delete(b: DeleteIn, req: Request, u: M.User = Depends(current_user_a
     if b.confirm.strip().lstrip("@").lower() != u.handle.lstrip("@").lower(): raise HTTPException(400, f"Type your @ID ({u.handle}) to confirm")
     if u.role in STAFF_ROLES: raise HTTPException(409, "Staff accounts are removed by another owner in the admin panel")
     grace = ua(db, "privacy.deletionGraceDays"); now = M.now_ms()
+    from .private_account import fresh_settings; fresh_settings(db, u)
+    if st(u).get("deleteAt"): db.rollback(); return deletion_json(u)   # asked twice at once: the first date stays
     s = st(u); s.update(deleteRequestedAt=now, deleteAt=now + grace * DAY); u.settings = s
     db.add(M.PrivacyRequest(user_id=u.id, kind="deletion", status="scheduled"))
     sec_event(db, u, "deletion_scheduled", f"in {grace} days", req); audit(db, u.handle, "privacy.self_delete", f"grace={grace}d")
@@ -80,14 +82,19 @@ def request_delete(b: DeleteIn, req: Request, u: M.User = Depends(current_user_a
     db.commit(); return deletion_json(u)
 
 @router.get("/me/deletion")
-def my_deletion(u: M.User = Depends(current_user_any)): return deletion_json(u)
+def my_deletion(u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
+    """asked: the newest request of the form that was never scheduled (it waits, or staff answered it)."""
+    q = db.scalar(select(M.PrivacyRequest).where(M.PrivacyRequest.user_id == u.id, M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status.not_in(("scheduled", "cancelled", "merged"))).order_by(M.PrivacyRequest.at.desc(), M.PrivacyRequest.id.desc()).limit(1))
+    return {**deletion_json(u), "graceDays": ua(db, "privacy.deletionGraceDays"), "allowed": bool(ua(db, "privacy.selfDelete")) and u.role not in STAFF_ROLES and u.role != "owner", "asked": {"status": q.status, "at": q.at} if q else None}
 
 @router.post("/me/deletion/cancel")
 def cancel_delete(req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
+    from .private_account import fresh_settings; fresh_settings(db, u)
     s = st(u)
-    if not s.get("deleteAt"): return deletion_json(u)
+    mine = db.scalars(select(M.PrivacyRequest).where(M.PrivacyRequest.user_id == u.id, M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status.in_(("scheduled", "pending")))).all()
+    if not s.get("deleteAt") and not mine: db.rollback(); return deletion_json(u)
     s.pop("deleteAt", None); s.pop("deleteRequestedAt", None); u.settings = s
-    for r in db.scalars(select(M.PrivacyRequest).where(M.PrivacyRequest.user_id == u.id, M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status == "scheduled")): r.status = "cancelled"
+    for r in mine: r.status = "cancelled"   # "I keep my account" means every open one, also the form's without a date
     sec_event(db, u, "deletion_cancelled", "", req); audit(db, u.handle, "privacy.delete_cancel"); db.commit()
     return deletion_json(u)
 
@@ -175,6 +182,8 @@ def purge_user(db: Session, u: M.User, by: str):
     """Erase personal data now. Idempotent. Content that others may reference is hidden + detached rather than deleted."""
     uid = u.id
     from . import erase_extra
+    db.flush()   # what the caller has set on u (the deletion dates) must not be lost by reading it again
+    db.refresh(u, with_for_update=True)   # the person's row first, as everything else takes it: deleting the rest first would be a circle with a block or a Safe Arrival
     left = erase_steps(db, uid)   # every step that can fail on its own; what failed is tried again (purge_due)
     for pr in db.scalars(select(M.Product).where(M.Product.creator_id == uid)): pr.active = False
     names = []
@@ -209,7 +218,7 @@ def purge_due(db: Session) -> int:
     for uid in due:
         try:
             u = db.get(M.User, uid, with_for_update=True, populate_existing=True); at = (u.settings or {}).get("deleteAt") if u else None
-            if at and not u.settings.get("deletedAt") and at <= now: purge_user(db, u, "system"); n += 1   # asked again: it may have been cancelled meanwhile
+            if at and not u.settings.get("deletedAt") and at <= now and not u.suspended: purge_user(db, u, "system"); n += 1   # asked again: it may have been cancelled meanwhile. Suspended: they can't sign in to cancel, so it is held and staff see it
             db.commit()
         except Exception as e: db.rollback(); log.error("erasing an account failed (%s); tried again next time", type(e).__name__)
     erase_extra.retry(db, erase_again)
@@ -387,7 +396,9 @@ def decide_appeal(aid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Session
     u = db.get(M.User, ap.user_id)
     if b.decision == "reverse":
         if ap.kind == "ban": u.suspended = False
-        elif ap.kind == "restrict": s = st(u); s.pop("restrictedUntil", None); u.settings = s
+        elif ap.kind == "restrict":
+            from .private_account import fresh_settings; fresh_settings(db, u, staff=True)
+            s = st(u); s.pop("restrictedUntil", None); u.settings = s
         elif ap.kind == "post" and (p := db.get(M.Post, ap.target)): p.hidden = False
         elif ap.kind == "media" and (m := db.get(M.MediaFile, ap.target)): m.scan_status = "clean"; m.scan_note = f"cleared on appeal by {a.handle}"
     ap.status = "reversed" if b.decision == "reverse" else "upheld"; ap.note = b.note.strip(); ap.decided_by = a.handle; ap.decided_at = M.now_ms()
@@ -408,8 +419,11 @@ def assert_not_restricted(u: M.User):
         raise HTTPException(403, f"Your account is limited for {mins} more minutes because of unusual activity. You can appeal from Account standing.")
 
 def flag(db: Session, u: M.User, kind: str, detail: str, restrict_hours: int = 24):
+    auto = ua(db, "spam.autoRestrict")
+    if auto:
+        from .private_account import fresh_settings; fresh_settings(db, u)   # before the flag's own row points at the person
     db.add(M.SpamFlag(user_id=u.id, kind=kind, detail=detail[:300]))
-    if ua(db, "spam.autoRestrict") and not restricted(u):
+    if auto and not restricted(u):
         s = st(u); s["restrictedUntil"] = M.now_ms() + restrict_hours * HOUR; u.settings = s
         from .routes_security import event
         event(db, u, "restricted", kind)
@@ -472,7 +486,9 @@ class SpamActIn(BaseModel): action: str = Field(pattern=r"^(clear|restrict|unres
 def admin_spam_act(fid: int, b: SpamActIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     f = db.get(M.SpamFlag, fid)
     if not f: raise HTTPException(404, "No such flag")
-    u = db.get(M.User, f.user_id); s = st(u)
+    u = db.get(M.User, f.user_id)
+    from .private_account import fresh_settings; fresh_settings(db, u, staff=True)
+    s = st(u)
     if b.action == "clear": f.status = "cleared"; s.pop("restrictedUntil", None)
     elif b.action == "unrestrict": s.pop("restrictedUntil", None); f.status = "cleared"
     elif b.action == "restrict": s["restrictedUntil"] = M.now_ms() + 7 * DAY; f.status = "actioned"
@@ -764,10 +780,12 @@ def get_nominee(u: M.User = Depends(current_user), db: Session = Depends(get_db)
 @router.put("/me/nominee")
 def set_nominee(b: NomineeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not ua(db, "privacy.nominee", u): raise HTTPException(403, "Not enabled")
+    from .private_account import fresh_settings; fresh_settings(db, u)
     s = st(u); s["nominee"] = {**b.model_dump(), "at": M.now_ms()}; u.settings = s
     audit(db, u.handle, "privacy.nominee_set", b.relationship); db.commit(); return {"enabled": True, "nominee": s["nominee"]}
 @router.delete("/me/nominee")
 def clear_nominee(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh_settings; fresh_settings(db, u)
     s = st(u); had = s.pop("nominee", None); u.settings = s
     if had: audit(db, u.handle, "privacy.nominee_clear")
     db.commit(); return {"enabled": bool(ua(db, "privacy.nominee", u)), "nominee": None}

@@ -21,6 +21,7 @@ class FakeDB:
     def execute(self, q): return self
     def add(self, o): pass
     flush = commit = rollback = close = lambda self: None
+    def refresh(self, *a, **k): pass
 
 
 NIGHT = {"quietHours": {"on": True, "from": 0, "to": 24, "tzOffsetMin": 0}}

@@ -438,8 +438,9 @@ def test_a_bad_row_in_a_shared_group_hurts_nobody(client, riya, bad):
 
 
 def test_writes_refuse_wrong_types_and_keep_the_old_value(client, riya):
-    assert client.put("/settings", headers=riya, json={"hush": {"whoCanCall": "nobody"}}).status_code == 200
-    r = client.put("/settings", headers=riya, json={"hush": "x"}); assert r.status_code == 422
+    assert client.patch("/me/hush-settings", headers=riya, json={"whoCanCall": "nobody"}).status_code == 200
+    assert client.put("/settings", headers=riya, json={"hush": {"whoCanCall": "everyone"}}).status_code == 200 and client.put("/settings", headers=riya, json={"hush": "x"}).status_code == 200   # an old echo is dropped
+    r = client.put("/settings", headers=riya, json={"quietHours": "x"}); assert r.status_code == 422
     with SessionLocal() as db: assert db.get(M.User, "usr_riya").settings["hush"] == {"whoCanCall": "nobody"}
     assert client.put("/social-prefs", headers=riya, json={"privacy": []}).status_code == 422
 
