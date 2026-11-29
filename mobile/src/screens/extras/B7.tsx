@@ -194,9 +194,9 @@ export function TripPlanner({ route }: any) {
               {t.days.length > 1 ? <Btn small kind="ghost" title="" icon="trash" disabled={busy} onPress={() => patch(t, { op: 'removeDay', dayId: dy.id }, 'Day removed')} /> : null}</View></View>
           {!dy.items.length ? <Text style={T.small}>No stops yet.</Text> : dy.items.map((it, k) => <Row key={it.id} icon="pin" title={`${it.time ? it.time + ' · ' : ''}${it.title}`} sub={it.note || undefined}
             right={<View style={{ flexDirection: 'row', gap: 10 }}>
-              {k > 0 ? <Pressable onPress={() => patch(t, { op: 'moveItem', itemId: it.id, dir: -1 })} accessibilityLabel="Move up" hitSlop={6}><Text style={T.body}>▲</Text></Pressable> : null}
-              {k < dy.items.length - 1 ? <Pressable onPress={() => patch(t, { op: 'moveItem', itemId: it.id, dir: 1 })} accessibilityLabel="Move down" hitSlop={6}><Text style={T.body}>▼</Text></Pressable> : null}
-              <Pressable onPress={() => patch(t, { op: 'deleteItem', itemId: it.id }, 'Stop removed')} accessibilityLabel="Delete stop" hitSlop={6}><Text style={[T.body, { color: C.danger }]}>✕</Text></Pressable>
+              {k > 0 ? <Pressable accessibilityRole="button" onPress={() => patch(t, { op: 'moveItem', itemId: it.id, dir: -1 })} accessibilityLabel="Move up" hitSlop={6}><Text style={T.body}>▲</Text></Pressable> : null}
+              {k < dy.items.length - 1 ? <Pressable accessibilityRole="button" onPress={() => patch(t, { op: 'moveItem', itemId: it.id, dir: 1 })} accessibilityLabel="Move down" hitSlop={6}><Text style={T.body}>▼</Text></Pressable> : null}
+              <Pressable accessibilityRole="button" onPress={() => patch(t, { op: 'deleteItem', itemId: it.id }, 'Stop removed')} accessibilityLabel="Delete stop" hitSlop={6}><Text style={[T.body, { color: C.danger }]}>✕</Text></Pressable>
             </View>} />)}
           {f?.dayId === dy.id ? <View style={{ marginTop: S.sm }}>
             <Field label="Time (HH:MM, optional)" value={f.time} onChangeText={v => setF({ ...f, time: v })} maxLength={5} placeholder="09:30" />
