@@ -1,0 +1,7 @@
+/** The key to speak of: the one in use, and only when the same key is kept for THIS account. Reads only; never makes one. */
+export function ownKey(inUse: string | null, stored: string | null | undefined): string | null {
+  if (!inUse || !stored) return null;
+  try { const j = JSON.parse(stored); return j && j.pk === inUse && typeof j.sk === 'string' && j.sk ? inUse : null; } catch { return null; }
+}
+/** Where e2ee.ts keeps an account's key pair; a test holds the two together. */
+export const keyPlace = (id: string) => `vibeloop.e2ee.${id.replace(/[^\w.-]/g, '_')}`;

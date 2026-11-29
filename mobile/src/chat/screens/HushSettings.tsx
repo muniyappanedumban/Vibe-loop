@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { PushPrefsCard } from '../../screens/System';
 import { MadeBy, MADE_BY } from '../../components/MadeBy';
 import { View, Text, Platform, Share } from 'react-native';
+import { deviceWords } from '../../lib/encryptionWords';
+import { useMyKey } from '../useMyKey';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
 import { CC, BUBBLE_THEMES } from '../theme';
@@ -288,17 +290,17 @@ export function HushCalls({ navigation }: any) {
 // ---------------- security ----------------
 export function HushSecurity({ navigation }: any) {
   const { st, err, patch, toast, show, reload } = useHush(); const fE2ee = useFeature('e2ee'); const fLock = useFeature('chatLock');
-  const [pk, setPk] = useState<string | null>(myPublicKey());
-  useEffect(() => { if (fE2ee && !pk) ensureKeys().then(() => setPk(myPublicKey())).catch(() => {}); }, [fE2ee]);
+  const pk = useMyKey(fE2ee); const said = deviceWords(fE2ee, pk);
+  useEffect(() => { if (fE2ee && !myPublicKey()) ensureKeys().catch(() => {}); }, [fE2ee]);
   if (!st) return <Loading err={err} title="Security" onRetry={reload} />;
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title="Security" sub="Locks, keys & sessions" />
-      <CCard style={fE2ee ? { borderColor: CC.teal } : { borderColor: CC.sun, backgroundColor: CC.sunSoft }}>
-        <View style={{ flexDirection: 'row', gap: 10 }}><ChatIcon name="lock" size={22} color={fE2ee ? CC.teal : '#C98A00'} /><View style={{ flex: 1 }}>
-          <Text style={ct.h3}>End-to-end encryption: {fE2ee ? 'on for 1:1 text' : 'off'}</Text>
-          <Text style={[ct.small, { marginTop: 4 }]}>{fE2ee ? '1:1 text is sealed on your device (NaCl box) when both people have the app. Groups, media and calls are not end-to-end yet. No forward secrecy yet.' : 'VibeLoop has encryption switched off right now.'}</Text>
-          {fE2ee ? <Text style={[ct.small, { marginTop: 8, fontWeight: '700', color: CC.ink, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' }]}>My key: {fingerprint(pk)}</Text> : null}
+      <CCard style={pk ? { borderColor: CC.teal } : { borderColor: CC.sun, backgroundColor: CC.sunSoft }}>
+        <View style={{ flexDirection: 'row', gap: 10 }}><ChatIcon name="lock" size={22} color={pk ? CC.teal : '#C98A00'} /><View style={{ flex: 1 }}>
+          <Text style={ct.h3}>{said.title}</Text>
+          <Text style={[ct.small, { marginTop: 4 }]}>{said.body}</Text>
+          {pk ? <Text style={[ct.small, { marginTop: 8, fontWeight: '700', color: CC.ink, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' }]}>My key: {fingerprint(pk)}</Text> : null}
         </View></View>
       </CCard>
       <CCard style={{ marginTop: 12 }}>
@@ -337,7 +339,7 @@ export function HushStorage({ navigation }: any) {
 /** What Hush encryption does today, in plain words (v7 §13/§30.2). Opened from the chat list's "Learn more". */
 export function E2eeFacts() {
   const rows: [string, string][] = [
-    ['Encrypted per message', '1:1 text is sealed on your device with NaCl box when both of you have keys. The server stores and relays only the sealed text.'],
+    ['Only some 1:1 text', 'Text is end-to-end encrypted only when your device and theirs both have keys. A device without a key can’t encrypt. Each chat says whether it is; if it doesn’t say so, it isn’t.'],
     ['No forward secrecy yet', "Messages use your long-term keys. If a device key leaked, older messages could be read. Rotating session keys are planned."],
     ['Groups are not end-to-end yet', 'Group chats, photos, videos, voice notes and calls are protected in transit (HTTPS) and stored on our server.'],
     ['Independent review pending', "The encryption hasn't been audited by an outside security firm yet. We'll publish the result when it is."],
