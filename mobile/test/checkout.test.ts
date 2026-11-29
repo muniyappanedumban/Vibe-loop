@@ -29,8 +29,10 @@ test('a late success after failed or expired is believed', () => { for (const s 
 test('an unknown status is pending', () => assert.equal(run(PAY, MADE, OPEN, { t: 'returned' }, got('authorised')).step, 'confirming'));
 test('the server sees a double tap once; a lost answer is tried again with the same key', () => {
   assert.equal(C.next(run(PAY), { t: 'pay', key: 'pay_other001' }).key, K);
-  for (const f of [no(0), no(500), no(504), no(408)]) assert.equal(C.next(run(PAY, f), { t: 'pay', key: 'pay_other001' }).key, K, JSON.stringify(f));
-  for (const f of [no(502), no(400), no(409, 'order_closed', O), no(409, 'key_reused', O)]) assert.equal(C.next(run(PAY, f), { t: 'pay', key: 'pay_other001' }).key, 'pay_other001', JSON.stringify(f));
+  for (const f of [no(0), no(500), no(502), no(503), no(504), no(408), no(429), no(400), no(401), no(403), no(404), no(409), no(502, 'something_else')]) assert.equal(C.next(run(PAY, f), { t: 'pay', key: 'pay_other001' }).key, K, JSON.stringify(f));
+  for (const f of [no(502, 'refused', O), no(409, 'order_closed', O), no(409, 'key_reused', O)]) assert.equal(C.next(run(PAY, f), { t: 'pay', key: 'pay_other001' }).key, 'pay_other001', JSON.stringify(f));
+  for (const f of [no(500), no(502), no(503), no(408)]) assert.equal(run(PAY, f).step, 'unsure'); for (const f of [no(429), no(400), no(502, 'refused', O)]) assert.equal(run(PAY, f).step, 'refused');
+  const k = run(PAY, no(409, 'key_reused', O, 'This request was already used.')); assert.match(C.view(k).text, /Check the amount/); assert.equal(k.orderId, null);
 });
 test('an open order is continued, never doubled', () => { for (const s of [run(PAY, MADE), run(PAY, MADE, OPEN), run(PAY, MADE, OPEN, { t: 'returned' }), run(PAY, no(503, 'order_unresolved', O))]) assert.deepEqual(C.next(s, { t: 'pay', key: 'pay_other001' }), s, s.step); });
 test('after an end a new purchase starts clean', () => { for (const e of [got('failed'), got('expired'), got('cancelled'), got('paid')]) { const s = C.next(run(PAY, MADE, OPEN, e), { t: 'pay', key: 'pay_other001' }); assert.deepEqual([s.step, s.key, s.orderId, s.payUrl, s.order], ['starting', 'pay_other001', null, null, null]); } });

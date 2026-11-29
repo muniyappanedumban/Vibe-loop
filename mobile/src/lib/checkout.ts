@@ -1,6 +1,6 @@
 // One checkout: what the sheet knows and says. Pure: no screen, no payment call, no timer, so every rule is tested (test/checkout.test.ts).
 // Rules: only the server's order answer makes a payment paid; coming back from the payment page proves nothing. After an answer was lost the
-// same purchase is sent again with the same key, so it can't become two orders. Nobody is told "nothing was charged" unless the server refused.
+// same purchase is sent again with the same key, so it can't become two orders; a new key only after the server's own code says the old one is over. Nobody is told "nothing was charged" unless the server refused.
 // No gateway is ever named: a server text that names one is not shown.
 import { inr } from './locale';
 export type OrderStatus = 'pending' | 'paid' | 'failed' | 'refunded' | 'cancelled' | 'expired';
@@ -55,7 +55,7 @@ export function next(s: State, e: Event): State {
     case 'pay': {
       if (s.step === 'starting') return s;                                                      // a double tap
       if (s.orderId && !['failed', 'expired', 'cancelled', 'refused', 'paid', 'refunded', 'notFound'].includes(s.step)) return s;   // one is open: continue that one
-      return { ...START, step: 'starting', key: s.key && (s.step === 'offline' || s.step === 'unsure') ? s.key : e.key };   // the same try keeps its key
+      return { ...START, step: 'starting', key: s.key && (s.step === 'offline' || s.step === 'unsure' || s.step === 'refused') ? s.key : e.key };   // the same try keeps its key
     }
     case 'created': {
       if (s.step !== 'starting') return s;
@@ -66,9 +66,10 @@ export function next(s: State, e: Event): State {
     case 'createFailed': {
       if (s.step !== 'starting') return s; const f = e.fail, id = orderId(f.orderId), note = words(f.detail);
       if (f.code === 'order_unresolved') return { ...s, step: 'unsure', orderId: id, note };
-      if (f.code === 'order_closed' || f.code === 'key_reused') return { ...START, step: 'refused', note };      // a new try gets a new key
+      if (f.code === 'refused' || f.code === 'order_closed') return { ...START, step: 'refused', note };          // the server's own clear no: a new try gets a new key
+      if (f.code === 'key_reused') return { ...START, step: 'refused', note: 'What you are buying has changed. Check the amount, then pay again.' };
       if (!f.status) return { ...s, step: 'offline', note: null };
-      return unsureFail(f) && f.status !== 502 ? { ...s, step: 'unsure', orderId: id, note } : { ...START, step: 'refused', note };   // 502: the gateway refused, the server says so
+      return unsureFail(f) ? { ...s, step: 'unsure', orderId: id, note } : { ...s, step: 'refused', note };       // also a 502 without our code (a proxy), and 429: the same key
     }
     case 'opened': return s.step === 'ready' && s.payUrl ? { ...s, step: 'paying', openedAt: e.now, polls: 0 } : s;
     case 'openFailed': return s.step === 'ready' || s.step === 'paying' ? { ...s, step: 'ready', note: 'The payment page could not be opened. Please try again.' } : s;
