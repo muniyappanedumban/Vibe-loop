@@ -110,12 +110,12 @@ def register(b: RegisterIn, req: Request, db: Session = Depends(get_db)):
                hue=secrets.randbelow(360), profile={})
     apply_age(db, u, b.birthDate, age)
     if phone: u.phone = phone
-    db.add(u); db.flush(); SP.remember(db, u, req); audit(db, u.handle, "auth.register")
-    if not phone: return issue_otp(db, u, email, ip)  # older apps: email-only sign-up, unchanged
+    db.add(u); db.flush(); ticket = SP.remember(db, u, req); audit(db, u.handle, "auth.register")
+    if not phone: return {**issue_otp(db, u, email, ip), "signupTicket": ticket}  # older apps: email-only sign-up, unchanged
     from .auth_otp import issue
     e = issue(db, u, channel="email", purpose="reg_email", target=email, identifier=email, ip=ip)
     ph = issue(db, u, channel="sms", purpose="reg_phone", target=phone, identifier=phone, ip=ip)
-    return {"sent": True, "channel": "both", "to": e["to"], "expiresIn": e["expiresIn"], "email": e, "phone": ph,
+    return {"sent": True, "signupTicket": ticket, "channel": "both", "to": e["to"], "expiresIn": e["expiresIn"], "email": e, "phone": ph,
             **({"demoCode": e["demoCode"]} if "demoCode" in e else {})}
 
 class OtpReqIn(BaseModel): identifier: str = Field(min_length=3, max_length=200)
@@ -143,7 +143,7 @@ def otp_request(b: OtpReqIn, req: Request, db: Session = Depends(get_db)):
             raise HTTPException(429, f"Wait {wait // 1000 + 1} s before asking for a new code", headers={"Retry-After": str(wait // 1000 + 1)})
     return issue_otp(db, resolve(db, ident), ident, ip)
 
-class OtpVerifyIn(BaseModel): identifier: str = Field(min_length=3, max_length=200); code: str = Field(min_length=1, max_length=10)
+class OtpVerifyIn(BaseModel): identifier: str = Field(min_length=3, max_length=200); code: str = Field(min_length=1, max_length=10); ticket: str | None = Field(default=None, max_length=60)
 @router.post("/auth/otp/verify")
 def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
     ident, ip = b.identifier.strip(), client_ip(req)
@@ -152,13 +152,20 @@ def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
     from . import signup_proof as SP
     from .auth_otp import detect
     channel = "sms" if detect(ident)[0] == "phone" else "email"
-    if channel == "email" and "@" in ident[1:]: users = [a for a in SP.accounts(db, ident) if a.verified or SP.begun_here(db, a, req)]
-    else: u = resolve(db, ident); users = [u] if u and (u.verified or SP.begun_here(db, u, req)) else []
+    if channel == "email" and "@" in ident[1:]: SP.hold(db, ident); users = SP.accounts(db, ident)
+    else:
+        u = resolve(db, ident); users = [u] if u else []
+        if u: SP.hold(db, u.email)
+    # An unfinished sign-up by email only: the code decides. One of another phone: not. An account made with a password has no phone to ask for; the first proof cleans it (proved).
+    users = [a for a in users if a.verified or not (a.password_hash or "!").startswith("!") or SP.begun_here(db, a, req, b.ticket)]
     if not users: raise bad
     r, u = SP.by_code(db, users, purpose="login", channel=channel, code=b.code); SP.use(r)
     if not u.verified and u.phone and not u.phone_verified and (u.password_hash or "!").startswith("!"):
         db.commit(); raise HTTPException(403, "Finish sign-up: verify your phone number too")  # a phone sign-up is active only when both are verified
     if not u.verified: SP.room(db, u.email)
+    if channel == "email" and SP.waits_for_second_step(db, u):
+        from .routes_security import sign_in_or_challenge
+        audit(db, u.handle, "auth.otp_login", channel); return sign_in_or_challenge(db, u, req, "email code")
     if channel == "email": SP.proved(db, u, ip)
     SP.done(db, u); audit(db, u.handle, "auth.otp_login", channel)
     accounts = db.scalars(select(M.User).where(M.User.email == u.email, M.User.verified == True).order_by(M.User.created_at)).all()  # noqa: E712

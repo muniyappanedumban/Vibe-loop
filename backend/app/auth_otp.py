@@ -130,10 +130,10 @@ def resend_wait(db: Session, u: M.User, purpose: str, channel: str) -> int:
                                                            M.OtpRequest.expires_at > 0).order_by(M.OtpRequest.at.desc()).limit(1))
     return max(0, (last - OTP_TTL_MS + RESEND_SEC * 1000 - M.now_ms()) // 1000 + 1) if last else 0
 
-def pending_signups(db: Session, email: str, req: Request) -> list[M.User]:
+def pending_signups(db: Session, email: str, req: Request, ticket: str | None = None) -> list[M.User]:
     """Unfinished sign-ups of this email that were begun on the asking phone, newest first."""
     from .signup_proof import accounts, begun_here
-    return [a for a in reversed(accounts(db, email)) if not a.verified and (a.password_hash or "!").startswith("!") and begun_here(db, a, req)][:5]
+    return [a for a in reversed(accounts(db, email)) if not a.verified and (a.password_hash or "!").startswith("!") and begun_here(db, a, req, ticket)][:5]
 
 def login_extras(db: Session, u: M.User) -> dict:
     from .user_app import setting
@@ -144,6 +144,7 @@ def login_extras(db: Session, u: M.User) -> dict:
 
 # ---------- sign-up: verify both ----------
 class RegVerifyIn(BaseModel):
+    ticket: str | None = Field(default=None, max_length=60)   # from register; for a client that sends no x-device-id
     email: str = Field(min_length=5, max_length=200)
     emailCode: str | None = Field(default=None, max_length=10); phoneCode: str | None = Field(default=None, max_length=10)
 
@@ -151,7 +152,7 @@ class RegVerifyIn(BaseModel):
 def register_verify(b: RegVerifyIn, req: Request, db: Session = Depends(get_db)):
     ip = client_ip(req); from . import signup_proof as SP
     enforce("otp_verify", f"reg:{b.email.strip().lower()}:{SP.device(req)}", ip)   # per phone: a stranger can't use up the tries of whoever has the address
-    mine = pending_signups(db, b.email, req)
+    SP.hold(db, b.email); mine = pending_signups(db, b.email, req, b.ticket)
     if not mine: raise HTTPException(400, "Invalid or expired code")
     # Each code is looked up by itself and both must belong to the same sign-up; nothing is written before both are right.
     er = pr = u = None
@@ -163,6 +164,8 @@ def register_verify(b: RegVerifyIn, req: Request, db: Session = Depends(get_db))
             if not free_phone_from_pending(db, v.phone, v.id): raise HTTPException(409, "This number is already used by another account")
             u = v
     u = u or mine[0]
+    # Nothing says whose sign-up it is: then both codes in one request, or nothing. Else typing the code a stranger's sign-up had mailed would prove the address for the stranger's.
+    if SP.begun_here(db, u, req, b.ticket) != "sure" and u.phone and not (er and pr): db.rollback(); raise HTTPException(400, "Enter both codes together")
     if er: SP.use(er); SP.proved(db, u, ip); audit(db, u.handle, "auth.otp_verified.email", "reg_email")
     if pr: SP.use(pr); u.phone_verified = True; audit(db, u.handle, "auth.otp_verified.sms", "reg_phone")
     done = u.email_verified and (u.phone_verified or not u.phone)
@@ -175,12 +178,12 @@ def register_verify(b: RegVerifyIn, req: Request, db: Session = Depends(get_db))
     accounts = db.scalars(select(M.User).where(M.User.email == u.email, M.User.verified == True).order_by(M.User.created_at)).all()  # noqa: E712
     return sign_in_or_challenge(db, u, req, "sign-up codes", {"done": True, "user": {**user_json(u), "role": u.role}, "accounts": [user_json(a) for a in accounts], **login_extras(db, u)})
 
-class ResendIn(BaseModel): email: str = Field(min_length=5, max_length=200); channel: str = Field(pattern=r"^(email|sms)$")
+class ResendIn(BaseModel): ticket: str | None = Field(default=None, max_length=60); email: str = Field(min_length=5, max_length=200); channel: str = Field(pattern=r"^(email|sms)$")
 
 @router.post("/auth/otp/resend")
 def resend(b: ResendIn, req: Request, db: Session = Depends(get_db)):
     """Resend one channel's code for a pending sign-up. Unknown email: same answer, nothing sent."""
-    ip = client_ip(req); u = next(iter(pending_signups(db, b.email, req)), None)
+    ip = client_ip(req); u = next(iter(pending_signups(db, b.email, req, b.ticket)), None)
     purpose = "reg_phone" if b.channel == "sms" else "reg_email"
     if u and (wait := resend_wait(db, u, purpose, b.channel)) > 0:
         raise HTTPException(429, f"Wait {wait} s before asking for a new code", headers={"Retry-After": str(wait)})

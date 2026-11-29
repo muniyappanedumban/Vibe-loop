@@ -28,7 +28,7 @@ def test_also_when_the_strangers_is_older(client):
 def test_the_strangers_password_ends_when_the_owner_proves_the_address(client):      # *
     s = post(client, "/auth/signup", HIM, email=V, password=PW, name="S", handle="stranger1").json(); hh = {"Authorization": "Bearer " + s["token"]}; assert client.get("/me", headers=hh).status_code == 200
     assert client.post("/push/token", headers=hh, json={"token": "ExponentPushToken[strange]", "platform": "ios"}).status_code == 200
-    with SessionLocal() as db: u = db.get(M.User, s["user"]["id"]); u.totp_secret = "x"; u.phone = "+919876500099"; db.add(M.RecoveryCode(user_id=u.id, code_hash="y")); db.commit()
+    with SessionLocal() as db: u = db.get(M.User, s["user"]["id"]); u.phone = "+919876500099"; db.add(M.RecoveryCode(user_id=u.id, code_hash="y")); db.commit()
     r = enter(client, code(client)); assert r.status_code == 200 and "token" in r.json() and r.json()["user"]["id"] == s["user"]["id"]
     assert client.get("/me", headers=hh).status_code == 401 and post(client, "/auth/login", HIM, email=V, password=PW).status_code == 401 and post(client, "/auth/refresh", HIM, refreshToken=s["refreshToken"]).status_code == 401
     with SessionLocal() as db:
@@ -55,7 +55,7 @@ def test_google_proves_the_address_too(client, monkeypatch):      # *
     monkeypatch.setattr(G, "verify", lambda t, ids: {"email": V, "sub": "123456789", "iat": 1}); monkeypatch.setattr(RI, "get_config", lambda db, k: {"enabled": True, "clientIds": "c"})
     go = lambda: post(client, "/auth/google", idToken="x" * 30); register(client, HIM, phone="9876543211"); assert go().status_code == 404      # not finished this way
     s = post(client, "/auth/signup", HIM, email=V, password=PW, name="S", handle="stranger1").json(); r = go(); assert r.status_code == 200 and r.json()["user"]["id"] == s["user"]["id"] and post(client, "/auth/login", HIM, email=V, password=PW).status_code == 401
-    with SessionLocal() as db: db.get(M.User, s["user"]["id"]).verified = False; db.get(M.User, s["user"]["id"]).email_verified = False; db.commit()
+    with SessionLocal() as db: u = db.get(M.User, s["user"]["id"]); u.verified = u.email_verified = False; db.commit()
     mine = made(client); assert go().json()["user"]["id"] == mine["user"]["id"]      # a finished one first
 
 # (b) locked out by a stranger's phone
@@ -65,10 +65,10 @@ def test_wrong_guesses_count_for_the_address_not_per_account(client):
     made(client); mail = register(client, ME)["demoCode"]; c = code(client); bad = next(f"{i:06d}" for i in range(9) if f"{i:06d}" not in (mail, c))
     assert [enter(client, bad).status_code for _ in range(5)] == [400] * 4 + [429] and enter(client, c).status_code == 429 and enter(client, mail).status_code == 429
     assert enter(client, code(client)).status_code == 200      # a new code is a new start, the old one stays shut
-def test_many_unfinished_ones_dont_multiply_a_guess(client):
-    made(client); codes = [register(client, ME)["demoCode"] for _ in range(3)]; c = code(client)
-    assert len({*codes, c}) < 4 or [enter(client, x).status_code for x in codes[:2]] == [400, 400]      # only the newest sign-up is asked, beside the finished account
-    assert enter(client, c).status_code == 200
+def test_each_of_several_sign_ups_is_opened_by_its_own_code_and_five_are_asked(client):
+    made(client); rs = [register(client, ME)["demoCode"] for _ in range(3)]; ids = [enter(client, x).json()["user"]["id"] for x in rs]; assert len(set(ids)) == 3
+    with SessionLocal() as db: [setattr(u, "verified", False) for u in db.query(M.User).filter_by(email=V) if u.id in ids[1:]]; db.commit()
+    cs = [register(client, ME)["demoCode"] for _ in range(6)]; assert enter(client, cs[0]).status_code == 400 and enter(client, cs[1]).status_code == 200
 
 # (c) the accounts of an address used up by strangers
 def test_unfinished_ones_dont_use_up_the_accounts(client):      # *
@@ -131,3 +131,105 @@ def test_two_guesses_at_the_same_moment_count_as_two(client):
     def go(): gate.wait(10); out.append(client.post("/auth/otp/verify", json={"identifier": V, "code": wrong(c)}, headers=ME).status_code)
     ratelimit.limiter.reset(); ts = [threading.Thread(target=go) for _ in range(4)]; [t.start() for t in ts]; [t.join(30) for t in ts]
     with SessionLocal() as db: assert max(r.attempts for r in db.query(M.OtpRequest).filter(M.OtpRequest.code_hash.isnot(None), M.OtpRequest.used_at.is_(None))) == 4 and out == [400] * 4
+
+# ---- clients without an id of their own ----
+def test_two_clients_without_an_id_are_not_the_same_phone(client):      # *
+    """The stranger's sign-up (no id) after the owner's (no id): the owner's codes finish the owner's; the stranger's code, typed by the owner, finishes nothing."""
+    a = register(client, {}, phone="9876543210"); s = register(client, {}, phone="9876543211")
+    assert verify(client, {}, emailCode=s["email"]["demoCode"]).status_code == 400 and verify(client, {}, emailCode=s["email"]["demoCode"], phoneCode=a["phone"]["demoCode"]).status_code == 400 and verify(client, {}, phoneCode=s["phone"]["demoCode"]).status_code == 400
+    assert set(users().values()) == {(False, False, False)}; r = verify(client, {}, emailCode=a["email"]["demoCode"], phoneCode=a["phone"]["demoCode"]); assert r.status_code == 200 and r.json()["done"] is True
+def test_the_ticket_is_as_good_as_the_phone(client):
+    a = register(client, {}, phone="9876543210"); s = register(client, {}, phone="9876543211"); go = lambda t, **c: verify(client, {}, ticket=t, **c)
+    assert a["signupTicket"] != s["signupTicket"] and go(a["signupTicket"], emailCode=a["email"]["demoCode"]).json()["emailVerified"] is True and go("x" * 32, phoneCode=a["phone"]["demoCode"]).status_code == 400
+    assert go(a["signupTicket"], phoneCode=a["phone"]["demoCode"]).json()["done"] is True
+    with SessionLocal() as db: assert all(a["signupTicket"] not in str(k.value) and s["signupTicket"] not in str(k.value) for k in db.query(M.KV).filter_by(ns=SP.NS))
+    with SessionLocal() as db:
+        for r in db.query(M.OtpRequest): r.expires_at -= 60_000
+        db.commit()
+    assert post(client, "/auth/otp/resend", {}, email=V, channel="email", ticket=s["signupTicket"]).status_code == 200
+def test_by_email_only_without_an_id_the_code_decides(client):
+    a, s = register(client, {})["demoCode"], register(client, {})["demoCode"]; x = enter(client, a, V, {}); assert x.status_code == 200 and sum(v for v, *_ in users().values()) == 1
+def test_begun_before_this_rule_with_a_phone_needs_both_at_once(client):
+    a = register(client, HIM, phone="9876543210")
+    with SessionLocal() as db: [db.delete(k) for k in db.query(M.KV).filter_by(ns=SP.NS)]; db.commit()
+    assert verify(client, ME, emailCode=a["email"]["demoCode"]).status_code == 400 and verify(client, ME, emailCode=a["email"]["demoCode"], phoneCode=a["phone"]["demoCode"]).json()["done"] is True
+
+# ---- a second factor ----
+def two_step(uid):
+    from app.crypto_store import encrypt
+    from app.routes_security import new_secret
+    s = new_secret()
+    with SessionLocal() as db: db.get(M.User, uid).totp_secret = encrypt(s); db.commit()
+    return s
+def second(client, ticket, secret):
+    import time
+    from app.routes_security import totp_at
+    return post(client, "/auth/mfa/verify", ticket=ticket, code=totp_at(secret, int(time.time()) // 30))
+def test_whoever_reads_the_mailbox_doesnt_pass_the_second_step(client):
+    """The owner set password and second step before proving the address: a code to it takes neither away."""
+    s = post(client, "/auth/signup", email=V, password=PW, name="O", handle="owner11").json(); secret = two_step(s["user"]["id"]); r = enter(client, code(client)); assert r.status_code == 200 and r.json()["mfaRequired"] is True and "token" not in r.json() and "user" not in r.json()
+    with SessionLocal() as db: u = db.get(M.User, s["user"]["id"]); assert verify_password(PW, u.password_hash) and u.totp_secret and (u.verified, u.email_verified) == (False, False)
+    assert second(client, r.json()["mfaTicket"], secret).status_code == 200
+    with SessionLocal() as db: u = db.get(M.User, s["user"]["id"]); assert verify_password(PW, u.password_hash) and u.totp_secret and (u.verified, u.email_verified) == (True, True)      # both shown: everything stays
+def test_a_strangers_second_step_locks_nobody_out(client):
+    s = post(client, "/auth/signup", HIM, email=V, password=PW, name="S", handle="stranger1").json(); two_step(s["user"]["id"]); assert enter(client, code(client)).json()["mfaRequired"] is True
+    mine = made(client); assert mine["user"]["id"] != s["user"]["id"] and enter(client, code(client)).json()["user"]["id"] == mine["user"]["id"]
+def test_password_and_second_step_prove_no_address(client):
+    s = post(client, "/auth/signup", email=V, password=PW, name="O", handle="owner11").json(); secret = two_step(s["user"]["id"]); t = post(client, "/auth/login", email=V, password=PW).json()["mfaTicket"]; assert second(client, t, secret).status_code == 200 and users()[s["user"]["id"]] == (False, False, False)
+def test_two_step_switched_off_for_everybody_is_no_second_step(client, monkeypatch):
+    from app import routes_security as RS
+    s = post(client, "/auth/signup", email=V, password=PW, name="O", handle="owner11").json(); two_step(s["user"]["id"]); monkeypatch.setattr(RS, "mfa_on", lambda db, u: False); assert "token" in enter(client, code(client)).json()
+    with SessionLocal() as db: assert db.get(M.User, s["user"]["id"]).password_hash == "!otp-only"
+
+# ---- a refusal uses nothing up ----
+def test_no_room_leaves_both_codes_unused(client, monkeypatch):
+    from fastapi import HTTPException
+    a = register(client, ME, phone="9876543210"); m = register(client, ME, email="two@example.com")["demoCode"]
+    def full(*x): raise HTTPException(409, "This email already has 1 accounts")
+    with monkeypatch.context() as mp:
+        mp.setattr(SP, "room", full); assert verify(client, ME, emailCode=a["email"]["demoCode"], phoneCode=a["phone"]["demoCode"]).status_code == 409 and enter(client, m, "two@example.com").status_code == 409
+        with SessionLocal() as db: assert db.query(M.OtpRequest).filter(M.OtpRequest.used_at.isnot(None)).count() == 0
+        assert set(users().values()) == {(False, False, False)}
+    assert verify(client, ME, emailCode=a["email"]["demoCode"], phoneCode=a["phone"]["demoCode"]).json()["done"] is True and enter(client, m, "two@example.com").status_code == 200
+def test_two_finishes_at_once_dont_pass_the_limit(client):
+    import threading
+    from tests.conftest import login
+    from tests.test_user_app import put
+    ratelimit.limiter.reset(); assert put(client, login(client, "admin@vibeloop.app"), "base", {"limits": {"maxAccounts": 1}}).status_code == 200
+    cs = [register(client, ME)["demoCode"] for _ in range(2)]; out, gate = [], threading.Barrier(2); ratelimit.limiter.reset()
+    def go(c): gate.wait(10); out.append(client.post("/auth/otp/verify", json={"identifier": V, "code": c}, headers=ME).status_code)
+    ts = [threading.Thread(target=go, args=(c,)) for c in cs]; [t.start() for t in ts]; [t.join(30) for t in ts]; assert sorted(out) == [200, 409] and sum(v for v, *_ in users().values()) == 1
+def test_a_finish_beside_an_erasure_makes_no_circle(client):
+    import threading, time
+    r = register(client, ME); uid = next(iter(users())); out = []; ratelimit.limiter.reset()
+    with SessionLocal() as db:
+        db.get(M.User, uid, with_for_update=True); t = threading.Thread(target=lambda: out.append(client.post("/auth/otp/verify", json={"identifier": V, "code": r["demoCode"]}, headers=ME).status_code)); t.start(); time.sleep(0.6)
+        for x in db.query(M.OtpRequest).filter_by(user_id=uid).with_for_update(): db.delete(x)
+        db.commit()
+    t.join(30); assert out == [400]
+def test_signing_up_is_no_way_to_try_passwords(client):
+    post(client, "/auth/signup", HIM, email=V, password=PW, name="S", handle="stranger1"); ratelimit.limiter.reset(); out = [client.post("/auth/signup", json={"email": V, "password": f"Guess{i}pass", "name": "G", "handle": f"guess{i}x"}, headers=ME).status_code for i in range(8)]; assert out[-1] == 429
+
+# ---- what a stranger can come back with (vibeloop3's P1) ----
+def test_the_strangers_own_phone_goes_too_also_a_proved_one(client):      # *
+    s = post(client, "/auth/signup", HIM, email=V, password=PW, name="S", handle="stranger1").json(); hh = {"Authorization": "Bearer " + s["token"], **HIM}; ratelimit.limiter.reset()
+    c = client.post("/me/phone/start", headers=hh, json={"phone": "9876500077"}).json()["demoCode"]; assert client.post("/me/phone/confirm", headers=hh, json={"code": c}).status_code == 200
+    sms = post(client, "/auth/otp/request", HIM, identifier="9876500077").json()["demoCode"]      # a sign-in code already on the stranger's phone
+    assert enter(client, code(client)).status_code == 200 and enter(client, sms, "9876500077", HIM).status_code == 400
+    with SessionLocal() as db:
+        for r in db.query(M.OtpRequest): r.expires_at -= 60_000
+        db.commit()
+    assert enter(client, post(client, "/auth/otp/request", HIM, identifier="9876500077").json()["demoCode"], "9876500077", HIM).status_code == 400
+    with SessionLocal() as db: u = db.get(M.User, s["user"]["id"]); assert (u.phone, u.phone_verified) == (None, False)
+def test_a_phone_or_address_change_under_way_ends(client):
+    s = post(client, "/auth/signup", HIM, email=V, password=PW, name="S", handle="stranger1").json(); hh = {"Authorization": "Bearer " + s["token"], **HIM}; ratelimit.limiter.reset()
+    client.post("/me/phone/start", headers=hh, json={"phone": "9876500077"}); ratelimit.limiter.reset(); client.post("/me/email/change/start", headers=hh, json={"newEmail": "strange@example.com"})
+    with SessionLocal() as db: db.merge(M.KV(ns="email_change", key=s["user"]["id"], value={"newEmail": "strange@example.com", "exp": M.now_ms() + 600_000})); db.commit()
+    assert enter(client, code(client)).status_code == 200
+    with SessionLocal() as db: assert db.get(M.KV, ("email_change", s["user"]["id"])) is None and db.query(M.OtpRequest).filter(M.OtpRequest.user_id == s["user"]["id"], M.OtpRequest.used_at.is_(None)).count() == 0
+def test_two_first_proofs_at_once_are_one(client):
+    import threading
+    s = post(client, "/auth/signup", HIM, email=V, password=PW, name="S", handle="stranger1").json(); c = code(client); out, gate = [], threading.Barrier(2); ratelimit.limiter.reset()
+    def go(): gate.wait(10); out.append(client.post("/auth/otp/verify", json={"identifier": V, "code": c}, headers=ME).status_code)
+    ts = [threading.Thread(target=go) for _ in range(2)]; [t.start() for t in ts]; [t.join(30) for t in ts]; assert sorted(out) == [200, 400]
+    with SessionLocal() as db: assert db.query(M.Notice).filter_by(user_id=s["user"]["id"], title="Your email is confirmed").count() == 1 and db.get(M.User, s["user"]["id"]).password_hash == "!otp-only"

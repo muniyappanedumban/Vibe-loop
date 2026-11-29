@@ -144,6 +144,8 @@ def mfa_verify(b: MfaIn, req: Request, db: Session = Depends(get_db)):
     u = db.get(M.User, str(data["sub"]))
     if not u or u.suspended or data.get("tv", 0) != (u.token_version or 0): raise HTTPException(401, "Sign-in expired — start again")
     enforce("mfa_verify", u.id, client_ip(req))
+    from . import signup_proof as SP
+    if not u.verified: SP.hold(db, u.email)   # the accounts first, then the code rows
     how = check_second_factor(db, u, b.code)
     if not how:
         event(db, u, "mfa_failed", "", client_ip(req)); db.flush()
@@ -160,6 +162,7 @@ def mfa_verify(b: MfaIn, req: Request, db: Session = Depends(get_db)):
         db.commit()
         raise HTTPException(400, f"Wrong code. {ONCE}")
     if how == "recovery": event(db, u, "recovery_code_used", "", client_ip(req))
+    SP.confirmed(db, u, str(data.get("how")))
     tok = start_session(db, u, req, f"{data.get('how', 'code')} + {how}"); audit(db, u.handle, "auth.mfa_login")
     from .refresh_tokens import issue, sid_of
     rt = issue(db, u, sid_of(tok)); db.commit()

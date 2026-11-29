@@ -71,8 +71,9 @@ def google_sign_in(b: GoogleIn, req: Request, db: Session = Depends(get_db)):
     if not users: return JSONResponse({"needsSignup": True, "email": email, "name": (claims.get("name") or "")[:80]}, status_code=404)
     users.sort(key=lambda x: not x.verified)   # a finished one first; Google proves the address, so whatever stood on an unproved one before ends
     from . import signup_proof as SP
+    SP.hold(db, email)
     if not users[0].verified: SP.room(db, email)
-    SP.proved(db, users[0]); SP.done(db, users[0])
+    if not SP.waits_for_second_step(db, users[0]): SP.proved(db, users[0], client_ip(req)); SP.done(db, users[0])
     u = users[0]   # an email may hold several accounts: Google signs in to the first; switch accounts in the app as usual
     audit(db, u.handle, "auth.login.google", claims["sub"][-6:])
     from .routes_security import sign_in_or_challenge
