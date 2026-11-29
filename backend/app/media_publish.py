@@ -7,11 +7,22 @@ from . import models as M
 PROOF_NS = ("org", "pro_verify")   # verification documents
 
 
+def _is_file(x, mid: str) -> bool: return isinstance(x, str) and x.startswith("/media/") and x[7:].split("?")[0].split(".")[0] == mid
+
+
+def _has(v, mid: str) -> bool:
+    """Only where attachments are kept: never in what somebody wrote. A sentence with a file's address in it decides nothing."""
+    if not isinstance(v, dict): return False
+    lists = [v.get("evidence"), v.get("attachments"), (v.get("verification") or {}).get("evidence") if isinstance(v.get("verification"), dict) else None]
+    return any(_is_file(x, mid) for xs in lists if isinstance(xs, list) for x in xs)
+
+
 def is_proof(db: Session, mid: str) -> bool:
-    """Attached to a report or a support request, or handed in for a verification."""
-    like = f"%/media/{mid}.%"
-    return db.scalar(select(M.Ticket.id).where(or_(cast(M.Ticket.evidence, String).like(like), cast(M.Ticket.history, String).like(like))).limit(1)) is not None \
-        or db.scalar(select(M.KV.key).where(M.KV.ns.in_(PROOF_NS), cast(M.KV.value, String).like(like)).limit(1)) is not None
+    """Attached to a report or a support request, or handed in for a verification. The text search only finds rows to look at."""
+    like = f"%/media/{mid}%"
+    for ev, hist in db.execute(select(M.Ticket.evidence, M.Ticket.history).where(or_(cast(M.Ticket.evidence, String).like(like), cast(M.Ticket.history, String).like(like)))):
+        if any(_is_file(x, mid) for x in ev or []) or any(_has(h, mid) for h in hist or []): return True
+    return any(_has(v, mid) for v in db.scalars(select(M.KV.value).where(M.KV.ns.in_(PROOF_NS), cast(M.KV.value, String).like(like))))
 
 
 def private_use(db: Session, mf: M.MediaFile) -> bool:

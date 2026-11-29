@@ -81,6 +81,19 @@ def test_a_help_article_cannot_publish_a_persons_file(client, admin, riya):
     assert client.put(f"/admin/help/{slug}/meta", headers=admin, json={"media": [{"url": url, "kind": "image", "alt": "A photo"}]}).status_code in (400, 422) and _public(url) is False
 
 
+@pytest.mark.parametrize("where", ["history text", "history note", "history public", "details", "profile text", "organisation text", "longer name", "evidence of another file"])
+def test_a_files_address_written_somewhere_decides_nothing(client, riya, where):
+    url = _up(client, riya); mid = _mid(url); text = f"look at /media/{mid}.png please"
+    ev = [f"/media/{mid}x.png"] if where == "longer name" else ["/media/somethingelse.png"] if where.startswith("evidence") else []
+    h = {"history text": {"at": 1, "msg": text}, "history note": {"at": 1, "note": text}, "history public": {"at": 1, "public": f"/media/{mid}.png"}}.get(where, {"at": 1})
+    with SessionLocal() as db:
+        db.add(M.Ticket(code="SU-TST02", reporter_id="u4", category="other", details=text if where == "details" else "x", evidence=ev, history=[h]))
+        if where == "profile text": db.merge(M.KV(ns="pro_verify", key="u4", value={"note": f"/media/{mid}.png", "evidence": []}))
+        if where == "organisation text": db.merge(M.KV(ns="org", key="u4", value={"name": f"/media/{mid}.png", "verification": {"note": f"/media/{mid}.png", "evidence": []}}))
+        db.commit()
+    assert WAYS["post"](client, riya, url).status_code == 200 and _public(url) is True
+
+
 REVIEWER = "can't be shown publicly. Reject it and ask for a new upload"
 
 
