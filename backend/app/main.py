@@ -12,7 +12,7 @@ from .security import (hash_password, verify_password, password_ok, make_access,
 from .score import loop_score
 from .middleware import SecurityMiddleware
 from . import routes_identity, routes_chat, routes_config
-from .ratelimit import enforce, write_limit
+from .ratelimit import client_ip, enforce, write_limit
 from fastapi import Request
 from .v2common import bare_handle
 from .serial import loop_json, post_json, posts_json, creator_json, chat_json, user_admin_json
@@ -208,7 +208,7 @@ def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
     if err := password_ok(b.password): raise HTTPException(400, err)
     h = b.handle if b.handle.startswith("@") else "@" + b.handle
     from . import signup_proof as SP
-    enforce("register", b.email.strip().lower()[:200], req.client.host if req.client else "")   # the answer below says whether a password fits an unfinished account: no faster than anybody may sign up
+    enforce("register", b.email.strip().lower()[:200], client_ip(req))   # the answer below says whether a password fits an unfinished account: no faster than anybody may sign up
     if len(SP.accounts(db, b.email)) >= 20 or db.scalar(select(M.User.id).where(or_(M.User.handle == h, and_(M.User.email == b.email.lower(), M.User.verified == True))).limit(1)) or any(verify_password(b.password, a.password_hash) for a in SP.accounts(db, b.email)): raise HTTPException(409, "Email or handle already taken")  # noqa: E712  an unfinished one of somebody else doesn't stand in the way
     from .user_app import setting as ua_setting
     if not ua_setting(db, "access.signupOpen"): raise HTTPException(403, "Sign-ups are closed right now")

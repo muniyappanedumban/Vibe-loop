@@ -233,3 +233,8 @@ def test_two_first_proofs_at_once_are_one(client):
     def go(): gate.wait(10); out.append(client.post("/auth/otp/verify", json={"identifier": V, "code": c}, headers=ME).status_code)
     ts = [threading.Thread(target=go) for _ in range(2)]; [t.start() for t in ts]; [t.join(30) for t in ts]; assert sorted(out) == [200, 400]
     with SessionLocal() as db: assert db.query(M.Notice).filter_by(user_id=s["user"]["id"], title="Your email is confirmed").count() == 1 and db.get(M.User, s["user"]["id"]).password_hash == "!otp-only"
+def test_signing_up_is_counted_per_person_behind_a_proxy(client, monkeypatch):
+    """Behind the load balancer everybody comes from one address: the limit is for whoever it names, not for all of them together."""
+    monkeypatch.setattr(ratelimit, "TRUST_PROXY", True); ratelimit.limiter.reset()
+    go = lambda i, ip: client.post("/auth/signup", json={"email": f"px{i}@example.com", "password": PW, "name": "P", "handle": f"proxy{i}x"}, headers={"x-forwarded-for": f"{ip}, 10.0.0.1"}).status_code
+    assert [go(i, f"203.0.113.{i}") for i in range(8)] == [200] * 8 and [go(20 + i, "203.0.113.99") for i in range(6)][-1] == 429
