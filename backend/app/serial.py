@@ -2,6 +2,7 @@
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from . import models as M
+from .post_edit import edit_json, media_json
 from .score import loop_score
 
 def loop_json(db: Session, l: M.Loop, rs: list | None = None) -> dict:
@@ -26,7 +27,7 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
             "reactions": {**{k: counts.get(k, 0) for k in ["heart", "fire", "laugh", "touch", "clap", "boom"]}, **{k: n for k, n in counts.items() if k.startswith("m") and n >= 1}},
             "comments": [{"by": me_id(c.by, me), "text": c.text, **({"mediaUrl": c.media_url} if c.media_url else {}), **({"moji": c.moji} if c.moji is not None else {})} for c in cms],  # Rich Replies show in previews
             "mediaUrl": p.media_url, "lens": p.lens, "lat": p.lat, "lng": p.lng, "tags": p.tags or [], "collab": p.collab, "sound": p.sound, "audience": p.audience,
-            "mediaKind": p.media_kind, "edit": p.edit, "canvas": p.canvas, "media": p.media or ([{"url": p.media_url, "kind": p.media_kind or "image"}] if p.media_url else []),
+            "mediaKind": p.media_kind, "edit": edit_json(p.edit, (pre.get("duet") or {}).get((p.edit or {}).get("duetOf"))), "canvas": p.canvas, "media": media_json(p.media) or ([{"url": p.media_url, "kind": p.media_kind or "image"}] if p.media_url else []),
             "publishAt": p.publish_at, "scheduled": p.publish_at is not None, "pinned": bool(p.pinned_at), "commentCount": pre["ccount"].get(p.id, 0),
             "poll": ({"q": p.poll["q"], "options": [{"text": o["text"], "votes": o["votes"]} for o in p.poll["options"]], "myVote": (p.poll.get("voters") or {}).get(me.id)} if p.poll else None)}
 
@@ -56,6 +57,10 @@ def preload_posts(db: Session, posts: list) -> dict:
     # EM-13-111: collab tags need the partner's yes (KV "collab"/<post id>); posts from before this have no row = accepted
     cids = [p.id for p in posts if p.collab]
     out["collab"] = {r.key: (r.value or {}).get("status") for r in db.scalars(select(M.KV).where(M.KV.ns == "collab", M.KV.key.in_(cids)))} if cids else {}
+    # a duet without its own file yet plays the other clip as that post shows it now (gone with the post)
+    of = {p.edit["duetOf"] for p in posts if isinstance(p.edit, dict) and p.edit.get("duetOf") and not p.edit.get("rendered")}
+    out["duet"] = dict(db.execute(select(M.Post.id, M.Post.media_url).where(M.Post.id.in_(of), M.Post.hidden == False, M.Post.publish_at.is_(None),  # noqa: E712
+                                                                            M.Post.audience == "public")).all()) if of else {}
     return out
 
 def posts_json(db: Session, posts: list, me: M.User) -> list[dict]:
