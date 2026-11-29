@@ -7,6 +7,23 @@ from app.security import verify_password
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
+LOCAL = "postgresql+psycopg://u:p@127.0.0.1:55493/test_x"
+BAD_DB = [{}, {"DATABASE_URL": ""}, {"DATABASE_URL": "  "}, {"DATABASE_URL": "not a url"}, {"DATABASE_URL": "postgresql:///test_x"}, {"DATABASE_URL": "postgresql+psycopg://u:p@db:5432/test_x"},
+          {"DATABASE_URL": "postgresql+psycopg://u:p@10.0.0.5/test_x"}, {"DATABASE_URL": "postgresql+psycopg://u:p@localhost.example.com/test_x"}, {"DATABASE_URL": LOCAL + "?host=10.0.0.5"},
+          {"DATABASE_URL": LOCAL + "?hostaddr=10.0.0.5"}, {"DATABASE_URL": LOCAL + "?service=prod"}, {"DATABASE_URL": LOCAL, "PGHOSTADDR": "10.0.0.5"}, {"DATABASE_URL": LOCAL, "PGSERVICE": "prod"}]
+@pytest.mark.parametrize("env", BAD_DB)
+def test_reset_refuses_anything_not_clearly_on_this_machine(env):
+    with pytest.raises(RuntimeError, match="drop every table") as e: SP.check(SP.generate(), True, {"ENV": "dev", **env})
+    assert "u:p@" not in str(e.value)
+    SP.check(SP.generate(), False, {"ENV": "dev", **env})      # seeding without a reset is not affected
+@pytest.mark.parametrize("host", ["localhost", "127.0.0.1", "[::1]"])
+def test_reset_is_allowed_on_this_machine(host): SP.check(SP.generate(), True, {"ENV": "dev", "DATABASE_URL": f"postgresql+psycopg://u:p@{host}:55493/test_x"})
+def test_reset_refuses_before_touching_a_table(monkeypatch):
+    import sqlalchemy as sa
+    touched = []; monkeypatch.setattr(sa.MetaData, "drop_all", lambda *a, **k: touched.append(1)); monkeypatch.delenv("DATABASE_URL")
+    with pytest.raises(RuntimeError): seed.run(reset=True)
+    assert not touched
+
 @pytest.mark.parametrize("pw", ["", "   ", "short", "a" * 20, "x" * 13])
 def test_weak_is_refused(pw): assert SP.problem(pw)
 def test_retired_is_refused(monkeypatch):
@@ -19,7 +36,7 @@ def test_a_server_never_drops_tables(env):
 def test_prod_needs_a_password():
     with pytest.raises(RuntimeError, match="without SEED_PASSWORD"): SP.check("", False, {"ENV": "prod"})
     with pytest.raises(RuntimeError): SP.check("short", False, {"ENV": "dev"})
-    SP.check("", False, {"ENV": "dev"}); SP.check(SP.generate(), True, {"ENV": "dev", "PUBLIC_API_URL": "http://localhost:8000"})
+    SP.check("", False, {"ENV": "dev"}); SP.check(SP.generate(), True, {"ENV": "dev", "PUBLIC_API_URL": "http://localhost:8000", "DATABASE_URL": LOCAL})
 
 def test_without_a_password_every_account_differs_and_nothing_is_printed(client, monkeypatch, capsys):
     made = []; real = SP.generate; monkeypatch.setattr(SP, "generate", lambda: made.append(real()) or made[-1]); monkeypatch.setattr(seed, "DEMO_PASSWORD", "")
