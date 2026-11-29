@@ -36,14 +36,12 @@ class PaidIn(BaseModel):
 @router.post("/admin/payouts/{pid}/paid")
 def mark_paid(pid: str, b: PaidIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     """After an approved payout has actually been sent, record the transfer reference; the ledger row becomes paid."""
-    from .payouts import PayoutTransfer, locked
+    from .payouts import locked
     p = locked(db, pid)
     if not p: raise HTTPException(404, "Payout not found")
-    t = db.get(PayoutTransfer, pid); unclear = p.status == "processing" and not (t and t.ref)   # sent, answer lost, no webhook
-    if p.status != "approved" and not unclear: raise HTTPException(409, f"Only approved payouts can be marked paid (status: {p.status})")
-    from . import makerchecker as MC   # an unclear one always needs a second person: they check the provider's dashboard
-    if (g := MC.gate(db, a, "payout_paid", "payout.paid", {"pid": pid, **b.model_dump()}, round(p.amount * 100), f"mark payout {pid} (₹{p.amount:g}) paid, ref {b.reference}", always=unclear)): return g
-    if unclear and t: t.ref, t.status, t.settled_at = b.reference.strip()[:80], "paid", M.now_ms()
+    if p.status != "approved": raise HTTPException(409, f"Only approved payouts can be marked paid (status: {p.status})")   # an unclear one is settled by its webhook; by hand: an owner question
+    from . import makerchecker as MC
+    if (g := MC.gate(db, a, "payout_paid", "payout.paid", {"pid": pid, **b.model_dump()}, round(p.amount * 100), f"mark payout {pid} (₹{p.amount:g}) paid, ref {b.reference}")): return g
     e = L.settle_payout(db, p.id, "paid", b.reference.strip())
     if not e: raise HTTPException(409, "This payout has no ledger reservation (created before the ledger) — settle it manually")
     p.status = "paid"

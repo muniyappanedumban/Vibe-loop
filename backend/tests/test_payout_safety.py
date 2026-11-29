@@ -69,12 +69,11 @@ def test_the_lost_answer_is_settled_by_its_webhook(client, admin, riya, pid, mon
     fake(monkeypatch, boom(ProviderError("?"))); send(client, admin, pid); hook(client, pid); hook(client, pid, "payout.updated")
     assert st(pid)[0] == "paid" and book(pid) == (1, 0) and have(client, riya) == (90000, 10000)
 
-def test_or_by_two_people_never_one(client, admin, riya, pid, monkeypatch):
-    fake(monkeypatch, boom(ProviderError("?"))); send(client, admin, pid)
-    r = client.post(f"/admin/payouts/{pid}/paid", json={"reference": "UTR-seen"}, headers=admin); assert r.status_code == 202 and st(pid)[0] == "processing"
-    U = f"/admin/approvals/requests/{r.json()['request']['id']}/approve"; assert client.post(U, headers=admin).status_code == 403
-    from tests.test_admin_roles import as_role
-    assert client.post(U, headers=as_role(client, "finance_admin")).json()["status"] == "executed" and st(pid)[0] == "paid" and book(pid) == (1, 0)
+@pytest.mark.parametrize("mc", [False, True])
+def test_nobody_marks_an_unclear_one_by_hand(client, admin, riya, pid, monkeypatch, mc):
+    if mc: assert client.put("/admin/approvals/settings", json={"enabled": True}, headers=admin).status_code == 200
+    fake(monkeypatch, boom(ProviderError("?"))); send(client, admin, pid); r = client.post(f"/admin/payouts/{pid}/paid", json={"reference": "UTR-seen"}, headers=admin)
+    assert r.status_code == 409 and st(pid)[0] != "paid" and book(pid) == (0, 0)
 
 def test_money_that_comes_back_after_paid_is_booked_once(client, admin, riya, pid, monkeypatch):
     fake(monkeypatch, OK); send(client, admin, pid); hook(client, pid)
