@@ -240,3 +240,15 @@ def test_the_paid_event_of_a_refused_transfer_is_booked(client, admin, riya, pid
     """The other word is never ignored: the money left after all, and it can't be sent again."""
     fake(monkeypatch, boom(ProviderRefused("no"))); send(client, admin, pid); hook(client, pid); n = fake(monkeypatch, OK)
     assert st(pid)[0] == "paid" and book(pid) == (1, 0) and have(client, riya) == (90000, 10000) and send(client, admin, pid).status_code == 409 and n == []
+
+@pytest.mark.parametrize("kyc", ["pending", "rejected", "", "a_new_word", None])
+@pytest.mark.parametrize("prov", ["razorpayx", "cashfreePayouts", "sandbox"])
+def test_nothing_is_sent_without_verified_details(client, admin, pid, monkeypatch, kyc, prov):
+    """They were verified when it was asked for; by the time it is sent they aren't, or are gone."""
+    a, b = fake(monkeypatch, OK), fake(monkeypatch, OK, cashfree_payouts)
+    with SessionLocal() as db:
+        k = db.get(P.CreatorKyc, "usr_riya")
+        if kyc is None: db.delete(k)
+        else: k.status = kyc
+        db.commit()
+    r = send(client, admin, pid, prov); assert r.status_code == 409 and "KYC" in r.text and a == b == [] and st(pid) == ("approved", None, None)
