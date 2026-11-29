@@ -229,7 +229,7 @@ def challenge_enter(cid: str, b: EntryIn, u: M.User = Depends(current_user), db:
 def challenge_vote(eid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.microChallenges", "Micro Challenges")
     e = db.get(ChallengeEntry, eid)
-    if not e: raise HTTPException(404, "Entry not found")
+    if not e or gone_for(u, db.get(M.User, e.user_id)): raise HTTPException(404, "Entry not found")
     if e.user_id == u.id: raise HTTPException(400, "You can't upvote your own entry")
     if get_challenge(db, e.challenge_id).ends_at <= now_ms(): raise HTTPException(409, "Voting has closed")
     v = list(e.votes or [])

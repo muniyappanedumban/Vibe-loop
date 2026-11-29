@@ -81,8 +81,8 @@ def why_not_join(db, l: M.Loop, x: M.User | None) -> str | None:
     from .adult import is_minor
     from .v2common import blocked_between
     o = db.get(M.User, l.owner_id)
-    gone = lambda a: a is None or a.suspended or bool((a.settings or {}).get("deletedAt"))
-    if gone(o) or gone(x): return "gone"
+    from .leaving import gone_for
+    if gone_for(None, o) or gone_for(None, x): return "gone"
     if x.id == l.owner_id: return "owner"
     if blocked_between(db, x.id, o.id): return "blocked"
     if is_minor(x): return "minor"
@@ -241,6 +241,7 @@ def set_join(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), d
 
 @router.get("/loops-open")  # not /loops/open: main.py's /loops/{loop_id} would catch it
 def open_loops(theme: str = Query("", max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .leaving import gone_for
     _gate(db, u); out = []
     for r in db.scalars(select(M.KV).where(M.KV.ns == "loopx", M.KV.key.like("join:%"))):
         v = r.value or {}
@@ -248,6 +249,7 @@ def open_loops(theme: str = Query("", max_length=40), u: M.User = Depends(curren
         l = db.get(M.Loop, r.key[5:])
         if not l or l.status != "testing" or len(live_members(l)) >= l.size_limit: continue
         o = db.get(M.User, l.owner_id)
+        if gone_for(u, o): continue
         out.append({"id": l.id, "title": l.title, "theme": v.get("theme"), "owner": o.handle if o else None, "room": l.size_limit - len(live_members(l))})
     return {"items": out[:100]}
 
@@ -270,9 +272,12 @@ def request_join(lid: str, b: dict = Body(default={}), u: M.User = Depends(curre
 
 @router.get("/loops/{lid}/join-requests")
 def join_requests(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .leaving import hidden_from
     _owner(db, u, lid); cur = _kv(db, "join", lid, {"requests": []}); out = []
     for r in cur.get("requests", []):
-        x = db.get(M.User, r["uid"]); out.append({**r, "handle": x.handle if x else None, "name": x.name if x else None})
+        x = db.get(M.User, r["uid"])
+        if hidden_from(u, x): continue
+        out.append({**r, "handle": x.handle if x else None, "name": x.name if x else None})
     return {"items": out}
 
 

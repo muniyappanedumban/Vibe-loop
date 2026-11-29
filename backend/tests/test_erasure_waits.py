@@ -306,8 +306,7 @@ def after_a_real_erasure(S):
         assert not [x for x in sh.spent if x[0] in ("sh_" + U, "due_" + U, "run_" + U)] and [x for x in sh.spent if x[0] == "sh_" + OK]
         with S() as db: assert (c := db.get(sh.A.Campaign, "due_" + U)) is None or (c.status, c.spent or 0) == ("approved", 0)
     setup(S)
-RULES = {"gone_for", "hidden_from", "leaving", "leaving_ids", "away_ids", "removed", "can_see", "viewable_post", "Viewer", "can_view", "profile_owner", "hidden_private", "no_sale"}
-IN_ADDONS = {"blocked_between", "blocked_ids", "blocked_set"}      # leaving's own there (the import is looked at); in core files they know nothing of leaving and don't count
+from tests.leaving_doors import IN_ADDONS, KEPT as KEPT_ROUTES, RULES, red_routes
 CHATS = ("addons/routes_addons_b6.py", "addons/routes_addons_b7.py", "addons/routes_addons_b8.py", "addons/routes_addons_b9.py", "addons/routes_addons_b14.py", "addons/routes_addons_b15.py", "addons/routes_addons_b16.py", "addons/routes_addons_b17.py",
          "calls.py", "group_calls.py", "group_call_rooms.py", "routes_chat.py", "routes_groups.py", "routes_hush_settings.py", "routes_orbit.py")      # Hush: among people who are in a chat or friends, the name stays
 OWN = {"auth_otp.py:register_verify", "routes_identity.py:otp_verify", "routes_identity.py:accounts_for_email", "routes_security.py:mfa_verify"}      # the person themselves
@@ -328,7 +327,29 @@ def every_door_asks(S):
             names = {n.id for n in ast.walk(f) if isinstance(n, ast.Name)} | {a.name for n in ast.walk(f) if isinstance(n, ast.ImportFrom) for a in n.names}
             if {n.func.id for n in ast.walk(f) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)} & {"user_json", "creator_json", "who"} and not names & (RULES | (IN_ADDONS if rel.startswith("addons/") else set())): bad.append(f"{rel}:{f.name}")
     assert set(bad) == OWN | set(KEPT), (set(bad) ^ (OWN | set(KEPT)))
-CASES = [the_four_money_doors, cancelled_comes_back_once, after_a_real_erasure, changed_in_place_is_seen, repaired_in_pages_and_at_the_start, the_list_is_written_with_the_date, no_question_reads_all_people, no_word_of_theirs_under_posts, no_live_of_theirs, nothing_is_sent_with_their_name, the_wallet_is_not_touched, the_strong_lock_comes_first, no_circle, every_door_asks, hidden_at_once, cancelling_brings_everything_back, it_waits_for_money, an_odd_note_holds_nothing_up, a_question_that_fails_erases_nobody, suspended_and_waiting, at_once_waits_too, the_staff_wait_too, every_kind_has_words, nothing_more_is_sold_for_them]
+def every_route_is_on_a_list(S):
+    """From the app itself, all routes: whoever names somebody unasked stands in leaving_doors with a reason; nothing stands there that isn't so (any more)."""
+    red, kept = set(red_routes()), [k for ks in KEPT_ROUTES.values() for k in ks]
+    assert len(kept) == len(set(kept)) and not red - set(kept) and not set(kept) - red, (sorted(red - set(kept)), sorted(set(kept) - red))
+def doors_that_build_the_name_themselves(S):
+    from app import call_links as CL, routes_loop_extras as LX, routes_micro as MI, routes_soc_originals as SO, routes_sounds as SND
+    setup(S, at=None)
+    with S() as db:
+        u, me, ok = get(db, U), get(db, ME), get(db, OK)
+        L = M.Loop(id="lp_x", owner_id=U, title="t", status="testing", size_limit=5, members=[])
+        for x in (u, me): x.profile = {"birthDate": "1990-01-01"}
+        db.commit(); by = SND.Sound(id="s", title="t"); col = M.Collection(id="col_x", owner_id=U, name="n", items=[])
+        shows = lambda: (LX.why_not_join(db, L, me) != "gone", SND.sound_json(by, u)["by"] is not None, MI.col_json(col, db, me)["owner"] is not None)
+        assert shows() == (True, True, True); u.settings = {"deleteAt": 2**45}; db.commit(); assert shows() == (False, False, False)
+        assert MI.col_json(col, db, u)["owner"] is not None and LX.why_not_join(db, M.Loop(id="lp_y", owner_id=OK, title="t", status="testing", size_limit=5, members=[]), u) == "gone"
+        keep = CL._gate, CL._live, SO._gate, SO.time.time; CL._gate = SO._gate = lambda *a: None; CL._live = lambda db, h: {"owner": U}
+        try:
+            assert refused(lambda: CL._check(db, me, "x" * 12)) == 404
+            seen = set()
+            for m in range(60): SO.time.time = (lambda t: lambda: t)(m * 60.0); r = SO.fame(me, db)["creator"]; seen.add(r and r["id"])
+            assert U not in seen and OK in seen
+        finally: CL._gate, CL._live, SO._gate, SO.time.time = keep
+CASES = [every_route_is_on_a_list, doors_that_build_the_name_themselves, the_four_money_doors, cancelled_comes_back_once, after_a_real_erasure, changed_in_place_is_seen, repaired_in_pages_and_at_the_start, the_list_is_written_with_the_date, no_question_reads_all_people, no_word_of_theirs_under_posts, no_live_of_theirs, nothing_is_sent_with_their_name, the_wallet_is_not_touched, the_strong_lock_comes_first, no_circle, every_door_asks, hidden_at_once, cancelling_brings_everything_back, it_waits_for_money, an_odd_note_holds_nothing_up, a_question_that_fails_erases_nobody, suspended_and_waiting, at_once_waits_too, the_staff_wait_too, every_kind_has_words, nothing_more_is_sold_for_them]
 @pytest.mark.parametrize("case", CASES, ids=lambda f: f.__name__)
 def test_rule(client, case):
     from app.db import SessionLocal

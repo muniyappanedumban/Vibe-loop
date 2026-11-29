@@ -155,7 +155,9 @@ def responses(stid: str, u: M.User = Depends(current_user), db: Session = Depend
     st, s = _sticker(db, stid, u)
     if s.author_id != u.id: raise HTTPException(403, "Only the Blink's author sees individual responses")
     rows = db.execute(select(StickerAnswer, M.User.handle).join(M.User, M.User.id == StickerAnswer.user_id).where(StickerAnswer.sticker_id == st.id).order_by(StickerAnswer.at.desc())).all()
-    return [{"userId": a.user_id, "handle": h, "value": a.value, "at": a.at} for a, h in rows]
+    from .leaving import leaving_ids
+    away = leaving_ids(db)
+    return [{"userId": a.user_id, "handle": h, "value": a.value, "at": a.at} for a, h in rows if a.user_id not in away]
 
 
 # ---------- staff moderation ----------

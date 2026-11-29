@@ -44,9 +44,10 @@ def rights_ok(db: Session):
     return or_(Sound.source != "library", Sound.id.in_(rights.usable_ids(db, "sound") or {""}))
 
 def sound_json(s: Sound, by: M.User | None = None) -> dict:
+    from .leaving import leaving
     return {"id": s.id, "title": s.title, "artist": s.artist, "url": s.url, "durationSec": s.duration_sec, "coverUrl": s.cover_url,
             "genre": s.genre, "source": s.source, "status": s.status, "uses": s.uses, "at": s.at,
-            "by": {"id": by.id, "handle": by.handle, "name": by.name} if by else None}
+            "by": {"id": by.id, "handle": by.handle, "name": by.name} if by and not leaving(by) else None}
 
 
 def _audio_file(db: Session, u: M.User, url: str, max_sec: int) -> M.MediaFile:

@@ -149,11 +149,12 @@ def _relation(db: Session, u: M.User, t: M.User) -> dict:
     from .v2common import followed_by, friends_of
     mine = followed_by(db, u.id)
     ids = db.scalars(select(M.Edge.user_id).where(M.Edge.kind == "follow", M.Edge.target == t.id, M.Edge.user_id.in_(mine))).all()
-    from .leaving import leaving
+    from .leaving import away_ids, leaving
     sample = [x for x in db.scalars(select(M.User).where(M.User.id.in_(ids[:20]), M.User.suspended == False)) if not leaving(x)][:3] if ids else []  # noqa: E712
     myf = friends_of(db, u.id)
     mf = db.scalar(select(func.count()).select_from(M.Friend).where(M.Friend.user_id == t.id, M.Friend.friend_id.in_(myf))) or 0
-    return {"mutuals": {"count": len(ids), "sample": [{"id": x.id, "name": x.name, "hue": x.hue, "avatar": creator_json(x, 0)["avatar"]} for x in sample]},
+    away = away_ids(db, u)
+    return {"mutuals": {"count": len([i for i in ids if i not in away]), "sample": [{"id": x.id, "name": x.name, "hue": x.hue, "avatar": creator_json(x, 0)["avatar"]} for x in sample]},
             "mutualFriends": mf, "restricted": bool(db.get(M.Edge, (u.id, "restrict", t.id)))}
 
 @router.get("/users/{uid}/posts")

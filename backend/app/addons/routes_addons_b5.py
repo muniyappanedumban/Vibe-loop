@@ -446,7 +446,9 @@ def poll_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from ..v2common import followed_by
     following = followed_by(db, u.id)
     rows = db.scalars(select(LockPoll).where(LockPoll.creator_id.in_(following + [u.id])).order_by(LockPoll.at.desc()).limit(60)).all()
-    return [poll_json(db, p, u) for p in rows]
+    from ..leaving import leaving_ids
+    away = leaving_ids(db) - {u.id}
+    return [poll_json(db, p, u) for p in rows if p.creator_id not in away]
 
 @router.get("/addons/b5/polls/{pid}")
 def poll_one(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

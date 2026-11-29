@@ -130,7 +130,8 @@ def loops(db: Session, q: str, limit: int) -> list[M.Loop]:
     like = f"%{q}%"; title = func.lower(M.Loop.title)
     match = title.like(like)
     if has_trgm(db): match = or_(match, func.similarity(title, q) > SIM)
-    return db.scalars(select(M.Loop).where(M.Loop.status == "released", match).order_by(M.Loop.opened_at.desc()).limit(limit)).all()
+    from .leaving import leaving_ids
+    return db.scalars(select(M.Loop).where(M.Loop.status == "released", M.Loop.owner_id.not_in(leaving_ids(db) | {""}), match).order_by(M.Loop.opened_at.desc()).limit(limit)).all()
 
 
 def hoods(db: Session, q: str, limit: int) -> list[M.Town]:
