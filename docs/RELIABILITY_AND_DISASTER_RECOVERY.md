@@ -139,7 +139,7 @@ The two test videos stay on staging: there is no media delete API.
 
 ## 7. DR drill at size + migration rollback (28 Nov, EM-24-032)
 
-`scripts/ops/dr_drill.py` on a throwaway local Postgres 16 (it refuses any non-local host). Steps: migrate → fill →
+`scripts/ops/dr_drill.py` on a throwaway local Postgres 16 (it refuses anything but a local throwaway server, and port 5432). Steps: migrate → fill →
 `pg_dump -Fc` → `restore-test.sh` (checksum, restore into a fresh DB, sanity counts) → `alembic downgrade -1` + `upgrade head`.
 
 | Size | DB | Dump | Backup | Restore (RTO, host intact) | Migration rollback (down 1, up) | Data kept |

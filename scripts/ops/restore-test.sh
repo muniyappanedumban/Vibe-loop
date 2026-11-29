@@ -8,11 +8,18 @@ BACKUP_DIR="${BACKUP_DIR:-./backups}"
 DUMP="${1:-$(ls -1t "$BACKUP_DIR"/vibeloop-*.dump | head -1)}"
 [[ -f "$DUMP" ]] || { echo "no dump found"; exit 2; }
 if [[ -f "$DUMP.sha256" ]]; then [[ "$(shasum -a 256 "$DUMP" | awk '{print $1}')" == "$(cat "$DUMP.sha256")" ]] || { echo "CHECKSUM MISMATCH: $DUMP"; exit 3; }; fi
-DB="vibeloop_restore_test_$$"; BASE="${ADMIN_URL%/*}"
-psql "$ADMIN_URL" -qc "CREATE DATABASE $DB" >/dev/null
+# This runs against real servers on purpose (the backup jobs), so any host is allowed. What it must never do is restore into, or drop, a
+# database it didn't just create: the address has one exact shape, the new name is random, and the server itself is asked before restoring.
+[[ "$ADMIN_URL" =~ ^(postgres(ql)?://([^@/?#[:space:]\\]+@)?[][A-Za-z0-9.:_-]+)/[A-Za-z0-9_-]{1,63}(\?sslmode=[a-z-]+)?$ ]] \
+  || { echo "ADMIN_URL must be postgresql://user:password@host:port/database, with nothing after it but ?sslmode=…"; exit 5; }
+BASE="${BASH_REMATCH[1]}"; OPT="${BASH_REMATCH[4]}"; DB="vibeloop_restore_test_$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+[[ "$DB" =~ ^vibeloop_restore_test_[0-9a-f]{16}$ ]] || { echo "could not make a database name"; exit 5; }
+psql "$ADMIN_URL" -qc "CREATE DATABASE $DB" >/dev/null   # fails if it exists: then nothing below runs, and nothing is dropped
 trap 'psql "$ADMIN_URL" -qc "DROP DATABASE IF EXISTS $DB" >/dev/null' EXIT
-pg_restore --no-owner --no-privileges --exit-on-error --dbname="$BASE/$DB" "$DUMP"
-q() { psql "$BASE/$DB" -tAc "$1"; }
+[[ "$(psql "$BASE/$DB$OPT" -tAc "select current_database() || ':' || (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public')")" == "$DB:0" ]] \
+  || { echo "the connection did not reach the new, empty database: nothing was restored"; exit 6; }
+pg_restore --no-owner --no-privileges --exit-on-error --dbname="$BASE/$DB$OPT" "$DUMP"
+q() { psql "$BASE/$DB$OPT" -tAc "$1"; }
 USERS=$(q "select count(*) from users"); VER=$(q "select version_num from alembic_version" || echo "?")
 [[ "$USERS" -gt 0 ]] || { echo "RESTORE EMPTY: users=0"; exit 4; }
 echo "restore ok: $(basename "$DUMP") → users=$USERS posts=$(q 'select count(*) from posts') messages=$(q 'select count(*) from chat_messages' 2>/dev/null || echo '?') schema=$VER"
