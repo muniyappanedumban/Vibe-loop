@@ -238,13 +238,19 @@ def _reconcile(db: Session, v: int) -> int:
     bad = [i for i in db.scalars(select(PriceItem).where(PriceItem.active.is_(True)))
            if status_of(i.section, i.code) != "approved" or not _in_range(i.section, i.code, i.price)]
     if not bad: return v
+    did = []
     for i in bad:
-        if i.code in OWNER_APPROVED: i.price = OWNER_APPROVED[i.code]
-        elif status_of(i.section, i.code) == "approved" and META[i.section]["feeType"] in RANGE: i.price = max(RANGE[META[i.section]["feeType"]][0], min(i.price, RANGE[META[i.section]["feeType"]][1]))
+        ok = None
+        if i.code in OWNER_APPROVED: ok = OWNER_APPROVED[i.code]
+        elif status_of(i.section, i.code) == "approved" and META[i.section]["feeType"] in RANGE: ok = max(RANGE[META[i.section]["feeType"]][0], min(i.price, RANGE[META[i.section]["feeType"]][1]))
+        was = i.price
+        # This runs when a page is read, with nobody approving: it may lower a price or switch a line off, never raise one or switch one on.
+        if ok is not None and ok < i.price: i.price = ok
         else: i.active = False
-        i.updated_at = M.now_ms()
+        did.append(f"{i.code}: {'off' if not i.active else f'{was} to {i.price} paise'}"); i.updated_at = M.now_ms()
     v += 1
-    db.add(PriceBookVersion(version=v, snapshot=_snap(db.scalars(select(PriceItem))), note="India pricing spec 28 Nov: historical lines off, approved ranges", by="system"))
+    db.add(PriceBookVersion(version=v, snapshot=_snap(db.scalars(select(PriceItem))), note=f"System: not allowed under the approved amounts. {'; '.join(did)}"[:300], by="system"))
+    audit(db, "system", "price.reconcile", f"v{v} {'; '.join(did)}"[:300])
     db.flush(); return v
 
 def _can_be_live(i: PriceItem) -> dict:

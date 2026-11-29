@@ -135,3 +135,22 @@ def test_the_page_knows_if_nobody_else_can_approve(client, admin):
     assert see() is False; as_role(client, "pricing_editor"); assert see() is False; as_role(client, "finance_approver"); assert see() is True
     with SessionLocal() as db: db.get(M.User, "u5").suspended = True; db.commit()
     assert see() is False
+
+
+def test_reading_a_page_can_never_raise_a_price_or_switch_one_on(client, admin):
+    """ensure() runs on reads: it may only lower or switch off what isn't allowed, and says so in the history."""
+    with SessionLocal() as db:
+        PB.ensure(db); db.commit(); items = db.query(PB.PriceItem).all(); was = {}
+        for n, i in enumerate(items):
+            if PB.status_of(i.section, i.code) != "approved" and n % 2: i.active = True               # live but not allowed
+            elif n % 3 == 0: i.price = 1                                                              # under every minimum and every fixed amount
+            elif n % 3 == 1: i.price = 9_999_999                                                      # over every maximum
+        for i in items: was[i.code] = (i.price, i.active)
+        db.commit(); v = PB._book_version(db)
+    for url, h in (("/pricing", {}), ("/admin/prices", admin), ("/admin/prices", admin)): assert client.get(url, headers=h).status_code == 200
+    with SessionLocal() as db:
+        now = {i.code: (i.price, i.active) for i in db.query(PB.PriceItem)}
+        assert not [c for c in was if now[c][0] > was[c][0]] and not [c for c in was if now[c][1] and not was[c][1]]
+        for i in db.query(PB.PriceItem).filter_by(active=True): assert PB._in_range(i.section, i.code, i.price), i.code
+        x = db.get(PB.PriceBookVersion, v + 1); assert PB._book_version(db) == v + 1 and x.by == "system" and "System:" in x.note
+        assert db.query(M.Audit).filter_by(action="price.reconcile").count() == 1
