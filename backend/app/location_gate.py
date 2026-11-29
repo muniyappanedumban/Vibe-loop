@@ -23,7 +23,8 @@ def _host() -> str:
     return (urlsplit(os.environ.get("PUBLIC_API_URL", "")).hostname or "").lower()
 
 def _machine() -> str:
-    """The machine's own name: environment AND database copied together to another server open nothing either. A new machine or container is closed until the command ran there."""
+    """The machine's own name: environment AND database copied together to another server open nothing either. A new machine or container is closed until the command ran there.
+    Don't "repair" that with a fixed hostname: in compose: it would be copied along with the rest, and that is the only thing that isn't."""
     return socket.gethostname()
 
 def _stage(db: Session) -> bool:
@@ -135,12 +136,18 @@ def withdraw_signoff(b: ReasonIn, a: M.User = Depends(PRIVACY), db: Session = De
     return {"signedOff": False}
 
 
-def set_stage(db: Session, stage: str):
-    """On the server only. Says which database this is; written once, with the server's own public host."""
+def set_stage(db: Session, stage: str, typed: str = "", say=print):
+    """On the server only: which database this is, with the server's own public host. Shows where it would write first; a database with ordinary people in it is refused
+    unless the operator typed that host back (a production can carry a copied staging .env)."""
     if stage not in ("dev", "staging") or os.environ.get("APP_STAGE") != stage or not _host(): raise SystemExit("APP_STAGE (dev or staging) and PUBLIC_API_URL must be set on this server and agree")
+    from sqlalchemy import func, select
+    everybody = db.scalar(select(func.count()).select_from(M.User)) or 0
+    people = db.scalar(select(func.count()).select_from(M.User).where(M.User.role.not_in(STAFF_ROLES), M.User.id.not_in(SEEDED))) or 0
+    say(f"host {_host()} · machine {_machine()} · database {db.get_bind().url.database} · accounts {everybody}, neither staff nor seeded {people}")
+    if people and typed != _host(): raise SystemExit(f"There are {people} ordinary accounts in this database. If it really is a test server, type its host as the second word. Nothing was written.")
     db.merge(M.KV(ns=STAGE[0], key=STAGE[1], value={"stage": stage, "host": _host(), "machine": _machine(), "at": M.now_ms()})); audit(db, "server", "location.stage", f"{stage} {_host()}"); db.commit()
 
 if __name__ == "__main__":
     import sys
     from .db import SessionLocal
-    with SessionLocal() as s: set_stage(s, sys.argv[1] if len(sys.argv) > 1 else "")
+    with SessionLocal() as s: set_stage(s, *(sys.argv[1:3] or [""]))

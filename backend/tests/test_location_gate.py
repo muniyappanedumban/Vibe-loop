@@ -47,7 +47,7 @@ def test_the_stage_is_written_on_the_server(db, monkeypatch):
     for stage, env, url in (("prod", "prod", "https://a.b"), ("staging", "dev", "https://a.b"), ("staging", "staging", ""), ("", "staging", "https://a.b")):
         monkeypatch.setenv("APP_STAGE", env); monkeypatch.setenv("PUBLIC_API_URL", url)
         with pytest.raises(SystemExit): G.set_stage(db, stage)
-    monkeypatch.setenv("APP_STAGE", "staging"); monkeypatch.setenv("PUBLIC_API_URL", "https://API.test.example/x"); G.set_stage(db, "staging"); assert G.allowed(db, get(db, "u1"))
+    monkeypatch.setenv("APP_STAGE", "staging"); monkeypatch.setenv("PUBLIC_API_URL", "https://API.test.example/x"); G.set_stage(db, "staging", "api.test.example", lambda x: None); assert G.allowed(db, get(db, "u1"))
     assert not [r for r in G.router.routes if "stage" in r.path]
 
 @pytest.mark.parametrize("answer", [False, None, 1, "yes"])
@@ -133,3 +133,20 @@ def test_what_is_copied_opens_nothing(db, monkeypatch):
     assert G.allowed(db, get(db, "u1")) and "Request" not in inspect.getsource(G) and "headers" not in inspect.getsource(G)
     monkeypatch.delenv("APP_STAGE"); assert G.why_not(db, get(db, "u1")) == "stage"
     monkeypatch.setenv("APP_STAGE", "staging"); monkeypatch.setattr(G, "_machine", lambda: "production-1"); assert G.why_not(db, get(db, "u1")) == "stage"
+
+def test_the_command_refuses_a_database_with_ordinary_people(db, monkeypatch):
+    db.delete(db.get(M.KV, ("location", "stage"))); db.commit(); said = []
+    for typed in ("", "yes", "staging", "other.example"):
+        with pytest.raises(SystemExit): G.set_stage(db, "staging", typed, said.append)      # "plain" is an ordinary account
+        assert db.get(M.KV, ("location", "stage")) is None
+    assert len(said) == 4 and all(x in said[0] for x in ("api.test.example", "this-one", "accounts 5", "neither staff nor seeded 1"))
+    db.delete(get(db, "plain")); db.commit(); G.set_stage(db, "staging", "", said.append); assert G.allowed(db, get(db, "u1"))
+    db.add(user("other")); db.commit(); G.set_stage(db, "staging", "api.test.example", said.append); assert G.allowed(db, get(db, "u1"))
+
+def test_no_compose_file_fixes_the_machines_name():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]; n = 0
+    for p in [*root.glob("*compose*.y*ml"), *root.glob("*/*compose*.y*ml"), *root.glob("*/*/*compose*.y*ml")]:
+        if "node_modules" in p.parts: continue
+        n += 1; assert not any(l.strip().startswith("hostname:") for l in p.read_text().splitlines()), p
+    assert n
