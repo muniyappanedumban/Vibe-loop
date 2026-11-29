@@ -41,14 +41,20 @@ def _locked(db: Session, did: str):
     from .locks import took
     took(db, "dispute", did); return db.get(M.KV, (NS, did), with_for_update=True, populate_existing=True)
 
-def _first(db: Session, did: str):
-    """For a dispute that may not exist yet: its lock before its row is there, then what it holds if another one made it meanwhile. After the order, before
-    the creator (locks.py): a first event can already be the outcome, and resolve() then locks this dispute and the creator in that order."""
+def _begin(db: Session, did: str, order_id: str | None):
+    """For a dispute that may not exist yet: its order, then its own lock before its row is there (both before the creator: a first event can already be
+    the outcome, and resolve() takes them in that order). → (order, None), both held to the end; or (None, what the dispute holds) when another delivery
+    made it meanwhile: then BOTH are let go, because staff may have linked it to another order, and whatever follows locks that one first."""
     from sqlalchemy import text
-    from .locks import forget, took
-    db.flush(); sp = db.begin_nested(); took(db, "dispute", did); db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"dispute:{did}"})
-    if not (r := db.get(M.KV, (NS, did), populate_existing=True)): sp.commit(); return None   # ours to make: held to the end
-    v = dict(r.value); sp.rollback(); forget(db, "dispute", did); return v   # already there: let go, what follows locks order, dispute, creator as for any dispute
+    from .locks import forget, nothing_held, took
+    from .pay_orders import locked
+    nothing_held(db); db.flush(); sp = db.begin_nested()   # what was taken before the savepoint couldn't be let go
+    o = locked(db, order_id) if order_id else None
+    took(db, "dispute", did); db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"dispute:{did}"})
+    if not (r := db.get(M.KV, (NS, did), populate_existing=True)): sp.commit(); return o, None
+    v = dict(r.value); sp.rollback(); forget(db, "dispute", did)
+    if order_id: forget(db, "order", order_id)
+    db.expire_all(); return None, v
 
 def _creator(db: Session, d: dict) -> str | None:
     o = db.get(M.Order, d["orderId"]) if d.get("orderId") else None
@@ -82,12 +88,11 @@ def _log(d: dict, by: str, what: str): d["history"] = [*(d.get("history") or [])
 def open_dispute(db: Session, provider: str, ref: str, order_id: str | None, amount: int, reason: str, by: str) -> dict:
     did = f"{provider}:{ref}"[:80]; r = _get(db, did)
     if r: return r.value
-    from .pay_orders import locked
-    o = locked(db, order_id) if order_id else None   # the order first, as everywhere: a first event may already be the outcome
+    o, made = _begin(db, did, order_id)
+    if made: return made
     d = {"id": did, "provider": provider, "providerRef": ref, "orderId": o.id if o else None, "amount": min(amount, o.amount) if o else amount,
          "status": "open" if o else "unmatched", "reason": reason[:200], "at": M.now_ms(), "history": []}
     _log(d, by, "opened" if o else "opened — no matching order")
-    if (v := _first(db, did)): return v   # the same event delivered twice at once: the second waits here and finds the first
     if o: _hold(db, d, by)
     if o and o.status not in SOLD:
         from .pay_orders import alert
