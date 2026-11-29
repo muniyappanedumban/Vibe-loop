@@ -55,7 +55,7 @@ def get_chain(sid: str, u: M.User = Depends(current_user), db: Session = Depends
     v = Viewer(db, u)
     if not v.sees(root): raise HTTPException(404, "That Blink has ended")
     frames = [root] + list(db.scalars(select(M.Spark).where(M.Spark.chain_id == root.id).order_by(M.Spark.at)))
-    v.load(f.author_id for f in frames); frames = [f for f in frames if v.sees_frame(root, f)]
+    v.load(f.author_id for f in frames); frames = [f for f in frames if v.sees(f)]
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({f.author_id for f in frames})))}
     return {"rootId": root.id, "open": bool(root.chain_open), "frames": [{
         "id": f.id, "by": "me" if f.author_id == u.id else f.author_id, "user": user_json(users[f.author_id]) if f.author_id in users else None,

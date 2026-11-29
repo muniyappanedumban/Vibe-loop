@@ -31,11 +31,17 @@ class Viewer:
     def sees(self, s: M.Spark, kept: bool = False) -> bool:
         """kept: its author keeps it on the profile (a highlight), so it doesn't end with its time."""
         if not kept and not alive(s): return False
-        return s.author_id == self.u.id or (self.person(s.author_id) and (not s.close or s.author_id in self.close))
+        if s.author_id == self.u.id: return True
+        if not s.chain_id: return self._alone(s)
+        # A frame of a chain is never seen without its first Blink (also after that one has ended; gone: by nobody). Who started the chain sees
+        # every frame that was added to it, unless the person is blocked, private or gone.
+        root = self.db.get(M.Spark, s.chain_id)
+        if not root: return False
+        if root.author_id == self.u.id: return self.person(s.author_id)
+        return self._alone(root) and self._alone(s)
 
-    def sees_frame(self, root: M.Spark, f: M.Spark) -> bool:
-        """A frame in its chain. Who started the chain sees every frame that was added to it, unless the person is blocked, private or gone."""
-        return self.sees(root) and (self.sees(f) or (root.author_id == self.u.id and alive(f) and self.person(f.author_id)))
+    def _alone(self, s: M.Spark) -> bool:
+        return self.person(s.author_id) and (not s.close or s.author_id in self.close)
 
     def in_tray(self, s: M.Spark) -> bool:
         """What is put before me unasked: also not what I muted or hid. Opened by its id, it is mine to look at."""

@@ -153,10 +153,37 @@ def the_rule_asked_by_itself(S):
     people(S); frame(S, "f_open", FOLLOWER); edit(S, profile={"social_private": True})
     with S() as db:
         root, f = db.get(M.Spark, B), db.get(M.Spark, "f_open")
-        assert not Viewer(db, db.get(M.User, STRANGER)).sees_frame(root, f) and Viewer(db, db.get(M.User, STRANGER)).sees(f)      # no frame without its chain
+        assert not Viewer(db, db.get(M.User, STRANGER)).sees(f) and Viewer(db, db.get(M.User, CLOSE)).sees(f) and root
         assert Viewer(db, db.get(M.User, A)).person(A) and not Viewer(db, db.get(M.User, STRANGER)).person(A) and not Viewer(db, db.get(M.User, A)).person("nobody")
 
-CASES = [the_rule_asked_by_itself, open_blink, circle_blink, private_author, close_but_not_following_a_private_author, blocked, removed_author, ended, muted_and_hidden_are_only_kept_out_of_the_tray, the_author_sees_the_own_one_muted_or_not,
+def a_frame_is_never_reached_without_its_chain(S):
+    people(S); frame(S, "f_open", FOLLOWER); frame(S, "f_c", CLOSE, close=True, root=C); frame(S, "f_lost", FOLLOWER, root="gone")
+    by_id = ("tray", "view", "reply", "chain")
+    assert seen(S, "f_open", by_id) == ALL and seen(S, "f_c", by_id) == {A, CLOSE}
+    assert seen(S, "f_lost", ("tray", "view", "reply")) == {FOLLOWER}
+    with S() as db: db.add(M.Friend(user_id=CLOSE, friend_id=STRANGER, close=True)); db.commit()
+    assert seen(S, "f_c", by_id) == {A, CLOSE}      # in the circle of the frame's author, not of the chain
+    for how in PRIVATE:
+        edit(S, profile={}, social={}); edit(S, **how); assert seen(S, "f_open", by_id) == {A, FOLLOWER, CLOSE}, how
+    edit(S, profile={}, social={}); block(S, A, STRANGER); assert seen(S, "f_open", by_id) == ALL - {STRANGER}; block(S, A, STRANGER, False)
+    edit(S, suspended=True); assert seen(S, "f_open", ("view", "reply")) == {A, FOLLOWER}; edit(S, suspended=False)
+    edit(S, B, close=True); assert seen(S, "f_open", ("tray", "view", "reply")) == {A, FOLLOWER, CLOSE}; edit(S, B, close=False)
+    edit(S, B, expires_at=M.now_ms() - 1); assert seen(S, "f_open", ("tray", "view", "reply")) == ALL      # the first has ended, the frame hasn't
+    edit(S, profile={"social_private": True}); assert seen(S, "f_open", ("tray", "view", "reply")) == {A, FOLLOWER, CLOSE}      # ended or not, it is still its chain
+def the_starter_and_a_frame(S):
+    people(S); frame(S, "f_close", FRIEND, close=True); by_id = ("tray", "view", "reply")
+    assert seen(S, "f_close", by_id) == {A, FRIEND}
+    edit(S, FRIEND, profile={"social_private": True}); assert seen(S, "f_close", by_id) == {FRIEND}
+    edit(S, FRIEND, profile={}); block(S, FRIEND, A); assert seen(S, "f_close", by_id) == {FRIEND}
+def a_frame_kept_in_a_highlight(S):
+    from app.routes_highlights import Highlight, user_highlights
+    people(S); frame(S, "f_open", FOLLOWER)
+    with S() as db: db.add(Highlight(id="hl2", owner_id=FOLLOWER, title="t", spark_ids=["f_open"])); db.commit()
+    def got(i):
+        with S() as db: return bool(user_highlights(FOLLOWER, db.get(M.User, i), db))
+    assert got(STRANGER); edit(S, profile={"social_private": True}); assert not got(STRANGER) and got(CLOSE) and got(FOLLOWER)
+
+CASES = [a_frame_is_never_reached_without_its_chain, the_starter_and_a_frame, a_frame_kept_in_a_highlight, the_rule_asked_by_itself, open_blink, circle_blink, private_author, close_but_not_following_a_private_author, blocked, removed_author, ended, muted_and_hidden_are_only_kept_out_of_the_tray, the_author_sees_the_own_one_muted_or_not,
          every_frame_is_asked_for, a_chain_of_the_circle, who_may_join, a_view_or_a_vote_that_is_refused_leaves_nothing, odd_ids]
 
 @pytest.mark.parametrize("case", CASES, ids=lambda f: f.__name__)
