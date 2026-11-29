@@ -95,9 +95,9 @@ def an_echo_leaves_an_open_account_open(S):
 def only_the_person_turns_it_off(S):
     for p, s in PRIVATE:
         people(S, 0, p, s); patch(S, social_private=False); assert readers(S) == ALL, (p, s)
-        put(S, BLOCK); put(S, {"privacy": {**DEMO, "hideLikes": True}}); assert readers(S) == ALL      # and it stays off under an echo
         kept = {k: v for k, v in ((s.get("privacy") or {}).items()) if k != "privateAccount"}; now = row(S)[1].get("privacy") or {}
         assert all(now.get(k) == v for k, v in kept.items()), (now, kept)
+        put(S, BLOCK); put(S, {"privacy": {**DEMO, "hideLikes": True}}); assert readers(S) == ALL      # and it stays off under an echo
 def on_again_in_the_profile(S): people(S); patch(S, social_private=True); assert readers(S) == MINE
 def the_profile_route_told_nothing_changes_nothing(S):
     for p, s in PRIVATE:
