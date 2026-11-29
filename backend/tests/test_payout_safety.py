@@ -277,3 +277,64 @@ def test_a_refusal_after_the_webhook_frees_nothing(client, admin, riya, pid, mon
         raise ProviderRefused("no")
     n = fake(monkeypatch, f); r = send(client, admin, pid); assert r.status_code == 503 and st(pid)[0] == after and audits("payout.alert", pid) == 1 and audits("payout.refused", pid) == 1
     assert send(client, admin, pid).status_code == 409 and send(client, admin, pid, "cashfreePayouts").status_code == 409 and n == [pid] and book(pid) == (int(what == "paid"), 0)
+
+def ref(pid):
+    with SessionLocal() as db: return db.get(P.PayoutTransfer, pid).ref
+@pytest.mark.parametrize("word", ["processing", "paid"])
+def test_the_webhooks_reference_stays(client, admin, pid, monkeypatch, word):
+    fake(monkeypatch, lambda k: hook(client, pid, utr="UTR_HOOK") and {"ref": "pout_late", "status": word}); assert send(client, admin, pid).status_code == 200 and ref(pid) == "UTR_HOOK" and st(pid)[0] == "paid"
+def test_the_answers_reference_is_kept_when_there_is_none(client, admin, pid, monkeypatch): fake(monkeypatch, OK); send(client, admin, pid); assert ref(pid) == "pout_1"
+@pytest.mark.parametrize("word", ["paid", "failed"])
+def test_the_answer_itself_settles(client, admin, riya, pid, monkeypatch, word):
+    fake(monkeypatch, lambda k: {"ref": "pout_1", "status": word}); assert send(client, admin, pid).status_code == 200 and st(pid)[0] == word and book(pid) == (int(word == "paid"), 0)
+    assert have(client, riya) == ((90000, 10000) if word == "paid" else (100000, 0)) and audits("payout.alert", pid) == 0
+@pytest.mark.parametrize("rupees,paid", [(100, True), (99.99, False), (100.01, False), (None, True)])
+def test_cashfrees_amount_must_match(client, admin, pid, monkeypatch, rupees, paid):
+    fake(monkeypatch, OK, cashfree_payouts); send(client, admin, pid, "cashfreePayouts"); ts = str(int(time.time())); t = {"transfer_id": pid, "status": "SUCCESS", **({"transfer_amount": rupees} if rupees is not None else {})}
+    b = json.dumps({"type": "TRANSFER_SUCCESS", "data": {"transfer": t}}).encode(); h = {"x-webhook-timestamp": ts, "x-webhook-signature": base64.b64encode(hmac.new(b"cfp_wh", ts.encode() + b, hashlib.sha256).digest()).decode()}
+    assert client.post("/webhooks/cashfree-payouts", content=b, headers=h).status_code == 200 and (st(pid)[0] == "paid") is paid and audits("payout.alert", pid) == int(not paid)
+@pytest.mark.parametrize("was", ["pending_review", "rejected", "processing", "failed", "reversed", "a_new_word"])
+@pytest.mark.parametrize("do,body", [("failed", {"reason": "guess work"}), ("paid", {"reference": "UTR123456"})])
+def test_by_hand_only_what_may_be_settled_by_hand(client, admin, pid, was, do, body):
+    with SessionLocal() as db: db.get(M.Payout, pid).status = was; db.merge(P.PayoutTransfer(payout_id=pid, provider="razorpayx", ref="pout_1", status="processing", sent_by="@a")); db.commit()
+    with SessionLocal() as db: e = db.query(L.LedgerEntry).filter_by(idem=f"payout:{pid}").one().status
+    r = client.post(f"/admin/payouts/{pid}/{do}", json=body, headers=admin); assert r.status_code == 409 and was in r.text and st(pid)[0] == was and book(pid) == (0, 0)
+    with SessionLocal() as db: assert db.query(L.LedgerEntry).filter_by(idem=f"payout:{pid}").one().status == e
+def test_marking_paid_waits_for_the_row(client, admin, pid):
+    """A webhook is settling it as failed and hasn't committed: marking it paid waits, and finds it failed."""
+    out = []
+    with SessionLocal() as a:
+        p = P.locked(a, pid); L.settle_payout(a, pid, "reversed"); p.status = "failed"; a.flush()
+        t = threading.Thread(target=lambda: out.append(client.post(f"/admin/payouts/{pid}/paid", json={"reference": "UTR123456"}, headers=admin).status_code)); t.start()
+        try: t.join(1); waited = t.is_alive()
+        finally: a.commit()
+    t.join(10); assert waited and out == [409] and st(pid)[0] == "failed" and book(pid) == (0, 0)
+def test_what_was_read_before_the_lock_is_read_again(client, pid):
+    with SessionLocal() as b:
+        assert b.get(M.Payout, pid).status == "approved"
+        with SessionLocal() as a: a.get(M.Payout, pid).status = "paid"; a.commit()
+        assert P.locked(b, pid).status == "paid"; b.rollback()
+
+# ---------- what the providers are sent and what their words mean (no database) ----------
+class An:
+    def __init__(self, j, c=200): self.j, self.status_code, self.text = j, c, ""
+    def json(self): return self.j
+RX, CFP = {"keyId": "k", "keySecret": "s", "accountNumber": "1"}, {"clientId": "a", "clientSecret": "s"}
+def give(monkeypatch, mod, cfg, answer, **over):
+    sent = []; resilience.reset()
+    def post(url, **k): sent.append((url, k)); return answer(url)
+    monkeypatch.setattr(httpx, "post", post)
+    try: return mod.send(cfg, **{**dict(payout_id="po_1", amount=6435, name="n", email=None, bank={"account": "1", "ifsc": "I"}, vpa=None, creator_id="c"), **over}), sent
+    except ProviderError as e: return e, sent
+@pytest.mark.parametrize("word,means", [("processed", "paid"), ("failed", "failed"), ("reversed", "failed"), ("rejected", "failed"), ("cancelled", "failed"), ("queued", "processing"), ("pending", "processing"), ("processing", "processing"), ("a_new_word", "processing"), ("", "processing"), (None, "processing")])
+def test_razorpayxs_words(monkeypatch, word, means):
+    r, sent = give(monkeypatch, razorpayx, RX, lambda u: An({"id": "x", "status": word})); url, k = sent[-1]
+    assert r == {"ref": "x", "status": means} and url.endswith("/payouts") and k["json"]["amount"] == 6435 and k["json"]["currency"] == "INR" and k["headers"]["X-Payout-Idempotency"] == "po_1" and len([u for u, _ in sent if u.endswith("/payouts")]) == 1; resilience.reset()
+@pytest.mark.parametrize("step", ["/contacts", "/fund_accounts"])
+@pytest.mark.parametrize("j", [{}, {"id": ""}, {"id": None}])
+def test_without_an_id_no_money_step(monkeypatch, step, j):
+    r, sent = give(monkeypatch, razorpayx, RX, lambda u: An(j if u.endswith(step) else {"id": "x", "status": "processed"})); assert isinstance(r, ProviderRefused) and not [u for u, _ in sent if u.endswith("/payouts")]; resilience.reset()
+@pytest.mark.parametrize("word,means", [("SUCCESS", "paid"), ("COMPLETED", "paid"), ("FAILED", "failed"), ("REVERSED", "failed"), ("REJECTED", "failed"), ("PENDING", "processing"), ("RECEIVED", "processing"), ("A_NEW_WORD", "processing"), ("", "processing"), (None, "processing")])
+def test_cashfrees_words(monkeypatch, word, means):
+    r, sent = give(monkeypatch, cashfree_payouts, CFP, lambda u: An({"cf_transfer_id": "x", "status": word})); url, k = sent[-1]; assert r == {"ref": "x", "status": means} and len(sent) == 1 and k["json"]["transfer_id"] == "po_1" and k["json"]["transfer_amount"] == 64.35; resilience.reset()
+    ev = cashfree_payouts.payout_event({"type": "TRANSFER_X", "data": {"transfer": {"transfer_id": "po_1", "status": word or "PENDING", "transfer_amount": 64.35}}}); assert (ev["status"], ev["amount"]) == (means, 6435) if means != "processing" else ev is None
