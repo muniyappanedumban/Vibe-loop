@@ -50,7 +50,7 @@ SOS = {"page": "sos-lane", "title": "SOS Lane", "message": "If you're in danger 
                  {"label": "Women helpline", "value": "181", "type": "phone"}]}
 
 def gate(db: Session, u: M.User | None):
-    if not R.resolve(db, u)["features"].get("speakUp", True): raise HTTPException(403, "Not enabled")
+    if not R.resolve(db, u)["features"].get("speakUp") is True: raise HTTPException(403, "Not enabled")
 
 def new_code(db: Session) -> str:
     while True:

@@ -12,7 +12,7 @@ Rollout lifecycle: draft → review → published ⇄ paused → archived → (r
 member (maker ≠ checker). Every publish is versioned; rollback restores the previous published version and
 "last known good" is the version staff marked good. Stored in KV (appcfg / featureRollouts, featureHolds): no migration.
 """
-import hashlib, re, secrets, time
+import hashlib, logging, re, secrets, time
 from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy.orm import Session
 from . import models as M
@@ -54,6 +54,32 @@ META = {
     **{k: ("glow", "vibeloop5", "normal", []) for k in ("timeBox", "discoveryReset", "moodDiscovery", "loopTrails", "loopPulse", "communityQuestions",
                                                          "momentCards", "dailyDigest", "skillJourney", "creatorRequests", "focusViewing", "communityPremiere", "library")},
 }
+# New sections (owner, 30 Nov): everything OFF. They act in both sections, so each has a switch per section as well (PAIRED).
+NEW_OFF = {"worthit": [], "worthitBest": ["worthit"], "worthitReviews": ["worthit", "reviews"], "worthitShops": ["worthit"],
+           "oneTap": [], "location": [],
+           **{"oneTap" + x: ["oneTap"] for x in ("Food", "Ride", "Parcel", "Grocery", "Flights", "Hotels", "Gifts", "Deals", "Orders")}}
+META.update({k: ("core", "vibeloop4" if k != "location" else "vibeloop2", "normal", d) for k, d in NEW_OFF.items()})
+# Keys the app asks for and no server code does: ON today because nothing said OFF. Listed so that staff can switch them.
+APP_ONLY_ON = ("chatCopy", "chatExport", "emojiSuggest", "hopBack", "outbox", "phrasebook", "quickPolish", "slashCommands", "smartChips")
+SIDES = ("glow", "hush")
+PAIRED = {k for k in NEW_OFF if k != "location"}
+PAIR_KEYS = [f"{s}.{k}" for k in sorted(PAIRED) for s in SIDES]   # only narrows its key: no value of its own = the key's value
+
+log = logging.getLogger("vibeloop.features")
+_told: set = set()
+def _tell(what: str, key):
+    """Once per process, the key only: never a person or a stored value."""
+    k = (what, str(key)[:60])
+    if k not in _told and len(_told) < 500: _told.add(k); log.error("feature switch %s: %s", *k)
+
+def asked(features: dict, key: str, side: str | None = None) -> bool:
+    """The one answer for a switch. A key nobody registered is OFF; so is a section nobody knows."""
+    if side is not None:
+        if side not in SIDES: _tell("unknown section", side); return False
+        if key in PAIRED: return asked(features, key) and features.get(f"{side}.{key}") is True
+    if key not in _known() and key not in ALIASES: _tell("asked but not registered", key); return False
+    return features.get(key) is True
+
 STATES = ("draft", "review", "published", "paused", "archived")
 HOLD_KINDS = ("emergency", "safety", "legal", "parent")  # V2 §0.5: emergency deny first, then legal/entitlement
 MODES = ("on", "off", "read_only", "maintenance")
@@ -105,12 +131,12 @@ def registry() -> list[dict]:
         out.append({"key": k, "module": mod, "platform": "all", "owner": owner, "default": bool(BASE["features"][k]),
                     "allowed": [True, False], "scopes": ["base", "country", "zone", "slab", "lang"],
                     "dependsOn": deps, "sensitivity": sens, "testId": f"FR-{k}",
-                    "aliases": [a for a, t in ALIASES.items() if t == k]})
+                    "aliases": [a for a, t in ALIASES.items() if t == k], **({"sides": [f"{s}.{k}" for s in SIDES]} if k in PAIRED else {})})
     return out
 
 def _known() -> set[str]:
     from .config_resolver import BASE
-    return set(BASE["features"]) | set(V2_KEYS)
+    return set(BASE["features"]) | set(V2_KEYS) | set(PAIR_KEYS)
 
 def _kv(db: Session, key: str) -> dict:
     row = db.get(M.KV, ("appcfg", key)); return dict(row.value) if row and isinstance(row.value, dict) else {}
@@ -128,6 +154,11 @@ def in_cohort(salt: str, key: str, uid: str | None, pct: int) -> bool:
     if not uid or pct <= 0: return False
     return int(hashlib.sha256(f"{salt}:{key}:{uid}".encode()).hexdigest()[:8], 16) % 100 < pct
 
+def _in(r: dict, key: str, uid: str | None) -> bool:
+    pct, salt = r.get("pct"), r.get("salt")
+    if not isinstance(pct, int) or isinstance(pct, bool) or not isinstance(salt, str): _tell("rollout can't be read", key); return False
+    return in_cohort(salt, key, uid, pct)
+
 def apply(features: dict, rolls: dict, hs: dict, uid: str | None, modes: dict | None = None, modules: dict | None = None,
           client: dict | None = None) -> tuple[dict, dict]:
     """Narrow resolved layer values. Returns (features, why) where why[key] says what changed it (for the inspector).
@@ -135,6 +166,18 @@ def apply(features: dict, rolls: dict, hs: dict, uid: str | None, modes: dict | 
     platform & version > layers (zone > country > base). A child ON never bypasses a parent OFF; unknown V2 keys fail closed."""
     f, why = dict(features), {}
     for k in V2_KEYS: f.setdefault(k, False)          # fail closed: a new feature nobody switched on is OFF
+    from .config_resolver import BASE
+    for k, v in BASE["features"].items(): f.setdefault(k, v)                      # no layer says anything: the registry's default
+    for k in [*BASE["features"], *V2_KEYS, *PAIR_KEYS]:                             # a value nobody can read is OFF (e2ee and Speak Up: their default)
+        if k in f and not isinstance(f[k], bool): f[k] = k in PROTECTED and BASE["features"][k] is True; why[k] = "unreadable"; _tell("value can't be read", k)
+    for k in PAIR_KEYS: f.setdefault(k, True)                                       # says nothing = its key decides, at the end
+    def rows(d, what):                                                              # a hold, mode or rollout nobody can read closes its key
+        out = {}
+        for k, v in (d if isinstance(d, dict) else {}).items():
+            if isinstance(v, dict): out[k] = v
+            elif f.get(k) and k not in PROTECTED: f[k] = False; why[k] = f"unreadable {what}"; _tell(f"{what} can't be read", k)
+        return out
+    hs, rolls, modes = rows(hs, "hold"), rows(rolls, "rollout"), rows(modes, "mode")
     for k in sorted(hs, key=lambda k: HOLD_KINDS.index(hs[k].get("kind")) if hs[k].get("kind") in HOLD_KINDS else 9):
         h = hs[k]
         if k in f and k not in PROTECTED and f[k]: f[k] = False; why[k] = f"hold:{h.get('kind')}"
@@ -150,8 +193,8 @@ def apply(features: dict, rolls: dict, hs: dict, uid: str | None, modes: dict | 
         if mod and modules is not None and modules.get(mod) is False: f[k] = False; why[k] = f"module:{mod}:off"; continue
         if any(p in f and not f[p] for p in parents(k)): f[k] = False; why[k] = "parent:" + next(p for p in parents(k) if p in f and not f[p])
     for k, r in rolls.items():
-        if k in f and k not in PROTECTED and f[k] and r.get("state") in ("published", "paused") and not in_cohort(r["salt"], k, uid, int(r["pct"])):
-            f[k] = False; why[k] = f"rollout:{r['pct']}%"
+        if k in f and k not in PROTECTED and f[k] and r.get("state") in ("published", "paused") and not _in(r, k, uid):
+            f[k] = False; why[k] = f"rollout:{r.get('pct')}%"
     changed = True
     while changed:  # parents again (a rollout or dependency may have switched one off) and dependencies, to a fixed point (chains like cutroomMix → videoRender)
         changed = False
@@ -160,12 +203,17 @@ def apply(features: dict, rolls: dict, hs: dict, uid: str | None, modes: dict | 
             if off: f[k] = False; why[k] = f"parent:{off}"; changed = True
         for k, (_, _, _, deps) in META.items():
             if f.get(k) and any(f.get(d) is False for d in deps): f[k] = False; why[k] = "dependency:" + ",".join(d for d in deps if f.get(d) is False); changed = True
+    for k in PAIR_KEYS:                                 # narrows only: the section's own switch, the section itself, the key
+        side, key = k.split(".", 1)
+        if not f.get(key): f[k] = False; why.setdefault(k, f"key:{key}:off")
+        elif modules is not None and modules.get(module_of(k)) is False: f[k] = False; why[k] = f"module:{module_of(k)}:off"
+        else: f[k] = f.get(k, True) is True
     for a, t in ALIASES.items(): f[a] = bool(f.get(t))  # one switch, two names
     return f, why
 
 def modes_out(modes: dict, f: dict) -> dict:
     """Non-ON modes the app should honour (read-only / maintenance banners), for keys that are on."""
-    return {k: m["mode"] for k, m in (modes or {}).items() if m.get("mode") in ("read_only", "maintenance") and f.get(k)}
+    return {k: m["mode"] for k, m in (modes if isinstance(modes, dict) else {}).items() if isinstance(m, dict) and m.get("mode") in ("read_only", "maintenance") and f.get(k)}
 
 
 # ---------------------------------------------------------------- admin API
@@ -300,7 +348,7 @@ def drop_hold(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Ses
 # (realtime.feature) don't look at the client at all. So keys that guard money, privacy or safety can't carry one.
 NO_CLIENT_LIMIT = {"sealed", "readReceipts", "followRequests", "safeSearch", "saathiVoice", "snaps", "fadeChat", "chatMedia", "calls", "groupCalls", "callLinks",
                    "hoodWatch", "watchEvents", "qrTokens", "moodCircle", "moodMedia", "orbit", "places", "lifeReel", "broadcastChannels", "personas",
-                   "hiddenVault", "storyViewers", "copyrightFlow", "voiceNotes", "push", "leadForms", "store", "shoppingTags", "money", "subscriptions", "tips", "payouts", "ads"}
+                   "hiddenVault", "storyViewers", "copyrightFlow", "voiceNotes", "push", "leadForms", "store", "shoppingTags", "money", "subscriptions", "tips", "payouts", "ads"} | set(NEW_OFF) | set(PAIR_KEYS)
 
 def modes(db: Session) -> dict: return _kv(db, "featureModes")
 

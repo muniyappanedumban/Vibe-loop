@@ -151,12 +151,13 @@ def _flush_notices(session):
 def _drop(session): session.info.pop("vl_notices", None)
 
 # ---------- socket ----------
-def feature(db: Session, u: M.User | None, flag: str) -> bool:
-    """Resolved per user; cached on the session (one request / one frame) so loops don't re-resolve the config."""
+def feature(db: Session, u: M.User | None, flag: str, side: str | None = None) -> bool:
+    """side: "glow" or "hush" for a switch that has one per section (feature_registry.PAIRED). Resolved per user; cached on the session (one request / one frame) so loops don't re-resolve the config."""
     from . import config_resolver as R
     ck = ("vl_features", u.id if u else None)
     if ck not in db.info: db.info[ck] = R.resolve(db, u)["features"]
-    return bool(db.info[ck].get(flag, True))
+    from .feature_registry import asked
+    return asked(db.info[ck], flag, side)
 
 def _auth(token: str):
     """→ (user_id, ghost, close_code|None)"""

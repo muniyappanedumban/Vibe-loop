@@ -1,0 +1,100 @@
+"""Switches: a key nobody registered is OFF, a value nobody can read is OFF, a section's own switch only narrows. Beside each refusal the allowed case."""
+import ast, glob, logging, re
+import pytest
+from app import feature_registry as FR, models as M
+from app.config_resolver import BASE
+from app.db import SessionLocal
+
+F = BASE["features"]
+def app(features=None, **k): return FR.apply({**F, **(features or {})}, k.get("rolls") or {}, k.get("holds") or {}, "u1", k.get("modes"), k.get("modules"))[0]
+
+def test_every_key_the_code_asks_is_registered():
+    """Wrappers pass a name on: their own literal arguments count too."""
+    wrap = {"app/routes_post_kinds.py": "_on", "app/routes_v6.py": "need", "app/routes_signature.py": "need", "app/routes_sounds.py": "_on", "app/routes_social2.py": "_on"}
+    known, n, loose = FR._known(), 0, []
+    for p in sorted(glob.glob("app/**/*.py", recursive=True)):
+        for c in ast.walk(ast.parse(open(p).read())):
+            if not isinstance(c, ast.Call): continue
+            name = getattr(c.func, "id", getattr(c.func, "attr", ""))
+            if name == "feature" and len(c.args) > 2 or name == wrap.get(p) and len(c.args) > 2:
+                if isinstance(c.args[2], ast.Constant): n += 1; assert c.args[2].value in known, (p, c.lineno, c.args[2].value)
+                else: loose.append(p)
+    assert n > 60 and set(loose) == {"app/routes_post_kinds.py", "app/routes_v6.py", "app/routes_signature.py", "app/routes_chat.py", "app/routes_sounds.py", "app/routes_social2.py"}, loose
+    from app.flags_enforce import RULES
+    assert {f for _, _, f in RULES} <= known
+    from app.middleware import SCREEN_AREAS
+    from app.routes_pages import KIND_FEATURE
+    assert {k[1] for k in SCREEN_AREAS.values()} <= known and set(KIND_FEATURE.values()) <= known and {"voiceNotes", "snaps", "polls"} <= known
+
+def test_nobody_reads_a_missing_switch_as_on():
+    for p in glob.glob("app/**/*.py", recursive=True):
+        assert not re.search(r'(\["features"\]|\bfeats|\bf)\.get\([^()]+, True\)(?! is True$)', open(p).read()) or p == "app/feature_registry.py", p
+
+def test_every_key_the_app_asks_is_registered():
+    n, known = 0, FR._known()
+    for p in glob.glob("../mobile/src/**/*.ts*", recursive=True) + ["../mobile/App.tsx"]:
+        for k in re.findall(r"(?:useFeature|useFlag|useMoney)\(\s*'([\w.]+)'", open(p).read()): n += 1; assert k in known, (p, k)
+    assert n > 60
+
+def test_an_unknown_key_is_off_and_told_once(client, caplog):
+    FR._told.clear(); caplog.set_level(logging.ERROR, "vibeloop.features")
+    with SessionLocal() as db:
+        from app.realtime import feature
+        u = db.get(M.User, "usr_riya")
+        assert feature(db, u, "echoes") is True and feature(db, u, "echos") is False and feature(db, u, "echos") is False
+    assert [r.getMessage() for r in caplog.records if "echos" in r.getMessage()] == ["feature switch asked but not registered: echos"] and "riya" not in caplog.text
+
+def test_a_layer_cannot_invent_a_key():
+    assert FR.asked({**F, "madeUp": True}, "madeUp") is False and FR.asked({**F, "echoes": True}, "echoes") is True
+
+@pytest.mark.parametrize("odd", ["true", 1, None, [], {"on": True}])
+def test_an_unreadable_value_is_off(odd):
+    for k in ("ads", "money", "orbit", "echoes", "worthit"):
+        assert app({k: odd})[k] is False and FR.asked(app({k: odd}), k) is False
+        assert FR.asked(app({k: True, "places": True, "money": True}), k) is True
+    assert app({"speakUp": odd})["speakUp"] is True and app({"speakUp": False})["speakUp"] is False      # reporting stays; an admin's own OFF counts
+
+@pytest.mark.parametrize("odd", ["x", 5, None, []])
+def test_an_unreadable_hold_mode_or_rollout_closes_its_key_only(odd):
+    for what in ("holds", "modes", "rolls"):
+        f = app(**{what: {"echoes": odd, "speakUp": odd}}); assert f["echoes"] is False and f["speakUp"] is True and f["moodRing"] is True, what
+    for bad in ({}, {"pct": "100", "salt": "s"}, {"pct": True, "salt": "s"}, {"pct": 100}):
+        assert app(rolls={"echoes": {"state": "published", **bad}})["echoes"] is False, bad
+    assert app(rolls={"echoes": {"state": "published", "pct": 100, "salt": "s"}})["echoes"] is True
+
+def test_a_missing_key_takes_the_registrys_default():
+    f, _ = FR.apply({}, {}, {}, "u1", {}); assert {k: f[k] for k in F if k not in FR.META} == {k: bool(F[k]) for k in F if k not in FR.META}
+    assert f["noticeGrouping"] is True and f["outbox"] is True      # on as before, now with a switch
+
+def test_the_new_sections_are_off_and_need_their_parent():
+    f = app()
+    for k in FR.NEW_OFF: assert F[k] is False and f[k] is False, k
+    assert app({"worthitBest": True})["worthitBest"] is False and app({"worthitBest": True, "worthit": True})["worthitBest"] is True
+    assert app({"worthit": True, "worthitReviews": True, "reviews": False})["worthitReviews"] is False
+    assert set(FR.APP_ONLY_ON) <= {k for k in F if F[k] is True}
+
+def test_a_section_switch_only_narrows():
+    on = {"worthit": True}
+    both = lambda **k: tuple(FR.asked(app(**k), "worthit", s) for s in ("glow", "hush"))
+    assert both(features=on) == (True, True) and both() == (False, False)                       # inherits
+    assert both(features={**on, "hush.worthit": False}) == (True, False) and both(features={**on, "glow.worthit": False}) == (False, True)
+    assert both(features={"glow.worthit": True, "hush.worthit": True}) == (False, False)        # never wider than the key
+    assert both(features={**on, "glow.worthit": "x"}) == (False, True)                          # unreadable
+    assert both(features=on, modules={"chat": False}) == (True, False) and both(features=on, holds={"worthit": {"kind": "legal"}}) == (False, False)
+    assert both(features=on, holds={"hush.worthit": {"kind": "legal"}})[0] is True
+    assert FR.asked(app(on), "worthit", "admin") is False and FR.asked(app(on), "worthit") is True
+    assert FR.asked(app(), "echoes", "hush") is True                                            # not a pair: the one switch
+
+def test_a_hold_on_one_section_closes_it():
+    assert app({"glow.worthit": True})["glow.worthit"] is False      # what the app itself reads
+    assert FR.asked(app(), "echoes", "admin") is False
+    assert FR.asked(app({"worthit": True}, holds={"hush.worthit": {"kind": "legal"}}), "worthit", "hush") is False
+    assert FR.asked(app({"worthit": True}, modes={"hush.worthit": {"mode": "off"}}), "worthit", "hush") is False
+
+def test_by_place_and_by_staff(client, admin, riya):
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"oneTap": True}}).status_code == 200
+    assert client.put("/admin/config/country:IN", headers=admin, json={"features": {"hush.oneTap": False}}).status_code == 200
+    f = client.get("/app-config", headers=riya).json()["features"]; assert (f["oneTap"], f["glow.oneTap"], f["hush.oneTap"]) == (True, True, False)
+    row = next(x for x in client.get("/admin/features/registry", headers=admin).json() if x["key"] == "oneTap"); assert row["sides"] == ["glow.oneTap", "hush.oneTap"] and row["default"] is False
+    assert client.put("/admin/features/holds/hush.oneTap", headers=admin, json={"kind": "legal", "reason": "a test of the hold"}).status_code == 200
+    assert client.put("/admin/features/holds/hush.twoTap", headers=admin, json={"kind": "legal", "reason": "a test of the hold"}).status_code == 404
