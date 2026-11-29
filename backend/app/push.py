@@ -82,6 +82,13 @@ def queue_notice(uid: str, n: dict):
 
 def queue(uid: str, kind: str, title: str, body: str, data: dict | None = None, force: bool = False): _submit(_send, uid, kind, title, body, data or {}, force)
 
+PAUSE_MAX_MIN = 7 * 24 * 60
+
+def paused_until(settings: dict | None, now: int) -> int | None:
+    """When the pause ends, or None. A stored value that isn't a time within the limit is no pause: people get their notifications."""
+    t = (settings or {}).get("pushPausedUntil")
+    return t if type(t) is int and now < t <= now + PAUSE_MAX_MIN * 60_000 else None
+
 def _send_notice(uid: str, n: dict):
     _send(uid, n["kind"], n["title"], n.get("body") or "", {"route": n.get("route"), "params": n.get("params"), "kind": n["kind"], "noticeId": n.get("id")}, False, n.get("module"))
 
@@ -101,7 +108,7 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             from . import notif_rules as NR  # CAT10K M024: priority contacts, mention-only groups, sounds, Glow digest
             vip = NR.is_priority(db, u, module, data)  # priority contacts break through quiet hours and focus modes
             if not vip and in_quiet_hours(u.settings or {}) and not urgent: return
-            if ((u.settings or {}).get("pushPausedUntil") or 0) > M.now_ms() and not urgent and CATEGORY.get(kind, "account") != "account": return  # curated #038: one-tap pause; account/security alerts still arrive
+            if paused_until(u.settings, M.now_ms()) and not urgent and CATEGORY.get(kind, "account") != "account": return  # curated #038: one-tap pause; account/security alerts still arrive
             budget = ((u.settings or {}).get("push") or {}).get("budgetPerHour")  # proposal P10: you set the ceiling; calls + account alerts are exempt
             if budget and not urgent and CATEGORY.get(kind, "account") not in ("calls", "account"):
                 ntok = max(1, sum(1 for t in toks if t.provider == "expo"))
@@ -183,8 +190,8 @@ def get_push_prefs(u: M.User = Depends(current_user), db: Session = Depends(get_
     return {"categories": {c: p.get(c) is not False for c in CATEGORIES}, "budgetPerHour": p.get("budgetPerHour"),
             "devices": db.scalar(select(func.count()).select_from(M.PushToken).where(M.PushToken.user_id == u.id)) or 0,
             "quietHours": (u.settings or {}).get("quietHours") or {"on": False},
-            "pausedUntil": p_until if (p_until := (u.settings or {}).get("pushPausedUntil") or 0) > M.now_ms() else None}
-class PauseIn(BaseModel): minutes: int | None = Field(default=None, ge=1, le=7 * 24 * 60)  # None = resume now
+            "pausedUntil": paused_until(u.settings, M.now_ms())}
+class PauseIn(BaseModel): minutes: int | None = Field(default=None, ge=1, le=PAUSE_MAX_MIN)  # None = resume now
 
 @router.put("/me/push-pause")
 def pause_push(b: PauseIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
