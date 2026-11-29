@@ -173,7 +173,38 @@ def an_erasure_takes_the_person_out_of_offers(S):
     with S() as db: assert [(o["loop"], o["hours"], o["declined"]) for o in X.my_offers(db, FAN)] == [("lc1", 24, False)] and X.my_offers(db, "m3") == []
     with S() as db: db.merge(M.KV(ns="loopx", key="join:lc1", value={"open": True, "theme": "t", "requests": [{"uid": FAN, "status": "pending"}, {"uid": "u4", "status": "pending"}]})); db.commit(); E._loop_offers(db, FAN); db.commit()
     with S() as db: v = db.get(M.KV, ("loopx", "join:lc1")).value; assert offers(S) == ["u4"] and [r["uid"] for r in v["requests"]] == ["u4"] and v["theme"] == "t"
-CASES = [reading_locks_and_writes_nothing, a_no_stays_a_no, the_supporters_invite_asks_the_same, an_erasure_takes_the_person_out_of_offers, a_gift_is_an_offer, no_is_an_answer, an_offer_ends, one_rule_for_every_way_in, a_change_made_meanwhile_stays, only_one_place_writes_members, a_new_one_has_nobody, a_copy_has_nobody, a_member_reacts_for_oneself, nobody_reacts_for_another, the_owner_doesnt_count_even_as_a_member, an_old_loop_takes_nothing_more_for_its_members, the_release_needs_real_reactions, one_who_was_blocked_since_isnt_let_in]
+def nobodys_id_is_written_back(S):
+    """The list was read; then the erasure takes the person out; then the writer goes on: it reads again under the row's lock, and finds the person gone."""
+    from app import erase_extra as E, routes_creator_money as CM
+    keep, X._gate = X._gate, lambda *a: None
+    def beside(f, who, seed):
+        new(S, "lc1") if fetch_loop(S) is None else None; join(S)
+        with S() as db: [db.delete(k) for k in db.scalars(select(M.KV).where(M.KV.ns.in_(("loopx", "creator")), M.KV.key.like("%lc1")))]; db.flush(); seed(db); db.commit()
+        with S() as db:
+            for k in db.scalars(select(M.KV).where(M.KV.key.like("%lc1"))): _ = k.value
+            u = db.get(M.User, who); _ = (u.settings, db.get(M.User, FAN).settings); db.get(M.Loop, "lc1"); db.commit()
+            with S() as o: E._loop_offers(o, FAN); o.get(M.User, FAN).settings = {"deletedAt": 1}; o.commit()
+            try: f(u, db); code = 200
+            except HTTPException as e: db.rollback(); code = e.status_code
+        with S() as db: db.get(M.User, FAN).settings = {}; db.commit(); left = [k.key for k in db.scalars(select(M.KV).where(M.KV.ns.in_(("loopx", "creator")))) if FAN in str(k.value)]
+        return code, left, members(S)
+    put = lambda kind, v: (lambda db: db.add(M.KV(ns="loopx", key=f"{kind}:lc1", value=v)))
+    offer = put("gifts", {"items": [{"uid": FAN, "hours": 24, "at": M.now_ms()}, {"uid": "m3", "hours": 24, "at": M.now_ms()}]}); req = put("join", {"open": True, "theme": "", "requests": [{"uid": FAN, "note": "", "status": "pending", "at": 1}]})
+    try:
+        with S() as db: h, fan = db.get(M.User, "u4").handle, db.get(M.User, FAN).handle
+        assert beside(lambda u, db: X.gift("lc1", {"handle": h, "hours": 24}, u, db), OWNER, offer) == (200, [], []) and beside(lambda u, db: X.gift("lc1", {"handle": fan, "hours": 24}, u, db), OWNER, offer) == (404, [], [])
+        assert beside(lambda u, db: X.gift_answer("lc1", "accept", u, db), FAN, offer) == (404, [], []) and beside(lambda u, db: X.gift_answer("lc1", "decline", u, db), FAN, offer) == (404, [], [])
+        assert beside(lambda u, db: X.decide("lc1", FAN, {"approve": True}, u, db), OWNER, req) == (404, [], []) and beside(lambda u, db: X.set_join("lc1", {"open": False}, u, db), OWNER, req) == (200, [], [])
+        assert beside(lambda u, db: X.request_join("lc1", {}, u, db), FAN, put("join", {"open": True, "theme": "", "requests": []})) == (401, [], [])
+        inv = lambda db: db.add(M.KV(ns="creator", key="loopinv:lc1", value={FAN: M.now_ms() + 99_999, "m3": M.now_ms() + 99_999}))
+        assert beside(lambda u, db: CM.accept_invite("lc1", u, db), FAN, inv) == (404, [], [])
+        fans, CM.fans = CM.fans, lambda u, db: [{"userId": FAN}, {"userId": "u4"}]
+        try: assert beside(lambda u, db: CM.invite_top("lc1", CM.TopIn(top=5), u, db), OWNER, inv) == (200, [], [])
+        finally: CM.fans = fans
+    finally: X._gate = keep
+def fetch_loop(S):
+    with S() as db: return db.get(M.Loop, "lc1")
+CASES = [nobodys_id_is_written_back, reading_locks_and_writes_nothing, a_no_stays_a_no, the_supporters_invite_asks_the_same, an_erasure_takes_the_person_out_of_offers, a_gift_is_an_offer, no_is_an_answer, an_offer_ends, one_rule_for_every_way_in, a_change_made_meanwhile_stays, only_one_place_writes_members, a_new_one_has_nobody, a_copy_has_nobody, a_member_reacts_for_oneself, nobody_reacts_for_another, the_owner_doesnt_count_even_as_a_member, an_old_loop_takes_nothing_more_for_its_members, the_release_needs_real_reactions, one_who_was_blocked_since_isnt_let_in]
 @pytest.mark.parametrize("case", CASES, ids=lambda f: f.__name__)
 def test_rule(client, case):
     from app.db import SessionLocal
