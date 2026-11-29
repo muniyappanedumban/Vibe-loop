@@ -101,7 +101,7 @@ def reply_spark(sid: str, b: SparkReplyIn, u: M.User = Depends(current_user), db
     return {"conv": conv_json(db, c, u), "message": msg_json(db, m, u)}
 
 # ---------- follow requests ----------
-def is_private(t: M.User) -> bool: return bool(prof(t)["social_private"])
+from .private_account import is_private  # noqa: E402
 
 def follow_toggle(db: Session, u: M.User, target: str) -> dict | None:
     """Handles /edges/follow/{id} when the target is private and followRequests is on. None → normal toggle."""
@@ -138,8 +138,7 @@ def follow_decide(rid: str, action: str, u: M.User = Depends(current_user), db: 
 def hidden_private(db: Session, me: M.User) -> set:
     """Private authors whose Drops I may not see (not me, not followed). Empty when followRequests is off."""
     if not feature(db, me, "followRequests"): return set()
-    from sqlalchemy import cast
-    from sqlalchemy.dialects.postgresql import JSONB
-    priv = set(db.scalars(select(M.User.id).where(cast(M.User.profile, JSONB).contains({"social_private": True}))))
+    from .private_account import private_ids
+    priv = private_ids(db)
     if not priv: return set()
     return priv - set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == me.id, M.Edge.kind == "follow"))) - {me.id}

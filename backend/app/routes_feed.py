@@ -21,7 +21,8 @@ def can_see(db: Session, p: M.Post, me: M.User, circles: set | None = None, hidd
         if p.author_id in hidden: return False
     else:
         a = db.get(M.User, p.author_id)
-        if a and (a.profile or {}).get("social_private") and not db.get(M.Edge, (me.id, "follow", a.id)):
+        from .private_account import is_private
+        if is_private(a) and not db.get(M.Edge, (me.id, "follow", a.id)):
             if "vl_frq" not in db.info:
                 from .realtime import feature
                 db.info["vl_frq"] = feature(db, me, "followRequests")
