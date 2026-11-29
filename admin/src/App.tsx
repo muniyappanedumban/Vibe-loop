@@ -17,6 +17,7 @@ import { Catalog10k } from './pages/Catalog10k';
 import { Campaigns } from './pages/Campaigns';
 import { GrievanceDesk } from './pages/GrievanceDesk';
 import { PayoutRail, PayoutSend } from './pages/PayoutSend';
+import { DisputesPage } from './pages/Disputes';
 import { GeoIndia } from './pages/GeoIndia';
 import { PayMethods } from './pages/PayMethods';
 import { Translations } from './pages/Translations';
@@ -123,6 +124,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['kyc', 'KYC Desk'],
   ['cashflow', 'Cashflow'],
   ['refunds', 'Refund Desk'],
+  ['disputes', 'Disputes'],
   ['recon', 'Reconcile'],
   ['earn', 'Earn & Books'],
   ['money', 'Money switches'],
@@ -210,6 +212,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   finance: 'finance.read',
   cashflow: 'finance.read',
   refunds: 'finance.read',
+  disputes: 'finance.read',
   recon: 'finance.read',
   earn: 'finance.read',
   channels: 'moderation.read',
@@ -2811,6 +2814,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   realtime: RealtimePage,
   recon: ReconPage,
   refunds: RefundsPage,
+  disputes: DisputesPage,
   render: RenderPage,
   retention: Retention,
   workpricing: WorkPricing,

@@ -130,7 +130,7 @@ def test_one_token_used_twice_at_once_works_once(client, riya, cash):
 @pytest.fixture()
 def sale(client, admin): money_on(client, admin, holdDays=7); o = _order(amount=10000); _pay(o); return o
 def dispute(c, admin, oid, ref="dp_1"): return c.post("/admin/money/disputes", json={"orderId": oid, "amount": 10000, "providerRef": ref, "reason": "card dispute"}, headers=admin).json()["id"]
-def end(c, admin, d, outcome="won"): r = c.post(f"/admin/money/disputes/{d}/resolve", json={"outcome": outcome}, headers=admin); assert r.status_code == 200; return r
+def end(c, admin, d, outcome="won"): r = c.post(f"/admin/money/disputes/{d}/resolve", json={"outcome": outcome, "note": "bank letter"}, headers=admin); assert r.status_code == 200; return r
 def reason(cid="u4"):
     with SessionLocal() as db: h = db.get(L.PayoutHold, cid); return h.reason if h else None
 
@@ -277,7 +277,7 @@ def test_a_lost_event_for_a_dispute_closed_meanwhile_changes_and_reports_nothing
 
 
 # ---------- no amount in any event: a person decides ----------
-def settle(c, admin, outcome="lost", **b): return c.post("/admin/money/disputes/razorpay:dp_w/resolve", json={"outcome": outcome, **b}, headers=admin)
+def settle(c, admin, outcome="lost", **b): return c.post("/admin/money/disputes/razorpay:dp_w/resolve", json={"outcome": outcome, "note": "bank letter", **b}, headers=admin)
 @pytest.mark.parametrize("none", [0, -500])
 def test_lost_without_an_amount_books_nothing_keeps_the_hold_and_tells_owners_once(client, sale, none):
     hook(ev("created", sale, none), ev("lost", sale, none), ev("lost", sale, none)); assert dp()["status"] == "open" and back(sale) == (0, "paid") and is_held("u4") and alerted(sale) == 1
