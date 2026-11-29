@@ -17,7 +17,7 @@ def test_unset_or_unreadable():
     for u in (None, "", "   ", "sqlite://", "mysql://u@127.0.0.1:55442/test", "postgresql://u@127.0.0.1:notaport/test"): assert problem(u, {}), u
 
 def test_default_server_needs_the_ci_switch():
-    for u in ("postgresql+psycopg://localhost:5432/vibeloop_test", "postgresql://u@127.0.0.1:5432/test", "postgresql://u@127.9.9.9:5432/test", "postgresql://[::1]:5432/test"):
+    for u in ("postgresql+psycopg://localhost:5432/vibeloop_test", "postgresql://u@127.0.0.1:5432/test", "postgresql://[::1]:5432/test"):
         assert problem(u, {}) and problem(u, {OK: "0"}) and problem(u, {OK: "true"}), u
         assert problem(u, {OK: "1"}) is None, u
 
@@ -152,3 +152,23 @@ def test_long_names_are_refused():
 def test_the_guard_has_no_parser_of_its_own():
     src = open(os.path.join(BACKEND, "tests", "db_guard.py")).read()
     assert "urlsplit" not in src and "make_url" not in src and "A.local(" in src
+
+def test_spaces_and_leading_zeros():
+    """libpq's URI reader trims or refuses a space; a leading zero can mean octal, or a name to look up (found by vibeloop6)."""
+    for c in ("%20", "%C2%A0", "%E3%80%80", "a%20b"):
+        for where in ("u:p{}@", "u:{}p@", "u{}:p@", "{}u:p@"): assert problem(f"postgresql+psycopg://{where.format(c)}127.0.0.1:55442/vibeloop_test_x", {}), (where, c)
+    for h in ("127.0.0.08", "127.08.0.1", "127.00.00.01", "127.0.0.01", "127.0.0.010", "0127.0.0.1"): assert problem(f"postgresql://u@{h}:55442/test", {}), h
+
+def test_only_three_hosts():
+    for h in ("127.0.0.2", "127.1.1.1", "127.9.9.9", "127.255.255.254", "127.0.0.1.", "localhost."): assert problem(f"postgresql://u@{h}:55442/test", {OK: "1"}), h
+
+def test_the_password_that_connects_is_the_one_that_was_written():
+    from psycopg.conninfo import conninfo_to_dict, make_conninfo
+    from sqlalchemy.engine import make_url
+    for pw in ("plain", "p%40s%2Fs%3Aa", "%25%32%30", "%27%22%5C", "a%2Bb+c", "%C3%A9%E0%AE%95"):
+        u, why = allowed(f"postgresql://u:{pw}@127.0.0.1:55442/test", {}); assert why is None, pw
+        want = make_url(f"postgresql://u:{pw}@127.0.0.1:55442/test").password; kw = u.get_dialect()().create_connect_args(u)[1]; kw.pop("context", None)
+        assert conninfo_to_dict(make_conninfo(**kw))["password"] == want == conninfo_to_dict(u.set(drivername="postgresql").render_as_string(hide_password=False))["password"], pw
+
+def test_the_password_survives_in_the_environment():
+    e = {"DATABASE_URL": "postgresql://u:p%40s%2Fs@127.0.0.1:55442/test"}; assert apply(e) is None and e["DATABASE_URL"] == "postgresql+psycopg://u:p%40s%2Fs@127.0.0.1:55442/test"
