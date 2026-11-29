@@ -2,6 +2,7 @@ import time, uuid
 from sqlalchemy import Index, String, Integer, Float, Boolean, JSON, ForeignKey, Text, UniqueConstraint, BigInteger, text
 from sqlalchemy.orm import Mapped, mapped_column
 from .db import Base
+from .user_json import Clean
 def now_ms() -> int: return int(time.time() * 1000)
 def nid(p: str) -> str: return f"{p}_{uuid.uuid4().hex[:12]}"
 
@@ -25,8 +26,8 @@ class User(Base):
     city: Mapped[str] = mapped_column(String(80), default="")
     bio: Mapped[str] = mapped_column(Text, default="")
     badge: Mapped[bool] = mapped_column(Boolean, default=False)
-    settings: Mapped[dict] = mapped_column(JSON, default=dict)
-    social: Mapped[dict] = mapped_column(JSON, default=dict)  # privacy, reactionPack, lessons, reminders, mood
+    settings: Mapped[dict] = mapped_column(Clean("settings"), default=dict)
+    social: Mapped[dict] = mapped_column(Clean("social"), default=dict)  # privacy, reactionPack, lessons, reminders, mood
     created_at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
     # v2 identity
     verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")

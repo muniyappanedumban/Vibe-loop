@@ -2,7 +2,8 @@
 // against the signed-in API. Speed 1× / 1.5× / 2×.
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
-import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-audio';
+import { ensurePlaybackMode } from '../lib/sound';
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { C } from '../theme/tokens';
 import { Icon } from './Icon';
 import { useSession } from '../lib/api';
@@ -15,7 +16,7 @@ export function AudioPlayer({ url, title, sub, durationSec, dark }: { url: strin
   const dur = st.duration || durationSec || 0; const pct = dur ? Math.min(100, ((st.currentTime || 0) / dur) * 100) : 0;
   const fg = dark ? '#fff' : C.ink; const soft = dark ? 'rgba(255,255,255,.25)' : C.line;
   const toggle = async () => {
-    try { await setAudioModeAsync({ playsInSilentMode: true }); } catch {}
+    await ensurePlaybackMode();
     if (st.playing) player.pause(); else { if (dur && (st.currentTime || 0) >= dur - 0.1) player.seekTo(0); player.play(); }
   };
   return (

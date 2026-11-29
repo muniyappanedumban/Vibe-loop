@@ -1,9 +1,13 @@
 // Resumable chunked uploads (up to 1 GB) to POST /uploads → PUT chunk → complete. Survives app restarts via the outbox.
 import { Platform } from 'react-native';
-import { call, useSession, ApiError } from './api';
+import { call, useSession, ApiError, refreshAccess } from './api';
+import { within, putOnce } from './retryPolicy';
+import { realFile } from './fileKind';
+import { uploadLoop, UploadError } from './uploadLoop';
 
 export type UploadFile = { uri: string; name: string; mime: string; size: number };
 export type UploadState = { uploadId?: string; received?: number };
+const PUT_MS = 180_000, COMPLETE_MS = 300_000;   // complete hashes, scans and strips the whole file on the server
 const CHUNK = 5 * 1024 * 1024;
 export const MAX_UPLOAD = 1024 * 1024 * 1024;
 
@@ -28,22 +32,32 @@ export async function uploadResumable(f: UploadFile, st: UploadState, onState: (
   try { return await uploadOnce(f, st, onState, onProgress); } finally { webBlobs.delete(f.uri); }  // free the cached Blob once this upload settles
 }
 async function uploadOnce(f: UploadFile, st: UploadState, onState: (s: UploadState) => void, onProgress?: (p: number) => void): Promise<any> {
-  if (f.size > MAX_UPLOAD) throw new ApiError(413, 'Files can be up to 1 GB');
-  let uploadId = st.uploadId; let received = st.received ?? 0;
-  if (!uploadId) { const r = await call<any>('POST', '/uploads', { filename: f.name, size: f.size, mime: f.mime }); uploadId = r.uploadId; received = r.received ?? 0; onState({ uploadId, received }); }
-  else { try { const s = await call<any>('GET', `/uploads/${uploadId}`); received = s.received; if (s.done) return call<any>('POST', `/uploads/${uploadId}/complete`); } catch (e: any) { if (e.status === 404) { onState({}); return uploadOnce(f, {}, onState, onProgress); } throw e; } }
-  const { apiUrl, token } = useSession.getState();
-  while (received < f.size) {
-    const body = await readChunk(f, received, Math.min(CHUNK, f.size - received));
-    let r: Response;
-    try { r = await fetch(`${apiUrl}/uploads/${uploadId}/chunk?offset=${received}`, { method: 'PUT', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream' }, body: body as any }); }
-    catch { throw new ApiError(0, 'Offline — upload will resume automatically'); }
-    const j = await r.json().catch(() => ({}));
-    if (r.status === 409 && typeof j.received === 'number') { received = j.received; onState({ uploadId, received }); continue; }  // server says resume elsewhere
-    if (!r.ok) throw new ApiError(r.status, j.detail ?? 'Upload failed');
-    received = j.received; onState({ uploadId, received }); onProgress?.(received / f.size);
-  }
-  return call<any>('POST', `/uploads/${uploadId}/complete`);
+  const size = await fileSize(f.uri).catch(() => 0);
+  const account = useSession.getState().activeId;
+  const mine = () => { if (useSession.getState().activeId !== account) throw new UploadError(0, 'Waiting for this account'); };   // never send A's file with B's session
+  try {
+    return await uploadLoop({
+      size: async () => size,
+      read: async (offset, len) => { const body = await readChunk(f, offset, len); return { body, bytes: body instanceof Uint8Array ? body.byteLength : body.size }; },
+      create: async n => {
+        const h = await readChunk(f, 0, Math.min(64, n)); const head = h instanceof Uint8Array ? h : new Uint8Array(await h.arrayBuffer());
+        const real = realFile(f.name, head); if ('error' in real) throw new UploadError(415, real.error);
+        mine(); return call<any>('POST', '/uploads', { filename: real.name, size: n, mime: real.mime }, 30_000);
+      },
+      status: id => (mine(), call<any>('GET', `/uploads/${id}`)),
+      put: async (id, offset, body) => {
+        const send = () => within(PUT_MS, async signal => { mine();
+        const { apiUrl, token } = useSession.getState(); let r: Response;
+        try { r = await fetch(`${apiUrl}/uploads/${id}/chunk?offset=${offset}`, { method: 'PUT', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream' }, signal, body: body as any }); }
+        catch { throw new UploadError(0, 'Offline — upload will resume automatically'); }
+        const j = await r.json().catch(() => ({})); const ra = parseInt(r.headers.get('retry-after') ?? '', 10);
+        return { status: r.status, received: j.received as number | undefined, detail: typeof j.detail === 'string' ? j.detail : undefined, retryAfter: isFinite(ra) ? ra : undefined };
+        }, () => new UploadError(408, 'The network is too slow right now — trying again'));
+        return putOnce(send, refreshAccess);
+      },
+      complete: id => (mine(), call<any>('POST', `/uploads/${id}/complete`, undefined, COMPLETE_MS)),
+    }, st, onState, { chunk: CHUNK, max: MAX_UPLOAD, onProgress });
+  } catch (e) { throw e instanceof UploadError ? new ApiError(e.status, e.message, e.retryAfter) : e; }
 }
 
 /** One-shot helper for Glow (Drops, Blinks, avatar/cover): resumable upload of a picked photo/video → { url, kind }. */
