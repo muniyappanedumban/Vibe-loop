@@ -6,7 +6,7 @@ so people can find communities near them. No migration: KV "town_region"/<town i
 Switch features.regionalCommunities, off by default."""
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, or_
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -70,6 +70,7 @@ def regional(state: str | None = Query(None, max_length=3), district: str | None
     mine = set(db.scalars(select(M.TownMember.town_id).where(M.TownMember.user_id == u.id, M.TownMember.town_id.in_(ids))))
     from .routes_chat import town_json
     out = []
-    for t in db.scalars(select(M.Town).where(M.Town.id.in_(ids), M.Town.suspended == False).order_by(M.Town.at).limit(100)):  # noqa: E712
-        if t.open or t.id in mine: out.append({**town_json(db, t, u), "region": region_of(db, t.id)})
+    for t in db.scalars(select(M.Town).where(M.Town.id.in_(ids), M.Town.suspended == False,  # noqa: E712
+                                              or_(M.Town.open == True, M.Town.id.in_(mine))).order_by(M.Town.at).limit(100)):  # noqa: E712
+        out.append({**town_json(db, t, u), "region": region_of(db, t.id)})
     return {"state": code, "towns": out}

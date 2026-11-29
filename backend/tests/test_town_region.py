@@ -35,3 +35,21 @@ def test_defaults_to_my_saved_state(client, riya, monkeypatch):
     assert r["state"] == "KA" and t["id"] in [x["id"] for x in r["towns"]]
     assert client.patch("/me/profile", headers=me, json={"state": ""}).status_code == 200
     assert client.get("/towns/regional", headers=me).json() == {"state": None, "towns": []}
+
+
+def test_closed_hoods_do_not_use_up_the_limit(client, riya, monkeypatch):
+    """100 older closed Hoods in a state must not hide an open one behind the row limit."""
+    from app.db import SessionLocal
+    from app import models as M
+    from app.kvutil import kv_put
+    monkeypatch.setitem(BASE["features"], "regionalCommunities", True)
+    t = client.post("/towns", headers=riya, json={"name": "Panaji Makers"}).json()
+    client.put(f"/towns/{t['id']}/region", headers=riya, json={"state": "GA"})
+    with SessionLocal() as db:
+        owner = db.get(M.Town, t["id"]).owner_id
+        for i in range(100):
+            c = M.Town(name=f"Closed {i}", open=False, owner_id=owner, at=1 + i); db.add(c); db.flush()
+            kv_put(db, "town_region", c.id, {"state": "GA"})
+        db.commit()
+    other = login(client, "u4@demo.vibeloop.app")
+    assert [x["id"] for x in client.get("/towns/regional?state=GA", headers=other).json()["towns"]] == [t["id"]]
