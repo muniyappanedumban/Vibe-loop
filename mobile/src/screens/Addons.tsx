@@ -1,3 +1,4 @@
+import { Fx, useMotion } from '../lib/motion';
 // VibeLoop add-ons (batch 1). Every screen talks to /addons/* and respects the admin switches (addons.glow.* / addons.hush.*).
 // Glow: Daily Spark · Time Capsules · Kudos.  Hush: Pacts · Hush Tab · Safe Arrival.  Hubs: GlowExtras · HushExtras.
 import React, { useCallback, useState } from 'react';
@@ -184,11 +185,12 @@ export function HushTab({ route }: any) {
 // ---------------- Hush · Safe Arrival ----------------
 type SA = { id: string; note: string; dueAt: number; status: string; user: U; watchers: U[] };
 export function SafeArrival() {
+  const moHome = useMotion('hush.safe_arrival'); const [home, setHome] = useState(0);
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ mine: SA | null; watching: SA[] }>('/addons/safe-arrival');
   const [fr] = useLoad<{ friends: { id: string; name: string; handle: string }[] }>('/friends');
   const [mins, setMins] = useState(30); const [w, setW] = useState<string[]>([]); const [note, setNote] = useState('');
   const start = () => call('POST', '/addons/safe-arrival', { minutes: mins, watchers: w, note: note.trim() }).then(() => { reload(); show('Safe Arrival started'); }).catch(e => show(e.message, 'err'));
-  const act = (action: string, minutes?: number) => d?.mine && call('POST', `/addons/safe-arrival/${d.mine.id}`, { action, minutes }).then(() => { reload(); show(action === 'arrived' ? 'Glad you’re safe — your people know' : action === 'extend' ? 'Extended' : 'Cancelled'); }).catch(e => show(e.message, 'err'));
+  const act = (action: string, minutes?: number) => d?.mine && call('POST', `/addons/safe-arrival/${d.mine.id}`, { action, minutes }).then(() => { reload(); if (action === 'arrived') setHome(x => x + 1); show(action === 'arrived' ? 'Glad you’re safe — your people know' : action === 'extend' ? 'Extended' : 'Cancelled'); }).catch(e => show(e.message, 'err'));
   return <View style={{ flex: 1 }}><Screen>
     <Header title="Safe Arrival" sub="Your people get a nudge if you don’t check in" />
     {!d ? <Wait err={err} retry={reload} /> : d.mine ? <Card style={{ borderColor: d.mine.status === 'alerted' ? C.danger : C.violet }}>
@@ -196,6 +198,7 @@ export function SafeArrival() {
       <Text style={[T.h2, { marginTop: 4 }]}>Check in by {when(d.mine.dueAt)}</Text>
       <Text style={T.small}>{d.mine.note || 'No note'} · watching: {d.mine.watchers.map(x => x?.name).join(', ')}</Text>
       <Btn title="I’ve arrived safely" icon="check" style={{ marginTop: S.md }} onPress={() => act('arrived')} />
+      {home ? <Fx on={moHome} kind="slide" trigger={home} style={{ alignSelf: 'center', marginTop: 8 }}><Text style={{ fontSize: 30 }} accessibilityLabel="Arrived home">🏠</Text></Fx> : null}
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small kind="ghost" title="+15 min" onPress={() => act('extend', 15)} style={{ flex: 1 }} /><Btn small kind="ghost" title="+1 hour" onPress={() => act('extend', 60)} style={{ flex: 1 }} /><Btn small kind="danger" title="Cancel" onPress={() => act('cancel')} style={{ flex: 1 }} /></View>
     </Card> : <Card>
       <Text style={T.tiny}>I SHOULD BE THERE IN</Text>

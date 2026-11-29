@@ -1,7 +1,8 @@
 import React from 'react';
-import { PressScale, CountUp } from '../lib/motion';
+import { CountText } from '../lib/motionKit';
+import { PressScale, CountUp, Fx, SkeletonCard, useMotion } from '../lib/motion';
 import { isRtl } from '../lib/rtl';
-import { View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Platform, Image, KeyboardAvoidingView, ActivityIndicator } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Platform, Image, KeyboardAvoidingView, ActivityIndicator, RefreshControl } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, LinearGradient as SG, Stop, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,10 +14,13 @@ import { useLexTitle, lexText, Lx } from '../lib/lexicon';
 
 export const hsl = (h: number, s = 80, l = 62) => `hsl(${h}, ${s}%, ${l}%)`;
 
-export function Screen({ children, scroll = true, pad = true, bottom = 120, style, onEndReached, onScrollY }: { children: React.ReactNode; scroll?: boolean; pad?: boolean; bottom?: number; style?: ViewStyle;
+export function Screen({ children, scroll = true, pad = true, bottom = 120, style, onEndReached, onScrollY, onRefresh }: { children: React.ReactNode; scroll?: boolean; pad?: boolean; bottom?: number; style?: ViewStyle;
+  /** Pull to refresh (both.pull_to_refresh: brand-coloured ring). */ onRefresh?: () => Promise<any> | void;
   /** Infinite scroll: called (at most once per 800 ms) when the user is within ~1.5 screens of the end. */ onEndReached?: () => void;
   /** Scroll position + viewport height, for screens that track what's on screen (view pings). */ onScrollY?: (y: number, viewportH: number) => void }) {
   const ins = useSafeAreaInsets(); const lastEnd = React.useRef(0);
+  const moPull = useMotion('both.pull_to_refresh'); const [refreshing, setRefreshing] = React.useState(false);
+  const pull = onRefresh ? async () => { setRefreshing(true); try { await onRefresh(); } finally { setRefreshing(false); } } : undefined;
   const onScroll = (onEndReached || onScrollY) ? (e: any) => {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
     onScrollY?.(contentOffset.y, layoutMeasurement.height);
@@ -24,7 +28,7 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
   } : undefined;
   const inner = <View style={[{ paddingTop: ins.top + 8, paddingHorizontal: pad ? S.lg + 4 : 0, paddingBottom: bottom }, style]}>{children}</View>;
   // KeyboardAvoidingView: Android is edge-to-edge, so the keyboard would otherwise cover fields low on the page.
-  return <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.bg }}>{scroll ? <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScroll={onScroll} scrollEventThrottle={onScroll ? 100 : undefined}>{inner}</ScrollView> : inner}</KeyboardAvoidingView>;
+  return <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.bg }}>{scroll ? <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} colors={moPull ? [C.violet, C.pink, C.mint] : undefined} tintColor={moPull ? C.violet : undefined} progressBackgroundColor={C.surface} /> : undefined} onScroll={onScroll} scrollEventThrottle={onScroll ? 100 : undefined}>{inner}</ScrollView> : inner}</KeyboardAvoidingView>;
 }
 
 export function Header({ title, sub, right, back = true }: { title: string; sub?: string; right?: React.ReactNode; back?: boolean }) {
@@ -203,12 +207,13 @@ export function Row({ icon, title, sub, right, onPress, tint = C.violet }: { ico
 }
 
 export function Toast({ msg, kind = 'ok' }: { msg: string | null; kind?: 'ok' | 'err' }) {
+  const mo = useMotion('both.toasts');
   if (!msg) return null;
   return (
-    <View style={[st.toast, { backgroundColor: kind === 'ok' ? C.ink : C.danger }]}>
+    <Fx on={mo} kind="rise" trigger={msg} style={[st.toast, { backgroundColor: kind === 'ok' ? C.ink : C.danger }]}>
       <Icon name={kind === 'ok' ? 'check' : 'close'} size={16} color={kind === 'ok' ? C.lime : '#fff'} />
       <Text style={{ color: '#fff', fontWeight: '700', flex: 1 }}>{msg}</Text>
-    </View>
+    </Fx>
   );
 }
 export function useToast() {
@@ -219,6 +224,10 @@ export function useToast() {
 
 /** Shared list state: a spinner while loading, an error card with Try again, or the empty text — only after a successful empty load. */
 export function LoadState({ loading, err, onRetry, empty, offline }: { loading?: boolean; err?: string | null; onRetry?: () => void; empty?: string | null; offline?: boolean }) {
+  const moSkel = useMotion('both.loading_lists'); const moErr = useMotion('both.error_card'); const moEmpty = useMotion('both.empty_states');
+  if (loading && moSkel) return <View accessibilityLabel="Loading"><SkeletonCard media={false} /><SkeletonCard media={false} /></View>;
+  if (err && !offline && moErr) return <Fx on kind="wobble" trigger={err}><Card style={{ marginVertical: S.sm }}><Text style={[T.small, { color: C.danger }]} accessibilityLiveRegion="polite">{err}</Text>{onRetry ? <Btn small kind="ghost" title="Try again" onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card></Fx>;
+  if (!loading && !err && !offline && empty && moEmpty) return <Fx on kind="rise"><Text style={T.small}>{empty}</Text></Fx>;
   if (offline) return <Card style={{ marginVertical: S.sm }}><Text style={T.small}>You're offline — connect to load this.</Text>{onRetry ? <Btn small kind="ghost" title="Try again" onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card>;
   if (loading) return <View style={{ paddingVertical: S.lg, alignItems: 'center' }} accessibilityLabel="Loading"><ActivityIndicator color={C.violet} /></View>;
   if (err) return <Card style={{ marginVertical: S.sm }}><Text style={[T.small, { color: C.danger }]} accessibilityLiveRegion="polite">{err}</Text>{onRetry ? <Btn small kind="ghost" title="Try again" onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card>;
@@ -237,14 +246,16 @@ export function Segmented<K extends string>({ options, value, onChange, style }:
   );
 }
 /** v6 stat strip: one white card, values split by hairlines (Today's earnings · Trips · …). `money` values render green. */
-export function StatStrip({ items, style }: { items: { label: string; value: string; money?: boolean }[]; style?: ViewStyle }) {
+export function StatStrip({ items, style, motionKey }: { items: { label: string; value: string; money?: boolean }[]; style?: ViewStyle; motionKey?: string }) {
+  // motionKey (266-place plan): when given, the count-up follows that place's admin switch + Reduce Motion
   return (
     <View style={[seg.strip, shadow, style]}>
       {items.map((it, i) => (
         <View key={it.label} style={[seg.stat, i > 0 && seg.statDiv]} accessible accessibilityLabel={`${it.label}: ${it.value}`}>
           <Text style={seg.statL} numberOfLines={1}>{lexText(it.label)}</Text>
           {(() => { const mm = /^([₹+]?)([\d,]+)$/.exec(it.value); return mm
-            ? <CountUp value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }]} />
+            ? (motionKey ? <CountText motionKey={motionKey} value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }]} />
+              : <CountUp value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }]} />)
             : <Text style={[seg.statV, it.money && { color: C.money }]} numberOfLines={1} adjustsFontSizeToFit>{it.value}</Text>; })()}
         </View>))}
     </View>

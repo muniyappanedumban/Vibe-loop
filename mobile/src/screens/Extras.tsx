@@ -1,3 +1,4 @@
+import { Fx, useMotion } from '../lib/motion';
 import { useConfig } from '../lib/config';
 import { openLink } from '../lib/guard';
 import { switchModule } from '../components/ModuleSwitch';
@@ -129,10 +130,10 @@ const SET_SECTIONS = [
   { key: 'audit', t: 'Audit trail', d: 'Everything you did on this device', icon: 'shield' },
 ];
 function AppearanceCard() {
-  const [m, setM] = useState<AppearanceMode>(appearanceMode());
+  const [m, setM] = useState<AppearanceMode>(appearanceMode()); const moTheme = useMotion('both.theme_toggle');
   return (
     <Card style={{ marginBottom: 12 }}>
-      <Text style={T.h3}>Appearance</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Fx on={moTheme} kind="spin" trigger={m}><Text style={{ fontSize: 20 }} accessibilityElementsHidden importantForAccessibility="no">{m === 'dark' ? '🌙' : m === 'light' ? '☀️' : '🌗'}</Text></Fx><Text style={T.h3}>Appearance</Text></View>
       <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>Light, Dark or follow your phone. The app restarts once to apply it.</Text>
       <Segmented options={[{ key: 'light', label: 'Light' }, { key: 'dark', label: 'Dark' }, { key: 'system', label: 'System' }]} value={m}
         onChange={(v: string) => { setM(v as AppearanceMode); setAppearance(v as AppearanceMode); }} />
@@ -207,7 +208,7 @@ function SyncCard({ navigation }: any) {
   const ss = useSession(); const on = ss.mode === 'online';
   return (
     <Card style={{ marginBottom: S.lg, borderColor: on ? C.mint : C.tangerine }}>
-      <Row icon={on ? 'globe' : 'eye'} tint={on ? '#0D795C' : C.tangerine} title={on ? `Signed in · ${ss.email}` : 'Offline demo mode'} sub={on ? `${ss.apiUrl} · ${ss.lastSync ? 'synced ' + new Date(ss.lastSync).toLocaleTimeString('en-IN') : 'not synced'}${ss.error ? ' · ' + ss.error : ''}` : 'Data stays on this device. Sign in to sync with the server.'} />
+      <Row icon={on ? 'globe' : 'eye'} tint={on ? '#0D795C' : C.tangerine} title={on ? `Signed in · ${ss.email || ss.accounts.find(a => a.id === ss.activeId)?.handle || 'your account'}` : 'Offline demo mode'} sub={on ? `${ss.apiUrl} · ${ss.lastSync ? 'synced ' + new Date(ss.lastSync).toLocaleTimeString('en-IN') : 'not synced'}${ss.error ? ' · ' + ss.error : ''}` : 'Data stays on this device. Sign in to sync with the server.'} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {on ? <Btn small kind="ghost" icon="undo" title="Sync now" onPress={() => refresh()} style={{ flex: 1 }} /> : null}
         <Btn small kind={on ? 'danger' : 'prism'} title={on ? 'Sign out' : 'Sign in'} onPress={async () => { if (on) await signOut(); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} style={{ flex: 1 }} />

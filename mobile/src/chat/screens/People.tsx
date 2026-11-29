@@ -1,3 +1,4 @@
+import { Fx, useMotion } from '../../lib/motion';
 import { useVoiceRecorder, VoicePlayer } from '../VoiceNote';
 import React, { useEffect, useState } from 'react';
 import { HushSponsoredRow } from '../../components/Sponsored';
@@ -169,6 +170,7 @@ export function StatusCompose({ navigation }: any) {
 }
 export function StatusView({ navigation, route }: any) {
   useEffect(() => { chat.ensure(); }, []);
+  const moRep = useMotion('hush.report_sent'); const [reported, setReported] = useState(0);   // status only: a check, nothing decorative
   const st = useChat(); const v = st.statuses.find(x => x.id === route?.params?.id); const [r, setR] = useState(''); const [full, setFull] = useState(false); const { toast, show } = useCToast();
   // Story-style playback: progress bar, hold anywhere to pause, auto-advance to this person's next Mood.
   const [pct, setPct] = useState(0); const [paused, setPaused] = useState(false); const [reacted, setReacted] = useState<number | null>(null);
@@ -197,12 +199,12 @@ export function StatusView({ navigation, route }: any) {
           <CAvatar name={x.user.name} h={x.user.hue ?? 190} size={30} /><Text style={[ct.h3, { flex: 1, fontSize: 14 }]} numberOfLines={1}>{x.user.name}</Text>{x.moji ? <BubbleMoji id={x.moji} size={26} /> : null}<Text style={ct.small}>{when(x.at)}</Text></View>) : <Text style={ct.small}>No views yet.</Text>}</CCard> : null}
         {!mine && circleOnV ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
           <CChip icon="mute" label={`Mute ${by.name.split(' ')[0]}'s Moods`} onPress={() => call('POST', `/me/mood-mutes/${(v.by as any).id}`).then(() => { show('Muted — unmute in Hush settings → Privacy'); setTimeout(() => navigation.goBack(), 700); }).catch(e => show(e.message, true))} />
-          <CChip icon="shield" label="Report" onPress={() => call('POST', '/reports', { target: `status:${v.id}`, reason: 'Reported Mood' }).then(() => show('Thanks — our team will review this Mood')).catch(e => show(e.message, true))} />
+          <CChip icon="shield" label="Report" onPress={() => call('POST', '/reports', { target: `status:${v.id}`, reason: 'Reported Mood' }).then(() => { setReported(x => x + 1); show('Thanks — our team will review this Mood'); }).catch(e => show(e.message, true))} />
         </View> : null}
         {!mine ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 }}>{CHAT_REACTIONS.map(m => <Pressable key={m} onPress={() => react(m)} accessibilityLabel={`React ${m}`} style={{ padding: 4, borderRadius: 14, backgroundColor: reacted === m ? 'rgba(255,255,255,.3)' : 'transparent' }}><BubbleMoji id={m} size={34} /></Pressable>)}</View> : null}
         {mine ? <CBtn kind="ghost" title="Delete Mood" icon="close" onPress={() => chat.deleteStatus(v.id).then(() => navigation.goBack()).catch(e => show(e.message, true))} />
           : <View>{/* EM-12-083: react to a Vibe; arrives in your chat with them */}<View style={{ flexDirection: 'row', justifyContent: 'space-around', marginBottom: 8 }}>{CHAT_REACTIONS.map(m => <Pressable key={m} accessibilityRole="button" accessibilityLabel={`React to this Vibe`} onPress={() => call('POST', `/status/${v.id}/react`, { moji: m }).then(() => show('Reaction sent')).catch(e => show(e.message, true))}><BubbleMoji id={m} size={30} /></Pressable>)}</View><View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><CInput placeholder={`Reply privately to ${by.name.split(' ')[0]}`} value={r} onChangeText={setR} /></View><CBtn title="Send" icon="send" onPress={() => r.trim() && chat.replyStatus(v.id, r.trim()).then(() => { setR(''); show('Reply sent to chat'); }).catch(e => show(e.message, true))} /></View></View>}
-      </CScreen>{toast}
+      </CScreen>{reported ? <Fx on={moRep} kind="stamp" trigger={reported} style={{ position: 'absolute', top: 120, alignSelf: 'center' }}><ChatIcon name="check" size={34} color="#fff" /></Fx> : null}{toast}
     </View>
   );
 }

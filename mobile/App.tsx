@@ -2,8 +2,10 @@ import { LaunchSplash, splashFor } from './src/components/LaunchSplash';
 import { GroupInvites } from './src/chat/screens/GroupInvites';
 import React, { useEffect, useState } from 'react';
 import { useBackNav } from './src/lib/backNav';
-import { reduceMotion } from './src/lib/motion';
-import { Platform, View, AppState, Text, Pressable } from 'react-native';
+import { reduceMotion, Fx, useMotion } from './src/lib/motion';
+import { PrivacyCover } from './src/chat/PrivacyCover';
+import { DialogHost } from './src/components/Dialog';
+import { Platform, View, AppState, Text, Pressable, Image } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { isDark } from './src/theme/appearance';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -110,8 +112,18 @@ const STACK: Record<string, React.ComponentType<any>> = {
   Call: needs('calls', CallScreen), GroupCall: needs('groupCalls', GroupCall), CallLog: needs('calls', CallLog), LiveCamera: needs('liveCamera', LiveCamera), SnapView: needs('snaps', SnapView), FollowRequests: needs('followRequests', FollowRequests),
   ChatRoom, ChatMedia, NewChat, ShareToChat, ChatSearch, Starred, MyCode, StatusCompose, StatusView, CreateTown, TownRoom, Channels, Channel, ChangeHandle, ChatSecurity, LanguageRegion, BubbleMojiGallery, Accounts, Stash, BackstagePass, Props, CashFlow, Payments, PaymentResult, Outbox: OutboxScreen, EditProfile, Comments, LoveTrail, SaveStack, MoodDrop, ContentHub, PageView, Blog, SpeakUp, CreatorProfile, ChangeEmail, ProductView,
 };
+/** both.launch_logo: the app logo pops in over the first frame, then fades away (skipped when motion is off). */
+function LaunchLogo() {
+  const mo = useMotion('both.launch_logo'); const [show, setShow] = useState(true);
+  useEffect(() => { const t = setTimeout(() => setShow(false), 1100); return () => clearTimeout(t); }, []);
+  if (!mo || !show) return null;
+  return <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
+    <Fx on kind="pop"><Image source={require('./assets/icon.png')} style={{ width: 120, height: 120, borderRadius: 28 }} accessibilityLabel="VibeLoop" /></Fx>
+  </View>;
+}
 function GateOverlay() {
   const net = useGate(); const acc = useCfgGate(s => s.cfg.access);
+  const moMaint = useMotion('both.maintenance_screen'); const moUpd = useMotion('both.update_required');
   // Suspended: send them to Account standing (appeal + sign out) instead of a dead end
   useEffect(() => { if (net.kind === 'suspended' && navRef.isReady() && navRef.getCurrentRoute()?.name !== 'AccountStanding') navRef.reset({ index: 0, routes: [{ name: 'AccountStanding' }] }); }, [net.kind]);
   if (net.kind === 'suspended') return null;
@@ -120,6 +132,7 @@ function GateOverlay() {
   if (!g.kind) return null;
   return (
     <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#120F24', alignItems: 'center', justifyContent: 'center', padding: 30 }}>
+      {g.kind === 'maintenance' || g.kind === 'update' ? <Fx on={g.kind === 'update' ? moUpd : moMaint} kind={g.kind === 'update' ? 'nudge' : 'sway'} style={{ marginBottom: 16 }}><Text style={{ fontSize: 44 }} accessibilityElementsHidden importantForAccessibility="no">{g.kind === 'update' ? '⬆️' : '🛠️'}</Text></Fx> : null}
       <Text style={{ color: '#fff', fontSize: 28, fontWeight: '900', textAlign: 'center' }}>{g.kind === 'update' ? 'Update required' : g.kind === 'session' ? 'Signed out' : g.kind === 'region' ? 'Not available here' : 'Back soon'}</Text>
       <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 15, textAlign: 'center', marginTop: 12, lineHeight: 22 }}>{g.message}</Text>
       <Pressable onPress={() => { const k = g.kind; useGate.setState({ kind: null, message: '' }); if (k === 'session') { try { navRef.navigate('SignIn' as never); } catch {} } else loadConfig().catch(() => {}); }} style={{ marginTop: 24, backgroundColor: '#C8F45A', paddingHorizontal: 28, paddingVertical: 14, borderRadius: 999 }} accessibilityRole="button"><Text style={{ fontWeight: '900', color: '#0B0B12' }}>{g.kind === 'session' ? 'Sign in' : 'Try again'}</Text></Pressable>
@@ -136,10 +149,11 @@ const GATED = Object.fromEntries(Object.entries(STACK).map(([k, Comp]) => [k, ga
 /** Web /app/?s=<Tab>: the tab navigators remount when config arrives (key = tab list), which dropped a deep-linked tab back to the first one. */
 const deepTab = (items: { key: string }[]) => { const w = qs()?.get('s'); return w && items.some(i => i.key === w) ? w : undefined; };
 function SocialTabs() {
+  const moTab = useMotion('both.tab_change');
   const cfg = useConfig(s => s.cfg); const items = navItems(cfg, 'social').filter(i => SOCIAL_TABS[i.key]);
   return (
     <View style={{ flex: 1 }}>
-      <SocialTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items)} tabBar={p => <TabBar {...p} />} screenOptions={{ headerShown: false, animation: reduceMotion() ? 'none' : 'shift', sceneStyle: { backgroundColor: C.bg } } as any}>
+      <SocialTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items)} tabBar={p => <TabBar {...p} />} screenOptions={{ headerShown: false, animation: !moTab ? 'none' : 'shift', sceneStyle: { backgroundColor: C.bg } } as any}>
         {items.map(i => <SocialTab.Screen key={i.key} name={i.key} component={SOCIAL_TABS[i.key]} />)}
       </SocialTab.Navigator>
       {cfg.modules.chat && cfg.features.chatBubble !== false ? <ChatBubble /> : null}
@@ -147,13 +161,14 @@ function SocialTabs() {
   );
 }
 function ChatTabs() {
+  const moTab = useMotion('both.tab_change');
   const cfg = useConfig(s => s.cfg); const items = navItems(cfg, 'chat').filter(i => CHAT_TABS[i.key]);
   useEffect(() => { chat.loadAll().catch(() => {}); const t = setInterval(() => { chat.refreshConvs().catch(() => {}); chat.pulse().catch(() => {}); }, 5000); return () => clearInterval(t); }, []);
   const lockOn = useHushPrefs(s => s.prefs.chatLock); const [unlocked, setUnlocked] = useState(false);
   useEffect(() => { useHushPrefs.getState().load(); }, []);
   if (lockOn && !unlocked) return <LockGate title="Hush" onOpen={() => setUnlocked(true)} />;  // Hush app-level chat lock
   return (
-    <ChatTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items)} tabBar={p => <ChatTabBar {...p} />} screenOptions={{ headerShown: false, animation: reduceMotion() ? 'none' : 'fade', sceneStyle: { backgroundColor: CC.bg } } as any}>
+    <ChatTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items)} tabBar={p => <ChatTabBar {...p} />} screenOptions={{ headerShown: false, animation: !moTab ? 'none' : 'fade', sceneStyle: { backgroundColor: CC.bg } } as any}>
       {items.map(i => <ChatTab.Screen key={i.key} name={i.key} component={CHAT_TABS[i.key]} />)}
     </ChatTab.Navigator>
   );
@@ -214,6 +229,9 @@ export default function App() {
       <SlowNetworkPill />
       <UpdateNote />
       <GateOverlay />
+      <DialogHost />
+      {splashFor(module) ? null : <LaunchLogo />}
+      <PrivacyCover />
     </SafeAreaProvider>
   );
 }

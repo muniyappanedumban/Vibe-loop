@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { HushSponsoredRow } from '../../components/Sponsored';
-import { FadeInUp } from '../../lib/motion';
+import { FadeInUp, Fx, useMotion } from '../../lib/motion';
 import { lexText } from '../../lib/lexicon';
 import { View, Text, Pressable, ScrollView, TextInput, StyleSheet, Platform, KeyboardAvoidingView, Keyboard, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -68,7 +68,7 @@ export function ChatList({ navigation }: any) {
   const reqs = st.convs.filter(c => c.request).length;
   return (
     <View style={{ flex: 1 }}>
-      <CScreen>
+      <CScreen onRefresh={() => chat.loadAll().catch(() => {})}>
         <CTop title={tr('nav.Chats', 'Hush')} sub={(() => { const u = st.convs.filter(c => !c.archived && !vaultIds.includes(c.id) && c.unread > 0).length; const on = st.convs.filter(c => !c.group && c.members[0]?.lastSeen && Date.now() - c.members[0].lastSeen! < 120_000).length; return [u ? `${u} unread chat${u === 1 ? '' : 's'}` : 'All caught up', on ? `${on} online now` : null].filter(Boolean).join(' · '); })()} onTitleLongPress={vaultOn ? () => navigation.navigate('HushVault') : undefined} right={<View style={{ flexDirection: 'row', gap: 8 }}><CIconBtn name="search" label="Find messages" onPress={() => navigation.navigate('ChatSearch')} /><CIconBtn name="star" label="Starred" onPress={() => navigation.navigate('Starred')} /></View>} />
         <BackupNudge navigation={navigation} />
         {/* Notes (vlq #119): one entry per person — their newest Mood; a text Mood shows as a little note bubble above the avatar */}
@@ -136,6 +136,8 @@ function ConvRow({ c, onPress, marked, onLong }: { c: Conv; onPress: () => void;
 
 export function ChatRoom({ navigation, route }: any) {
   const infoOn = useFlag('messageInfo'); const [info, setInfo] = useState<any>(null);   // vlq #369: who got / read my message
+  const moKey = useMotion('hush.key_changed'); const [keyTurn, setKeyTurn] = useState(0);
+  const moBlock = useMotion('hush.block_confirm'); const [shield, setShield] = useState(false);   // status only: a shield, no decoration
   const id = route?.params?.id; const st = useChat(); const c = st.convs.find(x => x.id === id); const outbox = useOutbox(s => s.items); const netOn = useOutbox(s => s.online);
   const msgs = [...(st.msgs[id] ?? []), ...chat.pendingFor(id)]; void outbox;
   const [hideSure, setHideSure] = useState(false);
@@ -172,7 +174,7 @@ export function ChatRoom({ navigation, route }: any) {
   const sendText = async (text: string, meta: { replyTo?: string; sendAt?: number } = {}) => {
     if (!sealed) return chat.send(id, { text, ...meta });
     const r = await chat.sendEncrypted(id, c.members[0].id, text, meta);
-    if (r.keyChanged) show(`${c.members[0].name}’s security key changed — compare fingerprints in Hush settings`, true);
+    if (r.keyChanged) { setKeyTurn(x => x + 1); show(`${c.members[0].name}’s security key changed — compare fingerprints in Hush settings`, true); }
   };
   const send = () => run(async () => {
     if (slashOn && txt.trim().startsWith('/')) { const r = runSlash(txt, 'I'); if (!r) throw new Error('Unknown or incomplete command'); if (r.kind === 'poll') { await chat.send(id, { text: r.q, kind: 'poll', poll: { q: r.q, options: r.options } }); if (sealed) show('Poll sent · polls are not end-to-end encrypted'); } else await sendText(r.text, { sendAt: r.sendAt }); setTxt(''); return; }
@@ -215,7 +217,7 @@ export function ChatRoom({ navigation, route }: any) {
             <Text style={ct.h3}>Request Gate</Text><Text style={[ct.small, { marginVertical: 6 }]}>{c.title} isn't your friend yet. They can't see if you've read this.</Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <CBtn small title="Accept" kind="ink" style={{ flex: 1 }} onPress={() => run(() => chat.patchConv(id, { accept: true }), 'Accepted')} />
-              <CBtn small title="Block & report" kind="coral" style={{ flex: 1 }} onPress={() => run(async () => { const { call } = await import('../../lib/api'); await call('POST', `/edges/block/${c.members[0]?.id}`); await call('POST', '/reports', { target: c.members[0]?.id, reason: 'Spam message request' }); await chat.refreshConvs(); navigation.goBack(); }, 'Blocked & reported')} />
+              <CBtn small title="Block & report" kind="coral" style={{ flex: 1 }} onPress={() => run(async () => { const { call } = await import('../../lib/api'); await call('POST', `/edges/block/${c.members[0]?.id}`); await call('POST', '/reports', { target: c.members[0]?.id, reason: 'Spam message request' }); await chat.refreshConvs(); setShield(true); setTimeout(() => navigation.goBack(), moBlock ? 600 : 0); }, 'Blocked & reported')} />
             </View>
           </CCard>) : null}
         {msgs.some(m => m.pinned) ? <View style={{ backgroundColor: CC.surface, borderRadius: 14, padding: 10, marginBottom: 10, borderWidth: 1, borderColor: CC.line }}><Text style={ct.tiny}>PINNED</Text>{msgs.filter(m => m.pinned).slice(-3).map(m => <Text key={m.id} numberOfLines={1} style={{ fontWeight: '700', marginTop: 4 }}>• {parseToken(m.text) ? 'Special card' : m.text}</Text>)}</View> : null}
@@ -295,7 +297,7 @@ export function ChatRoom({ navigation, route }: any) {
         <Text style={ct.h3}>Message info</Text><Text style={ct.small}>{info.base}</Text>
         <Text style={[ct.small, { marginTop: 6 }]}>{info.youSeeRead ? `Read by ${info.readCount} of ${info.members}` : 'Read receipts are off for you'} · delivered to {info.deliveredCount}</Text>
         {(info.items ?? []).slice(0, 30).map((x: any) => <Text key={x.userId} style={[ct.small, { marginTop: 4 }]}>{x.name} · {x.readAt ? `read ${new Date(x.readAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : x.deliveredAt ? 'delivered' : 'sent'}</Text>)}
-        <CBtn small title="Close" onPress={() => setInfo(null)} style={{ marginTop: 8 }} /></CCard></View> : null}{toast}{viewer.viewer}
+        <CBtn small title="Close" onPress={() => setInfo(null)} style={{ marginTop: 8 }} /></CCard></View> : null}{shield ? <Fx on={moBlock} kind="stamp" style={{ position: 'absolute', top: 110, alignSelf: 'center' }}><ChatIcon name="shield" size={34} color={CC.teal} /></Fx> : null}{keyTurn ? <Fx on={moKey} kind="spin" trigger={keyTurn} style={{ position: 'absolute', top: 110, alignSelf: 'center' }}><ChatIcon name="key" size={30} color={CC.coral} /></Fx> : null}{toast}{viewer.viewer}
     </KeyboardAvoidingView>
   );
 }
@@ -411,14 +413,14 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
   );
 }
 export function LockGate({ onOpen, title }: { onOpen: () => void; title: string }) {
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null); const moChatLock = useMotion('hush.chat_lock'); const [opened, setOpened] = useState(false);
   const unlock = async () => {
     if (Platform.OS === 'web' || !(await LocalAuthentication.hasHardwareAsync()) || !(await LocalAuthentication.isEnrolledAsync())) { setMsg('This device has no screen lock / biometrics set up, so the lock cannot be enforced here.'); onOpen(); return; }
-    const r = await LocalAuthentication.authenticateAsync({ promptMessage: `Unlock ${title}` }); if (r.success) onOpen(); else setMsg('Not unlocked');
+    const r = await LocalAuthentication.authenticateAsync({ promptMessage: `Unlock ${title}` }); if (r.success) { if (moChatLock) { setOpened(true); setTimeout(onOpen, 380); } else onOpen(); } else setMsg('Not unlocked');
   };
   return (
     <CScreen><CHeader title={title} />
-      <CCard style={{ alignItems: 'center', gap: 12, paddingVertical: 34 }}><ChatIcon name="lock" size={54} color={CC.teal} /><Text style={ct.h3}>This chat is locked</Text><Text style={ct.small}>Use your fingerprint, face or screen lock.</Text>
+      <CCard style={{ alignItems: 'center', gap: 12, paddingVertical: 34 }}><Fx on={moChatLock && opened} kind="pop" trigger={opened}><ChatIcon name={opened ? 'key' : 'lock'} size={54} color={CC.teal} /></Fx><Text style={ct.h3}>This chat is locked</Text><Text style={ct.small}>Use your fingerprint, face or screen lock.</Text>
         <CBtn title="Unlock" icon="key" onPress={unlock} />{msg ? <Text style={[ct.small, { textAlign: 'center' }]}>{msg}</Text> : null}</CCard>
     </CScreen>
   );
@@ -507,11 +509,12 @@ const s = StyleSheet.create({
 });
 
 function LiveFooter() {
-  const st = useRealtime(s => s.status); const e2ee = useFlag('e2ee'); const nav = useNavigation<any>();
+  const st = useRealtime(s => s.status); const e2ee = useFlag('e2ee'); const nav = useNavigation<any>(); const moLock = useMotion('hush.encrypted_lock');
   // v7 §13/§30.2: say exactly what the encryption does today — no stronger claim than the code (chat/e2ee.ts).
   return (
     <View style={{ alignItems: 'center', marginTop: 16, gap: 4 }}>
       <Text style={[ct.small, { textAlign: 'center' }]}>{st === 'live' ? 'Live · instant delivery' : st === 'off' ? 'Updates every 5 seconds' : 'Reconnecting… (updates every 5 seconds meanwhile)'}</Text>
+      {e2ee ? <Fx on={moLock} kind="shimmer" loop={false}><ChatIcon name="lock" size={16} color={CC.teal} /></Fx> : null}
       {e2ee ? <Text style={[ct.small, { textAlign: 'center' }]}>1:1 messages are end-to-end encrypted when both of you have keys. Groups aren't yet.{' '}
         <Text style={{ color: CC.teal, fontWeight: '700' }} onPress={() => nav.navigate('HushAbout', { section: 'e2ee' })} accessibilityRole="link">Learn more</Text></Text> : null}
     </View>
