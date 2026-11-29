@@ -102,11 +102,11 @@ SETTINGS = {
     "personalization": D({"activity": B, "crossModule": B, "at": N, "resetAt": N}, closed={"activity": False, "crossModule": False}),
     "nominee": D({"name": S, "relationship": S, "contact": S, "at": N}),
     "safeSearch": B, "allowDuets": B, "recallClearedAt": N, "minPayout": N, "lang": S, "language": S,
-    "restrictedUntil": N, "suspendedAt": N, "deleteAt": N, "deleteRequestedAt": N, "deletedAt": N, "deletedBy": S, "guardianConsent": ANY,
+    "restrictedUntil": N, "suspendedAt": N, "deleteAt": N, "deleteRequestedAt": N, "deleteMovedAt": N, "deletedAt": N, "deletedBy": S, "guardianConsent": ANY,
     "totpLastStep": N, "totpPending": S,
 }
 # Unreadable = still in force; the stored value is kept as it is. suspendedAt: the appeal window counts as not yet over.
-RESTRICTIONS = {"restrictedUntil": FAR, "suspendedAt": FAR, "deleteAt": FAR, "deleteRequestedAt": FAR, "deletedAt": FAR, "deletedBy": "unknown",
+RESTRICTIONS = {"restrictedUntil": FAR, "suspendedAt": FAR, "deleteAt": FAR, "deleteRequestedAt": FAR, "deleteMovedAt": FAR, "deletedAt": FAR, "deletedBy": "unknown",
                 "guardianConsent": {}, "totpLastStep": FAR}
 SOCIAL = {
     "privacy": D({"privateAccount": B, "teenSpace": B, "hideLikes": B, "commentGuard": B, "msgRequests": B, "searchEngines": B, "guardWords": IDS},
