@@ -26,14 +26,14 @@ def owns(db: Session, u: M.User | None, p: M.Product) -> bool:
 def file_link(p: M.Product, db: Session | None = None, u: M.User | None = None) -> str | None:
     if not p.media_url: return None
     from . import paid_files as PF
-    if db is not None and (b := PF.bought(db, p, u)) and b.startswith("/media/"): return PF.link_for(b, p.id, u.id)   # what they paid for, not what it was swapped for
+    if db is not None and (b := PF.bought(db, p, u)): return PF.link_for(b, p.id, u.id) if b.startswith("/media/") else b   # what they paid for, not what it was swapped for
     return _current_link(p, db, u)
 
 def _current_link(p: M.Product, db: Session | None, u: M.User | None) -> str | None:
     from . import paid_files as PF
     m = db.get(M.MediaFile, PF.mid_of(p.media_url) or "") if db is not None else None
     if m and PF.items(db, m): return PF.link(p, u) if PF.may_open(db, u, m, p.id) else None   # also a buyer of an item that is free now
-    if p.price > 0: return None
+    if p.price > 0: return p.media_url if u and not p.media_url.startswith("/media/") and (u.id == p.creator_id) else None   # an old item with an outside address
     from .routes_media import signed_attachment
     return signed_attachment({"url": p.media_url})["url"]
 
@@ -76,7 +76,8 @@ def create_product(b: ProductIn, u: M.User = Depends(require(*CREATORS)), db: Se
 @router.patch("/store/products/{pid}")
 def patch_product(pid: str, b: ProductPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "store")
-    p = db.get(M.Product, pid, with_for_update=True)   # two edits at once: the second sees the first one's file and price
+    from . import paid_files as PF
+    p = PF.lock_item(db, pid)   # two edits at once: the second sees the first one's file and price
     if not p: raise HTTPException(404, "Product not found")
     if p.creator_id != u.id: raise HTTPException(403, "Only the creator can edit this product")
     d = b.model_dump(exclude_unset=True)
@@ -127,7 +128,8 @@ class StoreOrderIn(BaseModel): productId: str = Field(max_length=40); provider: 
 @router.post("/store/orders")
 def store_order(b: StoreOrderIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "store")
-    p = db.get(M.Product, b.productId)
+    from . import paid_files as PF
+    p = PF.lock_item(db, b.productId)
     if not p or not p.active: raise HTTPException(404, "Product not found")
     if p.kind == "physical": raise HTTPException(409, NO_PHYSICAL)
     if p.creator_id == u.id: raise HTTPException(400, "That's your own item")
@@ -137,6 +139,7 @@ def store_order(b: StoreOrderIn, u: M.User = Depends(current_user), db: Session 
         if not db.get(M.StoreClaim, (u.id, p.id)):
             db.add(M.StoreClaim(user_id=u.id, product_id=p.id, creator_id=p.creator_id)); audit(db, u.handle, "store.claim_free", p.id); db.commit()
         return {"orderId": None, "status": "free", "payUrl": None, "provider": None, "testMode": False, "message": "This one is free — no payment needed.", "mediaUrl": file_link(p, db, u)}
+    PF.before_order(db, p.id)
     return create_order(db, u, kind="product", ref_id=p.id, creator_id=p.creator_id, amount=p.price, currency=p.currency, provider=b.provider, description=p.title)
 
 # ---------- admin moderation ----------

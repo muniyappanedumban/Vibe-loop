@@ -284,3 +284,59 @@ def test_two_edits_at_once_lose_no_old_file(shop, riya):
     ts = [threading.Thread(target=lambda u=u: out.append(shop.patch(f"/store/products/{pid}", json={"mediaUrl": u}, headers=riya).status_code)) for u in new]; [t.start() for t in ts]
     ts[0].join(1); assert not out; holder.rollback(); holder.close(); [t.join(20) for t in ts]; assert out == [200, 200]
     with SessionLocal() as db: last = db.get(M.Product, pid).media_url; assert all(PF.is_paid(db, PF.mid_of(u)) for u in [url, *new]) and last in new
+
+
+def test_a_held_paid_file_that_is_also_in_a_chat_or_a_zap_stays_closed_to_the_reviewer(shop, riya):
+    from tests.test_admin_roles import as_role
+    for kw in ({}, {"view_once": True}):
+        url = upload(); pid = product(shop, riya, url)
+        with SessionLocal() as db:
+            m = db.get(M.MediaFile, PF.mid_of(url)); m.scan_status = "pending"
+            if kw: m.view_once = True
+            else: db.add(M.MediaGrant(media_id=m.id, conv_id="cv_any"))
+            db.commit()
+        assert get(shop, url, as_role(shop, "moderator")).status_code == 404
+def test_a_rule_that_raises_shuts_the_reviewer_out_too(shop, riya, monkeypatch):
+    from tests.test_admin_roles import as_role
+    url = upload(); product(shop, riya, url)
+    with SessionLocal() as db: db.get(M.MediaFile, PF.mid_of(url)).scan_status = "pending"; db.commit()
+    h = as_role(shop, "moderator"); monkeypatch.setattr(PF, "items", lambda *a: 1 / 0); assert get(shop, url, h).status_code == 404
+
+def test_an_order_waits_for_an_edit_and_gets_the_new_price_and_file(shop, riya, buyer, monkeypatch):
+    import threading
+    from app.providers import razorpay
+    monkeypatch.setattr(razorpay, "create_link", lambda cfg, **k: {"ref": "pl_" + k["order_id"], "url": "https://rzp.example/x"})
+    from app import sandbox; monkeypatch.setattr(sandbox, "SANDBOX_MONEY", True)
+    url, new, out = upload(), upload(), []; pid = product(shop, riya, url)
+    with SessionLocal() as db:
+        p = PF.lock_item(db, pid); PF.before_change(db, p, new, 5000); p.media_url, p.price = new, 5000; db.flush()
+        t = threading.Thread(target=lambda: out.append(shop.post("/store/orders", json={"productId": pid}, headers=buyer).json())); t.start(); t.join(1); assert not out
+        db.commit()
+    t.join(20)
+    with SessionLocal() as db: o = db.get(M.Order, out[0]["orderId"]); assert o.amount == 5000; mark_paid(db, o.id, o.provider); db.commit(); assert PF.bought(db, db.get(M.Product, pid), db.get(M.User, "u4")) == new
+
+def test_an_edit_waits_for_an_order(shop, riya, buyer):
+    import threading
+    url, out = upload(), []; pid = product(shop, riya, url)
+    with SessionLocal() as db:
+        PF.lock_item(db, pid); t = threading.Thread(target=lambda: out.append(shop.patch(f"/store/products/{pid}", json={"price": 0}, headers=riya).status_code)); t.start(); t.join(1); assert not out
+        db.add(M.Order(user_id="u4", kind="product", ref_id=pid, creator_id="usr_riya", amount=9900, provider="razorpay", status="created")); db.commit()
+    t.join(20); assert out == [400]        # it saw the order that came first
+
+@pytest.mark.parametrize("step", [0, -5000])
+def test_a_clock_that_stands_still_or_goes_back_changes_nothing(shop, riya, monkeypatch, step):
+    t = [10**12]; monkeypatch.setattr(PF.M, "now_ms", lambda: t[0]); a, b = upload(), upload(); pid = product(shop, riya, a)
+    with SessionLocal() as db: db.add(M.Order(user_id="u4", kind="product", ref_id=pid, creator_id="usr_riya", amount=1, provider="razorpay", status="paid", at=t[0])); db.commit()
+    t[0] += step; assert shop.patch(f"/store/products/{pid}", json={"mediaUrl": b}, headers=riya).status_code == 200
+    with SessionLocal() as db:
+        assert PF.bought(db, db.get(M.Product, pid), db.get(M.User, "u4")) == a and PF.history(db, pid)[0][0] > 10**12
+        if step:
+            from fastapi import HTTPException
+            monkeypatch.setattr(PF.time, "sleep", lambda s: None); n = iter([0.0, 1.0, 9.0, 9.0]); monkeypatch.setattr(PF.time, "monotonic", lambda: next(n))
+            with pytest.raises(HTTPException) as e: PF.before_order(db, pid)
+            assert e.value.status_code == 409
+
+def test_an_old_item_with_an_outside_address_still_reaches_its_buyer(shop, riya, buyer, other):
+    pid = product(shop, riya, upload()); pay(pid)
+    with SessionLocal() as db: db.get(M.Product, pid).media_url = "https://files.example/x.zip"; db.commit()
+    assert link(shop, buyer, pid) == "https://files.example/x.zip" and link(shop, other, pid) == 403

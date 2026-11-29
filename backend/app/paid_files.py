@@ -7,13 +7,14 @@ already handed out lives LINK_BUCKET_SEC more). Links made before this rule don'
 import hashlib, hmac, time
 from urllib.parse import quote
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .config import JWT_SECRET
 from .media_access import DENY, Access, Link, rule
 
 LINK_SEC, LINK_BUCKET_SEC = 3600, 60
+SWAPS = "paidSwap"       # key = product id: every file it had before, and until when
 NS = "paidFile"          # key "<media id>:<product id>": sold while it was this item's file, kept when the item changes or becomes free
 
 def mid_of(url: str | None) -> str | None:
@@ -31,6 +32,22 @@ def is_paid(db: Session, mid: str | None) -> bool:
     m = db.get(M.MediaFile, mid) if mid else None
     return bool(m and items(db, m))
 
+def lock_item(db: Session, pid: str) -> M.Product | None:
+    """Edits of an item and new orders for it take turns. Lock order everywhere: item → the buyer's pay lock → the NEW order; a payment being
+    marked goes existing order → item, and nothing that holds an item's lock waits for an existing order."""
+    return db.get(M.Product, pid, with_for_update=True, populate_existing=True)
+
+def history(db: Session, pid: str) -> list:
+    """[[when it was taken out, the file]], oldest first. One row per item, found by its key."""
+    r = db.get(M.KV, (SWAPS, pid), populate_existing=True); return list(r.value.get("outs", [])) if r else []
+
+def before_order(db: Session, pid: str):
+    """With the item's lock held: the order's time must come after every swap already made (a clock that stood still or went back is waited out)."""
+    last = max([o[0] for o in history(db, pid)], default=0); end = time.monotonic() + 3
+    while M.now_ms() <= last:
+        if time.monotonic() > end: raise HTTPException(409, "This item was just changed. Try again in a moment")
+        time.sleep(0.002)
+
 def ordered(db: Session, p: M.Product) -> bool:
     """Did anyone ever start to buy it? A payment can arrive long after, also for an order that looked failed."""
     return db.scalar(select(M.Order.id).where(M.Order.kind == "product", M.Order.ref_id == p.id).limit(1)) is not None
@@ -40,8 +57,11 @@ def before_change(db: Session, p: M.Product, url: str | None, price: int):
     mid = mid_of(p.media_url)
     if not mid or p.price <= 0: return
     if url != p.media_url:
-        k = db.get(M.KV, (NS, f"{mid}:{p.id}"), populate_existing=True)
-        db.merge(M.KV(ns=NS, key=f"{mid}:{p.id}", value={"url": p.media_url, "outs": [*(k.value.get("outs", []) if k else []), M.now_ms()]}))
+        db.merge(M.KV(ns=NS, key=f"{mid}:{p.id}", value={}))
+        outs = history(db, p.id)
+        # after every order that exists, whatever the clocks say: orders and swaps of one item take turns (lock_item)
+        t = max(M.now_ms(), 1 + max([o[0] for o in outs], default=0), 1 + (db.scalar(select(func.max(M.Order.at)).where(M.Order.kind == "product", M.Order.ref_id == p.id)) or 0))
+        db.merge(M.KV(ns=SWAPS, key=p.id, value={"outs": [*outs, [t, p.media_url]]}))
     elif price <= 0 and ordered(db, p): raise HTTPException(400, "People have ordered this file. To give the item away, upload the file again")
 
 def bought(db: Session, p: M.Product, u: M.User | None) -> str | None:
@@ -50,7 +70,7 @@ def bought(db: Session, p: M.Product, u: M.User | None) -> str | None:
     if not u: return None
     at = db.scalar(select(M.Order.at).where(M.Order.user_id == u.id, M.Order.kind == "product", M.Order.ref_id == p.id, M.Order.status == "paid").order_by(M.Order.at).limit(1))
     if at is None: return None
-    outs = [(t, r.value["url"]) for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like(f"%:{p.id}"))) if r.key.endswith(f":{p.id}") for t in r.value.get("outs", []) if t >= at]
+    outs = [o for o in history(db, p.id) if o[0] > at]
     return min(outs)[1] if outs else p.media_url
 
 def check_file(db: Session, url: str | None, price: int):
@@ -83,7 +103,8 @@ def _paid(db: Session, m: M.MediaFile, name: str, viewer, ln: Link) -> Access | 
     its = items(db, m)
     if not its: return None
     yes = Access(True, private=True, ttl=LINK_BUCKET_SEC, store=False)
-    if m.scan_status != "clean" and viewer is not None and viewer.id != m.owner_id:      # held for a safety check: its reviewer must be able to see it
+    granted = m.view_once or db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == m.id).limit(1)) is not None
+    if m.scan_status != "clean" and not granted and viewer is not None and viewer.id != m.owner_id:      # held for a safety check: its reviewer must be able to see it
         from .perms import user_perms
         if "moderation.read" in user_perms(db, viewer): return yes
     if viewer is not None and any(may_open(db, viewer, m, i) for i in its): return yes
