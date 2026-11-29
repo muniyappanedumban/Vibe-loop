@@ -43,6 +43,16 @@ def test_protected_keys_follow_the_admin_layer_and_nothing_else(client, admin):
     n = {"e2ee": True, "speakUp": True}   # even a stored hold, rollout or mode (written some other way) is ignored
     out, _ = FR.apply(n, {"speakUp": {"state": "published", "pct": 0, "salt": "s"}}, {"e2ee": {"kind": "emergency"}}, "u1", {"speakUp": {"mode": "off"}})
     assert out["e2ee"] is True and out["speakUp"] is True
+    # timed schedules: refused when saved, ignored if one is already stored, both directions
+    for k in ("e2ee", "speakUp"):
+        r = client.put("/admin/feature-schedules", headers=admin, json=[{"key": "night", "feature": k, "on": False, "startAt": 1}]); assert r.status_code == 400, r.text
+    from app import feature_schedule as FS
+    for on in (True, False):
+        cfg = FS.apply({"features": {"e2ee": not on, "speakUp": not on, "echoes": not on}}, [{"key": "a", "feature": k, "on": on, "startAt": 1} for k in ("e2ee", "speakUp", "echoes")], "IN-ALL")
+        assert cfg["features"] == {"e2ee": not on, "speakUp": not on, "echoes": on} and [x["feature"] for x in cfg["scheduledFeatures"]] == ["echoes"]
+    for lim in ({"platforms": ["ios"]}, {"minAppVersion": "9.0.0"}):
+        mode = {"e2ee": {"mode": "on", **lim}, "speakUp": {"mode": "on", **lim}}
+        out, _ = FR.apply(n, {}, {}, "u1", mode, None, {"platform": "android", "version": "1.0.0"}); assert out["e2ee"] and out["speakUp"]
     assert client.put("/admin/config/base", headers=admin, json={"features": {"e2ee": False, "speakUp": False}}).status_code == 200
     f = feats(client); assert f["e2ee"] is False and f["speakUp"] is False
     assert client.put("/admin/config/base", headers=admin, json={"features": {"e2ee": True, "speakUp": True}}).status_code == 200

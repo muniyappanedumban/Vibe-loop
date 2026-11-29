@@ -27,7 +27,7 @@ STAFF = perm("config")
 # sensitivity "normal". Sensitivity: normal | money | protected.
 # Money sub-switches have no dependsOn here on purpose: app-config mirrors each admin setting as stored, and the
 # money master switch is enforced server-side by the money gate ("Not enabled"), see tests/test_v3.py.
-# E2EE and safety reporting: holds, rollouts, modes and limits can't touch them. An admin's own ON/OFF in the layers works exactly as before
+# E2EE and safety reporting: holds, rollouts, modes (with their platform and version limits) and timed schedules can't touch them. An admin's own ON/OFF in the layers works exactly as before
 # this registry (test_v5 speak up off, test_v6 e2ee off). Whether OFF should be refused altogether (spec §04) is the owner's decision.
 PROTECTED = {"e2ee", "speakUp"}
 META = {
