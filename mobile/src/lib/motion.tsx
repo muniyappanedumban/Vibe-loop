@@ -154,7 +154,8 @@ export function Fx({ on, kind, trigger, loop, children, style }: { on: boolean; 
     if (looping) { const l = Animated.loop(Animated.sequence([run, Animated.timing(v, { toValue: 0, duration: 1400, easing: Easing.inOut(Easing.sin), useNativeDriver: ND })])); l.start(); return () => l.stop(); }
     run.start();
   }, [on, trigger]);
-  if (!on) return <View style={style}>{children}</View>;
+  // Same element type when off: switching View ↔ Animated.View would unmount the children (videos restart, inputs lose focus).
+  if (!on) return <Animated.View style={style}>{children}</Animated.View>;
   const t: any[] = []; let opacity: any = 1;
   switch (kind) {
     case 'pop': t.push({ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }); break;
