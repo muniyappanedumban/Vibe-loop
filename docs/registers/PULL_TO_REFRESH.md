@@ -110,7 +110,7 @@
 | screens/Drafts.tsx#Drafts | Screen | 0 | 0 | load | HAS |  |
 | screens/Duet.tsx#Duet | Screen | 1 | 1 |  | NEEDS (has text input) |  |
 | screens/Duet.tsx#DuetSettings | Screen | 0 | 0 |  | NEEDS |  |
-| screens/Earn.tsx#EarnDashboard | Screen | 4 | 0 | load | HAS |  |
+| screens/Earn.tsx#EarnDashboard | Screen | 2 | 0 | load | NEEDS |  |
 | screens/EditProfile.tsx#EditProfile | Screen | 1 | 6 | chat.loadAll | NEEDS (has text input) |  |
 | screens/Extras.tsx#Emoji | FlatList | 0 | 1 |  | NEEDS (has text input) |  |
 | screens/Extras.tsx#Growth | Screen | 0 | 0 |  | NEEDS |  |
@@ -279,7 +279,7 @@
 | screens/NavV2Hubs.tsx#WorkHub | CScreen | 0 | 0 |  | NEEDS |  |
 | screens/Nearby.tsx#Nearby | Screen | 2 | 0 | load | HAS |  |
 | screens/Onboarding.tsx#Onboarding | ScrollView | 0 | 0 |  | NEEDS |  |
-| screens/Orbit.tsx#Orbit | Screen | 4 | 0 | load | HAS |  |
+| screens/Orbit.tsx#Orbit | Screen | 2 | 0 | load | NEEDS |  |
 | screens/OutboxScreen.tsx#OutboxScreen | Screen | 0 | 0 |  | EXEMPT | the queue on this phone: always current, its own retry button sends |
 | screens/Payments.tsx#PaymentResult | Screen | 1 | 0 | fetchData, load | HAS |  |
 | screens/Payments.tsx#Payments | Screen | 1 | 0 | fetchData, load | HAS |  |

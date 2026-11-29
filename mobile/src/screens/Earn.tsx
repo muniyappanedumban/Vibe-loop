@@ -34,10 +34,9 @@ export function EarnDashboard({ navigation }: any) {
     finally { setBusy(false); }
   }, []);
   useEffect(() => { load(); }, [load]);
-  const pull = async () => { const [b, s] = await Promise.all([call<Balances>('GET', '/me/earnings'), call<Status>('GET', '/me/earn/status').catch(() => null)]); setBal(b); setSt(s); setErr(null); };
   return (
     <View style={{ flex: 1 }}>
-      <Screen onRefresh={pull}>
+      <Screen>
         <Header title="Earn" sub="Real money only — every fee shown" />
         <Segmented options={[{ key: 'overview', label: 'Overview' }, { key: 'activity', label: 'Activity' }, { key: 'statement', label: 'Statement' }]} value={tab} onChange={setTab} />
         {err ? <Card style={{ marginTop: S.md }}><Text style={{ color: C.danger, fontWeight: '700' }}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></Card> : null}

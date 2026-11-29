@@ -81,9 +81,8 @@ export function Orbit({ navigation }: any) {
   };
 
   const mine = st?.mine; const sharingWith = new Set(mine?.shares.map(s => s.viewer.id));
-  const pull = async () => { const [d, f] = await Promise.all([call<Status>('GET', '/orbit/status'), call<{ friends: U[] }>('GET', '/friends')]); setSt(d); setErr(''); setFriends(f.friends); setFriendsErr(null); setFriendsDone(true); };
   return (
-    <Screen onRefresh={pull}>
+    <Screen>
       <Header title="Orbit Map" sub="Share where you are with friends, for a little while" />
       {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : !st ? <ActivityIndicator color={C.violet} style={{ marginTop: S.xl }} /> : <>
         <Card>

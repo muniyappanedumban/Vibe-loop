@@ -1,5 +1,6 @@
 // Hush broadcast channels (vlq #75): one-to-many updates. Owner posts; subscribers read, react and can mute.
 // API: /channels (discover/create), /channels/mine, /channels/{id}(/subscribe|/mute|/posts|/posts/{pid}/react). Switch: features.broadcastChannels.
+import { newestOnly } from '../../lib/newestOnly';
 import React, { useCallback, useEffect, useState } from 'react';
 import { HushSponsoredRow } from '../../components/Sponsored';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
@@ -35,9 +36,10 @@ export function Channels({ navigation }: any) {
   const [found, setFound] = useState<Channel[]>([]); const [q, setQ] = useState(''); const [err, setErr] = useState<string | null>(null);
   const [creating, setCreating] = useState(false); const [name, setName] = useState(''); const [about, setAbout] = useState(''); const [pub, setPub] = useState(true);
   const { toast, show } = useCToast();
+  const turn = useState(newestOnly)[0];   // a slower answer to an earlier search never replaces a later one
   const load = useCallback(async () => {
-    try { const [m, d] = await Promise.all([call<any>('GET', '/channels/mine'), call<any>('GET', `/channels${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`)]); setMine(m); setFound(d.items); setErr(null); }
-    catch (e: any) { setErr(e?.message ?? 'Could not load channels'); }
+    const my = turn.take(); try { const [m, d] = await Promise.all([call<any>('GET', '/channels/mine'), call<any>('GET', `/channels${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`)]); if (!turn.latest(my)) return; setMine(m); setFound(d.items); setErr(null); }
+    catch (e: any) { if (turn.latest(my)) setErr(e?.message ?? 'Could not load channels'); }
   }, [q]);
   useEffect(() => { if (on) { const t = setTimeout(load, 300); return () => clearTimeout(t); } }, [load, on]);
   useEffect(() => navigation.addListener?.('focus', () => on && load()), [navigation, load, on]);
@@ -46,7 +48,7 @@ export function Channels({ navigation }: any) {
     try { const c = await call<Channel>('POST', '/channels', { name: name.trim(), about: about.trim(), public: pub }); setCreating(false); setName(''); setAbout(''); show(`Created ${c.name}`); navigation.navigate('Channel', { id: c.id }); }
     catch (e: any) { show(e?.message ?? 'Could not create', true); }
   };
-  const pull = async () => { const [m, d] = await Promise.all([call<any>('GET', '/channels/mine'), call<any>('GET', `/channels${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`)]); setMine(m); setFound(d.items); setErr(null); };
+  const pull = async () => { const my = turn.take(); const [m, d] = await Promise.all([call<any>('GET', '/channels/mine'), call<any>('GET', `/channels${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`)]); if (!turn.latest(my)) return; setMine(m); setFound(d.items); setErr(null); };
   return (
     <View style={{ flex: 1 }}><CScreen onRefresh={pull}>
       <CTop title="Channels" right={<CIconBtn name="plus" label="Start a channel" onPress={() => setCreating(!creating)} />} />
