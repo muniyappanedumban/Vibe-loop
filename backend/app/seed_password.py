@@ -26,23 +26,12 @@ def is_server(env=None) -> bool:
     env = os.environ if env is None else env
     return (env.get("ENV") or "dev").strip().lower() == "prod" or (env.get("PUBLIC_API_URL") or "").startswith("https://")
 
-def not_local(env=None) -> str | None:
-    """Why this isn't clearly a database on this machine (None = it is). Asked before dropping every table; anything unsure is a no."""
-    from sqlalchemy.engine import make_url
-    env = os.environ if env is None else env
-    raw = (env.get("DATABASE_URL") or "").strip()
-    if not raw: return "DATABASE_URL is not set"
-    try: u = make_url(raw)
-    except Exception: return "DATABASE_URL can't be read"
-    if u.get_backend_name() == "sqlite": return None
-    if u.host not in ("localhost", "127.0.0.1", "::1"): return "the database isn't on this machine"
-    if {"host", "hostaddr", "service"} & set(u.query): return "DATABASE_URL names another host in its options"
-    if any((env.get(k) or "").strip() for k in ("PGHOSTADDR", "PGSERVICE", "PGSERVICEFILE")): return "PGHOSTADDR or PGSERVICE could send it to another machine"
-    return None
-
-def check(pw: str, reset: bool, env=None):
+def check(pw: str, reset: bool, env=None, engine_url=None):
     env = os.environ if env is None else env
     if reset and is_server(env): raise RuntimeError("Refusing to drop every table: this looks like a server (ENV=prod or an https PUBLIC_API_URL)")
-    if reset and (why := not_local(env)): raise RuntimeError(f"Refusing to drop every table: {why}")
+    if reset:
+        from . import db_address as A
+        why = A.same(env.get("DATABASE_URL"), env, engine_url) if engine_url is not None else A.local(env.get("DATABASE_URL"), env)[1]
+        if why: raise RuntimeError(f"Refusing to drop every table: {why}")
     if not pw and (env.get("ENV") or "").strip().lower() == "prod": raise RuntimeError("Refusing to seed ENV=prod without SEED_PASSWORD")
     if pw and (p := problem(pw)): raise RuntimeError(f"SEED_PASSWORD: {p}")
