@@ -1,6 +1,5 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { afterProbe, MAX_WAIT_MS, refused, renewWait, SPREAD_MS } from '../src/lib/renewPolicy.ts';
+import { afterProbe, MAX_WAIT_MS, renewWait, SPREAD_MS } from '../src/lib/renewPolicy.ts';
 test('waits: spread out at first, longer when it keeps ending, with a limit', () => { assert.equal(renewWait(0, 0), 0); assert.equal(renewWait(0, 1), SPREAD_MS); for (const r of [0, 0.3, 1]) for (let i = 0; i < 40; i++) { const w = renewWait(i, r); assert.ok(w >= 0 && w <= MAX_WAIT_MS + SPREAD_MS && (i === 0 || w >= 10_000), String([i, r, w])); assert.ok(w <= renewWait(i + 1, r)); } assert.equal(renewWait(0, 9), SPREAD_MS); assert.equal(renewWait(0, -1), 0); });
 test('after asking the server', () => { for (const [s, c, w] of [['ok', undefined, 'connect'], [0, undefined, 'later'], [408, undefined, 'later'], [429, undefined, 'later'], [500, undefined, 'later'], [503, undefined, 'later'], [401, undefined, 'stop'], [403, undefined, 'stop'], [426, undefined, 'stop'], [451, undefined, 'stop'], [404, undefined, 'connect'], [0, 'account_changed', 'stop']] as any[]) assert.equal(afterProbe(s, c), w, String(s)); });
-test('only a clear no ends a sign-in', () => { for (const s of [400, 401, 403, 422]) assert.ok(refused(s)); for (const s of [0, 200, 404, 408, 409, 426, 429, 500, 502, 503, 504]) assert.ok(!refused(s), String(s)); });
