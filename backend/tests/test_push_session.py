@@ -194,17 +194,40 @@ def test_bye_staff(client, three, bye, admin): client.post(f"/admin/users/{UID}/
 def test_bye_2fa_reset(client, three, bye, admin): client.post(f"/admin/users/{UID}/2fa-reset", headers=admin); assert bye[1]() == ["1", "2", "old"]
 def test_no_bye_for_an_own_sign_out(client, three, bye): client.post("/auth/logout", headers=three[0]); assert bye[1]() == []
 def test_no_bye_when_revoking_oneself(client, three, bye): client.delete(f"/me/sessions/{sid(three[0])}", headers=three[0]); assert "1" not in bye[1]()
-def test_no_bye_for_an_erasure(client, three, bye): client.post("/me/delete", headers=three[0], json={"confirm": client.get("/me", headers=three[0]).json()["handle"]}); assert bye[1]() == []
+def test_bye_when_an_erasure_is_scheduled(client, three, bye): client.post("/me/delete", headers=three[0], json={"confirm": client.get("/me", headers=three[0]).json()["handle"]}); assert bye[1]() == ["2", "old"]
 
-def test_bye_only_after_the_commit(client, three, bye):
-    with SessionLocal() as db: session_end.end(db, UID); assert bye[1]() == []; db.rollback()
-    assert bye[1]() == [] and len(tokens()) == 3
+def test_bye_only_after_the_outermost_commit(client, three, bye):
     with SessionLocal() as db: session_end.end(db, UID); db.rollback(); db.commit()
-    assert bye[1]() == []
+    with SessionLocal() as db:
+        with db.begin_nested(): session_end.end(db, UID)
+        db.rollback()
+    with SessionLocal() as db: session_end.end(db, UID); db.flush(); db.close(); db.commit()
+    assert bye[1]() == [] and len(tokens()) == 3
+    with SessionLocal() as db:
+        try:
+            with db.begin_nested(): session_end.drop_tokens(db, UID, [], tell=True); raise ValueError
+        except ValueError: pass
+        db.commit()
+    assert bye[1]() == [] and len(tokens()) == 3                                 # rolled back inside: nothing was dropped, nobody is told
+    with SessionLocal() as db:
+        session_end.end(db, UID)
+        try:
+            with db.begin_nested(): raise ValueError
+        except ValueError: pass
+        db.commit()
+    assert bye[1]() == ["1", "2", "old"]                                         # an inner rollback of something else loses nothing
 
-def test_bye_is_limited(client, three, bye):
+def test_bye_is_limited_per_phone(client, three, bye):
+    for i in range(30): push.farewell(UID, [T % f"made{i}"])                      # made-up tokens don't use up a real phone's limit
+    n = len(bye[0])
     for _ in range(push.SECURITY_PER_HOUR + 3): push.farewell(UID, [T % "x"])
-    assert len(bye[0]) == push.SECURITY_PER_HOUR
+    assert len(bye[0]) - n == push.SECURITY_PER_HOUR
+
+def test_bye_is_recorded_as_the_push_service_answered(client, three, monkeypatch):
+    class R: status_code = 200
+    R.json = lambda self: {"data": [{"status": "ok"}, {"status": "error", "message": "bad"}]}
+    monkeypatch.setattr(push, "SYNC", True); monkeypatch.setattr(push.httpx, "post", lambda *a, **k: R()); push.farewell(UID, [T % "q1", T % "q2", T % "q3"])
+    with SessionLocal() as db: assert [(x.status, x.error) for x in db.scalars(select(M.PushSend).order_by(M.PushSend.id.desc()).limit(3))][::-1] == [("sent", ""), ("failed", "bad"), ("failed", "no ticket")]
 
 def test_bye_also_with_push_switched_off(client, three, bye):
     _direct(lambda db, u: setattr(u, "settings", {"push": {"account": False}, "quietHours": {"on": True, "from": 0, "to": 23}})); push.farewell(UID, [T % "x"]); assert len(bye[0]) == 1

@@ -102,20 +102,28 @@ def slot(v: dict, now: int, per_hour: int | None = None) -> tuple[int | None, di
 BYE = ("You were signed out on this phone", "If this wasn't you, secure your account.")
 def farewell(uid: str, tokens: list[str]): _submit(_farewell, uid, tokens)
 def _farewell(uid: str, tokens: list[str]):
-    """The last line a phone gets when someone else ended its sign-in (session_end). Fixed words, no data. Counted by the security limit, so nobody can
-    flood with it; like the other security pushes it goes out whatever is switched off. The tokens are gone already: nothing is retried."""
-    try: held = _security_slot(uid, BYE[0])
-    except Exception as e: log.warning("security push limit not checked (%s)", type(e).__name__); held = 0
-    if held is None: return
+    """The last line a phone gets when someone else ended its sign-in (session_end). Fixed words, no data. Limited PER PHONE: one person's made-up tokens
+    can't use up the limit of a real one. Like the other security pushes it goes out whatever is switched off. The tokens are gone already: nothing is retried."""
+    import hashlib
+    def free(t):
+        try: return _security_slot(uid, f"{BYE[0]}:{hashlib.sha256(t.encode()).hexdigest()}") is not None
+        except Exception as e: log.warning("security push limit not checked (%s)", type(e).__name__); return True
     db = SessionLocal()
     try:
+        there = set(db.scalars(select(M.PushToken.token).where(M.PushToken.token.in_(tokens)))); db.rollback()   # not deleted after all, or registered again
+        tokens = [t for t in tokens if t not in there and free(t)][:20]
+        if not tokens: return
         from .routes_integrations import get_config
         cfg = get_config(db, "expo") or {}; hdr = {"Accept": "application/json", "Content-Type": "application/json"}
         if cfg.get("accessToken"): hdr["Authorization"] = f"Bearer {cfg['accessToken']}"
-        msgs = [{"to": t, "title": BYE[0], "body": BYE[1], "data": {}, "sound": "default", "channelId": "account", "priority": "high"} for t in tokens[:20]]
-        try: ok = httpx.post(EXPO_URL, json=msgs, headers=hdr, timeout=10).status_code == 200; err = "" if ok else "refused"
-        except (httpx.HTTPError, ValueError) as e: ok, err = False, f"Expo unreachable ({type(e).__name__})"
-        for _ in msgs: db.add(M.PushSend(user_id=uid, kind="security", provider="expo", status="sent" if ok else "failed", error=err))
+        msgs = [{"to": t, "title": BYE[0], "body": BYE[1], "data": {}, "sound": "default", "channelId": "account", "priority": "high"} for t in tokens]
+        try:
+            r = httpx.post(EXPO_URL, json=msgs, headers=hdr, timeout=10); tk = (r.json() or {}).get("data") if r.status_code == 200 else None
+            if not isinstance(tk, list): tk = [{"message": f"HTTP {r.status_code}"}] * len(msgs)
+        except (httpx.HTTPError, ValueError) as e: tk = [{"message": f"Expo unreachable ({type(e).__name__})"}] * len(msgs)
+        for x in (tk + [{"message": "no ticket"}] * len(msgs))[:len(msgs)]:
+            ok = isinstance(x, dict) and x.get("status") == "ok"
+            db.add(M.PushSend(user_id=uid, kind="security", provider="expo", status="sent" if ok else "failed", error="" if ok else str((x.get("message") if isinstance(x, dict) else None) or "error")[:300]))
         db.commit()
     except Exception as e:
         log.warning("sign-out push failed (%s)", type(e).__name__); db.rollback()

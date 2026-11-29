@@ -18,7 +18,7 @@ from sqlalchemy import select, func, or_, and_
 from sqlalchemy.orm import Session
 from .db import get_db, SessionLocal
 from . import models as M
-from .security import current_user, current_user_any, require, audit
+from .security import current_user, current_sid, current_user_any, require, audit
 from .stepup import require_step_up
 from .ratelimit import client_ip
 
@@ -64,7 +64,7 @@ def deletion_json(u: M.User) -> dict:
     s = st(u); return {"scheduled": bool(s.get("deleteAt")), "deleteAt": s.get("deleteAt"), "requestedAt": s.get("deleteRequestedAt")}
 
 @router.post("/me/delete")
-def request_delete(b: DeleteIn, req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
+def request_delete(b: DeleteIn, req: Request, u: M.User = Depends(current_user_any), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
     if not ua(db, "privacy.selfDelete"): raise HTTPException(403, "Account deletion from the app is turned off — contact support")
     if b.confirm.strip().lstrip("@").lower() != u.handle.lstrip("@").lower(): raise HTTPException(400, f"Type your @ID ({u.handle}) to confirm")
     if u.role in STAFF_ROLES: raise HTTPException(409, "Staff accounts are removed by another owner in the admin panel")
@@ -75,7 +75,7 @@ def request_delete(b: DeleteIn, req: Request, u: M.User = Depends(current_user_a
     if grace == 0:
         purge_user(db, u, "self"); db.commit(); return {"deleted": True}
     # sign out every device: coming back and signing in is how you cancel
-    from .session_end import end; end(db, u.id, tell=False)
+    from .session_end import end; end(db, u.id, by=sid)   # someone else may have asked for it: the other phones are told
     u.token_version = (u.token_version or 0) + 1
     db.commit(); return deletion_json(u)
 
