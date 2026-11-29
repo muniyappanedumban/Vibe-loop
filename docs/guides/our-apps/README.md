@@ -2,7 +2,7 @@
 
 Shows other apps (Dendo, NXA Ride, any future product) inside VibeLoop and holds VibeLoop's own latest/minimum version and
 store links for the update note. Admin → **Our Apps** (`marketing.read`; edits need `marketing.write`). Every change is a
-proposal; it goes live only after a second staff member approves (always a different person, the owner included). Screenshots come from a
+proposal; it goes live only after a second staff member approves (a different person, the owner included; the owner can switch this off for Our Apps only). Screenshots come from a
 local demo database with placeholder store ids (`…example`) and demo logos.
 
 ## 1. Section & layout (server-driven)

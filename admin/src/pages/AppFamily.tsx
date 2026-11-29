@@ -1,5 +1,5 @@
 /* Our apps (owner request 28 Nov 2026): the "Our apps" section on Glow Home and VibeLoop's own update info.
-   Every edit is a proposed change; a different staff member approves it (the owner's own changes too) before users see anything.
+   Every edit is a proposed change; a different staff member approves it (the owner's own changes too, unless the owner turned that rule off) before users see anything.
    Per app: on/off, name, tagline, icon, order, Android / iOS / web links (each switchable), where it shows
    (everywhere or chosen states/cities). The VibeLoop row holds latest + minimum version per platform for the update note. */
 import { useState } from 'react';
@@ -10,7 +10,7 @@ type Link = { url: string; enabled: boolean; appUrl?: string; latestVersion?: st
 type App = { name: string; tagline?: string; iconUrl?: string; enabled: boolean; order: number; selfApp?: boolean; android: Link; ios: Link; web: Link;
   where?: { scope: 'global' | 'regions'; states: string[]; cities: string[] }; updateMessage?: string };
 type Section = { enabled: boolean; title: string; subtitle: string; placement?: 'home' | 'top' | 'both'; style?: 'cards' | 'icons'; topIcon?: string; topImageUrl?: string; topLabel?: string; showTagline?: boolean; openLabel?: string };
-type View = { live: { section: Section; apps: Record<string, App> }; pending: any[]; history: any[]; taps: Record<string, number> };
+type View = { live: { section: Section; apps: Record<string, App> }; pending: any[]; history: any[]; taps: Record<string, number>; secondPerson: boolean; canSwitchSecondPerson: boolean; confirmOff: string; me: string };
 const KIND: Record<string, string> = { play_store: 'Google Play', app_store: 'App Store', link: 'Web link', none: '—' };
 const when = (t?: number) => (t ? new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 const blank = (): App => ({ name: '', tagline: '', iconUrl: '', enabled: false, order: 10, android: { url: '', enabled: true }, ios: { url: '', enabled: true }, web: { url: '', enabled: false }, where: { scope: 'global', states: [], cities: [] } });
@@ -84,7 +84,12 @@ export function AppFamily() {
   const [sec, setSec] = useState<(Section & { reason: string }) | null>(null);
   if (v.error) return <p className="muted">{v.error}</p>;
   if (!v.data) return <p className="muted">Loading…</p>;
-  const { live, pending, history, taps } = v.data;
+  const { live, pending, history, taps, secondPerson, canSwitchSecondPerson, confirmOff, me } = v.data;
+  const own = (c: any) => c.byId === me; const canSelf = (c: any) => !secondPerson && c.needsSecond === false;
+  const switchSecond = async () => { const on = !secondPerson;
+    const confirm = on ? '' : prompt(`With this off, one person can put an Our Apps change live alone. Changes already waiting still need a second person. Type ${confirmOff} to turn it off.`); if (confirm === null) return;
+    const reason = prompt('Reason (kept in the audit trail)'); if (!reason) return;
+    try { await api('/admin/app-family/second-person', { method: 'PUT', body: { on, reason, confirm } }); setMsg(on ? 'A second person must approve again' : 'Second person is off for Our Apps'); v.reload(); } catch (e) { setMsg((e as Error).message); } };
   const decide = async (cid: string, d: 'approve' | 'reject') => { try { await api(`/admin/app-family/changes/${cid}/${d}`, { method: 'POST', body: { note: '' } }); setMsg(d === 'approve' ? 'Approved — live now' : 'Rejected'); v.reload(); } catch (e) { setMsg((e as Error).message); } };
   const cur = (): Section & { reason: string } => sec ?? { ...v.data!.live.section, reason: '' };
   const patch = (x: Partial<Section & { reason: string }>) => setSec({ ...cur(), ...x });
@@ -111,13 +116,16 @@ export function AppFamily() {
         <input aria-label="Reason" placeholder="Reason (required)" value={cur().reason} onChange={e => patch({ reason: e.target.value })} style={{ minWidth: 240 }} />
         <button className="btn sm prism" disabled={!sec || cur().reason.trim().length < 3} onClick={() => proposeSection(live.section.enabled)}>Send layout for approval</button>
       </div>
-      <p className="muted small">The switch hides the whole thing (section and top-corner icon). Every change goes live only after a second person approves.</p>
+      <p className="muted small">The switch hides the whole thing (section and top-corner icon). {secondPerson ? 'Every change goes live only after a second person approves.' : 'Second person is off: whoever proposes a change can approve it, as a separate step.'}</p>
+    </Card>
+    <Card title="Second person must approve" extra={canSwitchSecondPerson ? <Toggle label="Second person must approve" on={secondPerson} onClick={switchSecond} /> : <Pill tone={secondPerson ? 'green' : 'amber'}>{secondPerson ? 'on' : 'off'}</Pill>}>
+      <p className="muted small">Only the owner can change this, and every change is in the audit trail. It covers Our Apps only: prices and price rules always need a second person.</p>
     </Card>
     <Card title={`Waiting for approval (${pending.length})`}>
       {!pending.length ? <p className="muted">Nothing waiting.</p> : <table><thead><tr><th>Change</th><th>By</th><th>Reason</th><th>When</th><th /></tr></thead><tbody>
         {pending.map(c => <tr key={c.id}><td><b>{c.kind}</b> {c.target}{c.payload?.enabled !== undefined ? <span className="small muted"> · {c.payload.enabled ? 'on' : 'off'}</span> : null}</td>
           <td className="small">{c.by}</td><td className="small">{c.reason}</td><td className="small">{when(c.at)}</td>
-          <td className="row" style={{ gap: 6 }}><button className="btn sm prism" onClick={() => decide(c.id, 'approve')}>Approve</button><button className="btn sm ghost" onClick={() => decide(c.id, 'reject')}>Reject</button></td></tr>)}
+          <td className="row" style={{ gap: 6 }}>{!own(c) || canSelf(c) ? <button className="btn sm prism" onClick={() => decide(c.id, 'approve')}>{own(c) ? 'Approve my own change' : 'Approve'}</button> : <span className="small muted">Needs another person</span>}{!own(c) ? <button className="btn sm ghost" onClick={() => decide(c.id, 'reject')}>Reject</button> : null}</td></tr>)}
       </tbody></table>}
     </Card>
     {edit !== null ? <Editor id={edit} app={edit ? live.apps[edit] : blank()} onDone={() => { setEdit(null); v.reload(); }} /> : null}
@@ -132,6 +140,6 @@ export function AppFamily() {
           <td className="row" style={{ gap: 6 }}><button className="btn sm ghost" onClick={() => setEdit(id)}>Edit</button>{!a.selfApp ? <button className="btn sm ghost" onClick={() => remove(id)}>Remove</button> : null}</td>
         </tr>)}</tbody></table>
     </Card>
-    <Card title="Recent decisions">{!history.length ? <p className="muted">None yet.</p> : <ul className="small">{history.slice(0, 15).map(c => <li key={c.id}>{when(c.decidedAt)} · {c.kind} {c.target} · <b>{c.status}</b> by {c.decidedBy} (proposed by {c.by})</li>)}</ul>}</Card>
+    <Card title="Recent decisions">{!history.length ? <p className="muted">None yet.</p> : <ul className="small">{history.slice(0, 15).map(c => <li key={c.id}>{when(c.decidedAt)} · {c.kind} {c.target} · <b>{c.status}</b> by {c.decidedBy} (proposed by {c.by}){c.selfApproved ? <b> · self-approved</b> : null}</li>)}</ul>}</Card>
   </div>;
 }

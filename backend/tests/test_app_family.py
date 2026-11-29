@@ -82,7 +82,7 @@ def test_layout_app_links_and_logo_upload(client, admin, riya):
     assert client.get("/apps/family?platform=android", headers=riya).json()["items"][0]["link"]["appUrl"].startswith("intent://")
 
 def test_owner_cannot_decide_own_change(client, admin, riya):
-    """Owner decision 29 Nov 2026: always a different second person. Fails on the old rule (the owner could approve alone)."""
+    """Default (second person ON): the owner too needs someone else. Fails on the old rule (the owner could approve alone)."""
     with SessionLocal() as db: db.get(M.User, client.get("/me", headers=admin).json()["id"]).role = "owner"; db.commit()
     sec = client.put("/admin/app-family/section", headers=admin, json={"enabled": True, "title": "Our apps", "reason": "go live"}).json()
     app = client.put("/admin/app-family/apps/dendo", headers=admin, json=DENDO).json()
@@ -138,3 +138,69 @@ def test_logo_rules(client, admin):
     assert client.post(f"/admin/app-family/changes/{c['id']}/approve", headers=mk, json={}).status_code == 409
     assert _public(held) is False
     assert c["id"] in [x["id"] for x in client.get("/admin/app-family", headers=mk).json()["pending"]]   # still pending, can be tried again
+
+OFF = {"on": False, "reason": "small team", "confirm": "ONE PERSON CAN APPROVE"}
+
+def make_owner(client, admin):
+    with SessionLocal() as db: db.get(M.User, client.get("/me", headers=admin).json()["id"]).role = "owner"; db.commit()
+
+def switch(client, h, **kv): return client.put("/admin/app-family/second-person", headers=h, json=kv)
+
+def audits(action):
+    with SessionLocal() as db: return [x.detail for x in db.query(M.Audit).filter(M.Audit.action == action).all()]
+
+def test_only_the_owner_switches_second_person(client, admin, riya):
+    make_owner(client, admin); mk = second_staff(client)
+    v = client.get("/admin/app-family", headers=mk).json()
+    assert v["secondPerson"] is True and v["canSwitchSecondPerson"] is False            # default ON
+    assert switch(client, mk, **OFF).status_code == 403
+    assert switch(client, riya, **OFF).status_code == 403
+    for role in ("super_admin", "admin"):
+        with SessionLocal() as db: db.get(M.User, client.get("/me", headers=mk).json()["id"]).role = role; db.commit()
+        assert switch(client, mk, **OFF).status_code == 403
+    assert switch(client, admin, **{**OFF, "confirm": "yes"}).status_code == 400
+    assert client.get("/admin/app-family", headers=admin).json()["secondPerson"] is True and not audits("app_family.second_person")
+    r = switch(client, admin, **OFF); assert r.status_code == 200 and r.json()["secondPerson"] is False
+    assert switch(client, admin, on=True, reason="two people now").json()["secondPerson"] is True      # turning on needs no text
+    assert switch(client, admin, on=True, reason="again").status_code == 200
+    assert sorted(a.split(" ·")[0] for a in audits("app_family.second_person")) == ["old=off new=on", "old=on new=off"]   # no entry when nothing changed
+
+def test_off_lets_the_proposer_approve_as_a_separate_recorded_step(client, admin, riya):
+    make_owner(client, admin); mk = second_staff(client)
+    assert switch(client, admin, **OFF).status_code == 200
+    c = client.put("/admin/app-family/apps/dendo", headers=mk, json=DENDO).json()
+    assert c["status"] == "pending" and not client.get("/admin/app-family", headers=mk).json()["live"]["apps"]["dendo"]["enabled"]   # never automatic
+    assert client.post(f"/admin/app-family/changes/{c['id']}/reject", headers=mk, json={}).status_code == 403
+    r = client.post(f"/admin/app-family/changes/{c['id']}/approve", headers=mk, json={}); assert r.status_code == 200
+    h = next(x for x in r.json()["history"] if x["id"] == c["id"]); assert h["status"] == "approved" and h["selfApproved"] is True
+    assert any(c["id"] in x for x in audits("app_family.self_approve")) and not any(c["id"] in x for x in audits("app_family.approve"))
+    c2 = client.put("/admin/app-family/section", headers=mk, json={"enabled": True, "title": "Our apps", "reason": "go live"}).json()
+    r = client.post(f"/admin/app-family/changes/{c2['id']}/approve", headers=admin, json={}); assert r.status_code == 200
+    assert next(x for x in r.json()["history"] if x["id"] == c2["id"])["selfApproved"] is False
+    assert client.get("/apps/family?platform=android", headers=riya).json()["enabled"] is True
+
+def test_a_change_stays_under_the_stricter_rule(client, admin):
+    make_owner(client, admin); mk = second_staff(client)
+    made_on = client.put("/admin/app-family/apps/dendo", headers=admin, json=DENDO).json()
+    old = client.put("/admin/app-family/apps/nxaride", headers=admin, json={**DENDO, "name": "NXA Ride"}).json()
+    with SessionLocal() as db:                                                              # as stored before the switch existed
+        r = db.get(M.KV, ("app_family", f"change:{old['id']}")); r.value = {k: v for k, v in r.value.items() if k != "needsSecond"}; db.commit()
+    switch(client, admin, **OFF)
+    for c in (made_on, old): assert client.post(f"/admin/app-family/changes/{c['id']}/approve", headers=admin, json={}).status_code == 403
+    made_off = client.put("/admin/app-family/apps/third", headers=admin, json={**DENDO, "name": "Third"}).json()
+    switch(client, admin, on=True, reason="back on")
+    assert client.post(f"/admin/app-family/changes/{made_off['id']}/approve", headers=admin, json={}).status_code == 403
+    for c in (made_on, old, made_off): assert client.post(f"/admin/app-family/changes/{c['id']}/approve", headers=mk, json={}).status_code == 200
+
+def test_logo_still_waits_for_approval_when_off(client, admin):
+    from tests.test_v4 import upload, PNG
+    make_owner(client, admin); switch(client, admin, **OFF)
+    logo = upload(client, admin, "solo.png", PNG)["url"]
+    c = client.put("/admin/app-family/apps/dendo", headers=admin, json={**DENDO, "iconUrl": logo}).json()
+    assert _public(logo) is False
+    assert client.post(f"/admin/app-family/changes/{c['id']}/approve", headers=admin, json={}).status_code == 200 and _public(logo) is True
+
+def test_generic_kv_writer_cannot_reach_the_switch(client, admin):
+    make_owner(client, admin)
+    assert client.put("/admin/kv/app_family/policy", headers=admin, json={"secondPerson": False}).status_code == 400
+    assert client.get("/admin/app-family", headers=admin).json()["secondPerson"] is True

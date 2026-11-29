@@ -2,7 +2,9 @@
 
 A section on Glow Home lists the other apps; each card opens the right store for the phone (Google Play on Android, App
 Store on iPhone, a web link otherwise). Everything is admin-controlled and nothing goes live without a second person's
-approval (maker-checker, always a different person, the owner included: owner decision 29 Nov 2026):
+approval (maker-checker, a different person, the owner included). Owner decision 29 Nov 2026: the OWNER may switch the second
+person off for Our Apps only (prices and price rules always keep theirs); then a proposer may approve their own change, as an
+explicit step recorded as self-approved. A change proposed while the rule was on stays under it:
 
   * the whole section on/off, its title and subtitle;
   * per app: on/off, name, tagline, icon, order, Android / iOS / web links (each link can be switched off on its own),
@@ -21,7 +23,8 @@ links until staff fill them in.
   PUT  /admin/app-family/section                   {enabled, title, subtitle, reason} → pending change
   PUT  /admin/app-family/apps/{aid}                full app record + reason              → pending change
   DELETE /admin/app-family/apps/{aid}?reason=      → pending removal
-  POST /admin/app-family/changes/{cid}/approve|reject {note}   a different staff member decides, always
+  POST /admin/app-family/changes/{cid}/approve|reject {note}   a different staff member decides (self-approval only while the rule is off)
+  PUT  /admin/app-family/second-person {on, reason, confirm?}   owner role only; turning off needs the confirm text
 State: kv ns "app_family": "live" (approved config), "change:<cid>" (pending/decided changes), "taps:<aid>:<platform>".
 """
 import re, secrets
@@ -55,6 +58,13 @@ SEED = {"section": {"enabled": False, "title": "Our apps", "subtitle": "More fro
 
 
 # ---------- helpers ----------
+CONFIRM_OFF = "ONE PERSON CAN APPROVE"
+
+def second_person(db: Session) -> bool:
+    """ON unless the owner switched it off. Anything but a stored False means ON."""
+    r = db.get(M.KV, (NS, "policy"))
+    return not (r and (r.value or {}).get("secondPerson") is False)
+
 def live(db: Session) -> dict:
     r = db.get(M.KV, (NS, "live"))
     v = dict(r.value) if r else {}
@@ -182,7 +192,8 @@ def _check_links(b: AppIn):
 
 def _propose(db: Session, a: M.User, kind: str, target: str, payload: dict | None, reason: str) -> dict:
     cid = "afc_" + secrets.token_hex(5)
-    ch = {"id": cid, "kind": kind, "target": target, "payload": payload, "reason": reason, "by": a.handle, "byId": a.id, "at": M.now_ms(), "status": "pending"}
+    ch = {"id": cid, "kind": kind, "target": target, "payload": payload, "reason": reason, "by": a.handle, "byId": a.id, "at": M.now_ms(), "status": "pending",
+          "needsSecond": second_person(db)}
     db.add(M.KV(ns=NS, key=f"change:{cid}", value=ch))
     audit(db, a.handle, "app_family.propose", f"{kind} {target} {cid} · {reason[:120]}"); db.commit()
     return ch
@@ -196,7 +207,8 @@ def admin_view(a: M.User = Depends(READ), db: Session = Depends(get_db)):
     cfg = copy.deepcopy(live(db))
     for aid, x in cfg["apps"].items():
         for p in ("android", "ios", "web"): (x.get(p) or {}).update({"kind": store_kind((x.get(p) or {}).get("url", ""))}) if x.get(p) else None
-    return {"live": cfg, "pending": [c for c in changes if c["status"] == "pending"], "history": [c for c in changes if c["status"] != "pending"][:50], "taps": taps}
+    return {"live": cfg, "pending": [c for c in changes if c["status"] == "pending"], "history": [c for c in changes if c["status"] != "pending"][:50], "taps": taps,
+            "secondPerson": second_person(db), "canSwitchSecondPerson": a.role == "owner", "confirmOff": CONFIRM_OFF, "me": a.id}
 
 @router.put("/admin/app-family/section")
 def propose_section(b: SectionIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
@@ -220,6 +232,22 @@ def propose_remove(aid: str, reason: str = Query(min_length=3, max_length=300), 
     if aid not in live(db)["apps"]: raise HTTPException(404, "Unknown app")
     return _propose(db, a, "remove", aid, None, reason)
 
+class SecondPersonIn(BaseModel):
+    on: bool; reason: str = Field(min_length=3, max_length=300); confirm: str = Field(default="", max_length=60)
+
+@router.put("/admin/app-family/second-person")
+def set_second_person(b: SecondPersonIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    if a.role != "owner": raise HTTPException(403, "Only the owner can change this")
+    from .kvutil import kv_lock
+    row = kv_lock(db, NS, "policy", {})
+    old = (row.value or {}).get("secondPerson") is not False
+    if old and not b.on and b.confirm != CONFIRM_OFF: raise HTTPException(400, f"Type {CONFIRM_OFF} to turn this off")
+    if old != b.on:
+        row.value = {**(row.value or {}), "secondPerson": b.on}
+        word = lambda v: "on" if v else "off"  # noqa: E731
+        audit(db, a.handle, "app_family.second_person", f"old={word(old)} new={word(b.on)} · {b.reason[:120]}")
+    db.commit(); return admin_view(a, db)
+
 class DecideIn(BaseModel): note: str = Field(default="", max_length=300)
 
 @router.post("/admin/app-family/changes/{cid}/{decision}")
@@ -227,7 +255,14 @@ def decide(cid: str, decision: Literal["approve", "reject"], b: DecideIn, a: M.U
     r = db.get(M.KV, (NS, f"change:{cid}"), with_for_update=True)
     if not r or r.value.get("status") != "pending": raise HTTPException(404, "No pending change")
     ch = dict(r.value)
-    if ch["byId"] == a.id: raise HTTPException(403, "Another staff member must approve your change")
+    own = ch["byId"] == a.id
+    if own:
+        # Both must be off: the rule when it was proposed (a change without the field predates the switch) and the rule now, read
+        # under a lock so the switch can't turn on in between.
+        from .kvutil import kv_lock
+        kv_lock(db, NS, "policy", {})
+        if decision != "approve" or ch.get("needsSecond") is not False or second_person(db):
+            raise HTTPException(403, "Another staff member must approve your change")
     if decision == "approve":
         for f in ("iconUrl", "topImageUrl"): _publish(db, (ch["payload"] or {}).get(f) or "", ch["byId"])
         from .kvutil import kv_lock
@@ -237,7 +272,7 @@ def decide(cid: str, decision: Literal["approve", "reject"], b: DecideIn, a: M.U
         elif ch["kind"] == "app": cur["apps"] = {**cur["apps"], ch["target"]: ch["payload"]}
         elif ch["kind"] == "remove": cur["apps"] = {k: v for k, v in cur["apps"].items() if k != ch["target"]}
         row.value = cur
-    ch.update(status="approved" if decision == "approve" else "rejected", decidedBy=a.handle, decidedAt=M.now_ms(), note=b.note)
+    ch.update(status="approved" if decision == "approve" else "rejected", decidedBy=a.handle, decidedAt=M.now_ms(), note=b.note, selfApproved=own)
     r.value = ch
-    audit(db, a.handle, f"app_family.{decision}", f"{cid} {ch['kind']} {ch['target']} · {b.note[:120]}"); db.commit()
+    audit(db, a.handle, f"app_family.{'self_approve' if own else decision}", f"{cid} {ch['kind']} {ch['target']} · {b.note[:120]}"); db.commit()
     return admin_view(a, db)
