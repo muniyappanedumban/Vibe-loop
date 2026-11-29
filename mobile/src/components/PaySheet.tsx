@@ -23,7 +23,7 @@ export function PaySheet({ order, title, amount, onClose }: { order: PayOrder | 
         {order.testMode ? <Text style={[T.small, { color: C.warn }]}>Test mode — no real money moves.</Text> : null}
         <Text style={[T.tiny, { marginTop: S.md }]}>STEP 1 · PAY</Text>
         <Btn title="Pay with UPI app" icon="cash" onPress={() => Linking.openURL(order.payUrl!).catch(() => {})} style={{ marginTop: 6 }} />
-        <Text style={[T.small, { marginTop: 6 }]}>Opens the secure checkout: pick GPay, PhonePe, Paytm or any UPI app, or a card or netbanking.</Text>
+        <Text style={[T.small, { marginTop: 6 }]}>Opens the secure checkout: pick any UPI app, or a card or netbanking.</Text>
         <Text style={[T.tiny, { marginTop: S.md }]}>OR OPEN THE PAYMENT PAGE ON ANOTHER PHONE</Text>
         <Text style={T.small}>Scan with that phone's camera. A UPI app's scanner can't read this code.</Text>
         <View style={s.qr} accessible accessibilityLabel="Code that opens the payment page on another phone"><QRCode value={order.payUrl} size={150} color={C.ink} backgroundColor="#fff" /></View>
