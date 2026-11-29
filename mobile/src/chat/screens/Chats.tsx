@@ -211,7 +211,7 @@ export function ChatRoom({ navigation, route }: any) {
         </Pressable> : null}
         {c.request ? (
           <CCard style={{ marginBottom: 12, borderColor: CC.sun }}>
-            <Text style={ct.h3}>Request Gate</Text><Text style={[ct.small, { marginVertical: 6 }]}>{c.title} isn't your friend yet. They can't see if you've read this.</Text>
+            <Text style={ct.h3}>Request Gate</Text><Text style={[ct.small, { marginVertical: 6 }]}>{c.title} isn't your friend yet. They can't see if you've read this. If you block them: shared groups and Hoods don't change: you can both still see what's posted there. Leave them if you don't want that.</Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <CBtn small title="Accept" kind="ink" style={{ flex: 1 }} onPress={() => run(() => chat.patchConv(id, { accept: true }), 'Accepted')} />
               <CBtn small title="Block & report" kind="coral" style={{ flex: 1 }} onPress={() => run(async () => { const { call } = await import('../../lib/api'); await call('POST', `/edges/block/${c.members[0]?.id}`); await call('POST', '/reports', { target: c.members[0]?.id, reason: 'Spam message request' }); await chat.refreshConvs(); navigation.goBack(); }, 'Blocked & reported')} />

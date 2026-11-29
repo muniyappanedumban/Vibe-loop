@@ -160,6 +160,7 @@ export function HushBlocked() {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title="Blocked" sub="They can't message, call or find you" />
+      <Text style={[ct.small, { marginBottom: 10 }]}>Shared groups and Hoods don’t change: you can both still see what’s posted there. Leave them if you don’t want that.</Text>
       {err ? <LoadFail what="your blocked list" err={err} onRetry={load} /> : !list ? <Text style={ct.small}>Loading…</Text> : list.length === 0 ? <CCard><Text style={ct.small}>Nobody blocked. Peaceful.</Text></CCard> : (
         <CCard>{list.map(x => <CRow key={x.id} title={x.name} sub={x.handle} right={<CBtn small kind="ghost" title="Unblock" onPress={() => unblock(x)} />} />)}</CCard>
       )}
