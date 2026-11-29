@@ -12,7 +12,7 @@ const LABEL: Partial<Record<DayKey, string>> = { readNoticesDays: 'Read notifica
 export function Retention() {
   const { Card } = KIT;
   const pol = useApi<Policy>('/admin/retention/policy');
-  const [edit, setEdit] = useState<Partial<Record<DayKey, number>>>({}); const [msg, setMsg] = useState<string | null>(null); const [uid, setUid] = useState('');
+  const [edit, setEdit] = useState<Partial<Record<DayKey, number>>>({}); const [msg, setMsg] = useState<string | null>(null); const [uid, setUid] = useState(''); const [why, setWhy] = useState('');
   const run = async (dry: boolean) => {
     if (!dry && !confirm('Delete everything past its retention window now?')) return;
     try { const r = await api<{ wouldDelete?: Record<string, number>; deleted?: Record<string, number> }>(`/admin/retention/run?dryRun=${dry}`, { method: 'POST' });
@@ -20,9 +20,9 @@ export function Retention() {
   };
   const save = async () => { try { await api('/admin/retention/policy', { method: 'PUT', body: edit }); setEdit({}); pol.reload(); setMsg('Saved'); } catch (e) { setMsg((e as Error).message); } };
   const exportUser = async () => {
-    try { const d = await api(`/admin/privacy/users/${encodeURIComponent(uid.trim())}/export`);
+    try { const d = await api(`/admin/privacy/users/${encodeURIComponent(uid.trim())}/export?reason=${encodeURIComponent(why.trim())}`) as { chatsNote?: string; incomplete?: string[] };
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' })); a.download = `export-${uid.trim()}.json`; a.click();
-      setMsg('Export downloaded (audited)'); } catch (e) { setMsg((e as Error).message); }
+      setMsg(['Export downloaded (audited).', d.chatsNote, d.incomplete?.length ? `Incomplete: ${d.incomplete.join(', ')} could not be read.` : ''].filter(Boolean).join(' ')); } catch (e) { setMsg((e as Error).message); }
   };
   return (
     <div className="grid">
@@ -37,7 +37,7 @@ export function Retention() {
           <button className="btn sm ghost" onClick={() => run(true)}>Dry run</button><button className="btn sm ghost" onClick={() => run(false)}>Purge now</button></div>
       </Card>
       <Card title="Export a user's data (DSAR)">
-        <div className="row"><input placeholder="User id" value={uid} onChange={e => setUid(e.target.value)} /><button className="btn sm prism" disabled={!uid.trim()} onClick={exportUser}>Download JSON</button></div>
+        <div className="row"><input placeholder="User id" value={uid} onChange={e => setUid(e.target.value)} /><input placeholder="Reason (needed for chats)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} /><button className="btn sm prism" disabled={!uid.trim()} onClick={exportUser}>Download JSON</button></div>
       </Card>
     </div>
   );

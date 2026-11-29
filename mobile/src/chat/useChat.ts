@@ -40,7 +40,7 @@ type S = {
   convsOf: Scope | null;
   ready: boolean; error: string | null; profile: Profile | null;
   friends: CUser[]; incoming: { id: string; from: CUser; at: number }[]; outgoing: { id: string; to: CUser; at: number }[];
-  convs: Conv[]; msgs: Record<string, Msg[]>; older: Record<string, boolean>; statuses: Status[]; towns: Town[]; townMsgs: Record<string, TMsg[]>; pulse: { social: number; chat: number };
+  convs: Conv[]; msgs: Record<string, Msg[]>; older: Record<string, boolean>; statuses: Status[]; towns: Town[]; townMsgs: Record<string, TMsg[]>; pulse: { social: number; chat: number; detail?: { messages: number; requests: number; notices: number } };
 };
 const init: S = { convsOf: null, ready: false, error: null, profile: null, friends: [], incoming: [], outgoing: [], convs: [], msgs: {}, older: {}, statuses: [], towns: [], townMsgs: {}, pulse: { social: 0, chat: 0 } };
 export const useChat = create<S>()(() => init);
