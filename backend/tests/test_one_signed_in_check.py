@@ -70,13 +70,61 @@ def test_the_live_socket_refuses_too(client, riya, how):
     assert RT2._auth(t) == (None, False, 4403 if how == "suspended" else 4401)
 
 
-def test_what_an_open_socket_does_when_its_device_is_signed_out(client, riya):
-    """Records today's behaviour, it doesn't approve it: the open socket is not closed and still gets events. Change this test when that is built."""
+@pytest.mark.parametrize("how", HOW)
+def test_an_open_socket_is_closed_by_the_recheck(client, riya, how, monkeypatch):
     from app import realtime as RT2
-    t = _tok(riya)[7:]
+    from starlette.websockets import WebSocketDisconnect
+    monkeypatch.setattr(RT2, "RECHECK_SPREAD_SEC", 0); t = _tok(riya)[7:]
     with client.websocket_connect(f"/ws?token={t}") as ws:
-        assert ws.receive_json()["type"] == "hello"; _do("this device signed out", "usr_riya", "Bearer " + t)
+        assert ws.receive_json()["type"] == "hello" and RT2.recheck_once() == 0
+        _do(how, "usr_riya", "Bearer " + t); assert RT2.recheck_once() == 1
+        RT2.hub.publish(["usr_riya"], {"type": "canary"})          # after the decision nothing more reaches it
+        with pytest.raises(WebSocketDisconnect) as e: ws.receive_json()
+        assert e.value.code == (4403 if how == "suspended" else 4401)
+
+
+def test_an_expired_token_closes_its_socket_and_others_stay(client, riya):
+    from app import realtime as RT2
+    other = login(client, "u4@demo.vibeloop.app")
+    with client.websocket_connect(f"/ws?token={_tok(riya)[7:]}") as a, client.websocket_connect(f"/ws?token={_tok(other)[7:]}") as b:
+        a.receive_json(); b.receive_json()
+        with RT2.hub.lock: mine = next(iter(RT2.hub.conns["usr_riya"])); both = [c for s in RT2.hub.conns.values() for c in s]
+        with SessionLocal() as db:
+            assert RT2.ended(db, both) == []
+            mine.exp = 1; assert RT2.ended(db, both) == [(mine, 4401)]
+
+
+def test_one_device_signed_out_leaves_the_other_open(client, riya):
+    from app import realtime as RT2
+    from types import SimpleNamespace as N
+    two = login(client, "riya@vibeloop.app"); mk = lambda h: RT2.Conn(N(), None, "usr_riya", decode_access(_tok(h)[7:]))
+    a, b = mk(riya), mk(two); _do("this device signed out", "usr_riya", _tok(riya))
+    with SessionLocal() as db: assert RT2.ended(db, [a, b]) == [(a, 4401)]
+
+
+def test_a_failing_check_closes_nobody_and_alarms_from_the_third_on(client, riya, monkeypatch, caplog):
+    from app import realtime as RT2
+    with client.websocket_connect(f"/ws?token={_tok(riya)[7:]}") as ws:
+        ws.receive_json()
+        with monkeypatch.context() as m:
+            m.setattr(RT2, "ended", lambda *a: (_ for _ in ()).throw(RuntimeError("db"))); monkeypatch.setattr(RT2, "recheck_failed", 0)
+            for n in range(1, 5):
+                caplog.clear(); assert RT2.recheck_once() == -1 and ("ALARM" in caplog.text) == (n >= 3)
         RT2.hub.publish(["usr_riya"], {"type": "canary"}); assert ws.receive_json()["type"] == "canary"
+        assert RT2.recheck_once() == 0 and RT2.recheck_failed == 0
+
+
+def test_one_query_for_many_sockets(client, riya):
+    from app import realtime as RT2
+    from app.db import engine
+    from sqlalchemy import event
+    from types import SimpleNamespace as N
+    cl = decode_access(_tok(riya)[7:]); conns = [RT2.Conn(N(), None, "usr_riya", cl) for _ in range(500)]; n = []; f = lambda *a: n.append(1)   # noqa: E731
+    with SessionLocal() as db:
+        db.connection(); event.listen(engine, "before_cursor_execute", f)
+        try: assert RT2.ended(db, conns) == []
+        finally: event.remove(engine, "before_cursor_execute", f)
+    assert len(n) == 1
 
 
 def test_the_same_answer_as_a_signed_in_request(client, riya):

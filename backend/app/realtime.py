@@ -26,8 +26,10 @@ PRESENCE_KEY = "vl:on:"   # hash per user: node id → last heartbeat (unix s); 
 PRESENCE_TTL = 90
 
 class Conn:
-    __slots__ = ("ws", "loop", "user_id")
-    def __init__(self, ws, loop, user_id): self.ws, self.loop, self.user_id = ws, loop, user_id
+    __slots__ = ("ws", "loop", "user_id", "tv", "sid", "exp", "dead")
+    def __init__(self, ws, loop, user_id, claims: dict | None = None):
+        c = claims or {}; self.ws, self.loop, self.user_id = ws, loop, user_id
+        self.tv, self.sid, self.exp, self.dead = c.get("tv", 0), c.get("sid"), c.get("exp"), False
 
 class Hub:
     def __init__(self):
@@ -80,7 +82,7 @@ class Hub:
         with self.lock: return sum(len(s) for s in self.conns.values()), len(self.conns)
 
     def deliver_local(self, uids, evt: dict):
-        with self.lock: targets = [c for u in set(uids) for c in self.conns.get(u, ())]
+        with self.lock: targets = [c for u in set(uids) for c in self.conns.get(u, ()) if not c.dead]
         self.events.append((time.time(), evt.get("type", "?")))
         for c in targets:
             try:
@@ -150,6 +152,67 @@ def _flush_notices(session):
 @event.listens_for(Session, "after_rollback")
 def _drop(session): session.info.pop("vl_notices", None)
 
+# ---------- open sockets are asked again ----------
+RECHECK_SEC, RECHECK_SPREAD_SEC, RECHECK_ALARM = 60, 10, 3
+recheck_failed = 0      # checks that failed in a row
+_recheck_on = False
+
+def _claims(token: str) -> dict:
+    try: return decode_access(token)
+    except jwt.PyJWTError: return {}
+
+def ended(db: Session, conns: list[Conn], now: float | None = None) -> list[tuple[Conn, int]]:
+    """Which of these sockets may not stay open, and the close code. One query for up to 1000 people; the same rules as security.signed_in."""
+    now = now or time.time(); out = []
+    uids = list({c.user_id for c in conns})
+    for i in range(0, len(uids), 1000):
+        part = set(uids[i:i + 1000]); mine = [c for c in conns if c.user_id in part]
+        sids = {str(c.sid) for c in mine if c.sid}
+        rows = db.execute(select(M.User.id, M.User.token_version, M.User.suspended, M.User.settings, M.AuthSession.id, M.AuthSession.revoked_at)
+                          .outerjoin(M.AuthSession, (M.AuthSession.user_id == M.User.id) & M.AuthSession.id.in_(sids or {""})).where(M.User.id.in_(part))).all()
+        users = {r[0]: r for r in rows}; live = {(r[0], r[4]) for r in rows if r[4] and not r[5]}
+        for c in mine:
+            u = users.get(c.user_id)
+            if u and u[2]: out.append((c, 4403))
+            elif not u or (u[1] or 0) != c.tv or (u[3] or {}).get("deletedAt") or (c.sid and (c.user_id, str(c.sid)) not in live) or (c.exp and c.exp <= now): out.append((c, 4401))
+    return out
+
+def recheck_once() -> int:
+    """A check that fails closes nobody: it is logged, tried again in a minute, and an alarm line is written from the third in a row on."""
+    global recheck_failed
+    with hub.lock: conns = [c for s in hub.conns.values() for c in s if not c.dead]
+    if not conns: return 0
+    try:
+        with SessionLocal() as db: bad = ended(db, conns)
+    except Exception as e:
+        recheck_failed += 1
+        log.log(logging.ERROR if recheck_failed >= RECHECK_ALARM else logging.WARNING, "%sopen sockets could not be re-checked, %s time(s) in a row (%s)",
+                "ALARM " if recheck_failed >= RECHECK_ALARM else "", recheck_failed, type(e).__name__)
+        return -1
+    recheck_failed = 0
+    for c, code in bad:
+        c.dead = True      # from here on nothing is sent to it and nothing it sends is handled; the close itself is spread out
+        asyncio.run_coroutine_threadsafe(_close_later(c, code), c.loop)
+    return len(bad)
+
+async def _close_later(c: Conn, code: int):
+    import random
+    await asyncio.sleep(random.uniform(0, RECHECK_SPREAD_SEC))
+    try: await c.ws.close(code=code)
+    except Exception: pass
+
+def start_recheck():
+    global _recheck_on
+    with hub.lock:
+        if _recheck_on: return
+        _recheck_on = True
+    def run():
+        while True:
+            time.sleep(RECHECK_SEC)
+            try: recheck_once()
+            except Exception: log.exception("ALARM socket re-check stopped for a round")
+    threading.Thread(target=run, daemon=True, name="vl-rt-recheck").start()
+
 # ---------- socket ----------
 def feature(db: Session, u: M.User | None, flag: str) -> bool:
     """Resolved per user; cached on the session (one request / one frame) so loops don't re-resolve the config."""
@@ -203,8 +266,8 @@ async def ws_endpoint(ws: WebSocket):
     uid, ghost, code = await run_in_threadpool(_auth, ws.query_params.get("token", ""))
     await ws.accept()
     if code: await ws.close(code=code); return
-    hub.start_subscriber()
-    c = Conn(ws, asyncio.get_running_loop(), uid)
+    hub.start_subscriber(); start_recheck()
+    c = Conn(ws, asyncio.get_running_loop(), uid, _claims(ws.query_params.get("token", "")))
     first = hub.add(c)
     if first and REDIS_URL: await run_in_threadpool(hub.mark, uid, True)
     await ws.send_json({"type": "hello", "userId": uid, "serverTime": M.now_ms()})
@@ -223,6 +286,7 @@ async def ws_endpoint(ws: WebSocket):
                 await ws.send_json({"type": "error", "code": "slow_down", "message": "Too many frames"}); continue
             try: msg = json.loads(raw); assert isinstance(msg, dict) and isinstance(msg.get("type"), str)
             except Exception: await ws.send_json({"type": "error", "code": "bad_frame", "message": "Send JSON objects with a type"}); continue
+            if c.dead: break
             reply = await run_in_threadpool(handle, uid, msg)
             if reply: await ws.send_json(reply)
     except WebSocketDisconnect: pass
