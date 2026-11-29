@@ -24,6 +24,7 @@ from .security import audit
 router = APIRouter(tags=["money"])
 FIN = perm("finance")
 NS = "disputes"
+SOLD = ("paid", "refunded", "chargeback")   # orders that had money
 
 
 def _get(db: Session, did: str):
@@ -82,6 +83,9 @@ def open_dispute(db: Session, provider: str, ref: str, order_id: str | None, amo
         L.creator_lock(db, o.creator_id)   # the same event delivered twice at once: the second waits here and finds the first
         if (r := db.get(M.KV, (NS, did), populate_existing=True)): return r.value
     if o: _hold(db, d, by)
+    if o and o.status not in SOLD:
+        from .pay_orders import alert
+        alert(db, o, f"a dispute ({did}) was opened on an order that is {o.status} here: check whether it was paid. Nothing is booked for it")
     db.add(M.KV(ns=NS, key=did, value=dict(d))); db.flush(); audit(db, by, "dispute.open", f"{did} order {d['orderId']} {d['amount']}"); return d
 
 
@@ -92,6 +96,7 @@ def resolve(db: Session, d: dict, outcome: str, by: str, note: str = "") -> dict
     from .pay_orders import locked
     o = locked(db, d["orderId"]); r = _locked(db, d["id"])
     if r and r.value["status"] in ("won", "lost"): return dict(r.value)   # another caller closed it while this one waited for the order
+    if outcome == "lost" and o and o.status not in SOLD: raise HTTPException(409, f"This order is {o.status} here, so there is nothing to take back. Recheck the payment first")
     if outcome == "lost" and o:
         from . import ledger
         from .pay_orders import alert
@@ -141,7 +146,8 @@ def from_webhook(db: Session, provider: str, ev: dict) -> dict | None:
         else:
             if amount and (phase == "lost" or not d["amount"]): _booked(db, d, amount, f"webhook:{provider}")
             if phase == "lost" or d.get("outcome") == "lost":
-                if d["amount"]: d = resolve(db, d, "lost", f"webhook:{provider}")
+                if o and o.status not in SOLD: _unpaid(db, d, o)
+                elif d["amount"]: d = resolve(db, d, "lost", f"webhook:{provider}")
                 else: _ask_amount(db, d, o)
         _save(db, d)
     return d   # nothing decided: nothing written, or this read would undo what somebody else decided meanwhile
@@ -153,6 +159,12 @@ def _ask_amount(db: Session, d: dict, o: M.Order | None):
     if d.get("outcome") != "lost": _log(d, "disputes", "lost, amount unknown")
     d["outcome"] = "lost"
     if o: alert(db, o, f"dispute {d['id']} was lost, but the gateway gave no amount: nothing is booked until a person enters it (Admin, Disputes)")
+
+def _unpaid(db: Session, d: dict, o: M.Order):
+    """Lost, for an order that isn't paid here: nothing to take back. The outcome waits; owners are told."""
+    from .pay_orders import alert
+    if d.get("outcome") != "lost": _log(d, "disputes", f"lost, but the order is {o.status}")
+    d["outcome"] = "lost"; alert(db, o, f"dispute {d['id']} was lost, but the order is {o.status} here: nothing was booked. Recheck the payment, then close it")
 
 def _keep(db: Session, r: M.KV, d: dict, outcome: str, amount: int, provider: str) -> dict:
     """The bank has decided, but we don't know the order yet: the outcome waits on the dispute and link() carries it out."""
@@ -238,7 +250,7 @@ def link(did: str, b: LinkIn, a: M.User = Depends(FIN), db: Session = Depends(ge
 
 
 class ResolveIn(BaseModel):
-    outcome: Literal["won", "lost"]; note: str = Field(default="", max_length=200); bankSaidLost: bool = False; amount: int | None = Field(default=None, ge=1)   # only where the gateway gave none
+    outcome: Literal["won", "lost"]; note: str = Field(min_length=3, max_length=200); bankSaidLost: bool = False; amount: int | None = Field(default=None, ge=1)   # only where the gateway gave none
 
 
 @router.post("/admin/money/disputes/{did}/resolve")

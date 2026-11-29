@@ -25,9 +25,9 @@ def test_someone_who_may_only_read_cannot_decide_or_link(client, did):
     from app import models as M
     with SessionLocal() as db: p = user_perms(db, db.get(M.User, "u5"))
     assert "finance.write" not in p and r == (200 if "finance.read" in p else 403)
-    assert client.post(f"{U}/{i}/resolve", json={"outcome": "won"}, headers=h).status_code == 403 and client.post(f"{U}/{i}/link", json={"orderId": o}, headers=h).status_code == 403 and status(i) == "open"
+    assert client.post(f"{U}/{i}/resolve", json={"outcome": "won", "note": "bank letter"}, headers=h).status_code == 403 and client.post(f"{U}/{i}/link", json={"orderId": o}, headers=h).status_code == 403 and status(i) == "open"
 def test_signed_out_gets_nothing(client, did):
-    i, _ = did; assert client.get(U).status_code == 401 and client.get(f"{U}/{i}").status_code == 401 and client.post(f"{U}/{i}/resolve", json={"outcome": "won"}).status_code == 401 and status(i) == "open"
+    i, _ = did; assert client.get(U).status_code == 401 and client.get(f"{U}/{i}").status_code == 401 and client.post(f"{U}/{i}/resolve", json={"outcome": "won", "note": "bank letter"}).status_code == 401 and status(i) == "open"
 def test_one_dispute_with_its_order_and_creator(client, admin, did):
     i, o = did; d = client.get(f"{U}/{i}", headers=admin).json()
     assert d["order"]["id"] == o and d["order"]["amount"] == 10000 and d["amount"] == 4000 and d["creator"]["id"] == "u4" and d["hold"]["reason"] == f"chargeback {i}"
@@ -76,3 +76,20 @@ def test_lost_on_a_refunded_order_is_reported(client, admin, did):
     from app import models as M
     i, o = did; set_order(o, "refunded"); client.post(f"{U}/{i}/resolve", json={"outcome": "lost", "note": "bank letter"}, headers=admin)
     with SessionLocal() as db: assert db.query(M.Audit).filter(M.Audit.action == "order.unknown_alert", M.Audit.detail.startswith(o)).count() == 1
+
+@pytest.mark.parametrize("body,code", [({}, 422), ({"note": ""}, 422), ({"note": "ab"}, 422), ({"note": "bank letter"}, 200)])
+def test_deciding_needs_a_reason(client, admin, did, body, code): assert client.post(f"{U}/{did[0]}/resolve", json={"outcome": "won", **body}, headers=admin).status_code == code and status(did[0]) == ("won" if code == 200 else "open")
+def gateway(phase, o, ref="dp_g"):
+    with SessionLocal() as db: D.from_webhook(db, "razorpay", {"event": f"payment.dispute.{phase}", "payload": {"dispute": {"entity": {"id": ref, "amount": 4000}}, "payment": {"entity": {"notes": {"orderId": o}}}}}); db.commit()
+def told(o):
+    from app import models as M
+    with SessionLocal() as db: return db.query(M.Audit).filter(M.Audit.action == "order.unknown_alert", M.Audit.detail.startswith(o)).count()
+@pytest.mark.parametrize("st,n,end", [("paid", 0, "lost"), ("created", 2, "open"), ("unknown", 2, "open"), ("failed", 2, "open"), ("expired", 2, "open")])
+def test_the_gateway_disputing_an_unpaid_order_books_nothing_and_tells(client, admin, did, st, n, end):
+    from app import ledger as L, models as M
+    o = _order(amount=10000)
+    if st == "paid": _pay(o)
+    else: set_order(o, st)
+    gateway("created", o); gateway("lost", o); gateway("lost", o); assert status("razorpay:dp_g") == end and told(o) == n and order_status(o) == ("chargeback" if st == "paid" else st)
+    with SessionLocal() as db: assert bool(db.query(L.LedgerEntry).filter_by(order_id=o, kind="refund").count()) is (st == "paid")
+    if st != "paid": assert client.post(f"{U}/razorpay:dp_g/resolve", json={"outcome": "lost", "note": "bank letter"}, headers=admin).status_code == 409 and client.post(f"{U}/razorpay:dp_g/resolve", json={"outcome": "won", "note": "bank letter", "bankSaidLost": True}, headers=admin).status_code == 200
