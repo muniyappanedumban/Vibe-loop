@@ -264,7 +264,9 @@ def handle(uid: str, msg: dict) -> dict | None:
             if (((u.settings or {}).get("hush") or {}).get("typingVisible")) is False: return None  # Hush: typing hidden
             from . import privacy_rules as PR
             if PR.typing_off(db, u, c.id): return None  # CAT10K M026: typing hidden in this chat
-            hub.publish([m for m in c.members if m != uid], {"type": "typing", "convId": c.id, "userId": uid, "on": bool(msg.get("on"))}); return None
+            from .v2common import blocked_ids
+            blocked = blocked_ids(db, uid)
+            hub.publish([m for m in c.members if m != uid and m not in blocked], {"type": "typing", "convId": c.id, "userId": uid, "on": bool(msg.get("on"))}); return None
         if t in ("read", "delivered"):
             from . import receipts
             from fastapi import HTTPException
