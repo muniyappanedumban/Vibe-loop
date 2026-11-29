@@ -50,7 +50,7 @@ export async function flush() {
         const body = { ...it.body };
         if (it.file) { const size = await fileSize(it.file.uri).catch(() => 0); if (size && size !== it.file.size) { it.file = { ...it.file, size }; patch(it.id, { file: it.file }); } }  // the real size, not the picker's
         if (it.file) {
-          const done = await uploadResumable(it.file, it.up ?? {}, up => { if ((up.received ?? 0) > (it.up?.received ?? 0)) moved = true; patch(it.id, { up }); }, p => patch(it.id, { progress: p }));
+          const done = await uploadResumable(it.file, it.up ?? {}, up => { if ((up.received ?? 0) > (it.up?.received ?? 0)) moved = true; patch(it.id, { up }); }, p => patch(it.id, { progress: p }), it.account);
           if (it.fileField === 'attachment') body.attachment = { url: done.url, name: it.file.name, size: it.file.size, mime: done.mime, kind: done.kind };
           else body.mediaUrl = done.url;
         }

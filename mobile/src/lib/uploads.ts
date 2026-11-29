@@ -28,12 +28,11 @@ export async function fileSize(uri: string): Promise<number> {
 }
 
 /** Uploads (or resumes) a file. Calls onState after each chunk so the outbox can persist progress. */
-export async function uploadResumable(f: UploadFile, st: UploadState, onState: (s: UploadState) => void, onProgress?: (p: number) => void) {
-  try { return await uploadOnce(f, st, onState, onProgress); } finally { webBlobs.delete(f.uri); }  // free the cached Blob once this upload settles
+export async function uploadResumable(f: UploadFile, st: UploadState, onState: (s: UploadState) => void, onProgress?: (p: number) => void, account = useSession.getState().activeId) {   // whose file it is: taken before anything is waited for
+  try { return await uploadOnce(f, st, onState, onProgress, account); } finally { webBlobs.delete(f.uri); }  // free the cached Blob once this upload settles
 }
-async function uploadOnce(f: UploadFile, st: UploadState, onState: (s: UploadState) => void, onProgress?: (p: number) => void): Promise<any> {
+async function uploadOnce(f: UploadFile, st: UploadState, onState: (s: UploadState) => void, onProgress: ((p: number) => void) | undefined, account: string | null): Promise<any> {
   const size = await fileSize(f.uri).catch(() => 0);
-  const account = useSession.getState().activeId;
   const mine = () => { if (useSession.getState().activeId !== account) throw new UploadError(0, 'Waiting for this account'); };   // never send A's file with B's session
   try {
     return await uploadLoop({
@@ -62,8 +61,8 @@ async function uploadOnce(f: UploadFile, st: UploadState, onState: (s: UploadSta
 
 /** One-shot helper for Glow (Drops, Blinks, avatar/cover): resumable upload of a picked photo/video → { url, kind }. */
 export async function uploadMedia(uri: string, mime: string, name: string, onProgress?: (p: number) => void): Promise<{ url: string; kind: string; mime: string; durationSec?: number }> {
-  const size = await fileSize(uri);
-  return uploadResumable({ uri, name, mime, size }, {}, () => {}, onProgress);
+  const account = useSession.getState().activeId; const size = await fileSize(uri);
+  return uploadResumable({ uri, name, mime, size }, {}, () => {}, onProgress, account);
 }
 export const isVideoUrl = (u?: string | null) => !!u && /\.(mp4|mov|webm|m4v)(\?|$)/i.test(u);
 /** EM-13-062 audio Blinks: voice clips are stored as m4a / aac / mp3 / ogg / wav uploads. */

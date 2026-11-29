@@ -7,7 +7,7 @@ import { moveTo, outOfScope, scope } from '../src/lib/accountScope.ts';
 import { scoped } from '../src/lib/screenScope.ts';
 // react-dom with a container that is only asked to exist: the components draw nothing.
 const doc: any = { nodeType: 9, addEventListener() {}, createElement: () => ({}), defaultView: globalThis, documentElement: {} }; const box = (): any => ({ nodeType: 1, nodeName: 'DIV', tagName: 'DIV', namespaceURI: 'http://www.w3.org/1999/xhtml', ownerDocument: doc, addEventListener() {}, appendChild() {}, removeChild() {}, insertBefore() {}, childNodes: [], textContent: '' });
-(globalThis as any).window ??= globalThis; doc.activeElement = null; (globalThis as any).document ??= doc;
+(globalThis as any).window ??= globalThis; (globalThis as any).HTMLIFrameElement ??= class {}; doc.activeElement = null; (globalThis as any).document ??= doc;
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 const sent: [string, string | null][] = []; const send = (what: string) => { if (!outOfScope()) sent.push([what, scope().account]); };
 /** A screen with children that send in every kind of cleanup. */
