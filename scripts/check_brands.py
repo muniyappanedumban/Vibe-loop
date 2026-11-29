@@ -13,7 +13,8 @@ import ast, io, json, re, subprocess, sys, tokenize
 BRANDS = r"instagram|insta|facebook|whats\s?app|snapchat|tik\s?tok|you\s?tube|twitter|telegram|linkedin|pinterest|reddit|discord|bereal|wechat|netflix|spotify|soundcloud|jiosaavn|saavn|gaana|shazam|canva|figma|capcut|tinder|bumble|hinge|clubhouse|twitch|patreon|onlyfans|tumblr|quora|sharechat|zomato|swiggy|uber|ola cabs|paytm|phonepe|google pay|gpay|amazon pay|polaroid|photoshop|imessage|facetime|skype|viber|snapstreak|fb messenger|meta platforms|meta\s*/|meta import|x \(twitter\)"
 BORROWED = r"Snaps?|SNAPS?|Reels?|Stories|Story Highlights|Tweets?|Retweets?|Bitmoji|Boomerang|Subreddit|Shorts|Moments"   # capitalised: used as a feature name
 B, N = re.compile(rf"(?<![\w.@/-])(?:{BRANDS})(?![\w])", re.I), re.compile(rf"(?<![\w.@/#-])(?:{BORROWED})(?![\w:(.=-])")
-LIFEREEL = re.compile(r"Life ?Reels?\b")
+LIFEREEL = re.compile(r"Life ?Reels?(?![a-z])")
+LOWER = re.compile(r"(?<![\w.@/#-])snaps?(?![\w:(.=/-]|\s+(?:to the|into|it)\b)")   # a sentence, not a key or CSS
 ROOTS = ("mobile/", "admin/", "web/", "landing/", "backend/app/", "docs/booklets/", "docs/help", "store/", "scripts/make-booklets")
 EXT = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".html", ".json", ".md", ".txt", ".xml", ".svg", ".strings")
 SKIP = re.compile(r"(^|/)(node_modules|dist|tests?|__tests__|migrations)/|lock\.json$|tsconfig|^mobile/scripts/|^mobile/README|/README")
@@ -23,6 +24,13 @@ ALLOW = [  # (path regex, text regex, reason)
     (r"^(backend/app/public_site\.py|landing/|web/)", r"twitter:(card|title|description|image|site)", "link-preview meta tags, a web standard name"),
     (r"^admin/|^backend/app/(providers|routes_integrations|integrations|pay_methods|payouts)", r"razorpay|cashfree|payu|paytm|phonepe|google pay|gpay", "payment processors, admin and legal only"),
     (r"^THIRD_PARTY|licen[cs]e", r".", "licences"),
+    (r"^backend/app/studio_fx\.py$", r"^polaroid$|^style: polaroid, film, border or split2$", "API value of the photo-frame style; the error names the accepted values"),
+    (r"^backend/app/v2common\.py$", r"^none,warm,cool,", "LENS_KEYS: stored lens keys, never shown"),
+    (r"^backend/app/data/catalog10k\.txt$", r"^Stories\|", "catalogue key: item ids depend on it"),
+    (r"^mobile/src/(navigation/routes\.ts|chat/screens/(Chats|Me)\.tsx|screens/Money\.tsx)$", r"^LifeReel$", "the LifeReel screen's route name"),
+    (r"^mobile/src/screens/(Create|Loops)\.tsx$", r"^Shorts$", "stored Loop template value; shown through templateLabel as Flicks"),
+    (r"^(mobile|admin|landing)/src/", r"^(Vibe Moments|Sound Moments\|.*|Voice Moments\|.*|Moments that .*)$", "ordinary English (decided 29 Nov)"),
+    (r"^landing/docs/", r"WhatsApp", "internal deployment notes"),
 ]
 
 
@@ -84,7 +92,8 @@ def hits(path, src):
         key = bool(re.fullmatch(r"\S+", s)) and bool(re.search(r"[./_:]|[a-z][A-Z]", s))    # a path, key or route, not words
         found = [m[0] for m in B.finditer(s) if not (key and not re.search(r"https?:", s)) and not (s == m[0] and s.islower() and path.endswith((".ts", ".tsx", ".py")) and s in ("polaroid",))]
         if not key: found += [m[0] for m in N.finditer(s)] + [m[0] for m in LIFEREEL.finditer(s)]
-        elif LIFEREEL.fullmatch(s): found.append(s)
+        elif '/' not in s: found += [m[0] for m in LIFEREEL.finditer(s)]
+        if ' ' in s.strip() and not key: found += [m[0] for m in LOWER.finditer(s)]
         for f in found:
             if not any(re.search(p, path) and re.search(t, s, re.I) for p, t, _ in ALLOW): out.append((path, line, f, " ".join(s.split())[:110]))
     return out
@@ -111,9 +120,10 @@ def check(ref=None):
 def self_test():
     bad = [("mobile/a.tsx", "<Text>Share to Instagram</Text>"), ("mobile/a.tsx", "const t = 'Send a Snap';"), ("mobile/a.tsx", "<Text>{n} Stories</Text>"),
            ("backend/app/a.py", 'x = "Open WhatsApp"'), ("backend/app/a.py", 'x = f"{n} Reels today"'), ("mobile/app.json", '{"d": "Like TikTok"}'), ("landing/i.html", "<p>Better than Facebook</p>"),
-           ("mobile/a.tsx", "const a = `My LifeReel ${x}`;"), ("mobile/a.tsx", "<Row title=\"Polaroid\" />"), ("admin/a.ts", "label: 'Meta / Instagram import'"), ("mobile/a.tsx", "// don't\nconst t = 'Beat Snap';")]
+           ("mobile/a.tsx", "const a = `My LifeReel ${x}`;"), ("mobile/a.tsx", "<Row title=\"Polaroid\" />"), ("admin/a.ts", "label: 'Meta / Instagram import'"), ("mobile/a.tsx", "// don't\nconst t = 'Beat Snap';"),
+           ("backend/app/a.py", 'f = f"LifeReel-{u}"'), ("backend/app/a.py", 'x = "Of your snap"'), ("mobile/a.tsx", "<Text>Tap a snap to open</Text>")]
     good = [("mobile/a.tsx", "// like Instagram\nconst t = 'Hi';"), ("mobile/a.tsx", "import x from './Reels';"), ("backend/app/a.py", '"""Like Snapchat."""\nx = 1'), ("mobile/a.tsx", "<Text>Zaps and Blinks</Text>"),
-            ("mobile/a.tsx", "nav('StoriesScreen'); const metadata = { meta: 1 };"), ("landing/i.html", '<meta name="twitter:card" content="x">'), ("mobile/a.tsx", "const k = 'polaroid';"), ("mobile/a.tsx", "<Text>Oops, a snapshot of super lovers</Text>")]
+            ("mobile/a.tsx", "nav('StoriesScreen'); const metadata = { meta: 1 };"), ("landing/i.html", '<meta name="twitter:card" content="x">'), ("mobile/a.tsx", "const k = 'polaroid';"), ("mobile/a.tsx", "<Text>Oops, a snapshot of super lovers</Text>"), ("mobile/a.tsx", "const t = 'Clips snap to the beat'; const k = 'snap';")]
     err = [f"MISSED {p}: {s}" for p, s in bad if not hits(p, s)] + [f"FALSE ALARM {p}: {s} {hits(p, s)}" for p, s in good if hits(p, s)]
     print("\n".join(err) or f"self-test ok: {len(bad)} caught, {len(good)} left alone"); return 1 if err else 0
 
