@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { aliasOf, canonicalTab, isTab } from '../src/lib/tabNames.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -40,4 +40,16 @@ test('only own names are tabs', () => {
   const app = read('App.tsx');
   assert.doesNotMatch(app.match(/^setNavigator.*$/m)![0], /_TABS\[/);
   assert.doesNotMatch(app.match(/<MenuHost .*$/m)![0], /_TABS\[/);
+});
+test('the vault tab counts as the vault screen it shows', () => {
+  assert.equal(canonicalTab('VaultTab'), 'HushVault');
+  const app = read('App.tsx');
+  assert.match(app, /VaultTab: HushVault\b/);
+  assert.match(app.match(/^const trackRoute.*$/m)![0], /canonicalTab\(/);
+});
+// lib/quietRules.ts comes with fix/web-url-allowlist-dendo-80; until it is merged this is shown as skipped, not passed.
+const quiet = join(root, 'src/lib/quietRules.ts');
+test('nothing may cover the vault tab: its name is one the quiet rules know', { skip: !existsSync(quiet) && 'lib/quietRules.ts not merged yet' }, async () => {
+  const { SENSITIVE } = await import(pathToFileURL(quiet).href);
+  assert.ok(SENSITIVE.has(canonicalTab('VaultTab')));
 });
