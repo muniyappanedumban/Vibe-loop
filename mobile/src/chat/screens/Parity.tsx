@@ -267,7 +267,7 @@ export function SnapView({ navigation, route }: any) {
         : kind === 'video' ? <View style={StyleSheet.absoluteFill}><VideoClip uri={full} h={winH} sound active /></View>  /* was only the words "Video Snap", after the view was spent */
         : <Image key={go} source={{ uri: full }} style={StyleSheet.absoluteFill} resizeMode="contain" onLoad={() => { setFailed(false); setReady(true); }} onError={() => { if (!ready) setFailed(true); }} />}
       {failed ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 30 }}><Text style={{ color: '#fff', textAlign: 'center' }}>Couldn't load it. Try again soon: the link closes after about a minute.</Text><CBtn title="Try again" onPress={() => { setFailed(false); setGo(x => x + 1); }} /></View> : null}
-      <Text style={{ position: 'absolute', top: 56, right: 20, color: '#fff', fontWeight: '700', fontSize: 18 }} accessibilityLabel={`${left} seconds left`}>{left}</Text>
+      <Text style={{ position: 'absolute', top: 56, ...(kind === 'video' ? { left: 20 } : { right: 20 }) /* the speaker button is top right */, color: '#fff', fontWeight: '700', fontSize: 18 }} accessibilityLabel={`${left} seconds left`}>{left}</Text>
       {typeof replaysLeft === 'number' ? <Text style={{ position: 'absolute', bottom: 40, alignSelf: 'center', color: 'rgba(255,255,255,.8)', fontSize: 13 }}>{replaysLeft ? `${replaysLeft} replay${replaysLeft === 1 ? '' : 's'} left` : 'No replays left'}</Text> : null}
     </Pressable>
   );
