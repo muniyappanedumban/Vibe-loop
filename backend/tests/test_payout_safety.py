@@ -261,3 +261,19 @@ def test_what_is_sent_is_what_was_asked_for_in_paise(client, admin, riya, monkey
     monkeypatch.setattr(mod, "send", lambda cfg, **k: got.append(k) or OK(k)); assert send(client, admin, pid, prov).status_code == 200
     assert [(k["payout_id"], k["amount"], k["creator_id"], type(k["amount"])) for k in got] == [(pid, paise, "usr_riya", int)]
     with SessionLocal() as db: assert db.query(L.LedgerEntry).filter_by(idem=f"payout:{pid}").one().net == -paise
+
+@pytest.mark.parametrize("what,after", [("paid", "paid"), ("failed", "failed"), ("reference", "processing"), ("transfer", "processing")])
+def test_a_refusal_after_the_webhook_frees_nothing(client, admin, riya, pid, monkeypatch, what, after):
+    """While the provider was called its webhook came, or a reference was written down; its late "refused" must not make the payout sendable again."""
+    def f(k):
+        if what == "paid": hook(client, pid)
+        elif what == "failed": failed(client, pid)
+        else:
+            with SessionLocal() as db:
+                t = db.get(P.PayoutTransfer, pid)
+                if what == "reference": t.ref = "pout_9"
+                else: t.status = "a_new_word"
+                db.commit()
+        raise ProviderRefused("no")
+    n = fake(monkeypatch, f); r = send(client, admin, pid); assert r.status_code == 503 and st(pid)[0] == after and audits("payout.alert", pid) == 1 and audits("payout.refused", pid) == 1
+    assert send(client, admin, pid).status_code == 409 and send(client, admin, pid, "cashfreePayouts").status_code == 409 and n == [pid] and book(pid) == (int(what == "paid"), 0)
