@@ -3,11 +3,12 @@
 // one level deep — what each visible pressable does (navigates to unregistered route, crashes, errors).
 // Usage: (cd mobile && npx expo export -p web) && [DIST=other/dist] node scripts/crawl-mobile.mjs [--only=Name,Name] [--owner=glow|hush] [--from=Name] [--no-click] [--max-clicks=N]
 // Writes scripts/../crawl-report.json and prints a summary. Exit 1 if any Glow issue is found.
+import { assertLocal, lockToLocal } from './local-only.mjs';
 import { onlyReachable } from './web-target.mjs';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = process.env.DIST ? path.resolve(process.env.DIST) : path.join(root, 'mobile', 'dist');
-const API = process.env.API_URL || 'http://localhost:8787';
+const API = process.env.API_URL || 'http://localhost:8787'; assertLocal(API);
 const args = Object.fromEntries(process.argv.slice(2).map(a => a.replace(/^--/, '').split('=')).map(([k, v]) => [k, v ?? true]));
 const MAXC = Number(args['max-clicks'] ?? 12);
 const { chromium } = createRequire(path.join(root, 'admin', 'package.json'))('playwright');
@@ -39,7 +40,7 @@ await new Promise(r => server.listening ? r() : server.once('listening', r));
 const base = `http://localhost:${server.address().port}`;
 const browser = await chromium.launch({ channel: 'chrome' });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-const page = await ctx.newPage();
+const lock = await lockToLocal(ctx); const page = await ctx.newPage();
 let ev = [];
 const IGNORE = /favicon|Failed to load resource|Download the React DevTools|Warning: |shadow\*|pointerEvents|useNativeDriver|ResizeObserver|props.pointerEvents/;
 page.on('console', m => { if (m.type() === 'error' && !IGNORE.test(m.text())) ev.push({ t: 'console', m: m.text().slice(0, 300) }); });
@@ -117,4 +118,4 @@ const REPORT = process.env.REPORT ? path.resolve(process.env.REPORT) : path.join
 fs.writeFileSync(REPORT, JSON.stringify({ unregTargets: [...new Set(unregTargets)], screens: report }, null, 1));
 const issues = o => report.filter(r => r.owner === o && (r.blank || r.errors.length || r.clicks.length));
 console.log(`\nGlow screens with issues: ${issues('glow').length} · Hush screens with issues: ${issues('hush').length} · report → ${path.relative(root, REPORT)}`);
-await browser.close(); server.close(); process.exit(issues('glow').length ? 1 : 0);
+await browser.close(); server.close(); process.exit(!lock.check() ? 2 : issues('glow').length ? 1 : 0);

@@ -5,6 +5,7 @@
 //   3. Glow Flicks while offline shows the offline pill instead of an error.
 // Usage: build first (cd mobile && npx expo export --platform web --output-dir dist), then
 //   API_URL=http://127.0.0.1:8000 node scripts/e2e-network.mjs      (backend in dev mode with the demo seed + demo OTP)
+import { assertLocal, lockToLocal } from './local-only.mjs';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); const dist = path.join(root, 'mobile/dist');
 const API = process.env.API_URL || 'http://127.0.0.1:8000';
@@ -14,9 +15,10 @@ const chromium = PW[ENGINE];
 const srv = http.createServer((q, r) => { let p = path.join(dist, q.url.split('?')[0]); if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(dist, 'index.html');
   r.writeHead(200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : p.endsWith('.html') ? 'text/html' : p.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' }); fs.createReadStream(p).pipe(r); }).listen(4178);
 const api = async (m, p, b, t) => (await fetch(API + p, { method: m, headers: { 'content-type': 'application/json', ...(t ? { authorization: 'Bearer ' + t } : {}) }, body: b ? JSON.stringify(b) : undefined })).json();
+assertLocal(API);
 const T = (await api('POST', '/auth/login', { email: 'riya@vibeloop.app', password: 'Vibeloop2026' })).token;
 let fail = 0; const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fail++; };
-const b = await chromium.launch(ENGINE === 'chromium' ? { channel: 'chrome' } : {}); const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const pg = await ctx.newPage();
+const b = await chromium.launch(ENGINE === 'chromium' ? { channel: 'chrome' } : {}); const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const lock = await lockToLocal(ctx); const pg = await ctx.newPage();
 const base = 'http://localhost:4178';
 try {
   await pg.goto(`${base}/?s=SignIn`, { waitUntil: 'networkidle' });
@@ -71,5 +73,5 @@ try {
   ok(pill, 'Flicks shows the offline pill instead of an error');
   await ctx.setOffline(false);
 } catch (e) { ok(false, `unexpected: ${e.message.split('\n')[0]}`); console.log('page shows:', (await pg.innerText('body').catch(() => '')).replace(/\s+/g, ' ').slice(0, 500)); }
-await b.close(); srv.close();
+if (!lock.check()) fail++; await b.close(); srv.close();
 console.log(`[${ENGINE}] ` + (fail ? `${fail} check(s) failed` : 'all network checks passed')); process.exit(fail ? 1 : 0);

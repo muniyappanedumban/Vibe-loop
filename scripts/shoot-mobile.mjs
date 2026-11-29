@@ -1,6 +1,7 @@
 // Screenshots every mobile screen into ONE folder: screenshots/user/<NN-name>.png (+ <NN-name>-full.png for long screens).
 // Signs in through the real Sign-in screen against the live API (default http://localhost:8787) first.
 // Usage: (cd mobile && npx expo export -p web) && node scripts/shoot-mobile.mjs [folderPrefix]
+import { assertLocal, lockToLocal } from './local-only.mjs';
 import { onlyReachable } from './web-target.mjs';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -9,7 +10,7 @@ const dist = path.join(root, 'mobile', 'dist');
 const CHAT = new Set(['Chats', 'ChatRoom', 'NewChat', 'ChatSearch', 'Starred', 'Friends', 'MyCode', 'Vibes', 'StatusCompose', 'StatusView', 'Towns', 'TownRoom', 'CreateTown', 'ChatMe', 'ChangeHandle', 'ChatSecurity', 'BubbleMojiGallery', 'ShareToChat', 'Accounts', 'LanguageRegion', 'Call', 'CallLog', 'SnapView', 'HushSettings', 'HushProfile', 'HushPrivacy', 'HushBlocked', 'HushNotifications', 'HushChats', 'HushArchive', 'HushCalls', 'HushSecurity', 'HushStorage', 'HushAbout', 'HushExtras', 'SafeArrival', 'Pacts', 'HushTab', 'CheckInCircle', 'PlanBoard', 'BirthdayBuddy', 'RideRota', 'DecisionDice', 'GiftPool', 'ChoreRotation', 'WatchQueue', 'SecretSanta', 'LendLog', 'HabitBuddies', 'TripPlanner', 'EmergencyCard', 'RemindThem', 'MeetingNotes', 'MemoryJar', 'KindnessStreak', 'QuietReply', 'ConfessionBox', 'TimeZoneBoard', 'ReadLaterShelf', 'StudySprint', 'SharedBudget', 'VoteToPin', 'HushNightOwl', 'HushGroupRoles', 'HushShopList', 'HushDeadlinePolls', 'HushVoiceNoteNotes', 'HushChatStreak', 'ExpenseCards', 'HouseRules', 'PlaceNoteDrop', 'CountdownTogether', 'WakeUpBuddy', 'GratitudeRound', 'RecipeSwap', 'WorkoutPair', 'PackingKits', 'MoodWeather', 'NightQuestion', 'LostFoundBoard', 'SilentCheck', 'SharedNotesPad', 'GroupAnniversary', 'PollOfPlans']);
 const DIRS = { social: path.join(root, 'screenshots', 'vibeloop'), chat: path.join(root, 'screenshots', 'chat') };
 const out = DIRS.social;
-const API = process.env.API_URL || 'http://localhost:8787';
+const API = process.env.API_URL || 'http://localhost:8787'; assertLocal(API);
 const { chromium } = createRequire(path.join(root, 'admin', 'package.json'))('playwright');
 const src = fs.readFileSync(path.join(root, 'mobile/src/navigation/routes.ts'), 'utf8');
 const SCREENS = onlyReachable([...src.matchAll(/name: '(\w+)', folder: '([\w-]+)'(?:, query: '([^']+)')?/g)].map(m => ({ name: m[1], folder: m[2], q: m[3] })), s => s.name, s => s.q);   // before anything is deleted
@@ -30,7 +31,7 @@ const moneyBefore = await apiJ('GET', '/admin/money/settings', null, ADM);
 await apiJ('PUT', '/admin/money/settings', { ...moneyBefore, money: true, subscriptions: true, store: true, tips: true, ads: true, platformFees: true }, ADM);
 const browser = await chromium.launch({ channel: 'chrome' });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
-const page = await ctx.newPage(); let errors = [];
+const lock = await lockToLocal(ctx); const page = await ctx.newPage(); let errors = [];
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); }); page.on('pageerror', e => errors.push(e.message));
 const base = `http://localhost:${PORT}`;
 // sign in once through the UI (session token lives in this tab's sessionStorage)
@@ -72,4 +73,4 @@ if (!only) {
   await api('PATCH', '/me/profile', { country: 'IN' }, T);
 }
 await apiJ('PUT', '/admin/money/settings', moneyBefore, ADM);
-await browser.close(); server.close(); process.exit(failures ? 1 : 0);
+await browser.close(); server.close(); process.exit(!lock.check() ? 2 : failures ? 1 : 0);

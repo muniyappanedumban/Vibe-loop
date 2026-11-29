@@ -3,10 +3,11 @@
 // in Glow or Hush, runs axe, and prints violations grouped by rule with the screens affected. Writes a JSON report.
 // Build first: cd mobile && EXPO_PUBLIC_API_URL=<api> npx expo export --platform web --output-dir dist
 //   API_URL=http://127.0.0.1:8000 node scripts/a11y-app.mjs [report.json]
+import { assertLocal, lockToLocal } from './local-only.mjs';
 import { onlyReachable } from './web-target.mjs';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); const dist = path.join(root, 'mobile/dist');
-const API = process.env.API_URL || 'http://127.0.0.1:8000';
+const API = process.env.API_URL || 'http://127.0.0.1:8000'; assertLocal(API);
 const req = createRequire(path.join(root, 'landing/package.json'));
 const { chromium } = req('playwright'); const { default: AxeBuilder } = req('@axe-core/playwright');
 const srv = http.createServer((q, r) => { let p = path.join(dist, q.url.split('?')[0]); if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(dist, 'index.html');
@@ -16,7 +17,7 @@ const all = [...fs.readFileSync(path.join(root, 'mobile/src/navigation/routes.ts
 const only = process.env.SCREENS ? new Set(process.env.SCREENS.split(',')) : null;
 const screens = onlyReachable(all.filter(s => !only || only.has(s.name)).filter(s => !['Onboarding', 'SignIn'].includes(s.name)), s => s.name, s => s.query);
 const HUSH = /^(Chat|Chats|Friends|Vibes|Towns|Town|Hush|Call|Group|Channel|Status|MyCode|Starred|Lock)/;
-const b = await chromium.launch({ channel: 'chrome' }); const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const pg = await ctx.newPage();
+const b = await chromium.launch({ channel: 'chrome' }); const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const lock = await lockToLocal(ctx); const pg = await ctx.newPage();
 const byRule = {}; const perScreen = {}; let scanned = 0;
 try {
   await pg.goto(`${base}/?s=SignIn`, { waitUntil: 'networkidle' });
@@ -39,7 +40,7 @@ try {
       for (const v of r.violations) { const e = byRule[v.id] ??= { impact: v.impact, help: v.help, screens: new Set(), nodes: 0 }; e.screens.add(s.name); e.nodes += v.nodes.length; (e.samples ??= []).length < 40 && e.samples.push(...v.nodes.slice(0, 3).map(n => ({ screen: s.name, html: n.html.slice(0, Number(process.env.HTML_LEN || 200)), why: (n.failureSummary || '').split('\n').slice(1, 2).join('').trim().slice(0, 140) }))); }
     } catch (e) { perScreen[s.name] = [`could not open: ${e.message.split('\n')[0].slice(0, 80)}`]; }
   }
-} finally { await b.close(); srv.close(); }
+} finally { if (!lock.check()) { await b.close(); process.exit(2); } await b.close(); srv.close(); }
 const rules = Object.entries(byRule).sort((a, c) => c[1].screens.size - a[1].screens.size);
 console.log(`scanned ${scanned}/${screens.length} screens; ${rules.length} distinct WCAG rules violated; ${Object.values(perScreen).filter(v => !v.length).length} screens with no violations`);
 for (const [id, e] of rules) console.log(`${e.impact?.padEnd(8)} ${id.padEnd(28)} ${String(e.screens.size).padStart(3)} screens ${String(e.nodes).padStart(5)} elements — ${e.help}`);
