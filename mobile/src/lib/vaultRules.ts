@@ -58,3 +58,11 @@ export const backupVaultText = (o: { on: boolean; ready: boolean; open: Open }, 
 
 /** A group's rooms are hidden with it. The saved list keeps only what the person moved; rooms are worked out from the conversation list. */
 export const withRooms = (ids: readonly string[], convs: readonly { id: string; parent?: string | null }[]): string[] => [...new Set([...ids, ...convs.filter(c => c.parent && ids.includes(c.parent)).map(c => c.id)])];
+
+/** Call log: no call with the person of a hidden 1:1 chat, and none of a hidden chat. Nothing before the list is known. */
+export const shownCalls = <R extends { convId?: string | null; peer?: { id?: string } | null }>(o: { on: boolean; ready: boolean; ids: readonly string[]; listed?: boolean }, rows: readonly R[], convs: readonly { id: string; group: boolean; members: readonly { id: string }[] }[]): R[] => {
+  if (!o.on || (o.ready && !o.ids.length)) return [...rows];
+  if (!o.ready || !o.listed) return [];
+  const who = new Set(convs.filter(c => !c.group && o.ids.includes(c.id)).flatMap(c => c.members.map(m => m.id)));
+  return rows.filter(r => !(r.convId && o.ids.includes(r.convId)) && !(r.peer?.id && who.has(r.peer.id)));
+};

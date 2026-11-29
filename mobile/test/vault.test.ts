@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { CHAT_SCREENS, EMPTY, NOT_GATED, RING_SCREEN, accountKey, backupVaultText, gateFor, hiddenIds, mayLoad, pickSaved, shownChat, texts, vaultChatIn, withRooms, type Open, type Saved } from '../src/lib/vaultRules.ts';
+import { CHAT_SCREENS, EMPTY, NOT_GATED, RING_SCREEN, accountKey, backupVaultText, gateFor, hiddenIds, mayLoad, pickSaved, shownChat, shownCalls, texts, vaultChatIn, withRooms, type Open, type Saved } from '../src/lib/vaultRules.ts';
 
 import { RING_MS, callIsReal, callRang, callShown, chatMayLoad } from '../src/lib/vaultState.ts';
 
@@ -25,6 +25,12 @@ test('lifting the finger always reaches the recorder, also before it has begun',
 test('a group call counts only once it rang or was joined', () => assert.match(read('src/chat/screens/GroupCall.tsx'), /const real = useRef\(callIsReal\(prm\.convId\)\); if \(phase === 'in'\) real\.current = true;[^]*if \(!counts\) return; callShown/));
 test('rooms go with their group', () => { const c = [{ id: 'g' }, { id: 'r1', parent: 'g' }, { id: 'r2', parent: 'other' }, { id: 'x', parent: null }]; assert.deepEqual(withRooms(['g'], c), ['g', 'r1']); assert.deepEqual(withRooms(['r1'], c), ['r1']); assert.deepEqual(withRooms([], c), []); assert.deepEqual(withRooms(['gone'], c), ['gone']); });
 test('a chat not in the list yet waits only when there is a vault', () => { const l = (o: object) => g({ params: { id: 'cv_new' }, listed: false, ...o }); assert.deepEqual([l({}), l({ open: 'decoy' }), l({ open: 'real' }), l({ ids: [] }), l({ listed: true }), l({ screen: 'PostDetail', params: { id: 'p1' } }), l({ params: { id: V } })], ['wait', 'wait', 'show', 'show', 'show', 'show', 'pad']); });
+test('call log: nobody from a hidden 1:1 chat', () => {
+  const convs = [{ id: V, group: false, members: [{ id: 'p' }] }, { id: 'cv_g', group: true, members: [{ id: 'q' }] }, { id: 'cv_a', group: false, members: [{ id: 'q' }] }]; const rows = [{ k: 1, peer: { id: 'p' } }, { k: 2, peer: { id: 'q' } }, { k: 3, convId: V }, { k: 4, peer: null }];
+  const s = (o: object) => shownCalls({ on: true, ready: true, listed: true, ids: [V, 'cv_g'], ...o }, rows, convs).map(r => r.k);
+  assert.deepEqual([s({}), s({ listed: false }), s({ ready: false }), s({ ids: [], listed: false }), s({ on: false })], [[2, 4], [], [], [1, 2, 3, 4], [1, 2, 3, 4]]);
+  assert.match(read('src/chat/screens/Parity.tsx'), /const rows = all && shownCalls\(vault, all, convs\)/);
+});
 test('before the vault answers, the chat store may load nothing', () => assert.equal(chatMayLoad('cv_any'), false));
 test('backup text: locked says left out; decoy reads like real; nothing without a vault', () => { const b = (o: object, pin = true) => backupVaultText({ on: true, ready: true, open: null, ...o }, pin); assert.match(b({})!, /left out/); assert.equal(b({ open: 'decoy' }), b({ open: 'real' })); assert.match(b({ open: 'real' })!, /included/); assert.deepEqual([b({}, false), b({ on: false })], [null, null]); assert.match(b({ ready: false })!, /no backup/); assert.match(read('src/chat/screens/ChatBackup.tsx'), /\{vaultText \?/); });
 test('list not read: every possible chat waits, nothing else does', () => {

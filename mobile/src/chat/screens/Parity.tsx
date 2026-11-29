@@ -3,12 +3,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Platform, StyleSheet, Image, TextInput, ScrollView } from 'react-native';
 import { CScreen, CHeader, CCard, CBtn, CChip, CRow, CAvatar, CNotReady, useCToast, ct, when } from '../ui';
+import { useVaultView } from '../vault';
+import { shownCalls } from '../../lib/vaultRules';
 import { CC } from '../theme';
 import { ChatIcon } from '../ChatIcon';
 import { call, useSession, online } from '../../lib/api';
 import { onEvent, rtSend, useRealtime, connectRealtime } from '../../lib/realtime';
 import { useFeature, feature } from '../../lib/config';
-import { chat } from '../useChat';
+import { chat, useChat } from '../useChat';
 import { useHushPrefs } from '../hushPrefs';
 import { LENSES, LensOverlay } from '../../components/Lens';
 import { lexText } from '../../lib/lexicon';
@@ -168,8 +170,10 @@ const cs = StyleSheet.create({ btn: { width: 72, height: 72, borderRadius: 36, a
 
 /** Call log (GET /calls). */
 export function CallLog({ navigation }: any) {
-  const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
+  const vault = useVaultView(); const convs = useChat(s => s.convs); useEffect(() => { chat.ensure(); }, []);
+  const [all, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { if (!online()) { setErr('Offline'); return; } call<any[]>('GET', '/calls?limit=50').then(setRows).catch(e => setErr(e.message)); }, []);
+  const rows = all && shownCalls(vault, all, convs);
   return (
     <CScreen><CHeader title="Ring Log" sub="Voice & Face Calls" />
       {err ? <CNotReady what="Ring Log unavailable" why={err} /> : null}
