@@ -120,7 +120,8 @@ def vibe_clear(pid: str, u: M.User = Depends(current_user), db: Session = Depend
 def vibe_posts(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Recent posts you can rate (not yours) + your own posts with their meters."""
     need(db, u, "addons.glow.vibeMeter", "Vibe Meter")
-    blocked = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "block")))
+    from ..routes_feed import blocked_ids
+    blocked = blocked_ids(db, u)
     rows = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None)).order_by(M.Post.at.desc()).limit(40)).all()  # noqa: E712
     out = []
     for p in rows:
@@ -183,7 +184,8 @@ def challenge_json(db: Session, c: Challenge, me: M.User, entries: bool = False)
     out = {"id": c.id, "title": c.title, "rules": c.rules, "endsAt": c.ends_at, "at": c.at, "ended": ended, "entries": n}
     if entries:
         rows = db.scalars(select(ChallengeEntry).where(ChallengeEntry.challenge_id == c.id).order_by(ChallengeEntry.at.desc())).all()
-        blocked = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == me.id, M.Edge.kind == "block")))
+        from ..routes_feed import blocked_ids
+        blocked = blocked_ids(db, me)
         ej = [entry_json(db, e, me) for e in rows if e.user_id not in blocked]
         out["list"] = ej; out["mine"] = next((e for e in ej if e["mine"]), None)
         out["winners"] = sorted(ej, key=lambda e: (-e["votes"], e["at"]))[:3] if ended else []
@@ -264,7 +266,8 @@ def wall(db: Session) -> list[Spotlight]: return list(db.scalars(select(Spotligh
 @router.get("/addons/b2/spotlight")
 def spotlight_wall(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.spotlightWall", "Spotlight Wall")
-    blocked = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "block")))
+    from ..routes_feed import blocked_ids
+    blocked = blocked_ids(db, u)
     out = []
     for s in wall(db):
         t = db.get(M.User, s.user_id)
@@ -303,7 +306,8 @@ def take_json(db: Session, t: DuelTake, me: M.User) -> dict:
 
 def duel_json(db: Session, d: Duel, me: M.User, full: bool = False) -> dict:
     takes = db.scalars(select(DuelTake).where(DuelTake.duel_id == d.id)).all()
-    blocked = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == me.id, M.Edge.kind == "block")))
+    from ..routes_feed import blocked_ids
+    blocked = blocked_ids(db, me)
     a = sum(1 for t in takes if t.side == "a"); mine = next((t for t in takes if t.user_id == me.id), None)
     out = {"id": d.id, "statement": d.statement, "sideA": d.side_a, "sideB": d.side_b, "at": d.at, "author": who(db, d.author_id), "mineDuel": d.author_id == me.id,
            "countA": a, "countB": len(takes) - a, "myTake": take_json(db, mine, me) if mine else None}
@@ -332,7 +336,8 @@ def duel_create(b: DuelIn, u: M.User = Depends(current_user), db: Session = Depe
 @router.get("/addons/b2/duels")
 def duel_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.hotTakeDuels", "Hot Take Duels")
-    blocked = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "block")))
+    from ..routes_feed import blocked_ids
+    blocked = blocked_ids(db, u)
     return [duel_json(db, d, u) for d in db.scalars(select(Duel).order_by(Duel.at.desc()).limit(40)) if d.author_id not in blocked]
 
 @router.get("/addons/b2/duels/{did}")
