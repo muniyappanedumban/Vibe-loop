@@ -1,0 +1,140 @@
+"""Account erasure: what the table-by-table purge (routes_trust.purge_user) can't see. A post's row stays (other people's comments point at it) but
+nothing the person wrote, drew, filmed or where they were may stay on it; and many features keep private data in KV, keyed by the person, by
+something they made, or with the owner inside the value.
+
+KEPT on purpose is listed in KEPT with the reason, so that nothing is left by accident (test_erase_extra)."""
+import logging
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from . import models as M
+
+log = logging.getLogger("vibeloop.erase")
+
+# Every column of posts: emptied with this value, or kept (a reason).
+POST_EMPTY = {"text": "", "media_url": None, "media": None, "media_kind": None, "edit": None, "canvas": None, "place": None, "lat": None, "lng": None, "tags": [], "collab": None,
+              "sound": None, "poll": None, "lens": None, "bg": None, "slides": None, "mood": "", "interest": "", "pinned_at": None, "publish_at": None, "seed_reactions": {}}
+POST_KEPT = {"id": "comments and reports point at it", "author_id": "points at 'Deleted account'", "kind": "a word like photo", "hue": "a colour", "shares": "a count", "views": "a count",
+             "hidden": "set: nobody sees it", "at": "order of the records", "audience": "circle or public"}
+
+# KV rows of these namespaces go when one part of the key (parts are split by ':') is the person's id.
+BY_PERSON = {"notes": "private notes", "notes_in": "notes inbox", "planner": "private planner", "planner_in": "planner inbox", "col_shared": "collections shared with them", "notif_digest": "held notices",
+             "enq_open": "enquiry note", "pro_profile": "professional profile", "shield_dismiss": "hidden tips", "email_change": "holds an email address", "recovery_cooldown": "", "acct_mode": "account mode",
+             "usage_split": "daily use", "helpVotes": "help votes", "leadinv": "invitations", "ctool": "private notes, research, outlines, requests", "loopx": "private loop notes", "cheer": "cheers inbox",
+             "guardian": "guardian's name and email", "org_invite": "invitations", "totpUsed": "last 2-step code step"}
+# KV rows of these namespaces go when one part of the key is the id of a post by this person.
+BY_POST = {"ctool": "captions, sources and marks of a post", "captions": "caption job", "render": "render job: names the input files", "collab": "collaboration of a post", "duet": "duet job", "duet_off": ""}
+# KV rows of these namespaces go when value[field] is the person's id.
+BY_OWNER = {"lifereel": "owner", "transfer": "owner", "gifs": "owner", "cutroom": "owner", "studiofx": "owner", "enq": "from", "assistantConv": "user"}
+# Tables that name a person without a foreign key: rows that are only about this person.
+TABLES = [("announcement_acks", "user_id"), ("promotion_events", "user_id"), ("push_sends", "user_id"), ("sealed_otks", "user_id"), ("sealed_to_device", "user_id"), ("sealed_to_device", "sender"), ("sticker_answers", "user_id")]
+KEPT = {
+    "orders, gifts, memberships, ledger_entries, journal_entries, payout_holds, membership_tiers, spark_boosts, ad_invoices, subscription_events": "money records (tax and accounting law)",
+    "payout_transfers, refunds, tax_snapshots, approval_requests, recon_runs, webhook_events, audit, KV disputes": "money and decision records, kept on purpose; how long is a question for the owner, a CA and a lawyer",
+    "orders.note, gifts.note": "the person's own words on a money record: OPEN, emptying them is proposed (vibeloop3), not decided",
+    "boost_impressions": "counts an advertiser was charged for", "creator_kyc, pro_verify": "identity checks: how long is a legal question for the owner",
+    "chat_messages, messages, town_messages": "they stay with the other people and show 'Deleted account' (documented above)", "consent_records": "proof of consent", "rights_strikes, copyright_notices, upload_declarations, incidents": "safety and rights records",
+    "sealed_device_changes": "tells other people's devices that keys changed", "lead_responses, ad_conversions": "answers this person gave to a business stay with it / its measurement: a legal question for the owner. Answers to THIS person's own forms go with lead_forms (the database cascades): owner question 45",
+    "dead letters of OTHER people": "a push to someone else can carry this person's name and words; it isn't found by id: OPEN (a time limit on the table would end it)",
+    "KV org, org_seat": "the organisation's own record of its members", "KV creator jar/slots/split/costs": "money settings", "KV live_*, loopx qa/join/exits, others' cheers and rr boxes": "things said in other people's spaces: the id then points at 'Deleted account'; open question for the owner",
+}
+
+
+def has_part(key: str, ids: set[str]) -> bool: return any(p in ids for p in key.split(":"))
+
+def _kv_by_part(db: Session, spaces, ids: set[str]):
+    """The key is compared part by part: an id is never matched as a piece of a longer one, and '_' in an id is not a wildcard."""
+    for ns in spaces:
+        if not ids: return
+        keys = [k for k in db.scalars(select(M.KV.key).where(M.KV.ns == ns)) if has_part(k, ids)]
+        for k in keys: db.delete(db.get(M.KV, (ns, k)))
+
+DEAD_FIELDS = ("uid", "userId", "user_id")
+def _dead_letters(db: Session, uid: str):
+    """Failed pushes TO this person: title, body, device. Whose it is stands in the payload and at the start of ref ("<uid>:<kind>"); both are compared
+    whole. A row with an odd payload is found by its ref. One source today: push (push.py); another one that names its person the same way goes too."""
+    from sqlalchemy import func, or_
+    from .deadletter import DeadLetter as D
+    mine = [D.payload[f].as_string() == uid for f in DEAD_FIELDS] + [D.ref == uid, func.substr(D.ref, 1, len(uid) + 1) == uid + ":"]
+    for i in list(db.scalars(select(D.id).where(or_(*mine)))): db.execute(D.__table__.delete().where(D.__table__.c.id == i))
+
+def _try(db: Session, what: str, f):
+    sp = db.begin_nested()
+    try: f(); db.flush(); sp.commit(); return True
+    except Exception as e: sp.rollback(); log.error("erase %s failed (%s)", what, type(e).__name__); return False
+
+def posts(db: Session, uid: str) -> list[str]:
+    ids = []
+    for p in db.scalars(select(M.Post).where(M.Post.author_id == uid)):
+        p.hidden = True; ids.append(p.id)
+        for c, v in POST_EMPTY.items(): setattr(p, c, type(v)(v) if isinstance(v, (list, dict)) else v)
+    return ids
+
+LEFT_NS = "purge_left"      # key = the account; value = step names and times only, nothing about the person
+HOUR = 3_600_000
+
+def pause(tries: int) -> int:
+    """1 h, 2 h, 4 h … at most a day. It never gives up."""
+    return min(24 * HOUR, HOUR * 2 ** min(max(tries, 1) - 1, 10))
+
+def remember(db: Session, uid: str, left: list[str], by: str):
+    """Writes down what is left, or that it is complete. In the same transaction as the erasure, so neither is there without the other."""
+    from .security import audit
+    r = db.get(M.KV, (LEFT_NS, uid)); now = M.now_ms(); old = r.value if r and isinstance(r.value, dict) else {}
+    if left:
+        v = {"left": sorted(set(left)), "since": old.get("since") or now, "at": now, "tries": int(old.get("tries") or 0) + 1}
+        if r: r.value = v
+        else: db.add(M.KV(ns=LEFT_NS, key=uid, value=v))
+        if old.get("left") != v["left"]: audit(db, by, "privacy.purge_incomplete", f"{uid}: {', '.join(v['left'])}"[:300])
+    elif r: db.delete(r); audit(db, by, "privacy.purge_complete", f"{uid} after {int(old.get('tries') or 0) + 1} tries")
+
+def retry(db: Session, steps) -> int:
+    """Tries again what failed. Every step runs, also those that worked: they are safe to repeat, and something new may have been added since."""
+    n = 0
+    for key in list(db.scalars(select(M.KV.key).where(M.KV.ns == LEFT_NS))):
+        try:
+            r = db.scalar(select(M.KV).where(M.KV.ns == LEFT_NS, M.KV.key == key).with_for_update(skip_locked=True).execution_options(populate_existing=True))
+            v = r.value if r and isinstance(r.value, dict) else {}
+            if r and M.now_ms() - int(v.get("at") or 0) >= pause(int(v.get("tries") or 1)): remember(db, key, steps(db, key), "system"); n += 1
+            db.commit()
+        except Exception as e: db.rollback(); log.error("a later erasure step failed (%s)", type(e).__name__); _count(db, key)
+    return n
+
+def _count(db: Session, key: str):
+    """A try that broke outside the steps was undone with everything else: it is counted on its own, so the pause grows and staff see it."""
+    try:
+        r = db.scalar(select(M.KV).where(M.KV.ns == LEFT_NS, M.KV.key == key).with_for_update(skip_locked=True).execution_options(populate_existing=True))
+        if r:
+            v = r.value if isinstance(r.value, dict) else {}; now = M.now_ms()
+            r.value = {"left": v.get("left") or ["(the retry itself)"], "since": v.get("since") or now, "at": now, "tries": int(v.get("tries") or 0) + 1}
+        db.commit()
+    except Exception as e: db.rollback(); log.error("a failed erasure try could not be counted (%s)", type(e).__name__)
+
+def files_left(db: Session, uid: str, again: bool = False) -> list[str]:
+    """Files on this machine that are still there after storage.erase (which says nothing when a file can't be removed). `again` tries those first.
+    Objects in S3 have their own queue and sweep (storage.retry_deletes)."""
+    import os
+    from . import storage
+    from .routes_trust import media_name
+    def here(): return [n for n in {media_name(f) for f in db.scalars(select(M.MediaFile).where(M.MediaFile.owner_id == uid))} if os.path.lexists(os.path.join(storage._media_dir(), n))]
+    names = here()
+    if names and again: storage.erase(names, db); names = here()
+    return ["files"] if names else []
+
+def left_list(db: Session) -> list[dict]:
+    now = M.now_ms(); out = []
+    for r in db.scalars(select(M.KV).where(M.KV.ns == LEFT_NS)):
+        v = r.value if isinstance(r.value, dict) else {}; since, at = int(v.get("since") or 0), int(v.get("at") or 0); t = int(v.get("tries") or 1)
+        out.append({"userId": r.key, "steps": v.get("left") or [], "since": since, "ageHours": max(0, now - since) // HOUR if since else None, "tries": t, "lastTry": at, "nextTry": at + pause(t)})
+    return sorted(out, key=lambda x: x["since"])
+
+def run(db: Session, uid: str) -> list[str]:
+    """Erases it all; returns what could not be erased (empty = everything). Safe to run again."""
+    from .db import Base
+    bad, mine = [], set(); steps = [("posts", lambda: mine.update(posts(db, uid))), ("kv by person", lambda: _kv_by_part(db, BY_PERSON, {uid})), ("kv by post", lambda: _kv_by_part(db, BY_POST, mine)), ("dead letters", lambda: _dead_letters(db, uid))]
+    for ns, f in BY_OWNER.items():
+        steps.append((f"kv {ns}", lambda ns=ns, f=f: [db.delete(r) for r in db.scalars(select(M.KV).where(M.KV.ns == ns, M.KV.value[f].as_string() == uid))]))
+    for t, c in TABLES:
+        tab = Base.metadata.tables[t]; steps.append((f"{t}.{c}", lambda tab=tab, c=c: db.execute(tab.delete().where(tab.c[c] == uid))))
+    for what, f in steps:
+        if not _try(db, what, f): bad.append(what)
+    return bad
