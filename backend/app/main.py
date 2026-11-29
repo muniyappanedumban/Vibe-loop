@@ -105,7 +105,7 @@ from .biz_access import BusinessAccessMiddleware  # noqa: E402
 app.add_middleware(BusinessAccessMiddleware)  # Vibe Reach §03: team roles on every /business/* request
 from .flags_enforce import FeatureGateMiddleware
 app.add_middleware(FeatureGateMiddleware)  # Switchboard v2: admin kill switches for newer modules
-from . import locks  # noqa: F401,E402  registers a session listener: at start, never in the middle of another thread's commit (test_listeners_at_start)
+from . import locks  # noqa: F401,E402  registers a session listener: at start, never in the middle of another thread's commit
 from . import notice_grouping  # noqa: F401,E402  Quiet Stack: collapse repeat notifications (features.noticeGrouping)
 app.add_middleware(SecurityMiddleware)
 app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
