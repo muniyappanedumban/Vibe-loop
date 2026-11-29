@@ -481,13 +481,19 @@ def P_the_owners_row_is_held_for_a_moment(S):
         SA._free = real; free(S)
         with net(S) as n: tell(S); tell(S); assert n.out == [] and notices(S) == [A] and kv(S, "sa_raise") is None
         people2(S); arrival(S); raise_(S)
-        with net(S): tell(S); SA._free = lambda db, u: u != B; act(S, "extend"); assert notices(S) == [B, X]      # B's after the commit
-        with S() as db: SA.later(db, [("nobody", "t", "b")]); u = db.get(M.User, X); u.settings = {"deletedAt": 1}; db.commit(); SA.later(db, [(X, "t", "b"), (A2, "t", "b")])
-        assert notices(S) == [A2, B, X]
-        asked = []; SA._free = lambda db, u: len(asked) > 2 or asked.append(u) and False
-        with S() as db: SA.later(db, [(A2, "t", "b")], wait=False); assert len(asked) == 3 and notices(S) == [A2, A2, B, X]
-        SA._free = lambda db, u: False
-        with S() as db: SA.later(db, [(A2, "t", "b")], wait=False); assert notices(S) == [A2, A2, B, X]      # an erasure never waits for another person
+        aside = []; keep, SA._aside = SA._aside, aside.append; nap, SA.time.sleep = SA.time.sleep, lambda x: naps.append(x); naps = []
+        try:
+            with net(S) as n:
+                tell(S); SA._free = lambda db, u: u != B; n.out.clear(); act(S, "extend")
+                assert notices(S) == [X] and [u for u, _, f, r in n.out if r == "answer" and f] == [B, X] and len(aside) == 1      # everybody's push is out, only the Notice of the held one is missing
+            SA._free = lambda db, u: len(naps) > 2; aside[0](); assert notices(S) == [B, X] and naps == [1, 1, 1]
+            naps.clear(); SA._free = lambda db, u: False
+            with S() as db: SA.later(db, [(A2, "t", "b")]); assert notices(S) == [B, X] and naps == [0.2] * 5      # left out, with a line in the log
+            SA._free = real
+            with S() as db: SA.later(db, [("nobody", "t", "b")]); u = db.get(M.User, X); u.settings = {"deletedAt": 1}; db.commit(); SA.later(db, [(X, "t", "b"), (A2, "t", "b")])
+            assert notices(S) == [A2, B, X]; aside.clear()
+            with S() as db: SA.later_aside(db, []); assert aside == []
+        finally: SA._aside, SA.time.sleep = keep, nap
     finally: SA._free = real
 def people2(S):
     with S() as db:
@@ -588,7 +594,7 @@ def test_two_lost_receipts_after_the_end_make_one_note(client):
 @pytest.mark.parametrize("what", ["arrived", "cancel", "extend", "start"])
 def test_an_answer_and_the_erasure_of_a_watcher_make_no_circle(client, what):
     """The erasure holds the watcher and wants the arrival; the answer holds the arrival and has a Notice for the watcher. Both end, nobody fails, the Notice comes."""
-    import threading
+    import threading, time
     from app.db import SessionLocal as S
     people(S); arrival(S); raise_(S); keep = R.need, R.on; R.need, R.on = (lambda *a, **k: None), (lambda *a: 24); held, err = threading.Event(), []
     def erase():
@@ -602,6 +608,9 @@ def test_an_answer_and_the_erasure_of_a_watcher_make_no_circle(client, what):
     try:
         with net(S): tell(S); a, b = threading.Thread(target=erase), threading.Thread(target=answer); a.start(); assert held.wait(10); b.start(); a.join(30); b.join(30)
     finally: R.need, R.on = keep
+    for _ in range(60):
+        if notices(S) == [B, X]: break
+        time.sleep(0.1)
     assert err == [] and not a.is_alive() and not b.is_alive() and notices(S) == [B, X] and S().get(M.SafeArrival, "sa").watchers == [X]
 def test_the_owners_alarm_waits_for_nobody(client):
     import time
@@ -613,3 +622,23 @@ def test_the_owners_alarm_waits_for_nobody(client):
         db.rollback()
     free(S)
     with net(S) as n: tell(S); assert n.out == [] and notices(S) == [A] and kv(S, "sa_raise") is None
+
+@pytest.mark.parametrize("what", ["arrived", "start"])
+def test_a_held_watcher_delays_nobodys_push(client, what):
+    """B is held by a second connection (an erasure deleting files): the answer returns, X's and B's pushes are out, before B is let go."""
+    import time
+    from app.db import SessionLocal as S
+    people(S); arrival(S); raise_(S); keep = R.need, R.on; R.need, R.on = (lambda *a, **k: None), (lambda *a: 24)
+    try:
+        with net(S) as n:
+            tell(S); n.out.clear()
+            with S() as hold:
+                hold.get(M.User, B, with_for_update=True); t0 = time.monotonic()
+                with S() as db: R.safe_start(R.SafeIn(minutes=30, watchers=[X]), db.get(M.User, A), db) if what == "start" else R.safe_act("sa", R.SafeAct(action=what), db.get(M.User, A), db)
+                assert time.monotonic() - t0 < 3 and [u for u, _, f, r in n.out if r in ("answer", "replaced") and f] == [B, X] and notices(S) == [X]
+                hold.rollback()
+            for _ in range(60):
+                if notices(S) == [B, X]: break
+                time.sleep(0.1)
+            assert notices(S) == [B, X]
+    finally: R.need, R.on = keep

@@ -4,7 +4,7 @@ KV sa_raise/{id} = still to be told: {user, gen, at, lease, done: {uid or "owner
 Both are written by change() and by nothing else: under the arrival's lock, then raise, then told, read again there, only one's own field. The order everywhere: person -> arrival -> raise -> told.
 gen is one round of "alerted": what comes late from an earlier round counts for nothing. An alarm twice is better than never; nothing untrue at the moment of sending;
 no network while somebody's row is locked; one row's trouble touches no other row; no request runs this."""
-import copy, logging, secrets, time
+import copy, logging, secrets, threading, time
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
@@ -83,16 +83,28 @@ def notify(db: Session, items: list[tuple[str, str, str]]) -> list[tuple[str, st
     for x in items: db.add(notice(*x)) if _free(db, x[0]) else rest.append(x)
     return rest
 
-def later(db: Session, items: list[tuple[str, str, str]], wait: bool = True) -> None:
-    """Nothing is held any more: waiting is safe. Whoever was erased meanwhile gets none. wait=False: from an erasure, which still holds its own person (two of them would wait
-    for each other): a moment's holder is let pass, a longer one isn't waited for."""
+def later(db: Session, items: list[tuple[str, str, str]], tries: int = 5, pause: float = 0.2) -> None:
+    """Nothing of an arrival is held any more. A person who is held is asked again after a pause, never waited for in the database: an erasure holds one itself, and two of them
+    would wait for each other. Whoever was erased meanwhile gets none."""
     for x in items:
         try:
-            if not wait and not any(_free(db, x[0]) or time.sleep(0.2) for _ in range(5)): db.rollback(); log.warning("a Safe Arrival notice was left out: its person is held"); continue
-            u = db.get(M.User, x[0], with_for_update={"read": True, "key_share": True}, populate_existing=True)
+            if not any(_free(db, x[0]) or db.rollback() or time.sleep(pause) for _ in range(tries)): log.warning("a Safe Arrival notice was left out: its person is held"); continue
+            u = db.get(M.User, x[0], populate_existing=True)
             if u and not (u.settings or {}).get("deletedAt"): db.add(notice(*x))
             db.commit()
         except Exception: db.rollback(); log.exception("a Safe Arrival notice was not written")
+
+def _aside(f) -> None: threading.Thread(target=f, daemon=True).start()
+
+def later_aside(db: Session, items: list[tuple[str, str, str]]) -> None:
+    """From a request, after its pushes: not on its thread and not on the push workers', so it is in nobody's way. Up to two minutes; then the push was all they got."""
+    if not items: return
+    bind = db.get_bind()
+    def go():
+        own = Session(bind=bind, autoflush=False)
+        try: later(own, items, 120, 1)
+        finally: own.close()
+    _aside(go)
 
 def data_of(sid: str, role: str, gen: str | None = None) -> dict: return {"route": "SafeArrival", "params": {"arrivalId": sid, "as": role, **({"gen": gen} if gen else {})}}
 
@@ -271,7 +283,7 @@ def not_delivered(db: Session, uid: str, data: dict) -> None:
 def forget_first(db: Session, uid: str) -> bool:
     """Before the long work of an erasure, in a transaction of its own: others' arrivals aren't held while files are being deleted. Safe to repeat."""
     own = Session(bind=db.get_bind(), autoflush=False)
-    try: rest = forget(own, uid); own.commit(); later(own, rest, wait=False); return True
+    try: rest = forget(own, uid); own.commit(); later(own, rest); return True
     except Exception: own.rollback(); log.exception("safe arrival: a person could not be taken out"); return False
     finally: own.close()
 
