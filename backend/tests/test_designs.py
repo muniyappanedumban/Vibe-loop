@@ -72,3 +72,14 @@ def test_admin_saves_it_and_the_app_gets_it(client, admin):
 
 def test_people_and_strangers_cannot_switch(client):
     assert client.put("/admin/config/base", json={"designs": {"stage": True}}).status_code in (401, 403)
+
+
+def test_both_off_gives_exactly_the_config_of_before(monkeypatch):
+    camp = {"key": "x", "endAt": 1, "theme": {"social": {"accent": "#FF9933"}}}
+    before = {k: v for k, v in R.BASE.items() if k != "designs"}
+    for layer in ({}, {"theme": {"social": {"preset": "ocean"}}, "features": {"live": False}}):
+        for c in (None, camp):
+            off = [_theme({**layer, **x}, c) for x in ({}, {"designs": {}}, {"designs": {"stage": False, "aura": False, "default": "aura", "userChoice": False}})]
+            with monkeypatch.context() as m:
+                m.setattr(R, "BASE", before); old = _theme(layer, c)
+            assert all(o == old for o in off)
