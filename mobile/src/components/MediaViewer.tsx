@@ -9,11 +9,12 @@ import { CC } from '../chat/theme';   // read at render time: admin palettes are
 import { useConfig } from '../lib/config';
 import { useSession } from '../lib/api';
 import * as G from '../lib/viewerGestures';
-import { ViewerItem, after, counter, indexOf, shown, step } from '../lib/viewerSet';
+import { ViewerItem, after, counter, indexOf, shown, step, wants } from '../lib/viewerSet';
 
 export type ViewerSource = {
-  items: ViewerItem[]; currentKey: string; theme?: 'glow' | 'hush'; total?: number | null; more?: boolean;
+  items: ViewerItem[]; currentKey: string; theme?: 'glow' | 'hush'; total?: number | null; morePrev?: boolean; moreNext?: boolean; label?: (key: string) => string;   // label: the caller's own counter text
   onCurrent?: (key: string) => void; loadPrev?: () => void; loadNext?: () => void; refresh?: (key: string) => Promise<unknown> | void;
+  load?: (key: string) => void; retry?: (key: string) => void; discard?: (key: string) => void;
   vertical?: { up: () => void; down: () => void }; actions?: (item: ViewerItem) => void; closeOnBackground?: boolean;
 };
 export const useViewerOn = () => useConfig(s => (s.cfg.features as any).mediaViewer === true);   // not useFeature: that is on when the key is missing
@@ -27,28 +28,33 @@ function Item({ it, v, W, H, onFail, again }: { it: ViewerItem; v: G.View3; W: n
 }
 
 export function MediaViewer({ source, onClose }: { source: ViewerSource | null; onClose: () => void }) {
-  return <Modal visible={!!source} transparent={false} animationType="none" onRequestClose={() => back.current()} statusBarTranslucent>{source ? <Shell source={source} onClose={onClose} /> : null}</Modal>;
+  const back = useRef<() => void>(onClose);   // Android back reaches the Modal, not the shell; the shell inside THIS viewer says what it does
+  return <Modal visible={!!source} transparent={false} animationType="none" onRequestClose={() => back.current()} statusBarTranslucent>{source ? <Shell source={source} onClose={onClose} back={back} /> : null}</Modal>;
 }
-// Android back is delivered to the Modal, outside the shell: the open shell says what it should do.
-const back: { current: () => void } = { current: () => {} };
+// Outside Shell on purpose: a component made during render is a new one each time, so every button would be rebuilt on each drag step.
+function B({ label, t, on, off, hush, wide }: { label: string; t: string; on: () => void; off?: boolean; hush?: boolean; wide?: boolean }) {
+  return <Pressable onPress={on} disabled={off} hitSlop={4} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!off }} style={[x.b, wide && { paddingHorizontal: 18 }, hush && { backgroundColor: CC.night }, off && { opacity: 0.3 }]}><Text style={x.bt}>{t}</Text></Pressable>;
+}
 
-function Shell({ source: s, onClose }: { source: ViewerSource; onClose: () => void }) {
+function Shell({ source: s, onClose, back }: { source: ViewerSource; onClose: () => void; back: React.MutableRefObject<() => void> }) {
   const { width: W, height: H } = useWindowDimensions(); const ins = useSafeAreaInsets();
   const [key, setKey] = useState(s.currentKey); const [v, setV] = useState<G.View3>(G.HOME); const [drag, setDrag] = useState({ x: 0, y: 0 });
-  const [again, setAgain] = useState(0); const [bad, setBad] = useState<string | null>(null); const [now, setNow] = useState(Date.now());
+  const [again, setAgain] = useState(0); const [bad, setBad] = useState<string | null>(null);
   const tried = useRef<string | null>(null); const last = useRef(s.items);
-  const i = indexOf(s.items, key); const it = i >= 0 ? s.items[i] : undefined; const what = shown(it, now);
+  const i = indexOf(s.items, key); const it = i >= 0 ? s.items[i] : undefined; const what = shown(it, Date.now());   // the time NOW, not when the viewer opened: a neighbour may have expired since
   if (it) last.current = s.items;
+  const close = onClose; const label = () => s.label?.(key) ?? counter(s.items, key, s.total, !!s.morePrev || !!s.moreNext);
   const prev = step(s.items, key, -1), next = step(s.items, key, 1);
   const show = (k: string | null) => { if (!k) return; setKey(k); setV(G.HOME); setDrag({ x: 0, y: 0 }); setBad(null); setAgain(0); tried.current = null; s.onCurrent?.(k); };
-  const go = (by: 1 | -1) => { if (i < 0) return show(after(last.current, s.items, key)); const k = by === 1 ? next : prev; if (k) show(k); if (by === 1 && i >= s.items.length - 2) s.loadNext?.(); if (by === -1 && i <= 1) s.loadPrev?.(); };
-  const close = onClose;
+  const go = (by: 1 | -1) => { if (i < 0) { const k = after(last.current, s.items, key, by); return k ? show(k) : close(); } const k = by === 1 ? next : prev; if (k) show(k); else if (by === 1 ? s.moreNext : s.morePrev) (by === 1 ? s.loadNext : s.loadPrev)?.(); };
+  const w = wants(s.items, key, s.morePrev, s.moreNext); useEffect(() => { if (w.prev) s.loadPrev?.(); if (w.next) s.loadNext?.(); }, [key, s.items.length, w.prev, w.next]);
+  useEffect(() => { if (!s.items.length) close(); }, [s.items.length]);
   const fail = () => { if (!it) return; if (tried.current === it.key || !s.refresh) return setBad(it.key); tried.current = it.key; Promise.resolve(s.refresh(it.key)).then(() => setAgain(n => n + 1)).catch(() => setBad(it.key)); };
   const zoomable = what === 'media' && it?.kind === 'image';
-  useEffect(() => { back.current = () => { if (G.atHome(v)) close(); else setV(G.HOME); }; return () => { back.current = () => {}; }; });
-  useEffect(() => { const c = counter(s.items, key, s.total, s.more); AccessibilityInfo.announceForAccessibility?.(`${it?.kind === 'video' ? 'Video' : 'Photo'}${c ? ` ${c}` : ''}`); }, [key]);
-  // A fading item closes the viewer at its time, even while it is on screen.
-  useEffect(() => { if (!it?.expiresAt) return; const ms = it.expiresAt - Date.now(); if (ms <= 0) return close(); if (ms > 2_000_000_000) return; const t = setTimeout(close, ms); return () => clearTimeout(t); }, [it?.key, it?.expiresAt]);
+  useEffect(() => { back.current = () => { if (G.atHome(v)) close(); else setV(G.HOME); }; return () => { back.current = onClose; }; });
+  useEffect(() => { const c = label(); AccessibilityInfo.announceForAccessibility?.(`${it?.kind === 'video' ? 'Video' : 'Photo'}${c ? ` ${c}` : ''}`); }, [key]);
+  // A fading item closes the viewer at its time while it is on screen. One that had already expired shows a sentence instead.
+  useEffect(() => { if (!it?.expiresAt) return; const ms = it.expiresAt - Date.now(); if (ms <= 0 || ms > 2_000_000_000) return; const t = setTimeout(close, ms); return () => clearTimeout(t); }, [it?.key, it?.expiresAt]);
   // Hush: never above a lock. Any side: never over another account. It does not reopen by itself.
   useEffect(() => { if (!s.closeOnBackground) return; const sub = AppState.addEventListener('change', st => { if (st !== 'active') close(); }); return () => sub.remove(); }, [s.closeOnBackground]);
   const acct = useSession(x => x.activeId); const acct0 = useRef(acct); useEffect(() => { if (acct !== acct0.current) close(); }, [acct]);
@@ -89,28 +95,30 @@ function Shell({ source: s, onClose }: { source: ViewerSource; onClose: () => vo
   }, []);
   useEffect(() => () => { if (g.current.long) clearTimeout(g.current.long); }, []);
 
-  const c = counter(s.items, key, s.total, s.more); const hush = s.theme === 'hush';
-  const B = ({ label, t, on, off, st }: { label: string; t: string; on: () => void; off?: boolean; st?: any }) => <Pressable onPress={on} disabled={off} hitSlop={4} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!off }} style={[x.b, hush && { backgroundColor: CC.night }, off && { opacity: 0.3 }, st]}><Text style={x.bt}>{t}</Text></Pressable>;
-  const note = what === 'missing' ? 'This is no longer available.' : what === 'expired' ? 'This has expired.' : what === 'pending' ? `Uploading${it?.progress ? ` ${Math.round(it.progress * 100)}%` : '…'}` : what === 'failed' ? 'This couldn’t be sent.' : bad === it?.key ? 'This couldn’t be loaded.' : null;
+  const c = label(); const hush = s.theme === 'hush'; const many = s.items.length > 1 || !!s.morePrev || !!s.moreNext;
+  const note = what === 'missing' ? 'This is no longer available.' : what === 'expired' ? 'This has expired.' : what === 'pending' ? `Uploading${it?.progress ? ` ${Math.round(it.progress * 100)}%` : '…'}` : what === 'failed' ? 'This couldn’t be sent.' : what === 'tap' ? (it?.kind === 'video' ? 'Video not loaded' : 'Photo not loaded') : bad === it?.key ? 'This couldn’t be loaded.' : null;
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <View style={[StyleSheet.absoluteFill, { transform: [{ translateX: drag.x }, { translateY: drag.y }] }]} {...pr.panHandlers}>
         {what === 'media' && it && !note ? <Item it={it} v={zoomable ? v : G.HOME} W={W} H={H} onFail={fail} again={again} /> : null}
-        {note ? <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', padding: 30, gap: 14 }]}><Text style={x.note}>{note}</Text>
-          {bad && bad === it?.key ? <B label="Try again" t="↻" on={() => { setBad(null); tried.current = null; setAgain(n => n + 1); }} /> : null}</View> : null}
+        {note ? <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', padding: 30, gap: 14 }]}><Text style={x.note}>{what === 'pending' || what === 'failed' ? it?.note ?? note : note}</Text>
+          {what === 'tap' && it && s.load ? <B wide hush={hush} label={it.kind === 'video' ? 'Load video' : 'Load photo'} t="Tap to load" on={() => s.load!(it.key)} /> : null}
+          {what === 'failed' && it && s.retry ? <B wide hush={hush} label="Try sending again" t="Retry" on={() => s.retry!(it.key)} /> : null}
+          {(what === 'failed' || what === 'pending') && it && s.discard ? <B wide hush={hush} label="Discard" t="Discard" on={() => s.discard!(it.key)} /> : null}
+          {bad && bad === it?.key ? <B hush={hush} label="Try again" t="↻" on={() => { setBad(null); tried.current = null; setAgain(n => n + 1); }} /> : null}</View> : null}
       </View>
       {it?.caption && !note ? <View pointerEvents="none" style={[x.cap, { bottom: ins.bottom + 76 }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }} numberOfLines={4}>{it.caption}</Text></View> : null}
       <View style={[x.row, { top: ins.top + 8, justifyContent: 'space-between' }]} pointerEvents="box-none">
-        <B label="Close viewer" t="✕" on={close} />
+        <B hush={hush} label="Close viewer" t="✕" on={close} />
         {c ? <Text style={x.count} accessibilityLabel={`${it?.kind === 'video' ? 'Video' : 'Photo'} ${c}`}>{c}</Text> : <View />}
-        {s.actions && it && what === 'media' ? <B label="More actions" t="⋯" on={() => s.actions!(it)} /> : <View style={{ width: 44 }} />}
+        {s.actions && it && what === 'media' ? <B hush={hush} label="More actions" t="⋯" on={() => s.actions!(it)} /> : <View style={{ width: 44 }} />}
       </View>
       <View style={[x.row, { bottom: ins.bottom + 16, justifyContent: 'center', gap: 10 }]} pointerEvents="box-none">
-        {s.items.length > 1 || s.more ? <B label="Previous" t="‹" off={i >= 0 && !prev} on={() => go(-1)} /> : null}
-        {zoomable ? <><B label="Zoom out" t="−" off={!G.zoomed(v)} on={() => setV(q => G.zoomBy(q, 1 / G.VG.STEP_K, W, H))} /><B label="Zoom in" t="+" off={v.k >= G.VG.MAX_K} on={() => setV(q => G.zoomBy(q, G.VG.STEP_K, W, H))} />
-          <B label="Rotate" t="⟳" on={() => setV(G.quarter)} /><B label="Reset zoom and rotation" t="1:1" off={G.atHome(v)} on={() => setV(G.HOME)} /></> : null}
-        {s.items.length > 1 || s.more ? <B label="Next" t="›" off={i >= 0 && !next} on={() => go(1)} /> : null}
-        {s.vertical ? <><B label="Previous post" t="↑" on={s.vertical.down} /><B label="Next post" t="↓" on={s.vertical.up} /></> : null}
+        {many ? <B hush={hush} label="Previous" t="‹" off={i >= 0 && !prev && !s.morePrev} on={() => go(-1)} /> : null}
+        {zoomable ? <><B hush={hush} label="Zoom out" t="−" off={!G.zoomed(v)} on={() => setV(q => G.zoomBy(q, 1 / G.VG.STEP_K, W, H))} /><B hush={hush} label="Zoom in" t="+" off={v.k >= G.VG.MAX_K} on={() => setV(q => G.zoomBy(q, G.VG.STEP_K, W, H))} />
+          <B hush={hush} label="Rotate" t="⟳" on={() => setV(G.quarter)} /><B hush={hush} label="Reset zoom and rotation" t="1:1" off={G.atHome(v)} on={() => setV(G.HOME)} /></> : null}
+        {many ? <B hush={hush} label="Next" t="›" off={i >= 0 && !next && !s.moreNext} on={() => go(1)} /> : null}
+        {s.vertical ? <><B hush={hush} label="Previous post" t="↑" on={s.vertical.down} /><B hush={hush} label="Next post" t="↓" on={s.vertical.up} /></> : null}
       </View>
     </View>
   );

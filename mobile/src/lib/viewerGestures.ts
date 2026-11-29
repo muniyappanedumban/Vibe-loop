@@ -18,11 +18,12 @@ export function pinch(start: { v: View3; d: number }, last: { a: number; r: numb
 /** Nearest quarter turn, 0..270. */
 export const snap = (deg: number) => ((Math.round(deg / 90) * 90) % 360 + 360) % 360;
 export const zoomed = (v: View3) => v.k > VG.FREE_K;
-/** How far a zoomed picture may be dragged: never past its own edge. */
+/** How far a zoomed picture may be dragged: never past its own edge. On its side the frame is H×W, fitted, then zoomed. */
 export function clampPan(v: View3, W: number, H: number): View3 {
   if (!zoomed(v)) return { ...v, x: 0, y: 0 };
-  const mx = (W * (v.k - 1)) / 2, my = (H * (v.k - 1)) / 2;
-  return { ...v, x: clamp(v.x, -mx, mx), y: clamp(v.y, -my, my) };
+  const side = snap(v.r) % 180 !== 0, f = fit(v.r, W, H) * v.k;
+  const mx = Math.max(0, ((side ? H : W) * f - W) / 2), my = Math.max(0, ((side ? W : H) * f - H) / 2);
+  return { ...v, x: clamp(v.x, -mx, mx) + 0, y: clamp(v.y, -my, my) + 0 };
 }
 /** Fingers up: rotation goes to a quarter turn, a picture at about 1× goes home, pan stays inside. */
 export const settle = (v: View3, W: number, H: number): View3 => clampPan({ ...v, k: zoomed(v) ? v.k : 1, r: snap(v.r) }, W, H);

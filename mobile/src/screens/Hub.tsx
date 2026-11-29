@@ -10,6 +10,8 @@ import { ProfileHero } from '../components/ProfileHero';
 import { Icon, IconName } from '../components/Icon';
 import { call, online, useSession } from '../lib/api';
 import { useConfig } from '../lib/config';
+import { useViewer, useViewerOn } from '../components/MediaViewer';
+import { gridSet, postOf } from '../lib/viewerSet';
 import { creator, useSocial, followLabel } from '../store/useSocial';
 import { isVideoUrl, posterOf } from '../lib/uploads';
 import { Media } from '../components/Lens';
@@ -144,6 +146,7 @@ export function CreatorProfile({ navigation, route }: any) {
   const [srv, setSrv] = useState<{ user: any; items: any[]; locked: boolean } | null>(null);
   useEffect(() => { if (online() && id) call<any>('GET', `/users/${id}/posts`).then(setSrv).catch((e: any) => show(e?.message || 'Could not load Drops', 'err')); }, [id, so.following.length, (so.requested ?? []).length]);
   const posts: any[] = srv ? srv.items : so.posts.filter(p => p.by === id);
+  const nv = useViewer(); const nvOn = useViewerOn(); const openDrop = (p: any) => { const set = nvOn ? gridSet(posts, p.id, x => mediaUri(x)!) : null; if (!set) return navigation.navigate('PostDetail', { id: p.id }); nv.open({ ...set, actions: it => { nv.close(); navigation.navigate('PostDetail', { id: postOf(it.key) }); } }); };
   const c = (srv?.user ?? c0) as typeof c0;
   // Highlights row (saved Blinks), admin switch features.highlights
   const [hl, setHl] = useState<any[]>([]);
@@ -197,7 +200,7 @@ export function CreatorProfile({ navigation, route }: any) {
       </ScrollView> : null}
       <Section title={`Drops · ${srv?.user?.posts ?? posts.length}`}>
         {srv?.locked ? <Text style={T.small}>This profile is private — follow to see their Drops.</Text> : null}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{posts.map(p => <Pressable key={p.id} style={{ width: '32%' }} onPress={() => navigation.navigate('PostDetail', { id: p.id })}><Media uri={p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} h={130} radius={12}>{p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <Icon name="play" size={18} color="#fff" /> : null}</Media></Pressable>)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{nv.viewer}{posts.map(p => <Pressable key={p.id} style={{ width: '32%' }} onPress={() => openDrop(p)}><Media uri={p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} h={130} radius={12}>{p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <Icon name="play" size={18} color="#fff" /> : null}</Media></Pressable>)}</View>
       </Section>
       <ShopShelf creatorId={id} navigation={navigation} />
       {f.vouches !== false ? <Section title={`Vouches · ${v.count}`}>

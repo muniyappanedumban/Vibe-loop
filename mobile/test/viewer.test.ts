@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as G from '../src/lib/viewerGestures.ts';
-import { after, counter, indexOf, postItems, shown, step } from '../src/lib/viewerSet.ts';
+import { after, counter, gridSet, indexOf, postItems, postOf, shown, step, wants } from '../src/lib/viewerSet.ts';
 
 const W = 400, H = 800, V = (o = {}) => ({ ...G.HOME, ...o });
 const T = (x: number, y: number) => ({ pageX: x, pageY: y });
@@ -66,7 +66,7 @@ test('a removed item is never replaced by its neighbour on its own; moving on go
   const was = its('a', 'b', 'c', 'd');
   assert.equal(shown(undefined, 0), 'missing');
   assert.equal(after(was, its('a', 'c', 'd'), 'b'), 'c'); assert.equal(after(was, its('a'), 'b'), 'a');
-  assert.equal(after(was, its('z'), 'b'), null); assert.equal(after(was, [], 'b'), null);
+  assert.equal(after(was, its('a', 'c', 'd'), 'b', -1), 'a'); assert.equal(after(was, its('c', 'd'), 'b', -1), 'c'); assert.equal(after(was, its('z'), 'b'), 'z'); assert.equal(after([], its('z'), 'b', -1), 'z'); assert.equal(after(was, [], 'b'), null);
 });
 test('counter never invents a total', () => {
   const l = its('a', 'b', 'c');
@@ -96,4 +96,42 @@ test('the viewer never fetches, saves, shares or logs an address, and Zaps do no
   const s = read('../src/components/MediaViewer.tsx');
   for (const bad of [/\bcall\(/, /fetch\(/, /Share\./, /console\./, /Clipboard/, /Linking/]) assert.doesNotMatch(s, bad);
   const z = read('../src/chat/screens/Parity.tsx'); assert.doesNotMatch(z.slice(z.indexOf('export function SnapView')), /useViewer|components\/MediaViewer/);
+});
+test('on its side, a zoomed picture is bounded by what is really drawn', () => {
+  // 400×800 screen, quarter turn: drawn 400 wide × 200 high at 1x
+  assert.deepEqual(G.clampPan(V({ k: 2, r: 90, x: 999, y: 999 }), W, H), V({ k: 2, r: 90, x: 200, y: 0 }));     // 800×400: sideways only
+  assert.deepEqual(G.clampPan(V({ k: 4, r: 270, x: -999, y: -999 }), W, H), V({ k: 4, r: 270, x: -600, y: 0 })); // 1600×800: exactly as high as the screen
+  assert.deepEqual(G.clampPan(V({ k: 2, r: 90, x: 999, y: 999 }), H, W), V({ k: 2, r: 90, x: 0, y: 200 }));      // landscape screen: 400×800
+  assert.deepEqual(G.clampPan(V({ k: 2, r: 180, x: 999, y: 999 }), W, H), V({ k: 2, r: 180, x: 200, y: 400 }));
+});
+test('older and newer pages: asked for at either end, also when the viewer opens there', () => {
+  const l = its('a', 'b', 'c', 'd', 'e');
+  assert.deepEqual(wants(l, 'a', true, true), { prev: true, next: false }); assert.deepEqual(wants(l, 'e', true, true), { prev: false, next: true });
+  assert.deepEqual(wants(l, 'c', true, true), { prev: false, next: false }); assert.deepEqual(wants(its('a'), 'a', true, true), { prev: true, next: true });
+  assert.deepEqual(wants(l, 'a'), { prev: false, next: false }); assert.deepEqual(wants(l, 'gone', true, true), { prev: false, next: false });
+});
+test('an item that expired after the viewer opened is never drawn', () => {
+  const it = { ...its('b')[0], expiresAt: 1500 };
+  assert.equal(shown(it, 1000), 'media'); assert.equal(shown(it, 2000), 'expired');
+  const s = read('../src/components/MediaViewer.tsx');
+  assert.match(s, /shown\(it, Date\.now\(\)\)/); assert.doesNotMatch(s, /useState\(Date\.now\(\)\)/);
+});
+test('auto-download off waits for a tap', () => assert.equal(shown({ ...its('a')[0], state: 'tap' }, 0), 'tap'));
+test('buttons are not rebuilt on each render, and back belongs to one viewer', () => {
+  const s = read('../src/components/MediaViewer.tsx');
+  assert.match(s, /^function B\(/m); assert.doesNotMatch(s.slice(s.indexOf('function Shell')), /const B = /);
+  assert.doesNotMatch(s, /^(const|let) back\b/m); assert.match(s, /const back = useRef/);
+});
+test('a profile grid is one set in grid order; a Drop with nothing to view opens as a Drop', () => {
+  const abs = (u: string) => u, P = [{ id: 'a', mediaUrl: '/1' }, { id: 't', kind: 'thought', text: 'x' }, { id: 'b', media: [{ url: '/2', kind: 'image' }, { url: '/3', kind: 'video' }] }, { id: 's', kind: 'audio', mediaUrl: '/4' }, { id: 'd', mediaUrl: '/5', edit: { duetOf: 'q' } }];
+  const g = gridSet(P, 'b', abs)!; assert.equal(g.currentKey, 'b:0'); assert.deepEqual(g.items.map(i => i.key), ['a:0', 'b:0', 'b:1']);
+  for (const id of ['t', 's', 'd', 'nope']) assert.equal(gridSet(P, id, abs), null);
+  assert.equal(postOf('p:with:colons:12'), 'p:with:colons');
+});
+test('profile grids: off opens the Drop as today, on opens the viewer, and the Drop is one button away', () => {
+  for (const f of ['Hub', 'Money']) {
+    const s = read(`../src/screens/${f}.tsx`);
+    assert.match(s, /const nvOn = useViewerOn\(\)/); assert.match(s, /const set = nvOn \? gridSet\(/);
+    assert.match(s, /if \(!set\) return navigation\.navigate\('PostDetail', \{ id: p\.id \}\)/); assert.match(s, /actions: it => \{ nv\.close\(\); navigation\.navigate\('PostDetail', \{ id: postOf\(it\.key\) \}\)/);
+  }
 });
