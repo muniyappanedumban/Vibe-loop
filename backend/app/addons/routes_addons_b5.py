@@ -112,9 +112,11 @@ F_CANVAS = "addons.glow.collabCanvas"
 def authors(c: Canvas) -> list[str]: return [c.owner_id] + list(c.coauthors or [])
 def canvas_json(db: Session, c: Canvas, me: M.User) -> dict:
     au = authors(c); tiles = c.tiles or []; nxt = None if c.locked else au[len(tiles) % len(au)]
-    return {"id": c.id, "title": c.title, "locked": c.locked, "at": c.at, "owner": who(db, c.owner_id), "mine": c.owner_id == me.id,
-            "authors": [who(db, x) for x in au], "isAuthor": me.id in au, "nextUp": who(db, nxt) if nxt else None, "myTurn": nxt == me.id,
-            "tiles": [{**t, "by": who(db, t["by"])} for t in tiles]}
+    from ..leaving import leaving_ids
+    away = leaving_ids(db) - {me.id}; w = lambda x: None if x in away else who(db, x)
+    return {"id": c.id, "title": c.title, "locked": c.locked, "at": c.at, "owner": w(c.owner_id), "mine": c.owner_id == me.id,
+            "authors": [w(x) for x in au if w(x)], "isAuthor": me.id in au, "nextUp": w(nxt) if nxt else None, "myTurn": nxt == me.id,
+            "tiles": [{**t, "by": w(t["by"])} for t in tiles]}
 
 def canvas_get(db: Session, cid: str, me: M.User) -> Canvas:
     c = db.get(Canvas, cid)

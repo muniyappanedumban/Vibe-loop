@@ -116,7 +116,8 @@ def blocked_pair(db: Session, c: M.Conv) -> bool:
 
 def can_message(db: Session, me: M.User, target: M.User):
     """Raise 403 if `me` may not start a conversation / friend request with `target`."""
-    if blocked_between(db, me.id, target.id): raise HTTPException(403, "You can't message this person")
+    from .leaving import gone_for
+    if blocked_between(db, me.id, target.id) or gone_for(me, target): raise HTTPException(403, "You can't message this person")      # new contact only: a chat that is there doesn't ask
     w = prof(target)["who_can_message"]
     if w == "nobody": raise HTTPException(403, "This person isn't accepting messages")
 

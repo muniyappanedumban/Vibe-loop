@@ -348,6 +348,8 @@ def kind_history(uid: str, u: M.User = Depends(current_user), db: Session = Depe
     need(db, u, "addons.hush.kindnessStreak", "Kindness Streak")
     if not db.get(M.User, uid) or uid == u.id: raise HTTPException(404, "User not found")
     rows = db.scalars(select(KindNote).where(or_(and_(KindNote.from_id == u.id, KindNote.to_id == uid), and_(KindNote.from_id == uid, KindNote.to_id == u.id))).order_by(KindNote.at.desc()).limit(100)).all()
+    from ..v2common import are_friends
+    if not rows and not are_friends(db, u.id, uid): raise HTTPException(404, "User not found")      # no name by an id
     return {"user": who(db, uid), "streak": pair_streak(db, u.id, uid), "notes": [kn_json(db, k, u) for k in rows]}
 
 # =====================================================================

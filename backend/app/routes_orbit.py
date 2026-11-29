@@ -135,6 +135,8 @@ class ShareIn(BaseModel):
 @router.post("/orbit/shares")
 def start(b: ShareIn, u: M.User = Depends(write_limit("orbit_share")), db: Session = Depends(get_db)):
     if not _enabled(db, u): raise HTTPException(403, "Orbit Map is switched off")
+    from .leaving import leaving
+    if leaving(u): raise HTTPException(403, "Your account is set to be deleted, so your location isn't shared")
     ttl, mv = _limits(db, u)
     if b.ttlMin not in ttl: raise HTTPException(400, f"Choose one of: {', '.join(str(x) for x in ttl)} minutes")
     ids = list(dict.fromkeys(b.viewerIds))

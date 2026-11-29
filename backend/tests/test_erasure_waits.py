@@ -349,7 +349,78 @@ def doors_that_build_the_name_themselves(S):
             for m in range(60): SO.time.time = (lambda t: lambda: t)(m * 60.0); r = SO.fame(me, db)["creator"]; seen.add(r and r["id"])
             assert U not in seen and OK in seen
         finally: CL._gate, CL._live, SO._gate, SO.time.time = keep
-CASES = [every_route_is_on_a_list, doors_that_build_the_name_themselves, the_four_money_doors, cancelled_comes_back_once, after_a_real_erasure, changed_in_place_is_seen, repaired_in_pages_and_at_the_start, the_list_is_written_with_the_date, no_question_reads_all_people, no_word_of_theirs_under_posts, no_live_of_theirs, nothing_is_sent_with_their_name, the_wallet_is_not_touched, the_strong_lock_comes_first, no_circle, every_door_asks, hidden_at_once, cancelling_brings_everything_back, it_waits_for_money, an_odd_note_holds_nothing_up, a_question_that_fails_erases_nobody, suspended_and_waiting, at_once_waits_too, the_staff_wait_too, every_kind_has_words, nothing_more_is_sold_for_them]
+def planted_slips_are_found(S):
+    """vibeloop5's planted routes: the machine finds what a static rule can find, and lets the one that asks through."""
+    import pathlib, tempfile
+    from types import SimpleNamespace as N
+    src = """
+from .v2common import user_json
+from . import serial as sl
+def asks(u): return gone_for(u, u)
+def names(x): return {"name": x.name}
+def control(u=Depends(current_user)): return {"name": x.name}
+def by_helper(u=Depends(current_user)): return names(1)
+def helper_asks(u=Depends(current_user)): asks(u); return {"name": x.name}
+def loop_b(u=Depends(current_user)): return [{"name": b.name} for b in rows]
+def keyword(u=Depends(current_user)): return dict(name=x.name)
+def mapped(u=Depends(current_user)): return list(map(user_json, rows))
+def local_name(u=Depends(current_user)): removed = 1; return {"name": x.name}
+def alias(u=Depends(current_user)): return sl.user_json(x)
+def oneself(u=Depends(current_user)): return {"name": u.name}
+def right(u=Depends(current_user)): return None if gone_for(u, x) else {"name": x.name}
+"""
+    with tempfile.TemporaryDirectory() as d:
+        (pathlib.Path(d) / "planted.py").write_text(src)
+        names = [l.split("(")[0][4:] for l in src.splitlines() if "Depends" in l]
+        routes = [N(path="/" + n, methods={"GET"}, endpoint=N(__module__="app.planted", __name__=n)) for n in names]
+        found = {k.split("/")[1] for k in red_routes(pathlib.Path(d), routes)}
+    assert found == set(names) - {"oneself", "right"}, found
+def strangers_moods_and_new_chats(S):
+    from app import routes_chat as RC, v2common as V
+    setup(S, at=None)
+    with S() as db:
+        u, me, ok = get(db, U), get(db, ME), get(db, OK)
+        for f in db.scalars(select(M.Friend).where(M.Friend.user_id.in_((U, ME)))): db.delete(f)
+        for c in db.scalars(select(M.Conv)):
+            if U in c.members: db.delete(c)
+        for s in db.scalars(select(M.Status).where(M.Status.user_id == U)): db.delete(s)
+        db.add(M.Status(id="ew_s", user_id=U, kind="text", text="t", audience="public")); db.commit(); s = db.get(M.Status, "ew_s")
+        sees = lambda: (RC.status_visible(db, s, me), any(x["id"] == "ew_s" for x in RC.list_status(100, me, db)), not refused(lambda: V.can_message(db, me, u)))
+        assert sees() == (True,) * 3
+        for st, sus in (({"deleteAt": 2**45}, False), ({"deletedAt": 5}, False), ({}, True)): u.settings, u.suspended = st, sus; db.commit(); assert sees() == (False,) * 3, (st, sus)
+        u.suspended, u.settings = False, {"deleteAt": 2**45}; db.add(M.Friend(user_id=U, friend_id=ME)); db.commit(); assert sees()[:2] == (True, True)      # a friend keeps them
+        assert RC.status_visible(db, s, u) and not refused(lambda: V.can_message(db, me, ok)); n = len(list(db.scalars(select(M.Conv))))
+        assert refused(lambda: RC.open_dm(db, me, u)) and len(list(db.scalars(select(M.Conv)))) == n
+        c = M.Conv(id="ew_c1", title="", group=False, members=[ME, U], created_by=ME, state={}); db.add(c); db.commit(); assert RC.open_dm(db, me, u).id == "ew_c1"      # the chat that is there stays
+        db.delete(c); db.delete(s); db.delete(db.get(M.Friend, (U, ME))); db.commit()
+def the_live_position_ends(S):
+    from app.routes_orbit import OrbitShare
+    setup(S, at=None)
+    with S() as db:
+        for x in db.scalars(select(OrbitShare)): db.delete(x)
+        for o in (U, OK): db.add(OrbitShare(id="os_" + o, owner_id=o, viewer_id=ME, precision="approx", started_at=1, expires_at=2**45))
+        db.commit()
+    ended = lambda o: q(S, lambda db: db.get(OrbitShare, "os_" + o).ended_at) is not None
+    with S() as db: get(db, U).settings = {"deleteAt": 2**45}; db.commit()
+    assert ended(U) and not ended(OK)
+    with S() as db: get(db, U).settings = {}; db.commit()
+    assert ended(U)      # cancelling doesn't start it again
+    with S() as db: [db.delete(x) for x in db.scalars(select(OrbitShare))]; db.commit()
+def a_members_boost_asks_the_wallets_owner(S):
+    with shop(S) as sh:
+        with S() as db:
+            b = db.scalar(select(SB.SparkBoost).where(SB.SparkBoost.author_id == OK)); b.kind, b.budget, b.advertiser_id = "paid", 10**6, "sh_" + U; db.commit()
+        keep = sh.RA.wallet; sh.RA.wallet = lambda *a: 10**9
+        live = lambda: q(S, lambda db: bool(SB.live(db, "post", ["p_" + OK])))
+        try:
+            assert live()
+            for name, change in STATES.items():
+                with S() as db: u = get(db, U); u.suspended, u.settings = False, {}; change(u); db.commit()
+                assert not live(), name
+            with S() as db: u = get(db, U); u.suspended, u.settings = False, {}; db.scalar(select(SB.SparkBoost).where(SB.SparkBoost.author_id == OK)).advertiser_id = None; db.commit()
+            assert not live()      # no wallet, no owner
+        finally: sh.RA.wallet = keep
+CASES = [planted_slips_are_found, strangers_moods_and_new_chats, the_live_position_ends, a_members_boost_asks_the_wallets_owner, every_route_is_on_a_list, doors_that_build_the_name_themselves, the_four_money_doors, cancelled_comes_back_once, after_a_real_erasure, changed_in_place_is_seen, repaired_in_pages_and_at_the_start, the_list_is_written_with_the_date, no_question_reads_all_people, no_word_of_theirs_under_posts, no_live_of_theirs, nothing_is_sent_with_their_name, the_wallet_is_not_touched, the_strong_lock_comes_first, no_circle, every_door_asks, hidden_at_once, cancelling_brings_everything_back, it_waits_for_money, an_odd_note_holds_nothing_up, a_question_that_fails_erases_nobody, suspended_and_waiting, at_once_waits_too, the_staff_wait_too, every_kind_has_words, nothing_more_is_sold_for_them]
 @pytest.mark.parametrize("case", CASES, ids=lambda f: f.__name__)
 def test_rule(client, case):
     from app.db import SessionLocal

@@ -1,6 +1,6 @@
 """An account whose deletion is running: hidden from others at once, erased only when the date is over AND its money is settled. Nothing is written into posts, so cancelling brings
 everything back. Chats stay for the other side. The person's own export, sign-in and cancelling work."""
-from sqlalchemy import event, inspect, select
+from sqlalchemy import event, inspect, select, update
 from sqlalchemy.orm import Session
 from . import models as M
 
@@ -23,6 +23,10 @@ def no_sale(db: Session, uid: str | None) -> bool:
     """The money doors (start of a campaign, serving, boosts, lead forms): nothing is sold or charged for an owner who is missing, suspended, erased or leaving."""
     return gone_for(None, db.get(M.User, uid) if uid else None)
 
+def wallet_owner(db: Session, advertiser_id: str | None) -> str | None:
+    from .models_ads import Advertiser
+    a = db.get(Advertiser, advertiser_id) if advertiser_id else None; return a.owner_id if a else None
+
 def leaving_ids(db: Session) -> set[str]:
     """Everybody leaving, from the list beside users (the key of kv is (ns, key): an index range as long as the list, never a scan of users)."""
     return set(db.scalars(select(M.KV.key).where(M.KV.ns == LIST)))
@@ -35,13 +39,16 @@ def away_ids(db: Session, me) -> set[str]:
     return blocked_ids(db, SimpleNamespace(id=uid)) | (leaving_ids(db) - {uid})
 
 def blocked_between(db: Session, me: str, other: str) -> bool:
-    """As v2common's, and `other` is leaving. For Glow's add-ons; chats ask v2common's own."""
+    """As v2common's, and `other` is missing, suspended, erased or leaving. For Glow's add-ons; chats ask v2common's own."""
     from .v2common import blocked_between as blocked
-    return blocked(db, me, other) or (me != other and leaving(db.get(M.User, other)))
+    return blocked(db, me, other) or (me != other and gone_for(None, db.get(M.User, other)))
 
 def _list(db: Session, u: M.User) -> None:
     k = db.get(M.KV, (LIST, u.id))
-    if leaving(u) and not k: db.add(M.KV(ns=LIST, key=u.id, value={}))
+    if leaving(u) and not k:
+        db.add(M.KV(ns=LIST, key=u.id, value={}))
+        from .routes_orbit import OrbitShare
+        with db.no_autoflush: db.execute(update(OrbitShare).where(OrbitShare.owner_id == u.id, OrbitShare.ended_at.is_(None)).values(ended_at=M.now_ms(), end_reason="stopped").execution_options(synchronize_session=False))      # no live position of somebody who is leaving
     elif k and not leaving(u): db.delete(k)
 
 @event.listens_for(Session, "before_flush")

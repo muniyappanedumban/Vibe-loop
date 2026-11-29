@@ -84,11 +84,12 @@ def private(db: Session, uid: str) -> bool:
 def live(db: Session, kind: str, ids: list[str], now: int | None = None) -> dict[str, SparkBoost]:
     """Active boosts for these targets that can still deliver (budget/impressions left, window open)."""
     if not ids: return {}
-    from .leaving import no_sale
+    from .leaving import no_sale, wallet_owner
     now = now or M.now_ms(); s = settings(db); out = {}
     for b in db.scalars(select(SparkBoost).where(SparkBoost.target_kind == kind, SparkBoost.target_id.in_(ids), SparkBoost.status == "active")):
         if not b.starts_at <= now < b.ends_at: continue
         if no_sale(db, b.author_id): continue
+        if b.kind == "paid" and no_sale(db, wallet_owner(db, b.advertiser_id)): continue      # a member boosts from the business's wallet: its owner is asked too
         if private(db, b.author_id): continue   # went private, or was boosted before that was refused: shown as any other, nothing charged
         if b.kind == "paid":
             from .routes_advertisers import wallet

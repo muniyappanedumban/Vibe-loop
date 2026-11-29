@@ -12,6 +12,7 @@ from .security import current_user, require, audit
 from . import config_resolver as R
 from .v2common import are_friends, blocked_between, user_json
 from .blink_rule import removed
+from .leaving import away_ids
 from .routes_feed import blocked_ids
 from .private_account import is_private
 
@@ -80,7 +81,7 @@ def summary(db: Session, u: M.User, type_: str, target: str) -> dict:
     """List, count and average come from the same rows: without whoever is blocked from u, either way, suspended or deleted (else the missing stars could be worked out)."""
     if not readable(db, u, type_, target): return dict(EMPTY)
     w = (M.Review.type == type_, M.Review.target_id == target, M.Review.status == "visible", M.User.suspended == False, M.User.settings["deletedAt"].as_string().is_(None),  # noqa: E712
-         M.Review.author_id.not_in(blocked_ids(db, u) or {""}))
+         M.Review.author_id.not_in(away_ids(db, u) or {""}))
     j = (M.User, M.User.id == M.Review.author_id)
     avg, n = db.execute(select(func.avg(M.Review.rating), func.count()).select_from(M.Review).join(*j).where(*w)).one()  # aggregate in SQL; items capped at 100
     rows = db.scalars(select(M.Review).join(*j).where(*w).order_by(M.Review.at.desc()).limit(100)).all()

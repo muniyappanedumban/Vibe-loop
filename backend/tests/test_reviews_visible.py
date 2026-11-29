@@ -54,7 +54,8 @@ def whoever_is_gone(S):
     for how in ({"suspended": True}, {"suspended": False, "settings": {"deletedAt": 1}}):
         set_(S, A, **how)
         for f in (vouches, talk): assert names(f(S)) == [B] and f(S)["count"] == 1 and f(S)["avg"] == 2
-    for st in ({}, {"deleteAt": 9}, {"x": 1}): set_(S, A, settings=st); assert names(vouches(S)) == [A, B] and vouches(S)["count"] == 2
+    for st in ({}, {"x": 1}): set_(S, A, settings=st); assert names(vouches(S)) == [A, B] and vouches(S)["count"] == 2
+    set_(S, A, settings={"deleteAt": 9}); assert all(names(f(S)) == [B] and f(S)["count"] == 1 and f(S)["avg"] == 2 for f in (vouches, talk)); set_(S, A, settings={})      # leaving: hidden at once (39)
     for how in ({"suspended": True}, {"suspended": False, "settings": {"deletedAt": 1}}): set_(S, O, **how); assert vouches(S) == 404 and talk(S) == 404
     set_(S, O, settings={}); assert names(vouches(S)) == [A, B]
 def a_product_that_is_switched_off(S):
