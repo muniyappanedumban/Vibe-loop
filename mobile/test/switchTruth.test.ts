@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { setEdge } from '../src/lib/edge.ts';
+import { setEdgeFor } from '../src/lib/edgeCore.ts';
+let me: string | null = 'A'; const setEdge = (post: any, kind: any, id: string, want: boolean) => setEdgeFor(() => me, post, kind, id, want);
 import { saver } from '../src/lib/saver.ts';
 const src = (f: string) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
 /** The server's toggle. lose: the answer of that many calls is lost after the server has done it. */
@@ -27,7 +28,7 @@ test('no screen here moves a saved setting before the answer, or turns a block o
   assert.match(src('screens/EditProfile.tsx'), /const save = async \(\) => \{\s*if \(!p\) return/); assert.match(src('screens/BrandEnquiry.tsx'), /on === null \? /);
 });
 test('for one person never two requests at the same time', async () => { let now = 0, most = 0, on = false; const post = async () => { now++; most = Math.max(most, now); await new Promise(r => setTimeout(r, 2)); on = !on; now--; return { on }; }; await Promise.all([setEdge(post, 'block', 'z', true), setEdge(post, 'block', 'z', false), setEdge(post, 'block', 'z', false)]); assert.deepEqual([most, on], [1, false]); });
-import { EDGE_TRIES, Unconfirmed } from '../src/lib/edge.ts';
+import { EDGE_TRIES, Unconfirmed } from '../src/lib/edgeCore.ts';
 /** A server that takes the wanted state. */
 const server2 = (on: boolean) => { const s = { on, calls: 0, post: async (_: string, b: { on: boolean }) => { s.calls++; s.on = b.on; return { on: s.on }; } }; return s; };
 for (const was of [true, false]) for (const want of [true, false]) test(`new server, ${was} → ${want}: one request`, async () => { const s = server2(was); await setEdge(s.post, 'block', 'n', want); assert.deepEqual([s.on, s.calls], [want, 1]); });
@@ -40,3 +41,11 @@ test('unfollow isn\'t done while a request is pending', async () => { let pend =
 test('every kind has words for both', () => { for (const k of ['block', 'restrict', 'follow', 'save', 'join', 'remind'] as const) for (const w of [true, false]) assert.match(new Unconfirmed(k, w).message, /^Couldn’t confirm\. .{10,}\. Please try again\.$/); });
 test('Spotlight follows with it', () => assert.match(src('screens/extras/B2.tsx'), /setEdge\(\(p, b\) => call\('POST', p, b\), 'follow', s\.user!\.id, !s\.following\)/));
 test('the profile\'s Block says "Blocked" only after it, and stays ready for another try', () => { const h = src('screens/Hub.tsx'); assert.match(h, /if \(!blockSure\) return setBlockSure\(true\); setEdge\([^;]*'block', id, true\)\.then\(\(\) => \{ show\('Blocked'\)[^\n]*\}\)\.catch\(e => show\(e\.message, 'err'\)\)/); });
+import { AccountChanged } from '../src/lib/edgeCore.ts';
+const held = () => { let go: any, fail: any; const p = new Promise<any>((a, b) => { go = a; fail = b; }); return { p, go, fail }; };
+test('A\'s answer is held, switched to B, B taps the same person: B\'s own request, its own answer', async () => { try { const h = held(), sent: any[] = []; me = 'A'; const a = setEdge((_: any, b: any) => { sent.push(['A', b.on]); return h.p; }, 'block', 'p', true); await null; await null; me = 'B'; const hb = held(); const b = setEdge((_: any, x: any) => { sent.push(['B', x.on]); return hb.p; }, 'block', 'p', true); await null; await null; assert.notEqual(a, b); assert.deepEqual(sent, [['A', true], ['B', true]]); let bDone = false; b.then(() => { bDone = true; }); h.go({ on: true }); await a; await null; assert.equal(bDone, false); hb.go({ on: true }); await b; } finally { me = 'A'; } });
+test('A\'s try needs another one after the switch: it is not sent as B', async () => { try { const h = held(); let n = 0; me = 'A'; const a = setEdge(() => { n++; return h.p; }, 'block', 'p2', true); const no = assert.rejects(a, AccountChanged); await null; await null; me = 'B'; h.go({ on: false }); await no; assert.equal(n, 1); } finally { me = 'A'; } });
+test('A\'s second request waits behind the first when the account changes: never sent', async () => { try { const h = held(); let n = 0; me = 'A'; const a = setEdge(() => { n++; return h.p; }, 'block', 'p3', true); const b = setEdge(() => { n++; return Promise.resolve({ on: false }); }, 'block', 'p3', false); const no = assert.rejects(b, AccountChanged); await null; await null; me = 'B'; h.go({ on: true }); await a; await no; assert.equal(n, 1); } finally { me = 'A'; } });
+test('signed out, and an id with a slash, are not mixed with another account', async () => { try { const sent: any[] = []; for (const w of ['A', null, 'A/block', 'null'] as any[]) { me = w; void setEdge((p: string) => { sent.push([w, p]); return new Promise(() => {}); }, 'block', 'q/1', true).catch(() => {}); await null; await null; } assert.equal(sent.length, 4); } finally { me = 'A'; } });
+test('A to B and back while the answer is held: one request of A, and A\'s answer', async () => { try { const h = held(); let n = 0; me = 'A'; const a = setEdge(() => { n++; return h.p; }, 'block', 'p5', true); await null; await null; me = 'B'; me = 'A'; const again = setEdge(() => { n++; return h.p; }, 'block', 'p5', true); h.go({ on: true }); await Promise.all([a, again]); assert.equal(n, 1); } finally { me = 'A'; } });
+test('the app takes the active account', () => assert.match(src('lib/edge.ts'), /setEdgeFor\(\(\) => useSession\.getState\(\)\.activeId, post, kind, id, want\)/));
