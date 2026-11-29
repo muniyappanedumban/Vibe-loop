@@ -11,6 +11,7 @@ import { useFeature, feature } from '../../lib/config';
 import { chat } from '../useChat';
 import * as WebCam from '../webCamera';
 import { webCameraAvailable } from '../webCamera';
+import { snapOptions } from '../snapOptions';
 import { useHushPrefs } from '../hushPrefs';
 import { LENSES, LensOverlay } from '../../components/Lens';
 import { lexText } from '../../lib/lexicon';
@@ -207,8 +208,8 @@ export function LiveCamera({ navigation, route }: any) {
   const send = async () => {
     if (!shot) return; setBusy(true);
     try {
-      if (convId && magicUrl) { await chat.send(convId, { text: mc.labelHush, kind: feature('snaps') ? 'snap' : 'file', attachment: { url: magicUrl }, ...(feature('snaps') ? { showSec: showSec ?? mc.defaultShowSec, replay } : {}) } as any); show(`${mc.labelHush.replace(/s$/, '')} sent`); setTimeout(() => navigation.goBack(), 600); }
-      else if (convId) { await chat.send(convId, { text: mc.labelHush, kind: feature('snaps') ? 'snap' : 'file', ...(feature('snaps') ? { showSec: showSec ?? mc.defaultShowSec, replay } : {}) } as any, { uri: shot, name: `snap-${Date.now()}.jpg`, mime: 'image/jpeg', size: 1 }); show(`${mc.labelHush.replace(/s$/, '')} sent`); setTimeout(() => navigation.goBack(), 600); }
+      if (convId && magicUrl) { await chat.send(convId, { text: mc.labelHush, kind: feature('snaps') ? 'snap' : 'file', attachment: { url: magicUrl }, ...snapOptions(feature('snaps'), showSec, replay) } as any); show(`${mc.labelHush.replace(/s$/, '')} sent`); setTimeout(() => navigation.goBack(), 600); }
+      else if (convId) { await chat.send(convId, { text: mc.labelHush, kind: feature('snaps') ? 'snap' : 'file', ...snapOptions(feature('snaps'), showSec, replay) } as any, { uri: shot, name: `snap-${Date.now()}.jpg`, mime: 'image/jpeg', size: 0 }); show(`${mc.labelHush.replace(/s$/, '')} sent`); setTimeout(() => navigation.goBack(), 600); }
       else navigation.navigate('NewPost', { mode: 'post', uri: shot, lens });
     } catch (e: any) { show(e?.message ?? 'Failed', true); } finally { setBusy(false); }
   };

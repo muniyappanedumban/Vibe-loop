@@ -18,10 +18,21 @@ export function CaptionView({ c }: { c: Caption }) {
 }
 
 // muted: fixed mute (feed cards, previews). sound: use the remembered Flick sound setting and show the speaker button.
+// localSound: feed cards — muted until the viewer taps the speaker; unmuting one clip mutes every other feed clip (one voice at a time).
 // active: false pauses the clip (off-screen pages), so two clips never play sound together.
-export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, muted: fixedMuted = true, sound = false, active = true }: { uri: string; edit?: VideoEdit | null; lens?: string | null; city?: string | null; h?: number; autoPlay?: boolean; muted?: boolean; sound?: boolean; active?: boolean }) {
+let voiceOwner: symbol | null = null; const voiceSubs = new Set<() => void>();
+function useLocalVoice(on: boolean) {
+  const me = React.useRef(Symbol('clip')).current; const [, bump] = useState(0);
+  useEffect(() => { if (!on) return; const f = () => bump(x => x + 1); voiceSubs.add(f); return () => { voiceSubs.delete(f); if (voiceOwner === me) voiceOwner = null; }; }, [on, me]);
+  const set = (unmute: boolean) => { voiceOwner = unmute ? me : voiceOwner === me ? null : voiceOwner; voiceSubs.forEach(f => f()); };
+  return [voiceOwner !== me, set] as const;
+}
+
+export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, muted: fixedMuted = true, sound = false, localSound = false, active = true }: { uri: string; edit?: VideoEdit | null; lens?: string | null; city?: string | null; h?: number; autoPlay?: boolean; muted?: boolean; sound?: boolean; localSound?: boolean; active?: boolean }) {
   const [prefMuted, setPrefMuted] = useFlickMuted();
-  const muted = sound ? prefMuted : fixedMuted;
+  const [localMuted, setLocal] = useLocalVoice(localSound);
+  const muted = sound ? prefMuted : localSound ? localMuted : fixedMuted;
+  const toggle = () => sound ? setPrefMuted(!muted) : setLocal(muted);
   const [fg, setFg] = useState(AppState.currentState !== 'background');
   useEffect(() => { const sub = AppState.addEventListener('change', st => setFg(st === 'active')); return () => sub.remove(); }, []);
   const playing = autoPlay && active && fg;
@@ -68,7 +79,7 @@ export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, mut
       {sound && stream.renditions.length ? <Pressable onPress={() => { const opts = ['auto', ...stream.renditions]; setQuality(opts[(opts.indexOf(quality) + 1) % opts.length]); }} hitSlop={12} accessibilityRole="button"
         accessibilityLabel={`Video quality: ${quality === 'auto' ? 'automatic' : quality}. Tap to change`} style={[s.snd, { top: 108, width: undefined, paddingHorizontal: 10 }]}>
         <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{quality === 'auto' ? 'Auto' : quality}</Text></Pressable> : null}
-      {sound ? <Pressable onPress={() => setPrefMuted(!muted)} hitSlop={12} accessibilityRole="button" accessibilityLabel={muted ? 'Turn sound on' : 'Turn sound off'} accessibilityState={{ checked: !muted }} style={s.snd}>
+      {sound || localSound ? <Pressable onPress={toggle} hitSlop={12} accessibilityRole="button" accessibilityLabel={muted ? 'Turn sound on' : 'Turn sound off'} accessibilityState={{ checked: !muted }} style={s.snd}>
         <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />{muted ? <Path d="m16 9.5 5 5m0-5-5 5" /> : <Path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />}</Svg></Pressable> : null}
     </View>
   );
