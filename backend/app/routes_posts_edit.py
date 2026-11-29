@@ -35,7 +35,9 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
     p = db.get(M.Post, pid[:40])
     if not p or p.author_id != u.id or p.hidden: raise HTTPException(404, "Post not found")
     if b.text is not None: p.text = b.text.strip()
-    if "place" in b.model_fields_set: p.place = (b.place or "").strip() or None
+    if "place" in b.model_fields_set:
+        new = (b.place or "").strip() or None
+        if new != p.place: p.place, p.lat, p.lng = new, None, None      # the old position doesn't belong to another name, and a removed place leaves none
     if b.audience: p.audience = b.audience
     if b.media is not None:
         if p.kind not in ("photo", "carousel", "motion"): raise HTTPException(400, "This post type has no photos or videos")

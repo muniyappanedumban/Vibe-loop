@@ -16,6 +16,16 @@ def me_id(uid: str, me: M.User) -> str: return "me" if uid == me.id else uid
 
 POST_COMMENTS_INLINE = 50  # comments embedded per post; the full list is paged via GET /posts/{id}/comments
 
+def area(p: M.Post) -> tuple[float, float] | None:
+    """THE position of a Drop for anybody but its author: the area (two decimals, about 1 km), whatever a client once sent. None without a place (it may have been taken away)."""
+    if not (p.place or "").strip() or p.lat is None or p.lng is None: return None
+    return round(p.lat, 2), round(p.lng, 2)
+
+def position(p: M.Post, me: M.User) -> dict:
+    """In an answer: the author gets what is stored, everybody else area()."""
+    la, ln = (p.lat, p.lng) if me is not None and p.author_id == me.id else area(p) or (None, None)
+    return {"lat": la, "lng": ln}
+
 def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> dict:
     """pre = output of preload_posts() for batch serialization (feed/bootstrap); None → per-post queries."""
     if pre is None: pre = preload_posts(db, [p])
@@ -26,7 +36,7 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
             "bg": p.bg, "slides": p.slides, "at": p.at, "shares": p.shares, "views": p.views, "mine": p.author_id == me.id,
             "reactions": {**{k: counts.get(k, 0) for k in ["heart", "fire", "laugh", "touch", "clap", "boom"]}, **{k: n for k, n in counts.items() if k.startswith("m") and n >= 1}},
             "comments": [{"by": me_id(c.by, me), "text": c.text, **({"mediaUrl": c.media_url} if c.media_url else {}), **({"moji": c.moji} if c.moji is not None else {})} for c in cms],  # Rich Replies show in previews
-            "mediaUrl": p.media_url, "lens": p.lens, "lat": p.lat, "lng": p.lng, "tags": p.tags or [], "collab": p.collab, "sound": p.sound, "audience": p.audience,
+            "mediaUrl": p.media_url, "lens": p.lens, **position(p, me), "tags": p.tags or [], "collab": p.collab, "sound": p.sound, "audience": p.audience,
             "mediaKind": p.media_kind, "edit": edit_json(p.edit, (pre.get("duet") or {}).get((p.edit or {}).get("duetOf")), p.id not in (pre.get("autocap") or ())), "canvas": p.canvas, "media": media_json(p.media) or ([{"url": p.media_url, "kind": p.media_kind or "image"}] if p.media_url else []),
             "publishAt": p.publish_at, "scheduled": p.publish_at is not None, "pinned": bool(p.pinned_at), "commentCount": pre["ccount"].get(p.id, 0),
             "poll": ({"q": p.poll["q"], "options": [{"text": o["text"], "votes": o["votes"]} for o in p.poll["options"]], "myVote": (p.poll.get("voters") or {}).get(me.id)} if p.poll else None)}
