@@ -20,7 +20,9 @@ def test_overview_and_telemetry(client, admin, riya):
         assert all("usr_riya" not in str(k.value) for k in db.query(M.KV).filter(M.KV.ns == "pulse"))  # no ids stored
 
 
-def test_retention_and_api_usage(client, admin, riya):
+def test_retention_and_api_usage(client, admin, riya, monkeypatch):
+    from app import pulse as P
+    monkeypatch.setattr(P, "_API", {})   # counters live as long as the process: start clean (top-50 page, 2,000-route cap)
     from app.db import SessionLocal
     from app import models as M, activity as AC
     DAY = 86_400_000; t0 = M.now_ms() - 40 * DAY
