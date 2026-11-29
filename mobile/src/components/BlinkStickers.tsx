@@ -62,7 +62,7 @@ function StickerCard({ s, mine, onAnswer }: { s: Sticker; mine: boolean; onAnswe
         <Text style={st.q}>{s.config.prompt}</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
           {steps.map(v => (
-            <Pressable key={v} disabled={!can} onPress={() => setVal(v)} accessibilityLabel={`${v} percent`} style={[st.emojiStep, val === v && can && { backgroundColor: C.violetSoft }]}>
+            <Pressable accessibilityRole="button" key={v} disabled={!can} onPress={() => setVal(v)} accessibilityLabel={`${v} percent`} style={[st.emojiStep, val === v && can && { backgroundColor: C.violetSoft }]}>
               <Text style={{ fontSize: 14 + v / 6 }}>{s.config.emoji}</Text>
             </Pressable>
           ))}

@@ -15,6 +15,8 @@ def fake_provider(monkeypatch):
 def setup(c, admin):
     c.put("/admin/money/settings", json={"money": True, "subscriptions": True}, headers=admin)
     c.put("/admin/integrations", json={"razorpay": {"keyId": "rzp_test_x", "keySecret": "s", "webhookSecret": "w"}}, headers=admin)
+    from tests.conftest import plans_on
+    plans_on(c, admin)
 
 def buy(plan="plan_backstage", user="usr_riya"):
     db = SessionLocal(); o = M.Order(id=M.nid("ord"), user_id=user, kind="subscription", ref_id=plan, amount=9900, provider="razorpay", test_mode=True)
@@ -128,3 +130,42 @@ def test_advance_all_lock_and_interval_setting(client, admin):
     assert r["changed"].get(sid) == "past_due"
     assert client.put("/admin/subscriptions/settings", json={"advanceEverySec": 5}, headers=admin).status_code == 400
     assert client.put("/admin/subscriptions/settings", json={"advanceEverySec": 60}, headers=admin).json()["advanceEverySec"] == 60
+
+
+def test_durations_trials_and_no_auto_renew(client, riya, admin):
+    """India pricing spec §3: 1–365-day and custom durations, one-time plans, free trials that end without a charge,
+    and archiving a plan keeps the rights people already have."""
+    setup(client, admin)
+    ps = client.get("/admin/money/plans", headers=admin).json()
+    base = [{**{k: p[k] for k in ("id", "name", "perks", "prices", "sort")}, "active": True} for p in ps]
+    assert client.put("/admin/money/plans", headers=admin, json=[{**base[0], "period": "2000d"}]).status_code in (400, 422)
+    r = client.put("/admin/money/plans", headers=admin, json=[{**base[0], "period": "15d", "trialDays": 7}, {**base[1], "period": "once"}])
+    assert r.status_code == 200, r.text
+    pub = {p["id"]: p for p in client.get("/money/plans", headers=riya).json()}
+    assert pub["plan_backstage"]["period"] == "15d" and pub["plan_backstage"]["trialDays"] == 7 and pub["plan_backstage"]["autoRenew"] is False
+    t = client.post("/me/subscription/trial", headers=riya, json={"planId": "plan_backstage"}); assert t.status_code == 200, t.text
+    assert client.get("/me/entitlements", headers=riya).json()["plan"] == "plan_backstage"
+    shift(t.json()["id"], renews_at=1)                                                               # trial time is up
+    e = client.get("/me/entitlements", headers=riya).json(); assert e["plan"] is None and e["status"] in ("expired", "none")   # safe fallback: no perks
+    assert client.post("/me/subscription/trial", headers=riya, json={"planId": "plan_backstage"}).status_code == 409        # one trial per plan
+    db = SessionLocal(); n = db.query(M.Order).filter(M.Order.user_id == "usr_riya", M.Order.kind == "subscription").count(); db.close()
+    assert n == 0                                                                                    # nothing was charged
+    from app.routes_subs import period_to_ms, DAY
+    assert period_to_ms("7d") == 7 * DAY and period_to_ms("365d") == 365 * DAY and period_to_ms("once") >= 100 * 365 * DAY
+
+
+def test_plan_unlocks_only_its_features(client, riya, admin):
+    """Social spec §19 (vlq #336): a subscription never unlocks everything — only the features its plan lists."""
+    setup(client, admin)
+    ps = client.get("/admin/money/plans", headers=admin).json()
+    base = [{**{k: p[k] for k in ("id", "name", "perks", "prices", "sort", "period")}, "active": True} for p in ps]
+    assert client.put("/admin/money/plans", headers=admin, json=[{**base[0], "features": ["everything"]}]).status_code == 400
+    assert client.put("/admin/money/plans", headers=admin, json=[{**base[0], "features": ["hd_download"]}, base[1]]).status_code == 200
+    from app.routes_subs import has_feature
+    db = SessionLocal(); u = db.get(M.User, "usr_riya")
+    assert not has_feature(db, u, "hd_download"); db.close()
+    buy("plan_backstage")
+    f = client.get("/me/features", headers=riya).json()["features"]
+    assert f["hd_download"] is True and f["watermark_free"] is False and f["magic_filters"] is False
+    db = SessionLocal(); u = db.get(M.User, "usr_riya")
+    assert has_feature(db, u, "hd_download") and not has_feature(db, u, "uhd_download") and not has_feature(db, u, "made_up"); db.close()

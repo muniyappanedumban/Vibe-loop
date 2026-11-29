@@ -12,7 +12,7 @@ export function OutboxScreen() {
   const mine = items.filter(i => i.account === me);
   return (
     <Screen>
-      <Header title="Outbox" sub={online ? 'Online · sending queued items' : 'Offline · items wait here safely'} right={<Tag label={online ? 'ONLINE' : 'OFFLINE'} color={online ? '#12A27C' : C.tangerine} bg={online ? C.mintSoft : '#FFF1E6'} />} />
+      <Header title="Outbox" sub={online ? 'Online · sending queued items' : 'Offline · items wait here safely'} right={<Tag label={online ? 'ONLINE' : 'OFFLINE'} color={online ? '#0D795C' : C.tangerine} bg={online ? C.mintSoft : '#FFF1E6'} />} />
       {mine.map(i => (
         <Card key={i.id} style={{ marginBottom: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -25,7 +25,7 @@ export function OutboxScreen() {
             <Btn small kind="ghost" title="Discard" icon="trash" onPress={() => discard(i.id)} style={{ flex: 1 }} />
           </View>
         </Card>))}
-      {!mine.length ? <Card style={{ alignItems: 'center', gap: 6 }}><Icon name="check" size={32} color="#12A27C" /><Text style={T.h3}>All sent</Text><Text style={T.small}>Anything you create offline waits here and sends itself.</Text></Card> : null}
+      {!mine.length ? <Card style={{ alignItems: 'center', gap: 6 }}><Icon name="check" size={32} color="#0D795C" /><Text style={T.h3}>All sent</Text><Text style={T.small}>Anything you create offline waits here and sends itself.</Text></Card> : null}
       <Btn kind="ghost" title="Try sending now" icon="send" style={{ marginTop: 12 }} onPress={() => flush()} />
     </Screen>
   );

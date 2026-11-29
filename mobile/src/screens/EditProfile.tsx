@@ -41,12 +41,13 @@ export function EditProfile({ navigation, route }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title="Edit profile" sub={which === 'chat' ? 'Your Hush face' : 'Your Glow face'} />
-      <Pressable onPress={() => pick('cover')} style={s.cover} accessibilityLabel="Change cover">{f.cover ? <Image source={{ uri: abs(f.cover)! }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: C.inkSoft, fontWeight: '700' }}>Add a cover photo (optional)</Text>}</Pressable>
+      <Pressable accessibilityRole="button" onPress={() => pick('cover')} style={s.cover} accessibilityLabel={f.cover ? 'Change cover' : 'Add a cover photo (optional)'}>{f.cover ? <Image source={{ uri: abs(f.cover)! }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: C.inkSoft, fontWeight: '700' }}>Add a cover photo (optional)</Text>}</Pressable>
       {f.cover ? <Btn small kind="ghost" title="Remove cover" icon="trash" style={{ alignSelf: 'flex-end', marginTop: 6 }} onPress={() => setF((x: any) => ({ ...x, cover: null }))} /> : null}
       <View style={{ flexDirection: 'row', gap: 16, marginTop: -36, paddingHorizontal: 12 }}>
         {(['social', 'chat'] as const).map(m => (
-          <Pressable key={m} onPress={() => pick(m === 'social' ? 'avatar_social' : 'avatar_chat')} style={{ alignItems: 'center' }} accessibilityLabel={`Change ${m === 'social' ? 'Glow' : 'Hush'} photo`}>
-            <Avatar name={me.name} hue={280} size={78} ring uri={f[m === 'social' ? 'avatar_social' : 'avatar_chat']} />
+          <Pressable accessibilityRole="button" key={m} onPress={() => pick(m === 'social' ? 'avatar_social' : 'avatar_chat')} style={{ alignItems: 'center' }} accessibilityHint="Choose a new photo">
+            <View>
+            <Avatar name={me.name} hue={280} size={78} ring uri={f[m === 'social' ? 'avatar_social' : 'avatar_chat']} /></View>
             <Text style={[T.small, { marginTop: 4, fontWeight: '700' }]}>{m === 'social' ? 'Glow photo' : 'Hush photo'}</Text>
           </Pressable>))}
       </View>

@@ -1,6 +1,7 @@
 import { Fx, useMotion } from '../../lib/motion';
 import { useVoiceRecorder, VoicePlayer } from '../VoiceNote';
 import React, { useEffect, useState } from 'react';
+import { HushSponsoredRow } from '../../components/Sponsored';
 import { View, Text, Pressable, ScrollView, StyleSheet, Share } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import QRCode from 'react-native-qrcode-svg';
@@ -101,6 +102,7 @@ export function Vibes({ navigation }: any) {
         {pend.map(v => <StatusTile key={v.id} v={v} />)}
         {[...mine, ...others].map(v => <StatusTile key={v.id} v={v} onPress={() => navigation.navigate('StatusView', { id: v.id })} />)}
       </View>
+      {st.statuses.length ? <HushSponsoredRow place="hush_moods" /> : null}
       {!st.statuses.length ? <Text style={ct.small}>{netOn ? 'No Moods from your Squad right now.' : 'Moods from your Squad load when you’re back online.'}</Text> : null}
     </CScreen>
   );
@@ -188,7 +190,7 @@ export function StatusView({ navigation, route }: any) {
         {!isVideo ? <View style={{ height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.3)', marginBottom: 10, overflow: 'hidden' }} accessibilityLabel={paused ? 'Paused' : 'Playing'}><View style={{ width: `${pct * 100}%`, height: 3, backgroundColor: '#fff' }} /></View> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><CIconBtn name="back" label="Back" onPress={() => navigation.goBack()} /><CAvatar name={by.name} h={by.hue} size={38} /><View style={{ flex: 1 }}><Text style={[ct.h3, { color: '#fff' }]}>{by.name}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12, fontWeight: '700' }}>{when(v.at)} · {v.audience}</Text></View></View>
         <Pressable onPressIn={() => setPaused(true)} onPressOut={() => setPaused(false)} delayLongPress={200} accessibilityHint="Hold to pause" style={{ alignItems: 'center', justifyContent: 'center', minHeight: 420 }}>{v.media ? (<View style={{ width: '100%' }}>
-          {v.media.kind === 'image' ? <Pressable onPress={() => setFull(!full)} accessibilityLabel="Photo Mood"><Image source={{ uri: absUrl(v.media.url) }} style={{ width: '100%', height: full ? 560 : 440, borderRadius: 22 }} resizeMode="contain" /></Pressable> : (v.media.kind as string) === 'audio' || /^audio\//.test(v.media.mime ?? '') ? <View style={{ width: '90%', padding: 20, borderRadius: 22, backgroundColor: 'rgba(255,255,255,.12)' }} accessibilityLabel="Voice Mood"><VoicePlayer uri={absUrl(v.media.url)} me durationSec={v.media.durationSec ?? undefined} /></View> : <MoodVideo uri={v.media.url} h={440} />}
+          {v.media.kind === 'image' ? <Pressable accessibilityRole="button" onPress={() => setFull(!full)} accessibilityLabel="Photo Mood"><Image source={{ uri: absUrl(v.media.url) }} style={{ width: '100%', height: full ? 560 : 440, borderRadius: 22 }} resizeMode="contain" /></Pressable> : (v.media.kind as string) === 'audio' || /^audio\//.test(v.media.mime ?? '') ? <View style={{ width: '90%', padding: 20, borderRadius: 22, backgroundColor: 'rgba(255,255,255,.12)' }} accessibilityLabel="Voice Mood"><VoicePlayer uri={absUrl(v.media.url)} me durationSec={v.media.durationSec ?? undefined} /></View> : <MoodVideo uri={v.media.url} h={440} />}
           {v.text ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: 18, textAlign: 'center', marginTop: 10 }}>{v.text}</Text> : null}
         </View>) : v.kind === 'mood' && v.moji ? <BubbleMoji id={v.moji} size={180} /> : <Text style={{ color: '#fff', fontWeight: '700', fontSize: 30, textAlign: 'center' }}>{v.text}</Text>}</Pressable>
         {mine && viewers ? <Pressable onPress={() => setShowViewers(!showViewers)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }} accessibilityRole="button" accessibilityLabel="Viewers">

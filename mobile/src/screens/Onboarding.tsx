@@ -54,7 +54,7 @@ function Art({ k }: { k: string }) {
   if (k === 'hush') return (
     <View style={[s.collage, { justifyContent: 'center', gap: 10, paddingHorizontal: 6 }]}>
       <View style={[s.bub, { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.12)' }]}><Text style={s.bubT}>Saturday 8am? ☕</Text></View>
-      <View style={[s.bub, { alignSelf: 'flex-end', backgroundColor: '#12A27C' }]}><Text style={s.bubT}>In. Bringing the camera</Text><Text style={{ color: '#9BE7FF', fontSize: 11, fontWeight: '700', alignSelf: 'flex-end' }}>✓✓</Text></View>
+      <View style={[s.bub, { alignSelf: 'flex-end', backgroundColor: '#0D795C' }]}><Text style={s.bubT}>In. Bringing the camera</Text><Text style={{ color: '#9BE7FF', fontSize: 11, fontWeight: '700', alignSelf: 'flex-end' }}>✓✓</Text></View>
       <View style={[s.bub, { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.12)', flexDirection: 'row', alignItems: 'center', gap: 8 }]}><Icon name="mic" size={16} color="#fff" /><View style={{ width: 120, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.4)' }} /><Text style={s.bubT}>0:12</Text></View>
       <Text style={{ color: 'rgba(255,255,255,0.55)', fontWeight: '700', marginLeft: 4 }}>typing…</Text>
     </View>);
@@ -79,7 +79,7 @@ export default function Onboarding({ navigation }: any) {
   return (
     <View style={{ flex: 1, backgroundColor: C.night }}>
       <LinearGradient colors={['#24242E', '#0E1838']} style={StyleSheet.absoluteFill} />
-      <View style={[s.blob, { backgroundColor: i === 1 ? '#12A27C' : C.pink, top: 60, right: -60 }]} />
+      <View style={[s.blob, { backgroundColor: i === 1 ? '#0D795C' : C.pink, top: 60, right: -60 }]} />
       <View style={[s.blob, { backgroundColor: C.violet, top: 240, left: -80 }]} />
       <View style={{ paddingTop: ins.top + 16, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Logo /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18, letterSpacing: -0.5 }}>vibeloop</Text>
