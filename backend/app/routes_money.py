@@ -108,7 +108,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
             o.status = "failed" if refused else "unknown"
             audit(db, handle, "order.refused" if refused else "order.unknown", f"{oid} {str(e) if isinstance(e, ProviderError) else type(e).__name__}"[:200])
         db.commit()
-        if refused: raise HTTPException(502, str(e))
+        if refused: raise HTTPException(502, "The payment could not be started. Nothing was charged. Please try again.")  # the gateway's own words are in the audit row
         raise HTTPException(503, UNSURE, headers={"X-Order-Id": oid})
     o = PO.locked(db, oid)
     if not o.provider_ref: o.provider_ref, o.pay_url = link["ref"], link["url"]

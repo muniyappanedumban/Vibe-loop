@@ -74,7 +74,7 @@ def test_a_lost_answer_keeps_the_order_as_unknown(rzp, monkeypatch, post):
 @pytest.mark.parametrize("post", [raiser(httpx.ConnectError("c")), raiser(httpx.ConnectTimeout("c")), lambda *a, **k: R(400), lambda *a, **k: R(401), lambda *a, **k: R(422)])
 def test_a_definite_refusal_is_failed_and_can_be_tried_again(rzp, monkeypatch, post):
     clear(); out, new = make(post, monkeypatch)
-    assert out.status_code == 502 and [o.status for o in new] == ["failed"]
+    assert out.status_code == 502 and "azorpay" not in out.detail and [o.status for o in new] == ["failed"]
     out, new = make(lambda *a, **k: R(200, {"id": "pl_ok", "short_url": "https://x/1"}), monkeypatch)
     assert out["status"] == "created" and new[0].provider_ref == "pl_ok"
 
