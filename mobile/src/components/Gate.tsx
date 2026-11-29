@@ -6,12 +6,13 @@ import { useConfig } from '../lib/config';
 import { Screen, Header, Btn } from './UI';
 import { Icon } from './Icon';
 import { C, T } from '../theme/tokens';
+import { VaultGate } from './VaultGate';
 export function gate(key: string, Comp: React.ComponentType<any>) {
   const Gated = (props: any) => {
     const on = useConfig(s => s.cfg.screens[key] !== false); const where = useConfig(s => s.cfg.resolvedFor);
     const bp = useBlueprint(key);  // EM-03 Blueprint: a published server layout replaces the built-in UI
     if (on && bp) return <BlueprintScreen layout={bp} navigation={props.navigation} />;
-    if (on) return <Comp {...props} />;
+    if (on) return <VaultGate screen={key} params={props.route?.params} navigation={props.navigation}><Comp {...props} /></VaultGate>;
     return (
       <Screen>
         <Header title="Not available here" />

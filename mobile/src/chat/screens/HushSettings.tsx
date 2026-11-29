@@ -17,6 +17,7 @@ import { fingerprint, myPublicKey, ensureKeys } from '../e2ee';
 import { SignInNeeded } from './Chats';
 
 import { useHushPrefs, HushPrefs } from '../hushPrefs';
+import { useShown } from '../vault';
 export type { HushPrefs };
 type Who = HushPrefs['whoCanCall'];
 type Quiet = { on: boolean; from: number; to: number; tzOffsetMin: number };
@@ -253,6 +254,7 @@ export function HushChats({ navigation }: any) {
 }
 
 export function HushArchive({ navigation }: any) {
+  const shown = useShown();
   const [list, setList] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useCToast();
   const load = useCallback(() => { setErr(null); call<any[]>('GET', '/me/hush-archive').then(setList).catch(e => setErr(e.message)); }, []);
   useFocusEffect(load);
@@ -261,7 +263,7 @@ export function HushArchive({ navigation }: any) {
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title="Archive" sub="Out of sight, not deleted" />
       {err ? <LoadFail what="your archive" err={err} onRetry={load} /> : !list ? <Text style={ct.small}>Loading…</Text> : list.length === 0 ? <CCard><Text style={ct.small}>Nothing archived yet.</Text></CCard> : (
-        <CCard>{list.map(c => <CRow key={c.id} icon="chats" title={c.title} sub={c.last?.text || (c.group ? 'Group' : 'Chat')} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} right={<CBtn small kind="ghost" title="Unarchive" onPress={() => unarchive(c)} />} />)}</CCard>
+        <CCard>{list.filter(c => shown(c.id)).map(c => <CRow key={c.id} icon="chats" title={c.title} sub={c.last?.text || (c.group ? 'Group' : 'Chat')} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} right={<CBtn small kind="ghost" title="Unarchive" onPress={() => unarchive(c)} />} />)}</CCard>
       )}
     </CScreen>{toast}</View>
   );

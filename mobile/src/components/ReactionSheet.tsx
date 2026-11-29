@@ -6,12 +6,14 @@ import { BUBBLEMOJI } from '../chat/bubblemoji';
 import { VibeMoji } from './VibeMoji';
 import { BubbleMoji } from '../chat/BubbleMojiView';
 import { C } from '../theme/tokens';
+import { useCovered } from './VaultGate';
 
 export function ReactionSheet({ kind, open, onClose, onPick }: { kind: 'vibe' | 'bubble'; open: boolean; onClose: () => void; onPick: (id: number) => void }) {
+  const covered = useCovered();
   const [q, setQ] = useState('');
   const list = useMemo(() => (kind === 'vibe' ? VIBEMOJI : BUBBLEMOJI).filter(m => !q || (m.name + ' ' + m.category).toLowerCase().includes(q.toLowerCase())), [kind, q]);
   return (
-    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={open && !covered} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable accessibilityRole="button" style={s.backdrop} onPress={onClose} accessibilityLabel="Close reactions" />
       <View style={s.sheet}>
         <View style={s.grab} />

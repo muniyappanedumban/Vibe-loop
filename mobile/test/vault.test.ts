@@ -1,0 +1,76 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { CHAT_SCREENS, EMPTY, NOT_GATED, accountKey, gateFor, hiddenIds, mayLoad, pickSaved, shownChat, texts, vaultChatIn, type Open, type Saved } from '../src/lib/vaultRules.ts';
+
+const root = fileURLToPath(new URL('..', import.meta.url)); const read = (p: string) => readFileSync(root + p, 'utf8');
+const V = 'cv_vault'; const base = { screen: 'ChatRoom', on: true, ready: true, ids: [V], open: null as Open };
+const g = (o: object) => gateFor({ ...base, params: { id: V }, ...o });
+
+test('locked: the pad; real PIN: the chat; decoy: as if it did not exist', () => { assert.equal(g({}), 'pad'); assert.equal(g({ open: 'real' }), 'show'); assert.equal(g({ open: 'decoy' }), 'gone'); });
+for (const params of [{ id: V }, { convId: V }, { cid: V }, { chat: { id: V } }, { incoming: { call: { convId: V } } }, { list: ['x', V] }, { title: 'x', whatever: V }])
+  test('found in ' + JSON.stringify(params), () => { for (const screen of ['ChatRoom', 'ChatMedia', 'GroupInfo', 'Pacts', 'SomeFutureScreen']) assert.equal(g({ params, screen }), 'pad'); });
+test('a message id alone leads to its chat (SnapView)', () => assert.equal(g({ screen: 'SnapView', params: { url: '/m/x', msgId: 'm1' }, chatOfMessage: (i: string) => (i === 'm1' ? V : undefined) }), 'pad'));
+test('other chats and other screens are untouched', () => { for (const params of [{ id: 'cv_a' }, { id: 'post1' }, undefined, null, {}, { n: 5 }]) assert.equal(g({ params }), 'show'); });
+test('calls ring without the PIN', () => { for (const screen of NOT_GATED) assert.equal(g({ screen, params: { convId: V } }), 'show'); assert.deepEqual([...NOT_GATED], ['Call', 'GroupCall']); });
+test('list not read: every possible chat waits, nothing else does', () => {
+  for (const o of [{ params: { id: 'cv_a' } }, { params: { id: V } }, { screen: 'Pacts', params: { convId: 'cv_a' } }, { screen: 'X', params: { m: 'cm_1' } }, { screen: 'X', params: { id: 'odd' }, isChat: (i: string) => i === 'odd' }, { screen: 'ChatRoom', params: undefined }]) assert.equal(g({ ready: false, ...o }), 'wait');
+  for (const o of [{ screen: 'PostDetail', params: { id: 'p1' } }, { screen: 'Settings', params: undefined }, { screen: 'Call', params: { convId: V } }]) assert.equal(g({ ready: false, ...o }), 'show');
+});
+test('admin switch off: no gate (as today)', () => assert.equal(g({ on: false }), 'show'));
+test('odd parameters are safe', () => { const loop: any = { a: 1 }; loop.self = loop; assert.equal(vaultChatIn(loop, [V]), null); assert.equal(vaultChatIn({ a: { b: { c: { d: V } } } }, [V]), V); assert.deepEqual(texts([null, undefined, 1, true, '', 'x']), ['x']); });
+test('loading and marking read: never while locked, with the decoy, or before the list is known', () => {
+  const m = (o: object, id = V) => mayLoad({ on: true, ready: true, ids: [V], open: null, ...o }, id);
+  assert.deepEqual([m({}), m({ open: 'decoy' }), m({ ready: false }), m({ ready: false }, 'cv_a'), m({ open: 'real' }), m({}, 'cv_a'), m({ on: false })], [false, false, false, false, true, true, true]);
+});
+test('lists: vault chats never, open or not; nothing before the list is known', () => {
+  const s = (o: object, id: string | null = V) => shownChat({ on: true, ready: true, ids: [V], ...o }, id);
+  assert.deepEqual([s({}), s({ open: 'real' }), s({}, 'cv_a'), s({ ready: false }, 'cv_a'), s({}, null), s({ on: false })], [false, false, true, false, true, true]);
+});
+const sv = (ids: string[], pin = 'p'): Saved => ({ salt: 's', pin, ids });
+test('per account: own list wins; the old one only for an account it belongs to', () => {
+  const old = sv(['a1', 'a2']); const own = sv(['b1']);
+  assert.equal(pickSaved(own, old, ['a1']), own); assert.equal(pickSaved(null, old, ['a2', 'x']), old); assert.equal(pickSaved(null, old, ['x']), null); assert.equal(pickSaved(null, old, null), old); assert.equal(pickSaved(null, null, []), null);
+});
+test('a reset list does not bring the old one back', () => { assert.equal(pickSaved({ ...EMPTY }, sv(['a1']), ['a1']), null); assert.deepEqual(hiddenIds({ ...EMPTY }, sv(['a1'])), []); });
+test('no entry is lost: old ids stay hidden until the account has its own list, and are copied into it', () => { assert.deepEqual(hiddenIds(null, sv(['a1', 'b1'])), ['a1', 'b1']); assert.deepEqual(hiddenIds(sv(['a1', 'b1', 'n']), sv(['a1', 'b1'])), ['a1', 'b1', 'n']); });
+test('one storage key per account, valid for secure storage', () => { assert.notEqual(accountKey('u1'), accountKey('u2')); for (const k of [null, 'usr_1', 'a@b c/é']) assert.match(accountKey(k), /^[\w.-]+$/); });
+
+// ---------- no screen can be added without the gate ----------
+test('every stack screen goes through gate(), and gate() through the vault gate', () => {
+  const app = read('App.tsx');
+  assert.match(app, /const GATED = Object\.fromEntries\(Object\.entries\(STACK\)\.map\(\(\[k, Comp\]\) => \[k, gate\(k, Comp\)\]\)\)/);
+  const reg = [...app.matchAll(/<Stack\.Screen\b[^>]*component=\{([^}]+)\}/g)].map(m => m[1]);
+  assert.ok(reg.length > 0 && reg.every(c => ['Onboarding', 'SignIn', 'AccountRecovery', 'SocialTabs', 'ChatTabs', 'Comp'].includes(c)) && /Object\.entries\(GATED\)\.map\(\(\[k, Comp\]\) => <Stack\.Screen/.test(app), reg.join(' | '));
+  const gate = read('src/components/Gate.tsx'); assert.equal([...gate.matchAll(/<Comp\b/g)].length, 1); assert.match(gate, /<VaultGate screen=\{key\} params=\{props\.route\?\.params\} navigation=\{props\.navigation\}><Comp \{\.\.\.props\} \/><\/VaultGate>/);
+});
+test('tabs take no chat id', () => { const app = read('App.tsx'); for (const t of ['SOCIAL_TABS', 'CHAT_TABS']) assert.doesNotMatch(app.match(new RegExp(`const ${t}[^=]*= \\{([^}]*)\\}`))![1], /ChatRoom|ChatMedia|GroupInfo/); });
+const files = (readdirSync(root + 'src', { recursive: true }) as string[]).filter(f => /\.tsx?$/.test(f));
+test('no screen lists chats, search results or starred messages without asking what may be shown', () => {
+  const bad: string[] = [];
+  for (const f of files) {
+    if (/chat\/(vault\.tsx|useChat\.ts|backup\.ts)$|lib\//.test(f)) continue;
+    read('src/' + f).split('\n').forEach((l, i) => {
+      if (/\bconvs\??\.(filter|map|slice|reduce|flatMap)\(|\bres\?\.(map|filter)\(|\.convs\.map\(/.test(l) && /<|filter\(|map\(/.test(l) && !/shown\(|shownChat\(|hushUnread|opened\.convs|prefs\.archived|\.request\)\.length|lastSeen/.test(l)) bad.push(`${f}:${i + 1} ${l.trim().slice(0, 80)}`);
+    });
+  }
+  assert.deepEqual(bad, []);
+});
+test('every list row that opens a chat is filtered, and a backup leaves the vault out while it is locked', () => {
+  const bad: string[] = [];
+  for (const f of files) if (!/chat\/vault\.tsx$/.test(f)) read('src/' + f).split('\n').forEach((l, i) => { if (/\.map\(/.test(l) && /navigate\('ChatRoom', \{ id: \w+\.(id|convId) \}/.test(l) && !/shown\(/.test(l) && !/newConv\(/.test(l)) bad.push(`${f}:${i + 1}`); });
+  assert.deepEqual(bad.filter(b => !/screens\/Chats\.tsx/.test(b) || !/list\.map/.test(read('src/' + b.split(':')[0]).split('\n')[+b.split(':')[1] - 1])), []);
+  const b = read('src/chat/screens/ChatBackup.tsx'); assert.match(b, /convs = all\.filter\(c => shownChat\(vault, c\.id\) \|\| \(vault\.ready && vault\.open === 'real'\)\)/); assert.match(b, /collect\(convs,/);
+});
+test('the chat store asks before loading, marking read, and on live messages', () => {
+  const s = read('src/chat/useChat.ts'); for (const r of [/openConv\(id: string\) \{ if \(!chatMayLoad\(id\)\) return;/, /markRead\(id: string\) \{ if \(!chatMayLoad\(id\)\) return;/, /live\.has\(ev\.convId\) && chatMayLoad\(ev\.convId\)/]) assert.match(s, r);
+  assert.match(read('src/chat/vault.tsx'), /setVaultAnswer\(id => mayLoad\(vaultNow\(\), id\)\);/);
+});
+test('pop-ups of a chat and its players close under the cover', () => {
+  for (const f of ['chat/media.tsx', 'components/ReactionSheet.tsx', 'components/MediaEditor.tsx']) assert.match(read('src/' + f), /visible=\{[^}]*&& !covered\}/, f);
+  for (const f of ['chat/VoiceNote.tsx', 'components/AudioPlayer.tsx']) assert.match(read('src/' + f), /if \(covered\) try \{ player\.pause/, f);
+});
+test('the old list is read, never written or deleted', () => { const s = read('src/chat/vault.tsx'); assert.equal([...s.matchAll(/OLD_KEY/g)].length, 2); assert.doesNotMatch(s, /deleteItemAsync|removeItem/); });
+test('the text does not promise more than it does', () => { const s = read('src/chat/vault.tsx'); assert.match(s, /this phone only/); assert.doesNotMatch(s, /open only behind a separate PIN/); });
+test('screens named for one chat exist', () => { const all = read('App.tsx') + read('src/screens/extras/index.ts'); for (const n of [...CHAT_SCREENS, ...NOT_GATED]) assert.match(all, new RegExp(`\\b${n}\\b`)); });

@@ -6,11 +6,13 @@ import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from 'expo-au
 import { C } from '../theme/tokens';
 import { Icon } from './Icon';
 import { useSession } from '../lib/api';
+import { useCovered } from './VaultGate';
 
 export const mediaUri = (u: string) => (u.startsWith('/') ? useSession.getState().apiUrl + u : u);
 
 export function AudioPlayer({ url, title, sub, durationSec, dark }: { url: string; title?: string; sub?: string; durationSec?: number; dark?: boolean }) {
   const player = useAudioPlayer(mediaUri(url)); const st = useAudioPlayerStatus(player); const [rate, setRate] = useState(1);
+  const covered = useCovered(); useEffect(() => { if (covered) try { player.pause(); } catch {} }, [covered]);
   useEffect(() => { try { player.setPlaybackRate(rate); } catch {} }, [rate]);
   const dur = st.duration || durationSec || 0; const pct = dur ? Math.min(100, ((st.currentTime || 0) / dur) * 100) : 0;
   const fg = dark ? '#fff' : C.ink; const soft = dark ? 'rgba(255,255,255,.25)' : C.line;

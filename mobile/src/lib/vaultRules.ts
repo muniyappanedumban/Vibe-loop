@@ -1,0 +1,46 @@
+/** Hidden Vault rules, pure so they can be tested. The screens and the store only carry them out. */
+export type Saved = { salt: string; pin: string; decoy?: string; ids: string[] };
+export type Open = 'real' | 'decoy' | null;
+/** A call must ring and be answerable without the PIN; opening the chat from it needs the PIN. */
+export const NOT_GATED: ReadonlySet<string> = new Set(['Call', 'GroupCall']);
+
+/** Screens that exist only for one chat: they wait for the list whatever their parameters look like. */
+export const CHAT_SCREENS: ReadonlySet<string> = new Set(['ChatRoom', 'ChatMedia', 'GroupInfo', 'SnapView', 'WatchParty']);
+
+/** Every text anywhere in a screen's parameters: whatever the parameter is called, a vault chat's id is found. */
+export function texts(v: unknown, depth = 5, out: string[] = []): string[] {
+  if (typeof v === 'string') { if (v) out.push(v); }
+  else if (v && typeof v === 'object' && depth > 0) for (const x of Object.values(v as object)) texts(x, depth - 1, out);
+  return out;
+}
+/** The vault chat these parameters lead to. chatOfMessage: some screens carry a message id only (SnapView). */
+export function vaultChatIn(params: unknown, ids: readonly string[], chatOfMessage: (id: string) => string | undefined = () => undefined): string | null {
+  if (!ids.length) return null;
+  for (const t of texts(params)) { if (ids.includes(t)) return t; const c = chatOfMessage(t); if (c && ids.includes(c)) return c; }
+  return null;
+}
+/** show · wait (list not read yet: nothing is shown) · pad (ask the PIN) · gone (decoy open: it must look like a chat that does not exist) */
+export type Gate = 'show' | 'wait' | 'pad' | 'gone';
+export function gateFor(o: { screen: string; params: unknown; on: boolean; ready: boolean; ids: readonly string[]; open: Open; chatOfMessage?: (id: string) => string | undefined; isChat?: (id: string) => boolean }): Gate {
+  if (!o.on || NOT_GATED.has(o.screen)) return 'show';
+  // Not read yet (or unreadable): only what could be a chat waits, so a phone whose secure storage fails keeps every other screen.
+  if (!o.ready) return texts(o.params).some(t => /^(cv|cm)_/.test(t) || o.isChat?.(t) || o.chatOfMessage?.(t)) || CHAT_SCREENS.has(o.screen) ? 'wait' : 'show';
+  if (!vaultChatIn(o.params, o.ids, o.chatOfMessage)) return 'show';
+  return o.open === 'real' ? 'show' : o.open === 'decoy' ? 'gone' : 'pad';
+}
+/** May this chat be loaded or marked read right now? Not before the list is known, and not while it is locked. */
+export const mayLoad = (o: { on: boolean; ready: boolean; ids: readonly string[]; open: Open }, id: string): boolean => !o.on || (o.ready && (!o.ids.includes(id) || o.open === 'real'));
+/** Chats in normal lists. The vault's chats are never there, open or not; before the list is known, none are. */
+export const shownChat = (o: { on: boolean; ready: boolean; ids: readonly string[] }, id: string | null | undefined): boolean => !o.on || (o.ready && !(id && o.ids.includes(id)));
+
+/** One list per account. Before this version the phone had one list for all accounts ("old"): an account without its own list uses the old one when
+ *  one of its chats is in it, or while its chats are not known yet. Nothing is deleted, so no entry is lost, whichever account it belongs to. */
+export function pickSaved(own: Saved | null, old: Saved | null, chats: readonly string[] | null): Saved | null {
+  if (own) return own.pin || own.ids.length ? own : null;      // an own list that was reset: do not fall back
+  if (!old) return null;
+  return chats === null || old.ids.some(i => chats.includes(i)) ? old : null;
+}
+/** Ids that stay hidden whatever list is used: an old entry is never shown because another account's list was written first. */
+export const hiddenIds = (own: Saved | null, old: Saved | null): string[] => (own ? own.ids : old ? old.ids : []);
+export const EMPTY: Saved = { salt: '', pin: '', ids: [] };
+export const accountKey = (id: string | null): string => `vibeloop.vault.v2.${(id ?? 'none').replace(/[^\w.-]/g, '_')}`;

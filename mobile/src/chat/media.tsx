@@ -6,6 +6,7 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { useSession } from '../lib/api';
 import { ChatIcon } from './ChatIcon';
 import { CC } from './theme';
+import { useCovered } from '../components/VaultGate';
 
 // The picker lives in lib/media (one picker for the whole app); re-exported here for existing Hush callers.
 export { MAX_VIDEO_SEC, pickMedia } from '../lib/media';
@@ -55,8 +56,9 @@ function FullVideo({ uri }: { uri: string }) {
 }
 /** Fullscreen viewer for a photo or video (tap ✕ or back to close). */
 export function MediaViewer({ media, onClose }: { media: { uri: string; kind: 'image' | 'video'; caption?: string } | null; onClose: () => void }) {
+  const covered = useCovered();
   return (
-    <Modal visible={!!media} transparent={false} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible={!!media && !covered} transparent={false} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: '#000' }}>
         {media ? (media.kind === 'image' ? <Image source={{ uri: absUrl(media.uri) }} style={StyleSheet.absoluteFill} resizeMode="contain" /> : <FullVideo uri={absUrl(media.uri)} />) : null}
         {media?.caption ? <View style={st.cap}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{media.caption}</Text></View> : null}

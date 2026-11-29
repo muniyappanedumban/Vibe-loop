@@ -5,6 +5,7 @@ import { useAudioRecorder, RecordingPresets, AudioModule, useAudioPlayer, useAud
 import { CC } from './theme';
 import { ChatIcon } from './ChatIcon';
 import { useLimit } from '../lib/config';
+import { useCovered } from '../components/VaultGate';
 
 export function useVoiceRecorder(onDone: (file: { uri: string; durationSec: number }) => void, onError: (m: string) => void) {
   const rec = useAudioRecorder(RecordingPresets.HIGH_QUALITY); const [on, setOn] = useState(false); const started = useRef(0); const maxSec = useLimit('voiceNoteMaxSec', 300);
@@ -24,6 +25,7 @@ export function useVoiceRecorder(onDone: (file: { uri: string; durationSec: numb
 }
 export function VoicePlayer({ uri, me, durationSec }: { uri: string; me: boolean; durationSec?: number }) {
   const player = useAudioPlayer(uri); const st = useAudioPlayerStatus(player); const [rate, setRate] = useState(1);
+  const covered = useCovered(); useEffect(() => { if (covered) try { player.pause(); } catch {} }, [covered]);
   useEffect(() => { try { player.setPlaybackRate(rate); } catch {} }, [rate]);
   const fg = me ? '#fff' : CC.ink; const pct = st.duration ? (st.currentTime / st.duration) * 100 : 0;
   return (

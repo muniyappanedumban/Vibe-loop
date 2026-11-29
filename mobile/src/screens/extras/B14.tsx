@@ -9,6 +9,7 @@ import { call } from '../../lib/api';
 import { C, S, T } from '../../theme/tokens';
 import { ago } from '../../lib/util';
 import type { AddonEntry } from './B2';
+import { useShown } from '../../chat/vault';
 
 type U = { id: string; name: string; handle: string } | null;
 
@@ -36,6 +37,7 @@ const tzNow = () => -new Date().getTimezoneOffset();
 type Digest = { held: number; since: number; until: number; messages: number; convs: { convId: string; title: string; group: boolean; count: number; last: number }[] };
 type Owl = { set: boolean; enabled: boolean; startMin?: number; endMin?: number; active: boolean; windowStart?: number; windowEnd?: number; held: number; heldSince: number | null; lastDigest: Digest | null };
 export function HushNightOwl({ navigation }: any) {
+  const shown = useShown();
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<Owl>('/addons/b14/night-owl', false); const act = useAct(reload, show);
   const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [enabled, setEnabled] = useState(true);
   const [seeded, setSeeded] = useState(false);
@@ -71,7 +73,7 @@ export function HushNightOwl({ navigation }: any) {
       {!dg ? <Empty text="No digest yet — held alerts are summed up here after your window ends." /> : <Card style={{ marginTop: S.sm }}>
         <Text style={T.body}>{dg.held} alert{dg.held === 1 ? '' : 's'} held · {dg.messages} message{dg.messages === 1 ? '' : 's'}</Text>
         <Text style={T.small}>{clock(dg.since)} → {clock(dg.until)}</Text>
-        {dg.convs.map(c => <Pressable key={c.convId} onPress={() => navigation?.navigate?.('ChatRoom', { id: c.convId })} accessibilityRole="button"
+        {dg.convs.filter(c => shown(c.convId)).map(c => <Pressable key={c.convId} onPress={() => navigation?.navigate?.('ChatRoom', { id: c.convId })} accessibilityRole="button"
           style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.line, marginTop: 8 }}>
           <Icon name={c.group ? 'users' : 'chat'} size={16} color={C.violet} />
           <Text style={[T.body, { flex: 1, marginLeft: 8 }]} numberOfLines={1}>{c.title}</Text><Tag label={String(c.count)} />
