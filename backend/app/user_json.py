@@ -8,7 +8,7 @@ A value of the wrong shape never reaches a reader:
   * values that PROTECT someone (who sees a photo, who may call, hide lists, private account, consents) read as the private choice
   * restrictions (restrictedUntil, suspendedAt, delete*, totpLastStep, …) read as "in force", and what was stored is written back unchanged
 
-Add a key here when code starts reading or writing it, and say who may write it (CLIENT / OWN_ROUTE here, SERVER_SETTINGS in main.py).
+Add a key here when code starts reading or writing it, and say who may write it (CLIENT, OWN_ROUTE or SERVER).
 tests/test_user_json.py fails for a key that is in none of them."""
 import math
 from sqlalchemy import JSON
@@ -101,7 +101,7 @@ SETTINGS = {
     "storageTools": D({"warnBytes": N, "overrides": D(every=FLAGS)}),
     "personalization": D({"activity": B, "crossModule": B, "at": N, "resetAt": N}, closed={"activity": False, "crossModule": False}),
     "nominee": D({"name": S, "relationship": S, "contact": S, "at": N}),
-    "safeSearch": B, "allowDuets": B, "recallClearedAt": N, "minPayout": N,
+    "safeSearch": B, "allowDuets": B, "recallClearedAt": N, "minPayout": N, "lang": S, "language": S,
     "restrictedUntil": N, "suspendedAt": N, "deleteAt": N, "deleteRequestedAt": N, "deletedAt": N, "deletedBy": S, "guardianConsent": ANY,
     "totpLastStep": N, "totpPending": S,
 }
@@ -117,10 +117,13 @@ SOCIAL = {
 }
 SHAPES = {"settings": D(SETTINGS, closed={"allowDuets": False}), "social": D(SOCIAL)}
 
-# Who may write each key. Server-only keys are SERVER_SETTINGS in main.py ("totp…" and "_…" are always server-only).
+# The registry: every key server code reads or writes is in exactly one of these. Anything else a client sends is stored and echoed, and
+# no server code may use it (tests/test_user_json.py reads the source and fails otherwise).
+# SERVER: kept by the server. Clients can neither write nor see them ("totp…" and "_…" names are always server-only).
+SERVER = {"settings": {"restrictedUntil", "suspendedAt", "deleteAt", "deleteRequestedAt", "deletedAt", "deletedBy", "guardianConsent"}, "social": set()}
 # OWN_ROUTE: written only by their validated, audited routes; the free-form writers drop them (not refuse: older builds echo everything back).
 OWN_ROUTE = {"settings": {"nominee", "personalization"}, "social": {"adPrefs"}}
-CLIENT = {"settings": {"hush", "quietHours", "push", "activity", "privacyRules", "notifRules", "focus", "storageTools", "safeSearch", "allowDuets", "recallClearedAt", "minPayout"},
+CLIENT = {"settings": {"hush", "quietHours", "push", "activity", "privacyRules", "notifRules", "focus", "storageTools", "safeSearch", "allowDuets", "recallClearedAt", "minPayout", "lang", "language"},
           "social": {"privacy", "reactionPack", "lessons", "reminders", "profileMood", "interests", "onboarding", "vibe", "vibeQuiz", "feedDial"}}
 
 

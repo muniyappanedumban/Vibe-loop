@@ -428,7 +428,8 @@ def read_notices(ids: list[str] | None = None, u: M.User = Depends(current_user)
 # SEC-1: keys the SERVER keeps in users.settings (restrictions, suspension/appeal window, deletion state, 2FA
 # enrolment/replay guard, guardian consent). Clients may never write them through PUT /settings, and they are not
 # echoed back to clients.
-SERVER_SETTINGS = {"restrictedUntil", "suspendedAt", "deleteAt", "deleteRequestedAt", "deletedAt", "deletedBy", "guardianConsent"}
+from .user_json import SERVER as _SERVER_KEYS  # the registry of every key the server uses
+SERVER_SETTINGS = _SERVER_KEYS["settings"]
 def server_owned(k: str) -> bool: return k in SERVER_SETTINGS or k.startswith("totp") or k.startswith("_")
 def public_settings(st: dict | None) -> dict: return {k: v for k, v in (st or {}).items() if not server_owned(k)}
 @app.put("/settings")

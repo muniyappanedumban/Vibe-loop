@@ -288,24 +288,66 @@ def keys_written():
     return found, unknown
 
 
-def test_every_key_the_server_writes_is_listed_with_who_may_write_it():
+def keys_read():
+    """Every key server code reads from a user's settings/social: .get(), [..], pop(), through names, copies, st() and nested helpers."""
+    import ast, pathlib
+    found, unknown = {}, set()
+    for p in sorted(pathlib.Path(M.__file__).parent.rglob("*.py")):
+        if p.name == "user_json.py": continue
+        tree = ast.parse(p.read_text()); const = {t.id: n.value.value for n in tree.body if isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant) for t in n.targets if isinstance(t, ast.Name)}
+        def root(n, names):
+            if isinstance(n, ast.Attribute) and n.attr in ("settings", "social") and not (isinstance(n.value, ast.Name) and n.value.id in ("self", "router", "app", "ST", "PS")): return n.attr
+            if isinstance(n, ast.Name): return names.get(n.id)
+            if isinstance(n, ast.BoolOp): return next((r for v in n.values if (r := root(v, names))), None)
+            if isinstance(n, ast.IfExp): return root(n.body, names) or root(n.orelse, names)
+            if isinstance(n, ast.Call) and n.args and (isinstance(n.func, ast.Name) and n.func.id in ("dict", "st", "deepcopy") or isinstance(n.func, ast.Attribute) and n.func.attr == "deepcopy"):
+                return root(n.args[0], names) or ("settings" if isinstance(n.func, ast.Name) and n.func.id == "st" and p.name == "routes_trust.py" else None)
+            return None
+        for fn in [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]:
+            names = {}
+            for n in ast.walk(fn):
+                if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name) and (r := root(n.value, names)): names[n.targets[0].id] = r
+                if isinstance(n, ast.NamedExpr) and (r := root(n.value, names)): names[n.target.id] = r
+            for n in ast.walk(fn):
+                r = k = None
+                if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in ("get", "pop") and n.args: r, k = root(n.func.value, names), n.args[0]
+                elif isinstance(n, ast.Subscript) and isinstance(n.ctx, ast.Load): r, k = root(n.value, names), n.slice
+                elif isinstance(n, ast.Compare) and isinstance(n.ops[0], (ast.In, ast.NotIn)) and isinstance(n.left, ast.Constant): r, k = root(n.comparators[0], names), n.left
+                if not r: continue
+                name = k.value if isinstance(k, ast.Constant) else const.get(k.id) if isinstance(k, ast.Name) else None
+                if isinstance(name, str): found.setdefault((r, name), set()).add(f"{p.name}:{fn.name}")
+                else: unknown.add((p.name, fn.name, r))
+    return found, unknown
+
+
+def owners(kind, k):
     from app.main import server_owned
-    from app.user_json import CLIENT, OWN_ROUTE, SHAPES
-    found, unknown = keys_written()
-    assert len(found) > 25 and not unknown, unknown
+    from app.user_json import CLIENT, OWN_ROUTE, SERVER
+    return [n for n, yes in (("server", k in SERVER[kind] or (kind == "settings" and server_owned(k))), ("own route", k in OWN_ROUTE[kind]), ("client", k in CLIENT[kind])) if yes]
+
+
+@pytest.mark.parametrize("scan", [keys_written, keys_read])
+def test_every_key_the_server_uses_is_in_the_registry(scan):
+    from app.user_json import SHAPES
+    found, unknown = scan()
+    assert len(found) > 25 and not unknown, (len(found), unknown)
     for (kind, k), where in found.items():
-        owner = [n for n, yes in (("server", kind == "settings" and server_owned(k)), ("own route", k in OWN_ROUTE[kind]), ("client", k in CLIENT[kind])) if yes]
-        assert len(owner) == 1, f"{kind}.{k} written by {sorted(where)}: list it once (SERVER_SETTINGS, OWN_ROUTE or CLIENT), found in {owner}"
+        assert len(owners(kind, k)) == 1, f"{kind}.{k} is used by {sorted(where)}: put it in ONE of SERVER, OWN_ROUTE, CLIENT in app/user_json.py (found in {owners(kind, k)}). Secrets and limits are SERVER"
         assert k in SHAPES[kind].fields or k.startswith("_"), f"{kind}.{k} has no shape"
 
 
 def test_lists_do_not_overlap_and_have_shapes():
-    from app.main import server_owned
-    from app.user_json import CLIENT, OWN_ROUTE, RESTRICTIONS, SHAPES
-    for kind in CLIENT:
-        assert not CLIENT[kind] & OWN_ROUTE[kind] and (CLIENT[kind] | OWN_ROUTE[kind]) <= set(SHAPES[kind].fields)
-        assert all(sum((k in CLIENT[kind], k in OWN_ROUTE[kind], kind == "settings" and server_owned(k))) == 1 for k in SHAPES[kind].fields), kind
-    assert all(server_owned(k) for k in RESTRICTIONS)
+    from app.user_json import CLIENT, OWN_ROUTE, RESTRICTIONS, SERVER, SHAPES
+    for kind in SHAPES:
+        assert (CLIENT[kind] | OWN_ROUTE[kind] | SERVER[kind]) <= set(SHAPES[kind].fields) and all(len(owners(kind, k)) == 1 for k in SHAPES[kind].fields), kind
+    assert all(owners("settings", k) == ["server"] for k in RESTRICTIONS)
+
+
+def test_server_keys_are_refused_on_write_and_never_returned():
+    from app.main import public_settings, server_owned
+    from app.user_json import SERVER
+    assert SERVER["settings"] and all(server_owned(k) for k in SERVER["settings"])
+    assert public_settings({**{k: 1 for k in SERVER["settings"]}, "totpX": 1, "_x": 1, "language": "ta"}) == {"language": "ta"}
 
 
 # what the app in this repo really sends (useStore.setSetting, QuickTaps, useSocial.prefs) and the older whole-object echo
