@@ -5,13 +5,13 @@ from app import deferral as D, makerchecker as MC, models as M, payouts as P, pa
 from app.db import SessionLocal
 
 ODD = ["false", "true", 0, 1, None, [], {}, 2.5]
-def row(v): return N(get=lambda *a, **k: N(value=v), scalar=lambda q: v)
-NONE = N(get=lambda *a, **k: None, scalar=lambda q: None)
+def row(v): return N(get=lambda *a, **k: N(value=v), execute=lambda q: N(first=lambda: ("k", v)))
+NONE = N(get=lambda *a, **k: None, execute=lambda q: N(first=lambda: None))
 
-@pytest.mark.parametrize("v,want", [(None, False), ({"on": False}, False), ({"on": False, "by": "x"}, False), ({"on": True}, True), ({}, True), ("x", True), ([], True), (0, True), (False, True), *[({"on": x}, True) for x in ODD]])
+@pytest.mark.parametrize("v,want", [(None, True), ({"on": False}, False), ({"on": False, "by": "x"}, False), ({"on": True}, True), ({}, True), ("x", True), ([], True), (0, True), (False, True), *[({"on": x}, True) for x in ODD]])
 def test_a_stop(v, want): assert V.stopped(v) is want
 def test_no_row_is_no_stop(): assert V.kill_on(NONE, "signups") is False; V.payouts_stopped(NONE)
-@pytest.mark.parametrize("v", [{"on": True}, {"on": "false"}, {}, "x"])
+@pytest.mark.parametrize("v", [{"on": True}, {"on": "false"}, {}, "x", None])
 def test_the_payout_stop(v):
     with pytest.raises(PO.PayError) as e: V.payouts_stopped(row(v))
     assert e.value.status_code == 503
@@ -21,8 +21,9 @@ def test_the_second_person_is_asked_when_nobody_can_read_it(odd):
     for k, d in MC.DEFAULTS.items():
         s = MC.settings(row({**MC.DEFAULTS, k: odd}))
         if isinstance(d, bool): assert s[k] is True, k
+        elif k == "expiryHours": assert s[k] == (odd if odd == 1 and type(odd) is int else d), k
         elif type(odd) is int: assert s[k] == odd, k
-        else: assert s[k] == (d if k == "expiryHours" else 0), k
+        else: assert s[k] == 0, k
 @pytest.mark.parametrize("v", ["x", [], 5, None])
 def test_the_whole_row_unreadable(v):
     s = MC.settings(row(v)); assert s["enabled"] is True and s["payoutAbove"] == s["refundAbove"] == s["adjustmentAbove"] == 0
@@ -30,6 +31,9 @@ def test_the_whole_row_unreadable(v):
 def test_missing_is_the_default_and_a_stored_no_is_a_no():
     assert MC.settings(NONE) == MC.settings(row({})) == MC.DEFAULTS and MC.settings(row({"enabled": False}))["enabled"] is False and MC.settings(row({"payoutAbove": 500}))["payoutAbove"] == 500
     assert MC.settings(row({"payoutAbove": -1}))["payoutAbove"] == 0
+
+@pytest.mark.parametrize("h,want", [(0, 72), (-1, 72), (721, 72), (1, 1), (720, 720)])
+def test_how_long_a_request_lives(h, want): assert MC.settings(row({"expiryHours": h}))["expiryHours"] == want
 
 @pytest.mark.parametrize("v,want", [({}, True), ({"required": True}, True), ({"required": False}, False), *[({"required": x}, True) for x in ODD], ("x", True), ([], True), (None, True)])
 def test_kyc(v, want): assert P.kyc_settings(row(v))["required"] is want
@@ -58,3 +62,22 @@ def test_a_payout_is_refused_while_the_stop_cant_be_read(client, riya):
 def test_the_middleware_stops_what_it_cant_read(client, riya):
     with SessionLocal() as db: db.merge(M.KV(ns="kill", key="chat", value={"on": 1})); db.commit()
     assert client.get("/chats", headers=riya).status_code == 503
+
+def null(key):
+    from sqlalchemy import text
+    with SessionLocal() as db: db.execute(text("UPDATE kv SET value = 'null' WHERE ns = 'kill' AND key = :k"), {"k": key}); db.commit()
+def test_a_stored_null_is_a_stop_for_every_reader(client, riya, admin):
+    for k in ("payouts", "publishing", "signups", "chat"): null(k)
+    with SessionLocal() as db:
+        assert V.kill_on(db, "signups") is True
+        with pytest.raises(PO.PayError): V.payouts_stopped(db)
+    assert client.post("/payouts", headers=riya, json={"amount": 500, "approvalToken": "x" * 40}).status_code in (503, 422)
+    assert client.get("/chats", headers=riya).status_code == 503
+    from app import main
+    assert main.kv_get("kill", None, SessionLocal())["publishing"] is None
+def test_whoever_repairs_the_second_persons_setting(client, admin):
+    """One finance person may repair the row to "on" alone. Switching it off, or raising a limit, needs the other one, as always."""
+    with SessionLocal() as db: db.merge(M.KV(ns="money", key="makerchecker", value={"enabled": "x", "payoutAbove": "y"})); db.commit()
+    assert client.put("/admin/approvals/settings", headers=admin, json={"enabled": True, "payoutAbove": 0}).status_code == 200
+    with SessionLocal() as db: v = db.get(M.KV, ("money", "makerchecker")).value; assert v["enabled"] is True and v["payoutAbove"] == 0
+    assert client.put("/admin/approvals/settings", headers=admin, json={"enabled": False}).status_code == 202

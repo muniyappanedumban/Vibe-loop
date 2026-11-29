@@ -98,17 +98,21 @@ def chat_notice(db: Session, user_id: str, kind: str, title: str, body: str = ""
     db.add(M.Notice(user_id=user_id, kind=kind, title=title[:200], body=body[:500], route=route, params=params, module="chat"))
 
 def stopped(v) -> bool:
-    """The value of an emergency stop. No row, or {"on": false}: running. Anything nobody can read: stopped, that is what it is there for."""
-    return v is not None and not (isinstance(v, dict) and v.get("on") is False)
+    """The value of an emergency stop that has a row. {"on": false}: running. Anything else, also what nobody can read: stopped, that is what it is there for."""
+    return not (isinstance(v, dict) and v.get("on") is False)
+
+def stop_row(db: Session, key: str) -> bool:
+    """Read from the database, not from this session. The ROW is asked for: a stored null is a row nobody can read, not "no row"."""
+    r = db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == "kill", M.KV.key == key)).first()
+    return r is not None and stopped(r[1])
 
 PAYOUTS_STOPPED = "Payouts are stopped by the platform (kill switch). Nothing was sent or approved. What a provider already has is not affected."
 def payouts_stopped(db: Session):
     """Call it once the payout's row is locked. Read from the database, not from this session: the switch may have been thrown while we waited."""
     from .pay_orders import PayError
-    v = db.scalar(select(M.KV.value).where(M.KV.ns == "kill", M.KV.key == "payouts"))
-    if stopped(v): raise PayError(503, PAYOUTS_STOPPED, "payouts_stopped")
+    if stop_row(db, "payouts"): raise PayError(503, PAYOUTS_STOPPED, "payouts_stopped")
 
 def kill_on(db: Session, key: str) -> bool:
-    return stopped(db.scalar(select(M.KV.value).where(M.KV.ns == "kill", M.KV.key == key)))
+    return stop_row(db, key)
 
 LENS_KEYS = set("none,warm,cool,noir,neon,vintage,festival,city,mood,sparkle,chai,mint,dusk,blush,arctic,matcha,velvet,sunburst,citrus,ocean,lilac,ember,slate,peach,volt,cocoa,aurora,rosegold,midnight,polaroid,film,cinema,grid,vignette,glitch,heartframe,cinematic,portrait,natural,hushglow,lightleak,diwali,holi,pongal,onam,ugadi,eid".split(","))

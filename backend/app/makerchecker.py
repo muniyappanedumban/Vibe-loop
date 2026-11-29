@@ -49,7 +49,8 @@ def settings(db: Session) -> dict:
     s = {**DEFAULTS, **v}
     for k, d in DEFAULTS.items():
         if isinstance(d, bool): s[k] = s[k] is not False
-        elif type(s[k]) is not int or s[k] < 0: s[k] = d if k == "expiryHours" else 0
+        elif k == "expiryHours": s[k] = s[k] if type(s[k]) is int and 1 <= s[k] <= 720 else d   # 0 would end every request at once
+        elif type(s[k]) is not int or s[k] < 0: s[k] = 0
     return s
 
 def needed(db: Session, action: str, amount: int = 0) -> bool:
