@@ -32,6 +32,7 @@ export function GroupCall({ navigation, route }: any) {
   const [people, setPeople] = useState<P[]>([]); const [tick, setTick] = useState(0); const [err, setErr] = useState<string | null>(null);
   const [muted, setMuted] = useState(false); const [hand, setHand] = useState(false); const [chatOpen, setChatOpen] = useState(false); const [lines, setLines] = useState<{ who: string; text: string }[]>([]); const [say, setSay] = useState(''); const [camOff, setCamOff] = useState(false); const [secs, setSecs] = useState(0);
   const callId = useRef<string | null>(prm.callId ?? null); const local = useRef<any>(null); const ice = useRef<any[]>([]);
+  const gone = useRef(false);   // the screen was left: a microphone or a room that opens only now is closed at once
   const peers = useRef<Map<string, Peer>>(new Map()); const phaseRef = useRef(phase); phaseRef.current = phase;
   const redraw = () => setTick(x => x + 1);
   // #298 group-call rooms (features.groupCallRooms): lobby, host controls. Server enforces; the app reflects it.
@@ -47,8 +48,9 @@ export function GroupCall({ navigation, route }: any) {
     try {
       sfu.current = await joinSfu(callId.current, media, setSfuPeers, () => {
         sfu.current = null; setSfuPeers([]);
-        if (phaseRef.current === 'in') setTimeout(goSfu, 1000);   // a permission change re-joins with the new token
+        if (phaseRef.current === 'in' && !gone.current) setTimeout(goSfu, 1000);   // a permission change re-joins with the new token
       });
+      if (gone.current) { const h = sfu.current; sfu.current = null; h?.leave().catch(() => {}); return; }
       setMuted(false); setCamOff(media !== 'video');
     } catch (e: any) { setErr(e?.message ?? "Couldn't join the bigger call"); }
   };
@@ -59,6 +61,7 @@ export function GroupCall({ navigation, route }: any) {
     if (local.current) return local.current;
     if (!RTC?.RTCPeerConnection) throw new Error('Group calls need the VibeLoop app build with WebRTC');
     const s = await RTC.mediaDevices.getUserMedia({ audio: true, video: media === 'video' ? { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 15 } } : false });
+    if (gone.current) { s.getTracks().forEach((t: any) => t.stop()); throw new Error('Call ended'); }
     local.current = s; redraw(); return s;
   };
   const peerFor = (id: string): Peer => {
@@ -130,7 +133,7 @@ export function GroupCall({ navigation, route }: any) {
       onEvent('error', ev => { if (String(ev.ref ?? '').startsWith('call.group.')) { setErr(ev.code === 'call_full' ? 'This call is full' : ev.code === 'removed' ? 'The host removed you from this call' : ev.message); if (['call.group.start', 'call.group.join'].includes(ev.ref)) cleanup(); } }),
     ];
     if (!prm.ring) go();
-    return () => { offs.forEach(f => f()); sfu.current?.leave().catch(() => {}); sfu.current = null; if (phaseRef.current !== 'ended' && callId.current) rtSend({ type: 'call.group.leave', callId: callId.current }); cleanup(); };
+    return () => { gone.current = true; offs.forEach(f => f()); sfu.current?.leave().catch(() => {}); sfu.current = null; if (phaseRef.current !== 'ended' && callId.current) rtSend({ type: 'call.group.leave', callId: callId.current }); cleanup(); };
   }, []);
   useEffect(() => { if (phase === 'in') loadRoom(); }, [phase, people.length]);
   useEffect(() => { if (phase !== 'in') return; const t = setInterval(() => setSecs(x => x + 1), 1000); return () => clearInterval(t); }, [phase]);

@@ -42,6 +42,7 @@ export function CallScreen({ navigation, route }: any) {
   const [speaker, setSpeaker] = useState(media === 'video'); const [peerSt, setPeerSt] = useState<PeerState>({});
   const [local, setLocal] = useState<any>(null); const [remote, setRemote] = useState<any>(null);
   const pc = useRef<any>(null); const callId = useRef<string>(incoming?.callId ?? newId()); const pendingIce = useRef<any[]>([]); const stream = useRef<any>(null);
+  const gone = useRef(false);   // the screen was left: a microphone that starts only now is stopped at once
   const restarting = useRef(false); const dropTimer = useRef<any>(null); const giveUp = useRef<any>(null);
   const clearTimers = () => { clearTimeout(dropTimer.current); clearTimeout(giveUp.current); dropTimer.current = giveUp.current = null; };
   const cleanup = () => { clearTimers(); try { stream.current?.getTracks().forEach((t: any) => t.stop()); } catch {} try { pc.current?.close(); } catch {} pc.current = null; };
@@ -65,10 +66,11 @@ export function CallScreen({ navigation, route }: any) {
   const setup = async () => {
     if (!RTC?.RTCPeerConnection) throw new Error('Calls need the VibeLoop app build with WebRTC');
     const ice = await call<any>('GET', '/rtc/ice');
+    if (gone.current) throw new Error('Call ended');
     const p = new RTC.RTCPeerConnection({ iceServers: ice.iceServers }); pc.current = p;
     const saver = useHushPrefs.getState().prefs.callDataSaver;  // Hush: Call data saver → 320x240@15fps video, capped bitrates
     const video = media === 'video' ? (saver ? { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 15 } } : { facingMode: 'user' }) : false;
-    const s = await RTC.mediaDevices.getUserMedia({ audio: true, video }); stream.current = s; setLocal(s);
+    const s = await RTC.mediaDevices.getUserMedia({ audio: true, video }); if (gone.current) { s.getTracks().forEach((t: any) => t.stop()); p.close(); throw new Error('Call ended'); } stream.current = s; setLocal(s);
     s.getTracks().forEach((t: any) => { const sender = p.addTrack(t, s); if (saver) capBitrate(sender, t.kind === 'video' ? 150_000 : 24_000); });
     if (v2Ref.current) routeAudio(media === 'video');
     p.onicecandidate = (e: any) => e.candidate && rtSend({ type: 'call.ice', callId: callId.current, candidate: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate });
@@ -108,7 +110,7 @@ export function CallScreen({ navigation, route }: any) {
       onEvent('error', ev => { if (String(ev.ref ?? '').startsWith('call.') && ev.ref !== 'call.state') setErr(ev.code === 'call_not_allowed' ? 'You can call friends (or people who allow messages from everyone)' : ev.message); }),
     ];
     if (!incoming && String(route?.params?.autostart) !== 'false') start();
-    return () => { offs.forEach(f => f()); cleanup(); if (v2Ref.current) routeAudio(true); };
+    return () => { gone.current = true; offs.forEach(f => f()); if (['calling', 'ringing', 'connected', 'reconnecting'].includes(stateRef.current)) rtSend({ type: 'call.end', callId: callId.current }); cleanup(); if (v2Ref.current) routeAudio(true); };
   }, []);
   // Signalling came back after a drop → renegotiate right away instead of waiting for the ICE timers.
   useEffect(() => { if (rt === 'live' && stateRef.current === 'reconnecting') restart(); }, [rt]);
