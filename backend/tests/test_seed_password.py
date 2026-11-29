@@ -7,32 +7,42 @@ from app.security import verify_password
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
-LOCAL = "postgresql+psycopg://u:p@127.0.0.1:55493/test_x"
-U = "postgresql+psycopg://u:p@"
-BAD_URLS = [None, "", "  ", "not a url", "postgresql:///test_x", U + "db:5432/test_x", U + "10.0.0.5:5432/test_x", U + "localhost.example.com:5432/test_x", U + "127.0.0.1/test_x",
-            # read differently by different parsers, or able to move the connection
-            U + "127.0.0.1:55442/test@remote.example:5432", U + "127.0.0.1:55442/test@remote.example:5432/x", "postgresql+psycopg://u@127.0.0.1:1/@remote.example:5432/test",
-            U + "127.0.0.1:1,remote.example:2/test", U + "127.0.0.1:55442/host=remote.example dbname=test", U + "127.0.0.1:55442/host%3Dremote.example", U + "127.0.0.1:55442/test%40remote.example",
-            U + "127.0.0.1:55442\\@remote.example/test", U + "127.0.0.1:55442#@remote.example:5432/test", U + "127.0.0.1:55442/", U + "127.0.0.1:55442/a/b", U + "0.0.0.0:55442/test_x", "postgresql+psycopg://u:p%00@127.0.0.1:55442/test_x", "postgresql+psycopg://u%00:p@127.0.0.1:55442/test_x", "postgresql+psycopg://u:p%0A@127.0.0.1:55442/test_x", LOCAL + "?application_name=%00", U + "[::2]:55442/test_x",
-            "postgresql+psycopg2://u:p@127.0.0.1:55442/test_x", "sqlite:///x.db", "mysql://u:p@127.0.0.1:55442/test_x"]
-BAD_URLS += [LOCAL + "?" + q for q in ("host=10.0.0.5", "HOST=10.0.0.5", "hostaddr=10.0.0.5", "service=prod", "port=1", "dbname=x", "options=-c%20x", "passfile=/x", "sslmode=disable&sslmode=require", "", "x", "sslmode", "sslmode=")]
-BAD_DB = [{"DATABASE_URL": x} if x is not None else {} for x in BAD_URLS] + [{"DATABASE_URL": LOCAL, k: "x"} for k in ("PGHOSTADDR", "PGSERVICE", "PGSERVICEFILE", "PGSYSCONFDIR", "PGOPTIONS")]
-@pytest.mark.parametrize("env", BAD_DB)
-def test_reset_refuses_anything_not_clearly_on_this_machine(env):
-    with pytest.raises(RuntimeError, match="drop every table") as e: SP.check(SP.generate(), True, {"ENV": "dev", **env})
-    assert "u:p@" not in str(e.value)
-    SP.check(SP.generate(), False, {"ENV": "dev", **env})      # seeding without a reset is not affected
-@pytest.mark.parametrize("host", ["localhost", "127.0.0.1", "[::1]"])
-def test_reset_is_allowed_on_this_machine(host): SP.check(SP.generate(), True, {"ENV": "dev", "DATABASE_URL": f"postgresql+psycopg://u:p@{host}:55493/test_x"})
-def test_the_engine_itself_must_be_the_checked_address():
+def reset(env, engine=None):
     from sqlalchemy.engine import make_url
-    env = {"ENV": "dev", "DATABASE_URL": LOCAL}; SP.check(SP.generate(), True, env, make_url(LOCAL))
-    for other in (LOCAL.replace("127.0.0.1", "10.0.0.5"), LOCAL.replace("55493", "5432"), LOCAL + "y", LOCAL + "?host=10.0.0.5", LOCAL.replace("u:p", "u:q")):
-        with pytest.raises(RuntimeError, match="open connection"): SP.check(SP.generate(), True, env, make_url(other))
-def test_what_comes_back_is_rebuilt_from_the_checked_parts():
-    from app.db_address import local
-    u, why = local(LOCAL + "?sslmode=disable", {}); assert why is None and (u.host, u.port, u.database, dict(u.query)) == ("127.0.0.1", 55493, "test_x", {"sslmode": "disable"})
-    kw = u.get_dialect()().create_connect_args(u)[1]; assert kw["host"] == "127.0.0.1" and kw["port"] == 55493 and kw["dbname"] == "test_x"
+    SP.check(SP.generate(), True, {"ENV": "dev", **env}, make_url(engine or env["DATABASE_URL"]))
+def U(port=55493, db="test_x"): return f"postgresql+psycopg://u:p@127.0.0.1:{port}/{db}"
+@pytest.mark.parametrize("env", [{}, {"DATABASE_URL": "postgresql+psycopg://u:p@db:5432/test_x"}, {"DATABASE_URL": U() + "?port=5432"}, {"DATABASE_URL": "sqlite:///x"}, {"DATABASE_URL": U(), "PGHOST": "x"}])
+def test_reset_uses_the_shared_address_check(env):      # all its cases: test_db_address
+    with pytest.raises(RuntimeError, match="drop every table") as e: reset(env, U())
+    assert "u:p" not in str(e.value)
+@pytest.mark.parametrize("other", [U(5432), U(db="test_y"), U().replace("127.0.0.1", "10.0.0.5")])
+def test_reset_refuses_when_the_engine_is_something_else(other):
+    with pytest.raises(RuntimeError, match="open connection"): reset({"DATABASE_URL": U()}, other)
+def test_reset_refuses_without_an_engine():
+    with pytest.raises(RuntimeError): SP.check(SP.generate(), True, {"ENV": "dev", "DATABASE_URL": U()})
+@pytest.mark.parametrize("db,ok,allowed", [("vibeloop", "vibeloop", False), ("nexa", "nexa", False), ("contest", "contest", False), ("vibeloop_test", None, False), ("vibeloop_test", "1", False), ("vibeloop_test", "VIBELOOP_TEST", False),
+                                           ("vibeloop_test", "vibeloop_test ", False), ("vibeloop_test", "vibeloop_test", True), ("vibeloop_e2e", "vibeloop_e2e", True), ("dev-mine", "dev-mine", True)])
+def test_port_5432_needs_the_exact_name_and_a_test_word(db, ok, allowed):
+    env = {"DATABASE_URL": U(5432, db), **({"VIBELOOP_RESET_OK": ok} if ok else {})}
+    if allowed: return reset(env)
+    with pytest.raises(RuntimeError, match="5432"): reset(env)
+def test_another_port_needs_neither(): reset({"DATABASE_URL": U(55493, "vibeloop")})
+@pytest.mark.parametrize("env,refused", [({}, False), ({"ENV": "dev"}, False), ({"ENV": "dev", "PUBLIC_API_URL": "http://localhost:8787"}, False), ({"ENV": "staging"}, True), ({"ENV": "Production"}, True),
+                                         ({"ENV": "prod"}, True), ({"ENV": "dev", "PUBLIC_API_URL": "https://api.example.com"}, True)])
+def test_demo_accounts_are_not_added_on_a_server(env, refused):
+    assert bool(SP.seed_problem(env)) is refused and SP.seed_problem({**env, "SEED_DEMO_ON_SERVER": "yes"}) is None and bool(SP.seed_problem({**env, "SEED_DEMO_ON_SERVER": "1"})) is refused
+def test_an_empty_server_database_gets_nothing_not_even_tables(monkeypatch):
+    import sqlalchemy as sa
+    made = []; monkeypatch.setattr(sa.MetaData, "create_all", lambda *a, **k: made.append(1)); monkeypatch.setenv("ENV", "staging")
+    class C:
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+    class E:
+        url = None
+        def connect(self): return C()
+    monkeypatch.setattr(seed, "engine", E()); monkeypatch.setattr(sa, "inspect", lambda c: type("I", (), {"has_table": lambda s, t: False})())
+    with pytest.raises(RuntimeError, match="demo accounts"): seed.run()
+    assert not made
 def test_reset_refuses_before_touching_a_table(monkeypatch):
     import sqlalchemy as sa
     touched = []; monkeypatch.setattr(sa.MetaData, "drop_all", lambda *a, **k: touched.append(1)); monkeypatch.delenv("DATABASE_URL")
@@ -45,13 +55,13 @@ def test_retired_is_refused(monkeypatch):
     import hashlib; pw = "pretend-retired-password"; assert SP.problem(pw) is None
     monkeypatch.setitem(SP.RETIRED, hashlib.sha256(pw.encode()).hexdigest(), len(pw)); assert "published" in SP.problem(pw)
 def test_generated_ones_are_strong_and_different(): a, b = SP.generate(), SP.generate(); assert a != b and SP.problem(a) is None
-@pytest.mark.parametrize("env", [{"ENV": "prod"}, {"ENV": "dev", "PUBLIC_API_URL": "https://api.example.com"}])
+@pytest.mark.parametrize("env", [{"ENV": "prod"}, {"ENV": "staging"}, {"ENV": "Production"}, {"ENV": "dev", "PUBLIC_API_URL": "https://api.example.com"}])
 def test_a_server_never_drops_tables(env):
     with pytest.raises(RuntimeError, match="drop every table"): SP.check(SP.generate(), True, env)
 def test_prod_needs_a_password():
     with pytest.raises(RuntimeError, match="without SEED_PASSWORD"): SP.check("", False, {"ENV": "prod"})
     with pytest.raises(RuntimeError): SP.check("short", False, {"ENV": "dev"})
-    SP.check("", False, {"ENV": "dev"}); SP.check(SP.generate(), True, {"ENV": "dev", "PUBLIC_API_URL": "http://localhost:8000", "DATABASE_URL": LOCAL})
+    SP.check("", False, {"ENV": "dev"}); SP.check(SP.generate(), True, {"ENV": "dev", "PUBLIC_API_URL": "http://localhost:8000", "DATABASE_URL": U()}, __import__("sqlalchemy").engine.make_url(U()))
 
 def test_without_a_password_every_account_differs_and_nothing_is_printed(client, monkeypatch, capsys):
     made = []; real = SP.generate; monkeypatch.setattr(SP, "generate", lambda: made.append(real()) or made[-1]); monkeypatch.setattr(seed, "DEMO_PASSWORD", "")

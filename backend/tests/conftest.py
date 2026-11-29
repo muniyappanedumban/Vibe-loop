@@ -12,6 +12,9 @@ if os.environ.get("PYTEST_XDIST_WORKER"):
         if not _c.execute("select 1 from pg_database where datname = %s", (_name,)).fetchone():
             _c.execute(f'create database "{_name}"')
     os.environ["DATABASE_URL"] = _u.set(database=_name).render_as_string(hide_password=False)
+if os.environ.get("VIBELOOP_TEST_DB_OK") == "1":   # CI's own throwaway Postgres service on 5432 (set only there; tests/db_guard.py): seed.run(reset=True) needs the name too
+    from sqlalchemy.engine import make_url as _mu
+    os.environ["VIBELOOP_RESET_OK"] = _mu(os.environ["DATABASE_URL"]).database
 import pytest
 from fastapi.testclient import TestClient
 from app import seed
