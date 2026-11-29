@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseIncoming, holder } from '../src/lib/incoming.ts';
+import { parseIncoming } from '../src/lib/incoming.ts';
 const none = (u: any) => assert.equal(parseIncoming(u), null, String(u));
 
 test('screens that act, take money or load a url never open from outside', () => {
@@ -18,12 +18,6 @@ test('QR invites open the preview; malformed ones are ignored, not resolved', ()
 test('only https and vibeloop links go to the server; the rest is ignored', () => {
   for (const u of ['https://site.example/p/1', 'vibeloop://p/1', 'vibeloop://@riya']) assert.deepEqual(parseIncoming(u), { kind: 'resolve', url: u });
   for (const u of [null, undefined, '', 'http://site.example/p/1', 'javascript:alert(1)', 'file:///etc/hosts', 'intent://x', ' https://a', 'https://a/' + 'x'.repeat(600)]) none(u);
-});
-test('a held link opens once and expires', () => {
-  let t = 0; const h = holder(() => t, 1000); const p = parseIncoming('vibeloop://open/PaymentResult?orderId=o1');
-  h.put(p); assert.deepEqual(h.take(), p); assert.equal(h.take(), null);
-  h.put(p); t = 1000; assert.equal(h.take(), null);
-  h.put(p); h.put(parseIncoming('vibeloop://p/2')); assert.deepEqual(h.take(), { kind: 'resolve', url: 'vibeloop://p/2' });
 });
 test('a fragment does not lose a payment return', () => {
   assert.deepEqual(parseIncoming('vibeloop://open/PaymentResult?orderId=o1#_=_'), { kind: 'open', target: { route: 'PaymentResult', params: { orderId: 'o1' } } });

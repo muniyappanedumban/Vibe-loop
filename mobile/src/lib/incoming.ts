@@ -21,9 +21,3 @@ export function parseIncoming(raw: string | null | undefined): Parsed {
   const web = /^https:\/\/[^\s?]+/i.exec(url); if (web) return { kind: 'resolve', url: web[0] };
   const app = /^vibeloop:\/\/(?:p\/|@)[A-Za-z0-9._-]{1,64}\/?(?=$|\?)/i.exec(url); return app ? { kind: 'resolve', url: app[0] } : null;
 }
-
-/** One link waits for sign-in (a payment return on a signed-out cold start). It opens once, and not after ten minutes. */
-export function holder(now: () => number = Date.now, ttl = 600_000) {
-  let held: { p: Parsed; at: number } | null = null;
-  return { put(p: Parsed) { held = p ? { p, at: now() } : null; }, take(): Parsed { const h = held; held = null; return h && now() - h.at < ttl ? h.p : null; } };
-}

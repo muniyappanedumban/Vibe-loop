@@ -2,9 +2,10 @@
 // Older servers without `links`: fall back to this API's own public site (<apiUrl>/_site), which serves /p/<id> and /@<handle>.
 import { Platform } from 'react-native';
 import { useConfig } from './config';
-import { quiet, useRoute } from './guard';
+import { inCall, useRoute } from './guard';
+import { linkHold } from './linkHold';
 import { call, online, useSession } from './api';
-import { parseIncoming, holder, type Parsed } from './incoming';
+import { parseIncoming, type Parsed } from './incoming';
 
 export function siteBase(): string {
   const s = (useConfig.getState().cfg as any).links?.site as string | undefined;
@@ -16,27 +17,27 @@ export const profileLink = (handle: string) => `${siteBase()}/@${encodeURICompon
 /** Incoming links (§18): https://<site>/p/<id>, /@<handle> and vibeloop://p/<id> are resolved by the SERVER (it alone knows
  *  which hosts are ours and what is public), then opened in-app. vibeloop://open/… and QR links must pass the allow-list in
  *  incoming.ts. Anything else is ignored (never opened in a browser from here, so no open-redirect). Signed out or busy (quiet()): it waits. */
-const held = holder(); let unsub: (() => void) | null = null;
 type Nav = (route: string, params?: any) => void;
-/** Not now: signed out, or on a call, checkout, sign-in or security screen that a link must not cover. */
-const PAYING = new Set(['Stash', 'ProductView', 'Backstage', 'Subscriptions', 'BusinessBilling']);   // coming back from paying on these must show the status
-const wait = (p: Parsed) => !online() || (quiet() && !(p?.kind === 'open' && p.target.route === 'PaymentResult' && PAYING.has(useRoute.getState().name ?? '')));
+const TTL = 600_000; let go: Nav = () => {}; let stopWatch: (() => void) | null = null;
+const hold = linkHold({ now: Date.now, ttl: TTL, state: () => ({ online: online(), route: useRoute.getState().name, call: inCall() }), open: p => { open(p, go); } });
+/** While a link waits: look again after sign-in or a screen change (once the new screen is up), and every few seconds for a call that ended. */
+function watch() {
+  if (stopWatch) return; const later = new Set<any>();
+  const look = () => { if (!hold.check()) stopWatch?.(); };
+  const soon = () => { const t = setTimeout(() => { later.delete(t); look(); }, 600); later.add(t); };
+  const subs = [useSession.subscribe(soon), useRoute.subscribe(soon)]; const tick = setInterval(look, 3000);
+  stopWatch = () => { subs.forEach(f => f()); clearInterval(tick); later.forEach(clearTimeout); stopWatch = null; };
+}
 export async function openIncoming(url: string | null | undefined, nav: Nav): Promise<boolean> {
   if (Platform.OS === 'web') return false;   // on web the "initial URL" is this page's own address; App reads it itself
   const p = parseIncoming(url); if (!p) return false;
-  if (!wait(p)) return open(p, nav);
-  held.put(p); unsub?.();
-  const check = () => { if (wait(p)) return; unsub?.(); const w = held.take(); if (w) open(w, nav); };
-  const subs = [useSession.subscribe(() => { setTimeout(check, 600); }), useRoute.subscribe(() => { setTimeout(check, 600); })];   // after the new screen is up
-  const t = setInterval(check, 3000); const stop = setTimeout(() => unsub?.(), 600_000);   // a call can end without a route change
-  unsub = () => { subs.forEach(f => f()); clearInterval(t); clearTimeout(stop); unsub = null; };
-  return false;
+  go = nav; const r = hold.offer(p); if (r === 'held') watch(); return r === 'opened';
 }
 async function open(p: NonNullable<Parsed>, nav: Nav): Promise<boolean> {
   if (p.kind === 'open') { nav(p.target.route, p.target.params); return true; }
   try {
     const r = await call<any>('GET', `/links/resolve?url=${encodeURIComponent(p.url)}`);
-    if (r?.route === 'PostDetail' || r?.route === 'CreatorProfile') { nav(r.route, r.params); return true; }  // only these two, whatever the server says
+    if (r?.route === 'PostDetail' || r?.route === 'CreatorProfile') { if (hold.offer({ kind: 'open', target: { route: r.route, params: r.params } }) === 'held') watch(); return true; }  // a call may have started while the server answered; only these two, whatever the server says
   } catch {}
   return false;
 }

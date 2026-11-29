@@ -26,3 +26,5 @@ export function webParams(target: string, get: (k: string) => string | null): Re
   if (may) for (const k of Object.keys(may)) { const v = get(k); if (v && may[k].test(v)) out[k] = v; }
   return out;
 }
+/** First screen. Signed out, everything except SignIn goes to onboarding: demo data is only for people who chose "peek" (mode demo). */
+export const startScreen = (target: string | null, mode: string, root: string): string => (target === 'SignIn' || target === 'Onboarding' ? target : mode === 'none' ? 'Onboarding' : root);

@@ -5,7 +5,7 @@ import { useBackNav } from './src/lib/backNav';
 import { reduceMotion } from './src/lib/motion';
 import { Platform, View, AppState, Text, Pressable, Linking } from 'react-native';
 import { openIncoming } from './src/lib/links';
-import { allowedWebTarget, webParams } from './src/lib/webTarget';
+import { allowedWebTarget, webParams, startScreen } from './src/lib/webTarget';
 import { StatusBar } from 'expo-status-bar';
 import { isDark } from './src/theme/appearance';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -186,13 +186,13 @@ export default function App() {
   const q = qs(); const target = allowedWebTarget(q?.get('s'));   // anyone can send a web link: only listed screens, with checked params
   const chatRoot = module === 'chat' && modules.chat !== false && mode === 'online';
   const root = chatRoot ? 'ChatMain' : 'Main';
-  const initial = target === 'Onboarding' || target === 'SignIn' ? target : !target && mode === 'none' ? 'Onboarding' : root;
+  const initial = startScreen(target, mode, root);
   const onReady = () => {
     // §18 deep links: a link that opened the app, and links tapped while it runs, go through the server's resolver.
     const go = (route: string, params?: any) => { try { (navRef as any).navigate(route, params); } catch {} };
     Linking.getInitialURL().then(u => openIncoming(u, go)).catch(() => {});
     linkSub.current?.remove(); linkSub.current = Linking.addEventListener('url', e => { openIncoming(e.url, go); });
-    if (!target || target === 'Onboarding' || target === 'SignIn') return;
+    if (!target || initial === 'Onboarding' || initial === 'SignIn') return;
     if (Object.keys(SOCIAL_TABS).includes(target)) navRef.navigate('Main', { screen: target });
     else if (Object.keys(CHAT_TABS).includes(target)) navRef.navigate('ChatMain', { screen: target });
     else { const params = webParams(target, k => q?.get(k) ?? null); if (params && Object.keys(STACK).includes(target)) navRef.navigate(target, params); }
