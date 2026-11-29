@@ -1,0 +1,73 @@
+// EM-05 server-driven menus (vibeloop3 #354, config key `menus`): the floating action button and the quick-action menu.
+// Items open app screens (unknown names fall back safely via RouteGuard) or https links on the admin's allowed domains.
+// Absent config → nothing rendered, so today's app is unchanged until an admin turns these on.
+import React, { useState } from 'react';
+import { View, Text, Pressable, Modal, Linking } from 'react-native';
+import { C, S, T } from '../theme/tokens';
+import { Icon } from './Icon';
+import { useConfig } from '../lib/config';
+import { useRoute as useAppRoute, SENSITIVE } from '../lib/guard';
+
+type Item = { key: string; label: string; icon?: string; route?: string; url?: string; enabled?: boolean; order?: number; module?: string };
+const label = (strings: Record<string, string> | undefined, list: string, it: Item) => strings?.[`menu.${list}.${it.key}`] ?? it.label;
+
+export function safeUrl(url: string, allowed: string[] | undefined): boolean {
+  try { const u = new URL(url); return u.protocol === 'https:' && !!allowed?.some(d => u.hostname === d || u.hostname.endsWith('.' + d)); } catch { return false; }
+}
+
+export function MenuHost({ navigate }: { navigate: (route: string) => void }) {
+  const menus = useConfig(s => (s.cfg as any).menus) as { floating?: { enabled?: boolean; label?: string; icon?: string; route?: string }; quick?: Item[]; allowedDomains?: string[] } | undefined;
+  const strings = useConfig(s => (s.cfg as any).languages?.strings) as Record<string, string> | undefined;
+  const route = useAppRoute(s => s.name); const module = useAppRoute(s => s.module);
+  const [open, setOpen] = useState(false);
+  const f = menus?.floating; const quick = (menus?.quick ?? []).filter(i => i.enabled !== false && (!i.module || i.module === (module === 'chat' ? 'hush' : 'glow'))).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  if (!f?.enabled || (route && SENSITIVE.has(route))) return null;  // never over calls, sign-in, payments, security
+  const go = (it: Item) => { setOpen(false); if (it.url) { if (safeUrl(it.url, menus?.allowedDomains)) Linking.openURL(it.url).catch(() => {}); } else if (it.route) navigate(it.route); };
+  return (
+    <>
+      <Pressable onPress={() => (quick.length ? setOpen(true) : f.route && navigate(f.route))} accessibilityRole="button" accessibilityLabel={f.label ?? 'Quick actions'}
+        style={{ position: 'absolute', right: 18, bottom: 100, width: 56, height: 56, borderRadius: 28, backgroundColor: C.violet, alignItems: 'center', justifyContent: 'center', elevation: 6 }}>
+        <Icon name={(f.icon as any) ?? 'plus'} size={24} color="#fff" />
+      </Pressable>
+      <Modal transparent visible={open} animationType="fade" onRequestClose={() => setOpen(false)}>
+        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.35)', justifyContent: 'flex-end' }} onPress={() => setOpen(false)}>
+          <View style={{ backgroundColor: C.surface, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: S.lg }}>
+            <Text style={[T.h3, { marginBottom: 8 }]}>{f.label ?? 'Quick actions'}</Text>
+            {quick.map(it => <Pressable key={it.key} onPress={() => go(it)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
+              <Icon name={(it.icon as any) ?? 'spark'} size={20} color={C.violet} /><Text style={T.body}>{label(strings, 'quick', it)}</Text></Pressable>)}
+          </View>
+        </Pressable>
+      </Modal>
+    </>
+  );
+}
+
+// EM-05-003/004: the top bar items (menus.top) and an optional side drawer (menus.drawer) on Glow home.
+// Without config the bar shows today's Search + Pings exactly; the drawer button only appears when the drawer has items.
+type Nav = { navigate: (r: string, p?: any) => void };
+const pick = (items: Item[] | undefined, module: string | null) =>
+  (items ?? []).filter(i => i.enabled !== false && (!i.module || i.module === 'both' || i.module === (module === 'chat' ? 'chat' : 'social') || i.module === (module === 'chat' ? 'hush' : 'glow')))
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+const DEFAULT_TOP: Item[] = [{ key: 'search', label: 'Search', icon: 'search', route: 'Search' }, { key: 'notifications', label: 'Pings', icon: 'bell', route: 'Notifications' }];
+
+export function TopMenu({ navigation, unread, IconBtn }: { navigation: Nav; unread?: number; IconBtn: React.ComponentType<any> }) {
+  const menus = useConfig(s => (s.cfg as any).menus) as { top?: Item[]; drawer?: Item[]; allowedDomains?: string[] } | undefined;
+  const strings = useConfig(s => (s.cfg as any).languages?.strings) as Record<string, string> | undefined;
+  const module = useAppRoute(s => s.module); const [drawer, setDrawer] = useState(false);
+  const top = menus?.top ? pick(menus.top, module).slice(0, 4) : DEFAULT_TOP;   // at most 4 so the bar never overflows
+  const side = pick(menus?.drawer, module);
+  const go = (it: Item) => { setDrawer(false); if (it.url) { if (safeUrl(it.url, menus?.allowedDomains)) Linking.openURL(it.url).catch(() => {}); } else if (it.route) navigation.navigate(it.route); };
+  return (<>
+    {top.map(it => <IconBtn key={it.key} name={(it.icon as any) ?? 'spark'} label={label(strings, 'top', it)} size={40} badge={it.route === 'Notifications' ? unread || undefined : undefined} onPress={() => go(it)} />)}
+    {side.length ? <IconBtn name="more" label="Menu" size={40} onPress={() => setDrawer(true)} /> : null}
+    <Modal transparent visible={drawer} animationType="fade" onRequestClose={() => setDrawer(false)}>
+      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.35)', flexDirection: 'row', justifyContent: 'flex-end' }} onPress={() => setDrawer(false)} accessibilityLabel="Close menu">
+        <Pressable style={{ width: '78%', maxWidth: 340, backgroundColor: C.surface, paddingTop: 56, paddingHorizontal: S.lg }} onPress={() => {}} accessibilityViewIsModal>
+          <Text style={[T.h3, { marginBottom: 8 }]} accessibilityRole="header">Menu</Text>
+          {side.map(it => <Pressable key={it.key} onPress={() => go(it)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
+            <Icon name={(it.icon as any) ?? 'spark'} size={20} color={C.violet} /><Text style={T.body}>{label(strings, 'drawer', it)}</Text></Pressable>)}
+        </Pressable>
+      </Pressable>
+    </Modal>
+  </>);
+}

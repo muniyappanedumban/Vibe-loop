@@ -226,9 +226,9 @@ def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = N
                                 or_(M.ChatMsg.send_at == None, M.ChatMsg.send_at <= now, M.ChatMsg.sender == u.id))  # noqa: E711
     if before is not None:
         q = q.where(or_(M.ChatMsg.at < before, and_(M.ChatMsg.at == before, M.ChatMsg.id < beforeId))) if beforeId else q.where(M.ChatMsg.at < before)
+    hidden = list(((c.state or {}).get(u.id) or {}).get("hidden") or [])  # V7: "Delete for me"
+    if hidden: q = q.where(M.ChatMsg.id.notin_(hidden))   # before the limit: a short page must mean "nothing older"
     msgs = list(reversed(db.scalars(q.order_by(M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).limit(limit)).all()))
-    hidden = set(((c.state or {}).get(u.id) or {}).get("hidden") or [])  # V7: "Delete for me"
-    if hidden: msgs = [m for m in msgs if m.id not in hidden]
     from .realtime import feature, publish
     rr = feature(db, u, "readReceipts")
     newly = {}
@@ -292,13 +292,13 @@ def add_message(db: Session, c: M.Conv, u: M.User, kind: str, text: str, **kw) -
             if t != u.id and not my_state(c, t).get("muted"):
                 body = {"viewonce": "View-once message", "snap": "Sent you a snap", "voice": "Voice note"}.get(kind) or ("Sent a file" if kind == "file" and not text else (text or "New message")[:80])
                 if kw.get("enc"): body = "New message"  # E2EE: never put content in notices / pushes
-                chat_notice(db, t, "message", f"New message from {u.name}", body, "ChatThread", {"id": c.id})
+                chat_notice(db, t, "message", f"New message from {u.name}", body, "ChatRoom", {"id": c.id})
     if c.group and not kw.get("send_at") and "@" in (text or "") and not kw.get("enc"):
         import re as _re
         handles = {"@" + h.lower() for h in _re.findall(r"@([a-z0-9._]{3,20})", text.lower())}
         if handles:
             for t in db.scalars(select(M.User).where(M.User.id.in_([i for i in c.members if i != u.id]), M.User.handle.in_(handles))):
-                if not my_state(c, t.id).get("muted"): chat_notice(db, t.id, "mention", f"{u.name} mentioned you in {c.title}", text[:80], "ChatThread", {"id": c.id})
+                if not my_state(c, t.id).get("muted"): chat_notice(db, t.id, "mention", f"{u.name} mentioned you in {c.title}", text[:80], "ChatRoom", {"id": c.id})
     return m
 
 class PollIn(BaseModel): q: str = Field(min_length=1, max_length=200); options: list[str] = Field(min_length=2, max_length=6)
@@ -507,7 +507,7 @@ def screenshot(mid: str, u: M.User = Depends(current_user), db: Session = Depend
     m, c = get_msg(db, mid, u)
     if m.kind not in ("viewonce", "snap"): raise HTTPException(400, "Only snaps and view-once messages")
     if m.sender == u.id: raise HTTPException(400, "You sent this one")
-    chat_notice(db, m.sender, "screenshot", f"{u.name} took a screenshot", "Of your snap" if m.kind == "snap" else "Of your view-once message", "ChatThread", {"id": c.id})
+    chat_notice(db, m.sender, "screenshot", f"{u.name} took a screenshot", "Of your snap" if m.kind == "snap" else "Of your view-once message", "ChatRoom", {"id": c.id})
     db.commit()
     from .realtime import publish
     publish([m.sender], {"type": "message.screenshot", "convId": c.id, "messageId": m.id, "userId": u.id})

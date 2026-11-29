@@ -41,7 +41,8 @@ export function UpdateNote() {
   if (Platform.OS === 'web' || u === undefined) return null;
   const fb = acc?.latestAppVersion && acc.latestAppVersion !== '0.0.0' && versionLt(APP_VERSION, acc.latestAppVersion)
     ? { updateAvailable: true, required: false, latest: acc.latestAppVersion, url: STORE[Platform.OS] ?? STORE.android, message: acc?.updateMessage } : null;
-  const d = u ?? fb;
+  // Our Apps with no VibeLoop release filled in answers latest: null; that must not switch off the access.latestAppVersion note.
+  const d = u?.latest ? u : fb;
   if (!d || !d.updateAvailable || !d.latest || (!d.required && hidden === d.latest)) return null;
   const url = d.url && /^https:\/\//.test(d.url) ? d.url : (STORE[Platform.OS] ?? STORE.android);
   const dismiss = () => { setHidden(d.latest); AsyncStorage.setItem('vibeloop.updateDismissed', d.latest).catch(() => {}); };

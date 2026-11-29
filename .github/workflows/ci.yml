@@ -72,7 +72,7 @@ jobs:
           docker restart "$cid"
           for i in $(seq 1 30); do docker exec "$cid" pg_isready -U vibeloop && break; sleep 1; done
       - name: No placeholders in shipped code (EM-23-021)
-        run: python scripts/check_placeholders.py ..
+        run: python ../scripts/check_placeholders.py ..
       - run: alembic upgrade head
       - run: python -m pytest -q -n 4 --durations=15 --timeout=120   # 4 parallel workers (own DB each); slowest 15; any test stuck >2 min fails
 
@@ -90,7 +90,6 @@ jobs:
   web:
     name: Web build
     runs-on: ubuntu-latest
-    if: ${{ hashFiles('web/package.json') != '' }}
     defaults: { run: { working-directory: web } }
     steps:
       - uses: actions/checkout@v7
@@ -110,6 +109,11 @@ jobs:
         with: { node-version: 24, cache: npm, cache-dependency-path: mobile/package-lock.json }
       - run: npm ci
       - run: npx tsc --noEmit
+      - run: node scripts/e2ee-check.mjs   # EM-24-013: properties of the Hush 1:1 encryption (open/reject/nonce/trusted keys)
+      - name: Unit tests (EM-24-001)
+        run: TZ=America/Los_Angeles npm run test:unit   # a far-off zone proves IST is pinned
+      - name: Hush ads only on allowed screens (owner decision 28 Nov)
+        run: node scripts/check-hush-ad-surfaces.mjs
       - run: node scripts/check-nav.mjs   # EM-24-007: every navigate() target and listed screen is registered
 
   landing:
@@ -127,6 +131,19 @@ jobs:
       - run: npm test
       - run: npm run build          # also prerenders every route in routes.json
       - run: npm run test:server
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      # EM-25-021: fail if any commit adds a credential (default gitleaks rules + reviewed exceptions in .gitleaks.toml).
+      - name: gitleaks (whole history)
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.24.3 git /repo --config /repo/.gitleaks.toml \
+            --log-opts=--all --redact --verbose --no-banner --exit-code 1
 
   e2e:
     name: End-to-end (web build + API)

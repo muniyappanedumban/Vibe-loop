@@ -2,9 +2,10 @@
 //  Record → preview → save as your own sound (POST /sounds) and/or post it as an audio Drop (POST /posts kind "audio").
 //  Library → trending this week (GET /sounds/trending) + most used / search (GET /sounds) → preview → "Use this sound" (picked sound is attached to your next post).
 // Admin switches: features.sounds (library + saving), features.audioPosts (audio Drops), limits.soundMaxSec.
+import { audio } from '../lib/sound';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
-import { useAudioRecorder, RecordingPresets, AudioModule, setAudioModeAsync, useAudioRecorderState } from 'expo-audio';
+import { useAudioRecorder, RecordingPresets, AudioModule, useAudioRecorderState } from 'expo-audio';
 import { C } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
@@ -93,21 +94,22 @@ function Library({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
 
 function Recorder({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
   const rec = useAudioRecorder(RecordingPresets.HIGH_QUALITY); const state = useAudioRecorderState(rec, 250);
+  const held = React.useRef(false); const release = () => { if (held.current) { held.current = false; audio.endRecording(); } }; React.useEffect(() => release, []);
   const maxSec = useLimit('soundMaxSec' as LimitKey, 300);
   const [clip, setClip] = useState<{ uri: string; sec: number } | null>(null);
   const [title, setTitle] = useState(''); const [decl, setDecl] = useState<Decl>(NO_DECL); const [caption, setCaption] = useState(''); const [busy, setBusy] = useState<string | null>(null);
   const start = async () => {
     try {
       const p = await AudioModule.requestRecordingPermissionsAsync(); if (!p.granted) return show('Microphone permission is off', 'err');
-      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true }); await rec.prepareToRecordAsync(); rec.record(); setClip(null);
-    } catch (e: any) { show(e?.message ?? 'Could not start recording', 'err'); }
+      await audio.beginRecording(); held.current = true; await rec.prepareToRecordAsync(); rec.record(); setClip(null);
+    } catch (e: any) { release(); show(e?.message ?? 'Could not start recording', 'err'); }
   };
   const stop = async () => {
-    try { await rec.stop(); await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+    try { await rec.stop(); release();
       const sec = Math.round((state.durationMillis || 0) / 1000);
       if (!rec.uri || sec < 1) return show('Record at least a second', 'err');
       setClip({ uri: rec.uri, sec: Math.min(sec, maxSec) });
-    } catch (e: any) { show(e?.message ?? 'Recording failed', 'err'); }
+    } catch (e: any) { release(); show(e?.message ?? 'Recording failed', 'err'); }
   };
   useEffect(() => { if (state.isRecording && (state.durationMillis || 0) / 1000 >= maxSec) stop(); }, [state.durationMillis]);  // admin limit
   const upload = async () => (await uploadMedia(clip!.uri, 'audio/mp4', `sound-${Date.now()}.m4a`)).url;
@@ -181,7 +183,7 @@ function RightsForm({ d, set }: { d: Decl; set: (d: Decl) => void }) {
       {d.kind === 'licensed' || d.kind === 'permission' ? <Field placeholder="Licence name (e.g. CC BY 4.0, or your licence)" value={d.licenseName} onChangeText={v => set({ ...d, licenseName: v })} maxLength={120} /> : null}
       {d.kind === 'permission' ? <Field placeholder="Where the permission is recorded (link or reference)" value={d.evidenceRef} onChangeText={v => set({ ...d, evidenceRef: v })} maxLength={300} autoCapitalize="none" /> : null}
       <Field placeholder="In a sentence: who made it and how you can use it" value={d.statement} onChangeText={v => set({ ...d, statement: v })} maxLength={2000} multiline />
-      <Pressable onPress={() => set({ ...d, agree: !d.agree })} accessibilityRole="checkbox" accessibilityState={{ checked: d.agree }} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 6 }}>
+      <Pressable onPress={() => set({ ...d, agree: !d.agree })} accessibilityRole="checkbox" accessibilityState={{ checked: d.agree }} aria-checked={d.agree} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 6 }}>
         <View style={{ width: 20, height: 20, borderRadius: 6, borderWidth: 2, borderColor: C.violet, backgroundColor: d.agree ? C.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{d.agree ? <Icon name="check" size={12} color="#fff" /> : null}</View>
         <Text style={{ flex: 1, color: C.inkSoft, fontSize: 12 }}>This is true. Sounds are checked before others can use them; non-commercial or no-derivatives licences (CC BY-NC / BY-ND) aren't accepted.</Text>
       </Pressable>

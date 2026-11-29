@@ -15,6 +15,9 @@ import { useT } from '../lib/config';
 // Hop Back: each module remembers the screen you were on (e.g. an open chat), so one tap brings you right back.
 const lastSpot: Record<'social' | 'chat', { screen: string; params?: any } | undefined> = { social: undefined, chat: undefined };
 const CHAT_STACK = new Set(['ChatRoom', 'ChatMedia', 'NewChat', 'ChatSearch', 'Starred', 'MyCode', 'StatusCompose', 'StatusView', 'CreateTown', 'TownRoom', 'ChangeHandle', 'ChatSecurity', 'BubbleMojiGallery']);
+/** Old notice routes → current screen names (server notices written before the rename keep working). */
+export const ROUTE_ALIAS: Record<string, string> = { ChatThread: 'ChatRoom' };
+const TAB_NAMES = new Set(['Chats', 'Friends', 'Vibes', 'Towns', 'ChatMe', 'Home', 'Explore', 'Create', 'Motion', 'Profile']);
 export function switchModule(nav0: any, m: 'social' | 'chat', then?: { screen: string; params?: any }) {
   try { if (useSession.getState().module !== m) require('../lib/telemetry').trackModuleSwitch(m); } catch {}
   // Always act on the ROOT stack: tab screens hand us their tab navigator, whose reset() can't reach Main/ChatMain.
@@ -23,7 +26,10 @@ export function switchModule(nav0: any, m: 'social' | 'chat', then?: { screen: s
     if (top && !['Main', 'ChatMain'].includes(top.name)) lastSpot[CHAT_STACK.has(top.name) ? 'chat' : from] = { screen: top.name, params: top.params }; } catch {}
   useSession.getState().setModule(m);
   const root = m === 'chat' ? 'ChatMain' : 'Main'; const target = then ?? (require('../lib/config').feature('hopBack') ? lastSpot[m] : undefined);
-  nav.reset({ index: target ? 1 : 0, routes: target ? [{ name: root }, { name: target.screen, params: target.params }] : [{ name: root }] });
+  // notices may name a tab of the module (Friends, Chats…) or an old route alias: tabs open inside the tab navigator, not as a stack screen
+  const scr = target ? (ROUTE_ALIAS[target.screen] ?? target.screen) : null;
+  if (target && scr && TAB_NAMES.has(scr)) return nav.reset({ index: 0, routes: [{ name: root, params: { screen: scr, params: target.params } }] });
+  nav.reset({ index: target ? 1 : 0, routes: target ? [{ name: root }, { name: scr!, params: target.params }] : [{ name: root }] });
 }
 export const hopBackTarget = (m: 'social' | 'chat') => lastSpot[m];
 export function usePulse() {
@@ -43,12 +49,12 @@ export function DSwitch({ dark, active }: { dark?: boolean; active?: 'social' | 
   const Side = ({ m, label, badge }: { m: 'social' | 'chat'; label: string; badge: number }) => {
     const on = module === m;
     return (
-      <Pressable onPress={() => go(m)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={`${m === 'social' ? 'Social' : 'Chat'} module ${label}${badge ? `, ${badge} new` : ''}`} style={{ flex: 1 }}>
+      <Pressable onPress={() => go(m)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={`${label}${badge ? ` ${badge > 99 ? '99+' : badge} new` : ''}`} style={{ flex: 1 }}>
         {on ? <LinearGradient colors={(m === 'social' ? VIVID : AQUA) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.on}>
           {m === 'social' ? <Icon name="spark" size={14} color="#fff" /> : <ChatIcon name="chats" size={15} color="#fff" fill="rgba(255,255,255,.3)" />}
           <Text style={s.onT}>{label}</Text></LinearGradient>
           : <View style={s.off}><Text style={[s.offT, dark && { color: 'rgba(255,255,255,.7)' }]}>{label}</Text></View>}
-        {badge ? <View style={[s.badge, { backgroundColor: m === 'social' ? '#FF3D9A' : '#00B39B' }]}><Text style={s.badgeT}>{badge > 99 ? '99+' : badge}</Text></View> : null}
+        {badge ? <View style={[s.badge, { backgroundColor: m === 'social' ? '#E5006E' : '#00806F' }]}><Text style={s.badgeT}>{' '}{badge > 99 ? '99+' : badge}</Text></View> : null}
       </Pressable>
     );
   };

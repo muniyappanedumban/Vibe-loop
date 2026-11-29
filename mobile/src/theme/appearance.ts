@@ -84,6 +84,9 @@ export function restartToApply() { if (Platform.OS === 'web') { (globalThis as a
 function applyGlowDark() {
   Object.assign(C, { bg: '#0B1020', surface: '#161C2F', ink: '#EEF1FA', ink2: '#D9DEEC', inkSoft: '#9AA3BD', line: '#28304A', track: '#232A40',
     violetSoft: '#1F2552', pinkSoft: '#232750', mintSoft: '#123A2E', dangerSoft: '#3D1B22', moneySoft: '#113322', warnSoft: '#3A2E10', money: '#3CCB86', warn: '#F2C14E', white: '#FFFFFF' });
+  // EM-04 #360: an admin dark palette (validated for contrast on the server) overrides the built-in dark neutrals.
+  try { const { TOKENS } = require('./applyTheme'); const d = TOKENS.social?.dark ?? {}; const H = /^#[0-9a-fA-F]{6}$/;
+    for (const [k, v] of [['bg', d.bg], ['surface', d.card ?? d.surface], ['ink', d.ink], ['line', d.border]] as const) if (H.test(v ?? '')) (C as any)[k] = v; } catch {}
   // Brand colours used as text/icon colour on dark surfaces (active tab, links, chips) were too dark to read:
   // lift them. Buttons that use them as a background keep white text with enough contrast.
   Object.assign(C, { violet: '#7C8CF2', pink: '#8C90F5' });
