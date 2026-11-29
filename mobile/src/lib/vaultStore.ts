@@ -88,7 +88,7 @@ export function vaultStore(d: Deps, get: () => VaultState, set: (p: Partial<Vaul
         await loadNote();
         readUnknown = known() !== 'yes'; await begin();
         const [x, y] = [await d.secure.get(accountKey(a)), await d.secure.get(OLD_KEY)];
-        const lost = (k: string) => !!d.plain && (!!note.unsure || note.had.includes(k)) && !note.making?.includes(k);
+        const lost = (k: string) => !!d.plain && (!!note.unsure || note.had.includes(k));
         for (const [k, t] of [[accountKey(a), x], [OLD_KEY, y]] as const) { let e = null; try { e = entry(t); } catch { /* below */ } await evidence(k, e); }
         if (x === null && lost(accountKey(a))) { if (v === visit) set({ why: 'lost' }); return; }
         const own = entry(x);
