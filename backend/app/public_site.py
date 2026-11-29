@@ -90,12 +90,12 @@ TRAINING_BOTS = ["GPTBot", "Google-Extended", "CCBot", "anthropic-ai", "ClaudeBo
 FEATURES = [  # only what exists in the app today
     ("Glow", "glow", "Your public side: Drops (photos, videos, thoughts), Flicks short videos, Blinks stories, reactions, comments and a Feed Dial that lets you choose how your feed is ranked."),
     ("Hush", "hush", "Your private side: 1:1 and group chats, voice notes, photos and videos, reactions, replies, voice and video calls, and group calls for up to 4 people."),
-    ("Blinks", "glow", "Stories that disappear after 24 hours, with stickers, polls and questions. Save the best ones as Highlights."),
+    ("Blinks", "glow", "Posts that disappear after 24 hours, with stickers, polls and questions. Save the best ones as Highlights."),
     ("Flicks", "glow", "Short vertical videos with sounds from the VibeLoop Sound Library."),
     ("Moods", "hush", "Share how you feel with the friends you choose, with an emoji, a line of text, a photo or a short video."),
     ("Orbit Map", "hush", "Share your location with chosen friends for 15 minutes, 1 hour or 8 hours. Approximate by default and it always stops by itself."),
     ("Nearby", "glow", "See public Drops tagged near you within 1 to 25 km. Your own location is rounded to about 1 km and never stored."),
-    ("LifeReel", "glow", "Your story on VibeLoop: Drops, reactions, places and friends over time, as an animated reel or a PDF you can share."),
+    ("Loop Diary", "glow", "Your story on VibeLoop: Drops, reactions, places and friends over time, as an animated reel or a PDF you can share."),
     ("Feed Dial", "glow", "Choose how your feed is ordered (friends first, fresh, trending or calm) instead of a hidden algorithm."),
     ("Wellbeing", "glow", "Daily time limits, break reminders, bedtime quiet hours and a calm mode."),
 ]
@@ -349,7 +349,7 @@ def home(req: Request, topic: str = Query("", max_length=30), db: Session = Depe
         shorts = [(p, u) for p, u in rows if _is_short(p, dur)] if site(req)["sections"]["shorts"] else []
         main_rows = [(p, u) for p, u in rows if (p, u) not in shorts]
         grid = "".join(_card(req, p, u, dur=dur.get(p.id)) for p, u in main_rows[:48]) or "<p class='muted'>No public Drops yet.</p>"
-        shelf = (f"<section class='shorts' aria-label='Shorts'><h2><span class='lime-dot'></span>Shorts</h2><div class='srow'>" + "".join(_short_tile(req, p, u) for p, u in shorts[:12]) + "</div></section>") if shorts else ""
+        shelf = (f"<section class='shorts' aria-label='Flicks'><h2><span class='lime-dot'></span>Flicks</h2><div class='srow'>" + "".join(_short_tile(req, p, u) for p, u in shorts[:12]) + "</div></section>") if shorts else ""
         half = 6  # shelf sits after the first two rows, like a break in the grid
         g1 = "".join(_card(req, p, u, dur=dur.get(p.id)) for p, u in main_rows[:half]); g2 = "".join(_card(req, p, u, dur=dur.get(p.id)) for p, u in main_rows[half:48])
         body = f"{_home_band(req)}<nav class='chips sticky' aria-label='Topics'>{chips}</nav>" + (f"<div class='vgrid'>{g1}</div>{shelf}<div class='vgrid'>{g2}</div>" if shelf else f"<div class='vgrid'>{grid}</div>")
@@ -393,7 +393,7 @@ def features(req: Request):
     if (r := marketing("/features")): return r
     rows = "".join(f'<article class="card"><span class="pill {m}">{E(m.title())}</span><h2>{E(n)}</h2><p>{E(d)}</p></article>' for n, m, d in FEATURES)
     ld = [{"@context": "https://schema.org", "@type": "ItemList", "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": n, "description": d} for i, (n, _, d) in enumerate(FEATURES)]}]
-    return page(req, "VibeLoop features: Glow, Hush, Blinks, Flicks, Moods, Orbit Map, LifeReel", "Every VibeLoop feature in one place.", f"<h1>Features</h1><div class='grid'>{rows}</div>", "/features", ld=ld)
+    return page(req, "VibeLoop features: Glow, Hush, Blinks, Flicks, Moods, Orbit Map, Loop Diary", "Every VibeLoop feature in one place.", f"<h1>Features</h1><div class='grid'>{rows}</div>", "/features", ld=ld)
 
 
 @router.get("/safety", response_class=HTMLResponse)
@@ -546,7 +546,7 @@ def profile(handle: str, req: Request, db: Session = Depends(get_db)):
     # "✓" removed: users.verified only means the email was confirmed, not identity verification (spec §5: badge only if genuinely verified)
     cover = f'<div class="cover" style="background-image:url({E(_m(u.cover))})"></div>' if u.cover else '<div class="cover plain"></div>'
     hb = E(u.handle.lstrip("@"))
-    tl = [("home", "Home"), ("videos", "Videos"), *([("shorts", "Shorts")] if shorts_on else []), ("posts", "Posts"), ("about", "About")]
+    tl = [("home", "Home"), ("videos", "Videos"), *([("shorts", "Flicks")] if shorts_on else []), ("posts", "Posts"), ("about", "About")]
     tabs = "".join(f'<a class="ctab{" on" if tab == k else ""}" href="{b}/@{hb}?tab={k}"{" aria-current=page" if tab == k else ""}>{l}</a>' for k, l in tl)
     joined = datetime.fromtimestamp((u.created_at or 0) / 1000, timezone.utc).strftime("%d %b %Y") if u.created_at else ""
     safe_links = [l for l in (u.links or []) if isinstance(l, str) and re.match(r"^https?://[^\s<>\"]{3,200}$", l)][:5]
@@ -562,7 +562,7 @@ def profile(handle: str, req: Request, db: Session = Depends(get_db)):
                    f'<aside class="card"><h2>Stats</h2><p>Joined {E(joined)}</p>{f"<p>{followers:,} follower{'' if followers == 1 else 's'}</p><p>{n_drops:,} public Drop{'' if n_drops == 1 else 's'}</p>" if st["show"]["counts"] else ""}'
                    f'{_share(req, url, f"{u.name} on VibeLoop", "Link to this channel")}{_report(req, "profile " + u.handle)}</aside></div>')
     else:
-        empty = {"home": "No public Drops yet.", "videos": "No videos yet.", "shorts": "No Shorts yet.", "posts": "No photo or text Drops yet."}[tab]
+        empty = {"home": "No public Drops yet.", "videos": "No videos yet.", "shorts": "No Flicks yet.", "posts": "No photo or text Drops yet."}[tab]
         content = (f'<div class="{"srow wrapg" if tab == "shorts" else "vgrid"}">{grid}</div>' if grid else f"<p class='muted'>{empty}</p>") if st["sections"]["posts"] else ""
     body = head + content
     return page(req, f"{u.name} ({u.handle}) · VibeLoop", (u.bio or f"{u.name} on VibeLoop")[:200], body, f"/@{h}", index=idx, ld=ld, og_image=_m(u.avatar_social))

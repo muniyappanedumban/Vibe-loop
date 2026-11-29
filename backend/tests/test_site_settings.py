@@ -84,7 +84,7 @@ def test_profile_and_search_redesign(client, admin, riya):
     client.put("/me/seo", headers=riya, json={"indexProfile": True})
     client.post("/posts", headers=riya, json={"kind": "thought", "text": "masala chai notes"})
     h = client.get("/_site/@riya.makes").text
-    assert "masala chai notes" in h and ">Videos<" in h and ">About<" in h and ">Shorts<" not in h and " ✓" not in h   # Shorts tab only when switched on
+    assert "masala chai notes" in h and ">Videos<" in h and ">About<" in h and ">Flicks<" not in h and " ✓" not in h   # Shorts tab only when switched on
     assert "masala chai notes" not in client.get("/_site/@riya.makes?tab=videos").text
     assert "masala chai notes" in client.get("/_site/@riya.makes?tab=posts").text
     a = client.get("/_site/@riya.makes?tab=about").text
@@ -165,9 +165,9 @@ def test_shorts_split_by_measured_length(client, admin, riya):
         x = db.get(M.Post, p["id"]); x.media_url = f"/media/{mid}.mp4"; x.media_kind = "video"; db.commit(); db.close()
     put(client, admin, sections={"explore": True})
     h = client.get("/_site/").text
-    assert "10:00" in h and "aria-label='Shorts'" not in h                                       # Shorts shelf starts OFF
+    assert "10:00" in h and "aria-label='Flicks'" not in h                                       # Shorts shelf starts OFF
     put(client, admin, sections={"shorts": True})
     h = client.get("/_site/").text
-    assert "aria-label='Shorts'" in h and "quick short clip" in h
+    assert "aria-label='Flicks'" in h and "quick short clip" in h
     s = client.get("/_site/@riya.makes?tab=shorts").text; v = client.get("/_site/@riya.makes?tab=videos").text
     assert "quick short clip" in s and "long cooking video" not in s and "long cooking video" in v and "quick short clip" not in v
