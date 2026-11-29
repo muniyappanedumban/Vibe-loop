@@ -21,16 +21,16 @@ BASE["features"]["magicFilters"] = False
 router = APIRouter(tags=["media"])
 # name → (label, ffmpeg filter with {s} = strength 0.2–1.0)
 FILTERS = {
-    "noir":     ("Noir", "hue=s=0,eq=contrast={c}"),
-    "sepia":    ("Sepia", "colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131"),
-    "vivid":    ("Vivid", "eq=saturation={sat}:contrast={c}"),
-    "vintage":  ("Vintage", "curves=preset=vintage,vignette=PI/5"),
-    "warm":     ("Warm sunset", "colorbalance=rs={s}:gs=0.05:bs=-{s}"),
-    "cool":     ("Cool breeze", "colorbalance=rs=-{s}:gs=0:bs={s}"),
-    "dream":    ("Dreamy glow", "split[a][b];[b]gblur=sigma=12[bb];[a][bb]blend=all_mode=screen:all_opacity={s}"),
-    "sketch":   ("Sketch", "edgedetect=mode=colormix:high=0.2,hue=s=0"),
-    "pop":      ("Festival pop", "eq=saturation=1.8:brightness=0.03,unsharp=5:5:0.8"),
-    "fade":     ("Faded film", "curves=all='0/0.12 1/0.92',eq=saturation=0.75"),
+    "noir":     ("Midnight Ink", "hue=s=0,eq=contrast={c}"),
+    "sepia":    ("Old Letter", "colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131"),
+    "vivid":    ("Rangoli", "eq=saturation={sat}:contrast={c}"),
+    "vintage":  ("Attic Light", "curves=preset=vintage,vignette=PI/5"),
+    "warm":     ("Sandhya", "colorbalance=rs={s}:gs=0.05:bs=-{s}"),
+    "cool":     ("First Rain", "colorbalance=rs=-{s}:gs=0:bs={s}"),
+    "dream":    ("Moonmilk", "split[a][b];[b]gblur=sigma=12[bb];[a][bb]blend=all_mode=screen:all_opacity={s}"),
+    "sketch":   ("Pencil Line", "edgedetect=mode=colormix:high=0.2,hue=s=0"),
+    "pop":      ("Mela", "eq=saturation=1.8:brightness=0.03,unsharp=5:5:0.8"),
+    "fade":     ("Washed Cotton", "curves=all='0/0.12 1/0.92',eq=saturation=0.75"),
 }
 
 def _on(db: Session, u: M.User):
