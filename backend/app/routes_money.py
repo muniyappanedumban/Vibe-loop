@@ -209,7 +209,8 @@ def confirm_and_mark(db: Session, ref: str | None, provider: str) -> M.Order | N
     if o.status in PO.FINAL:
         if o.status != "paid": late(db, o)
         return o
-    return PO.apply(db, o.id, PO.ask(db, o, claimed_paid=True), f"webhook:{provider}", claimed_paid=True)
+    ans = PO.ask(db, o, claimed_paid=True)
+    return PO.apply(db, o.id, ans, f"webhook:{provider}", claimed_paid=True)
 
 
 WEBHOOK_TOLERANCE_SEC = 300  # Cashfree signs the timestamp; reject anything older/newer than 5 min (replay window)
@@ -227,9 +228,20 @@ def fresh_timestamp(ts: str | None) -> bool:
     if t > 1e12: t /= 1000  # milliseconds
     return abs(time.time() - t) <= WEBHOOK_TOLERANCE_SEC
 
+async def _in_thread(fn, *a):
+    """Webhook work waits on row locks and asks the gateway, so it must not run on the event loop: one slow order would stop the whole
+    worker. The body is read on the loop; everything else, including opening and closing the session, happens in one worker thread."""
+    from starlette.concurrency import run_in_threadpool
+    def work():
+        from .db import SessionLocal
+        with SessionLocal() as db: return fn(db, *a)
+    return await run_in_threadpool(work)
+
 @router.post("/webhooks/razorpay")
-async def wh_razorpay(req: Request, x_razorpay_signature: str | None = Header(default=None), x_razorpay_event_id: str | None = Header(default=None), db: Session = Depends(get_db)):
-    body = await req.body()
+async def wh_razorpay(req: Request, x_razorpay_signature: str | None = Header(default=None), x_razorpay_event_id: str | None = Header(default=None)):
+    return await _in_thread(_wh_razorpay, await req.body(), x_razorpay_signature)
+
+def _wh_razorpay(db: Session, body: bytes, x_razorpay_signature: str | None):
     if not razorpay.verify_webhook(_secret(db, "razorpay", "webhookSecret") or "", body, x_razorpay_signature):
         log.warning("razorpay webhook rejected: bad signature"); raise HTTPException(401, "Invalid signature")
     try: ev = json.loads(body)
@@ -245,15 +257,17 @@ async def wh_razorpay(req: Request, x_razorpay_signature: str | None = Header(de
     return {"ok": True, "order": o.id if o else None, "status": o.status if o else None}
 
 @router.post("/webhooks/cashfree")
-async def wh_cashfree(req: Request, x_webhook_signature: str | None = Header(default=None), x_webhook_timestamp: str | None = Header(default=None), db: Session = Depends(get_db)):
-    body = await req.body()
+async def wh_cashfree(req: Request, x_webhook_signature: str | None = Header(default=None), x_webhook_timestamp: str | None = Header(default=None)):
+    return await _in_thread(_wh_cashfree, await req.body(), x_webhook_signature, x_webhook_timestamp, req.headers.get("x-idempotency-key") or "")
+
+def _wh_cashfree(db: Session, body: bytes, x_webhook_signature: str | None, x_webhook_timestamp: str | None, idem: str):
     if not cashfree.verify_webhook(_secret(db, "cashfree", "webhookSecret", "secretKey") or "", x_webhook_timestamp, body, x_webhook_signature):
         log.warning("cashfree webhook rejected: bad signature"); raise HTTPException(401, "Invalid signature")
     if not fresh_timestamp(x_webhook_timestamp):
         log.warning("cashfree webhook rejected: timestamp outside tolerance"); raise HTTPException(401, "Stale webhook timestamp")
     try: ev = json.loads(body)
     except ValueError: raise HTTPException(400, "Bad JSON")
-    eid = (req.headers.get("x-idempotency-key") or "")[:100] or "sha256:" + hashlib.sha256((x_webhook_timestamp or "").encode() + body).hexdigest()
+    eid = idem[:100] or "sha256:" + hashlib.sha256((x_webhook_timestamp or "").encode() + body).hexdigest()
     if not first_time(db, "cashfree", eid): return {"ok": True, "duplicate": True}
     from .disputes import from_webhook
     if (d := from_webhook(db, "cashfree", ev)) is not None: db.commit(); return {"ok": True, "dispute": d.get("id"), "status": d.get("status")}

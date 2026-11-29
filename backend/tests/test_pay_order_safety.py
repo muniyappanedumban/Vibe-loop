@@ -321,3 +321,60 @@ def test_double_tap_on_two_connections_makes_one_link(rzp, monkeypatch):
     ts = [threading.Thread(target=tap) for _ in range(2)]; [t.start() for t in ts]
     ts[0].join(1.5); gate.set(); [t.join(10) for t in ts]
     assert len(n) == 1 and len(out) == 2 and out[0] == out[1]
+
+
+# ---------- webhooks never hold up the event loop ----------
+def _signed(prov, oid):
+    import base64, hashlib, hmac, json, time
+    if prov == "razorpay":
+        body = json.dumps({"event": "payment_link.paid", "payload": {"payment_link": {"entity": {"reference_id": oid}}}}).encode()
+        return body, {"X-Razorpay-Signature": hmac.new(b"whsec_r", body, hashlib.sha256).hexdigest()}
+    body, ts = json.dumps({"type": "PAYMENT_LINK_EVENT", "data": {"link_status": "PAID", "link_notes": {"orderId": oid}}}).encode(), str(int(time.time()))
+    return body, {"X-Webhook-Timestamp": ts, "X-Webhook-Signature": base64.b64encode(hmac.new(b"whsec_c", ts.encode() + body, hashlib.sha256).digest()).decode()}
+
+
+def _loop_stall(make_call, release):
+    """Longest pause of the event loop while the call is being handled."""
+    import asyncio, time
+    from app.main import app
+    async def run():
+        worst, done = 0.0, False
+        async def tick():
+            nonlocal worst
+            while not done:
+                t = time.monotonic(); await asyncio.sleep(0.01); worst = max(worst, time.monotonic() - t)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+            tk = asyncio.create_task(tick()); await asyncio.sleep(0.05)
+            threading.Timer(1.5, release).start(); r = await make_call(c); done = True; await tk
+        return r, worst
+    return asyncio.run(run())
+
+
+@pytest.mark.parametrize("prov", ["razorpay", "cashfree"])
+@pytest.mark.parametrize("slow", ["lock", "gateway"])
+def test_a_waiting_webhook_does_not_stop_the_worker(client, admin, monkeypatch, prov, slow):
+    cfg = CFG if prov == "razorpay" else {"appId": "a", "secretKey": "s", "webhookSecret": "whsec_c"}
+    assert client.put("/admin/integrations", json={prov: cfg}, headers=admin).status_code == 200
+    mod = {"razorpay": razorpay, "cashfree": cashfree}[prov]; gate, locked_during_call = threading.Event(), []
+    with SessionLocal() as db:
+        o = M.Order(user_id="usr_riya", kind="product", ref_id="prd_zine", creator_id="u4", amount=4900, provider=prov, provider_ref="pl_w"); db.add(o); db.commit(); oid = o.id
+    def ask(cfg_, ref):
+        with SessionLocal() as other:
+            try: other.get(M.Order, oid, with_for_update={"nowait": True}); other.rollback()
+            except Exception: locked_during_call.append(1)
+        if slow == "gateway": gate.wait(5)
+        return 4900
+    monkeypatch.setattr(mod, "link_paid", ask if slow == "gateway" else (lambda c, r: 4900))
+    holder = SessionLocal()
+    if slow == "lock": holder.get(M.Order, oid, with_for_update=True)
+    body, h = _signed(prov, oid)
+    r, worst = _loop_stall(lambda c: c.post(f"/webhooks/{prov}", content=body, headers=h), lambda: (holder.rollback(), gate.set()))
+    holder.close()
+    assert r.status_code == 200 and get(oid).status == "paid" and not locked_during_call and worst < 0.8, worst
+
+
+def test_bad_signatures_and_replays_answer_as_before(rzp, client, monkeypatch):
+    oid = order("created", ref="pl_sig"); monkeypatch.setattr(razorpay, "link_paid", lambda c, r: 4900); body, h = _signed("razorpay", oid)
+    assert client.post("/webhooks/razorpay", content=body, headers={"X-Razorpay-Signature": "no"}).status_code == 401 and get(oid).status == "created"
+    assert client.post("/webhooks/razorpay", content=body).status_code == 401
+    assert client.post("/webhooks/razorpay", content=body, headers=h).json()["status"] == "paid" and client.post("/webhooks/razorpay", content=body, headers=h).json() == {"ok": True, "duplicate": True}
