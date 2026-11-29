@@ -122,7 +122,7 @@ export function VaultPad({ navigation }: { navigation?: any }) {
   if (!v.saved?.pin) return <VaultWait navigation={navigation} />;   // hidden by another account's old list: there is no PIN to ask for
   return (
     <CScreen><CHeader title="Hush" />
-      <PinPad title="Enter Vault PIN" sub="The vault locks again when you leave the app." onDone={p => { setErr('Checking…'); v.unlock(p).then(r => setErr(r.text), () => setErr('Try again')); }} />
+      <PinPad title="Enter Vault PIN" sub="The vault locks again when you leave the app. After 5 wrong PINs you wait, longer each time, up to an hour. A right PIN doesn't reset that; one wrong try is forgotten every hour." onDone={p => { setErr('Checking…'); v.unlock(p).then(r => setErr(r.text), () => setErr('Try again')); }} />
       {err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10, textAlign: 'center' }]}>{err}</Text> : null}
       <CBtn kind="ghost" title="Go back" style={{ marginTop: 12 }} onPress={() => (navigation?.canGoBack?.() ? navigation.goBack() : navigation?.navigate?.('ChatMain'))} />
     </CScreen>);
@@ -171,7 +171,7 @@ export function HushVault({ navigation }: any) {
     </CScreen>);
   if (!v.open) return (
     <CScreen><CHeader title="Hidden Vault" />
-      <PinPad title="Enter Vault PIN" sub="The vault locks again when you leave the app." onDone={p => { setErr('Checking…'); v.unlock(p).then(r => setErr(r.text), () => setErr('Try again')); }} />
+      <PinPad title="Enter Vault PIN" sub="The vault locks again when you leave the app. After 5 wrong PINs you wait, longer each time, up to an hour. A right PIN doesn't reset that; one wrong try is forgotten every hour." onDone={p => { setErr('Checking…'); v.unlock(p).then(r => setErr(r.text), () => setErr('Try again')); }} />
       {err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10, textAlign: 'center' }]}>{err}</Text> : null}
       <CBtn kind="ghost" title="Forgot PIN? Reset vault" style={{ marginTop: 12 }} onPress={async () => {
         // Reset un-hides the chats, so it needs the phone owner's own unlock (fingerprint / face / device PIN) first.

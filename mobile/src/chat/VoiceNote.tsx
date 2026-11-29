@@ -12,12 +12,13 @@ import { useCovered } from '../components/VaultGate';
 export function useVoiceRecorder(onDone: (file: { uri: string; durationSec: number }) => void, onError: (m: string) => void) {
   const rec = useAudioRecorder(RecordingPresets.HIGH_QUALITY); const [on, setOn] = useState(false); const maxSec = useLimit('voiceNoteMaxSec', 300);
   const covered = useCovered(); const now = useRef({ rec, covered, maxSec, onDone, onError }); now.current = { rec, covered, maxSec, onDone, onError };
+  const gone = useRef(false); useEffect(() => { gone.current = false; return () => { gone.current = true; stop(false); }; }, []);   // left the screen, also while the recorder was starting: ended, dropped, never sent
   const [{ start, stop }] = useState(() => recordCtl({
     allow: async () => (await AudioModule.requestRecordingPermissionsAsync()).granted,
     begin: async () => { await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true }); const r = now.current.rec; await r.prepareToRecordAsync(); r.record(); },
     end: async () => { const r = now.current.rec; await r.stop(); return r.uri; },
     drop: uri => { try { new File(uri).delete(); } catch {} },
-    covered: () => now.current.covered, now: Date.now, maxSec: () => now.current.maxSec, onState: setOn, onDone: f => now.current.onDone(f), onError: m => now.current.onError(m),
+    covered: () => gone.current || now.current.covered, now: Date.now, maxSec: () => now.current.maxSec, onState: setOn, onDone: f => now.current.onDone(f), onError: m => now.current.onError(m),
   }));
   useEffect(() => { if (covered) stop(false); }, [covered, stop]);   // under the vault pad: stop and discard, never send
   useEffect(() => { if (!on) return; const t = setTimeout(() => stop(true), maxSec * 1000); return () => clearTimeout(t); }, [on, maxSec]);  // auto-stop at the admin limit
