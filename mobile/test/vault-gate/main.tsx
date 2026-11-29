@@ -29,7 +29,7 @@ const has = (t: string) => el.innerText.includes(t) || el.textContent!.includes(
   ok('pop-ups and players are told', covered === true); ok('keyboard put away', dismissed.n > 0); ok('nothing loaded or read while covered', calls.length === 0 && !chatMayLoad('cv_v'));
   ok('Android back belongs to the pad', backs.length === 1 && backs[0]() === true && calls.includes('back')); calls.length = 0;
   flushSync(() => AppState.emit('active')); await tick(); ok('coming back does not unlock', covered === true);
-  await U('111111'); await tick(); ok('after the PIN: same screen, same draft, then refreshed', mounts === 1 && draft === 'half a message' && covered === false && calls.join() === 'open cv_v,read cv_v'); ok('back handler released', backs.length === 0);
+  await U('111111'); await tick(); ok('after the PIN: same screen, same draft, then refreshed', mounts === 1 && draft === 'half a message' && covered === false && calls.join() === 'resync cv_v,read cv_v'); ok('back handler released', backs.length === 0);
   flushSync(() => AppState.emit('inactive')); await U('222222'); await tick(); ok('decoy after a real visit: missing, content still hidden', has('missing Chat') && (el.querySelector('[data-hidden]') as any)?.style.opacity === '0'); flushSync(() => V.getState().lock());
   await fresh(); await show({ convId: 'cv_a' }); ok('another chat opens normally while locked', mounts === 1 && has('SECRET')); await show({ convId: 'cv_v' }); ok('same screen given a vault chat: covered, pad, not loaded', has('Enter Vault PIN') && !calls.some(c => /cv_v/.test(c)) && unmounts === 1);
   await fresh(); await show({ url: '/m', msgId: 'm1' }, 'SnapView'); ok('SnapView with only a message id: pad', mounts === 0 && has('Enter Vault PIN'));

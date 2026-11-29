@@ -29,7 +29,7 @@ export function VaultGate({ screen, params, navigation, children }: { screen: st
   useLayoutEffect(() => { const el = box.current; if (Platform.OS !== 'web' || !el?.toggleAttribute) return; el.toggleAttribute('inert', covered); if (covered) { const a = el.ownerDocument.activeElement; if (a && el.contains(a)) a.blur(); } }, [covered]);
   useEffect(() => { if (covered) Keyboard.dismiss(); }, [covered]);
   const was = useRef(false);   // back from under the cover: what arrived meanwhile was neither loaded nor marked read
-  useEffect(() => { if (was.current && !covered && chat && screen === 'ChatRoom') chatApi.openConv(chat).then(() => chatApi.markRead(chat)).catch(() => {}); was.current = covered; }, [covered, chat, screen]);
+  useEffect(() => { if (was.current && !covered && chat && screen === 'ChatRoom') chatApi.resync(chat).then(() => chatApi.markRead(chat)).catch(() => {}); was.current = covered; }, [covered, chat, screen]);
   // An RN Modal would sit above the cover and Android's back key belongs to the pad while it is up.
   useEffect(() => { if (!covered) return; const s = BackHandler.addEventListener('hardwareBackPress', () => { if (navigation?.isFocused?.() === false) return false; navigation?.canGoBack?.() ? navigation.goBack() : navigation?.navigate?.('ChatMain'); return true; }); return () => s.remove(); }, [covered, navigation]);
   // One structure, covered or not: a different one would make React unmount the screen.

@@ -3,7 +3,7 @@ import React from 'react';
 import { create } from 'zustand';
 export const useSession: any = create(() => ({ activeId: 'A' }));
 export const useChat: any = create(() => ({ ready: true, convs: [{ id: 'cv_v' }, { id: 'cv_a' }], msgs: { cv_v: [{ id: 'm1' }] } }));
-export const calls: string[] = []; export const chat = { openConv: async (id: string) => { calls.push('open ' + id); }, markRead: async (id: string) => { calls.push('read ' + id); } };
+export const calls: string[] = []; export const chat = { resync: async (id: string) => { calls.push('resync ' + id); }, markRead: async (id: string) => { calls.push('read ' + id); } };
 export const flags = { on: true }; export const feature = () => flags.on; export const useFeature = () => flags.on;
 export const disk: Record<string, string> = {}; export const io = { fail: false, wait: null as null | Promise<void>, writes: 0, failWrite: false };
 export const getItemAsync = async (k: string) => { if (io.wait) await io.wait; if (io.fail) throw new Error('keystore'); return disk[k] ?? null; };

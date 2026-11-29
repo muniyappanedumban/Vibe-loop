@@ -73,7 +73,7 @@ test('every list row that opens a chat is filtered, and a backup leaves the vaul
   const b = read('src/chat/screens/ChatBackup.tsx'); assert.match(b, /convs = all\.filter\(c => shownChat\(vault, c\.id\) \|\| \(vault\.ready && vault\.open === 'real'\)\)/); assert.match(b, /collect\(convs,/);
 });
 test('the chat store asks before loading, marking read, and on live messages', () => {
-  const s = read('src/chat/useChat.ts'); for (const r of [/openConv\(id: string\) \{ if \(!chatMayLoad\(id\)\) return;/, /markRead\(id: string\) \{ if \(!chatMayLoad\(id\)\) return;/, /live\.has\(ev\.convId\) && chatMayLoad\(ev\.convId\)/]) assert.match(s, r);
+  const s = read('src/chat/useChat.ts'); for (const r of [/const sync = gateSync\(chatSync/, /markRead\(id: string\) \{ if \(!chatMayLoad\(id\)\) return;/, /live\.has\(ev\.convId\) && chatMayLoad\(ev\.convId\)/]) assert.match(s, r);
   assert.match(read('src/chat/vault.tsx'), /setVaultAnswer\(id => mayLoad\(vaultNow\(\), id\)\);/);
 });
 test('pop-ups of a chat and its players close under the cover', () => {
