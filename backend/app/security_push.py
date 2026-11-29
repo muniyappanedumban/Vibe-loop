@@ -15,6 +15,7 @@ EVENTS = {  # SecurityEvent.kind -> (title, body)
     "password_changed": ("Your password was changed", NOT_YOU), "password_reset": ("Your password was reset", NOT_YOU), "password_reset_issued": ("A password reset code was made for your account", NOT_YOU),
     "refresh_token_reuse": ("We signed out a device to protect you", NOT_YOU), "deletion_scheduled": ("Your account is scheduled to be deleted", "Sign in to cancel. " + NOT_YOU),
     "data_exported": ("A copy of your data was downloaded", NOT_YOU), "account_recovered": ("Your account was recovered", NOT_YOU),
+    "suspicious_sign_in": ("Someone signed in after several wrong passwords", NOT_YOU),
     "sessions_revoked_by_staff": ("VibeLoop signed you out everywhere", "Sign in again. If you need help, contact support."),
 }
 

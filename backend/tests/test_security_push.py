@@ -68,10 +68,10 @@ def test_unit_table_is_text_only():
 
 
 # Every SecurityEvent kind in the code: pushed from the table, pushed by its own code, or quiet on purpose (with the reason).
-OWN_PUSH = {"new_device", "mfa_failed"}
+OWN_PUSH = {"new_device", "mfa_failed", "password_guessing"}
 QUIET = {"sign_in": "new devices have their own push", "session_revoked": "the person just did it on a device they hold", "sessions_revoked": "by the person; by staff is pushed", "email_change_failed": "the start was pushed",
          "step_up": "normal use", "step_up_failed": "normal use; 2-step failures have their own alert", "deletion_cancelled": "the person just did it", "appeal_sent": "the person just did it", "appeal_decided": "notify() pushes it",
-         "restricted": "shown in Account standing", "account_mode": "not a security change", "device_approved": "the request was pushed", "device_denied": "the request was pushed"}
+         "restricted": "shown in Account standing", "account_mode": "not a security change", "account_deactivated": "the person just did it; its push tokens are removed", "account_reactivated": "a sign-in, which has its own alert", "device_approved": "the request was pushed", "device_denied": "the request was pushed"}
 
 
 def kinds_in_code():
@@ -83,7 +83,7 @@ def kinds_in_code():
             if isinstance(n, ast.Call) and len(n.args) >= 3 and (n.func.id if isinstance(n.func, ast.Name) else "") in ("event", "sec_event", "_event"):
                 vals = [x.value for x in ast.walk(n.args[2]) if isinstance(x, ast.Constant) and isinstance(x.value, str)]
                 if vals: out |= set(vals)
-                elif p.name not in ("routes_recovery.py", "routes_trust.py"): odd.add(p.name)      # thin wrappers passing their own argument on
+                elif p.name not in ("routes_recovery.py", "routes_trust.py", "routes_password.py"): odd.add(p.name)      # thin wrappers passing their own argument on
     return out, odd
 
 
