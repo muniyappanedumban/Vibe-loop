@@ -36,5 +36,5 @@ def test_retention_and_api_usage(client, admin, riya):
     big = [c for c in r if isinstance(c.get("size"), int) and c["size"] >= 25]
     assert big and big[0]["d1"] == 0.4 and big[0]["d30"] == 0.2
     client.get("/app-config")
-    u = client.get("/admin/pulse/api-usage", headers=admin).json()
+    u = client.get("/admin/pulse/api-usage?limit=500", headers=admin).json()
     assert any(x["route"] == "GET /app-config" and x["calls"] >= 1 for x in u["routes"])
