@@ -1,7 +1,7 @@
 // UPI-first checkout step (owner request 28 Nov, #348). Wraps an existing Razorpay/Cashfree order (payUrl from the
 // server); it never marks anything paid — the server does that only from the verified provider webhook.
 // Steps: 1 amount → 2 "Pay with UPI app" (opens the secure checkout, which offers UPI apps first, then cards/netbanking)
-// or scan the QR from another phone → 3 the app waits for the server to confirm.
+// or open the same payment page on another phone (the QR holds payUrl, a web link, not a UPI QR) → 3 the app waits for the server to confirm.
 import React from 'react';
 import { View, Text, Modal, Pressable, StyleSheet, Linking } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
@@ -24,8 +24,9 @@ export function PaySheet({ order, title, amount, onClose }: { order: PayOrder | 
         <Text style={[T.tiny, { marginTop: S.md }]}>STEP 1 · PAY</Text>
         <Btn title="Pay with UPI app" icon="cash" onPress={() => Linking.openURL(order.payUrl!).catch(() => {})} style={{ marginTop: 6 }} />
         <Text style={[T.small, { marginTop: 6 }]}>Opens the secure checkout: pick GPay, PhonePe, Paytm or any UPI app, or a card or netbanking.</Text>
-        <Text style={[T.tiny, { marginTop: S.md }]}>OR SCAN FROM ANOTHER PHONE</Text>
-        <View style={s.qr}><QRCode value={order.payUrl} size={150} color={C.ink} backgroundColor="#fff" /></View>
+        <Text style={[T.tiny, { marginTop: S.md }]}>OR OPEN THE PAYMENT PAGE ON ANOTHER PHONE</Text>
+        <Text style={T.small}>Scan with that phone's camera. A UPI app's scanner can't read this code.</Text>
+        <View style={s.qr} accessible accessibilityLabel="Code that opens the payment page on another phone"><QRCode value={order.payUrl} size={150} color={C.ink} backgroundColor="#fff" /></View>
         <Text style={[T.tiny, { marginTop: S.md }]}>STEP 2 · DONE</Text>
         <Text style={T.small}>We unlock it as soon as the payment provider confirms — usually within a minute. You can close this.</Text>
         <Btn title="Close" kind="ink" onPress={onClose} style={{ marginTop: S.md }} />
