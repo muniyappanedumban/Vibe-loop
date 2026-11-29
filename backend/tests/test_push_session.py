@@ -290,6 +290,9 @@ def test_email_change_tells_the_asking_phone_its_own_line_whenever_the_worker_ru
     got = sorted((re.search(r"ses(\w+)", m["to"]).group(1), m["title"]) for m in bye[0])
     assert got == [("1", push.BYES["email"][0]), ("2", push.BYE[0]), ("old", push.BYE[0])] and tokens() == ["1"]
 
+def test_email_change_is_one_commit():
+    src = (APP / "routes_recovery.py").read_text(); i = src.index("_signout_others(db, u, sid)"); assert src[i:src.index("return {\"email\"", i)].count("db.commit()") == 1
+
 def test_a_session_made_before_end_ends_too(client, three):
     with SessionLocal() as db:
         s = M.AuthSession(user_id=UID, device_id="d", device_name="d", ip=""); db.add(s); db.flush(); assert s.id in session_end.end(db, UID); db.rollback()
