@@ -77,7 +77,7 @@ def test_idor_collections_uploads_comments_circle(client, riya):
     assert "circ-h" not in {p["id"] for p in client.get("/users/usr_riya/pinned", headers=u4).json()}
 
 def test_idor_store_reviews_speakup(client, riya, admin):
-    from tests.test_v3 import _gateway_says_paid, money_on
+    from tests.test_v3 import money_on
     money_on(client, admin)
     client.put("/admin/money/settings", json={"store": True}, headers=admin)
     p = client.post("/store/products", headers=riya, json={"title": "Preset", "price": 0})
@@ -201,7 +201,9 @@ def test_redis_backend_when_available():
     assert dead.hit("k", 1, 60)  # …and the second is limited, not waved through
 
 # ---------- webhooks ----------
-def test_webhook_replay_and_timestamp(client, admin):
+def test_webhook_replay_and_timestamp(client, admin, monkeypatch):
+    from app.providers import cashfree, razorpay
+    for g in (razorpay, cashfree): monkeypatch.setattr(g, "link_paid", lambda cfg, ref: 10**9)   # the gateway is asked before an order is paid; never over the network
     from tests.test_v3 import _order, _status
     client.put("/admin/integrations", json={"razorpay": {"keyId": "k", "keySecret": "s", "webhookSecret": "whsec_r"},
                                             "cashfree": {"appId": "a", "secretKey": "s", "webhookSecret": "cf_s"}}, headers=admin)
