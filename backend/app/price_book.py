@@ -135,7 +135,7 @@ def check_live(section: str, code: str, price: int, active: bool):
     if not lo <= price <= hi: raise HTTPException(409, f"{code}: ₹{price / 100:g} is outside the approved range ₹{lo / 100:g}–₹{hi / 100:g}")
 NOTE = {"installs": "Historical reference only — not sold; installs are never guaranteed", "company_installs": "Historical reference only — not sold; installs are never guaranteed",
         "lead_packs": "Historical reference only — leads are ₹1 per valid response from a prepaid budget",
-        "company_jobs": "Media budget, if any, is separate", "company_meetings": "Candidates never pay an interview fee", "verification": "Refundable if not approved",
+        "company_jobs": "Media budget, if any, is separate", "company_meetings": "Candidates never pay an interview fee", "verification": "Refunded if no review is carried out; paying does not guarantee approval",
         "credit_packs": "Prepaid service credits: non-transferable, no cash-out"}
 
 def code_of(section: str, name: str) -> str: return f"{section}.{re.sub(r'[^a-z0-9]+', '_', name.lower().replace(',', '')).strip('_')}"[:60]
