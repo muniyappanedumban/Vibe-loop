@@ -101,14 +101,15 @@ def reply_spark(sid: str, b: SparkReplyIn, u: M.User = Depends(current_user), db
     return {"conv": conv_json(db, c, u), "message": msg_json(db, m, u)}
 
 # ---------- follow requests ----------
-def is_private(t: M.User) -> bool: return bool(prof(t)["social_private"])
+from .private_account import is_private  # noqa: E402
 
 def follow_toggle(db: Session, u: M.User, target: str) -> dict | None:
-    """Handles /edges/follow/{id} when the target is private and followRequests is on. None → normal toggle."""
+    """Handles /edges/follow/{id} when the target is private. None → normal toggle. followRequests off: no new requests, and never a follow without one."""
     t = db.get(M.User, target)
-    if not t or db.get(M.Edge, (u.id, "follow", target)) or not is_private(t) or not feature(db, u, "followRequests"): return None
+    if not t or db.get(M.Edge, (u.id, "follow", target)) or not is_private(t): return None
     pend = db.scalar(select(M.FollowRequest).where(M.FollowRequest.from_id == u.id, M.FollowRequest.to_id == t.id, M.FollowRequest.status == "pending"))
     if pend: db.delete(pend); db.commit(); return {"on": False, "state": "none"}
+    if not feature(db, u, "followRequests"): raise HTTPException(403, "This account is private and isn't taking follow requests right now")
     if blocked_between(db, u.id, t.id): raise HTTPException(403, "You can't follow this person")
     r = M.FollowRequest(from_id=u.id, to_id=t.id); db.add(r); db.flush()
     db.add(M.Notice(user_id=t.id, module="social", kind="follow_request", title=f"{u.name} wants to follow you", body=u.handle, route="FollowRequests", params={"requestId": r.id}))
@@ -136,10 +137,8 @@ def follow_decide(rid: str, action: str, u: M.User = Depends(current_user), db: 
     db.commit(); return {"ok": True, "status": r.status}
 
 def hidden_private(db: Session, me: M.User) -> set:
-    """Private authors whose Drops I may not see (not me, not followed). Empty when followRequests is off."""
-    if not feature(db, me, "followRequests"): return set()
-    from sqlalchemy import cast
-    from sqlalchemy.dialects.postgresql import JSONB
-    priv = set(db.scalars(select(M.User.id).where(cast(M.User.profile, JSONB).contains({"social_private": True}))))
+    """Private authors whose Drops I may not see (not me, not followed). No feature switch opens a private account."""
+    from .private_account import private_ids
+    priv = private_ids(db)
     if not priv: return set()
     return priv - set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == me.id, M.Edge.kind == "follow"))) - {me.id}

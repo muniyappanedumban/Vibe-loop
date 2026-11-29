@@ -1,0 +1,52 @@
+"""Is this account private? ONE answer, for every place that shows something of a person to someone else.
+
+Two switches promised "Only approved followers see your posts": Hush's (profile.social_private, which the server asks) and Glow's
+(social.privacy.privateAccount, which nobody asked). Both count. A stored privateAccount counts until that person turns "private" off themselves,
+which clears both; an app that only echoes its settings can make an account private, never public."""
+from sqlalchemy import cast, func, or_, select
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Session
+from . import models as M
+
+
+def is_private(u: M.User | None) -> bool:
+    """Read through the column types, so a value that can't be read counts as private (user_json)."""
+    if not u: return False
+    return bool((u.profile or {}).get("social_private")) or ((u.social or {}).get("privacy") or {}).get("privateAccount") is True
+
+def private_rows():
+    """The same question for many people in SQL. What user_json can't read there counts as private, as above."""
+    pv = cast(M.User.social, JSONB)["privacy"]; kind = func.jsonb_typeof
+    return or_(cast(M.User.profile, JSONB).contains({"social_private": True}), cast(M.User.social, JSONB).contains({"privacy": {"privateAccount": True}}),
+               kind(pv).not_in(("object", "null")), kind(pv["privateAccount"]).not_in(("boolean", "null")))
+
+def private_ids(db: Session) -> set[str]: return set(db.scalars(select(M.User.id).where(private_rows())))
+
+def set_private(u: M.User, on: bool):
+    """The person's own decision, in words that say so: the profile switch or a privacy preset."""
+    u.profile = {**(u.profile or {}), "social_private": on}
+    if not on and (pv := (u.social or {}).get("privacy")) and "privateAccount" in pv: u.social = {**u.social, "privacy": {k: v for k, v in pv.items() if k != "privateAccount"}}
+
+
+# What today's app sends before it has heard from the server (useSocial.ts). It is nobody's choice.
+DEMO = {"privateAccount": False, "teenSpace": False, "hideLikes": False, "commentGuard": True, "guardWords": ["spam", "fake followers"], "msgRequests": True}
+DEMO_OTHER = {"reactionPack": [7, 42, 118, 203, 77, 311], "lessons": [], "profileMood": 118, "bio": "Comedy shorts about office chai life · testing everything in Loops first"}
+
+def echoed(s: dict) -> dict:
+    """PUT /social-prefs: what may be taken from this body. An app sends all its settings whatever was changed, so nothing in an echo may loosen anything."""
+    s = dict(s); pv = s.get("privacy")
+    if isinstance(pv, dict):
+        demo = pv == DEMO   # never loaded: only what differs from the demo, or protects, was chosen by somebody
+        pv = {k: v for k, v in pv.items() if not (k in ("privateAccount", "teenSpace") and v is not True)}   # only ever on from here
+        if pv.get("guardWords") == DEMO["guardWords"]: pv.pop("guardWords")
+        if demo:
+            pv = {"commentGuard": True}
+            s = {k: v for k, v in s.items() if not (k in DEMO_OTHER and v == DEMO_OTHER[k])}
+        s["privacy"] = pv
+    if s.get("bio") == DEMO_OTHER["bio"]: s.pop("bio")
+    return s
+
+def for_app(u: M.User) -> dict | None:
+    """What /bootstrap answers. Complete: today's app replaces its whole block with this and reads guardWords without asking whether it is there."""
+    pv = (u.social or {}).get("privacy")
+    return {**DEMO, **pv, "privateAccount": is_private(u)} if pv else {**DEMO, "privateAccount": True} if is_private(u) else None
