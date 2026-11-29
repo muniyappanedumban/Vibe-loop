@@ -81,3 +81,20 @@ def test_the_worker_still_makes_a_duet_of_a_public_video(client, worker):
     st, made = job("usr_riya", upload("usr_riya", public=True), duet={"other": upload("u4", public=True), "layout": "side"})
     assert made >= 1 and worker and st == "done"
 
+
+def grant(url):
+    with SessionLocal() as db: db.add(M.MediaGrant(media_id=url[7:].split(".")[0], conv_id=db.scalar(select(M.Conv.id).limit(1)))); db.commit()
+
+def test_a_public_file_that_was_sent_in_a_chat_later_still_renders(client, worker):
+    url = upload("usr_riya", public=True); grant(url)
+    st, made = job("usr_riya", url)
+    assert made >= 1 and st == "done"
+
+def test_an_old_job_with_an_own_private_chat_file_fails_and_the_post_stays_as_it_was(client, riya, worker):
+    """Can't come from the app (posting made the file public); a row like this still ends without a copy and without a lost post."""
+    url = upload("usr_riya"); grant(url)
+    st, made = job("usr_riya", url)
+    assert made == 0 and st == "failed" and not is_public(url)
+    with SessionLocal() as db: p = db.scalar(select(M.Post).where(M.Post.media_url == url)); assert p.edit["render"] == "failed" and not p.hidden; pid = p.id
+    got = client.get(f"/posts/{pid}", headers=riya).json(); assert got["id"] == pid and url[7:] in str(got["mediaUrl"])
+    r = client.get(f"/posts/{pid}/render", headers=riya); assert r.status_code == 200 and r.json()["status"] == "failed" and "Upload it again" in r.json()["error"]
