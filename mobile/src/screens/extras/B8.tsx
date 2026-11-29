@@ -1,6 +1,7 @@
 // Add-on batch 8 (Hush): Emergency Card · Remind Them · Meeting Notes · Memory Jar · Kindness Streak · Quiet Reply.
 // Every screen talks to /addons/b8/* — the server enforces switches (addons.hush.*), friendship and chat membership.
 import React, { useCallback, useState } from 'react';
+import { withVault } from '../../components/VaultGate';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
@@ -123,7 +124,7 @@ export function RemindThem() {
 // ---------------- Meeting Notes ----------------
 type Item = { id: string; text: string; assignee: U; done: boolean; canTick: boolean };
 type Note = { id: string; title: string; body: string; at: number; by: U; mine: boolean; items: Item[]; done: number; total: number };
-export function MeetingNotes({ route }: any) {
+function MeetingNotesScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [d, err, reload] = useLoad<Note[]>(cid ? `/addons/b8/convs/${cid}/notes` : null);
   const [convs] = useLoad<{ id: string; members: Friend[] }[]>(cid ? '/conv' : null);
@@ -166,11 +167,12 @@ export function MeetingNotes({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const MeetingNotes = withVault('MeetingNotes', MeetingNotesScreen);
 
 // ---------------- Memory Jar ----------------
 type Jar = { id: string; msgId: string; text: string; msgAt: number; at: number; sender: U; savedBy: U; mine: boolean };
 type Cand = { id: string; text: string; at: number; sender: U; saved: boolean };
-export function MemoryJar({ route }: any) {
+function MemoryJarScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [d, err, reload] = useLoad<{ items: Jar[]; total: number }>(cid ? `/addons/b8/convs/${cid}/jar` : null);
   const [cands, setCands] = useState<Cand[] | null>(null); const [pickErr, setPickErr] = useState<string | null>(null);
@@ -194,6 +196,7 @@ export function MemoryJar({ route }: any) {
     </Card></Section>}
   </Screen>{toast}</View>;
 }
+export const MemoryJar = withVault('MemoryJar', MemoryJarScreen);
 
 // ---------------- Kindness Streak ----------------
 type Pair = { user: U; streak: number; sentToday: boolean };

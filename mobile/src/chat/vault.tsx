@@ -197,6 +197,7 @@ export function HushVault({ navigation }: any) {
     <CScreen><CHeader title="Hidden Vault" />
       <PinPad title="Enter Vault PIN" sub="The vault locks again when you leave the app. After 5 wrong PINs you wait, longer each time, up to an hour. A right PIN doesn't reset that; one wrong try is forgotten for every hour the app is running." onDone={p => { setErr('Checking…'); v.unlock(p).then(r => { if (r.text !== 'Checking…') setErr(r.text); }, () => setErr('Try again')); }} />
       {err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10, textAlign: 'center' }]}>{err}</Text> : null}
+      {!v.own && Platform.OS !== 'web' ? <Text style={[ct.small, { marginTop: 12 }]}>This vault was made on this phone before vaults were kept per account. If it isn’t yours, or you don’t know its PIN, reset it: you’ll be asked for this phone’s own unlock, and the vault of the other account stays as it is.</Text> : null}
       {Platform.OS === 'web' ? <Text style={[ct.small, { marginTop: 12 }]}>A browser can’t confirm that it’s you, so the vault can’t be reset here.</Text> : <CBtn kind="ghost" title="Forgot PIN? Reset vault" style={{ marginTop: 12 }} onPress={async () => {
         // Reset un-hides the chats, so it needs the phone owner's own unlock (fingerprint / face / device PIN) first.
         const r = await LocalAuthentication.authenticateAsync({ promptMessage: 'Confirm it’s you to reset the vault' }).catch(() => ({ success: false }));
