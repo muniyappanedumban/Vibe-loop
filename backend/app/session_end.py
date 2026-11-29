@@ -34,7 +34,8 @@ def end(db: Session, uid: str, sids: list[str] | None = None, keep: str | None =
     return ids
 
 def after_commit(db: Session, fn, *a, **k):
-    """Runs fn once the outermost transaction is committed; forgotten when it is rolled back or the session is closed."""
+    """Runs fn once the outermost transaction is committed; forgotten when it is rolled back or the session is closed.
+    Asked for inside a savepoint that rolls back, it still runs: ask outside, or let fn look whether it is still true."""
     db.info.setdefault("vl_later", []).append((fn, a, k))
 
 # Only the outermost commit sends. A savepoint that is released or rolled back decides nothing (push.farewell asks the database again which tokens are
