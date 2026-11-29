@@ -243,6 +243,15 @@ def test_the_answer_itself_settles(client, admin, oid, cfg, monkeypatch, answer)
     assert client.post(f"/admin/money/refunds/{rid}/send", headers=admin).status_code == 200 and rst(rid) == answer and refund_rows(oid) == int(answer == "processed")
     assert new(client, admin, oid).status_code == (200 if answer == "failed" else 409)
 
+@pytest.mark.parametrize("was", ["requested", "processing", "failed"])
+def test_another_gateways_event_settles_nothing(client, admin, oid, was):
+    rid = new(client, admin, oid).json()["id"]; ev = {"refundId": rid, "ref": "rf_x", "status": "processed"}
+    with SessionLocal() as db: db.get(R.Refund, rid).status = was; db.commit()
+    with SessionLocal() as db: assert RC.on_refund_event(db, "cashfree", ev) is None; db.commit()
+    assert rst(rid) == was and refund_rows(oid) == 0 and st(oid) == "paid"
+    with SessionLocal() as db: assert RC.on_refund_event(db, "razorpay", ev) is not None; db.commit()
+    assert rst(rid) == "processed" and refund_rows(oid) == 1
+
 def test_the_look_up_holds_no_transaction_while_asking(client, unclear, monkeypatch):
     with SessionLocal() as db:
         seen = []; monkeypatch.setattr(razorpay, "find_refund", lambda cfg, **k: seen.append(db.in_transaction()) or None)
