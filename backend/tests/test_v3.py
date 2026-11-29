@@ -55,7 +55,7 @@ def test_subscribe_409_when_not_configured(client, riya, admin):
     db = SessionLocal(); assert db.query(M.Order).count() == 0; db.close()  # v5 seed adds one labelled demo paid order
 
 def _order(kind="product", provider="razorpay", amount=49900, ref="prd_zine", creator="u4"):
-    db = SessionLocal(); o = M.Order(id=M.nid("ord"), user_id="usr_riya", kind=kind, ref_id=ref, creator_id=creator, amount=amount, provider=provider); db.add(o); db.commit(); db.close(); return o.id
+    db = SessionLocal(); o = M.Order(id=M.nid("ord"), user_id="usr_riya", kind=kind, ref_id=ref, creator_id=creator, amount=amount, provider=provider, provider_ref="sbx_test"); db.add(o); db.commit(); db.close(); return o.id
 def _status(oid):
     db = SessionLocal(); o = db.get(M.Order, oid); db.close(); return o.status, o.fee
 

@@ -1,0 +1,264 @@
+"""An order is saved before the gateway is called, is never lost with the answer, and is paid at most once."""
+import threading
+import httpx, pytest
+from app import models as M, ledger as L, pay_orders as PO
+from app.db import SessionLocal
+from app.providers import cashfree, razorpay
+from app.providers.adapters import adapter
+from app.providers.common import ProviderError, ProviderRefused
+from app.routes_money import create_order, mark_paid, confirm_and_mark
+
+CFG = {"keyId": "rzp_test_x", "keySecret": "s", "webhookSecret": "whsec_r"}
+
+
+class R:
+    def __init__(self, code, body=None, bad=False): self.status_code, self._b, self._bad, self.text = code, body or {}, bad, ""
+    def json(self):
+        if self._bad: raise ValueError("not json")
+        return self._b
+
+
+@pytest.fixture()
+def rzp(client, admin):
+    from app import resilience; resilience.reset()
+    assert client.put("/admin/integrations", json={"razorpay": CFG}, headers=admin).status_code == 200
+    yield
+    client.put("/admin/integrations", json={"razorpay": {k: "" for k in CFG}}, headers=admin); resilience.reset()
+
+
+def make(post, monkeypatch, amount=4900, ref="prd_zine"):
+    """create_order with the network replaced; returns (result or error, the order rows as ANOTHER connection sees them)."""
+    from app import resilience; resilience.reset()
+    monkeypatch.setattr(httpx, "post", post)
+    with SessionLocal() as db:
+        before = set(db.query(M.Order.id).all()); u = db.get(M.User, "usr_riya")
+        try: out = create_order(db, u, kind="product", ref_id=ref, creator_id="u4", amount=amount, currency="INR", provider="razorpay", description="d")
+        except Exception as e: out = e
+    with SessionLocal() as db:
+        return out, [o for o in db.query(M.Order).all() if (o.id,) not in before]
+
+
+def clear():
+    with SessionLocal() as db:
+        db.query(M.Order).filter(M.Order.status.in_(PO.UNRESOLVED)).update({"status": "failed"}); db.commit()
+
+
+def order(status="unknown", amount=4900, ref=None, **kw):
+    with SessionLocal() as db:
+        o = M.Order(user_id="usr_riya", kind=kw.pop("kind", "product"), ref_id="prd_zine", creator_id="u4", amount=amount, provider="razorpay", provider_ref=ref, status=status, **kw)
+        db.add(o); db.commit(); return o.id
+
+
+def get(oid):
+    with SessionLocal() as db: return db.get(M.Order, oid)
+
+
+def raiser(e):
+    def f(*a, **k): raise e
+    return f
+
+
+# ---------- A ----------
+@pytest.mark.parametrize("post", [raiser(httpx.ReadTimeout("t")), raiser(httpx.ReadError("r")), raiser(httpx.WriteError("w")), raiser(httpx.RemoteProtocolError("p")),
+                                  lambda *a, **k: R(500), lambda *a, **k: R(503), lambda *a, **k: R(302), lambda *a, **k: R(408), lambda *a, **k: R(409),
+                                  lambda *a, **k: R(200, bad=True), lambda *a, **k: R(200, {}), lambda *a, **k: R(200, {"id": "pl_1"})])
+def test_a_lost_answer_keeps_the_order_as_unknown(rzp, monkeypatch, post):
+    clear(); out, new = make(post, monkeypatch)
+    assert getattr(out, "status_code", None) == 503 and len(new) == 1 and new[0].status == "unknown"
+    assert out.headers["X-Order-Id"] == new[0].id
+    again, more = make(post, monkeypatch)   # no second link for the same thing while we don't know
+    assert again.status_code == 409 and more == []
+    clear()
+
+
+@pytest.mark.parametrize("post", [raiser(httpx.ConnectError("c")), raiser(httpx.ConnectTimeout("c")), lambda *a, **k: R(400), lambda *a, **k: R(401), lambda *a, **k: R(422)])
+def test_a_definite_refusal_is_failed_and_can_be_tried_again(rzp, monkeypatch, post):
+    clear(); out, new = make(post, monkeypatch)
+    assert out.status_code == 502 and [o.status for o in new] == ["failed"]
+    out, new = make(lambda *a, **k: R(200, {"id": "pl_ok", "short_url": "https://x/1"}), monkeypatch)
+    assert out["status"] == "created" and new[0].provider_ref == "pl_ok"
+
+
+def test_the_order_is_committed_and_unlocked_while_the_gateway_is_called(rzp, monkeypatch):
+    clear(); seen = {}
+    def post(url, json=None, **k):
+        with SessionLocal() as db:   # a different connection, as a webhook would be
+            o = db.get(M.Order, json["reference_id"], with_for_update={"nowait": True}); seen.update(status=o.status); db.rollback()
+        seen["expire"] = json["expire_by"]
+        return R(200, {"id": "pl_ok2", "short_url": "https://x/2"})
+    out, new = make(post, monkeypatch)
+    assert out["status"] == "created" and seen["status"] == "creating" and seen["expire"] == (new[0].at + PO.LINK_TTL_MS) // 1000
+
+
+def test_paid_before_the_create_call_returned_stays_paid(rzp, monkeypatch):
+    clear()
+    def post(url, json=None, **k):
+        with SessionLocal() as db: mark_paid(db, json["reference_id"], "razorpay"); db.commit()
+        raise httpx.ReadTimeout("t")
+    _, new = make(post, monkeypatch); assert [o.status for o in new] == ["paid"]
+
+
+LINK = {"ref": "pl_found", "url": "https://x/f", "amount": 4900, "paid": 0, "currency": "INR", "state": "open"}
+
+
+@pytest.mark.parametrize("links,age,want", [
+    ([{**LINK, "state": "paid", "paid": 4900}], 0, "paid"), ([LINK], 0, "created"), ([{**LINK, "state": "dead"}], 0, "failed"),
+    ([], 0, "unknown"), ([], PO.ABSENT_MS + 1, "failed"),
+    ([{**LINK, "state": "paid", "paid": 4900, "currency": "USD"}], 0, "unknown"), ([{**LINK, "state": "paid", "paid": 4900, "amount": 4901}], 0, "unknown"),
+    ([{**LINK, "state": "paid", "paid": 100}], 0, "unknown"), ([{**LINK, "paid": 100}], 0, "unknown"),
+    ([{**LINK, "state": "paid", "paid": 4900}, {**LINK, "ref": "b", "state": "paid", "paid": 4900}], 0, "unknown"), ([LINK, {**LINK, "ref": "b"}], 0, "unknown")])
+def test_an_unknown_order_is_settled_only_by_what_the_gateway_says(rzp, monkeypatch, links, age, want):
+    oid = order(at=M.now_ms() - age); monkeypatch.setattr(razorpay, "find_links", lambda cfg, o: links)
+    with SessionLocal() as db: PO.check(db, oid, "test")
+    assert get(oid).status == want
+    clear()
+
+
+def test_a_key_change_or_a_silent_gateway_never_settles_an_order(rzp, monkeypatch):
+    monkeypatch.setattr(razorpay, "find_links", lambda cfg, o: [])
+    live = order(at=M.now_ms() - 10 * PO.ABSENT_MS, test_mode=False)   # created with live keys, test keys now
+    with SessionLocal() as db: PO.check(db, live, "test")
+    assert get(live).status == "unknown"
+    monkeypatch.setattr(razorpay, "find_links", raiser(ProviderError("down"))); oid = order(at=M.now_ms() - 10 * PO.ABSENT_MS)
+    with SessionLocal() as db: PO.check(db, oid, "test")
+    assert get(oid).status == "unknown"
+    clear()
+
+
+def test_the_job_is_bounded_and_then_tells_finance(rzp, monkeypatch):
+    clear(); calls = []; monkeypatch.setattr(razorpay, "find_links", lambda cfg, o: calls.append(o) or raiser(ProviderError("down"))())
+    oid = order(at=M.now_ms() - PO.GRACE_MS - 1)
+    for _ in range(40):
+        with SessionLocal() as db:
+            PO.sweep(db)
+            if (k := db.get(M.KV, (PO.NS, oid))): k.value = {**k.value, "next": 0}; db.commit()
+    assert len(calls) == len(PO.BACKOFF_MS) + 1 and get(oid).status == "unknown"
+    with SessionLocal() as db: assert db.query(M.Audit).filter(M.Audit.action == "order.unknown_alert", M.Audit.detail.startswith(oid)).count() == 1
+    clear()
+
+
+def test_lookups_that_prove_nothing_are_not_read_as_absent(monkeypatch):
+    from app import resilience; resilience.reset()
+    for r in (R(500), R(401), R(200, bad=True), R(200, {}), R(200, {"payment_links": [{"reference_id": "someone_else"}]})):
+        monkeypatch.setattr(httpx, "get", lambda *a, r=r, **k: r); monkeypatch.setattr(resilience, "_sleep", lambda s: None)
+        with pytest.raises(ProviderError): razorpay.find_links(CFG, "ord_1")
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: R(200, {"payment_links": []})); assert razorpay.find_links(CFG, "ord_1") == []
+    cf = {"appId": "a", "secretKey": "s"}
+    for r in (R(500), R(401), R(200, {}), R(200, {"link_id": "other"})):
+        monkeypatch.setattr(httpx, "get", lambda *a, r=r, **k: r)
+        with pytest.raises(ProviderError): cashfree.find_links(cf, "ord_1")
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: R(404)); assert cashfree.find_links(cf, "ord_1") == []
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: R(200, {"link_id": "ord_1", "link_amount": 0.29, "link_amount_paid": "0.29", "link_currency": "INR", "link_status": "PAID"}))
+    assert cashfree.find_links(cf, "ord_1")[0] == {"ref": "ord_1", "url": None, "amount": 29, "paid": 29, "currency": "INR", "state": "paid"}
+    resilience.reset()
+
+
+# ---------- B ----------
+def test_two_connections_mark_paid_once(client):
+    oid = order("created", ref="pl_x"); a, b = SessionLocal(), SessionLocal(); done = []
+    b.get(M.Order, oid)                          # b read it as unpaid before a paid it, as a second webhook does
+    mark_paid(a, oid, "razorpay")                # a holds the row lock, not committed
+    t = threading.Thread(target=lambda: (mark_paid(b, oid, "razorpay"), b.commit(), done.append(1))); t.start()
+    t.join(1); assert not done                   # b waits for a
+    a.flush(); a.commit(); t.join(10); assert done
+    a.close(); b.close()
+    with SessionLocal() as db:
+        assert db.query(M.Audit).filter(M.Audit.action == "order.paid", M.Audit.detail.startswith(oid)).count() == 1
+        assert db.query(L.LedgerEntry).filter_by(order_id=oid, account="creator").count() == 1
+
+
+def test_two_renewals_at_once_both_extend_the_period(client):
+    from app.routes_subs import period_ms
+    with SessionLocal() as db:
+        pl = db.query(M.Plan).filter(M.Plan.period != "once").first().id
+        s = M.Subscription(user_id="usr_riya", plan_id=pl, status="active", renews_at=M.now_ms(), order_id="x"); db.add(s); db.commit(); sid, start = s.id, s.renews_at; step = period_ms(db, pl)
+    oids = []
+    with SessionLocal() as db:
+        for _ in range(2):
+            o = M.Order(user_id="usr_riya", kind="subscription", ref_id=pl, amount=4900, provider="razorpay", provider_ref="pl_r", note=f"renewal:{sid}"); db.add(o); db.flush(); oids.append(o.id)
+        db.commit()
+    a, b = SessionLocal(), SessionLocal(); b.get(M.Subscription, sid); mark_paid(a, oids[0], "razorpay"); done = []
+    a.flush(); t = threading.Thread(target=lambda: (mark_paid(b, oids[1], "razorpay"), b.commit(), done.append(1))); t.start(); t.join(1)
+    a.commit(); t.join(10); a.close(); b.close(); assert done
+    with SessionLocal() as db: assert db.get(M.Subscription, sid).renews_at == start + 2 * step
+
+
+# ---------- D, C, e, f ----------
+def test_a_signed_event_without_a_gateway_reference_is_not_proof(rzp, monkeypatch):
+    for links, want in (([], "unknown"), ([{**LINK, "state": "paid", "paid": 4900, "currency": "USD"}], "unknown"), ([{**LINK, "state": "paid", "paid": 4900}], "paid")):
+        oid = order("created"); monkeypatch.setattr(razorpay, "find_links", lambda cfg, o, links=links: links)
+        with SessionLocal() as db: confirm_and_mark(db, oid, "razorpay"); db.commit()
+        assert get(oid).status == want
+        with SessionLocal() as db: assert db.query(M.Audit).filter(M.Audit.action == "order.unknown_alert", M.Audit.detail.startswith(oid)).count() == (want == "unknown")
+    clear()
+
+
+def test_an_unknown_gateway_is_refused_everywhere(client, admin, monkeypatch):
+    with pytest.raises(ProviderRefused): adapter("payu")
+    for name in ("link_paid", "find_links", "create_link", "refund"): monkeypatch.setattr(cashfree, name, raiser(AssertionError("sent to another gateway")))
+    with SessionLocal() as db:
+        with pytest.raises(Exception) as e: create_order(db, db.get(M.User, "usr_riya"), kind="product", ref_id="p", creator_id=None, amount=4900, currency="INR", provider="payu", description="d")
+        assert e.value.status_code == 400
+    oid = order("created", ref="x1")
+    with SessionLocal() as db: db.get(M.Order, oid).provider = "payu"; db.commit()
+    with SessionLocal() as db: assert PO.ask(db, db.get(M.Order, oid))["state"] == "down"
+
+
+@pytest.mark.parametrize("st", ["refunded", "voided", "chargeback"])
+def test_a_late_payment_never_reopens_a_closed_order(client, st):
+    oid = order(st, ref="pl_late")
+    for f in (mark_paid, confirm_and_mark):
+        with SessionLocal() as db: f(db, oid, "razorpay"); db.commit()
+    assert get(oid).status == st
+    with SessionLocal() as db: assert db.query(M.Audit).filter(M.Audit.action == "order.unknown_alert", M.Audit.detail.startswith(oid)).count() == 1
+
+
+def test_an_order_belongs_to_the_gateway_it_was_made_with(client):
+    oid = order("created", ref="pl_f")
+    for f in (mark_paid, confirm_and_mark):
+        with SessionLocal() as db: f(db, oid, "cashfree"); db.commit()
+    assert get(oid).status == "created"
+
+
+def test_a_recheck_never_pays_a_sandbox_order(client, admin):
+    oid = order("created", ref="sbx_t")
+    assert client.post(f"/admin/money/orders/{oid}/recheck", headers=admin).status_code == 409 and get(oid).status == "created"
+
+
+# ---------- a: expiry ----------
+def test_expired_only_after_the_gateway_says_so(rzp, client, riya, monkeypatch):
+    clear(); state = ["open"]; monkeypatch.setattr(razorpay, "find_links", lambda cfg, o: [{**LINK, "state": state[0]}])
+    oid = order("created", ref="pl_found", pay_url="https://x/f", at=M.now_ms() - PO.LINK_TTL_MS - PO.GRACE_MS - 1000)
+    with SessionLocal() as db: PO.sweep(db)
+    d = client.get(f"/me/orders/{oid}", headers=riya).json(); assert d["status"] == "pending" and not d["canRetry"]
+    state[0] = "dead"
+    with SessionLocal() as db:
+        k = db.get(M.KV, (PO.NS, oid)); k.value = {**k.value, "next": 0}; db.commit(); PO.sweep(db)
+    assert client.get(f"/me/orders/{oid}", headers=riya).json()["status"] == "expired"
+
+
+# ---------- g: one request id, one order ----------
+def test_same_request_id_gives_the_same_order(rzp, monkeypatch):
+    clear(); n = []; tok = PO.request_key.set("tap-00000001")
+    ok = lambda *a, **k: n.append(1) or R(200, {"id": f"pl_g{len(n)}", "short_url": "https://x/g"})  # noqa: E731
+    try:
+        a, _ = make(ok, monkeypatch); b, new = make(ok, monkeypatch)
+        assert a["orderId"] == b["orderId"] and new == [] and len(n) == 1 and b["payUrl"] == "https://x/g"
+        c, new = make(ok, monkeypatch, amount=5000); assert c.status_code == 409 and new == []
+        PO.request_key.set("tap-00000002"); d, _ = make(ok, monkeypatch); assert d["orderId"] != a["orderId"]
+        PO.request_key.set("short"); assert make(ok, monkeypatch)[0].status_code == 400
+    finally: PO.request_key.reset(tok)
+
+
+def test_double_tap_on_two_connections_makes_one_link(rzp, monkeypatch):
+    clear(); gate, n, out = threading.Event(), [], []
+    def post(*a, **k): n.append(1); gate.wait(5); return R(200, {"id": "pl_dt", "short_url": "https://x/d"})
+    from app import resilience; resilience.reset(); monkeypatch.setattr(httpx, "post", post)
+    def tap():
+        PO.request_key.set("tap-double-1")
+        with SessionLocal() as db:
+            try: out.append(create_order(db, db.get(M.User, "usr_riya"), kind="product", ref_id="prd_zine", creator_id="u4", amount=4900, currency="INR", provider="razorpay", description="d")["orderId"])
+            except Exception as e: out.append(e.headers["X-Order-Id"])
+    ts = [threading.Thread(target=tap) for _ in range(2)]; [t.start() for t in ts]
+    ts[0].join(1.5); gate.set(); [t.join(10) for t in ts]
+    assert len(n) == 1 and len(out) == 2 and out[0] == out[1]

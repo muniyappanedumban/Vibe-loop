@@ -21,16 +21,18 @@ LABEL = {"subscription": "Backstage Pass", "membership": "Membership", "product"
          "ad_topup": "Ad wallet top-up", "coaching": "Coaching session", "service": "VibeLoop services"}
 # Where the person starts again after a failed / expired payment (app route names; the web portal maps ad_topup itself).
 RESTART = {"subscription": "Money", "membership": "Money", "product": "Money", "tip": "Money", "gift": "Money", "ad_topup": "BusinessBilling", "coaching": "Earnings", "service": "Money"}
-STATE = {"created": "pending", "paid": "paid", "failed": "failed", "refunded": "refunded", "voided": "cancelled"}
+STATE = {"created": "pending", "creating": "pending", "unknown": "pending", "paid": "paid", "failed": "failed", "refunded": "refunded", "voided": "cancelled"}
 PENDING_TTL_MS = 24 * 3_600_000  # hosted links are not re-offered after a day; start again instead
 
 
 def order_json(o: M.Order, full: bool = False) -> dict:
     state = STATE.get(o.status, o.status)
-    if state == "pending" and M.now_ms() - o.at > PENDING_TTL_MS: state = "expired"
+    sandbox = (o.provider_ref or "").startswith("sbx_")
+    # A real link is "expired" only once the gateway says so (pay_orders.sweep): until then it might still have been paid.
+    if o.status == "created" and sandbox and M.now_ms() - o.at > PENDING_TTL_MS: state = "expired"
     d = {"id": o.id, "kind": o.kind, "label": LABEL.get(o.kind, o.kind.replace("_", " ").title()), "amount": o.amount, "currency": o.currency,
          "status": state, "testMode": bool(o.test_mode), "at": o.at, "paidAt": o.paid_at,
-         "canRetry": state == "pending" and bool(o.pay_url), "restartRoute": RESTART.get(o.kind)}
+         "canRetry": state == "pending" and o.status == "created" and bool(o.pay_url) and M.now_ms() - o.at <= PENDING_TTL_MS, "restartRoute": RESTART.get(o.kind)}
     if full:
         d.update({"provider": o.provider, "providerRef": o.provider_ref, "note": o.note or "",
                   # What the payer paid; the creator/platform split is internal and not a tax invoice (GST invoices: ads → /business/invoices).
