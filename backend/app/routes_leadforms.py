@@ -169,6 +169,8 @@ def _by_code(db: Session, code: str) -> tuple[LeadPlacement, LeadForm]:
     f = db.get(LeadForm, x.form_id) if x else None
     if not x or not f: raise HTTPException(404, "Form not found")
     if f.status != "active" or (f.expires_at and f.expires_at <= now_ms()): raise HTTPException(410, "This form is closed")
+    from .leaving import leaving
+    if leaving(db.get(M.User, f.owner_id)): raise HTTPException(410, "This form is closed")
     if f.target_count and db.scalar(select(func.count()).select_from(LeadResponse).where(LeadResponse.form_id == f.id)) >= f.target_count:
         raise HTTPException(410, "This form has all the responses it needs")
     return x, f

@@ -41,6 +41,7 @@ def tag_norm(t: str) -> str: return t.strip().lstrip("#").lower()
 
 
 def people(db: Session, u: M.User, q: str, limit: int) -> list[M.User]:
+    from .leaving import leaving
     hide = blocked_ids(db, u) | {u.id}; like = f"%{q}%"
     handle = func.lower(M.User.handle); name = func.lower(M.User.name)
     match = or_(handle.like(like), name.like(like))
@@ -48,7 +49,7 @@ def people(db: Session, u: M.User, q: str, limit: int) -> list[M.User]:
     if has_trgm(db):
         sim = func.greatest(func.similarity(handle, q), func.similarity(name, q))
         match = or_(match, sim > SIM); order = [sim.desc(), M.User.handle]
-    rows = [x for x in db.scalars(select(M.User).where(M.User.suspended == False, match).order_by(*order).limit(limit * 3 + len(hide))).all() if x.id not in hide]  # noqa: E712
+    rows = [x for x in db.scalars(select(M.User).where(M.User.suspended == False, match).order_by(*order).limit(limit * 3 + len(hide))).all() if x.id not in hide and not leaving(x)]  # noqa: E712
     return rank_people(db, u, q, rows)[:limit]
 
 

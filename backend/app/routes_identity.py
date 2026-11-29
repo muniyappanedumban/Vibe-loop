@@ -192,6 +192,8 @@ def lookup(handle: str, u: M.User = Depends(current_user), db: Session = Depends
     t = find_by_handle(db, handle)
     if not t or t.suspended or not (t.verified or t.id == u.id): raise HTTPException(404, "No one with that @ID")
     friends = are_friends(db, u.id, t.id)
+    from .leaving import hidden_from
+    if hidden_from(u, t) and not friends: raise HTTPException(404, "No one with that @ID")
     if t.id != u.id and ((prof(t)["hidden"] and not friends) or db.get(M.Edge, (t.id, "block", u.id))): raise HTTPException(404, "No one with that @ID")
     pending = db.scalar(select(M.FriendRequest).where(M.FriendRequest.status == "pending", or_(and_(M.FriendRequest.from_id == u.id, M.FriendRequest.to_id == t.id), and_(M.FriendRequest.from_id == t.id, M.FriendRequest.to_id == u.id))))
     return {**user_json(t), "friend": friends, "pending": bool(pending), "me": t.id == u.id}
@@ -274,6 +276,8 @@ def friend_request(b: FriendReqIn, u: M.User = Depends(write_limit("friend_reque
     t = find_by_handle(db, b.handle)
     if not t or t.suspended or not t.verified or (prof(t)["hidden"] and not are_friends(db, u.id, t.id)): raise HTTPException(404, "No one with that @ID")
     if t.id == u.id: raise HTTPException(400, "That's you")
+    from .leaving import leaving
+    if leaving(t): raise HTTPException(404, "No one with that @ID")
     can_message(db, u, t)
     if are_friends(db, u.id, t.id): raise HTTPException(409, "You're already friends")
     if db.scalar(select(M.FriendRequest).where(M.FriendRequest.status == "pending", or_(and_(M.FriendRequest.from_id == u.id, M.FriendRequest.to_id == t.id), and_(M.FriendRequest.from_id == t.id, M.FriendRequest.to_id == u.id)))):

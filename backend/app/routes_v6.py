@@ -145,6 +145,7 @@ def follow_decide(rid: str, action: str, u: M.User = Depends(current_user), db: 
 def hidden_private(db: Session, me: M.User) -> set:
     """Private authors whose Drops I may not see (not me, not followed). No feature switch opens a private account."""
     from .private_account import private_ids
-    priv = private_ids(db)
-    if not priv: return set()
-    return priv - set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == me.id, M.Edge.kind == "follow"))) - {me.id}
+    from .leaving import leaving_ids
+    priv, going = private_ids(db), leaving_ids(db) - {me.id}      # somebody leaving is hidden from followers too
+    if not priv: return going
+    return going | priv - set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == me.id, M.Edge.kind == "follow"))) - {me.id}

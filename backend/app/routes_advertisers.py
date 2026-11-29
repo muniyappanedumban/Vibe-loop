@@ -254,6 +254,9 @@ def _csv(r: dict):
 def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int) -> bool:
     from .routes_money import country_of
     if place not in (c.placements or []): return False
+    from .leaving import leaving
+    adv = db.get(A.Advertiser, c.advertiser_id)
+    if adv and leaving(db.get(M.User, adv.owner_id)): return False  # nothing more is sold for somebody whose account is being deleted
     if c.id in hidden_ads(u): return False  # HGV2-D5: "Hide this ad" is saved on the server and applies on every device
     if not CRV.servable(db, c, place, u): return False  # has creatives but none approved for this placement
     if not MEAS.allowed(db, c.id, u): return False  # running A/B test: this viewer belongs to another arm

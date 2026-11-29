@@ -75,19 +75,23 @@ def request_delete(b: DeleteIn, req: Request, u: M.User = Depends(current_user_a
     db.add(M.PrivacyRequest(user_id=u.id, kind="deletion", status="scheduled"))
     if grace: sec_event(db, u, "deletion_scheduled", f"in {grace} days", req)
     audit(db, u.handle, "privacy.self_delete", f"grace={grace}d")
-    if grace == 0:
+    from . import leaving as LV
+    if grace == 0: db.flush(); db.refresh(u, with_for_update=True)   # the whole row before money is asked: no payment can begin in between
+    if grace == 0 and not LV.may_erase(db, u):
         from .session_end import drop_tokens; drop_tokens(db, u.id, tell=True, words="deleted")
         purge_user(db, u, "self"); db.commit(); return {"deleted": True}
     # sign out every device: coming back and signing in is how you cancel
     from .session_end import end; end(db, u.id, words="deleting")   # someone else may have asked for it, also with a copied sign-in of one of these phones: all are told
     u.token_version = (u.token_version or 0) + 1
-    db.commit(); return deletion_json(u)
+    waits = LV.words(LV.reasons(db, u.id))
+    db.commit(); return {**deletion_json(u), "waits": waits}
 
 @router.get("/me/deletion")
 def my_deletion(u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
     """asked: the newest request of the form that was never scheduled (it waits, or staff answered it)."""
     q = db.scalar(select(M.PrivacyRequest).where(M.PrivacyRequest.user_id == u.id, M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status.not_in(("scheduled", "cancelled", "merged"))).order_by(M.PrivacyRequest.at.desc(), M.PrivacyRequest.id.desc()).limit(1))
-    return {**deletion_json(u), "graceDays": ua(db, "privacy.deletionGraceDays"), "allowed": bool(ua(db, "privacy.selfDelete")) and u.role not in STAFF_ROLES and u.role != "owner", "asked": {"status": q.status, "at": q.at} if q else None, "movedAt": st(u).get("deleteMovedAt")}
+    from . import leaving as LV
+    return {**deletion_json(u), "waits": LV.words(LV.reasons(db, u.id)), "graceDays": ua(db, "privacy.deletionGraceDays"), "allowed": bool(ua(db, "privacy.selfDelete")) and u.role not in STAFF_ROLES and u.role != "owner", "asked": {"status": q.status, "at": q.at} if q else None, "movedAt": st(u).get("deleteMovedAt")}
 
 @router.post("/me/deletion/cancel")
 def cancel_delete(req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
@@ -96,6 +100,7 @@ def cancel_delete(req: Request, u: M.User = Depends(current_user_any), db: Sessi
     mine = db.scalars(select(M.PrivacyRequest).where(M.PrivacyRequest.user_id == u.id, M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status.in_(("scheduled", "pending")))).all()
     if not s.get("deleteAt") and not mine: db.rollback(); return deletion_json(u)
     s.pop("deleteAt", None); s.pop("deleteRequestedAt", None); s.pop("deleteMovedAt", None); u.settings = s
+    from . import leaving as LV; LV.forget(db, u.id)
     for r in mine: r.status = "cancelled"   # "I keep my account" means every open one, also the form's without a date
     sec_event(db, u, "deletion_cancelled", "", req); audit(db, u.handle, "privacy.delete_cancel"); db.commit()
     return deletion_json(u)
@@ -188,6 +193,7 @@ def purge_user(db: Session, u: M.User, by: str):
     from . import erase_extra
     db.flush()   # what the caller has set on u (the deletion dates) must not be lost by reading it again
     db.refresh(u, with_for_update=True)   # the person's row first, as everything else takes it: deleting the rest first would be a circle with a block or a Safe Arrival
+    from . import leaving as LV; LV.forget(db, uid)
     left = erase_steps(db, uid)   # every step that can fail on its own; what failed is tried again (purge_due)
     for pr in db.scalars(select(M.Product).where(M.Product.creator_id == uid)): pr.active = False
     names = []
@@ -217,12 +223,13 @@ def _media_dir() -> str:
 def purge_due(db: Session) -> int:
     """Accounts whose date has passed, then steps that failed earlier. One account's trouble never stops the others: each is its own transaction."""
     from . import erase_extra
+    from .leaving import may_erase
     now = M.now_ms(); n = 0
     due = [u.id for u in db.scalars(select(M.User).where(M.User.settings.isnot(None))) if (at := (u.settings or {}).get("deleteAt")) and not (u.settings or {}).get("deletedAt") and at <= now]
     for uid in due:
         try:
             u = db.get(M.User, uid, with_for_update=True, populate_existing=True); at = (u.settings or {}).get("deleteAt") if u else None
-            if at and not u.settings.get("deletedAt") and at <= now and not u.suspended: purge_user(db, u, "system"); n += 1   # asked again: it may have been cancelled meanwhile. Suspended: they can't sign in to cancel, so it is held and staff see it
+            if at and not u.settings.get("deletedAt") and at <= now and not u.suspended and not may_erase(db, u): purge_user(db, u, "system"); n += 1   # asked again: it may have been cancelled meanwhile. Suspended: they can't sign in to cancel, so it is held and staff see it
             db.commit()
         except Exception as e: db.rollback(); log.error("erasing an account failed (%s); tried again next time", type(e).__name__)
     erase_extra.retry(db, erase_again)

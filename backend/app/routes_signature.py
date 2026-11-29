@@ -197,6 +197,8 @@ def user_face(uid: str, u: M.User = Depends(current_user), db: Session = Depends
     t = db.get(M.User, uid[:40])
     if not t or t.suspended or (t.id != u.id and blocked_between(db, u.id, t.id)): raise HTTPException(404, "User not found")
     from .realtime import feature
+    from .leaving import hidden_from
+    if hidden_from(u, t): raise HTTPException(404, "User not found")
     face = face_for(db, u, t) if feature(db, u, "personas") else "public"
     ps = (t.profile or {}).get("personas") or {}
     pick = ps.get(face) if face != "public" else None

@@ -306,7 +306,7 @@ def keeping_the_account_closes_every_request(S):
         assert cancel()["scheduled"] is False and rows()[:2] == ["cancelled", "cancelled"]
     def get(role="creator", selfdel=True):
         with S() as db, open_doors(): T.ua = lambda db, k, *x: selfdel if k == "privacy.selfDelete" else 30; u = db.get(M.User, U); u.role = role; db.commit(); return T.my_deletion(u, db)
-    setup({}); g = get(); assert g == {"scheduled": False, "deleteAt": None, "requestedAt": None, "graceDays": 30, "allowed": True, "asked": None, "movedAt": None}
+    setup({}); g = get(); assert g == {"scheduled": False, "deleteAt": None, "requestedAt": None, "graceDays": 30, "allowed": True, "asked": None, "movedAt": None, "waits": ""}
     setup({}, ("deletion", "rejected"), ("deletion", "pending"), ("deletion", "cancelled"), ("access", "pending")); assert get()["asked"] == {"status": "pending", "at": 1}
     setup({}, ("deletion", "rejected"), ("deletion", "scheduled")); assert get()["asked"] == {"status": "rejected", "at": 0}
     assert get(role="support")["allowed"] is False and get(role="owner")["allowed"] is False and get(selfdel=False)["allowed"] is False and get()["allowed"] is True

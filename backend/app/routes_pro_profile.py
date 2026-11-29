@@ -112,7 +112,8 @@ def view_profile(handle: str, u: M.User = Depends(current_user), db: Session = D
     from .routes_feed import blocked_ids
     t = find_by_handle(db, handle)
     nf = HTTPException(404, "No professional profile")
-    if not t or t.suspended or (t.settings or {}).get("deletedAt") or t.id in blocked_ids(db, u): raise nf
+    from .leaving import hidden_from
+    if not t or t.suspended or (t.settings or {}).get("deletedAt") or hidden_from(u, t) or t.id in blocked_ids(db, u): raise nf
     p = get(db, t.id)
     if not p: raise nf
     if t.id != u.id:

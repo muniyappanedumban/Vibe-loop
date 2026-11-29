@@ -110,7 +110,8 @@ def first100(uid: str, u: M.User = Depends(current_user), db: Session = Depends(
     from .routes_v6 import hidden_private
     hide, hid = blocked_ids(db, u), hidden_private(db, u)
     t = db.get(M.User, uid)
-    if not t or uid in hide or t.suspended or (t.settings or {}).get("deletedAt"): raise HTTPException(404, "User not found")
+    from .leaving import hidden_from
+    if not t or uid in hide or t.suspended or (t.settings or {}).get("deletedAt") or hidden_from(u, t): raise HTTPException(404, "User not found")
     rows = db.execute(select(M.Edge.user_id).where(M.Edge.kind == "follow", M.Edge.target == uid).order_by(M.Edge.at, M.Edge.user_id).limit(100)).scalars().all()
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(rows)))} if rows else {}
     fans = [i for i in rows if i in users and not _teen(users[i])]

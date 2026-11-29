@@ -183,7 +183,8 @@ def suggestions(limit: int = Query(12, ge=1, le=30), u: M.User = Depends(current
     out = []
     for i in ids:
         x = users.get(i)
-        if not x or x.suspended or prof(x)["hidden"] or blocked_between(db, u.id, x.id): continue
+        from .leaving import leaving
+        if not x or x.suspended or leaving(x) or prof(x)["hidden"] or blocked_between(db, u.id, x.id): continue
         out.append({"user": user_json(x), "reason": why[i], "private": bool(prof(x)["social_private"])})
         if len(out) >= limit: break
     return out

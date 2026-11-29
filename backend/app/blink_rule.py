@@ -3,12 +3,13 @@ Read once per request and per viewer: ask `Viewer(db, u)` and then `sees(s)` for
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
+from .leaving import leaving
 from .private_account import is_private
 
 
 def alive(s: M.Spark) -> bool: return (s.expires_at or s.at + 86_400_000) > M.now_ms()
 
-def removed(a: M.User | None) -> bool: return not a or bool(a.suspended) or bool((a.settings or {}).get("deletedAt"))
+def removed(a: M.User | None) -> bool: return not a or bool(a.suspended) or bool((a.settings or {}).get("deletedAt")) or leaving(a)
 
 
 def chosen(s: M.Spark, uid: str) -> bool:

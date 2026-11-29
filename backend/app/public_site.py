@@ -125,7 +125,8 @@ summary{{font-weight:700;cursor:pointer}}.av{{width:72px;height:72px;border-radi
 
 
 def _visible_user(u: M.User | None) -> bool:
-    if not u or u.suspended or not u.verified: return False
+    from .leaving import leaving
+    if not u or u.suspended or not u.verified or leaving(u): return False
     p = u.profile or {}
     from .private_account import is_private
     return not (is_private(u) or p.get("hidden") or p.get("teen"))
