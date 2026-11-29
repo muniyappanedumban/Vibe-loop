@@ -3,7 +3,7 @@
 // app (announcements, notices) keep using guard.openLink. Pure, so it can be tested.
 export type Target = { route: string; params: Record<string, string> };
 export type Parsed = { kind: 'open'; target: Target } | { kind: 'resolve'; url: string } | null;
-const ALLOWED: Record<string, Record<string, RegExp>> = { PaymentResult: { orderId: /^[A-Za-z0-9_-]{1,64}$/ } };
+export const OUTSIDE: Record<string, Record<string, RegExp>> = { PaymentResult: { orderId: /^[A-Za-z0-9_-]{1,64}$/ }, QrJoin: { token: /^[A-Za-z0-9_-]{10,64}$/ } };
 
 export function parseIncoming(raw: string | null | undefined): Parsed {
   if (!raw || raw.length > 500) return null;
@@ -11,7 +11,7 @@ export function parseIncoming(raw: string | null | undefined): Parsed {
   const qr = /^vibeloop:\/\/qr\/([A-Za-z0-9_-]{10,64})$/i.exec(url); if (qr) return { kind: 'open', target: { route: 'QrJoin', params: { token: qr[1] } } };
   const open = /^vibeloop:\/\/open\/([A-Za-z][A-Za-z0-9]{1,40})\/?(?:\?(.*))?$/i.exec(url);
   if (open) {
-    const rules = Object.prototype.hasOwnProperty.call(ALLOWED, open[1]) ? ALLOWED[open[1]] : null; if (!rules) return null;
+    const rules = Object.prototype.hasOwnProperty.call(OUTSIDE, open[1]) ? OUTSIDE[open[1]] : null; if (!rules) return null;
     const q = new Map((open[2] ?? '').split('&').filter(Boolean).map(p => { const i = p.indexOf('='); return (i < 0 ? [p, ''] : [p.slice(0, i), p.slice(i + 1)]) as [string, string]; }));
     const params: Record<string, string> = {};
     for (const k of Object.keys(rules)) { const v = q.get(k); if (!v || !rules[k].test(v)) return null; params[k] = v; }   // only the known params are copied

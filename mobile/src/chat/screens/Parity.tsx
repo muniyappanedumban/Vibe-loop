@@ -105,7 +105,7 @@ export function CallScreen({ navigation, route }: any) {
       onEvent('call.end', ev => { if (mine(ev)) end(false); }),
       onEvent('error', ev => { if (String(ev.ref ?? '').startsWith('call.') && ev.ref !== 'call.state') setErr(ev.code === 'call_not_allowed' ? 'You can call friends (or people who allow messages from everyone)' : ev.message); }),
     ];
-    if (!incoming && String(route?.params?.autostart) !== 'false') start();
+    if (!incoming) start();
     return () => { offs.forEach(f => f()); cleanup(); if (v2Ref.current) routeAudio(true); };
   }, []);
   // Signalling came back after a drop → renegotiate right away instead of waiting for the ICE timers.

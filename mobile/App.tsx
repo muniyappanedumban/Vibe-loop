@@ -5,6 +5,7 @@ import { useBackNav } from './src/lib/backNav';
 import { reduceMotion } from './src/lib/motion';
 import { Platform, View, AppState, Text, Pressable, Linking } from 'react-native';
 import { openIncoming } from './src/lib/links';
+import { allowedWebTarget, webParams } from './src/lib/webTarget';
 import { StatusBar } from 'expo-status-bar';
 import { isDark } from './src/theme/appearance';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -135,7 +136,7 @@ import('./src/lib/push').then(m => m.startPushAuto(navRef as any)).catch(() => {
 const GATED = Object.fromEntries(Object.entries(STACK).map(([k, Comp]) => [k, gate(k, Comp)]));
 
 /** Web /app/?s=<Tab>: the tab navigators remount when config arrives (key = tab list), which dropped a deep-linked tab back to the first one. */
-const deepTab = (items: { key: string }[]) => { const w = qs()?.get('s'); return w && items.some(i => i.key === w) ? w : undefined; };
+const deepTab = (items: { key: string }[]) => { const w = allowedWebTarget(qs()?.get('s')); return w && items.some(i => i.key === w) ? w : undefined; };
 function SocialTabs() {
   const cfg = useConfig(s => s.cfg); const items = navItems(cfg, 'social').filter(i => SOCIAL_TABS[i.key]);
   return (
@@ -182,7 +183,7 @@ export default function App() {
   const mode = useSession(s => s.mode); const module = useSession(s => s.module); const modules = useConfig(s => s.cfg.modules);
   useEffect(() => { if (ready && !splashDone) { const t = setTimeout(() => setSplashDone(true), splashFor(module) ? 1200 : 0); return () => clearTimeout(t); } }, [ready]);
   if (!ready || !splashDone) return <LaunchSplash module={module} onDone={ready ? () => setSplashDone(true) : undefined} />;
-  const q = qs(); const target = q?.get('s');
+  const q = qs(); const target = allowedWebTarget(q?.get('s'));   // anyone can send a web link: only listed screens, with checked params
   const chatRoot = module === 'chat' && modules.chat !== false && mode === 'online';
   const root = chatRoot ? 'ChatMain' : 'Main';
   const initial = target === 'Onboarding' || target === 'SignIn' ? target : !target && mode === 'none' ? 'Onboarding' : root;
@@ -192,10 +193,9 @@ export default function App() {
     Linking.getInitialURL().then(u => openIncoming(u, go)).catch(() => {});
     linkSub.current?.remove(); linkSub.current = Linking.addEventListener('url', e => { openIncoming(e.url, go); });
     if (!target || target === 'Onboarding' || target === 'SignIn') return;
-    const params: any = {}; q?.forEach((v, k) => { if (k !== 's' && k !== 'm') params[k] = v; });
-    if (SOCIAL_TABS[target]) navRef.navigate('Main', { screen: target });
-    else if (CHAT_TABS[target]) navRef.navigate('ChatMain', { screen: target });
-    else navRef.navigate(target, params);
+    if (Object.keys(SOCIAL_TABS).includes(target)) navRef.navigate('Main', { screen: target });
+    else if (Object.keys(CHAT_TABS).includes(target)) navRef.navigate('ChatMain', { screen: target });
+    else { const params = webParams(target, k => q?.get(k) ?? null); if (params && Object.keys(STACK).includes(target)) navRef.navigate(target, params); }
   };
   return (
     <SafeAreaProvider>
