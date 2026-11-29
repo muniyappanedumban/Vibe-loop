@@ -46,10 +46,12 @@ def test_staff_cant_store_a_stop_nobody_can_read(client, admin, bad):
     assert client.put("/admin/kv/kill/payouts", headers=admin, json=bad).status_code == 400
     with SessionLocal() as db: assert db.get(M.KV, ("kill", "payouts")).value == before
 def test_taking_an_unreadable_stop_off_needs_the_second_person(client, admin):
+    from tests.test_stop_off import pressers
+    h = pressers(client)
     with SessionLocal() as db: db.merge(M.KV(ns="kill", key="payouts", value={"on": "x"})); db.commit()
-    assert client.put("/admin/kv/kill/payouts", headers=admin, json={"on": False}).status_code == 202
+    assert client.put("/admin/kv/kill/payouts", headers=h, json={"on": False}).status_code == 202
     with SessionLocal() as db: assert db.get(M.KV, ("kill", "payouts")).value == {"on": "x"}
-    assert client.put("/admin/kv/kill/payouts", headers=admin, json={"on": True}).status_code == 200
+    assert client.put("/admin/kv/kill/payouts", headers=h, json={"on": True}).status_code == 200
 def test_a_payout_is_refused_while_the_stop_cant_be_read(client, riya):
     with SessionLocal() as db: db.merge(M.KV(ns="kill", key="payouts", value={"on": "x"})); db.commit()
     assert client.post("/payouts", headers=riya, json={"amount": 500, "approvalToken": "x" * 40}).status_code in (503, 422)

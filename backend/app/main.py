@@ -754,9 +754,9 @@ def kv_put(ns: str, key: str, value: dict, a: M.User = Depends(perm("config")), 
     if ns == "kill":
         from . import makerchecker as _MCk
         cur = db.get(M.KV, (ns, key), with_for_update=True, populate_existing=True)
-        if not isinstance(value.get("on"), bool): raise HTTPException(400, "on must be true or false")
         from .v2common import stopped
-        if cur and stopped(cur.value) and value["on"] is False and (g := _MCk.stop_off(db, a, "kill.off", {"key": key}, f"take the stop '{key}' off")): return g
+        if cur and stopped(cur.value) and value.get("on") is not True and (g := _MCk.stop_off(db, a, "kill.off", {"key": key}, f"take the stop '{key}' off")): return g
+        if not isinstance(value.get("on"), bool): raise HTTPException(400, "on must be true or false")
     db.merge(M.KV(ns=ns, key=key, value=value)); audit(db, a.handle, f"{ns}.set", f"{key}={value}"); db.commit(); return {"ok": True}
 def _kill_off(db: Session, p: dict, ap: M.User):
     db.merge(M.KV(ns="kill", key=p["key"], value={"on": False})); audit(db, ap.handle, "kill.set", f"{p['key']}=off (second person)"); db.commit(); return {"ok": True}
