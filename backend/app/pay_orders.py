@@ -27,6 +27,8 @@ NS = "payunk"
 
 def locked(db: Session, oid: str) -> M.Order | None:
     db.flush()  # autoflush is off: populate_existing must not discard this session's own changes
+    from .locks import took
+    if oid: took(db, "order", oid)
     return db.get(M.Order, oid, with_for_update=True, populate_existing=True)
 
 request_key: contextvars.ContextVar[str] = contextvars.ContextVar("pay_request_key", default="")  # Idempotency-Key header, set per request

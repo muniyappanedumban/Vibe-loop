@@ -6,6 +6,11 @@ from app.db import SessionLocal
 from tests.test_payouts_kyc import KYC, request_payout, setup
 from tests.test_ledger import money_on, _order, _pay
 
+@pytest.fixture(autouse=True)
+def lock_order_is_checked(monkeypatch):
+    from app import locks
+    monkeypatch.setattr(locks, "CHECK", True)
+
 C = "usr_riya"; PAST, FUTURE = -1000, 86_400_000
 def row(status="pending", at=PAST, net=5000, cid=C, kind="tip"):
     with SessionLocal() as db:
@@ -296,3 +301,122 @@ def test_linking_a_lost_one_without_an_amount(client, admin, sale, amount, code,
     assert r.status_code == code and back(sale) == want and is_held("u4") is (code == 200 and not amount)
     if code == 200 and not amount: assert alerted(sale) == 1 and settle(client, admin, amount=4000).status_code == 200 and back(sale) == (4000, "chargeback")
 def test_linking_a_won_one_without_an_amount(client, admin, sale): hook(ev("won", None, 0)); assert link(client, admin, sale).json()["status"] == "won" and not is_held("u4")
+
+
+# ---------- the lock itself, and the order it stands in ----------
+def free(cid=C):
+    """Could another session take this creator's lock right now?"""
+    with SessionLocal() as db: return L.creator_lock(db, cid, wait=False)
+def test_the_lock_answers_true_when_taken_by_waiting_and_by_trying(client):
+    with SessionLocal() as a:
+        assert L.creator_lock(a, C) is True and L.creator_lock(a, C) is True and L.creator_lock(a, C, wait=False) is True
+        assert free() is False and free("u4") is True
+    assert free() is True
+def test_a_try_is_true_once_it_is_free(client):
+    with SessionLocal() as a: assert L.creator_lock(a, C, wait=False) is True and free() is False; a.commit(); assert free() is True
+@pytest.mark.parametrize("held,want,ok", [(("order", "1"), ("dispute", "1"), True), (("dispute", "1"), ("creator", "1"), True), (("creator", "1"), ("token", "1"), True), (("order", "1"), ("creator", "1"), True), (("flag", "1"), ("creator", "1"), True), (("payout", "1"), ("token", "1"), True),
+    (("creator", "1"), ("order", "1"), False), (("creator", "1"), ("dispute", "1"), False), (("dispute", "1"), ("order", "1"), False), (("token", "1"), ("creator", "1"), False), (("refund", "1"), ("dispute", "1"), False), (("creator", "1"), ("flag", "1"), False),
+    (("creator", "1"), ("creator", "2"), True), (("creator", "2"), ("creator", "1"), False), (("creator", "1"), ("creator", "1"), True), (("order", "1"), ("order", "1"), True)])
+def test_the_rule(client, held, want, ok):
+    from app import locks
+    with SessionLocal() as db:
+        db.execute(__import__("sqlalchemy").text("select 1")); locks.took(db, *held)
+        if ok: locks.took(db, *want)
+        else:
+            with pytest.raises(AssertionError): locks.took(db, *want)
+@pytest.mark.parametrize("end_by", ["commit", "rollback"])
+def test_the_rule_starts_again_with_each_transaction(client, end_by):
+    with SessionLocal() as db: L.creator_lock(db, C); getattr(db, end_by)(); from app import pay_orders as PO; PO.locked(db, "ord_x")
+def test_every_lock_helper_says_so(client):
+    """A helper that takes a money row or the creator's lock without telling locks.py would escape the rule."""
+    import pathlib, re, app
+    root = pathlib.Path(app.__file__).parent
+    for f, n in (("pay_orders.py", 1), ("payouts.py", 1), ("security.py", 1), ("disputes.py", 1)):
+        src = (root / f).read_text(); assert len(re.findall(r"with_for_update=True", src)) == n and "took(" in src, f
+    for p in root.glob("*.py"):
+        assert p.name == "ledger.py" or "creatormoney:" not in p.read_text(), p.name
+        assert not re.search(r"db\.get\((?:M\.Order|M\.Payout|RiskFlag|R\.Refund), [^)]*with_for_update", p.read_text()) or p.name in ("pay_orders.py", "payouts.py", "routes_risk.py", "routes_recon.py"), p.name
+
+
+# ---------- what would have met in a circle ----------
+def test_a_first_event_waits_for_the_order_without_the_creator(client, sale):
+    from app import pay_orders as PO
+    from sqlalchemy import text
+    a = SessionLocal(); PO.locked(a, sale); t = threading.Thread(target=lambda: hook(ev("lost", sale))); t.start(); t.join(0.7); assert t.is_alive()
+    a.execute(text("set local lock_timeout = '1s'")); L.creator_lock(a, "u4"); a.commit(); a.close(); t.join(10)   # resolve or link of another dispute of this order goes on
+    assert not t.is_alive() and dp()["status"] == "lost"
+def test_the_liability_page_keeps_no_creator_locked(client, admin, monkeypatch):
+    real, seen = L.balances, []
+    def spy(db, cid, *a, **k): row(cid=cid); b = real(db, cid, *a, **k); seen.append((cid, all(free(c) for c in (C, "u4")))); return b
+    row(); row(cid="u4"); monkeypatch.setattr(L, "balances", spy)
+    assert client.get("/admin/books/liability", headers=admin).status_code == 200 and {c for c, _ in seen} >= {C, "u4"} and all(ok for _, ok in seen)
+def due_flags(*cids):
+    from app.routes_risk import RiskFlag
+    with SessionLocal() as db: db.add_all(RiskFlag(kind="circular_money", severity="high", subject_type="creator", subject_id=c, action="hold_due", dedupe=M.nid("d")) for c in cids); db.commit()
+def scan():
+    from app import routes_risk as RR
+    with SessionLocal() as db: return RR.scan(db, force=True)
+def actions():
+    from app.routes_risk import RiskFlag
+    with SessionLocal() as db: return {f.subject_id: f.action for f in db.query(RiskFlag).filter(RiskFlag.subject_id.in_((C, "u4")))}
+def test_the_scan_holds_one_creator_at_a_time(client, monkeypatch):
+    real, seen = L.set_hold, []
+    def spy(db, cid, *a): seen.append([c for c in (C, "u4") if c != cid and not free(c)]); return real(db, cid, *a)
+    due_flags(C, "u4"); monkeypatch.setattr(L, "set_hold", spy); scan(); assert seen == [[], []] and is_held() and is_held("u4") and actions() == {C: "auto_hold", "u4": "auto_hold"}
+def test_while_it_looks_the_scan_holds_nobody(client, monkeypatch):
+    from app import routes_risk as RR
+    out = []
+    def found(db, cfg, now): f = RR.flag(db, "circular_money", "high", "creator", C, {}, {**cfg, "autoHoldOnHigh": True}); out.append(free()); return [f]
+    monkeypatch.setattr(RR, "DETECTORS", [found]); r = scan(); assert out == [True] and r["autoHolds"] == 1 and is_held()
+def test_a_scan_that_broke_off_is_finished_by_the_next(client, monkeypatch):
+    real = L.set_hold
+    def boom(db, cid, *a):
+        if cid == "u4": raise RuntimeError("x")
+        return real(db, cid, *a)
+    due_flags(C, "u4"); monkeypatch.setattr(L, "set_hold", boom)
+    with pytest.raises(RuntimeError): scan()
+    monkeypatch.setattr(L, "set_hold", real); scan(); assert is_held() and is_held("u4")
+def test_a_hold_already_on_is_left_as_it_is(client): hold(True, C, "staff says"); due_flags(C); scan(); assert reason(C) == "staff says" and actions() == {C: ""}
+def test_staff_who_decide_first_are_not_overruled(client):
+    from app.routes_risk import RiskFlag
+    due_flags(C)
+    with SessionLocal() as db: f = db.query(RiskFlag).filter_by(subject_id=C).one(); f.action, f.status = "dismiss", "dismissed"; db.commit()
+    scan(); assert not is_held()
+@pytest.mark.parametrize("amount,code", [(10001, 400), (4000, 200)])
+def test_linked_while_somebody_resolves_the_order_still_limits_the_amount(client, admin, sale, monkeypatch, amount, code):
+    hook(ev("created", None, 0)); real, once = D._get, []
+    def late(db, did):
+        r = real(db, did)
+        if not once: once.append(1); assert link(client, admin, sale).status_code == 200
+        return r
+    monkeypatch.setattr(D, "_get", late); r = settle(client, admin, amount=amount); assert r.status_code == code and back(sale)[0] == (4000 if code == 200 else 0)
+
+
+# ---------- an approval is carried out once ----------
+def approval():
+    from app import makerchecker as MC
+    with SessionLocal() as db: r = MC.ApprovalRequest(action="policy", target="test.x", payload={}, requested_by="usr_riya", requested_handle="@r"); db.add(r); db.commit(); return r.id
+def decide(rid):
+    from app import makerchecker as MC
+    with SessionLocal() as db:
+        try: return MC.decide(db, rid, db.get(M.User, "usr_admin"), True, "").status
+        except Exception as e: return getattr(e, "status_code", repr(e))
+@pytest.mark.parametrize("commits", [True, False])
+def test_two_approvers_carry_it_out_once(client, monkeypatch, commits):
+    from app import makerchecker as MC
+    n, inside, go = [], threading.Event(), threading.Event()
+    def fn(db, p, who):
+        n.append(1); commits and db.commit(); inside.set(); go.wait(5); return {"ok": 1}
+    monkeypatch.setitem(MC.EXECUTORS, "test.x", fn); rid, out = approval(), []; t = threading.Thread(target=lambda: out.append(decide(rid))); t.start(); assert inside.wait(5)
+    u = threading.Thread(target=lambda: out.append(decide(rid))); u.start(); u.join(1); go.set(); t.join(10); u.join(10); assert sorted(out, key=str) == [409, "executed"] and len(n) == 1
+def test_one_approver_is_enough_and_the_result_is_kept(client, monkeypatch):
+    from app import makerchecker as MC
+    monkeypatch.setitem(MC.EXECUTORS, "test.x", lambda db, p, w: {"done": 1}); rid = approval(); assert decide(rid) == "executed"
+    with SessionLocal() as db: assert db.get(MC.ApprovalRequest, rid).result == {"done": 1}
+@pytest.mark.parametrize("err,shown", [("http", "failed"), ("other", "RuntimeError('x')")])
+def test_one_that_fails_is_failed_and_not_pending(client, monkeypatch, err, shown):
+    from app import makerchecker as MC
+    from fastapi import HTTPException
+    def fn(db, p, w): raise HTTPException(409, "no") if err == "http" else RuntimeError("x")
+    monkeypatch.setitem(MC.EXECUTORS, "test.x", fn); rid = approval(); assert decide(rid) == shown
+    with SessionLocal() as db: assert db.get(MC.ApprovalRequest, rid).status == "failed"

@@ -38,7 +38,9 @@ def locked_refund(db: Session, rid: str) -> tuple[R.Refund | None, M.Order | Non
     from .pay_orders import locked
     r = db.get(R.Refund, rid)
     if not r: return None, None
-    o = locked(db, r.order_id); return db.get(R.Refund, rid, with_for_update=True, populate_existing=True), o
+    o = locked(db, r.order_id)
+    from .locks import took
+    took(db, "refund", rid); return db.get(R.Refund, rid, with_for_update=True, populate_existing=True), o
 
 # ---------- refunds ----------
 class RefundIn(BaseModel):

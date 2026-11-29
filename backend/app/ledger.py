@@ -188,11 +188,12 @@ def adjust(db: Session, creator_id: str, amount: int, reason: str, key: str, by:
     return e
 
 def creator_lock(db: Session, creator_id: str, wait: bool = True) -> bool:
-    """One at a time per creator until this transaction ends: a payout request, a hold put on or taken off, rows coming due. Lock order:
-    order row, then this, then KV/token rows. Nobody who waits for this lock may hold another creator's, except the risk scan (and only one
-    scan runs), so release_due for everybody never waits."""
+    """One at a time per creator until this transaction ends: a payout request, a hold put on or taken off, rows coming due. The order of
+    locks is in locks.py. release_due for everybody never waits."""
     from sqlalchemy import text
+    from .locks import took
     db.flush()
+    if wait: took(db, "creator", creator_id)   # a try never waits, so it can't be part of a circle
     return bool(db.scalar(text(f"SELECT {'pg_advisory_xact_lock' if wait else 'pg_try_advisory_xact_lock'}(hashtextextended(:k, 0))" + (" IS NOT NULL" if wait else "")), {"k": f"creatormoney:{creator_id}"}))
 
 def release_due(db: Session, creator_id: str | None = None) -> int:
@@ -237,10 +238,10 @@ def set_hold(db: Session, creator_id: str, on: bool, reason: str, by: str):
     db.flush(); _forget_status(db)
 
 
-def balances(db: Session, creator_id: str) -> dict:
+def balances(db: Session, creator_id: str, release: bool = True) -> dict:
     """available = cleared earnings (status available) minus payouts requested or paid. Payout rows carry negative net
     with status requested -> paid, or reversed when rejected/failed (then they no longer count)."""
-    release_due(db, creator_id)
+    if release: release_due(db, creator_id)   # False: the caller goes through many creators and has released before
     mine = (LedgerEntry.account == "creator", LedgerEntry.creator_id == creator_id)
     rows = db.execute(select(LedgerEntry.status, func.coalesce(func.sum(LedgerEntry.net), 0)).where(*mine, LedgerEntry.kind != "payout")
                       .group_by(LedgerEntry.status)).all()

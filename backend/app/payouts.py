@@ -129,7 +129,8 @@ def put_kyc_settings(b: dict, a: M.User = Depends(FIN), db: Session = Depends(ge
 # ---------------- send + settle ----------------
 def locked(db: Session, pid: str) -> M.Payout | None:
     """The payout row, re-read under its lock. Everything that changes a payout starts here (then transfer, ledger)."""
-    db.flush(); return db.get(M.Payout, pid, with_for_update=True, populate_existing=True)
+    from .locks import took
+    db.flush(); took(db, "payout", pid); return db.get(M.Payout, pid, with_for_update=True, populate_existing=True)
 
 def _alert(db: Session, p: M.Payout, why: str):
     if db.scalar(select(M.Audit.id).where(M.Audit.action == "payout.alert", M.Audit.detail == f"{p.id}: {why}"[:300]).limit(1)): return

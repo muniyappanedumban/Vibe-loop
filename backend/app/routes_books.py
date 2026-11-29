@@ -79,7 +79,7 @@ def liability(limit: int = Query(100, ge=1, le=1000), format: Literal["json", "c
     users = {u.id: u for u in db.scalars(select(M.User).where(M.User.id.in_(ids or [""])))}
     rows = []
     for cid in ids:
-        b = L.balances(db, cid)
+        b = L.balances(db, cid, release=False)   # released above: no lock is kept from one creator to the next
         owed = b["available"] + b["pending"] + b["held"] + b["payoutRequested"]
         if owed:
             rows.append({"creatorId": cid, "handle": users[cid].handle if cid in users else "", "available": b["available"], "pending": b["pending"],

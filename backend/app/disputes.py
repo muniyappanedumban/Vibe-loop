@@ -35,6 +35,11 @@ def _json(d: dict) -> dict: return {k: d.get(k) for k in ("id", "provider", "pro
 
 def _reason(d: dict) -> str: return f"chargeback {d['id']}"[:200]
 
+def _locked(db: Session, did: str):
+    """The dispute's row, locked and read again. After the order, before the creator (locks.py)."""
+    from .locks import took
+    took(db, "dispute", did); return db.get(M.KV, (NS, did), with_for_update=True, populate_existing=True)
+
 def _creator(db: Session, d: dict) -> str | None:
     o = db.get(M.Order, d["orderId"]) if d.get("orderId") else None
     return o.creator_id if o else None
@@ -67,7 +72,8 @@ def _log(d: dict, by: str, what: str): d["history"] = [*(d.get("history") or [])
 def open_dispute(db: Session, provider: str, ref: str, order_id: str | None, amount: int, reason: str, by: str) -> dict:
     did = f"{provider}:{ref}"[:80]; r = _get(db, did)
     if r: return r.value
-    o = db.get(M.Order, order_id) if order_id else None
+    from .pay_orders import locked
+    o = locked(db, order_id) if order_id else None   # the order first, as everywhere: a first event may already be the outcome
     d = {"id": did, "provider": provider, "providerRef": ref, "orderId": o.id if o else None, "amount": min(amount, o.amount) if o else amount,
          "status": "open" if o else "unmatched", "reason": reason[:200], "at": M.now_ms(), "history": []}
     _log(d, by, "opened" if o else "opened — no matching order")
@@ -84,7 +90,7 @@ def resolve(db: Session, d: dict, outcome: str, by: str, note: str = "") -> dict
     if d["status"] == "unmatched": raise HTTPException(409, "Link the dispute to an order first")
     if outcome == "lost" and not d["amount"]: raise HTTPException(409, "The gateway gave no amount: enter what the bank took")
     from .pay_orders import locked
-    o = locked(db, d["orderId"]); r = db.get(M.KV, (NS, d["id"]), with_for_update=True, populate_existing=True)
+    o = locked(db, d["orderId"]); r = _locked(db, d["id"])
     if r and r.value["status"] in ("won", "lost"): return dict(r.value)   # another caller closed it while this one waited for the order
     if outcome == "lost" and o:
         from . import ledger
@@ -118,8 +124,10 @@ def from_webhook(db: Session, provider: str, ev: dict) -> dict | None:
     r = _get(db, f"{provider}:{ref}"[:80])
     d = dict(r.value) if r else open_dispute(db, provider, str(ref), order_id, amount, "provider webhook", f"webhook:{provider}")
     if phase in ("won", "lost") and d["status"] == "unmatched":
-        sp = db.begin_nested(); r = db.get(M.KV, (NS, d["id"]), with_for_update=True, populate_existing=True); d = dict(r.value)
-        if d["status"] != "unmatched": sp.rollback()   # linked meanwhile: decided below, without this row's lock (lock order: order first)
+        sp = db.begin_nested(); r = _locked(db, d["id"]); d = dict(r.value)
+        if d["status"] != "unmatched":
+            from .locks import forget
+            sp.rollback(); forget(db, "dispute", d["id"])   # linked meanwhile: decided below, without this row's lock (lock order: order first)
         else: _keep(db, r, d, phase, amount, provider); sp.commit(); return d
     if d["status"] == "open" and (phase in ("won", "lost") or (amount and not d["amount"])):
         from .pay_orders import locked
@@ -194,7 +202,7 @@ class LinkIn(BaseModel):
 def link(did: str, b: LinkIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     from . import pay_orders as PO
     o = PO.locked(db, b.orderId)   # order, then the dispute's row, then the creator: as resolve does
-    r = db.get(M.KV, (NS, did), with_for_update=True, populate_existing=True)
+    r = _locked(db, did)
     if not r: raise HTTPException(404, "Dispute not found")
     d = dict(r.value)
     if d["status"] != "unmatched": raise HTTPException(409, "Only unmatched disputes can be linked")
@@ -220,6 +228,8 @@ def resolve_manual(did: str, b: ResolveIn, a: M.User = Depends(FIN), db: Session
     r = _get(db, did)
     if not r: raise HTTPException(404, "Dispute not found")
     from .pay_orders import locked
-    o = locked(db, r.value["orderId"]) if r.value.get("orderId") else None; db.refresh(r); d = dict(r.value)   # order first, then what is stored now
+    o = locked(db, r.value["orderId"]) if r.value.get("orderId") else None; db.refresh(r)
+    if not o and r.value.get("orderId"): o = locked(db, r.value["orderId"]); db.refresh(r)   # linked between the first read and now
+    d = dict(r.value)   # order first, then what is stored now
     if d["status"] == "open" and b.outcome == "lost": _entered(d, b.amount, o, a.handle)
     d = resolve(db, d, b.outcome, a.handle, b.note); r.value = dict(d); db.commit(); return _json(d)

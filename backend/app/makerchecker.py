@@ -94,6 +94,7 @@ def decide(db: Session, rid: str, approver: M.User, approve: bool, note: str) ->
         r.status = "rejected"; audit(db, approver.handle, "approval.reject", f"{r.id} {r.target} {note}"); db.commit(); return r
     fn = EXECUTORS.get(r.target)
     if not fn: raise HTTPException(500, f"No executor for {r.target}")
+    r.status = "executing"; db.commit()   # who decided is final BEFORE anything is carried out: the executor commits, and the row's lock ends there
     tok = _executing.set(True)
     try:
         res = fn(db, r.payload, approver)
@@ -101,6 +102,9 @@ def decide(db: Session, rid: str, approver: M.User, approve: bool, note: str) ->
     except HTTPException as e:
         db.rollback(); r = db.get(ApprovalRequest, rid); r.status, r.decided_by, r.decided_at, r.note = "failed", approver.handle, M.now_ms(), note[:300]
         r.result = {"error": e.detail, "status": e.status_code}
+    except Exception:
+        db.rollback(); r = db.get(ApprovalRequest, rid); r.status, r.result = "failed", {"error": "It broke off. Check what was done before asking again.", "status": 500}
+        audit(db, approver.handle, "approval.broke_off", f"{r.id} {r.target}"); db.commit(); raise
     finally:
         _executing.reset(tok)
     audit(db, approver.handle, f"approval.{r.status}", f"{r.id} {r.target} requested by {r.requested_handle} {note}"); db.commit()
