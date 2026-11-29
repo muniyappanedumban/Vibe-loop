@@ -48,6 +48,20 @@ def test_change_needs_the_authenticator_code_when_2fa_is_on(client, riya, totp):
     assert change(client, riya).status_code == 403 and change(client, riya, totp="000000").status_code == 403
     assert change(client, riya, totp=now()).status_code == 200
 
+def test_both_kinds_of_sign_in_are_ended(client, riya):
+    tv = user("usr_riya").token_version or 0; assert change(client, riya).status_code == 200
+    assert user("usr_riya").token_version == tv + 1      # access tokens without a session
+    with SessionLocal() as db: assert db.query(M.AuthSession).filter_by(user_id="usr_riya").count() and not db.query(M.AuthSession).filter_by(user_id="usr_riya", revoked_at=None).count()
+
+def test_two_changes_at_once_only_the_first_counts(client, riya, monkeypatch):
+    import threading
+    real, gate, out, pws = RP.hash_password, threading.Event(), [], [SP.generate(), SP.generate()]
+    def slow(pw): gate.wait(1.5); return real(pw)          # both requests are past the password check before either writes, unless they take turns
+    monkeypatch.setattr(RP, "hash_password", slow); limiter.reset()
+    ts = [threading.Thread(target=lambda p=p: out.append((p, client.post("/me/password", json={"current": seed.DEMO_PASSWORD, "new": p}, headers=riya).status_code))) for p in pws]
+    [t.start() for t in ts]; [t.join(20) for t in ts]
+    won = [p for p, s in out if s == 200]; assert len(won) == 1 and len(out) == 2 and verify_password(won[0], user("usr_riya").password_hash)
+
 def test_a_malformed_request_never_repeats_the_password(client, riya, admin):
     S = "S3cret-should-not-echo-" + "x" * 300
     bad = [("/me/password", riya, {"current": S, "new": NEW}), ("/me/password", riya, {"current": S}), ("/me/password", riya, {"current": [S], "new": 1}),
@@ -60,7 +74,8 @@ def test_a_recovery_code_works_once_like_at_sign_in_and_is_not_wasted(client, ri
     from app.routes_security import new_recovery_codes
     on, _ = totp; on("usr_riya")
     with SessionLocal() as db: c = new_recovery_codes(db, db.get(M.User, "usr_riya")); db.commit()
-    left = lambda: SessionLocal().query(M.RecoveryCode).filter_by(user_id="usr_riya", used_at=None).count()  # noqa: E731
+    def left():
+        with SessionLocal() as db: return db.query(M.RecoveryCode).filter_by(user_id="usr_riya", used_at=None).count()
     n = len(c); assert change(client, riya, cur="wrong", totp=c[0]).status_code == 403 and left() == n
     assert change(client, riya, new=seed.DEMO_PASSWORD, totp=c[0]).status_code == 400 and left() == n
     assert change(client, riya, totp=c[0]).status_code == 200 and left() == n - 1
