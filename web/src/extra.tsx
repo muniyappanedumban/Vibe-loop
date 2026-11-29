@@ -212,7 +212,7 @@ export function Preview({ id }: { id: string }) {
             </div>
           </figure>);
         return <div className="previews">{(c.placements.length ? c.placements : ['feed']).map(card)}</div>; }}</Gate>
-      <p className="muted small">Every ad shows the Sponsored label with "Why am I seeing this?", and people can hide or report it. Ads never appear in Hush.</p>
+      <p className="muted small">Every ad shows the Sponsored label with "Why am I seeing this?", and people can hide or report it. In Hush, ads appear only in the places VibeLoop has switched on, never inside a conversation or a call.</p>
     </section>
   );
 }
