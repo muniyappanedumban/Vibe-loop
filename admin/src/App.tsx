@@ -1,5 +1,6 @@
 import { Fragment, createContext, useContext, useEffect, useMemo, useReducer, useState } from 'react';
 import { MADE_BY } from './madeBy';
+import { Blueprint } from './pages/Blueprint';
 import { KycDesk } from './pages/KycDesk';
 import { Approvals } from './pages/Approvals';
 import { TxMonitor } from './pages/TxMonitor';
@@ -84,6 +85,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['campaigns', 'Campaigns'],
   ['roles', 'Role Matrix'],
   ['navigation', 'Nav Builder'],
+  ['blueprint', 'Blueprint'],
   ['themes', 'Theme Studio'],
   ['presets', 'Filter Presets'],
   ['catalog10k', 'Feature Catalogue (10k)'],
@@ -178,6 +180,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   promocentre: 'marketing.read',
   campaigns: 'marketing.read',
   roles: 'roles.read',
+  blueprint: 'config.read',
   navigation: 'config.read',
   themes: 'config.read',
   presets: 'config.read',
@@ -2693,6 +2696,7 @@ function Tabs<T extends string>({ v, set, opts }: { v: T; set: (t: T) => void; o
 }
 
 const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): add yours as a new line
+  blueprint: Blueprint,
   abuse: Abuse,
   adsdesk: AdsDesk,
   reach: ReachOverview,

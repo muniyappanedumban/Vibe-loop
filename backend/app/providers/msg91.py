@@ -4,7 +4,7 @@ We always generate and hash the code ourselves (routes_identity / auth_otp) and 
 verification never depends on MSG91. Config (Admin → Plugs → MSG91): authKey (shared), emailTemplateId + emailSender,
 smsTemplateId (DLT-approved template with ##OTP##). Older configs stored templateId/sender for email — read as fallbacks.
 Never log the code, the full phone number or the full email."""
-import httpx
+from ..resilience import http as httpx  # EM-21-032 circuit breaker per provider host
 from .common import TIMEOUT, err_text
 
 BASE = "https://control.msg91.com/api/v5"
