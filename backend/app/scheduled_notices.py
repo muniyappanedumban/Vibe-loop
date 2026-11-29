@@ -6,13 +6,16 @@ The first run stores a start marker and ignores anything due before it; otherwis
 Everything is re-checked at release: deleted, expired, sender suspended / left / not allowed to post, and per person: still a
 member, not suspended, not muted, not a pending request, no block either way. Sealed text is never put in a notice."""
 import logging, threading
-from sqlalchemy import select, or_, and_
+from sqlalchemy import select, delete, or_, and_
 from sqlalchemy.dialects.postgresql import insert
 from .db import SessionLocal
 from . import models as M
 
 log = logging.getLogger("vibeloop.scheduled")
 NS, START = "sched_sent", "_start"
+TRY = "sched_try"                     # failed releases: {n, next}; never blocks other messages
+BACKOFF_MIN = (1, 5, 30, 120)         # then give up: claimed, logged and audited, nobody told
+KEEP_MS = 45 * 86_400_000             # sends are at most 30 days ahead
 
 
 def _start(db) -> int:
@@ -68,18 +71,47 @@ def release_one(db, mid: str) -> bool:
 def release_due(db, limit: int = 200) -> int:
     start, now = _start(db), M.now_ms()
     done = select(M.KV.key).where(M.KV.ns == NS, M.KV.key == M.ChatMsg.id).exists()
-    ids = db.scalars(select(M.ChatMsg.id).where(M.ChatMsg.send_at.is_not(None), M.ChatMsg.send_at <= now, M.ChatMsg.send_at > start, ~done)
+    waiting = [r.key for r in db.scalars(select(M.KV).where(M.KV.ns == TRY)) if int(r.value["next"]) > now]   # few rows; epoch ms overflows SQL INTEGER
+    ids = db.scalars(select(M.ChatMsg.id).where(M.ChatMsg.send_at.is_not(None), M.ChatMsg.send_at <= now, M.ChatMsg.send_at > start, ~done, M.ChatMsg.id.notin_(waiting))
                      .order_by(M.ChatMsg.send_at, M.ChatMsg.id).limit(limit)).all()
     n = 0
     for mid in ids:
         try: n += release_one(db, mid)
-        except Exception: db.rollback(); log.exception("scheduled message %s: release failed, will retry", mid)
+        except Exception as e:
+            db.rollback(); log.exception("scheduled message %s: release failed", mid)
+            try: _failed(db, mid, type(e).__name__)
+            except Exception: db.rollback(); log.exception("scheduled message %s: could not record the failure", mid)
     return n
 
 
+def _failed(db, mid: str, err: str):
+    from .security import audit
+    r = db.get(M.KV, (TRY, mid), with_for_update=True, populate_existing=True); n = int((r.value if r else {}).get("n", 0)) + 1
+    if n > len(BACKOFF_MIN):
+        db.execute(insert(M.KV).values(ns=NS, key=mid, value={"at": M.now_ms(), "gaveUp": err}).on_conflict_do_nothing(index_elements=[M.KV.ns, M.KV.key]))
+        if r: db.delete(r)
+        audit(db, "system", "chat.scheduled_notice_failed", f"{mid} {err} after {n} attempts")
+    else: db.merge(M.KV(ns=TRY, key=mid, value={"n": n, "next": M.now_ms() + BACKOFF_MIN[n - 1] * 60_000}))
+    db.commit()
+
+
+def cleanup(db) -> int:
+    """Drop old claims. The start marker moves forward in the same transaction, so a dropped claim can't notify again."""
+    cut = M.now_ms() - KEEP_MS
+    s = db.get(M.KV, (NS, START), with_for_update=True, populate_existing=True)
+    if not s or int(s.value["at"]) >= cut: db.rollback(); return 0
+    s.value = {"at": cut}
+    old = [r.key for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key != START)) if int(r.value["at"]) < cut]
+    n = sum(db.execute(delete(M.KV).where(M.KV.ns == NS, M.KV.key.in_(old[i:i + 500]))).rowcount for i in range(0, len(old), 500))
+    db.commit(); return n
+
+
 def loop(stop: threading.Event, every_sec: int = 15):
+    last = 0
     while not stop.wait(every_sec):
         db = SessionLocal()
-        try: release_due(db)
+        try:
+            release_due(db)
+            if M.now_ms() - last > 86_400_000: cleanup(db); last = M.now_ms()
         except Exception: db.rollback(); log.exception("scheduled messages: run failed")
         finally: db.close()

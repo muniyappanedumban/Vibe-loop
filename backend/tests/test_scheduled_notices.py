@@ -126,3 +126,48 @@ def test_group_mentions_only(due):
     a, b = notices("u6", "mention"), notices("u1", "mention"); m = notices("u1")
     due(conv="cv_weekend", text=f"plan for {h}")
     assert run() == 1 and notices("u6", "mention") == a + 1 and notices("u1", "mention") == b and notices("u1") == m
+
+
+def _boom_for(monkeypatch, bad):
+    real = S._notify
+    def f(db, m, c, u):
+        if m.id == bad: raise ValueError("poison")
+        real(db, m, c, u)
+    monkeypatch.setattr(S, "_notify", f)
+
+
+def test_a_poison_message_cannot_block_newer_ones(due, monkeypatch):
+    before = notices(HER); bad = due(ago=9000); good = due(ago=1000); _boom_for(monkeypatch, bad)
+    with SessionLocal() as db:
+        assert S.release_due(db, limit=1) == 0          # the poison one is first in line
+        assert S.release_due(db, limit=1) == 1          # and is now waiting, so the next one goes out
+    assert notices(HER) == before + 1
+
+
+def test_gives_up_after_the_backoff_and_audits_it(due, monkeypatch):
+    before = notices(HER); bad = due(); _boom_for(monkeypatch, bad)
+    for i in range(len(S.BACKOFF_MIN) + 1):
+        assert run() == 0
+        with SessionLocal() as db:
+            r = db.get(M.KV, (S.TRY, bad))
+            if r: r.value = {**r.value, "next": 0}; db.commit()
+    with SessionLocal() as db:
+        assert db.get(M.KV, (S.NS, bad)).value["gaveUp"] == "ValueError" and db.get(M.KV, (S.TRY, bad)) is None
+        assert db.query(M.Audit).filter_by(action="chat.scheduled_notice_failed").count() == 1
+    monkeypatch.undo()
+    assert run() == 0 and notices(HER) == before
+
+
+def test_waits_for_its_backoff(due, monkeypatch):
+    bad = due(); _boom_for(monkeypatch, bad); run(); run()
+    with SessionLocal() as db: assert db.get(M.KV, (S.TRY, bad)).value["n"] == 1
+
+
+def test_cleanup_never_notifies_again(due):
+    old = M.now_ms() - S.KEEP_MS - 60_000; mid = due(ago=S.KEEP_MS + 60_000); new = due()
+    with SessionLocal() as db:
+        db.merge(M.KV(ns=S.NS, key=S.START, value={"at": old - 1000})); db.merge(M.KV(ns=S.NS, key=mid, value={"at": old})); db.commit()
+    assert run() == 1; before = notices(HER)
+    with SessionLocal() as db: assert S.cleanup(db) == 1
+    with SessionLocal() as db: assert db.get(M.KV, (S.NS, mid)) is None and db.get(M.KV, (S.NS, new)) is not None
+    assert run() == 0 and notices(HER) == before
