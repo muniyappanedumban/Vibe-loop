@@ -16,6 +16,11 @@ def test_pause_is_bounded_and_bad_values_are_no_pause():
 def test_account_and_unknown_kinds_are_never_paused(kind): assert CATEGORY.get(kind, "account") == "account"
 
 
+def test_budget_bad_values_are_no_limit():
+    for v in (0, -1, 61, 10 ** 9, "5", 5.0, True, None, [5], {}): assert push.push_budget({"push": {"budgetPerHour": v}}) is None, v
+    assert push.push_budget({"push": {"budgetPerHour": 5}}) == 5
+    for s in (None, {}, {"push": None}, {"push": "x"}): assert push.push_budget(s) is None
+
 def _sent(monkeypatch, uid, kind):
     """Runs the real gate; True if it got as far as sending."""
     from app import models as M

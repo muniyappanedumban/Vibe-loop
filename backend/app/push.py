@@ -89,6 +89,11 @@ def paused_until(settings: dict | None, now: int) -> int | None:
     t = (settings or {}).get("pushPausedUntil")
     return t if type(t) is int and now < t <= now + PAUSE_MAX_MIN * 60_000 else None
 
+def push_budget(settings: dict | None) -> int | None:
+    """Pushes an hour the person allows, or None for no limit. Anything that isn't 1-60 is no limit."""
+    p = (settings or {}).get("push"); n = p.get("budgetPerHour") if isinstance(p, dict) else None
+    return n if type(n) is int and 1 <= n <= 60 else None
+
 def _send_notice(uid: str, n: dict):
     _send(uid, n["kind"], n["title"], n.get("body") or "", {"route": n.get("route"), "params": n.get("params"), "kind": n["kind"], "noticeId": n.get("id")}, False, n.get("module"))
 
@@ -109,11 +114,11 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             vip = NR.is_priority(db, u, module, data)  # priority contacts break through quiet hours and focus modes
             if not vip and in_quiet_hours(u.settings or {}) and not urgent: return
             if paused_until(u.settings, M.now_ms()) and not urgent and CATEGORY.get(kind, "account") != "account": return  # curated #038: one-tap pause; account/security alerts still arrive
-            budget = ((u.settings or {}).get("push") or {}).get("budgetPerHour")  # proposal P10: you set the ceiling; calls + account alerts are exempt
+            budget = push_budget(u.settings)  # proposal P10: you set the ceiling; calls + account alerts are exempt
             if budget and not urgent and CATEGORY.get(kind, "account") not in ("calls", "account"):
                 ntok = max(1, sum(1 for t in toks if t.provider == "expo"))
                 sent = db.scalar(select(func.count()).select_from(M.PushSend).where(M.PushSend.user_id == uid, M.PushSend.status == "sent", M.PushSend.at > M.now_ms() - 3_600_000)) or 0
-                if sent >= int(budget) * ntok: return  # still in the in-app notifications list
+                if sent >= budget * ntok: return  # still in the in-app notifications list
             from . import focus_modes as FM  # CAT10K M025: active focus mode holds back pushes except allowed people/chats
             if not vip and not FM.gate(db, u, module, data): db.commit(); return
             if (((u.settings or {}).get("push") or {}).get(CATEGORY.get(kind, "account"))) is False: return   # per-category switch
