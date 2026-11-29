@@ -231,6 +231,10 @@ def test_unit_things_that_are_no_times_are_dropped_and_the_row_is_repaired(at):
     r, v = push.slot({"at": at, "held": 0}, 5 * H); assert r == 0 and v == {"at": [5 * H], "held": 0}
 
 
+@pytest.mark.parametrize("row", [None, [], ["x"], "text", 5, True])
+def test_unit_a_row_that_is_no_dict_is_empty_and_repaired(row): assert push.slot(row, 5 * H) == (0, {"at": [5 * H], "held": 0})
+
+
 @pytest.mark.parametrize("held", ["x", None, -3, float("nan"), True, [1]])
 def test_unit_an_odd_count_is_none(held): assert push.slot({"at": [], "held": held}, 5 * H)[0] == 0
 

@@ -99,6 +99,7 @@ def _db_ms(db) -> int:
 def slot(v: dict, now: int, per_hour: int | None = None) -> tuple[int | None, dict]:
     """The rule alone: (held before this push, or None to hold it; the new value)."""
     n = per_hour or SECURITY_PER_HOUR
+    if not isinstance(v, dict): v = {}      # a damaged row: counted as empty and repaired by the write
     num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool) and abs(x) < 1e15   # noqa: E731
     # A stamp from the future is counted and becomes "now": never forgotten (that would lift the limit), and it can't hold it longer than an hour.
     at = v.get("at"); at = [int(min(t, now)) for t in (at if isinstance(at, list) else []) if num(t) and t > now - 3_600_000]
