@@ -768,8 +768,8 @@ def admin_search(q: str = Query(min_length=1, max_length=100), a: M.User = Depen
     from .perms import user_perms
     mine = user_perms(db, a); like = f"%{q}%"
     return {"users": [user_admin_json(u) for u in db.scalars(select(M.User).where(or_(M.User.handle.ilike(like), M.User.name.ilike(like), M.User.email.ilike(like))).limit(20))],
-            "posts": [{"id": p.id, "text": p.text} for p in db.scalars(select(M.Post).where(M.Post.text.ilike(like)).limit(20))],
-            "loops": [{"id": l.id, "title": l.title} for l in db.scalars(select(M.Loop).where(M.Loop.title.ilike(like)).limit(20))],
+            "posts": [{"id": p.id, "text": p.text} for p in db.scalars(select(M.Post).where(M.Post.text.ilike(like), *([] if "moderation.read" in mine else [M.Post.hidden.is_(False)])).limit(20))] if "content.read" in mine else [],
+            "loops": [{"id": l.id, "title": l.title} for l in db.scalars(select(M.Loop).where(M.Loop.title.ilike(like)).limit(20))] if "content.read" in mine else [],
             "audit": [{"id": x.id, "action": x.action, "detail": x.detail} for x in db.scalars(select(M.Audit).where(or_(M.Audit.action.ilike(like), M.Audit.detail.ilike(like))).limit(20))] if "audit.read" in mine else [],
             "promos": [{"id": x.id, "title": x.title, "active": x.active, "placement": x.placement} for x in db.scalars(select(M.Promo).where(or_(M.Promo.title.ilike(like), M.Promo.body.ilike(like), M.Promo.id.ilike(like))).limit(20))] if "marketing.read" in mine else [],
             "uploads": [{"id": m.id, "name": m.name, "kind": m.kind, "mime": m.mime, "size": m.size} for m in db.scalars(select(M.MediaFile).where(or_(M.MediaFile.name.ilike(like), M.MediaFile.id.ilike(like))).limit(20))] if "ops.read" in mine else []}
