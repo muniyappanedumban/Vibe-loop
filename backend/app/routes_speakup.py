@@ -122,6 +122,8 @@ def own_attachments(db: Session, u: M.User, evidence: list[str]):
         if e.startswith("/media/"):
             mf = db.get(M.MediaFile, e[7:].split("?")[0].rsplit(".", 1)[0])
             if not mf or mf.owner_id != u.id: raise HTTPException(400, "Attach files you uploaded yourself")
+            from .paid_files import is_paid
+            if is_paid(db, mf.id): raise HTTPException(400, "People pay for this file, so the team couldn't open it here. Upload it again to attach it")
 
 @router.post("/speakup")
 def speak_up(b: SpeakUpIn, u: M.User = Depends(write_limit("report")), db: Session = Depends(get_db)):

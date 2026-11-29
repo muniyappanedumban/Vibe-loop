@@ -340,3 +340,37 @@ def test_an_old_item_with_an_outside_address_still_reaches_its_buyer(shop, riya,
     pid = product(shop, riya, upload()); pay(pid)
     with SessionLocal() as db: db.get(M.Product, pid).media_url = "https://files.example/x.zip"; db.commit()
     assert link(shop, buyer, pid) == "https://files.example/x.zip" and link(shop, other, pid) == 403
+
+
+def report(c, h, url): return c.post("/speakup", json={"category": "spam", "targetType": "none", "details": "please look at this file", "evidence": [url]}, headers=h)
+def test_evidence_and_sale_exclude_each_other(shop, riya):
+    from app.routes_speakup import own_attachments
+    from fastapi import HTTPException
+    url = upload(); product(shop, riya, url)
+    with SessionLocal() as db:
+        with pytest.raises(HTTPException) as e: own_attachments(db, db.get(M.User, "usr_riya"), [url])
+        assert e.value.status_code == 400
+        u2 = upload(); db.add(M.Ticket(code="SU-T1", reporter_id="usr_riya", category="spam", target_type="none", details="x", evidence=[u2], at=M.now_ms(), updated_at=M.now_ms())); db.commit()
+    assert shop.post("/store/products", json={"title": "x", "price": 9900, "mediaUrl": u2}, headers=riya).status_code == 400
+
+def test_a_reviewer_can_open_evidence_that_was_sold_before_this_rule_only_while_it_is_held(shop, riya):
+    from tests.test_admin_roles import as_role
+    url = upload(); product(shop, riya, url)
+    with SessionLocal() as db: db.add(M.Ticket(code="SU-T2", reporter_id="usr_riya", category="spam", target_type="none", details="x", evidence=[url], at=M.now_ms(), updated_at=M.now_ms())); db.commit()
+    h = as_role(shop, "moderator"); assert get(shop, url, h).status_code == 404
+    with SessionLocal() as db: db.get(M.MediaFile, PF.mid_of(url)).scan_status = "pending"; db.commit()
+    assert get(shop, url, h).status_code == 200
+
+@pytest.mark.parametrize("n", [1, 5])
+def test_queries_per_image_and_per_list_do_not_grow_with_what_was_sold(shop, riya, buyer, n):
+    from sqlalchemy import event
+    from app.db import engine
+    q, plain, url = [], upload(public=True), upload(); pid = product(shop, riya, url); pay(pid)
+    for _ in range(n): product(shop, riya, upload()); assert shop.patch(f"/store/products/{pid}", json={"mediaUrl": upload()}, headers=riya).status_code == 200
+    def seen(c, cur, st, *a): q.append(st)
+    event.listen(engine, "before_cursor_execute", seen)
+    try:
+        get(shop, plain); image = len(q); q.clear(); get(shop, url, buyer); paid = len(q); q.clear(); shop.get("/store", headers=buyer); store = len(q)
+    finally: event.remove(engine, "before_cursor_execute", seen)
+    print(f"QUERIES n={n}: public image {image}, paid file {paid}, store list {store}")
+    assert image <= 8 and paid <= 14

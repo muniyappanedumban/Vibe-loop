@@ -174,7 +174,8 @@ def _publish(db: Session, url: str, proposer_id: str):
     mf = _logo(db, url, proposer_id)
     if mf is None: return
     if mf.scan_status != "clean": raise HTTPException(409, "The logo is still held for a safety check")
-    mf.public = True
+    from .media_publish import publish
+    publish(db, mf, proposer_id)
 
 def _check_links(b: AppIn):
     for name in ("android", "ios", "web"):

@@ -78,8 +78,8 @@ def check_file(db: Session, url: str | None, price: int):
     m = db.get(M.MediaFile, mid_of(url) or "")
     if not m or price <= 0: return
     if m.public: raise HTTPException(400, "This file is already public. Upload it again to sell it")
-    if m.view_once or db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == m.id).limit(1)) is not None:
-        raise HTTPException(400, "This file was sent in a chat, and selling it would close it there. Upload it again to sell it")
+    from .media_publish import private_use      # the one list of private uses (vibeloop6)
+    if private_use(db, m): raise HTTPException(400, "This file was sent to someone or given with a report, and selling it would close it there. Upload it again to sell it")
 
 def _sig(name: str, key: str, exp: int) -> str:
     return hmac.new(JWT_SECRET.encode(), f"paid:{name}:{key}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
