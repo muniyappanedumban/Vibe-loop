@@ -334,5 +334,5 @@ def test_private_posts_hidden(client, riya, admin):
     assert pid not in {q["id"] for q in client.get("/feed?mode=fresh", headers=a5).json()["items"]}
     assert client.post(f"/posts/{pid}/share", headers=a5, json={}).status_code == 404
     set_features(client, admin, followRequests=False)
-    assert pid in ids(a5)
-    assert client.post("/edges/follow/usr_riya", headers=a5).json() == {"on": True, "state": "following"}
+    assert pid not in ids(a5)      # a feature switch opens nobody's private account
+    assert client.post("/edges/follow/usr_riya", headers=a5).status_code == 403 and pid not in ids(a5)

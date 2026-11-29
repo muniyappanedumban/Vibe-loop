@@ -225,7 +225,12 @@ def patch_profile(b: ProfilePatch, u: M.User = Depends(current_user), db: Sessio
         d["tagline"] = t
     from .routes_profile import apply_v4_profile
     apply_v4_profile(db, u, d)
-    u.profile = {**(u.profile or {}), **d}; db.commit(); return profile_json(u)
+    private = d.pop("social_private", None)   # null is no answer: it must not make anybody public
+    u.profile = {**(u.profile or {}), **d}
+    if private is not None:
+        from .private_account import set_private
+        set_private(u, private)
+    db.commit(); return profile_json(u)
 
 class HandleIn(BaseModel): handle: str = Field(min_length=1, max_length=21)
 @router.post("/me/handle")
