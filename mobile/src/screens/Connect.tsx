@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { templateLabel } from '../lib/templateLabel';
 import { call, online } from '../lib/api';
 import { View, Text, Pressable, StyleSheet, TextInput, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -11,6 +10,7 @@ import { VIBEMOJI } from '../lib/vibemoji';
 import { useSocial, creator, CREATORS, TRIBES, LIVES, compact, followLabel } from '../store/useSocial';
 import { useStore } from '../store/useStore';
 import { ago } from '../lib/util';
+import { templateLabel } from '../lib/templateLabel';
 
 // (Direct messages live in the Chat module — src/chat/screens. The old Social-side message screens were removed to avoid duplicates.)
 
