@@ -207,9 +207,9 @@ def test_adapter_tells_refused_from_unclear(monkeypatch):
     def boom(e):
         def f(*a, **k): raise e
         return f
-    for x in (boom(httpx.ConnectError("c")), lambda *a, **k: Resp(400)):
+    for x in (boom(httpx.ConnectError("c")), *(lambda *a, _c=c_, **k: Resp(_c) for c_ in (400, 401, 403, 404, 422, 429))):
         with pytest.raises(ProviderRefused): go(x)
-    for x in (boom(httpx.ReadTimeout("t")), lambda *a, **k: Resp(500)):
+    for x in (boom(httpx.ReadTimeout("t")), boom(httpx.WriteError("w")), boom(httpx.RemoteProtocolError("r")), *(lambda *a, _c=c_, **k: Resp(_c) for c_ in (408, 409, 425, 302, 500, 502, 503, 504))):
         with pytest.raises(ProviderError) as e: go(x)
         assert not isinstance(e.value, ProviderRefused)
     resilience.reset()
