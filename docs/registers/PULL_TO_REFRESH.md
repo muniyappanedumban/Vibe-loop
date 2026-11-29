@@ -56,7 +56,7 @@
 | chat/ui.tsx#CScreen | ScrollView | 0 | 0 |  | HAS |  |
 | chat/vault.tsx#HushVault | CScreen | 0 | 0 |  | NEEDS |  |
 | components/AnnouncementHost.tsx#AnnouncementHost | ScrollView | 0 | 0 |  | EXEMPT | pop-up with one announcement the app already loaded |
-| components/BlinkStickers.tsx#BlinkStickersEditScreen | Screen | 2 | 5 | load | NEEDS (has text input) |  |
+| components/BlinkStickers.tsx#BlinkStickersEditScreen | Screen | 3 | 5 | load | HAS |  |
 | components/Blueprint.tsx#BlueprintScreen | Screen | 0 | 0 |  | NEEDS |  |
 | components/ConsentGate.tsx#ConsentGate | ScrollView | 0 | 0 |  | EXEMPT | blocking agreement, loaded by the app; nothing to read again |
 | components/LocationPicker.tsx#LocationPicker | ScrollView | 2 | 1 |  | EXEMPT | pop-up search: reads on every change of the text |
@@ -74,7 +74,7 @@
 | screens/Addons.tsx#Kudos | Screen | 1 | 2 | useLoad | HAS |  |
 | screens/Addons.tsx#Pacts | Screen | 1 | 3 | useLoad | HAS |  |
 | screens/Addons.tsx#SafeArrival | Screen | 2 | 1 | useLoad | HAS |  |
-| screens/AddPhone.tsx#AddPhone | Screen | 1 | 1 |  | NEEDS (has text input) |  |
+| screens/AddPhone.tsx#AddPhone | Screen | 2 | 1 |  | HAS |  |
 | screens/AdPreferences.tsx#AdPreferences | Screen | 1 | 0 | fetchData, load | HAS |  |
 | screens/AskOrShare.tsx#AskOrShare | Screen | 0 | 2 |  | NEEDS (has text input) |  |
 | screens/AudioStudio.tsx#AudioStudio | Screen | 0 | 0 |  | NEEDS |  |
@@ -99,7 +99,7 @@
 | screens/Create.tsx#CreateHub | Screen | 0 | 0 |  | NEEDS |  |
 | screens/Create.tsx#Editor | Screen | 0 | 0 |  | NEEDS |  |
 | screens/CreatorHub.tsx#CreatorHub | Screen | 0 | 0 |  | NEEDS |  |
-| screens/CreatorTools.tsx#CreatorTools | Screen | 8 | 1 |  | NEEDS (has text input) |  |
+| screens/CreatorTools.tsx#CreatorTools | Screen | 8 | 1 | load | HAS |  |
 | screens/CreatorTools.tsx#RemovalRequests | Screen | 1 | 0 | fetchData, load | HAS |  |
 | screens/CreatorTools.tsx#ResearchNotes | Screen | 1 | 3 | fetchData, load | HAS |  |
 | screens/DeviceSignIn.tsx#DeviceApprovals | Screen | 1 | 0 | fetchData, load | HAS |  |
@@ -108,7 +108,7 @@
 | screens/Dpdp.tsx#GuardianConsent | Screen | 2 | 3 | load | HAS |  |
 | screens/Dpdp.tsx#Nominee | Screen | 2 | 3 | load | HAS |  |
 | screens/Drafts.tsx#Drafts | Screen | 0 | 0 | load | HAS |  |
-| screens/Duet.tsx#Duet | Screen | 1 | 1 |  | NEEDS (has text input) |  |
+| screens/Duet.tsx#Duet | Screen | 2 | 1 |  | HAS |  |
 | screens/Duet.tsx#DuetSettings | Screen | 0 | 0 |  | NEEDS |  |
 | screens/Earn.tsx#EarnDashboard | Screen | 2 | 0 | load | NEEDS |  |
 | screens/EditProfile.tsx#EditProfile | Screen | 1 | 6 | chat.loadAll | NEEDS (has text input) |  |
@@ -229,15 +229,15 @@
 | screens/extras/B9.tsx#TimeZoneBoard | Screen | 1 | 4 | useLoad | HAS |  |
 | screens/extras/B9.tsx#VoteToPin | Screen | 1 | 1 | useLoad | HAS |  |
 | screens/FeedPrefs.tsx#FeedPrefs | Screen | 9 | 1 | load | HAS |  |
-| screens/FollowList.tsx#FollowList | Screen | 1 | 1 | load | NEEDS (has text input) |  |
+| screens/FollowList.tsx#FollowList | Screen | 2 | 1 | load | HAS |  |
 | screens/GetStarted.tsx#GetStarted | Screen | 3 | 0 | load, loadSug | NEEDS |  |
 | screens/Hub.tsx#Blog | Screen | 2 | 0 |  | HAS |  |
 | screens/Hub.tsx#ContentHub | Screen | 2 | 0 | fetchData | HAS |  |
 | screens/Hub.tsx#CreatorProfile | Screen | 5 | 1 | load | NEEDS (has text input) |  |
 | screens/Hub.tsx#HelpArticle | Screen | 1 | 0 | load | NEEDS |  |
 | screens/Hub.tsx#PageView | Screen | 1 | 0 | fetchData | HAS |  |
-| screens/Hub.tsx#ProductView | Screen | 2 | 1 | load, loadProduct, loadAll | NEEDS (has text input) |  |
-| screens/Hub.tsx#SpeakUp | Screen | 1 | 1 | loadMine | NEEDS (has text input) |  |
+| screens/Hub.tsx#ProductView | Screen | 4 | 1 | load, loadProduct, loadAll | HAS |  |
+| screens/Hub.tsx#SpeakUp | Screen | 2 | 1 | loadMine | HAS |  |
 | screens/IconKitScreen.tsx#IconKitScreen | FlatList | 0 | 1 |  | EXEMPT | icons that are part of the app |
 | screens/Insights.tsx#BlinkArchive | Screen | 2 | 1 | load | HAS |  |
 | screens/Insights.tsx#Copyright | Screen | 1 | 2 | useLoad | HAS |  |
@@ -262,7 +262,7 @@
 | screens/Loops.tsx#NewLoop | Screen | 0 | 2 |  | NEEDS (has text input) |  |
 | screens/MemeMaker.tsx#MemeMaker | Screen | 0 | 2 |  | EXEMPT | editor: works on this device only |
 | screens/MeSections.tsx#MeSection | Screen | 0 | 0 |  | NEEDS |  |
-| screens/Micro.tsx#Comments | Screen | 1 | 1 | load, reload | NEEDS (has text input) |  |
+| screens/Micro.tsx#Comments | Screen | 1 | 1 | load, reload | HAS |  |
 | screens/Micro.tsx#LoveTrail | Screen | 1 | 0 | fetchData, load | HAS |  |
 | screens/Micro.tsx#MoodDrop | Screen | 0 | 1 |  | NEEDS (has text input) |  |
 | screens/Micro.tsx#SaveStack | Screen | 2 | 1 | fetchData, load | HAS |  |
@@ -315,5 +315,5 @@
 | screens/StudioHub.tsx#StudioHub | Screen | 0 | 0 |  | NEEDS |  |
 | screens/SupportTickets.tsx#ContactSupport | Screen | 0 | 2 |  | EXEMPT | form: nothing from the server is shown |
 | screens/SupportTickets.tsx#SupportTicket | Screen | 1 | 1 | fetchData, load | HAS |  |
-| screens/System.tsx#Notifications | Screen | 1 | 0 | loadOlder | HAS |  |
-| screens/System.tsx#Settings | Screen | 0 | 0 |  | HAS |  |
+| screens/System.tsx#Notifications | Screen | 1 | 0 | loadOlder | NEEDS |  |
+| screens/System.tsx#Settings | Screen | 0 | 0 |  | NEEDS |  |
