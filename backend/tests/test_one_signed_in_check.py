@@ -63,5 +63,21 @@ def test_nonsense_is_nobody(client, t):
     _file("usr_riya", "pending"); assert _viewer(t) is None and _held(t) is False
 
 
+@pytest.mark.parametrize("how", HOW)
+def test_the_live_socket_refuses_too(client, riya, how):
+    from app import realtime as RT2
+    t = _tok(riya)[7:]; assert RT2._auth(t)[0] == "usr_riya"; _do(how, "usr_riya", "Bearer " + t)
+    assert RT2._auth(t) == (None, False, 4403 if how == "suspended" else 4401)
+
+
+def test_what_an_open_socket_does_when_its_device_is_signed_out(client, riya):
+    """Records today's behaviour, it doesn't approve it: the open socket is not closed and still gets events. Change this test when that is built."""
+    from app import realtime as RT2
+    t = _tok(riya)[7:]
+    with client.websocket_connect(f"/ws?token={t}") as ws:
+        assert ws.receive_json()["type"] == "hello"; _do("this device signed out", "usr_riya", "Bearer " + t)
+        RT2.hub.publish(["usr_riya"], {"type": "canary"}); assert ws.receive_json()["type"] == "canary"
+
+
 def test_the_same_answer_as_a_signed_in_request(client, riya):
     t = _tok(riya); _do("this device signed out", "usr_riya", t); assert client.get("/me", headers=riya).status_code == 401 and _viewer(t) is None
