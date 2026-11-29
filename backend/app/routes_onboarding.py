@@ -197,7 +197,8 @@ def follow_many(b: FollowIn, u: M.User = Depends(current_user), db: Session = De
         if db.get(M.Edge, (u.id, "follow", t)): res[t] = "following"; continue
         if db.scalar(select(M.FollowRequest).where(M.FollowRequest.from_id == u.id, M.FollowRequest.to_id == t, M.FollowRequest.status == "pending")):
             res[t] = "requested"; continue
-        r = follow_toggle(db, u, t)
+        try: r = follow_toggle(db, u, t)
+        except HTTPException: res[t] = "skipped"; continue   # private, and no requests are taken now
         if r is not None: res[t] = r["state"]; continue
         db.add(M.Edge(user_id=u.id, kind="follow", target=t)); db.commit(); res[t] = "following"
     return {"results": res, "following": sum(v == "following" for v in res.values()), "requested": sum(v == "requested" for v in res.values())}

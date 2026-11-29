@@ -14,7 +14,7 @@ PAGE = 20
 
 def can_see(db: Session, p: M.Post, me: M.User, circles: set | None = None, hidden: set | None = None) -> bool:
     """Audience "circle" = the author's Inner Circle (friends.close). circles = preloaded authors whose circle I'm in.
-    v6: private profiles (followRequests on) → accepted followers only. hidden = preloaded routes_v6.hidden_private()."""
+    v6: private profiles → accepted followers only. hidden = preloaded routes_v6.hidden_private()."""
     if p.author_id == me.id: return True
     if p.publish_at is not None: return False  # scheduled: only the author until it goes live
     if hidden is not None:
@@ -22,11 +22,7 @@ def can_see(db: Session, p: M.Post, me: M.User, circles: set | None = None, hidd
     else:
         a = db.get(M.User, p.author_id)
         from .private_account import is_private
-        if is_private(a) and not db.get(M.Edge, (me.id, "follow", a.id)):
-            if "vl_frq" not in db.info:
-                from .realtime import feature
-                db.info["vl_frq"] = feature(db, me, "followRequests")
-            if db.info["vl_frq"]: return False
+        if is_private(a) and not db.get(M.Edge, (me.id, "follow", a.id)): return False
     if p.audience != "circle": return True
     if circles is not None: return p.author_id in circles
     f = db.get(M.Friend, (p.author_id, me.id)); return bool(f and f.close)

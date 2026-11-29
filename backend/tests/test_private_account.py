@@ -139,7 +139,99 @@ def a_request_to_follow_waits(S):
     people(S)
     with S() as db: assert follow_toggle(db, db.get(M.User, STRANGER), O) is None
 
-CASES = [either_switch_hides_from_a_stranger, an_open_account_is_read_by_everybody, the_list_for_sql_says_the_same_person_by_person, what_cannot_be_read_counts_as_private, the_glow_switch_sets_the_one_truth,
+class requests_switch:
+    """The admin switch followRequests, wherever a route's module asks for it."""
+    def __init__(self, on): self.on = on
+    def __enter__(self):
+        from app import realtime, routes_v6
+        self.keep = [(m, m.feature) for m in (realtime, routes_v6)]
+        for m, f in self.keep: m.feature = lambda db, u, name, f=f: self.on if name == "followRequests" else f(db, u, name)
+    def __exit__(self, *a):
+        for m, f in self.keep: m.feature = f
+
+def no_switch_opens_a_private_account(S):
+    for on in (False, True):
+        with requests_switch(on):
+            for p, s in PRIVATE: people(S, 0, p, s); assert readers(S) == MINE, (on, p, s)
+            for p, s in OPEN: people(S, 0, p, s); assert readers(S) == ALL, (on, p, s)
+def follow(S, who=STRANGER):
+    from fastapi import HTTPException
+    with S() as db:
+        try: return main.toggle_edge("follow", O, db.get(M.User, who), db)["state"]
+        except HTTPException as e: return e.status_code
+def edge(S, who=STRANGER):
+    with S() as db: return db.get(M.Edge, (who, "follow", O)) is not None
+def pending(S):
+    with S() as db: return len(list(db.scalars(select(M.FollowRequest).where(M.FollowRequest.to_id == O, M.FollowRequest.status == "pending"))))
+def nobody_follows_a_private_account_without_being_accepted(S):
+    from app import routes_onboarding as N
+    for p, s in (GLOW, HUSH):
+        people(S, 0, p, s)
+        with requests_switch(False):
+            assert follow(S) == 403 and not edge(S) and pending(S) == 0
+            keep, N._need = N._need, lambda *a: None
+            try:
+                with S() as db: r = N.follow_many(N.FollowIn(ids=[O, FOLLOWER]), db.get(M.User, STRANGER), db)["results"]
+            finally: N._need = keep
+            assert r == {O: "skipped", FOLLOWER: "following"} and not edge(S) and pending(S) == 0      # the open one beside it goes on
+            assert readers(S) == MINE
+def an_open_account_is_followed_either_way(S):
+    for on in (True, False):
+        people(S)
+        with requests_switch(on): assert follow(S) == "following" and edge(S) and follow(S) == "none" and not edge(S)
+def a_waiting_request_stays_and_can_be_taken_back(S):
+    people(S, 0, *HUSH)
+    with requests_switch(True): assert follow(S) == "requested" and pending(S) == 1
+    with requests_switch(False):
+        assert pending(S) == 1 and not edge(S) and readers(S) == MINE
+        assert follow(S) == "none" and pending(S) == 0 and not edge(S)
+        assert follow(S) == 403
+    with requests_switch(True): assert follow(S) == "requested" and pending(S) == 1
+def a_follower_goes_and_does_not_come_back_unasked(S):
+    people(S, 0, *GLOW)
+    with requests_switch(False): assert follow(S, FOLLOWER) == "none" and not edge(S, FOLLOWER) and follow(S, FOLLOWER) == 403 and not edge(S, FOLLOWER)
+    from app.routes_v6 import hidden_private
+    with S() as db: assert O in hidden_private(db, db.get(M.User, FOLLOWER)) and O not in hidden_private(db, db.get(M.User, O))
+def _gate_open(f):
+    from app import routes_soc_originals as R
+    keep, R._gate = R._gate, lambda *a: None
+    try: return f(R)
+    finally: R._gate = keep
+def color_day_and_fame_and_trends_name_nobody_private(S):
+    from app import regional_trends as T
+    from app.models_signals import PostView
+    import datetime as dt
+    people(S)
+    with S() as db:
+        p = db.get(M.Post, "pa_post"); p.tags = ["colorday", "patag"]; p.sound = "pasound"; p.audience = "public"; p.at = M.now_ms()
+        for i, v in enumerate(PEOPLE): db.get(M.User, v).state = "ZQ"; db.add(PostView(id=9000 + i, post_id="pa_post", viewer_id=v, day=dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d"), last_at=M.now_ms()))
+        db.commit()
+    def colour(i):
+        with S() as db: return "pa_post" in _gate_open(lambda R: R.colorday(db.get(M.User, i), db))["posts"]
+    def famous(i):
+        out = set(); keep = None
+        def ask(R):
+            nonlocal keep
+            t0, keep = R.time.time(), R.time
+            class Clock: pass
+            try:
+                for k in range(12): c = Clock(); c.time = lambda k=k: t0 + 60 * k; R.time = c; out.add((R.fame(db.get(M.User, i), db)["creator"] or {}).get("id"))
+            finally: R.time = keep
+        with S() as db: _gate_open(ask)
+        return O in out
+    def trend():
+        with S() as db: r = T.compute(db, 24, "ZQ", None)
+        return [x["key"] for x in r["tags"] if x["key"] == "patag"], [x["key"] for x in r["sounds"] if x["key"] == "pasound"], [x["postId"] for x in r["posts"] if x["postId"] == "pa_post"]
+    for p, s in OPEN: people(S, 0, p, s); assert all(colour(i) and famous(i) for i in PEOPLE) and trend() == (["patag"], ["pasound"], ["pa_post"]), (p, s)
+    for p, s in PRIVATE: people(S, 0, p, s); assert {i for i in PEOPLE if colour(i)} == MINE and not any(famous(i) for i in PEOPLE) and trend() == ([], [], []), (p, s)
+def color_day_shows_nobody_blocked(S):
+    people(S)
+    with S() as db: p = db.get(M.Post, "pa_post"); p.tags = ["colorday"]; p.audience = "public"; p.at = M.now_ms(); db.add(M.Edge(user_id=O, kind="block", target=STRANGER)); db.commit()
+    with S() as db: assert "pa_post" not in _gate_open(lambda R: R.colorday(db.get(M.User, STRANGER), db))["posts"] and "pa_post" in _gate_open(lambda R: R.colorday(db.get(M.User, FOLLOWER), db))["posts"]
+
+CASES = [no_switch_opens_a_private_account, nobody_follows_a_private_account_without_being_accepted, an_open_account_is_followed_either_way, a_waiting_request_stays_and_can_be_taken_back,
+         a_follower_goes_and_does_not_come_back_unasked, color_day_and_fame_and_trends_name_nobody_private, color_day_shows_nobody_blocked,
+         either_switch_hides_from_a_stranger, an_open_account_is_read_by_everybody, the_list_for_sql_says_the_same_person_by_person, what_cannot_be_read_counts_as_private, the_glow_switch_sets_the_one_truth,
          an_echo_never_loosens, an_echo_leaves_an_open_account_open, only_the_person_turns_it_off, on_again_in_the_profile, the_profile_route_told_nothing_changes_nothing, a_preset_is_the_persons_own_word,
          the_demo_takes_nothing_away, what_was_chosen_beside_the_demo_is_kept, a_real_choice_is_kept, teen_space_and_demo_words_and_bio_in_a_partial_echo, the_app_always_gets_a_whole_block,
          a_private_null_word_list_does_not_break, a_request_to_follow_waits]

@@ -124,7 +124,10 @@ def color_of(db, day: str):
 def colorday(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u); day = _today(); since = M.now_ms() - 86_400_000
     posts = db.scalars(select(M.Post).where(M.Post.at >= since, M.Post.hidden == False, M.Post.audience == "public").order_by(M.Post.at.desc()).limit(300)).all()
-    ids = [p.id for p in posts if "colorday" in [str(t).lower().lstrip("#") for t in (p.tags or [])]][:30]
+    from .routes_feed import blocked_ids, can_see
+    from .routes_v6 import hidden_private
+    hide, hid = blocked_ids(db, u), hidden_private(db, u)
+    ids = [p.id for p in posts if p.author_id not in hide and can_see(db, p, u, hidden=hid) and "colorday" in [str(t).lower().lstrip("#") for t in (p.tags or [])]][:30]
     return {"day": day, "color": color_of(db, day), "tag": "#colorday", "posts": ids}
 
 
@@ -145,10 +148,11 @@ def set_colorday(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = 
 def fame(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u); since = M.now_ms() - 7 * 86_400_000
     recent = db.execute(select(M.Post.author_id, func.max(M.Post.at)).where(M.Post.at >= since, M.Post.hidden == False, M.Post.audience == "public").group_by(M.Post.author_id)).all()
+    from .private_account import is_private
     cands = []
     for aid, _ in sorted(recent, key=lambda r: r[0]):
         x = db.get(M.User, aid)
-        if not x or getattr(x, "suspended", False) or _teen(x): continue
+        if not x or getattr(x, "suspended", False) or _teen(x) or is_private(x): continue
         fol = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == aid)) or 0
         if fol < 1000: cands.append(x)
     slot = int(time.time() // 60)
