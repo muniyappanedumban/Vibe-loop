@@ -57,7 +57,7 @@ let purgeOutbox: ((account: string) => void) | undefined;
 export const registerOutboxPurge = (fn: (account: string) => void) => { purgeOutbox = fn; };
 export async function forgetAccount(id: string) { return alone(id, () => forget(id)); }
 async function forget(id: string) {
-  await secure.set('rt.' + id, null); await secure.set(id, null); purgeOutbox?.(id); const s = useSession.getState(); const rest = s.accounts.filter(a => a.id !== id);
+  await secure.set(id, null); await secure.set('rt.' + id, null); purgeOutbox?.(id); const s = useSession.getState(); const rest = s.accounts.filter(a => a.id !== id);
   const out = () => useSession.setState({ accounts: rest, ...(s.activeId === id ? { activeId: null, token: null, mode: 'none' as const } : {}) });
   s.activeId === id ? moveTo(null, out) : out();
 }
@@ -98,7 +98,7 @@ async function renew(): Promise<Renewal> {
   const p = (async (): Promise<Renewal> => {
     const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 20_000);   // a hung refresh would hang every caller
     try {
-      const [rt, had] = await alone(activeId, async () => [await secure.get('rt.' + activeId), await secure.get(activeId)] as const); if (!rt) return 'none';
+      const [rt, had] = await alone(activeId, async () => [await secure.get('rt.' + activeId), await secure.get(activeId)] as const); if (!rt || !had) return 'none';   // a code without an access token is a removal that was cut off: never bring that account back by itself
       const r = await fetch(apiUrl + '/auth/refresh', { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION }, body: JSON.stringify({ refreshToken: rt }), signal: ctl.signal });
       const got = renewAnswer(r.status, await r.json().catch(() => null));
       if (got === 'later') return got;
