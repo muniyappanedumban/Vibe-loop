@@ -192,9 +192,10 @@ def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Se
     return conv_json(db, c, u)
 
 @router.get("/conv/{cid}/messages")
-def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = None, beforeId: str | None = Query(default=None, max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = None, beforeId: str | None = Query(default=None, max_length=40), peek: bool = False, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Newest `limit` (≤100) messages, oldest first. Page back with before=<at of the oldest message you have>; add
-    beforeId=<its id> to page exactly (messages sharing that millisecond are split by id, matching the sort order)."""
+    beforeId=<its id> to page exactly (messages sharing that millisecond are split by id, matching the sort order).
+    peek=1: the same rows, but reading them marks nothing read or delivered and tells nobody (chat backup)."""
     c = get_conv(db, cid, u); limit = min(limit, 100); now = M.now_ms()
     q = select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, or_(M.ChatMsg.expires_at == None, M.ChatMsg.expires_at > now),  # noqa: E711
                                 or_(M.ChatMsg.send_at == None, M.ChatMsg.send_at <= now, M.ChatMsg.sender == u.id))  # noqa: E711
@@ -206,9 +207,10 @@ def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = N
     from .realtime import feature, publish
     rr = feature(db, u, "readReceipts")
     newly = {}
-    if rr: newly = mark_delivered_ids(db, u, msgs)
-    if before is None: set_state(c, u.id, lastRead=now)
-    db.commit()
+    if not peek:
+        if rr: newly = mark_delivered_ids(db, u, msgs)
+        if before is None: set_state(c, u.id, lastRead=now)
+        db.commit()
     for s_, mid in newly.items(): publish([s_], {"type": "receipt", "convId": c.id, "messageId": mid, "userId": u.id, "kind": "delivered", "at": now})
     st = statuses(db, msgs, u, c) if rr else {}
     return [msg_json(db, m, u, st.get(m.id, "")) for m in msgs]
