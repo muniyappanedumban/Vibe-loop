@@ -125,11 +125,13 @@ def test_the_last_write_waits_for_a_close_that_is_on_its_way(client, monkeypatch
     assert out == ["closed"] and stored(rid).result["outcome"] == {"did": 1} and stored(rid).result["closedNote"] == "n"
 def payout(status):
     with SessionLocal() as db: p = M.Payout(creator_id="usr_riya", amount=100, token_id="t", status=status); db.add(p); db.commit(); return p.id
-@pytest.mark.parametrize("target,code,state,want", [("payout.send", 502, "approved", "failed"), ("payout.send", 502, "paid", "unclear"), ("payout.send", 502, "processing", "unclear"), ("payout.send", 502, None, "unclear"), ("payout.send", 503, "approved", "unclear"), ("payout.send", 409, "paid", "failed"), ("test.x", 502, "approved", "unclear")])
-def test_a_no_from_the_payout_provider_counts_only_if_the_payout_agrees(client, monkeypatch, target, code, state, want):
+@pytest.mark.parametrize("code,mark,state,want", [(502, "payout_refused", "approved", "failed"), (502, "payout_refused", "paid", "unclear"), (502, "payout_refused", "processing", "unclear"), (502, "payout_refused", None, "unclear"),
+    (503, "payouts_stopped", "approved", "failed"), (502, "", "approved", "unclear"), (503, "", "approved", "unclear"), (502, "other", "approved", "unclear"), (409, "", "paid", "failed")])
+def test_only_our_own_marked_no_counts_and_only_if_the_payout_agrees(client, monkeypatch, code, mark, state, want):
+    from app.pay_orders import PayError
     from fastapi import HTTPException
-    def fn(db, p, w): raise HTTPException(code, "x")
-    monkeypatch.setitem(MC.EXECUTORS, target, fn); rid = approval(); put(rid, target=target, payload={"pid": payout(state)} if state else {}); decide(rid); assert stored(rid).status == want
+    def fn(db, p, w): raise PayError(code, "x", mark) if mark else HTTPException(code, "x")
+    monkeypatch.setitem(MC.EXECUTORS, "payout.send", fn); rid = approval(); put(rid, target="payout.send", payload={"pid": payout(state)} if state else {}); decide(rid); assert stored(rid).status == want
 @pytest.mark.parametrize("target,res,want", [("payout.send", {"status": "failed"}, "failed"), ("payout.send", {"status": "processing"}, "executed"), ("payout.send", {"status": "paid"}, "executed"), ("test.x", {"status": "failed"}, "executed")])
 def test_a_payout_the_provider_failed_at_once_is_not_carried_out(client, monkeypatch, target, res, want):
     monkeypatch.setitem(MC.EXECUTORS, target, lambda db, p, w: res); rid = approval(); put(rid, target=target); assert decide(rid) == want
@@ -165,7 +167,7 @@ def test_a_refusal_is_clear_only_if_nothing_came_before_it(client, admin, riya, 
         elif first == "ref":
             with SessionLocal() as db: db.get(P.PayoutTransfer, pid).ref = "pout_9"; db.commit()
         raise ProviderRefused("no")
-    fake(monkeypatch, f); assert send(client, admin, pid).status_code == code and st(pid)[0] == state and audits("payout.alert", pid) == (0 if first == "nothing" else 1)
+    fake(monkeypatch, f); r = send(client, admin, pid); assert r.status_code == code and r.json().get("code") == ("payout_refused" if first == "nothing" else None) and st(pid)[0] == state and audits("payout.alert", pid) == (0 if first == "nothing" else 1)
 
 @pytest.mark.parametrize("role", ["finance_admin", "super_admin", "support_agent"])
 def test_the_live_check_switch_is_the_owners_through_the_finance_door(client, admin, role):
@@ -173,3 +175,9 @@ def test_the_live_check_switch_is_the_owners_through_the_finance_door(client, ad
     from app.routes_money import owner_finance
     U = "/admin/money/recheck-live"; assert client.put(U, json={"on": True}, headers=as_role(client, role)).status_code == 403 and client.put(U, json={"on": True}, headers=admin).status_code == 200
     assert any(d.call is owner_finance for r in app.routes if getattr(r, "path", "") == U and "PUT" in r.methods for d in r.dependant.dependencies)
+
+def test_the_stop_says_so_in_the_body(client, admin, riya):
+    from tests.test_payouts_kyc import KYC, approve, request_payout, setup
+    setup(client, admin); client.put("/me/kyc", json=KYC, headers=riya); client.post("/admin/kyc/usr_riya", json={"status": "verified"}, headers=admin); pid = request_payout(client, riya).json()["id"]; approve(client, admin, pid)
+    with SessionLocal() as db: db.merge(M.KV(ns="kill", key="payouts", value={"on": True})); db.commit()
+    r = client.post(f"/admin/payouts/{pid}/send", headers=admin, json={"provider": "razorpayx"}); assert r.status_code == 503 and r.json()["code"] == "payouts_stopped" and isinstance(r.json()["detail"], str)

@@ -126,7 +126,7 @@ def decide(db: Session, rid: str, approver: M.User, approve: bool, note: str) ->
         elif r.target == "payout.send" and isinstance(res, dict) and res.get("status") == "failed": out = "failed", res   # the provider said no at once
         else: out = "executed", res if isinstance(res, dict) else {"ok": True}
     except HTTPException as e:
-        db.rollback(); refused = r.target == "payout.send" and e.status_code == 502 and _payout(db, r) == "approved"   # a definite no, and nothing (a webhook) says otherwise
+        db.rollback(); refused = getattr(e, "code", "") in ("payout_refused", "payouts_stopped") and _payout(db, r) == "approved"   # our own clear no, and nothing (a webhook) says otherwise
         out = "unclear" if e.status_code >= 500 and not refused else "failed", {"error": e.detail, "status": e.status_code}
     except Exception:
         db.rollback(); _finish(db, rid, "unclear", {"error": "It broke off. Check what was done before asking again.", "status": 500}, "approval.broke_off"); raise

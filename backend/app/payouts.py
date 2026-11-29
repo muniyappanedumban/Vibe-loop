@@ -212,7 +212,9 @@ def send_payout(pid: str, b: SendIn, a: M.User = Depends(FIN), db: Session = Dep
         audit(db, by, "payout.refused" if refused else "payout.unclear", f"{pid} {str(e) if isinstance(e, ProviderError) else type(e).__name__}"[:300])
         if not clear: _alert(db, p, f"{b.provider} gave no clear answer; the money may have been sent")
         db.commit()
-        if clear: raise HTTPException(502, str(e))
+        if clear:
+            from .pay_orders import PayError
+            raise PayError(502, str(e), "payout_refused")   # the code says it is OUR answer: a proxy's own 502 has none
         raise HTTPException(503, "The provider gave no clear answer, so the money may have been sent. It can't be sent again from here; its webhook settles it, and the provider's dashboard shows it")
     p = locked(db, pid); t = db.get(PayoutTransfer, pid, populate_existing=True)
     if res.get("ref") and not t.ref: t.ref = str(res["ref"])[:80]
