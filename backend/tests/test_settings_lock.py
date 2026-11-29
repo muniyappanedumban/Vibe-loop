@@ -6,7 +6,7 @@ import pytest
 from app import main, models as M, private_account as PA, push, focus_modes as FM, notif_rules as NR, privacy_rules as PR, routes_duet as D, routes_hush_settings as HS, routes_onboarding as N, routes_ranking as RR, routes_signals as SG, routes_trust as T, safe_search as SS, storage_tools as ST
 
 U, STAFF = "sl_u", "usr_admin"
-OTHERS = {"deleteAt": 9_999, "deleteRequestedAt": 1, "restrictedUntil": 8_888_888_888_888, "suspendedAt": 5, "nominee": {"name": "n"}, "allowDuets": False, "safeSearch": True, "notifRules": {"priority": ["x"]}, "privacyRules": {"hideOnlineFrom": ["x"]},
+OTHERS = {"deleteAt": 8_888_888_888_888, "deleteRequestedAt": 1, "restrictedUntil": 8_888_888_888_888, "suspendedAt": 5, "nominee": {"name": "n"}, "allowDuets": False, "safeSearch": True, "notifRules": {"priority": ["x"]}, "privacyRules": {"hideOnlineFrom": ["x"]},
           "hush": {"photoVisibility": "nobody", "whoCanCall": "nobody"}, "push": {"messages": False}, "personalization": {"activity": False, "crossModule": False}, "focus": {"active": "work", "until": None, "stats": {}, "modes": {}}, "storageTools": {"warnBytes": None, "overrides": {"chat:c": {"photos": False}}}, "recallClearedAt": 7, "other": 1}
 R = {   # route → (call, the keys it may change)
     "settings": (lambda u, db: main.put_settings({"currency": "INR"}, u, db), {"currency"}),
@@ -35,7 +35,7 @@ class open_doors:
 def person(S, st):
     with S() as db:
         u = db.get(M.User, U)
-        if not u: u = M.User(id=U, email="sl_u@example.com", handle="@sl_u", name="n", role="creator", hue=1, password_hash="x", verified=True); db.add(u); db.flush(); db.add(M.SpamFlag(user_id=U, kind="k", detail="d")); db.add(M.Appeal(id="sl_ap", user_id=U, kind="restrict", target=U, reason="t"))
+        if not u: u = M.User(id=U, email="sl_u@example.com", handle="@sl_u", name="n", role="creator", hue=1, password_hash="x", verified=True); db.add(u); db.flush(); db.add(M.SpamFlag(user_id=U, kind="k", detail="d")); db.add(M.Appeal(id="sl_ap", user_id=U, kind="restrict", target=U, reason="t")); db.flush()
         u.suspended = False; u.settings = dict(st); ap = db.get(M.Appeal, "sl_ap"); ap.status = "open"; db.commit()
 def stale(S, name, before, meanwhile):
     """The request has read the person; then somebody else's save is committed; then the request goes on."""
@@ -47,8 +47,9 @@ def stale(S, name, before, meanwhile):
         db.commit()
     with S() as db: return dict(db.get(M.User, U).settings or {})
 def nothing_is_put_back(S):
+    person(S, OTHERS); want = _q(S, lambda db: dict(db.get(M.User, U).settings))      # as it is read: user_json fills in what a key lacks
     for name, (_, own) in R.items():
-        now = stale(S, name, {"currency": "INR", "old": 1}, OTHERS); lost = {k for k in OTHERS if k not in own and now.get(k) != OTHERS[k]}
+        now = stale(S, name, {"currency": "INR", "old": 1}, OTHERS); lost = {k for k in OTHERS if k not in own and now.get(k) != want[k]}
         assert not lost and "old" not in now, (name, lost, "old" in now)
 def nothing_that_was_lifted_comes_back(S):
     """The other way round: what was taken away meanwhile (the deletion cancelled, the restriction lifted) stays away."""
@@ -66,7 +67,7 @@ def what_the_route_writes_is_there(S):
     go = lambda name: stale(S, name, {}, dict(OTHERS))
     assert go("hush")["hush"]["typingVisible"] is False and go("push")["push"]["social"] is False and go("duets")["allowDuets"] is True and go("preset")["hush"]["photoVisibility"] != "nobody" and go("personalization")["personalization"]["crossModule"] is True
     assert go("reset")["personalization"]["resetAt"] and go("recent")["recallClearedAt"] != 7 and go("safe search")["safeSearch"] is False and go("rules")["notifRules"]["priority"] == [] and go("nominee")["nominee"]["name"] == "Amma" and "nominee" not in go("no nominee")
-    assert go("focus mode")["focus"]["modes"]["work"]["mute"]["glow"] is True and go("delete")["deleteAt"] > 9_999 and "deleteAt" not in go("cancel") and go("suspend")["suspendedAt"] != 5 and "suspendedAt" not in go("unsuspend")
+    assert go("focus mode")["focus"]["modes"]["work"]["mute"]["glow"] is True and go("delete")["deleteAt"] == OTHERS["deleteAt"] and stale(S, "delete", {}, {"other": 1})["deleteAt"] > M.now_ms() and "deleteAt" not in go("cancel") and go("suspend")["suspendedAt"] != 5 and "suspendedAt" not in go("unsuspend")
     assert "restrictedUntil" not in go("spam clear") and "restrictedUntil" not in go("spam unrestrict") and go("spam restrict")["restrictedUntil"] != 8_888_888_888_888 and go("spam suspend")["suspendedAt"] != 5 and "restrictedUntil" not in go("appeal")
     assert stale(S, "flag", {}, {"other": 1})["restrictedUntil"] > M.now_ms()
 def what_was_set_before_is_kept(S):
@@ -131,7 +132,7 @@ def staff_carry_out_only_what_still_stands(S):
         person(S, {"deleteAt": now - 10, "deleteRequestedAt": now - 100} if st is None else st); done.clear()
         with S() as db:
             for x in db.query(M.PrivacyRequest).filter_by(user_id=U): db.delete(x)
-            for x in db.query(M.KV).filter_by(ns=PA2.NS): db.delete(x)
+            for x in db.query(M.KV).filter(M.KV.ns.in_((PA2.NS, PA2.NS_START, PA2.NS_REJECT))): db.delete(x)
             for i, e in ((STAFF2, "sl2@example.com"), ("sl_same", "sl2@example.com")):
                 if not db.get(M.User, i): db.add(M.User(id=i, email=e, handle="@" + i, name=i, role="owner", hue=1, password_hash="x", verified=True))
             db.flush(); db.add(M.PrivacyRequest(id="sl_pr", user_id=U, kind=kind, status=status, at=at))
@@ -146,7 +147,7 @@ def staff_carry_out_only_what_still_stands(S):
     both = lambda: (go(), go(STAFF2))
     try:
         setup(); assert go() == 202 and done == [] and state()[1]["sl_pr"] == "scheduled" and go() == 202 and done == [] and go(STAFF2) == 200 and done == [(U, "@sl_staff2")] and state()[1]["sl_pr"] == "fulfilled" and go(STAFF2) == 409
-        setup(status="pending"); assert both() == (202, 200) and len(done) == 1
+        setup(status="pending"); assert both() == (409, 409) and done == []      # the form's own request has no date; dates that stand there are the app's
         setup(); assert go(STAFF2) == 202 and go("sl_same") == 202 and done == [] and go() == 200      # the same e-mail is the same person
         for words, kw in (("cancelled", {"status": "cancelled"}), ("rejected", {"status": "rejected"}), ("fulfilled", {"status": "fulfilled"}), ("no date", {"st": {}}), ("only one date", {"st": {"deleteAt": now - 10}}), ("odd dates", {"st": {"deleteAt": "x", "deleteRequestedAt": "y"}}), ("too early", {"st": {"deleteAt": now + 600_000, "deleteRequestedAt": now - 100}}),
                           ("an old request", {"at": now - 9_000_000}), ("a newer one runs", {"more": ((now - 50, "scheduled"),)}), ("erased", {"st": {"deletedAt": 5, "deletedBy": "self", "deleteAt": now - 10, "deleteRequestedAt": now - 100}})):
@@ -164,7 +165,7 @@ def staff_carry_out_only_what_still_stands(S):
         notes = lambda: [(n.title, n.body) for n in _q(S, lambda db: db.query(M.Notice).filter_by(user_id=U).all())]
         no = lambda who=STAFF, **k: go(who, "reject", **k)
         setup(); was = state(); assert [no(why=w) for w in ("", "no", "   short   ")] == [409] * 3 and state() == was and notes() == []      # without a reason: nothing
-        assert no() == 202 and no() == 202 and state() == was and notes() == [] and no("sl_same") == 202 and no(STAFF2) == 200 and state() == ({}, {"sl_pr": "rejected"}) and len(notes()) == 1 and "The documents are missing." in notes()[0][1] and "won't be deleted on the date" in notes()[0][1] and no() == 409 and done == []
+        assert no() == 202 and no() == 202 and state() == was and notes() == [] and no(STAFF2) == 200 and state() == ({}, {"sl_pr": "rejected"}) and len(notes()) == 1 and "The documents are missing." in notes()[0][1] and "won't be deleted on the date" in notes()[0][1] and no() == 409 and done == []
         setup(status="cancelled"); assert no() == 409 and state()[1]["sl_pr"] == "cancelled"
         with S() as db: [db.delete(n) for n in db.query(M.Notice).filter_by(user_id=U)]; db.commit()
         setup(at=now - 9_000_000, status="pending", more=((now - 100, "scheduled"),)); was = state()[0]; assert (no(), no(STAFF2)) == (202, 200) and state() == (was, {"sl_pr": "rejected", "sl_pr0": "scheduled"}) and "won't be deleted on the date" not in notes()[-1][1]      # the deletion that runs is another request's: it runs on
@@ -211,7 +212,7 @@ def a_request_without_a_date_is_no_dead_end(S):
         person(S, st or {"other": 1}); done.clear(); told.clear()
         with S() as db:
             for x in db.query(M.PrivacyRequest).filter_by(user_id=U): db.delete(x)
-            for x in db.query(M.KV).filter(M.KV.ns.in_((PA2.NS, PA2.NS_START))): db.delete(x)
+            for x in db.query(M.KV).filter(M.KV.ns.in_((PA2.NS, PA2.NS_START, PA2.NS_REJECT))): db.delete(x)
             for x in db.query(M.Notice).filter_by(user_id=U): db.delete(x)
             for i, e in ((STAFF2, "sl2@example.com"), ("sl_same", "sl2@example.com")):
                 if not db.get(M.User, i): db.add(M.User(id=i, email=e, handle="@" + i, name=i, role="owner", hue=1, password_hash="x", verified=True))

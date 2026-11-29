@@ -382,7 +382,7 @@ def test_unit_everything_the_app_sends_is_accepted():
 def test_unit_wrong_types_are_refused_without_repeating_the_value():
     from fastapi import HTTPException
     from app.user_json import accept
-    for kind, k, v in [("settings", "hush", "s3cret"), ("settings", "quietHours", {"from": "22"}), ("settings", "privacyRules", {"hideOnlineFrom": "u1"}), ("settings", "notifRules", []), ("settings", "focus", {"modes": {"x": 1}}),
+    for kind, k, v in [("settings", "quietHours", "s3cret"), ("settings", "quietHours", {"from": "22"}), ("settings", "activity", "s3cret"),
                        ("settings", "quietHours", {"tzOffsetMin": 10**12}), ("social", "privacy", {"guardWords": [1]}), ("social", "interests", "x"), ("social", "feedDial", {"friends": float("inf")})]:
         with pytest.raises(HTTPException) as e: accept(kind, {k: v})
         assert e.value.status_code == 422 and "s3cret" not in str(e.value.detail) and k in e.value.detail
@@ -390,6 +390,7 @@ def test_unit_wrong_types_are_refused_without_repeating_the_value():
 
 def test_unit_keys_with_their_own_route_are_left_to_it():
     from app.user_json import accept
+    assert accept("settings", {"hush": "x", "push": {}, "privacyRules": {"hideOnlineFrom": "u1"}, "notifRules": [], "focus": {"modes": {"x": 1}}, "storageTools": 1, "safeSearch": False, "allowDuets": True, "recallClearedAt": 0, "a": 1}) == {"a": 1}
     assert accept("settings", {"nominee": {"name": "x"}, "personalization": {"crossModule": True}, "a": 1}) == {"a": 1}
     assert accept("social", {"adPrefs": {"personalized": True}, "interests": ["Food"]}) == {"interests": ["Food"]}
 
