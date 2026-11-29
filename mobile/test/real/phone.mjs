@@ -1,8 +1,9 @@
 const disk = new Map(); let slow = 0; const tick = () => slow ? new Promise(r => setTimeout(r, slow)) : Promise.resolve();
+let dels = 0; export const __delslow = ms => { dels = ms; };
 const writes = []; let __fail = () => false; export const __writes = writes; export const __failing = f => { __fail = f ?? (() => false); };
 export const __disk = disk; export const __slow = ms => { slow = ms; };
 const AS = { getItem: async k => { await tick(); return disk.get(k) ?? null; }, setItem: async (k, v) => { disk.set(k, v); }, removeItem: async k => { disk.delete(k); } };
-export const getItemAsync = async k => (await tick(), disk).get('S:' + k) ?? null, setItemAsync = async (k, v) => { const no = __fail(k, v); if (no) throw new Error('storage ' + no); disk.set('S:' + k, v); writes.push(k); }, deleteItemAsync = async k => { disk.delete('S:' + k); };
+export const getItemAsync = async k => (await tick(), disk).get('S:' + k) ?? null, setItemAsync = async (k, v) => { const no = __fail(k, v); if (no) throw new Error('storage ' + no); disk.set('S:' + k, v); writes.push(k); }, deleteItemAsync = async k => { if (dels) await new Promise(r => setTimeout(r, dels)); disk.delete('S:' + k); };
 export const Platform = { OS: 'ios', Version: 17, constants: {}, select: o => o.ios ?? o.default };
 export const AppState = { currentState: 'active', addEventListener: () => ({ remove() {} }) };
 export const addEventListener = () => () => {};
