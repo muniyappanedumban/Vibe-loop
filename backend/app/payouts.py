@@ -176,6 +176,10 @@ def _mode(name: str, cfg: dict) -> str:
     if name == "razorpayx": return "test" if str(cfg.get("keyId") or "").startswith("rzp_test_") else "live"
     return "live" if cfg.get("mode") == "live" else "test"   # as cashfree_payouts.base() decides
 
+def live_allowed(db: Session) -> bool:
+    """Owner decision 48: off until the owner allows live payouts. Read from the database: the owner may have taken it back while we waited."""
+    v = db.scalar(select(M.KV.value).where(M.KV.ns == "money", M.KV.key == "livePayouts")); return isinstance(v, dict) and v.get("on") is True
+
 @router.get("/admin/payouts/send-screen")
 def send_screen(pid: str | None = None, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     """What the admin's send screen shows. `on` only shows or hides that screen: it does not stop POST /admin/payouts/{pid}/send."""
@@ -185,7 +189,7 @@ def send_screen(pid: str | None = None, a: M.User = Depends(FIN), db: Session = 
     for n in ("razorpayx", "cashfreePayouts"):
         c = get_config(db, n); provs.append({"name": n, "configured": bool(c), "mode": _mode(n, c) if c else None})
     if sandbox.enabled(): provs.append({"name": "sandbox", "configured": True, "mode": "test"})
-    out = {"on": bool(r and r.value.get("on")), "providers": provs}
+    out = {"on": bool(r and r.value.get("on")), "live": live_allowed(db), "providers": provs}
     if pid is None: return out
     p = db.get(M.Payout, pid)
     if not p: raise HTTPException(404, "Payout not found")
@@ -202,6 +206,12 @@ def put_send_screen(b: ScreenIn, a: M.User = Depends(FIN), db: Session = Depends
     """Owner only, audited. Off until the owner allows live payouts. Hides or shows the screen, nothing else."""
     if a.role != "owner": raise HTTPException(403, "Only the owner can change this")
     db.merge(M.KV(ns="money", key="payoutSendScreen", value={"on": b.on})); audit(db, a.handle, "payout.send_screen", str(b.on)); db.commit(); return {"on": b.on}
+
+@router.put("/admin/payouts/live")
+def put_live(b: ScreenIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """The owner alone allows sending real money to creators; any finance person may take it back, at once."""
+    if b.on and a.role != "owner": raise HTTPException(403, "Only the owner can allow live payouts")
+    db.merge(M.KV(ns="money", key="livePayouts", value={"on": b.on})); audit(db, a.handle, "payout.live", str(b.on)); db.commit(); return {"live": b.on}
 
 class SendIn(BaseModel): provider: Literal["razorpayx", "cashfreePayouts", "sandbox"]
 
@@ -225,6 +235,7 @@ def send_payout(pid: str, b: SendIn, a: M.User = Depends(FIN), db: Session = Dep
     cfg = None if b.provider == "sandbox" else get_config(db, b.provider)
     if b.provider == "sandbox" and not sandbox.enabled(): raise HTTPException(409, "The sandbox is only available on staging/dev")
     if b.provider != "sandbox" and not cfg: raise HTTPException(409, f"{b.provider} isn't configured (Admin → Integrations) — use provider 'sandbox' on staging")
+    if cfg and _mode(b.provider, cfg) == "live" and not live_allowed(db): raise HTTPException(409, "Live payouts are off until the owner allows them. Nothing was sent")
     if (g := MC.gate(db, a, "payout_paid", "payout.send", {"pid": pid, "provider": b.provider}, round(p.amount * 100), f"send payout {pid} (₹{p.amount:g}) via {b.provider}")): return g
     if b.provider == "sandbox":
         ref = sandbox.ref("UTR", p.id)
