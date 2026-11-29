@@ -111,8 +111,8 @@ def run(cmd: list[str]):
     if r.returncode != 0: raise RuntimeError((r.stderr or "ffmpeg failed").strip()[-400:])
 
 def shift_captions(edit: dict | None) -> list:
-    e = edit or {}; start = float(e.get("trimStart") or 0); speed = float(e.get("speed") or 1)
-    return [{**c, "at": round(max(0.0, (float(c.get("at", 0)) - start) / speed), 2)} for c in (e.get("captions") or [])]
+    from .caption_range import keep
+    e = edit or {}; return keep(e.get("captions"), e.get("trimStart"), e.get("trimEnd"), e.get("speed"), shift=True)
 
 # ---------- worker ----------
 def _new_media(db: Session, owner: str, path: str, kind: str, mime: str, ext: str, src: M.MediaFile | None) -> tuple[M.MediaFile, str]:
@@ -165,7 +165,7 @@ def process(db: Session, job_row: M.KV) -> str:
     if media: media[0] = {**media[0], "url": vid_url, "kind": "video", "poster": poster_url}
     p.media = media
     # The edit is now baked into the file: playback must not trim or speed it up again; captions keep their (shifted) timings.
-    p.edit = {"trimStart": 0, "trimEnd": 0, "speed": 1, "captions": shift_captions(edit), "rendered": True, "source": job["src"], "poster": poster_url,
+    p.edit = {"trimStart": 0, "trimEnd": 0, "speed": 1, "captions": shift_captions(edit if not duet else {"captions": edit.get("captions")}), "rendered": True, "source": job["src"], "poster": poster_url,
               **{k: v for k, v in (p.edit or {}).items() if k.startswith("duet")}}
     status = finish("done", None, out=vid_url, poster=poster_url, durationSec=vid_mf.duration_sec)
     from . import storage
