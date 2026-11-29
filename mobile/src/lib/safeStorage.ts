@@ -14,7 +14,7 @@ type Store = { setState: (x: any) => void; persist: { rehydrate: () => Promise<v
 /** `fix` may add to what was read (the session's journal). A text that isn't JSON is put aside under "<name>.broken" and counts as empty: otherwise
  *  nothing could be saved on that phone ever again. */
 export function safeStorage(name: string, fix?: (raw: string | null) => Promise<string | null>) {
-  let ready = false, held = false, store: Store | null = null, wait = READ_MS.again, again: any = null; let reads: Promise<string | null>[] = [];
+  let ready = false, held = false, store: Store | null = null, wait = READ_MS.again, again: any = null, writing = 0; let reads: Promise<string | null>[] = [];
   return {
     raw: {
       getItem: async (key: string) => { const one = (async () => {
@@ -25,7 +25,8 @@ export function safeStorage(name: string, fix?: (raw: string | null) => Promise<
       /** false: not written yet (the list hasn't been read, or the storage refused): it is tried again with the state of that moment. */
       setItem: async (key: string, v: string): Promise<boolean> => {
         if (!ready) { held = true; return false; }
-        try { await AsyncStorage.setItem(key, v); return true; } catch { clearTimeout(again); again = setTimeout(() => store?.setState({}), READ_MS.max); return false; }
+        writing++; const n = writing;
+        try { await AsyncStorage.setItem(key, v); if (n === writing) writing = 0; return true; } catch { clearTimeout(again); again = setTimeout(() => store?.setState({}), READ_MS.max); return false; }
       },
       removeItem: (key: string) => AsyncStorage.removeItem(key),
     },
@@ -36,6 +37,8 @@ export function safeStorage(name: string, fix?: (raw: string | null) => Promise<
     },
     attach: (s: Store) => { store = s; },
     ready: () => ready,
+    /** Everything changed so far is on disk. false: not within the time. */
+    idle: async (ms = 30_000): Promise<boolean> => { for (let t = 0; t < ms; t += 20) { if (ready && !held && !writing) return true; await new Promise(r => setTimeout(r, 20)); } return false; },
     /** The next successful read must be followed by a write (what was read has been completed). */
     write: () => { held = true; },
   };

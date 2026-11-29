@@ -27,7 +27,7 @@ type Session = { apiUrl: string; mode: 'none' | 'online' | 'demo'; module: 'soci
   setApiUrl: (u: string) => void; setMode: (m: Session['mode']) => void; setModule: (m: Session['module']) => void };
 /** The account list on disk is never replaced before it has been read. */
 export const sessionDisk = safeStorage('vibeloop-session', raw => withJournal(raw, { token: secure.get, clear: id => secure.set('rt.' + id, null), forget: async id => { await secure.set(id, null); await secure.set('rt.' + id, null); purgeOutbox?.(id); } }, () => sessionDisk.write()));
-const sessionRaw = { ...sessionDisk.raw, setItem: async (k: string, v: string) => { const written = taken(); if (await sessionDisk.raw.setItem(k, v)) await written(); } };
+const sessionRaw = { ...sessionDisk.raw, setItem: async (k: string, v: string) => { const written = taken(); if (await sessionDisk.raw.setItem(k, v) && (!outboxIdle || await outboxIdle())) await written(); } };   // a sign-out is over only when its unsent messages are gone from the disk, too
 const goneHere = new Set<string>();   // signed out before the list was read: not taken back from it
 export const useSession = create<Session>()(persist(set => ({
   apiUrl: DEFAULT_URL, mode: 'none', module: 'social', accounts: [], activeId: null, email: null, token: null, lastSync: null, error: null,
@@ -78,6 +78,8 @@ export async function activateAccount(id: string) {
   const on = useSession.getState().activeId; if (on && on !== id) await closeScreens('home');
   const t = await read(); moveTo(id, () => useSession.setState({ activeId: id, token: t, mode: 'online' }));
 }
+let outboxIdle: (() => Promise<boolean>) | undefined;
+export const registerOutboxIdle = (fn: () => Promise<boolean>) => { outboxIdle = fn; };
 /** Set by the outbox module (avoids an import cycle): drop a removed account's unsent items (message bodies, file uris) from the device. */
 let purgeOutbox: ((account: string) => void) | undefined;
 export const registerOutboxPurge = (fn: (account: string) => void) => { purgeOutbox = fn; };

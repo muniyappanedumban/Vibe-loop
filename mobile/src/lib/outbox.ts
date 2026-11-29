@@ -5,7 +5,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import { safeStorage } from './safeStorage';
 import NetInfo from '@react-native-community/netinfo';
 import { AppState } from 'react-native';
-import { call, useSession, ApiError, isAccountChanged, registerOutboxPurge } from './api';
+import { call, useSession, ApiError, isAccountChanged, registerOutboxIdle, registerOutboxPurge } from './api';
 import { nextDelay } from './retryPolicy';
 import { uploadResumable, UploadFile, UploadState, fileSize } from './uploads';
 
@@ -19,6 +19,7 @@ export const useOutbox = create<S>()(persist((): S => ({ items: [], online: true
   merge: (p: any, cur) => ({ ...cur, items: [...(p?.items ?? []).filter((i: OutItem) => !cur.items.some(c => c.id === i.id) && !dropped.has(i.account)), ...cur.items] }),   // what was queued before the list was read is added, not lost
   partialize: s => ({ items: s.items }) as any }));
 disk.attach(useOutbox as any);
+registerOutboxIdle(() => disk.idle());
 const set = (fn: (s: S) => Partial<S>) => useOutbox.setState(fn as any);
 registerOutboxPurge(account => { if (!disk.ready()) dropped.add(account); set(s => ({ items: s.items.filter(i => i.account !== account) })); });
 const is = (it: OutItem) => (i: OutItem) => i.id === it.id && i.rev === it.rev;
