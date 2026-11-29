@@ -62,7 +62,9 @@ def evaluate_and_send(db: Session, post=None) -> list[dict]:
 def alert_loop(stop, every_sec: int = 60):
     while not stop.wait(every_sec):
         db = SessionLocal()
-        try: evaluate_and_send(db)
+        try:
+            evaluate_and_send(db)
+            from .observability import rollup_availability; rollup_availability(db)   # EM-25-029
         except Exception:
             import logging; logging.getLogger("vibeloop.alerts").exception("alert evaluation failed"); db.rollback()
         finally: db.close()

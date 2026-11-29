@@ -7,12 +7,12 @@ export type TourItem = { file: string; title: string; caption: string; to: strin
 
 export const TOUR: TourItem[] = [
   { file: 'onboarding', title: 'Glow', caption: 'Share your world. Let it glow.', to: '/features/glow', tag: 'Public side', icon: 'glow' },
-  { file: 'drift', title: 'Drift', caption: 'Discover people, #tags and Hoods.', to: '/features/glow', tag: 'Discover', icon: 'glow' },
-  { file: 'create-studio', title: 'Vibe Studio', caption: 'Drop, Thought or Blink — with Vibe Lenses.', to: '/features/vibe-studio', tag: 'Vibe Lenses', icon: 'studio' },
-  { file: 'new-loop', title: 'Loop Lab', caption: 'Set up a test Loop for honest feedback.', to: '/features/loops', tag: 'Loop Score', icon: 'loops' },
+  { file: 'drift', title: 'Roam', caption: 'Discover people, #tags and Hoods.', to: '/features/glow', tag: 'Discover', icon: 'glow' },
+  { file: 'create-studio', title: 'Vibeworks', caption: 'Drop, Thought or Blink — with Vibe Lenses.', to: '/features/vibe-studio', tag: 'Vibe Lenses', icon: 'studio' },
+  { file: 'new-loop', title: 'Looplab', caption: 'Set up a test Loop for honest feedback.', to: '/features/loops', tag: 'Loop Score', icon: 'loops' },
   { file: 'new-mood', title: 'Moods', caption: 'A 24-hour status, for the people you choose.', to: '/features/moods', tag: '24 hours', icon: 'moods' },
-  { file: 'hush-privacy', title: 'Hush privacy', caption: 'DMs, last seen, ghost hours — your call.', to: '/features/hush', tag: 'Ghost hours', icon: 'hush' },
-  { file: 'hidden-vault', title: 'Hidden Vault', caption: 'A PIN-locked space for private chats.', to: '/features/vault', tag: 'PIN-locked', icon: 'vault' },
+  { file: 'hush-privacy', title: 'Hush privacy', caption: 'Whispers, last seen, ghost hours — your call.', to: '/features/hush', tag: 'Ghost hours', icon: 'hush' },
+  { file: 'hidden-vault', title: 'Hideaway', caption: 'A PIN-locked space for private chats.', to: '/features/vault', tag: 'PIN-locked', icon: 'vault' },
   { file: 'new-hood', title: 'Hoods', caption: 'Start a community, open or secret.', to: '/features/hoods', tag: 'Community', icon: 'hoods' },
   { file: 'vibemoji', title: 'VibeMoji', caption: '1,000 original emoji to react with.', to: '/features/glow', tag: '1,000 emoji', icon: 'moods' },
   { file: 'wellbeing', title: 'Wellbeing', caption: 'Limits, breaks and bedtime.', to: '/features/wellbeing', tag: 'Your time', icon: 'wellbeing' },

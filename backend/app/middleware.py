@@ -39,7 +39,7 @@ def config_area(path: str):
     if _match(path, SOCIAL_PREFIXES): return "module", "social"
     return None
 
-ACCESS_EXEMPT = ("/admin", "/auth", "/app-config", "/health", "/healthz", "/ready", "/docs", "/openapi.json", "/media", "/pages")
+ACCESS_EXEMPT = ("/admin", "/auth", "/app-config", "/status/public", "/health", "/healthz", "/ready", "/docs", "/openapi.json", "/media", "/pages")
 
 def _ver(v: str):
     try: return tuple(int(x) for x in v.strip().split(".")[:3])
@@ -53,7 +53,8 @@ def access_gate(headers: dict):
     db = SessionLocal()
     try:
         u = optional_user(db, headers.get(b"authorization", b"").decode("latin-1"))
-        acc = resolve(db, None, country=u and (u.profile or {}).get("country") or (hc if len(hc) == 2 and hc.isalpha() else None)).get("access") or {}
+        # EM-11-018: resolve for the signed-in person, so a zone layer (state / district / PIN) can put just that region in maintenance
+        acc = resolve(db, u, country=u and (u.profile or {}).get("country") or (hc if len(hc) == 2 and hc.isalpha() else None)).get("access") or {}
         from .perms import STAFF_ROLES
         if acc.get("maintenance") and not (u and u.role in STAFF_ROLES):
             return 503, acc.get("maintenanceMessage") or "Down for maintenance", [(b"retry-after", b"300")]
@@ -188,6 +189,10 @@ class RequestContextMiddleware:
         try: await self.app(scope, receive, send_wrapped)
         finally:
             VIEWER.reset(tv); MODULE.reset(tm)
+            try:  # EM-22-017: per-route usage for Vibe Pulse (route template, never ids or query strings)
+                from .pulse import record_api
+                r = scope.get("route"); record_api(scope.get("method", ""), getattr(r, "path", None) or "(unmatched)", status["code"], (time.perf_counter() - t0) * 1000)
+            except Exception: pass
             log.info(json.dumps({"rid": rid, "method": scope.get("method"), "path": scope["path"], "status": status["code"],
                                  "ms": round((time.perf_counter() - t0) * 1000, 1), "uid": (viewer or {}).get("id")}))
 
@@ -223,3 +228,29 @@ class TimeoutMiddleware:
         except asyncio.TimeoutError:
             logging.getLogger("vibeloop").warning("request timeout after %.1fs: %s %s", self.timeout, scope.get("method"), scope.get("path"))
             if not started["v"]: await _send_json(send, 504, "Request timed out")
+
+
+class AdmissionMiddleware:
+    """PERF-2 backpressure. The stress test showed that past saturation the API gets slower for everyone and serves
+    fewer requests overall. Each worker now admits at most MAX_INFLIGHT requests at once; the next one gets an immediate
+    503 with Retry-After instead of queueing (the app retries). Exempt: health checks, sign-in, payment webhooks,
+    staff/admin and WebSockets, so recovery, money and operations keep working under load.
+    OFF by default (MAX_INFLIGHT=0). Local measurement (28 Nov, 2 workers, 50 readers): a limit of 12 per worker made
+    p95 worse (2.3 s vs 0.9-1.2 s) and served fewer requests on that machine, so the value must be chosen from a load test
+    on the production host, not guessed."""
+    EXEMPT = ("/health", "/healthz", "/ready", "/auth", "/webhooks", "/admin", "/ws")
+    def __init__(self, app, limit: int | None = None):
+        import os
+        self.app = app
+        self.limit = int(os.environ.get("MAX_INFLIGHT", "0")) if limit is None else limit   # off by default: tune on the production host
+        self.inflight = 0; self.shed = 0
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or self.limit <= 0 or _match(scope.get("path", ""), self.EXEMPT):
+            return await self.app(scope, receive, send)
+        if self.inflight >= self.limit:
+            self.shed += 1
+            return await _send_json(send, 503, "VibeLoop is busy — try again in a moment", extra=[(b"retry-after", b"2")])
+        self.inflight += 1
+        try: await self.app(scope, receive, send)
+        finally: self.inflight -= 1
