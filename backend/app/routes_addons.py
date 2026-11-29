@@ -71,7 +71,8 @@ def spark_today(day: str | None = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"), c
     mine = db.scalar(select(M.SparkAnswer).where(M.SparkAnswer.day == d, M.SparkAnswer.user_id == u.id))
     total = db.scalar(select(func.count()).select_from(M.SparkAnswer).where(M.SparkAnswer.day == d)) or 0
     from .routes_trust import restricted
-    blocked = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "block")))
+    from .routes_feed import blocked_ids
+    blocked = blocked_ids(db, u)
     # answers are revealed once you've answered (no copying) — past days are always open
     rows = [] if (d == today() and not mine) else db.scalars(select(M.SparkAnswer).where(M.SparkAnswer.day == d).order_by(M.SparkAnswer.at.desc()).offset(cursor).limit(30)).all()
     rows = [a for a in rows if a.user_id not in blocked]

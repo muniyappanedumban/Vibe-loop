@@ -125,3 +125,27 @@ def test_swap_and_ask_answers(client, me, pushed, a, b):
     assert client.post("/addons/b3/swaps/swp_v", headers=me, json={"action": "accept"}).status_code == 404
     assert client.post("/addons/b3/ask/q/ask_v/answer", headers=me, json={"text": "because"}).status_code == 404
     assert pushed == []
+
+
+@both
+def test_lists_hide_both_directions(client, me, a, b):
+    from app.addons import routes_addons_b2 as B2
+    now = M.now_ms(); wk = B4.week_of()
+    put(M.SparkAnswer(id="spa_v", day="2020-01-01", user_id=OTHER, text="hi", cheers=[]),
+        B4.B4Gem(id="gem_v", user_id=OTHER, name="Cafe", area="Pune", category="cafe", why="good coffee here", upvotes=[]),
+        B4.B4MentorProfile(id="mp_v", user_id=OTHER, role="mentor", topic="art", bio=""),
+        B4.B4Meetup(id="mt_v", host_id=OTHER, title="Walk", place="Pune", starts_at=now + 9_000_000, capacity=5, note=""),
+        B4.B4Recipe(id="rec_v", user_id=OTHER, title="Dal", ingredients=["dal"], steps=["cook"], minutes=5, servings=2),
+        B4.B4PhotoTheme(week=wk, title="t"), B4.B4PhotoEntry(id="ph_v", week=wk, user_id=OTHER, media_url="/media/x.jpg", caption=""),
+        B2.Challenge(id="ch_v", title="t", rules="r", ends_at=now + 9_000_000), B2.ChallengeEntry(id="ce_v", challenge_id="ch_v", user_id=OTHER, text="e", votes=[]),
+        B2.Spotlight(id="sp_v", user_id=OTHER, reason="nice", position=1, added_by="admin"),
+        B2.Duel(id="du_o", author_id=OTHER, statement="Tea beats coffee", side_a="Agree", side_b="Disagree"),
+        B2.Duel(id="du_v", author_id=ME, statement="Dogs beat cats", side_a="Agree", side_b="Disagree"),
+        B2.DuelTake(id="dt_v", duel_id="du_v", user_id=OTHER, side="a", argument="yes", backers=[]))
+    get = lambda p: client.get(p, headers=me).text  # noqa: E731
+    paths = [("/addons/spark?day=2020-01-01", "spa_v"), ("/addons/b4/gems", "gem_v"), ("/addons/b4/mentors", "mp_v"), ("/addons/b4/meetups", "mt_v"),
+             ("/addons/b4/recipes", "rec_v"), ("/addons/b4/photo-prompt", "ph_v"), ("/addons/b2/challenges/ch_v", "ce_v"), ("/addons/b2/spotlight", "sp_v"),
+             ("/addons/b2/duels", "du_o"), ("/addons/b2/duels/du_v", "dt_v")]
+    for p, i in paths: assert i in get(p), f"{p} should list {i} before the block"
+    block(a, b)
+    for p, i in paths: assert i not in get(p), f"{p} still lists {i}"
