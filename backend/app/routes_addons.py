@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from .db import get_db, SessionLocal
 from . import models as M
 from .security import current_user, require, audit
-from .v2common import user_json, are_friends
+from .v2common import by_itself, user_json, are_friends
 
 log = logging.getLogger("vibeloop.addons")
 router = APIRouter()
@@ -199,6 +199,8 @@ def kudos_board(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     got = db.scalars(select(M.Kudos).where(M.Kudos.to_id == u.id).order_by(M.Kudos.at.desc()).limit(50)).all()
     mine = dict(db.execute(select(M.Kudos.kind, func.count()).where(M.Kudos.to_id == u.id).group_by(M.Kudos.kind)).all())
     used = db.scalar(select(func.count()).select_from(M.Kudos).where(M.Kudos.from_id == u.id, M.Kudos.at > M.now_ms() - DAY)) or 0
+    from .routes_feed import blocked_ids
+    hide = blocked_ids(db, u); board = [(i, n) for i, n in board if i not in hide]; got = [k for k in got if k.from_id not in hide]
     return {"kinds": KUDOS, "left": max(0, on(db, u, "addons.glow.kudosPerDay") - used),
             "board": [{"user": who(db, uid), "count": n} for uid, n in board],
             "received": [{"id": k.id, "kind": k.kind, "label": KUDOS.get(k.kind, k.kind), "note": k.note, "at": k.at, "from": who(db, k.from_id)} for k in got],
@@ -209,7 +211,11 @@ def kudos_board(u: M.User = Depends(current_user), db: Session = Depends(get_db)
 # =====================================================================
 def conv_for(db: Session, cid: str, u: M.User) -> M.Conv:
     from .routes_chat import get_conv
-    return get_conv(db, cid, u)
+    from .v2common import METHOD, blocked_between
+    c = get_conv(db, cid, u)
+    # In a chat of two who blocked each other nothing new is put before the other one, as for a message. Read and take away: still possible.
+    if not c.group and METHOD.get() not in ("GET", "HEAD", "DELETE") and any(blocked_between(db, u.id, m) for m in c.members if m != u.id): raise HTTPException(403, "You can't do this in a chat with someone you blocked or who blocked you")
+    return c
 
 def pact_json(db: Session, p: M.Pact) -> dict:
     items = p.items or []
@@ -333,6 +339,26 @@ def _watchers(db: Session, s: M.SafeArrival) -> list[str]:
     from .v2common import blocked_between
     return [w for w in s.watchers or [] if not blocked_between(db, s.user_id, w)]
 
+NOBODY = "Nobody will be alerted"
+def alarm(uid: str, body: str):
+    """A safety promise that can't be kept: said whatever is switched off or quiet."""
+    try:
+        from .push import queue
+        queue(uid, "addon", NOBODY, body, {"route": "SafeArrival", "params": {}}, force=True)
+    except Exception: log.exception("safe-arrival alarm could not be queued")
+
+def sa_mine(db: Session, s: M.SafeArrival) -> dict:
+    """For the one who set it up: how many will really hear of it."""
+    return {**sa_json(db, s), "alerts": (n := len(_watchers(db, s))), "warning": None if n else NOBODY}
+
+@by_itself
+def watchers_blocked(db: Session, a: str, b: str) -> None:
+    """a and b have just been blocked from each other: whoever of them is counting on the other, and on nobody else, is told at once."""
+    for s in db.scalars(select(M.SafeArrival).where(M.SafeArrival.user_id.in_((a, b)), M.SafeArrival.status.in_(("active", "alerted")))):
+        other = b if s.user_id == a else a
+        if other in (s.watchers or []) and not _watchers(db, s):
+            alarm(s.user_id, "Nobody who watches your Safe Arrival can be reached any more. Start it again with someone else.")
+
 def sa_json(db: Session, s: M.SafeArrival) -> dict:
     return {"id": s.id, "note": s.note, "dueAt": s.due_at, "status": s.status, "at": s.at, "closedAt": s.closed_at, "user": who(db, s.user_id),
             "watchers": [who(db, w) for w in (s.watchers or [])]}
@@ -347,7 +373,7 @@ def safe_start(b: SafeIn, u: M.User = Depends(current_user), db: Session = Depen
     s = M.SafeArrival(user_id=u.id, note=b.note.strip(), watchers=list(dict.fromkeys(b.watchers)), due_at=M.now_ms() + b.minutes * 60_000)
     db.add(s); db.commit()
     for w in s.watchers: push(w, f"{u.name} started Safe Arrival", f"Expected by {datetime.fromtimestamp(s.due_at / 1000, timezone.utc).strftime('%H:%M UTC')}. You'll hear if they don't check in.", "SafeArrival")
-    return sa_json(db, s)
+    return sa_mine(db, s)
 
 @router.get("/addons/safe-arrival")
 def safe_get(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -356,7 +382,7 @@ def safe_get(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     check_overdue(db)
     mine = db.scalar(select(M.SafeArrival).where(M.SafeArrival.user_id == u.id).order_by(M.SafeArrival.at.desc()).limit(1))
     watching = [s for s in db.scalars(select(M.SafeArrival).where(M.SafeArrival.status.in_(["active", "alerted"])).order_by(M.SafeArrival.due_at)) if u.id in (s.watchers or []) and not blocked_between(db, u.id, s.user_id)]
-    return {"mine": sa_json(db, mine) if mine and mine.status in ("active", "alerted") else None, "watching": [sa_json(db, s) for s in watching]}
+    return {"mine": sa_mine(db, mine) if mine and mine.status in ("active", "alerted") else None, "watching": [sa_json(db, s) for s in watching]}
 
 class SafeAct(BaseModel): action: str = Field(pattern=r"^(arrived|cancel|extend)$"); minutes: int = Field(default=15, ge=5, le=240)
 @router.post("/addons/safe-arrival/{sid}")
@@ -372,13 +398,15 @@ def safe_act(sid: str, b: SafeAct, u: M.User = Depends(current_user), db: Sessio
             for w in _watchers(db, s): push(w, f"{u.name} arrived safely", s.note or "Checked in", "SafeArrival")
         elif was_alerted:
             for w in _watchers(db, s): push(w, f"{u.name} is okay", "They cancelled the alert", "SafeArrival")
-    db.commit(); return sa_json(db, s)
+    db.commit(); return sa_mine(db, s)
 
+@by_itself
 def check_overdue(db: Session) -> int:
     n = 0
     for s in db.scalars(select(M.SafeArrival).where(M.SafeArrival.status == "active", M.SafeArrival.due_at <= M.now_ms())):
         s.status = "alerted"; n += 1
         u = db.get(M.User, s.user_id)
+        if not _watchers(db, s): alarm(s.user_id, "You didn't check in, and nobody who watches your Safe Arrival can be reached. Call someone if you need help.")
         for w in _watchers(db, s):
             push(w, f"{u.name if u else 'Your friend'} hasn't checked in", f"They expected to arrive by now{' — ' + s.note if s.note else ''}. Give them a call.", "SafeArrival")
     if n: db.commit()

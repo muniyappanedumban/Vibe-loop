@@ -12,6 +12,7 @@ from sqlalchemy import String, Integer, BigInteger, Boolean, Text, JSON, Foreign
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db
+from ..v2common import by_itself
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
@@ -236,6 +237,7 @@ def anniv_info(db: Session, c: M.Conv) -> dict:
             "stats": {"messages": total, "messagesLastYear": last_year, "members": len(c.members or []),
                       "topSenders": [{"user": who(db, s), "messages": n} for s, n in top if s in (c.members or [])]}}
 
+@by_itself
 def remind_one(db: Session, c: M.Conv) -> int:
     """Send this year's anniversary push once (idempotent via the (conv, year) unique row)."""
     info = anniv_info(db, c)

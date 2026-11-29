@@ -16,6 +16,7 @@ from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey, U
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db
 from ..private_account import is_private
+from ..v2common import by_itself
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
@@ -242,6 +243,7 @@ def get_game(db: Session, gid: str, u: M.User) -> B11TruthGame:
     if not g or not game_visible(db, g, u): raise HTTPException(404, "Game not found")
     return g
 
+@by_itself
 def do_reveal(db: Session, g: B11TruthGame):
     g.revealed = True; g.revealed_at = now_ms()
     for uid in db.scalars(select(B11TruthGuess.user_id).where(B11TruthGuess.game_id == g.id)):
@@ -569,6 +571,7 @@ def swap_rec(b: RecIn, u: M.User = Depends(current_user), db: Session = Depends(
     if first: push(partner, "Your Vibe Swap partner sent a recommendation", "Send yours to unlock it", "VibeSwap")
     db.commit(); return pair_json(db, p, u)
 
+@by_itself
 def run_pairing(db: Session, month: str) -> dict:
     uids = [uid for uid in db.scalars(select(B11SwapOptIn.user_id).where(B11SwapOptIn.month == month))
             if (x := db.get(M.User, uid)) and not x.suspended]

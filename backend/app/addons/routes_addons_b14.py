@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey, UniqueConstraint, select, func, delete
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db
+from ..v2common import by_itself
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
@@ -110,6 +111,7 @@ def owl_window(r: B14NightOwl, t: int | None = None) -> tuple[int, int, bool]:
 
 def owl_active(r: B14NightOwl | None, t: int | None = None) -> bool: return bool(r and r.enabled and owl_window(r, t)[2])
 
+@by_itself
 def owl_digest(db: Session, r: B14NightOwl, deliver: bool) -> dict | None:
     """Window over with held pushes → build the digest from the real messages that came in, reset the counter, push it once."""
     if not r.held or owl_active(r): return None
@@ -309,6 +311,7 @@ class DPollIn(BaseModel):
     question: str = Field(min_length=1, max_length=140); options: list[str] = Field(min_length=2, max_length=10); closesAt: int
 class DVote(BaseModel): option: int = Field(ge=0, le=9)
 
+@by_itself
 def close_poll(db: Session, p: B14Poll) -> None:
     counts = [sum(1 for v in (p.votes or {}).values() if v == i) for i in range(len(p.options))]
     total = sum(counts); top = max(counts) if counts else 0

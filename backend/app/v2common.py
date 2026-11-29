@@ -48,12 +48,23 @@ def prof(u: M.User) -> dict:
 
 # v4: per-request viewer context (set by RequestContextMiddleware) → module-appropriate avatar + reciprocal last-seen
 from contextvars import ContextVar
+METHOD: ContextVar[str] = ContextVar("vl_method", default="GET")  # of the request being answered
 VIEWER: ContextVar[dict | None] = ContextVar("vl_viewer", default=None)  # {"id", "lsv"} of the signed-in caller
 MODULE: ContextVar[str] = ContextVar("vl_module", default="social")
 
 def avatar_for(u: M.User, module: str | None = None) -> str | None:
     m = module or MODULE.get()
     return (u.avatar_chat or u.avatar_social) if m == "chat" else (u.avatar_social or u.avatar_chat)
+
+def by_itself(fn):
+    """What the clock does and not the person whose request happens to run it: the pushes inside aren't theirs (push.queue)."""
+    import functools
+    @functools.wraps(fn)
+    def run(*a, **k):
+        t = VIEWER.set(None)
+        try: return fn(*a, **k)
+        finally: VIEWER.reset(t)
+    return run
 
 def last_seen_for(u: M.User) -> int | None:
     """Null when that user hides it — and if the viewer hides theirs, they can't see anyone's (reciprocal)."""

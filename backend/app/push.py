@@ -66,7 +66,17 @@ def queue_notice(uid: str, n: dict):
     if n.get("kind") in PUSH_KINDS: _submit(_send_notice, uid, n)
 
 def queue(uid: str, kind: str, title: str, body: str, data: dict | None = None, force: bool = False):
+    if kind == "addon":   # add-ons tell people about each other from many places: what the one who acts caused never reaches someone blocked
+        from .v2common import VIEWER
+        if (v := VIEWER.get()) and v["id"] != uid: return _submit(_addon, v["id"], uid, kind, title, body, data or {}, force)
     _submit(_security if kind in ALWAYS else _send, uid, kind, title, body, data or {}, force)
+
+def _addon(actor: str, uid: str, *a):
+    from .v2common import blocked_between
+    db = SessionLocal()
+    try: blocked = blocked_between(db, actor, uid)
+    finally: db.close()
+    if not blocked: _send(uid, *a)
 
 SECURITY_PER_HOUR = 5
 SKEW_MS = 5_000   # two servers' clocks may differ this much; a stamp further in the future is not counted

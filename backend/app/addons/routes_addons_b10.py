@@ -19,6 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db
 from ..private_account import is_private
+from ..v2common import by_itself
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
@@ -585,6 +586,7 @@ def cd_json(db: Session, c: B10Countdown, me: M.User) -> dict:
     return {"id": c.id, "title": c.title, "eventAt": c.event_at, "owner": who(db, c.owner_id), "mine": c.owner_id == me.id,
             "subscribers": len(subs), "subscribed": me.id in subs, "past": c.event_at <= now_ms(), "reminded": c.reminded, "at": c.at}
 
+@by_itself
 def remind_due(db: Session) -> int:
     """Push "tomorrow" to every subscriber once, when an event is within a day. Called on reads + by staff."""
     t = now_ms(); n = 0

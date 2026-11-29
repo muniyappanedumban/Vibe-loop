@@ -639,6 +639,9 @@ def toggle_edge(kind: str, target: str, u: M.User = Depends(current_user), db: S
         if kind == "join": db.execute(update(M.Tribe).where(M.Tribe.id == target).values(members=M.Tribe.members + (1 if want else -1)))
         if kind in ("block", "restrict"): audit(db, u.handle, f"{kind}.{'on' if want else 'off'}", target)
         db.commit()
+        if kind == "block" and want:
+            from .routes_addons import watchers_blocked
+            watchers_blocked(db, u.id, target)   # a Safe Arrival that counted on this person
     return {"on": want, **({"state": "following" if want else "none"} if kind == "follow" else {})}
 @app.post("/reports")
 def report(b: dict, u: M.User = Depends(write_limit("report")), db: Session = Depends(get_db)):

@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, func, or_, and_, String, Integer, Boolean, JSON, BigInteger, ForeignKey, Text, UniqueConstraint
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db, SessionLocal, Base
+from ..v2common import by_itself
 from .. import models as M
 from ..models import nid, now_ms
 from ..security import current_user, require, audit
@@ -82,7 +83,11 @@ class AwayNote(Base):
 def today() -> str: return datetime.now(timezone.utc).strftime("%Y-%m-%d")
 def conv_of(db: Session, cid: str, u: M.User) -> M.Conv:
     from ..routes_chat import get_conv
-    return get_conv(db, cid, u)
+    from ..v2common import METHOD, blocked_between
+    c = get_conv(db, cid, u)
+    # In a chat of two who blocked each other nothing new is put before the other one, as for a message. Read and take away: still possible.
+    if not c.group and METHOD.get() not in ("GET", "HEAD", "DELETE") and any(blocked_between(db, u.id, m) for m in c.members if m != u.id): raise HTTPException(403, "You can't do this in a chat with someone you blocked or who blocked you")
+    return c
 def friend_or_400(db: Session, u: M.User, other: str, what: str):
     if other == u.id or not db.get(M.User, other) or not are_friends(db, u.id, other): raise HTTPException(400, f"{what} must be in your Squad (friends)")
 
@@ -179,6 +184,7 @@ def rem_act(rid: str, b: RemAct, u: M.User = Depends(current_user), db: Session 
             r.status, r.due_at, r.snoozes = "pending", now_ms() + b.minutes * 60_000, r.snoozes + 1
     db.commit(); return rem_json(db, r, u)
 
+@by_itself
 def deliver_due(db: Session) -> int:
     rows = db.scalars(select(Reminder).where(Reminder.status == "pending", Reminder.due_at <= now_ms()).limit(500)).all()
     from ..v2common import blocked_between

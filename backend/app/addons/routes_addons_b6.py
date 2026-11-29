@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey, UniqueConstraint, select, func
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db
+from ..v2common import by_itself
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
@@ -172,6 +173,7 @@ def next_bday(month: int, day: int, base) -> "datetime.date":
         except ValueError: continue  # 29 Feb in a non-leap year
     return base
 
+@by_itself
 def remind_due(db: Session, conv_ids: list[str] | None = None) -> int:
     """Push "birthday tomorrow" to the other members — once per birthday. Called on read and from addons loops."""
     tmr = datetime.now(timezone.utc).date() + timedelta(days=1); n = 0
@@ -180,7 +182,8 @@ def remind_due(db: Session, conv_ids: list[str] | None = None) -> int:
     for b in db.scalars(q).all():
         c = db.get(M.Conv, b.conv_id); u = db.get(M.User, b.user_id)
         if c and u and u.id in c.members and on(db, None, F_BD):
-            for m in others(c, u.id): push(m, f"{u.name}'s birthday is tomorrow", "Plan something sweet with the chat", "BirthdayBuddy", {"convId": c.id}); n += 1
+            from ..v2common import blocked_between
+            for m in [x for x in others(c, u.id) if not blocked_between(db, x, u.id)]: push(m, f"{u.name}'s birthday is tomorrow", "Plan something sweet with the chat", "BirthdayBuddy", {"convId": c.id}); n += 1
         b.reminded = tmr.isoformat()
     db.commit(); return n
 

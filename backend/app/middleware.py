@@ -144,7 +144,7 @@ class SecurityMiddleware:
 # ---------- v4: request id + structured log + presence + viewer context ----------
 import logging, time, uuid, re as _re
 import jwt as _jwt
-from .v2common import VIEWER, MODULE
+from .v2common import METHOD, VIEWER, MODULE
 log = logging.getLogger("vibeloop.request")
 if not log.handlers:
     _h = logging.StreamHandler(); _h.setFormatter(logging.Formatter("%(message)s")); log.addHandler(_h); log.setLevel(logging.INFO); log.propagate = False
@@ -184,14 +184,14 @@ class RequestContextMiddleware:
         if scope.get("method") != "OPTIONS" and authz:   # DB work: in the thread pool, not on the event loop (LOAD-1)
             import anyio
             viewer = await anyio.to_thread.run_sync(touch_presence, authz)
-        tv, tm = VIEWER.set(viewer), MODULE.set(module_for(scope["path"]))
+        tv, tm, tw = VIEWER.set(viewer), MODULE.set(module_for(scope["path"])), METHOD.set(scope.get("method") or "GET")
         async def send_wrapped(msg):
             if msg["type"] == "http.response.start":
                 status["code"] = msg["status"]; msg["headers"] = list(msg.get("headers", [])) + [(b"x-request-id", rid.encode())]
             await send(msg)
         try: await self.app(scope, receive, send_wrapped)
         finally:
-            VIEWER.reset(tv); MODULE.reset(tm)
+            VIEWER.reset(tv); MODULE.reset(tm); METHOD.reset(tw)
             try:  # EM-22-017: per-route usage for Vibe Pulse (route template, never ids or query strings)
                 from .pulse import record_api
                 r = scope.get("route"); record_api(scope.get("method", ""), getattr(r, "path", None) or "(unmatched)", status["code"], (time.perf_counter() - t0) * 1000)

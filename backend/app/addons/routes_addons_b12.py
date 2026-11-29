@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, Text, JSON, ForeignKey, UniqueConstraint, select, func
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db
+from ..v2common import by_itself
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
@@ -506,6 +507,7 @@ F_MS = "addons.glow.creatorMilestones"
 THRESHOLDS = (100, 1_000, 10_000)
 class CongratsIn(BaseModel): note: str = Field(default="", max_length=140)
 
+@by_itself
 def detect(db: Session, uids: list[str]) -> int:
     """Record a card for every follower threshold each creator has crossed (computed from follow edges). Cards stay once earned."""
     if not uids: return 0

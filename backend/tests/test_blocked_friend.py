@@ -151,7 +151,130 @@ def a_mood_for_chosen_people(S):
     try: both_ways(S, lambda: yes(S, A, lambda u, db: C.post_status(C.StatusIn(kind="text", text="t", audience="selected", audienceIds=[B]), u, db)), lambda: yes(S, A, lambda u, db: C.post_status(C.StatusIn(kind="text", text="t", audience="selected", audienceIds=[X]), u, db)))
     finally: realtime.feature = keep
 
-CASES = [capsules, wishes_and_goals, books, what_followed_people_offer, habits, the_medical_card, a_reminder_written_before, safe_arrival, silent_check, lists_of_friends, requests_between,
+class told:
+    """What is queued for whom, past the add-ons' own helpers: (uid, title, force)."""
+    def __init__(self, S): self.S = S
+    def __enter__(self):
+        from app import push
+        self.keep = (push._submit, push._send, push.SessionLocal); out = []
+        push._submit = lambda fn, *a: fn(*a); push.SessionLocal = self.S
+        push._send = lambda uid, kind, title, body, data, force=False, *a: out.append((uid, title, force))
+        return out
+    def __exit__(self, *a):
+        from app import push
+        push._submit, push._send, push.SessionLocal = self.keep
+def as_viewer(uid, f, method="POST"):
+    from app.v2common import METHOD, VIEWER
+    v, m = VIEWER.set({"id": uid, "lsv": True}), METHOD.set(method)
+    try: return f()
+    finally: VIEWER.reset(v); METHOD.reset(m)
+def the_owner_of_a_safe_arrival_knows_that_nobody_will_be_alerted(S):
+    from app.routes_addons import NOBODY
+    R = mods()[0]; people(S)
+    add(S, M.SafeArrival(id="sa", user_id=A, note="n", watchers=[B, X], due_at=M.now_ms() + 9_000_000, status="active"), M.SafeArrival(id="sx", user_id=X, note="n", watchers=[A], due_at=M.now_ms() + 9_000_000, status="active"))
+    mine = lambda: (lambda r: (r["alerts"], r["warning"]))(run(S, A, lambda u, db: R.safe_get(u, db), R)["mine"])
+    def block(a, b, on=True): return as_viewer(a, lambda: run(S, a, lambda u, db: main.toggle_edge("block", b, u, db, {"on": on})))
+    for by in (lambda on: block(A, B, on), lambda on: block(B, A, on)):      # the owner blocks, or is blocked
+        with told(S) as out:
+            assert mine() == (2, None); by(True); assert out == [] and mine() == (1, None)      # one of two is left: nothing to say
+            block(X, A); assert out == [(A, NOBODY, True), (X, NOBODY, True)] or out == [(X, NOBODY, True), (A, NOBODY, True)], out      # the last one; and A was X's only watcher
+            assert mine() == (0, NOBODY)
+            out.clear(); block(X, A); assert out == []      # said once
+            block(X, A, False); by(False); assert mine() == (2, None) and out == []
+    with told(S) as out:      # someone who isn't a watcher: not again
+        with S() as db: db.get(M.SafeArrival, "sa").watchers = [B]; db.get(M.SafeArrival, "sx").watchers = [B]; db.commit()
+        block(A, B); assert out == [(A, NOBODY, True)]; out.clear(); block(A, X); assert out == []
+        block(A, X, False); block(A, B, False)
+        with S() as db: db.get(M.SafeArrival, "sa").watchers = [B, X]; db.get(M.SafeArrival, "sx").watchers = [A]; db.commit()
+    with told(S) as out:      # what isn't running says nothing
+        for st in ("arrived", "cancelled"):
+            with S() as db:
+                for i in ("sa", "sx"): db.get(M.SafeArrival, i).status = st
+                db.commit()
+            block(A, X); block(A, B); block(A, X, False); block(A, B, False)
+        assert out == []
+    with S() as db: s = db.get(M.SafeArrival, "sa"); s.status = "active"; s.watchers = [B]; s.due_at = 1; db.commit()
+    add(S, M.Edge(user_id=B, kind="block", target=A))
+    with told(S) as out:
+        with S() as db: as_viewer(X, lambda: R.check_overdue(db), "GET")      # X's request happens to run the clock
+        assert out == [(A, NOBODY, True)]
+def it_is_not_set_up_with_blocked_watchers(S):
+    R = mods()[0]; people(S); keep, R.on = R.on, lambda *a: 24
+    go = lambda w: (lambda r: r and (r["alerts"], r["warning"]))(run(S, A, lambda u, db: R.safe_start(R.SafeIn(minutes=30, watchers=w), u, db), R))
+    try:
+        with told(S):
+            both_ways(S, lambda: go([B]) == (1, None), lambda: go([X]) == (1, None))
+            both_ways(S, lambda: go([B, X]) == (2, None), lambda: go([X]) == (1, None))
+    finally: R.on = keep
+def the_clock_tells_whoever_it_concerns(S):
+    """check_overdue runs in anybody's request: that person's blocks have nothing to do with it."""
+    R = mods()[0]; people(S); add(S, M.SafeArrival(id="sa", user_id=A, note="n", watchers=[B], due_at=1, status="active"), M.Edge(user_id=X, kind="block", target=B))
+    with told(S) as out:
+        with S() as db: as_viewer(X, lambda: R.check_overdue(db), "GET")
+        assert [u for u, _, _ in out] == [B]
+def an_add_on_push_of_the_one_who_acts(S):
+    from app import push
+    people(S)
+    def go(viewer, to):
+        with told(S) as out: as_viewer(viewer, lambda: push.queue(to, "addon", "t", "b")) if viewer else push.queue(to, "addon", "t", "b"); return bool(out)
+    both_ways(S, lambda: go(A, B), lambda: go(A, X)); both_ways(S, lambda: go(B, A), lambda: go(X, A))
+    add(S, M.Edge(user_id=A, kind="block", target=B)); assert go(None, B) and go(B, B)      # nobody's request; to oneself
+    with told(S) as out: as_viewer(A, lambda: push.queue(B, "security", "t", "b")); as_viewer(A, lambda: push.queue(B, "test", "t", "b")); assert (B, "t", False) in out
+def wake_ups(S):
+    from app.addons import routes_addons_b15 as W
+    people(S); now = M.now_ms(); add(S, W.B15WakeCall(id="wb", from_id=A, to_id=B, due_at=now + 9_000_000, note="n"), W.B15WakeCall(id="wx", from_id=A, to_id=X, due_at=now + 9_000_000, note="n"))
+    keep, W.on = W.on, lambda *a: 10
+    try:
+        ids = lambda who, k: {w["id"] for w in run(S, who, lambda u, db: W.wake_list(u, db), W)[k]}
+        both_ways(S, lambda: "wb" in ids(B, "received"), lambda: "wx" in ids(X, "received")); both_ways(S, lambda: "wb" in ids(A, "sent"), lambda: "wx" in ids(A, "sent"))
+        with S() as db:
+            for i in ("wb", "wx"): db.get(W.B15WakeCall, i).due_at = 1 + now - 1000
+            db.add(M.Edge(user_id=B, kind="block", target=A)); db.commit()
+        with told(S) as out:
+            with S() as db: W.ring_due(db); assert db.get(W.B15WakeCall, "wb").status == "cancelled" and db.get(W.B15WakeCall, "wx").status == "rung"
+            assert [u for u, _, _ in out] == [X]
+    finally: W.on = keep
+def kudos(S):
+    R = mods()[0]; people(S); add(S, M.Kudos(from_id=A, to_id=B, kind="kind", note="n"), M.Kudos(from_id=X, to_id=B, kind="kind", note="n")); keep, R.on = R.on, lambda *a: 10
+    k = lambda who: run(S, who, lambda u, db: R.kudos_board(u, db), R)
+    try: both_ways(S, lambda: A in {x["from"]["id"] for x in k(B)["received"]}, lambda: X in {x["from"]["id"] for x in k(B)["received"]}); both_ways(S, lambda: B in {x["user"]["id"] for x in k(A)["board"]})
+    finally: R.on = keep
+def nothing_new_in_a_chat_of_two(S):
+    from app import routes_addons as R
+    from app.addons import routes_addons_b8 as b8
+    people(S); add(S, M.Conv(id="two", title="", group=False, members=[A, B], created_by=A, state={}), M.Conv(id="ax", title="", group=False, members=[A, X], created_by=A, state={}), M.Conv(id="three", title="t", group=True, members=[A, B, X], created_by=A, state={}))
+    CONV = {R: R.conv_for, b8: b8.conv_of}
+    for mod in (R, b8):
+        for who in (A, B):
+            for m in ("POST", "PUT", "PATCH"): both_ways(S, lambda: yes(S, who, lambda u, db: as_viewer(who, lambda: CONV[mod](db, "two", u), m)), lambda: yes(S, who, lambda u, db: as_viewer(who, lambda: CONV[mod](db, "three", u), m)) and yes(S, A, lambda u, db: as_viewer(A, lambda: CONV[mod](db, "ax", u), m)))
+            for a, b in ((A, B), (B, A)):
+                add(S, M.Edge(user_id=a, kind="block", target=b))
+                for m in ("GET", "HEAD", "DELETE"): assert yes(S, who, lambda u, db: as_viewer(who, lambda: CONV[mod](db, "two", u), m)), m
+                with S() as db: db.delete(db.get(M.Edge, (a, "block", b))); db.commit()
+def a_birthday(S):
+    from app.addons import routes_addons_b6 as D
+    from datetime import datetime, timezone, timedelta
+    people(S); t = datetime.now(timezone.utc).date() + timedelta(days=1); keep, D.on = D.on, lambda *a: True
+    add(S, M.Conv(id="three", title="t", group=True, members=[A, B, X], created_by=A, state={}), D.B6Birthday(id="bd", conv_id="three", user_id=A, month=t.month, day=t.day, reminded=""))
+    def go():
+        with S() as db: db.get(D.B6Birthday, "bd").reminded = ""; db.commit()
+        with told(S) as out:
+            with S() as db: D.remind_due(db)
+        return {u for u, _, _ in out}
+    try: both_ways(S, lambda: B in go(), lambda: X in go())
+    finally: D.on = keep
+
+def test_the_method_of_the_request_is_known(client):
+    """The middleware says it: a pact in a chat of two who are blocked is refused, reading it isn't."""
+    from app.db import SessionLocal as S
+    from tests.conftest import login
+    people(S); add(S, M.Conv(id="two", title="", group=False, members=[A, B], created_by=A, state={})); h = login(client, "bf_a@example.com")
+    r = client.post("/addons/convs/two/pacts", headers=h, json={"title": "t", "items": []}); before = r.status_code
+    add(S, M.Edge(user_id=B, kind="block", target=A)); r = client.post("/addons/convs/two/pacts", headers=h, json={"title": "t", "items": []})
+    assert before == 200 and r.status_code == 403 and "blocked" in r.json()["detail"] and client.get("/addons/convs/two/pacts", headers=h).status_code == 200
+
+CASES = [the_owner_of_a_safe_arrival_knows_that_nobody_will_be_alerted, it_is_not_set_up_with_blocked_watchers, the_clock_tells_whoever_it_concerns, an_add_on_push_of_the_one_who_acts, wake_ups, kudos,
+         nothing_new_in_a_chat_of_two, a_birthday, capsules, wishes_and_goals, books, what_followed_people_offer, habits, the_medical_card, a_reminder_written_before, safe_arrival, silent_check, lists_of_friends, requests_between,
          a_request_can_be_declined_across_a_block, the_face_for_close_friends, a_mood_for_chosen_people]
 
 @pytest.mark.parametrize("case", CASES, ids=lambda f: f.__name__)
