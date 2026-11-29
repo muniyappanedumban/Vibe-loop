@@ -103,10 +103,12 @@ export async function refreshAccess(): Promise<string | null> {
 }
 
 /** The server has ended every sign-in of this account and gave this phone a new one. The answer came after a switch: it is kept for that account, else the
- *  person would be signed out of it. Only when what is stored is still the one that asked. */
+ *  person would be signed out of it. Only when what is stored is still the one that asked;
+ *  else (signed out or in again here meanwhile) nothing is stored and the new session is ended, so none stays open that no phone holds. */
 const NEW_SIGN_IN = '/me/email/change/confirm';
-async function keepSignIn(id: string | null, asked: string | null, d: any) {
-  if (!id || typeof d?.token !== 'string' || (await secure.get(id)) !== asked) return;
+async function keepSignIn(apiUrl: string, id: string | null, asked: string | null, d: any) {
+  if (!id || typeof d?.token !== 'string') return;
+  if ((await secure.get(id)) !== asked) { await fetch(apiUrl + '/auth/logout', { method: 'POST', headers: { 'x-app-version': APP_VERSION, authorization: `Bearer ${d.token}` } }).catch(() => {}); return; }
   if (d.refreshToken) await secure.set('rt.' + id, d.refreshToken);
   await secure.set(id, d.token); if (useSession.getState().activeId === id) useSession.setState({ token: d.token });
 }
@@ -117,7 +119,7 @@ export async function call<T = any>(method: string, path: string, body?: any, ti
   try {
     const r = await fetch(apiUrl + path, { method, signal: ctl.signal, headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION, 'x-device-id': DEVICE_ID || (await loadDeviceId()), 'x-device-name': DEVICE_NAME, ...(stepUp ? { 'x-step-up': stepUp } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
     try { require('../components/SystemStates').reportLatency(Date.now() - t0); } catch {}
-    const data = await r.json().catch(() => ({})); if (gone()) { if (r.ok && path === NEW_SIGN_IN) await keepSignIn(mine.account, token, data); throw accountChanged(); }
+    const data = await r.json().catch(() => ({})); if (gone()) { if (r.ok && path === NEW_SIGN_IN) await keepSignIn(apiUrl, mine.account, token, data); throw accountChanged(); }
     if (r.status === 426) useGate.setState({ kind: 'update', message: String(data.detail ?? 'Please update VibeLoop') });
     else if (r.status === 503 && (r.headers.get('retry-after') || /maint/i.test(String(data.detail ?? '')))) useGate.setState({ kind: 'maintenance', message: String(data.detail ?? 'Down for maintenance') });
     else if (r.status === 403 && data.detail === 'Account suspended') useGate.setState({ kind: 'suspended', message: '' });
