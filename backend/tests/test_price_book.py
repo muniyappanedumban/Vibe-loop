@@ -250,3 +250,31 @@ def test_location_time_rules(client, admin, riya):
     db = SessionLocal(); stored = db.get(PB.ServiceQuote, q["id"]); assert stored.total == 600; db.close()   # accepted quote frozen
     for r in (allin, later): client.delete(f"/admin/prices/{code}/rules/{r['id']}", headers=admin)
     assert client.post("/pricing/quote", headers=riya, json={"items": [{"code": code, "qty": 2}]}).json()["total"] == base
+
+
+# ---- 29 Nov review (vibeloop1, vibeloop5) ----
+CODE = "jobs.part_time_job_posting"
+def _clear(client, admin, code=CODE):
+    for r in client.get(f"/admin/prices/{code}/rules", headers=admin).json(): client.delete(f"/admin/prices/{code}/rules/{r['id']}", headers=admin)
+
+def test_state_rule_matches_a_state_set_in_the_app(client, admin, riya):
+    db = SessionLocal(); u = db.get(M.User, "usr_riya"); u.profile = {k: v for k, v in (u.profile or {}).items() if k != "state"}; db.commit(); db.close()
+    assert client.patch("/me/profile", json={"state": "TN"}, headers=riya).status_code == 200            # the real route, not the column
+    client.post(f"/admin/prices/{CODE}/rules", json={"price": 300, "states": ["TN"], "note": "TN only"}, headers=admin)
+    try: assert client.post("/pricing/quote", headers=riya, json={"items": [{"code": CODE}]}).json()["total"] == 300
+    finally: _clear(client, admin)
+
+def test_shown_price_is_the_charged_price(client, admin, riya):
+    client.patch("/me/profile", json={"state": "TN"}, headers=riya)
+    client.post(f"/admin/prices/{CODE}/rules", json={"price": 300, "states": ["TN"], "note": "TN only"}, headers=admin)
+    try:
+        show = lambda **k: next(i for i in client.get("/pricing", **k).json()["items"] if i["code"] == CODE)
+        assert show(headers=riya)["price"] == client.post("/pricing/quote", headers=riya, json={"items": [{"code": CODE}]}).json()["total"] == 300
+        anon = show(); assert anon["price"] == 500 and anon["priceVaries"] is True
+    finally: _clear(client, admin)
+    assert show()["priceVaries"] is False
+
+def test_admin_list_says_why_a_line_cannot_be_live(client, admin):
+    it = {i["code"]: i for i in client.get("/admin/prices", headers=admin).json()["items"]}
+    assert it["ads.cpc_per_valid_click"]["canBeLive"] and it[CODE]["whyNot"] is None
+    assert not it["ads.hush_inbox_placement_rate"]["canBeLive"] and "proposed" in it["ads.hush_inbox_placement_rate"]["whyNot"]

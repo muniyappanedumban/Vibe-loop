@@ -1,0 +1,105 @@
+/* Parts of the ONE price page (WorkPricing.tsx hosts: list, drafts, publish, rollback). No page shell here.
+   SlabEditor / SlabSimulator are pure: the host saves the slab through its draft PUT. PriceRules saves its own rules. */
+import { useState } from 'react';
+import { api, useApi } from '../api';
+
+export type Tier = { from: number; to?: number | null; unit: number };
+export type Slab = { type: string; amount?: number; unit?: number; per?: string; tiers?: Tier[]; bps?: number; min?: number; cap?: number; packs?: { qty: number; amount: number }[]; free?: number; then?: Slab };
+const TYPES = ['flat', 'per_unit', 'time', 'graduated', 'volume', 'pct_cap', 'package', 'free'];
+const rupee = (p?: number | null) => p == null ? '—' : `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+const toP = (r: string) => Math.round(Number(r || 0) * 100);
+
+export function blankSlab(t: string): Slab {
+  switch (t) {
+    case 'flat': return { type: t, amount: 900 };
+    case 'per_unit': return { type: t, unit: 500 };
+    case 'time': return { type: t, unit: 500, per: 'day' };
+    case 'graduated': case 'volume': return { type: t, tiers: [{ from: 1, to: 10, unit: 500 }, { from: 11, to: null, unit: 400 }] };
+    case 'pct_cap': return { type: t, bps: 500, min: 100, cap: 900 };
+    case 'package': return { type: t, packs: [{ qty: 10, amount: 900 }] };
+    default: return { type: 'free', free: 3, then: { type: 'per_unit', unit: 500 } };
+  }
+}
+
+export function SlabEditor({ value: s, onChange: set }: { value: Slab; onChange: (s: Slab) => void }) {
+  const num = (label: string, v: number | undefined, on: (n: number) => void, rupees = true) => (
+    <label className="row small" key={label}>{label} <input type="number" min={0} step={rupees ? 0.01 : 1} value={v == null ? '' : rupees ? v / 100 : v}
+      onChange={e => on(rupees ? toP(e.target.value) : Math.round(Number(e.target.value || 0)))} style={{ width: 110 }} /></label>);
+  const tiers = s.tiers ?? [];
+  const setTier = (i: number, t: Partial<Tier>) => set({ ...s, tiers: tiers.map((x, j) => j === i ? { ...x, ...t } : x) });
+  return (
+    <div className="col" style={{ gap: 6 }}>
+      <label className="row small">Type <select value={s.type} onChange={e => set(blankSlab(e.target.value))}>{TYPES.map(t => <option key={t}>{t}</option>)}</select></label>
+      {s.type === 'flat' ? num('Amount ₹', s.amount, n => set({ ...s, amount: n })) : null}
+      {s.type === 'per_unit' ? num('Per unit ₹', s.unit, n => set({ ...s, unit: n })) : null}
+      {s.type === 'time' ? <>{num('Per period ₹', s.unit, n => set({ ...s, unit: n }))}
+        <label className="row small">Period <select value={s.per} onChange={e => set({ ...s, per: e.target.value })}>{['hour', 'day', 'week', 'month'].map(p => <option key={p}>{p}</option>)}</select></label></> : null}
+      {s.type === 'graduated' || s.type === 'volume' ? <>
+        <table className="tbl small"><thead><tr><th>From</th><th>To (blank = and up)</th><th>Unit ₹</th><th /></tr></thead><tbody>
+          {tiers.map((t, i) => <tr key={i}>
+            <td>{t.from}</td>
+            <td><input type="number" min={t.from} value={t.to ?? ''} onChange={e => { const to = e.target.value === '' ? null : Math.round(Number(e.target.value));
+              const next = tiers.map((x, j) => j === i ? { ...x, to } : j === i + 1 && to != null ? { ...x, from: to + 1 } : x); set({ ...s, tiers: next }); }} style={{ width: 90 }} /></td>
+            <td><input type="number" min={0} step={0.01} value={t.unit / 100} onChange={e => setTier(i, { unit: toP(e.target.value) })} style={{ width: 90 }} /></td>
+            <td>{tiers.length > 1 && i === tiers.length - 1 ? <button className="btn sm ghost" onClick={() => set({ ...s, tiers: tiers.slice(0, -1).map((x, j, a) => j === a.length - 1 ? { ...x, to: null } : x) })}>Remove</button> : null}</td>
+          </tr>)}
+        </tbody></table>
+        <button className="btn sm ghost" onClick={() => { const last = tiers[tiers.length - 1]; const to = (last.to ?? last.from) as number;
+          set({ ...s, tiers: [...tiers.slice(0, -1), { ...last, to }, { from: to + 1, to: null, unit: last.unit }] }); }}>Add tier</button>
+        <p className="muted small">{s.type === 'graduated' ? 'Each tier is priced at its own rate.' : 'The whole quantity is priced at the rate of the tier it falls in.'} Tiers start at 1 with no gaps; only the last is open-ended.</p>
+      </> : null}
+      {s.type === 'pct_cap' ? <>{num('Percent (basis points, 100 = 1%)', s.bps, n => set({ ...s, bps: n }), false)}{num('Minimum ₹', s.min, n => set({ ...s, min: n }))}{num('Cap ₹', s.cap, n => set({ ...s, cap: n }))}</> : null}
+      {s.type === 'package' ? <>{(s.packs ?? []).map((p, i) => <div className="row small" key={i}>Pack of <input type="number" min={1} value={p.qty} style={{ width: 70 }} onChange={e => set({ ...s, packs: s.packs!.map((x, j) => j === i ? { ...x, qty: Math.round(Number(e.target.value)) } : x) })} />
+        for ₹<input type="number" min={0} step={0.01} value={p.amount / 100} style={{ width: 90 }} onChange={e => set({ ...s, packs: s.packs!.map((x, j) => j === i ? { ...x, amount: toP(e.target.value) } : x) })} /></div>)}
+        <button className="btn sm ghost" onClick={() => set({ ...s, packs: [...(s.packs ?? []), { qty: 50, amount: 900 }] })}>Add pack</button></> : null}
+      {s.type === 'free' ? <>{num('Free units', s.free, n => set({ ...s, free: n }), false)}<p className="small">Then:</p>
+        <SlabEditor value={s.then ?? { type: 'per_unit', unit: 500 }} onChange={t => set({ ...s, then: t.type === 'free' ? s.then : t })} /></> : null}
+    </div>
+  );
+}
+
+export function SlabSimulator({ slab }: { slab: Slab }) {
+  const [qty, setQty] = useState('10'); const [sim, setSim] = useState<any>(null);
+  const run = async () => { try { setSim(await api('/admin/prices/simulate', { method: 'POST', body: { slab, qty: Math.round(Number(qty)) } })); } catch (e: any) { setSim({ error: e?.message ?? String(e) }); } };
+  return (
+    <div>
+      <div className="row"><label className="small">Quantity {slab.type === 'pct_cap' ? '(base amount in paise)' : ''} <input type="number" min={1} value={qty} onChange={e => setQty(e.target.value)} style={{ width: 110 }} /></label>
+        <button className="btn sm ghost" onClick={run}>Preview</button></div>
+      {sim?.error ? <p className="small" role="alert">{sim.error}</p> : sim ? <table className="tbl small"><tbody>
+        {sim.lines.map((l: any, i: number) => <tr key={i}><td>{l.label ?? `${l.from}–${l.to ?? '…'}`}</td><td>{l.qty ?? ''}</td><td>{l.unit != null ? rupee(l.unit) : ''}</td><td>{rupee(l.amount)}</td></tr>)}
+        <tr><td><b>Total (before GST rules)</b></td><td /><td /><td><b>{rupee(sim.total)}</b></td></tr></tbody></table> : null}
+    </div>
+  );
+}
+
+export function PriceRules({ code, canWrite, onChanged }: { code: string; canWrite: boolean; onChanged?: () => void }) {
+  const rules = useApi<any[]>(`/admin/prices/${code}/rules`);
+  const [price, setPrice] = useState(''); const [states, setStates] = useState(''); const [zones, setZones] = useState('');
+  const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [note, setNote] = useState(''); const [msg, setMsg] = useState<string | null>(null);
+  const ist = (d: string) => d ? new Date(`${d}T00:00:00+05:30`).getTime() : null;
+  const list = (v: string) => v.split(',').map(x => x.trim()).filter(Boolean);
+  const add = async () => { setMsg(null); try { await api(`/admin/prices/${code}/rules`, { method: 'POST', body: { price: toP(price), states: list(states).map(x => x.toUpperCase()), zones: list(zones), startAt: ist(from), endAt: ist(to), note } }); setMsg('Rule added — live now'); setPrice(''); rules.reload(); onChanged?.(); } catch (e: any) { setMsg(e?.message ?? String(e)); } };
+  const del = async (id: string) => { setMsg(null); try { await api(`/admin/prices/${code}/rules/${id}`, { method: 'DELETE' }); setMsg('Rule removed — live now'); rules.reload(); onChanged?.(); } catch (e: any) { setMsg(e?.message ?? String(e)); } };
+  const when = (ms?: number | null) => ms ? new Date(ms).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—';
+  return (
+    <div className="mt">
+      <h4>Location & time rules</h4>
+      <p className="muted small">A matching rule replaces the base price and any tiers (slab): bulk buyers pay the rule price for every unit.</p>
+      {msg ? <p className="small" role="status">{msg}</p> : null}
+      <table className="tbl small"><thead><tr><th>Price</th><th>Where</th><th>From</th><th>To</th><th>Note</th><th /></tr></thead><tbody>
+        {(rules.data ?? []).map(r => <tr key={r.id}><td>{rupee(r.price)}</td><td>{r.states?.length ? r.states.join(', ') : r.zones?.length ? r.zones.join(', ') : 'All India'}</td><td>{when(r.startAt)}</td><td>{when(r.endAt)}</td><td>{r.note}</td>
+          <td>{canWrite ? <button className="btn sm ghost" onClick={() => del(r.id)}>Delete</button> : null}</td></tr>)}
+        {(rules.data ?? []).length === 0 ? <tr><td colSpan={6} className="muted">No rules — everyone pays the base price.</td></tr> : null}
+      </tbody></table>
+      <div className="row mt" style={{ flexWrap: 'wrap', gap: 6 }}>
+        <label className="small">₹ <input type="number" min={0} step={0.01} value={price} onChange={e => setPrice(e.target.value)} style={{ width: 90 }} /></label>
+        <input placeholder="States (TN, KA) or blank" value={states} onChange={e => setStates(e.target.value)} aria-label="States" />
+        <input placeholder="or zones (IN-SOUTH)" value={zones} onChange={e => setZones(e.target.value)} aria-label="Zones" />
+        <label className="small">From (IST) <input type="date" value={from} onChange={e => setFrom(e.target.value)} /></label>
+        <label className="small">To <input type="date" value={to} onChange={e => setTo(e.target.value)} /></label>
+        <input placeholder="Why (required)" value={note} onChange={e => setNote(e.target.value)} aria-label="Note" />
+        <button className="btn sm" disabled={!canWrite || !price || note.trim().length < 3} onClick={add}>Add rule</button>
+      </div>
+    </div>
+  );
+}

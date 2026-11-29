@@ -20,7 +20,7 @@ Users:
   GET  /me/service-orders, GET /me/service-orders/{id}/receipt   lines + payment + GST snapshot (invoice data)
 A service is never activated from the client: only routes_money.mark_paid (verified webhook) marks the lines paid."""
 import re
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, select, func
 from sqlalchemy.orm import Mapped, mapped_column, Session
@@ -247,12 +247,19 @@ def _reconcile(db: Session, v: int) -> int:
     db.add(PriceBookVersion(version=v, snapshot=_snap(db.scalars(select(PriceItem))), note="India pricing spec 28 Nov: historical lines off, approved ranges", by="system"))
     db.flush(); return v
 
+def _can_be_live(i: PriceItem) -> dict:
+    """Would publish accept this line as live (draft over current)? Same check_live, so the page never has its own copy."""
+    from sqlalchemy.orm import object_session
+    d = i.draft or {}; slab = d["slab"] if "slab" in d else slab_of(object_session(i), i.code)
+    try: check_live(i.section, i.code, d.get("price", i.price), True, slab); return {"canBeLive": True, "whyNot": None}
+    except HTTPException as e: return {"canBeLive": False, "whyNot": str(e.detail)}
+
 def ij(i: PriceItem, admin: bool = False) -> dict:
     d = {"code": i.code, "section": i.section, "audience": i.audience, "name": i.name, "price": i.price, "refundable": i.refundable, "note": NOTE.get(i.section),
          "status": status_of(i.section, i.code), **META.get(i.section, {})}
     from sqlalchemy.orm import object_session
     if (sl := slab_of(object_session(i), i.code)): d["slab"] = sl
-    if admin: d |= {"active": i.active, "draft": i.draft, "draftBy": i.draft_by or None, "updatedAt": i.updated_at}
+    if admin: d |= {"active": i.active, "draft": i.draft, "draftBy": i.draft_by or None, "updatedAt": i.updated_at, **_can_be_live(i)}
     return d
 
 def _item(db: Session, code: str) -> PriceItem:
@@ -317,7 +324,7 @@ def rules(db: Session, code: str) -> list[dict]:
 
 def _where(db: Session, u: M.User) -> dict:
     from . import config_resolver as R
-    st = ((u.profile or {}).get("state") or "").strip().upper()
+    st = ((u.profile or {}).get("state") or getattr(u, "state", "") or "").strip().upper()   # same order as gst.state_of_user
     try: zone = R.resolve(db, u).get("resolvedFor", {}).get("zone", "")
     except Exception: zone = ""
     return {"state": st, "zone": zone, "now": M.now_ms()}
@@ -374,10 +381,16 @@ def delete_rule(code: str, rid: str, a: M.User = Depends(perm("pricing.write")),
 
 # ---------------- users ----------------
 @router.get("/pricing")
-def pricing(section: str | None = Query(None, max_length=20), db: Session = Depends(get_db)):
+def pricing(section: str | None = Query(None, max_length=20), authorization: str = Header(default=""), db: Session = Depends(get_db)):
     v = ensure(db); q = select(PriceItem).where(PriceItem.active.is_(True)).order_by(PriceItem.order_no)
     if section: q = q.where(PriceItem.section == section)
     out = {"version": v, "currency": "INR", "gstInclusive": True, "minDirect": MIN_DIRECT, "items": [ij(i) for i in db.scalars(q)]}
+    from .routes_config import optional_user
+    u = optional_user(db, authorization) if authorization else None; where = _where(db, u) if u else None
+    for d in out["items"]:
+        r = rule_for(db, d["code"], where) if where else None
+        if r: d["price"], d["ruleApplied"] = r["price"], True; d.pop("slab", None)   # a rule replaces the tiers too
+        d["priceVaries"] = bool(rules(db, d["code"]))                                  # signed out: the app says it depends on place and time
     db.commit(); return out
 
 class Line(BaseModel):
