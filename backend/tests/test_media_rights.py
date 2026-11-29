@@ -51,12 +51,11 @@ def test_download_skus_proposed_off_and_need_ref(client, admin, riya):
     assert client.post("/pricing/quote", headers=riya, json={"items": [{"code": codes[0], "ref": "p1:0"}]}).status_code == 400  # not live
 
 
-def test_clean_sku_blocked_until_burned_in_and_ref_checked(client, admin, riya, monkeypatch):
+def test_clean_sku_blocked_until_burned_in_and_ref_checked(client, admin, riya):
     from app import watermark as WM
-    assert WM.BURNED_IN is True        # vlq #339: media_variants burns the label in; per item, downloads refuse clean until the copy exists
+    assert WM.BURNED_IN is False
     import pytest
     from fastapi import HTTPException
-    monkeypatch.setattr(WM, "BURNED_IN", False)   # the gate still holds on a server without burned-in variants
     with pytest.raises(HTTPException) as e: PB.check_live("downloads", "downloads.watermark_free_download", 500, True)
     assert "burned-in" in str(e.value.detail)
     pid = _post([{"url": "/media/q1.jpg"}])

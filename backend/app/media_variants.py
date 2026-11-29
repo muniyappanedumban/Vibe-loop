@@ -11,7 +11,7 @@ The watermark discourages re-sharing; it can't stop a determined copier (the app
 Jobs: KV ns "mvar" (one per post), processed by the existing render worker loop.
 """
 import json, logging, os, secrets, subprocess
-from sqlalchemy import select
+from sqlalchemy import String, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .db import SessionLocal
@@ -113,7 +113,9 @@ def process(db: Session, row: M.KV) -> str:
             if not w or not h: continue
             size = _out_size(w, h); _label_png(text, size[0], png)
             m["wm"] = _make(db, p, url, kind, png, size)
-            if h >= UHD_MIN and not m.get("orig"):               # keep the original private; the public Drop gets a display copy
+            # Another Drop showing the same file would go blank if it became private: keep it public then (no UHD for sale).
+            shared = db.scalar(select(M.Post.id).where(M.Post.id != p.id, (M.Post.media_url == url) | M.Post.media.cast(String).contains(url.split('/')[-1])).limit(1))
+            if h >= UHD_MIN and not m.get("orig") and not shared:               # keep the original private; the public Drop gets a display copy
                 m["orig"] = url; m["uhd"] = url
                 m["url"] = _make(db, p, url, kind, None, size)
                 db.merge(M.KV(ns=PRIVATE_NS, key=url.split("/")[-1].split(".")[0], value={"postId": p.id}))
@@ -124,8 +126,25 @@ def process(db: Session, row: M.KV) -> str:
     finally:
         try: os.remove(png)
         except FileNotFoundError: pass
-    p.media = items
-    if items and items[0].get("url"): p.media_url = items[0]["url"]
+    return _save(db, p, items, finish)
+
+def _save(db: Session, p: M.Post, items: list[dict], finish) -> str:
+    """Lock and re-read the Drop: the author may have edited it while ffmpeg ran. Only add our files to items still there."""
+    from .media_rights import _items
+    db.refresh(p, with_for_update=True)
+    made = {(m.get("orig") or m.get("url")): m for m in items}
+    now = []
+    for cur in (dict(x) for x in _items(p)):
+        m = made.get(cur.get("orig") or cur.get("url"))
+        if m: cur.update({k: m[k] for k in ("wm", "orig", "uhd", "url") if m.get(k)})
+        now.append(cur)
+    kept = {(c.get("orig") or c.get("url")) for c in now}
+    for src, m in made.items():      # item removed meanwhile: don't leave its original locked
+        if src not in kept and m.get("orig"):
+            row = db.get(M.KV, (PRIVATE_NS, src.split("/")[-1].split(".")[0]))
+            if row: db.delete(row)
+    p.media = now
+    if now and now[0].get("url"): p.media_url = now[0]["url"]
     return finish("done")
 
 def run_pending(limit: int = 3) -> int:

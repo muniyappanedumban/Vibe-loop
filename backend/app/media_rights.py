@@ -53,14 +53,18 @@ def _items(p: M.Post) -> list[dict]:
     if p.media: return [m for m in p.media if isinstance(m, dict)]
     return [{"url": p.media_url, "kind": p.media_kind or "image"}] if p.media_url else []
 
-def ref_ok(db: Session, u: M.User, ref: str) -> bool:
-    """Quote-time check: the buyer can see the post, the author allows downloads and the media item exists."""
+def ref_ok(db: Session, u: M.User, ref: str, kind: str | None = None) -> bool:
+    """Quote-time check: the buyer can see the post, the author allows downloads, the media item exists, and the file being
+    sold exists NOW (kind): nobody may pay first and be refused afterwards. Watermark-free lines need the burned-in copy."""
     from .routes_feed import can_see
     pid, _, item = ref.partition(":")
     p = db.get(M.Post, pid)
     if not p or p.hidden or p.author_id == u.id or not can_see(db, p, u): return False
     if not _kv(db, "mediadl", pid, {}).get("downloads"): return False
-    return int(item or 0) < len(_items(p))
+    its = _items(p); n = item or "0"
+    if not (n.isascii() and n.isdigit()) or int(n) >= len(its): return False
+    need = {"clean": "wm", "repost": "wm", "uhd": "uhd"}.get(kind or "")
+    return not need or bool(its[int(n)].get(need))
 
 def _on(db, u):
     from .realtime import feature

@@ -6,7 +6,7 @@ public handles + a short reference only."""
 
 # False until the §4 render worker produces burned-in derivatives (vibeloop1 #339). While False, the "watermark"
 # is only a label the app draws, so a watermark-free unlock would sell the same file: its SKU cannot go live.
-BURNED_IN = True  # §4 (vlq #339): media_variants burns the label into a copy; downloads refuse watermark-free until that copy exists
+BURNED_IN = False
 
 NOTE = "Shown on the file to discourage re-sharing; it can't stop a determined copier."
 

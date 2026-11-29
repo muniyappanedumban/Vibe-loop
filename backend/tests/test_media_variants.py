@@ -87,3 +87,42 @@ def test_rerun_is_idempotent_and_hidden_post_dropped(client, admin, riya):
     db = SessionLocal(); assert db.get(M.Post, pid).media[0]["wm"] == first; p = db.get(M.Post, pid); p.hidden = True; db.commit(); db.close()
     client.put(f"/posts/{pid}/download-settings", json={"downloads": True}, headers=riya); MV.run_pending()
     db = SessionLocal(); assert db.get(M.KV, (MV.NS, pid)).value["status"] == "dropped"; db.close()
+
+
+def test_nobody_can_quote_a_file_that_does_not_exist_yet(client, admin, riya):
+    """vibeloop3's review: clean/repost need the burned-in copy and UHD needs the original at QUOTE time, before any payment."""
+    from app import media_rights as MR
+    _on(client, admin)
+    img = _media("image", 800, 600); pid = _post([{"url": img, "kind": "image"}])
+    client.put(f"/posts/{pid}/download-settings", json={"downloads": True}, headers=riya)
+    ok = lambda kind, ref=f"{pid}:0": MR.ref_ok(db, db.get(M.User, "usr_admin"), ref, kind)
+    db = SessionLocal(); assert [ok(k) for k in ("clean", "repost", "uhd")] == [False, False, False]; db.close()
+    MV.run_pending()
+    db = SessionLocal(); assert [ok(k) for k in ("clean", "repost", "uhd")] == [True, True, False]
+    assert not ok("clean", f"{pid}:x") and not ok("clean", f"{pid}:9"); db.close()
+
+def test_price_book_passes_the_kind_to_the_quote_check():
+    import inspect
+    from app import price_book as PB
+    assert "MR.ref_ok(db, u, ln.ref, next(" in inspect.getsource(PB)
+
+def test_edit_while_rendering_is_not_overwritten(client, admin, riya, monkeypatch):
+    _on(client, admin)
+    a, b = _media("image", 800, 600), _media("image", 640, 480); pid = _post([{"url": a, "kind": "image"}])
+    client.put(f"/posts/{pid}/download-settings", json={"downloads": True}, headers=riya)
+    real = MV._make
+    def slow(*args):
+        out = real(*args); d = SessionLocal(); q = d.get(M.Post, pid); q.media = [{"url": b, "kind": "image"}]; q.media_url = b; d.commit(); d.close(); return out
+    monkeypatch.setattr(MV, "_make", slow); MV.run_pending()
+    db = SessionLocal(); p = db.get(M.Post, pid); assert [m["url"] for m in p.media] == [b] and p.media_url == b; db.close()
+
+def test_original_used_by_another_drop_stays_public(client, admin, riya):
+    _on(client, admin)
+    img = _media("image", 2000, 2400); pid = _post([{"url": img, "kind": "image"}]); _post([{"url": img, "kind": "image"}])
+    client.put(f"/posts/{pid}/download-settings", json={"downloads": True}, headers=riya); MV.run_pending()
+    db = SessionLocal(); m = db.get(M.Post, pid).media[0]; db.close()
+    assert m["url"] == img and "uhd" not in m and m["wm"] and client.get(img).status_code == 200
+
+def test_watermark_free_gate_stays_closed():
+    from app import watermark as WM
+    assert WM.BURNED_IN is False     # the owner has not chosen what a watermark-free purchase gives
