@@ -35,9 +35,9 @@ export const online = () => useSession.getState().mode === 'online' && !!useSess
 /** Load the active account's token from secure storage (tokens never go to AsyncStorage). */
 export async function loadToken() { const id = useSession.getState().activeId; const t = id ? await secure.get(id) : null; if (useSession.getState().activeId === id) useSession.setState({ token: t }); return t; }
 export async function saveAccountToken(acc: Account, t: string, refresh?: string | null) {
-  if (refresh) await secure.set('rt.' + acc.id, refresh);  // EM-20-006: one-time refresh token, kept with the access token
   const s = useSession.getState(); const exists = s.accounts.some(a => a.id === acc.id);
   if (!exists && s.accounts.length >= MAX_ACCOUNTS) throw new ApiError(0, `You can keep up to ${MAX_ACCOUNTS} accounts on this device. Remove one first.`);
+  if (refresh) await secure.set('rt.' + acc.id, refresh);  // EM-20-006: one-time refresh token, kept with the access token; only once the account has a place
   await secure.set(acc.id, t);
   moveTo(acc.id, () => useSession.setState({ accounts: exists ? s.accounts.map(a => (a.id === acc.id ? acc : a)) : [...s.accounts, acc], activeId: acc.id, token: t, mode: 'online' }));
 }
@@ -72,7 +72,7 @@ export const useGate = create<{ kind: null | 'update' | 'maintenance' | 'suspend
  *  access + refresh pair and retry. Concurrent 401s share one refresh (each refresh token works only once; replaying an
  *  old one ends the session on the server). A failed refresh signs the account out. Servers without /auth/refresh → no-op. */
 type Renewal = { token: string } | 'refused' | 'later' | 'none';
-let refreshing: { account: string | null; p: Promise<Renewal> } | null = null;
+const refreshing = new Map<string, Promise<Renewal>>();   // one per account, until it ends by itself: a refresh token works once
 /** The account changed while the request was on its way: its answer belongs to nobody on screen. status 0, so nothing treats it as the server's no. */
 export const ACCOUNT_CHANGED = 'account_changed', RENEW_LATER = 'renew_later';
 const SIGNED_OUT = 'You were signed out — please sign in again.';
@@ -81,9 +81,9 @@ const changed = () => new ApiError(0, 'You switched accounts', undefined, { code
  *  'none': nothing to renew with (no refresh token, or a server without the route). */
 async function renew(): Promise<Renewal> {
   const { apiUrl, activeId } = useSession.getState();
-  if (refreshing && refreshing.account === activeId) return refreshing.p;   // never another account's refresh
+  if (!activeId) return 'none';
+  const running = refreshing.get(activeId); if (running) return running;   // also after A → B → A; never another account's
   const p = (async (): Promise<Renewal> => {
-    if (!activeId) return 'none';
     const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 20_000);   // a hung refresh would hang every caller
     try {
       const rt = await secure.get('rt.' + activeId); if (!rt) return 'none';
@@ -91,13 +91,18 @@ async function renew(): Promise<Renewal> {
       const got = renewAnswer(r.status, await r.json().catch(() => null));
       if (got === 'refused') { await forgetAccount(activeId); return got; }
       if (typeof got === 'string') return got;
-      await secure.set(activeId, got.token); if (got.refreshToken) await secure.set('rt.' + activeId, got.refreshToken);
+      // Signed out, or signed in again, while this was on its way: its answer belongs to a session that is over here.
+      if ((await secure.get('rt.' + activeId)) !== rt) return 'later';
+      // The new refresh token is stored BEFORE anything of the new pair is used: using it tells the server the old one is done. If it can't be
+      // stored, the old one stays and the next try gets the same pair. An access token that can't be stored is renewed after the next start.
+      if (got.refreshToken) await secure.set('rt.' + activeId, got.refreshToken);
+      await secure.set(activeId, got.token).catch(() => {});
       if (useSession.getState().activeId === activeId) useSession.setState({ token: got.token });   // else it is only kept for when that account is active again
       return { token: got.token };
     } catch { return 'later'; } finally { clearTimeout(timer); }
   })();
-  const mine = { account: activeId, p }; refreshing = mine;
-  try { return await p; } finally { if (refreshing === mine) refreshing = null; }
+  refreshing.set(activeId, p);
+  try { return await p; } finally { if (refreshing.get(activeId) === p) refreshing.delete(activeId); }
 }
 export async function refreshAccess(): Promise<string | null> { const r = await renew(); return typeof r === 'string' ? null : r.token; }
 
