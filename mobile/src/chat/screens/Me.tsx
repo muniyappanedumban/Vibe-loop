@@ -17,6 +17,8 @@ import { switchAccount, signOut, signOutEverywhere } from '../../lib/sync';
 const alert = (m: string) => (globalThis as any).alert ? (globalThis as any).alert(m) : require('react-native').Alert.alert('Push', m);
 import { useConfig, loadConfig, LANG_NAMES, langCoverage, langNeedsReview, useT } from '../../lib/config';
 import { call } from '../../lib/api';
+import { savePrivate } from '../../lib/privateAccount';
+import { privateDeps } from '../../lib/privateDeps';
 import { SignInNeeded } from './Chats';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -65,7 +67,7 @@ export function ChatMe({ navigation }: any) {
         {feats.e2ee !== false ? <CRow icon="lock" title="End-to-end encryption" sub="1:1 text is sealed on your device when both of you are on the app (NaCl box). No forward secrecy yet." /> : null}
         {feats.push !== false ? <CRow icon="bell" title="Push notifications" sub="Tap to (re)register this device" onPress={() => import('../../lib/push').then(m => m.registerPush()).then(r => alert(r.message))} /> : null}
         <CRow icon="check" title="Read receipts" right={<CToggle value={!!p?.chat_read_receipts} onChange={v => save({ chat_read_receipts: v })} label="Read receipts" />} />
-        <CRow icon="eye" title="Glow · private profile" sub="Separate from Hush privacy" right={<CToggle value={!!p?.social_private} onChange={v => save({ social_private: v })} label="Private social profile" />} />
+        <CRow icon="eye" title="Glow · private profile" sub="Only approved followers see your posts" right={<CToggle value={!!p?.social_private} onChange={v => savePrivate(privateDeps, v).then(() => show('Saved')).catch(e => show(e.message, true))} label="Private social profile" />} />
       </CCard>
 
       <Text style={[ct.tiny, { marginTop: 16, marginBottom: 8 }]}>FOCUS SWITCH</Text>
