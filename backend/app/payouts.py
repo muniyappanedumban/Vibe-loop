@@ -127,11 +127,38 @@ def put_kyc_settings(b: dict, a: M.User = Depends(FIN), db: Session = Depends(ge
 
 
 # ---------------- send + settle ----------------
-def settle(db: Session, payout_id: str, status: str, ref: str | None, by: str, reason: str = "") -> M.Payout | None:
-    """paid → ledger row paid + journal + payout.status paid; failed → ledger row reversed (money back) + payout.status failed."""
-    from . import ledger as L
-    p = db.get(M.Payout, payout_id); t = db.get(PayoutTransfer, payout_id)
-    if not p or p.status not in ("processing", "approved"): return p
+def locked(db: Session, pid: str) -> M.Payout | None:
+    """The payout row, re-read under its lock. Everything that changes a payout starts here (then transfer, ledger)."""
+    db.flush(); return db.get(M.Payout, pid, with_for_update=True, populate_existing=True)
+
+def _alert(db: Session, p: M.Payout, why: str):
+    if db.scalar(select(M.Audit.id).where(M.Audit.action == "payout.alert", M.Audit.detail == f"{p.id}: {why}"[:300]).limit(1)): return
+    audit(db, "payments", "payout.alert", f"{p.id}: {why}"[:300])
+    for u in db.scalars(select(M.User).where(M.User.role == "owner")):
+        db.add(M.Notice(user_id=u.id, kind="system", title="A creator payout needs checking", body=f"Payout {p.id}: {why}"[:200], route="Admin"))
+    db.flush()
+
+def settle(db: Session, payout_id: str, status: str, ref: str | None, by: str, reason: str = "", amount: int | None = None) -> M.Payout | None:
+    """paid → ledger row paid + journal + payout.status paid; failed → ledger row reversed (money back) + payout.status failed.
+    The books follow the provider: a transfer that bounces after "paid" comes back, one paid out after "failed" is booked, and finance is told."""
+    from . import ledger as L, journal as J
+    p = locked(db, payout_id)
+    if not p or p.status not in ("processing", "approved", "paid", "failed"): return p
+    t = db.get(PayoutTransfer, payout_id, populate_existing=True); hook = by.startswith("webhook:")
+    if hook and (not t or t.provider != by.split(":", 1)[1]):
+        _alert(db, p, f"{by} reported {status}, but this payout was not sent there")
+        if p.status == "approved": p.status = "processing"      # money may have left: it must not be sent again
+        db.flush(); return p
+    if amount is not None and amount != round(p.amount * 100):
+        _alert(db, p, f"{by} reported {status} for {amount} paise, the payout is {round(p.amount * 100)}"); return p
+    if p.status == status: return p
+    if p.status == "approved" and t and t.status == "refused" and status == "failed": return p
+    late = p.status in ("paid", "failed")
+    if late:
+        if not hook or (status == "paid" and db.scalar(select(J.JournalEntry.id).where(J.JournalEntry.idem == f"payout_return:{p.id}"))):
+            if hook: _alert(db, p, f"{by} now reports {status} for a payout that was {p.status} and has already come back once; nothing was booked")
+            return p
+        _alert(db, p, f"{by} reports {status}, but it was already {p.status}; the books now say {status}")
     if status == "paid":
         L.settle_payout(db, p.id, "paid", ref); p.status = "paid"
         db.add(M.Notice(user_id=p.creator_id, kind="earning", title="Payout sent", body=f"₹{p.amount:g}" + (f" · ref {ref}" if ref else ""), route="Earnings"))
@@ -151,7 +178,8 @@ def send_payout(pid: str, b: SendIn, a: M.User = Depends(FIN), db: Session = Dep
     from .providers import razorpayx, cashfree_payouts
     from .providers.common import ProviderError
     from . import makerchecker as MC
-    p = db.get(M.Payout, pid)
+    from .providers.common import ProviderRefused
+    p = locked(db, pid)
     if not p: raise HTTPException(404, "Payout not found")
     if p.status != "approved": raise HTTPException(409, f"Only approved payouts can be sent (status: {p.status})")
     k = db.get(CreatorKyc, p.creator_id)
@@ -167,18 +195,27 @@ def send_payout(pid: str, b: SendIn, a: M.User = Depends(FIN), db: Session = Dep
         audit(db, a.handle, "payout.send", f"{p.id} via sandbox ref {ref}"); db.flush()
         settle(db, p.id, "paid", ref, "sandbox"); db.commit()
         return {"id": p.id, "status": p.status, "provider": "sandbox", "ref": ref, "sandbox": True}
-    u = db.get(M.User, p.creator_id)
-    bank = json.loads(C.decrypt(k.bank_enc)) if k.bank_enc else None
-    try:
-        res = (razorpayx if b.provider == "razorpayx" else cashfree_payouts).send(cfg, payout_id=p.id, amount=round(p.amount * 100), name=k.legal_name,
-                                                                                  email=u.email if u else None, bank=bank, vpa=C.decrypt(k.vpa_enc) if k.vpa_enc else None, creator_id=p.creator_id)
-    except ProviderError as e:
-        raise HTTPException(502, str(e))  # noqa: B904
-    db.merge(PayoutTransfer(payout_id=p.id, provider=b.provider, ref=res.get("ref"), status="processing", sent_by=a.handle)); p.status = "processing"
-    audit(db, a.handle, "payout.send", f"{p.id} via {b.provider} ref {res.get('ref')}"); db.flush()
-    if res["status"] != "processing": settle(db, p.id, res["status"], res.get("ref"), f"provider:{b.provider}")
+    u = db.get(M.User, p.creator_id); paise = round(p.amount * 100)
+    args = dict(payout_id=p.id, amount=paise, name=k.legal_name, email=u.email if u else None, bank=json.loads(C.decrypt(k.bank_enc)) if k.bank_enc else None,
+                vpa=C.decrypt(k.vpa_enc) if k.vpa_enc else None, creator_id=p.creator_id)
+    # Claimed and committed before the call: a second click, or the other provider, finds it "processing". One payout, one provider.
+    db.merge(PayoutTransfer(payout_id=p.id, provider=b.provider, ref=None, status="processing", error="", settled_at=None, sent_by=a.handle)); p.status = "processing"
+    by = a.handle; audit(db, by, "payout.sending", f"{pid} via {b.provider}"); db.commit()
+    try: res = (razorpayx if b.provider == "razorpayx" else cashfree_payouts).send(cfg, **args)
+    except Exception as e:  # noqa: BLE001  anything but a definite refusal may have sent the money
+        db.rollback(); p = locked(db, pid); t = db.get(PayoutTransfer, pid, populate_existing=True); refused = isinstance(e, ProviderRefused)
+        if refused and p.status == "processing" and not t.ref and t.status == "processing": p.status, t.status, t.error = "approved", "refused", str(e)[:300]
+        audit(db, by, "payout.refused" if refused else "payout.unclear", f"{pid} {str(e) if isinstance(e, ProviderError) else type(e).__name__}"[:300])
+        if not refused: _alert(db, p, f"{b.provider} gave no clear answer; the money may have been sent")
+        db.commit()
+        if refused: raise HTTPException(502, str(e))
+        raise HTTPException(503, "The provider gave no clear answer, so the money may have been sent. It can't be sent again from here; its webhook settles it, and the provider's dashboard shows it")
+    p = locked(db, pid); t = db.get(PayoutTransfer, pid, populate_existing=True)
+    if res.get("ref") and not t.ref: t.ref = str(res["ref"])[:80]
+    audit(db, by, "payout.send", f"{pid} via {b.provider} ref {res.get('ref')}"); db.flush()
+    if res["status"] != "processing" and p.status == "processing": settle(db, pid, res["status"], res.get("ref"), f"provider:{b.provider}")
     db.commit()
-    return {"id": p.id, "status": p.status, "provider": b.provider, "ref": res.get("ref")}
+    return {"id": pid, "status": p.status, "provider": b.provider, "ref": res.get("ref")}
 
 @router.get("/admin/payouts/{pid}/transfer")
 def transfer(pid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
@@ -191,33 +228,39 @@ def _first(db: Session, provider: str, eid: str) -> bool:
     return first_time(db, provider, eid)
 
 @router.post("/webhooks/razorpayx")
-async def wh_razorpayx(req: Request, x_razorpay_signature: str | None = Header(default=None), x_razorpay_event_id: str | None = Header(default=None), db: Session = Depends(get_db)):
+async def wh_razorpayx(req: Request, x_razorpay_signature: str | None = Header(default=None), x_razorpay_event_id: str | None = Header(default=None)):
+    from .routes_money import _in_thread   # waits on row locks: never on the event loop
+    return await _in_thread(_wh_razorpayx, await req.body(), x_razorpay_signature)
+
+def _wh_razorpayx(db: Session, body: bytes, x_razorpay_signature: str | None):
     import hashlib
     from .providers import razorpayx
     from .routes_integrations import get_config
-    body = await req.body()
     if not razorpayx.verify_webhook((get_config(db, "razorpayx") or {}).get("webhookSecret") or "", body, x_razorpay_signature): raise HTTPException(401, "Invalid signature")
     try: ev = json.loads(body)
     except ValueError: raise HTTPException(400, "Bad JSON")  # noqa: B904
     if not _first(db, "razorpayx", "sha256:" + hashlib.sha256(body).hexdigest()): return {"ok": True, "duplicate": True}
     e = razorpayx.payout_event(ev)
-    p = settle(db, e["payoutId"], e["status"], e["ref"], "webhook:razorpayx", e["reason"]) if e else None
+    p = settle(db, e["payoutId"], e["status"], e["ref"], "webhook:razorpayx", e["reason"], e.get("amount")) if e else None
     db.commit(); return {"ok": True, "payout": p.id if p else None, "status": p.status if p else None}
 
 @router.post("/webhooks/cashfree-payouts")
-async def wh_cashfree_payouts(req: Request, x_webhook_signature: str | None = Header(default=None), x_webhook_timestamp: str | None = Header(default=None), db: Session = Depends(get_db)):
+async def wh_cashfree_payouts(req: Request, x_webhook_signature: str | None = Header(default=None), x_webhook_timestamp: str | None = Header(default=None)):
+    from .routes_money import _in_thread   # waits on row locks: never on the event loop
+    return await _in_thread(_wh_cashfree_payouts, await req.body(), x_webhook_signature, x_webhook_timestamp)
+
+def _wh_cashfree_payouts(db: Session, body: bytes, x_webhook_signature: str | None, x_webhook_timestamp: str | None):
     import hashlib
     from .providers import cashfree_payouts
     from .routes_integrations import get_config
     from .routes_money import fresh_timestamp
-    body = await req.body()
     if not cashfree_payouts.verify_webhook((get_config(db, "cashfreePayouts") or {}).get("webhookSecret") or "", x_webhook_timestamp, body, x_webhook_signature): raise HTTPException(401, "Invalid signature")
     if not fresh_timestamp(x_webhook_timestamp): raise HTTPException(401, "Stale webhook timestamp")
     try: ev = json.loads(body)
     except ValueError: raise HTTPException(400, "Bad JSON")  # noqa: B904
     if not _first(db, "cfpayouts", "sha256:" + hashlib.sha256((x_webhook_timestamp or "").encode() + body).hexdigest()): return {"ok": True, "duplicate": True}
     e = cashfree_payouts.payout_event(ev)
-    p = settle(db, e["payoutId"], e["status"], e["ref"], "webhook:cashfreePayouts", e["reason"]) if e else None
+    p = settle(db, e["payoutId"], e["status"], e["ref"], "webhook:cashfreePayouts", e["reason"], e.get("amount")) if e else None
     db.commit(); return {"ok": True, "payout": p.id if p else None, "status": p.status if p else None}
 
 

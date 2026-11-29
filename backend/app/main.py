@@ -697,7 +697,8 @@ def admin_payouts(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=
 class Decide(BaseModel): decision: str = Field(max_length=20); approvalToken: str = Field(max_length=2048)
 @app.post("/admin/payouts/{pid}/decide")
 def admin_decide(pid: str, b: Decide, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
-    p = db.get(M.Payout, pid)
+    from .payouts import locked as _payout_locked
+    p = _payout_locked(db, pid)
     if not p or p.status != "pending_review": raise HTTPException(409, "Payout is not pending")
     if b.decision not in ("approved", "rejected"): raise HTTPException(400, "Invalid decision")
     consume_approval(db, a, b.approvalToken, "payout", f"decide:{pid}:{b.decision}")
