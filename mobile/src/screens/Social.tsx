@@ -1,4 +1,5 @@
 import { MotionArt } from '../components/MotionArt';
+import { tabAlias } from '../lib/tabs';
 import { useLiveSync } from '../lib/sync';
 import { SparkExtras } from '../chat/screens/Parity';
 import { OfflinePill } from '../components/OfflinePill';
@@ -54,6 +55,7 @@ import { OutboxBanner } from './OutboxScreen';
 import { EditedMedia } from '../components/EditedMedia';
 import { CanvasText } from '../components/CanvasText';
 import { Carousel } from './PostMedia';
+import { OurApps, OurAppsTopButton } from '../components/OurApps';
 
 export function SparkRow({ navigation }: any) {
   const sp = useSocial(s => s.sparks); const seen = useSocial(s => s.seenSparks); const me = useStore(s => s.user);
@@ -77,7 +79,7 @@ export function PostCard({ p, navigation, inDetail = false, active = true }: { p
   const tight = useWindowDimensions().width < 360; // 320–359dp phones: tighter action row so Save never spills off the card
   const st = useSocial(); const c = creator(p.by); const mine = st.myReacts[p.id]; const [pick, setPick] = useState(false); const [cm, setCm] = useState('');
   const mv = useMediaViewer(); const slide = React.useRef(0); const playHere = active && !mv.isOpen;
-  const openAuthor = () => p.by === 'me' ? navigation.navigate('Main', { screen: 'Profile' }) : navigation.navigate('CreatorProfile', { id: p.by });
+  const openAuthor = () => p.by === 'me' ? navigation.navigate('Main', { screen: tabAlias('Profile') }) : navigation.navigate('CreatorProfile', { id: p.by });
   const lastTap = React.useRef(0); const openT = React.useRef<ReturnType<typeof setTimeout> | null>(null); useEffect(() => () => { if (openT.current) clearTimeout(openT.current); }, []); const [burst, setBurst] = useState(false); const [lib, setLib] = useState(false); const [hop, setHop] = useState<string | null>(null);
   React.useEffect(() => { if (hop) { const t = setTimeout(() => setHop(null), 2000); return () => clearTimeout(t); } }, [hop]);
   // Inline feedback for Pin / poll vote (failures are surfaced, not swallowed); a pending vote blocks double taps.
@@ -151,14 +153,14 @@ export function PostCard({ p, navigation, inDetail = false, active = true }: { p
           {why.boost ? <View style={{ marginTop: 8, backgroundColor: '#FDE7F1', borderRadius: 10, padding: 8 }}><Text style={[T.small, { color: C.ink }]}>{why.boost.note}</Text>
             <Pressable onPress={() => apiCall<any>('GET', '/me/feed-dial').then(d => apiCall('PUT', '/me/feed-dial', { friends: d.friends, hype: d.hype, boosts: false })).then(() => setBoostsOff(true)).catch(() => {})} disabled={boostsOff} accessibilityRole="button" style={{ marginTop: 6 }}>
               <Text style={{ color: C.violet, fontWeight: '700' }}>{boostsOff ? 'Boosted posts turned off ✓' : 'Turn off boosted posts'}</Text></Pressable></View> : null}
-          <Pressable onPress={() => { setMenu(false); navigation.navigate('Main', { screen: 'Home' }); }} accessibilityRole="button"><Text style={[T.small, { marginTop: 8, color: C.violet, fontWeight: '700' }]}>Tune your Streamdial on Home →</Text></Pressable></View> : null}
+          <Pressable onPress={() => { setMenu(false); navigation.navigate('Main', { screen: tabAlias('Home') }); }} accessibilityRole="button"><Text style={[T.small, { marginTop: 8, color: C.violet, fontWeight: '700' }]}>Tune your Streamdial on Home →</Text></Pressable></View> : null}
       </View> : null}
       {(p.kind as string) === 'question' ? <QuestionCard p={p} onAnswer={() => navigation.navigate('PostDetail', { id: p.id })} /> : (p.kind as string) === 'link' ? <LinkCard p={p} /> : p.kind === 'thought' ? (
-        <View style={[s.thought, { backgroundColor: p.bg ?? C.violet }]}><Text style={s.thoughtT}>{p.text}</Text></View>
+        <View style={[s.thought, { backgroundColor: p.bg ?? C.violet }, thoughtAr((p as any).canvas?.aspect)]}><Text style={s.thoughtT}>{p.text}</Text></View>
       ) : p.kind === 'audio' && p.mediaUrl ? <AudioPost url={p.mediaUrl} text={p.text} durationSec={(p as any).durationSec} /> : (
         <Pressable onPress={() => { const n = Date.now();
           if (n - lastTap.current < 320) { if (openT.current) clearTimeout(openT.current); openT.current = null; if (st.myReacts[p.id] !== 'heart') st.react(p.id, 'heart'); setBurst(true); setTimeout(() => setBurst(false), 650); lastTap.current = 0; return; }
-          lastTap.current = n; openT.current = setTimeout(() => { openT.current = null; silenceFeed(); if (!inDetail) return navigation.navigate('PostDetail', { id: p.id }); const n0 = p.media && p.media.length > 1 ? slide.current : 0; const m0 = p.media?.[n0]; const u = m0?.url ?? p.mediaUrl; if (u) mv.open({ uri: mediaUri(u)!, kind: (m0?.kind ?? ((p as any).mediaKind === 'video' ? 'video' : 'image')) as any, caption: p.text || undefined, edit: n0 === 0 ? (p as any).edit : null, photoEdit: (p as any).canvas?.photos?.[n0] ?? undefined }); }, 330); }} onLongPress={() => p.kind === 'motion' && navigation.navigate('Main', { screen: 'Motion' })} accessibilityHint={inDetail ? "Double tap to like" : "Tap to open, double tap to like"}>
+          lastTap.current = n; openT.current = setTimeout(() => { openT.current = null; silenceFeed(); if (!inDetail) return navigation.navigate('PostDetail', { id: p.id }); const n0 = p.media && p.media.length > 1 ? slide.current : 0; const m0 = p.media?.[n0]; const u = m0?.url ?? p.mediaUrl; if (u) mv.open({ uri: mediaUri(u)!, kind: (m0?.kind ?? ((p as any).mediaKind === 'video' ? 'video' : 'image')) as any, caption: p.text || undefined, edit: n0 === 0 ? (p as any).edit : null, photoEdit: (p as any).canvas?.photos?.[n0] ?? undefined }); }, 330); }} onLongPress={() => p.kind === 'motion' && navigation.navigate('Main', { screen: tabAlias('Motion') })} accessibilityHint={inDetail ? "Double tap to like" : "Tap to open, double tap to like"}>
           {p.media && p.media.length > 1 ? <View><Carousel items={p.media} lens={p.lens} place={p.place} hue={p.hue} edit={(p as any).edit} photos={(p as any).canvas?.photos} h={360} sound={inDetail} active={playHere} onIndex={i => { slide.current = i; }} />{burst ? <View style={s.burstSmall} pointerEvents="none"><VibeMoji id={7} size={96} /></View> : null}</View> :
           (p as any).edit?.duetOf && !(p as any).edit?.rendered && (p as any).edit?.duetMediaUrl ? <DuetPlayer post={p} h={440} /> :
           (p as any).mediaKind === 'video' && p.mediaUrl ? <VideoClip uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={p.lens} city={p.place} h={440} sound={inDetail} localSound={!inDetail} active={playHere} /> :
@@ -289,8 +291,9 @@ export function Home({ navigation }: any) {
       <MotionArt slot="admin.festival_header" motionKey="admin.festival_header" kind="float" style={{ width: '100%', height: 64, marginBottom: 6 }} />
       {/* v7 Glow home: one floating top card (Me · Glow⇄Hush · Search · Pings) — Hush is reached through the switch only */}
       <View style={[s.topCard, shadow]}>
-        <Pressable onPress={() => navigation.navigate('Main', { screen: 'Profile' })} accessibilityRole="button" accessibilityLabel="Your profile"><Avatar name={me?.name ?? 'Me'} hue={me?.hue ?? 260} size={38} ring /></Pressable>
+        <Pressable onPress={() => navigation.navigate('Main', { screen: tabAlias('Profile') })} accessibilityRole="button" accessibilityLabel="Your profile"><Avatar name={me?.name ?? 'Me'} hue={me?.hue ?? 260} size={38} ring /></Pressable>
         <View style={{ flex: 1, alignItems: 'center' }}><DSwitch active="social" /></View>
+        <OurAppsTopButton />
         <TopMenu navigation={navigation} unread={unread} IconBtn={IconBtn} />
       </View>
       <QuickTapBar navigation={navigation} />
@@ -313,6 +316,7 @@ export function Home({ navigation }: any) {
         </LinearGradient>
       </Pressable> : null}
       <Pressable onPress={() => navigation.navigate('GlowExtras')} accessibilityRole="button" style={{ marginTop: 8, alignSelf: 'flex-start' }}><Text style={{ color: C.violet, fontWeight: '700' }}>Glow Extras · Time Capsules, Kudos →</Text></Pressable>
+      <OurApps />
       <View style={{ height: S.lg }} />
       {list.map((p, i) => <React.Fragment key={p.id}><View onLayout={e => { boxes.current[p.id] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; }}><FadeInUp index={i}><PostCard p={p} navigation={navigation} /></FadeInUp></View>{i === 0 ? <PromoSlot placement="feed" /> : null}{i === 2 ? <SponsoredCard place="feed" /> : null}</React.Fragment>)}
       {live && srv.loading && !list.length ? <View><SkeletonCard /><SkeletonCard /></View>
@@ -497,3 +501,5 @@ const s = StyleSheet.create({
   swatch: { width: 40, height: 40, borderRadius: 14, borderWidth: 2, borderColor: 'transparent' },
   notice: { flexDirection: 'row', gap: 8, padding: 12, borderRadius: 16, backgroundColor: '#FFF4EA', marginVertical: 12 },
 });
+/** #366: text posts can be 16:9 / 9:16 (shown as 4:5 in the feed, like tall photos) / 1:1 / 4:5. */
+const thoughtAr = (a?: string) => a === '16:9' ? { aspectRatio: 16 / 9, minHeight: 0 } : a === '1:1' ? { aspectRatio: 1, minHeight: 0 } : a === '4:5' || a === '9:16' ? { aspectRatio: 4 / 5, minHeight: 0 } : null;
