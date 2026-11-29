@@ -1,5 +1,5 @@
 /** Hidden Vault rules, pure so they can be tested. The screens and the store only carry them out. */
-export type Saved = { salt: string; pin: string; decoy?: string; ids: string[]; dec?: string[]; kdf?: { salt: string; rounds: number } };
+export type Saved = { salt: string; pin: string; decoy?: string; ids: string[]; dec?: string[]; shared?: boolean; kdf?: { salt: string; rounds: number } };
 export type Open = 'real' | 'decoy' | null;
 /** A call must ring and be answerable without the PIN; opening the chat from it needs the PIN. */
 export const NOT_GATED: ReadonlySet<string> = new Set(['Call']);
@@ -56,7 +56,7 @@ const strs = (x: unknown): x is string[] => Array.isArray(x) && x.every(i => typ
 /** Anything else in the phone's storage is "can't be read": closed, never "no vault". */
 export const readSaved = (v: unknown): Saved | null => {
   if (v === null || v === undefined) return null; const s = v as Saved; const k = s.kdf;
-  if (typeof s !== 'object' || typeof s.salt !== 'string' || typeof s.pin !== 'string' || !strs(s.ids) || (s.dec !== undefined && !strs(s.dec)) || (s.decoy !== undefined && typeof s.decoy !== 'string')
+  if (typeof s !== 'object' || typeof s.salt !== 'string' || typeof s.pin !== 'string' || !strs(s.ids) || (s.dec !== undefined && !strs(s.dec)) || (s.shared !== undefined && typeof s.shared !== 'boolean') || (s.decoy !== undefined && typeof s.decoy !== 'string')
     || (k !== undefined && (!k || typeof k.salt !== 'string' || !k.salt || !Number.isInteger(k.rounds) || k.rounds < MIN_ROUNDS || k.rounds > MAX_ROUNDS)) || (s.ids.length + (s.dec?.length ?? 0) > 0 && !s.pin)) throw new Error('vault unreadable');
   return s;
 };
