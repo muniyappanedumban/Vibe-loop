@@ -437,11 +437,34 @@ def test_the_commit_listeners_are_there_from_the_start(first):
     code = f"import {first}, sys; from sqlalchemy.orm import Session; m = sys.modules.get('app.session_end'); assert m; from sqlalchemy import event; assert event.contains(Session, 'after_commit', m._bye) and event.contains(Session, 'after_transaction_end', m._no_bye)"
     r = subprocess.run([sys.executable, "-c", code], cwd=APP.parent, env=os.environ.copy(), capture_output=True, text=True, timeout=120); assert r.returncode == 0, r.stderr[-800:]
 
-def test_no_session_listener_is_added_inside_a_function():
-    for f, n in _functions():
-        for x in ast.walk(n):
-            assert not (isinstance(x, ast.Call) and isinstance(x.func, ast.Attribute) and x.func.attr == "listens_for" and x.args and getattr(x.args[0], "id", "") == "Session"), f"{f}:{n.name}"
-
+def test_every_module_with_listeners_is_loaded_at_the_start():
+    """Asked in a fresh process that has only imported the app: which modules added a listener since, when everything else is imported too?"""
+    code = """
+import sys, importlib, pathlib
+from sqlalchemy import event
+seen = []
+real = event.listen
+import sqlalchemy.event.api as api
+def spy(target, name, fn, *a, **k): seen.append(fn.__module__); return real_api(target, name, fn, *a, **k)
+real_api = api.listen; api.listen = spy; event.listen = spy
+real_for = api.listens_for
+def for_(target, name, *a, **k):
+    def deco(fn): seen.append(fn.__module__); return real_for(target, name, *a, **k)(fn)
+    return deco
+api.listens_for = for_; event.listens_for = for_
+import app.main
+start = {m for m in seen if m.startswith('app.')}; assert 'app.session_end' in start, start
+n = len(seen)
+import app
+for p in pathlib.Path(app.__path__[0]).glob('*.py'):
+    m = 'app.' + p.stem
+    if m in sys.modules or p.stem.startswith('__'): continue
+    try: importlib.import_module(m)
+    except SystemExit: pass
+late = {m for m in seen[n:] if m.startswith('app.')}
+print('LATE', sorted(late)); assert not late
+"""
+    r = subprocess.run([sys.executable, "-c", code], cwd=APP.parent, env=os.environ.copy(), capture_output=True, text=True, timeout=180); assert r.returncode == 0, (r.stdout + r.stderr)[-1200:]
 
 # ---- migration on a filled database ----
 def test_migration_up_and_down_with_rows():
