@@ -13,6 +13,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CALL = re.compile(r"""call(?:<[^>]*>)?\(\s*['"](GET|POST|PUT|PATCH|DELETE)['"]\s*,\s*([`'"])(.+?)\2""")
 API = re.compile(r"""\bapi(?:<[^>]*>)?\(\s*([`'"])(.+?)\1\s*(?:,\s*\{([^}]*)\})?""")
 USEAPI = re.compile(r"""useApi(?:<[^>]*>)?\(\s*([`'"])(.+?)\1""")
+# Any string/template literal that looks like an API path (wrappers such as useLoad('/me/x'), ternaries, helper args).
+# Kept only if it matches a real route — navigation names and asset paths don't — and reported with method "ANY".
+LITERAL = re.compile(r"""([`'"])(/(?:[a-z0-9_-]+|\$\{[^}`]*\})(?:/(?:[A-Za-z0-9_.-]+|\$\{[^}`]*\}))*)(?:\?[^`'"]*)?\1""")
 METHOD_IN = re.compile(r"""method:\s*['"](GET|POST|PUT|PATCH|DELETE)['"]""")
 
 
@@ -47,7 +50,9 @@ def scan():
                 for m in API.finditer(src):
                     mm = METHOD_IN.search(m.group(3) or ""); out.append((app, rel, mm.group(1) if mm else "GET", norm(m.group(2))))
                 for m in USEAPI.finditer(src): out.append((app, rel, "GET", norm(m.group(2))))
-    return sorted(set(c for c in out if c[3].startswith("/")))
+                for m in LITERAL.finditer(src): out.append((app, rel, "ANY", norm(m.group(2))))   # paths handed to wrappers (useLoad, helpers, ternaries)
+    direct = {(a, f, p) for a, f, mth, p in out if mth != "ANY"}
+    return sorted(set(c for c in out if c[3].startswith("/") and not (c[2] == "ANY" and (c[0], c[1], c[3]) in direct)))
 
 
 def routes():
@@ -76,9 +81,11 @@ def main():
     rows, missing = [], 0
     for app, f, meth, path in calls:
         probe = path.replace("{p}", "x")
-        hit = next((r for r in rs if r[0] == meth and r[2].match(probe)), None)
+        hit = next((r for r in rs if (r[0] == meth or (meth == "ANY" and r[0] == "GET")) and r[2].match(probe)), None) \
+            or (next((r for r in rs if r[2].match(probe)), None) if meth == "ANY" else None)
+        if meth == "ANY" and not hit: continue   # a literal that isn't an API path (screen name, asset, URL fragment)
         if not hit: missing += 1
-        rows.append({"app": app, "screen_file": f, "method": meth, "client_path": path, "route": hit[1] if hit else "UNMATCHED",
+        rows.append({"app": app, "screen_file": f, "method": hit[0] if meth == "ANY" and hit else meth, "found_by": "literal" if meth == "ANY" else "call", "client_path": path, "route": hit[1] if hit else "UNMATCHED",
                      "handler": hit[4] if hit else "", "tables_lower_bound": " ".join(tbl.get(t, t) for t in hit[3]) if hit else ""})
     out = os.path.join(ROOT, "docs", "SCREEN_API_DB_MAPPING.csv")
     with open(out, "w", newline="", encoding="utf-8") as fh:

@@ -27,13 +27,18 @@ def creator_analytics(days: int = Query(30, ge=1, le=365), u: M.User = Depends(c
     reacts = dict(db.execute(select(M.PostReaction.post_id, func.count()).where(M.PostReaction.post_id.in_(ids)).group_by(M.PostReaction.post_id)).all())
     comments = dict(db.execute(select(M.Comment.post_id, func.count()).where(M.Comment.post_id.in_(ids), M.Comment.held == False).group_by(M.Comment.post_id)).all())  # noqa: E712
     saves = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "save", M.Edge.target.in_(ids)).group_by(M.Edge.target)).all())
+    # EM-13-105 reach: distinct accounts that viewed (post_views is one row per post, viewer and day); "views" stay as before
+    from .models_signals import PostView
+    reach = dict(db.execute(select(PostView.post_id, func.count(func.distinct(PostView.viewer_id))).where(PostView.post_id.in_(ids)).group_by(PostView.post_id)).all())
+    total_reach = db.scalar(select(func.count(func.distinct(PostView.viewer_id))).where(PostView.post_id.in_(ids))) or 0
     rows = []
     for p in posts:
         eng = reacts.get(p.id, 0) + comments.get(p.id, 0) + (p.shares or 0) + saves.get(p.id, 0)
-        rows.append({"id": p.id, "kind": p.kind, "text": p.text[:80], "at": p.at, "views": p.views or 0, "reactions": reacts.get(p.id, 0),
+        rows.append({"id": p.id, "kind": p.kind, "text": p.text[:80], "at": p.at, "views": p.views or 0, "reach": reach.get(p.id, 0), "reactions": reacts.get(p.id, 0),
                      "comments": comments.get(p.id, 0), "shares": p.shares or 0, "saves": saves.get(p.id, 0), "engagement": eng,
                      "engagementRate": round(eng / p.views, 4) if p.views else None})
     tot = {k: sum(r[k] for r in rows) for k in ("views", "reactions", "comments", "shares", "saves", "engagement")}
+    tot["reach"] = total_reach  # distinct accounts across all your posts in the period (not the sum per post)
     tot["posts"] = len(rows); tot["engagementRate"] = round(tot["engagement"] / tot["views"], 4) if tot["views"] else None
     followers = _count(db, select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == u.id))
     import datetime as dt

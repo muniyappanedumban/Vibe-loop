@@ -25,13 +25,17 @@ from . import routes_ad_billing as BILL  # ADS-4 billing: credit lines, spend li
 from .security import current_user, audit
 from .perms import perm
 
+from . import ad_zones as ZN  # noqa: E402  #177 ZoneLock for paid campaigns
+from . import campaign_reports as CR  # noqa: E402  #179 report extensions
 router = APIRouter()
+router.include_router(ZN.router)
 # mounted here so main.py stays untouched; first, so /business/campaigns/{cid}/creatives wins over /business/campaigns/{cid}/{action}
 router.include_router(CRV.router)
 router.include_router(BILL.router)
 router.include_router(MEAS.router)
 FIN = perm("finance")
 MOD = perm("moderation")
+REVIEW = perm("adreview")   # India-only §14: campaign reviewers review, nothing else
 DAY = 86_400_000
 HOUR = 3_600_000
 CATEGORIES = ("retail", "food", "education", "entertainment", "tech", "services", "travel", "beauty", "fitness", "local", "other")
@@ -78,7 +82,7 @@ def adv_json(a: A.Advertiser, db: Session) -> dict:
 
 def cmp_json(c: A.Campaign) -> dict:
     return {"id": c.id, "advertiserId": c.advertiser_id, "name": c.name, "type": c.type, "objective": c.objective, "postId": c.post_id, "creative": c.creative,
-            "pricing": c.pricing, "budget": c.budget, "dailyCap": c.daily_cap, "startAt": c.start_at, "endAt": c.end_at, "targeting": c.targeting,
+            "pricing": c.pricing, "budget": c.budget, "dailyCap": c.daily_cap, "startAt": c.start_at, "endAt": c.end_at, "targeting": c.targeting, "zone": ZN.label(c.targeting or {}),
             "placements": c.placements, "status": c.status, "reviewNote": c.review_note, "spent": c.spent, "remaining": max(0, c.budget - c.spent),
             "impressions": c.impressions, "clicks": c.clicks, "ctr": round(c.clicks / c.impressions, 4) if c.impressions else None, "cpmRate": c.cpm_rate, "at": c.at}
 
@@ -92,9 +96,10 @@ class AdvIn(BaseModel):
     taxId: str = Field(default="", max_length=40); representative: str = Field(default="", max_length=120)
 
 def my_adv(db: Session, u: M.User) -> A.Advertiser:
-    a = db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == u.id))
-    if not a: raise HTTPException(404, "No business account — create one first")
-    return a
+    """The business this person may act for: the owner, or a workspace member whose role allows this request
+    (Vibe Reach §03 team roles — biz_access.RULES; step-up for money and exports)."""
+    from .biz_access import resolve
+    return resolve(db, u)
 
 @router.post("/business/account")
 def create_account(b: AdvIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -158,9 +163,11 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
         if not p or p.author_id != a.owner_id or p.hidden: raise HTTPException(400, "Pick one of your own visible posts to sponsor")
     cr = b.creative or {}
     if cr.get("url") and not str(cr["url"]).startswith("https://"): raise HTTPException(400, "Landing page must be https://")
+    from .business_brands import check_campaign_brand; check_campaign_brand(db, a.id, cr)   # A01: one of this business's own brands
     t = b.targeting or {}
-    bad = set(t) - {"countries", "interests", "adultsOnly", "category"}
-    if bad: raise HTTPException(400, f"Unsupported targeting: {', '.join(sorted(bad))} (only country, interests, adultsOnly)")
+    bad = set(t) - {"countries", "interests", "adultsOnly", "category", "zone"}
+    if bad: raise HTTPException(400, f"Unsupported targeting: {', '.join(sorted(bad))} (only country, zone, interests, adultsOnly)")
+    ZN.clean(t)  # #177 ZoneLock: validated here, stored cleaned on create/edit
     if not isinstance(t.get("countries", []), list) or not isinstance(t.get("interests", []), list): raise HTTPException(400, "countries/interests must be lists")
     if len(t.get("interests", [])) > 10: raise HTTPException(400, "At most 10 interests")
 
@@ -172,7 +179,7 @@ def owned_campaign(db: Session, u: M.User, cid: str) -> tuple[A.Advertiser, A.Ca
 @router.post("/business/campaigns")
 def create_campaign(b: CampaignIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     a = my_adv(db, u); validate_campaign(db, a, b)
-    t = dict(b.targeting or {})
+    t = ZN.clean(dict(b.targeting or {}))
     if t.get("category") in RESTRICTED: t["adultsOnly"] = True
     c = A.Campaign(advertiser_id=a.id, name=b.name.strip(), type=b.type, objective=b.objective, post_id=b.postId, creative=b.creative or {}, pricing=b.pricing,
                    budget=b.budget, daily_cap=b.dailyCap, start_at=b.startAt, end_at=b.endAt, targeting=t, placements=list(dict.fromkeys(b.placements)))
@@ -183,7 +190,7 @@ def edit_campaign(cid: str, b: CampaignIn, u: M.User = Depends(current_user), db
     a, c = owned_campaign(db, u, cid)
     if c.status not in ("draft", "changes", "rejected"): raise HTTPException(409, "Only drafts or campaigns sent back for changes can be edited")
     validate_campaign(db, a, b)
-    t = dict(b.targeting or {})
+    t = ZN.clean(dict(b.targeting or {}))
     if t.get("category") in RESTRICTED: t["adultsOnly"] = True
     c.name, c.type, c.objective, c.post_id, c.creative, c.pricing = b.name.strip(), b.type, b.objective, b.postId, b.creative or {}, b.pricing
     c.budget, c.daily_cap, c.start_at, c.end_at, c.targeting, c.placements = b.budget, b.dailyCap, b.startAt, b.endAt, t, list(dict.fromkeys(b.placements))
@@ -220,14 +227,25 @@ def report(db: Session, c: A.Campaign) -> dict:
                         .group_by(A.AdEvent.day, A.AdEvent.kind).order_by(A.AdEvent.day)).all()
     days: dict[str, dict] = {}
     for d, k, n, cost in by_day:
-        x = days.setdefault(d, {"day": d, "impressions": 0, "clicks": 0, "spend": 0}); x["impressions" if k == "impression" else "clicks"] += n; x["spend"] += int(cost)
+        x = days.setdefault(d, {"day": d, "impressions": 0, "clicks": 0, "views": 0, "completions": 0, "spend": 0})
+        f = {"impression": "impressions", "click": "clicks", "view": "views", "complete": "completions"}.get(k)  # views used to be added to clicks
+        if f: x[f] += n
+        x["spend"] += int(cost)
     refunded = int(db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(A.AdWalletEntry.campaign_id == c.id, A.AdWalletEntry.kind == "refund")) or 0)
-    return {**cmp_json(c), "reach": reach, "reachNote": "Unique signed-in viewers (deduplicated).", "refunded": refunded, "byDay": list(days.values()),
-            "metricsNote": "Impressions count once per viewer per hour; clicks once per viewer per day. No other conversions are measured."}
+    return {**cmp_json(c), **CR.extended(db, c), "reach": reach, "reachNote": "Unique signed-in viewers (deduplicated).", "refunded": refunded, "byDay": list(days.values()),
+            "metricsNote": "Impressions count once per viewer per hour; clicks, views and completions once per viewer per day. Completions are never charged."}
 
 @router.get("/business/campaigns/{cid}/report")
 def my_report(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _, c = owned_campaign(db, u, cid); return report(db, c)
+
+@router.get("/business/campaigns/{cid}/report.csv")
+def my_report_csv(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _, c = owned_campaign(db, u, cid); return _csv(report(db, c))
+
+def _csv(r: dict):
+    from fastapi.responses import Response
+    return Response(CR.to_csv(r), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="campaign-{r["id"]}.csv"'})
 
 
 # ================= delivery =================
@@ -242,6 +260,7 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int) -> boo
     if (t.get("adultsOnly") or t.get("category") in RESTRICTED) and (prof.get("teen") or not prof.get("birthDate")): return False
     if prof.get("teen") and t.get("category") in RESTRICTED: return False
     if t.get("countries") and country_of(u) not in [x.upper() for x in t["countries"]]: return False
+    if not ZN.allowed(u, t): return False  # #177 ZoneLock (fail closed for paid campaigns)
     if t.get("interests"):
         from .ads_auction import personalized
         if not personalized(u): return False  # interest-targeted campaigns never reach teens or people who opted out
@@ -283,14 +302,15 @@ def campaign_for_slot(db: Session, u: M.User, place: str) -> dict | None:
         post = post_json(db, p, u)
     adv = db.get(A.Advertiser, c.advertiser_id)
     cr = CRV.for_slot(db, c, place, u)
-    return {"ad": {"format": cr.format if cr else "sponsored_post", "creative": CRV.cr_json(db, cr, full=False) if cr else None,"campaignId": c.id, "label": "Sponsored", "sponsor": adv.business_name if adv else "", "type": c.type, "post": post,
+    from .business_brands import sponsor_name   # A01: the campaign's brand names the ad
+    return {"ad": {"format": cr.format if cr else "sponsored_post", "creative": CRV.cr_json(db, cr, full=False) if cr else None,"campaignId": c.id, "label": "Sponsored", "sponsor": sponsor_name(db, adv, c.creative), "type": c.type, "post": post,
                    "title": (c.creative or {}).get("title"), "body": (c.creative or {}).get("body"), "cta": (c.creative or {}).get("cta") or "Learn more",
                    "url": (c.creative or {}).get("url"), "mediaUrl": (c.creative or {}).get("mediaUrl"),
                    "billing": w["bid"].bid_type, "token": AU.seal(c.id, u.id, w["bid"].bid_type, w["price"], now)},
             "slab": None, "frequency": pol["minSpacing"], "maxPerSession": pol["maxPerSession"], "placement": place}
 
 class EventIn(BaseModel):
-    type: Literal["impression", "click", "view"]
+    type: Literal["impression", "click", "view", "complete"]  # complete = video watched to the end (#179; never charged)
     session: str = Field(default="", max_length=40)
     token: str = Field(default="", max_length=400)  # sealed delivery token from /ads/slot (carries the cleared auction price)
 
@@ -303,19 +323,23 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
     # Security (audit #112-1/3): only an event backed by a sealed delivery token from /ads/slot for this campaign + this user
     # (issued after eligible(): teens, adults-only, country, placement) is counted or charged. No token → nothing.
     tok = AU.unseal(b.token, cid, u.id, cfg["tokenTtlSec"], now) if b.token else None
-    if not tok: return {"counted": False, "reason": "invalid or expired delivery token"}
+    if not tok: CR.record_invalid(db, cid, u.id, "token", now); return {"counted": False, "reason": "invalid or expired delivery token"}
     c = db.get(A.Campaign, cid, with_for_update=True)  # audit #112-2: serialise spend per campaign (no lost update on spent)
-    if not c or c.status != "active": raise HTTPException(404, "Campaign not active")
+    if not c or c.status != "active":
+        if c: CR.record_invalid(db, cid, u.id, "inactive", now)
+        raise HTTPException(404, "Campaign not active")
     db.get(A.Advertiser, c.advertiser_id, with_for_update=True)  # …and the wallet debit per advertiser
     has_imp = lambda: db.scalar(select(A.AdEvent.id).where(A.AdEvent.campaign_id == cid, A.AdEvent.user_id == u.id, A.AdEvent.kind == "impression"))  # noqa: E731
     if b.type == "impression":
         if b.session and (db.scalar(select(func.count()).select_from(A.AdEvent).where(A.AdEvent.user_id == u.id, A.AdEvent.session == b.session, A.AdEvent.kind == "impression")) or 0) >= pol["maxPerSession"]:
-            return {"counted": False, "reason": "session cap"}
+            CR.record_invalid(db, cid, u.id, "session_cap", now); return {"counted": False, "reason": "session cap"}
         key = f"i:{cid}:{u.id}:{now // HOUR}"
     else:
-        if not has_imp(): return {"counted": False, "reason": "no impression"}
-        key = f"{b.type[0]}:{cid}:{u.id}:{day(now)}"
-    if db.scalar(select(A.AdEvent.id).where(A.AdEvent.dedupe == key)): db.rollback(); return {"counted": False, "reason": "duplicate"}
+        if not has_imp(): CR.record_invalid(db, cid, u.id, "no_impression", now); return {"counted": False, "reason": "no impression"}
+        if b.type == "complete" and not db.scalar(select(A.AdEvent.id).where(A.AdEvent.campaign_id == cid, A.AdEvent.user_id == u.id, A.AdEvent.kind == "view")):
+            CR.record_invalid(db, cid, u.id, "no_view", now); return {"counted": False, "reason": "no view"}
+        key = f"{'o' if b.type == 'complete' else b.type[0]}:{cid}:{u.id}:{day(now)}"
+    if db.scalar(select(A.AdEvent.id).where(A.AdEvent.dedupe == key)): db.rollback(); CR.record_invalid(db, cid, u.id, "duplicate", now); return {"counted": False, "reason": "duplicate"}
     bid = AU.bid_of(db, c)
     billing = tok["t"]
     cost = 0
@@ -427,12 +451,18 @@ def admin_report(cid: str, a: M.User = Depends(MOD), db: Session = Depends(get_d
     if not c: raise HTTPException(404, "Campaign not found")
     return report(db, c)
 
+@router.get("/admin/campaigns/{cid}/report.csv")
+def admin_report_csv(cid: str, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+    c = db.get(A.Campaign, cid)
+    if not c: raise HTTPException(404, "Campaign not found")
+    audit(db, a.handle, "campaign.report_export", cid); db.commit(); return _csv(report(db, c))
+
 class ReviewIn(BaseModel):
     action: Literal["approve", "reject", "request_changes", "pause", "resume", "cancel"]
     note: str = Field(default="", max_length=300)
 
 @router.post("/admin/campaigns/{cid}/review")
-def review(cid: str, b: ReviewIn, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
     c = db.get(A.Campaign, cid)
     if not c: raise HTTPException(404, "Campaign not found")
     allowed = {"approve": ("pending",), "reject": ("pending",), "request_changes": ("pending",), "pause": ("approved", "active"),

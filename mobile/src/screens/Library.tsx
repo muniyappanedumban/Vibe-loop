@@ -99,7 +99,7 @@ export function Memory() {
                 <Text style={[T.body, { lineHeight: 20 }]}>{i.text}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
                   <Text style={[T.small, { flex: 1 }]}>Source: {i.source}</Text>
-                  {i.corrected ? <Tag label="CORRECTED BY YOU" color="#12A27C" bg={C.mintSoft} /> : null}
+                  {i.corrected ? <Tag label="CORRECTED BY YOU" color="#0D795C" bg={C.mintSoft} /> : null}
                   <Pressable onPress={() => { setEdit(i.id); setTxt(i.text); }}><Text style={{ color: C.violet, fontWeight: '700' }}>Edit</Text></Pressable>
                 </View>
               </>)}
@@ -111,7 +111,7 @@ export function Memory() {
             <Card key={l.id} style={{ marginBottom: 10 }}>
               <Text style={T.h3} numberOfLines={1}>{l.title}</Text>
               <View style={{ flexDirection: 'row', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-                <Tag label={l.dna.mood.toUpperCase()} /><Tag label={`ENERGY ${l.dna.energy}`} color={C.pink} bg={C.pinkSoft} /><Tag label={`DEPTH ${l.dna.depth}`} color="#12A27C" bg={C.mintSoft} /><Tag label={`PACE ${l.dna.pace}`} color={C.tangerine} bg="#FFEEDF" />
+                <Tag label={l.dna.mood.toUpperCase()} /><Tag label={`ENERGY ${l.dna.energy}`} color={C.pink} bg={C.pinkSoft} /><Tag label={`DEPTH ${l.dna.depth}`} color="#0D795C" bg={C.mintSoft} /><Tag label={`PACE ${l.dna.pace}`} color={C.tangerine} bg="#FFEEDF" />
               </View>
             </Card>
           ))}

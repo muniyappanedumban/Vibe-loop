@@ -1,0 +1,89 @@
+/* Staff views over read-only APIs (no new server logic here):
+   Compliance (EM-02-029, /admin/compliance/overview) · Vibe Pulse (EM-22, /admin/pulse/overview) ·
+   Creator desk (EM-02-019, /admin/creators) · Hood management (EM-02-020, /admin/towns/{id} + rules/remove/transfer).
+   Each tab handles loading / error / empty through Gate; actions confirm and ask for a reason. */
+import { useState } from 'react';
+import { KIT } from '../App';
+import { api, useApi } from '../api';
+
+const pct = (x: number | null | undefined) => x == null ? '—' : `${Math.round(x * 1000) / 10}%`;
+const ms = (x: number | null | undefined) => x == null ? '—' : x < 60_000 ? `${Math.round(x / 100) / 10} s` : `${Math.round(x / 360_000) / 10} h`;
+
+export function CompliancePage() {
+  const { Card, Gate, Pill } = KIT;
+  const r = useApi<any>('/admin/compliance/overview');
+  return <Gate rs={[r]}>{() => { const d = r.data; return <div className="grid">
+    <Card title="Needs attention">{d.attention.length ? <ul>{d.attention.map((x: string) => <li key={x}>{x}</li>)}</ul> : <p className="muted">Nothing outstanding.</p>}</Card>
+    <Card title="Privacy (DPDP)"><p>{d.privacy.pending} pending data requests · <b>{d.privacy.overdue}</b> older than 30 days · last retention run {d.privacy.retentionLastRun ?? 'never'}</p><p className="note">{d.privacy.act}</p></Card>
+    <Card title="Grievances (IT Rules 2021)"><p>{d.grievance.open} open · ack overdue {d.grievance.ackOverdue} · resolve overdue {d.grievance.resolveOverdue} · officer page {d.grievance.officerPublished ? <Pill tone="mint">published</Pill> : <Pill tone="red">not published</Pill>}</p><p className="note">{d.grievance.act}</p></Card>
+    <Card title="Consent"><table className="tbl"><tbody>{Object.entries(d.consent.documents).map(([k, v]: any) => <tr key={k}><td>{k}</td><td>v{v.version}</td><td>{v.accepted} accepted</td></tr>)}</tbody></table></Card>
+    <Card title="Money"><p>{d.money.lastRecon ? <>Last reconciliation: {d.money.lastRecon.errors ?? 0} errors · journal {d.money.lastRecon.journalBalanced ? 'balanced' : 'NOT balanced'}</> : 'No reconciliation run yet'} · GST {d.money.gstOn ? 'on' : 'off'}</p></Card>
+    <Card title="Security"><p>{d.security.staffWith2fa}/{d.security.staff} staff with two-factor · staff MFA required {d.security.staffMfaRequired ? 'yes' : 'no'} · step-up {d.security.stepUp ? 'on' : 'off'}</p></Card>
+    <Card title="Legal pages"><table className="tbl"><tbody>{Object.entries(d.legal).filter(([k]) => k !== 'act').map(([k, v]: any) => <tr key={k}><td>{k}</td><td>{v.published ? <Pill tone="mint">published</Pill> : v.exists ? <Pill tone="amber">draft</Pill> : <Pill tone="red">missing</Pill>}</td></tr>)}</tbody></table><p className="note">{d.legal.act}</p></Card>
+  </div>; }}</Gate>;
+}
+
+export function PulsePage() {
+  const { Card, Gate, Kpi } = KIT;
+  const [days, setDays] = useState(7); const r = useApi<any>(`/admin/pulse/overview?days=${days}`);
+  return <Gate rs={[r]}>{() => { const d = r.data; return <div className="grid">
+    <Card title="Vibe Pulse" extra={<select value={days} onChange={e => setDays(+e.target.value)}>{[1, 7, 30, 90].map(x => <option key={x} value={x}>Last {x} day{x > 1 ? 's' : ''}</option>)}</select>}>
+      <div className="kpis"><Kpi label="Active today" value={String(d.people.activeToday)} sub={`${d.people.activeInWindow} in window`} />
+        <Kpi label="Hush messagers" value={String(d.modules.hushMessagers)} /><Kpi label="Glow posters" value={String(d.modules.glowPosters)} />
+        <Kpi label="Crash-free" value={pct(d.app.crashFreeShare)} sub={`${d.app.sessions} sessions`} /></div></Card>
+    <Card title="Delivery"><table className="tbl"><tbody>
+      <tr><td>Messages</td><td>{d.messaging.sent} sent · delivered {pct(d.messaging.deliveredShare)} · p50 {ms(d.messaging.deliveryMsP50)} · p95 {ms(d.messaging.deliveryMsP95)}</td></tr>
+      <tr><td>Calls</td><td>{d.calls.started} started · answered {pct(d.calls.answeredShare)} · {ms(d.calls.answerMsP50)} to answer</td></tr>
+      <tr><td>Push</td><td>sent {d.push.sent ?? 0} · failed {d.push.failed ?? 0} · skipped {d.push.skipped ?? 0} · success {pct(d.push.successRate)}</td></tr>
+      <tr><td>Support</td><td>{d.support.opened} opened · first reply {ms(d.support.firstResponseMsP50)} · resolved {ms(d.support.resolutionMsP50)}</td></tr>
+      <tr><td>Playback</td><td>start {d.app.playbackStartMsAvg ?? '—'} ms · rebuffers/play {d.app.rebuffersPerPlay ?? '—'}</td></tr>
+      <tr><td>Database</td><td>probe {d.database.probeMs} ms · {d.database.connections ?? '—'} connections</td></tr>
+      <tr><td>Storage</td><td>{Math.round(d.storage.bytes / 1e6)} MB</td></tr></tbody></table></Card>
+    <Card title="App versions">{d.app.versions.length ? <table className="tbl"><tbody>{d.app.versions.map((v: any) => <tr key={v.platform + v.version}><td>{v.platform}</td><td>{v.version}</td><td>{v.sessions}</td></tr>)}</tbody></table> : <p className="muted">No telemetry yet.</p>}</Card>
+    <Card title="Active by state"><p className="small">{Object.entries(d.people.byState).map(([k, v]) => `${k} ${v}`).join(' · ') || '—'}</p><p className="note">{d.notes.privacy} {d.notes.notMeasuredHere}</p></Card>
+  </div>; }}</Gate>;
+}
+
+export function CreatorDeskPage() {
+  const { Card, Gate, Pill } = KIT;
+  const [q, setQ] = useState(''); const [sort, setSort] = useState('followers'); const [open, setOpen] = useState<string | null>(null);
+  const list = useApi<any[]>(`/admin/creators?sort=${sort}${q ? `&q=${encodeURIComponent(q)}` : ''}`);
+  const one = useApi<any>(open ? `/admin/creators/${open}` : null);
+  return <div className="grid">
+    <Card title="Creators" extra={<div className="row"><input placeholder="Search" value={q} onChange={e => setQ(e.target.value)} />
+      <select value={sort} onChange={e => setSort(e.target.value)}><option value="followers">Most followers</option><option value="recent">Most active</option><option value="reports">Most reported</option></select></div>}>
+      <Gate rs={[list]}>{() => <table className="tbl"><thead><tr><th>Creator</th><th>Followers</th><th>Posts 30d</th><th>Open reports</th><th>Earn</th></tr></thead><tbody>
+        {list.data!.map(c => <tr key={c.id} onClick={() => setOpen(c.id)} style={{ cursor: 'pointer' }}><td>{c.handle} {c.verified && <Pill tone="blue">verified</Pill>} {c.suspended && <Pill tone="red">suspended</Pill>}</td>
+          <td>{c.followers}</td><td>{c.posts30d}</td><td>{c.openReports}</td><td>{c.monetization ?? '—'}</td></tr>)}</tbody></table>}</Gate></Card>
+    {open && <Gate rs={[one]}>{() => { const d = one.data; return <Card title={d.profile.handle}>
+      <p>{d.audience.followers} followers · {d.content.posts} posts ({d.content.posts30d} in 30 days, {d.content.removed} removed) · {d.content.reactions30d} reactions in 30 days</p>
+      <p>Earn: {d.earn.monetization ?? 'not applied'} · {d.earn.activeTiers} tiers · {d.earn.activeMembers} members</p>
+      {d.money ? <p>Balances: {JSON.stringify(d.money.balances)} · payout hold {d.money.payoutHold ? d.money.payoutHold.reason : 'none'} · {d.money.pendingPayouts} pending payouts</p> : <p className="muted">Money needs finance access.</p>}
+      <p>Safety: {d.safety.openReports} open reports ({d.safety.reportsAllTime} all time)</p>
+      <p className="note">Act in: {Object.values(d.actions).join(' · ')}</p></Card>; }}</Gate>}
+  </div>;
+}
+
+export function HoodDeskPage() {
+  const { Card, Gate } = KIT;
+  const [tid, setTid] = useState(''); const [id, setId] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
+  const d = useApi<any>(id ? `/admin/towns/${id}` : null);
+  const act = async (path: string, body: object, ok: string) => { try { await api(path, { method: path.endsWith('/rules') ? 'PUT' : 'POST', body }); setMsg(ok); d.reload(); } catch (e) { setMsg((e as Error).message); } };
+  const reason = (what: string) => { const r = prompt(`Reason to ${what} (shown to the people affected)`); return r && r.trim().length >= 5 ? r.trim() : null; };
+  return <div className="grid">
+    <Card title="Hood management" extra={<div className="row"><input placeholder="Hood id (from Hush & Hoods)" value={tid} onChange={e => setTid(e.target.value)} /><button className="btn sm prism" disabled={!tid.trim()} onClick={() => setId(tid.trim())}>Open</button></div>}>
+      <p className="note">Staff never see Hood messages here — only what reports contain.</p>{msg && <p className="small" role="status">{msg}</p>}</Card>
+    {id && <Gate rs={[d]}>{() => { const h = d.data; return <Card title={h.name}>
+      <p>Owner {h.owner.handle} · {h.members} members · {h.pendingJoinRequests} waiting to join · {h.openReports} open reports {h.suspended ? '· SUSPENDED' : ''}</p>
+      <p>Admins: {h.moderators.join(', ') || '—'}</p>
+      <h6 className="dsec">House rules</h6><pre className="small" style={{ whiteSpace: 'pre-wrap' }}>{h.rules || '—'}</pre>
+      <div className="row wrap">
+        <button className="btn sm ghost" onClick={() => { const rules = prompt('New house rules', h.rules || ''); const r = rules !== null && reason('change the rules'); if (r) act(`/admin/towns/${id}/rules`, { rules, reason: r }, 'Rules updated'); }}>Edit rules</button>
+        <button className="btn sm ghost" onClick={() => { const uid = prompt('User id to remove'); const r = uid && reason('remove this member'); if (r) act(`/admin/towns/${id}/members/${uid}/remove`, { reason: r }, 'Member removed'); }}>Remove member</button>
+        <button className="btn sm danger" onClick={() => { const uid = prompt('User id of the new owner (must be a member)'); const r = uid && reason('transfer ownership'); if (r) act(`/admin/towns/${id}/transfer`, { userId: uid, reason: r }, 'Ownership transferred'); }}>Transfer ownership</button>
+      </div>
+      <h6 className="dsec">Reports</h6>{h.reports.length ? <ul>{h.reports.map((x: any) => <li key={x.code}>{x.code} · {x.category} · {x.status}</li>)}</ul> : <p className="muted">None.</p>}
+      <h6 className="dsec">Staff actions</h6>{h.staffActions.length ? <ul>{h.staffActions.map((x: any, i: number) => <li key={i}>{x.action} by {x.by}</li>)}</ul> : <p className="muted">None.</p>}
+    </Card>; }}</Gate>}
+  </div>;
+}
