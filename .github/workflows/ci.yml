@@ -31,6 +31,7 @@ jobs:
         options: --health-cmd "pg_isready -U vibeloop" --health-interval 5s --health-retries 20
     env:
       DATABASE_URL: postgresql+psycopg://vibeloop:vibeloop@localhost:5432/vibeloop_test
+      VIBELOOP_TEST_DB_OK: "1"   # this job's own throwaway Postgres service (tests/db_guard.py refuses 5432 otherwise)
     defaults: { run: { working-directory: backend } }
     steps:
       - uses: actions/checkout@v7
