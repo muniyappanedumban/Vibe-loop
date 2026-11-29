@@ -14,6 +14,7 @@ UID = "usr_riya"
 
 
 def reg(client, h, n): r = client.post("/push/token", headers=h, json={"token": T % n, "platform": "ios"}); assert r.status_code == 200, r.text
+def done(r): assert r.status_code == 200, r.text; return r   # a case proves nothing when the action it is about was refused
 def tokens(uid=UID):
     with SessionLocal() as db: return sorted(re.search(r"ses(\w+)", t).group(1) for t in db.scalars(select(M.PushToken.token).where(M.PushToken.user_id == uid, M.PushToken.token.like("%[ses%"))))
 def live(uid=UID):
@@ -60,7 +61,7 @@ def test_staff_revoke(client, three, admin):
     assert tokens() == []
 
 def test_theft(client, three):
-    r = client.post("/auth/login", json={"email": EMAIL, "password": __import__("app.seed", fromlist=["x"]).DEMO_PASSWORD}).json()
+    r = done(client.post("/auth/login", json={"email": EMAIL, "password": __import__("app.seed", fromlist=["x"]).DEMO_PASSWORD})).json()
     h = {"Authorization": f"Bearer {r['token']}"}; reg(client, h, "3")
     assert client.post("/auth/refresh", json={"refreshToken": r["refreshToken"]}).status_code == 200
     with SessionLocal() as db: k = db.get(M.KV, ("refresh", sid(h))); k.value = {**k.value, "rotAt": 1}; db.commit()
@@ -88,7 +89,7 @@ def test_suspended_or_deleted_gets_nothing(client, three):
 
 
 def test_registered_after_its_session_ended_is_not_sent_to(client, three):
-    a, b = three; client.post("/auth/logout", headers=a)
+    a, b = three; done(client.post("/auth/logout", headers=a))
     with SessionLocal() as db: db.add(M.PushToken(token=T % "late", user_id=UID, platform="ios", provider="expo", session_id=sid(a))); db.commit()
     assert live() == ["2"]
 
@@ -143,7 +144,7 @@ def test_dead_phones_dont_use_up_the_ten_places(client, three):
     reg(client, b, "more"); assert tokens() == ["2", "more", "old"]
 
 def test_old_rows_go_at_any_ending(client, three):
-    assert "old" in tokens(); client.delete(f"/me/sessions/{sid(three[0])}", headers=three[1]); assert "old" not in tokens()
+    assert "old" in tokens(); done(client.delete(f"/me/sessions/{sid(three[0])}", headers=three[1])); assert "old" not in tokens()
 
 
 # ---- each phone for itself ----
@@ -183,17 +184,19 @@ def bye(monkeypatch):
     return sent, sent_to
 
 def test_bye_words_are_fixed_and_carry_nothing(client, three, bye):
-    client.delete(f"/me/sessions/{sid(three[0])}", headers=three[1])
+    done(client.delete(f"/me/sessions/{sid(three[0])}", headers=three[1]))
     assert bye[1]() == ["1", "old"] and all((m["title"], m["body"], m["data"]) == (*push.BYE, {}) for m in bye[0])
 
 def test_bye_sign_out_everywhere_tells_the_asking_phone_too(client, three, bye):
-    client.post("/auth/logout-all", headers=three[0]); assert bye[1]() == ["1", "2", "old"]
+    done(client.post("/auth/logout-all", headers=three[0])); assert bye[1]() == ["1", "2", "old"]
 
-def test_bye_revoke_others(client, three, bye): client.post("/me/sessions/revoke-others", headers=three[1]); assert bye[1]() == ["1", "old"]
-def test_bye_staff(client, three, bye, admin): client.post(f"/admin/users/{UID}/sessions/revoke", headers=admin); assert bye[1]() == ["1", "2", "old"]
-def test_bye_2fa_reset(client, three, bye, admin): client.post(f"/admin/users/{UID}/2fa-reset", headers=admin); assert bye[1]() == ["1", "2", "old"]
-def test_no_bye_for_an_own_sign_out(client, three, bye): client.post("/auth/logout", headers=three[0]); assert bye[1]() == []
-def test_bye_also_when_the_own_session_is_revoked_from_the_list(client, three, bye): client.delete(f"/me/sessions/{sid(three[0])}", headers=three[0]); assert bye[1]() == ["1", "old"]
+def test_bye_revoke_others(client, three, bye): done(client.post("/me/sessions/revoke-others", headers=three[1])); assert bye[1]() == ["1", "old"]
+def test_bye_staff(client, three, bye, admin): done(client.post(f"/admin/users/{UID}/sessions/revoke", headers=admin)); assert bye[1]() == ["1", "2", "old"]
+def test_bye_2fa_reset(client, three, bye, admin):
+    """Its line goes out in the event's own words (counted in test_dropped_phones_hear_the_event_in_its_own_words), so none in the general ones."""
+    done(client.post(f"/admin/users/{UID}/2fa-reset", headers=admin)); assert tokens() == [] and bye[1]() == []
+def test_no_bye_for_an_own_sign_out(client, three, bye): done(client.post("/auth/logout", headers=three[0])); assert bye[1]() == []
+def test_bye_also_when_the_own_session_is_revoked_from_the_list(client, three, bye): done(client.delete(f"/me/sessions/{sid(three[0])}", headers=three[0])); assert bye[1]() == ["1", "old"]
 @pytest.mark.parametrize("grace", [7, 0])
 def test_bye_when_an_erasure_is_asked_for(client, three, bye, monkeypatch, grace):
     from app import routes_trust as RT
@@ -298,7 +301,7 @@ def test_email_change_one_line_for_every_phone(client, three, monkeypatch):
 
 def test_dropped_phones_hear_the_event_in_its_own_words(client, three, admin, monkeypatch):
     from app.security_push import EVENTS
-    got = _texts(monkeypatch); client.post(f"/admin/users/{UID}/2fa-reset", headers=admin)
+    got = _texts(monkeypatch); done(client.post(f"/admin/users/{UID}/2fa-reset", headers=admin))
     assert sorted(got) == [(x, EVENTS["2fa_reset_by_staff"][0]) for x in ("1", "2", "old")]
 
 def test_theft_in_its_own_words_dropped_and_staying_phones(client, three, monkeypatch):
@@ -348,7 +351,7 @@ def test_security_push_follows_the_outermost_commit(client, three, monkeypatch):
 def test_deletion_event_only_where_it_can_still_be_stopped(client, three, monkeypatch, grace):
     from app import routes_trust as RT
     real = RT.ua; monkeypatch.setattr(RT, "ua", lambda db, k: grace if k == "privacy.deletionGraceDays" else real(db, k))
-    got = _texts(monkeypatch); client.post("/me/delete", headers=three[0], json={"confirm": client.get("/me", headers=three[0]).json()["handle"]})
+    got = _texts(monkeypatch); done(client.post("/me/delete", headers=three[0], json={"confirm": client.get("/me", headers=three[0]).json()["handle"]}))
     assert sorted(got) == [(x, push.BYES["deleting" if grace else "deleted"][0]) for x in ("1", "2", "old")]
     with SessionLocal() as db: assert len(db.scalars(select(M.SecurityEvent).where(M.SecurityEvent.user_id == UID, M.SecurityEvent.kind == "deletion_scheduled")).all()) == (1 if grace else 0)
     with SessionLocal() as db: assert db.scalar(select(M.Audit).where(M.Audit.action == "privacy.self_delete", M.Audit.detail == f"grace={grace}d")), "the audit entry is written either way"
