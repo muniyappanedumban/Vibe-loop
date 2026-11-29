@@ -57,3 +57,15 @@ def test_checker_finds_a_planted_value_and_never_prints_it(tmp_path):
     assert R("a.txt").returncode == 0 and R("missing.txt").returncode == 2
     r = R("a.txt", "b.txt"); assert r.returncode == 1 and "b.txt:2" in r.stdout and pw not in r.stdout + r.stderr
 def test_repository_is_clean(): assert subprocess.run([sys.executable, str(ROOT / "scripts/check_old_secrets.py")], capture_output=True).returncode == 0
+
+def test_set_password_revokes_sessions_and_deletes_nothing(client, admin):
+    """Sessions and audit rows are evidence: they stay, with the time they were revoked; earlier revocations keep theirs."""
+    db = SessionLocal(); db.add(M.AuthSession(id="old1", user_id="usr_admin", device_id="d", ip="1.2.3.4", revoked_at=111)); db.commit()
+    snap = lambda m: {x.id: x for x in db.query(m)}
+    s0 = {k: (v.user_id, v.device_id, v.ip, v.created_at, v.last_seen) for k, v in snap(M.AuthSession).items()}; a0 = set(snap(M.Audit))
+    CMD.set_password(db, "@vibeloop.staff", SP.generate()); db.expire_all(); s1 = snap(M.AuthSession)
+    assert {k: (v.user_id, v.device_id, v.ip, v.created_at, v.last_seen) for k, v in s1.items()} == s0 and a0 <= set(snap(M.Audit))
+    mine = [v for v in s1.values() if v.user_id == "usr_admin"]; assert len(mine) >= 2 and all(v.revoked_at for v in mine) and s1["old1"].revoked_at == 111
+    db.close()
+def test_set_password_leaves_other_accounts_signed_in(client, admin, riya):
+    db = SessionLocal(); CMD.set_password(db, "@vibeloop.staff", SP.generate()); db.close(); assert client.get("/me", headers=riya).status_code == 200
