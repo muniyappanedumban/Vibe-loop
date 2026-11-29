@@ -6,6 +6,34 @@ TIMEOUT = httpx.Timeout(10.0)
 class ProviderError(Exception):
     """Provider call failed; message is safe to show (never contains secrets)."""
 
+class ProviderRefused(ProviderError):
+    """Definite: the gateway did not and will not create anything for this call. Every other ProviderError is "outcome unknown"."""
+
+def call_create(name: str, post) -> dict:
+    """Run a create call and separate "definitely not created" from "don't know".
+    Definite: never connected, or a 4xx answer (except 408/409/425, where an earlier copy may have been accepted)."""
+    try: r = post()
+    except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout) as e: raise ProviderRefused(f"{name} unreachable ({type(e).__name__})")
+    except httpx.HTTPError as e: raise ProviderError(f"{name} unreachable ({type(e).__name__})")
+    if 400 <= r.status_code < 500 and r.status_code not in (408, 409, 425): raise ProviderRefused(f"{name} refused the payment link — {err_text(r)}")
+    if r.status_code >= 300: raise ProviderError(f"{name} gave no clear answer — {err_text(r)}")
+    return body_of(name, r)
+
+def body_of(name: str, r) -> dict:
+    try: j = r.json()
+    except ValueError: raise ProviderError(f"{name} sent an unreadable answer")
+    if not isinstance(j, dict): raise ProviderError(f"{name} sent an unreadable answer")
+    return j
+
+def made(name: str, ref, url) -> dict:
+    if not ref or not url: raise ProviderError(f"{name} answered without a payment link")
+    return {"ref": ref, "url": url}
+
+def paise(v) -> int:
+    from decimal import Decimal, InvalidOperation
+    try: return int((Decimal(str(v if v is not None else 0)) * 100).to_integral_value())
+    except (InvalidOperation, ValueError, OverflowError): raise ProviderError("The gateway sent an unreadable amount")
+
 def hmac_hex(secret: str, body: bytes) -> str: return hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
 def hmac_b64(secret: str, body: bytes) -> str: return base64.b64encode(hmac.new(secret.encode(), body, hashlib.sha256).digest()).decode()
 def same(a: str | None, b: str | None) -> bool:

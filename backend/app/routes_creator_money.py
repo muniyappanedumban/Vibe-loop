@@ -269,6 +269,7 @@ def _slot_state(db: Session, s: dict) -> str:
     if not oid: return "open"
     o = db.get(M.Order, oid)
     if o and o.status == "paid": return "booked"
+    if o and o.status in ("creating", "unknown") and o.at > M.now_ms() - 86_400_000: return "held"  # it may have been paid
     if o and o.status == "created" and s.get("heldAt", 0) + HOLD_MS > M.now_ms(): return "held"
     return "open"
 
@@ -306,18 +307,17 @@ def book(cid: str, sid: str, b: BookIn, u: M.User = Depends(current_user), db: S
     gate(db, u, "tips"); c = _creator(db, cid)
     if c.id == u.id: raise HTTPException(400, "You can't book yourself")
     if paused(db, cid): raise HTTPException(409, "This creator has paused paid features")
-    r = db.get(M.KV, (NS, f"slots:{cid}"), with_for_update=True)
+    r = db.get(M.KV, (NS, f"slots:{cid}"), with_for_update=True, populate_existing=True)
     slots = list(r.value) if r else []
     s = next((x for x in slots if x["id"] == sid), None)
     if not s or s["startAt"] < M.now_ms(): raise HTTPException(404, "Slot not found")
+    from .pay_orders import replay
+    if (same := replay(db, u, "coaching", sid, cid, s["price"], "INR", s["title"][:200])): return same  # your own earlier tap holds the slot
     if _slot_state(db, s) != "open": raise HTTPException(409, "This slot is taken")
+    def hold(o):  # under the slot lock and in the order's own transaction: nobody else can take the slot in between
+        r.value = [{**x, "orderId": o.id, "heldAt": M.now_ms(), "by": u.id} if x["id"] == sid else x for x in slots]
     res = create_order(db, u, kind="coaching", ref_id=sid, creator_id=cid, amount=s["price"], currency="INR", provider=b.provider,
-                       description=f"{s['title']} with {c.handle}", note=s["title"])
-    r = db.get(M.KV, (NS, f"slots:{cid}"), with_for_update=True, populate_existing=True)  # create_order committed: re-check under lock
-    slots = [dict(x) for x in r.value]; s = next(x for x in slots if x["id"] == sid)
-    if _slot_state(db, s) != "open":
-        db.get(M.Order, res["orderId"]).status = "cancelled"; db.commit(); raise HTTPException(409, "This slot was just taken")
-    s.update(orderId=res["orderId"], heldAt=M.now_ms(), by=u.id); r.value = slots; db.commit()
+                       description=f"{s['title']} with {c.handle}", note=s["title"], on_created=hold)
     return res
 
 

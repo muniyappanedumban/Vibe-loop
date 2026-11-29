@@ -1,22 +1,23 @@
 """Cashfree PG Payment Links API (sandbox.cashfree.com in test mode, api.cashfree.com in live)."""
 from ..resilience import http as httpx  # EM-21-032 circuit breaker per provider host
-from .common import TIMEOUT, ProviderError, hmac_b64, same, err_text
+from .common import TIMEOUT, ProviderError, body_of, call_create, hmac_b64, made, paise, same, err_text
 
 API_VERSION = "2023-08-01"
 def base(cfg: dict) -> str: return "https://api.cashfree.com/pg" if cfg.get("mode") == "live" else "https://sandbox.cashfree.com/pg"
 def headers(cfg: dict) -> dict: return {"x-client-id": cfg["appId"], "x-client-secret": cfg["secretKey"], "x-api-version": API_VERSION}
 
-def create_link(cfg: dict, *, order_id: str, amount: int, currency: str, description: str, email: str | None, name: str | None, phone: str | None, methods: dict | None = None) -> dict:
+def create_link(cfg: dict, *, order_id: str, amount: int, currency: str, description: str, email: str | None, name: str | None, phone: str | None, methods: dict | None = None, expires_at: int | None = None) -> dict:
     cust = {k: v for k, v in {"customer_email": email, "customer_name": name, "customer_phone": phone}.items() if v}
     body = {"link_id": order_id, "link_amount": round(amount / 100, 2), "link_currency": currency, "link_purpose": description[:500],
             "customer_details": cust, "link_notify": {"send_email": False, "send_sms": False}, "link_notes": {"orderId": order_id}}
+    if expires_at:
+        import datetime as dt
+        body["link_expiry_time"] = dt.datetime.fromtimestamp(expires_at, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     if methods:  # ADMIN-4: upi | cc,dc | nb | app (wallets)
         pm = [*(["upi"] if methods.get("upi") else []), *(["cc", "dc"] if methods.get("card") else []), *(["nb"] if methods.get("netbanking") else []), *(["app"] if methods.get("wallet") else [])]
         body["link_meta"] = {"payment_methods": ",".join(pm)}
-    try: r = httpx.post(f"{base(cfg)}/links", json=body, headers=headers(cfg), timeout=TIMEOUT)
-    except httpx.HTTPError as e: raise ProviderError(f"Cashfree unreachable ({type(e).__name__})")
-    if r.status_code >= 300: raise ProviderError(f"Cashfree refused the payment link — {err_text(r)}")
-    j = r.json(); return {"ref": j.get("link_id") or order_id, "url": j.get("link_url")}
+    j = call_create("Cashfree", lambda: httpx.post(f"{base(cfg)}/links", json=body, headers=headers(cfg), timeout=TIMEOUT))
+    return made("Cashfree", j.get("link_id") or order_id, j.get("link_url"))
 
 def test(cfg: dict) -> dict:
     """Valid credentials → 404 for an unknown link; invalid → 401."""
@@ -45,6 +46,18 @@ def link_paid(cfg: dict, link_id: str) -> int:
     except httpx.HTTPError as e: raise ProviderError(f"Cashfree unreachable ({type(e).__name__})")
     if r.status_code >= 300: raise ProviderError(f"Cashfree couldn't find the link — {err_text(r)}")
     j = r.json(); return round(float(j.get("link_amount_paid") or 0) * 100) if j.get("link_status") == "PAID" else 0
+
+
+def find_links(cfg: dict, order_id: str) -> list[dict]:
+    """The link the gateway holds for OUR order id (link_id is our id). [] only on a clear "not found"."""
+    try: r = httpx.get(f"{base(cfg)}/links/{order_id}", headers=headers(cfg), timeout=TIMEOUT)
+    except httpx.HTTPError as e: raise ProviderError(f"Cashfree unreachable ({type(e).__name__})")
+    if r.status_code == 404: return []
+    if r.status_code != 200: raise ProviderError(f"Cashfree link search failed — {err_text(r)}")
+    x = body_of("Cashfree", r)
+    if x.get("link_id") != order_id or not x.get("link_currency") or x.get("link_amount") is None: raise ProviderError("Cashfree sent an unreadable answer")
+    return [{"ref": x["link_id"], "url": x.get("link_url"), "amount": paise(x["link_amount"]), "paid": paise(x.get("link_amount_paid")), "currency": x["link_currency"],
+             "state": {"PAID": "paid", "CANCELLED": "dead", "EXPIRED": "dead"}.get(x.get("link_status"), "open")}]
 
 
 # ---------- refunds ----------

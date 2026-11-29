@@ -77,7 +77,7 @@ def test_idor_collections_uploads_comments_circle(client, riya):
     assert "circ-h" not in {p["id"] for p in client.get("/users/usr_riya/pinned", headers=u4).json()}
 
 def test_idor_store_reviews_speakup(client, riya, admin):
-    from tests.test_v3 import money_on
+    from tests.test_v3 import _gateway_says_paid, money_on
     money_on(client, admin)
     client.put("/admin/money/settings", json={"store": True}, headers=admin)
     p = client.post("/store/products", headers=riya, json={"title": "Preset", "price": 0})

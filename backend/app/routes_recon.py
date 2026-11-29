@@ -91,7 +91,7 @@ def send_refund(rid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db
     """Send a requested refund through the order's provider (Razorpay/Cashfree; test mode on staging). The refund
     becomes `processing` and settles from the provider's refund webhook (or the scheduled sync)."""
     from .routes_integrations import get_config
-    from .providers import razorpay, cashfree
+    from .providers.adapters import adapter
     from .providers.common import ProviderError
     r = db.get(R.Refund, rid)
     if not r: raise HTTPException(404, "Refund not found")
@@ -106,7 +106,7 @@ def send_refund(rid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db
         return {**refund_json(r), "orderStatus": o.status}
     cfg = get_config(db, o.provider)
     if not cfg: raise HTTPException(409, f"{o.provider} isn't configured")
-    try: res = (razorpay if o.provider == "razorpay" else cashfree).refund(cfg, link_id=o.provider_ref, amount=r.amount, refund_id=r.id)
+    try: res = adapter(o.provider).refund(cfg, link_id=o.provider_ref, amount=r.amount, refund_id=r.id)
     except ProviderError as e: raise HTTPException(502, str(e))  # noqa: B904
     r.status, r.provider_ref = "processing", (res.get("ref") or r.id)[:80]
     audit(db, a.handle, "refund.sent", f"{r.id} via {o.provider} ref {r.provider_ref}")
@@ -126,7 +126,7 @@ def on_refund_event(db: Session, provider: str, ev: dict) -> R.Refund | None:
 def sync_processing(db: Session) -> dict:
     """Poll the provider for refunds stuck in processing (missed webhooks)."""
     from .routes_integrations import get_config
-    from .providers import razorpay, cashfree
+    from .providers.adapters import adapter
     from .providers.common import ProviderError
     done = {"checked": 0, "settled": 0, "errors": 0}
     for r in db.scalars(select(R.Refund).where(R.Refund.status == "processing")).all():
@@ -134,7 +134,8 @@ def sync_processing(db: Session) -> dict:
         if not o or not cfg: continue
         done["checked"] += 1
         try:
-            st = razorpay.refund_status(cfg, r.provider_ref) if o.provider == "razorpay" else cashfree.refund_status(cfg, link_id=o.provider_ref, refund_id=r.id)
+            mod = adapter(o.provider)  # an unknown gateway is an error here, never another gateway
+            st = mod.refund_status(cfg, r.provider_ref) if o.provider == "razorpay" else mod.refund_status(cfg, link_id=o.provider_ref, refund_id=r.id)
         except ProviderError: done["errors"] += 1; continue
         if st != "processing": finalize(db, r, st, None, f"sync:{o.provider}"); done["settled"] += 1
     db.flush(); return done
@@ -158,6 +159,8 @@ def ledger_check(db: Session) -> tuple[dict, list]:
     subs = set(db.scalars(select(M.Subscription.order_id).where(M.Subscription.order_id.is_not(None))))
     for o in orders:
         ref = processed.get(o.id, 0)
+        if o.status in ("creating", "unknown") and o.at < now - 3_600_000:
+            issues.append(_issue("payment_unknown", "error", o.id, "The gateway never gave a clear answer: check it and use Recheck. The customer may have paid"))
         if o.status == "created" and o.at < now - STALE_MS:
             issues.append(_issue("stale_unpaid", "info", o.id, "Created over 24h ago and never confirmed paid — expire or check the provider"))
         if o.status in ("paid", "refunded"):
