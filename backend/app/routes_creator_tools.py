@@ -83,10 +83,21 @@ def set_real_voice(pid: str, b: dict = Body(...), u: M.User = Depends(current_us
     _gate(db, u); _own_post(db, u, pid); on = bool(b.get("on")); _put(db, f"voice:{pid}", {"on": on}); db.commit(); return {"on": on}
 
 
+def _readable(db: Session, u: M.User, pid: str) -> M.Post:
+    """A Drop this person may read (authors always reach their own); every refusal is the same 404."""
+    p = db.get(M.Post, pid)
+    if p and p.author_id == u.id: return p
+    from .routes_feed import viewable_post
+    try: p = viewable_post(db, pid, u)
+    except HTTPException: raise HTTPException(404, "Drop not found")
+    a = db.get(M.User, p.author_id)
+    if not a or a.suspended: raise HTTPException(404, "Drop not found")
+    return p
+
+
 @router.get("/posts/{pid}/creator-tags")
 def creator_tags(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _gate(db, u); p = db.get(M.Post, pid)
-    if not p or (p.hidden and p.author_id != u.id): raise HTTPException(404, "Drop not found")
+    _gate(db, u); p = _readable(db, u, pid)
     return {"experimental": is_experimental(db, pid), "realVoice": bool(_kv(db, f"voice:{pid}", {}).get("on"))}
 
 
@@ -393,8 +404,7 @@ def set_surface_captions(pid: str, b: dict = Body(...), u: M.User = Depends(curr
 
 @router.get("/posts/{pid}/surface-captions")
 def surface_captions(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _gate(db, u); p = db.get(M.Post, pid)
-    if not p or (p.hidden and p.author_id != u.id): raise HTTPException(404, "Drop not found")
+    _gate(db, u); p = _readable(db, u, pid)
     return {"default": p.text, **_kv(db, f"capt:{pid}", {})}
 
 

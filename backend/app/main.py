@@ -148,7 +148,7 @@ from . import routes_profile, routes_uploads, routes_promos, routes_micro, route
 for _r in (routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed): app.include_router(_r.router)
 from . import routes_pages, routes_reviews, routes_speakup
 for _r in (routes_pages, routes_reviews, routes_speakup): app.include_router(_r.router)
-from . import realtime, push, calls, routes_v6  # v6 realtime parity
+from . import realtime, push, security_push, calls, routes_v6  # v6 realtime parity
 for _r in (realtime, push, calls, routes_v6): app.include_router(_r.router)
 from . import routes_hush_settings; app.include_router(routes_hush_settings.router)  # Hush Control Room
 from . import captions; app.include_router(captions.router)  # #98 auto captions (whisper.cpp, self-hosted)
@@ -266,7 +266,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from . import spark_boost as SB
     sparks, boosted = SB.blink_tray(db, u, sparks, hide)  # Spark Boost: labelled boosted Blinks first (capped)
     vc = view_counts(db, [s.id for s in sparks if s.author_id == u.id])
-    others = db.scalars(select(M.User).where(M.User.id != u.id, M.User.role == "creator", M.User.suspended == False).order_by(M.User.created_at).limit(N)).all()  # noqa: E712
+    others = db.scalars(select(M.User).where(M.User.id != u.id, M.User.role == "creator", M.User.suspended == False, M.User.id.not_in(hide)).order_by(M.User.created_at, M.User.id).limit(N)).all()  # noqa: E712
     fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([o.id for o in others])).group_by(M.Edge.target)).all()) if others else {}
     chats = db.scalars(select(M.Chat).where(M.has_member(M.Chat.members, u.id)).limit(N)).all()
     my_reacts = {r.post_id: r.key for r in db.scalars(select(M.PostReaction).where(M.PostReaction.user_id == u.id, M.PostReaction.post_id.in_([p.id for p in posts])))} if posts else {}
@@ -651,8 +651,11 @@ def chat_state(cid: str, b: dict, u: M.User = Depends(current_user), db: Session
     db.commit(); return chat_json(db, c, u)
 @app.post("/sparks/{sid}/vote")
 def vote(sid: str, b: dict, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    s = db.get(M.Spark, sid); v = b.get("v")
-    if not s or not s.poll or v not in ("a", "b"): raise HTTPException(400, "Invalid")
+    from .routes_v6 import live_spark
+    v = b.get("v")
+    try: s = live_spark(db, sid, u)
+    except HTTPException: raise HTTPException(400, "Invalid")  # one answer for "doesn't exist" and "not for you"
+    if not s.poll or v not in ("a", "b"): raise HTTPException(400, "Invalid")
     if db.get(M.Edge, (u.id, "vote", sid)): raise HTTPException(409, "Already voted")
     db.add(M.Edge(user_id=u.id, kind="vote", target=sid)); poll = dict(s.poll); poll["va" if v == "a" else "vb"] += 1; s.poll = poll; db.commit(); return s.poll
 

@@ -150,8 +150,19 @@ def remove_item(cid: str, pid: str, u: M.User = Depends(current_user), db: Sessi
 # ---------- Love Trail ----------
 @router.get("/me/likes")
 def my_likes(cursor: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    rows = db.execute(select(M.PostReaction, M.Post).join(M.Post, M.Post.id == M.PostReaction.post_id)
-                      .where(M.PostReaction.user_id == u.id, M.Post.hidden == False).order_by(M.PostReaction.at.desc(), M.Post.at.desc())  # noqa: E712
-                      .offset(max(0, cursor)).limit(21)).all()
-    items = [{**pj, "myReact": r.key, "reactedAt": r.at} for (r, p), pj in zip(rows[:20], posts_json(db, [p for _, p in rows[:20]], u))]
-    return {"items": items, "nextCursor": cursor + 20 if len(rows) > 20 else None}
+    from .routes_feed import blocked_ids, can_see, my_circles
+    from .routes_v6 import hidden_private
+    blocked, circles, hid = blocked_ids(db, u), my_circles(db, u), hidden_private(db, u)
+    q = (select(M.PostReaction, M.Post).join(M.Post, M.Post.id == M.PostReaction.post_id)
+         .where(M.PostReaction.user_id == u.id, M.Post.hidden == False).order_by(M.PostReaction.at.desc(), M.Post.at.desc(), M.Post.id))  # noqa: E712
+    if blocked: q = q.where(M.Post.author_id.not_in(blocked))
+    page, off, more = [], cursor, False
+    while True:  # skip posts I may not see, keep pages full; the cursor counts rows looked at
+        rows = db.execute(q.offset(off).limit(41)).all()
+        for r, p in rows:
+            if not can_see(db, p, u, circles, hid): off += 1; continue
+            if len(page) == 20: more = True; break
+            page.append((r, p)); off += 1
+        if more or len(rows) < 41: break
+    items = [{**pj, "myReact": r.key, "reactedAt": r.at} for (r, p), pj in zip(page, posts_json(db, [p for _, p in page], u))]
+    return {"items": items, "nextCursor": off if more else None}
