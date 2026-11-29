@@ -109,7 +109,7 @@ def resolve(db: Session, d: dict, outcome: str, by: str, note: str = "") -> dict
         from . import ledger
         from .pay_orders import alert
         back = -(db.scalar(select(func.coalesce(func.sum(ledger.LedgerEntry.gross), 0)).where(ledger.LedgerEntry.order_id == o.id, ledger.LedgerEntry.account == "platform", ledger.LedgerEntry.kind == "refund")) or 0)
-        if back and back + d["amount"] > o.amount: alert(db, o, f"dispute {d['id']} was lost for {d['amount']} paise after {back} had gone back; together more than the order ({o.amount}). Taken back from the sale: {max(0, o.amount - back)}; the rest is booked as the platform's loss")
+        if back and back + d["amount"] > o.amount: alert(db, o, f"dispute {d['id']} was lost for {d['amount']} paise after {back} had gone back; together more than the order ({o.amount}). Taken back from the sale: {max(0, o.amount - back)}; the rest is not in the books")
         elif o.status == "refunded": alert(db, o, f"dispute {d['id']} was lost on an order that was already refunded")
         d["takenBack"] = max(0, min(d["amount"], o.amount - back)); ledger.record_refund(db, o, f"cb_{d['id']}"[:60], d["amount"])  # reverse creator + platform shares like a refund
         o.status = "chargeback"

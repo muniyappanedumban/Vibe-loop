@@ -22,10 +22,10 @@ def lost(oid, amount, ref="d1"):
     with SessionLocal() as db:
         d = dict(D.open_dispute(db, "razorpay", ref, oid, amount, "card", "t")); db.commit(); d = D.resolve(db, d, "lost", "t", "letter"); D._save(db, d); db.commit(); return d
 def back(oid):
-    """(taken back of the sale, of it from the creator, booked as our loss, journal balanced)"""
+    """(taken back of the sale, of it from the creator, told to the owners as beyond it, cash in the books, journal balanced)"""
     with SessionLocal() as db:
         s = lambda col, acc: -int(db.scalar(select(func.coalesce(func.sum(col), 0)).where(L.LedgerEntry.order_id == oid, L.LedgerEntry.kind == "refund", L.LedgerEntry.account == acc)))  # noqa: E731
-        over = int(db.scalar(select(func.coalesce(func.sum(J.JournalLine.amount), 0)).join(J.JournalEntry).where(J.JournalEntry.kind == "refund_over", J.JournalLine.account == "adjustments_expense")))
+        over = sum(int(x.detail.split(": ")[1].split()[0]) for x in db.query(M.Audit).filter(M.Audit.action == "order.unknown_alert", M.Audit.detail.contains("beyond the sale")))
         clearing = int(db.scalar(select(func.coalesce(func.sum(J.JournalLine.amount), 0)).where(J.JournalLine.account == "gateway_clearing")))
         return s(L.LedgerEntry.gross, "platform"), s(L.LedgerEntry.net, "creator"), over, clearing, J.trial_balance(db, include_test=True)["balanced"]
 def share(oid):
@@ -41,14 +41,14 @@ def test_together(client, oid, first, then, taken, over, order):
     else:
         lost(oid, then)
         if rid: done(rid)
-    t, c, o, clearing, ok = back(oid); assert (t, o, ok) == (taken, over, True) and c <= share(oid) and clearing == 10000 - first - then   # the cash that really left is all there
+    t, c, o, clearing, ok = back(oid); assert (t, o, ok) == (taken, over, True) and c <= share(oid) and clearing == 10000 - taken   # never more than the sale
     assert c == share(oid) * taken // 10000 or taken < 10000 and abs(c - share(oid) * taken // 10000) <= 1
 def test_the_same_refund_twice_is_booked_once(client, oid):
     with SessionLocal() as db:
         for _ in range(2): L.record_refund(db, db.get(M.Order, oid), "rf_1", 6000)
         db.commit()
     assert back(oid)[0] == 6000 and back(oid)[2] == 0
-def test_the_same_over_refund_twice_is_one_loss(client, oid):
+def test_the_same_over_refund_twice_is_told_once(client, oid):
     done(refund(oid, 10000))
     with SessionLocal() as db:
         for _ in range(2): L.record_refund(db, db.get(M.Order, oid), "cb_x", 3000)
