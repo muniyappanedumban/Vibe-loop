@@ -15,7 +15,7 @@ from . import routes_identity, routes_chat, routes_config
 from .ratelimit import enforce, write_limit
 from fastapi import Request
 from .v2common import bare_handle
-from .serial import loop_json, post_json, posts_json, creator_json, chat_json, user_admin_json
+from .serial import loop_json, post_json, posts_json, creator_json, chat_json, user_admin_json, author_json
 from .routes_feed import viewable_post, blocked_ids
 import json as _json
 
@@ -273,6 +273,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _rs = {}
     if loops:
         for r in db.scalars(select(M.Reaction).where(M.Reaction.loop_id.in_([l.id for l in loops])).order_by(M.Reaction.at)): _rs.setdefault(r.loop_id, []).append(r)
+    _sa = {o.id: author_json(o) for o in db.scalars(select(M.User).where(M.User.id.in_({s.author_id for s in sparks})))} if sparks else {}
     _cm = {}
     if chats:
         rn = func.row_number().over(partition_by=M.Message.chat_id, order_by=M.Message.at.desc()).label("rn")
@@ -293,6 +294,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
             "creators": [creator_json(o, fol.get(o.id, 0)) for o in others],
             "posts": posts_json(db, posts, u),
             "sparks": [{"id": s.id, "by": "me" if s.author_id == u.id else s.author_id, "hue": s.hue, "text": s.text, "poll": s.poll, "close": s.close, "at": s.at, "lens": s.lens, "mediaUrl": s.media_url, "place": s.place, "expiresAt": s.expires_at or s.at + 86_400_000, "chainId": s.chain_id, "chainOpen": bool(s.chain_open),
+                        "authors": {s.author_id: _sa[s.author_id]} if s.author_id != u.id and s.author_id in _sa else {},
                         **({"viewCount": vc.get(s.id, 0)} if s.author_id == u.id else {}), **(SB.label(boosted[s.id]) if s.id in boosted else {})} for s in sparks],
             "chats": [chat_json(db, c, u, _cm.get(c.id, [])) for c in chats],
             "tribes": [{"id": t.id, "name": t.name, "kind": t.kind, "members": t.members, "hue": t.hue, "desc": t.desc} for t in db.scalars(select(M.Tribe).limit(N))],

@@ -38,12 +38,21 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
     st = (pre.get("collab") or {}).get(p.id, "accepted")
     if p.collab and st != "accepted" and p.author_id != me.id: d["collab"] = None
     d["collabStatus"] = st if p.collab else None
+    # Who wrote it and the comments shown with it. /bootstrap's "creators" is only the first accounts with role "creator", so a post by
+    # anyone else (or by a later account) had no name in the app and showed "Unknown".
+    ids = {p.author_id, *(c.by for c in pre["comments"].get(p.id, []))}
+    d["authors"] = {i: pre["authors"][i] for i in ids if i != me.id and i in pre["authors"]}
     return d
+
+def author_json(u: M.User) -> dict:
+    """The public label next to content: no bio, city, last seen or links."""
+    from .v2common import avatar_for
+    return {"id": u.id, "name": u.name, "handle": u.handle, "hue": u.hue, "badge": u.badge, "avatar": avatar_for(u, "social")}
 
 def preload_posts(db: Session, posts: list) -> dict:
     """3 queries for any number of posts (reaction counts, inline comments via window function, comment totals) — no N+1."""
     ids = [p.id for p in posts]
-    out = {"reacts": {}, "comments": {}, "ccount": {}}
+    out = {"reacts": {}, "comments": {}, "ccount": {}, "authors": {}}
     if not ids: return out
     for pid, k, n in db.execute(select(M.PostReaction.post_id, M.PostReaction.key, func.count()).where(M.PostReaction.post_id.in_(ids)).group_by(M.PostReaction.post_id, M.PostReaction.key)):
         out["reacts"].setdefault(pid, {})[k] = n
@@ -56,6 +65,8 @@ def preload_posts(db: Session, posts: list) -> dict:
     # EM-13-111: collab tags need the partner's yes (KV "collab"/<post id>); posts from before this have no row = accepted
     cids = [p.id for p in posts if p.collab]
     out["collab"] = {r.key: (r.value or {}).get("status") for r in db.scalars(select(M.KV).where(M.KV.ns == "collab", M.KV.key.in_(cids)))} if cids else {}
+    uids = {p.author_id for p in posts} | {c.by for cs in out["comments"].values() for c in cs}
+    out["authors"] = {u.id: author_json(u) for u in db.scalars(select(M.User).where(M.User.id.in_(uids)))}
     return out
 
 def posts_json(db: Session, posts: list, me: M.User) -> list[dict]:
