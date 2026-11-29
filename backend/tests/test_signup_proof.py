@@ -313,3 +313,17 @@ def test_who_proved_the_address_stands_before_who_didnt(client, monkeypatch, whe
     from app import google_signin as G, routes_integrations as RI
     monkeypatch.setattr(G, "verify", lambda t, ids: {"email": V, "sub": "123456789", "iat": 1}); monkeypatch.setattr(RI, "get_config", lambda db, k: {"enabled": True, "clientIds": "c"}); assert post(client, "/auth/google", idToken="x" * 30).json()["user"]["id"] == mine
     r = enter(client, code(client, "@other1x"), "@other1x"); assert r.json()["user"]["id"] == "usr_other"      # by its @ID, with a code to the same mailbox, the other one is reached
+
+@pytest.mark.parametrize("pw", [False, True])
+def test_nor_do_they_become_it_by_their_own_id(client, pw):      # *
+    """A code asked for by its @ID would go to the address it never proved; typed there, it would make the account the address's, with everything its maker put on it."""
+    from app.security import hash_password
+    phone_only(client)
+    if pw:
+        with SessionLocal() as db: db.get(M.User, "usr_byphone").password_hash = hash_password(PW); db.commit()
+    a, b = post(client, "/auth/otp/request", identifier="@byphone1").json(), post(client, "/auth/otp/request", identifier="@nobody.x").json(); assert set(a) == set(b) and enter(client, a["demoCode"], "@byphone1").status_code == 400
+    with SessionLocal() as db:      # and a code made before this rule
+        from app.routes_identity import otp_hash
+        r = M.OtpRequest(user_id="usr_byphone", identifier="@byphone1", ip="", expires_at=M.now_ms() + 300_000, channel="email", purpose="login"); db.add(r); db.flush(); r.code_hash = otp_hash(r.id, "123456"); db.commit()
+    assert enter(client, "123456", "@byphone1").status_code == 400 and users()["usr_byphone"] == (True, False, True)
+    mine = made(client)["user"]["id"]; assert enter(client, code(client)).json()["user"]["id"] == mine and enter(client, code(client, "9876500077"), "9876500077").json()["user"]["id"] == "usr_byphone"
