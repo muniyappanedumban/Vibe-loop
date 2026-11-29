@@ -166,3 +166,10 @@ def test_a_refusal_is_clear_only_if_nothing_came_before_it(client, admin, riya, 
             with SessionLocal() as db: db.get(P.PayoutTransfer, pid).ref = "pout_9"; db.commit()
         raise ProviderRefused("no")
     fake(monkeypatch, f); assert send(client, admin, pid).status_code == code and st(pid)[0] == state and audits("payout.alert", pid) == (0 if first == "nothing" else 1)
+
+@pytest.mark.parametrize("role", ["finance_admin", "super_admin", "support_agent"])
+def test_the_live_check_switch_is_the_owners_through_the_finance_door(client, admin, role):
+    from app.main import app
+    from app.routes_money import owner_finance
+    U = "/admin/money/recheck-live"; assert client.put(U, json={"on": True}, headers=as_role(client, role)).status_code == 403 and client.put(U, json={"on": True}, headers=admin).status_code == 200
+    assert any(d.call is owner_finance for r in app.routes if getattr(r, "path", "") == U and "PUT" in r.methods for d in r.dependant.dependencies)

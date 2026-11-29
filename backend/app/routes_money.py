@@ -424,6 +424,11 @@ def recheck(oid: str, a: M.User = Depends(perm("finance")), db: Session = Depend
     return order_json(o)
 
 
+def owner_finance(a: M.User = Depends(perm("finance"))) -> M.User:
+    """The owner, through the same door as every finance action: require("owner") alone skips two-factor, the IP list, the session limit and step-up."""
+    if a.role != "owner": raise HTTPException(403, "Only the owner can change this")
+    return a
+
 class LiveCheckIn(BaseModel): on: bool
 
 @router.get("/admin/money/recheck-live")
@@ -432,7 +437,7 @@ def get_recheck_live(a: M.User = Depends(perm("finance")), db: Session = Depends
     return {"on": PO.live_on(db)}
 
 @router.put("/admin/money/recheck-live")
-def put_recheck_live(b: LiveCheckIn, a: M.User = Depends(require("owner")), db: Session = Depends(get_db)):
+def put_recheck_live(b: LiveCheckIn, a: M.User = Depends(owner_finance), db: Session = Depends(get_db)):
     """Owner only: may the job and "Check again" ask the gateway about LIVE orders? Off by default. Webhooks and staff Recheck always may."""
     db.merge(M.KV(ns="money", key="recheckLive", value={"on": b.on})); audit(db, a.handle, "order.recheck_live", str(b.on)); db.commit(); return {"on": b.on}
 
