@@ -52,6 +52,13 @@ def _seed(u_id, duet=False):
         db.merge(M.KV(ns=render.NS, key="pe_duet", value={"postId": "pe_duet", "src": MARK, "status": "failed", "duet": {"other": OTHER, "layout": "side"}, "at": M.now_ms()}))
         db.commit()
 
+def get_paths(routes, prefix=""):
+    """Every GET path, included routers too: newer FastAPI keeps those nested, so app.routes alone is a small part of the app."""
+    for r in routes:
+        inner = getattr(r, "original_router", None)
+        if inner is not None: yield from get_paths(inner.routes, prefix + (getattr(r.include_context, "prefix", "") or ""))
+        elif "GET" in (getattr(r, "methods", None) or ()): yield prefix + r.path
+
 def _bad(text): return [m for m in (MARK, OTHER, MARK.split("/")[-1], OTHER.split("/")[-1]) if m in text]
 
 @pytest.mark.parametrize("who", ["author", "other", "admin", "nobody"])
@@ -60,11 +67,12 @@ def test_no_get_route_contains_the_marker(client, riya, admin, who, monkeypatch)
     _seed("usr_riya"); h = {"author": riya, "other": login(client, "u1@demo.vibeloop.app"), "admin": admin, "nobody": {}}[who]
     client.raise_server_exceptions = False; bad, ok, seen = [], 0, 0
     val = {"pid": "pe_shown", "post_id": "pe_shown", "uid": "usr_riya", "cid": "usr_riya", "handle": "riya.makes", "tag": "pewalk", "key": "pewalk"}
-    for r in app.routes:
-        if "GET" not in getattr(r, "methods", set()) or r.path.startswith(("/docs", "/openapi", "/redoc")): continue
-        names = re.findall(r"{(\w+)(?::\w+)?}", r.path)
+    paths = sorted(set(get_paths(app.routes))); assert len(paths) > 600 and {"/posts/{pid}", "/feed/v2", "/bootstrap"} <= set(paths)
+    for tpl in paths:
+        if tpl.startswith(("/docs", "/openapi", "/redoc")): continue
+        names = re.findall(r"{(\w+)(?::\w+)?}", tpl)
         for pid in ("pe_shown", "pe_duet") if names else ("",):
-            path = re.sub(r"{(\w+)(?::\w+)?}", lambda m: pid if m[1] in ("pid", "post_id", "id", "tid", "key") else val.get(m[1], pid), r.path)
+            path = re.sub(r"{(\w+)(?::\w+)?}", lambda m: pid if m[1] in ("pid", "post_id", "id", "tid", "key") else val.get(m[1], pid), tpl)
             for q in ("", "?q=pewalk&tag=pewalk&kind=video&mode=foryou&limit=50&lat=13&lng=80"):
                 x = client.get(path + q, headers=h); ok += x.status_code == 200
                 seen += "pe_shown" in x.text or OUT in x.text
