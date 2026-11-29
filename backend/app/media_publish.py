@@ -24,6 +24,12 @@ def may_publish(db: Session, mf: M.MediaFile, uid: str) -> str | None:
     return None
 
 
+def publish_for_review(db: Session, mf: M.MediaFile | None, uid: str, what: str):
+    """Approval by staff: the same answer, but one sentence for every reason. How a person's file was used elsewhere is not the reviewer's business."""
+    if mf is None or may_publish(db, mf, uid): raise HTTPException(400, f"{what} can't be shown publicly. Reject it and ask for a new upload")
+    mf.public = True
+
+
 def publish(db: Session, mf: M.MediaFile, uid: str):
     if why := may_publish(db, mf, uid): raise HTTPException(400, why)
     mf.public = True

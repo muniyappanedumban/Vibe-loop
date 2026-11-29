@@ -81,6 +81,62 @@ def test_a_help_article_cannot_publish_a_persons_file(client, admin, riya):
     assert client.put(f"/admin/help/{slug}/meta", headers=admin, json={"media": [{"url": url, "kind": "image", "alt": "A photo"}]}).status_code in (400, 422) and _public(url) is False
 
 
+REVIEWER = "can't be shown publicly. Reject it and ask for a new upload"
+
+
+def _ad(client, admin, riya, n=1):
+    from tests.test_ad_creatives import setup
+    a, cp = setup(client, admin, riya, placements=("feed",)); ups = [_up(client, riya) for _ in range(n)]
+    body = {"format": "carousel", "url": "https://example.com", "media": [{"mediaId": _mid(u)} for u in ups]} if n > 1 else {"format": "image", "url": "https://example.com", "media": [{"mediaId": _mid(ups[0])}]}
+    r = client.post(f"/business/campaigns/{cp['id']}/creatives", headers=riya, json=body); assert r.status_code == 200, r.text
+    return r.json()["id"], ups
+
+
+def _money(client, admin, monkeypatch):
+    from app.providers import razorpay
+    monkeypatch.setattr(razorpay, "create_link", lambda cfg, **k: {"ref": "pl_" + k["order_id"], "url": "https://rzp.example/x"})
+
+
+def _gone(url):
+    with SessionLocal() as db: db.delete(db.get(M.MediaFile, _mid(url))); db.commit()
+
+
+@pytest.mark.parametrize("state", list(BAD))
+def test_an_ad_is_refused_at_submit_with_the_advertisers_sentence(client, admin, riya, monkeypatch, state):
+    _money(client, admin, monkeypatch); cid, ups = _ad(client, admin, riya, 2); BAD[state](ups[1])
+    r = client.post(f"/business/creatives/{cid}/submit", headers=riya); assert r.status_code == 400 and r.json()["detail"].startswith("File 2: ")
+    assert [_public(u) for u in ups] == [False, False]
+
+
+@pytest.mark.parametrize("state", [*BAD, "gone"])
+def test_an_approval_with_one_bad_file_changes_nothing_and_gives_no_reason(client, admin, riya, monkeypatch, state):
+    _money(client, admin, monkeypatch); cid, ups = _ad(client, admin, riya, 2); assert client.post(f"/business/creatives/{cid}/submit", headers=riya).status_code == 200
+    with SessionLocal() as db: notices, audits = db.query(M.Notice).count(), db.query(M.Audit).filter_by(action="creative.approve").count()
+    (_gone if state == "gone" else BAD[state])(ups[1])
+    r = client.post(f"/admin/ads/creatives/{cid}/review", headers=admin, json={"action": "approve"})
+    assert r.status_code == 400 and r.json()["detail"] == "File 2 of this ad " + REVIEWER
+    from app.routes_ad_creatives import AdCreative
+    with SessionLocal() as db: assert db.get(AdCreative, cid).status == "pending" and (db.query(M.Notice).count(), db.query(M.Audit).filter_by(action="creative.approve").count()) == (notices, audits)
+    assert _public(ups[0]) is False and client.post(f"/admin/ads/creatives/{cid}/review", headers=admin, json={"action": "reject", "note": "new upload please"}).status_code == 200
+
+
+def test_a_good_ad_is_approved_and_public(client, admin, riya, monkeypatch):
+    _money(client, admin, monkeypatch); cid, ups = _ad(client, admin, riya, 2); client.post(f"/business/creatives/{cid}/submit", headers=riya)
+    assert client.post(f"/admin/ads/creatives/{cid}/review", headers=admin, json={"action": "approve"}).status_code == 200 and [_public(u) for u in ups] == [True, True]
+
+
+@pytest.mark.parametrize("state", list(BAD))
+def test_a_logo_approval_gives_no_reason(client, riya, state):
+    from fastapi import HTTPException
+    from app.routes_app_family import _publish
+    url = _up(client, riya); BAD[state](url)
+    if state == "view-once": return   # refused before, by its own check
+    with SessionLocal() as db:
+        with pytest.raises(HTTPException) as e: _publish(db, url, "usr_riya")
+        assert e.value.detail == "This picture " + REVIEWER
+    assert _public(url) is False
+
+
 def test_nothing_else_makes_a_file_public():
     """A new "x.public = True" must go through publish(): the allowed lines are named here."""
     app = Path(__file__).parents[1] / "app"; found = set()
