@@ -30,6 +30,10 @@ def run(S, who, f, mod=None):
         try: return opened(mod, lambda: f(u, db)) if mod else f(u, db)
         except HTTPException as e: assert e.status_code in (400, 403, 404), e.status_code; return None
 def yes(S, who, f, mod=None): return bool(run(S, who, f, mod))
+def fetch(S, m, k):
+    with S() as db: return db.get(m, k)
+def ask_db(S, f):
+    with S() as db: return f(db)
 def add(S, *rows):
     with S() as db:
         for r in rows: db.add(r)
@@ -452,7 +456,7 @@ def a_new_safe_arrival_closes_the_old_one(S):
 def a_raised_alert_is_not_silenced_by_a_new_start(S):
     R = mods()[0]; people(S); keep, R.on = R.on, lambda *a: 24
     go = lambda w: run(S, A, lambda u, db: as_viewer(A, lambda: R.safe_start(R.SafeIn(minutes=30, watchers=w), u, db)), R)
-    notices = lambda: (lambda db: sorted(n.user_id for n in db.scalars(select(M.Notice).where(M.Notice.kind == "safety"))))(S())
+    notices = lambda: ask_db(S, lambda db: sorted(n.user_id for n in db.scalars(select(M.Notice).where(M.Notice.kind == "safety"))))
     try:
         add(S, M.SafeArrival(id="old", user_id=A, note="n", watchers=[B, X], due_at=1, status="alerted"))
         with told(S) as out: go([X]); assert sorted((u, f) for u, _, f in out) == [(B, True), (X, True)]      # forced, once each
@@ -478,7 +482,7 @@ def every_writer_looks_again(S):
             try: return f(u, db)
             except HTTPException as e: db.rollback(); return e.status_code
     act = lambda a: (lambda u, db: as_viewer(A, lambda: R.safe_act("sa", R.SafeAct(action=a), u, db)))
-    st = lambda: S().get(M.SafeArrival, "sa").status
+    st = lambda: fetch(S, M.SafeArrival, "sa").status
     for a in ("extend", "arrived", "cancel"):
         for over in ("cancelled", "arrived"):
             fresh_row(status="alerted")
@@ -535,7 +539,7 @@ def told_again_after_a_stop_and_after_an_extension_and_never_else(S):
             with S() as db: CLOCK(db)
         return [u for u, _, _ in out]
     assert clock() == [B] and clock() == [] and clock() == []
-    note = lambda: S().get(M.KV, ("sa_raise", "sa"))
+    note = lambda: fetch(S, M.KV, ("sa_raise", "sa"))
     assert note() is None; add(S, M.KV(ns="sa_raise", key="sa", value={"user": A})); assert clock() == [B] and clock() == [] and note() is None      # the server stopped after "alerted", before telling: the next round does
     with S() as db: db.get(M.SafeArrival, "sa").due_at = 1; db.commit()
     assert clock() == []      # an old alert without the note was told: never again

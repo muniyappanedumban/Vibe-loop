@@ -14,6 +14,10 @@ def people(S):
             for j in (A, B, X, A2):
                 if i != j: db.add(M.Friend(user_id=i, friend_id=j, close=False, bestie=False))
         db.commit()
+def fetch(S, m, k):
+    with S() as db: return db.get(m, k)
+def ask_db(S, f):
+    with S() as db: return f(db)
 def arrival(S, sid="sa", uid=A, watchers=(B, X), status="active", late=True):
     with S() as db: db.add(M.SafeArrival(id=sid, user_id=uid, note="n", watchers=list(watchers), due_at=M.now_ms() - 1000 if late else M.now_ms() + 9_000_000, status=status)); db.commit()
 class net:
@@ -58,12 +62,7 @@ def the_ordinary_way(S):
         raise_(S); tell(S); assert len(n.out) == 2      # once
 def nobody_can_be_reached(S):
     for says, title, body in (({B: "none", X: "none"}, SA.NOBODY, SA.LATE), ({B: "stored", X: "none"}, "Nobody has been alerted yet", SA.NOT_YET)):
-        with S() as db:
-            for m in (M.SafeArrival, M.KV, M.Friend, M.PushToken): [db.delete(x) for x in db.scalars(select(m)) if m is not M.KV or x.ns.startswith("sa_")]
-            for i in (A, B, X, A2):
-                if u := db.get(M.User, i): db.delete(u)
-            db.commit()
-        people(S); arrival(S)
+        people2(S); arrival(S)
         with net(S, **says) as n: raise_(S); tell(S); assert n.who("owner") == [A] and [t for _, t, _, r in n.out if r == "owner"] == [title] and kv(S, "sa_told")["owner"] is True and kv(S, "sa_raise") is None
     with net(S) as n: tell(S); raise_(S); assert n.out == []
 def one_of_two_is_enough(S):
@@ -123,7 +122,7 @@ def answered_meanwhile(S):
         with S() as db:
             for x in [*db.scalars(select(M.SafeArrival)), *db.scalars(select(M.KV).where(M.KV.ns.like("sa_%"))), *db.scalars(select(M.Notice).where(M.Notice.kind == "safety"))]: db.delete(x)
             db.commit()
-        if not S().get(M.User, A): people(S)
+        if not fetch(S, M.User, A): people(S)
         arrival(S); raise_(S)      # before it was claimed
         with net(S) as n: act(S, what); n.out.clear(); tell(S); assert n.out == [] and kv(S, "sa_raise") is None, what
         change(S, status="active", due_at=M.now_ms() - 1000); raise_(S)      # before the second watcher
@@ -151,7 +150,7 @@ def the_answer_goes_to_those_who_were_alarmed(S):
         with S() as db:
             for x in [*db.scalars(select(M.SafeArrival)), *db.scalars(select(M.KV).where(M.KV.ns.like("sa_%"))), *db.scalars(select(M.Notice).where(M.Notice.kind == "safety"))]: db.delete(x)
             db.commit()
-        if not S().get(M.User, A): people(S)
+        if not fetch(S, M.User, A): people(S)
         arrival(S); raise_(S)
         with net(S, **{X: "none"}): tell(S)
         with net(S) as n:
@@ -247,20 +246,20 @@ def the_owners_letter_stays_true_until_somebody_was_told(S):
     people(S); arrival(S)
     with S() as db: [db.delete(db.get(M.PushToken, "t_" + i)) for i in (B, X)]; db.commit()
     with net(S, **{B: "none", X: "none", A: "stored"}): raise_(S); tell(S)
-    gen = kv(S, "sa_told")["gen"]; ask = lambda: SA.still_true(S(), A, SA.data_of("sa", "owner", gen))
+    gen = kv(S, "sa_told")["gen"]; ask = lambda: ask_db(S, lambda db: SA.still_true(db, A, SA.data_of("sa", "owner", gen)))
     assert ask()
     with S() as db: db.add(M.PushToken(token="new", user_id=B, platform="android", provider="expo")); db.commit()
     assert ask()      # a watcher has a phone now and still wasn't told
     change(S, status="arrived"); assert not ask()
 def what_a_later_try_may_say(S):
-    people(S); arrival(S, late=False); ask = lambda uid, role, gen=None, sid="sa": SA.still_true(S(), uid, SA.data_of(sid, role, gen))
+    people(S); arrival(S, late=False); ask = lambda uid, role, gen=None, sid="sa": ask_db(S, lambda db: SA.still_true(db, uid, SA.data_of(sid, role, gen)))
     assert ask(B, "replaced") and ask(B, "answer") and ask(B, "correction") and not ask(B, "answer", sid="gone")
     with S() as db: db.add(M.Edge(user_id=B, kind="block", target=A)); db.commit()
     assert not ask(B, "replaced") and not ask(B, "answer") and not ask(B, "correction") and ask(X, "replaced")
     change(S, status="arrived"); assert not ask(X, "replaced") and ask(X, "answer")
 def a_request_raises_nothing_and_says_whether_the_clock_runs(S):
     people(S); arrival(S); keep, R.need = R.need, lambda *a, **k: None
-    get = lambda who=A: (lambda db: R.safe_get(db.get(M.User, who), db))(S())
+    get = lambda who=A: ask_db(S, lambda db: R.safe_get(db.get(M.User, who), db))
     try:
         with net(S) as n:
             assert get()["mine"]["status"] == "active" and st(S) == "active" and n.out == [] and get()["mine"]["clockOk"] is False
@@ -374,18 +373,18 @@ def L_erasing_a_watcher_keeps_what_the_clock_wrote(S):
         _ = [k.value for k in db.scalars(select(M.KV).where(M.KV.ns.like("sa_%")))]; _ = db.get(M.SafeArrival, "sa").watchers; db.commit()
         with S() as o: SA._begin(o, "sa", gen, B); SA._finish(o, "sa", gen, B, "sent"); o.get(M.KV, ("sa_raise", "sa")); SA.claim(o)
         was = kv(S, "sa_raise"); SA.forget(db, X); db.commit()
-    assert was["lease"] > 0 and was["done"] == {B: "sent"} and kv(S, "sa_raise") == was and kv(S, "sa_told")["watchers"] == [B] and S().get(M.SafeArrival, "sa").watchers == [B]
+    assert was["lease"] > 0 and was["done"] == {B: "sent"} and kv(S, "sa_raise") == was and kv(S, "sa_told")["watchers"] == [B] and fetch(S, M.SafeArrival, "sa").watchers == [B]
     with S() as db: SA.forget(db, B); db.commit()
-    assert kv(S, "sa_raise")["done"] == {} and kv(S, "sa_told")["watchers"] == [] and kv(S, "sa_raise")["gen"] == gen and S().get(M.SafeArrival, "sa").watchers == []
+    assert kv(S, "sa_raise")["done"] == {} and kv(S, "sa_told")["watchers"] == [] and kv(S, "sa_raise")["gen"] == gen and fetch(S, M.SafeArrival, "sa").watchers == []
 def L_the_only_watcher_is_erased(S):
     people(S); arrival(S, "s1", watchers=(B,), late=False); arrival(S, "s2", A2, (B, X), late=False); arrival(S, "s3", X, (B,), status="arrived"); arrival(S, "s4", B, (X,), status="alerted")
     with S() as db: SA.change(db, "s4", lambda n: setattr(n, "raised", {"user": B, "gen": "g"})); db.commit()
     with net(S) as n:
         with S() as db: SA.forget(db, B); db.commit()
-        assert notices(S) == [A] and [(u, t, f) for u, t, f, _ in n.out] == [(A, SA.NOBODY, True)] and kv(S, "sa_raise", "s4") is None and S().get(M.SafeArrival, "s4").watchers == [X]
+        assert notices(S) == [A] and [(u, t, f) for u, t, f, _ in n.out] == [(A, SA.NOBODY, True)] and kv(S, "sa_raise", "s4") is None and fetch(S, M.SafeArrival, "s4").watchers == [X]
         with S() as db: SA.forget(db, B); SA.forget(db, "nobody"); db.commit()
         assert notices(S) == [A] and len(n.out) == 1
-    assert [S().get(M.SafeArrival, i).watchers for i in ("s1", "s2", "s3")] == [[], [X], []]
+    assert [fetch(S, M.SafeArrival, i).watchers for i in ("s1", "s2", "s3")] == [[], [X], []]
 def M_order_and_notes_nobody_can_read(S):
     people(S); now = M.now_ms()
     for i, at, lease in (("z_first", 10, now - 1), ("a_new", 20, 0), ("m_odd", 5, "x"), ("n_odd", 1, 0), ("o_odd", 2, 0), ("b_running", 3, now + 99999)):
@@ -611,7 +610,7 @@ def test_an_answer_and_the_erasure_of_a_watcher_make_no_circle(client, what):
     for _ in range(60):
         if notices(S) == [B, X]: break
         time.sleep(0.1)
-    assert err == [] and not a.is_alive() and not b.is_alive() and notices(S) == [B, X] and S().get(M.SafeArrival, "sa").watchers == [X]
+    assert err == [] and not a.is_alive() and not b.is_alive() and notices(S) == [B, X] and fetch(S, M.SafeArrival, "sa").watchers == [X]
 def test_the_owners_alarm_waits_for_nobody(client):
     import time
     from app.db import SessionLocal as S
