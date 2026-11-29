@@ -221,7 +221,8 @@ def boost_json(db: Session, b: SparkBoost) -> dict:
 def quote(budget: int = Query(ge=100, le=100_000_000), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = settings(db)
     return {"enabled": s["enabled"], "canBuy": not (u.profile or {}).get("teen"), "pricePerImpression": price(s), "estimatedImpressions": budget // price(s),
-            "maxMultiplier": s["maxMultiplier"], "minBudget": s["minBudget"], "maxDays": s["maxDays"], "label": "Boosted"}
+            "maxMultiplier": s["maxMultiplier"], "minBudget": s["minBudget"], "maxDays": s["maxDays"], "label": "Boosted",
+            "note": "Nothing is set aside: each impression is paid from the wallet when it is shown, and the boost pauses while the wallet is empty."}
 
 @router.post("/boosts")
 def buy(b: BoostIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

@@ -151,3 +151,35 @@ def test_only_the_money_step_can_be_unclear(monkeypatch, mod, cfg):
             for x in (httpx.ReadTimeout("t"), R(500), R(400), R(200, {"x": 1})):
                 with pytest.raises(ProviderRefused): go(step, x)
     resilience.reset()
+
+
+# ---------- the provider contradicts itself: its webhook while the call was out, and the call's own answer ----------
+def failed(c, pid): return hook(c, pid, "payout.failed", "failed")
+def test_the_answer_says_paid_and_the_webhook_had_said_failed(client, admin, riya, pid, monkeypatch):
+    fake(monkeypatch, lambda k: failed(client, pid) and {"ref": "pout_1", "status": "paid"}); assert send(client, admin, pid).status_code == 200
+    assert st(pid) == ("paid", "razorpayx", "paid") and book(pid) == (1, 0) and have(client, riya) == (90000, 10000) and audits("payout.alert", pid) == 1
+def test_on_its_way_after_failed_holds_the_creator(client, admin, riya, pid, monkeypatch):
+    fake(monkeypatch, lambda k: failed(client, pid) and {"ref": "pout_1", "status": "processing"}); assert send(client, admin, pid).status_code == 200
+    with SessionLocal() as db: h = db.get(L.PayoutHold, "usr_riya"); assert h and pid in h.reason and L.held(db, "usr_riya")
+    assert st(pid)[0] == "failed" and audits("payout.alert", pid) == 1 and have(client, riya)[0] == 0 and request_payout(client, riya).status_code in (403, 409)
+    hook(client, pid); assert st(pid)[0] == "paid" and book(pid) == (1, 0)      # the provider's last word
+def test_a_hold_that_is_there_stays_as_it_is(client, admin, pid, monkeypatch):
+    def f(k):
+        failed(client, pid)
+        with SessionLocal() as db: L.set_hold(db, "usr_riya", True, "a person's", "@a"); db.commit()
+        return {"ref": "pout_1", "status": "processing"}
+    fake(monkeypatch, f); send(client, admin, pid)
+    with SessionLocal() as db: h = db.get(L.PayoutHold, "usr_riya"); assert (h.reason, h.by) == ("a person's", "@a")
+def test_the_answer_says_failed_and_the_webhook_had_said_paid(client, admin, riya, pid, monkeypatch):
+    fake(monkeypatch, lambda k: hook(client, pid) and {"ref": "pout_1", "status": "failed"}); assert send(client, admin, pid).status_code == 200
+    assert st(pid)[0] == "paid" and book(pid) == (1, 0) and have(client, riya) == (90000, 10000) and audits("payout.alert", pid) == 1
+@pytest.mark.parametrize("was,then", [("paid", "failed"), ("failed", "failed")])
+def test_nobody_but_the_provider_turns_a_finished_one(client, admin, pid, was, then):
+    with SessionLocal() as db: p = db.get(M.Payout, pid); p.status = "processing"; db.commit()
+    with SessionLocal() as db: P.settle(db, pid, was, "r", "provider:razorpayx"); db.commit()
+    for by in ("provider:razorpayx", "sandbox", "@admin"):
+        with SessionLocal() as db: P.settle(db, pid, then, "r", by); db.commit()
+    assert st(pid)[0] == was
+    for by in ("sandbox", "@admin"):
+        with SessionLocal() as db: P.settle(db, pid, "paid", "r", by); db.commit()
+    assert st(pid)[0] == was

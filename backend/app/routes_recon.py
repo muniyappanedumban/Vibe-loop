@@ -94,11 +94,13 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
     audit(db, by, f"refund.{status}", f"{r.id} order {r.order_id} ref {r.provider_ref or '-'}")
     return o
 
+def _held_again(db: Session, rid: str) -> bool: return bool(db.scalar(select(M.Audit.id).where(M.Audit.action == "refund.held_again", M.Audit.detail.startswith(rid + " ")).limit(1)))
+
 @router.put("/admin/money/refunds/{rid}")
 def update_refund(rid: str, b: RefundUpdate, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     """Manual settlement (refund done in the provider dashboard). Provider-sent refunds settle via webhook or sync."""
     r0 = db.get(R.Refund, rid, populate_existing=True)
-    if r0 and b.status == "failed" and r0.status == "processing" and not r0.provider_ref:   # sent, answer lost: "failed" frees the amount for another refund
+    if r0 and b.status == "failed" and r0.status == "processing" and (not r0.provider_ref or _held_again(db, rid)):   # sent, answer lost: "failed" frees the amount for another refund
         _clearly_failed(db, rid)
         from . import makerchecker as MC   # owner decision 47; the second person's click asks the gateway again
         if (g := MC.gate(db, a, "refund", "refund.fail_unclear", {"rid": rid}, r0.amount, f"mark unclear refund {rid} failed ({r0.amount} on {r0.order_id})", always=True)): return g
@@ -172,12 +174,22 @@ def send_refund(rid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db
     r, o = locked_refund(db, rid)
     if r.status != "processing":   # its webhook was faster. It stays, unless it said "failed" and the answer says the money went: two words of the gateway against each other, then the money counts
         if r.status == "failed" and res["status"] == "processed": finalize(db, r, "processed", res.get("ref"), f"provider:{o.provider}")
+        elif r.status == "failed" and res["status"] == "processing": _unsettle(db, r, o, res.get("ref"), f"provider:{o.provider}")
         db.commit(); return {**refund_json(r), "orderStatus": o.status}
     r.provider_ref = (res.get("ref") or r.id)[:80]
     audit(db, a.handle, "refund.sent", f"{r.id} via {o.provider} ref {r.provider_ref}")
     if res["status"] != "processing": finalize(db, r, res["status"], res.get("ref"), f"provider:{o.provider}")
     db.commit()
     return {**refund_json(r), "orderStatus": o.status}
+
+def _unsettle(db: Session, r: R.Refund, o: M.Order | None, ref: str | None, by: str):
+    """Its webhook said "failed", the gateway's own answer says it is on its way. Which is newer nobody can know, so the amount is held again (no second refund) and the poll looks it up
+    until the gateway says one of the two; a person may call it failed only with the second one, as any unclear refund. The caller holds both rows."""
+    from .pay_orders import alert
+    r.status, r.processed_by, r.processed_at = "processing", None, None
+    if ref: r.provider_ref = str(ref)[:80]
+    if o: alert(db, o, f"refund {r.id}: the gateway said failed and then that it is on its way; it is held again and looked up")
+    audit(db, by, "refund.held_again", f"{r.id} ref {r.provider_ref or '-'}"); db.flush()
 
 def on_refund_event(db: Session, provider: str, ev: dict) -> R.Refund | None:
     """Verified provider refund webhook → settle our refund (idempotent)."""
@@ -209,10 +221,14 @@ def sync_processing(db: Session) -> dict:
                 x = _look_up(db, r); st = x["status"] if x else "processing"; ref = x["ref"] if x else None
         except ProviderError: db.rollback(); done["errors"] += 1; continue
         except Exception: log.exception("refund %s could not be checked", rid); db.rollback(); done["errors"] += 1; continue
+        seen = st == "processing" and bool(ref)   # the gateway itself says "on its way" (None found says nothing)
         if st != "processing": finalize(db, r, st, ref, f"sync:{prov}"); done["settled"] += 1
         elif ref and not r.provider_ref:
             r, _ = locked_refund(db, rid)
             if r.status == "processing" and not r.provider_ref: r.provider_ref = str(ref)[:80]
+        if seen:
+            r, o = locked_refund(db, rid)
+            if r.status == "failed": _unsettle(db, r, o, ref, f"sync:{prov}")
         db.commit()
     return done
 

@@ -157,8 +157,9 @@ def settle(db: Session, payout_id: str, status: str, ref: str | None, by: str, r
     if p.status == "approved" and t and t.status == "refused" and status == "failed": return p
     late = p.status in ("paid", "failed")
     if late:
-        if not hook or (status == "paid" and db.scalar(select(J.JournalEntry.id).where(J.JournalEntry.idem == f"payout_return:{p.id}"))):
-            if hook: _alert(db, p, f"{by} now reports {status} for a payout that was {p.status} and has already come back once; nothing was booked")
+        told = hook or (by.startswith("provider:") and (p.status, status) == ("failed", "paid"))   # the answer of the call itself: the money left after all
+        if not told or (status == "paid" and db.scalar(select(J.JournalEntry.id).where(J.JournalEntry.idem == f"payout_return:{p.id}"))):
+            if told: _alert(db, p, f"{by} now reports {status} for a payout that was {p.status} and has already come back once; nothing was booked")
             return p
         _alert(db, p, f"{by} reports {status}, but it was already {p.status}; the books now say {status}")
     if status == "paid":
@@ -265,7 +266,12 @@ def send_payout(pid: str, b: SendIn, a: M.User = Depends(FIN), db: Session = Dep
     p = locked(db, pid); t = db.get(PayoutTransfer, pid, populate_existing=True)
     if res.get("ref") and not t.ref: t.ref = str(res["ref"])[:80]
     audit(db, by, "payout.send", f"{pid} via {b.provider} ref {res.get('ref')}"); db.flush()
-    if res["status"] != "processing" and p.status == "processing": settle(db, pid, res["status"], res.get("ref"), f"provider:{b.provider}")
+    if (res["status"] != "processing" and p.status == "processing") or (p.status, res["status"]) == ("failed", "paid"): settle(db, pid, res["status"], res.get("ref"), f"provider:{b.provider}")
+    elif (p.status, res["status"]) == ("failed", "processing"):   # its webhook gave the money back to the creator, the answer says it is on its way: nothing more is paid out to them until a person has looked
+        from .ledger import held, set_hold
+        _alert(db, p, f"{b.provider} said failed and then that it is on its way; the creator's payouts are on hold until it is checked")
+        if not held(db, p.creator_id): set_hold(db, p.creator_id, True, f"payout {pid}: the provider said failed and on its way", "payments")
+    elif (p.status, res["status"]) == ("paid", "failed"): _alert(db, p, f"{b.provider}'s webhook said paid, its answer failed; the books say paid")
     db.commit()
     return {"id": pid, "status": p.status, "provider": b.provider, "ref": res.get("ref")}
 
