@@ -89,8 +89,8 @@ def test_only_harmless_query_settings():
     for q in ("sslrootcert=/x", "target_session_attrs=any", "load_balance_hosts=random", "krbsrvname=x", "unknown=1"): assert problem(f"{GOOD}?{q}", {}), q
 
 def test_redis_must_be_local_too():
-    for u in (None, "", "redis://localhost:6379/0", "redis://:pw@127.0.0.1:6380", "redis://[::1]:6379", "redis://127.1.2.3:6379/15"): assert redis_problem(u) is None, u
-    for u in ("redis://cache.example:6379", "rediss://10.0.0.5/0", "redis://127.0.0.1:6379@remote.example", "unix:///tmp/redis.sock", "redis://127.0.0.1.example:6379", "redis://localhost", "redis://127.0.0.256:6379", "redis://127.0.0.1:99999", "redis://127.0.0.1:6379/0?host=x", "redis://u@h@127.0.0.1:6379"): assert redis_problem(u), u
+    for u in (None, "", "redis://localhost:6379/0", "redis://:pw@127.0.0.1:6380", "redis://[::1]:6379", "redis://localhost:6379/15"): assert redis_problem(u) is None, u
+    for u in ("redis://cache.example:6379", "rediss://10.0.0.5/0", "redis://127.0.0.1:6379@remote.example", "unix:///tmp/redis.sock", "redis://127.0.0.1.example:6379", "redis://localhost", "redis://127.0.0.256:6379", "redis://127.0.0.077:6379", "redis://127.0.0.010:6379", "redis://127.00.0.1:6379", "redis://127.1.2.3:6379", "redis://127.0.0.1:99999", "redis://127.0.0.1:6379/0?host=x", "redis://u@h@127.0.0.1:6379"): assert redis_problem(u), u
     m = check({"DATABASE_URL": GOOD, "REDIS_URL": "redis://:s3cretpw@cache.example:6379"}); assert m and "s3cretpw" not in m
 
 def test_more_shapes_with_an_at_sign_or_encoding():

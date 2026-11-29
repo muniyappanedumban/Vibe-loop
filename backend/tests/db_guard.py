@@ -23,8 +23,8 @@ def problem(url, env) -> str | None: return allowed(url, env)[1]
 def redis_problem(url) -> str | None:
     """Tests write and clear Redis keys, so it must be on this machine too."""
     if not isinstance(url, str) or not url.strip(): return None
-    m = re.fullmatch(r"redis://(?:[A-Za-z0-9._~%!$&'()*+;=-]*(?::[A-Za-z0-9._~%!$&'()*+;=-]*)?@)?(?P<h>localhost|127\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}|\[::1\]):(?P<p>[1-9][0-9]{0,4})(?:/[0-9]{1,2})?", url, re.ASCII)
-    ok = m and int(m["p"]) <= 65535 and (m["h"] in ("localhost", "[::1]") or all(int(x) <= 255 for x in m["h"].split(".")))
+    m = re.fullmatch(r"redis://(?:[A-Za-z0-9._~%!$&'()*+;=-]*(?::[A-Za-z0-9._~%!$&'()*+;=-]*)?@)?(?:localhost|127\.0\.0\.1|\[::1\]):(?P<p>[1-9][0-9]{0,4})(?:/[0-9]{1,2})?", url, re.ASCII)
+    ok = m and int(m["p"]) <= 65535
     return None if ok else "REDIS_URL must be redis://127.0.0.1:PORT/N: tests never use another server's Redis"
 
 def check(env) -> tuple[dict, str | None]:
