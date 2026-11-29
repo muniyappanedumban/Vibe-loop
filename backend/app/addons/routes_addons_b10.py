@@ -18,6 +18,7 @@ from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey, U
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db
+from ..private_account import is_private
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
@@ -127,7 +128,7 @@ def profile_owner(db: Session, uid: str, me: M.User) -> M.User:
     """The profile `uid` as `me` may see it: 404 when missing / suspended / blocked, 403 when private and not followed."""
     t = db.get(M.User, me.id if uid == "me" else uid)
     if not t or t.suspended or (t.id != me.id and blocked_between(db, me.id, t.id)): raise HTTPException(404, "Profile not found")
-    if t.id != me.id and (t.profile or {}).get("social_private") and not db.get(M.Edge, (me.id, "follow", t.id)):
+    if t.id != me.id and is_private(t) and not db.get(M.Edge, (me.id, "follow", t.id)):
         raise HTTPException(403, "This profile is private")
     return t
 
@@ -136,7 +137,7 @@ def can_view(db: Session, owner_id: str, me: M.User, blocked: set[str], follows:
     if owner_id in blocked: return False
     t = db.get(M.User, owner_id)
     if not t or t.suspended: return False
-    return not (t.profile or {}).get("social_private") or owner_id in follows
+    return not is_private(t) or owner_id in follows
 
 def norm(s: str) -> str: return " ".join(s.lower().split())
 
