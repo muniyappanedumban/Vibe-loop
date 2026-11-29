@@ -257,6 +257,7 @@ def test_a_list_keeps_what_is_known_and_nothing_comes_back(caplog):
     FR._told.clear(); caplog.set_level(logging.ERROR, "vibeloop.features")
     c = lambda v: UA.get({"defaults": {"hush": {"callTypes": v}}}, "defaults.hush.callTypes")
     assert c(["audio", "gone"]) == ["audio"] and c(["gone"]) == [] and c([]) == [] and c(["audio", "video"]) == ["audio", "video"] and c([["audio"], 5, None]) == []
+    assert [r for r in caplog.records if "callTypes" in r.getMessage()]; FR._told.clear(); caplog.clear()
     assert all(c(v) == [] for v in ("audio", None, 5, {}))
     assert any("callTypes" in r.getMessage() for r in caplog.records)
     for p, s in UA.BY_PATH.items():
