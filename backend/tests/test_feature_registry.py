@@ -232,9 +232,17 @@ def test_money_privacy_and_safety_keys_refuse_client_limits(client, admin):
         r = client.put("/admin/features/modes/sealed", headers=admin, json={"mode": "on", "reason": "limit test", **body}); assert r.status_code == 422, r.text
     with SessionLocal() as db: assert FR.modes(db) == before
 
-def test_second_names_of_guarded_keys_refuse_limits_too(client, admin):
-    for k in ("glow.follow", "glow.local", "hush.vault"):
-        r = client.put(f"/admin/features/modes/{k}", headers=admin, json={"mode": "on", "platforms": ["ios"], "reason": "limit test"}); assert r.status_code == 422, (k, r.text)
+def test_second_names_of_guarded_keys_cant_carry_a_limit(client, admin):
+    """An alias is no switch of its own: the modes API doesn't know it (404), and the real name refuses the limit (422). Nothing is stored either way."""
+    from app import feature_registry as FR
+    from app.db import SessionLocal
+    with SessionLocal() as db: before = dict(FR.modes(db))
+    for alias in ("glow.follow", "glow.local", "hush.vault"):
+        assert FR.ALIASES[alias] in FR.NO_CLIENT_LIMIT
+        for body in ({"platforms": ["ios"]}, {"minAppVersion": "2.0.0"}):
+            for k, want in ((alias, 404), (FR.ALIASES[alias], 422)):
+                r = client.put(f"/admin/features/modes/{k}", headers=admin, json={"mode": "on", "reason": "limit test", **body}); assert r.status_code == want, (k, r.text)
+    with SessionLocal() as db: assert FR.modes(db) == before
 
 def test_the_three_unregistered_gates_can_be_held():
     from app import config_resolver as R, feature_registry as FR
