@@ -333,11 +333,12 @@ def fire_due(db: Session, conv_ids: list[str] | None = None) -> int:
     """Countdowns that reached zero: push every member once. Called on read and from the batch loop."""
     q = select(B15Countdown).where(B15Countdown.fired == False, B15Countdown.target_at <= now_ms())  # noqa: E712
     if conv_ids is not None: q = q.where(B15Countdown.conv_id.in_(conv_ids or ["-"]))
+    from ..v2common import blocked_pair
     rows = db.scalars(q.limit(500)).all()
     for d in rows:
         d.fired = True
         c = db.get(M.Conv, d.conv_id)
-        if c and on(db, None, F_CD):
+        if c and on(db, None, F_CD) and not blocked_pair(db, c):
             for m in c.members: push(m, f"⏳ {d.title} — it's time!", "The countdown just hit zero", "CountdownTogether", {"convId": c.id})
     if rows: db.commit()
     return len(rows)

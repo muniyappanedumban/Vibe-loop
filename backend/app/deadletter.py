@@ -36,9 +36,9 @@ def dead_letter(db: Session, source: str, ref: str, payload: dict, error: str):
     db.add(DeadLetter(source=source, ref=ref[:80], payload=payload, error=error[:500], next_at=now_ms() + BACKOFF_MIN[0] * 60_000))
 
 def _retry_push(p: dict) -> bool:
-    """Re-send through the normal path (all user switches and quiet hours are re-checked). True when Expo accepted it."""
+    """Re-send through the normal path (all user switches and quiet hours are re-checked, unless it went out forced the first time). True when Expo accepted it."""
     from . import push
-    return push.send_now(p["uid"], p["kind"], p["title"], p["body"], p.get("data") or {}, module=p.get("module"))
+    return push.send_now(p["uid"], p["kind"], p["title"], p["body"], p.get("data") or {}, module=p.get("module"), force=p.get("force") is True)   # rows stored before have no "force": not forced, as they were
 
 HANDLERS: dict[str, Callable[[dict], bool]] = {"push": _retry_push}
 

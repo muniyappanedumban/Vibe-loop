@@ -322,7 +322,8 @@ def close_poll(db: Session, p: B14Poll) -> None:
     p.closed = True; p.result = {"counts": counts, "total": total, "winners": winners, "line": line, "closedAt": now_ms()}
     c = db.get(M.Conv, p.conv_id); author = db.get(M.User, p.created_by)
     msg = None
-    if c and author and author.id in c.members:
+    from ..v2common import blocked_between, blocked_pair
+    if c and author and author.id in c.members and not blocked_pair(db, c):   # in a chat of two who blocked each other it only closes
         from ..routes_chat import add_message
         msg = add_message(db, c, author, "text", f"Poll closed · {p.question} → {line}", ref={"type": "b14.poll", "id": p.id})
         p.summary_msg_id = msg.id
@@ -332,7 +333,7 @@ def close_poll(db: Session, p: B14Poll) -> None:
             from ..routes_chat import publish_msg
             publish_msg(db, c, msg)
         except Exception: pass
-        for m in others(c, p.created_by): push(m, "Poll closed", f"{p.question} → {line}", "HushDeadlinePolls", {"convId": c.id})
+        for m in [x for x in others(c, p.created_by) if not blocked_between(db, x, p.created_by)]: push(m, "Poll closed", f"{p.question} → {line}", "HushDeadlinePolls", {"convId": c.id})
 
 def sweep_polls(db: Session, conv_id: str | None = None) -> int:
     q = select(B14Poll).where(B14Poll.closed == False, B14Poll.closes_at <= now_ms())  # noqa: E712

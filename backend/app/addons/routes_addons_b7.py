@@ -233,7 +233,7 @@ def santa_delete(sid: str, u: M.User = Depends(current_user), db: Session = Depe
 # =====================================================================
 LL = ("addons.hush.lendLog", "Lend Log")
 def lend_json(db: Session, x: B7Lend, me: str) -> dict:
-    return {"id": x.id, "item": x.item, "dueAt": x.due_at, "returned": x.returned, "returnedAt": x.returned_at, "at": x.at,
+    return {"id": x.id, "item": x.item, "dueAt": x.due_at, "returned": x.returned, "returnedAt": x.returned_at if x.returned else None, "at": x.at,
             "overdue": bool(x.due_at and not x.returned and x.due_at < now_ms()), "lender": who(db, x.lender_id), "borrower": who(db, x.borrower_id),
             "iLent": x.lender_id == me, "remindedAt": x.reminded_at}
 
@@ -265,8 +265,12 @@ def _lend_mine(db: Session, lid: str, u: M.User, takes_away: bool = False) -> B7
 def lend_returned(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, *LL); x = _lend_mine(db, lid, u, takes_away=True)
     if u.id != x.lender_id: raise HTTPException(403, "Only the lender can confirm it came back")
-    x.returned = not x.returned; x.returned_at = now_ms() if x.returned else None; db.commit()
-    if x.returned: push_always(x.borrower_id, "Marked returned", f"{x.item} was marked as returned", "LendLog", {"convId": x.conv_id})
+    x = db.get(B7Lend, lid, with_for_update=True, populate_existing=True)
+    if not x: raise HTTPException(404, "Entry not found")
+    x.returned = not x.returned; first = x.returned and not x.returned_at   # returned_at stays when it is taken back: so it is told once, not at every turn
+    if first: x.returned_at = now_ms()
+    db.commit()
+    if first: push_always(x.borrower_id, "Marked returned", f"{x.item} was marked as returned", "LendLog", {"convId": x.conv_id})
     return lend_json(db, x, u.id)
 
 @router.post("/addons/b7/lends/{lid}/remind")

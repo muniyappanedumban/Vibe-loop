@@ -321,10 +321,12 @@ def tab_settle(tid: str, uid: str | None = None, u: M.User = Depends(current_use
     target = uid or u.id
     if target not in (t.split or {}): raise HTTPException(400, "Not part of this split")
     if target != u.id and u.id != t.paid_by: raise HTTPException(403, "Only the payer can settle someone else's share")
-    st = list(t.settled or [])
-    if target not in st: st.append(target)
+    t = db.get(M.Tab, tid, with_for_update=True, populate_existing=True)   # two taps at once are one settlement, told once
+    if not t: raise HTTPException(404, "Tab not found")
+    st = list(t.settled or []); first = target not in st
+    if first: st.append(target)
     t.settled = st; db.commit()
-    if u.id != t.paid_by: push_always(t.paid_by, "Tab settled", f"A share of {t.title} was settled", "HushTab", {"convId": t.conv_id})
+    if first and u.id != t.paid_by: push_always(t.paid_by, "Tab settled", f"A share of {t.title} was settled", "HushTab", {"convId": t.conv_id})
     return tab_json(db, t)
 
 @router.delete("/addons/tabs/{tid}")
@@ -384,10 +386,15 @@ def safe_start(b: SafeIn, u: M.User = Depends(current_user), db: Session = Depen
     need(db, u, "addons.hush.safeArrival", "Safe Arrival")
     if b.minutes > on(db, u, "addons.hush.safeArrivalMaxHours") * 60: raise HTTPException(400, "That timer is longer than allowed")
     if any(not are_friends(db, u.id, w) for w in b.watchers): raise HTTPException(400, "Watchers must be in your Squad (friends)")
-    for old in db.scalars(select(M.SafeArrival).where(M.SafeArrival.user_id == u.id, M.SafeArrival.status == "active")): old.status = "cancelled"; old.closed_at = M.now_ms()
+    db.scalar(select(M.User.id).where(M.User.id == u.id).with_for_update(key_share=True))   # two starts at once: one after the other, and one stays
+    before = set()
+    for old in db.scalars(select(M.SafeArrival).where(M.SafeArrival.user_id == u.id, M.SafeArrival.status.in_(("active", "alerted"))).with_for_update().execution_options(populate_existing=True)):
+        before |= set(_watchers(db, old)); old.status = "cancelled"; old.closed_at = M.now_ms()   # not "arrived": nobody said so
     s = M.SafeArrival(user_id=u.id, note=b.note.strip(), watchers=list(dict.fromkeys(b.watchers)), due_at=M.now_ms() + b.minutes * 60_000)
     db.add(s); db.commit()
-    for w in s.watchers: push(w, f"{u.name} started Safe Arrival", f"Expected by {datetime.fromtimestamp(s.due_at / 1000, timezone.utc).strftime('%H:%M UTC')}. You'll hear if they don't check in.", "SafeArrival")
+    when = datetime.fromtimestamp(s.due_at / 1000, timezone.utc).strftime('%H:%M UTC')
+    for w in s.watchers: push(w, f"{u.name} started {'a new ' if w in before else ''}Safe Arrival", f"Expected by {when}. You'll hear if they don't check in.", "SafeArrival")
+    for w in sorted(before - set(s.watchers)): push(w, f"{u.name} started a new Safe Arrival", "It replaces the one you were watching. Someone else watches the new one.", "SafeArrival")
     return sa_mine(db, s)
 
 @router.get("/addons/safe-arrival")

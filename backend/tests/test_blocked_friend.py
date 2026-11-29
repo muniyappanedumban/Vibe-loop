@@ -334,6 +334,136 @@ def a_birthday(S):
     try: both_ways(S, lambda: B in go(), lambda: X in go())
     finally: D.on = keep
 
+def a_poll_and_a_countdown_of_two(S):
+    from app.addons import routes_addons_b14 as P, routes_addons_b15 as W
+    from app import routes_chat as C
+    people(S); keep, W.on = W.on, lambda *a: True; keep2, C.publish_msg = C.publish_msg, lambda *a, **k: None
+    for i, (cid, group, who) in enumerate((("two", False, [A, B]), ("three", True, [A, B, X]))):
+        add(S, M.Conv(id=cid, title="t", group=group, members=who, created_by=A, state={}))
+    n = [0]
+    def poll(cid):
+        n[0] += 1; i = f"po{n[0]}"; add(S, P.B14Poll(id=i, conv_id=cid, created_by=A, question="q", options=["a", "b"], votes={A: 0}, closes_at=1))
+        with S() as db:
+            with told(S): P.close_poll(db, db.get(P.B14Poll, i))
+        with S() as db: p = db.get(P.B14Poll, i); assert p.closed and p.result; return p.summary_msg_id is not None      # it closes either way
+    def ring(cid):
+        n[0] += 1; i = f"cd{n[0]}"; add(S, W.B15Countdown(id=i, conv_id=cid, created_by=A, title="t", target_at=1, fired=False))
+        with told(S) as out:
+            with S() as db: W.fire_due(db, [cid])
+        with S() as db: assert db.get(W.B15Countdown, i).fired
+        return {u for u, _, _ in out} >= {A, B}
+    try:
+        for f in (poll, ring): both_ways(S, lambda: f("two"), lambda: f("three"))
+    finally: W.on, C.publish_msg = keep, keep2
+def ending_a_poll_by_hand_across_a_block(S):
+    from app.addons import routes_addons_b14 as P
+    from app import routes_chat as C
+    people(S); keep, C.publish_msg = C.publish_msg, lambda *a, **k: None
+    for cid, group, who in (("two", False, [A, B]), ("three", True, [A, B, X])): add(S, M.Conv(id=cid, title="t", group=group, members=who, created_by=A, state={}))
+    n = [0]
+    def close(cid):
+        n[0] += 1; i = f"ph{n[0]}"; add(S, P.B14Poll(id=i, conv_id=cid, created_by=A, question="q", options=["a", "b"], votes={A: 0}, closes_at=M.now_ms() + 9_000_000))
+        with told(S) as out: assert yes(S, A, lambda u, db: as_viewer(A, lambda: P.dpoll_close(i, u, db)), P)
+        with S() as db: p = db.get(P.B14Poll, i); assert p.closed and p.result["total"] == 1; m = p.summary_msg_id is not None
+        return m, {u for u, _, _ in out}
+    try: both_ways(S, lambda: close("two") == (True, {B})); both_ways(S, lambda: close("three") == (True, {B, X}), lambda: close("three") == (True, {X}))
+    finally: C.publish_msg = keep
+def told_once_however_often_it_is_turned_over(S):
+    from app import routes_addons as R
+    from app.addons import routes_addons_b6 as b6, routes_addons_b7 as b7, routes_addons_b13 as b13
+    people(S); now = M.now_ms(); add(S, M.Conv(id="two", title="", group=False, members=[A, B], created_by=A, state={}), M.Conv(id="three", title="t", group=True, members=[A, B, X], created_by=A, state={}), M.Edge(user_id=A, kind="block", target=B))
+    add(S, M.Tab(id="tb", conv_id="two", paid_by=A, title="t", amount=100, currency="INR", split={A: 50, B: 50}, settled=[]), b7.B7Lend(id="ln", conv_id="two", lender_id=B, borrower_id=A, item="book"),
+        b6.B6Gift(id="gf", conv_id="three", organiser_id=B, for_name="n", target=10, pledges={A: 5, B: 5}), b6.B6Ride(id="rd", conv_id="three", driver_id=B, dest="d", leaves_at=now + 9_000_000, seats=3, riders=[A]),
+        b13.B13Need(id="nd", user_id=B, cause="c", title="t", place="p", starts_at=now + 9_000_000, slots=3), b13.B13Signup(id="su", need_id="nd", user_id=A))
+    with told(S) as out:
+        def times(who, f, mod, n=4):
+            out.clear(); seen = []
+            for _ in range(n): assert yes(S, who, lambda u, db: as_viewer(who, lambda: f(u, db)), mod); seen.append(len(out))
+            return seen
+        assert times(B, lambda u, db: R.tab_settle("tb", None, u, db), R) == [1, 1, 1, 1]
+        assert times(B, lambda u, db: b7.lend_returned("ln", u, db), b7) == [1, 1, 1, 1]
+        with S() as db: x = db.get(b7.B7Lend, "ln"); assert x.returned is False and b7.lend_json(db, x, B)["returnedAt"] is None
+        assert times(B, lambda u, db: b6.gift_purchased("gf", u, db), b6) == [1, 1, 1, 1]
+        assert times(B, lambda u, db: b6.ride_act("rd", b6.RideAct(action="close"), u, db), b6) == [1, 1, 1, 1]
+        flip = [False]
+        def decide(u, db): flip[0] = not flip[0]; return b13.signup_decide("su", b13.DecideIn(confirm=flip[0]), u, db)
+        assert times(B, decide, b13, 6) == [1, 2, 2, 2, 2, 2]      # confirmed once, declined once
+        with S() as db: assert db.get(b13.B13Signup, "su").status == "declined"
+def a_forced_push_stays_forced_when_it_is_tried_again(S):
+    from app import deadletter as D, push
+    import httpx
+    people(S); keep = (push.SessionLocal, push.httpx, push.in_quiet_hours, push.SYNC if hasattr(push, "SYNC") else None); asked = []; up = [False]
+    class Net:
+        HTTPError = httpx.HTTPError
+        @staticmethod
+        def post(url, json=None, **k):
+            if not up[0]: raise httpx.ConnectError("down")
+            asked.append([m["title"] for m in json])
+            class R: status_code = 200; json = staticmethod(lambda: {"data": [{"status": "ok"} for _ in range(len(asked[-1]))]})
+            return R
+    from app import db as DB
+    push.SessionLocal = S; push.httpx = Net; push.in_quiet_hours = lambda st: True; keep_db, DB.SessionLocal = DB.SessionLocal, S
+    keep_feature = None
+    try:
+        push._send(B, "addon", "Alert", "b", {}, True); push._send(B, "addon", "Later", "b", {}, False)      # quiet hours: the second isn't even tried
+        with S() as db:
+            rows = list(db.scalars(select(D.DeadLetter))); assert [(d.payload["title"], d.payload["force"]) for d in rows] == [("Alert", True)]
+            db.add(D.DeadLetter(source="push", ref="r", payload={"uid": B, "kind": "addon", "title": "Waits", "body": "b", "data": {}, "module": None, "force": False}, next_at=0)); db.add(D.DeadLetter(source="push", ref="r", payload={"uid": B, "kind": "addon", "title": "Old row", "body": "b", "data": {}, "module": None}, next_at=0))
+            for odd in ("yes", 1, None): db.add(D.DeadLetter(source="push", ref="r", payload={"uid": B, "kind": "addon", "title": "Odd", "body": "b", "data": {}, "module": None, "force": odd}, next_at=0))
+            for d in rows: d.next_at = 0
+            db.commit()
+        up[0] = True
+        with S() as db: D.run_once(db)
+        assert asked == [["Alert"]], asked
+    finally: push.SessionLocal, push.httpx, push.in_quiet_hours = keep[:3]; DB.SessionLocal = keep_db
+def a_new_safe_arrival_closes_the_old_one(S):
+    R = mods()[0]; people(S); keep, R.on = R.on, lambda *a: 24
+    go = lambda w: run(S, A, lambda u, db: as_viewer(A, lambda: R.safe_start(R.SafeIn(minutes=30, watchers=w), u, db)), R)
+    def rows():
+        with S() as db: return sorted(s.status for s in db.scalars(select(M.SafeArrival).where(M.SafeArrival.user_id == A)))
+    try:
+        for st in ("active", "alerted"):
+            with told(S) as out:
+                with S() as db:
+                    for s in db.scalars(select(M.SafeArrival)): db.delete(s)
+                    db.commit()
+                add(S, M.SafeArrival(id="old", user_id=A, note="n", watchers=[B, X], due_at=1 if st == "alerted" else M.now_ms() + 9_000_000, status=st)); assert go([X]); n = [(u, t.replace(A, "A")) for u, t, _ in out]
+                assert sorted(n) == sorted([(X, "A started a new Safe Arrival"), (B, "A started a new Safe Arrival")]), n      # once each, also who watches both; nobody is told "safe"
+                assert rows() == ["active", "cancelled"]
+                with S() as db: o = db.get(M.SafeArrival, "old"); assert o.status == "cancelled" and o.closed_at
+                out.clear(); add(S, M.Edge(user_id=B, kind="block", target=A)); assert go([X]) and [u for u, _, _ in out] == [X]
+                with S() as db: db.get(M.SafeArrival, "old").status = st; db.commit()
+                out.clear(); assert go([X]) and [u for u, _, _ in out] == [X]      # the one who blocked isn't told, though a watcher of the old one
+                with S() as db: db.delete(db.get(M.Edge, (B, "block", A))); db.commit()
+        with S() as db:
+            for s in db.scalars(select(M.SafeArrival)): db.delete(s)
+            db.commit()
+        with told(S) as out: assert go([B]); assert [(u, t.replace(A, "A")) for u, t, _ in out] == [(B, "A started Safe Arrival")]
+        add(S, M.SafeArrival(id="done", user_id=A, note="n", watchers=[X], due_at=1, status="arrived"), M.SafeArrival(id="other", user_id=X, note="n", watchers=[A], due_at=1, status="alerted"))
+        with told(S) as out: assert go([B]); assert {u for u, _, _ in out} == {B}
+        with S() as db: assert db.get(M.SafeArrival, "done").status == "arrived" and db.get(M.SafeArrival, "other").status == "alerted"
+    finally: R.on = keep
+
+@pytest.mark.parametrize("what", ["start", "settle", "returned", "gift"])
+def test_two_connections_at_once(client, what):
+    import threading
+    from app.db import SessionLocal as S
+    from app import routes_addons as R
+    from app.addons import routes_addons_b6 as b6, routes_addons_b7 as b7
+    people(S); add(S, M.Conv(id="two", title="", group=False, members=[A, B], created_by=A, state={}), M.Conv(id="three", title="t", group=True, members=[A, B, X], created_by=A, state={}))
+    add(S, M.Tab(id="tb", conv_id="two", paid_by=A, title="t", amount=100, currency="INR", split={A: 50, B: 50}, settled=[]), b7.B7Lend(id="ln", conv_id="two", lender_id=B, borrower_id=A, item="book"), b6.B6Gift(id="gf", conv_id="three", organiser_id=B, for_name="n", target=10, pledges={A: 5, B: 5}))
+    keep, R.on = R.on, lambda *a: 24
+    f, mod, who = {"start": (lambda u, db: R.safe_start(R.SafeIn(minutes=30, watchers=[B]), u, db), R, A), "settle": (lambda u, db: R.tab_settle("tb", None, u, db), R, B), "returned": (lambda u, db: b7.lend_returned("ln", u, db), b7, B), "gift": (lambda u, db: b6.gift_purchased("gf", u, db), b6, B)}[what]
+    need, mod.need = mod.need, lambda *a, **k: None; gate = threading.Barrier(2)
+    def go():
+        with S() as db: u = db.get(M.User, who); gate.wait(); f(u, db)
+    try:
+        with told(S) as out: ts = [threading.Thread(target=go) for _ in range(2)]; [t.start() for t in ts]; [t.join(30) for t in ts]; n = len(out)
+    finally: R.on, mod.need = keep, need
+    if what != "start": assert n == 1, n
+    else:
+        with S() as db: assert sorted(s.status for s in db.scalars(select(M.SafeArrival))) == ["active", "cancelled"]
+
 def test_the_method_of_the_request_is_known(client):
     """The middleware says it: a pact in a chat of two who are blocked is refused, reading it isn't."""
     from app.db import SessionLocal as S
@@ -343,7 +473,7 @@ def test_the_method_of_the_request_is_known(client):
     add(S, M.Edge(user_id=B, kind="block", target=A)); r = client.post("/addons/convs/two/pacts", headers=h, json={"title": "t", "items": []})
     assert before == 200 and r.status_code == 403 and "blocked" in r.json()["detail"] and client.get("/addons/convs/two/pacts", headers=h).status_code == 200
 
-CASES = [the_one_left_has_no_phone, alerts_counts_who_can_be_told, a_block_stands_when_the_look_at_safe_arrival_fails, what_costs_safety_time_or_money_is_told_across_a_block, no_text_told_across_a_block_names_the_one_who_acts, settling_across_a_block, the_owner_of_a_safe_arrival_knows_that_nobody_will_be_alerted, it_is_not_set_up_with_blocked_watchers, the_clock_tells_whoever_it_concerns, an_add_on_push_of_the_one_who_acts, wake_ups, kudos,
+CASES = [a_poll_and_a_countdown_of_two, ending_a_poll_by_hand_across_a_block, told_once_however_often_it_is_turned_over, a_forced_push_stays_forced_when_it_is_tried_again, a_new_safe_arrival_closes_the_old_one, the_one_left_has_no_phone, alerts_counts_who_can_be_told, a_block_stands_when_the_look_at_safe_arrival_fails, what_costs_safety_time_or_money_is_told_across_a_block, no_text_told_across_a_block_names_the_one_who_acts, settling_across_a_block, the_owner_of_a_safe_arrival_knows_that_nobody_will_be_alerted, it_is_not_set_up_with_blocked_watchers, the_clock_tells_whoever_it_concerns, an_add_on_push_of_the_one_who_acts, wake_ups, kudos,
          nothing_new_in_a_chat_of_two, a_birthday, capsules, wishes_and_goals, books, what_followed_people_offer, habits, the_medical_card, a_reminder_written_before, safe_arrival, silent_check, lists_of_friends, requests_between,
          a_request_can_be_declined_across_a_block, the_face_for_close_friends, a_mood_for_chosen_people]
 
