@@ -13,7 +13,7 @@ the family-key scheme on their next refresh.
 Lifetime: REFRESH_DAYS sliding (each rotation extends it); signing out, "sign out everywhere", a password/email change
 (token_version bump) or a revoked session end it. Once the apps refresh automatically, ACCESS_TTL_MIN can be shortened.
 """
-import hashlib, hmac, secrets
+import hashlib, hmac, logging, secrets
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
@@ -87,7 +87,7 @@ def end_by_code(b: EndIn, req: Request, db: Session = Depends(get_db)):
     s = db.get(M.AuthSession, sid, populate_existing=True) if right else None; u = db.get(M.User, v.get("uid", ""), populate_existing=True) if right else None
     if s and u and s.user_id == u.id and not (u.settings or {}).get("deletedAt"):
         from .session_end import end
-        if end(db, u.id, [s.id], by=s.id):   # ended now (not before): its push tokens go, no last line to the phone that asked
+        if not s.revoked_at and end(db, u.id, [s.id], by=s.id):   # ended now (not before): its push tokens go, no last line to the phone that asked
             from .perms import STAFF_ROLES
             from .routes_security import event
             from .security import audit
@@ -122,12 +122,13 @@ def refresh(b: RefreshIn, req: Request, db: Session = Depends(get_db)):
     if not s or s.revoked_at or not u or s.user_id != u.id: return refused()
     usable = v.get("exp", 0) >= M.now_ms() and (u.token_version or 0) == v.get("tv") and not u.suspended
     if "fk" not in v:                                                   # legacy single-hash token → move to the family-key scheme
-        if gen == v.get("gen") and hmac.compare_digest(_h(secret), v.get("hash", "")) and usable:
+        if gen == v.get("gen") and hmac.compare_digest(_h(secret).encode(), str(v.get("hash") or "").encode()) and usable:
             r.value = {k: x for k, x in v.items() if k not in ("hash", "old")}; new = issue(db, u, sid); s.last_seen = M.now_ms(); db.commit()
             return {"token": make_access(u, sid, v.get("auth")), "refreshToken": new, "endCode": end_code(db, sid)}
         raise bad
-    fk, cur = _fk(v), int(v.get("gen", 0))
-    if not (1 <= gen <= cur and hmac.compare_digest(_secret(fk, gen), secret)): raise bad     # not a token we ever issued
+    try: fk, cur = _fk(v), int(v.get("gen", 0))
+    except Exception: raise bad   # its key can't be read (any more): nothing is proved
+    if not (1 <= gen <= cur and hmac.compare_digest(_secret(fk, gen).encode(), secret.encode())): raise bad     # not a token we ever issued
     if gen == cur:
         if not usable: return refused()
         new = issue(db, u, sid); s.last_seen = M.now_ms(); db.commit()
@@ -137,10 +138,16 @@ def refresh(b: RefreshIn, req: Request, db: Session = Depends(get_db)):
         return {"token": make_access(u, sid, v.get("auth")), "refreshToken": f"{sid}.{cur}.{_secret(fk, cur)}", "endCode": end_code(db, sid)}
     # a genuine but already-used token (outside the grace window): it was copied. End the session for everyone holding it.
     from .session_end import end
-    end(db, u.id, [s.id], words="refresh_token_reuse"); db.delete(r)
-    from .routes_security import event
-    event(db, u, "refresh_token_reuse", f"session {sid[-6:]} ended", ip)
-    db.add(M.Notice(user_id=u.id, kind="system", title="We signed out a device to protect you",
+    end(db, u.id, [s.id], words="refresh_token_reuse"); db.delete(r); uid = u.id
+    db.commit()   # the session is over. What points at the person comes after, with none of their rows held: an erasure holds the person first and then wants this row
+    try:
+        from .routes_security import event
+        u = db.get(M.User, uid, populate_existing=True)
+        if not u or (u.settings or {}).get("deletedAt"): raise bad
+        event(db, u, "refresh_token_reuse", f"session {sid[-6:]} ended", ip)
+        db.add(M.Notice(user_id=u.id, kind="system", title="We signed out a device to protect you",
                     body="A sign-in token was used twice, which can mean it was copied. That device was signed out. If this wasn't you, change your password."))
-    db.commit()
+        db.commit()
+    except HTTPException: raise
+    except Exception: db.rollback(); logging.getLogger("vibeloop").exception("a copied sign-in was ended, the person could not be told")
     raise bad

@@ -144,3 +144,38 @@ def test_a_key_that_cant_be_read_is_the_plain_refusal(client):
     for fk in ("enc:v1:broken", 5, None):
         with SessionLocal() as db: r = db.get(M.KV, (RT.NS, RT.sid_of(a["token"]))); r.value = {**r.value, "fk": fk}; db.commit()
         r = renew(client, a["refreshToken"]); assert r.status_code == 401 and r.json() == PLAIN, fk
+def test_a_key_that_cant_be_read_never_breaks_a_renewal(client):
+    for fk in ("enc:v1:broken", 5):
+        a = enter(client)
+        with SessionLocal() as db: r = db.get(M.KV, (RT.NS, RT.sid_of(a["token"]))); r.value = {**r.value, "fk": fk}; db.commit()
+        r = renew(client, a["refreshToken"]); assert r.status_code == 401 and r.json() == PLAIN and alive(client, a), fk
+@pytest.mark.parametrize("legacy", [False, True])
+def test_a_secret_that_isnt_plain_letters_is_refused(client, legacy):
+    a = enter(client); sid, gen, secret = a["refreshToken"].split(".", 2)
+    if legacy:
+        with SessionLocal() as db: r = db.get(M.KV, (RT.NS, sid)); r.value = {k: x for k, x in r.value.items() if k != "fk"} | {"hash": RT._h(secret)}; db.commit()
+    r = renew(client, f"{sid}.{gen}.ü{secret[1:]}"); assert r.status_code == 401 and r.json() == PLAIN
+    deleting(); over(a); assert renew(client, f"{sid}.{gen}.ü{secret[1:]}").json() == PLAIN
+    end(client, f"{sid}.ü{secret[1:]}")
+def test_an_ended_session_touches_no_other_phone(client):
+    a = enter(client)
+    with SessionLocal() as db: db.get(M.AuthSession, RT.sid_of(a["token"])).revoked_at = 5; db.add(M.PushToken(token="ExponentPushToken[endold]", user_id=UID, platform="ios", provider="expo")); db.commit()
+    end(client, a["endCode"])
+    with SessionLocal() as db: assert db.get(M.PushToken, "ExponentPushToken[endold]") and db.get(M.AuthSession, RT.sid_of(a["token"])).revoked_at == 5 and db.get(M.KV, (RT.NS, RT.sid_of(a["token"]))) is None
+def test_a_theft_ends_the_session_also_when_nobody_can_be_told(client, monkeypatch):
+    from app import routes_security as RS
+    a = enter(client); q = renew(client, a["refreshToken"]).json()
+    with SessionLocal() as db: r = db.get(M.KV, (RT.NS, RT.sid_of(a["token"]))); r.value = {**r.value, "rotAt": 1}; db.commit()
+    def boom(*a, **k): raise RuntimeError("no")
+    monkeypatch.setattr(RS, "event", boom); r = renew(client, a["refreshToken"]); assert r.status_code == 401 and r.json() == PLAIN and not alive(client, q)
+def test_a_theft_and_an_erasure_make_no_circle(client):
+    a = enter(client); q = renew(client, a["refreshToken"]).json(); sid = RT.sid_of(a["token"])
+    with SessionLocal() as db: r = db.get(M.KV, (RT.NS, sid)); r.value = {**r.value, "rotAt": 1}; db.commit()
+    import time
+    out = []
+    def steal(): out.append(renew(client, a["refreshToken"]).status_code)
+    with SessionLocal() as db:
+        db.get(M.User, UID, with_for_update=True); t = threading.Thread(target=steal); t.start(); time.sleep(0.6)
+        if k := db.get(M.KV, (RT.NS, sid), with_for_update=True, populate_existing=True): db.delete(k)
+        db.commit()
+    t.join(30); assert out == [401] and not alive(client, q)
