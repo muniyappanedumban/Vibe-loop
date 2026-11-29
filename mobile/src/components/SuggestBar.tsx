@@ -27,7 +27,7 @@ export function SuggestBar({ text, kind, onPick }: { text: string; kind: 'vibe' 
   return (
     <View style={{ marginBottom: 6 }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" contentContainerStyle={{ gap: 6, paddingHorizontal: 4 }}>
-        {ids.map(id => <Pressable key={id} onPress={() => onPick(id)} accessibilityLabel={`Send emoji ${id}`} style={{ padding: 3, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.04)' }}>{kind === 'vibe' ? <VibeMoji id={id} size={30} /> : <BubbleMoji id={id} size={30} />}</Pressable>)}
+        {ids.map(id => <Pressable accessibilityRole="button" key={id} onPress={() => onPick(id)} accessibilityLabel={`Send emoji ${id}`} style={{ padding: 3, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.04)' }}>{kind === 'vibe' ? <VibeMoji id={id} size={30} /> : <BubbleMoji id={id} size={30} />}</Pressable>)}
       </ScrollView>
     </View>
   );

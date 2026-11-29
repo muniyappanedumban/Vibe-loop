@@ -11,7 +11,7 @@ Every behaviour has an admin switch in User App Settings (privacy.*, safety.*, s
 """
 import hashlib, logging, os, threading
 from datetime import date
-import httpx
+from .resilience import http as httpx  # EM-21-032 circuit breaker per provider host
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, or_, and_
@@ -25,6 +25,8 @@ from .ratelimit import client_ip
 log = logging.getLogger("vibeloop.trust")
 router = APIRouter()
 from . import consents as _CONS  # noqa: E402  ENT-11 consent records
+from . import compliance as _COMP  # noqa: E402  EM-02-029 compliance overview
+router.include_router(_COMP.router)
 router.include_router(_CONS.router)
 from . import routes_retention as _RT  # noqa: E402  ADMIN-9 retention + staff DSAR export
 router.include_router(_RT.router)
@@ -162,6 +164,9 @@ def purge_user(db: Session, u: M.User, by: str):
         try: db.execute(text(f'DELETE FROM "{table}" WHERE "{col}" = :u'), {"u": uid}); sp.commit()
         except Exception as e: sp.rollback(); log.warning("purge %s.%s kept (%s)", table, col, type(e).__name__)
     for pr in db.scalars(select(M.Product).where(M.Product.creator_id == uid)): pr.active = False
+    sp = db.begin_nested()  # EM-09: Saathi conversations live in KV keyed by conversation id, owner inside the value
+    try: db.execute(text("DELETE FROM kv WHERE ns = 'assistantConv' AND value->>'user' = :u"), {"u": uid}); sp.commit()
+    except Exception: sp.rollback()
     gk = db.get(M.KV, ("guardian", uid))  # guardian consent record holds the guardian's name + email
     if gk: db.delete(gk)
     for p in db.scalars(select(M.Post).where(M.Post.author_id == uid)): p.hidden = True; p.text = ""; p.media_url = None

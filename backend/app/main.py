@@ -40,6 +40,9 @@ def text_field(v, what: str, max_len: int, required: bool = False) -> str:
 
 from contextlib import asynccontextmanager
 
+def _leads_loop():
+    from .lead_billing import leads_loop; return leads_loop  # #347: lead-form retention purge (hourly)
+
 def start_loops(stop):
     """Background loops (ENT-05). Each runs once across all processes (jobs.start takes a per-loop leader lock)."""
     from . import jobs
@@ -52,13 +55,16 @@ def start_loops(stop):
     from .routes_recon import recon_loop          # nightly reconciliation, deferral, settlements, campaigns
     from .alert_sink import alert_loop            # ENT-09: alert rules → webhook
     from .routes_retention import retention_loop  # ENT-12: scheduled retention purge (policy.scheduled)
+    from .routes_creator_tools import softlaunch_loop  # PRD-177: soft-launched Drops open to everyone on time
+    from .deadletter import deadletter_loop       # EM-21-031: retry failed pushes etc. with backoff
     jobs.start("render", render_loop, stop, leader=False)  # renders claim jobs with SKIP LOCKED: parallel across processes is fine
     from .storage import storage_loop             # MEDIA_BACKEND=s3: copy local media to the bucket, retry erasure deletes
     jobs.start("storage", storage_loop, stop, leader=False)  # per host: one sweeper per media volume (file lock); idle in local mode
     for name, fn in (("purge", purge_loop), ("addons", addons_loop), ("schedule", schedule_loop), ("risk", risk_loop),
                      ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop),
-                     ("retention", retention_loop)):
+                     ("retention", retention_loop), ("softlaunch", softlaunch_loop), ("leadforms", _leads_loop()), ("deadletter", deadletter_loop)):
         jobs.start(name, fn, stop)
+    from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
 
 @asynccontextmanager
 async def lifespan(_app):
@@ -83,7 +89,9 @@ async def lifespan(_app):
     if t.is_alive(): _lg.getLogger("vibeloop").warning("shutdown: push queue not drained within 10 s — remaining sends dropped")
     dispose_engines()
 from .config import api_docs_settings, IS_PROD as _IS_PROD
-app = FastAPI(title="VibeLoop API", version="1.0.0", lifespan=lifespan, **api_docs_settings(_IS_PROD))  # DP-04: no public docs in prod
+from fastapi import Depends as _Dep  # noqa: E402
+from .stepup import admin_delete_guard as _del_guard  # noqa: E402  EM-02-032 step-up before any admin permanent delete
+app = FastAPI(title="VibeLoop API", version="1.0.0", lifespan=lifespan, dependencies=[_Dep(_del_guard)], **api_docs_settings(_IS_PROD))  # DP-04: no public docs in prod
 
 from sqlalchemy.exc import TimeoutError as _PoolTimeout  # noqa: E402
 @app.exception_handler(_PoolTimeout)
@@ -92,6 +100,8 @@ async def _shed(_req, _exc):
     queueing until the 30 s request cap answers 504 — under overload, throughput then stays flat instead of collapsing."""
     from fastapi.responses import JSONResponse as _J
     return _J({"detail": "Busy right now — please try again in a moment"}, status_code=503, headers={"Retry-After": "2"})
+from .biz_access import BusinessAccessMiddleware  # noqa: E402
+app.add_middleware(BusinessAccessMiddleware)  # Vibe Reach §03: team roles on every /business/* request
 from .flags_enforce import FeatureGateMiddleware
 app.add_middleware(FeatureGateMiddleware)  # Switchboard v2: admin kill switches for newer modules
 from . import notice_grouping  # noqa: F401,E402  Quiet Stack: collapse repeat notifications (features.noticeGrouping)
@@ -103,6 +113,8 @@ from .middleware import RequestContextMiddleware, JsonGZipMiddleware
 from .middleware import TimeoutMiddleware
 app.add_middleware(JsonGZipMiddleware)
 app.add_middleware(TimeoutMiddleware)  # REQUEST_TIMEOUT_SEC; inside the request logger so 504s are logged
+from .middleware import AdmissionMiddleware
+app.add_middleware(AdmissionMiddleware)  # PERF-2: off unless MAX_INFLIGHT>0 (tune after the production load test)
 app.add_middleware(RequestContextMiddleware)
 from . import observability; observability.install(app); app.include_router(observability.router)  # ENT-2: metrics, error ring, /client-errors, alerts, optional Sentry
 from .routes_media import router as media_router
@@ -115,13 +127,19 @@ import importlib as _il
 for _n in range(2, 18):  # add-on batches (models register on import)
     app.include_router(_il.import_module(f".addons.routes_addons_b{_n}", __package__).router)
 app.include_router(routes_security.router)
+from . import google_signin; app.include_router(google_signin.router)  # #357 Sign in with Google (off until Admin → Integrations → googleSignIn)
 app.include_router(routes_trust.router)
+from . import routes_town_region; app.include_router(routes_town_region.router)  # EM-13-120 regional Hoods — before routes_chat so /towns/regional beats /towns/{tid}
 app.include_router(routes_chat.router)
 app.include_router(routes_config.router)
 from . import routes_catalog10k; app.include_router(routes_catalog10k.router)  # CAT10K: 10,000-entry catalogue switches
 from . import focus_modes; app.include_router(focus_modes.router)  # CAT10K M025 focus modes
 from . import planner; app.include_router(planner.router)  # CAT10K M035 calendar, M036 tasks, M038 timers
 from . import notes as _notes; app.include_router(_notes.router)  # CAT10K M037 notes
+from . import storage_tools; app.include_router(storage_tools.router)  # CAT10K M023 storage tools
+from . import notif_rules; app.include_router(notif_rules.router)  # CAT10K M024 notification rules
+from . import privacy_rules; app.include_router(privacy_rules.router)  # CAT10K M026 privacy exceptions
+from . import group_tools; app.include_router(group_tools.router)  # CAT10K M029 groups + M030 moderation
 from . import routes_money, routes_store, routes_ads, routes_integrations
 for _r in (routes_money, routes_store, routes_ads, routes_integrations): app.include_router(_r.router)
 from . import routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed
@@ -133,6 +151,9 @@ for _r in (realtime, push, calls, routes_v6): app.include_router(_r.router)
 from . import routes_hush_settings; app.include_router(routes_hush_settings.router)  # Hush Control Room
 from . import captions; app.include_router(captions.router)  # #98 auto captions (whisper.cpp, self-hosted)
 from . import routes_onboarding; app.include_router(routes_onboarding.router)  # Onboarding v2: Vibe Quiz, interests, privacy presets, follow suggestions
+from . import routes_archive; app.include_router(routes_archive.router)  # EM-13-022 post archive
+from . import cutroom; app.include_router(cutroom.router)  # #49 Cutroom: join several clips into one MP4
+from . import routes_collab; app.include_router(routes_collab.router)  # EM-13-111 collab requests
 from . import routes_groups; app.include_router(routes_groups.router)  # HGV2-08 one group model: settings, roles, add/remove/leave, linked community
 from . import routes_chat2; app.include_router(routes_chat2.router)  # V7-CHAT: delete for me, per-chat media/files/links
 from . import routes_posts_edit; app.include_router(routes_posts_edit.router)  # V7: edit own posts (caption, media replace/reorder/delete)
@@ -142,6 +163,7 @@ from . import routes_drafts; app.include_router(routes_drafts.router)  # Draftbo
 from . import routes_social2; app.include_router(routes_social2.router)
 from . import routes_signature; app.include_router(routes_signature.router)
 from . import routes_render; app.include_router(routes_render.router)  # video render queue  # Blink Chains, Canvas, Watch-party, Personas  # comments v2, Mood viewers, notices v2, Hood kick/ban
+from . import routes_duet; app.include_router(routes_duet.router)  # EM-13-052 duets (side-by-side remix)
 from .perms import perm, STAFF_ROLES, EDITABLE_ROLES
 STAFF = ("owner",)  # kept for old imports; admin routes use perm()
 
@@ -174,9 +196,12 @@ def health_ready():
 # ---------- auth ----------
 class SignUp(BaseModel):
     email: str = Field(max_length=200); password: str = Field(max_length=200); name: str = Field(max_length=60); handle: str = Field(max_length=21)
+    bot: dict | None = None; website: str | None = Field(default=None, max_length=200)   # sign-up bot check (botcheck.py)
 class SignIn(BaseModel): email: str = Field(min_length=1, max_length=200); password: str = Field(min_length=1, max_length=200)
 @app.post("/auth/signup")
 def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
+    from .botcheck import check as bot_check
+    bot_check(db, req, b.bot, b.website, b.email)
     if err := password_ok(b.password): raise HTTPException(400, err)
     h = b.handle if b.handle.startswith("@") else "@" + b.handle
     if db.scalar(select(M.User).where(or_(M.User.email == b.email.lower(), M.User.handle == h))): raise HTTPException(409, "Email or handle already taken")
@@ -185,8 +210,10 @@ def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
     u = M.User(email=b.email.lower(), handle=h, name=b.name, password_hash=hash_password(b.password), role="creator")
     db.add(u); db.flush(); audit(db, u.handle, "auth.signup")
     from .routes_security import start_session
-    tok = start_session(db, u, req, "sign-up"); db.commit()
-    return {"token": tok, "user": user_admin_json(u)}
+    tok = start_session(db, u, req, "sign-up")
+    from .refresh_tokens import issue, sid_of
+    rt = issue(db, u, sid_of(tok)); db.commit()
+    return {"token": tok, "refreshToken": rt, "user": user_admin_json(u)}
 @app.post("/auth/login")
 def login(b: SignIn, req: Request, db: Session = Depends(get_db)):
     ident = b.email.strip().lower()[:200]
@@ -208,13 +235,24 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     # Every sub-list is bounded (PAGE_MAX); full histories are paged by their own endpoints (/feed, /me/likes, /conv …).
     N = PAGE_MAX
     loops = db.scalars(select(M.Loop).where(M.Loop.owner_id == u.id).order_by(M.Loop.opened_at.desc()).limit(N)).all()
-    blocked = set(edges(db, u, "block")); hide = blocked_ids(db, u)
+    # PERF-2: all of this user's edges in one query (was one query per kind), newest first, max 1000 per kind
+    _ek = {}
+    for kind, target in db.execute(select(M.Edge.kind, M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind.in_(("block", "follow", "save", "join", "restrict", "remind")))
+                                   .order_by(M.Edge.at.desc())):
+        lst = _ek.setdefault(kind, [])
+        if len(lst) < 1000: lst.append(target)
+    E = lambda kind: list(_ek.get(kind, []))
+    blocked = set(E("block")); hide = blocked_ids(db, u)
     from .routes_feed import can_see, my_circles
     circles = my_circles(db, u)
     from .routes_v6 import hidden_private, view_counts
     hid = hidden_private(db, u)
     posts = [p for p in db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None)).order_by(M.Post.at.desc()).limit(N)).all() if p.author_id not in hide and can_see(db, p, u, circles, hid)]  # noqa: E712
     sparks = [s for s in db.scalars(select(M.Spark).where(or_(and_(M.Spark.expires_at == None, M.Spark.at > M.now_ms() - 86_400_000), M.Spark.expires_at > M.now_ms()), M.Spark.author_id.not_in(hide or {""})).order_by(M.Spark.at.desc()).limit(N)) if (s.expires_at or s.at + 86_400_000) > M.now_ms()]  # noqa: E711
+    from .content_prefs import active as _prefs, muted_author as _muted  # FSI-3: Blinks muted (stories/all) or hidden stay out
+    _cp = _prefs(db, u, "glow"); _hid = _cp["hide"].get("story", set()) | _cp["ni"].get("story", set())
+    posts = [p for p in posts if not __import__("app.content_prefs", fromlist=["post_blocked"]).post_blocked(_cp, p)]
+    sparks = [s for s in sparks if s.author_id == u.id or (s.id not in _hid and not _muted(_cp, s.author_id, "stories"))]
     # Privacy: close-friends Blinks only for the author's close friends; private accounts' Blinks only for followers.
     _close = set(db.scalars(select(M.Friend.user_id).where(M.Friend.friend_id == u.id, M.Friend.close == True, M.Friend.user_id.in_({s.author_id for s in sparks if s.close} or {""}))))  # noqa: E712
     sparks = [s for s in sparks if s.author_id == u.id or (s.author_id not in hid and (not s.close or s.author_id in _close))]
@@ -231,9 +269,18 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     my_reacts = {r.post_id: r.key for r in db.scalars(select(M.PostReaction).where(M.PostReaction.user_id == u.id, M.PostReaction.post_id.in_([p.id for p in posts])))} if posts else {}
     pub = db.scalars(select(M.Publish).join(M.Loop).where(M.Loop.owner_id == u.id).order_by(M.Publish.at.desc()).limit(N)).all()
     soc = u.social or {}
+    # PERF-2: reactions for all loops and the newest 100 messages of every chat, each in one query (was one per item)
+    _rs = {}
+    if loops:
+        for r in db.scalars(select(M.Reaction).where(M.Reaction.loop_id.in_([l.id for l in loops])).order_by(M.Reaction.at)): _rs.setdefault(r.loop_id, []).append(r)
+    _cm = {}
+    if chats:
+        rn = func.row_number().over(partition_by=M.Message.chat_id, order_by=M.Message.at.desc()).label("rn")
+        sub = select(M.Message.id, rn).where(M.Message.chat_id.in_([c.id for c in chats])).subquery()
+        for m in db.scalars(select(M.Message).join(sub, sub.c.id == M.Message.id).where(sub.c.rn <= 100).order_by(M.Message.at)): _cm.setdefault(m.chat_id, []).append(m)
     return {
         "user": {"id": u.id, "name": u.name, "handle": u.handle, "role": u.role},
-        "loops": [loop_json(db, l) for l in loops],
+        "loops": [loop_json(db, l, _rs.get(l.id, [])) for l in loops],
         "txns": [{"id": t.id, "kind": t.kind, "from": t.from_name, "gross": t.gross, "fee": t.fee, "at": t.at, "demo": t.demo} for t in db.scalars(select(M.Txn).where(M.Txn.creator_id == u.id).order_by(M.Txn.at.desc()).limit(N))],
         "payouts": [{"id": p.id, "amount": p.amount, "status": p.status, "at": p.at, "tokenId": p.token_id} for p in db.scalars(select(M.Payout).where(M.Payout.creator_id == u.id).order_by(M.Payout.at.desc()).limit(N))],
         "notices": [{"id": n.id, "module": n.module or "social", "kind": n.kind, "title": n.title, "body": n.body, "at": n.at, "read": n.read, "route": n.route, "params": n.params} for n in db.scalars(select(M.Notice).where(M.Notice.user_id == u.id).order_by(M.Notice.at.desc()).limit(100))],
@@ -247,11 +294,11 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
             "posts": posts_json(db, posts, u),
             "sparks": [{"id": s.id, "by": "me" if s.author_id == u.id else s.author_id, "hue": s.hue, "text": s.text, "poll": s.poll, "close": s.close, "at": s.at, "lens": s.lens, "mediaUrl": s.media_url, "place": s.place, "expiresAt": s.expires_at or s.at + 86_400_000, "chainId": s.chain_id, "chainOpen": bool(s.chain_open),
                         **({"viewCount": vc.get(s.id, 0)} if s.author_id == u.id else {}), **(SB.label(boosted[s.id]) if s.id in boosted else {})} for s in sparks],
-            "chats": [chat_json(db, c, u) for c in chats],
+            "chats": [chat_json(db, c, u, _cm.get(c.id, [])) for c in chats],
             "tribes": [{"id": t.id, "name": t.name, "kind": t.kind, "members": t.members, "hue": t.hue, "desc": t.desc} for t in db.scalars(select(M.Tribe).limit(N))],
             "lives": [{"id": v.id, "by": v.author_id, "title": v.title, "at": v.at, "hue": v.hue} for v in db.scalars(select(M.LiveEvent).order_by(M.LiveEvent.at).limit(N))],
-            "following": edges(db, u, "follow"), "saved": edges(db, u, "save"), "joined": edges(db, u, "join"), "blocked": list(blocked),
-            "restricted": edges(db, u, "restrict"), "reminders": edges(db, u, "remind"), "myReacts": my_reacts,
+            "following": E("follow"), "saved": E("save"), "joined": E("join"), "blocked": E("block"),
+            "restricted": E("restrict"), "reminders": E("remind"), "myReacts": my_reacts,
             "privacy": soc.get("privacy"), "reactionPack": soc.get("reactionPack"), "lessons": soc.get("lessons", []), "profileMood": soc.get("profileMood"), "bio": u.bio,
         },
         "platformFee": PLATFORM_FEE,
@@ -276,6 +323,7 @@ def create_loop(b: LoopIn, u: M.User = Depends(require("creator", "owner")), db:
 @app.get("/loops/{loop_id}")
 def get_loop(loop_id: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     l = db.get(M.Loop, loop_id)
+    if l: from .routes_loop_extras import prune_gifts; prune_gifts(db, l)  # PRD-025: expired gift access ends here
     if not l or (l.owner_id != u.id and u.id not in [m["id"] for m in l.members]): raise HTTPException(404, "Loop not found")
     return loop_json(db, l)
 class LoopPatch(BaseModel): status: str | None = Field(default=None, max_length=20); failReason: str | None = Field(default=None, max_length=1000); silent: bool | None = None; paidOnly: bool | None = None; note: str | None = Field(default=None, max_length=1000); versionB: dict | None = None
@@ -299,13 +347,17 @@ def invite(loop_id: str, u: M.User = Depends(require("creator", "owner")), db: S
 @app.post("/loops/{loop_id}/clone")
 def clone(loop_id: str, b: dict | None = None, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
     l = own_loop(db, u, loop_id)
-    c = M.Loop(id=(b or {}).get("id") or M.nid("loop"), owner_id=u.id, title=l.title + " (clone)", template=l.template, size_limit=l.size_limit, min_score=l.min_score, drafts=l.drafts, members=l.members, dna=l.dna, notes=l.notes)
+    cid = (b or {}).get("id")   # optional client id (offline outbox): same rules as LoopIn.id, and never someone else's
+    if cid is not None and (not isinstance(cid, str) or not re.fullmatch(r"[\w-]{3,40}", cid)): raise HTTPException(422, "Bad loop id")
+    if cid and db.get(M.Loop, cid): raise HTTPException(409, "Loop id exists")
+    c = M.Loop(id=cid or M.nid("loop"), owner_id=u.id, title=l.title + " (clone)", template=l.template, size_limit=l.size_limit, min_score=l.min_score, drafts=l.drafts, members=l.members, dna=l.dna, notes=l.notes)
     db.add(c); db.flush(); audit(db, u.handle, "loop.clone", l.id); db.commit(); return loop_json(db, c)
 class ReactIn(BaseModel): memberId: str | None = Field(default=None, max_length=40); version: str = Field(max_length=1); kind: str = Field(max_length=10); text: str = Field(default="", max_length=500); anonymous: bool = False
 @app.post("/loops/{loop_id}/reactions")
 def react(loop_id: str, b: ReactIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     l = db.get(M.Loop, loop_id)
     if not l: raise HTTPException(404, "Loop not found")
+    from .routes_loop_extras import prune_gifts; prune_gifts(db, l)
     members = [m["id"] for m in l.members]
     if u.id in members: member = u.id                                   # a real member reacting
     elif l.owner_id == u.id and b.memberId in members: member = b.memberId  # creator recording a member's reaction (testing mode)
@@ -468,6 +520,9 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
         data['poll'] = {"q": b.poll.q.strip(), "options": [{"text": o.strip(), "votes": 0} for o in b.poll.options], "voters": {}}
     if db.get(M.Post, data['id']): raise HTTPException(409, 'Post id exists')
     p = M.Post(author_id=u.id, **data); db.add(p); db.flush()
+    if b.collab:  # EM-13-111: the partner is asked first; the co-author label shows once they accept
+        from .routes_collab import ask
+        ask(db, p, u)
     from .routes_sounds import link_post_sound; link_post_sound(db, p, u, b.sound)  # sound="snd_…" → catalogue sound
     from . import render
     render.enqueue(db, p, u)  # video Drops: real trim/speed render + faststart + poster in the background
@@ -504,7 +559,11 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
     if media_url is not None:
         if not isinstance(media_url, str) or not re.match(r'^/media/[\w.-]+$', media_url): raise HTTPException(400, "Invalid mediaUrl")
         mf = db.get(M.MediaFile, media_url.split("/")[-1].split(".")[0])
-        if not mf or mf.owner_id != u.id or mf.kind != "image": raise HTTPException(400, "Upload the photo first")
+        if not mf or mf.owner_id != u.id or mf.kind not in ("image", "video"): raise HTTPException(400, "Upload the photo or video first")
+        if mf.kind == "video":  # EM-13-053 video replies: short clips only (admin limit, default 30 s)
+            from .user_app import setting as _ua
+            mx = _ua(db, "limits.commentVideoMaxSec", u) or 30
+            if mf.duration_sec and mf.duration_sec > mx + 0.5: raise HTTPException(400, f"Video replies can be up to {mx} seconds")
     text = text_field(b.get("text") or "", "Comment", 1000) if (b.get("text") or media_url or moji) else None
     if not text and not media_url and not moji: raise HTTPException(400, "Invalid")
     text = text or ""
@@ -726,10 +785,16 @@ from . import routes_journal; app.include_router(routes_journal.router)  # doubl
 from . import routes_risk; app.include_router(routes_risk.router)  # MC7 fraud & financial risk flags, scan, review, auto payout holds
 from . import routes_ranking; app.include_router(routes_ranking.router)  # feed v2 ranking, Not interested, why, admin ranking config
 from . import routes_earn; app.include_router(routes_earn.router)  # VibeLoop Earn: monetization approval, gifts, memberships, history
+from . import routes_creator_money; app.include_router(routes_creator_money.router)  # PRD monetisation extras: tip jar goals, pause, refund policy, fan LTV, forecast (vlq #228)
 from . import routes_advertisers; app.include_router(routes_advertisers.router)  # Adworks: business accounts, ad wallet, campaigns, delivery, review
+from . import business_brands; app.include_router(business_brands.router)  # A01 several brands under one advertiser
 from . import routes_subs; app.include_router(routes_subs.router)  # subscription lifecycle: cancel/resume/renew/grace/expiry/plan change
 from . import routes_books; app.include_router(routes_books.router)  # payout settlement, liability, statements, settlement reports
 from . import routes_recon; app.include_router(routes_recon.router)  # payments reconciliation + refunds
+from . import reach_stop; app.include_router(reach_stop.router)  # Vibe Reach one-press emergency stop (ads + promotions + campaign sends)
+from . import recon_exceptions; app.include_router(recon_exceptions.router)  # reconciliation exceptions inbox (assign / note / resolve)
+from . import loop_release; app.include_router(loop_release.router)  # PRD release: notes from reactions, public↔private link, Drop expiry (vlq #229)
+from . import disputes; app.include_router(disputes.router)  # chargebacks: dispute → payout hold → won / lost (ledger reversal)
 from . import routes_analytics; app.include_router(routes_analytics.router)  # DAU/WAU/MAU, retention, funnel
 from . import routes_highlights; app.include_router(routes_highlights.router)  # Blink archive + profile highlights
 from . import routes_search2; app.include_router(routes_search2.router)  # search v2: fuzzy people, hashtags, Loops/Hoods, suggest, history
@@ -739,6 +804,10 @@ from . import routes_copyright; app.include_router(routes_copyright.router)  # c
 from . import routes_blink_stickers; app.include_router(routes_blink_stickers.router)  # interactive Blink stickers
 from . import routes_ledger; app.include_router(routes_ledger.router)  # commission rules + creator ledger (VibeLoop Earn)
 from . import routes_places; app.include_router(routes_places.router)  # Places: Google Maps search/preview, nearby (features.places)
+from . import hls; app.include_router(hls.router)  # HLS renditions (EM-18-020, features.hlsRenditions)
+from . import follow_lists; app.include_router(follow_lists.router)  # followers / following lists (EM-17-086/087)
+from . import gif_library; app.include_router(gif_library.router)  # GIFs from uploads only, shared pack is moderated (EM-12-017, features.gifLibrary)
+from . import service_status; app.include_router(service_status.router)  # EM-17-128 public service status + staff notices
 from . import routes_vitals; app.include_router(routes_vitals.router)  # Vitals: real system health for Admin → Vitals (ops.read)
 from . import public_site; app.include_router(public_site.router); app.include_router(public_site.me_router)  # public website (SEO/GEO) under /_site + /me/seo
 from . import routes_lifereel; app.include_router(routes_lifereel.router)  # LifeReel: personal history, PDF + share (features.lifeReel)
@@ -748,8 +817,37 @@ from . import routes_recovery; app.include_router(routes_recovery.router)  # ema
 from . import routes_channels; app.include_router(routes_channels.router)  # Hush broadcast channels (features.broadcastChannels)
 from . import routes_shoptags; app.include_router(routes_shoptags.router)  # shopping tags on Drops (features.shoppingTags)
 from . import routes_device_login; app.include_router(routes_device_login.router)  # sign in with a code / approval from a signed-in device
+from . import botcheck; app.include_router(botcheck.router)  # sign-up bot check: GET /auth/challenge
 from . import routes_account_mode; app.include_router(routes_account_mode.router)  # HGV2-02 general/professional/organisation + Hush/Glow + work switch
+from . import routes_pro_profile; app.include_router(routes_pro_profile.router)  # HGV2-03 professional profile + verification desk
+from . import routes_org; app.include_router(routes_org.router)  # HGV2-04 organisation workspace on the business account
 from . import routes_qr; app.include_router(routes_qr.router)  # HGV2-09 scoped QR invite tokens (features.qrTokens)
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
+from . import routes_admin_extras; app.include_router(routes_admin_extras.router)  # CAT10K admin: audit/roles CSV, warn user, cache stats
+from . import routes_transfers; app.include_router(routes_transfers.router)  # HGV2-16 folder transfers + per-account caps/quota
+from . import staff_security; app.include_router(staff_security.router)  # EM-19 staff scope, session lifetime, IP allow-list, break-glass
+from . import refresh_tokens; app.include_router(refresh_tokens.router)  # EM-20-006 refresh-token rotation + reuse detection
+from . import studio_fx; app.include_router(studio_fx.router)  # Studio FFmpeg effects: audiogram, image-to-motion, freeze, lower third, counter, EDL export (features.videoRender)
+from . import routes_em12; app.include_router(routes_em12.router)  # EM-12 Hush gaps: live @ID check, Vibe reactions
+from . import routes_creator_tools; app.include_router(routes_creator_tools.router)  # Creator PRD tools without AI (features.creatorTools)
+from . import routes_live; app.include_router(routes_live.router)  # #97 Glow Live on the self-hosted SFU (screens.Live)
+from . import routes_leadforms; app.include_router(routes_leadforms.router)  # HGV2-13 lead forms (features.leadForms)
+from . import lead_billing as _lead_billing; app.include_router(_lead_billing.router)  # #347 lead billing, join caps, limits
+from . import lead_invites as _lead_invites; app.include_router(_lead_invites.router)  # bulk group invitations from lead forms (accept/decline, ≤1,000 per batch)
+from . import routes_sealed; app.include_router(routes_sealed.router)  # #54 Sealed E2EE key directory (features.sealed)
+from . import routes_blueprint; app.include_router(routes_blueprint.router)  # EM-03 Blueprint server-driven screens (features.blueprint)
+from . import deadletter; app.include_router(deadletter.router)  # EM-21-031 dead-letter queue (admin list / retry / drop)
+from . import call_links; app.include_router(call_links.router)  # EM-12-043 Hush call links (features.callLinks)
+from . import routes_shield; app.include_router(routes_shield.router)  # EM-14-006 Vibe Shield privacy & safety checkup
 from . import routes_connect; app.include_router(routes_connect.router)  # EM-10 Vibe Connect: provider policies, routes, emergency off, usage
 from . import child_safety; app.include_router(child_safety.router)  # vlq #355 child-safety launch gate + case workflow
+from . import routes_brand_enquiry; app.include_router(routes_brand_enquiry.router)  # EM-13-112 brand enquiry forms ("Work with me")
+from . import routes_post_kinds; app.include_router(routes_post_kinds.router)  # EM-13-008/009 question + link posts (features.questionPosts / linkPosts, off by default)
+from . import onboarding_art; app.include_router(onboarding_art.router)  # EM-04-028 onboarding illustrations
+from . import voice_consent; app.include_router(voice_consent.router)  # EM-09-048 Saathi voice consent (features.saathiVoice; no voice processing)
+from . import routes_loop_extras; app.include_router(routes_loop_extras.router)  # Creator PRD Loop extras: Q&A, notes, exit, thanks, report, heatmap, join requests (features.loopExtras)
+from . import routes_my_orders; app.include_router(routes_my_orders.router)  # EM-17-110/111/113 my payments: history, status, receipt, safe retry
+from . import routes_reach_overview; app.include_router(routes_reach_overview.router)  # EM-16-001 Vibe Reach overview (read-only over Adworks + promotions + notify)
+from . import safe_search; app.include_router(safe_search.router)  # EM-13-098 safe search (features.safeSearch, off by default)
+from . import routes_soc_originals; app.include_router(routes_soc_originals.router)  # SOC originals: Secret Cheer, First 100 Club, Color Day, 60-Second Fame (features.socOriginals)
+from . import monetize_eligibility; app.include_router(monetize_eligibility.router)  # EM-13-115 monetization eligibility criteria + self-check

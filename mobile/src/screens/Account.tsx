@@ -21,7 +21,7 @@ export function ChangeEmail({ navigation }: any) {
     setBusy(true);
     try {
       const r = await call<{ email: string; token: string }>('POST', '/me/email/change/confirm', { currentCode: cur, newCode: nw, totp: st?.needsTotp ? totp : undefined });
-      const ss = useSession.getState(); const acc = ss.accounts.find(a => a.id === ss.activeId); if (acc) await saveAccountToken(acc, r.token); else useSession.setState({ token: r.token });
+      const ss = useSession.getState(); const acc = ss.accounts.find(a => a.id === ss.activeId); if (acc) await saveAccountToken(acc, r.token, (r as any).refreshToken); else useSession.setState({ token: r.token });
       show(`Email changed to ${r.email}. Other devices were signed out.`); setTimeout(() => navigation.goBack(), 1200);
     } catch (e: any) { show(e?.message ?? 'Could not change the email', 'err'); } finally { setBusy(false); }
   };
