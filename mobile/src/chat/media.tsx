@@ -7,6 +7,7 @@ import { useSession } from '../lib/api';
 import { ChatIcon } from './ChatIcon';
 import { CC } from './theme';
 import { ensurePlaybackMode } from '../lib/sound';
+import { trimOf, correct, nextLook } from '../lib/trim';
 import { EditedMedia } from '../components/EditedMedia';
 
 // The picker lives in lib/media (one picker for the whole app); re-exported here for existing Hush callers.
@@ -58,11 +59,16 @@ const fmtDur = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)
 
 type ViewMedia = { uri: string; kind: 'image' | 'video'; caption?: string; edit?: { trimStart?: number; trimEnd?: number; speed?: number } | null; photoEdit?: any };
 function FullVideo({ uri, edit }: { uri: string; edit?: ViewMedia['edit'] }) {
-  const a = edit?.trimStart || 0, b = edit?.trimEnd || 0;
-  const player = useVideoPlayer(uri, p => { p.loop = true; p.playbackRate = edit?.speed || 1; if (a) p.currentTime = a; });
+  const tr = trimOf(edit);
+  const player = useVideoPlayer(uri, p => { p.loop = !tr; p.playbackRate = edit?.speed || 1; if (tr?.a) p.currentTime = tr.a; });
   React.useEffect(() => { let on = true; ensurePlaybackMode().then(() => on && safePlay(player)); return () => { on = false; }; }, [player]);
   // the author's trim holds here too: seeking past it or looping goes back to the trimmed start
-  React.useEffect(() => { if (!(b > a)) return; const i = setInterval(() => { try { const t = player.currentTime; if (t >= b || t < a - 0.3) player.currentTime = a; } catch {} }, 200); return () => clearInterval(i); }, [player, a, b]);
+  React.useEffect(() => {
+    if (!tr) return; let h: any, sub: any;
+    const look = () => { let t = 0; try { t = player.currentTime; const c = correct(tr, t); if (c != null) { player.currentTime = c; t = c; } } catch {} h = setTimeout(look, nextLook(tr, t, edit?.speed)); };
+    look(); try { sub = player.addListener('playToEnd', () => { try { player.currentTime = tr.a; safePlay(player); } catch {} }); } catch {}
+    return () => { clearTimeout(h); try { sub?.remove(); } catch {} };
+  }, [player, tr?.a, tr?.b, edit?.speed]);
   return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls />;
 }
 /** Pinch to zoom (1×–4×), drag while zoomed, double tap toggles 2× — core PanResponder, no extra native module. */
