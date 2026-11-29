@@ -27,6 +27,7 @@ SPEC = {"razorpay": (["mode", "keyId"], ["keySecret", "webhookSecret"], ["keyId"
         "jioTrueConnect": (["mode", "entityId", "senderId", "templateId", "apiUrl", "enabled"], ["apiKey"], ["apiKey", "entityId", "senderId"]),
         "smtp": (["host", "port", "username", "fromEmail", "fromName", "tls", "enabled"], ["password"], ["host", "fromEmail"]),
         "ai": (["provider", "model", "enabled"], ["apiKey"], ["apiKey"]),
+        "livekit": (["url", "apiKey"], ["apiSecret"], ["url", "apiKey", "apiSecret"]),  # #97 Glow Live media server (self-hosted SFU)
         "googleSignIn": (["clientIds", "enabled"], [], ["clientIds"])}  # #357 Sign in with Google: OAuth client id(s), comma-separated (public, not secret)  # content-safety scanner webhook (see routes_trust.scan_media)  # Expo push works without a token; the access token is optional
 DEFAULTS = {"razorpay": {"mode": "test", "keyId": ""}, "cashfree": {"mode": "test", "appId": ""},
             "msg91": {"mode": "test", "emailTemplateId": "", "emailSender": "", "emailFromName": "VibeLoop", "smsTemplateId": "", "dltTemplateId": "", "templateId": "", "sender": "", "enabled": False}, "maps": {"mode": "test", "provider": "google"},
@@ -34,7 +35,7 @@ DEFAULTS = {"razorpay": {"mode": "test", "keyId": ""}, "cashfree": {"mode": "tes
             "razorpayx": {"mode": "test", "keyId": "", "accountNumber": ""}, "cashfreePayouts": {"mode": "test", "clientId": ""},
             "payu": {"mode": "test", "merchantKey": ""}, "jioTrueConnect": {"mode": "test", "entityId": "", "senderId": "", "templateId": "", "apiUrl": "", "enabled": False},
             "smtp": {"host": "", "port": "587", "username": "", "fromEmail": "", "fromName": "VibeLoop", "tls": True, "enabled": False},
-            "ai": {"provider": "anthropic", "model": "", "enabled": False}, "googleSignIn": {"clientIds": "", "enabled": False}}
+            "ai": {"provider": "anthropic", "model": "", "enabled": False}, "livekit": {"url": "", "apiKey": ""}, "googleSignIn": {"clientIds": "", "enabled": False}}
 
 def _raw(db: Session, name: str) -> dict:
     r = db.get(M.KV, ("integrations", name)); return dict(r.value) if r else dict(DEFAULTS[name])
