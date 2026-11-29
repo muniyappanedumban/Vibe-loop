@@ -32,3 +32,15 @@ def test_rbac(client, admin, riya):
     for path in ("/admin/speakup/queue", "/admin/speakup/report?month=2026-11", "/admin/speakup/canned"):
         assert client.get(path, headers=h).status_code == 403
         assert client.get(path, headers=riya).status_code == 403
+
+
+def test_rate_resolved_ticket(client, admin, riya):
+    """EM-17-127: the reporter rates a resolved ticket; rating doesn't move SLA timers; only the reporter, only after resolution."""
+    t = client.post("/speakup", headers=riya, json={"category": "grievance", "details": "Rating test ticket"}).json()
+    assert client.post(f"/speakup/{t['id']}/rate", headers=riya, json={"stars": 5}).status_code == 409
+    client.patch(f"/admin/speakup/{t['id']}", headers=admin, json={"status": "closed", "message": "Resolved"})
+    before = next(x for x in client.get("/speakup/mine", headers=riya).json() if x["id"] == t["id"])["sla"]
+    r = client.post(f"/speakup/{t['id']}/rate", headers=riya, json={"stars": 4, "note": "quick"}).json()
+    assert r["rating"]["stars"] == 4 and r["sla"]["ackAt"] == before["ackAt"] and r["sla"]["resolvedAt"] == before["resolvedAt"]
+    from tests.test_v2 import u
+    assert client.post(f"/speakup/{t['id']}/rate", headers=u(client, "u1"), json={"stars": 1}).status_code == 404

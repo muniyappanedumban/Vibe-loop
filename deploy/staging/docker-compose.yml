@@ -7,7 +7,7 @@ services:
     build: { context: ../.., dockerfile: deploy/staging/Dockerfile.admin, args: { VITE_API_URL: "https://${API_HOST}" } }
     ports: ["80:80", "443:443"]
     environment: { API_HOST: "${API_HOST}", ADMIN_HOST: "${ADMIN_HOST}", WEB_HOST: "${WEB_HOST:-www-staging.vibeloop.dendoadd.in}" }
-    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy-data:/data", "./web-app:/srv/app:ro"]   # web-app: user app web build (publish-web-app.sh)
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy-data:/data", "./web-app:/srv/app:ro", "./ads-portal:/srv/ads:ro"]   # web-app: user app web build (publish-web-app.sh)
     depends_on: { api: { condition: service_healthy } }
     restart: unless-stopped
 

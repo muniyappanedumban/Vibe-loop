@@ -1,3 +1,4 @@
+import { ReleaseNotes } from '../components/LoopRelease';
 import React, { useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useWindowDimensions } from 'react-native';
@@ -14,7 +15,7 @@ import { must, replaceLoop } from '../lib/sync';
 
 const STATUS: Record<string, { label: string; color: string; bg: string }> = {
   testing: { label: 'TESTING', color: C.violet, bg: C.violetSoft }, locked: { label: 'LOCKED', color: C.inkSoft, bg: '#ECE9F5' },
-  released: { label: 'RELEASED', color: '#12A27C', bg: C.mintSoft }, archived: { label: 'ARCHIVED', color: C.tangerine, bg: '#FFEEDF' }, draft: { label: 'DRAFT', color: C.inkSoft, bg: '#ECE9F5' },
+  released: { label: 'RELEASED', color: '#0D795C', bg: C.mintSoft }, archived: { label: 'ARCHIVED', color: C.tangerine, bg: '#FFEEDF' }, draft: { label: 'DRAFT', color: C.inkSoft, bg: '#ECE9F5' },
 };
 
 export function LoopsScreen({ navigation }: any) {
@@ -53,11 +54,11 @@ export function LoopsScreen({ navigation }: any) {
   );
 }
 
-const TEMPLATES = ['Comedy short', 'Educational', 'Series episode', 'Lifestyle', 'Podcast clip', 'Festival special'];
+const TEMPLATES = ['Comedy short', 'Educational', 'Series episode', 'Lifestyle', 'Podcast clip', 'Festival special', 'Cinema', 'Shorts'];
 export function NewLoop({ navigation, route }: any) {
   const create = useStore(s => s.createLoop);
   const [title, setTitle] = useState('');
-  const [tpl, setTpl] = useState(TEMPLATES[0]);
+  const [tpl, setTpl] = useState(() => (TEMPLATES.includes(route?.params?.template) ? route.params.template : TEMPLATES[0]));  // PRD-084: Create → Style presets
   const [size, setSize] = useState(20);
   const [min, setMin] = useState(70);
   const [hook, setHook] = useState('');
@@ -70,9 +71,9 @@ export function NewLoop({ navigation, route }: any) {
   };
   const Stepper = ({ v, set, lo, hi, step }: any) => (
     <View style={s.stepper}>
-      <Pressable onPress={() => set(Math.max(lo, v - step))} style={s.stepBtn} accessibilityLabel="Decrease"><Text style={s.stepTxt}>–</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => set(Math.max(lo, v - step))} style={s.stepBtn} accessibilityLabel="Decrease"><Text style={s.stepTxt}>–</Text></Pressable>
       <Text style={{ fontWeight: '700', fontSize: 22, minWidth: 44, textAlign: 'center' }}>{v}</Text>
-      <Pressable onPress={() => set(Math.min(hi, v + step))} style={s.stepBtn} accessibilityLabel="Increase"><Text style={s.stepTxt}>+</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => set(Math.min(hi, v + step))} style={s.stepBtn} accessibilityLabel="Increase"><Text style={s.stepTxt}>+</Text></Pressable>
     </View>
   );
   return (
@@ -135,6 +136,7 @@ export function LoopDetail({ navigation, route }: any) {
             <View style={s.pill}><Icon name="star" size={14} color={C.lime} /><Text style={s.pillT}>Health {h ?? '—'}</Text></View>
           </View>
         </LinearGradient>
+        <ReleaseNotes loopId={l.id} />
 
         {l.drafts.length > 1 ? (
           <View style={{ flexDirection: 'row', gap: 10, marginTop: S.lg }}>
@@ -158,7 +160,7 @@ export function LoopDetail({ navigation, route }: any) {
           <Card>
             <Text style={T.small}>On-device keyword summary of {counted(l).length} counted reactions</Text>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-              <View style={[s.sent, { backgroundColor: C.mintSoft }]}><Text style={{ fontWeight: '700', fontSize: 20, color: '#12A27C' }}>{sen.pos}</Text><Text style={T.small}>positive cues</Text><Text style={{ fontWeight: '700', marginTop: 4 }}>{sen.posTop.join(', ') || '—'}</Text></View>
+              <View style={[s.sent, { backgroundColor: C.mintSoft }]}><Text style={{ fontWeight: '700', fontSize: 20, color: '#0D795C' }}>{sen.pos}</Text><Text style={T.small}>positive cues</Text><Text style={{ fontWeight: '700', marginTop: 4 }}>{sen.posTop.join(', ') || '—'}</Text></View>
               <View style={[s.sent, { backgroundColor: C.dangerSoft }]}><Text style={{ fontWeight: '700', fontSize: 20, color: C.danger }}>{sen.neg}</Text><Text style={T.small}>concerns</Text><Text style={{ fontWeight: '700', marginTop: 4 }}>{sen.negTop.join(', ') || '—'}</Text></View>
             </View>
           </Card>
@@ -246,7 +248,7 @@ export function FanReact({ navigation, route }: any) {
         <Text style={{ color: '#fff', fontWeight: '700', marginTop: 18, marginBottom: 10 }}>How does this land?</Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {(['share', 'forme', 'work', 'skip'] as VibeKind[]).map(k => (
-            <Pressable key={k} onPress={() => setKind(k)} accessibilityLabel={VIBE_META[k].label} style={[s.vibeBtn, kind === k && { borderColor: C.lime, backgroundColor: 'rgba(200,244,90,0.12)' }]}>
+            <Pressable accessibilityRole="button" key={k} onPress={() => setKind(k)} accessibilityLabel={VIBE_META[k].label} style={[s.vibeBtn, kind === k && { borderColor: C.lime, backgroundColor: 'rgba(200,244,90,0.12)' }]}>
               <Vibe kind={k} size={40} /><Text style={{ color: '#fff', fontSize: 11, fontWeight: '700', textAlign: 'center' }}>{VIBE_META[k].label}</Text>
             </Pressable>
           ))}

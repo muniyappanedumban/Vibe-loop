@@ -44,6 +44,7 @@ export function DeleteAccount({ navigation }: any) {
           <Card>
             <Text style={T.h3}>What happens</Text>
             <Text style={[T.small, { marginTop: 8 }]}>• You're signed out on every device right away.{'\n'}• Your account is erased after the grace period (usually 30 days). Sign in before then to cancel.{'\n'}• Erased: profile, posts, comments, Moods, Blinks, friends, photos and videos, devices.{'\n'}• Chats you sent stay with the people you sent them to, shown as "Deleted account".{'\n'}• Payment records are kept as the law requires.</Text>
+            <Btn small kind="ghost" title="Just need a break? Deactivate instead" icon="clock" onPress={() => navigation.navigate('DeactivateAccount')} style={{ marginTop: 12 }} />
             <Btn small kind="ghost" title="Download my data first" icon="download" onPress={() => navigation.navigate('MyData')} style={{ marginTop: 12 }} />
             <Field label={`Type your @ID (${handle}) to confirm`} value={confirm} onChangeText={setConfirm} autoCapitalize="none" placeholder={handle} />
             <Btn kind="danger" title={busy ? 'Deleting…' : 'Delete my account'} disabled={busy || confirm.trim().length < 2} onPress={del} />
@@ -52,6 +53,35 @@ export function DeleteAccount({ navigation }: any) {
       </Screen>
       {toast}
     </View>
+  );
+}
+
+/** EM-17-044 Take a break: temporary deactivation (dendo-01's POST /me/deactivate). Signing in again brings it back. */
+export function DeactivateAccount({ navigation }: any) {
+  const { toast, show } = useToast(); const [confirm, setConfirm] = useState(''); const [secret, setSecret] = useState(''); const [need, setNeed] = useState(false); const [busy, setBusy] = useState(false);
+  const handle = useSession(s => s.accounts.find(a => a.id === s.activeId)?.handle) ?? '';
+  const go = async () => {
+    setBusy(true);
+    try {
+      const sec = secret.trim(); const body: any = { confirm: confirm.trim() };
+      if (sec) /^\d{6}$/.test(sec) ? (body.totp = sec) : (body.password = sec);
+      await call('POST', '/me/deactivate', body);
+      await signOut(); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] });
+    } catch (e: any) { if (e?.status === 401) { setNeed(true); show("Confirm it's you with your password or authenticator code", 'err'); } else show(e.message, 'err'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <View style={{ flex: 1 }}><Screen>
+      <Header title="Take a break" sub="Deactivate your account for a while" />
+      <Card>
+        <Text style={T.h3}>What happens</Text>
+        <Text style={[T.small, { marginTop: 8 }]}>• Your profile, Drops, Blinks and Moods are hidden from everyone.{'\n'}• People can't message, call or follow you, and you get no notifications.{'\n'}• You're signed out on every device.{'\n'}• Nothing is deleted. Sign in again any time to come back as you were.</Text>
+        <Field label={`Type your @ID (${handle}) to confirm`} value={confirm} onChangeText={setConfirm} autoCapitalize="none" placeholder={handle} />
+        {need ? <Field label="Password or 6-digit authenticator code" value={secret} onChangeText={setSecret} secureTextEntry /> : null}
+        <Btn kind="ink" title={busy ? 'Working…' : 'Deactivate for now'} disabled={busy || confirm.trim().length < 2} onPress={go} />
+        <Btn small kind="ghost" title="Delete my account instead" style={{ marginTop: 10 }} onPress={() => navigation.navigate('DeleteAccount')} />
+      </Card>
+    </Screen>{toast}</View>
   );
 }
 
@@ -112,7 +142,7 @@ export function AccountStanding({ navigation }: any) {
         <Header title="Account standing" sub="Actions on your account and your appeals" back={!d?.suspended && navigation.canGoBack()} />
         {!d ? (err ? <Card><Text style={T.body}>{err}</Text></Card> : <ActivityIndicator color={C.violet} />) : (<>
           <Card style={d.suspended ? { borderColor: C.danger } : undefined}>
-            <Row icon={d.suspended || d.restrictedUntil ? 'flag' : 'check'} tint={d.suspended ? C.danger : d.restrictedUntil ? C.tangerine : '#12A27C'}
+            <Row icon={d.suspended || d.restrictedUntil ? 'flag' : 'check'} tint={d.suspended ? C.danger : d.restrictedUntil ? C.tangerine : '#0D795C'}
               title={d.suspended ? 'Your account is suspended' : d.restrictedUntil ? 'Your account is limited' : 'All good'}
               sub={d.suspended ? 'You broke the House Rules. You can appeal if you think we got it wrong.' : d.restrictedUntil ? `Sending and posting are paused until ${new Date(d.restrictedUntil).toLocaleString('en-IN')} because of unusual activity.` : 'No actions against your account.'}
               right={d.suspended ? <AppealBtn kind="ban" /> : d.restrictedUntil ? <AppealBtn kind="restrict" /> : undefined} />
@@ -125,7 +155,7 @@ export function AccountStanding({ navigation }: any) {
               <Field label="Tell us why we should look again (10+ characters)" value={reason} onChangeText={setReason} multiline placeholder="What happened, and why it follows the rules" />
               <View style={{ flexDirection: 'row', gap: 8 }}><Btn small kind="ghost" title="Cancel" onPress={() => setOpen(null)} style={{ flex: 1 }} /><Btn small title={busy ? 'Sending…' : 'Send appeal'} disabled={busy || reason.trim().length < 10} onPress={send} style={{ flex: 1 }} /></View>
             </Card>) : null}
-          {d.appeals.length ? <Section title="Your appeals"><Card>{d.appeals.map(a => <Row key={a.id} icon={a.status === 'open' ? 'clock' : a.status === 'reversed' ? 'check' : 'close'} tint={a.status === 'reversed' ? '#12A27C' : a.status === 'open' ? C.tangerine : C.inkSoft}
+          {d.appeals.length ? <Section title="Your appeals"><Card>{d.appeals.map(a => <Row key={a.id} icon={a.status === 'open' ? 'clock' : a.status === 'reversed' ? 'check' : 'close'} tint={a.status === 'reversed' ? '#0D795C' : a.status === 'open' ? C.tangerine : C.inkSoft}
             title={`${KIND[a.kind] ?? a.kind} · ${a.status === 'open' ? 'under review' : a.status === 'reversed' ? 'reversed' : 'decision kept'}`} sub={[a.note, ago(a.at)].filter(Boolean).join(' · ')} />)}</Card></Section> : null}
           {!d.suspended && !navigation.canGoBack() ? <Btn title="Continue to VibeLoop" style={{ marginTop: S.lg }} onPress={() => { useGate.setState({ kind: null, message: '' }); navigation.reset({ index: 0, routes: [{ name: useSession.getState().module === 'chat' ? 'ChatMain' : 'Main' }] }); }} /> : null}
           {d.suspended ? <Btn kind="ghost" title="Sign out" style={{ marginTop: S.lg }} onPress={async () => { useGate.setState({ kind: null, message: '' }); await signOut(); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} /> : null}

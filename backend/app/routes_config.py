@@ -2,6 +2,7 @@
 import jwt, json, hashlib
 from fastapi.responses import Response
 from fastapi import APIRouter, Depends, HTTPException, Header, Body, Request
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -60,11 +61,41 @@ def bump(db: Session) -> int:
 @router.get("/admin/config/layers")
 def get_layers(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return {"version": R.version(db), "layers": R.layers(db)}
 
+# EM-24-010 / EM-25-026: every layer change keeps a snapshot of the layer before it, so any change can be rolled back.
+HIST_NS = "config_hist"; HIST_KEEP = 50
+
+def _snapshot(db: Session, layer_key: str, before, after, a: M.User, v: int, action: str):
+    db.merge(M.KV(ns=HIST_NS, key=f"{layer_key}:{v}", value={"layer": layer_key, "version": v, "action": action, "before": before, "after": after,
+                                                          "by": a.handle, "at": M.now_ms()}))
+    keys = sorted((r.key for r in db.scalars(select(M.KV).where(M.KV.ns == HIST_NS, M.KV.key.like(f"{layer_key}:%")))), key=lambda k: int(k.rsplit(":", 1)[1]))
+    for k in keys[:-HIST_KEEP]: db.delete(db.get(M.KV, (HIST_NS, k)))
+
+@router.get("/admin/config/{layer_key}/history")
+def layer_history(layer_key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == HIST_NS, M.KV.key.like(f"{layer_key}:%")))]
+    return sorted(rows, key=lambda x: -x["version"])
+
+@router.post("/admin/config/{layer_key}/rollback/{version}")
+def rollback_layer(layer_key: str, version: int, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Put the layer back the way it was just before change `version` (validated like any other write; itself undoable)."""
+    h = db.get(M.KV, (HIST_NS, f"{layer_key}:{version}"))
+    if not h: raise HTTPException(404, "No such change for this layer")
+    target = h.value["before"]; cur = db.get(M.KV, ("config", layer_key)); before = cur.value if cur else None
+    if target is None:
+        if layer_key == "base": raise HTTPException(400, "The base layer can't be removed")
+        if cur: db.delete(cur)
+    else:
+        if err := R.validate_layer(layer_key, target, R.layers(db)): raise HTTPException(400, f"Can't roll back: {err}")
+        db.merge(M.KV(ns="config", key=layer_key, value=target))
+    v = bump(db); _snapshot(db, layer_key, before, target, a, v, f"rollback of v{version}")
+    audit(db, a.handle, "config.layer_rollback", f"{layer_key} to before v{version} -> v{v}"); db.commit(); return {"ok": True, "version": v}
+
 @router.put("/admin/config/{layer_key}")
 def put_layer(layer_key: str, override: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if err := R.validate_layer(layer_key, override, R.layers(db)): raise HTTPException(400, err)
     if err := R.validate_theme_layer(layer_key, override, R.layers(db)): raise HTTPException(422, err)
-    db.merge(M.KV(ns="config", key=layer_key, value=override)); v = bump(db)
+    cur = db.get(M.KV, ("config", layer_key)); before = cur.value if cur else None
+    db.merge(M.KV(ns="config", key=layer_key, value=override)); v = bump(db); _snapshot(db, layer_key, before, override, a, v, "put")
     audit(db, a.handle, "config.layer_put", f"{layer_key} v{v}"); db.commit(); return {"ok": True, "version": v}
 
 @router.delete("/admin/config/{layer_key}")
@@ -74,7 +105,7 @@ def del_layer(layer_key: str, a: M.User = Depends(STAFF), db: Session = Depends(
     if not r: raise HTTPException(404, "No such layer")
     rest = {k: v for k, v in R.layers(db).items() if k != layer_key}
     if "base" in rest and (err := R.validate_layer("base", rest["base"], rest)): raise HTTPException(400, err)
-    db.delete(r); v = bump(db); audit(db, a.handle, "config.layer_delete", f"{layer_key} v{v}"); db.commit(); return {"ok": True, "version": v}
+    before = r.value; db.delete(r); v = bump(db); _snapshot(db, layer_key, before, None, a, v, "delete"); audit(db, a.handle, "config.layer_delete", f"{layer_key} v{v}"); db.commit(); return {"ok": True, "version": v}
 
 @router.get("/admin/config/preview")
 def preview(country: str = "IN", slab: str | None = None, lang: str = "en", a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
@@ -84,12 +115,49 @@ def preview(country: str = "IN", slab: str | None = None, lang: str = "en", a: M
 def theme_presets(a: M.User = Depends(STAFF)):
     return {m: [{"key": k, "default": k == R.THEME_DEFAULT[m], **v} for k, v in ps.items()] for m, ps in R.THEME_PRESETS.items()}
 
+from . import feature_schedule as _FS  # noqa: E402  EM-02-031 scheduled feature switches
+router.include_router(_FS.router)
+
+@router.get("/admin/theme/campaigns")
+def get_theme_campaigns(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    return (R.kv(db, "appcfg", "themeCampaigns") or {}).get("items", [])
+
+@router.put("/admin/theme/campaigns")
+def put_theme_campaigns(items: list = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """EM-04-036 festival themes: [{key, name, startAt, endAt, zones?, enabled?, theme}] — each theme is validated and its
+    contrast checked on top of every existing layer, exactly like a theme layer."""
+    import re as _re
+    if not isinstance(items, list) or len(items) > 30: raise HTTPException(400, "Up to 30 theme campaigns")
+    keys = set(); ex = R.layers(db)
+    for c in items:
+        if not isinstance(c, dict) or set(c) - {"key", "name", "startAt", "endAt", "zones", "enabled", "theme"}: raise HTTPException(400, "Fields: key, name, startAt, endAt, zones, enabled, theme")
+        if not _re.match(r"^[a-z0-9_-]{2,30}$", str(c.get("key", ""))) or c["key"] in keys: raise HTTPException(400, "Each campaign needs a unique key (a-z, 0-9, _ -)")
+        keys.add(c["key"])
+        if not isinstance(c.get("startAt"), int) or not isinstance(c.get("endAt"), int) or c["endAt"] <= c["startAt"]: raise HTTPException(400, f"{c['key']}: startAt < endAt (ms)")
+        if c["endAt"] - c["startAt"] > 60 * 86_400_000: raise HTTPException(400, f"{c['key']}: a festival theme runs at most 60 days")
+        if not isinstance(c.get("zones", []), list): raise HTTPException(400, f"{c['key']}: zones is a list")
+        if err := R.validate_theme_layer(f"zone:campaign-{c['key']}"[:35], {"theme": c.get("theme")}, ex): raise HTTPException(422, f"{c['key']}: {err}")
+    db.merge(M.KV(ns="appcfg", key="themeCampaigns", value={"items": items})); bump(db); audit(db, a.handle, "config.theme_campaigns", ",".join(keys)); db.commit()
+    return items
+
 @router.get("/admin/zones")
 def get_zones(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return R.zones(db)
 @router.put("/admin/zones")
 def put_zones(z: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    import re as _re
     for k, v in z.items():
         if not isinstance(v, dict) or not isinstance(v.get("countries", []), list) or len(k) > 30: raise HTTPException(400, f"Zone {k} is invalid")
+        # EM-11 hierarchy: level region|zone|city|town|local_area, parent zone, and states / districts / PIN codes it covers
+        if v.get("level", "region") not in R.ZONE_LEVELS: raise HTTPException(400, f"Zone {k}: level is one of {', '.join(R.ZONE_LEVELS)}")
+        if v.get("parent") and (v["parent"] not in z or v["parent"] == k): raise HTTPException(400, f"Zone {k}: parent must be another zone in this list")
+        for f in ("states", "districts", "pins"):
+            if not isinstance(v.get(f, []), list) or len(v.get(f, [])) > 5000: raise HTTPException(400, f"Zone {k}: {f} must be a list (≤ 5000)")
+        if any(not _re.match(r"^[1-9][0-9]{5}$", str(p)) for p in v.get("pins", [])): raise HTTPException(400, f"Zone {k}: PIN codes are 6 digits")
+    seen, cur = set(), None
+    for k in z:  # no parent loops
+        cur, seen = k, set()
+        while cur and cur not in seen: seen.add(cur); cur = z[cur].get("parent")
+        if cur: raise HTTPException(400, f"Zone {k}: parent chain loops")
     db.merge(M.KV(ns="appcfg", key="zones", value=z)); bump(db); audit(db, a.handle, "config.zones", ",".join(z)); db.commit(); return z
 
 @router.get("/admin/slabs")
