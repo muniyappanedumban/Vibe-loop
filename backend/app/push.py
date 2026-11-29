@@ -10,6 +10,7 @@ from sqlalchemy import select, func, delete
 from sqlalchemy.orm import Session
 from .db import get_db, SessionLocal
 from . import models as M
+from . import session_end  # noqa: F401  at import, never first inside a worker (see main.py)
 from .security import current_user, current_sid, require, audit
 
 log = logging.getLogger("vibeloop")

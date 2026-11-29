@@ -431,6 +431,18 @@ def test_purge_still_deletes_push_tokens():
     assert ("push_tokens", "user_id") in PURGE_DELETE
 
 
+@pytest.mark.parametrize("first", ["app.main", "app.push", "app.security_push"])
+def test_the_commit_listeners_are_there_from_the_start(first):
+    """Registered late, inside a commit or a push worker, they break whichever commit is running: its request answers 500 after it was saved."""
+    code = f"import {first}, sys; from sqlalchemy.orm import Session; m = sys.modules.get('app.session_end'); assert m; from sqlalchemy import event; assert event.contains(Session, 'after_commit', m._bye) and event.contains(Session, 'after_transaction_end', m._no_bye)"
+    r = subprocess.run([sys.executable, "-c", code], cwd=APP.parent, env=os.environ.copy(), capture_output=True, text=True, timeout=120); assert r.returncode == 0, r.stderr[-800:]
+
+def test_no_session_listener_is_added_inside_a_function():
+    for f, n in _functions():
+        for x in ast.walk(n):
+            assert not (isinstance(x, ast.Call) and isinstance(x.func, ast.Attribute) and x.func.attr == "listens_for" and x.args and getattr(x.args[0], "id", "") == "Session"), f"{f}:{n.name}"
+
+
 # ---- migration on a filled database ----
 def test_migration_up_and_down_with_rows():
     import psycopg

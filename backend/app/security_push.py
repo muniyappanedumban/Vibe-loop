@@ -5,6 +5,7 @@ name, address, code or device. Events that already send their own push (new devi
 from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 from . import models as M
+from . import session_end  # noqa: F401  at import, never first inside a commit (see main.py)
 
 NOT_YOU = "If this wasn't you, open Login & security now."
 EVENTS = {  # SecurityEvent.kind -> (title, body)
