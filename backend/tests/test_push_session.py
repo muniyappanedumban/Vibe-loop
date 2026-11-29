@@ -351,6 +351,7 @@ def test_deletion_event_only_where_it_can_still_be_stopped(client, three, monkey
     got = _texts(monkeypatch); client.post("/me/delete", headers=three[0], json={"confirm": client.get("/me", headers=three[0]).json()["handle"]})
     assert sorted(got) == [(x, push.BYES["deleting" if grace else "deleted"][0]) for x in ("1", "2", "old")]
     with SessionLocal() as db: assert len(db.scalars(select(M.SecurityEvent).where(M.SecurityEvent.user_id == UID, M.SecurityEvent.kind == "deletion_scheduled")).all()) == (1 if grace else 0)
+    with SessionLocal() as db: assert db.scalar(select(M.Audit).where(M.Audit.action == "privacy.self_delete", M.Audit.detail == f"grace={grace}d")), "the audit entry is written either way"
 
 def test_email_change_is_one_commit():
     src = (APP / "routes_recovery.py").read_text(); i = src.index("_signout_others(db, u, sid)"); assert src[i:src.index("return {\"email\"", i)].count("db.commit()") == 1
