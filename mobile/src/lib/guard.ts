@@ -2,7 +2,7 @@
 // security screens, and anything in Hush for commercial content. Renderers ask quiet() before showing anything full-screen.
 import { create } from 'zustand';
 
-export const SENSITIVE = new Set(['Call', 'GroupCall', 'SignIn', 'AccountRecovery', 'TwoFactor', 'SecurityCenter', 'Devices', 'DeleteAccount',
+export const SENSITIVE = new Set(['Call', 'GroupCall', 'SignIn', 'AccountRecovery', 'TwoFactor', 'SecurityCenter', 'ChangePassword', 'Devices', 'DeleteAccount',
   'Payout', 'PayoutDetails', 'BusinessBilling', 'Stash', 'ProductView', 'Backstage', 'Subscriptions', 'GuardianConsent', 'Onboarding']);
 export const useRoute = create<{ name: string | null; module: 'social' | 'chat'; overlay: string | null }>(() => ({ name: null, module: 'social', overlay: null }));
 /** One interruptive layer at a time, highest priority first: consent → announcement → full-screen promo → popup/toast.

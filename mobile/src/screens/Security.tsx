@@ -33,6 +33,7 @@ export function SecurityCenter({ navigation }: any) {
       <Card>
         {sec.twoFactor !== false || mfa?.enabled ? <Row icon="lock" title="Two-factor sign-in" sub={mfa ? (mfa.enabled ? `On · ${mfa.recoveryCodesLeft} recovery codes left` : 'Off · add an authenticator app') : '…'}
           right={mfa ? <Tag label={mfa.enabled ? 'ON' : 'OFF'} color={mfa.enabled ? '#0D795C' : C.inkSoft} bg={mfa.enabled ? C.mintSoft : C.line} /> : undefined} onPress={() => navigation.navigate('TwoFactor')} /> : null}
+        <Row icon="lock" title="Change password" sub="Signs you out on every device" onPress={() => navigation.navigate('ChangePassword')} />
         {sec.sessionList !== false ? <Row icon="layers" title="Your devices" sub="See where you're signed in and sign devices out" onPress={() => navigation.navigate('Devices')} /> : null}
         <Row icon="clock" title="Account activity" sub="Sign-ins, new devices and security changes" onPress={() => navigation.navigate('AccountActivity')} />
         <Row icon="link" title="Sign-in email" sub="Change the email you sign in with (codes to old + new inbox)" onPress={() => navigation.navigate('ChangeEmail')} />

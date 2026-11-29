@@ -130,6 +130,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   // login safety, privacy & standing (P0 steps 1–7)
   { name: 'SecurityCenter', folder: '80-security-center' },
   { name: 'TwoFactor', folder: '81-two-factor' },
+  { name: 'ChangePassword', folder: '81b-change-password' },
   { name: 'Devices', folder: '82-your-devices' },
   { name: 'AccountActivity', folder: '83-account-activity' },
   { name: 'AccountStanding', folder: '84-account-standing' },

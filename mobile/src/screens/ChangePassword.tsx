@@ -1,0 +1,58 @@
+// Change password (POST /me/password, owner decision 29 Nov). Passwords live only in this screen's state: hidden fields, cleared after
+// every attempt, when the screen loses focus and when the app goes to the background. Nothing is logged, stored or queued offline.
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Text, View, type TextInputProps } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { C, S, T } from '../theme/tokens';
+import { Screen, Header, Card, Btn, Field } from '../components/UI';
+import { call, online } from '../lib/api';
+import { signOutHere } from '../lib/sync';
+import { MAX_PASSWORD, MIN_PASSWORD, changeFailure, passwordProblem } from '../lib/passwordRules';
+
+const Hidden = (p: TextInputProps & { label: string }) =>
+  <Field {...p} secureTextEntry autoCapitalize="none" autoCorrect={false} spellCheck={false} maxLength={MAX_PASSWORD} />;
+
+export function ChangePassword({ navigation }: any) {
+  const [cur, setCur] = useState(''); const [a, setA] = useState(''); const [b, setB] = useState(''); const [code, setCode] = useState('');
+  const [mfa, setMfa] = useState<boolean | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  const [gone, setGone] = useState(false); const sending = useRef(false);
+  const clear = useCallback(() => { setCur(''); setA(''); setB(''); setCode(''); }, []);
+  useFocusEffect(useCallback(() => clear, [clear]));
+  useEffect(() => { const s = AppState.addEventListener('change', st => { if (st === 'background') clear(); }); return () => s.remove(); }, [clear]);
+  useEffect(() => { call<{ enabled: boolean }>('GET', '/me/2fa').then(r => setMfa(!!r.enabled)).catch(() => setMfa(null)); }, []);
+
+  const save = async () => {
+    if (sending.current) return;
+    const bad = passwordProblem(cur, a, b);
+    if (bad) return setMsg(bad);
+    sending.current = true; setBusy(true); setMsg('');
+    const body = { current: cur, new: a, ...(code ? { totp: code } : {}) };
+    clear();
+    try { await call('POST', '/me/password', body); setGone(true); }
+    catch (e: any) { setMsg(changeFailure(e?.status ?? 0, String(e?.message ?? '')).text); }
+    finally { sending.current = false; setBusy(false); }
+  };
+  if (gone) return (
+    <Screen><Header title="Password changed" /><Card>
+      <Text style={T.body}>Every device was signed out, including this one. Sign in again with your new password.</Text>
+      <Btn title="Continue" onPress={() => signOutHere()} style={{ marginTop: S.md }} />
+    </Card></Screen>);
+  const ready = online() && !busy && !!cur && [...a].length >= MIN_PASSWORD && !!b && (mfa !== true || code.length === 6) && (!code || code.length === 6);
+  return (
+    <Screen>
+      <Header title="Change password" sub={`${MIN_PASSWORD} characters or more`} />
+      <Card>
+        <Text style={[T.small, { marginBottom: S.md }]}>Changing it signs you out everywhere: your other devices and this one.</Text>
+        <Hidden label="Current password" value={cur} onChangeText={setCur} autoComplete="current-password" textContentType="password" />
+        <Hidden label="New password" value={a} onChangeText={setA} autoComplete="new-password" textContentType="newPassword" />
+        <Hidden label="New password again" value={b} onChangeText={setB} autoComplete="new-password" textContentType="newPassword" />
+        {mfa === false ? null : <Field label={mfa ? 'Authenticator code' : 'Authenticator code (if you use one)'} value={code} onChangeText={t => setCode(t.replace(/\D/g, '').slice(0, 6))}
+          keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={6} />}
+        {msg ? <View accessibilityLiveRegion="assertive"><Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginBottom: S.md }]}>{msg}</Text></View> : null}
+        {!online() ? <Text style={[T.small, { marginBottom: S.md }]}>Sign in to change your password.</Text> : null}
+        <Btn title={busy ? 'Changing…' : 'Change password'} icon="lock" disabled={!ready} onPress={save} />
+        <Btn small kind="ghost" title="Cancel" disabled={busy} onPress={() => { clear(); navigation.goBack(); }} style={{ marginTop: 10 }} />
+      </Card>
+    </Screen>
+  );
+}
