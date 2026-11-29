@@ -408,6 +408,7 @@ def request_payout(b: PayoutIn, u: M.User = Depends(require("creator", "owner"))
     from .routes_money import settings as money_settings
     paise = round(b.amount * 100); minimum = int(money_settings(db)["minPayout"])
     if paise < minimum: raise HTTPException(400, f"Minimum payout is ₹{minimum / 100:g}")
+    ledger.creator_lock(db, u.id)   # from here to the commit no hold, no second request and no release can come in between
     if ledger.held(db, u.id): raise HTTPException(403, "Payouts are on hold for your account — contact support")
     from .routes_recovery import payout_cooldown
     if payout_cooldown(db, u.id): raise HTTPException(403, "Payouts pause for 72 hours after an email change or account recovery")

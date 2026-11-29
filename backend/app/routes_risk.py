@@ -207,6 +207,13 @@ class ResolveIn(BaseModel):
     action: Literal["dismiss", "confirm", "hold", "release", "suspend"]
     note: str = Field(min_length=3, max_length=300)
 
+def _end_hold(db: Session, uid: str, by: str):
+    """A risk hold ends; a payment dispute that is still open keeps the payouts held under its own name."""
+    from . import ledger as L, disputes as D
+    L.creator_lock(db, uid)
+    L.set_hold(db, uid, False, "", by)
+    if (d := D.open_for(db, uid)): L.set_hold(db, uid, True, D._reason(d), by)
+
 @router.post("/admin/risk/flags/{fid}/resolve")
 def resolve(fid: str, b: ResolveIn, a: M.User = Depends(RISK), db: Session = Depends(get_db)):
     from . import ledger as L
@@ -215,7 +222,7 @@ def resolve(fid: str, b: ResolveIn, a: M.User = Depends(RISK), db: Session = Dep
     uid = f.subject_id if f.subject_type in ("user", "creator") else (f.evidence or {}).get("authorId")
     if b.action in ("hold", "release", "suspend") and not uid: raise HTTPException(400, "This flag has no account to act on")
     if b.action == "hold": L.set_hold(db, uid, True, f"risk:{f.id} {b.note}", a.handle); f.status = "confirmed"
-    elif b.action == "release": L.set_hold(db, uid, False, "", a.handle); f.status = "dismissed"
+    elif b.action == "release": _end_hold(db, uid, a.handle); f.status = "dismissed"
     elif b.action == "suspend":
         u = db.get(M.User, uid)
         if not u: raise HTTPException(404, "Account not found")
@@ -223,7 +230,7 @@ def resolve(fid: str, b: ResolveIn, a: M.User = Depends(RISK), db: Session = Dep
     elif b.action == "confirm": f.status = "confirmed"
     else:
         f.status = "dismissed"
-        if f.action == "auto_hold" and uid and (h := db.get(L.PayoutHold, uid)) and h.reason.startswith(f"risk:{f.id}"): L.set_hold(db, uid, False, "", a.handle)
+        if f.action == "auto_hold" and uid and (h := db.get(L.PayoutHold, uid)) and h.reason.startswith(f"risk:{f.id}"): _end_hold(db, uid, a.handle)
     f.action, f.reviewed_by, f.note = b.action, a.handle, b.note
     audit(db, a.handle, f"risk.{b.action}", f"{fid} {f.kind} {f.subject_id} {b.note}"); db.commit()
     return fj(f, {u.id: u for u in [db.get(M.User, f.subject_id)] if u})

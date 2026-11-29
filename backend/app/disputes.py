@@ -33,16 +33,32 @@ def _get(db: Session, did: str):
 def _json(d: dict) -> dict: return {k: d.get(k) for k in ("id", "provider", "providerRef", "orderId", "amount", "status", "reason", "at", "history")}
 
 
-def _hold(db: Session, d: dict, by: str):
-    from .ledger import PayoutHold
-    o = db.get(M.Order, d["orderId"]) if d.get("orderId") else None
-    if o and o.creator_id and not db.get(PayoutHold, o.creator_id):
-        db.add(PayoutHold(creator_id=o.creator_id, reason=f"chargeback {d['id']}"[:200], by=by)); d["heldCreator"] = o.creator_id
+def _reason(d: dict) -> str: return f"chargeback {d['id']}"[:200]
 
+def _creator(db: Session, d: dict) -> str | None:
+    o = db.get(M.Order, d["orderId"]) if d.get("orderId") else None
+    return o.creator_id if o else None
+
+def _hold(db: Session, d: dict, by: str):
+    from . import ledger as L
+    if not (cid := _creator(db, d)): return
+    L.creator_lock(db, cid); free = not L.held(db, cid)
+    L.set_hold(db, cid, True, _reason(d), by)
+    if free: d["heldCreator"] = cid
+
+def open_for(db: Session, cid: str, but: str | None = None) -> dict | None:
+    """The oldest dispute still open about this creator's sales."""
+    rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS).execution_options(populate_existing=True)) if r.value.get("status") == "open" and r.value["id"] != but]
+    return min((d for d in rows if _creator(db, d) == cid), key=lambda d: d["at"], default=None)
 
 def _release(db: Session, d: dict):
-    from .ledger import PayoutHold
-    if (cid := d.get("heldCreator")) and (h := db.get(PayoutHold, cid)) and h.reason == f"chargeback {d['id']}"[:200]: db.delete(h)
+    """Ends the hold a dispute put on, unless another dispute about the same creator is open (then it goes on under that one's name)."""
+    from . import ledger as L
+    if not (cid := d.get("heldCreator") or _creator(db, d)): return
+    L.creator_lock(db, cid); h = db.get(L.PayoutHold, cid, populate_existing=True)
+    if not h or not h.reason.startswith("chargeback "): return   # a person's or the risk engine's hold stays
+    if (other := open_for(db, cid, d["id"])): h.reason = _reason(other); db.flush()
+    else: L.set_hold(db, cid, False, "", "disputes")
 
 
 def _log(d: dict, by: str, what: str): d["history"] = [*(d.get("history") or []), {"at": M.now_ms(), "by": by, "what": what}][-50:]
@@ -55,6 +71,10 @@ def open_dispute(db: Session, provider: str, ref: str, order_id: str | None, amo
     d = {"id": did, "provider": provider, "providerRef": ref, "orderId": o.id if o else None, "amount": min(amount, o.amount) if o else amount,
          "status": "open" if o else "unmatched", "reason": reason[:200], "at": M.now_ms(), "history": []}
     _log(d, by, "opened" if o else "opened — no matching order")
+    if o and o.creator_id:
+        from . import ledger as L
+        L.creator_lock(db, o.creator_id)   # the same event delivered twice at once: the second waits here and finds the first
+        if (r := db.get(M.KV, (NS, did), populate_existing=True)): return r.value
     if o: _hold(db, d, by)
     db.add(M.KV(ns=NS, key=did, value=d)); db.flush(); audit(db, by, "dispute.open", f"{did} order {d['orderId']} {d['amount']}"); return d
 

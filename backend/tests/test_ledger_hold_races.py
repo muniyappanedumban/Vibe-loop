@@ -1,0 +1,163 @@
+"""Rows coming due, holds, disputes and payout requests take turns per creator; nothing is paid twice, freed while held, or left held for ever."""
+import threading, time
+import pytest
+from app import models as M, ledger as L, disputes as D
+from app.db import SessionLocal
+from tests.test_payouts_kyc import KYC, request_payout, setup
+from tests.test_ledger import money_on, _order, _pay
+
+C = "usr_riya"; PAST, FUTURE = -1000, 86_400_000
+def row(status="pending", at=PAST, net=5000, cid=C, kind="tip"):
+    with SessionLocal() as db:
+        e = L.LedgerEntry(account="creator", creator_id=cid, kind=kind, gross=net, net=net, status=status, available_at=M.now_ms() + at, idem=M.nid("t")); db.add(e); db.commit(); return e.id
+def st(i):
+    with SessionLocal() as db: return db.get(L.LedgerEntry, i).status
+def hold(on, cid=C, reason="staff"):
+    with SessionLocal() as db: L.set_hold(db, cid, on, reason, "t"); db.commit()
+def is_held(cid=C):
+    with SessionLocal() as db: return L.held(db, cid)
+def release(cid=C):
+    with SessionLocal() as db: n = L.release_due(db, cid); db.commit(); return n
+def behind(first, second):
+    """`first` runs and stays uncommitted; `second` starts on its own connection; then `first` commits. Returns (second waited, its result)."""
+    out, a = [], SessionLocal(); first(a); a.flush()
+    def go():
+        with SessionLocal() as b:
+            try: out.append(second(b)); b.commit()
+            except Exception as e: out.append(e)
+    t = threading.Thread(target=go); t.start(); t.join(0.7); waited = t.is_alive(); a.commit(); a.close(); t.join(10); assert not t.is_alive(); return waited, out[0]
+def on(db): L.set_hold(db, C, True, "staff", "t")
+def off(db): L.set_hold(db, C, False, "", "t")
+def due(db): return L.release_due(db, C)
+
+
+# ---------- rows coming due against a hold, each order ----------
+def test_due_alone_and_not_due(client):
+    a, b = row(), row(at=FUTURE); assert release() == 1 and (st(a), st(b)) == ("available", "pending")
+def test_due_under_a_hold(client): hold(True); i = row(); assert release() == 0 and st(i) == "held"
+def test_hold_first_then_due(client): i = row(); assert behind(on, due) == (True, 0) and st(i) == "held"
+def test_due_first_then_hold(client): i = row(); assert behind(due, on)[0] and st(i) == "held"
+def test_hold_ending_first_then_due(client): hold(True); i = row(); assert behind(off, due)[0] and st(i) == "available"
+def test_due_first_then_hold_ending(client): hold(True); i = row(); assert behind(due, off)[0] and st(i) == "available"
+def test_two_releases_count_a_row_once(client): row(); assert behind(due, due) == (True, 0)
+def test_an_earlier_read_is_never_written_back(client):
+    """What the old code did: rows read, a hold commits, the rows are saved as available."""
+    i = row()
+    with SessionLocal() as db: e = db.get(L.LedgerEntry, i); hold(True); L.release_due(db, C); db.commit(); assert e.status == "held"
+    assert st(i) == "held"
+def test_another_creator_never_waits(client): i = row(cid="u4"); assert behind(on, lambda b: L.release_due(b, "u4")) == (False, 1) and st(i) == "available"
+def test_nothing_due_takes_no_lock(client): row(at=FUTURE); assert behind(on, due) == (False, 0)
+
+def test_release_for_everybody_leaves_a_busy_creator_for_later(client):
+    a, b = row(), row(cid="u4"); w, n = behind(lambda db: L.creator_lock(db, C), lambda db: L.release_due(db)); assert not w and (st(a), st(b)) == ("pending", "available")
+    with SessionLocal() as db: assert L.release_due(db) >= 1; db.commit()
+    assert st(a) == "available"
+
+@pytest.mark.parametrize("status", ["available", "pending", "held"])
+@pytest.mark.parametrize("at,end", [(PAST, "available"), (FUTURE, "pending")])
+def test_hold_on_and_off_gives_every_row_back(client, status, at, end): i = row(status, at); hold(True); assert st(i) == "held"; hold(False); assert st(i) == end
+def test_payout_rows_are_never_touched(client):
+    a, b = row("requested", kind="payout", net=-100), row("paid", kind="payout", net=-100); hold(True); release(); hold(False); release(); assert (st(a), st(b)) == ("requested", "paid")
+@pytest.mark.parametrize("at,end", [(PAST, "available"), (FUTURE, "pending")])
+def test_a_row_left_held_without_a_hold_comes_free(client, at, end): i = row("held", at); release(); assert st(i) == end
+def test_a_row_held_under_a_hold_does_not(client): i = row("pending", FUTURE); hold(True); release(); assert st(i) == "held"
+
+
+# ---------- every caller of release_due ----------
+CALLERS = [("riya", "/me/earnings"), ("riya", "/money/me"), ("admin", "/admin/ledger/summary"), ("admin", "/admin/books/liability"), ("admin", f"/admin/ledger/creators/{C}")]
+def get(client, hdr, url): return client.get(url, headers=hdr)
+@pytest.mark.parametrize("who,url", CALLERS[:4])
+def test_callers_under_a_hold_free_nothing_and_without_one_see_it(client, admin, riya, who, url):
+    h = {"riya": riya, "admin": admin}[who]; hold(True); i = row(); assert get(client, h, url).status_code == 200 and st(i) == "held"
+    hold(False); assert get(client, h, url).status_code == 200 and st(i) == "available"
+def test_people_opening_earnings_while_a_hold_goes_on_and_off(client, admin, riya):
+    ids = [row() for _ in range(5)]; stop = threading.Event(); bad = []
+    def look():
+        while not stop.is_set():
+            for h, u in ((riya, "/me/earnings"), (admin, "/admin/books/liability")):
+                r = client.get(u, headers=h); r.status_code == 200 or bad.append(r.status_code)
+    ts = [threading.Thread(target=look) for _ in range(3)]; [t.start() for t in ts]
+    for _ in range(8): hold(True); hold(False); ids.append(row())
+    hold(True); stop.set(); [t.join(20) for t in ts]; release()
+    assert not bad and {st(i) for i in ids} == {"held"}; hold(False); assert {st(i) for i in ids} == {"available"}
+
+
+# ---------- payout requests ----------
+@pytest.fixture()
+def cash(client, admin, riya):
+    setup(client, admin); client.put("/me/kyc", json=KYC, headers=riya); client.post(f"/admin/kyc/{C}", json={"status": "verified"}, headers=admin)   # ₹1,000 available
+def token(c, h, rupees): return c.post("/approvals", headers=h, json={"action": "payout", "payload": f"{rupees:g}"}).json()["token"]
+def ask(c, h, rupees, tok): return c.post("/payouts", headers=h, json={"amount": rupees, "approvalToken": tok})
+def asked():
+    with SessionLocal() as db: return -sum(e.net for e in db.query(L.LedgerEntry).filter_by(creator_id=C, kind="payout", status="requested"))
+def during(client, riya, before):
+    """The request is stopped between its checks and its save (inside the lock); `before` then runs on another connection."""
+    from app import main
+    out, real = [], main.consume_approval; inside, go = threading.Event(), threading.Event()
+    def slow(*a, **k): inside.set(); go.wait(5); return real(*a, **k)
+    tok = token(client, riya, 800); main.consume_approval = slow
+    try:
+        t = threading.Thread(target=lambda: out.append(ask(client, riya, 800, tok).status_code)); t.start(); assert inside.wait(5); main.consume_approval = real
+        o = threading.Thread(target=before); o.start(); o.join(0.7); waited = o.is_alive(); go.set(); t.join(10); o.join(10)
+    finally: main.consume_approval = real
+    return waited, out[0]
+
+def test_one_request_works(client, riya, cash): assert ask(client, riya, 800, token(client, riya, 800)).status_code == 200 and asked() == 80000
+def test_two_requests_at_once_cannot_spend_the_same_money(client, riya, cash):
+    two, r = token(client, riya, 700), []
+    assert during(client, riya, lambda: r.append(ask(client, riya, 700, two).status_code)) == (True, 200) and r == [400] and asked() == 80000
+def test_two_requests_that_fit_both_work(client, riya, cash):
+    two, r = token(client, riya, 200), []
+    assert during(client, riya, lambda: r.append(ask(client, riya, 200, two).status_code)) == (True, 200) and r == [200] and asked() == 100000
+def test_a_hold_waits_for_the_request_before_it(client, riya, cash): assert during(client, riya, lambda: hold(True)) == (True, 200) and is_held() and asked() == 80000
+def test_a_request_waits_for_the_hold_before_it(client, riya, cash):
+    tok = token(client, riya, 800); w, r = behind(on, lambda b: ask(client, riya, 800, tok).status_code); assert w and r == 403 and asked() == 0
+def test_a_request_after_the_hold_ended_works(client, riya, cash):
+    hold(True); tok = token(client, riya, 800); w, r = behind(off, lambda b: ask(client, riya, 800, tok).status_code); assert w and r == 200
+def test_one_token_used_twice_at_once_works_once(client, riya, cash):
+    tok = token(client, riya, 400); out = []; ts = [threading.Thread(target=lambda: out.append(ask(client, riya, 400, tok).status_code)) for _ in range(3)]
+    [t.start() for t in ts]; [t.join(10) for t in ts]; assert sorted(out) == [200, 403, 403] and asked() == 40000
+
+
+# ---------- disputes ----------
+@pytest.fixture()
+def sale(client, admin): money_on(client, admin, holdDays=7); o = _order(amount=10000); _pay(o); return o
+def dispute(c, admin, oid, ref="dp_1"): return c.post("/admin/money/disputes", json={"orderId": oid, "amount": 10000, "providerRef": ref, "reason": "card dispute"}, headers=admin).json()["id"]
+def end(c, admin, d, outcome="won"): r = c.post(f"/admin/money/disputes/{d}/resolve", json={"outcome": outcome}, headers=admin); assert r.status_code == 200; return r
+def reason(cid="u4"):
+    with SessionLocal() as db: h = db.get(L.PayoutHold, cid); return h.reason if h else None
+
+@pytest.mark.parametrize("outcome", ["won", "lost"])
+def test_a_dispute_marks_the_rows_and_gives_them_back(client, admin, sale, outcome):
+    a, b = row("available", cid="u4"), row(cid="u4", at=FUTURE); d = dispute(client, admin, sale); assert (st(a), st(b)) == ("held", "held") and is_held("u4")
+    end(client, admin, d, outcome); assert (st(a), st(b)) == ("available", "pending") and not is_held("u4")
+def test_a_row_that_came_due_during_a_dispute_is_not_stuck(client, admin, sale):
+    d = dispute(client, admin, sale); i = row(cid="u4"); release("u4"); assert st(i) == "held"; end(client, admin, d); assert st(i) == "available"
+@pytest.mark.parametrize("first", [0, 1])
+def test_two_disputes_hold_until_both_are_closed(client, admin, sale, first):
+    o2 = _order(amount=10000); _pay(o2); ds = [dispute(client, admin, sale), dispute(client, admin, o2, "dp_2")]
+    end(client, admin, ds[first]); assert is_held("u4") and reason() == f"chargeback {ds[1 - first]}"; end(client, admin, ds[1 - first]); assert not is_held("u4")
+def test_two_disputes_at_once_both_open(client, admin, sale):
+    o2 = _order(amount=10000); _pay(o2); f = lambda o, r: lambda db: D.open_dispute(db, "razorpay", r, o, 10000, "x", "t")  # noqa: E731
+    w, r = behind(f(sale, "a"), f(o2, "b")); assert w and r["status"] == "open" and is_held("u4")
+def test_the_same_dispute_delivered_twice_at_once_is_one(client, sale):
+    f = lambda db: D.open_dispute(db, "razorpay", "a", sale, 10000, "x", "t")  # noqa: E731
+    w, r = behind(f, f); assert w and r["id"] == "razorpay:a"
+    with SessionLocal() as db: assert db.query(M.KV).filter_by(ns=D.NS).count() == 1
+@pytest.mark.parametrize("when", ["before", "during"])
+@pytest.mark.parametrize("why", ["staff", "risk:f1 x"])
+def test_a_persons_or_the_risk_hold_outlives_the_dispute(client, admin, sale, when, why):
+    if when == "before": hold(True, "u4", why)
+    d = dispute(client, admin, sale)
+    if when == "during": hold(True, "u4", why)
+    end(client, admin, d); assert reason() == why
+def test_a_risk_hold_that_ends_leaves_an_open_dispute_held(client, admin, sale):
+    from app.routes_risk import _end_hold
+    hold(True, "u4", "risk:f1 x"); d = dispute(client, admin, sale)
+    with SessionLocal() as db: _end_hold(db, "u4", "t"); db.commit()
+    assert reason() == f"chargeback {d}"; end(client, admin, d); assert not is_held("u4")
+def test_a_risk_hold_that_ends_without_a_dispute_is_gone(client, sale):
+    from app.routes_risk import _end_hold
+    hold(True, "u4", "risk:f1 x")
+    with SessionLocal() as db: _end_hold(db, "u4", "t"); db.commit()
+    assert not is_held("u4")
