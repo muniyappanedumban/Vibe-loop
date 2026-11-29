@@ -294,6 +294,7 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
             "securityEvents": [{"at": e.at, "kind": e.kind, "detail": e.detail} for e in events],
             "appeals": [{"kind": a.kind, "target": a.target, "status": a.status, "at": a.at} for a in appeals], "activity": activity,
             "consents": __import__("app.consents", fromlist=["history"]).history(db, u.id),  # ENT-11
+            "loopOffers": __import__("app.routes_loop_extras", fromlist=["my_offers"]).my_offers(db, u.id),
             "otherData": other}
 
 # =====================================================================
