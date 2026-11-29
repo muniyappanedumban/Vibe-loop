@@ -59,8 +59,19 @@ def last_seen_for(u: M.User) -> int | None:
     if not v: return None
     if v["id"] == u.id: return u.last_seen_at
     if u.last_seen_visible is False or not v.get("lsv", True): return None
-    if u.id in _viewer_blocks(u, v): return None
+    if u.id in _viewer_blocks(u, v) or _hides_seen_from(u, v): return None
     return u.last_seen_at
+
+def _hides_seen_from(u: M.User, v: dict) -> bool:
+    """CAT10K M026 hideLastSeenFrom, here too: it used to apply only to the live event, so lists still showed it."""
+    if v["id"] not in (((u.settings or {}).get("privacyRules") or {}).get("hideLastSeenFrom") or []): return False
+    if "seen_rule_on" not in v:
+        from sqlalchemy.orm import object_session
+        from . import privacy_rules as PR
+        db = object_session(u)
+        if db is None: return True
+        with db.no_autoflush: v["seen_rule_on"] = PR.on(db, "lastseen", 4)
+    return v["seen_rule_on"]
 
 def _viewer_blocks(u: M.User, v: dict) -> set[str]:
     """Loaded once per request (v is the request's viewer dict), so a list costs one extra query."""
