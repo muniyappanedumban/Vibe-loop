@@ -25,7 +25,23 @@ def the_row_is_read_again(S):
             T.purge_user(db, u, "self"); db.commit()
     finally: T.erase_steps = keep
     assert seen == [{"mood": 1}]
-CASES = [what_the_caller_set_is_written_first, the_row_is_read_again]
+def nothing_of_a_watcher_stays(S):
+    from app import erase_extra as E
+    person(S)
+    with S() as db:
+        db.add(M.SafeArrival(id="pk1", user_id="u1", note="", watchers=[U, "u2"], due_at=1, status="alerted")); db.add(M.SafeArrival(id="pk2", user_id="u1", note="", watchers=["u2"], due_at=1, status="alerted")); db.add(M.SafeArrival(id="pk3", user_id=U, note="", watchers=["u2"], due_at=1, status="alerted"))
+        for i, o in (("pk1", "u1"), ("pk2", "u1"), ("pk3", U)): db.add(M.KV(ns="sa_told", key=i, value={"user": o, "gen": "g", "watchers": [U, "u2"] if i == "pk1" else ["u2"], "owner": False})); db.add(M.KV(ns="sa_raise", key=i, value={"user": o, "gen": "g", "done": {U: "sent", "u2": "none"} if i == "pk1" else {"u2": "none"}}))
+        db.commit(); E._unwatch(db, U); [db.delete(r) for ns, f in E.BY_OWNER.items() if ns.startswith("sa_") for r in db.scalars(select(M.KV).where(M.KV.ns == ns)) if r.value[f] == U]; db.commit()
+        assert db.get(M.SafeArrival, "pk1").watchers == ["u2"] and db.get(M.SafeArrival, "pk2").watchers == ["u2"] and db.get(M.KV, ("sa_told", "pk1")).value["watchers"] == ["u2"] and db.get(M.KV, ("sa_raise", "pk1")).value["done"] == {"u2": "none"}
+        assert db.get(M.KV, ("sa_told", "pk3")) is None and db.get(M.KV, ("sa_raise", "pk3")) is None and db.get(M.KV, ("sa_told", "pk2")).value["watchers"] == ["u2"] and db.get(M.KV, ("sa_raise", "pk2")).value["done"] == {"u2": "none"}
+def a_request_is_answered_by_staff(S):
+    from app import main
+    person(S)
+    for act, want in (("reject", "rejected"), ("fulfil", "fulfilled")):
+        with S() as db: db.add(M.PrivacyRequest(id="pr_" + act, user_id=U, kind="deletion", status="pending")); db.commit()
+        with S() as db: main.admin_privacy_act("pr_" + act, act, db.get(M.User, "usr_admin"), db)
+        with S() as db: assert db.get(M.PrivacyRequest, "pr_" + act).status == want if act == "reject" else (r := db.get(M.PrivacyRequest, "pr_" + act)) is None or r.status == want
+CASES = [nothing_of_a_watcher_stays, a_request_is_answered_by_staff, what_the_caller_set_is_written_first, the_row_is_read_again]
 @pytest.mark.parametrize("case", CASES, ids=lambda f: f.__name__)
 def test_rule(client, case):
     from app.db import SessionLocal
