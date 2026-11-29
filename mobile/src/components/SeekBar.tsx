@@ -4,15 +4,20 @@ import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as K from '../lib/seek';
 import type { Trim } from '../lib/trim';
 
-export function SeekBar({ player, t, trim, paused, onPaused, bottom = 72 }: { player: any; t: number; trim: Trim | null; paused: boolean; onPaused: (p: boolean) => void; bottom?: number }) {
-  let dur: unknown; try { dur = player.duration; } catch {}
+export function SeekBar({ player, t, trim, paused, onPaused, onSeek, bottom = 16 }: { player: any; t: number; trim: Trim | null; paused: boolean; onPaused: (p: boolean) => void; onSeek?: (t: number) => void; bottom?: number }) {
+  // The length is unknown while another quality loads: the last one stays, so a drag in progress keeps its bar. (VideoClip gives each clip its own bar.)
+  const known = useRef(0); const [, look] = useState(0);
+  useEffect(() => { const subs: any[] = []; for (const ev of ['sourceLoad', 'statusChange']) try { subs.push(player.addListener(ev, () => look(n => n + 1))); } catch {} return () => subs.forEach(u => { try { u?.remove(); } catch {} }); }, [player]);
+  try { const d = player.duration; if (Number.isFinite(d) && d > 0) known.current = d; } catch {}
+  const dur = known.current;
   const r = K.range(dur, trim?.a, trim?.b);
   const [hold, setHold] = useState<{ t: number; at: number | null } | null>(null);   // at null = finger down; a time = let go, waiting for the player
   const shownT = hold ? hold.t : t; const w = useRef(1); const x0 = useRef(0);
   useEffect(() => { if (hold && hold.at !== null && K.settled(hold.t, t, Date.now() - hold.at)) setHold(null); }, [t, hold]);
   useEffect(() => { if (!hold || hold.at === null) return; const h = setTimeout(() => setHold(null), K.SETTLE_MS); return () => clearTimeout(h); }, [hold]);
   useEffect(() => { setHold(null); }, [player]);
-  const to = (at: number) => { if (!r) return; const c = K.clampTo(r, at); try { player.currentTime = c; } catch {} setHold({ t: c, at: Date.now() }); };
+  useEffect(() => { if (!r) setHold(null); }, [!r]);   // no bar, no finger on it
+  const to = (at: number) => { if (!r) return; const c = K.clampTo(r, at); onSeek?.(c); try { player.currentTime = c; } catch {} setHold({ t: c, at: Date.now() }); };
   const said = useRef<number | null>(null);
   const L = useRef<any>(null); L.current = { r, to };
   // Takes the touch when it starts on the bar and keeps it, so the viewer behind never sees a swipe, double tap or long press from here.
