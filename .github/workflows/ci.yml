@@ -75,7 +75,7 @@ jobs:
       - name: No placeholders in shipped code (EM-23-021)
         run: python ../scripts/check_placeholders.py ..
       - run: alembic upgrade head
-      - run: python -m pytest -q -n 4 --durations=15 --timeout=120   # 4 parallel workers (own DB each); slowest 15; any test stuck >2 min fails
+      - run: python -m pytest -q -n 4 -rs --durations=15 --timeout=120   # 4 parallel workers (own DB each); slowest 15; any test stuck >2 min fails
 
   admin:
     name: Admin build
