@@ -40,6 +40,14 @@ def _locked(db: Session, did: str):
     from .locks import took
     took(db, "dispute", did); return db.get(M.KV, (NS, did), with_for_update=True, populate_existing=True)
 
+def _first(db: Session, did: str):
+    """For a dispute that may not exist yet: its lock before its row is there, then the row if another one made it meanwhile. After the order, before
+    the creator (locks.py): a first event can already be the outcome, and resolve() then locks this dispute and the creator in that order."""
+    from sqlalchemy import text
+    from .locks import took
+    db.flush(); took(db, "dispute", did); db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"dispute:{did}"})
+    return db.get(M.KV, (NS, did), with_for_update=True, populate_existing=True)
+
 def _creator(db: Session, d: dict) -> str | None:
     o = db.get(M.Order, d["orderId"]) if d.get("orderId") else None
     return o.creator_id if o else None
@@ -77,10 +85,7 @@ def open_dispute(db: Session, provider: str, ref: str, order_id: str | None, amo
     d = {"id": did, "provider": provider, "providerRef": ref, "orderId": o.id if o else None, "amount": min(amount, o.amount) if o else amount,
          "status": "open" if o else "unmatched", "reason": reason[:200], "at": M.now_ms(), "history": []}
     _log(d, by, "opened" if o else "opened — no matching order")
-    if o and o.creator_id:
-        from . import ledger as L
-        L.creator_lock(db, o.creator_id)   # the same event delivered twice at once: the second waits here and finds the first
-        if (r := db.get(M.KV, (NS, did), populate_existing=True)): return r.value
+    if (r := _first(db, did)): return r.value   # the same event delivered twice at once: the second waits here and finds the first
     if o: _hold(db, d, by)
     db.add(M.KV(ns=NS, key=did, value=dict(d))); db.flush(); audit(db, by, "dispute.open", f"{did} order {d['orderId']} {d['amount']}"); return d
 
