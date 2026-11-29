@@ -73,6 +73,27 @@ def end_round(db: Session, s: M.SafeArrival) -> list[str]:
 def notice(uid: str, title: str, body: str) -> M.Notice:
     return M.Notice(user_id=uid, module="chat", kind="safety", title=title, body=body, route="SafeArrival", params={})
 
+def _free(db: Session, uid: str) -> bool:
+    """May something that points at this person be written now, while an arrival is held? Taken without waiting: an erasure holds the person and wants arrivals (a circle over the foreign key)."""
+    return db.scalar(select(M.User.id).where(M.User.id == uid).with_for_update(read=True, key_share=True, skip_locked=True)) is not None
+
+def notify(db: Session, items: list[tuple[str, str, str]]) -> list[tuple[str, str, str]]:
+    """Notices in the transaction that holds the arrival. Returns those whose person is held at the moment: for later(), after the commit."""
+    rest = []
+    for x in items: db.add(notice(*x)) if _free(db, x[0]) else rest.append(x)
+    return rest
+
+def later(db: Session, items: list[tuple[str, str, str]], wait: bool = True) -> None:
+    """Nothing is held any more: waiting is safe. Whoever was erased meanwhile gets none. wait=False: from an erasure, which still holds its own person (two of them would wait
+    for each other): a moment's holder is let pass, a longer one isn't waited for."""
+    for x in items:
+        try:
+            if not wait and not any(_free(db, x[0]) or time.sleep(0.2) for _ in range(5)): db.rollback(); log.warning("a Safe Arrival notice was left out: its person is held"); continue
+            u = db.get(M.User, x[0], with_for_update={"read": True, "key_share": True}, populate_existing=True)
+            if u and not (u.settings or {}).get("deletedAt"): db.add(notice(*x))
+            db.commit()
+        except Exception: db.rollback(); log.exception("a Safe Arrival notice was not written")
+
 def data_of(sid: str, role: str, gen: str | None = None) -> dict: return {"route": "SafeArrival", "params": {"arrivalId": sid, "as": role, **({"gen": gen} if gen else {})}}
 
 def push_now(uid: str, title: str, body: str, sid: str, role: str) -> None:
@@ -155,18 +176,20 @@ def _add_told(n: Notes, who: str) -> None:
     else: n.told["watchers"] = sorted({*(n.told.get("watchers") or []), who})
 
 def _end(db: Session, sid: str, gen) -> tuple[str, str] | None:
-    """Everybody was tried: decided under the locks by who was really told. Somebody was: the note is done. Nobody: the owner's alarm, with its Notice in the same commit (once in a round)."""
+    """Everybody was tried: decided under the locks by who was really told. Somebody was: the note is done. Nobody: the owner's alarm (the answer: what to push), with its Notice in the
+    same commit, once in a round. The owner's row is held by somebody just now: the push goes, and the note stays until the Notice is written too."""
     def f(n):
         if not n.on or n.raised is None: n.raised = None; return None
-        done = n.raised.get("done") or {}; t = n.told or {}
-        if t.get("watchers") or (n.told is None and "sent" in done.values()) or done.get("owner", "sending") != "sending": n.raised = None; return None
-        stored = "stored" in done.values(); text = ("Nobody has been alerted yet", NOT_YET) if stored else (NOBODY, LATE)
-        n.raised["done"] = {**done, "owner": "sending"}
-        if n.told is not None and not n.told.get("noticed"): n.told["noticed"] = True; db.add(notice(n.s.user_id, *text))
-        return text
+        done, t = n.raised.get("done") or {}, n.told or {}
+        if t.get("watchers") or (n.told is None and "sent" in done.values()): n.raised = None; return None
+        text = ("Nobody has been alerted yet", NOT_YET) if "stored" in (x for w, x in done.items() if w != "owner") else (NOBODY, LATE)
+        if not t.get("noticed") and not n.raised.get("noticed") and _free(db, n.s.user_id):
+            db.add(notice(n.s.user_id, *text)); n.raised["noticed"] = True
+            if n.told is not None: n.told["noticed"] = True
+        if done.get("owner", "sending") == "sending": n.raised["done"] = {**done, "owner": "sending"}; return text
+        if t.get("noticed") or n.raised.get("noticed"): n.raised = None
+        return None
     out = change(db, sid, f, gen); db.commit(); return out
-
-def _drop(n: Notes) -> None: n.raised = None
 
 def tell_one(db: Session, sid: str, v: dict, line: dict | None = None) -> None:
     """line: shared by all sends of a round; once Expo didn't answer, the rest are stored as letters at once instead of waiting 10 s each."""
@@ -185,7 +208,7 @@ def tell_one(db: Session, sid: str, v: dict, line: dict | None = None) -> None:
         if status != "alerted" or not ours: return   # answered; or another round has begun, and tells everybody itself
     if text := _end(db, sid, gen):
         said = push._send(uid, "addon", *text, data_of(sid, "owner", gen), True, strict=True, line=line); _finish(db, sid, gen, "owner", said)
-        change(db, sid, _drop, gen); db.commit()
+        _end(db, sid, gen)
 
 @by_itself
 def tell(db: Session, budget: float = BUDGET_SEC) -> int:
@@ -245,8 +268,16 @@ def not_delivered(db: Session, uid: str, data: dict) -> None:
         elif not left and not n.told.get("owner") and n.on: n.raised = {"user": n.s.user_id, "gen": p["gen"], "at": M.now_ms(), "lease": 0, "done": {w: "stored" for w in n.s.watchers or []}}
     change(db, str(p["arrivalId"]), f, p["gen"]); db.commit()
 
-def forget(db: Session, uid: str) -> None:
-    """Erasure: the person's own arrivals lose their notes, others' arrivals and notes lose the person. All arrivals in the order of their id, each before its notes, and no other person's row."""
+def forget_first(db: Session, uid: str) -> bool:
+    """Before the long work of an erasure, in a transaction of its own: others' arrivals aren't held while files are being deleted. Safe to repeat."""
+    own = Session(bind=db.get_bind(), autoflush=False)
+    try: rest = forget(own, uid); own.commit(); later(own, rest, wait=False); return True
+    except Exception: own.rollback(); log.exception("safe arrival: a person could not be taken out"); return False
+    finally: own.close()
+
+def forget(db: Session, uid: str) -> list[tuple[str, str, str]]:
+    """Erasure: the person's own arrivals lose their notes, others' arrivals and notes lose the person. All arrivals in the order of their id, each before its notes, and no other person's row is waited for. Returns the notices that could not be written yet: later(), after the commit."""
+    rest = []
     ids = sorted(i for i, o, ws in db.execute(select(M.SafeArrival.id, M.SafeArrival.user_id, M.SafeArrival.watchers)) if o == uid or uid in (ws or []))
     def own(n): n.raised = n.told = None
     def other(n):
@@ -258,8 +289,9 @@ def forget(db: Session, uid: str) -> None:
         if not s: continue
         if s.user_id == uid: change(db, sid, own); continue
         if not change(db, sid, other) or s.status not in ("active", "alerted") or reachable(db, s): continue
-        if db.scalar(select(M.User.id).where(M.User.id == s.user_id).with_for_update(read=True, key_share=True, skip_locked=True)): db.add(notice(s.user_id, NOBODY, GONE))   # held = being erased too
+        rest += notify(db, [(s.user_id, NOBODY, GONE)])
         push_now(s.user_id, NOBODY, GONE, sid, "owner")
+    return rest
 
 
 # ---- is the clock running? (in the database: a process without Redis knows only its own loops) ----

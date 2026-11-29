@@ -179,21 +179,24 @@ def each_step_asks_for_itself(S):
     with S() as db:
         db.add(M.KV(ns="sa_raise", key="s1", value={"user": A, "gen": "g", "at": 9, "lease": 0, "done": {}})); db.add(M.KV(ns="sa_raise", key="s2", value={"user": A2, "gen": "g", "at": 8, "lease": 5, "done": {}})); db.add(M.KV(ns="sa_told", key="s2", value={"gen": "g", "watchers": [], "owner": False})); db.commit()
         assert SA.claim(db)[0] == "s2" and SA.claim(db)[0] == "s1" and SA.claim(db) is None      # raised first is told first; a lease that ran out keeps its old place
-        SA.came_through(db, B, SA.data_of("s2", "watcher", "old")); SA.change(db, "s2", SA._drop, "old"); db.commit()
+        SA.came_through(db, B, SA.data_of("s2", "watcher", "old")); SA.change(db, "s2", lambda n: setattr(n, "raised", None), "old"); db.commit()
     assert kv(S, "sa_told", "s2")["watchers"] == [] and kv(S, "sa_raise", "s2") is not None
     with S() as db: assert SA._finish(db, "s2", "old", B, "sent")[0] is False and SA._finish(db, "gone", "g", B, "sent") == (False, None)
     assert kv(S, "sa_raise", "s2")["done"] == {} and kv(S, "sa_raise", "gone") is None
     with S() as db: assert not SA.still_true(db, B, SA.data_of("s2", "watcher", "old")) and SA.still_true(db, B, SA.data_of("s2", "watcher", "g"))
 def the_owner_is_told_once_also_after_a_stop(S):
-    people(S); arrival(S); raise_(S); real = SA._drop
+    people(S); arrival(S); raise_(S); real = SA._end; calls = []
     class Stop(BaseException): pass
-    def die(*a): raise Stop()
-    SA._drop = die
+    def die(*a):
+        calls.append(1)
+        if len(calls) > 1: raise Stop()
+        return real(*a)
+    SA._end = die
     try:
         with net(S, **{B: "none", X: "none"}) as n:
             with pytest.raises(Stop): tell(S)
             assert n.who("owner") == [A]
-    finally: SA._drop = real
+    finally: SA._end = real
     free(S)
     with net(S, **{B: "none", X: "none"}) as n: tell(S); assert n.out == [] and kv(S, "sa_raise") is None
 def a_letter_came_through_before_the_owner_was_asked(S):
@@ -468,6 +471,24 @@ def small_steps(S):
     change(S, status="arrived")
     with S() as db: assert SA._begin(db, "sa", g, X) == "over"
     assert kv(S, "sa_raise") is None
+def P_the_owners_row_is_held_for_a_moment(S):
+    """The alarm goes out at once, the Notice comes later, and only then is the note done. Nobody waits while an arrival is held."""
+    people(S); arrival(S); raise_(S); real = SA._free; SA._free = lambda db, u: False
+    try:
+        with net(S, **{B: "none", X: "none"}) as n: tell(S); assert n.who("owner") == [A] and notices(S) == [] and kv(S, "sa_raise")["done"]["owner"] == "sent"
+        free(S)
+        with net(S) as n: tell(S); assert n.out == [] and notices(S) == [] and kv(S, "sa_raise") is not None
+        SA._free = real; free(S)
+        with net(S) as n: tell(S); tell(S); assert n.out == [] and notices(S) == [A] and kv(S, "sa_raise") is None
+        people2(S); arrival(S); raise_(S)
+        with net(S): tell(S); SA._free = lambda db, u: u != B; act(S, "extend"); assert notices(S) == [B, X]      # B's after the commit
+        with S() as db: SA.later(db, [("nobody", "t", "b")]); u = db.get(M.User, X); u.settings = {"deletedAt": 1}; db.commit(); SA.later(db, [(X, "t", "b"), (A2, "t", "b")])
+        assert notices(S) == [A2, B, X]
+        asked = []; SA._free = lambda db, u: len(asked) > 2 or asked.append(u) and False
+        with S() as db: SA.later(db, [(A2, "t", "b")], wait=False); assert len(asked) == 3 and notices(S) == [A2, A2, B, X]
+        SA._free = lambda db, u: False
+        with S() as db: SA.later(db, [(A2, "t", "b")], wait=False); assert notices(S) == [A2, A2, B, X]      # an erasure never waits for another person
+    finally: SA._free = real
 def people2(S):
     with S() as db:
         for m in (M.SafeArrival, M.Notice, M.Friend, M.PushToken): [db.delete(x) for x in db.scalars(select(m)) if m is not M.Notice or x.kind == "safety"]
@@ -475,7 +496,7 @@ def people2(S):
         db.flush(); [db.delete(u) for i in (A, B, X, A2) if (u := db.get(M.User, i))]; db.commit()
     people(S)
 
-CASES = [a_new_start_speaks_of_an_alert_only_to_those_who_had_one, small_steps, J_a_receipt_that_fails_while_a_later_watcher_is_being_told, J_the_receipt_is_there_before_the_outcome, K_the_owners_alarm_has_its_notice, N_alarmed_while_the_answer_is_being_written, N_marking_fails_and_then_the_person_answers, N_who_is_alarmed_comes_from_the_locked_row, L_erasing_a_watcher_keeps_what_the_clock_wrote, L_the_only_watcher_is_erased, M_order_and_notes_nobody_can_read, M_one_time_out_and_the_rest_is_stored_at_once, no_beat_when_every_row_failed, a_letter_dropped_by_staff_is_not_silence, only_change_writes_a_note,
+CASES = [P_the_owners_row_is_held_for_a_moment, a_new_start_speaks_of_an_alert_only_to_those_who_had_one, small_steps, J_a_receipt_that_fails_while_a_later_watcher_is_being_told, J_the_receipt_is_there_before_the_outcome, K_the_owners_alarm_has_its_notice, N_alarmed_while_the_answer_is_being_written, N_marking_fails_and_then_the_person_answers, N_who_is_alarmed_comes_from_the_locked_row, L_erasing_a_watcher_keeps_what_the_clock_wrote, L_the_only_watcher_is_erased, M_order_and_notes_nobody_can_read, M_one_time_out_and_the_rest_is_stored_at_once, no_beat_when_every_row_failed, a_letter_dropped_by_staff_is_not_silence, only_change_writes_a_note,
          each_step_asks_for_itself, the_owner_is_told_once_also_after_a_stop, a_letter_came_through_before_the_owner_was_asked, what_is_lost_late_in_another_round_or_after_the_end, the_ordinary_way, nobody_can_be_reached, one_of_two_is_enough, a_row_that_raises_stops_nobody_else, a_bad_row_goes_to_the_back, the_process_ends_between_two_steps, a_database_error_while_sending_keeps_the_note, a_claim_is_taken_by_one,
          answered_meanwhile, extended_and_missed_again_while_the_first_round_is_still_sending, blocked_between_two_watchers, the_answer_goes_to_those_who_were_alarmed, a_receipt_that_fails, a_receipt_after_the_answer_says_nothing, a_letter_that_is_given_up,
          a_letter_that_comes_through, the_owners_letter_stays_true_until_somebody_was_told, what_a_later_try_may_say, a_request_raises_nothing_and_says_whether_the_clock_runs, a_failing_heartbeat_stops_nothing, the_budget_ends_a_round,
@@ -563,3 +584,32 @@ def test_two_lost_receipts_after_the_end_make_one_note(client):
     two_connections(S, held, lambda db: SA.not_delivered(db, X, SA.data_of("sa", "watcher", g)))
     assert kv(S, "sa_told")["watchers"] == [] and kv(S, "sa_raise") is not None
     with net(S) as n: tell(S); assert n.who("owner") == [A]
+
+@pytest.mark.parametrize("what", ["arrived", "cancel", "extend", "start"])
+def test_an_answer_and_the_erasure_of_a_watcher_make_no_circle(client, what):
+    """The erasure holds the watcher and wants the arrival; the answer holds the arrival and has a Notice for the watcher. Both end, nobody fails, the Notice comes."""
+    import threading
+    from app.db import SessionLocal as S
+    people(S); arrival(S); raise_(S); keep = R.need, R.on; R.need, R.on = (lambda *a, **k: None), (lambda *a: 24); held, err = threading.Event(), []
+    def erase():
+        try:
+            with S() as db: db.get(M.User, B, with_for_update=True); held.set(); import time; time.sleep(0.6); assert SA.forget_first(db, B); db.commit()
+        except Exception as e: err.append(repr(e)); held.set()
+    def answer():
+        try:
+            with S() as db: R.safe_start(R.SafeIn(minutes=30, watchers=[X]), db.get(M.User, A), db) if what == "start" else R.safe_act("sa", R.SafeAct(action=what), db.get(M.User, A), db)
+        except Exception as e: err.append(repr(e))
+    try:
+        with net(S): tell(S); a, b = threading.Thread(target=erase), threading.Thread(target=answer); a.start(); assert held.wait(10); b.start(); a.join(30); b.join(30)
+    finally: R.need, R.on = keep
+    assert err == [] and not a.is_alive() and not b.is_alive() and notices(S) == [B, X] and S().get(M.SafeArrival, "sa").watchers == [X]
+def test_the_owners_alarm_waits_for_nobody(client):
+    import time
+    from app.db import SessionLocal as S
+    people(S); arrival(S); raise_(S)
+    with S() as db:
+        db.get(M.User, A, with_for_update=True); t0 = time.monotonic()
+        with net(S, **{B: "none", X: "none"}) as n: tell(S); assert time.monotonic() - t0 < 3 and n.who("owner") == [A] and notices(S) == [] and kv(S, "sa_raise")
+        db.rollback()
+    free(S)
+    with net(S) as n: tell(S); assert n.out == [] and notices(S) == [A] and kv(S, "sa_raise") is None

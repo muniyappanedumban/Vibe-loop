@@ -160,11 +160,13 @@ def erase_steps(db: Session, uid: str) -> list[str]:
     """Deletes what is only about this person, step by step, each on its own. Returns the steps that failed. Safe to run again."""
     from sqlalchemy import text
     from . import erase_extra
+    from .safe_arrival import forget_first
+    left = [] if forget_first(db, uid) else ["safe arrival watchers"]   # first, and in its own transaction
     done = {t for t, _ in PURGE_DELETE}
     todo = [*PURGE_DELETE, *PURGE_EXTRA, *((t, c) for t, c in _user_fk_columns() if t not in done and t not in PURGE_KEEP and t != "users")]
     for _ in range(2):   # twice: a row another of these tables still pointed at can be deleted once that one is gone
         todo = [(t, c) for t, c in todo if not erase_extra._try(db, f"{t}.{c}", lambda: db.execute(text(f'DELETE FROM "{t}" WHERE "{c}" = :u'), {"u": uid}))]
-    left = [f"{t}.{c}" for t, c in todo]
+    left += [f"{t}.{c}" for t, c in todo]
     return left + erase_extra.run(db, uid)
 
 def erase_again(db: Session, uid: str) -> list[str]:
