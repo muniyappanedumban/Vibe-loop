@@ -163,3 +163,62 @@ def test_a_risk_hold_that_ends_without_a_dispute_is_gone(client, sale):
     hold(True, "u4", "risk:f1 x")
     with SessionLocal() as db: _end_hold(db, "u4", "t"); db.commit()
     assert not is_held("u4")
+
+
+# ---------- what somebody else decided is never undone ----------
+def test_a_repeated_opened_event_does_not_reopen_a_closed_dispute(client, admin, sale):
+    ev = {"event": "payment.dispute.created", "payload": {"dispute": {"entity": {"id": "dp_1", "amount": 10000}}, "payment": {"entity": {"notes": {"orderId": sale}}}}}
+    did = dispute(client, admin, sale); b = SessionLocal(); D._get(b, did); end(client, admin, did); D.from_webhook(b, "razorpay", ev); b.commit(); b.close()
+    with SessionLocal() as db: assert D._get(db, did).value["status"] == "won"
+    assert not is_held("u4")
+def test_a_first_opened_event_is_stored(client, sale):
+    ev = {"event": "payment.dispute.created", "payload": {"dispute": {"entity": {"id": "dp_9", "amount": 10000}}, "payment": {"entity": {"notes": {"orderId": sale}}}}}
+    with SessionLocal() as db: D.from_webhook(db, "razorpay", ev); db.commit(); assert D._get(db, "razorpay:dp_9").value["status"] == "open"
+def test_two_people_linking_one_dispute_one_wins(client, admin, sale):
+    o2 = _order(amount=10000, creator="usr_riya"); _pay(o2)
+    with SessionLocal() as db: did = D.open_dispute(db, "razorpay", "dp_u", None, 10000, "x", "t")["id"]; db.commit()
+    out = []; ts = [threading.Thread(target=lambda o=o: out.append(client.post(f"/admin/money/disputes/{did}/link", json={"orderId": o}, headers=admin).status_code)) for o in (sale, o2)]
+    [t.start() for t in ts]; [t.join(10) for t in ts]; assert sorted(out) == [200, 409] and is_held("u4") != is_held(C)
+
+
+# ---------- lock order: order row, creator, KV or token; nothing here may wait in a circle ----------
+def together(*fs):
+    out, go = [], threading.Barrier(len(fs)); res = [None] * len(fs)
+    def run(i):
+        go.wait(5)
+        try: res[i] = fs[i]()
+        except Exception as e: res[i] = e
+    ts = [threading.Thread(target=run, args=(i,)) for i in range(len(fs))]; [t.start() for t in ts]; [t.join(20) for t in ts]
+    assert not any(t.is_alive() for t in ts) and not any(isinstance(r, Exception) for r in res), res; return res
+
+@pytest.mark.parametrize("turn", range(4))
+def test_request_decide_hold_and_release_at_once(client, admin, riya, cash, turn):
+    pid = ask(client, riya, 100, token(client, riya, 100)).json()["id"]; tok = token(client, riya, 300)
+    at = client.post("/admin/approvals", headers=admin, json={"action": "payout", "payload": f"decide:{pid}:approved"}).json()["token"]
+    row(); r = together(lambda: ask(client, riya, 300, tok).status_code, lambda: client.post(f"/admin/payouts/{pid}/decide", headers=admin, json={"decision": "approved", "approvalToken": at}).status_code,
+                        lambda: hold(True), lambda: client.get("/admin/books/liability", headers=admin).status_code)
+    assert r[0] in (200, 403) and r[1] == 200 and r[3] == 200 and is_held()
+@pytest.mark.parametrize("turn", range(4))
+def test_lost_dispute_new_dispute_refund_and_payout_at_once(client, admin, riya, cash, turn):
+    from app import routes_recon as RC; from app.models_recon import Refund
+    os_ = [_order(amount=10000, creator=C) for _ in range(3)]; [_pay(o) for o in os_]
+    d = dispute(client, admin, os_[0]); rid = client.post("/admin/money/refunds", json={"orderId": os_[1], "reason": "x"}, headers=admin).json()["id"]; hold(False); tok = token(client, riya, 300)
+    def refund():
+        with SessionLocal() as db: RC.finalize(db, db.get(Refund, rid), "processed", "rf", "t"); db.commit()
+    r = together(lambda: end(client, admin, d, "lost").status_code, lambda: dispute(client, admin, os_[2], "dp_2"), refund, lambda: ask(client, riya, 300, tok).status_code)
+    assert r[0] == 200 and r[3] in (200, 403) and is_held()
+@pytest.mark.parametrize("ok", [True, False])
+def test_publish_still_uses_its_token_once(client, riya, ok):
+    from app.security import consume_approval
+    tok = client.post("/approvals", headers=riya, json={"action": "publish", "payload": "l:public"}).json()["token"]
+    f = lambda db: consume_approval(db, db.get(M.User, C), tok, "publish", "l:public" if ok else "l:other").action  # noqa: E731
+    if ok: w, r = behind(f, f); assert w and getattr(r, "status_code", 0) == 403
+    else:
+        with SessionLocal() as db, pytest.raises(Exception) as e: f(db)
+        assert e.value.status_code == 403
+
+def test_a_change_not_yet_saved_survives_the_refresh(client):
+    """release_due writes what is pending first; a change made on an object afterwards is left alone."""
+    i = row()
+    with SessionLocal() as db: e = db.get(L.LedgerEntry, i); e.note = "mine"; L.release_due(db, C); e.settlement_id = "S"; L._forget_status(db); db.commit()
+    with SessionLocal() as db: e = db.get(L.LedgerEntry, i); assert (e.note, e.settlement_id, e.status) == ("mine", "S", "available")

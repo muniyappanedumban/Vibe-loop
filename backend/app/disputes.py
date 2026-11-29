@@ -115,8 +115,8 @@ def from_webhook(db: Session, provider: str, ev: dict) -> dict | None:
     if not ref: return {"ignored": True}
     r = _get(db, f"{provider}:{ref}"[:80])
     d = dict(r.value) if r else open_dispute(db, provider, str(ref), order_id, amount, "provider webhook", f"webhook:{provider}")
-    if phase in ("won", "lost") and d["status"] == "open": d = resolve(db, d, phase, f"webhook:{provider}")
-    _save(db, d); return d
+    if phase in ("won", "lost") and d["status"] == "open": d = resolve(db, d, phase, f"webhook:{provider}"); _save(db, d)
+    return d   # nothing decided: nothing written, or this read would undo what somebody else decided meanwhile
 
 
 @router.get("/admin/money/disputes")
@@ -142,7 +142,7 @@ class LinkIn(BaseModel):
 
 @router.post("/admin/money/disputes/{did}/link")
 def link(did: str, b: LinkIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
-    r = _get(db, did)
+    r = db.get(M.KV, (NS, did), with_for_update=True, populate_existing=True)
     if not r: raise HTTPException(404, "Dispute not found")
     d = dict(r.value); o = db.get(M.Order, b.orderId)
     if d["status"] != "unmatched": raise HTTPException(409, "Only unmatched disputes can be linked")
