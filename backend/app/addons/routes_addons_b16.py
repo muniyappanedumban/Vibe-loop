@@ -106,7 +106,7 @@ class B16LostItem(Base):
 # =====================================================================
 # Shared helpers
 # =====================================================================
-def today() -> str: return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+def today() -> str: from ..activity import today as _t; return _t()      # one India-day helper for every daily key (DUP-backend-1, F-DAY)
 def others(c: M.Conv, me: str): return [m for m in c.members if m != me]
 def gone(x, name: str):
     if not x: raise HTTPException(404, f"{name} not found")
@@ -216,7 +216,7 @@ def pair_ok(db: Session, cid: str, u: M.User) -> tuple[M.Conv, str]:
     return c, other
 
 def week_days() -> list[str]:
-    d = datetime.now(timezone.utc).date(); start = d - timedelta(days=d.weekday())
+    d = __import__('app.activity', fromlist=['today_date']).today_date(); start = d - timedelta(days=d.weekday())
     return [(start + timedelta(days=i)).isoformat() for i in range(7)]
 
 def pair_board(db: Session, c: M.Conv, u: M.User, other: str) -> dict:
@@ -361,7 +361,7 @@ def forecast(vals: list[str]) -> str | None:
     return SKIES[round(sum(SKIES.index(v) for v in vals) / len(vals))]
 
 def weather_board(db: Session, c: M.Conv, u: M.User) -> dict:
-    days = [(datetime.now(timezone.utc).date() - timedelta(days=i)).isoformat() for i in range(6, -1, -1)]
+    days = [(__import__('app.activity', fromlist=['today_date']).today_date() - timedelta(days=i)).isoformat() for i in range(6, -1, -1)]
     rows = [r for r in db.scalars(select(B16Weather).where(B16Weather.conv_id == c.id, B16Weather.day.in_(days))).all() if r.user_id in c.members]
     now = [r for r in rows if r.day == today()]; by = {r.user_id: r for r in now}
     fc = forecast([r.sky for r in now])

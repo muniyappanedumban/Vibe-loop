@@ -78,7 +78,7 @@ class B6Gift(Base):
     pledges: Mapped[dict] = mapped_column(JSON, default=dict); purchased: Mapped[bool] = mapped_column(Boolean, default=False)
     at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
 
-def today() -> str: return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+def today() -> str: from ..activity import today as _t; return _t()      # one India-day helper for every daily key (DUP-backend-1, F-DAY)
 def others(c: M.Conv, me: str): return [m for m in c.members if m != me]
 def gone(x, name: str):
     if not x: raise HTTPException(404, f"{name} not found")
@@ -91,7 +91,7 @@ F_CK = "addons.hush.checkInCircle"
 class CheckIn(BaseModel): mood: int = Field(ge=1, le=5); note: str = Field(default="", max_length=140)
 
 def circle(db: Session, c: M.Conv, u: M.User) -> dict:
-    days = [(datetime.now(timezone.utc).date() - timedelta(days=i)).isoformat() for i in range(6, -1, -1)]
+    days = [(__import__('app.activity', fromlist=['today_date']).today_date() - timedelta(days=i)).isoformat() for i in range(6, -1, -1)]
     rows = db.scalars(select(B6CheckIn).where(B6CheckIn.conv_id == c.id, B6CheckIn.day.in_(days))).all()
     by = {(r.user_id, r.day): r for r in rows}
     members = [{"user": who(db, m), "strip": [{"day": d, "mood": by[(m, d)].mood if (m, d) in by else None, "note": by[(m, d)].note if (m, d) in by else ""} for d in days]} for m in c.members]
@@ -174,7 +174,7 @@ def next_bday(month: int, day: int, base) -> "datetime.date":
 
 def remind_due(db: Session, conv_ids: list[str] | None = None) -> int:
     """Push "birthday tomorrow" to the other members — once per birthday. Called on read and from addons loops."""
-    tmr = datetime.now(timezone.utc).date() + timedelta(days=1); n = 0
+    tmr = __import__('app.activity', fromlist=['today_date']).today_date() + timedelta(days=1); n = 0
     q = select(B6Birthday).where(B6Birthday.month == tmr.month, B6Birthday.day == tmr.day, B6Birthday.reminded != tmr.isoformat())
     if conv_ids is not None: q = q.where(B6Birthday.conv_id.in_(conv_ids or ["-"]))
     for b in db.scalars(q).all():
@@ -187,7 +187,7 @@ def remind_due(db: Session, conv_ids: list[str] | None = None) -> int:
 @router.get("/addons/b6/convs/{cid}/birthdays")
 def bday_list(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_BD, "Birthday Buddy"); c = conv_for(db, cid, u); remind_due(db, [c.id])
-    base = datetime.now(timezone.utc).date()
+    base = __import__('app.activity', fromlist=['today_date']).today_date()
     rows = [b for b in db.scalars(select(B6Birthday).where(B6Birthday.conv_id == c.id)).all() if b.user_id in c.members]
     out = sorted(({"user": who(db, b.user_id), "month": b.month, "day": b.day, "mine": b.user_id == u.id,
                    "inDays": (next_bday(b.month, b.day, base) - base).days} for b in rows), key=lambda x: x["inDays"])

@@ -123,7 +123,7 @@ class B12Congrats(Base):
 # =====================================================================
 # Shared helpers
 # =====================================================================
-def today() -> str: return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+def today() -> str: from ..activity import today as _t; return _t()      # one India-day helper for every daily key (DUP-backend-1, F-DAY)
 def gone(x, name: str):
     if not x: raise HTTPException(404, f"{name} not found")
     return x
@@ -585,7 +585,7 @@ class WordIn(BaseModel): day: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$"); word:
 @router.get("/admin/addons/b12/doodle-words")
 def admin_words(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     from datetime import timedelta
-    base = datetime.now(timezone.utc).date(); days = [(base + timedelta(days=i)).isoformat() for i in range(-7, 15)]
+    base = __import__('app.activity', fromlist=['today_date']).today_date(); days = [(base + timedelta(days=i)).isoformat() for i in range(-7, 15)]
     counts = dict(db.execute(select(B12Doodle.day, func.count()).where(B12Doodle.day.in_(days)).group_by(B12Doodle.day)).all())
     return [{"day": d, "word": word_for(db, d)[0], "custom": word_for(db, d)[1], "doodles": counts.get(d, 0)} for d in days]
 
