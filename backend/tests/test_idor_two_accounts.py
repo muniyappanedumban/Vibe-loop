@@ -28,4 +28,5 @@ def test_a_chat_is_its_members_only(client, conv, method, path, body):
     assert r.status_code in (403, 404) and "only for u2" not in r.text, (path, r.status_code, r.text[:120])
     with SessionLocal() as db:
         assert db.query(M.ChatMsg).filter_by(conv_id=conv).count() == 1
-        assert db.query(M.MessageReceipt).filter_by(user_id="u1").count() == 0      # no read mark either
+        ids = [m.id for m in db.query(M.ChatMsg).filter_by(conv_id=conv)]
+        assert db.query(M.MessageReceipt).filter(M.MessageReceipt.user_id == "u1", M.MessageReceipt.message_id.in_(ids)).count() == 0      # no read mark in this chat either
