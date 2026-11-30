@@ -60,3 +60,26 @@ def test_switch_off_and_cap(client, riya, monkeypatch):
 def test_signed_out_refused(client):
     assert client.get("/me/topics").status_code == 401
     assert client.post("/topics/coffee/follow").status_code == 401
+
+
+def test_rare_topic_scan_is_bounded_and_pages_on(client, riya, monkeypatch):
+    """vibeloop3 T1: a request reads at most SCAN_MAX rows; the cursor continues so a match further back is still found."""
+    monkeypatch.setattr(routes_topics, "SCAN_MAX", 4)  # rows per request in this test
+    u4 = login(client, "u4@demo.vibeloop.app")
+    hit = client.post("/posts", headers=u4, json={"kind": "photo", "text": "rare", "tags": ["rareone"]}).json()
+    for i in range(6): client.post("/posts", headers=u4, json={"kind": "photo", "text": f"other {i}", "tags": ["other"]})
+    client.post("/topics/rareone/follow", headers=riya)
+    seen, cur, calls = [], 0, 0
+    while cur is not None and calls < 400:
+        r = client.get(f"/feed?mode=topics&cursor={cur}", headers=riya).json(); seen += [p["id"] for p in r["items"]]; cur = r["nextCursor"]; calls += 1
+    assert hit["id"] in seen and calls < 400
+
+
+def test_composed_and_decomposed_tags_match(client, riya):
+    """vibeloop3 T2: NFC on both sides."""
+    import unicodedata
+    u4 = login(client, "u4@demo.vibeloop.app")
+    word = "caf\u00e9"; dec = unicodedata.normalize("NFD", word)
+    p = client.post("/posts", headers=u4, json={"kind": "photo", "text": "x", "tags": [dec]}).json()
+    assert client.post(f"/topics/{word}/follow", headers=riya).json()["topic"] == word
+    assert p["id"] in [x["id"] for x in client.get("/feed?mode=topics", headers=riya).json()["items"]]

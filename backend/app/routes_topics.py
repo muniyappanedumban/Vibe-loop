@@ -12,9 +12,10 @@ from .security import current_user
 
 router = APIRouter(tags=["topics"])
 MAX_TOPICS = 100
+SCAN_MAX = 200  # rows one topics-feed request may read (10 pages); the cursor carries on from there
 
 def norm_tag(raw: str) -> str:
-    t = (raw or "").strip().lstrip("#").strip().lower()
+    t = unicodedata.normalize("NFC", (raw or "").strip().lstrip("#").strip().lower())  # T2: same tag typed composed or decomposed
     # letters/digits in any script plus their combining marks (Tamil, Hindi … vowel signs), underscores inside, 1..30
     ok = 0 < len(t) <= 30 and t[0].isalnum() and all(ch.isalnum() or ch == "_" or unicodedata.category(ch).startswith("M") for ch in t)
     if not ok: raise HTTPException(400, "Use a topic of 1-30 letters or numbers")
@@ -48,4 +49,4 @@ def unfollow_topic(tag: str, u: M.User = Depends(current_user), db: Session = De
     return {"topic": t, "following": False}
 
 def post_has_topic(p: M.Post, topics: set[str]) -> bool:
-    return any(str(x).lstrip("#").lower() in topics for x in (p.tags or []))
+    return any(unicodedata.normalize("NFC", str(x).strip().lstrip("#").lower()) in topics for x in (p.tags or []))

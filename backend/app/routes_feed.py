@@ -85,7 +85,12 @@ def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interes
         q = q.where(M.Post.at > M.now_ms() - 30 * 86_400_000).order_by(score.desc(), M.Post.at.desc(), M.Post.id)
     else: q = q.order_by(M.Post.at.desc(), M.Post.id)
     out, off, more = [], cursor, False
+    # topics: the tag match runs here, so one request reads at most SCAN_MAX rows and returns the cursor it reached
+    # (vibeloop3 T1: a rare tag must not make a request scan 30 days of posts)
+    from .routes_topics import SCAN_MAX
     while True:  # skip posts the caller may not see, keep pages full
+        if mode == "topics" and off - cursor >= SCAN_MAX:
+            more = db.scalars(q.offset(off).limit(1)).first() is not None; break
         rows = db.scalars(q.offset(off).limit(PAGE * 2)).all()
         for p in rows:
             if len(out) == PAGE: more = True; break
