@@ -26,8 +26,8 @@ PRESENCE_KEY = "vl:on:"   # hash per user: node id → last heartbeat (unix s); 
 PRESENCE_TTL = 90
 
 class Conn:
-    __slots__ = ("ws", "loop", "user_id")
-    def __init__(self, ws, loop, user_id): self.ws, self.loop, self.user_id = ws, loop, user_id
+    __slots__ = ("ws", "loop", "user_id", "sid", "hide")
+    def __init__(self, ws, loop, user_id, sid=None): self.ws, self.loop, self.user_id, self.sid, self.hide = ws, loop, user_id, sid, frozenset()
 
 class Hub:
     def __init__(self):
@@ -79,8 +79,19 @@ class Hub:
     def count(self) -> tuple[int, int]:
         with self.lock: return sum(len(s) for s in self.conns.values()), len(self.conns)
 
+    def rehide(self, uid: str, sid: str):
+        """A session just became a decoy one: its open sockets stop getting frames about the hidden chats."""
+        from .duress import hidden_convs
+        db = SessionLocal()
+        try: h = frozenset(hidden_convs(db, uid, sid))
+        finally: db.close()
+        with self.lock:
+            for c in self.conns.get(uid, ()):
+                if c.sid == sid: c.hide = h
+
     def deliver_local(self, uids, evt: dict):
-        with self.lock: targets = [c for u in set(uids) for c in self.conns.get(u, ())]
+        cid = evt.get("convId") or (evt.get("message") or {}).get("convId")
+        with self.lock: targets = [c for u in set(uids) for c in self.conns.get(u, ()) if not (cid and cid in c.hide)]
         self.events.append((time.time(), evt.get("type", "?")))
         for c in targets:
             try:
@@ -174,6 +185,10 @@ def _auth(token: str):
         return u.id, bool(prof(u)["ghost_hours"]), None
     finally: db.close()
 
+def _sid_of(token: str) -> str | None:
+    try: return decode_access(token or "").get("sid")
+    except jwt.PyJWTError: return None
+
 def presence_targets(uid: str) -> list[str]:
     db = SessionLocal()
     try: return list(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == uid)))
@@ -204,7 +219,9 @@ async def ws_endpoint(ws: WebSocket):
     await ws.accept()
     if code: await ws.close(code=code); return
     hub.start_subscriber()
-    c = Conn(ws, asyncio.get_running_loop(), uid)
+    sid = await run_in_threadpool(_sid_of, ws.query_params.get("token", ""))
+    c = Conn(ws, asyncio.get_running_loop(), uid, sid)
+    if sid: await run_in_threadpool(hub.rehide, uid, sid)
     first = hub.add(c)
     if first and REDIS_URL: await run_in_threadpool(hub.mark, uid, True)
     await ws.send_json({"type": "hello", "userId": uid, "serverTime": M.now_ms()})
