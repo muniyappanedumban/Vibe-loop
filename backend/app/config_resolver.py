@@ -98,7 +98,8 @@ for _k in ("lifeReel", "broadcastChannels", "shoppingTags"): BASE["features"].se
 BASE["features"]["qrTokens"] = False  # HGV2-09 scoped QR invite tokens (routes_qr.py) — off until the app scanner ships
 BASE["features"].update(dict.fromkeys(("groupInvites", "collabRequests", "discover", "recall", "postArchive"), True))  # owner 30 Nov: a switch for every section; ON = as today (SECTIONS_WITHOUT_SWITCH_vibeloop2)
 BASE["features"].update({k: True for k in ("createHub", "feedPrefs", "library", "loops", "studioFx", "addonsHub", "catalog", "earn", "insights", "keepers",
-                                             "levelUp", "memeMaker", "posterMaker", "socOriginals") if k not in BASE["features"]})  # the app hides these sections by them (vibeloop4's Gate); ON = as today
+                                             "levelUp", "memeMaker", "posterMaker") if k not in BASE["features"]})  # the app hides these sections by them (vibeloop4's Gate); ON = as today.
+# Never list a name here whose own module sets it OFF (socOriginals, brandEnquiries …): this runs first, so its True would win. tests/test_feature_defaults.py
 BASE["features"].setdefault("nearby", False)  # location is admin-only by the owner's word ("dont give this thing user side"): the Nearby section stays off
 from . import user_app as _UA  # User App Settings: limits/defaults/access defaults come from one schema
 
