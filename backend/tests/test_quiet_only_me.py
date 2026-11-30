@@ -68,3 +68,12 @@ def test_the_author_still_does_everything(client, riya):
     assert client.post(f"/posts/{pid}/comments", headers=riya, json={"text": "note to self"}).status_code == 200
     assert client.patch(f"/posts/{pid}", headers=riya, json={"audience": "public"}).status_code == 200
     assert client.get(f"/posts/{pid}", headers=u(client, "u1")).status_code == 200      # made public again: everybody, nothing rewritten in between
+
+def test_only_a_public_live_post_is_sponsored_and_shown():
+    """The rule both places use (campaign made, ad shown): sponsorable."""
+    from types import SimpleNamespace as N
+    from app.routes_advertisers import sponsorable
+    ok = dict(author_id="o", hidden=False, audience="public", publish_at=None)
+    assert sponsorable(N(**ok), "o")
+    for bad in ({"audience": "quiet"}, {"audience": "circle"}, {"hidden": True}, {"publish_at": 1}, {"author_id": "x"}): assert not sponsorable(N(**{**ok, **bad}), "o"), bad
+    assert not sponsorable(None, "o") and not sponsorable(N(**ok), None)

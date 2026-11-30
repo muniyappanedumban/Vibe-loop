@@ -160,7 +160,7 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     if any(p not in pol["placements"] for p in b.placements): raise HTTPException(400, f"Allowed placements: {', '.join(pol['placements'])}")
     if b.type == "sponsored_post":
         p = db.get(M.Post, b.postId) if b.postId else None
-        if not p or p.author_id != a.owner_id or p.hidden or p.audience != "public" or p.publish_at is not None: raise HTTPException(400, "Pick one of your own public, live posts to sponsor")
+        if not sponsorable(p, a.owner_id): raise HTTPException(400, "Pick one of your own public, live posts to sponsor")
     cr = b.creative or {}
     if cr.get("url") and not str(cr["url"]).startswith("https://"): raise HTTPException(400, "Landing page must be https://")
     from .business_brands import check_campaign_brand; check_campaign_brand(db, a.id, cr)   # A01: one of this business's own brands
@@ -282,6 +282,10 @@ def start_if_due(db: Session, c: A.Campaign, now: int):
         c.status = "active"
     if c.status == "active" and (now >= c.end_at or (c.pricing == "cpm" and c.spent >= c.budget)): c.status = "completed"
 
+def sponsorable(p, owner_id) -> bool:
+    """The one rule for a sponsored post, when the campaign is made AND every time it is shown: the owner's own, public, live and not removed."""
+    return bool(p and owner_id and p.author_id == owner_id and not p.hidden and p.audience == "public" and p.publish_at is None)
+
 def campaign_for_slot(db: Session, u: M.User, place: str) -> dict | None:
     """Runs the ADS-1 auction among eligible campaigns and returns the winner with a sealed price token."""
     from . import ads_auction as AU
@@ -298,7 +302,7 @@ def campaign_for_slot(db: Session, u: M.User, place: str) -> dict | None:
     if not w: return None
     c = w["campaign"]
     post = None
-    if c.post_id and (p := db.get(M.Post, c.post_id)) and not p.hidden and p.audience == "public" and p.publish_at is None:      # made narrower since: shown without it
+    if c.post_id and sponsorable(p := db.get(M.Post, c.post_id), p.author_id if p else None):      # made narrower since: shown without it
         from .serial import post_json
         post = post_json(db, p, u)
     adv = db.get(A.Advertiser, c.advertiser_id)
