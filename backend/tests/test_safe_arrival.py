@@ -369,13 +369,21 @@ def N_who_is_alarmed_comes_from_the_locked_row(S):
 def L_erasing_a_watcher_keeps_what_the_clock_wrote(S):
     """The notes are read again under the lock: an old picture in the session isn't written back."""
     people(S); arrival(S); raise_(S); gen = kv(S, "sa_raise")["gen"]
+    with S() as o: SA._begin(o, "sa", gen, X); SA._finish(o, "sa", gen, X, "sent")      # whoever is erased has a mark: the note is really written by the erasure
     with S() as db:
-        _ = [k.value for k in db.scalars(select(M.KV).where(M.KV.ns.like("sa_%")))]; _ = db.get(M.SafeArrival, "sa").watchers; db.commit()
-        with S() as o: SA._begin(o, "sa", gen, B); SA._finish(o, "sa", gen, B, "sent"); o.get(M.KV, ("sa_raise", "sa")); SA.claim(o)
+        kept = [*db.scalars(select(M.KV).where(M.KV.ns.like("sa_%"))), db.get(M.SafeArrival, "sa")]; _ = [getattr(x, "value", None) or x.watchers for x in kept]; db.commit()      # kept: a session forgets what nobody holds
+        with S() as o: SA._begin(o, "sa", gen, B); SA._finish(o, "sa", gen, B, "sent"); kept2 = o.get(M.KV, ("sa_raise", "sa")); _ = kept2.value; SA.claim(o)
         was = kv(S, "sa_raise"); SA.forget(db, X); db.commit()
-    assert was["lease"] > 0 and was["done"] == {B: "sent"} and kv(S, "sa_raise") == was and kv(S, "sa_told")["watchers"] == [B] and fetch(S, M.SafeArrival, "sa").watchers == [B]
+    assert was["lease"] > 0 and was["done"] == {X: "sent", B: "sent"} and kv(S, "sa_raise") == {**was, "done": {B: "sent"}} and kv(S, "sa_told")["watchers"] == [B] and fetch(S, M.SafeArrival, "sa").watchers == [B]
     with S() as db: SA.forget(db, B); db.commit()
     assert kv(S, "sa_raise")["done"] == {} and kv(S, "sa_told")["watchers"] == [] and kv(S, "sa_raise")["gen"] == gen and fetch(S, M.SafeArrival, "sa").watchers == []
+def L_the_running_ones_are_read_again(S):
+    """locked(): the session still holds the arrival as it was; what another one wrote since is what comes back."""
+    people(S); arrival(S)
+    with S() as db:
+        kept = db.get(M.SafeArrival, "sa"); _ = (kept.due_at, kept.watchers); db.commit()
+        with S() as o: x = o.get(M.SafeArrival, "sa"); x.due_at, x.watchers = 77, [X]; o.commit()
+        got = SA.locked(db, A); assert [s.id for s in got] == ["sa"] and (got[0].due_at, got[0].watchers) == (77, [X]); db.rollback()
 def L_the_only_watcher_is_erased(S):
     people(S); arrival(S, "s1", watchers=(B,), late=False); arrival(S, "s2", A2, (B, X), late=False); arrival(S, "s3", X, (B,), status="arrived"); arrival(S, "s4", B, (X,), status="alerted")
     with S() as db: SA.change(db, "s4", lambda n: setattr(n, "raised", {"user": B, "gen": "g"})); db.commit()
@@ -539,7 +547,7 @@ def people2(S):
         db.flush(); [db.delete(u) for i in (A, B, X, A2) if (u := db.get(M.User, i))]; db.commit()
     people(S)
 
-CASES = [reachable_is_what_the_sending_reaches, a_retry_goes_by_its_own_outcome, the_sending_always_says_what_became_of_it, P_the_owners_row_is_held_for_a_moment, a_new_start_speaks_of_an_alert_only_to_those_who_had_one, small_steps, J_a_receipt_that_fails_while_a_later_watcher_is_being_told, J_the_receipt_is_there_before_the_outcome, K_the_owners_alarm_has_its_notice, N_alarmed_while_the_answer_is_being_written, N_marking_fails_and_then_the_person_answers, N_who_is_alarmed_comes_from_the_locked_row, L_erasing_a_watcher_keeps_what_the_clock_wrote, L_the_only_watcher_is_erased, M_order_and_notes_nobody_can_read, M_one_time_out_and_the_rest_is_stored_at_once, no_beat_when_every_row_failed, a_letter_dropped_by_staff_is_not_silence, only_change_writes_a_note,
+CASES = [L_the_running_ones_are_read_again, reachable_is_what_the_sending_reaches, a_retry_goes_by_its_own_outcome, the_sending_always_says_what_became_of_it, P_the_owners_row_is_held_for_a_moment, a_new_start_speaks_of_an_alert_only_to_those_who_had_one, small_steps, J_a_receipt_that_fails_while_a_later_watcher_is_being_told, J_the_receipt_is_there_before_the_outcome, K_the_owners_alarm_has_its_notice, N_alarmed_while_the_answer_is_being_written, N_marking_fails_and_then_the_person_answers, N_who_is_alarmed_comes_from_the_locked_row, L_erasing_a_watcher_keeps_what_the_clock_wrote, L_the_only_watcher_is_erased, M_order_and_notes_nobody_can_read, M_one_time_out_and_the_rest_is_stored_at_once, no_beat_when_every_row_failed, a_letter_dropped_by_staff_is_not_silence, only_change_writes_a_note,
          each_step_asks_for_itself, the_owner_is_told_once_also_after_a_stop, a_letter_came_through_before_the_owner_was_asked, what_is_lost_late_in_another_round_or_after_the_end, the_ordinary_way, nobody_can_be_reached, one_of_two_is_enough, a_row_that_raises_stops_nobody_else, a_bad_row_goes_to_the_back, the_process_ends_between_two_steps, a_database_error_while_sending_keeps_the_note, a_claim_is_taken_by_one,
          answered_meanwhile, extended_and_missed_again_while_the_first_round_is_still_sending, blocked_between_two_watchers, the_answer_goes_to_those_who_were_alarmed, a_receipt_that_fails, a_receipt_after_the_answer_says_nothing, a_letter_that_is_given_up,
          a_letter_that_comes_through, the_owners_letter_stays_true_until_somebody_was_told, what_a_later_try_may_say, a_request_raises_nothing_and_says_whether_the_clock_runs, a_failing_heartbeat_stops_nothing, the_budget_ends_a_round,
