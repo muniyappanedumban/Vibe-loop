@@ -178,3 +178,10 @@ def test_row1474_contact_form_answers_with_a_real_ticket_and_is_rate_limited(cli
     monkeypatch.setitem(ratelimit.WRITE_LIMITS, "report", (1, 100, 3600)); ratelimit.limiter.reset()
     client.post("/support/tickets", headers=riya, json={**body, "subject": "Another one"})
     assert client.post("/support/tickets", headers=riya, json={**body, "subject": "And again"}).status_code == 429
+
+
+def test_row1444_safety_and_privacy_are_never_a_paid_feature():
+    """Block, report, encryption, recovery, data export and deletion are for everyone: no plan key may stand for them."""
+    from app.routes_subs import FEATURE_KEYS
+    banned = ("block", "report", "encrypt", "e2ee", "recover", "export", "delete", "privacy", "safety", "two_factor", "2fa", "mute")
+    assert not [k for k in FEATURE_KEYS if any(b in k for b in banned)], FEATURE_KEYS
