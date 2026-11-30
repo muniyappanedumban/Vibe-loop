@@ -44,3 +44,8 @@ def test_an_attachment_link_of_a_zap_opens_nothing(client, group, tmp_path, monk
     monkeypatch.setattr(RM, "MEDIA_DIR", str(tmp_path)); url = message("z", kind="snap"); (tmp_path / url.split("/")[-1]).write_bytes(b"\x89PNG\r\n\x1a\n")
     for h in (None, group): assert client.get(RM.signed_attachment({"url": url})["url"], headers=h or {}).status_code == 404
     assert client.get(RM.snap_link(url)).status_code == 200      # the open link still works
+def test_the_sender_still_sees_the_own_zap_without_a_header(client, riya, group, tmp_path, monkeypatch):
+    monkeypatch.setattr(RM, "MEDIA_DIR", str(tmp_path)); url = message("own", kind="snap"); (tmp_path / url.split("/")[-1]).write_bytes(b"\x89PNG\r\n\x1a\n")
+    mine = [x for x in client.get(f"/conv/{GID}/messages", headers=riya).json() if x["id"] == "cm_own"][0]
+    assert "sig=" in mine["attachment"]["url"] and client.get(mine["attachment"]["url"]).status_code == 200
+    theirs = [x for x in client.get(f"/conv/{GID}/messages", headers=group).json() if x["id"] == "cm_own"][0]; assert theirs["attachment"]["url"] is None

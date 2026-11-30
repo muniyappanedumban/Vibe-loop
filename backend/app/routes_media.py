@@ -89,6 +89,12 @@ SNAP_TTL_SEC = 60
 def _snap_sig(name: str, exp: int) -> str:
     return hmac.new(JWT_SECRET.encode(), f"snap:{name}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
 
+def own_snap_link(url: str) -> str | None:
+    """The sender's own Zap, for showing it in their chat: a snap signature (the only kind view-once media takes), as long as an attachment's link lives."""
+    if not url.startswith("/media/"): return None
+    name = url.split("/")[-1].split("?")[0]; ttl = max(60, MEDIA_LINK_TTL_SEC); exp = (int(time.time()) // ttl + 2) * ttl
+    return f"/media/{name}?exp={exp}&sig={_snap_sig(name, exp)}"
+
 def snap_link(url: str) -> str | None:
     """One-time snap open → a link valid for 60 s (signed in its own namespace)."""
     if not url.startswith("/media/"): return None
