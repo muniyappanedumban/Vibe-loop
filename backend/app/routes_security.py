@@ -146,7 +146,7 @@ def mfa_verify(b: MfaIn, req: Request, db: Session = Depends(get_db)):
     u = db.get(M.User, str(data["sub"]))
     if not u or u.suspended or data.get("tv", 0) != (u.token_version or 0): raise HTTPException(401, "Sign-in expired — start again")
     enforce("mfa_verify", u.id, client_ip(req))
-    from .review_account import sign_in as _review; _review(db, u, str(data.get("how") or ""))      # this door makes its own session
+    from .review_account import sign_in as _review; _review(db, u, str(data.get("how") or ""), data.get("tv", 0))      # this door makes its own session; the ticket's version is compared after the wait
     how = check_second_factor(db, u, b.code)
     if not how:
         event(db, u, "mfa_failed", "", client_ip(req)); db.flush()

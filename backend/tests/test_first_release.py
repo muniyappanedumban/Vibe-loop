@@ -143,10 +143,21 @@ def test_the_page_of_an_earlier_order_isnt_given_out_again(client, riya, monkeyp
     r = client.get("/me/orders/ord_old", headers=riya); assert r.status_code == 200 and r.json()["canRetry"] is False and "pay.test" not in r.text      # it can still be looked at
     for p in ("/me/orders", "/money/me", "/me/billing"):
         assert "pay.test" not in client.get(p, headers=riya).text
-def test_an_earlier_renewal_page_comes_after_the_question():
-    import inspect
-    from app import routes_subs as RS
-    s = inspect.getsource(RS); assert s.index("payments_closed()") < s.index('"reused": True')
+def test_the_page_of_an_earlier_renewal_isnt_given_out_again(client, monkeypatch):
+    """The route itself. Its other question (the money switch) is answered yes, so that only this one is asked."""
+    from types import SimpleNamespace as N
+    from app import routes_money as RM, routes_subs as RS
+    with SessionLocal() as db:
+        db.add(M.Order(id="ord_ren", user_id="usr_riya", kind="subscription", ref_id="x", amount=5000, currency="INR", provider="razorpay", status="created", pay_url="https://pay.test/r")); db.commit()
+        monkeypatch.setattr(RM, "gate", lambda *a: None); monkeypatch.setattr(RS, "_mine", lambda db, u: N(plan_id="none", status="past_due", renews_at=0))
+        monkeypatch.setattr(RS, "life", lambda db, s: N(pending_plan_id=None, cancel_at_period_end=False, renewal_order_id="ord_ren")); u = db.get(M.User, "usr_riya")
+        monkeypatch.delenv("NO_PAYMENTS", raising=False); assert RS.renew(RS.RenewIn(), u, db)["payUrl"] == "https://pay.test/r"
+        monkeypatch.setenv("NO_PAYMENTS", "1")
+        with pytest.raises(HTTPException) as e: RS.renew(RS.RenewIn(), u, db)
+        assert e.value.status_code == 403
+def test_the_export_has_no_payment_page(client, riya):
+    with SessionLocal() as db: db.add(M.Order(id="ord_exp", user_id="usr_riya", kind="tip", ref_id="u1", creator_id="u1", amount=5000, currency="INR", provider="razorpay", status="created", pay_url="https://pay.test/e")); db.commit()
+    r = client.get("/me/export", headers=riya); assert r.status_code == 200 and "ord_exp" in r.text and "pay.test" not in r.text
 def test_staff_give_no_boost(client, admin, monkeypatch):
     b = {"targetKind": "post", "targetId": "p1", "impressions": 10, "reason": "featured"}
     monkeypatch.setenv("NO_ADS", "1"); r = client.post("/admin/boosts/award", json=b, headers=admin); assert r.status_code == 403 and "off in this version" in r.json()["detail"]

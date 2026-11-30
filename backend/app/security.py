@@ -73,6 +73,9 @@ def _auth(authorization: str, db: Session, allow_suspended: bool) -> M.User:
     if data.get("tv", 0) != (u.token_version or 0): raise HTTPException(401, "Session ended — sign in again")
     if (u.settings or {}).get("deletedAt"): raise HTTPException(401, "Account deleted")
     if u.suspended and not allow_suspended: raise HTTPException(403, "Account suspended")
+    if u.role != "creator":
+        from .review_account import NO, marked
+        if marked(db, u.id): raise HTTPException(403, NO)      # a review account that was made staff by hand reads nothing as staff either
     if sid := data.get("sid"):
         ses = db.get(M.AuthSession, str(sid))
         if not ses or ses.user_id != u.id or ses.revoked_at: raise HTTPException(401, "Session ended — sign in again")
