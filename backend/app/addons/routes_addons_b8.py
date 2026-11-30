@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, func, or_, and_, String, Integer, Boolean, JSON, BigInteger, ForeignKey, Text, UniqueConstraint
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db, SessionLocal, Base
+from ..v2common import by_itself
 from .. import models as M
 from ..models import nid, now_ms
 from ..security import current_user, require, audit
@@ -81,8 +82,8 @@ class AwayNote(Base):
 
 def today() -> str: return datetime.now(timezone.utc).strftime("%Y-%m-%d")
 def conv_of(db: Session, cid: str, u: M.User) -> M.Conv:
-    from ..routes_chat import get_conv
-    return get_conv(db, cid, u)
+    from ..routes_addons import conv_for
+    return conv_for(db, cid, u)
 def friend_or_400(db: Session, u: M.User, other: str, what: str):
     if other == u.id or not db.get(M.User, other) or not are_friends(db, u.id, other): raise HTTPException(400, f"{what} must be in your Squad (friends)")
 
@@ -159,7 +160,8 @@ def rem_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     now = now_ms()
     inbox = db.scalars(select(Reminder).where(Reminder.to_id == u.id, Reminder.status == "sent").order_by(Reminder.sent_at.desc()).limit(50)).all()
     sent = db.scalars(select(Reminder).where(Reminder.from_id == u.id, or_(Reminder.status == "pending", Reminder.at > now - 30 * DAY)).order_by(Reminder.due_at.desc()).limit(50)).all()
-    return {"inbox": [rem_json(db, r, u) for r in inbox], "sent": [rem_json(db, r, u) for r in sent]}
+    from ..v2common import blocked_between
+    return {"inbox": [rem_json(db, r, u) for r in inbox if not blocked_between(db, u.id, r.from_id)], "sent": [rem_json(db, r, u) for r in sent]}
 
 class RemAct(BaseModel): action: str = Field(pattern=r"^(snooze|done|cancel)$"); minutes: int = Field(default=15, ge=5, le=24 * 60)
 @router.post("/addons/b8/reminders/{rid}")
@@ -178,9 +180,12 @@ def rem_act(rid: str, b: RemAct, u: M.User = Depends(current_user), db: Session 
             r.status, r.due_at, r.snoozes = "pending", now_ms() + b.minutes * 60_000, r.snoozes + 1
     db.commit(); return rem_json(db, r, u)
 
+@by_itself
 def deliver_due(db: Session) -> int:
     rows = db.scalars(select(Reminder).where(Reminder.status == "pending", Reminder.due_at <= now_ms()).limit(500)).all()
+    from ..v2common import blocked_between
     for r in rows:
+        if blocked_between(db, r.from_id, r.to_id): r.status = "cancelled"; continue   # blocked since it was written
         f = db.get(M.User, r.from_id)
         r.status, r.sent_at = "sent", now_ms()
         push(r.to_id, f"Reminder from {f.name if f else 'a friend'}" + (" (snoozed)" if r.snoozes else ""), r.note, "RemindThem", {"id": r.id})
@@ -343,6 +348,8 @@ def kind_history(uid: str, u: M.User = Depends(current_user), db: Session = Depe
     need(db, u, "addons.hush.kindnessStreak", "Kindness Streak")
     if not db.get(M.User, uid) or uid == u.id: raise HTTPException(404, "User not found")
     rows = db.scalars(select(KindNote).where(or_(and_(KindNote.from_id == u.id, KindNote.to_id == uid), and_(KindNote.from_id == uid, KindNote.to_id == u.id))).order_by(KindNote.at.desc()).limit(100)).all()
+    from ..v2common import are_friends
+    if not rows and not are_friends(db, u.id, uid): raise HTTPException(404, "User not found")      # no name by an id
     return {"user": who(db, uid), "streak": pair_streak(db, u.id, uid), "notes": [kn_json(db, k, u) for k in rows]}
 
 # =====================================================================

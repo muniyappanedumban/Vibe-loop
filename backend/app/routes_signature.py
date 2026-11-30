@@ -23,7 +23,7 @@ def need(db: Session, u: M.User, key: str):
 
 # ---------- Blink Chains ----------
 CHAIN_MAX = 30
-def _alive(s: M.Spark) -> bool: return (s.expires_at or s.at + 86_400_000) > M.now_ms()
+from .blink_rule import Viewer, alive as _alive  # noqa: E402
 
 def check_chain_join(db: Session, u: M.User, root_id: str) -> M.Spark:
     """Can `u` add a frame to the chain started by `root_id`? Returns the root Blink."""
@@ -39,6 +39,7 @@ def check_chain_join(db: Session, u: M.User, root_id: str) -> M.Spark:
         if root.close:
             f = db.get(M.Friend, (root.author_id, u.id))
             if not (f and f.close): raise HTTPException(403, "This chain is for the Inner Circle")
+        if not Viewer(db, u).sees(root): raise HTTPException(404, "That Blink has ended")   # private, suspended, deleted
     n = db.scalar(select(M.Spark.id).where(M.Spark.chain_id == root.id).offset(CHAIN_MAX - 1).limit(1))
     if n: raise HTTPException(409, f"This chain is full ({CHAIN_MAX} frames)")
     if db.scalar(select(M.Spark.id).where(M.Spark.chain_id == root.id, M.Spark.author_id == u.id).offset(2).limit(1)): raise HTTPException(429, "Up to 3 frames per person")
@@ -51,14 +52,15 @@ def get_chain(sid: str, u: M.User = Depends(current_user), db: Session = Depends
     s = db.get(M.Spark, sid[:40])
     root = db.get(M.Spark, s.chain_id) if s and s.chain_id else s
     if not root or not _alive(root): raise HTTPException(404, "That Blink has ended")
-    if root.author_id != u.id and blocked_between(db, u.id, root.author_id): raise HTTPException(404, "That Blink has ended")
-    if root.close and root.author_id != u.id and not ((f := db.get(M.Friend, (root.author_id, u.id))) and f.close): raise HTTPException(404, "That Blink has ended")
+    v = Viewer(db, u)
+    if not v.sees(root): raise HTTPException(404, "That Blink has ended")
     frames = [root] + list(db.scalars(select(M.Spark).where(M.Spark.chain_id == root.id).order_by(M.Spark.at)))
-    frames = [f for f in frames if f.author_id == u.id or not blocked_between(db, u.id, f.author_id)]
+    v.load(f.author_id for f in frames); frames = [f for f in frames if v.sees(f)]
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({f.author_id for f in frames})))}
+    from .routes_media import blink_url
     return {"rootId": root.id, "open": bool(root.chain_open), "frames": [{
         "id": f.id, "by": "me" if f.author_id == u.id else f.author_id, "user": user_json(users[f.author_id]) if f.author_id in users else None,
-        "hue": f.hue, "text": f.text, "lens": f.lens, "mediaUrl": f.media_url, "place": f.place, "at": f.at} for f in frames]}
+        "hue": f.hue, "text": f.text, "lens": f.lens, "mediaUrl": blink_url(f), "place": f.place, "at": f.at} for f in frames]}
 
 @router.post("/chains/{sid}/close")
 def close_chain(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -170,6 +172,7 @@ def face_for(db: Session, viewer: M.User, t: M.User) -> str:
     ps = (t.profile or {}).get("personas") or {}
     if viewer.id == t.id or not ps: return "public"
     f = db.get(M.Friend, (t.id, viewer.id))
+    if blocked_between(db, t.id, viewer.id): return "public"
     if f and f.close and ps.get("close"): return "close"
     if viewer.id in (ps.get("workIds") or []) and ps.get("work"): return "work"
     return "public"
@@ -181,6 +184,7 @@ def my_personas(u: M.User = Depends(current_user), db: Session = Depends(get_db)
 
 @router.put("/me/personas")
 def put_personas(b: PersonasIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     need(db, u, "personas")
     ids = [i[:40] for i in dict.fromkeys(b.workIds) if i != u.id]
     if ids and len(set(db.scalars(select(M.User.id).where(M.User.id.in_(ids))))) != len(ids): raise HTTPException(400, "Unknown person on the work list")
@@ -193,6 +197,8 @@ def user_face(uid: str, u: M.User = Depends(current_user), db: Session = Depends
     t = db.get(M.User, uid[:40])
     if not t or t.suspended or (t.id != u.id and blocked_between(db, u.id, t.id)): raise HTTPException(404, "User not found")
     from .realtime import feature
+    from .leaving import hidden_from
+    if hidden_from(u, t): raise HTTPException(404, "User not found")
     face = face_for(db, u, t) if feature(db, u, "personas") else "public"
     ps = (t.profile or {}).get("personas") or {}
     pick = ps.get(face) if face != "public" else None

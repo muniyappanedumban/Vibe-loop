@@ -69,26 +69,30 @@ def request_delete(b: DeleteIn, req: Request, u: M.User = Depends(current_user_a
     if b.confirm.strip().lstrip("@").lower() != u.handle.lstrip("@").lower(): raise HTTPException(400, f"Type your @ID ({u.handle}) to confirm")
     if u.role in STAFF_ROLES: raise HTTPException(409, "Staff accounts are removed by another owner in the admin panel")
     grace = ua(db, "privacy.deletionGraceDays"); now = M.now_ms()
-    from .private_account import fresh_settings; fresh_settings(db, u)
+    from .private_account import fresh_settings; fresh_settings(db, u, whole=grace == 0)
     if st(u).get("deleteAt"): db.rollback(); return deletion_json(u)   # asked twice at once: the first date stays
     s = st(u); s.update(deleteRequestedAt=now, deleteAt=now + grace * DAY); u.settings = s
     db.add(M.PrivacyRequest(user_id=u.id, kind="deletion", status="scheduled"))
     from .erasure_hold import held
     if grace or held(): sec_event(db, u, "deletion_scheduled", f"in {grace} days" if grace else "waits: erasing is on hold", req)
     audit(db, u.handle, "privacy.self_delete", f"grace={grace}d")
-    if grace == 0 and not held():   # held: scheduled for now, and erased when the hold ends
+    from . import leaving as LV
+    db.flush()
+    if grace == 0 and not held() and not LV.may_erase(db, u):   # held: scheduled for now, and erased when the hold ends
         from .session_end import drop_tokens; drop_tokens(db, u.id, tell=True, words="deleted")
         purge_user(db, u, "self"); db.commit(); return {"deleted": True}
     # sign out every device: coming back and signing in is how you cancel
     from .session_end import end; end(db, u.id, words="deleting")   # someone else may have asked for it, also with a copied sign-in of one of these phones: all are told
     u.token_version = (u.token_version or 0) + 1
-    db.commit(); return deletion_json(u)
+    waits = LV.words(LV.reasons(db, u.id))
+    db.commit(); return {**deletion_json(u), "waits": waits}
 
 @router.get("/me/deletion")
 def my_deletion(u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
     """asked: the newest request of the form that was never scheduled (it waits, or staff answered it)."""
     q = db.scalar(select(M.PrivacyRequest).where(M.PrivacyRequest.user_id == u.id, M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status.not_in(("scheduled", "cancelled", "merged"))).order_by(M.PrivacyRequest.at.desc(), M.PrivacyRequest.id.desc()).limit(1))
-    return {**deletion_json(u), "graceDays": ua(db, "privacy.deletionGraceDays"), "allowed": bool(ua(db, "privacy.selfDelete")) and u.role not in STAFF_ROLES and u.role != "owner", "asked": {"status": q.status, "at": q.at} if q else None, "movedAt": st(u).get("deleteMovedAt")}
+    from . import leaving as LV
+    return {**deletion_json(u), "waits": LV.words(LV.reasons(db, u.id)), "graceDays": ua(db, "privacy.deletionGraceDays"), "allowed": bool(ua(db, "privacy.selfDelete")) and u.role not in STAFF_ROLES and u.role != "owner", "asked": {"status": q.status, "at": q.at} if q else None, "movedAt": st(u).get("deleteMovedAt")}
 
 @router.post("/me/deletion/cancel")
 def cancel_delete(req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
@@ -97,6 +101,7 @@ def cancel_delete(req: Request, u: M.User = Depends(current_user_any), db: Sessi
     mine = db.scalars(select(M.PrivacyRequest).where(M.PrivacyRequest.user_id == u.id, M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status.in_(("scheduled", "pending")))).all()
     if not s.get("deleteAt") and not mine: db.rollback(); return deletion_json(u)
     s.pop("deleteAt", None); s.pop("deleteRequestedAt", None); s.pop("deleteMovedAt", None); u.settings = s
+    from . import leaving as LV; LV.forget(db, u.id); LV.end_sharing(db, u.id)   # right only while the person is held NO KEY UPDATE here, never FOR UPDATE (Orbit's start() holds share rows and then points at the person)
     for r in mine: r.status = "cancelled"   # "I keep my account" means every open one, also the form's without a date
     sec_event(db, u, "deletion_cancelled", "", req); audit(db, u.handle, "privacy.delete_cancel"); db.commit()
     return deletion_json(u)
@@ -170,11 +175,13 @@ def erase_steps(db: Session, uid: str) -> list[str]:
     """Deletes what is only about this person, step by step, each on its own. Returns the steps that failed. Safe to run again."""
     from sqlalchemy import text
     from . import erase_extra
+    from .safe_arrival import forget_first
+    left = [] if forget_first(db, uid) else ["safe arrival watchers"]   # first, and in its own transaction
     done = {t for t, _ in PURGE_DELETE}
     todo = [*PURGE_DELETE, *PURGE_EXTRA, *((t, c) for t, c in _user_fk_columns() if t not in done and t not in PURGE_KEEP and t != "users")]
     for _ in range(2):   # twice: a row another of these tables still pointed at can be deleted once that one is gone
         todo = [(t, c) for t, c in todo if not erase_extra._try(db, f"{t}.{c}", lambda: db.execute(text(f'DELETE FROM "{t}" WHERE "{c}" = :u'), {"u": uid}))]
-    left = [f"{t}.{c}" for t, c in todo]
+    left += [f"{t}.{c}" for t, c in todo]
     return left + erase_extra.run(db, uid)
 
 def erase_again(db: Session, uid: str) -> list[str]:
@@ -189,6 +196,7 @@ def purge_user(db: Session, u: M.User, by: str):
     from . import erase_extra
     db.flush()   # what the caller has set on u (the deletion dates) must not be lost by reading it again
     db.refresh(u, with_for_update=True)   # the person's row first, as everything else takes it: deleting the rest first would be a circle with a block or a Safe Arrival
+    from . import leaving as LV; LV.forget(db, uid)
     left = erase_steps(db, uid)   # every step that can fail on its own; what failed is tried again (purge_due)
     for pr in db.scalars(select(M.Product).where(M.Product.creator_id == uid)): pr.active = False
     names = []
@@ -220,18 +228,27 @@ def purge_due(db: Session) -> int:
     from .erasure_hold import held
     if held(): log.warning("erasing accounts is on hold (ERASURE_HOLD)"); return 0   # later steps of earlier erasures wait too
     from . import erase_extra
+    from .leaving import may_erase
     now = M.now_ms(); n = 0
+    from .leaving import repair
+    try: repair(db)
+    except Exception as e: db.rollback(); log.error("the list of leaving accounts wasn't repaired (%s)", type(e).__name__)
     due = [u.id for u in db.scalars(select(M.User).where(M.User.settings.isnot(None))) if (at := (u.settings or {}).get("deleteAt")) and not (u.settings or {}).get("deletedAt") and at <= now]
     for uid in due:
         try:
             u = db.get(M.User, uid, with_for_update=True, populate_existing=True); at = (u.settings or {}).get("deleteAt") if u else None
-            if at and not u.settings.get("deletedAt") and at <= now and not u.suspended: purge_user(db, u, "system"); n += 1   # asked again: it may have been cancelled meanwhile. Suspended: they can't sign in to cancel, so it is held and staff see it
+            if at and not u.settings.get("deletedAt") and at <= now and not u.suspended and not may_erase(db, u): purge_user(db, u, "system"); n += 1   # asked again: it may have been cancelled meanwhile. Suspended: they can't sign in to cancel, so it is held and staff see it
             db.commit()
         except Exception as e: db.rollback(); log.error("erasing an account failed (%s); tried again next time", type(e).__name__)
     erase_extra.retry(db, erase_again)
     return n
 
 def purge_loop(stop: threading.Event, every_sec: int = 3600):
+    from .leaving import repair
+    db = SessionLocal()      # at once: who was leaving before this version came is hidden now, not in an hour
+    try: repair(db)
+    except Exception: db.rollback(); log.exception("the list of leaving accounts wasn't repaired")
+    finally: db.close()
     while not stop.wait(every_sec):
         db = SessionLocal()
         try:
@@ -306,6 +323,7 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
             "securityEvents": [{"at": e.at, "kind": e.kind, "detail": e.detail} for e in events],
             "appeals": [{"kind": a.kind, "target": a.target, "status": a.status, "at": a.at} for a in appeals], "activity": activity,
             "consents": __import__("app.consents", fromlist=["history"]).history(db, u.id),  # ENT-11
+            "loopOffers": __import__("app.routes_loop_extras", fromlist=["my_offers"]).my_offers(db, u.id),
             "adConversions": __import__("app.routes_ad_measure", fromlist=["export"]).export(db, u.id),
             "otherData": other}
 
@@ -691,7 +709,9 @@ def _gc_hash(uid: str, code: str) -> str:
     import hmac
     from .config import OTP_SECRET
     return hmac.new(OTP_SECRET, f"gc:{uid}:{code}".encode(), hashlib.sha256).hexdigest()
-def is_teen(u: M.User) -> bool: return bool((u.profile or {}).get("teen"))
+def is_teen(u: M.User) -> bool:
+    from .adult import is_minor
+    return is_minor(u)
 
 def consent_block(db: Session, u: M.User):
     """Raise 403 when this account needs guardian consent before it may write. Cheap for adults (no DB work)."""

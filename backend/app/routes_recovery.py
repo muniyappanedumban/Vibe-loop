@@ -53,6 +53,29 @@ def _event(db: Session, u: M.User, kind: str, detail: str, req: Request | None):
     from .routes_security import event
     event(db, u, kind, detail, client_ip(req) if req else "")
 
+from .config_resolver import BASE as _BASE  # noqa: E402
+_BASE["features"].setdefault("emailOldAddress", False)   # owner's 46: off until the owner switches it on and a mail server is set up
+def warn_old_address(db: Session, u: M.User, old: str) -> bool:
+    """The address that has just stopped being this account's sign-in is told, in fixed words: no new address, no name, no link. After the commit, by the push worker;
+    a mail that can't be sent changes nothing. True: handed over."""
+    try:      # the email is changed and every old sign-in is over: whatever fails here, the app must still get its new token
+        from .providers import smtp
+        from .realtime import feature
+        if not old or "@" not in old or old.strip().lower() == (u.email or "").strip().lower() or not feature(db, u, "emailOldAddress"): return False
+        cfg = smtp.config(db)
+        if not cfg: return False
+        from . import push
+        push._submit(_mail_old, cfg, old); return True
+    except Exception as e:
+        import logging
+        logging.getLogger("vibeloop").warning("old address not warned (%s)", type(e).__name__); db.rollback(); return False
+def _mail_old(cfg: dict, to: str) -> None:
+    import logging
+    from .providers import smtp
+    try: r = smtp.send_note(cfg, to=to, subject="Your VibeLoop sign-in email was changed", body="The sign-in email of your VibeLoop account was changed, and this address doesn't open it any more.\n\nIf this was you, there is nothing to do.\nIf it wasn't, open the VibeLoop app, choose \"I can't sign in\", and write to us. Payouts are paused for 72 hours.\n\nVibeLoop")
+    except Exception as e: r = {"ok": False, "message": type(e).__name__}
+    if not r.get("ok"): logging.getLogger("vibeloop").warning("old address not warned (%s)", r.get("message"))
+
 def start_cooldown(db: Session, uid: str, why: str):
     r = _kv(db, "recovery_cooldown", uid); v = {"until": M.now_ms() + COOLDOWN_MS, "why": why}
     if r: r.value = v
@@ -122,7 +145,9 @@ def change_confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user)
     from .refresh_tokens import issue, sid_of
     tok = start_session(db, u, req, "email change")              # a real session (listed in Devices) + refresh token, like every sign-in
     move_phones(db, mine, sid_of(tok)); rt = issue(db, u, sid_of(tok)); db.commit()
-    return {"email": u.email, "token": tok, "refreshToken": rt, "payoutsPausedUntil": payout_cooldown(db, u.id)}
+    out = {"email": u.email, "token": tok, "refreshToken": rt, "payoutsPausedUntil": payout_cooldown(db, u.id)}
+    warn_old_address(db, u, old)   # after the one commit; it never raises
+    return out
 
 
 class RecoveryIn(BaseModel):
@@ -166,4 +191,5 @@ def staff_recover(uid: str, b: RecoverIn, req: Request, a: M.User = Depends(perm
     _event(db, u, "account_recovered", f"by staff · {t.code}", req)
     db.add(M.Notice(user_id=uid, kind="system", title="Account recovered", body="Your sign-in email was changed by the VibeLoop team after identity checks. Payouts pause for 72 hours."))
     audit(db, a.handle, "account.recovered", f"{u.handle} {old.split('@')[-1]} → {new.split('@')[-1]} {t.code} · {b.note[:120]}"); db.commit()
+    warn_old_address(db, u, old)
     return {"userId": uid, "email": new, "ticket": t.code, "payoutsPausedUntil": payout_cooldown(db, uid)}

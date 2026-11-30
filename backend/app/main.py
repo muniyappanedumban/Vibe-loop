@@ -3,10 +3,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, model_validator, PrivateAttr
 from typing import Literal
 import re
-from sqlalchemy import select, func, or_, and_, delete
+from sqlalchemy import select, func, or_, and_, delete, update
 from sqlalchemy.orm import Session
 from .config import CORS_ORIGINS, PLATFORM_FEE
 from .db import get_db, engine, Base
+from . import leaving as _leaving  # noqa: F401  its hook keeps the list of leaving accounts: never only by chance
 from . import models as M
 from .security import (hash_password, verify_password, password_ok, make_access, auth_of, current_user, require, issue_approval, consume_approval, audit)
 from .score import loop_score
@@ -47,7 +48,7 @@ def start_loops(stop):
     """Background loops (ENT-05). Each runs once across all processes (jobs.start takes a per-loop leader lock)."""
     from . import jobs
     from .routes_trust import purge_loop          # erase accounts past their deletion date (hourly)
-    from .routes_addons import addons_loop        # Safe Arrival overdue alerts (every minute)
+    from .safe_arrival import raise_loop as sa_raise_loop, tell_loop as sa_tell_loop   # Safe Arrival: overdue -> alerted, and telling the watchers; two loops, so a slow one never holds the other
     from .render import render_loop               # FFmpeg video renders (jobs in kv ns=render)
     from .routes_schedule import schedule_loop    # scheduled posts go live (every 30 s)
     from .routes_risk import risk_loop            # fraud & risk scan (KV risk/settings scanEveryMin)
@@ -60,10 +61,11 @@ def start_loops(stop):
     jobs.start("render", render_loop, stop, leader=False)  # renders claim jobs with SKIP LOCKED: parallel across processes is fine
     from .storage import storage_loop             # MEDIA_BACKEND=s3: copy local media to the bucket, retry erasure deletes
     jobs.start("storage", storage_loop, stop, leader=False)  # per host: one sweeper per media volume (file lock); idle in local mode
-    for name, fn in (("purge", purge_loop), ("addons", addons_loop), ("schedule", schedule_loop), ("risk", risk_loop),
+    for name, fn in (("purge", purge_loop), ("safe_raise", sa_raise_loop), ("safe_tell", sa_tell_loop), ("schedule", schedule_loop), ("risk", risk_loop),
                      ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop),
                      ("retention", retention_loop), ("softlaunch", softlaunch_loop), ("leadforms", _leads_loop()), ("deadletter", deadletter_loop)):
         jobs.start(name, fn, stop)
+    from .pay_orders import loop as payorders_loop; jobs.start("payorders", payorders_loop, stop)  # orders whose gateway answer was lost, and expired links
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
 
 @asynccontextmanager
@@ -105,11 +107,12 @@ from .biz_access import BusinessAccessMiddleware  # noqa: E402
 app.add_middleware(BusinessAccessMiddleware)  # Vibe Reach §03: team roles on every /business/* request
 from .flags_enforce import FeatureGateMiddleware
 app.add_middleware(FeatureGateMiddleware)  # Switchboard v2: admin kill switches for newer modules
+from . import locks  # noqa: F401,E402  registers a session listener: at start, never in the middle of another thread's commit
 from . import notice_grouping  # noqa: F401,E402  Quiet Stack: collapse repeat notifications (features.noticeGrouping)
 app.add_middleware(SecurityMiddleware)
 app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-                   allow_headers=["Authorization", "Content-Type", "X-Request-ID", "X-Country", "If-None-Match", "Accept-Language", "X-App-Version", "X-Device-Id", "X-Device-Name"],
-                   expose_headers=["X-Request-ID", "ETag", "Retry-After"], max_age=600)
+                   allow_headers=["Authorization", "Content-Type", "X-Request-ID", "Idempotency-Key", "X-Country", "If-None-Match", "Accept-Language", "X-App-Version", "X-Device-Id", "X-Device-Name"],
+                   expose_headers=["X-Request-ID", "X-Order-Id", "ETag", "Retry-After"], max_age=600)
 from .middleware import RequestContextMiddleware, JsonGZipMiddleware
 from .middleware import TimeoutMiddleware
 app.add_middleware(JsonGZipMiddleware)
@@ -144,6 +147,8 @@ from . import privacy_rules; app.include_router(privacy_rules.router)  # CAT10K 
 from . import group_tools; app.include_router(group_tools.router)  # CAT10K M029 groups + M030 moderation
 from . import routes_money, routes_store, routes_ads, routes_integrations
 for _r in (routes_money, routes_store, routes_ads, routes_integrations): app.include_router(_r.router)
+from . import loop_invites as _loop_invites; app.include_router(_loop_invites.router)  # Loop invite codes
+from . import adult as _adult_mod; app.include_router(_adult_mod.router)  # date of birth, known adults
 from . import routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed
 for _r in (routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed): app.include_router(_r.router)
 from . import routes_pages, routes_reviews, routes_speakup
@@ -211,12 +216,11 @@ def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
     if err := password_ok(b.password): raise HTTPException(400, err)
     h = b.handle if b.handle.startswith("@") else "@" + b.handle
     if db.scalar(select(M.User).where(or_(M.User.email == b.email.lower(), M.User.handle == h))): raise HTTPException(409, "Email or handle already taken")
-    from .user_app import setting as ua_setting
-    if not ua_setting(db, "access.signupOpen"): raise HTTPException(403, "Sign-ups are closed right now")
-    from .routes_trust import apply_age, check_age
-    age = check_age(db, b.birthDate)
-    u = M.User(email=b.email.lower(), handle=h, name=b.name, password_hash=hash_password(b.password), role="creator", profile={})
-    apply_age(db, u, b.birthDate, age)
+    from .new_accounts import apply_defaults, may_sign_up
+    from .routes_trust import apply_age
+    age = may_sign_up(db, b.birthDate)
+    u = M.User(email=b.email.lower(), handle=h, name=b.name, password_hash=hash_password(b.password), role="creator", profile={}, settings={})
+    apply_age(db, u, b.birthDate, age); apply_defaults(db, u)
     db.add(u); db.flush(); audit(db, u.handle, "auth.signup")
     from .routes_security import start_session
     tok = start_session(db, u, req, "sign-up", proved=True)
@@ -251,6 +255,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         lst = _ek.setdefault(kind, [])
         if len(lst) < 1000: lst.append(target)
     E = lambda kind: list(_ek.get(kind, []))
+    from .leaving import away_ids; _away = away_ids(db, u) | {""}
     blocked = set(E("block")); hide = blocked_ids(db, u)
     from .routes_feed import can_see, my_circles
     circles = my_circles(db, u)
@@ -261,23 +266,20 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .content_prefs import active as _prefs, muted_author as _muted  # FSI-3: Blinks muted (stories/all) or hidden stay out
     _cp = _prefs(db, u, "glow"); _hid = _cp["hide"].get("story", set()) | _cp["ni"].get("story", set())
     posts = [p for p in posts if not __import__("app.content_prefs", fromlist=["post_blocked"]).post_blocked(_cp, p)]
-    sparks = [s for s in sparks if s.author_id == u.id or (s.id not in _hid and not _muted(_cp, s.author_id, "stories"))]
-    # Privacy: close-friends Blinks only for the author's close friends; private accounts' Blinks only for followers.
-    _close = set(db.scalars(select(M.Friend.user_id).where(M.Friend.friend_id == u.id, M.Friend.close == True, M.Friend.user_id.in_({s.author_id for s in sparks if s.close} or {""}))))  # noqa: E712
-    sparks = [s for s in sparks if s.author_id == u.id or (s.author_id not in hid and (not s.close or s.author_id in _close))]
-    from .content_prefs import active as _prefs, muted_author as _muted  # FSI-3: Blinks muted (stories/all) or hidden stay out
-    _cp = _prefs(db, u, "glow"); _hid = _cp["hide"].get("story", set()) | _cp["ni"].get("story", set())
-    posts = [p for p in posts if not __import__("app.content_prefs", fromlist=["post_blocked"]).post_blocked(_cp, p)]
-    sparks = [s for s in sparks if s.author_id == u.id or (s.id not in _hid and not _muted(_cp, s.author_id, "stories"))]
+    from .blink_rule import Viewer
+    _v = Viewer(db, u); _v.load(s.author_id for s in sparks)
+    sparks = [s for s in sparks if _v.in_tray(s)]   # blocks, close friends, private accounts, removed people, muted and hidden: one rule
+    from .routes_media import blink_url as _blink_url
     from . import spark_boost as SB
     sparks, boosted = SB.blink_tray(db, u, sparks, hide)  # Spark Boost: labelled boosted Blinks first (capped)
     vc = view_counts(db, [s.id for s in sparks if s.author_id == u.id])
-    others = db.scalars(select(M.User).where(M.User.id != u.id, M.User.role == "creator", M.User.suspended == False, M.User.id.not_in(hide)).order_by(M.User.created_at, M.User.id).limit(N)).all()  # noqa: E712
+    others = db.scalars(select(M.User).where(M.User.id != u.id, M.User.role == "creator", M.User.suspended == False, M.User.id.not_in(set(hide) | _away)).order_by(M.User.created_at, M.User.id).limit(N)).all()  # noqa: E712
     fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([o.id for o in others])).group_by(M.Edge.target)).all()) if others else {}
     chats = db.scalars(select(M.Chat).where(M.has_member(M.Chat.members, u.id)).limit(N)).all()
     my_reacts = {r.post_id: r.key for r in db.scalars(select(M.PostReaction).where(M.PostReaction.user_id == u.id, M.PostReaction.post_id.in_([p.id for p in posts])))} if posts else {}
     pub = db.scalars(select(M.Publish).join(M.Loop).where(M.Loop.owner_id == u.id).order_by(M.Publish.at.desc()).limit(N)).all()
     from .private_account import for_app as privacy_for_app
+    from .routes_duet import duets_allowed
     soc = u.social or {}
     # PERF-2: reactions for all loops and the newest 100 messages of every chat, each in one query (was one per item)
     _rs = {}
@@ -298,15 +300,15 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         "assets": [{"id": a.id, "title": a.title, "kind": a.kind, "hue": a.hue, "synthetic": a.synthetic, "coreIdentity": a.core_identity, "versions": a.versions} for a in db.scalars(select(M.Asset).where(M.Asset.owner_id == u.id).limit(N))],
         "insights": [{"id": i.id, "text": i.text, "source": i.source, "corrected": i.corrected, "note": i.note} for i in db.scalars(select(M.Insight).where(M.Insight.owner_id == u.id).limit(N))],
         "published": [{"loopId": p.loop_id, "at": p.at, "visibility": p.visibility, "approver": p.approver, "tokenId": p.token_id} for p in pub],
-        "settings": public_settings(u.settings),
+        "settings": public_settings(u.settings), "duetsAllowed": duets_allowed(u),   # as the server acts on it; settings.allowDuets is only what was chosen
         "social": {
             "creators": [creator_json(o, fol.get(o.id, 0)) for o in others],
             "posts": posts_json(db, posts, u),
-            "sparks": [{"id": s.id, "by": "me" if s.author_id == u.id else s.author_id, "hue": s.hue, "text": s.text, "poll": s.poll, "close": s.close, "at": s.at, "lens": s.lens, "mediaUrl": s.media_url, "place": s.place, "expiresAt": s.expires_at or s.at + 86_400_000, "chainId": s.chain_id, "chainOpen": bool(s.chain_open),
+            "sparks": [{"id": s.id, "by": "me" if s.author_id == u.id else s.author_id, "hue": s.hue, "text": s.text, "poll": s.poll, "close": s.close, "at": s.at, "lens": s.lens, "mediaUrl": _blink_url(s), "place": s.place, "expiresAt": s.expires_at or s.at + 86_400_000, "chainId": s.chain_id, "chainOpen": bool(s.chain_open),
                         **({"viewCount": vc.get(s.id, 0)} if s.author_id == u.id else {}), **(SB.label(boosted[s.id]) if s.id in boosted else {})} for s in sparks],
             "chats": [chat_json(db, c, u, _cm.get(c.id, [])) for c in chats],
             "tribes": [{"id": t.id, "name": t.name, "kind": t.kind, "members": t.members, "hue": t.hue, "desc": t.desc} for t in db.scalars(select(M.Tribe).limit(N))],
-            "lives": [{"id": v.id, "by": v.author_id, "title": v.title, "at": v.at, "hue": v.hue} for v in db.scalars(select(M.LiveEvent).order_by(M.LiveEvent.at).limit(N))],
+            "lives": [{"id": v.id, "by": v.author_id, "title": v.title, "at": v.at, "hue": v.hue} for v in db.scalars(select(M.LiveEvent).where(M.LiveEvent.author_id.not_in(_away), M.LiveEvent.author_id.not_in(select(M.User.id).where(M.User.suspended == True))).order_by(M.LiveEvent.at).limit(N))],
             "following": E("follow"), "saved": E("save"), "joined": E("join"), "blocked": E("block"),
             "restricted": E("restrict"), "reminders": E("remind"), "myReacts": my_reacts,
             "privacy": privacy_for_app(u), "reactionPack": soc.get("reactionPack"), "lessons": soc.get("lessons", []), "profileMood": soc.get("profileMood"), "bio": u.bio,
@@ -320,22 +322,25 @@ def own_loop(db, u, loop_id) -> M.Loop:
     if not l or l.owner_id != u.id: raise HTTPException(404, "Loop not found")
     return l
 class LoopIn(BaseModel): id: str | None = Field(default=None, pattern=r'^[\w-]{3,40}$'); title: str = Field(min_length=3, max_length=200); template: str = Field(max_length=60); sizeLimit: int = 20; minScore: int = Field(default=70, ge=0, le=100); paidOnly: bool = False; draft: dict
+def paid_loops_on(db: Session, u: M.User):
+    from .realtime import feature
+    if not feature(db, u, "paidLoops"): raise HTTPException(403, "Paid-only Loops are turned off right now")
 @app.post("/loops")
 def create_loop(b: LoopIn, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
     small_dict(b.draft, "draft")
-    fans = db.scalars(select(M.User).where(M.User.role == "fan").limit(6)).all()
+    if b.paidOnly: paid_loops_on(db, u)
     if b.id and db.get(M.Loop, b.id): raise HTTPException(409, "Loop id exists")
     l = M.Loop(id=b.id or M.nid("loop"), owner_id=u.id, title=b.title, template=b.template, size_limit=max(8, min(50, b.sizeLimit)), min_score=b.minScore, paid_only=b.paidOnly,
-               drafts=[{**b.draft, "version": "A"}], members=[{"id": f.id, "name": f.name, "hue": f.hue, "joinedAt": f.created_at} for f in fans],
+               drafts=[{**b.draft, "version": "A"}], members=[],   # nobody is a member without having joined
                dna={"mood": "New", "energy": 50, "depth": 50, "pace": 50})
     db.add(l); db.flush(); audit(db, u.handle, "loop.create", b.title); db.commit()
     return loop_json(db, l)
 @app.get("/loops/{loop_id}")
 def get_loop(loop_id: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     l = db.get(M.Loop, loop_id)
-    if l: from .routes_loop_extras import prune_gifts; prune_gifts(db, l)  # PRD-025: expired gift access ends here
-    if not l or (l.owner_id != u.id and u.id not in [m["id"] for m in l.members]): raise HTTPException(404, "Loop not found")
-    return loop_json(db, l)
+    from .routes_loop_extras import _members
+    if not l or (l.owner_id != u.id and u.id not in _members(l)): raise HTTPException(404, "Loop not found")
+    return loop_json(db, l) if l.owner_id == u.id else {**loop_json(db, l), "invite": None}   # the code is the creator's to give
 class LoopPatch(BaseModel): status: str | None = Field(default=None, max_length=20); failReason: str | None = Field(default=None, max_length=1000); silent: bool | None = None; paidOnly: bool | None = None; note: str | None = Field(default=None, max_length=1000); versionB: dict | None = None
 @app.patch("/loops/{loop_id}")
 def patch_loop(loop_id: str, b: LoopPatch, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
@@ -346,38 +351,44 @@ def patch_loop(loop_id: str, b: LoopPatch, u: M.User = Depends(require("creator"
         l.status = b.status; audit(db, u.handle, f"loop.{b.status}", l.id)
     if b.failReason is not None: l.fail_reason = b.failReason
     if b.silent is not None: l.silent = b.silent
-    if b.paidOnly is not None: l.paid_only = b.paidOnly
+    if b.paidOnly is not None:
+        if b.paidOnly and not l.paid_only: paid_loops_on(db, u)   # one that is paid-only already may say so again, or stop being it
+        l.paid_only = b.paidOnly
     if b.note: l.notes = [b.note, *l.notes][:100]
     if b.versionB and len(l.drafts) < 2: l.drafts = [*l.drafts, {**b.versionB, "version": "B"}]
     db.commit(); return loop_json(db, l)
 @app.post("/loops/{loop_id}/invite")
 def invite(loop_id: str, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
-    l = own_loop(db, u, loop_id); code = M.nid("").strip("_")[:8].upper()
-    l.invite = {"code": code, "expiresAt": M.now_ms() + 86_400_000, "used": False}; audit(db, u.handle, "loop.invite", code); db.commit(); return l.invite
+    from .loop_invites import make
+    from .routes_loop_extras import lock_loop
+    l = lock_loop(db, own_loop(db, u, loop_id))
+    inv = make(db, l); audit(db, u.handle, "loop.invite", l.id); db.commit(); return inv
 @app.post("/loops/{loop_id}/clone")
 def clone(loop_id: str, b: dict | None = None, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
     l = own_loop(db, u, loop_id)
     cid = (b or {}).get("id")   # optional client id (offline outbox): same rules as LoopIn.id, and never someone else's
     if cid is not None and (not isinstance(cid, str) or not re.fullmatch(r"[\w-]{3,40}", cid)): raise HTTPException(422, "Bad loop id")
     if cid and db.get(M.Loop, cid): raise HTTPException(409, "Loop id exists")
-    c = M.Loop(id=cid or M.nid("loop"), owner_id=u.id, title=l.title + " (clone)", template=l.template, size_limit=l.size_limit, min_score=l.min_score, drafts=l.drafts, members=l.members, dna=l.dna, notes=l.notes)
+    c = M.Loop(id=cid or M.nid("loop"), owner_id=u.id, title=l.title + " (clone)", template=l.template, size_limit=l.size_limit, min_score=l.min_score, drafts=l.drafts, members=[], dna=l.dna, notes=l.notes)   # they joined the other one, not this
     db.add(c); db.flush(); audit(db, u.handle, "loop.clone", l.id); db.commit(); return loop_json(db, c)
 class ReactIn(BaseModel): memberId: str | None = Field(default=None, max_length=40); version: str = Field(max_length=1); kind: str = Field(max_length=10); text: str = Field(default="", max_length=500); anonymous: bool = False
 @app.post("/loops/{loop_id}/reactions")
 def react(loop_id: str, b: ReactIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     l = db.get(M.Loop, loop_id)
     if not l: raise HTTPException(404, "Loop not found")
-    from .routes_loop_extras import prune_gifts; prune_gifts(db, l)
-    members = [m["id"] for m in l.members]
-    if u.id in members: member = u.id                                   # a real member reacting
-    elif l.owner_id == u.id and b.memberId in members: member = b.memberId  # creator recording a member's reaction (testing mode)
-    else: raise HTTPException(403, "Only Loop members can react")
+    from .routes_loop_extras import _members
+    members = _members(l)
+    # Only oneself: the score opens the public release, so nobody, the creator least of all, records somebody else's reaction.
+    if u.id not in members: raise HTTPException(403, "Only Loop members can react, each for themselves")
+    if b.memberId is not None and b.memberId != u.id: raise HTTPException(403, "You can only react for yourself")
+    if u.id == l.owner_id: raise HTTPException(403, "The creator of a Loop doesn't react to it")
+    member = u.id
     if l.status != "testing": raise HTTPException(409, "This Loop is locked — reactions are closed.")
     if b.kind not in ("share", "skip", "work", "forme") or b.version not in [d["version"] for d in l.drafts]: raise HTTPException(400, "Invalid reaction")
     if db.scalar(select(M.Reaction).where(M.Reaction.loop_id == l.id, M.Reaction.member_id == member, M.Reaction.version == b.version)): raise HTTPException(409, "You already reacted to this version.")
     r = M.Reaction(loop_id=l.id, member_id=member, version=b.version, kind=b.kind, text=b.text[:500], anonymous=b.anonymous); db.add(r)
     if not l.silent: db.add(M.Notice(user_id=l.owner_id, kind="reaction", title=f"New reaction on Version {b.version}", body=f"“{b.text}”" if b.text else "Reaction without text", route="LoopDetail", params={"id": l.id}))
-    db.commit(); return loop_json(db, l)
+    db.commit(); return {**loop_json(db, l), "invite": None}
 
 # ---------- approvals, publish, payouts ----------
 class ApprovalIn(BaseModel): action: str = Field(max_length=20); payload: str = Field(max_length=500)
@@ -390,7 +401,7 @@ class PublishIn(BaseModel): visibility: str = Field(max_length=20); approvalToke
 @app.post("/loops/{loop_id}/publish")
 def publish(loop_id: str, b: PublishIn, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
     l = own_loop(db, u, loop_id)
-    if (flag := db.get(M.KV, ("kill", "publishing"))) and flag.value.get("on"): raise HTTPException(503, "Publishing is paused by the platform (kill switch)")
+    from .v2common import publishing_open; publishing_open(db)
     sc = loop_score(l, db.scalars(select(M.Reaction).where(M.Reaction.loop_id == l.id)).all())
     if sc is None or sc < l.min_score: raise HTTPException(409, f"Loop Score must reach {l.min_score}")
     need = ["rights", "music", "consent"] + (["synthetic"] if any(d.get("synthetic") for d in l.drafts) else [])
@@ -416,6 +427,7 @@ def request_payout(b: PayoutIn, u: M.User = Depends(require("creator", "owner"))
     from .routes_money import settings as money_settings
     paise = round(b.amount * 100); minimum = int(money_settings(db)["minPayout"])
     if paise < minimum: raise HTTPException(400, f"Minimum payout is ₹{minimum / 100:g}")
+    ledger.creator_lock(db, u.id)   # from here to the commit no hold, no second request and no release can come in between
     if ledger.held(db, u.id): raise HTTPException(403, "Payouts are on hold for your account — contact support")
     from .routes_recovery import payout_cooldown
     if payout_cooldown(db, u.id): raise HTTPException(403, "Payouts pause for 72 hours after an email change or account recovery")
@@ -423,6 +435,7 @@ def request_payout(b: PayoutIn, u: M.User = Depends(require("creator", "owner"))
     if not kyc_ok(db, u.id): raise HTTPException(403, "Add your payout details and get them verified (KYC) before cashing out")
     if paise > balance(db, u): raise HTTPException(400, "Amount exceeds available balance")
     tok = consume_approval(db, u, b.approvalToken, "payout", js_num(b.amount))  # same text as the client's `${amount}`
+    from .money_settled import may_begin; may_begin(db, u.id, leaving_may=True)   # somebody leaving takes their money out first
     p = M.Payout(creator_id=u.id, amount=b.amount, token_id=tok.jti); db.add(p); db.flush()
     ledger.reserve_payout(db, u.id, p.id, paise)
     audit(db, u.handle, "payout.request", f"{b.amount:g}"); db.commit()
@@ -453,6 +466,7 @@ def put_settings(s: dict, u: M.User = Depends(current_user), db: Session = Depen
     u.settings = small_dict({**(u.settings or {}), **s}, "settings", 200, 65_536); audit(db, u.handle, "settings.change", ",".join(s)); db.commit(); return public_settings(u.settings)
 @app.put("/social-prefs")
 def put_social(s: dict, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     small_dict(s, "social prefs")
     from .user_json import accept
     from .private_account import echoed, is_private
@@ -512,6 +526,7 @@ class PostIn(BaseModel): id: str | None = Field(default=None, pattern=r'^[\w-]{3
 @app.post("/posts")
 def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     from .review_account import names_nobody; names_nobody(db, u, b)
+    from .v2common import publishing_open; publishing_open(db)
     from .routes_trust import assert_not_restricted
     assert_not_restricted(u)
     if b.id and (ex := db.get(M.Post, b.id)):  # v4 idempotent create (offline outbox re-send)
@@ -588,6 +603,7 @@ def react_post(pid: str, b: dict, u: M.User = Depends(current_user), db: Session
 @app.post("/posts/{pid}/comments")
 def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: Session = Depends(get_db)):
     from .review_account import names_nobody; names_nobody(db, u, b)
+    from .v2common import publishing_open; publishing_open(db)
     # Rich Replies: a comment may be text, a photo (own upload), a VibeMoji, or text plus one of those.
     media_url, moji = b.get("mediaUrl"), b.get("moji")
     if media_url is not None or moji is not None:
@@ -614,8 +630,9 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
     reply = b.get("replyTo")
     if reply is not None and (not isinstance(reply, str) or len(reply) > 40): raise HTTPException(400, "Invalid replyTo")
     if reply and (not isinstance(reply, str) or not (rc := db.get(M.Comment, reply)) or rc.post_id != pid): raise HTTPException(400, "Reply target not on this post")
+    from .private_account import DEMO
     author = db.get(M.User, p.author_id); guard = ((author.social or {}).get("privacy") or {})
-    held = bool(guard.get("commentGuard", True)) and any(w.lower() in text.lower() for w in guard.get("guardWords", ["spam"]))
+    held = bool(guard.get("commentGuard", True)) and any(w.lower() in text.lower() for w in guard.get("guardWords", DEMO["guardWords"]))   # the words the screen shows
     restricted = db.get(M.Edge, (p.author_id, "restrict", u.id)) is not None
     if media_url:
         from .routes_media import mark_public
@@ -630,22 +647,53 @@ def share(pid: str, b: dict | None = Body(default=None), u: M.User = Depends(cur
     to = (b or {}).get("to", "external")
     if to not in ("chat", "external"): raise HTTPException(400, "to must be chat or external")
     p.shares += 1; audit(db, u.handle, "post.share", f"{pid} {to}"); db.commit(); return post_json(db, p, u)
+def end_ties(db: Session, a: str, b: str):
+    """A block ends the friendship, the follows and what was asked between the two, both ways. Taking the block off brings nothing back. Blocks from before this
+    keep their rows: every reader asks for the block (v2common)."""
+    for x, y in ((a, b), (b, a)):
+        db.execute(delete(M.Friend).where(M.Friend.user_id == x, M.Friend.friend_id == y)); db.execute(delete(M.Edge).where(M.Edge.user_id == x, M.Edge.kind == "follow", M.Edge.target == y))
+        for R in (M.FriendRequest, M.FollowRequest): db.execute(delete(R).where(R.from_id == x, R.to_id == y, R.status == "pending"))
 @app.post("/edges/{kind}/{target}")
-def toggle_edge(kind: str, target: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def toggle_edge(kind: str, target: str, u: M.User = Depends(current_user), db: Session = Depends(get_db), b: dict | None = Body(default=None)):
+    """{"on": true | false} says what is wanted: repeated, it changes nothing. Without it (older apps) it is a toggle, except that a block or a restriction
+    is not taken off again within two minutes: that is a repeated "on" (lost answer, double tap, a second phone). The answer is always what is true now."""
     if kind not in ("follow", "save", "block", "restrict", "join", "remind"): raise HTTPException(400, "Unknown")
     if not target or len(target) > 40 or target == u.id: raise HTTPException(400, "Invalid target")
+    want = b.get("on") if isinstance(b, dict) else None
+    if isinstance(b, dict) and "on" in b and not isinstance(want, bool): raise HTTPException(422, "on must be true or false")
+    db.scalar(select(M.User.id).where(M.User.id == u.id).with_for_update(key_share=True))   # one change of this person's lists at a time
+    e = db.get(M.Edge, (u.id, kind, target), populate_existing=True)
+    if want is None: want = not e or (kind in ("block", "restrict") and M.now_ms() - e.at < 120_000)
     if kind == "follow":
+        from .private_account import is_private
         from .routes_v6 import follow_toggle
-        if (r := follow_toggle(db, u, target)) is not None: return r
-    e = db.get(M.Edge, (u.id, kind, target))
-    if e: db.delete(e); on = False
+        from .v2common import blocked_between
+        pend = db.scalars(select(M.FollowRequest).where(M.FollowRequest.from_id == u.id, M.FollowRequest.to_id == target, M.FollowRequest.status == "pending")).all()
+        said = isinstance(b, dict) and b.get("on") is not None; private = is_private(db.get(M.User, target))
+        if want and not e:
+            if said and pend and private: db.commit(); return {"on": False, "state": "requested"}   # asked already
+            if not (pend and private) and blocked_between(db, u.id, target): raise HTTPException(403, "You can't follow this person")
+            if (r := follow_toggle(db, u, target)) is not None: return r
+        if (said and not want) or (want and not e):   # taken back, or not needed any more
+            for r in pend: db.delete(r)
+    if want == bool(e): db.commit()
     else:
-        db.add(M.Edge(user_id=u.id, kind=kind, target=target)); on = True
-        if kind == "follow":
-            from .social_notify import follow as _notify_follow; _notify_follow(db, u, target)
-    if kind == "join" and (t := db.get(M.Tribe, target)): t.members += 1 if on else -1
-    if kind in ("block", "restrict"): audit(db, u.handle, f"{kind}.{'on' if on else 'off'}", target)
-    db.commit(); return {"on": on, **({"state": "following" if on else "none"} if kind == "follow" else {})}
+        if e: db.delete(e)
+        else:
+            db.add(M.Edge(user_id=u.id, kind=kind, target=target))
+            if kind == "follow":
+                from .social_notify import follow as _notify_follow; _notify_follow(db, u, target)
+        if kind == "join": db.execute(update(M.Tribe).where(M.Tribe.id == target).values(members=M.Tribe.members + (1 if want else -1)))
+        if kind in ("block", "restrict"): audit(db, u.handle, f"{kind}.{'on' if want else 'off'}", target)
+        if kind == "block" and want: end_ties(db, u.id, target)
+        db.commit()
+        if kind == "block" and want:
+            from .routes_addons import watchers_blocked
+            try: watchers_blocked(db, u.id, target); db.commit()   # a Safe Arrival that counted on this person
+            except Exception:   # the block itself is saved
+                import logging
+                db.rollback(); logging.getLogger("vibeloop").exception("safe arrival not checked after a block")
+    return {"on": want, **({"state": "following" if want else "none"} if kind == "follow" else {})}
 @app.post("/reports")
 def report(b: dict, u: M.User = Depends(write_limit("report")), db: Session = Depends(get_db)):
     from .report_target import GENERAL, general_ticket, well_formed
@@ -747,13 +795,17 @@ def admin_report(rid: str, b: dict, a: M.User = Depends(perm("moderation")), db:
 @app.get("/admin/payouts")
 def admin_payouts(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
     rows = db.execute(select(M.Payout, M.User.handle).join(M.User, M.User.id == M.Payout.creator_id).order_by(M.Payout.at.desc(), M.Payout.id).offset(offset).limit(page(limit))).all()
-    return [{"id": p.id, "creator": h, "amount": p.amount, "status": p.status, "at": p.at, "reviewedBy": p.reviewed_by} for p, h in rows]
+    from .ledger import PayoutHold
+    on = {x.creator_id: {"reason": x.reason, "by": x.by, "at": x.at} for x in db.scalars(select(PayoutHold).where(PayoutHold.creator_id.in_({p.creator_id for p, _ in rows} or {""})))}
+    return [{"id": p.id, "creator": h, "amount": p.amount, "status": p.status, "at": p.at, "reviewedBy": p.reviewed_by, "hold": on.get(p.creator_id)} for p, h in rows]   # approving and sending wait while it is on (ledger.payable)
 class Decide(BaseModel): decision: str = Field(max_length=20); approvalToken: str = Field(max_length=2048)
 @app.post("/admin/payouts/{pid}/decide")
 def admin_decide(pid: str, b: Decide, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
-    p = db.get(M.Payout, pid)
+    from .payouts import locked as _payout_locked
+    p = _payout_locked(db, pid)
     if not p or p.status != "pending_review": raise HTTPException(409, "Payout is not pending")
     if b.decision not in ("approved", "rejected"): raise HTTPException(400, "Invalid decision")
+    if b.decision == "approved": from .v2common import payouts_stopped; payouts_stopped(db); from .ledger import payable; payable(db, p.creator_id)   # rejecting stays possible: it only gives the amount back
     consume_approval(db, a, b.approvalToken, "payout", f"decide:{pid}:{b.decision}")
     p.status, p.reviewed_by = b.decision, a.handle
     if b.decision == "rejected":
@@ -782,7 +834,14 @@ def kv_put(ns: str, key: str, value: dict, a: M.User = Depends(perm("config")), 
     if ns == "reserved": key = bare_handle(key)[:20]
     if len(key) > 80: raise HTTPException(400, "key too long")
     small_dict(value, "value", 200, 65_536)
+    if ns == "kill":
+        from . import makerchecker as _MCk
+        cur = db.get(M.KV, (ns, key), with_for_update=True, populate_existing=True)
+        if cur and (cur.value or {}).get("on") and not value.get("on") and (g := _MCk.stop_off(db, a, "kill.off", {"key": key}, f"take the stop '{key}' off")): return g
     db.merge(M.KV(ns=ns, key=key, value=value)); audit(db, a.handle, f"{ns}.set", f"{key}={value}"); db.commit(); return {"ok": True}
+def _kill_off(db: Session, p: dict, ap: M.User):
+    db.merge(M.KV(ns="kill", key=p["key"], value={"on": False})); audit(db, ap.handle, "kill.set", f"{p['key']}=off (second person)"); db.commit(); return {"ok": True}
+from . import makerchecker as _MCk0; _MCk0.register("kill.off")(_kill_off)
 @app.get("/admin/privacy")
 def admin_privacy(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("privacy")), db: Session = Depends(get_db)):
     rows = db.execute(select(M.PrivacyRequest, M.User).join(M.User, M.User.id == M.PrivacyRequest.user_id).order_by(M.PrivacyRequest.at.desc(), M.PrivacyRequest.id).offset(offset).limit(page(limit))).all()
@@ -827,9 +886,11 @@ from . import routes_user_app; app.include_router(routes_user_app.router)  # Use
 from . import routes_roles; app.include_router(routes_roles.router)  # granular admin roles (Role Matrix)
 from . import demo_seed; app.include_router(demo_seed.router)  # staging demo data (owner, sandbox only)
 from . import sandbox as _sandbox; app.include_router(_sandbox.router)  # staging/dev money sandbox (SANDBOX_MONEY; refused in prod)
+from .pay_orders import request_key as _pay_request_key, PayError as _PayError, pay_error_response as _pay_error_response
+app.add_exception_handler(_PayError, _pay_error_response)
 @app.middleware("http")
 async def _sandbox_base(request, call_next):
-    _sandbox.remember_base(request); return await call_next(request)
+    _sandbox.remember_base(request); _pay_request_key.set(request.headers.get("idempotency-key", "")); return await call_next(request)
 from . import payouts; app.include_router(payouts.router)  # creator KYC + provider payouts (RazorpayX / Cashfree Payouts)
 from . import makerchecker; app.include_router(makerchecker.router)  # maker-checker approvals for sensitive money actions
 from . import routes_journal; app.include_router(routes_journal.router)  # double-entry journal: entries, trial balance, integrity, reversal, backfill

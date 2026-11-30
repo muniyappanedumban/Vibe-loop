@@ -48,6 +48,8 @@ def personalization(u) -> dict:
     """User switches (FSI-1, spec §1 §5): activity-based personalization on by default; using one module's activity in the
     other is off by default and only on with the user's consent."""
     p = ((u.settings or {}).get("personalization") or {})
+    from .adult import is_minor
+    if is_minor(u): return {"activity": False, "crossModule": False, "at": p.get("at"), "resetAt": p.get("resetAt"), "locked": True}   # under 18: nothing is ranked by what they watched or liked
     return {"activity": bool(p.get("activity", True)), "crossModule": bool(p.get("crossModule", False)), "at": p.get("at"), "resetAt": p.get("resetAt")}
 
 def validate(patch: dict) -> dict:
@@ -96,8 +98,9 @@ def completion_rates(db: Session, post_ids: list[str]) -> dict[str, float]:
 
 def user_context(db: Session, u: M.User, cfg: dict | None = None) -> dict:
     cfg = cfg or get_config(db)
-    follows = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")))
-    friends = dict(db.execute(select(M.Friend.friend_id, M.Friend.close).where(M.Friend.user_id == u.id)).all())
+    from .v2common import followed_by, friends_of
+    follows, known = set(followed_by(db, u.id)), friends_of(db, u.id)
+    friends = dict(db.execute(select(M.Friend.friend_id, M.Friend.close).where(M.Friend.user_id == u.id, M.Friend.friend_id.in_(known))).all())
     now = M.now_ms(); pers = personalization(u)
     since = max(now - int(cfg["activityDays"]) * 86_400_000, int(pers.get("resetAt") or 0))  # "Reset recommendation history" starts afresh
     inter_authors = dict(db.execute(select(M.Post.author_id, func.count()).join(M.PostReaction, M.PostReaction.post_id == M.Post.id)

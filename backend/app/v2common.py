@@ -48,12 +48,23 @@ def prof(u: M.User) -> dict:
 
 # v4: per-request viewer context (set by RequestContextMiddleware) → module-appropriate avatar + reciprocal last-seen
 from contextvars import ContextVar
+METHOD: ContextVar[str] = ContextVar("vl_method", default="GET")  # of the request being answered
 VIEWER: ContextVar[dict | None] = ContextVar("vl_viewer", default=None)  # {"id", "lsv"} of the signed-in caller
 MODULE: ContextVar[str] = ContextVar("vl_module", default="social")
 
 def avatar_for(u: M.User, module: str | None = None) -> str | None:
     m = module or MODULE.get()
     return (u.avatar_chat or u.avatar_social) if m == "chat" else (u.avatar_social or u.avatar_chat)
+
+def by_itself(fn):
+    """What the clock does and not the person whose request happens to run it: the pushes inside aren't theirs (push.queue)."""
+    import functools
+    @functools.wraps(fn)
+    def run(*a, **k):
+        t = VIEWER.set(None)
+        try: return fn(*a, **k)
+        finally: VIEWER.reset(t)
+    return run
 
 def last_seen_for(u: M.User) -> int | None:
     """Null when that user hides it — and if the viewer hides theirs, they can't see anyone's (reciprocal)."""
@@ -85,19 +96,44 @@ def user_json(u: M.User) -> dict:
     return {"id": u.id, "handle": u.handle, "name": u.name, "hue": u.hue, "bio": p["chat_bio"], "verified": bool(u.verified), "mood": p["mood"],
             "avatar": avatar_for(u), "lastSeen": last_seen_for(u), "moodDrop": mood_drop(u)}
 
-def are_friends(db: Session, a: str, b: str) -> bool: return db.get(M.Friend, (a, b)) is not None
+# Blocking someone leaves the friendship and the follows where they are, so whoever asks for them asks for the block too, here.
+def are_friends(db: Session, a: str, b: str) -> bool: return db.get(M.Friend, (a, b)) is not None and not blocked_between(db, a, b)
+def _not_blocked(col, uid: str):
+    return col.not_in(select(M.Edge.target).where(M.Edge.user_id == uid, M.Edge.kind == "block")) & col.not_in(select(M.Edge.user_id).where(M.Edge.target == uid, M.Edge.kind == "block"))
+def friends_of(db: Session, uid: str) -> list[str]:
+    """The friends of this person, without those blocked by either of them."""
+    return list(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == uid, _not_blocked(M.Friend.friend_id, uid))))
+def followed_by(db: Session, uid: str) -> list[str]:
+    """Whom this person follows, without those blocked by either of them."""
+    return list(db.scalars(select(M.Edge.target).where(M.Edge.user_id == uid, M.Edge.kind == "follow", _not_blocked(M.Edge.target, uid))))
 
 def blocked_between(db: Session, a: str, b: str) -> bool:
     return db.scalar(select(M.Edge).where(M.Edge.kind == "block", or_(and_(M.Edge.user_id == a, M.Edge.target == b), and_(M.Edge.user_id == b, M.Edge.target == a)))) is not None
 
+def blocked_pair(db: Session, c: M.Conv) -> bool:
+    """A chat of two who blocked each other, whichever of them: nothing new goes into it and nothing rings."""
+    m = list(dict.fromkeys(c.members or [])); return not c.group and len(m) == 2 and blocked_between(db, m[0], m[1])
+
 def can_message(db: Session, me: M.User, target: M.User):
     """Raise 403 if `me` may not start a conversation / friend request with `target`."""
-    if blocked_between(db, me.id, target.id): raise HTTPException(403, "You can't message this person")
+    from .leaving import gone_for
+    if blocked_between(db, me.id, target.id) or gone_for(me, target): raise HTTPException(403, "You can't message this person")      # new contact only: a chat that is there doesn't ask
     w = prof(target)["who_can_message"]
     if w == "nobody": raise HTTPException(403, "This person isn't accepting messages")
 
 def chat_notice(db: Session, user_id: str, kind: str, title: str, body: str = "", route: str | None = None, params: dict | None = None):
     db.add(M.Notice(user_id=user_id, kind=kind, title=title[:200], body=body[:500], route=route, params=params, module="chat"))
+
+def publishing_open(db: Session) -> None:
+    """The platform's emergency stop "all publishing": nothing new becomes visible to others. What is there stays; reading, editing a draft, deleting and private chats aren't touched."""
+    if kill_on(db, "publishing"): raise HTTPException(503, "Publishing is paused by the platform. Nothing was posted: please try again later.")
+
+PAYOUTS_STOPPED = "Payouts are stopped by the platform (kill switch). Nothing was sent or approved. What a provider already has is not affected."
+def payouts_stopped(db: Session):
+    """Call it once the payout's row is locked. Read from the database, not from this session: the switch may have been thrown while we waited."""
+    from .pay_orders import PayError
+    v = db.scalar(select(M.KV.value).where(M.KV.ns == "kill", M.KV.key == "payouts"))
+    if v and v.get("on"): raise PayError(503, PAYOUTS_STOPPED, "payouts_stopped")
 
 def kill_on(db: Session, key: str) -> bool:
     f = db.get(M.KV, ("kill", key)); return bool(f and (f.value or {}).get("on"))

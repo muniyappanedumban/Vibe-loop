@@ -105,7 +105,7 @@ def my_adv(db: Session, u: M.User) -> A.Advertiser:
 def create_account(b: AdvIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_money import gate
     gate(db, u, "ads")
-    from .ads_auction import adults_only; adults_only(u, "Business accounts are for adults")
+    from .adult import need_adult; need_adult(u, "Business accounts are for adults")
     if db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == u.id)): raise HTTPException(409, "You already have a business account")
     a = A.Advertiser(owner_id=u.id, business_name=b.businessName.strip(), legal_name=b.legalName.strip(), email=b.email.strip(), phone=b.phone.strip(),
                      category=b.category, website=b.website.strip(), address=b.address.strip(), tax_id=b.taxId.strip(), representative=b.representative.strip())
@@ -199,6 +199,8 @@ def edit_campaign(cid: str, b: CampaignIn, u: M.User = Depends(current_user), db
 @router.post("/business/campaigns/{cid}/{action}")
 def business_action(cid: str, action: Literal["submit", "pause", "resume", "cancel"], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     a, c = owned_campaign(db, u, cid)
+    if action in ("submit", "resume"):
+        from .money_settled import may_begin; may_begin(db, a.owner_id if a.owner_id == u.id else None, a.owner_id)   # pausing and cancelling always go
     if action == "submit":
         if c.status not in ("draft", "changes", "rejected"): raise HTTPException(409, f"Can't submit a {c.status} campaign")
         if a.status != "verified" and policy(db)["requireVerified"]: raise HTTPException(403, "Your business needs verification first")
@@ -249,9 +251,14 @@ def _csv(r: dict):
 
 
 # ================= delivery =================
+def _no_sale(db: Session, c: A.Campaign) -> bool:
+    from .leaving import no_sale
+    adv = db.get(A.Advertiser, c.advertiser_id); return no_sale(db, adv.owner_id if adv else None)
+
 def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int) -> bool:
     from .routes_money import country_of
     if place not in (c.placements or []): return False
+    if _no_sale(db, c): return False  # nothing more is sold for somebody whose account is being deleted
     if c.id in hidden_ads(u): return False  # HGV2-D5: "Hide this ad" is saved on the server and applies on every device
     if not CRV.servable(db, c, place, u): return False  # has creatives but none approved for this placement
     if not MEAS.allowed(db, c.id, u): return False  # running A/B test: this viewer belongs to another arm
@@ -275,6 +282,7 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int) -> boo
 def start_if_due(db: Session, c: A.Campaign, now: int):
     """approved → active at start time (fixed price is charged in full then); active → completed at end / budget spent."""
     if c.status == "approved" and now >= c.start_at:
+        if _no_sale(db, c): return  # before the charge: it stays approved, and starts if the deletion is cancelled
         if c.pricing == "fixed":
             if BILL.can_spend(db, c.advertiser_id, c.budget, now) < c.budget: c.status = "paused"; c.review_note = "Paused: not enough wallet balance (or spend limit) for the fixed price"; return
             if wallet_add(db, c.advertiser_id, "spend", -c.budget, idem=f"fixed:{c.id}", campaign_id=c.id, note="fixed price"):
@@ -539,6 +547,7 @@ def hidden_ads(u: M.User) -> list[str]: return list(((u.social or {}).get("adPre
 
 @router.post("/ads/{cid}/hide")
 def hide_ad(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     if not db.get(A.Campaign, cid): raise HTTPException(404, "Ad not found")
     soc = dict(u.social or {}); ap = dict(soc.get("adPrefs") or {})
     ap["hidden"] = [x for x in (ap.get("hidden") or []) if x != cid][-499:] + [cid]; soc["adPrefs"] = ap; u.social = soc
@@ -546,6 +555,7 @@ def hide_ad(cid: str, u: M.User = Depends(current_user), db: Session = Depends(g
 
 @router.delete("/ads/{cid}/hide")
 def unhide_ad(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     soc = dict(u.social or {}); ap = dict(soc.get("adPrefs") or {})
     ap["hidden"] = [x for x in (ap.get("hidden") or []) if x != cid]; soc["adPrefs"] = ap; u.social = soc
     db.commit(); return {"ok": True, "hidden": len(ap["hidden"])}
@@ -564,6 +574,7 @@ def get_ad_prefs(u: M.User = Depends(current_user)):
 
 @router.put("/me/ad-preferences")
 def put_ad_prefs(b: AdPrefsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     from .ads_auction import known_adult
     if b.personalized and (u.profile or {}).get("teen"): raise HTTPException(403, "Personalized ads are always off for accounts under 18")
     if b.personalized and not known_adult(u): raise HTTPException(403, "Personalized ads need a date of birth that says you are 18 or more")

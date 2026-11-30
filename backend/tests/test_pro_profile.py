@@ -5,6 +5,8 @@ from app.routes_pro_profile import can_apply
 from tests.conftest import login
 from tests.test_dpdp import make_teen
 from tests.test_v4 import upload
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # adults' features; the seed's people have no date
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 BODY = {"headline": "Android developer", "skills": ["Kotlin", "kotlin ", "React Native"], "openToWork": True, "jobApplicationsOptIn": True,

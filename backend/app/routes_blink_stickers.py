@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, JSON, ForeignKey, select, func
 from sqlalchemy.orm import Mapped, mapped_column, Session
+from .leaving import gone_for
 from .db import Base, get_db
 from . import models as M
 from .security import current_user, audit
@@ -99,7 +100,7 @@ def add_sticker(sid: str, b: StickerIn, u: M.User = Depends(current_user), db: S
     if b.kind == "mention":  # EM-13-065: @mention someone on a Blink; they're told (notification rules apply)
         from .v2common import find_by_handle, blocked_between
         t = find_by_handle(db, (b.handle or "").lstrip("@"))
-        if not t or t.suspended or t.id == u.id or blocked_between(db, u.id, t.id): raise HTTPException(404, "Can't mention that person")
+        if gone_for(u, t) or t.id == u.id or blocked_between(db, u.id, t.id): raise HTTPException(404, "Can't mention that person")
         cfg = {"userId": t.id, "handle": t.handle, "name": t.name}
     else: cfg = validate(b)
     st = BlinkSticker(spark_id=s.id, kind=b.kind, config=cfg); db.add(st); db.flush()
@@ -154,7 +155,9 @@ def responses(stid: str, u: M.User = Depends(current_user), db: Session = Depend
     st, s = _sticker(db, stid, u)
     if s.author_id != u.id: raise HTTPException(403, "Only the Blink's author sees individual responses")
     rows = db.execute(select(StickerAnswer, M.User.handle).join(M.User, M.User.id == StickerAnswer.user_id).where(StickerAnswer.sticker_id == st.id).order_by(StickerAnswer.at.desc())).all()
-    return [{"userId": a.user_id, "handle": h, "value": a.value, "at": a.at} for a, h in rows]
+    from .leaving import leaving_ids
+    away = leaving_ids(db)
+    return [{"userId": a.user_id, "handle": h, "value": a.value, "at": a.at} for a, h in rows if a.user_id not in away]
 
 
 # ---------- staff moderation ----------

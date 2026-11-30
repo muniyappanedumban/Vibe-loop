@@ -109,8 +109,10 @@ def register(b: RegisterIn, req: Request, db: Session = Depends(get_db)):
     try: enforce("register", email, ip)
     except HTTPException: log_limited(db, email, ip); raise
     u = M.User(email=email, handle=stored_handle(b.handle), name=b.name.strip(), password_hash="!otp-only", role="creator", verified=False,
-               hue=secrets.randbelow(360), profile={})
+               hue=secrets.randbelow(360), profile={}, settings={})
     apply_age(db, u, b.birthDate, age)
+    from .new_accounts import apply_defaults
+    apply_defaults(db, u)
     if phone: u.phone = phone
     db.add(u); db.flush(); audit(db, u.handle, "auth.register")
     if not phone: return issue_otp(db, u, email, ip)  # older apps: email-only sign-up, unchanged
@@ -190,6 +192,8 @@ def lookup(handle: str, u: M.User = Depends(current_user), db: Session = Depends
     t = find_by_handle(db, handle)
     if not t or t.suspended or not (t.verified or t.id == u.id): raise HTTPException(404, "No one with that @ID")
     friends = are_friends(db, u.id, t.id)
+    from .leaving import hidden_from
+    if hidden_from(u, t) and not friends: raise HTTPException(404, "No one with that @ID")
     if t.id != u.id and ((prof(t)["hidden"] and not friends) or db.get(M.Edge, (t.id, "block", u.id))): raise HTTPException(404, "No one with that @ID")
     pending = db.scalar(select(M.FriendRequest).where(M.FriendRequest.status == "pending", or_(and_(M.FriendRequest.from_id == u.id, M.FriendRequest.to_id == t.id), and_(M.FriendRequest.from_id == t.id, M.FriendRequest.to_id == u.id))))
     return {**user_json(t), "friend": friends, "pending": bool(pending), "me": t.id == u.id}
@@ -217,7 +221,10 @@ class ProfilePatch(BaseModel):
     tagline: str | None = Field(default=None, max_length=40)  # owner device test #330: Digital Creator / Content Writer / custom
 @router.patch("/me/profile")
 def patch_profile(b: ProfilePatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     d = b.model_dump(exclude_unset=True)
+    from .adult import keep_teen_safe
+    keep_teen_safe(db, u, d)
     if "name" in d and d["name"] is not None: u.name = d.pop("name").strip()
     else: d.pop("name", None)
     if "social_bio" in d: u.bio = d.pop("social_bio") or ""
@@ -255,12 +262,14 @@ def accounts_for_email(u: M.User = Depends(current_user), db: Session = Depends(
 # ---------- friends ----------
 @router.get("/friends")
 def friends(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    rows = db.execute(select(M.Friend, M.User).join(M.User, M.User.id == M.Friend.friend_id).where(M.Friend.user_id == u.id).order_by(M.Friend.since.desc())).all()
-    inc = db.execute(select(M.FriendRequest, M.User).join(M.User, M.User.id == M.FriendRequest.from_id).where(M.FriendRequest.to_id == u.id, M.FriendRequest.status == "pending").order_by(M.FriendRequest.at.desc())).all()
-    out = db.execute(select(M.FriendRequest, M.User).join(M.User, M.User.id == M.FriendRequest.to_id).where(M.FriendRequest.from_id == u.id, M.FriendRequest.status == "pending").order_by(M.FriendRequest.at.desc())).all()
+    from .v2common import _not_blocked, friends_of
+    rows = db.execute(select(M.Friend, M.User).join(M.User, M.User.id == M.Friend.friend_id).where(M.Friend.user_id == u.id, M.Friend.friend_id.in_(friends_of(db, u.id))).order_by(M.Friend.since.desc())).all()
+    inc = db.execute(select(M.FriendRequest, M.User).join(M.User, M.User.id == M.FriendRequest.from_id).where(M.FriendRequest.to_id == u.id, _not_blocked(M.FriendRequest.from_id, u.id), M.FriendRequest.status == "pending").order_by(M.FriendRequest.at.desc())).all()
+    out = db.execute(select(M.FriendRequest, M.User).join(M.User, M.User.id == M.FriendRequest.to_id).where(M.FriendRequest.from_id == u.id, _not_blocked(M.FriendRequest.to_id, u.id), M.FriendRequest.status == "pending").order_by(M.FriendRequest.at.desc())).all()
+    from .leaving import gone_for
     from .routes_micro import flame_of
     return {"friends": [{**user_json(x), "close": f.close, "bestie": f.bestie, "since": f.since, "flame": flame_of(f)} for f, x in rows],
-            "incoming": [{"id": r.id, "from": user_json(x), "at": r.at} for r, x in inc], "outgoing": [{"id": r.id, "to": user_json(x), "at": r.at} for r, x in out]}
+            "incoming": [{"id": r.id, "from": user_json(x), "at": r.at} for r, x in inc if not gone_for(u, x)], "outgoing": [{"id": r.id, "to": user_json(x), "at": r.at} for r, x in out if not gone_for(u, x)]}
 
 class FriendReqIn(BaseModel): handle: str = Field(min_length=3, max_length=30)
 @router.post("/friends/request")
@@ -268,6 +277,8 @@ def friend_request(b: FriendReqIn, u: M.User = Depends(write_limit("friend_reque
     t = find_by_handle(db, b.handle)
     if not t or t.suspended or not t.verified or (prof(t)["hidden"] and not are_friends(db, u.id, t.id)): raise HTTPException(404, "No one with that @ID")
     if t.id == u.id: raise HTTPException(400, "That's you")
+    from .leaving import leaving
+    if leaving(t): raise HTTPException(404, "No one with that @ID")
     can_message(db, u, t)
     if are_friends(db, u.id, t.id): raise HTTPException(409, "You're already friends")
     if db.scalar(select(M.FriendRequest).where(M.FriendRequest.status == "pending", or_(and_(M.FriendRequest.from_id == u.id, M.FriendRequest.to_id == t.id), and_(M.FriendRequest.from_id == t.id, M.FriendRequest.to_id == u.id)))):
@@ -294,6 +305,9 @@ def friend_decide(rid: str, action: str, u: M.User = Depends(current_user), db: 
     r.status = "accepted" if action == "accept" else "declined"
     if action == "accept":
         if blocked_between(db, u.id, r.from_id): raise HTTPException(403, "Unblock first")
+        from .leaving import gone_for
+        # asked without the person's row: a deletion begun in this very moment can slip between; friends keep each other, so it costs one friend
+        if gone_for(u, db.get(M.User, r.from_id)): db.rollback(); raise HTTPException(404, "Request not found")
         make_friends(db, u.id, r.from_id); chat_notice(db, r.from_id, "friend", f"{u.name} accepted your friend request", u.handle, "Friends")
     db.commit(); return {"ok": True, "status": r.status}
 
@@ -307,7 +321,7 @@ class FriendPatch(BaseModel): close: bool | None = None; bestie: bool | None = N
 @router.patch("/friends/{uid}")
 def patch_friend(uid: str, b: FriendPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     f = db.get(M.Friend, (u.id, uid))
-    if not f: raise HTTPException(404, "Not friends")
+    if not f or blocked_between(db, u.id, uid): raise HTTPException(404, "Not friends")
     if b.close is not None: f.close = b.close
     if b.bestie is not None: f.bestie = b.bestie
     db.commit(); t = db.get(M.User, uid); return {**user_json(t), "close": f.close, "bestie": f.bestie, "since": f.since}

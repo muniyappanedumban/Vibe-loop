@@ -1,5 +1,7 @@
 """Shopping tags on Drops (vlq #118)."""
 from tests.conftest import login
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # adults' features; the seed's people have no date
 
 def _file(owner="usr_riya"):
     from app.db import SessionLocal

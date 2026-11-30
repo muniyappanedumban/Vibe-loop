@@ -65,7 +65,8 @@ def build(db: Session, u: M.User, period: str) -> dict:
     statuses = db.scalars(select(M.Status).where(M.Status.user_id == u.id, M.Status.at >= s)).all()
     followers = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == u.id, M.Edge.at >= s)) or 0
     following = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.user_id == u.id, M.Edge.at >= s)) or 0
-    friends = db.execute(select(M.Friend, M.User).join(M.User, M.User.id == M.Friend.friend_id).where(M.Friend.user_id == u.id, M.Friend.since >= s).order_by(M.Friend.since.desc())).all()
+    from .v2common import friends_of
+    friends = db.execute(select(M.Friend, M.User).join(M.User, M.User.id == M.Friend.friend_id).where(M.Friend.user_id == u.id, M.Friend.friend_id.in_(friends_of(db, u.id)), M.Friend.since >= s).order_by(M.Friend.since.desc())).all()
     flame = max((f.flame or 0 for f, _ in friends), default=0)
     msgs = db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.sender == u.id, M.ChatMsg.at >= s)) or 0
     calls = db.scalars(select(M.Call).where(or_(M.Call.caller_id == u.id, M.Call.callee_id == u.id), M.Call.started_at >= s)).all()
@@ -262,6 +263,9 @@ def _viewable(db: Session, sid: str, u: M.User) -> dict:
     v = k.value; owner = v["owner"]
     if owner != u.id:
         if blocked_between(db, owner, u.id): raise HTTPException(404, "This LifeReel isn't available")
+        from .leaving import gone_for
+        o = db.get(M.User, owner)
+        if gone_for(None, o) and not (o and not o.suspended and are_friends(db, owner, u.id)): raise HTTPException(404, "This LifeReel isn't available")      # friends keep somebody who is leaving
         if v["audience"] == "friends" and not are_friends(db, owner, u.id): raise HTTPException(404, "This LifeReel isn't available")
     return v
 

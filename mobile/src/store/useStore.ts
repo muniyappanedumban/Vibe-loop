@@ -7,6 +7,7 @@ import { SEED_LOOPS, SEED_TXNS, SEED_ASSETS, SEED_NOTICES, SEED_CLIPS, MEMBERS }
 import { uid, now, hash, HOUR, DAY } from '../lib/util';
 import { loopScore } from '../lib/score';
 import { bg, replaceLoop } from '../lib/sync';
+import { online } from '../lib/api';
 
 export const PLATFORM_FEE = 0.08; // shown before every transaction (PRD #163)
 
@@ -63,7 +64,7 @@ export const useStore = create<State & Actions>()(persist(immer((set, get) => ({
   createLoop: p => {
     const id = uid('loop');
     set(s => {
-      s.loops.unshift({ id, title: p.title, template: p.template, sizeLimit: Math.min(50, Math.max(8, p.sizeLimit)), minScore: p.minScore, windowHours: 24, members: MEMBERS.slice(0, 6), drafts: [p.draft], reactions: [], status: 'testing', openedAt: now(), notes: [], silent: false, paidOnly: !!p.paidOnly, dna: { mood: 'New', energy: 50, depth: 50, pace: 50 } });
+      s.loops.unshift({ id, title: p.title, template: p.template, sizeLimit: Math.min(50, Math.max(8, p.sizeLimit)), minScore: p.minScore, windowHours: 24, members: online() ? [] : MEMBERS.slice(0, 6), drafts: [p.draft], reactions: [], status: 'testing', openedAt: now(), notes: [], silent: false, paidOnly: !!p.paidOnly, dna: { mood: 'New', energy: 50, depth: 50, pace: 50 } });
       s.audit.unshift({ id: uid('au'), at: now(), actor: s.user.handle, action: 'loop.create', detail: p.title });
     });
     bg('POST', '/loops', { id, title: p.title, template: p.template, sizeLimit: p.sizeLimit, minScore: p.minScore, paidOnly: !!p.paidOnly, draft: p.draft }, replaceLoop);

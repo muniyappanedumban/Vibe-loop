@@ -38,7 +38,8 @@ def product_json(p: M.Product, db: Session | None = None, u: M.User | None = Non
 def list_store(creator: str | None = Query(default=None, max_length=40), limit: int = Query(100, ge=1), offset: int = Query(0, ge=0),
                u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "store")
-    q = select(M.Product).where(M.Product.active == True).order_by(M.Product.at.desc(), M.Product.id).offset(offset).limit(min(limit, 100))  # noqa: E712
+    from .leaving import leaving_ids
+    q = select(M.Product).where(M.Product.creator_id.not_in(leaving_ids(db) - {u.id}), M.Product.active == True).order_by(M.Product.at.desc(), M.Product.id).offset(offset).limit(min(limit, 100))  # noqa: E712
     if creator: q = q.where(M.Product.creator_id == creator)
     return [product_json(p, db, u) for p in db.scalars(q)]
 

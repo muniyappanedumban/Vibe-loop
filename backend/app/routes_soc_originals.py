@@ -110,7 +110,8 @@ def first100(uid: str, u: M.User = Depends(current_user), db: Session = Depends(
     from .routes_v6 import hidden_private
     hide, hid = blocked_ids(db, u), hidden_private(db, u)
     t = db.get(M.User, uid)
-    if not t or uid in hide or t.suspended or (t.settings or {}).get("deletedAt"): raise HTTPException(404, "User not found")
+    from .leaving import hidden_from
+    if not t or uid in hide or t.suspended or (t.settings or {}).get("deletedAt") or hidden_from(u, t): raise HTTPException(404, "User not found")
     rows = db.execute(select(M.Edge.user_id).where(M.Edge.kind == "follow", M.Edge.target == uid).order_by(M.Edge.at, M.Edge.user_id).limit(100)).scalars().all()
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(rows)))} if rows else {}
     fans = [i for i in rows if i in users and not _teen(users[i])]
@@ -154,11 +155,12 @@ def set_colorday(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = 
 def fame(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u); since = M.now_ms() - 7 * 86_400_000
     recent = db.execute(select(M.Post.author_id, func.max(M.Post.at)).where(M.Post.at >= since, M.Post.hidden == False, M.Post.audience == "public").group_by(M.Post.author_id)).all()
+    from .leaving import gone_for
     from .private_account import is_private
     cands = []
     for aid, _ in sorted(recent, key=lambda r: r[0]):
         x = db.get(M.User, aid)
-        if not x or getattr(x, "suspended", False) or _teen(x) or is_private(x): continue
+        if gone_for(None, x) or _teen(x) or is_private(x): continue
         fol = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == aid)) or 0
         if fol < 1000: cands.append(x)
     slot = int(time.time() // 60)

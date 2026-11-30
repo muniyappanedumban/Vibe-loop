@@ -84,6 +84,9 @@ def open_infos(db: Session, rows: list) -> list[dict]:
         v = k.value if isinstance(k.value, dict) else {}
         if v.get("by") and isinstance(v.get("at"), int) and v["at"] > now - WAIT_MS: first[k.key] = {"action": words[k.ns], "by": v["by"], "until": v["at"] + WAIT_MS, "reason": v.get("reason")}
     who = {i: h for i, h in db.execute(select(M.User.id, M.User.handle).where(M.User.id.in_({f["by"] for f in first.values()})))} if first else {}
+    from .leaving import NS as WAIT
+    people = {r.user_id for r, _ in rows if r.kind == "deletion"}
+    waits = {k.key: k.value for k in db.scalars(select(M.KV).where(M.KV.ns == WAIT, M.KV.key.in_(people))) if isinstance(k.value, dict)} if people else {}
     out = []
     for r, u in rows:
         live, s = r.status in OPEN, (u.settings if u else None) or {}; f = first.get(r.id)
@@ -91,6 +94,7 @@ def open_infos(db: Session, rows: list) -> list[dict]:
         if r.kind == "deletion":
             d |= {"undated": live and not s.get("deleteAt") and not s.get("deletedAt"), "deleteAt": s.get("deleteAt") if live else None}
             if live and u and u.suspended and isinstance(s.get("deleteAt"), int) and s["deleteAt"] <= now: d |= {"held": True, "heldSince": max(s["deleteAt"], s["suspendedAt"] if isinstance(s.get("suspendedAt"), int) else 0)}
+            if live and u and r.user_id in waits: d |= {"moneySince": waits[r.user_id].get("since"), "money": waits[r.user_id].get("reasons")}
         out.append(d)
     return out
 
@@ -126,7 +130,11 @@ def _reject(db: Session, r: M.PrivacyRequest, u: M.User | None, a: M.User, reaso
     r.status = "rejected"
     for ns in (NS, NS_START, NS_REJECT):
         if x := db.get(M.KV, (ns, rid)): db.delete(x)
-    audit(db, a.handle, "privacy.reject", f"{rid}: {reason}"[:300]); db.commit(); return {"ok": True, "deletionStopped": ran}
+    audit(db, a.handle, "privacy.reject", f"{rid}: {reason}"[:300]); uid = u.id if u else None; db.commit()
+    if ran:
+        from .leaving import end_sharing
+        end_sharing(db, uid); db.commit()      # after the commit: the person isn't held any more
+    return {"ok": True, "deletionStopped": ran}
 
 def act(db: Session, rid: str, action: str, a: M.User, reason: str = ""):
     r = db.get(M.PrivacyRequest, rid)
@@ -142,6 +150,8 @@ def act(db: Session, rid: str, action: str, a: M.User, reason: str = ""):
         from .erasure_hold import held
         if held(): _refuse(db, a, rid, action, "Erasing accounts is paused on this server.")   # before the second person is asked
         k = db.get(M.KV, (NS, rid), with_for_update=True, populate_existing=True)
+        from . import leaving as LV
+        if why := LV.reasons(db, u.id): _refuse(db, a, rid, action, f"Money isn't settled: {', '.join(why)[:120]}.")      # the row is ours FOR UPDATE: nothing begins after this
         b = _second(db, r, u, a, "fulfil", NS, k)
         if not isinstance(b, M.User): return b
         from .routes_trust import purge_user

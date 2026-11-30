@@ -176,7 +176,8 @@ def _auth(token: str):
 
 def presence_targets(uid: str) -> list[str]:
     db = SessionLocal()
-    try: return list(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == uid)))
+    from .v2common import friends_of
+    try: return friends_of(db, uid)   # never to someone blocked: online and last seen
     finally: db.close()
 
 def _presence(uid: str, online: bool):

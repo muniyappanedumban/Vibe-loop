@@ -138,8 +138,26 @@ class HoldIn(BaseModel):
 def hold(b: HoldIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     if not db.get(M.User, b.creatorId): raise HTTPException(404, "Creator not found")
     if b.hold and not b.reason.strip(): raise HTTPException(400, "Give a reason for the payout hold")
-    L.set_hold(db, b.creatorId, b.hold, b.reason, a.handle); audit(db, a.handle, "ledger.hold" if b.hold else "ledger.unhold", f"{b.creatorId} {b.reason}")
+    if b.hold: L.set_hold(db, b.creatorId, True, b.reason, a.handle)
+    else:
+        L.creator_lock(db, b.creatorId); h = db.get(L.PayoutHold, b.creatorId, populate_existing=True)
+        if h and h.reason.startswith("chargeback "):   # owner decision 44: a reason and a second person, always
+            from . import disputes as D
+            if len(b.reason.strip()) < 3: raise HTTPException(400, "Say why the dispute's hold ends before the dispute does")
+            ids = [d["id"] for d in D.holding(db, b.creatorId)]
+            if (g := MC.gate(db, a, "hold_end", "ledger.unhold", {"creatorId": b.creatorId, "reason": b.reason.strip(), "disputes": ids}, 0, f"end the dispute hold of {b.creatorId} — {b.reason.strip()}", always=True)): return g
+        L.end_hold(db, b.creatorId, a.handle)
+    audit(db, a.handle, "ledger.hold" if b.hold else "ledger.unhold", f"{b.creatorId} {b.reason}")
     db.commit(); return L.balances(db, b.creatorId)
+
+def unhold_dispute(p: dict, ap: M.User, db: Session):
+    """Carried out by the second person: only for the disputes the first one saw. They stay open; only their hold ends."""
+    from . import disputes as D
+    cid = p["creatorId"]; L.creator_lock(db, cid); h = db.get(L.PayoutHold, cid, populate_existing=True)
+    if not h or not h.reason.startswith("chargeback ") or [d["id"] for d in D.holding(db, cid)] != p["disputes"]: raise HTTPException(409, "The hold or its disputes changed meanwhile. Nothing was changed; look again and ask anew")
+    for i in p["disputes"]: db.merge(M.KV(ns=D.ENDED, key=i, value={"by": ap.handle, "reason": p["reason"], "at": M.now_ms()}))
+    L.end_hold(db, cid, ap.handle); audit(db, ap.handle, "ledger.unhold_dispute", f"{cid} {', '.join(p['disputes'])} {p['reason']}"[:400])
+    db.commit(); return L.balances(db, cid)
 
 class AdjustIn(BaseModel):
     creatorId: str = Field(max_length=40)
@@ -186,4 +204,5 @@ def my_ledger(before: int | None = None, kind: str | None = None, limit: int = Q
 MC.register("commission.create")(lambda db, p, ap: create_rule(RuleIn(**p), ap, db))
 MC.register("commission.end")(lambda db, p, ap: end_rule(p["rid"], ap, db))
 MC.register("commission.defaults")(lambda db, p, ap: {"created": apply_defaults(ap, db)})
+MC.register("ledger.unhold")(lambda db, p, ap: unhold_dispute(p, ap, db))
 MC.register("ledger.adjustment")(lambda db, p, ap: adjustment(AdjustIn(**p), ap, db))

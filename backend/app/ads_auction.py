@@ -47,11 +47,7 @@ def rates(db: Session, cid: str, cfg: dict) -> tuple[float, float]:
     p_view = (counts.get("view", 0) + w * cfg["viewPrior"]) / (imp + w)
     return p_ctr, p_view
 
-def known_adult(u: M.User) -> bool:
-    """18 or more by a date of birth, and not marked as a teen. No date is not "adult"."""
-    from .routes_trust import age_of
-    b = (u.profile or {}).get("birthDate"); age = age_of(b) if isinstance(b, str) else None
-    return age is not None and age >= 18 and not (u.profile or {}).get("teen")
+from .adult import is_known_adult as known_adult, need_adult as adults_only  # noqa: E402  one rule for money and for ads
 
 def personalized(u: M.User) -> bool:
     """Personalized ads: only for a known adult who switched them on in Ad preferences. For everybody else ranking is
@@ -62,10 +58,6 @@ def personalized(u: M.User) -> bool:
 def trackable(u: M.User | None) -> bool:
     """May what this person does be tied to this person for an advertiser? The same rule as personalized ads: a known adult who switched them on. Anyone else is only counted."""
     return u is not None and personalized(u)
-
-def adults_only(u: M.User, words: str) -> None:
-    """No date of birth isn't "adult"."""
-    if not known_adult(u): raise HTTPException(403, words if (u.profile or {}).get("teen") else f"{words}. It needs a date of birth that says you are 18 or more")
 
 def reporters(db: Session, c) -> int:
     """How many different people reported this ad, ever: one person is one, whichever way it was sent (ad: or campaign:). Not counted: accounts that are suspended or deleted,

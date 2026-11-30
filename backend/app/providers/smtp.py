@@ -45,6 +45,19 @@ def connect(cfg: dict, timeout: float = 15):
         yield s
 
 
+def send_note(cfg: dict, *, to: str, subject: str, body: str) -> dict:
+    """A plain notice in fixed words: no link, no code."""
+    m = EmailMessage()
+    m["From"] = formataddr((cfg.get("fromName") or "VibeLoop", cfg["fromEmail"])) if "<" not in cfg["fromEmail"] else cfg["fromEmail"]
+    m["To"], m["Subject"] = to, subject
+    m.set_content(body)
+    try:
+        with connect(cfg) as s: s.send_message(m)
+        return {"ok": True, "message": "sent"}
+    except Exception as e:
+        return {"ok": False, "message": type(e).__name__}
+
+
 def send_email_otp(cfg: dict, *, to: str, name: str, code: str) -> dict:
     m = EmailMessage()
     m["From"] = formataddr((cfg.get("fromName") or "VibeLoop", cfg["fromEmail"])) if "<" not in cfg["fromEmail"] else cfg["fromEmail"]

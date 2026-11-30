@@ -13,11 +13,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, Text, JSON, ForeignKey, UniqueConstraint, select, func
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db
+from ..v2common import by_itself
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
 from ..routes_addons import on, need, push, who, DAY
-from ..v2common import blocked_between
+from ..leaving import blocked_between
 
 router = APIRouter()
 from ..perms import perm
@@ -129,8 +130,8 @@ def gone(x, name: str):
     return x
 def blocked_ids(db: Session, uid: str) -> set[str]:
     """Everyone I blocked + everyone who blocked me — hidden both ways."""
-    a = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == uid, M.Edge.kind == "block")))
-    return a | set(db.scalars(select(M.Edge.user_id).where(M.Edge.target == uid, M.Edge.kind == "block")))
+    from ..leaving import away_ids
+    return away_ids(db, uid)
 def not_restricted(u: M.User):
     from ..routes_trust import assert_not_restricted
     assert_not_restricted(u)
@@ -506,6 +507,7 @@ F_MS = "addons.glow.creatorMilestones"
 THRESHOLDS = (100, 1_000, 10_000)
 class CongratsIn(BaseModel): note: str = Field(default="", max_length=140)
 
+@by_itself
 def detect(db: Session, uids: list[str]) -> int:
     """Record a card for every follower threshold each creator has crossed (computed from follow edges). Cards stay once earned."""
     if not uids: return 0

@@ -17,7 +17,7 @@ class DB:
     def flush(self): pass
     def commit(self): self.commits += 1
     def scalars(self, q): return [user(OUT)]
-def user(i): return N(id=i, name=f"{i} Name", handle=f"@{i}", suspended=False)
+def user(i): return N(id=i, name=f"{i} Name", handle=f"@{i}", suspended=False, settings={})      # gone_for asks settings (erased, leaving)
 
 @pytest.fixture
 def quiet(monkeypatch):

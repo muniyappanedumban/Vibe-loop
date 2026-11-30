@@ -95,7 +95,8 @@ def unkill(a: M.User = Depends(MKT), db: Session = Depends(get_db)):
     s = settings(db)
     if not s["killedAt"]: return get_settings(a, db)
     from . import makerchecker as MC
-    if (g := MC.gate(db, a, "policy", "promotions.unkill", {}, 0, "resume promotions after the kill switch")): return g
+    if a.role != "owner" and not MC._executing.get() and (g := MC.stop_off(db, a, "promotions.unkill", {}, "resume promotions after the kill switch")): return g
+    if (g := MC.gate(db, a, "policy", "promotions.unkill", {}, 0, "resume promotions after the kill switch")): return g   # the owner too, while maker-checker is on (as before)
     s["killedAt"] = None; _save(db, s); audit(db, a.handle, "promotions.unkill", ""); db.commit()
     return get_settings(a, db)
 
