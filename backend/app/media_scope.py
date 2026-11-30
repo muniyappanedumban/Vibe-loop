@@ -38,8 +38,11 @@ def _post_audience(db: Session, p: M.Post) -> str | None:
     return EVERYONE if _owner_open(db.get(M.User, p.author_id)) else AUDIENCE
 
 
+def _ended(s: M.Spark | None) -> bool: return s is None or (s.expires_at or (s.at or 0) + 86_400_000) <= M.now_ms()
+
+
 def _spark_audience(db: Session, s: M.Spark) -> str | None:
-    if (s.expires_at or (s.at or 0) + 86_400_000) <= M.now_ms(): return None      # an ended Blink isn't live (highlights: the owner's own answer)
+    if _ended(s): return None      # an ended Blink isn't live (highlights: the owner's own answer)
     if s.close or getattr(s, "include_ids", None) is not None or getattr(s, "hide_from", None) is not None: return AUDIENCE
     return EVERYONE if _owner_open(db.get(M.User, s.author_id)) else AUDIENCE
 
@@ -154,7 +157,10 @@ def is_open(db: Session, f: M.MediaFile) -> bool:
     if f.scope is None:
         if db.scalar(select(M.MediaUse.media_id).where(M.MediaUse.media_id == f.id).limit(1)) is None: return True
         recompute(db, [f.id]); db.flush()
-    return f.scope == EVERYONE and _owner_open(db.get(M.User, f.owner_id))
+    if f.scope != EVERYONE or not _owner_open(db.get(M.User, f.owner_id)): return False
+    uses = db.execute(select(M.MediaUse.place, M.MediaUse.ref_id).where(M.MediaUse.media_id == f.id, M.MediaUse.audience == EVERYONE).limit(50)).all()
+    if uses and all(p == "spark" for p, _ in uses) and all(_ended(db.get(M.Spark, r)) for _, r in uses) and not _used_elsewhere(db, f.id): return False      # its Blinks ended
+    return True
 
 
 def may_view(db: Session, f: M.MediaFile, viewer_id: str) -> bool:
@@ -170,7 +176,7 @@ def may_view(db: Session, f: M.MediaFile, viewer_id: str) -> bool:
             if p is not None and not p.hidden and p.publish_at is None and p.audience != "quiet" and can_see(db, p, me): return True
         elif place == "spark":
             s = db.get(M.Spark, ref)
-            if s is None: continue
+            if s is None or _ended(s): continue      # ended: closed the moment it ends, not at the repair
             try:
                 from .blink_rule import Viewer
                 if Viewer(db, me).sees(s): return True
