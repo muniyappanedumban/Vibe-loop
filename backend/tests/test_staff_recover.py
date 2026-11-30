@@ -15,6 +15,14 @@ def user(uid=UID):
 def code(client, ident): ratelimit.limiter.reset(); return client.post("/auth/otp/request", json={"identifier": ident}).json()["demoCode"]
 def enter(client, ident, c): ratelimit.limiter.reset(); return client.post("/auth/otp/verify", json={"identifier": ident, "code": c})
 
+@pytest.fixture(autouse=True)
+def _pushes_stay_here(monkeypatch):
+    """A recovery sends the last line to the phones it signs out. In the push pool that would run after the case, holding the row of its limit (sec_push) while it waits for
+    Expo, and the next case's reset (DROP TABLE kv) would wait for it. Here it runs inside the request, and nothing leaves the machine."""
+    from app import push
+    def offline(*a, **k): raise push.httpx.ConnectError("no network in tests")
+    monkeypatch.setattr(push, "SYNC", True); monkeypatch.setattr(push.httpx, "post", offline)
+
 def test_everything_somebody_could_come_back_with_ends(client, admin):
     ratelimit.limiter.reset(); p = client.post("/auth/login", json={"email": OLD, "password": seed.DEMO_PASSWORD}).json(); hh = {"Authorization": "Bearer " + p["token"]}
     assert client.post("/push/token", headers=hh, json={"token": "ExponentPushToken[holder]", "platform": "ios"}).status_code == 200
