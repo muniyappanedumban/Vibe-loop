@@ -5,7 +5,14 @@ from app.config_resolver import BASE
 from app import models as M, routes_chat_export as X
 from app.db import SessionLocal
 from tests.test_live import person
-from tests.test_message_requests import friends, dm, send
+
+
+def friends(a, b):
+    with SessionLocal() as db: db.merge(M.Friend(user_id=a, friend_id=b)); db.merge(M.Friend(user_id=b, friend_id=a)); db.commit()
+
+def dm(c, h, to): return c.post("/conv", headers=h, json={"members": [to]})
+
+def send(c, h, cid, t="hi"): return c.post(f"/conv/{cid}/messages", headers=h, json={"text": t})
 
 
 @pytest.fixture()
