@@ -36,3 +36,10 @@ export const openState = (m: OpenMap, account: string | null | undefined, screen
 /** Chevron: down (90°) when closed, up (-90°) when open. */
 export const chevronTurn = (open: boolean) => (open ? '-90deg' : '90deg');
 export const setMany = (m: OpenMap, account: string | null | undefined, screen: string, ids: string[], open: boolean) => ids.reduce((acc, id) => setOpen(acc, account, screen, id, open), m);
+
+/** On-screen sections per screen, counted per id (two copies of a screen in the stack) and keeping each id's real index. */
+export type Seen = Record<string, Record<string, { index: number; n: number }>>;
+export const seeReduce = (seen: Seen, screen: string, id: string, index: number, on: boolean): Seen => {
+  const cur = seen[screen] ?? {}; const n = (cur[id]?.n ?? 0) + (on ? 1 : -1); const next = { ...cur };
+  if (n > 0) next[id] = { index, n }; else delete next[id]; return { ...seen, [screen]: next };
+};

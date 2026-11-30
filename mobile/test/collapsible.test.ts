@@ -75,3 +75,11 @@ test('Control Room menu and Ads Manager are grouped; the main button is fixed at
   assert.match(b, /<\/Screen>\{a \? <FixedFooter><Btn title="New campaign"/);
   assert.match(readFileSync('src/components/UI.tsx', 'utf8'), /export function FixedFooter[\s\S]{0,300}ins\.bottom/);
 });
+import { seeReduce } from '../src/lib/sectionsOpen';
+test('toolbar bookkeeping: real index kept, two copies of a screen counted (vibeloop3 F1/F2)', () => {
+  let s = seeReduce({}, 'G', 'members', 0, true); s = seeReduce(s, 'G', 'media', 1, true); s = seeReduce(s, 'G', 'members', 0, true);
+  assert.equal(s.G.members.index, 0); assert.equal(s.G.media.index, 1);
+  s = seeReduce(s, 'G', 'members', 0, false);
+  assert.ok('members' in s.G, 'the other copy still shows it');
+  s = seeReduce(s, 'G', 'members', 0, false); assert.ok(!('members' in s.G));
+});
