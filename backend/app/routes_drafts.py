@@ -57,7 +57,10 @@ class DraftIn(BaseModel):
 
 def _clean(body: dict) -> tuple[dict, str]:
     """Keep the body small and portable: drop device-local file URIs, cap size, derive a title."""
+    from .media_links import plain
     b = dict(body)
+    if isinstance(b.get("mediaUrl"), str): b["mediaUrl"] = plain(b["mediaUrl"])
+    if isinstance(b.get("media"), list): b["media"] = [{**m, "url": plain(m.get("url"))} if isinstance(m, dict) else m for m in b["media"]]
     for k in ("mediaUrl",):
         if isinstance(b.get(k), str) and not b[k].startswith("/media/"): b.pop(k)
     if isinstance(b.get("media"), list): b["media"] = [m for m in b["media"] if isinstance(m, dict) and str(m.get("url", "")).startswith("/media/")][:20]

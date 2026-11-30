@@ -95,6 +95,8 @@ class GroupPatch(BaseModel):
 @router.patch("/conv/{cid}/group")
 def patch_group(cid: str, b: GroupPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = group(db, cid, u); need_admin(c, u); d = b.model_dump(exclude_unset=True)
+    from .media_links import plain
+    if d.get("photo"): d["photo"] = plain(d["photo"])
     if d.get("photo") and not (d["photo"].startswith("/media/") or d["photo"].startswith("https://")): raise HTTPException(400, "Photo must be an uploaded image")
     if d.get("photo", "").startswith("/media/"):
         from .routes_uploads import media_for

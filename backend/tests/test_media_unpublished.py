@@ -83,3 +83,21 @@ def test_a_paid_files_plain_link_opens_for_nobody(client, riya, place):
     up = place.upload(client, riya)
     with SessionLocal() as db: db.add(M.Product(id="prod_media", creator_id="usr_riya", title="Paid", desc="", price=100, media_url=up["url"], kind="digital")); db.commit()
     assert not opens(client, up["url"])
+
+def test_a_private_link_lives_one_short_window(client, riya, place, monkeypatch):
+    import time
+    from app import media_links as ML
+    up = place.upload(client, riya)
+    with SessionLocal() as db: x = ML.link(db, up["url"], "usr_riya")
+    exp = int(x.split("exp=")[1].split("&")[0]); assert 0 < exp - time.time() <= ML.PRIVATE_TTL_SEC == 300 and opens(client, x)
+    monkeypatch.setattr(time, "time", lambda: exp + 1); assert not opens(client, x)
+@pytest.mark.parametrize("sent,kept", [("/media/abc123.jpg?exp=123&sig=deadbeef", "/media/abc123.jpg"), ("/media/abc123.jpg", "/media/abc123.jpg"),
+    ("/media/abc123.jpg?exp=1&sig=zz", None), ("/media/abc123.jpg?sig=ab&exp=1", None), ("/media/abc123.jpg?exp=1&sig=ab&x=1", None), ("https://x.test/a.jpg?exp=1&sig=ab", None)])
+def test_only_our_own_signature_is_taken_off(sent, kept):
+    from app.media_links import plain
+    assert plain(sent) == (kept or sent)
+def test_a_draft_sent_back_with_its_view_link_stores_the_plain_one(client, riya, place):
+    up = place.upload(client, riya)
+    d = client.put("/me/drafts/d_round1", json={"kind": "post", "body": {"text": "x", "mediaUrl": up["url"]}}, headers=riya).json(); shown = d["view"][up["url"]]
+    d = client.put("/me/drafts/d_round1", json={"kind": "post", "body": {"text": "x", "mediaUrl": shown, "media": [{"url": shown}]}, headers=riya).json()
+    assert d["body"]["mediaUrl"] == up["url"] and d["body"]["media"] == [{"url": up["url"]}] and "sig=" not in str(d["body"])
