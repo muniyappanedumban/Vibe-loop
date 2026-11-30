@@ -19,11 +19,14 @@ def test_everything_somebody_could_come_back_with_ends(client, admin):
     ratelimit.limiter.reset(); p = client.post("/auth/login", json={"email": OLD, "password": seed.DEMO_PASSWORD}).json(); hh = {"Authorization": "Bearer " + p["token"]}
     assert client.post("/push/token", headers=hh, json={"token": "ExponentPushToken[holder]", "platform": "ios"}).status_code == 200
     with SessionLocal() as db:
-        u = db.get(M.User, UID); u.phone, u.phone_verified, u.totp_secret, u.mfa_required = "+919876500077", True, "x", True; u.settings = {**(u.settings or {}), "totpPending": "x", "allowDuets": False}
+        u = db.get(M.User, UID); u.email_verified, u.phone, u.phone_verified, u.totp_secret, u.mfa_required = True, "+919876500077", True, "x", True; u.settings = {**(u.settings or {}), "totpPending": "x", "allowDuets": False}
         db.add(M.RecoveryCode(user_id=UID, code_hash="y")); db.merge(M.KV(ns="email_change", key=UID, value={"newEmail": "holder@example.com", "exp": M.now_ms() + 9_999_999})); db.merge(M.KV(ns="totpUsed", key=UID, value={"step": 1}))
         for ch, pu in (("email", "login"), ("sms", "login"), ("sms", "change_phone"), ("device", "login")): db.add(M.OtpRequest(user_id=UID, identifier="x", channel=ch, purpose=pu, code_hash="h", expires_at=M.now_ms() + 300_000))
         db.commit()
-    by_mail, by_sms = code(client, OLD), code(client, "9876500077"); r = recover(client, admin); assert r.status_code == 200, r.text
+    by_mail, by_sms = code(client, OLD), code(client, "9876500077")
+    with SessionLocal() as db:      # the address has a second account (usr_riya_chat): the code must be the recovered one's, or its 400 below would say nothing
+        assert db.query(M.OtpRequest).filter_by(identifier=OLD, channel="email", purpose="login").order_by(M.OtpRequest.at.desc(), M.OtpRequest.id.desc()).first().user_id == UID
+    r = recover(client, admin); assert r.status_code == 200, r.text
     u = user(); assert (u.email, u.password_hash, u.totp_secret, u.mfa_required, u.phone, u.phone_verified, u.verified, u.email_verified) == (NEW, "!otp-only", None, False, None, False, True, False) and "totpPending" not in u.settings and u.settings["allowDuets"] is False
     with SessionLocal() as db:
         assert db.query(M.RecoveryCode).filter_by(user_id=UID).count() == 0 and db.query(M.OtpRequest).filter(M.OtpRequest.user_id == UID, M.OtpRequest.used_at.is_(None)).count() == 0 and db.get(M.KV, ("email_change", UID)) is None and db.get(M.KV, ("totpUsed", UID)) is None
@@ -32,6 +35,14 @@ def test_everything_somebody_could_come_back_with_ends(client, admin):
     ratelimit.limiter.reset(); assert client.get("/me", headers=hh).status_code == 401 and client.post("/auth/refresh", json={"refreshToken": p["refreshToken"]}).status_code == 401
     for e in (OLD, NEW): ratelimit.limiter.reset(); assert client.post("/auth/login", json={"email": e, "password": seed.DEMO_PASSWORD}).json().get("user", {}).get("id") != UID
     assert enter(client, OLD, by_mail).status_code == 400 and enter(client, "9876500077", by_sms).status_code == 400 and enter(client, "9876500077", code(client, "9876500077")).status_code == 400
+def test_the_other_account_of_the_old_address_keeps_its_own_code(client, admin):
+    """The recovered account was finished by its phone alone, so the code sent to the old address was never its: it is the other account's, which stays there and wasn't recovered."""
+    with SessionLocal() as db: u = db.get(M.User, UID); u.email_verified, u.phone, u.phone_verified = False, "+919876500077", True; db.commit()
+    c = code(client, OLD)
+    with SessionLocal() as db: assert db.query(M.OtpRequest).filter_by(identifier=OLD, channel="email", purpose="login").order_by(M.OtpRequest.at.desc(), M.OtpRequest.id.desc()).first().user_id == "usr_riya_chat"
+    assert recover(client, admin).status_code == 200
+    r = enter(client, OLD, c); assert r.status_code == 200 and r.json()["user"]["id"] == "usr_riya_chat" and UID not in [a["id"] for a in r.json()["accounts"]]
+    with SessionLocal() as db: assert db.query(M.AuthSession).filter(M.AuthSession.user_id == UID, M.AuthSession.revoked_at.is_(None)).count() == 0
 def test_the_new_address_is_proved_by_its_code(client, admin):
     assert recover(client, admin).status_code == 200 and user().email_verified is False; r = enter(client, NEW, code(client, NEW)); assert r.status_code == 200 and r.json()["user"]["id"] == UID and user().email_verified is True and user().verified is True
 def test_a_recovered_account_with_a_phone_again_signs_in_by_sms(client, admin):
