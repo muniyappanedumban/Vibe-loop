@@ -60,7 +60,11 @@ def _places():
     """Every other kind that shows a published file. NOT decided by piece two: a file used in any of them keeps today's rule (open), whatever its posts say."""
     import importlib
     out = [(M.User, ("avatar_social", "avatar_chat", "cover")), (M.Product, ("media_url",)), (M.Page, ("cover_url",)), (M.Promo, ("media_url",))]
-    for mod, cls, cols in (("models_sounds", "Sound", ("url", "cover_url")), ("brands", "Brand", ("logo_url",)), ("announce_rules", "AnnouncementRule", ("media",))):
+    for mod, cls, cols in (("models_sounds", "Sound", ("url", "cover_url")), ("brands", "Brand", ("logo_url",)), ("announce_rules", "AnnouncementRule", ("media",)),
+                           ("routes_channels", "ChannelPost", ("media_url",)), ("addons.routes_addons_b2", "ChallengeEntry", ("media_url",)),
+                           ("addons.routes_addons_b4", "B4PhotoEntry", ("media_url",)), ("addons.routes_addons_b5", "MoodPin", ("media_url",)),
+                           ("addons.routes_addons_b11", "B11BucketItem", ("photo_url",)), ("addons.routes_addons_b12", "B12Fit", ("media_url",)),
+                           ("addons.routes_addons_b12", "B12Pet", ("media_url",)), ("addons.routes_addons_b12", "B12Doodle", ("media_url",))):
         try: out.append((getattr(importlib.import_module(f"app.{mod}"), cls), cols))
         except Exception: pass
     return out
@@ -69,6 +73,8 @@ def _places():
 def _used_elsewhere(db: Session, mid: str) -> bool:
     from sqlalchemy import or_
     like = f"/media/{mid}.%"
+    from sqlalchemy import String, cast
+    if db.scalar(select(M.User.id).where(cast(M.User.profile, String).like(f'%"profile_video": "/media/{mid}.%')).limit(1)) is not None: return True      # profile video (JSON)
     for T, cols in _places():
         if db.scalar(select(getattr(T, cols[0]).label("x")).where(or_(*(getattr(T, c).like(like) for c in cols if hasattr(T, c)))).limit(1)) is not None: return True
     return False

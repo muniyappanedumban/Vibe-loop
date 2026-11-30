@@ -70,3 +70,10 @@ def test_an_ended_blink_is_not_live(client, riya, place):
     up = place.upload(client, riya)
     with SessionLocal() as db: db.add(M.Spark(id="sp_ended", author_id="usr_riya", hue=1, text="x", media_url=up["url"], expires_at=1)); db.get(M.MediaFile, up["id"]).public = True; db.commit()
     with SessionLocal() as db: assert db.query(M.MediaUse).filter_by(ref_id="sp_ended").count() == 0
+
+def test_a_profile_video_and_a_channel_post_keep_todays_rule(client, riya, place):
+    from app.media_scope import _used_elsewhere
+    up = place.upload(client, riya)
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya"); u.profile = {**(u.profile or {}), "profile_video": up["url"]}; db.commit()
+        assert _used_elsewhere(db, up["id"])
