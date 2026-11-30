@@ -120,3 +120,21 @@ def test_nobody_decides_by_the_address_again():
             of, key = (n.value, n.slice) if isinstance(n, ast.Subscript) else (n.func.value, n.args[0]) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "get" and n.args else (None, None)
             if isinstance(key, ast.Constant) and key.value == "path" and getattr(of, "attr", getattr(of, "id", "")) == "scope": raw[p.name] += 1
     assert url == [] and raw == {"middleware.py": 2, "observability.py": 2}, (url, raw)
+
+def test_the_body_limit_behind_a_root_path(client):
+    """Through the real app: a photo of 2 MB to /media is under the media cap, also when a proxy adds /api (it was measured against the 1 MB cap of other routes)."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app import middleware as MW
+    body = b"x" * (MW.MAX_BODY + 1000); assert len(body) < MW.MEDIA_BODY
+    r = TestClient(app, root_path="/api").post("/api/media", content=body, headers={"content-type": "application/octet-stream"})
+    assert r.status_code != 413, r.text      # refused for its sign-in or its form, never for its size
+    assert TestClient(app, root_path="/api").post("/api/posts", content=body, headers={"content-type": "application/json"}).status_code == 413      # and an ordinary route still has its cap
+def test_the_timeout_exemption_behind_a_root_path():
+    """A long upload or stream isn't cut by the request timeout, also behind /api."""
+    import asyncio
+    from app import middleware as MW
+    async def slow(sc, receive, send):
+        await asyncio.sleep(0.2); await send({"type": "http.response.start", "status": 200, "headers": []}); await send({"type": "http.response.body", "body": b""})
+    assert call(MW.TimeoutMiddleware(slow, timeout=0.05), scope("/api/media/x.jpg", root_path="/api")) == 200
+    assert call(MW.TimeoutMiddleware(slow, timeout=0.05), scope("/api/posts", root_path="/api")) == 504
