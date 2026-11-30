@@ -5,9 +5,18 @@ import { View, Text } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { T, C } from '../theme/tokens';
 import { Card, Row, Field } from '../components/UI';
+import { build, search, searchShown, type Side, type SettingEntry } from '../lib/settingsSearch';
+import { useConfig } from '../lib/config';
+import { useStore } from '../store/useStore';
+/** Other words people use for the same thing (English, plus common Hindi/Tamil terms in Latin letters). */
+const SYN: Record<string, string> = {
+  account: 'security safety login sign in passcode', privacy: 'data gdpr dpdp erase remove', notif: 'notification bell ringtone silence dnd',
+  money: 'money earnings income withdraw paisa', region: 'bhasha mozhi country', trust: 'safety harassment', well: 'break rest digital wellbeing',
+  hnotif: 'notification preview silence dnd', hchats: 'fade vanish font', hsec: 'security password passcode', hprivacy: 'privacy seen blue ticks typing', hcalls: 'call video voice',
+};
 
-type Entry = { id: string; t: string; d: string; route: string; params?: any; words?: string };
-export const SETTINGS_INDEX: Entry[] = [
+type Entry = SettingEntry;
+export const SETTINGS_INDEX: Entry[] = ([
   { id: 'account', t: 'Account & security', d: 'Profile, two-factor, biometrics, sessions', route: 'Settings', params: { section: 'account' }, words: '2fa otp password login devices' },
   { id: 'privacy', t: 'Privacy & data', d: 'Visibility, export, deletion', route: 'Settings', params: { section: 'privacy' }, words: 'download my data delete account' },
   { id: 'notif', t: 'Notifications', d: 'Push categories, quiet hours', route: 'Settings', params: { section: 'notifications' }, words: 'alerts sound push' },
@@ -29,22 +38,34 @@ export const SETTINGS_INDEX: Entry[] = [
   { id: 'hcalls', t: 'Hush calls', d: 'Who can ring you, data saver', route: 'HushCalls' },
   { id: 'hsec', t: 'Hush security', d: 'Encryption key, chat lock, sessions', route: 'HushSecurity', words: 'lock fingerprint e2ee' },
   { id: 'hblocked', t: 'Blocked people', d: 'People you blocked', route: 'HushBlocked' },
-];
-const KEY = 'vl.settings.favs';
+] as Omit<Entry, 'side'>[]).map(e => ({ ...e, side: (e.route.startsWith('Hush') ? 'hush' : 'glow') as Side, syn: SYN[e.id] }));
+const KEY = 'vl.settings.favs'; const RECENT = 'vl.settings.recent';
+const INDEX = build(SETTINGS_INDEX);      // once, in memory
 
-export function SettingsFinder({ navigation }: { navigation: any }) {
-  const [q, setQ] = useState(''); const [favs, setFavs] = useState<string[]>([]);
-  useEffect(() => { AsyncStorage.getItem(KEY).then(v => { try { setFavs(JSON.parse(v || '[]')); } catch { /* ignore */ } }).catch(() => {}); }, []);
+export function SettingsFinder({ navigation, side = 'glow' }: { navigation: any; side?: Side }) {
+  const features = useConfig(x => x.cfg.features); const mine = useStore(x => x.settings) as any;
+  const [q, setQ] = useState(''); const [favs, setFavs] = useState<string[]>([]); const [recent, setRecent] = useState<string[]>([]);
+  useEffect(() => { for (const [k, set] of [[KEY, setFavs], [RECENT, setRecent]] as const) AsyncStorage.getItem(k).then(v => { try { set(JSON.parse(v || '[]')); } catch { /* ignore */ } }).catch(() => {}); }, []);
   const toggle = (id: string) => { const next = favs.includes(id) ? favs.filter(x => x !== id) : [...favs, id].slice(-8); setFavs(next); AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {}); };
-  const hits = useMemo(() => { const w = q.trim().toLowerCase(); if (!w) return []; return SETTINGS_INDEX.filter(e => `${e.t} ${e.d} ${e.words ?? ''}`.toLowerCase().includes(w)); }, [q]);
-  const fav = SETTINGS_INDEX.filter(e => favs.includes(e.id));
-  const row = (e: Entry) => <Row key={e.id} icon="spark" title={e.t} sub={e.d} onPress={() => navigation.navigate(e.route, e.params)}
-    right={<Text onPress={() => toggle(e.id)} accessibilityRole="button" accessibilityLabel={favs.includes(e.id) ? `Remove ${e.t} from favourites` : `Add ${e.t} to favourites`} style={{ fontSize: 20, color: favs.includes(e.id) ? C.violet : C.inkSoft, padding: 6 }}>{favs.includes(e.id) ? '★' : '☆'}</Text>} />;
+  const open = (e: Entry) => { const next = [e.id, ...recent.filter(x => x !== e.id)].slice(0, 10); setRecent(next); AsyncStorage.setItem(RECENT, JSON.stringify(next)).catch(() => {}); navigation.navigate(e.route, e.params); };
+  const hits = useMemo(() => search(INDEX, q, { side, features, favs, recent }), [q, side, features, favs, recent]);
+  if (!searchShown(features, mine)) return null;
+  const fav = SETTINGS_INDEX.filter(e => favs.includes(e.id) && search(INDEX, e.t, { side, features }).some(h => h.e.id === e.id));
+  const row = (e: Entry, other = false) => <Row key={e.id} icon="spark" title={e.t} sub={other ? `${e.side === 'hush' ? 'Hush' : 'Glow'} · ${e.d}` : e.d} onPress={() => open(e)}
+    right={<Text onPress={() => toggle(e.id)} accessibilityRole="button" accessibilityLabel={favs.includes(e.id) ? `Remove ${e.t} from favourites` : `Add ${e.t} to favourites`} style={{ fontSize: 20, color: favs.includes(e.id) ? C.violet : C.inkSoft, padding: 8 }}>{favs.includes(e.id) ? '★' : '☆'}</Text>} />;
   return (
     <View style={{ marginBottom: 12 }}>
-      <Field placeholder="Search settings" value={q} onChangeText={setQ} accessibilityLabel="Search settings" />
-      {q.trim() ? <Card>{hits.length ? hits.map(row) : <Text style={T.small}>No setting matches “{q}”.</Text>}</Card>
-        : fav.length ? <Card><Text style={[T.small, { marginBottom: 4 }]}>Favourites</Text>{fav.map(row)}</Card> : null}
+      <Field placeholder="Search settings" value={q} onChangeText={setQ} accessibilityLabel="Search settings" maxLength={80} />
+      {q.trim() ? <Card>{hits.length ? hits.map(h => row(h.e, h.other)) : <Text style={T.small}>No setting matches “{q}”.</Text>}</Card>
+        : fav.length ? <Card><Text style={[T.small, { marginBottom: 4 }]}>Favourites</Text>{fav.map(e => row(e))}</Card> : null}
     </View>
   );
+}
+
+/** The person's own switch (Glow and Hush share it: one setting). Hidden when the admin has switched search off. */
+export function SettingsSearchToggle({ hush = false }: { hush?: boolean }) {
+  const admin = useConfig(x => x.cfg.features.settingsSearch !== false); const on = useStore(x => (x.settings as any).showSettingsSearch !== false); const set = useStore(x => x.setSetting);
+  if (!admin) return null;
+  const T_ = hush ? require('../chat/ui').CToggle : require('../components/UI').Toggle;
+  return <T_ value={on} onChange={(v: boolean) => set('showSettingsSearch' as any, v as any)} label="Show settings search" />;
 }

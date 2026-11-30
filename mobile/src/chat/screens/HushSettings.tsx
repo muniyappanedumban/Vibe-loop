@@ -54,6 +54,7 @@ function Off({ title }: { title: string }) { return <CScreen><CHeader title={tit
 const mb = (b: number) => (b > 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${(b / 1e6).toFixed(1)} MB`);
 
 // ---------------- hub ----------------
+import { SettingsFinder, SettingsSearchToggle } from '../../screens/SettingsFinder';
 export function HushSettings({ navigation }: any) {
   const on = useFeature('hushSettings'); const sess = useSession(); const p = useChat(s => s.profile); const { st } = useHush();
   if (!on) return <Off title="Hush Control Room" />;
@@ -62,6 +63,7 @@ export function HushSettings({ navigation }: any) {
   return (
     <CScreen>
       <CHeader title="Hush Control Room" sub="Your quiet side, your rules" />
+      <SettingsFinder navigation={navigation} side="hush" />
       <CCard onPress={go('HushProfile')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <CAvatar name={p?.name ?? me?.name ?? ''} h={me?.hue ?? 180} size={52} uri={p?.avatar_chat ?? p?.avatar_social} />
         <View style={{ flex: 1 }}><Text style={ct.h3}>{p?.name ?? me?.name}</Text><Text style={ct.small}>{p?.handle ?? me?.handle} · {p?.chat_bio || 'No Hush bio yet'}</Text></View>
@@ -90,6 +92,7 @@ export function HushSettings({ navigation }: any) {
         <CRow icon="globe" title="Language & region" onPress={go('LanguageRegion')} />
         <CRow icon="board" title="Help" sub="Hush Guide, House Rules, SOS Lane" onPress={go('ContentHub', { module: 'hush' })} />
         <CRow icon="spark" title="About Hush" onPress={go('HushAbout')} />
+        <SettingsSearchToggle hush />
       </CCard>
       <MadeBy style={{ marginTop: 8 }} />
     </CScreen>
