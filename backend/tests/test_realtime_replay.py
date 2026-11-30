@@ -64,8 +64,10 @@ def test_a_since_from_another_numbering_asks_for_a_resync(client, riya):     # v
     a1 = u(client, "u1")
     with client.websocket_connect(f"/ws?token={tok(a1)}") as ws:
         ep = recv_until(ws, "hello")["epoch"]; send(client, riya, "x"); last = recv_until(ws, "message.new")["seq"]
-    for since in (f"other:{last}", str(last), "junk", f"{ep}:-3"):      # a plain number is trusted only with Redis
+    plain = [] if RT.REDIS_URL else [str(last)]                          # a plain number is trusted only with Redis (shared numbering)
+    for since in (f"other:{last}", "junk", f"{ep}:-3", *plain):
         with client.websocket_connect(f"/ws?token={tok(a1)}&since={since}") as ws:
             h = ws.receive_json(); assert h["replay"] is False and ws.receive_json()["type"] == "resync", since
     from app.realtime import parse_since
-    assert parse_since("", "e") is None and parse_since("e:5", "e") == 5 and parse_since("f:5", "e") == -1 and parse_since("5", "e") == -1
+    assert parse_since("", "e") is None and parse_since("e:5", "e") == 5 and parse_since("f:5", "e") == -1
+    assert parse_since("5", "e") == (5 if RT.REDIS_URL else -1)
