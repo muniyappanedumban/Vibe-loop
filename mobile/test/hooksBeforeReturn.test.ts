@@ -14,7 +14,7 @@ function early(src: string): string[] {
     if (!inComp) return;
     if (/^\}/.test(l)) { inComp = false; return; }
     if (/^  (if \(.*\) )?return\b/.test(l) && !/^  return \(/.test(l)) ret = ret < 0 ? i : ret;
-    if (ret >= 0 && /^  (const|let) [^=]*= use[A-Z]\w*\(|^  use[A-Z]\w*\(/.test(l)) { out.push(`${i + 1}: ${l.trim().slice(0, 60)}`); ret = -1; }
+    if (ret >= 0 && /^  \S/.test(l) && /(^|[;{]\s*|=\s*)(use[A-Z]\w*)\(/.test(l.replace(/=>[^;]*/g, ''))) { out.push(`${i + 1}: ${l.trim().slice(0, 60)}`); ret = -1; }
   });
   return out;
 }
