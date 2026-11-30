@@ -129,7 +129,7 @@ function Recorder({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
     catch (e: any) { show(e?.message ?? 'Could not save', 'err'); } finally { setBusy(null); }
   };
   const postAudio = async () => {
-    if (!caption.trim()) return show('Add a caption for your audio Drop', 'err');
+    if (!clip) return show('Record your audio first', 'err');
     setBusy('post');
     try { const url = await upload(); await call('POST', '/posts', { kind: 'audio', text: caption.trim(), mediaUrl: url }); setClip(null); setCaption(''); show('Audio Drop posted'); }
     catch (e: any) { show(e?.message ?? 'Could not post', 'err'); } finally { setBusy(null); }

@@ -1,3 +1,4 @@
+import { captionMissing } from '../lib/captionRule';
 // Multi-photo carousel (post card + detail), Post detail, and the Scheduled posts screen.
 import { StatusPanel } from '../components/SystemStates';
 import { DropExpiry, FromYourLoop } from '../components/LoopRelease';
@@ -114,7 +115,7 @@ export function EditPost({ navigation, route }: any) {
   }, [id]);
   const hasMedia = p && (p.kind === 'photo' || p.kind === 'carousel' || p.kind === 'motion');
   const save = async () => {
-    if (!text.trim()) return show('Write a caption first', 'err');
+    if (captionMissing(text, !!hasMedia)) return show('Write something or add a photo or video', 'err');
     if (hasMedia && !tray.items.length) return show('Keep at least one photo or video — or delete the post', 'err');
     if (tray.isLocked()) return;
     setBusy(true); const release = tray.hold();
