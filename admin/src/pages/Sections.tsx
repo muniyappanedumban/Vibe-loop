@@ -41,7 +41,7 @@ export function SectionsPage() {
       disabled={e.isLang || (k !== 'forced' && isForced(screen, id))} title={k !== 'forced' && isForced(screen, id) ? 'Forced: always shown and open' : undefined} value={tri(mine[screen]?.[id]?.[k])}
       onChange={ev => setE(screen, id, k, ev.target.value as Tri)}>
       <option value="inherit">{label}: inherited{eff[screen]?.[id]?.[k] !== undefined ? ` (${eff[screen][id][k] ? 'yes' : 'no'})` : ' (app default)'}</option>
-      <option value="yes">{label}: yes</option>{(k === 'shown' || k === 'forced') && safe ? null : <option value="no">{label}: no</option>}</select>;
+      <option value="yes">{label}: yes</option>{k === 'shown' && safe ? null : <option value="no">{label}: no</option>}</select>;
     const okNew = NAME.test(ns) && NAME.test(ni);
     return <>
       <LayerBar e={e} note="Which collapsible sections show on each app screen, and which start open. A person's own open/closed choice on their phone still wins. Sections with Report, Block, child safety or Delete account can't be hidden." />
