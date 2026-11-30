@@ -101,3 +101,13 @@ def test_a_draft_sent_back_with_its_view_link_stores_the_plain_one(client, riya,
     d = client.put("/me/drafts/d_round1", json={"kind": "post", "body": {"text": "x", "mediaUrl": up["url"]}}, headers=riya).json(); shown = d["view"][up["url"]]
     d = client.put("/me/drafts/d_round1", json={"kind": "post", "body": {"text": "x", "mediaUrl": shown, "media": [{"url": shown}]}, headers=riya).json()
     assert d["body"]["mediaUrl"] == up["url"] and d["body"]["media"] == [{"url": up["url"]}] and "sig=" not in str(d["body"])
+
+# ---- staff and business content: public when it goes live, not when saved
+def test_a_draft_page_cover_stays_closed_and_opens_when_published(client, admin, place):
+    up = place.upload(client, admin)
+    r = client.post("/admin/pages", json={"slug": "media-cover-t", "title": "T", "coverUrl": up["url"], "published": False}, headers=admin); assert r.status_code == 200, r.text
+    assert row(up["id"])[0] is False and not opens(client, up["url"])
+    assert client.patch("/admin/pages/media-cover-t", json={"published": True}, headers=admin).status_code == 200 and row(up["id"])[0] is True
+def test_nobody_publishes_somebody_elses_private_file_as_a_cover(client, riya, admin, place):
+    up = place.upload(client, riya); report(client, riya, up["url"])
+    r = client.post("/admin/pages", json={"slug": "media-cover-x", "title": "X", "coverUrl": up["url"], "published": True}, headers=admin); assert r.status_code == 400 and row(up["id"])[0] is False

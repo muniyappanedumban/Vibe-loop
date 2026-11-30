@@ -57,7 +57,8 @@ async def upload(file: UploadFile = File(...), u: M.User = Depends(write_limit("
     if strip_file(os.path.join(MEDIA_DIR, f"{mid}.{ext}"), mime): mf.size = os.path.getsize(os.path.join(MEDIA_DIR, f"{mid}.{ext}"))   # then EXIF/GPS removed
     audit(db, u.handle, "media.upload", f"{mid} {mime} {len(data)}B"); db.commit()
     storage.commit(os.path.join(MEDIA_DIR, f"{mid}.{ext}"), f"{mid}.{ext}", mime)   # s3 mode: row first, then the bucket (never an object without a row)
-    return {"url": f"/media/{mid}.{ext}", "id": mid, "mime": mime, "size": len(data), "kind": kind}
+    from .media_links import link
+    return {"url": f"/media/{mid}.{ext}", "view": link(db, f"/media/{mid}.{ext}", u.id), "id": mid, "mime": mime, "size": len(data), "kind": kind}
 
 NAME_RE = re.compile(r"^([A-Za-z0-9]{1,40})\.([a-z0-9]{1,5})$")  # <random id>.<ext> only — no separators, no dot-dot, no NUL
 

@@ -54,3 +54,14 @@ def publish_for_review(db: Session, mf: M.MediaFile | None, uid: str, what: str)
 def publish(db: Session, mf: M.MediaFile, uid: str):
     if why := may_publish(db, mf, uid): raise HTTPException(400, why)
     mf.public = True
+
+
+def goes_live(db: Session, url, uid: str, what: str = "This picture"):
+    """Staff (or business) content becomes visible: its own uploaded file becomes public NOW, not when a draft was saved. Only one's own file that was never given
+    to anybody in private; an https address or no file changes nothing. Old rows are never rewritten: they are published again by saving them live."""
+    if not isinstance(url, str) or not url.startswith("/media/"): return
+    from .media_links import plain
+    mf = db.get(M.MediaFile, plain(url)[7:].split(".")[0])
+    if mf is None or (why := may_publish(db, mf, uid)): raise HTTPException(400, f"{what} must be your own upload, never sent to anybody in private")
+    if mf.scan_status != "clean": raise HTTPException(400, f"{what} is still being checked")
+    mf.public = True
