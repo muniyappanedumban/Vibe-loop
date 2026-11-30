@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 9 (Hush · chat tools): Confession Box, Time Zone Board, Read-Later Shelf, Study Sprint, Shared Budget, Vote to Pin.
 // Every screen needs route.params.convId and talks to /addons/b9/*; the server enforces the addons.hush.* switches.
 import React, { useCallback, useEffect, useState } from 'react';
@@ -58,17 +59,17 @@ export function ConfessionBox({ route }: any) {
         <Btn small kind="ghost" title="Back to boxes" onPress={() => setOpenId(null)} style={{ marginTop: 10 }} /></Card>
       {box.open ? <Card style={{ marginTop: S.md }}><Field label="Your anonymous note" value={txt} onChangeText={setTxt} multiline maxLength={500} placeholder="Say what you couldn't…" />
         <Btn title={busy ? 'Dropping…' : 'Drop note'} disabled={busy || !txt.trim()} onPress={drop} /></Card> : null}
-      <Section title="Notes">{!box.notes?.length ? <Empty text="No notes yet." /> : box.notes.map(n => <Card key={n.id} style={{ marginBottom: S.sm }}>
+      <CollapsibleSection screen="ConfessionBox" id="notes" index={0} title="Notes">{!box.notes?.length ? <Empty text="No notes yet." /> : box.notes.map(n => <Card key={n.id} style={{ marginBottom: S.sm }}>
         <Text style={T.body}>{n.text}</Text><Text style={[T.tiny, { marginTop: 4 }]}>{ago(n.at)}{n.mine ? ' · yours' : ''}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
           {REACTS.map(([k, l]) => <Chip key={k} label={`${l} ${n.reactions[k] || ''}`} active={n.myReactions.includes(k)} onPress={() => react(n, k)} />)}
-          {n.mine ? <Chip label="Remove" icon="trash" onPress={() => del(n)} /> : null}</View></Card>)}</Section>
+          {n.mine ? <Chip label="Remove" icon="trash" onPress={() => del(n)} /> : null}</View></Card>)}</CollapsibleSection>
       {box.canClose && box.open ? <Btn kind="danger" title="Close this box" onPress={close} disabled={busy} /> : null}
     </> : !boxes ? <Wait err={err} retry={reload} /> : <>
       <Card><Field label="Open a new box (group chats)" value={title} onChangeText={setTitle} maxLength={80} placeholder="e.g. Things we never said" />
         <Btn title="Open box" disabled={busy || !title.trim()} onPress={create} /></Card>
-      <Section title="Boxes">{!boxes.length ? <Empty text="No boxes in this chat yet." /> : <Card>{boxes.map(b =>
-        <Row key={b.id} icon="lock" title={b.title} sub={`${b.count} notes · ${b.open ? 'open' : 'closed'} · ${ago(b.at)}`} onPress={() => setOpenId(b.id)} />)}</Card>}</Section>
+      <CollapsibleSection screen="ConfessionBox" id="boxes" index={1} title="Boxes">{!boxes.length ? <Empty text="No boxes in this chat yet." /> : <Card>{boxes.map(b =>
+        <Row key={b.id} icon="lock" title={b.title} sub={`${b.count} notes · ${b.open ? 'open' : 'closed'} · ${ago(b.at)}`} onPress={() => setOpenId(b.id)} />)}</Card>}</CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }
@@ -90,11 +91,11 @@ export function TimeZoneBoard({ route }: any) {
   return <View style={{ flex: 1 }}><Screen>
     <Header title="Time Zone Board" sub="Everyone's clock, and when you're all awake" />
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <Section title="Right now">{!d.people.length ? <Empty text="Nobody has shared a city yet — be first." /> : <Card>{d.people.map(p =>
+      <CollapsibleSection screen="TimeZoneBoard" id="right-now" index={0} title="Right now">{!d.people.length ? <Empty text="Nobody has shared a city yet — be first." /> : <Card>{d.people.map(p =>
         <Row key={p.user?.id} icon="globe" title={`${p.user?.name ?? '—'} · ${p.city}`} sub={`${fmtOff(p.offsetMin)} · awake ${p.wake}:00–${p.sleep}:00`} right={<Text style={T.h2}>{hhmm(p.localMinute)}</Text>} />)}</Card>}
-        {d.missing ? <Text style={[T.tiny, { marginTop: 6 }]}>{d.missing} member{d.missing > 1 ? 's' : ''} haven't shared yet</Text> : null}</Section>
-      <Section title="Good overlap (your time)">{!d.people.length ? null : !d.overlapUtcHours.length ? <Empty text="No hour suits everyone — try shifting wake/sleep hours." /> :
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{d.overlapUtcHours.map(h => <Tag key={h} label={hhmm((((h * 60 + myOff) % 1440) + 1440) % 1440)} />)}</View>}</Section>
+        {d.missing ? <Text style={[T.tiny, { marginTop: 6 }]}>{d.missing} member{d.missing > 1 ? 's' : ''} haven't shared yet</Text> : null}</CollapsibleSection>
+      <CollapsibleSection screen="TimeZoneBoard" id="good-overlap-your-time" index={1} title="Good overlap (your time)">{!d.people.length ? null : !d.overlapUtcHours.length ? <Empty text="No hour suits everyone — try shifting wake/sleep hours." /> :
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{d.overlapUtcHours.map(h => <Tag key={h} label={hhmm((((h * 60 + myOff) % 1440) + 1440) % 1440)} />)}</View>}</CollapsibleSection>
       <Card style={{ marginTop: S.md }}>
         <Field label="Your city" value={city} onChangeText={setCity} maxLength={60} placeholder="e.g. Pune" />
         <Field label="UTC offset in minutes (330 = India)" value={off} onChangeText={setOff} keyboardType="numbers-and-punctuation" />
@@ -124,14 +125,14 @@ export function ReadLaterShelf({ route }: any) {
     <Card><Field label="Link" value={url} onChangeText={setUrl} autoCapitalize="none" placeholder="https://…" maxLength={500} />
       <Field label="Title" value={title} onChangeText={setTitle} maxLength={120} /><Field label="Note (optional)" value={note} onChangeText={setNote} maxLength={280} />
       <Btn title="Add to shelf" disabled={busy || !/^https?:\/\/\S+$/.test(url.trim()) || !title.trim()} onPress={add} /></Card>
-    {!d ? <Wait err={err} retry={reload} /> : <Section title="Shelf">
+    {!d ? <Wait err={err} retry={reload} /> : <CollapsibleSection screen="ReadLaterShelf" id="shelf" index={0} title="Shelf">
       <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }}><Chip label="All" active={!only} onPress={() => setOnly(false)} /><Chip label="Unread" active={only} onPress={() => setOnly(true)} /></View>
       {!items.length ? <Empty text={only ? 'All caught up.' : 'Nothing shelved yet.'} /> : items.map(i => <Card key={i.id} style={{ marginBottom: S.sm }}>
         <Text style={T.h3} onPress={() => Linking.openURL(i.url)}>{i.title}</Text>
         <Text style={T.tiny} numberOfLines={1}>{i.url}</Text>{i.note ? <Text style={[T.small, { marginTop: 4 }]}>{i.note}</Text> : null}
         <Text style={[T.tiny, { marginTop: 4 }]}>{i.by?.name} · {ago(i.at)} · read by {i.readCount}/{d.members}</Text>
         <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}><Chip label={i.read ? 'Read ✓' : 'Mark read'} active={i.read} onPress={() => mark(i)} />
-          {i.mine ? <Chip label="Remove" icon="trash" onPress={() => del(i)} /> : null}</View></Card>)}</Section>}
+          {i.mine ? <Chip label="Remove" icon="trash" onPress={() => del(i)} /> : null}</View></Card>)}</CollapsibleSection>}
   </Screen>{toast}</View>;
 }
 
@@ -160,10 +161,10 @@ export function StudySprint({ route }: any) {
         <Text style={T.small}>Length</Text><View style={{ flexDirection: 'row', gap: 6, marginVertical: 8 }}>{[25, 50].map(m => <Chip key={m} label={`${m} min`} active={mins === m} onPress={() => setMins(m)} />)}</View>
         <Field label="Goal (optional)" value={goal} onChangeText={setGoal} maxLength={120} placeholder="e.g. Finish chapter 4" />
         <Btn title="Start sprint" icon="clock" disabled={busy} onPress={start} /></Card>}
-      <Section title="This week's minutes">{!d.board.length ? <Empty text="Complete a sprint to get on the board." /> : <Card>{d.board.map((b, i) =>
-        <Row key={b.user?.id} icon="trophy" title={`${i + 1}. ${b.user?.name}`} right={<Text style={T.body}>{b.minutes} min</Text>} />)}</Card>}</Section>
-      <Section title="Past sprints">{!d.past.length ? <Empty text="No finished sprints yet." /> : <Card>{d.past.map(s =>
-        <Row key={s.id} icon="check" title={`${s.minutes} min${s.goal ? ' · ' + s.goal : ''}`} sub={`${ago(s.at)} · completed: ${s.completed.map(x => x?.name).join(', ') || 'nobody'}`} />)}</Card>}</Section>
+      <CollapsibleSection screen="StudySprint" id="this-week-s-minutes" index={0} title="This week's minutes">{!d.board.length ? <Empty text="Complete a sprint to get on the board." /> : <Card>{d.board.map((b, i) =>
+        <Row key={b.user?.id} icon="trophy" title={`${i + 1}. ${b.user?.name}`} right={<Text style={T.body}>{b.minutes} min</Text>} />)}</Card>}</CollapsibleSection>
+      <CollapsibleSection screen="StudySprint" id="past-sprints" index={1} title="Past sprints">{!d.past.length ? <Empty text="No finished sprints yet." /> : <Card>{d.past.map(s =>
+        <Row key={s.id} icon="check" title={`${s.minutes} min${s.goal ? ' · ' + s.goal : ''}`} sub={`${ago(s.at)} · completed: ${s.completed.map(x => x?.name).join(', ') || 'nobody'}`} />)}</Card>}</CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }
@@ -220,16 +221,16 @@ export function VoteToPin({ route }: any) {
   return <View style={{ flex: 1 }}><Screen>
     <Header title="Vote to Pin" sub="Half the chat says yes → it's pinned" />
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <Section title="Pinned note">{d.pinned ? <Card style={{ backgroundColor: C.violetSoft }}><Text style={T.body}>{d.pinned.text}</Text>
+      <CollapsibleSection screen="VoteToPin" id="pinned-note" index={0} title="Pinned note">{d.pinned ? <Card style={{ backgroundColor: C.violetSoft }}><Text style={T.body}>{d.pinned.text}</Text>
         <Text style={[T.tiny, { marginTop: 4 }]}>by {d.pinned.by?.name} · pinned {ago(d.pinned.pinnedAt || d.pinned.at)}</Text>
-        <Btn small kind="ghost" title="Unpin" onPress={() => drop(d.pinned!)} disabled={busy} style={{ marginTop: 8 }} /></Card> : <Empty text="Nothing pinned yet." />}</Section>
+        <Btn small kind="ghost" title="Unpin" onPress={() => drop(d.pinned!)} disabled={busy} style={{ marginTop: 8 }} /></Card> : <Empty text="Nothing pinned yet." />}</CollapsibleSection>
       <Card style={{ marginTop: S.md }}><Field label="Propose a note to pin" value={txt} onChangeText={setTxt} multiline maxLength={300} />
         <Btn title="Propose" icon="pin" disabled={busy || !txt.trim()} onPress={propose} /></Card>
-      <Section title="Open votes">{!d.proposals.length ? <Empty text="No open proposals." /> : d.proposals.map(p => <Card key={p.id} style={{ marginBottom: S.sm }}>
+      <CollapsibleSection screen="VoteToPin" id="open-votes" index={1} title="Open votes">{!d.proposals.length ? <Empty text="No open proposals." /> : d.proposals.map(p => <Card key={p.id} style={{ marginBottom: S.sm }}>
         <Text style={T.body}>{p.text}</Text><Text style={[T.tiny, { marginTop: 4 }]}>{p.by?.name} · {ago(p.at)} · {p.yes}/{p.need} yes needed</Text>
         <Bar pct={(p.yes / p.need) * 100} />
         <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}><Chip label={p.voted ? 'Voted yes ✓' : 'Vote yes'} active={p.voted} onPress={() => vote(p)} />
-          {p.mine ? <Chip label="Withdraw" icon="trash" onPress={() => drop(p)} /> : null}</View></Card>)}</Section>
+          {p.mine ? <Chip label="Withdraw" icon="trash" onPress={() => drop(p)} /> : null}</View></Card>)}</CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }

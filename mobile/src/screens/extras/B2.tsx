@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 2 (Glow): Vibe Meter · Streak Garden · Micro Challenges · Spotlight Wall · Hot Take Duels · Gratitude Jar.
 // Every screen talks to /addons/b2/* — the server enforces each switch (addons.glow.*) and every rule.
 import React, { useCallback, useState } from 'react';
@@ -64,14 +65,14 @@ export function StreakGarden() {
         <Text style={T.small}>{d.streak}-day streak{d.nextStageAt ? ` · next stage at ${d.nextStageAt} days` : ' · fully grown'}</Text>
         <View style={{ marginTop: 8 }}><Tag label={d.wateredToday ? 'WATERED TODAY' : 'THIRSTY — POST TODAY'} color={d.wateredToday ? C.money : C.pink} /></View>
       </Card>
-      <Section title="Last 14 days"><Card><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+      <CollapsibleSection screen="StreakGarden" id="last-days" index={0} title="Last 14 days"><Card><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {d.days.map(x => <View key={x.day} style={{ alignItems: 'center', width: 36 }}><Text style={{ fontSize: 18 }}>{x.state === 'watered' ? '💧' : x.state === 'frozen' ? '❄️' : '·'}</Text><Text style={T.tiny}>{x.day.slice(8)}</Text></View>)}
-      </View></Card></Section>
-      <Section title="Freeze tokens"><Card>
+      </View></Card></CollapsibleSection>
+      <CollapsibleSection screen="StreakGarden" id="freeze-tokens" index={1} title="Freeze tokens"><Card>
         <Row icon="shield" title={`${d.freezesLeft} left this month`} sub="Missed yesterday? A freeze keeps your streak alive." />
         {d.canFreezeYesterday ? <Btn title={busy ? 'Freezing…' : 'Freeze yesterday'} disabled={busy || d.freezesLeft <= 0} onPress={() => run(() => call('POST', '/addons/b2/garden/freeze'), 'Yesterday frozen')} />
           : <Empty text="Yesterday is covered — nothing to freeze." />}
-      </Card></Section>
+      </Card></CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }
@@ -84,8 +85,8 @@ export function MicroChallenges({ navigation }: any) {
   const item = (c: Chal) => <Row key={c.id} icon="trophy" title={c.title} sub={`${c.entries} entr${c.entries === 1 ? 'y' : 'ies'} · ${c.ended ? 'ended' : 'ends ' + new Date(c.endsAt).toLocaleDateString('en-IN')}`} onPress={() => navigation.navigate('MicroChallenge', { id: c.id })} />;
   return <Screen><Header title="Micro Challenges" sub="A new challenge from the VibeLoop team every week" />
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <Section title="Live now"><Card>{d.live.map(item)}{!d.live.length ? <Empty text="No live challenge right now — check back soon." /> : null}</Card></Section>
-      {d.past.length ? <Section title="Past challenges"><Card>{d.past.map(item)}</Card></Section> : null}
+      <CollapsibleSection screen="MicroChallenges" id="live-now" index={0} title="Live now"><Card>{d.live.map(item)}{!d.live.length ? <Empty text="No live challenge right now — check back soon." /> : null}</Card></CollapsibleSection>
+      {d.past.length ? <CollapsibleSection screen="MicroChallenges" id="past-challenges" index={1} title="Past challenges"><Card>{d.past.map(item)}</Card></CollapsibleSection> : null}
     </>}</Screen>;
 }
 export function MicroChallenge({ route }: any) {
@@ -97,19 +98,19 @@ export function MicroChallenge({ route }: any) {
     <Header title={d?.title ?? 'Challenge'} sub={d ? (d.ended ? 'Ended — winners below' : `Ends ${new Date(d.endsAt).toLocaleString('en-IN')}`) : ''} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ backgroundColor: C.violetSoft }}><Text style={T.tiny}>RULES</Text><Text style={[T.body, { marginTop: 4 }]}>{d.rules}</Text></Card>
-      {d.ended ? <Section title="Winners"><Card>{(d.winners ?? []).map((e, i) => <Row key={e.id} icon="trophy" title={`#${i + 1} ${e.user?.name ?? 'Someone'}`} sub={`${e.text} · ${e.votes} upvotes`} />)}
-        {!(d.winners ?? []).length ? <Empty text="No entries were submitted." /> : null}</Card></Section>
+      {d.ended ? <CollapsibleSection screen="MicroChallenge" id="winners" index={0} title="Winners"><Card>{(d.winners ?? []).map((e, i) => <Row key={e.id} icon="trophy" title={`#${i + 1} ${e.user?.name ?? 'Someone'}`} sub={`${e.text} · ${e.votes} upvotes`} />)}
+        {!(d.winners ?? []).length ? <Empty text="No entries were submitted." /> : null}</Card></CollapsibleSection>
         : <Card style={{ marginTop: S.md }}>
           <Field label={d.mine ? 'Edit your entry' : 'Your entry'} value={txt} onChangeText={setTxt} multiline maxLength={500} placeholder={d.mine?.text ?? 'Describe your entry…'} />
           <Field label="Media URL (optional — upload it first)" value={media} onChangeText={setMedia} maxLength={200} autoCapitalize="none" placeholder="/media/…" />
           <Btn title={busy ? 'Sending…' : d.mine ? 'Update entry' : 'Submit entry'} disabled={busy || !txt.trim()} onPress={() => run(() => call('POST', `/addons/b2/challenges/${id}/entry`, { text: txt.trim(), mediaUrl: media.trim() || null }).then(() => { setTxt(''); setMedia(''); }), 'Entry saved')} />
         </Card>}
-      <Section title={`Entries (${d.list?.length ?? 0})`}><Card>
+      <CollapsibleSection screen="MicroChallenge" id="entries" index={1} title={`Entries (${d.list?.length ?? 0})`}><Card>
         {(d.list ?? []).map(e => <Row key={e.id} icon={e.mediaUrl ? 'image' : 'text'} title={`${e.user?.name ?? 'Someone'}${e.mine ? ' (you)' : ''}`} sub={`${e.text} · ${ago(e.at)}`}
           right={e.mine || d.ended ? <Tag label={`▲ ${e.votes}`} /> : <Pressable accessibilityRole="button" accessibilityLabel="Upvote" onPress={() => !busy && run(() => call('POST', `/addons/b2/challenges/entries/${e.id}/vote`))}>
             <Tag label={`${e.voted ? '▲' : '△'} ${e.votes}`} color={e.voted ? C.violet : C.inkSoft} bg={e.voted ? C.violetSoft : C.track} /></Pressable>} />)}
         {!(d.list ?? []).length ? <Empty text="No entries yet — be the first." /> : null}
-      </Card></Section>
+      </Card></CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }
@@ -145,10 +146,10 @@ export function HotTakeDuels({ navigation }: any) {
       </View>
       <Btn title={busy ? 'Posting…' : 'Start duel'} disabled={busy || f.statement.trim().length < 5} onPress={() => run(() => call('POST', '/addons/b2/duels', { statement: f.statement.trim(), sideA: f.sideA.trim(), sideB: f.sideB.trim() }).then(() => setF({ ...f, statement: '' })), 'Duel started')} />
     </Card>
-    <Section title="Duels">{!d ? <Wait err={err} retry={reload} /> : <Card>
+    <CollapsibleSection screen="HotTakeDuels" id="duels" index={0} title="Duels">{!d ? <Wait err={err} retry={reload} /> : <Card>
       {d.map(x => <Row key={x.id} icon="flame" title={x.statement} sub={`${x.sideA} ${x.countA} · ${x.sideB} ${x.countB} · ${x.author?.name ?? ''}`} onPress={() => navigation.navigate('HotTakeDuel', { id: x.id })} />)}
       {!d.length ? <Empty text="No duels yet — start the first one." /> : null}
-    </Card>}</Section>
+    </Card>}</CollapsibleSection>
   </Screen>{toast}</View>;
 }
 export function HotTakeDuel({ route, navigation }: any) {
@@ -156,11 +157,11 @@ export function HotTakeDuel({ route, navigation }: any) {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<Duel>(id ? `/addons/b2/duels/${id}` : null); const { busy, run } = useAct(show, reload);
   const [side, setSide] = useState<'a' | 'b'>('a'); const [arg, setArg] = useState('');
   if (!id) return <Screen><Header title="Duel" /><Card><Empty text="Open a duel from the list." /></Card></Screen>;
-  const col = (title: string, takes: Take[] = []) => <Section title={title}><Card>
+  const col = (title: string, takes: Take[] = []) => <CollapsibleSection screen="HotTakeDuel" id="title" index={0} title={title}><Card>
     {takes.map(t => <Row key={t.id} icon="comment" title={t.argument} sub={`${t.user?.name ?? 'Someone'}${t.mine ? ' (you)' : ''} · ${ago(t.at)}`}
       right={t.mine ? <Tag label={`+${t.backers}`} /> : <Pressable accessibilityRole="button" accessibilityLabel="Back this argument" onPress={() => !busy && run(() => call('POST', `/addons/b2/duels/takes/${t.id}/back`))}>
         <Tag label={`${t.backed ? '★' : '☆'} ${t.backers}`} color={t.backed ? C.violet : C.inkSoft} bg={t.backed ? C.violetSoft : C.track} /></Pressable>} />)}
-    {!takes.length ? <Empty text="No arguments on this side yet." /> : null}</Card></Section>;
+    {!takes.length ? <Empty text="No arguments on this side yet." /> : null}</Card></CollapsibleSection>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title="Hot Take" sub={d ? `${d.countA + d.countB} people picked a side` : ''} />
     {!d ? <Wait err={err} retry={reload} /> : <>
@@ -191,14 +192,14 @@ export function GratitudeJar() {
       <Field label="Today I'm grateful for…" value={txt} onChangeText={setTxt} multiline maxLength={300} placeholder="A small good thing" />
       <Btn title={busy ? 'Saving…' : 'Drop it in the jar'} disabled={busy || !txt.trim()} onPress={() => run(() => call('POST', '/addons/b2/gratitude', { text: txt.trim() }).then(() => setTxt('')), 'Added to your jar')} />
     </Card>
-    {r ? <Section title="This month"><Card>
+    {r ? <CollapsibleSection screen="GratitudeJar" id="this-month" index={0} title="This month"><Card>
       <Row icon="heart" title={`${r.notes} note${r.notes === 1 ? '' : 's'} on ${r.days} day${r.days === 1 ? '' : 's'}`} sub={`${r.allTime} in your jar all-time`} />
       {r.throwback ? <Row icon="archive" title="From your jar" sub={`${r.throwback.text} · ${r.throwback.day}`} /> : null}
-    </Card></Section> : null}
-    <Section title="Notes">{!d ? <Wait err={err} retry={reload} /> : <Card>
+    </Card></CollapsibleSection> : null}
+    <CollapsibleSection screen="GratitudeJar" id="notes" index={1} title="Notes">{!d ? <Wait err={err} retry={reload} /> : <Card>
       {d.notes.map(n => <Row key={n.id} icon="smile" title={n.text} sub={n.day} right={<Pressable accessibilityRole="button" accessibilityLabel="Delete note" onPress={() => !busy && run(() => call('DELETE', `/addons/b2/gratitude/${n.id}`), 'Removed')}><Tag label="Remove" color={C.inkSoft} bg={C.track} /></Pressable>} />)}
       {!d.notes.length ? <Empty text="Your jar is empty this month — add the first note." /> : null}
-    </Card>}</Section>
+    </Card>}</CollapsibleSection>
   </Screen>{toast}</View>;
 }
 
