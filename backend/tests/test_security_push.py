@@ -115,7 +115,7 @@ def test_unit_other_kinds_are_not_limited_here(sent, monkeypatch):
 
 # Every SecurityEvent kind in the code: pushed from the table, pushed by its own code, or quiet on purpose (with the reason).
 OWN_PUSH = {"new_device", "mfa_failed", "password_guessing"}
-QUIET = {"sign_in": "new devices have their own push", "session_revoked": "the person just did it on a device they hold", "sessions_revoked": "by the person; by staff is pushed", "email_change_failed": "the start was pushed",
+QUIET = {"sign_out": "a sign-out on that phone, told later: the person just did it, and only their own code can say it", "sign_in": "new devices have their own push", "session_revoked": "the person just did it on a device they hold", "sessions_revoked": "by the person; by staff is pushed", "email_change_failed": "the start was pushed",
          "step_up": "normal use", "step_up_failed": "normal use; 2-step failures have their own alert", "deletion_cancelled": "the person just did it", "appeal_sent": "the person just did it", "appeal_decided": "notify() pushes it",
          "restricted": "shown in Account standing", "account_mode": "not a security change", "account_deactivated": "the person just did it; its push tokens are removed", "account_reactivated": "a sign-in, which has its own alert", "device_approved": "the request was pushed", "device_denied": "the request was pushed"}
 

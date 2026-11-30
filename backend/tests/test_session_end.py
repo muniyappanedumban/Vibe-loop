@@ -37,7 +37,8 @@ def test_the_code_is_the_same_for_the_life_of_the_sign_in(client):
 def test_it_opens_nothing_and_nothing_else_opens_the_door(client):
     a = enter(client); sid, secret = a["endCode"].split("."); assert renew(client, a["endCode"]).status_code in (401, 422) and renew(client, f"{sid}.1.{secret}").status_code == 401 and alive(client, a)
     b = enter(client)
-    for bad in (a["refreshToken"], a["token"][:200], f"{sid}.{'0' * 64}", f"{sid}.{secret[:-1]}", f"{sid}.{secret}x", f"{RT.sid_of(b['token'])}.{secret}", f"ses_nobody.{secret}", f"{sid}.", "x" * 40, f"{sid}.ü{secret[1:]}"): end(client, bad)
+    for bad in (a["refreshToken"], a["token"][:200], f"{sid}.{'0' * 64}", f"{sid}.{secret[:-1]}", f"{sid}.{secret}x", f"{RT.sid_of(b['token'])}.{secret}", f"ses_nobody.{secret}", "x" * 40, f"{sid}.ü{secret[1:]}"): end(client, bad)
+    for short in (f"{sid}."[:19], "x" * 19, ""): ratelimit.limiter.reset(); assert client.post("/auth/session/end", json={"endCode": short}).status_code == 422, short      # a shape no code has: refused before anybody is looked for, whoever they are
     assert alive(client, a) and alive(client, b) and events() == 0 and renew(client, a["refreshToken"]).status_code == 200
 @pytest.mark.parametrize("how", ["suspended", "deleting", "token_version", "expired"])
 def test_ending_is_always_allowed(client, how):
@@ -127,9 +128,16 @@ def test_nobody_else_hears_anything(client):
     for c in (a["refreshToken"], f"{sid}.{gen}.{'0' * 64}", f"{sid}.{int(gen) + 1}.{secret}", f"{sid}.0.{secret}", f"{sid}.{gen}.{secret[:-1]}", f"ses_nobody.{gen}.{secret}", f"{RT.sid_of(b['token'])}.{gen}.{secret}", "x" * 30):
         r = renew(client, c); assert r.status_code == 401 and r.json() == PLAIN, c
     assert renew(client, q["refreshToken"]).json()["account"] == "deleting"
-@pytest.mark.parametrize("st", [{}, {"deleteAt": None}, {"deleteAt": "soon"}, {"deletedAt": 5, "deletedBy": "self"}, {"deletedAt": 5, "deleteAt": 1_999_999_999_999}])
+@pytest.mark.parametrize("st", [{}, {"deleteAt": None}, {"deletedAt": 5, "deletedBy": "self"}, {"deletedAt": 5, "deleteAt": 1_999_999_999_999}])
 def test_every_other_reason_is_the_same_refusal(client, st):
     a = enter(client); over(a); change(lambda u: setattr(u, "settings", st)); r = renew(client, a["refreshToken"]); assert r.status_code == 401 and r.json() == PLAIN
+def test_a_date_that_cant_be_read_is_still_in_force(client):
+    """As everywhere (user_json): an unreadable deletion date is a running deletion, far away. The phone keeps what isn't sent, and the person can cancel."""
+    from app.user_json import RESTRICTIONS
+    a = enter(client); over(a); change(lambda u: setattr(u, "settings", {"deleteAt": "soon"})); r = renew(client, a["refreshToken"])
+    assert r.status_code == 401 and r.json() == {**PLAIN, "account": "deleting", "deleteAt": RESTRICTIONS["deleteAt"]}
+    sid, gen, secret = a["refreshToken"].split(".", 2)
+    for c in (f"{sid}.{gen}.{'0' * 64}", f"{sid}.{int(gen) + 1}.{secret}", f"{sid}.0.{secret}"): x = renew(client, c); assert x.status_code == 401 and x.json() == PLAIN, c      # without the proof: nothing, here too
 def test_a_legacy_session_hears_nothing(client):
     a = enter(client); sid, _, secret = a["refreshToken"].split(".", 2)
     with SessionLocal() as db: r = db.get(M.KV, (RT.NS, sid)); r.value = {k: x for k, x in r.value.items() if k != "fk"} | {"hash": RT._h(secret)}; db.commit()
