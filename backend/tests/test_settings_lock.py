@@ -318,7 +318,27 @@ def keeping_the_account_closes_every_request(S):
     setup({"deleteAt": 9, "deleteRequestedAt": 8}, ("deletion", "scheduled")); assert form()["status"] == "scheduled" and rows() == ["scheduled"]
 def _q(S, f):
     with S() as db: return f(db)
-CASES = [who_is_the_same_person, keeping_the_account_closes_every_request, an_old_echo_puts_no_privacy_choice_back, a_suspended_persons_deletion_is_held, a_row_that_is_gone, a_request_without_a_date_is_no_dead_end, an_erased_row_stays_as_it_is, two_deletion_requests_one_date, staff_carry_out_only_what_still_stands, nothing_is_put_back, nothing_that_was_lifted_comes_back, its_own_part_is_merged_too, what_the_route_writes_is_there, what_was_set_before_is_kept, a_push_held_back_by_focus]
+def an_old_row_in_the_callers_session_erases_nobody(S):
+    """The caller's session still holds the person as they were (a member of the staff who once asked to be deleted starts the purge): what another one committed since decides."""
+    for act in ("purge", "fulfil"):
+        now = M.now_ms(); person(S, {"deleteAt": now - 9, "deleteRequestedAt": now - 99})
+        from app import privacy_act as PA2
+        with S() as db:
+            [db.delete(x) for x in db.query(M.PrivacyRequest).filter_by(user_id=U)]; [db.delete(k) for k in db.query(M.KV).filter(M.KV.ns.in_((PA2.NS, PA2.NS_START, PA2.NS_REJECT)))]; db.flush()
+            db.add(M.PrivacyRequest(id="sl_old", user_id=U, kind="deletion", status="scheduled", at=now - 99)); db.add(M.KV(ns=PA2.NS, key="sl_old", value={"by": "nobody", "at": now})); db.commit()
+        keep, T.purge_user, erased = T.purge_user, lambda db, u, by: erased.append(u.id), []
+        try:
+            with S() as db:
+                old = db.get(M.User, U); _ = old.settings; db.commit()
+                with S() as o: x = o.get(M.User, U); x.settings = {"k": 1}; o.commit()      # cancelled meanwhile
+                if act == "purge": T.purge_due(db)
+                else:
+                    try: PA2.act(db, "sl_old", "fulfil", db.get(M.User, STAFF))
+                    except Exception as e: assert getattr(e, "status_code", 0) == 409, repr(e)
+                assert old.settings == {"k": 1}, act      # read anew, the same object
+        finally: T.purge_user = keep
+        assert U not in erased, act
+CASES = [an_old_row_in_the_callers_session_erases_nobody, who_is_the_same_person, keeping_the_account_closes_every_request, an_old_echo_puts_no_privacy_choice_back, a_suspended_persons_deletion_is_held, a_row_that_is_gone, a_request_without_a_date_is_no_dead_end, an_erased_row_stays_as_it_is, two_deletion_requests_one_date, staff_carry_out_only_what_still_stands, nothing_is_put_back, nothing_that_was_lifted_comes_back, its_own_part_is_merged_too, what_the_route_writes_is_there, what_was_set_before_is_kept, a_push_held_back_by_focus]
 @pytest.mark.parametrize("case", CASES, ids=lambda f: f.__name__)
 def test_rule(client, case):
     from app.db import SessionLocal
