@@ -96,7 +96,10 @@ restored database, cut off from providers and without live credentials (owner's 
    **Privacy stop (R5).** The old version ignores newer limits on who may see something. With caddy, api and worker stopped, count read only:
    `live_events` with `audience <> 'everyone'`, also ended ones (the old start data lists them to everybody), and, after a release with 39, `sparks` with
    `include_ids IS NOT NULL OR hide_from IS NOT NULL`, **whatever their expiry** (old highlights show them without asking; waiting 24 hours isn't enough).
-   If either isn't 0: **stop, don't start the old version; the owner decides, and a reviewed fix is needed.** Don't change rows.
+   Also count, with the queries of vibeloop2's list (ROLLBACK_B_PRIVACY_LIST, tried in the rehearsal first): accounts that are private only through Glow's
+   switch (`social.privacy.privateAccount`: they become **public**), `settings.privacyRules`, Drops with an end date (KV `postExpiry`), partners without a yes (KV `collab`),
+   and Lives with `status = 'stopped'` (their titles are listed again). Stricter rules that are only in code leave nothing to count, so **0 everywhere doesn't prove that B is safe.**
+   If any of these isn't 0: **stop, don't start the old version; the owner decides, and a reviewed fix is needed.** Don't change rows.
    **These two aren't a full list.** Before the release, go through every migration and every new KV or settings rule since 88abe86 that limits who sees something (with
    the people who are leaving, above): the old reader, a read-only count, a stop. **Until that list is finished and reviewed, B must not be started.**
 4. `rollback.sh` must be in `~/rollback-88abe86/production/rollback` (step 3.5). From there on it is the **only** way to use compose: it checks the held file
