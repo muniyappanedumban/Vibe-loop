@@ -116,7 +116,7 @@ def a_change_made_meanwhile_stays(S):
     late(lambda u, db: (X.lock_loop(db, db.get(M.Loop, "lc1")), db.commit())); assert members(S) == ["late"]      # the next writer cleans what ran out
 NOT_LOOPS = {"c", "conv", "g", "t", "x", "s", "ch", "town", "chat"}      # chats, Hoods, sprints
 def only_one_place_writes_members(S):
-    """Every file: a Loop's members are written by these three and nobody else."""
+    """Every file: a Loop's members are written by these four and nobody else (forget_member: an erasure)."""
     import ast, pathlib
     out = set()
     for p in pathlib.Path(main.__file__).parent.rglob("*.py"):
@@ -128,7 +128,7 @@ def only_one_place_writes_members(S):
                     if isinstance(t, ast.Attribute) and t.attr == "members" and isinstance(t.value, ast.Name) and ("Loop" in ast.unparse(f) or t.value.id in ("l", "lp", "loop")) and t.value.id not in NOT_LOOPS: out.add((p.name, f.name))
     locks = {p.name for p in pathlib.Path(main.__file__).parent.rglob("*.py") if any(isinstance(n, ast.Call) and "M.Loop" in ast.unparse(n) and "with_for_update" in ast.unparse(n) and len(ast.unparse(n)) < 200 for n in ast.walk(ast.parse(p.read_text())))}
     assert locks == set(), locks      # the Loop's row is taken in lock_loop only, which takes the people first
-    assert out == {("routes_loop_extras.py", "lock_loop"), ("routes_loop_extras.py", "add_member"), ("routes_loop_extras.py", "leave")}, out
+    assert out == {("routes_loop_extras.py", "lock_loop"), ("routes_loop_extras.py", "add_member"), ("routes_loop_extras.py", "leave"), ("routes_loop_extras.py", "forget_member")}, out
 def reading_locks_and_writes_nothing(S):
     """A gift whose time is up is out wherever it is read, and nobody's row is taken for it."""
     import inspect

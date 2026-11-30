@@ -97,8 +97,10 @@ def forget_member(db, uid: str) -> None:
     """An erasure (the person is held): their seat, with the copied name, goes from every Loop, one after the other in the order of the ids, each taken and read again."""
     from sqlalchemy import String, cast
     for i in sorted(db.scalars(select(M.Loop.id).where(cast(M.Loop.members, String).contains(uid, autoescape=True)))):
-        l = db.get(M.Loop, i, with_for_update=True, populate_existing=True); now = [m for m in (l.members if l else None) or [] if not (isinstance(m, dict) and m.get("id") == uid)]
-        if l and now != (l.members or []): l.members = now
+        l = db.get(M.Loop, i)
+        if not l: continue
+        lock_loop(db, l); now = [m for m in l.members or [] if not (isinstance(m, dict) and m.get("id") == uid)]
+        if now != (l.members or []): l.members = now
 
 def _loop(db, lid) -> M.Loop:
     l = db.get(M.Loop, lid)
