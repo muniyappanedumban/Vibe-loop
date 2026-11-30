@@ -117,3 +117,11 @@ def test_a_group_add_on_is_its_chats_members_only(client, conv, method, path):
     url = path.replace("{cid}", conv).replace("{uid}", "usr_riya").replace("{card_id}", "card_x")
     r = client.request(method, url, headers=b)
     assert r.status_code in (403, 404), (method, url, r.status_code, r.text[:160])
+
+
+def test_the_sweep_goes_red_when_an_add_on_skips_the_member_check(client, conv, monkeypatch):
+    """Plant (vibeloop2): b16's membership helper made to skip the check — the same sweep request must then fail its 403/404 rule."""
+    from app.addons import routes_addons_b16 as B16
+    monkeypatch.setattr(B16, "conv_for", lambda db, cid, u: db.get(M.Conv, cid))
+    r = client.get(f"/addons/b16/convs/{conv}/weather", headers=login(client, B))
+    assert r.status_code not in (403, 404), r.status_code      # the sweep's assertion would be red here
