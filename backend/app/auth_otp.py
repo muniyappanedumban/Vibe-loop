@@ -203,7 +203,9 @@ class ResendIn(BaseModel): ticket: str | None = Field(default=None, max_length=6
 @router.post("/auth/otp/resend")
 def resend(b: ResendIn, req: Request, db: Session = Depends(get_db)):
     """Resend one channel's code for a pending sign-up. Unknown email: same answer, nothing sent."""
-    ip = client_ip(req); u = next(iter(pending_signups(db, b.email, req, b.ticket)), None)
+    ip = client_ip(req)
+    enforce("otp_request", f"resend:{b.email.strip().lower()}", ip)      # per address and per IP, before anything is looked up: the same answer for every address
+    u = next(iter(pending_signups(db, b.email, req, b.ticket)), None)
     purpose = "reg_phone" if b.channel == "sms" else "reg_email"
     if u and (wait := resend_wait(db, u, purpose, b.channel)) > 0:
         raise HTTPException(429, f"Wait {wait} s before asking for a new code", headers={"Retry-After": str(wait)})
