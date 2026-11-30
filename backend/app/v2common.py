@@ -97,7 +97,7 @@ def pending_deletion_ids(db: Session) -> set:
                       if (u.settings or {}).get("deleteAt") and not (u.settings or {}).get("deletedAt")} if ids else set()
         from .routes_deactivate import is_deactivated   # a self-deactivated account is hidden the same way until it signs in again
         # narrowed in SQL (vibeloop3 D1): only rows carrying the self-deactivation marker, never every suspended account
-        q = select(M.User).where(M.User.suspended == True, M.User.settings["_deactivatedAt"].as_integer().isnot(None))  # noqa: E712
+        q = select(M.User).where(M.User.suspended == True, M.User.settings["_deactivatedAt"].as_string().isnot(None))  # noqa: E712
         db.info[k] |= {u.id for u in db.scalars(q) if is_deactivated(u)}
     return db.info[k]
 
