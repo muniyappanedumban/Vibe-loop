@@ -66,6 +66,8 @@ def test_loop_extras_part2(client, riya, monkeypatch):
     from app.routes_loop_extras import script_lang
     assert script_lang("சூப்பர்!") == "ta" and script_lang("बहुत बढ़िया") == "hi" and script_lang("nice one") == "latin" and script_lang("🔥") == "none"
     l = _loop(client, riya); lid = l["id"]
+    from tests.test_api import join
+    join(lid, "m0", "m1", "m2")      # nobody is a member without joining
     fan = login(client, "fan0@demo.vibeloop.app"); fan1 = login(client, "fan1@demo.vibeloop.app")
     client.post(f"/loops/{lid}/reactions", headers=fan, json={"version": "A", "kind": "forme", "text": "சூப்பர் இது எனக்கு தான்"})
     client.post(f"/loops/{lid}/reactions", headers=fan1, json={"version": "A", "kind": "skip", "text": "too slow", "anonymous": True})
@@ -107,6 +109,8 @@ def test_loop_gift_and_thumbnails(client, riya, monkeypatch):
     t = client.post(f"/loops/{lid}/thumbnails", headers=riya, json={"urls": ["/media/tha.png", "/media/thb.png"]})
     assert t.status_code == 200, t.text
     if True:
+        from tests.test_api import join
+        join(lid, "m0")
         fan = login(client, "fan0@demo.vibeloop.app")
         assert client.post(f"/loops/{lid}/thumbnails/vote", headers=fan, json={"index": 1}).json() == {"ok": True}
         assert client.post(f"/loops/{lid}/thumbnails/vote", headers=fan, json={"index": 0}).status_code == 409
