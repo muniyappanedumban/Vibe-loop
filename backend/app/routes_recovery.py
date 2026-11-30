@@ -118,6 +118,8 @@ def change_confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user)
         _event(db, u, "email_change_failed", f"try {st['tries']}", req); db.commit()
         from .routes_security import ONCE
         raise HTTPException(400, "Wrong code" + (f" or authenticator code. {ONCE}" if u.totp_secret else ""))
+    from .signup_proof import of_age
+    of_age(db, u)   # this finishes an unfinished one; refused, the codes and the authenticator code stay unused
     old = u.email; u.email = st["newEmail"]; u.verified = True; u.email_verified = True
     from .signup_proof import joins
     joins(db, u)   # behind whoever proved the new address before; a mark about the address it leaves goes
@@ -172,6 +174,7 @@ def staff_recover(uid: str, b: RecoverIn, req: Request, a: M.User = Depends(perm
     if u.id == a.id: raise HTTPException(403, "Nobody recovers their own account here")
     new = b.newEmail.strip().lower()
     if new != (u.email or "").lower(): SP.room(db, new)
+    SP.of_age(db, u)   # a recovery finishes an unfinished one; refused, the ticket stays open
     old = u.email; u.email = new; u.verified = True; u.email_verified = False   # finished, but the new address is proved only when a code sent to it comes back
     db.merge(M.KV(ns=SP.GIVEN_BACK, key=uid, value={"at": M.now_ms(), "by": a.id}))
     SP.strip(db, u, words="account_recovered", tell=True)   # whoever held the account (that may be why it had to be recovered) keeps nothing to come back with

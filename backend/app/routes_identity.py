@@ -145,7 +145,10 @@ def otp_request(b: OtpReqIn, req: Request, db: Session = Depends(get_db)):
     from .signup_proof import by_phone_only
     return issue_otp(db, None if u and by_phone_only(u) else u, ident, ip)   # also by its @ID: a code mailed to an address it never proved would make it the address's. The same answer, no code
 
-class OtpVerifyIn(BaseModel): identifier: str = Field(min_length=3, max_length=200); code: str = Field(min_length=1, max_length=10); ticket: str | None = Field(default=None, max_length=60)
+class OtpVerifyIn(BaseModel):
+    identifier: str = Field(min_length=3, max_length=200); code: str = Field(min_length=1, max_length=10); ticket: str | None = Field(default=None, max_length=60)
+    # Only for a sign-up that wasn't surely begun on this phone: whoever proves the address gives their own (SP.own_details)
+    birthDate: str | None = Field(default=None, max_length=10); name: str | None = Field(default=None, max_length=60); handle: str | None = Field(default=None, max_length=21)
 @router.post("/auth/otp/verify")
 def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
     ident, ip = b.identifier.strip(), client_ip(req)
@@ -166,6 +169,8 @@ def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
     if not users: raise bad
     r, u = SP.by_code(db, users, purpose="login", channel=channel, code=b.code); SP.use(r)
     if channel == "email" and r.target and r.target.lower() != u.email.lower(): db.rollback(); raise bad   # mailed to the address the account had; asked for while a change was on its way it isn't among the ones that change used up
+    if channel == "email": SP.own_details(db, u, req, b)      # begun elsewhere: date, name and @ID of whoever proves the address, never the stranger's
+    SP.of_age(db, u)      # before a ticket for the second step, too
     if not u.verified and u.phone and not u.phone_verified and (u.password_hash or "!").startswith("!"):
         db.commit(); raise HTTPException(403, "Finish sign-up: verify your phone number too")  # a phone sign-up is active only when both are verified
     if not u.verified: SP.room(db, u.email)

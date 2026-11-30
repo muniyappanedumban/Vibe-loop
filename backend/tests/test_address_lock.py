@@ -19,8 +19,8 @@ def google(client, mp):
     mp.setattr(G, "verify", lambda t, ids: {"email": V, "sub": "123456789", "iat": 1}); mp.setattr(RI, "get_config", lambda db, k: {"enabled": True, "clientIds": "c"})
     made(client); return lambda: client.post("/auth/google", json={"idToken": "x" * 30})
 def second_step(client, mp):
-    from tests.test_signup_proof import HIM, PW, post, two_step
-    s = post(client, "/auth/signup", HIM, email=V, password=PW, name="S", handle="stranger1").json(); two_step(s["user"]["id"]); t = post(client, "/auth/login", HIM, email=V, password=PW).json()["mfaTicket"]
+    from tests.test_signup_proof import HIM, PW, post, signup, two_step
+    s = signup(client, HIM, email=V, password=PW, name="S", handle="stranger1").json(); two_step(s["user"]["id"]); t = post(client, "/auth/login", HIM, email=V, password=PW).json()["mfaTicket"]
     return lambda: client.post("/auth/mfa/verify", json={"ticket": t, "code": "000000"}, headers=HIM)
 def recovery(client, mp):
     from tests.test_staff_recover import ticket

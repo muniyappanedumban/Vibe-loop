@@ -43,3 +43,55 @@ def test_ones_own_is_finished_and_keeps_its_phone(client, monkeypatch, by):
 def test_its_ticket_is_as_good_as_its_phone(client):
     r = register(client, {}, phone=PHONE); t = r["signupTicket"]; assert verify(client, {}, phoneCode=r["phone"]["demoCode"], ticket=t).json()["phoneVerified"] is True
     x = post(client, "/auth/otp/verify", {}, identifier=V, code=code(client, V, {}), ticket=t); assert x.status_code == 200 and "token" in x.json(), x.text
+
+# ---- a stranger's date, name and @ID (vibeloop1's decision 1) ----
+def details(r): return r.status_code == 409 and r.json()["detail"]["code"] == "own_details" and "token" not in r.text
+def row(uid):
+    with SessionLocal() as db: u = db.get(M.User, uid); return u.handle, u.name, (u.profile or {}).get("birthDate"), u.verified, db.query(M.OtpRequest).filter(M.OtpRequest.user_id == uid, M.OtpRequest.used_at.isnot(None)).count()
+@pytest.mark.parametrize("kind", ["password", "nothing"])
+def test_who_proves_the_address_gives_their_own(client, kind):
+    from datetime import date
+    if kind == "password": uid = post(client, "/auth/signup", HIM, email=V, password=PW, name="S", handle="stranger1").json()["user"]["id"]
+    else: register(client, {}); uid = next(iter(users()))
+    with SessionLocal() as db: u = db.get(M.User, uid); u.profile = {**(u.profile or {}), "birthDate": "1990-01-01"}; db.commit()
+    mine = {} if kind == "nothing" else ME; c = code(client, V, mine); was = row(uid)
+    assert details(enter(client, c, V, mine)) and row(uid) == was      # nothing used up
+    young = f"{date.today().year - 16}-01-01"
+    r = post(client, "/auth/otp/verify", mine, identifier=V, code=c, birthDate=young, name="Me", handle="mine.own"); assert r.status_code == 403 and row(uid) == was
+    r = post(client, "/auth/otp/verify", mine, identifier=V, code=c, birthDate="1999-02-03", name="Me", handle="stranger1" if kind == "nothing" else "p0000x"); assert r.status_code in (400, 409) and row(uid) == was
+    r = post(client, "/auth/otp/verify", mine, identifier=V, code=c, birthDate="1999-02-03", name="Me", handle="mine.own"); assert r.status_code == 200 and "token" in r.json(), r.text
+    h, name, born, done, _ = row(uid); assert (h, name, born, done) == ("@mine.own", "Me", "1999-02-03", True)
+def test_ones_own_sign_up_isnt_asked(client):
+    r = register(client, ME); x = enter(client, r["demoCode"]); assert x.status_code == 200 and "token" in x.json()
+
+# ---- D1: a sign-up somebody already used isn't finished for anybody else ----
+def _used_by(kind, uid):
+    with SessionLocal() as db:
+        if kind == "post": db.add(M.Post(author_id=uid, text="mine", kind="thought"))
+        elif kind == "follow": db.add(M.Edge(user_id=uid, kind="follow", target="usr_riya"))
+        elif kind == "friend": db.add(M.Friend(user_id="usr_riya", friend_id=uid))
+        elif kind == "upload": db.add(M.MediaFile(owner_id=uid, kind="image", mime="image/jpeg", name="x.jpg", size=1))
+        elif kind == "chat": db.add(M.Conv(members=["usr_riya", uid], created_by="usr_riya", state={}))
+        elif kind == "bio": db.get(M.User, uid).bio = "hello"
+        elif kind == "reaction": db.add(M.PostReaction(user_id=uid, post_id=db.query(M.Post.id).first()[0], key="like"))
+        elif kind == "friend request": db.add(M.FriendRequest(from_id=uid, to_id="usr_riya"))
+        db.commit()
+@pytest.mark.parametrize("kind", ["post", "follow", "friend", "upload", "chat", "bio", "reaction", "friend request"])
+def test_a_used_sign_up_isnt_finished_for_the_owner(client, kind):
+    uid = post(client, "/auth/signup", HIM, email=V, password=PW, name="S", handle="stranger1").json()["user"]["id"]
+    _used_by(kind, uid)
+    c = code(client); was = row(uid)
+    for body in ({}, {"birthDate": "1999-02-03", "name": "Me", "handle": "mine.own"}):
+        r = post(client, "/auth/otp/verify", ME, identifier=V, code=c, **body); assert details(r) and r.json()["detail"].get("newSignUp") is True and row(uid) == was, (kind, r.text)
+def test_its_own_id_is_still_asked_for_format_and_reserved(client):
+    uid = post(client, "/auth/signup", HIM, email=V, password=PW, name="S", handle="stranger1").json()["user"]["id"]; c = code(client)
+    with SessionLocal() as db: db.merge(M.KV(ns="reserved", key="stranger1", value={"on": True})); db.commit()
+    r = post(client, "/auth/otp/verify", ME, identifier=V, code=c, birthDate="1999-02-03", name="Me", handle="stranger1"); assert r.status_code == 409 and "reserved" in r.text and row(uid)[3] is False
+
+def test_register_verify_asks_too(client):      # vibeloop2: both without an id, by the sign-up's own door
+    from datetime import date
+    r = register(client, {}); uid = next(iter(users()))
+    with SessionLocal() as db: u = db.get(M.User, uid); u.profile = {**(u.profile or {}), "birthDate": f"{date.today().year - 16}-01-01"}; db.commit()
+    was = row(uid); x = verify(client, {}, emailCode=r["demoCode"]); assert details(x) and row(uid) == was
+    x = verify(client, {}, emailCode=r["demoCode"], birthDate="1999-02-03", name="Me", handle="mine.own"); assert x.status_code == 200, x.text
+    assert row(uid)[:4] == ("@mine.own", "Me", "1999-02-03", True)

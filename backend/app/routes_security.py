@@ -124,7 +124,9 @@ def start_session(db: Session, u: M.User, req: Request, how: str, proved: bool =
     return make_access(u, s.id, int(time.time()) if proved else None)
 
 def sign_in_or_challenge(db: Session, u: M.User, req: Request, how: str, extra: dict | None = None, proved: bool = False) -> dict:
-    """Shared by every sign-in path. With 2FA on, returns a short-lived ticket instead of a token."""
+    """Shared by every sign-in path. With 2FA on, returns a short-lived ticket instead of a token. An unfinished account without a date of birth and 18 gets neither, a password doesn't help (staff: see may_sign_in)."""
+    from .signup_proof import may_sign_in
+    may_sign_in(db, u)
     if mfa_on(db, u):
         exp = int(time.time()) + MFA_TICKET_SEC
         ticket = jwt.encode({"sub": u.id, "act": "mfa", "how": how, "tv": u.token_version or 0, "exp": exp}, APPROVAL_SECRET, "HS256")
@@ -165,6 +167,7 @@ def mfa_verify(b: MfaIn, req: Request, db: Session = Depends(get_db)):
         db.commit()
         raise HTTPException(400, f"Wrong code. {ONCE}")
     if how == "recovery": event(db, u, "recovery_code_used", "", client_ip(req))
+    SP.may_sign_in(db, u)      # also for a ticket from a password, which finishes nothing (or one given before this rule); refused, the code stays unused
     SP.confirmed(db, u, str(data.get("how")))
     tok = start_session(db, u, req, f"{data.get('how', 'code')} + {how}", proved=True); audit(db, u.handle, "auth.mfa_login")
     from .refresh_tokens import issue, sid_of

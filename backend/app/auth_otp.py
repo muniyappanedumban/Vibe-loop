@@ -147,6 +147,7 @@ class RegVerifyIn(BaseModel):
     ticket: str | None = Field(default=None, max_length=60)   # from register; for a client that sends no x-device-id
     email: str = Field(min_length=5, max_length=200)
     emailCode: str | None = Field(default=None, max_length=10); phoneCode: str | None = Field(default=None, max_length=10)
+    birthDate: str | None = Field(default=None, max_length=10); name: str | None = Field(default=None, max_length=60); handle: str | None = Field(default=None, max_length=21)   # SP.own_details
 
 @router.post("/auth/register/verify")
 def register_verify(b: RegVerifyIn, req: Request, db: Session = Depends(get_db)):
@@ -166,6 +167,8 @@ def register_verify(b: RegVerifyIn, req: Request, db: Session = Depends(get_db))
     u = u or mine[0]
     # Nothing says whose sign-up it is: then both codes in one request, or nothing. Else typing the code a stranger's sign-up had mailed would prove the address for the stranger's.
     if SP.begun_here(db, u, req, b.ticket) != "sure" and u.phone and not (er and pr): db.rollback(); raise HTTPException(400, "Enter both codes together")
+    if er: SP.own_details(db, u, req, b)      # the address proved for a sign-up not surely this phone's (no id, no ticket): its date, name and @ID are the prover's own
+    if er or pr: SP.of_age(db, u)
     if er: SP.use(er); SP.proved(db, u, ip); audit(db, u.handle, "auth.otp_verified.email", "reg_email")
     if pr: SP.use(pr); u.phone_verified = True; audit(db, u.handle, "auth.otp_verified.sms", "reg_phone")
     # Nobody is signed in without a code proved now: somebody else's sign-up with the same number takes it off an unfinished one (free_phone_from_pending), and what is left would be "done".

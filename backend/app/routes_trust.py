@@ -10,7 +10,7 @@
 Every behaviour has an admin switch in User App Settings (privacy.*, safety.*, spam.*).
 """
 import hashlib, logging, os, threading
-from datetime import date
+from datetime import date, datetime
 from .resilience import http as httpx  # EM-21-032 circuit breaker per provider host
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -310,7 +310,8 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
 def age_of(birth: str) -> int | None:
     try: y, m, d = (int(x) for x in birth.split("-")); b = date(y, m, d)
     except Exception: return None
-    t = date.today()
+    from .activity import IST
+    t = datetime.now(IST).date()      # the day in India, wherever the server stands
     if b > t or y < 1900: return None
     return t.year - b.year - ((t.month, t.day) < (b.month, b.day))
 
