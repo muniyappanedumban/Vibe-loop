@@ -7,7 +7,7 @@ seed-password fix.
 | What | Found |
 |---|---|
 | Live version | 88abe86, image a5c567a225a0 of 27 Nov. No storage.py, no worker.py, no boto3: changing settings alone can't turn S3 on |
-| Host | t3.small (1.9 GB, about 950 MB available), 20 GB disk free, metadata hop limit 2 |
+| Host | t3.small (1.9 GB, about 950 MB available), 20 GB disk free, metadata hop limit 2, Compose 2.40.3 |
 | Media | volume `vibeloop-prod_media`: 0 files; `media_files`: 0 rows; bucket `vibeloop-prod-media-…`: 0 objects |
 | Bucket | public access blocked, AES256, no versioning, no bucket policy, no CORS. Role: get, put, delete, list |
 | Database | revision d5a7c9e1f3b4, 1 user; 0 orders, payouts, refunds, subscriptions, ledger entries |
@@ -42,7 +42,7 @@ with 0 days, staff). The live version also erases suspended accounts and lets on
    A build overwrites `:latest`, so without these tags the old version is gone. No `docker image prune`.
 5. Prepare the held copy of the old file, inside the saved folder:
    ```
-   cd ~/rollback-88abe86/production && mkdir -p rollback     # put the three files of deploy/production/rollback here
+   cd ~/rollback-88abe86/production && mkdir -p rollback     # put the four files of deploy/production/rollback here
    docker run --rm --entrypoint cat vibeloop-prod-api:rollback-88abe86 /app/app/routes_trust.py > rollback/routes_trust.hold.py
    sha256sum rollback/routes_trust.hold.py      # ba530016dabd…
    patch rollback/routes_trust.hold.py rollback/hold-88abe86.patch
@@ -81,30 +81,44 @@ for S3 (kv `s3_delete`) wait in local mode: note them, they must be finished lat
 
 **B. The new version is the trouble:** old code, newer database. **Not tested, so don't rely on it** until it has been rehearsed on a disposable
 restored database, cut off from providers and without live credentials (owner's OK and cost first).
-1. In the new folder, `docker compose stop api worker`: **both**. Nobody can use the app now. Check that both have stopped.
-2. **Wait more than 5 minutes after both have stopped.** The old version doesn't look at what a code was made for: an unused code for a new phone
+1. In the new folder, `docker compose stop caddy api worker`: **all three**. Nobody can use the app now. Check that all three have stopped.
+2. **Wait more than 5 minutes after api and worker have stopped.** The old version doesn't look at what a code was made for: an unused code for a new phone
    number, step-up, registration or another device would open the account (worst: a mistyped new number). The longest life is
    5 minutes in 88abe86, 302eed5f and 65a3ef49 (`OTP_TTL_MS`; device codes 1 and 2). Read it again in the released commit. Then count, read only,
    the rows of `otp_requests` with a `code_hash`, no `used_at` and `expires_at` later than now: it must be **0**. Don't change rows.
 3. Count the accounts with a deletion date, read only, and write the number down.
-4. `rollback.sh` must be in `~/rollback-88abe86/production/rollback` (step 3.5). From there on it is the **only** way to use compose: it checks the held file,
-   the project name and the same three files each time. Print only these parts of the settings (the whole output has secrets):
+4. `rollback.sh` must be in `~/rollback-88abe86/production/rollback` (step 3.5). From there on it is the **only** way to use compose: it checks the held file
+   and always uses the same project and three files. The host's compose must know `!reset` (2.40.3 on 30 Nov; not tried there, `check.py` shows it). Print only these fields (the whole output has secrets):
    ```
    cd ~/rollback-88abe86/production
-   sh rollback/rollback.sh config --format json | python3 -c 'import json,sys; a=json.load(sys.stdin); s=a["services"]["api"]; print(a["name"], s["image"], s["command"], [(v["type"], v["source"], v["target"]) for v in s["volumes"]], a["volumes"]["media"]["name"])'
+   COMPOSE_PROFILES=later sh rollback/rollback.sh config --format json | python3 rollback/check.py
    ```
-   Expected: `vibeloop-prod`, the rollback image, the command with the hash check, the held file, and the volume `vibeloop-prod_media`.
-5. Start the API alone, then check it, then the rest:
+   `check.py` must end with `ALL OK`. Any other end, also an error, is a **stop**: nothing has been started.
+5. Remove the worker and make sure that it is gone. One line at a time; a failed line is a stop:
    ```
    sh rollback/rollback.sh rm -sf worker
+   docker ps -a --filter label=com.docker.compose.project=vibeloop-prod --filter label=com.docker.compose.service=worker -q      # must print nothing
+   ```
+6. Start the API alone. Caddy stays stopped, so nobody reaches it yet:
+   ```
    sh rollback/rollback.sh up -d --no-build --no-deps api
    sh rollback/rollback.sh exec api sha256sum app/routes_trust.py      # 759d0a7aa181…
+   sh rollback/rollback.sh ps api      # must say healthy
+   ```
+   **If one check fails (also if `exec` can't run because the container restarts): `sh rollback/rollback.sh stop api`, and Caddy stays stopped.** The API checks the
+   file's hash itself at every start, so its hourly job can't begin without it.
+7. Only when the hash is right and the API is healthy:
+   ```
    docker tag vibeloop-prod-caddy:rollback-88abe86 vibeloop-prod-caddy:latest
    docker tag vibeloop-prod-web:rollback-88abe86 vibeloop-prod-web:latest
    sh rollback/rollback.sh up -d --no-build --no-deps web caddy
    ```
-   The API checks the file's hash itself and doesn't start without it, so its hourly job can't either. **Never start the new worker beside it:** the old
-   version ignores `WORKER_MODE` and runs its jobs inside the API. Watch the memory; that load hasn't been measured here.
+   **Never start the new worker beside it:** the old version ignores `WORKER_MODE` and runs its jobs inside the API. A worker started through
+   rollback.sh refuses. Watch the memory; that load hasn't been measured here.
+
+**Media in B:** the old version has no S3 code and can't open files that aren't on the host. So B has A's condition: `MEDIA_KEEP_LOCAL` was always 1,
+or `python -m app.media_to_s3 --restore` was run with the new image **before** the switch. What is deleted during the rollback stays in the bucket,
+and the old version doesn't queue that; deletes queued before (`s3_delete`) wait too. The plan for going forward must put both right. Never empty the bucket.
 
 What the old version doesn't do (read in the code, not run):
 - Its own start command runs `alembic upgrade head`, doesn't know the newer revisions and stops. Don't run `alembic downgrade`: it would

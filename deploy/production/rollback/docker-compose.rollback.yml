@@ -6,6 +6,13 @@
 services:
   api:
     image: vibeloop-prod-api:rollback-88abe86
+    build: !reset null      # a build would overwrite the saved image
     command: ["sh", "-c", "echo '759d0a7aa181c49efee53c8c3c60435fc83cc85d90cd60094ea4aa3e36badb1c  app/routes_trust.py' | sha256sum -c - && exec gunicorn app.main:app -c gunicorn.conf.py"]
     volumes:
       - { type: bind, source: ./rollback/routes_trust.hold.py, target: /app/app/routes_trust.py, read_only: true, bind: { create_host_path: false } }
+  worker:                   # the old version has none: its jobs run in the API. Otherwise this name would be the NEW worker's image, without the hold
+    image: vibeloop-prod-api:rollback-88abe86
+    build: !reset null
+    command: ["sh", "-c", "echo 'refused: no worker in the rolled-back version' >&2; exit 1"]
+    restart: "no"
+    environment: { ERASURE_HOLD: "1" }
