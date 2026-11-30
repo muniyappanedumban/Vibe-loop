@@ -215,9 +215,9 @@ def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
     db.add(u); db.flush(); audit(db, u.handle, "auth.signup")
     from .routes_security import start_session
     tok = start_session(db, u, req, "sign-up", proved=True)
-    from .refresh_tokens import issue, sid_of
+    from .refresh_tokens import end_code, issue, sid_of
     rt = issue(db, u, sid_of(tok), auth_of(tok)); db.commit()
-    return {"token": tok, "refreshToken": rt, "user": user_admin_json(u)}
+    return {"token": tok, "refreshToken": rt, "endCode": end_code(db, sid_of(tok)), "user": user_admin_json(u)}
 @app.post("/auth/login")
 def login(b: SignIn, req: Request, db: Session = Depends(get_db)):
     ident = b.email.strip().lower()[:200]
