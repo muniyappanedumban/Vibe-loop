@@ -17,6 +17,14 @@ export const SWITCH_NOT_WIRED: string[] = [];  // Explore tab: navItems in lib/c
 export const NEVER_SWITCHED = ['SignIn', 'Onboarding', 'Account', 'Security', 'Privacy', 'MutedAndBlocked', 'Payments', 'Payouts', 'PayoutDetails', 'SupportTickets', 'MeSections', 'FollowList', 'PrivacyDashboard', 'Copyright', 'CopyrightReport', 'Wellbeing', 'Payments', 'PaymentResult'];
 /** Off unless the admin turns them on (owner: location is admin-only), also with an old or missing config. */
 export const DEFAULT_OFF = ['nearby'];
-export const sectionOn = (route: string, features: Record<string, boolean> | undefined) => { const f = SECTION_SWITCH[route]; if (!f) return true; return DEFAULT_OFF.includes(f) ? features?.[f] === true : features?.[f] !== false; };
+/** First release (owner 30 Nov): 18+, NO ads, NO payments. Ads and money screens are opt-in: unreachable unless the
+ *  server explicitly sends every listed feature as true (same rule as useMoney). Own payment history (Payments) and
+ *  money owed (Payouts, PayoutDetails) stay reachable by law, read-only on the server side. */
+export const OPT_IN_ROUTES: Record<string, string[]> = {
+  Business: ['money', 'ads'], BusinessCampaignNew: ['money', 'ads'], BusinessCampaign: ['money', 'ads'], BusinessBilling: ['money', 'ads'], BusinessLeads: ['money', 'ads'],
+  BoostCreate: ['money', 'ads'], Boosts: ['money', 'ads'], BoostDetail: ['money', 'ads'],
+  Earnings: ['money'], Stash: ['money'], BackstagePass: ['money'], Props: ['money'], CashFlow: ['money'],
+};
+export const sectionOn = (route: string, features: Record<string, boolean> | undefined) => { const need = OPT_IN_ROUTES[route]; if (need && !need.every(k => features?.[k] === true)) return false; const f = SECTION_SWITCH[route]; if (!f) return true; return DEFAULT_OFF.includes(f) ? features?.[f] === true : features?.[f] !== false; };
 /** Tab filter: a nav item shows when enabled; Explore (Drift) is the discover section and follows features.discover. */
 export const navShown = (n: { key: string; enabled: boolean }, features: Record<string, boolean> | undefined) => n.enabled && !(n.key === 'Explore' && features?.discover === false);

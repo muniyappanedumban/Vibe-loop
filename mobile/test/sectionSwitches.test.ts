@@ -26,3 +26,15 @@ test('discover off hides the Explore tab only', () => {
 test('Nearby and Orbit stay hidden unless the admin turns nearby on', () => {
   for (const r of ['Nearby', 'Orbit']) { assert.equal(sectionOn(r, {}), false); assert.equal(sectionOn(r, undefined), false); assert.equal(sectionOn(r, { nearby: true }), true); }
 });
+test('first release: no ads and no payments means Ads Manager, boosts and money screens are unreachable', () => {
+  for (const r of ['Business', 'BusinessCampaignNew', 'BusinessCampaign', 'BusinessBilling', 'BusinessLeads', 'BoostCreate', 'Boosts', 'BoostDetail', 'Earnings', 'Stash', 'CashFlow']) {
+    assert.equal(sectionOn(r, {}), false, r + ' with no config');
+    assert.equal(sectionOn(r, { money: false, ads: false }), false, r);
+  }
+  assert.equal(sectionOn('Business', { money: true }), false, 'ads still off');
+  assert.equal(sectionOn('Business', { money: true, ads: true }), true);
+  for (const r of ['Payments', 'Payouts', 'PayoutDetails']) assert.equal(sectionOn(r, {}), true, r + ' stays reachable');
+  const x = readFileSync('src/screens/Extras.tsx', 'utf8');
+  assert.match(x, /keep\('Business'\) && sectionOn\('Business', feats\)/); assert.match(x, /keep\('Boosts'\) && sectionOn\('Boosts', feats\)/);
+  assert.match(readFileSync('src/components/Gate.tsx', 'utf8'), /sectionOn\(key/);
+});

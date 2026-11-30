@@ -1,3 +1,4 @@
+import { sectionOn } from '../lib/sectionSwitches';
 import { CollapsibleSection, SectionsToolbar } from '../components/Collapsible';
 import { useConfig } from '../lib/config';
 import { openLink } from '../lib/guard';
@@ -165,6 +166,7 @@ function AccessibilityCard() {
   );
 }
 export function SettingsHub({ navigation }: any) {
+  const feats = useConfig(c => c.cfg.features);
   const menuCfg = useConfig(c => (c.cfg as any).menus?.settings) as any[] | undefined; const strings = useConfig(c => (c.cfg as any).languages?.strings) as Record<string, string> | undefined;
   const cfgRoutes = new Set((menuCfg ?? []).filter((x: any) => x.route).map((x: any) => x.route)); const keep = (r: string) => !menuCfg?.length || !cfgRoutes.has(r);
   return (
@@ -209,8 +211,8 @@ export function SettingsHub({ navigation }: any) {
       </CollapsibleSection>
       <CollapsibleSection screen="SettingsHub" id="creator-more" index={5} title="Creator & more">
       <Card>
-        {keep('Boosts') ? <Row icon="bolt" tint={C.violet} title="My Boosts" sub="Boosted Drops & Blinks · paid vs organic reach" onPress={() => navigation.navigate('Boosts')} /> : null}
-        {keep('Business') ? <Row icon="chart" tint={C.violet} title="Ads Manager" sub="Promote your business on Glow" onPress={() => navigation.navigate('Business')} /> : null}
+        {keep('Boosts') && sectionOn('Boosts', feats) ? <Row icon="bolt" tint={C.violet} title="My Boosts" sub="Boosted Drops & Blinks · paid vs organic reach" onPress={() => navigation.navigate('Boosts')} /> : null}
+        {keep('Business') && sectionOn('Business', feats) ? <Row icon="chart" tint={C.violet} title="Ads Manager" sub="Promote your business on Glow" onPress={() => navigation.navigate('Business')} /> : null}
         {keep('AccountMode') ? <Row icon="user" tint={C.violet} title="Account mode" sub="General, Professional or Organisation" onPress={() => navigation.navigate('AccountMode')} /> : null}
         {keep('FeedPrefs') ? <Row icon="spark" tint={C.violet} title="Stream preferences" sub="Interests, dial, hidden posts, search history" onPress={() => navigation.navigate('FeedPrefs')} /> : null}
         {keep('AdPreferences') ? <Row icon="shop" tint={C.violet} title="Ad preferences" sub="Personalised ads, hide & report" onPress={() => navigation.navigate('AdPreferences')} /> : null}
