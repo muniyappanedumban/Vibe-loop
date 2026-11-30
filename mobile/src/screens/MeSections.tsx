@@ -8,6 +8,7 @@ import { Screen, Header, Card, Row, Segmented } from '../components/UI';
 import type { IconName } from '../components/Icon';
 import { C, S, T } from '../theme/tokens';
 import { useConfig } from '../lib/config';
+import { sectionOn } from '../lib/sectionSwitches';
 import { lexName } from '../lib/lexicon';
 import { switchModule } from '../components/ModuleSwitch';
 import { SaveStack } from './Micro';
@@ -55,7 +56,7 @@ export function useMeSections(module: 'social' | 'chat', navigation: any): MeSec
   let names: string[] = []; try { names = navigation.getParent?.()?.getState?.()?.routeNames ?? navigation.getState?.()?.routeNames ?? []; } catch {}
   const list: MeSectionDef[] = (Array.isArray(cfg.menus?.meSections) && cfg.menus.meSections.length ? cfg.menus.meSections : DEFAULT_SECTIONS);
   const need = (n?: string) => !n || (n === 'money' || n === 'trendcheck' ? feats[n] === true : feats[n] !== false);  // money + trendcheck are opt-in
-  const rowOk = (r: MeRow) => screens[r.route] !== false && need(r.needs) && (!names.length || names.includes(r.route));
+  const rowOk = (r: MeRow) => screens[r.route] !== false && sectionOn(r.route, feats) && need(r.needs) && (!names.length || names.includes(r.route));
   return list.filter(s => s.module === module && s.enabled !== false).sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
     .map(s => ({ ...s, label: strings[`me.section.${s.key}`] ?? s.label, rows: s.rows.filter(rowOk) })).filter(s => s.rows.length);
 }
