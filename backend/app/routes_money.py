@@ -69,10 +69,14 @@ def order_json(o: M.Order, staff: bool = False) -> dict:
             "sandbox": (o.provider_ref or "").startswith("sbx_")}
 
 def checkout_provider(db: Session) -> str:
-    """ONE LIST 684, one checkout: the server picks the gateway from the admin's configured ones (razorpay first), never the person."""
-    for p in ("razorpay", "cashfree"):
-        if get_config(db, p): return p
-    return "razorpay"   # none configured: the sandbox (staging) or the 409 below answers
+    """ONE LIST 684, one checkout: the server picks the gateway, never the person. The admin's Connect routes for payments
+    (primary, then fallback) are tried in order; a gateway counts only when its keys are stored AND its switch is on."""
+    from . import connect
+    r = connect.routes(db).get("payments") or {}
+    order = [p for p in (r.get("primary"), r.get("fallback"), "razorpay", "cashfree") if p in ("razorpay", "cashfree")]
+    for p in dict.fromkeys(order):
+        if get_config(db, p) and connect.policy(db, p)["enabled"]: return p
+    return "razorpay"   # none usable: the sandbox (staging) or the 409 below answers
 
 
 def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: str | None, amount: int, currency: str, provider: str | None, description: str, note: str = "") -> dict:

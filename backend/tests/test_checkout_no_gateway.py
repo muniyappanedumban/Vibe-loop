@@ -48,3 +48,22 @@ def test_a_failed_payment_page_never_shows_the_gateways_words(client, admin, riy
     money(client, admin)
     r = client.post("/money/tips", json={"to": "u4", "amount": 5000}, headers=riya)
     assert r.status_code == 502 and _clean(r.json()) and "razorpay" not in r.text.lower() and "Nothing was charged" in r.json()["detail"]
+
+
+def test_a_gateway_switched_off_is_never_picked_even_with_keys(client, admin):
+    """vibeloop3's LOW: both gateways' keys are stored; razorpay is switched off in Connect → cashfree is used."""
+    from app import routes_money as RM
+    from app.db import SessionLocal
+    import pytest
+    mp = pytest.MonkeyPatch()
+    try:
+        mp.setattr(RM, "get_config", lambda db, p: {"mode": "test"} if p in ("razorpay", "cashfree") else None)
+        with SessionLocal() as db: assert RM.checkout_provider(db) == "razorpay"
+        r = client.put("/admin/connect/plugs/razorpay", json={"enabled": False, "reason": "keys kept, gateway off"}, headers=admin)
+        assert r.status_code == 200, r.text
+        with SessionLocal() as db: assert RM.checkout_provider(db) == "cashfree"
+        client.put("/admin/connect/plugs/razorpay", json={"enabled": True, "reason": "back on"}, headers=admin)
+        r = client.put("/admin/connect/routes", json={"routes": {"payments": {"primary": "cashfree", "fallback": "razorpay"}}, "reason": "admin prefers cashfree"}, headers=admin)
+        assert r.status_code == 200, r.text
+        with SessionLocal() as db: assert RM.checkout_provider(db) == "cashfree"      # the admin's order wins
+    finally: mp.undo()
