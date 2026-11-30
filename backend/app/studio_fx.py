@@ -200,7 +200,7 @@ def create(b: dict = Body(...), u: M.User = Depends(current_user), db: Session =
 def status(jid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     r = db.get(M.KV, (NS, jid))
     if not r or (r.value or {}).get("owner") != u.id: raise HTTPException(404, "Job not found")
-    v = r.value; return {"id": jid, "status": v["status"], **({"mediaUrl": v["mediaUrl"]} if v.get("mediaUrl") else {}), **({"error": v["error"]} if v.get("error") else {})}
+    v = r.value; return {"id": jid, "status": v["status"], **({"mediaUrl": v["mediaUrl"], "view": __import__("app.media_links", fromlist=["view"]).view(db, v["mediaUrl"], v.get("owner"))} if v.get("mediaUrl") else {}), **({"error": v["error"]} if v.get("error") else {})}
 
 
 def _set(jid, **kv):

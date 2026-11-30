@@ -50,6 +50,7 @@ def add_brand(b: BizBrandIn, u: M.User = Depends(current_user), db: Session = De
     n = db.scalar(select(func.count()).select_from(Brand).where(Brand.advertiser_id == a.id, Brand.status == "active")) or 0
     if n >= MAX_BRANDS: raise HTTPException(409, f"At most {MAX_BRANDS} active brands per business")
     if db.scalar(select(Brand.id).where(Brand.advertiser_id == a.id, func.lower(Brand.name) == b.name.strip().lower(), Brand.status == "active")): raise HTTPException(409, "You already have a brand with that name")
+    from .media_publish import goes_live; goes_live(db, b.logoUrl, u.id, "The logo")
     x = Brand(name=b.name.strip(), slug=_slug(db, b.name), ownership="external", advertiser_id=a.id, website=b.website, logo_url=b.logoUrl, links={}, verified=False, by=u.handle)
     db.add(x); audit(db, u.handle, "business.brand.create", f"{a.id} {x.name}"); db.commit(); return bj(x)
 
@@ -57,6 +58,7 @@ def add_brand(b: BizBrandIn, u: M.User = Depends(current_user), db: Session = De
 def edit_brand(bid: str, b: BizBrandIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     a = _adv(db, u); x = _mine(db, a.id, bid)
     renamed = x.name != b.name.strip()
+    from .media_publish import goes_live; goes_live(db, b.logoUrl, u.id, "The logo")
     x.name, x.website, x.logo_url, x.updated_at = b.name.strip(), b.website, b.logoUrl, M.now_ms()
     if renamed: x.verified = False   # a new name needs staff verification again
     audit(db, u.handle, "business.brand.edit", f"{bid}"); db.commit(); return bj(x)

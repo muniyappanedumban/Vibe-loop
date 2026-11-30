@@ -368,7 +368,7 @@ def test_media_upload_and_post_fields(client, riya):
     bad = client.post("/media", headers=riya, files={"file": ("x.png", b"<html>not an image</html>", "image/png")})
     assert bad.status_code == 415                                    # type from magic bytes, not the filename
     up = client.post("/media", headers=riya, files={"file": ("a.png", PNG, "image/png")}); assert up.status_code == 200
-    url = up.json()["url"]; assert client.get(url).status_code == 200
+    url = up.json()["url"]; assert client.get(url).status_code == 404 and client.get(url, headers=riya).status_code == 200      # not published yet: only its owner
     p = client.post("/posts", headers=riya, json={"kind": "photo", "text": "Lens test #chai @aanya.eats", "mediaUrl": url, "lens": "festival", "lat": 11.0, "lng": 76.9,
                                                   "place": "Coimbatore", "tags": ["chai", "@aanya.eats"], "collab": "@aanya.eats", "sound": "Chai Lofi", "audience": "circle"})
     assert p.status_code == 200, p.text; j = p.json(); assert j["lens"] == "festival" and j["mediaUrl"] == url and j["collab"] == "@aanya.eats"
