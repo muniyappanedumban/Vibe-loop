@@ -42,11 +42,17 @@ def viewable_post(db: Session, pid: str, me: M.User) -> M.Post:
     return p
 
 @router.get("/feed")
-def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interests"] = "foryou", cursor: int = Query(0, ge=0),
+def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interests", "topics"] = "foryou", cursor: int = Query(0, ge=0),
          tag: str | None = Query(None, max_length=30), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .user_app import setting, LEGACY_TABS
     tabs = {LEGACY_TABS.get(t, t).lower() for t in (setting(db, "defaults.glow.feedTabs", u) or [])}
-    if tabs and mode not in tabs: raise HTTPException(403, "This feed is turned off")
+    # "topics" is its own section (features.topicFollow), not one of the admin's stream tabs
+    if tabs and mode != "topics" and mode not in tabs: raise HTTPException(403, "This feed is turned off")
+    topics: set[str] = set()
+    if mode == "topics":
+        from .routes_topics import _on, my_topics
+        _on(db, u); topics = set(my_topics(db, u))
+        if not topics: return {"mode": mode, "items": [], "nextCursor": None}
     blocked = blocked_ids(db, u)
     circles = my_circles(db, u)
     from .routes_v6 import hidden_private
@@ -61,6 +67,8 @@ def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interes
     if mode in ("mood", "interests"):
         if not tag: raise HTTPException(400, "Pick a mood or interest")
         q = q.where(func.lower(M.Post.mood if mode == "mood" else M.Post.interest) == tag.lower()).order_by(M.Post.at.desc(), M.Post.id)
+    elif mode == "topics":
+        q = q.where(M.Post.at > M.now_ms() - 30 * 86_400_000).order_by(M.Post.at.desc(), M.Post.id)
     elif mode == "trending":
         q = q.where(M.Post.at > M.now_ms() - 7 * 86_400_000).order_by((M.Post.shares * 20 + M.Post.views).desc(), M.Post.at.desc(), M.Post.id)
     elif mode == "foryou":
@@ -82,6 +90,9 @@ def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interes
         for p in rows:
             if len(out) == PAGE: more = True; break
             off += 1
+            if mode == "topics":
+                from .routes_topics import post_has_topic
+                if not post_has_topic(p, topics): continue
             if can_see(db, p, u, circles, hid): out.append(p)
         if more or len(rows) < PAGE * 2: break
     if not more and len(out) == PAGE: more = db.scalars(q.offset(off).limit(1)).first() is not None
