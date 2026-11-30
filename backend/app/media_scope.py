@@ -75,6 +75,15 @@ def _used_elsewhere(db: Session, mid: str) -> bool:
     like = f"/media/{mid}.%"
     from sqlalchemy import String, cast
     if db.scalar(select(M.User.id).where(cast(M.User.profile, String).like(f'%"profile_video": "/media/{mid}.%')).limit(1)) is not None: return True      # profile video (JSON)
+    if db.scalar(select(M.Capsule.id).where(M.Capsule.media_url.like(like)).limit(1)) is not None: return True      # capsules
+    jl = f"%/media/{mid}.%"
+    if db.scalar(select(M.KV.key).where(M.KV.ns.in_(("config", "appcfg")), cast(M.KV.value, String).like(jl)).limit(1)) is not None: return True      # staff settings, onboarding art
+    for mod, cls, col, pat in (("routes_blueprint", "Layout", "spec", jl), ("routes_ad_creatives", "AdCreative", "media", f'%"mediaId": "{mid}"%')):      # layouts; ad creatives (by id)
+        try:
+            import importlib
+            T = getattr(importlib.import_module(f"app.{mod}"), cls)
+            if db.scalar(select(T.id).where(cast(getattr(T, col), String).like(pat)).limit(1)) is not None: return True
+        except Exception: db.rollback()
     for T, cols in _places():
         if db.scalar(select(getattr(T, cols[0]).label("x")).where(or_(*(getattr(T, c).like(like) for c in cols if hasattr(T, c)))).limit(1)) is not None: return True
     return False
