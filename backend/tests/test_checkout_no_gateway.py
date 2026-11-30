@@ -102,3 +102,16 @@ def test_nothing_usable_means_no_order_and_no_gateway_call(client, admin, riya, 
         assert r.status_code == 503 and "paused" in r.json()["detail"] and "razorpay" not in r.text.lower(), r.text
     with SessionLocal() as db: assert db.query(M.Order).count() == n
     assert called == []
+
+
+def test_emergency_off_also_stops_the_sandbox(client, admin, riya, sandbox):
+    """vibeloop2: on staging the sandbox must show what the emergency switch does in production."""
+    from app.db import SessionLocal
+    from app import models as M
+    money(client, admin)
+    assert client.post("/money/tips", json={"to": "u4", "amount": 5000}, headers=riya).status_code == 200
+    client.post("/admin/connect/emergency", json={"on": True, "reason": "staging drill"}, headers=admin)
+    with SessionLocal() as db: n = db.query(M.Order).count()
+    r = client.post("/money/tips", json={"to": "u4", "amount": 5000}, headers=riya)
+    assert r.status_code == 503 and "paused" in r.json()["detail"]
+    with SessionLocal() as db: assert db.query(M.Order).count() == n

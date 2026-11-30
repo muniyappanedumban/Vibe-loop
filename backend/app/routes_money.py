@@ -90,6 +90,9 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     from .first_release import payments_closed; payments_closed()   # every order comes through here: before anything is written or a payment page is asked for
     # Old apps still send a provider: it is used only if the admin has it switched on; otherwise the server picks (vibeloop2 M1)
     provider = provider if usable(db, provider) else checkout_provider(db)
+    from . import connect
+    if connect.global_state(db).get("emergencyOff"):   # also in staging's sandbox, so a check of the switch shows what production would do
+        raise HTTPException(503, "Payments are paused right now. Nothing was charged. Please try again later.")
     cfg = get_config(db, provider) if usable(db, provider) else None   # a gateway switched off or under emergency off is never called
     from . import sandbox, pay_methods
     methods = pay_methods.check_order(db, amount)  # ADMIN-4
