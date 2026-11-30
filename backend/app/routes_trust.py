@@ -75,7 +75,8 @@ def request_delete(b: DeleteIn, req: Request, u: M.User = Depends(current_user_a
     db.add(M.PrivacyRequest(user_id=u.id, kind="deletion", status="scheduled"))
     if grace: sec_event(db, u, "deletion_scheduled", f"in {grace} days", req)
     audit(db, u.handle, "privacy.self_delete", f"grace={grace}d")
-    if grace == 0:
+    from .erasure_hold import held
+    if grace == 0 and not held():   # held: scheduled for now, and erased when the hold ends
         from .session_end import drop_tokens; drop_tokens(db, u.id, tell=True, words="deleted")
         purge_user(db, u, "self"); db.commit(); return {"deleted": True}
     # sign out every device: coming back and signing in is how you cancel
@@ -182,6 +183,8 @@ def erase_again(db: Session, uid: str) -> list[str]:
 
 def purge_user(db: Session, u: M.User, by: str):
     """Erase personal data now. Idempotent. Content that others may reference is hidden + detached rather than deleted."""
+    from .erasure_hold import held
+    if held(): raise HTTPException(503, "Erasing accounts is paused. Nothing was erased.")   # the last stop, for every caller; before anything is touched
     uid = u.id
     from . import erase_extra
     db.flush()   # what the caller has set on u (the deletion dates) must not be lost by reading it again
@@ -214,6 +217,8 @@ def _media_dir() -> str:
 
 def purge_due(db: Session) -> int:
     """Accounts whose date has passed, then steps that failed earlier. One account's trouble never stops the others: each is its own transaction."""
+    from .erasure_hold import held
+    if held(): log.warning("erasing accounts is on hold (ERASURE_HOLD)"); return 0   # later steps of earlier erasures wait too
     from . import erase_extra
     now = M.now_ms(); n = 0
     due = [u.id for u in db.scalars(select(M.User).where(M.User.settings.isnot(None))) if (at := (u.settings or {}).get("deleteAt")) and not (u.settings or {}).get("deletedAt") and at <= now]

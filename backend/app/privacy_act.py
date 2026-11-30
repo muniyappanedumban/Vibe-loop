@@ -139,6 +139,8 @@ def act(db: Session, rid: str, action: str, a: M.User, reason: str = ""):
     if r.kind == "deletion":
         if not u: _refuse(db, a, rid, action, "This account doesn't exist.")
         if why := _why_not(db, r, u): _refuse(db, a, rid, action, why)
+        from .erasure_hold import held
+        if held(): _refuse(db, a, rid, action, "Erasing accounts is paused on this server.")   # before the second person is asked
         k = db.get(M.KV, (NS, rid), with_for_update=True, populate_existing=True)
         b = _second(db, r, u, a, "fulfil", NS, k)
         if not isinstance(b, M.User): return b
