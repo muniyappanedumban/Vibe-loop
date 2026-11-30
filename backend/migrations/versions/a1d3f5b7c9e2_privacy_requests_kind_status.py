@@ -4,13 +4,13 @@
 Index only; no data changes. Downgrade drops it.
 
 Revision ID: a1d3f5b7c9e2
-Revises: d4f6a8c0e2b5
+Revises: e9f1b3d5a7c8
 """
 from typing import Sequence, Union
 from alembic import op
 
 revision: str = 'a1d3f5b7c9e2'
-down_revision: Union[str, Sequence[str], None] = 'd4f6a8c0e2b5'
+down_revision: Union[str, Sequence[str], None] = 'e9f1b3d5a7c8'
 branch_labels = None
 depends_on = None
 
