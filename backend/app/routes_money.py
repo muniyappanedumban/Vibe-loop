@@ -61,9 +61,10 @@ def plan_json(db, p: M.Plan, country: str) -> dict:
     return {"id": p.id, "name": p.name, "perks": p.perks or [], "period": p.period, "price": price_for(db, p.prices or {}, country), "demo": p.demo, **meta(db, p.id),
             "autoRenew": False, "features": plan_features(db, p.id)}
 
-def order_json(o: M.Order) -> dict:
+def order_json(o: M.Order, staff: bool = False) -> dict:
+    """ONE LIST 684: a person's own view never names the payment gateway (one checkout); staff views do."""
     from .first_release import open_link
-    return {"id": o.id, "kind": o.kind, "refId": o.ref_id, "creatorId": o.creator_id, "amount": o.amount, "currency": o.currency, "provider": o.provider,
+    return {"id": o.id, "kind": o.kind, "refId": o.ref_id, "creatorId": o.creator_id, "amount": o.amount, "currency": o.currency, **({"provider": o.provider} if staff else {}),
             "status": o.status, "fee": o.fee, "payUrl": open_link(o.pay_url), "testMode": o.test_mode, "at": o.at, "paidAt": o.paid_at, "note": o.note,
             "sandbox": (o.provider_ref or "").startswith("sbx_")}
 
@@ -80,7 +81,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     if not cfg:  # staging/dev sandbox: built-in checkout page, always test mode
         link = sandbox.link(o.id); o.provider_ref, o.pay_url, o.test_mode = link["ref"], link["url"], True
         audit(db, u.handle, "order.create", f"{o.id} {kind} {amount} {currency} via sandbox"); db.commit()
-        return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "provider": "sandbox", "testMode": True,
+        return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "sandbox": True, "testMode": True,
                 "message": "Opens the sandbox checkout (staging — no real money)."}
     try:
         if provider == "razorpay": link = razorpay.create_link(cfg, order_id=o.id, amount=amount, currency=currency, description=description, email=u.email, name=u.name, methods=methods)
@@ -89,7 +90,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
         db.rollback(); raise HTTPException(502, str(e))
     o.provider_ref, o.pay_url = link["ref"], link["url"]
     audit(db, u.handle, f"order.create", f"{o.id} {kind} {amount} {currency} via {provider}"); db.commit()
-    return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "provider": provider, "testMode": o.test_mode,
+    return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "sandbox": False, "testMode": o.test_mode,
             "message": "Opens the payment page. Your order is confirmed only after the payment provider confirms it." + (" (test mode — no real money)" if o.test_mode else "")}
 
 def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | None:
@@ -354,9 +355,9 @@ def recheck(oid: str, a: M.User = Depends(perm("finance")), db: Session = Depend
     """Ask the provider again for an order a webhook could not confirm; marks it paid only if the provider says so."""
     o = db.get(M.Order, oid)
     if not o: raise HTTPException(404, "Order not found")
-    if o.status == "paid": return order_json(o)
+    if o.status == "paid": return order_json(o, staff=True)
     ok = provider_confirms(db, o)
     if ok is None: raise HTTPException(503, "Payment provider unreachable — try again")
     if not ok: raise HTTPException(409, "The provider does not show this order as fully paid")
     mark_paid(db, o.id, o.provider); audit(db, a.handle, "order.recheck_paid", o.id); db.commit()
-    return order_json(db.get(M.Order, oid))
+    return order_json(db.get(M.Order, oid), staff=True)
