@@ -48,8 +48,14 @@ def upsert(db: Session, u: M.User, type_: str, target: str, rating: int, text: s
     for k, v in kw.items(): setattr(r, k, v)
     db.flush(); return r, new
 
-def summary(db: Session, type_: str, target: str) -> dict:
-    w = (M.Review.type == type_, M.Review.target_id == target, M.Review.status == "visible")
+def summary(db: Session, type_: str, target: str, viewer: M.User | None = None) -> dict:
+    """ONE LIST 1788: a review by someone blocked either way, suspended or deleted is neither listed nor counted in the average."""
+    w = [M.Review.type == type_, M.Review.target_id == target, M.Review.status == "visible"]
+    gone = select(M.User.id).where(M.User.suspended == True)  # noqa: E712
+    w.append(M.Review.author_id.not_in(gone))
+    if viewer is not None:
+        from .routes_feed import blocked_ids
+        if hide := blocked_ids(db, viewer): w.append(M.Review.author_id.not_in(hide))
     avg, n = db.execute(select(func.avg(M.Review.rating), func.count()).where(*w)).one()  # aggregate in SQL; items capped at 100
     rows = db.scalars(select(M.Review).where(*w).order_by(M.Review.at.desc()).limit(100)).all()
     if rows: db.scalars(select(M.User).where(M.User.id.in_({r.author_id for r in rows}))).all()
@@ -74,7 +80,7 @@ def vouch(b: VouchIn, u: M.User = Depends(current_user), db: Session = Depends(g
 def user_vouches(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "vouch")
     if not db.get(M.User, uid): raise HTTPException(404, "User not found")
-    return summary(db, "vouch", uid)
+    return summary(db, "vouch", uid, u)
 
 # ---------- Real Talk ----------
 class ProductReviewIn(BaseModel): rating: int = Field(ge=1, le=5); text: str = Field(default="", max_length=1000)
@@ -95,7 +101,7 @@ def product_review(pid: str, b: ProductReviewIn, u: M.User = Depends(current_use
 def product_reviews(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "product")
     if not db.get(M.Product, pid): raise HTTPException(404, "Product not found")
-    return summary(db, "product", pid)
+    return summary(db, "product", pid, u)
 
 # ---------- admin ----------
 @router.get("/admin/reviews")

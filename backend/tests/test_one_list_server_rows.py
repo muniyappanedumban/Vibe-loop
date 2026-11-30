@@ -148,3 +148,18 @@ def test_row1453_a_new_lead_notice_names_the_form_never_the_person(client, admin
     with SessionLocal() as db: notes = [f"{n.title} {n.body} {n.params}" for n in db.query(M.Notice).filter_by(user_id="usr_riya", kind="business").all()]
     blob = " ".join(notes) + " ".join(" ".join(x) for x in sent)
     assert notes and "Asha" not in blob and "9876543210" not in blob
+
+
+def test_row1788_reviews_from_blocked_or_suspended_people_are_not_shown_or_counted(client, riya):
+    from app import models as M
+    from app.db import SessionLocal
+    base = client.get("/users/u1/vouches", headers=riya).json(); assert base["count"] == 2
+    authors = [i["author"]["id"] if isinstance(i.get("author"), dict) else i.get("authorId") for i in base["items"]]
+    with SessionLocal() as db:
+        rows = db.query(M.Review).filter_by(type="vouch", target_id="u1", status="visible").all(); a, b = rows[0].author_id, rows[1].author_id
+        db.add(M.Edge(user_id="usr_riya", kind="block", target=a)); db.commit()
+    r = client.get("/users/u1/vouches", headers=riya).json()
+    assert r["count"] == 1 and a not in str(r["items"])
+    with SessionLocal() as db: db.get(M.User, b).suspended = True; db.commit()
+    r = client.get("/users/u1/vouches", headers=riya).json()
+    assert r["count"] == 0 and r["avg"] is None
