@@ -1,4 +1,5 @@
 """ONE LIST rows 361–720 whose server behaviour had no named test (vibeloop2's triage, 1 Dec). Each case names its row."""
+from tests.test_sandbox import sandbox  # noqa: F401  (fixture)
 from tests.test_v5 import set_features
 
 
@@ -116,3 +117,12 @@ def test_row1481_every_state_and_ut_has_its_gst_code():
     assert len(STATES) == 36 and len(codes) == 36 and set(gst.STATE_BY_NAME.values()) == codes
     for short, name, code in (("TN", "TAMIL NADU", "33"), ("KA", "KARNATAKA", "29"), ("LA", "LADAKH", "38"), ("DH", None, "26"), ("TS", None, "36"), ("OD", "ODISHA", "21")):
         assert gst.STATE_BY_NAME[short] == code and (name is None or gst.STATE_BY_NAME[name] == code)
+
+
+def test_row1465_orders_are_in_inr(client, admin, riya, sandbox):   # noqa: F811
+    from tests.test_sandbox import money
+    money(client, admin)
+    oid = client.post("/money/tips", json={"to": "u4", "amount": 10000}, headers=riya).json()["orderId"]
+    mine = [o for o in client.get("/money/me", headers=riya).json()["orders"] if o["id"] == oid]
+    assert mine and mine[0]["currency"] == "INR" and client.get("/money/me", headers=riya).json()["currency"] == "INR"
+    # row 1493 (fee shown BEFORE payment) is NOT met: order.fee is 0 until paid (routes_money.py:100). Money lane, vibeloop5
