@@ -34,6 +34,33 @@ class Conn:
 # first gets what it missed, in order, then live frames; if the gap is older than the buffer it gets {"type": "resync"}
 # and the app reloads. Moment-only frames (typing, presence, calls, watch parties) get no seq and are never replayed.
 REPLAY_MAX, REPLAY_MS = 500, 10 * 60_000
+_STAMP_LUA = """local n = redis.call('INCR', KEYS[1])
+local f = cjson.decode(ARGV[1]); f['seq'] = n
+redis.call('RPUSH', KEYS[2], cjson.encode(f)); redis.call('LTRIM', KEYS[2], -tonumber(ARGV[2]), -1)
+redis.call('EXPIRE', KEYS[2], tonumber(ARGV[3])); redis.call('EXPIRE', KEYS[1], 2592000)
+return n"""
+_pub_lock = threading.Lock()   # within one process, numbers are handed out and published in the same order
+
+def epoch() -> str:
+    """Which numbering a seq belongs to (vibeloop3 R2). Without Redis each process counts on its own, so the process id is
+    the epoch: a reconnect that lands on another process (or after a restart) gets a resync, never another counter's frames.
+    With Redis the numbers are shared; the epoch is stored once there and changes only if Redis loses it."""
+    if REDIS_URL:
+        try:
+            r = hub._redis(); r.set("vl:rt:epoch", uuid.uuid4().hex[:8], nx=True); return (r.get("vl:rt:epoch") or b"").decode() or NODE
+        except Exception: return "x" + NODE   # Redis down: replay would be unreliable, so this never matches a stored epoch
+    return NODE
+
+def parse_since(raw: str, ep: str) -> int | None:
+    """`<epoch>:<seq>` (the app's form), or a plain number only with Redis (shared numbering). -1: present but unusable → resync.
+    None: no since → the old behaviour."""
+    if raw == "": return None
+    e, _, n = raw.rpartition(":")
+    try: v = int(n)
+    except ValueError: return -1
+    if v < 0: return -1
+    if e: return v if e == ep else -1
+    return v if REDIS_URL else -1
 def ephemeral(evt: dict) -> bool:
     t = str(evt.get("type", "")); return t in ("typing", "presence", "hello", "pong", "error", "resync") or t.startswith(("call.", "party."))
 
@@ -52,9 +79,8 @@ class Hub:
         if REDIS_URL:
             try:
                 r = self._redis()
-                for u in uids:
-                    n = r.incr("vl:seq:" + u); out[u] = n
-                    r.pipeline().rpush("vl:buf:" + u, json.dumps({"seq": n, "at": now, "evt": evt})).ltrim("vl:buf:" + u, -REPLAY_MAX, -1).expire("vl:buf:" + u, REPLAY_MS // 1000 + 60).expire("vl:seq:" + u, 30 * 86400).execute()
+                for u in uids:   # one atomic step per person: the number and its place in the buffer can't be split (vibeloop3 R1)
+                    out[u] = int(r.eval(_STAMP_LUA, 2, "vl:seq:" + u, "vl:buf:" + u, json.dumps({"at": now, "evt": evt}), REPLAY_MAX, REPLAY_MS // 1000 + 60))
                 return out
             except Exception as e: log.warning("realtime seq failed (%s); frames go without seq", type(e).__name__); return {}
         with self.lock:
@@ -145,12 +171,13 @@ class Hub:
     def publish(self, uids, evt: dict):
         uids = [u for u in set(uids or []) if u]
         if not uids: return
-        seqs = self.stamp(uids, evt)
-        if REDIS_URL:
-            try:
-                self._redis().publish(CHANNEL, json.dumps({"to": uids, "evt": evt, "seqs": seqs, "node": NODE})); return
-            except Exception as e: log.warning("realtime redis publish failed (%s) — delivering locally", type(e).__name__)
-        self.deliver_local(uids, evt, seqs)
+        with _pub_lock:
+            seqs = self.stamp(uids, evt)
+            if REDIS_URL:
+                try:
+                    self._redis().publish(CHANNEL, json.dumps({"to": uids, "evt": evt, "seqs": seqs, "node": NODE})); return
+                except Exception as e: log.warning("realtime redis publish failed (%s) — delivering locally", type(e).__name__)
+            self.deliver_local(uids, evt, seqs)
 
     def _redis(self):
         if self.redis is None:
@@ -257,16 +284,16 @@ async def ws_endpoint(ws: WebSocket):
     if code: await ws.close(code=code); return
     hub.start_subscriber()
     c = Conn(ws, asyncio.get_running_loop(), uid)
-    try: since = int(ws.query_params.get("since", ""))
-    except ValueError: since = None
-    if since is not None and since >= 0: c.pending = []     # live frames wait until the missed ones are out, so the order holds
+    ep = await run_in_threadpool(epoch)
+    since = parse_since(ws.query_params.get("since", ""), ep)
+    if since is not None: c.pending = []     # live frames wait until the missed ones are out, so the order holds
     first = hub.add(c)
     if first and REDIS_URL: await run_in_threadpool(hub.mark, uid, True)
     if c.pending is None:
-        await ws.send_json({"type": "hello", "userId": uid, "serverTime": M.now_ms()})
+        await ws.send_json({"type": "hello", "userId": uid, "serverTime": M.now_ms(), "epoch": ep})
     else:
-        frames, cur = await run_in_threadpool(hub.missed, uid, since)
-        await ws.send_json({"type": "hello", "userId": uid, "serverTime": M.now_ms(), "seq": cur, "replay": frames is not None})
+        frames, cur = (None, (await run_in_threadpool(hub.missed, uid, 0))[1]) if since < 0 else await run_in_threadpool(hub.missed, uid, since)
+        await ws.send_json({"type": "hello", "userId": uid, "serverTime": M.now_ms(), "epoch": ep, "seq": cur, "replay": frames is not None})
         if frames is None: await ws.send_json({"type": "resync", "seq": cur})
         else:
             for f in frames: await ws.send_json(f)
