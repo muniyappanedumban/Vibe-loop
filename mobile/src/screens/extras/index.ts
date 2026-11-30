@@ -38,6 +38,9 @@ Object.assign(ADDON_SCREENS, { Subscription: MyPlan });
 // Memberships: joined, my tiers, my members
 import { Memberships } from '../Memberships';
 Object.assign(ADDON_SCREENS, { Memberships });
+// Tip jar, pausing tips, refund policy, gifts
+import { EarnTools } from '../EarnTools';
+Object.assign(ADDON_SCREENS, { EarnTools });
 // Hush group info (HGV2-08)
 import { GroupInfo, JoinCode } from '../../chat/screens/GroupInfo';
 Object.assign(ADDON_SCREENS, { GroupInfo, JoinCode });

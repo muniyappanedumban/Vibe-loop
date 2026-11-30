@@ -14,6 +14,7 @@ import { call, online, useSession } from '../lib/api';
 import { useConfig, useT } from '../lib/config';
 import { creator } from '../store/useSocial';
 import { openPaymentResult } from './Payments';
+import { RefundRule } from '../components/RefundRule';
 
 export const useMoney = (flag?: string) => useConfig(s => s.cfg.features.money === true && (!flag || s.cfg.features[flag] === true));
 type Price = { amount: number; currency: string; display: string };
@@ -158,6 +159,7 @@ export function Props({ route }: any) {
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{[2000, 5000, 10000, 25000].map(a => <Chip key={a} label={`₹${a / 100}`} active={amt === a} onPress={() => setAmt(a)} />)}</View>
       <View style={{ marginTop: S.lg }}><Field label="Note (optional)" value={note} onChangeText={setNote} maxLength={120} /></View>
       <Text style={T.tiny}>PAY SECURELY</Text><PayMethods />
+      <RefundRule creatorId={to} />
       <Btn title={`Send ₹${amt / 100} Props`} icon="star" onPress={() => checkout('/money/tips', { to, amount: amt, note }, show)} />
     </Screen>{toast}</View>
   );
