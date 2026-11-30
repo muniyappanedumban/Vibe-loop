@@ -84,7 +84,6 @@ def _need(role: str, allowed=MANAGE):
     if role not in allowed: raise HTTPException(403, "Only the workspace owner or an admin can do that")
 
 def _view(db: Session, adv: A.Advertiser, org: dict, role: str) -> dict:
-    from .media_links import links
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([adv.owner_id, *org["members"]])))}
     owner = users.get(adv.owner_id)
     members = [{"userId": adv.owner_id, "handle": owner.handle if owner else None, "name": owner.name if owner else None, "role": "owner", "department": None}]
@@ -92,7 +91,7 @@ def _view(db: Session, adv: A.Advertiser, org: dict, role: str) -> dict:
     pending = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "org_invite", M.KV.key.like(f"{adv.id}:%")))] if role in MANAGE else []
     return {"orgId": adv.id, "name": adv.business_name, "businessStatus": adv.status, "myRole": role, "legal": org["legal"], "departments": org["departments"],
             "seats": org["seats"], "seatsUsed": 1 + len(org["members"]) + len(pending), "members": members, "invites": pending,
-            "verification": {k: links(db, v, adv.owner_id) if k == "evidence" else v for k, v in org["verification"].items() if k != "evidence" or role in MANAGE}}
+            "verification": {k: v for k, v in org["verification"].items() if k != "evidence" or role in MANAGE}}
 
 
 @router.get("/org")
@@ -232,14 +231,13 @@ STAFF = perm("finance")
 
 @router.get("/admin/orgs")
 def admin_orgs(status: str = "pending", a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    from .media_links import links
     out = []
     for r in db.scalars(select(M.KV).where(M.KV.ns == "org")):
         org = r.value or {}; v = org.get("verification") or {}
         if status != "all" and v.get("status") != status: continue
         adv = db.get(A.Advertiser, r.key)
         if adv: out.append({"orgId": adv.id, "name": adv.business_name, "businessStatus": adv.status, "legal": org.get("legal"), "seats": org.get("seats"),
-                            "members": len(org.get("members") or {}), "verification": {**v, "evidence": links(db, v.get("evidence"), adv.owner_id)}})
+                            "members": len(org.get("members") or {}), "verification": v})
     return {"items": sorted(out, key=lambda x: x["verification"].get("at") or 0)}
 
 class DecideIn(BaseModel):

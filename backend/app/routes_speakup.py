@@ -82,9 +82,8 @@ def rating_of(t: M.Ticket) -> dict | None:
     return {"stars": r["rating"], "note": r.get("ratingNote", ""), "at": r["at"]} if r else None
 
 def ticket_json(db: Session, t: M.Ticket, admin: bool = False) -> dict:
-    from .media_links import links
     d = {"id": t.id, "ticket": t.code, "category": t.category, "targetType": t.target_type, "targetId": t.target_id, "details": t.details,
-         "evidence": links(db, t.evidence, t.reporter_id), "priority": t.priority, "status": t.status, "at": t.at, "updatedAt": t.updated_at,
+         "evidence": t.evidence or [], "priority": t.priority, "status": t.status, "at": t.at, "updatedAt": t.updated_at,
          "updates": [{"at": h["at"], "status": h.get("status"), "message": h.get("public")} for h in (t.history or []) if h.get("public")], "sla": sla(t),
          "rating": rating_of(t)}
     if admin:

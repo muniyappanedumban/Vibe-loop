@@ -151,7 +151,6 @@ def request_verification(b: VerifyIn, req: Request, u: M.User = Depends(current_
 
 @router.get("/admin/pro-verifications")
 def admin_queue(status: str = "pending", a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
-    from .media_links import links
     rows = db.scalars(select(M.KV).where(M.KV.ns == VNS)).all()
     items = []
     for r in rows:
@@ -159,7 +158,7 @@ def admin_queue(status: str = "pending", a: M.User = Depends(perm("moderation"))
         if status != "all" and v.get("status") != status: continue
         t = db.get(M.User, r.key); p = get(db, r.key) or {}
         if not t: continue
-        items.append({"userId": t.id, "handle": t.handle, "name": t.name, "headline": p.get("headline"), "skills": p.get("skills", [])[:10], **v, "evidence": links(db, v.get("evidence"), t.id)})
+        items.append({"userId": t.id, "handle": t.handle, "name": t.name, "headline": p.get("headline"), "skills": p.get("skills", [])[:10], **v})
     return {"items": sorted(items, key=lambda x: x.get("at") or 0)}
 
 class DecideIn(BaseModel):

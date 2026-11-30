@@ -10,18 +10,16 @@ def _file(db: Session, url) -> M.MediaFile | None:
     return db.get(M.MediaFile, mt.group(1)) if mt else None
 
 
-def link(db: Session, url, *owners: str | None, staff: bool = False):
-    """The link to show. Signed only for a file of one of `owners` (the person who put it there), or of a staff member with staff=True. Anything else comes back as it is, so a stored
-    address of somebody else's file opens nothing. A public file needs no signature; view-once files never get one here."""
+def link(db: Session, url, owner: str | None):
+    """The link to show. Signed only for a clean file of `owner` (the person who put it there) that was given to nobody in private: not a Zap, not sent in a chat, not evidence or a proof
+    (media_publish.private_use; those have their own ways). Anything else comes back as it is and opens nothing, also from an old row. A public file needs no signature."""
     f = _file(db, url)
-    if f is None or f.public or f.view_once: return url
-    if f.owner_id not in owners:
-        from .perms import STAFF_ROLES
-        o = db.get(M.User, f.owner_id) if staff else None
-        if o is None or o.role not in STAFF_ROLES: return url
+    if f is None or f.public or f.scan_status != "clean" or owner is None or f.owner_id != owner: return url
+    from .media_publish import private_use
+    if private_use(db, f): return url
     from .routes_media import signed_attachment
     return signed_attachment({"url": url})["url"]
 
 
-def links(db: Session, urls, *owners: str | None, staff: bool = False) -> list:
-    return [link(db, x, *owners, staff=staff) for x in urls] if isinstance(urls, list) else []
+def links(db: Session, urls, owner: str | None) -> list:
+    return [link(db, x, owner) for x in urls] if isinstance(urls, list) else []

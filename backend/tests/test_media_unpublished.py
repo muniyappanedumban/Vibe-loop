@@ -53,12 +53,13 @@ def test_a_published_file_still_opens_for_everybody(client, riya, place):
 
 # ---- piece one, part 1: the answer of a case that has checked its reader gives a signed link; the plain one opens nothing
 def opens(client, url): return get(client, url).status_code in (200, 307)
-def test_the_reporter_and_support_staff_get_a_link_that_opens(client, riya, admin, place):
-    up = place.upload(client, riya); report(client, riya, up["url"])
-    mine = client.get("/speakup/mine", headers=riya).json()[0]; seen = client.get(f"/admin/speakup/{mine['id']}", headers=admin).json()
-    for t in (mine, seen):
-        x = t["evidence"][0]; assert x.startswith(up["url"] + "?exp=") and opens(client, x) and not opens(client, x[:-1] + ("0" if x[-1] != "0" else "1"))
-    with SessionLocal() as db: assert db.get(M.Ticket, mine["id"]).evidence == [up["url"]]      # stored is the plain link
+def test_evidence_opens_through_its_case_only(client, riya, admin, place):
+    up = place.upload(client, riya); report(client, riya, up["url"]); name = up["url"].split("/")[-1]
+    mine = client.get("/speakup/mine", headers=riya).json()[0]; assert mine["evidence"] == [up["url"]]      # plain: no link that opens for anybody
+    assert client.get(f"/me/case-files/ticket/{mine['id']}/{name}", headers=riya).status_code == 200
+    assert client.get(f"/admin/case-files/ticket/{mine['id']}/{name}", headers=admin).headers["cache-control"] == "no-store"
+    other = login(client, OTHER)
+    for p in (f"/me/case-files/ticket/{mine['id']}/{name}", f"/admin/case-files/ticket/{mine['id']}/{name}", f"/me/case-files/ticket/nope/{name}"): assert client.get(p, headers=other).status_code in (403, 404), p
 def test_a_staff_role_alone_opens_nothing(client, riya, admin, place):
     up = place.upload(client, riya); report(client, riya, up["url"]); assert get(client, up["url"], admin).status_code == 404
 @pytest.mark.parametrize("status,staff", [("pending", 200), ("blocked", 200), ("clean", 404)])
@@ -66,15 +67,18 @@ def test_staff_still_look_at_what_is_held(client, riya, admin, place, status, st
     up = place.upload(client, riya)
     with SessionLocal() as db: db.get(M.MediaFile, up["id"]).scan_status = status; db.commit()
     assert get(client, up["url"], admin).status_code == staff and get(client, up["url"]).status_code == 404 and get(client, up["url"], login(client, OTHER)).status_code == 404
-def test_a_link_is_signed_only_for_the_file_of_the_one_who_put_it_there(client, riya, place):
+def test_a_link_is_signed_only_for_a_clean_unused_file_of_its_owner(client, riya, place):
     from app.media_links import link, links
     up = place.upload(client, riya); url = up["url"]
     with SessionLocal() as db:
-        assert link(db, url, "usr_riya") != url and link(db, url, "u1") == url and link(db, url) == url and link(db, url, "u1", staff=True) == url and link(db, url, None) == url
+        assert link(db, url, "usr_riya") != url and link(db, url, "u1") == url and link(db, url, None) == url
         for x in (None, "", "https://x.test/a.jpg", "/media/none.jpg", "/media/../x", url + "?exp=1&sig=x", 3): assert link(db, x, "usr_riya") == x
-        assert links(db, None, "usr_riya") == [] and links(db, "x", "usr_riya") == []
-        m = db.get(M.MediaFile, up["id"]); m.view_once = True; assert link(db, url, "usr_riya") == url
-        m.view_once, m.public = False, True; assert link(db, url, "usr_riya") == url; db.rollback()
+        assert links(db, None, "usr_riya") == []
+        m = db.get(M.MediaFile, up["id"])
+        for k, v in (("view_once", True), ("scan_status", "pending"), ("public", True)):
+            old = getattr(m, k); setattr(m, k, v); assert link(db, url, "usr_riya") == url, k; setattr(m, k, old)
+    report(client, riya, url)
+    with SessionLocal() as db: assert link(db, url, "usr_riya") == url      # evidence: never signed elsewhere
 def test_a_paid_files_plain_link_opens_for_nobody(client, riya, place):
     up = place.upload(client, riya)
     with SessionLocal() as db: db.add(M.Product(id="prod_media", creator_id="usr_riya", title="Paid", desc="", price=100, media_url=up["url"], kind="digital")); db.commit()
