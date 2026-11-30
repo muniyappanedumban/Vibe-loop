@@ -141,6 +141,8 @@ def follow_decide(rid: str, action: str, u: M.User = Depends(current_user), db: 
     r = db.get(M.FollowRequest, rid[:40])
     if not r or r.to_id != u.id or r.status != "pending": raise HTTPException(404, "Request not found")
     if action == "accept" and blocked_between(db, u.id, r.from_id): raise HTTPException(403, "Unblock first")
+    from .leaving import gone_for
+    if action == "accept" and gone_for(u, db.get(M.User, r.from_id)): raise HTTPException(404, "Request not found")
     r.status = "accepted" if action == "accept" else "declined"
     if action == "accept":
         if not db.get(M.Edge, (r.from_id, "follow", u.id)): db.add(M.Edge(user_id=r.from_id, kind="follow", target=u.id))

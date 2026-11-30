@@ -306,6 +306,7 @@ def friend_decide(rid: str, action: str, u: M.User = Depends(current_user), db: 
     if action == "accept":
         if blocked_between(db, u.id, r.from_id): raise HTTPException(403, "Unblock first")
         from .leaving import gone_for
+        # asked without the person's row: a deletion begun in this very moment can slip between; friends keep each other, so it costs one friend
         if gone_for(u, db.get(M.User, r.from_id)): db.rollback(); raise HTTPException(404, "Request not found")
         make_friends(db, u.id, r.from_id); chat_notice(db, r.from_id, "friend", f"{u.name} accepted your friend request", u.handle, "Friends")
     db.commit(); return {"ok": True, "status": r.status}

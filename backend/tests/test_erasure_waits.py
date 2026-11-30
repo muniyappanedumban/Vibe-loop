@@ -490,7 +490,25 @@ def a_copied_name_goes_too(S):
     assert q(S, lambda db: db.get(BlinkSticker, "cp_s").config) == {"userId": U, "handle": "", "name": "Deleted account"} and q(S, lambda db: db.get(BlinkSticker, "cp_s2").config["name"]) == "N"
     with S() as db: [db.delete(db.get(M.Loop, i)) for i in ("cp_l", "cp_l2")]; [db.delete(db.get(BlinkSticker, i)) for i in ("cp_s", "cp_s2")]; db.delete(db.get(M.Spark, "cp_sp")); db.commit()
     setup(S)
-CASES = [a_copied_name_goes_too, friends_series_reels_and_shops, planted_slips_are_found, strangers_moods_and_new_chats, the_live_position_ends, a_members_boost_asks_the_wallets_owner, every_route_is_on_a_list, doors_that_build_the_name_themselves, the_four_money_doors, cancelled_comes_back_once, after_a_real_erasure, changed_in_place_is_seen, repaired_in_pages_and_at_the_start, the_list_is_written_with_the_date, no_question_reads_all_people, no_word_of_theirs_under_posts, no_live_of_theirs, nothing_is_sent_with_their_name, the_wallet_is_not_touched, the_strong_lock_comes_first, no_circle, every_door_asks, hidden_at_once, cancelling_brings_everything_back, it_waits_for_money, an_odd_note_holds_nothing_up, a_question_that_fails_erases_nobody, suspended_and_waiting, at_once_waits_too, the_staff_wait_too, every_kind_has_words, nothing_more_is_sold_for_them]
+def a_request_to_follow_is_not_accepted(S):
+    setup(S, at=None); keep, V6.need = V6.need, lambda *a: None
+    try:
+        with S() as db: [db.delete(r) for r in db.scalars(select(M.FollowRequest).where(M.FollowRequest.to_id == ME))]; db.flush(); db.add(M.FollowRequest(id="fo_in", from_id=U, to_id=ME, status="pending")); db.commit()
+        inc = lambda: q(S, lambda db: [x["id"] for x in V6.follow_requests(get(db, ME), db)["incoming"]]); assert inc() == ["fo_in"]
+        for st, sus in (({"deleteAt": 2**45}, False), ({"deletedAt": 5}, False), ({}, True)):
+            with S() as db: u = get(db, U); u.settings, u.suspended = st, sus; db.commit()
+            assert inc() == [] and q(S, lambda db: refused(lambda: V6.follow_decide("fo_in", "accept", get(db, ME), db))) == 404
+            assert q(S, lambda db: db.get(M.FollowRequest, "fo_in").status) == "pending" and q(S, lambda db: db.get(M.Edge, (U, "follow", ME))) is None
+        with S() as db: u = get(db, U); u.settings, u.suspended = {}, False; db.commit()
+        with S() as db: assert V6.follow_decide("fo_in", "accept", get(db, ME), db)["status"] == "accepted"
+    finally:
+        V6.need = keep
+        with S() as db:
+            for x in (db.get(M.FollowRequest, "fo_in"), db.get(M.Edge, (U, "follow", ME))):
+                if x: db.delete(x)
+            db.commit()
+        setup(S)
+CASES = [a_request_to_follow_is_not_accepted, a_copied_name_goes_too, friends_series_reels_and_shops, planted_slips_are_found, strangers_moods_and_new_chats, the_live_position_ends, a_members_boost_asks_the_wallets_owner, every_route_is_on_a_list, doors_that_build_the_name_themselves, the_four_money_doors, cancelled_comes_back_once, after_a_real_erasure, changed_in_place_is_seen, repaired_in_pages_and_at_the_start, the_list_is_written_with_the_date, no_question_reads_all_people, no_word_of_theirs_under_posts, no_live_of_theirs, nothing_is_sent_with_their_name, the_wallet_is_not_touched, the_strong_lock_comes_first, no_circle, every_door_asks, hidden_at_once, cancelling_brings_everything_back, it_waits_for_money, an_odd_note_holds_nothing_up, a_question_that_fails_erases_nobody, suspended_and_waiting, at_once_waits_too, the_staff_wait_too, every_kind_has_words, nothing_more_is_sold_for_them]
 @pytest.mark.parametrize("case", CASES, ids=lambda f: f.__name__)
 def test_rule(client, case):
     from app.db import SessionLocal
