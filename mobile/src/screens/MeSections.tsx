@@ -64,6 +64,7 @@ export function useMeSections(module: 'social' | 'chat', navigation: any): MeSec
 /** The section cards on Glow Me / Hush Me. A one-row section opens its screen directly. */
 export function MeSectionCards({ module, navigation }: { module: 'social' | 'chat'; navigation: any }) {
   const secs = useMeSections(module, navigation);
+  if (!secs.length) return null;
   return <View style={{ marginTop: S.lg, gap: 8 }}>
     {secs.map(sec => <Card key={sec.key} style={{ paddingVertical: 4 }}>
       <Row icon={sec.icon} title={sec.label} sub={sec.rows.length === 1 ? (sec.rows[0].sub ?? lexName(sec.rows[0].label)) : sec.rows.map(r => lexName(r.label)).join(' · ')} tint={C.violet}
