@@ -25,5 +25,7 @@ def conv():
 @pytest.mark.parametrize("method,path,body", [("GET", "/conv/{c}/messages", None), ("POST", "/conv/{c}/messages", {"text": "hi"}), ("POST", "/conv/{c}/read", {"upTo": "x"})])
 def test_a_chat_is_its_members_only(client, conv, method, path, body):
     b = login(client, B); r = client.request(method, path.format(c=conv), headers=b, json=body)
-    assert r.status_code in (403, 404), (path, r.status_code, r.text[:120]) and "only for u2" not in r.text
-    with SessionLocal() as db: assert db.query(M.ChatMsg).filter_by(conv_id=conv).count() == 1
+    assert r.status_code in (403, 404) and "only for u2" not in r.text, (path, r.status_code, r.text[:120])
+    with SessionLocal() as db:
+        assert db.query(M.ChatMsg).filter_by(conv_id=conv).count() == 1
+        assert db.query(M.MessageReceipt).filter_by(user_id="u1").count() == 0      # no read mark either
