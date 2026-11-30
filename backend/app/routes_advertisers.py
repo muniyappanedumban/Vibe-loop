@@ -149,7 +149,7 @@ class CampaignIn(BaseModel):
     dailyCap: int | None = Field(default=None, ge=100)
     startAt: int; endAt: int
     targeting: dict = Field(default_factory=dict)
-    placements: list[Literal["feed", "explore", "flicks", "blinks"]] = Field(default_factory=lambda: ["feed"], min_length=1)
+    placements: list[Literal["feed", "explore", "flicks", "blinks", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"]] = Field(default_factory=lambda: ["feed"], min_length=1)
 
 def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     pol = policy(db)
@@ -409,7 +409,7 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
             lo, hi = ranges[k]
             if not isinstance(v, int) or not lo <= v <= hi: raise HTTPException(400, f"{k} must be {lo}–{hi}")
         elif k == "placements":
-            if not isinstance(v, list) or not v or any(x not in ("feed", "explore", "flicks", "blinks") for x in v): raise HTTPException(400, "placements: feed, explore, flicks, blinks only (never Hush, calls or Vault)")
+            if not isinstance(v, list) or not v or any(x not in _AU.PLACEMENTS for x in v): raise HTTPException(400, "placements: feed, explore, flicks, blinks, hush_inbox, hush_moods, hush_channels, hush_directory only (never chats, calls or Vault)")
         elif k in ("ctrPrior", "viewPrior"):
             pass
         elif k == "requireVerified":

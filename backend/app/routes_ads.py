@@ -22,12 +22,16 @@ def ad_slabs(db: Session) -> dict:
     r = db.get(M.KV, ("ads", "slabs")); return r.value if r else DEFAULT_SLABS
 
 @router.get("/ads/slot")
-def slot(place: Literal["feed", "explore", "flicks", "blinks", "chat_list"], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    if place == "chat_list": return {"ad": None, "slab": None}  # older app builds still ask; Hush never shows ads
+def slot(place: Literal["feed", "explore", "flicks", "blinks", "chat_list", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if place == "chat_list": return {"ad": None, "slab": None}  # older app builds still ask: they never get one (new builds ask hush_inbox)
     from .promo_settings import live
     if not live(db): return {"ad": None, "slab": None}  # Promotion Centre kill switch / master off
     if not feature_on(db, u, "ads"): raise HTTPException(403, "Not enabled")
     from .routes_advertisers import campaign_for_slot
+    from .ads_auction import HUSH_PLACEMENTS
+    from .routes_advertisers import policy as ad_policy
+    if place in HUSH_PLACEMENTS:   # Hush: paid campaigns only, and only while the admin has that placement switched on
+        return (campaign_for_slot(db, u, place) if place in ad_policy(db)["placements"] else None) or {"ad": None, "slab": None}
     if (c := campaign_for_slot(db, u, place)): return c  # paid business campaigns first (own frequency/pacing rules)
     slab = R.slab_for(R.followers(db, u.id), R.slabs(db)); rule = ad_slabs(db).get(slab) or {}
     if not rule.get("enabled") or place not in rule.get("places", []): return {"ad": None, "slab": slab}

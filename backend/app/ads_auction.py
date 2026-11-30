@@ -18,7 +18,10 @@ from .db import Base
 from . import models as M
 from .config import JWT_SECRET
 
-PLACEMENTS = ("feed", "explore", "flicks", "blinks")
+HUSH_PLACEMENTS = ("hush_inbox", "hush_moods", "hush_channels", "hush_directory")   # owner R26 (1 Dec; rows 418/793 cancelled): Hush ads,
+# each open only when the admin puts it in the ads policy's placements (OFF by default). Never inside a chat, a call, Vault, payments,
+# security or support screens. NO_ADS (first release) still closes every slot (promo_settings.live).
+PLACEMENTS = ("feed", "explore", "flicks", "blinks") + HUSH_PLACEMENTS
 BID_TYPES = ("cpm", "cpc", "cpv")
 AUCTION_DEFAULTS = {"floorCpm": 5000, "ctrPrior": 0.01, "viewPrior": 0.3, "priorWeight": 200, "defaultFreqCapPerDay": 3, "tokenTtlSec": 3600, "reportMinPeople": 5}
 
