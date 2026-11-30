@@ -17,6 +17,8 @@ from . import routes_live as L
 router = APIRouter(tags=["live"])
 MAX_PENDING = 5
 MIN_AHEAD_MS = 5 * 60_000; MAX_AHEAD_MS = 30 * 86_400_000; START_EARLY_MS = 15 * 60_000
+GRACE_MS = 2 * 3600_000   # SL2: a schedule not started within 2 h of its time has passed (doesn't count, can't start)
+alive = lambda now: M.LiveEvent.at >= now - GRACE_MS
 
 def _on(db: Session, u: M.User):
     from .realtime import feature
@@ -38,7 +40,7 @@ def schedule(b: ScheduleIn, u: M.User = Depends(write_limit("post")), db: Sessio
     assert_not_restricted(u)
     now = now_ms()
     if b.at < now + MIN_AHEAD_MS or b.at > now + MAX_AHEAD_MS: raise HTTPException(400, "Pick a time from 5 minutes to 30 days from now")
-    n = db.scalar(select(func.count()).select_from(M.LiveEvent).where(M.LiveEvent.author_id == u.id, M.LiveEvent.status == "scheduled")) or 0
+    n = db.scalar(select(func.count()).select_from(M.LiveEvent).where(M.LiveEvent.author_id == u.id, M.LiveEvent.status == "scheduled", alive(now))) or 0
     if n >= MAX_PENDING: raise HTTPException(409, f"You can have up to {MAX_PENDING} upcoming lives")
     # room stays None until it starts (the host picks video or audio when starting)
     v = M.LiveEvent(id=nid("lv"), author_id=u.id, title=b.title.strip(), at=b.at, hue=(u.hue or 200), status="scheduled", audience=b.audience)
@@ -48,27 +50,44 @@ def schedule(b: ScheduleIn, u: M.User = Depends(write_limit("post")), db: Sessio
 @router.get("/live/scheduled")
 def upcoming(limit: int = Query(30, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
-    rows = db.scalars(select(M.LiveEvent).where(M.LiveEvent.status == "scheduled", M.LiveEvent.at > now_ms() - START_EARLY_MS).order_by(M.LiveEvent.at).limit(limit)).all()
+    # SL3: the visibility rules in SQL first (blocks both ways; followers-only only for followers or the host), so other
+    # people's hidden rows can't use up the page; _may_watch still runs on each row (host-removed people)
+    from .routes_feed import blocked_ids
+    from sqlalchemy import or_
+    hide = blocked_ids(db, u); follows = select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")
+    q = select(M.LiveEvent).where(M.LiveEvent.status == "scheduled", M.LiveEvent.at > now_ms() - START_EARLY_MS,
+                                  or_(M.LiveEvent.audience == "everyone", M.LiveEvent.author_id == u.id, M.LiveEvent.author_id.in_(follows)))
+    if hide: q = q.where(M.LiveEvent.author_id.not_in(hide))
+    rows = db.scalars(q.order_by(M.LiveEvent.at).limit(limit)).all()
+    counts = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "remind", M.Edge.target.in_([v.id for v in rows] or [""])).group_by(M.Edge.target)).all())
+    mine = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "remind", M.Edge.target.in_([v.id for v in rows] or [""]))))
     out = []
     for v in rows:
         try: L._may_watch(db, v, u)   # blocks both ways, followers-only, removed
         except HTTPException: continue
-        out.append(_json(db, v, u))
+        out.append({**L._live_json(v), "reminders": counts.get(v.id, 0), "remindMe": v.id in mine, "mine": v.author_id == u.id})
     return out
 
-def _mine(db: Session, lid: str, u: M.User) -> M.LiveEvent:
-    v = db.get(M.LiveEvent, lid)
+def _mine(db: Session, lid: str, u: M.User, lock: bool = False) -> M.LiveEvent:
+    v = db.get(M.LiveEvent, lid, with_for_update=lock)   # LOW: start locks the row, so a double tap can't mint two tokens
     if not v or v.status != "scheduled" or v.author_id != u.id: raise HTTPException(404, "Live not found")
     return v
 
 @router.post("/live/scheduled/{lid}/start")
 def start_scheduled(lid: str, mode: Literal["video", "audio"] = "video", u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
-    _on(db, u); v = _mine(db, lid, u)
+    _on(db, u); v = _mine(db, lid, u, lock=True)
+    if v.at < now_ms() - GRACE_MS: raise HTTPException(409, "This live's time has passed: announce it again")
     if now_ms() < v.at - START_EARLY_MS: raise HTTPException(409, "You can start up to 15 minutes before the time you announced")
     from .routes_trust import assert_not_restricted
     assert_not_restricted(u); cfg = L._server(db)
     if db.scalar(select(M.LiveEvent.id).where(M.LiveEvent.author_id == u.id, M.LiveEvent.status == "live")): raise HTTPException(409, "You're already live")
     v.status = "live"; v.started_at = now_ms(); v.room = f"{L.AUDIO_PREFIX if mode == 'audio' else 'live_'}{v.id}"
+    # SL1: everyone who asked to be reminded gets a notice (and a push, by their own notification settings) — not blocked people
+    from .routes_feed import blocked_ids
+    hide = blocked_ids(db, u)
+    for uid in db.scalars(select(M.Edge.user_id).where(M.Edge.kind == "remind", M.Edge.target == v.id)):
+        if uid in hide or uid == u.id: continue
+        db.add(M.Notice(user_id=uid, kind="live", title=f"{u.name} is live now", body=v.title[:200], route="LiveRoom", params={"id": v.id}))
     audit(db, u.handle, "live.start", v.id); db.commit()
     return {**L._live_json(v), "url": cfg["url"], "token": L.room_token(cfg, v.room, u.id, u.name, publish=True)}
 

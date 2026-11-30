@@ -64,3 +64,35 @@ def test_start_and_cancel(client, admin, riya, sl, monkeypatch):
 
 def test_signed_out(client):
     assert client.get("/live/scheduled").status_code == 401
+
+
+def test_reminders_become_notices_at_start(client, admin, riya, sl):
+    """SL1: 'Remind me' is not a dead row: at start every reminded person (not a blocked one) gets a notice."""
+    from sqlalchemy import select
+    on(client, admin)
+    v = client.post("/live/scheduled", headers=riya, json={"title": "Chai talk", "at": soon(10)}).json()
+    a = person("usr_sl_ra"); b = person("usr_sl_rb")
+    client.post(f"/live/scheduled/{v['id']}/remind", headers=a); client.post(f"/live/scheduled/{v['id']}/remind", headers=b)
+    client.post("/edges/block/usr_sl_rb", headers=riya)                       # blocked after asking: not told
+    assert client.post(f"/live/scheduled/{v['id']}/start", headers=riya).status_code == 200
+    with SessionLocal() as db:
+        got = {n.user_id for n in db.scalars(select(M.Notice).where(M.Notice.kind == "live"))}
+    assert "usr_sl_ra" in got and "usr_sl_rb" not in got
+
+
+def test_missed_schedules_expire(client, admin, riya, sl, monkeypatch):
+    """SL2: a schedule whose time passed long ago doesn't count against the cap and can't be started."""
+    on(client, admin); monkeypatch.setattr(S, "MAX_PENDING", 1)
+    v = client.post("/live/scheduled", headers=riya, json={"title": "Missed one", "at": soon(10)}).json()
+    with SessionLocal() as db: db.get(M.LiveEvent, v["id"]).at = now_ms() - 3 * 3600_000; db.commit()
+    assert client.post(f"/live/scheduled/{v['id']}/start", headers=riya).status_code == 409
+    assert client.post("/live/scheduled", headers=riya, json={"title": "Next one", "at": soon(30)}).status_code == 200
+
+
+def test_hidden_rows_dont_use_up_the_page(client, admin, riya, sl):
+    """SL3: other people's followers-only lives can't fill the viewer's page."""
+    on(client, admin)
+    for i in range(3): client.post("/live/scheduled", headers=riya, json={"title": f"Followers {i}", "at": soon(20 + i), "audience": "followers"})
+    other = person("usr_sl_page")
+    open_one = client.post("/live/scheduled", headers=person("usr_sl_host2"), json={"title": "Open later", "at": soon(60)}).json()
+    assert [x["id"] for x in client.get("/live/scheduled?limit=1", headers=other).json()] == [open_one["id"]]
