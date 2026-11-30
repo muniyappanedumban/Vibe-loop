@@ -442,6 +442,7 @@ def put_settings(s: dict, u: M.User = Depends(current_user), db: Session = Depen
     from .user_json import accept
     s = accept("settings", {k: v for k, v in s.items() if not server_owned(k)})   # dropped, not rejected: older app builds echo the whole settings object back
     if "minPayout" in s and (not isinstance(s["minPayout"], (int, float)) or s["minPayout"] < 500): raise HTTPException(400, "minPayout must be a number ≥ 500")
+    from .private_account import fresh_settings; fresh_settings(db, u)
     u.settings = small_dict({**(u.settings or {}), **s}, "settings", 200, 65_536); audit(db, u.handle, "settings.change", ",".join(s)); db.commit(); return public_settings(u.settings)
 @app.put("/social-prefs")
 def put_social(s: dict, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -476,7 +477,13 @@ def toggle_core(aid: str, u: M.User = Depends(current_user), db: Session = Depen
 @app.post("/privacy/{kind}")
 def privacy_request(kind: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if kind not in ("access", "deletion"): raise HTTPException(400, "Unknown request")
-    r = M.PrivacyRequest(user_id=u.id, kind=kind); db.add(r); audit(db, u.handle, f"privacy.{kind}_request"); db.commit(); return {"id": r.id, "status": r.status}
+    words = {"message": "We got it. To delete your account yourself, with a date and time to change your mind, use Delete account in Privacy & Safety."} if kind == "deletion" else {}
+    if kind == "deletion":   # one open request per person: a repeat answers with the same one
+        from .private_account import fresh_settings; fresh_settings(db, u)
+        r = db.scalar(select(M.PrivacyRequest).where(M.PrivacyRequest.user_id == u.id, M.PrivacyRequest.kind == kind, M.PrivacyRequest.status.in_(("pending", "scheduled"))).order_by(M.PrivacyRequest.at.desc(), M.PrivacyRequest.id.desc()).limit(1))
+        if r: out = {"id": r.id, "status": r.status, **words}; db.rollback(); return out
+    r = M.PrivacyRequest(user_id=u.id, kind=kind); db.add(r); audit(db, u.handle, f"privacy.{kind}_request"); db.commit()
+    return {"id": r.id, "status": r.status, **words}
 
 # ---------- social ----------
 from .v2common import LENS_KEYS
@@ -682,6 +689,7 @@ app.include_router(_stepup.router)
 def admin_user(uid: str, b: dict, a: M.User = Depends(perm("users")), db: Session = Depends(get_db), _s=Depends(_stepup.require_step_up("admin_change"))):
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "Not found")
+    moved = False
     small_dict(b, "body", 10, 1000)
     if u.role in STAFF_ROLES and a.role != "owner" and u.id != a.id: raise HTTPException(403, "Only the owner can change staff accounts")
     if "role" in b:
@@ -690,12 +698,17 @@ def admin_user(uid: str, b: dict, a: M.User = Depends(perm("users")), db: Sessio
         if u.id == a.id and b["role"] != u.role: raise HTTPException(409, "You can't change your own role")
         u.role = b["role"]
     if "suspended" in b:
-        u.suspended = bool(b["suspended"]); s = dict(u.settings or {})
+        from .private_account import fresh_settings; fresh_settings(db, u, staff=True)
+        s = dict(u.settings or {}); was = u.suspended or "suspendedAt" in s; u.suspended = bool(b["suspended"])
         if u.suspended: s["suspendedAt"] = M.now_ms()
         else: s.pop("suspendedAt", None)
         u.settings = s
+        if was and not u.suspended:
+            from .privacy_act import after_suspension; moved = after_suspension(db, u)
     if "mfaRequired" in b: u.mfa_required = bool(b["mfaRequired"])
-    audit(db, a.handle, "admin.user_update", f"{u.handle} {b}"); db.commit(); return user_admin_json(u)
+    audit(db, a.handle, "admin.user_update", f"{u.handle} {b}"); db.commit()
+    from .privacy_act import told_later; told_later(moved, u.id)
+    return user_admin_json(u)
 @app.get("/admin/reports")
 def admin_reports(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
     return [{"id": r.id, "reporter": r.reporter_id, "target": r.target, "reason": r.reason, "reasonCode": r.reason_code, "status": r.status, "at": r.at} for r in db.scalars(select(M.Report).order_by(M.Report.at.desc(), M.Report.id).offset(offset).limit(page(limit)))]
@@ -749,17 +762,13 @@ def kv_put(ns: str, key: str, value: dict, a: M.User = Depends(perm("config")), 
     db.merge(M.KV(ns=ns, key=key, value=value)); audit(db, a.handle, f"{ns}.set", f"{key}={value}"); db.commit(); return {"ok": True}
 @app.get("/admin/privacy")
 def admin_privacy(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("privacy")), db: Session = Depends(get_db)):
-    rows = db.execute(select(M.PrivacyRequest, M.User.handle).join(M.User, M.User.id == M.PrivacyRequest.user_id).order_by(M.PrivacyRequest.at.desc(), M.PrivacyRequest.id).offset(offset).limit(page(limit))).all()
-    return [{"id": r.id, "user": h, "kind": r.kind, "status": r.status, "at": r.at} for r, h in rows]
+    rows = db.execute(select(M.PrivacyRequest, M.User).join(M.User, M.User.id == M.PrivacyRequest.user_id).order_by(M.PrivacyRequest.at.desc(), M.PrivacyRequest.id).offset(offset).limit(page(limit))).all()
+    from .privacy_act import open_infos
+    return [{"id": r.id, "user": x.handle, "kind": r.kind, "status": r.status, "at": r.at, **i} for (r, x), i in zip(rows, open_infos(db, rows))]
 @app.post("/admin/privacy/{rid}/{action}")
-def admin_privacy_act(rid: str, action: str, a: M.User = Depends(perm("privacy")), db: Session = Depends(get_db)):
-    r = db.get(M.PrivacyRequest, rid)
-    if not r or action not in ("fulfil", "reject"): raise HTTPException(400, "Invalid")
-    r.status = "fulfilled" if action == "fulfil" else "rejected"
-    if action == "fulfil" and r.kind == "deletion" and (u := db.get(M.User, r.user_id)) and not (u.settings or {}).get("deletedAt"):
-        from .routes_trust import purge_user
-        purge_user(db, u, a.handle)
-    audit(db, a.handle, f"privacy.{action}", rid); db.commit(); return {"ok": True}
+def admin_privacy_act(rid: str, action: str, b: dict | None = Body(default=None), a: M.User = Depends(perm("privacy")), db: Session = Depends(get_db)):
+    from .privacy_act import act
+    return act(db, rid, action, a, str((b or {}).get("reason") or "")[:1000])
 @app.post("/admin/retention/dry-run")
 def retention_dry_run(b: dict, a: M.User = Depends(perm("privacy")), db: Session = Depends(get_db)):
     try: days = max(1, min(int(b.get("days", 365)), 36500))
