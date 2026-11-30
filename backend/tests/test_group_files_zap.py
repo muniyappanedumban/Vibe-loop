@@ -55,5 +55,11 @@ def test_a_chat_link_lives_one_window_and_is_the_same_within_it(monkeypatch):
     from app import config
     t = [10_000_000.0]; monkeypatch.setattr(time, "time", lambda: t[0])
     a = RM.signed_attachment({"url": "/media/abc.png"})["url"]; t[0] += 30; b = RM.signed_attachment({"url": "/media/abc.png"})["url"]
-    exp = int(a.split("exp=")[1].split("&")[0]); assert a == b and 0 < exp - 10_000_000 <= config.MEDIA_LINK_TTL_SEC == 900
-    s = RM.signed_attachment({"url": "/media/abc.png"}, config.STORE_LINK_TTL_SEC)["url"]; assert int(s.split("exp=")[1].split("&")[0]) - t[0] <= 300
+    exp = int(a.split("exp=")[1].split("&")[0]); assert a == b and 0 < exp - 10_000_000 <= config.MEDIA_LINK_TTL_SEC * 1.25 and config.MEDIA_LINK_TTL_SEC == 900
+    s = RM.signed_attachment({"url": "/media/abc.png"}, config.STORE_LINK_TTL_SEC)["url"]; assert int(s.split("exp=")[1].split("&")[0]) - t[0] <= 375
+
+def test_a_link_made_at_the_end_of_a_window_still_lives_a_while(monkeypatch):
+    import time
+    from app import config
+    w = config.MEDIA_LINK_TTL_SEC; t = [float(w * 1000 - 5)]; monkeypatch.setattr(time, "time", lambda: t[0])
+    exp = int(RM.signed_attachment({"url": "/media/abc.png"})["url"].split("exp=")[1].split("&")[0]); assert w // 4 <= exp - t[0] <= w * 1.25

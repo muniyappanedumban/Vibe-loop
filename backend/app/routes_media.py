@@ -70,9 +70,9 @@ def _media_sig(name: str, exp: int) -> str:
     return hmac.new(JWT_SECRET.encode(), f"media:{name}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
 
 def window_end(ttl: int) -> int:
-    """The end of the current window: the same link for everybody in it (so a phone's cache can keep it), and it never lives longer than ttl. Near the end of a window a
-    link is short: the app asks again when one fails (onBroken)."""
-    ttl = max(60, int(ttl)); return (int(time.time()) // ttl + 1) * ttl
+    """The end of the current window: the same link for everybody in it (so a phone's cache can keep it). Lives at least ttl/4 and at most 1.25 × ttl."""
+    ttl = max(60, int(ttl)); now = int(time.time()); end = (now // ttl + 1) * ttl
+    return end + ttl if end - now < ttl // 4 else end      # less than a quarter left: the next window, so a link lives at least ttl/4 and at most 1.25 × ttl
 
 def signed_attachment(att: dict | None, ttl: int | None = None) -> dict | None:
     """Chat attachment as returned to conv members: url carries an expiring signature so it opens outside the app
