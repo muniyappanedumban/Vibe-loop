@@ -54,19 +54,25 @@ function score(x: Indexed, q: string, qWords: string[]): number {
   return total;
 }
 
+// Routes App.tsx wraps in needs(flag) that are not in SECTION_SWITCH (vibeloop4, 30 Nov): hidden from search when the flag is off.
+const HUSH_SETTINGS = ['HushSettings', 'HushProfile', 'HushPrivacy', 'HushBlocked', 'HushNotifications', 'HushChats', 'HushArchive', 'HushCalls', 'HushSecurity', 'HushStorage', 'HushAbout'];
+export const NEEDS: Record<string, string> = Object.fromEntries(HUSH_SETTINGS.map(r => [r, 'hushSettings']));
+const routeOn = (route: string, f?: Record<string, boolean>) => sectionOn(route, f) && !(NEEDS[route] && f?.[NEEDS[route]] === false);
+
 export type Opts = { side: Side; features?: Record<string, boolean>; favs?: string[]; recent?: string[]; limit?: number };
 export function search(index: Index, query: string, o: Opts): Hit[] {
   const q = normalize(query).slice(0, 80); if (!q) return [];
   const qWords = split(q).slice(0, 6); const out: Hit[] = [];
   for (const x of index) {
-    if (!sectionOn(x.e.route, o.features) || o.features?.[x.e.id] === false) continue;
+    if (!routeOn(x.e.route, o.features) || o.features?.[x.e.id] === false) continue;
     let s = score(x, q, qWords); if (!s) continue;
     if (o.favs?.includes(x.e.id)) s += 60;
     const r = o.recent?.indexOf(x.e.id) ?? -1; if (r >= 0) s += 40 - Math.min(r, 9) * 4;
     const other = x.e.side !== o.side;
     out.push({ e: x.e, score: s, other });
   }
-  return out.sort((a, b) => Number(a.other) - Number(b.other) || b.score - a.score || a.e.t.localeCompare(b.e.t))      // own side first, then the other side.slice(0, o.limit ?? 20);
+  return out.sort((a, b) => Number(a.other) - Number(b.other) || b.score - a.score || a.e.t.localeCompare(b.e.t))      // own side first, then the other side
+    .slice(0, o.limit ?? 20);
 }
 
 /** The two switches: the admin's (features.settingsSearch, default on) and the person's own (settings.showSettingsSearch, default on). */

@@ -28,3 +28,12 @@ test('under 5 ms for 500 entries', () => {
   const t = performance.now(); for (let k = 0; k < 20; k++) search(big, 'privcy notif', { side: 'glow' }); const each = (performance.now() - t) / 20;
   assert.ok(each < 5, `${each.toFixed(2)} ms`);
 });
+test('the limit applies: 25 hits give 20, or the asked limit', () => {
+  const many = build(Array.from({ length: 25 }, (_, i) => E('m' + i, `Alpha ${i}`)));
+  assert.equal(search(many, 'alpha', { side: 'glow' }).length, 20); assert.equal(search(many, 'alpha', { side: 'glow', limit: 5 }).length, 5);
+});
+test('Hush settings pages hide when features.hushSettings is off; the vault does not', () => {
+  const h = build([E('hp', 'Hush privacy', 'hush', { route: 'HushPrivacy' }), E('hv', 'Hush vault', 'hush', { route: 'HushVault' })]);
+  assert.deepEqual(search(h, 'hush', { side: 'hush', features: { hushSettings: false } }).map(x => x.e.id), ['hv']);
+  assert.equal(search(h, 'hush', { side: 'hush' }).length, 2);
+});
