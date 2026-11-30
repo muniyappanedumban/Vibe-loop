@@ -1,6 +1,7 @@
 // Step-up prompt (dendo-01 #281): a sensitive request answered 401 {detail:{code:'step_up_required', scope, methods}}
 // opens this sheet; the person confirms with password, authenticator code or an emailed code; lib/api retries once
 // with the X-Step-Up token. Cancel → the original request fails with the server's message.
+import { MoModal } from '../lib/motion';
 import React, { useState } from 'react';
 import { View, Text, Modal } from 'react-native';
 import { create } from 'zustand';
@@ -30,7 +31,7 @@ export function StepUpHost() {
     } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   };
   return (
-    <Modal transparent animationType="fade" visible onRequestClose={() => done(null)}>
+    <MoModal transparent animationType="fade" visible onRequestClose={() => done(null)}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.5)', justifyContent: 'center', padding: S.lg }}>
         <Card>
           <Text style={[T.h3, { marginBottom: 6 }]}>Confirm it's you</Text>
@@ -45,6 +46,6 @@ export function StepUpHost() {
           </View>
         </Card>
       </View>
-    </Modal>
+    </MoModal>
   );
 }

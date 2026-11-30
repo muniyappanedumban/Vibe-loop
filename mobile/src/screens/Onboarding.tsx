@@ -1,4 +1,5 @@
 // First-run: a branded loading screen, then 3 swipeable intro slides (Glow · Hush · A product of Dendo) → Sign in.
+import { useReduceMotion } from '../lib/motion';
 import React, { useEffect, useRef, useState } from 'react';
 import { LENSES } from '../components/Lens';
 import { MadeBy, MADE_BY } from '../components/MadeBy';
@@ -16,8 +17,8 @@ function Logo({ size = 32 }: { size?: number }) {
 
 /** Branded loading screen: logo + name + spinner. */
 export function Splash() {
-  const fade = useRef(new Animated.Value(0)).current;
-  useEffect(() => { Animated.timing(fade, { toValue: 1, duration: 500, useNativeDriver: true }).start(); }, []);
+  const rm = useReduceMotion(); const fade = useRef(new Animated.Value(rm ? 1 : 0)).current;
+  useEffect(() => { if (rm) { fade.setValue(1); return; } Animated.timing(fade, { toValue: 1, duration: 500, useNativeDriver: true }).start(); }, [rm]);
   return (
     <View style={{ flex: 1, backgroundColor: C.night, alignItems: 'center', justifyContent: 'center' }}>
       <LinearGradient colors={['#24242E', '#0E1838']} style={StyleSheet.absoluteFill} />
@@ -73,7 +74,8 @@ export default function Onboarding({ navigation }: any) {
   const [loading, setLoading] = useState(true); const [i, setI] = useState(0); const ref = useRef<any>(null);
   useEffect(() => { const t = setTimeout(() => setLoading(false), 1600); return () => clearTimeout(t); }, []);
   if (loading) return <Splash />;
-  const go = (n: number) => { ref.current?.scrollTo({ x: n * width, animated: true }); setI(n); };
+  const rm = useReduceMotion();
+  const go = (n: number) => { ref.current?.scrollTo({ x: n * width, animated: !rm }); setI(n); };
   const last = i === SLIDES.length - 1;
   return (
     <View style={{ flex: 1, backgroundColor: C.night }}>

@@ -3,6 +3,7 @@
 // requireAck items stay until "I understand"; others can be dismissed. Never shown over calls, sign-in or payments
 // (they wait), except "security" items which may show anywhere except during an active call.
 // Older servers (404) → nothing. The server applies audience, ZoneLock, once-per-account/device and the kill switch.
+import { MoModal } from '../lib/motion';
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, View, Text, Pressable, Linking, ScrollView, Image } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -53,7 +54,7 @@ export function AnnouncementHost() {
       </View>
     </View>);
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={() => { if (!a.requireAck) send('dismiss'); }}>
+    <MoModal visible transparent animationType="fade" onRequestClose={() => { if (!a.requireAck) send('dismiss'); }}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', padding: 20 }}>
         <View accessibilityViewIsModal style={{ backgroundColor: C.surface ?? '#fff', borderRadius: 24, padding: 20, maxHeight: '85%' }}>
           <View style={{ alignSelf: 'flex-start', backgroundColor: t.bg, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 }}><Text style={{ fontSize: 10, fontWeight: '800', color: t.fg, letterSpacing: 0.8 }}>{t.label}</Text></View>
@@ -67,6 +68,6 @@ export function AnnouncementHost() {
           {queue.length > 1 ? <Text style={[T.small, { marginTop: 8, textAlign: 'center' }]}>{queue.length - 1} more</Text> : null}
         </View>
       </View>
-    </Modal>
+    </MoModal>
   );
 }
