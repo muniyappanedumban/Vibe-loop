@@ -87,3 +87,33 @@ def test_a_campaign_is_its_advertisers_only(client, admin, riya, monkeypatch):
     with SessionLocal() as db:
         from app import models_ads as A
         x = db.get(A.Campaign, cid); assert x.name == "Chai week" and x.status == c["status"]
+
+
+# ---- group add-ons: every add-on route under a chat answers only that chat's members ----
+def _conv_addon_routes():
+    from fastapi.routing import APIRoute
+    import app.main as main
+    def walk(rs):
+        for r in rs:
+            if hasattr(r, "original_router"): yield from walk(r.original_router.routes)
+            elif isinstance(r, APIRoute): yield r
+    out = set()
+    for r in walk(main.app.routes):
+        if r.path.startswith("/addons/") and "/convs/{cid}" in r.path:
+            for m in r.methods & {"GET", "DELETE"}: out.add((m, r.path))
+    return sorted(out)
+
+
+ADDON_ROUTES = _conv_addon_routes()
+
+
+def test_the_sweep_finds_the_group_add_ons():
+    assert len(ADDON_ROUTES) >= 40, len(ADDON_ROUTES)
+
+
+@pytest.mark.parametrize("method,path", ADDON_ROUTES)
+def test_a_group_add_on_is_its_chats_members_only(client, conv, method, path):
+    b = login(client, B)
+    url = path.replace("{cid}", conv).replace("{uid}", "usr_riya").replace("{card_id}", "card_x")
+    r = client.request(method, url, headers=b)
+    assert r.status_code in (403, 404), (method, url, r.status_code, r.text[:160])
