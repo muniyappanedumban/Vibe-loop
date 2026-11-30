@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { api, setStepUpHandler, type StepUpNeed } from './api';
 
 type Pending = StepUpNeed & { resolve: (t: string | null) => void };
-const LABEL: Record<string, string> = { password: 'Password', totp: 'Authenticator code', email: 'Code by email', sms: 'Code by SMS' };
+const LABEL: Record<string, string> = { password: 'Password', totp: 'Authenticator code', email_code: 'Code by email', sms_code: 'Code by SMS' };
+const channel = (m: string) => (m === 'sms_code' ? 'sms' : 'email');
 
 export function StepUpSheet() {
   const [p, setP] = useState<Pending | null>(null);
@@ -15,20 +16,21 @@ export function StepUpSheet() {
     setStepUpHandler(n => new Promise<string | null>(resolve => {
       cur.current?.resolve(null);  // only one prompt at a time
       const x = { ...n, resolve }; cur.current = x; setP(x);
-      setMethod(n.methods[0] ?? 'password'); setValue(''); setErr(null); setSent(false);
+      setMethod(n.methods[0] ?? 'password'); setValue(''); setErr(null); setSent(false); setBusy(false);
     }));
-    return () => setStepUpHandler(null);
+    return () => { cur.current?.resolve(null); cur.current = null; setStepUpHandler(null); };
   }, []);
   if (!p) return null;
-  const done = (t: string | null) => { p.resolve(t); cur.current = null; setP(null); };
-  const isCode = method === 'email' || method === 'sms';
+  const done = (t: string | null) => { p.resolve(t); if (cur.current !== p) return; cur.current = null; setP(null); setValue(''); };   // a newer question is never closed by an older one's answer
+  const mine = () => cur.current === p;
+  const isCode = method === 'email_code' || method === 'sms_code';
   const send = async () => { setBusy(true); setErr(null);
-    try { await api('/me/step-up/code', { method: 'POST', body: { scope: p.scope, channel: method } }); setSent(true); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
+    try { await api('/me/step-up/code', { method: 'POST', body: { scope: p.scope, channel: channel(method) } }); if (mine()) setSent(true); } catch (e) { if (mine()) setErr((e as Error).message); } finally { if (mine()) setBusy(false); } };
   const confirm = async () => { setBusy(true); setErr(null);
     const body: Record<string, string> = { scope: p.scope };
-    if (method === 'password') body.password = value; else if (method === 'totp') body.totp = value.trim(); else { body.code = value.trim(); body.channel = method; }
+    if (method === 'password') body.password = value; else if (method === 'totp') body.totp = value.trim(); else { body.code = value.trim(); body.channel = channel(method); }
     try { const r = await api<{ stepUpToken: string }>('/me/step-up', { method: 'POST', body }); done(r.stepUpToken); }
-    catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
+    catch (e) { if (mine()) setErr((e as Error).message); } finally { if (mine()) setBusy(false); } };
   return (
     <div className="modal-back" role="dialog" aria-modal="true" aria-labelledby="stepup-h" onKeyDown={e => e.key === 'Escape' && done(null)}
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'grid', placeItems: 'center', zIndex: 1000 }}>

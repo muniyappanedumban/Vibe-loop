@@ -23,7 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
-from .security import current_user, current_user_any, audit, decode_access, verify_password
+from .security import current_user, current_user_any, audit, decode_access, proved_within, verify_password
 from .ratelimit import enforce, client_ip
 
 router = APIRouter()
@@ -51,6 +51,10 @@ def _on(db: Session) -> bool:
     from .user_app import setting
     return bool(setting(db, "security.stepUp"))
 
+def fresh(authorization: str) -> bool:
+    """Did the person sign in within the last five minutes? A renewed token doesn't count as a sign-in."""
+    return proved_within(authorization, FRESH_SIGNIN)
+
 def methods(u: M.User) -> list[str]:
     m = []
     if u.password_hash and not u.password_hash.startswith("!"): m.append("password")
@@ -65,19 +69,22 @@ def require_step_up(scope: str) -> Callable:
     assert scope in STEP_SCOPES
     def dep(authorization: str = Header(default=""), x_step_up: str = Header(default=""), u: M.User = Depends(current_user_any), db: Session = Depends(get_db)) -> M.User:
         if not _on(db): return u
-        try:
-            if time.time() - int(decode_access(authorization.split(" ", 1)[1]).get("iat", 0)) <= FRESH_SIGNIN: return u
-        except Exception: pass
+        if fresh(authorization): return u
         if x_step_up and _token_ok(x_step_up, u, scope): return u
         raise HTTPException(401, {"code": "step_up_required", "scope": scope, "methods": methods(u), "message": "Confirm it's you to continue"})
     return dep
 
 
+def _suspended_only_export(u: M.User, scope: str):
+    """A suspended person keeps their right to their own data: they may confirm for that, and for nothing else."""
+    if u.suspended and scope != "export": raise HTTPException(403, "Account suspended")
+
 class StepCodeIn(BaseModel):
     scope: str = Field(pattern="^(" + "|".join(STEP_SCOPES) + ")$"); channel: str = Field(default="email", pattern="^(email|sms)$")
 
 @router.post("/me/step-up/code")
-def step_code(b: StepCodeIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def step_code(b: StepCodeIn, req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
+    _suspended_only_export(u, b.scope)
     from .auth_otp import issue
     if b.channel == "sms" and not getattr(u, "phone_verified", False): raise HTTPException(400, "Add and verify a mobile number first")
     target = u.phone if b.channel == "sms" else u.email
@@ -89,7 +96,8 @@ class StepIn(BaseModel):
     code: str | None = Field(default=None, pattern=r"^\d{6}$"); channel: str = Field(default="email", pattern="^(email|sms)$")
 
 @router.post("/me/step-up")
-def step_up(b: StepIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def step_up(b: StepIn, req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
+    _suspended_only_export(u, b.scope)
     enforce("mfa_verify", "stepup:" + u.id, client_ip(req))
     ok, how = False, ""
     if b.password and u.password_hash: ok, how = verify_password(b.password, u.password_hash), "password"
@@ -106,7 +114,8 @@ def step_up(b: StepIn, req: Request, u: M.User = Depends(current_user), db: Sess
     audit(db, u.handle, "auth.step_up" + ("" if ok else "_failed"), b.scope); db.commit()
     if not ok:
         from .routes_security import ONCE
-        raise HTTPException(401, "That didn't match — try again" + (f". {ONCE}" if b.totp and not b.password else ""))
+        from fastapi.responses import JSONResponse   # the words stay a plain "detail" (app 206 shows them); the code beside it tells it from an expired token
+        return JSONResponse({"detail": "That didn't match — try again" + (f". {ONCE}" if b.totp and not b.password else ""), "code": "step_up_wrong"}, status_code=401)
     exp = int(time.time()) + STEP_TTL
     return {"stepUpToken": _token(u.id, u.token_version or 0, b.scope, exp), "scope": b.scope, "expiresIn": STEP_TTL}
 
@@ -190,7 +199,7 @@ def admin_delete_guard(request: HTTPConnection, authorization: str = Header(defa
     from .security import decode_access
     try: claims = decode_access(authorization.split(" ", 1)[1])
     except Exception: return  # unauthenticated: the route's own auth answers 401/403
-    if time.time() - int(claims.get("iat", 0)) <= FRESH_SIGNIN: return
+    if fresh(authorization): return
     u = db.get(M.User, claims.get("sub"))
     if u and x_step_up and _token_ok(x_step_up, u, "admin_change"): return
     raise HTTPException(401, {"code": "step_up_required", "scope": "admin_change", "methods": methods(u) if u else ["password"],

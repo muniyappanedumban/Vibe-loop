@@ -58,12 +58,14 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     if (need) {
       if (!stepUp && stepUpHandler) {
         const t = await stepUpHandler(need);
+        if (getToken() !== tok) throw new ApiError('You were signed out meanwhile. Nothing was sent.', 401);   // a waiting action belongs to the sign-in it was started in
         if (t) return api<T>(path, opts, t);
       }
       throw new ApiError(need.message ?? "Confirm it's you to continue", 401);  // not a sign-out
     }
     const msg = typeof d === 'string' ? d : Array.isArray(d) ? d.map((x: { msg?: string }) => x.msg ?? JSON.stringify(x)).join('; ') : `Request failed (${res.status})`;
-    if (res.status === 401 && tok) setSession(null);
+    const wrong = (data as { code?: string } | null)?.code === 'step_up_wrong';   // a wrong password in the sheet isn't a sign-out; an expired token is
+    if (res.status === 401 && tok && !wrong && getToken() === tok) setSession(null);   // a late answer to an earlier sign-in ends nobody else's
     const ra = Number(res.headers.get('Retry-After'));
     throw new ApiError(msg, res.status, Number.isFinite(ra) && ra > 0 ? ra : null);
   }
@@ -125,8 +127,9 @@ export type Uploaded = { url: string; kind: string; mime: string; size: number; 
 /** Resumable upload through /uploads (5 MB chunks, resumes from the server's `received` on 409). */
 export async function uploadFile(file: File, onProgress?: (pct: number) => void): Promise<Uploaded> {
   const start = await api<{ uploadId: string; chunkSize: number }>('/uploads', { method: 'POST', body: { filename: file.name, size: file.size, mime: file.type } });
-  let off = 0;
+  let off = 0; const began = getToken();
   while (off < file.size) {
+    if (getToken() !== began) throw new ApiError('You were signed out meanwhile. The upload stopped.', 401);
     const res = await fetch(`${API_URL}/uploads/${start.uploadId}/chunk?offset=${off}`, { method: 'PUT', headers: { Authorization: `Bearer ${getToken()}`, 'Content-Type': 'application/octet-stream' }, body: file.slice(off, off + start.chunkSize) });
     const j = await res.json().catch(() => ({}));
     if (res.status === 409 && typeof j.received === 'number') { off = j.received; continue; }
