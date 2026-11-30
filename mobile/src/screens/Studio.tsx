@@ -22,7 +22,7 @@ import { enqueue, isNetworkError } from '../lib/outbox';
 import { uploadMedia } from '../lib/uploads';
 import { ApiError } from '../lib/api';
 import { useLimit, useDefaults, useFeature, useConfig } from '../lib/config';
-import { enabledVideoTypes, videoMaxSec, tooLong, type VideoType } from '../lib/videoTypes';
+import { enabledVideoTypes, videoMaxSec, tooLong, fmtDur, type VideoType } from '../lib/videoTypes';
 import * as DocumentPicker from 'expo-document-picker';
 import { useAutosave, listDrafts } from '../lib/drafts';
 import { schedulePresets, fmt } from './PostMedia';
@@ -131,7 +131,7 @@ export function NewPost({ navigation, route }: any) {
   const publish = async () => {
     if (mode === 'story' && heldChoice) return show(`${BLINK_NOT_YET} Choose who sees it again.`, 'err');
     if (captionMissing(text, !!local || tray.items.length > 0 || !!fromHush?.url)) return show(mode === 'story' ? 'Add a line of text, a photo or a video to your Blink' : 'Write something or add a photo or video', 'err');
-    if (local?.kind === 'video' && tooLong(local.duration, vEdit.trimEnd - vEdit.trimStart, vidMax)) return show(`Videos can be up to ${vidMax}s — use Auto Cut or trim`, 'err');
+    if (local?.kind === 'video' && tooLong(local.duration, vEdit.trimEnd - vEdit.trimStart, vidMax)) return show(`Videos can be up to ${fmtDur(vidMax)} — use Auto Cut or trim`, 'err');
     const multi = mode === 'post' && extra.length > 0; const sched = mode !== 'story' && schedAt != null;
     if (!isOnline && (multi || sched)) return show('Go online to post several photos or schedule a Drop', 'err');
     if (sched && schedAt! < Date.now() + 60_000) return show('Pick a publish time at least a minute from now', 'err');
@@ -220,8 +220,8 @@ export function NewPost({ navigation, route }: any) {
         {mode !== 'thought' ? (<>
           <View style={{ marginTop: 12 }}>
             {mode === 'post' && local?.kind === 'video' && vTypes.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }} accessibilityLabel="Video type">
-              <Chip label={`Drop · ${postVidMax}s`} active={!videoType} onPress={() => setVideoType(null)} />
-              {vTypes.map(t => <Chip key={t.key} label={`${t.label} · ${videoMaxSec(t.key, limits, postVidMax)}s`} active={videoType === t.key} onPress={() => setVideoType(t.key)} />)}
+              <Chip label={`Drop · ${fmtDur(postVidMax)}`} active={!videoType} onPress={() => setVideoType(null)} />
+              {vTypes.map(t => <Chip key={t.key} label={`${t.label} · ${fmtDur(videoMaxSec(t.key, limits, postVidMax))}`} active={videoType === t.key} onPress={() => setVideoType(t.key)} />)}
             </View> : null}
             <MediaTray tray={tray} maxVideoSec={vidMax} onError={m => show(m, 'err')} editable={darkroomOn} allowedFilters={Array.isArray(glow?.lenses) ? glow!.lenses : null} />
             {mode === 'story' && !heldChoice && !tray.items.length ? <VoiceBlink text={text} hue={hue} hours={hoursOk} close={audience !== 'public'} onDone={() => { draft.discard(); show(`Voice Blink live for ${hoursOk}h`); setTimeout(() => navigation.goBack(), 700); }} onError={m => show(m, 'err')} /> : null}

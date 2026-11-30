@@ -17,3 +17,5 @@ export function videoMaxSec(type: VideoType | null, limits: Record<string, unkno
 }
 /** Too long for the cap, unless the trim already brings it under (same 0.5 s grace as before). */
 export const tooLong = (dur: number | undefined, trimmed: number | undefined, max: number) => (dur ?? 0) > max + 0.5 && (trimmed ?? dur ?? 0) > max + 0.5;
+/** Friendly length: seconds only under a minute ("45s"), whole minutes as "1 min" / "10 min", else "1 min 30s". */
+export const fmtDur = (sec: number) => { const s = Math.max(0, Math.round(sec)); if (s < 60) return `${s}s`; const m = Math.floor(s / 60), r = s % 60; return r ? `${m} min ${r}s` : `${m} min`; };
