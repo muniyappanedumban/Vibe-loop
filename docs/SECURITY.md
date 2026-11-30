@@ -63,7 +63,7 @@ JSON request log (request id, method, path without query, status, ms, user id). 
 - No MFA for owner accounts (the `mfa_required` flag exists but is not enforced); the admin console uses the same password/OTP login.
 - Staff is a single `owner` role; no fine-grained admin permissions or 4-eyes approval beyond approval tokens.
 - No antivirus/malware scanning or image re-encoding (EXIF/location metadata is not stripped). Video length relies on `ffprobe` when installed.
-- Signed attachment links are bearer links until they expire (1–2 × `MEDIA_LINK_TTL_SEC`); anyone a member forwards the link to can open it.
+- Signed links are bearer links until they expire: chat files at most `MEDIA_LINK_TTL_SEC` (900 s, one window, no grace), paid files `STORE_LINK_TTL_SEC` (300 s), other private files 300 s; the S3 link they lead to never outlives them. Whoever loses access stops within that time. Anyone a link is forwarded to can open it until then.
 - Rate limits are fixed in code (not admin-tunable); the in-memory backend is per process.
 - No WAF / bot detection / CAPTCHA; no automated dependency or container scanning in CI.
 - Account deletion requests are recorded but fulfilment is manual; retention is dry-run only.

@@ -26,7 +26,8 @@ def owns(db: Session, u: M.User | None, p: M.Product) -> bool:
 def file_link(p: M.Product) -> str | None:
     if not p.media_url: return None
     from .routes_media import signed_attachment
-    return signed_attachment({"url": p.media_url})["url"]
+    from .config import STORE_LINK_TTL_SEC
+    return signed_attachment({"url": p.media_url}, STORE_LINK_TTL_SEC)["url"]      # a refund or a block ends it within this time
 
 def product_json(p: M.Product, db: Session | None = None, u: M.User | None = None, owner_view: bool = False) -> dict:
     mine = owner_view or (db is not None and owns(db, u, p))
