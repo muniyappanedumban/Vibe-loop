@@ -320,7 +320,7 @@ def _q(S, f):
     with S() as db: return f(db)
 def an_old_row_in_the_callers_session_erases_nobody(S):
     """The caller's session still holds the person as they were (a member of the staff who once asked to be deleted starts the purge): what another one committed since decides."""
-    for act in ("purge", "fulfil"):
+    for act in ("purge", "fulfil", "request"):
         now = M.now_ms(); person(S, {"deleteAt": now - 9, "deleteRequestedAt": now - 99})
         from app import privacy_act as PA2
         with S() as db:
@@ -329,16 +329,32 @@ def an_old_row_in_the_callers_session_erases_nobody(S):
         keep, T.purge_user, erased = T.purge_user, lambda db, u, by: erased.append(u.id), []
         try:
             with S() as db:
-                old = db.get(M.User, U); _ = old.settings; db.commit()
-                with S() as o: x = o.get(M.User, U); x.settings = {"k": 1}; o.commit()      # cancelled meanwhile
+                old, req = db.get(M.User, U), db.get(M.PrivacyRequest, "sl_old"); _ = (old.settings, req.status); db.commit()
+                with S() as o:      # cancelled meanwhile; "request": only the request, the dates still stand
+                    if act == "request": o.get(M.PrivacyRequest, "sl_old").status = "cancelled"
+                    else: o.get(M.User, U).settings = {"k": 1}
+                    o.commit()
                 if act == "purge": T.purge_due(db)
                 else:
                     try: PA2.act(db, "sl_old", "fulfil", db.get(M.User, STAFF))
                     except Exception as e: assert getattr(e, "status_code", 0) == 409, repr(e)
-                assert old.settings == {"k": 1}, act      # read anew, the same object
+                assert (req.status == "cancelled") if act == "request" else old.settings == {"k": 1}, act      # read anew, the same object
         finally: T.purge_user = keep
         assert U not in erased, act
-CASES = [an_old_row_in_the_callers_session_erases_nobody, who_is_the_same_person, keeping_the_account_closes_every_request, an_old_echo_puts_no_privacy_choice_back, a_suspended_persons_deletion_is_held, a_row_that_is_gone, a_request_without_a_date_is_no_dead_end, an_erased_row_stays_as_it_is, two_deletion_requests_one_date, staff_carry_out_only_what_still_stands, nothing_is_put_back, nothing_that_was_lifted_comes_back, its_own_part_is_merged_too, what_the_route_writes_is_there, what_was_set_before_is_kept, a_push_held_back_by_focus]
+def decided_by_somebody_else_meanwhile(S):
+    """An access request that the session still holds as waiting was rejected by another member of the staff: it is refused and stays rejected."""
+    from fastapi import HTTPException
+    from app import privacy_act as PA2
+    for action in ("fulfil", "reject"):
+        person(S, {})
+        with S() as db: [db.delete(x) for x in db.query(M.PrivacyRequest).filter_by(user_id=U)]; db.flush(); db.add(M.PrivacyRequest(id="sl_acc", user_id=U, kind="access", status="pending", at=1)); db.commit()
+        with S() as db:
+            req = db.get(M.PrivacyRequest, "sl_acc"); _ = req.status; db.commit()
+            with S() as o: o.get(M.PrivacyRequest, "sl_acc").status = "rejected" if action == "fulfil" else "fulfilled"; o.commit()
+            with pytest.raises(HTTPException) as e: PA2.act(db, "sl_acc", action, db.get(M.User, STAFF), "A reason that is long enough.")
+            assert e.value.status_code == 409
+        with S() as db: assert db.get(M.PrivacyRequest, "sl_acc").status == ("rejected" if action == "fulfil" else "fulfilled")
+CASES = [decided_by_somebody_else_meanwhile, an_old_row_in_the_callers_session_erases_nobody, who_is_the_same_person, keeping_the_account_closes_every_request, an_old_echo_puts_no_privacy_choice_back, a_suspended_persons_deletion_is_held, a_row_that_is_gone, a_request_without_a_date_is_no_dead_end, an_erased_row_stays_as_it_is, two_deletion_requests_one_date, staff_carry_out_only_what_still_stands, nothing_is_put_back, nothing_that_was_lifted_comes_back, its_own_part_is_merged_too, what_the_route_writes_is_there, what_was_set_before_is_kept, a_push_held_back_by_focus]
 @pytest.mark.parametrize("case", CASES, ids=lambda f: f.__name__)
 def test_rule(client, case):
     from app.db import SessionLocal
