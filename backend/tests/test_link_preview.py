@@ -47,7 +47,7 @@ HTML = b'<html><head><title> Plain  title </title><meta property="og:title" cont
 H = [(b"Content-Type", b"text/html; charset=utf-8")]
 
 
-def test_reads_the_page_words_and_image_address():
+def test_reads_the_page_words_and_image_address(client):
     with SessionLocal() as db: out = LP.fetch(db, "https://blog.example.com/post", pool=Pool(_Resp(200, H, HTML)))
     assert out == {"title": "Chai & code", "description": "About chai", "image": "https://blog.example.com/img/c.png", "siteName": "Chai Blog",
                    "url": "https://blog.example.com/post", "domain": "blog.example.com"}
@@ -55,19 +55,19 @@ def test_reads_the_page_words_and_image_address():
 
 
 @pytest.mark.parametrize("loc,code", [(b"http://blog.example.com/", 400), (b"https://intranet.local/", 400), (b"https://10.0.0.1/", 400), (b"", 422)])
-def test_every_redirect_is_checked_again(loc, code):
+def test_every_redirect_is_checked_again(client, loc, code):
     with SessionLocal() as db, pytest.raises(HTTPException) as e:
         LP.fetch(db, "https://blog.example.com/", pool=Pool(_Resp(302, [(b"Location", loc)] if loc else [])))
     assert e.value.status_code == code
 
 
-def test_redirects_are_capped_and_relative_ones_followed():
+def test_redirects_are_capped_and_relative_ones_followed(client):
     p = Pool(*[_Resp(301, [(b"Location", b"/next")]) for _ in range(LP.MAX_REDIRECTS + 1)])
     with SessionLocal() as db, pytest.raises(HTTPException) as e: LP.fetch(db, "https://a.example/", pool=p)
     assert e.value.detail == "Too many redirects" and p.urls[1] == "https://a.example/next"
 
 
-def test_not_html_and_too_big():
+def test_not_html_and_too_big(client):
     with SessionLocal() as db, pytest.raises(HTTPException) as e: LP.fetch(db, "https://a.example/f.pdf", pool=Pool(_Resp(200, [(b"Content-Type", b"application/pdf")], b"%PDF")))
     assert e.value.status_code == 422
     big = b"<title>Big</title>" + b"x" * (LP.MAX_BYTES * 3)
@@ -86,7 +86,7 @@ def test_off_by_default_then_cached(client, riya, admin, monkeypatch):
 
 
 @pytest.mark.parametrize("url", ["https://a.example:8443/", "https://a.example:22/", "https://a.example:6379/x"])
-def test_only_web_ports_even_after_a_redirect(url):           # vibeloop3 LK1: no port probing through us
+def test_only_web_ports_even_after_a_redirect(client, url):           # vibeloop3 LK1: no port probing through us
     with SessionLocal() as db, pytest.raises(HTTPException) as e: LP.fetch(db, url, pool=Pool())
     assert e.value.status_code == 400
     with SessionLocal() as db, pytest.raises(HTTPException) as e: LP.fetch(db, "https://a.example/", pool=Pool(_Resp(302, [(b"Location", url.encode())])))
@@ -107,7 +107,7 @@ def test_cache_key_and_charset_and_slow_pages(client, riya, admin, monkeypatch):
         assert v["until"] - LP.M.now_ms() <= LP.SLOW_TTL_MS               # a slow page is tried again within a minute
 
 
-def test_cache_stays_bounded(monkeypatch):
+def test_cache_stays_bounded(client, monkeypatch):
     monkeypatch.setattr(LP, "KEEP_ROWS", 3)
     with SessionLocal() as db:
         for i in range(6): db.add(LP.M.KV(ns=LP.NS, key=f"old{i}", value={"until": 1}))
