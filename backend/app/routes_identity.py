@@ -250,8 +250,10 @@ def change_handle(b: HandleIn, u: M.User = Depends(current_user), db: Session = 
 
 @router.get("/me/accounts-for-email")
 def accounts_for_email(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    accts = db.scalars(select(M.User).where(M.User.email == u.email).order_by(M.User.created_at)).all()
-    return {"email": mask_email(u.email), "count": len(accts), "max": MAX_ACCOUNTS_PER_EMAIL, "accounts": [user_json(a) for a in accts if a.verified]}
+    from .signup_proof import theirs
+    accts = theirs(db, u.email)
+    if u.id not in {a.id for a in accts}: accts = [u]   # it carries the address but never proved it: who else is there, and how many, is nothing to it
+    return {"email": mask_email(u.email), "count": len(accts), "max": MAX_ACCOUNTS_PER_EMAIL, "accounts": [user_json(a) for a in accts]}
 
 # ---------- friends ----------
 @router.get("/friends")
