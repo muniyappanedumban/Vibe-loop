@@ -5,6 +5,7 @@ import hashlib, json, os, secrets, shutil, subprocess
 from .perms import perm
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
+from typing import Literal
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
@@ -82,6 +83,7 @@ def drop(db: Session, s: M.UploadSession):
 class UploadIn(BaseModel):
     filename: str = Field(min_length=1, max_length=200); size: int = Field(gt=0); mime: str = Field(default="", max_length=100)
     sha256: str | None = Field(default=None, pattern=r"^[0-9a-fA-F]{64}$"); durationSec: float | None = Field(default=None, ge=0)
+    videoType: Literal["shorts", "story", "vlog", "promotion", "job", "other"] | None = None      # asked before any byte comes: on, and not too long by the declared length
 @router.post("/uploads")
 def start(b: UploadIn, u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
     from . import transfer_limits as TL
@@ -92,6 +94,7 @@ def start(b: UploadIn, u: M.User = Depends(write_limit("upload_init")), db: Sess
     ext = ext_of(b.filename)
     if ext not in ALLOWED: raise HTTPException(415, "This file type isn't allowed")
     kind, mime, _ = ALLOWED[ext]
+    if b.videoType: type_check(db, u, b.videoType, b.durationSec if kind == "video" else None)
     name = os.path.basename(b.filename.replace("\\", "/"))[:200]
     s = M.UploadSession(owner_id=u.id, filename=name, ext=ext, mime=mime, kind=kind, size=b.size, sha256=(b.sha256 or "").lower() or None, duration_sec=b.durationSec)
     db.add(s); db.commit(); open(part_path(s.id), "wb").close()
@@ -161,6 +164,13 @@ def check_video_length(mf: M.MediaFile | None, limit: int = MAX_VIDEO_SEC):
     """Posts/Blinks: videos must be ≤ 60 s (ffprobe when installed, else client-declared duration)."""
     if mf and mf.kind == "video" and mf.duration_sec and mf.duration_sec > limit + 0.5:
         raise HTTPException(400, f"Videos for posts and Blinks must be {limit} seconds or shorter")
+
+def type_check(db: Session, u: M.User, video_type: str, seconds: float | None):
+    """Before an upload: this video type is on, and the length (declared, or measured) fits it. The post checks again with the measured length."""
+    from .config_resolver import resolve
+    from .user_app import video_limit
+    mx = video_limit(resolve(db, u), video_type)
+    if seconds and seconds > mx + 0.5: raise HTTPException(400, f"{video_type.capitalize()} videos must be {mx} seconds or shorter")
 
 def media_for(db: Session, url: str | None) -> M.MediaFile | None:
     if not url or not url.startswith("/media/"): return None
