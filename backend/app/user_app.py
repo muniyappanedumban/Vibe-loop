@@ -159,9 +159,31 @@ def validate(override: dict) -> str | None:
 def get(cfg: dict, path: str):
     d = cfg
     for k in path.split("."):
-        if not isinstance(d, dict) or k not in d: return copy.deepcopy(BY_PATH[path]["default"])
+        if not isinstance(d, dict): return unreadable(path)
+        if k not in d: return copy.deepcopy(BY_PATH[path]["default"])
         d = d[k]
+    t, want = BY_PATH[path]["type"], {"bool": bool, "int": int, "str": str}
+    if t in want and (not isinstance(d, want[t]) or (t == "int" and isinstance(d, bool))): return unreadable(path)   # only a hand-written row can be like this
+    if t == "multi":   # what staff left out stays out: names nobody knows are dropped, the rest counts. Old tab names are translated by their readers
+        if not isinstance(d, list): return unreadable(path)
+        ok = [x for x in d if x in BY_PATH[path]["options"] or (path == "defaults.glow.feedTabs" and isinstance(x, str) and x in LEGACY_TABS)]
+        if len(ok) != len(d): unreadable(path)
+        return ok
+    if t in ("int", "enum", "version", "str") and check_value(BY_PATH[path], d): return unreadable(path)   # outside its limits or its list
     return d
+
+# A yes/no setting nobody can read: which answer protects people? Named one by one. Those that could shut out the very staff who repair the row
+# (or everybody: apps and senders that aren't there) keep their default, and it is logged. Everything else: off.
+PROTECT_ON = {"defaults.glow.privateProfile", "security.twoFactor", "security.newDeviceAlerts", "security.sessionList", "privacy.selfDelete", "privacy.selfExport", "privacy.nominee", "safety.ageGate", "safety.teenDefaults",
+              "safety.parentalConsent", "safety.appeals", "safety.scanUploads", "safety.hashBlocklist", "spam.autoRestrict", "addons.hush.safeArrival"}
+KEEP_DEFAULT = {"security.staffMfaRequired", "security.stepUp", "security.signupBotCheck", "auth.requirePhone", "access.maintenance", "access.readOnly", "access.forceUpdate"}
+def unreadable(path: str):
+    from .feature_registry import _tell
+    _tell("setting can't be read", path)
+    if path == "defaults.hush.callTypes": return []   # its default allows everything
+    if path == "security.adminIpAllow": return "unreadable"   # no network matches it; the owner is never held to the list (staff_security)
+    return safe_side(path) if BY_PATH[path]["type"] == "bool" else copy.deepcopy(BY_PATH[path]["default"])
+def safe_side(path: str) -> bool: return BY_PATH[path]["default"] if path in KEEP_DEFAULT else path in PROTECT_ON
 
 def setting(db, path: str, user=None):
     """Resolved value for this user (layers: base → country → zone → slab → lang)."""

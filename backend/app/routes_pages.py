@@ -48,7 +48,7 @@ def clean_items(items_kind: str | None, items: list | None) -> list:
 def features(db: Session, authorization: str = "") -> dict:
     from .routes_config import optional_user
     return R.resolve(db, optional_user(db, authorization) if authorization else None)["features"]
-def kind_on(f: dict, kind: str) -> bool: return kind not in KIND_FEATURE or bool(f.get(KIND_FEATURE[kind], True))
+def kind_on(f: dict, kind: str) -> bool: return kind not in KIND_FEATURE or f.get(KIND_FEATURE[kind]) is True
 
 def snapshot(p: M.Page) -> dict:
     return {"module": p.module, "kind": p.kind, "title": p.title, "summary": p.summary, "body": p.body, "coverUrl": p.cover_url,
