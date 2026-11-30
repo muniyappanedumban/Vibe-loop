@@ -99,7 +99,7 @@ def test_only_our_own_signature_is_taken_off(sent, kept):
 def test_a_draft_sent_back_with_its_view_link_stores_the_plain_one(client, riya, place):
     up = place.upload(client, riya)
     d = client.put("/me/drafts/d_round1", json={"kind": "post", "body": {"text": "x", "mediaUrl": up["url"]}}, headers=riya).json(); shown = d["view"][up["url"]]
-    d = client.put("/me/drafts/d_round1", json={"kind": "post", "body": {"text": "x", "mediaUrl": shown, "media": [{"url": shown}]}, headers=riya).json()
+    d = client.put("/me/drafts/d_round1", json={"kind": "post", "body": {"text": "x", "mediaUrl": shown, "media": [{"url": shown}]}}, headers=riya).json()
     assert d["body"]["mediaUrl"] == up["url"] and d["body"]["media"] == [{"url": up["url"]}] and "sig=" not in str(d["body"])
 
 # ---- staff and business content: public when it goes live, not when saved
