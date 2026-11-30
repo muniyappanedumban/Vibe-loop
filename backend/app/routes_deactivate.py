@@ -71,8 +71,8 @@ def deactivate(b: DeactivateIn, req: Request, authorization: str = Header(defaul
         from .routes_security import totp_match
         ok = totp_match(decrypt(u.totp_secret) or "", b.totp) is not None
     else:
-        try: ok = time.time() - int(decode_access(authorization.split(" ", 1)[1]).get("iat", 0)) <= FRESH_SEC
-        except Exception: ok = False
+        from .security import proved_within
+        ok = proved_within(authorization, FRESH_SEC)   # the last real proof (password/code), carried by refreshes; not iat, which a refresh renews (vibeloop3 D2)
     if not ok: raise HTTPException(403, "Confirm it's you: enter your password or authenticator code (or sign in again first)")
     now = M.now_ms()
     db.flush(); db.refresh(u, with_for_update=True)

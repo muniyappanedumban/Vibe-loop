@@ -146,3 +146,16 @@ def test_deactivated_shares_the_pending_deletion_hiding(client, riya):     # vib
     assert client.post("/auth/login", json={"email": "riya@vibeloop.app", "password": DEMO_PASSWORD}).status_code == 200
     with SessionLocal() as db: assert uid not in pending_deletion_ids(db) and not blocked_between(db, "u2", uid)
     assert any(x["id"] == uid for x in client.get("/users/u1/followers", headers=u2).json()["items"])
+
+
+def test_a_renewed_token_is_not_a_fresh_sign_in(client, riya):     # vibeloop3 D2: a new iat from a refresh doesn't count as proof
+    import jwt, time
+    from app.config import JWT_SECRET
+    from app.security import decode_access
+    tok = client.post("/auth/login", json={"email": "riya@vibeloop.app", "password": DEMO_PASSWORD}).json()["token"]
+    c = decode_access(tok); c["iat"] = int(time.time()); c["auth"] = int(time.time()) - 3600     # made just now, proved an hour ago
+    h = {"Authorization": "Bearer " + jwt.encode(c, JWT_SECRET, "HS256")}
+    assert client.post("/me/deactivate", headers=h, json={"confirm": me(client, h)["handle"]}).status_code == 403
+    c["auth"] = int(time.time()) - 60
+    h = {"Authorization": "Bearer " + jwt.encode(c, JWT_SECRET, "HS256")}
+    assert client.post("/me/deactivate", headers=h, json={"confirm": me(client, h)["handle"]}).status_code == 200
