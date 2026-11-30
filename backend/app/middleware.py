@@ -31,8 +31,11 @@ def kill_for(path: str) -> str | None:
 
 SCREEN_AREAS = {"/payouts": ("Payout", "payouts"), "/live": ("Live", "live"), "/towns": ("Towns", "towns"), "/status": ("Vibes", "statuses")}
 
+_WAYS_OUT = __import__("re").compile(r"^/live/[^/]+/end$")
+
 def config_area(path: str):
     """Server-driven config enforcement: (kind, key) for paths gated by app-config."""
+    if _WAYS_OUT.match(path): return None   # R6: a switched-off section never traps a person mid-action (a host can always end a live)
     for pre, k in SCREEN_AREAS.items():
         if _match(path, (pre,)): return "screen", k
     if _match(path, CHAT_PREFIXES): return "module", "chat"

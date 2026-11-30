@@ -49,7 +49,8 @@ def test_reverse_is_approximate(client, riya):
     assert d["approximate"] is True and d["lat"] == 12.97 and d["lng"] == 77.59
 
 
-def test_nearby_public_posts_only_with_rounded_distance(client, riya):
+def test_nearby_public_posts_only_with_rounded_distance(client, riya, admin):
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"nearby": True}}).status_code == 200   # R6: Nearby is off by default
     u1 = client.post("/auth/login", json={"email": "riya@vibeloop.app", "password": "Vibeloop2026"})
     near = client.post("/posts", headers=riya, json={"kind": "thought", "text": "near post", "place": "MG Road", "lat": 12.975, "lng": 77.606}).json()
     far = client.post("/posts", headers=riya, json={"kind": "thought", "text": "far post", "place": "Mysuru", "lat": 12.30, "lng": 76.64}).json()
