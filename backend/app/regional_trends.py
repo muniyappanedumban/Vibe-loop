@@ -32,7 +32,9 @@ def curation(db: Session) -> dict:
 
 def compute(db: Session, hours: int, state: str | None, country: str | None, limit: int = 20) -> dict:
     now = M.now_ms(); since = now - hours * 3_600_000
-    days = {dt.datetime.fromtimestamp((since + i * 86_400_000) / 1000, dt.timezone.utc).strftime("%Y-%m-%d") for i in range(hours // 24 + 2)}
+    # PostView.day is a UTC day here, and an India day once F-DAY (vibeloop5 be5ef8c9) lands: ask for both, last_at does the exact cut
+    ist = dt.timezone(dt.timedelta(hours=5, minutes=30))
+    days = {dt.datetime.fromtimestamp((since + i * 86_400_000) / 1000, tz).strftime("%Y-%m-%d") for i in range(hours // 24 + 2) for tz in (dt.timezone.utc, ist)}
     q = (select(PostView.post_id, PostView.viewer_id, M.User.state, M.User.profile)
          .join(M.User, M.User.id == PostView.viewer_id).where(PostView.day.in_(days), PostView.last_at >= since))
     if state: q = q.where(M.User.state == state.upper())

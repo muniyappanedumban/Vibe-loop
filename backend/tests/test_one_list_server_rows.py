@@ -53,3 +53,18 @@ def test_row376_search_type_filter_narrows_results(client, riya):
     kinds = lambda rs: {x["type"] for x in rs}   # noqa: E731   (search_v3: the type each result was found as)
     assert {"people", "posts"} <= kinds(every)                      # needs Postgres (pg_trgm): SQLite runners can't run search v3
     assert people and kinds(people) == {"people"} and posts and kinds(posts) == {"posts"}
+
+
+
+def test_row431_views_filed_under_an_india_day_still_count(client):      # vibeloop3: F-DAY writes PostView.day in IST
+    import datetime as dt
+    from app import models as M, regional_trends as RT
+    from app.db import SessionLocal
+    from app.models_signals import PostView
+    ist = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).strftime("%Y-%m-%d"); now = M.now_ms(); n = 9_200_000
+    with SessionLocal() as db:
+        db.add(M.Post(id="p_ist", author_id="usr_riya", kind="sound", text="", audience="public", sound="snd_ist", tags=[], hue=1, at=now))
+        for v in ("u1", "u2", "u3"):
+            db.get(M.User, v).state = "TN"; n += 1; db.add(PostView(id=n, post_id="p_ist", viewer_id=v, day=ist, first_at=now, last_at=now))
+        db.commit()
+        assert "snd_ist" in [s["key"] for s in RT.compute(db, 24, "TN", None)["sounds"]]
