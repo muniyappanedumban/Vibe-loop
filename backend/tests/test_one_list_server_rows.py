@@ -163,3 +163,13 @@ def test_row1788_reviews_from_blocked_or_suspended_people_are_not_shown_or_count
     with SessionLocal() as db: db.get(M.User, b).suspended = True; db.commit()
     r = client.get("/users/u1/vouches", headers=riya).json()
     assert r["count"] == 0 and r["avg"] is None
+
+
+def test_row1474_contact_form_answers_with_a_real_ticket_and_is_rate_limited(client, riya, monkeypatch):
+    from app import ratelimit
+    body = {"module": "glow", "category": "technical", "subject": "Upload stuck", "details": "My video stays at 90% for an hour."}
+    t = client.post("/support/tickets", headers=riya, json=body).json()
+    assert t["ticket"].startswith("SU-") and t["status"] == "open" and client.get(f"/support/tickets/{t['id']}", headers=riya).json()["ticket"] == t["ticket"]   # a real, findable ticket
+    monkeypatch.setitem(ratelimit.WRITE_LIMITS, "report", (1, 100, 3600)); ratelimit.limiter.reset()
+    client.post("/support/tickets", headers=riya, json={**body, "subject": "Another one"})
+    assert client.post("/support/tickets", headers=riya, json={**body, "subject": "And again"}).status_code == 429
