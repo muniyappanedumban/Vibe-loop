@@ -16,7 +16,7 @@ def staff(client, email, role, totp=False):
     return h, uid
 
 def aged(h, hours):
-    c = jwt.decode(h["Authorization"][7:], JWT_SECRET, ["HS256"]); c["iat"] = int(time.time()) - hours * 3600
+    c = jwt.decode(h["Authorization"][7:], JWT_SECRET, ["HS256"]); c["iat"] = c["auth"] = int(time.time()) - hours * 3600
     return {"Authorization": "Bearer " + jwt.encode(c, JWT_SECRET, "HS256")}
 
 

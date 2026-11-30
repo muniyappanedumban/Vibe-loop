@@ -18,15 +18,30 @@ def password_ok(pw: str) -> str | None:
     if pw.lower() == pw or not any(c.isdigit() for c in pw): return "Use upper & lower case letters and a number"
     return None
 
-def make_access(user: M.User, sid: str | None = None) -> str:
+def _time(t) -> bool: return isinstance(t, int) and not isinstance(t, bool) and 0 < t <= time.time() + JWT_LEEWAY_SEC
+
+def make_access(user: M.User, sid: str | None = None, auth: int | None = None) -> str:
+    """auth: when the person really proved who they are (seconds). A renewal copies it; nothing but a sign-in makes a new one."""
     claims = {"sub": user.id, "role": user.role, "tv": user.token_version or 0, "exp": int(time.time()) + ACCESS_TTL_MIN * 60, "iat": int(time.time())}
     if sid: claims["sid"] = sid
+    if _time(auth): claims["auth"] = auth
     return jwt.encode(claims, JWT_SECRET, "HS256")
 
 def decode_access(token: str) -> dict:
     """Verify an access JWT: HS256 only, exp/iat/sub required, small clock-skew leeway. Raises jwt.PyJWTError."""
     if len(token) > 2048: raise jwt.InvalidTokenError("token too long")
     return jwt.decode(token, JWT_SECRET, ["HS256"], leeway=JWT_LEEWAY_SEC, options={"require": ["exp", "iat", "sub"]})
+
+def auth_of(token: str) -> int | None:
+    """The proof time of a valid token. None: not there, not a number, in the future, or the token isn't ours. None is never fresh."""
+    try: t = decode_access(token).get("auth")
+    except jwt.PyJWTError: return None
+    return t if _time(t) else None
+
+def proved_within(authorization: str, seconds: int) -> bool:
+    """The ONE place that decides whether a sign-in is recent. iat says when a token was made, and a renewal makes one."""
+    t = auth_of(authorization[7:]) if authorization.startswith("Bearer ") else None
+    return t is not None and time.time() - t <= seconds
 
 def current_user(authorization: str = Header(default=""), db: Session = Depends(get_db)) -> M.User:
     return _auth(authorization, db, allow_suspended=False)

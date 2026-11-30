@@ -76,6 +76,7 @@ class MineIn(BaseModel): on: bool
 def put_mine(b: MineIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not _on(db, u): raise HTTPException(403, "Safe search is turned off")
     if is_teen(u) and not b.on: raise HTTPException(403, "Safe search stays on for teen accounts")
+    from .private_account import fresh_settings; fresh_settings(db, u)
     u.settings = {**(u.settings or {}), "safeSearch": b.on}; db.commit(); return get_mine(u, db)
 
 

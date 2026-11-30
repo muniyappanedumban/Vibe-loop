@@ -1,4 +1,5 @@
 // Full reaction library picker: 1000 VibeMoji (Glow) or 1000 BubbleMoji (Hush), searchable, lazily rendered small.
+import { MoModal } from '../lib/motion';
 import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, FlatList, TextInput, Modal, StyleSheet } from 'react-native';
 import { VIBEMOJI } from '../lib/vibemoji';
@@ -11,7 +12,7 @@ export function ReactionSheet({ kind, open, onClose, onPick }: { kind: 'vibe' | 
   const [q, setQ] = useState('');
   const list = useMemo(() => (kind === 'vibe' ? VIBEMOJI : BUBBLEMOJI).filter(m => !q || (m.name + ' ' + m.category).toLowerCase().includes(q.toLowerCase())), [kind, q]);
   return (
-    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
+    <MoModal visible={open} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable accessibilityRole="button" style={s.backdrop} onPress={onClose} accessibilityLabel="Close reactions" />
       <View style={s.sheet}>
         <View style={s.grab} />
@@ -23,7 +24,7 @@ export function ReactionSheet({ kind, open, onClose, onPick }: { kind: 'vibe' | 
               {kind === 'vibe' ? <VibeMoji id={item.id} size={34} /> : <BubbleMoji id={item.id} size={34} />}
             </Pressable>)} />
       </View>
-    </Modal>
+    </MoModal>
   );
 }
 const s = StyleSheet.create({

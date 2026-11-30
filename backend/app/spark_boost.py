@@ -220,7 +220,8 @@ def boost_json(db: Session, b: SparkBoost) -> dict:
 @router.get("/boosts/quote")
 def quote(budget: int = Query(ge=100, le=100_000_000), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = settings(db)
-    return {"enabled": s["enabled"], "canBuy": not (u.profile or {}).get("teen"), "pricePerImpression": price(s), "estimatedImpressions": budget // price(s),
+    from .ads_auction import known_adult
+    return {"enabled": s["enabled"], "canBuy": known_adult(u), "pricePerImpression": price(s), "estimatedImpressions": budget // price(s),
             "maxMultiplier": s["maxMultiplier"], "minBudget": s["minBudget"], "maxDays": s["maxDays"], "label": "Boosted",
             "note": "Nothing is set aside: each impression is paid from the wallet when it is shown, and the boost pauses while the wallet is empty."}
 
@@ -228,7 +229,7 @@ def quote(budget: int = Query(ge=100, le=100_000_000), u: M.User = Depends(curre
 def buy(b: BoostIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = settings(db)
     if not s["enabled"]: raise HTTPException(403, "Spark Boost is turned off")
-    if (u.profile or {}).get("teen"): raise HTTPException(403, "Boosts are for adults")
+    from .ads_auction import adults_only; adults_only(u, "Boosts are for adults")
     if b.budget < s["minBudget"]: raise HTTPException(400, f"Minimum boost is ₹{s['minBudget'] / 100:g}")
     if b.days > s["maxDays"]: raise HTTPException(400, f"Boosts run at most {s['maxDays']} days")
     _target(db, b.targetKind, b.targetId, u.id)

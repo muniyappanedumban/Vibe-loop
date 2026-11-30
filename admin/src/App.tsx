@@ -586,8 +586,8 @@ function Privacy() {
     const saved = st.settings!.privacy.retentionDays; const d = days ?? saved;
     return <div className="grid g2-1">
       <Card title="Data subject requests" extra={<LivePill />}><table><thead><tr><th>ID</th><th>User</th><th>Type</th><th>Received</th><th>Status</th><th /></tr></thead><tbody>
-        {r.data!.map(x => <tr key={x.id}><td className="mono">{x.id}</td><td>{x.user}</td><td><Pill tone={x.kind.includes('delet') ? 'red' : 'violet'}>{x.kind}</Pill></td><td className="muted">{when(x.at)}</td><td><St v={x.status} /></td>
-          <td className="r">{x.status === 'pending' && <div className="row end"><button disabled={busy} className="btn sm prism" onClick={() => run(() => api(`/admin/privacy/${x.id}/fulfil`, { method: 'POST' }), `${x.id} fulfilled`, r.reload)}>Fulfil</button><button disabled={busy} className="btn sm ghost" onClick={() => run(() => api(`/admin/privacy/${x.id}/reject`, { method: 'POST' }), `${x.id} rejected`, r.reload)}>Reject</button></div>}</td></tr>)}
+        {r.data!.map(x => <tr key={x.id}><td className="mono">{x.id}</td><td>{x.user}</td><td><Pill tone={x.kind.includes('delet') ? 'red' : 'violet'}>{x.kind}</Pill></td><td className="muted">{when(x.at)}</td><td><St v={x.status} />{x.overdue ? <Pill tone="red">overdue</Pill> : null}{x.undated ? <Pill tone="gold">no waiting time</Pill> : null}{x.held ? <Pill tone="red">{`held since ${when(x.heldSince!)}: suspended`}</Pill> : null}{x.first ? <Pill tone="violet">{`1 of 2: ${x.first.action} by ${x.first.by}, until ${when(x.first.until)}${x.first.reason ? `: ${x.first.reason}` : ''}`}</Pill> : null}</td>
+          <td className="r">{['pending', 'scheduled'].includes(x.status) && <div className="row end">{x.undated && <button disabled={busy} className="btn sm" onClick={() => run(() => api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/start`, { method: 'POST' }).then(y => { if (y.secondPerson) throw new Error(y.message); return y; }), `${x.id}: the waiting time runs, the person was told`, r.reload)}>Start waiting time</button>}<button disabled={busy} className="btn sm prism" onClick={() => run(() => api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/fulfil`, { method: 'POST' }).then(y => { if (y.secondPerson) throw new Error(y.message); return y; }), `${x.id} fulfilled`, r.reload)}>Fulfil</button><button disabled={busy} className="btn sm ghost" onClick={() => run(async () => { const reason = prompt('Why? The person reads this sentence.') || ''; const y = await api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/reject`, { method: 'POST', body: { reason } }); if (y.secondPerson) throw new Error(y.message); return y; }, `${x.id} rejected`, r.reload)}>Reject</button></div>}</td></tr>)}
         {!r.data!.length && <tr><td colSpan={6} className="empty">No privacy requests. Users file them from the mobile app’s privacy settings.</td></tr>}
       </tbody></table></Card>
       <Card title="Retention policy">
@@ -1189,7 +1189,7 @@ const FEATURE_DESC: Record<string, string> = {
   blog: 'The Loopdown / Hush Notes (blog)', news: 'Fresh Wire (news)', appLinks: 'Get the Apps page', reviews: 'Reviews master switch', productReviews: 'Real Talk product reviews (needs Stash)', vouches: 'Vouches (creator reviews)', speakUp: 'Speak Up reports & tickets', promos: 'VibeLoop brand promos',
   chatCopy: 'Hush · Copy & Paste', quickPolish: 'Hush · Quick Polish (on-device grammar)', phrasebook: 'Hush · Phrasebook (common phrases)', smartChips: 'Hush · Smart reply chips', slashCommands: 'Hush · Slash commands', mysteryDrop: 'Hush · Mystery Drop', togetherTimer: 'Hush · Together Timer', placeDrop: 'Hush · Place Drop (location card)', partyChat: 'Hush · Party Chat (24h group)', readAloud: 'Hush · Read Aloud', chatExport: 'Hush · Chat export', hopBack: 'Hop Back between modules', hopShare: 'Hop Share to latest chat', outbox: 'Offline Outbox', fileDrop: 'Hush · File Drop (1 GB)', lenses: 'Glow · Vibe Lenses', autoEdit: 'Glow · Auto Edit for video', miniVote: 'Glow · Mini Vote polls', pin3: 'Glow · Pin 3', saveStack: 'Glow · Save Stack', loveTrail: 'Glow · Love Trail', moodDrop: 'Mood Drop', emojiSuggest: 'Emoji suggestions while typing',
   realtime: 'Realtime gateway (live messages over WebSocket)', readReceipts: 'Read receipts (seen ticks)', typing: 'Typing indicators', voiceNotes: 'Voice notes in chats', calls: 'Voice & video calls (WebRTC)', push: 'Push notifications (Expo)',
-  e2ee: 'End-to-end encrypted chats', snaps: 'Snaps (view-once photo drops)', storyViewers: 'Story viewers list', followRequests: 'Follow requests for private accounts', liveCamera: 'Live camera with lens overlays', demoMode: 'Offline demo button on sign-in', chatMedia: 'Hush · Photos & videos in chats', moodMedia: 'Hush · Photo & video Moods', hushSettings: 'Hush · Control Room (Hush settings)',
+  e2ee: 'End-to-end encryption (1:1 text, only when both devices have keys)', snaps: 'Snaps (view-once photo drops)', storyViewers: 'Story viewers list', followRequests: 'Follow requests for private accounts', liveCamera: 'Live camera with lens overlays', demoMode: 'Offline demo button on sign-in', chatMedia: 'Hush · Photos & videos in chats', moodMedia: 'Hush · Photo & video Moods', hushSettings: 'Hush · Control Room (Hush settings)',
 };
 const SCREEN_KEYS = ['Home', 'Explore', 'Create', 'Motion', 'Profile', 'Chats', 'Friends', 'Vibes', 'Towns', 'ChatMe', 'NewLoop', 'LoopDetail', 'FanReact', 'Archive', 'Copilot', 'Editor', 'Audio', 'Memory',
   'ReleaseGate', 'Earnings', 'Payout', 'Notifications', 'Settings', 'Loops', 'Library', 'Sparks', 'NewPost', 'Vault', 'ChatThread', 'Search', 'Live', 'Emoji', 'Features', 'Growth', 'Trust', 'Learn',
@@ -2584,15 +2584,15 @@ function E2eePage() {
       <div className="kpis">
         <Kpi label="Members with keys" value={n0(d.usersWithKeys)} />
         <Kpi label="Devices" value={n0(d.devices)} sub="public keys registered" />
-        <Kpi label="Encrypted chats" value={n0(d.e2eeConvs)} />
+        <Kpi label="1:1 chats where both have a key" value={n0(d.e2eeConvs)} />
         <Kpi label="Encrypted messages" value={n0(d.encryptedMessages)} />
       </div>
       <div className="grid g2">
         <Card title="What staff can’t see">
           <ul className="steps">
-            <li><b>Message contents of encrypted chats.</b> The server stores ciphertext only; text shows as “[encrypted]” everywhere in admin.</li>
+            <li><b>The text of encrypted messages.</b> A chat can hold both kinds. The server stores ciphertext only; text shows as “[encrypted]” everywhere in admin.</li>
             <li>Encrypted messages can’t be searched, edited, forwarded or moderated by staff. Reports on them only include what the reporter chooses to share.</li>
-            <li>Push previews for encrypted chats always say “New message”.</li>
+            <li>Push previews for encrypted messages always say “New message”.</li>
             <li>We can still see metadata: who is in a chat, when messages were sent, and sizes.</li>
           </ul></Card>
         <Card title="Honest scope">

@@ -2,6 +2,7 @@
 // after Home is on screen. Skippable after skipAfterSec with a visible countdown; non-skippable only if the server
 // enables it (owner: ≤6 s, ≤2/day — server-enforced) and the app still caps it at 6 s. Never: in Hush, for teens,
 // over calls/sign-in/payments/security screens, or when the kill switch is on. Always labelled.
+import { MoModal } from '../lib/motion';
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, View, Text, Pressable, Image } from 'react-native';
 import { Btn } from './UI';
@@ -51,7 +52,7 @@ export function PromoInterstitial() {
   const media = it.media?.url ? (it.media.url.startsWith('/') ? useSession.getState().apiUrl + it.media.url : it.media.url) : null;
   const label = it.labelText ?? it.label ?? 'Sponsored';
   return (
-    <Modal visible animationType="fade" onRequestClose={() => { if (it.skippable && left === 0) close('close'); }}>
+    <MoModal visible animationType="fade" onRequestClose={() => { if (it.skippable && left === 0) close('close'); }}>
       <View style={{ flex: 1, backgroundColor: '#000' }}>
         {media ? (it.media!.kind === 'video' ? <VideoClip uri={media} h={9999} sound active /> : <Image source={{ uri: media }} style={{ flex: 1 }} resizeMode="cover" />) : null}
         <View style={{ position: 'absolute', top: 52, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -68,7 +69,7 @@ export function PromoInterstitial() {
           {it.cta ? <Btn title={it.cta.label} style={{ marginTop: 14 }} onPress={() => close('click')} /> : null}
         </View>
       </View>
-    </Modal>
+    </MoModal>
   );
 }
 const pill = { backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 } as const;

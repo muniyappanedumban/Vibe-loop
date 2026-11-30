@@ -11,6 +11,7 @@ endpoint charges exactly the cleared price and clients can't change it.
 
 Placements: feed, explore, flicks (between short videos), blinks (between stories). Never Hush, calls or Vault."""
 import base64, hashlib, hmac, json, math
+from fastapi import HTTPException
 from sqlalchemy import String, Integer, BigInteger, select, func
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base
@@ -19,7 +20,7 @@ from .config import JWT_SECRET
 
 PLACEMENTS = ("feed", "explore", "flicks", "blinks")
 BID_TYPES = ("cpm", "cpc", "cpv")
-AUCTION_DEFAULTS = {"floorCpm": 5000, "ctrPrior": 0.01, "viewPrior": 0.3, "priorWeight": 200, "defaultFreqCapPerDay": 3, "tokenTtlSec": 3600}
+AUCTION_DEFAULTS = {"floorCpm": 5000, "ctrPrior": 0.01, "viewPrior": 0.3, "priorWeight": 200, "defaultFreqCapPerDay": 3, "tokenTtlSec": 3600, "reportMinPeople": 5}
 
 
 class AdBid(Base):
@@ -46,18 +47,45 @@ def rates(db: Session, cid: str, cfg: dict) -> tuple[float, float]:
     p_view = (counts.get("view", 0) + w * cfg["viewPrior"]) / (imp + w)
     return p_ctr, p_view
 
+def known_adult(u: M.User) -> bool:
+    """18 or more by a date of birth, and not marked as a teen. No date is not "adult"."""
+    from .routes_trust import age_of
+    b = (u.profile or {}).get("birthDate"); age = age_of(b) if isinstance(b, str) else None
+    return age is not None and age >= 18 and not (u.profile or {}).get("teen")
+
 def personalized(u: M.User) -> bool:
-    """Personalized ads: off for teens (always) and for anyone who switched it off in Ad preferences. Then ranking is
-    contextual only — placement, bid, floor, engagement and reports — never the viewer's interests."""
-    if (u.profile or {}).get("teen"): return False
-    return bool(((u.social or {}).get("adPrefs") or {}).get("personalized", True))
+    """Personalized ads: only for a known adult who switched them on in Ad preferences. For everybody else ranking is
+    contextual only: placement, bid, floor, engagement and reports, never the viewer's interests."""
+    prefs = (u.social or {}).get("adPrefs")
+    return known_adult(u) and isinstance(prefs, dict) and prefs.get("personalized") is True
+
+def trackable(u: M.User | None) -> bool:
+    """May what this person does be tied to this person for an advertiser? The same rule as personalized ads: a known adult who switched them on. Anyone else is only counted."""
+    return u is not None and personalized(u)
+
+def adults_only(u: M.User, words: str) -> None:
+    """No date of birth isn't "adult"."""
+    if not known_adult(u): raise HTTPException(403, words if (u.profile or {}).get("teen") else f"{words}. It needs a date of birth that says you are 18 or more")
+
+def reporters(db: Session, c) -> int:
+    """How many different people reported this ad, ever: one person is one, whichever way it was sent (ad: or campaign:). Not counted: accounts that are suspended or deleted,
+    and those of the advertiser itself."""
+    from . import models_ads as A
+    adv = db.get(A.Advertiser, c.advertiser_id) if getattr(c, "advertiser_id", None) else None; own = {adv.owner_id} if adv else set()
+    if adv and (o := db.get(M.KV, ("org", adv.id))): own |= set(((o.value or {}).get("members") or {}))
+    return db.scalar(select(func.count(func.distinct(M.Report.reporter_id))).join(M.User, M.User.id == M.Report.reporter_id)
+                     .where(M.Report.target.in_((f"campaign:{c.id}", f"ad:{c.id}")), M.User.suspended == False, M.User.settings["deletedAt"].as_string().is_(None), M.Report.reporter_id.not_in(own or {""}))) or 0  # noqa: E712
+
+def report_min(cfg: dict) -> int:
+    """From how many people on reports count. A value nobody can read is the default, never an error in an ad slot."""
+    n = cfg.get("reportMinPeople"); return n if isinstance(n, int) and not isinstance(n, bool) and 2 <= n <= 100_000 else AUCTION_DEFAULTS["reportMinPeople"]
 
 def quality(db: Session, c, u: M.User, p_ctr: float, cfg: dict) -> float:
     mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])} if personalized(u) else set()
     wanted = {str(x).lower() for x in ((c.targeting or {}).get("interests") or [])}
     relevance = (0.3 if mine & wanted else (0.15 if not wanted else 0.0)) if personalized(u) else 0.15  # contextual: same for everyone
     engagement = min(p_ctr / cfg["ctrPrior"], 3.0) / 3.0          # 0..1, prior-relative
-    reports = db.scalar(select(func.count()).select_from(M.Report).where(M.Report.target == f"campaign:{c.id}")) or 0
+    reports = reporters(db, c); reports = reports if reports >= report_min(cfg) else 0
     return max(0.2, min(2.0, 0.6 + relevance + 0.8 * engagement - 0.1 * reports))
 
 def ecpm(b: AdBid, p_ctr: float, p_view: float) -> float:

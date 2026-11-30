@@ -13,7 +13,7 @@ def boosts():
     with SessionLocal() as db: return db.query(SB.SparkBoost).count(), db.query(A.AdWalletEntry).count()
 def buy(c, h, pid): return c.post("/boosts", json={"targetKind": "post", "targetId": pid, "budget": 10000}, headers=h)
 @pytest.fixture()
-def shop(client, admin):
+def shop(client, admin, dated):   # u5 opens a business account: a known adult
     on(client, admin); _, adv = creator_wallet(client, admin)
     with SessionLocal() as db: assert db.scalar(select(A.Advertiser.owner_id).where(A.Advertiser.id == adv["id"])) == "u5" and not db.scalar(select(A.Advertiser.id).where(A.Advertiser.owner_id == "u4"))
     return adv["id"], login(client, "u4@demo.vibeloop.app"), post("u4", "mine")

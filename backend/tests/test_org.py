@@ -3,6 +3,8 @@ verification desk, and the seat that unlocks Organisation mode (#152)."""
 from app.routes_org import gstin_ok, _GST_CHARS
 from tests.conftest import login
 from tests.test_v4 import upload
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # who buys and sells here is an adult; the seed's people have no date
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 

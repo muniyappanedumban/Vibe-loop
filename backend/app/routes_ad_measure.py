@@ -16,12 +16,12 @@ Insights are aggregate only (country, age band) with buckets under 20 people sup
 health, contacts or minors. A/B tests split viewers deterministically between 2–4 campaigns of one advertiser.
 The Ad Library is public to signed-in users: every ad that ran in the last 90 days, who paid, when, where, and
 spend/impression ranges."""
-import datetime as dt, hashlib, hmac, math, secrets
+import base64, datetime as dt, hashlib, hmac, math, secrets
 from typing import Literal
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Integer, BigInteger, JSON, select, func, UniqueConstraint
+from sqlalchemy import String, Integer, BigInteger, JSON, select, func, or_, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from sqlalchemy.exc import IntegrityError
 from .db import Base, get_db
@@ -71,16 +71,26 @@ def _save_keys(db: Session, adv_id: str, v: dict): db.merge(M.KV(ns="adMeasure",
 
 def _sha(s: str) -> str: return hashlib.sha256(s.encode()).hexdigest()
 
-def click_id(uid: str, cid: str, at: int) -> str:
-    body = f"{uid}.{cid}.{at}"
-    return body + "." + hmac.new(JWT_SECRET.encode(), b"vlclid:" + body.encode(), hashlib.sha256).hexdigest()[:20]
+def _box(adv_id: str):
+    """Each advertiser has a key of its own: what one was given is noise for every other."""
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    return AESGCM(hmac.new(JWT_SECRET.encode(), b"adclick:v1:" + adv_id.encode(), hashlib.sha256).digest())
 
-def parse_click(v: str | None) -> tuple[str, str, int] | None:
+def click_id(uid: str, cid: str, at: int, adv_id: str) -> str:
+    """What the advertiser's website gets: sealed and different each time, so it says neither who it is nor that two clicks are the same person. Good for the click window."""
+    nonce = secrets.token_bytes(12)
+    return "v2." + base64.urlsafe_b64encode(nonce + _box(adv_id).encrypt(nonce, f"{uid}|{cid}|{at}".encode(), b"vlclid")).decode().rstrip("=")
+
+def parse_click(v: str | None, adv_id: str | None = None) -> tuple[str, str, int] | None:
+    """(person, campaign, time); None for what is forged, another advertiser's, or older than the click window. Ids from before (readable, signed) still count until theirs is over."""
     try:
-        uid, cid, at, mac = (v or "").split(".")
-        if hmac.compare_digest(mac, hmac.new(JWT_SECRET.encode(), f"vlclid:{uid}.{cid}.{at}".encode(), hashlib.sha256).hexdigest()[:20]): return uid, cid, int(at)
-    except ValueError: pass
-    return None
+        if (v or "").startswith("v2."):
+            raw = base64.urlsafe_b64decode(v[3:] + "=" * (-len(v[3:]) % 4)); uid, cid, at = _box(adv_id or "").decrypt(raw[:12], raw[12:], b"vlclid").decode().split("|")
+        else:
+            uid, cid, at, mac = (v or "").split(".")
+            if not hmac.compare_digest(mac, hmac.new(JWT_SECRET.encode(), f"vlclid:{uid}.{cid}.{at}".encode(), hashlib.sha256).hexdigest()[:20]): return None
+        at = int(at); return (uid, cid, at) if M.now_ms() - CLICK_WINDOW <= at <= M.now_ms() + 300_000 else None
+    except Exception: return None
 
 def norm_phone(p: str) -> str:
     d = "".join(ch for ch in p if ch.isdigit()); return d[-10:] if len(d) >= 10 else d
@@ -89,20 +99,22 @@ def norm_phone(p: str) -> str:
 # ---------------- attribution ----------------
 def match_user(db: Session, adv_id: str, ev: dict) -> tuple[M.User | None, str | None]:
     """→ (user, campaign hint from vlclid)."""
-    if (c := parse_click(ev.get("vlclid"))):
+    if (c := parse_click(ev.get("vlclid"), adv_id)):
         uid, cid, _ = c
         camp = db.get(A.Campaign, cid)
         if camp and camp.advertiser_id == adv_id: return db.get(M.User, uid), cid
     em, ph = (ev.get("emailSha256") or "").lower(), (ev.get("phoneSha256") or "").lower()
-    if em or ph:
+    found = None
+    if em or ph:      # all of them, also after the one is found: how long the answer takes must say nothing
         for u in db.scalars(select(M.User).where(M.User.id.in_(select(A.AdEvent.user_id).where(A.AdEvent.kind != "invalid",  # refused events don't make someone a viewer
                 A.AdEvent.campaign_id.in_(select(A.Campaign.id).where(A.Campaign.advertiser_id == adv_id))).distinct()))):
-            if em and u.email and _sha(u.email.strip().lower()) == em: return u, None
-            if ph and getattr(u, "phone", None) and _sha(norm_phone(u.phone)) == ph: return u, None
-    return None, None
+            if em and u.email and _sha(u.email.strip().lower()) == em and found is None: found = u
+            if ph and getattr(u, "phone", None) and _sha(norm_phone(u.phone)) == ph and found is None: found = u
+    return found, None
 
 def attribute(db: Session, adv_id: str, u: M.User | None, at: int, hint: str | None) -> tuple[str | None, str]:
-    if not u or (u.profile or {}).get("teen"): return None, "none"
+    from .ads_auction import trackable
+    if not trackable(u): return None, "none"   # not a known adult, or switched off: not attributed; the conversion itself still counts
     camps = select(A.Campaign.id).where(A.Campaign.advertiser_id == adv_id)
     last = lambda kind, win: db.scalar(select(A.AdEvent.campaign_id).where(A.AdEvent.user_id == u.id, A.AdEvent.kind == kind,  # noqa: E731
                                                                            A.AdEvent.campaign_id.in_(camps), A.AdEvent.at <= at, A.AdEvent.at >= at - win).order_by(A.AdEvent.at.desc()).limit(1))
@@ -115,15 +127,17 @@ def record(db: Session, adv_id: str, ev: dict, source: str, user: M.User | None 
     if ev.get("event") not in EVENTS: return {"eventId": ev.get("eventId"), "status": "rejected", "reason": "unknown event"}
     eid = str(ev.get("eventId") or "")[:80]
     if not eid: return {"eventId": None, "status": "rejected", "reason": "eventId required"}
+    if source != "app" and eid.startswith("app:"): return {"eventId": eid, "status": "rejected", "reason": "event ids can't start with app:"}   # else "duplicate" would answer who bought
     now = M.now_ms(); at = int(ev.get("at") or now)
     if at > now + 300_000 or at < now - 7 * DAY: return {"eventId": eid, "status": "rejected", "reason": "event time must be within the last 7 days"}
     if db.scalar(select(AdConversion.id).where(AdConversion.advertiser_id == adv_id, AdConversion.event_id == eid)): return {"eventId": eid, "status": "duplicate"}
     hint = None
     if user is None: user, hint = match_user(db, adv_id, ev)
     cid, how = attribute(db, adv_id, user, at, hint)
-    teen = bool(user and (user.profile or {}).get("teen"))
+    from .ads_auction import trackable
+    who = user.id if trackable(user) else None   # nobody else's id is kept
     cv = AdConversion(advertiser_id=adv_id, event=ev["event"], event_id=eid, value=max(0, min(int(ev.get("value") or 0), 100_000_000)), source=source,
-                      user_id=None if (teen or not user) else user.id, campaign_id=cid, attribution=how, at=at)
+                      user_id=who, campaign_id=cid, attribution=how, at=at)
     try:
         with db.begin_nested(): db.add(cv); db.flush()
     except IntegrityError:
@@ -146,10 +160,14 @@ def _adv_by_key(db: Session, key: str) -> str:
         if hmac.compare_digest((r.value or {}).get("keySha", ""), h): return r.key
     raise HTTPException(401, "Invalid measurement key")
 
+def told(r: dict) -> dict:
+    """What an advertiser hears about one event: taken or not. Never whether it found somebody: a list of e-mails sent one by one must teach nothing (numbers: campaign_report)."""
+    return {k: v for k, v in r.items() if k in ("eventId", "status", "reason")}
+
 @router.post("/measure/conversions")
 def conversions(b: BatchIn, x_vl_key: str = Header(default=""), db: Session = Depends(get_db)):
     adv = _adv_by_key(db, x_vl_key)
-    out = [record(db, adv, e.model_dump(), "api") for e in b.events]; db.commit()
+    out = [told(record(db, adv, e.model_dump(), "api")) for e in b.events]; db.commit()
     return {"results": out, "accepted": sum(r["status"] == "accepted" for r in out)}
 
 @router.get("/measure/px.gif")
@@ -163,11 +181,32 @@ def pixel(p: str = Query(..., max_length=40), e: str = Query(..., max_length=14)
 class AppEventIn(BaseModel):
     advertiserId: str = Field(max_length=40); event: str = Field(max_length=14); eventId: str = Field(min_length=1, max_length=80); value: int = Field(default=0, ge=0, le=100_000_000)
 
+def _app_event(u: M.User, eid: str) -> str:
+    """The key that makes an event count once per person. It names nobody: keyed with the server's secret, so nobody can work it out from a list of accounts.
+    After the server's secret is changed an event from before it can be counted once more."""
+    key = hmac.new(JWT_SECRET.encode(), b"adconv:v1", hashlib.sha256).digest()   # a key of its own, not the one that signs sign-ins
+    return "app:-:" + hmac.new(key, f"{u.id}:{eid}".encode(), hashlib.sha256).hexdigest()[:40]
+
+def own_rows(uid: str):
+    """The conversions that name this person: by user_id, or (rows from before) by an event id that begins with "app:<id>:", compared whole."""
+    head = f"app:{uid}:"
+    return or_(AdConversion.user_id == uid, func.substr(AdConversion.event_id, 1, len(head)) == head)
+
+def forget(db: Session, uid: str) -> None:
+    """Erasure: what the business measured stays a number; nothing in it names the person any more."""
+    head = f"app:{uid}:"
+    for c in db.scalars(select(AdConversion).where(own_rows(uid))):
+        c.user_id = None
+        if c.event_id.startswith(head): c.event_id = "app:-:" + secrets.token_hex(20)
+
+def export(db: Session, uid: str) -> list[dict]:
+    return [{"id": c.id, "advertiser": c.advertiser_id, "event": c.event, "value": c.value, "attribution": c.attribution, "at": c.at} for c in db.scalars(select(AdConversion).where(own_rows(uid)).order_by(AdConversion.at).limit(5000))]
+
 @router.post("/ads/app-events")
 def app_event(b: AppEventIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not db.get(A.Advertiser, b.advertiserId): raise HTTPException(404, "Business not found")
-    r = record(db, b.advertiserId, {"event": b.event, "eventId": f"app:{u.id}:{b.eventId}", "value": b.value}, "app", user=u); db.commit()
-    return {k: v for k, v in r.items() if k != "campaignId"}
+    r = record(db, b.advertiserId, {"event": b.event, "eventId": _app_event(u, b.eventId), "value": b.value}, "app", user=u); db.commit()
+    return {**told(r), "eventId": b.eventId}   # the person's own name for it
 
 @router.get("/ads/campaigns/{cid}/landing")
 def landing(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -177,8 +216,9 @@ def landing(cid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     if not c or c.status != "active": raise HTTPException(404, "Campaign not active")
     url = (c.creative or {}).get("url") or (db.scalar(select(AdCreative.url).where(AdCreative.campaign_id == cid, AdCreative.status == "approved", AdCreative.url != "").limit(1)) or "")
     if not url: raise HTTPException(404, "No landing page")
-    if (u.profile or {}).get("teen"): return {"url": url}  # no tracking id for teens
-    return {"url": url + ("&" if "?" in url else "?") + "vlclid=" + click_id(u.id, cid, M.now_ms())}
+    from .ads_auction import trackable
+    if not trackable(u): return {"url": url}  # no tracking id: not a known adult, or switched off
+    return {"url": url + ("&" if "?" in url else "?") + "vlclid=" + click_id(u.id, cid, M.now_ms(), c.advertiser_id)}
 
 
 # ---------------- advertiser setup + reports ----------------
@@ -201,24 +241,37 @@ def measure_setup(u: M.User = Depends(current_user), db: Session = Depends(get_d
 
 def _day(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc).strftime("%Y-%m-%d")
 
+PEOPLE_MIN = 50
+def people_by_month(db: Session, c: A.Campaign) -> list[dict]:
+    """What an advertiser learns about conversions: per campaign and calendar month how many different people, in tens, from 50 on. No event name, day, arm or value. A month is counted once, from the
+    3rd of the next one, and stays as it is for ever: whoever controls every event learns at most whether 50 people were passed in a month."""
+    now = dt.datetime.fromtimestamp(M.now_ms() / 1000, dt.timezone.utc); start = dt.datetime.fromtimestamp(c.start_at / 1000, dt.timezone.utc); out = []
+    y, m = start.year, start.month
+    while len(out) < 120:
+        ny, nm = (y + 1, 1) if m == 12 else (y, m + 1)
+        if now < dt.datetime(ny, nm, 3, tzinfo=dt.timezone.utc): break
+        key = f"{c.id}:{y}-{m:02}"; k = db.get(M.KV, ("adreport", key))
+        if not k:
+            lo, hi = (int(dt.datetime(a, b, 1, tzinfo=dt.timezone.utc).timestamp() * 1000) for a, b in ((y, m), (ny, nm)))
+            n = db.scalar(select(func.count(func.distinct(AdConversion.user_id))).where(AdConversion.campaign_id == c.id, AdConversion.user_id.isnot(None), AdConversion.at >= lo, AdConversion.at < hi)) or 0
+            try:
+                with db.begin_nested(): k = M.KV(ns="adreport", key=key, value={"people": n // 10 * 10 if n >= PEOPLE_MIN else None}); db.add(k); db.flush()
+            except IntegrityError: k = db.get(M.KV, ("adreport", key), populate_existing=True)   # asked twice at once: the first one counted
+        v = (k.value or {}).get("people") if k else None
+        out.append({"month": key.rsplit(":", 1)[1], "people": v if v is not None else f"fewer than {PEOPLE_MIN}"}); y, m = ny, nm
+    db.commit(); return out
+
 def campaign_report(db: Session, c: A.Campaign) -> dict:
     ev = db.execute(select(A.AdEvent.kind, A.AdEvent.user_id, A.AdEvent.cost, A.AdEvent.day).where(A.AdEvent.campaign_id == c.id)).all()
     imps = [e for e in ev if e[0] == "impression"]
     reach = len({e[1] for e in imps}); spend = sum(e[2] or 0 for e in ev)
-    cv = db.scalars(select(AdConversion).where(AdConversion.campaign_id == c.id)).all()
     by_day: dict = {}
     for e in ev:
-        d = by_day.setdefault(e[3], {"day": e[3], "impressions": 0, "clicks": 0, "spend": 0, "conversions": 0, "value": 0})
+        d = by_day.setdefault(e[3], {"day": e[3], "impressions": 0, "clicks": 0, "spend": 0})
         d["impressions"] += e[0] == "impression"; d["clicks"] += e[0] == "click"; d["spend"] += e[2] or 0
-    for x in cv:
-        d = by_day.setdefault(_day(x.at), {"day": _day(x.at), "impressions": 0, "clicks": 0, "spend": 0, "conversions": 0, "value": 0})
-        d["conversions"] += 1; d["value"] += x.value
-    value = sum(x.value for x in cv); n = len(cv)
     return {"campaignId": c.id, "impressions": len(imps), "reach": reach, "frequency": round(len(imps) / reach, 2) if reach else 0,
-            "clicks": sum(e[0] == "click" for e in ev), "spend": spend, "conversions": n,
-            "byAttribution": {"click": sum(x.attribution == "click" for x in cv), "view": sum(x.attribution == "view" for x in cv)},
-            "byEvent": {e: sum(x.event == e for x in cv) for e in sorted({x.event for x in cv})},
-            "value": value, "cpa": spend // n if n else None, "roas": round(value / spend, 2) if spend else None,
+            "clicks": sum(e[0] == "click" for e in ev), "spend": spend, "conversionsByMonth": people_by_month(db, c),
+            "conversionsNote": f"People, each once per campaign and month, rounded down to tens and only from {PEOPLE_MIN}; a month appears on the 3rd of the next one and doesn't change.",
             "days": sorted(by_day.values(), key=lambda d: d["day"])}
 
 @router.get("/business/campaigns/{cid}/measurement")
@@ -228,20 +281,22 @@ def my_campaign_measurement(cid: str, u: M.User = Depends(current_user), db: Ses
     return campaign_report(db, c)
 
 def age_band(u: M.User) -> str:
-    b = (u.profile or {}).get("birthDate") or ""
-    try: y = int(str(b)[:4])
-    except ValueError: return "unknown"
-    age = dt.datetime.now(dt.timezone.utc).year - y
+    """Of a known adult; anybody else has no band."""
+    from .ads_auction import known_adult
+    from .routes_trust import age_of
+    if not known_adult(u): return "unknown"
+    age = age_of(u.profile["birthDate"])
     return "18-24" if age < 25 else "25-34" if age < 35 else "35-44" if age < 45 else "45-54" if age < 55 else "55+"
 
 @router.get("/business/campaigns/{cid}/audience")
 def audience(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Aggregate reach by country and age band. Buckets with fewer than 20 people show as '<20'. Teens are not counted."""
     from .routes_advertisers import owned_campaign
+    from .ads_auction import known_adult
     from .routes_money import country_of
     _, c = owned_campaign(db, u, cid)
     ids = db.scalars(select(A.AdEvent.user_id).where(A.AdEvent.campaign_id == cid, A.AdEvent.kind == "impression").distinct()).all()
-    people = [p for p in db.scalars(select(M.User).where(M.User.id.in_(ids))).all() if not (p.profile or {}).get("teen")] if ids else []
+    people = [p for p in db.scalars(select(M.User).where(M.User.id.in_(ids))).all() if known_adult(p)] if ids else []
     def bucket(key):
         counts: dict = {}
         for p in people: counts[key(p)] = counts.get(key(p), 0) + 1
@@ -289,11 +344,11 @@ def exp_json(db: Session, x: AdExperiment) -> dict:
         if x.metric == "click":
             conv = db.scalar(select(func.count(func.distinct(A.AdEvent.user_id))).where(A.AdEvent.campaign_id == cid, A.AdEvent.kind == "click")) or 0
         else:
-            conv = db.scalar(select(func.count()).select_from(AdConversion).where(AdConversion.campaign_id == cid, AdConversion.event == x.metric)) or 0
-        arms.append({"campaignId": cid, "reach": reach, "conversions": conv, "rate": round(conv / reach, 4) if reach else 0.0})
+            conv = None   # an arm's conversions would be a small group: a test by conversions has no numbers for the advertiser
+        arms.append({"campaignId": cid, "reach": reach, "conversions": conv, "rate": round(conv / reach, 4) if reach and conv is not None else 0.0})
     best = max(arms, key=lambda r: r["rate"]); rest = [r for r in arms if r is not best]
     conf = None
-    if rest and all(r["reach"] for r in arms):
+    if rest and all(r["reach"] and r["conversions"] is not None for r in arms):
         o = max(rest, key=lambda r: r["rate"]); n1, n2 = best["reach"], o["reach"]
         p = (best["conversions"] + o["conversions"]) / (n1 + n2)
         se = math.sqrt(p * (1 - p) * (1 / n1 + 1 / n2)) if 0 < p < 1 else 0

@@ -3,6 +3,7 @@
 // area name is shown; a searched public place (a park, a café) keeps its real coordinates. The Maps key never leaves the
 // server — search/preview go through /places/*. Without a key the server falls back to places already used on VibeLoop
 // and previews 404, so MapPreview shows a plain location card instead of a map.
+import { MoModal } from '../lib/motion';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Modal, Image, ActivityIndicator, ScrollView, Linking, Platform } from 'react-native';
 import * as Location from 'expo-location';
@@ -79,7 +80,7 @@ export function LocationPicker({ visible, onClose, onPick, current }: { visible:
 
   const typed = q.trim();
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <MoModal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: 'rgba(14,24,56,0.35)', justifyContent: 'flex-end' }}>
         <View style={{ backgroundColor: C.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '92%', paddingBottom: Platform.OS === 'ios' ? 28 : 16 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', padding: S.lg, paddingBottom: S.sm }}>
@@ -117,6 +118,6 @@ export function LocationPicker({ visible, onClose, onPick, current }: { visible:
           </View>
         </View>
       </View>
-    </Modal>
+    </MoModal>
   );
 }

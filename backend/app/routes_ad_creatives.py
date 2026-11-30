@@ -154,7 +154,8 @@ def has_creatives(db: Session, cid: str) -> bool:
 def for_slot(db: Session, c: A.Campaign, place: str, u: M.User) -> AdCreative | None:
     """Approved creative of this campaign that fits the placement (rotates by viewer so each sees a stable one)."""
     from .promo_settings import format_on  # Promotion Centre format switches: a format that is off is never served
-    teen = bool((u.profile or {}).get("teen"))
+    from .ads_auction import known_adult
+    teen = not known_adult(u)   # or not known to be 18
     ok = [x for x in db.scalars(select(AdCreative).where(AdCreative.campaign_id == c.id, AdCreative.status == "approved").order_by(AdCreative.at)).all()
           if place in FORMAT_PLACEMENTS[x.format] and not (teen and x.format == "lead_form") and format_on(db, x.format)]
     return ok[sum(map(ord, u.id)) % len(ok)] if ok else None
@@ -265,7 +266,7 @@ def submit_lead(crid: str, b: LeadIn, u: M.User = Depends(current_user), db: Ses
     from .crypto_store import encrypt
     cr = db.get(AdCreative, crid)
     if not cr or cr.format != "lead_form" or cr.status != "approved": raise HTTPException(404, "Form not found")
-    if (u.profile or {}).get("teen"): raise HTTPException(403, "Lead forms are for adults")
+    from .ads_auction import adults_only; adults_only(u, "Lead forms are for adults")
     if not b.consent: raise HTTPException(400, "Tick the box to share your details with this business")
     if not _shown(db, cr, u): raise HTTPException(404, "Form not found")
     want = (cr.lead_form or {}).get("fields") or []

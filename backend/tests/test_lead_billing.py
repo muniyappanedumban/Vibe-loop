@@ -5,6 +5,8 @@ from app import models as M, models_ads as A
 from app.db import SessionLocal
 from app.routes_leadforms import LeadResponse
 from tests.test_lead_forms import FORM, person, setup
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # who buys and sells here is an adult; the seed's people have no date
 
 WHY = {"reason": "owner approved lead pricing test"}
 RIYA = "usr_riya"
