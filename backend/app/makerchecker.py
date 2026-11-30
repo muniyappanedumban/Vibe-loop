@@ -113,13 +113,14 @@ def decide(db: Session, rid: str, approver: M.User, approve: bool, note: str) ->
 
 
 # ---------------- API ----------------
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 from .db import get_db
 from .perms import perm
 
 router = APIRouter()
 FIN = perm("finance")
+STAFF_ANY = perm(None)   # approve/reject: the per-request permission is checked in _may_decide
 
 @router.get("/admin/approvals/requests")
 def list_requests(status: str | None = "pending", action: str | None = None, limit: int = Query(100, ge=1, le=500), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
@@ -131,13 +132,28 @@ def list_requests(status: str | None = "pending", action: str | None = None, lim
 
 class DecideIn(BaseModel): note: str = Field(default="", max_length=300)
 
+def approver_perm(r: "ApprovalRequest") -> str:
+    """Who may decide a request: finance for money; resuming publishing or AI generation is an ops/safety call (vibeloop2)."""
+    if r.target == "kill.switch" and (r.payload or {}).get("key") in ("publishing", "ai_generation"): return "ops.write"
+    return "finance.write"
+
+def _may_decide(db: Session, rid: str, a: M.User, request: Request):
+    from .perms import user_perms, money_step_up
+    r = db.get(ApprovalRequest, rid)
+    if not r: raise HTTPException(404, "Request not found")
+    need = approver_perm(r)
+    if a.role != "owner" and need not in user_perms(db, a): raise HTTPException(403, f"Requires permission: {need}")
+    if need.startswith("finance."): money_step_up(db, a, request)   # as FIN did: every staff money decision re-confirms identity
+
 @router.post("/admin/approvals/requests/{rid}/approve")
-def approve(rid: str, b: DecideIn | None = None, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def approve(rid: str, request: Request, b: DecideIn | None = None, a: M.User = Depends(STAFF_ANY), db: Session = Depends(get_db)):
+    _may_decide(db, rid, a, request)
     return req_json(decide(db, rid, a, True, (b.note if b else "")))
 
 @router.post("/admin/approvals/requests/{rid}/reject")
-def reject(rid: str, b: DecideIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def reject(rid: str, b: DecideIn, request: Request, a: M.User = Depends(STAFF_ANY), db: Session = Depends(get_db)):
     if len(b.note.strip()) < 3: raise HTTPException(400, "Say why it's rejected")
+    _may_decide(db, rid, a, request)
     return req_json(decide(db, rid, a, False, b.note))
 
 @router.post("/admin/approvals/requests/{rid}/cancel")

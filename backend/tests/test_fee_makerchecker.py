@@ -39,15 +39,43 @@ def test_rejected_fee_change_never_applies(client, admin):
     assert client.post(f"/admin/approvals/requests/{rid}/reject", json={"note": "not approved: too low"}, headers=admin).status_code == 200 and fee() == 8
 
 
-def test_the_three_switches_wait_for_a_second_person(client, admin):
+def test_stopping_never_waits_but_resuming_does(client, admin):
+    """vibeloop2 M1: in an incident one person stops publishing / payouts / AI at once; switching a stop OFF needs a second person."""
     mc_on(client, admin); fin = finance_staff(client)
     with SessionLocal() as db:
-        u = db.get(M.User, "u5"); u.role = "owner"; db.commit()           # config perm to reach /admin/kv; still a different person
+        u = db.get(M.User, "u5"); u.role = "owner"; db.commit()           # can reach /admin/kv; still a different person
     for k in ("publishing", "payouts", "ai_generation"):
-        r = client.put(f"/admin/kv/kill/{k}", json={"on": True}, headers=fin)
+        assert client.put(f"/admin/kv/kill/{k}", json={"on": True}, headers=fin).status_code == 200        # stop: immediate
+        with SessionLocal() as db: assert db.get(M.KV, ("kill", k)).value["on"] is True
+        r = client.put(f"/admin/kv/kill/{k}", json={"on": False}, headers=fin)                              # resume: pending
         assert r.status_code == 202, (k, r.text)
-        with SessionLocal() as db: assert not ((db.get(M.KV, ("kill", k)).value or {}).get("on"))
+        with SessionLocal() as db: assert db.get(M.KV, ("kill", k)).value["on"] is True
         rid = r.json()["request"]["id"]
         assert client.post(f"/admin/approvals/requests/{rid}/approve", json={"note": "ok"}, headers=admin).status_code == 200
-        with SessionLocal() as db: assert db.get(M.KV, ("kill", k)).value["on"] is True
-    assert client.put("/admin/kv/kill/chat", json={"on": True}, headers=fin).status_code == 200   # other switches unchanged
+        with SessionLocal() as db: assert db.get(M.KV, ("kill", k)).value["on"] is False
+    assert client.put("/admin/kv/kill/chat", json={"on": False}, headers=fin).status_code == 200   # other switches unchanged
+
+
+def test_only_ops_decides_resuming_publishing_and_finance_decides_payouts(client, admin):
+    from app.makerchecker import approver_perm, ApprovalRequest
+    assert approver_perm(ApprovalRequest(target="kill.switch", payload={"key": "publishing"})) == "ops.write"
+    assert approver_perm(ApprovalRequest(target="kill.switch", payload={"key": "ai_generation"})) == "ops.write"
+    assert approver_perm(ApprovalRequest(target="kill.switch", payload={"key": "payouts"})) == "finance.write"
+    assert approver_perm(ApprovalRequest(target="money.settings", payload={})) == "finance.write"
+    mc_on(client, admin)
+    with SessionLocal() as db:
+        u = db.get(M.User, "u5"); u.role = "owner"; db.commit()
+    fin_owner = finance_staff_login(client)
+    client.put("/admin/kv/kill/publishing", json={"on": True}, headers=fin_owner)
+    rid = client.put("/admin/kv/kill/publishing", json={"on": False}, headers=fin_owner).json()["request"]["id"]
+    with SessionLocal() as db:
+        x = db.get(M.User, "u4"); x.role = "finance_admin"; db.commit(); email = x.email
+    from tests.conftest import login
+    fin_only = login(client, email)
+    assert client.post(f"/admin/approvals/requests/{rid}/approve", json={"note": "ok"}, headers=fin_only).status_code == 403   # finance can't resume publishing
+
+
+def finance_staff_login(client):
+    from tests.conftest import login
+    with SessionLocal() as db: email = db.get(M.User, "u5").email
+    return login(client, email)

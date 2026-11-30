@@ -783,8 +783,9 @@ def kv_put(ns: str, key: str, value: dict, a: M.User = Depends(perm("config")), 
     if len(key) > 80: raise HTTPException(400, "key too long")
     small_dict(value, "value", 200, 65_536)
     from . import makerchecker as MC
-    if ns == "kill" and key in MC.FEE_SWITCHES and ((db.get(M.KV, ("kill", key)).value if db.get(M.KV, ("kill", key)) else {}) or {}) != value:
-        if (g := MC.gate(db, a, "fee", "kill.switch", {"key": key, "value": value}, 0, f"switch {key} → {value}")): return g   # R29: second person
+    if ns == "kill" and key in MC.FEE_SWITCHES and ((db.get(M.KV, ("kill", key)).value if db.get(M.KV, ("kill", key)) else {}) or {}).get("on") and not value.get("on"):
+        # R29: RESUMING (a stop switched off) needs a second person; STOPPING never waits — one person must be able to act alone in an incident (vibeloop2 M1)
+        if (g := MC.gate(db, a, "fee", "kill.switch", {"key": key, "value": value}, 0, f"resume {key}")): return g
     db.merge(M.KV(ns=ns, key=key, value=value)); audit(db, a.handle, f"{ns}.set", f"{key}={value}"); db.commit(); return {"ok": True}
 def _mc_kill():
     from . import makerchecker as MC
