@@ -11,5 +11,6 @@ export function sendReport(call: (m: string, p: string, b: object) => Promise<an
 export const reportWords = (s: ReportState, idle: string, sent: string) => (s === 'sent' ? sent : s === 'sending' ? 'Sending your report…' : idle);
 /** The chips of Privacy & Safety open the real report with its category; copyright has its own screen. */
 export const REPORT_CHIPS: { label: string; route: 'SpeakUp' | 'CopyrightReport'; params?: { category: string } }[] = [
+  { label: 'Child safety', route: 'SpeakUp', params: { category: 'child_safety' } },
   { label: 'Spam', route: 'SpeakUp', params: { category: 'violation' } }, { label: 'Harassment', route: 'SpeakUp', params: { category: 'harassment' } }, { label: 'Impersonation', route: 'SpeakUp', params: { category: 'impersonation' } },
   { label: 'Misinformation', route: 'SpeakUp', params: { category: 'violation' } }, { label: 'Scam', route: 'SpeakUp', params: { category: 'scam' } }, { label: 'Copyright', route: 'CopyrightReport' }];

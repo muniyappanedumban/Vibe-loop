@@ -61,7 +61,7 @@ export function ChildSafety() {
       </ul>
       <h2>How to report it</h2>
       <ul>
-        <li><strong>In the app:</strong> open the menu on a post and choose <strong>Report post</strong>, or open <strong>Speak Up</strong> in Help &amp; Support to report a person, a message or anything else.</li>
+        <li><strong>In the app:</strong> open the menu on a post and choose <strong>Report post</strong>, or open <strong>Speak Up</strong> in Help &amp; Support and choose <strong>Child safety</strong> to report a person, a message or anything else. Child safety reports are marked urgent.</li>
         <li><strong>Without the app:</strong> email <a href={mail('Child safety')}>{COMPANY.email}</a> with the subject "Child safety".</li>
       </ul>
       <p><strong>Please don't download, copy or send us the images or videos.</strong> Tell us the @ID and where you saw it.</p>
@@ -73,7 +73,7 @@ export function ChildSafety() {
         <li>We follow child safety laws. We report confirmed CSAM to the authorities as the law requires, and keep what the law requires us to keep.</li>
       </ul>
       <h2>Who can have an account</h2>
-      <p>Nobody under 15 can create an account. Accounts for people aged 15 to 17 aren't open yet. See our <Link to="/terms">terms</Link> and <Link to="/privacy">privacy policy</Link>.</p>
+      <p>VibeLoop is for adults: you must be 18 or older to create an account. If you think a child has an account, please report it. See our <Link to="/terms">terms</Link> and <Link to="/privacy">privacy policy</Link>.</p>
       <h2>Child safety contact</h2>
       <p>{COMPANY.legalName}, email <a href={mail('Child safety')}>{COMPANY.email}</a>, subject "Child safety".</p>
     </Shell>

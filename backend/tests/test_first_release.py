@@ -15,7 +15,7 @@ def born(age: int, days: int = 0) -> str:
 def reg(client, h, b): return client.post("/auth/register", json={"handle": h, "name": "Xy", "email": f"{h}@ex.com", **({"birthDate": b} if b else {})})
 
 @pytest.fixture()
-def release(monkeypatch): monkeypatch.setenv("FIRST_RELEASE", "1"); monkeypatch.setenv("NO_ADS", "1"); monkeypatch.delenv("UNDER18_SIGNUP", raising=False)
+def release(monkeypatch): monkeypatch.setenv("FIRST_RELEASE", "1"); monkeypatch.setenv("NO_ADS", "1")
 
 @pytest.mark.parametrize("v,on", [(None, False), ("", False), ("0", False), (" 0 ", False), ("1", True), ("true", True), ("off", True)])
 def test_anything_but_empty_or_zero_is_on_each_on_its_own(monkeypatch, v, on):
@@ -23,32 +23,28 @@ def test_anything_but_empty_or_zero_is_on_each_on_its_own(monkeypatch, v, on):
         for x in ("FIRST_RELEASE", "NO_ADS"): monkeypatch.delenv(x, raising=False)
         if v is not None: monkeypatch.setenv(k, v)
         assert ask() is on and other() is False
-@pytest.mark.parametrize("v,opens", [(None, False), ("", False), ("0", False), ("true", False), ("yes", False), ("1", True)])
-def test_only_exactly_one_opens_for_minors(release, monkeypatch, v, opens):
-    if v is not None: monkeypatch.setenv("UNDER18_SIGNUP", v)
-    assert F.under18_open() is opens
-
-def test_the_floor_is_15_also_without_the_release_and_with_an_older_saved_13(client, monkeypatch):
+@pytest.mark.parametrize("low", [13, 15, 17])
+def test_the_floor_is_18_also_without_the_release_and_with_an_older_saved_value(client, monkeypatch, low):
     monkeypatch.delenv("FIRST_RELEASE", raising=False); real = T.ua
-    monkeypatch.setattr(T, "ua", lambda db, k, *a: 13 if k == "safety.minAge" else real(db, k, *a))
-    assert reg(client, "age14", born(14)).status_code == 403 and reg(client, "age15", born(15)).status_code == 200
-def test_the_admin_cant_go_below_15(client, admin):
-    r = client.get("/admin/user-app/settings", headers=admin)
+    monkeypatch.setattr(T, "ua", lambda db, k, *a: low if k == "safety.minAge" else real(db, k, *a))
+    for i, b in enumerate((born(13), born(15), born(17), born(18, 1))): assert reg(client, f"young{i}", b).status_code == 403
+    assert reg(client, "adult18x", born(18)).status_code == 200
+def test_the_admin_cant_go_below_18():
     from app.user_app import BY_PATH, check_value
-    assert check_value(BY_PATH["safety.minAge"], 14) and not check_value(BY_PATH["safety.minAge"], 15) and r.status_code in (200, 404)
+    s = BY_PATH["safety.minAge"]; assert s["default"] == 18 and check_value(s, 17) and not check_value(s, 18) and not check_value(s, 21)
+def test_no_country_layer_goes_below_18(client, monkeypatch):
+    from app import config_resolver as R
+    monkeypatch.delenv("FIRST_RELEASE", raising=False); real = R.resolve
+    monkeypatch.setattr(R, "resolve", lambda *a, **k: (lambda c: {**c, "safety": {**c["safety"], "minAge": 13}})(real(*a, **k))); assert reg(client, "layer17", born(17)).status_code == 403
 def test_a_higher_age_of_the_admin_counts(client, admin, monkeypatch):
-    monkeypatch.delenv("FIRST_RELEASE", raising=False); cfg(client, admin, {"safety": {"minAge": 18}}); assert reg(client, "age17", born(17)).status_code == 403
-
+    monkeypatch.delenv("FIRST_RELEASE", raising=False); cfg(client, admin, {"safety": {"minAge": 21}}); assert reg(client, "age20", born(20)).status_code == 403 and reg(client, "age21", born(21)).status_code == 200
 def test_the_date_is_asked_also_when_the_gate_is_switched_off(client, admin, release):
     cfg(client, admin, {"safety": {"ageGate": False}})
     assert reg(client, "nodate", None).status_code == 400 and reg(client, "kid14", born(14)).status_code == 403
-    r = reg(client, "teen17", born(17)); assert r.status_code == 403 and "under 18" in r.json()["detail"]
+    r = reg(client, "teen17", born(17)); assert r.status_code == 403 and "18" in r.json()["detail"]
     assert reg(client, "adult18", born(18, -1)).status_code == 200
     with SessionLocal() as db: assert not db.query(M.User).filter(M.User.handle.in_(["@nodate", "@kid14", "@teen17"])).count()
 def test_the_day_before_the_birthday_is_too_young(client, release): assert reg(client, "almost18", born(18, 1)).status_code == 403
-def test_15_to_17_when_opened_and_never_14(client, release, monkeypatch):
-    monkeypatch.setenv("UNDER18_SIGNUP", "1"); assert reg(client, "kid14b", born(14)).status_code == 403 and reg(client, "teen15", born(15, -1)).status_code == 200
-    with SessionLocal() as db: p = db.query(M.User).filter_by(handle="@teen15").one().profile; assert p["teen"] and p["social_private"]
 def test_the_old_password_sign_up_is_closed(client, release):
     r = client.post("/auth/signup", json={"email": "old@ex.com", "password": "Aa1aaaaaa", "name": "Old", "handle": "oldone"}); assert r.status_code == 403
     with SessionLocal() as db: assert not db.query(M.User).filter_by(email="old@ex.com").count()
@@ -88,7 +84,7 @@ def test_the_same_ad_shows_without_the_release(client, riya, monkeypatch):
     assert client.get("/ads/slot?place=feed", headers=riya).json()["ad"] is not None
     monkeypatch.setenv("NO_ADS", "1"); assert client.get("/ads/slot?place=feed", headers=riya).json()["ad"] is None
 
-@pytest.mark.parametrize("env,off", [("NO_PAYMENTS", lambda c: [c["features"].get(k) for k in F.MONEY]), ("NO_HEALTH", lambda c: [c["addons"]["hush"][k] for k in F.HEALTH])])
+@pytest.mark.parametrize("env,off", [("NO_PAYMENTS", lambda c: [c["features"].get(k) for k in F.MONEY]), ("NO_HEALTH", lambda c: [c["addons"]["hush"][k] for k in F.HEALTH]), ("NO_LIFEREEL", lambda c: [c["features"]["lifeReel"]])])
 def test_the_resolved_config_says_off_for_everybody_and_the_cache_isnt_changed(client, admin, monkeypatch, env, off):
     from app import config_resolver as R
     assert client.put("/admin/money/settings", json={"money": True, "tips": True, "store": True, "subscriptions": True, "ads": True}, headers=admin).status_code == 200
@@ -116,5 +112,21 @@ def test_no_card_and_no_workouts_and_nothing_is_deleted(client, riya, monkeypatc
     assert client.put("/addons/b8/emergency", json=card, headers=riya).status_code == 200
     monkeypatch.setenv("NO_HEALTH", "1")
     for r in (client.get("/addons/b8/emergency", headers=riya), client.put("/addons/b8/emergency", json=card, headers=riya), client.delete("/addons/b8/emergency", headers=riya),
-              client.get("/addons/b8/emergency/usr_riya", headers=riya), client.get("/addons/b16/convs/cv_weekend/workouts", headers=riya)): assert r.status_code == 403, r.text
+              client.get("/addons/b8/emergency/usr_riya", headers=riya), client.get("/addons/b16/convs/cv_weekend/workouts", headers=riya), client.get("/addons/b16/convs/cv_weekend/weather", headers=riya)): assert r.status_code == 403, r.text
     monkeypatch.delenv("NO_HEALTH"); assert client.get("/addons/b8/emergency", headers=riya).json()["card"]["blood"] == "O+"
+
+def test_the_health_list_is_made_of_real_switches():
+    from app.user_app import BY_PATH
+    assert all(BY_PATH[f"addons.hush.{k}"]["type"] == "bool" for k in F.HEALTH) and len(F.HEALTH) == 5
+def test_lifereel_is_off_and_an_old_share_is_closed_but_can_be_deleted(client, riya, monkeypatch):
+    monkeypatch.delenv("NO_LIFEREEL", raising=False)
+    sid = client.post("/me/lifereel/share", json={"period": "all", "audience": "link"}, headers=riya).json()["id"]
+    assert client.get(f"/lifereel/{sid}", headers=riya).status_code == 200
+    monkeypatch.setenv("NO_LIFEREEL", "1")
+    for r in (client.get(f"/lifereel/{sid}", headers=riya), client.get(f"/lifereel/{sid}.pdf", headers=riya)): assert r.status_code == 404
+    assert client.get("/me/lifereel", headers=riya).status_code == 403 and client.delete(f"/me/lifereel/shares/{sid}", headers=riya).status_code == 200
+def test_a_child_safety_report_is_urgent_and_first(client, riya):
+    from app import routes_speakup as SU
+    assert client.post("/speakup", json={"category": "child_safety", "targetType": "none", "details": "somebody is asking children for pictures", "urgent": False}, headers=riya).status_code == 200
+    with SessionLocal() as db:
+        t = db.query(M.Ticket).filter_by(category="child_safety").one(); assert t.priority == "urgent" and SU.PRIORITY_RANK[t.priority] == 0 and SU.resolve_window(t) == 24 * SU.HOUR

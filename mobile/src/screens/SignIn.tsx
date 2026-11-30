@@ -8,7 +8,7 @@ import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { BubbleMoji } from '../chat/BubbleMojiView';
 import { useSession, call, MAX_ACCOUNTS } from '../lib/api';
-import { requestOtp, register, verifyOtp, verifyMfa, OtpTicket, verifySignup, resendSignupCode, deviceCodeLogin, startDeviceApprove, pollDeviceApprove } from '../lib/sync';
+import { requestOtp, signIn, register, verifyOtp, verifyMfa, OtpTicket, verifySignup, resendSignupCode, deviceCodeLogin, startDeviceApprove, pollDeviceApprove } from '../lib/sync';
 import { PhoneField, validPhone, digitsOf } from '../components/PhoneField';
 import { useStore } from '../store/useStore';
 import { useConfig, useLimit, useAccess } from '../lib/config';
@@ -24,7 +24,7 @@ export const handleProblem = (h: string) => {
 
 export default function SignIn({ navigation, route }: any) {
   const sess = useSession(); const adding = !!route?.params?.add;
-  const [tab, setTab] = useState<'in' | 'up'>('in'); const [step, setStep] = useState<'id' | 'code' | 'mfa' | 'verify2' | 'device'>('id'); const [mfaTicket, setMfaTicket] = useState(''); const [mfaCode, setMfaCode] = useState('');
+  const [tab, setTab] = useState<'in' | 'up'>('in'); const [step, setStep] = useState<'id' | 'code' | 'mfa' | 'verify2' | 'device' | 'password'>('id'); const [pw, setPw] = useState(''); const [mfaTicket, setMfaTicket] = useState(''); const [mfaCode, setMfaCode] = useState('');
   const [avail, setAvail] = useState<{ h: string; available: boolean; reason: string | null } | null>(null);
   const [ident, setIdent] = useState(''); const [handle, setHandle] = useState(''); const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [dob, setDob] = useState(''); const [phone, setPhone] = useState('');
   // EM-17-008: ask the server whether the @ID is free (debounced; format errors are caught locally first)
@@ -83,6 +83,13 @@ export default function SignIn({ navigation, route }: any) {
   const resend2 = async (ch: 'email' | 'sms') => {
     try { const t = await resendSignupCode(email, ch); setTwo(x => x ? (ch === 'sms' ? { ...x, phone: t } : { ...x, email: t }) : x); ch === 'sms' ? setPWait(t.resendIn ?? 30) : setEWait(t.resendIn ?? 30); show('New code sent'); }
     catch (e: any) { show(e.message, 'err'); if (e?.retryAfter) ch === 'sms' ? setPWait(e.retryAfter) : setEWait(e.retryAfter); }
+  };
+  // Only accounts that have a password (there is no way to set one in the app); two-factor is still asked
+  const withPassword = async () => {
+    if (busy || ident.trim().length < 3 || !pw) return;
+    sess.setApiUrl(url); setBusy(true);
+    try { const r: any = await signIn(ident.trim(), pw); setPw(''); if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaCode(''); setStep('mfa'); return; } goHome(r); }
+    catch (e: any) { setPw(''); show(e.message, 'err'); } finally { setBusy(false); }
   };
   const deviceCode = async () => {
     if (dHandle.trim().length < 2 || dCode.length !== 6) return;
@@ -151,13 +158,20 @@ export default function SignIn({ navigation, route }: any) {
             <Field label="Your @ID (public username)" value={handle} onChangeText={t => setHandle(t.replace(/\s/g, '').toLowerCase())} autoCapitalize="none" autoCorrect={false} placeholder="@yourname" />
             <Text style={[T.small, { marginTop: -6, marginBottom: 10, color: handle && (handleProblem(handle) || avail?.available === false) ? C.danger : C.inkSoft }]} accessibilityLiveRegion="polite">{handle ? handleProblem(handle) ?? (avail?.h === handle ? (avail.available ? `✓ @${handle.replace(/^@/, '')} is free` : avail.reason) : `dendo.one/@${handle.replace(/^@/, '')} — we'll confirm it's free when you sign up`) : 'Your @ID is public. Your sign-in stays private.'}</Text>
             <Field label="Display name" value={name} onChangeText={setName} placeholder="Riya Kapoor" />
-            {ageGate ? <Field label={`Date of birth (YYYY-MM-DD) — you must be ${Math.max(15, safety?.minAge ?? 15)}+`} value={dob} onChangeText={t => setDob(t.replace(/[^0-9-]/g, '').slice(0, 10))} keyboardType="numbers-and-punctuation" placeholder="2004-08-21" /> : null}
+            {ageGate ? <Field label={`Date of birth (YYYY-MM-DD) — you must be ${Math.max(18, safety?.minAge ?? 18)}+`} value={dob} onChangeText={t => setDob(t.replace(/[^0-9-]/g, '').slice(0, 10))} keyboardType="numbers-and-punctuation" placeholder="2004-08-21" /> : null}
             <Field label="Email (for codes & recovery — never shown)" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="you@example.com" />
             <PhoneField value={phone} onChange={setPhone} label="Mobile number (verified by SMS — never shown)" />
           </>)}
           <Btn title={busy ? 'Sending…' : wait ? `Try again in ${wait}s` : tab === 'up' ? 'Send codes' : 'Send login code'} icon="send" disabled={busy || wait > 0} onPress={send} />
           {tab === 'in' ? <Pressable onPress={() => { setDHandle(ident.trim().startsWith('@') ? ident.trim() : ''); setStep('device'); }} accessibilityRole="button" style={{ marginTop: 12, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>No SMS or email? Use my other device</Text></Pressable> : null}
           <Text style={[T.small, { textAlign: 'center', marginTop: 10 }]}>{tab === 'up' ? 'We verify both your email and your phone. Neither is shown on your profile.' : 'We text or email you a 6-digit code — no password.'} Up to {maxAcc} accounts per email.</Text>
+          {tab === 'in' ? <Pressable onPress={() => { setPw(''); setStep('password'); }} accessibilityRole="button" style={{ marginTop: 4, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>Sign in with a password</Text></Pressable> : null}
+        </>) : step === 'password' ? (<>
+          <Text style={[T.small, { marginTop: S.lg, marginBottom: 8 }]}>Only for accounts that already have a password.</Text>
+          <Field label="Email or @ID" value={ident} onChangeText={setIdent} autoCapitalize="none" autoCorrect={false} autoComplete="username" />
+          <Field label="Password" value={pw} onChangeText={setPw} secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="current-password" />
+          <Btn title={busy ? 'Checking…' : 'Sign in'} icon="lock" disabled={busy || ident.trim().length < 3 || !pw} onPress={withPassword} />
+          <Pressable onPress={() => { setPw(''); setStep('id'); }} accessibilityRole="button" style={{ marginTop: 14, minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>Use a code by SMS or email instead</Text></Pressable>
         </>) : step === 'device' ? (<>
           <View style={{ flexDirection: 'row', gap: 8, marginVertical: S.lg }}>
             {(['code', 'approve'] as const).map(m => <Pressable key={m} onPress={() => { setDMode(m); setApprove(null); }} style={[s.seg, dMode === m && s.segOn]} accessibilityRole="tab" accessibilityState={{ selected: dMode === m }} aria-selected={dMode === m}><Text style={{ fontWeight: '700', color: dMode === m ? '#fff' : C.ink }}>{m === 'code' ? 'Enter a code' : 'Approve there'}</Text></Pressable>)}

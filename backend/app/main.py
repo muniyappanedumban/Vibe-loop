@@ -90,8 +90,9 @@ async def lifespan(_app):
     dispose_engines()
 from .config import api_docs_settings, IS_PROD as _IS_PROD
 from fastapi import Depends as _Dep  # noqa: E402
+from .review_account import guard as _review_guard  # noqa: E402  what Google's review account may change
 from .stepup import admin_delete_guard as _del_guard  # noqa: E402  EM-02-032 step-up before any admin permanent delete
-app = FastAPI(title="VibeLoop API", version="1.0.0", lifespan=lifespan, dependencies=[_Dep(_del_guard)], **api_docs_settings(_IS_PROD))  # DP-04: no public docs in prod
+app = FastAPI(title="VibeLoop API", version="1.0.0", lifespan=lifespan, dependencies=[_Dep(_review_guard), _Dep(_del_guard)], **api_docs_settings(_IS_PROD))  # DP-04: no public docs in prod
 
 from sqlalchemy.exc import TimeoutError as _PoolTimeout  # noqa: E402
 @app.exception_handler(_PoolTimeout)
@@ -506,6 +507,7 @@ class PostMediaIn(BaseModel): url: str = Field(max_length=120, pattern=r'^/media
 class PostIn(BaseModel): id: str | None = Field(default=None, pattern=r'^[\w-]{3,40}$'); kind: str = Field(max_length=20); text: str = Field(min_length=1, max_length=2200); hue: int = Field(default=200, ge=0, le=360); mood: str = Field(default="Happy", max_length=30); interest: str = Field(default="Life", max_length=30); place: str | None = Field(default=None, max_length=120); bg: str | None = Field(default=None, max_length=20); slides: int | None = Field(default=None, ge=0, le=20); mediaUrl: str | None = Field(default=None, max_length=120, pattern=r'^/media/[\w.-]+$'); lens: str | None = Field(default=None, max_length=20); lat: float | None = Field(default=None, ge=-90, le=90); lng: float | None = Field(default=None, ge=-180, le=180); tags: list[str] = Field(default_factory=list, max_length=20); collab: str | None = Field(default=None, max_length=40); sound: str | None = Field(default=None, max_length=80); audience: str = Field(default="public", max_length=12); edit: VideoEdit | None = None; aspect: Literal['16:9', '9:16', '1:1', '4:5'] | None = None; poll: PostPoll | None = None; media: list[PostMediaIn] | None = Field(default=None, max_length=20); publishAt: int | None = Field(default=None, ge=0)
 @app.post("/posts")
 def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
+    from .review_account import names_nobody; names_nobody(db, u, b)
     from .routes_trust import assert_not_restricted
     assert_not_restricted(u)
     if b.id and (ex := db.get(M.Post, b.id)):  # v4 idempotent create (offline outbox re-send)
@@ -575,6 +577,7 @@ def react_post(pid: str, b: dict, u: M.User = Depends(current_user), db: Session
     db.commit(); return post_json(db, p, u)
 @app.post("/posts/{pid}/comments")
 def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: Session = Depends(get_db)):
+    from .review_account import names_nobody; names_nobody(db, u, b)
     # Rich Replies: a comment may be text, a photo (own upload), a VibeMoji, or text plus one of those.
     media_url, moji = b.get("mediaUrl"), b.get("moji")
     if media_url is not None or moji is not None:

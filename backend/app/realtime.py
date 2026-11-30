@@ -243,6 +243,8 @@ def handle(uid: str, msg: dict) -> dict | None:
     try:
         u = db.get(M.User, uid)
         if not u or u.suspended: return err("auth", "Session ended", t)
+        from .review_account import frame_ok
+        if not frame_ok(db, uid, msg): return err("not_allowed", "This test account can't do that", t)
         if t == "typing":
             from .v2common import prof
             if not feature(db, u, "typing"): return err("disabled", "Not enabled", t)

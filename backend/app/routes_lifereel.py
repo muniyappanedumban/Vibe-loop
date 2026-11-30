@@ -254,6 +254,8 @@ def unshare(sid: str, u: M.User = Depends(current_user), db: Session = Depends(g
 
 
 def _viewable(db: Session, sid: str, u: M.User) -> dict:
+    from .first_release import no_lifereel
+    if no_lifereel(): raise HTTPException(404, "This LifeReel isn't available")
     from .v2common import are_friends, blocked_between
     k = _snap(db, sid)
     if not k: raise HTTPException(404, "This LifeReel isn't available")

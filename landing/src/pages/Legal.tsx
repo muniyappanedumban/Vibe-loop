@@ -105,8 +105,8 @@ export function Privacy() {
       </ul>
 
       <h2>9. Children</h2>
-      <p>You must be at least 15 years old to use VibeLoop. Accounts for people aged 15 to 17 aren't open yet. They will open only when we can verify the consent of a parent or lawful guardian. Until then, you must be 18 to create an account.</p>
-      <p>For users under 18 we do not carry out tracking or behavioural monitoring, and we do not show them targeted advertising. A parent or guardian can contact our Grievance Officer to review or delete their child's account.</p>
+      <p>VibeLoop is for adults. You must be at least 18 years old to create an account or use VibeLoop. We ask for your date of birth when you sign up. If we learn that someone under 18 has an account, we will act on it.</p>
+      <p>A parent or guardian who thinks their child has an account can contact our Grievance Officer to have it reviewed or deleted.</p>
 
       <h2>10. Security</h2>
       <p>We use access controls, hashed passwords, two-step sign-in and monitoring to protect your data. No online service can be completely secure, so please use a strong password and turn on two-step sign-in.</p>
@@ -129,7 +129,7 @@ export function Terms() {
   return (
     <LegalShell title="Terms of service" crumb="Terms" intro={`These terms are an agreement between you and ${COMPANY.name} for your use of VibeLoop. By creating an account or using VibeLoop, you agree to them.`}>
       <h2>1. Who can use VibeLoop</h2>
-      <p>You must be at least 15 years old. Accounts for people aged 15 to 17 aren't open yet: they need the verified consent of a parent or guardian. Until then, you must be 18 to create an account. You must give accurate account details and keep your password safe. You're responsible for activity on your account.</p>
+      <p>You must be at least 18 years old. You must give accurate account details and keep your password safe. You're responsible for activity on your account.</p>
 
       <h2>2. Your content</h2>
       <p>You own what you post. By posting on VibeLoop, you give Dendo a non-exclusive, royalty-free licence to host, store, display and share your content only as needed to operate VibeLoop and show it to the audience you choose. This licence ends when you delete the content or your account, except where others have already shared it within VibeLoop or we must keep it by law.</p>

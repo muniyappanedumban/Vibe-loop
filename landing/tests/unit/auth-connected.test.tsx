@@ -17,7 +17,7 @@ describe('auth when connected', () => {
     await user.type(screen.getByLabelText('Choose your @ID'), 'asha.k');
     await user.type(screen.getByLabelText('Email'), 'Asha@Example.in');
     await user.type(screen.getByLabelText('Password'), 'Good1Password');
-    await user.click(screen.getByLabelText("I'm at least 15 years old."));
+    await user.click(screen.getByLabelText("I'm at least 18 years old."));
     await user.click(screen.getByRole('button', { name: 'Create account' }));
     return calls;
   }
