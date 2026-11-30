@@ -126,3 +126,11 @@ def test_row1465_orders_are_in_inr(client, admin, riya, sandbox):   # noqa: F811
     mine = [o for o in client.get("/money/me", headers=riya).json()["orders"] if o["id"] == oid]
     assert mine and mine[0]["currency"] == "INR" and client.get("/money/me", headers=riya).json()["currency"] == "INR"
     # row 1493 (fee shown BEFORE payment) is NOT met: order.fee is 0 until paid (routes_money.py:100). Money lane, vibeloop5
+
+
+def test_row1658_a_creator_sets_their_own_payout_minimum(client, riya):
+    """Stored and validated (≥ ₹5, in paise ≥ 500). There are no automatic payouts yet, so it's a preference the app shows;
+    the platform minimum still decides what a request may be (main.py request_payout)."""
+    assert client.put("/settings", headers=riya, json={"minPayout": 100}).status_code == 400
+    assert client.put("/settings", headers=riya, json={"minPayout": 250000}).json()["minPayout"] == 250000
+    assert client.put("/settings", headers=riya, json={"minPayout": "lots"}).json()["minPayout"] == 250000      # a wrong type is dropped, not stored
