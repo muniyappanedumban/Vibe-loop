@@ -14,6 +14,7 @@ SAFETY_SECTIONS = {
     "HushSettings": ["account", "vibe-check", "more"], "ChatMe": ["privacy", "accounts"], "EditProfile": ["lastseen"], "ChatInfo": ["controls"],
     "HushCalls": ["who-can-call"], "SettingsHub": ["settings", "help-safety"],
 }
+# Word match on purpose over-protects: "design", "signature" or "accounting" also count and can't be hidden (fails closed).
 SAFETY_WORDS = re.compile(r"report|block|child|safety|delete|privacy|device|security|sign|account|who-can|guard", re.I)
 _NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,63}$")
 MAX_SCREENS, MAX_PER_SCREEN = 200, 40
