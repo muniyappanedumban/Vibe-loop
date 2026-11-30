@@ -7,6 +7,7 @@ import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { call, useSession } from '../lib/api';
 import { feature } from '../lib/config';
+import { pinDiff } from './keyPins';
 
 const KEY = (id: string) => `vibeloop.e2ee.${id.replace(/[^\w.-]/g, '_')}`;
 const store = { get: async (k: string) => (Platform.OS === 'web' ? globalThis.localStorage?.getItem(k) ?? null : SecureStore.getItemAsync(k)), set: async (k: string, v: string) => (Platform.OS === 'web' ? globalThis.localStorage?.setItem(k, v) : SecureStore.setItemAsync(k, v)) };
@@ -38,10 +39,10 @@ async function deviceKeys(userId: string, fresh = false): Promise<{ keys: string
   const r = await call<any>('GET', `/users/${userId}/keys`);
   const list: any[] = Array.isArray(r) ? r : r?.keys ?? (r?.publicKey ? [r] : []);
   const keys = [...new Set(list.map(k => k?.publicKey).filter((k): k is string => typeof k === 'string' && k.length === 44))];
-  const pins = await pinned(userId); const fresh_ = keys.filter(k => !pins.includes(k));
+  const pins = await pinned(userId); const { fresh: fresh_, changed } = pinDiff(pins, keys);
   if (fresh_.length) await store.set(PIN(userId), JSON.stringify([...pins, ...fresh_]));
   dir.set(userId, { keys, at: Date.now() });
-  return { keys, changed: pins.length > 0 && fresh_.length > 0 };
+  return { keys, changed };
 }
 /** Keys accepted as genuinely belonging to userId: their current directory keys plus every key pinned for them earlier. */
 async function trusted(userId: string): Promise<Set<string>> {
