@@ -56,7 +56,7 @@ def sign_in(db: Session, u: M.User, how: str, tv: int | None = None) -> None:
     k = db.get(M.KV, (NS, u.id))
     if k is None: return
     if how != "password" or (k.value or {}).get("kind") != "reviewer" or db.is_modified(u): raise HTTPException(403, NOT_THIS_WAY)      # modified: reading again would lose it
-    seen = u.password_hash, u.token_version or 0 if tv is None else tv
+    seen = u.password_hash, ((u.token_version or 0) if tv is None else tv)
     db.refresh(u, with_for_update={"key_share": True})
     if u.password_hash.startswith("!") or u.role != "creator": raise HTTPException(403, NOT_THIS_WAY)
     if (u.password_hash, u.token_version or 0) != seen or u.suspended or (u.settings or {}).get("deletedAt"): raise HTTPException(401, "Sign in again")
@@ -97,6 +97,7 @@ def names_nobody(db: Session, u: M.User, body) -> None:
 # ---------- the owner's commands ----------
 def _one_at_a_time(db: Session) -> None:
     from sqlalchemy import text
+    if db.get_bind().dialect.name != "postgresql": return      # SQLite (never production) writes one at a time anyway
     db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended('review_account', 0))"))
 
 def _reviewers(db: Session) -> list[M.User]:
