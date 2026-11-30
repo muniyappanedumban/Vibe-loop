@@ -57,8 +57,9 @@ test('every reveal names a real collapsible section (screen and id), so a rename
 test('favourites and recents are kept per account and dropped at sign-out', async () => {
   const a = searchKeys('acc1'), b = searchKeys('acc2');
   assert.notEqual(a.favs, b.favs); assert.notEqual(a.recent, b.recent); assert.equal(searchKeys(null).favs, 'vl.settings.favs.-');
-  const fs = await import('node:fs'); const sync = fs.readFileSync(new URL('../src/lib/sync.ts', import.meta.url), 'utf8');
-  assert.match(sync, /searchKeys\(s\.activeId\)[^\n]*multiRemove\(\[k\.favs, k\.recent\]\)/);
+  const fs = await import('node:fs'); const api = fs.readFileSync(new URL('../src/lib/api.ts', import.meta.url), 'utf8');
+  const forget = api.slice(api.indexOf('export async function forgetAccount'), api.indexOf('export async function forgetAccount') + 600);
+  assert.match(forget, /searchKeys\(id\)[^\n]*multiRemove\(\[k\.favs, k\.recent\]\)/);      // the one place every way out passes
   const finder = fs.readFileSync(new URL('../src/screens/SettingsFinder.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(finder, /'vl\.settings\.(favs|recent)'/);
 });

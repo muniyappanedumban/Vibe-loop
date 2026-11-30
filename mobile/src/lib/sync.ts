@@ -5,8 +5,6 @@ import { useCallback } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { call, online, useSession, saveAccountToken, activateAccount, forgetAccount } from './api';
 import { useStore } from '../store/useStore';
-import { searchKeys } from './settingsSearch';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSocial } from '../store/useSocial';
 import './outbox';  // registers the outbox purge used by forgetAccount
 
@@ -80,7 +78,7 @@ export async function switchAccount(id: string) {
 /** Sign out of the active account only; other accounts on the device stay signed in. */
 export async function signOut() {
   await call('POST', '/auth/logout').catch(() => {});  // end this device's session on the server
-  const s = useSession.getState(); if (s.activeId) { const k = searchKeys(s.activeId); await AsyncStorage.multiRemove([k.favs, k.recent]).catch(() => {}); await forgetAccount(s.activeId); }
+  const s = useSession.getState(); if (s.activeId) await forgetAccount(s.activeId);      // forgetAccount drops the account's local lists too
   // Wipe the signed-out account's chats, blocks and privacy settings (persisted as vibeloop-social-v1) along with useStore.
   useStore.getState().reset(); useSocial.setState(useSocial.getInitialState(), true); const next = useSession.getState().accounts[0]; if (next) await switchAccount(next.id).catch(() => {});
 }
