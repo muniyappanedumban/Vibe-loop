@@ -202,9 +202,30 @@ def scope_loop(stop):
         finally: db.close()
 
 
-if __name__ == "__main__":      # backfill before release: python -m app.media_scope  (rebuilds uses for every post and Blink; widens nothing that is narrow)
+def dry_run(db: Session, page: int = 500) -> dict:
+    """Counts what the backfill would do, writes nothing: posts and Blinks, use rows to add or change, files whose scope would become audience."""
+    out = {"places": 0, "rows_new_or_changed": 0, "files_closing": 0}; closing = set()
+    for T, place, files, aud in ((M.Post, "post", _post_files, _post_audience), (M.Spark, "spark", lambda s: {m for m in [_mid(s.media_url)] if m}, _spark_audience)):
+        last = ""
+        while rows := db.scalars(select(T).where(T.id > last).order_by(T.id).limit(page)).all():
+            for o in rows:
+                out["places"] += 1; a = aud(db, o)
+                have = dict(db.execute(select(M.MediaUse.media_id, M.MediaUse.audience).where(M.MediaUse.place == place, M.MediaUse.ref_id == o.id)).all())
+                want = {m: a for m in files(o)} if a else {}
+                out["rows_new_or_changed"] += sum(1 for m, x in want.items() if have.get(m) != x) + sum(1 for m in have if m not in want)
+                for m, x in want.items():
+                    f = db.get(M.MediaFile, m)
+                    if x == AUDIENCE and f is not None and f.public and f.scope is None and not _used_elsewhere(db, m): closing.add(m)
+            last = rows[-1].id
+    out["files_closing"] = len(closing); db.rollback(); return out
+
+
+if __name__ == "__main__":      # release day, owner's yes only: python -m app.media_scope --dry-run (counts), then python -m app.media_scope (safe to run twice)
     import sys
     from .db import SessionLocal
     db = SessionLocal(); db.info["vl_scope_busy"] = True
-    try: print(f"{repair(db)} posts and Blinks recorded"); sys.exit(0)
+    try:
+        if "--dry-run" in sys.argv: print(dry_run(db)); sys.exit(0)
+        if "--yes" not in sys.argv: print("Writes use rows for every post and Blink. Run --dry-run first; with the owner's yes, add --yes."); sys.exit(2)
+        print(f"{repair(db)} posts and Blinks recorded"); sys.exit(0)
     finally: db.close()
