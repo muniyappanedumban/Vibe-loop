@@ -168,7 +168,7 @@ def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Qu
             got = storage.open_stream(name)
             if not got: return JSONResponse({"detail": "Not found"}, status_code=404)
             return StreamingResponse(got[0], media_type=mime, headers={**hdr, "Content-Length": str(got[1])})
-        ttl = max(1, min(SNAP_TTL_SEC, int(exp - time.time()))) if view_once else max(1, int(exp - time.time())) if signed and exp else None   # never outlives the link it came from
+        ttl = max(1, min(SNAP_TTL_SEC, int(exp - time.time()))) if view_once else max(1, min(storage.presign_ttl(False), int(exp - time.time()))) if signed and exp else None   # never longer than the usual presign, never outlives the link it came from
         target = storage.url(name, public=not private, content_type=mime, disposition=hdr.get("Content-Disposition"), cache_control=hdr["Cache-Control"], ttl=ttl)
         age = storage.redirect_max_age(not private)
         return RedirectResponse(target, status_code=307, headers={"Cache-Control": f"public, max-age={age}" if age else "no-store", "X-Content-Type-Options": "nosniff"})
