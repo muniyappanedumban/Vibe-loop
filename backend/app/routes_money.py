@@ -297,7 +297,7 @@ def get_settings(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): ret
 
 @router.put("/admin/money/settings")
 def put_settings(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    s = settings(db)
+    s = settings(db); before = dict(s)
     for k, v in b.items():
         if k in FLAGS:
             if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
@@ -311,6 +311,9 @@ def put_settings(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = 
             if not isinstance(v, int) or not 0 <= v <= 90: raise HTTPException(400, "holdDays must be 0–90 (days before creator earnings become available)")
         else: raise HTTPException(400, f"Unknown setting: {k}")
         s[k] = v
+    if s["feePercent"] != before["feePercent"] or s["platformFees"] != before["platformFees"]:   # R29: the fee needs a second person when maker-checker is on
+        from . import makerchecker as MC
+        if (g := MC.gate(db, a, "fee", "money.settings", b, 0, f"platform fee {before['feePercent']}% → {s['feePercent']}%, fees {'on' if s['platformFees'] else 'off'}")): return g
     db.merge(M.KV(ns="money", key="settings", value=s))
     # mirror into the config base layer so the app (and server gates) see the same switches
     layers = R.layers(db); base = dict(layers.get("base") or {})
@@ -410,3 +413,9 @@ def recheck(oid: str, a: M.User = Depends(perm("finance")), db: Session = Depend
     if not ok: raise HTTPException(409, "The provider does not show this order as fully paid")
     mark_paid(db, o.id, o.provider); audit(db, a.handle, "order.recheck_paid", o.id); db.commit()
     return order_json(db.get(M.Order, oid), staff=True)
+
+
+def _register_mc():
+    from . import makerchecker as MC
+    MC.register("money.settings")(lambda db, p, ap: put_settings(p, ap, db))
+_register_mc()

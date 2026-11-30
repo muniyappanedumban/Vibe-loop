@@ -782,7 +782,14 @@ def kv_put(ns: str, key: str, value: dict, a: M.User = Depends(perm("config")), 
     if ns == "reserved": key = bare_handle(key)[:20]
     if len(key) > 80: raise HTTPException(400, "key too long")
     small_dict(value, "value", 200, 65_536)
+    from . import makerchecker as MC
+    if ns == "kill" and key in MC.FEE_SWITCHES and ((db.get(M.KV, ("kill", key)).value if db.get(M.KV, ("kill", key)) else {}) or {}) != value:
+        if (g := MC.gate(db, a, "fee", "kill.switch", {"key": key, "value": value}, 0, f"switch {key} → {value}")): return g   # R29: second person
     db.merge(M.KV(ns=ns, key=key, value=value)); audit(db, a.handle, f"{ns}.set", f"{key}={value}"); db.commit(); return {"ok": True}
+def _mc_kill():
+    from . import makerchecker as MC
+    MC.register("kill.switch")(lambda db, p, ap: kv_put("kill", p["key"], p["value"], ap, db))
+_mc_kill()
 @app.get("/admin/privacy")
 def admin_privacy(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("privacy")), db: Session = Depends(get_db)):
     rows = db.execute(select(M.PrivacyRequest, M.User).join(M.User, M.User.id == M.PrivacyRequest.user_id).order_by(M.PrivacyRequest.at.desc(), M.PrivacyRequest.id).offset(offset).limit(page(limit))).all()

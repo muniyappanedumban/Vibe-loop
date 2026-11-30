@@ -8,6 +8,8 @@ approval request that a *different* finance staff member must approve (then it e
   commission      any commission-rule change (create / end / launch defaults) when commissionRules is on
   credit_line     granting or raising an advertiser's post-paid credit line (ADS-4)
   tax             changing GST settings (GSTIN, rate, state) when taxSettings is on (LS-3)
+  fee             the platform fee (feePercent), switching platform fees on/off, and the publishing / payouts / AI-generation
+                  switches (owner R29 + vibeloop1, 1 Dec) when feeSwitches is on
   policy          loosening a safety policy outside money: resuming promotions after the kill switch, switching on
                   non-skippable promotions, switching off media-rights enforcement or upload review (always, when enabled)
 Requests expire after expiryHours. Nobody — owner included — approves their own request. Everything is audited.
@@ -21,8 +23,10 @@ from .db import Base
 from . import models as M
 from .security import audit
 
-DEFAULTS = {"enabled": False, "adjustmentAbove": 0, "refundAbove": 1_000_000, "payoutAbove": 0, "commissionRules": True, "taxSettings": True, "expiryHours": 72}
-ACTIONS = ("adjustment", "refund", "payout_paid", "commission", "credit_line", "tax", "policy")
+DEFAULTS = {"enabled": False, "adjustmentAbove": 0, "refundAbove": 1_000_000, "payoutAbove": 0, "commissionRules": True, "taxSettings": True,
+            "feeSwitches": True, "expiryHours": 72}
+ACTIONS = ("adjustment", "refund", "payout_paid", "commission", "credit_line", "tax", "fee", "policy")
+FEE_SWITCHES = ("publishing", "payouts", "ai_generation")   # the three staging switches of the owner's 29 Nov answer (row 681)
 _executing: contextvars.ContextVar[bool] = contextvars.ContextVar("mc_executing", default=False)
 
 
@@ -53,6 +57,7 @@ def needed(db: Session, action: str, amount: int = 0) -> bool:
     if action == "commission": return bool(s["commissionRules"])
     if action == "credit_line": return amount > 0
     if action == "tax": return bool(s["taxSettings"])
+    if action == "fee": return bool(s["feeSwitches"])
     if action == "policy": return True  # no per-policy opt-out: with maker-checker on, loosening a safety policy always needs a second person
     return False
 
@@ -152,7 +157,7 @@ def put_settings(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db
     approval from a different finance staff member."""
     s = settings(db); new = dict(s)
     for k, v in b.items():
-        if k in ("enabled", "commissionRules", "taxSettings"):
+        if k in ("enabled", "commissionRules", "taxSettings", "feeSwitches"):
             if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
         elif k in ("adjustmentAbove", "refundAbove", "payoutAbove"):
             if not isinstance(v, int) or not 0 <= v <= 1_000_000_000: raise HTTPException(400, f"{k} is in paise (0–₹1,00,00,000)")
@@ -162,6 +167,7 @@ def put_settings(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db
         new[k] = v
     loosening = s["enabled"] and (not new["enabled"] or (s["commissionRules"] and not new["commissionRules"])
                                    or (s["taxSettings"] and not new["taxSettings"])
+                                   or (s["feeSwitches"] and not new["feeSwitches"])
                                    or any(new[k] > s[k] for k in ("adjustmentAbove", "refundAbove", "payoutAbove")))
     if loosening and not _executing.get():
         g = gate(db, a, "commission", "makerchecker.settings", b, 0, f"loosen maker-checker: {b}")
