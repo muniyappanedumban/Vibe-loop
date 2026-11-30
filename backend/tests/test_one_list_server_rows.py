@@ -107,3 +107,12 @@ def test_row1520_passwords_are_pbkdf2_sha256_with_310000_rounds_and_a_salt():
     _, s, d = a.split("$"); salt = base64.b64decode(s)
     assert len(salt) == 16 and base64.b64decode(d) == hashlib.pbkdf2_hmac("sha256", b"Correct-horse-9", salt, 310_000)
     assert verify_password("Correct-horse-9", a) and not verify_password("wrong", a)
+
+
+def test_row1481_every_state_and_ut_has_its_gst_code():
+    from app import gst
+    from app.geo_india import STATES
+    codes = {c for _, _, _, c in STATES}
+    assert len(STATES) == 36 and len(codes) == 36 and set(gst.STATE_BY_NAME.values()) == codes
+    for short, name, code in (("TN", "TAMIL NADU", "33"), ("KA", "KARNATAKA", "29"), ("LA", "LADAKH", "38"), ("DH", None, "26"), ("TS", None, "36"), ("OD", "ODISHA", "21")):
+        assert gst.STATE_BY_NAME[short] == code and (name is None or gst.STATE_BY_NAME[name] == code)
