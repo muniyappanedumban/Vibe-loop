@@ -65,3 +65,13 @@ def goes_live(db: Session, url, uid: str, what: str = "This picture"):
     if mf is None or (why := may_publish(db, mf, uid)): raise HTTPException(400, f"{what} must be your own upload, never sent to anybody in private")
     if mf.scan_status != "clean": raise HTTPException(400, f"{what} is still being checked")
     mf.public = True
+
+
+def files_in(x) -> list[str]:
+    """Every /media/ address anywhere in a stored document (config layers, layouts)."""
+    out = []
+    def walk(v):
+        if isinstance(v, str) and v.startswith("/media/"): out.append(v)
+        elif isinstance(v, list): [walk(y) for y in v]
+        elif isinstance(v, dict): [walk(y) for y in v.values()]
+    walk(x); return list(dict.fromkeys(out))
