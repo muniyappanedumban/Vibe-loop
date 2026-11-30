@@ -351,10 +351,18 @@ def hook_(rid, status):
 def test_the_old_failed_event_once_more_frees_nothing(client, admin, oid, cfg, monkeypatch):
     rid = unsettled_(client, admin, oid, monkeypatch); hook_(rid, "failed"); again(client, admin, oid, rid, "rf_call")
     hook_(rid, "processed"); assert rst(rid) == "processed" and refund_rows(oid) == 1
-def test_what_holds_it_is_no_audit_row(client, admin, oid, cfg, monkeypatch):
-    rid = unsettled_(client, admin, oid, monkeypatch)
-    with SessionLocal() as db: db.query(M.Audit).filter(M.Audit.action == "refund.held_again").delete(); db.commit()
-    lookup(monkeypatch, {**FOUND, "status": "failed"}); r = fail(client, admin, rid); assert r.status_code == 202 and rst(rid) == "processing"; hook_(rid, "failed"); assert rst(rid) == "processing"
+@pytest.mark.parametrize("mark,line", [(True, False), (False, True)])
+def test_what_holds_it_is_the_mark_and_no_audit_row(client, admin, oid, cfg, monkeypatch, mark, line):
+    """The audit log is append-only, so nothing is taken out of it: the mark without a line holds, a line without the mark holds nothing."""
+    rid = new(client, admin, oid).json()["id"]
+    with SessionLocal() as db:
+        r = db.get(R.Refund, rid); r.status, r.provider_ref = "processing", "rf_call"
+        if mark: db.add(M.KV(ns=RC.HELD, key=rid, value={"at": 1, "by": "t"}))
+        if line: RC.audit(db, "t", "refund.held_again", f"{rid} ref rf_call")
+        db.commit()
+    with SessionLocal() as db: assert db.query(M.Audit).filter(M.Audit.action == "refund.held_again").count() == int(line) and RC._held_again(db, rid) is mark
+    hook_(rid, "failed"); assert rst(rid) == ("processing" if mark else "failed")
+    if mark: lookup(monkeypatch, {**FOUND, "status": "failed"}); r = fail(client, admin, rid); assert r.status_code == 202 and rst(rid) == "processing"
 @pytest.mark.parametrize("second", ["requested", "processed"])
 def test_held_again_beside_a_second_one(client, admin, oid, cfg, monkeypatch, second):
     """Meanwhile a second refund was asked for, or paid out by hand: nothing more is free and nothing more is sent."""
