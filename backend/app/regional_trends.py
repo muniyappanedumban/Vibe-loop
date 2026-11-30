@@ -67,6 +67,7 @@ def curated(db: Session, tags: list[dict], state: str | None) -> list[dict]:
 @router.get("/trends/regional")
 def public_trends(state: str | None = Query(None, pattern=r"^[A-Za-z]{2,4}$"), hours: int = Query(24, ge=1, le=168),
                   u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import section_on; section_on(db, u, "discover")      # search stays: it is its own route
     st = (state or u.state or "").upper() or None
     r = compute(db, hours, st, None, 20)
     out = {"state": st, "hours": hours, "tags": curated(db, r["tags"], st)[:20], "sounds": r["sounds"][:10]}

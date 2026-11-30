@@ -101,7 +101,7 @@ def target_info(db: Session, t: M.Ticket) -> dict | None:
         u = db.get(M.User, tid) or db.scalar(select(M.User).where(M.User.handle == "@" + tid.lstrip("@").lower()))
         return {"label": u.handle, "userId": u.id, "suspended": u.suspended} if u else None
     if ty == "post":
-        p = db.get(M.Post, tid); return {"label": p.text[:80], "userId": p.author_id, "hidden": p.hidden} if p else None
+        p = db.get(M.Post, tid); return {"label": __import__("app.serial", fromlist=["post_label"]).post_label(p), "userId": p.author_id, "hidden": p.hidden} if p else None
     if ty == "message":
         m = db.get(M.ChatMsg, tid); return {"label": "[deleted message]" if m.deleted else "[message not shown]" if t.category == "legal_order" else m.text[:80], "userId": m.sender, "deleted": m.deleted} if m else None
     if ty == "product":

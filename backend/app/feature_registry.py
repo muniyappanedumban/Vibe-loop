@@ -31,6 +31,10 @@ STAFF = perm("config")
 # this registry (test_v5 speak up off, test_v6 e2ee off). Whether OFF should be refused altogether (spec §04) is the owner's decision.
 PROTECTED = {"e2ee", "speakUp"}
 META = {
+    "groupInvites": ("hush", "vibeloop2", "normal", []), "collabRequests": ("glow", "vibeloop2", "normal", []), "discover": ("glow", "vibeloop2", "normal", []),
+    "recall": ("glow", "vibeloop2", "normal", []), "postArchive": ("glow", "vibeloop2", "normal", []),
+    **{k: ("glow", "vibeloop4", "normal", []) for k in ("createHub", "feedPrefs", "loops", "studioFx", "addonsHub", "catalog", "insights", "keepers", "levelUp", "memeMaker", "posterMaker", "socOriginals", "nearby")},
+    **{k: ("money", "vibeloop3", "normal", []) for k in ("earn",)}, **{k: ("reach", "vibeloop3", "normal", []) for k in ("brandEnquiry",)},
     "e2ee": ("hush", "vibeloop4", "protected", []), "speakUp": ("core", "vibeloop6", "protected", []),
     "money": ("money", "vibeloop3", "money", []), "tips": ("money", "vibeloop3", "money", []),
     "subscriptions": ("money", "vibeloop3", "money", []), "store": ("money", "vibeloop3", "money", []),

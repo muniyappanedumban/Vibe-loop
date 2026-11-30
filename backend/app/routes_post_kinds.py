@@ -56,13 +56,16 @@ class KindIn(BaseModel):
     publishAt: int | None = Field(default=None, ge=0)
 
 class LinkIn(KindIn):
+    text: str = Field(default="", max_length=2200)      # the link is the content: words are optional
     url: str = Field(max_length=500)
 
 
 def _create(db: Session, u: M.User, b: KindIn, kind: str, canvas: dict):
     from .main import PostIn, create_post
     from .serial import post_json
-    out = create_post(PostIn(kind="thought", text=b.text, interest=b.interest, audience=b.audience, tags=b.tags, bg=b.bg, publishAt=b.publishAt), u, db)
+    pin = PostIn(kind="thought", text=b.text, interest=b.interest, audience=b.audience, tags=b.tags, bg=b.bg, publishAt=b.publishAt)
+    pin._content = kind == "link"
+    out = create_post(pin, u, db)
     p = db.get(M.Post, out["id"]); p.kind = kind; p.canvas = {**(p.canvas or {}), **canvas}
     db.commit(); return post_json(db, p, u)
 

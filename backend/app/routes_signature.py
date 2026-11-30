@@ -226,7 +226,7 @@ def handle_party(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         try: p = viewable_post(db, pid, u)
         except HTTPException: return err("not_found", "That Flick isn't available", t)
         if not p.media_url or p.media_kind != "video": return err("rejected", "Watch-parties need a video Drop", t)
-        st = {"postId": p.id, "mediaUrl": p.media_url, "title": p.text[:80], "host": u.id, "playing": False, "pos": 0.0, "updatedAt": now, "by": u.id}
+        st = {"postId": p.id, "mediaUrl": p.media_url, "title": __import__("app.serial", fromlist=["post_label"]).post_label(p), "host": u.id, "playing": False, "pos": 0.0, "updatedAt": now, "by": u.id}
         if row: row.value = st
         else: db.add(M.KV(ns=PARTY_NS, key=c.id, value=st))
         db.commit(); publish(others, {"type": "party.start", "convId": c.id, "state": st, "from": user_json(u)}); return {"type": "party.state", "convId": c.id, "state": st}

@@ -206,7 +206,7 @@ def challenges_list(u: M.User = Depends(current_user), db: Session = Depends(get
 def challenge_get(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.microChallenges", "Micro Challenges"); return challenge_json(db, get_challenge(db, cid), u, True)
 
-class EntryIn(BaseModel): text: str = Field(min_length=1, max_length=500); mediaUrl: str | None = Field(default=None, max_length=200)
+class EntryIn(BaseModel): text: str = Field(default="", max_length=500); mediaUrl: str | None = Field(default=None, max_length=200)
 @router.post("/addons/b2/challenges/{cid}/entry")
 def challenge_enter(cid: str, b: EntryIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.microChallenges", "Micro Challenges")
@@ -214,6 +214,7 @@ def challenge_enter(cid: str, b: EntryIn, u: M.User = Depends(current_user), db:
     assert_not_restricted(u)
     c = get_challenge(db, cid)
     if c.ends_at <= now_ms(): raise HTTPException(409, "This challenge has ended")
+    if not b.text.strip() and not b.mediaUrl: raise HTTPException(400, "Write something or add a photo or video")
     if b.mediaUrl:
         mf = db.get(M.MediaFile, b.mediaUrl.split("/")[-1].split(".")[0])
         if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the file first")

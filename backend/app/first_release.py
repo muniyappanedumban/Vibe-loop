@@ -31,7 +31,7 @@ def open_link(url: str | None) -> str | None:
 
 def overlay(cfg: dict) -> dict:
     """The last word on the resolved config, after layers, schedules and rollouts. A copy: cfg may come from the cache."""
-    if no_payments(): cfg = {**cfg, "features": {**cfg["features"], **{k: False for k in MONEY}}}
+    if no_payments(): cfg = {**cfg, "features": {**cfg["features"], **{k: False for k in MONEY}, "earn": False}}      # earn: the Earn section, which only sells
     if no_lifereel(): cfg = {**cfg, "features": {**cfg["features"], "lifeReel": False}}
     if no_health():
         a = cfg.get("addons") or {}; cfg = {**cfg, "addons": {**a, "hush": {**(a.get("hush") or {}), **{k: False for k in HEALTH}}}}

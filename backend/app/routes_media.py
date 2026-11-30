@@ -37,7 +37,7 @@ def sniff_video(head: bytes):
     return None
 
 @router.post("/media")
-async def upload(file: UploadFile = File(...), u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
+async def upload(file: UploadFile = File(...), videoType: str | None = Query(default=None, pattern="^(shorts|story|vlog|promotion|job|other)$"), u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
     data = await file.read(MAX_VIDEO_BYTES + 1)
     if (t := sniff(data[:16])): kind = "image"
     elif (t := sniff_video(data[:16])): kind = "video"
@@ -50,6 +50,10 @@ async def upload(file: UploadFile = File(...), u: M.User = Depends(write_limit("
     if kind == "video":
         from .routes_uploads import probe_duration
         dur = probe_duration(os.path.join(MEDIA_DIR, f"{mid}.{ext}"))
+    if videoType:
+        from .routes_uploads import type_check
+        try: type_check(db, u, videoType, dur if kind == "video" else None)
+        except HTTPException: os.remove(os.path.join(MEDIA_DIR, f"{mid}.{ext}")); raise      # nothing of a refused upload stays
     mf = M.MediaFile(id=mid, owner_id=u.id, mime=mime, size=len(data), kind=kind, name=(file.filename or "")[:200] or None, duration_sec=dur); db.add(mf)
     from .routes_trust import on_new_media
     on_new_media(db, mf, os.path.join(MEDIA_DIR, f"{mid}.{ext}"), u)   # hash blocklist + scan see the ORIGINAL bytes
@@ -178,7 +182,7 @@ def mark_public(db: Session, url: str | None, u: M.User):
     publish(db, mf, u.id)   # own file, or one that is public already; somebody else's private file is refused, sent in a chat or not
 
 class SparkIn(BaseModel):
-    id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$"); text: str = Field(min_length=1, max_length=200); hue: int = 260; lens: str | None = None; mediaUrl: str | None = Field(default=None, pattern=r"^/media/[\w.-]+$")
+    id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$"); text: str = Field(default="", max_length=200); hue: int = 260; lens: str | None = None; mediaUrl: str | None = Field(default=None, pattern=r"^/media/[\w.-]+$")
     place: str | None = Field(default=None, max_length=120); hours: int = 24; close: bool = False
     chainOf: str | None = Field(default=None, max_length=40); chainOpen: bool = False  # Blink Chains
     # Who sees it. Taken as they come, so that a choice this server can't carry out is REFUSED (blink_choice), never dropped: dropped, it would be public.
@@ -205,6 +209,7 @@ def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = De
         if ex.author_id != u.id: raise HTTPException(409, "Id in use")
         return spark_out(ex)
     if b.hours not in (1, 6, 12, 24): raise HTTPException(400, "Story timer must be 1, 6, 12 or 24 hours")
+    if not b.text.strip() and not b.mediaUrl: raise HTTPException(400, "Write something or add a photo or video")      # words are optional with a photo or video
     if b.lens and b.lens not in LENS_KEYS: raise HTTPException(400, "Unknown lens")
     from .user_app import get as ua_get
     from .config_resolver import resolve as _resolve

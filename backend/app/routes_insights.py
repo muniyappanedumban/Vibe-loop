@@ -35,7 +35,7 @@ def creator_analytics(days: int = Query(30, ge=1, le=365), u: M.User = Depends(c
     rows = []
     for p in posts:
         eng = reacts.get(p.id, 0) + comments.get(p.id, 0) + (p.shares or 0) + saves.get(p.id, 0)
-        rows.append({"id": p.id, "kind": p.kind, "text": p.text[:80], "at": p.at, "views": p.views or 0, "reach": reach.get(p.id, 0), "reactions": reacts.get(p.id, 0),
+        rows.append({"id": p.id, "kind": p.kind, "text": __import__("app.serial", fromlist=["post_label"]).post_label(p), "at": p.at, "views": p.views or 0, "reach": reach.get(p.id, 0), "reactions": reacts.get(p.id, 0),
                      "comments": comments.get(p.id, 0), "shares": p.shares or 0, "saves": saves.get(p.id, 0), "engagement": eng,
                      "engagementRate": round(eng / p.views, 4) if p.views else None})
     tot = {k: sum(r[k] for r in rows) for k in ("views", "reactions", "comments", "shares", "saves", "engagement")}

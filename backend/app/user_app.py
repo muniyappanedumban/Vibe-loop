@@ -22,6 +22,15 @@ SETTINGS = [
     _s("limits.blinkHours", "glow", "Blink (story) max duration (hours)", "enum", 24, True, "Longest timer a Blink may use.", options=[1, 6, 12, 24]),
     _s("limits.postVideoMaxSec", "glow", "Post video max length (s)", "int", 60, True, min=5, max=600),
     _s("limits.blinkVideoMaxSec", "glow", "Blink video max length (s)", "int", 60, True, min=5, max=600),
+    # Video types (owner, 30 Nov): which a video Drop may be, and each one's longest length. No type: limits.postVideoMaxSec, as before.
+    _s("defaults.glow.videoTypes", "glow", "Video types people can post", "multi", ["shorts", "story", "vlog", "other"], True,
+       "Untick a type to switch it off. A video without a type uses \"Post video max length\"; a type may be longer than that. Promotion and Job are off until the owner decides (no paid-partnership disclosure or job checks yet).", options=["shorts", "story", "vlog", "promotion", "job", "other"]),
+    _s("limits.shortsVideoMaxSec", "glow", "Shorts: max length (s)", "int", 60, True, min=5, max=600),
+    _s("limits.storyVideoMaxSec", "glow", "Story video: max length (s)", "int", 60, True, min=5, max=600),
+    _s("limits.vlogVideoMaxSec", "glow", "Vlog: max length (s)", "int", 600, True, min=5, max=600),
+    _s("limits.promotionVideoMaxSec", "glow", "Promotion video: max length (s)", "int", 60, True, min=5, max=600),
+    _s("limits.jobVideoMaxSec", "glow", "Job video: max length (s)", "int", 120, True, min=5, max=600),
+    _s("limits.otherVideoMaxSec", "glow", "Other video: max length (s)", "int", 60, True, min=5, max=600),
     _s("limits.maxPhotosPerPost", "glow", "Max photos per post", "int", 10, True, min=1, max=20),
     _s("defaults.onboarding.steps", "global", "Onboarding v2 steps (new accounts)", "multi", ["welcome", "profile", "vibeQuiz", "interests", "privacy", "feedPrefs", "follow", "hushIntro", "notifications", "done"], True,
        "Untick a step to skip it for new sign-ups. Master switch: feature onboardingV2.", options=["welcome", "profile", "vibeQuiz", "interests", "privacy", "feedPrefs", "follow", "hushIntro", "notifications", "done"]),
@@ -169,3 +178,12 @@ def setting(db, path: str, user=None):
     return get(resolve(db, user), path)
 
 def deny(code: int, msg: str): raise HTTPException(code, msg)
+
+
+VIDEO_TYPES = ("shorts", "story", "vlog", "promotion", "job", "other")
+
+def video_limit(cfg: dict, video_type: str | None) -> int:
+    """The longest video allowed for this type (seconds). None: an ordinary video Drop (limits.postVideoMaxSec). A type that is off or unknown is refused."""
+    if video_type is None: return get(cfg, "limits.postVideoMaxSec")
+    if video_type not in VIDEO_TYPES or video_type not in (get(cfg, "defaults.glow.videoTypes") or []): deny(403, "This video type is turned off")
+    return get(cfg, f"limits.{video_type}VideoMaxSec")

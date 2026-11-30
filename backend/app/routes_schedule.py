@@ -53,7 +53,7 @@ def check_publish_at(db: Session, u: M.User, at: int, *, require_switch: bool = 
 
 
 def _notify(db: Session, p: M.Post):
-    n = M.Notice(user_id=p.author_id, kind="post", title="Your scheduled post is live", body=(p.text or "")[:120], route="PostDetail", params={"id": p.id})
+    n = M.Notice(user_id=p.author_id, kind="post", title="Your scheduled post is live", body=__import__("app.serial", fromlist=["post_label"]).post_label(p, 120), route="PostDetail", params={"id": p.id})
     db.add(n); db.flush()
     try:
         from .push import queue

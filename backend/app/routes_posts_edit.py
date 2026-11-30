@@ -20,7 +20,7 @@ router = APIRouter()
 
 class MediaRef(BaseModel): url: str = Field(max_length=120, pattern=r"^/media/[\w.-]+$")
 class PostPatch(BaseModel):
-    text: str | None = Field(default=None, min_length=1, max_length=2200)
+    text: str | None = Field(default=None, max_length=2200)      # "" takes the caption away; only a post with media may be left without words
     place: str | None = Field(default=None, max_length=120)
     audience: Literal["public", "circle", "quiet"] | None = None
     media: list[MediaRef] | None = Field(default=None, min_length=1, max_length=20)
@@ -34,7 +34,9 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
     from .security import audit
     p = db.get(M.Post, pid[:40])
     if not p or p.author_id != u.id or p.hidden: raise HTTPException(404, "Post not found")
-    if b.text is not None: p.text = b.text.strip()
+    if b.text is not None:
+        if not b.text.strip() and not (p.media_url or p.media or p.poll): raise HTTPException(400, "A post without a photo, video or sound needs words")
+        p.text = b.text.strip()
     if "place" in b.model_fields_set: p.place = (b.place or "").strip() or None
     if b.audience: p.audience = b.audience
     if b.media is not None:

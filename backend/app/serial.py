@@ -102,3 +102,11 @@ def chat_json(db: Session, c: M.Chat, me: M.User, msgs: list | None = None) -> d
 def user_admin_json(u: M.User) -> dict:
     return {"id": u.id, "email": u.email, "handle": u.handle, "name": u.name, "role": u.role, "suspended": u.suspended, "mfaRequired": u.mfa_required, "twoFactor": bool(u.totp_secret), "createdAt": u.created_at,
             "avatar": u.avatar_social or u.avatar_chat, "lastSeenAt": u.last_seen_at}
+
+
+def post_label(p, n: int = 80) -> str:
+    """A post's words for a title or a list, or what it is when it has none (captions are optional)."""
+    t = (p.text or "").strip()
+    if t: return t[:n]
+    kind = p.media_kind or ("audio" if p.kind == "audio" else None)
+    return {"video": "A video Drop", "image": "A photo Drop", "audio": "A sound Drop"}.get(kind, "A Drop")
