@@ -160,7 +160,7 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     if any(p not in pol["placements"] for p in b.placements): raise HTTPException(400, f"Allowed placements: {', '.join(pol['placements'])}")
     if b.type == "sponsored_post":
         p = db.get(M.Post, b.postId) if b.postId else None
-        if not p or p.author_id != a.owner_id or p.hidden: raise HTTPException(400, "Pick one of your own visible posts to sponsor")
+        if not p or p.author_id != a.owner_id or p.hidden or p.audience != "public" or p.publish_at is not None: raise HTTPException(400, "Pick one of your own public, live posts to sponsor")
     cr = b.creative or {}
     if cr.get("url") and not str(cr["url"]).startswith("https://"): raise HTTPException(400, "Landing page must be https://")
     from .business_brands import check_campaign_brand; check_campaign_brand(db, a.id, cr)   # A01: one of this business's own brands
@@ -298,7 +298,7 @@ def campaign_for_slot(db: Session, u: M.User, place: str) -> dict | None:
     if not w: return None
     c = w["campaign"]
     post = None
-    if c.post_id and (p := db.get(M.Post, c.post_id)) and not p.hidden:
+    if c.post_id and (p := db.get(M.Post, c.post_id)) and not p.hidden and p.audience == "public" and p.publish_at is None:      # made narrower since: shown without it
         from .serial import post_json
         post = post_json(db, p, u)
     adv = db.get(A.Advertiser, c.advertiser_id)

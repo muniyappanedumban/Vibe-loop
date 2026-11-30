@@ -38,6 +38,7 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
     if "place" in b.model_fields_set:
         new = (b.place or "").strip() or None
         if new != p.place: p.place, p.lat, p.lng = new, None, None      # the old position doesn't belong to another name, and a removed place leaves none
+    if b.audience == "quiet" and p.collab: raise HTTPException(400, "Remove the collaborator before making it \"Only me\"")
     if b.audience: p.audience = b.audience
     if b.media is not None:
         if p.kind not in ("photo", "carousel", "motion"): raise HTTPException(400, "This post type has no photos or videos")

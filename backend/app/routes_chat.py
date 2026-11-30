@@ -508,8 +508,8 @@ def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends
     from .realtime import feature
     if b.type == "post" and not feature(db, u, "post2chat"): raise HTTPException(403, "Sharing posts to chats is turned off")
     if b.type == "post":
-        p = db.get(M.Post, b.id)
-        if not p or p.hidden: raise HTTPException(404, "Post not found")
+        from .routes_feed import viewable_post
+        p = viewable_post(db, b.id, u)      # only a post the sharer may see: not "Only me", Circle, a private account's or a blocked person's
         kind, ref = "post", {"type": "post", "id": p.id, "title": p.text[:80], "hue": p.hue}
     else:
         l = db.get(M.Loop, b.id)

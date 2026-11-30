@@ -251,7 +251,7 @@ REASONS = ("i_am_in_it", "private_info", "my_content", "outdated", "other")
 @router.post("/posts/{pid}/removal-request")
 def removal_request(pid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u); p = db.get(M.Post, pid)
-    if not p or p.hidden or p.author_id == u.id: raise HTTPException(404, "Drop not found")
+    if not p or p.hidden or p.author_id == u.id or p.audience == "quiet": raise HTTPException(404, "Drop not found")      # "Only me": nobody else learns it is there
     from .v2common import blocked_between
     if blocked_between(db, u.id, p.author_id): raise HTTPException(404, "Drop not found")
     r = b.get("reason"); note = str(b.get("note", "")).strip()[:300]
