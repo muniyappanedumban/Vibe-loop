@@ -29,3 +29,12 @@ def test_only_finance_staff_and_only_known_values(client, admin, riya):
     assert client.put("/admin/money/billing-rules", json={"rules": {"tip": "paypal"}, "reason": "bad value"}, headers=admin).status_code == 422
     assert client.put("/admin/money/billing-rules", json={"rules": {"nft": "store"}, "reason": "bad type"}, headers=admin).status_code == 422
     assert client.put("/admin/money/billing-rules", json={"rules": {"tip": "direct"}}, headers=admin).status_code == 422   # a reason is required
+
+
+def test_every_order_kind_is_in_the_table():
+    """vibeloop2's LOW: a new order kind must be put in the billing table, or the owner's 'store' choice could be skipped."""
+    import pathlib, re
+    from app.billing_rules import ITEM_TYPES
+    root = pathlib.Path(__file__).resolve().parents[1] / "app"
+    kinds = {m.group(1) for f in root.rglob("*.py") for m in re.finditer(r'create_order\([^)]*?kind="([a-z_]+)"', f.read_text(), re.S)}
+    assert kinds and kinds <= set(ITEM_TYPES), sorted(kinds - set(ITEM_TYPES))
