@@ -41,7 +41,7 @@ HOUR = 3_600_000
 CATEGORIES = ("retail", "food", "education", "entertainment", "tech", "services", "travel", "beauty", "fitness", "local", "other")
 RESTRICTED = ("alcohol", "gambling", "dating", "finance_risky")  # always adults-only; staff decide case by case
 POLICY_DEFAULTS = {"maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000,
-                   "placements": ["feed", "explore"], "requireVerified": True}
+                   "placements": ["feed", "explore"], "requireVerified": True, "personalization": False}   # R32: admin-only, OFF
 
 
 def policy(db: Session) -> dict:
@@ -412,8 +412,8 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
             if not isinstance(v, list) or not v or any(x not in _AU.PLACEMENTS for x in v): raise HTTPException(400, "placements: feed, explore, flicks, blinks, hush_inbox, hush_moods, hush_channels, hush_directory only (never chats, calls or Vault)")
         elif k in ("ctrPrior", "viewPrior"):
             pass
-        elif k == "requireVerified":
-            if not isinstance(v, bool): raise HTTPException(400, "requireVerified must be true/false")
+        elif k in ("requireVerified", "personalization"):
+            if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
         else: raise HTTPException(400, f"Unknown setting: {k}")
         p[k] = v
     db.merge(M.KV(ns="ads", key="policy", value=p)); audit(db, a.handle, "ads.policy", str(p)); db.commit(); return p

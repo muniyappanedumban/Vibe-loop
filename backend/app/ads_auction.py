@@ -56,11 +56,21 @@ def known_adult(u: M.User) -> bool:
     b = (u.profile or {}).get("birthDate"); age = age_of(b) if isinstance(b, str) else None
     return age is not None and age >= 18 and not (u.profile or {}).get("teen")
 
+def admin_personalization_on() -> bool:
+    """Owner R32: personalised ads are the admin's switch (ads policy `personalization`, OFF by default). Read per call from the DB
+    (no cache: a switch-off must take effect at once)."""
+    from .db import SessionLocal
+    with SessionLocal() as db:
+        r = db.get(M.KV, ("ads", "policy")); return bool(((r.value if r else None) or {}).get("personalization") is True)
+
+
 def personalized(u: M.User) -> bool:
-    """Personalized ads: only for a known adult who switched them on in Ad preferences. For everybody else ranking is
-    contextual only: placement, bid, floor, engagement and reports, never the viewer's interests."""
+    """Personalized ads: only while the ADMIN has them on (R32), only for a known adult, and — until the owner decides R32-consent —
+    only for a person whose consent is on record (an older build's opt-in). Everybody else: contextual ranking only (placement, bid,
+    floor, engagement, reports), never the viewer's interests."""
     prefs = (u.social or {}).get("adPrefs")
-    return known_adult(u) and isinstance(prefs, dict) and prefs.get("personalized") is True
+    if not (known_adult(u) and isinstance(prefs, dict) and prefs.get("personalized") is True): return False
+    return admin_personalization_on()
 
 def trackable(u: M.User | None) -> bool:
     """May what this person does be tied to this person for an advertiser? The same rule as personalized ads: a known adult who switched them on. Anyone else is only counted."""

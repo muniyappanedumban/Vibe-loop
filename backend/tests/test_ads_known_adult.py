@@ -210,3 +210,11 @@ CASES = [a_click_id_says_nothing, a_list_of_people_teaches_nothing, the_persons_
 def test_rule(client, case):
     from app.db import SessionLocal
     case(SessionLocal)
+
+
+@pytest.fixture(autouse=True)
+def _admin_personalization_on(monkeypatch):
+    """R32 (1 Dec): personalised ads are the admin's switch, OFF by default (tests/test_personalized_admin_only.py).
+    These cases test the per-person rules that apply once the admin has it on."""
+    from app import ads_auction
+    monkeypatch.setattr(ads_auction, "admin_personalization_on", lambda: True)

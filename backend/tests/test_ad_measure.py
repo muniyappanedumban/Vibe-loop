@@ -115,3 +115,11 @@ def test_audience_k_anonymity_and_ad_library(client, admin, riya):
     lib = client.get("/ads/library?q=dosa", headers=login(client, "u4@demo.vibeloop.app")).json()["ads"]
     assert lib[0]["sponsor"] == "Dosa Corner" and lib[0]["running"] and lib[0]["spendRange"].startswith("₹0") and "spent" not in lib[0]
     assert client.get("/ads/library?q=nothing-like-this", headers=riya).json()["ads"] == []
+
+
+@pytest.fixture(autouse=True)
+def _admin_personalization_on(monkeypatch):
+    """R32 (1 Dec): personalised ads are the admin's switch, OFF by default (tests/test_personalized_admin_only.py).
+    These cases test the per-person rules that apply once the admin has it on."""
+    from app import ads_auction
+    monkeypatch.setattr(ads_auction, "admin_personalization_on", lambda: True)
