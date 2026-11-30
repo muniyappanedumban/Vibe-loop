@@ -17,3 +17,22 @@ export const forgetAccount = (m: OpenMap, account: string) => Object.fromEntries
 /** Which groups to draw: a group shows only when at least one of its items is on (admin switches). */
 export const visibleGroups = <G extends { items: { on?: boolean }[] }>(groups: G[]) =>
   groups.map(g => ({ ...g, items: g.items.filter(i => i.on !== false) })).filter(g => g.items.length > 0);
+
+// ---- Admin control (owner 30 Nov): app-config `sections` = { [screen]: { [sectionId]: { shown?: boolean; open?: boolean } } }.
+export type SectionCfg = Record<string, Record<string, { shown?: boolean; open?: boolean }>>;
+/** Sections holding Report, Block, Child safety or Delete account: the admin can never hide them. */
+export const SAFETY_SECTIONS: Record<string, string[]> = {
+  Settings: ['account-security', 'privacy-data'], Trust: ['accounts', 'report-hub'], PrivacyDashboard: ['your-controls'],
+  HushSettings: ['account', 'vibe-check'], SettingsHub: ['settings', 'help-safety'],
+};
+const SAFETY_WORDS = /report|block|child|safety|delete/;
+export const isSafety = (screen: string, id: string) => (SAFETY_SECTIONS[screen] ?? []).includes(id) || SAFETY_WORDS.test(id);
+export const sectionShownByAdmin = (cfg: SectionCfg | undefined, screen: string, id: string) => isSafety(screen, id) || cfg?.[screen]?.[id]?.shown !== false;
+/** The user's own remembered choice wins; otherwise the admin default; otherwise first-open. */
+export const openState = (m: OpenMap, account: string | null | undefined, screen: string, id: string, index: number, cfg?: SectionCfg) => {
+  const v = m[openKey(account, screen, id)]; if (v !== undefined) return v;
+  const a = cfg?.[screen]?.[id]?.open; return typeof a === 'boolean' ? a : index === 0;
+};
+/** Chevron: down (90°) when closed, up (-90°) when open. */
+export const chevronTurn = (open: boolean) => (open ? '-90deg' : '90deg');
+export const setMany = (m: OpenMap, account: string | null | undefined, screen: string, ids: string[], open: boolean) => ids.reduce((acc, id) => setOpen(acc, account, screen, id, open), m);
