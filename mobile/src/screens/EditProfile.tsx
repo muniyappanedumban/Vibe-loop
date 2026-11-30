@@ -10,6 +10,7 @@ import { useChat, chat } from '../chat/useChat';
 import { useStore } from '../store/useStore';
 import { uploadMedia } from '../lib/uploads';
 import { CollapsibleSection } from '../components/Collapsible';
+import { useSectionsOpen } from '../lib/sectionsOpenStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // All 28 states + 8 UTs (lib/india); same codes as before (TN, KA, KL, MH, DL, WB, TS, GJ …).
@@ -38,8 +39,11 @@ export function EditProfile({ navigation, route }: any) {
   const save = async () => {
     setBusy(true);
     try { const links = String(f.links || '').split(/\s+/).filter(Boolean).slice(0, 3); const r = await call<any>('PATCH', '/me/profile', { ...f, links }); useChat.setState({ profile: r }); show('Profile saved'); setTimeout(() => navigation.goBack(), 600); }
-    catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
+    catch (e: any) { revealFor(e.message); show(e.message, 'err'); } finally { setBusy(false); }
   };
+  // A refused field may sit in a closed section: open the section the error is about, so the person sees what to fix.
+  const revealFor = (msg = '') => { const m = msg.toLowerCase(); const id = m.includes('tagline') ? 'tagline' : m.includes('link') ? 'links' : m.includes('bio') ? 'bios' : m.includes('state') ? 'state' : m.includes('name') || m.includes('pronoun') ? 'basics' : null;
+    if (id) useSectionsOpen.getState().reveal('EditProfile', id); };
   const abs = (u?: string | null) => (u ? (u.startsWith('/') ? useSession.getState().apiUrl + u : u) : null);
   return (
     // The keyboard pushes the fixed Save bar up instead of covering the fields (Android draws edge-to-edge, as in Chats).

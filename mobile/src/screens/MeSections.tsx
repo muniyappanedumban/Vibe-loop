@@ -11,6 +11,7 @@ import { useConfig } from '../lib/config';
 import { sectionOn } from '../lib/sectionSwitches';
 import { lexName } from '../lib/lexicon';
 import { switchModule } from '../components/ModuleSwitch';
+import { CollapsibleSection } from '../components/Collapsible';
 import { SaveStack } from './Micro';
 import { Vault } from './Keepers';
 
@@ -62,15 +63,16 @@ export function useMeSections(module: 'social' | 'chat', navigation: any): MeSec
 }
 
 /** The section cards on Glow Me / Hush Me. A one-row section opens its screen directly. */
-export function MeSectionCards({ module, navigation }: { module: 'social' | 'chat'; navigation: any }) {
+export function MeSectionCards({ module, navigation, title }: { module: 'social' | 'chat'; navigation: any; title?: string }) {
   const secs = useMeSections(module, navigation);
-  if (!secs.length) return null;
-  return <View style={{ marginTop: S.lg, gap: 8 }}>
+  if (!secs.length) return null;  // no rows on: no cards and no empty section header
+  const cards = <View style={{ marginTop: S.lg, gap: 8 }}>
     {secs.map(sec => <Card key={sec.key} style={{ paddingVertical: 4 }}>
       <Row icon={sec.icon} title={sec.label} sub={sec.rows.length === 1 ? (sec.rows[0].sub ?? lexName(sec.rows[0].label)) : sec.rows.map(r => lexName(r.label)).join(' · ')} tint={C.violet}
         onPress={() => sec.rows.length === 1 ? navigation.navigate(sec.rows[0].route) : navigation.navigate('MeSection', { module, key: sec.key })} />
     </Card>)}
   </View>;
+  return title ? <CollapsibleSection screen="GlowMe" id="tools" index={0} title={title}>{cards}</CollapsibleSection> : cards;
 }
 
 /** One section's own page. */

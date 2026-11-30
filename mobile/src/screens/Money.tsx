@@ -8,7 +8,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect } from 'react-native-svg';
 import { C, PRISM, R, S, T, VIVID } from '../theme/tokens';
 import { MeSectionCards } from './MeSections';
-import { CollapsibleSection } from '../components/Collapsible';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, ScoreRing, Thumb, Avatar, Section, Row, Field, Toggle, NotReady, useToast, IconBtn, Segmented, LoadState } from '../components/UI';
 import { ProfileHero } from '../components/ProfileHero';
 import { GetStartedCard } from './GetStarted';
@@ -99,9 +98,7 @@ export function Profile({ navigation }: any) {
           {postsErr ? <LoadState err={postsErr} onRetry={loadPosts} /> : !srv && postsLoading ? <LoadState loading /> : !mine.length ? <Text style={T.small}>Your Drops show up here. Tap + to make your first one.</Text> : null}
         </Section>
         {/* vlq #374: section cards (config menus.meSections) instead of one long list; Open Hush lives in the Glow⇄Hush switch */}
-        <CollapsibleSection screen="GlowMe" id="tools" index={0} title="Tools">
-          <MeSectionCards module="social" navigation={navigation} />
-        </CollapsibleSection>
+        <MeSectionCards module="social" navigation={navigation} title="Tools" />
       </View>
     </Screen>
   );

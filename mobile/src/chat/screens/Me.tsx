@@ -79,9 +79,7 @@ export function ChatMe({ navigation }: any) {
 
       {/* vlq #374: Hush Me groups (config menus.meSections, module chat) instead of one long MORE list */}
       </CollapsibleSection>
-      <CollapsibleSection hush screen="ChatMe" id="more" index={5} title="More">
       <HushSections navigation={navigation} />
-      </CollapsibleSection>
       <CBtn kind="ghost" icon="close" title="Sign out of this account" style={{ marginTop: 16 }} onPress={() => signOut().then(() => navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'ChatMain' : 'SignIn' }] }))} />
     </CScreen>{toast}</View>
   );
@@ -206,9 +204,9 @@ const HUSH_ICON: Record<string, any> = { chat: 'chats', shield: 'shield', camera
 function HushSections({ navigation }: { navigation: any }) {
   const secs = useMeSections('chat', navigation);
   if (!secs.length) return null;
-  return <View style={{ marginTop: 16, gap: 8 }}>{secs.map(sec => <CCard key={sec.key}>
+  return <CollapsibleSection hush screen="ChatMe" id="more" index={5} title="More"><View style={{ marginTop: 16, gap: 8 }}>{secs.map(sec => <CCard key={sec.key}>
     <CRow icon={HUSH_ICON[sec.icon] ?? 'more'} title={sec.label} sub={sec.rows.length === 1 ? (sec.rows[0].sub ?? lexName(sec.rows[0].label)) : sec.rows.map(r => lexName(r.label)).join(' · ')}
       onPress={() => sec.rows.length === 1 ? navigation.navigate(sec.rows[0].route) : navigation.navigate('MeSection', { module: 'chat', key: sec.key })} />
-  </CCard>)}</View>;
+  </CCard>)}</View></CollapsibleSection>;
 }
 function E2eeRow() { const on = useFeature('e2ee'); const w = deviceWords(on, useMyKey(on)); return <CRow icon="lock" title={w.title} sub={w.body} />; }
