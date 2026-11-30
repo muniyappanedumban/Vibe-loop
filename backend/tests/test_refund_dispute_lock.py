@@ -363,6 +363,11 @@ def test_what_holds_it_is_the_mark_and_no_audit_row(client, admin, oid, cfg, mon
     with SessionLocal() as db: assert db.query(M.Audit).filter(M.Audit.action == "refund.held_again").count() == int(line) and RC._held_again(db, rid) is mark
     hook_(rid, "failed"); assert rst(rid) == ("processing" if mark else "failed")
     if mark: lookup(monkeypatch, {**FOUND, "status": "failed"}); r = fail(client, admin, rid); assert r.status_code == 202 and rst(rid) == "processing"
+def test_without_the_mark_the_lines_hold_nothing(client, admin, oid, cfg, monkeypatch):
+    """The real way there; then only the mark is taken away, the audit line of it stays."""
+    rid = unsettled_(client, admin, oid, monkeypatch)
+    with SessionLocal() as db: assert db.query(M.Audit).filter(M.Audit.action == "refund.held_again", M.Audit.detail.startswith(rid + " ")).count() == 1; db.delete(db.get(M.KV, (RC.HELD, rid))); db.commit()
+    hook_(rid, "failed"); assert rst(rid) == "failed"
 @pytest.mark.parametrize("second", ["requested", "processed"])
 def test_held_again_beside_a_second_one(client, admin, oid, cfg, monkeypatch, second):
     """Meanwhile a second refund was asked for, or paid out by hand: nothing more is free and nothing more is sent."""
