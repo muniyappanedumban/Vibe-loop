@@ -386,7 +386,7 @@ def approval(b: ApprovalIn, u: M.User = Depends(require("creator", "owner")), db
     if b.action not in ("publish", "payout", "message"): raise HTTPException(400, "Unknown action")
     signed, tok = issue_approval(db, u, b.action, b.payload); audit(db, u.handle, "token.issue", f"{b.action} · {tok.jti}"); db.commit()
     return {"token": signed, "id": tok.jti, "expiresAt": tok.expires_at}
-class PublishIn(BaseModel): visibility: str = Field(max_length=20); approvalToken: str = Field(max_length=2048); rights: dict
+class PublishIn(BaseModel): visibility: Literal["public", "unlisted", "supporters"]; approvalToken: str = Field(max_length=2048); rights: dict
 @app.post("/loops/{loop_id}/publish")
 def publish(loop_id: str, b: PublishIn, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
     l = own_loop(db, u, loop_id)

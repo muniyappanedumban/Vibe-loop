@@ -62,3 +62,11 @@ def test_rows1612_1631_publish_needs_the_loops_own_min_score_and_ai_rights(clien
     r = client.post(f"/loops/{l['id']}/publish", headers=riya, json={"visibility": "public", "approvalToken": tok(f"{l['id']}:public"), "rights": rights})
     assert r.status_code == 400                                          # AI-made: the synthetic box must be ticked too
     assert client.post(f"/loops/{l['id']}/publish", headers=riya, json={"visibility": "public", "approvalToken": tok(f"{l['id']}:public"), "rights": {**rights, "synthetic": True}}).status_code == 200
+
+
+def test_row1664_release_visibility_is_one_of_the_three(client, riya):
+    def tok(p): return client.post("/approvals", headers=riya, json={"action": "publish", "payload": p}).json()["token"]
+    rights = {"rights": True, "music": True, "consent": True}
+    for v in ("everyone", "private", "", "PUBLIC"):
+        assert client.post("/loops/l1/publish", headers=riya, json={"visibility": v, "approvalToken": tok(f"l1:{v}"), "rights": rights}).status_code == 422, v
+    assert client.post("/loops/l1/publish", headers=riya, json={"visibility": "unlisted", "approvalToken": tok("l1:unlisted"), "rights": rights}).status_code == 200
