@@ -182,9 +182,11 @@ def test_private_media_signed_link_redirects_and_bearer_streams(client, riya, s3
     name, up = photo(client, riya, public=False); grant(up["id"])
     stored = obj(s3, name)["Body"].read()
     assert client.get(f"/media/{name}", follow_redirects=False).status_code == 404                      # no proof, no file
-    link = routes_media.signed_attachment({"url": f"/media/{name}"})["url"]
+    link = routes_media.signed_attachment({"url": f"/media/{name}"}, ttl=3600)["url"]      # a long signature (at least 15 min left): the S3 link still gets only the usual 300 s
     g = client.get(link, follow_redirects=False); q = query(g.headers["location"])
     assert g.status_code == 307 and g.headers["cache-control"] == "no-store" and q["X-Amz-Expires"] == "300" and q["response-cache-control"] == "private, max-age=3600"
+    short = routes_media.signed_attachment({"url": f"/media/{name}"}, ttl=60)["url"]      # a signature with at most 75 s left: the S3 link never outlives it
+    q2 = query(client.get(short, follow_redirects=False).headers["location"]); assert 1 <= int(q2["X-Amz-Expires"]) <= 75
     o = client.get(f"/media/{name}", headers=riya, follow_redirects=False)                              # owner with a bearer token: streamed by the API
     assert o.status_code == 200 and o.content == stored and o.headers["content-type"] == "image/jpeg" and "sandbox" in o.headers["content-security-policy"]
     with SessionLocal() as db:                                                                          # someone else: only if they're in that chat

@@ -12,7 +12,7 @@ from .db import get_db
 from . import models as M
 from .security import current_user, audit
 from .ratelimit import write_limit
-from .config import JWT_SECRET, MEDIA_LINK_TTL_SEC
+from .config import JWT_SECRET, MEDIA_LINK_TTL_SEC, STORE_LINK_TTL_SEC
 
 MEDIA_DIR = os.environ.get("MEDIA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "media"))
 os.makedirs(MEDIA_DIR, exist_ok=True)
@@ -73,12 +73,16 @@ def _eq(a: str | None, b: str) -> bool:
 def _media_sig(name: str, exp: int) -> str:
     return hmac.new(JWT_SECRET.encode(), f"media:{name}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
 
-def signed_attachment(att: dict | None) -> dict | None:
+def window_end(ttl: int) -> int:
+    """The end of the current window: the same link for everybody in it (so a phone's cache can keep it). Lives at least ttl/4 and at most 1.25 × ttl."""
+    ttl = max(60, int(ttl)); now = int(time.time()); end = (now // ttl + 1) * ttl
+    return end + ttl if end - now < ttl // 4 else end      # less than a quarter left: the next window, so a link lives at least ttl/4 and at most 1.25 × ttl
+
+def signed_attachment(att: dict | None, ttl: int | None = None) -> dict | None:
     """Chat attachment as returned to conv members: url carries an expiring signature so it opens outside the app
     (system browser / share sheet) without the bearer header. Expiry is bucketed to the TTL so URLs stay cacheable."""
     if not att or not str(att.get("url", "")).startswith("/media/"): return att
-    name = att["url"].split("/")[-1]; ttl = max(60, MEDIA_LINK_TTL_SEC)
-    exp = (int(time.time()) // ttl + 2) * ttl
+    name = att["url"].split("/")[-1]; exp = window_end(MEDIA_LINK_TTL_SEC if ttl is None else ttl)      # access that ends: a link given before stops within one window
     return {**att, "url": f"/media/{name}?exp={exp}&sig={_media_sig(name, exp)}"}
 
 def _scan_sig(name: str, exp: int) -> str:
@@ -97,7 +101,7 @@ def _snap_sig(name: str, exp: int) -> str:
 def own_snap_link(url: str) -> str | None:
     """The sender's own Zap, for showing it in their chat: a snap signature (the only kind view-once media takes), as long as an attachment's link lives."""
     if not url.startswith("/media/"): return None
-    name = url.split("/")[-1].split("?")[0]; ttl = max(60, MEDIA_LINK_TTL_SEC); exp = (int(time.time()) // ttl + 2) * ttl
+    name = url.split("/")[-1].split("?")[0]; exp = window_end(MEDIA_LINK_TTL_SEC)
     return f"/media/{name}?exp={exp}&sig={_snap_sig(name, exp)}"
 
 def snap_link(url: str) -> str | None:
