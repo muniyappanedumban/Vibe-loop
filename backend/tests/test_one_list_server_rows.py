@@ -145,7 +145,11 @@ def test_row1453_a_new_lead_notice_names_the_form_never_the_person(client, admin
         x = db.get(M.User, "usr_riya"); x.profile = {**(x.profile or {}), "birthDate": "1995-01-01", "teen": False}; db.commit()
     sent = []; monkeypatch.setattr(push, "queue", lambda uid, kind, title, body, data=None, force=False: sent.append((title, body, str(data))))
     f, code = setup(client, admin, riya)
-    client.post(f"/f/{code['web']}", json={"values": {"name": "Asha Devi", "phone": "9876543210", "guests": "2"}, "consent": True}, headers=person("lf_pii_1"))
+    from tests.conftest import login
+    with SessionLocal() as db:      # the person answering is a signed-in adult, so this holds also after vibeloop5's 057f13ea (signed-out answers: 401)
+        y = db.get(M.User, "u1"); y.profile = {**(y.profile or {}), "birthDate": "1996-01-01", "teen": False}; db.commit()
+    client.post(f"/f/{code['web']}", json={"values": {"name": "Asha Devi", "phone": "9876543210", "guests": "2"}, "consent": True},
+                headers={**person("lf_pii_1"), **login(client, "u1@demo.vibeloop.app")})
     with SessionLocal() as db: notes = [f"{n.title} {n.body} {n.params}" for n in db.query(M.Notice).filter_by(user_id="usr_riya", kind="business").all()]
     blob = " ".join(notes) + " ".join(" ".join(x) for x in sent)
     assert notes and "Asha" not in blob and "9876543210" not in blob
