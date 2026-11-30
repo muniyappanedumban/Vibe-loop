@@ -68,6 +68,12 @@ def order_json(o: M.Order, staff: bool = False) -> dict:
             "status": o.status, "fee": o.fee, "payUrl": open_link(o.pay_url), "testMode": o.test_mode, "at": o.at, "paidAt": o.paid_at, "note": o.note,
             "sandbox": (o.provider_ref or "").startswith("sbx_")}
 
+def usable(db: Session, p: str | None) -> bool:
+    """A gateway the server may use: keys stored AND switched on in Connect (and not under the emergency off)."""
+    from . import connect
+    return p in ("razorpay", "cashfree") and bool(get_config(db, p)) and connect.policy(db, p)["enabled"] and not connect.global_state(db).get("emergencyOff")
+
+
 def checkout_provider(db: Session) -> str:
     """ONE LIST 684, one checkout: the server picks the gateway, never the person. The admin's Connect routes for payments
     (primary, then fallback) are tried in order; a gateway counts only when its keys are stored AND its switch is on."""
@@ -75,14 +81,15 @@ def checkout_provider(db: Session) -> str:
     r = connect.routes(db).get("payments") or {}
     order = [p for p in (r.get("primary"), r.get("fallback"), "razorpay", "cashfree") if p in ("razorpay", "cashfree")]
     for p in dict.fromkeys(order):
-        if get_config(db, p) and connect.policy(db, p)["enabled"]: return p
+        if usable(db, p): return p
     return "razorpay"   # none usable: the sandbox (staging) or the 409 below answers
 
 
 def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: str | None, amount: int, currency: str, provider: str | None, description: str, note: str = "") -> dict:
     """Creates the order + a real hosted payment link. 409 when the admin hasn't configured the provider."""
     from .first_release import payments_closed; payments_closed()   # every order comes through here: before anything is written or a payment page is asked for
-    provider = provider or checkout_provider(db)   # old apps still send one; new ones don't
+    # Old apps still send a provider: it is used only if the admin has it switched on; otherwise the server picks (vibeloop2 M1)
+    provider = provider if usable(db, provider) else checkout_provider(db)
     cfg = get_config(db, provider)
     from . import sandbox, pay_methods
     methods = pay_methods.check_order(db, amount)  # ADMIN-4

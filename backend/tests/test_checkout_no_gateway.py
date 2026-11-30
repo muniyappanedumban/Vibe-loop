@@ -67,3 +67,19 @@ def test_a_gateway_switched_off_is_never_picked_even_with_keys(client, admin):
         assert r.status_code == 200, r.text
         with SessionLocal() as db: assert RM.checkout_provider(db) == "cashfree"      # the admin's order wins
     finally: mp.undo()
+
+
+def test_an_old_app_cannot_force_a_gateway_the_admin_switched_off(client, admin, riya, monkeypatch):
+    """vibeloop2's M1: cashfree keys stored but switched off; the client sends provider=cashfree; the order goes to razorpay."""
+    from app import routes_money as RM
+    monkeypatch.setattr(RM, "get_config", lambda db, p: {"mode": "test"} if p in ("razorpay", "cashfree") else None)
+    used = []
+    monkeypatch.setattr(RM.cashfree, "create_link", lambda cfg, **kw: used.append("cashfree") or {"ref": "c", "url": "https://pay.example/c"})
+    monkeypatch.setattr(RM.razorpay, "create_link", lambda cfg, **kw: used.append("razorpay") or {"ref": "r", "url": "https://pay.example/r"})
+    money(client, admin)
+    assert client.put("/admin/connect/plugs/cashfree", json={"enabled": False, "reason": "gateway off"}, headers=admin).status_code == 200
+    r = client.post("/money/tips", json={"to": "u4", "amount": 5000, "provider": "cashfree"}, headers=riya)
+    assert r.status_code == 200 and used == ["razorpay"], (r.text, used)
+    from app.db import SessionLocal
+    from app import models as M
+    with SessionLocal() as db: assert db.get(M.Order, r.json()["orderId"]).provider == "razorpay"
