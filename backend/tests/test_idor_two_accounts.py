@@ -44,7 +44,11 @@ def test_a_lead_forms_answers_are_its_owners_only(client, admin, riya):
                        ("POST", f"/lead-forms/{fid}/responses/{rid}/dispute", {"reason": "not a real person at all", "note": "not mine at all"}), ("POST", f"/lead-forms/{fid}/close", {}),
                        ("POST", f"/lead-forms/{fid}/placements", [{"kind": "web"}]), ("GET", f"/lead-forms/{fid}/invites", None)):
         r = client.request(m, p, headers=b, json=body); assert r.status_code in (403, 404) and "Asha" not in r.text and "9876543210" not in r.text, (m, p, r.status_code, r.text[:120])
-    owner = client.get(f"/lead-forms/{fid}/responses", headers=riya).json(); assert "Asha" in str(owner)      # still there, unchanged, for its owner
+    owner = client.get(f"/lead-forms/{fid}/responses", headers=riya).json(); assert "Asha" in str(owner)      # still there for its owner
+    from app import routes_leadforms as LF
+    with SessionLocal() as db:      # and nothing was changed before a refusal (vibeloop2 L1)
+        assert db.get(LF.LeadResponse, rid).status == "new" and db.get(LF.LeadForm, fid).status == "active"
+        assert db.query(M.KV).filter(M.KV.key.contains(rid)).count() == 0      # no dispute kept anywhere under its id
 
 
 # ---- the assistant: a conversation is its person's only ----
@@ -54,10 +58,11 @@ def test_an_assistant_conversation_is_its_persons_only(client, riya):
     if not on:
         with SessionLocal() as db: db.merge(M.KV(ns="config", key="assistant", value={"enabled": True})); db.commit()
     r = client.post("/assistant/conversations", json={"module": "glow"}, headers=riya)
-    if r.status_code == 403: pytest.skip("the assistant's switch isn't where this case sets it: read assistant.settings")
+    assert r.status_code == 200, f"the assistant's switch isn't where this case sets it (read assistant.settings): {r.text[:120]}"      # fails, never skips (L3)
     cid = r.json()["id"]; b = login(client, B)
+    with SessionLocal() as db: before = dict(db.get(M.KV, ("assistantConv", cid)).value)
     for m, p, body in (("POST", f"/assistant/conversations/{cid}/messages", {"text": "hello"}), ("POST", f"/assistant/conversations/{cid}/handover", {}),
                        ("POST", f"/assistant/conversations/{cid}/feedback", {"helpful": False}), ("DELETE", f"/assistant/conversations/{cid}", None)):
         x = client.request(m, p, headers=b, json=body); assert x.status_code in (403, 404, 422) and x.status_code != 200, (m, p, x.status_code, x.text[:120])
     assert cid not in str(client.get("/assistant/conversations", headers=b).json())
-    with SessionLocal() as db: assert db.get(M.KV, ("assistantConv", cid)) is not None      # still there for its person
+    with SessionLocal() as db: assert db.get(M.KV, ("assistantConv", cid)).value == before      # still there, nothing appended and no feedback (L2)
