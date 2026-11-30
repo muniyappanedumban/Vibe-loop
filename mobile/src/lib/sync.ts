@@ -11,14 +11,18 @@ import './outbox';  // registers the outbox purge used by forgetAccount
 let refreshing: Promise<void> | null = null;
 export async function bootstrap() {
   const d = await call<any>('GET', '/bootstrap');
+  // An older server may leave out lists this app reads; missing or wrong-typed lists become empty so no screen crashes.
+  const L = (v: any) => (Array.isArray(v) ? v : []);
+  const O = (v: any) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const u = O(d?.user);
   useStore.setState(s => ({
-    ...s, onboarded: true, user: { name: d.user.name, handle: d.user.handle, role: d.user.role }, loops: d.loops, txns: d.txns, payouts: d.payouts,
-    notices: d.notices, audit: d.audit, assets: d.assets, insights: d.insights, published: d.published, settings: { ...s.settings, ...d.settings },
+    ...s, onboarded: true, user: { name: u.name ?? '', handle: u.handle ?? '', role: u.role ?? 'fan' }, loops: L(d?.loops), txns: L(d?.txns), payouts: L(d?.payouts),
+    notices: L(d?.notices), audit: L(d?.audit), assets: L(d?.assets), insights: L(d?.insights), published: L(d?.published), settings: { ...s.settings, ...O(d?.settings) },
   }));
-  const so = d.social;
+  const so = O(d?.social);
   useSocial.setState(s => ({
-    ...s, creators: so.creators, posts: so.posts, sparks: so.sparks, chats: so.chats, tribes: so.tribes, lives: so.lives, following: so.following, saved: so.saved,
-    joined: so.joined, blocked: so.blocked, restricted: so.restricted, reminders: so.reminders, myReacts: so.myReacts,
+    ...s, creators: L(so.creators), posts: L(so.posts), sparks: L(so.sparks), chats: L(so.chats), tribes: L(so.tribes), lives: L(so.lives), following: L(so.following), saved: L(so.saved),
+    joined: L(so.joined), blocked: L(so.blocked), restricted: L(so.restricted), reminders: L(so.reminders), myReacts: O(so.myReacts),
     privacy: so.privacy ?? s.privacy, reactionPack: so.reactionPack ?? s.reactionPack, lessons: so.lessons ?? s.lessons, profileMood: so.profileMood ?? s.profileMood, bio: so.bio || s.bio,
   }));
   useSession.setState({ lastSync: Date.now(), error: null });
