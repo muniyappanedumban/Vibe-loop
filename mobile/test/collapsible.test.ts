@@ -38,7 +38,7 @@ test('Settings keeps every row and groups them; Me rows follow section switches'
 test('long screens use the shared CollapsibleSection, never their own copy', () => {
   const files = ['src/chat/screens/HushSettings.tsx', 'src/screens/Extras.tsx', 'src/screens/Insights.tsx', 'src/screens/Addons.tsx', 'src/screens/Hub.tsx',
     ...[2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13].map(n => `src/screens/extras/B${n}.tsx`)];
-  for (const f of files) { const s = readFileSync(f, 'utf8'); assert.match(s, /import \{ CollapsibleSection \} from '\.\.\/(\.\.\/)?components\/Collapsible'/, f); assert.match(s, /<CollapsibleSection /, f); }
+  for (const f of files) { const s = readFileSync(f, 'utf8'); assert.match(s, /import \{ CollapsibleSection(, SectionsToolbar)? \} from '\.\.\/(\.\.\/)?components\/Collapsible'/, f); assert.match(s, /<CollapsibleSection /, f); }
 });
 import { sectionShownByAdmin, openState, chevronTurn, isSafety, setMany } from '../src/lib/sectionsOpen';
 import { showTopButton } from '../src/components/ScrollHostLogic';
