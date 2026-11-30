@@ -6,7 +6,9 @@ export const VIDEO_TYPES = [
   { key: 'promotion', label: 'Promotion', fallback: 60 }, { key: 'job', label: 'Job', fallback: 120 }, { key: 'other', label: 'Other', fallback: 60 },
 ] as const;
 export type VideoType = typeof VIDEO_TYPES[number]['key'];
-export const enabledVideoTypes = (list: unknown) => VIDEO_TYPES.filter(t => !Array.isArray(list) || list.includes(t.key));
+/** Server default (vibeloop2): promotion and job are off until the owner decides; an older config without the list gets the same. */
+export const DEFAULT_VIDEO_TYPES = ['shorts', 'story', 'vlog', 'other'];
+export const enabledVideoTypes = (list: unknown) => { const on = Array.isArray(list) ? list : DEFAULT_VIDEO_TYPES; return VIDEO_TYPES.filter(t => on.includes(t.key)); };
 export function videoMaxSec(type: VideoType | null, limits: Record<string, unknown> | undefined, postMax: number) {
   if (!type) return postMax;
   const v = Number(limits?.[`${type}VideoMaxSec`]);

@@ -6,6 +6,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { call, useSession } from './api';
 import { syncTheme } from '../theme/applyTheme';
+import { navShown } from './sectionSwitches';
 
 export type NavItem = { key: string; label: string; icon: string; enabled: boolean; order: number };
 export type AppConfig = {
@@ -66,7 +67,8 @@ export const useT = () => { const strings = useConfig(s => s.cfg.languages.strin
 export const useFeature = (key: string) => useConfig(s => s.cfg.features[key] !== false);
 export const feature = (key: string) => useConfig.getState().cfg.features[key] !== false;
 export const useScreenOn = (key: string) => useConfig(s => s.cfg.screens[key] !== false);
-export const navItems = (cfg: AppConfig, m: 'social' | 'chat') => [...cfg.nav[m]].filter(n => n.enabled).sort((a, b) => a.order - b.order);
+// Explore (Drift) is the discover section: its admin switch hides the tab (sectionSwitches covers stack routes).
+export const navItems = (cfg: AppConfig, m: 'social' | 'chat') => [...cfg.nav[m]].filter(n => navShown(n, cfg.features)).sort((a, b) => a.order - b.order);
 export const _session = useSession; // keep import used (config refetch happens after sign-in)
 /** Numeric limit from /app-config with a local fallback (missing / non-numeric → fallback). */
 export const limit = (key: LimitKey, fallback: number) => { const v = useConfig.getState().cfg.limits?.[key]; return typeof v === 'number' && isFinite(v) ? v : fallback; };

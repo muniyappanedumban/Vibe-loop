@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '../components/Collapsible';
 import { useConfig } from '../lib/config';
 import { openLink } from '../lib/guard';
 import { switchModule } from '../components/ModuleSwitch';
@@ -72,14 +73,14 @@ export function Growth() {
         {[['eye', 'Views', compact(views)], ['heart', 'Reactions', compact(hearts)], ['send', 'Shares', compact(shares)], ['users', 'Circle', String(st.following.length)]].map(([i, l, v]) => (
           <Card key={l} style={{ width: '48%' }}><Icon name={i as any} color={C.violet} /><Text style={[T.h1, { marginTop: 8 }]}>{v}</Text><Text style={T.small}>{l}</Text><Text style={[T.small, { fontSize: 10, marginTop: 4 }]}>Confidence: {base.length < 5 ? 'low' : 'medium'} · updated now</Text></Card>))}
       </View>
-      <Section title="Active hours">
+      <CollapsibleSection screen="Growth" id="active-hours" index={0} title="Active hours">
         <Card><Svg width="100%" height={110} viewBox="0 0 288 110">{hours.map((h, i) => <Rect key={i} x={i * 12 + 1} y={100 - h * 6.5} width={9} height={h * 6.5} rx={4} fill={h > 11 ? C.pink : C.violet} opacity={h > 11 ? 1 : 0.55} />)}</Svg>
           <Text style={T.small}>Your audience peaks around 7–9 pm (sample distribution).</Text></Card>
-      </Section>
-      <Section title="Engagement rate">
+      </CollapsibleSection>
+      <CollapsibleSection screen="Growth" id="engagement-rate" index={1} title="Engagement rate">
         <Card><Text style={T.h1}>{views ? ((hearts + shares) / views * 100).toFixed(1) : '—'}%</Text><Bar pct={views ? (hearts + shares) / views * 100 * 4 : 0} /><Text style={[T.small, { marginTop: 6 }]}>(reactions + shares) ÷ views — real counts only, no estimated reach</Text></Card>
-      </Section>
-      <Section title="Top drops">{top.map((p, i) => <Row key={p.id} icon="trophy" tint={C.tangerine} title={`${i + 1}. ${p.text}`} sub={`${p.shares} shares · ${compact(p.views)} views`} />)}</Section>
+      </CollapsibleSection>
+      <CollapsibleSection screen="Growth" id="top-drops" index={2} title="Top drops">{top.map((p, i) => <Row key={p.id} icon="trophy" tint={C.tangerine} title={`${i + 1}. ${p.text}`} sub={`${p.shares} shares · ${compact(p.views)} views`} />)}</CollapsibleSection>
       <NotReady feature="Audience map" why="Aggregated geography needs server analytics." />
     </Screen>
   );
@@ -104,14 +105,14 @@ export function Trust({ navigation }: any) {
             right={live && typeof priv !== 'boolean' ? undefined : <Toggle value={live ? !!priv : p.privateAccount} onChange={setPriv} label="Private account" />} />
           <Row icon="heart" title="Hide reaction counts" sub="Others don’t see how many reactions your posts have; you still do" right={<Toggle value={p.hideLikes} onChange={v => st.setPrivacy('hideLikes', v)} label="Hide reaction counts from others" />} />
         </Card>
-        <Section title="Comment Guard">
+        <CollapsibleSection screen="Trust" id="comment-guard" index={0} title="Comment Guard">
           <Card>
             <Row icon="shield" title="Filter comments" sub="Comments with these words are hidden" right={<Toggle value={p.commentGuard} onChange={v => st.setPrivacy('commentGuard', v)} label="Comment guard" />} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{p.guardWords.map(x => <Chip key={x} label={x} icon="close" onPress={() => st.setPrivacy('guardWords', p.guardWords.filter(y => y !== x))} />)}</View>
             <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field placeholder="Add a word" value={w} onChangeText={setW} /></View><Btn small kind="ink" title="Add" style={{ marginTop: 6 }} onPress={() => { if (w.trim()) { st.setPrivacy('guardWords', [...p.guardWords, w.trim()]); setW(''); } }} /></View>
           </Card>
-        </Section>
-        <Section title="Accounts">
+        </CollapsibleSection>
+        <CollapsibleSection screen="Trust" id="accounts" index={1} title="Accounts">
           {st.creators.slice(0, 4).map(c => (
             <Card key={c.id} style={{ marginBottom: 8, padding: 10 }}>
               <Row title={c.name} sub={c.handle} right={<View style={{ flexDirection: 'row', gap: 6 }}>
@@ -119,12 +120,12 @@ export function Trust({ navigation }: any) {
                 <Chip label={st.blocked.includes(c.id) ? 'Blocked' : 'Block'} active={st.blocked.includes(c.id)} onPress={() => st.block(c.id)} />
               </View>} />
             </Card>))}
-        </Section>
-        <Section title="Report Hub">
+        </CollapsibleSection>
+        <CollapsibleSection screen="Trust" id="report-hub" index={2} title="Report Hub">
           <Text style={[T.small, { marginBottom: 8 }]}>Tell us what happened. A person on our team reads it.</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{REPORT_CHIPS.map(r => <Chip key={r.label} label={r.label} icon="flag" onPress={() => navigation.navigate(r.route, r.params)} />)}</View>
           <Row icon="clock" title="My reports" sub="What happened to what you reported" onPress={() => navigation.navigate('SpeakUp', { tab: 'mine' })} />
-        </Section>
+        </CollapsibleSection>
       </Screen>
       {toast}
     </View>

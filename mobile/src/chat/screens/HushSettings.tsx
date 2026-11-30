@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '../../components/Collapsible';
 // Hush Control Room — every Hush (chat) setting in one place, all persisted on the server.
 // Profile-level privacy → PATCH /me/profile · Hush prefs + quiet hours → GET/PATCH /me/hush-settings (backend/app/routes_hush_settings.py)
 import React, { useCallback, useEffect, useState } from 'react';
@@ -69,13 +70,14 @@ export function HushSettings({ navigation }: any) {
         <View style={{ flex: 1 }}><Text style={ct.h3}>{p?.name ?? me?.name}</Text><Text style={ct.small}>{p?.handle ?? me?.handle} · {p?.chat_bio || 'No Hush bio yet'}</Text></View>
         <ChatIcon name="edit" size={18} color={CC.inkSoft} />
       </CCard>
-      <Sec t="ACCOUNT" />
+      <CollapsibleSection hush screen="HushSettings" id="account" index={0} title="Account" summary={3}>
       <CCard>
         <CRow icon="user" title="Hush profile" sub="Name, Hush bio, Hush photo" onPress={go('HushProfile')} />
         <CRow icon="key" title="Change @ID" sub="Once every 30 days" onPress={go('ChangeHandle')} />
         <CRow icon="switch" title="Accounts" sub={`Switch between up to 5 · ${sess.accounts.length} on this device`} onPress={go('Accounts')} />
       </CCard>
-      <Sec t="VIBE CHECK" />
+      </CollapsibleSection>
+      <CollapsibleSection hush screen="HushSettings" id="vibe-check" index={1} title="Vibe check" summary={9}>
       <CCard>
         <CRow icon="ghost" title="Privacy" sub="Who can Whisper you, last seen, ghost hours, receipts" onPress={go('HushPrivacy')} />
         <CRow icon="shield" title="Privacy checkup" sub="Six quick checks with one-tap fixes" onPress={go('PrivacyCheckup')} />
@@ -87,13 +89,15 @@ export function HushSettings({ navigation }: any) {
         <CRow icon="lock" title="Security" sub="Encryption key, chat lock, sessions" onPress={go('HushSecurity')} />
         <CRow icon="clip" title="Storage & data" sub={st ? `${st.storage.uploads} uploads · ${mb(st.storage.bytes)}` : 'Outbox, uploads, cache'} onPress={go('HushStorage')} />
       </CCard>
-      <Sec t="MORE" />
+      </CollapsibleSection>
+      <CollapsibleSection hush screen="HushSettings" id="more" index={2} title="More" summary={3}>
       <CCard>
         <CRow icon="globe" title="Language & region" onPress={go('LanguageRegion')} />
         <CRow icon="board" title="Help" sub="Hush Guide, House Rules, SOS Lane" onPress={go('ContentHub', { module: 'hush' })} />
         <CRow icon="spark" title="About Hush" onPress={go('HushAbout')} />
         <SettingsSearchToggle hush />
       </CCard>
+      </CollapsibleSection>
       <MadeBy style={{ marginTop: 8 }} />
     </CScreen>
   );

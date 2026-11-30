@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { SECTION_SWITCH, NEVER_SWITCHED, sectionOn } from '../src/lib/sectionSwitches';
+import { SECTION_SWITCH, NEVER_SWITCHED, sectionOn, navShown } from '../src/lib/sectionSwitches';
 test('a section is on unless its switch is explicitly off', () => {
   assert.equal(sectionOn('Duet', {}), true);
   assert.equal(sectionOn('Duet', { duets: false }), false);
@@ -15,4 +15,14 @@ test('every switched route is a real stack route, and Gate reads the switch', ()
   const app = readFileSync('App.tsx', 'utf8') + readFileSync('src/screens/extras/index.ts', 'utf8');
   for (const r of Object.keys(SECTION_SWITCH)) assert.match(app, new RegExp(`[{ ,]${r}[,:\\s}]`), r);
   assert.match(readFileSync('src/components/Gate.tsx', 'utf8'), /sectionOn\(key/);
+});
+test('discover off hides the Explore tab only', () => {
+  const nav = ['Home', 'Explore', 'Create', 'Motion', 'Profile'].map(key => ({ key, enabled: true }));
+  assert.equal(nav.filter(n => navShown(n, {})).length, 5);
+  assert.deepEqual(nav.filter(n => navShown(n, { discover: false })).map(n => n.key), ['Home', 'Create', 'Motion', 'Profile']);
+  assert.equal(navShown({ key: 'Home', enabled: false }, {}), false);
+  assert.match(readFileSync('src/lib/config.ts', 'utf8'), /navShown\(n, cfg\.features\)/);
+});
+test('Nearby and Orbit stay hidden unless the admin turns nearby on', () => {
+  for (const r of ['Nearby', 'Orbit']) { assert.equal(sectionOn(r, {}), false); assert.equal(sectionOn(r, undefined), false); assert.equal(sectionOn(r, { nearby: true }), true); }
 });

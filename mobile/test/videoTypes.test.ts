@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { enabledVideoTypes, videoMaxSec, tooLong } from '../src/lib/videoTypes';
-test('only admin-enabled types; missing list = all', () => {
-  assert.equal(enabledVideoTypes(undefined).length, 6);
+test('only admin-enabled types; missing list = server default without promotion and job', () => {
+  assert.deepEqual(enabledVideoTypes(undefined).map(t => t.key), ['shorts', 'story', 'vlog', 'other']);
   assert.deepEqual(enabledVideoTypes(['vlog', 'job', 'bogus']).map(t => t.key), ['vlog', 'job']);
   assert.equal(enabledVideoTypes([]).length, 0);
 });
