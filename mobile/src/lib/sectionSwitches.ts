@@ -6,7 +6,7 @@ export const SECTION_SWITCH: Record<string, string> = {
   CreateHub: 'createHub', CreatorTools: 'creatorTools', Duet: 'duets', FeedPrefs: 'feedPrefs', IconKit: 'iconKit', IconKitScreen: 'iconKit',
   LeadFormFill: 'leadForms', Library: 'library', LiveRoom: 'live', Live: 'live', Loops: 'loops', Nearby: 'nearby', Orbit: 'nearby',
   PostArchive: 'postArchive', Recall: 'recall', StudioFx: 'studioFx',
-  GlowExtras: 'addonsHub', HushExtras: 'addonsHub', WorkWithMe: 'brandEnquiry', BrandEnquiries: 'brandEnquiry', Features: 'catalog',
+  GlowExtras: 'addonsHub', HushExtras: 'addonsHub', WorkWithMe: 'brandEnquiries', BrandEnquiries: 'brandEnquiries', Features: 'catalog',
   Earnings: 'earn', Stash: 'earn', BackstagePass: 'earn', Props: 'earn', CashFlow: 'earn', CreatorInsights: 'insights', Vault: 'keepers',
   Learn: 'levelUp', MemeMaker: 'memeMaker', PosterMaker: 'posterMaker', Cheers: 'socOriginals', First100: 'socOriginals', ColorDay: 'socOriginals', Fame: 'socOriginals',
 };

@@ -38,3 +38,8 @@ test('first release: no ads and no payments means Ads Manager, boosts and money 
   assert.match(x, /keep\('Business'\) && sectionOn\('Business', feats\)/); assert.match(x, /keep\('Boosts'\) && sectionOn\('Boosts', feats\)/);
   assert.match(readFileSync('src/components/Gate.tsx', 'utf8'), /sectionOn\(key/);
 });
+test('brand enquiries follow the server switch name brandEnquiries (not brandEnquiry)', () => {
+  assert.equal(SECTION_SWITCH.BrandEnquiries, 'brandEnquiries'); assert.equal(SECTION_SWITCH.WorkWithMe, 'brandEnquiries');
+  assert.equal(sectionOn('BrandEnquiries', { brandEnquiries: false }), false);
+  assert.ok(!Object.values(SECTION_SWITCH).includes('brandEnquiry'));
+});
