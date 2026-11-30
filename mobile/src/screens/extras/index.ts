@@ -35,6 +35,9 @@ Object.assign(ADDON_SCREENS, { Purchases, RefundRequests });
 // My plan (the server's notices about a plan lead to "Subscription")
 import { MyPlan } from '../MyPlan';
 Object.assign(ADDON_SCREENS, { Subscription: MyPlan });
+// Memberships: joined, my tiers, my members
+import { Memberships } from '../Memberships';
+Object.assign(ADDON_SCREENS, { Memberships });
 // Hush group info (HGV2-08)
 import { GroupInfo, JoinCode } from '../../chat/screens/GroupInfo';
 Object.assign(ADDON_SCREENS, { GroupInfo, JoinCode });
