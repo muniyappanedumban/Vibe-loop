@@ -23,3 +23,16 @@ def link(db: Session, url, owner: str | None):
 
 def links(db: Session, urls, owner: str | None) -> list:
     return [link(db, x, owner) for x in urls] if isinstance(urls, list) else []
+
+
+def view(db: Session, urls, owner: str | None) -> dict:
+    """{plain link: link that opens} for an answer to the owner: the plain one stays where it was (the app sends it back when it saves), this is only for showing."""
+    out = {}
+    def walk(x):
+        if isinstance(x, str):
+            if x.startswith("/media/") and x not in out and (s := link(db, x, owner)) != x: out[x] = s
+        elif isinstance(x, list):
+            for y in x: walk(y)
+        elif isinstance(x, dict):
+            for y in x.values(): walk(y)
+    walk(urls); return out

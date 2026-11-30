@@ -37,8 +37,9 @@ class Draft(Base):
     updated_at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms, index=True)
 
 
-def dj(d: Draft) -> dict:
-    return {"id": d.id, "kind": d.kind, "title": d.title, "body": d.body, "version": d.version, "device": d.device, "createdAt": d.created_at, "updatedAt": d.updated_at}
+def dj(d: Draft, db: Session | None = None) -> dict:
+    from .media_links import view
+    return {"id": d.id, "kind": d.kind, "title": d.title, "body": d.body, "view": view(db, d.body, d.user_id) if db is not None else {}, "version": d.version, "device": d.device, "createdAt": d.created_at, "updatedAt": d.updated_at}
 
 def max_drafts(db: Session, u: M.User) -> int:
     from .user_app import setting
@@ -69,7 +70,7 @@ def _clean(body: dict) -> tuple[dict, str]:
 @router.get("/me/drafts")
 def list_drafts(limit: int = Query(50, ge=1, le=200), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     rows = db.scalars(select(Draft).where(Draft.user_id == u.id).order_by(Draft.updated_at.desc()).limit(limit)).all()
-    return {"items": [dj(d) for d in rows], "max": max_drafts(db, u)}
+    return {"items": [dj(d, db) for d in rows], "max": max_drafts(db, u)}
 
 
 @router.put("/me/drafts/{did}")
@@ -80,13 +81,13 @@ def save_draft(did: str, b: DraftIn, u: M.User = Depends(current_user), db: Sess
     if d and d.user_id != u.id: raise HTTPException(404, "Draft not found")
     if d:
         if b.baseVersion is not None and b.baseVersion < d.version and not b.force:
-            return JSONResponse({"detail": "This draft was changed on another device", "current": dj(d)}, status_code=409)
+            return JSONResponse({"detail": "This draft was changed on another device", "current": dj(d, db)}, status_code=409)
         d.kind, d.body, d.title, d.version, d.updated_at, d.device = b.kind, body, title, d.version + 1, M.now_ms(), b.device
     else:
         n = db.scalar(select(func.count()).select_from(Draft).where(Draft.user_id == u.id)) or 0
         if n >= (mx := max_drafts(db, u)): raise HTTPException(409, f"You can keep up to {mx} drafts — publish or delete some first")
         d = Draft(id=did, user_id=u.id, kind=b.kind, body=body, title=title, device=b.device); db.add(d)
-    db.commit(); return dj(d)
+    db.commit(); return dj(d, db)
 
 
 @router.delete("/me/drafts/{did}")
