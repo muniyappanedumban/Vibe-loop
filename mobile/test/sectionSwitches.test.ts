@@ -23,3 +23,6 @@ test('discover off hides the Explore tab only', () => {
   assert.equal(navShown({ key: 'Home', enabled: false }, {}), false);
   assert.match(readFileSync('src/lib/config.ts', 'utf8'), /navShown\(n, cfg\.features\)/);
 });
+test('Nearby and Orbit stay hidden unless the admin turns nearby on', () => {
+  for (const r of ['Nearby', 'Orbit']) { assert.equal(sectionOn(r, {}), false); assert.equal(sectionOn(r, undefined), false); assert.equal(sectionOn(r, { nearby: true }), true); }
+});

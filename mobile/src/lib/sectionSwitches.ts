@@ -15,6 +15,8 @@ export const SECTION_SWITCH: Record<string, string> = {
 // the tab list, not by Gate. Insights.tsx's privacy and copyright pages are safety screens and stay unswitched.
 export const SWITCH_NOT_WIRED: string[] = [];  // Explore tab: navItems in lib/config.ts reads features.discover
 export const NEVER_SWITCHED = ['SignIn', 'Onboarding', 'Account', 'Security', 'Privacy', 'MutedAndBlocked', 'Payments', 'Payouts', 'PayoutDetails', 'SupportTickets', 'MeSections', 'FollowList', 'PrivacyDashboard', 'Copyright', 'CopyrightReport', 'Wellbeing', 'Payments', 'PaymentResult'];
-export const sectionOn = (route: string, features: Record<string, boolean> | undefined) => { const f = SECTION_SWITCH[route]; return !f || features?.[f] !== false; };
+/** Off unless the admin turns them on (owner: location is admin-only), also with an old or missing config. */
+export const DEFAULT_OFF = ['nearby'];
+export const sectionOn = (route: string, features: Record<string, boolean> | undefined) => { const f = SECTION_SWITCH[route]; if (!f) return true; return DEFAULT_OFF.includes(f) ? features?.[f] === true : features?.[f] !== false; };
 /** Tab filter: a nav item shows when enabled; Explore (Drift) is the discover section and follows features.discover. */
 export const navShown = (n: { key: string; enabled: boolean }, features: Record<string, boolean> | undefined) => n.enabled && !(n.key === 'Explore' && features?.discover === false);
