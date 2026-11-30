@@ -75,8 +75,17 @@ def book_revenue(db: Session, c: A.Campaign, amount: int, key: str):
     L._add(db, account="platform", creator_id=None, kind="campaign", gross=amount, commission=amount, net=amount, status="booked", idem=f"adspend:{key}", note=f"campaign {c.id}")
     from . import journal; journal.on_ad_spend(db, c.advertiser_id, amount, key, c.id)  # wallet liability → recognised ad revenue
 
+def advertiser_type(db: Session, a: A.Advertiser) -> str:
+    """Owner R26 advertiser types. 'professional' = the owner's account mode is professional/organisation; 'normal' = a regular
+    account that set up a business account. Admin house ads are not advertisers at all: staff create them (routes_ads, /admin/ads)
+    and they are labelled 'house'. Derived, never stored, so it follows the account mode. No type changes any rule yet: per-type
+    limits or prices are the owner's to decide (listed), not guessed here."""
+    u = db.get(M.User, a.owner_id)
+    from .routes_account_mode import account_mode
+    return "professional" if u and account_mode(db, u) in ("professional", "organisation") else "normal"
+
 def adv_json(a: A.Advertiser, db: Session) -> dict:
-    return {"id": a.id, "ownerId": a.owner_id, "businessName": a.business_name, "legalName": a.legal_name, "email": a.email, "phone": a.phone,
+    return {"id": a.id, "advertiserType": advertiser_type(db, a), "ownerId": a.owner_id, "businessName": a.business_name, "legalName": a.legal_name, "email": a.email, "phone": a.phone,
             "category": a.category, "website": a.website, "address": a.address, "taxId": a.tax_id, "representative": a.representative,
             "status": a.status, "reviewNote": a.review_note, "wallet": wallet(db, a.id), "at": a.at}
 
@@ -419,10 +428,11 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
     db.merge(M.KV(ns="ads", key="policy", value=p)); audit(db, a.handle, "ads.policy", str(p)); db.commit(); return p
 
 @router.get("/admin/advertisers")
-def list_advertisers(status: str | None = None, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def list_advertisers(status: str | None = None, type: str | None = Query(default=None, pattern="^(normal|professional)$"), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     q = select(A.Advertiser).order_by(A.Advertiser.at.desc()).limit(500)
     if status: q = q.where(A.Advertiser.status == status)
-    return [adv_json(x, db) for x in db.scalars(q)]
+    out = [adv_json(x, db) for x in db.scalars(q)]
+    return [x for x in out if not type or x["advertiserType"] == type]
 
 class VerifyIn(BaseModel):
     status: Literal["verified", "rejected", "suspended", "pending"]

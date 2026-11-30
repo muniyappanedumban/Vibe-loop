@@ -46,7 +46,8 @@ class AdIn(BaseModel):
     cta: str = Field(default="Learn more", min_length=1, max_length=30); url: str = Field(pattern=r"^https://[^\s]{3,290}$"); sponsor: str = Field(min_length=1, max_length=80)
     places: list[Literal["feed", "explore"]] = Field(default_factory=lambda: ["feed"]); active: bool = True
 def ad_json(a: M.Ad) -> dict:
-    return {"id": a.id, "title": a.title, "body": a.body, "cta": a.cta, "url": a.url, "sponsor": a.sponsor, "places": a.places, "active": a.active, "demo": a.demo, "impressions": a.impressions}
+    return {"id": a.id, "title": a.title, "body": a.body, "cta": a.cta, "url": a.url, "sponsor": a.sponsor, "places": a.places, "active": a.active, "demo": a.demo, "impressions": a.impressions,
+            "advertiserType": "house"}   # R26: admin house ads
 
 @router.get("/admin/ads")
 def admin_ads(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return [ad_json(x) for x in db.scalars(select(M.Ad).order_by(M.Ad.at))]
