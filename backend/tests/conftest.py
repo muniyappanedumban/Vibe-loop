@@ -32,6 +32,19 @@ def _join_background_scans(timeout: float = 30.0):
     import threading
     for t in threading.enumerate():
         if t is not threading.current_thread() and "_scan_async" in t.name: t.join(timeout)
+    _drain_push_pool(timeout)
+
+def _drain_push_pool(timeout: float = 30.0):
+    """A push the previous test queued (push.POOL, not SYNC) may still be writing push_sends or reading tokens: its transaction would race this test's
+    rows and hold locks against seed.run's DROP TABLE. Wait until every job queued before now has ended: one waiting job per worker, all of them must run
+    at once, which only happens when no earlier job is left (the queue is first in, first out). Nothing is cancelled and nothing is sent."""
+    import threading
+    from app import push
+    n = push.POOL._max_workers; gate = threading.Barrier(n + 1)
+    jobs = [push.POOL.submit(gate.wait, timeout) for _ in range(n)]
+    try: gate.wait(timeout)
+    except threading.BrokenBarrierError: pytest.fail(f"the push pool didn't come free within {timeout:g} s: a job of an earlier test is still running")
+    for j in jobs: j.result(timeout)
 
 def login(c, email):
     r = c.post("/auth/login", json={"email": email, "password": seed.DEMO_PASSWORD}); assert r.status_code == 200, r.text
