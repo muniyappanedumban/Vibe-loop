@@ -127,6 +127,7 @@ def revoke(fid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
 
 @router.get("/me/group-invites")
 def my_invites(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import section_on; section_on(db, u, "groupInvites")
     out = []
     for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like(f"{u.id}:%"))):
         v = r.value or {}
@@ -136,6 +137,7 @@ def my_invites(u: M.User = Depends(current_user), db: Session = Depends(get_db))
 
 @router.post("/me/group-invites/{fid}/{action}")
 def answer(fid: str, action: Literal["accept", "decline"], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if action == "accept": from .realtime import section_on; section_on(db, u, "groupInvites")      # declining always works
     r = db.get(M.KV, (NS, _key(u.id, fid)), with_for_update=True)
     if not r or _status(r.value) != "pending": raise HTTPException(404, "No open invitation")
     v = dict(r.value)

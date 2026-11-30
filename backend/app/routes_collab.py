@@ -26,6 +26,7 @@ def ask(db: Session, p: M.Post, u: M.User):
 
 @router.get("/me/collab-requests")
 def my_requests(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import section_on; section_on(db, u, "collabRequests")
     rows = [r for r in db.scalars(select(M.KV).where(M.KV.ns == "collab")) if (r.value or {}).get("partner") == u.id and r.value.get("status") == "pending"]
     out = []
     for r in rows[:100]:
@@ -39,6 +40,7 @@ class DecideIn(BaseModel): accept: bool
 
 @router.post("/collab-requests/{pid}")
 def decide(pid: str, b: DecideIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if b.accept: from .realtime import section_on; section_on(db, u, "collabRequests")      # declining always works
     r = db.get(M.KV, ("collab", pid))
     if not r or (r.value or {}).get("partner") != u.id: raise HTTPException(404, "Request not found")
     r.value = {**r.value, "status": "accepted" if b.accept else "declined", "decidedAt": M.now_ms()}

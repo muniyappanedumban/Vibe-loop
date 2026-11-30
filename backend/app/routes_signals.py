@@ -109,6 +109,7 @@ def summary(days: int = Query(7, ge=1, le=90), _: M.User = Depends(perm("analyti
 @router.get("/me/recently-viewed")
 def recently_viewed(limit: int = Query(40, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from sqlalchemy import select, func
+    from .realtime import section_on; section_on(db, u, "recall")      # clearing (DELETE) always works
     from .routes_feed import can_see, blocked_ids
     from .serial import posts_json
     rows = db.execute(select(PostView.post_id, func.max(PostView.last_at).label("t")).where(PostView.viewer_id == u.id, PostView.last_at > int((u.settings or {}).get("recallClearedAt") or 0))

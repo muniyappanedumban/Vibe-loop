@@ -272,3 +272,9 @@ def handle(uid: str, msg: dict) -> dict | None:
 
 @router.get("/admin/realtime")
 def admin_realtime(a: M.User = Depends(perm("ops"))): return hub.stats()
+
+
+def section_on(db, u, flag: str) -> None:
+    """A section the admin can switch off (owner, 30 Nov). Off: 404, as if it weren't there; what a person needs to undo or clear stays open (the caller decides)."""
+    from fastapi import HTTPException
+    if not feature(db, u, flag): raise HTTPException(404, "This section is switched off")
