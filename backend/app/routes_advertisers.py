@@ -431,8 +431,11 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
 def list_advertisers(status: str | None = None, type: str | None = Query(default=None, pattern="^(normal|professional)$"), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     q = select(A.Advertiser).order_by(A.Advertiser.at.desc()).limit(500)
     if status: q = q.where(A.Advertiser.status == status)
-    out = [adv_json(x, db) for x in db.scalars(q)]
-    return [x for x in out if not type or x["advertiserType"] == type]
+    if type:   # in SQL before the limit, so a long list never hides matches (vibeloop2)
+        from .routes_account_mode import NS as ACCT_NS
+        pro = select(M.KV.key).where(M.KV.ns == ACCT_NS, M.KV.value["mode"].as_string().in_(("professional", "organisation")))
+        q = q.where(A.Advertiser.owner_id.in_(pro) if type == "professional" else A.Advertiser.owner_id.not_in(pro))
+    return [adv_json(x, db) for x in db.scalars(q)]
 
 class VerifyIn(BaseModel):
     status: Literal["verified", "rejected", "suspended", "pending"]
