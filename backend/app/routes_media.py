@@ -101,9 +101,9 @@ def _viewer_id(db: Session, authorization: str) -> str | None:
     return u.id if u else None
 
 def signed_ok(m: M.MediaFile, name: str, exp: int | None, sig: str | None) -> bool:
-    """A live attachment signature — or, for view-once media, a live snap signature."""
+    """A live attachment signature. View-once media: only a live snap signature (made when the Zap is opened, 60 s), never an attachment's, whoever made one."""
     if not (exp and sig and exp >= time.time()): return False
-    return _eq(sig, _media_sig(name, exp)) or (m.view_once and _eq(sig, _snap_sig(name, exp)))
+    return _eq(sig, _snap_sig(name, exp) if m.view_once else _media_sig(name, exp))
 
 def can_read_private(db: Session, m: M.MediaFile, name: str, authorization: str, exp: int | None, sig: str | None) -> bool:
     if signed_ok(m, name, exp, sig): return True
