@@ -26,3 +26,25 @@ def test_finance_staff_still_see_it(client, admin, riya, sandbox):
     oid = client.post("/money/tips", json={"to": "u4", "amount": 5000}, headers=riya).json()["orderId"]
     rows = client.get(f"/admin/money/orders?q={oid}", headers=admin).json()["orders"]
     assert rows and rows[0]["provider"]
+
+
+def test_the_server_picks_the_gateway_when_the_app_sends_none(client, admin, riya, monkeypatch):
+    from app import routes_money as RM
+    monkeypatch.setattr(RM, "get_config", lambda db, p: {"mode": "test"} if p == "cashfree" else None)
+    seen = []
+    def link(cfg, **kw): seen.append("cashfree"); return {"ref": "cf_1", "url": "https://pay.example/1"}
+    monkeypatch.setattr(RM.cashfree, "create_link", link)
+    money(client, admin)
+    r = client.post("/money/tips", json={"to": "u4", "amount": 5000}, headers=riya)   # no provider: the new app
+    assert r.status_code == 200 and seen == ["cashfree"] and "provider" not in r.json(), r.text
+
+
+def test_a_failed_payment_page_never_shows_the_gateways_words(client, admin, riya, monkeypatch):
+    from app import routes_money as RM
+    from app.providers.common import ProviderError
+    monkeypatch.setattr(RM, "get_config", lambda db, p: {"mode": "test"} if p == "razorpay" else None)
+    def boom(cfg, **kw): raise ProviderError("Razorpay: BAD_REQUEST_ERROR key_id invalid")
+    monkeypatch.setattr(RM.razorpay, "create_link", boom)
+    money(client, admin)
+    r = client.post("/money/tips", json={"to": "u4", "amount": 5000}, headers=riya)
+    assert r.status_code == 502 and _clean(r.json()) and "razorpay" not in r.text.lower() and "Nothing was charged" in r.json()["detail"]

@@ -118,7 +118,7 @@ def get_account(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     return {**adv_json(a, db), "walletHistory": [{"kind": e.kind, "amount": e.amount, "campaignId": e.campaign_id, "orderId": e.order_id, "note": e.note, "at": e.at} for e in hist],
             "policy": {k: policy(db)[k] for k in ("minBudget", "minTopup", "cpmRate", "placements")}}
 
-class TopupIn(BaseModel): amount: int = Field(ge=100, le=100_000_000); provider: Literal["razorpay", "cashfree"] = "razorpay"
+class TopupIn(BaseModel): amount: int = Field(ge=100, le=100_000_000); provider: Literal["razorpay", "cashfree"] | None = None
 
 @router.post("/business/wallet/topup")
 def topup(b: TopupIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

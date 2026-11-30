@@ -104,7 +104,7 @@ def purchases(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     prods = db.scalars(select(M.Product).where(M.Product.id.in_(ids or {""}))).all()
     return [{**product_json(p, owner_view=True), "orderId": paid[p.id].id if p.id in paid else None, "paidAt": paid[p.id].paid_at if p.id in paid else None} for p in prods]
 
-class StoreOrderIn(BaseModel): productId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] = "razorpay"
+class StoreOrderIn(BaseModel): productId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] | None = None
 @router.post("/store/orders")
 def store_order(b: StoreOrderIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "store")

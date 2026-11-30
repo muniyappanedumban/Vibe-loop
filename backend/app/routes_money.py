@@ -68,9 +68,17 @@ def order_json(o: M.Order, staff: bool = False) -> dict:
             "status": o.status, "fee": o.fee, "payUrl": open_link(o.pay_url), "testMode": o.test_mode, "at": o.at, "paidAt": o.paid_at, "note": o.note,
             "sandbox": (o.provider_ref or "").startswith("sbx_")}
 
-def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: str | None, amount: int, currency: str, provider: str, description: str, note: str = "") -> dict:
+def checkout_provider(db: Session) -> str:
+    """ONE LIST 684, one checkout: the server picks the gateway from the admin's configured ones (razorpay first), never the person."""
+    for p in ("razorpay", "cashfree"):
+        if get_config(db, p): return p
+    return "razorpay"   # none configured: the sandbox (staging) or the 409 below answers
+
+
+def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: str | None, amount: int, currency: str, provider: str | None, description: str, note: str = "") -> dict:
     """Creates the order + a real hosted payment link. 409 when the admin hasn't configured the provider."""
     from .first_release import payments_closed; payments_closed()   # every order comes through here: before anything is written or a payment page is asked for
+    provider = provider or checkout_provider(db)   # old apps still send one; new ones don't
     cfg = get_config(db, provider)
     from . import sandbox, pay_methods
     methods = pay_methods.check_order(db, amount)  # ADMIN-4
@@ -87,7 +95,9 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
         if provider == "razorpay": link = razorpay.create_link(cfg, order_id=o.id, amount=amount, currency=currency, description=description, email=u.email, name=u.name, methods=methods)
         else: link = cashfree.create_link(cfg, order_id=o.id, amount=amount, currency=currency, description=description, email=u.email, name=u.name, phone=(u.profile or {}).get("phone"), methods=methods)
     except ProviderError as e:
-        db.rollback(); raise HTTPException(502, str(e))
+        db.rollback()
+        import logging; logging.getLogger("vibeloop.pay").warning("payment link failed (%s): %s", provider, e)   # the detail stays in our log
+        raise HTTPException(502, "The payment page couldn't be opened. Nothing was charged. Please try again.")
     o.provider_ref, o.pay_url = link["ref"], link["url"]
     audit(db, u.handle, f"order.create", f"{o.id} {kind} {amount} {currency} via {provider}"); db.commit()
     return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "sandbox": False, "testMode": o.test_mode,
@@ -122,7 +132,7 @@ def plans(module: Literal["glow", "hush"] | None = None, u: M.User = Depends(cur
     out = [plan_json(db, p, c) for p in db.scalars(select(M.Plan).where(M.Plan.active == True).order_by(M.Plan.sort, M.Plan.at))]  # noqa: E712
     return [x for x in out if not module or x["module"] in (module, "both")]
 
-class SubscribeIn(BaseModel): planId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] = "razorpay"
+class SubscribeIn(BaseModel): planId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] | None = None
 @router.post("/money/subscribe")
 def subscribe(b: SubscribeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "subscriptions")
@@ -133,7 +143,7 @@ def subscribe(b: SubscribeIn, u: M.User = Depends(current_user), db: Session = D
     return create_order(db, u, kind="subscription", ref_id=p.id, creator_id=None, amount=pr["amount"], currency=pr["currency"], provider=b.provider, description=f"{p.name} ({p.period})")
 
 class TipIn(BaseModel):
-    to: str = Field(max_length=40); amount: int = Field(ge=100, le=10_000_000); provider: Literal["razorpay", "cashfree"] = "razorpay"; note: str = Field(default="", max_length=200)
+    to: str = Field(max_length=40); amount: int = Field(ge=100, le=10_000_000); provider: Literal["razorpay", "cashfree"] | None = None; note: str = Field(default="", max_length=200)
 @router.post("/money/tips")
 def tip(b: TipIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "tips")
