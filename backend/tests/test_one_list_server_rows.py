@@ -68,3 +68,24 @@ def test_row431_views_filed_under_an_india_day_still_count(client):      # vibel
             db.get(M.User, v).state = "TN"; n += 1; db.add(PostView(id=n, post_id="p_ist", viewer_id=v, day=ist, first_at=now, last_at=now))
         db.commit()
         assert "snd_ist" in [s["key"] for s in RT.compute(db, 24, "TN", None)["sounds"]]
+
+
+def test_row512_a_group_event_reaches_its_guests_only(client, riya):
+    from app import planner as P
+    from tests.conftest import login
+    t0 = P.now_ms(); u1, u2 = login(client, "u1@demo.vibeloop.app"), login(client, "u2@demo.vibeloop.app")
+    e = client.post("/me/planner/events", json={"title": "Family lunch", "at": t0 + 3_600_000, "guests": ["u1"]}, headers=riya).json()
+    assert any(x["id"] == e["id"] and x["owner"] == "usr_riya" for x in client.get("/me/planner/events", headers=u1).json()["items"])     # a guest sees it
+    assert all(x["id"] != e["id"] for x in client.get("/me/planner/events", headers=u2).json()["items"])                                   # someone else doesn't
+    assert client.post(f"/me/planner/events/usr_riya/{e['id']}/rsvp", json={"answer": "yes"}, headers=u2).status_code == 404               # nor may answer
+    assert client.post(f"/me/planner/events/usr_riya/{e['id']}/rsvp", json={"answer": "yes"}, headers=u1).json()["rsvp"] == {"u1": "yes"}
+
+
+def test_row542_ai_key_check_calls_the_chosen_provider_without_spending(monkeypatch):
+    from app import routes_integrations as RI
+    seen = []
+    class R: status_code = 200
+    monkeypatch.setattr(RI.httpx, "get", lambda url, **k: seen.append((url, k.get("headers"), k.get("params"))) or R())
+    assert RI.test_ai({"provider": "openai", "apiKey": "sk-test"})["ok"] and seen[-1][0] == "https://api.openai.com/v1/models" and seen[-1][1] == {"Authorization": "Bearer sk-test"}
+    assert RI.test_ai({"provider": "gemini", "apiKey": "g"})["ok"] and seen[-1][0].endswith("/v1beta/models") and seen[-1][2] == {"key": "g"}
+    assert RI.test_ai({"provider": "other", "apiKey": "x"})["ok"] is False                 # models list only: no tokens are spent
