@@ -141,7 +141,7 @@ export function Dashboard({ adv }: { adv: Advertiser }) {
             <Stat label="Impressions" value={num(imp)} note={`Clicks ${num(clk)}${imp ? ` · CTR ${(clk / imp * 100).toFixed(2)}%` : ''}`} />
           </div>
           <h2>Recent campaigns</h2>
-          {cs.length ? <CampaignTable cs={cs.slice(0, 5)} /> : <Empty title="No campaigns yet"><p>Create a draft — nothing is charged until it is approved and delivers.</p></Empty>}
+          {cs.length ? <CampaignTable cs={cs.slice(0, 5)} /> : <Empty title="No campaigns yet"><p>Start with a draft. Nothing is charged until it's approved and starts delivering.</p><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></Empty>}
         </>);
       }}</Gate>
     </section>
@@ -172,7 +172,9 @@ export function Campaigns() {
       </div>
       <Gate q={q}>{cs => {
         const rows = filter === 'all' ? cs : cs.filter(c => c.status === filter || (filter === 'active' && c.status === 'approved') || (filter === 'draft' && (c.status === 'changes' || c.status === 'rejected')));
-        return rows.length ? <CampaignTable cs={rows} /> : <Empty title={filter === 'all' ? 'No campaigns yet' : 'Nothing here'} />;
+        return rows.length ? <CampaignTable cs={rows} /> : filter === 'all'
+          ? <Empty title="No campaigns yet"><p>Start with a draft. Nothing is charged until it's approved and starts delivering.</p><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></Empty>
+          : <Empty title="No campaigns with this status"><button className="btn btn--link" onClick={() => setFilter('all')}>Show all campaigns</button></Empty>;
       }}</Gate>
     </section>
   );

@@ -91,3 +91,8 @@ input:hover:not(:disabled),select:hover:not(:disabled),textarea:hover:not(:disab
 @media (prefers-reduced-motion:reduce){.skel__row{animation:none}}
 .state--empty{border:1px dashed var(--line);border-radius:var(--radius);background:var(--surface)}
 .state--err{border:1px solid color-mix(in srgb,var(--bad) 35%,var(--line));border-radius:var(--radius);background:color-mix(in srgb,var(--bad) 5%,var(--surface))}
+/* Phone header: brand and actions stay on one line each; long business names shorten instead of wrapping the bar */
+.top{min-width:0}.top .btn--link,.top a{white-space:nowrap}
+.brand{white-space:nowrap}
+@media (max-width:560px){.top{gap:6px;padding:0 10px}.top .btn--link{padding:8px 2px;font-size:14px}}
+.state--empty p{max-width:46ch;margin:0}
