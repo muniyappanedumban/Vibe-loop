@@ -80,7 +80,7 @@ def publish_files(db: Session, p: M.Post):
             else: mf.public = True
     if closed:      # the author is told, never anybody else; nothing names where the file went
         db.add(M.Notice(user_id=p.author_id, kind="post", title="A photo or video of your scheduled post stayed private",
-                        body="It was shared privately before the post went live, so the post went live without it. Edit the post to add a fresh upload.", route="PostDetail", params={"id": p.id}))
+                        body="It was shared privately before the post went live, so it won't show to others in this post. Edit the post to add a fresh upload.", route="PostDetail", params={"id": p.id}))
 
 def _go_live(db: Session, p: M.Post):
     p.at = M.now_ms(); p.publish_at = None; publish_files(db, p); _notify(db, p)
