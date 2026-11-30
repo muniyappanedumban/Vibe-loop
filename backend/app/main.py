@@ -243,14 +243,11 @@ def _lives_for(db: Session, u: M.User, hide: set, n: int) -> list[dict]:
     """Live Lane on bootstrap: only upcoming or running lives, never a blocked person's (either way, `hide` = blocked_ids) and
     a followers-only live only for its followers (the rule of routes_live._may_watch). Was: every row of every status (vibeloop4)."""
     soon = M.now_ms() - 15 * 60_000
-    q = select(M.LiveEvent).where(M.LiveEvent.status.in_(("scheduled", "live")), (M.LiveEvent.status == "live") | (M.LiveEvent.at > soon))
+    follows = select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")
+    q = select(M.LiveEvent).where(M.LiveEvent.status.in_(("scheduled", "live")), (M.LiveEvent.status == "live") | (M.LiveEvent.at > soon),
+                                  (M.LiveEvent.audience != "followers") | (M.LiveEvent.author_id == u.id) | M.LiveEvent.author_id.in_(follows))   # in SQL, so the list is never short
     if hide: q = q.where(M.LiveEvent.author_id.not_in(hide))
-    out = []
-    for v in db.scalars(q.order_by(M.LiveEvent.at).limit(n * 3)):
-        if v.audience == "followers" and v.author_id != u.id and not db.get(M.Edge, (u.id, "follow", v.author_id)): continue
-        out.append({"id": v.id, "by": v.author_id, "title": v.title, "at": v.at, "hue": v.hue})
-        if len(out) >= n: break
-    return out
+    return [{"id": v.id, "by": v.author_id, "title": v.title, "at": v.at, "hue": v.hue} for v in db.scalars(q.order_by(M.LiveEvent.at).limit(n))]
 
 @app.get("/bootstrap")
 def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
