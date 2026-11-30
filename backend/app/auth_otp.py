@@ -168,7 +168,8 @@ def register_verify(b: RegVerifyIn, req: Request, db: Session = Depends(get_db))
     if SP.begun_here(db, u, req, b.ticket) != "sure" and u.phone and not (er and pr): db.rollback(); raise HTTPException(400, "Enter both codes together")
     if er: SP.use(er); SP.proved(db, u, ip); audit(db, u.handle, "auth.otp_verified.email", "reg_email")
     if pr: SP.use(pr); u.phone_verified = True; audit(db, u.handle, "auth.otp_verified.sms", "reg_phone")
-    done = u.email_verified and (u.phone_verified or not u.phone)
+    # Nobody is signed in without a code proved now: somebody else's sign-up with the same number takes it off an unfinished one (free_phone_from_pending), and what is left would be "done".
+    done = bool(er or pr) and u.email_verified and (u.phone_verified or not u.phone)
     if not done:
         db.commit(); return {"done": False, "emailVerified": u.email_verified, "phoneVerified": u.phone_verified}
     SP.room(db, u.email)

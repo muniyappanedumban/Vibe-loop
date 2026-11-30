@@ -260,6 +260,18 @@ def test_by_phone_a_finished_account_signs_in_as_always(client):
     s = register(client, ME, phone="9876543210"); assert verify(client, ME, emailCode=s["email"]["demoCode"], phoneCode=s["phone"]["demoCode"]).json()["done"] is True
     with SessionLocal() as db: uid = next(iter(users())); db.get(M.User, uid).email_verified = False; db.commit()      # an older finished account, or one given back by staff
     assert enter(client, code(client, "9876543210"), "9876543210").status_code == 200
+@pytest.mark.parametrize("who", [ME, HIM, {}])
+@pytest.mark.parametrize("old", [False, True])
+def test_nobody_is_signed_in_without_a_code(client, who, old):      # *
+    """The address is proved, the phone not yet; a stranger signs up with the same number, so it is taken off this one: without a code that isn't "done" for anybody."""
+    r = register(client, ME, phone="9876543210"); assert verify(client, ME, emailCode=r["email"]["demoCode"]).json() == {"done": False, "emailVerified": True, "phoneVerified": False}; uid = next(iter(users()))
+    if old:
+        with SessionLocal() as db: db.delete(db.get(M.KV, (SP.NS, uid))); db.commit()      # begun before this rule
+    register(client, HIM, email="stranger@example.com", phone="9876543210")
+    with SessionLocal() as db: assert db.get(M.User, uid).phone is None
+    for c in ({}, {"emailCode": "000000"}, {"phoneCode": "000000"}, {"emailCode": ""}):
+        x = verify(client, who, **c); assert "token" not in x.text and "mfaTicket" not in x.text and users()[uid][0] is False, x.text
+    x = enter(client, code(client)); assert x.status_code == 200 and x.json()["user"]["id"] == uid      # the owner goes on with a code to the address
 class Rows:
     """Only what done() asks of a session."""
     def __init__(self): self.gone = []
