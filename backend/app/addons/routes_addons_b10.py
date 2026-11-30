@@ -119,7 +119,8 @@ def blocked_ids(db: Session, uid: str) -> set[str]:
     """Everyone I blocked or who blocked me."""
     a = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == uid, M.Edge.kind == "block")))
     b = set(db.scalars(select(M.Edge.user_id).where(M.Edge.target == uid, M.Edge.kind == "block")))
-    return a | b
+    from ..v2common import pending_deletion_ids
+    return a | b | (pending_deletion_ids(db) - {uid})   # a pending deletion is hidden, as if gone
 
 def following(db: Session, uid: str) -> set[str]:
     return set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == uid, M.Edge.kind == "follow")))
