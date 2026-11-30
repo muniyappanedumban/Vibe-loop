@@ -103,6 +103,7 @@ def post_setting(pid: str, b: AllowIn, u: M.User = Depends(current_user), db: Se
 def account_setting(b: AllowIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_trust import is_teen
     if b.allow and is_teen(u): raise HTTPException(403, "Duets of under-18s' videos are always off")
+    from .private_account import fresh_settings; fresh_settings(db, u)
     u.settings = {**(u.settings or {}), "allowDuets": b.allow}
     audit(db, u.handle, "settings.duets", str(b.allow)); db.commit()
     return {"allowDuets": b.allow}

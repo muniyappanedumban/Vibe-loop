@@ -4,6 +4,7 @@ from app import models as M
 from app import models_ads as A
 from app.routes_money import mark_paid
 from tests.conftest import login
+pytestmark = pytest.mark.usefixtures("dated")   # who buys and sells here is an adult; the seed's people have no date
 
 DAY = 86_400_000
 BIZ = {"businessName": "Chai Corner", "email": "ads@chai.example", "category": "food"}

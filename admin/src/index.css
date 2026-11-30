@@ -545,3 +545,6 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible, [tabindex]
 .sidenavrow:hover .star, .sidenavrow .star[aria-pressed="true"] { opacity: 1; }
 .helplink { font-size: 13px; font-weight: 600; margin-left: 8px; text-decoration: none; opacity: .75; }
 @media (pointer: coarse) { .sidenavrow .star { opacity: 1; min-width: 44px; min-height: 44px; } }
+
+/* Our Apps forms: a label above its own field, and no field wider than its column */
+.oaf > label { display: flex; flex-direction: column; gap: 4px; min-width: 0; } .oaf > label > input, .oaf > label > select, .oaf > label input { width: 100%; min-width: 0; } .oaf > label .row { flex-wrap: wrap; } .oaf > label .row > input { flex: 1 1 140px; width: auto; }

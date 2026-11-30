@@ -269,6 +269,7 @@ def get_push_prefs(u: M.User = Depends(current_user), db: Session = Depends(get_
             "quietHours": (u.settings or {}).get("quietHours") or {"on": False}}
 @router.put("/me/push-prefs")
 def put_push_prefs(b: PushPrefs, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh_settings; fresh_settings(db, u)
     s = dict(u.settings or {}); p = dict(s.get("push") or {})
     for c, v in b.model_dump(exclude_none=True).items(): p[c] = bool(v)
     s["push"] = p; u.settings = s; db.commit(); return get_push_prefs(u, db)

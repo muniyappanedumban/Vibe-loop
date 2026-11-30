@@ -6,6 +6,7 @@ from app import models_ads as A
 from app.routes_money import mark_paid
 from app import routes_ad_measure as ME
 from tests.conftest import login
+pytestmark = pytest.mark.usefixtures("dated")   # who buys and sells here is an adult; the seed's people have no date
 
 DAY = 86_400_000
 
@@ -34,6 +35,7 @@ def campaign(c, admin, h, name="Camp"):
     return cp
 
 def see(c, v, cp, click=False):
+    c.put("/me/ad-preferences", json={"personalized": True}, headers=v)   # refused for a teen
     s = c.get("/ads/slot?place=feed", headers=v).json()["ad"]
     assert s and s["campaignId"] == cp["id"]
     c.post(f"/ads/campaigns/{cp['id']}/event", json={"type": "impression", "token": s["token"]}, headers=v)
@@ -57,12 +59,11 @@ def test_api_conversions_click_view_attribution_and_report(client, admin, riya):
                        {"event": "teleport", "eventId": "o-4"}]}
     assert client.post("/measure/conversions", json=body, headers={"X-VL-Key": "nope"}).status_code == 401
     r = client.post("/measure/conversions", json=body, headers={"X-VL-Key": k["apiKey"]}).json()
-    st = [(x["status"], x.get("attribution")) for x in r["results"]]
-    assert st == [("accepted", "click"), ("accepted", "view"), ("accepted", "none"), ("rejected", None)]
+    assert [x["status"] for x in r["results"]] == ["accepted", "accepted", "accepted", "rejected"] and all(set(x) <= {"eventId", "status", "reason"} for x in r["results"])   # taken or not; never whom it found
+    db = SessionLocal(); assert {c.event_id: c.attribution for c in db.query(ME.AdConversion)} == {"o-1": "click", "o-2": "view", "o-3": "none"}; db.close()
     assert client.post("/measure/conversions", json={"events": body["events"][:1]}, headers={"X-VL-Key": k["apiKey"]}).json()["results"][0]["status"] == "duplicate"
     rep = client.get(f"/business/campaigns/{cp['id']}/measurement", headers=riya).json()
-    assert rep["reach"] == 2 and rep["frequency"] == 1.0 and rep["conversions"] == 2 and rep["value"] == 40000
-    assert rep["byAttribution"] == {"click": 1, "view": 1} and rep["roas"] is not None
+    assert rep["reach"] == 2 and rep["frequency"] == 1.0 and rep["conversionsByMonth"] == [] and not {"conversions", "value", "roas", "cpa", "byAttribution", "byEvent"} & set(rep)
     old = client.post("/business/measure/keys", headers=riya).json()  # rotate: previous key dies
     assert client.post("/measure/conversions", json=body, headers={"X-VL-Key": k["apiKey"]}).status_code == 401 and old["pixelId"] == k["pixelId"]
 
@@ -75,8 +76,8 @@ def test_pixel_app_events_and_teens_never_matched(client, admin, riya):
     see(client, teen, cp, click=True)
     assert "vlclid" not in client.get(f"/ads/campaigns/{cp['id']}/landing", headers=teen).json()["url"]
     r = client.post("/ads/app-events", json={"advertiserId": a["id"], "event": "purchase", "eventId": "t1", "value": 500}, headers=teen).json()
-    assert r["status"] == "accepted" and r["attribution"] == "none"
-    db = SessionLocal(); assert db.query(ME.AdConversion).filter_by(event_id="app:u6:t1").one().user_id is None; db.close()
+    assert r["status"] == "accepted" and "attribution" not in r
+    db = SessionLocal(); cv = db.query(ME.AdConversion).filter_by(source="app").one(); assert cv.user_id is None and "u6" not in cv.event_id; db.close()
     v = login(client, "u5@demo.vibeloop.app"); see(client, v, cp, click=True)
     clid = client.get(f"/ads/campaigns/{cp['id']}/landing", headers=v).json()["url"].split("vlclid=")[1]
     px = client.get(f"/measure/px.gif?p={k['pixelId']}&e=signup&eid=px-1&vlclid={clid}")

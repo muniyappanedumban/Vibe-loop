@@ -5,6 +5,7 @@ from app import models_ads as A
 from app import ads_auction as AU
 from app.routes_money import mark_paid
 from tests.conftest import login
+pytestmark = pytest.mark.usefixtures("dated")   # who buys and sells here is an adult; the seed's people have no date
 
 DAY = 86_400_000
 
@@ -100,11 +101,13 @@ def test_personalization_off_for_teens_and_opt_out(client, admin, riya):
     advertiser(client, admin, riya, "Interest brand")
     cp = campaign(client, admin, riya, bid={"bidType": "cpm", "maxBid": 30000}, targeting={"interests": ["food"]})
     db = SessionLocal()
-    adult = db.get(M.User, "u5"); adult.social = {**(adult.social or {}), "interests": ["food"]}
+    adult = db.get(M.User, "u5"); adult.social = {**(adult.social or {}), "interests": ["food"]}; adult.profile = {**(adult.profile or {}), "birthDate": "1995-01-01", "teen": False}
     teen = db.get(M.User, "u6"); teen.social = {**(teen.social or {}), "interests": ["food"]}; teen.profile = {**(teen.profile or {}), "teen": True}
     db.commit(); db.close()
     a, t = login(client, "u5@demo.vibeloop.app"), login(client, "u6@demo.vibeloop.app")
-    assert client.get("/me/ad-preferences", headers=a).json()["personalized"] is True
+    assert client.get("/me/ad-preferences", headers=a).json()["personalized"] is False   # never chose: off
+    assert client.get("/ads/slot?place=feed", headers=a).json()["ad"] is None
+    assert client.put("/me/ad-preferences", json={"personalized": True}, headers=a).json()["personalized"] is True
     assert client.get("/ads/slot?place=feed", headers=a).json()["ad"]["campaignId"] == cp["id"]
     tp = client.get("/me/ad-preferences", headers=t).json()
     assert tp["personalized"] is False and tp["canPersonalize"] is False

@@ -2,12 +2,13 @@
 restore, archive, switch, user endpoint."""
 from app import routes_blueprint as B, models as M
 from app.db import SessionLocal
+import time
 from app.security import make_access
 
 def staff(uid, role="super_admin"):
     with SessionLocal() as db:
         db.merge(M.User(id=uid, email=f"{uid}@t.example", handle=f"@{uid}", name=uid, role=role, password_hash="!x")); db.commit()
-        return {"Authorization": f"Bearer {make_access(db.get(M.User, uid))}"}
+        return {"Authorization": f"Bearer {make_access(db.get(M.User, uid), auth=int(time.time()))}"}
 
 SPEC = {"sections": [{"id": "hello", "component": "banner", "props": {"title": "Pongal week", "tone": "brand", "action": {"type": "navigate", "screen": "Festcraft"}}},
                      {"id": "feed", "component": "feed", "props": {"source": "local", "pageSize": 20}},

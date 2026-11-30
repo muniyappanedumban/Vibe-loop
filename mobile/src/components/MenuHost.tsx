@@ -1,6 +1,7 @@
 // EM-05 server-driven menus (vibeloop3 #354, config key `menus`): the floating action button and the quick-action menu.
 // Items open app screens (unknown names fall back safely via RouteGuard) or https links on the admin's allowed domains.
 // Absent config → nothing rendered, so today's app is unchanged until an admin turns these on.
+import { MoModal } from '../lib/motion';
 import React, { useState } from 'react';
 import { View, Text, Pressable, Modal, Linking } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -29,7 +30,7 @@ export function MenuHost({ navigate }: { navigate: (route: string) => void }) {
         style={{ position: 'absolute', right: 18, bottom: 100, width: 56, height: 56, borderRadius: 28, backgroundColor: C.violet, alignItems: 'center', justifyContent: 'center', elevation: 6 }}>
         <Icon name={(f.icon as any) ?? 'plus'} size={24} color="#fff" />
       </Pressable>
-      <Modal transparent visible={open} animationType="fade" onRequestClose={() => setOpen(false)}>
+      <MoModal transparent visible={open} animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.35)', justifyContent: 'flex-end' }} onPress={() => setOpen(false)}>
           <View style={{ backgroundColor: C.surface, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: S.lg }}>
             <Text style={[T.h3, { marginBottom: 8 }]}>{f.label ?? 'Quick actions'}</Text>
@@ -37,7 +38,7 @@ export function MenuHost({ navigate }: { navigate: (route: string) => void }) {
               <Icon name={(it.icon as any) ?? 'spark'} size={20} color={C.violet} /><Text style={T.body}>{label(strings, 'quick', it)}</Text></Pressable>)}
           </View>
         </Pressable>
-      </Modal>
+      </MoModal>
     </>
   );
 }
@@ -60,7 +61,7 @@ export function TopMenu({ navigation, unread, IconBtn }: { navigation: Nav; unre
   return (<>
     {top.map(it => <IconBtn key={it.key} name={(it.icon as any) ?? 'spark'} label={label(strings, 'top', it)} size={40} badge={it.route === 'Notifications' ? unread || undefined : undefined} onPress={() => go(it)} />)}
     {side.length ? <IconBtn name="more" label="Menu" size={40} onPress={() => setDrawer(true)} /> : null}
-    <Modal transparent visible={drawer} animationType="fade" onRequestClose={() => setDrawer(false)}>
+    <MoModal transparent visible={drawer} animationType="fade" onRequestClose={() => setDrawer(false)}>
       <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.35)', flexDirection: 'row', justifyContent: 'flex-end' }} onPress={() => setDrawer(false)} accessibilityLabel="Close menu">
         <Pressable style={{ width: '78%', maxWidth: 340, backgroundColor: C.surface, paddingTop: 56, paddingHorizontal: S.lg }} onPress={() => {}} accessibilityViewIsModal>
           <Text style={[T.h3, { marginBottom: 8 }]} accessibilityRole="header">Menu</Text>
@@ -68,6 +69,6 @@ export function TopMenu({ navigation, unread, IconBtn }: { navigation: Nav; unre
             <Icon name={(it.icon as any) ?? 'spark'} size={20} color={C.violet} /><Text style={T.body}>{label(strings, 'drawer', it)}</Text></Pressable>)}
         </Pressable>
       </Pressable>
-    </Modal>
+    </MoModal>
   </>);
 }
