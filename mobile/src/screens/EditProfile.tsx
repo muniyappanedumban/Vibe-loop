@@ -1,7 +1,7 @@
 // Profile editor — Two Faces: separate Glow (social) and Hush (chat) photos; bio, pronouns, links, region, last seen.
 import { IN_STATES } from '../lib/india';
 import React, { useEffect, useState } from 'react';
-import { View, Text, Pressable, Image, StyleSheet } from 'react-native';
+import { View, Text, Pressable, Image, StyleSheet, KeyboardAvoidingView } from 'react-native';
 import { pickMedia } from '../lib/media';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Row, Toggle, Chip, Avatar, useToast } from '../components/UI';
@@ -42,7 +42,8 @@ export function EditProfile({ navigation, route }: any) {
   };
   const abs = (u?: string | null) => (u ? (u.startsWith('/') ? useSession.getState().apiUrl + u : u) : null);
   return (
-    <View style={{ flex: 1 }}><Screen>
+    // The keyboard pushes the fixed Save bar up instead of covering the fields (Android draws edge-to-edge, as in Chats).
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}><Screen>
       <Header title="Edit profile" sub={which === 'chat' ? 'Your Hush face' : 'Your Glow face'} />
       <CollapsibleSection screen="EditProfile" id="photos" index={1} title="Photos & video">
       <Pressable accessibilityRole="button" onPress={() => pick('cover')} style={s.cover} accessibilityLabel={f.cover ? 'Change cover' : 'Add a cover photo (optional)'}>{f.cover ? <Image source={{ uri: abs(f.cover)! }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: C.inkSoft, fontWeight: '700' }}>Add a cover photo (optional)</Text>}</Pressable>
@@ -104,7 +105,7 @@ export function EditProfile({ navigation, route }: any) {
     </Screen>
     <View style={{ paddingHorizontal: S.lg, paddingTop: 8, paddingBottom: 16 + ins.bottom, backgroundColor: C.bg, borderTopWidth: 1, borderTopColor: C.line }}>
       <Btn title={busy ? 'Saving…' : 'Save profile'} icon="check" disabled={busy} onPress={save} />
-    </View>{toast}</View>
+    </View>{toast}</KeyboardAvoidingView>
   );
 }
 const s = StyleSheet.create({ cover: { height: 130, borderRadius: 20, backgroundColor: C.line, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' } });
