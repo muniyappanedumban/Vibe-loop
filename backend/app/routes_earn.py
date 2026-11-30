@@ -36,6 +36,8 @@ def can_earn(db: Session, creator: M.User, feature: str) -> bool:
     return bool(m and m.status == "approved" and (m.features or {}).get(feature))
 
 def _earn_on(db: Session, u: M.User):
+    # Resolved for the person acting (the fan for a gift or a join): right for the global switch. If earn is ever set per
+    # region or slab, a fan's layers decide, not the creator's (vibeloop5's note).
     from .realtime import section_on
     section_on(db, u, "earn")
 
