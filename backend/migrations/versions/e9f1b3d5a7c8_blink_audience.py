@@ -1,15 +1,15 @@
 """Blink audience: sparks.include_ids, sparks.hide_from (both nullable; no data job)
 
-RE-POINT: the final parent is b7e1c9a4f2d6 (vibeloop1, 30 Nov).
+RE-POINT: the final parent is the release head at the final merge (vibeloop1, 30 Nov).
 Revision ID: e9f1b3d5a7c8
-Revises: c8e0a2b4d6f9
+Revises: d4f6a8c0e2b5
 """
 from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
 revision: str = "e9f1b3d5a7c8"
-down_revision: Union[str, Sequence[str], None] = "c8e0a2b4d6f9"
+down_revision: Union[str, Sequence[str], None] = "d4f6a8c0e2b5"
 branch_labels = None
 depends_on = None
 
