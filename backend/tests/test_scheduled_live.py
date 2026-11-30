@@ -62,7 +62,8 @@ def test_start_and_cancel(client, admin, riya, sl, monkeypatch):
         assert db.get(M.Edge, ("usr_sl_x", "remind", later["id"])) is None
 
 
-def test_signed_out(client):
+def test_signed_out(client, admin, sl):
+    on(client, admin)    # with screens.Live OFF the screen switch answers 403 before sign-in is even checked (vibeloop6 PG)
     assert client.get("/live/scheduled").status_code == 401
 
 
