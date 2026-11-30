@@ -3,6 +3,8 @@
 What goes in: messages visible to this person (not their "delete for me" ones, not view-once/snaps, not scheduled-not-yet-
 sent, not faded/expired). End-to-end encrypted messages are NOT readable by the server and are listed as
 "[encrypted message]" (the honest limit; a device-side export is the E2EE plan's job). Deleted ones show "message deleted".
+KNOWN LIMIT (CE1, owner follow-up R21-font): the PDF uses reportlab's built-in font, which has no Tamil/Hindi/Telugu or
+emoji glyphs — keep chatExport OFF until an open-licence Noto font pack is added (needs the owner's OK to download it).
 Limits: 5000 newest messages; 3 exports per person per hour; audited (who, which chat, how many)."""
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
@@ -25,7 +27,9 @@ def _on(db: Session, u: M.User):
 def rows_for(db: Session, c: M.Conv, u: M.User) -> list[list[str]]:
     import datetime as dt
     hidden = set(my_state(c, u.id).get("hidden") or []); now = M.now_ms()
-    msgs = db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id).order_by(M.ChatMsg.at.desc()).limit(MAX_MSGS)).all()
+    q = select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id)
+    if hidden: q = q.where(M.ChatMsg.id.notin_(hidden))   # CE2: before the limit, like get_messages
+    msgs = db.scalars(q.order_by(M.ChatMsg.at.desc()).limit(MAX_MSGS)).all()
     names = {x.id: x.name for x in db.scalars(select(M.User).where(M.User.id.in_(list(c.members) or [""])))}
     out = []
     for m in reversed(msgs):
