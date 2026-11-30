@@ -17,6 +17,8 @@ def can_see(db: Session, p: M.Post, me: M.User, circles: set | None = None, hidd
     v6: private profiles → accepted followers only. hidden = preloaded routes_v6.hidden_private()."""
     if p.author_id == me.id: return True
     if p.publish_at is not None: return False  # scheduled: only the author until it goes live
+    from .v2common import pending_deletion_ids
+    if p.author_id in pending_deletion_ids(db): return False  # the author's deletion is waiting: hidden, as if gone
     if hidden is not None:
         if p.author_id in hidden: return False
     else:
@@ -32,8 +34,9 @@ def my_circles(db: Session, me: M.User) -> set:
 
 def blocked_ids(db: Session, me: M.User) -> set:
     """Both directions: people I blocked and people who blocked me."""
+    from .v2common import pending_deletion_ids
     return set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == me.id, M.Edge.kind == "block"))) | \
-           set(db.scalars(select(M.Edge.user_id).where(M.Edge.target == me.id, M.Edge.kind == "block")))
+           set(db.scalars(select(M.Edge.user_id).where(M.Edge.target == me.id, M.Edge.kind == "block"))) | (pending_deletion_ids(db) - {me.id})  # pending deletion: hidden
 
 def viewable_post(db: Session, pid: str, me: M.User) -> M.Post:
     """IDOR guard for every post interaction: exists, not removed, audience allows me, no block either way."""

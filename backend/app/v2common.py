@@ -87,7 +87,20 @@ def user_json(u: M.User) -> dict:
 
 def are_friends(db: Session, a: str, b: str) -> bool: return db.get(M.Friend, (a, b)) is not None
 
+def pending_deletion_ids(db: Session) -> set:
+    """People whose account deletion is waiting (the grace days, or an erasure hold): hidden from everyone, as if already gone,
+    until they cancel. One query per request (cached on the session); cancel and request clear the cache."""
+    k = "vl_pending_deletion"
+    if k not in db.info:
+        ids = set(db.scalars(select(M.PrivacyRequest.user_id).where(M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status == "scheduled")))
+        db.info[k] = {u.id for u in db.scalars(select(M.User).where(M.User.id.in_(ids)))
+                      if (u.settings or {}).get("deleteAt") and not (u.settings or {}).get("deletedAt")} if ids else set()
+    return db.info[k]
+
+def forget_pending_deletion(db: Session): db.info.pop("vl_pending_deletion", None)
+
 def blocked_between(db: Session, a: str, b: str) -> bool:
+    if pending_deletion_ids(db) & {a, b}: return True   # a pending deletion hides the account both ways (vibeloop3, 30 Nov)
     return db.scalar(select(M.Edge).where(M.Edge.kind == "block", or_(and_(M.Edge.user_id == a, M.Edge.target == b), and_(M.Edge.user_id == b, M.Edge.target == a)))) is not None
 
 def can_message(db: Session, me: M.User, target: M.User):

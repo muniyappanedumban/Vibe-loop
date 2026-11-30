@@ -72,6 +72,7 @@ def request_delete(b: DeleteIn, req: Request, u: M.User = Depends(current_user_a
     from .private_account import fresh_settings; fresh_settings(db, u)
     if st(u).get("deleteAt"): db.rollback(); return deletion_json(u)   # asked twice at once: the first date stays
     s = st(u); s.update(deleteRequestedAt=now, deleteAt=now + grace * DAY); u.settings = s
+    from .v2common import forget_pending_deletion; forget_pending_deletion(db)
     db.add(M.PrivacyRequest(user_id=u.id, kind="deletion", status="scheduled"))
     from .erasure_hold import held
     if grace or held(): sec_event(db, u, "deletion_scheduled", f"in {grace} days" if grace else "waits: erasing is on hold", req)
@@ -98,6 +99,7 @@ def cancel_delete(req: Request, u: M.User = Depends(current_user_any), db: Sessi
     if not s.get("deleteAt") and not mine: db.rollback(); return deletion_json(u)
     s.pop("deleteAt", None); s.pop("deleteRequestedAt", None); s.pop("deleteMovedAt", None); u.settings = s
     for r in mine: r.status = "cancelled"   # "I keep my account" means every open one, also the form's without a date
+    from .v2common import forget_pending_deletion; forget_pending_deletion(db)   # visible again
     sec_event(db, u, "deletion_cancelled", "", req); audit(db, u.handle, "privacy.delete_cancel"); db.commit()
     return deletion_json(u)
 

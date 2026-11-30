@@ -68,6 +68,7 @@ def _start(db: Session, r: M.PrivacyRequest, u: M.User | None, a: M.User):
     if not isinstance(b, M.User): return b
     now, days = M.now_ms(), max(1, int(ua(db, "privacy.deletionGraceDays") or 0))   # never at once: the person didn't confirm it in the app
     u.settings = {**s, "deleteRequestedAt": now, "deleteAt": now + days * 86_400_000}; r.status = "scheduled"
+    from .v2common import forget_pending_deletion; forget_pending_deletion(db)   # hidden from now on
     k = db.get(M.KV, (NS_START, r.id)); k.value = {"started": now, "by": b.id, "and": a.id}
     for x in db.scalars(select(M.PrivacyRequest).where(M.PrivacyRequest.user_id == u.id, M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status.in_(OPEN), M.PrivacyRequest.id != r.id)): x.status = "merged"
     body = f"You asked for it. On the day {days} days from now everything is erased. You can cancel until then: Privacy & Safety, Delete account."
@@ -119,7 +120,7 @@ def _reject(db: Session, r: M.PrivacyRequest, u: M.User | None, a: M.User, reaso
     if r.kind == "deletion" and u and not erased:
         k = db.get(M.KV, (NS_REJECT, rid), with_for_update=True, populate_existing=True); b = _second(db, r, u, a, "reject", NS_REJECT, k, reason)
         if not isinstance(b, M.User): return b
-        if ran := _own_dates(db, r, u): s = dict(u.settings); s.pop("deleteAt"); s.pop("deleteRequestedAt"); s.pop("deleteMovedAt", None); u.settings = s
+        if ran := _own_dates(db, r, u): s = dict(u.settings); s.pop("deleteAt"); s.pop("deleteRequestedAt"); s.pop("deleteMovedAt", None); u.settings = s; __import__("app.v2common", fromlist=["x"]).forget_pending_deletion(db)
         body = ("Your account won't be deleted on the date you were given. " if ran else "") + f"Why: {reason} You can ask again in Privacy & Safety, or write to us in Speak Up."
         db.add(M.Notice(user_id=u.id, kind="system", title="Your deletion request wasn't carried out", body=body, route="AccountStanding"))
     elif u and not erased: db.add(M.Notice(user_id=u.id, kind="system", title="Your data request wasn't carried out", body=f"Why: {reason} You can ask again, or write to us in Speak Up.", route="AccountStanding"))
