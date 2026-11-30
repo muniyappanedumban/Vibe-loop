@@ -58,7 +58,7 @@ def test_who_proves_the_address_gives_their_own(client, kind):
     assert details(enter(client, c, V, mine)) and row(uid) == was      # nothing used up
     young = f"{date.today().year - 16}-01-01"
     r = post(client, "/auth/otp/verify", mine, identifier=V, code=c, birthDate=young, name="Me", handle="mine.own"); assert r.status_code == 403 and row(uid) == was
-    r = post(client, "/auth/otp/verify", mine, identifier=V, code=c, birthDate="1999-02-03", name="Me", handle="stranger1" if kind == "nothing" else "p0000x"); assert r.status_code in (400, 409) and row(uid) == was
+    r = post(client, "/auth/otp/verify", mine, identifier=V, code=c, birthDate="1999-02-03", name="Me", handle="vibeloop.staff"); assert r.status_code in (400, 409) and row(uid) == was
     r = post(client, "/auth/otp/verify", mine, identifier=V, code=c, birthDate="1999-02-03", name="Me", handle="mine.own"); assert r.status_code == 200 and "token" in r.json(), r.text
     h, name, born, done, _ = row(uid); assert (h, name, born, done) == ("@mine.own", "Me", "1999-02-03", True)
 def test_ones_own_sign_up_isnt_asked(client):
@@ -70,7 +70,7 @@ def _used_by(kind, uid):
         if kind == "post": db.add(M.Post(author_id=uid, text="mine", kind="thought"))
         elif kind == "follow": db.add(M.Edge(user_id=uid, kind="follow", target="usr_riya"))
         elif kind == "friend": db.add(M.Friend(user_id="usr_riya", friend_id=uid))
-        elif kind == "upload": db.add(M.MediaFile(owner_id=uid, kind="image", mime="image/jpeg", name="x.jpg", size=1))
+        elif kind == "upload": db.add(M.MediaFile(id="mfused1", owner_id=uid, kind="image", mime="image/jpeg", name="x.jpg", size=1))
         elif kind == "chat": db.add(M.Conv(members=["usr_riya", uid], created_by="usr_riya", state={}))
         elif kind == "bio": db.get(M.User, uid).bio = "hello"
         elif kind == "reaction": db.add(M.PostReaction(user_id=uid, post_id=db.query(M.Post.id).first()[0], key="like"))
@@ -90,8 +90,8 @@ def test_its_own_id_is_still_asked_for_format_and_reserved(client):
 
 def test_register_verify_asks_too(client):      # vibeloop2: both without an id, by the sign-up's own door
     from datetime import date
-    r = register(client, {}); uid = next(iter(users()))
+    r = register(client, {}, phone=PHONE); uid = next(iter(users())); both = {"emailCode": r["email"]["demoCode"], "phoneCode": r["phone"]["demoCode"]}      # register/verify is the door of a sign-up with a phone
     with SessionLocal() as db: u = db.get(M.User, uid); u.profile = {**(u.profile or {}), "birthDate": f"{date.today().year - 16}-01-01"}; db.commit()
-    was = row(uid); x = verify(client, {}, emailCode=r["demoCode"]); assert details(x) and row(uid) == was
-    x = verify(client, {}, emailCode=r["demoCode"], birthDate="1999-02-03", name="Me", handle="mine.own"); assert x.status_code == 200, x.text
+    was = row(uid); x = verify(client, {}, **both); assert details(x) and row(uid) == was
+    x = verify(client, {}, **both, birthDate="1999-02-03", name="Me", handle="mine.own"); assert x.status_code == 200, x.text
     assert row(uid)[:4] == ("@mine.own", "Me", "1999-02-03", True)

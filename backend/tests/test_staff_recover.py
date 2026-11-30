@@ -95,7 +95,8 @@ def test_one_list_for_both():
 
 # ---- the address staff typed may be somebody's ----
 def owner_of(client, email=NEW):
-    ratelimit.limiter.reset(); r = client.post("/auth/register", json={"birthDate": "1995-01-01", "handle": "realowner", "name": "R", "email": email}).json(); x = enter(client, email, r["demoCode"]); assert x.status_code == 200; return x.json()["user"]["id"]
+    ratelimit.limiter.reset(); r = client.post("/auth/register", json={"birthDate": "1995-01-01", "handle": "realowner", "name": "R", "email": email}).json(); ratelimit.limiter.reset(); x = client.post("/auth/otp/verify", json={"identifier": email, "code": r["demoCode"], "birthDate": "1995-01-01", "name": "R", "handle": "realowner"})      # no device id: own details (own-details)
+    assert x.status_code == 200, x.text; return x.json()["user"]["id"]
 @pytest.mark.parametrize("first", ["owner", "recovered"])
 def test_it_stands_behind_whoever_proved_that_address(client, admin, monkeypatch, first):
     mine = owner_of(client) if first == "owner" else None; assert recover(client, admin).status_code == 200; mine = mine or owner_of(client)

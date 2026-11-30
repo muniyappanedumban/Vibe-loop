@@ -120,7 +120,7 @@ def test_older_apps_email_only_sign_up_still_works(client):
 def test_a_sign_up_begun_before_this_rule_can_be_finished(client):
     r = register(client, HIM)
     with SessionLocal() as db: [db.delete(k) for k in db.query(M.KV).filter_by(ns=SP.NS)]; db.commit()
-    assert enter(client, r["demoCode"]).status_code == 200
+    assert enter(client, r["demoCode"], **own()).status_code == 200      # not surely this phone's: own details (own-details)
 def test_two_codes_alive_at_once_each_opens_its_own(client):
     mine = made(client)["user"]["id"]; c = code(client); r = register(client, ME)["demoCode"]; y = enter(client, r); assert y.status_code == 200 and y.json()["user"]["id"] != mine and enter(client, c).json()["user"]["id"] == mine
 def test_a_code_works_once(client): made(client); c = code(client); assert enter(client, c).status_code == 200 and enter(client, c).status_code == 400
@@ -147,7 +147,7 @@ def test_two_clients_without_an_id_are_not_the_same_phone(client):      # *
     """The stranger's sign-up (no id) after the owner's (no id): the owner's codes finish the owner's; the stranger's code, typed by the owner, finishes nothing."""
     a = register(client, {}, phone="9876543210"); s = register(client, {}, phone="9876543211")
     assert verify(client, {}, emailCode=s["email"]["demoCode"]).status_code == 400 and verify(client, {}, emailCode=s["email"]["demoCode"], phoneCode=a["phone"]["demoCode"]).status_code == 400 and verify(client, {}, phoneCode=s["phone"]["demoCode"]).status_code == 400
-    assert set(users().values()) == {(False, False, False)}; r = verify(client, {}, emailCode=a["email"]["demoCode"], phoneCode=a["phone"]["demoCode"]); assert r.status_code == 200 and r.json()["done"] is True
+    assert set(users().values()) == {(False, False, False)}; r = verify(client, {}, emailCode=a["email"]["demoCode"], phoneCode=a["phone"]["demoCode"], **own()); assert r.status_code == 200 and r.json()["done"] is True
 def test_the_ticket_is_as_good_as_the_phone(client):
     a = register(client, {}, phone="9876543210"); s = register(client, {}, phone="9876543211"); go = lambda t, **c: verify(client, {}, ticket=t, **c)
     assert a["signupTicket"] != s["signupTicket"] and go(a["signupTicket"], emailCode=a["email"]["demoCode"]).json()["emailVerified"] is True and go("x" * 32, phoneCode=a["phone"]["demoCode"]).status_code == 400
@@ -162,7 +162,7 @@ def test_by_email_only_without_an_id_the_code_decides(client):
 def test_begun_before_this_rule_with_a_phone_needs_both_at_once(client):
     a = register(client, HIM, phone="9876543210")
     with SessionLocal() as db: [db.delete(k) for k in db.query(M.KV).filter_by(ns=SP.NS)]; db.commit()
-    assert verify(client, ME, emailCode=a["email"]["demoCode"]).status_code == 400 and verify(client, ME, emailCode=a["email"]["demoCode"], phoneCode=a["phone"]["demoCode"]).json()["done"] is True
+    assert verify(client, ME, emailCode=a["email"]["demoCode"]).status_code == 400 and verify(client, ME, emailCode=a["email"]["demoCode"], phoneCode=a["phone"]["demoCode"], **own()).json()["done"] is True
 
 # ---- a second factor ----
 def two_step(uid):
@@ -281,16 +281,17 @@ def test_nobody_is_signed_in_without_a_code(client, who, old):      # *
     with SessionLocal() as db: assert db.get(M.User, uid).phone is None
     for c in ({}, {"emailCode": "000000"}, {"phoneCode": "000000"}, {"emailCode": ""}):
         x = verify(client, who, **c); assert "token" not in x.text and "mfaTicket" not in x.text and users()[uid][0] is False, x.text
-    x = enter(client, code(client)); assert x.status_code == 200 and x.json()["user"]["id"] == uid      # the owner goes on with a code to the address
+    x = enter(client, code(client), **own()); assert x.status_code == 200 and x.json()["user"]["id"] == uid      # the owner goes on with a code to the address (own details where it isn't surely this phone)
 class Rows:
     """Only what done() asks of a session."""
     def __init__(self): self.gone = []
     def get(self, m, k): return k
     def delete(self, k): self.gone.append(k)
 @pytest.mark.parametrize("verified,email,ok", [(True, False, True), (True, True, True), (False, True, True), (False, False, False)])
-def test_unit_only_finishing_asks_for_the_address(verified, email, ok):
+def test_unit_only_finishing_asks_for_the_address(verified, email, ok, monkeypatch):
     from fastapi import HTTPException
-    db, u = Rows(), M.User(id="x", email=V, verified=verified, email_verified=email)
+    monkeypatch.setattr(SP, "of_age", lambda db, u: None)      # the age has its own file (test_finish_age); this stub has no settings
+    db, u = Rows(), M.User(id="x", email=V, verified=verified, email_verified=email, profile={"birthDate": "1995-01-01"})      # an adult: only the address is asked here
     if ok: SP.done(db, u); assert u.verified is True and u.email_verified is email and db.gone == [(SP.NS, "x")]
     else:
         with pytest.raises(HTTPException): SP.done(db, u)

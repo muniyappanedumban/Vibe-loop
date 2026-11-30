@@ -161,7 +161,7 @@ def test_google_signs_in_to_who_finished_while_it_waited(client, monkeypatch):
     monkeypatch.setattr(G, "verify", lambda t, ids: {"email": V, "sub": "123456789", "iat": 1}); monkeypatch.setattr(RI, "get_config", lambda db, k: {"enabled": True, "clientIds": "c"})
     old = post(client, "/auth/signup", email=V, password=PW, name="S", handle="stranger1").json()["user"]["id"]; new = "usr_finished"
     def meanwhile(db): db.add(M.User(id=new, email=V, handle="@finished1", name="F", role="creator", hue=1, password_hash="!otp-only", verified=True, email_verified=True))
-    r = wait_for(client, lambda: client.post("/auth/google", json={"idToken": "x" * 30}), meanwhile); assert r.status_code == 200 and r.json()["user"]["id"] == new
+    r = wait_for(client, lambda: client.post("/auth/google", json={"idToken": "x" * 30}, headers=ME), meanwhile); assert r.status_code == 200 and r.json()["user"]["id"] == new      # Google asks this phone
     with SessionLocal() as db: assert db.get(M.User, old).verified is False
 def test_a_code_mailed_to_the_old_address_opens_nothing_after_the_move(client, monkeypatch):
     with SessionLocal() as db: handle = db.get(M.User, "usr_riya").handle
