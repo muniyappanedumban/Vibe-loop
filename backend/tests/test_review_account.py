@@ -66,13 +66,13 @@ def test_not_to_anybody_else(client, acc):
         mixed = M.Conv(members=[G[0], G[1], "usr_riya"], group=True, created_by="usr_riya", state={}); db.add(mixed); db.commit(); mixed = mixed.id
     for path in (f"/conv/{other}/messages", f"/conv/{mixed}/messages", f"/posts/{pid}/comments", f"/posts/{pid}/react", "/edges/follow/usr_riya", f"/edges/follow/{G[1]}", "/edges/block/usr_riya", "/edges/block/none", "/conv", f"/posts/{pid}/share", "/sparks", "/messages/x/forward"):
         r = client.post(path, json={}, headers=acc); assert r.status_code == 403 and r.json()["detail"] == RA.NO, path
-@pytest.mark.parametrize("m,path", [("POST", "/me/email/change/start"), ("POST", "/me/2fa/setup"), ("POST", "/auth/logout-all"), ("PATCH", "/me/profile"), ("PUT", "/settings"), ("POST", "/me/delete"), ("POST", "/money/tips"), ("POST", "/me/device-code"),
+@pytest.mark.parametrize("m,path", [("POST", "/me/email/change/start"), ("POST", "/me/2fa/setup"), ("POST", "/auth/logout-all"), ("PATCH", "/me/profile"), ("PUT", "/settings"), ("POST", "/me/delete"), ("POST", "/money/tips"), ("POST", "/me/device-code"), ("POST", "/media"), ("POST", "/uploads"),
                                     ("POST", "/business/wallet/topup"), ("PUT", "/me/kyc"), ("POST", "/admin/money/settings"), ("DELETE", "/admin/promos/x"), ("POST", "/some/route/of/tomorrow"), ("POST", "/POSTS"), ("PUT", "/posts")])
 def test_everything_else_is_refused_also_what_comes_later(client, acc, m, path):
     r = client.request(m, path, json={}, headers=acc)
     if r.status_code in (404, 405): return      # no such route: nothing runs
     assert r.status_code == 403 and r.json()["detail"] == RA.NO, (path, r.status_code)
-@pytest.mark.parametrize("extra", [{"text": "hello @riya.makes"}, {"text": "hello \uff20riya.makes"}, {"tags": ["@riya.makes"]}, {"collab": "usr_riya"}, {"collab": "@riya.makes"}, {"place": "Dharmapuri"}])
+@pytest.mark.parametrize("extra", [{"text": "hello @riya.makes"}, {"text": "hello \uff20riya.makes"}, {"tags": ["@riya.makes"]}, {"collab": "usr_riya"}, {"collab": "@riya.makes"}, {"place": "Dharmapuri"}, {"mediaUrl": "/media/x.jpg"}])
 def test_a_post_names_nobody(client, acc, extra):
     with SessionLocal() as db: n = db.query(M.Post).count(), db.query(M.Notice).filter_by(user_id="usr_riya").count()
     r = client.post("/posts", json={"kind": "thought", "text": "x", **extra}, headers=acc); assert r.status_code == 403 and r.json()["detail"] == RA.NO, r.text
@@ -113,6 +113,13 @@ def test_a_mailed_code_opens_nothing_before_and_after_off(client, acc):
     with SessionLocal() as db: RA.off(db)
     assert use(c).status_code in (400, 403) and use(code()).status_code == 403
     with SessionLocal() as db: assert not db.query(M.AuthSession).filter(M.AuthSession.user_id == G[0], M.AuthSession.revoked_at.is_(None)).count()
+@pytest.mark.parametrize("how,code", [("email code", 403), ("google", 403), ("password", 401)])
+def test_the_second_step_asks_too(client, acc, how, code):
+    """A ticket from another way opens nothing (the account has no second step itself: a wrong code gets its own answer)."""
+    import time, jwt
+    from app.config import APPROVAL_SECRET
+    with SessionLocal() as db: u = db.get(M.User, G[0]); t = jwt.encode({"sub": u.id, "act": "mfa", "how": how, "tv": u.token_version or 0, "exp": int(time.time()) + 60}, APPROVAL_SECRET, "HS256")
+    r = client.post("/auth/mfa/verify", json={"ticket": t, "code": "000000"}); assert "token" not in r.json() and (r.status_code == 403 if code == 403 else r.status_code in (400, 401)), r.text
 def test_a_renewal_from_before_off_opens_nothing(client):
     from app.ratelimit import limiter
     limiter.reset()

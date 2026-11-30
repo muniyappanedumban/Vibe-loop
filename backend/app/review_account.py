@@ -32,7 +32,7 @@ def _post(db: Session, pid: str) -> bool: p = db.get(M.Post, pid); return bool(p
 ALLOW = (
     ("POST", r"/auth/(?:logout|refresh)", None), ("POST", r"/push/token", None), ("DELETE", r"/push/token", None), ("POST", r"/me/consents", None),
     ("POST", r"/reports", None), ("POST", r"/speakup", None),
-    ("POST", r"/posts", None), ("DELETE", r"/posts/([^/]+)", _post), ("POST", r"/posts/([^/]+)/(?:react|comments)", _post), ("POST", r"/media", None),
+    ("POST", r"/posts", None), ("DELETE", r"/posts/([^/]+)", _post), ("POST", r"/posts/([^/]+)/(?:react|comments)", _post),      # no uploads: anybody with the link can open a post's file
     ("POST", r"/conv/([^/]+)/(?:messages|read)", _conv), ("POST", r"/edges/(?:block|restrict)/([^/]+)", marked),
 )
 def allowed(db: Session, method: str, path: str) -> bool:
@@ -82,7 +82,7 @@ def names_nobody(db: Session, u: M.User, body) -> None:
     """For a new post or comment: no @name anywhere (it would reach that person), no partner and nothing taken from somebody's post. Only plain fields may be filled."""
     if not marked(db, u.id): return
     d = body.model_dump(exclude_unset=True) if hasattr(body, "model_dump") else dict(body or {})
-    plain = {"kind", "text", "hue", "mood", "media", "mediaUrl", "audience", "id"}
+    plain = {"kind", "text", "hue", "mood", "audience", "id"}
     if any(v for k, v in d.items() if k not in plain) or "@" in str(d) or "\uff20" in str(d): raise HTTPException(403, NO)
 
 # ---------- the owner's commands ----------
