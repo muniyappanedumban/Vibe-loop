@@ -43,6 +43,8 @@ def not_anothers(db: Session, u: M.User, req: Request | None) -> bool:
 #   2. its accounts and the one concerned, by id (hold)
 #   3. rows about that one: the KV row of the change or the proof, code rows, a recovery's ticket, sessions, notices
 # The doors: register/verify, otp/verify, Google, the second step, recovery by staff, own_email, change_confirm. An erasure takes 2 and 3 and never 1.
+# ONE exception: auth_otp.free_phone_from_pending locks the row of a number's holder, an account of ANOTHER address, last (after this address's steps; at /auth/register
+# with no address held). Nobody takes an address after it, and an erasure never takes an address, so no circle: keep it the last lock of its transaction.
 def address_key(email: str) -> int:
     """A number that fits a bigint and gives nothing away where locks and statements are shown or logged: keyed, so that it can't be found by trying addresses either."""
     from .config import OTP_SECRET

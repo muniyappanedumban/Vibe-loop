@@ -98,7 +98,7 @@ def register(b: RegisterIn, req: Request, db: Session = Depends(get_db)):
         from .auth_otp import normalize_phone, free_phone_from_pending
         phone = normalize_phone(b.phone)
         if not phone: raise HTTPException(400, "Enter a valid mobile number (10 digits)")
-        if not free_phone_from_pending(db, phone): raise HTTPException(409, "This number is already used by another account")
+        if not free_phone_from_pending(db, phone, take=False): raise HTTPException(409, "This number is already used by another account")      # taken below, after the rate limit
     from . import signup_proof as SP
     SP.room(db, email)
     from .routes_trust import check_age, apply_age
@@ -106,6 +106,7 @@ def register(b: RegisterIn, req: Request, db: Session = Depends(get_db)):
     ip = client_ip(req)
     try: enforce("register", email, ip)
     except HTTPException: log_limited(db, email, ip); raise
+    if phone and not free_phone_from_pending(db, phone, why="freed at a new sign-up, not yet proved"): raise HTTPException(409, "This number is already used by another account")
     u = M.User(email=email, handle=stored_handle(b.handle), name=b.name.strip(), password_hash="!otp-only", role="creator", verified=False,
                hue=secrets.randbelow(360), profile={})
     apply_age(db, u, b.birthDate, age)

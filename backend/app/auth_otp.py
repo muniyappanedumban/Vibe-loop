@@ -60,12 +60,28 @@ def phone_taken(db: Session, phone: str, except_uid: str | None = None) -> M.Use
     u = db.scalar(select(M.User).where(M.User.phone == phone))
     return u if u and u.id != except_uid else None
 
-def free_phone_from_pending(db: Session, phone: str, except_uid: str | None = None) -> bool:
-    """A number held by an unfinished sign-up (never verified) can be claimed by a new sign-up; a verified one cannot."""
+STALE_MS = 7 * 86_400_000      # vibeloop1: an unfinished sign-up keeps a number it proved for 7 days at most
+def free_phone_from_pending(db: Session, phone: str, except_uid: str | None = None, take: bool = True, why: str = "proved again elsewhere") -> bool:
+    """A number held by an unfinished sign-up can be claimed: one it never proved at once, one it proved only after 7 days unfinished. A finished account's never (asked
+    first, on the row read again under its lock). take=False: only whether it could be, nothing changed (before a code is sent). The old sign-up loses only its phone, with an
+    audit line, in the caller's transaction. The 7 days count from when that number's code came back (the newest one; the sign-up's creation only if no such row is left: if retention ever deletes old code rows, a number becomes freeable earlier than 7 days after its proof).
+    At /auth/register it is taken before the new code comes back (why says so; vibeloop1): somebody can strip a stale number from an abandoned sign-up without owning it.
+    The abandoned sign-up loses only the number, and the new one counts only once it proves it. Register's rate limit comes first."""
     u = phone_taken(db, phone, except_uid)
     if not u: return True
-    if u.phone_verified or u.verified: return False
-    u.phone = None; db.flush(); return True
+    db.refresh(u, with_for_update=True)
+    if u.phone != phone: return True      # moved away meanwhile: nobody holds it
+    if u.verified: return False
+    # 7 days from when THIS number was proved on it (the newest code that came back for it), not from the sign-up: proved today, it stays a week
+    from sqlalchemy import func
+    proved = db.scalar(select(func.max(M.OtpRequest.used_at)).where(M.OtpRequest.user_id == u.id, M.OtpRequest.channel == "sms", M.OtpRequest.verified.is_(True),
+                                                                   M.OtpRequest.purpose.in_(("reg_phone", "change_phone")), M.OtpRequest.target == phone))
+    stale = u.phone_verified and (proved or u.created_at or 0) <= M.now_ms() - STALE_MS
+    if u.phone_verified and not stale: return False
+    if not take: return True
+    u.phone, u.phone_verified = None, False
+    if stale: audit(db, u.handle, "auth.phone_freed", f"unfinished for 7 days; {why}"[:200])
+    db.flush(); return True
 
 def deliver(db: Session, channel: str, target: str, name: str, code: str, kind: str = ""):
     """kind: what the code is for, where the sender can say it (SMTP; a provider's fixed template can't). Send through MSG91 when enabled; with it off (staging), the DEMO_OTP code in the response is the only path."""
@@ -204,7 +220,7 @@ def phone_start(b: PhoneStartIn, req: Request, u: M.User = Depends(current_user)
     p = normalize_phone(b.phone)
     if not p: raise HTTPException(400, "Enter a valid mobile number")
     if p == u.phone and u.phone_verified: raise HTTPException(400, "That's already your verified number")
-    if not free_phone_from_pending(db, p, u.id): raise HTTPException(409, "This number is already used by another account")
+    if not free_phone_from_pending(db, p, u.id, take=False): raise HTTPException(409, "This number is already used by another account")      # taken only when its code comes back (confirm)
     if (wait := resend_wait(db, u, "change_phone", "sms")) > 0: raise HTTPException(429, f"Wait {wait} s before asking for a new code", headers={"Retry-After": str(wait)})
     return issue(db, u, channel="sms", purpose="change_phone", target=p, identifier=p, ip=client_ip(req))
 
