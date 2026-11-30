@@ -260,6 +260,45 @@ def test_by_phone_a_finished_account_signs_in_as_always(client):
     s = register(client, ME, phone="9876543210"); assert verify(client, ME, emailCode=s["email"]["demoCode"], phoneCode=s["phone"]["demoCode"]).json()["done"] is True
     with SessionLocal() as db: uid = next(iter(users())); db.get(M.User, uid).email_verified = False; db.commit()      # an older finished account, or one given back by staff
     assert enter(client, code(client, "9876543210"), "9876543210").status_code == 200
+class Rows:
+    """Only what done() asks of a session."""
+    def __init__(self): self.gone = []
+    def get(self, m, k): return k
+    def delete(self, k): self.gone.append(k)
+@pytest.mark.parametrize("verified,email,ok", [(True, False, True), (True, True, True), (False, True, True), (False, False, False)])
+def test_unit_only_finishing_asks_for_the_address(verified, email, ok):
+    from fastapi import HTTPException
+    db, u = Rows(), M.User(id="x", email=V, verified=verified, email_verified=email)
+    if ok: SP.done(db, u); assert u.verified is True and u.email_verified is email and db.gone == [(SP.NS, "x")]
+    else:
+        with pytest.raises(HTTPException): SP.done(db, u)
+        assert u.verified is False and db.gone == []
+def finished(client, **kw):
+    """Finished, address not proved (given back by staff, seeded, by phone before this rule)."""
+    with SessionLocal() as db: db.add(M.User(**{"id": "usr_done", "email": V, "handle": "@done1x", "name": "D", "role": "creator", "hue": 1, "password_hash": "!otp-only", "verified": True, "email_verified": False, "created_at": 1, **kw})); db.commit()
+PHONE = {"phone": "+919876500077", "phone_verified": True}
+@pytest.mark.parametrize("role", ["creator", "support"])
+def test_a_finished_one_by_sms(client, role):
+    finished(client, role=role, **PHONE); r = enter(client, code(client, "9876500077"), "9876500077"); assert r.status_code == 200 and r.json()["user"]["id"] == "usr_done" and users()["usr_done"] == (True, False, True)
+@pytest.mark.parametrize("ident", [V, "@done1x"])
+def test_a_finished_one_by_the_address(client, ident):
+    finished(client); r = enter(client, code(client, ident), ident); assert r.status_code == 200 and r.json()["user"]["id"] == "usr_done" and users()["usr_done"] == (True, True, False)
+def test_a_finished_one_by_google(client, monkeypatch):
+    from app import google_signin as G, routes_integrations as RI
+    monkeypatch.setattr(G, "verify", lambda t, ids: {"email": V, "sub": "123456789", "iat": 1}); monkeypatch.setattr(RI, "get_config", lambda db, k: {"enabled": True, "clientIds": "c"})
+    finished(client); r = post(client, "/auth/google", idToken="x" * 30); assert r.status_code == 200 and r.json()["user"]["id"] == "usr_done"
+@pytest.mark.parametrize("by", ["sms", "email", "password"])
+def test_a_finished_one_with_a_second_step(client, by):
+    from app.security import hash_password
+    finished(client, **(PHONE if by == "sms" else {}), **({"password_hash": hash_password(PW)} if by == "password" else {})); secret = two_step("usr_done")
+    r = post(client, "/auth/login", email=V, password=PW) if by == "password" else enter(client, code(client, "9876500077" if by == "sms" else V), "9876500077" if by == "sms" else V)
+    assert r.status_code == 200 and "mfaTicket" in r.json(), r.text; x = second(client, r.json()["mfaTicket"], secret); assert x.status_code == 200 and x.json()["user"]["id"] == "usr_done", x.text
+def test_a_finished_one_by_its_password(client):
+    from app.security import hash_password
+    finished(client, password_hash=hash_password(PW)); assert post(client, "/auth/login", email=V, password=PW).json()["user"]["id"] == "usr_done" and users()["usr_done"] == (True, False, False)
+def test_a_sign_up_under_way_changes_nothing_for_a_finished_one(client):
+    finished(client, **PHONE); r = register(client, ME); assert verify(client, ME, emailCode=r["demoCode"]).status_code == 400 and users()["usr_done"] == (True, False, True)
+    assert enter(client, code(client, "9876500077"), "9876500077").json()["user"]["id"] == "usr_done"
 def test_nobody_is_verified_anywhere_else():
     """Who may write verified=True: done(), and the two in routes_recovery."""
     import ast, pathlib

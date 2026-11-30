@@ -71,7 +71,7 @@ def test_every_post_column_is_decided():
 def test_what_is_erased_is_written_down_twice():
     """A namespace taken off a list by accident fails here."""
     assert set(E.BY_PERSON) == {"notes", "notes_in", "planner", "planner_in", "col_shared", "notif_digest", "enq_open", "pro_profile", "shield_dismiss", "email_change", "recovery_cooldown", "acct_mode", "usage_split",
-                                "helpVotes", "leadinv", "ctool", "loopx", "cheer", "guardian", "org_invite", "totpUsed"}
+                                "helpVotes", "leadinv", "ctool", "loopx", "cheer", "guardian", "org_invite", "totpUsed", "signup_from"}
     assert set(E.BY_POST) == {"ctool", "captions", "render", "collab", "duet", "duet_off"} and E.BY_OWNER == {"lifereel": "owner", "transfer": "owner", "gifs": "owner", "cutroom": "owner", "studiofx": "owner", "enq": "from", "assistantConv": "user"}
 
 def test_empty_values_fit_the_columns():
