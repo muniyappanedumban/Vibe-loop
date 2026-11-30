@@ -129,3 +129,18 @@ def test_a_suspension_landing_during_sign_in_is_not_lifted(client, riya):
         with pytest.raises(fastapi.HTTPException): D.reactivate(db, u, "password")
         db.rollback()
     with SessionLocal() as db: assert db.get(M.User, uid).suspended
+
+
+def test_deactivated_shares_the_pending_deletion_hiding(client, riya):     # vibeloop1, 30 Nov: one hiding for both
+    from app.v2common import blocked_between, pending_deletion_ids
+    u2 = login(client, "u2@demo.vibeloop.app"); handle = me(client, riya)["handle"]; uid = me(client, riya)["id"]
+    with SessionLocal() as db:
+        if not db.get(M.Edge, (uid, "follow", "u1")): db.add(M.Edge(user_id=uid, kind="follow", target="u1")); db.commit()
+    assert any(x["id"] == uid for x in client.get("/users/u1/followers", headers=u2).json()["items"])
+    client.post("/me/deactivate", headers=riya, json={"confirm": handle, "password": DEMO_PASSWORD})
+    with SessionLocal() as db: assert uid in pending_deletion_ids(db) and blocked_between(db, "u2", uid)
+    assert all(x["id"] != uid for x in client.get("/users/u1/followers", headers=u2).json()["items"])     # lists: only the shared hiding covers these
+    assert uid not in str(client.get("/search", params={"q": "riya"}, headers=u2).json()["people"])
+    assert client.post("/auth/login", json={"email": "riya@vibeloop.app", "password": DEMO_PASSWORD}).status_code == 200
+    with SessionLocal() as db: assert uid not in pending_deletion_ids(db) and not blocked_between(db, "u2", uid)
+    assert any(x["id"] == uid for x in client.get("/users/u1/followers", headers=u2).json()["items"])

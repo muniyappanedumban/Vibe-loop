@@ -45,6 +45,7 @@ def reactivate(db: Session, u: M.User, how: str) -> bool:
         if u.suspended: raise HTTPException(403, "Account suspended")
         return False
     at = (u.settings or {}).get(KEY); u.suspended = False   # the listener drops the marker
+    from .v2common import forget_pending_deletion; forget_pending_deletion(db)   # visible again
     from .routes_security import event as sec_event
     sec_event(db, u, "account_reactivated", how)
     db.add(M.Notice(user_id=u.id, kind="system", title="Welcome back", body="Your account is active again and visible to others."))
@@ -82,5 +83,6 @@ def deactivate(b: DeactivateIn, req: Request, authorization: str = Header(defaul
     db.query(M.PushToken).filter(M.PushToken.user_id == u.id).delete()
     from .routes_security import event as sec_event
     sec_event(db, u, "account_deactivated", (b.reason or "")[:120], client_ip(req))
+    from .v2common import forget_pending_deletion; forget_pending_deletion(db)
     audit(db, u.handle, "account.deactivate", (b.reason or "")[:120]); db.commit()
     return {"deactivated": True, "at": now, "howToReturn": "Sign in again with your password or a sign-in code to reactivate."}

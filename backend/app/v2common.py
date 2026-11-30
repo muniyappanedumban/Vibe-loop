@@ -88,13 +88,15 @@ def user_json(u: M.User) -> dict:
 def are_friends(db: Session, a: str, b: str) -> bool: return db.get(M.Friend, (a, b)) is not None
 
 def pending_deletion_ids(db: Session) -> set:
-    """People whose account deletion is waiting (the grace days, or an erasure hold): hidden from everyone, as if already gone,
+    """People whose account deletion is waiting (the grace days, or an erasure hold), and self-deactivated accounts: hidden from everyone, as if already gone,
     until they cancel. One query per request (cached on the session); cancel and request clear the cache."""
     k = "vl_pending_deletion"
     if k not in db.info:
         ids = set(db.scalars(select(M.PrivacyRequest.user_id).where(M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status == "scheduled")))
         db.info[k] = {u.id for u in db.scalars(select(M.User).where(M.User.id.in_(ids)))
                       if (u.settings or {}).get("deleteAt") and not (u.settings or {}).get("deletedAt")} if ids else set()
+        from .routes_deactivate import is_deactivated   # a self-deactivated account is hidden the same way until it signs in again
+        db.info[k] |= {u.id for u in db.scalars(select(M.User).where(M.User.suspended == True)) if is_deactivated(u)}  # noqa: E712
     return db.info[k]
 
 def forget_pending_deletion(db: Session): db.info.pop("vl_pending_deletion", None)
