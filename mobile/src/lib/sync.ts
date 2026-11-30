@@ -7,6 +7,7 @@ import { call, online, useSession, saveAccountToken, activateAccount, forgetAcco
 import { useStore } from '../store/useStore';
 import { useSocial } from '../store/useSocial';
 import './outbox';  // registers the outbox purge used by forgetAccount
+import './sectionsOpenStore';  // registers its forget hook at start-up, before any sign-out or expired refresh (vibeloop5)
 
 let refreshing: Promise<void> | null = null;
 export async function bootstrap() {

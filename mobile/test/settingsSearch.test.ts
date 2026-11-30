@@ -69,6 +69,7 @@ test('remembered sections are forgotten with the account (forgetAccount runs eve
   assert.match(forget, /for \(const f of forgetHooks\)/);
   const store = fs.readFileSync(new URL('../src/lib/sectionsOpenStore.ts', import.meta.url), 'utf8');
   assert.match(store, /onForgetAccount\(id => useSectionsOpen\.getState\(\)\.forget\(id\)\)/);
+  assert.match(fs.readFileSync(new URL('../src/lib/sync.ts', import.meta.url), 'utf8'), /^import '\.\/sectionsOpenStore';/m);      // registered at start-up, not on first screen
   const { forgetAccount, setOpen } = await import('../src/lib/sectionsOpen.ts');
   let m = setOpen({}, 'a1', 'EditProfile', 'bios', true); m = setOpen(m, 'a2', 'EditProfile', 'bios', true);
   assert.deepEqual(Object.keys(forgetAccount(m, 'a1')), ['a2|EditProfile|bios']);
