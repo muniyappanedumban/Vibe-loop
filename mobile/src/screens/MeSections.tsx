@@ -72,7 +72,9 @@ export function MeSectionCards({ module, navigation, title }: { module: 'social'
         onPress={() => sec.rows.length === 1 ? navigation.navigate(sec.rows[0].route) : navigation.navigate('MeSection', { module, key: sec.key })} />
     </Card>)}
   </View>;
-  return title ? <CollapsibleSection screen={module === 'chat' ? 'ChatMe' : 'GlowMe'} id="tools" index={0} title={title}>{cards}</CollapsibleSection> : cards;
+  if (!title) return cards;  // literal screen ids (vibeloop4's id test): one per module, so Glow and Hush keep their own open state
+  return module === 'chat' ? <CollapsibleSection screen="ChatMe" id="tools" index={0} title={title}>{cards}</CollapsibleSection>
+    : <CollapsibleSection screen="GlowMe" id="tools" index={0} title={title}>{cards}</CollapsibleSection>;
 }
 
 /** One section's own page. */
