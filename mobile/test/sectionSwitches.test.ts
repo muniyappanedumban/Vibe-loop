@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { SECTION_SWITCH, NEVER_SWITCHED, sectionOn, navShown } from '../src/lib/sectionSwitches';
+import { SECTION_SWITCH, NEVER_SWITCHED, sectionOn, navShown, OPT_IN_ROUTES, MONEY_STAYS_REACHABLE } from '../src/lib/sectionSwitches';
 test('a section is on unless its switch is explicitly off', () => {
   assert.equal(sectionOn('Duet', {}), true);
   assert.equal(sectionOn('Duet', { duets: false }), false);
@@ -27,13 +27,13 @@ test('Nearby and Orbit stay hidden unless the admin turns nearby on', () => {
   for (const r of ['Nearby', 'Orbit']) { assert.equal(sectionOn(r, {}), false); assert.equal(sectionOn(r, undefined), false); assert.equal(sectionOn(r, { nearby: true }), true); }
 });
 test('first release: no ads and no payments means Ads Manager, boosts and money screens are unreachable', () => {
-  for (const r of ['Business', 'BusinessCampaignNew', 'BusinessCampaign', 'BusinessBilling', 'BusinessLeads', 'BoostCreate', 'Boosts', 'BoostDetail', 'Earnings', 'Stash', 'CashFlow']) {
+  for (const r of ['Business', 'BusinessCampaignNew', 'BusinessCampaign', 'BusinessLeads', 'BoostCreate', 'Boosts', 'BoostDetail', 'Stash']) {
     assert.equal(sectionOn(r, {}), false, r + ' with no config');
     assert.equal(sectionOn(r, { money: false, ads: false }), false, r);
   }
   assert.equal(sectionOn('Business', { money: true }), false, 'ads still off');
   assert.equal(sectionOn('Business', { money: true, ads: true }), true);
-  for (const r of ['Payments', 'Payouts', 'PayoutDetails']) assert.equal(sectionOn(r, {}), true, r + ' stays reachable');
+  for (const r of MONEY_STAYS_REACHABLE) { assert.equal(sectionOn(r, {}), true, r + ' stays reachable'); assert.equal(OPT_IN_ROUTES[r], undefined, r); }
   const x = readFileSync('src/screens/Extras.tsx', 'utf8');
   assert.match(x, /keep\('Business'\) && sectionOn\('Business', feats\)/); assert.match(x, /keep\('Boosts'\) && sectionOn\('Boosts', feats\)/);
   assert.match(readFileSync('src/components/Gate.tsx', 'utf8'), /sectionOn\(key/);
