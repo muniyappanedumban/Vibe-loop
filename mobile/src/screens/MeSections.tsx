@@ -72,7 +72,7 @@ export function MeSectionCards({ module, navigation, title }: { module: 'social'
         onPress={() => sec.rows.length === 1 ? navigation.navigate(sec.rows[0].route) : navigation.navigate('MeSection', { module, key: sec.key })} />
     </Card>)}
   </View>;
-  return title ? <CollapsibleSection screen="GlowMe" id="tools" index={0} title={title}>{cards}</CollapsibleSection> : cards;
+  return title ? <CollapsibleSection screen={module === 'chat' ? 'ChatMe' : 'GlowMe'} id="tools" index={0} title={title}>{cards}</CollapsibleSection> : cards;
 }
 
 /** One section's own page. */
