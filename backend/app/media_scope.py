@@ -1,0 +1,144 @@
+"""Media piece two (.coord/MEDIA_PIECE_TWO_DESIGN_vibeloop3.md): who a PUBLISHED file is for.
+
+A file's scope comes from where it is used live (media_uses), the widest use counting:
+  everyone  used in something everybody may see (a public post of a public account, a Blink for everybody, an avatar or cover)
+  audience  only in something narrower (Inner Circle, a private account, close friends, chosen people), or nowhere live any more but once published
+  none      never published (piece one)
+NULL counts as audience until computed. Narrowing is written in the SAME transaction as the content (before_flush), never later; widening may be late (repair).
+`audience` files open only by a viewer-bound link (viewer_link), and serve() asks the content's own rule for that viewer at every opening (may_view)."""
+import hashlib, hmac, time
+from sqlalchemy import delete, event, inspect, select
+from sqlalchemy.orm import Session
+from . import models as M
+
+VIEW_TTL_SEC = 300      # a viewer link: one window of 5 minutes
+EVERYONE, AUDIENCE, NONE = "everyone", "audience", "none"
+
+
+def _mid(url) -> str | None:
+    if not isinstance(url, str) or not url.startswith("/media/"): return None
+    return url[7:].split("?")[0].split(".")[0] or None
+
+
+def _post_files(p: M.Post) -> set[str]:
+    return {m for m in [_mid(p.media_url), *(_mid((x or {}).get("url")) for x in (p.media or []) if isinstance(x, dict))] if m}
+
+
+def _owner_open(u: M.User | None) -> bool:
+    """May everybody see this person's things at all? Not when private, suspended, erased or leaving."""
+    from .private_account import is_private
+    s = (u.settings or {}) if u else {}
+    return u is not None and not is_private(u) and not u.suspended and not s.get("deletedAt") and not s.get("deleteAt")
+
+
+def _post_audience(db: Session, p: M.Post) -> str | None:
+    """None: not live (hidden, scheduled). "quiet" is "Only me" in the app (vibeloop1): its author only, so audience, and may_view lets nobody else in."""
+    if p.hidden or p.publish_at is not None: return None
+    if p.audience in ("circle", "quiet"): return AUDIENCE
+    return EVERYONE if _owner_open(db.get(M.User, p.author_id)) else AUDIENCE
+
+
+def _spark_audience(db: Session, s: M.Spark) -> str | None:
+    if s.close or getattr(s, "include_ids", None) is not None or getattr(s, "hide_from", None) is not None: return AUDIENCE
+    return EVERYONE if _owner_open(db.get(M.User, s.author_id)) else AUDIENCE
+
+
+def _set_uses(db: Session, place: str, ref: str, owner: str, files: set[str], aud: str | None) -> set[str]:
+    """Replaces this place's rows. Returns every file whose scope may have changed."""
+    old = set(db.scalars(select(M.MediaUse.media_id).where(M.MediaUse.place == place, M.MediaUse.ref_id == ref)))
+    db.execute(delete(M.MediaUse).where(M.MediaUse.place == place, M.MediaUse.ref_id == ref).execution_options(synchronize_session=False))
+    if aud:
+        for f in files: db.add(M.MediaUse(media_id=f, place=place, ref_id=ref, audience=aud, owner_id=owner))
+    return old | files
+
+
+def recompute(db: Session, mids) -> None:
+    """The widest live use. A file with no live use but published keeps no public scope: audience (only its owner and staff by their routes)."""
+    for mid in set(mids):
+        f = db.get(M.MediaFile, mid)
+        if f is None or not f.public: continue
+        auds = set(db.scalars(select(M.MediaUse.audience).where(M.MediaUse.media_id == mid)))
+        f.scope = EVERYONE if EVERYONE in auds else AUDIENCE
+
+
+@event.listens_for(Session, "before_flush")
+def _narrow_now(db: Session, ctx, instances) -> None:
+    """Every write that can narrow, in the same transaction: a post's audience, hidden, schedule or deletion; a Blink's choice; a person's privacy, suspension or erasure."""
+    if db.info.get("vl_scope_busy"): return
+    db.info["vl_scope_busy"] = True
+    try:
+        touched: set[str] = set()
+        for o in [*db.new, *db.dirty, *db.deleted]:
+            if isinstance(o, M.Post) and o.id:
+                touched |= _set_uses(db, "post", o.id, o.author_id, _post_files(o), None if o in db.deleted else _post_audience(db, o))
+            elif isinstance(o, M.Spark) and o.id:
+                touched |= _set_uses(db, "spark", o.id, o.author_id, {m for m in [_mid(o.media_url)] if m}, None if o in db.deleted else _spark_audience(db, o))
+            elif isinstance(o, M.User) and o.id and o in db.dirty:
+                st = inspect(o).attrs
+                if any(st[a].history.has_changes() for a in ("profile", "social", "suspended", "settings") if a in st):
+                    rows = db.execute(select(M.MediaUse.media_id).where(M.MediaUse.owner_id == o.id)).scalars().all()
+                    if rows and not _owner_open(o):      # ONE statement for all of them
+                        db.execute(M.MediaUse.__table__.update().where(M.MediaUse.owner_id == o.id, M.MediaUse.place.in_(("post", "spark"))).values(audience=AUDIENCE))
+                    touched |= set(rows)
+        if touched: recompute(db, touched)
+    finally: db.info.pop("vl_scope_busy", None)
+
+
+# ---------- viewer-bound links ----------
+def _sig(name: str, viewer: str, exp: int) -> str:
+    from .config import JWT_SECRET
+    return hmac.new(JWT_SECRET.encode(), f"view:{name}:{viewer}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def viewer_links(db: Session, url, viewer_id: str | None):
+    """For an answer that has just shown the content to this viewer. `everyone` and unpublished files come back as they are."""
+    mid = _mid(url)
+    if not mid or not viewer_id: return url
+    f = db.get(M.MediaFile, mid)
+    if f is None or not f.public or (f.scope == EVERYONE and _owner_open(db.get(M.User, f.owner_id))): return url
+    name = url[7:].split("?")[0]; exp = int(time.time()) + VIEW_TTL_SEC
+    return f"/media/{name}?v={viewer_id}&exp={exp}&vsig={_sig(name, viewer_id, exp)}"
+
+
+def signed_viewer(name: str, viewer: str | None, exp: int | None, vsig: str | None) -> str | None:
+    if not (viewer and exp and vsig and exp >= time.time()): return None
+    return viewer if hmac.compare_digest(vsig.encode("utf-8", "replace"), _sig(name, viewer, exp).encode()) else None
+
+
+def is_open(db: Session, f: M.MediaFile) -> bool:
+    """May anybody open this public file? Only when its scope is everyone AND its owner is still open (a stale scope never widens: NULL is audience)."""
+    if f.scope is None:
+        recompute(db, [f.id]); db.flush()
+    return f.scope == EVERYONE and _owner_open(db.get(M.User, f.owner_id))
+
+
+def may_view(db: Session, f: M.MediaFile, viewer_id: str) -> bool:
+    """The content's own rule, for this viewer, now: at least one live use they may see. The owner always."""
+    if viewer_id == f.owner_id: return True
+    me = db.get(M.User, viewer_id)
+    if me is None or me.suspended or (me.settings or {}).get("deletedAt"): return False
+    from .routes_feed import blocked_ids, can_see
+    if f.owner_id in blocked_ids(db, me): return False
+    for place, ref in db.execute(select(M.MediaUse.place, M.MediaUse.ref_id).where(M.MediaUse.media_id == f.id)):
+        if place == "post":
+            p = db.get(M.Post, ref)
+            if p is not None and not p.hidden and p.publish_at is None and p.audience != "quiet" and can_see(db, p, me): return True
+        elif place == "spark":
+            s = db.get(M.Spark, ref)
+            if s is None: continue
+            try:
+                from .blink_rule import Viewer
+                if Viewer(db, me).sees(s): return True
+            except ImportError:
+                from .routes_feed import my_circles
+                if not s.close or s.author_id in my_circles(db, me): return True
+    return False
+
+
+def repair(db: Session, page: int = 500) -> int:
+    """Backstop, every 10 minutes at most: rebuild media_uses for posts and Blinks in pages and recompute. Only widening can be this late."""
+    n, last = 0, ""
+    while rows := db.scalars(select(M.Post).where(M.Post.id > last).order_by(M.Post.id).limit(page)).all():
+        for p in rows: recompute(db, _set_uses(db, "post", p.id, p.author_id, _post_files(p), _post_audience(db, p))); n += 1
+        last = rows[-1].id; db.commit()
+    return n

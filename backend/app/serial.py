@@ -36,6 +36,9 @@ _post_json_base = post_json
 def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> dict:
     if pre is None: pre = preload_posts(db, [p])
     d = _post_json_base(db, p, me, pre)
+    from .media_scope import viewer_links      # piece two: files of a post not for everybody open only by this viewer's link (and the rule again at serve)
+    urls = {p.media_url, *((x or {}).get("url") for x in (p.media or []) if isinstance(x, dict))}
+    d["view"] = {u: s for u in urls if isinstance(u, str) and (s := viewer_links(db, u, me.id)) != u}
     st = (pre.get("collab") or {}).get(p.id, "accepted")
     if p.collab and st != "accepted" and p.author_id != me.id: d["collab"] = None
     d["collabStatus"] = st if p.collab else None

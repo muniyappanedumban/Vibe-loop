@@ -1,0 +1,39 @@
+"""Piece two: a published file opens for everybody only when everything it is used in is for everybody. Otherwise only by a viewer's link, with the content's rule asked again."""
+import pytest
+from app import models as M
+from app.db import SessionLocal
+from tests.conftest import login
+from tests.test_media_unpublished import place, get, opens, row  # noqa: F401
+
+STRANGER = "u1@demo.vibeloop.app"
+def post(client, h, url, audience="public"):
+    r = client.post("/posts", json={"kind": "photo", "text": "x", "mediaUrl": url, "audience": audience}, headers=h); assert r.status_code == 200, r.text; return r.json()
+def scope(mid):
+    with SessionLocal() as db: return db.get(M.MediaFile, mid).scope
+
+def test_a_public_post_of_a_public_account_is_for_everybody(client, riya, place):
+    up = place.upload(client, riya); post(client, riya, up["url"]); assert scope(up["id"]) == "everyone" and opens(client, up["url"])
+@pytest.mark.parametrize("audience", ["circle", "quiet"])
+def test_a_narrow_post_opens_only_by_the_viewers_link(client, riya, place, audience):
+    up = place.upload(client, riya); p = post(client, riya, up["url"], audience); assert scope(up["id"]) == "audience"
+    for h in (None, login(client, STRANGER)): assert get(client, up["url"], h).status_code == 404
+    assert get(client, up["url"], riya).status_code in (200, 307)
+    mine = p["view"].get(up["url"]); assert mine and opens(client, mine)      # the author's own answer
+def test_deleting_the_post_narrows_at_once(client, riya, place):
+    up = place.upload(client, riya); p = post(client, riya, up["url"]); assert scope(up["id"]) == "everyone"
+    assert client.delete(f"/posts/{p['id']}", headers=riya).status_code == 200 and scope(up["id"]) == "audience" and not opens(client, up["url"])
+def test_an_account_going_private_narrows_at_once(client, riya, place):
+    up = place.upload(client, riya); post(client, riya, up["url"])
+    assert client.patch("/me/profile", json={"social_private": True}, headers=riya).status_code == 200 and not opens(client, up["url"])
+def test_a_forwarded_viewer_link_opens_only_while_the_rule_says_yes(client, riya, place):
+    up = place.upload(client, riya); post(client, riya, up["url"], "circle")
+    from app.media_scope import viewer_links
+    with SessionLocal() as db: x = viewer_links(db, up["url"], "u1")      # somebody not in the circle
+    assert "vsig=" in x and not opens(client, x)
+def test_the_widest_use_counts_and_removing_it_narrows(client, riya, place):
+    up = place.upload(client, riya); a = post(client, riya, up["url"]); post(client, riya, up["url"], "circle"); assert scope(up["id"]) == "everyone"
+    client.delete(f"/posts/{a['id']}", headers=riya); assert scope(up["id"]) == "audience"
+def test_null_scope_is_not_everyone(client, riya, place):
+    up = place.upload(client, riya)
+    with SessionLocal() as db: f = db.get(M.MediaFile, up["id"]); f.public, f.scope = True, None; db.commit()
+    assert not opens(client, up["url"])      # used nowhere: computed as audience
