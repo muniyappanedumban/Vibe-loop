@@ -6,7 +6,7 @@ import { View, Text, Share } from 'react-native';
 import { CScreen, CHeader, CCard, CBtn, CRow, CInput, CToggle, CAvatar, useCToast, ct } from '../ui';
 import { call, online } from '../../lib/api';
 import { chat } from '../useChat';
-import { CollapsibleSection } from '../../components/Collapsible';
+import { CollapsibleSection, SectionsToolbar } from '../../components/Collapsible';
 import { GroupQrPanel } from './QrJoin';
 import { outsiderRows } from '../../lib/roomOutsiders';
 
@@ -30,6 +30,7 @@ export function GroupInfo({ navigation, route }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={g.title} sub={`${g.members.length + 1} members · you're ${g.myRole}`} />
+      <SectionsToolbar hush screen="GroupInfo" />
       <CollapsibleSection hush screen="GroupInfo" id="about" index={1} title="About the group">
       {admin ? <CCard style={{ marginBottom: 10 }}>
         <CInput label="Group name" value={title} onChangeText={setTitle} maxLength={80} />

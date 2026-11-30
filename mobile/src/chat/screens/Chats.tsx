@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { CollapsibleSection } from '../../components/Collapsible';
+import { CollapsibleSection, SectionsToolbar } from '../../components/Collapsible';
 import { HushSponsoredRow } from '../../components/Sponsored';
 import { FadeInUp } from '../../lib/motion';
 import { lexText } from '../../lib/lexicon';
@@ -410,6 +410,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
   const nav = useNavigation<any>(); const addons = useConfig(x => (x.cfg as any).addons?.hush);
   return (
     <CCard style={{ marginBottom: 12 }}>
+      <SectionsToolbar hush screen="ChatInfo" />
       <CollapsibleSection hush screen="ChatInfo" id="shared" index={0} title="Shared in this chat">
       <CRow icon="folder" title="Media, files & links" sub="Everything shared in this chat" onPress={() => { onDone(); nav.navigate('ChatMedia', { id: c.id, title: c.title }); }} />
       {addons?.pacts !== false ? <CRow icon="check" title="Pacts" sub="Shared checklists for this chat" onPress={() => nav.navigate('Pacts', { convId: c.id })} /> : null}
