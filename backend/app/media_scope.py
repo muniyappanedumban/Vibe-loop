@@ -96,6 +96,7 @@ def recompute(db: Session, mids) -> None:
         f = db.get(M.MediaFile, mid)
         if f is None or not f.public: continue
         auds = set(db.scalars(select(M.MediaUse.audience).where(M.MediaUse.media_id == mid)))
+        auds |= {o.audience for o in db.new if isinstance(o, M.MediaUse) and o.media_id == mid}      # rows added in this flush (before_flush) aren't in the database yet
         f.scope = EVERYONE if EVERYONE in auds or _used_elsewhere(db, mid) else AUDIENCE
 
 

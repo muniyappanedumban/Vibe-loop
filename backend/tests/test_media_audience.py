@@ -5,7 +5,8 @@ from app.db import SessionLocal
 from tests.conftest import login
 from tests.test_media_unpublished import place, get, opens, row  # noqa: F401
 
-STRANGER = "u1@demo.vibeloop.app"
+from tests.test_live import person
+STRANGER_ID = "usr_maud_stranger"      # NOT u1: the seed makes u1 one of riya's close friends (Inner Circle), so u1 rightly sees circle posts
 def post(client, h, url, audience="public"):
     r = client.post("/posts", json={"kind": "photo", "text": "x", "mediaUrl": url, "audience": audience}, headers=h); assert r.status_code == 200, r.text; return r.json()
 def scope(mid):
@@ -16,7 +17,7 @@ def test_a_public_post_of_a_public_account_is_for_everybody(client, riya, place)
 @pytest.mark.parametrize("audience", ["circle", "quiet"])
 def test_a_narrow_post_opens_only_by_the_viewers_link(client, riya, place, audience):
     up = place.upload(client, riya); p = post(client, riya, up["url"], audience); assert scope(up["id"]) == "audience"
-    for h in (None, login(client, STRANGER)): assert get(client, up["url"], h).status_code == 404
+    for h in (None, person(STRANGER_ID)): assert get(client, up["url"], h).status_code == 404
     assert get(client, up["url"], riya).status_code in (200, 307)
     mine = p["view"].get(up["url"]); assert mine and opens(client, mine)      # the author's own answer
 def test_deleting_the_post_narrows_at_once(client, riya, place):
@@ -28,7 +29,8 @@ def test_an_account_going_private_narrows_at_once(client, riya, place):
 def test_a_forwarded_viewer_link_opens_only_while_the_rule_says_yes(client, riya, place):
     up = place.upload(client, riya); post(client, riya, up["url"], "circle")
     from app.media_scope import viewer_links
-    with SessionLocal() as db: x = viewer_links(db, up["url"], "u1")      # somebody not in the circle
+    person(STRANGER_ID)
+    with SessionLocal() as db: x = viewer_links(db, up["url"], STRANGER_ID)      # somebody not in the circle
     assert "vsig=" in x and not opens(client, x)
 def test_the_widest_use_counts_and_removing_it_narrows(client, riya, place):
     up = place.upload(client, riya); a = post(client, riya, up["url"]); post(client, riya, up["url"], "circle"); assert scope(up["id"]) == "everyone"
