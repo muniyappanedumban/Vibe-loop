@@ -512,7 +512,7 @@ def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends
     if b.type == "post":
         p = db.get(M.Post, b.id)
         if not p or p.hidden: raise HTTPException(404, "Post not found")
-        kind, ref = "post", {"type": "post", "id": p.id, "title": p.text[:80], "hue": p.hue}
+        kind, ref = "post", {"type": "post", "id": p.id, "title": __import__("app.serial", fromlist=["post_label"]).post_label(p), "hue": p.hue}
     else:
         l = db.get(M.Loop, b.id)
         if not l or l.owner_id != u.id: raise HTTPException(404, "Loop not found")  # Draft Bridge: own loops only

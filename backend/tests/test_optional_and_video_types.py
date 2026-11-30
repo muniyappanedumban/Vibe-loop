@@ -34,7 +34,10 @@ def test_a_collaborator_stays_optional(client, riya):
     assert drop(client, riya, mediaUrl=photo(client, riya)).json().get("collab") in (None, "")
 
 @pytest.mark.parametrize("vt,mx", [("shorts", 60), ("story", 60), ("vlog", 600), ("promotion", 60), ("job", 120), ("other", 60)])
-def test_each_type_has_its_own_length(client, riya, vt, mx):
+def test_each_type_has_its_own_length(client, riya, admin, vt, mx):
+    if vt in ("promotion", "job"):      # off until the owner decides (safe default)
+        assert drop(client, riya, kind="motion", mediaUrl=video(client, riya, 5), videoType=vt).status_code == 403
+        assert put(client, admin, "base", {"defaults": {"glow": {"videoTypes": ["shorts", "story", "vlog", "promotion", "job", "other"]}}}).status_code == 200
     ok = video(client, riya, mx); assert drop(client, riya, kind="motion", mediaUrl=ok, videoType=vt).status_code == 200
     long = video(client, riya, mx + 5); r = drop(client, riya, kind="motion", mediaUrl=long, videoType=vt); assert r.status_code == 400
     p = drop(client, riya, kind="motion", mediaUrl=video(client, riya, 5), videoType=vt).json(); assert p["canvas"]["videoType"] == vt
@@ -54,3 +57,9 @@ def test_a_type_needs_a_video(client, riya):
 def test_the_settings_are_in_the_schema(client, admin):
     paths = {s["path"] for s in client.get("/admin/user-app/schema", headers=admin).json()["settings"]}
     assert {"defaults.glow.videoTypes", *(f"limits.{t}VideoMaxSec" for t in ("shorts", "story", "vlog", "promotion", "job", "other"))} <= paths
+
+def test_an_empty_caption_has_a_label_where_one_is_shown(client, riya):
+    from app.serial import post_label
+    from types import SimpleNamespace as N
+    assert post_label(N(text="", media_kind="video", kind="motion")) == "A video Drop" and post_label(N(text="  ", media_kind="image", kind="photo")) == "A photo Drop"
+    assert post_label(N(text=None, media_kind=None, kind="audio")) == "A sound Drop" and post_label(N(text="hi there", media_kind=None, kind="thought")) == "hi there"

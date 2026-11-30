@@ -31,7 +31,7 @@ def my_requests(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     for r in rows[:100]:
         p = db.get(M.Post, r.key); a = db.get(M.User, r.value.get("by"))
         if p and not p.hidden and a and not a.suspended:
-            out.append({"postId": p.id, "text": p.text[:200], "at": r.value.get("at"), "from": {"id": a.id, "name": a.name, "handle": a.handle}})
+            out.append({"postId": p.id, "text": __import__("app.serial", fromlist=["post_label"]).post_label(p, 200), "at": r.value.get("at"), "from": {"id": a.id, "name": a.name, "handle": a.handle}})
     return out
 
 
