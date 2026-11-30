@@ -14,6 +14,9 @@ PENDING = {
     "GET /admin/prices": "item 40 price book (WorkPricing.tsx)", "GET /admin/prices/versions": "item 40 price book",
     "PUT /admin/prices/X": "item 40 price book", "DELETE /admin/prices/X/draft": "item 40 price book",
     "POST /admin/prices/publish": "item 40 price book", "POST /admin/prices/rollback": "item 40 price book",
+    **{k: "Vibe Reach ads portal (web/src), server half on the ads lane; NO_ADS in the first release" for k in (
+        "GET /business/audiences", "POST /business/audiences", "DELETE /business/audiences/X", "GET /business/campaigns/templates",
+        "GET /business/campaigns/X/versions", "GET /business/creatives", "POST /business/creatives/X/copy")},
 }
 
 
