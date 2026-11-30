@@ -1,11 +1,13 @@
-"""Every literal API call in the phone app (call('METHOD', '/path')) and the admin panel (api('/path', { method })) has a server route
+"""Every literal API call in the phone app (call('METHOD', '/path')), the admin panel and the web app (api('/path', { method })) has a server route
 (vibeloop1's sweep, 30 Nov). A path piece that is a template (${...}) matches any one path segment. Calls whose whole action is a
 template (`/messages/${id}/${action}`) can't be read statically and are skipped. PENDING lists calls whose server half lives on
-another lane's unmerged branch: each must say whose, and the list may only shrink (a stale entry fails too)."""
+another lane's unmerged branch: each must say whose, and the list may only shrink (a stale entry fails too).
+Not scanned: landing/ (the public site; its contact form posts to its own server) and calls built from a variable path."""
 import json, pathlib, re
 from app.main import app
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+SKIP_MAX = 37      # calls whose last piece is chosen at run time: the blind spot may not grow quietly (vibeloop5); 37 on bc6cc51e
 PENDING = {
     "GET /posts/X/web-views": "site341 web/app view split (mobile Insights.tsx, failure is silent)",
     "POST /me/deactivate": "dendo-01 take-a-break (mobile shows it only when capabilities.deactivate is true)",
@@ -37,18 +39,20 @@ def calls():
     pat_a = re.compile(r"""\bapi(?:<(?:[^<>]|<[^<>]*>)*>)?\(\s*([`'"])(/[^`'"]*)\1\s*(?:,\s*\{\s*method:\s*['"]([A-Z]+)['"])?""")
     for f in (ROOT / "mobile" / "src").rglob("*.ts*"):
         for m in pat_m.finditer(f.read_text()): yield m.group(1), m.group(3), f
-    for f in (ROOT / "admin" / "src").rglob("*.ts*"):
-        for m in pat_a.finditer(f.read_text()): yield (m.group(3) or "GET"), m.group(2), f
+    for app_dir in ("admin", "web"):      # the admin panel and the web app share the api('/path', { method }) helper
+        for f in (ROOT / app_dir / "src").rglob("*.ts*"):
+            for m in pat_a.finditer(f.read_text()): yield (m.group(3) or "GET"), m.group(2), f
 
 
 def test_every_app_and_admin_call_has_a_route():
-    srv, bad, seen = server(), {}, 0
+    srv, bad, seen, skipped = server(), {}, 0, 0
     for meth, raw, f in calls():
         p = norm(raw)
-        if p is None or p.endswith("/X/X"): continue      # action chosen at run time
+        if p is None or p.endswith("/X/X"): skipped += 1; continue      # action chosen at run time
         seen += 1
         if not any(m == meth and r.match(p) for m, r in srv): bad.setdefault(f"{meth} {p}", str(f.relative_to(ROOT)))
     assert seen > 500, seen      # the scan still finds the calls
+    assert skipped <= SKIP_MAX, f"{skipped} calls can't be read statically (limit {SKIP_MAX}): name the new one's routes, or raise the limit on purpose"
     unknown = {k: v for k, v in bad.items() if k not in PENDING}
     assert not unknown, "calls with no server route:\n" + json.dumps(unknown, indent=1)
     stale = sorted(set(PENDING) - set(bad))
