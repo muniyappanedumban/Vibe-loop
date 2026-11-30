@@ -73,9 +73,9 @@ def request_delete(b: DeleteIn, req: Request, u: M.User = Depends(current_user_a
     if st(u).get("deleteAt"): db.rollback(); return deletion_json(u)   # asked twice at once: the first date stays
     s = st(u); s.update(deleteRequestedAt=now, deleteAt=now + grace * DAY); u.settings = s
     db.add(M.PrivacyRequest(user_id=u.id, kind="deletion", status="scheduled"))
-    if grace: sec_event(db, u, "deletion_scheduled", f"in {grace} days", req)
-    audit(db, u.handle, "privacy.self_delete", f"grace={grace}d")
     from .erasure_hold import held
+    if grace or held(): sec_event(db, u, "deletion_scheduled", f"in {grace} days" if grace else "waits: erasing is on hold", req)
+    audit(db, u.handle, "privacy.self_delete", f"grace={grace}d")
     if grace == 0 and not held():   # held: scheduled for now, and erased when the hold ends
         from .session_end import drop_tokens; drop_tokens(db, u.id, tell=True, words="deleted")
         purge_user(db, u, "self"); db.commit(); return {"deleted": True}

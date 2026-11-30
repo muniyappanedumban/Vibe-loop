@@ -23,9 +23,14 @@ with 0 days, staff). The live version also erases suspended accounts and lets on
   Accounts whose date passes wait, so watch the number and any legal time limit. Set `ERASURE_HOLD=0` only with 39 live and the owner's word.
 - It is OFF where the variable isn't set; only this compose file turns it on. It holds the erasure of **accounts** only: files already queued for deletion in S3 (by
   earlier erasures or ordinary deletes) are still removed.
-- Admin "purge due" says `erased: 0` while it holds, without the reason, and a deletion with 0 days doesn't tell the person about the hold.
+- Admin "purge due" says `erased: 0` while it holds, without the reason,. With 0 days, the person's activity list says that it waits.
 - **Before setting it to 0, count the accounts that are due:** all that still qualify can be erased in the next pass.
-- When 39 is stacked, `request_delete` must keep both questions: `if grace == 0 and not held() and not LV.may_erase(db, u)`.
+- When 39 is stacked, `request_delete` must keep both questions: `if grace == 0 and not held() and not LV.may_erase(db, u)`, after 39's `db.flush()` and
+  `fresh_settings(whole=grace == 0)`. In `purge_due`: 39's `repair()` (with its try) FIRST, then the hold's return, then the due accounts. Otherwise the hourly end of
+  live location shares and stored positions of people who are leaving doesn't run while the hold is on. In `privacy_act` the hold comes before `LV.reasons`;
+  in `purge_user` before `LV.forget`. Read `purge_due` by hand, also where git shows no conflict. **Owed case:** held, a leaver without a list
+  row, with an open share and a position: 0 erased, the row there, the share ended, the position gone.
+- While it holds, failed steps of earlier erasures wait too (Safe Arrival watchers among them): watch Admin → purge-left.
 
 ## 3. Before the deploy
 1. The owner names the commit. It must contain this branch, have green full tests, and the open points of PREDEPLOY_LIST must be decided.
@@ -86,7 +91,8 @@ restored database, cut off from providers and without live credentials (owner's 
    number, step-up, registration or another device would open the account (worst: a mistyped new number). The longest life is
    5 minutes in 88abe86, 302eed5f and 65a3ef49 (`OTP_TTL_MS`; device codes 1 and 2). Read it again in the released commit. Then count, read only,
    the rows of `otp_requests` with a `code_hash`, no `used_at` and `expires_at` later than now: it must be **0**. Don't change rows.
-3. Count the accounts with a deletion date, read only, and write the number down.
+3. Count the accounts with a deletion date, read only, and write the number down. **If it isn't 0, stop: the owner decides.** After a release with 39, the old
+   version shows those people again and opens their shops and campaigns.
 4. `rollback.sh` must be in `~/rollback-88abe86/production/rollback` (step 3.5). From there on it is the **only** way to use compose: it checks the held file
    and always uses the same project and three files. The host's compose must know `!reset` (2.40.3 on 30 Nov; not tried there, `check.py` shows it). Print only these fields (the whole output has secrets):
    ```
@@ -122,7 +128,8 @@ and the old version doesn't queue that; deletes queued before (`s3_delete`) wait
 
 What the old version doesn't do (read in the code, not run):
 - Its own start command runs `alembic upgrade head`, doesn't know the newer revisions and stops. Don't run `alembic downgrade`: it would
-  delete new data. To 302eed5f there are 14 new migrations; a later commit brings more and needs its own list.
+  delete new data. To 302eed5f there are 14 new migrations, and a
+  release with 39 (f696d989) adds `e9f1b3d5a7c8` (two nullable columns on `sparks`): 15. A later commit brings more and needs its own list.
 - **Every search with `save=1` fails with a 500**, the whole answer and not only the saving (`c1f3a5b7d9e2` changed the key). Other searches
   work. The same words saved in both modules can be listed twice.
 - A deletion with 0 days gets a 503 and isn't scheduled. Staff deletion gets a 503 too.
@@ -133,6 +140,10 @@ What the old version doesn't do (read in the code, not run):
 
 **C. The data itself is damaged:** restore the snapshot into a NEW RDS instance (cost and owner's OK), check it, then point `DB_HOST` at it. What
 was written after the snapshot is lost. The damaged database is kept.
+
+**Also for the way forward after a release with 39:** the old version doesn't keep the `leaving` list (39's repair corrects it at the start), but a `purge_wait`
+row can stay after a cancel, and a later money notice can then come up to 30 days late. A second deletion request in the old version moves the date and
+adds another request. Check all three.
 
 ## 7. Not tested
 The rehearsal of B uses the host's compose version and the real override's content, without live credentials. It must show: `!reset` works; a wrong or
