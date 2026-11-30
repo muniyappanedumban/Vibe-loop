@@ -70,7 +70,8 @@ def enforce_staff(db: Session, u: M.User, request: Request):
     if not _ip_ok(client_ip(request), _setting(db, "security.adminIpAllow") or ""):
         raise HTTPException(403, "The admin console isn't available from this network")
     sc = scope(db, u.id)
-    mod = _module_of(request.url.path, request.query_params.get("module"))
+    from .route_path import route_path
+    mod = _module_of(route_path(request.scope), request.query_params.get("module"))
     if sc["modules"] and mod and mod not in sc["modules"]: raise HTTPException(403, f"Your admin access doesn't cover {mod.capitalize()}")
     z = request.query_params.get("zone") or request.query_params.get("state")
     if sc["zones"] and z and z not in sc["zones"]: raise HTTPException(403, f"Your admin access doesn't cover {z}")

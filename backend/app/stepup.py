@@ -25,6 +25,7 @@ from .db import get_db
 from . import models as M
 from .security import current_user, current_user_any, audit, decode_access, proved_within, verify_password
 from .ratelimit import enforce, client_ip
+from .route_path import route_path
 
 router = APIRouter()
 STEP_SCOPES = ("payment", "export", "owner_transfer", "admin_change", "payout_details")
@@ -195,7 +196,7 @@ def admin_delete_guard(request: HTTPConnection, authorization: str = Header(defa
     Same rules and 401 shape as require_step_up, so the admin's step-up sheet (#283) handles it with no page changes.
     No-op for other requests, and while security.stepUp is off."""
     # HTTPConnection, not Request: as an app-wide dependency this also runs for WebSocket routes, which have no method
-    if request.scope.get("type") != "http" or request.scope.get("method") != "DELETE" or not request.url.path.startswith("/admin/") or not _on(db): return
+    if request.scope.get("type") != "http" or request.scope.get("method") != "DELETE" or not route_path(request.scope).startswith("/admin/") or not _on(db): return
     from .security import decode_access
     try: claims = decode_access(authorization.split(" ", 1)[1])
     except Exception: return  # unauthenticated: the route's own auth answers 401/403
