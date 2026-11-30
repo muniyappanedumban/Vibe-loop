@@ -75,7 +75,14 @@ def push_tokens(db: Session, uid: str, toks: list, data: dict) -> list:
     c = db.get(M.Conv, cid)
     from .routes_chat import my_state
     if not c or not my_state(c, uid).get("locked"): return toks
-    return [t for t in toks if not (getattr(t, "session_id", None) and is_decoy_session(db, t.session_id))]
+    any_decoy = None
+    def hide(t):
+        nonlocal any_decoy
+        sid = getattr(t, "session_id", None)
+        if sid: return is_decoy_session(db, sid)
+        if any_decoy is None: any_decoy = bool(decoy_sids(db, uid))
+        return any_decoy           # a token from before sessions were recorded: hidden too while the person has a decoy session (vibeloop5 LOW a)
+    return [t for t in toks if not hide(t)]
 
 
 def visible_notices(db: Session, uid: str, rows: list) -> list:

@@ -97,7 +97,7 @@ def test_hidden_chat_push_and_notices_skip_the_decoy_phone(client, admin):
         db.merge(M.KV(ns="duressS", key="ses_decoy", value={"at": 1})); db.commit()
         toks = [NS(session_id="ses_decoy"), NS(session_id="ses_real"), NS(session_id=None)]
         kept = D.push_tokens(db, "usr_riya", toks, {"route": "ChatRoom", "params": {"id": "cv_u1"}})
-        assert [t.session_id for t in kept] == ["ses_real", None]
+        assert [t.session_id for t in kept] == ["ses_real", None]     # ses_decoy isn't a live AuthSession here, so no live decoy: the old token keeps getting it
         assert len(D.push_tokens(db, "usr_riya", toks, {"route": "Post", "params": {"id": "p1"}})) == 3     # not about a chat
     assert D.conv_of({"type": "notice.new", "notice": {"route": "ChatRoom", "params": {"id": "c9"}}}) == "c9"
     assert D.conv_of({"type": "receipt", "convId": "c8"}) == "c8" and D.conv_of({"message": {"convId": "c7"}}) == "c7" and D.conv_of({"type": "presence"}) is None
@@ -120,3 +120,15 @@ def test_a_session_that_ends_takes_its_mark(client, admin):
             db.merge(M.KV(ns="duressS", key=s.id, value={"at": 1})); db.commit()
             end(db, "usr_riya", sids=[s.id], tell=False); db.commit()
             assert db.get(M.KV, ("duressS", s.id)) is None
+
+
+def test_an_old_token_without_a_session_is_hidden_while_a_decoy_is_live(client, admin):
+    from app import duress as D
+    from types import SimpleNamespace as NS
+    set_features(client, admin, duressPin=True); lock()
+    h, r = signin(client)
+    with SessionLocal() as db:
+        sid = db.query(M.AuthSession).filter_by(user_id="usr_riya", revoked_at=None).order_by(M.AuthSession.created_at.desc()).first().id
+        db.merge(M.KV(ns="duressS", key=sid, value={"at": 1})); db.commit()
+        kept = D.push_tokens(db, "usr_riya", [NS(session_id=None), NS(session_id="ses_other")], {"route": "ChatRoom", "params": {"id": "cv_u1"}})
+        assert [t.session_id for t in kept] == ["ses_other"]
