@@ -114,3 +114,18 @@ def test_no_route_answers_without_a_sign_in_unless_it_is_named():
     assert len(list(routes(app.routes))) > 1000      # the walk still reaches the included routers
     assert not (now - PUBLIC), f"new routes that need no sign-in: {sorted(now - PUBLIC)}"
     assert not (PUBLIC - now), f"named here but signed-in now (or gone): remove {sorted(PUBLIC - now)}"
+
+
+DOCS = {"/docs", "/docs/oauth2-redirect", "/openapi.json", "/redoc"}      # FastAPI's own pages (closed in production by docs_url=None where set)
+def test_no_plain_route_or_mount_hides_from_the_walk():
+    """vibeloop3 W1: a plain Starlette Route or Mount (static files, add_route) has no dependencies and is always public; only the docs pages may be one."""
+    plain = {getattr(r, "path", None) for r in app.routes if type(r).__name__ in ("Route", "Mount")}
+    assert plain <= DOCS, f"plain routes or mounts besides the docs: {sorted(plain - DOCS)}"
+def test_no_include_router_carries_a_prefix_or_dependencies():
+    """vibeloop3 W2: the walk reads each included router's own paths and dependencies; include-time ones would be missed. None are used: keep it so."""
+    import ast, pathlib
+    bad = []
+    for p in pathlib.Path(__file__).resolve().parents[1].joinpath("app").rglob("*.py"):
+        for n in ast.walk(ast.parse(p.read_text())):
+            if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "include_router" and any(k.arg in ("prefix", "dependencies") for k in n.keywords): bad.append(f"{p.name}:{n.lineno}")
+    assert not bad, bad
