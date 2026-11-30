@@ -195,6 +195,8 @@ export function HushNotifications() {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title="Notifications" sub="Pings, on your terms" />
+      <SectionsToolbar hush screen="HushNotifications" />
+      <CollapsibleSection hush screen="HushNotifications" id="pings" index={0} title="Pings" summary={`${(Object.keys(n) as (keyof typeof n)[]).filter(k => n[k]).length} on`}>
       <CCard>
         {N('messages', 'chats', 'Messages', '1:1 chats')}
         {N('groups', 'friends', 'Groups & Hoods', 'Group chats and Town channels')}
@@ -202,8 +204,11 @@ export function HushNotifications() {
         {N('moods', 'vibes', 'Moods', 'When your Squad drops a Mood')}
         {N('previews', 'eye', 'Message previews', 'Show text in the banner')}
       </CCard>
-      {fPush ? <><Sec t="PUSH ON THIS ACCOUNT · GLOW + HUSH" /><PushPrefsCard /></> : null}
-      <Sec t="QUIET HOURS" />
+      </CollapsibleSection>
+      <CollapsibleSection hush screen="HushNotifications" id="push" index={1} title="Push on this account · Glow + Hush">
+      {fPush ? <PushPrefsCard /> : null}
+      </CollapsibleSection>
+      <CollapsibleSection hush screen="HushNotifications" id="quiet-hours" index={2} title="Quiet hours" summary={q.on ? `${q.from}:00–${q.to}:00` : 'Off'}>
       <CCard>
         <CRow icon="moon" title="Quiet hours" sub="No push pings in this window (calls too)" right={<CToggle value={q.on} onChange={v => patch({ quietHours: { on: v, tzOffsetMin: tz } }, v ? 'Quiet hours on' : 'Quiet hours off')} label="Quiet hours" />} />
         {q.on ? <>
@@ -213,6 +218,7 @@ export function HushNotifications() {
           <Chips opts={HOURS.filter(h => h >= 5 && h <= 11).map(h => [h, `${h}:00`] as [number, string])} value={q.to} onPick={v => patch({ quietHours: { to: v, tzOffsetMin: tz } })} />
         </> : null}
       </CCard>
+      </CollapsibleSection>
       {fPush ? <CBtn kind="ghost" icon="bell" title="Register this device & send a test ping" style={{ marginTop: 16 }} onPress={test} /> : null}
     </CScreen>{toast}</View>
   );
@@ -285,12 +291,17 @@ export function HushCalls({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title="Calls" sub="Who gets to ring you" />
+      <CollapsibleSection hush screen="HushCalls" id="who-can-call" index={0} title="Who can call me">
       <CCard>
-        <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>Who can call me</Text>
         <Chips opts={WHO} value={st.settings.whoCanCall} onPick={v => patch({ whoCanCall: v })} />
+      </CCard>
+      </CollapsibleSection>
+      <CollapsibleSection hush screen="HushCalls" id="data-history" index={1} title="Data & history">
+      <CCard>
         <CRow icon="spark" title="Data saver" sub="Lower call quality to use less data" right={<CToggle value={st.settings.callDataSaver} onChange={v => patch({ callDataSaver: v })} label="Call data saver" />} />
         <CRow icon="clock" title="Ring Log" sub="Call history" onPress={() => navigation.navigate('CallLog')} />
       </CCard>
+      </CollapsibleSection>
     </CScreen>{toast}</View>
   );
 }

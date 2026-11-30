@@ -20,12 +20,14 @@ export const visibleGroups = <G extends { items: { on?: boolean }[] }>(groups: G
 
 // ---- Admin control (owner 30 Nov): app-config `sections` = { [screen]: { [sectionId]: { shown?: boolean; open?: boolean } } }.
 export type SectionCfg = Record<string, Record<string, { shown?: boolean; open?: boolean }>>;
-/** Sections holding Report, Block, Child safety or Delete account: the admin can never hide them. */
+/** Sections holding Report, Block, Child safety, Delete account, or a person's own privacy, devices or sign-out controls: the admin
+ *  can never hide them. Hiding only removes the app's entry point (routes still work), so this is not a security boundary. */
 export const SAFETY_SECTIONS: Record<string, string[]> = {
   Settings: ['account-security', 'privacy-data'], Trust: ['accounts', 'report-hub'], PrivacyDashboard: ['your-controls'],
-  HushSettings: ['account', 'vibe-check'], SettingsHub: ['settings', 'help-safety'],
+  HushSettings: ['account', 'vibe-check', 'more'], ChatMe: ['privacy', 'accounts'], EditProfile: ['lastseen'], ChatInfo: ['controls'], HushCalls: ['who-can-call'],
+  SettingsHub: ['settings', 'help-safety'],
 };
-const SAFETY_WORDS = /report|block|child|safety|delete/;
+const SAFETY_WORDS = /report|block|child|safety|delete|privacy|device|security|sign|account|who-can|guard/i;
 export const isSafety = (screen: string, id: string) => (SAFETY_SECTIONS[screen] ?? []).includes(id) || SAFETY_WORDS.test(id);
 export const sectionShownByAdmin = (cfg: SectionCfg | undefined, screen: string, id: string) => isSafety(screen, id) || cfg?.[screen]?.[id]?.shown !== false;
 /** The user's own remembered choice wins; otherwise the admin default; otherwise first-open. */

@@ -41,6 +41,7 @@ import { PRD, PRD_GROUPS } from './prd';
 import { NAV_GROUPS, HELP, groupOf, loadFavs, saveFavs } from './nav';
 import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, downloadCsv, requestCode, loginWithCode } from './api';
 import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
+import { SectionsPage } from './pages/Sections';
 import { BiPage } from './pages/BiPage';
 import { SoundsPage } from './pages/Sounds';
 import { OnboardingArtPage } from './pages/OnboardingArt';
@@ -93,6 +94,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['catalog10k', 'Feature Catalogue (10k)'],
   ['userapp', 'User App Settings'],
   ['switches', 'All Switches'],
+  ['sections', 'Screen Sections'],
   ['screens', 'Screen Switches'],
   ['limits', 'Feature Dials'],
   ['zones', 'Zones'],
@@ -189,6 +191,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   themes: 'config.read',
   presets: 'config.read',
   userapp: 'config.read',
+  sections: 'config.read',
   switches: 'config.read',
   screens: 'config.read',
   limits: 'config.read',
@@ -2827,6 +2830,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   speakup: SpeakUpPage,
   stash: StashPage,
   stickers: StickersPage,
+  sections: SectionsPage,
   switches: AllSwitchesPage,
   themes: ThemesPage,
   trends: RegionalTrends,
