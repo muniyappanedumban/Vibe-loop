@@ -97,7 +97,7 @@ export function Capsules() {
       <Btn title={busy ? 'Sealing…' : 'Seal capsule'} icon="lock" disabled={busy || !f.title.trim() || !f.text.trim()} onPress={make} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <CollapsibleSection screen="Capsules" id="your-capsules-d-mine-length" index={0} title={`Your capsules · ${d.mine.length}`}><Card>{d.mine.map(c => <Item key={c.id} c={c} />)}{!d.mine.length ? <Text style={T.small}>None yet.</Text> : null}</Card></CollapsibleSection>
+      <CollapsibleSection screen="Capsules" id="your-capsules" index={0} title={`Your capsules · ${d.mine.length}`}><Card>{d.mine.map(c => <Item key={c.id} c={c} />)}{!d.mine.length ? <Text style={T.small}>None yet.</Text> : null}</Card></CollapsibleSection>
       {d.opened.length ? <CollapsibleSection screen="Capsules" id="opened-by-your-squad" index={1} title="Opened by your Squad"><Card>{d.opened.map(c => <Item key={c.id} c={c} />)}</Card></CollapsibleSection> : null}
     </>}
   </Screen>{toast}</View>;

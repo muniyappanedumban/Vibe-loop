@@ -57,7 +57,7 @@ export function ContentHub({ navigation, route }: any) {
         <Card><Row icon="flag" tint={C.danger} title="Report something" sub="Harassment, violations, scams, collab disputes" onPress={() => navigation.navigate('SpeakUp')} />
           <Row icon="clock" title="My tickets" sub="Track what happened to your reports" onPress={() => navigation.navigate('SpeakUp', { tab: 'mine' })} /></Card>
       </CollapsibleSection>
-      {f.blog !== false || f.news !== false ? <CollapsibleSection screen="ContentHub" id="module-glow-the-loopdown-fresh-wire-hush-notes-fresh-wire" index={1} title={module === 'glow' ? 'The Loopdown & Fresh Wire' : 'Hush Notes & Fresh Wire'}>
+      {f.blog !== false || f.news !== false ? <CollapsibleSection screen="ContentHub" id="news" index={1} title={module === 'glow' ? 'The Loopdown & Fresh Wire' : 'Hush Notes & Fresh Wire'}>
         <Btn kind="ghost" icon="book" title="Read posts & news" onPress={() => navigation.navigate('Blog', { module })} />
       </CollapsibleSection> : null}
     </Screen>
@@ -197,12 +197,12 @@ export function CreatorProfile({ navigation, route }: any) {
           <Text style={{ fontSize: 11, fontWeight: '700', marginTop: 4 }} numberOfLines={1}>{h.title}</Text>
         </Pressable>)}
       </ScrollView> : null}
-      <CollapsibleSection screen="CreatorProfile" id="drops-srv-user-posts-posts-length" index={0} title={`Drops · ${srv?.user?.posts ?? posts.length}`}>
+      <CollapsibleSection screen="CreatorProfile" id="drops" index={0} title={`Drops · ${srv?.user?.posts ?? posts.length}`}>
         {srv?.locked ? <Text style={T.small}>This profile is private — follow to see their Drops.</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{posts.map(p => <Pressable key={p.id} style={{ width: '32%' }} onPress={() => navigation.navigate('PostDetail', { id: p.id })}><Media uri={p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} h={130} radius={12}>{p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <Icon name="play" size={18} color="#fff" /> : null}</Media></Pressable>)}</View>
       </CollapsibleSection>
       <ShopShelf creatorId={id} navigation={navigation} />
-      {f.vouches !== false ? <CollapsibleSection screen="CreatorProfile" id="vouches-v-count" index={1} title={`Vouches · ${v.count}`}>
+      {f.vouches !== false ? <CollapsibleSection screen="CreatorProfile" id="vouches" index={1} title={`Vouches · ${v.count}`}>
         {v.items.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={{ fontWeight: '700' }}>{'★'.repeat(x.rating)}{'☆'.repeat(5 - x.rating)} · {x.by?.handle ?? ''}</Text><Text style={{ marginTop: 4 }}>{x.text}</Text><Text style={[T.small, { marginTop: 4 }]}>{x.context === 'collab' ? 'Collab' : 'Creator'} · {ago(x.at)}</Text></Card>)}
         {online() ? <Card><Text style={T.tiny}>VOUCH FOR {c.name.split(' ')[0].toUpperCase()}</Text>
           <View style={{ flexDirection: 'row', gap: 4, marginVertical: 8 }}>{[1, 2, 3, 4, 5].map(n => <Pressable accessibilityRole="button" key={n} onPress={() => setRating(n)} accessibilityLabel={`${n} stars`}><Text style={{ fontSize: 26, color: n <= rating ? C.violet : C.line }}>★</Text></Pressable>)}</View>
@@ -349,7 +349,7 @@ function ShopShelf({ creatorId, navigation }: { creatorId: string; navigation: a
   useEffect(() => { if (online() && creatorId) call<any[]>('GET', `/store?creator=${encodeURIComponent(creatorId)}&limit=12`).then(r => setItems((r ?? []).filter(p => p.active !== false))).catch(() => setItems([])); }, [creatorId]);
   if (!items.length) return null;
   return (
-    <CollapsibleSection screen="HelpArticle" id="shop-items-length" index={1} title={`Shop · ${items.length}`}>
+    <CollapsibleSection screen="HelpArticle" id="shop" index={1} title={`Shop · ${items.length}`}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
         {items.map(p => <Pressable key={p.id} onPress={() => navigation.navigate('ProductView', { id: p.id, product: p })} accessibilityRole="button" accessibilityLabel={`${p.title}, ${p.price}`}
           style={{ width: 150 }}><Card style={{ padding: 10 }}>

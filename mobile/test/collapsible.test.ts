@@ -83,3 +83,19 @@ test('toolbar bookkeeping: real index kept, two copies of a screen counted (vibe
   assert.ok('members' in s.G, 'the other copy still shows it');
   s = seeReduce(s, 'G', 'members', 0, false); assert.ok(!('members' in s.G));
 });
+import { readdirSync, statSync } from 'node:fs';
+const walk = (d: string): string[] => readdirSync(d).flatMap(f => { const p = `${d}/${f}`; return statSync(p).isDirectory() ? walk(p) : /\.tsx$/.test(f) ? [p] : []; });
+test('every section has a fixed literal id (admin keys), unique per screen, never built from a label expression', () => {
+  const seen = new Set<string>();
+  for (const f of walk('src')) {
+    const src = readFileSync(f, 'utf8');
+    for (const m of src.matchAll(/<(CollapsibleSection|Grp)\b([^>]*)>/g)) {
+      let a = m[2]; if (/\bid=\{id\}/.test(a)) continue;  // a pass-through wrapper (System.tsx Grp): its call sites are checked
+      if (m[1] === 'Grp') a += ' screen="Settings"'; const id = /\bid="([a-z0-9-]+)"/.exec(a)?.[1]; const screen = /\bscreen="(\w+)"/.exec(a)?.[1];
+      assert.ok(id && screen, `${f}: literal screen and id needed: ${a.slice(0, 80)}`);
+      assert.doesNotMatch(id!, /(^|-)(d|length|srv|tab|hs|b)(-|$)/, `${f}: id looks generated from an expression: ${id}`);
+      const k = `${screen}|${id}`; assert.ok(!seen.has(k), `duplicate section id ${k}`); seen.add(k);
+    }
+  }
+  assert.ok(seen.size > 100);
+});

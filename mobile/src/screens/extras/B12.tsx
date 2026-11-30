@@ -82,11 +82,11 @@ export function FitCheckPost({ route, navigation }: any) {
       <Photo url={d.mediaUrl} h={320} label={d.caption || 'Outfit photo'} />
       <Card style={{ marginTop: S.md }}>{d.caption ? <Text style={T.h2}>{d.caption}</Text> : null}
         <Text style={T.tiny}>THE FIT</Text>{d.items.map((x, i) => <Row key={i} icon="star" title={x} />)}</Card>
-      <CollapsibleSection screen="FitCheckPost" id="scores-rating-d-ratings-s" index={0} title={`Scores · ${d.ratings} rating${d.ratings === 1 ? '' : 's'}`}><Card>
+      <CollapsibleSection screen="FitCheckPost" id="scores" index={0} title={`Scores · ${d.ratings} rating${d.ratings === 1 ? '' : 's'}`}><Card>
         {CATS.map(c => <View key={c.k} style={{ marginBottom: 8 }}><Text style={T.small}>{c.label} {d.averages[c.k] ?? '–'} / 5</Text><Bar pct={((d.averages[c.k] ?? 0) / 5) * 100} /></View>)}
       </Card></CollapsibleSection>
       {d.mine ? <Btn kind="danger" title="Delete fit" disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b12/fits/${id}`).then(() => navigation.goBack()), 'Deleted')} />
-        : <CollapsibleSection screen="FitCheckPost" id="d-myrating-change-your-rating-rate-this-fit" index={1} title={d.myRating ? 'Change your rating' : 'Rate this fit'}><Card>
+        : <CollapsibleSection screen="FitCheckPost" id="rate" index={1} title={d.myRating ? 'Change your rating' : 'Rate this fit'}><Card>
           {CATS.map(c => <View key={c.k}><Text style={T.small}>{c.label}</Text><Chips>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={`${n}`} active={cur(c.k) === n} onPress={() => setR({ ...r, [c.k]: n })} />)}</Chips></View>)}
           <Btn title={busy ? 'Saving…' : 'Save rating'} disabled={busy || !cur('style') || !cur('colour') || !cur('vibe')}
             onPress={() => run(() => call('PUT', `/addons/b12/fits/${id}/rating`, { style: cur('style'), colour: cur('colour'), vibe: cur('vibe') }), 'Rating saved')} />
@@ -282,7 +282,7 @@ export function DailyDoodlePrompt() {
             onPress={() => run(async () => { const u = await pickPhoto(); if (u) { await call('POST', '/addons/b12/doodles', { mediaUrl: u, caption: caption.trim() }); setCaption(''); } }, 'Doodle submitted')} />
         </>}
       </Card> : null}
-      <CollapsibleSection screen="DailyDoodlePrompt" id="gallery-d-gallery-length" index={0} title={`Gallery · ${d.gallery.length}`}>
+      <CollapsibleSection screen="DailyDoodlePrompt" id="gallery" index={0} title={`Gallery · ${d.gallery.length}`}>
         {d.gallery.map(x => <Card key={x.id} style={{ marginBottom: S.sm }}>
           <Photo url={x.mediaUrl} label={x.caption || `Doodle of ${d.word}`} />
           <Row icon="user" title={`${x.user?.name ?? 'Someone'}${x.mine ? ' (you)' : ''}`} sub={[x.caption, ago(x.at)].filter(Boolean).join(' · ')}
@@ -333,7 +333,7 @@ export function CreatorMilestone({ route }: any) {
         <Btn title={busy ? 'Sending…' : d.congratulated ? 'Update congrats' : 'Congratulate'} disabled={busy} onPress={() => run(() => call('POST', `/addons/b12/milestones/${id}/congrats`, { note: note.trim() }).then(() => setNote('')), 'Congrats sent')} />
         {d.congratulated ? <Btn small kind="ghost" title="Take it back" disabled={busy} style={{ marginTop: 8 }} onPress={() => run(() => call('DELETE', `/addons/b12/milestones/${id}/congrats`))} /> : null}
       </Card> : null}
-      <CollapsibleSection screen="CreatorMilestone" id="congrats-d-congrats" index={0} title={`Congrats · ${d.congrats}`}><Card>
+      <CollapsibleSection screen="CreatorMilestone" id="congrats" index={0} title={`Congrats · ${d.congrats}`}><Card>
         {(d.notes ?? []).map(c => <Row key={c.id} icon="heart" title={c.user?.name ?? 'Someone'} sub={[c.note, ago(c.at)].filter(Boolean).join(' · ')} />)}
         {!(d.notes ?? []).length ? <Empty text="No congrats yet." /> : null}
       </Card></CollapsibleSection>
