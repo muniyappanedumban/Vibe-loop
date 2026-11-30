@@ -1,3 +1,4 @@
+import { FixedFooter } from '../components/UI';
 import { captionMissing } from '../lib/captionRule';
 // Creation Studio — posts & quick stories with real photos, Vibe Lenses, location, tags, collab, sound tag and audience.
 import { tabAlias } from '../lib/tabs';
@@ -339,8 +340,7 @@ export function NewPost({ navigation, route }: any) {
           <Row icon="clock" title={schedAt ? `Goes live ${fmt(schedAt)}` : 'Schedule for later'} sub={schedAt ? 'Only you can see it until then' : `Pick a time up to ${schedMax} days ahead`} right={schedAt ? <Btn small kind="ghost" title="Now" onPress={() => setSchedAt(null)} /> : undefined} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{schedulePresets(schedMax).map(x => <Chip key={x.label} label={x.label} active={schedAt === x.at} onPress={() => setSchedAt(x.at)} />)}</View>
         </Card> : null}
-        <Btn title={busy ? (prog != null && prog < 1 ? `Uploading ${Math.round(prog * 100)}%…` : 'Publishing…') : mode === 'story' ? `Share Blink · ${hoursOk}h` : schedAt ? 'Schedule' : 'Publish'} icon="send" disabled={busy} onPress={publishChecked} style={{ marginTop: S.xl }} />
-      </Screen>
+      </Screen><FixedFooter><Btn title={busy ? (prog != null && prog < 1 ? `Uploading ${Math.round(prog * 100)}%…` : 'Publishing…') : mode === 'story' ? `Share Blink · ${hoursOk}h` : schedAt ? 'Schedule' : 'Publish'} icon="send" disabled={busy} onPress={publishChecked} style={{ flex: 1 }} /></FixedFooter>
       <Celebrate show={party} onDone={() => setParty(false)} />
       {toast}
     </View>

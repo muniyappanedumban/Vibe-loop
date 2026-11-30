@@ -99,3 +99,9 @@ test('every section has a fixed literal id (admin keys), unique per screen, neve
   }
   assert.ok(seen.size > 100);
 });
+test('main buttons stay fixed at the bottom: Create, Personas, Wander list, lead form, Ads Manager', () => {
+  for (const [f, label] of [['src/screens/Studio.tsx', 'Publishing'], ['src/screens/Chains.tsx', 'Save Personas'], ['src/screens/extras/B13.tsx', 'Publish list'], ['src/screens/LeadFormFill.tsx', "'Send'"], ['src/screens/Business.tsx', 'New campaign']] as const) {
+    const s = readFileSync(f, 'utf8'); const i = s.indexOf(label); const ff = s.lastIndexOf('<FixedFooter>', i);
+    assert.ok(i > 0 && ff > 0 && i - ff < 400 && s.slice(ff - 20, ff).includes('</Screen>'), f);
+  }
+});

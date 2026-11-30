@@ -1,3 +1,4 @@
+import { FixedFooter } from '../components/UI';
 // Signature screens: Blink Chain player, Watch-party, Personas editor.
 import React, { useEffect, useRef, useState } from 'react';
 import { withParams } from '../components/RouteGuard';
@@ -140,8 +141,7 @@ export function Personas({ navigation }: any) {
             <Field label="Bio" value={face(k).bio} onChangeText={v => set(k, { bio: v })} maxLength={300} multiline /></> : null}
         </Card>))}
       <Text style={[T.small, { marginBottom: S.md }]}>Add people to your work list from their profile (“Show my work face”).</Text>
-      <Btn title="Save Personas" icon="check" onPress={save} />
-    </Screen>{toast}</View>
+    </Screen><FixedFooter><Btn style={{ flex: 1 }} title="Save Personas" icon="check" onPress={save} /></FixedFooter>{toast}</View>
   );
 }
 

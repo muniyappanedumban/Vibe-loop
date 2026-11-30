@@ -1,3 +1,4 @@
+import { FixedFooter } from '../../components/UI';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 13 (Glow): Curious Corner · Wander Lists · Tongue Swap · Lend-a-Hand.
 // Every screen talks to /addons/b13/* — the server enforces each switch (addons.glow.*), every limit and every privacy rule.
@@ -217,8 +218,7 @@ export function WanderListEdit({ route, navigation }: any) {
         right={stops.some(x => x.gemId === g.id) ? <Tag label="ADDED" /> : <Pill label="Add" a11y={`Add ${g.name}`} onPress={() => setStops([...stops, { gemId: g.id, name: g.name, area: g.area, note: '' }])} />} />)}
       {gems?.enabled && !gems.gems.length ? <Empty text="No gems match." /> : null}
     </Card></CollapsibleSection>
-    <Btn title={busy ? 'Saving…' : id ? 'Save changes' : 'Publish list'} style={{ marginTop: S.lg }} disabled={busy || f.title.trim().length < 3 || f.city.trim().length < 2 || !stops.length} onPress={save} />
-  </Screen>{toast}</View>;
+  </Screen><FixedFooter><Btn style={{ flex: 1 }} title={busy ? 'Saving…' : id ? 'Save changes' : 'Publish list'} disabled={busy || f.title.trim().length < 3 || f.city.trim().length < 2 || !stops.length} onPress={save} /></FixedFooter>{toast}</View>;
 }
 
 // ---------------- Tongue Swap (Language Buddy Board) ----------------

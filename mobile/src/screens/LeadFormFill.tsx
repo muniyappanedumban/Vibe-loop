@@ -1,3 +1,4 @@
+import { FixedFooter } from '../components/UI';
 // Answer a lead form (HGV2-13 / vlq #347). Opened from a form link or QR: params { code }.
 // Shows who receives the answers, why and for how long BEFORE anything is sent. Consent is required; marketing and
 // "join their group" are separate boxes, both unticked by default. The server decides everything (adult check, caps,
@@ -37,7 +38,7 @@ export function LeadFormFill({ route, navigation }: any) {
     </Card></Screen>;
   }
   if (!f) return <Screen><Header title="Form" />{err ? <LoadError msg={err} onRetry={load} /> : <Text style={T.small}>Loading…</Text>}</Screen>;
-  return <Screen>
+  return <View style={{ flex: 1 }}><Screen>
     <Header title={f.name} sub={f.recipient ? `Answers go to ${f.recipient}` : undefined} />
     <Card><Text style={T.small}>{f.purpose}</Text><Text style={[T.small, { marginTop: 6, color: C.inkSoft }]}>Kept for {f.retentionDays} days, then deleted.</Text></Card>
     {f.fields.map(k => <Field key={k} label={LABEL[k] ?? k} value={v[k] ?? ''} onChangeText={x => set(k, x)} keyboardType={k === 'phone' || k === 'pin' ? 'number-pad' : k === 'email' ? 'email-address' : 'default'} />)}
@@ -53,6 +54,5 @@ export function LeadFormFill({ route, navigation }: any) {
       {f.join ? <Toggle value={join} onChange={setJoin} label={`Also add me to their ${f.join.kind === 'group' ? 'Hush group' : 'Town'} (optional)`} /> : null}
     </Card>
     {err && <Text style={[T.small, { color: C.danger, marginTop: 8 }]}>{err}</Text>}
-    <Btn title={busy ? 'Sending…' : 'Send'} disabled={!consent || busy} onPress={send} style={{ marginTop: 12 }} />
-  </Screen>;
+  </Screen><FixedFooter><Btn title={busy ? 'Sending…' : 'Send'} disabled={!consent || busy} onPress={send} style={{ flex: 1 }} /></FixedFooter></View>;
 }
