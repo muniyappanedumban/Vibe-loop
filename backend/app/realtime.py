@@ -90,7 +90,8 @@ class Hub:
                 if c.sid == sid: c.hide = h
 
     def deliver_local(self, uids, evt: dict):
-        cid = evt.get("convId") or (evt.get("message") or {}).get("convId")
+        from .duress import conv_of
+        cid = conv_of(evt)
         with self.lock: targets = [c for u in set(uids) for c in self.conns.get(u, ()) if not (cid and cid in c.hide)]
         self.events.append((time.time(), evt.get("type", "?")))
         for c in targets:

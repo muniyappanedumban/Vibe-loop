@@ -86,3 +86,37 @@ def test_realtime_frames_of_hidden_chats_stop(client, admin):
         client.post("/conv/cv_u1/messages", headers=u1, json={"text": "secret"})
         ws.send_json({"type": "ping"}); f = ws.receive_json()
         assert f["type"] == "pong"                                                       # the message frame never came first
+
+
+def test_hidden_chat_push_and_notices_skip_the_decoy_phone(client, admin):
+    """vibeloop5 #1 #2: pure parts, no Postgres JSON needed."""
+    from app import duress as D
+    from types import SimpleNamespace as NS
+    set_features(client, admin, duressPin=True); lock()
+    with SessionLocal() as db:
+        db.merge(M.KV(ns="duressS", key="ses_decoy", value={"at": 1})); db.commit()
+        toks = [NS(session_id="ses_decoy"), NS(session_id="ses_real"), NS(session_id=None)]
+        kept = D.push_tokens(db, "usr_riya", toks, {"route": "ChatRoom", "params": {"id": "cv_u1"}})
+        assert [t.session_id for t in kept] == ["ses_real", None]
+        assert len(D.push_tokens(db, "usr_riya", toks, {"route": "Post", "params": {"id": "p1"}})) == 3     # not about a chat
+    assert D.conv_of({"type": "notice.new", "notice": {"route": "ChatRoom", "params": {"id": "c9"}}}) == "c9"
+    assert D.conv_of({"type": "receipt", "convId": "c8"}) == "c8" and D.conv_of({"message": {"convId": "c7"}}) == "c7" and D.conv_of({"type": "presence"}) is None
+
+
+def test_duress_events_never_reach_the_admin_audit(client, admin):
+    set_features(client, admin, duressPin=True)
+    real, _ = signin(client); client.put("/me/duress-pin", headers=real, json={"pin": "2468"})
+    with SessionLocal() as db:
+        assert not db.query(M.Audit).filter(M.Audit.action.like("duress%")).count()
+        assert db.get(M.KV, ("duressL", "usr_riya")).value["events"][-1]["what"] == "set"
+
+
+def test_a_session_that_ends_takes_its_mark(client, admin):
+    from app.session_end import end
+    with SessionLocal() as db:
+        db.merge(M.KV(ns="duressS", key="ses_gone", value={"at": 1})); db.commit()
+        s = db.query(M.AuthSession).filter_by(user_id="usr_riya", revoked_at=None).first()
+        if s:
+            db.merge(M.KV(ns="duressS", key=s.id, value={"at": 1})); db.commit()
+            end(db, "usr_riya", sids=[s.id], tell=False); db.commit()
+            assert db.get(M.KV, ("duressS", s.id)) is None

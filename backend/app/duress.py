@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from .config_resolver import BASE
 from .db import get_db
 from . import models as M
-from .security import current_user, audit, proved_within
+from .security import current_user, proved_within
 
 router = APIRouter()
 BASE["features"].setdefault("duressPin", False)
@@ -34,12 +34,62 @@ def _hash(pin: str, salt: bytes) -> bytes: return hashlib.scrypt(pin.encode(), s
 def is_decoy_session(db: Session, sid: str | None) -> bool:
     if not sid: return False
     try: return db.get(M.KV, (NS_S, sid)) is not None
-    except Exception: return True   # fails closed
+    except Exception: return True   # fails closed (the transaction is aborted after a DB error: the request fails anyway; vibeloop5 #9)
+
+
+def forget_session(db: Session, sid: str):
+    """A session that ends takes its decoy mark with it (vibeloop5 #8)."""
+    if sid and (r := db.get(M.KV, (NS_S, sid))): db.delete(r)
+
+
+def relock(db: Session, uid: str):
+    """A chat was locked or unlocked: the open sockets of this person's decoy sessions get the new hidden set (vibeloop5 #5)."""
+    from .realtime import hub
+    for sid in decoy_sids(db, uid): hub.rehide(uid, sid)
 
 
 def decoy(db: Session) -> bool:
     """Is the calling request's session a decoy one?"""
     return is_decoy_session(db, sid_of(db))
+
+
+def conv_of(d: dict) -> str | None:
+    """The chat a frame, notice or push is about, whatever key it uses (vibeloop5 #6)."""
+    if not isinstance(d, dict): return None
+    if d.get("convId"): return str(d["convId"])
+    if isinstance(d.get("message"), dict) and d["message"].get("convId"): return str(d["message"]["convId"])
+    n = d.get("notice") if isinstance(d.get("notice"), dict) else d
+    if n.get("route") in ("ChatRoom", "ChatThread", "Chat") and isinstance(n.get("params"), dict): return str(n["params"].get("id") or n["params"].get("convId") or "") or None
+    return None
+
+
+def decoy_sids(db: Session, uid: str) -> set[str]:
+    ids = db.scalars(select(M.AuthSession.id).where(M.AuthSession.user_id == uid, M.AuthSession.revoked_at.is_(None))).all()
+    return {s for s in ids if is_decoy_session(db, s)}
+
+
+def push_tokens(db: Session, uid: str, toks: list, data: dict) -> list:
+    """A push about a hidden chat never reaches the phone of a decoy session (vibeloop5 #1). Other phones get it as before."""
+    cid = conv_of(data or {})
+    if not cid: return toks
+    c = db.get(M.Conv, cid)
+    from .routes_chat import my_state
+    if not c or not my_state(c, uid).get("locked"): return toks
+    return [t for t in toks if not (getattr(t, "session_id", None) and is_decoy_session(db, t.session_id))]
+
+
+def visible_notices(db: Session, uid: str, rows: list) -> list:
+    """Notices about hidden chats are left out for a decoy session; they're not deleted (vibeloop5 #2)."""
+    if not decoy(db): return rows
+    h = hidden_convs(db, uid)
+    return [n for n in rows if conv_of({"route": n.route, "params": n.params}) not in h]
+
+
+def log(db: Session, uid: str, what: str):
+    """Duress events never go to the admin audit list (vibeloop5 #3): a per-person KV log only the owner role may read."""
+    row = db.get(M.KV, ("duressL", uid)); v = list(((row.value or {}).get("events") if row else None) or [])[-49:] + [{"at": M.now_ms(), "what": what}]
+    if row: row.value = {"events": v}
+    else: db.add(M.KV(ns="duressL", key=uid, value={"events": v}))
 
 
 def hidden_convs(db: Session, uid: str, sid: str | None = None) -> set[str]:
@@ -71,7 +121,7 @@ def set_pin(b: PinIn, authorization: str = Header(default=""), u: M.User = Depen
     row = db.get(M.KV, (NS, u.id))
     if row: row.value = v
     else: db.add(M.KV(ns=NS, key=u.id, value=v))
-    audit(db, u.handle, "duress.set", "sign-out-others" if b.signOutOthers else ""); db.commit(); return {"ok": True}
+    log(db, u.id, "set" + (" +sign-out-others" if b.signOutOthers else "")); db.commit(); return {"ok": True}
 
 
 @router.delete("/me/duress-pin")
@@ -80,7 +130,7 @@ def clear_pin(authorization: str = Header(default=""), u: M.User = Depends(curre
     if decoy(db): return {"ok": True}
     if not proved_within(authorization, FRESH_S): raise HTTPException(403, "Sign in again to remove this PIN")
     if row := db.get(M.KV, (NS, u.id)): db.delete(row)
-    audit(db, u.handle, "duress.clear"); db.commit(); return {"ok": True}
+    log(db, u.id, "clear"); db.commit(); return {"ok": True}
 
 
 @router.post("/me/duress")
@@ -98,10 +148,13 @@ def enter(b: TryIn, req: Request, u: M.User = Depends(current_user), db: Session
         if not db.get(M.KV, (NS_S, sid)): db.add(M.KV(ns=NS_S, key=sid, value={"at": M.now_ms()}))
         if v.get("signOutOthers") and M.now_ms() - int(v.get("outAt") or 0) >= SIGN_OUT_EVERY_MS:
             now = M.now_ms()
-            for s in db.scalars(select(M.AuthSession).where(M.AuthSession.user_id == u.id, M.AuthSession.id != sid, M.AuthSession.revoked_at.is_(None))): s.revoked_at = now
+            from .session_end import end
+            end(db, u.id, keep=sid, tell=False)            # the one revoke path; never this session, never the password
             row.value = {**v, "outAt": now}
-        audit(db, u.handle, "duress.enter", "")   # no PIN, no session list in the log
+        log(db, u.id, "enter")   # no PIN, no session list; owner-only log (not the admin audit list)
         db.commit()
         from .realtime import hub
         hub.rehide(u.id, sid)
+    else:
+        db.get(M.KV, (NS_S, sid or "-")); db.flush()      # the same reads on a miss, so the answer takes about as long (vibeloop5 #7)
     return {"ok": True}

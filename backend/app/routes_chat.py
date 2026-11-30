@@ -142,7 +142,11 @@ def conv_e2ee(db: Session, c: M.Conv) -> bool:
 def open_dm(db: Session, me: M.User, t: M.User) -> M.Conv:
     """Reuse or create a 1:1 conv. Non-friends → Request Gate for the recipient."""
     for c in db.scalars(select(M.Conv).where(M.Conv.group == False, M.has_member(M.Conv.members, me.id), M.has_member(M.Conv.members, t.id))):  # noqa: E712
-        if sorted(c.members) == sorted([me.id, t.id]): return c
+        if sorted(c.members) == sorted([me.id, t.id]):
+            if my_state(c, me.id).get("locked"):
+                from .duress import decoy
+                if decoy(db): raise HTTPException(403, "You can't message this person")   # a decoy session never sees the locked chat
+            return c
     can_message(db, me, t)
     friends = are_friends(db, me.id, t.id)
     if prof(t)["who_can_message"] == "friends" and not friends: raise HTTPException(403, "This person only accepts messages from friends")
@@ -196,6 +200,8 @@ def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Se
     upd = {k: v for k, v in d.items() if k in ("folder", "theme") or v is not None}
     if upd: set_state(c, u.id, **upd)
     db.commit()
+    if "locked" in upd:
+        from .duress import relock; relock(db, u.id)     # open decoy sockets get the new hidden set
     from .realtime import publish
     publish(c.members if b.accept or "fadeSec" in b.model_dump(exclude_unset=True) else [u.id], {"type": "conv.updated", "convId": c.id})
     return conv_json(db, c, u)
