@@ -275,3 +275,9 @@ const st = StyleSheet.create({
   rowIcon: { width: 42, height: 42, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   toast: { position: 'absolute', left: 20, right: 20, bottom: 110, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 18, zIndex: 99 },
 });
+/** A screen's main action, fixed at the bottom above the safe-area inset (owner 30 Nov). Put it after </Screen>, inside
+ *  the screen's flex:1 View, so it never scrolls away; Screen keeps its bottom padding so nothing hides under it. */
+export function FixedFooter({ children, bg = C.bg }: { children: React.ReactNode; bg?: string }) {
+  const ins = useSafeAreaInsets();
+  return <View style={{ paddingHorizontal: S.lg + 4, paddingTop: 10, paddingBottom: Math.max(ins.bottom, 10), backgroundColor: bg, borderTopWidth: 1, borderTopColor: C.line, flexDirection: 'row', gap: 8 }}>{children}</View>;
+}

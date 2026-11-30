@@ -66,3 +66,12 @@ test('chevron points down when closed and up when open; back-to-top after scroll
 test('Screen and CScreen both host the scroll (reveal + back to top)', () => {
   for (const f of ['src/components/UI.tsx', 'src/chat/ui.tsx']) { const s = readFileSync(f, 'utf8'); assert.match(s, /ScrollHostCtx\.Provider/, f); assert.match(s, /<BackToTop /, f); }
 });
+test('Control Room menu and Ads Manager are grouped; the main button is fixed at the bottom', () => {
+  const x = readFileSync('src/screens/Extras.tsx', 'utf8'); const hub = x.slice(x.indexOf('export function SettingsHub'));
+  for (const id of ['settings', 'look', 'help-safety', 'privacy-wellbeing', 'creator-more']) assert.match(hub, new RegExp(`id="${id}"`), id);
+  for (const r of ['SpeakUp', 'Trust', 'Copyright', 'PrivacyDashboard', 'Accounts']) assert.match(hub, new RegExp(`keep\\('${r}'\\)`), r);
+  assert.ok(isSafety('SettingsHub', 'help-safety') && isSafety('SettingsHub', 'settings'));
+  const b = readFileSync('src/screens/Business.tsx', 'utf8');
+  assert.match(b, /<\/Screen>\{a \? <FixedFooter><Btn title="New campaign"/);
+  assert.match(readFileSync('src/components/UI.tsx', 'utf8'), /export function FixedFooter[\s\S]{0,300}ins\.bottom/);
+});

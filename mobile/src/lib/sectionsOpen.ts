@@ -23,7 +23,7 @@ export type SectionCfg = Record<string, Record<string, { shown?: boolean; open?:
 /** Sections holding Report, Block, Child safety or Delete account: the admin can never hide them. */
 export const SAFETY_SECTIONS: Record<string, string[]> = {
   Settings: ['account-security', 'privacy-data'], Trust: ['accounts', 'report-hub'], PrivacyDashboard: ['your-controls'],
-  HushSettings: ['account', 'vibe-check'],
+  HushSettings: ['account', 'vibe-check'], SettingsHub: ['settings', 'help-safety'],
 };
 const SAFETY_WORDS = /report|block|child|safety|delete/;
 export const isSafety = (screen: string, id: string) => (SAFETY_SECTIONS[screen] ?? []).includes(id) || SAFETY_WORDS.test(id);

@@ -1,4 +1,4 @@
-import { CollapsibleSection } from '../components/Collapsible';
+import { CollapsibleSection, SectionsToolbar } from '../components/Collapsible';
 import { useConfig } from '../lib/config';
 import { openLink } from '../lib/guard';
 import { switchModule } from '../components/ModuleSwitch';
@@ -172,16 +172,22 @@ export function SettingsHub({ navigation }: any) {
       <SyncCard navigation={navigation} />
       <Header title="Control Room" sub="Everything, in one place" />
       <QuickTapEditor />
+      <SectionsToolbar screen="SettingsHub" />
+      <CollapsibleSection screen="SettingsHub" id="settings" index={0} title="Settings" summary={SET_SECTIONS.length}>
+      <Card>{SET_SECTIONS.map(x => <Row key={x.key} icon={x.icon as any} title={x.t} sub={x.d} onPress={() => navigation.navigate('Settings', { section: x.key })} />)}</Card>
+      </CollapsibleSection>
+      <CollapsibleSection screen="SettingsHub" id="look" index={1} title="Look & accessibility">
       <AppearanceCard />
       <AccessibilityCard />
-      <Card>{SET_SECTIONS.map(x => <Row key={x.key} icon={x.icon as any} title={x.t} sub={x.d} onPress={() => navigation.navigate('Settings', { section: x.key })} />)}</Card>
-      {menuCfg?.length ? <Card style={{ marginTop: 12 }}>
+      </CollapsibleSection>
+      {menuCfg?.length ? <CollapsibleSection screen="SettingsHub" id="from-vibeloop" index={2} title="From VibeLoop"><Card>
         {/* EM-05 #354: the admin's settings menu; rows the admin hasn't listed (e.g. newer screens) still show below */}
         {menuCfg.filter((it: any) => it.enabled !== false).sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0)).map((it: any) =>
           <Row key={it.key} icon={(it.icon as any) || 'spark'} tint={C.violet} title={strings?.[`menu.settings.${it.key}`] ?? it.label}
             onPress={() => it.action === 'openHush' ? switchModule(navigation, 'chat') : it.url ? openLink(it.url) : it.route && navigation.navigate(it.route)} />)}
-      </Card> : null}
-      <Card style={{ marginTop: 12 }}>
+      </Card></CollapsibleSection> : null}
+      <CollapsibleSection screen="SettingsHub" id="help-safety" index={3} title="Help, safety & accounts">
+      <Card>
         {keep('ContentHub') ? <Row icon="bulb" tint={C.violet} title="Help & Support" sub="Help Hub, House Rules, Privacy Promise, SOS Lane, Hit Us Up" onPress={() => navigation.navigate('ContentHub')} /> : null}
         {keep('SpeakUp') ? <Row icon="flag" tint={C.danger} title="Speak Up" sub="Report harassment, violations, scams" onPress={() => navigation.navigate('SpeakUp')} /> : null}
         {keep('GlowExtras') ? <Row icon="spark" tint={C.violet} title="Glow Extras" sub="Daily Spark, Time Capsules, Kudos" onPress={() => navigation.navigate('GlowExtras')} /> : null}
@@ -191,14 +197,18 @@ export function SettingsHub({ navigation }: any) {
         {keep('Trust') ? <Row icon="shield" tint={C.pink} title="Privacy & Safety" sub="Private account, block, restrict, Comment Guard, reports" onPress={() => navigation.navigate('Trust')} /> : null}
         {keep('Emoji') ? <Row icon="smile" tint={C.tangerine} title="VibeMoji & Reaction Pack" sub="1000 original emoji" onPress={() => navigation.navigate('Emoji')} /> : null}
       </Card>
-      <Card style={{ marginTop: 12 }}>
+      </CollapsibleSection>
+      <CollapsibleSection screen="SettingsHub" id="privacy-wellbeing" index={4} title="Privacy & wellbeing">
+      <Card>
         {keep('PrivacyDashboard') ? <Row icon="eye" tint={C.violet} title="Privacy dashboard" sub="What we hold about you, devices, who saw your Blinks" onPress={() => navigation.navigate('PrivacyDashboard')} /> : null}
         {keep('Wellbeing') ? <Row icon="clock" tint="#14B88D" title="Wellbeing" sub="Daily limit, break reminders, bedtime, quiet mode" onPress={() => navigation.navigate('Wellbeing')} /> : null}
         {keep('CreatorInsights') ? <Row icon="chart" tint={C.pink} title="Creator insights" sub="Views, engagement, followers, earnings" onPress={() => navigation.navigate('CreatorInsights')} /> : null}
         {keep('BlinkArchive') ? <Row icon="archive" tint={C.tangerine} title="Blink archive & highlights" sub="Expired Blinks, profile highlights, stickers" onPress={() => navigation.navigate('BlinkArchive')} /> : null}
         {keep('Copyright') ? <Row icon="flag" tint={C.danger} title="Copyright" sub="File a notice or answer one about your post" onPress={() => navigation.navigate('Copyright')} /> : null}
       </Card>
-      <Card style={{ marginTop: 12 }}>
+      </CollapsibleSection>
+      <CollapsibleSection screen="SettingsHub" id="creator-more" index={5} title="Creator & more">
+      <Card>
         {keep('Boosts') ? <Row icon="bolt" tint={C.violet} title="My Boosts" sub="Boosted Drops & Blinks · paid vs organic reach" onPress={() => navigation.navigate('Boosts')} /> : null}
         {keep('Business') ? <Row icon="chart" tint={C.violet} title="Ads Manager" sub="Promote your business on Glow" onPress={() => navigation.navigate('Business')} /> : null}
         {keep('AccountMode') ? <Row icon="user" tint={C.violet} title="Account mode" sub="General, Professional or Organisation" onPress={() => navigation.navigate('AccountMode')} /> : null}
@@ -210,6 +220,7 @@ export function SettingsHub({ navigation }: any) {
         {keep('CollabRequests') ? <Row icon="users" tint={C.violet} title="Collab requests" sub="Drops you were tagged on as a collaborator" onPress={() => navigation.navigate('CollabRequests')} /> : null}
         {keep('HushAbout') ? <Row icon="loops" tint={C.violet} title="About VibeLoop" sub="Version, who makes it" onPress={() => navigation.navigate('HushAbout', { module: 'glow' })} /> : null}
       </Card>
+      </CollapsibleSection>
       <MadeBy style={{ marginTop: 8 }} />
     </Screen>
   );

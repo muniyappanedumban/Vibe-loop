@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '../components/Collapsible';
 // #73 VibeLoop Ads Manager (works in the app and the web build). Business sign-up, verification status, ad wallet,
 // campaign wizard (objective → audience → placements → budget & schedule → creative → review), campaign reports with
 // pause/resume/cancel, billing (GST details, spend limit, auto-recharge), invoices and leads. Ads only ever run in Glow.
@@ -7,6 +8,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking, StyleSheet, Image } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Toggle, Segmented, StatStrip, Tag, useToast, LoadError } from '../components/UI';
+import { FixedFooter } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { SkeletonCard, FadeInUp } from '../lib/motion';
 import { MediaTray } from '../components/MediaTray';
@@ -62,7 +64,18 @@ export function Business({ navigation }: any) {
           <Row icon="shop" title={a.businessName} sub={a.status === 'verified' ? 'Verified advertiser' : a.status === 'pending' ? 'Verification in progress — you can draft campaigns now' : (a.reviewNote || 'Contact support')} right={<Pill s={a.status} />} />
         </Card>
         <StatStrip style={{ marginTop: S.md }} items={[{ label: 'Ad wallet', value: inr(a.wallet), money: true }, { label: 'Campaigns', value: String(cs.length) }, { label: 'Live', value: String(cs.filter(c => c.status === 'active').length) }]} />
-        <Card style={{ marginTop: S.md }}>
+        <View style={{ marginTop: S.md }} />
+        <CollapsibleSection screen="Business" id="campaigns" index={0} title="Campaigns" summary={cs.length}>
+          {cs.length ? cs.map((c, i) => (
+          <FadeInUp key={c.id} index={i}><Card style={{ marginBottom: 10 }} onPress={() => navigation.navigate('BusinessCampaign', { id: c.id })}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={[T.h3, { flex: 1 }]} numberOfLines={1}>{c.name}</Text><Pill s={c.status} /></View>
+            <Text style={[T.small, { marginTop: 4 }]}>{c.objective} · {(c.placements ?? []).join(', ')} · {day(c.startAt)} – {day(c.endAt)}</Text>
+            <View style={st.bar}><View style={[st.fill, { width: `${Math.min(100, (100 * (c.spent ?? 0)) / Math.max(1, c.budget))}%` }]} /></View>
+            <Text style={T.small}>{inr(c.spent)} of {inr(c.budget)} · {(c.impressions ?? 0).toLocaleString('en-IN')} impressions · {c.clicks ?? 0} clicks{c.ctr != null ? ` · CTR ${(c.ctr * 100).toFixed(2)}%` : ''}</Text>
+          </Card></FadeInUp>)) : <Card><Text style={T.small}>No campaigns yet. Create one — it starts as a draft until you submit it for review.</Text></Card>}
+        </CollapsibleSection>
+        <CollapsibleSection screen="Business" id="wallet" index={1} title="Ad wallet" summary={inr(a.wallet)}>
+        <Card>
           <Text style={T.h3}>Add funds</Text>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', marginTop: 8 }}>
             <View style={{ flex: 1 }}><Field label={`Amount (min ${inr(a.policy?.minTopup)})`} value={topup} onChangeText={v => setTopup(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" /></View>
@@ -70,23 +83,15 @@ export function Business({ navigation }: any) {
           </View>
           {a.status !== 'verified' ? <Text style={T.small}>Funds can be added once your business is verified.</Text> : null}
         </Card>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: S.md }}>
-          <Btn title="New campaign" icon="plus" style={{ flex: 1 }} onPress={() => navigation.navigate('BusinessCampaignNew')} />
-        </View>
-        <Card style={{ marginTop: S.md }}>
+        </CollapsibleSection>
+        <CollapsibleSection screen="Business" id="billing" index={2} title="Billing & leads">
+        <Card>
           <Row icon="cash" title="Billing & invoices" sub="GST details, spend limit, auto-recharge, tax invoices" onPress={() => navigation.navigate('BusinessBilling')} />
           <Row icon="users" title="Leads" sub="People who filled your lead forms" onPress={() => navigation.navigate('BusinessLeads')} />
         </Card>
-        <Text style={[T.tiny, { marginTop: S.lg, marginBottom: 8 }]}>CAMPAIGNS</Text>
-        {cs.length ? cs.map((c, i) => (
-          <FadeInUp key={c.id} index={i}><Card style={{ marginBottom: 10 }} onPress={() => navigation.navigate('BusinessCampaign', { id: c.id })}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={[T.h3, { flex: 1 }]} numberOfLines={1}>{c.name}</Text><Pill s={c.status} /></View>
-            <Text style={[T.small, { marginTop: 4 }]}>{c.objective} · {(c.placements ?? []).join(', ')} · {day(c.startAt)} – {day(c.endAt)}</Text>
-            <View style={st.bar}><View style={[st.fill, { width: `${Math.min(100, (100 * (c.spent ?? 0)) / Math.max(1, c.budget))}%` }]} /></View>
-            <Text style={T.small}>{inr(c.spent)} of {inr(c.budget)} · {(c.impressions ?? 0).toLocaleString('en-IN')} impressions · {c.clicks ?? 0} clicks{c.ctr != null ? ` · CTR ${(c.ctr * 100).toFixed(2)}%` : ''}</Text>
-          </Card></FadeInUp>)) : <Card><Text style={T.small}>No campaigns yet. Create one — it starts as a draft until you submit it for review.</Text></Card>}
+        </CollapsibleSection>
       </>)}
-    </Screen>{toast}</View>
+    </Screen>{a ? <FixedFooter><Btn title="New campaign" icon="plus" style={{ flex: 1 }} onPress={() => navigation.navigate('BusinessCampaignNew')} /></FixedFooter> : null}{toast}</View>
   );
 }
 
