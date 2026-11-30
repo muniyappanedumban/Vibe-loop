@@ -43,7 +43,8 @@ def _drain_push_pool(timeout: float = 30.0):
     n = push.POOL._max_workers; gate = threading.Barrier(n + 1)
     jobs = [push.POOL.submit(gate.wait, timeout) for _ in range(n)]
     try: gate.wait(timeout)
-    except threading.BrokenBarrierError: pytest.fail(f"the push pool didn't come free within {timeout:g} s: a job of an earlier test is still running")
+    except threading.BrokenBarrierError:
+        gate.abort(); pytest.fail(f"the push pool didn't come free within {timeout:g} s: a job of an earlier test is still running")
     for j in jobs: j.result(timeout)
 
 def login(c, email):
