@@ -28,5 +28,17 @@ def test_streams_come_from_the_books(client, admin):
 
 def test_only_finance_readers_and_viewing_is_audited(client, admin, riya):
     assert client.get("/admin/finance/income", headers=riya).status_code == 403
-    client.get("/admin/finance/income", headers=admin)
-    with SessionLocal() as db: assert db.query(M.Audit).filter(M.Audit.action == "finance.income.view").count() >= 1
+    for _ in range(3): client.get("/admin/finance/income", headers=admin)
+    client.get("/admin/finance/income?months=3", headers=admin)
+    with SessionLocal() as db: assert db.query(M.Audit).filter(M.Audit.action == "finance.income.view").count() == 2   # once per query an hour, not per reload
+
+
+def test_only_the_months_shown_count(client, admin):
+    """vibeloop2 M1: an entry older than the window is in neither the total nor the months."""
+    with SessionLocal() as db:
+        e = J.post(db, "ad_spend", [("advertiser_wallet", "adv_x", 7000), ("revenue_ads", None, -7000)], idem="t-old-1", ref="c0")
+        e.at = M.now_ms() - 400 * 86_400_000
+        J.post(db, "ad_spend", [("advertiser_wallet", "adv_x", 300), ("revenue_ads", None, -300)], idem="t-new-1", ref="c1"); db.commit()
+    r = client.get("/admin/finance/income?months=12", headers=admin).json()
+    assert r["total"] == 300 and sum(m["total"] for m in r["byMonth"]) == 300 and "12 months" in r["window"]
+    assert client.get("/admin/finance/income?months=24", headers=admin).json()["total"] == 7300
