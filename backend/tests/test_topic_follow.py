@@ -4,19 +4,34 @@ from app import routes_topics
 from tests.conftest import login
 
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def topics_on(monkeypatch):
+    monkeypatch.setitem(BASE["features"], "topicFollow", True)   # off by default (new feature); these tests switch it on
+
+
 def _me(c, h): return c.get("/me", headers=h).json()
+
+
+def test_off_by_default(client, riya, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "topicFollow", False)
+    assert client.post("/topics/coffee/follow", headers=riya).status_code == 403
+    assert client.get("/feed?mode=topics", headers=riya).status_code == 403
 
 
 def test_follow_unfollow_normalises_and_is_idempotent(client, riya):
     assert client.post("/topics/%23Coffee/follow", headers=riya).json() == {"topic": "coffee", "following": True}
     assert client.post("/topics/coffee/follow", headers=riya).json()["following"] is True  # second tap: no duplicate
-    assert client.post("/topics/தமிழ்/follow", headers=riya).status_code == 200            # any script
-    assert set(client.get("/me/topics", headers=riya).json()["topics"]) == {"coffee", "தமிழ்"}
+    assert client.post("/topics/தமிழ்/follow", headers=riya).status_code == 200            # any script, with vowel signs
+    assert client.post("/topics/हिन्दी/follow", headers=riya).status_code == 200
+    assert set(client.get("/me/topics", headers=riya).json()["topics"]) == {"coffee", "தமிழ்", "हिन्दी"}
     for bad in ["bad tag", "_x", "a" * 31, "%20", "x!"]:
         assert client.post(f"/topics/{bad}/follow", headers=riya).status_code in (400, 404), bad
     assert client.delete("/topics/COFFEE/follow", headers=riya).json() == {"topic": "coffee", "following": False}
     assert client.delete("/topics/coffee/follow", headers=riya).status_code == 200          # already gone: fine
-    assert client.get("/me/topics", headers=riya).json()["topics"] == ["தமிழ்"]
+    assert set(client.get("/me/topics", headers=riya).json()["topics"]) == {"தமிழ்", "हिन्दी"}
 
 
 def test_topics_feed_shows_only_followed_visible_drops(client, riya):

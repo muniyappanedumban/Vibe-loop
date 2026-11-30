@@ -1,8 +1,8 @@
 """Topic Follow (ONE LIST 1149): follow a #topic, not only people. A followed topic is an Edge(kind="topic", target=<tag>).
 GET /feed?mode=topics (routes_feed) shows visible Drops carrying any followed tag, newest first. Admin switch
-features.topicFollow (default on). Same visibility rules as every feed: blocks both ways, private profiles, circles,
+features.topicFollow (default OFF, like every new feature). Same visibility rules as every feed: blocks both ways, private profiles, circles,
 scheduled and hidden posts never show."""
-import re
+import unicodedata
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
@@ -12,11 +12,12 @@ from .security import current_user
 
 router = APIRouter(tags=["topics"])
 MAX_TOPICS = 100
-_TAG = re.compile(r"^[^\W_][\w]{0,29}$", re.UNICODE)  # letters/digits in any script, underscores inside, 1..30
 
 def norm_tag(raw: str) -> str:
     t = (raw or "").strip().lstrip("#").strip().lower()
-    if not _TAG.match(t): raise HTTPException(400, "Use a topic of 1-30 letters or numbers")
+    # letters/digits in any script plus their combining marks (Tamil, Hindi … vowel signs), underscores inside, 1..30
+    ok = 0 < len(t) <= 30 and t[0].isalnum() and all(ch.isalnum() or ch == "_" or unicodedata.category(ch).startswith("M") for ch in t)
+    if not ok: raise HTTPException(400, "Use a topic of 1-30 letters or numbers")
     return t
 
 def _on(db: Session, u: M.User):
