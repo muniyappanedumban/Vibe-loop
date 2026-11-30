@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Stre
 from sqlalchemy import select
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
+from .serial import safe_place as _safe_place, no_coords as _no_coords  # a place is a name, never a position (#64)
 from .db import get_db
 from . import models as M
 from .security import current_user, audit
@@ -224,10 +225,10 @@ def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = De
         root = check_chain_join(db, u, b.chainOf); chain_id = root.id
         if b.close and not root.close: raise HTTPException(422, BLINK_CHAIN)   # a chain shows all its frames to the same people
         b.close = root.close; b.hours = 24
-    s = M.Spark(id=b.id or M.nid("s"), author_id=u.id, hue=b.hue, text=b.text, lens=b.lens, media_url=b.mediaUrl, place=__import__("app.serial", fromlist=["no_coords"]).no_coords(b.place), close=b.close,
+    s = M.Spark(id=b.id or M.nid("s"), author_id=u.id, hue=b.hue, text=b.text, lens=b.lens, media_url=b.mediaUrl, place=_no_coords(b.place), close=b.close,
                 expires_at=(root.expires_at if chain_id else M.now_ms() + b.hours * 3_600_000), chain_id=chain_id, chain_open=bool(b.chainOpen and not chain_id))
     db.add(s); audit(db, u.handle, "spark.create", f"{b.hours}h"); db.commit()
     return spark_out(s)
 
 def spark_out(s: M.Spark) -> dict:
-    return {"id": s.id, "by": "me", "hue": s.hue, "text": s.text, "poll": None, "close": s.close, "at": s.at, "lens": s.lens, "mediaUrl": s.media_url, "place": __import__("app.serial", fromlist=["safe_place"]).safe_place(s.place), "expiresAt": s.expires_at, "chainId": s.chain_id, "chainOpen": bool(s.chain_open)}
+    return {"id": s.id, "by": "me", "hue": s.hue, "text": s.text, "poll": None, "close": s.close, "at": s.at, "lens": s.lens, "mediaUrl": s.media_url, "place": _safe_place(s.place), "expiresAt": s.expires_at, "chainId": s.chain_id, "chainOpen": bool(s.chain_open)}
