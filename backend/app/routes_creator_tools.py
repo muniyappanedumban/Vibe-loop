@@ -104,7 +104,9 @@ def creator_tags(pid: str, u: M.User = Depends(current_user), db: Session = Depe
 # ---- saved creator settings ----
 def _settings(name, validate):
     def get(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-        _gate(db, u); return _kv(db, f"{name}:{u.id}", validate(None, None, None))
+        _gate(db, u); v = _kv(db, f"{name}:{u.id}", validate(None, None, None))
+        from .media_links import view
+        return {**v, "view": view(db, v, u.id)} if isinstance(v, dict) else v
     def put(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         _gate(db, u); v = validate(b, db, u); _put(db, f"{name}:{u.id}", v); db.commit(); return v
     return get, put

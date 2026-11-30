@@ -131,7 +131,8 @@ def admin_spark_remove(aid: str, a: M.User = Depends(STAFF), db: Session = Depen
 def capsule_json(db: Session, c: M.Capsule, me: M.User) -> dict:
     sealed = c.unlock_at > M.now_ms()
     return {"id": c.id, "title": c.title, "audience": c.audience, "unlockAt": c.unlock_at, "at": c.at, "sealed": sealed, "mine": c.owner_id == me.id,
-            "owner": who(db, c.owner_id), "text": None if sealed else c.text, "mediaUrl": None if sealed else c.media_url}
+            "owner": who(db, c.owner_id), "text": None if sealed else c.text, "mediaUrl": None if sealed else c.media_url,
+            "view": {} if sealed or c.owner_id != me.id else __import__("app.media_links", fromlist=["view"]).view(db, c.media_url, c.owner_id)}
 
 class CapsuleIn(BaseModel):
     title: str = Field(min_length=1, max_length=80); text: str = Field(min_length=1, max_length=5000); mediaUrl: str | None = Field(default=None, max_length=200)

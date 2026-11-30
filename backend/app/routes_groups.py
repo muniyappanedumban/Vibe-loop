@@ -31,7 +31,7 @@ def settings(c: M.Conv) -> dict:
     g = dict((c.state or {}).get(G) or {})
     owner = g.get("owner") or (c.created_by if c.created_by in c.members else (c.members[0] if c.members else None))
     admins = [a for a in (g.get("admins") or []) if a in c.members and a != owner]
-    return {"owner": owner, "admins": admins, "photo": g.get("photo"), "purpose": g.get("purpose", ""),
+    return {"owner": owner, "admins": admins, "photo": g.get("photo"), "photoBy": g.get("photoBy"), "purpose": g.get("purpose", ""),
             "onlyAdminsPost": bool(g.get("onlyAdminsPost")), "approval": bool(g.get("approval")), "townId": g.get("townId")}
 
 
@@ -68,7 +68,7 @@ def can_post(c: M.Conv, uid: str) -> bool:
 
 def out(db: Session, c: M.Conv, u: M.User) -> dict:
     g = settings(c); town = db.get(M.Town, g["townId"]) if g["townId"] else None
-    return {**conv_json(db, c, u), "group": True, "myRole": role(c, u.id), "owner": g["owner"], "admins": g["admins"], "photo": g["photo"],
+    return {**conv_json(db, c, u), "group": True, "myRole": role(c, u.id), "owner": g["owner"], "admins": g["admins"], "photo": g["photo"], "photoView": __import__("app.media_links", fromlist=["link"]).link(db, g["photo"], g["photoBy"]) if g["photoBy"] in c.members else g["photo"],
             "purpose": g["purpose"], "onlyAdminsPost": g["onlyAdminsPost"], "approval": g["approval"],
             "roles": {i: role(c, i) for i in c.members},
             "parent": parent_of(c), "rooms": len(((c.state or {}).get(G) or {}).get("rooms") or []),
@@ -95,7 +95,14 @@ class GroupPatch(BaseModel):
 @router.patch("/conv/{cid}/group")
 def patch_group(cid: str, b: GroupPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = group(db, cid, u); need_admin(c, u); d = b.model_dump(exclude_unset=True)
+    from .media_links import plain
+    if d.get("photo"): d["photo"] = plain(d["photo"])
     if d.get("photo") and not (d["photo"].startswith("/media/") or d["photo"].startswith("https://")): raise HTTPException(400, "Photo must be an uploaded image")
+    if d.get("photo", "").startswith("/media/"):
+        from .routes_uploads import media_for
+        mf = media_for(db, d["photo"].split("?")[0])
+        if not mf or mf.kind != "image" or (mf.owner_id != u.id and not mf.public) or mf.view_once or "?" in d["photo"]: raise HTTPException(400, "Use a picture you uploaded yourself")
+    if "photo" in d: d["photoBy"] = u.id if d.get("photo") else None      # who set it: its link is signed only for that person's own file
     g = {**((c.state or {}).get(G) or {}), **settings(c)}
     if "title" in d: c.title = " ".join(d.pop("title").split())
     g.update({k: v for k, v in d.items()}); save(c, g)

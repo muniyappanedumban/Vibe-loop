@@ -66,8 +66,9 @@ def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None) -
     seen = (m.opened_by or []).count(me.id)
     opened = (len(m.opened_by or []) > 0) if mine else (seen >= limit or bool(until and M.now_ms() > until))
     text = "" if m.deleted or (m.kind == "viewonce" and not mine) else m.text
-    from .routes_media import signed_attachment
+    from .routes_media import signed_attachment, own_snap_link
     att = None if m.deleted else signed_attachment(m.attachment)
+    if m.kind == "snap" and att and mine and (own := own_snap_link((m.attachment or {}).get("url", ""))): att = {**att, "url": own}   # the sender keeps seeing it, without a sign-in header
     if m.kind == "snap" and att and not mine:  # receivers open snaps via POST /messages/{id}/open (60 s link, once)
         att = {"kind": att.get("kind"), "mime": att.get("mime"), "locked": True, "url": None}
     if status is None and mine and not m.deleted:

@@ -63,6 +63,9 @@ def _verification(db: Session, uid: str) -> dict | None:
 
 def _out(db: Session, u: M.User, p: dict, own: bool) -> dict:
     v = _verification(db, u.id) or {}
+    from .media_links import link
+    # Others get a link that opens (the caller has asked the visibility). The person's own answer stays plain: the app sends it back when it saves.
+    if not own: p = {**p, "portfolio": [{**x, "mediaUrl": link(db, x.get("mediaUrl"), u.id)} if isinstance(x, dict) else x for x in p.get("portfolio") or []]}
     out = {**p, "handle": u.handle, "name": u.name, "verified": v.get("status") == "verified", "verifiedKind": v.get("kind") if v.get("status") == "verified" else None}
     if own: out["verification"] = {k: v.get(k) for k in ("status", "kind", "at", "decidedAt", "note")} if v else None
     else: out.pop("jobApplicationsOptIn", None)

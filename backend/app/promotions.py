@@ -293,7 +293,12 @@ def act(pid: str, action: str, b: ActIn, a: M.User = Depends(MKT), db: Session =
     if action == "approve" and not b.publish: to = "approved"
     if action == "hold": p.held_from = "live" if cur in ("live", "scheduled") else cur
     if action == "release": to, p.held_from = (p.held_from if p.held_from in ("paused", "approved") else "live"), None
-    if to == "live" or action == "approve": _recheck(db, p)
+    if to == "live" or action == "approve":
+        _recheck(db, p)
+        if to in ("live", "scheduled") and isinstance(p.media, dict):
+            from .media_publish import goes_live
+            url = p.media.get("url"); mf = db.get(M.MediaFile, url[7:].split(".")[0]) if isinstance(url, str) and url.startswith("/media/") else None
+            goes_live(db, url, mf.owner_id if mf and mf.owner_id in (p.created_by, p.edited_by) else (p.edited_by or ""), "The promotion's media")      # the file of whoever made the content
     p.status, p.reason, p.updated_at = to, b.reason.strip()[:300], M.now_ms()
     _log(db, p, action, a, b.reason.strip()); db.commit(); return pj(p, a)
 

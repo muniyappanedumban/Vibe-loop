@@ -123,6 +123,7 @@ def admin_create(b: PageIn, a: M.User = Depends(STAFF), db: Session = Depends(ge
     p = M.Page(slug=b.slug, module=b.module, kind=b.kind, title=b.title.strip(), summary=b.summary.strip(), body=b.body, cover_url=b.coverUrl,
                items_kind=b.itemsKind if b.items or b.itemsKind else None, items=clean_items(b.itemsKind, b.items), published=b.published, order=b.order,
                version=1, updated_at=M.now_ms(), updated_by=a.handle)
+    if p.published: from .media_publish import goes_live; goes_live(db, p.cover_url, a.id, "The cover")
     db.add(p); db.flush(); save_version(db, p, a.handle, "created")
     audit(db, a.handle, "page.create", f"{p.slug} {p.kind}/{p.module}"); db.commit(); return page_json(p, True)
 
@@ -136,6 +137,9 @@ def apply_patch(db: Session, p: M.Page, d: dict, by: str, note: str, action: str
         if k in ("itemsKind", "items", "note"): continue
         if v is None and k != "coverUrl": continue
         setattr(p, m.get(k, k), v.strip() if k in ("title", "summary") else v)
+    if p.published:
+        from .media_publish import goes_live
+        u = db.scalar(select(M.User).where(M.User.handle == by)); goes_live(db, p.cover_url, u.id if u else "", "The cover")
     p.version += 1; p.updated_at = M.now_ms(); p.updated_by = by
     save_version(db, p, by, note); audit(db, by, action, f"{p.slug} v{p.version} {','.join(k for k in d if k != 'note')}")
 

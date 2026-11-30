@@ -61,7 +61,8 @@ async def upload(file: UploadFile = File(...), videoType: str | None = Query(def
     if strip_file(os.path.join(MEDIA_DIR, f"{mid}.{ext}"), mime): mf.size = os.path.getsize(os.path.join(MEDIA_DIR, f"{mid}.{ext}"))   # then EXIF/GPS removed
     audit(db, u.handle, "media.upload", f"{mid} {mime} {len(data)}B"); db.commit()
     storage.commit(os.path.join(MEDIA_DIR, f"{mid}.{ext}"), f"{mid}.{ext}", mime)   # s3 mode: row first, then the bucket (never an object without a row)
-    return {"url": f"/media/{mid}.{ext}", "id": mid, "mime": mime, "size": len(data), "kind": kind}
+    from .media_links import link
+    return {"url": f"/media/{mid}.{ext}", "view": link(db, f"/media/{mid}.{ext}", u.id), "id": mid, "mime": mime, "size": len(data), "kind": kind}
 
 NAME_RE = re.compile(r"^([A-Za-z0-9]{1,40})\.([a-z0-9]{1,5})$")  # <random id>.<ext> only — no separators, no dot-dot, no NUL
 
@@ -93,6 +94,12 @@ SNAP_TTL_SEC = 60
 def _snap_sig(name: str, exp: int) -> str:
     return hmac.new(JWT_SECRET.encode(), f"snap:{name}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
 
+def own_snap_link(url: str) -> str | None:
+    """The sender's own Zap, for showing it in their chat: a snap signature (the only kind view-once media takes), as long as an attachment's link lives."""
+    if not url.startswith("/media/"): return None
+    name = url.split("/")[-1].split("?")[0]; ttl = max(60, MEDIA_LINK_TTL_SEC); exp = (int(time.time()) // ttl + 2) * ttl
+    return f"/media/{name}?exp={exp}&sig={_snap_sig(name, exp)}"
+
 def snap_link(url: str) -> str | None:
     """One-time snap open → a link valid for 60 s (signed in its own namespace)."""
     if not url.startswith("/media/"): return None
@@ -105,9 +112,9 @@ def _viewer_id(db: Session, authorization: str) -> str | None:
     return u.id if u else None
 
 def signed_ok(m: M.MediaFile, name: str, exp: int | None, sig: str | None) -> bool:
-    """A live attachment signature — or, for view-once media, a live snap signature."""
+    """A live attachment signature. View-once media: only a live snap signature (made when the Zap is opened, 60 s), never an attachment's, whoever made one."""
     if not (exp and sig and exp >= time.time()): return False
-    return _eq(sig, _media_sig(name, exp)) or (m.view_once and _eq(sig, _snap_sig(name, exp)))
+    return _eq(sig, _snap_sig(name, exp) if m.view_once else _media_sig(name, exp))
 
 def can_read_private(db: Session, m: M.MediaFile, name: str, authorization: str, exp: int | None, sig: str | None) -> bool:
     if signed_ok(m, name, exp, sig): return True
@@ -128,13 +135,24 @@ def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Qu
     path = os.path.join(MEDIA_DIR, f"{mid}.{ext}")
     on_disk = os.path.isfile(path)   # s3 mode: only files not yet copied to the bucket (or MEDIA_KEEP_LOCAL=1) are still here
     if not m or os.path.dirname(os.path.abspath(path)) != os.path.abspath(MEDIA_DIR) or not (on_disk or storage.is_s3()): raise HTTPException(404, "Not found")
-    private = m.view_once or (not m.public and db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == m.id).limit(1)) is not None)
+    private = m.view_once or not m.public   # whatever wasn't published: sent in a chat or not (a draft, a proof, evidence, a paid file)
     scanner = bool(exp and sig and exp >= time.time() and _eq(sig, _scan_sig(name, exp)))   # the Scanner plug's own link
-    if private and not scanner and not can_read_private(db, m, name, authorization, exp, sig): raise HTTPException(404, "Not found")  # 404, not 403: don't confirm existence
+    if private and not scanner and not can_read_private(db, m, name, authorization, exp, sig):
+        # Still held for its check or blocked, and never sent to anybody: staff look at it (can_view_held, below). A clean one isn't opened by a staff role: the case's own answer has a signed link.
+        # A case file (evidence, proof) never: staff open it through its case (media_cases). Others: only who decides about held files (moderation.write), audited, never cached.
+        review = m.scan_status != "clean" and not m.view_once and db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == m.id).limit(1)) is None
+        if review:
+            from .media_publish import is_proof
+            from .perms import user_perms
+            from .security import signed_in
+            staff = signed_in(db, authorization)
+            review = staff is not None and not is_proof(db, m) and "moderation.write" in user_perms(db, staff)
+            if review: audit(db, staff.handle, "media.held_view", m.id); db.commit()
+        if not review: raise HTTPException(404, "Not found")  # 404, not 403: don't confirm existence
     if m.scan_status != "clean" and not scanner:
         from .routes_trust import can_view_held
         if not can_view_held(db, m, authorization): raise HTTPException(404, "Not found")  # held for a safety check, or removed
-    hdr = {"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" if m.view_once or scanner else "private, max-age=3600" if private else "public, max-age=86400",
+    hdr = {"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" if m.view_once or scanner or m.scan_status != "clean" else "private, max-age=3600" if private else "public, max-age=86400",
            "Content-Security-Policy": "default-src 'none'; media-src 'self'; img-src 'self'; sandbox", "Cross-Origin-Resource-Policy": "same-site"}
     if m.kind not in ("image", "video"):  # documents/audio/anything else download, never render inline
         safe = "".join(ch for ch in (m.name or f"{mid}.{ext}") if ch.isalnum() or ch in "._- ")[:120] or "file"
@@ -150,7 +168,7 @@ def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Qu
             got = storage.open_stream(name)
             if not got: return JSONResponse({"detail": "Not found"}, status_code=404)
             return StreamingResponse(got[0], media_type=mime, headers={**hdr, "Content-Length": str(got[1])})
-        ttl = max(1, min(SNAP_TTL_SEC, int(exp - time.time()))) if view_once else None   # a snap link never outlives its 60 s
+        ttl = max(1, min(SNAP_TTL_SEC, int(exp - time.time()))) if view_once else max(1, min(storage.presign_ttl(False), int(exp - time.time()))) if signed and exp else None   # never longer than the usual presign, never outlives the link it came from
         target = storage.url(name, public=not private, content_type=mime, disposition=hdr.get("Content-Disposition"), cache_control=hdr["Cache-Control"], ttl=ttl)
         age = storage.redirect_max_age(not private)
         return RedirectResponse(target, status_code=307, headers={"Cache-Control": f"public, max-age={age}" if age else "no-store", "X-Content-Type-Options": "nosniff"})
