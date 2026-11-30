@@ -27,3 +27,8 @@ def test_the_registry_knows_them():
     from app.feature_registry import META
     from app.config_resolver import BASE
     for n in ("groupInvites", "collabRequests", "discover", "recall", "postArchive"): assert n in META and BASE["features"][n] is True
+
+def test_every_name_the_app_reads_is_there():
+    from app.config_resolver import BASE
+    names = "groupInvites collabRequests createHub feedPrefs library live loops nearby postArchive recall studioFx addonsHub brandEnquiry catalog earn insights keepers levelUp memeMaker posterMaker socOriginals discover".split()
+    assert all(n in BASE["features"] for n in names) and BASE["features"]["nearby"] is False and all(BASE["features"][n] for n in names if n not in ("nearby", "live"))
