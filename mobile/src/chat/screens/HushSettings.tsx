@@ -1,4 +1,4 @@
-import { CollapsibleSection } from '../../components/Collapsible';
+import { CollapsibleSection, SectionsToolbar } from '../../components/Collapsible';
 // Hush Control Room — every Hush (chat) setting in one place, all persisted on the server.
 // Profile-level privacy → PATCH /me/profile · Hush prefs + quiet hours → GET/PATCH /me/hush-settings (backend/app/routes_hush_settings.py)
 import React, { useCallback, useEffect, useState } from 'react';
@@ -68,6 +68,7 @@ export function HushSettings({ navigation }: any) {
         <View style={{ flex: 1 }}><Text style={ct.h3}>{p?.name ?? me?.name}</Text><Text style={ct.small}>{p?.handle ?? me?.handle} · {p?.chat_bio || 'No Hush bio yet'}</Text></View>
         <ChatIcon name="edit" size={18} color={CC.inkSoft} />
       </CCard>
+      <SectionsToolbar hush screen="HushSettings" />
       <CollapsibleSection hush screen="HushSettings" id="account" index={0} title="Account" summary={3}>
       <CCard>
         <CRow icon="user" title="Hush profile" sub="Name, Hush bio, Hush photo" onPress={go('HushProfile')} />

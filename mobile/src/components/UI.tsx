@@ -1,3 +1,4 @@
+import { useScrollHost, ScrollHostCtx, BackToTop } from './ScrollHost';
 import React from 'react';
 import { PressScale, CountUp } from '../lib/motion';
 import { isRtl } from '../lib/rtl';
@@ -17,14 +18,15 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
   /** Infinite scroll: called (at most once per 800 ms) when the user is within ~1.5 screens of the end. */ onEndReached?: () => void;
   /** Scroll position + viewport height, for screens that track what's on screen (view pings). */ onScrollY?: (y: number, viewportH: number) => void }) {
   const ins = useSafeAreaInsets(); const lastEnd = React.useRef(0);
-  const onScroll = (onEndReached || onScrollY) ? (e: any) => {
+  const extra = (onEndReached || onScrollY) ? (e: any) => {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
     onScrollY?.(contentOffset.y, layoutMeasurement.height);
     if (onEndReached && contentOffset.y + layoutMeasurement.height > contentSize.height - layoutMeasurement.height * 1.5 && Date.now() - lastEnd.current > 800) { lastEnd.current = Date.now(); onEndReached(); }
   } : undefined;
-  const inner = <View style={[{ paddingTop: ins.top + 8, paddingHorizontal: pad ? S.lg + 4 : 0, paddingBottom: bottom }, style]}>{children}</View>;
+  const sh = useScrollHost(extra);
+  const inner = <View ref={sh.inner} collapsable={false} style={[{ paddingTop: ins.top + 8, paddingHorizontal: pad ? S.lg + 4 : 0, paddingBottom: bottom }, style]}>{children}</View>;
   // KeyboardAvoidingView: Android is edge-to-edge, so the keyboard would otherwise cover fields low on the page.
-  return <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.bg }}>{scroll ? <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScroll={onScroll} scrollEventThrottle={onScroll ? 100 : undefined}>{inner}</ScrollView> : inner}</KeyboardAvoidingView>;
+  return <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.bg }}>{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScroll={sh.onScroll} scrollEventThrottle={100}>{inner}</ScrollView><BackToTop show={sh.far} onPress={sh.toTop} tint={C.violet} /></ScrollHostCtx.Provider> : inner}</KeyboardAvoidingView>;
 }
 
 export function Header({ title, sub, right, back = true }: { title: string; sub?: string; right?: React.ReactNode; back?: boolean }) {

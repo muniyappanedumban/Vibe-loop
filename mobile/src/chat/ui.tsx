@@ -1,3 +1,4 @@
+import { useScrollHost, ScrollHostCtx, BackToTop } from '../components/ScrollHost';
 import { tabAlias } from '../lib/tabs';
 import React from 'react';
 import { PressScale } from '../lib/motion';
@@ -19,9 +20,9 @@ export const ct = {
 export const hue = (h: number, s = 70, l = 55) => `hsl(${h}, ${s}%, ${l}%)`;
 
 export function CScreen({ children, scroll = true, bottom = 120 }: { children: React.ReactNode; scroll?: boolean; bottom?: number }) {
-  const ins = useSafeAreaInsets();
-  const inner = <View style={{ paddingTop: ins.top + 8, paddingHorizontal: 18, paddingBottom: bottom }}>{children}</View>;
-  return <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: CC.bg }}>{scroll ? <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{inner}</ScrollView> : inner}</KeyboardAvoidingView>;
+  const ins = useSafeAreaInsets(); const sh = useScrollHost();
+  const inner = <View ref={sh.inner} collapsable={false} style={{ paddingTop: ins.top + 8, paddingHorizontal: 18, paddingBottom: bottom }}>{children}</View>;
+  return <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: CC.bg }}>{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onScroll={sh.onScroll} scrollEventThrottle={100}>{inner}</ScrollView><BackToTop show={sh.far} onPress={sh.toTop} tint={CC.teal} /></ScrollHostCtx.Provider> : inner}</KeyboardAvoidingView>;
 }
 // Module switch on its own row; the screen title shares the next row with the action icons, so nothing spills off 320dp phones.
 /** v7 Hush home header (every Hush tab): one calm floating card — Me · Glow⇄Hush · tab actions — then the big title. */

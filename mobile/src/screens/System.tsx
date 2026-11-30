@@ -5,7 +5,7 @@ import { MadeBy } from '../components/MadeBy';
 import { View, Text, Pressable, Linking } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Chip, Row, Toggle, Section, Btn, Field, useToast, Tag } from '../components/UI';
-import { CollapsibleSection } from '../components/Collapsible';
+import { CollapsibleSection, SectionsToolbar } from '../components/Collapsible';
 import { Icon } from '../components/Icon';
 import { useStore } from '../store/useStore';
 import { KycStatusCard } from './PayoutDetails';
@@ -99,7 +99,8 @@ export function Settings({ route, navigation }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title={sec ? ({ account: "Account & security", privacy: "Privacy & data", notifications: "Notifications", creation: "Creation & costs", monetisation: "Monetisation", audit: "Audit trail" } as any)[sec] : "Control Room"} sub={sec ? "Control Room" : undefined} />
-        {show_('account') ? <Grp deep={!!sec} i={0} id="account-security" title="Account & security">
+        {show_('account') ? {!sec ? <SectionsToolbar screen="Settings" /> : null}
+        <Grp deep={!!sec} i={0} id="account-security" title="Account & security">
           <Card>
             <Row icon="user" title={st.user.name} sub={st.user.handle} />
             <Row icon="shield" title="Security centre" sub="Sign-ins, devices, alerts and a security checkup" onPress={() => navigation.navigate('SecurityCenter')} />

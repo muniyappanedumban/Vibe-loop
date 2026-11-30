@@ -22,8 +22,11 @@ test('switched-off items leave their group; an empty group disappears', () => {
 });
 test('component: hooks before the empty return, role button with expanded state, 44pt, reduce motion', () => {
   const src = readFileSync('src/components/Collapsible.tsx', 'utf8');
-  const ret = src.indexOf('if (!kids.length) return null');
-  assert.ok(ret > 0 && !/use[A-Z]\w*\(/.test(src.slice(ret)), 'no hook after the early return');
+  const body = src.slice(src.indexOf('export function CollapsibleSection'), src.indexOf('export function SectionsToolbar'));
+  const ret = body.indexOf('if (!shown) return null');
+  assert.ok(ret > 0 && !/use[A-Z]\w*\(/.test(body.slice(ret)), 'no hook after the early return');
+  const tb = src.slice(src.indexOf('export function SectionsToolbar')); const r2 = tb.indexOf('return null');
+  assert.ok(r2 > 0 && !/use[A-Z]\w*\(/.test(tb.slice(r2)), 'toolbar: no hook after the early return');
   assert.match(src, /accessibilityRole="button"/); assert.match(src, /expanded: open/); assert.match(src, /minHeight: 44/); assert.match(src, /if \(!rm\) LayoutAnimation/);
 });
 test('Settings keeps every row and groups them; Me rows follow section switches', () => {
@@ -36,4 +39,30 @@ test('long screens use the shared CollapsibleSection, never their own copy', () 
   const files = ['src/chat/screens/HushSettings.tsx', 'src/screens/Extras.tsx', 'src/screens/Insights.tsx', 'src/screens/Addons.tsx', 'src/screens/Hub.tsx',
     ...[2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13].map(n => `src/screens/extras/B${n}.tsx`)];
   for (const f of files) { const s = readFileSync(f, 'utf8'); assert.match(s, /import \{ CollapsibleSection \} from '\.\.\/(\.\.\/)?components\/Collapsible'/, f); assert.match(s, /<CollapsibleSection /, f); }
+});
+import { sectionShownByAdmin, openState, chevronTurn, isSafety, setMany } from '../src/lib/sectionsOpen';
+import { showTopButton } from '../src/components/ScrollHostLogic';
+test('admin switch hides a section; safety sections can never be hidden', () => {
+  const cfg = { Trust: { 'comment-guard': { shown: false }, 'report-hub': { shown: false }, accounts: { shown: false } }, Settings: { 'account-security': { shown: false }, monetisation: { shown: false } } };
+  assert.equal(sectionShownByAdmin(cfg, 'Trust', 'comment-guard'), false);
+  assert.equal(sectionShownByAdmin(cfg, 'Trust', 'report-hub'), true);
+  assert.equal(sectionShownByAdmin(cfg, 'Trust', 'accounts'), true);
+  assert.equal(sectionShownByAdmin(cfg, 'Settings', 'account-security'), true);
+  assert.equal(sectionShownByAdmin(cfg, 'Settings', 'monetisation'), false);
+  assert.equal(sectionShownByAdmin(undefined, 'X', 'y'), true);
+  assert.ok(isSafety('Any', 'child-safety') && isSafety('Any', 'delete-account') && isSafety('Any', 'blocked-people'));
+});
+test('open state: user choice, then admin default, then first-open', () => {
+  const cfg = { S: { b: { open: true }, a: { open: false } } };
+  assert.equal(openState({}, 'u', 'S', 'a', 0, cfg), false);
+  assert.equal(openState({}, 'u', 'S', 'b', 1, cfg), true);
+  assert.equal(openState({}, 'u', 'S', 'c', 2, cfg), false);
+  assert.equal(openState(setMany({}, 'u', 'S', ['a'], true), 'u', 'S', 'a', 0, cfg), true);
+});
+test('chevron points down when closed and up when open; back-to-top after scrolling', () => {
+  assert.equal(chevronTurn(false), '90deg'); assert.equal(chevronTurn(true), '-90deg');
+  assert.equal(showTopButton(100), false); assert.equal(showTopButton(900), true);
+});
+test('Screen and CScreen both host the scroll (reveal + back to top)', () => {
+  for (const f of ['src/components/UI.tsx', 'src/chat/ui.tsx']) { const s = readFileSync(f, 'utf8'); assert.match(s, /ScrollHostCtx\.Provider/, f); assert.match(s, /<BackToTop /, f); }
 });
