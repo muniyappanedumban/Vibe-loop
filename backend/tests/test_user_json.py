@@ -459,3 +459,13 @@ def test_only_the_audited_routes_write_these(client, riya):
     assert client.put("/me/personalization", headers=riya, json={"crossModule": True}).json()["crossModule"] is True
     assert client.put("/settings", headers=riya, json={"personalization": {"crossModule": False}, "language": "en"}).status_code == 200   # an old echo changes nothing
     with SessionLocal() as db: assert db.get(M.User, "usr_riya").settings["personalization"]["crossModule"] is True
+
+
+def test_show_settings_search_is_a_kept_yes_no():
+    """The person's own switch for settings search: stored as a bool, read back the same, a wrong type is refused (vibeloop5 S2)."""
+    from fastapi import HTTPException
+    from app import user_json as UJ
+    assert UJ.accept("settings", {"showSettingsSearch": False}) == {"showSettingsSearch": False}
+    assert UJ.clean("settings", {"showSettingsSearch": False})["showSettingsSearch"] is False
+    with pytest.raises(HTTPException) as e: UJ.accept("settings", {"showSettingsSearch": "no"})
+    assert e.value.status_code == 422

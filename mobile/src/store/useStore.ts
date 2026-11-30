@@ -13,7 +13,7 @@ export const PLATFORM_FEE = 0.08; // shown before every transaction (PRD #163)
 type Settings = {
   pushLoops: boolean; pushReactions: boolean; pushEarnings: boolean; pushSystem: boolean; quietHours: boolean;
   biometric: boolean; mfa: boolean; whoCanJoin: 'invite' | 'request' | 'anyone'; defaultVisibility: 'public' | 'unlisted' | 'supporters';
-  aiEnabled: boolean; aiMonthlyCap: number; renderQuality: '720p' | '1080p' | '4K'; autosaveSec: number; language: string; minPayout: number; currency: 'INR' | 'USD' | 'EUR'; dark: boolean;
+  aiEnabled: boolean; aiMonthlyCap: number; renderQuality: '720p' | '1080p' | '4K'; autosaveSec: number; language: string; minPayout: number; currency: 'INR' | 'USD' | 'EUR'; dark: boolean; showSettingsSearch?: boolean;
 };
 type State = {
   onboarded: boolean; user: { name: string; handle: string; role: Role }; loops: Loop[]; txns: Txn[]; payouts: Payout[];

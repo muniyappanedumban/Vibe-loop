@@ -7,6 +7,7 @@ import { call, online, useSession, saveAccountToken, activateAccount, forgetAcco
 import { useStore } from '../store/useStore';
 import { useSocial } from '../store/useSocial';
 import './outbox';  // registers the outbox purge used by forgetAccount
+import './sectionsOpenStore';  // registers its forget hook at start-up, before any sign-out or expired refresh (vibeloop5)
 
 let refreshing: Promise<void> | null = null;
 export async function bootstrap() {
@@ -78,7 +79,7 @@ export async function switchAccount(id: string) {
 /** Sign out of the active account only; other accounts on the device stay signed in. */
 export async function signOut() {
   await call('POST', '/auth/logout').catch(() => {});  // end this device's session on the server
-  const s = useSession.getState(); if (s.activeId) await forgetAccount(s.activeId);
+  const s = useSession.getState(); if (s.activeId) await forgetAccount(s.activeId);      // forgetAccount drops the account's local lists too
   // Wipe the signed-out account's chats, blocks and privacy settings (persisted as vibeloop-social-v1) along with useStore.
   useStore.getState().reset(); useSocial.setState(useSocial.getInitialState(), true); const next = useSession.getState().accounts[0]; if (next) await switchAccount(next.id).catch(() => {});
 }

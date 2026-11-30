@@ -1,0 +1,103 @@
+// Settings search + favourites (curated #027): find any setting by what it does, and pin the ones you use most.
+// A plain index of real screens (no new settings are invented here); favourites live on this device only.
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, Text } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { T, C } from '../theme/tokens';
+import { Card, Row, Field } from '../components/UI';
+import { build, search, searchShown, openEntry, searchKeys, type Side, type SettingEntry } from '../lib/settingsSearch';
+import { useSectionsOpen } from '../lib/sectionsOpenStore';
+import { tabAlias } from '../lib/tabs';
+import { useConfig } from '../lib/config';
+import { useStore } from '../store/useStore';
+import { useSession } from '../lib/api';
+/** Other words people use for the same thing (English, plus common Hindi/Tamil terms in Latin letters). */
+const SYN: Record<string, string> = {
+  account: 'security safety login sign in passcode', privacy: 'data gdpr dpdp erase remove', notif: 'notification bell ringtone silence dnd',
+  money: 'money earnings income withdraw paisa', region: 'bhasha mozhi country', trust: 'safety harassment', well: 'break rest digital wellbeing',
+  hnotif: 'notification preview silence dnd', hchats: 'fade vanish font', hsec: 'security password passcode', hprivacy: 'privacy seen blue ticks typing', hcalls: 'call video voice',
+};
+
+type Entry = SettingEntry;
+export const SETTINGS_INDEX: Entry[] = ([
+  { id: 'account', t: 'Account & security', d: 'Profile, two-factor, biometrics, sessions', route: 'Settings', params: { section: 'account' }, words: '2fa otp password login devices' },
+  { id: 'privacy', t: 'Privacy & data', d: 'Visibility, export, deletion', route: 'Settings', params: { section: 'privacy' }, words: 'download my data delete account' },
+  { id: 'notif', t: 'Notifications', d: 'Push categories, quiet hours', route: 'Settings', params: { section: 'notifications' }, words: 'alerts sound push' },
+  { id: 'creation', t: 'Creation & costs', d: 'AI caps, render quality, language', route: 'Settings', params: { section: 'creation' } },
+  { id: 'money', t: 'Monetisation', d: 'Payout minimum, currency', route: 'Settings', params: { section: 'monetisation' }, words: 'earn payout bank' },
+  { id: 'audit', t: 'Audit trail', d: 'Everything you did on this device', route: 'Settings', params: { section: 'audit' } },
+  { id: 'region', t: 'Region & Lingo', d: 'App language, country, zone', route: 'LanguageRegion', words: 'hindi tamil telugu language' },
+  { id: 'trust', t: 'Privacy & Safety', d: 'Private account, block, restrict, Comment Guard', route: 'Trust', words: 'block restrict comments' },
+  { id: 'pdash', t: 'Privacy dashboard', d: 'What we hold about you, devices', route: 'PrivacyDashboard' },
+  { id: 'well', t: 'Wellbeing', d: 'Daily limit, break reminders, bedtime', route: 'Wellbeing', words: 'screen time sleep' },
+  { id: 'feed', t: 'Stream preferences', d: 'Interests, hidden posts, search history', route: 'FeedPrefs', words: 'not interested topics' },
+  { id: 'ads', t: 'Ad preferences', d: 'Personalised ads, hide & report', route: 'AdPreferences' },
+  { id: 'outbox', t: 'Outbox', d: 'Offline posts, messages & uploads', route: 'Outbox', words: 'pause upload retry' },
+  { id: 'accounts', t: 'Five Faces', d: 'Switch between up to 5 @IDs', route: 'Accounts', words: 'switch account' },
+  { id: 'hush', t: 'Hush settings', d: 'Everything for private chats', route: 'HushSettings' },
+  { id: 'hprivacy', t: 'Hush privacy', d: 'Who can message you, last seen, receipts', route: 'HushPrivacy', words: 'read receipts online' },
+  { id: 'hnotif', t: 'Hush notifications', d: 'Previews, who wrote, quiet hours, pause', route: 'HushNotifications', words: 'mute pause lock screen weekend' },
+  { id: 'hchats', t: 'Hush chats', d: 'Fade timer, bubbles, font size, downloads', route: 'HushChats', words: 'disappearing text size auto download' },
+  { id: 'hcalls', t: 'Hush calls', d: 'Who can ring you, data saver', route: 'HushCalls' },
+  { id: 'hsec', t: 'Hush security', d: 'Encryption key, chat lock, sessions', route: 'HushSecurity', words: 'lock fingerprint e2ee' },
+  { id: 'seccenter', t: 'Security centre', d: 'Security check-up and alerts', route: 'SecurityCenter', words: 'hacked safe checkup' },
+  { id: 'twofactor', t: 'Two-step sign-in', d: 'A code as well as your password', route: 'TwoFactor', words: '2fa otp authenticator two factor' },
+  { id: 'devices', t: 'Devices', d: 'Where you are signed in; sign out a device', route: 'Devices', words: 'sessions logout phone' },
+  { id: 'activity', t: 'Account activity', d: 'Sign-ins and changes to your account', route: 'AccountActivity', words: 'login history' },
+  { id: 'delete', t: 'Delete account', d: 'Close your account for good', route: 'DeleteAccount', words: 'remove close deactivate' },
+  { id: 'mydata', t: 'My data', d: 'Download a copy of your data', route: 'MyData', words: 'export download copy' },
+  { id: 'handle', t: 'Change @ID', d: 'Pick a new handle', route: 'ChangeHandle', words: 'username handle rename' },
+  { id: 'chatsec', t: 'Chat security', d: 'Encryption and safety in chats', route: 'ChatSecurity', words: 'encryption e2ee' },
+  { id: 'notifs', t: 'Notification settings', d: 'Which alerts you get', route: 'Notifications', words: 'alerts push' },
+  { id: 'hub', t: 'All settings', d: 'Every settings page', route: 'SettingsHub' },
+  { id: 'hprofile', t: 'Hush profile', d: 'Name, photo and about in Hush', route: 'HushProfile' },
+  { id: 'hstorage', t: 'Hush storage', d: 'Space used, clear media', route: 'HushStorage', words: 'space clear cache' },
+  { id: 'harchive', t: 'Hush archive', d: 'Archived chats', route: 'HushArchive' },
+  { id: 'habout', t: 'About Hush', d: 'Version and help', route: 'HushAbout', words: 'version help' },
+  // Inside long screens: the hit opens the collapsible section that holds it (vibeloop1, 30 Nov).
+  { id: 'ep-photos', t: 'Profile photo & cover', d: 'Edit profile · photo, cover, profile video', route: 'EditProfile', reveal: ['EditProfile', 'photos'], words: 'avatar picture dp video' },
+  { id: 'ep-tagline', t: 'Tagline', d: 'Edit profile · a line under your name', route: 'EditProfile', reveal: ['EditProfile', 'tagline'], words: 'creator title' },
+  { id: 'ep-bios', t: 'Bio', d: 'Edit profile · Glow and Hush bios', route: 'EditProfile', reveal: ['EditProfile', 'bios'], words: 'about description' },
+  { id: 'ep-links', t: 'Profile links', d: 'Edit profile · up to 3 links', route: 'EditProfile', reveal: ['EditProfile', 'links'], words: 'website url instagram youtube' },
+  { id: 'ep-state', t: 'Your state', d: 'Edit profile · for local Hoods and offers', route: 'EditProfile', reveal: ['EditProfile', 'state'], words: 'location region city' },
+  { id: 'ep-lastseen', t: 'Last seen', d: 'Edit profile · show when you were last online', route: 'EditProfile', reveal: ['EditProfile', 'lastseen'], words: 'online status' },
+  { id: 'hm-accounts', t: 'Hush accounts', d: 'Hush Me · your accounts, add another', route: 'ChatMain', tab: 'ChatMe', side: 'hush', reveal: ['ChatMe', 'accounts'], words: 'switch add account' },
+  { id: 'hm-bios', t: 'Two Faces', d: 'Hush Me · a different bio per side', route: 'ChatMain', tab: 'ChatMe', side: 'hush', reveal: ['ChatMe', 'bios'], words: 'bio' },
+  { id: 'hm-privacy', t: 'Privacy split', d: 'Hush Me · who can message, receipts, private profile', route: 'ChatMain', tab: 'ChatMe', side: 'hush', reveal: ['ChatMe', 'privacy'], words: 'message requests read receipts' },
+  { id: 'hm-focus', t: 'Focus switch', d: 'Hush Me · mute Glow, keep Hush', route: 'ChatMain', tab: 'ChatMe', side: 'hush', reveal: ['ChatMe', 'focus'], words: 'mute quiet' },
+  { id: 'sx-checkup', t: 'Privacy checkup', d: 'Sanctum · Vibe check', route: 'HushSettings', reveal: ['HushSettings', 'vibe-check'], words: 'review privacy' },
+  { id: 'sx-lang', t: 'Hush language & help', d: 'Sanctum · More', route: 'HushSettings', reveal: ['HushSettings', 'more'], words: 'language region help about' },
+  { id: 'hblocked', t: 'Blocked people', d: 'People you blocked', route: 'HushBlocked' },
+] as (Omit<Entry, 'side'> & { side?: Side })[]).map(e => ({ ...e, side: e.side ?? ((e.route.startsWith('Hush') ? 'hush' : 'glow') as Side), syn: SYN[e.id] }));
+const INDEX = build(SETTINGS_INDEX);      // once, in memory
+
+export function SettingsFinder({ navigation, side = 'glow' }: { navigation: any; side?: Side }) {
+  const features = useConfig(x => x.cfg.features); const mine = useStore(x => x.settings) as any;
+  const [q, setQ] = useState(''); const [favs, setFavs] = useState<string[]>([]); const [recent, setRecent] = useState<string[]>([]);
+  const account = useSession(x => x.activeId); const { favs: KEY, recent: RECENT } = searchKeys(account);
+  useEffect(() => { setFavs([]); setRecent([]); let live = true;      // a switch never shows the last account's list, even for a moment
+    for (const [k, set] of [[KEY, setFavs], [RECENT, setRecent]] as const) AsyncStorage.getItem(k).then(v => { try { const x = JSON.parse(v || '[]'); if (live && Array.isArray(x)) set(x.filter((i: unknown) => typeof i === 'string')); } catch { /* ignore */ } }).catch(() => {});
+    return () => { live = false; }; }, [KEY, RECENT]);
+  const toggle = (id: string) => { const next = favs.includes(id) ? favs.filter(x => x !== id) : [...favs, id].slice(-8); setFavs(next); AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {}); };
+  const open = (e: Entry) => { const next = [e.id, ...recent.filter(x => x !== e.id)].slice(0, 10); setRecent(next); AsyncStorage.setItem(RECENT, JSON.stringify(next)).catch(() => {}); openEntry(e, navigation, useSectionsOpen.getState().reveal, tabAlias); };
+  const hits = useMemo(() => search(INDEX, q, { side, features, favs, recent }), [q, side, features, favs, recent]);
+  if (!searchShown(features, mine)) return null;
+  const fav = SETTINGS_INDEX.filter(e => favs.includes(e.id) && search(INDEX, e.t, { side, features }).some(h => h.e.id === e.id));
+  const row = (e: Entry, other = false) => <Row key={e.id} icon="spark" title={e.t} sub={other ? `${e.side === 'hush' ? 'Hush' : 'Glow'} · ${e.d}` : e.d} onPress={() => open(e)}
+    right={<Text onPress={() => toggle(e.id)} accessibilityRole="button" accessibilityLabel={favs.includes(e.id) ? `Remove ${e.t} from favourites` : `Add ${e.t} to favourites`} style={{ fontSize: 20, color: favs.includes(e.id) ? C.violet : C.inkSoft, padding: 8 }}>{favs.includes(e.id) ? '★' : '☆'}</Text>} />;
+  return (
+    <View style={{ marginBottom: 12 }}>
+      <Field placeholder="Search settings" value={q} onChangeText={setQ} accessibilityLabel="Search settings" maxLength={80} />
+      {q.trim() ? <Card>{hits.length ? hits.map(h => row(h.e, h.other)) : <Text style={T.small}>No setting matches “{q}”.</Text>}</Card>
+        : fav.length ? <Card><Text style={[T.small, { marginBottom: 4 }]}>Favourites</Text>{fav.map(e => row(e))}</Card> : null}
+    </View>
+  );
+}
+
+/** The person's own switch (Glow and Hush share it: one setting). Hidden when the admin has switched search off. */
+export function SettingsSearchToggle({ hush = false }: { hush?: boolean }) {
+  const admin = useConfig(x => x.cfg.features.settingsSearch !== false); const on = useStore(x => (x.settings as any).showSettingsSearch !== false); const set = useStore(x => x.setSetting);
+  if (!admin) return null;
+  const T_ = hush ? require('../chat/ui').CToggle : require('../components/UI').Toggle;
+  return <T_ value={on} onChange={(v: boolean) => set('showSettingsSearch' as any, v as any)} label="Show settings search" />;
+}
