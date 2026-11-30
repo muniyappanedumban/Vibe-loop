@@ -471,7 +471,26 @@ def a_members_boost_asks_the_wallets_owner(S):
             with S() as db: u = get(db, U); u.suspended, u.settings = False, {}; db.scalar(select(SB.SparkBoost).where(SB.SparkBoost.author_id == OK)).advertiser_id = None; db.commit()
             assert not live()      # no wallet, no owner
         finally: sh.RA.wallet = keep
-CASES = [friends_series_reels_and_shops, planted_slips_are_found, strangers_moods_and_new_chats, the_live_position_ends, a_members_boost_asks_the_wallets_owner, every_route_is_on_a_list, doors_that_build_the_name_themselves, the_four_money_doors, cancelled_comes_back_once, after_a_real_erasure, changed_in_place_is_seen, repaired_in_pages_and_at_the_start, the_list_is_written_with_the_date, no_question_reads_all_people, no_word_of_theirs_under_posts, no_live_of_theirs, nothing_is_sent_with_their_name, the_wallet_is_not_touched, the_strong_lock_comes_first, no_circle, every_door_asks, hidden_at_once, cancelling_brings_everything_back, it_waits_for_money, an_odd_note_holds_nothing_up, a_question_that_fails_erases_nobody, suspended_and_waiting, at_once_waits_too, the_staff_wait_too, every_kind_has_words, nothing_more_is_sold_for_them]
+def a_copied_name_goes_too(S):
+    """Loop.members and mention stickers hold a copy of the name; found by the sweep. An id that only looks alike stays."""
+    from app.routes_blink_stickers import BlinkSticker
+    setup(S, at=None)
+    seat = lambda i: {"id": i, "name": "N " + i, "hue": 1, "joinedAt": 1}
+    with S() as db:
+        for i in ("cp_l", "cp_l2"):
+            if x := db.get(M.Loop, i): db.delete(x)
+        for i in ("cp_s", "cp_s2"):
+            if x := db.get(BlinkSticker, i): db.delete(x)
+        db.flush(); db.add(M.Loop(id="cp_l", owner_id=OK, title="t", template="x", status="testing", size_limit=5, min_score=1, window_hours=1, members=[seat(U), seat(ME), seat(U + "2")])); db.add(M.Loop(id="cp_l2", owner_id=OK, title="t", template="x", status="testing", size_limit=5, min_score=1, window_hours=1, members=[seat(U + "2")]))
+        db.add(M.Spark(id="cp_sp", author_id=OK, text="t", hue=1)) if not db.get(M.Spark, "cp_sp") else None; db.flush()
+        for i, w in (("cp_s", U), ("cp_s2", U + "2")): db.add(BlinkSticker(id=i, spark_id="cp_sp", kind="mention", config={"userId": w, "handle": "@" + w, "name": "N"}))
+        db.commit()
+    with S() as db: assert "copied names" not in T.purge_user.__globals__["erase_steps"](db, U); db.commit()
+    assert [m["id"] for m in q(S, lambda db: db.get(M.Loop, "cp_l").members)] == [ME, U + "2"] and q(S, lambda db: db.get(M.Loop, "cp_l2").members) == [seat(U + "2")]
+    assert q(S, lambda db: db.get(BlinkSticker, "cp_s").config) == {"userId": U, "handle": "", "name": "Deleted account"} and q(S, lambda db: db.get(BlinkSticker, "cp_s2").config["name"]) == "N"
+    with S() as db: [db.delete(db.get(M.Loop, i)) for i in ("cp_l", "cp_l2")]; [db.delete(db.get(BlinkSticker, i)) for i in ("cp_s", "cp_s2")]; db.delete(db.get(M.Spark, "cp_sp")); db.commit()
+    setup(S)
+CASES = [a_copied_name_goes_too, friends_series_reels_and_shops, planted_slips_are_found, strangers_moods_and_new_chats, the_live_position_ends, a_members_boost_asks_the_wallets_owner, every_route_is_on_a_list, doors_that_build_the_name_themselves, the_four_money_doors, cancelled_comes_back_once, after_a_real_erasure, changed_in_place_is_seen, repaired_in_pages_and_at_the_start, the_list_is_written_with_the_date, no_question_reads_all_people, no_word_of_theirs_under_posts, no_live_of_theirs, nothing_is_sent_with_their_name, the_wallet_is_not_touched, the_strong_lock_comes_first, no_circle, every_door_asks, hidden_at_once, cancelling_brings_everything_back, it_waits_for_money, an_odd_note_holds_nothing_up, a_question_that_fails_erases_nobody, suspended_and_waiting, at_once_waits_too, the_staff_wait_too, every_kind_has_words, nothing_more_is_sold_for_them]
 @pytest.mark.parametrize("case", CASES, ids=lambda f: f.__name__)
 def test_rule(client, case):
     from app.db import SessionLocal

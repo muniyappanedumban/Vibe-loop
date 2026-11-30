@@ -302,13 +302,15 @@ def decide(lid: str, uid: str, b: dict = Body(...), u: M.User = Depends(current_
 from .text_script import script_lang  # noqa: E402,F401  (shared with creator tools)
 
 
-def _names(l): return {m["id"]: m.get("name") for m in live_members(l)}
+def _names(db, l):
+    from .leaving import leaving_ids
+    away = leaving_ids(db); return {m["id"]: m.get("name") for m in live_members(l) if m["id"] not in away}
 
 
 # PRD-008 fan persona cards — from what members actually did in this Loop (rules shown, not a model)
 @router.get("/loops/{lid}/personas")
 def personas(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    l = _owner(db, u, lid); rs = _reactions(db, lid); names = _names(l); out = []
+    l = _owner(db, u, lid); rs = _reactions(db, lid); names = _names(db, l); out = []
     for mid, name in names.items():
         mine = [r for r in rs if r.member_id == mid and not r.anonymous];   # what was said without a name isn't put beside one
         kinds = {k: sum(1 for r in mine if r.kind == k) for k in ("share", "work", "forme", "skip")}
@@ -367,7 +369,7 @@ def resend(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db:
 # PRD-027 private highlight reel of the best reactions (owner only; anonymous ones stay anonymous)
 @router.get("/loops/{lid}/highlights")
 def highlights(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    l = _owner(db, u, lid); names = _names(l); rank = {"forme": 3, "share": 2, "work": 1, "skip": 0}
+    l = _owner(db, u, lid); names = _names(db, l); rank = {"forme": 3, "share": 2, "work": 1, "skip": 0}
     rs = sorted([r for r in _reactions(db, lid) if (r.text or "").strip()], key=lambda r: (rank.get(r.kind, 0), len(r.text)), reverse=True)[:12]
     return {"items": [{"version": r.version, "kind": r.kind, "text": r.text, "by": None if r.anonymous else names.get(r.member_id), "at": r.at} for r in rs]}
 

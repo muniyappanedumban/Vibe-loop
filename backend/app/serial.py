@@ -14,12 +14,14 @@ def reactor(r: M.Reaction) -> str:
     return "anon_" + hmac.new(JWT_SECRET.encode(), f"loop-reaction:{r.loop_id}:{r.member_id}".encode(), hashlib.sha256).hexdigest()[:16]
 
 def loop_json(db: Session, l: M.Loop, rs: list | None = None) -> dict:
+    from .leaving import leaving_ids
     from .routes_loop_extras import live_members
+    away = leaving_ids(db)      # the copied name in Loop.members is filtered where it is shown; the row stays, so cancelling brings it back
     if rs is None: rs = db.scalars(select(M.Reaction).where(M.Reaction.loop_id == l.id).order_by(M.Reaction.at)).all()
     return {"id": l.id, "title": l.title, "template": l.template, "sizeLimit": l.size_limit, "minScore": l.min_score, "windowHours": l.window_hours,
-            "members": live_members(l), "drafts": l.drafts, "status": l.status, "openedAt": l.opened_at, "invite": l.invite, "notes": l.notes,
+            "members": [m for m in live_members(l) if m["id"] not in away], "drafts": l.drafts, "status": l.status, "openedAt": l.opened_at, "invite": l.invite, "notes": l.notes,
             "silent": l.silent, "paidOnly": l.paid_only, "dna": l.dna, "failReason": l.fail_reason, "demo": l.demo, "score": loop_score(l, rs),
-            "reactions": [{"id": r.id, "memberId": reactor(r), "version": r.version, "kind": r.kind, "text": r.text, "at": r.at, "anonymous": r.anonymous} for r in rs]}
+            "reactions": [{"id": r.id, "memberId": reactor(r) if r.member_id not in away else "left", "version": r.version, "kind": r.kind, "text": r.text, "at": r.at, "anonymous": r.anonymous} for r in rs]}
 
 def me_id(uid: str, me: M.User) -> str: return "me" if uid == me.id else uid
 

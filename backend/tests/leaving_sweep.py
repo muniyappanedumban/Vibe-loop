@@ -43,7 +43,7 @@ def value(c, table, n, now, ids, flip=False):
     if c.primary_key and t is str: return f"swr{n}{'f' if flip else ''}_{table}"[: getattr(c.type, "length", 40) or 40]
     if c.primary_key and t is int and c.autoincrement: return None
     if name in ("audience", "visibility"): return "public"
-    if name == "status" or name == "state": return STATUS[n % len(STATUS)]
+    if t is str and name in ("status", "state"): return STATUS[n % len(STATUS)]
     if t is bool: return name not in ("hidden", "held", "suspended", "deleted", "private", "close", "reminded", "anonymous", "revoked")
     if t in (int, float):
         if any(w in name for w in ("ends", "expires", "end_at", "renews", "until", "reveal", "due", "event_at", "starts_at", "start")): return now + DAY // 2 if "start" not in name else (now + DAY // 4 if n % 2 else now - 60_000)

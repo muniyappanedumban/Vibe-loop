@@ -72,6 +72,16 @@ def _loop_offers(db: Session, uid: str):
             new = {f: [x for x in xs if not (isinstance(x, dict) and x.get("uid") == uid)] if isinstance(xs, list) else xs for f, xs in v.items() if f != uid}
             if new != v: k.value = new
 
+def _copied_names(db: Session, uid: str):
+    """Other people's rows that hold a COPY of the name: a Loop's members (the seat goes) and a mention sticker (the words go). Loops in one order, each taken and read again."""
+    from sqlalchemy import String, cast
+    from .routes_blink_stickers import BlinkSticker
+    for i in sorted(db.scalars(select(M.Loop.id).where(cast(M.Loop.members, String).contains(uid, autoescape=True)))):
+        l = db.get(M.Loop, i, with_for_update=True, populate_existing=True); now = [m for m in (l.members if l else None) or [] if not (isinstance(m, dict) and m.get("id") == uid)]
+        if l and now != (l.members or []): l.members = now
+    for s in db.scalars(select(BlinkSticker).where(BlinkSticker.kind == "mention", cast(BlinkSticker.config, String).contains(uid, autoescape=True))):
+        if isinstance(s.config, dict) and s.config.get("userId") == uid: s.config = {**s.config, "handle": "", "name": "Deleted account"}
+
 def _conversions(db: Session, uid: str):
     from .routes_ad_measure import forget
     forget(db, uid)
@@ -146,6 +156,7 @@ def run(db: Session, uid: str) -> list[str]:
     from .db import Base
     bad, mine = [], set(); steps = [("posts", lambda: mine.update(posts(db, uid))), ("kv by person", lambda: _kv_by_part(db, BY_PERSON, {uid})), ("kv by post", lambda: _kv_by_part(db, BY_POST, mine)), ("dead letters", lambda: _dead_letters(db, uid))]
     steps.append(("loop offers", lambda: _loop_offers(db, uid)))
+    steps.append(("copied names", lambda: _copied_names(db, uid)))
     steps.append(("ad conversions", lambda: _conversions(db, uid)))
     for ns, f in BY_OWNER.items():
         steps.append((f"kv {ns}", lambda ns=ns, f=f: [db.delete(r) for r in db.scalars(select(M.KV).where(M.KV.ns == ns, M.KV.value[f].as_string() == uid))]))
