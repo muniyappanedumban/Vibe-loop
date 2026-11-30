@@ -19,7 +19,7 @@ def no_payments() -> bool: return _set("NO_PAYMENTS")
 def no_health() -> bool: return _set("NO_HEALTH")
 def no_lifereel() -> bool: return _set("NO_LIFEREEL")
 
-MONEY = ("money", "subscriptions", "store", "tips", "ads", "platformFees")      # routes_money.FLAGS
+MONEY = ("money", "subscriptions", "store", "tips", "ads", "platformFees", "earn")      # routes_money.FLAGS
 HEALTH = ("emergencyCard", "workoutPair", "moodWeather", "checkInCircle", "habitBuddies")
 
 def payments_closed() -> None:

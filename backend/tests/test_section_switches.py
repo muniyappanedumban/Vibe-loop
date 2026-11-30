@@ -4,9 +4,7 @@ from tests.test_user_app import put
 
 def off(client, admin, name): assert put(client, admin, "base", {"features": {name: False}}).status_code == 200
 
-@pytest.mark.parametrize("name,method,path,body", [
-    ("groupInvites", "get", "/me/group-invites", None), ("collabRequests", "get", "/me/collab-requests", None),
-    ("discover", "get", "/trends/regional", None), ("recall", "get", "/me/recently-viewed", None)])
+@pytest.mark.parametrize("name,method,path,body", [("discover", "get", "/trends/regional", None)])
 def test_on_by_default_and_off_refuses(client, riya, admin, name, method, path, body):
     assert getattr(client, method)(path, headers=riya).status_code == 200
     off(client, admin, name); r = getattr(client, method)(path, headers=riya); assert r.status_code == 404 and "switched off" in r.text
@@ -32,3 +30,10 @@ def test_every_name_the_app_reads_is_there():
     from app.config_resolver import BASE
     names = "groupInvites collabRequests createHub feedPrefs library live loops nearby postArchive recall studioFx addonsHub brandEnquiry catalog earn insights keepers levelUp memeMaker posterMaker socOriginals discover".split()
     assert all(n in BASE["features"] for n in names) and BASE["features"]["nearby"] is False and all(BASE["features"][n] for n in names if n not in ("nearby", "live"))
+
+@pytest.mark.parametrize("name,path", [("groupInvites", "/me/group-invites"), ("collabRequests", "/me/collab-requests"), ("recall", "/me/recently-viewed")])
+def test_what_a_person_must_see_to_decline_or_clear_stays_readable(client, riya, admin, name, path):
+    off(client, admin, name); assert client.get(path, headers=riya).status_code == 200      # vibeloop5's U1
+def test_earn_is_a_money_section():
+    from app import first_release as FR
+    assert "earn" in FR.MONEY
