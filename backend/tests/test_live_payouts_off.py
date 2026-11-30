@@ -7,6 +7,7 @@ from app.providers import cashfree_payouts, razorpayx
 from tests.test_admin_roles import as_role
 from tests.test_payouts_kyc import KYC, approve, request_payout, setup
 U = "/admin/payouts/live"
+pytestmark = pytest.mark.usefixtures("dated")   # payouts are for adults (adult.need_adult); the seed's people have no date, as in test_payouts_kyc
 
 @pytest.fixture(autouse=True)
 def sent(monkeypatch):
