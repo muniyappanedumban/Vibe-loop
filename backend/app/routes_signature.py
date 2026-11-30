@@ -58,7 +58,7 @@ def get_chain(sid: str, u: M.User = Depends(current_user), db: Session = Depends
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({f.author_id for f in frames})))}
     return {"rootId": root.id, "open": bool(root.chain_open), "frames": [{
         "id": f.id, "by": "me" if f.author_id == u.id else f.author_id, "user": user_json(users[f.author_id]) if f.author_id in users else None,
-        "hue": f.hue, "text": f.text, "lens": f.lens, "mediaUrl": f.media_url, "place": f.place, "at": f.at} for f in frames]}
+        "hue": f.hue, "text": f.text, "lens": f.lens, "mediaUrl": f.media_url, "place": __import__("app.serial", fromlist=["safe_place"]).safe_place(f.place), "at": f.at} for f in frames]}
 
 @router.post("/chains/{sid}/close")
 def close_chain(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

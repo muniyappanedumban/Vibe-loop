@@ -16,13 +16,26 @@ def me_id(uid: str, me: M.User) -> str: return "me" if uid == me.id else uid
 
 POST_COMMENTS_INLINE = 50  # comments embedded per post; the full list is paged via GET /posts/{id}/comments
 
+import re as _re
+COORDS = _re.compile(r"-?\d{1,3}\.\d+\s*,\s*-?\d{1,3}\.\d+")   # vibeloop4 #64: an exact position written as a place name
+
+def safe_place(v: str | None) -> str | None:
+    """A place name never carries coordinates out of the server (older rows stored "Near 12.97, 77.59")."""
+    return None if not v or COORDS.search(v) else v
+
+def no_coords(v: str | None) -> str | None:
+    """On write: a place that is really a position is refused, not stored."""
+    if v and COORDS.search(v):
+        from fastapi import HTTPException; raise HTTPException(400, "A place is a name, not coordinates")
+    return v
+
 def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> dict:
     """pre = output of preload_posts() for batch serialization (feed/bootstrap); None → per-post queries."""
     if pre is None: pre = preload_posts(db, [p])
     counts = dict(p.seed_reactions or {})
     for k, n in pre["reacts"].get(p.id, {}).items(): counts[k] = counts.get(k, 0) + n
     cms = pre["comments"].get(p.id, [])
-    return {"id": p.id, "by": me_id(p.author_id, me), "kind": p.kind, "text": p.text, "hue": p.hue, "mood": p.mood, "interest": p.interest, "place": p.place,
+    return {"id": p.id, "by": me_id(p.author_id, me), "kind": p.kind, "text": p.text, "hue": p.hue, "mood": p.mood, "interest": p.interest, "place": safe_place(p.place),
             "bg": p.bg, "slides": p.slides, "at": p.at, "shares": p.shares, "views": p.views, "mine": p.author_id == me.id,
             "reactions": {**{k: counts.get(k, 0) for k in ["heart", "fire", "laugh", "touch", "clap", "boom"]}, **{k: n for k, n in counts.items() if k.startswith("m") and n >= 1}},
             "comments": [{"by": me_id(c.by, me), "text": c.text, **({"mediaUrl": c.media_url} if c.media_url else {}), **({"moji": c.moji} if c.moji is not None else {})} for c in cms],  # Rich Replies show in previews

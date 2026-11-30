@@ -37,7 +37,8 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
     if b.text is not None:
         if not b.text.strip() and not (p.media_url or p.media or p.poll): raise HTTPException(400, "A post without a photo, video or sound needs words")
         p.text = b.text.strip()
-    if "place" in b.model_fields_set: p.place = (b.place or "").strip() or None
+    if "place" in b.model_fields_set:
+        from .serial import no_coords; p.place = no_coords((b.place or "").strip()) or None
     if b.audience: p.audience = b.audience
     if b.media is not None:
         if p.kind not in ("photo", "carousel", "motion"): raise HTTPException(400, "This post type has no photos or videos")
