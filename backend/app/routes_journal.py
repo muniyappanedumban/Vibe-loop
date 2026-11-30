@@ -95,3 +95,32 @@ def backfill(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
         pass
     audit(db, a.handle, "journal.backfill", str(n)); db.commit()
     return n
+
+
+# ---------- R26 income dashboard: every money stream, from the double-entry journal (the books), never from orders ----------
+STREAMS = {"revenue_commission": "Creator sales commission (tips, store, memberships, gifts, coaching)",
+           "revenue_subscription": "VibeLoop subscriptions", "revenue_ads": "Ads and leads (campaign and lead spend, net of ad refunds and GST)"}
+
+
+@router.get("/admin/finance/income")
+def income(months: int = Query(12, ge=1, le=36), includeTest: bool = False, a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
+    """Income per stream and per month (IST), from journal lines on the revenue accounts (credits are income, so the sign is flipped).
+    Test-mode entries are left out unless asked for. Viewing is audited (finance data)."""
+    import datetime as dt
+    from sqlalchemy import select as _sel
+    q = _sel(J.JournalLine.account, J.JournalLine.amount, J.JournalEntry.kind, J.JournalEntry.at).join(J.JournalEntry, J.JournalEntry.id == J.JournalLine.entry_id) \
+        .where(J.JournalLine.account.in_(tuple(STREAMS)))
+    if not includeTest: q = q.where(J.JournalEntry.test_mode.is_(False))
+    IST = dt.timezone(dt.timedelta(hours=5, minutes=30)); now = dt.datetime.now(IST)
+    keys = []; y, m = now.year, now.month
+    for _ in range(months): keys.append(f"{y:04d}-{m:02d}"); y, m = (y - 1, 12) if m == 1 else (y, m - 1)
+    by_month = {k: {"month": k, **{s: 0 for s in STREAMS}, "total": 0} for k in reversed(keys)}
+    totals = {s: 0 for s in STREAMS}; by_kind: dict[str, int] = {}
+    for acct, amt, kind, at in db.execute(q):
+        inc = -int(amt); totals[acct] += inc; by_kind[kind] = by_kind.get(kind, 0) + inc
+        k = dt.datetime.fromtimestamp(at / 1000, IST).strftime("%Y-%m")
+        if k in by_month: by_month[k][acct] += inc; by_month[k]["total"] += inc
+    audit(db, a.handle, "finance.income.view", f"months={months} includeTest={includeTest}"); db.commit()
+    return {"currency": "INR", "unit": "paise", "streams": [{"key": s, "label": STREAMS[s], "total": totals[s]} for s in STREAMS],
+            "total": sum(totals.values()), "byEntryKind": by_kind, "byMonth": list(by_month.values()), "includesTest": includeTest,
+            "source": "journal (double-entry books): revenue accounts only; creator payables and advertiser wallets are not income"}
