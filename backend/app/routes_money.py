@@ -3,7 +3,7 @@ No fake payments: orders get a real provider payment link, and only a signature-
 import hashlib, json, logging, time
 from sqlalchemy.exc import IntegrityError
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Body, Request, Header
+from fastapi import APIRouter, Depends, HTTPException, Body, Request, Header, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
@@ -85,6 +85,17 @@ def checkout_provider(db: Session) -> str:
     return "razorpay"   # none usable: the sandbox (staging) or the 409 below answers
 
 
+def fee_quote(db: Session, kind: str, amount: int, creator_id: str | None) -> dict:
+    """ONE LIST 1493/1661: what the platform keeps, shown BEFORE payment, by the same rule the paid path books
+    (ledger.split: versioned rule, else feePercent when platformFees is on). The payer pays `amount` either way; the fee comes
+    out of the creator's share. A subscription or a sale with no creator is VibeLoop's own sale: no fee line."""
+    from . import ledger
+    product = ledger.ORDER_PRODUCT.get(kind, kind)
+    if not creator_id or product == "subscription": return {"amount": amount, "platformFee": 0, "creatorGets": 0, "creatorSale": False}
+    sp = ledger.split(db, amount, product, creator_id)
+    return {"amount": amount, "platformFee": sp["commission"], "creatorGets": sp["creatorShare"], "creatorSale": True}
+
+
 def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: str | None, amount: int, currency: str, provider: str | None, description: str, note: str = "") -> dict:
     """Creates the order + a real hosted payment link. 409 when the admin hasn't configured the provider."""
     from .first_release import payments_closed; payments_closed()   # every order comes through here: before anything is written or a payment page is asked for
@@ -101,11 +112,12 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
         raise HTTPException(409, NOT_CONFIGURED)
     o = M.Order(user_id=u.id, kind=kind, ref_id=ref_id, creator_id=creator_id, amount=amount, currency=currency, provider=provider,
                 test_mode=(cfg or {}).get("mode") != "live", note=note[:200])
+    q = fee_quote(db, kind, amount, creator_id); o.fee = q["platformFee"]   # the quote; the paid path books the authoritative value
     db.add(o); db.flush()
     if not cfg:  # staging/dev sandbox: built-in checkout page, always test mode
         link = sandbox.link(o.id); o.provider_ref, o.pay_url, o.test_mode = link["ref"], link["url"], True
         audit(db, u.handle, "order.create", f"{o.id} {kind} {amount} {currency} via sandbox"); db.commit()
-        return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "sandbox": True, "testMode": True,
+        return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "sandbox": True, "testMode": True, "feeQuote": q,
                 "message": "Opens the sandbox checkout (staging — no real money)."}
     try:
         if provider == "razorpay": link = razorpay.create_link(cfg, order_id=o.id, amount=amount, currency=currency, description=description, email=u.email, name=u.name, methods=methods)
@@ -116,7 +128,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
         raise HTTPException(502, "The payment page couldn't be opened. Nothing was charged. Please try again.")
     o.provider_ref, o.pay_url = link["ref"], link["url"]
     audit(db, u.handle, f"order.create", f"{o.id} {kind} {amount} {currency} via {provider}"); db.commit()
-    return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "sandbox": False, "testMode": o.test_mode,
+    return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "sandbox": False, "testMode": o.test_mode, "feeQuote": q,
             "message": "Opens the payment page. Your order is confirmed only after the payment provider confirms it." + (" (test mode — no real money)" if o.test_mode else "")}
 
 def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | None:
@@ -147,6 +159,14 @@ def plans(module: Literal["glow", "hush"] | None = None, u: M.User = Depends(cur
     gate(db, u, "subscriptions"); c = country_of(u)
     out = [plan_json(db, p, c) for p in db.scalars(select(M.Plan).where(M.Plan.active == True).order_by(M.Plan.sort, M.Plan.at))]  # noqa: E712
     return [x for x in out if not module or x["module"] in (module, "both")]
+
+@router.get("/money/fee-quote")
+def quote(kind: Literal["tip", "product", "membership", "gift"], amount: int = Query(ge=100, le=10_000_000), creatorId: str = Query(max_length=40),
+          u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Before checkout: the platform fee and what the creator gets, for this kind and amount (row 1661)."""
+    gate(db, u, "money")
+    if not db.get(M.User, creatorId): raise HTTPException(404, "Creator not found")
+    return fee_quote(db, kind, amount, creatorId)
 
 class SubscribeIn(BaseModel): planId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] | None = None
 @router.post("/money/subscribe")

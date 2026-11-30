@@ -115,3 +115,26 @@ def test_emergency_off_also_stops_the_sandbox(client, admin, riya, sandbox):
     r = client.post("/money/tips", json={"to": "u4", "amount": 5000}, headers=riya)
     assert r.status_code == 503 and "paused" in r.json()["detail"]
     with SessionLocal() as db: assert db.query(M.Order).count() == n
+
+
+# ---- ONE LIST 1493 / 1661: the platform fee is shown before payment, by the rule the paid path books
+def test_fee_is_quoted_before_payment_and_equals_what_is_booked(client, admin, riya, sandbox):
+    from tests.test_sandbox import money as _m
+    _m(client, admin)                        # platformFees on, feePercent default 8
+    q = client.get("/money/fee-quote", params={"kind": "tip", "amount": 10000, "creatorId": "u4"}, headers=riya).json()
+    assert q == {"amount": 10000, "platformFee": 800, "creatorGets": 9200, "creatorSale": True}, q
+    r = client.post("/money/tips", json={"to": "u4", "amount": 10000}, headers=riya).json()
+    assert r["feeQuote"]["platformFee"] == 800
+    o = next(x for x in client.get("/money/me", headers=riya).json()["orders"] if x["id"] == r["orderId"])
+    assert o["status"] == "created" and o["fee"] == 800        # before payment, not 0
+    client.post(r["payUrl"][r["payUrl"].index("/sandbox/"):], data={"result": "paid"})
+    o = next(x for x in client.get("/money/me", headers=riya).json()["orders"] if x["id"] == r["orderId"])
+    assert o["status"] == "paid" and o["fee"] == 800          # the booked value matches the quote
+
+
+def test_fee_quote_needs_money_on_and_a_real_creator(client, admin, riya):
+    assert client.get("/money/fee-quote", params={"kind": "tip", "amount": 10000, "creatorId": "u4"}, headers=riya).status_code == 403
+    from tests.test_sandbox import money as _m
+    _m(client, admin)
+    assert client.get("/money/fee-quote", params={"kind": "tip", "amount": 10000, "creatorId": "nobody"}, headers=riya).status_code == 404
+    assert client.get("/money/fee-quote", params={"kind": "tip", "amount": 10000, "creatorId": "u4"}).status_code == 401
