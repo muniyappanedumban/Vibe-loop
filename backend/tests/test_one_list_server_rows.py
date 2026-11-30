@@ -92,8 +92,9 @@ def test_row542_ai_key_check_calls_the_chosen_provider_without_spending(monkeypa
     assert RI.test_ai({"provider": "other", "apiKey": "x"})["ok"] is False                 # models list only: no tokens are spent
 
 
-def test_row551_hush_never_shows_ads_and_the_switch_closes_glow_ads(client, riya, admin):
-    """Row 551 asked for ads in Hush and Glow; the later rule (routes_ads: "Hush never shows ads") wins. Recorded for the owner."""
+def test_row551_the_legacy_chat_slot_never_serves_and_the_switch_closes_glow_ads(client, riya, admin):
+    """Row 551: the owner approved Hush ads after the first release (R26; vibeloop5's feat/hush-ads-switch, test_hush_ads). Here only
+    the legacy chat_list slot is asked: it never serves, and the ads switch closes Glow ads."""
     assert client.get("/ads/slot", params={"place": "chat_list"}, headers=riya).json() == {"ad": None, "slab": None}
     set_features(client, admin, ads=False)
     r = client.get("/ads/slot", params={"place": "feed"}, headers=riya)
