@@ -89,3 +89,11 @@ def test_row542_ai_key_check_calls_the_chosen_provider_without_spending(monkeypa
     assert RI.test_ai({"provider": "openai", "apiKey": "sk-test"})["ok"] and seen[-1][0] == "https://api.openai.com/v1/models" and seen[-1][1] == {"Authorization": "Bearer sk-test"}
     assert RI.test_ai({"provider": "gemini", "apiKey": "g"})["ok"] and seen[-1][0].endswith("/v1beta/models") and seen[-1][2] == {"key": "g"}
     assert RI.test_ai({"provider": "other", "apiKey": "x"})["ok"] is False                 # models list only: no tokens are spent
+
+
+def test_row551_hush_never_shows_ads_and_the_switch_closes_glow_ads(client, riya, admin):
+    """Row 551 asked for ads in Hush and Glow; the later rule (routes_ads: "Hush never shows ads") wins. Recorded for the owner."""
+    assert client.get("/ads/slot", params={"place": "chat_list"}, headers=riya).json() == {"ad": None, "slab": None}
+    set_features(client, admin, ads=False)
+    r = client.get("/ads/slot", params={"place": "feed"}, headers=riya)
+    assert r.status_code == 403 or r.json()["ad"] is None
