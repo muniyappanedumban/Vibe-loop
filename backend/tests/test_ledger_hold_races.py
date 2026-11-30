@@ -207,7 +207,7 @@ def test_a_risk_hold_that_ends_without_a_dispute_is_gone(client, sale):
 # ---------- what somebody else decided is never undone ----------
 def test_a_repeated_opened_event_does_not_reopen_a_closed_dispute(client, admin, sale):
     ev = {"event": "payment.dispute.created", "payload": {"dispute": {"entity": {"id": "dp_1", "amount": 10000}}, "payment": {"entity": {"notes": {"orderId": sale}}}}}
-    did = dispute(client, admin, sale); b = SessionLocal(); D._get(b, did); end(client, admin, did); D.from_webhook(b, "razorpay", ev); b.commit(); b.close()
+    did = dispute(client, admin, sale); b = SessionLocal(); had = D._get(b, did); assert had.value["status"] == "open"; end(client, admin, did); D.from_webhook(b, "razorpay", ev); b.commit(); b.close()
     with SessionLocal() as db: assert D._get(db, did).value["status"] == "won"
     assert not is_held("u4")
 def test_a_first_opened_event_is_stored(client, sale):
@@ -306,7 +306,7 @@ def test_link_and_lost_event_at_once_end_the_same(client, admin, sale, turn):
 @pytest.mark.parametrize("phase,want", [("lost", (10000, "chargeback")), ("won", (0, "paid"))])
 def test_an_outcome_that_is_the_first_we_hear_is_stored(client, sale, phase, want): hook(ev(phase, sale)); assert dp()["status"] == phase and back(sale) == want and not is_held("u4")
 def test_a_lost_event_for_a_dispute_closed_meanwhile_changes_and_reports_nothing(client, admin, sale):
-    did = dispute(client, admin, sale, "dp_w"); b = SessionLocal(); D._get(b, did); end(client, admin, did); D.from_webhook(b, "razorpay", ev("lost", sale, 4000)); b.commit(); b.close()
+    did = dispute(client, admin, sale, "dp_w"); b = SessionLocal(); had = D._get(b, did); assert had.value["status"] == "open"; end(client, admin, did); D.from_webhook(b, "razorpay", ev("lost", sale, 4000)); b.commit(); b.close()
     assert dp()["status"] == "won" and back(sale) == (0, "paid") and alerted(sale) == 0
 
 

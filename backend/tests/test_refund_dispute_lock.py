@@ -134,7 +134,7 @@ def test_the_disputes_row_is_read_again_under_its_lock(client, admin, oid):
     """This session had read it; meanwhile somebody closed it. Under the lock it sees that, whoever asks."""
     did = client.post("/admin/money/disputes", json={"orderId": oid, "amount": 10000, "providerRef": "dp_1", "reason": "bank says"}, headers=admin).json()["id"]
     with SessionLocal() as b:
-        assert D._get(b, did).value["status"] == "open"
+        had = D._get(b, did); assert had.value["status"] == "open"      # kept: an object nobody holds is forgotten by the session, and read anew by itself
         with SessionLocal() as a: k = D._get(a, did); k.value = {**k.value, "status": "won"}; a.commit()
         assert D._locked(b, did).value["status"] == "won"
         d = {**D._get(b, did).value, "status": "open"}; assert D.resolve(b, d, "lost", "@b")["status"] == "won"; b.rollback()
@@ -229,7 +229,7 @@ def test_the_refunds_order_is_locked_and_read_after_the_lock(client, admin, oid)
     rid = new(client, admin, oid).json()["id"]; out, read = [], threading.Event()
     def go():
         with SessionLocal() as b:
-            b.get(M.Order, oid); read.set(); r, o = RC.locked_refund(b, rid); out.append((r.id, o.id, o.status))
+            had = b.get(M.Order, oid); assert had.status == "paid"; read.set(); r, o = RC.locked_refund(b, rid); out.append((r.id, o.id, o.status))
     with SessionLocal() as a:
         a.get(M.Order, oid, with_for_update=True).status = "chargeback"; a.flush()
         t = threading.Thread(target=go); t.start()
@@ -440,7 +440,7 @@ def test_a_refund_never_overwrites_a_chargeback_and_is_flagged(client, admin, oi
 
 def test_two_people_closing_one_dispute_differently_the_first_wins(client, admin, oid):
     did = client.post("/admin/money/disputes", json={"orderId": oid, "amount": 10000, "providerRef": "dp_1", "reason": "bank says"}, headers=admin).json()["id"]
-    a, b = SessionLocal(), SessionLocal(); done = []; ra = D._get(a, did); db_ = dict(D._get(b, did).value)
+    a, b = SessionLocal(), SessionLocal(); done = []; ra = D._get(a, did); had = D._get(b, did); db_ = dict(had.value)
     ra.value = D.resolve(a, dict(ra.value), "won", "@a"); a.flush()
     t = threading.Thread(target=lambda: (D._save(b, D.resolve(b, db_, "lost", "@b")), b.commit(), done.append(1))); t.start(); t.join(1); assert not done
     a.commit(); t.join(10); a.close(); b.close()

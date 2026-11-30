@@ -114,7 +114,7 @@ def test_the_amount_must_match_when_the_provider_gives_one(client, admin, pid, m
     fake(monkeypatch, OK); send(client, admin, pid); hook(client, pid, amount=amount); assert (st(pid)[0] == "paid") is paid and audits("payout.alert", pid) == int(not paid)
 
 def test_two_settlements_at_once_count_once(client, admin, riya, pid, monkeypatch):
-    fake(monkeypatch, OK); send(client, admin, pid); a, b, done = SessionLocal(), SessionLocal(), []; b.get(M.Payout, pid)
+    fake(monkeypatch, OK); send(client, admin, pid); a, b, done = SessionLocal(), SessionLocal(), []; had = b.get(M.Payout, pid)
     P.settle(a, pid, "paid", "U", "webhook:razorpayx"); t = threading.Thread(target=lambda: (P.settle(b, pid, "failed", "U", "provider:razorpayx"), b.commit(), done.append(1))); t.start(); t.join(1); assert not done
     a.commit(); t.join(10); a.close(); b.close(); assert done and st(pid)[0] == "paid" and have(client, riya) == (90000, 10000)
 
@@ -311,7 +311,7 @@ def test_marking_paid_waits_for_the_row(client, admin, pid):
     t.join(10); assert waited and out == [409] and st(pid)[0] == "failed" and book(pid) == (0, 0)
 def test_what_was_read_before_the_lock_is_read_again(client, pid):
     with SessionLocal() as b:
-        assert b.get(M.Payout, pid).status == "approved"
+        had = b.get(M.Payout, pid); assert had.status == "approved"      # kept, else the session forgets it
         with SessionLocal() as a: a.get(M.Payout, pid).status = "paid"; a.commit()
         assert P.locked(b, pid).status == "paid"; b.rollback()
 
@@ -345,7 +345,7 @@ def test_the_stop_is_read_from_the_database(client):
     from app.pay_orders import PayError
     with SessionLocal() as db: db.merge(M.KV(ns="kill", key="payouts", value={"on": False})); db.commit()
     with SessionLocal() as b:
-        assert b.get(M.KV, ("kill", "payouts")).value == {"on": False}; V.payouts_stopped(b)
+        had = b.get(M.KV, ("kill", "payouts")); assert had.value == {"on": False}; V.payouts_stopped(b)
         with SessionLocal() as a: a.get(M.KV, ("kill", "payouts")).value = {"on": True}; a.commit()
         with pytest.raises(PayError): V.payouts_stopped(b)
         assert V.kill_on(b, "payouts") is True; b.rollback()

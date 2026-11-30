@@ -53,7 +53,7 @@ def test_cancel_waits_for_a_decision_and_changes_nothing(client, monkeypatch):
 def test_expiring_does_not_write_over_a_decision(client):
     rid = approval(); put(rid, at=1); a = SessionLocal(); r = a.get(MC.ApprovalRequest, rid, with_for_update=True); r.status = "executing"; a.flush()
     def go():
-        with SessionLocal() as db: db.get(MC.ApprovalRequest, rid); MC.expire_old(db); db.commit()
+        with SessionLocal() as db: had = db.get(MC.ApprovalRequest, rid); MC.expire_old(db); db.commit()
     t = threading.Thread(target=go); t.start(); t.join(0.7); a.commit(); a.close(); t.join(10); assert stored(rid).status == "executing"
 def test_an_old_pending_one_expires(client):
     rid = approval(); put(rid, at=1)

@@ -156,7 +156,7 @@ def test_lookups_that_prove_nothing_are_not_read_as_absent(monkeypatch):
 # ---------- B ----------
 def test_two_connections_mark_paid_once(client):
     oid = order("created", ref="pl_x"); a, b = SessionLocal(), SessionLocal(); done = []
-    b.get(M.Order, oid)                          # b read it as unpaid before a paid it, as a second webhook does
+    had = b.get(M.Order, oid)                          # b read it as unpaid before a paid it, as a second webhook does
     mark_paid(a, oid, "razorpay")                # a holds the row lock, not committed
     t = threading.Thread(target=lambda: (mark_paid(b, oid, "razorpay"), b.commit(), done.append(1))); t.start()
     t.join(1); assert not done                   # b waits for a
@@ -177,7 +177,7 @@ def test_two_renewals_at_once_both_extend_the_period(client):
         for _ in range(2):
             o = M.Order(user_id="usr_riya", kind="subscription", ref_id=pl, amount=4900, provider="razorpay", provider_ref="pl_r", note=f"renewal:{sid}"); db.add(o); db.flush(); oids.append(o.id)
         db.commit()
-    a, b = SessionLocal(), SessionLocal(); b.get(M.Subscription, sid); mark_paid(a, oids[0], "razorpay"); done = []
+    a, b = SessionLocal(), SessionLocal(); had = b.get(M.Subscription, sid); mark_paid(a, oids[0], "razorpay"); done = []
     a.flush(); t = threading.Thread(target=lambda: (mark_paid(b, oids[1], "razorpay"), b.commit(), done.append(1))); t.start(); t.join(1)
     a.commit(); t.join(10); a.close(); b.close(); assert done
     with SessionLocal() as db: assert db.get(M.Subscription, sid).renews_at == start + 2 * step
