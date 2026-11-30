@@ -264,7 +264,7 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int) -> boo
     if not ZN.allowed(u, t): return False  # #177 ZoneLock (fail closed for paid campaigns)
     if t.get("interests"):
         from .ads_auction import personalized
-        if not personalized(u): return False  # interest-targeted campaigns reach only known adults who switched personalized ads on
+        if not personalized(u, db): return False  # interest-targeted campaigns reach only known adults who switched personalized ads on
         mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])}
         if not mine & {str(x).lower() for x in t["interests"]}: return False
     if c.spent >= c.budget: return False
@@ -554,10 +554,10 @@ class AdPrefsIn(BaseModel):
     personalized: bool
 
 @router.get("/me/ad-preferences")
-def get_ad_prefs(u: M.User = Depends(current_user)):
+def get_ad_prefs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .ads_auction import known_adult, personalized
     adult, teen = known_adult(u), bool((u.profile or {}).get("teen"))
-    return {"personalized": personalized(u), "canPersonalize": adult, "hiddenAds": len(hidden_ads(u)),
+    return {"personalized": personalized(u, db), "canPersonalize": adult, "hiddenAds": len(hidden_ads(u)),
             "explain": "Personalized ads use only the interests you chose. Sponsored posts never use your messages, Moods, location history or "
                        "anything private. They are off until you turn them on; off, you still see sponsored posts, ranked only by where they appear." +
                        (" Personalized ads are always off for accounts under 18." if teen else "" if adult else " They need a date of birth that says you are 18 or more.")}
@@ -569,4 +569,4 @@ def put_ad_prefs(b: AdPrefsIn, u: M.User = Depends(current_user), db: Session = 
     if b.personalized and not known_adult(u): raise HTTPException(403, "Personalized ads need a date of birth that says you are 18 or more")
     soc = dict(u.social or {}); soc["adPrefs"] = {**(soc.get("adPrefs") or {}), "personalized": b.personalized}; u.social = soc
     audit(db, u.handle, "ads.prefs", f"personalized={b.personalized}"); db.commit()
-    return get_ad_prefs(u)
+    return get_ad_prefs(u, db)

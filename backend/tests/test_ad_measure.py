@@ -122,4 +122,4 @@ def _admin_personalization_on(monkeypatch):
     """R32 (1 Dec): personalised ads are the admin's switch, OFF by default (tests/test_personalized_admin_only.py).
     These cases test the per-person rules that apply once the admin has it on."""
     from app import ads_auction
-    monkeypatch.setattr(ads_auction, "admin_personalization_on", lambda: True)
+    monkeypatch.setattr(ads_auction, "admin_personalization_on", lambda db=None: True)
