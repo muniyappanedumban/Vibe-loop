@@ -1,6 +1,6 @@
 from fastapi import FastAPI, Depends, HTTPException, Query, Body
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, model_validator, PrivateAttr
 from typing import Literal
 import re
 from sqlalchemy import select, func, or_, and_, delete
@@ -508,7 +508,7 @@ class VideoEdit(BaseModel):
 class PostPoll(BaseModel):
     q: str = Field(min_length=1, max_length=140); options: list[str] = Field(min_length=2, max_length=4)
 class PostMediaIn(BaseModel): url: str = Field(max_length=120, pattern=r'^/media/[\w.-]+$')
-class PostIn(BaseModel): id: str | None = Field(default=None, pattern=r'^[\w-]{3,40}$'); kind: str = Field(max_length=20); text: str = Field(min_length=1, max_length=2200); hue: int = Field(default=200, ge=0, le=360); mood: str = Field(default="Happy", max_length=30); interest: str = Field(default="Life", max_length=30); place: str | None = Field(default=None, max_length=120); bg: str | None = Field(default=None, max_length=20); slides: int | None = Field(default=None, ge=0, le=20); mediaUrl: str | None = Field(default=None, max_length=120, pattern=r'^/media/[\w.-]+$'); lens: str | None = Field(default=None, max_length=20); lat: float | None = Field(default=None, ge=-90, le=90); lng: float | None = Field(default=None, ge=-180, le=180); tags: list[str] = Field(default_factory=list, max_length=20); collab: str | None = Field(default=None, max_length=40); sound: str | None = Field(default=None, max_length=80); audience: str = Field(default="public", max_length=12); edit: VideoEdit | None = None; aspect: Literal['16:9', '9:16', '1:1', '4:5'] | None = None; poll: PostPoll | None = None; media: list[PostMediaIn] | None = Field(default=None, max_length=20); publishAt: int | None = Field(default=None, ge=0)
+class PostIn(BaseModel): id: str | None = Field(default=None, pattern=r'^[\w-]{3,40}$'); kind: str = Field(max_length=20); text: str = Field(default="", max_length=2200); videoType: Literal["shorts", "story", "vlog", "promotion", "job", "other"] | None = None; hue: int = Field(default=200, ge=0, le=360); mood: str = Field(default="Happy", max_length=30); interest: str = Field(default="Life", max_length=30); place: str | None = Field(default=None, max_length=120); bg: str | None = Field(default=None, max_length=20); slides: int | None = Field(default=None, ge=0, le=20); mediaUrl: str | None = Field(default=None, max_length=120, pattern=r'^/media/[\w.-]+$'); lens: str | None = Field(default=None, max_length=20); lat: float | None = Field(default=None, ge=-90, le=90); lng: float | None = Field(default=None, ge=-180, le=180); tags: list[str] = Field(default_factory=list, max_length=20); collab: str | None = Field(default=None, max_length=40); sound: str | None = Field(default=None, max_length=80); audience: str = Field(default="public", max_length=12); edit: VideoEdit | None = None; aspect: Literal['16:9', '9:16', '1:1', '4:5'] | None = None; poll: PostPoll | None = None; media: list[PostMediaIn] | None = Field(default=None, max_length=20); publishAt: int | None = Field(default=None, ge=0); _content: bool = PrivateAttr(default=False)  # set by the server for kinds whose content isn't text or media (a link): never by a client
 @app.post("/posts")
 def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     from .review_account import names_nobody; names_nobody(db, u, b)
@@ -518,6 +518,8 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
         if ex.author_id != u.id: raise HTTPException(409, 'Post id exists')
         return post_json(db, ex, u)
     if b.kind not in ("photo", "carousel", "thought", "motion", "audio"): raise HTTPException(400, "Unknown post type")
+    b.text = (b.text or "").strip()
+    if not b.text and not b.mediaUrl and not b.media and not b.poll and not b._content: raise HTTPException(400, "Write something or add a photo, video or sound")      # a caption is optional; an empty post isn't
     if b.kind == "audio":  # Soundboard: audio posts (features.audioPosts) need an uploaded audio file
         from .routes_sounds import check_audio_post; check_audio_post(db, u, b.mediaUrl)
     if b.lens and b.lens not in LENS_KEYS: raise HTTPException(400, 'Unknown lens')
@@ -527,7 +529,9 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     if b.lens and b.lens != "none" and b.lens not in ua_get(ucfg, "defaults.glow.lenses"): raise HTTPException(400, 'This lens is turned off')
     if b.slides and b.slides > (mp := ua_get(ucfg, "limits.maxPhotosPerPost")): raise HTTPException(400, f'Posts can have at most {mp} photos')
     from .routes_schedule import check_media_list, check_publish_at
-    media = check_media_list(db, u, [m.url for m in b.media] if b.media else None, ua_get(ucfg, "limits.maxPhotosPerPost"), ua_get(ucfg, "limits.postVideoMaxSec"))
+    from .user_app import video_limit
+    vmax = video_limit(ucfg, b.videoType)      # the type's own longest length; refused when the admin turned it off
+    media = check_media_list(db, u, [m.url for m in b.media] if b.media else None, ua_get(ucfg, "limits.maxPhotosPerPost"), vmax)
     if media: b.mediaUrl = media[0]["url"]; b.slides = len(media) if len(media) > 1 else b.slides
     if media and len(media) > 1 and b.kind == "photo": b.kind = "carousel"
     publish_at = check_publish_at(db, u, b.publishAt) if b.publishAt is not None else None
@@ -539,17 +543,19 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     mark_public(db, b.mediaUrl, u)  # own media becomes public; someone else's private chat file is refused
     if b.edit and (not mf or mf.kind != "video"): raise HTTPException(400, 'Video edits need an uploaded video')
     if b.collab and not db.scalar(select(M.User).where(M.User.handle == ('@' + b.collab.lstrip('@')).lower())): raise HTTPException(404, 'Collab partner @ID not found')
-    data = b.model_dump(); aspect = data.pop('aspect', None); data['media_url'] = data.pop('mediaUrl'); data['tags'] = [t.strip()[:40] for t in data['tags'] if t.strip()]; data['id'] = data['id'] or M.nid('p')
+    data = b.model_dump(); aspect = data.pop('aspect', None); vtype = data.pop('videoType', None); data['media_url'] = data.pop('mediaUrl'); data['tags'] = [t.strip()[:40] for t in data['tags'] if t.strip()]; data['id'] = data['id'] or M.nid('p')
     data['media_kind'] = mf.kind if mf else None
     data['media'] = media; data['publish_at'] = publish_at; data.pop('publishAt', None)
     if publish_at: data['at'] = publish_at
     from .routes_uploads import check_video_length
-    check_video_length(mf, ua_get(ucfg, "limits.postVideoMaxSec"))
+    check_video_length(mf, vmax)
+    if b.videoType and not (mf and mf.kind == "video") and not any(x["kind"] == "video" for x in (media or [])): raise HTTPException(400, "A video type needs a video")
     if b.poll:
         if any(not o.strip() or len(o) > 60 for o in b.poll.options): raise HTTPException(400, 'Poll options are 1–60 characters')
         data['poll'] = {"q": b.poll.q.strip(), "options": [{"text": o.strip(), "votes": 0} for o in b.poll.options], "voters": {}}
     if db.get(M.Post, data['id']): raise HTTPException(409, 'Post id exists')
     p = M.Post(author_id=u.id, **data); db.add(p); db.flush()
+    if vtype: p.canvas = {**(p.canvas or {}), 'videoType': vtype}      # shown in post_json's canvas; the app lists by it
     if aspect: p.canvas = {**(p.canvas or {}), 'aspect': aspect}  # #366 crop preset for text (thought) posts; photos/video use Darkroom
     if b.collab:  # EM-13-111: the partner is asked first; the co-author label shows once they accept
         from .routes_collab import ask
