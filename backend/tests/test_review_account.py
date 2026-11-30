@@ -299,3 +299,10 @@ def test_a_gap_is_seen(plant):
     try: bare = unguarded(app)[1]
     except AssertionError as e: assert "mount" in plant and "Mount" in str(e); return
     assert bare and "mount" not in plant
+def test_behind_a_proxys_prefix_the_same_list_counts(client, acc):
+    """route_path takes a proxy's root_path off as Starlette does: a refused write stays refused, an allowed one still passes the guard (was: every write refused with a root_path)."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+    c = TestClient(app, root_path="/api")
+    assert c.put("/api/settings", json={"biometric": True}, headers=acc).status_code == 403
+    assert c.post("/api/auth/logout", headers=acc).status_code != 403

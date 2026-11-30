@@ -70,8 +70,10 @@ def need_for(method: str, path: str) -> str:
 class BusinessAccessMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
         tok = None
-        if request.url.path.startswith("/business/"):
-            tok = _need.set((need_for(request.method, request.url.path.rstrip("/")), request.headers.get("authorization", ""), request.headers.get("x-step-up", "")))
+        from .route_path import route_path
+        path = route_path(request.scope)
+        if path.startswith("/business/"):
+            tok = _need.set((need_for(request.method, path.rstrip("/")), request.headers.get("authorization", ""), request.headers.get("x-step-up", "")))
         try: return await call_next(request)
         finally:
             if tok is not None: _need.reset(tok)

@@ -9,6 +9,7 @@ Kept as one table so route owners don't each re-implement the check; adding a mo
 """
 import re
 from starlette.responses import JSONResponse
+from .route_path import route_path
 
 # (methods or None for all, regex on the path, flag)
 RULES: list[tuple[set[str] | None, re.Pattern, str]] = [(m, re.compile(p), f) for m, p, f in [
@@ -73,7 +74,7 @@ class FeatureGateMiddleware:
 
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http":
-            flag = flag_for(scope["method"], scope["path"])
+            flag = flag_for(scope["method"], route_path(scope))
             if flag:
                 from starlette.concurrency import run_in_threadpool
                 h = dict(scope.get("headers") or [])

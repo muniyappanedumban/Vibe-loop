@@ -125,7 +125,8 @@ def custom_perms(db: Session, uid: str) -> set[str]:
 def action_of(request: Request) -> str | None:
     """EM-19-024: which action an admin request is, applied centrally so every route gets it without per-route edits:
     DELETE → delete; …/approve, …/decide, …/review → approve; any path segment containing "export" → export."""
-    path = request.url.path.rstrip("/")
+    from .route_path import route_path
+    path = route_path(request.scope).rstrip("/")
     if request.method == "DELETE": return "delete"
     last = path.rsplit("/", 1)[-1]
     if request.method in ("POST", "PUT") and last in ("approve", "decide", "review", "verify"): return "approve"

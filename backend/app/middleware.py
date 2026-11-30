@@ -3,6 +3,7 @@ import json
 from sqlalchemy import select
 from .db import SessionLocal
 from . import models as M
+from .route_path import route_path
 
 MAX_BODY = 1_000_000  # 1 MB
 CHUNK_BODY = 5 * 1024 * 1024 + 64 * 1024  # v4 resumable chunk (5 MB) + slack
@@ -95,7 +96,7 @@ class SecurityMiddleware:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http": return await self.app(scope, receive, send)
         headers = dict(scope.get("headers") or [])
-        path, meth = scope.get("path", ""), scope.get("method")
+        path, meth = route_path(scope), scope.get("method")
         if path == "/media" and meth == "POST": cap = MEDIA_BODY  # photo/video uploads only
         elif meth == "PUT" and path.startswith("/uploads/") and path.endswith("/chunk"): cap = CHUNK_BODY  # resumable upload chunks
         else: cap = MAX_BODY
@@ -125,7 +126,7 @@ class SecurityMiddleware:
             # (LOAD-1: on the loop they serialised every request in the worker). Pool exhausted → shed with 503.
             import anyio
             from sqlalchemy.exc import TimeoutError as _PoolTimeout
-            try: blocked = await anyio.to_thread.run_sync(_gates, headers, path, scope["path"], scope.get("method", "GET"))
+            try: blocked = await anyio.to_thread.run_sync(_gates, headers, path, path, scope.get("method", "GET"))
             except _PoolTimeout: blocked = (503, "Busy right now — please try again in a moment", [(b"retry-after", b"2")])
             if blocked: return await _send_json(send, *blocked)
 
@@ -182,7 +183,7 @@ class RequestContextMiddleware:
         if scope.get("method") != "OPTIONS" and authz:   # DB work: in the thread pool, not on the event loop (LOAD-1)
             import anyio
             viewer = await anyio.to_thread.run_sync(touch_presence, authz)
-        tv, tm = VIEWER.set(viewer), MODULE.set(module_for(scope["path"]))
+        tv, tm = VIEWER.set(viewer), MODULE.set(module_for(route_path(scope)))
         async def send_wrapped(msg):
             if msg["type"] == "http.response.start":
                 status["code"] = msg["status"]; msg["headers"] = list(msg.get("headers", [])) + [(b"x-request-id", rid.encode())]
@@ -204,7 +205,7 @@ class JsonGZipMiddleware:
         from starlette.middleware.gzip import GZipMiddleware
         self.app, self.gz = app, GZipMiddleware(app, minimum_size=1024)
     async def __call__(self, scope, receive, send):
-        if scope["type"] == "http" and not scope["path"].startswith(("/media/", "/uploads/")): return await self.gz(scope, receive, send)
+        if scope["type"] == "http" and not route_path(scope).startswith(("/media/", "/uploads/")): return await self.gz(scope, receive, send)
         return await self.app(scope, receive, send)
 
 
@@ -218,7 +219,7 @@ class TimeoutMiddleware:
         self.app, self.timeout = app, REQUEST_TIMEOUT_SEC if timeout is None else timeout
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or self.timeout <= 0 or _match(scope.get("path", ""), self.EXEMPT):
+        if scope["type"] != "http" or self.timeout <= 0 or _match(route_path(scope), self.EXEMPT):
             return await self.app(scope, receive, send)
         import asyncio
         started = {"v": False}
@@ -247,7 +248,7 @@ class AdmissionMiddleware:
         self.inflight = 0; self.shed = 0
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or self.limit <= 0 or _match(scope.get("path", ""), self.EXEMPT):
+        if scope["type"] != "http" or self.limit <= 0 or _match(route_path(scope), self.EXEMPT):
             return await self.app(scope, receive, send)
         if self.inflight >= self.limit:
             self.shed += 1
