@@ -127,7 +127,7 @@ export function NewPost({ navigation, route }: any) {
   };
   const publish = async () => {
     if (mode === 'story' && heldChoice) return show(`${BLINK_NOT_YET} Choose who sees it again.`, 'err');
-    if (captionMissing(text, !!local || tray.items.length > 0 || !!fromHush?.url)) return show(mode === 'story' ? 'Add a line of text or a photo to your Blink' : 'Write something or add a photo or video', 'err');
+    if (captionMissing(text, !!local || tray.items.length > 0 || !!fromHush?.url)) return show(mode === 'story' ? 'Add a line of text, a photo or a video to your Blink' : 'Write something or add a photo or video', 'err');
     if (local?.kind === 'video' && (local.duration ?? 0) > vidMax + 0.5 && (vEdit.trimEnd - vEdit.trimStart) > vidMax + 0.5) return show(`Videos can be up to ${vidMax}s — use Auto Cut or trim`, 'err');
     const multi = mode === 'post' && extra.length > 0; const sched = mode !== 'story' && schedAt != null;
     if (!isOnline && (multi || sched)) return show('Go online to post several photos or schedule a Drop', 'err');
