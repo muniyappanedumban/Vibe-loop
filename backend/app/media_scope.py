@@ -53,11 +53,22 @@ def _set_uses(db: Session, place: str, ref: str, owner: str, files: set[str], au
     return old | files
 
 
-def _shown_by_a_person(db: Session, mid: str) -> bool:
-    """An avatar, a cover or a profile video: shown with the person, to everybody (their profile's own rules show or hide the person)."""
+def _places():
+    """Every other kind that shows a published file. NOT decided by piece two: a file used in any of them keeps today's rule (open), whatever its posts say."""
+    import importlib
+    out = [(M.User, ("avatar_social", "avatar_chat", "cover")), (M.Product, ("media_url",)), (M.Page, ("cover_url",)), (M.Promo, ("media_url",))]
+    for mod, cls, cols in (("models_sounds", "Sound", ("url", "cover_url")), ("brands", "Brand", ("logo_url",)), ("announce_rules", "AnnouncementRule", ("media",))):
+        try: out.append((getattr(importlib.import_module(f"app.{mod}"), cls), cols))
+        except Exception: pass
+    return out
+
+
+def _used_elsewhere(db: Session, mid: str) -> bool:
     from sqlalchemy import or_
     like = f"/media/{mid}.%"
-    return db.scalar(select(M.User.id).where(or_(M.User.avatar_social.like(like), M.User.avatar_chat.like(like), M.User.cover.like(like))).limit(1)) is not None
+    for T, cols in _places():
+        if db.scalar(select(getattr(T, cols[0]).label("x")).where(or_(*(getattr(T, c).like(like) for c in cols if hasattr(T, c)))).limit(1)) is not None: return True
+    return False
 
 
 def recompute(db: Session, mids) -> None:
@@ -67,7 +78,13 @@ def recompute(db: Session, mids) -> None:
         f = db.get(M.MediaFile, mid)
         if f is None or not f.public: continue
         auds = set(db.scalars(select(M.MediaUse.audience).where(M.MediaUse.media_id == mid)))
-        f.scope = EVERYONE if EVERYONE in auds or _shown_by_a_person(db, mid) else AUDIENCE
+        f.scope = EVERYONE if EVERYONE in auds or _used_elsewhere(db, mid) else AUDIENCE
+
+
+POST_KEYS = ("audience", "hidden", "publish_at", "media", "media_url", "author_id")      # never a counter: views, shares, comments don't rewrite rows
+SPARK_KEYS = ("close", "include_ids", "hide_from", "media_url", "expires_at", "author_id")
+def _changed(o, keys) -> bool:
+    st = inspect(o).attrs; return any(k in st and st[k].history.has_changes() for k in keys)
 
 
 @event.listens_for(Session, "before_flush")
@@ -78,9 +95,9 @@ def _narrow_now(db: Session, ctx, instances) -> None:
     try:
         touched: set[str] = set()
         for o in [*db.new, *db.dirty, *db.deleted]:
-            if isinstance(o, M.Post) and o.id:
+            if isinstance(o, M.Post) and o.id and (o in db.new or o in db.deleted or _changed(o, POST_KEYS)):
                 touched |= _set_uses(db, "post", o.id, o.author_id, _post_files(o), None if o in db.deleted else _post_audience(db, o))
-            elif isinstance(o, M.Spark) and o.id:
+            elif isinstance(o, M.Spark) and o.id and (o in db.new or o in db.deleted or _changed(o, SPARK_KEYS)):
                 touched |= _set_uses(db, "spark", o.id, o.author_id, {m for m in [_mid(o.media_url)] if m}, None if o in db.deleted else _spark_audience(db, o))
             elif isinstance(o, M.User) and o.id and o in db.dirty and _openness_changed(o):
                     rows = db.execute(select(M.MediaUse.media_id).where(M.MediaUse.owner_id == o.id)).scalars().all()
@@ -103,7 +120,8 @@ def viewer_links(db: Session, url, viewer_id: str | None):
     if not mid or not viewer_id: return url
     f = db.get(M.MediaFile, mid)
     if f is None or not f.public or (f.scope == EVERYONE and _owner_open(db.get(M.User, f.owner_id))): return url
-    name = url[7:].split("?")[0]; exp = int(time.time()) + VIEW_TTL_SEC
+    name = url[7:].split("?")[0]; now = int(time.time()); exp = (now // VIEW_TTL_SEC + 1) * VIEW_TTL_SEC      # the same link within a window (a phone's cache keeps it)
+    if exp - now < VIEW_TTL_SEC // 4: exp += VIEW_TTL_SEC      # at least a quarter window, at most 1.25
     return f"/media/{name}?v={viewer_id}&exp={exp}&vsig={_sig(name, viewer_id, exp)}"
 
 
@@ -146,7 +164,7 @@ def may_view(db: Session, f: M.MediaFile, viewer_id: str) -> bool:
     if me is None or me.suspended or (me.settings or {}).get("deletedAt"): return False
     from .routes_feed import blocked_ids, can_see
     if f.owner_id in blocked_ids(db, me): return False
-    for place, ref in db.execute(select(M.MediaUse.place, M.MediaUse.ref_id).where(M.MediaUse.media_id == f.id)):
+    for place, ref in db.execute(select(M.MediaUse.place, M.MediaUse.ref_id).where(M.MediaUse.media_id == f.id).limit(50)):      # a file reused in many places: the first 50 decide
         if place == "post":
             p = db.get(M.Post, ref)
             if p is not None and not p.hidden and p.publish_at is None and p.audience != "quiet" and can_see(db, p, me): return True

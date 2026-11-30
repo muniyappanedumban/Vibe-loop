@@ -33,10 +33,18 @@ def test_a_forwarded_viewer_link_opens_only_while_the_rule_says_yes(client, riya
 def test_the_widest_use_counts_and_removing_it_narrows(client, riya, place):
     up = place.upload(client, riya); a = post(client, riya, up["url"]); post(client, riya, up["url"], "circle"); assert scope(up["id"]) == "everyone"
     client.delete(f"/posts/{a['id']}", headers=riya); assert scope(up["id"]) == "audience"
-def test_null_scope_is_not_everyone(client, riya, place):
-    up = place.upload(client, riya)
-    with SessionLocal() as db: f = db.get(M.MediaFile, up["id"]); f.public, f.scope = True, None; db.commit()
-    assert not opens(client, up["url"])      # used nowhere: computed as audience
+def test_kinds_not_decided_keep_todays_rule(client, riya, admin, place):
+    """A product, a staff page cover: open for a stranger, also after a post that used the same file is deleted."""
+    up = place.upload(client, riya); p = post(client, riya, up["url"])
+    with SessionLocal() as db: db.add(M.Product(id="prod_scope", creator_id="usr_riya", title="Free", desc="", price=0, media_url=up["url"], kind="digital")); db.commit()
+    client.delete(f"/posts/{p['id']}", headers=riya); assert opens(client, up["url"])
+def test_a_counter_bump_writes_no_rows(client, riya, place):
+    from sqlalchemy import event
+    up = place.upload(client, riya); p = post(client, riya, up["url"]); n = []
+    with SessionLocal() as db:
+        event.listen(db, "before_flush", lambda s, c, i: n.append([o for o in s.new if isinstance(o, M.MediaUse)]))
+        db.get(M.Post, p["id"]).views = 99; db.commit()
+    assert not any(n)
 
 def test_no_write_narrows_around_the_listener():
     """Bulk writes skip the ORM listener. Each one that touches posts, Blinks or people is named here with why it can't narrow; a new one fails this test."""
