@@ -22,7 +22,7 @@ function LogoField({ label, value, onChange }: { label: string; value?: string; 
     try { const r = await uploadFile(f); onChange(r.url); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
   return <label>{label}
     <div className="row" style={{ gap: 8, alignItems: 'center' }}>
-      {value ? <img src={img(value)} alt="" style={{ width: 40, height: 40, borderRadius: 10, objectFit: 'cover', border: '1px solid #e2e6f0' }} /> : <span className="small muted">none</span>}
+      {value ? <img src={img(value)} alt="" style={{ width: 40, height: 40, borderRadius: 10, objectFit: 'cover', background: '#0E1838', border: '1px solid #e2e6f0' }} /> : <span className="small muted">none</span>}
       <input type="file" accept="image/png,image/jpeg,image/webp" aria-label={`Upload ${label}`} onChange={e => pick(e.target.files?.[0])} disabled={busy} />
       {value ? <button className="btn sm ghost" onClick={() => onChange('')}>Remove</button> : null}
     </div>
@@ -44,7 +44,7 @@ function Editor({ id, app, onDone }: { id: string; app: App; onDone: () => void 
     } catch (e) { setMsg((e as Error).message); }
   };
   return <Card title={a.selfApp ? 'VibeLoop — update info' : id ? `Edit ${a.name}` : 'Add an app'}>
-    <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 10 }}>
+    <div className="grid oaf" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 10 }}>
       {!id ? <label>App id<input value={aid} onChange={e => setAid(e.target.value.toLowerCase())} placeholder="e.g. dendo" /></label> : null}
       <label>Name<input value={a.name} onChange={e => setA({ ...a, name: e.target.value })} /></label>
       {!a.selfApp ? <><label>Tagline<input value={a.tagline} onChange={e => setA({ ...a, tagline: e.target.value })} /></label>
@@ -65,7 +65,7 @@ function Editor({ id, app, onDone }: { id: string; app: App; onDone: () => void 
       </tr>)}</tbody></table>
     {!a.selfApp ? <div className="mt">
       <div className="row">{(['global', 'regions'] as const).map(s => <button key={s} className={'btn sm ' + (a.where?.scope === s ? 'prism' : 'ghost')} onClick={() => setA({ ...a, where: { ...a.where!, scope: s } })}>{s === 'global' ? 'Everywhere' : 'Only in chosen states / cities'}</button>)}</div>
-      {a.where?.scope === 'regions' ? <div className="grid mt" style={{ gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+      {a.where?.scope === 'regions' ? <div className="grid mt oaf" style={{ gridTemplateColumns: '1fr 1fr', gap: 10 }}>
         <label>States (codes or names, comma separated)<input value={a.where.states.join(', ')} onChange={e => setA({ ...a, where: { ...a.where!, states: e.target.value.split(',').map(x => x.trim()).filter(Boolean) } })} placeholder="TN, Karnataka" /></label>
         <label>Cities (comma separated)<input value={a.where.cities.join(', ')} onChange={e => setA({ ...a, where: { ...a.where!, cities: e.target.value.split(',').map(x => x.trim()).filter(Boolean) } })} placeholder="Dharmapuri, Chennai" /></label>
       </div> : null}
@@ -100,7 +100,7 @@ export function AppFamily() {
   return <div className="grid">
     {msg ? <p className="small">{msg}</p> : null}
     <Card title="Section & layout" extra={<Toggle label="Section visible" on={live.section.enabled} onClick={() => proposeSection(!live.section.enabled)} />}>
-      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 10 }}>
+      <div className="grid oaf" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 10 }}>
         <label>Title<input value={cur().title} onChange={e => patch({ title: e.target.value })} /></label>
         <label>Subtitle<input value={cur().subtitle} onChange={e => patch({ subtitle: e.target.value })} /></label>
         <label>Where it appears<select value={cur().placement ?? 'home'} onChange={e => patch({ placement: e.target.value as any })}>
