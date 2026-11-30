@@ -44,7 +44,7 @@ import { sectionShownByAdmin, openState, chevronTurn, isSafety, setMany } from '
 import { showTopButton } from '../src/components/ScrollHostLogic';
 test('admin switch hides a section; safety sections can never be hidden', () => {
   const cfg = { Trust: { 'comment-guard': { shown: false }, 'report-hub': { shown: false }, accounts: { shown: false } }, Settings: { 'account-security': { shown: false }, monetisation: { shown: false } } };
-  assert.equal(sectionShownByAdmin(cfg, 'Trust', 'comment-guard'), false);
+  assert.equal(sectionShownByAdmin(cfg, 'Trust', 'comment-guard'), true);   // vibeloop3 S2: protection from harassment, never hidden (was false)
   assert.equal(sectionShownByAdmin(cfg, 'Trust', 'report-hub'), true);
   assert.equal(sectionShownByAdmin(cfg, 'Trust', 'accounts'), true);
   assert.equal(sectionShownByAdmin(cfg, 'Settings', 'account-security'), true);

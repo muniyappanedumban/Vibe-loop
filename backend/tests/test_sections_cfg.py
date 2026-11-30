@@ -38,8 +38,8 @@ def test_admin_layer_validation_uses_it():
 
 
 def test_resolve_never_sends_a_hidden_safety_section():
-    cfg = R.resolve_with({"base": {"sections": {"HushSettings": {"account": {"shown": False}, "more": {"shown": False}}}}}, "IN", "south", "A", "en")
-    assert cfg["sections"] == {"HushSettings": {"more": {"shown": False}}}
+    cfg = R.resolve_with({"base": {"sections": {"HushSettings": {"account": {"shown": False}, "notes": {"shown": False}}}}}, "IN", "south", "A", "en")
+    assert cfg["sections"] == {"HushSettings": {"notes": {"shown": False}}}
 
 
 def test_app_and_server_safety_lists_agree():
@@ -47,4 +47,13 @@ def test_app_and_server_safety_lists_agree():
     body = re.search(r"SAFETY_SECTIONS: Record<string, string\[\]> = \{(.*?)\};", ts, re.S).group(1)
     app = {k: re.findall(r"'([^']+)'", v) for k, v in re.findall(r"(\w+): \[([^\]]*)\]", body)}
     assert app == S.SAFETY_SECTIONS
-    assert re.search(r"SAFETY_WORDS = /([^/]+)/", ts).group(1) == S.SAFETY_WORDS.pattern
+    m = re.search(r"SAFETY_WORDS = /([^/]+)/(\w*);", ts)
+    assert m.group(1) == S.SAFETY_WORDS.pattern and ("i" in m.group(2)) == bool(S.SAFETY_WORDS.flags & re.I)
+
+
+def test_privacy_controls_and_case_are_covered():  # vibeloop5 C1 + LOW
+    for screen, sid in [("ChatMe", "privacy"), ("EditProfile", "lastseen"), ("ChatInfo", "controls"), ("HushSettings", "more"),
+                        ("Settings", "devices"), ("X", "sign-out"), ("X", "Block-list"), ("X", "ReportHub"), ("HushCalls", "who-can-call"), ("HushPrivacy", "who-can-message"), ("Trust", "comment-guard"), ("SettingsHub", "help-safety")]:
+        assert S.is_safety(screen, sid), (screen, sid)
+        assert S.validate({screen: {sid: {"shown": False}}}), (screen, sid)
+    assert not S.is_safety("EditProfile", "state")

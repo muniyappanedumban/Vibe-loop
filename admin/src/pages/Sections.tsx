@@ -1,16 +1,19 @@
 /* Collapsible sections (owner 30 Nov): per screen and section, whether it shows and whether it starts open.
    Stored in the config layer as `sections` = { [screen]: { [id]: { shown?, open? } } }. The person's own open/closed choice
-   on their device still wins over "starts open". Sections that hold Report, Block, child safety or Delete account can
-   never be hidden: this page doesn't offer it, the server refuses it and the app ignores it. */
+   on their device still wins over "starts open". Sections that hold Report, Block, child safety, Delete account, or a
+   person's own privacy, devices or sign-out controls can never be hidden: this page doesn't offer it, the server refuses it
+   and the app ignores it. Hiding only removes the app's entry point (routes still work); it is not a security boundary. */
 import { useState } from 'react';
 import { KIT } from '../App';
 import { SECTION_CATALOG } from './sectionsCatalog';
 
 // Same rule as mobile/src/lib/sectionsOpen.ts and backend/app/sections_cfg.py (backend test keeps those two equal).
 const SAFETY_SECTIONS: Record<string, string[]> = {
-  Settings: ['account-security', 'privacy-data'], Trust: ['accounts', 'report-hub'], PrivacyDashboard: ['your-controls'], HushSettings: ['account', 'vibe-check'],
+  Settings: ['account-security', 'privacy-data'], Trust: ['accounts', 'report-hub'], PrivacyDashboard: ['your-controls'],
+  HushSettings: ['account', 'vibe-check', 'more'], ChatMe: ['privacy', 'accounts'], EditProfile: ['lastseen'], ChatInfo: ['controls'], HushCalls: ['who-can-call'],
+  SettingsHub: ['settings', 'help-safety'],
 };
-const SAFETY_WORDS = /report|block|child|safety|delete/;
+const SAFETY_WORDS = /report|block|child|safety|delete|privacy|device|security|sign|account|who-can|guard/i;
 export const isSafety = (screen: string, id: string) => (SAFETY_SECTIONS[screen] ?? []).includes(id) || SAFETY_WORDS.test(id);
 const NAME = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
 type Entry = { shown?: boolean; open?: boolean };

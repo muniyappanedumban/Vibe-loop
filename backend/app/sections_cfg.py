@@ -1,17 +1,20 @@
 """Admin control of collapsible sections (owner 30 Nov): app-config `sections` = {screen: {sectionId: {shown?, open?}}}.
 
 `shown: false` hides a section; `open` sets whether it starts open (the person's own choice on their device still wins).
-Sections that hold Report, Block, child safety or Delete account can never be hidden: validation refuses it and resolve
+Sections that hold Report, Block, child safety, Delete account, or a person's own privacy, devices or sign-out
+controls can never be hidden (vibeloop5 C1, owner spec §14 "privacy preferences enforced"): validation refuses it and resolve
 drops it, so an old or hand-edited layer cannot hide them either. Mirrors mobile/src/lib/sectionsOpen.ts (SAFETY_SECTIONS,
 SAFETY_WORDS); tests/test_sections_cfg.py keeps the two lists equal.
+Hiding a section only removes the app's entry point; the routes still work. It is not a security boundary.
 """
 import re
 
 SAFETY_SECTIONS = {
     "Settings": ["account-security", "privacy-data"], "Trust": ["accounts", "report-hub"], "PrivacyDashboard": ["your-controls"],
-    "HushSettings": ["account", "vibe-check"],
+    "HushSettings": ["account", "vibe-check", "more"], "ChatMe": ["privacy", "accounts"], "EditProfile": ["lastseen"], "ChatInfo": ["controls"],
+    "HushCalls": ["who-can-call"], "SettingsHub": ["settings", "help-safety"],
 }
-SAFETY_WORDS = re.compile(r"report|block|child|safety|delete")
+SAFETY_WORDS = re.compile(r"report|block|child|safety|delete|privacy|device|security|sign|account|who-can|guard", re.I)
 _NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,63}$")
 MAX_SCREENS, MAX_PER_SCREEN = 200, 40
 
