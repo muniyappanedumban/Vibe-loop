@@ -5,6 +5,7 @@ from app.db import SessionLocal
 from tests.conftest import login
 from tests.test_spark_boost import creator_wallet, fake_provider, on  # noqa: F401  (fake_provider is autouse: no real Razorpay call)
 
+pytestmark = pytest.mark.usefixtures("dated")   # u5 opens a business account: a known adult
 H = 3_600_000
 @pytest.fixture()
 def tray(client, admin, riya):
