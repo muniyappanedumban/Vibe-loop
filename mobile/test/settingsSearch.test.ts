@@ -74,3 +74,12 @@ test('remembered sections are forgotten with the account (forgetAccount runs eve
   let m = setOpen({}, 'a1', 'EditProfile', 'bios', true); m = setOpen(m, 'a2', 'EditProfile', 'bios', true);
   assert.deepEqual(Object.keys(forgetAccount(m, 'a1')), ['a2|EditProfile|bios']);
 });
+test('Quiet hours and Who can call me open their own group (phone check row 15)', async () => {
+  const fs = await import('node:fs'); const src = fs.readFileSync(new URL('../src/screens/SettingsFinder.tsx', import.meta.url), 'utf8');
+  assert.match(src, /t: 'Quiet hours'[^\n]*reveal: \['HushNotifications', 'quiet-hours'\]/);
+  assert.match(src, /t: 'Who can call me'[^\n]*reveal: \['HushCalls', 'who-can-call'\]/);
+  const idx = build([E('hn-quiet', 'Quiet hours', 'hush', { route: 'HushNotifications', d: 'Hush notifications · silence alerts at night' }), E('hcalls', 'Hush calls', 'hush', { route: 'HushCalls', d: 'Who can ring you, data saver' }),
+    E('hc-who', 'Who can call me', 'hush', { route: 'HushCalls', d: 'Hush calls · everyone, friends or nobody' })]);
+  assert.equal(search(idx, 'quiet hours', { side: 'hush' })[0].e.id, 'hn-quiet');
+  assert.equal(search(idx, 'who can call', { side: 'hush' })[0].e.id, 'hc-who');
+});
