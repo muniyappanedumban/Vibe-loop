@@ -6,6 +6,7 @@ import { View, Text, Share } from 'react-native';
 import { CScreen, CHeader, CCard, CBtn, CRow, CInput, CToggle, CAvatar, useCToast, ct } from '../ui';
 import { call, online } from '../../lib/api';
 import { chat } from '../useChat';
+import { CollapsibleSection } from '../../components/Collapsible';
 import { GroupQrPanel } from './QrJoin';
 import { outsiderRows } from '../../lib/roomOutsiders';
 
@@ -29,6 +30,7 @@ export function GroupInfo({ navigation, route }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={g.title} sub={`${g.members.length + 1} members · you're ${g.myRole}`} />
+      <CollapsibleSection hush screen="GroupInfo" id="about" index={1} title="About the group">
       {admin ? <CCard style={{ marginBottom: 10 }}>
         <CInput label="Group name" value={title} onChangeText={setTitle} maxLength={80} />
         <CInput label="What's this group for?" value={purpose} onChangeText={setPurpose} maxLength={300} multiline />
@@ -36,6 +38,8 @@ export function GroupInfo({ navigation, route }: any) {
         <CToggle label="Only admins can add people" value={g.approval} onChange={v => act(() => call('PATCH', `/conv/${id}/group`, { approval: v }))} />
         <CBtn small title="Save" disabled={busy || !title.trim()} onPress={() => act(() => call('PATCH', `/conv/${id}/group`, { title: title.trim(), purpose }), 'Saved')} />
       </CCard> : g.purpose ? <CCard style={{ marginBottom: 10 }}><Text style={ct.small}>{g.purpose}</Text></CCard> : null}
+      </CollapsibleSection>
+      <CollapsibleSection hush screen="GroupInfo" id="members" index={0} title="Members" summary={g.members.length + 1}>
       <CCard style={{ marginBottom: 10 }}>
         <Text style={[ct.h3, { marginBottom: 6 }]}>Members</Text>
         {(admin || !g.approval) ? <CBtn small kind="ghost" icon="plus" title="Add people" onPress={() => navigation.navigate('NewChat', { addTo: id })} /> : null}
@@ -46,10 +50,16 @@ export function GroupInfo({ navigation, route }: any) {
               {admin && r !== 'owner' && (owner || r !== 'admin') ? <CBtn small kind="coral" title="Remove" onPress={() => act(() => call('DELETE', `/conv/${id}/members/${m.id}`), 'Removed')} /> : null}
             </View>} />); })}
       </CCard>
+      </CollapsibleSection>
+      <CollapsibleSection hush screen="GroupInfo" id="invite" index={2} title="Invite">
       {admin ? <GroupQrPanel cid={id} /> : null}
       {admin ? <AdmissionCodePanel cid={id} /> : null}
+      </CollapsibleSection>
+      <CollapsibleSection hush screen="GroupInfo" id="rooms" index={3} title="Rooms & plans">
       {!(g as any).parent ? <RoomsPanel cid={id} members={g.members} admin={admin} navigation={navigation} /> : null}
       <CCard style={{ marginBottom: 10 }}><CRow icon="clock" title="Plans & events" sub="Make a plan, everyone answers Yes / Maybe / No" onPress={() => navigation.navigate('PlanBoard', { convId: id })} /></CCard>
+      </CollapsibleSection>
+      <CollapsibleSection hush screen="GroupInfo" id="community" index={4} title="Community">
       {admin ? <CCard style={{ marginBottom: 10 }}>
         <Text style={[ct.h3, { marginBottom: 6 }]}>Linked community</Text>
         <Text style={[ct.small, { marginBottom: 6 }]}>Linking shows the community from this group. Joining the community never adds anyone to this chat.</Text>
@@ -57,6 +67,8 @@ export function GroupInfo({ navigation, route }: any) {
           : towns.length ? towns.map(t => <CRow key={t.id} icon="towns" title={t.name} right={<CBtn small kind="ghost" title="Link" onPress={() => act(() => call('PUT', `/conv/${id}/community`, { townId: t.id }), 'Linked')} />} />)
           : <Text style={ct.small}>You don't run a Hood yet.</Text>}
       </CCard> : g.community ? <CCard style={{ marginBottom: 10 }}><CRow icon="towns" title={g.community.name} sub="Linked community" /></CCard> : null}
+      </CollapsibleSection>
+      <CollapsibleSection hush screen="GroupInfo" id="manage" index={5} title="Manage the group">
       {owner && g.members.length ? <CCard style={{ marginBottom: 10 }}>
         <Text style={[ct.h3, { marginBottom: 6 }]}>Hand over the group</Text>
         {g.members.map(m => <CRow key={m.id} title={m.name} right={<CBtn small kind="ghost" title="Make owner" onPress={() => act(() => call('POST', `/conv/${id}/owner`, { uid: m.id }), `${m.name.split(' ')[0]} owns the group now`)} />} />)}
@@ -71,8 +83,11 @@ export function GroupInfo({ navigation, route }: any) {
           {g.endsAt ? <CBtn small kind="ghost" title="No end time" onPress={() => act(() => call('PUT', `/conv/${id}/wrapup`, { endsAt: null }))} /> : null}
           <CBtn small kind="coral" title="Wrap up now" onPress={() => act(() => call('POST', `/conv/${id}/close`), 'Group wrapped up')} />
         </View></CCard> : null}
+      </CollapsibleSection>
+      <CollapsibleSection hush screen="GroupInfo" id="call" index={6} title="Call link">
       <CCard style={{ marginBottom: 10 }}><CRow icon="phone" title="Call link" sub="Members tap it to start or join the group's call — only people in the group can get in"
         onPress={() => Share.share({ message: `Join our call in ${g.title}: vibeloop://open/GroupCall?convId=${id}&media=video` }).catch(() => {})} /></CCard>
+      </CollapsibleSection>
       <CBtn kind="coral" title="Leave group" disabled={busy} onPress={() => act(async () => { await call('POST', `/conv/${id}/leave`); navigation.navigate('ChatMain'); }, 'You left the group')} />
     </CScreen>{toast}</View>
   );

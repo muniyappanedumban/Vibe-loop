@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { CollapsibleSection } from '../../components/Collapsible';
 import { HushSponsoredRow } from '../../components/Sponsored';
 import { FadeInUp } from '../../lib/motion';
 import { lexText } from '../../lib/lexicon';
@@ -283,21 +284,31 @@ export function ChatRoom({ navigation, route }: any) {
           </View>) : null}
         {gifOpen ? <GifPicker onClose={() => setGifOpen(false)} onPick={url => { setGifOpen(false); run(() => chat.send(id, { text: '', kind: 'file', attachment: { url } } as any)); }} /> : null}
         {attach ? (
-          <View style={s.attach}>
+          <View>
+            <CollapsibleSection hush screen="AttachSheet" id="send-as" index={4} title="Send as"><View style={s.attach}>
             {[['poll', 'Poll', 'poll'], ['viewonce', 'View once', 'eye'], ['later', 'Send later', 'clock']].map(([k, l, i]) => <CChip key={k} icon={i as any} label={l} active={mode === k} onPress={() => { setMode(k as any); setAttach(false); }} />)}
+            </View></CollapsibleSection>
+            <CollapsibleSection hush screen="AttachSheet" id="share" index={1} title="Share"><View style={s.attach}>
             <CChip icon="globe" label="Place Drop" onPress={async () => { setAttach(false); try { const p = await Location.requestForegroundPermissionsAsync(); if (!p.granted) return show('Location is off', true); const pos = await Location.getCurrentPositionAsync({}); let name = ''; try { const g = await Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }); name = [g[0]?.district || g[0]?.name, g[0]?.city].filter(Boolean).join(', '); } catch {} await chat.send(id, { text: tok.place(pos.coords.latitude, pos.coords.longitude, name) }); } catch (e: any) { show(e.message, true); } }} />
             {snapsOn ? <CChip icon="eye" label="Zap (opens once)" onPress={() => { setAttach(false); navigation.navigate('LiveCamera', { convId: id, title: c.title }); }} /> : null}
             <CChip icon="user" label="Share a friend" onPress={() => { setAttach(false); setPickContact(true); }} />
             <CChip icon="qr" label="ID Card" onPress={() => { setAttach(false); const a = useSession.getState(); const me = a.accounts.find(x => x.id === a.activeId); if (me) run(() => chat.send(id, { text: tok.id(me.handle, me.name) })); }} />
+            </View></CollapsibleSection>
+            <CollapsibleSection hush screen="AttachSheet" id="fun" index={2} title="Fun"><View style={s.attach}>
             <CChip icon="spark" label="Mystery Drop" onPress={() => { setAttach(false); if (!txt.trim()) return show('Type the secret first, then tap Mystery Drop', true); run(() => chat.send(id, { text: tok.mystery(txt.trim()) })).then(() => setTxt('')); }} />
             <CChip icon="clock" label="Together Timer · 1h" onPress={() => { setAttach(false); run(() => chat.send(id, { text: tok.timer(Date.now() + 3600_000, txt.trim() || 'Starts in') })).then(() => setTxt('')); }} />
             <CChip icon="poll" label="Decision Tap" onPress={() => { setAttach(false); if (!txt.trim()) return show('Type the question first', true); run(() => chat.send(id, { text: txt.trim(), kind: 'poll', poll: { q: txt.trim(), options: ['Yes', 'No'] } })).then(() => setTxt('')); }} />
+            </View></CollapsibleSection>
+            <CollapsibleSection hush screen="AttachSheet" id="later" index={3} title="Future Drop"><View style={s.attach}>
             {[['Tonight 9pm', () => { const d = new Date(); d.setHours(21, 0, 0, 0); return d.getTime() > Date.now() ? d.getTime() : d.getTime() + 86400_000; }], ['Tomorrow 9am', () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d.getTime(); }], ['In a week', () => Date.now() + 7 * 86400_000]].map(([l, f]: any) => <CChip key={l} icon="clock" label={`Future Drop · ${l}`} onPress={() => { setAttach(false); if (!txt.trim()) return show('Type the message first', true); run(() => sendText(txt.trim(), { sendAt: f() })).then(() => { setTxt(''); show(`Scheduled · ${l}`); }); }} />)}
+            </View></CollapsibleSection>
+            <CollapsibleSection hush screen="AttachSheet" id="media" index={0} title="Photos, GIFs & files"><View style={s.attach}>
             {gifOn ? <CChip icon="spark" label="GIF" onPress={() => { setAttach(false); setGifOpen(true); }} /> : null}
             {mediaOn ? <CChip icon="camera" label="Gallery · up to 10" onPress={() => sendMedia('gallery')} /> : null}
             {mediaOn && Platform.OS !== 'web' ? <CChip icon="camera" label="Camera · photo" onPress={() => sendMedia('camera', 'images')} /> : null}
             {mediaOn && Platform.OS !== 'web' ? <CChip icon="video" label="Camera · video (60 s)" onPress={() => sendMedia('camera', 'videos')} /> : null}
             <CChip icon="clip" label={`File (up to ${fileMB >= 1024 ? '1 GB' : fileMB + ' MB'})`} onPress={async () => { setAttach(false); const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false }); const a = !r.canceled ? r.assets[0] : null; if (!a) return; const no = pickProblem(a.name); if (no) return show(no, true); if ((a.size ?? 0) > fileMB * 1048576) return show(`Files can be up to ${fileMB} MB`, true); await chat.send(id, { text: a.name, kind: 'file' }, { uri: a.uri, name: a.name, mime: a.mimeType ?? 'application/octet-stream', size: a.size ?? 0 }); show(netOn ? 'Uploading — you can keep chatting' : 'Saved offline — sends when you reconnect'); }} />
+            </View></CollapsibleSection>
           </View>) : null}
         <Text style={[ct.small, { textAlign: 'center', marginBottom: 4 }]}>{chatWords(said)}</Text>
         <View style={s.composer}>
@@ -399,19 +410,26 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
   const nav = useNavigation<any>(); const addons = useConfig(x => (x.cfg as any).addons?.hush);
   return (
     <CCard style={{ marginBottom: 12 }}>
+      <CollapsibleSection hush screen="ChatInfo" id="shared" index={0} title="Shared in this chat">
       <CRow icon="folder" title="Media, files & links" sub="Everything shared in this chat" onPress={() => { onDone(); nav.navigate('ChatMedia', { id: c.id, title: c.title }); }} />
       {addons?.pacts !== false ? <CRow icon="check" title="Pacts" sub="Shared checklists for this chat" onPress={() => nav.navigate('Pacts', { convId: c.id })} /> : null}
       {addons?.tab !== false ? <CRow icon="board" title="Hush Tab" sub="Split costs · who owes what" onPress={() => nav.navigate('HushTab', { convId: c.id })} /> : null}
       {ADDON_ENTRIES.filter(e => e.needsConv && (addons as any)?.[e.flag.split('.')[1]] !== false).map(e => <CRow key={e.route} icon="spark" title={e.title} sub={e.sub} onPress={() => nav.navigate(e.route, { convId: c.id })} />)}
+      </CollapsibleSection>
+      <CollapsibleSection hush screen="ChatInfo" id="controls" index={1} title="Chat controls">
       <CRow icon="pin" title="Pin chat" right={<CToggle value={c.pinned} onChange={v => patch({ pinned: v })} label="Pin chat" />} />
       <CRow icon="mute" title="Silent Vibe (mute)" right={<CToggle value={c.muted} onChange={v => patch({ muted: v })} label="Mute" />} />
       <CRow icon="lock" title="Vibe Lock" sub="Needs device authentication to open" right={<CToggle value={c.locked} onChange={v => patch({ locked: v })} label="Lock chat" />} />
       <Text style={[ct.tiny, { marginTop: 8 }]}>FADE CHAT (DISAPPEARING)</Text>
       <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginVertical: 8 }}>{[[null, 'Off'], [3600, '1 hour'], [86400, '24 hours'], [604800, '7 days']].map(([v, l]) => <CChip key={String(v)} label={l as string} icon="fade" active={c.fadeSec === v} onPress={() => patch({ fadeSec: v }, 'Fade timer updated')} />)}</View>
+      </CollapsibleSection>
+      <CollapsibleSection hush screen="ChatInfo" id="organise" index={2} title="Folder & look">
       <Text style={ct.tiny}>FOLDER</Text>
       <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginVertical: 8 }}>{[[null, 'None'], ['friends', 'Friends'], ['family', 'Family'], ['work', 'Work']].map(([v, l]) => <CChip key={String(v)} label={l as string} icon="folder" active={c.folder === v} onPress={() => patch({ folder: v })} />)}</View>
       <Text style={ct.tiny}>CHAT CANVAS (BUBBLE THEME)</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginVertical: 8 }}>{Object.entries(BUBBLE_THEMES).map(([k, g]) => <Pressable accessibilityRole="button" key={k} onPress={() => patch({ theme: k })} accessibilityLabel={`Theme ${k}`}><LinearGradient colors={g} style={{ width: 40, height: 40, borderRadius: 12, borderWidth: (c.theme ?? 'aqua') === k ? 3 : 0, borderColor: CC.sun }} /></Pressable>)}</View>
+      </CollapsibleSection>
+      <CollapsibleSection hush screen="ChatInfo" id="more" index={3} title="More">
       <Text style={[ct.tiny, { marginTop: 8 }]}>MORE</Text>
       <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginVertical: 8 }}>
         <CChip icon="share" label="Export chat" onPress={() => { const ms = useChat.getState().msgs[c.id] ?? []; Share.share({ message: ms.map(m => `[${new Date(m.at).toLocaleString('en-IN')}] ${m.from === 'me' ? 'Me' : c.members.find(x => x.id === m.from)?.name ?? m.from}: ${m.text}`).join('\n') }).catch(() => {}); }} />
@@ -419,6 +437,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
         <CChip icon="folder" label={c.archived ? 'Unarchive' : 'Archive'} onPress={() => chat.archive(c.id, !c.archived).then(() => show(c.archived ? 'Moved back to Chats' : 'Archived')).catch(e => show(e.message, true))} />
         <CChip icon="bell" label="Mark unread" onPress={() => { useChatPrefs.getState().toggleUnread(c.id, true); show('Marked unread'); }} />
       </View>
+      </CollapsibleSection>
       <CBtn small kind="ghost" title="Done" onPress={onDone} />
     </CCard>
   );
