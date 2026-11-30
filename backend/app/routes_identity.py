@@ -189,6 +189,8 @@ def lookup(handle: str, u: M.User = Depends(current_user), db: Session = Depends
     if len(handle) > 30: raise HTTPException(400, "Invalid @ID")
     t = find_by_handle(db, handle)
     if not t or t.suspended or not (t.verified or t.id == u.id): raise HTTPException(404, "No one with that @ID")
+    from .v2common import pending_deletion_ids
+    if t.id != u.id and t.id in pending_deletion_ids(db): raise HTTPException(404, "No one with that @ID")   # deletion waiting: as if gone
     friends = are_friends(db, u.id, t.id)
     if t.id != u.id and ((prof(t)["hidden"] and not friends) or db.get(M.Edge, (t.id, "block", u.id))): raise HTTPException(404, "No one with that @ID")
     pending = db.scalar(select(M.FriendRequest).where(M.FriendRequest.status == "pending", or_(and_(M.FriendRequest.from_id == u.id, M.FriendRequest.to_id == t.id), and_(M.FriendRequest.from_id == t.id, M.FriendRequest.to_id == u.id))))
