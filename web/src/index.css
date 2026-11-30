@@ -96,3 +96,4 @@ input:hover:not(:disabled),select:hover:not(:disabled),textarea:hover:not(:disab
 .brand{white-space:nowrap}
 @media (max-width:560px){.top{gap:6px;padding:0 10px}.top .btn--link{padding:8px 2px;font-size:14px}}
 .state--empty p{max-width:46ch;margin:0}
+.plain{list-style:none;padding:0;margin:6px 0;display:grid;gap:4px}

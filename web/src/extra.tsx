@@ -4,6 +4,7 @@
    Every server call that belongs to a not-yet-merged PR treats 404/405 as "not available on this server" and hides
    the feature instead of showing a dead button. Hush never carries ads: the Hush landing only links to Hush's own
    non-ad business tools in the web app. */
+import { placeTargets } from './placeTargets';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { api, ApiError, download, getToken, mediaSrc, num, rupees, saveBlob, setToken, toCsv, WEB_APP_URL, type Campaign, type Report } from './api';
 import { Empty, ErrorBox, Field, FormError, Gate, Loading, Stat, Status, useAction, useLoad } from './ui';
@@ -241,11 +242,23 @@ export function HushLanding() {
  *  district + state before adding it. Uses the existing /geo API; adds to the same include/exclude fields above. */
 function PlaceFinder({ onAdd }: { onAdd: (kind: 'state' | 'pin', value: string, exclude: boolean) => void }) {
   const st = useLoad(() => api<{ code: string; name: string }[]>('/geo/states').catch(() => []), []);
+  const [q, setQ] = useState(''); const [found, setFound] = useState<{ name: string; address: string }[] | null>(null); const [searchOff, setSearchOff] = useState(false);
+  const search = () => { const t = q.trim(); if (t.length < 2) return; setFound(null);
+    api<{ items: { name: string; address: string }[] }>(`/places/search?q=${encodeURIComponent(t)}`).then(r => setFound((r.items ?? []).slice(0, 6)))
+      .catch(e => { if ((e as { status?: number }).status === 403) setSearchOff(true); else setErr((e as Error).message); }); };
   const [pin, setPin] = useState(''); const [hit, setHit] = useState<{ pin: string; district: string | null; state: { name: string } | null } | null>(null); const [err, setErr] = useState<string | null>(null);
   const look = (p: string) => { setPin(p); setHit(null); setErr(null); if (/^[1-9]\d{5}$/.test(p)) api<typeof hit>(`/geo/pin/${p}`).then(setHit).catch(e => setErr(e.message)); };
   return (
     <div className="grid2" style={{ marginBottom: 8 }}>
       {st.data?.length ? <Field label="Add a state / UT"><select value="" onChange={e => { if (e.target.value) onAdd('state', e.target.value, false); }}><option value="">Choose…</option>{st.data.map(s => <option key={s.code} value={s.code}>{s.name} ({s.code})</option>)}</select></Field> : null}
+      {!searchOff && <Field label="Find a place" hint="Adds its state or PIN code. Ads use the state and PIN people gave us, not their GPS.">
+        <div className="row"><input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); search(); } }} maxLength={80} aria-label="Place name" />
+          <button type="button" className="btn" onClick={search} disabled={q.trim().length < 2}>Search</button></div>
+        {found && (found.length ? <ul className="plain">{found.map((p, i) => { const t = placeTargets(p.address || p.name, st.data ?? []); return <li key={i}><span>{p.name}</span>{' '}
+          {t.state && <button type="button" className="btn btn--link" onClick={() => onAdd('state', t.state!.code, false)}>Add {t.state.name}</button>}
+          {t.pin && <button type="button" className="btn btn--link" onClick={() => onAdd('pin', t.pin!, false)}>Add PIN {t.pin}</button>}
+          {!t.state && !t.pin && <span className="muted small"> no state or PIN in this result</span>}</li>; })}</ul> : <p className="muted small">No places found. Try a town or area name.</p>)}
+      </Field>}
       <Field label="Look up a PIN code" hint={hit ? `${hit.pin}: ${hit.district ?? '—'}, ${hit.state?.name ?? ''}` : err ?? '6 digits'}>
         <div className="row"><input value={pin} onChange={e => look(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" aria-label="PIN code" />
           {hit ? <><button type="button" className="btn" onClick={() => onAdd('pin', hit.pin, false)}>Include</button><button type="button" className="btn btn--link" onClick={() => onAdd('pin', hit.pin, true)}>Exclude</button></> : null}</div>
