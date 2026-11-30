@@ -22,12 +22,11 @@ def test_safety_sections_cannot_be_hidden():
     for screen, sid in [("HushSettings", "account"), ("Trust", "report-hub"), ("Anything", "block-list"), ("Anything", "child-safety"), ("Me", "delete-account")]:
         assert S.validate({screen: {sid: {"shown": False}}}), (screen, sid)
         assert S.validate({screen: {sid: {"open": False}}}) is None  # starting closed is fine
-        assert S.clean({screen: {sid: {"shown": False, "open": True}}})[screen][sid] == {"forced": True, "open": True}   # R26: safety is forced
+        assert S.clean({screen: {sid: {"shown": False, "open": True}}}) == {screen: {sid: {"open": True}}}   # never hidden, still foldable (decision A)
 
 
 def test_clean_drops_junk_and_keeps_good():
-    SAFE = {sc: {i: {"forced": True, "open": True} for i in ids} for sc, ids in S.SAFETY_SECTIONS.items()}   # R26: always sent
-    assert S.clean({"A": {"x": {"shown": False, "open": "yes", "z": 1}}, "bad name": {"x": {"shown": False}}, "B": "nope"}) == {"A": {"x": {"shown": False}}, **SAFE}
+    assert S.clean({"A": {"x": {"shown": False, "open": "yes", "z": 1}}, "bad name": {"x": {"shown": False}}, "B": "nope"}) == {"A": {"x": {"shown": False}}}
     assert S.clean(None) == {}
 
 
@@ -40,7 +39,7 @@ def test_admin_layer_validation_uses_it():
 
 def test_resolve_never_sends_a_hidden_safety_section():
     cfg = R.resolve_with({"base": {"sections": {"HushSettings": {"account": {"shown": False}, "notes": {"shown": False}}}}}, "IN", "south", "A", "en")
-    assert cfg["sections"]["HushSettings"] == {"notes": {"shown": False}, **{i: {"forced": True, "open": True} for i in S.SAFETY_SECTIONS["HushSettings"]}}
+    assert cfg["sections"] == {"HushSettings": {"notes": {"shown": False}}}
 
 
 def test_app_and_server_safety_lists_agree():
@@ -68,13 +67,14 @@ def test_forced_is_accepted_and_sent_open():
     assert "news" not in S.clean({"Home": {"news": {"forced": False}}}).get("Home", {})   # not forced = nothing to send
 
 
-def test_forced_and_hidden_contradict_and_safety_cant_be_unforced():
+def test_forced_and_hidden_contradict():
     assert "contradict" in S.validate({"Home": {"news": {"forced": True, "shown": False}}})
-    assert "always forced" in S.validate({"Trust": {"report-hub": {"forced": False}}})
     assert S.validate({"Home": {"news": {"forced": "yes"}}})
 
 
-def test_every_safety_section_is_forced_even_unconfigured():
-    out = S.clean({})
-    assert all(out[sc][i] == {"forced": True, "open": True} for sc, ids in S.SAFETY_SECTIONS.items() for i in ids)
-    assert S.clean({"Any": {"block-list": {"open": False}}})["Any"]["block-list"] == {"forced": True, "open": True}   # word-matched too
+def test_safety_is_never_hidden_but_stays_foldable_unless_the_admin_forces_it():
+    """vibeloop1 decision (A), 1 Dec: no automatic forcing; an admin's own open default on a safety id is kept."""
+    assert S.clean({}) == {}
+    assert S.clean({"Trust": {"report-hub": {"open": False}}}) == {"Trust": {"report-hub": {"open": False}}}
+    assert S.validate({"Trust": {"report-hub": {"forced": False}}}) is None
+    assert S.clean({"Trust": {"report-hub": {"forced": True}}}) == {"Trust": {"report-hub": {"forced": True, "open": True}}}
