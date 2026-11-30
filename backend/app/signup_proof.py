@@ -37,9 +37,10 @@ def hold(db: Session, email: str, also: str = "") -> None:
 
 def done(db: Session, u: M.User) -> None:
     """The sign-up is finished: from here on the phone it began on says nothing. Never without the address proved: a phone proves a phone, and a finished account is the one the
-    address's codes go to."""
-    if not u.email_verified: raise HTTPException(403, "Finish sign-up: confirm your email too")
-    u.verified = True
+    address's codes go to. Only finishing asks: an account that is finished already (by phone before this rule, given back by staff, seeded) signs in as always, proved address or not."""
+    if not u.verified:
+        if not u.email_verified: raise HTTPException(403, "Finish sign-up: confirm your email too")
+        u.verified = True
     if k := db.get(M.KV, (NS, u.id)): db.delete(k)
 
 def accounts(db: Session, email: str) -> list[M.User]:

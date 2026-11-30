@@ -1,12 +1,14 @@
 """A recovery by staff: whoever held the account keeps nothing to come back with; the new address is proved only when a code sent to it comes back."""
+import itertools
 import pytest
 from app import models as M, ratelimit, seed, signup_proof as SP
 from app.db import SessionLocal
 from tests.conftest import login
 
+N = itertools.count(1)      # a ticket's code has room for 12 letters
 UID, OLD, NEW = "usr_riya", "riya@vibeloop.app", "riya.backup@example.com"
 def ticket(client, uid=UID, status="open"):
-    with SessionLocal() as db: t = M.Ticket(code=f"T-{uid}-{status}", reporter_id=uid, category="account_recovery", target_type="user", target_id=uid, details="d" * 30, evidence=[], priority="high", status=status, at=M.now_ms(), updated_at=M.now_ms(), history=[]); db.add(t); db.commit(); return t.id
+    with SessionLocal() as db: t = M.Ticket(code=f"T-{next(N):06d}", reporter_id=uid, category="account_recovery", target_type="user", target_id=uid, details="d" * 30, evidence=[], priority="high", status=status, at=M.now_ms(), updated_at=M.now_ms(), history=[]); db.add(t); db.commit(); return t.id
 def recover(client, who, uid=UID, new=NEW, tid=None): ratelimit.limiter.reset(); return client.post(f"/admin/users/{uid}/recover", headers=who, json={"newEmail": new, "ticketId": tid or ticket(client, uid), "note": "verified by video call with ID"})
 def user(uid=UID):
     with SessionLocal() as db: return db.get(M.User, uid)
@@ -32,6 +34,11 @@ def test_everything_somebody_could_come_back_with_ends(client, admin):
     assert enter(client, OLD, by_mail).status_code == 400 and enter(client, "9876500077", by_sms).status_code == 400 and enter(client, "9876500077", code(client, "9876500077")).status_code == 400
 def test_the_new_address_is_proved_by_its_code(client, admin):
     assert recover(client, admin).status_code == 200 and user().email_verified is False; r = enter(client, NEW, code(client, NEW)); assert r.status_code == 200 and r.json()["user"]["id"] == UID and user().email_verified is True and user().verified is True
+def test_a_recovered_account_with_a_phone_again_signs_in_by_sms(client, admin):
+    """Finished, its address not proved: signing in isn't finishing."""
+    assert recover(client, admin).status_code == 200
+    with SessionLocal() as db: u = db.get(M.User, UID); u.phone, u.phone_verified = "+919876500077", True; db.commit()
+    r = enter(client, "9876500077", code(client, "9876500077")); assert r.status_code == 200 and r.json()["user"]["id"] == UID and (user().verified, user().email_verified) == (True, False)
 def test_one_ticket_one_recovery(client, admin):
     t = ticket(client); assert recover(client, admin, tid=t).status_code == 200 and recover(client, admin, new="second@example.com", tid=t).status_code == 409 and user().email == NEW
     for s in ("actioned", "closed", "rejected"): assert recover(client, admin, new="third@example.com", tid=ticket(client, status=s)).status_code == 409
