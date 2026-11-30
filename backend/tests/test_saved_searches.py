@@ -37,16 +37,17 @@ def test_signed_out(client):
 
 
 def test_a_privacy_change_meanwhile_survives_a_save(client, riya, on):
-    """SS1: the save re-reads users.social under a row lock, so a change made after this request loaded the person is kept."""
+    """SS1: the save re-reads users.social under a row lock, so a change made after this request loaded the person is kept.
+    (By id: one email can hold up to 5 accounts, so a lookup by email is not unique.)"""
     from sqlalchemy import select
     from app import models as M
     from app.db import SessionLocal
     from app.routes_saved_search import save, SaveIn
     with SessionLocal() as a, SessionLocal() as b:
-        ua = a.scalars(select(M.User).where(M.User.email == "riya@vibeloop.app")).one(); _ = ua.social   # request A has loaded Riya
-        ub = b.scalars(select(M.User).where(M.User.email == "riya@vibeloop.app")).one()
+        ua = a.get(M.User, "usr_riya"); _ = ua.social   # request A has loaded Riya
+        ub = b.get(M.User, "usr_riya")
         ub.social = {**(ub.social or {}), "privacy": {**((ub.social or {}).get("privacy") or {}), "privateAccount": True}}; b.commit()  # another phone
         save(SaveIn(q="coffee"), ua, a)
     with SessionLocal() as c:
-        s = c.scalars(select(M.User).where(M.User.email == "riya@vibeloop.app")).one().social
+        s = c.get(M.User, "usr_riya").social
         assert s["privacy"]["privateAccount"] is True and s["savedSearches"]["glow"][0]["q"] == "coffee"
