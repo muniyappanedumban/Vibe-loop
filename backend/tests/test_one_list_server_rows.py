@@ -43,3 +43,13 @@ def test_row431_regional_trends_rank_only_that_states_listening(client, riya):
         tn = RT.compute(db, 24, "TN", None)
         assert [s["key"] for s in tn["sounds"]] == ["snd_tamil"] and [t["key"] for t in tn["tags"]] == ["kolam"]
         assert "snd_tamil" not in [s["key"] for s in RT.compute(db, 24, "KA", None)["sounds"]]
+
+
+def test_row376_search_type_filter_narrows_results(client, riya):
+    client.post("/posts", headers=riya, json={"kind": "thought", "text": "zoya chai filter check"})
+    every = client.get("/search/v3", params={"q": "zoya", "type": "all"}, headers=riya).json()["results"]
+    people = client.get("/search/v3", params={"q": "zoya", "type": "people"}, headers=riya).json()["results"]
+    posts = client.get("/search/v3", params={"q": "zoya", "type": "posts"}, headers=riya).json()["results"]
+    kinds = lambda rs: {x["type"] for x in rs}   # noqa: E731   (search_v3: the type each result was found as)
+    assert {"people", "posts"} <= kinds(every)                      # needs Postgres (pg_trgm): SQLite runners can't run search v3
+    assert people and kinds(people) == {"people"} and posts and kinds(posts) == {"posts"}
