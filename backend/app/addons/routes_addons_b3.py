@@ -122,7 +122,8 @@ def find_user(db: Session, ref: str) -> M.User:
 
 def blocked_ids(db: Session, me: str) -> set[str]:
     rows = db.execute(select(M.Edge.user_id, M.Edge.target).where(M.Edge.kind == "block", or_(M.Edge.user_id == me, M.Edge.target == me))).all()
-    return {b if a == me else a for a, b in rows}
+    from ..v2common import pending_deletion_ids
+    return {b if a == me else a for a, b in rows} | (pending_deletion_ids(db) - {me})   # a pending deletion is hidden, as if gone
 
 def norm(s: str) -> str: return " ".join(s.lower().split())
 

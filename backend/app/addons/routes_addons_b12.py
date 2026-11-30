@@ -130,7 +130,8 @@ def gone(x, name: str):
 def blocked_ids(db: Session, uid: str) -> set[str]:
     """Everyone I blocked + everyone who blocked me — hidden both ways."""
     a = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == uid, M.Edge.kind == "block")))
-    return a | set(db.scalars(select(M.Edge.user_id).where(M.Edge.target == uid, M.Edge.kind == "block")))
+    from ..v2common import pending_deletion_ids
+    return a | set(db.scalars(select(M.Edge.user_id).where(M.Edge.target == uid, M.Edge.kind == "block"))) | (pending_deletion_ids(db) - {uid})   # a pending deletion is hidden, as if gone
 def not_restricted(u: M.User):
     from ..routes_trust import assert_not_restricted
     assert_not_restricted(u)
