@@ -16,7 +16,8 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   return { data, error, loading, reload, setData };
 }
 
-export function Loading({ label = 'Loading…' }: { label?: string }) {
+export function Loading({ label = 'Loading…', rows = 0 }: { label?: string; rows?: number }) {
+  if (rows > 0) return <div className="skel" role="status" aria-live="polite" aria-label={label}><span className="skel__row skel__row--wide" aria-hidden="true" />{Array.from({ length: rows }, (_, i) => <span key={i} className="skel__row" aria-hidden="true" />)}</div>;
   return <div className="state" role="status" aria-live="polite"><span className="spin" aria-hidden="true" />{label}</div>;
 }
 export function ErrorBox({ error, retry }: { error: ApiError | Error; retry?: () => void }) {
@@ -30,7 +31,7 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 /** Renders loading / error / content for a useLoad result. */
 export function Gate<T>({ q, children }: { q: { data: T | null; error: ApiError | null; loading: boolean; reload: () => void }; children: (d: T) => ReactNode }) {
   if (q.error) return <ErrorBox error={q.error} retry={q.reload} />;
-  if (q.loading && q.data == null) return <Loading />;
+  if (q.loading && q.data == null) return <Loading rows={5} />;      // the shape of the list or dashboard, not a lone spinner
   return q.data == null ? null : <>{children(q.data)}</>;
 }
 
