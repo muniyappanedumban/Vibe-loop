@@ -682,6 +682,16 @@ function HeldMedia({ url, kind }: { url: string; kind: string }) {
   return kind === 'video' ? <video src={src} controls style={{ maxWidth: 220, filter: 'blur(14px)' }} onClick={e => ((e.target as HTMLElement).style.filter = 'none')} />
     : <img src={src} alt="held upload" style={{ maxWidth: 220, filter: 'blur(14px)', cursor: 'pointer' }} onClick={e => ((e.target as HTMLElement).style.filter = 'none')} />;
 }
+/** A file of a case (evidence, proof): fetched with the staff token through the case, never by a plain link (it would open for whoever finds it). Shown blurred first. */
+function CaseFile({ url, label }: { url: string; label: string }) {
+  const [src, setSrc] = useState<{ u: string; kind: string } | null>(null); const [state, setState] = useState<'idle' | 'loading' | 'gone'>('idle');
+  useEffect(() => () => { if (src) URL.revokeObjectURL(src.u); }, [src]);
+  const open = () => { setState('loading'); fetch(API_URL + url, { headers: { Authorization: 'Bearer ' + getToken() } }).then(r => r.ok ? r.blob() : null)
+    .then(b => { if (!b) return setState('gone'); setSrc({ u: URL.createObjectURL(b), kind: b.type }); setState('idle'); }).catch(() => setState('gone')); };
+  if (src) return src.kind.startsWith('image/') ? <img src={src.u} alt={label} style={{ maxWidth: 220, filter: 'blur(14px)', cursor: 'pointer' }} onClick={e => ((e.target as HTMLElement).style.filter = 'none')} />
+    : src.kind.startsWith('video/') ? <video src={src.u} controls style={{ maxWidth: 220 }} /> : <a className="tag" href={src.u} download={label}>Download {label}</a>;
+  return <button className="btn sm ghost" disabled={state === 'loading'} onClick={open}>{state === 'loading' ? 'Loading…' : state === 'gone' ? 'Not available' : `Show ${label} (blurred)`}</button>;
+}
 type ScanRow = { id: string; owner: string; kind: string; mime: string; size: number; status: string; note: string | null; sha256: string | null; at: number; url: string };
 function ScanQueue() {
   const [status, setStatus] = useState('pending'); const r = useApi<ScanRow[]>('/admin/scan-queue?status=' + status);
@@ -3184,7 +3194,7 @@ function TicketDetail({ id, reload }: { id: string; reload: () => void }) {
         {x.sla && <><span>Acknowledge by</span><b>{when(x.sla.ackDueAt)} {x.sla.ackAt ? <Pill tone={x.sla.ackOverdue ? 'amber' : 'mint'}>{x.sla.ackOverdue ? 'acknowledged late' : 'acknowledged'}</Pill> : x.sla.ackOverdue && <Pill tone="red">overdue</Pill>}</b>
           <span>Resolve by</span><b>{when(x.sla.resolveDueAt)} <small className="muted">({x.sla.windowHours >= 48 ? x.sla.windowHours / 24 + ' days' : x.sla.windowHours + ' h'} window)</small> {x.sla.resolvedAt ? <Pill tone={x.sla.resolveOverdue ? 'amber' : 'mint'}>{x.sla.resolveOverdue ? 'resolved late' : 'resolved'}</Pill> : x.sla.resolveOverdue && <Pill tone="red">overdue</Pill>}</b></>}</div>
       <span className="lbl">What happened</span><blockquote className="sudetails">{x.details}</blockquote>
-      {!!x.evidence.length && <><span className="lbl">Evidence</span><div className="chips">{x.evidence.map(e => <a key={e} className="tag" href={mediaSrc(e)!} target="_blank" rel="noreferrer">{e}</a>)}</div></>}
+      {!!x.evidence.length && <><span className="lbl">Evidence</span><div className="chips">{x.evidence.map(e => e.startsWith('/media/') ? <CaseFile key={e} url={`/admin/case-files/ticket/${x.id}/${e.slice(7)}`} label={e.slice(7)} /> : <a key={e} className="tag" href={e} target="_blank" rel="noreferrer noopener">{e}</a>)}</div></>}
       <span className="lbl">Status</span>
       <div className="row">{['open', 'reviewing', 'actioned', 'closed'].map(s => <button key={s} className={'btn sm ' + (x.status === s ? 'prism' : 'ghost')} disabled={busy || x.status === s} onClick={() => send({ status: s }, `Status → ${s}`)}>{cap(s)}</button>)}</div>
       <span className="lbl">Actions on the target {!x.target && <small className="inl">— none available for this ticket</small>}</span>
