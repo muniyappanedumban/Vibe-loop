@@ -197,7 +197,8 @@ def shown(client, rs, ids, viewer, only=None) -> tuple[dict, dict, dict]:
             if only is None and len(out.get(r.path, {}).get(v, ())) >= 2: continue
             viewer["id"] = v; a = client.get(url)
             if a.status_code >= 500: bad.setdefault(r.path, set()).add(url)
-            if a.status_code == 200 and any(m in a.text for m in MARKS): out.setdefault(r.path, {}).setdefault(v, set()).add(url)
+            marks = MARKS[1:] if only is not None and r.path in IDS_ONLY else MARKS      # there the bare id may stay (whom one follows, old rows), a name or @ID never
+            if a.status_code == 200 and any(m in a.text for m in marks): out.setdefault(r.path, {}).setdefault(v, set()).add(url)
         if only is None and r.path in out: out[r.path]["urls"] = set().union(*out[r.path].values())
     return out, bad, cut
 
@@ -226,12 +227,13 @@ def run(S, n: int) -> dict:
 PAIR = "one's own record with that one person (swap, mentorship, booking, gift, habit, wake-up, kind note, money, calls, requests one sent)"
 FRIEND = "a friend: friends keep each other, as the chat does"
 HUSH = "Hush: a group the viewer is in with them"
+IDS_ONLY = {"/bootstrap"}
 OWN = "a list of ids or names the viewer made"
 SHOWN = {**dict.fromkeys(("/addons/b15/wake", "/addons/b3/swaps", "/addons/b4/mentors", "/addons/b4/mentorships/{mid}/notes", "/addons/b5/office", "/addons/b5/office/creator/{ref}", "/addons/b5/thanks", "/addons/b7/habits",
                           "/addons/b8/away/{uid}", "/addons/b8/kindness", "/addons/b8/kindness/{uid}", "/addons/b8/reminders", "/addons/safe-arrival", "/calls", "/follow/requests", "/me/earn/members", "/me/gifts", "/me/hush-export",
                           "/me/removal-requests", "/money/me", "/status/{sid}/viewers", "/orbit/status", "/addons/b9/confession-boxes/{bid}"), PAIR),
          **dict.fromkeys(("/addons/b17/silent", "/addons/b3/wishes", "/friends", "/lifereel/{sid}", "/me/lifereel", "/moods/rings", "/status", "/users/lookup"), FRIEND),
-         **dict.fromkeys(("/bootstrap", "/me/mood-mutes"), OWN)}
+         **dict.fromkeys(("/me/mood-mutes",), OWN)}
 def allowed(path: str) -> str | None: return SHOWN.get(path) or (HUSH if "/conv/{cid}" in path or "/convs/{cid}" in path else None)
 # How many routes of each slice show the ordinary person (SQLite, 30 Nov): the least of two whole runs. Fewer = the sweep proves less than it says.
 LEAST = [10, 7, 6, 10, 8, 6, 10, 9, 7, 8, 6, 6, 5, 6, 4, 10, 4, 10, 7, 5, 7, 7, 5, 9]

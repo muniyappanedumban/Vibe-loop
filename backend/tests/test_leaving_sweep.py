@@ -13,7 +13,7 @@ def case(r, n):
     assert not r["crashed"], r["crashed"]
     for state in ("leaving", "erased"):
         for path, who in r[state].items():
-            assert L.ST not in who and (L.FL not in who or path == "/bootstrap"), (state, path, who)      # a stranger and a mere follower: nowhere (but the ids one follows oneself)
+            assert L.ST not in who and L.FL not in who, (state, path, who)      # a stranger and a mere follower: nowhere
             assert L.allowed(path), (state, path, who)
             assert L.FR not in who or L.SHOWN.get(path) in (L.FRIEND, L.PAIR), (state, path, who)
 
