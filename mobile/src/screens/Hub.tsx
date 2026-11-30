@@ -232,7 +232,7 @@ export function ProductView({ navigation, route }: any) {
       <Text style={[T.h1, { marginTop: 12 }]}>{p.price.amount === 0 ? 'Free' : p.price.display}</Text>
       <Text style={{ marginTop: 6, lineHeight: 21 }}>{p.desc}</Text>
       {p.owned ? <Btn title="Open your file" icon="download" style={{ marginTop: 12 }} onPress={() => openPurchase(p.id, show)} />
-        : <Btn title={p.price.amount === 0 ? 'Get it' : 'Buy'} style={{ marginTop: 12 }} onPress={() => checkout('/store/orders', { productId: p.id, provider: 'razorpay' }, show)} />}
+        : <Btn title={p.price.amount === 0 ? 'Get it' : 'Buy'} style={{ marginTop: 12 }} onPress={() => checkout('/store/orders', { productId: p.id }, show)} />}
       {p.locked ? <Text style={[T.small, { marginTop: 6 }]}>The file unlocks after your payment is confirmed.</Text> : null}
       {f.productReviews !== false ? <Section title={`Real Talk · ${r.count}${r.avg ? ` · ${Number(r.avg).toFixed(1)}★` : ''}`}>
         {revErr ? <LoadState err={revErr} onRetry={load} /> : null}
