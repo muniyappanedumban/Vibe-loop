@@ -74,7 +74,7 @@ def test_loop_extras_part2(client, riya, monkeypatch):
     hl = client.get(f"/loops/{lid}/highlights", headers=riya).json()["items"]
     assert hl[0]["kind"] == "forme" and hl[1]["by"] is None  # anonymous stays anonymous
     ps = {p["memberId"]: p["persona"] for p in client.get(f"/loops/{lid}/personas", headers=riya).json()["items"]}
-    assert ps["m0"] == "Champion" and ps["m1"] == "Tough crowd" and ps["m2"] == "Quiet"
+    assert ps["m0"] == "Champion" and ps["m1"] == "Quiet" and ps["m2"] == "Quiet"      # m1 said it without a name: no card beside it
     rid = client.get(f"/loops/{lid}", headers=riya).json()["reactions"][0]["id"]
     assert client.post(f"/loops/{lid}/kudos", headers=riya, json={"reactionId": rid}).json()["points"] == 1
     assert client.post(f"/loops/{lid}/kudos", headers=riya, json={"reactionId": rid}).status_code == 409
