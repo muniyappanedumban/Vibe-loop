@@ -8,7 +8,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking, StyleSheet, Image } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Toggle, Segmented, StatStrip, Tag, useToast, LoadError } from '../components/UI';
-import { FixedFooter } from '../components/UI';
+import { FixedFooter, FooterHost } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { SkeletonCard, FadeInUp } from '../lib/motion';
 import { MediaTray } from '../components/MediaTray';
@@ -56,7 +56,7 @@ export function Business({ navigation }: any) {
     </Screen>{toast}</View>);
   const a = acc.d; const cs: any[] = list.d?.campaigns ?? list.d ?? [];
   return (
-    <View style={{ flex: 1 }}><Screen>
+    <FooterHost><Screen>
       <Header title="Ads Manager" sub={a?.businessName ?? 'Your business'} />
       <View style={{ alignSelf: 'flex-start', marginTop: -6, marginBottom: S.md }}><SandboxBadge /></View>
       {acc.err ? <LoadError msg={acc.err.msg} onRetry={acc.reload} /> : !a ? <SkeletonCard media={false} /> : (<>
@@ -91,7 +91,7 @@ export function Business({ navigation }: any) {
         </Card>
         </CollapsibleSection>
       </>)}
-    </Screen>{a ? <FixedFooter><Btn title="New campaign" icon="plus" style={{ flex: 1 }} onPress={() => navigation.navigate('BusinessCampaignNew')} /></FixedFooter> : null}{toast}</View>
+    </Screen>{a ? <FixedFooter><Btn title="New campaign" icon="plus" style={{ flex: 1 }} onPress={() => navigation.navigate('BusinessCampaignNew')} /></FixedFooter> : null}{toast}</FooterHost>
   );
 }
 
