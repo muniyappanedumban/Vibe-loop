@@ -3,6 +3,7 @@ from app.db import SessionLocal
 from app import models as M
 from app.routes_money import mark_paid
 from tests.conftest import login
+pytestmark = pytest.mark.usefixtures("dated")   # who buys and sells here is an adult; the seed's people have no date
 
 DAY = 86_400_000
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64

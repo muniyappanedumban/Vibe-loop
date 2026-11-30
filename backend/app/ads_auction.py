@@ -11,6 +11,7 @@ endpoint charges exactly the cleared price and clients can't change it.
 
 Placements: feed, explore, flicks (between short videos), blinks (between stories). Never Hush, calls or Vault."""
 import base64, hashlib, hmac, json, math
+from fastapi import HTTPException
 from sqlalchemy import String, Integer, BigInteger, select, func
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base
@@ -57,6 +58,14 @@ def personalized(u: M.User) -> bool:
     contextual only: placement, bid, floor, engagement and reports, never the viewer's interests."""
     prefs = (u.social or {}).get("adPrefs")
     return known_adult(u) and isinstance(prefs, dict) and prefs.get("personalized") is True
+
+def trackable(u: M.User | None) -> bool:
+    """May what this person does be tied to this person for an advertiser? The same rule as personalized ads: a known adult who switched them on. Anyone else is only counted."""
+    return u is not None and personalized(u)
+
+def adults_only(u: M.User, words: str) -> None:
+    """No date of birth isn't "adult"."""
+    if not known_adult(u): raise HTTPException(403, words if (u.profile or {}).get("teen") else f"{words}. It needs a date of birth that says you are 18 or more")
 
 def quality(db: Session, c, u: M.User, p_ctr: float, cfg: dict) -> float:
     mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])} if personalized(u) else set()

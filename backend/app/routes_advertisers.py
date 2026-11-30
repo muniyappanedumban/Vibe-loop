@@ -105,7 +105,7 @@ def my_adv(db: Session, u: M.User) -> A.Advertiser:
 def create_account(b: AdvIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_money import gate
     gate(db, u, "ads")
-    if (u.profile or {}).get("teen"): raise HTTPException(403, "Business accounts are for adults")
+    from .ads_auction import adults_only; adults_only(u, "Business accounts are for adults")
     if db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == u.id)): raise HTTPException(409, "You already have a business account")
     a = A.Advertiser(owner_id=u.id, business_name=b.businessName.strip(), legal_name=b.legalName.strip(), email=b.email.strip(), phone=b.phone.strip(),
                      category=b.category, website=b.website.strip(), address=b.address.strip(), tax_id=b.taxId.strip(), representative=b.representative.strip())

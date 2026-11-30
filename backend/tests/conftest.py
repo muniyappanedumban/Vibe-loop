@@ -36,6 +36,16 @@ def _join_background_scans(timeout: float = 30.0):
 def login(c, email):
     r = c.post("/auth/login", json={"email": email, "password": seed.DEMO_PASSWORD}); assert r.status_code == 200, r.text
     return {"Authorization": f"Bearer {r.json()['token']}"}
+SEED_ADULTS = ("usr_riya", "u1", "u2", "u3", "u4", "u5", "u6", "m1", "m2", "m3")
+@pytest.fixture()
+def dated(client):
+    """The demo people with a date of birth, for the files that name this fixture. The seed has none on purpose: nobody there is known to be an adult."""
+    from app import models as M
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        for i in SEED_ADULTS:
+            if u := db.get(M.User, i): u.profile = {**(u.profile or {}), "birthDate": "1995-01-01", "teen": False}
+        db.commit()
 @pytest.fixture()
 def riya(client): return login(client, "riya@vibeloop.app")
 @pytest.fixture()

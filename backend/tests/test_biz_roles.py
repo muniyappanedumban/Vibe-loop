@@ -5,6 +5,8 @@ from tests.conftest import login
 from tests.test_org import biz, LEGAL, me
 from tests.test_trust_safety import cfg
 from tests.test_stepup import stale
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # who buys and sells here is an adult; the seed's people have no date
 
 def team(client, admin, riya, role, email="u1@demo.vibeloop.app"):
     biz(client, admin, riya); client.put("/org/legal", headers=riya, json=LEGAL)
