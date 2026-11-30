@@ -133,4 +133,4 @@ def test_row1658_a_creator_sets_their_own_payout_minimum(client, riya):
     the platform minimum still decides what a request may be (main.py request_payout)."""
     assert client.put("/settings", headers=riya, json={"minPayout": 100}).status_code == 400
     assert client.put("/settings", headers=riya, json={"minPayout": 250000}).json()["minPayout"] == 250000
-    assert client.put("/settings", headers=riya, json={"minPayout": "lots"}).json()["minPayout"] == 250000      # a wrong type is dropped, not stored
+    assert client.put("/settings", headers=riya, json={"minPayout": "lots"}).status_code == 422                 # a wrong type is refused (user_json.accept)
