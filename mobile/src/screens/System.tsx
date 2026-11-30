@@ -99,8 +99,8 @@ export function Settings({ route, navigation }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title={sec ? ({ account: "Account & security", privacy: "Privacy & data", notifications: "Notifications", creation: "Creation & costs", monetisation: "Monetisation", audit: "Audit trail" } as any)[sec] : "Control Room"} sub={sec ? "Control Room" : undefined} />
-        {show_('account') ? {!sec ? <SectionsToolbar screen="Settings" /> : null}
-        <Grp deep={!!sec} i={0} id="account-security" title="Account & security">
+        {!sec ? <SectionsToolbar screen="Settings" /> : null}
+        {show_('account') ? <Grp deep={!!sec} i={0} id="account-security" title="Account & security">
           <Card>
             <Row icon="user" title={st.user.name} sub={st.user.handle} />
             <Row icon="shield" title="Security centre" sub="Sign-ins, devices, alerts and a security checkup" onPress={() => navigation.navigate('SecurityCenter')} />
