@@ -118,7 +118,8 @@ WRITE_LIMITS = {
     "orbit_share":    (20, 200, 3600),   # Orbit Map share starts (each notifies friends)
     "search":         (120, 3000, 60),     # search v3 queries per minute (typing-as-you-search included)
     "pref":           (120, 1200, 3600),   # content preferences (Not interested, mute, hide)
-    "promo_event":    (300, 30000, 3600),  # POST /promos/events batches + announcement acks (automatic while browsing; many people share one IP)
+    "promo_event":    (300, 30000, 3600),
+    "chat_export":    (3, 30, 3600),     # R21 chat PDF export: 3 per person per hour  # POST /promos/events batches + announcement acks (automatic while browsing; many people share one IP)
 }
 
 def client_ip(req: Request) -> str:
