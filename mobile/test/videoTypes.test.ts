@@ -19,5 +19,5 @@ test('length check before upload, trim counts', () => {
 });
 test('friendly durations: seconds only under a minute', () => {
   assert.equal(fmtDur(45), '45s'); assert.equal(fmtDur(59.6), '1 min'); assert.equal(fmtDur(60), '1 min'); assert.equal(fmtDur(90), '1 min 30s');
-  assert.equal(fmtDur(120), '2 min'); assert.equal(fmtDur(600), '10 min'); assert.equal(fmtDur(0), '0s'); assert.equal(fmtDur(-3), '0s');
+  assert.equal(fmtDur(120), '2 min'); assert.equal(fmtDur(600), '10 min'); assert.equal(fmtDur(0), '0s'); assert.equal(fmtDur(-3), '0s'); assert.equal(fmtDur(NaN), '0s'); assert.equal(fmtDur(undefined as any), '0s');
 });
