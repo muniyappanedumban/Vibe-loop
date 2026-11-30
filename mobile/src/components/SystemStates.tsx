@@ -1,3 +1,4 @@
+import { errCode } from '../lib/errCode';
 // System states the owner spec lists (EM-17-137 slow network, EM-17-146 optional update, EM-17-151 unexpected error).
 // Mounted once in App.tsx. None of them blocks the app: the update note can be dismissed per version, the slow-network
 // pill disappears when requests get fast again, and the error screen offers Try again (remounts the app tree).
@@ -55,6 +56,8 @@ export function UpdateNote() {
   );
 }
 
+export { errCode } from '../lib/errCode';
+
 /** Last-resort error screen: a crash in any screen shows this instead of a blank app. */
 export class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, { err: Error | null; key: number }> {
   state = { err: null as Error | null, key: 0 };
@@ -66,6 +69,8 @@ export class AppErrorBoundary extends React.Component<{ children: React.ReactNod
       <View style={{ flex: 1, backgroundColor: '#120F24', alignItems: 'center', justifyContent: 'center', padding: 30 }}>
         <Text style={{ color: '#fff', fontSize: 24, fontWeight: '900', textAlign: 'center' }}>Something went wrong</Text>
         <Text style={{ color: 'rgba(255,255,255,.75)', textAlign: 'center', marginTop: 10 }}>Your data is safe. Try again — if it keeps happening, report it from Help.</Text>
+        {/* Short technical code (error name + first 120 chars) so a screenshot names the failing field; no request data. */}
+        <Text selectable style={{ color: 'rgba(255,255,255,.45)', fontSize: 11, textAlign: 'center', marginTop: 12 }}>{errCode(this.state.err)}</Text>
         <Pressable onPress={() => this.setState(s => ({ err: null, key: s.key + 1 }))} accessibilityRole="button" style={{ marginTop: 22, backgroundColor: '#C8F45A', paddingHorizontal: 26, paddingVertical: 13, borderRadius: 999 }}>
           <Text style={{ fontWeight: '900', color: '#0B0B12' }}>Try again</Text>
         </Pressable>
