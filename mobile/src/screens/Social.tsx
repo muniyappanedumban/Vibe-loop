@@ -1,4 +1,5 @@
 import { TopicsBar } from '../components/TopicsBar';
+import { autoMore, offerMore } from '../lib/topics';
 import { tabAlias } from '../lib/tabs';
 import { useLiveSync } from '../lib/sync';
 import { SparkExtras } from '../chat/screens/Parity';
@@ -281,6 +282,9 @@ export function Home({ navigation }: any) {
   useEffect(() => () => { for (const id of seen.current) viewEnd(id); flushViews(); seen.current = new Set(); }, [key]);
   const endReached = () => { if (online() && srv.key === key && !srv.err && srv.next != null && !srv.loading) fetchTab(srv.next); else if (!(online() && srv.key === key && !srv.err) && online() && more !== null && more !== -1) loadMore(); };
   useEffect(() => { if (online()) fetchTab(null); }, [key]);
+  // Topics: an empty page with a cursor means "nothing in this slice yet" — keep asking a few times, then offer Load more
+  const autoTries = React.useRef(0); useEffect(() => { autoTries.current = 0; }, [key]);
+  useEffect(() => { if (feed === 'Topics' && srv.key === key && !srv.loading && !srv.err && autoMore(srv.items.length, srv.next, autoTries.current)) { autoTries.current += 1; fetchTab(srv.next); } }, [srv]);
   const score = (p: Post) => Object.values(p.reactions).reduce((a, b) => a + b, 0) + p.shares * 3;
   const local = feed === 'Circle' ? visible.filter(p => st.following.includes(p.by) || p.by === 'me') : feed === 'Trending' ? [...visible].sort((a, b) => score(b) - score(a))
     : feed === 'Fresh' ? [...visible].sort((a, b) => b.at - a.at) : feed === 'Mood' ? visible.filter(p => p.mood === mood) : feed === 'Interests' ? visible.filter(p => p.interest === interest) : feed === 'Topics' ? []
@@ -316,6 +320,7 @@ export function Home({ navigation }: any) {
       {feed === 'For You' ? <FeedDial onChanged={() => fetchTab(0)} /> : null}
       {feed === 'Mood' ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginTop: 8 }}>{MOODS.map(m => <Chip key={m} label={m} icon="smile" active={mood === m} onPress={() => setMood(m)} />)}</ScrollView> : null}
       {feed === 'Topics' ? <TopicsBar onChange={() => setTopicsRev(n => n + 1)} onError={m => show(m, 'err')} /> : null}
+      {feed === 'Topics' && srv.key === key && !srv.loading && offerMore(srv.items.length, srv.next, autoTries.current) ? <Btn kind="ghost" title="Look further back" icon="clock" onPress={() => fetchTab(srv.next)} style={{ marginTop: 8 }} /> : null}
       {feed === 'Interests' ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginTop: 8 }}>{['Food', 'Travel', 'Finance', 'Art', 'Sports'].map(m => <Chip key={m} label={m} icon="hash" active={interest === m} onPress={() => setInterest(m)} />)}</ScrollView> : null}
       {sparkOn ? <Pressable onPress={() => navigation.navigate('DailySpark')} accessibilityRole="button" accessibilityLabel="Open Daily Spark">
         <LinearGradient colors={[C.violetSoft, C.bg]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.oneQ}>

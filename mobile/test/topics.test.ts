@@ -16,3 +16,8 @@ test('Topics tab only when the admin switched topicFollow on, and it reads the o
   assert.match(s, /v2\.current && feed !== 'Topics'/);
   assert.match(s, /f === 'Topics' \? topicsOn/);
 });
+import { autoMore, offerMore, AUTO_MORE } from '../src/lib/topics';
+test('empty topics page with a cursor: ask on a few times, then offer Load more (vibeloop3 N1)', () => {
+  assert.equal(autoMore(0, 200, 0), true); assert.equal(autoMore(0, 200, AUTO_MORE), false); assert.equal(offerMore(0, 200, AUTO_MORE), true);
+  assert.equal(autoMore(3, 200, 0), false, 'items shown: normal scroll paging'); assert.equal(autoMore(0, null, 0), false, 'the end'); assert.equal(offerMore(0, null, 9), false);
+});
