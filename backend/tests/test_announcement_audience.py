@@ -51,3 +51,13 @@ def test_no_push_or_email(client, admin, monkeypatch):
     sent = []; monkeypatch.setattr(push, "queue", lambda *a, **k: sent.append(a))
     people(client, admin); send(client, admin, "all", "T quiet")
     assert sent == []
+
+
+
+def test_suspended_and_deleted_accounts_get_nothing(client, admin):
+    mk("aud_gone"); mk("aud_deleted")
+    with SessionLocal() as db:
+        db.get(M.User, "aud_gone").suspended = True
+        x = db.get(M.User, "aud_deleted"); x.settings = {**(x.settings or {}), "deletedAt": 1}; db.commit()
+    got = send(client, admin, "all", "T gone")
+    assert not got & {"aud_gone", "aud_deleted"}

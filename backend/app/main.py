@@ -811,11 +811,12 @@ def announcement_audience(aud: str):
     staff = staff roles;  all = every non-staff account. Push and e-mail stay off: it is an in-app notice only."""
     from .routes_account_mode import NS as ACCT_NS
     now = M.now_ms()
-    posted = select(M.Post.author_id).where(M.Post.hidden == False, or_(M.Post.publish_at.is_(None), M.Post.publish_at <= now))  # noqa: E712
-    blinked = select(M.Spark.author_id)
+    posted = select(M.Post.author_id).where(M.Post.author_id.isnot(None), M.Post.hidden == False, or_(M.Post.publish_at.is_(None), M.Post.publish_at <= now))  # noqa: E712
+    blinked = select(M.Spark.author_id).where(M.Spark.author_id.isnot(None))   # no NULL can turn NOT IN into "nobody" (vibeloop2 L1)
     pro = select(M.KV.key).where(M.KV.ns == ACCT_NS, M.KV.value["mode"].as_string().in_(("professional", "organisation")))
     creator = or_(M.User.id.in_(posted), M.User.id.in_(blinked), M.User.id.in_(pro))
-    people = M.User.role.notin_(STAFF_ROLES)
+    # people who can read it: not suspended (deleted accounts are suspended too), not deleted (vibeloop2 L2)
+    people = and_(M.User.role.notin_(STAFF_ROLES), M.User.suspended == False, M.User.settings["deletedAt"].as_string().is_(None))  # noqa: E712
     return {"all": people, "creators": and_(people, creator), "fans": and_(people, ~creator), "staff": M.User.role.in_(STAFF_ROLES)}[aud]
 def _aud(v) -> str:
     v = (v or "all") if isinstance(v, str) else v
