@@ -103,7 +103,7 @@ def a_change_made_meanwhile_stays(S):
         keep, X._gate = X._gate, lambda *a: None
         try:
             with S() as db:
-                _ = db.get(M.Loop, "lc1").members; u = db.get(M.User, who); _ = u.handle; db.commit()
+                kept = db.get(M.Loop, "lc1"); _ = kept.members; u = db.get(M.User, who); _ = u.handle; db.commit()
                 with S() as o: l = o.get(M.Loop, "lc1"); l.members = [*l.members, {"id": "late", "name": "l", "hue": 1, "joinedAt": 1}]; o.commit()
                 f(u, db)
         finally: X._gate = keep
@@ -181,8 +181,8 @@ def nobodys_id_is_written_back(S):
         new(S, "lc1") if fetch_loop(S) is None else None; join(S)
         with S() as db: [db.delete(k) for k in db.scalars(select(M.KV).where(M.KV.ns.in_(("loopx", "creator")), M.KV.key.like("%lc1")))]; db.flush(); seed(db); db.commit()
         with S() as db:
-            for k in db.scalars(select(M.KV).where(M.KV.key.like("%lc1"))): _ = k.value
-            u = db.get(M.User, who); _ = (u.settings, db.get(M.User, FAN).settings); db.get(M.Loop, "lc1"); db.commit()
+            kept = [*db.scalars(select(M.KV).where(M.KV.key.like("%lc1"))), db.get(M.User, FAN), db.get(M.Loop, "lc1")]      # kept: a session forgets what nobody holds, and "read again" would prove nothing
+            u = db.get(M.User, who); _ = (u.settings, [(getattr(x, "value", 0), getattr(x, "members", 0), getattr(x, "settings", 0)) for x in kept]); db.commit()
             with S() as o: E._loop_offers(o, FAN); o.get(M.User, FAN).settings = {"deletedAt": 1}; o.commit()
             try: f(u, db); code = 200
             except HTTPException as e: db.rollback(); code = e.status_code
