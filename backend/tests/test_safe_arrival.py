@@ -370,8 +370,8 @@ def L_erasing_a_watcher_keeps_what_the_clock_wrote(S):
     """The notes are read again under the lock: an old picture in the session isn't written back."""
     people(S); arrival(S); raise_(S); gen = kv(S, "sa_raise")["gen"]
     with S() as db:
-        _ = [k.value for k in db.scalars(select(M.KV).where(M.KV.ns.like("sa_%")))]; _ = db.get(M.SafeArrival, "sa").watchers; db.commit()
-        with S() as o: SA._begin(o, "sa", gen, B); SA._finish(o, "sa", gen, B, "sent"); o.get(M.KV, ("sa_raise", "sa")); SA.claim(o)
+        kept = [*db.scalars(select(M.KV).where(M.KV.ns.like("sa_%"))), db.get(M.SafeArrival, "sa")]; _ = [getattr(x, "value", None) or x.watchers for x in kept]; db.commit()      # kept: a session forgets what nobody holds
+        with S() as o: SA._begin(o, "sa", gen, B); SA._finish(o, "sa", gen, B, "sent"); kept2 = o.get(M.KV, ("sa_raise", "sa")); _ = kept2.value; SA.claim(o)
         was = kv(S, "sa_raise"); SA.forget(db, X); db.commit()
     assert was["lease"] > 0 and was["done"] == {B: "sent"} and kv(S, "sa_raise") == was and kv(S, "sa_told")["watchers"] == [B] and fetch(S, M.SafeArrival, "sa").watchers == [B]
     with S() as db: SA.forget(db, B); db.commit()
