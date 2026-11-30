@@ -225,14 +225,14 @@ def _media_dir() -> str:
 
 def purge_due(db: Session) -> int:
     """Accounts whose date has passed, then steps that failed earlier. One account's trouble never stops the others: each is its own transaction."""
+    from .leaving import repair   # the list of leaving accounts (and their ended location sharing) is reconciled even while erasing is on hold: it erases nothing (vibeloop3 R-a)
+    try: repair(db)
+    except Exception as e: db.rollback(); log.error("the list of leaving accounts wasn't repaired (%s)", type(e).__name__)
     from .erasure_hold import held
     if held(): log.warning("erasing accounts is on hold (ERASURE_HOLD)"); return 0   # later steps of earlier erasures wait too
     from . import erase_extra
     from .leaving import may_erase
     now = M.now_ms(); n = 0
-    from .leaving import repair
-    try: repair(db)
-    except Exception as e: db.rollback(); log.error("the list of leaving accounts wasn't repaired (%s)", type(e).__name__)
     due = [u.id for u in db.scalars(select(M.User).where(M.User.settings.isnot(None))) if (at := (u.settings or {}).get("deleteAt")) and not (u.settings or {}).get("deletedAt") and at <= now]
     for uid in due:
         try:
