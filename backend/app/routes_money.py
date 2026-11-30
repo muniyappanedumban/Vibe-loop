@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
 from .security import current_user, require, audit
+from .ratelimit import write_limit
 from . import config_resolver as R
 from .routes_integrations import get_config
 from .providers import razorpay, cashfree
@@ -162,8 +163,9 @@ def plans(module: Literal["glow", "hush"] | None = None, u: M.User = Depends(cur
 
 @router.get("/money/fee-quote")
 def quote(kind: Literal["tip", "product", "membership", "gift"], amount: int = Query(ge=100, le=10_000_000), creatorId: str = Query(max_length=40),
-          u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """Before checkout: the platform fee and what the creator gets, for this kind and amount (row 1661)."""
+          u: M.User = Depends(write_limit("fee_quote")), db: Session = Depends(get_db)):
+    """Before checkout: the platform fee and what the creator gets, for this kind and amount (row 1661). A per-creator rate is
+    seen by whoever is about to pay that creator (that is the point of showing the fee); the limit stops reading everyone's."""
     gate(db, u, "money")
     if not db.get(M.User, creatorId): raise HTTPException(404, "Creator not found")
     return fee_quote(db, kind, amount, creatorId)

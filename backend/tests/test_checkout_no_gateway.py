@@ -138,3 +138,13 @@ def test_fee_quote_needs_money_on_and_a_real_creator(client, admin, riya):
     _m(client, admin)
     assert client.get("/money/fee-quote", params={"kind": "tip", "amount": 10000, "creatorId": "nobody"}, headers=riya).status_code == 404
     assert client.get("/money/fee-quote", params={"kind": "tip", "amount": 10000, "creatorId": "u4"}).status_code == 401
+
+
+def test_fee_quote_is_rate_limited(client, admin, riya, monkeypatch):
+    """vibeloop2's LOW: rates can be per creator; a person can't read every creator's rate in bulk."""
+    from tests.test_sandbox import money as _m
+    from app import ratelimit as RL
+    _m(client, admin)
+    monkeypatch.setitem(RL.WRITE_LIMITS, "fee_quote", (3, 600, 3600))
+    codes = [client.get("/money/fee-quote", params={"kind": "tip", "amount": 100, "creatorId": "u4"}, headers=riya).status_code for _ in range(5)]
+    assert codes[:3] == [200, 200, 200] and codes[3:] == [429, 429], codes
