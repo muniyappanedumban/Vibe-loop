@@ -101,6 +101,8 @@ def test_back_with_google(client, riya, admin, monkeypatch):
     from app import google_signin as G
     from tests import test_google_signin as TG
     monkeypatch.setattr(G, "_keys", lambda force=False: {"k1": TG.KEY.public_key()}); TG.on(client, admin)
+    with SessionLocal() as db:   # the seed's second account on this address (usr_riya_chat) is active, and Google picks an active one first
+        if x := db.get(M.User, "usr_riya_chat"): x.email = "riya.chat@example.com"; db.commit()
     uid = me(client, riya)["id"]; off(client, riya)
     r = client.post("/auth/google", json={"idToken": TG.tok()}); assert r.status_code == 200, r.text
     with SessionLocal() as db: assert not db.get(M.User, uid).suspended
@@ -140,7 +142,7 @@ def test_deactivated_shares_the_pending_deletion_hiding(client, riya):     # vib
     client.post("/me/deactivate", headers=riya, json={"confirm": handle, "password": DEMO_PASSWORD})
     with SessionLocal() as db: assert uid in pending_deletion_ids(db) and blocked_between(db, "u2", uid)
     assert all(x["id"] != uid for x in client.get("/users/u1/followers", headers=u2).json()["items"])     # lists: only the shared hiding covers these
-    assert uid not in str(client.get("/search", params={"q": "riya"}, headers=u2).json()["people"])
+    assert uid not in [x["id"] for x in client.get("/search", params={"q": "riya"}, headers=u2).json()["people"]]
     assert client.post("/auth/login", json={"email": "riya@vibeloop.app", "password": DEMO_PASSWORD}).status_code == 200
     with SessionLocal() as db: assert uid not in pending_deletion_ids(db) and not blocked_between(db, "u2", uid)
     assert any(x["id"] == uid for x in client.get("/users/u1/followers", headers=u2).json()["items"])
