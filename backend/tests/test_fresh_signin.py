@@ -39,7 +39,7 @@ def test_a_session_from_before_never_gets_one(client, on, legacy):
         r.value = v; db.commit()
     q = renew(client, p); assert auth_of(q["token"]) is None and export(client, q["token"]) == 401
     assert auth_of(renew(client, q)["token"]) is None
-@pytest.mark.parametrize("bad", [None, 0, -5, "now", True, 1.5, [1], int(time.time()) + 10_000])
+@pytest.mark.parametrize("bad", [None, 0, -5, "now", True, 1.5, [1], pytest.param(int(time.time()) + 10_000, id="future")])
 def test_a_time_that_cant_be_read_is_not_fresh(client, on, bad):
     c = {**decode_access(enter(client)["token"]), "auth": bad}; t = sign({k: v for k, v in c.items() if v is not None})
     assert auth_of(t) is None and not proved_within("Bearer " + t, 10 ** 9) and export(client, t) == 401
@@ -144,7 +144,7 @@ def test_a_wrong_answer_has_its_own_code(client):
     assert r.status_code == 401 and r.json()["code"] == "step_up_wrong" and "try again" in r.json()["detail"]
     c = decode_access(h["Authorization"][7:]); dead = bearer(sign({**c, "exp": int(time.time()) - 900}))
     r = client.post("/me/step-up", headers=dead, json={"scope": "export", "password": seed.DEMO_PASSWORD}); assert r.status_code == 401 and "code" not in r.json()
-@pytest.mark.parametrize("bad", ["x", "5", [], {}, 1.5, True, -1, int(time.time()) + 10_000])
+@pytest.mark.parametrize("bad", ["x", "5", [], {}, 1.5, True, -1, pytest.param(int(time.time()) + 10_000, id="future")])
 def test_a_stored_time_that_cant_be_read_still_renews(client, bad):
     p = enter(client); sid = RT.sid_of(p["token"])
     with SessionLocal() as db: r = db.get(M.KV, (RT.NS, sid)); r.value = {**r.value, "auth": bad}; db.commit()
