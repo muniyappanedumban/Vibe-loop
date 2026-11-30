@@ -1,9 +1,11 @@
-# Back to the version of 27 Nov 2026 (88abe86) WITHOUT going back with the database. Use it with that version's own compose file
-# and override (saved before the deploy). See docs/operations/PROD_S3_RELEASE_388.md, "Rollback B".
+# Back to the version of 27 Nov 2026 (88abe86) WITHOUT going back with the database. Only through rollback.sh (it checks first and always
+# uses the same three files). See docs/operations/PROD_S3_RELEASE_388.md, "Rollback B". NOT TESTED.
 # - No "alembic upgrade head": the old image doesn't know the newer revisions and would stop there.
-# - The old code has no ERASURE_HOLD; its erasing is paused by the mounted file (hold-88abe86.patch applied).
+# - The old code has no ERASURE_HOLD; its erasing is paused by the mounted file. Without that exact file the API doesn't start:
+#   the mount refuses a missing source, and the command checks the hash before the app (and its hourly job) begins.
 services:
   api:
     image: vibeloop-prod-api:rollback-88abe86
-    command: ["gunicorn", "app.main:app", "-c", "gunicorn.conf.py"]
-    volumes: ["./rollback/routes_trust.hold.py:/app/app/routes_trust.py:ro"]
+    command: ["sh", "-c", "echo '759d0a7aa181c49efee53c8c3c60435fc83cc85d90cd60094ea4aa3e36badb1c  app/routes_trust.py' | sha256sum -c - && exec gunicorn app.main:app -c gunicorn.conf.py"]
+    volumes:
+      - { type: bind, source: ./rollback/routes_trust.hold.py, target: /app/app/routes_trust.py, read_only: true, bind: { create_host_path: false } }

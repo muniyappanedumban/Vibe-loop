@@ -21,6 +21,10 @@ with 0 days, staff). The live version also erases suspended accounts and lets on
 - **The proper repair** is in 39 (f696d989): it asks on all three ways. It still needs its full Postgres run.
 - **The brake here** (`ERASURE_HOLD`, on by default in this compose file) stops all three and `purge_user` itself. It doesn't replace 39.
   Accounts whose date passes wait, so watch the number and any legal time limit. Set `ERASURE_HOLD=0` only with 39 live and the owner's word.
+- It is OFF where the variable isn't set; only this compose file turns it on. It holds the erasure of **accounts** only: files already queued for deletion in S3 (by
+  earlier erasures or ordinary deletes) are still removed.
+- Admin "purge due" says `erased: 0` while it holds, without the reason, and a deletion with 0 days doesn't tell the person about the hold.
+- **Before setting it to 0, count the accounts that are due:** all that still qualify can be erased in the next pass.
 - When 39 is stacked, `request_delete` must keep both questions: `if grace == 0 and not held() and not LV.may_erase(db, u)`.
 
 ## 3. Before the deploy
@@ -38,7 +42,7 @@ with 0 days, staff). The live version also erases suspended accounts and lets on
    A build overwrites `:latest`, so without these tags the old version is gone. No `docker image prune`.
 5. Prepare the held copy of the old file, inside the saved folder:
    ```
-   cd ~/rollback-88abe86/production && mkdir -p rollback     # put the two files of deploy/production/rollback here
+   cd ~/rollback-88abe86/production && mkdir -p rollback     # put the three files of deploy/production/rollback here
    docker run --rm --entrypoint cat vibeloop-prod-api:rollback-88abe86 /app/app/routes_trust.py > rollback/routes_trust.hold.py
    sha256sum rollback/routes_trust.hold.py      # ba530016dabd…
    patch rollback/routes_trust.hold.py rollback/hold-88abe86.patch
@@ -75,23 +79,43 @@ Also by that report, the key allows 3.6.190.70 and 3.6.217.139: to be checked in
 only while `MEDIA_KEEP_LOCAL` has always been 1; otherwise run `python -m app.media_to_s3 --restore` first. Deletes still queued
 for S3 (kv `s3_delete`) wait in local mode: note them, they must be finished later. Never empty the bucket.
 
-**B. The new version is the trouble:** old code, newer database.
-1. In the new folder, `docker compose stop api worker`. Nobody can use the app now.
-2. Count the accounts with a deletion date again and write the number down.
-3. In `~/rollback-88abe86/production`, without `--build`:
+**B. The new version is the trouble:** old code, newer database. **Not tested, so don't rely on it** until it has been rehearsed on a disposable
+restored database, cut off from providers and without live credentials (owner's OK and cost first).
+1. In the new folder, `docker compose stop api worker`: **both**. Nobody can use the app now. Check that both have stopped.
+2. **Wait more than 5 minutes after both have stopped.** The old version doesn't look at what a code was made for: an unused code for a new phone
+   number, step-up, registration or another device would open the account (worst: a mistyped new number). The longest life is
+   5 minutes in 88abe86, 302eed5f and 65a3ef49 (`OTP_TTL_MS`; device codes 1 and 2). Read it again in the released commit. Then count, read only,
+   the rows of `otp_requests` with a `code_hash`, no `used_at` and `expires_at` later than now: it must be **0**. Don't change rows.
+3. Count the accounts with a deletion date, read only, and write the number down.
+4. `rollback.sh` must be in `~/rollback-88abe86/production/rollback` (step 3.5). From there on it is the **only** way to use compose: it checks the held file,
+   the project name and the same three files each time. Print only these parts of the settings (the whole output has secrets):
    ```
+   cd ~/rollback-88abe86/production
+   sh rollback/rollback.sh config --format json | python3 -c 'import json,sys; a=json.load(sys.stdin); s=a["services"]["api"]; print(a["name"], s["image"], s["command"], [(v["type"], v["source"], v["target"]) for v in s["volumes"]], a["volumes"]["media"]["name"])'
+   ```
+   Expected: `vibeloop-prod`, the rollback image, the command with the hash check, the held file, and the volume `vibeloop-prod_media`.
+5. Start the API alone, then check it, then the rest:
+   ```
+   sh rollback/rollback.sh rm -sf worker
+   sh rollback/rollback.sh up -d --no-build --no-deps api
+   sh rollback/rollback.sh exec api sha256sum app/routes_trust.py      # 759d0a7aa181…
    docker tag vibeloop-prod-caddy:rollback-88abe86 vibeloop-prod-caddy:latest
    docker tag vibeloop-prod-web:rollback-88abe86 vibeloop-prod-web:latest
-   docker compose -f docker-compose.yml -f docker-compose.override.yml -f rollback/docker-compose.rollback.yml up -d --no-build api web caddy
-   docker compose -f docker-compose.yml -f docker-compose.override.yml -f rollback/docker-compose.rollback.yml rm -sf worker
+   sh rollback/rollback.sh up -d --no-build --no-deps web caddy
    ```
-   Those bring back the old build contexts' images only; the source next to them isn't used.
-4. Check that erasing is paused: `docker compose … exec api grep -c "rollback hold (#388)" app/routes_trust.py` says 2.
+   The API checks the file's hash itself and doesn't start without it, so its hourly job can't either. **Never start the new worker beside it:** the old
+   version ignores `WORKER_MODE` and runs its jobs inside the API. Watch the memory; that load hasn't been measured here.
 
-The old image must never start with its own command: it runs `alembic upgrade head`, doesn't know the newer revisions and stops. To 302eed5f
-there are 14 new migrations. They mostly add things, but `c1f3a5b7d9e2` changes the key of `search_history`, so saving a search can fail in
-the old version, and what newer tables hold isn't shown or erased by it. **This mix hasn't been tested**; a later commit
-brings more migrations and needs its own list. Don't run `alembic downgrade`: it would delete new data.
+What the old version doesn't do (read in the code, not run):
+- Its own start command runs `alembic upgrade head`, doesn't know the newer revisions and stops. Don't run `alembic downgrade`: it would
+  delete new data. To 302eed5f there are 14 new migrations; a later commit brings more and needs its own list.
+- **Every search with `save=1` fails with a 500**, the whole answer and not only the saving (`c1f3a5b7d9e2` changed the key). Other searches
+  work. The same words saved in both modules can be listed twice.
+- A deletion with 0 days gets a 503 and isn't scheduled. Staff deletion gets a 503 too.
+- Step-up, codes bound to one purpose and the other newer checks are gone. Newer tables aren't enforced, exported or erased. There are
+  no refresh tokens, so people sign in again.
+- **Going forward again needs its own reviewed plan.** The old version doesn't keep `email_verified` and `phone_verified` up to date, and the migration's
+  update doesn't run twice. Don't set them for everybody: an old `verified` may not prove the current email.
 
 **C. The data itself is damaged:** restore the snapshot into a NEW RDS instance (cost and owner's OK), check it, then point `DB_HOST` at it. What
 was written after the snapshot is lost. The damaged database is kept.
