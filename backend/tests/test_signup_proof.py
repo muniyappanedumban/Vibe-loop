@@ -393,10 +393,12 @@ def test_an_email_only_sign_up_is_finished_by_its_sign_in_code_not_by_register_v
     r = register(client); assert "demoCode" in r and "email" not in r and "phone" not in r      # the sign-in code's shape, not the two sign-up codes
     assert verify(client, emailCode=r["demoCode"]).status_code == 400 and enter(client, r["demoCode"]).status_code == 200
 
-def test_resend_is_limited_per_address_and_per_ip(client):      # security sweep: a sign-up's codes can't be sent without end, also for unknown addresses
+def test_resend_is_limited_per_address_and_per_ip(client, monkeypatch):      # security sweep: a sign-up's codes can't be sent without end, also for unknown addresses
     from app.ratelimit import LIMITS
     register(client); ratelimit.limiter.reset(); n = LIMITS["otp_request"]
     out = [client.post("/auth/otp/resend", json={"email": f"x{i}@example.com", "channel": "email"}, headers=ME).status_code for i in range(n + 1)]
     assert out[0] == 200 and out[-1] == 429, out      # the IP limit: different addresses, one IP (issue() counts the IP as well, so it comes sooner)
-    ratelimit.limiter.reset(); out = [client.post("/auth/otp/resend", json={"email": V, "channel": "email"}, headers=ME).status_code for _ in range(n + 2)]
-    assert 429 in out, out
+    monkeypatch.setattr(ratelimit, "TRUST_PROXY", True); ratelimit.limiter.reset(); nobody = "nobody.at.all@example.com"      # unknown: resend_wait never runs, so only the new limit can answer 429
+    out = [client.post("/auth/otp/resend", json={"email": nobody, "channel": "email"}, headers={"x-forwarded-for": f"203.0.113.{i}"}).status_code for i in range(n + 2)]
+    assert out[0] == 200 and out[-1] == 429, out      # one address, changing IPs: the per-address limit
+    r = client.post("/auth/otp/resend", json={"email": nobody, "channel": "email"}, headers={"x-forwarded-for": "198.51.100.9"}); assert r.status_code == 429 and r.json()["detail"].startswith("Too many attempts") and r.headers.get("retry-after")
