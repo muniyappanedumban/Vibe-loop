@@ -16,7 +16,7 @@ const SAFETY_SECTIONS: Record<string, string[]> = {
 const SAFETY_WORDS = /report|block|child|safety|delete|privacy|device|security|sign|account|who-can|guard/i;
 export const isSafety = (screen: string, id: string) => (SAFETY_SECTIONS[screen] ?? []).includes(id) || SAFETY_WORDS.test(id);
 const NAME = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
-type Entry = { shown?: boolean; open?: boolean };
+type Entry = { shown?: boolean; open?: boolean; forced?: boolean };   // forced (owner R26): always shown and open, the person can't fold it
 type Tri = 'inherit' | 'yes' | 'no';
 const tri = (v: boolean | undefined): Tri => (v === undefined ? 'inherit' : v ? 'yes' : 'no');
 
@@ -36,10 +36,12 @@ export function SectionsPage() {
       if (Object.keys(sc).length) s[screen] = sc; else delete s[screen];
       if (Object.keys(s).length) d.sections = s; else delete d.sections;
     });
-    const sel = (screen: string, id: string, k: keyof Entry, label: string, safe: boolean) => <select aria-label={`${screen} ${id} ${label}`} disabled={e.isLang} value={tri(mine[screen]?.[id]?.[k])}
+    const isForced = (screen: string, id: string) => (mine[screen]?.[id]?.forced ?? eff[screen]?.[id]?.forced) === true;
+    const sel = (screen: string, id: string, k: keyof Entry, label: string, safe: boolean) => <select aria-label={`${screen} ${id} ${label}`}
+      disabled={e.isLang || (k !== 'forced' && isForced(screen, id))} title={k !== 'forced' && isForced(screen, id) ? 'Forced: always shown and open' : undefined} value={tri(mine[screen]?.[id]?.[k])}
       onChange={ev => setE(screen, id, k, ev.target.value as Tri)}>
       <option value="inherit">{label}: inherited{eff[screen]?.[id]?.[k] !== undefined ? ` (${eff[screen][id][k] ? 'yes' : 'no'})` : ' (app default)'}</option>
-      <option value="yes">{label}: yes</option>{k === 'shown' && safe ? null : <option value="no">{label}: no</option>}</select>;
+      <option value="yes">{label}: yes</option>{(k === 'shown' || k === 'forced') && safe ? null : <option value="no">{label}: no</option>}</select>;
     const okNew = NAME.test(ns) && NAME.test(ni);
     return <>
       <LayerBar e={e} note="Which collapsible sections show on each app screen, and which start open. A person's own open/closed choice on their phone still wins. Sections with Report, Block, child safety or Delete account can't be hidden." />
@@ -51,7 +53,7 @@ export function SectionsPage() {
           return <div key={screen} className="mb"><b>{screen}</b>
             {ids.map(id => { const safe = isSafety(screen, id); return <div key={id} className="frow"><div className="grow"><code>{id}</code> {safe ? <Pill tone="amber">safety · always shown</Pill> : null}
               {mine[screen]?.[id] ? <Pill tone="violet">this layer</Pill> : null}</div>
-              {sel(screen, id, 'shown', 'Shown', safe)}{sel(screen, id, 'open', 'Starts open', safe)}</div>; })}
+              {sel(screen, id, 'shown', 'Shown', safe)}{sel(screen, id, 'open', 'Starts open', safe)}{sel(screen, id, 'forced', 'Forced', safe)}</div>; })}
           </div>;
         })}
         <form className="row mt" onSubmit={ev => { ev.preventDefault(); if (okNew) { setE(ns, ni, 'open', 'yes'); setNs(''); setNi(''); } }}>
