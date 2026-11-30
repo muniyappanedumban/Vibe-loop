@@ -63,3 +63,13 @@ test('favourites and recents are kept per account and dropped at sign-out', asyn
   const finder = fs.readFileSync(new URL('../src/screens/SettingsFinder.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(finder, /'vl\.settings\.(favs|recent)'/);
 });
+test('remembered sections are forgotten with the account (forgetAccount runs every registered clean-up)', async () => {
+  const fs = await import('node:fs'); const api = fs.readFileSync(new URL('../src/lib/api.ts', import.meta.url), 'utf8');
+  const forget = api.slice(api.indexOf('export async function forgetAccount'), api.indexOf('export async function forgetAccount') + 800);
+  assert.match(forget, /for \(const f of forgetHooks\)/);
+  const store = fs.readFileSync(new URL('../src/lib/sectionsOpenStore.ts', import.meta.url), 'utf8');
+  assert.match(store, /onForgetAccount\(id => useSectionsOpen\.getState\(\)\.forget\(id\)\)/);
+  const { forgetAccount, setOpen } = await import('../src/lib/sectionsOpen.ts');
+  let m = setOpen({}, 'a1', 'EditProfile', 'bios', true); m = setOpen(m, 'a2', 'EditProfile', 'bios', true);
+  assert.deepEqual(Object.keys(forgetAccount(m, 'a1')), ['a2|EditProfile|bios']);
+});
