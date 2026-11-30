@@ -35,6 +35,12 @@ def can_earn(db: Session, creator: M.User, feature: str) -> bool:
     m = db.get(E.CreatorMonetization, creator.id)
     return bool(m and m.status == "approved" and (m.features or {}).get(feature))
 
+def _earn_on(db: Session, u: M.User):
+    # Resolved for the person acting (the fan for a gift or a join): right for the global switch. If earn is ever set per
+    # region or slab, a fan's layers decide, not the creator's (vibeloop5's note).
+    from .realtime import section_on
+    section_on(db, u, "earn")
+
 def not_blocked(db: Session, a: str, b: str):
     from .v2common import blocked_between
     if blocked_between(db, a, b): raise HTTPException(404, "User not found")
@@ -47,6 +53,7 @@ class ApplyIn(BaseModel):
 
 @router.post("/me/earn/apply")
 def apply(b: ApplyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _earn_on(db, u)  # admin switch features.earn (owner 30 Nov): no new earning while off; own history, cancel and payouts stay open
     if (u.profile or {}).get("teen"): raise HTTPException(403, "Monetization is for adults")
     from .monetize_eligibility import check as eligibility  # EM-13-115: admin-set criteria, each failing rule named
     el = eligibility(db, u)
@@ -111,6 +118,7 @@ class SendGiftIn(BaseModel):
 
 @router.post("/earn/gifts/send")
 def send_gift(b: SendGiftIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _earn_on(db, u)  # admin switch features.earn (owner 30 Nov): no new earning while off; own history, cancel and payouts stay open
     from .routes_money import create_order
     money_on(db, u); s = earn_settings(db)
     if not s["gifts"]: raise HTTPException(403, "Gifts are turned off")
@@ -147,6 +155,7 @@ def my_tiers(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.post("/me/earn/tiers")
 def create_tier(b: TierIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _earn_on(db, u)  # admin switch features.earn (owner 30 Nov): no new earning while off; own history, cancel and payouts stay open
     s = earn_settings(db)
     if not s["memberships"]: raise HTTPException(403, "Memberships are turned off")
     if not can_earn(db, u, "memberships"): raise HTTPException(403, "Apply for memberships in VibeLoop Earn first")
@@ -182,6 +191,7 @@ class JoinIn(BaseModel): tierId: str = Field(max_length=40); provider: Literal["
 @router.post("/earn/memberships/join")
 def join(b: JoinIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Join, or renew an existing membership of the same tier (pay again for the next 30 days)."""
+    _earn_on(db, u)  # admin switch features.earn (owner 30 Nov): no new earning while off; own history, cancel and payouts stay open
     from .routes_money import create_order
     money_on(db, u)
     if not earn_settings(db)["memberships"]: raise HTTPException(403, "Memberships are turned off")
