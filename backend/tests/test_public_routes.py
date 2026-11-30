@@ -1,0 +1,131 @@
+"""Every route that answers without a sign-in is named here (vibeloop1's security sweep, 1 Dec). A new route is signed-in by default; one that isn't
+fails this test until it is added on purpose, with its reason in review. Signed-in = current_user, current_user_any, signed_in, optional_user or
+the media viewer check somewhere in its dependencies (app-wide guards don't count). Sign-in itself, health, webhooks (their own signatures),
+the public site, help, geo lookups, public config and the media/HLS readers (their own checks in the body) are public by design."""
+from app.main import app
+
+PUBLIC = {
+    "GET /_site",
+    "GET /_site/",
+    "GET /_site/.well-known/assetlinks.json",
+    "GET /_site/@{handle}",
+    "GET /_site/about",
+    "GET /_site/blog",
+    "GET /_site/blog/{slug}",
+    "GET /_site/delete-account",
+    "GET /_site/features",
+    "GET /_site/glow",
+    "GET /_site/help",
+    "GET /_site/help/{slug}",
+    "GET /_site/hush",
+    "GET /_site/legal/{slug}",
+    "GET /_site/llms.txt",
+    "GET /_site/manifest.webmanifest",
+    "GET /_site/og.png",
+    "GET /_site/p/{pid}",
+    "GET /_site/robots.txt",
+    "GET /_site/safety",
+    "GET /_site/search",
+    "GET /_site/sitemap.xml",
+    "GET /app-config",
+    "GET /apps/update",
+    "GET /auth/challenge",
+    "GET /brands/{bid}",
+    "GET /brands/{bid}/drops",
+    "GET /catalog10k/public",
+    "GET /f/{code}",
+    "GET /geo/pin/{pin}",
+    "GET /geo/states",
+    "GET /geo/states/{code}/districts",
+    "GET /geo/zones-of",
+    "GET /glow/brand-drops",
+    "GET /handles/check",
+    "GET /health",
+    "GET /health/live",
+    "GET /health/ready",
+    "GET /hls/{mid}/{name}",
+    "GET /legal/versions",
+    "GET /measure/px.gif",
+    "GET /media/hls/{mid}",
+    "GET /media/{name}",
+    "GET /metrics",
+    "GET /pages",
+    "GET /pages/{slug}",
+    "GET /promos",
+    "GET /sandbox/pay/{oid}",
+    "GET /speakup/grievance-officer",
+    "GET /status/public",
+    "GET /support/availability",
+    "GET /support/contacts",
+    "GET /support/help",
+    "GET /support/help/home",
+    "GET /support/help/popular",
+    "GET /support/help/search",
+    "GET /support/help/{slug}",
+    "POST /account-recovery",
+    "POST /auth/device-approve",
+    "POST /auth/device-approve/poll",
+    "POST /auth/device-code",
+    "POST /auth/google",
+    "POST /auth/login",
+    "POST /auth/mfa/verify",
+    "POST /auth/otp/request",
+    "POST /auth/otp/resend",
+    "POST /auth/otp/verify",
+    "POST /auth/refresh",
+    "POST /auth/register",
+    "POST /auth/register/verify",
+    "POST /auth/signup",
+    "POST /client-errors",
+    "POST /client-sessions",
+    "POST /f/{code}",
+    "POST /measure/conversions",
+    "POST /sandbox/pay/{oid}",
+    "POST /webhooks/cashfree",
+    "POST /webhooks/cashfree-payouts",
+    "POST /webhooks/razorpay",
+    "POST /webhooks/razorpayx",
+    "WS /ws",
+}
+AUTH = {"current_user", "current_user_any", "signed_in", "optional_user", "_viewer_id"}
+
+
+def routes(rs):
+    for r in rs:
+        if type(r).__name__ == "_IncludedRouter": yield from routes(r.original_router.routes)
+        elif hasattr(r, "dependant"): yield r
+
+
+def found() -> set[str]:
+    glob = {d.dependency for d in (app.router.dependencies or [])}
+    def walk(d, out, top=True):
+        for x in d.dependencies:
+            if top and x.call in glob: continue
+            out.add(getattr(x.call, "__qualname__", str(x.call)).split(".")[0]); walk(x, out, False)
+    out = set()
+    for r in routes(app.routes):
+        s = set(); walk(r.dependant, s)
+        if not s & AUTH: out.add(f"{sorted(r.methods)[0] if getattr(r, 'methods', None) else 'WS'} {r.path}")
+    return out
+
+
+def test_no_route_answers_without_a_sign_in_unless_it_is_named():
+    now = found()
+    assert len(list(routes(app.routes))) > 1000      # the walk still reaches the included routers
+    assert not (now - PUBLIC), f"new routes that need no sign-in: {sorted(now - PUBLIC)}"
+    assert not (PUBLIC - now), f"named here but signed-in now (or gone): remove {sorted(PUBLIC - now)}"
+
+
+DOCS = {"/docs", "/docs/oauth2-redirect", "/openapi.json", "/redoc"}      # FastAPI's own pages (closed in production by docs_url=None where set)
+def test_no_plain_route_or_mount_hides_from_the_walk():
+    """vibeloop3 W1: a plain Starlette Route or Mount (static files, add_route) has no dependencies and is always public; only the docs pages may be one."""
+    plain = {getattr(r, "path", None) for r in app.routes if type(r).__name__ in ("Route", "Mount")}
+    assert plain <= DOCS, f"plain routes or mounts besides the docs: {sorted(plain - DOCS)}"
+def test_no_include_router_carries_a_prefix_or_dependencies():
+    """vibeloop3 W2: the walk reads each included router's own paths and dependencies; include-time ones would be missed. None are used: keep it so."""
+    import ast, pathlib
+    bad = []
+    for p in pathlib.Path(__file__).resolve().parents[1].joinpath("app").rglob("*.py"):
+        for n in ast.walk(ast.parse(p.read_text())):
+            if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "include_router" and any(k.arg in ("prefix", "dependencies") for k in n.keywords): bad.append(f"{p.name}:{n.lineno}")
+    assert not bad, bad
