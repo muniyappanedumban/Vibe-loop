@@ -2,7 +2,7 @@ import { useConfig } from '../lib/config';
 import { normSearch, isSaved } from '../lib/savedSearches';
 import { tabAlias } from '../lib/tabs';
 import React, { useEffect, useMemo, useState } from 'react';
-import { call, online } from '../lib/api';
+import { call, online, useSession } from '../lib/api';
 import { View, Text, Pressable, StyleSheet, TextInput, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, PRISM, R, S, T } from '../theme/tokens';
@@ -31,10 +31,12 @@ export function Search({ navigation, route }: any) {
   // Saved searches: only when the admin switched them on (opt-in)
   const savedOn = useConfig(c => c.cfg.features.savedSearches === true) && online();
   const [saved, setSaved] = useState<{ q: string }[]>([]); const [savingQ, setSavingQ] = useState(false);
-  useEffect(() => { if (savedOn) call<any>('GET', '/me/saved-searches').then(r => setSaved(r.items ?? [])).catch(() => {}); }, [savedOn]);
+  // SS2: per account: a switch clears the list before the next account's arrives
+  const acct = useSession(x => x.activeId); const [savedErr, setSavedErr] = useState<string | null>(null);
+  useEffect(() => { setSaved([]); if (savedOn) call<any>('GET', '/me/saved-searches').then(r => setSaved(r.items ?? [])).catch(() => {}); }, [savedOn, acct]);
   const toggleSaved = () => { if (savingQ || !normSearch(q)) return; setSavingQ(true);
     (isSaved(saved, q) ? call<any>('DELETE', `/me/saved-searches?q=${encodeURIComponent(normSearch(q))}`) : call<any>('POST', '/me/saved-searches', { q }))
-      .then(r => setSaved(r.items ?? [])).catch(() => {}).finally(() => setSavingQ(false)); };
+      .then(r => { setSaved(r.items ?? []); setSavedErr(null); }).catch(e => setSavedErr(e?.message ?? 'Could not save this search')).finally(() => setSavingQ(false)); };
   useEffect(() => {
     if (!online() || !k) { setV2(null); setSugg([]); return; }
     const t = setTimeout(() => {
@@ -72,6 +74,7 @@ export function Search({ navigation, route }: any) {
       {!k ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>{['chai', 'food', 'Mumbai', 'money', 'cricket', 'Sunny', 'Live'].map(x => <Chip key={x} label={x} icon="search" onPress={() => setQ(x)} />)}</View> : null}
       {savedOn && k ? <Pressable onPress={toggleSaved} disabled={savingQ} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginTop: 4 }}>
         <Text style={{ color: C.violet, fontWeight: '700' }}>{isSaved(saved, q) ? '★ Saved — tap to remove' : '☆ Save this search'}</Text></Pressable> : null}
+      {savedOn && k && savedErr ? <Text style={[T.small, { color: C.danger }]}>{savedErr}</Text> : null}
       {savedOn && !k && saved.length ? <Section title="Saved searches">
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{saved.map(h => <Chip key={h.q} label={h.q} icon="star" onPress={() => setQ(h.q)} />)}</View>
       </Section> : null}

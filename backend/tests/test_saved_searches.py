@@ -34,3 +34,19 @@ def test_cap_and_isolation(client, riya, on, monkeypatch):
 
 def test_signed_out(client):
     assert client.get("/me/saved-searches").status_code == 401
+
+
+def test_a_privacy_change_meanwhile_survives_a_save(client, riya, on):
+    """SS1: the save re-reads users.social under a row lock, so a change made after this request loaded the person is kept."""
+    from sqlalchemy import select
+    from app import models as M
+    from app.db import SessionLocal
+    from app.routes_saved_search import save, SaveIn
+    with SessionLocal() as a, SessionLocal() as b:
+        ua = a.scalars(select(M.User).where(M.User.email == "riya@vibeloop.app")).one(); _ = ua.social   # request A has loaded Riya
+        ub = b.scalars(select(M.User).where(M.User.email == "riya@vibeloop.app")).one()
+        ub.social = {**(ub.social or {}), "privacy": {**((ub.social or {}).get("privacy") or {}), "privateAccount": True}}; b.commit()  # another phone
+        save(SaveIn(q="coffee"), ua, a)
+    with SessionLocal() as c:
+        s = c.scalars(select(M.User).where(M.User.email == "riya@vibeloop.app")).one().social
+        assert s["privacy"]["privateAccount"] is True and s["savedSearches"]["glow"][0]["q"] == "coffee"
