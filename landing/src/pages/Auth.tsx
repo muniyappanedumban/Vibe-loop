@@ -212,7 +212,7 @@ export function Signup() {
             <div className="field">
               <label className="check" htmlFor="s-agree">
                 <input id="s-agree" name="agree" type="checkbox" checked={v.agree} onChange={e => { setV(s => ({ ...s, agree: e.target.checked })); if (errors.agree) setErrors(x => ({ ...x, agree: undefined })); }} aria-invalid={!!errors.agree} aria-describedby={errors.agree ? 's-agree-err' : undefined} />
-                <span>I'm at least 13 years old.</span>
+                <span>I'm at least 15 years old.</span>
               </label>
               <FieldError id="s-agree-err" msg={errors.agree} />
             </div>

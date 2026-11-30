@@ -35,7 +35,8 @@ def settings(db: Session) -> dict:
             "formats": {**DEFAULTS["formats"], **{k: bool(x) for k, x in (v.get("formats") or {}).items() if k in FORMATS}}}
 
 def live(db: Session) -> bool:
-    s = settings(db); return bool(s["enabled"]) and not s["killedAt"]
+    from .first_release import no_ads
+    s = settings(db); return not no_ads() and bool(s["enabled"]) and not s["killedAt"]
 
 def format_on(db: Session, fmt: str) -> bool:
     """Is this format switched on? Read once per request (kept on the session) — delivery asks for every candidate."""
@@ -44,7 +45,8 @@ def format_on(db: Session, fmt: str) -> bool:
     return bool(f.get("toast" if fmt.startswith("toast") else fmt, True))
 
 def public(db: Session) -> dict:
-    s = settings(db); return {k: s[k] for k in ("enabled", "killedAt", "nonSkippable", "maxNonSkipSec", "formats")}
+    from .first_release import no_ads
+    s = settings(db); return {**{k: s[k] for k in ("enabled", "killedAt", "nonSkippable", "maxNonSkipSec", "formats")}, **({"enabled": False} if no_ads() else {})}
 
 def _save(db: Session, s: dict):
     db.merge(M.KV(ns="promotions", key="settings", value=s)); db.info.pop("promo_formats", None)

@@ -9,12 +9,12 @@ import { HELP_FAQ, HOME_FAQ } from '../content/faq';
 const H2 = ({ id, children }: { id: string; children: React.ReactNode }) => <h2 id={id} style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginBottom: 'var(--s-6)' }}>{children}</h2>;
 
 const SAFETY_GROUPS = [
-  { icon: 'lock', title: 'Privacy controls', items: ['Private profile with Knocks (follow requests)', 'Choose who can message you', 'Show or hide your last-seen', 'Read receipts and typing on or off', 'Facets: different profile details for different audiences', 'Close-circle audiences for Blinks', 'Teen Space: stricter defaults for under-18 accounts', 'Guardian consent for younger users'] },
+  { icon: 'lock', title: 'Privacy controls', items: ['Private profile with Knocks (follow requests)', 'Choose who can message you', 'Show or hide your last-seen', 'Read receipts and typing on or off', 'Facets: different profile details for different audiences', 'Close-circle audiences for Blinks', 'Teen Space: stricter defaults for under-18 accounts', 'Accounts for people under 18 open only with verified consent of a parent'] },
   { icon: 'flag', title: 'Blocking & reporting', items: ['Block any account — they\'re removed from your Stream and search results', 'Report posts, comments, profiles and Hoods', 'Message requests keep strangers out of your inbox', 'Comment Guard: hide comments containing words you choose', 'Copyright reports for content that uses your work', 'Reports go to a moderation team with review tools'] },
   { icon: 'wellbeing', title: 'Wellbeing', items: ['See your daily time in the app', 'Daily time limit', 'Take-a-break reminders', 'Bedtime window', 'Quiet mode and a once-a-day digest'] },
   { icon: 'shield', title: 'Account security', items: ['Sign in with a one-time code to your phone or email — no password needed', 'Sign in on a new device with a rotating device code, or approve it from a device you trust', 'Two-step sign-in', 'Devices: see and sign out where you\'re signed in', 'Footprint: your account activity log', 'Standing: see if anything is affecting your account', 'New-device alerts'] },
   { icon: 'download', title: 'Your data', items: ['Glassview privacy dashboard showing what we hold about you', 'Download a copy of your data as a file (media files aren\'t included yet)', 'Delete your account, with a grace period to change your mind', 'Your consent records, kept and viewable'] },
-  { icon: 'pin', title: 'Location', items: ['No live location sharing', 'A place is only attached when you choose to tag one'] },
+  { icon: 'pin', title: 'Location', items: ['A place is only attached when you choose to tag one', 'Live location in Orbit is your choice and ends after the time you set'] },
 ];
 
 export function Safety() {

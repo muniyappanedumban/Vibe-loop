@@ -321,12 +321,14 @@ def age_of(birth: str) -> int | None:
 
 def check_age(db: Session, birth: str | None) -> int | None:
     """Raises when the sign-up must be refused. Returns the age (or None when the gate is off and no date given)."""
-    if not ua(db, "safety.ageGate"):
+    from . import first_release as FR
+    if not ua(db, "safety.ageGate") and not FR.on():
         return age_of(birth) if birth else None
     if not birth: raise HTTPException(400, "Add your date of birth")
     age = age_of(birth)
     if age is None: raise HTTPException(400, "Enter a real date of birth (YYYY-MM-DD)")
-    if age < (mn := ua(db, "safety.minAge")): raise HTTPException(403, f"You need to be at least {mn} to use VibeLoop")
+    if age < (mn := max(FR.MIN_AGE, ua(db, "safety.minAge"))): raise HTTPException(403, f"You need to be at least {mn} to use VibeLoop")   # max: an older saved 13 doesn't count
+    FR.check_minor(age)
     return age
 
 def apply_age(db: Session, u: M.User, birth: str | None, age: int | None):
@@ -698,13 +700,15 @@ def consent_block(db: Session, u: M.User):
     """Raise 403 when this account needs guardian consent before it may write. Cheap for adults (no DB work)."""
     if not is_teen(u) or u.role in STAFF_ROLES: return
     if _gc(u, db).get("status") == "granted": return
-    if not ua(db, "safety.parentalConsent", u): return
+    from . import first_release as FR
+    if not FR.on() and not ua(db, "safety.parentalConsent", u): return
     raise HTTPException(403, "A parent or guardian needs to approve this account first (Settings → Guardian consent).")
 
 def gc_json(db: Session, u: M.User, g: dict | None = None) -> dict:
+    from . import first_release as FR
     from .v2common import mask_email
     g = _gc(u, db) if g is None else g
-    return {"teen": is_teen(u), "required": bool(is_teen(u) and ua(db, "safety.parentalConsent", u)), "status": g.get("status", "none"),
+    return {"teen": is_teen(u), "required": bool(is_teen(u) and (FR.on() or ua(db, "safety.parentalConsent", u))), "status": g.get("status", "none"),
             "guardianName": g.get("name"), "guardianEmail": mask_email(g["email"]) if g.get("email") else None, "relationship": g.get("relationship"),
             "requestedAt": g.get("requestedAt"), "grantedAt": g.get("grantedAt"), "method": g.get("method")}
 

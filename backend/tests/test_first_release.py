@@ -1,0 +1,89 @@
+"""FIRST_RELEASE: no ads, 15+, minors only with consent, whatever the admin settings say."""
+from datetime import date
+import pytest
+from fastapi import HTTPException
+from app import first_release as F, models as M, routes_trust as T
+from app.db import SessionLocal
+from tests.test_trust_safety import cfg
+
+def born(age: int, days: int = 0) -> str:
+    """Today's date `age` years ago, plus days (1 = the birthday is tomorrow). 29 February: 1 March in other years, when the age changes."""
+    t = date.today()
+    try: d = t.replace(year=t.year - age)
+    except ValueError: d = date(t.year - age, 3, 1)
+    return date.fromordinal(d.toordinal() + days).isoformat()
+def reg(client, h, b): return client.post("/auth/register", json={"handle": h, "name": "Xy", "email": f"{h}@ex.com", **({"birthDate": b} if b else {})})
+
+@pytest.fixture()
+def release(monkeypatch): monkeypatch.setenv("FIRST_RELEASE", "1"); monkeypatch.setenv("NO_ADS", "1"); monkeypatch.delenv("UNDER18_SIGNUP", raising=False)
+
+@pytest.mark.parametrize("v,on", [(None, False), ("", False), ("0", False), (" 0 ", False), ("1", True), ("true", True), ("off", True)])
+def test_anything_but_empty_or_zero_is_on_each_on_its_own(monkeypatch, v, on):
+    for k, ask, other in (("FIRST_RELEASE", F.on, F.no_ads), ("NO_ADS", F.no_ads, F.on)):
+        for x in ("FIRST_RELEASE", "NO_ADS"): monkeypatch.delenv(x, raising=False)
+        if v is not None: monkeypatch.setenv(k, v)
+        assert ask() is on and other() is False
+@pytest.mark.parametrize("v,opens", [(None, False), ("", False), ("0", False), ("true", False), ("yes", False), ("1", True)])
+def test_only_exactly_one_opens_for_minors(release, monkeypatch, v, opens):
+    if v is not None: monkeypatch.setenv("UNDER18_SIGNUP", v)
+    assert F.under18_open() is opens
+
+def test_the_floor_is_15_also_without_the_release_and_with_an_older_saved_13(client, monkeypatch):
+    monkeypatch.delenv("FIRST_RELEASE", raising=False); real = T.ua
+    monkeypatch.setattr(T, "ua", lambda db, k, *a: 13 if k == "safety.minAge" else real(db, k, *a))
+    assert reg(client, "age14", born(14)).status_code == 403 and reg(client, "age15", born(15)).status_code == 200
+def test_the_admin_cant_go_below_15(client, admin):
+    r = client.get("/admin/user-app/settings", headers=admin)
+    from app.user_app import BY_PATH, check_value
+    assert check_value(BY_PATH["safety.minAge"], 14) and not check_value(BY_PATH["safety.minAge"], 15) and r.status_code in (200, 404)
+def test_a_higher_age_of_the_admin_counts(client, admin, monkeypatch):
+    monkeypatch.delenv("FIRST_RELEASE", raising=False); cfg(client, admin, {"safety": {"minAge": 18}}); assert reg(client, "age17", born(17)).status_code == 403
+
+def test_the_date_is_asked_also_when_the_gate_is_switched_off(client, admin, release):
+    cfg(client, admin, {"safety": {"ageGate": False}})
+    assert reg(client, "nodate", None).status_code == 400 and reg(client, "kid14", born(14)).status_code == 403
+    r = reg(client, "teen17", born(17)); assert r.status_code == 403 and "under 18" in r.json()["detail"]
+    assert reg(client, "adult18", born(18, -1)).status_code == 200
+    with SessionLocal() as db: assert not db.query(M.User).filter(M.User.handle.in_(["@nodate", "@kid14", "@teen17"])).count()
+def test_the_day_before_the_birthday_is_too_young(client, release): assert reg(client, "almost18", born(18, 1)).status_code == 403
+def test_15_to_17_when_opened_and_never_14(client, release, monkeypatch):
+    monkeypatch.setenv("UNDER18_SIGNUP", "1"); assert reg(client, "kid14b", born(14)).status_code == 403 and reg(client, "teen15", born(15, -1)).status_code == 200
+    with SessionLocal() as db: p = db.query(M.User).filter_by(handle="@teen15").one().profile; assert p["teen"] and p["social_private"]
+def test_the_old_password_sign_up_is_closed(client, release):
+    r = client.post("/auth/signup", json={"email": "old@ex.com", "password": "Aa1aaaaaa", "name": "Old", "handle": "oldone"}); assert r.status_code == 403
+    with SessionLocal() as db: assert not db.query(M.User).filter_by(email="old@ex.com").count()
+
+def test_a_minor_needs_consent_whatever_the_settings_say(client, admin, riya, release):
+    cfg(client, admin, {"safety": {"parentalConsent": False}})
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya"); u.profile = {**(u.profile or {}), "teen": True}; db.commit()
+        with pytest.raises(HTTPException) as e: T.consent_block(db, u)
+        assert e.value.status_code == 403
+    assert client.get("/me/guardian-consent", headers=riya).json()["required"] is True
+    with SessionLocal() as db:
+        db.merge(M.KV(ns="guardian", key="usr_riya", value={"status": "granted"})); db.commit(); T.consent_block(db, db.get(M.User, "usr_riya"))
+
+def test_no_ads_whatever_the_settings_say(client, admin, riya, release):
+    assert client.put("/admin/promotions/settings", json={"enabled": True}, headers=admin).status_code == 200
+    with SessionLocal() as db:
+        db.add(M.Ad(id="ad_x", title="Buy", url="https://a.test/x", sponsor="S", places=["feed", "explore"], active=True))
+        db.add(M.Promo(id="pr_x", title="P", kind="card", placement=["feed"], target={"global": True}, active=True, by="x"))
+        db.merge(M.KV(ns="ads", key="slabs", value={k: {"enabled": True, "places": ["feed", "explore"], "frequency": 8} for k in ("starter", "rising", "pro")})); db.merge(M.KV(ns="boost", key="settings", value={"enabled": True})); db.commit()
+    for p in ("feed", "explore", "flicks", "blinks", "chat_list"): assert client.get(f"/ads/slot?place={p}", headers=riya).json() == {"ad": None, "slab": None}, p
+    assert client.get("/promos?country=IN", headers=riya).json() == []
+    for s in ("home", "explore", "launch", "feed", "flicks", "blinks", "web"): assert client.get(f"/promos/slot?surface={s}", headers=riya).json()["item"] is None
+    for m in ("glow", "hush"): assert client.get(f"/inapp/messages?screen=Home&module={m}", headers=riya).json() == []
+    assert client.get("/apps/family", headers=riya).json() == {"enabled": False, "items": []}
+    from app import promo_settings as P, spark_boost as B
+    with SessionLocal() as db: assert B.settings(db)["enabled"] is True and not B.delivering(db) and P.settings(db)["enabled"] is True and not P.live(db) and P.public(db)["enabled"] is False
+    assert client.get("/boosts/quote?budget=20000", headers=riya).json()["enabled"] is False
+    r = client.post("/boosts", json={"targetKind": "post", "targetId": "p1", "budget": 20000, "days": 1, "multiplier": 1.2}, headers=riya); assert r.status_code == 403 and "turned off" in r.json()["detail"]
+def test_the_same_ad_shows_without_the_release(client, riya, monkeypatch):
+    """So the case above isn't green only because nothing could be shown anyway."""
+    monkeypatch.delenv("NO_ADS", raising=False); from app import routes_ads as A
+    monkeypatch.setattr(A, "feature_on", lambda db, u, k: True)
+    with SessionLocal() as db:
+        db.add(M.Ad(id="ad_x", title="Buy", url="https://a.test/x", sponsor="S", places=["feed"], active=True))
+        db.merge(M.KV(ns="ads", key="slabs", value={k: {"enabled": True, "places": ["feed"], "frequency": 8} for k in ("starter", "rising", "pro")})); db.commit()
+    assert client.get("/ads/slot?place=feed", headers=riya).json()["ad"] is not None
+    monkeypatch.setenv("NO_ADS", "1"); assert client.get("/ads/slot?place=feed", headers=riya).json()["ad"] is None

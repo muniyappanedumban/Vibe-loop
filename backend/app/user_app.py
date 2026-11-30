@@ -81,7 +81,7 @@ SETTINGS = [
     _s("privacy.selfExport", "global", "Users can download their data", "bool", True, True),
     _s("privacy.nominee", "global", "Users can nominate someone to exercise their data rights (DPDP Act s14)", "bool", True, True),
     _s("safety.ageGate", "global", "Ask birth date at sign-up", "bool", True, True, "Set per country with a country layer."),
-    _s("safety.minAge", "global", "Minimum age to sign up", "int", 13, True, min=13, max=21),
+    _s("safety.minAge", "global", "Minimum age to sign up", "int", 15, True, min=15, max=21),
     _s("safety.teenDefaults", "global", "Under-18s start private (profile private, only friends can message)", "bool", True, True),
     _s("safety.parentalConsent", "global", "Under-18s need parent/guardian consent before posting or messaging (DPDP Act s9)", "bool", False, True, "On: teens can read but every write waits until a guardian confirms the emailed code or staff record offline verification (Admin → Guardian consent API)."),
     _s("safety.appeals", "global", "Users can appeal bans, removed posts and blocked media", "bool", True, True),

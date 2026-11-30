@@ -61,7 +61,7 @@ def test_age_gate_and_teen_defaults(client, admin):
     db = SessionLocal(); a = db.query(M.User).filter_by(handle="@adult30").one(); assert not a.profile["teen"] and "social_private" not in a.profile; db.close()
     cfg(client, admin, {"safety": {"minAge": 18}})
     assert reg("teen17", "2009-01-01").status_code == 403
-    cfg(client, admin, {"safety": {"ageGate": False, "minAge": 13}})
+    cfg(client, admin, {"safety": {"ageGate": False, "minAge": 15}})
     assert reg("nobday2", None).status_code == 200
 
 # ---------- 4 · appeals ----------

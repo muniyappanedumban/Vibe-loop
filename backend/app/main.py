@@ -203,6 +203,7 @@ class SignUp(BaseModel):
 class SignIn(BaseModel): email: str = Field(min_length=1, max_length=200); password: str = Field(min_length=1, max_length=200)
 @app.post("/auth/signup")
 def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
+    from .first_release import old_sign_up_closed; old_sign_up_closed()
     from .botcheck import check as bot_check
     bot_check(db, req, b.bot, b.website, b.email)
     if err := password_ok(b.password): raise HTTPException(400, err)

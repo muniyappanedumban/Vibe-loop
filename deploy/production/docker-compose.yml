@@ -28,6 +28,9 @@ x-api-env: &api-env
   MEDIA_KEEP_LOCAL: ${MEDIA_KEEP_LOCAL:-1}   # 1: every file also stays on the host. 0 only after clean days and the owner's word
   S3_VERSIONED: "0"                     # the media bucket has no versioning (checked 30 Nov 2026)
   ERASURE_HOLD: ${ERASURE_HOLD:-1}      # 1: no account is erased. 0 only once the unsettled-money check (39) is live
+  FIRST_RELEASE: ${FIRST_RELEASE:-1}    # 1: 15+, a date of birth for everybody, the old password sign-up closed, whatever the admin settings say (app/first_release.py)
+  NO_ADS: ${NO_ADS:-1}                  # 1: no ad, promotion, boost or "Our apps" is served. 0 only by the owner's word, and with Play's answers and the terms changed first
+  UNDER18_SIGNUP: ${UNDER18_SIGNUP:-0}  # 1 opens sign-up for 15 to 17: only when a parent's consent can be verified, and by the owner's word
   MEDIA_DIR: /var/lib/vibeloop/media    # scratch space for processing before upload
   S3_BUCKET: ${S3_BUCKET:?set S3_BUCKET}
   S3_REGION: ap-south-1

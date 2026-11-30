@@ -18,7 +18,7 @@ describe('validation (mirrors backend rules)', () => {
     expect(validateSignup(base)).toEqual({});
     expect(validateSignup({ ...base, handle: '@a' }).handle).toBeTruthy();
     expect(validateSignup({ ...base, handle: '@bad handle!' }).handle).toBeTruthy();
-    expect(validateSignup({ ...base, agree: false }).agree).toMatch(/13/);
+    expect(validateSignup({ ...base, agree: false }).agree).toMatch(/15/);
     expect(normaliseHandle('@@Asha')).toBe('asha');
   });
   it('login accepts email or @ID', () => {

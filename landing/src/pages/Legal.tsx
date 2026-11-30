@@ -4,7 +4,7 @@ import { Crumbs } from '../components/ui';
 import { COMPANY, GRIEVANCE } from '../content/company';
 import { analyticsAvailable, getConsent, setConsent, type Consent } from '../lib/analytics';
 
-export const LEGAL_UPDATED = '26 November 2026';
+export const LEGAL_UPDATED = '30 November 2026';   // DRAFT of #389: the owner (with legal advice) approves the words; set the date of publishing
 
 function LegalShell({ title, crumb, intro, updated = LEGAL_UPDATED, children }: { title: string; crumb: string; intro: string; updated?: string; children: React.ReactNode }) {
   return (
@@ -50,10 +50,10 @@ export function Privacy() {
       <h2>2. What we collect</h2>
       <h3>Information you give us</h3>
       <ul>
-        <li><strong>Account details:</strong> your email address, @ID, display name and password (stored only in hashed form).</li>
+        <li><strong>Account details:</strong> your email address, mobile number, date of birth, @ID and display name, and a password if your account has one (stored only in hashed form).</li>
         <li><strong>Profile:</strong> profile and cover photos, bio and any Facet details you choose to add.</li>
         <li><strong>Your content:</strong> the Drops, Blinks, Loops, Moods, Echoes, comments, messages, files and Vault items you create.</li>
-        <li><strong>Places:</strong> a location, only when you choose to tag a place. VibeLoop does not track your live location.</li>
+        <li><strong>Places:</strong> your location, only when you allow it: for example to tag a place, find things nearby, send a place in a chat, or share your live location for a time you choose in Orbit.</li>
         <li><strong>Messages to us:</strong> what you send when you contact support or report something.</li>
       </ul>
       <h3>Information created when you use VibeLoop</h3>
@@ -97,7 +97,7 @@ export function Privacy() {
         <li><strong>See your data:</strong> the Glassview privacy dashboard in the app shows what we hold about you.</li>
         <li><strong>Download it:</strong> use Download my data in your account settings.</li>
         <li><strong>Correct it:</strong> edit your profile and settings at any time.</li>
-        <li><strong>Delete it:</strong> delete individual content, or your whole account from your account settings.</li>
+        <li><strong>Delete it:</strong> delete individual content, or your whole account from your account settings or <Link to="/delete-account">without the app</Link>.</li>
         <li><strong>Control your audience:</strong> private profile, who can message you, last seen, read receipts, Facets, blocking.</li>
         <li><strong>Withdraw consent:</strong> change your settings or delete your account at any time.</li>
         <li><strong>Nominate:</strong> you may nominate a person to exercise your rights if you die or become unable to do so — email us to register a nominee.</li>
@@ -105,7 +105,7 @@ export function Privacy() {
       </ul>
 
       <h2>9. Children</h2>
-      <p>You must be at least 13 years old to use VibeLoop. If you are under 18, you may use VibeLoop only with the verifiable consent of a parent or lawful guardian, as required by the Digital Personal Data Protection Act, 2023.</p>
+      <p>You must be at least 15 years old to use VibeLoop. Accounts for people aged 15 to 17 aren't open yet. They will open only when we can verify the consent of a parent or lawful guardian. Until then, you must be 18 to create an account.</p>
       <p>For users under 18 we do not carry out tracking or behavioural monitoring, and we do not show them targeted advertising. A parent or guardian can contact our Grievance Officer to review or delete their child's account.</p>
 
       <h2>10. Security</h2>
@@ -129,7 +129,7 @@ export function Terms() {
   return (
     <LegalShell title="Terms of service" crumb="Terms" intro={`These terms are an agreement between you and ${COMPANY.name} for your use of VibeLoop. By creating an account or using VibeLoop, you agree to them.`}>
       <h2>1. Who can use VibeLoop</h2>
-      <p>You must be at least 13 years old. If you are under 18, you need the consent of a parent or guardian. You must give accurate account details and keep your password safe. You're responsible for activity on your account.</p>
+      <p>You must be at least 15 years old. Accounts for people aged 15 to 17 aren't open yet: they need the verified consent of a parent or guardian. Until then, you must be 18 to create an account. You must give accurate account details and keep your password safe. You're responsible for activity on your account.</p>
 
       <h2>2. Your content</h2>
       <p>You own what you post. By posting on VibeLoop, you give Dendo a non-exclusive, royalty-free licence to host, store, display and share your content only as needed to operate VibeLoop and show it to the audience you choose. This licence ends when you delete the content or your account, except where others have already shared it within VibeLoop or we must keep it by law.</p>
@@ -159,7 +159,7 @@ export function Terms() {
       <p>If VibeLoop offers paid features, prices and terms will be shown before you pay. Payments are processed by our payment providers; we do not store card details. Cancellations and refunds are covered by the <Link to="/refund">refund and cancellation policy</Link>; paid features are digital and nothing is shipped (see <Link to="/shipping">delivery</Link>).</p>
 
       <h2>7. Advertising</h2>
-      <p>VibeLoop may show clearly labelled ads. Ads are never placed inside Hush conversations or calls or in Vault, and are never targeted at people under 18 or based on sensitive traits.</p>
+      <p>The first version of the VibeLoop app doesn't show ads. If that changes, we'll update these terms first, and ads will be clearly labelled. Ads are never placed inside Hush conversations or calls or in Vault, and are never targeted at people under 18 or based on sensitive traits.</p>
 
       <h2>8. Ending your account</h2>
       <p>You can delete your account at any time from your account settings. Deletion has a grace period in which you can change your mind.</p>

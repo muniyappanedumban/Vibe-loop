@@ -333,7 +333,8 @@ def _zone_ok(z: dict, countries: set, country: str, state: str, pin: str) -> boo
 def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surface: str | None = None, screen: str | None = None, module: str = "glow") -> list[Promotion]:
     from .promo_settings import settings as promo_settings
     s = promo_settings(db)
-    if not s["enabled"] or s["killedAt"]: return []
+    from .first_release import no_ads
+    if no_ads() or not s["enabled"] or s["killedAt"]: return []
     now = M.now_ms(); day = _day(now)
     rows = [p for p in db.scalars(select(Promotion).where(Promotion.channel == channel, Promotion.status == "live")) if effective(p, now) == "live"]
     if channel == "card": rows = [p for p in rows if surface in (p.surfaces or [])]
