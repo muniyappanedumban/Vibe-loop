@@ -188,8 +188,8 @@ class JoinIn(BaseModel): tierId: str = Field(max_length=40); provider: Literal["
 
 @router.post("/earn/memberships/join")
 def join(b: JoinIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _earn_on(db, u)  # admin switch features.earn (owner 30 Nov): no new earning while off; own history, cancel and payouts stay open
     """Join, or renew an existing membership of the same tier (pay again for the next 30 days)."""
+    _earn_on(db, u)  # admin switch features.earn (owner 30 Nov): no new earning while off; own history, cancel and payouts stay open
     from .routes_money import create_order
     money_on(db, u)
     if not earn_settings(db)["memberships"]: raise HTTPException(403, "Memberships are turned off")
