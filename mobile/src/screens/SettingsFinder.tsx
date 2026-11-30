@@ -5,7 +5,9 @@ import { View, Text } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { T, C } from '../theme/tokens';
 import { Card, Row, Field } from '../components/UI';
-import { build, search, searchShown, type Side, type SettingEntry } from '../lib/settingsSearch';
+import { build, search, searchShown, openEntry, type Side, type SettingEntry } from '../lib/settingsSearch';
+import { useSectionsOpen } from '../lib/sectionsOpenStore';
+import { tabAlias } from '../lib/tabs';
 import { useConfig } from '../lib/config';
 import { useStore } from '../store/useStore';
 /** Other words people use for the same thing (English, plus common Hindi/Tamil terms in Latin letters). */
@@ -51,8 +53,21 @@ export const SETTINGS_INDEX: Entry[] = ([
   { id: 'hstorage', t: 'Hush storage', d: 'Space used, clear media', route: 'HushStorage', words: 'space clear cache' },
   { id: 'harchive', t: 'Hush archive', d: 'Archived chats', route: 'HushArchive' },
   { id: 'habout', t: 'About Hush', d: 'Version and help', route: 'HushAbout', words: 'version help' },
+  // Inside long screens: the hit opens the collapsible section that holds it (vibeloop1, 30 Nov).
+  { id: 'ep-photos', t: 'Profile photo & cover', d: 'Edit profile · photo, cover, profile video', route: 'EditProfile', reveal: ['EditProfile', 'photos'], words: 'avatar picture dp video' },
+  { id: 'ep-tagline', t: 'Tagline', d: 'Edit profile · a line under your name', route: 'EditProfile', reveal: ['EditProfile', 'tagline'], words: 'creator title' },
+  { id: 'ep-bios', t: 'Bio', d: 'Edit profile · Glow and Hush bios', route: 'EditProfile', reveal: ['EditProfile', 'bios'], words: 'about description' },
+  { id: 'ep-links', t: 'Profile links', d: 'Edit profile · up to 3 links', route: 'EditProfile', reveal: ['EditProfile', 'links'], words: 'website url instagram youtube' },
+  { id: 'ep-state', t: 'Your state', d: 'Edit profile · for local Hoods and offers', route: 'EditProfile', reveal: ['EditProfile', 'state'], words: 'location region city' },
+  { id: 'ep-lastseen', t: 'Last seen', d: 'Edit profile · show when you were last online', route: 'EditProfile', reveal: ['EditProfile', 'lastseen'], words: 'online status' },
+  { id: 'hm-accounts', t: 'Hush accounts', d: 'Hush Me · your accounts, add another', route: 'ChatMain', tab: 'ChatMe', side: 'hush', reveal: ['ChatMe', 'accounts'], words: 'switch add account' },
+  { id: 'hm-bios', t: 'Two Faces', d: 'Hush Me · a different bio per side', route: 'ChatMain', tab: 'ChatMe', side: 'hush', reveal: ['ChatMe', 'bios'], words: 'bio' },
+  { id: 'hm-privacy', t: 'Privacy split', d: 'Hush Me · who can message, receipts, private profile', route: 'ChatMain', tab: 'ChatMe', side: 'hush', reveal: ['ChatMe', 'privacy'], words: 'message requests read receipts' },
+  { id: 'hm-focus', t: 'Focus switch', d: 'Hush Me · mute Glow, keep Hush', route: 'ChatMain', tab: 'ChatMe', side: 'hush', reveal: ['ChatMe', 'focus'], words: 'mute quiet' },
+  { id: 'sx-checkup', t: 'Privacy checkup', d: 'Sanctum · Vibe check', route: 'HushSettings', reveal: ['HushSettings', 'vibe-check'], words: 'review privacy' },
+  { id: 'sx-lang', t: 'Hush language & help', d: 'Sanctum · More', route: 'HushSettings', reveal: ['HushSettings', 'more'], words: 'language region help about' },
   { id: 'hblocked', t: 'Blocked people', d: 'People you blocked', route: 'HushBlocked' },
-] as Omit<Entry, 'side'>[]).map(e => ({ ...e, side: (e.route.startsWith('Hush') ? 'hush' : 'glow') as Side, syn: SYN[e.id] }));
+] as (Omit<Entry, 'side'> & { side?: Side })[]).map(e => ({ ...e, side: e.side ?? ((e.route.startsWith('Hush') ? 'hush' : 'glow') as Side), syn: SYN[e.id] }));
 const KEY = 'vl.settings.favs'; const RECENT = 'vl.settings.recent';
 const INDEX = build(SETTINGS_INDEX);      // once, in memory
 
@@ -61,7 +76,7 @@ export function SettingsFinder({ navigation, side = 'glow' }: { navigation: any;
   const [q, setQ] = useState(''); const [favs, setFavs] = useState<string[]>([]); const [recent, setRecent] = useState<string[]>([]);
   useEffect(() => { for (const [k, set] of [[KEY, setFavs], [RECENT, setRecent]] as const) AsyncStorage.getItem(k).then(v => { try { set(JSON.parse(v || '[]')); } catch { /* ignore */ } }).catch(() => {}); }, []);
   const toggle = (id: string) => { const next = favs.includes(id) ? favs.filter(x => x !== id) : [...favs, id].slice(-8); setFavs(next); AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {}); };
-  const open = (e: Entry) => { const next = [e.id, ...recent.filter(x => x !== e.id)].slice(0, 10); setRecent(next); AsyncStorage.setItem(RECENT, JSON.stringify(next)).catch(() => {}); navigation.navigate(e.route, e.params); };
+  const open = (e: Entry) => { const next = [e.id, ...recent.filter(x => x !== e.id)].slice(0, 10); setRecent(next); AsyncStorage.setItem(RECENT, JSON.stringify(next)).catch(() => {}); openEntry(e, navigation, useSectionsOpen.getState().reveal, tabAlias); };
   const hits = useMemo(() => search(INDEX, q, { side, features, favs, recent }), [q, side, features, favs, recent]);
   if (!searchShown(features, mine)) return null;
   const fav = SETTINGS_INDEX.filter(e => favs.includes(e.id) && search(INDEX, e.t, { side, features }).some(h => h.e.id === e.id));

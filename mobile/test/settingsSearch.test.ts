@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { build, normalize, oneEdit, search, searchShown, type SettingEntry } from '../src/lib/settingsSearch.ts';
+import { build, normalize, oneEdit, openEntry, search, searchShown, type SettingEntry } from '../src/lib/settingsSearch.ts';
 
 const E = (id: string, t: string, side: 'glow' | 'hush' = 'glow', more: Partial<SettingEntry> = {}): SettingEntry => ({ id, t, d: '', route: 'X' + id, side, ...more });
 const idx = build([E('notif', 'Notifications', 'glow', { words: 'push alerts', syn: 'bell' }), E('hnotif', 'Hush notifications', 'hush'), E('priv', 'Privacy & data', 'glow', { words: 'delete account' }),
@@ -36,4 +36,21 @@ test('Hush settings pages hide when features.hushSettings is off; the vault does
   const h = build([E('hp', 'Hush privacy', 'hush', { route: 'HushPrivacy' }), E('hv', 'Hush vault', 'hush', { route: 'HushVault' })]);
   assert.deepEqual(search(h, 'hush', { side: 'hush', features: { hushSettings: false } }).map(x => x.e.id), ['hv']);
   assert.equal(search(h, 'hush', { side: 'hush' }).length, 2);
+});
+test('opening a hit reveals its section first, then navigates (tab alias applied)', () => {
+  const calls: string[] = [];
+  openEntry({ id: 'x', t: 'Two Faces', d: '', route: 'ChatMain', tab: 'ChatMe', side: 'hush', reveal: ['ChatMe', 'bios'] },
+    { navigate: (r, p) => calls.push(`nav ${r} ${p?.screen}`) }, (s, id) => calls.push(`reveal ${s} ${id}`), k => k === 'ChatMe' ? 'HushMe' : k);
+  assert.deepEqual(calls, ['reveal ChatMe bios', 'nav ChatMain HushMe']);
+  const c2: string[] = []; openEntry({ id: 'y', t: 'Devices', d: '', route: 'Devices', side: 'glow' }, { navigate: r => c2.push(r) }, () => c2.push('reveal'));
+  assert.deepEqual(c2, ['Devices']);
+});
+test('every reveal names a real collapsible section (screen and id), so a renamed section fails here', async () => {
+  const fs = await import('node:fs'); const path = await import('node:path');
+  const src = fs.readFileSync(new URL('../src/screens/SettingsFinder.tsx', import.meta.url), 'utf8');
+  const pairs = [...src.matchAll(/reveal: \['([A-Za-z]+)', '([a-z-]+)'\]/g)].map(m => [m[1], m[2]]);
+  assert.ok(pairs.length >= 12);
+  const all: string[] = []; const walk = (d: string) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) walk(p); else if (p.endsWith('.tsx')) all.push(fs.readFileSync(p, 'utf8')); } };
+  walk(new URL('../src', import.meta.url).pathname); const text = all.join('\n');
+  for (const [s, id] of pairs) assert.ok(text.includes(`screen="${s}" id="${id}"`), `${s}/${id} has no CollapsibleSection`);
 });

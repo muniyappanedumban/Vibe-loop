@@ -4,7 +4,9 @@
 import { sectionOn } from './sectionSwitches';
 
 export type Side = 'glow' | 'hush';
-export type SettingEntry = { id: string; t: string; d: string; route: string; params?: any; side: Side; words?: string; syn?: string };
+/** reveal: [screen, section] of the collapsible section that holds the result; it is opened before navigating (useSectionsOpen.reveal). */
+export type SettingEntry = { id: string; t: string; d: string; route: string; params?: any; side: Side; words?: string; syn?: string; reveal?: [string, string]; tab?: string };
+// tab: a tab inside `route`, opened through tabAlias (never by its bare name: tabs.test).
 type Indexed = { e: SettingEntry; title: string; titleWords: string[]; words: string[]; all: string };
 export type Index = Indexed[];
 export type Hit = { e: SettingEntry; score: number; other: boolean };
@@ -77,3 +79,10 @@ export function search(index: Index, query: string, o: Opts): Hit[] {
 
 /** The two switches: the admin's (features.settingsSearch, default on) and the person's own (settings.showSettingsSearch, default on). */
 export const searchShown = (features: Record<string, boolean> | undefined, mine: { showSettingsSearch?: boolean } | undefined) => features?.settingsSearch !== false && mine?.showSettingsSearch !== false;
+
+/** Opening a hit: first open the collapsible section that holds it, then navigate. Pure (the store and navigator are passed in), so it is tested. */
+export function openEntry(e: SettingEntry, nav: { navigate: (r: string, p?: any) => void }, reveal: (screen: string, section: string) => void, alias: (k: string) => string = k => k) {
+  if (e.reveal) reveal(e.reveal[0], e.reveal[1]);
+  const p = e.tab ? { ...e.params, screen: alias(e.tab) } : e.params;
+  nav.navigate(e.route, p);
+}
