@@ -11,6 +11,7 @@ Hush
 """
 import threading, logging
 from datetime import datetime, timezone, timedelta
+from .activity import today_date as _today_date  # one India-day helper (DUP-backend-1)
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
@@ -106,7 +107,7 @@ def spark_cheer(aid: str, u: M.User = Depends(current_user), db: Session = Depen
 class SparkQIn(BaseModel): day: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$"); text: str = Field(min_length=5, max_length=200)
 @router.get("/admin/addons/spark")
 def admin_spark_list(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    base = __import__('app.activity', fromlist=['today_date']).today_date()
+    base = _today_date()
     days = [(base + timedelta(days=i)).isoformat() for i in range(-7, 15)]
     counts = dict(db.execute(select(M.SparkAnswer.day, func.count()).where(M.SparkAnswer.day.in_(days)).group_by(M.SparkAnswer.day)).all())
     return [{"day": d, "question": question_for(db, d), "custom": db.get(M.SparkQuestion, d) is not None, "answers": counts.get(d, 0)} for d in days]

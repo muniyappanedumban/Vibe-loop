@@ -9,6 +9,7 @@
 """
 import os, sys, threading, logging
 from datetime import datetime, timezone, timedelta
+from ..activity import today_date as _today_date  # one India-day helper (DUP-backend-1)
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, or_, and_, String, Integer, Boolean, JSON, BigInteger, ForeignKey, Text, UniqueConstraint
@@ -305,7 +306,7 @@ def jar_remove(jid: str, u: M.User = Depends(current_user), db: Session = Depend
 # =====================================================================
 def pair_streak(db: Session, a: str, b: str) -> int:
     days = set(db.scalars(select(KindNote.day).where(or_(and_(KindNote.from_id == a, KindNote.to_id == b), and_(KindNote.from_id == b, KindNote.to_id == a)))))
-    d = __import__('app.activity', fromlist=['today_date']).today_date()
+    d = _today_date()
     if d.isoformat() not in days: d -= timedelta(days=1)  # streak still alive until today ends
     n = 0
     while d.isoformat() in days: n += 1; d -= timedelta(days=1)

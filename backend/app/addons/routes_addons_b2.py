@@ -9,6 +9,7 @@
 """
 import random
 from datetime import datetime, timezone, timedelta
+from ..activity import today_date as _today_date  # one India-day helper (DUP-backend-1)
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Text, JSON, ForeignKey, UniqueConstraint, Index, select, func
@@ -148,13 +149,13 @@ def freezes_left(db: Session, u: M.User) -> int:
 def garden_json(db: Session, u: M.User) -> dict:
     days = active_days(db, u.id, now_ms() - 400 * DAY)
     frozen = set(db.scalars(select(StreakFreeze.day).where(StreakFreeze.user_id == u.id)))
-    d = __import__('app.activity', fromlist=['today_date']).today_date(); watered = d.isoformat() in days
+    d = _today_date(); watered = d.isoformat() in days
     if not watered: d -= timedelta(days=1)  # today isn't over yet — the streak still counts until midnight IST
     streak = 0
     while d.isoformat() in days or d.isoformat() in frozen: streak += 1; d -= timedelta(days=1)
-    yday = (__import__('app.activity', fromlist=['today_date']).today_date() - timedelta(days=1)).isoformat()
+    yday = (_today_date() - timedelta(days=1)).isoformat()
     stage = max(i for i, (n, _) in enumerate(STAGES) if streak >= n); nxt = STAGES[stage + 1][0] if stage + 1 < len(STAGES) else None
-    last14 = [(__import__('app.activity', fromlist=['today_date']).today_date() - timedelta(days=i)).isoformat() for i in range(13, -1, -1)]
+    last14 = [(_today_date() - timedelta(days=i)).isoformat() for i in range(13, -1, -1)]
     return {"streak": streak, "wateredToday": watered, "stage": stage, "stageName": STAGES[stage][1], "nextStageAt": nxt, "stages": [n for _, n in STAGES],
             "freezesLeft": freezes_left(db, u), "canFreezeYesterday": yday not in days and yday not in frozen,
             "days": [{"day": x, "state": "watered" if x in days else "frozen" if x in frozen else "dry"} for x in last14]}
@@ -170,7 +171,7 @@ def garden_freeze(u: M.User = Depends(current_user), db: Session = Depends(get_d
     g = garden_json(db, u)
     if not g["canFreezeYesterday"]: raise HTTPException(409, "Yesterday doesn't need a freeze")
     if g["freezesLeft"] <= 0: raise HTTPException(429, "No freeze tokens left this month")
-    db.add(StreakFreeze(user_id=u.id, day=(__import__('app.activity', fromlist=['today_date']).today_date() - timedelta(days=1)).isoformat())); db.commit()
+    db.add(StreakFreeze(user_id=u.id, day=(_today_date() - timedelta(days=1)).isoformat())); db.commit()
     return garden_json(db, u)
 
 # ============================== Micro Challenges ==============================

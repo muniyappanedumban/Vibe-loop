@@ -9,6 +9,7 @@
 """
 import random
 from datetime import datetime, timezone, timedelta
+from ..activity import today_date as _today_date  # one India-day helper (DUP-backend-1)
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import String, BigInteger, Integer, Boolean, JSON, ForeignKey, UniqueConstraint, select, func
@@ -289,13 +290,13 @@ def lend_delete(lid: str, u: M.User = Depends(current_user), db: Session = Depen
 # Habit Buddies
 # =====================================================================
 HB = ("addons.hush.habitBuddies", "Habit Buddies")
-def _day(d=None) -> str: return (d or __import__('app.activity', fromlist=['today_date']).today_date()).isoformat()
+def _day(d=None) -> str: return (d or _today_date()).isoformat()
 
 def habit_json(db: Session, h: B7Habit, me: str) -> dict:
     other = h.buddy_id if h.owner_id == me else h.owner_id
     checks = db.execute(select(B7HabitCheck.user_id, B7HabitCheck.day).where(B7HabitCheck.habit_id == h.id)).all()
     mine = {d for uid, d in checks if uid == me}; theirs = {d for uid, d in checks if uid == other}; both = mine & theirs
-    t = __import__('app.activity', fromlist=['today_date']).today_date(); d = t if _day(t) in both else t - timedelta(days=1); streak = 0
+    t = _today_date(); d = t if _day(t) in both else t - timedelta(days=1); streak = 0
     while _day(d) in both: streak += 1; d -= timedelta(days=1)  # today counts once you've both done it; until then yesterday's run stays alive
     return {"id": h.id, "title": h.title, "status": h.status, "buddy": who(db, other), "invitedMe": h.buddy_id == me and h.status == "pending",
             "meToday": _day(t) in mine, "buddyToday": _day(t) in theirs, "streak": streak, "bothDays": len(both),

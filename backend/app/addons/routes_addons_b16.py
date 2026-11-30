@@ -9,6 +9,7 @@
 """
 import secrets
 from datetime import datetime, timezone, timedelta
+from ..activity import today_date as _today_date  # one India-day helper (DUP-backend-1)
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey, UniqueConstraint, select, func
@@ -216,7 +217,7 @@ def pair_ok(db: Session, cid: str, u: M.User) -> tuple[M.Conv, str]:
     return c, other
 
 def week_days() -> list[str]:
-    d = __import__('app.activity', fromlist=['today_date']).today_date(); start = d - timedelta(days=d.weekday())
+    d = _today_date(); start = d - timedelta(days=d.weekday())
     return [(start + timedelta(days=i)).isoformat() for i in range(7)]
 
 def pair_board(db: Session, c: M.Conv, u: M.User, other: str) -> dict:
@@ -361,7 +362,7 @@ def forecast(vals: list[str]) -> str | None:
     return SKIES[round(sum(SKIES.index(v) for v in vals) / len(vals))]
 
 def weather_board(db: Session, c: M.Conv, u: M.User) -> dict:
-    days = [(__import__('app.activity', fromlist=['today_date']).today_date() - timedelta(days=i)).isoformat() for i in range(6, -1, -1)]
+    days = [(_today_date() - timedelta(days=i)).isoformat() for i in range(6, -1, -1)]
     rows = [r for r in db.scalars(select(B16Weather).where(B16Weather.conv_id == c.id, B16Weather.day.in_(days))).all() if r.user_id in c.members]
     now = [r for r in rows if r.day == today()]; by = {r.user_id: r for r in now}
     fc = forecast([r.sky for r in now])
