@@ -129,6 +129,8 @@ def sync_processing(db: Session) -> dict:
     from .providers import razorpay, cashfree
     from .providers.common import ProviderError
     done = {"checked": 0, "settled": 0, "errors": 0}
+    # Pass 1: ask the provider about each refund with NO row lock held, so a webhook or a manual update never waits on our network calls.
+    seen: list[tuple[str, str, str]] = []
     for r in db.scalars(select(R.Refund).where(R.Refund.status == "processing")).all():
         o = db.get(M.Order, r.order_id); cfg = get_config(db, o.provider) if o else None
         if not o or not cfg: continue
@@ -136,10 +138,13 @@ def sync_processing(db: Session) -> dict:
         try:
             st = razorpay.refund_status(cfg, r.provider_ref) if o.provider == "razorpay" else cashfree.refund_status(cfg, link_id=o.provider_ref, refund_id=r.id)
         except ProviderError: done["errors"] += 1; continue
-        if st == "processing": continue
-        r = db.get(R.Refund, r.id, with_for_update=True, populate_existing=True)      # read again under its lock: a webhook may have settled it meanwhile
-        if r.status not in ("processing", "requested"): continue
-        finalize(db, r, st, None, f"sync:{o.provider}"); done["settled"] += 1
+        if st != "processing": seen.append((r.id, st, o.provider))
+    # Pass 2: no network here, so the row locks live only for these local writes until the caller's commit. (No commit inside:
+    # scheduled_run holds a transaction-scoped advisory lock that a commit would release.)
+    for rid, st, prov in seen:
+        r = db.get(R.Refund, rid, with_for_update=True, populate_existing=True)      # read again under its lock: a webhook may have settled it meanwhile
+        if r is None or r.status not in ("processing", "requested"): continue
+        finalize(db, r, st, None, f"sync:{prov}"); done["settled"] += 1
     db.flush(); return done
 
 @router.get("/admin/money/refunds")
