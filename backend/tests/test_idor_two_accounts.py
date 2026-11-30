@@ -30,3 +30,34 @@ def test_a_chat_is_its_members_only(client, conv, method, path, body):
         assert db.query(M.ChatMsg).filter_by(conv_id=conv).count() == 1
         ids = [m.id for m in db.query(M.ChatMsg).filter_by(conv_id=conv)]
         assert db.query(M.MessageReceipt).filter(M.MessageReceipt.user_id == "u1", M.MessageReceipt.message_id.in_(ids)).count() == 0      # no read mark in this chat either
+
+
+# ---- lead forms: a business's form and its answers are its own ----
+@pytest.mark.usefixtures("dated")
+def test_a_lead_forms_answers_are_its_owners_only(client, admin, riya):
+    from tests.test_lead_forms import person, setup
+    f, code = setup(client, admin, riya)
+    rid = client.post(f"/f/{code['web']}", json={"values": {"name": "Asha", "phone": "9876543210", "guests": "2"}, "consent": True}, headers=person("lf_idor_resp")).json()["id"]
+    b = login(client, B); fid = f["id"]
+    for m, p, body in (("GET", f"/lead-forms/{fid}/responses", None), ("GET", f"/lead-forms/{fid}/funnel", None), ("GET", f"/lead-forms/{fid}/export.csv", None),
+                       ("PATCH", f"/lead-forms/{fid}/responses/{rid}", {"status": "contacted"}), ("DELETE", f"/lead-forms/{fid}/responses/{rid}", None),
+                       ("POST", f"/lead-forms/{fid}/responses/{rid}/dispute", {"reason": "not a real person at all", "note": "not mine at all"}), ("POST", f"/lead-forms/{fid}/close", {}),
+                       ("POST", f"/lead-forms/{fid}/placements", [{"kind": "web"}]), ("GET", f"/lead-forms/{fid}/invites", None)):
+        r = client.request(m, p, headers=b, json=body); assert r.status_code in (403, 404) and "Asha" not in r.text and "9876543210" not in r.text, (m, p, r.status_code, r.text[:120])
+    owner = client.get(f"/lead-forms/{fid}/responses", headers=riya).json(); assert "Asha" in str(owner)      # still there, unchanged, for its owner
+
+
+# ---- the assistant: a conversation is its person's only ----
+def test_an_assistant_conversation_is_its_persons_only(client, riya):
+    from app.assistant import settings
+    with SessionLocal() as db: on = settings(db)["enabled"]
+    if not on:
+        with SessionLocal() as db: db.merge(M.KV(ns="config", key="assistant", value={"enabled": True})); db.commit()
+    r = client.post("/assistant/conversations", json={"module": "glow"}, headers=riya)
+    if r.status_code == 403: pytest.skip("the assistant's switch isn't where this case sets it: read assistant.settings")
+    cid = r.json()["id"]; b = login(client, B)
+    for m, p, body in (("POST", f"/assistant/conversations/{cid}/messages", {"text": "hello"}), ("POST", f"/assistant/conversations/{cid}/handover", {}),
+                       ("POST", f"/assistant/conversations/{cid}/feedback", {"helpful": False}), ("DELETE", f"/assistant/conversations/{cid}", None)):
+        x = client.request(m, p, headers=b, json=body); assert x.status_code in (403, 404, 422) and x.status_code != 200, (m, p, x.status_code, x.text[:120])
+    assert cid not in str(client.get("/assistant/conversations", headers=b).json())
+    with SessionLocal() as db: assert db.get(M.KV, ("assistantConv", cid)) is not None      # still there for its person
