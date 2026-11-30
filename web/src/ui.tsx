@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { latestOnly, once } from './loadGuard';
 import { ApiError } from './api';
 
 /** Loads data with loading / error / retry states. `reload` re-runs the loader. */
@@ -8,11 +9,16 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   const [loading, setLoading] = useState(true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const run = useCallback(fn, deps);
+  const guard = useRef(latestOnly()).current;
   const reload = useCallback(() => {
-    setLoading(true); setError(null);
-    run().then(d => setData(d)).catch(e => setError(e instanceof ApiError ? e : new ApiError(String(e), 0))).finally(() => setLoading(false));
-  }, [run]);
-  useEffect(() => { reload(); }, [reload]);
+    const n = guard.next(); setLoading(true); setError(null);
+    run().then(d => { if (guard.current(n)) setData(d); })
+      .catch(e => { if (guard.current(n)) setError(e instanceof ApiError ? e : new ApiError(String(e), 0)); })
+      .finally(() => { if (guard.current(n)) setLoading(false); });
+  }, [run, guard]);
+  // A new key (another campaign, another filter) never shows the previous key's data while it loads.
+  useEffect(() => { setData(null); reload(); }, [reload]);
+  useEffect(() => () => guard.stop(), [guard]);
   return { data, error, loading, reload, setData };
 }
 
@@ -39,10 +45,14 @@ export function Gate<T>({ q, children }: { q: { data: T | null; error: ApiError 
 export function useAction() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const single = useRef(once()).current;      // a second press while the first runs is ignored, even before the button re-renders as disabled
   const run = useCallback(async (f: () => Promise<unknown>) => {
-    setBusy(true); setErr(null);
-    try { await f(); return true; } catch (e) { setErr(e instanceof Error ? e.message : String(e)); return false; } finally { setBusy(false); }
-  }, []);
+    const r = await single(async () => {
+      setBusy(true); setErr(null);
+      try { await f(); return true; } catch (e) { setErr(e instanceof Error ? e.message : String(e)); return false; } finally { setBusy(false); }
+    });
+    return r.ran ? r.value : false;
+  }, [single]);
   return { busy, err, run, setErr };
 }
 export const FormError = ({ err }: { err: string | null }) => err ? <p className="form-err" role="alert">{err}</p> : null;
