@@ -1,5 +1,7 @@
 """Owner row 582 (Hush): friends talk freely; anyone else sends ONE message as a request; the recipient can't answer and
-the sender can't send more until the recipient accepts; "friends only" refuses outright; blocks refuse."""
+the sender can't send more until the recipient accepts; "friends only" refuses outright, "nobody" refuses sending; blocks refuse;
+the recipient can hide (archive) a request so it leaves their list and stays theirs to bring back. Admin control of requests: no
+separate switch exists (Hush chats follow features/screens of the chat module) — recorded on the row, not invented here."""
 from app import models as M
 from app.db import SessionLocal
 from tests.test_live import person
@@ -41,5 +43,17 @@ def test_friends_only_nobody_and_blocks_refuse(client):
     a = person("usr_mr_e"); person("usr_mr_f"); person("usr_mr_g"); person("usr_mr_h")
     who_can("usr_mr_f", "friends")
     assert dm(client, a, "usr_mr_f").status_code == 403
+    who_can("usr_mr_h", "nobody")
+    r = dm(client, a, "usr_mr_h")
+    assert r.status_code == 403 or send(client, a, r.json()["id"]).status_code == 403   # "nobody": no message gets through
     client.post("/edges/block/usr_mr_e", headers=person("usr_mr_g"))
     r = dm(client, a, "usr_mr_g"); assert r.status_code in (403, 404)
+
+
+def test_recipient_hides_a_request(client):
+    a, b = person("usr_mr_i"), person("usr_mr_j")
+    cid = dm(client, a, "usr_mr_j").json()["id"]; send(client, a, cid)
+    assert client.post(f"/conv/{cid}/archive", headers=b, json={"archived": True}).json()["archived"] is True
+    row = [c for c in client.get("/conv", headers=b).json() if c["id"] == cid]
+    assert not row or row[0]["archived"] is True                                   # out of the main list (or flagged archived)
+    assert [c for c in client.get("/conv", headers=a).json() if c["id"] == cid][0]["archived"] is False   # only for the one who hid it
