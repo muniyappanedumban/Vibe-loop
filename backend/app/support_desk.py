@@ -67,8 +67,9 @@ def route(db: Session, category: str, module: str, text: str) -> str | None:
         return r["department"]
     return None
 
-def _thread(t: M.Ticket, staff: bool) -> list[dict]:
-    return [{"at": h["at"], "from": h.get("from"), "by": h.get("by") if staff else None, "text": h.get("msg"), "attachments": h.get("attachments") or [],
+def _thread(db: Session, t: M.Ticket, staff: bool) -> list[dict]:
+    from .media_links import links
+    return [{"at": h["at"], "from": h.get("from"), "by": h.get("by") if staff else None, "text": h.get("msg"), "attachments": links(db, h.get("attachments"), *((t.reporter_id,) if h.get("from") == "user" else ()), staff=h.get("from") != "user"),
              **({"internal": True} if h.get("internal") else {})} for h in (t.history or []) if "msg" in h and (staff or not h.get("internal"))]
 
 def rating(t: M.Ticket) -> dict | None:
@@ -81,7 +82,7 @@ def view(db: Session, t: M.Ticket, staff: bool = False) -> dict:
     m = meta(db, t.id)
     out = {**ticket_json(db, t, staff), "module": m.get("module"), "subject": m.get("subject"), "department": m.get("department"),
            "rating": rating(t), "mergedInto": m.get("mergedInto"), "related": m.get("related", []), "possibleDuplicateOf": m.get("possibleDuplicateOf"),
-           "conversation": _thread(t, staff)}
+           "conversation": _thread(db, t, staff)}
     return out
 
 def _log(t: M.Ticket, entry: dict):

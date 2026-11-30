@@ -124,9 +124,12 @@ def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Qu
     path = os.path.join(MEDIA_DIR, f"{mid}.{ext}")
     on_disk = os.path.isfile(path)   # s3 mode: only files not yet copied to the bucket (or MEDIA_KEEP_LOCAL=1) are still here
     if not m or os.path.dirname(os.path.abspath(path)) != os.path.abspath(MEDIA_DIR) or not (on_disk or storage.is_s3()): raise HTTPException(404, "Not found")
-    private = m.view_once or (not m.public and db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == m.id).limit(1)) is not None)
+    private = m.view_once or not m.public   # whatever wasn't published: sent in a chat or not (a draft, a proof, evidence, a paid file)
     scanner = bool(exp and sig and exp >= time.time() and _eq(sig, _scan_sig(name, exp)))   # the Scanner plug's own link
-    if private and not scanner and not can_read_private(db, m, name, authorization, exp, sig): raise HTTPException(404, "Not found")  # 404, not 403: don't confirm existence
+    if private and not scanner and not can_read_private(db, m, name, authorization, exp, sig):
+        # Still held for its check or blocked, and never sent to anybody: staff look at it (can_view_held, below). A clean one isn't opened by a staff role: the case's own answer has a signed link.
+        review = m.scan_status != "clean" and not m.view_once and db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == m.id).limit(1)) is None
+        if not review: raise HTTPException(404, "Not found")  # 404, not 403: don't confirm existence
     if m.scan_status != "clean" and not scanner:
         from .routes_trust import can_view_held
         if not can_view_held(db, m, authorization): raise HTTPException(404, "Not found")  # held for a safety check, or removed

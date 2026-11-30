@@ -63,6 +63,9 @@ def _verification(db: Session, uid: str) -> dict | None:
 
 def _out(db: Session, u: M.User, p: dict, own: bool) -> dict:
     v = _verification(db, u.id) or {}
+    from .media_links import link
+    # Others get a link that opens (the caller has asked the visibility). The person's own answer stays plain: the app sends it back when it saves.
+    if not own: p = {**p, "portfolio": [{**x, "mediaUrl": link(db, x.get("mediaUrl"), u.id)} if isinstance(x, dict) else x for x in p.get("portfolio") or []]}
     out = {**p, "handle": u.handle, "name": u.name, "verified": v.get("status") == "verified", "verifiedKind": v.get("kind") if v.get("status") == "verified" else None}
     if own: out["verification"] = {k: v.get(k) for k in ("status", "kind", "at", "decidedAt", "note")} if v else None
     else: out.pop("jobApplicationsOptIn", None)
@@ -148,6 +151,7 @@ def request_verification(b: VerifyIn, req: Request, u: M.User = Depends(current_
 
 @router.get("/admin/pro-verifications")
 def admin_queue(status: str = "pending", a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
+    from .media_links import links
     rows = db.scalars(select(M.KV).where(M.KV.ns == VNS)).all()
     items = []
     for r in rows:
@@ -155,7 +159,7 @@ def admin_queue(status: str = "pending", a: M.User = Depends(perm("moderation"))
         if status != "all" and v.get("status") != status: continue
         t = db.get(M.User, r.key); p = get(db, r.key) or {}
         if not t: continue
-        items.append({"userId": t.id, "handle": t.handle, "name": t.name, "headline": p.get("headline"), "skills": p.get("skills", [])[:10], **v})
+        items.append({"userId": t.id, "handle": t.handle, "name": t.name, "headline": p.get("headline"), "skills": p.get("skills", [])[:10], **v, "evidence": links(db, v.get("evidence"), t.id)})
     return {"items": sorted(items, key=lambda x: x.get("at") or 0)}
 
 class DecideIn(BaseModel):

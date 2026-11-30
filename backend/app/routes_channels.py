@@ -57,8 +57,10 @@ def channel_json(db: Session, c: HushChannel, u: M.User, sub: ChannelSub | None 
             "owner": {"id": owner.id, "handle": owner.handle, "name": owner.name} if owner else None, "mine": c.owner_id == u.id,
             "subscribed": bool(sub), "muted": bool(sub and sub.muted), "suspended": c.suspended, "at": c.at}
 
-def post_json(p: ChannelPost, mine_react: str | None) -> dict:
-    return {"id": p.id, "text": p.text, "mediaUrl": p.media_url, "reactions": p.reactions or {}, "myReaction": mine_react, "at": p.at, "editedAt": p.edited_at}
+def post_json(db: Session, c: HushChannel, p: ChannelPost, mine_react: str | None) -> dict:
+    """Only for somebody who may read the channel (every caller has asked)."""
+    from .media_links import link
+    return {"id": p.id, "text": p.text, "mediaUrl": link(db, p.media_url, c.owner_id), "reactions": p.reactions or {}, "myReaction": mine_react, "at": p.at, "editedAt": p.edited_at}
 
 
 class ChannelIn(BaseModel):
@@ -142,7 +144,7 @@ def list_posts(cid: str, before: int | None = None, u: M.User = Depends(current_
     if before: qy = qy.where(ChannelPost.at < before)
     rows = db.scalars(qy.order_by(ChannelPost.at.desc()).limit(PAGE + 1)).all()
     mine = dict(db.execute(select(ChannelReaction.post_id, ChannelReaction.emoji).where(ChannelReaction.user_id == u.id, ChannelReaction.post_id.in_([p.id for p in rows] or [""]))).all())
-    return {"items": [post_json(p, mine.get(p.id)) for p in rows[:PAGE]], "next": rows[PAGE - 1].at if len(rows) > PAGE else None}
+    return {"items": [post_json(db, c, p, mine.get(p.id)) for p in rows[:PAGE]], "next": rows[PAGE - 1].at if len(rows) > PAGE else None}
 
 class PostIn(BaseModel):
     text: str = Field(min_length=1, max_length=2000); mediaUrl: str | None = Field(default=None, max_length=120, pattern=r"^/media/[\w.-]+$")
@@ -163,7 +165,7 @@ def create_post(cid: str, b: PostIn, u: M.User = Depends(write_limit("message"))
     for sid in subs:
         db.add(M.Notice(user_id=sid, module="chat", kind="channel", title=c.name, body=p.text[:140], route="Channel", params={"id": cid}))
     audit(db, u.handle, "channel.post", f"{cid} {p.id} notified={len(subs)}"); db.commit()
-    return post_json(p, None)
+    return post_json(db, c, p, None)
 
 @router.delete("/channels/{cid}/posts/{pid}")
 def delete_post(cid: str, pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -184,7 +186,7 @@ def react(cid: str, pid: str, b: ReactIn, u: M.User = Depends(write_limit("ping"
     if r: counts[r.emoji] = max(0, counts.get(r.emoji, 1) - 1); db.delete(r)
     if b.emoji: db.add(ChannelReaction(post_id=pid, user_id=u.id, emoji=b.emoji)); counts[b.emoji] = counts.get(b.emoji, 0) + 1
     p.reactions = {k: v for k, v in counts.items() if v}; db.commit()
-    return post_json(p, b.emoji)
+    return post_json(db, c, p, b.emoji)
 
 
 # ---------- staff ----------
