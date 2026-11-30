@@ -4,8 +4,8 @@ NO_PAYMENTS, NO_HEALTH, NO_LIFEREEL and FIRST_RELEASE, each on its own; producti
  - NO_PAYMENTS: the money switches count as off for everybody, no order (so no payment page) is made and no payout is requested or sent.
  - NO_HEALTH: the Emergency Card (Lifecard), Workout Pair (Fitpair), Mood Weather, Check-in Circle and Habit Buddies count as off. Nothing is deleted.
  - NO_LIFEREEL: LifeReel counts as off, and nobody opens one that was shared before. Its owner can still delete it.
- - FIRST_RELEASE: every new account gives its date of birth. The old password sign-up, which proves neither an address nor an age, is closed.
- - 18 is the lowest age, always: no setting, country layer or environment value makes it lower (MIN_AGE).
+ - FIRST_RELEASE: the old password sign-up, which doesn't prove the address, is closed.
+ - Always, with or without any of these: every new account gives a date of birth and is 18 or older (MIN_AGE).
    A minor who has an account from before needs a granted consent before writing, whatever the settings say."""
 import os
 from fastapi import HTTPException

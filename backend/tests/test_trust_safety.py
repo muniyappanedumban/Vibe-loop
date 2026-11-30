@@ -63,7 +63,7 @@ def test_age_gate_and_teen_defaults(client, admin):
     cfg(client, admin, {"safety": {"minAge": 18}})
     assert reg("teen17", "2009-01-01").status_code == 403
     cfg(client, admin, {"safety": {"ageGate": False, "minAge": 18}})
-    assert reg("nobday2", None).status_code == 200
+    assert reg("nobday2", None).status_code == 400      # 18+ always asks (owner, 30 Nov)
 
 # ---------- 4 · appeals ----------
 def test_ban_appeal_reversed(client, admin):

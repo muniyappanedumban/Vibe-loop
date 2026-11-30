@@ -308,6 +308,8 @@ class MsgIn(BaseModel):
     viewLimit: Literal[1, 3] = 1; viewForSec: int | None = Field(default=None, ge=60, le=7 * 86400)
 @router.post("/conv/{cid}/messages")
 def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
+    from .review_account import NO, marked
+    if b.kind == "contact" and marked(db, u.id): raise HTTPException(403, NO)
     c = get_conv(db, cid, u)
     if b.id and (ex := db.get(M.ChatMsg, b.id)):  # v4 idempotent re-send from the offline outbox
         if ex.sender != u.id or ex.conv_id != c.id: raise HTTPException(409, "Message id exists")

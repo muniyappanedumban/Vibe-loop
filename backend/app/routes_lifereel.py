@@ -284,6 +284,7 @@ class SendIn(BaseModel):
 @router.post("/me/lifereel/shares/{sid}/send")
 def send_to_chat(sid: str, b: SendIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_chat import get_conv, check_can_send, add_message, publish_msg, msg_json
+    _on(db, u)      # before anything is read: an older share isn't sent while LifeReel is off
     k = _snap(db, sid)
     if not k or k.value["owner"] != u.id: raise HTTPException(404, "Not found")
     c = get_conv(db, b.convId, u); check_can_send(db, c, u)

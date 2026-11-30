@@ -151,3 +151,19 @@ def test_staff_give_no_boost(client, admin, monkeypatch):
     b = {"targetKind": "post", "targetId": "p1", "impressions": 10, "reason": "featured"}
     monkeypatch.setenv("NO_ADS", "1"); r = client.post("/admin/boosts/award", json=b, headers=admin); assert r.status_code == 403 and "off in this version" in r.json()["detail"]
     monkeypatch.delenv("NO_ADS"); assert "off in this version" not in client.post("/admin/boosts/award", json=b, headers=admin).text
+
+@pytest.mark.parametrize("env", [None, "1"])
+def test_every_door_asks_for_18_with_every_switch_off(client, admin, monkeypatch, env):
+    monkeypatch.delenv("FIRST_RELEASE", raising=False); cfg(client, admin, {"safety": {"ageGate": False}})
+    if env: monkeypatch.setenv("FIRST_RELEASE", env)
+    old = lambda h, b: client.post("/auth/signup", json={"email": f"{h}@o.co", "password": "Strong1pass", "name": "Old", "handle": h, **({"birthDate": b} if b else {})}).status_code
+    for i, b in enumerate((None, "", "2999-01-01", "nonsense", born(15), born(17), born(18, 1))):
+        assert reg(client, f"door{i}", b).status_code in (400, 403) and old(f"olddoor{i}", b) in (400, 403, 422), b
+    assert reg(client, "dooradult", born(18)).status_code == 200 and old("olddooradult", born(18)) == (403 if env else 200)
+    with SessionLocal() as db: assert {u.handle for u in db.query(M.User).filter(M.User.handle.like("%door%"))} == ({"@dooradult"} if env else {"@dooradult", "@olddooradult"})
+def test_an_older_lifereel_isnt_sent_while_it_is_off(client, riya, monkeypatch):
+    monkeypatch.delenv("NO_LIFEREEL", raising=False)
+    sid = client.post("/me/lifereel/share", json={"period": "all"}, headers=riya).json()["id"]
+    with SessionLocal() as db: cid = next(c.id for c in db.query(M.Conv) if "usr_riya" in c.members); n = db.query(M.ChatMsg).count()
+    monkeypatch.setenv("NO_LIFEREEL", "1"); assert client.post(f"/me/lifereel/shares/{sid}/send", json={"convId": cid}, headers=riya).status_code == 403
+    with SessionLocal() as db: assert db.query(M.ChatMsg).count() == n

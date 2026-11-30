@@ -38,14 +38,14 @@ export default function SignIn({ navigation, route }: any) {
   const codeRef = useRef<any>(null); const { toast, show } = useToast();
   useEffect(() => { if (!wait) return; const t = setTimeout(() => setWait(w => w - 1), 1000); return () => clearTimeout(t); }, [wait]);
   useEffect(() => { if (!eWait && !pWait) return; const t = setTimeout(() => { setEWait(w => Math.max(0, w - 1)); setPWait(w => Math.max(0, w - 1)); }, 1000); return () => clearTimeout(t); }, [eWait, pWait]);
-  const maxAcc = Math.min(MAX_ACCOUNTS, useLimit('maxAccounts', MAX_ACCOUNTS)); const resendSec = useLimit('otpResendSec', 0); const signupOpen = useAccess()?.signupOpen !== false; const safety = useConfig(s => (s.cfg as any).safety); const ageGate = safety?.ageGate !== false;
+  const maxAcc = Math.min(MAX_ACCOUNTS, useLimit('maxAccounts', MAX_ACCOUNTS)); const resendSec = useLimit('otpResendSec', 0); const signupOpen = useAccess()?.signupOpen !== false; const safety = useConfig(s => (s.cfg as any).safety);
   useEffect(() => { if (!signupOpen && tab === 'up') setTab('in'); }, [signupOpen, tab]);
   const full = !adding ? false : sess.accounts.length >= maxAcc;
   const identifier = tab === 'up' ? '@' + handle.replace(/^@/, '').toLowerCase() : ident.trim();
 
   const send = async () => {
     sess.setApiUrl(url);
-    if (tab === 'up') { const hp = handleProblem(handle); if (hp) return show(hp, 'err'); if (name.trim().length < 2) return show('Add your display name', 'err'); if (ageGate && !/^\d{4}-\d{2}-\d{2}$/.test(dob)) return show('Add your date of birth as YYYY-MM-DD', 'err'); if (!/^\S+@\S+\.\S+$/.test(email)) return show('Add an email for codes & recovery', 'err'); }
+    if (tab === 'up') { const hp = handleProblem(handle); if (hp) return show(hp, 'err'); if (name.trim().length < 2) return show('Add your display name', 'err'); if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) return show('Add your date of birth as YYYY-MM-DD', 'err'); if (!/^\S+@\S+\.\S+$/.test(email)) return show('Add an email for codes & recovery', 'err'); }
     if (tab === 'up' && !validPhone(phone)) return show('Add your 10-digit mobile number', 'err');
     else if (tab === 'in' && ident.trim().length < 3) return show('Enter your phone number, email or @ID', 'err');
     setBusy(true);
@@ -158,7 +158,7 @@ export default function SignIn({ navigation, route }: any) {
             <Field label="Your @ID (public username)" value={handle} onChangeText={t => setHandle(t.replace(/\s/g, '').toLowerCase())} autoCapitalize="none" autoCorrect={false} placeholder="@yourname" />
             <Text style={[T.small, { marginTop: -6, marginBottom: 10, color: handle && (handleProblem(handle) || avail?.available === false) ? C.danger : C.inkSoft }]} accessibilityLiveRegion="polite">{handle ? handleProblem(handle) ?? (avail?.h === handle ? (avail.available ? `✓ @${handle.replace(/^@/, '')} is free` : avail.reason) : `dendo.one/@${handle.replace(/^@/, '')} — we'll confirm it's free when you sign up`) : 'Your @ID is public. Your sign-in stays private.'}</Text>
             <Field label="Display name" value={name} onChangeText={setName} placeholder="Riya Kapoor" />
-            {ageGate ? <Field label={`Date of birth (YYYY-MM-DD) — you must be ${Math.max(18, safety?.minAge ?? 18)}+`} value={dob} onChangeText={t => setDob(t.replace(/[^0-9-]/g, '').slice(0, 10))} keyboardType="numbers-and-punctuation" placeholder="2004-08-21" /> : null}
+            <Field label={`Date of birth (YYYY-MM-DD) — you must be ${Math.max(18, safety?.minAge ?? 18)}+`} value={dob} onChangeText={t => setDob(t.replace(/[^0-9-]/g, '').slice(0, 10))} keyboardType="numbers-and-punctuation" placeholder="2004-08-21" />
             <Field label="Email (for codes & recovery — never shown)" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="you@example.com" />
             <PhoneField value={phone} onChange={setPhone} label="Mobile number (verified by SMS — never shown)" />
           </>)}

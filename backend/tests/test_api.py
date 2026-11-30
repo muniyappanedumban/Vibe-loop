@@ -5,7 +5,7 @@ def test_health(client): assert client.get("/health").json()["ok"]
 def test_auth_rules(client):
     assert client.post("/auth/login", json={"email": "riya@vibeloop.app", "password": "nope"}).status_code == 401
     assert client.post("/auth/signup", json={"email": "a@b.co", "password": "short", "name": "A", "handle": "a"}).status_code == 400
-    r = client.post("/auth/signup", json={"email": "new@b.co", "password": "Strong1pass", "name": "New", "handle": "newbie"}); assert r.status_code == 200
+    r = client.post("/auth/signup", json={"email": "new@b.co", "password": "Strong1pass", "name": "New", "handle": "newbie", "birthDate": "1995-01-01"}); assert r.status_code == 200
     assert client.post("/auth/signup", json={"email": "new@b.co", "password": "Strong1pass", "name": "N", "handle": "x2"}).status_code == 409
     assert client.get("/bootstrap").status_code == 401
 

@@ -320,10 +320,8 @@ def age_of(birth: str) -> int | None:
     return t.year - b.year - ((t.month, t.day) < (b.month, b.day))
 
 def check_age(db: Session, birth: str | None) -> int | None:
-    """Raises when the sign-up must be refused. Returns the age (or None when the gate is off and no date given)."""
+    """Raises when the sign-up must be refused. A date and 18 are asked always, whatever the settings or the environment say (safety.ageGate no longer switches it off)."""
     from . import first_release as FR
-    if not ua(db, "safety.ageGate") and not FR.on():
-        return age_of(birth) if birth else None
     if not birth: raise HTTPException(400, "Add your date of birth")
     age = age_of(birth)
     if age is None: raise HTTPException(400, "Enter a real date of birth (YYYY-MM-DD)")

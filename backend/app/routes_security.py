@@ -125,6 +125,7 @@ def start_session(db: Session, u: M.User, req: Request, how: str, proved: bool =
 
 def sign_in_or_challenge(db: Session, u: M.User, req: Request, how: str, extra: dict | None = None, proved: bool = False) -> dict:
     """Shared by every sign-in path. With 2FA on, returns a short-lived ticket instead of a token."""
+    from .review_account import sign_in as _review; _review(db, u, how)
     if mfa_on(db, u):
         exp = int(time.time()) + MFA_TICKET_SEC
         ticket = jwt.encode({"sub": u.id, "act": "mfa", "how": how, "tv": u.token_version or 0, "exp": exp}, APPROVAL_SECRET, "HS256")

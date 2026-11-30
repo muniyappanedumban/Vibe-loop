@@ -39,6 +39,6 @@ def test_on_requires_solved_single_use_challenge(client, admin):
 
 def test_password_signup_is_covered_too(client, admin):
     on(client, admin)
-    body = {"email": "pw1@example.com", "password": "Correct-horse-9", "name": "P", "handle": "pwuser1"}
+    body = {"email": "pw1@example.com", "password": "Correct-horse-9", "name": "P", "handle": "pwuser1", "birthDate": "1995-01-01"}
     assert client.post("/auth/signup", json=body).status_code == 400
     assert client.post("/auth/signup", json={**body, "bot": solve(client.get("/auth/challenge").json())}).status_code == 200

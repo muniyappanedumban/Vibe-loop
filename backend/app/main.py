@@ -200,6 +200,7 @@ def health_ready():
 # ---------- auth ----------
 class SignUp(BaseModel):
     email: str = Field(max_length=200); password: str = Field(max_length=200); name: str = Field(max_length=60); handle: str = Field(max_length=21)
+    birthDate: str | None = Field(default=None, max_length=10)
     bot: dict | None = None; website: str | None = Field(default=None, max_length=200)   # sign-up bot check (botcheck.py)
 class SignIn(BaseModel): email: str = Field(min_length=1, max_length=200); password: str = Field(min_length=1, max_length=200)
 @app.post("/auth/signup")
@@ -212,7 +213,10 @@ def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
     if db.scalar(select(M.User).where(or_(M.User.email == b.email.lower(), M.User.handle == h))): raise HTTPException(409, "Email or handle already taken")
     from .user_app import setting as ua_setting
     if not ua_setting(db, "access.signupOpen"): raise HTTPException(403, "Sign-ups are closed right now")
-    u = M.User(email=b.email.lower(), handle=h, name=b.name, password_hash=hash_password(b.password), role="creator")
+    from .routes_trust import apply_age, check_age
+    age = check_age(db, b.birthDate)
+    u = M.User(email=b.email.lower(), handle=h, name=b.name, password_hash=hash_password(b.password), role="creator", profile={})
+    apply_age(db, u, b.birthDate, age)
     db.add(u); db.flush(); audit(db, u.handle, "auth.signup")
     from .routes_security import start_session
     tok = start_session(db, u, req, "sign-up", proved=True)
@@ -639,7 +643,9 @@ def toggle_edge(kind: str, target: str, u: M.User = Depends(current_user), db: S
 @app.post("/reports")
 def report(b: dict, u: M.User = Depends(write_limit("report")), db: Session = Depends(get_db)):
     from .report_target import GENERAL, general_ticket, well_formed
-    target = well_formed(b.get("target")); ticket = general_ticket(db, u, str(b.get("reason", ""))[:120]) if target == GENERAL else None
+    target = well_formed(b.get("target"))
+    from .review_account import report_ok; report_ok(db, u, "report", target)
+    ticket = general_ticket(db, u, str(b.get("reason", ""))[:120]) if target == GENERAL else None
     r = M.Report(reporter_id=u.id, target=target, reason=str(b.get("reason", ""))[:120]); db.add(r)
     audit(db, u.handle, "report.create", f"{r.target} · {r.reason}"); db.flush()
     from .user_app import setting as ua_setting
@@ -703,6 +709,8 @@ def admin_user(uid: str, b: dict, a: M.User = Depends(perm("users")), db: Sessio
         if b["role"] not in ("owner", "creator", "editor", "viewer", "fan") + EDITABLE_ROLES: raise HTTPException(400, "Unknown role")
         if (b["role"] in STAFF_ROLES or u.role in STAFF_ROLES) and a.role != "owner": raise HTTPException(403, "Only the owner can grant or remove staff roles")
         if u.id == a.id and b["role"] != u.role: raise HTTPException(409, "You can't change your own role")
+        from .review_account import marked
+        if marked(db, u.id) and b["role"] != "creator": raise HTTPException(409, "A review account keeps its role")
         u.role = b["role"]
     if "suspended" in b:
         from .private_account import fresh_settings; fresh_settings(db, u, staff=True)
