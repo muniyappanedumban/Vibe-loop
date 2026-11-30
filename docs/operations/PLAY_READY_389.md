@@ -1,6 +1,6 @@
 # First Google Play release: evidence, blockers, decisions (#389)
 
-Prepared on 30 Nov 2026 on top of #388 (8929d0b3). **Prepare only.** Nothing was deployed, pushed or changed in Play Console. "Read" = read in the code,
+Prepared on 30 Nov 2026 on top of #388. **Prepare only.** Nothing was deployed, pushed or changed in Play Console. "Read" = read in the code,
 not tried on a phone. The answers below are proposals: the owner approves each one, for the exact build that is uploaded. Not legal advice.
 **The release doesn't match the Play answers until the blockers in section 8 are closed.**
 
@@ -24,7 +24,8 @@ Google's age groups are 13-15, 16-17 and 18+. **None is "15+"**; 13-15 also cove
 
 ## 2. Ads
 The owner told vibeloop1 "no ads". dendo-93 then reported a change to "yes". **The two conflict and the owner has to confirm.** Until then `NO_ADS=1`.
-It has its own switch, so the answer can change without touching the age rules.
+It has its own switch, so the answer can change without touching the age rules. **Play Console already says Ads = Yes (saved by dendo-93, not sent): it doesn't match this release.**
+With `NO_PAYMENTS=1`, the `ads` feature and wallet top-ups are off as well, so business ads would also need a decision on how they are paid for.
 
 | Place | Kind | With NO_ADS=1 |
 |---|---|---|
@@ -77,8 +78,8 @@ The server has `/auth/login` and the app's `signIn()` exists, but no screen uses
 | Name, email, phone, @ID, date of birth | Account, sign-in, safety | Phone is asked for in the app's sign-up. A password hash only if the account has one |
 | Photos, videos, audio, files, messages, comments, posts | App functions | Optional. Messages are stored on the server. **Don't claim end-to-end encryption**: it isn't released |
 | Approximate and precise location | Place tags, nearby, chat places, Orbit live sharing | Optional. An older manifest asks for both, with no background permission |
-| Health information | Emergency Card: blood group, allergies, medicines (shown to chosen friends) | Optional, but **on by default (admin switch)** |
-| Other people's contact details | Emergency Card contacts, guardian, nominee | No phone contacts access found |
+| Health information | Emergency Card: blood group, allergies, medicines (shown to chosen friends) | Off with NO_HEALTH=1; without it, on by default |
+| Other people's contact details | Emergency Card contacts (off with NO_HEALTH), guardian, nominee | No phone contacts access found |
 | Purchase history, payout details (KYC, bank) | Only if money is on | Stays OFF: then the answer depends on whether the screens are in the build |
 | App activity: views, searches, reactions, time in the app | Functions, ranking, wellbeing | Ad views and clicks only if ads are on |
 | Device IDs (push token), device name, IP address | Notifications, safety, sign-in alerts | |
@@ -89,9 +90,13 @@ each counts as "sharing" or as a service provider is a question for the owner's 
 **SDKs** (`package.json`): Expo modules, React Native, WebRTC, LiveKit, Matrix crypto, TweetNaCl, NetInfo, AsyncStorage. `google-services.json` is for FCM. **The final bundle's merged manifest and SDK list must be checked**; the manifest above is from an older build (47b9cd33),
 not this one. That one also asks for old storage, Bluetooth, microphone, camera, biometrics and a media-playback foreground service (which needs its own Play declaration if it stays). None of it proves the new build.
 
-**Financial features:** the code has tips, gifts, memberships, subscriptions, a shop, payouts with KYC, ad wallets and bill splitting (Hush Tab, Shared Budget: no money moves). No loans were found by reading. All payments stay OFF.
+**Financial features:** the code has tips, gifts, memberships, subscriptions, a shop, payouts with KYC, ad wallets and bill splitting (Hush Tab, Shared Budget: no money moves). No loans were found by reading. All payments stay OFF:
+`NO_PAYMENTS=1` makes every money switch count as off, refuses every new order (so also ad-wallet top-ups: no payment page is made) and payouts (tested). Auto-recharge: no code that charges by itself was found; the setting is only stored.
+Payment, payout and ad screens are still in the app. Proposed answer only after the Play build shows that none can be reached: "My app doesn't provide any financial features". Hush Tab and Shared Budget record who owes what and move no money: the owner checks whether "Other" fits better.
 **Play Billing:** these digital goods use Razorpay or Cashfree links. Google normally requires Play Billing for digital goods, with regional options. **Payments stay off, with no way to reach a payment page from the Play app,** until this is checked for each item and India's current rules.
-**Health:** the Emergency Card holds medical information; add-ons include workouts; Wellbeing shows screen time; Mood is a status. Don't answer "no health features" while the Emergency Card is on. Choice: declare it, or switch it off for the first release (recommended).
+**Health:** the Emergency Card holds medical information; add-ons include workouts; Wellbeing shows screen time; Mood is a status. Don't answer "no health features" while the Emergency Card is on. `NO_HEALTH=1` turns the Emergency Card and Workout Pair off in the server (tested: 403, and nothing is deleted). Their entries in the app still have to be checked in the Play build.
+Still on, for the owner to decide: Mood Weather, Check-in Circle and Habit Buddies (mood check-ins, habits), Wellbeing (screen time, breaks, bedtime). "Stress management, relaxation, mental acuity" or "Sleep management" may fit these, so **don't answer "no health features" yet**. Safest: switch those three off too and read the Wellbeing texts again.
+The launch choices (health, payments, no Hush ads, no ads under 18) come through dendo-93, who says the owner left them to it. All of them are the closed side.
 **Content rating:** users interact, chat, call, share photos and videos with people they don't know, and may share location. There are anonymous notes in groups. Purchases: only if on. Answer as a social app with user content. Government app: no (owner).
 
 ## 7. Store text (owner's approval as reported by dendo-93) against the code (read, no phone test)
@@ -121,10 +126,10 @@ Not claimed: age, earning, no ads, end-to-end encryption. Keep it like this. Scr
 9. Payments and Play Billing, the Emergency Card, screenshots and the banner, legal reading.
 
 ## 9. Merging
-- **#388:** this branch contains it. The order is #388, then 39 (read `purge_due` by hand: 39's `repair()` first), then this one's few lines.
+- **#388:** this branch contains it (with the privacy stops of rollback B). The order is #388, then 39 (read `purge_due` by hand: 39's `repair()` first), then this one's few lines.
 - base2: keep `old_sign_up_closed()` as the first line of `/auth/signup`, and keep 15 in `check_age`, `user_app.py` and the app. base2's `may_sign_up` calls `check_age`, so it gets the rules.
 - Ads chain, promotions: `no_ads()` must stay in `promo_settings.live/public`, `promotions.candidates`, `spark_boost` and `routes_app_family`. Any **new** ad place must ask it, including Hush places. Add it to `test_no_ads_whatever_the_settings_say`.
-- **Rollback** to 88abe86 loses every rule of this branch (that version has none of this code). So: no rollback B after a public launch without closing sign-up first (`access.signupOpen` doesn't close everything there; check it), with ads off in the admin settings too.
+- **Rollback** to 88abe86 loses every rule of this branch (age, ads, payments, health) (that version has none of this code). So: no rollback B after a public launch without closing sign-up first (`access.signupOpen` doesn't close everything there; check it), with ads off in the admin settings too.
 
 ## 10. Google and law sources (read through search results on 30 Nov; check the live pages before answering)
 Child safety standards: support.google.com/googleplay/android-developer/answer/14747720 · Target audience: …/answer/9867159 · Account deletion: …/answer/13327111 ·

@@ -87,3 +87,34 @@ def test_the_same_ad_shows_without_the_release(client, riya, monkeypatch):
         db.merge(M.KV(ns="ads", key="slabs", value={k: {"enabled": True, "places": ["feed"], "frequency": 8} for k in ("starter", "rising", "pro")})); db.commit()
     assert client.get("/ads/slot?place=feed", headers=riya).json()["ad"] is not None
     monkeypatch.setenv("NO_ADS", "1"); assert client.get("/ads/slot?place=feed", headers=riya).json()["ad"] is None
+
+@pytest.mark.parametrize("env,off", [("NO_PAYMENTS", lambda c: [c["features"].get(k) for k in F.MONEY]), ("NO_HEALTH", lambda c: [c["addons"]["hush"][k] for k in F.HEALTH])])
+def test_the_resolved_config_says_off_for_everybody_and_the_cache_isnt_changed(client, admin, monkeypatch, env, off):
+    from app import config_resolver as R
+    assert client.put("/admin/money/settings", json={"money": True, "tips": True, "store": True, "subscriptions": True, "ads": True}, headers=admin).status_code == 200
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya"); monkeypatch.delenv(env, raising=False); assert any(off(R.resolve(db, u)))
+        monkeypatch.setenv(env, "1")
+        for who in (u, None):
+            for n in (True, False): assert not any(off(R.resolve(db, who, narrow=n)))
+        monkeypatch.delenv(env); assert any(off(R.resolve(db, u)))
+def test_the_money_flags_are_all_of_them():
+    from app.routes_money import FLAGS
+    assert set(F.MONEY) == set(FLAGS)
+def test_no_order_and_no_payout(client, admin, riya, monkeypatch):
+    from app import payouts as PO, routes_money as RM
+    monkeypatch.setenv("NO_PAYMENTS", "1")
+    with SessionLocal() as db:
+        n = db.query(M.Order).count(), db.query(M.Payout).count(); u = db.get(M.User, "usr_riya")
+        for kind in ("tip", "gift", "membership", "subscription", "product", "coaching", "ad_topup"):
+            with pytest.raises(HTTPException) as e: RM.create_order(db, u, kind=kind, ref_id="x", creator_id=None, amount=5000, currency="INR", provider="razorpay", description="d")
+            assert e.value.status_code == 403
+        with pytest.raises(HTTPException) as e: PO.send_payout("none", PO.SendIn(provider="razorpayx"), db.query(M.User).filter(M.User.role == "owner").first(), db)
+        assert e.value.status_code == 403 and (db.query(M.Order).count(), db.query(M.Payout).count()) == n
+def test_no_card_and_no_workouts_and_nothing_is_deleted(client, riya, monkeypatch):
+    card = {"blood": "O+", "allergies": "none", "meds": "", "notes": "", "contacts": [], "sharedWith": []}
+    assert client.put("/addons/b8/emergency", json=card, headers=riya).status_code == 200
+    monkeypatch.setenv("NO_HEALTH", "1")
+    for r in (client.get("/addons/b8/emergency", headers=riya), client.put("/addons/b8/emergency", json=card, headers=riya), client.delete("/addons/b8/emergency", headers=riya),
+              client.get("/addons/b8/emergency/usr_riya", headers=riya), client.get("/addons/b16/convs/cv_weekend/workouts", headers=riya)): assert r.status_code == 403, r.text
+    monkeypatch.delenv("NO_HEALTH"); assert client.get("/addons/b8/emergency", headers=riya).json()["card"]["blood"] == "O+"

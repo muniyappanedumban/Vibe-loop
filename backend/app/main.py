@@ -405,6 +405,7 @@ def balance(db, u) -> int:
 class PayoutIn(BaseModel): amount: float = Field(gt=0, le=100_000_000); approvalToken: str = Field(max_length=2048)  # rupees
 @app.post("/payouts")
 def request_payout(b: PayoutIn, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
+    from .first_release import payments_closed; payments_closed()
     if (flag := db.get(M.KV, ("kill", "payouts"))) and flag.value.get("on"): raise HTTPException(503, "Payouts are paused by the platform (kill switch)")
     from . import ledger
     from .routes_money import settings as money_settings

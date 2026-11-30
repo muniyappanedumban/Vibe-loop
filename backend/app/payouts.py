@@ -147,6 +147,7 @@ class SendIn(BaseModel): provider: Literal["razorpayx", "cashfreePayouts", "sand
 
 @router.post("/admin/payouts/{pid}/send")
 def send_payout(pid: str, b: SendIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    from .first_release import payments_closed; payments_closed()
     from .routes_integrations import get_config
     from .providers import razorpayx, cashfree_payouts
     from .providers.common import ProviderError

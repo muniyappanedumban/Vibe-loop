@@ -354,11 +354,13 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     from .feature_schedule import apply as _sched  # EM-02-031: time-boxed feature switches (overlay, never cached)
     cfg = _sched(cfg, m.get("schedules") or [], zone)
     # after the schedules, so a hold, rollout or protected key wins over a schedule that turns something on (deny wins)
-    if not narrow: return nav_tabs(cfg)
+    from .first_release import overlay
+    if not narrow: return nav_tabs(overlay(cfg))
     from . import feature_registry as FR  # §04: protected keys, holds, dependencies, per-user rollout cohorts (deny wins)
     feats, _ = FR.apply(cfg["features"], m.get("rollouts") or {}, m.get("holds") or {}, user.id if user else None,
                         m.get("modes") or {}, cfg.get("modules") or {}, client)
-    return nav_tabs({**cfg, "features": feats, "featureModes": FR.modes_out(m.get("modes") or {}, feats)})
+    cfg = overlay({**cfg, "features": feats})
+    return nav_tabs({**cfg, "featureModes": FR.modes_out(m.get("modes") or {}, cfg["features"])})
 
 def validate_layer(key: str, override, existing: dict) -> str | None:
     """Return an error message, or None if the layer is valid."""

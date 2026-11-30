@@ -68,6 +68,7 @@ def order_json(o: M.Order) -> dict:
 
 def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: str | None, amount: int, currency: str, provider: str, description: str, note: str = "") -> dict:
     """Creates the order + a real hosted payment link. 409 when the admin hasn't configured the provider."""
+    from .first_release import payments_closed; payments_closed()   # every order comes through here: before anything is written or a payment page is asked for
     cfg = get_config(db, provider)
     from . import sandbox, pay_methods
     methods = pay_methods.check_order(db, amount)  # ADMIN-4
