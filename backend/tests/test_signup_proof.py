@@ -54,7 +54,8 @@ def test_google_proves_the_address_too(client, monkeypatch):      # *
     from app import google_signin as G, routes_integrations as RI
     monkeypatch.setattr(G, "verify", lambda t, ids: {"email": V, "sub": "123456789", "iat": 1}); monkeypatch.setattr(RI, "get_config", lambda db, k: {"enabled": True, "clientIds": "c"})
     go = lambda: post(client, "/auth/google", idToken="x" * 30); register(client, HIM, phone="9876543211"); assert go().status_code == 404      # not finished this way
-    s = post(client, "/auth/signup", HIM, email=V, password=PW, name="S", handle="stranger1").json(); r = go(); assert r.status_code == 200 and r.json()["user"]["id"] == s["user"]["id"] and post(client, "/auth/login", HIM, email=V, password=PW).status_code == 401
+    post(client, "/auth/signup", HIM, email=V, password=PW, name="S", handle="stranger1"); assert go().status_code == 404      # begun on another phone: not finished this way either
+    s = post(client, "/auth/signup", email=V, password="Other1pass", name="S", handle="owner11").json(); r = go(); assert r.status_code == 200 and r.json()["user"]["id"] == s["user"]["id"] and post(client, "/auth/login", email=V, password="Other1pass").status_code == 401
     with SessionLocal() as db: u = db.get(M.User, s["user"]["id"]); u.verified = u.email_verified = False; db.commit()
     mine = made(client); assert go().json()["user"]["id"] == mine["user"]["id"]      # a finished one first
 

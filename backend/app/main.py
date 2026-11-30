@@ -213,7 +213,7 @@ def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
     from .user_app import setting as ua_setting
     if not ua_setting(db, "access.signupOpen"): raise HTTPException(403, "Sign-ups are closed right now")
     u = M.User(email=b.email.lower(), handle=h, name=b.name, password_hash=hash_password(b.password), role="creator")
-    db.add(u); db.flush(); audit(db, u.handle, "auth.signup")
+    db.add(u); db.flush(); SP.remember(db, u, req); audit(db, u.handle, "auth.signup")      # which phone began it (Google asks)
     from .routes_security import start_session
     tok = start_session(db, u, req, "sign-up", proved=True)
     from .refresh_tokens import issue, sid_of

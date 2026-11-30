@@ -74,11 +74,11 @@ def google_sign_in(b: GoogleIn, req: Request, db: Session = Depends(get_db)):
         if db.scalar(select(M.User.id).where(M.User.email == email, M.User.suspended == True)): raise HTTPException(403, "Account suspended")  # noqa: E712
         return JSONResponse({"needsSignup": True, "email": email, "name": (claims.get("name") or "")[:80]}, status_code=404)
     from . import signup_proof as SP
-    users = [x for x in users if not SP.by_phone_only(x) and (x.verified or not x.phone or x.phone_verified)]   # a sign-up that still waits for its phone isn't finished this way
+    users = [x for x in users if not SP.by_phone_only(x) and (x.verified or not x.phone or x.phone_verified) and SP.not_anothers(db, x, req)]   # a sign-up that still waits for its phone isn't finished this way
     if not users: return JSONResponse({"needsSignup": True, "email": email, "name": (claims.get("name") or "")[:80]}, status_code=404)
     SP.hold(db, email)
     db.expire_all()   # the list itself is asked again: somebody may have finished, moved here or away, been suspended or erased while this waited
-    users = [x for x in SP.accounts(db, email) if not x.suspended and not SP.by_phone_only(x) and (x.verified or not x.phone or x.phone_verified)]
+    users = [x for x in SP.accounts(db, email) if not x.suspended and not SP.by_phone_only(x) and (x.verified or not x.phone or x.phone_verified) and SP.not_anothers(db, x, req)]
     if not users: raise HTTPException(401, "Sign in again")
     users.sort(key=lambda x: (not x.verified, SP.given_back(db, x), SP.late(db, x), *SP.in_front(x)))   # a finished one first; Google proves the address, so whatever stood on an unproved one before ends
     if not users[0].verified: SP.room(db, email)

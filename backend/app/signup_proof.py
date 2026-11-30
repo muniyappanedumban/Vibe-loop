@@ -32,6 +32,12 @@ def begun_here(db: Session, u: M.User, req: Request | None, ticket: str | None =
     if v.get("d"): return "sure" if v["d"] == d else None
     return "loose" if not d else None
 
+def not_anothers(db: Session, u: M.User, req: Request | None) -> bool:
+    """For Google, which proves the address and nothing else: a sign-up that isn't surely this phone's is never chosen, whoever is older and whatever date it has. Its phone may be a
+    stranger's, proved, and would sign in to it afterwards; its @ID, name and date of birth would be the stranger's as well. Nobody is left outside: they sign up, and unfinished ones
+    stand in nobody's way."""
+    return u.verified or begun_here(db, u, req) == "sure"
+
 # THE LOCK ORDER of everything that gives an address to an account or an account to an address. Each step may be left out, none may be taken after a later one:
 #   1. the address (one_at_a_time), ONE to a transaction, before any row of users: hold() takes it, nobody else
 #   2. its accounts and the one concerned, by id (hold)
