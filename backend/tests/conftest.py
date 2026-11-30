@@ -32,14 +32,15 @@ def _join_background_scans(timeout: float = 30.0):
     import threading
     for t in threading.enumerate():
         if t is not threading.current_thread() and "_scan_async" in t.name: t.join(timeout)
-    _drain_push_pool(timeout)
+    _drain_push_pool()
 
-def _drain_push_pool(timeout: float = 30.0):
+def _drain_push_pool(timeout: float | None = None):
     """A push the previous test queued (push.POOL, not SYNC) may still be writing push_sends or reading tokens: its transaction would race this test's
     rows and hold locks against seed.run's DROP TABLE. Wait until every job queued before now has ended: one waiting job per worker, all of them must run
     at once, which only happens when no earlier job is left (the queue is first in, first out). Nothing is cancelled and nothing is sent."""
     import threading
     from app import push
+    timeout = timeout or push.RECEIPT_DELAY_SEC + 40   # a receipts job sleeps that long, then Expo has 10 s; never fail while one is still in its wait
     n = push.POOL._max_workers; gate = threading.Barrier(n + 1)
     jobs = [push.POOL.submit(gate.wait, timeout) for _ in range(n)]
     try: gate.wait(timeout)
