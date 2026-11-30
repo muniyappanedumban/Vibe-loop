@@ -297,7 +297,8 @@ def act(pid: str, action: str, b: ActIn, a: M.User = Depends(MKT), db: Session =
         _recheck(db, p)
         if to in ("live", "scheduled") and isinstance(p.media, dict):
             from .media_publish import goes_live
-            goes_live(db, p.media.get("url"), p.edited_by or "", "The promotion's media")      # the file of whoever made the content
+            url = p.media.get("url"); mf = db.get(M.MediaFile, url[7:].split(".")[0]) if isinstance(url, str) and url.startswith("/media/") else None
+            goes_live(db, url, mf.owner_id if mf and mf.owner_id in (p.created_by, p.edited_by) else (p.edited_by or ""), "The promotion's media")      # the file of whoever made the content
     p.status, p.reason, p.updated_at = to, b.reason.strip()[:300], M.now_ms()
     _log(db, p, action, a, b.reason.strip()); db.commit(); return pj(p, a)
 

@@ -111,3 +111,16 @@ def test_a_draft_page_cover_stays_closed_and_opens_when_published(client, admin,
 def test_nobody_publishes_somebody_elses_private_file_as_a_cover(client, riya, admin, place):
     up = place.upload(client, riya); report(client, riya, up["url"])
     r = client.post("/admin/pages", json={"slug": "media-cover-x", "title": "X", "coverUrl": up["url"], "published": True}, headers=admin); assert r.status_code == 400 and row(up["id"])[0] is False
+
+@pytest.mark.parametrize("who,code", [("admin@vibeloop.app", 200), ("analyst@vibeloop.app", 404)])
+def test_held_files_open_only_for_who_decides(client, riya, place, who, code):
+    up = place.upload(client, riya)
+    with SessionLocal() as db: db.get(M.MediaFile, up["id"]).scan_status = "pending"; db.commit()
+    try: h = login(client, who)
+    except AssertionError: pytest.skip(f"{who} isn't seeded")
+    r = get(client, up["url"], h); assert r.status_code in ((200, 307) if code == 200 else (404,)) and (code != 200 or r.headers.get("cache-control") == "no-store")
+def test_held_evidence_opens_only_through_its_case(client, riya, admin, place):
+    up = place.upload(client, riya); report(client, riya, up["url"])
+    with SessionLocal() as db: db.get(M.MediaFile, up["id"]).scan_status = "pending"; db.commit()
+    tid = client.get("/speakup/mine", headers=riya).json()[0]["id"]
+    assert get(client, up["url"], admin).status_code == 404 and client.get(f"/admin/case-files/ticket/{tid}/{up['url'][7:]}", headers=admin).status_code == 200
