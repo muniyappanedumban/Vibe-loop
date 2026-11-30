@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { build, normalize, oneEdit, openEntry, search, searchShown, type SettingEntry } from '../src/lib/settingsSearch.ts';
+import { build, normalize, oneEdit, openEntry, searchKeys, search, searchShown, type SettingEntry } from '../src/lib/settingsSearch.ts';
 
 const E = (id: string, t: string, side: 'glow' | 'hush' = 'glow', more: Partial<SettingEntry> = {}): SettingEntry => ({ id, t, d: '', route: 'X' + id, side, ...more });
 const idx = build([E('notif', 'Notifications', 'glow', { words: 'push alerts', syn: 'bell' }), E('hnotif', 'Hush notifications', 'hush'), E('priv', 'Privacy & data', 'glow', { words: 'delete account' }),
@@ -53,4 +53,12 @@ test('every reveal names a real collapsible section (screen and id), so a rename
   const all: string[] = []; const walk = (d: string) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) walk(p); else if (p.endsWith('.tsx')) all.push(fs.readFileSync(p, 'utf8')); } };
   walk(new URL('../src', import.meta.url).pathname); const text = all.join('\n');
   for (const [s, id] of pairs) assert.ok(text.includes(`screen="${s}" id="${id}"`), `${s}/${id} has no CollapsibleSection`);
+});
+test('favourites and recents are kept per account and dropped at sign-out', async () => {
+  const a = searchKeys('acc1'), b = searchKeys('acc2');
+  assert.notEqual(a.favs, b.favs); assert.notEqual(a.recent, b.recent); assert.equal(searchKeys(null).favs, 'vl.settings.favs.-');
+  const fs = await import('node:fs'); const sync = fs.readFileSync(new URL('../src/lib/sync.ts', import.meta.url), 'utf8');
+  assert.match(sync, /searchKeys\(s\.activeId\)[^\n]*multiRemove\(\[k\.favs, k\.recent\]\)/);
+  const finder = fs.readFileSync(new URL('../src/screens/SettingsFinder.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(finder, /'vl\.settings\.(favs|recent)'/);
 });

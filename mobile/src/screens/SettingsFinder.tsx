@@ -5,11 +5,12 @@ import { View, Text } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { T, C } from '../theme/tokens';
 import { Card, Row, Field } from '../components/UI';
-import { build, search, searchShown, openEntry, type Side, type SettingEntry } from '../lib/settingsSearch';
+import { build, search, searchShown, openEntry, searchKeys, type Side, type SettingEntry } from '../lib/settingsSearch';
 import { useSectionsOpen } from '../lib/sectionsOpenStore';
 import { tabAlias } from '../lib/tabs';
 import { useConfig } from '../lib/config';
 import { useStore } from '../store/useStore';
+import { useSession } from '../lib/api';
 /** Other words people use for the same thing (English, plus common Hindi/Tamil terms in Latin letters). */
 const SYN: Record<string, string> = {
   account: 'security safety login sign in passcode', privacy: 'data gdpr dpdp erase remove', notif: 'notification bell ringtone silence dnd',
@@ -68,13 +69,15 @@ export const SETTINGS_INDEX: Entry[] = ([
   { id: 'sx-lang', t: 'Hush language & help', d: 'Sanctum · More', route: 'HushSettings', reveal: ['HushSettings', 'more'], words: 'language region help about' },
   { id: 'hblocked', t: 'Blocked people', d: 'People you blocked', route: 'HushBlocked' },
 ] as (Omit<Entry, 'side'> & { side?: Side })[]).map(e => ({ ...e, side: e.side ?? ((e.route.startsWith('Hush') ? 'hush' : 'glow') as Side), syn: SYN[e.id] }));
-const KEY = 'vl.settings.favs'; const RECENT = 'vl.settings.recent';
 const INDEX = build(SETTINGS_INDEX);      // once, in memory
 
 export function SettingsFinder({ navigation, side = 'glow' }: { navigation: any; side?: Side }) {
   const features = useConfig(x => x.cfg.features); const mine = useStore(x => x.settings) as any;
   const [q, setQ] = useState(''); const [favs, setFavs] = useState<string[]>([]); const [recent, setRecent] = useState<string[]>([]);
-  useEffect(() => { for (const [k, set] of [[KEY, setFavs], [RECENT, setRecent]] as const) AsyncStorage.getItem(k).then(v => { try { set(JSON.parse(v || '[]')); } catch { /* ignore */ } }).catch(() => {}); }, []);
+  const account = useSession(x => x.activeId); const { favs: KEY, recent: RECENT } = searchKeys(account);
+  useEffect(() => { setFavs([]); setRecent([]); let live = true;      // a switch never shows the last account's list, even for a moment
+    for (const [k, set] of [[KEY, setFavs], [RECENT, setRecent]] as const) AsyncStorage.getItem(k).then(v => { try { const x = JSON.parse(v || '[]'); if (live && Array.isArray(x)) set(x.filter((i: unknown) => typeof i === 'string')); } catch { /* ignore */ } }).catch(() => {});
+    return () => { live = false; }; }, [KEY, RECENT]);
   const toggle = (id: string) => { const next = favs.includes(id) ? favs.filter(x => x !== id) : [...favs, id].slice(-8); setFavs(next); AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {}); };
   const open = (e: Entry) => { const next = [e.id, ...recent.filter(x => x !== e.id)].slice(0, 10); setRecent(next); AsyncStorage.setItem(RECENT, JSON.stringify(next)).catch(() => {}); openEntry(e, navigation, useSectionsOpen.getState().reveal, tabAlias); };
   const hits = useMemo(() => search(INDEX, q, { side, features, favs, recent }), [q, side, features, favs, recent]);

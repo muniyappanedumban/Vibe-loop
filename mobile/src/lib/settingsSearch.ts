@@ -86,3 +86,6 @@ export function openEntry(e: SettingEntry, nav: { navigate: (r: string, p?: any)
   const p = e.tab ? { ...e.params, screen: alias(e.tab) } : e.params;
   nav.navigate(e.route, p);
 }
+
+/** Favourites and recent hits are per account (owner §5/§16): one device key pair per account id, dropped at sign-out (sync.signOut). */
+export const searchKeys = (account: string | null | undefined) => { const a = account || '-'; return { favs: `vl.settings.favs.${a}`, recent: `vl.settings.recent.${a}` }; };
