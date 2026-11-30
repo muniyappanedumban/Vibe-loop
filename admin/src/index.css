@@ -548,3 +548,7 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible, [tabindex]
 
 /* Our Apps forms: a label above its own field, and no field wider than its column */
 .oaf > label { display: flex; flex-direction: column; gap: 4px; min-width: 0; } .oaf > label > input, .oaf > label > select, .oaf > label input { width: 100%; min-width: 0; } .oaf > label .row { flex-wrap: wrap; } .oaf > label .row > input { flex: 1 1 140px; width: auto; }
+
+/* #98: page intro for pages that are often empty — purpose + next step (same tokens as the rest of the panel) */
+.page-intro { border-left: 3px solid var(--violet); padding: 14px 18px; margin-bottom: 16px; }
+.page-intro p { margin: 0; } .page-intro p + p { margin-top: 6px; }
