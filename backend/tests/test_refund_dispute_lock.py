@@ -145,7 +145,7 @@ class Answer:
     def json(self):
         if self.j is None: raise ValueError("no json")
         return self.j
-@pytest.mark.parametrize("x", [Answer(404, {}), Answer(500, {}), Answer(200, {}), Answer(200, {"payments": []}), Answer(200, {"payments": [{"status": "failed", "payment_id": "p"}]}), Answer(200, {"payments": [{"status": "captured"}]}), Answer(200), httpx.ReadTimeout("t"), httpx.ConnectError("c")], ids=str)
+@pytest.mark.parametrize("x", [Answer(404, {}), Answer(500, {}), Answer(200, {}), Answer(200, {"payments": []}), Answer(200, {"payments": [{"status": "failed", "payment_id": "p"}]}), Answer(200, {"payments": [{"status": "captured"}]}), Answer(200), httpx.ReadTimeout("t"), httpx.ConnectError("c")], ids=["404", "500", "no payments", "empty payments", "failed payment", "captured without id", "no json", "read timeout", "connect error"])
 def test_before_the_money_step_everything_is_a_clear_no(monkeypatch, x):
     """Razorpay: while the payment behind the link is looked up nothing was sent, so the refund may be sent again."""
     sent = []
@@ -163,7 +163,7 @@ def test_only_two_words_of_razorpay_end_a_refund(monkeypatch, word, means):
     monkeypatch.setattr(httpx, "get", lambda *a, **k: Answer(200, {"status": word})); assert razorpay.refund_status(c, "rf") == means; resilience.reset()
 
 CF = {"clientId": "a", "clientSecret": "s", "appId": "a", "secretKey": "s", "mode": "test"}
-@pytest.mark.parametrize("x", [Answer(404, {}), Answer(500, {}), Answer(200, []), Answer(200, {}), Answer(200, [{"order_status": "ACTIVE", "order_id": "o"}]), Answer(200, [{"order_status": "PAID"}]), Answer(200), httpx.ReadTimeout("t")], ids=str)
+@pytest.mark.parametrize("x", [Answer(404, {}), Answer(500, {}), Answer(200, []), Answer(200, {}), Answer(200, [{"order_status": "ACTIVE", "order_id": "o"}]), Answer(200, [{"order_status": "PAID"}]), Answer(200), httpx.ReadTimeout("t")], ids=["404", "500", "empty list", "no orders", "not paid", "paid without id", "no json", "read timeout"])
 def test_cashfree_before_the_money_step_everything_is_a_clear_no(monkeypatch, x):
     from app.providers import cashfree
     sent = []
