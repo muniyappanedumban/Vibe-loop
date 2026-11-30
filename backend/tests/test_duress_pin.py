@@ -84,8 +84,13 @@ def test_realtime_frames_of_hidden_chats_stop(client, admin):
     with client.websocket_connect(f"/ws?token={r['token']}") as ws:
         recv_until(ws, "hello")
         client.post("/conv/cv_u1/messages", headers=u1, json={"text": "secret"})
-        ws.send_json({"type": "ping"}); f = ws.receive_json()
-        assert f["type"] == "pong"                                                       # the message frame never came first
+        ws.send_json({"type": "ping"}); seen = []
+        while True:                                                                      # frames up to the pong: none about the hidden chat
+            f = ws.receive_json()
+            if f["type"] == "pong": break
+            seen.append(f)
+        from app.duress import conv_of
+        assert all(conv_of(f) != "cv_u1" for f in seen), seen
 
 
 def test_hidden_chat_push_and_notices_skip_the_decoy_phone(client, admin):
