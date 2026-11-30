@@ -13,6 +13,7 @@ from . import models as M
 from .security import audit
 
 GIVEN_BACK = "recovered"   # key = user id: staff gave the account this address and no code sent to it has come back yet
+LATE = "late_proof"   # key = user id: an account that came to an address by codes (own_email, a change of address) when somebody had proved it already; it stays behind them
 NS = "signup_from"   # key = user id: the x-device-id the sign-up came with ("" = none was sent)
 
 def device(req: Request | None) -> str: return (req.headers.get("x-device-id") or "").strip()[:64] if req is not None else ""
@@ -58,6 +59,18 @@ def given_back(db: Session, u: M.User) -> bool:
     """Staff typed this address for the account, perhaps wrongly. Until its own code has come back it stands behind every other account of the address and takes no place of theirs."""
     return not u.email_verified and db.get(M.KV, (GIVEN_BACK, u.id)) is not None
 
+def says_proved(db: Session, u: M.User) -> bool:
+    """For words on a screen and for the step-up by mail; no sign-in asks this. `verified` stands for accounts from before email_verified, but not
+    for an address staff typed (its mark wins), nor for an account finished by its phone alone, which the address's codes don't reach."""
+    return bool(u.email_verified or (u.verified and not given_back(db, u) and not by_phone_only(u)))
+
+def joins(db: Session, u: M.User) -> None:
+    """It comes to an address now, by codes: behind whoever proved that address before, however old the account is (in_front goes by age). Caller commits."""
+    if any(a.id != u.id and a.email_verified for a in theirs(db, u.email)): db.merge(M.KV(ns=LATE, key=u.id, value={"at": M.now_ms()}))
+    elif k := db.get(M.KV, (LATE, u.id)): db.delete(k)
+
+def late(db: Session, u: M.User) -> bool: return db.get(M.KV, (LATE, u.id)) is not None
+
 def in_front(u: M.User):
     """Among finished accounts of one address: one that proved it before one that didn't; then the older."""
     return (not u.email_verified, u.created_at or 0, u.id)
@@ -65,7 +78,7 @@ def in_front(u: M.User):
 def account_for(db: Session, email: str) -> M.User | None:
     """Who a sign-in code for this address is for: the finished account that proved it (the oldest), else the oldest finished; only when there is none, the newest unfinished sign-up."""
     all_ = [a for a in accounts(db, email) if not by_phone_only(a)]; done = [a for a in all_ if a.verified]
-    return min(done, key=lambda a: (given_back(db, a), *in_front(a))) if done else all_[-1] if all_ else None
+    return min(done, key=lambda a: (given_back(db, a), late(db, a), *in_front(a))) if done else all_[-1] if all_ else None
 
 def finished(db: Session, email: str) -> int:
     return len(theirs(db, email))
@@ -126,7 +139,7 @@ def strip(db: Session, u: M.User, *, words: str = "out", tell: bool = False) -> 
     st = {k: v for k, v in (u.settings or {}).items() if k not in ("totpPending", "totpLastStep")}
     if st != (u.settings or {}): u.settings = st
     for r in db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.used_at.is_(None)).order_by(M.OtpRequest.id).with_for_update()): r.used_at = M.now_ms()
-    for ns in ("email_change", "totpUsed"):
+    for ns in ("email_change", "email_own", "totpUsed", LATE):
         if k := db.get(M.KV, (ns, u.id)): db.delete(k)
     db.query(M.RecoveryCode).filter(M.RecoveryCode.user_id == u.id).delete(); end(db, u.id, tell=tell, words=words)
 

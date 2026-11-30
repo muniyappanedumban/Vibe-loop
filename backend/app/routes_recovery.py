@@ -112,6 +112,8 @@ def change_confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user)
         from .routes_security import ONCE
         raise HTTPException(400, "Wrong code" + (f" or authenticator code. {ONCE}" if u.totp_secret else ""))
     old = u.email; u.email = st["newEmail"]; u.verified = True; u.email_verified = True
+    from .signup_proof import joins
+    joins(db, u)   # behind whoever proved the new address before; a mark about the address it leaves goes
     row.value = {"starts": st.get("starts", [])}
     from .session_end import phones_of, move_phones
     mine = phones_of(db, u.id, sid)   # this phone gets a new sign-in below and keeps its push messages

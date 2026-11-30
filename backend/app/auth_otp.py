@@ -67,15 +67,15 @@ def free_phone_from_pending(db: Session, phone: str, except_uid: str | None = No
     if u.phone_verified or u.verified: return False
     u.phone = None; db.flush(); return True
 
-def deliver(db: Session, channel: str, target: str, name: str, code: str):
-    """Send through MSG91 when enabled; with it off (staging), the DEMO_OTP code in the response is the only path."""
+def deliver(db: Session, channel: str, target: str, name: str, code: str, kind: str = ""):
+    """kind: what the code is for, where the sender can say it (SMTP; a provider's fixed template can't). Send through MSG91 when enabled; with it off (staging), the DEMO_OTP code in the response is the only path."""
     import logging
     from .routes_integrations import get_config
     from .providers import msg91
     from .providers import smtp
     from . import connect
     attempt = {}   # Vibe Connect: primary → fallback per capability, gated by each plug's policy (enabled, quotas, caps, emergency off)
-    if channel == "email" and (scfg := smtp.config(db)): attempt["smtp"] = lambda: smtp.send_email_otp(scfg, to=target, name=name, code=code)
+    if channel == "email" and (scfg := smtp.config(db)): attempt["smtp"] = lambda: smtp.send_email_otp(scfg, to=target, name=name, code=code, **({"kind": kind} if kind else {}))
     cfg = get_config(db, "msg91")
     if cfg and cfg.get("enabled"):
         attempt["msg91"] = (lambda: msg91.send_sms_otp(cfg, phone=target, code=code)) if channel == "sms" else (lambda: msg91.send_email_otp(cfg, to=target, name=name, code=code))
@@ -216,6 +216,7 @@ def phone_confirm(b: PhoneConfirmIn, req: Request, u: M.User = Depends(current_u
     return {"phone": mask_phone(u.phone), "phoneVerified": True}
 
 @router.get("/me/contact")
-def my_contact(u: M.User = Depends(current_user)):
+def my_contact(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .signup_proof import says_proved
     from .v2common import mask_email
-    return {"email": mask_email(u.email), "emailVerified": bool(u.email_verified or u.verified), "phone": mask_phone(u.phone) if u.phone else None, "phoneVerified": bool(u.phone_verified)}
+    return {"email": mask_email(u.email), "emailVerified": says_proved(db, u), "phone": mask_phone(u.phone) if u.phone else None, "phoneVerified": bool(u.phone_verified)}

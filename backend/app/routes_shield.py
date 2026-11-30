@@ -56,7 +56,10 @@ def checks(db: Session, u: M.User) -> list[dict]:
         live = db.scalar(select(func.count()).select_from(OrbitShare).where(OrbitShare.owner_id == u.id, OrbitShare.ended_at == None, OrbitShare.expires_at > now)) or 0  # noqa: E711
     except Exception: live = 0
     add("location", "warn" if live else "ok", "Live location", f"You're sharing live location with {live} person(s). Stop any you no longer need." if live else "You're not sharing live location.", "OrbitShares")
-    add("recovery_email", "ok" if u.verified else "warn", "Recovery email", "Verified — you can recover your account." if u.verified else "Verify your email so you can recover your account.", "Account", "email")
+    from .signup_proof import by_phone_only, says_proved
+    proved = says_proved(db, u)
+    add("recovery_email", "ok" if proved else "warn", "Recovery email", "Verified — you can recover your account." if proved else "You signed up with your phone and this email was never confirmed, so it can't be used to recover your account. Sign in by SMS; for help, ask for account recovery." if by_phone_only(u)
+        else "Verify your email so you can recover your account.", "Account", "email")
     blocked = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.user_id == u.id, M.Edge.kind == "block")) or 0
     add("blocked", "ok", "Blocked accounts", f"You've blocked {blocked} account(s). Review the list any time.", "Blocked")
     return out
