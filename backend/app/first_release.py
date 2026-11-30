@@ -19,7 +19,7 @@ def no_payments() -> bool: return _set("NO_PAYMENTS")
 def no_health() -> bool: return _set("NO_HEALTH")
 def no_lifereel() -> bool: return _set("NO_LIFEREEL")
 
-MONEY = ("money", "subscriptions", "store", "tips", "ads", "platformFees", "earn")      # routes_money.FLAGS
+MONEY = ("money", "subscriptions", "store", "tips", "ads", "platformFees")      # routes_money.FLAGS
 HEALTH = ("emergencyCard", "workoutPair", "moodWeather", "checkInCircle", "habitBuddies")
 
 def payments_closed() -> None:
@@ -31,7 +31,7 @@ def open_link(url: str | None) -> str | None:
 
 def overlay(cfg: dict) -> dict:
     """The last word on the resolved config, after layers, schedules and rollouts. A copy: cfg may come from the cache."""
-    if no_payments(): cfg = {**cfg, "features": {**cfg["features"], **{k: False for k in MONEY}}}
+    if no_payments(): cfg = {**cfg, "features": {**cfg["features"], **{k: False for k in MONEY}, "earn": False}}      # earn: the Earn section, which only sells
     if no_lifereel(): cfg = {**cfg, "features": {**cfg["features"], "lifeReel": False}}
     if no_health():
         a = cfg.get("addons") or {}; cfg = {**cfg, "addons": {**a, "hush": {**(a.get("hush") or {}), **{k: False for k in HEALTH}}}}

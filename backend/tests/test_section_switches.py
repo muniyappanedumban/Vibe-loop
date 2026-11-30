@@ -34,6 +34,7 @@ def test_every_name_the_app_reads_is_there():
 @pytest.mark.parametrize("name,path", [("groupInvites", "/me/group-invites"), ("collabRequests", "/me/collab-requests"), ("recall", "/me/recently-viewed")])
 def test_what_a_person_must_see_to_decline_or_clear_stays_readable(client, riya, admin, name, path):
     off(client, admin, name); assert client.get(path, headers=riya).status_code == 200      # vibeloop5's U1
-def test_earn_is_a_money_section():
+def test_earn_is_off_with_payments_off(monkeypatch):
     from app import first_release as FR
-    assert "earn" in FR.MONEY
+    monkeypatch.setenv("NO_PAYMENTS", "1"); assert FR.overlay({"features": {"earn": True}})["features"]["earn"] is False
+    monkeypatch.setenv("NO_PAYMENTS", "0"); assert FR.overlay({"features": {"earn": True}})["features"]["earn"] is True
