@@ -236,7 +236,38 @@ def test_request_decide_hold_and_release_at_once(client, admin, riya, cash, turn
     at = client.post("/admin/approvals", headers=admin, json={"action": "payout", "payload": f"decide:{pid}:approved"}).json()["token"]
     row(); r = together(lambda: ask(client, riya, 300, tok).status_code, lambda: client.post(f"/admin/payouts/{pid}/decide", headers=admin, json={"decision": "approved", "approvalToken": at}).status_code,
                         lambda: hold(True), lambda: client.get("/admin/books/liability", headers=admin).status_code)
-    assert r[0] in (200, 403) and r[1] == 200 and r[3] == 200 and is_held()
+    assert r[0] in (200, 403) and r[1] in (200, 409) and r[3] == 200 and is_held()
+    after_decide_beside_a_hold(client, admin, pid, at, r[1])
+def decide(client, admin, pid, at): return client.post(f"/admin/payouts/{pid}/decide", headers=admin, json={"decision": "approved", "approvalToken": at})
+def of_payout(pid):
+    """What an approval would have written: the payout, its ledger row, the audit, the person's notice, whether a transfer exists."""
+    from app.payouts import PayoutTransfer
+    with SessionLocal() as db:
+        p = db.get(M.Payout, pid)
+        return {"status": p.status, "by": p.reviewed_by, "row": [(e.status, e.net) for e in db.query(L.LedgerEntry).filter_by(creator_id=C, kind="payout").order_by(L.LedgerEntry.id) if e.net == -10000],
+                "audits": db.query(M.Audit).filter(M.Audit.action == "payout.approved", M.Audit.detail == pid).count(), "told": db.query(M.Notice).filter(M.Notice.user_id == C, M.Notice.title == "Payout approved").count(),
+                "transfer": db.get(PayoutTransfer, pid) is not None}
+WAITING = {"status": "pending_review", "by": None, "row": [("requested", -10000)], "audits": 0, "told": 0, "transfer": False}
+def after_decide_beside_a_hold(client, admin, pid, at, code):
+    """Owner decision 42: while a hold is on, a payout is neither approved nor sent. 409: nothing was written and the approval isn't used up. 200: approved before the hold, and it isn't sent while the hold is on."""
+    was = of_payout(pid)
+    if code == 409:
+        assert was == WAITING
+        again = decide(client, admin, pid, at); assert again.status_code == 409 and "It waits" in again.json()["detail"] and of_payout(pid) == WAITING
+        hold(False); assert decide(client, admin, pid, at).status_code == 200      # the same approval still stands
+    else:
+        assert was == {**WAITING, "status": "approved", "by": was["by"], "audits": 1, "told": 1} and was["by"]
+        s = client.post(f"/admin/payouts/{pid}/send", headers=admin, json={"provider": "sandbox"}); assert s.status_code == 409 and "It waits" in s.json()["detail"] and of_payout(pid) == was
+def asked_and_approval(client, admin, riya):
+    pid = ask(client, riya, 100, token(client, riya, 100)).json()["id"]
+    return pid, client.post("/admin/approvals", headers=admin, json={"action": "payout", "payload": f"decide:{pid}:approved"}).json()["token"]
+def test_the_hold_first_then_the_approval_waits(client, admin, riya, cash):
+    pid, at = asked_and_approval(client, admin, riya); hold(True); r = decide(client, admin, pid, at)
+    assert r.status_code == 409 and "It waits" in r.json()["detail"]; after_decide_beside_a_hold(client, admin, pid, at, 409)
+def test_the_approval_first_then_it_is_not_sent(client, admin, riya, cash):
+    pid, at = asked_and_approval(client, admin, riya); assert decide(client, admin, pid, at).status_code == 200
+    hold(True); after_decide_beside_a_hold(client, admin, pid, at, 200)
+    assert decide(client, admin, pid, at).status_code == 409      # decided is decided
 @pytest.mark.parametrize("turn", range(4))
 def test_lost_dispute_new_dispute_refund_and_payout_at_once(client, admin, riya, cash, turn):
     from app import routes_recon as RC; from app.models_recon import Refund

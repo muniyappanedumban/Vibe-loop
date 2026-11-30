@@ -501,14 +501,14 @@ def test_another_amount_note_thing_or_person_is_no_report(quiet, diff):
 def test_a_renewal_after_a_paid_one_is_normal_and_a_restarted_one_is_reported(quiet, first_paid, n):
     k = {"note": "renewal:sub_x"}; assert len(alerts(pair("subscription", 30 * DAY, first_paid, a=k, b=k)[1])) == n
 
-LINK = {"id": "plink_1", "short_url": "u", "amount": 2900, "amount_paid": 0, "currency": "INR", "status": "created", "reference_id": "ord_1"}
-@pytest.mark.parametrize("items", [[{**LINK, "reference_id": "ord_2"}], [LINK, {**LINK, "reference_id": "ord_2"}], [{**LINK, "reference_id": None}], [{k: v for k, v in LINK.items() if k != "reference_id"}], [{**LINK, "reference_id": ""}], [LINK, "x"], [LINK, None]])
+ANSWER = {"id": "plink_1", "short_url": "u", "amount": 2900, "amount_paid": 0, "currency": "INR", "status": "created", "reference_id": "ord_1"}
+@pytest.mark.parametrize("items", [[{**ANSWER, "reference_id": "ord_2"}], [ANSWER, {**ANSWER, "reference_id": "ord_2"}], [{**ANSWER, "reference_id": None}], [{k: v for k, v in ANSWER.items() if k != "reference_id"}], [{**ANSWER, "reference_id": ""}], [ANSWER, "x"], [ANSWER, None]])
 def test_a_list_with_other_peoples_links_proves_nothing(monkeypatch, items):
     """Complete, readable links, but not ours: the filter wasn't applied, so "ours isn't here" and "ours is here" are both worth nothing. (Only the reference is wrong, so nothing else can be the refusal.)"""
     class A:
         status_code, text = 200, ""
         def __init__(self, i): self.i = i
         def json(self): return {"payment_links": self.i}
-    monkeypatch.setattr(httpx, "get", lambda *a, **k: A([LINK])); assert razorpay.find_links(CFG, "ord_1") == [{"ref": "plink_1", "url": "u", "amount": 2900, "paid": 0, "currency": "INR", "state": "open"}]
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: A([ANSWER])); assert razorpay.find_links(CFG, "ord_1") == [{"ref": "plink_1", "url": "u", "amount": 2900, "paid": 0, "currency": "INR", "state": "open"}]
     monkeypatch.setattr(httpx, "get", lambda *a, **k: A(items))
     with pytest.raises(ProviderError, match="not filtered"): razorpay.find_links(CFG, "ord_1")
