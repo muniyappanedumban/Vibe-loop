@@ -111,5 +111,34 @@ def test_a_refund_is_settled_once_when_two_settle_it_at_the_same_moment(client, 
         RR.on_refund_event(hold, "razorpay", {"refundId": rid, "status": "processed", "ref": "rf_hook"}); hold.commit()
     t.join(20); assert out == [409], out
     with SessionLocal() as db:
-        assert db.get(R.Refund, rid).provider_ref == "rf_hook" and db.query(LedgerEntry).filter(LedgerEntry.idem.like(f"refund:{rid}:%")).count() >= 1
+        assert db.get(R.Refund, rid).provider_ref == "rf_hook" and db.get(R.Refund, rid).status == "processed"   # (this bare order has no sale entries, so the reversal may be empty)
         assert len({e.idem for e in db.query(LedgerEntry).filter(LedgerEntry.idem.like(f"refund:{rid}:%"))}) == db.query(LedgerEntry).filter(LedgerEntry.idem.like(f"refund:{rid}:%")).count()
+
+
+def test_sync_holds_no_refund_lock_while_it_asks_the_provider(client, admin, monkeypatch):
+    """vibeloop2's MEDIUM on 3c7eaebe: while the sync waits on the provider's network call, no refund row may be locked,
+    or a webhook / manual settle for an earlier refund would wait behind seconds of network I/O."""
+    import pytest
+    from sqlalchemy import text
+    from app.db import engine
+    if engine.dialect.name != "postgresql": pytest.skip("row locks: Postgres only")
+    from app import routes_recon as RR, routes_integrations as RI
+    from app.providers import razorpay
+    rids = []
+    for _ in range(2):
+        oid = _order(amount=10000); rid = client.post("/admin/money/refunds", json={"orderId": oid, "reason": "late"}, headers=admin).json()["id"]
+        with SessionLocal() as db: db.get(R.Refund, rid).status = "processing"; db.commit()
+        rids.append(rid)
+    blocked = []
+    def status(cfg, ref):
+        with SessionLocal() as other:   # what a webhook would do right now: take each refund's lock without waiting
+            for rid in rids:
+                try: other.execute(text("SELECT id FROM refunds WHERE id = :i FOR UPDATE NOWAIT"), {"i": rid}).all()
+                except Exception: blocked.append(rid); other.rollback()
+            other.rollback()
+        return "processed"
+    monkeypatch.setattr(RI, "get_config", lambda db, p: {"keyId": "k", "keySecret": "s"})
+    monkeypatch.setattr(razorpay, "refund_status", status)
+    with SessionLocal() as db:
+        done = RR.sync_processing(db); db.commit()
+    assert done["settled"] >= 2 and blocked == [], blocked
