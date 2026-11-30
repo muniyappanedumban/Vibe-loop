@@ -207,6 +207,16 @@ await check('Scroll-reveal: with motion on, every revealed element ends fully vi
   assert(!hidden.length, hidden.join(' | '));
 });
 
+await check('Numbered steps stay inside the text column on a phone (/delete-account)', async () => {
+  const m = await mobile.newPage(); await m.goto(base + '/delete-account');
+  const r = await m.evaluate(() => { const ol = document.querySelector('.prose ol'); const p = document.querySelector('.prose p'); if (!ol || !p) return null;
+    const li = ol.querySelector('li'); const box = li.getBoundingClientRect(); const cs = getComputedStyle(ol);
+    return { liLeft: box.left, textLeft: p.getBoundingClientRect().left, pad: parseFloat(cs.paddingLeft) }; });
+  assert(r, 'no numbered list on /delete-account');
+  assert(r.pad > 0 && r.liLeft >= r.textLeft, `list item starts at ${r.liLeft}px, text at ${r.textLeft}px (padding ${r.pad}px): the numbers hang outside the column`);
+  await m.close(); return `li ${r.liLeft}px ≥ text ${r.textLeft}px`;
+});
+
 await check('No console errors in tested flows', async () => {
   const real = consoleErrors.filter(e => !e.includes('/definitely-missing'));
   assert(!real.length, real.slice(0, 5).join(' | '));
