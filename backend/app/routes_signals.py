@@ -100,7 +100,7 @@ def summary(days: int = Query(7, ge=1, le=90), _: M.User = Depends(perm("analyti
             "byDay": by_day,
             "top": [{"postId": pid, "views": n, "avgWatchMs": int(avg or 0), "completionRate": round(c / n, 4) if n else 0.0,
                      "authorId": meta[pid].author_id if pid in meta else None,
-                     "text": ((meta[pid].text or "")[:80] if pid in meta else "")} for pid, n, avg, c in top]}
+                     "text": ((meta[pid].text or "")[:80] if pid in meta and meta[pid].audience == "public" else "")} for pid, n, avg, c in top]}
 
 
 # EM-14-009 Recall: "recently viewed" — your own view history (post_views is already kept per viewer and day, and

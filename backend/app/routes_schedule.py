@@ -133,7 +133,8 @@ def admin_scheduled(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({p.author_id for p in rows}))).all()} if rows else {}
     return {"enabled": bool(setting(db, "defaults.glow.schedulePosts")), "maxDays": setting(db, "limits.scheduleMaxDays"),
             "maxPhotos": setting(db, "limits.maxPhotosPerPost"),
-            "items": [{"id": p.id, "author": users[p.author_id].handle if p.author_id in users else p.author_id, "text": (p.text or "")[:120],
+            "items": [{"id": p.id, "author": users[p.author_id].handle if p.author_id in users else p.author_id, "text": (p.text or "")[:120] if p.audience == "public" else "",      # staff see the words of public ones only: "Only me" and Circle stay theirs (a report or case shows them)
+                       "audience": p.audience,
                        "publishAt": p.publish_at, "photos": len(p.media or []) or (1 if p.media_url else 0)} for p in rows]}
 
 

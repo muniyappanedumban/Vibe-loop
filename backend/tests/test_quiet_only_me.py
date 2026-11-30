@@ -77,3 +77,11 @@ def test_only_a_public_live_post_is_sponsored_and_shown():
     assert sponsorable(N(**ok), "o")
     for bad in ({"audience": "quiet"}, {"audience": "circle"}, {"hidden": True}, {"publish_at": 1}, {"author_id": "x"}): assert not sponsorable(N(**{**ok, **bad}), "o"), bad
     assert not sponsorable(None, "o") and not sponsorable(N(**ok), None)
+
+def test_staff_lists_show_no_words_of_it(client, riya, admin):
+    """The schedule list and the views summary: counts and ids, words only of public posts. A report or a case is the way to its words."""
+    import time
+    pid = client.post("/posts", headers=riya, json={"kind": "thought", "text": "my secret plan", "audience": "quiet", "publishAt": int(time.time() * 1000) + 3_600_000}).json()["id"]
+    pub = client.post("/posts", headers=riya, json={"kind": "thought", "text": "a public plan", "audience": "public", "publishAt": int(time.time() * 1000) + 3_600_000}).json()["id"]
+    items = {x["id"]: x for x in client.get("/admin/scheduled-posts", headers=admin).json()["items"]}
+    assert items[pid]["text"] == "" and items[pub]["text"] == "a public plan" and "secret" not in str(items)
