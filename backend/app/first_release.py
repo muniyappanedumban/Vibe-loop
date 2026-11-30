@@ -25,6 +25,10 @@ HEALTH = ("emergencyCard", "workoutPair", "moodWeather", "checkInCircle", "habit
 def payments_closed() -> None:
     if no_payments(): raise HTTPException(403, "Payments aren't available in this version. Nothing was charged.")
 
+def open_link(url: str | None) -> str | None:
+    """A payment page that was made before: not given out while payments are closed. (One that is open at the provider can't be closed from here.)"""
+    return None if no_payments() else url
+
 def overlay(cfg: dict) -> dict:
     """The last word on the resolved config, after layers, schedules and rollouts. A copy: cfg may come from the cache."""
     if no_payments(): cfg = {**cfg, "features": {**cfg["features"], **{k: False for k in MONEY}}}

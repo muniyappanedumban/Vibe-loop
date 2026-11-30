@@ -26,11 +26,12 @@ PENDING_TTL_MS = 24 * 3_600_000  # hosted links are not re-offered after a day; 
 
 
 def order_json(o: M.Order, full: bool = False) -> dict:
+    from .first_release import open_link
     state = STATE.get(o.status, o.status)
     if state == "pending" and M.now_ms() - o.at > PENDING_TTL_MS: state = "expired"
     d = {"id": o.id, "kind": o.kind, "label": LABEL.get(o.kind, o.kind.replace("_", " ").title()), "amount": o.amount, "currency": o.currency,
          "status": state, "testMode": bool(o.test_mode), "at": o.at, "paidAt": o.paid_at,
-         "canRetry": state == "pending" and bool(o.pay_url), "restartRoute": RESTART.get(o.kind)}
+         "canRetry": state == "pending" and bool(open_link(o.pay_url)), "restartRoute": RESTART.get(o.kind)}
     if full:
         d.update({"provider": o.provider, "providerRef": o.provider_ref, "note": o.note or "",
                   # What the payer paid; the creator/platform split is internal and not a tax invoice (GST invoices: ads → /business/invoices).
@@ -65,6 +66,7 @@ def my_order(oid: str, u: M.User = Depends(current_user), db: Session = Depends(
 @router.post("/me/orders/{oid}/retry")
 def retry(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Re-open the same order's checkout. Never creates a second order or charge."""
+    from .first_release import payments_closed; payments_closed()
     o = own(db, u, oid); d = order_json(o)
     if d["status"] == "paid": raise HTTPException(409, "Already paid — nothing to retry")
     if not d["canRetry"]: raise HTTPException(409, "This payment can't be reopened. Start again from where you were buying.")

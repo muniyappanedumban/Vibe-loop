@@ -269,6 +269,8 @@ class AwardIn(BaseModel):
 @router.post("/admin/boosts/award")
 def award(b: AwardIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     """Free boost from staff (e.g. featured creator, community award). Same caps and labels as paid."""
+    from .first_release import no_ads
+    if no_ads(): raise HTTPException(403, "Boosts are off in this version")
     s = settings(db)
     if b.impressions > s["maxAwardImpressions"]: raise HTTPException(400, f"Awards are capped at {s['maxAwardImpressions']} impressions")
     t = _target(db, b.targetKind, b.targetId)

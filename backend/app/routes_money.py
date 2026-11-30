@@ -62,8 +62,9 @@ def plan_json(db, p: M.Plan, country: str) -> dict:
             "autoRenew": False, "features": plan_features(db, p.id)}
 
 def order_json(o: M.Order) -> dict:
+    from .first_release import open_link
     return {"id": o.id, "kind": o.kind, "refId": o.ref_id, "creatorId": o.creator_id, "amount": o.amount, "currency": o.currency, "provider": o.provider,
-            "status": o.status, "fee": o.fee, "payUrl": o.pay_url, "testMode": o.test_mode, "at": o.at, "paidAt": o.paid_at, "note": o.note,
+            "status": o.status, "fee": o.fee, "payUrl": open_link(o.pay_url), "testMode": o.test_mode, "at": o.at, "paidAt": o.paid_at, "note": o.note,
             "sandbox": (o.provider_ref or "").startswith("sbx_")}
 
 def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: str | None, amount: int, currency: str, provider: str, description: str, note: str = "") -> dict:

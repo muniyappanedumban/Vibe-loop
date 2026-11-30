@@ -130,3 +130,24 @@ def test_a_child_safety_report_is_urgent_and_first(client, riya):
     assert client.post("/speakup", json={"category": "child_safety", "targetType": "none", "details": "somebody is asking children for pictures", "urgent": False}, headers=riya).status_code == 200
     with SessionLocal() as db:
         t = db.query(M.Ticket).filter_by(category="child_safety").one(); assert t.priority == "urgent" and SU.PRIORITY_RANK[t.priority] == 0 and SU.resolve_window(t) == 24 * SU.HOUR
+
+def test_the_page_of_an_earlier_order_isnt_given_out_again(client, riya, monkeypatch):
+    with SessionLocal() as db: db.add(M.Order(id="ord_old", user_id="usr_riya", kind="tip", ref_id="u1", creator_id="u1", amount=5000, currency="INR", provider="razorpay", status="created", pay_url="https://pay.test/x")); db.commit()
+    from app import routes_money as RM
+    def seen():
+        with SessionLocal() as db: return RM.order_json(db.get(M.Order, "ord_old"))["payUrl"]
+    monkeypatch.delenv("NO_PAYMENTS", raising=False)
+    assert client.post("/me/orders/ord_old/retry", headers=riya).json()["payUrl"] == "https://pay.test/x" and seen() and client.get("/me/orders/ord_old", headers=riya).json()["canRetry"] is True
+    monkeypatch.setenv("NO_PAYMENTS", "1")
+    r = client.post("/me/orders/ord_old/retry", headers=riya); assert r.status_code == 403 and "pay.test" not in r.text and seen() is None
+    r = client.get("/me/orders/ord_old", headers=riya); assert r.status_code == 200 and r.json()["canRetry"] is False and "pay.test" not in r.text      # it can still be looked at
+    for p in ("/me/orders", "/money/me", "/me/billing"):
+        assert "pay.test" not in client.get(p, headers=riya).text
+def test_an_earlier_renewal_page_comes_after_the_question():
+    import inspect
+    from app import routes_subs as RS
+    s = inspect.getsource(RS); assert s.index("payments_closed()") < s.index('"reused": True')
+def test_staff_give_no_boost(client, admin, monkeypatch):
+    b = {"targetKind": "post", "targetId": "p1", "impressions": 10, "reason": "featured"}
+    monkeypatch.setenv("NO_ADS", "1"); r = client.post("/admin/boosts/award", json=b, headers=admin); assert r.status_code == 403 and "off in this version" in r.json()["detail"]
+    monkeypatch.delenv("NO_ADS"); assert "off in this version" not in client.post("/admin/boosts/award", json=b, headers=admin).text

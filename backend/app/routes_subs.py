@@ -231,6 +231,7 @@ def renew(b: RenewIn, u: M.User = Depends(current_user), db: Session = Depends(g
     if cur and cur.period == "once" and not lc.pending_plan_id: raise HTTPException(409, "One-time plans don't renew")
     if s.status == "active" and M.now_ms() < s.renews_at - cfg["renewalNoticeDays"] * DAY: raise HTTPException(409, f"Renewal opens {fmt(s.renews_at - cfg['renewalNoticeDays'] * DAY)}")
     if lc.cancel_at_period_end: raise HTTPException(409, "Resume the subscription first")
+    from .first_release import payments_closed; payments_closed()   # also before the page of an earlier renewal is given out again
     if lc.renewal_order_id and (o := db.get(M.Order, lc.renewal_order_id)) and o.status == "created" and o.pay_url:
         return {"orderId": o.id, "payUrl": o.pay_url, "status": o.status, "reused": True}
     p = db.get(M.Plan, lc.pending_plan_id or s.plan_id)
