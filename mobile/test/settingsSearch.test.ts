@@ -83,3 +83,9 @@ test('Quiet hours and Who can call me open their own group (phone check row 15)'
   assert.equal(search(idx, 'quiet hours', { side: 'hush' })[0].e.id, 'hn-quiet');
   assert.equal(search(idx, 'who can call', { side: 'hush' })[0].e.id, 'hc-who');
 });
+test('a hit whose group the admin hid is left out; a safety group can never be hidden', () => {
+  const idx = build([E('st', 'Your state', 'glow', { route: 'EditProfile', reveal: ['EditProfile', 'state'] }), E('who', 'Who can call me', 'hush', { route: 'HushCalls', reveal: ['HushCalls', 'who-can-call'] })]);
+  assert.deepEqual(search(idx, 'state', { side: 'glow', sections: { EditProfile: { state: { shown: false } } } }), []);
+  assert.equal(search(idx, 'state', { side: 'glow', sections: { EditProfile: { state: { open: false } } } }).length, 1);
+  assert.equal(search(idx, 'who can call', { side: 'hush', sections: { HushCalls: { 'who-can-call': { shown: false } } } }).length, 1);
+});
