@@ -96,7 +96,7 @@ restored database, cut off from providers and without live credentials (owner's 
    `check.py` must end with `ALL OK`. Any other end, also an error, is a **stop**: nothing has been started.
 5. Remove the worker and make sure that it is gone. One line at a time; a failed line is a stop:
    ```
-   sh rollback/rollback.sh rm -sf worker
+   COMPOSE_PROFILES=later sh rollback/rollback.sh rm -sf worker      # the profile only for this line, never for up
    docker ps -a --filter label=com.docker.compose.project=vibeloop-prod --filter label=com.docker.compose.service=worker -q      # must print nothing
    ```
 6. Start the API alone. Caddy stays stopped, so nobody reaches it yet:
@@ -135,4 +135,8 @@ What the old version doesn't do (read in the code, not run):
 was written after the snapshot is lost. The damaged database is kept.
 
 ## 7. Not tested
+The rehearsal of B uses the host's compose version and the real override's content, without live credentials. It must show: `!reset` works; a wrong or
+missing held file stops the API before gunicorn; the worker refuses; the label check prints nothing; a failed check leaves api and Caddy
+stopped; and how the old code runs on the newer database.
+
 The S3 check from the host, the real deploy, memory with the worker, rollback A, B and C, a restore, and the tests of this branch on Postgres.
