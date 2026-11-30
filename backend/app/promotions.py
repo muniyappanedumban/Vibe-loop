@@ -313,7 +313,7 @@ def reach(pid: str, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
 
 
 # ---------------- serving ----------------
-def _day(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc).strftime("%Y-%m-%d")
+def _day(ms: int) -> str: from .activity import today; return today(ms)      # an India day (was UTC: F-DAY)
 
 def _zone_ok(z: dict, countries: set, country: str, state: str, pin: str) -> bool:
     if state and state in (z.get("excludeStates") or []): return False

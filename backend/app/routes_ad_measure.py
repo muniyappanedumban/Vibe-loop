@@ -239,7 +239,7 @@ def measure_setup(u: M.User = Depends(current_user), db: Session = Depends(get_d
     return {"hasKey": bool(k.get("keySha")), "pixelId": k.get("pixelId"), "events": list(EVENTS),
             "attribution": {"clickDays": CLICK_WINDOW // DAY, "viewDays": VIEW_WINDOW // DAY}}
 
-def _day(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc).strftime("%Y-%m-%d")
+def _day(ms: int) -> str: from .activity import today; return today(ms)      # an India day (was UTC: F-DAY)
 
 PEOPLE_MIN = 50
 def people_by_month(db: Session, c: A.Campaign) -> list[dict]:
