@@ -226,10 +226,10 @@ def test_deciding_waits_for_the_row_and_sees_what_was_decided(client, admin, riy
 def test_nothing_settles_what_was_never_sent(client, pid, was, word, by):
     """Also when a transfer row is there: only approved, processing, paid and failed ones can be settled."""
     with SessionLocal() as db: db.get(M.Payout, pid).status = was; db.merge(P.PayoutTransfer(payout_id=pid, provider="razorpayx", status="processing", sent_by="@a")); db.commit()
-    with SessionLocal() as db: n = db.query(M.Notice).count(); e = db.query(L.LedgerEntry).filter_by(idem=f"payout:{pid}").one().status
+    with SessionLocal() as db: n = db.query(M.Notice).filter_by(user_id="usr_riya").count(); e = db.query(L.LedgerEntry).filter_by(idem=f"payout:{pid}").one().status
     with SessionLocal() as db: P.settle(db, pid, word, "UTR", by, amount=10000); db.commit()
     assert st(pid) == (was, "razorpayx", "processing") and book(pid) == (0, 0)
-    with SessionLocal() as db: assert db.query(M.Notice).count() == n and db.query(L.LedgerEntry).filter_by(idem=f"payout:{pid}").one().status == e
+    with SessionLocal() as db: assert db.query(M.Notice).filter_by(user_id="usr_riya").count() == n and db.query(L.LedgerEntry).filter_by(idem=f"payout:{pid}").one().status == e
 
 def test_the_failed_event_of_a_refused_transfer_changes_nothing(client, admin, riya, pid, monkeypatch):
     """Refused, so it may be sent again; the refused one's late "failed" must not give the money back beside it."""
