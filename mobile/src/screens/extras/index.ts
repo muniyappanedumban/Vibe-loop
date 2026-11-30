@@ -32,6 +32,9 @@ Object.assign(ADDON_SCREENS, { AccountMode });
 // Store: files you bought (#259)
 import { Purchases, RefundRequests } from '../Money2';
 Object.assign(ADDON_SCREENS, { Purchases, RefundRequests });
+// My plan (the server's notices about a plan lead to "Subscription")
+import { MyPlan } from '../MyPlan';
+Object.assign(ADDON_SCREENS, { Subscription: MyPlan });
 // Hush group info (HGV2-08)
 import { GroupInfo, JoinCode } from '../../chat/screens/GroupInfo';
 Object.assign(ADDON_SCREENS, { GroupInfo, JoinCode });

@@ -1,4 +1,3 @@
-import { subView, type Sub } from '../lib/subscription';
 import { date } from '../lib/locale';
 // Admin-switchable money features. Each screen renders only when the server config enables it (money && feature).
 // Payments use the payment provider's hosted checkout (one checkout: the server picks the gateway) — no card data touches the app.
@@ -119,23 +118,9 @@ function SubHistory() {
   </Card>;
 }
 
-function ManageSub({ plans, show }: { plans: Plan[]; show: (m: string, k?: any) => void }) {
-  const [sub, setSub] = useState<Sub | null>(null); const [sure, setSure] = useState(false); const [busy, setBusy] = useState(false); const [noChange, setNoChange] = useState(false);
-  const load = () => { if (online()) call<any>('GET', '/me/subscription').then(r => setSub(r?.subscription ?? null)).catch(() => {}); };
-  useEffect(load, []);
-  const act = (path: string, body: any, done: string) => { setBusy(true); call<Sub>('POST', path, body).then(r => { setSub(r); setSure(false); show(done); }).catch((e: any) => { if (e?.status === 403 && path.endsWith('/change')) setNoChange(true); show(e?.message ?? 'Not changed. Please try again.', 'err'); }).finally(() => setBusy(false)); };
-  const v = subView(sub, t => date(t)); if (!v || !sub) return null;
-  return <Card style={{ marginBottom: 12, borderColor: C.mint }}>
-    <Row icon="check" tint="#0D795C" title={v.title} sub={v.line} />
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-      {v.actions.includes('cancel') ? <Btn small kind="ghost" disabled={busy} title={sure ? (v.endsNow ? 'Tap again to end it now' : 'Tap again to cancel') : 'Cancel subscription'} onPress={() => sure ? act('/me/subscription/cancel', undefined, v.endsNow ? 'Cancelled. Your perks end now.' : 'Cancelled. Your perks stay until the period ends.') : setSure(true)} /> : null}
-      {v.actions.includes('resume') ? <Btn small disabled={busy} title="Resume" onPress={() => act('/me/subscription/resume', undefined, 'Resumed')} /> : null}
-      {v.actions.includes('change') && !noChange ? plans.filter(p => p.id !== sub.planId && p.id !== sub.pendingPlan?.id).map(p => <Btn key={p.id} small kind="ghost" disabled={busy} title={`Switch to ${p.name} at renewal`} onPress={() => act('/me/subscription/change', { planId: p.id }, `Switches to ${p.name} at renewal`)} />) : null}
-    </View>
-  </Card>;
-}
+// R67 no duplicates: the plan itself (see, cancel, resume, change) lives on one screen, My plan (MyPlan.tsx, vibeloop5 7d679c7f).
 
-export function BackstagePass() {
+export function BackstagePass({ navigation }: any) {
   const on = useMoney('subscriptions'); const tr = useT(); const [plans, setPlans] = useState<Plan[]>([]); const [loading, setLoading] = useState(true); const [me, setMe] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const load = () => {
     if (!online()) { setErr('Sign in to see Backstage Pass plans.'); setLoading(false); return; }
@@ -147,7 +132,7 @@ export function BackstagePass() {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={tr('name.subscription', 'Backstage Pass')} sub="Support creators, unlock extras" />
-      <Shine motionKey="both.subscription_badge" loops={2}><ManageSub plans={plans} show={show} /></Shine><SubHistory />
+      <Shine motionKey="both.subscription_badge" loops={2}><Card style={{ marginBottom: 12, borderColor: C.mint }}><Row icon="check" tint="#0D795C" title="My plan" sub="See, change or cancel it" onPress={() => navigation.navigate('Subscription')} /></Card></Shine><SubHistory />
       <Text style={T.tiny}>PAY SECURELY</Text><PayMethods />
       {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} /></View> : null}
       {loading && !plans.length ? <ActivityIndicator color={C.violet} style={{ marginVertical: 24 }} /> : null}
@@ -159,7 +144,7 @@ export function BackstagePass() {
           <Btn kind="lime" title="Get the pass" style={{ marginTop: 12 }} onPress={() => checkout('/money/subscribe', { planId: p.id }, show)} />
         </LinearGradient>))}
       {!plans.length && !err && !loading ? <Text style={T.small}>No plans available in your country yet.</Text> : null}
-      <Text style={[T.small, { marginTop: 10 }]}>Prices are set by VibeLoop per country and shown before you pay. Cancel any time from your provider receipt.</Text>
+      <Text style={[T.small, { marginTop: 10 }]}>Prices are set by VibeLoop per country and shown before you pay. Nothing renews by itself. See, change or cancel your plan under My plan.</Text>
     </Screen>{toast}</View>
   );
 }
