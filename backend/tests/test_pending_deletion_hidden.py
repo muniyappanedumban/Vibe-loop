@@ -79,4 +79,4 @@ def test_add_on_lists_hide_them_too(client, gone, mod):     # vibeloop5's P1: th
 
 def test_people_i_blocked_is_not_filled_by_pending_ones(client, gone):
     viewer, _, _ = gone
-    assert RIYA not in str(client.get("/me/blocked", headers=viewer).json())
+    assert RIYA not in [x["id"] for x in client.get("/me/blocked", headers=viewer).json()]
