@@ -137,8 +137,21 @@ def may_view(db: Session, f: M.MediaFile, viewer_id: str) -> bool:
 
 def repair(db: Session, page: int = 500) -> int:
     """Backstop, every 10 minutes at most: rebuild media_uses for posts and Blinks in pages and recompute. Only widening can be this late."""
-    n, last = 0, ""
-    while rows := db.scalars(select(M.Post).where(M.Post.id > last).order_by(M.Post.id).limit(page)).all():
-        for p in rows: recompute(db, _set_uses(db, "post", p.id, p.author_id, _post_files(p), _post_audience(db, p))); n += 1
-        last = rows[-1].id; db.commit()
+    n = 0
+    for T, place, files, aud in ((M.Post, "post", _post_files, _post_audience), (M.Spark, "spark", lambda s: {m for m in [_mid(s.media_url)] if m}, _spark_audience)):
+        last = ""
+        while rows := db.scalars(select(T).where(T.id > last).order_by(T.id).limit(page)).all():
+            for o in rows: recompute(db, _set_uses(db, place, o.id, o.author_id, files(o), aud(db, o))); n += 1
+            last = rows[-1].id; db.commit()
     return n
+
+
+REPAIR_SEC = 600
+def scope_loop(stop):
+    from .db import SessionLocal
+    import logging
+    while not stop.wait(REPAIR_SEC):
+        db = SessionLocal(); db.info["vl_scope_busy"] = True      # repair writes rows itself
+        try: repair(db)
+        except Exception as e: db.rollback(); logging.getLogger("vibeloop").error("media scope repair failed (%s)", type(e).__name__)
+        finally: db.close()

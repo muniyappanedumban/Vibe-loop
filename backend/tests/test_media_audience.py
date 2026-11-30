@@ -37,3 +37,15 @@ def test_null_scope_is_not_everyone(client, riya, place):
     up = place.upload(client, riya)
     with SessionLocal() as db: f = db.get(M.MediaFile, up["id"]); f.public, f.scope = True, None; db.commit()
     assert not opens(client, up["url"])      # used nowhere: computed as audience
+
+def test_no_write_narrows_around_the_listener():
+    """Bulk writes skip the ORM listener. Each one that touches posts, Blinks or people is named here with why it can't narrow; a new one fails this test."""
+    import pathlib, re
+    from app import main
+    ok = {("routes_signals.py", "views"), ("routes_schedule.py", "publish_at")}      # a view count; going live only widens (the repair catches up, 10 min)
+    seen = set()
+    for p in pathlib.Path(main.__file__).parent.rglob("*.py"):
+        for line in p.read_text().splitlines():
+            if re.search(r"update\(M\.(Post|Spark|User)\b|query\(M\.(Post|Spark|User)\).*\.update\(|(UPDATE|DELETE FROM)\s+\"?(posts|sparks|users)\b", line):
+                seen.add((p.name, next((k for f, k in ok if f == p.name and k in line), line.strip()[:60])))
+    assert seen <= ok, seen - ok
