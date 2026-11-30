@@ -32,3 +32,8 @@ test('Settings keeps every row and groups them; Me rows follow section switches'
   assert.equal((s.match(/<Grp deep=/g) ?? []).length, 6);
   assert.match(readFileSync('src/screens/MeSections.tsx', 'utf8'), /sectionOn\(r\.route, feats\)/);
 });
+test('long screens use the shared CollapsibleSection, never their own copy', () => {
+  const files = ['src/chat/screens/HushSettings.tsx', 'src/screens/Extras.tsx', 'src/screens/Insights.tsx', 'src/screens/Addons.tsx', 'src/screens/Hub.tsx',
+    ...[2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13].map(n => `src/screens/extras/B${n}.tsx`)];
+  for (const f of files) { const s = readFileSync(f, 'utf8'); assert.match(s, /import \{ CollapsibleSection \} from '\.\.\/(\.\.\/)?components\/Collapsible'/, f); assert.match(s, /<CollapsibleSection /, f); }
+});

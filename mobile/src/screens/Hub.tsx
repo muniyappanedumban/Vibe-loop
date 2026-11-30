@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '../components/Collapsible';
 // Content hub (admin-managed CMS): Help Hub, House Rules, Privacy Promise, Data Receipt, Our Story, SOS Lane, Hit Us Up,
 // Glow/Hush Guide, Get the Apps, The Loopdown / Hush Notes (blog), Fresh Wire (news). Plus Speak Up, Vouches, Real Talk.
 import React, { useEffect, useState } from 'react';
@@ -52,13 +53,13 @@ export function ContentHub({ navigation, route }: any) {
         <Row icon="shield" tint={C.danger} title="SOS Lane" sub="In danger? Call 112 · Cyber crime 1930 · Women helpline 181" />
       </Card>
       <Card>{info.map(p => <Row key={p.slug} icon={ICON[p.slug] ?? 'book'} title={p.title} sub={p.summary} onPress={() => navigation.navigate('PageView', { slug: p.slug })} />)}</Card>
-      <Section title="Speak Up">
+      <CollapsibleSection screen="ContentHub" id="speak-up" index={0} title="Speak Up">
         <Card><Row icon="flag" tint={C.danger} title="Report something" sub="Harassment, violations, scams, collab disputes" onPress={() => navigation.navigate('SpeakUp')} />
           <Row icon="clock" title="My tickets" sub="Track what happened to your reports" onPress={() => navigation.navigate('SpeakUp', { tab: 'mine' })} /></Card>
-      </Section>
-      {f.blog !== false || f.news !== false ? <Section title={module === 'glow' ? 'The Loopdown & Fresh Wire' : 'Hush Notes & Fresh Wire'}>
+      </CollapsibleSection>
+      {f.blog !== false || f.news !== false ? <CollapsibleSection screen="ContentHub" id="module-glow-the-loopdown-fresh-wire-hush-notes-fresh-wire" index={1} title={module === 'glow' ? 'The Loopdown & Fresh Wire' : 'Hush Notes & Fresh Wire'}>
         <Btn kind="ghost" icon="book" title="Read posts & news" onPress={() => navigation.navigate('Blog', { module })} />
-      </Section> : null}
+      </CollapsibleSection> : null}
     </Screen>
   );
 }
@@ -196,19 +197,19 @@ export function CreatorProfile({ navigation, route }: any) {
           <Text style={{ fontSize: 11, fontWeight: '700', marginTop: 4 }} numberOfLines={1}>{h.title}</Text>
         </Pressable>)}
       </ScrollView> : null}
-      <Section title={`Drops · ${srv?.user?.posts ?? posts.length}`}>
+      <CollapsibleSection screen="CreatorProfile" id="drops-srv-user-posts-posts-length" index={0} title={`Drops · ${srv?.user?.posts ?? posts.length}`}>
         {srv?.locked ? <Text style={T.small}>This profile is private — follow to see their Drops.</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{posts.map(p => <Pressable key={p.id} style={{ width: '32%' }} onPress={() => navigation.navigate('PostDetail', { id: p.id })}><Media uri={p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} h={130} radius={12}>{p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <Icon name="play" size={18} color="#fff" /> : null}</Media></Pressable>)}</View>
-      </Section>
+      </CollapsibleSection>
       <ShopShelf creatorId={id} navigation={navigation} />
-      {f.vouches !== false ? <Section title={`Vouches · ${v.count}`}>
+      {f.vouches !== false ? <CollapsibleSection screen="CreatorProfile" id="vouches-v-count" index={1} title={`Vouches · ${v.count}`}>
         {v.items.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={{ fontWeight: '700' }}>{'★'.repeat(x.rating)}{'☆'.repeat(5 - x.rating)} · {x.by?.handle ?? ''}</Text><Text style={{ marginTop: 4 }}>{x.text}</Text><Text style={[T.small, { marginTop: 4 }]}>{x.context === 'collab' ? 'Collab' : 'Creator'} · {ago(x.at)}</Text></Card>)}
         {online() ? <Card><Text style={T.tiny}>VOUCH FOR {c.name.split(' ')[0].toUpperCase()}</Text>
           <View style={{ flexDirection: 'row', gap: 4, marginVertical: 8 }}>{[1, 2, 3, 4, 5].map(n => <Pressable accessibilityRole="button" key={n} onPress={() => setRating(n)} accessibilityLabel={`${n} stars`}><Text style={{ fontSize: 26, color: n <= rating ? C.violet : C.line }}>★</Text></Pressable>)}</View>
           <Field value={txt} onChangeText={setTxt} placeholder="What was it like to collab / follow them?" maxLength={500} multiline />
           <Btn small title="Post vouch" onPress={() => call('POST', '/vouches', { userId: id, rating, text: txt.trim(), context: 'collab' }).then(() => { setTxt(''); show('Vouch posted'); load(); }).catch(e => show(e.message, 'err'))} />
           <Text style={[T.small, { marginTop: 6 }]}>Only people who've actually interacted with them can vouch.</Text></Card> : null}
-      </Section> : null}
+      </CollapsibleSection> : null}
       </View>
     </Screen>{toast}</View>
   );
@@ -272,8 +273,8 @@ function SupportContacts({ module }: { module: 'glow' | 'hush' }) {
   useEffect(() => { call<any>('GET', `/support/contacts?module=${module}${state ? `&state=${encodeURIComponent(state)}` : ''}`).then(r => setCh(r.channels ?? {})).catch(() => setCh(null)); }, [module, state]);
   const keys = Object.keys(ch ?? {});
   if (!keys.length) return null;
-  return <Section title="Contact us"><Card>{keys.map(k => { const c = ch![k]; const open = c.email ? `mailto:${c.email}` : c.phone ? `tel:${c.phone.replace(/\s/g, '')}` : c.url;
-    return <Row key={k} icon="send" title={CH_LABEL[k] ?? k} sub={[c.email, c.phone, c.hours].filter(Boolean).join(' · ')} onPress={open ? () => Linking.openURL(open).catch(() => {}) : undefined} />; })}</Card></Section>;
+  return <CollapsibleSection screen="AvailabilityBadge" id="contact-us" index={0} title="Contact us"><Card>{keys.map(k => { const c = ch![k]; const open = c.email ? `mailto:${c.email}` : c.phone ? `tel:${c.phone.replace(/\s/g, '')}` : c.url;
+    return <Row key={k} icon="send" title={CH_LABEL[k] ?? k} sub={[c.email, c.phone, c.hours].filter(Boolean).join(' · ')} onPress={open ? () => Linking.openURL(open).catch(() => {}) : undefined} />; })}</Card></CollapsibleSection>;
 }
 
 function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; navigation: any }) {
@@ -293,11 +294,11 @@ function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; naviga
       <AvailabilityBadge />
       <Btn icon="chat" title="Contact support" style={{ marginBottom: 12 }} onPress={() => navigation.navigate('ContactSupport', { module })} />
       <SupportContacts module={module} />
-      {home.popular?.length ? <Section title="Popular"><Card>{home.popular.slice(0, 6).map(i => <Row key={i.slug} icon="spark" title={i.title} sub={i.summary} onPress={() => go(i.slug)} />)}</Card></Section> : null}
-      {home.categories?.length ? <Section title="Topics"><Card>{home.categories.map(c => <View key={c.id}>
+      {home.popular?.length ? <CollapsibleSection screen="AvailabilityBadge" id="popular" index={1} title="Popular"><Card>{home.popular.slice(0, 6).map(i => <Row key={i.slug} icon="spark" title={i.title} sub={i.summary} onPress={() => go(i.slug)} />)}</Card></CollapsibleSection> : null}
+      {home.categories?.length ? <CollapsibleSection screen="AvailabilityBadge" id="topics" index={2} title="Topics"><Card>{home.categories.map(c => <View key={c.id}>
         <Row icon="book" title={c.name} sub={`${c.articles.length} article${c.articles.length === 1 ? '' : 's'}`} onPress={() => setOpen(open === c.id ? null : c.id)} />
         {open === c.id ? c.articles.map(a => <Row key={a.slug} title={`   ${a.title}`} onPress={() => go(a.slug)} />) : null}
-      </View>)}</Card></Section> : null}
+      </View>)}</Card></CollapsibleSection> : null}
     </View>
   );
 }
@@ -317,7 +318,7 @@ export function HelpArticle({ navigation, route }: any) {
         <Card style={{ marginBottom: 12 }}><Text style={T.h3}>Was this helpful?</Text>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Chip label="👍 Yes" active={voted === true} onPress={() => vote(true)} /><Chip label="👎 No" active={voted === false} onPress={() => vote(false)} /></View>
           {voted === false ? <Btn small kind="ghost" icon="flag" title="Contact support" style={{ marginTop: 8 }} onPress={() => navigation.navigate('ContactSupport')} /> : null}</Card>
-        {(a.related ?? []).length ? <Section title="Related"><Card>{a.related.map((r: any) => <Row key={r.slug} icon="book" title={r.title} onPress={() => navigation.push('HelpArticle', { slug: r.slug })} />)}</Card></Section> : null}
+        {(a.related ?? []).length ? <CollapsibleSection screen="HelpArticle" id="related" index={0} title="Related"><Card>{a.related.map((r: any) => <Row key={r.slug} icon="book" title={r.title} onPress={() => navigation.push('HelpArticle', { slug: r.slug })} />)}</Card></CollapsibleSection> : null}
       </>}
     </Screen>{toast}</View>
   );
@@ -348,7 +349,7 @@ function ShopShelf({ creatorId, navigation }: { creatorId: string; navigation: a
   useEffect(() => { if (online() && creatorId) call<any[]>('GET', `/store?creator=${encodeURIComponent(creatorId)}&limit=12`).then(r => setItems((r ?? []).filter(p => p.active !== false))).catch(() => setItems([])); }, [creatorId]);
   if (!items.length) return null;
   return (
-    <Section title={`Shop · ${items.length}`}>
+    <CollapsibleSection screen="HelpArticle" id="shop-items-length" index={1} title={`Shop · ${items.length}`}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
         {items.map(p => <Pressable key={p.id} onPress={() => navigation.navigate('ProductView', { id: p.id, product: p })} accessibilityRole="button" accessibilityLabel={`${p.title}, ${p.price}`}
           style={{ width: 150 }}><Card style={{ padding: 10 }}>
@@ -357,6 +358,6 @@ function ShopShelf({ creatorId, navigation }: { creatorId: string; navigation: a
             {p.owned ? <Tag label="YOURS" /> : null}{p.demo ? <Tag label="DEMO" /> : null}
           </Card></Pressable>)}
       </ScrollView>
-    </Section>
+    </CollapsibleSection>
   );
 }

@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 7 (Hush): Chore Rotation · Watch Queue · Secret Santa · Lend Log · Habit Buddies · Trip Planner.
 // Every screen talks to /addons/b7/* — the server enforces membership, turns and the admin switches (addons.hush.*).
 import React, { useCallback, useState } from 'react';
@@ -45,14 +46,14 @@ export function ChoreRotation({ route }: any) {
     <Card><Field label="New chore" value={title} onChangeText={setTitle} maxLength={80} placeholder="Take the bins out" />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{[1, 3, 7, 14, 30].map(n => <Chip key={n} label={n === 1 ? 'Daily' : `Every ${n} days`} active={every === n} onPress={() => setEvery(n)} />)}</View>
       <Btn title="Start rotation" icon="loops" disabled={busy || !title.trim() || !cid} onPress={add} /></Card>
-    <Section title="Chores">{!d ? <Wait err={err} retry={reload} /> : !d.length ? <Empty text="No chores yet. Everyone in the chat joins the rotation." /> : d.map(x => <Card key={x.id} style={{ marginBottom: S.sm }}>
+    <CollapsibleSection screen="ChoreRotation" id="chores" index={0} title="Chores">{!d ? <Wait err={err} retry={reload} /> : !d.length ? <Empty text="No chores yet. Everyone in the chat joins the rotation." /> : d.map(x => <Card key={x.id} style={{ marginBottom: S.sm }}>
       <Row icon="loops" tint={x.overdue ? C.danger : C.violet} title={x.title} sub={`${x.myTurn ? 'Your turn' : `${x.onDuty?.name ?? '—'}'s turn`} · due ${day(x.dueAt)}${x.next ? ` · then ${x.next.name}` : ''}`}
         right={x.overdue ? <Tag label="OVERDUE" color={C.danger} bg="#FDE8EA" /> : undefined} />
       <Text style={T.tiny}>Order: {x.rota.map(r => r?.name).join(' → ')}{x.lastBy ? ` · last done by ${x.lastBy.name} ${x.lastAt ? ago(x.lastAt) : ''}` : ''}</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: S.sm }}>
         {x.myTurn ? <Btn small title="Mark done" icon="check" disabled={busy} onPress={() => run('POST', `/addons/b7/chores/${x.id}/done`, undefined, 'Done — passed to the next person')} style={{ flex: 1 }} /> : null}
         {x.mine ? <Btn small kind="ghost" title="Delete" icon="trash" disabled={busy} onPress={() => run('DELETE', `/addons/b7/chores/${x.id}`, undefined, 'Chore removed')} /> : null}
-      </View></Card>)}</Section>
+      </View></Card>)}</CollapsibleSection>
   </Screen>{toast}</View>;
 }
 
@@ -71,7 +72,7 @@ export function WatchQueue({ route }: any) {
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}><Chip label="Movie" icon="film" active={kind === 'movie'} onPress={() => setKind('movie')} /><Chip label="Show" icon="play" active={kind === 'show'} onPress={() => setKind('show')} /></View>
       <Btn title="Add" disabled={busy || !title.trim() || !cid} onPress={add} /></Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <Section title="Up next">{!d.queue.length ? <Empty text="Queue is empty — add something above." /> : <Card>{d.queue.map(w => <View key={w.id}>
+      <CollapsibleSection screen="WatchQueue" id="up-next" index={0} title="Up next">{!d.queue.length ? <Empty text="Queue is empty — add something above." /> : <Card>{d.queue.map(w => <View key={w.id}>
         <Row icon={w.kind === 'show' ? 'play' : 'film'} title={w.title} sub={`Added by ${w.addedBy?.name ?? 'someone'}`}
           right={<Pressable onPress={() => run('POST', `/addons/b7/watch/${w.id}/vote`)} accessibilityRole="button" accessibilityLabel="Upvote"><Tag label={`▲ ${w.votes}`} color={w.voted ? C.violet : C.inkSoft} bg={w.voted ? C.violetSoft : C.track} /></Pressable>} />
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.sm }}>
@@ -79,10 +80,10 @@ export function WatchQueue({ route }: any) {
           {w.mine ? <Btn small kind="ghost" title="Remove" icon="trash" onPress={() => run('DELETE', `/addons/b7/watch/${w.id}`, undefined, 'Removed')} /> : null}
         </View>
         {rate === w.id ? <Stars v={null} onPick={n => { setRate(null); run('POST', `/addons/b7/watch/${w.id}/rate`, { stars: n }, 'Rated — moved to Watched'); }} /> : null}
-      </View>)}</Card>}</Section>
-      <Section title="Watched">{!d.watched.length ? <Empty text="Nothing watched yet." /> : <Card>{d.watched.map(w => <View key={w.id}>
+      </View>)}</Card>}</CollapsibleSection>
+      <CollapsibleSection screen="WatchQueue" id="watched" index={1} title="Watched">{!d.watched.length ? <Empty text="Nothing watched yet." /> : <Card>{d.watched.map(w => <View key={w.id}>
         <Row icon="star" title={w.title} sub={`${w.avg ?? '—'}★ average · ${w.ratings} rating${w.ratings === 1 ? '' : 's'}`} right={<Stars v={w.myRating} onPick={n => run('POST', `/addons/b7/watch/${w.id}/rate`, { stars: n }, 'Rating saved')} />} />
-      </View>)}</Card>}</Section>
+      </View>)}</Card>}</CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }
@@ -100,7 +101,7 @@ export function SecretSanta({ route }: any) {
     <Card><Field label="Draw name" value={title} onChangeText={setTitle} maxLength={80} placeholder="Year-end gifts" />
       <Field label="Budget (optional)" value={budget} onChangeText={setBudget} maxLength={40} placeholder="₹500" />
       <Btn title="Open a draw" icon="gift" disabled={busy || !title.trim() || !cid} onPress={make} /></Card>
-    <Section title="Draws">{!d ? <Wait err={err} retry={reload} /> : !d.length ? <Empty text="No draws yet. Needs a group chat of 3 or more." /> : d.map(s => <Card key={s.id} style={{ marginBottom: S.sm }}>
+    <CollapsibleSection screen="SecretSanta" id="draws" index={0} title="Draws">{!d ? <Wait err={err} retry={reload} /> : !d.length ? <Empty text="No draws yet. Needs a group chat of 3 or more." /> : d.map(s => <Card key={s.id} style={{ marginBottom: S.sm }}>
       <Row icon="gift" title={s.title} sub={`${s.budget ? s.budget + ' · ' : ''}by ${s.organiser?.name ?? '—'} · ${s.members.length} joined`} right={<Tag label={s.status === 'drawn' ? 'DRAWN' : 'OPEN'} />} />
       <Text style={T.tiny}>{s.members.map(m => m?.name).join(', ')}</Text>
       {s.status === 'drawn' ? (s.myMatch ? <Card style={{ backgroundColor: C.violetSoft, marginTop: S.sm }}><Text style={T.tiny}>YOU’RE GIFTING</Text><Text style={T.h2}>{s.myMatch.name}</Text></Card>
@@ -110,7 +111,7 @@ export function SecretSanta({ route }: any) {
           {s.isOrganiser ? <Btn small title="Draw names" icon="spark" disabled={busy || s.members.length < 3} onPress={() => act(s, 'draw', 'Drawn — everyone can see their match')} style={{ flex: 1 }} /> : null}
         </View>}
       {s.isOrganiser ? <Btn small kind="ghost" title="Delete draw" icon="trash" disabled={busy} onPress={() => run('DELETE', `/addons/b7/santa/${s.id}`, undefined, 'Draw deleted')} style={{ marginTop: 8 }} /> : null}
-    </Card>)}</Section>
+    </Card>)}</CollapsibleSection>
   </Screen>{toast}</View>;
 }
 
@@ -130,7 +131,7 @@ export function LendLog({ route }: any) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.sm }}>{d.members.map(m => m && <Chip key={m.id} label={m.name} icon="user" active={other === m.id} onPress={() => setOther(m.id)} />)}</View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{[null, 3, 7, 14, 30].map(n => <Chip key={String(n)} label={n ? `Back in ${n}d` : 'No due date'} active={due === n} onPress={() => setDue(n)} />)}</View>
         <Btn title="Log it" icon="book" disabled={busy || !item.trim() || !other} onPress={add} /></Card>
-      <Section title="Entries">{!d.entries.length ? <Empty text="Nothing lent or borrowed yet." /> : <Card>{d.entries.map(x => <View key={x.id} style={{ marginBottom: S.sm }}>
+      <CollapsibleSection screen="LendLog" id="entries" index={0} title="Entries">{!d.entries.length ? <Empty text="Nothing lent or borrowed yet." /> : <Card>{d.entries.map(x => <View key={x.id} style={{ marginBottom: S.sm }}>
         <Row icon={x.returned ? 'check' : 'archive'} tint={x.overdue ? C.danger : x.returned ? C.inkSoft : C.violet} title={x.item}
           sub={`${x.iLent ? `Lent to ${x.borrower?.name}` : `Borrowed from ${x.lender?.name}`}${x.returned ? ' · returned' : x.dueAt ? ` · due ${day(x.dueAt)}` : ''}`}
           right={x.overdue ? <Tag label="OVERDUE" color={C.danger} bg="#FDE8EA" /> : undefined} />
@@ -139,7 +140,7 @@ export function LendLog({ route }: any) {
           {!x.returned ? <Btn small kind="ghost" title="Remind" icon="bell" disabled={busy} onPress={() => run('POST', `/addons/b7/lends/${x.id}/remind`, undefined, 'Reminder sent')} /> : null}
           <Btn small kind="ghost" title="" icon="trash" disabled={busy} onPress={() => run('DELETE', `/addons/b7/lends/${x.id}`, undefined, 'Deleted')} />
         </View> : null}
-      </View>)}</Card>}</Section>
+      </View>)}</Card>}</CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }
@@ -157,7 +158,7 @@ export function HabitBuddies() {
       <Text style={[T.tiny, { marginBottom: 6 }]}>BUDDY (FROM YOUR SQUAD)</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{!fr ? <ActivityIndicator color={C.violet} /> : !fr.friends.length ? <Text style={T.small}>Add friends first.</Text> : fr.friends.map(f => <Chip key={f.id} label={f.name} active={buddy === f.id} onPress={() => setBuddy(f.id)} />)}</View>
       <Btn title="Invite buddy" icon="users" disabled={busy || !title.trim() || !buddy} onPress={add} /></Card>
-    <Section title="Shared habits">{!d ? <Wait err={err} retry={reload} /> : !d.length ? <Empty text="No shared habits yet." /> : d.map(h => <Card key={h.id} style={{ marginBottom: S.sm }}>
+    <CollapsibleSection screen="HabitBuddies" id="shared-habits" index={0} title="Shared habits">{!d ? <Wait err={err} retry={reload} /> : !d.length ? <Empty text="No shared habits yet." /> : d.map(h => <Card key={h.id} style={{ marginBottom: S.sm }}>
       <Row icon="flame" title={h.title} sub={`with ${h.buddy?.name ?? '—'}${h.status === 'pending' ? (h.invitedMe ? ' · invited you' : ' · waiting for them') : ''}`} right={<Tag label={`🔥 ${h.streak}`} />} />
       {h.status === 'active' ? <>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginVertical: S.sm }}>{h.week.map(w => <View key={w.day} style={{ alignItems: 'center' }}>
@@ -166,7 +167,7 @@ export function HabitBuddies() {
         {!h.meToday ? <Btn small title="Check in today" icon="check" disabled={busy} onPress={() => run('POST', `/addons/b7/habits/${h.id}/checkin`, undefined, 'Checked in')} style={{ marginTop: S.sm }} /> : null}
       </> : h.invitedMe ? <Btn small title="Accept" disabled={busy} onPress={() => run('POST', `/addons/b7/habits/${h.id}/accept`, undefined, 'Let’s go')} style={{ marginTop: S.sm }} /> : null}
       <Btn small kind="ghost" title={h.status === 'pending' && !h.invitedMe ? 'Cancel invite' : h.invitedMe ? 'Decline' : 'End habit'} disabled={busy} onPress={() => run('DELETE', `/addons/b7/habits/${h.id}`, undefined, 'Removed')} style={{ marginTop: 8 }} />
-    </Card>)}</Section>
+    </Card>)}</CollapsibleSection>
   </Screen>{toast}</View>;
 }
 
@@ -185,7 +186,7 @@ export function TripPlanner({ route }: any) {
     <Card><Field label="Trip name" value={title} onChangeText={setTitle} maxLength={80} placeholder="Hampi weekend" />
       <Field label="Days" value={n} onChangeText={setN} keyboardType="number-pad" maxLength={2} />
       <Btn title="Create trip" icon="compass" disabled={busy || !title.trim() || !cid} onPress={make} /></Card>
-    <Section title="Trips">{!d ? <Wait err={err} retry={reload} /> : !d.length ? <Empty text="No trips planned in this chat yet." /> : d.map(t => <Card key={t.id} style={{ marginBottom: S.sm }}>
+    <CollapsibleSection screen="TripPlanner" id="trips" index={0} title="Trips">{!d ? <Wait err={err} retry={reload} /> : !d.length ? <Empty text="No trips planned in this chat yet." /> : d.map(t => <Card key={t.id} style={{ marginBottom: S.sm }}>
       <Row icon="compass" title={t.title} sub={`${t.days.length} days · ${t.stops} stops · by ${t.createdBy?.name ?? '—'}`} onPress={() => setOpen(open === t.id ? null : t.id)} />
       {open === t.id ? <>
         {t.days.map(dy => <View key={dy.id} style={{ marginTop: S.sm }}>
@@ -210,7 +211,7 @@ export function TripPlanner({ route }: any) {
 {t.mine ? <Btn small kind="danger" title="Delete trip" disabled={busy} onPress={() => run('DELETE', `/addons/b7/trips/${t.id}`, undefined, 'Trip deleted')} style={{ flex: 1 }} /> : null}
         </View>
       </> : null}
-    </Card>)}</Section>
+    </Card>)}</CollapsibleSection>
   </Screen>{toast}</View>;
 }
 

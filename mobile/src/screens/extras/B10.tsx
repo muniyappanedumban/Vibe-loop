@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 10 (Glow): Sunrise Notes · Remix Relay · Neighbour Nod · Creator Polls Board · Compliment Cards · Event Countdowns.
 // Every screen talks to /addons/b10/* — the server enforces each switch (addons.glow.*), privacy, blocks and every limit.
 import React, { useCallback, useState } from 'react';
@@ -53,16 +54,16 @@ export function SunriseNotes() {
         onPress={() => run(() => call('POST', '/addons/b10/sunrise', { text: txt.trim(), time, tzOffset: -new Date().getTimezoneOffset() }).then(() => setTxt('')), 'Scheduled for sunrise')} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <Section title={`Waiting for sunrise (${d.scheduled.length + d.live.length}/${d.maxPending})`}><Card>
+      <CollapsibleSection screen="SunriseNotes" id="waiting-for-sunrise" index={0} title={`Waiting for sunrise (${d.scheduled.length + d.live.length}/${d.maxPending})`}><Card>
         {d.scheduled.map(n => <Row key={n.id} icon="clock" title={n.text} sub={`Shows ${when(n.showAt)}`} right={del(n)} />)}
         {d.live.map(n => <Row key={n.id} icon="spark" title={n.text} sub={`On your profile until ${when(n.hideAt)}`} right={del(n)} />)}
         {!d.scheduled.length && !d.live.length ? <Empty text="Nothing scheduled — write one for tomorrow morning." /> : null}
-      </Card></Section>
-      {d.faded.length ? <Section title="Faded"><Card>{d.faded.map(n => <Row key={n.id} icon="archive" title={n.text} sub={when(n.showAt)} />)}</Card></Section> : null}
+      </Card></CollapsibleSection>
+      {d.faded.length ? <CollapsibleSection screen="SunriseNotes" id="faded" index={1} title="Faded"><Card>{d.faded.map(n => <Row key={n.id} icon="archive" title={n.text} sub={when(n.showAt)} />)}</Card></CollapsibleSection> : null}
     </>}
-    <Section title="This morning from people you follow"><Card>
+    <CollapsibleSection screen="SunriseNotes" id="this-morning-from-people-you-follow" index={2} title="This morning from people you follow"><Card>
       {!f ? <ActivityIndicator color={C.violet} /> : f.length ? f.map(n => <Row key={n.id} icon="spark" title={n.text} sub={`${nm(n.user ?? null)} · ${ago(n.showAt)}`} />) : <Empty text="No sunrise notes from people you follow right now." />}
-    </Card></Section>
+    </Card></CollapsibleSection>
   </Screen>{toast}</View>;
 }
 
@@ -86,8 +87,8 @@ export function RemixRelays({ navigation }: any) {
           .then(r => { setF({ title: '', first: '', max: '8' }); navigation.navigate('RemixRelayChain', { id: r.id }); }), 'Relay started')} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <Section title="Open relays"><Card>{d.open.map(item)}{!d.open.length ? <Empty text="No open relays — start the first." /> : null}</Card></Section>
-      {d.closed.length ? <Section title="Finished"><Card>{d.closed.map(item)}</Card></Section> : null}
+      <CollapsibleSection screen="RemixRelays" id="open-relays" index={0} title="Open relays"><Card>{d.open.map(item)}{!d.open.length ? <Empty text="No open relays — start the first." /> : null}</Card></CollapsibleSection>
+      {d.closed.length ? <CollapsibleSection screen="RemixRelays" id="finished" index={1} title="Finished"><Card>{d.closed.map(item)}</Card></CollapsibleSection> : null}
     </>}
   </Screen>{toast}</View>;
 }
@@ -103,9 +104,9 @@ export function RemixRelayChain({ route, navigation }: any) {
         <Bar pct={Math.round(100 * d.count / d.maxLinks)} />
         <View style={{ marginTop: 8 }}><Tag label={d.status === 'open' ? 'OPEN' : 'CLOSED'} color={d.status === 'open' ? C.money : C.inkSoft} /></View>
       </Card>
-      <Section title="The chain"><Card>
+      <CollapsibleSection screen="RemixRelayChain" id="the-chain" index={0} title="The chain"><Card>
         {(d.links ?? []).map(l => <Row key={l.id} icon="text" title={l.line} sub={`#${l.position} · ${l.user ? nm(l.user) : 'Hidden'}${l.mine ? ' (you)' : ''} · ${ago(l.at)}`} />)}
-      </Card></Section>
+      </Card></CollapsibleSection>
       {d.canAdd ? <Card style={{ marginTop: S.md }}>
         <Field label="Continue from the last line" value={line} onChangeText={setLine} maxLength={200} multiline placeholder="And then…" />
         <Btn title={busy ? 'Adding…' : 'Add my line'} disabled={busy || line.trim().length < 2} onPress={() => run(() => call('POST', `/addons/b10/relays/${id}/links`, { line: line.trim() }).then(() => setLine('')), 'Line added')} />
@@ -135,16 +136,16 @@ export function NeighbourNod() {
         </View>
       </Card>
       {d.waiting ? <Card style={{ marginTop: S.md, backgroundColor: C.violetSoft }}><Text style={T.body}>{d.waiting} neighbour{d.waiting === 1 ? ' has' : 's have'} nodded at you. Nod back — if it's them, you'll both see it.</Text></Card> : null}
-      <Section title="Mutual nods"><Card>
+      <CollapsibleSection screen="NeighbourNod" id="mutual-nods" index={0} title="Mutual nods"><Card>
         {d.matches.map(m => <Row key={m.user?.id ?? m.at} icon="smile" title={nm(m.user)} sub={`@${m.user?.handle ?? ''} · nodded ${ago(m.at)}`} />)}
         {!d.matches.length ? <Empty text="No mutual nods yet." /> : null}
-      </Card></Section>
-      <Section title={`Neighbours · ${d.nodsLeft} nod${d.nodsLeft === 1 ? '' : 's'} left today`}><Card>
+      </Card></CollapsibleSection>
+      <CollapsibleSection screen="NeighbourNod" id="neighbours-nod-left-today" index={1} title={`Neighbours · ${d.nodsLeft} nod${d.nodsLeft === 1 ? '' : 's'} left today`}><Card>
         {d.neighbours.map(n => <Row key={n.user?.id} icon="users" title={nm(n.user)} sub={n.nodded ? 'You nodded — they don\'t know it\'s you' : `@${n.user?.handle ?? ''}`}
           right={n.nodded ? <SmallTag label="Take back" onPress={() => !busy && n.user && run(() => call('DELETE', `/addons/b10/nod/${n.user!.id}`), 'Nod taken back')} />
             : <SmallTag on label="Nod" onPress={() => !busy && n.user && run(() => call('POST', `/addons/b10/nod/${n.user!.id}`), 'Nod sent')} />} />)}
         {!d.neighbours.length ? <Empty text={d.area ? 'No one else has set this area yet.' : 'Set your area to see neighbours.'} /> : null}
-      </Card></Section>
+      </Card></CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }
@@ -192,15 +193,15 @@ export function CreatorPollsBoard({ navigation }: any) {
         onPress={() => run(() => call('POST', '/addons/b10/polls', { question: q.trim(), options: clean }).then(() => { setQ(''); setOpts(['', '']); }), 'Question pinned')} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <Section title={`Your pinned questions (${d.mine.pinned.length}/${d.maxPinned})`}>
+      <CollapsibleSection screen="CreatorPollsBoard" id="your-pinned-questions" index={0} title={`Your pinned questions (${d.mine.pinned.length}/${d.maxPinned})`}>
         {d.mine.pinned.map(p => <PollCard key={p.id} p={p} busy={busy} run={run} />)}
         {!d.mine.pinned.length ? <Card><Empty text="Nothing pinned — ask your community something." /></Card> : null}
-      </Section>
-      {d.mine.answered.length ? <Section title="You answered">{d.mine.answered.map(p => <PollCard key={p.id} p={p} busy={busy} run={run} />)}</Section> : null}
-      <Section title="From creators you follow">
+      </CollapsibleSection>
+      {d.mine.answered.length ? <CollapsibleSection screen="CreatorPollsBoard" id="you-answered" index={1} title="You answered">{d.mine.answered.map(p => <PollCard key={p.id} p={p} busy={busy} run={run} />)}</CollapsibleSection> : null}
+      <CollapsibleSection screen="CreatorPollsBoard" id="from-creators-you-follow" index={2} title="From creators you follow">
         {d.following.map(p => <PollCard key={p.id} p={p} busy={busy} run={run} nav={nav} />)}
         {!d.following.length ? <Card><Empty text="No open questions from people you follow." /></Card> : null}
-      </Section>
+      </CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }
@@ -210,8 +211,8 @@ export function CreatorPollsOf({ route }: any) {
   return <View style={{ flex: 1 }}><Screen>
     <Header title="Polls Board" sub={d ? `${nm(d.creator)}'s questions` : ''} />
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <Section title="Pinned">{d.pinned.map(p => <PollCard key={p.id} p={p} busy={busy} run={run} />)}{!d.pinned.length ? <Card><Empty text="No open questions." /></Card> : null}</Section>
-      {d.answered.length ? <Section title="Answered">{d.answered.map(p => <PollCard key={p.id} p={p} busy={busy} run={run} />)}</Section> : null}
+      <CollapsibleSection screen="CreatorPollsOf" id="pinned" index={0} title="Pinned">{d.pinned.map(p => <PollCard key={p.id} p={p} busy={busy} run={run} />)}{!d.pinned.length ? <Card><Empty text="No open questions." /></Card> : null}</CollapsibleSection>
+      {d.answered.length ? <CollapsibleSection screen="CreatorPollsOf" id="answered" index={1} title="Answered">{d.answered.map(p => <PollCard key={p.id} p={p} busy={busy} run={run} />)}</CollapsibleSection> : null}
     </>}
   </Screen>{toast}</View>;
 }
@@ -244,7 +245,7 @@ export function ComplimentCards({ navigation }: any) {
           onPress={() => run(() => call('POST', '/addons/b10/cards', { to, template: tpl, message: msg.trim() }).then(() => setMsg('')), 'Card sent')} />
       </Card>
       <Btn kind="ghost" title="View my shelf" style={{ marginTop: S.md }} onPress={() => navigation.navigate('ComplimentShelf', { id: 'me' })} />
-      <Section title="Cards for you"><Card>
+      <CollapsibleSection screen="ComplimentCards" id="cards-for-you" index={0} title="Cards for you"><Card>
         {d.inbox.map(c => <View key={c.id} style={{ marginBottom: S.md }}><CardFace c={c} />
           <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
             <SmallTag on={c.status === 'shown'} label={c.status === 'shown' ? 'On shelf · take down' : 'Show on shelf'} onPress={() => !busy && run(() => call('POST', `/addons/b10/cards/${c.id}/shelf`, { show: c.status !== 'shown' }), c.status === 'shown' ? 'Taken down' : 'On your shelf')} />
@@ -252,11 +253,11 @@ export function ComplimentCards({ navigation }: any) {
             <SmallTag label="Delete" onPress={() => !busy && run(() => call('DELETE', `/addons/b10/cards/${c.id}`), 'Deleted')} />
           </View></View>)}
         {!d.inbox.length ? <Empty text="No cards yet." /> : null}
-      </Card></Section>
-      <Section title="You sent"><Card>
+      </Card></CollapsibleSection>
+      <CollapsibleSection screen="ComplimentCards" id="you-sent" index={1} title="You sent"><Card>
         {d.sent.map(c => <View key={c.id}><CardFace c={c} /><Text style={[T.tiny, { marginTop: 4 }]}>{c.status === 'shown' ? 'ON THEIR SHELF' : c.status === 'hidden' ? 'KEPT PRIVATE' : 'NOT DECIDED YET'}</Text></View>)}
         {!d.sent.length ? <Empty text="You haven't sent any cards." /> : null}
-      </Card></Section>
+      </Card></CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }
@@ -286,19 +287,19 @@ export function EventCountdowns() {
         onPress={() => run(() => call('POST', '/addons/b10/countdowns', { title: title.trim(), eventAt: at }).then(() => { setTitle(''); setDate(''); }), 'Countdown started')} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <Section title={`Your countdowns (${d.mine.filter(c => !c.past).length}/${d.max})`}><Card>
+      <CollapsibleSection screen="EventCountdowns" id="your-countdowns" index={0} title={`Your countdowns (${d.mine.filter(c => !c.past).length}/${d.max})`}><Card>
         {d.mine.map(c => <Row key={c.id} icon="calendar" title={c.title} sub={`${left(c.eventAt)} · ${when(c.eventAt)} · ${c.subscribers} subscribed`}
           right={<SmallTag label="Delete" onPress={() => !busy && run(() => call('DELETE', `/addons/b10/countdowns/${c.id}`), 'Deleted')} />} />)}
         {!d.mine.length ? <Empty text="No countdowns yet." /> : null}
-      </Card></Section>
-      <Section title="You're subscribed"><Card>
+      </Card></CollapsibleSection>
+      <CollapsibleSection screen="EventCountdowns" id="you-re-subscribed" index={1} title="You're subscribed"><Card>
         {d.subscribed.map(c => <Row key={c.id} icon="bell" title={c.title} sub={`${nm(c.owner)} · ${left(c.eventAt)}`} right={sub(c)} />)}
         {!d.subscribed.length ? <Empty text="Subscribe to a countdown to get a reminder." /> : null}
-      </Card></Section>
-      <Section title="From people you follow"><Card>
+      </Card></CollapsibleSection>
+      <CollapsibleSection screen="EventCountdowns" id="from-people-you-follow" index={2} title="From people you follow"><Card>
         {d.discover.map(c => <Row key={c.id} icon="clock" title={c.title} sub={`${nm(c.owner)} · ${left(c.eventAt)} · ${when(c.eventAt)}`} right={sub(c)} />)}
         {!d.discover.length ? <Empty text="No upcoming events from people you follow." /> : null}
-      </Card></Section>
+      </Card></CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }
