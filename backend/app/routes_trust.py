@@ -88,7 +88,8 @@ def request_delete(b: DeleteIn, req: Request, u: M.User = Depends(current_user_a
 def my_deletion(u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
     """asked: the newest request of the form that was never scheduled (it waits, or staff answered it)."""
     q = db.scalar(select(M.PrivacyRequest).where(M.PrivacyRequest.user_id == u.id, M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status.not_in(("scheduled", "cancelled", "merged"))).order_by(M.PrivacyRequest.at.desc(), M.PrivacyRequest.id.desc()).limit(1))
-    return {**deletion_json(u), "graceDays": ua(db, "privacy.deletionGraceDays"), "allowed": bool(ua(db, "privacy.selfDelete")) and u.role not in STAFF_ROLES and u.role != "owner", "asked": {"status": q.status, "at": q.at} if q else None, "movedAt": st(u).get("deleteMovedAt")}
+    from .erasure_hold import held
+    return {**deletion_json(u), "graceDays": ua(db, "privacy.deletionGraceDays"), "erasureHeld": held(), "allowed": bool(ua(db, "privacy.selfDelete")) and u.role not in STAFF_ROLES and u.role != "owner", "asked": {"status": q.status, "at": q.at} if q else None, "movedAt": st(u).get("deleteMovedAt")}
 
 @router.post("/me/deletion/cancel")
 def cancel_delete(req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):

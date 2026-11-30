@@ -70,7 +70,9 @@ def _start(db: Session, r: M.PrivacyRequest, u: M.User | None, a: M.User):
     u.settings = {**s, "deleteRequestedAt": now, "deleteAt": now + days * 86_400_000}; r.status = "scheduled"
     k = db.get(M.KV, (NS_START, r.id)); k.value = {"started": now, "by": b.id, "and": a.id}
     for x in db.scalars(select(M.PrivacyRequest).where(M.PrivacyRequest.user_id == u.id, M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status.in_(OPEN), M.PrivacyRequest.id != r.id)): x.status = "merged"
-    body = f"You asked for it. On the day {days} days from now everything is erased. You can cancel until then: Privacy & Safety, Delete account."
+    from .erasure_hold import held      # ERASURE_HOLD: no date is promised while erasing waits for a review
+    body = ("You asked for it. You are signed out, and your account is fully erased after a review, within the period the law allows. You can cancel until then: Privacy & Safety, Delete account."
+            if held() else f"You asked for it. On the day {days} days from now everything is erased. You can cancel until then: Privacy & Safety, Delete account.")
     db.add(M.Notice(user_id=u.id, kind="system", title=STARTED, body=body, route="AccountStanding")); sec_event(db, u, "deletion_scheduled", f"in {days} days, by staff on the person's request")
     audit(db, a.handle, "privacy.start", f"{r.id} with {b.handle}, {days}d"); uid = u.id; db.commit()
     notify(uid, STARTED, body); return {"ok": True, "deleteAt": now + days * 86_400_000}
