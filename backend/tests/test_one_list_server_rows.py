@@ -97,3 +97,13 @@ def test_row551_hush_never_shows_ads_and_the_switch_closes_glow_ads(client, riya
     set_features(client, admin, ads=False)
     r = client.get("/ads/slot", params={"place": "feed"}, headers=riya)
     assert r.status_code == 403 or r.json()["ad"] is None
+
+
+def test_row1520_passwords_are_pbkdf2_sha256_with_310000_rounds_and_a_salt():
+    import base64, hashlib
+    from app.security import hash_password, verify_password
+    a, b = hash_password("Correct-horse-9"), hash_password("Correct-horse-9")
+    assert a.startswith("pbkdf2$") and a != b                                    # salted: never the same twice
+    _, s, d = a.split("$"); salt = base64.b64decode(s)
+    assert len(salt) == 16 and base64.b64decode(d) == hashlib.pbkdf2_hmac("sha256", b"Correct-horse-9", salt, 310_000)
+    assert verify_password("Correct-horse-9", a) and not verify_password("wrong", a)
