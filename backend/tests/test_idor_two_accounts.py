@@ -66,3 +66,24 @@ def test_an_assistant_conversation_is_its_persons_only(client, riya):
         x = client.request(m, p, headers=b, json=body); assert x.status_code in (403, 404, 422) and x.status_code != 200, (m, p, x.status_code, x.text[:120])
     assert cid not in str(client.get("/assistant/conversations", headers=b).json())
     with SessionLocal() as db: assert db.get(M.KV, ("assistantConv", cid)).value == before      # still there, nothing appended and no feedback (L2)
+
+
+# ---- business: a campaign, its money and its creatives are its advertiser's only ----
+@pytest.mark.usefixtures("dated")
+def test_a_campaign_is_its_advertisers_only(client, admin, riya, monkeypatch):
+    from tests import test_adworks as AW
+    from app.providers import razorpay
+    monkeypatch.setattr(razorpay, "create_link", lambda cfg, **k: {"ref": "pl_" + k["order_id"], "url": "https://rzp.example/" + k["order_id"]})
+    AW.on(client, admin); AW.business(client, admin, riya); AW.fund(client, riya, 200000)
+    c = AW.campaign(client, riya, AW.post(client, riya)); cid = c["id"]
+    b = login(client, B); AW.business(client, admin, b)      # B is an advertiser too, with an account of their own
+    before = client.get(f"/business/campaigns/{cid}/report", headers=riya).json()
+    for m, p, body in (("GET", f"/business/campaigns/{cid}/report", None), ("GET", f"/business/campaigns/{cid}/report.csv", None), ("GET", f"/business/campaigns/{cid}/measurement", None),
+                       ("GET", f"/business/campaigns/{cid}/audience", None), ("GET", f"/business/campaigns/{cid}/bid", None), ("PUT", f"/business/campaigns/{cid}/bid", {"bidType": "cpm", "bid": 1}),
+                       ("PUT", f"/business/campaigns/{cid}", {"name": "taken"}), ("POST", f"/business/campaigns/{cid}/pause", {}), ("POST", f"/business/campaigns/{cid}/cancel", {}),
+                       ("GET", f"/business/campaigns/{cid}/creatives", None), ("POST", f"/business/campaigns/{cid}/creatives", {"kind": "image", "headline": "x"})):
+        r = client.request(m, p, headers=b, json=body); assert r.status_code in (403, 404, 422) and r.status_code != 200 and "Chai week" not in r.text, (m, p, r.status_code, r.text[:120])
+    assert client.get(f"/business/campaigns/{cid}/report", headers=riya).json() == before      # nothing changed for its advertiser
+    with SessionLocal() as db:
+        from app import models_ads as A
+        x = db.get(A.Campaign, cid); assert x.name == "Chai week" and x.status == c["status"]
