@@ -138,8 +138,6 @@ export function Settings({ route, navigation }: any) {
           </Card>
           <Card>
             <Row icon="eye" title="Muted & blocked" sub="Accounts, words and posts you've muted, hidden, restricted or blocked" onPress={() => navigation.navigate('MutedAndBlocked')} />
-            <Text style={T.tiny}>DEFAULT VISIBILITY</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}>{(['public', 'unlisted', 'supporters'] as const).map(v => <Chip key={v} label={v} active={s.defaultVisibility === v} onPress={() => set('defaultVisibility', v)} />)}</View>
             <Row icon="download" title="Download my data" onPress={() => navigation.navigate('MyData')} />
             <Row icon="check" title="Consent records" sub="What you agreed to, and when" onPress={() => navigation.navigate('Consents')} />
             <Row icon="trash" title="Request account deletion" tint={C.danger} onPress={() => { setAsk(x => !x); setTyped(''); }} />
