@@ -19,11 +19,14 @@ export const NEVER_SWITCHED = ['SignIn', 'Onboarding', 'Account', 'Security', 'P
 export const DEFAULT_OFF = ['nearby'];
 /** First release (owner 30 Nov): 18+, NO ads, NO payments. Ads and money screens are opt-in: unreachable unless the
  *  server explicitly sends every listed feature as true (same rule as useMoney). Own payment history (Payments) and
- *  money owed (Payouts, PayoutDetails) stay reachable by law, read-only on the server side. */
+ *  money owed (Payouts, PayoutDetails) stay reachable by law, read-only on the server side. So do statements and bought
+ *  access (vibeloop3 M1): BusinessBilling (prepaid wallet, invoices), Earnings, CashFlow, BackstagePass, Props are never
+ *  opt-in here; their entry points are hidden while money is off and the server answers them read-only. */
+export const MONEY_STAYS_REACHABLE = ['Payments', 'Payouts', 'PayoutDetails', 'BusinessBilling', 'Earnings', 'CashFlow', 'BackstagePass', 'Props'];
 export const OPT_IN_ROUTES: Record<string, string[]> = {
-  Business: ['money', 'ads'], BusinessCampaignNew: ['money', 'ads'], BusinessCampaign: ['money', 'ads'], BusinessBilling: ['money', 'ads'], BusinessLeads: ['money', 'ads'],
+  Business: ['money', 'ads'], BusinessCampaignNew: ['money', 'ads'], BusinessCampaign: ['money', 'ads'], BusinessLeads: ['money', 'ads'],
   BoostCreate: ['money', 'ads'], Boosts: ['money', 'ads'], BoostDetail: ['money', 'ads'],
-  Earnings: ['money'], Stash: ['money'], BackstagePass: ['money'], Props: ['money'], CashFlow: ['money'],
+  Stash: ['money'],
 };
 export const sectionOn = (route: string, features: Record<string, boolean> | undefined) => { const need = OPT_IN_ROUTES[route]; if (need && !need.every(k => features?.[k] === true)) return false; const f = SECTION_SWITCH[route]; if (!f) return true; return DEFAULT_OFF.includes(f) ? features?.[f] === true : features?.[f] !== false; };
 /** Tab filter: a nav item shows when enabled; Explore (Drift) is the discover section and follows features.discover. */

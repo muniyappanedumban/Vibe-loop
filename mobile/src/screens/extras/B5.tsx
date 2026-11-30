@@ -60,7 +60,7 @@ export function CollabCanvas({ route }: any) {
       <Btn title={busy ? 'Starting…' : 'Start canvas'} icon="layers" disabled={busy || !title.trim()} onPress={create} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <CollapsibleSection screen="CollabCanvas" id="your-canvases-d-mine-length" index={0} title={`Your canvases · ${d.mine.length}`}>{d.mine.map(c => <Board key={c.id} c={c} />)}{!d.mine.length ? <Card><Empty t="Start one and invite your people." /></Card> : null}</CollapsibleSection>
+      <CollapsibleSection screen="CollabCanvas" id="your-canvases" index={0} title={`Your canvases · ${d.mine.length}`}>{d.mine.map(c => <Board key={c.id} c={c} />)}{!d.mine.length ? <Card><Empty t="Start one and invite your people." /></Card> : null}</CollapsibleSection>
       {d.final.length ? <CollapsibleSection screen="CollabCanvas" id="finished-boards" index={1} title="Finished boards">{d.final.map(c => <Board key={c.id} c={c} />)}</CollapsibleSection> : null}
     </>}
   </Screen>{toast}</View>;
@@ -89,7 +89,7 @@ export function OfficeHours() {
         {d.hosts.map(h => <Row key={h.user?.id} icon="user" title={h.user?.name ?? ''} sub={`${h.open} open slot${h.open === 1 ? '' : 's'}`} onPress={() => h.user && loadHost(h.user.id)} />)}
         {!d.hosts.length ? <Empty t="No one you follow has open slots right now." /> : null}
       </Card></CollapsibleSection>
-      {host ? <CollapsibleSection screen="OfficeHours" id="hs-s-slots-loading" index={1} title={hs ? `${hs.creator?.name}’s slots` : 'Loading…'}><Card>
+      {host ? <CollapsibleSection screen="OfficeHours" id="slots" index={1} title={hs ? `${hs.creator?.name}’s slots` : 'Loading…'}><Card>
         {!hs ? <ActivityIndicator color={C.violet} /> : <>{!hs.canBook ? <Text style={T.small}>Follow this creator to book.</Text> : null}
           {hs.slots.map(s => <SlotRow key={s.id} s={s} />)}{!hs.slots.length ? <Empty t="No upcoming slots." /> : null}</>}
       </Card></CollapsibleSection> : null}
@@ -129,7 +129,7 @@ export function FanMissions() {
         <View style={chips}>{[10, 20, 50, 100].map(n => <Chip key={n} label={`${n} pts`} active={f.points === n} onPress={() => setF({ ...f, points: n })} />)}</View>
         <Btn title="Post mission" icon="flag" disabled={busy || f.title.trim().length < 3} onPress={create} />
       </Card></CollapsibleSection>
-      {d.review.length ? <CollapsibleSection screen="FanMissions" id="to-review-d-review-length" index={2} title={`To review · ${d.review.length}`}><Card>{d.review.map(c => <Row key={c.id} icon="check" title={`${c.fan?.name} · ${c.mission}`} sub={c.proof}
+      {d.review.length ? <CollapsibleSection screen="FanMissions" id="to-review" index={2} title={`To review · ${d.review.length}`}><Card>{d.review.map(c => <Row key={c.id} icon="check" title={`${c.fan?.name} · ${c.mission}`} sub={c.proof}
         right={<View style={{ flexDirection: 'row', gap: 6 }}><Btn small title="OK" disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/missions/claims/${c.id}`, { approve: true }), `+${c.points} pts awarded`)} />
           <Btn small kind="ghost" title="No" disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/missions/claims/${c.id}`, { approve: false }), 'Declined')} /></View>} />)}</Card></CollapsibleSection> : null}
       {d.mine.length ? <CollapsibleSection screen="FanMissions" id="your-missions" index={3} title="Your missions"><Card>{d.mine.map(m => <Row key={m.id} icon="flag" tint={m.active ? C.violet : C.inkSoft} title={m.title} sub={`${m.points} pts · ${m.completed} done${m.active ? '' : ' · closed'}`}
@@ -161,11 +161,11 @@ export function MoodboardPins() {
       <Toggle value={pub} onChange={setPub} label="Public (anyone can view)" />
       <Btn title="Create" icon="palette" disabled={busy || !name.trim()} onPress={() => run(() => call('POST', '/addons/b5/moodboards', { name: name.trim(), public: pub }).then(() => setName('')), 'Moodboard created')} style={{ marginTop: 8 }} />
     </Card>
-    {!d ? <Wait err={err} retry={reload} /> : <CollapsibleSection screen="MoodboardPins" id="your-moodboards-d-length" index={0} title={`Your moodboards · ${d.length}`}><Card>
+    {!d ? <Wait err={err} retry={reload} /> : <CollapsibleSection screen="MoodboardPins" id="your-moodboards" index={0} title={`Your moodboards · ${d.length}`}><Card>
       {d.map(m => <Row key={m.id} icon={m.public ? 'globe' : 'lock'} title={m.name} sub={`${m.count} pin${m.count === 1 ? '' : 's'} · ${m.public ? 'Public' : 'Private'}`} onPress={() => setOpenId(openId === m.id ? null : m.id)} />)}
       {!d.length ? <Empty t="No moodboards yet." /> : null}
     </Card></CollapsibleSection>}
-    {openId ? <CollapsibleSection screen="MoodboardPins" id="b-name-moodboard" index={1} title={b?.name ?? 'Moodboard'}>{!b ? <Wait err={berr} retry={breload} /> : <Card>
+    {openId ? <CollapsibleSection screen="MoodboardPins" id="moodboard" index={1} title={b?.name ?? 'Moodboard'}>{!b ? <Wait err={berr} retry={breload} /> : <Card>
       <Toggle value={b.public} onChange={v => run(() => call('PATCH', `/addons/b5/moodboards/${b.id}`, { public: v }), v ? 'Now public' : 'Now private')} label="Public" />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 10 }}>{(b.pins ?? []).map(p => <View key={p.id} style={{ width: '47%', borderRadius: 12, backgroundColor: C.violetSoft, padding: 6 }}>
         {p.mediaUrl ? <Image source={src(p.mediaUrl)} style={{ width: '100%', height: 110, borderRadius: 8 }} accessibilityLabel={p.note || 'Pinned photo'} /> : null}
@@ -229,7 +229,7 @@ export function ThankYouStories() {
       <Btn title={busy ? 'Sending…' : 'Send thank-you'} icon="heart" disabled={busy || to.trim().length < 2 || text.trim().length < 10} onPress={send} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
-      {d.inbox.length ? <CollapsibleSection screen="ThankYouStories" id="waiting-for-your-ok-d-inbox-length" index={0} title={`Waiting for your OK · ${d.inbox.length}`}><Card>{d.inbox.map(t => <View key={t.id} style={{ marginBottom: 10 }}>
+      {d.inbox.length ? <CollapsibleSection screen="ThankYouStories" id="waiting-ok" index={0} title={`Waiting for your OK · ${d.inbox.length}`}><Card>{d.inbox.map(t => <View key={t.id} style={{ marginBottom: 10 }}>
         <Row icon="gift" title={`From ${t.author?.name}`} sub={t.text} />
         <View style={{ flexDirection: 'row', gap: 8 }}><Btn small title="Show publicly" disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/thanks/${t.id}/decide`, { approve: true }), 'Now on your profile')} />
           <Btn small kind="ghost" title="Keep private" disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/thanks/${t.id}/decide`, { approve: false }), 'Declined')} /></View>

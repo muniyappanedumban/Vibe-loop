@@ -57,7 +57,7 @@ export function PhotoPrompt() {
         <Field label="Caption (optional)" value={caption} onChangeText={setCaption} maxLength={140} placeholder="Where, when, why" />
         <Btn title={busy ? 'Uploading…' : d.myEntry ? 'Replace my photo' : 'Pick a photo & enter'} icon="camera" disabled={busy} onPress={enter} />
       </Card> : null}
-      <CollapsibleSection screen="PhotoPrompt" id="gallery-d-entries-length" index={0} title={`Gallery · ${d.entries.length}`}>
+      <CollapsibleSection screen="PhotoPrompt" id="gallery" index={0} title={`Gallery · ${d.entries.length}`}>
         {d.entries.map(e => <Card key={e.id} style={{ marginBottom: S.sm }}>
           <Image source={{ uri: mediaUri(e.mediaUrl)! }} style={{ height: 220, borderRadius: 14, backgroundColor: C.line }} resizeMode="cover" accessibilityLabel={e.caption || 'Entry photo'} />
           <Row icon="user" title={e.user?.name ?? 'Someone'} sub={[e.caption, ago(e.at)].filter(Boolean).join(' · ')}
@@ -118,7 +118,7 @@ export function MentorNotes({ route }: any) {
     {!id ? <Card><Empty text="Open notes from Mentor Match." /></Card> : !d ? <Wait err={err} retry={reload} /> : <>
       {d.mentorship.status === 'active' ? <Card><Field label="What did you cover?" value={txt} onChangeText={setTxt} multiline maxLength={2000} />
         <Btn title="Add note" disabled={busy || !txt.trim()} onPress={add} /></Card> : null}
-      <CollapsibleSection screen="MentorNotes" id="notes-d-notes-length" index={0} title={`Notes · ${d.notes.length}`}><Card>{d.notes.map(n => <Row key={n.id} icon="comment" title={n.user?.name ?? ''} sub={`${n.text} · ${ago(n.at)}`} />)}
+      <CollapsibleSection screen="MentorNotes" id="notes" index={0} title={`Notes · ${d.notes.length}`}><Card>{d.notes.map(n => <Row key={n.id} icon="comment" title={n.user?.name ?? ''} sub={`${n.text} · ${ago(n.at)}`} />)}
         {!d.notes.length ? <Empty text="No notes yet." /> : null}</Card></CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
@@ -287,7 +287,7 @@ export function MeetupBoard() {
         <Btn title="Post meetup" icon="calendar" disabled={busy || f.title.trim().length < 3 || f.place.trim().length < 2} onPress={make} />
       </Card>
       {d.mine.length ? <CollapsibleSection screen="MeetupBoard" id="yours" index={0} title="Yours"><Card>{d.mine.map(m => <Item key={m.id} m={m} />)}</Card></CollapsibleSection> : null}
-      <CollapsibleSection screen="MeetupBoard" id="upcoming-d-upcoming-length" index={1} title={`Upcoming · ${d.upcoming.length}`}><Card>{d.upcoming.map(m => <Item key={m.id} m={m} />)}
+      <CollapsibleSection screen="MeetupBoard" id="upcoming" index={1} title={`Upcoming · ${d.upcoming.length}`}><Card>{d.upcoming.map(m => <Item key={m.id} m={m} />)}
         {!d.upcoming.length ? <Empty text="No meetups yet — host the first one." /> : null}</Card></CollapsibleSection>
     </>}
   </Screen>{toast}</View>;

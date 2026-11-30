@@ -66,7 +66,7 @@ export function PlaylistPins() {
     {tab === 'fresh' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
       <Chip label="All moods" active={!mood} onPress={() => setMood(null)} />{MOODS.map(m => <Chip key={m} label={m} active={mood === m} onPress={() => setMood(m)} />)}
     </View> : null}
-    <CollapsibleSection screen="PlaylistPins" id="tab-top-most-saved-in-the-last-days-tab-saved-your-pin-list-fresh-pins" index={0} title={tab === 'top' ? 'Most saved in the last 7 days' : tab === 'saved' ? 'Your pin list' : 'Fresh pins'}>
+    <CollapsibleSection screen="PlaylistPins" id="pins" index={0} title={tab === 'top' ? 'Most saved in the last 7 days' : tab === 'saved' ? 'Your pin list' : 'Fresh pins'}>
       {!pins ? <Wait err={err} retry={reload} /> : <Card>
         {pins.map(p => <Row key={p.id} icon="music" title={`${p.title}${p.artist ? ' · ' + p.artist : ''}`}
           sub={`${p.mood} · ${nameOf(p.user)}${p.mine ? ' (you)' : ''} · ${p.weekSaves ?? p.saves} save${(p.weekSaves ?? p.saves) === 1 ? '' : 's'}${p.note ? ' · ' + p.note : ''}`}
@@ -217,7 +217,7 @@ export function ThrowbackThursday() {
         <Text style={T.tiny}>THIS WEEK · {d.prompt.week} · CLOSES {new Date(d.prompt.closesAt).toLocaleDateString('en-IN')}</Text>
         <Text style={[T.h2, { marginTop: 4 }]}>{d.prompt.text}</Text>
       </Card>
-      <CollapsibleSection screen="ThrowbackThursday" id="d-mine-change-your-throwback-your-throwback" index={0} title={d.mine ? 'Change your throwback' : 'Your throwback'}><Card>
+      <CollapsibleSection screen="ThrowbackThursday" id="your-throwback" index={0} title={d.mine ? 'Change your throwback' : 'Your throwback'}><Card>
         <Text style={T.small}>Pick one of your posts at least {d.minAgeDays} days old.</Text>
         {!posts ? <Wait err={perr} retry={preload} /> : !posts.length ? <Empty text="You don't have a post that's old enough yet." /> : posts.slice(0, 20).map(p =>
           <Row key={p.id} icon={p.mediaUrl ? 'image' : 'text'} title={(p.text || '(media post)').slice(0, 60)} sub={new Date(p.at).toLocaleDateString('en-IN')} onPress={() => setPick(p.id)}
@@ -261,7 +261,7 @@ export function VibeSwap() {
         {waiting ? <Btn kind="ghost" title="Leave the queue" disabled={busy} onPress={() => run(() => call('POST', '/addons/b11/swap/leave'), 'Left')} />
           : <Btn title={busy ? 'Joining…' : `Join ${d.pairedThisMonth ? 'next month' : 'this month'}`} disabled={busy} onPress={() => run(() => call('POST', '/addons/b11/swap/join'), 'You\'re in')} />}
       </Card>
-      <CollapsibleSection screen="VibeSwap" id="your-partner-d-month" index={0} title={`Your partner · ${d.month}`}>{!d.pair ? <Card><Empty text={d.pairedThisMonth ? 'You weren\'t paired this month.' : 'No partner yet — pairs are made once a month.'} /></Card> : <Card>
+      <CollapsibleSection screen="VibeSwap" id="partner" index={0} title={`Your partner · ${d.month}`}>{!d.pair ? <Card><Empty text={d.pairedThisMonth ? 'You weren\'t paired this month.' : 'No partner yet — pairs are made once a month.'} /></Card> : <Card>
         <Row icon="user" title={d.pair.partner ? `${d.pair.partner.name} @${d.pair.partner.handle}` : 'Partner unavailable'} sub={d.pair.complete ? 'Swap complete' : d.pair.theySent ? 'They sent theirs — send yours to unlock it' : 'Waiting on their recommendation'} />
         {d.pair.theirs ? <View style={{ marginTop: 6 }}><Text style={T.tiny}>THEY RECOMMEND</Text><RecView r={d.pair.theirs} show={show} /></View> : null}
         {d.pair.mine ? <View style={{ marginTop: 10 }}><Text style={T.tiny}>YOU SENT</Text><RecView r={d.pair.mine} show={show} /></View> : null}

@@ -54,7 +54,7 @@ export function SunriseNotes() {
         onPress={() => run(() => call('POST', '/addons/b10/sunrise', { text: txt.trim(), time, tzOffset: -new Date().getTimezoneOffset() }).then(() => setTxt('')), 'Scheduled for sunrise')} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <CollapsibleSection screen="SunriseNotes" id="waiting-for-sunrise" index={0} title={`Waiting for sunrise (${d.scheduled.length + d.live.length}/${d.maxPending})`}><Card>
+      <CollapsibleSection screen="SunriseNotes" id="waiting" index={0} title={`Waiting for sunrise (${d.scheduled.length + d.live.length}/${d.maxPending})`}><Card>
         {d.scheduled.map(n => <Row key={n.id} icon="clock" title={n.text} sub={`Shows ${when(n.showAt)}`} right={del(n)} />)}
         {d.live.map(n => <Row key={n.id} icon="spark" title={n.text} sub={`On your profile until ${when(n.hideAt)}`} right={del(n)} />)}
         {!d.scheduled.length && !d.live.length ? <Empty text="Nothing scheduled — write one for tomorrow morning." /> : null}
@@ -140,7 +140,7 @@ export function NeighbourNod() {
         {d.matches.map(m => <Row key={m.user?.id ?? m.at} icon="smile" title={nm(m.user)} sub={`@${m.user?.handle ?? ''} · nodded ${ago(m.at)}`} />)}
         {!d.matches.length ? <Empty text="No mutual nods yet." /> : null}
       </Card></CollapsibleSection>
-      <CollapsibleSection screen="NeighbourNod" id="neighbours-nod-left-today" index={1} title={`Neighbours · ${d.nodsLeft} nod${d.nodsLeft === 1 ? '' : 's'} left today`}><Card>
+      <CollapsibleSection screen="NeighbourNod" id="neighbours" index={1} title={`Neighbours · ${d.nodsLeft} nod${d.nodsLeft === 1 ? '' : 's'} left today`}><Card>
         {d.neighbours.map(n => <Row key={n.user?.id} icon="users" title={nm(n.user)} sub={n.nodded ? 'You nodded — they don\'t know it\'s you' : `@${n.user?.handle ?? ''}`}
           right={n.nodded ? <SmallTag label="Take back" onPress={() => !busy && n.user && run(() => call('DELETE', `/addons/b10/nod/${n.user!.id}`), 'Nod taken back')} />
             : <SmallTag on label="Nod" onPress={() => !busy && n.user && run(() => call('POST', `/addons/b10/nod/${n.user!.id}`), 'Nod sent')} />} />)}
@@ -193,7 +193,7 @@ export function CreatorPollsBoard({ navigation }: any) {
         onPress={() => run(() => call('POST', '/addons/b10/polls', { question: q.trim(), options: clean }).then(() => { setQ(''); setOpts(['', '']); }), 'Question pinned')} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <CollapsibleSection screen="CreatorPollsBoard" id="your-pinned-questions" index={0} title={`Your pinned questions (${d.mine.pinned.length}/${d.maxPinned})`}>
+      <CollapsibleSection screen="CreatorPollsBoard" id="your-pinned" index={0} title={`Your pinned questions (${d.mine.pinned.length}/${d.maxPinned})`}>
         {d.mine.pinned.map(p => <PollCard key={p.id} p={p} busy={busy} run={run} />)}
         {!d.mine.pinned.length ? <Card><Empty text="Nothing pinned — ask your community something." /></Card> : null}
       </CollapsibleSection>
