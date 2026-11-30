@@ -83,3 +83,34 @@ def test_off_by_default_then_cached(client, riya, admin, monkeypatch):
     monkeypatch.undo()
     r = client.get("/link-preview", params={"url": "http://a.example/"}, headers=riya); assert r.status_code == 400   # https only (clean_link)
     r = client.get("/link-preview", params={"url": "https://10.0.0.1/"}, headers=riya); assert r.status_code == 400   # IP literal refused before any fetch
+
+
+@pytest.mark.parametrize("url", ["https://a.example:8443/", "https://a.example:22/", "https://a.example:6379/x"])
+def test_only_web_ports_even_after_a_redirect(url):           # vibeloop3 LK1: no port probing through us
+    with SessionLocal() as db, pytest.raises(HTTPException) as e: LP.fetch(db, url, pool=Pool())
+    assert e.value.status_code == 400
+    with SessionLocal() as db, pytest.raises(HTTPException) as e: LP.fetch(db, "https://a.example/", pool=Pool(_Resp(302, [(b"Location", url.encode())])))
+    assert e.value.status_code == 400
+    with pytest.raises(LP.Refused): LP.CheckedBackend().connect_tcp("a.example", 8443)
+
+
+def test_cache_key_and_charset_and_slow_pages(client, riya, admin, monkeypatch):
+    assert LP.norm("https://A.Example/x#one") == LP.norm("https://a.example/x#two") == "https://a.example/x"
+    assert LP.parse("<title>Café</title>".encode("latin-1"), "https://a.example/", "iso8859-1")["title"] == "Café"
+    assert LP._charset("text/html; charset=ISO-8859-1") == "iso8859-1" and LP._charset("text/html") == "utf-8" and LP._charset("text/html; charset=nope") == "utf-8"
+    set_features(client, admin, linkPreviews=True)
+    monkeypatch.setattr(LP, "fetch", lambda db, url, pool=None: (_ for _ in ()).throw(HTTPException(422, "That page took too long")))
+    client.get("/link-preview", params={"url": "https://slow.example/"}, headers=riya)
+    with SessionLocal() as db:
+        import hashlib
+        v = db.get(LP.M.KV, (LP.NS, hashlib.sha256(b"https://slow.example/").hexdigest()[:40])).value
+        assert v["until"] - LP.M.now_ms() <= LP.SLOW_TTL_MS               # a slow page is tried again within a minute
+
+
+def test_cache_stays_bounded(monkeypatch):
+    monkeypatch.setattr(LP, "KEEP_ROWS", 3)
+    with SessionLocal() as db:
+        for i in range(6): db.add(LP.M.KV(ns=LP.NS, key=f"old{i}", value={"until": 1}))
+        db.commit(); LP.prune(db, LP.M.now_ms()); db.commit()
+        from sqlalchemy import select, func
+        assert db.scalar(select(func.count()).select_from(LP.M.KV).where(LP.M.KV.ns == LP.NS)) == 0
