@@ -139,4 +139,4 @@ def proved(db: Session, u: M.User, ip: str = "") -> None:
     from .routes_security import event
     strip(db, u)
     event(db, u, "password_reset", "the email was confirmed for the first time", ip); audit(db, u.handle, "auth.first_proof")
-    db.add(M.Notice(user_id=u.id, kind="system", title="Your email is confirmed", body="A password had been set on this account before your email was confirmed. It was removed and every other device was signed out. You can set a new one in Login & security.", route="SecurityCenter"))
+    db.add(M.Notice(user_id=u.id, kind="system", title="Your email is confirmed", body="A password had been set on this account before your email was confirmed. It was removed and every other device was signed out. From now on you sign in with a code.", route="SecurityCenter"))

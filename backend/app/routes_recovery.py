@@ -170,6 +170,6 @@ def staff_recover(uid: str, b: RecoverIn, req: Request, a: M.User = Depends(perm
     t.history = [*(t.history or []), {"at": now, "by": a.handle, "status": "actioned", "note": b.note, "public": f"Your account was recovered for {mask_email(new)}. Sign in with your @ID and the code sent there. Is that not your address? Answer here at once."}]
     t.status, t.updated_at = "actioned", now
     _event(db, u, "account_recovered", f"by staff · {t.code}", req)
-    db.add(M.Notice(user_id=uid, kind="system", title="Account recovered", body="Your sign-in email was changed by the VibeLoop team after identity checks. The old password, two-step sign-in, recovery codes and phone number were removed and every device was signed out: sign in with a code to the new email, then set them again in Login & security. Payouts pause for 72 hours."))
+    db.add(M.Notice(user_id=uid, kind="system", title="Account recovered", body="Your sign-in email was changed by the VibeLoop team after identity checks. The old password, two-step sign-in, recovery codes and phone number were removed and every device was signed out: from now on you sign in with a code to the new email. Payouts pause for 72 hours."))
     audit(db, a.handle, "account.recovered", f"{u.handle} {old.split('@')[-1]} → {new.split('@')[-1]} {t.code} · {b.note[:120]}"); db.commit()
     return {"userId": uid, "email": mask_email(new), "ticket": t.code, "payoutsPausedUntil": payout_cooldown(db, uid)}
