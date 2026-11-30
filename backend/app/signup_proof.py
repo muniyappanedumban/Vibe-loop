@@ -1,0 +1,129 @@
+"""Whose account is it? An e-mail address typed into a sign-up proves nothing. Until a code sent to it comes back, the account is UNFINISHED (users.verified false) and
+must not stand in the way of whoever really has the address:
+  * a sign-in code is for a finished account while there is one (account_for);
+  * a code decides by itself which account it belongs to: it is found by the code, never by asking again who is meant (by_code), and a wrong guess counts for the address;
+  * an unfinished sign-up is finished only by the phone that began it (begun_here), so nobody finishes a stranger's by typing a code the stranger's sign-up sent to their address;
+  * unfinished ones don't use up the accounts of an address;
+  * when the address is proved for the first time, whatever was put on the account before that ends: password, two-step, recovery codes, sessions, an unproved phone (proved)."""
+import hashlib, hmac, secrets
+from fastapi import HTTPException, Request
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from . import models as M
+from .security import audit
+
+NS = "signup_from"   # key = user id: the x-device-id the sign-up came with ("" = none was sent)
+
+def device(req: Request | None) -> str: return (req.headers.get("x-device-id") or "").strip()[:64] if req is not None else ""
+
+def remember(db: Session, u: M.User, req: Request) -> str:
+    """Which phone began it, and a ticket for a client that has no id of its own (the ticket is only in the answer to register; here is its hash)."""
+    t = secrets.token_urlsafe(24); db.merge(M.KV(ns=NS, key=u.id, value={"d": device(req), "t": hashlib.sha256(t.encode()).hexdigest()})); return t
+
+def begun_here(db: Session, u: M.User, req: Request | None, ticket: str | None = None) -> str | None:
+    """"sure": the same phone (an id that isn't empty) or the ticket. "loose": nothing says whose it is (a client without an id, or begun before this rule; its codes live five minutes):
+    then one code alone is never enough for a sign-up with a phone, and with one by email only the code itself decides. None: another phone's."""
+    k = db.get(M.KV, (NS, u.id)); v = k.value if k and isinstance(k.value, dict) else None
+    if v is None: return "loose"
+    if ticket and v.get("t") and hmac.compare_digest(hashlib.sha256(ticket.encode()).hexdigest(), v["t"]): return "sure"
+    d = device(req)
+    if v.get("d"): return "sure" if v["d"] == d else None
+    return "loose" if not d else None
+
+def hold(db: Session, email: str) -> None:
+    """The accounts of this address, before anything else is held: two finishes at once, and an erasure, wait for each other instead of passing the limit or standing in a circle."""
+    db.scalars(select(M.User).where(M.User.email == email.strip().lower()).order_by(M.User.id).with_for_update(key_share=True).execution_options(populate_existing=True)).all()
+
+def done(db: Session, u: M.User) -> None:
+    """The sign-up is finished: from here on the phone it began on says nothing. Never without the address proved: a phone proves a phone, and a finished account is the one the
+    address's codes go to. Only finishing asks: an account that is finished already (by phone before this rule, given back by staff, seeded) signs in as always, proved address or not."""
+    if not u.verified:
+        if not u.email_verified: raise HTTPException(403, "Finish sign-up: confirm your email too")
+        u.verified = True
+    if k := db.get(M.KV, (NS, u.id)): db.delete(k)
+
+def accounts(db: Session, email: str) -> list[M.User]:
+    return [a for a in db.scalars(select(M.User).where(M.User.email == email.strip().lower()).order_by(M.User.created_at, M.User.id)) if not (a.settings or {}).get("deletedAt")]
+
+def by_phone_only(u: M.User) -> bool:
+    """Finished with a phone code while nobody had proved the address (possible before this rule). It keeps its phone, its password and its SMS sign-in, but it isn't the address's: it takes
+    neither its codes nor a place among its accounts, and stands in front of nobody who proves it. How it is told apart: every account from before the column was given
+    email_verified = verified (migration e1a2b3c4d5f6), an e-mail code and an address change set it, a recovery by staff removes the phone. Verified, no proved address, a proved phone: only
+    that way (or a seeded demo account that added a phone). Nothing is written to them."""
+    from .perms import STAFF_ROLES
+    return bool(u.verified and not u.email_verified and u.phone_verified) and u.role not in STAFF_ROLES
+
+def in_front(u: M.User):
+    """Among finished accounts of one address: one that proved it before one that didn't; then the older."""
+    return (not u.email_verified, u.created_at or 0, u.id)
+
+def account_for(db: Session, email: str) -> M.User | None:
+    """Who a sign-in code for this address is for: the finished account that proved it (the oldest), else the oldest finished; only when there is none, the newest unfinished sign-up."""
+    all_ = [a for a in accounts(db, email) if not by_phone_only(a)]; done = [a for a in all_ if a.verified]
+    return min(done, key=in_front) if done else all_[-1] if all_ else None
+
+def finished(db: Session, email: str) -> int:
+    return len(theirs(db, email))
+
+def theirs(db: Session, email: str) -> list[M.User]:
+    """The accounts that are the address's own."""
+    return [a for a in accounts(db, email) if a.verified and not by_phone_only(a)]
+
+def room(db: Session, email: str) -> None:
+    from .user_app import setting
+    if finished(db, email) >= (mx := setting(db, "limits.maxAccounts")): raise HTTPException(409, f"This email already has {mx} accounts")
+
+ASKED = 5
+def by_code(db: Session, users: list[M.User], *, purpose: str, channel: str, code: str) -> tuple[M.OtpRequest, M.User]:
+    """The live code row (newest of each account) that this code opens, and its account. Asked are the sign-in code and the five newest sign-ups under way, so a guess is worth at
+    most six in a million; a wrong one counts for all of them, whichever was meant, and at five wrong ones that are all shut. The caller holds the accounts (hold)."""
+    from .routes_identity import OTP_MAX_ATTEMPTS, otp_hash
+    bad = HTTPException(400, "Invalid or expired code"); now = M.now_ms(); rows = []
+    for u in users:
+        r = db.scalar(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.purpose == purpose, M.OtpRequest.channel == channel, M.OtpRequest.code_hash.isnot(None)).order_by(M.OtpRequest.at.desc(), M.OtpRequest.id.desc()).limit(1))
+        if r and not r.used_at and r.expires_at >= now: rows.append((r, u))
+    rows.sort(key=lambda x: -x[0].at); live = sorted([x for x in rows if x[1].verified][:1] + [x for x in rows if not x[1].verified][:ASKED], key=lambda x: x[0].id)
+    if not live: raise bad
+    for r, _ in live: db.refresh(r, with_for_update=True)   # two guesses at once count as two
+    live = [(r, u) for r, u in live if not r.used_at]
+    open_ = [(r, u) for r, u in live if r.attempts < OTP_MAX_ATTEMPTS]
+    if not open_: db.rollback(); raise (HTTPException(429, "Too many wrong attempts — request a new code") if live else bad)
+    code = (code or "").strip()
+    if len(code) == 6 and code.isascii() and code.isdigit():
+        for r, u in open_:
+            if hmac.compare_digest(otp_hash(r.id, code), r.code_hash): return r, u
+    for r, _ in live: r.attempts += 1
+    shut = all(r.attempts >= OTP_MAX_ATTEMPTS for r, _ in live); db.commit()
+    raise (HTTPException(429, "Too many wrong attempts — request a new code") if shut else bad)
+
+def use(r: M.OtpRequest): r.used_at, r.verified = M.now_ms(), True
+
+def unproved_with_password(u: M.User) -> bool:
+    from .perms import STAFF_ROLES
+    return not (u.email_verified or u.verified) and u.role not in STAFF_ROLES and not (u.password_hash or "!").startswith("!")
+
+def waits_for_second_step(db: Session, u: M.User) -> bool:
+    """An unproved account with a password AND a second factor: the code alone takes nothing away (somebody who can read the mailbox would pass both). It asks for the second step first;
+    who can answer it keeps everything (confirmed). Whoever can't, because a stranger had set it, isn't locked out: they sign up, unfinished accounts stand in nobody's way, and from then
+    on the code is for THEIR account."""
+    from .routes_security import mfa_on
+    return unproved_with_password(u) and mfa_on(db, u)
+
+def confirmed(db: Session, u: M.User, how: str) -> None:
+    """After the second step of a sign-in by a code to the address or by Google: both were shown, so it is the owner's own account, password and all."""
+    if how in ("email code", "google") and not u.verified: room(db, u.email); u.email_verified = True; done(db, u)
+
+def proved(db: Session, u: M.User, ip: str = "") -> None:
+    """The address was proved just now. If it never was before and somebody had already put a password on the account (POST /auth/signup), that wasn't the owner's doing as far as we can
+    know: everything a stranger could come back with ends. Caller commits. (Not asked when waits_for_second_step.)"""
+    strange, u.email_verified = unproved_with_password(u), True
+    if not strange: return
+    from .session_end import end
+    from .routes_security import event
+    u.password_hash = "!otp-only"; u.totp_secret = None; u.mfa_required = False; u.token_version = (u.token_version or 0) + 1
+    u.phone, u.phone_verified = None, False      # also a proved one: whoever held the password could prove their own phone, and come back by SMS
+    for r in db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.used_at.is_(None)).order_by(M.OtpRequest.id).with_for_update()): r.used_at = M.now_ms()      # and no code already on its way to them
+    if k := db.get(M.KV, ("email_change", u.id)): db.delete(k)
+    db.query(M.RecoveryCode).filter(M.RecoveryCode.user_id == u.id).delete(); end(db, u.id, tell=False)
+    event(db, u, "password_reset", "the email was confirmed for the first time", ip); audit(db, u.handle, "auth.first_proof")
+    db.add(M.Notice(user_id=u.id, kind="system", title="Your email is confirmed", body="A password had been set on this account before your email was confirmed. It was removed and every other device was signed out. From now on you sign in with a code.", route="SecurityCenter"))

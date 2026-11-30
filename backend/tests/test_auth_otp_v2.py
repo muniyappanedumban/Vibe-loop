@@ -50,11 +50,11 @@ def test_mask_phone():
 def test_register_sends_both_and_needs_both(client):
     r = signup(client)
     assert r["channel"] == "both" and r["phone"]["to"] == "+91 98•••••210" and {c for c, *_ in SENT} == {"email", "sms"}
-    one = client.post("/auth/register/verify", json={"email": "neha@example.com", "emailCode": r["email"]["demoCode"]}).json()
+    one = client.post("/auth/register/verify", json={"email": "neha@example.com", "emailCode": r["email"]["demoCode"], "ticket": r["signupTicket"]}).json()
     assert one == {"done": False, "emailVerified": True, "phoneVerified": False}
     # an email login code can't activate a half-verified sign-up
     assert client.post("/auth/otp/verify", json={"identifier": "neha@example.com", "code": r["email"]["demoCode"]}).status_code in (400, 403)
-    done = client.post("/auth/register/verify", json={"email": "neha@example.com", "phoneCode": r["phone"]["demoCode"]}).json()
+    done = client.post("/auth/register/verify", json={"email": "neha@example.com", "phoneCode": r["phone"]["demoCode"], "ticket": r["signupTicket"]}).json()
     assert done["done"] and done["token"] and done["needsPhone"] is False
     db = SessionLocal(); u = db.scalar(select(M.User).where(M.User.email == "neha@example.com"))
     assert u.verified and u.email_verified and u.phone_verified and u.phone == "+919876543210"; db.close()
@@ -88,7 +88,7 @@ def test_resend_cooldown_and_new_code_supersedes(client):
     again = client.post("/auth/otp/resend", json={"email": "neha@example.com", "channel": "sms"}).json()
     old = client.post("/auth/register/verify", json={"email": "neha@example.com", "phoneCode": r["phone"]["demoCode"]})
     assert old.status_code == 400 or r["phone"]["demoCode"] == again["demoCode"]
-    assert client.post("/auth/register/verify", json={"email": "neha@example.com", "phoneCode": again["demoCode"]}).json()["phoneVerified"] is True
+    assert client.post("/auth/register/verify", json={"email": "neha@example.com", "phoneCode": again["demoCode"], "ticket": r["signupTicket"]}).json()["phoneVerified"] is True
 
 
 def test_duplicate_phone(client):

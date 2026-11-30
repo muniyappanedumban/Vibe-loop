@@ -130,9 +130,10 @@ def resend_wait(db: Session, u: M.User, purpose: str, channel: str) -> int:
                                                            M.OtpRequest.expires_at > 0).order_by(M.OtpRequest.at.desc()).limit(1))
     return max(0, (last - OTP_TTL_MS + RESEND_SEC * 1000 - M.now_ms()) // 1000 + 1) if last else 0
 
-def pending_signup(db: Session, email: str) -> M.User | None:
-    """Newest unfinished sign-up for this email (not yet active)."""
-    return db.scalar(select(M.User).where(M.User.email == email.strip().lower(), M.User.verified == False).order_by(M.User.created_at.desc()).limit(1))  # noqa: E712
+def pending_signups(db: Session, email: str, req: Request, ticket: str | None = None) -> list[M.User]:
+    """Unfinished sign-ups of this email that were begun on the asking phone, newest first."""
+    from .signup_proof import accounts, begun_here
+    return [a for a in reversed(accounts(db, email)) if not a.verified and (a.password_hash or "!").startswith("!") and begun_here(db, a, req, ticket)][:5]
 
 def login_extras(db: Session, u: M.User) -> dict:
     from .user_app import setting
@@ -143,33 +144,47 @@ def login_extras(db: Session, u: M.User) -> dict:
 
 # ---------- sign-up: verify both ----------
 class RegVerifyIn(BaseModel):
+    ticket: str | None = Field(default=None, max_length=60)   # from register; for a client that sends no x-device-id
     email: str = Field(min_length=5, max_length=200)
     emailCode: str | None = Field(default=None, max_length=10); phoneCode: str | None = Field(default=None, max_length=10)
 
 @router.post("/auth/register/verify")
 def register_verify(b: RegVerifyIn, req: Request, db: Session = Depends(get_db)):
-    ip = client_ip(req); u = pending_signup(db, b.email)
-    if not u: raise HTTPException(400, "Invalid or expired code")
-    if b.emailCode and not u.email_verified:
-        check(db, u, purpose="reg_email", channel="email", code=b.emailCode, ip=ip); u.email_verified = True
-    if b.phoneCode and u.phone and not u.phone_verified:
-        if not free_phone_from_pending(db, u.phone, u.id): raise HTTPException(409, "This number is already used by another account")
-        check(db, u, purpose="reg_phone", channel="sms", code=b.phoneCode, ip=ip); u.phone_verified = True
-    done = u.email_verified and (u.phone_verified or not u.phone)
+    ip = client_ip(req); from . import signup_proof as SP
+    enforce("otp_verify", f"reg:{b.email.strip().lower()}:{SP.device(req)}", ip)   # per phone: a stranger can't use up the tries of whoever has the address
+    SP.hold(db, b.email); mine = pending_signups(db, b.email, req, b.ticket)
+    if not mine: raise HTTPException(400, "Invalid or expired code")
+    # Each code is looked up by itself and both must belong to the same sign-up; nothing is written before both are right.
+    er = pr = u = None
+    if b.emailCode and any(not a.email_verified for a in mine): er, u = SP.by_code(db, [a for a in mine if not a.email_verified], purpose="reg_email", channel="email", code=b.emailCode)
+    if b.phoneCode:
+        of = [a for a in ([u] if u else mine) if a.phone and not a.phone_verified]
+        if of:
+            pr, v = SP.by_code(db, of, purpose="reg_phone", channel="sms", code=b.phoneCode)
+            if not free_phone_from_pending(db, v.phone, v.id): raise HTTPException(409, "This number is already used by another account")
+            u = v
+    u = u or mine[0]
+    # Nothing says whose sign-up it is: then both codes in one request, or nothing. Else typing the code a stranger's sign-up had mailed would prove the address for the stranger's.
+    if SP.begun_here(db, u, req, b.ticket) != "sure" and u.phone and not (er and pr): db.rollback(); raise HTTPException(400, "Enter both codes together")
+    if er: SP.use(er); SP.proved(db, u, ip); audit(db, u.handle, "auth.otp_verified.email", "reg_email")
+    if pr: SP.use(pr); u.phone_verified = True; audit(db, u.handle, "auth.otp_verified.sms", "reg_phone")
+    # Nobody is signed in without a code proved now: somebody else's sign-up with the same number takes it off an unfinished one (free_phone_from_pending), and what is left would be "done".
+    done = bool(er or pr) and u.email_verified and (u.phone_verified or not u.phone)
     if not done:
         db.commit(); return {"done": False, "emailVerified": u.email_verified, "phoneVerified": u.phone_verified}
-    u.verified = True; audit(db, u.handle, "auth.register_verified", "email+phone" if u.phone else "email")
+    SP.room(db, u.email)
+    SP.done(db, u); audit(db, u.handle, "auth.register_verified", "email+phone" if u.phone else "email")
     from .v2common import user_json
     from .routes_security import sign_in_or_challenge
-    accounts = db.scalars(select(M.User).where(M.User.email == u.email, M.User.verified == True).order_by(M.User.created_at)).all()  # noqa: E712
+    accounts = SP.theirs(db, u.email) if not SP.by_phone_only(u) else [u]
     return sign_in_or_challenge(db, u, req, "sign-up codes", {"done": True, "user": {**user_json(u), "role": u.role}, "accounts": [user_json(a) for a in accounts], **login_extras(db, u)}, proved=True)
 
-class ResendIn(BaseModel): email: str = Field(min_length=5, max_length=200); channel: str = Field(pattern=r"^(email|sms)$")
+class ResendIn(BaseModel): ticket: str | None = Field(default=None, max_length=60); email: str = Field(min_length=5, max_length=200); channel: str = Field(pattern=r"^(email|sms)$")
 
 @router.post("/auth/otp/resend")
 def resend(b: ResendIn, req: Request, db: Session = Depends(get_db)):
     """Resend one channel's code for a pending sign-up. Unknown email: same answer, nothing sent."""
-    ip = client_ip(req); u = pending_signup(db, b.email)
+    ip = client_ip(req); u = next(iter(pending_signups(db, b.email, req, b.ticket)), None)
     purpose = "reg_phone" if b.channel == "sms" else "reg_email"
     if u and (wait := resend_wait(db, u, purpose, b.channel)) > 0:
         raise HTTPException(429, f"Wait {wait} s before asking for a new code", headers={"Retry-After": str(wait)})

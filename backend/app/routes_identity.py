@@ -26,7 +26,7 @@ from .ratelimit import client_ip  # X-Forwarded-For honoured only with TRUST_PRO
 def otp_hash(otp_id: str, code: str) -> str: return hmac.new(OTP_SECRET, f"{otp_id}:{code}".encode(), hashlib.sha256).hexdigest()
 
 def resolve(db: Session, identifier: str) -> M.User | None:
-    """@handle → that account. email → newest unverified account (just registered) else oldest verified account."""
+    """@handle → that account. email → the oldest finished account, else the newest unfinished sign-up (signup_proof)."""
     ident = identifier.strip()
     from .auth_otp import detect
     try: kind, norm = detect(ident)
@@ -36,10 +36,8 @@ def resolve(db: Session, identifier: str) -> M.User | None:
         return u if u and not (u.settings or {}).get("deletedAt") else None
     if "@" in ident[1:]:
         # suspended accounts can still sign in — every endpoint except appeals / standing / export / delete answers 403
-        accts = db.scalars(select(M.User).where(M.User.email == ident.lower()).order_by(M.User.created_at)).all()
-        accts = [a for a in accts if not (a.settings or {}).get("deletedAt")]
-        unv = [a for a in accts if not a.verified]
-        return unv[-1] if unv else (accts[0] if accts else None)
+        from .signup_proof import account_for
+        return account_for(db, ident)
     u = find_by_handle(db, ident)
     return u if u and not (u.settings or {}).get("deletedAt") else None
 
@@ -101,8 +99,8 @@ def register(b: RegisterIn, req: Request, db: Session = Depends(get_db)):
         phone = normalize_phone(b.phone)
         if not phone: raise HTTPException(400, "Enter a valid mobile number (10 digits)")
         if not free_phone_from_pending(db, phone): raise HTTPException(409, "This number is already used by another account")
-    if db.scalar(select(func.count()).select_from(M.User).where(M.User.email == email)) >= (mx := ua_setting(db, "limits.maxAccounts")):
-        raise HTTPException(409, f"This email already has {mx} accounts")
+    from . import signup_proof as SP
+    SP.room(db, email)
     from .routes_trust import check_age, apply_age
     age = check_age(db, b.birthDate)
     ip = client_ip(req)
@@ -112,12 +110,12 @@ def register(b: RegisterIn, req: Request, db: Session = Depends(get_db)):
                hue=secrets.randbelow(360), profile={})
     apply_age(db, u, b.birthDate, age)
     if phone: u.phone = phone
-    db.add(u); db.flush(); audit(db, u.handle, "auth.register")
-    if not phone: return issue_otp(db, u, email, ip)  # older apps: email-only sign-up, unchanged
+    db.add(u); db.flush(); ticket = SP.remember(db, u, req); audit(db, u.handle, "auth.register")
+    if not phone: return {**issue_otp(db, u, email, ip), "signupTicket": ticket}  # older apps: email-only sign-up, unchanged
     from .auth_otp import issue
     e = issue(db, u, channel="email", purpose="reg_email", target=email, identifier=email, ip=ip)
     ph = issue(db, u, channel="sms", purpose="reg_phone", target=phone, identifier=phone, ip=ip)
-    return {"sent": True, "channel": "both", "to": e["to"], "expiresIn": e["expiresIn"], "email": e, "phone": ph,
+    return {"sent": True, "signupTicket": ticket, "channel": "both", "to": e["to"], "expiresIn": e["expiresIn"], "email": e, "phone": ph,
             **({"demoCode": e["demoCode"]} if "demoCode" in e else {})}
 
 class OtpReqIn(BaseModel): identifier: str = Field(min_length=3, max_length=200)
@@ -143,34 +141,37 @@ def otp_request(b: OtpReqIn, req: Request, db: Session = Depends(get_db)):
         last = db.scalar(select(func.max(M.OtpRequest.expires_at)).where(M.OtpRequest.identifier == ident[:200], M.OtpRequest.expires_at > 0))
         if last and (wait := last - OTP_TTL_MS + cd * 1000 - M.now_ms()) > 0:
             raise HTTPException(429, f"Wait {wait // 1000 + 1} s before asking for a new code", headers={"Retry-After": str(wait // 1000 + 1)})
-    return issue_otp(db, resolve(db, ident), ident, ip)
+    u = resolve(db, ident)
+    from .signup_proof import by_phone_only
+    return issue_otp(db, None if u and by_phone_only(u) else u, ident, ip)   # also by its @ID: a code mailed to an address it never proved would make it the address's. The same answer, no code
 
-class OtpVerifyIn(BaseModel): identifier: str = Field(min_length=3, max_length=200); code: str = Field(min_length=1, max_length=10)
+class OtpVerifyIn(BaseModel): identifier: str = Field(min_length=3, max_length=200); code: str = Field(min_length=1, max_length=10); ticket: str | None = Field(default=None, max_length=60)
 @router.post("/auth/otp/verify")
 def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
     ident, ip = b.identifier.strip(), client_ip(req)
     enforce("otp_verify", ident.lower(), ip)
     bad = HTTPException(400, "Invalid or expired code")
-    u = resolve(db, ident)
-    if not u: raise bad
+    from . import signup_proof as SP
     from .auth_otp import detect
     channel = "sms" if detect(ident)[0] == "phone" else "email"
-    r = db.scalar(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.code_hash != None, M.OtpRequest.purpose == "login",  # noqa: E711
-                                             M.OtpRequest.channel == channel).order_by(M.OtpRequest.at.desc()).limit(1))
-    if not r or r.used_at or r.expires_at < M.now_ms(): raise bad
-    if r.attempts >= OTP_MAX_ATTEMPTS: raise HTTPException(429, "Too many wrong attempts — request a new code")
-    code = b.code.strip()
-    ok = len(code) == 6 and code.isdigit() and hmac.compare_digest(otp_hash(r.id, code), r.code_hash)
-    if not ok:
-        r.attempts += 1; db.commit()
-        if r.attempts >= OTP_MAX_ATTEMPTS: raise HTTPException(429, "Too many wrong attempts — request a new code")
-        raise bad
-    r.used_at, r.verified = M.now_ms(), True
-    if channel == "email": u.email_verified = True
-    if not u.verified and u.phone and not u.phone_verified:
-        raise HTTPException(403, "Finish sign-up: verify your phone number too")  # a phone sign-up is active only when both are verified
-    u.verified = True; audit(db, u.handle, "auth.otp_login", channel)
-    accounts = db.scalars(select(M.User).where(M.User.email == u.email, M.User.verified == True).order_by(M.User.created_at)).all()  # noqa: E712
+    if channel == "email" and "@" in ident[1:]: SP.hold(db, ident); users = SP.accounts(db, ident)
+    else:
+        u = resolve(db, ident); users = [u] if u else []
+        if u: SP.hold(db, u.email)
+    # An unfinished sign-up by email only: the code decides. One of another phone: not. An account made with a password has no phone to ask for; the first proof cleans it (proved).
+    users = [a for a in users if (a.verified and (channel != "email" or not SP.by_phone_only(a))) or not a.verified and (not (a.password_hash or "!").startswith("!") or SP.begun_here(db, a, req, b.ticket))]
+    if not users: raise bad
+    r, u = SP.by_code(db, users, purpose="login", channel=channel, code=b.code); SP.use(r)
+    if not u.verified and u.phone and not u.phone_verified and (u.password_hash or "!").startswith("!"):
+        db.commit(); raise HTTPException(403, "Finish sign-up: verify your phone number too")  # a phone sign-up is active only when both are verified
+    if not u.verified: SP.room(db, u.email)
+    if not u.verified and channel != "email" and not u.email_verified: db.rollback(); raise HTTPException(403, "Finish sign-up: confirm your email too")      # no session, the code is left as it was
+    if channel == "email" and SP.waits_for_second_step(db, u):
+        from .routes_security import sign_in_or_challenge
+        audit(db, u.handle, "auth.otp_login", channel); return sign_in_or_challenge(db, u, req, "email code", proved=True)   # a ticket for the second step, never a token
+    if channel == "email": SP.proved(db, u, ip)
+    SP.done(db, u); audit(db, u.handle, "auth.otp_login", channel)
+    accounts = SP.theirs(db, u.email) if not SP.by_phone_only(u) else [u]
     from .routes_security import sign_in_or_challenge
     from .auth_otp import login_extras
     return sign_in_or_challenge(db, u, req, "phone code" if channel == "sms" else "email code",
