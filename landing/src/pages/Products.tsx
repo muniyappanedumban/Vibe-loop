@@ -104,7 +104,7 @@ export function ProductDetail() {
         </div>
       </section>
 
-      <CtaBand title={`Get ${app.name}.`} body={`${app.name} is published by Dendo on the official app stores.`}
+      <CtaBand title={`Get ${app.name}.`} body={`${app.name} is published by Dendo on the official app stores. VibeLoop only shows it here: you order and pay inside ${app.name}, with its own account.`}
         primary={{ to: '/products', label: 'All Dendo apps', id: `product_${app.id}_all` }} secondary={{ to: '/about', label: 'About Dendo', id: `product_${app.id}_about` }} />
     </>
   );
