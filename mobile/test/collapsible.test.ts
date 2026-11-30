@@ -105,3 +105,10 @@ test('main buttons stay fixed at the bottom: Create, Personas, Wander list, lead
     assert.ok(i > 0 && ff > 0 && i - ff < 400 && s.slice(ff - 20, ff).includes('</Screen>'), f);
   }
 });
+test('screens with a fixed footer sit in FooterHost so the keyboard never covers the button (vibeloop3 L1)', () => {
+  for (const f of ['src/screens/Studio.tsx', 'src/screens/Chains.tsx', 'src/screens/extras/B13.tsx', 'src/screens/LeadFormFill.tsx', 'src/screens/Business.tsx']) {
+    const s = readFileSync(f, 'utf8'); const k = s.indexOf('</FixedFooter>'); assert.ok(k > 0 && s.lastIndexOf('<FooterHost>', k) > 0 && s.indexOf('</FooterHost>', k) > k, f);
+  }
+  const ui = readFileSync('src/components/UI.tsx', 'utf8');
+  assert.match(ui, /enabled=\{!outerKav\}/); assert.match(ui, /FooterHostCtx\.Provider value=\{true\}/);
+});

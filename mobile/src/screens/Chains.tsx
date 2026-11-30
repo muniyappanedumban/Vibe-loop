@@ -1,4 +1,4 @@
-import { FixedFooter } from '../components/UI';
+import { FixedFooter, FooterHost } from '../components/UI';
 // Signature screens: Blink Chain player, Watch-party, Personas editor.
 import React, { useEffect, useRef, useState } from 'react';
 import { withParams } from '../components/RouteGuard';
@@ -129,7 +129,7 @@ export function Personas({ navigation }: any) {
   const save = () => call<any>('PUT', '/me/personas', { close: closeOn && face('close').name.trim() ? face('close') : null, work: workOn && face('work').name.trim() ? face('work') : null, workIds: d.workIds })
     .then(r => { setD(r); show('Personas saved'); }).catch(e => show(e.message, 'err'));
   return (
-    <View style={{ flex: 1 }}><Screen>
+    <FooterHost><Screen>
       <Header title="Personas" sub="One account · the right face for each audience" />
       <Card style={{ marginBottom: S.md }}><Row icon="globe" title="Public face" sub={`${d.public.name} · everyone else sees this (edit it in Edit profile)`} /></Card>
       {(['close', 'work'] as const).map(k => (
@@ -141,7 +141,7 @@ export function Personas({ navigation }: any) {
             <Field label="Bio" value={face(k).bio} onChangeText={v => set(k, { bio: v })} maxLength={300} multiline /></> : null}
         </Card>))}
       <Text style={[T.small, { marginBottom: S.md }]}>Add people to your work list from their profile (“Show my work face”).</Text>
-    </Screen><FixedFooter><Btn style={{ flex: 1 }} title="Save Personas" icon="check" onPress={save} /></FixedFooter>{toast}</View>
+    </Screen><FixedFooter><Btn style={{ flex: 1 }} title="Save Personas" icon="check" onPress={save} /></FixedFooter>{toast}</FooterHost>
   );
 }
 

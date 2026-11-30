@@ -26,7 +26,8 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
   const sh = useScrollHost(extra);
   const inner = <View ref={sh.inner} collapsable={false} style={[{ paddingTop: ins.top + 8, paddingHorizontal: pad ? S.lg + 4 : 0, paddingBottom: bottom }, style]}>{children}</View>;
   // KeyboardAvoidingView: Android is edge-to-edge, so the keyboard would otherwise cover fields low on the page.
-  return <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.bg }}>{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScroll={sh.onScroll} scrollEventThrottle={100}>{inner}</ScrollView><BackToTop show={sh.far} onPress={sh.toTop} tint={C.violet} /></ScrollHostCtx.Provider> : inner}</KeyboardAvoidingView>;
+  const outerKav = React.useContext(FooterHostCtx);  // inside FooterHost the outer KAV handles the keyboard (no double padding)
+  return <KeyboardAvoidingView behavior="padding" enabled={!outerKav} style={{ flex: 1, backgroundColor: C.bg }}>{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScroll={sh.onScroll} scrollEventThrottle={100}>{inner}</ScrollView><BackToTop show={sh.far} onPress={sh.toTop} tint={C.violet} /></ScrollHostCtx.Provider> : inner}</KeyboardAvoidingView>;
 }
 
 export function Header({ title, sub, right, back = true }: { title: string; sub?: string; right?: React.ReactNode; back?: boolean }) {
@@ -281,3 +282,9 @@ export function FixedFooter({ children, bg = C.bg }: { children: React.ReactNode
   const ins = useSafeAreaInsets();
   return <View style={{ paddingHorizontal: S.lg + 4, paddingTop: 10, paddingBottom: Math.max(ins.bottom, 10), backgroundColor: bg, borderTopWidth: 1, borderTopColor: C.line, flexDirection: 'row', gap: 8 }}>{children}</View>;
 }
+/** Wraps a screen that has a FixedFooter: the keyboard pushes the footer up instead of covering it (vibeloop3 L1); the inner Screen then skips its own KAV.
+ *  Use in place of the screen's outer <View style={{ flex: 1 }}>. */
+export function FooterHost({ children }: { children: React.ReactNode }) {
+  return <FooterHostCtx.Provider value={true}><KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>{children}</KeyboardAvoidingView></FooterHostCtx.Provider>;
+}
+const FooterHostCtx = React.createContext(false);
