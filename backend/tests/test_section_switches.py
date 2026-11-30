@@ -29,7 +29,9 @@ def test_the_registry_knows_them():
 def test_every_name_the_app_reads_is_there():
     from app.config_resolver import BASE
     names = "groupInvites collabRequests createHub feedPrefs library live loops nearby postArchive recall studioFx addonsHub brandEnquiry catalog earn insights keepers levelUp memeMaker posterMaker socOriginals discover".split()
-    assert all(n in BASE["features"] for n in names) and BASE["features"]["nearby"] is False and all(BASE["features"][n] for n in names if n not in ("nearby", "live"))
+    import app.main  # noqa: F401  (routes_soc_originals registers its own default)
+    off = ("nearby", "live", "socOriginals")   # socOriginals: its module defaults it OFF (Secret Cheer, First 100, Color Day, Fame); vibeloop1 30 Nov
+    assert all(n in BASE["features"] for n in names) and BASE["features"]["nearby"] is False and BASE["features"]["socOriginals"] is False and all(BASE["features"][n] for n in names if n not in off)
 
 @pytest.mark.parametrize("name,path", [("groupInvites", "/me/group-invites"), ("collabRequests", "/me/collab-requests"), ("recall", "/me/recently-viewed")])
 def test_what_a_person_must_see_to_decline_or_clear_stays_readable(client, riya, admin, name, path):
