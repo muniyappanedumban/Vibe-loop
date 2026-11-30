@@ -70,3 +70,18 @@ def test_row1664_release_visibility_is_one_of_the_three(client, riya):
     for v in ("everyone", "private", "", "PUBLIC"):
         assert client.post("/loops/l1/publish", headers=riya, json={"visibility": v, "approvalToken": tok(f"l1:{v}"), "rights": rights}).status_code == 422, v
     assert client.post("/loops/l1/publish", headers=riya, json={"visibility": "unlisted", "approvalToken": tok("l1:unlisted"), "rights": rights}).status_code == 200
+
+
+def test_row1666_a_release_names_who_approved_it_and_the_token(client, riya):
+    t = client.post("/approvals", headers=riya, json={"action": "publish", "payload": "l1:public"}).json()
+    r = client.post("/loops/l1/publish", headers=riya, json={"visibility": "public", "approvalToken": t["token"], "rights": {"rights": True, "music": True, "consent": True}}).json()
+    assert r["publish"]["approver"] == "@riya.makes" and r["publish"]["tokenId"] == t["id"]
+
+
+def test_row1671_a_restricted_persons_comment_waits_for_the_author(client, riya):
+    from tests.conftest import login
+    u1 = login(client, "u1@demo.vibeloop.app")
+    pid = client.post("/posts", headers=riya, json={"kind": "thought", "text": "comments welcome"}).json()["id"]
+    assert client.post(f"/posts/{pid}/comments", headers=u1, json={"text": "first!"}).json()["held"] is False
+    client.post("/edges/restrict/u1", headers=riya)
+    assert client.post(f"/posts/{pid}/comments", headers=u1, json={"text": "second, friendly words"}).json()["held"] is True
