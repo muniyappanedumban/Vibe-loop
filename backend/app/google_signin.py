@@ -76,8 +76,11 @@ def google_sign_in(b: GoogleIn, req: Request, db: Session = Depends(get_db)):
     from . import signup_proof as SP
     users = [x for x in users if not SP.by_phone_only(x) and (x.verified or not x.phone or x.phone_verified)]   # a sign-up that still waits for its phone isn't finished this way
     if not users: return JSONResponse({"needsSignup": True, "email": email, "name": (claims.get("name") or "")[:80]}, status_code=404)
-    users.sort(key=lambda x: (not x.verified, SP.given_back(db, x), SP.late(db, x), *SP.in_front(x)))   # a finished one first; Google proves the address, so whatever stood on an unproved one before ends
     SP.hold(db, email)
+    db.expire_all()   # the list itself is asked again: somebody may have finished, moved here or away, been suspended or erased while this waited
+    users = [x for x in SP.accounts(db, email) if not x.suspended and not SP.by_phone_only(x) and (x.verified or not x.phone or x.phone_verified)]
+    if not users: raise HTTPException(401, "Sign in again")
+    users.sort(key=lambda x: (not x.verified, SP.given_back(db, x), SP.late(db, x), *SP.in_front(x)))   # a finished one first; Google proves the address, so whatever stood on an unproved one before ends
     if not users[0].verified: SP.room(db, email)
     if not SP.waits_for_second_step(db, users[0]): SP.proved(db, users[0], client_ip(req)); SP.done(db, users[0])
     u = users[0]   # an email may hold several accounts: Google signs in to the first; switch accounts in the app as usual

@@ -98,9 +98,16 @@ class ConfirmIn(BaseModel):
 @router.post("/me/email/change/confirm")
 def change_confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
     enforce("otp_verify", u.id, client_ip(req))
-    # locked first: of two confirms with the same codes the second finds the change already made
-    row = db.scalar(select(M.KV).where(M.KV.ns == "email_change", M.KV.key == u.id).with_for_update().execution_options(populate_existing=True)); st = dict(row.value) if row else {}
-    if not st.get("newEmail"): raise HTTPException(400, "Start an email change first")
+    # the new address and this person first (as strip, the sign-up and own_email do), then the row: of two confirms with the same codes the second finds the change already made
+    from .signup_proof import hold
+    first = _kv(db, "email_change", u.id); to = first.value.get("newEmail") if first and isinstance(first.value, dict) else None
+    if not to: raise HTTPException(400, "Start an email change first")
+    hold(db, to, u.id)
+    from .signup_proof import still_in
+    if u.suspended or (u.settings or {}).get("deletedAt"): raise HTTPException(403, "Account suspended")
+    if sid and not still_in(db, u, sid): raise HTTPException(401, "Session ended — sign in again")
+    row = db.scalar(select(M.KV).where(M.KV.ns == "email_change", M.KV.key == u.id).with_for_update().execution_options(populate_existing=True)); st = dict(row.value) if row and isinstance(row.value, dict) else {}
+    if st.get("newEmail") != to: raise HTTPException(400, "Start an email change first")   # another one was begun meanwhile
     if M.now_ms() > st.get("exp", 0) or st.get("tries", 0) >= MAX_TRIES: raise HTTPException(400, "These codes expired — start again")
     ok = hmac.compare_digest(st["cur"], _h(u.id, "cur", b.currentCode)) and hmac.compare_digest(st["new"], _h(u.id, "new", b.newCode))
     if ok and u.totp_secret:
@@ -114,6 +121,7 @@ def change_confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user)
     old = u.email; u.email = st["newEmail"]; u.verified = True; u.email_verified = True
     from .signup_proof import joins
     joins(db, u)   # behind whoever proved the new address before; a mark about the address it leaves goes
+    for r in db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.used_at.is_(None)).order_by(M.OtpRequest.id).with_for_update()): r.used_at = M.now_ms()   # a code mailed to the address it left opens nothing
     row.value = {"starts": st.get("starts", [])}
     from .session_end import phones_of, move_phones
     mine = phones_of(db, u.id, sid)   # this phone gets a new sign-in below and keeps its push messages

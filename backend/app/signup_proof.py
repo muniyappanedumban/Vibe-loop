@@ -7,7 +7,7 @@ must not stand in the way of whoever really has the address:
   * when the address is proved for the first time, whatever was put on the account before that ends: password, two-step, recovery codes, sessions, an unproved phone (proved)."""
 import hashlib, hmac, secrets
 from fastapi import HTTPException, Request
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 from . import models as M
 from .security import audit
@@ -32,8 +32,30 @@ def begun_here(db: Session, u: M.User, req: Request | None, ticket: str | None =
     if v.get("d"): return "sure" if v["d"] == d else None
     return "loose" if not d else None
 
+# THE LOCK ORDER of everything that gives an address to an account or an account to an address. Each step may be left out, none may be taken after a later one:
+#   1. the address (one_at_a_time), ONE to a transaction, before any row of users: hold() takes it, nobody else
+#   2. its accounts and the one concerned, by id (hold)
+#   3. rows about that one: the KV row of the change or the proof, code rows, a recovery's ticket, sessions, notices
+# The doors: register/verify, otp/verify, Google, the second step, recovery by staff, own_email, change_confirm. An erasure takes 2 and 3 and never 1.
+def address_key(email: str) -> int:
+    """A number that fits a bigint and gives nothing away where locks and statements are shown or logged: keyed, so that it can't be found by trying addresses either."""
+    from .config import OTP_SECRET
+    return int.from_bytes(hmac.new(OTP_SECRET, b"address-lock:" + email.strip().lower().encode(), hashlib.sha256).digest()[:8], "big", signed=True)
+
+def still_in(db: Session, u: M.User, sid: str | None) -> bool:
+    """After the wait: this sign-in wasn't ended meanwhile (sign out everywhere, a recovery), the person neither suspended nor erased. u was read again by hold."""
+    s = db.get(M.AuthSession, sid, populate_existing=True) if sid else None
+    return s is not None and s.user_id == u.id and not s.revoked_at and not u.suspended and not (u.settings or {}).get("deletedAt")
+
+def one_at_a_time(db: Session, email: str) -> None:
+    """Rows alone don't do it: an account that is on its way to the address isn't among its rows yet, and an address may have none. Until the commit. Postgres only: SQLite (never
+    production) has no such lock, and there this does NOTHING; it writes one at a time anyway, but two that read before they write aren't kept apart."""
+    if db.get_bind().dialect.name != "postgresql": return
+    db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": address_key(email)})
+
 def hold(db: Session, email: str, also: str = "") -> None:
     """The accounts of this address, before anything else is held: two finishes at once, and an erasure, wait for each other instead of passing the limit or standing in a circle."""
+    one_at_a_time(db, email)
     db.scalars(select(M.User).where((M.User.email == email.strip().lower()) | (M.User.id == also)).order_by(M.User.id).with_for_update(key_share=True).execution_options(populate_existing=True)).all()
 
 def done(db: Session, u: M.User) -> None:

@@ -23,8 +23,7 @@ def _h(uid: str, sid: str, which: str, code: str) -> str:
     return hmac.new(OTP_SECRET, f"emailown:{uid}:{sid}:{which}:{code}".encode(), hashlib.sha256).hexdigest()
 
 def _held(db: Session, u: M.User) -> M.KV | None:
-    """The address's accounts first (as every finish does), then the row: of two confirms the second finds it done. Never take the row "email_change" in here: change_confirm holds that one
-    while it waits for the accounts. (proved would, by strip, but only for an unproved account with a password; this one is verified.)"""
+    """The address's accounts first (as every finish, a change of address and strip do), then the row: of two confirms the second finds it done."""
     SP.hold(db, u.email, u.id)
     if u.suspended or (u.settings or {}).get("deletedAt"): raise HTTPException(403, "Account suspended")   # read again: it may have happened while this waited
     return db.scalar(select(M.KV).where(M.KV.ns == NS, M.KV.key == u.id).with_for_update().execution_options(populate_existing=True))
@@ -59,6 +58,7 @@ def confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user), sid: 
     row = _held(db, u); st = dict(row.value) if row and isinstance(row.value, dict) else {}
     if not SP.by_phone_only(u): raise HTTPException(409, NOT_OPEN)
     # another session (a copied sign-in has the same one, and needs both codes as well), another address or phone than the codes went to: as if there were none. It costs the asker no try
+    if sid and not SP.still_in(db, u, sid): raise HTTPException(401, "Session ended — sign in again")
     if not sid or not isinstance(st.get("e"), str) or not isinstance(st.get("p"), str) or st.get("sid") != sid or (st.get("email"), st.get("phone")) != (u.email, u.phone): raise HTTPException(400, EXPIRED)
     if M.now_ms() > st.get("exp", 0) or st.get("tries", 0) >= TRIES:
         row.value = {"starts": st.get("starts", [])}; db.commit()   # address and phone needn't stay

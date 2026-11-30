@@ -51,8 +51,8 @@ def issue_otp(db: Session, u: M.User | None, identifier: str, ip: str) -> dict:
     if u:
         for old in db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.used_at == None, M.OtpRequest.purpose == "login")):  # noqa: E711
             old.used_at = M.now_ms()  # a new code supersedes older unused ones
-        r = M.OtpRequest(user_id=u.id, identifier=identifier[:200], ip=ip, expires_at=M.now_ms() + OTP_TTL_MS)
-        db.add(r); db.flush(); r.code_hash = otp_hash(r.id, code); to = mask_email(u.email)
+        r = M.OtpRequest(user_id=u.id, identifier=identifier[:200], ip=ip, expires_at=M.now_ms() + OTP_TTL_MS, target=u.email[:200])
+        db.add(r); db.flush(); r.code_hash = otp_hash(r.id, code); mail = u.email; to = mask_email(mail)
     else:
         # No account: identical response shape, nothing verifiable stored (code_hash stays NULL).
         db.add(M.OtpRequest(user_id=None, identifier=identifier[:200], ip=ip))
@@ -61,16 +61,16 @@ def issue_otp(db: Session, u: M.User | None, identifier: str, ip: str) -> dict:
             hsh = hashlib.sha256(OTP_SECRET + identifier.lower().encode()).digest()
             to = f"{bare_handle(identifier)[:1] or 'x'}***@{FAKE_DOMAINS[hsh[0] % len(FAKE_DOMAINS)]}"
     db.commit()
-    if u: deliver(db, u, code)
+    if u: deliver(db, u, code, mail)
     return sent_shape(to, code)
 
-def deliver(db: Session, u: M.User, code: str):
+def deliver(db: Session, u: M.User, code: str, to: str | None = None):
     """Email the code via MSG91 when the admin configured + enabled it; otherwise the demo code path (DEMO_OTP) is all there is."""
     from .routes_integrations import get_config
     from .providers import msg91
     cfg = get_config(db, "msg91")
     if not cfg or not cfg.get("enabled"): return
-    res = msg91.send_email_otp(cfg, to=u.email, name=u.name, code=code)
+    res = msg91.send_email_otp(cfg, to=to or u.email, name=u.name, code=code)
     if not res["ok"]: log.warning("MSG91 OTP delivery failed for %s: %s", mask_email(u.email), res["message"])
 
 def log_limited(db: Session, identifier: str, ip: str):
@@ -157,11 +157,13 @@ def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
     if channel == "email" and "@" in ident[1:]: SP.hold(db, ident); users = SP.accounts(db, ident)
     else:
         u = resolve(db, ident); users = [u] if u else []
-        if u: SP.hold(db, u.email)
+        if u:
+            asked = u.email; SP.hold(db, asked, u.id); users = [u] if u.email == asked and not (u.settings or {}).get("deletedAt") else []   # by its id as well; moved to another address meanwhile: as a wrong code
     # An unfinished sign-up by email only: the code decides. One of another phone: not. An account made with a password has no phone to ask for; the first proof cleans it (proved).
     users = [a for a in users if (a.verified and (channel != "email" or not SP.by_phone_only(a))) or not a.verified and (not (a.password_hash or "!").startswith("!") or SP.begun_here(db, a, req, b.ticket))]
     if not users: raise bad
     r, u = SP.by_code(db, users, purpose="login", channel=channel, code=b.code); SP.use(r)
+    if channel == "email" and r.target and r.target.lower() != u.email.lower(): db.rollback(); raise bad   # mailed to the address the account had; asked for while a change was on its way it isn't among the ones that change used up
     if not u.verified and u.phone and not u.phone_verified and (u.password_hash or "!").startswith("!"):
         db.commit(); raise HTTPException(403, "Finish sign-up: verify your phone number too")  # a phone sign-up is active only when both are verified
     if not u.verified: SP.room(db, u.email)

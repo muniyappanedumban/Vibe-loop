@@ -147,8 +147,8 @@ def mfa_verify(b: MfaIn, req: Request, db: Session = Depends(get_db)):
     enforce("mfa_verify", u.id, client_ip(req))
     from . import signup_proof as SP
     if not u.verified:
-        SP.hold(db, u.email)   # the accounts first, then the code rows; read again: a first proof may have ended what this ticket was made for
-        if (u.settings or {}).get("deletedAt") or data.get("tv", 0) != (u.token_version or 0): raise HTTPException(401, "Sign-in expired — start again")
+        asked = u.email; SP.hold(db, asked, u.id)   # the accounts first, then the code rows; read again: a first proof may have ended what this ticket was made for
+        if (u.settings or {}).get("deletedAt") or u.suspended or u.email != asked or data.get("tv", 0) != (u.token_version or 0): raise HTTPException(401, "Sign-in expired — start again")
     how = check_second_factor(db, u, b.code)
     if not how:
         event(db, u, "mfa_failed", "", client_ip(req)); db.flush()
