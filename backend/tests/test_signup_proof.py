@@ -389,3 +389,6 @@ def test_nor_do_they_become_it_by_their_own_id(client, pw):      # *
         r = M.OtpRequest(user_id="usr_byphone", identifier="@byphone1", ip="", expires_at=M.now_ms() + 300_000, channel="email", purpose="login"); db.add(r); db.flush(); r.code_hash = otp_hash(r.id, "123456"); db.commit()
     assert enter(client, "123456", "@byphone1").status_code == 400 and users()["usr_byphone"] == (True, False, True)
     mine = made(client)["user"]["id"]; assert enter(client, code(client)).json()["user"]["id"] == mine and enter(client, code(client, "9876500077"), "9876500077").json()["user"]["id"] == "usr_byphone"
+def test_an_email_only_sign_up_is_finished_by_its_sign_in_code_not_by_register_verify(client):      # vibeloop3's question: the door is named, not only implied by setup
+    r = register(client); assert "demoCode" in r and "email" not in r and "phone" not in r      # the sign-in code's shape, not the two sign-up codes
+    assert verify(client, emailCode=r["demoCode"]).status_code == 400 and enter(client, r["demoCode"]).status_code == 200
