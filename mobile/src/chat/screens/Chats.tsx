@@ -1,5 +1,5 @@
-import { CollapsibleSection } from '../../components/Collapsible';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { CollapsibleSection } from '../../components/Collapsible';
 import { HushSponsoredRow } from '../../components/Sponsored';
 import { FadeInUp } from '../../lib/motion';
 import { lexText } from '../../lib/lexicon';
@@ -285,7 +285,7 @@ export function ChatRoom({ navigation, route }: any) {
         {gifOpen ? <GifPicker onClose={() => setGifOpen(false)} onPick={url => { setGifOpen(false); run(() => chat.send(id, { text: '', kind: 'file', attachment: { url } } as any)); }} /> : null}
         {attach ? (
           <View>
-            <CollapsibleSection hush screen="AttachSheet" id="send-as" index={0} title="Send as"><View style={s.attach}>
+            <CollapsibleSection hush screen="AttachSheet" id="send-as" index={4} title="Send as"><View style={s.attach}>
             {[['poll', 'Poll', 'poll'], ['viewonce', 'View once', 'eye'], ['later', 'Send later', 'clock']].map(([k, l, i]) => <CChip key={k} icon={i as any} label={l} active={mode === k} onPress={() => { setMode(k as any); setAttach(false); }} />)}
             </View></CollapsibleSection>
             <CollapsibleSection hush screen="AttachSheet" id="share" index={1} title="Share"><View style={s.attach}>
@@ -302,7 +302,7 @@ export function ChatRoom({ navigation, route }: any) {
             <CollapsibleSection hush screen="AttachSheet" id="later" index={3} title="Future Drop"><View style={s.attach}>
             {[['Tonight 9pm', () => { const d = new Date(); d.setHours(21, 0, 0, 0); return d.getTime() > Date.now() ? d.getTime() : d.getTime() + 86400_000; }], ['Tomorrow 9am', () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d.getTime(); }], ['In a week', () => Date.now() + 7 * 86400_000]].map(([l, f]: any) => <CChip key={l} icon="clock" label={`Future Drop · ${l}`} onPress={() => { setAttach(false); if (!txt.trim()) return show('Type the message first', true); run(() => sendText(txt.trim(), { sendAt: f() })).then(() => { setTxt(''); show(`Scheduled · ${l}`); }); }} />)}
             </View></CollapsibleSection>
-            <CollapsibleSection hush screen="AttachSheet" id="media" index={4} title="Photos, GIFs & files"><View style={s.attach}>
+            <CollapsibleSection hush screen="AttachSheet" id="media" index={0} title="Photos, GIFs & files"><View style={s.attach}>
             {gifOn ? <CChip icon="spark" label="GIF" onPress={() => { setAttach(false); setGifOpen(true); }} /> : null}
             {mediaOn ? <CChip icon="camera" label="Gallery · up to 10" onPress={() => sendMedia('gallery')} /> : null}
             {mediaOn && Platform.OS !== 'web' ? <CChip icon="camera" label="Camera · photo" onPress={() => sendMedia('camera', 'images')} /> : null}
