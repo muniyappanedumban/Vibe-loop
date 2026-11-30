@@ -239,6 +239,19 @@ def me(u: M.User = Depends(current_user)): return user_admin_json(u)
 
 # ---------- bootstrap: everything the app needs, in client shapes ----------
 def edges(db, u, kind, limit: int = 1000): return [t for t in db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == kind).order_by(M.Edge.at.desc()).limit(limit))]
+def _lives_for(db: Session, u: M.User, hide: set, n: int) -> list[dict]:
+    """Live Lane on bootstrap: only upcoming or running lives, never a blocked person's (either way, `hide` = blocked_ids) and
+    a followers-only live only for its followers (the rule of routes_live._may_watch). Was: every row of every status (vibeloop4)."""
+    soon = M.now_ms() - 15 * 60_000
+    q = select(M.LiveEvent).where(M.LiveEvent.status.in_(("scheduled", "live")), (M.LiveEvent.status == "live") | (M.LiveEvent.at > soon))
+    if hide: q = q.where(M.LiveEvent.author_id.not_in(hide))
+    out = []
+    for v in db.scalars(q.order_by(M.LiveEvent.at).limit(n * 3)):
+        if v.audience == "followers" and v.author_id != u.id and not db.get(M.Edge, (u.id, "follow", v.author_id)): continue
+        out.append({"id": v.id, "by": v.author_id, "title": v.title, "at": v.at, "hue": v.hue})
+        if len(out) >= n: break
+    return out
+
 @app.get("/bootstrap")
 def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     # Every sub-list is bounded (PAGE_MAX); full histories are paged by their own endpoints (/feed, /me/likes, /conv …).
@@ -306,7 +319,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
                         **({"viewCount": vc.get(s.id, 0)} if s.author_id == u.id else {}), **(SB.label(boosted[s.id]) if s.id in boosted else {})} for s in sparks],
             "chats": [chat_json(db, c, u, _cm.get(c.id, [])) for c in chats],
             "tribes": [{"id": t.id, "name": t.name, "kind": t.kind, "members": t.members, "hue": t.hue, "desc": t.desc} for t in db.scalars(select(M.Tribe).limit(N))],
-            "lives": [{"id": v.id, "by": v.author_id, "title": v.title, "at": v.at, "hue": v.hue} for v in db.scalars(select(M.LiveEvent).order_by(M.LiveEvent.at).limit(N))],
+            "lives": _lives_for(db, u, hide, N),
             "following": E("follow"), "saved": E("save"), "joined": E("join"), "blocked": E("block"),
             "restricted": E("restrict"), "reminders": E("remind"), "myReacts": my_reacts,
             "privacy": privacy_for_app(u), "reactionPack": soc.get("reactionPack"), "lessons": soc.get("lessons", []), "profileMood": soc.get("profileMood"), "bio": u.bio,
