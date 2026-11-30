@@ -88,6 +88,6 @@ def test_boosted_posts_the_same(client, admin, riya, how, boosted, seen):
 def test_without_a_birth_date_there_is_no_account_and_no_boost(client, admin):
     """The seed's people have no date of birth: nobody knows that they are adults."""
     on(client, admin); h = login(client, "u5@demo.vibeloop.app"); i = blink(False)
-    assert client.post("/business/account", json={"businessName": "Creator Biz", "email": "c@b.co", "category": "other"}, headers=h).status_code == 403
-    assert client.post("/boosts", json={"targetKind": "blink", "targetId": i, "budget": 10000}, headers=h).status_code == 403
+    for r in (client.post("/business/account", json={"businessName": "Creator Biz", "email": "c@b.co", "category": "other"}, headers=h), client.post("/boosts", json={"targetKind": "blink", "targetId": i, "budget": 10000}, headers=h)):
+        assert r.status_code == 403 and "date of birth" in r.text, r.text      # for that reason, not because something is switched off
     with SessionLocal() as db: assert db.query(SB.SparkBoost).count() == 0
