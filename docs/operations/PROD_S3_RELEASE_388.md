@@ -23,7 +23,7 @@ with 0 days, staff). The live version also erases suspended accounts and lets on
   Accounts whose date passes wait, so watch the number and any legal time limit. Set `ERASURE_HOLD=0` only with 39 live and the owner's word.
 - It is OFF where the variable isn't set; only this compose file turns it on. It holds the erasure of **accounts** only: files already queued for deletion in S3 (by
   earlier erasures or ordinary deletes) are still removed.
-- Admin "purge due" says `erased: 0` while it holds, without the reason,. With 0 days, the person's activity list says that it waits.
+- Admin "purge due" says `erased: 0` while it holds, without the reason. With 0 days, the person's activity list says that it waits.
 - **Before setting it to 0, count the accounts that are due:** all that still qualify can be erased in the next pass.
 - When 39 is stacked, `request_delete` must keep both questions: `if grace == 0 and not held() and not LV.may_erase(db, u)`, after 39's `db.flush()` and
   `fresh_settings(whole=grace == 0)`. In `purge_due`: 39's `repair()` (with its try) FIRST, then the hold's return, then the due accounts. Otherwise the hourly end of
@@ -93,6 +93,12 @@ restored database, cut off from providers and without live credentials (owner's 
    the rows of `otp_requests` with a `code_hash`, no `used_at` and `expires_at` later than now: it must be **0**. Don't change rows.
 3. Count the accounts with a deletion date, read only, and write the number down. **If it isn't 0, stop: the owner decides.** After a release with 39, the old
    version shows those people again and opens their shops and campaigns.
+   **Privacy stop (R5).** The old version ignores newer limits on who may see something. With caddy, api and worker stopped, count read only:
+   `live_events` with `audience <> 'everyone'`, also ended ones (the old start data lists them to everybody), and, after a release with 39, `sparks` with
+   `include_ids IS NOT NULL OR hide_from IS NOT NULL`, **whatever their expiry** (old highlights show them without asking; waiting 24 hours isn't enough).
+   If either isn't 0: **stop, don't start the old version; the owner decides, and a reviewed fix is needed.** Don't change rows.
+   **These two aren't a full list.** Before the release, go through every migration and every new KV or settings rule since 88abe86 that limits who sees something (with
+   the people who are leaving, above): the old reader, a read-only count, a stop. **Until that list is finished and reviewed, B must not be started.**
 4. `rollback.sh` must be in `~/rollback-88abe86/production/rollback` (step 3.5). From there on it is the **only** way to use compose: it checks the held file
    and always uses the same project and three files. The host's compose must know `!reset` (2.40.3 on 30 Nov; not tried there, `check.py` shows it). Print only these fields (the whole output has secrets):
    ```
@@ -148,6 +154,7 @@ adds another request. Check all three.
 ## 7. Not tested
 The rehearsal of B uses the host's compose version and the real override's content, without live credentials. It must show: `!reset` works; a wrong or
 missing held file stops the API before gunicorn; the worker refuses; the label check prints nothing; a failed check leaves api and Caddy
-stopped; and how the old code runs on the newer database.
+stopped; and how the old code runs on the newer database, with a followers-only Live and, after a release with 39, a chosen-audience Blink, live and
+in a highlight.
 
 The S3 check from the host, the real deploy, memory with the worker, rollback A, B and C, a restore, and the tests of this branch on Postgres.

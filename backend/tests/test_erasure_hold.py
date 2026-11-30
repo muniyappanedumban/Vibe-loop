@@ -32,7 +32,8 @@ def test_at_once_is_scheduled_instead_and_can_be_cancelled(client, riya, monkeyp
     real = T.ua; monkeypatch.setattr(T, "ua", lambda db, k: 0 if k == "privacy.deletionGraceDays" else real(db, k)); monkeypatch.setenv("ERASURE_HOLD", "1")
     with SessionLocal() as db: handle = db.get(M.User, "usr_riya").handle
     r = client.post("/me/delete", json={"confirm": handle}, headers=riya); assert r.status_code == 200 and r.json()["scheduled"] is True and "deleted" not in r.json()
-    with SessionLocal() as db: assert T.purge_due(db) == 0
+    with SessionLocal() as db:
+        assert [e.detail for e in db.query(M.SecurityEvent).filter_by(user_id="usr_riya", kind="deletion_scheduled")] == ["waits: erasing is on hold"] and T.purge_due(db) == 0
     from tests.conftest import login
     assert client.post("/me/deletion/cancel", headers=login(client, "riya@vibeloop.app")).json()["scheduled"] is False and not state()[0]
 
