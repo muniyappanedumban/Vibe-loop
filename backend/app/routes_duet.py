@@ -49,7 +49,7 @@ def _original(db: Session, pid: str, u: M.User) -> tuple[M.Post, M.User]:
 
 
 class DuetIn(BaseModel):
-    mediaUrl: str = Field(max_length=120, pattern=r"^/media/[\w.-]+$"); text: str = Field(min_length=1, max_length=2200)
+    mediaUrl: str = Field(max_length=120, pattern=r"^/media/[\w.-]+$"); text: str = Field(default="", max_length=2200)  # caption optional (owner 30 Nov): the video is the content
     layout: Literal["side", "top"] = "side"
 
 @router.post("/posts/{pid}/duet")
@@ -70,7 +70,7 @@ def make_duet(pid: str, b: DuetIn, u: M.User = Depends(current_user), db: Sessio
     row = db.get(M.KV, (render.NS, out["id"]))
     if row: row.value = {**row.value, "duet": {"other": orig.media_url, "layout": b.layout}}
     if author.id != u.id:
-        db.add(M.Notice(user_id=author.id, kind="social", title=f"{u.name} made a duet with your video", body=b.text[:120], route="Post", params={"postId": out["id"]}))
+        db.add(M.Notice(user_id=author.id, kind="social", title=f"{u.name} made a duet with your video", body=b.text[:120] or "A video Drop", route="Post", params={"postId": out["id"]}))
     audit(db, u.handle, "post.duet", f"{out['id']} of {orig.id}"); db.commit()
     from .post_edit import edit_json
     out["edit"] = edit_json(np.edit, orig.media_url)

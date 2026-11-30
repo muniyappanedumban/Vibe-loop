@@ -38,3 +38,16 @@ def test_earn_is_off_with_payments_off(monkeypatch):
     from app import first_release as FR
     monkeypatch.setenv("NO_PAYMENTS", "1"); assert FR.overlay({"features": {"earn": True}})["features"]["earn"] is False
     monkeypatch.setenv("NO_PAYMENTS", "0"); assert FR.overlay({"features": {"earn": True}})["features"]["earn"] is True
+
+@pytest.mark.parametrize("path,body", [("/me/earn/apply", {"features": ["tips"]}), ("/earn/gifts/send", {"to": "nobody", "giftId": "none"}), ("/me/earn/tiers", {"name": "Fans", "price": 4900}), ("/earn/memberships/join", {"tierId": "none"})])
+def test_earn_off_refuses_new_earning(client, riya, admin, path, body):     # owner audit 30 Nov: switch honoured by the server too
+    assert "switched off" not in client.post(path, headers=riya, json=body).text
+    off(client, admin, "earn"); r = client.post(path, headers=riya, json=body)
+    assert r.status_code == 404 and "switched off" in r.text
+def test_earn_off_keeps_own_history_open(client, riya, admin):
+    off(client, admin, "earn")
+    for path in ("/me/earn/status", "/me/tips", "/me/gifts", "/me/memberships"): assert "switched off" not in client.get(path, headers=riya).text, path
+
+def test_duet_caption_is_optional():     # owner 30 Nov: the video is the content; words are optional
+    from app.routes_duet import DuetIn
+    assert DuetIn(mediaUrl="/media/abc.mp4").text == ""
