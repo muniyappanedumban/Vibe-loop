@@ -91,3 +91,25 @@ def test_settlement_compare(client, admin):
     assert ("amount_mismatch", wrong) in kinds and ("unpaid_in_ledger", unpaid) in kinds and ("missing_in_ledger", "ord_ghost") in kinds
     assert ("duplicate_in_settlement", ok) in kinds and ("missing_in_settlement", missing) in kinds
     assert run["summary"]["matched"] == 1
+
+
+def test_a_refund_is_settled_once_when_two_settle_it_at_the_same_moment(client, admin):
+    """vibeloop5's sweep (LOW): staff settling by hand while the provider's webhook arrives. The second waits for the first's row lock, then finds it
+    settled: one 200 and one 409 (never a 500 from the ledger's unique key), one reversal in the ledger."""
+    import threading, time
+    import pytest
+    from app.db import engine
+    if engine.dialect.name != "postgresql": pytest.skip("row locks: Postgres only")
+    from app import routes_recon as RR
+    from app.ledger import LedgerEntry
+    oid = _order(amount=10000); rid = client.post("/admin/money/refunds", json={"orderId": oid, "reason": "late"}, headers=admin).json()["id"]
+    out = []
+    with SessionLocal() as hold:
+        hold.get(R.Refund, rid, with_for_update=True)      # the webhook's transaction, stopped while it holds the refund
+        t = threading.Thread(target=lambda: out.append(client.put(f"/admin/money/refunds/{rid}", json={"status": "processed", "providerRef": "rf_hand"}, headers=admin).status_code))
+        t.start(); time.sleep(0.6); assert not out, "the manual settle must wait for the refund's lock"
+        RR.on_refund_event(hold, "razorpay", {"refundId": rid, "status": "processed", "ref": "rf_hook"}); hold.commit()
+    t.join(20); assert out == [409], out
+    with SessionLocal() as db:
+        assert db.get(R.Refund, rid).provider_ref == "rf_hook" and db.query(LedgerEntry).filter(LedgerEntry.idem.like(f"refund:{rid}:%")).count() >= 1
+        assert len({e.idem for e in db.query(LedgerEntry).filter(LedgerEntry.idem.like(f"refund:{rid}:%"))}) == db.query(LedgerEntry).filter(LedgerEntry.idem.like(f"refund:{rid}:%")).count()

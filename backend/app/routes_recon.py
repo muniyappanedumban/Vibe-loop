@@ -79,7 +79,7 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
 @router.put("/admin/money/refunds/{rid}")
 def update_refund(rid: str, b: RefundUpdate, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     """Manual settlement (refund done in the provider dashboard). Provider-sent refunds settle via webhook or sync."""
-    r = db.get(R.Refund, rid)
+    r = db.get(R.Refund, rid, with_for_update=True, populate_existing=True)      # held: a webhook or the sync settling it at the same moment waits, then sees it settled
     if not r: raise HTTPException(404, "Refund not found")
     if r.status not in ("requested", "processing"): raise HTTPException(409, f"Refund is already {r.status}")
     if b.status == "processed" and not (b.providerRef.strip() or r.provider_ref): raise HTTPException(400, "providerRef (the provider's refund id) is required")
@@ -116,7 +116,7 @@ def send_refund(rid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db
 
 def on_refund_event(db: Session, provider: str, ev: dict) -> R.Refund | None:
     """Verified provider refund webhook → settle our refund (idempotent)."""
-    r = db.get(R.Refund, ev["refundId"])
+    r = db.get(R.Refund, ev["refundId"], with_for_update=True, populate_existing=True)      # held, as above: settled once
     if not r or r.status not in ("processing", "requested"): return r
     o = db.get(M.Order, r.order_id)
     if not o or o.provider != provider: return None
@@ -136,7 +136,10 @@ def sync_processing(db: Session) -> dict:
         try:
             st = razorpay.refund_status(cfg, r.provider_ref) if o.provider == "razorpay" else cashfree.refund_status(cfg, link_id=o.provider_ref, refund_id=r.id)
         except ProviderError: done["errors"] += 1; continue
-        if st != "processing": finalize(db, r, st, None, f"sync:{o.provider}"); done["settled"] += 1
+        if st == "processing": continue
+        r = db.get(R.Refund, r.id, with_for_update=True, populate_existing=True)      # read again under its lock: a webhook may have settled it meanwhile
+        if r.status not in ("processing", "requested"): continue
+        finalize(db, r, st, None, f"sync:{o.provider}"); done["settled"] += 1
     db.flush(); return done
 
 @router.get("/admin/money/refunds")
