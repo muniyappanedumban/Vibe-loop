@@ -39,6 +39,7 @@ def _post_audience(db: Session, p: M.Post) -> str | None:
 
 
 def _spark_audience(db: Session, s: M.Spark) -> str | None:
+    if (s.expires_at or (s.at or 0) + 86_400_000) <= M.now_ms(): return None      # an ended Blink isn't live (highlights: the owner's own answer)
     if s.close or getattr(s, "include_ids", None) is not None or getattr(s, "hide_from", None) is not None: return AUDIENCE
     return EVERYONE if _owner_open(db.get(M.User, s.author_id)) else AUDIENCE
 
@@ -52,13 +53,21 @@ def _set_uses(db: Session, place: str, ref: str, owner: str, files: set[str], au
     return old | files
 
 
+def _shown_by_a_person(db: Session, mid: str) -> bool:
+    """An avatar, a cover or a profile video: shown with the person, to everybody (their profile's own rules show or hide the person)."""
+    from sqlalchemy import or_
+    like = f"/media/{mid}.%"
+    return db.scalar(select(M.User.id).where(or_(M.User.avatar_social.like(like), M.User.avatar_chat.like(like), M.User.cover.like(like))).limit(1)) is not None
+
+
 def recompute(db: Session, mids) -> None:
-    """The widest live use. A file with no live use but published keeps no public scope: audience (only its owner and staff by their routes)."""
+    """The widest live post/Blink use; an avatar or cover counts as everyone. Only files that have, or had, a post or Blink use get a scope: everything else keeps
+    piece one's rule (public = open) with scope NULL. A file whose last post or Blink went keeps AUDIENCE (it was in something that is gone)."""
     for mid in set(mids):
         f = db.get(M.MediaFile, mid)
         if f is None or not f.public: continue
         auds = set(db.scalars(select(M.MediaUse.audience).where(M.MediaUse.media_id == mid)))
-        f.scope = EVERYONE if EVERYONE in auds else AUDIENCE
+        f.scope = EVERYONE if EVERYONE in auds or _shown_by_a_person(db, mid) else AUDIENCE
 
 
 @event.listens_for(Session, "before_flush")
@@ -73,9 +82,7 @@ def _narrow_now(db: Session, ctx, instances) -> None:
                 touched |= _set_uses(db, "post", o.id, o.author_id, _post_files(o), None if o in db.deleted else _post_audience(db, o))
             elif isinstance(o, M.Spark) and o.id:
                 touched |= _set_uses(db, "spark", o.id, o.author_id, {m for m in [_mid(o.media_url)] if m}, None if o in db.deleted else _spark_audience(db, o))
-            elif isinstance(o, M.User) and o.id and o in db.dirty:
-                st = inspect(o).attrs
-                if any(st[a].history.has_changes() for a in ("profile", "social", "suspended", "settings") if a in st):
+            elif isinstance(o, M.User) and o.id and o in db.dirty and _openness_changed(o):
                     rows = db.execute(select(M.MediaUse.media_id).where(M.MediaUse.owner_id == o.id)).scalars().all()
                     if rows and not _owner_open(o):      # ONE statement for all of them
                         db.execute(M.MediaUse.__table__.update().where(M.MediaUse.owner_id == o.id, M.MediaUse.place.in_(("post", "spark"))).values(audience=AUDIENCE))
@@ -105,9 +112,29 @@ def signed_viewer(name: str, viewer: str | None, exp: int | None, vsig: str | No
     return viewer if hmac.compare_digest(vsig.encode("utf-8", "replace"), _sig(name, viewer, exp).encode()) else None
 
 
+def _openness_changed(o: M.User) -> bool:
+    """Only when privacy, suspension or a deletion date really changed (settings are written often)."""
+    st = inspect(o).attrs
+    def was_now(a):
+        h = st[a].history if a in st else None
+        return (h.deleted[0] if h and h.deleted else getattr(o, a), getattr(o, a)) if h and h.has_changes() else None
+    from .private_account import is_private
+    if (x := was_now("suspended")) and bool(x[0]) != bool(x[1]): return True
+    for a in ("profile", "social"):
+        if (x := was_now(a)):
+            old = M.User(profile=x[0] if a == "profile" else o.profile, social=x[0] if a == "social" else o.social)
+            if is_private(old) != is_private(o): return True
+    if (x := was_now("settings")):
+        k = lambda s: ((s or {}).get("deletedAt"), (s or {}).get("deleteAt"))
+        if k(x[0]) != k(x[1]): return True
+    return False
+
+
 def is_open(db: Session, f: M.MediaFile) -> bool:
-    """May anybody open this public file? Only when its scope is everyone AND its owner is still open (a stale scope never widens: NULL is audience)."""
+    """May anybody open this public file? Piece one's rule for files never used in a post or Blink (scope NULL, no uses). Else only when its scope is everyone AND
+    its owner is still open (a stale scope never widens). Old posts and Blinks get their uses from backfill (python -m app.media_scope), run before release."""
     if f.scope is None:
+        if db.scalar(select(M.MediaUse.media_id).where(M.MediaUse.media_id == f.id).limit(1)) is None: return True
         recompute(db, [f.id]); db.flush()
     return f.scope == EVERYONE and _owner_open(db.get(M.User, f.owner_id))
 
@@ -155,3 +182,11 @@ def scope_loop(stop):
         try: repair(db)
         except Exception as e: db.rollback(); logging.getLogger("vibeloop").error("media scope repair failed (%s)", type(e).__name__)
         finally: db.close()
+
+
+if __name__ == "__main__":      # backfill before release: python -m app.media_scope  (rebuilds uses for every post and Blink; widens nothing that is narrow)
+    import sys
+    from .db import SessionLocal
+    db = SessionLocal(); db.info["vl_scope_busy"] = True
+    try: print(f"{repair(db)} posts and Blinks recorded"); sys.exit(0)
+    finally: db.close()

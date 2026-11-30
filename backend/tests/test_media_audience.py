@@ -49,3 +49,16 @@ def test_no_write_narrows_around_the_listener():
             if re.search(r"update\(M\.(Post|Spark|User)\b|query\(M\.(Post|Spark|User)\).*\.update\(|(UPDATE|DELETE FROM)\s+\"?(posts|sparks|users)\b", line):
                 seen.add((p.name, next((k for f, k in ok if f == p.name and k in line), line.strip()[:60])))
     assert seen <= ok, seen - ok
+
+def test_before_any_backfill_an_avatar_a_staff_logo_and_an_old_public_post_open(client, riya, admin, place):
+    up = place.upload(client, riya)
+    with SessionLocal() as db: f = db.get(M.MediaFile, up["id"]); f.public = True; db.commit()      # an old published file: no uses, scope NULL
+    assert opens(client, up["url"])
+    av = place.upload(client, riya); assert client.patch("/me/profile", json={"avatar_social": av["url"]}, headers=riya).status_code == 200 and opens(client, av["url"])
+def test_an_avatar_also_in_a_deleted_post_stays_open(client, riya, place):
+    up = place.upload(client, riya); p = post(client, riya, up["url"]); client.patch("/me/profile", json={"avatar_social": up["url"]}, headers=riya)
+    client.delete(f"/posts/{p['id']}", headers=riya); assert scope(up["id"]) == "everyone" and opens(client, up["url"])
+def test_an_ended_blink_is_not_live(client, riya, place):
+    up = place.upload(client, riya)
+    with SessionLocal() as db: db.add(M.Spark(id="sp_ended", author_id="usr_riya", hue=1, text="x", media_url=up["url"], expires_at=1)); db.get(M.MediaFile, up["id"]).public = True; db.commit()
+    with SessionLocal() as db: assert db.query(M.MediaUse).filter_by(ref_id="sp_ended").count() == 0
