@@ -48,15 +48,26 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
     st = (pre.get("collab") or {}).get(p.id, "accepted")
     if p.collab and st != "accepted" and p.author_id != me.id: d["collab"] = None
     d["collabStatus"] = st if p.collab else None
+    if p.author_id != me.id and p.author_id in pre.get("hide", ()):   # F14: no numbers leave the server; the app shows nothing in their place
+        d["reactions"] = {k: 0 for k in d["reactions"] if not k.startswith("m")}; d["reactionsHidden"] = True
     return d
+
+def counts_hidden(social) -> bool:
+    """"Hide reaction counts" of this author. Not set = shown; something unreadable = hidden."""
+    if social is None: return False
+    p = social.get("privacy", False) if isinstance(social, dict) else 0
+    if p is None or p is False: return False
+    v = p.get("hideLikes") if isinstance(p, dict) else 0
+    return not (v is None or v is False)
 
 def preload_posts(db: Session, posts: list) -> dict:
     """3 queries for any number of posts (reaction counts, inline comments via window function, comment totals) — no N+1."""
     ids = [p.id for p in posts]
-    out = {"reacts": {}, "comments": {}, "ccount": {}}
+    out = {"reacts": {}, "comments": {}, "ccount": {}, "hide": set()}
     if not ids: return out
     for pid, k, n in db.execute(select(M.PostReaction.post_id, M.PostReaction.key, func.count()).where(M.PostReaction.post_id.in_(ids)).group_by(M.PostReaction.post_id, M.PostReaction.key)):
         out["reacts"].setdefault(pid, {})[k] = n
+    out["hide"] = {i for i, s in db.execute(select(M.User.id, M.User.social).where(M.User.id.in_({p.author_id for p in posts}))) if counts_hidden(s)}
     vis = (M.Comment.post_id.in_(ids), M.Comment.held == False)  # noqa: E712
     rn = func.row_number().over(partition_by=M.Comment.post_id, order_by=(M.Comment.at, M.Comment.id)).label("rn")
     sub = select(M.Comment.id, rn).where(*vis).subquery()

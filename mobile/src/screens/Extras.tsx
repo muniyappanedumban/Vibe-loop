@@ -101,7 +101,7 @@ export function Trust({ navigation }: any) {
         <Card style={{ marginTop: S.lg }}>
           <Row icon="lock" title="Private account" sub={live && priv === undefined ? 'Loading' : live && priv === null ? 'Not loaded. Tap here to try again.' : 'Only approved followers see your posts'} onPress={priv === null && live ? load : undefined}
             right={live && typeof priv !== 'boolean' ? undefined : <Toggle value={live ? !!priv : p.privateAccount} onChange={setPriv} label="Private account" />} />
-          <Row icon="heart" title="Hide reaction counts" sub="On your own posts, on your own screen only. Others still see them." right={<Toggle value={p.hideLikes} onChange={v => st.setPrivacy('hideLikes', v)} label="Hide reaction counts on your own screen" />} />
+          <Row icon="heart" title="Hide reaction counts" sub="Others don’t see how many reactions your posts have; you still do" right={<Toggle value={p.hideLikes} onChange={v => st.setPrivacy('hideLikes', v)} label="Hide reaction counts from others" />} />
         </Card>
         <Section title="Comment Guard">
           <Card>
@@ -131,11 +131,11 @@ export function Trust({ navigation }: any) {
 }
 
 const SET_SECTIONS = [
-  { key: 'account', t: 'Account & security', d: 'Profile, two-factor, biometrics, sessions', icon: 'lock' },
-  { key: 'privacy', t: 'Privacy & data', d: 'Who can join, visibility, export, deletion', icon: 'eye' },
+  { key: 'account', t: 'Account & security', d: 'Profile, two-factor, devices, sessions', icon: 'lock' },
+  { key: 'privacy', t: 'Privacy & data', d: 'Visibility, export, consents, deletion', icon: 'eye' },
   { key: 'notifications', t: 'Notifications', d: 'Push categories, quiet hours', icon: 'bell' },
-  { key: 'creation', t: 'Creation & costs', d: 'AI caps, render quality, language', icon: 'wand' },
-  { key: 'monetisation', t: 'Monetisation', d: 'Payout minimum, currency', icon: 'wallet' },
+  { key: 'creation', t: 'Creation & costs', d: 'Upload quality', icon: 'wand' },
+  { key: 'monetisation', t: 'Monetisation', d: 'Payout details and minimum', icon: 'wallet' },
   { key: 'audit', t: 'Audit trail', d: 'Everything you did on this device', icon: 'shield' },
 ];
 function AppearanceCard() {

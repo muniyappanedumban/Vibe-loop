@@ -2,6 +2,7 @@
 // GET /inapp/messages?screen=&module= and shows at most one message at a time (no overlapping), honouring
 // duration, dismiss and CTA. Commercial kinds never in Hush (the server filters; the app double-checks), nothing over
 // calls/sign-in/payments. Older servers (404) → nothing.
+import { MoModal } from '../lib/motion';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Modal, AccessibilityInfo } from 'react-native';
 import { T } from '../theme/tokens';
@@ -45,7 +46,7 @@ export function InAppHost() {
     {m.dismissible !== false ? <Pressable onPress={() => close('dismiss')} accessibilityRole="button" accessibilityLabel="Dismiss" hitSlop={10}><Icon name="close" size={18} color={fg} /></Pressable> : null}
   </>);
   if (m.kind === 'popup' || m.kind === 'fullscreen') return (
-    <Modal visible transparent={m.kind === 'popup'} animationType="fade" onRequestClose={() => close('dismiss')}>
+    <MoModal visible transparent={m.kind === 'popup'} animationType="fade" onRequestClose={() => close('dismiss')}>
       <View style={{ flex: 1, backgroundColor: m.kind === 'popup' ? 'rgba(0,0,0,0.5)' : bg, justifyContent: 'center', padding: 24 }}>
         <View style={{ backgroundColor: bg, borderRadius: 22, padding: 20 }}>
           {m.title ? <Text style={[T.h2, { color: fg }]}>{m.title}</Text> : null}<Text style={{ color: fg, marginTop: 8, fontSize: 16, lineHeight: 22 }}>{m.text}</Text>
@@ -53,7 +54,7 @@ export function InAppHost() {
           <Btn kind="ghost" title="Close" style={{ marginTop: 8 }} onPress={() => close('dismiss')} />
         </View>
       </View>
-    </Modal>);
+    </MoModal>);
   const pos = m.kind === 'toast_bottom' ? { bottom: 110 } : { top: 56 };
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, ...pos }}>

@@ -102,13 +102,9 @@ def resolve(db: Session, u: M.User):
     return a
 
 def _step_up(db: Session, u: M.User, scope: str, auth: str, x_step: str):
-    import time
     from . import stepup
-    from .security import decode_access
     if not stepup._on(db): return
-    try:
-        if time.time() - int(decode_access(auth.split(" ", 1)[1]).get("iat", 0)) <= stepup.FRESH_SIGNIN: return
-    except Exception: pass
+    if stepup.fresh(auth): return
     if x_step and stepup._token_ok(x_step, u, scope): return
     raise HTTPException(401, {"code": "step_up_required", "scope": scope, "methods": stepup.methods(u), "message": "Confirm it's you to continue"})
 

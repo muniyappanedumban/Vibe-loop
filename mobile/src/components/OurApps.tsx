@@ -3,6 +3,7 @@
 // Tapping an app tries its app link first (myapp:// or intent://) so an installed app opens directly; if that fails the
 // store opens (Google Play on Android, App Store on iPhone) or the web link. Nothing renders when the server says off.
 // The update note itself is vibeloop2's UpdateNote (SystemStates.tsx, #330), which reads /apps/update.
+import { MoModal } from '../lib/motion';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Image, Linking, Platform, ScrollView, Modal } from 'react-native';
 import { T, C, R } from '../theme/tokens';
@@ -34,9 +35,10 @@ async function openApp(it: Item) {
   Linking.openURL(it.link.url).catch(() => {});
 }
 
+/** Our logos are white on see-through: they need something dark behind them, in a light screen too. A picture with its own background covers it. */
 function Logo({ it, size }: { it: Item; size: number }) {
   const u = abs(it.iconUrl);
-  return u ? <Image source={{ uri: u }} style={{ width: size, height: size, borderRadius: size * 0.24 }} accessibilityIgnoresInvertColors /> :
+  return u ? <Image source={{ uri: u }} style={{ width: size, height: size, borderRadius: size * 0.24, backgroundColor: C.night }} accessibilityIgnoresInvertColors /> :
     <View style={{ width: size, height: size, borderRadius: size * 0.24, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}>
       <Text style={{ fontWeight: '800', color: C.violet, fontSize: size * 0.4 }}>{it.name[0]}</Text></View>;
 }
@@ -83,15 +85,15 @@ export function OurAppsTopButton({ size = 40 }: { size?: number }) {
   return (<>
     <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={d.top?.label || d.title || 'Our apps'}
       style={({ pressed }) => ({ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, opacity: pressed ? 0.7 : 1, overflow: 'hidden' })}>
-      {img ? <Image source={{ uri: img }} style={{ width: size - 12, height: size - 12, borderRadius: (size - 12) / 4 }} /> : <Icon name={(d.top?.icon || 'library') as IconName} size={20} color={C.ink} />}
+      {img ? <Image source={{ uri: img }} style={{ width: size - 12, height: size - 12, borderRadius: (size - 12) / 4, backgroundColor: C.night }} /> : <Icon name={(d.top?.icon || 'library') as IconName} size={20} color={C.ink} />}
     </Pressable>
-    <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
+    <MoModal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
       <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={() => setOpen(false)} accessibilityLabel="Close" />
       <View accessibilityViewIsModal style={{ backgroundColor: C.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 36 }}>
         <Text style={T.h2 ?? T.h3}>{d.title}</Text>
         {d.subtitle ? <Text style={T.small}>{d.subtitle}</Text> : null}
         <Apps d={d} inSheet />
       </View>
-    </Modal>
+    </MoModal>
   </>);
 }

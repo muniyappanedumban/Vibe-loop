@@ -53,6 +53,12 @@ def verify(id_token: str, client_ids: list[str]) -> dict:
 class GoogleIn(BaseModel): idToken: str = Field(min_length=20, max_length=4096)
 
 
+def _just_now(claims: dict) -> bool:
+    """Google's answer is good for an hour. It proves the person only when it was made now: an older or copied one signs in, without the proof time."""
+    import time
+    from .stepup import FRESH_SIGNIN
+    t = claims.get("iat"); return isinstance(t, (int, float)) and not isinstance(t, bool) and -60 <= time.time() - t <= FRESH_SIGNIN
+
 @router.post("/auth/google")
 def google_sign_in(b: GoogleIn, req: Request, db: Session = Depends(get_db)):
     from .routes_integrations import get_config
@@ -71,4 +77,4 @@ def google_sign_in(b: GoogleIn, req: Request, db: Session = Depends(get_db)):
     audit(db, u.handle, "auth.login.google", claims["sub"][-6:])
     from .routes_security import sign_in_or_challenge
     from .serial import user_admin_json
-    return sign_in_or_challenge(db, u, req, "google", {"user": user_admin_json(u)})
+    return sign_in_or_challenge(db, u, req, "google", {"user": user_admin_json(u)}, proved=_just_now(claims))

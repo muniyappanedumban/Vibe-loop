@@ -1,5 +1,6 @@
 // Hush photos & videos: picker (gallery + camera), inline chat bubble, and a fullscreen viewer.
 // Files go through the resumable upload + offline outbox (chat.send / chat.postStatus with a file).
+import { MoModal } from '../lib/motion';
 import React, { useState } from 'react';
 import { View, Text, Pressable, Image, Modal, StyleSheet, ActivityIndicator, PanResponder, useWindowDimensions } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -91,13 +92,13 @@ export function ZoomImage({ uri, edit }: { uri: string; edit?: any }) {
 /** Fullscreen viewer for a photo or video (tap ✕ or back to close). */
 export function MediaViewer({ media, onClose }: { media: ViewMedia | null; onClose: () => void }) {
   return (
-    <Modal visible={!!media} transparent={false} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <MoModal visible={!!media} transparent={false} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: '#000' }}>
         {media ? (media.kind === 'image' ? <ZoomImage uri={absUrl(media.uri)} edit={media.photoEdit} /> : <FullVideo uri={absUrl(media.uri)} edit={media.edit} />) : null}
         {media?.caption ? <View style={st.cap}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{media.caption}</Text></View> : null}
         <Pressable onPress={onClose} style={st.close} accessibilityLabel="Close viewer" accessibilityRole="button"><ChatIcon name="close" size={22} color="#fff" /></Pressable>
       </View>
-    </Modal>
+    </MoModal>
   );
 }
 /** Small hook: `open(...)` + `<viewer />` element to drop in any screen. */
