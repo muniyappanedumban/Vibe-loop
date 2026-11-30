@@ -5,6 +5,8 @@ import { useMeSections } from '../../screens/MeSections';
 import React, { useEffect, useMemo, useState } from 'react';
 import { switchModule } from '../../components/ModuleSwitch';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView } from 'react-native';
+import { deviceWords } from '../../lib/encryptionWords';
+import { useMyKey } from '../useMyKey';
 import { LinearGradient } from 'expo-linear-gradient';
 import { CC, AQUA } from '../theme';
 import { ChatIcon } from '../ChatIcon';
@@ -64,7 +66,7 @@ export function ChatMe({ navigation }: any) {
         <CRow icon="moon" title="Ghost Hours" sub="Hide online & typing indicators" right={<CToggle value={!!p?.ghost_hours} onChange={v => save({ ghost_hours: v })} label="Ghost hours" />} />
         <CRow icon="clock" title="Last seen" sub="Off = you also won't see others' last seen" right={<CToggle value={p?.last_seen_visible !== false} onChange={v => save({ last_seen_visible: v })} label="Last seen" />} />
         {feats.lifeReel !== false ? <CRow icon="spark" title="LifeReel" sub="Your VibeLoop story — Hush counts only if you choose" onPress={() => switchModule(navigation, 'social', { screen: 'LifeReel' })} /> : null}
-        {feats.e2ee !== false ? <CRow icon="lock" title="End-to-end encryption" sub="1:1 text is sealed on your device when both of you are on the app (NaCl box). No forward secrecy yet." /> : null}
+        <E2eeRow />
         {feats.push !== false ? <CRow icon="bell" title="Push notifications" sub="Tap to (re)register this device" onPress={() => import('../../lib/push').then(m => m.registerPush()).then(r => alert(r.message))} /> : null}
         <CRow icon="check" title="Read receipts" right={<CToggle value={!!p?.chat_read_receipts} onChange={v => save({ chat_read_receipts: v })} label="Read receipts" />} />
         <CRow icon="eye" title="Glow · private profile" sub="Only approved followers see your posts" right={<CToggle value={!!p?.social_private} onChange={v => savePrivate(privateDeps, v).then(() => show('Saved')).catch(e => show(e.message, true))} label="Private social profile" />} />
@@ -97,14 +99,14 @@ export function ChangeHandle({ navigation }: any) {
 }
 
 export function ChatSecurity({ navigation }: any) {
-  const { toast, show } = useCToast(); const e2eeFlag = useFeature('e2ee');
+  const { toast, show } = useCToast(); const e2eeFlag = useFeature('e2ee'); const said = deviceWords(e2eeFlag, useMyKey(e2eeFlag));
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title="Lockdown" />
       <CCard style={{ borderColor: CC.sun, backgroundColor: CC.sunSoft }}>
         <View style={{ flexDirection: 'row', gap: 10 }}><ChatIcon name="shield" size={24} color="#C98A00" /><View style={{ flex: 1 }}>
-          <Text style={ct.h3}>{e2eeFlag ? 'End-to-end encryption: 1:1 text only' : 'End-to-end encryption: not yet enabled'}</Text>
-          <Text style={[ct.small, { marginTop: 4 }]}>{e2eeFlag ? "1:1 text is encrypted on your device when both of you have keys. Groups, media and calls aren't yet, there's no forward secrecy, and an independent review is pending." : "Messages are protected in transit when the server runs on HTTPS and stored on VibeLoop's server. True end-to-end encryption (an audited protocol such as Signal or MLS) is planned before public launch. We won't claim it until it's real."}{' '}
+          <Text style={ct.h3}>{said.title}</Text>
+          <Text style={[ct.small, { marginTop: 4 }]}>{said.body}{' '}
             <Text style={{ color: CC.teal, fontWeight: '700' }} onPress={() => navigation.navigate('HushAbout', { section: 'e2ee' })} accessibilityRole="link">Learn more</Text></Text>
         </View></View>
       </CCard>
@@ -203,3 +205,4 @@ function HushSections({ navigation }: { navigation: any }) {
       onPress={() => sec.rows.length === 1 ? navigation.navigate(sec.rows[0].route) : navigation.navigate('MeSection', { module: 'chat', key: sec.key })} />
   </CCard>)}</View>;
 }
+function E2eeRow() { const on = useFeature('e2ee'); const w = deviceWords(on, useMyKey(on)); return <CRow icon="lock" title={w.title} sub={w.body} />; }

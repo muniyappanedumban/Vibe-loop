@@ -5,6 +5,8 @@ Status as of 26 Nov 2026, develop @ cd99712. Written from the code, not from pla
 `backend/app/routes_v6.py` (key directory), `backend/app/routes_chat.py` (encrypted send), `backend/app/models.py`
 (`DeviceKey`, `ChatMsg.enc`). Status words: VERIFIED / IMPLEMENTED_NOT_VERIFIED / PARTIAL / MISSING / UNKNOWN.
 
+**29 Nov 2026 (found by reading the code, not run on a phone):** the phone apps had no secure random source, so no key could be made there and their messages were not end-to-end encrypted. Screens say "encrypted" only through `mobile/src/lib/encryptionWords.ts`. Make no public claim before the fix, its emulator run and an outside review.
+
 **Honest summary:** Hush has automatic 1:1, text-only, per-message public-key encryption (NaCl `box`). `features.e2ee` is on in the base config, devices publish keys when Hush loads, and a 1:1 text message is encrypted whenever both people have a key. It has no forward secrecy, no group or media encryption, no multi-device support, no key-change warning, and it has not been reviewed by an outside cryptographer.
 Do not market it as "Signal-grade" or "end-to-end encrypted chats" without these qualifiers. vlq #54 (Sealed) is the upgrade path.
 
@@ -47,7 +49,7 @@ Do not market it as "Signal-grade" or "end-to-end encrypted chats" without these
 
 ## 4. Rules for product and marketing
 
-- Say: "1:1 text messages are end-to-end encrypted when both people use an up-to-date app." Don't claim encrypted groups, media, calls or backups.
+- Say nothing in public yet; in the app, only what `encryptionWords.ts` says for that chat or device. Don't claim encrypted groups, media, calls or backups.
 - Calls: WebRTC media is DTLS-SRTP encrypted in transit. Whether it is end-to-end depends on the TURN relay, which can't read SRTP. **UNKNOWN**: there's no written verification. Make no claim until it's reviewed.
 - Any change to `e2ee.ts`, `routes_v6.py` keys or `EncIn` needs a second reviewer and an update to this file.
 

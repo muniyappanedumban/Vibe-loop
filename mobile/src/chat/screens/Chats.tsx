@@ -3,6 +3,8 @@ import { HushSponsoredRow } from '../../components/Sponsored';
 import { FadeInUp } from '../../lib/motion';
 import { lexText } from '../../lib/lexicon';
 import { View, Text, Pressable, ScrollView, TextInput, StyleSheet, Platform, KeyboardAvoidingView, Keyboard, ActivityIndicator, RefreshControl } from 'react-native';
+import { chatWords, deviceWords, hasLock } from '../../lib/encryptionWords';
+import { useMyKey } from '../useMyKey';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as LocalAuthentication from 'expo-local-authentication';
@@ -174,12 +176,14 @@ export function ChatRoom({ navigation, route }: any) {
   const pull = () => { if (more) return loadOlder(); setOlderBusy(true); setOlderErr(false); chat.resync(id).then(() => chat.markRead(id)).catch(() => setOlderErr(true)).finally(() => setOlderBusy(false)); };
   const onScroll = (e: any) => { const n = e.nativeEvent; pos.y = n.contentOffset.y; pos.view = n.layoutMeasurement.height; pos.atEnd = n.contentSize.height - pos.y - pos.view < 120; if (pos.drag && pos.y < 80) { pos.drag = false; loadOlder(); } };
   const onSize = (_: number, h: number) => { if (pos.hold != null) { const y = keepPlace(pos.y, pos.hold, h); pos.hold = null; scroll.current?.scrollTo({ y, animated: false }); } else if (pos.atEnd) scroll.current?.scrollToEnd({ animated: false }); pos.h = h; };
+  const myKey = useMyKey(!!e2eeOn);
   if (!c) return <CScreen><CHeader title="Hush" /><Text style={ct.small}>Loading…</Text></CScreen>;
   if (c.locked && lockOn && !unlocked) return <LockGate onOpen={() => setUnlocked(true)} title={c.title} />;
   const theme = BUBBLE_THEMES[c.theme ?? hp.bubbleTheme] ?? BUBBLE_THEMES.aqua;
   const run = async (fn: () => Promise<any>, ok?: string) => { try { await fn(); if (ok) show(ok); } catch (e: any) { show(e.message, true); } };
   // Sealed chat: every plain text send (replies, scheduled, slash results) goes through E2EE — never silently as plaintext.
   const sealed = !!(e2eeOn && c.e2ee && !c.group);
+  const said = { on: !!e2eeOn, group: !!c.group, server: c.e2ee === true, key: myKey };   // words only; never decides how a message is sent
   const sendText = async (text: string, meta: { replyTo?: string; sendAt?: number } = {}) => {
     if (!sealed) return chat.send(id, { text, ...meta });
     const r = await chat.sendEncrypted(id, c.members[0].id, text, meta);
@@ -295,9 +299,10 @@ export function ChatRoom({ navigation, route }: any) {
             {mediaOn && Platform.OS !== 'web' ? <CChip icon="video" label="Camera · video (60 s)" onPress={() => sendMedia('camera', 'videos')} /> : null}
             <CChip icon="clip" label={`File (up to ${fileMB >= 1024 ? '1 GB' : fileMB + ' MB'})`} onPress={async () => { setAttach(false); const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false }); const a = !r.canceled ? r.assets[0] : null; if (!a) return; const no = pickProblem(a.name); if (no) return show(no, true); if ((a.size ?? 0) > fileMB * 1048576) return show(`Files can be up to ${fileMB} MB`, true); await chat.send(id, { text: a.name, kind: 'file' }, { uri: a.uri, name: a.name, mime: a.mimeType ?? 'application/octet-stream', size: a.size ?? 0 }); show(netOn ? 'Uploading — you can keep chatting' : 'Saved offline — sends when you reconnect'); }} />
           </View>) : null}
+        <Text style={[ct.small, { textAlign: 'center', marginBottom: 4 }]}>{chatWords(said)}</Text>
         <View style={s.composer}>
           <Pressable accessibilityRole="button" onPress={() => setAttach(!attach)} style={s.round} accessibilityLabel="Attach"><ChatIcon name="plus" size={20} color={CC.ink} /></Pressable>
-          {mode !== 'poll' ? <TextInput value={txt} onChangeText={onType} placeholder={voice.on ? 'Recording… release to send' : e2eeOn && c.e2ee && !c.group ? 'Encrypted message' : c.request && msgs.some(m => m.from === 'me') ? 'Waiting for them to accept…' : 'Message'} placeholderTextColor="#94A9AD" style={[s.input, { fontSize: 15 * fs }]} multiline={!hp.enterToSend} returnKeyType={hp.enterToSend ? 'send' : 'default'} blurOnSubmit={false} onSubmitEditing={hp.enterToSend ? () => { if (txt.trim()) send(); } : undefined} accessibilityLabel="Message" /> : <View style={{ flex: 1 }} />}
+          {mode !== 'poll' ? <TextInput value={txt} onChangeText={onType} placeholder={voice.on ? 'Recording… release to send' : c.request && msgs.some(m => m.from === 'me') ? 'Waiting for them to accept…' : 'Message'} placeholderTextColor="#94A9AD" style={[s.input, { fontSize: 15 * fs }]} multiline={!hp.enterToSend} returnKeyType={hp.enterToSend ? 'send' : 'default'} blurOnSubmit={false} onSubmitEditing={hp.enterToSend ? () => { if (txt.trim()) send(); } : undefined} accessibilityLabel="Message" /> : <View style={{ flex: 1 }} />}
           {copyOn && !txt ? <Pressable accessibilityRole="button" onPress={() => Clipboard.getStringAsync().then(t => t && setTxt(t.slice(0, 4000)))} style={s.round} accessibilityLabel="Paste"><ChatIcon name="clip" size={18} color={CC.ink} /></Pressable> : null}
           {polishOn && txt.trim().length > 3 ? <Pressable accessibilityRole="button" onPress={() => { const p = polish(txt); if (!p.changes) show('Looks good already'); else { setTxt(p.text); show(`Polished · ${p.changes} fix${p.changes > 1 ? 'es' : ''}`); } }} style={s.round} accessibilityLabel="Quick Polish"><ChatIcon name="spark" size={18} color={CC.teal} /></Pressable> : null}
           <Pressable onPress={txt.trim() || mode === 'poll' || !voiceOn ? send : () => show('Hold to record a voice note')} onLongPress={!txt.trim() && mode !== 'poll' && voiceOn && Platform.OS !== 'web' ? voice.start : undefined} onPressOut={() => voice.on && voice.stop(true)} delayLongPress={250} accessibilityLabel={txt.trim() ? 'Send' : 'Send or hold for voice note'} accessibilityRole="button"><LinearGradient colors={voice.on ? ['#E5484D', '#E5484D'] as any : theme} style={s.send}><ChatIcon name={txt.trim() || mode === 'poll' ? 'send' : 'mic'} size={20} color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient></Pressable>
@@ -366,7 +371,7 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
     : msg.kind === 'snap' ? (
       <Pressable accessibilityRole="button" onPress={me ? undefined : onSnap} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} accessibilityLabel="Open Zap"><View style={{ width: 14, height: 14, borderRadius: 4, backgroundColor: msg.opened ? 'transparent' : (me ? '#fff' : '#E5484D'), borderWidth: 2, borderColor: me ? '#fff' : '#E5484D' }} /><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.pending ? 'Snap · sending' : msg.opened ? 'Snap opened' : me ? 'Snap delivered' : 'Tap to view Snap'}</Text></Pressable>)
     : msg.kind === 'call' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>📞 {msg.text}</Text>
-    : msg.enc ? <View><Text style={{ fontSize: 10, fontWeight: '700', color: me ? 'rgba(255,255,255,.8)' : CC.teal }}>🔒 END-TO-END</Text><RichText text={msg.plain ?? 'Decrypting…'} me={me} onMention={onId} scale={fs} /></View>
+    : msg.enc ? <View>{hasLock(msg.enc, msg.plain) ? <Text style={{ fontSize: 10, fontWeight: '700', color: me ? 'rgba(255,255,255,.8)' : CC.teal }}>🔒 END-TO-END</Text> : null}<RichText text={msg.plain ?? 'Decrypting…'} me={me} onMention={onId} scale={fs} /></View>
     : msg.kind === 'ping' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.text}</Text>
     : parseSticker(msg.text) ? <BubbleMoji id={parseSticker(msg.text)!.id} size={84} />
     : parseToken(msg.text) ? <TokenCard tk={parseToken(msg.text)!} me={me} onOpenId={onId} />
@@ -515,13 +520,13 @@ const s = StyleSheet.create({
 });
 
 function LiveFooter() {
-  const st = useRealtime(s => s.status); const e2ee = useFlag('e2ee'); const nav = useNavigation<any>();
+  const st = useRealtime(s => s.status); const e2ee = useFlag('e2ee'); const w = deviceWords(e2ee, useMyKey(e2ee)); const nav = useNavigation<any>();
   // v7 §13/§30.2: say exactly what the encryption does today — no stronger claim than the code (chat/e2ee.ts).
   return (
     <View style={{ alignItems: 'center', marginTop: 16, gap: 4 }}>
       <Text style={[ct.small, { textAlign: 'center' }]}>{st === 'live' ? 'Live · instant delivery' : st === 'off' ? 'Updates every 5 seconds' : 'Reconnecting… (updates every 5 seconds meanwhile)'}</Text>
-      {e2ee ? <Text style={[ct.small, { textAlign: 'center' }]}>1:1 messages are end-to-end encrypted when both of you have keys. Groups aren't yet.{' '}
-        <Text style={{ color: CC.teal, fontWeight: '700' }} onPress={() => nav.navigate('HushAbout', { section: 'e2ee' })} accessibilityRole="link">Learn more</Text></Text> : null}
+      <Text style={[ct.small, { textAlign: 'center' }]}>{w.body}{' '}
+        <Text style={{ color: CC.teal, fontWeight: '700' }} onPress={() => nav.navigate('HushAbout', { section: 'e2ee' })} accessibilityRole="link">Learn more</Text></Text>
     </View>
   );
 }

@@ -1,5 +1,6 @@
 // Chat module state. Server-backed only (Chat needs the API — offline demo shows an honest sign-in prompt).
 // Real-time: WebSocket gateway (src/lib/realtime.ts) when the admin `realtime` flag is on; 5 s polling is the fallback.
+import { CANT_OPEN } from '../lib/encryptionWords';
 import { sendHelp } from '../lib/sendError';
 import { AppState } from 'react-native';
 import { create } from 'zustand';
@@ -17,7 +18,7 @@ const lastRead: Record<string, string> = {};
 async function decryptAll(convId: string, ms: Msg[]) {
   const c = useChat.getState().convs.find(x => x.id === convId); const peer = c && !c.group ? c.members[0]?.id : null; if (!peer) return;
   const todo = ms.filter(m => m.enc && m.plain === undefined); if (!todo.length) return;
-  const out: Record<string, string> = {}; for (const m of todo) out[m.id] = (await decrypt(m.enc!, peer, m.from === 'me')) ?? '🔒 Can’t decrypt on this device';
+  const out: Record<string, string> = {}; for (const m of todo) out[m.id] = (await decrypt(m.enc!, peer, m.from === 'me')) ?? CANT_OPEN;
   useChat.setState(s => ({ msgs: { ...s.msgs, [convId]: (s.msgs[convId] ?? []).map(m => (out[m.id] !== undefined ? { ...m, plain: out[m.id] } : m)) } }));
 }
 
