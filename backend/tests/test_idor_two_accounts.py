@@ -125,3 +125,15 @@ def test_the_sweep_goes_red_when_an_add_on_skips_the_member_check(client, conv, 
     monkeypatch.setattr(B16, "conv_for", lambda db, cid, u: db.get(M.Conv, cid))
     r = client.get(f"/addons/b16/convs/{conv}/weather", headers=login(client, B))
     assert r.status_code not in (403, 404), r.status_code      # the sweep's assertion would be red here
+
+
+# ---- media: an upload session is its owner's only (status, chunk, complete) ----
+def test_an_upload_session_is_its_owners_only(client, riya):
+    data = b"%PDF-1.4 private" * 10
+    r = client.post("/uploads", headers=riya, json={"filename": "secret.pdf", "size": len(data), "mime": "application/pdf"}); assert r.status_code == 200, r.text
+    sid = r.json()["uploadId"]; b = login(client, B)
+    assert client.get(f"/uploads/{sid}", headers=b).status_code == 404
+    oh = {**b, "content-type": "application/octet-stream"}
+    assert client.put(f"/uploads/{sid}/chunk?offset=0", headers=oh, content=data).status_code == 404
+    assert client.post(f"/uploads/{sid}/complete", headers=b).status_code == 404
+    assert client.get(f"/uploads/{sid}", headers=riya).json()["received"] == 0        # nothing written by the other person
