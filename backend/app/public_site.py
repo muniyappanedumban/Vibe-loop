@@ -59,7 +59,7 @@ FAQ = [
     ("Who makes VibeLoop?", "VibeLoop is a product of Dendo, crafted in Dharmapuri, Tamil Nadu, India."),
     ("What is the difference between Glow and Hush?", "Glow is for sharing with followers and discovering creators. Hush is for private conversations with friends: chats, groups and calls. One account, one tap to switch."),
     ("Does VibeLoop need my phone number?", "No. You sign in with a VibeLoop @ID and a one-time code sent to your email."),
-    ("Are Hush messages encrypted?", "1:1 text messages are end-to-end encrypted when both people have keys. Group chats, media and calls are not end-to-end encrypted yet, and an independent security review is still pending."),
+    ("Are Hush messages encrypted?", "All messages are protected on the way (HTTPS). Don't count on end-to-end encryption unless the message itself shows a lock: it covers only 1:1 text, and only when both people's devices have keys. Group chats, media and calls are not end-to-end encrypted, and no independent security review has been done yet."),
     ("Does VibeLoop share my location?", "Only when you choose to. Places on posts are optional, Nearby uses an approximate area, and Orbit Map sharing is with friends you pick, for a limited time."),
     ("Where can I get VibeLoop?", "VibeLoop is available for Android. An iOS app is planned."),
 ]
@@ -317,19 +317,20 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
     if not _post_ok(p): return not_found(req)
     u = db.get(M.User, p.author_id)
     if not _visible_user(u): return not_found(req)
-    c = cfg(req); reacts = db.scalar(select(func.count()).select_from(M.PostReaction).where(M.PostReaction.post_id == p.id)) or 0
+    from .serial import counts_hidden
+    c = cfg(req); reacts = None if counts_hidden(u.social) else db.scalar(select(func.count()).select_from(M.PostReaction).where(M.PostReaction.post_id == p.id)) or 0
     comments = db.scalar(select(func.count()).select_from(M.Comment).where(M.Comment.post_id == p.id, M.Comment.held == False)) or 0  # noqa: E712
     when = datetime.fromtimestamp(p.at / 1000, timezone.utc)
     media = (f'<img src="{E(p.media_url)}" alt="{E((p.text or "Drop by " + u.name)[:100])}" width="720" height="720">' if p.media_url and p.media_kind != "video"
              else f'<video src="{E(p.media_url)}" controls preload="none" style="width:100%;border-radius:14px"></video>' if p.media_url else "")
     ld = [{"@context": "https://schema.org", "@type": "SocialMediaPosting", "headline": (p.text or "Drop")[:110], "articleBody": p.text or "", "datePublished": when.isoformat(),
            "author": {"@type": "Person", "name": u.name, "alternateName": u.handle, "url": f"{c['base']}/@{u.handle.lstrip('@')}"},
-           "interactionStatistic": [{"@type": "InteractionCounter", "interactionType": "https://schema.org/LikeAction", "userInteractionCount": reacts},
+           "interactionStatistic": [*([{"@type": "InteractionCounter", "interactionType": "https://schema.org/LikeAction", "userInteractionCount": reacts}] if reacts is not None else []),
                                     {"@type": "InteractionCounter", "interactionType": "https://schema.org/CommentAction", "userInteractionCount": comments}],
            **({"image": p.media_url} if p.media_url and p.media_kind != "video" else {}), **({"keywords": ", ".join(p.tags)} if p.tags else {})}]
     tags = " ".join(f"#{E(t)}" for t in (p.tags or []))
     body = f"""<article class="card post"><p><a href="{E(c['base'])}/@{E(u.handle.lstrip('@'))}"><b>{E(u.name)}</b></a> <span class="muted">{E(u.handle)} · {when.strftime('%d %b %Y')}</span></p>
-{media}<p style="font-size:18px">{E(p.text or '')}</p><p class="muted">{tags}</p><p class="muted">{reacts} reactions · {comments} comments · Open in the VibeLoop app to react and comment.</p></article>"""
+{media}<p style="font-size:18px">{E(p.text or '')}</p><p class="muted">{tags}</p><p class="muted">{'' if reacts is None else f'{reacts} reactions · '}{comments} comments · Open in the VibeLoop app to react and comment.</p></article>"""
     return page(req, f"{(p.text or 'Drop')[:60]} · {u.name} on VibeLoop", (p.text or f"A Drop by {u.name}")[:200], body, f"/p/{p.id}", index=indexable_user(u), ld=ld,
                 og_image=p.media_url if p.media_url and p.media_kind != "video" else None)
 

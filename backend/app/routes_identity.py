@@ -176,7 +176,7 @@ def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
     from .routes_security import sign_in_or_challenge
     from .auth_otp import login_extras
     return sign_in_or_challenge(db, u, req, "phone code" if channel == "sms" else "email code",
-                                {"user": {**user_json(u), "role": u.role}, "accounts": [user_json(a) for a in accounts], **login_extras(db, u)})
+                                {"user": {**user_json(u), "role": u.role}, "accounts": [user_json(a) for a in accounts], **login_extras(db, u)}, proved=True)
 
 @router.post("/auth/logout-all")
 def logout_all(u: M.User = Depends(current_user), db: Session = Depends(get_db)):

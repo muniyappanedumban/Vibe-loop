@@ -55,8 +55,8 @@ def admin_e2ee(a: M.User = Depends(perm("security")), db: Session = Depends(get_
     convs = sum(1 for c in db.scalars(select(M.Conv).where(M.Conv.group == False)) if len(c.members) == 2 and set(c.members) <= keyed)  # noqa: E712
     return {"usersWithKeys": users, "devices": db.scalar(select(func.count()).select_from(M.DeviceKey)) or 0, "e2eeConvs": convs,
             "encryptedMessages": db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.enc.is_not(None))) or 0,
-            "note": "Staff (and the database) see only ciphertext for encrypted chats: no text, no search, no moderation of content. Metadata — who talked to whom, when, sizes — is still visible. "
-                    "Scope today: NaCl box per message to one device key, no forward secrecy yet; Signal-style double ratchet is the future path."}
+            "note": "Staff (and the database) see only ciphertext for encrypted messages (not for a whole chat): no text, no search, no moderation of content. Metadata — who talked to whom, when, sizes — is still visible. "
+                    "Scope today: NaCl box per message to each device key, no forward secrecy yet; Signal-style double ratchet is the future path."}
 
 # ---------- Blink (spark) viewers + replies ----------
 def live_spark(db: Session, sid: str, u: M.User) -> M.Spark:
