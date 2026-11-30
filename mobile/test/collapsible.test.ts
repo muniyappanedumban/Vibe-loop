@@ -91,19 +91,11 @@ test('every section has a fixed literal id (admin keys), unique per screen, neve
     const src = readFileSync(f, 'utf8');
     for (const m of src.matchAll(/<(CollapsibleSection|Grp)\b([^>]*)>/g)) {
       let a = m[2]; if (/\bid=\{id\}/.test(a)) continue;  // a pass-through wrapper (System.tsx Grp): its call sites are checked
-      if (m[1] === 'Grp') a += ' screen="Settings"'; const id = /\bid="([a-z0-9-]+)"/.exec(a)?.[1];
-      // screen="X", or a fixed two-way literal choice screen={cond ? 'X' : 'Y'} (MeSections: ChatMe / GlowMe) — both names are admin keys
-      const two = /\bscreen=\{[^{}?]+\?\s*'(\w+)'\s*:\s*'(\w+)'\s*\}/.exec(a); const screens = two ? [two[1], two[2]] : [/\bscreen="(\w+)"/.exec(a)?.[1]].filter(Boolean) as string[];
-      const screen = screens[0];
+      if (m[1] === 'Grp') a += ' screen="Settings"'; const id = /\bid="([a-z0-9-]+)"/.exec(a)?.[1]; const screen = /\bscreen="(\w+)"/.exec(a)?.[1];
       assert.ok(id && screen, `${f}: literal screen and id needed: ${a.slice(0, 80)}`);
       assert.doesNotMatch(id!, /(^|-)(d|length|srv|tab|hs|b)(-|$)/, `${f}: id looks generated from an expression: ${id}`);
-      for (const sc of screens) { const k = `${sc}|${id}`; assert.ok(!seen.has(k), `duplicate section id ${k}`); seen.add(k); }
+      const k = `${screen}|${id}`; assert.ok(!seen.has(k), `duplicate section id ${k}`); seen.add(k);
     }
   }
   assert.ok(seen.size > 100);
-});
-test('id rule accepts a two-way literal screen and still refuses an expression', () => {
-  const ok = (a: string) => /\bscreen=\{[^{}?]+\?\s*'(\w+)'\s*:\s*'(\w+)'\s*\}/.test(a) || /\bscreen="(\w+)"/.test(a);
-  assert.ok(ok(` screen={module === 'chat' ? 'ChatMe' : 'GlowMe'} id="tools"`));
-  assert.ok(!ok(` screen={name} id="tools"`));
 });
