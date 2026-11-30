@@ -22,7 +22,7 @@ export function CollapsibleSection({ screen, id, index, title, summary, hush, ch
   const rm = useReduceMotion(); const host = React.useContext(ScrollHostCtx); const box = React.useRef<any>(null);
   const kids = React.Children.toArray(children).filter(Boolean);
   const shown = kids.length > 0 && sectionShownByAdmin(cfg, screen, id);
-  React.useEffect(() => { see(screen, id, shown); return () => see(screen, id, false); }, [screen, id, shown]);
+  React.useEffect(() => { if (!shown) return; see(screen, id, index, true); return () => see(screen, id, index, false); }, [screen, id, index, shown]);
   if (!shown) return null;
   const open = openState(m, account, screen, id, index, cfg);
   const toggle = () => { if (!rm) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut); set(screen, id, !open); if (!open) host?.reveal(box.current); };
@@ -41,10 +41,10 @@ export function CollapsibleSection({ screen, id, index, title, summary, hush, ch
 }
 /** "Expand all / Collapse all" for the top of a long screen: acts on the sections of this screen that are showing. */
 export function SectionsToolbar({ screen, hush }: { screen: string; hush?: boolean }) {
-  const account = useSession(s => s.activeId); const m = useSectionsOpen(s => s.m); const ids = useSectionsOpen(s => s.seen[screen] ?? []); const setAll = useSectionsOpen(s => s.setAll);
+  const account = useSession(s => s.activeId); const m = useSectionsOpen(s => s.m); const seen = useSectionsOpen(s => s.seen[screen]); const ids = Object.keys(seen ?? {}); const setAll = useSectionsOpen(s => s.setAll);
   const cfg = useConfig(s => (s.cfg as any).sections as SectionCfg | undefined); const rm = useReduceMotion();
   if (ids.length < 3) return null;
-  const allOpen = ids.every((id, i) => openState(m, account, screen, id, i, cfg));
+  const allOpen = ids.every(id => openState(m, account, screen, id, seen![id].index, cfg));
   return <Pressable onPress={() => { if (!rm) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut); setAll(screen, !allOpen); }} accessibilityRole="button"
     style={{ alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 }}>
     <Text style={{ color: hush ? CC.teal : C.violet, fontWeight: '700' }}>{allOpen ? 'Collapse all' : 'Expand all'}</Text>
