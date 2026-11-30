@@ -83,3 +83,22 @@ def test_an_old_app_cannot_force_a_gateway_the_admin_switched_off(client, admin,
     from app.db import SessionLocal
     from app import models as M
     with SessionLocal() as db: assert db.get(M.Order, r.json()["orderId"]).provider == "razorpay"
+
+
+def test_nothing_usable_means_no_order_and_no_gateway_call(client, admin, riya, monkeypatch):
+    """vibeloop2: under Connect's emergency off (or every gateway switched off), checkout never calls a gateway and writes no order."""
+    from app import routes_money as RM
+    from app.db import SessionLocal
+    from app import models as M
+    monkeypatch.setattr(RM, "get_config", lambda db, p: {"mode": "test"} if p in ("razorpay", "cashfree") else None)
+    called = []
+    monkeypatch.setattr(RM.razorpay, "create_link", lambda cfg, **kw: called.append("razorpay") or {"ref": "r", "url": "https://pay.example/r"})
+    monkeypatch.setattr(RM.cashfree, "create_link", lambda cfg, **kw: called.append("cashfree") or {"ref": "c", "url": "https://pay.example/c"})
+    money(client, admin)
+    assert client.post("/admin/connect/emergency", json={"on": True, "reason": "incident drill"}, headers=admin).status_code == 200
+    with SessionLocal() as db: n = db.query(M.Order).count()
+    for body in ({"to": "u4", "amount": 5000}, {"to": "u4", "amount": 5000, "provider": "razorpay"}):
+        r = client.post("/money/tips", json=body, headers=riya)
+        assert r.status_code == 503 and "paused" in r.json()["detail"] and "razorpay" not in r.text.lower(), r.text
+    with SessionLocal() as db: assert db.query(M.Order).count() == n
+    assert called == []
