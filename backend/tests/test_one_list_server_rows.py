@@ -134,3 +134,17 @@ def test_row1658_a_creator_sets_their_own_payout_minimum(client, riya):
     assert client.put("/settings", headers=riya, json={"minPayout": 100}).status_code == 400
     assert client.put("/settings", headers=riya, json={"minPayout": 250000}).json()["minPayout"] == 250000
     assert client.put("/settings", headers=riya, json={"minPayout": "lots"}).status_code == 422                 # a wrong type is refused (user_json.accept)
+
+
+def test_row1453_a_new_lead_notice_names_the_form_never_the_person(client, admin, riya, monkeypatch):
+    from tests.test_lead_forms import person, setup
+    from app import push, models as M
+    from app.db import SessionLocal
+    with SessionLocal() as db:      # an adult with a date of birth, as tests/conftest's `dated` fixture does
+        x = db.get(M.User, "usr_riya"); x.profile = {**(x.profile or {}), "birthDate": "1995-01-01", "teen": False}; db.commit()
+    sent = []; monkeypatch.setattr(push, "queue", lambda uid, kind, title, body, data=None, force=False: sent.append((title, body, str(data))))
+    f, code = setup(client, admin, riya)
+    client.post(f"/f/{code['web']}", json={"values": {"name": "Asha Devi", "phone": "9876543210", "guests": "2"}, "consent": True}, headers=person("lf_pii_1"))
+    with SessionLocal() as db: notes = [f"{n.title} {n.body} {n.params}" for n in db.query(M.Notice).filter_by(user_id="usr_riya", kind="business").all()]
+    blob = " ".join(notes) + " ".join(" ".join(x) for x in sent)
+    assert notes and "Asha" not in blob and "9876543210" not in blob
