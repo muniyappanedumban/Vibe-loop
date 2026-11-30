@@ -76,9 +76,7 @@ def _copied_names(db: Session, uid: str):
     """Other people's rows that hold a COPY of the name: a Loop's members (the seat goes) and a mention sticker (the words go). Loops in one order, each taken and read again."""
     from sqlalchemy import String, cast
     from .routes_blink_stickers import BlinkSticker
-    for i in sorted(db.scalars(select(M.Loop.id).where(cast(M.Loop.members, String).contains(uid, autoescape=True)))):
-        l = db.get(M.Loop, i, with_for_update=True, populate_existing=True); now = [m for m in (l.members if l else None) or [] if not (isinstance(m, dict) and m.get("id") == uid)]
-        if l and now != (l.members or []): l.members = now
+    from .routes_loop_extras import forget_member; forget_member(db, uid)
     for s in db.scalars(select(BlinkSticker).where(BlinkSticker.kind == "mention", cast(BlinkSticker.config, String).contains(uid, autoescape=True))):
         if isinstance(s.config, dict) and s.config.get("userId") == uid: s.config = {**s.config, "handle": "", "name": "Deleted account"}
 

@@ -93,6 +93,13 @@ def why_not_join(db, l: M.Loop, x: M.User | None) -> str | None:
 def add_member(l: M.Loop, x: M.User, **more) -> None: l.members = [*(l.members or []), {"id": x.id, "name": x.name, "hue": x.hue, "joinedAt": M.now_ms(), **more}]
 
 
+def forget_member(db, uid: str) -> None:
+    """An erasure (the person is held): their seat, with the copied name, goes from every Loop, one after the other in the order of the ids, each taken and read again."""
+    from sqlalchemy import String, cast
+    for i in sorted(db.scalars(select(M.Loop.id).where(cast(M.Loop.members, String).contains(uid, autoescape=True)))):
+        l = db.get(M.Loop, i, with_for_update=True, populate_existing=True); now = [m for m in (l.members if l else None) or [] if not (isinstance(m, dict) and m.get("id") == uid)]
+        if l and now != (l.members or []): l.members = now
+
 def _loop(db, lid) -> M.Loop:
     l = db.get(M.Loop, lid)
     if not l: raise HTTPException(404, "Loop not found")
