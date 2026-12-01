@@ -21,8 +21,19 @@ const uploadImage = async (uri: string, mime: string) => (await uploadMedia(uri,
 /** Suggested taglines (owner spec §14); a custom one is allowed, links/@IDs refused by the server. */
 export const TAGLINES = ['Digital Creator', 'Content Creator', 'Professional Content Writer', 'Video Creator', 'Photographer', 'Creative Artist', 'Entrepreneur', 'Technology Professional', 'Business Professional', 'Independent Creator', 'Community Builder'];
 
+/** R90 (owner screenshot): a compact state picker: type to find, see at most 6 matches, never a wall of 36 chips. */
+export function statesMatching(q: string, limit = 6) { const k = q.trim().toLowerCase(); return (k ? IN_STATES.filter(x => x.name.toLowerCase().includes(k) || x.code.toLowerCase() === k) : []).slice(0, limit); }
+function StatePicker({ value, onChange }: { value: string; onChange: (code: string) => void }) {
+  const [q, setQ] = useState(''); const cur = IN_STATES.find(x => x.code === value); const hits = statesMatching(q);
+  return <View style={{ marginVertical: S.sm }}>
+    {cur ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginBottom: S.sm }}><Chip label={cur.name} active onPress={() => onChange('')} /><Text style={T.small}>Tap to clear</Text></View> : null}
+    <Field placeholder={cur ? 'Change state…' : 'Type your state, e.g. Tamil Nadu'} value={q} onChangeText={setQ} maxLength={40} />
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{hits.map(x => <Chip key={x.code} label={x.name} active={value === x.code} onPress={() => { onChange(x.code); setQ(''); }} />)}</View>
+  </View>;
+}
+
 export function EditProfile({ navigation, route }: any) {
-  const [saved, setSaved] = useState(0);   // glow.edit_profile_save
+  const [saved, setSaved] = useState(0); const [allTags, setAllTags] = useState(false);   // glow.edit_profile_save
   const which: 'social' | 'chat' = route?.params?.module === 'chat' ? 'chat' : 'social';
   const p = useChat(s => s.profile); const me = useStore(s => s.user); const { toast, show } = useToast();
   const ins = useSafeAreaInsets(); const [f, setF] = useState<any>({}); const [busy, setBusy] = useState(false);
@@ -79,7 +90,7 @@ export function EditProfile({ navigation, route }: any) {
       </CollapsibleSection>
       <CollapsibleSection screen="EditProfile" id="tagline" index={2} title="Tagline" summary={f.tagline || 'Pick'}>
       <Card>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{TAGLINES.map(x => <Chip key={x} label={x} active={f.tagline === x} onPress={() => setF({ ...f, tagline: f.tagline === x ? '' : x })} />)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{(allTags ? TAGLINES : TAGLINES.slice(0, 6)).map(x => <Chip key={x} label={x} active={f.tagline === x} onPress={() => setF({ ...f, tagline: f.tagline === x ? '' : x })} />)}{!allTags && TAGLINES.length > 6 ? <Chip label={`More (${TAGLINES.length - 6})`} onPress={() => setAllTags(true)} /> : null}</View>
         <Field label="Or write your own (no links or @IDs)" value={f.tagline ?? ''} onChangeText={v => setF({ ...f, tagline: v })} maxLength={40} placeholder="Chai-powered storyteller" />
       </Card>
       </CollapsibleSection>
@@ -97,7 +108,7 @@ export function EditProfile({ navigation, route }: any) {
       <CollapsibleSection screen="EditProfile" id="state" index={5} title="State" summary={f.state ? (IN_STATES.find(x => x.code === f.state)?.name ?? f.state) : 'Not set'}>
       <Card>
         <Text style={T.tiny}>STATE (OPTIONAL · for local Hoods & promos · tap again to clear)</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{IN_STATES.map(x => <Chip key={x.code} label={x.name} active={f.state === x.code} onPress={() => setF({ ...f, state: f.state === x.code ? '' : x.code })} />)}</View>
+        <StatePicker value={f.state} onChange={state => setF({ ...f, state })} />
       </Card>
       </CollapsibleSection>
       <CollapsibleSection screen="EditProfile" id="lastseen" index={6} title="Last seen" summary={f.last_seen_visible ? 'On' : 'Off'}>
