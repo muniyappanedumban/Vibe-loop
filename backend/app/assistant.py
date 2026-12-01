@@ -143,8 +143,12 @@ def message(cid: str, b: MsgIn, req: Request, u: M.User = Depends(current_user),
         parts.append(_t("handover", lang)); reply["offerHandover"] = True
     else:
         from .help_center import search
-        found = search(q=text[:80] if len(text) >= 2 else text + " ", module=v["module"], platform=None, mode=None, lang=lang, state=u.state or None,
-                       district=None, appVersion=None, db=db)["items"][:3]
+        from . import ai_saathi                                     # R71: Hinglish/Tanglish word map + learned order (features.ai_saathi OFF)
+        st = ai_saathi.search_text(db, u, text)
+        found = search(q=st[:80] if len(st) >= 2 else st + " ", module=v["module"], platform=None, mode=None, lang=lang, state=u.state or None,
+                       district=None, appVersion=None, db=db)["items"][:10]
+        found, ws = ai_saathi.reorder(db, u, text, found); found = found[:3]
+        if ws and found: v["last"] = {"w": ws, "s": [x["slug"] for x in found]}
         if found:
             parts.append(_t("articles", lang)); reply["articles"] = [{"slug": x["slug"], "title": x["title"]} for x in found]
         else:
@@ -176,7 +180,10 @@ class FeedbackIn(BaseModel): helpful: bool; note: str = Field(default="", max_le
 @router.post("/assistant/conversations/{cid}/feedback")
 def feedback(cid: str, b: FeedbackIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
-    r, v = _conv(db, u, cid); v["feedback"] = {"helpful": b.helpful, "note": mask(b.note)[0], "at": M.now_ms()}; _save(db, r, v); db.commit()
+    r, v = _conv(db, u, cid); v["feedback"] = {"helpful": b.helpful, "note": mask(b.note)[0], "at": M.now_ms()}
+    if (last := v.pop("last", None)) and v.get("module") == "glow":    # learning only from Glow-side Saathi (owner rule: nothing from Hush)
+        from . import ai_saathi; ai_saathi.record(db, u, cid, last["w"], last["s"], b.helpful)   # help-vocabulary words only
+    _save(db, r, v); db.commit()
     return {"ok": True}
 
 @router.get("/assistant/conversations")
