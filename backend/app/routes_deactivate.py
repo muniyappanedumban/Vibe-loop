@@ -66,9 +66,8 @@ def deactivate(b: DeactivateIn, req: Request, authorization: str = Header(defaul
     ok = False
     if b.password and u.password_hash and not u.password_hash.startswith("!"): ok = verify_password(b.password, u.password_hash)
     elif b.totp and u.totp_secret:
-        from .crypto_store import decrypt
-        from .routes_security import totp_match
-        ok = totp_match(decrypt(u.totp_secret) or "", b.totp) is not None
+        from .routes_security import use_totp
+        ok = use_totp(db, u, b.totp)   # the one authenticator check: the code is used up, like at every other place
     else:
         try: ok = time.time() - int(decode_access(authorization.split(" ", 1)[1]).get("iat", 0)) <= FRESH_SEC
         except Exception: ok = False
@@ -77,9 +76,9 @@ def deactivate(b: DeactivateIn, req: Request, authorization: str = Header(defaul
     db.flush(); db.refresh(u, with_for_update=True)
     if u.suspended: raise HTTPException(403, "Account suspended")
     u.suspended = True; u.settings = {**(u.settings or {}), KEY: now}   # this order: see the listener
-    for x in db.query(M.AuthSession).filter(M.AuthSession.user_id == u.id, M.AuthSession.revoked_at == None): x.revoked_at = now  # noqa: E711
+    from . import session_end
+    session_end.end(db, u.id)   # every session ends and every phone's push token goes, the one way sessions end
     u.token_version = (u.token_version or 0) + 1
-    db.query(M.PushToken).filter(M.PushToken.user_id == u.id).delete()
     from .routes_security import event as sec_event
     sec_event(db, u, "account_deactivated", (b.reason or "")[:120], client_ip(req))
     audit(db, u.handle, "account.deactivate", (b.reason or "")[:120]); db.commit()
