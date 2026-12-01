@@ -9,6 +9,7 @@
 """
 import os, sys, threading, logging
 from datetime import datetime, timezone, timedelta
+from ..activity import today_date as _today_date  # one India-day helper (DUP-backend-1)
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, or_, and_, String, Integer, Boolean, JSON, BigInteger, ForeignKey, Text, UniqueConstraint
@@ -79,7 +80,7 @@ class AwayNote(Base):
     tz_min: Mapped[int] = mapped_column(Integer, default=0)  # user's UTC offset in minutes
     at: Mapped[int] = mapped_column(BigInteger, default=now_ms, index=True)
 
-def today() -> str: return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+def today() -> str: from ..activity import today as _t; return _t()      # one India-day helper for every daily key (DUP-backend-1, F-DAY)
 def conv_of(db: Session, cid: str, u: M.User) -> M.Conv:
     from ..routes_chat import get_conv
     return get_conv(db, cid, u)
@@ -305,7 +306,7 @@ def jar_remove(jid: str, u: M.User = Depends(current_user), db: Session = Depend
 # =====================================================================
 def pair_streak(db: Session, a: str, b: str) -> int:
     days = set(db.scalars(select(KindNote.day).where(or_(and_(KindNote.from_id == a, KindNote.to_id == b), and_(KindNote.from_id == b, KindNote.to_id == a)))))
-    d = datetime.now(timezone.utc).date()
+    d = _today_date()
     if d.isoformat() not in days: d -= timedelta(days=1)  # streak still alive until today ends
     n = 0
     while d.isoformat() in days: n += 1; d -= timedelta(days=1)

@@ -64,7 +64,7 @@ def test_shared_notes_pad(client, riya, admin):
 
 def test_group_anniversary(client, riya, admin):
     o = u(client, "u1"); out = u(client, "u3"); cid = "cv_weekend"
-    today = datetime.now(timezone.utc).date(); born = anniv_on(today, today.year - 2)
+    from app.activity import today_date; today = today_date(); born = anniv_on(today, today.year - 2)      # India days (DUP-backend-1)
     db = SessionLocal()
     try:
         db.get(M.Conv, cid).at = int(datetime(born.year, born.month, born.day, 12, tzinfo=timezone.utc).timestamp() * 1000)
