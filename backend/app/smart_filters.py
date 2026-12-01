@@ -195,8 +195,13 @@ def user_access(uid: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: S
 # ---------------------------------------------------------------- the app
 def _bump(db: Session):
     """Catalogue version: every save/delete moves it, so the cached published list is never stale past the change."""
-    r = db.get(M.KV, ("sfMeta", "ver")); n = int(((r.value if r else None) or {}).get("n", 0)) + 1
-    db.merge(M.KV(ns="sfMeta", key="ver", value={"n": n}))
+    if not db.get(M.KV, ("sfMeta", "ver")):
+        if db.bind.dialect.name == "postgresql":
+            from sqlalchemy.dialects.postgresql import insert as _ins
+            db.execute(_ins(M.KV).values(ns="sfMeta", key="ver", value={"n": 0}).on_conflict_do_nothing())
+        else: db.add(M.KV(ns="sfMeta", key="ver", value={"n": 0})); db.flush()
+    r = db.get(M.KV, ("sfMeta", "ver"), with_for_update=True, populate_existing=True)   # two saves can't both write n+1 (vibeloop2)
+    r.value = {"n": int((r.value or {}).get("n", 0)) + 1}
 
 
 def _published(db: Session) -> list[dict]:
