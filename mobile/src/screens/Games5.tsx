@@ -7,7 +7,6 @@ import { C, T, S } from '../theme/tokens';
 import { useConfig } from '../lib/config';
 import { gamesOn } from '../lib/games';
 import { dbNew, dbPlay, dbOver, dbScores } from '../lib/games5/dotsBoxes';
-import { slNew, slMove, JUMPS } from '../lib/games5/snakeLadder';
 import { rrNew, rrStart, rrTap, rrDone, rrAverage } from '../lib/games5/reaction';
 import { csNew, csPress, COLOURS } from '../lib/games5/colorSequence';
 import { mzNew, mzMove, mzOut } from '../lib/games5/maze';
@@ -30,21 +29,8 @@ export function GameDots() {
     <Btn kind="ghost" title="New game" onPress={() => setS(dbNew(3, 2))} /></View></Screen>;
 }
 
-export function GameSnakes() {
-  const on = useAllowed('snakeladder'); const [s, setS] = useState(() => slNew(2));
-  if (!on) return <Off title="Snakes & Ladders" />;
-  const roll = () => setS(slMove(s, 1 + Math.floor(Math.random() * 6)));
-  const cells = Array.from({ length: 100 }, (_, i) => 100 - i);
-  return <Screen><View testID="game-snakeladder"><Header title="Snakes & Ladders" sub={s.winner != null ? `Player ${s.winner + 1} wins` : `Player ${s.turn + 1} to roll${s.last ? ` · rolled ${s.last.roll}: ${s.last.from} → ${s.last.to}` : ''}`} />
-    <View testID="game-snakeladder-board" style={{ flexDirection: 'row', flexWrap: 'wrap', width: 330, alignSelf: 'center', marginVertical: S.md }}>
-      {cells.map(n => { const who = s.pos.map((p, i) => (p === n ? i : -1)).filter(i => i >= 0); const j = JUMPS[n];
-        return <View key={n} style={{ width: 33, height: 33, borderWidth: 0.5, borderColor: C.line, alignItems: 'center', justifyContent: 'center', backgroundColor: j ? (j > n ? '#E9F7EF' : '#FDECEC') : C.surface }}>
-          <Text style={{ fontSize: 9, color: C.inkSoft }}>{n}</Text>{who.length ? <Text style={{ fontSize: 12, fontWeight: '800', color: P[who[0]] }}>{who.map(w => w + 1).join('')}</Text> : null}</View>; })}
-    </View>
-    <Text style={T.small}>Green squares climb, red squares slide down. Exactly 100 wins; a 6 rolls again.</Text>
-    {s.winner == null ? <Btn title="Roll" onPress={roll} style={{ marginTop: S.sm }} /> : <Btn kind="ghost" title="New game" onPress={() => setS(slNew(2))} style={{ marginTop: S.sm }} />}
-  </View></Screen>;
-}
+// Snakes & Ladders is now the drawn Moksha Patam showcase (R75): src/screens/MokshaPatam.tsx.
+export { GameSnakes } from './MokshaPatam';
 
 export function GameReaction() {
   const on = useAllowed('reaction'); const [s, setS] = useState(rrNew); const [now, setNow] = useState(0); const t = useRef<ReturnType<typeof setTimeout> | null>(null);
