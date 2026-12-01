@@ -1,18 +1,19 @@
 import { useFeature } from '../lib/config';
 import { ReleaseNotes } from '../components/LoopRelease';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { canReact, newestFirst } from '../lib/loopReact';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, R, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, ScoreRing, Thumb, Avatar, Section, Bar, Field, Toggle, Row, NotReady, useToast, IconBtn } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, ScoreRing, Thumb, Avatar, Section, Bar, Field, Toggle, Row, NotReady, useToast, IconBtn, LoadError } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { Vibe, VIBE_META, VibeKind } from '../components/Vibe';
 import { useStore } from '../store/useStore';
 import { loopScore, breakdown, loopHealth, sentiment, counted } from '../lib/score';
 import { ago, HOUR } from '../lib/util';
-import { online, useSession } from '../lib/api';
-import { must, replaceLoop } from '../lib/sync';
+import { call, online, useSession } from '../lib/api';
+import { must } from '../lib/sync';
 
 const STATUS: Record<string, { label: string; color: string; bg: string }> = {
   testing: { label: 'TESTING', color: C.violet, bg: C.violetSoft }, locked: { label: 'LOCKED', color: C.inkSoft, bg: '#ECE9F5' },
@@ -110,10 +111,10 @@ export function LoopDetail({ navigation, route }: any) {
   const [ver, setVer] = useState<'A' | 'B' | undefined>(undefined);
   const [note, setNote] = useState('');
   const { toast, show } = useToast();
-  if (!l) return <Screen><Header title="Loop not found" /></Screen>;
+  if (!l) return online() ? <FanReact navigation={navigation} route={route} /> : <Screen><Header title="Loop not found" /></Screen>;   // one I'm a member of isn't in my own list
   const sc = loopScore(l, ver); const b = breakdown(l, ver); const h = loopHealth(l); const sen = sentiment(l);
   const left = Math.max(0, l.openedAt + l.windowHours * HOUR - Date.now());
-  const recent = [...l.reactions].filter(r => !ver || r.version === ver).sort((a, b) => b.at - a.at);
+  const recent = newestFirst(l.reactions.filter(r => !ver || r.version === ver));
   const memberName = (mid: string) => l.members.find(m => m.id === mid)?.name ?? 'Member';
   return (
     <View style={{ flex: 1 }}>
@@ -172,9 +173,9 @@ export function LoopDetail({ navigation, route }: any) {
             const m = l.members.find(x => x.id === r.memberId);
             return (
               <View key={r.id} style={s.react}>
-                <Avatar name={r.anonymous ? '?' : memberName(r.memberId)} hue={m?.hue ?? 0} size={38} />
+                <Avatar name={r.anonymous ? '?' : memberName(r.memberId)} hue={r.anonymous ? 0 : m?.hue ?? 0} size={38} />
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontWeight: '700' }}>{r.anonymous ? 'Anonymous' : memberName(r.memberId)} <Text style={T.small}>· v{r.version} · {ago(r.at)}</Text></Text>
+                  <Text style={{ fontWeight: '700' }}>{r.anonymous ? 'Anonymous' : memberName(r.memberId)} <Text style={T.small}>· v{r.version}{r.anonymous ? '' : ` · ${ago(r.at)}`}</Text></Text>
                   <Text style={{ color: C.ink, marginTop: 2 }}>{r.text || '—'}</Text>
                 </View>
                 <Vibe kind={r.kind} size={30} />
@@ -210,29 +211,33 @@ export function LoopDetail({ navigation, route }: any) {
 
 export function FanReact({ navigation, route }: any) {
   const id = route?.params?.id ?? 'l1';
-  const st = useStore(); const l = st.loops.find(x => x.id === id);
+  const st = useStore(); const live = online(); const me = useSession(x => x.activeId);
+  const [got, setGot] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const [n, setN] = useState(0); const [busy, setBusy] = useState(false);
+  useEffect(() => { let on = true; setGot(null); setErr(null); setKind(null); setText(''); setAnon(false); if (live) call<any>('GET', `/loops/${id}`).then(r => on && setGot(r)).catch(e => on && setErr(e.message)); return () => { on = false; }; }, [id, live, me, n]);
+  const l = live ? got : st.loops.find(x => x.id === id);   // a Loop I'm only a member of never goes into my own list
   const [ver, setVer] = useState<'A' | 'B'>('A');
   const [kind, setKind] = useState<VibeKind | null>(null);
   const [text, setText] = useState('');
   const [anon, setAnon] = useState(false);
   const [as, setAs] = useState(10);
   const { toast, show } = useToast();
-  const me = useSession(x => x.activeId);
-  if (!l) return null;
-  const mine = online() ? (l.members.some(x => x.id === me) ? me : null) : undefined;   // signed in: only for oneself, and only as a member. undefined: the demo
-  const d = l.drafts.find(x => x.version === ver) ?? l.drafts[0];
-  const memberPool = st.loops.flatMap(x => x.members);
+  if (!l) return <Screen><Header title="Loop" />{err ? <LoadError msg={err} onRetry={() => setN(n + 1)} /> : <Text style={T.small}>{live ? 'Loading…' : 'Loop not found'}</Text>}</Screen>;
+  const may = live ? canReact(l, me, ver) : 'yes';
+  const mine = live ? (may === 'notMember' ? null : me) : undefined;   // signed in: only for oneself, and only as a member. undefined: the demo
+  const d = l.drafts.find((x: any) => x.version === ver) ?? l.drafts[0];
   const submit = async () => {
     if (!kind) return show('Pick a Vibe first', 'err');
     if (mine !== undefined) {
-      if (!mine) return;
-      try { replaceLoop(await must('POST', `/loops/${l.id}/reactions`, { version: ver, kind, text, anonymous: anon })); } catch (e: any) { return show(e.message, 'err'); }
+      if (!mine || may !== 'yes' || busy) return;
+      const who = me, still = () => useSession.getState().activeId === who;   // the account may change while it runs: what comes back is A's, not B's
+      setBusy(true);
+      try { const r = await must('POST', `/loops/${l.id}/reactions`, { version: d.version, kind, text, anonymous: anon }); if (!still()) return; setGot(r); } catch (e: any) { if (still()) show(e.message, 'err'); return; } finally { setBusy(false); }
       setKind(null); setText(''); return show('Reaction sent');
     }
     if (!l.members.length) return;
     let m = l.members[as % l.members.length];
     // try each member until one hasn't reacted to this version (testing as several fans on one device)
-    for (let i = 0; i < l.members.length; i++) { const c = l.members[(as + i) % l.members.length]; if (!l.reactions.some(r => r.memberId === c.id && r.version === ver)) { m = c; break; } }
+    for (let i = 0; i < l.members.length; i++) { const c = l.members[(as + i) % l.members.length]; if (!l.reactions.some((r: any) => r.memberId === c.id && r.version === ver)) { m = c; break; } }
     { const r = st.react(l.id, { memberId: m.id, version: ver, kind, text, anonymous: anon }); if (!r.ok) return show(r.reason!, 'err'); }
     setAs(as + 1); setKind(null); setText(''); show(`Reaction sent as ${anon ? 'Anonymous' : m.name}`);
   };
@@ -250,7 +255,7 @@ export function FanReact({ navigation, route }: any) {
           </View>
           <View style={s.playBtn}><Icon name="play" color="#fff" size={26} /></View>
           {l.drafts.length > 1 ? (
-            <View style={s.abSwitch}>{l.drafts.map(x => <Pressable key={x.version} onPress={() => setVer(x.version)} style={[s.abBtn, ver === x.version && { backgroundColor: C.lime }]}><Text style={{ fontWeight: '700', color: ver === x.version ? C.ink : '#fff' }}>{x.version}</Text></Pressable>)}</View>
+            <View style={s.abSwitch}>{l.drafts.map((x: any) => <Pressable key={x.version} onPress={() => setVer(x.version)} style={[s.abBtn, ver === x.version && { backgroundColor: C.lime }]}><Text style={{ fontWeight: '700', color: ver === x.version ? C.ink : '#fff' }}>{x.version}</Text></Pressable>)}</View>
           ) : null}
         </Thumb>
         <Text style={{ color: '#fff', fontWeight: '700', marginTop: 18, marginBottom: 10 }}>How does this land?</Text>
@@ -265,7 +270,8 @@ export function FanReact({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
           <Toggle value={anon} onChange={setAnon} label="Anonymous" /><Text style={{ color: '#fff', fontWeight: '700' }}>Send anonymously</Text>
         </View>
-        {mine === null ? <Text style={{ color: '#fff', fontWeight: '700' }}>This is what your members see. They react in their own app: nobody can react for them.</Text> : <Btn title="Send reaction" icon="send" kind="lime" onPress={submit} />}
+        {mine === null ? <Text style={{ color: '#fff', fontWeight: '700' }}>This is what your members see. They react in their own app: nobody can react for them.</Text> : may !== 'yes' ? <Text style={{ color: '#fff', fontWeight: '700' }}>{may === 'done' ? 'You already reacted to this version.' : 'This Loop is locked: reactions are closed.'}</Text> : <Btn title={busy ? 'Sending…' : 'Send reaction'} icon="send" kind="lime" disabled={busy} onPress={submit} />}
+        {mine && may === 'yes' ? <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 11, marginTop: 10, textAlign: 'center' }}>Anonymous: your name and picture aren’t shown. The creator gets a notice when it arrives, and the creator and members can see when two anonymous reactions are from the same person. In a small Loop they may still guess.</Text> : null}
         {mine === undefined ? <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 11, marginTop: 10, textAlign: 'center' }}>Testing mode: you're recording reactions on behalf of Loop members (server-verified when signed in). Low-effort replies (1–2 characters) do not count toward the score.</Text> : null}
       </Screen>
       {toast}
