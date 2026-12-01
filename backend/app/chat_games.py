@@ -106,6 +106,9 @@ def join(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
     if g.status != "open": raise HTTPException(409, "This game is over")
     if u.id in g.players: raise HTTPException(409, "You're already playing")
     if len(g.players) >= seats(g.game): raise HTTPException(409, "No seat left")
+    from .v2common import blocked_between
+    from .leaving import gone_for
+    if any(blocked_between(db, u.id, p) or gone_for(u, db.get(M.User, p)) for p in g.players): raise HTTPException(403, "You can't join this game")   # never across a block, nor with somebody gone
     g.players = [*g.players, u.id]; g.version += 1; db.commit(); _tell(db, g); return game_json(g, u)
 
 
@@ -144,15 +147,37 @@ def _chain(g: M.GameSession, uid: str, move) -> None:
     if len(g.state["words"]) >= 200: g.status = "done"
 
 
+LOG_KEEP, LOG_BYTES = 200, 64_000
+_KEY = __import__("re").compile(r"^[a-z][a-zA-Z0-9]{0,15}$")
+TEXT_KEYS = {"text", "word", "answer", "guess", "clue", "title"}
+
+
+def clean_move(move) -> dict:
+    """A relayed move is a small flat object: ≤ 8 keys named like `pit` or `cardA`; values are true/false, numbers (±1e6), short text
+    (≤ 80) or a list of ≤ 64 small numbers. Anything else is refused, so nothing big or odd is stored and sent to the chat."""
+    if not isinstance(move, dict) or not 0 < len(move) <= 8: raise HTTPException(400, "A move is a small object")
+    out = {}
+    for k, v in move.items():
+        if not isinstance(k, str) or not _KEY.match(k): raise HTTPException(400, "A move's names are short words")
+        if isinstance(v, bool) or v is None: out[k] = v
+        elif isinstance(v, (int, float)) and abs(v) <= 1_000_000: out[k] = v
+        elif isinstance(v, str) and len(v) <= 80: out[k] = " ".join(v.split())
+        elif isinstance(v, list) and len(v) <= 64 and all(isinstance(x, int) and not isinstance(x, bool) and abs(x) <= 1_000_000 for x in v): out[k] = v
+        else: raise HTTPException(400, "A move holds yes/no, numbers, short text or a short list of numbers")
+    return out
+
+
 def _relay(g: M.GameSession, uid: str, move) -> None:
     """A registry game the server doesn't judge yet: moves are kept in order (turn and version checked); the players' phones play it.
     {"end": true, "winner"?: a player} ends it. Nothing is claimed about who won unless the move says so."""
     if len(g.players) < min_players(g.game): raise HTTPException(409, "Waiting for more players")
-    if not isinstance(move, dict) or len(_json.dumps(move)) > 2000: raise HTTPException(400, "A move is a small object")
-    g.state = {**g.state, "log": [*(g.state.get("log") or []), {"by": uid, "m": move, "at": M.now_ms()}][-500:]}
+    move = clean_move(move)
+    log = [*(g.state.get("log") or []), {"by": uid, "m": move, "at": M.now_ms()}][-LOG_KEEP:]
+    while len(log) > 1 and len(_json.dumps(log)) > LOG_BYTES: log = log[1:]
+    g.state = {**g.state, "log": log}
     if move.get("end") is True:
-        g.status = "done"
-        if move.get("winner") in g.players: g.state = {**g.state, "winner": move["winner"]}
+        g.status = "done"     # a relayed game's result is the claim of whoever ended it, never the server's word
+        if move.get("winner") in g.players: g.state = {**g.state, "claim": {"by": uid, "winner": move["winner"]}}
     g.turn = g.players[(g.players.index(uid) + 1) % len(g.players)]
 
 
@@ -163,6 +188,10 @@ def move(gid: str, b: MoveIn, u: M.User = Depends(current_user), db: Session = D
     if u.id not in g.players: raise HTTPException(403, "Join the game first")
     if b.version != g.version: raise HTTPException(409, "Someone moved first — here's the game now")
     if g.turn != u.id: raise HTTPException(409, "It's not your turn")
+    words = [b.move] if isinstance(b.move, str) else [v for v in b.move.values() if isinstance(v, str)] if isinstance(b.move, dict) else []
+    if words:
+        from .routes_trust import check_message
+        check_message(db, u, db.get(M.Conv, g.conv_id), " ".join(words)[:400])     # the chat's own content rules for any words in a move
     {"line3": _line3, "guess": _guess, "chain": _chain, "relay": _relay}[engine(g.game)](g, u.id, b.move)
     g.version += 1; g.expires_at = max(g.expires_at, M.now_ms() + 3600_000)
     db.commit(); _tell(db, g); return game_json(g, u)
@@ -173,19 +202,22 @@ def leave(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     g = _get(db, gid, u, lock=True)
     if u.id not in g.players: raise HTTPException(409, "You're not playing")
     g.players = [p for p in g.players if p != u.id]; g.version += 1
-    if g.status == "open" and (seats(g.game) == 2 or not g.players): g.status = "done"
+    if g.status == "open" and (seats(g.game) == 2 or len(g.players) < min_players(g.game) or not g.players): g.status = "done"
     elif g.turn == u.id and g.players: g.turn = g.players[0]
     db.commit(); _tell(db, g); return game_json(g, u)
 
 
 @router.get("/games/{gid}")
-def one(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)): return game_json(_get(db, gid, u), u)
+def one(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u); g = _get(db, gid, u); _game_on(db, u, g.game)       # OFF (admin or the person's own): not readable either
+    return game_json(g, u)
 
 
 @router.get("/conv/{cid}/games")
 def in_chat(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    c = _conv(db, cid, u)
-    return [game_json(g, u) for g in db.scalars(select(M.GameSession).where(M.GameSession.conv_id == c.id).order_by(M.GameSession.at.desc()).limit(20))]
+    _on(db, u); c = _conv(db, cid, u)
+    return [game_json(g, u) for g in db.scalars(select(M.GameSession).where(M.GameSession.conv_id == c.id).order_by(M.GameSession.at.desc()).limit(20))
+            if game_open(db, u, g.game)]
 
 
 def sweep(db: Session) -> int:

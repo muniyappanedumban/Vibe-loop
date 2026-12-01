@@ -166,6 +166,20 @@ def _ask_votes(db: Session, uid: str):
         a.votes = db.scalar(select(func.count()).select_from(GlowAskVote).where(GlowAskVote.ask_id == a.id)) or 0
 
 
+def _games(db: Session, uid: str):
+    from sqlalchemy import delete
+    db.execute(delete(M.GameSession).where(M.GameSession.created_by == uid))
+    for g in db.scalars(select(M.GameSession).where(M.has_member(M.GameSession.players, uid)).with_for_update()):
+        if uid not in (g.players or []) and not any(x.get("by") == uid for x in ((g.state or {}).get("log") or [])): continue
+        st = dict(g.state or {})
+        st["log"] = [{"by": "gone", "m": {}, "at": x.get("at")} if x.get("by") == uid else x for x in (st.get("log") or [])]
+        st["words"] = [{**w, "by": "gone"} if w.get("by") == uid else w for w in (st.get("words") or [])]
+        for k in ("winner",): st.pop(k, None) if st.get(k) == uid else None
+        if (st.get("claim") or {}).get("by") == uid or (st.get("claim") or {}).get("winner") == uid: st.pop("claim", None)
+        g.players = [p for p in (g.players or []) if p != uid]; g.state = st
+        if g.turn == uid: g.turn = g.players[0] if g.players else None
+
+
 def run(db: Session, uid: str) -> list[str]:
     """Erases it all; returns what could not be erased (empty = everything). Safe to run again."""
     from .db import Base
@@ -174,7 +188,8 @@ def run(db: Session, uid: str) -> list[str]:
     steps.append(("copied names", lambda: _copied_names(db, uid)))
     steps.append(("safety notices", lambda: _safety_notices(db, uid)))
     steps.append(("ad conversions", lambda: _conversions(db, uid)))
-    steps.append(("glow ask votes", lambda: _ask_votes(db, uid)))      # before TABLES deletes the rows: the counts go down with them
+    steps.append(("glow ask votes", lambda: _ask_votes(db, uid)))
+    steps.append(("chat games", lambda: _games(db, uid)))        # R51: games they began go; in others their moves' words and their name go      # before TABLES deletes the rows: the counts go down with them
     for ns, f in BY_OWNER.items():
         steps.append((f"kv {ns}", lambda ns=ns, f=f: [db.delete(r) for r in db.scalars(select(M.KV).where(M.KV.ns == ns, M.KV.value[f].as_string() == uid))]))
     for t, c in TABLES:
