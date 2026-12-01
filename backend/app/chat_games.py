@@ -207,6 +207,13 @@ def leave(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     db.commit(); _tell(db, g); return game_json(g, u)
 
 
+@router.get("/games/registry")   # before /games/{gid}, which would otherwise take "registry" as a game id
+def registry(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The 30 games as this person may see them: each with its rules version and whether it is open to them (admin switch AND theirs)."""
+    off = set(((u.settings or {}).get("gamesOff") or []))
+    return [{**g, "rulesVersion": rules_version(g["id"]), "open": game_open(db, u, g["id"]), "mine": g["id"] not in off, "judged": engine(g["id"]) != "relay"} for g in REGISTRY]
+
+
 @router.get("/games/{gid}")
 def one(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); g = _get(db, gid, u); _game_on(db, u, g.game)       # OFF (admin or the person's own): not readable either
@@ -227,13 +234,6 @@ def sweep(db: Session) -> int:
     db.execute(delete(M.GameSession).where(M.GameSession.expires_at <= now - 7 * 86_400_000))   # a game is kept a week after its end, then goes (erasure scans that week)
     db.commit(); return n
 
-
-
-@router.get("/games/registry")
-def registry(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """The 30 games as this person may see them: each with its rules version and whether it is open to them (admin switch AND theirs)."""
-    off = set(((u.settings or {}).get("gamesOff") or []))
-    return [{**g, "rulesVersion": rules_version(g["id"]), "open": game_open(db, u, g["id"]), "mine": g["id"] not in off, "judged": engine(g["id"]) != "relay"} for g in REGISTRY]
 
 
 class MineIn(BaseModel): on: bool

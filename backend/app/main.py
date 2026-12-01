@@ -1068,12 +1068,12 @@ from . import call_links; app.include_router(call_links.router)  # EM-12-043 Hus
 from . import routes_shield; app.include_router(routes_shield.router)  # EM-14-006 Vibe Shield privacy & safety checkup
 from . import link_safety; app.include_router(link_safety.router)  # curated #016 safe links: staff blocklist (checks run on device)
 from . import interactions as _interactions; app.include_router(_interactions.router)  # R44 items 6–7: switches (ON) + per-Drop off (OFF) + postDefaults
-from . import screen_protect; app.include_router(screen_protect.router)
-from . import chat_privacy; app.include_router(chat_privacy.router)
-from . import public_groups; app.include_router(public_groups.router)
-from . import chat_games; app.include_router(chat_games.router)
-from . import video_edit; app.include_router(video_edit.router)
-from . import post_insights; app.include_router(post_insights.router)  # R53 time-based reach per Drop (features.creatorAnalytics OFF)  # R49 edit document (features.videoTimeline OFF) + SRT/VTT (features.captionExport OFF)  # R44 item 8 free mini-games in chats (features.chatGames OFF)  # R44 item 2 public groups (features.publicGroups OFF): discover, join, bans  # R44 item 4 chat privacy mode: bounds, status, sweep, audited holds  # R44 item 3 screenshot protection per mode (off by default)
+from . import screen_protect; app.include_router(screen_protect.router)  # R44 item 3 screenshot protection per mode (off by default)
+from . import chat_privacy; app.include_router(chat_privacy.router)  # R44 item 4 chat privacy mode: bounds, status, sweep, audited holds
+from . import public_groups; app.include_router(public_groups.router)  # R44 item 2 public groups (features.publicGroups OFF): discover, join, bans
+from . import chat_games; app.include_router(chat_games.router)  # R44 item 8 / R51 games in chats (features.chatGames OFF)
+from . import video_edit; app.include_router(video_edit.router)  # R49 edit document (features.videoTimeline OFF) + SRT/VTT (features.captionExport OFF)
+from . import post_insights; app.include_router(post_insights.router)  # R53 time-based reach per Drop, growth, audience quality (OFF)
 from . import routes_connect; app.include_router(routes_connect.router)  # EM-10 Vibe Connect: provider policies, routes, emergency off, usage
 from . import glow_discovery; app.include_router(glow_discovery.router)  # V2 F002 TimeBox + F015 Discovery Reset (vlq #349)
 from . import glow_asks; app.include_router(glow_asks.router)  # V2 F008 Community Questions + F012 Creator Requests (vlq #349)

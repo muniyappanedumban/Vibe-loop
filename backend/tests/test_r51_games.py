@@ -106,8 +106,8 @@ def test_erasing_a_player_takes_their_games_and_words():
     from app.db import SessionLocal
     from app import models as M
     with SessionLocal() as db:
-        db.add_all([M.GameSession(id="gm_e1", conv_id="c", game="quizduel", players=["u7", "u8"], state={"log": []}, created_by="u7", expires_at=2**40),
-                    M.GameSession(id="gm_e2", conv_id="c", game="quizduel", players=["u8", "u7"], state={"log": [{"by": "u7", "m": {"text": "secret"}, "at": 1}], "claim": {"by": "u7", "winner": "u7"}}, created_by="u8", expires_at=2**40)])
+        db.add_all([M.GameSession(id="gm_e1", conv_id="c", game="quizduel", players=["u7", "u8"], state={"log": []}, created_by="u7", expires_at=M.now_ms() + 3_600_000),
+                    M.GameSession(id="gm_e2", conv_id="c", game="quizduel", players=["u8", "u7"], state={"log": [{"by": "u7", "m": {"text": "secret"}, "at": 1}], "claim": {"by": "u7", "winner": "u7"}}, created_by="u8", expires_at=M.now_ms() + 3_600_000)])
         db.commit()
     with SessionLocal() as db: _games(db, "u7"); db.commit()
     with SessionLocal() as db:
