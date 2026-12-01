@@ -10,7 +10,7 @@ waits for the owner's legal check)."""
 import json
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -132,3 +132,22 @@ def match(b: MatchIn, req: Request, u: M.User = Depends(current_user), db: Sessi
 def unmatch(game: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     db.query(M.KV).filter(M.KV.ns == QNS, M.KV.key == u.id).delete(synchronize_session=False); db.commit()
     return {"status": "left"}
+
+
+class SoloIn(BaseModel): game: str = Field(pattern="^chess$"); level: int = Field(default=2, ge=1, le=4)   # level 5 is too slow for a request
+
+
+@router.post("/games/computer")
+def vs_computer(b: SoloIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """A chess game against the server's own computer player (game_rules.chess_ai). The person plays white and moves first."""
+    from .ratelimit import enforce_write, client_ip
+    enforce_write("game_match", u.id, client_ip(req))
+    G._on(db, u); G._game_on(db, u, b.game)
+    if not G.judged(b.game): raise HTTPException(404, "No computer player for this game yet")
+    n = db.scalar(select(func.count()).select_from(M.GameSession).where(M.GameSession.created_by == u.id, M.GameSession.conv_id.like(f"{G.SOLO}%"),
+                                                                        M.GameSession.status == "open", M.GameSession.expires_at > M.now_ms())) or 0
+    if n >= 3: raise HTTPException(409, "Finish a game first (3 open at most)")
+    players = [u.id, f"{G.CPU}{b.level}"]
+    g = M.GameSession(conv_id=f"{G.SOLO}{M.nid('sq')}"[:40], game=b.game, players=players, state=G.new_state(b.game, players), turn=u.id,
+                      created_by=u.id, expires_at=M.now_ms() + 24 * 3600_000)
+    db.add(g); db.commit(); return G.game_json(g, u)

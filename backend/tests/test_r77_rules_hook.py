@@ -50,3 +50,16 @@ def test_real_rules_moksha_patam_waits_then_plays(client, riya, monkeypatch):
     r = client.post(f"/games/{g['id']}/move", headers=riya, json={"version": g["version"], "move": {"roll": True}}); assert r.status_code == 200, r.text
     assert len(r.json()["state"]["rolls"]) == 1 and r.json()["turn"] != "usr_riya"
     with SessionLocal() as db: db.query(M.GameSession).filter(M.GameSession.id == g["id"]).delete(); db.commit()
+
+
+def test_chess_against_the_computer(client, riya, monkeypatch):
+    if "chess" not in G.RULES: return
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "chatGames", True); monkeypatch.setitem(BASE["features"], "game_chess", True)
+    assert client.post("/games/computer", headers=riya, json={"game": "chess", "level": 5}).status_code == 422
+    g = client.post("/games/computer", headers=riya, json={"game": "chess", "level": 1}); assert g.status_code == 200, g.text; g = g.json()
+    assert g["players"][1] == "computer:1" and g["convId"].startswith("solo:")
+    r = client.post(f"/games/{g['id']}/move", headers=riya, json={"version": g["version"], "move": {"uci": "e2e4"}}); assert r.status_code == 200, r.text
+    j = r.json(); assert j["turn"] == "usr_riya" and j["state"]["log_n"] == 2                     # the computer answered at once
+    from tests.conftest import login
+    assert client.get(f"/games/{g['id']}", headers=login(client, "u2@demo.vibeloop.app")).status_code == 404
+    with SessionLocal() as db: db.query(M.GameSession).filter(M.GameSession.id == g["id"]).delete(); db.commit()

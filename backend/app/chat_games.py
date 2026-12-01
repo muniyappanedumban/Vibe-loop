@@ -95,11 +95,17 @@ def game_json(g: M.GameSession, me: M.User) -> dict:
 
 
 MATCH = "match:"   # R77: a session made by matchmaking has no chat; its players are its members
+SOLO = "solo:"     # R77: a game against the computer (seat "computer:<level>"); no chat either
+CPU = "computer:"
+
+
+def chatless(g) -> bool: return g.conv_id.startswith((MATCH, SOLO))
+def humans(g) -> list[str]: return [p for p in (g.players or []) if not p.startswith(CPU)]
 
 
 def _tell(db: Session, g: M.GameSession):
     from .realtime import publish
-    if g.conv_id.startswith(MATCH): publish(list(g.players or []), {"type": "game.updated", "gameId": g.id, "convId": None, "version": g.version}); return
+    if chatless(g): publish(humans(g), {"type": "game.updated", "gameId": g.id, "convId": None, "version": g.version}); return
     c = db.get(M.Conv, g.conv_id)
     if c: publish(c.members, {"type": "game.updated", "gameId": g.id, "convId": g.conv_id, "version": g.version})
 
@@ -107,7 +113,7 @@ def _tell(db: Session, g: M.GameSession):
 def _get(db: Session, gid: str, u: M.User, lock: bool = False) -> M.GameSession:
     g = db.get(M.GameSession, gid, with_for_update=lock)
     if not g: raise HTTPException(404, "Game not found")
-    if g.conv_id.startswith(MATCH):
+    if chatless(g):
         if u.id not in (g.players or []) and u.id not in (g.state or {}).get("seated", []): raise HTTPException(404, "Game not found")
     else: _conv(db, g.conv_id, u)          # members only (404 otherwise)
     if g.status == "open" and g.expires_at <= M.now_ms(): g.status = "expired"
@@ -215,6 +221,13 @@ def _rules(g: M.GameSession, uid: str, move) -> None:
     except _GR.Illegal as e: raise HTTPException(400, str(e)[:200] or "That move isn't allowed")
     g.state = {**new, "_moved": True}
     if nxt in g.players: g.turn = nxt
+    if not result and nxt and nxt.startswith(CPU) and nxt in g.players:      # R77 vs computer: its answer, checked by the same rules
+        from .game_rules import chess_ai
+        import secrets as _s
+        m = chess_ai.best_move(new, int(nxt.split(":")[1]), _s.SystemRandom())
+        new, nxt, result = RULES[g.game].check(new, nxt, {"uci": m})
+        g.state = {**new, "_moved": True}
+        if nxt in g.players: g.turn = nxt
     if result:
         g.status = "done"
         g.state = {**new, "result": {**result, "sig": _GR.sign_result(g.id, g.version + 1, result)}}
@@ -244,7 +257,7 @@ def move(gid: str, b: MoveIn, u: M.User = Depends(current_user), db: Session = D
     words = [] if judged(g.game) else [b.move] if isinstance(b.move, str) else [v for v in b.move.values() if isinstance(v, str)] if isinstance(b.move, dict) else []
     if words:
         from .routes_trust import check_message
-        if g.conv_id.startswith(MATCH): raise HTTPException(400, "Matched games carry no words")   # strangers: no free text between them
+        if chatless(g): raise HTTPException(400, "Matched games carry no words")   # strangers: no free text between them
         check_message(db, u, db.get(M.Conv, g.conv_id), " ".join(words)[:400])     # the chat's own content rules for any words in a move
     {"line3": _line3, "guess": _guess, "chain": _chain, "relay": _relay, "rules": _rules}[engine(g.game)](g, u.id, b.move)
     g.version += 1; g.expires_at = max(g.expires_at, M.now_ms() + 3600_000)
