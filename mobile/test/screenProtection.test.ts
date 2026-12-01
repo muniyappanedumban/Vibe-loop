@@ -48,3 +48,8 @@ test('each protected screen has its own key, and the cached answer belongs to on
   const g = fs.readFileSync(new URL('../src/lib/useScreenGuard.ts', import.meta.url), 'utf8');
   assert.match(g, /const tag = `vl-\$\{side\}-\$\{\+\+seq\}`/); assert.match(g, /cached\.who !== who/);
 });
+test('R44 #4 chat privacy: the server offers it and its options; its words are shown as given; a kept timer is said not to apply while VibeLoop has it off', () => {
+  const c = fs.readFileSync(new URL('../src/chat/screens/Chats.tsx', import.meta.url), 'utf8');
+  assert.match(c, /const fadeOffered = c\.privacy \? c\.privacy\.offered : fadeOn/); assert.match(c, /\[null, \.\.\.fadeOptions\]/);
+  assert.match(c, /c\.privacy\?\.inForce && c\.privacy\.words \? <Text[^>]*>\{c\.privacy\.words\}/); assert.match(c, /don’t disappear while VibeLoop has this turned off/);
+});
