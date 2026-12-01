@@ -56,6 +56,8 @@ def test_cover_after_publish_only_from_this_videos_candidates(client, riya, monk
     assert client.patch("/posts/p-mhcover", headers=riya, json={"coverUrl": "/media/c1.jpg"}).status_code == 404     # OFF
     monkeypatch.setitem(BASE["features"], "mediaHelpers", True)
     assert client.patch("/posts/p-mhcover", headers=riya, json={"coverUrl": "/media/other.jpg"}).status_code == 400
+    from tests.conftest import login
+    assert client.patch("/posts/p-mhcover", headers=login(client, "u2@demo.vibeloop.app"), json={"coverUrl": "/media/c1.jpg"}).status_code == 404   # not their post
     assert client.patch("/posts/p-mhcover", headers=riya, json={"coverUrl": "/media/c1.jpg"}).status_code == 200
     with SessionLocal() as db:
         p = db.get(M.Post, "p-mhcover"); assert p.media[0]["poster"] == "/media/c1.jpg" and p.edit["poster"] == "/media/c1.jpg"

@@ -7,6 +7,8 @@ from app import models as M
 
 def test_rules_name_their_reasons():
     assert S.rule({"handle": "priya_k", "name": "Priya"})["score"] == 0
+    for ok in ({"handle": "karthikshankar", "name": "Elizabeth"}, {"handle": "learning_bettina", "name": "Earnest"}, {"handle": "arun_1995", "name": "Arun"}):
+        assert S.rule(ok)["score"] < S.BAR, ok
     r = S.rule({"handle": "free_followers_83920471", "name": "Earn cash www.x.com"})
     assert r["score"] >= S.BAR and len(r["why"]) >= 3
 
@@ -43,3 +45,17 @@ def test_off_writes_nothing_on_lists_for_staff_and_never_blocks(client, admin, r
         u = db.get(M.User, "usr_riya"); assert u.suspended is False                                  # never decides
         u.handle, u.name = h, n; db.query(M.KV).filter(M.KV.ns == S.NS).delete(); db.commit()
     from app import erase_extra as E; assert S.NS in E.BY_PERSON
+
+
+def test_signup_with_the_switch_on_lists_and_survives_a_broken_check(client, admin, monkeypatch):
+    from tests.conftest import login  # noqa: F401
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "ai_signup", True)
+    r = client.post("/auth/signup", json={"email": "spam1@b.co", "birthDate": "1995-05-05", "password": "Strong1pass", "name": "Free cash t.me/x", "handle": "free_cash_8812345"})
+    assert r.status_code == 200, r.text
+    assert any(x["handle"] == "free_cash_8812345" for x in client.get("/admin/signup/reviews", headers=admin).json())
+    def boom(*a, **k): raise RuntimeError("model store down")
+    monkeypatch.setattr(S.ai, "answer", boom)
+    r = client.post("/auth/signup", json={"email": "spam2@b.co", "birthDate": "1995-05-05", "password": "Strong1pass", "name": "Free cash", "handle": "free_cash_8812399"})
+    assert r.status_code == 200, r.text                                                             # the sign-up still works
+    with SessionLocal() as db:
+        db.query(M.KV).filter(M.KV.ns == S.NS).delete(); db.commit()

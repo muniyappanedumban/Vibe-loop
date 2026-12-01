@@ -23,6 +23,9 @@ NAME, NS, BAR, BUCKETS, DAY = "signup", "signupReview", 0.8, 4096, 86_400_000
 SPAMMY = ("free", "followers", "crypto", "earn", "loan", "promo", "offer", "deal", "bitcoin", "casino", "bet", "xxx", "giveaway", "cash")
 
 
+SPAM_RE = re.compile(r"(?<![a-z])(" + "|".join(SPAMMY) + r")(?![a-z])")   # whole words: "bet" isn't Elizabeth, "earn" isn't learning
+
+
 def text(x: dict) -> str: return f"{x.get('handle') or ''} {x.get('name') or ''}".lower()[:200]
 
 
@@ -34,8 +37,8 @@ def rule(x: dict) -> dict:
     """Plain signs, each one named so staff see why."""
     h = str(x.get("handle") or "").lower(); s = text(x); why = []; sc = 0.0
     for hit, w, words in ((re.search(r"\d{5,}", h), 0.3, "a long number in the handle"),
-                          (re.search(r"[bcdfghjklmnpqrstvwxz]{6,}", h), 0.3, "a run of letters that isn't a word"),
-                          (any(w in s for w in SPAMMY), 0.4, "a promotion word"),
+                          (re.search(r"[bcdfghjklmnpqrstvwxz]{8,}", h), 0.3, "a run of letters that isn't a word"),
+                          (SPAM_RE.search(s), 0.4, "a promotion word"),
                           (re.search(r"(https?:|www\.|\.com|t\.me|wa\.me)", s), 0.4, "a link in the name")):
         if hit: why.append(words); sc += w
     return {"score": round(min(1.0, sc), 2), "why": why, "by": "rules"}
@@ -83,11 +86,13 @@ ai.register(ai.Spec(NAME, ("glow",), 0.7, rule, build, train, predict, score))
 def assess(db: Session, u: M.User):
     """After a sign-up (same transaction). Only while features.ai_signup is ON; never blocks; never raises."""
     try:
-        if not ai.on(db, u, NAME, "glow"): return
-        a = ai.answer(db, NAME, "glow", {"handle": u.handle, "name": u.name}, u)
-        if a["score"] >= BAR:
-            db.merge(M.KV(ns=NS, key=u.id, value={"state": "open", "score": a["score"], "why": a["why"], "by": a["by"], "at": M.now_ms()}))
-    except Exception: pass
+        with db.begin_nested():    # a savepoint: a database error in here is rolled back alone, the sign-up's transaction stays usable
+            if not ai.on(db, u, NAME, "glow"): return
+            a = ai.answer(db, NAME, "glow", {"handle": u.handle, "name": u.name}, u)
+            if a["score"] >= BAR:
+                db.merge(M.KV(ns=NS, key=u.id, value={"state": "open", "score": a["score"], "why": a["why"], "by": a["by"], "at": M.now_ms()}))
+                db.flush()
+    except Exception as e: ai.log.warning("signup assess skipped: %s", type(e).__name__)
 
 
 @router.get("/admin/signup/reviews")
