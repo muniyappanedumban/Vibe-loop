@@ -1,3 +1,4 @@
+# Privacy: no access log here on purpose. If one is ever added, filter request>uri (ads send coarse lat/lng in the query).
 {$API_HOST} {
 	# #310: the website gate is for Caddy's own forward_auth call (api:8000 inside the network) only; never answered from outside
 	@gate path /web-properties/gate
