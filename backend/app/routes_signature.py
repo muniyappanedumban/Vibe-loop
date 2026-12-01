@@ -32,9 +32,12 @@ def check_chain_join(db: Session, u: M.User, root_id: str) -> M.Spark:
     root = db.get(M.Spark, root_id[:40])
     if root and root.chain_id: root = db.get(M.Spark, root.chain_id)  # joining via a frame → its root
     if not root or not _alive(root): raise HTTPException(404, "That Blink has ended")
+    if root.author_id != u.id:      # first whether anything of its author is there for me at all, with the answer of one that doesn't exist: no other word before it
+        from .private_account import is_private
+        a = db.get(M.User, root.author_id)
+        if a is None or a.suspended or (a.settings or {}).get("deletedAt") or blocked_between(db, u.id, a.id) or (is_private(a) and not db.get(M.Edge, (u.id, "follow", a.id))): raise HTTPException(404, "That Blink has ended")
     if not root.chain_open: raise HTTPException(403, "This Blink isn't open for a chain")
     if root.author_id != u.id:
-        if blocked_between(db, u.id, root.author_id): raise HTTPException(404, "That Blink has ended")
         friend = are_friends(db, root.author_id, u.id) or db.get(M.Edge, (u.id, "follow", root.author_id)) is not None
         if not friend: raise HTTPException(403, "Only friends and followers can join this chain")
         if root.close:

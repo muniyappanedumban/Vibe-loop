@@ -67,7 +67,19 @@ def my_convs(db: Session, u: M.User) -> list[M.Conv]:
     from .duress import decoy
     return [c for c in cs if not my_state(c, u.id).get("locked")] if decoy(db) else cs
 
-def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None) -> dict:
+NO_DROP = "This Drop isn't available to you"
+def shared_posts(db: Session, msgs, me: M.User) -> set[str]:
+    """The Drops shared in these messages that this reader may see: asked once for a whole page."""
+    from .routes_feed import viewable_posts
+    return viewable_posts(db, {str(m.ref.get("id") or "") for m in msgs if not m.deleted and isinstance(m.ref, dict) and m.ref.get("type") == "post"}, me)
+
+def ref_for(db: Session, m: M.ChatMsg, me: M.User, drops: set | None = None):
+    """What a shared Drop says is asked anew for each reader: the words were kept when it was shared, and a chat has people (and times) that may not see the Drop. Old messages too."""
+    r = m.ref
+    if not isinstance(r, dict) or r.get("type") != "post": return r
+    return r if str(r.get("id") or "") in (shared_posts(db, [m], me) if drops is None else drops) else {"type": "post", "id": r.get("id"), "title": NO_DROP, "hue": r.get("hue", 200)}
+
+def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None, drops: set | None = None) -> dict:
     rep = None
     if m.reply_to and (r := db.get(M.ChatMsg, m.reply_to)):
         rep = {"id": r.id, "text": "" if r.deleted or r.kind == "viewonce" else r.text[:200], "from": me_id(r.sender, me)}
@@ -94,7 +106,7 @@ def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None) -
     return {"id": m.id, "convId": m.conv_id, "from": me_id(m.sender, me), "kind": m.kind, "text": text, "replyTo": rep,
             "reactions": [{"moji": r["moji"], "by": me_id(r["by"], me) if (r["by"] == me.id or not r.get("priv")) else "someone"} for r in (m.reactions or [])], "starred": me.id in (m.starred_by or []), "starLabel": (((me.settings or {}).get("starLabels") or {}).get(m.id)) if me.id in (m.starred_by or []) else None,
             "pinned": m.pinned, "edited": m.edited, "deleted": m.deleted, "at": m.at, "expiresAt": m.expires_at, "sendAt": m.send_at,
-            "poll": poll, "ref": None if m.deleted else m.ref, "opened": opened, "attachment": att,
+            "poll": poll, "ref": None if m.deleted else ref_for(db, m, me, drops), "opened": opened, "attachment": att,
             "enc": None if m.deleted else m.enc, "status": (status or None) if mine else None,
             **({"viewsLeft": max(0, limit - seen), "viewUntil": until} if m.kind == "viewonce" and not mine else {}),
             **({"views": len(m.opened_by or [])} if m.kind == "viewonce" and mine else {})}
@@ -262,7 +274,8 @@ def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = N
     db.commit()
     for s_, mid in newly.items(): publish([s_], {"type": "receipt", "convId": c.id, "messageId": mid, "userId": u.id, "kind": "delivered", "at": now})
     st = statuses(db, msgs, u, c) if rr else {}
-    return [msg_json(db, m, u, st.get(m.id, "")) for m in msgs]
+    drops = shared_posts(db, msgs, u)
+    return [msg_json(db, m, u, st.get(m.id, ""), drops) for m in msgs]
 
 from .receipts import mark_delivered_ids, statuses
 
@@ -598,7 +611,8 @@ def search(q: str = Query("", max_length=200), convId: str | None = Query(defaul
     if type in ("media", "file"):
         rows = [m for m in rows if ((m.attachment or {}).get("kind") in ("image", "video")) == (type == "media")]
     now = M.now_ms()
-    return [msg_json(db, m, u) for m in rows if visible(m, u, now)][:50]
+    rows = [m for m in rows if visible(m, u, now)][:50]; drops = shared_posts(db, rows, u)
+    return [msg_json(db, m, u, drops=drops) for m in rows]
 
 # ---------- bridge ----------
 class BridgeIn(BaseModel):
@@ -610,7 +624,7 @@ def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends
     if b.type == "post" and not feature(db, u, "post2chat"): raise HTTPException(403, "Sharing posts to chats is turned off")
     if b.type == "post":
         from .routes_feed import viewable_post
-        p = viewable_post(db, b.id, u)      # only a post the sharer may see: not "Only me", Circle, a private account's or a blocked person's
+        p = viewable_post(db, b.id, u)      # nobody shares what they may not see; who may read the words is asked again for each reader (ref_for)
         kind, ref = "post", {"type": "post", "id": p.id, "title": __import__("app.serial", fromlist=["post_label"]).post_label(p), "hue": p.hue}
     else:
         l = db.get(M.Loop, b.id)
@@ -867,7 +881,9 @@ def invite(tid: str, b: InviteIn | None = None, u: M.User = Depends(current_user
     elif not b.to or not t.invite_code: t.invite_code = new_code()
     if b.to and not b.revoke:
         target = db.get(M.User, b.to)
-        if not target or blocked_between(db, u.id, target.id): raise HTTPException(404, "Unknown user")
+        if not target or target.suspended or (target.settings or {}).get("deletedAt") or blocked_between(db, u.id, target.id): raise HTTPException(404, "Unknown user")
+        can_message(db, u, target)
+        if prof(target)["who_can_message"] == "friends" and not are_friends(db, u.id, target.id): raise HTTPException(403, "This person only takes invitations from friends")      # an invitation is a message to them
         chat_notice(db, target.id, "town", f"{u.name} invited you to {t.name}", f"Invite code {t.invite_code}" if not t.open else "", "Town", {"id": t.id, "code": t.invite_code})
     audit(db, u.handle, "town.invite_revoke" if b.revoke else "town.invite", t.id); db.commit(); return {"invite": t.invite_code}
 

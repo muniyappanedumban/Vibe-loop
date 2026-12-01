@@ -131,7 +131,8 @@ def user_context(db: Session, u: M.User, cfg: dict | None = None) -> dict:
     ni = {k: set() for k in NI_KINDS.values()}
     for kind, target in db.execute(select(M.Edge.kind, M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind.in_(list(NI_KINDS.values())))).all():
         ni[kind].add(target.lower() if kind == "ni_topic" else target)
-    dial = (u.social or {}).get("feedDial") or {}
+    from .realtime import feature
+    dial = ((u.social or {}).get("feedDial") or {}) if feature(db, u, "feedDial") else {}      # switched off: what was saved shapes nothing, as in /feed
     if not pers["activity"]:  # activity-based personalization off: only explicit choices count
         inter_authors, liked_interests, seen, skips, terms, n_views = {}, {}, set(), {}, set(), 0
     from .content_prefs import active

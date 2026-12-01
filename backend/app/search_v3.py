@@ -82,11 +82,11 @@ def _tags(db, u, q, limit):
 
 def _hoods(db, u, q, limit):
     from .routes_search2 import hoods
-    return [(t.id, t.name, t.about or "", [t.name, t.about or ""], {"open": t.open}) for t in hoods(db, q, limit)]
+    return [(t.id, t.name, t.about or "", [t.name, t.about or ""], {"open": t.open}) for t in hoods(db, q, limit, u.id)]
 
 def _loops(db, u, q, limit):
     from .routes_search2 import loops
-    return [(l.id, l.title, l.template, [l.title], {}) for l in loops(db, q, limit)]
+    return [(l.id, l.title, l.template, [l.title], {}) for l in loops(db, u, q, limit)]
 
 FINDERS = {"people": _people, "posts": _posts, "tags": _tags, "hoods": _hoods, "loops": _loops}
 MODULE_TYPES = {"glow": ("people", "posts", "tags", "loops"), "hush": ("people", "hoods")}

@@ -14,7 +14,11 @@ from . import models as M
 def is_private(u: M.User | None) -> bool:
     """Read through the column types, so a value that can't be read counts as private (user_json)."""
     if not u: return False
-    return bool((u.profile or {}).get("social_private")) or ((u.social or {}).get("privacy") or {}).get("privateAccount") is True
+    prof, soc = u.profile or {}, u.social or {}
+    if not isinstance(prof, dict) or not isinstance(soc, dict): return True          # unreadable: private
+    pv = soc.get("privacy") or {}
+    if not isinstance(pv, dict): return True
+    return bool(prof.get("social_private")) or pv.get("privateAccount") not in (None, False)   # anything but a plain "no" is private
 
 def private_rows():
     """The same question for many people in SQL. What user_json can't read there counts as private, as above."""

@@ -46,6 +46,11 @@ def _put(db, key, value):
     db.flush()
 
 
+def _held(db, h):
+    """The link's row, held: its uses are counted one after the other, and a count never writes over a revoke."""
+    return db.get(M.KV, ("calllink", h), with_for_update=True, populate_existing=True)
+
+
 def _live(db, h):
     r = _get(db, h); v = r.value if r else None
     if not v or v.get("revoked") or v["expiresAt"] < M.now_ms() or v["used"] >= v["uses"]: return None
@@ -89,7 +94,7 @@ def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.delete("/calls/links/{lid}")
 def revoke(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _gate(db, u); r = _get(db, lid)
+    _gate(db, u); r = _held(db, lid)
     if not r or not r.value or r.value.get("owner") != u.id: raise HTTPException(404, "Link not found")
     r.value = {**r.value, "revoked": True}; audit(db, u.handle, "calllink.revoke", lid); db.commit(); return {"ok": True}
 
@@ -113,7 +118,8 @@ def preview(token: str, u: M.User = Depends(current_user), db: Session = Depends
 
 @router.post("/calls/links/{token}/redeem")
 def redeem(token: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    r = _held(db, _h(token))      # before it is checked; kept, so that the check reads this row
     v, o = _check(db, u, token)
-    r = _get(db, _h(token)); r.value = {**r.value, "used": r.value["used"] + 1}
+    r.value = {**r.value, "used": r.value["used"] + 1}
     until = M.now_ms() + GRANT_MS; _put(db, f"grant:{o.id}:{u.id}", {"until": until})
     db.commit(); return {"calleeId": o.id, "media": v["media"], "grantUntil": until}

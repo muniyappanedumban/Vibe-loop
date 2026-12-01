@@ -49,6 +49,16 @@ def viewable_post(db: Session, pid: str, me: M.User) -> M.Post:
     if not p or p.hidden or not can_see(db, p, me) or (p.author_id != me.id and p.author_id in blocked_ids(db, me)): raise HTTPException(404, "Post not found")
     return p
 
+def viewable_posts(db: Session, ids, me: M.User) -> set[str]:
+    """viewable_post's answer for many at once, with as many questions for fifty as for one."""
+    posts = list(db.scalars(select(M.Post).where(M.Post.id.in_(set(ids))))) if ids else []
+    if not posts: return set()
+    from .private_account import is_private
+    by = {p.author_id for p in posts}; authors = list(db.scalars(select(M.User).where(M.User.id.in_(by))))
+    followed = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == me.id, M.Edge.kind == "follow", M.Edge.target.in_(by))))
+    closed = (by - {a.id for a in authors}) | {a.id for a in authors if is_private(a) and a.id not in followed}; circles, blocked = my_circles(db, me), blocked_ids(db, me)
+    return {p.id for p in posts if not p.hidden and can_see(db, p, me, circles, closed) and (p.author_id == me.id or p.author_id not in blocked)}
+
 @router.get("/feed")
 def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interests", "topics"] = "foryou", cursor: int = Query(0, ge=0),
          tag: str | None = Query(None, max_length=30), u: M.User = Depends(current_user), db: Session = Depends(get_db)):

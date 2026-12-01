@@ -58,6 +58,7 @@ def estimate(b: EstimateIn, u: M.User = Depends(current_user), db: Session = Dep
     from .ads_auction import known_adult
     from .perms import STAFF_ROLES
     t = clean(dict(b.targeting or {}))
+    if not isinstance(t.get("countries", []), list) or any(str(c).upper() != "IN" for c in t.get("countries") or []): raise HTTPException(400, "Ads can target India only")   # R44 item 11, as validate_campaign
     n = 0
     for x in db.scalars(select(M.User).where(M.User.suspended.is_(False), M.User.role.not_in(STAFF_ROLES))):
         prof = x.profile or {}

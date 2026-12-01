@@ -44,3 +44,9 @@ def test_ads_target_india_only(client, admin, riya, countries, code):
         "budget": 150000, "startAt": now + 3600_000, "endAt": now + 5 * 86400_000, "targeting": {"countries": countries}, "placements": ["feed"], "creative": {}})
     assert (r.status_code == 400) == (code == 400), r.text
     if code == 400: assert "India only" in r.text
+
+
+@pytest.mark.parametrize("countries,code", [(["US"], 400), (["IN", "AE"], 400), (["in"], 200), ([], 200)])
+def test_the_reach_estimate_is_india_only_too(client, riya, countries, code):
+    r = client.post("/business/campaigns/estimate", headers=riya, json={"targeting": {"countries": countries}})
+    assert r.status_code == code, r.text

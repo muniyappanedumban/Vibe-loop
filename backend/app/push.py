@@ -263,6 +263,8 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             if (((u.settings or {}).get("push") or {}).get(CATEGORY.get(kind, "account"))) is False: return said   # per-category switch
             if not NR.allow(db, u, kind, module, data): return said
             if not vip and NR.hold_for_digest(db, u, kind, module, title): return said
+            from .routes_wellbeing import quiet_now   # after the digest: what comes in the quiet time stands in it
+            if not vip and quiet_now(db, u, data): return said
             if module != "social":
                 gate = hush_gate(db, u, kind, data)
                 if gate is False: return said
