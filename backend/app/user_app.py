@@ -147,7 +147,7 @@ SETTINGS += [
     _s("limits.bookingHoldMin", "global", "Minutes an unpaid booking holds its slot", "int", 30, True, "R96: was HOLD_MS", min=5, max=240),
     _s("limits.adsMaxBrands", "global", "Active brands per business", "int", 20, True, "R96: was MAX_BRANDS", min=1, max=200),
     _s("limits.campaignMaxAudience", "global", "Most people one notification campaign may reach", "int", 200000, True, "R96: was MAX_AUDIENCE (marketing consent still required)", min=100, max=5000000),
-    _s("limits.adLeadRetentionDays", "global", "Days ad leads are kept before deletion", "int", 90, True, "R96: was LEAD_DAYS; 90 is the most (DPDP)", min=7, max=90),
+    _s("limits.adLeadRetentionDays", "global", "Days ad leads are kept before deletion", "int", 90, True, "R96: was LEAD_DAYS; 90 is the most (DPDP). Lowering it deletes older leads at the next purge, which cannot be undone", min=7, max=90),
 ]
 # R78 (owner 2 Dec): games competition / rewards / passports / internships, per mode; each also needs its master features.<key> (r78_rewards).
 for _m in ("hush", "glow"):
