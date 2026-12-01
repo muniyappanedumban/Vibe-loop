@@ -214,6 +214,12 @@ def _went_offline(uid: str, ghost: bool):
     # Only announce "offline" when no other process still holds a socket for this user (shared presence via Redis).
     if not ghost and not hub.online(uid): _presence(uid, False)
 
+def _hidden_for(uid: str, sid: str) -> frozenset:
+    from .duress import hidden_convs
+    db = SessionLocal()
+    try: return frozenset(hidden_convs(db, uid, sid))
+    finally: db.close()
+
 @router.websocket("/ws")
 async def ws_endpoint(ws: WebSocket):
     uid, ghost, code = await run_in_threadpool(_auth, ws.query_params.get("token", ""))
@@ -222,7 +228,7 @@ async def ws_endpoint(ws: WebSocket):
     hub.start_subscriber()
     sid = await run_in_threadpool(_sid_of, ws.query_params.get("token", ""))
     c = Conn(ws, asyncio.get_running_loop(), uid, sid)
-    if sid: await run_in_threadpool(hub.rehide, uid, sid)
+    if sid: c.hide = await run_in_threadpool(_hidden_for, uid, sid)   # set before the socket joins the hub: no frame about a hidden chat can slip in first
     first = hub.add(c)
     if first and REDIS_URL: await run_in_threadpool(hub.mark, uid, True)
     await ws.send_json({"type": "hello", "userId": uid, "serverTime": M.now_ms()})
