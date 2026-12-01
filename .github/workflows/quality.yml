@@ -6,6 +6,7 @@ on:
     branches: [main, develop, Krishna35250]
   pull_request:
   workflow_call:
+  workflow_dispatch:
 
 concurrency:
   group: quality-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
