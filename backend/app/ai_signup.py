@@ -66,9 +66,14 @@ def train(rows: list) -> bytes:
     return json.dumps({"v": 1, "prior": round(math.log(n[1] / n[0]), 4), "w": w}, separators=(",", ":")).encode()
 
 
+def prob(blob: bytes, s: str) -> float:
+    """The shared tiny classifier: probability of the positive class for a piece of text (also used by ai_spam)."""
+    m = json.loads(blob); z = m["prior"] + sum(m["w"][g] for g in grams(s))
+    return 1 / (1 + math.exp(-max(-30, min(30, z))))
+
+
 def predict(blob: bytes, x: dict) -> dict:
-    m = json.loads(blob); z = m["prior"] + sum(m["w"][g] for g in grams(text(x)))
-    p = 1 / (1 + math.exp(-max(-30, min(30, z))))
+    p = prob(blob, text(x))
     r = rule(x); return {"score": round(max(p, r["score"]), 2), "why": r["why"] or (["looks like accounts staff suspended"] if p >= BAR else []), "by": "model"}
 
 
