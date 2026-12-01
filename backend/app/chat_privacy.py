@@ -99,8 +99,9 @@ class HoldIn(BaseModel):
 @router.get("/admin/conv/holds")
 def holds(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     """Every chat under a moderation or legal hold (R44 privacy page, vibeloop5): which chat, what kind, why, who, when. No message text."""
-    rows = db.scalars(select(M.KV).where(M.KV.ns == HOLD_NS).limit(500)).all()
-    return [{"cid": r.key, **{k: (r.value or {}).get(k) for k in ("kind", "reason", "by", "at")}} for r in rows]
+    rows = db.scalars(select(M.KV).where(M.KV.ns == HOLD_NS)).all()   # holds are few (staff place each one, with a reason): all of them, newest first
+    out = [{"cid": r.key, **{k: (r.value or {}).get(k) for k in ("kind", "reason", "by", "at")}} for r in rows]
+    return sorted(out, key=lambda h: -(h["at"] or 0))
 
 
 @router.put("/admin/conv/{cid}/hold")
