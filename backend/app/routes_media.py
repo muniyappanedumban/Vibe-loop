@@ -132,6 +132,7 @@ def can_read_private(db: Session, m: M.MediaFile, name: str, authorization: str,
 
 @router.get("/media/{name}")
 def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Query(default=None, max_length=64),
+          v: str | None = Query(default=None, max_length=40), vsig: str | None = Query(default=None, max_length=64),
           authorization: str = Header(default=""), db: Session = Depends(get_db)):
     mt = NAME_RE.match(name)
     if not mt: raise HTTPException(404, "Not found")
@@ -141,6 +142,13 @@ def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Qu
     on_disk = os.path.isfile(path)   # s3 mode: only files not yet copied to the bucket (or MEDIA_KEEP_LOCAL=1) are still here
     if not m or os.path.dirname(os.path.abspath(path)) != os.path.abspath(MEDIA_DIR) or not (on_disk or storage.is_s3()): raise HTTPException(404, "Not found")
     private = m.view_once or not m.public   # whatever wasn't published: sent in a chat or not (a draft, a proof, evidence, a paid file)
+    narrow = False
+    if not private:      # piece two: published, but for whom? Only `everyone` opens for anybody; else the content's own rule for this viewer, now
+        from . import media_scope as MS
+        if not MS.is_open(db, m):
+            who = MS.signed_viewer(name, v, exp, vsig) or _viewer_id(db, authorization)
+            if not who or not MS.may_view(db, m, who): raise HTTPException(404, "Not found")
+            narrow = True
     scanner = bool(exp and sig and exp >= time.time() and _eq(sig, _scan_sig(name, exp)))   # the Scanner plug's own link
     if private and not scanner and not can_read_private(db, m, name, authorization, exp, sig):
         # Still held for its check or blocked, and never sent to anybody: staff look at it (can_view_held, below). A clean one isn't opened by a staff role: the case's own answer has a signed link.
@@ -157,6 +165,7 @@ def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Qu
     if m.scan_status != "clean" and not scanner:
         from .routes_trust import can_view_held
         if not can_view_held(db, m, authorization): raise HTTPException(404, "Not found")  # held for a safety check, or removed
+    private = private or narrow      # from here on treated as private: no shared cache, never a public S3 link
     hdr = {"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" if m.view_once or scanner or m.scan_status != "clean" else "private, max-age=3600" if private else "public, max-age=86400",
            "Content-Security-Policy": "default-src 'none'; media-src 'self'; img-src 'self'; sandbox", "Cross-Origin-Resource-Policy": "same-site"}
     if m.kind not in ("image", "video"):  # documents/audio/anything else download, never render inline
