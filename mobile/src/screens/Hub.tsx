@@ -1,3 +1,4 @@
+import { chatbotOn } from '../lib/saathi';
 import { date } from '../lib/locale';
 import { CollapsibleSection } from '../components/Collapsible';
 // Content hub (admin-managed CMS): Help Hub, House Rules, Privacy Promise, Data Receipt, Our Story, SOS Lane, Hit Us Up,
@@ -280,6 +281,7 @@ function SupportContacts({ module }: { module: 'glow' | 'hush' }) {
 
 function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; navigation: any }) {
   const [home, setHome] = useState<{ welcome?: string; categories: { id: string; name: string; articles: HelpItem[] }[]; popular: HelpItem[] } | null>(null);
+  const botOn = useConfig(x => chatbotOn(x.cfg.features));   // R44 #10 (OFF)
   const [q, setQ] = useState(''); const [res, setRes] = useState<{ items: HelpItem[]; contactSupport: boolean } | null>(null); const [open, setOpen] = useState<string | null>(null);
   useEffect(() => { call<any>('GET', `/support/help/home?module=${module}`).then(setHome).catch(() => setHome(null)); }, [module]);
   useEffect(() => { const k = q.trim(); if (k.length < 2) { setRes(null); return; } const t = setTimeout(() => call<any>('GET', `/support/help/search?q=${encodeURIComponent(k)}`).then(setRes).catch(() => setRes(null)), 300); return () => clearTimeout(t); }, [q]);
@@ -293,6 +295,7 @@ function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; naviga
         : <Text style={T.small}>No articles matched.</Text>}
         {res.contactSupport ? <Btn small kind="ghost" icon="flag" title="Contact support" onPress={() => navigation.navigate('ContactSupport', { module })} style={{ marginTop: 8 }} /> : null}</Card> : null}
       <AvailabilityBadge />
+      {botOn ? <Btn icon="chat" kind="ghost" title="Ask Saathi (automated helper)" style={{ marginBottom: 8 }} onPress={() => navigation.navigate('Saathi', { module })} /> : null}
       <Btn icon="chat" title="Contact support" style={{ marginBottom: 12 }} onPress={() => navigation.navigate('ContactSupport', { module })} />
       <SupportContacts module={module} />
       {home.popular?.length ? <CollapsibleSection screen="AvailabilityBadge" id="popular" index={1} title="Popular"><Card>{home.popular.slice(0, 6).map(i => <Row key={i.slug} icon="spark" title={i.title} sub={i.summary} onPress={() => go(i.slug)} />)}</Card></CollapsibleSection> : null}

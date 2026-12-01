@@ -69,6 +69,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'PageView', folder: '59-get-the-apps', query: 'slug=get-the-apps' },
   { name: 'Blog', folder: '60-the-loopdown', query: 'module=glow' },
   { name: 'SpeakUp', folder: '61-speak-up' },
+  { name: 'Saathi', folder: '61a-saathi' },
   { name: 'CreatorProfile', folder: '62-creator-profile-vouches', query: 'id=u1' },
   { name: 'ProductView', folder: '63-product-real-talk', query: 'id=prod_u1_presets' },
   { name: 'ContentHub', folder: '69-hush-hub', query: 'module=hush' },
