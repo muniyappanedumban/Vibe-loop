@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from . import models as M
 
 NS, LIST, TELL_AGAIN = "purge_wait", "leaving", 30 * 86_400_000
+DEACT_KEY = "_deactivatedAt"   # routes_deactivate.KEY (a server-owned settings key), named here so the registry scan can read it
 DEACT = "deactivated"      # self-deactivated accounts, beside users like LIST: hidden lists read this, never a scan of users
 WORDS = {"payment": "a payment that isn't finished", "payout": "a payout that isn't finished", "refund": "a refund that isn't finished",
          "refund_request": "a refund request that isn't answered", "dispute": "a dispute about a payment"}
@@ -91,7 +92,8 @@ def repair(db: Session) -> int:
         db.commit(); n += 1
     from .models_orbit import OrbitPosition, OrbitShare
     from .routes_deactivate import KEY, is_deactivated      # the deactivated list against the accounts, the same way
-    say = {u.id for u in db.scalars(select(M.User).where(M.User.suspended == True, M.User.settings[KEY].as_string().is_not(None))) if is_deactivated(u)}  # noqa: E712
+    assert KEY == DEACT_KEY
+    say = {u.id for u in db.scalars(select(M.User).where(M.User.suspended == True, M.User.settings[DEACT_KEY].as_string().is_not(None))) if is_deactivated(u)}  # noqa: E712
     for uid in say ^ deactivated_ids(db):
         u = db.get(M.User, uid, with_for_update={"key_share": True}, populate_existing=True)
         if u: _deact(db, u)
