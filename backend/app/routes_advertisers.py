@@ -10,7 +10,7 @@ Targeting is privacy-safe only: country, user-chosen interests, adults-only. Nev
 sensitive data. Teens never see adults-only campaigns. Every sponsored item is labelled "Sponsored"."""
 import datetime as dt
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, and_
 from sqlalchemy.orm import Session
@@ -326,9 +326,11 @@ def business_action(cid: str, action: Literal["submit", "pause", "resume", "canc
     audit(db, u.handle, f"campaign.{action}", c.id); db.commit(); return cmp_json(c)
 
 @router.get("/business/campaigns")
-def my_campaigns(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def my_campaigns(resp: Response, limit: int = Query(200, ge=1, le=200), before: str | None = Query(None, max_length=80),
+                 u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .paging import page
     a = my_adv(db, u)
-    return [cmp_json(c) for c in db.scalars(select(A.Campaign).where(A.Campaign.advertiser_id == a.id).order_by(A.Campaign.at.desc()))]
+    return [cmp_json(c) for c in page(db, select(A.Campaign).where(A.Campaign.advertiser_id == a.id), A.Campaign.at, A.Campaign.id, limit, before, resp)]
 
 def report(db: Session, c: A.Campaign) -> dict:
     reach = db.scalar(select(func.count(func.distinct(A.AdEvent.user_id))).where(A.AdEvent.campaign_id == c.id, A.AdEvent.kind == "impression")) or 0

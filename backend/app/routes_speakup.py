@@ -2,7 +2,7 @@
 self_harm or urgent=true → priority "urgent" and the response carries SOS Lane info. Staff actions are audited and the reporter gets a notice."""
 import secrets
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
@@ -165,9 +165,11 @@ def grievance_officer(db: Session = Depends(get_db)):
     return {**base, "configured": True, "title": p.title, "body": p.body, "contacts": p.items or [], "updatedAt": p.updated_at}
 
 @router.get("/speakup/mine")
-def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def mine(resp: Response, limit: int = Query(100, ge=1, le=200), before: str | None = Query(None, max_length=80),
+         u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .paging import page
     gate(db, u)
-    return [ticket_json(db, t) for t in db.scalars(select(M.Ticket).where(M.Ticket.reporter_id == u.id).order_by(M.Ticket.at.desc()).limit(100))]
+    return [ticket_json(db, t) for t in page(db, select(M.Ticket).where(M.Ticket.reporter_id == u.id), M.Ticket.at, M.Ticket.id, limit, before, resp)]
 
 class RateIn(BaseModel):
     stars: int = Field(ge=1, le=5); note: str = Field(default="", max_length=300)
