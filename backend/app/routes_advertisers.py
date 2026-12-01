@@ -38,6 +38,8 @@ router.include_router(ZN.router)
 router.include_router(CRV.router)
 router.include_router(BILL.router)
 router.include_router(MEAS.router)
+from . import ad_review as _AR  # noqa: E402  Ads Desk hold / archive / assign / two-person approve / staff modify (owner 28 Nov)
+router.include_router(_AR.router)
 FIN = perm("finance")
 MOD = perm("moderation")
 REVIEW = perm("adreview")   # India-only §14: campaign reviewers review, nothing else
@@ -611,6 +613,8 @@ def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Dep
                "resume": ("paused",), "cancel": ("draft", "pending", "changes", "approved", "active", "paused")}[b.action]
     if c.status not in allowed: raise HTTPException(409, f"Can't {b.action} a {c.status} campaign")
     if b.action in ("reject", "request_changes") and not b.note.strip(): raise HTTPException(400, "Tell the business why")
+    from . import ad_review as AR
+    if b.action == "approve" and (waiting := AR.second_approval(db, c, a)): return {**cmp_json(c), **waiting}   # two-person rule above the threshold
     c.status = {"approve": "approved", "reject": "rejected", "request_changes": "changes", "pause": "paused", "resume": "approved", "cancel": "cancelled"}[b.action]
     if b.action == "approve": c.cpm_rate = policy(db)["cpmRate"]  # price locked at approval
     c.review_note, c.reviewed_by = b.note, a.handle
