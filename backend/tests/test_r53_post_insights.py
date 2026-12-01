@@ -1,19 +1,30 @@
-"""R53 per-Drop insights: OFF; author only; windows not reached say so; organic + paid counted once in total; under 5 is 'fewer than 5'."""
+"""R53/R54 insights, growth, audience quality (vibeloop5 review): OFF; author only; coarse counts (multiples of 5, under 5 = 'fewer than 5');
+no differencing between windows; blocked/leaving/erased/the author never counted; audience is a band, never a small count or a suspension."""
 import pytest
 from app import config
 from app.config_resolver import BASE
 from app.db import SessionLocal
 from app import models as M
+from app.post_insights import k, FEW
+
+
+def test_coarse():
+    assert [k(0), k(1), k(4), k(5), k(7), k(12), k(25)] == [0, FEW, FEW, 5, 5, 10, 25]
 
 
 @pytest.fixture()
 def post(client, monkeypatch):
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
     from app.models_signals import PostView
+    from app.cache import cache; cache.clear()
     t0 = M.now_ms() - 2 * 3_600_000
     with SessionLocal() as db:
         db.merge(M.Post(id="pi_1", author_id="usr_riya", kind="thought", text="x", at=t0))
-        for i in range(7): db.add(PostView(post_id="pi_1", viewer_id=f"u{1 + i % 6}" if i < 6 else "usr_admin", day="2026-12-01", first_at=t0 + 60_000 * (i + 1), source="feed" if i < 5 else "search"))
+        ids = [f"pi_v{i}" for i in range(13)]
+        for i, v in enumerate(ids):
+            db.merge(M.User(id=v, handle=f"@{v}", name=v, email=f"{v}@t.test", password_hash="x", state="TN"))
+            db.add(PostView(post_id="pi_1", viewer_id=v, day="2026-12-01", first_at=t0 + (60_000 if i < 5 else 20 * 60_000 if i < 7 else 40 * 60_000), source="feed"))
+        db.add(PostView(post_id="pi_1", viewer_id="usr_riya", day="2026-12-01", first_at=t0 + 60_000, source="feed"))       # the author: never counted
         db.commit()
     return "pi_1"
 
@@ -25,22 +36,38 @@ def test_off_and_author_only(client, riya, post, monkeypatch):
     assert client.get(f"/posts/{post}/insights", headers=login(client, "u2@demo.vibeloop.app")).status_code == 404
 
 
-def test_windows_counts_and_privacy(client, riya, post, monkeypatch):
+def test_coarse_windows_and_no_differencing(client, riya, post, monkeypatch):
     monkeypatch.setitem(BASE["features"], "creatorAnalytics", True)
     w = {x["label"]: x for x in client.get(f"/posts/{post}/insights", headers=riya).json()["windows"]}
-    assert w["15m"]["reached"] and w["3h"]["reached"] is False and w["30d"]["reached"] is False
-    assert w["1h"]["organic"]["reach"] == 7 and w["1h"]["total"]["reach"] == 7
-    assert w["15m"]["sources"] == {"feed": 5, "search": "fewer than 5"}      # all 7 views fall inside 15 minutes
-    assert w["1h"]["sources"]["search"] == "fewer than 5" and w["1h"]["paid"]["reach"] == 0
+    assert w["15m"]["total"]["reach"] == 5                                   # 5 people (the author not counted)
+    assert w["30m"].get("sameAsEarlier") and w["30m"]["total"]["reach"] == 5  # +2 people: shown as the earlier window, never as 7
+    assert w["1h"]["total"]["reach"] == 10 and w["3h"]["reached"] is False     # 13 people → 10 (coarse)
+    assert w["1h"]["states"] == {"TN": 10} and "other" not in w["1h"]["states"]
 
 
-def test_growth_and_audience_quality(client, riya, monkeypatch):
+def test_a_blocked_viewer_isnt_counted(client, riya, post, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "creatorAnalytics", True)
+    with SessionLocal() as db:
+        for i in range(3): db.add(M.Edge(user_id="usr_riya", kind="block", target=f"pi_v{i}"))
+        db.commit()
+    w = {x["label"]: x for x in client.get(f"/posts/{post}/insights", headers=riya).json()["windows"]}
+    assert w["15m"]["total"]["reach"] == FEW                                 # 5 - 3 blocked
+
+
+def test_audience_is_a_band_and_the_request_waits_30_days(client, riya, monkeypatch):
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
-    assert client.get("/me/growth?days=7", headers=riya).status_code == 403 and client.get("/me/audience/quality", headers=riya).status_code == 403
-    monkeypatch.setitem(BASE["features"], "creatorAnalytics", True); monkeypatch.setitem(BASE["features"], "audienceGrowth", True)
-    g = client.get("/me/growth?days=7", headers=riya); assert g.status_code == 200 and set(g.json()) >= {"followers", "reach7d", "topPosts", "organicVsPaid"}
-    assert client.get("/me/growth?days=5", headers=riya).status_code == 422
-    q = client.get("/me/audience/quality", headers=riya).json(); assert 0 <= q["score"] <= 100 and q["reviewState"] == "none"
+    assert client.post("/me/audience/review-request", headers=riya).status_code == 403              # OFF: also the POST
+    monkeypatch.setitem(BASE["features"], "audienceGrowth", True)
+    q = client.get("/me/audience/quality", headers=riya).json()
+    assert "score" not in q and q["band"] in ("not enough followers yet", "most look real", "some look unusual") and q["unusual"] in (None,) or isinstance(q["unusual"], int)
     assert client.post("/me/audience/review-request", headers=riya).json() == {"reviewState": "requested"}
-    assert client.get("/me/audience/quality", headers=riya).json()["reviewState"] == "requested"
-    with SessionLocal() as db: assert db.get(M.User, "usr_riya") is not None    # nothing was removed by asking
+    with SessionLocal() as db:
+        r = db.get(M.KV, ("audienceReview", "usr_riya")); r.value = {**r.value, "status": "done"}; db.commit()
+    assert client.post("/me/audience/review-request", headers=riya).status_code == 429
+
+
+def test_growth_is_coarse(client, riya, monkeypatch):
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "creatorAnalytics", True)
+    g = client.get("/me/growth?days=7", headers=riya).json()
+    assert all(v in (0, FEW) or v % 5 == 0 for v in (g["reach7d"], *g["organicVsPaid"].values()))
+    assert client.get("/me/growth?days=5", headers=riya).status_code == 422
