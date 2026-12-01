@@ -43,7 +43,7 @@ class LabelIn(BaseModel): on: bool
 
 
 @router.post("/admin/posts/{pid}/ai-label")
-def moderate(pid: str, b: LabelIn, a: M.User = Depends(perm("content")), db: Session = Depends(get_db)):
+def moderate(pid: str, b: LabelIn, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
     p = db.get(M.Post, pid[:40])
     if not p: raise HTTPException(404, "Post not found")
     p.synthetic = b.on

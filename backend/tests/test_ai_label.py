@@ -42,3 +42,14 @@ def test_a_moderators_label_cant_be_cleared_by_the_author(client, admin, riya):
     assert client.patch(f"/posts/{p['id']}", json={"aiMade": True}, headers=riya).json()["aiMade"] is True
     assert client.patch(f"/posts/{p['id']}", json={"aiMade": False}, headers=riya).json()["aiMade"] is False                 # no lock any more
     with SessionLocal() as db: assert db.query(M.Audit).filter(M.Audit.action == "post.ai_label").count() == 2
+
+
+def test_labelling_someone_elses_post_is_moderation_not_marketing(client, admin, riya):
+    """vibeloop5 M1: perm("moderation"). marketing_admin has content write (Pages, blog) but must not label people's posts."""
+    from tests.test_admin_roles import as_role
+    switch(client, admin, True); p = post(client, riya)
+    mk = as_role(client, "marketing_admin")
+    assert client.post(f"/admin/posts/{p['id']}/ai-label", json={"on": True}, headers=mk).status_code == 403
+    with SessionLocal() as db: assert db.get(M.Post, p["id"]).synthetic is False
+    mod = as_role(client, "moderator")
+    assert client.post(f"/admin/posts/{p['id']}/ai-label", json={"on": True}, headers=mod).json()["aiMade"] is True
