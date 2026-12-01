@@ -18,5 +18,5 @@ test('match: three strikes or out, then the other player; game over after both',
 import { readFileSync } from 'node:fs';
 test('Gilli-Danda screen: new id switch exactly true; old screen untouched; registered', () => {
   const s = readFileSync(new URL('../src/screens/games16/GilliDanda.tsx', import.meta.url), 'utf8'); assert.match(s, /game_gillidanda2 === true/); assert.match(s, /if \(rm\) \{ const n = record\(m, h\)/);
-  const hub = readFileSync(new URL('../src/screens/GamesHub.tsx', import.meta.url), 'utf8'); assert.match(hub, /gillidanda: 'GameGilli'/); assert.match(hub, /gillidanda2: 'GameGilliDanda'/);
+  const hub = readFileSync(new URL('../src/screens/GamesHub.tsx', import.meta.url), 'utf8'); assert.match(hub, /gillidanda: 'GameGilli'/); assert.ok(!hub.includes("gillidanda2: 'GameGilliDanda'"), 'R79: hidden');
 });
