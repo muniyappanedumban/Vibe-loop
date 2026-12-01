@@ -15,7 +15,8 @@ import { CScreen, CHeader, CAvatar, CCard, CBtn, CChip, CRow, CToggle, useCToast
 import { useChat, chat } from '../useChat';
 import { call, useSession, online } from '../../lib/api';
 import { signOutEverywhere } from '../../lib/sync';
-import { useFeature } from '../../lib/config';
+import { useFeature, useConfig } from '../../lib/config';
+import { visibleSections } from '../../lib/creatorGrowth';
 import { fingerprint, myPublicKey, ensureKeys } from '../e2ee';
 import { SignInNeeded } from './Chats';
 
@@ -128,6 +129,7 @@ export function HushProfile({ navigation }: any) {
 
 // ---------------- privacy ----------------
 export function HushPrivacy({ navigation }: any) {
+  const growthOn = useConfig(x => visibleSections({ features: x.cfg.features as any, defaults: (x.cfg as any).defaults }, 'hush').length > 0);   // R53/R54 picture P: Hush's own switches (OFF)
   const { p, save, toast: t1 } = useProfileSave(); const { st, err, patch, toast, reload } = useHush();
   const fRR = useFeature('readReceipts'); const fTyping = useFeature('typing');
   const moodCircleOn = useFeature('moodCircle'); const [muted, setMuted] = useState<any[]>([]);
@@ -160,6 +162,7 @@ export function HushPrivacy({ navigation }: any) {
         {fTyping ? <CRow icon="edit" title="Show when I'm typing" sub="Let people see the typing dots" right={<CToggle value={s.typingVisible} onChange={v => patch({ typingVisible: v })} label="Typing indicator" />} /> : null}
         <CRow icon="ghost" title="Hidden identity" sub="Only friends with your exact @ID find you" right={<CToggle value={!!p?.hidden} onChange={v => save({ hidden: v })} label="Hidden identity" />} />
       </CCard>
+      {growthOn ? <CCard style={{ marginTop: 12 }}><CRow icon="star" title="Creator tools" sub="Guides and channel analytics the admin turned on for Hush" onPress={() => navigation.navigate('CreatorGrowth', { mode: 'hush' })} /></CCard> : null}
       <CCard style={{ marginTop: 12 }}><CRow icon="shield" title="Blocked" sub={`${st.blocked} blocked`} onPress={() => navigation.navigate('HushBlocked')} /></CCard>
     </CScreen>{toast}{t1}</View>
   );

@@ -1,13 +1,13 @@
 // R62 (owner-approved R53/R54 screens D–M, P, Q): Creator Growth. Every row is OFF until the admin turns it on for this mode;
 // numbers are reports, never delivery promises; organic and paid are always shown apart. Pure helpers (tested).
 export const GROWTH_SECTIONS = [
-  { key: 'learningCentre', title: 'Learning Centre', route: 'GuideList', params: { section: 'growth' } },
-  { key: 'videoGuide', title: 'Video editing guide', route: 'GuideList', params: { section: 'video' } },
-  { key: 'captionGuide', title: 'Captions & writing', route: 'GuideList', params: { section: 'captions' } },
-  { key: 'algorithmGuide', title: 'Algorithm & reach guide', route: 'GuideList', params: { section: 'algorithm' } },
+  { key: 'learningCentre', title: 'Learning Centre', route: 'GuideList', params: { section: 'learningCentre' } },
+  { key: 'videoGuide', title: 'Video editing guide', route: 'GuideList', params: { section: 'videoGuide' } },
+  { key: 'captionGuide', title: 'Captions & writing', route: 'GuideList', params: { section: 'captionGuide' } },
+  { key: 'algorithmGuide', title: 'Algorithm & reach guide', route: 'GuideList', params: { section: 'algorithmGuide' } },
   { key: 'creatorAnalytics', title: 'Analytics', route: 'ReachWindows', params: {} },
   { key: 'audienceGrowth', title: 'Audience growth', route: 'AudienceGrowth', params: {} },
-  { key: 'adsGuide', title: 'Ads & promotion guide', route: 'GuideList', params: { section: 'ads' } },
+  { key: 'adsGuide', title: 'Ads & promotion guide', route: 'GuideList', params: { section: 'adsGuide' } },
 ] as const;
 export const WINDOWS = ['15m', '30m', '1h', '3h', '6h', '12h', '24h', '48h', '7d', '30d'] as const;
 export type Win = typeof WINDOWS[number];

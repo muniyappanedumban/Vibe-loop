@@ -23,3 +23,8 @@ t2('guide detail reads /learn/guides/{slug}?module= (vibeloop5 b9e74fe1)', () =>
   a2.match(fs2.readFileSync(new URL('../src/screens/Hub.tsx', import.meta.url), 'utf8'), /\/learn\/guides\/\$\{encodeURIComponent\(slug\)\}\?module=/);
   a2.match(fs2.readFileSync(new URL('../src/screens/CreatorGrowth.tsx', import.meta.url), 'utf8'), /slug: i\.slug, module: mode/);
 });
+t2('guide sections use the server keys (vibeloop5 b9e74fe1: learningCentre|videoGuide|captionGuide|algorithmGuide|adsGuide); Hush has its own entry', async () => {
+  const { GROWTH_SECTIONS } = await import('../src/lib/creatorGrowth.ts');
+  for (const s of GROWTH_SECTIONS) if (s.route === 'GuideList') a2.equal((s.params as any).section, s.key);
+  a2.match(fs2.readFileSync(new URL('../src/chat/screens/HushSettings.tsx', import.meta.url), 'utf8'), /'hush'\)\.length > 0[\s\S]*navigate\('CreatorGrowth', \{ mode: 'hush' \}\)/);
+});
