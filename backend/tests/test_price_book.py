@@ -419,3 +419,20 @@ def test_an_unknown_code_is_a_plain_404_and_writes_nothing(client, admin):
     with SessionLocal() as db: PB.ensure(db); db.commit(); v0 = db.scalar(PB.select(PB.func.max(PB.PriceBookVersion.version)))
     assert client.get("/admin/prices/no.such_code/rules", headers=admin).status_code == 404
     with SessionLocal() as db: assert db.scalar(PB.select(PB.func.max(PB.PriceBookVersion.version))) == v0
+
+
+def test_a_complete_book_never_makes_buyers_wait(client):
+    """vibeloop5 M2: with nothing to repair, ensure() takes no lock: one request holding its transaction open after ensure()
+    (as a checkout does while it calls the gateway) does not hold up another's ensure()."""
+    import threading, time
+    with SessionLocal() as db:
+        if db.get_bind().dialect.name != "postgresql": pytest.skip("the lock is Postgres's")
+        PB.ensure(db); db.commit()
+    held, release, took = threading.Event(), threading.Event(), []
+    def slow():
+        with SessionLocal() as s: PB.ensure(s); held.set(); release.wait(10); s.rollback()
+    t = threading.Thread(target=slow); t.start(); assert held.wait(10)
+    try:
+        with SessionLocal() as s: t0 = time.monotonic(); PB.ensure(s); took.append(time.monotonic() - t0)
+    finally: release.set(); t.join(15)
+    assert took and took[0] < 1.0, took

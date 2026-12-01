@@ -223,9 +223,11 @@ def _set_slab(db: Session, code: str, slab: dict | None):
 def ensure(db: Session) -> int:
     """Seed Appendix B once (as version 1); returns the current book version. Two requests at once: on Postgres the second
     waits for the first (a lock held to the end of the transaction) and then reads what the first wrote, so the same version
-    or line is never written twice (vibeloop5 M1)."""
-    if db.get_bind().dialect.name == "postgresql": db.execute(text("SELECT pg_advisory_xact_lock(hashtext('price_book.ensure'))"))
+    or line is never written twice (vibeloop5 M1). Only a book that needs writing takes the lock (M2)."""
     v = db.scalar(select(func.max(PriceBookVersion.version)))
+    if v and not _needs_work(db): return v      # the steady state: no lock, so quotes and checkouts never queue (vibeloop5 M2)
+    if db.get_bind().dialect.name == "postgresql": db.execute(text("SELECT pg_advisory_xact_lock(hashtext('price_book.ensure'))"))
+    v = db.scalar(select(func.max(PriceBookVersion.version)))      # read again under the lock: another request may have done it
     if v: return _reconcile(db, _fill_missing(db, v))
     items = []
     for n, (s, aud, name, rupees, ref) in enumerate(SEED):
@@ -234,6 +236,15 @@ def ensure(db: Session) -> int:
     db.add_all(items); db.flush()
     db.add(PriceBookVersion(version=1, snapshot=_snap(db.scalars(select(PriceItem))), note="Appendix B launch prices", by="system")); db.flush()
     return 1
+
+def _bad_lines(db: Session) -> list:
+    """Live lines the approved amounts don't allow (what _reconcile switches off or caps)."""
+    return [i for i in db.scalars(select(PriceItem).where(PriceItem.active.is_(True)))
+            if status_of(i.section, i.code) != "approved" or not _in_range(i.section, i.code, i.price)]
+
+def _needs_work(db: Session) -> bool:
+    """Read only: would ensure() write anything (a missing seeded line, or a live line the approved amounts don't allow)?"""
+    return bool(seed_codes() - set(db.scalars(select(PriceItem.code)))) or bool(_bad_lines(db))
 
 def _fill_missing(db: Session, v: int) -> int:
     """A book with versions but without some seeded lines (lost rows, a partial restore): the missing lines come back OFF,
@@ -250,8 +261,7 @@ def _fill_missing(db: Session, v: int) -> int:
 def _reconcile(db: Session, v: int) -> int:
     """A book seeded before the India pricing spec: switch off historical lines, cap out-of-range live prices (new
     version; accepted quotes/orders keep their own snapshot — never retroactive)."""
-    bad = [i for i in db.scalars(select(PriceItem).where(PriceItem.active.is_(True)))
-           if status_of(i.section, i.code) != "approved" or not _in_range(i.section, i.code, i.price)]
+    bad = _bad_lines(db)
     if not bad: return v
     did = []
     for i in bad:
@@ -291,7 +301,7 @@ def seed_codes() -> frozenset[str]:
 
 def _item(db: Session, code: str) -> PriceItem:
     i = db.get(PriceItem, code)
-    if not i and code in seed_codes(): ensure(db); i = db.get(PriceItem, code)      # only a code the book should have (vibeloop5 L1): others are a plain 404      # a fresh database: the book is seeded on first read, by every route
+    if not i and code in seed_codes(): ensure(db); i = db.get(PriceItem, code)      # a fresh or partial book is filled on first read; any other code is a plain 404 (vibeloop5 L1)
     if not i: raise HTTPException(404, "Unknown price item")
     return i
 
