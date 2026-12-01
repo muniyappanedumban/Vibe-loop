@@ -57,7 +57,10 @@ test('api.ts uses these helpers, stores the rotating refresh token and clears it
   const src = readFileSync(new URL('../src/api.ts', import.meta.url), 'utf8');
   assert.match(src, /import \{ shouldRefresh, singleFlight, mayRefresh \} from '\.\/tokenRefresh'/);
   assert.match(src, /const refreshOnce = singleFlight\(/);
-  assert.match(src, /if \(await refreshOnce\(\)\) return api<T>\(path, opts, stepUp, true\)/);
+  assert.match(src, /const t = await refreshOnce\(\);/);
+  assert.match(src, /if \(t === OFFLINE\) throw new ApiError\(/);                 // a network blip during refresh keeps the session
+  assert.match(src, /catch \{ return OFFLINE; \}/);
+  assert.match(src, /if \(cur && cur !== tok\) return api<T>\(path, opts, stepUp, true\)/);   // a late 401 reuses the new token
   assert.match(src, /sessionStorage\.removeItem\(RKEY\)/);
   assert.equal((src.match(/setSession\(r\.token!?, r\.user!?, r\.refreshToken\)/g) ?? []).length, 3);   // password, code and second-step sign-ins
   assert.doesNotMatch(src, /localStorage/);   // tab-only, like the access token
