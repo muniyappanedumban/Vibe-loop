@@ -186,6 +186,8 @@ export function ChatRoom({ navigation, route }: any) {
   const pull = () => { if (more) return loadOlder(); setOlderBusy(true); setOlderErr(false); chat.resync(id).then(() => chat.markRead(id)).catch(() => setOlderErr(true)).finally(() => setOlderBusy(false)); };
   const onScroll = (e: any) => { const n = e.nativeEvent; pos.y = n.contentOffset.y; pos.view = n.layoutMeasurement.height; pos.atEnd = n.contentSize.height - pos.y - pos.view < 120; if (pos.drag && pos.y < 80) { pos.drag = false; loadOlder(); } };
   const onSize = (_: number, h: number) => { if (pos.hold != null) { const y = keepPlace(pos.y, pos.hold, h); pos.hold = null; scroll.current?.scrollTo({ y, animated: false }); } else if (pos.atEnd) scroll.current?.scrollToEnd({ animated: false }); pos.h = h; };
+  const sealedOn = useConfig(st => (st.cfg.features as any)?.sealed === true);   // hooks before any early return
+  const [newDev, setNewDev] = useState<{ devices: { userId: string; deviceId: string; name?: string; key?: string }[]; text: string; meta: any } | null>(null);
   if (!c) return <CScreen><CHeader title="Hush" /><Text style={ct.small}>Loading…</Text></CScreen>;
   if (c.locked && lockOn && !unlocked) return <LockGate onOpen={() => setUnlocked(true)} title={c.title} />;
   const theme = BUBBLE_THEMES[c.theme ?? hp.bubbleTheme] ?? BUBBLE_THEMES.aqua;
@@ -193,6 +195,18 @@ export function ChatRoom({ navigation, route }: any) {
   // Sealed chat: every plain text send (replies, scheduled, slash results) goes through E2EE — never silently as plaintext.
   const sealed = !!(e2eeOn && c.e2ee && !c.group);
   const sendText = async (text: string, meta: { replyTo?: string; sendAt?: number } = {}) => {
+    // #293 Sealed (Olm/Megolm, web, features.sealed): every member's devices get the key; the server stores no text.
+    // Never falls back to plaintext: if Sealed is on and sealing can't happen, nothing is sent and the reason is shown.
+    if (sealedOn) {
+      const S = require('../sealed/machine');
+      const { sealedBlock } = require('../sealed/policy');
+      const supported = S.sealedSupported(); const block = sealedBlock({ sealedOn, scheduled: !!meta.sendAt, supported, ready: supported && !meta.sendAt ? await chat.ensureSealed() : false });
+      if (block) throw new Error(block);
+      let sealedBody;
+      try { sealedBody = await S.sealMessage(id, [...c.members.map(m => m.id), useSession.getState().activeId!], text); }
+      catch (e: any) { if (e instanceof S.NewDeviceError) setNewDev({ devices: e.devices, text, meta }); throw e; }
+      await call('POST', `/conv/${id}/messages`, { sealed: sealedBody, replyTo: meta.replyTo }); await chat.openConv(id); return;
+    }
     if (!sealed) { const u = urgentNext; setUrgentNext(false); return chat.send(id, { text, ...meta, ...(expSec ? { expireAfterSec: expSec } : {}), ...(u ? { urgent: true } : {}) }); }
     const r = await chat.sendEncrypted(id, c.members[0].id, text, meta);
     if (r.keyChanged) show(`${c.members[0].name}’s security key changed — compare fingerprints in Hush settings`, true);
@@ -327,7 +341,7 @@ export function ChatRoom({ navigation, route }: any) {
         {gifOpen ? <GifPicker onClose={() => setGifOpen(false)} onPick={url => { setGifOpen(false); run(() => chat.send(id, { text: '', kind: 'file', attachment: { url } } as any)); }} /> : null}
         {attach ? (
           <View style={s.attach}>
-            {[['poll', 'Poll', 'poll'], ['viewonce', 'View once', 'eye'], ['later', 'Send later', 'clock']].map(([k, l, i]) => <CChip key={k} icon={i as any} label={l} active={mode === k} onPress={() => { setMode(k as any); setAttach(false); }} />)}
+            {[['poll', 'Poll', 'poll'], ['viewonce', 'View once', 'eye'], ['later', 'Send later', 'clock']].filter(([k]) => !(sealedOn && k === 'later')).map(([k, l, i]) => <CChip key={k} icon={i as any} label={l} active={mode === k} onPress={() => { setMode(k as any); setAttach(false); }} />)}
             <CChip icon="globe" label="Place Drop" onPress={async () => { setAttach(false); try { const p = await Location.requestForegroundPermissionsAsync(); if (!p.granted) return show('Location is off', true); const pos = await Location.getCurrentPositionAsync({}); let name = ''; try { const g = await Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }); name = [g[0]?.district || g[0]?.name, g[0]?.city].filter(Boolean).join(', '); } catch {} await chat.send(id, { text: tok.place(pos.coords.latitude, pos.coords.longitude, name) }); } catch (e: any) { show(e.message, true); } }} />
             {snapsOn ? <CChip icon="eye" label="Zap (opens once)" onPress={() => { setAttach(false); navigation.navigate('LiveCamera', { convId: id, title: c.title }); }} /> : null}
             <CChip icon="user" label="Share a friend" onPress={() => { setAttach(false); setPickContact(true); }} />
@@ -338,8 +352,9 @@ export function ChatRoom({ navigation, route }: any) {
             <CChip icon="spark" label="Mystery Drop" onPress={() => { setAttach(false); if (!txt.trim()) return show('Type the secret first, then tap Mystery Drop', true); run(() => chat.send(id, { text: tok.mystery(txt.trim()) })).then(() => setTxt('')); }} />
             <CChip icon="clock" label="Together Timer · 1h" onPress={() => { setAttach(false); run(() => chat.send(id, { text: tok.timer(Date.now() + 3600_000, txt.trim() || 'Starts in') })).then(() => setTxt('')); }} />
             <CChip icon="poll" label="Decision Tap" onPress={() => { setAttach(false); if (!txt.trim()) return show('Type the question first', true); run(() => chat.send(id, { text: txt.trim(), kind: 'poll', poll: { q: txt.trim(), options: ['Yes', 'No'] } })).then(() => setTxt('')); }} />
-            {[['Tonight 9pm', () => { const d = new Date(); d.setHours(21, 0, 0, 0); return d.getTime() > Date.now() ? d.getTime() : d.getTime() + 86400_000; }], ['Tomorrow 9am', () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d.getTime(); }], ['In a week', () => Date.now() + 7 * 86400_000]].map(([l, f]: any) => <CChip key={l} icon="clock" label={`Future Drop · ${l}`} onPress={() => { setAttach(false); if (!txt.trim()) return show('Type the message first', true); run(() => sendText(txt.trim(), { sendAt: f() })).then(() => { setTxt(''); show(`Scheduled · ${l}`); }); }} />)}
-            {gifOn ? <CChip icon="spark" label="GIF" onPress={() => { setAttach(false); setGifOpen(true); }} /> : null}
+            {sealedOn ? <Text style={ct.small}>Sealed is on: only text is sealed for now, so files, photos, voice notes, polls and cards won't send. Scheduling isn't available yet.</Text> : null}
+            {!sealedOn && [['Tonight 9pm', () => { const d = new Date(); d.setHours(21, 0, 0, 0); return d.getTime() > Date.now() ? d.getTime() : d.getTime() + 86400_000; }], ['Tomorrow 9am', () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d.getTime(); }], ['In a week', () => Date.now() + 7 * 86400_000]].map(([l, f]: any) => <CChip key={l} icon="clock" label={`Future Drop · ${l}`} onPress={() => { setAttach(false); if (!txt.trim()) return show('Type the message first', true); run(() => sendText(txt.trim(), { sendAt: f() })).then(() => { setTxt(''); show(`Scheduled · ${l}`); }); }} />)}
+            {gifOn && !sealedOn ? <CChip icon="spark" label="GIF" onPress={() => { setAttach(false); setGifOpen(true); }} /> : null}
             {mediaOn ? <CChip icon="camera" label="Gallery · up to 10" onPress={() => sendMedia('gallery')} /> : null}
             {mediaOn && Platform.OS !== 'web' ? <CChip icon="edit" label="Photo · crop first" onPress={() => sendMedia('gallery', 'images', true)} /> : null}
             {mediaOn && Platform.OS !== 'web' ? <CChip icon="camera" label="Camera · photo" onPress={() => sendMedia('camera', 'images')} /> : null}
@@ -354,6 +369,18 @@ export function ChatRoom({ navigation, route }: any) {
           <Pressable onPress={txt.trim() || mode === 'poll' || !voiceOn ? send : () => show('Hold to record a voice note')} onLongPress={!txt.trim() && mode !== 'poll' && voiceOn && Platform.OS !== 'web' ? voice.start : undefined} onPressOut={() => voice.on && voice.stop(true)} delayLongPress={250} accessibilityLabel={txt.trim() ? 'Send' : 'Send or hold for voice note'} accessibilityRole="button"><LinearGradient colors={voice.on ? ['#E5484D', '#E5484D'] as any : theme} style={s.send}><ChatIcon name={txt.trim() || mode === 'poll' ? 'send' : 'mic'} size={20} color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient></Pressable>
         </View>
       </View>
+      {newDev ? <View style={{ position: 'absolute', left: 12, right: 12, bottom: 90, backgroundColor: CC.surface, borderRadius: 18, padding: 14, borderWidth: 1, borderColor: CC.line }} accessibilityViewIsModal>
+        <Text style={[ct.h3, { marginBottom: 4 }]}>New device in this chat</Text>
+        <Text style={[ct.small, { marginBottom: 8 }]}>Your message wasn't sent. Approve only devices you expect — if unsure, ask them in person and compare the code.</Text>
+        {newDev.devices.map(d => { const who = c.members.find(m => `@${m.id}:vibeloop` === d.userId)?.name ?? d.userId;
+          const fp = (d.key ?? '').replace(/[^A-Za-z0-9]/g, '').slice(0, 16).replace(/(.{4})/g, '$1 ').trim() || 'no key shown';
+          return <View key={d.userId + d.deviceId} style={{ marginBottom: 8 }}><Text style={{ color: CC.ink, fontWeight: '700' }}>{who} · {d.name || d.deviceId}</Text><Text style={[ct.small, { fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' }]}>{fp}</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+              <CBtn small title="Approve" onPress={() => run(async () => { const S = require('../sealed/machine'); await S.decideDevice(d.userId, d.deviceId, true); const rest = newDev.devices.filter(x => x !== d); if (rest.length) setNewDev({ ...newDev, devices: rest }); else { const n = newDev; setNewDev(null); await sendText(n.text, n.meta); setTxt(''); } })} />
+              <CBtn small kind="coral" title="Block" onPress={() => run(async () => { const S = require('../sealed/machine'); await S.decideDevice(d.userId, d.deviceId, false); const rest = newDev.devices.filter(x => x !== d); if (rest.length) setNewDev({ ...newDev, devices: rest }); else { const n = newDev; setNewDev(null); await sendText(n.text, n.meta); setTxt(''); } }, 'Blocked — that device won\'t get your messages')} />
+            </View></View>; })}
+        <CBtn small kind="ghost" title="Not now" onPress={() => setNewDev(null)} />
+      </View> : null}
       {toast}{viewer.viewer}
     </KeyboardAvoidingView>
   );
@@ -417,7 +444,7 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
     : msg.kind === 'snap' ? (
       <Pressable accessibilityRole="button" onPress={me ? undefined : onSnap} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} accessibilityLabel="Open Zap"><View style={{ width: 14, height: 14, borderRadius: 4, backgroundColor: msg.opened ? 'transparent' : (me ? '#fff' : '#E5484D'), borderWidth: 2, borderColor: me ? '#fff' : '#E5484D' }} /><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.pending ? 'Snap · sending' : msg.opened ? 'Snap opened' : me ? 'Snap delivered' : 'Tap to view Snap'}</Text></Pressable>)
     : msg.kind === 'call' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>📞 {msg.text}</Text>
-    : msg.enc ? <View><Text style={{ fontSize: 10, fontWeight: '700', color: me ? 'rgba(255,255,255,.8)' : CC.teal }}>🔒 END-TO-END</Text><RichText text={msg.plain ?? 'Decrypting…'} me={me} onMention={onId} scale={fs} /></View>
+    : msg.enc ? <View><Text style={{ fontSize: 10, fontWeight: '700', color: me ? 'rgba(255,255,255,.8)' : CC.teal }}>🔒 END-TO-END{(msg as any).unverified ? ' · ⚠️ unverified device' : ''}</Text><RichText text={msg.plain ?? 'Decrypting…'} me={me} onMention={onId} scale={fs} /></View>
     : msg.kind === 'ping' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.text}</Text>
     : parseSticker(msg.text) ? <BubbleMoji id={parseSticker(msg.text)!.id} size={84} />
     : parseToken(msg.text) ? <TokenCard tk={parseToken(msg.text)!} me={me} onOpenId={onId} />
