@@ -41,7 +41,9 @@ def check(db: Session, u: M.User, size: int, part_dir: str) -> dict:
     """Raise 413/507 when this upload can't start; otherwise return the caps (call inside the transaction that reserves)."""
     c = caps(db, u)
     if size > c["fileCap"]:
-        hint = "" if c["tier"] == "verified_professional" or c["fileCap"] > HARD_MAX else " — verified professionals can send up to 4 GB"
+        from .user_app import setting
+        pro_cap = min(HARD_MAX, int(setting(db, "limits.uploadMaxProMB", u)) * MB)   # R96: built from the key, not "4 GB"
+        hint = "" if c["tier"] == "verified_professional" or c["fileCap"] > HARD_MAX else f" — verified professionals can send up to {pro_cap / GB:g} GB"
         raise HTTPException(413, f"Files must be {c['fileCap'] // MB:,} MB or smaller{hint}")
     if size > c["available"]: raise HTTPException(413, f"Not enough storage left ({c['available'] // MB:,} MB free of {c['quota'] // GB} GB) — delete old files first")
     try: free = shutil.disk_usage(part_dir).free

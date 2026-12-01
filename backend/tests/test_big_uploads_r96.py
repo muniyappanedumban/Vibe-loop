@@ -54,3 +54,21 @@ def test_big_uploads_need_chunk_hashes_and_count_server_disk(client, riya, admin
     r = client.put(f"/uploads/{up.json()['uploadId']}/chunk?offset=0", headers={**riya, **OCT}, content=b"PK\x03\x04" + b"0" * 60)
     assert r.status_code == 400 and "X-Chunk-SHA256" in r.json()["detail"]
     assert client.post("/uploads", headers=riya, json={"filename": "b.zip", "size": 5_000_000_000}).status_code == 507   # 14 GB free - 5 GB pending < 5 GB + headroom
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+
+def test_direct_media_limits_are_admin_keys(client, riya, admin):
+    """R96 (vibeloop5 sweep): POST /media sizes come from limits.photoUploadMaxMB / videoUploadMaxMB; an admin change takes effect."""
+    big = PNG + b"\x00" * (2 * 1024 * 1024)
+    assert client.post("/media", headers=riya, files={"file": ("a.png", big, "image/png")}).status_code != 413          # 2 MiB < 5 MiB default
+    r = client.put("/admin/config/base", headers=admin, json={"limits": {"photoUploadMaxMB": 1}}); assert r.status_code == 200, r.text
+    r = client.post("/media", headers=riya, files={"file": ("a.png", big, "image/png")}); assert r.status_code == 413 and "1 MB" in r.json()["detail"]
+
+def test_open_sessions_and_transfer_files_are_admin_keys(client, riya, admin, monkeypatch):
+    roomy(monkeypatch)
+    r = client.put("/admin/config/base", headers=admin, json={"limits": {"uploadOpenSessions": 1, "transferMaxFiles": 2}}); assert r.status_code == 200, r.text
+    assert client.post("/uploads", headers=riya, json={"filename": "a.txt", "size": 10}).status_code == 200
+    assert client.post("/uploads", headers=riya, json={"filename": "b.txt", "size": 10}).status_code == 429
+    files = [{"path": f"f{i}.txt", "size": 5} for i in range(3)]
+    r = client.post("/transfers", headers=riya, json={"name": "x", "files": files}); assert r.status_code == 400 and "up to 2" in r.json()["detail"]
