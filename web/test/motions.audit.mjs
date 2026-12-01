@@ -35,7 +35,7 @@ async function stub(p, motion) {
 }
 const ROUTES = ['/', '/campaigns', '/campaigns/new', '/campaigns/c0', '/campaigns/c0/edit', '/campaigns/c2', '/campaigns/c0/duplicate', '/campaigns/c0/preview', '/library', '/leads', '/billing', '/billing/result?order=o1',
   '/invoices', '/invoices/i1', '/profile', '/settings', '/support', '/support/t1', '/learn', '/learn/a1', '/create', '/audiences', '/forms', '/analytics', '/installs', '/compose', '/team'];
-const strip = s => s.replace(/:(hover|focus-within|focus-visible|focus|active|checked)\b/g, '').replace(/:not\(:disabled\)/g, '').replace(/^html\.mo-scrolled:has\([^)]*\]\)\s*/, '').replace(/\.copied\b/, '.copy').trim();   // shadow → the header; Copied → the copy button it comes from
+const strip = s => s.replace(/:(hover|focus-within|focus-visible|focus|active|checked)\b/g, '').replace(/:not\(:disabled\)/g, '').replace(/^html\.mo-scrolled:has\([^)]*\]\)\s*/, '').replace(/\.copied\b/, '.copy').replace(/:is\(\.field, label, form\)/, ':is(.field, label, form)').trim();   // shadow → the header; Copied → the copy button it comes from
 const seen = {}, found = {}; let animOn = 0, animReduce = 0, animOff = 0;
 const b = await chromium.launch();
 for (const [label, motion, rm] of [['on', true, 'no-preference'], ['reduce', true, 'reduce'], ['off', false, 'no-preference']]) {
