@@ -30,12 +30,26 @@ def test_row_88_staff_cannot_raise_their_own_role(client, admin):
     with SessionLocal() as db: assert db.get(M.User, me).role == "security_admin"
 
 
-def test_row_15_no_demo_money_on_a_normal_start(client):
-    """$15: a normal (non-sandbox) start seeds no money: no ledger rows and no paid orders."""
-    from app.ledger import LedgerEntry
-    with SessionLocal() as db:
-        assert db.scalar(select(func.count()).select_from(LedgerEntry)) == 0
-        assert db.scalar(select(func.count()).select_from(M.Order).where(M.Order.status == "paid")) == 0
+def _money_showing(client, admin, riya) -> int:
+    """What a person and the books show: riya's available earnings (minor units). The same measure is >0 after a demo seed (below)."""
+    return client.get("/me/earnings", headers=riya).json()["available"]
+
+
+def test_row_15_no_demo_money_on_a_normal_start(client, admin, riya, dated):
+    """$15: with sandbox money off (production), the demo seed is refused and no money shows; the live books are empty."""
+    assert client.post("/admin/demo/seed", headers=admin).status_code == 409
+    assert _money_showing(client, admin, riya) == 0
+    assert client.get("/admin/journal/trial-balance", headers=admin).json()["rows"] == []
+
+
+def test_row_15_the_check_can_fail(client, admin, riya, monkeypatch, dated):
+    """The same measure goes red when demo money IS seeded (sandbox on), and green again once it is cleared: the check isn't a tautology."""
+    import app.sandbox as S
+    monkeypatch.setattr(S, "SANDBOX_MONEY", True)
+    assert client.post("/admin/demo/seed", headers=admin).json()["ok"]
+    assert _money_showing(client, admin, riya) > 0                 # red for test_row_15
+    assert client.post("/admin/demo/clear", headers=admin).json()["ok"]
+    assert _money_showing(client, admin, riya) == 0                 # green again
 
 
 def test_row_ad6_advertiser_admin_list_verify_and_rbac(client, admin, riya, monkeypatch):
@@ -43,8 +57,13 @@ def test_row_ad6_advertiser_admin_list_verify_and_rbac(client, admin, riya, monk
     from app.providers import razorpay
     monkeypatch.setattr(razorpay, "create_link", lambda cfg, **k: {"ref": "pl_" + k["order_id"], "url": "https://rzp.example/x"})
     from tests.test_ad_creatives import setup
-    a, _ = setup(client, admin, riya); aid = a["id"]
+    a, cp = setup(client, admin, riya); aid = a["id"]
     rows = client.get("/admin/advertisers", headers=admin).json(); assert any(x["id"] == aid and x["status"] == "verified" for x in rows)
     assert client.get("/admin/advertisers", headers=riya).status_code == 403
     assert client.post(f"/admin/advertisers/{aid}/verify", headers=riya, json={"status": "suspended"}).status_code == 403
     assert client.post(f"/admin/advertisers/{aid}/verify", headers=admin, json={"status": "suspended", "note": "test"}).json()["status"] == "suspended"
+    from app import models_ads as A
+    with SessionLocal() as db:
+        owner = db.get(A.Advertiser, aid).owner_id
+        assert cp.get("id") and db.get(A.Campaign, cp["id"]).status not in ("pending", "approved", "active")   # suspend pauses its campaigns
+        assert db.scalar(select(func.count()).select_from(M.Notice).where(M.Notice.user_id == owner, M.Notice.title == "Business account suspended")) == 1
