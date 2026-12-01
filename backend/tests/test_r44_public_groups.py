@@ -61,17 +61,45 @@ def test_approval_groups_take_a_request(client, riya, monkeypatch):
     assert "u5" in [r["user"]["id"] for r in client.get(f"/conv/{cid}/requests", headers=riya).json()]
 
 
+ALLOW = {
+    "routes_chat.py:create_conv": "a new group: everyone in it is picked by its creator, there is no ban list yet",
+    "routes_groups.py:create_room": "a room's members are chosen by a group admin among the group's members (need_parent per member is asked in may_join)",
+    "routes_groups.py:join_room": "admin-only room join; the room's parent membership is the gate",
+    "routes_groups.py:_drop": "takes people OUT",
+    "routes_chat.py:open_dm": "a 1:1 chat, not a group",
+    "routes_chat.py:vault_media": "the person's own vault chat, only themselves in it",
+    "review_account.py:create": "the store-review demo account's own chats, made by staff",
+    "routes_loop_extras.py:lock_loop": "Loop members (a Loop is content, not a group chat)",
+    "routes_loop_extras.py:add_member": "Loop members (a Loop is content, not a group chat)",
+    "routes_loop_extras.py:forget_member": "Loop members, taken OUT",
+    "routes_loop_extras.py:leave": "Loop members, taken OUT",
+    "seed.py:seed_v2": "demo data",
+}
+
+
 def test_every_way_into_a_group_asks_the_ban():
-    """vibeloop5 HIGH: QR codes, invite codes, lead forms, requests, admission codes, rooms and public join all ask may_join (which asks the
-    ban) or need_parent/banned. Found from the code itself: any function that adds to a group's members."""
+    """vibeloop5 HIGH + MED: found from the code (AST): any function that assigns or mutates `.members` (= / += / .append / .extend /
+    .insert) or builds a Conv(members=…) must call may_join, need_parent or banned, unless it is on ALLOW with a reason."""
     import ast, pathlib
-    bad = []
+    asks = {"may_join", "need_parent", "banned"}
+    bad, seen = [], set()
     for p in sorted(pathlib.Path("app").rglob("*.py")):
         tree = ast.parse(p.read_text())
-        for fn in [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)]:
-            src = ast.get_source_segment(p.read_text(), fn) or ""
-            if "c.members = [*c.members" in src and not any(k in src for k in ("may_join(", "need_parent(", "banned(")): bad.append(f"{p.name}:{fn.name}")
+        for fn in [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]:
+            adds = False
+            for n in ast.walk(fn):
+                if isinstance(n, (ast.Assign, ast.AugAssign)):
+                    for t in (n.targets if isinstance(n, ast.Assign) else [n.target]):
+                        if isinstance(t, ast.Attribute) and t.attr == "members": adds = True
+                if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in ("append", "extend", "insert") \
+                        and isinstance(n.func.value, ast.Attribute) and n.func.value.attr == "members": adds = True
+                if isinstance(n, ast.Call) and getattr(n.func, "attr", getattr(n.func, "id", "")) == "Conv" and any(k.arg == "members" for k in n.keywords): adds = True
+            if not adds: continue
+            key = f"{p.name}:{fn.name}"; seen.add(key)
+            called = {getattr(c.func, "id", getattr(c.func, "attr", "")) for c in ast.walk(fn) if isinstance(c, ast.Call)}
+            if not (called & asks) and key not in ALLOW: bad.append(key)
     assert bad == [], bad
+    assert not set(ALLOW) - seen, f"no longer adds members, take it off ALLOW: {sorted(set(ALLOW) - seen)}"
 
 
 def test_a_banned_person_is_refused_by_may_join(client, riya, monkeypatch):

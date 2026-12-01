@@ -21,6 +21,11 @@ def save(db, u, c):
     """Writes privateChats over a fresh, locked row (settings are one JSON: the other keys stay as they are now)."""
     from .private_account import fresh_settings; fresh_settings(db, u)
     u.settings = {**(u.settings or {}), "privateChats": c}
+_DUMMY: list = []
+def _dummy() -> str:
+    """A real hash of nothing anyone knows, made once: checking against it costs what a wrong PIN costs."""
+    if not _DUMMY: _DUMMY.append(hash_password(secrets.token_hex(16)))
+    return _DUMMY[0]
 def _h(tok): return hashlib.sha256(tok.encode()).hexdigest()
 def _audit(db, c, action):
     if on(db, "audit"): c["audit"] = (c["audit"] + [{"at": now_ms(), "action": action}])[-100:]
@@ -66,9 +71,10 @@ def set_cfg(b: dict = Body(...), u: M.User = Depends(current_user), db: Session 
 def unlock(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, "lock"); from .private_account import fresh_settings; fresh_settings(db, u)   # read the counters on a locked row: two wrong PINs at once count as two
     c = cfg(u); t = now_ms()
-    if not c["pinHash"]: raise HTTPException(403, "Wrong PIN")   # the same answer as a wrong PIN: a stolen session learns nothing
     if c["lockedUntil"] > t: raise HTTPException(429, "Too many tries — wait a few minutes")
-    ok = verify_password(str(b.get("pin", "")), c["pinHash"])
+    ok = bool(c["pinHash"]) and verify_password(str(b.get("pin", "")), c["pinHash"])
+    if not c["pinHash"]:
+        verify_password(str(b.get("pin", "")), _dummy())          # the same work and the same answer as a wrong PIN; the attempt counts below
     if not ok and b.get("recoveryCode") and c["recoveryHash"] and on(db, "recovery"):
         ok = verify_password(str(b["recoveryCode"]).upper(), c["recoveryHash"])
         if ok: c["pinHash"] = None; c["recoveryHash"] = None; _audit(db, c, "recovered")  # recovery clears the PIN; set a new one
