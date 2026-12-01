@@ -101,4 +101,4 @@ def test_an_account_is_made_nowhere_else():
     """A third way in would need the same door and the same defaults."""
     import pathlib, re
     root = pathlib.Path(main.__file__).parent
-    assert sorted(f"{p.name}" for p in root.rglob("*.py") if p.name != "seed.py" for _ in re.findall(r"= M\.User\(", p.read_text())) == ["main.py", "review_account.py", "routes_identity.py"]   # review_account.py (#389): staff-made store-review accounts, no password sign-in, no date (so never a known adult)
+    assert sorted(f"{p.name}" for p in root.rglob("*.py") if p.name != "seed.py" for _ in re.findall(r"= M\.User\(", p.read_text())) == ["main.py", "review_account.py", "routes_identity.py"]   # review_account.py (#389): staff-made store-review account, no date (never a known adult), signs in by password only while staff set one
