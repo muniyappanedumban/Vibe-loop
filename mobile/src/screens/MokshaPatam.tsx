@@ -18,7 +18,7 @@ const SAFFRON = '#F4A62A', CREAM = '#FFF3DC', TERRA = '#C8553D', LEAF = '#2F8F5B
 const TOKEN = ['#3E63DD', '#E5484D', '#30A46C', '#B05CE0'];
 const PIPS: Record<number, [number, number][]> = { 1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2, 2]], 4: [[0, 0], [2, 0], [0, 2], [2, 2]], 5: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]], 6: [[0, 0], [2, 0], [0, 1], [2, 1], [0, 2], [2, 2]] };
 
-function Die({ n, spin }: { n: number; spin: Animated.Value }) {
+export function Die({ n, spin }: { n: number; spin: Animated.Value }) {
   const rot = spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
   return <Animated.View style={{ transform: [{ rotate: rot }] }} accessibilityLabel={`Die shows ${n}`}>
     <Svg width={64} height={64} viewBox="0 0 64 64"><Rect x={4} y={4} width={56} height={56} rx={14} fill="#fff" stroke={INDIGO} strokeWidth={3} />

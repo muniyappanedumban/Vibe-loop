@@ -174,3 +174,6 @@ Object.assign(ADDON_SCREENS, { VideoTimeline });
 // R62 Creator Growth (sections OFF per mode)
 import { CreatorGrowth, GuideList, ReachWindows, AudienceGrowth } from '../CreatorGrowth';
 Object.assign(ADDON_SCREENS, { CreatorGrowth, GuideList, ReachWindows, AudienceGrowth });
+// R77 new games (first playables; each OFF behind chatGames AND game_<id>)
+import { GameLudo } from '../games16/Ludo';
+Object.assign(ADDON_SCREENS, { GameLudo });
