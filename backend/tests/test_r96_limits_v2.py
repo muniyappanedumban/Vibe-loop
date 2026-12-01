@@ -51,7 +51,7 @@ def test_admin_value_wins_for_profile_text(client, riya, monkeypatch):
     assert client.patch("/me/profile", headers=riya, json={"social_bio": "short"}).status_code == 200
 
 
-def test_admin_value_wins_for_chat_export():
+def test_admin_value_wins_for_chat_export(client, riya):   # the fixtures build the schema (it failed when run alone)
     from app.db import SessionLocal
     from app import models as M, routes_chat_export as X
     from unittest import mock
