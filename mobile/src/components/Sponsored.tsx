@@ -1,3 +1,4 @@
+import { adAreaQuery } from '../lib/adArea';
 // #74 In-app ad surfaces — Glow only. Sponsored cards for the feed and explore, a full-screen sponsored page for Flicks
 // and Blinks. Every ad shows a clear "Sponsored" label with Why this ad · Hide · Report. Events go to the server with the
 // sealed delivery token: impression on show, view after ≥2 s on screen, click on the call to action.
@@ -7,7 +8,7 @@
 // Glow places still render nothing while Hush is open, and Hush places render nothing in Glow.
 import { sendReport, reportWords, ReportState } from '../lib/report';
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, Image, Linking, StyleSheet } from 'react-native';
+import { View, Text, Pressable, Image, Linking, StyleSheet, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { C, S, T } from '../theme/tokens';
 import { CC } from '../chat/theme';   // Hush rows use the Hush palette
@@ -33,7 +34,7 @@ export function useAd(place: Place) {
   useEffect(() => {
     if (!on || (mod === 'chat') !== isHush(place) || !online()) { setAd(null); return; }   // each side only asks for its own places
     let alive = true;
-    Promise.all([call<any>('GET', `/ads/slot?place=${place}`), loadHidden()]).then(([r]) => { const a: Ad | null = r?.ad ?? null; if (alive) setAd(a && !hidden!.has(a.campaignId ?? a.id ?? '') ? a : null); }).catch(() => alive && setAd(null));
+    Promise.all([adAreaQuery(place, Platform.OS).then(q => call<any>('GET', `/ads/slot?place=${place}${q}`)), loadHidden()]).then(([r]) => { const a: Ad | null = r?.ad ?? null; if (alive) setAd(a && !hidden!.has(a.campaignId ?? a.id ?? '') ? a : null); }).catch(() => alive && setAd(null));
     return () => { alive = false; };
   }, [on, mod, place]);
   return (mod === 'chat') !== isHush(place) ? null : ad;
