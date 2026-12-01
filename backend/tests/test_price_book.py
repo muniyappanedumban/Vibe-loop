@@ -55,7 +55,7 @@ def test_confirm_pay_receipt(client, riya, admin, sandbox):
     u4 = {"Authorization": "Bearer x"}
     assert client.post(f"/pricing/quotes/{q['id']}/confirm", headers=u4, json={}).status_code == 401
     r = client.post(f"/pricing/quotes/{q['id']}/confirm", headers=riya, json={}).json()
-    assert r["provider"] == "sandbox" and r["testMode"]
+    assert r["sandbox"] and r["testMode"]      # the person's own order view no longer names the gateway (vibeloop5 8cd1d4e0, CHANGED_EXPECTATIONS)
     assert client.post(f"/pricing/quotes/{q['id']}/confirm", headers=riya, json={}).status_code == 409  # one order per quote
     assert client.get(f"/me/service-orders/{r['orderId']}/receipt", headers=riya).status_code == 409   # not paid yet
     mine = client.get("/me/service-orders", headers=riya).json()

@@ -108,7 +108,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     from .first_release import payments_closed; payments_closed()   # every order comes through here: before anything is written or a payment page is asked for
     if (currency or "").upper() != "INR":  # India-only (V2 §0.7 / spec §02): every new order is INR, integer paise
         raise HTTPException(400, "VibeLoop takes payments in Indian Rupees (INR) only")
-    if not isinstance(amount, int) or amount <= 0: raise HTTPException(400, "Amount must be whole paise above zero")
+    if type(amount) is not int or amount <= 0: raise HTTPException(400, "Amount must be whole paise above zero")      # not a bool either (vibeloop5)
     from . import billing_rules; billing_rules.check(db, kind)        # R30: an item type the admin sent to store billing never goes direct
     # Old apps still send a provider: it is used only if the admin has it switched on; otherwise the server picks (vibeloop2 M1)
     provider = provider if usable(db, provider) else checkout_provider(db)
