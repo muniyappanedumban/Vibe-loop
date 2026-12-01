@@ -32,6 +32,7 @@ const refreshDeps: RefreshDeps = {
     return { status: r.status, data: await r.json().catch(() => null) };
   },
   save: (t, rt, was) => { setToken(t, rt); dispatchEvent(new CustomEvent('vl-token-rotated', { detail: { was, now: t, refresh: rt } })); },
+  saveFor: (was, t, rt) => { dispatchEvent(new CustomEvent('vl-token-rotated', { detail: { was, now: t, refresh: rt } })); },
   signOut: () => setToken(null),
 };
 const refresh = makeRefresher(refreshDeps);
@@ -81,7 +82,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     const wrong = (data as { code?: string } | null)?.code === 'step_up_wrong';   // a wrong password in the sheet isn't a sign-out; an expired token is
     if (res.status === 401 && !wrong) {      // refresh once and send again, or sign out once (a late answer to an earlier sign-in ends nobody else's)
       const code = (d && typeof d === 'object' ? (d as { code?: unknown }).code : undefined);
-      const next = await after401(refreshDeps, refresh, tok, retried || !!stepUp, code, path);
+      const next = await after401(refreshDeps, refresh, tok, retried, code, path);
       if ('retryWith' in next) return api<T>(path, opts, stepUp, true);
       if ('offline' in next) throw new ApiError('Can’t reach VibeLoop. Check your connection and try again.', 0);   // still signed in
     }

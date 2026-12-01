@@ -18,6 +18,9 @@ export type RefreshDeps = {
   post: (refreshToken: string) => Promise<{ status: number; data: unknown }>;
   /** Store the new pair (only called while the same sign-in is still current). */
   save: (token: string, refreshToken: string | null, was: string) => void;
+  /** The person switched account while the refresh ran: the old account's saved copy takes the new pair (its old refresh
+   *  token is spent on the server), and the account signed in now is not touched. */
+  saveFor: (was: string, token: string, refreshToken: string | null) => void;
   signOut: () => void;
 };
 
@@ -36,8 +39,9 @@ export function makeRefresher(d: RefreshDeps): Refresher {
     if (r.status >= 500 || r.status === 0) return OFFLINE;
     const body = (r.data ?? {}) as { token?: unknown; refreshToken?: unknown };
     if (r.status < 200 || r.status >= 300 || typeof body.token !== 'string') return null;
-    if (d.getToken() !== began) return null;      // a late answer belongs to the sign-in it was asked for
-    d.save(body.token, typeof body.refreshToken === 'string' ? body.refreshToken : null, began);
+    const nextRt = typeof body.refreshToken === 'string' ? body.refreshToken : null;
+    if (d.getToken() !== began) { d.saveFor(began, body.token, nextRt); return null; }      // a late answer belongs to the sign-in it was asked for (vibeloop4 M1)
+    d.save(body.token, nextRt, began);
     rotated.set(began, body.token); if (rotated.size > 20) rotated.delete(rotated.keys().next().value as string);
     return body.token;
   }), { rotated });
