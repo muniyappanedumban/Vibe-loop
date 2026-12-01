@@ -57,6 +57,8 @@ PUBLIC = {
     "GET /status/public",
     "GET /support/availability",
     "GET /support/contacts",
+    "GET /pricing",      # item 40: live price lines only (active, approved amounts); a signed-in caller also gets their place rule
+    "GET /pricing/ranges",      # item 40: the min–max band per category, nothing else
     "GET /support/help",
     "GET /support/help/home",
     "GET /support/help/popular",

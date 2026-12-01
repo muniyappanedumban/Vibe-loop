@@ -1,6 +1,14 @@
 /* Parts of the ONE price page (WorkPricing.tsx hosts: list, drafts, publish, rollback). No page shell here.
    SlabEditor / SlabSimulator are pure: the host saves the slab through its draft PUT. PriceRules saves its own rules. */
 import { useState } from 'react';
+
+// One literal path per action, so the API-map test can read each call (backend/tests/test_app_api_map.py).
+function ruleDecision(id: string, what: 'approve' | 'reject' | 'cancel', note: string) {
+  type R = { status: string; result?: { error?: string } };
+  if (what === 'approve') return api<R>(`/admin/prices/rule-requests/${id}/approve`, { method: 'POST', body: { note } });
+  if (what === 'reject') return api<R>(`/admin/prices/rule-requests/${id}/reject`, { method: 'POST', body: { note } });
+  return api<R>(`/admin/prices/rule-requests/${id}/cancel`, { method: 'POST' });
+}
 import { api, useApi } from '../api';
 
 export type Tier = { from: number; to?: number | null; unit: number };
@@ -91,7 +99,7 @@ export function PendingPublish({ version, onChanged }: { version: number; onChan
   const pend = useApi<any[]>('/admin/prices/rule-requests'); const [why, setWhy] = useState(''); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const r = (pend.data ?? []).find(x => x.target === 'prices.publish' || x.target === 'prices.rollback');
   const decide = async (what: 'approve' | 'reject' | 'cancel') => { setBusy(true); setMsg(null);
-    try { const x = await api<{ status: string; result?: { error?: string } }>(`/admin/prices/rule-requests/${r!.id}/${what}`, { method: 'POST', body: what === 'cancel' ? undefined : { note: why } });
+    try { const x = await ruleDecision(r!.id, what, why);
       setMsg(x.status === 'failed' ? `Not applied: ${x.result?.error ?? 'it could not be carried out'}` : x.status === 'executed' ? 'Approved. Live now' : 'Closed. Drafts are kept'); }
     catch (e: any) { setMsg(e?.message ?? String(e)); } setBusy(false); setWhy(''); pend.reload(); onChanged?.(); };
   const show = (k: string, v: any) => v === undefined || v === null ? '—' : k === 'price' ? rupee(v) : k === 'active' ? (v ? 'on' : 'off') : k === 'slab' ? slabText(v) : String(v);
@@ -118,7 +126,7 @@ export function PendingPublish({ version, onChanged }: { version: number; onChan
 export function PendingPlans({ onChanged }: { onChanged?: () => void }) {
   const pend = useApi<any[]>('/admin/prices/rule-requests'); const [why, setWhy] = useState<Record<string, string>>({}); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const decide = async (id: string, what: 'approve' | 'reject' | 'cancel') => { setBusy(true); setMsg(null);
-    try { const x = await api<{ status: string; result?: { error?: string } }>(`/admin/prices/rule-requests/${id}/${what}`, { method: 'POST', body: what === 'cancel' ? undefined : { note: why[id] ?? '' } });
+    try { const x = await ruleDecision(id, what, why[id] ?? '');
       setMsg(x.status === 'failed' ? `Not applied: ${x.result?.error ?? 'it could not be carried out'}` : x.status === 'executed' ? 'Approved. Live now' : 'Closed. Nothing changed'); }
     catch (e: any) { setMsg(e?.message ?? String(e)); } setBusy(false); pend.reload(); onChanged?.(); };
   const val = (k: string, v: any, cs: any) => k === 'prices' ? Object.entries<number>(v ?? {}).map(([c, n]) => `${c} ${cs?.[c]?.symbol ?? ''}${(n / 100).toFixed(2)}`).join(', ') || 'no price' : k === 'active' ? (v ? 'on sale' : 'off sale') : Array.isArray(v) ? v.join(', ') || 'none' : String(v ?? '—');
@@ -149,7 +157,7 @@ export function PendingPlans({ onChanged }: { onChanged?: () => void }) {
 export function PriceRules({ code, canWrite, onChanged }: { code: string; canWrite: boolean; onChanged?: () => void }) {
   const rules = useApi<any[]>(`/admin/prices/${code}/rules`);
   const pend = useApi<RuleReq[]>('/admin/prices/rule-requests'); const [why, setWhy] = useState<Record<string, string>>({});
-  const decide = async (id: string, what: 'approve' | 'reject' | 'cancel') => { setMsg(null); try { const r = await api<{ status: string; result?: { error?: string } }>(`/admin/prices/rule-requests/${id}/${what}`, { method: 'POST', body: what === 'cancel' ? undefined : { note: why[id] ?? '' } });
+  const decide = async (id: string, what: 'approve' | 'reject' | 'cancel') => { setMsg(null); try { const r = await ruleDecision(id, what, why[id] ?? '');
     setMsg(r.status === 'failed' ? `Not applied: ${r.result?.error ?? 'it could not be carried out'}` : r.status === 'executed' ? 'Approved — live now' : 'Closed'); } catch (e: any) { setMsg(e?.message ?? String(e)); } pend.reload(); rules.reload(); onChanged?.(); };
   const [price, setPrice] = useState(''); const [states, setStates] = useState(''); const [zones, setZones] = useState('');
   const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [note, setNote] = useState(''); const [msg, setMsg] = useState<string | null>(null);
