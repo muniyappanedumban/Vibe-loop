@@ -12,3 +12,10 @@ test('windows report "not yet" until they pass', () => { const t = Date.UTC(2026
 test('organic and paid apart; numbers in Indian style', () => { assert.deepEqual(splitShare(790, 30), { organic: 790, paid: 30, organicPct: 96, paidPct: 4 }); assert.deepEqual(splitShare(0, 0).organicPct, 0); assert.equal(short(1240), '1,240'); assert.equal(short(125000), '1.3 L'); });
 test('privacy: "fewer than 5" shown as given, never 0', async () => { const { showCount } = await import('../src/lib/creatorGrowth.ts'); assert.equal(showCount('fewer than 5'), 'fewer than 5'); assert.equal(showCount(0), '0'); assert.equal(showCount(null), '—'); });
 test('analytics screen follows d17f5942: sources and states shown, no age bands, no per-window shares', async () => { const fs = await import('node:fs'); const s = fs.readFileSync(new URL('../src/screens/CreatorGrowth.tsx', import.meta.url), 'utf8'); assert.match(s, /\/posts\/\$\{encodeURIComponent\(pid\)\}\/insights/); assert.match(s, /Where views came from/); assert.doesNotMatch(s, /age/i.source ? /ageBand|age group/i : /x^/); assert.match(s, /Shares aren't counted per window/); });
+// vibeloop2 6c519c52 privacy contract: no watch time/impressions/score/"other" state; band shown; 429 → "ask again later".
+import { test as t2 } from 'node:test'; import a2 from 'node:assert/strict'; import fs2 from 'node:fs';
+t2('privacy contract 6c519c52', () => {
+  const s = fs2.readFileSync(new URL('../src/screens/CreatorGrowth.tsx', import.meta.url), 'utf8');
+  for (const gone of ['avgWatchSec', 'impressions', 'q.score', "'other' ? 'Other states'"]) a2.ok(!s.includes(gone), gone);
+  a2.match(s, /q\.band/); a2.match(s, /429 \? 'You can ask again later'/);
+});

@@ -27,5 +27,5 @@ export const short = (n: number) => (n >= 1e7 ? `${(n / 1e7).toFixed(1)} Cr` : n
 /** Counts under 5 people come back as "fewer than 5" (privacy, vibeloop2): show it as it is, never as 0. */
 export type Count = number | string;
 export const showCount = (c: Count | null | undefined) => (c == null ? '—' : typeof c === 'string' ? c : short(c));
-export type WinRow = { label: Win; reached: boolean; organic?: Record<string, Count>; paid?: Record<string, Count>; total?: Record<string, Count>; followsAfterView?: Count;
+export type WinRow = { label: Win; reached: boolean; sameAsEarlier?: boolean; organic?: Record<string, Count>; paid?: Record<string, Count>; total?: Record<string, Count>; followsAfterView?: Count;
   sources?: Record<string, Count>; states?: Record<string, Count> };   // vibeloop2 d17f5942

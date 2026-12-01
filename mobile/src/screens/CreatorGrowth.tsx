@@ -51,11 +51,11 @@ export function ReachWindows({ route }: any) {
     {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>{WINDOWS.map(x => <Chip key={x} label={x} active={w === x} onPress={() => setW(x)} />)}</View>
     {row && !row.reached ? <Text style={T.small}>Not yet — this window hasn't passed since you posted.</Text> : null}
-    {row && row.reached ? <><Card>{line('Reach (people, both)', row.total?.reach, undefined)}{line('Organic reach · views', row.organic?.reach, row.organic?.views)}{line('Paid reach · impressions (Boost)', row.paid?.reach, row.paid?.impressions)}
-      {row.organic?.avgWatchSec != null ? line('Average watch (s) · finished %', row.organic.avgWatchSec, row.organic.finishedPct) : null}{line('Engagement · saves', row.total?.engagement, row.total?.saves)}{line('New followers after viewing', row.followsAfterView, undefined)}</Card>
+    {row && row.reached ? <><Card>{line('Reach (people, both)', row.total?.reach, undefined)}{line('Organic reach', row.organic?.reach, undefined)}{line('Paid reach (Boost)', row.paid?.reach, undefined)}
+      {line('Engagement · saves', row.total?.engagement, row.total?.saves)}{line('New followers after viewing', row.followsAfterView, undefined)}</Card>
       {row.sources ? <Card style={{ marginTop: S.sm }}><Text style={T.h3}>Where views came from</Text>{Object.entries(row.sources).map(([k, v]) => line(({ feed: 'Feed', flicks: 'Flicks', profile: 'Profile', search: 'Search', share: 'Shared', other: 'Other' } as Record<string, string>)[k] ?? k, v, undefined))}</Card> : null}
-      {row.states ? <Card style={{ marginTop: S.sm }}><Text style={T.h3}>States</Text>{Object.entries(row.states).map(([k, v]) => line(k === 'other' ? 'Other states' : k, v, undefined))}</Card> : null}</> : null}
-    <Text style={[T.small, { marginTop: S.sm }]}>Counts under 5 people show as “fewer than 5”. Shares aren't counted per window.</Text>
+      {row.states ? <Card style={{ marginTop: S.sm }}><Text style={T.h3}>States</Text>{Object.entries(row.states).map(([k, v]) => line(k, v, undefined))}</Card> : null}</> : null}
+    <Text style={[T.small, { marginTop: S.sm }]}>Counts under 5 people show as “fewer than 5”. Shares aren't counted per window. States show only with 5+ people.{row?.sameAsEarlier ? ' Few new people since the last window, so the numbers stay as before.' : ''}</Text>
   </View></Screen>;
 }
 
@@ -65,7 +65,7 @@ export function AudienceGrowth({ route }: any) {
   if (!on) return <Off title="Audience growth" />;
   return <Screen><View testID="audience-growth"><Header title="Audience growth" sub="Grow real followers. A person reviews anything suspicious; nobody is removed automatically." />
     {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
-    {q ? <Card><Text style={T.h3}>Audience quality: {q.score ?? '—'}</Text><Text style={T.small}>{showCount(q.suspiciousCount)} accounts look unusual · review: {q.reviewState ?? 'none'}</Text>
-      {!sent && q.reviewState !== 'requested' ? <Btn small kind="ghost" title="Ask for a human review" onPress={() => call('POST', '/me/audience/review-request').then(() => setSent(true)).catch(e => setErr(e?.message ?? 'Not sent'))} style={{ marginTop: S.sm }} /> : <Text style={[T.small, { marginTop: S.sm }]}>Review requested.</Text>}</Card> : null}
+    {q ? <Card><Text style={T.h3}>Audience: {q.band ?? '—'}</Text>{q.unusual != null ? <Text style={T.small}>{showCount(q.unusual)} accounts look unusual</Text> : null}<Text style={T.small}>Review: {q.reviewState ?? 'none'}{q.method ? ` · ${q.method}` : ''}</Text>
+      {!sent && q.reviewState !== 'requested' ? <Btn small kind="ghost" title="Ask for a human review" onPress={() => call('POST', '/me/audience/review-request').then(() => setSent(true)).catch(e => setErr(e?.status === 429 ? 'You can ask again later' : e?.message ?? 'Not sent'))} style={{ marginTop: S.sm }} /> : <Text style={[T.small, { marginTop: S.sm }]}>Review requested.</Text>}</Card> : null}
   </View></Screen>;
 }
