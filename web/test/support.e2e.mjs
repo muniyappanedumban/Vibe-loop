@@ -19,7 +19,8 @@ async function page(opts) {
   return { p, posted };
 }
 { const { p } = await page({ off: true }); await p.goto(base + '/#/campaigns', { waitUntil: 'networkidle' });
-  ok(await p.getByRole('heading', { name: 'Ads Manager is turned off' }).isVisible(), 'admin switch off: one clean off page'); await p.close(); }
+  ok(await p.getByRole('heading', { name: 'Ads Manager is turned off' }).isVisible(), 'admin switch off: one clean off page');
+  ok(await p.getByText('Ad wallet:').isVisible(), 'off: the wallet balance still shows (account stays readable)'); await p.close(); }
 { const { p } = await page({ forbidden: true }); await p.goto(base + '/#/', { waitUntil: 'networkidle' });
   ok(await p.getByRole('heading', { name: 'Ads Manager is turned off' }).isVisible(), 'server 403 on the account: same off page'); await p.close(); }
 { const { p, posted } = await page({}); await p.goto(base + '/#/support', { waitUntil: 'networkidle' });

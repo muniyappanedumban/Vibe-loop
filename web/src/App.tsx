@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, ApiError, getToken, setToken, type Advertiser } from './api';
+import { api, ApiError, getToken, rupees, setToken, type Advertiser } from './api';
 import { useRoute } from './router';
 import { Learn } from './learn';
 import { TicketView } from './support';
@@ -37,7 +37,7 @@ function Workspace() {
   let body;
   const offByVibeLoop = adsManagerOff(cfg.data?.features) || (acc.error instanceof ApiError && acc.error.status === 403);   // R67 part 1: one clean page, server enforces too
   if (offByVibeLoop && seg[0] === 'invoices') body = seg[1] ? <InvoiceDetail id={seg[1]} /> : <Invoices />;   // R67: switching off never hides billing records
-  else if (offByVibeLoop) body = <section className="page narrow"><h1>Ads Manager is turned off</h1><p className="muted">VibeLoop has switched the Ads Manager off for now. Your campaigns, wallet and invoices are kept. Questions: support@dendo.store</p><p><a className="btn" href="#/invoices">See your invoices</a></p></section>;
+  else if (offByVibeLoop) body = <section className="page narrow"><h1>Ads Manager is turned off</h1><p className="muted">VibeLoop has switched the Ads Manager off for now. Your campaigns, wallet and invoices are kept. Questions: support@dendo.store</p>{acc.data ? <p>Ad wallet: <b>{rupees(acc.data.wallet)}</b></p> : null}<p><a className="btn" href="#/invoices">See your invoices</a></p></section>;
   else if (acc.error && isNoAccount(acc.error)) body = <Onboard done={acc.reload} />;
   else if (acc.error) body = <ErrorBox error={acc.error} retry={acc.reload} />;
   else if (!acc.data) body = <Loading rows={4} label="Loading your business account" />;
