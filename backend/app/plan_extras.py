@@ -67,25 +67,38 @@ def _register():
 _register()
 
 
-def offered(db: Session, u: M.User, pid: str) -> bool:
+def _where(db: Session, u: M.User) -> tuple[set, str] | None:
+    """Once per request: (the person's state codes, their zone), or None when area plans are off."""
+    k = ("area_where", u.id); w = db.info.get(k, False)
+    if w is False:
+        from .realtime import feature
+        if not feature(db, u, "areaPlans"): w = None
+        else:
+            from .india_states import codes
+            from . import config_resolver as R
+            st = (u.state or "").upper(); p = u.profile or {}
+            w = (codes(st), R.zone_for("IN", R.zones(db), st, str(p.get("district") or ""), str(p.get("pin") or "")).upper())
+        db.info[k] = w
+    return w
+
+
+def offered(db: Session, u: M.User, pid: str, m: dict | None = None) -> bool:
     """R54: with area plans on, a plan is offered only where the admin activated it (all India, the person's state, or their zone)."""
-    from .realtime import feature
-    if not feature(db, u, "areaPlans"): return True
-    areas = {a.upper() for a in (meta(db, pid).get("areas") or [])}
-    if not areas: return False
-    if "IN" in areas: return True
-    from .india_states import codes
-    from . import config_resolver as R
-    st = (u.state or "").upper(); p = u.profile or {}
-    zone = R.zone_for("IN", R.zones(db), st, str(p.get("district") or ""), str(p.get("pin") or ""))
-    return bool(codes(st) & areas) or zone.upper() in areas
+    w = _where(db, u)
+    if w is None: return True
+    areas = {a.upper() for a in ((m or meta(db, pid)).get("areas") or [])}
+    return bool(areas) and ("IN" in areas or bool(w[0] & areas) or w[1] in areas)
 
 
-def area_price(db: Session, u: M.User, pid: str, pr: dict | None) -> dict | None:
-    """The price this person pays: refused where not offered; a live offer applied (the same number on the list and at checkout)."""
+def area_price(db: Session, u: M.User, pid: str, pr: dict | None, m: dict | None = None, renewal: bool = False) -> dict | None:
+    """The price this person pays: refused where not offered; a live offer applied (the same number on the list and at checkout).
+    A renewal of a plan someone already has is never refused for its area: they keep it at the base price (no offer) until it lapses."""
     if not pr: return pr
-    if not offered(db, u, pid): raise HTTPException(404, "This plan isn't offered in your area")
-    o = meta(db, pid).get("offer"); now = M.now_ms()
+    m = m or meta(db, pid)
+    if not offered(db, u, pid, m):
+        if renewal: return pr
+        raise HTTPException(409, "This plan isn't offered in your area — pick another plan")
+    o = m.get("offer"); now = M.now_ms()
     if o and o["startAt"] <= now < o["endAt"]:
         return {**pr, "amount": max(100, pr["amount"] * (100 - int(o["percent"])) // 100), "was": pr["amount"], "offerEndsAt": o["endAt"]}
     return pr
@@ -107,7 +120,7 @@ def put_meta(pid: str, b: MetaIn, a: M.User = Depends(perm("finance")), db: Sess
         bad = [x for x in b.areas if x.upper() not in _codes() | zs | {"IN"}]
         if bad: raise HTTPException(422, f"Unknown area: {', '.join(bad[:5])} (IN, an Indian state, or a zone)")
     if b.offer and b.offer.endAt <= b.offer.startAt: raise HTTPException(422, "The offer must end after it starts")
-    if b.trialDays != now["trialDays"] or (b.offer or None) != (now.get("offer") and OfferIn(**now["offer"])):   # money changes: a second person   # a free trial changes what people pay: a second person, always
+    if b.trialDays != now["trialDays"] or (b.offer or None) != (now.get("offer") and OfferIn(**now["offer"])) or sorted(b.areas) != sorted(now.get("areas") or []):   # money changes (who may pay, at what price): a second person   # a free trial changes what people pay: a second person, always
         if (g := MC.gate(db, a, "policy", "plans.meta", {"pid": pid, "meta": b.model_dump(), "seen": now}, 0, f"{pid} trial {now['trialDays']} -> {b.trialDays} days, offer {b.offer.percent if b.offer else 0}%", always=True)): return g
     db.merge(M.KV(ns="plans", key=f"meta:{pid}", value=b.model_dump()))
     audit(db, a.handle, "plan.meta", f"{pid} {b.model_dump()}"); db.commit(); return meta(db, pid)

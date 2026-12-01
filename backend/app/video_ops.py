@@ -67,13 +67,31 @@ def limit_sec(db: Session, u: M.User) -> int:
 
 
 def used_sec(db: Session, uid: str) -> int:
-    r = db.get(M.KV, ("vusage", f"{uid}:{_month()}")); return int((r.value or {}).get("sec", 0)) if r else 0
+    r = db.get(M.KV, ("vusage", f"{uid}:{_month()}")); return (int((r.value or {}).get("sec", 0)) + int((r.value or {}).get("held", 0))) if r else 0
 
 
-def _charge(db: Session, uid: str, sec: int):
+def _row(db: Session, uid: str) -> M.KV:
+    """The person's usage row for this month, locked (one lock per person for reserve, charge and release)."""
     k = f"{uid}:{_month()}"; r = db.get(M.KV, ("vusage", k), with_for_update=True)
-    if r: r.value = {**(r.value or {}), "sec": int((r.value or {}).get("sec", 0)) + sec}
-    else: db.add(M.KV(ns="vusage", key=k, value={"sec": sec}))
+    if not r:
+        r = M.KV(ns="vusage", key=k, value={"sec": 0, "held": 0}); db.add(r); db.flush()
+        r = db.get(M.KV, ("vusage", k), with_for_update=True)
+    return r
+
+
+def reserve(db: Session, u: M.User, sec: int):
+    """At queue time: the estimate is held against the limit under the person's lock, so several queued jobs can't pass together."""
+    r = _row(db, u.id); v = dict(r.value or {})
+    if int(v.get("sec", 0)) + int(v.get("held", 0)) + sec > limit_sec(db, u): raise HTTPException(402, "You've used this month's automatic-edit time")
+    v["held"] = int(v.get("held", 0)) + sec; r.value = v
+
+
+def settle(db: Session, uid: str, held: int, real: int | None):
+    """In the worker, under the same lock: the hold is released; the real seconds are charged only when the job finished."""
+    r = _row(db, uid); v = dict(r.value or {})
+    v["held"] = max(0, int(v.get("held", 0)) - held)
+    if real is not None: v["sec"] = int(v.get("sec", 0)) + real
+    r.value = v
 
 
 class SuggestIn(BaseModel):
@@ -92,9 +110,13 @@ def request(pid: str, b: SuggestIn, u: M.User = Depends(current_user), db: Sessi
     _need(db, u); p = _mine(db, pid, u)
     j = db.get(M.KV, (NS, p.id))
     if j and (j.value or {}).get("status") in ("queued", "running"): return {"status": j.value["status"]}
-    dur = int(((p.media or [{}])[0] or {}).get("duration") or (p.edit or {}).get("duration") or 0) if isinstance(p.media, list) else 0
-    if used_sec(db, u.id) + max(dur, 1) > limit_sec(db, u): raise HTTPException(402, "You've used this month's automatic-edit time")
-    db.merge(M.KV(ns=NS, key=p.id, value={"status": "queued", "by": u.id, "src": p.media_url, "req": b.model_dump(), "at": M.now_ms()}))
+    from . import render as R
+    from .routes_uploads import probe_duration
+    path = R.path_of(p.media_url or "")
+    est = int(probe_duration(path) or 0) if path else 0          # the server's own measure of the file, not the app's word
+    est = max(est, 1)
+    reserve(db, u, est)
+    db.merge(M.KV(ns=NS, key=p.id, value={"status": "queued", "by": u.id, "src": p.media_url, "req": b.model_dump(), "at": M.now_ms(), "held": est}))
     audit(db, u.handle, "video.suggest", f"{p.id} {b.kind}"); db.commit(); return {"status": "queued"}
 
 
@@ -106,19 +128,20 @@ def result(pid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
 
 @router.get("/me/video/usage")
 def usage(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _need(db, u); return {"usedSec": used_sec(db, u.id), "limitSec": limit_sec(db, u), "month": _month()}
+    _need(db, u); r = db.get(M.KV, ("vusage", f"{u.id}:{_month()}")); v = (r.value if r else None) or {}
+    return {"usedSec": int(v.get("sec", 0)), "heldSec": int(v.get("held", 0)), "limitSec": limit_sec(db, u), "month": _month()}
 
 
 def process(db: Session, row: M.KV) -> str:
     """One job, on the render worker. Usage is counted only when it finished."""
     from . import render as R
     v = dict(row.value or {}); req = v.get("req") or {}
-    def finish(status, **kw):
-        row.value = {**v, "status": status, "kind": req.get("kind"), **kw}; db.commit(); return status
+    def finish(status, charge: int | None = None, **kw):
+        settle(db, v["by"], int(v.get("held", 0)), charge)       # the hold goes; the real seconds only when done
+        row.value = {**v, "status": status, "kind": req.get("kind"), "held": 0, **kw}; db.commit(); return status
     if not R.FFMPEG: return finish("unavailable", error="FFmpeg isn't installed on this server")
     src = R.path_of(v.get("src") or "")
     if not src: return finish("failed", error="The video file isn't here")
-    row.value = {**v, "status": "running"}; db.commit()
     try:
         if req.get("kind") == "silence":
             r = subprocess.run(silence_cmd(R.FFMPEG, src, int(req.get("noiseDb", -35)), float(req.get("minSilenceSec", 0.6))), capture_output=True, text=True, timeout=600)
@@ -130,16 +153,19 @@ def process(db: Session, row: M.KV) -> str:
     except subprocess.TimeoutExpired: return finish("failed", error="The video took too long to analyse")
     from .routes_uploads import probe_duration
     dur = probe_duration(src) or 0
-    _charge(db, v["by"], max(1, int(dur or 1)))
-    return finish("done", **out)
+    return finish("done", charge=max(1, int(dur or 1)), **out)
+
+
+def _claim(db: Session) -> M.KV | None:
+    """One job per transaction: taken under SKIP LOCKED, marked running and committed before any work, so no other worker takes it."""
+    row = db.scalar(select(M.KV).where(M.KV.ns == NS, M.KV.value["status"].as_string() == "queued").with_for_update(skip_locked=True).limit(1))
+    if not row: return None
+    row.value = {**row.value, "status": "running"}; db.commit(); return row
 
 
 def run_pending(limit: int = 2) -> int:
     db = SessionLocal(); n = 0
     try:
-        for row in db.scalars(select(M.KV).where(M.KV.ns == NS).with_for_update(skip_locked=True).limit(20)).all():
-            if (row.value or {}).get("status") != "queued": continue
-            process(db, row); n += 1
-            if n >= limit: break
+        while n < limit and (row := _claim(db)): process(db, row); n += 1
         return n
     finally: db.close()

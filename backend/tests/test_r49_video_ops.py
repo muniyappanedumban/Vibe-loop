@@ -33,4 +33,8 @@ def test_off_and_the_limit(client, riya, monkeypatch):
     assert client.post("/posts/vo_1/suggest", headers=riya, json={"kind": "silence"}).status_code == 402     # free limit 0 by default
     L = dict(BASE.get("limits") or {}); L["autoEditMinutes"] = 10; monkeypatch.setitem(BASE, "limits", L)
     assert client.post("/posts/vo_1/suggest", headers=riya, json={"kind": "silence"}).json() == {"status": "queued"}
-    assert client.get("/me/video/usage", headers=riya).json()["usedSec"] == 0                               # nothing taken before it's done
+    u = client.get("/me/video/usage", headers=riya).json(); assert u["usedSec"] == 0 and u["heldSec"] == 1   # held, not taken, before it's done
+    L["autoEditMinutes"] = 0; monkeypatch.setitem(BASE, "limits", L)
+    with SessionLocal() as db:
+        db.merge(M.Post(id="vo_2", author_id="usr_riya", kind="video", text="v", media_kind="video", media_url="/media/y.mp4")); db.commit()
+    assert client.post("/posts/vo_2/suggest", headers=riya, json={"kind": "scenes"}).status_code == 402      # the hold counts against the limit

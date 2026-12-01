@@ -254,7 +254,7 @@ def renew(b: RenewIn, u: M.User = Depends(current_user), db: Session = Depends(g
     if not p or not p.active: raise HTTPException(409, "This plan is no longer available — pick another plan")
     pr = price_for(db, p.prices or {}, country_of(u))
     if not pr: raise HTTPException(400, "This plan has no price for your country")
-    from .plan_extras import area_price; pr = area_price(db, u, p.id, pr)       # R54: a renewal pays what the list shows here
+    from .plan_extras import area_price; pr = area_price(db, u, p.id, pr, renewal=True)   # R54: someone who has it keeps it (base price) even if their area isn't offered now
     def link(o):  # same transaction as the order, so a lost gateway answer can't detach the renewal
         life(db, s).renewal_order_id = o.id; event(db, s, "renewal_link", o.id, u.handle)
     out = create_order(db, u, kind="subscription", ref_id=p.id, creator_id=None, amount=pr["amount"], currency=pr["currency"], provider=b.provider,

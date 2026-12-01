@@ -63,10 +63,10 @@ def plan_json(db, p: M.Plan, country: str, u: M.User | None = None) -> dict:
     from .plan_extras import meta, area_price
     from .routes_subs import plan_features
     from . import gst
-    pr = price_for(db, p.prices or {}, country)
-    if u is not None: pr = area_price(db, u, p.id, pr)
+    pr = price_for(db, p.prices or {}, country); mt = meta(db, p.id)
+    if u is not None: pr = area_price(db, u, p.id, pr, mt)
     g = gst.settings(db) if gst.on(db) else None
-    return {"id": p.id, "name": p.name, "perks": p.perks or [], "period": p.period, "price": pr, "demo": p.demo, **meta(db, p.id),
+    return {"id": p.id, "name": p.name, "perks": p.perks or [], "period": p.period, "price": pr, "demo": p.demo, **mt,
             "autoRenew": False, "features": plan_features(db, p.id),
             "gst": {"included": True, "rateBps": g.get("rateBps") or g.get("rate")} if g else None}       # R54: shown before purchase
 
@@ -230,8 +230,9 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
 @router.get("/money/plans")
 def plans(module: Literal["glow", "hush"] | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "subscriptions"); c = country_of(u)
-    from .plan_extras import offered
-    out = [plan_json(db, p, c, u) for p in db.scalars(select(M.Plan).where(M.Plan.active == True).order_by(M.Plan.sort, M.Plan.at)) if offered(db, u, p.id)]  # noqa: E712
+    from .plan_extras import offered, meta as _meta
+    ps = list(db.scalars(select(M.Plan).where(M.Plan.active == True).order_by(M.Plan.sort, M.Plan.at)))  # noqa: E712
+    out = [plan_json(db, p, c, u) for p in ps if offered(db, u, p.id, _meta(db, p.id))]     # where-am-I is asked once per request
     return [x for x in out if not module or x["module"] in (module, "both")]
 
 @router.get("/money/fee-quote")

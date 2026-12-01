@@ -181,8 +181,9 @@ MOD = _perm("moderation")
 def review_queue(state: str = "requested", a: M.User = Depends(MOD), db: Session = Depends(get_db)):
     """Creators who asked for a human review of unusual followers. Staff see the counts the creator never sees exactly; nothing is removed
     from here — removing an account goes through the normal moderation actions, one account at a time, with a reason."""
-    rows = db.scalars(select(M.KV).where(M.KV.ns == "audienceReview").limit(500)).all()
-    out = [{"userId": r.key, **{k: (r.value or {}).get(k) for k in ("status", "at", "unusual", "followers", "outcome", "by", "doneAt")}} for r in rows if (r.value or {}).get("status") == state]
+    if state not in ("requested", "done"): raise HTTPException(422, "state: requested | done")
+    rows = db.scalars(select(M.KV).where(M.KV.ns == "audienceReview", M.KV.value["status"].as_string() == state).limit(500)).all()   # filtered first, then limited
+    out = [{"userId": r.key, **{k: (r.value or {}).get(k) for k in ("status", "at", "unusual", "followers", "outcome", "by", "doneAt")}} for r in rows]
     return sorted(out, key=lambda x: x["at"] or 0)
 
 

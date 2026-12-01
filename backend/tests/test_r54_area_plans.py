@@ -23,7 +23,7 @@ def test_off_changes_nothing_on_limits_where_offered(client, admin, riya, monkey
     plan_approved(client, client.put("/admin/money/plans/plan_backstage/meta", headers=admin, json={"areas": ["KA"]}))
     with SessionLocal() as db: db.get(M.User, "usr_riya").state = "TN"; db.commit()
     assert "plan_backstage" not in ids(client, riya)
-    assert client.post("/money/subscribe", headers=riya, json={"planId": "plan_backstage", "provider": "razorpay"}).status_code in (403, 404)
+    assert client.post("/money/subscribe", headers=riya, json={"planId": "plan_backstage", "provider": "razorpay"}).status_code == 409   # plain words, pick another plan
     plan_approved(client, client.put("/admin/money/plans/plan_backstage/meta", headers=admin, json={"areas": ["TN"]}))
     assert "plan_backstage" in ids(client, riya)
 
