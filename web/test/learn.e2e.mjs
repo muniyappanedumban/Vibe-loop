@@ -19,7 +19,8 @@ async function run(on) {
   if (!on) { ok(nav === 0, 'switch OFF: no Learn in the menu'); await p.goto(base + '/#/learn', { waitUntil: 'networkidle' }); ok(!(await p.getByRole('heading', { name: 'Learn' }).count()), 'switch OFF: /learn shows the dashboard, not the guides'); }
   else {
     ok(nav === 1, 'switch ON: Learn in the menu'); await p.locator('nav a', { hasText: 'Learn' }).click();
-    ok(await p.getByText('Ads Manager Learning Centre').isVisible() && !(await p.locator('main').getByText('Invoices').count()), 'only the Learn categories are listed');
+    await p.locator('main h2', { hasText: 'Ads Manager Learning Centre' }).waitFor();      // the help-centre answer has arrived (no race)
+    ok(await p.locator('main h2').allInnerTexts().then(h => h.join('|')) === 'Ads Manager Learning Centre' && !(await p.locator('main').getByText('Invoices').count()), 'only the Learn categories are listed');
     await p.getByRole('link', { name: 'Create your first ad' }).click(); await p.getByText('Pick an objective.').waitFor();
     ok(await p.locator('article li').count() === 2, 'lists render as lists');
     ok(await p.getByText('<img src=x onerror=alert(1)>').isVisible() && !(await p.locator('article img').count()), 'article HTML is shown as text, never run');
