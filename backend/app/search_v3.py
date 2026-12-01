@@ -109,6 +109,8 @@ def run(db: Session, u: M.User, q: str, type: str, module: str, limit: int) -> d
                 if k not in best or RANK[lv] < RANK[best[k]["match"]]:
                     best[k] = {"type": t, "id": rid, "title": title, "sub": sub, "match": lv, **extra}
     items = sorted(best.values(), key=lambda x: (RANK[x["match"]], types.index(x["type"])))
+    if module == "glow":
+        from . import ai_search; items = ai_search.reorder(db, u, nq, items, RANK, types)   # R71: learned order inside a match level (OFF)
     strong = [x for x in items if x["match"] not in ("typo",) and not (x["match"] == "synonym" and any(y["match"] == "exact" for y in items))]
     weak = [x for x in items if x not in strong]
     if not strong: strong, weak = [], items  # nothing really matched: everything found is shown as related, apart
