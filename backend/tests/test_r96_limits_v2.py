@@ -1,0 +1,30 @@
+"""R96: user-facing limits that were constants are admin config keys now; defaults = the old values; the admin's value wins."""
+from app import config
+from app.config_resolver import BASE
+from app.user_app import SETTINGS
+
+
+def test_registered_with_old_defaults():
+    d = {s["path"]: s["default"] for s in SETTINGS}
+    assert d["limits.maxDevices"] == 5 and d["limits.echoMaxSec"] == 10 and d["limits.speakupPerDay"] == 20 and d["limits.maxAccounts"] == 5
+
+
+def test_admin_value_wins_for_the_accounts_count(client, riya, monkeypatch):
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
+    r = client.get("/me/accounts-for-email", headers=riya)
+    assert r.status_code == 200, r.text
+    assert r.json()["max"] == 5
+    monkeypatch.setitem(BASE["limits"], "maxAccounts", 3)
+    assert client.get("/me/accounts-for-email", headers=riya).json()["max"] == 3
+
+
+def test_admin_value_wins_for_speakup_per_day(client, riya, monkeypatch):
+    from app.db import SessionLocal
+    from app import models as M
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["limits"], "speakupPerDay", 1)
+    with SessionLocal() as db:
+        db.add(M.Ticket(code="SU-R96A", reporter_id="usr_riya", category="other", target_type="none", details="x", evidence=[], priority="normal",
+                        status="open", at=M.now_ms(), updated_at=M.now_ms(), history=[])); db.commit()
+    r = client.post("/speakup", headers=riya, json={"category": "other", "details": "another report here please"})
+    assert r.status_code == 429, r.text
+    with SessionLocal() as db: db.query(M.Ticket).filter(M.Ticket.reporter_id == "usr_riya").delete(); db.commit()

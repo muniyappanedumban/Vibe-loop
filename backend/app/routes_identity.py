@@ -273,7 +273,8 @@ def accounts_for_email(u: M.User = Depends(current_user), db: Session = Depends(
     from .signup_proof import theirs
     accts = theirs(db, u.email)
     if u.id not in {a.id for a in accts}: accts = [u]   # it carries the address but never proved it: who else is there, and how many, is nothing to it
-    return {"email": mask_email(u.email), "count": len(accts), "max": MAX_ACCOUNTS_PER_EMAIL, "accounts": [user_json(a) for a in accts]}
+    from .user_app import setting
+    return {"email": mask_email(u.email), "count": len(accts), "max": int(setting(db, "limits.maxAccounts", u) or MAX_ACCOUNTS_PER_EMAIL), "accounts": [user_json(a) for a in accts]}   # R96: the number signup enforces
 
 # ---------- friends ----------
 @router.get("/friends")

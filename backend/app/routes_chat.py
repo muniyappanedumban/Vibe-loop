@@ -13,8 +13,6 @@ from .chat_due import MAX_WAITING, hold, not_sent, shown_at, shown_send_at, wait
 from .v2common import user_json, are_friends, blocked_between, can_message, chat_notice, prof, DAY
 
 router = APIRouter()
-EDIT_WINDOW = 15 * 60_000
-UNDO_WINDOW = 60 * 60_000
 FOLDERS = ("friends", "family", "work", "groups")
 FADES = (None, 3600, 86400, 604800)
 

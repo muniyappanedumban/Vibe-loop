@@ -141,7 +141,7 @@ def speak_up(b: SpeakUpIn, u: M.User = Depends(write_limit("report")), db: Sessi
         if not c or u.id not in (c.members or []): raise HTTPException(404, "Message not found")
     urgent = b.urgent or b.category in ("self_harm", "intimate_imagery", "child_safety")
     from .review_account import report_ok; report_ok(db, u, b.targetType, b.targetId, urgent)
-    if not urgent and (db.scalar(select(func.count()).select_from(M.Ticket).where(M.Ticket.reporter_id == u.id, M.Ticket.at > M.now_ms() - 86_400_000)) or 0) >= DAILY_CAP:
+    if not urgent and (db.scalar(select(func.count()).select_from(M.Ticket).where(M.Ticket.reporter_id == u.id, M.Ticket.at > M.now_ms() - 86_400_000)) or 0) >= int(__import__("app.user_app", fromlist=["setting"]).setting(db, "limits.speakupPerDay", u) or DAILY_CAP):   # R96
         raise HTTPException(429, "That's a lot of reports today — our team is on it. Try again tomorrow.")
     pr = "urgent" if urgent else "high" if b.category in HIGH else "normal"
     now = M.now_ms()
