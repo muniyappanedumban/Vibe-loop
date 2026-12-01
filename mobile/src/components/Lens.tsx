@@ -27,6 +27,9 @@ export const LENSES: LensDef[] = [
   { key: 'pongal', name: 'Pongal', g: ['rgba(255,200,40,0.28)', 'rgba(120,180,40,0.22)'] }, { key: 'onam', name: 'Onam', g: ['rgba(255,215,120,0.26)', 'rgba(60,140,60,0.20)'] },
   { key: 'ugadi', name: 'Ugadi', g: ['rgba(160,220,80,0.24)', 'rgba(255,180,60,0.22)'] }, { key: 'eid', name: 'Eid', g: ['rgba(20,90,80,0.30)', 'rgba(230,200,120,0.24)'] },
   { key: 'grid', name: 'Grid Lines', f: 'grid' }, { key: 'vignette', name: 'Vignette', f: 'vignette' }, { key: 'glitch', name: 'Glitch', f: 'glitch' }, { key: 'heartframe', name: 'Soft Heart', f: 'heart' },
+  // Owner 2 Dec (R52, lib/lensFx.ts): new looks, OFF until the admin allows them. Cinematic, Portrait and Old Reel already exist above.
+  { key: 'movie', name: 'Movie', f: 'movie' }, { key: 'zoomin', name: 'Slow Zoom' }, { key: 'softblur', name: 'Soft Blur', t: 'rgba(255,255,255,0.10)' },
+  { key: 'portraitblur', name: 'Portrait Blur', f: 'portraitblur' },
 ];
 export const LENS_KEYS = LENSES.map(l => l.key);
 export type LensKey = string;
@@ -37,6 +40,8 @@ export function LensOverlay({ lens, city, moji = 118 }: { lens?: string | null; 
   if (def?.g) return <LinearGradient pointerEvents="none" colors={def.g} style={StyleSheet.absoluteFill} />;
   if (def?.f === 'polaroid') return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderWidth: 10, borderBottomWidth: 34, borderColor: '#FAFAF7' }]} />;
   if (def?.f === 'film') return <View pointerEvents="none" style={StyleSheet.absoluteFill}><View style={[s.filmBar, { top: 0 }]}>{Array.from({ length: 14 }).map((_, i) => <View key={i} style={s.hole} />)}</View><View style={[s.filmBar, { bottom: 0 }]}>{Array.from({ length: 14 }).map((_, i) => <View key={i} style={s.hole} />)}</View></View>;
+  if (def?.f === 'movie') return <View pointerEvents="none" style={StyleSheet.absoluteFill}><LinearGradient colors={['rgba(0,110,130,0.30)', 'rgba(255,150,70,0.20)']} style={StyleSheet.absoluteFill} /><View style={[s.bar, { top: 0, height: '12%' }]} /><View style={[s.bar, { bottom: 0, height: '12%' }]} /></View>;
+  if (def?.f === 'portraitblur') return <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0.22)', 'rgba(255,255,255,0)', 'rgba(255,255,255,0)', 'rgba(255,255,255,0.22)']} locations={[0, 0.2, 0.8, 1]} style={StyleSheet.absoluteFill} />;
   if (def?.f === 'cinema') return <View pointerEvents="none" style={StyleSheet.absoluteFill}><View style={[s.bar, { top: 0 }]} /><View style={[s.bar, { bottom: 0 }]} /></View>;
   if (def?.f === 'grid') return <View pointerEvents="none" style={StyleSheet.absoluteFill}>{[33, 66].map(p => <View key={'v' + p} style={{ position: 'absolute', left: `${p}%`, top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(255,255,255,.5)' }} />)}{[33, 66].map(p => <View key={'h' + p} style={{ position: 'absolute', top: `${p}%`, left: 0, right: 0, height: 1, backgroundColor: 'rgba(255,255,255,.5)' }} />)}</View>;
   if (def?.f === 'vignette') return <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.55)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.55)']} locations={[0, 0.25, 0.75, 1]} style={StyleSheet.absoluteFill} />;
