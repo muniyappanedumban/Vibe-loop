@@ -17,7 +17,7 @@ import { Screen, Header, Card, Btn, Chip, Field, Row, Segmented, useToast } from
 import { MediaTray } from '../components/MediaTray';
 import { LocationPicker, PickedPlace } from '../components/LocationPicker';
 import { useMediaTray, fromApiEdit } from '../lib/media';
-import { useFeature, useLimit, useDefaults } from '../lib/config';
+import { useFeature, useLimit, useDefaults, useConfig } from '../lib/config';
 import { Media } from '../components/Lens';
 import { EditedMedia } from '../components/EditedMedia';
 import { VideoClip } from '../components/VideoClip';
@@ -106,6 +106,22 @@ function CaptionsCard({ postId }: { postId: string }) {
   );
 }
 
+/** R71 area 12 (vibeloop2 e2fc1708 + 7637cccc): the server suggests up to 6 cover frames (best first); picking one swaps the poster. OFF unless features.mediaHelpers === true. */
+export const videoMediaId = (url: string) => (/\/media\/([0-9a-zA-Z_-]{6,64})\.(mp4|mov|webm|m4v)/.exec(url) || [])[1] ?? null;
+function CoverPicker({ postId, mediaUrl }: { postId: string; mediaUrl: string }) {
+  const on = useConfig(x => x.cfg.features.mediaHelpers === true); const mid = videoMediaId(mediaUrl);
+  const [c, setC] = useState<{ at: number; url: string; score: number }[] | null>(null); const [picked, setPicked] = useState<string | null>(null); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
+  const ask = () => { if (!mid) return; setBusy(true); call<any>('POST', `/media/${encodeURIComponent(mid)}/thumbnails`).then(r => setC(Array.isArray(r?.candidates) ? r.candidates.slice(0, 6) : [])).catch(e => show(e?.status === 404 ? 'Cover suggestions are not available' : e.message, 'err')).finally(() => setBusy(false)); };
+  const pick = (url: string) => { setBusy(true); call('PATCH', `/posts/${encodeURIComponent(postId)}`, { coverUrl: url }).then(() => { setPicked(url); show('Cover changed'); }).catch(e => show(e.message ?? 'Not changed', 'err')).finally(() => setBusy(false)); };
+  if (!on || !mid) return null;
+  return <Card style={{ marginTop: 12 }}><Text style={T.h3}>Cover</Text><Text style={T.small}>Frames our server picked from your video: sharp, bright and not mid-cut. Best first.</Text>
+    {c === null ? <Btn small kind="ghost" title={busy ? 'Looking…' : 'Suggest covers'} disabled={busy} style={{ marginTop: 8 }} onPress={ask} />
+      : !c.length ? <Text style={[T.small, { marginTop: 8 }]}>No suggestions for this video.</Text>
+      : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>{c.map((x, i) => <View key={x.url} style={{ width: '30%' }}><Image source={{ uri: mediaUri(x.url)! }} style={{ width: '100%', aspectRatio: 9 / 16, borderRadius: 8, borderWidth: picked === x.url ? 3 : 0, borderColor: C.violet }} accessibilityLabel={`Cover option ${i + 1} at ${x.at.toFixed(1)} seconds`} />
+          <Btn small kind={picked === x.url ? 'ink' : 'ghost'} title={picked === x.url ? 'Chosen' : 'Use'} disabled={busy} onPress={() => pick(x.url)} style={{ marginTop: 4 }} /></View>)}</View>}
+    {toast}</Card>;
+}
+
 export function EditPost({ navigation, route }: any) {
   const id: string = route?.params?.id ?? ''; const { toast, show } = useToast();
   const [p, setP] = useState<Post | null>(null); const [text, setText] = useState(''); const [place, setPlace] = useState(''); const [audience, setAudience] = useState<'public' | 'circle' | 'quiet'>('public');
@@ -147,6 +163,7 @@ export function EditPost({ navigation, route }: any) {
           </Card> : null}
           <Field label="Caption" value={text} onChangeText={setText} multiline maxLength={2200} />
           {p.mediaKind === 'video' || p.kind === 'motion' ? <CaptionsCard postId={p.id} /> : null}
+          {p.mediaKind === 'video' && p.mediaUrl ? <CoverPicker postId={p.id} mediaUrl={p.mediaUrl} /> : null}
           <DropExpiry postId={p.id} initial={(p as any).expiresAt} />
           <FromYourLoop postId={p.id} />
           <Card style={{ marginTop: 4 }}>
