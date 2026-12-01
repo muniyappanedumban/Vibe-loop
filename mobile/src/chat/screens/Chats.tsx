@@ -1,3 +1,4 @@
+import { gamesOn } from '../../lib/games';
 import { downloadPdf } from '../../lib/downloadPdf';
 import { keyChangedWarning } from '../keyPins';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -166,6 +167,7 @@ export function ChatRoom({ navigation, route }: any) {
   const fs = FONT_SCALE[hp.fontSize] ?? 1;
   const typingNow = Object.entries(typers ?? {}).some(([, t]) => t && Date.now() - t < 6000); void typingIn;
   const typingT = useRef<any>(null); const onType = (v: string) => { setTxt(v); if (!id) return; if (!typingT.current) chat.typing(id, true); clearTimeout(typingT.current); typingT.current = setTimeout(() => { chat.typing(id, false); typingT.current = null; }, 2500); };
+  const gamesOnNow = useConfig(x => gamesOn(x.cfg.features));   // R44 #8 (OFF)
   const gifOn = useFlag('gifLibrary'); const [gifOpen, setGifOpen] = useState(false);
   const voice = useVoiceRecorder(f => run(() => chat.send(id, { text: `Voice note · ${f.durationSec}s`, kind: 'voice', durationSec: Math.max(1, f.durationSec) }, { uri: f.uri, name: `voice-${Date.now()}.m4a`, mime: 'audio/m4a', size: 0 }).then(() => show('Voice note sent'))), m => show(m, true));
   useEffect(() => { chat.ensure(); watchConv(id, true); if (id) chat.openConv(id).then(() => chat.markRead(id)).catch(() => {}); const t = setInterval(() => { if (id && useRealtime.getState().status !== 'live') chat.openConv(id).then(() => chat.markRead(id)).catch(() => {}); }, 5000); return () => { clearInterval(t); watchConv(id, false); }; }, [id]);
@@ -306,6 +308,7 @@ export function ChatRoom({ navigation, route }: any) {
             </View></CollapsibleSection>
             <CollapsibleSection hush screen="AttachSheet" id="media" index={0} title="Photos, GIFs & files"><View style={s.attach}>
             {gifOn ? <CChip icon="spark" label="GIF" onPress={() => { setAttach(false); setGifOpen(true); }} /> : null}
+            {gamesOnNow ? <CChip icon="spark" label="Games" onPress={() => { setAttach(false); navigation.navigate('GameConsole'); }} /> : null}
             {mediaOn ? <CChip icon="camera" label="Gallery · up to 10" onPress={() => sendMedia('gallery')} /> : null}
             {mediaOn && Platform.OS !== 'web' ? <CChip icon="camera" label="Camera · photo" onPress={() => sendMedia('camera', 'images')} /> : null}
             {mediaOn && Platform.OS !== 'web' ? <CChip icon="video" label="Camera · video (60 s)" onPress={() => sendMedia('camera', 'videos')} /> : null}

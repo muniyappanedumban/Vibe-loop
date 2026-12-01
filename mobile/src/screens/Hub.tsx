@@ -1,3 +1,5 @@
+import { chatbotOn } from '../lib/saathi';
+import { date } from '../lib/locale';
 import { CollapsibleSection } from '../components/Collapsible';
 // Content hub (admin-managed CMS): Help Hub, House Rules, Privacy Promise, Data Receipt, Our Story, SOS Lane, Hit Us Up,
 // Glow/Hush Guide, Get the Apps, The Loopdown / Hush Notes (blog), Fresh Wire (news). Plus Speak Up, Vouches, Real Talk.
@@ -71,7 +73,7 @@ export function PageView({ navigation, route }: any) {
   if (!p) return <Screen><Header title="Loading…" /></Screen>;
   return (
     <Screen>
-      <Header title={p.title} sub={p.updatedAt ? `Updated ${new Date(p.updatedAt).toDateString()}${p.version ? ` · v${p.version}` : ''}` : undefined} />
+      <Header title={p.title} sub={p.updatedAt ? `Updated ${date(p.updatedAt)}${p.version ? ` · v${p.version}` : ''}` : undefined} />
       {p.coverUrl ? <Image source={{ uri: mediaUri(p.coverUrl)! }} style={{ height: 160, borderRadius: 18, marginBottom: 12 }} /> : null}
       {p.kind === 'faq' && p.items ? p.items.map((it: any, i: number) => (
         <Card key={i} style={{ marginBottom: 8 }} onPress={() => setOpen(open === i ? null : i)}>
@@ -95,7 +97,7 @@ export function Blog({ navigation, route }: any) {
     <Screen>
       <Header title={kind === 'blog' ? (module === 'hush' ? 'Hush Notes' : 'The Loopdown') : 'Fresh Wire'} sub={kind === 'blog' ? 'Notes from the VibeLoop team' : 'Product news & updates'} />
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}><Chip label={module === 'hush' ? 'Hush Notes' : 'The Loopdown'} active={kind === 'blog'} onPress={() => setKind('blog')} /><Chip label="Fresh Wire" active={kind === 'news'} onPress={() => setKind('news')} /></View>
-      {items.map(p => <Card key={p.slug} style={{ marginBottom: 10 }} onPress={() => navigation.navigate('PageView', { slug: p.slug })}><Text style={T.h3}>{p.title}</Text>{p.summary ? <Text style={[T.small, { marginTop: 4 }]}>{p.summary}</Text> : null}{p.updatedAt ? <Text style={[T.small, { marginTop: 6, fontSize: 11 }]}>{new Date(p.updatedAt).toDateString()}</Text> : null}</Card>)}
+      {items.map(p => <Card key={p.slug} style={{ marginBottom: 10 }} onPress={() => navigation.navigate('PageView', { slug: p.slug })}><Text style={T.h3}>{p.title}</Text>{p.summary ? <Text style={[T.small, { marginTop: 4 }]}>{p.summary}</Text> : null}{p.updatedAt ? <Text style={[T.small, { marginTop: 6, fontSize: 11 }]}>{date(p.updatedAt)}</Text> : null}</Card>)}
       {!items.length ? <Text style={T.small}>Nothing here yet.</Text> : null}
     </Screen>
   );
@@ -279,6 +281,7 @@ function SupportContacts({ module }: { module: 'glow' | 'hush' }) {
 
 function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; navigation: any }) {
   const [home, setHome] = useState<{ welcome?: string; categories: { id: string; name: string; articles: HelpItem[] }[]; popular: HelpItem[] } | null>(null);
+  const botOn = useConfig(x => chatbotOn(x.cfg.features));   // R44 #10 (OFF)
   const [q, setQ] = useState(''); const [res, setRes] = useState<{ items: HelpItem[]; contactSupport: boolean } | null>(null); const [open, setOpen] = useState<string | null>(null);
   useEffect(() => { call<any>('GET', `/support/help/home?module=${module}`).then(setHome).catch(() => setHome(null)); }, [module]);
   useEffect(() => { const k = q.trim(); if (k.length < 2) { setRes(null); return; } const t = setTimeout(() => call<any>('GET', `/support/help/search?q=${encodeURIComponent(k)}`).then(setRes).catch(() => setRes(null)), 300); return () => clearTimeout(t); }, [q]);
@@ -292,6 +295,7 @@ function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; naviga
         : <Text style={T.small}>No articles matched.</Text>}
         {res.contactSupport ? <Btn small kind="ghost" icon="flag" title="Contact support" onPress={() => navigation.navigate('ContactSupport', { module })} style={{ marginTop: 8 }} /> : null}</Card> : null}
       <AvailabilityBadge />
+      {botOn ? <Btn icon="chat" kind="ghost" title="Ask Saathi (automated helper)" style={{ marginBottom: 8 }} onPress={() => navigation.navigate('Saathi', { module })} /> : null}
       <Btn icon="chat" title="Contact support" style={{ marginBottom: 12 }} onPress={() => navigation.navigate('ContactSupport', { module })} />
       <SupportContacts module={module} />
       {home.popular?.length ? <CollapsibleSection screen="AvailabilityBadge" id="popular" index={1} title="Popular"><Card>{home.popular.slice(0, 6).map(i => <Row key={i.slug} icon="spark" title={i.title} sub={i.summary} onPress={() => go(i.slug)} />)}</Card></CollapsibleSection> : null}

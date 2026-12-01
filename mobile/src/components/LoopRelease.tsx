@@ -1,3 +1,4 @@
+import { dateTime } from '../lib/locale';
 // PRD-173/174 + Drop expiry (backend: vibeloop3 #473, backend/app/loop_release.py). Owner-only; each piece renders
 // nothing if the server says no (not yours, older server).
 import React, { useEffect, useState } from 'react';
@@ -42,8 +43,8 @@ export function DropExpiry({ postId, initial }: { postId: string; initial?: numb
   // admin window (limits.postExpiryMinMin / limits.postExpiryMaxDays, vibeloop3) — only offer choices inside it
   const minMs = useLimit('postExpiryMinMin', 10) * 60e3; const maxMs = useLimit('postExpiryMaxDays', 365) * 86400e3;
   const pick = (ms: number | null) => { const t = ms == null ? null : Date.now() + ms;
-    call<any>('PUT', `/posts/${postId}/expiry`, { at: t }).then(r => { setAt(r.expiresAt); setMsg(r.expiresAt ? `Hides on ${new Date(r.expiresAt).toLocaleString()}` : 'Stays up'); }).catch(e => setMsg(e.message)); };
+    call<any>('PUT', `/posts/${postId}/expiry`, { at: t }).then(r => { setAt(r.expiresAt); setMsg(r.expiresAt ? `Hides on ${dateTime(r.expiresAt)}` : 'Stays up'); }).catch(e => setMsg(e.message)); };
   return <Section title="Expires"><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
     {OPTS.filter(([, ms]) => ms == null || (ms >= minMs && ms <= maxMs)).map(([l, ms]) => <Chip key={l} label={l} active={ms == null ? at == null : false} onPress={() => pick(ms)} />)}</View>
-    {msg || at ? <Text style={[T.small, { marginTop: 6 }]}>{msg ?? `Hides on ${new Date(at!).toLocaleString()}`}</Text> : null}</Section>;
+    {msg || at ? <Text style={[T.small, { marginTop: 6 }]}>{msg ?? `Hides on ${dateTime(at!)}`}</Text> : null}</Section>;
 }

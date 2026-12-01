@@ -121,3 +121,11 @@ Object.assign(ADDON_SCREENS, { ServiceStatus });
 // vlq #374 Me page sections (own line)
 import { MeSection, Saved } from '../MeSections';
 Object.assign(ADDON_SCREENS, { MeSection, Saved });
+
+// R44 #8 in-chat mini-games (features.chatGames, OFF)
+import { GameConsole, GameGrid, GameGuess, GameMemory, GameQuiz } from '../Games';
+Object.assign(ADDON_SCREENS, { GameConsole, GameGrid, GameGuess, GameMemory, GameQuiz });
+
+// R44 #10 chatbot = existing Saathi (features.chatbot, OFF)
+import { Saathi } from '../Saathi';
+Object.assign(ADDON_SCREENS, { Saathi });

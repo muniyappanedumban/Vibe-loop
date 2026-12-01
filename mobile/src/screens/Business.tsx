@@ -1,3 +1,4 @@
+import { PhoneField, storedPhone } from '../components/PhoneField';
 import { CollapsibleSection } from '../components/Collapsible';
 // #73 VibeLoop Ads Manager (works in the app and the web build). Business sign-up, verification status, ad wallet,
 // campaign wizard (objective → audience → placements → budget & schedule → creative → review), campaign reports with
@@ -36,7 +37,7 @@ export function Business({ navigation }: any) {
   const acc = useLoad<any>('/business/account'); const list = useLoad<any>(acc.d ? '/business/campaigns' : null, [acc.d?.id]); const { toast, show } = useToast();
   const [f, setF] = useState<any>({ businessName: '', email: '', category: 'local', phone: '', website: '', taxId: '' }); const [busy, setBusy] = useState(false);
   const [topup, setTopup] = useState('500'); const [pay, setPay] = useState<PayOrder | null>(null);
-  const create = async () => { setBusy(true); try { await call('POST', '/business/account', f); show('Business created — we’ll verify it shortly'); acc.reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  const create = async () => { const phone = storedPhone(f.phone); if (phone === null) return show('Enter a 10-digit Indian mobile number, or leave phone empty', 'err'); setBusy(true); try { await call('POST', '/business/account', { ...f, phone }); show('Business created — we’ll verify it shortly'); acc.reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const addFunds = async () => { const amt = Math.round(Number(topup) * 100); if (!amt) return; setBusy(true);
     try { const r = await call<any>('POST', '/business/wallet/topup', { amount: amt }); if (r.payUrl) setPay({ ...r, amount: amt }); else if (r.orderId) openPaymentResult(r.orderId); else show(r.message ?? 'Order created'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   if (!online()) return <Screen><Header title="Ads Manager" /><Card><Text style={T.small}>Sign in to manage ads.</Text></Card></Screen>;
@@ -48,7 +49,7 @@ export function Business({ navigation }: any) {
       <Card><Text style={T.h3}>Create your business account</Text><Text style={[T.small, { marginTop: 4 }]}>We verify every advertiser before ads run. Ads appear only in Glow — never in Hush chats, calls or Moods.</Text></Card>
       <Field label="Business name" value={f.businessName} onChangeText={v => setF({ ...f, businessName: v })} maxLength={120} />
       <Field label="Business email" value={f.email} onChangeText={v => setF({ ...f, email: v.trim() })} autoCapitalize="none" keyboardType="email-address" />
-      <Field label="Phone (optional)" value={f.phone} onChangeText={v => setF({ ...f, phone: v })} keyboardType="phone-pad" />
+      <PhoneField label="Phone (optional)" value={f.phone} onChange={v => setF({ ...f, phone: v })} />
       <Field label="Website (optional)" value={f.website} onChangeText={v => setF({ ...f, website: v.trim() })} autoCapitalize="none" />
       <Field label="GSTIN / tax id (optional)" value={f.taxId} onChangeText={v => setF({ ...f, taxId: v.toUpperCase() })} autoCapitalize="characters" maxLength={40} />
       <Text style={[T.tiny, { marginBottom: 8 }]}>CATEGORY</Text>
