@@ -96,6 +96,7 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
     ids = [p.id for p in cands]
     eng = RK.engagement_counts(db, ids); comp = RK.completion_rates(db, ids)
     cands = [p for p in cands if p.author_id == u.id or eng[p.id]["reports"] < cfg["safetyReportThreshold"]]
+    RK.attach_states(db, cands, ctx)
     scored = []
     for p in cands:
         f = RK.features(p, ctx, eng, comp, t0, cfg)
@@ -158,7 +159,7 @@ def why(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
     """v7 §8 "Why this post?": plain-language reasons from the same features and weights the ranker uses, strongest
     first, plus how your Feed Dial shaped it and whether it's boosted. Never exposes integrity / abuse / report
     signals, other people's identities, or raw weights."""
-    p = viewable_post(db, pid, u); cfg = RK.get_config(db); ctx = RK.user_context(db, u)
+    p = viewable_post(db, pid, u); cfg = RK.get_config(db); ctx = RK.user_context(db, u); RK.attach_states(db, [p], ctx)
     f = RK.features(p, ctx, RK.engagement_counts(db, [p.id]), RK.completion_rates(db, [p.id]), M.now_ms(), cfg)
     w = dict(cfg["weights"]); w["relationship"] *= 2 * ctx["friendsDial"]; w["engagement"] *= 0.5 + ctx["hypeDial"]  # same as RK.score
     contrib = {k: w[k] * f[k] for k in w if k != "skip"}
@@ -171,8 +172,9 @@ def why(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
         "recency": "It was posted in the last hour" if age_h < 1 else (f"It's fresh — posted {int(age_h)}h ago" if age_h < 24 else "It's still getting attention"),
         "completion": "Most people watch it to the end",
         "search": "It matches something you searched for recently",
+        "location": "It's from your state (you turned on location discovery)",
     }
-    floor = {"relationship": 0.01, "interaction": 0.3, "category": 0.3, "engagement": 0.3, "recency": 0.25, "completion": 0.5, "search": 0.5}
+    floor = {"location": 0.1, "relationship": 0.01, "interaction": 0.3, "category": 0.3, "engagement": 0.3, "recency": 0.25, "completion": 0.5, "search": 0.5}
     shown = [k for k in sorted(contrib, key=lambda k: -contrib[k]) if f[k] >= floor[k] and contrib[k] > 0][:4]
     details = [{"code": k, "text": text[k]} for k in shown]
     fd, hd = ctx["friendsDial"], ctx["hypeDial"]
@@ -254,3 +256,33 @@ def reset_recommendations(u: M.User = Depends(current_user), db: Session = Depen
     p = RK.personalization(u); p["resetAt"] = M.now_ms()
     u.settings = {**(u.settings or {}), "personalization": p}
     audit(db, u.handle, "personalization.reset", ""); db.commit(); return {"ok": True, "resetAt": p["resetAt"]}
+
+
+
+# ---------------- R53: the person's own location-discovery choice ----------------
+class DiscoveryIn(BaseModel):
+    useLocation: bool
+    state: str | None = Field(default=None, max_length=4)     # a state chosen by hand (India); none = the profile's state
+
+
+@router.get("/me/discovery")
+def get_discovery(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
+    d = (u.settings or {}).get("discovery") or {}
+    return {"available": feature(db, u, "locationDiscovery"), "useLocation": d.get("useLocation") is True, "state": d.get("state"),
+            "note": "Only your state is used, never an exact place, and only while this is on. Nobody sees where you are."}
+
+
+@router.put("/me/discovery")
+def put_discovery(b: DiscoveryIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
+    if b.useLocation and not feature(db, u, "locationDiscovery"): raise HTTPException(403, "Location discovery isn't available right now")
+    st = None
+    if b.state:
+        from .india_types import _state
+        try: st = _state(b.state)
+        except ValueError: raise HTTPException(422, "Pick an Indian state or union territory")  # noqa: B904
+    from .private_account import fresh_settings; fresh_settings(db, u)
+    s = dict(u.settings or {}); s["discovery"] = {"useLocation": b.useLocation, **({"state": st} if st else {})}; u.settings = s
+    audit(db, u.handle, "discovery.location", "on" if b.useLocation else "off"); db.commit()
+    return get_discovery(u, db)
