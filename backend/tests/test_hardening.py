@@ -244,7 +244,8 @@ def test_pages_refuse_html(client, admin):
 
 def test_non_media_files_download_as_attachment(client, riya):
     mp3 = upload(client, riya, "song.mp3", b"ID3" + b"\x00" * 64)
-    g = client.get(mp3["url"]); assert g.status_code == 200 and g.headers["content-disposition"].startswith("attachment")
+    assert client.get(mp3["url"]).status_code == 404      # not published: nobody else's (media piece two)
+    g = client.get(mp3["url"], headers=riya); assert g.status_code == 200 and g.headers["content-disposition"].startswith("attachment")
     assert "sandbox" in g.headers["content-security-policy"]
     exe = client.post("/uploads", headers=riya, json={"filename": "x.exe", "size": 10}); assert exe.status_code == 415
     sid = client.post("/uploads", headers=riya, json={"filename": "fake.pdf", "size": 10}).json()["uploadId"]

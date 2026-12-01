@@ -10,7 +10,7 @@ def user(i, **k): return M.User(**{"id": i, "email": f"{i}@demo.vibeloop.app", "
 
 @pytest.fixture
 def db(monkeypatch):
-    e = create_engine("sqlite://"); M.User.__table__.create(e); M.KV.__table__.create(e); M.Audit.__table__.create(e)
+    e = create_engine("sqlite://"); M.User.__table__.create(e); M.KV.__table__.create(e); M.Audit.__table__.create(e); M.MediaUse.__table__.create(e)   # media_scope asks it when a person changes (piece two)
     monkeypatch.setenv("APP_STAGE", "staging"); monkeypatch.setenv("PUBLIC_API_URL", "https://api.test.example"); monkeypatch.setattr(G, "_machine", lambda: "this-one"); monkeypatch.setattr(G.perms, "user_perms", lambda d, u: {"privacy.write"} if u.role in ("owner", "super_admin") else set()); m = types.ModuleType("app.geo_india_ready"); m.ready = lambda db: True
     monkeypatch.setitem(sys.modules, "app.geo_india_ready", m); import app; monkeypatch.setattr(app, "geo_india_ready", m, raising=False)
     from app import realtime; monkeypatch.setattr(realtime, "feature", lambda d, u, k, side=None: k == "location" and d.info.get("on", True))

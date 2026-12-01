@@ -100,7 +100,7 @@ def test_the_apps_own_root_path_and_a_mount_in_fastapi(path, want):
 def test_the_switches_see_the_route_behind_a_root_path(monkeypatch):
     """The feature switch, asked through its real middleware: refused before the route runs."""
     from app import flags_enforce as F
-    asked = []; monkeypatch.setattr(F, "flag_for", lambda m, p: asked.append(p))
+    asked = []; monkeypatch.setattr(F, "flags_for", lambda m, p: asked.append(p) or [])      # c530c2aa: every matching switch is asked (flags_for)
     async def app(sc, receive, send): await send({"type": "http.response.start", "status": 204, "headers": []})
     assert call(F.FeatureGateMiddleware(app), scope("/api/search/v2", root_path="/api")) == 204 and asked == ["/search/v2"]
 def test_the_gates_see_it_too(monkeypatch):
