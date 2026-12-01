@@ -56,11 +56,13 @@ def test_row_15_the_check_can_fail(client, admin, riya, monkeypatch, dated):
     assert _money_showing(client, admin, riya) == 0                 # green again
 
 
-@pytest.mark.usefixtures("dated")   # before the sign-ins, as test_ad_creatives does (a business account is for adults)
+@pytest.mark.usefixtures("dated")   # a business account is for adults
 def test_row_ad6_advertiser_admin_list_verify_and_rbac(client, admin, riya, monkeypatch):
     """AD6: staff list advertisers, verify one (the owner gets a notice), suspend pauses its campaigns; a normal user gets 403."""
     from app.providers import razorpay
     monkeypatch.setattr(razorpay, "create_link", lambda cfg, **k: {"ref": "pl_" + k["order_id"], "url": "https://rzp.example/x"})
+    from app.config_resolver import BASE
+    monkeypatch.setitem(BASE["features"], "adsManager", True)   # conftest's _ads_manager_on only turns it on for files that name "/business/" (vibeloop9 found it)
     from tests.test_ad_creatives import setup
     a, cp = setup(client, admin, riya); aid = a["id"]
     rows = client.get("/admin/advertisers", headers=admin).json(); assert any(x["id"] == aid and x["status"] == "verified" for x in rows)
