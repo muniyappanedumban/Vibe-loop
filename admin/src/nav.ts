@@ -26,6 +26,7 @@ export type NavGroup = typeof NAV_GROUPS[number] | 'Other';
 
 export const NAV_GROUP: Record<string, NavGroup> = {  // one page per line
   dashboard: 'Overview',
+  moments: 'Glow',
   sections: 'Navigation & Screens',
   websites: 'Websites',
   badges: 'Glow',
@@ -162,6 +163,7 @@ export const HELP: Record<string, string> = {  // one page per line
   obart: 'Artwork on the onboarding screens.',
   emoji: 'VibeMoji sets.',
   stickers: 'Sticker reports and blocks.',
+  moments: 'Zaps and Sparks: viewer filters and moments shown on Glow, with their switches.',
   sections: 'Which sections each screen shows, per mode (Hush/Glow), with the server switch behind each.',
   websites: 'Public websites and their properties: pages, SEO and what each site shows.',
   badges: 'Creator and member badges: who has one, award or remove with a reason (audited).',
