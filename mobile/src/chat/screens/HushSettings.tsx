@@ -230,6 +230,9 @@ export function HushNotifications() {
 // ---------------- chats ----------------
 export function HushChats({ navigation }: any) {
   const { st, err, patch, toast, show, reload } = useHush(); const fFade = useFeature('fadeChat'); const fExport = useFeature('chatExport');
+  // CAT10K M046.A07 cache status: how much this phone keeps for offline reading, before you clear it.
+  const [cacheKB, setCacheKB] = useState<number | null>(null);
+  useEffect(() => { AsyncStorage.getItem(`vibeloop-chat-cache-${useSession.getState().activeId}`).then(v => setCacheKB(v ? Math.max(1, Math.round(v.length / 1024)) : 0)).catch(() => setCacheKB(null)); }, []);
   if (!st) return <Loading err={err} title="Chats" onRetry={reload} />;
   const s = st.settings;
   const exportAll = async () => {
@@ -240,9 +243,6 @@ export function HushChats({ navigation }: any) {
       show(`Exported ${data.conversations.length} chats`);
     } catch (e: any) { show(e.message, true); }
   };
-  // CAT10K M046.A07 cache status: how much this phone keeps for offline reading, before you clear it.
-  const [cacheKB, setCacheKB] = useState<number | null>(null);
-  useEffect(() => { AsyncStorage.getItem(`vibeloop-chat-cache-${useSession.getState().activeId}`).then(v => setCacheKB(v ? Math.max(1, Math.round(v.length / 1024)) : 0)).catch(() => setCacheKB(null)); }, []);
   const clearCache = async () => { setCacheKB(0); const id = useSession.getState().activeId; await AsyncStorage.removeItem(`vibeloop-chat-cache-${id}`).catch(() => {}); show('Offline cache cleared — chats reload from the server'); chat.loadAll().catch(() => {}); };
   return (
     <View style={{ flex: 1 }}><CScreen>

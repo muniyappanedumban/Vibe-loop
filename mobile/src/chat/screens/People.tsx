@@ -209,8 +209,9 @@ export function StatusView({ navigation, route }: any) {
 
 export function Towns({ navigation }: any) {
   const st = useChat(); const tr = useT(); const [code, setCode] = useState<Record<string, string>>({}); const { toast, show } = useCToast();
+  const hoodsNetOn = useOutbox(s => s.online); const [rulesFor, setRulesFor] = useState<string | null>(null);   // every hook before the early return
   if (!online()) return <SignInNeeded navigation={navigation} />;
-  const mine = st.towns.filter(t => t.role); const discover = st.towns.filter(t => !t.role); const hoodsNetOn = useOutbox(s => s.online); const [rulesFor, setRulesFor] = useState<string | null>(null);
+  const mine = st.towns.filter(t => t.role); const discover = st.towns.filter(t => !t.role);
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CTop title={tr('nav.Towns', 'Hoods')} right={<View style={{ flexDirection: 'row', gap: 6 }}><CIconBtn name="speaker" label="Channels" onPress={() => navigation.navigate('Channels')} /><CIconBtn name="plus" label="Start a Hood" onPress={() => navigation.navigate('CreateTown')} /></View>} />
