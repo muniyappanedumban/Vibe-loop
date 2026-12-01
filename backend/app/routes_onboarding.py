@@ -200,7 +200,7 @@ def suggestions(limit: int = Query(12, ge=1, le=30), u: M.User = Depends(current
         out.append({"user": user_json(x), "reason": why[i], "private": bool(prof(x)["social_private"])})
         if len(out) >= limit: break
     if smart and out:
-        AS.log(db, u, [(o["user"]["id"], fs[o["user"]["id"]]) for o in out if o["user"]["id"] in fs]); db.commit()
+        AS.log(db, u, [(o["user"]["id"], fs[o["user"]["id"]]) for o in out if o["user"]["id"] in fs])
     return out
 
 

@@ -21,12 +21,25 @@ RULE_W = {"mutual": 1.0, "interest": 0.6, "popular": 0.3}
 def rule(x: dict) -> dict: return dict(RULE_W)
 
 
+MIN_FOLLOWING, MIN_MUTUALS = 3, 2
+
+
 def fof(db: Session, u: M.User, following: set[str], limit: int = 200) -> dict[str, int]:
-    """People followed by people you follow, with how many of them follow each (bounded query)."""
-    if not following: return {}
-    rows = db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.user_id.in_(list(following)[:500]))
-                      .group_by(M.Edge.target).order_by(func.count().desc()).limit(limit)).all()
-    return {t: int(n) for t, n in rows if t != u.id and t not in following}
+    """People followed by people you follow — only through accounts whose follows are public (not private, not hidden), only with
+    2+ such mutuals, and only once you follow 3+ accounts: following one account (or a burner) can't read out its follow list
+    (vibeloop5)."""
+    from .v2common import prof
+    if len(following) < MIN_FOLLOWING: return {}
+    via = [x.id for x in db.scalars(select(M.User).where(M.User.id.in_(list(following)[:500])))
+           if not x.suspended and not prof(x)["social_private"] and not prof(x).get("hidden")]
+    if len(via) < MIN_MUTUALS: return {}
+    rows = db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.user_id.in_(via))
+                      .group_by(M.Edge.target).having(func.count() >= MIN_MUTUALS).order_by(func.count().desc()).limit(limit)).all()
+    out = {t: int(n) for t, n in rows if t != u.id and t not in following}
+    if out:                                                       # private accounts aren't surfaced through the graph
+        priv = {x.id for x in db.scalars(select(M.User).where(M.User.id.in_(list(out)))) if prof(x)["social_private"]}
+        out = {t: n for t, n in out.items() if t not in priv}
+    return out
 
 
 def feats(mut: int, interest: bool, popular: float) -> dict:
@@ -39,8 +52,14 @@ def weights(db: Session, u: M.User) -> dict:
 
 
 def log(db: Session, u: M.User, shown: list[tuple[str, dict]]):
+    """In a savepoint, then committed alone (the suggestions GET has nothing else pending); a failure only loses the log."""
     now = M.now_ms()
-    for t, f in shown: db.merge(M.KV(ns=NS, key=f"{u.id}:{t}"[:120], value={"f": f, "at": now}))
+    try:
+        with db.begin_nested():
+            for t, f in shown: db.merge(M.KV(ns=NS, key=f"{u.id}:{t}"[:80], value={"f": f, "at": now}))
+        db.commit()
+    except Exception as e:
+        db.rollback(); ai.log.warning("suggest log skipped: %s", type(e).__name__)
 
 
 def sweep(db: Session) -> int:
@@ -52,8 +71,8 @@ def build(db: Session) -> tuple[list, list]:
     rows = db.scalars(select(M.KV).where(M.KV.ns == NS, cast(M.KV.value["at"].as_string(), BigInteger) < M.now_ms() - 2 * DAY).limit(50000)).all()
     pairs = [(r.key.split(":", 1), r.value) for r in rows if ":" in r.key]
     us = list({a for (a, _), _ in pairs}) or [""]
-    fol = set(db.execute(select(M.Edge.user_id, M.Edge.target).where(M.Edge.kind == "follow", M.Edge.user_id.in_(us))).all())
-    out = [{"source": "glow_follow_graph", "module": "glow", "f": v["f"], "y": int((a, t) in fol), "h": int(__import__("hashlib").sha256(t.encode()).hexdigest(), 16) % 5} for (a, t), v in pairs]
+    fol = {(a, t): int(at or 0) for a, t, at in db.execute(select(M.Edge.user_id, M.Edge.target, M.Edge.at).where(M.Edge.kind == "follow", M.Edge.user_id.in_(us))).all()}
+    out = [{"source": "glow_follow_graph", "module": "glow", "f": v["f"], "y": int(fol.get((a, t), -1) >= int(v.get("at", 0))), "h": int(__import__("hashlib").sha256(t.encode()).hexdigest(), 16) % 5} for (a, t), v in pairs]   # y: followed AFTER the suggestion
     ai.no_hush(out)
     return [r for r in out if r["h"]], [r for r in out if not r["h"]]
 
@@ -76,10 +95,13 @@ def predict(blob: bytes, x: dict) -> dict: return json.loads(blob)["w"]
 
 def score(blob: bytes, held: list) -> float:
     import bisect
-    w = predict(blob, {}); s = lambda r: sum(w[k] * r["f"][k] for k in w)   # noqa: E731
-    pos = [s(r) for r in held if r["y"]]; neg = sorted(s(r) for r in held if not r["y"])
-    if not pos or not neg: return 0.0
-    return round(sum(bisect.bisect_left(neg, p) + 0.5 * (bisect.bisect_right(neg, p) - bisect.bisect_left(neg, p)) for p in pos) / (len(pos) * len(neg)), 3)
+    def auc(w):
+        s = lambda r: sum(w[k] * r["f"][k] for k in w)   # noqa: E731
+        pos = [s(r) for r in held if r["y"]]; neg = sorted(s(r) for r in held if not r["y"])
+        if not pos or not neg: return 0.0
+        return round(sum(bisect.bisect_left(neg, p) + 0.5 * (bisect.bisect_right(neg, p) - bisect.bisect_left(neg, p)) for p in pos) / (len(pos) * len(neg)), 3)
+    a = auc(predict(blob, {}))
+    return a if a > auc(RULE_W) else 0.0                         # must beat the fixed rule weights on the same rows
 
 
 ai.register(ai.Spec(NAME, ("glow",), 0.55, rule, build, train, predict, score))

@@ -52,6 +52,14 @@ def words_of(db: Session, text: str) -> list[str]:
 def rule(x: dict) -> dict: return {}            # no learned weights: the help search's own order stands
 
 
+def _who(uid: str) -> str:
+    """A keyed person hash. Key: AI_HASH_KEY (env, set once and never rotated); falls back to JWT_SECRET. If that key is ever rotated,
+    clear KV saathiLearn first (the old rows could no longer be erased per person)."""
+    import hmac, os
+    from .config import JWT_SECRET
+    return hmac.new(f"vl-saathi:{os.environ.get('AI_HASH_KEY') or JWT_SECRET}".encode(), uid.encode(), hashlib.sha256).hexdigest()[:16]
+
+
 PER_DAY, PER_PERSON_KEEP = 5, 3   # a person teaches at most 5 times a day, and at most 3 rows of theirs stay in each side
 
 
@@ -62,7 +70,7 @@ def record(db: Session, u: M.User, cid: str, words: list[str], slugs: list[str],
     import hmac
     from .config import JWT_SECRET
     if not (words and slugs and helpful) or not ai.on(db, u, NAME, "glow"): return
-    who = hmac.new(f"vl-saathi:{JWT_SECRET}".encode(), u.id.encode(), hashlib.sha256).hexdigest()[:16]
+    who = _who(u.id)
     day = M.now_ms() // 86_400_000; sig = hashlib.sha256(f"{who}|{','.join(words)}|{slugs[0]}".encode()).hexdigest()[:16]
     side = "test" if int(sig, 16) % 5 == 0 else "learn"                                         # by the row itself: never on both sides
     from .search_v3 import _insert_ignore
@@ -81,7 +89,7 @@ def erase(db: Session, uid: str) -> None:
     """Account erasure: the person's rows (by their keyed hash) leave both sides."""
     import hmac
     from .config import JWT_SECRET
-    who = hmac.new(f"vl-saathi:{JWT_SECRET}".encode(), uid.encode(), hashlib.sha256).hexdigest()[:16]
+    who = _who(uid)
     for side in ("learn", "test"):
         r = db.get(M.KV, (NS, side), with_for_update=True)
         if r and r.value: r.value = {**r.value, "rows": [x for x in r.value.get("rows", []) if x.get("who") != who]}

@@ -83,13 +83,13 @@ def _blob(db: Session, name: str, mode: str) -> bytes | None:
     if d and os.path.exists(p := os.path.join(d, f"{name}.{mode}.bin")):
         with open(p, "rb") as f: return f.read()
     rk = ("ai_blob", name, mode)                          # one lookup per request (a comment list asks once, not per comment)
-    if rk in db.info: return db.info[rk]
+    if rk in db.info and time.monotonic() - db.info[rk][0] < 60: return db.info[rk][1]   # long-lived sessions re-check each minute
     m = active(db, name, mode)
-    if not m: db.info[rk] = None; return None
+    if not m: db.info[rk] = (time.monotonic(), None); return None
     hit = _cache.get((name, mode))
-    if hit and hit[0] == m.version: db.info[rk] = hit[1]; return hit[1]
+    if hit and hit[0] == m.version: db.info[rk] = (time.monotonic(), hit[1]); return hit[1]
     if hashlib.sha256(m.blob).hexdigest() != m.sha256: raise ValueError("model blob doesn't match its checksum")
-    _cache[(name, mode)] = (m.version, m.blob); db.info[rk] = m.blob; return m.blob
+    _cache[(name, mode)] = (m.version, m.blob); db.info[rk] = (time.monotonic(), m.blob); return m.blob
 
 
 def on(db: Session, u, name: str, mode: str) -> bool:
@@ -170,7 +170,7 @@ def activate(db: Session, m: M.AiModel, by: str, reason: str, force_previous: bo
     for o in db.scalars(select(M.AiModel).where(M.AiModel.name == m.name, M.AiModel.mode.in_(clash), M.AiModel.status == "active").with_for_update()):
         o.status = "retired"
     db.flush(); m.status = "active"
-    for md in ("hush", "glow", "both"): _cache.pop((m.name, md), None)
+    for md in ("hush", "glow", "both"): _cache.pop((m.name, md), None); db.info.pop(("ai_blob", m.name, md), None)
     audit(db, by, "ai.activate", f"{m.name}/{m.mode} v{m.version}: {reason}"[:300]); db.commit()
 
 

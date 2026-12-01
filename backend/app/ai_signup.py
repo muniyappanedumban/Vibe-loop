@@ -72,10 +72,11 @@ _PARSED: dict = {}
 def _model(blob: bytes) -> dict:
     """Parsed once per blob (a blob is immutable; keyed by its hash), not on every answer."""
     k = (id(blob), len(blob))                              # the same bytes object comes back from ai._cache: no hashing per answer
-    if k not in _PARSED:
+    hit = _PARSED.get(k)
+    if hit is None or hit[0] is not blob:                  # the blob itself is kept, so a reused id can't serve a stale model
         if len(_PARSED) > 16: _PARSED.clear()
-        _PARSED[k] = json.loads(blob)
-    return _PARSED[k]
+        hit = _PARSED[k] = (blob, json.loads(blob))
+    return hit[1]
 
 
 def prob(blob: bytes, s: str) -> float:
