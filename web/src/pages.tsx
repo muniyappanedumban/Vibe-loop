@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { addressProblem, countriesLabel, INDIA_ONLY, notOnlyIndia, indianMobile, isPin, joinAddress, taxIdProblem, type IndianAddress } from './india';
 import {
-  api, ApiError, download, CATEGORIES, CTAS, FORMATS, OBJECTIVES, PLACEMENTS, HUSH_PLACEMENTS, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
+  api, ApiError, download, CATEGORIES, CTAS, FORMATS, TEXT_STYLES, OBJECTIVES, PLACEMENTS, HUSH_PLACEMENTS, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
   type Advertiser, type Billing, type Campaign, type Creative, type Invoice, type Lead, type Report,
 } from './api';
 import { Empty, Field, FormError, Gate, Stat, Status, useAction, useLoad } from './ui';
@@ -259,12 +259,13 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           {notOnlyIndia(d.countries) ? <p className="notice" role="status">This campaign targeted {d.countries}. Saving it changes the audience to India only.</p> : null}
           <Field label="Interests (max 10)" hint="Matches interests people chose themselves. Messages, moods, health and other sensitive data are never used."><input value={d.interests} onChange={e => set('interests', e.target.value)} /></Field>
           <label className="check"><input type="checkbox" checked={d.adultsOnly} onChange={e => set('adultsOnly', e.target.checked)} /> Adults (18+) only</label>
-          {([['Glow', PLACEMENTS.map(p => [p, p] as const)], ['Hush', HUSH_PLACEMENTS]] as const).map(([app, opts]) => (
+          {/* Hush placements are listed only when VibeLoop has switched at least one on (approved Hush ad-free policy otherwise) */}
+          {(([['Glow', PLACEMENTS.map(p => [p, p])]] as [string, (readonly [string, string])[]][]).concat(HUSH_PLACEMENTS.some(([p]) => (adv.policy?.placements ?? []).includes(p)) ? [['Hush', HUSH_PLACEMENTS.map(x => [x[0], x[1]] as const)]] : [])).map(([app, opts]) => (
             <fieldset key={app} className="field"><legend className="field__label">{app} placements</legend>
               {opts.map(([p, label]) => { const on = (adv.policy?.placements ?? ['feed', 'explore']).includes(p);  // admin policy decides what's offered
                 return <label key={p} className="check" style={on ? undefined : { opacity: 0.6 }}><input type="checkbox" disabled={!on} checked={on && d.placements.includes(p)} onChange={e => set('placements', e.target.checked ? [...d.placements, p] : d.placements.filter(x => x !== p))} /> {label}{on ? '' : ' — Turned off by VibeLoop'}</label>; })}
             </fieldset>))}
-          <TargetingExtra x={d.extra} set={x => set('extra', x)} />
+          <TargetingExtra x={d.extra} set={x => set('extra', x)} radius={adv.policy?.radius} />
           <p className="muted small">Ads never appear inside conversations, calls or locked chats, and never use messages, contacts or other private data. Hush placements are billed and reported separately. Under-18s never see ads targeted to them.</p>
           <div className="row">
             <button type="button" className="btn" onClick={() => api<typeof est>('/business/campaigns/estimate', { method: 'POST', body: { targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(setEst).catch(() => setEst({ estimate: null, atLeast: null, note: 'Estimates are not available on this server yet.' }))}>Estimate audience</button>
@@ -425,14 +426,14 @@ function Creatives({ campaign }: { campaign: Campaign }) {
 }
 
 function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
-  const [f, setF] = useState<{ format: string; title: string; body: string; cta: string; url: string; media: { id: string; url: string; name: string }[]; fields: string[]; privacyUrl: string }>({ format: 'click_to_chat', title: '', body: '', cta: 'Message us', url: '', media: [], fields: ['name', 'phone'], privacyUrl: '' });
+  const [f, setF] = useState<{ format: string; title: string; body: string; cta: string; url: string; media: { id: string; url: string; name: string }[]; fields: string[]; privacyUrl: string; style: string }>({ format: 'click_to_chat', title: '', body: '', cta: 'Message us', url: '', media: [], fields: ['name', 'phone'], privacyUrl: '', style: 'classic' });
   const a = useAction();
-  const up = useAction(); const many = f.format === 'carousel';
+  const up = useAction(); const many = f.format === 'carousel' || f.format === 'audio'; const isText = f.format === 'text'; const isAudio = f.format === 'audio';
   const needsUrl = ['image', 'video', 'carousel'].includes(f.format);
   return (
     <form className="card" onSubmit={e => { e.preventDefault(); a.run(async () => {
       await api(`/business/campaigns/${cid}/creatives`, { method: 'POST', body: { format: f.format, title: f.title, body: f.body, cta: f.cta, url: f.url,
-        media: f.media.map(m => ({ mediaId: m.id })), leadForm: f.format === 'lead_form' ? { fields: f.fields, privacyUrl: f.privacyUrl } : null } });
+        media: f.media.map(m => ({ mediaId: m.id })), leadForm: f.format === 'lead_form' ? { fields: f.fields, privacyUrl: f.privacyUrl } : null, style: isText ? f.style : null } });
       done();
     }); }}>
       <div className="grid2">
@@ -442,13 +443,15 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
         <Field label={needsUrl ? 'Landing page *' : 'Landing page'} hint="https:// only"><input type="url" required={needsUrl} value={f.url} onChange={e => setF({ ...f, url: e.target.value })} pattern="https://.*" /></Field>
       </div>
       <Field label="Text"><textarea value={f.body} onChange={e => setF({ ...f, body: e.target.value })} maxLength={500} rows={3} /></Field>
-      <Field label={many ? 'Images (2–10) *' : f.format === 'video' || f.format === 'flick' ? 'Video *' : 'Image or video *'} hint="JPEG, PNG, WebP, GIF up to 5 MB, or MP4/MOV/WebM up to 50 MB. Files are safety-scanned and location data is removed.">
-        <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm" multiple={many} disabled={up.busy}
+      {isText && <Field label="Text style" hint="A professional layout for a text-only ad"><div className="row">{TEXT_STYLES.map(x => <label key={x} className="check"><input type="radio" name="style" checked={f.style === x} onChange={() => setF({ ...f, style: x })} /> {x}</label>)}</div></Field>}
+      {isText && (f.title || f.body) && <div className={`textad textad--${f.style}`} aria-label="Preview"><b>{f.title}</b><p>{f.body}</p>{f.url && <span className="btn btn--primary">{f.cta}</span>}</div>}
+      {!isText && <Field label={isAudio ? 'Sound (MP3/M4A/WAV, up to 60 s) * + optional cover photo' : many ? 'Images (2–10) *' : f.format === 'video' || f.format === 'flick' ? 'Video *' : 'Image or video *'} hint="JPEG, PNG, WebP, GIF up to 5 MB, or MP4/MOV/WebM up to 50 MB. Files are safety-scanned and location data is removed.">
+        <input type="file" accept={isAudio ? 'audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/ogg,image/jpeg,image/png,image/webp' : 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm'} multiple={many} disabled={up.busy}
           onChange={e => { const files = [...(e.target.files ?? [])]; e.target.value = ''; up.run(async () => {
             const done: typeof f.media = []; for (const fl of files) { const r = await uploadMedia(fl); done.push({ id: r.id, url: r.url, name: fl.name }); }
-            setF(cur => ({ ...cur, media: many ? [...cur.media, ...done].slice(0, 10) : done.slice(0, 1) }));
+            setF(cur => ({ ...cur, media: many ? [...cur.media, ...done].slice(0, isAudio ? 2 : 10) : done.slice(0, 1) }));
           }); }} />
-      </Field>
+      </Field>}
       {up.busy && <p className="muted small" role="status">Uploading…</p>}<FormError err={up.err} />
       {f.media.length > 0 && <ul className="thumbs">{f.media.map(m => <li key={m.id}><span>{m.name}</span><button type="button" className="btn btn--link" onClick={() => setF(cur => ({ ...cur, media: cur.media.filter(x => x.id !== m.id) }))}>Remove<span className="sr"> {m.name}</span></button></li>)}</ul>}
       {f.format === 'lead_form' && <fieldset className="field"><legend className="field__label">Fields people are asked for (each person reviews and consents before sending)</legend>

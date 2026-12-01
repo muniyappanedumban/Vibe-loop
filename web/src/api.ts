@@ -109,7 +109,7 @@ export function saveBlob(b: Blob, filename: string) {
 export interface Advertiser { id: string; advertiserType?: 'normal' | 'professional'; businessName: string; legalName: string; email: string; phone: string; category: string; website: string; address: string;
   taxId: string; representative: string; status: string; reviewNote: string | null; wallet: number; at: number;
   walletHistory?: { kind: string; amount: number; campaignId: string | null; orderId: string | null; note: string; at: number }[];
-  policy?: { minBudget: number; minTopup: number; cpmRate: number; placements: string[] } }
+  policy?: { minBudget: number; minTopup: number; cpmRate: number; placements: string[]; radius?: { enabled?: boolean; minKm?: number; maxKm?: number } } }
 export interface Campaign { id: string; name: string; type: string; objective: string; postId: string | null; creative: Record<string, unknown>; pricing: string;
   budget: number; dailyCap: number | null; startAt: number; endAt: number; targeting: Record<string, unknown>; placements: string[]; status: string;
   reviewNote: string | null; spent: number; remaining: number; impressions: number; clicks: number; ctr: number | null; cpmRate: number | null; at: number }
@@ -123,7 +123,9 @@ export interface Billing { gstin?: string; stateCode?: string; spendLimitMonth?:
 export interface Lead { id: string; campaignId: string; creativeId: string; fields: Record<string, string>; at: number }
 
 export const CATEGORIES = ['retail', 'food', 'education', 'entertainment', 'tech', 'services', 'travel', 'beauty', 'fitness', 'local', 'other'] as const;
-export const FORMATS = ['image', 'video', 'carousel', 'blink', 'flick', 'click_to_chat', 'lead_form'] as const;
+export const FORMATS = ['image', 'video', 'carousel', 'blink', 'flick', 'click_to_chat', 'lead_form', 'audio', 'text'] as const;
+/** Text-ad templates (server TEXT_STYLES). */
+export const TEXT_STYLES = ['classic', 'bold', 'spotlight', 'minimal', 'announcement', 'offer', 'hiring', 'event'] as const;
 export const CTAS = ['Learn more', 'Shop now', 'Sign up', 'Book now', 'Contact us', 'Message us', 'Download', 'Get offer', 'Apply now', 'Watch more'] as const;
 export const OBJECTIVES = ['reach', 'engagement', 'profile_visits', 'clicks', 'app_installs'] as const;  // app_installs needs #311 on the server
 export const PLACEMENTS = ['feed', 'explore', 'flicks', 'blinks'] as const;  // Glow

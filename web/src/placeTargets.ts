@@ -9,3 +9,6 @@ export function placeTargets(address: string, states: StateRef[]): { pin: string
   const state = [...states].sort((x, y) => y.name.length - x.name.length).find(s => new RegExp(`[^a-z]${s.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[^a-z]`).test(low)) ?? null;
   return { pin, state };
 }
+
+/** Radius and map-area targeting appear only while VibeLoop has switched them on (owner yes 1 Dec, R46; OFF by default; the server refuses too). */
+export const radiusOn = (r?: { enabled?: unknown } | null) => r?.enabled === true;
