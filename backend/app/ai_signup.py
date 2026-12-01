@@ -66,9 +66,22 @@ def train(rows: list) -> bytes:
     return json.dumps({"v": 1, "prior": round(math.log(n[1] / n[0]), 4), "w": w}, separators=(",", ":")).encode()
 
 
+_PARSED: dict = {}
+
+
+def _model(blob: bytes) -> dict:
+    """Parsed once per blob (a blob is immutable; keyed by its hash), not on every answer."""
+    import hashlib
+    k = hashlib.sha256(blob).digest()
+    if k not in _PARSED:
+        if len(_PARSED) > 16: _PARSED.clear()
+        _PARSED[k] = json.loads(blob)
+    return _PARSED[k]
+
+
 def prob(blob: bytes, s: str) -> float:
-    """The shared tiny classifier: probability of the positive class for a piece of text (also used by ai_spam)."""
-    m = json.loads(blob); z = m["prior"] + sum(m["w"][g] for g in grams(s))
+    """The shared tiny classifier: probability of the positive class for a piece of text (also used by ai_spam, ai_abuse)."""
+    m = _model(blob); z = m["prior"] + sum(m["w"][g] for g in grams(s))
     return 1 / (1 + math.exp(-max(-30, min(30, z))))
 
 

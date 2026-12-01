@@ -1,0 +1,33 @@
+"""R71 abuse fold: whole-word lists in 3 languages, OFF = nothing, ON = folded for others (text kept), never for the writer."""
+from app import config, ai_abuse as A
+from app.config_resolver import BASE
+from app.db import SessionLocal
+from app import models as M
+
+
+def test_rules():
+    for ok in ("Class video!", "Scunthorpe united", "Kill the lights and dance", "bcom student here", "mental health matters to me"):
+        assert A.rule({"text": ok})["score"] < A.BAR, ok
+    for bad in ("you idiot", "chutiya hai tu", "loosu payale", "kys"):
+        assert A.rule({"text": bad})["score"] >= A.BAR, bad
+
+
+def test_fold_for_others_not_the_writer(client, riya, monkeypatch):
+    from tests.conftest import login
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
+    two = login(client, "u2@demo.vibeloop.app")
+    with SessionLocal() as db: db.merge(M.Post(id="p-ab1", author_id="usr_riya", kind="text", text="hi", audience="public")); db.commit()
+    assert client.post("/posts/p-ab1/comments", headers=two, json={"text": "you idiot"}).status_code == 200
+    c = client.get("/posts/p-ab1/comments", headers=riya).json(); items = c["items"] if isinstance(c, dict) else c
+    assert items[0]["folded"] is None                                                         # OFF
+    monkeypatch.setitem(BASE["features"], "ai_abuse", True)
+    c = client.get("/posts/p-ab1/comments", headers=riya).json(); items = c["items"] if isinstance(c, dict) else c
+    assert items[0]["folded"] == {"reason": "May be hurtful"} and items[0]["text"] == "you idiot"   # kept for tap-to-see
+    c = client.get("/posts/p-ab1/comments", headers=two).json(); items = c["items"] if isinstance(c, dict) else c
+    assert items[0]["folded"] is None                                                         # the writer sees their own
+    with SessionLocal() as db:
+        db.query(M.Comment).filter(M.Comment.post_id == "p-ab1").delete(); db.query(M.Post).filter(M.Post.id == "p-ab1").delete(); db.commit()
+
+
+def test_builder_runs(client, riya):
+    with SessionLocal() as db: a, b = A.build(db); assert isinstance(a, list) and isinstance(b, list)
