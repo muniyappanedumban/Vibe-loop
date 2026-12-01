@@ -8,6 +8,7 @@ import { Approvals } from './pages/Approvals';
 import { TxMonitor } from './pages/TxMonitor';
 import { Retention } from './pages/Retention';
 import { WorkPricing } from './pages/WorkPricing';
+import { AdsPricing } from './pages/AdsPricing';
 import { StepUpSheet } from './StepUp';
 import { PromotionCentre } from './pages/PromotionCentre';
 import { HelpCentre } from './pages/HelpCentre';
@@ -121,6 +122,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['e2ee', 'E2EE & Keys'],
   ['finance', 'Finance Centre'],
   ['workpricing', 'Work Pricing'],
+  ['adspricing', 'Ads Pricing'],
   ['sparkboost', 'Spark Boost'],
   ['adsdesk', 'Ads Desk'],
   ['reach', 'Vibe Reach'],
@@ -175,6 +177,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   payouts: 'finance.read',
   kyc: 'finance.read',
   workpricing: 'finance.read',
+  adspricing: 'finance.read',
   approvals: 'finance.read',
   txmon: 'finance.read',
   adsdesk: 'finance.read',
@@ -2844,6 +2847,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   render: RenderPage,
   retention: Retention,
   workpricing: WorkPricing,
+  adspricing: AdsPricing,
   revenue: Revenue,
   reviews: ReviewsPage,
   rights: RightsRegistry,

@@ -40,12 +40,40 @@ DAY = 86_400_000
 HOUR = 3_600_000
 CATEGORIES = ("retail", "food", "education", "entertainment", "tech", "services", "travel", "beauty", "fitness", "local", "other")
 RESTRICTED = ("alcohol", "gambling", "dating", "finance_risky")  # always adults-only; staff decide case by case
-POLICY_DEFAULTS = {"maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000,
+POLICY_DEFAULTS = {"usePriceBook": False, "maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000,
                    "placements": ["feed", "explore"], "requireVerified": True, "personalization": False}   # R32: admin-only, OFF
 
 
-def policy(db: Session) -> dict:
+def _stored_policy(db: Session) -> dict:
     r = db.get(M.KV, ("ads", "policy")); return {**POLICY_DEFAULTS, **((r.value if r else None) or {})}
+
+# R26 Ads Manager pricing: with the admin switch usePriceBook ON (default OFF) and a published price book line live (active), it is the one source for that amount; the
+# ads policy value is then only a fallback. Lines are seeded OFF, so nothing changes until finance publishes them with a
+# second person (price_book publish). Placeholders stay admin-editable in the price book; the owner sets the real figures.
+PRICE_BOOK_KEYS = {"cpmRate": "ads.cpm_per_1000_valid_impressions", "minBudget": "ads.minimum_campaign_budget"}
+BID_MIN_CODES = {"cpc": "ads.cpc_per_valid_click", "cpv": "ads.cpv_per_qualified_view"}
+
+def _live_price(db: Session, code: str) -> int | None:
+    from . import price_book as PB
+    i = db.get(PB.PriceItem, code)
+    return int(i.price) if i is not None and i.active and i.price > 0 else None
+
+def bid_minimums(db: Session, pol: dict | None = None) -> dict:
+    """{bid type: paise} from live price book lines, only with usePriceBook ON."""
+    if not (pol or _stored_policy(db)).get("usePriceBook"): return {}
+    return {t: v for t, code in BID_MIN_CODES.items() if (v := _live_price(db, code)) is not None}
+
+def auction_cfg(db: Session, pol: dict | None = None) -> dict:
+    from . import ads_auction as AU
+    pol = pol or policy(db); return {**AU.settings(pol), "bidMin": bid_minimums(db, pol)}
+
+def policy(db: Session) -> dict:
+    p = _stored_policy(db); src = {}
+    for k, code in (PRICE_BOOK_KEYS.items() if p.get("usePriceBook") else ()):
+        v = _live_price(db, code)
+        if v is not None: p[k] = v; src[k] = code
+    p["fromPriceBook"] = src
+    return p
 
 def month_range(month: str | None) -> tuple[int, int, str]:
     if month:
@@ -307,7 +335,7 @@ def campaign_for_slot(db: Session, u: M.User, place: str) -> dict | None:
     """Runs the ADS-1 auction among eligible campaigns and returns the winner with a sealed price token."""
     from . import ads_auction as AU
     if place not in AU.PLACEMENTS: return None  # never Hush, calls, Vault
-    now = M.now_ms(); pol = policy(db); cfg = AU.settings(pol)
+    now = M.now_ms(); pol = policy(db); cfg = auction_cfg(db, pol)
     seen_today = db.scalar(select(func.count()).select_from(A.AdEvent).where(A.AdEvent.user_id == u.id, A.AdEvent.day == day(now), A.AdEvent.kind == "impression")) or 0
     if seen_today >= pol["maxPerUserDay"]: return None
     cands = []
@@ -341,7 +369,7 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
     """Report a sponsored item shown (impression), tapped (click) or watched ≥2 s (view). The server dedupes and charges
     the auction's cleared price for the campaign's billing unit; client counts and prices are never trusted."""
     from . import ads_auction as AU
-    now = M.now_ms(); pol = policy(db); cfg = AU.settings(pol)
+    now = M.now_ms(); pol = policy(db); cfg = auction_cfg(db, pol)
     # Security (audit #112-1/3): only an event backed by a sealed delivery token from /ads/slot for this campaign + this user
     # (issued after eligible(): teens, adults-only, country, placement) is counted or charged. No token → nothing.
     tok = AU.unseal(b.token, cid, u.id, cfg["tokenTtlSec"], now) if b.token else None
@@ -405,6 +433,8 @@ def set_bid(cid: str, b: BidIn, u: M.User = Depends(current_user), db: Session =
     if c.pricing != "cpm": raise HTTPException(409, "Fixed-price campaigns don't bid")
     floor = AU.settings(policy(db))["floorCpm"]
     if b.bidType == "cpm" and b.maxBid < floor: raise HTTPException(400, f"CPM bid must be at least the floor ₹{floor / 100:g} per 1,000")
+    m = bid_minimums(db).get(b.bidType)
+    if m is not None and b.maxBid < m: raise HTTPException(400, f"{b.bidType.upper()} bid must be at least ₹{m / 100:g} (price book)")
     db.merge(AU.AdBid(campaign_id=c.id, bid_type=b.bidType, max_bid=b.maxBid, freq_cap_per_day=b.freqCapPerDay, pacing=b.pacing))
     audit(db, u.handle, "campaign.bid", f"{c.id} {b.bidType} {b.maxBid}"); db.commit()
     return {"campaignId": c.id, **b.model_dump()}
@@ -424,7 +454,12 @@ def get_policy(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return 
 
 @router.put("/admin/ads/policy")
 def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
-    p = policy(db)
+    p = _stored_policy(db); live = policy(db)["fromPriceBook"]
+    if b.get("usePriceBook") is True and not p.get("usePriceBook"):   # it changes what advertisers pay: a second person; switching OFF never waits
+        from . import makerchecker as MC
+        if (g := MC.gate(db, a, "policy", "ads.policy", b, 0, "Ads Manager starts using price book rates", always=True)): return g
+    for k in b:
+        if k in live: raise HTTPException(409, f"{k} comes from the price book ({live[k]}) while that line is live; change it there")
     ranges = {"maxPerUserDay": (0, 50), "maxPerSession": (0, 20), "minSpacing": (3, 50), "cpmRate": (100, 10_000_000), "minBudget": (100, 100_000_000), "minTopup": (100, 100_000_000),
               "floorCpm": (100, 10_000_000), "priorWeight": (1, 100_000), "defaultFreqCapPerDay": (1, 50), "tokenTtlSec": (60, 86_400), "reportMinPeople": (2, 100_000)}
     for k in ("ctrPrior", "viewPrior"):
@@ -437,7 +472,7 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
             if not isinstance(v, list) or not v or any(x not in _AU.PLACEMENTS for x in v): raise HTTPException(400, "placements: feed, explore, flicks, blinks, hush_inbox, hush_moods, hush_channels, hush_directory only (never chats, calls or Vault)")
         elif k in ("ctrPrior", "viewPrior"):
             pass
-        elif k in ("requireVerified", "personalization"):
+        elif k in ("requireVerified", "personalization", "usePriceBook"):
             if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
         else: raise HTTPException(400, f"Unknown setting: {k}")
         p[k] = v
@@ -547,7 +582,7 @@ def auction_preview(userId: str, place: str = "feed", a: M.User = Depends(MOD), 
     from . import ads_auction as AU
     u = db.get(M.User, userId)
     if not u: raise HTTPException(404, "User not found")
-    now = M.now_ms(); cfg = AU.settings(policy(db))
+    now = M.now_ms(); cfg = auction_cfg(db)
     cands = []
     for c in db.scalars(select(A.Campaign).where(A.Campaign.status.in_(("approved", "active")))).all():
         start_if_due(db, c, now)
@@ -558,7 +593,7 @@ def auction_preview(userId: str, place: str = "feed", a: M.User = Depends(MOD), 
     for c in cands:
         bd = AU.bid_of(db, c); p_ctr, p_view = AU.rates(db, c.id, cfg); e = AU.ecpm(bd, p_ctr, p_view); q = AU.quality(db, c, u, p_ctr, cfg)
         rows.append({"campaignId": c.id, "name": c.name, "bidType": bd.bid_type, "maxBid": bd.max_bid, "ecpm": round(e), "quality": round(q, 2), "rank": round(e * q),
-                     "freqCapped": AU.freq_capped(db, c, bd, u, cfg, now), "pacedOut": AU.paced_out(db, c, bd, now), "belowFloor": e < cfg["floorCpm"]})
+                     "freqCapped": AU.freq_capped(db, c, bd, u, cfg, now), "pacedOut": AU.paced_out(db, c, bd, now), "belowFloor": e < cfg["floorCpm"], "belowMinimum": bd.max_bid < cfg["bidMin"].get(bd.bid_type, 0)})
     rows.sort(key=lambda r: -r["rank"])
     return {"placement": place, "floorCpm": cfg["floorCpm"], "candidates": rows,
             "winner": {"campaignId": w["campaign"].id, "price": w["price"], "billing": w["bid"].bid_type, "clearEcpm": w["clearEcpm"], "runnerUpRank": w["runnerUp"]} if w else None}
@@ -602,3 +637,7 @@ def put_ad_prefs(b: AdPrefsIn, u: M.User = Depends(current_user), db: Session = 
     soc = dict(u.social or {}); soc["adPrefs"] = {**(soc.get("adPrefs") or {}), "personalized": b.personalized}; u.social = soc
     audit(db, u.handle, "ads.prefs", f"personalized={b.personalized}"); db.commit()
     return get_ad_prefs(u, db)
+
+def _exec_policy(db, payload, approver): return put_policy(payload, approver, db)
+from . import makerchecker as _MC  # noqa: E402
+_MC.register("ads.policy")(_exec_policy)
