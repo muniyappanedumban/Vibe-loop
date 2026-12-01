@@ -67,6 +67,20 @@ def score(blob: bytes, held: list) -> float:
 ai.register(ai.Spec(NAME, ("glow",), 0.7, rule, build, NB.train, predict, score))
 
 
+from .config_resolver import BASE as _BASE
+_BASE["features"].setdefault("kindNudge", False)
+
+
+def kind_nudge(db: Session, u: M.User, text: str) -> str | None:
+    """Before a comment is posted: a gentle question when the words look hurtful (one strong word or two everyday rude ones).
+    The person can still post it — the app resends with confirmed=true. Rules only (fast, no model, no storage). OFF by default."""
+    try:
+        from .realtime import feature
+        if not feature(db, u, "kindNudge"): return None
+        return "This might come across as hurtful. Post it anyway?" if rule({"text": text})["score"] >= BAR else None
+    except Exception: return None
+
+
 def fold(db: Session, me: M.User, c: M.Comment) -> dict | None:
     """For comment_json: {"reason": ...} when this viewer should see the comment folded; None otherwise. Never raises."""
     try:

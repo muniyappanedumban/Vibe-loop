@@ -686,6 +686,11 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
     if not text and not media_url and not moji: raise HTTPException(400, "Invalid")
     text = text or ""
     p = viewable_post(db, pid, u)
+    if text and b.get("confirmed") is not True:
+        from .ai_abuse import kind_nudge                              # audit A: "are you sure?" before a hurtful comment (features.kindNudge OFF)
+        if (why := kind_nudge(db, u, text)):
+            from fastapi.responses import JSONResponse
+            return JSONResponse({"detail": why, "code": "kind_nudge", "nudge": True}, status_code=409)
     cid = b.get("id")
     if cid is not None and (not isinstance(cid, str) or not re.match(r'^[\w-]{3,40}$', cid)): raise HTTPException(400, "Invalid id")
     if cid and (ex := db.get(M.Comment, cid)):  # v4 idempotent

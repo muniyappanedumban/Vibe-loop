@@ -33,3 +33,16 @@ def test_fold_for_others_not_the_writer(client, riya, monkeypatch):
 
 def test_builder_runs(client, riya):
     with SessionLocal() as db: a, b = A.build(db); assert isinstance(a, list) and isinstance(b, list)
+
+
+def test_kind_nudge_asks_once_and_never_blocks(client, riya, monkeypatch):
+    from tests.conftest import login
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); two = login(client, "u2@demo.vibeloop.app")
+    with SessionLocal() as db: db.merge(M.Post(id="p-kn1", author_id="usr_riya", kind="text", text="hi", audience="public")); db.commit()
+    assert client.post("/posts/p-kn1/comments", headers=two, json={"text": "you stupid idiot"}).status_code == 200       # OFF: as before
+    monkeypatch.setitem(BASE["features"], "kindNudge", True)
+    r = client.post("/posts/p-kn1/comments", headers=two, json={"text": "you stupid idiot"}); assert r.status_code == 409 and r.json()["code"] == "kind_nudge"
+    assert client.post("/posts/p-kn1/comments", headers=two, json={"text": "you stupid idiot", "confirmed": True}).status_code == 200
+    assert client.post("/posts/p-kn1/comments", headers=two, json={"text": "lovely photo"}).status_code == 200
+    with SessionLocal() as db:
+        db.query(M.Comment).filter(M.Comment.post_id == "p-kn1").delete(); db.query(M.Post).filter(M.Post.id == "p-kn1").delete(); db.commit()
