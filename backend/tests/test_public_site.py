@@ -82,3 +82,12 @@ def test_public_account_deletion_page(client, monkeypatch):
     assert "Delete your VibeLoop account" in h and "Delete account" in h and "https://app.example.test/" in h
     assert re.search(r"<b>\d+ days</b>", h) and "What is kept" in h and "GST" in h
     assert "/delete-account" in client.get("/_site/sitemap.xml").text
+
+
+def test_row1797_a_public_video_shows_its_first_frame(client, riya, monkeypatch):
+    monkeypatch.setenv("SITE_INDEX", "1")
+    pid = client.post("/posts", headers=riya, json={"kind": "thought", "text": "a video drop"}).json()["id"]
+    db = SessionLocal(); p = db.get(M.Post, pid)
+    p.media_url, p.media_kind, p.media = "/media/vid1.mp4", "video", [{"url": "/media/vid1.mp4", "kind": "video", "poster": "/media/vid1_poster.jpg"}]; db.commit(); db.close()
+    h = client.get(f"/_site/p/{pid}").text
+    assert 'poster="/media/vid1_poster.jpg"' in h and '"image": "/media/vid1_poster.jpg"' in h
