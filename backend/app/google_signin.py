@@ -72,3 +72,13 @@ def google_sign_in(b: GoogleIn, req: Request, db: Session = Depends(get_db)):
     from .routes_security import sign_in_or_challenge
     from .serial import user_admin_json
     return sign_in_or_challenge(db, u, req, "google", {"user": user_admin_json(u)})
+
+
+@router.get("/auth/google/config")
+def public_config(db: Session = Depends(get_db)):
+    """Public: what a sign-in screen needs to show the Google button (client ids are public by design; no secret here)."""
+    from .routes_integrations import get_config
+    cfg = get_config(db, "googleSignIn") or {}
+    ids = [x.strip() for x in str(cfg.get("clientIds") or "").split(",") if x.strip()]
+    on = bool(cfg.get("enabled") and ids)
+    return {"enabled": on, "clientId": ids[0] if on else None}
