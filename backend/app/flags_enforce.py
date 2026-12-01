@@ -14,6 +14,10 @@ from .route_path import route_path
 # (methods or None for all, regex on the path, flag)
 RULES: list[tuple[set[str] | None, re.Pattern, str]] = [(m, re.compile(p), f) for m, p, f in [
     (None, r"^/search/(v2|suggest)$", "searchV2"),
+    (None, r"^/discovery/timebox$", "timeBox"),
+    (None, r"^/discovery/moods?$", "moodDiscovery"),
+    (None, r"^/discovery/pulse$", "loopPulse"),
+    ({"POST"}, r"^/me/discovery/reset$", "discoveryReset"),
     (None, r"^/me/search-history$", "searchV2"),
     (None, r"^/me/blinks/archive$", "highlights"),
     (None, r"^/me/highlights(/[^/]+)?$", "highlights"),
