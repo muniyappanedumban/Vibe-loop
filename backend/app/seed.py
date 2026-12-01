@@ -162,9 +162,9 @@ def seed_v3(db, t):
     from .routes_integrations import DEFAULTS as INTEG
     db.add_all([M.KV(ns="money", key="settings", value=DEFAULT_SETTINGS), M.KV(ns="money", key="countries", value=DEFAULT_COUNTRIES),
                 M.KV(ns="ads", key="slabs", value=AD_SLABS)] + [M.KV(ns="integrations", key=k, value=dict(v)) for k, v in INTEG.items()])
-    db.add_all([M.Plan(id="plan_backstage", name="Backstage Pass", period="month", prices={"IN": 9900, "US": 199}, demo=True, active=False, sort=1,
+    db.add_all([M.Plan(id="plan_backstage", name="Backstage Pass", period="month", prices={"IN": 9900}, demo=True, active=False, sort=1,
                        perks=["Demo plan — set real perks in admin", "Members-only Drops", "Early Flicks"]),
-                M.Plan(id="plan_creator_pro", name="Creator Pro", period="month", prices={"IN": 29900, "US": 499}, demo=True, active=False, sort=2,
+                M.Plan(id="plan_creator_pro", name="Creator Pro", period="month", prices={"IN": 29900}, demo=True, active=False, sort=2,
                        perks=["Demo plan — set real perks in admin", "Lower platform fee", "Stash analytics"])])
     db.add_all([M.Product(id="prod_u1_presets", creator_id="u1", title="Street-food preset pack (demo)", desc="Demo listing · 12 warm photo presets", price=14900, demo=True, at=t - 3 * D),
                 M.Product(id="prd_zine", creator_id="u4", title="Color Day sticker zine (demo)", desc="Demo listing · printable sticker zine", price=49900, demo=True, at=t - 2 * D),
