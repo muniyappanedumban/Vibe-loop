@@ -173,8 +173,8 @@ def review_request(req: Request, u: M.User = Depends(current_user), db: Session 
 
 
 # ---------------- R54: fake-follower review requests reach moderation (staff, audited; vibeloop5 builds the screen) ----------------
-from .perms import perm as _perm
-MOD = _perm("moderation")
+from .perms import perm   # the name the static guard check (test_staff_access) recognises
+MOD = perm("moderation")
 
 
 @router.get("/admin/audience/reviews")
