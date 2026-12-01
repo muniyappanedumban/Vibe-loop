@@ -84,8 +84,11 @@ class SeriesIn(BaseModel):
     reason: str = Field(min_length=5, max_length=300)
 
 
+from .routes_roles import owner_only
+
+
 @router.put("/admin/finance/gst-series")
-def put_series(b: SeriesIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def put_series(b: SeriesIn, u: M.User = Depends(owner_only), db: Session = Depends(get_db)):
     if u.role != "owner": raise HTTPException(403, "Only the owner can set the GST number series")
     if b.invoicePrefix == b.creditPrefix: raise HTTPException(400, "Invoices and credit notes need different prefixes")
     f = fy(M.now_ms())
