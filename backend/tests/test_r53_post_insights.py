@@ -87,3 +87,9 @@ def test_audience_review_queue_is_staff_only(client, riya, admin):
     assert client.get("/admin/audience/reviews", headers=riya).status_code == 403
     assert client.post("/admin/audience/reviews/usr_riya", headers=riya, json={"outcome": "ok", "note": "x"}).status_code == 403
     assert client.get("/admin/audience/reviews", headers=admin).status_code == 200
+    from tests.test_promo_center import staff
+    mk = staff(client, "u3", "marketing_admin")                                  # staff, but without the moderation permission
+    assert client.get("/admin/audience/reviews", headers=mk).status_code == 403
+    assert client.post("/admin/audience/reviews/usr_riya", headers=mk, json={"outcome": "ok", "note": "x"}).status_code == 403
+    mod = staff(client, "u4", "moderator")                                       # the role that has it
+    assert client.get("/admin/audience/reviews", headers=mod).status_code == 200
