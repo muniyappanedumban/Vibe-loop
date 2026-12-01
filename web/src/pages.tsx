@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { defaultName } from './optional';
 import { addressProblem, countriesLabel, INDIA_ONLY, notOnlyIndia, indianMobile, isPin, joinAddress, taxIdProblem, type IndianAddress } from './india';
 import {
   api, ApiError, download, CATEGORIES, CTAS, FORMATS, TEXT_STYLES, OBJECTIVES, PLACEMENTS, HUSH_PLACEMENTS, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
@@ -76,7 +77,7 @@ export function Onboard({ done }: { done: () => void }) {
         <Field label="Legal name"><input value={f.legalName} onChange={set('legalName')} maxLength={160} /></Field>
         <Field label="Business email *"><input type="email" value={f.email} onChange={set('email')} required /></Field>
         <Field label="Mobile number" hint={phone === null ? 'A 10-digit Indian mobile number' : 'India (+91)'}><div className="row nowrap"><span className="prefix" aria-hidden="true">+91</span><input type="tel" inputMode="numeric" autoComplete="tel-national" aria-invalid={phone === null} value={f.phone} onChange={set('phone')} maxLength={16} placeholder="98765 43210" /></div></Field>
-        <Field label="Category *"><select value={f.category} onChange={set('category')}>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></Field>
+        <Field label="Category"><select value={f.category} onChange={set('category')}>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></Field>
         <Field label="Website" hint="https:// only"><input type="url" value={f.website} onChange={set('website')} pattern="https://.*" /></Field>
         <Field label="Address"><input value={addr.line} onChange={e => setAddr({ ...addr, line: e.target.value })} maxLength={200} autoComplete="street-address" /></Field>
         <Field label="City or town"><input value={addr.city} onChange={e => setAddr({ ...addr, city: e.target.value })} maxLength={60} autoComplete="address-level2" /></Field>
@@ -221,7 +222,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD({ ...d, [k]: v });
   const list = (s: string) => s.split(',').map(x => x.trim()).filter(Boolean);
   const budget = Math.round(Number(d.budget) * 100), cap = d.dailyCap ? Math.round(Number(d.dailyCap) * 100) : null;
-  const body = () => ({ name: d.name.trim(), type: d.type, objective: d.objective, postId: d.type === 'sponsored_post' ? d.postId.trim() || null : null,
+  const body = () => ({ name: d.name.trim().length >= 2 ? d.name.trim() : defaultName(d.objective, d.start), type: d.type, objective: d.objective, postId: d.type === 'sponsored_post' ? d.postId.trim() || null : null,
     creative: { ...(d.url ? { url: d.url.trim() } : {}), ...(d.brandId ? { brandId: d.brandId } : {}), ...(d.objective === 'app_installs' ? { ...(d.androidUrl ? { androidUrl: d.androidUrl.trim() } : {}), ...(d.iosUrl ? { iosUrl: d.iosUrl.trim() } : {}) } : {}) }, pricing: d.pricing, budget, dailyCap: cap, startAt: fromIstInput(d.start), endAt: fromIstInput(d.end),
     targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly, ...extraToTargeting(d.extra) }, placements: d.placements });
   const save = () => a.run(async () => {
@@ -243,7 +244,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
         {step === 0 && <>
           {!existing && tpl.data?.templates.length ? <div className="row" style={{ marginBottom: 12 }}>{tpl.data.templates.map(t => <button type="button" key={t.objective} className="btn" onClick={() => setD({ ...d, objective: t.objective, pricing: t.pricing, placements: t.placements })}>{t.name}</button>)}</div> : null}
           {brands.data?.length ? <Field label="Brand" hint="Shown as the advertiser on the ad. Leave as your business if unsure."><select value={d.brandId} onChange={e => set('brandId', e.target.value)}><option value="">{adv.businessName}</option>{brands.data.map(b => <option key={b.id} value={b.id}>{b.name}{b.verified ? ' ✓' : ''}</option>)}</select></Field> : null}
-          <Field label="Campaign name *"><input value={d.name} onChange={e => set('name', e.target.value)} required minLength={2} maxLength={120} /></Field>
+          <Field label="Campaign name" hint="Optional. Left empty, it's named after the objective and start date."><input value={d.name} onChange={e => set('name', e.target.value)} maxLength={120} /></Field>
           <Field label="What are you promoting?"><select value={d.type} onChange={e => set('type', e.target.value)}><option value="profile_promotion">Your Glow profile</option><option value="sponsored_post">One of your Glow posts</option></select></Field>
           {d.type === 'sponsored_post' && <Field label="Post ID *" hint="Open the post in Glow → Share → Copy ID. It must be your own visible post."><input value={d.postId} onChange={e => set('postId', e.target.value)} required maxLength={40} /></Field>}
           <Field label="Objective"><select value={d.objective} onChange={e => set('objective', e.target.value)}>{OBJECTIVES.map(o => <option key={o} value={o}>{o.replace('_', ' ')}</option>)}</select></Field>
