@@ -178,4 +178,4 @@ def _insert_ignore(db: Session, ns: str, key: str, value: dict) -> bool:
     """True when this call made the row (two at once: only one wins)."""
     from sqlalchemy.dialects import postgresql, sqlite
     ins = (postgresql if db.bind.dialect.name == "postgresql" else sqlite).insert
-    return bool(db.execute(ins(M.KV).values(ns=ns, key=key, value=value).on_conflict_do_nothing()).rowcount)
+    return db.execute(ins(M.KV).values(ns=ns, key=key, value=value).on_conflict_do_nothing().returning(M.KV.key)).first() is not None   # RETURNING: a row only when this call made it

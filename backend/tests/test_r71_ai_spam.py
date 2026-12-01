@@ -52,6 +52,7 @@ def test_builder_runs_and_takes_reported_comments(client, riya):
         db.merge(M.Post(id="p-spam3", author_id="usr_riya", kind="text", text="x", audience="circle"))
         db.merge(M.Comment(id="cm-circle", post_id="p-spam3", by="usr_riya", text="circle only words", at=1))
         db.add(M.Report(reporter_id="usr_riya", target="comment:cm-okx", reason="spam", reason_code="spam", status="resolved"))
+        db.flush()   # the posts are in before their comments (Postgres FK)
         db.merge(M.Comment(id="cm-spamx", post_id="p-spam2", by="usr_riya", text="buy followers t.me/x", at=1))
         db.merge(M.Comment(id="cm-okx", post_id="p-spam2", by="usr_riya", text="nice one", at=1))
         db.add(M.Report(reporter_id="usr_riya", target="comment:cm-spamx", reason="spam", reason_code="spam", status="removed")); db.commit()

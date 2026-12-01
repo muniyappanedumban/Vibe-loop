@@ -60,6 +60,7 @@ def real_ids(client, admin):
             pk = list(t.primary_key.columns)
             if len(pk) == 1: ids |= {str(x) for x in db.scalars(select(pk[0]).limit(1))}
     mid = next(i for i in ids if i.startswith("cm"))
+    assert client.put("/admin/config/base/draft", headers=admin, json={"features": {"chatGames": False}}).status_code == 200   # a real draft: /draft/preview opens with "base"
     r = client.post("/admin/speakup/legal-order", headers=admin, json={"authority": "Test court", "reference": "R-1", "orderDate": "2026-11-29", "targetType": "message", "targetId": mid})
     assert r.status_code == 200, r.text
     return sorted(ids | {r.json()["id"], mid})
