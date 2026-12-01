@@ -7,8 +7,11 @@ test('all 326 owner-approved Ads Manager motions are in the catalogue, once each
   assert.equal(ALL_KEYS.length, 326); assert.equal(new Set(ALL_KEYS).size, 326);
 });
 test('every motion is OFF unless the server switches it on exactly', () => {
-  assert.deepEqual(enabledKeys(null), []); assert.deepEqual(enabledKeys({ motion: { [ALL_KEYS[0]]: 'true' } }), []);
-  assert.deepEqual(enabledKeys({ motion: { [ALL_KEYS[0]]: true, 'not.a.key': true } }), [ALL_KEYS[0]]);
+  const k = ALL_KEYS[0]; assert.match(k, /^ads\.r72_ads_manager_web_/);
+  assert.deepEqual(enabledKeys(null), []); assert.deepEqual(enabledKeys({ motion: { places: { [k]: 'true' } } }), []);
+  assert.deepEqual(enabledKeys({ motion: { places: { [k]: true, 'not.a.key': true } } }), [k]);
+  assert.deepEqual(enabledKeys({ motion: { places: { [k]: true }, areas: { 'r72-ads-manager-web': false } } }), [], 'area off');
+  assert.deepEqual(enabledKeys({ motion: { places: { [k]: true } }, theme: { social: { motion: { enabled: false } } } }), [], 'Theme Studio master off');
 });
 test('every rule only runs without reduced motion, and only behind its own class', () => {
   assert.match(css, /^\/\* GENERATED[^\n]*\n@media \(prefers-reduced-motion: no-preference\)\{/); assert.ok(css.trimEnd().endsWith('}'));

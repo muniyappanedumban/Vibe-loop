@@ -41,7 +41,7 @@ const map = [];
 for (const m of cat) {
   const k = m.key.split('.', 1)[0] ? m.key.slice(m.key.indexOf('.') + 1) : m.key, s = m.screen, s0 = s[0].toLowerCase() + s.slice(1);
   const fam = Object.keys(FAMILY).find(f => k === s0 + f);
-  const c = cls(m.key), d = m.durationMs || 220, e = m.demo?.easing || 'ease-out', name = 'k' + c.slice(3);
+  const c = cls(m.cfgKey), d = m.durationMs || 220, e = m.demo?.easing || 'ease-out', name = 'k' + c.slice(3);
   let sel, how;
   if (fam) [sel, how] = FAMILY[fam](s); else { sel = ONE[k] ? ONE[k].split(',').map(x => `${S(s)} ${x.trim()}`).join(', ') : null; how = m.demo?.type; }
   if (!sel) { map.push([m.key, s, null]); continue; }
@@ -61,4 +61,5 @@ for (const m of cat) {
 css += '}\n';
 fs.writeFileSync(new URL('../src/motion/motions.css', import.meta.url), css);
 fs.writeFileSync(new URL('../src/motion/selectors.json', import.meta.url), JSON.stringify(map));
+fs.writeFileSync(new URL('../src/motion/keys.json', import.meta.url), JSON.stringify(cat.map(m => [m.cfgKey, m.cfgArea])));   // the only part the app loads
 console.log('motions', cat.length, 'with a selector', map.filter(x => x[2]).length);

@@ -4,14 +4,15 @@
 import { chromium } from 'playwright'; import fs from 'node:fs';
 const base = (process.argv[2] || 'http://127.0.0.1:5180/ads').replace(/\/$/, ''); const out = process.argv[3];
 const sel = JSON.parse(fs.readFileSync(new URL('../src/motion/selectors.json', import.meta.url), 'utf8'));
-const ALL = Object.fromEntries(sel.map(([k]) => [k, true]));
+const cat = JSON.parse(fs.readFileSync(new URL('../src/motion/catalogue.json', import.meta.url), 'utf8'));
+const ALL = Object.fromEntries(cat.map(m => [m.cfgKey, true]));
 const now = Date.parse('2026-12-02T09:00:00+05:30');
 const camp = (i, status = 'active') => ({ id: 'c' + i, name: 'Campaign ' + i, type: 'post', objective: 'reach', status, pricing: 'cpm', budget: 200000, spent: 64000, remaining: 136000, impressions: 22800, reach: 12000, clicks: 412, ctr: 0.018, startAt: now, endAt: now + 864e6, targeting: { countries: ['IN'], interests: ['food'] }, placements: ['feed'], at: now, refunded: 0, metricsNote: '', creative: {}, byDay: [{ day: '2026-12-01', impressions: 10, clicks: 1, spend: 100 }], byPlacement: [], reviewNote: null });
 const acc = { id: 'a', businessName: 'Demo', status: 'verified', wallet: 250000, at: 0, walletHistory: [{ kind: 'topup', amount: 50000, at: now, orderId: 'o1' }], policy: { minBudget: 100, minTopup: 100, cpmRate: 1, placements: ['feed', 'explore'], radius: { enabled: true, minKm: 2, maxKm: 50 } } };
 let onboard = false;
 async function stub(p, motion) {
   await p.route(/:8787\//, r => { const u = new URL(r.request().url()), path = u.pathname; const j = (x, s = 200) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(x) });
-    if (path === '/app-config') return j({ motion: motion ? ALL : {}, features: { 'adworks.learn': true, 'adworks.ai': true } });
+    if (path === '/app-config') return j({ motion: { places: motion ? ALL : {}, areas: {} }, features: { 'adworks.learn': true, 'adworks.ai': true } });
     if (path === '/me') return j({ handle: '@d', name: 'D' });
     if (path === '/business/account') return onboard ? j({ detail: 'No business account' }, 404) : j(acc);
     if (path === '/business/campaigns') return j([camp(0), camp(1, 'paused'), camp(2, 'draft')]);

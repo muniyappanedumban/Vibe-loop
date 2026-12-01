@@ -15,7 +15,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_sign_in_card_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.onboardStepDots",
@@ -33,7 +35,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_onboard_step_dots",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.businessTypeCardSelect",
@@ -51,7 +55,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_business_type_card_select",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.brandCardHoverLift",
@@ -69,7 +75,9 @@
    "from": "transform:scale(.92)",
    "to": "transform:scale(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_brand_card_hover_lift",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.logoUploadReveal",
@@ -87,7 +95,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_logo_upload_reveal",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.kpiDeltaArrow",
@@ -105,7 +115,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_kpi_delta_arrow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.spendPacingBar",
@@ -123,7 +135,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_spend_pacing_bar",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.dateRangeSwap",
@@ -141,7 +155,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_date_range_swap",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.chartLineDraw",
@@ -159,7 +175,9 @@
    "from": "stroke-dashoffset:100",
    "to": "stroke-dashoffset:0",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_chart_line_draw",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.chartTooltipFollow",
@@ -177,7 +195,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_chart_tooltip_follow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.rowStatusToggle",
@@ -195,7 +215,9 @@
    "from": "box-shadow:0 0 0 0 transparent",
    "to": "box-shadow:0 0 0 4px var(--accent-soft)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_row_status_toggle",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.sortColumnArrow",
@@ -213,7 +235,9 @@
    "from": "transform:rotateY(90deg)",
    "to": "transform:rotateY(0)",
    "easing": "ease-in-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_sort_column_arrow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.bulkSelectBar",
@@ -231,7 +255,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_bulk_select_bar",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.inlineBudgetEdit",
@@ -249,7 +275,9 @@
    "from": "transform:scale(.92)",
    "to": "transform:scale(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_inline_budget_edit",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.filterChipAdd",
@@ -267,7 +295,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_filter_chip_add",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.searchNoMatchFade",
@@ -285,7 +315,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_search_no_match_fade",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.objectiveTileCheck",
@@ -303,7 +335,9 @@
    "from": "stroke-dashoffset:100",
    "to": "stroke-dashoffset:0",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_objective_tile_check",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.audienceSizeGauge",
@@ -321,7 +355,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_audience_size_gauge",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.estimatedReachCount",
@@ -339,7 +375,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_estimated_reach_count",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.reviewSummaryStagger",
@@ -357,7 +395,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_review_summary_stagger",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.validationJumpScroll",
@@ -375,7 +415,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_validation_jump_scroll",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.duplicateCardOffset",
@@ -393,7 +435,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_duplicate_card_offset",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.unsavedChangesDot",
@@ -411,7 +455,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_unsaved_changes_dot",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.deliveryStatusDot",
@@ -429,7 +475,9 @@
    "from": "transform:scale(1);opacity:.7",
    "to": "transform:scale(1.04);opacity:1",
    "easing": "ease-in-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_delivery_status_dot",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.breakdownTabSlide",
@@ -447,7 +495,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_breakdown_tab_slide",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.versionDiffHighlight",
@@ -465,7 +515,9 @@
    "from": "box-shadow:0 0 0 0 transparent",
    "to": "box-shadow:0 0 0 4px var(--accent-soft)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_version_diff_highlight",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.restoreVersionSwap",
@@ -483,7 +535,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_restore_version_swap",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.assetGridMasonry",
@@ -501,7 +555,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_asset_grid_masonry",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.dragDropZoneGlow",
@@ -519,7 +575,9 @@
    "from": "box-shadow:0 0 0 0 transparent",
    "to": "box-shadow:0 0 0 4px var(--accent-soft)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_drag_drop_zone_glow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.creativeFormatSwitch",
@@ -537,7 +595,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_creative_format_switch",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.headlineCharCounter",
@@ -555,7 +615,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_headline_char_counter",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.ctaButtonPreviewSwap",
@@ -573,7 +635,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_cta_button_preview_swap",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.newLeadRowFlash",
@@ -591,7 +655,9 @@
    "from": "box-shadow:0 0 0 0 transparent",
    "to": "box-shadow:0 0 0 4px var(--accent-soft)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_new_lead_row_flash",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.leadStageMove",
@@ -609,7 +675,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_lead_stage_move",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.leadExportProgress",
@@ -627,7 +695,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_lead_export_progress",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.balanceCountUpAds",
@@ -645,7 +715,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_balance_count_up_ads",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.addFundsAmountChips",
@@ -663,7 +735,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_add_funds_amount_chips",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.refundTimelineSteps",
@@ -681,7 +755,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_refund_timeline_steps",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.paymentResultTickDraw",
@@ -699,7 +775,9 @@
    "from": "stroke-dashoffset:100",
    "to": "stroke-dashoffset:0",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_payment_result_tick_draw",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.invoiceRowExpand",
@@ -717,7 +795,9 @@
    "from": "transform:scale(.92)",
    "to": "transform:scale(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_invoice_row_expand",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.downloadPdfArrow",
@@ -735,7 +815,9 @@
    "from": "transform:translateY(-16px)",
    "to": "transform:translateY(0)",
    "easing": "cubic-bezier(.34,1.56,.64,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_download_pdf_arrow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.teamMemberInviteRow",
@@ -753,7 +835,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_team_member_invite_row",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.ticketThreadReply",
@@ -771,7 +855,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_ticket_thread_reply",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.reportRangeShade",
@@ -789,7 +875,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_report_range_shade",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.accountSwitchFlip",
@@ -807,7 +895,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_account_switch_flip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.adCopyVariantsCarousel",
@@ -825,7 +915,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_ad_copy_variants_carousel",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.interestTreeExpand",
@@ -843,7 +935,9 @@
    "from": "transform:scale(.92)",
    "to": "transform:scale(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_interest_tree_expand",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.funnelStepsNarrow",
@@ -861,7 +955,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_funnel_steps_narrow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.devicePreviewRotate",
@@ -879,7 +975,9 @@
    "from": "transform:rotateY(90deg)",
    "to": "transform:rotateY(0)",
    "easing": "ease-in-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_device_preview_rotate",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.radiusCircleResize",
@@ -897,7 +995,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_radius_circle_resize",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.signInPanelsRise",
@@ -915,7 +1015,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_sign_in_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.signInHeaderShadow",
@@ -933,7 +1035,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_sign_in_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.signInHintBubble",
@@ -951,7 +1055,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_sign_in_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.signInPrimaryReady",
@@ -969,7 +1075,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_sign_in_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.signInCopiedChip",
@@ -987,7 +1095,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_sign_in_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.signInFocusRing",
@@ -1005,7 +1115,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_sign_in_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.onboardPanelsRise",
@@ -1023,7 +1135,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_onboard_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.onboardHeaderShadow",
@@ -1041,7 +1155,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_onboard_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.onboardHintBubble",
@@ -1059,7 +1175,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_onboard_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.onboardPrimaryReady",
@@ -1077,7 +1195,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_onboard_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.onboardCopiedChip",
@@ -1095,7 +1215,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_onboard_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.onboardFocusRing",
@@ -1113,7 +1235,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_onboard_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.brandsPanelsRise",
@@ -1131,7 +1255,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_brands_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.brandsHeaderShadow",
@@ -1149,7 +1275,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_brands_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.brandsHintBubble",
@@ -1167,7 +1295,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_brands_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.brandsPrimaryReady",
@@ -1185,7 +1315,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_brands_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.brandsCopiedChip",
@@ -1203,7 +1335,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_brands_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.brandsFocusRing",
@@ -1221,7 +1355,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_brands_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.profilePanelsRise",
@@ -1239,7 +1375,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_profile_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.profileHeaderShadow",
@@ -1257,7 +1395,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_profile_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.profileHintBubble",
@@ -1275,7 +1415,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_profile_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.profilePrimaryReady",
@@ -1293,7 +1435,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_profile_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.profileCopiedChip",
@@ -1311,7 +1455,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_profile_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.profileFocusRing",
@@ -1329,7 +1475,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_profile_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.dashboardPanelsRise",
@@ -1347,7 +1495,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_dashboard_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.dashboardHeaderShadow",
@@ -1365,7 +1515,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_dashboard_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.dashboardHintBubble",
@@ -1383,7 +1535,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_dashboard_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.dashboardPrimaryReady",
@@ -1401,7 +1555,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_dashboard_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.dashboardCopiedChip",
@@ -1419,7 +1575,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_dashboard_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.dashboardFocusRing",
@@ -1437,7 +1595,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_dashboard_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignTablePanelsRise",
@@ -1455,7 +1615,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_table_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignTableHeaderShadow",
@@ -1473,7 +1635,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_table_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignTableHintBubble",
@@ -1491,7 +1655,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_table_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignTablePrimaryReady",
@@ -1509,7 +1675,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_table_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignTableCopiedChip",
@@ -1527,7 +1695,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_table_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignTableFocusRing",
@@ -1545,7 +1715,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_table_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignsPanelsRise",
@@ -1563,7 +1735,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaigns_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignsHeaderShadow",
@@ -1581,7 +1755,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaigns_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignsHintBubble",
@@ -1599,7 +1775,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaigns_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignsPrimaryReady",
@@ -1617,7 +1795,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaigns_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignsCopiedChip",
@@ -1635,7 +1815,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaigns_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignsFocusRing",
@@ -1653,7 +1835,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaigns_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignWizardPanelsRise",
@@ -1671,7 +1855,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_wizard_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignWizardHeaderShadow",
@@ -1689,7 +1875,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_wizard_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignWizardHintBubble",
@@ -1707,7 +1895,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_wizard_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignWizardPrimaryReady",
@@ -1725,7 +1915,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_wizard_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignWizardCopiedChip",
@@ -1743,7 +1935,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_wizard_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignWizardFocusRing",
@@ -1761,7 +1955,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_wizard_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignDuplicatePanelsRise",
@@ -1779,7 +1975,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_duplicate_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignDuplicateHeaderShadow",
@@ -1797,7 +1995,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_duplicate_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignDuplicateHintBubble",
@@ -1815,7 +2015,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_duplicate_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignDuplicatePrimaryReady",
@@ -1833,7 +2035,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_duplicate_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignDuplicateCopiedChip",
@@ -1851,7 +2055,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_duplicate_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignDuplicateFocusRing",
@@ -1869,7 +2075,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_duplicate_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignEditPanelsRise",
@@ -1887,7 +2095,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_edit_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignEditHeaderShadow",
@@ -1905,7 +2115,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_edit_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignEditHintBubble",
@@ -1923,7 +2135,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_edit_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignEditPrimaryReady",
@@ -1941,7 +2155,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_edit_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignEditCopiedChip",
@@ -1959,7 +2175,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_edit_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignEditFocusRing",
@@ -1977,7 +2195,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_edit_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignDetailPanelsRise",
@@ -1995,7 +2215,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_detail_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignDetailHeaderShadow",
@@ -2013,7 +2235,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_detail_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignDetailHintBubble",
@@ -2031,7 +2255,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_detail_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignDetailPrimaryReady",
@@ -2049,7 +2275,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_detail_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignDetailCopiedChip",
@@ -2067,7 +2295,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_detail_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.campaignDetailFocusRing",
@@ -2085,7 +2315,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_detail_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.versionsPanelsRise",
@@ -2103,7 +2335,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_versions_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.versionsHeaderShadow",
@@ -2121,7 +2355,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_versions_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.versionsHintBubble",
@@ -2139,7 +2375,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_versions_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.versionsPrimaryReady",
@@ -2157,7 +2395,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_versions_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.versionsCopiedChip",
@@ -2175,7 +2415,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_versions_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.versionsFocusRing",
@@ -2193,7 +2435,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_versions_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.libraryPanelsRise",
@@ -2211,7 +2455,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_library_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.libraryHeaderShadow",
@@ -2229,7 +2475,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_library_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.libraryHintBubble",
@@ -2247,7 +2495,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_library_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.libraryPrimaryReady",
@@ -2265,7 +2515,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_library_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.libraryCopiedChip",
@@ -2283,7 +2535,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_library_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.libraryFocusRing",
@@ -2301,7 +2555,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_library_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.creativesPanelsRise",
@@ -2319,7 +2575,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_creatives_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.creativesHeaderShadow",
@@ -2337,7 +2595,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_creatives_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.creativesHintBubble",
@@ -2355,7 +2615,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_creatives_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.creativesPrimaryReady",
@@ -2373,7 +2635,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_creatives_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.creativesCopiedChip",
@@ -2391,7 +2655,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_creatives_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.creativesFocusRing",
@@ -2409,7 +2675,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_creatives_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.creativeFormPanelsRise",
@@ -2427,7 +2695,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_creative_form_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.creativeFormHeaderShadow",
@@ -2445,7 +2715,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_creative_form_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.creativeFormHintBubble",
@@ -2463,7 +2735,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_creative_form_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.creativeFormPrimaryReady",
@@ -2481,7 +2755,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_creative_form_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.creativeFormCopiedChip",
@@ -2499,7 +2775,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_creative_form_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.creativeFormFocusRing",
@@ -2517,7 +2795,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_creative_form_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.leadsPanelsRise",
@@ -2535,7 +2815,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_leads_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.leadsHeaderShadow",
@@ -2553,7 +2835,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_leads_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.leadsHintBubble",
@@ -2571,7 +2855,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_leads_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.leadsPrimaryReady",
@@ -2589,7 +2875,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_leads_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.leadsCopiedChip",
@@ -2607,7 +2895,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_leads_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.leadsFocusRing",
@@ -2625,7 +2915,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_leads_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.billingPagePanelsRise",
@@ -2643,7 +2935,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_billing_page_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.billingPageHeaderShadow",
@@ -2661,7 +2955,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_billing_page_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.billingPageHintBubble",
@@ -2679,7 +2975,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_billing_page_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.billingPagePrimaryReady",
@@ -2697,7 +2995,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_billing_page_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.billingPageCopiedChip",
@@ -2715,7 +3015,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_billing_page_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.billingPageFocusRing",
@@ -2733,7 +3035,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_billing_page_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.refundsPanelsRise",
@@ -2751,7 +3055,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_refunds_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.refundsHeaderShadow",
@@ -2769,7 +3075,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_refunds_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.refundsHintBubble",
@@ -2787,7 +3095,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_refunds_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.refundsPrimaryReady",
@@ -2805,7 +3115,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_refunds_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.refundsCopiedChip",
@@ -2823,7 +3135,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_refunds_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.refundsFocusRing",
@@ -2841,7 +3155,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_refunds_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.paymentResultPanelsRise",
@@ -2859,7 +3175,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_payment_result_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.paymentResultHeaderShadow",
@@ -2877,7 +3195,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_payment_result_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.paymentResultHintBubble",
@@ -2895,7 +3215,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_payment_result_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.paymentResultPrimaryReady",
@@ -2913,7 +3235,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_payment_result_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.paymentResultCopiedChip",
@@ -2931,7 +3255,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_payment_result_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.paymentResultFocusRing",
@@ -2949,7 +3275,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_payment_result_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.invoicesPanelsRise",
@@ -2967,7 +3295,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_invoices_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.invoicesHeaderShadow",
@@ -2985,7 +3315,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_invoices_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.invoicesHintBubble",
@@ -3003,7 +3335,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_invoices_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.invoicesPrimaryReady",
@@ -3021,7 +3355,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_invoices_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.invoicesCopiedChip",
@@ -3039,7 +3375,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_invoices_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.invoicesFocusRing",
@@ -3057,7 +3395,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_invoices_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.invoiceDetailPanelsRise",
@@ -3075,7 +3415,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_invoice_detail_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.invoiceDetailHeaderShadow",
@@ -3093,7 +3435,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_invoice_detail_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.invoiceDetailHintBubble",
@@ -3111,7 +3455,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_invoice_detail_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.invoiceDetailPrimaryReady",
@@ -3129,7 +3475,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_invoice_detail_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.invoiceDetailCopiedChip",
@@ -3147,7 +3495,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_invoice_detail_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.invoiceDetailFocusRing",
@@ -3165,7 +3515,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_invoice_detail_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.settingsPanelsRise",
@@ -3183,7 +3535,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_settings_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.settingsHeaderShadow",
@@ -3201,7 +3555,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_settings_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.settingsHintBubble",
@@ -3219,7 +3575,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_settings_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.settingsPrimaryReady",
@@ -3237,7 +3595,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_settings_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.settingsCopiedChip",
@@ -3255,7 +3615,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_settings_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.settingsFocusRing",
@@ -3273,7 +3635,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_settings_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.supportPanelsRise",
@@ -3291,7 +3655,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_support_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.supportHeaderShadow",
@@ -3309,7 +3675,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_support_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.supportHintBubble",
@@ -3327,7 +3695,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_support_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.supportPrimaryReady",
@@ -3345,7 +3715,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_support_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.supportCopiedChip",
@@ -3363,7 +3735,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_support_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.supportFocusRing",
@@ -3381,7 +3755,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_support_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.windowReportPanelsRise",
@@ -3399,7 +3775,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_window_report_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.windowReportHeaderShadow",
@@ -3417,7 +3795,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_window_report_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.windowReportHintBubble",
@@ -3435,7 +3815,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_window_report_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.windowReportPrimaryReady",
@@ -3453,7 +3835,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_window_report_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.windowReportCopiedChip",
@@ -3471,7 +3855,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_window_report_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.windowReportFocusRing",
@@ -3489,7 +3875,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_window_report_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.accountSwitcherPanelsRise",
@@ -3507,7 +3895,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_account_switcher_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.accountSwitcherHeaderShadow",
@@ -3525,7 +3915,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_account_switcher_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.accountSwitcherHintBubble",
@@ -3543,7 +3935,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_account_switcher_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.accountSwitcherPrimaryReady",
@@ -3561,7 +3955,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_account_switcher_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.accountSwitcherCopiedChip",
@@ -3579,7 +3975,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_account_switcher_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.accountSwitcherFocusRing",
@@ -3597,7 +3995,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_account_switcher_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.orgPagePanelsRise",
@@ -3615,7 +4015,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_org_page_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.orgPageHeaderShadow",
@@ -3633,7 +4035,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_org_page_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.orgPageHintBubble",
@@ -3651,7 +4055,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_org_page_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.orgPagePrimaryReady",
@@ -3669,7 +4075,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_org_page_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.orgPageCopiedChip",
@@ -3687,7 +4095,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_org_page_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.orgPageFocusRing",
@@ -3705,7 +4115,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_org_page_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.composePanelsRise",
@@ -3723,7 +4135,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_compose_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.composeHeaderShadow",
@@ -3741,7 +4155,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_compose_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.composeHintBubble",
@@ -3759,7 +4175,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_compose_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.composePrimaryReady",
@@ -3777,7 +4195,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_compose_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.composeCopiedChip",
@@ -3795,7 +4215,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_compose_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.composeFocusRing",
@@ -3813,7 +4235,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_compose_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.targetingExtraPanelsRise",
@@ -3831,7 +4255,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_targeting_extra_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.targetingExtraHeaderShadow",
@@ -3849,7 +4275,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_targeting_extra_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.targetingExtraHintBubble",
@@ -3867,7 +4295,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_targeting_extra_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.targetingExtraPrimaryReady",
@@ -3885,7 +4315,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_targeting_extra_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.targetingExtraCopiedChip",
@@ -3903,7 +4335,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_targeting_extra_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.targetingExtraFocusRing",
@@ -3921,7 +4355,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_targeting_extra_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.installsPanelsRise",
@@ -3939,7 +4375,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_installs_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.installsHeaderShadow",
@@ -3957,7 +4395,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_installs_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.installsHintBubble",
@@ -3975,7 +4415,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_installs_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.installsPrimaryReady",
@@ -3993,7 +4435,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_installs_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.installsCopiedChip",
@@ -4011,7 +4455,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_installs_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.installsFocusRing",
@@ -4029,7 +4475,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_installs_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.analyticsPanelsRise",
@@ -4047,7 +4495,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_analytics_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.analyticsHeaderShadow",
@@ -4065,7 +4515,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_analytics_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.analyticsHintBubble",
@@ -4083,7 +4535,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_analytics_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.analyticsPrimaryReady",
@@ -4101,7 +4555,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_analytics_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.analyticsCopiedChip",
@@ -4119,7 +4575,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_analytics_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.analyticsFocusRing",
@@ -4137,7 +4595,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_analytics_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.previewPanelsRise",
@@ -4155,7 +4615,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_preview_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.previewHeaderShadow",
@@ -4173,7 +4635,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_preview_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.previewHintBubble",
@@ -4191,7 +4655,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_preview_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.previewPrimaryReady",
@@ -4209,7 +4675,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_preview_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.previewCopiedChip",
@@ -4227,7 +4695,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_preview_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.previewFocusRing",
@@ -4245,7 +4715,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_preview_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.hushLandingPanelsRise",
@@ -4263,7 +4735,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_hush_landing_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.hushLandingHeaderShadow",
@@ -4281,7 +4755,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_hush_landing_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.hushLandingHintBubble",
@@ -4299,7 +4775,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_hush_landing_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.hushLandingPrimaryReady",
@@ -4317,7 +4795,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_hush_landing_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.hushLandingCopiedChip",
@@ -4335,7 +4815,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_hush_landing_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.hushLandingFocusRing",
@@ -4353,7 +4835,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_hush_landing_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.radiusPickerPanelsRise",
@@ -4371,7 +4855,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_radius_picker_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.radiusPickerHeaderShadow",
@@ -4389,7 +4875,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_radius_picker_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.radiusPickerHintBubble",
@@ -4407,7 +4895,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_radius_picker_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.radiusPickerPrimaryReady",
@@ -4425,7 +4915,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_radius_picker_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.radiusPickerCopiedChip",
@@ -4443,7 +4935,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_radius_picker_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.radiusPickerFocusRing",
@@ -4461,7 +4955,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_radius_picker_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.polygonPickerPanelsRise",
@@ -4479,7 +4975,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_polygon_picker_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.polygonPickerHeaderShadow",
@@ -4497,7 +4995,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_polygon_picker_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.polygonPickerHintBubble",
@@ -4515,7 +5015,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_polygon_picker_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.polygonPickerPrimaryReady",
@@ -4533,7 +5035,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_polygon_picker_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.polygonPickerCopiedChip",
@@ -4551,7 +5055,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_polygon_picker_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.polygonPickerFocusRing",
@@ -4569,7 +5075,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_polygon_picker_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.locationPanelPanelsRise",
@@ -4587,7 +5095,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_location_panel_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.locationPanelHeaderShadow",
@@ -4605,7 +5115,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_location_panel_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.locationPanelHintBubble",
@@ -4623,7 +5135,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_location_panel_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.locationPanelPrimaryReady",
@@ -4641,7 +5155,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_location_panel_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.locationPanelCopiedChip",
@@ -4659,7 +5175,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_location_panel_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.locationPanelFocusRing",
@@ -4677,7 +5195,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_location_panel_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.createHubPanelsRise",
@@ -4695,7 +5215,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_create_hub_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.createHubHeaderShadow",
@@ -4713,7 +5235,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_create_hub_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.createHubHintBubble",
@@ -4731,7 +5255,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_create_hub_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.createHubPrimaryReady",
@@ -4749,7 +5275,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_create_hub_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.createHubCopiedChip",
@@ -4767,7 +5295,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_create_hub_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.createHubFocusRing",
@@ -4785,7 +5315,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_create_hub_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.audiencesPanelsRise",
@@ -4803,7 +5335,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_audiences_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.audiencesHeaderShadow",
@@ -4821,7 +5355,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_audiences_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.audiencesHintBubble",
@@ -4839,7 +5375,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_audiences_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.audiencesPrimaryReady",
@@ -4857,7 +5395,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_audiences_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.audiencesCopiedChip",
@@ -4875,7 +5415,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_audiences_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.audiencesFocusRing",
@@ -4893,7 +5435,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_audiences_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.leadFormsPanelsRise",
@@ -4911,7 +5455,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_lead_forms_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.leadFormsHeaderShadow",
@@ -4929,7 +5475,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_lead_forms_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.leadFormsHintBubble",
@@ -4947,7 +5495,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_lead_forms_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.leadFormsPrimaryReady",
@@ -4965,7 +5515,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_lead_forms_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.leadFormsCopiedChip",
@@ -4983,7 +5535,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_lead_forms_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.leadFormsFocusRing",
@@ -5001,7 +5555,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_lead_forms_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.formBuilderPanelsRise",
@@ -5019,7 +5575,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_form_builder_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.formBuilderHeaderShadow",
@@ -5037,7 +5595,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_form_builder_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.formBuilderHintBubble",
@@ -5055,7 +5615,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_form_builder_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.formBuilderPrimaryReady",
@@ -5073,7 +5635,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_form_builder_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.formBuilderCopiedChip",
@@ -5091,7 +5655,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_form_builder_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.formBuilderFocusRing",
@@ -5109,7 +5675,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_form_builder_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.formInboxPanelsRise",
@@ -5127,7 +5695,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_form_inbox_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.formInboxHeaderShadow",
@@ -5145,7 +5715,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_form_inbox_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.formInboxHintBubble",
@@ -5163,7 +5735,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_form_inbox_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.formInboxPrimaryReady",
@@ -5181,7 +5755,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_form_inbox_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.formInboxCopiedChip",
@@ -5199,7 +5775,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_form_inbox_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.formInboxFocusRing",
@@ -5217,7 +5795,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_form_inbox_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.learnPanelsRise",
@@ -5235,7 +5815,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_learn_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.learnHeaderShadow",
@@ -5253,7 +5835,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_learn_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.learnHintBubble",
@@ -5271,7 +5855,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_learn_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.learnPrimaryReady",
@@ -5289,7 +5875,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_learn_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.learnCopiedChip",
@@ -5307,7 +5895,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_learn_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.learnFocusRing",
@@ -5325,7 +5915,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_learn_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.articlePanelsRise",
@@ -5343,7 +5935,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_article_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.articleHeaderShadow",
@@ -5361,7 +5955,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_article_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.articleHintBubble",
@@ -5379,7 +5975,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_article_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.articlePrimaryReady",
@@ -5397,7 +5995,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_article_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.articleCopiedChip",
@@ -5415,7 +6015,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_article_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.articleFocusRing",
@@ -5433,7 +6035,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_article_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.ticketsPanelsRise",
@@ -5451,7 +6055,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_tickets_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.ticketsHeaderShadow",
@@ -5469,7 +6075,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_tickets_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.ticketsHintBubble",
@@ -5487,7 +6095,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_tickets_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.ticketsPrimaryReady",
@@ -5505,7 +6115,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_tickets_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.ticketsCopiedChip",
@@ -5523,7 +6135,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_tickets_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.ticketsFocusRing",
@@ -5541,7 +6155,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_tickets_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.ticketViewPanelsRise",
@@ -5559,7 +6175,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_ticket_view_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.ticketViewHeaderShadow",
@@ -5577,7 +6195,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_ticket_view_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.ticketViewHintBubble",
@@ -5595,7 +6215,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_ticket_view_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.ticketViewPrimaryReady",
@@ -5613,7 +6235,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_ticket_view_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.ticketViewCopiedChip",
@@ -5631,7 +6255,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_ticket_view_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.ticketViewFocusRing",
@@ -5649,7 +6275,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_ticket_view_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.stepUpSheetPanelsRise",
@@ -5667,7 +6295,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_step_up_sheet_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.stepUpSheetHeaderShadow",
@@ -5685,7 +6315,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_step_up_sheet_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.stepUpSheetHintBubble",
@@ -5703,7 +6335,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_step_up_sheet_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.stepUpSheetPrimaryReady",
@@ -5721,7 +6355,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_step_up_sheet_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.stepUpSheetCopiedChip",
@@ -5739,7 +6375,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_step_up_sheet_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.stepUpSheetFocusRing",
@@ -5757,7 +6395,9 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_step_up_sheet_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.gatePanelsRise",
@@ -5775,7 +6415,9 @@
    "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
    "to": "opacity:1;transform:none",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_gate_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.gateHeaderShadow",
@@ -5793,7 +6435,9 @@
    "from": "--n:0",
    "to": "--n:target",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_gate_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.gateHintBubble",
@@ -5811,7 +6455,9 @@
    "from": "opacity:0",
    "to": "opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_gate_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.gatePrimaryReady",
@@ -5829,7 +6475,9 @@
    "from": "transform:scaleX(0)",
    "to": "transform:scaleX(1)",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_gate_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.gateCopiedChip",
@@ -5847,7 +6495,9 @@
    "from": "transform:translateY(12px);opacity:0",
    "to": "transform:none;opacity:1",
    "easing": "cubic-bezier(.2,.8,.2,1)"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_gate_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
  },
  {
   "key": "ads-manager-web.gateFocusRing",
@@ -5865,6 +6515,8 @@
    "from": "transform:scale(.8);opacity:0",
    "to": "transform:scale(1);opacity:1",
    "easing": "ease-out"
-  }
+  },
+  "cfgKey": "ads.r72_ads_manager_web_gate_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
  }
 ]

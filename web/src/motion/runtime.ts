@@ -1,18 +1,23 @@
 // R72 motions at run time: turns on exactly the motion keys the server says are on (/app-config motion, all OFF by default) by putting
 // "mo-<key>" classes on <html>; motions.css does the rest, and only for people who haven't asked for reduced motion. Pure parts tested.
-import catalogue from './catalogue.json' with { type: 'json' };
-export const ALL_KEYS: string[] = (catalogue as { key: string }[]).map(m => m.key);
+import keys from './keys.json' with { type: 'json' };
+type Entry = { key: string; cfgKey: string; cfgArea: string };
+const CAT: Entry[] = (keys as [string, string][]).map(([cfgKey, cfgArea]) => ({ key: cfgKey, cfgKey, cfgArea }));
+/** The server's keys (vibeloop5's ONE motion registry: "ads.r72_ads_manager_web_<name>"), in catalogue order. */
+export const ALL_KEYS: string[] = CAT.map(m => m.cfgKey);
 export const cls = (k: string) => 'mo-' + k.replace(/[^a-zA-Z0-9]+/g, '-');
-type Cfg = { motion?: Record<string, unknown>; features?: Record<string, unknown> } | null | undefined;
-/** Keys switched on: exactly true in cfg.motion (or in features, where some servers put switches). Unknown keys are ignored. */
+type Cfg = { motion?: { areas?: Record<string, unknown>; places?: Record<string, unknown> }; theme?: { social?: { motion?: { enabled?: unknown } } } } | null | undefined;
+/** A motion is on only when its place is exactly true, its area isn't switched off, and the Theme Studio motion master isn't off
+ *  (the existing motion config in /app-config). Reduced motion is handled by the stylesheet itself. */
 export function enabledKeys(cfg: Cfg): string[] {
-  const m = cfg?.motion ?? {}, f = cfg?.features ?? {};
-  return ALL_KEYS.filter(k => m[k] === true || f[k] === true);
+  if (cfg?.theme?.social?.motion?.enabled === false) return [];
+  const places = cfg?.motion?.places ?? {}, areas = cfg?.motion?.areas ?? {};
+  return CAT.filter(m => places[m.cfgKey] === true && areas[m.cfgArea] !== false).map(m => m.cfgKey);
 }
 /** Puts the classes for the enabled keys on <html> and removes any that were turned off. */
 export function applyMotion(cfg: Cfg, root: { classList: DOMTokenList } = document.documentElement) {
   const want = new Set(enabledKeys(cfg).map(cls));
-  for (const c of Array.from(root.classList)) if (c.startsWith('mo-ads-') && !want.has(c)) root.classList.remove(c);
+  for (const c of Array.from(root.classList)) if (c.startsWith('mo-ads-r72') && !want.has(c)) root.classList.remove(c);
   for (const c of want) root.classList.add(c);
 }
 let watching = false;
