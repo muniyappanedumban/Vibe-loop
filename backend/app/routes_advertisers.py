@@ -180,7 +180,7 @@ def on_topup_paid(db: Session, o: M.Order) -> bool:
 class CampaignIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     type: Literal["sponsored_post", "profile_promotion"] = "sponsored_post"
-    objective: Literal["reach", "engagement", "profile_visits", "clicks"] = "reach"
+    objective: Literal["reach", "engagement", "profile_visits", "clicks", "video_views", "leads", "followers", "app_installs", "events"] = "reach"   # R90 goals (ads_goals)
     postId: str | None = Field(default=None, max_length=40)
     creative: dict = Field(default_factory=dict)
     pricing: Literal["cpm", "fixed"] = "cpm"
@@ -309,7 +309,12 @@ def business_action(cid: str, action: Literal["submit", "pause", "resume", "canc
 @router.get("/business/campaigns")
 def my_campaigns(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     a = my_adv(db, u)
-    return [cmp_json(c) for c in db.scalars(select(A.Campaign).where(A.Campaign.advertiser_id == a.id).order_by(A.Campaign.at.desc()))]
+    return [cmp_json(c) for c in db.scalars(select(A.Campaign).where(A.Campaign.advertiser_id == a.id, A.Campaign.status != "archived").order_by(A.Campaign.at.desc()))]   # R90: archived ones via ?status… see ads_goals
+
+@router.get("/business/campaigns/archived")
+def my_archived(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    a = my_adv(db, u)
+    return [cmp_json(c) for c in db.scalars(select(A.Campaign).where(A.Campaign.advertiser_id == a.id, A.Campaign.status == "archived").order_by(A.Campaign.at.desc()).limit(200))]
 
 def report(db: Session, c: A.Campaign) -> dict:
     reach = db.scalar(select(func.count(func.distinct(A.AdEvent.user_id))).where(A.AdEvent.campaign_id == c.id, A.AdEvent.kind == "impression")) or 0
@@ -532,6 +537,8 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
             if not isinstance(v, dict) or set(v) - {"enabled", "minKm", "maxKm"}: raise HTTPException(400, "radius: {enabled, minKm, maxKm}")
             v = {**radius_policy(db), **v}
             if not isinstance(v["enabled"], bool) or not (0.5 <= v["minKm"] <= v["maxKm"] <= 500): raise HTTPException(400, "radius km must be 0.5 ≤ min ≤ max ≤ 500")
+        elif k == "packages":               # R90: admin-set packages (ads_goals)
+            from . import ads_goals as _AG; v = _AG.check_packages(v)
         elif k in ("placeRates", "fees"):   # R82: place prices and platform fees (ad_pricing)
             from . import ad_pricing as _AP; v = _AP.check(k, v)
         elif k in ("requireVerified", "personalization", "usePriceBook", "allIndiaUsesHighest"):
