@@ -1,3 +1,4 @@
+import { PlannedStrip } from '../PlannedStrip';
 import { useScreenGuard } from '../../lib/useScreenGuard';
 import { gamesOn } from '../../lib/games';
 import { downloadPdf } from '../../lib/downloadPdf';
@@ -264,6 +265,7 @@ export function ChatRoom({ navigation, route }: any) {
           </CCard>) : null}
         {msgs.some(m => m.pinned) ? <View style={{ backgroundColor: CC.surface, borderRadius: 14, padding: 10, marginBottom: 10, borderWidth: 1, borderColor: CC.line }}><Text style={ct.tiny}>PINNED</Text>{msgs.filter(m => m.pinned).slice(-3).map(m => <Text key={m.id} numberOfLines={1} style={{ fontWeight: '700', marginTop: S.xs }}>• {parseToken(m.text) ? 'Special card' : m.text}</Text>)}</View> : null}
         {!netOn ? <View style={{ backgroundColor: CC.sunSoft, padding: 10, borderRadius: 12, marginBottom: 10 }}><Text style={{ fontWeight: '700', color: CC.ink }}>You're offline — reading saved chats. New messages send automatically when you're back.</Text></View> : null}
+        <PlannedStrip convId={id} />
         {c.group ? <GroupWelcome id={id} pinned={msgs.filter(m => m.pinned).length} onOpenInfo={() => navigation.navigate('GroupInfo', { id })} /> : null}
         {msgs.map(m => <React.Fragment key={m.id}>{(() => { const t = m.from !== 'me' && m.id === tipFor ? scamTip(m.plain ?? m.text) : null;  // curated #088: one tip per chat, on device
           return t ? <View style={{ backgroundColor: CC.sunSoft, borderRadius: 12, padding: 10, marginBottom: 6 }} accessibilityRole="alert"><Text style={{ fontWeight: '700', color: CC.ink }}>Safety tip</Text><Text style={{ color: CC.ink, marginTop: 2 }}>{t.tip}</Text></View> : null; })()}
