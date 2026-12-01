@@ -1,13 +1,13 @@
 """Media piece two: media_files.scope (nullable: NULL = audience until computed) and media_uses. No data job: scope is computed on first serve and by the repair.
 
 Revision ID: a1c3e5a7c9e2
-Revises: d4f6a8c0e2b5
+Revises: a1d3f5b7c9e2
 """
 from alembic import op
 import sqlalchemy as sa
 
 revision = "a1c3e5a7c9e2"
-down_revision = "d4f6a8c0e2b5"
+down_revision = "a1d3f5b7c9e2"
 branch_labels = None
 depends_on = None
 
