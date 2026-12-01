@@ -1,0 +1,30 @@
+"""R90 (vibeloop8): job_posts / job_applications / credit_entries. No database needed.
+Owner rule (vibeloop1): credits are earned or granted only; nothing that buys, pays, pays out or refunds may touch credit_entries."""
+import pathlib, re
+from app import models as M, export_tables as X
+
+APP = pathlib.Path(M.__file__).parent
+MONEY = re.compile(r"(pay|payout|purchase|checkout|refund|invoice|ledger|journal|razorpay|stripe|wallet_topup|billing)", re.I)
+
+
+def test_no_money_path_touches_credits():
+    """No money module names CreditEntry/credit_entries, and the credits module imports no money module."""
+    bad = [p.name for p in APP.rglob("*.py") if MONEY.search(p.stem) and re.search(r"CreditEntry|credit_entries", p.read_text())]
+    assert bad == []
+    for p in APP.rglob("credits*.py"):
+        src = p.read_text()
+        assert not re.search(r"^\s*(from|import)\s+\S*(ledger|journal|payments?|payouts?|refunds?|billing|razorpay)\b", src, re.M), p.name
+
+
+def test_tables_are_placed_for_export_and_erasure():
+    from app.routes_trust import _user_fk_columns
+    fks = set(_user_fk_columns())
+    assert {("job_posts", "owner_id"), ("job_applications", "applicant_id"), ("credit_entries", "user_id")} <= fks   # erased by the FK sweep
+    for t in ("job_posts", "job_applications", "credit_entries"):
+        assert X.unplaced(M.Base.metadata.tables[t]) == [], t
+    assert "contact_enc" not in X.OWN["job_applications"]       # encrypted contact never leaves in an export
+
+
+def test_job_application_cascades_with_its_post():
+    fk = next(iter(M.JobApplication.__table__.c.job_id.foreign_keys))
+    assert fk.ondelete == "CASCADE"

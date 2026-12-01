@@ -790,3 +790,40 @@ class AiModel(Base):
     parent_version: Mapped[int | None] = mapped_column(Integer, nullable=True); note: Mapped[str] = mapped_column(String(300), default="", server_default="")
     __table_args__ = (UniqueConstraint("name", "version", name="uq_ai_models_name_version"), Index("ix_ai_models_name_status", "name", "status"),
                       Index("uq_ai_models_one_active", "name", "mode", unique=True, postgresql_where=text("status = 'active'"), sqlite_where=text("status = 'active'")))
+
+
+# ---- R90 (vibeloop8): jobs marketplace, applications + interviews (call_links), credits wallet. All OFF by default.
+class JobPost(Base):
+    """A job someone offers. pay_text is free text: no money moves here."""
+    __tablename__ = "job_posts"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("jb"))
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    org_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    title: Mapped[str] = mapped_column(String(120)); body: Mapped[str] = mapped_column(Text, default="")
+    place: Mapped[str | None] = mapped_column(String(120), nullable=True); district: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    pay_text: Mapped[str | None] = mapped_column(String(80), nullable=True); kind: Mapped[str] = mapped_column(String(16), default="full")
+    status: Mapped[str] = mapped_column(String(12), default="draft", server_default="draft")
+    created_at: Mapped[int] = mapped_column(BigInteger, default=now_ms); closed_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    __table_args__ = (Index("ix_job_posts_status_district", "status", "district"),)
+
+class JobApplication(Base):
+    """One application. contact_enc is crypto_store-encrypted; only the applicant and the post's owner read it. Interviews reuse call_links."""
+    __tablename__ = "job_applications"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("ja"))
+    job_id: Mapped[str] = mapped_column(ForeignKey("job_posts.id", ondelete="CASCADE"), index=True)
+    applicant_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    note: Mapped[str] = mapped_column(String(1000), default=""); contact_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
+    resume_media_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    status: Mapped[str] = mapped_column(String(12), default="sent", server_default="sent")
+    interview_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True); call_link_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+    __table_args__ = (UniqueConstraint("job_id", "applicant_id", name="uq_job_applications_job_applicant"),)
+
+class CreditEntry(Base):
+    """Credits wallet: earned or granted only, never bought, never cashed out, never in ledger/journal. Append-only; balance = SUM(delta) >= 0."""
+    __tablename__ = "credit_entries"
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    delta: Mapped[int] = mapped_column(Integer); reason: Mapped[str] = mapped_column(String(40)); ref: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    by: Mapped[str] = mapped_column(String(40), default="system", server_default="system"); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+    __table_args__ = (Index("ix_credit_entries_user_at", "user_id", "at"),)
