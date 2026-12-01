@@ -14,8 +14,11 @@ test('shoot-out ends early when one side cannot catch up, and goes to sudden dea
   let t = shootoutNew(); for (let i = 0; i < 5; i++) { t = take(t, g); t = take(t, g); } assert.equal(t.winner, null); t = take(t, g); t = take(t, m); assert.equal(t.winner, 0);
 });
 import { readFileSync } from 'node:fs';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 test('Football screen: switch exactly true, no difficulty UI, registered', () => {
-  const s = readFileSync(new URL('../src/screens/games16/Football.tsx', import.meta.url), 'utf8'); assert.match(s, /game_football === true/); assert.ok(!/[Dd]ifficulty|Level \d|Easy|Medium/.test(s.replace(/^\/\/.*$/gm, '')));
-  assert.match(readFileSync(new URL('../src/screens/GamesHub.tsx', import.meta.url), 'utf8'), /football: 'GameFootball'/);
+  const s = __RFS(new URL('../src/screens/games16/Football.tsx', import.meta.url), 'utf8'); assert.match(s, /game_football === true/); assert.ok(!/[Dd]ifficulty|Level \d|Easy|Medium/.test(s.replace(/^\/\/.*$/gm, '')));
+  assert.match(__RFS(new URL('../src/screens/GamesHub.tsx', import.meta.url), 'utf8'), /football: 'GameFootball'/);
   assert.match(s, /accessibilityLabel={`Shoot /);   // zones are real buttons (SVG onPress can miss clicks on the web)
 });

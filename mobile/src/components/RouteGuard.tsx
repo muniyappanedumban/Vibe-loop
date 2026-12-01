@@ -1,5 +1,6 @@
 // Screens opened without the id they need (deep link, web /app/ crawl, stale back stack) show a friendly
 // "nothing to show" state with a way back, instead of crashing. Wraps the screen so hook order never changes.
+import { t as $t } from '../lib/config';
 import React from 'react';
 import { Text } from 'react-native';
 import { S, T } from '../theme/tokens';
@@ -11,7 +12,7 @@ export function MissingParam({ navigation, what }: { navigation?: any; what: str
     <Screen>
       <Header title={what} />
       <Card><Text style={T.small}>{`We couldn't find this ${what.toLowerCase()} — the link may be old or incomplete.`}</Text></Card>
-      <Btn title="Go back" icon="back" style={{ marginTop: S.lg }} onPress={back} />
+      <Btn title={$t("app.components.RouteGuard.go_back", "Go back")} icon="back" style={{ marginTop: S.lg }} onPress={back} />
     </Screen>
   );
 }

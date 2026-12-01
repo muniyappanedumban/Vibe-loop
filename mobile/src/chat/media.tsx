@@ -1,5 +1,6 @@
 // Hush photos & videos: picker (gallery + camera), inline chat bubble, and a fullscreen viewer.
 // Files go through the resumable upload + offline outbox (chat.send / chat.postStatus with a file).
+import { t as $t } from '../lib/config';
 import { MoModal } from '../lib/motion';
 import React, { useState } from 'react';
 import { View, Text, Pressable, Image, Modal, StyleSheet, ActivityIndicator, PanResponder, useWindowDimensions } from 'react-native';
@@ -37,7 +38,7 @@ export function ChatMediaBubble({ att, caption, me, pending, progress, failed, o
     <View style={{ width: 230 }}>
       <Pressable onPress={onLoad} accessibilityRole="button" accessibilityLabel={`Load ${kind === 'video' ? 'video' : 'photo'}`} style={[st.frame, { height: 120, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,.08)' }]}>
         <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>⬇ Tap to load {kind === 'video' ? 'video' : 'photo'}</Text>
-        {att.size ? <Text style={{ fontSize: 11, color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft, marginTop: 4 }}>{(att.size / 1048576).toFixed(1)} MB</Text> : null}
+        {att.size ? <Text style={{ fontSize: 11, color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft, marginTop: 4 }}>{(att.size / 1048576).toFixed(1)} {$t("app.chat.media.mb", "MB")}</Text> : null}
       </Pressable>
       {caption ? <Text style={{ marginTop: 6, color: me ? '#fff' : CC.ink, fontWeight: '600' }}>{caption}</Text> : null}
     </View>
@@ -45,7 +46,7 @@ export function ChatMediaBubble({ att, caption, me, pending, progress, failed, o
   return (
     <View style={{ width: 230 }}>
       <Pressable onPress={pending ? undefined : bad ? again : onOpen} accessibilityRole="button" accessibilityLabel={bad ? 'Couldn’t load. Tap to try again' : kind === 'video' ? 'Play video' : 'Open photo'} style={st.frame}>
-        {!uri ? null : bad ? <View style={[st.center, { padding: 14 }]}><Text style={st.pendT}>This {kind === 'video' ? 'video' : 'photo'} couldn’t be loaded. It may still be in a safety check, or removed. Tap to try again.</Text></View> : kind === 'image' ? <Image source={{ uri }} onError={broke} style={{ width: '100%', height: h }} resizeMode="cover" /> : <InlineVideo uri={uri} h={h} onError={broke} />}
+        {!uri ? null : bad ? <View style={[st.center, { padding: 14 }]}><Text style={st.pendT}>{$t("app.chat.media.this", "This")} {kind === 'video' ? 'video' : 'photo'} {$t("app.chat.media.couldn_t_be_loaded_it_may_still_be_in_a_", "couldn’t be loaded. It may still be in a safety check, or removed. Tap to try again.")}</Text></View> : kind === 'image' ? <Image source={{ uri }} onError={broke} style={{ width: '100%', height: h }} resizeMode="cover" /> : <InlineVideo uri={uri} h={h} onError={broke} />}
         {kind === 'video' && !pending && !bad ? <View style={st.center}><View style={st.play}><Text style={{ color: '#fff', fontSize: 22, marginLeft: 3 }}>▶</Text></View></View> : null}
         {kind === 'video' && att.durationSec ? <View style={st.badge}><Text style={st.badgeT}>{fmtDur(att.durationSec)}</Text></View> : null}
         {pending ? <View style={[st.center, { backgroundColor: 'rgba(0,0,0,.35)' }]}>{failed ? <Text style={st.pendT}>{failed}</Text> : <><ActivityIndicator color="#fff" /><Text style={st.pendT}>{progress ? `Uploading ${Math.round(progress * 100)}%` : 'Waiting to send…'}</Text></>}</View> : null}
@@ -86,7 +87,7 @@ export function ZoomImage({ uri, edit }: { uri: string; edit?: any }) {
     },
     onPanResponderRelease: () => setT(c => c.k <= 1.02 ? { k: 1, x: 0, y: 0 } : c),
   }), []);
-  return <View style={StyleSheet.absoluteFill} {...pr.panHandlers}><View accessible accessibilityLabel="Photo, pinch to zoom" style={[StyleSheet.absoluteFill, { justifyContent: 'center', transform: [{ translateX: t.x }, { translateY: t.y }, { scale: t.k }] }]}>
+  return <View style={StyleSheet.absoluteFill} {...pr.panHandlers}><View accessible accessibilityLabel={$t("app.chat.media.photo_pinch_to_zoom", "Photo, pinch to zoom")} style={[StyleSheet.absoluteFill, { justifyContent: 'center', transform: [{ translateX: t.x }, { translateY: t.y }, { scale: t.k }] }]}>
     {edit ? <EditedMedia uri={uri} edit={edit} width={W} /> : <Image source={{ uri }} resizeMode="contain" style={StyleSheet.absoluteFill} />}</View></View>;
 }
 /** Fullscreen viewer for a photo or video (tap ✕ or back to close). */
@@ -96,7 +97,7 @@ export function MediaViewer({ media, onClose }: { media: ViewMedia | null; onClo
       <View style={{ flex: 1, backgroundColor: '#000' }}>
         {media ? (media.kind === 'image' ? <ZoomImage uri={absUrl(media.uri)} edit={media.photoEdit} /> : <FullVideo uri={absUrl(media.uri)} edit={media.edit} />) : null}
         {media?.caption ? <View style={st.cap}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{media.caption}</Text></View> : null}
-        <Pressable onPress={onClose} style={st.close} accessibilityLabel="Close viewer" accessibilityRole="button"><ChatIcon name="close" size={22} color="#fff" /></Pressable>
+        <Pressable onPress={onClose} style={st.close} accessibilityLabel={$t("app.chat.media.close_viewer", "Close viewer")} accessibilityRole="button"><ChatIcon name="close" size={22} color="#fff" /></Pressable>
       </View>
     </MoModal>
   );

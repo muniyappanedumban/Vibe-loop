@@ -1,3 +1,4 @@
+import { t as $t } from '../lib/config';
 import { Mo } from '../lib/motionKit';
 import { Folded } from '../components/Folded';
 import { canComment, COMMENTS_OFF } from '../lib/postInteractions';
@@ -70,17 +71,17 @@ export function Comments({ route }: any) {
     <View key={c.id} style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
       <Avatar name={u?.name ?? '?'} hue={u?.hue ?? 200} size={child ? 28 : 34} uri={u?.avatar} />
       <View style={{ flex: 1 }}>
-        {c.pinned ? <Mo motionKey="glow.r72_glow_feed_comment_pin_slide_top" trigger={c.pinned}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 2 }}><Icon name="pin" size={12} color={C.violet} /><Text style={[T.tiny, { color: C.violet }]}>PINNED BY AUTHOR</Text></View></Mo> : null}
+        {c.pinned ? <Mo motionKey="glow.r72_glow_feed_comment_pin_slide_top" trigger={c.pinned}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 2 }}><Icon name="pin" size={12} color={C.violet} /><Text style={[T.tiny, { color: C.violet }]}>{$t("app.screens.Micro.pinned_by_author", "PINNED BY AUTHOR")}</Text></View></Mo> : null}
         <Text style={{ fontWeight: '700' }} numberOfLines={1}>{u?.handle ?? 'someone'} <Text style={T.small}>{ago(c.at)}{c.editedAt ? ' · edited' : ''}</Text></Text>
         {child && byId(c.replyTo) ? <Text style={[T.small, { color: C.violet }]} numberOfLines={1}>↳ {(byId(c.replyTo)!.user ?? creator(byId(c.replyTo)!.by))?.handle ?? ''}</Text> : null}
         {stk ? <VibeMoji id={stk.id} size={44} /> : c.text ? <Folded folded={(c as any).folded} style={{ marginTop: 2, lineHeight: 20 }}>{c.text}</Folded> : null}
         {c.moji ? <View style={{ marginTop: 4 }}><VibeMoji id={c.moji} size={56} /></View> : null}
-        {c.mediaUrl ? (isVideoUrl(c.mediaUrl) ? <View style={{ width: 200, marginTop: 6, borderRadius: 14, overflow: 'hidden' }} accessibilityLabel="Video reply"><VideoClip uri={mediaUri(c.mediaUrl)!} h={260} /></View>
-          : <Image source={{ uri: mediaUri(c.mediaUrl)! }} style={{ width: 180, height: 180, borderRadius: 14, marginTop: 6, backgroundColor: C.line }} accessibilityLabel="Photo reply" />) : null}
+        {c.mediaUrl ? (isVideoUrl(c.mediaUrl) ? <View style={{ width: 200, marginTop: 6, borderRadius: 14, overflow: 'hidden' }} accessibilityLabel={$t("app.screens.Micro.video_reply", "Video reply")}><VideoClip uri={mediaUri(c.mediaUrl)!} h={260} /></View>
+          : <Image source={{ uri: mediaUri(c.mediaUrl)! }} style={{ width: 180, height: 180, borderRadius: 14, marginTop: 6, backgroundColor: C.line }} accessibilityLabel={$t("app.screens.Micro.photo_reply", "Photo reply")} />) : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 4 }}>
-          <Pressable onPress={() => act(() => call('POST', `/comments/${c.id}/like`))} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityState={{ selected: !!c.liked }} accessibilityLabel="Glow comment"><Mo motionKey="glow.r72_glow_feed_comment_like_pip" trigger={c.liked}><Text style={[T.small, c.liked && { color: C.violet }]}>♥ {c.likes || ''}</Text></Mo></Pressable>
-          <Pressable onPress={() => { setEditing(null); setReplyTo(c); }} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityLabel="Reply"><Text style={T.small}>Reply</Text></Pressable>
-          {c.mine && !stk ? <Pressable onPress={() => { setReplyTo(null); setEditing(c); setTxt(c.text); }} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityLabel="Edit comment"><Text style={T.small}>Edit</Text></Pressable> : null}
+          <Pressable onPress={() => act(() => call('POST', `/comments/${c.id}/like`))} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityState={{ selected: !!c.liked }} accessibilityLabel={$t("app.screens.Micro.glow_comment", "Glow comment")}><Mo motionKey="glow.r72_glow_feed_comment_like_pip" trigger={c.liked}><Text style={[T.small, c.liked && { color: C.violet }]}>♥ {c.likes || ''}</Text></Mo></Pressable>
+          <Pressable onPress={() => { setEditing(null); setReplyTo(c); }} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityLabel={$t("app.screens.Micro.reply", "Reply")}><Text style={T.small}>{$t("app.screens.Micro.reply", "Reply")}</Text></Pressable>
+          {c.mine && !stk ? <Pressable onPress={() => { setReplyTo(null); setEditing(c); setTxt(c.text); }} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityLabel={$t("app.screens.Micro.edit_comment", "Edit comment")}><Text style={T.small}>{$t("app.screens.Micro.edit", "Edit")}</Text></Pressable> : null}
           {isAuthor && !child ? <Pressable onPress={() => act(() => call('POST', `/comments/${c.id}/pin`))} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityLabel={c.pinned ? 'Unpin comment' : 'Pin comment'}><Text style={T.small}>{c.pinned ? 'Unpin' : 'Pin'}</Text></Pressable> : null}
           {c.mine || isAuthor ? <Pressable onPress={() => { if (sureDel !== c.id) { setSureDel(c.id); return; } setSureDel(null); act(() => call('DELETE', `/comments/${c.id}`)); }} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityLabel={sureDel === c.id ? 'Confirm delete comment' : 'Delete comment'}><Text style={[T.small, sureDel === c.id && { color: C.danger, fontWeight: '700' }]}>{sureDel === c.id ? 'Tap again to delete' : 'Delete'}</Text></Pressable> : null}
         </View>
@@ -88,20 +89,20 @@ export function Comments({ route }: any) {
     </View>); };
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title="Comments" sub="Be kind — Comment Guard is on" />
+      <Header title={$t("app.screens.Micro.comments", "Comments")} sub={$t("app.screens.Micro.be_kind_comment_guard_is_on", "Be kind — Comment Guard is on")} />
       <EchoPanel postId={pid} isAuthor={isAuthor} show={show} />
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{([['top', 'Top'], ['new', 'Newest'], ['old', 'Oldest']] as const).map(([k, l]) => <Chip key={k} label={l} active={sort === k} onPress={() => { setSort(k); reload(k); }} />)}</View>
       {roots.map(c => tree(c, 0))}
-      {cursor ? <Btn small kind="ghost" title="Load more" onPress={() => load(true)} /> : null}
+      {cursor ? <Btn small kind="ghost" title={$t("app.screens.Micro.load_more", "Load more")} onPress={() => load(true)} /> : null}
       {!items.length || phase !== 'ok' ? <LoadState offline={phase === 'offline'} loading={phase === 'loading' && !items.length} err={phase === 'err' ? loadErr : null} onRetry={() => reload()} empty={!items.length ? 'No comments yet — start it.' : null} /> : null}
       {replyTo || editing ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.violetSoft, borderRadius: 12, padding: 10, marginTop: S.sm }}>
         <Icon name={editing ? 'text' : 'comment'} size={16} color={C.violet} />
         <Text style={[T.small, { flex: 1, color: C.ink }]} numberOfLines={1}>{editing ? 'Editing your comment' : `Replying to ${(replyTo!.user ?? creator(replyTo!.by))?.handle ?? 'comment'}`}</Text>
-        <Pressable accessibilityRole="button" onPress={reset} accessibilityLabel="Cancel"><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View> : null}
+        <Pressable accessibilityRole="button" onPress={reset} accessibilityLabel={$t("app.screens.Micro.cancel", "Cancel")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View> : null}
       <SuggestBar text={txt} kind="vibe" onPick={m => send(stickerToken('vibe', m))} />
       {richOn && !editing ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}>
         <Chip icon="image" label={busyPhoto ? 'Uploading…' : 'Photo / video'} onPress={busyPhoto ? undefined : pickPhoto} />
-        <Chip icon="smile" label="VibeMoji" onPress={() => setMojiOpen(true)} />
+        <Chip icon="smile" label={$t("app.screens.Micro.vibemoji", "VibeMoji")} onPress={() => setMojiOpen(true)} />
       </View> : null}
       <ReactionSheet kind="vibe" open={mojiOpen} onClose={() => setMojiOpen(false)} onPick={m => { setMojiOpen(false); sendRich({ moji: m }); }} />
       {commentsOff ? <Text style={T.small}>{COMMENTS_OFF}</Text> : <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field placeholder={replyTo ? 'Write a reply…' : 'Add a comment…'} value={txt} onChangeText={setTxt} maxLength={1000} /></View><Btn small title={editing ? 'Save' : 'Post'} onPress={() => send(txt)} style={{ marginTop: 6 }} /></View>}
@@ -115,7 +116,7 @@ export function LoveTrail({ navigation }: any) {
   useEffect(load, []);
   return (
     <Screen>
-      <Header title="Love Trail" sub="Everything you reacted to — private to you" />
+      <Header title={$t("app.screens.Micro.love_trail", "Love Trail")} sub={$t("app.screens.Micro.everything_you_reacted_to_private_to_you", "Everything you reacted to — private to you")} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {items.map(p => <Pressable key={p.id} style={{ width: '31.5%' }} onPress={() => navigation.navigate('Comments', { id: p.id })}><Media uri={mediaUri(p.mediaUrl)} hue={p.hue ?? 200} lens={lensOf(p)} h={130} radius={12} /></Pressable>)}
       </View>
@@ -136,14 +137,14 @@ export function SaveStack({ navigation, route, topSlot }: any) {
   const unshare = (cid: string, uid: string) => call('DELETE', `/collections/${cid}/members/${uid}`).then(() => load()).catch(e => show(e.message, 'err'));
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title="Save Stack" sub={add ? 'Pick a stack for this Drop' : 'Your collections'} />
+      <Header title={$t("app.screens.Micro.save_stack", "Save Stack")} sub={add ? 'Pick a stack for this Drop' : 'Your collections'} />
       {topSlot}
-      <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field placeholder="New stack name (e.g. Food spots)" value={name} onChangeText={setName} maxLength={40} /></View><Btn small title="Create" style={{ marginTop: 6 }} onPress={() => name.trim() && call('POST', '/collections', { name: name.trim() }).then(() => { setName(''); load(); }).catch(e => show(e.message, 'err'))} /></View>
+      <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field placeholder={$t("app.screens.Micro.new_stack_name_e_g_food_spots", "New stack name (e.g. Food spots)")} value={name} onChangeText={setName} maxLength={40} /></View><Btn small title={$t("app.screens.Micro.create", "Create")} style={{ marginTop: 6 }} onPress={() => name.trim() && call('POST', '/collections', { name: name.trim() }).then(() => { setName(''); load(); }).catch(e => show(e.message, 'err'))} /></View>
       {cols.map(c => (
         <Card key={c.id} style={{ marginBottom: 10 }} onPress={add ? () => call('POST', `/collections/${c.id}/items`, { postId: add }).then(() => { show(`Saved to ${c.name}`); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err')) : undefined}>
-          <Row icon="bookmark" title={c.name} sub={`${c.count ?? (c.items?.length ?? 0)} saved${c.mine === false ? ` · shared by ${c.owner?.name ?? 'a friend'}` : c.shared ? ` · with ${c.members.map((m: any) => m.name.split(' ')[0]).join(', ')}` : ''}`} right={add ? <Tag label="ADD HERE" /> : undefined} />
+          <Row icon="bookmark" title={c.name} sub={`${c.count ?? (c.items?.length ?? 0)} saved${c.mine === false ? ` · shared by ${c.owner?.name ?? 'a friend'}` : c.shared ? ` · with ${c.members.map((m: any) => m.name.split(' ')[0]).join(', ')}` : ''}`} right={add ? <Tag label={$t("app.screens.Micro.add_here", "ADD HERE")} /> : undefined} />
           {!add && c.mine !== false ? <Btn small kind="ghost" title={shareFor === c.id ? 'Done' : 'Share with friends'} onPress={() => openShare(c.id)} /> : null}
-          {!add && c.mine === false ? <Btn small kind="ghost" title="Leave" onPress={() => call('DELETE', `/collections/${c.id}/members/${useSession.getState().activeId}`).then(() => { show('Left the stack'); load(); }).catch(e => show(e.message, 'err'))} /> : null}
+          {!add && c.mine === false ? <Btn small kind="ghost" title={$t("app.screens.Micro.leave", "Leave")} onPress={() => call('DELETE', `/collections/${c.id}/members/${useSession.getState().activeId}`).then(() => { show('Left the stack'); load(); }).catch(e => show(e.message, 'err'))} /> : null}
           {shareFor === c.id ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
             {friends.slice(0, 30).map((f: any) => { const on = (c.members ?? []).some((m: any) => m.id === f.id); return <Chip key={f.id} label={f.name} active={on} onPress={() => (on ? unshare(c.id, f.id) : share(c.id, f.id))} />; })}
           </View> : null}
@@ -157,11 +158,11 @@ export function MoodDrop({ navigation }: any) {
   const [moji, setMoji] = useState(118); const [text, setText] = useState(''); const { toast, show } = useToast();
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title="Mood Drop" sub="Today's vibe in one emoji · lasts 24h" />
+      <Header title={$t("app.screens.Micro.mood_drop", "Mood Drop")} sub={$t("app.screens.Micro.today_s_vibe_in_one_emoji_lasts_24h", "Today's vibe in one emoji · lasts 24h")} />
       <View style={{ alignItems: 'center', marginVertical: 12 }}><VibeMoji id={moji} size={110} /></View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 4 }}>{VIBEMOJI.slice(0, 60).map(item => <Pressable accessibilityRole="button" key={item.id} onPress={() => setMoji(item.id)} style={{ padding: 3, borderRadius: 10, backgroundColor: moji === item.id ? C.violetSoft : 'transparent' }} accessibilityLabel={item.name}><VibeMoji id={item.id} size={30} /></Pressable>)}</View>
-      <View style={{ marginTop: S.lg }}><Field label="Say it in a few words (optional)" value={text} onChangeText={setText} maxLength={40} placeholder="locked in" /></View>
-      <Btn title="Drop my mood" icon="smile" onPress={() => call('PUT', '/me/mood', { moji, text }).then(() => { show('Mood dropped for 24h'); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err'))} />
+      <View style={{ marginTop: S.lg }}><Field label={$t("app.screens.Micro.say_it_in_a_few_words_optional", "Say it in a few words (optional)")} value={text} onChangeText={setText} maxLength={40} placeholder={$t("app.screens.Micro.locked_in", "locked in")} /></View>
+      <Btn title={$t("app.screens.Micro.drop_my_mood", "Drop my mood")} icon="smile" onPress={() => call('PUT', '/me/mood', { moji, text }).then(() => { show('Mood dropped for 24h'); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err'))} />
     </Screen>{toast}</View>
   );
 }

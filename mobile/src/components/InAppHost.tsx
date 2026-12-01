@@ -2,6 +2,7 @@
 // GET /inapp/messages?screen=&module= and shows at most one message at a time (no overlapping), honouring
 // duration, dismiss and CTA. Commercial kinds never in Hush (the server filters; the app double-checks), nothing over
 // calls/sign-in/payments. Older servers (404) → nothing.
+import { t as $t } from '../lib/config';
 import { MoModal } from '../lib/motion';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Modal, AccessibilityInfo } from 'react-native';
@@ -43,7 +44,7 @@ export function InAppHost() {
   const body = (<>
     <View style={{ flex: 1 }}>{m.title ? <Text style={{ color: fg, fontWeight: '800', fontSize: 15 }}>{m.title}</Text> : null}<Text style={{ color: fg, marginTop: m.title ? 2 : 0, lineHeight: 19 }}>{m.text}</Text>
       {m.cta ? <Pressable onPress={() => close('click')} accessibilityRole="link"><Text style={{ color: fg, fontWeight: '800', marginTop: 6, textDecorationLine: 'underline' }}>{m.cta.label}</Text></Pressable> : null}</View>
-    {m.dismissible !== false ? <Pressable onPress={() => close('dismiss')} accessibilityRole="button" accessibilityLabel="Dismiss" hitSlop={10}><Icon name="close" size={18} color={fg} /></Pressable> : null}
+    {m.dismissible !== false ? <Pressable onPress={() => close('dismiss')} accessibilityRole="button" accessibilityLabel={$t("app.components.InAppHost.dismiss", "Dismiss")} hitSlop={10}><Icon name="close" size={18} color={fg} /></Pressable> : null}
   </>);
   if (m.kind === 'popup' || m.kind === 'fullscreen') return (
     <MoModal visible transparent={m.kind === 'popup'} animationType="fade" onRequestClose={() => close('dismiss')}>
@@ -51,7 +52,7 @@ export function InAppHost() {
         <View style={{ backgroundColor: bg, borderRadius: 22, padding: 20 }}>
           {m.title ? <Text style={[T.h2, { color: fg }]}>{m.title}</Text> : null}<Text style={{ color: fg, marginTop: 8, fontSize: 16, lineHeight: 22 }}>{m.text}</Text>
           {m.cta ? <Btn title={m.cta.label} style={{ marginTop: 16 }} onPress={() => close('click')} /> : null}
-          <Btn kind="ghost" title="Close" style={{ marginTop: 8 }} onPress={() => close('dismiss')} />
+          <Btn kind="ghost" title={$t("app.components.InAppHost.close", "Close")} style={{ marginTop: 8 }} onPress={() => close('dismiss')} />
         </View>
       </View>
     </MoModal>);

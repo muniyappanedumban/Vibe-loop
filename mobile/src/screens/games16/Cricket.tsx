@@ -1,6 +1,7 @@
 // R77/R79 first playable: Cricket batting, behind-the-batter 2.5D view drawn in code (stadium, pitch in perspective, stumps, bowler,
 // ball with bounce and shadow). Tap anywhere as the ball arrives. Always the hardest level, no difficulty UI. Two innings, 2 overs, 3 wickets.
 // The moving ball IS the game, so it moves even with Reduce Motion; the shot's flight and celebrations are skipped. Switch: chatGames AND game_cricket (OFF).
+import { t as $t } from '../../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, useWindowDimensions } from 'react-native';
 import Svg, { Rect, Circle, G, Line, Path, Ellipse, Polygon, Defs, LinearGradient, RadialGradient, Stop, Text as SText } from 'react-native-svg';
@@ -32,7 +33,7 @@ export function GameCricket() {
     if (phase === 'ball' && t >= b.arriveMs + 260) finish(play(b, tapped.current));
     if (phase === 'shot' && t >= (rm ? 0 : DUR.longer)) { setT(0); setPhase('ready'); }
   }, [t, phase]);
-  if (!on) return <Screen><Text style={T.small}>This game is turned off by VibeLoop.</Text></Screen>;
+  if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Cricket.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
   function finish(s: Shot) { const n = record(m, s); setShot(s); setM(n); setT(0); setPhase('shot'); if (n.over && n.winner != null) setParty(true); }
   const swing = () => { if (phase === 'ball' && tapped.current == null) { tapped.current = t; if (t >= b.arriveMs - 120) finish(play(b, t)); } };
   const bowl = () => { if (phase === 'ready' && !m.over) { setShot(null); setT(0); setPhase('runup'); } };
@@ -50,7 +51,7 @@ export function GameCricket() {
   const fly = phase === 'shot' && shot && !shot.out && shot.runs >= 4 && !rm ? Math.min(1, t / DUR.longer) : 0;
   return <Screen><View testID="game-cricket">
     <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{names.map((n, i) => { const I = m.inn[i]; return <View key={i} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: m.batting === i && !m.over ? 2 : 1, borderColor: m.batting === i && !m.over ? '#3E63DD' : C.line, backgroundColor: m.batting === i && !m.over ? '#E8EEFD' : C.surface }}>
-      <Text numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}{m.batting === i && !m.over ? ' 🏏' : ''}</Text><Text style={{ fontWeight: '800', fontSize: 18, color: C.ink }}>{I.runs}/{I.wkts}</Text><Text style={T.small}>{overs(I.balls)} of {OVERS} overs</Text></View>; })}</View>
+      <Text numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}{m.batting === i && !m.over ? ' 🏏' : ''}</Text><Text style={{ fontWeight: '800', fontSize: 18, color: C.ink }}>{I.runs}/{I.wkts}</Text><Text style={T.small}>{overs(I.balls)} {$t("app.screens.games16.Cricket.of", "of")} {OVERS} {$t("app.screens.games16.Cricket.overs", "overs")}</Text></View>; })}</View>
     <Pressable testID="game-cricket-field" accessibilityRole="button" accessibilityLabel={phase === 'ball' ? 'Swing' : 'Bowl'} onPress={phase === 'ball' ? swing : bowl} style={{ alignSelf: 'center', borderRadius: 18, overflow: 'hidden' }}>
       <Svg width={W} height={H}>
         <Defs><LinearGradient id="ck-sky" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#0F1C4D" /><Stop offset="1" stopColor="#2B4C9B" /></LinearGradient>
@@ -78,13 +79,13 @@ export function GameCricket() {
           <Path d={`M${cx - 48},${yB - 8} h28 l-2,-40 h-24 z`} fill={m.batting ? '#E5484D' : '#3E63DD'} /><Circle cx={cx - 34} cy={yB - 60} r={11} fill="#1F2A44" /><Rect x={cx - 44} y={yB - 62} width={20} height={6} rx={2} fill="#9AA7C7" />
           <G transform={`rotate(${batAngle} ${cx - 22} ${yB - 30})`}><Rect x={cx - 24} y={yB - 30} width={8} height={46} rx={3} fill="#E3B76F" stroke="#9C6B2F" strokeWidth={1} /><Rect x={cx - 23} y={yB - 44} width={6} height={16} rx={2} fill="#2B2D6E" /></G></G>
         {phase === 'shot' && shot ? <SText fontFamily="sans-serif" x={cx} y={H * 0.5} fontSize={shot.kind === 'six' || shot.kind === 'four' || shot.out ? 40 : 22} fontWeight="900" fill={shot.out ? '#FF6B6B' : '#FFFFFF'} stroke="#0008" strokeWidth={1} textAnchor="middle">{shot.out ? 'OUT' : shot.kind === 'six' ? 'SIX' : shot.kind === 'four' ? 'FOUR' : shot.runs ? `${shot.runs}` : '•'}</SText> : null}
-        <SText fontFamily="sans-serif" x={10} y={H - 10} fontSize={11} fill="#fff" opacity={0.85}>{b.speed * 3.6 | 0} km/h · {b.length} · {b.line === 'wide' ? 'wide of off' : `${b.line} stump`}</SText>
+        <SText fontFamily="sans-serif" x={10} y={H - 10} fontSize={11} fill="#fff" opacity={0.85}>{b.speed * 3.6 | 0} {$t("app.screens.games16.Cricket.km_h", "km/h ·")} {b.length} · {b.line === 'wide' ? 'wide of off' : `${b.line} stump`}</SText>
       </Svg>
     </Pressable>
     <Text style={[T.body, { textAlign: 'center', marginTop: S.sm, fontWeight: '700' }]}>{m.over ? (m.tie ? 'A tie!' : `${names[m.winner!]} wins!`) : word}</Text>
     {!m.over ? <Btn title={phase === 'ball' ? 'Swing!' : phase === 'runup' ? 'Bowler running in…' : `Bowl · ball ${inn.balls + 1}`} disabled={phase === 'runup' || phase === 'shot'} onPress={phase === 'ball' ? swing : bowl} style={{ marginTop: S.sm }} />
-      : <Btn kind="ghost" title="New match" onPress={() => { setM(matchNew()); setShot(null); setParty(false); setPhase('ready'); }} style={{ marginTop: S.sm }} />}
-    <Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{OVERS} overs, {WICKETS} wickets each. Timing is everything.</Text>
+      : <Btn kind="ghost" title={$t("app.screens.games16.Cricket.new_match", "New match")} onPress={() => { setM(matchNew()); setShot(null); setParty(false); setPhase('ready'); }} style={{ marginTop: S.sm }} />}
+    <Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{OVERS} {$t("app.screens.games16.Cricket.overs_2", "overs,")} {WICKETS} {$t("app.screens.games16.Cricket.wickets_each_timing_is_everything", "wickets each. Timing is everything.")}</Text>
     <Celebrate show={party} emoji={['🏏', '🏆', '🎉']} onDone={() => setParty(false)} />
   </View></Screen>;
 }

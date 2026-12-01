@@ -2,7 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as K from '../src/lib/seek.ts';
-const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const read = (p: string) => __RFS(new URL(p, import.meta.url), 'utf8');
 
 test('no bar until the length is known', () => { for (const d of [0, NaN, Infinity, -1, undefined, null, '9']) assert.equal(K.range(d), null); assert.deepEqual(K.range(45), { a: 0, b: 45 }); });
 test('trim: only the trimmed part, never past the real end', () => {

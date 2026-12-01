@@ -1,4 +1,5 @@
 // Creator-studio money screens (Go-Live Gate, Bag Check, Cashout) — restored; shown only when admin keeps their screens ON.
+import { t as $t } from '../lib/config';
 import { FlipIn, Slide, Drop } from '../lib/motionKit';
 import React, { useEffect, useState } from 'react';
 import { KycStatusCard } from './PayoutDetails';
@@ -52,7 +53,7 @@ export function ReleaseGate({ navigation, route }: any) {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Header title="Go-Live Gate" sub="Public only after it earns it" />
+        <Header title={$t("app.screens.Payouts.go_live_gate", "Go-Live Gate")} sub={$t("app.screens.Payouts.public_only_after_it_earns_it", "Public only after it earns it")} />
         <Card dark style={{ flexDirection: 'row', alignItems: 'center', gap: 16, backgroundColor: C.night }}>
           <ScoreRing score={sc} dark size={104} target={l.minScore} />
           <View style={{ flex: 1 }}>
@@ -61,23 +62,23 @@ export function ReleaseGate({ navigation, route }: any) {
             <Text style={{ color: 'rgba(255,255,255,0.6)', marginTop: 8, fontSize: 12, fontWeight: '600' }}>{l.status === 'released' ? 'Already released' : 'Score from real reactions only'}</Text>
           </View>
         </Card>
-        <Section title="Visibility">
+        <Section title={$t("app.screens.Payouts.visibility", "Visibility")}>
           <Text style={T.body}>{RELEASE_SAYS}</Text>
         </Section>
-        <Section title="Rights checklist">
+        <Section title={$t("app.screens.Payouts.rights_checklist", "Rights checklist")}>
           <Card>{items.filter(([k]) => k !== 'synthetic' || synth || true).map(([k, t]) => (
             <Row key={k} icon={checks[k] ? 'check' : 'shield'} tint={checks[k] ? '#0D795C' : C.inkSoft} title={t} sub={k === 'synthetic' && !synth ? 'No synthetic media detected in this draft' : undefined} right={<Toggle value={checks[k]} onChange={v => setChecks({ ...checks, [k]: v })} label={t} />} />
           ))}</Card>
         </Section>
         <View style={{ marginTop: S.xl }}>
           {l.status === 'released' ? (<>
-            <Btn kind="ghost" icon="archive" title="Archive from public · keep private" onPress={() => { st.withdraw(l.id); show('Withdrawn from public. Private version kept.'); }} />
+            <Btn kind="ghost" icon="archive" title={$t("app.screens.Payouts.archive_from_public_keep_private", "Archive from public · keep private")} onPress={() => { st.withdraw(l.id); show('Withdrawn from public. Private version kept.'); }} />
           </>) : (
             <SignButton title={passes ? (allChecked ? 'Hold to sign & release' : 'Complete the checklist') : 'Score too low to release'} disabled={!passes || !allChecked} onSigned={sign} />
           )}
-          <Text style={[T.small, { textAlign: 'center', marginTop: 10 }]}>Signing mints a one-time approval token bound to you, this Loop and a public release. It expires in 5 minutes.</Text>
+          <Text style={[T.small, { textAlign: 'center', marginTop: 10 }]}>{$t("app.screens.Payouts.signing_mints_a_one_time_approval_token_", "Signing mints a one-time approval token bound to you, this Loop and a public release. It expires in 5 minutes.")}</Text>
         </View>
-        <Section title="Publish history">
+        <Section title={$t("app.screens.Payouts.publish_history", "Publish history")}>
           {st.published.map(p => { const L = st.loops.find(x => x.id === p.loopId); return <Row key={p.tokenId} icon="send" title={`${L?.title ?? p.loopId} · ${releasedAs(p.visibility)}`} sub={`Approved by ${p.approver} · ${ago(p.at)}`} />; })}
         </Section>
         <NotReady feature="External platform posting" why="OAuth connections to other platforms aren't set up yet." fallback="always-available manual export from the Library." />
@@ -95,27 +96,27 @@ export function Earnings({ navigation }: any) {
   const by = st.txns.reduce<Record<string, number>>((a, t) => ((a[t.kind] = (a[t.kind] || 0) + t.gross - t.fee), a), {});
   return (
     <Screen>
-      <Header title="Bag Check" sub="Transparent — every fee shown" right={<DemoTag />} />
+      <Header title={$t("app.screens.Payouts.bag_check", "Bag Check")} sub={$t("app.screens.Payouts.transparent_every_fee_shown", "Transparent — every fee shown")} right={<DemoTag />} />
       <KycStatusCard navigation={navigation} />
       <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.bal}>
-        <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '700' }}>Available balance</Text>
+        <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '700' }}>{$t("app.screens.Payouts.available_balance", "Available balance")}</Text>
         {st.txns[0]?.kind === 'tip' && Date.now() - st.txns[0].at < 120000 ? <Drop motionKey="glow.tip_received"><Text style={{ color: '#fff', fontWeight: '800' }}>🪙 Props just arrived</Text></Drop> : null}
         <FlipIn motionKey="glow.earnings"><Text style={{ color: '#fff', fontWeight: '700', fontSize: 40, letterSpacing: -1.5 }}>{money(balanceOf(st))}</Text></FlipIn>
-        <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '600', marginTop: 4 }}>Gross {money(gross)} · platform fee {money(fees)} ({Math.round(PLATFORM_FEE * 100)}%)</Text>
+        <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '600', marginTop: 4 }}>{$t("app.screens.Payouts.gross", "Gross")} {money(gross)} · platform fee {money(fees)} ({Math.round(PLATFORM_FEE * 100)}%)</Text>
         <Svg width="100%" height={70} viewBox="0 0 280 70" style={{ marginTop: 12 }}>
           {days.map((d, i) => <Rect key={i} x={i * 40 + 6} y={66 - (d / mx) * 60} width={26} height={Math.max(4, (d / mx) * 60)} rx={8} fill={i === 6 ? '#2FB67C' : 'rgba(255,255,255,0.35)'} />)}
         </Svg>
-        <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 11, fontWeight: '700' }}>Last 7 days · actual transactions only (no estimates)</Text>
+        <Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 11, fontWeight: '700' }}>{$t("app.screens.Payouts.last_7_days_actual_transactions_only_no_", "Last 7 days · actual transactions only (no estimates)")}</Text>
       </LinearGradient>
-      <Btn title="Request payout" icon="cash" kind="ink" style={{ marginTop: S.lg }} onPress={() => navigation.navigate('Payout')} />
-      <Section title="By stream">
+      <Btn title={$t("app.screens.Payouts.request_payout", "Request payout")} icon="cash" kind="ink" style={{ marginTop: S.lg }} onPress={() => navigation.navigate('Payout')} />
+      <Section title={$t("app.screens.Payouts.by_stream", "By stream")}>
         <Card>{Object.entries(by).map(([k, v]) => <Row key={k} icon={k === 'tip' ? 'star' : k === 'product' ? 'download' : k === 'ticket' ? 'calendar' : k === 'membership' ? 'user' : 'loops'} title={k.replace('_', ' ').replace(/^./, c => c.toUpperCase())} right={<Text style={{ fontWeight: '700', color: C.ink }}>{money(v)}</Text>} />)}</Card>
       </Section>
-      <Section title="Transactions">
+      <Section title={$t("app.screens.Payouts.transactions", "Transactions")}>
         {st.txns.map(t => <Row key={t.id} icon="cash" tint="#0D795C" title={`${t.from} · ${t.kind.replace('_', ' ')}`} sub={`${ago(t.at)} · fee ${money(t.fee)}`} right={<Text style={{ fontWeight: '700', color: '#0D795C' }}>+{money(t.gross - t.fee)}</Text>} />)}
       </Section>
-      <Section title="Payout requests">
-        {st.payouts.length ? st.payouts.map(p => p.status === 'paid' ? <Slide key={p.id} motionKey="both.payout_sent"><Row icon="send" title={`${money(p.amount)} → bank`} sub={`paid · ${ago(p.at)}`} /></Slide> : <Row key={p.id} icon="send" title={money(p.amount)} sub={`${p.status.replace('_', ' ')} · ${ago(p.at)}`} />) : <Text style={T.small}>No payouts yet.</Text>}
+      <Section title={$t("app.screens.Payouts.payout_requests", "Payout requests")}>
+        {st.payouts.length ? st.payouts.map(p => p.status === 'paid' ? <Slide key={p.id} motionKey="both.payout_sent"><Row icon="send" title={`${money(p.amount)} → bank`} sub={`paid · ${ago(p.at)}`} /></Slide> : <Row key={p.id} icon="send" title={money(p.amount)} sub={`${p.status.replace('_', ' ')} · ${ago(p.at)}`} />) : <Text style={T.small}>{$t("app.screens.Payouts.no_payouts_yet", "No payouts yet.")}</Text>}
       </Section>
     </Screen>
   );
@@ -139,22 +140,22 @@ export function Payout({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Header title="Cashout" sub="Requires your signed approval" />
+        <Header title={$t("app.screens.Payouts.cashout", "Cashout")} sub={$t("app.screens.Payouts.requires_your_signed_approval", "Requires your signed approval")} />
         <KycStatusCard navigation={navigation} />
         <Card style={{ alignItems: 'center', paddingVertical: 26 }}>
-          <Text style={T.small}>Amount</Text>
+          <Text style={T.small}>{$t("app.screens.Payouts.amount", "Amount")}</Text>
           <Text style={{ fontSize: 48, fontWeight: '700', letterSpacing: -2, color: C.ink }}>{money(n)}</Text>
-          {live && loadErr ? <View style={{ alignItems: 'center', marginTop: 6 }}><Text style={[T.small, { color: C.danger }]} accessibilityRole="alert">Couldn't load your balance: {loadErr}</Text><Chip label="Retry" onPress={() => setTick(t => t + 1)} /></View>
-            : live && !srv ? <Text style={T.small}>Loading your balance…</Text>
-            : <Text style={T.small}>Available {money(bal)} · minimum {money(minPayout)}{srv?.onHold ? ' · payouts are on hold for your account' : ''}</Text>}
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>{[500, 1000].map(v => <Chip key={v} label={money(v)} onPress={() => setAmt(String(v))} />)}<Chip label="Max" onPress={() => setAmt(String(Math.floor(bal)))} /></View>
+          {live && loadErr ? <View style={{ alignItems: 'center', marginTop: 6 }}><Text style={[T.small, { color: C.danger }]} accessibilityRole="alert">{$t("app.screens.Payouts.couldn_t_load_your_balance", "Couldn't load your balance:")} {loadErr}</Text><Chip label={$t("app.screens.Payouts.retry", "Retry")} onPress={() => setTick(t => t + 1)} /></View>
+            : live && !srv ? <Text style={T.small}>{$t("app.screens.Payouts.loading_your_balance", "Loading your balance…")}</Text>
+            : <Text style={T.small}>{$t("app.screens.Payouts.available", "Available")} {money(bal)} · minimum {money(minPayout)}{srv?.onHold ? ' · payouts are on hold for your account' : ''}</Text>}
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>{[500, 1000].map(v => <Chip key={v} label={money(v)} onPress={() => setAmt(String(v))} />)}<Chip label={$t("app.screens.Payouts.max", "Max")} onPress={() => setAmt(String(Math.floor(bal)))} /></View>
         </Card>
-        <View style={{ marginTop: S.lg }}><Field label="Custom amount" keyboardType="numeric" value={amt} onChangeText={setAmt} /></View>
+        <View style={{ marginTop: S.lg }}><Field label={$t("app.screens.Payouts.custom_amount", "Custom amount")} keyboardType="numeric" value={amt} onChangeText={setAmt} /></View>
         <Card>
-          <Row icon="shield" title="Review" sub="Admins approve payouts before release" />
+          <Row icon="shield" title={$t("app.screens.Payouts.review", "Review")} sub={$t("app.screens.Payouts.admins_approve_payouts_before_release", "Admins approve payouts before release")} />
         </Card>
         <View style={{ marginTop: S.xl }}>
-          <SignButton title="Hold to sign request" disabled={n <= 0 || (live && (!srv || !srv.canRequestPayout || n > bal || n < minPayout))} onSigned={async () => {
+          <SignButton title={$t("app.screens.Payouts.hold_to_sign_request", "Hold to sign request")} disabled={n <= 0 || (live && (!srv || !srv.canRequestPayout || n > bal || n < minPayout))} onSigned={async () => {
             if (online()) { try { await payoutOnline(n); show('Payout requested · pending admin review'); setTimeout(() => navigation.navigate('Earnings'), 900); } catch (e: any) { show(e.message, 'err'); } return; }
             const tok = st.issueToken('payout', `payout:${n}`); const r = st.requestPayout(n, tok.id);
             if (r.ok) { show('Payout requested · pending admin review'); setTimeout(() => navigation.navigate('Earnings'), 900); } else show(r.reason!, 'err');

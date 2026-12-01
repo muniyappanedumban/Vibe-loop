@@ -1,3 +1,4 @@
+import { t as $t } from '../lib/config';
 import { lensOf } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
@@ -74,22 +75,22 @@ export function Profile({ navigation }: any) {
       <ProfileHero tag={((prof as any)?.tagline || 'CREATOR').toUpperCase()} onStat={k => navigation.navigate('FollowList', { uid: useSess.getState().activeId, tab: k === 'following' ? 'following' : 'followers', name: 'You' })}
         user={{ name: prof?.name ?? acct?.name ?? st.user.name, handle: prof?.handle ?? acct?.handle ?? st.user.handle, hue: acct?.hue ?? 280, avatar: prof?.avatar_social ?? srv?.user?.avatar, cover: prof?.cover ?? srv?.user?.cover,
           profileVideo: prof?.profile_video ?? srv?.user?.profileVideo, pronouns: prof?.pronouns, posts: dropCount, followers: srv?.user?.followers ?? 0, following: srv?.user?.following ?? so.following.length }}
-        top={<><IconBtn dark name="search" label="Search" onPress={() => navigation.navigate('Search')} /><IconBtn dark name="gear" label="Settings" onPress={() => navigation.navigate('SettingsHub')} /></>} />
+        top={<><IconBtn dark name="search" label={$t("app.screens.Money.search", "Search")} onPress={() => navigation.navigate('Search')} /><IconBtn dark name="gear" label={$t("app.screens.Money.settings", "Settings")} onPress={() => navigation.navigate('SettingsHub')} /></>} />
       <View style={{ paddingHorizontal: 20 }}>
         <Text style={[T.body, { marginTop: S.sm, lineHeight: 20 }]}>{prof?.social_bio || so.bio}</Text>
         {(prof?.links?.length || (moneyOn && feats.store)) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: 10 }}>
           {(prof?.links ?? []).map((l: string) => <Chip key={l} icon="link" label={l.replace(/^https?:\/\//, '').slice(0, 28)} onPress={() => Linking.openURL(/^https?:/.test(l) ? l : 'https://' + l).catch(() => {})} />)}
-          {moneyOn && feats.store ? <Chip icon="shop" label="My Stash" onPress={() => navigation.navigate('Stash')} /> : null}</View> : null}
+          {moneyOn && feats.store ? <Chip icon="shop" label={$t("app.screens.Money.my_stash", "My Stash")} onPress={() => navigation.navigate('Stash')} /> : null}</View> : null}
         {/* vlq #374: one even row — same 42 px height for buttons and icon buttons; "New Drop" never wraps */}
         <View style={{ flexDirection: 'row', gap: S.sm, marginTop: 14, alignItems: 'center' }}>
-          <Btn small title="Edit profile" kind="ink" style={{ flex: 1 }} onPress={() => navigation.navigate('EditProfile')} />
-          {personasOn && online() ? <IconBtn size={42} name="users" label="Personas" onPress={() => navigation.navigate('Personas')} /> : null}
-          {reelOn && online() ? <IconBtn size={42} name="spark" label="LifeReel" onPress={() => navigation.navigate('LifeReel')} /> : null}
-          {adsOn && online() ? <IconBtn size={42} name="chart" label="Promote my profile" onPress={() => navigation.navigate('BusinessCampaignNew', { kind: 'profile_promotion' })} /> : null}
+          <Btn small title={$t("app.screens.Money.edit_profile", "Edit profile")} kind="ink" style={{ flex: 1 }} onPress={() => navigation.navigate('EditProfile')} />
+          {personasOn && online() ? <IconBtn size={42} name="users" label={$t("app.screens.Money.personas", "Personas")} onPress={() => navigation.navigate('Personas')} /> : null}
+          {reelOn && online() ? <IconBtn size={42} name="spark" label={$t("app.screens.Money.lifereel", "LifeReel")} onPress={() => navigation.navigate('LifeReel')} /> : null}
+          {adsOn && online() ? <IconBtn size={42} name="chart" label={$t("app.screens.Money.promote_my_profile", "Promote my profile")} onPress={() => navigation.navigate('BusinessCampaignNew', { kind: 'profile_promotion' })} /> : null}
           <Btn small title={narrowMe ? 'New' : 'New Drop'} icon="plus" style={{ flex: 1, minWidth: 92 }} onPress={() => navigation.navigate('NewPost')} />
         </View>
         <GetStartedCard navigation={navigation} />
-        {hl.length ? <Section title="Highlights" action="Manage" onAction={() => navigation.navigate('Highlights')}>
+        {hl.length ? <Section title={$t("app.screens.Money.highlights", "Highlights")} action="Manage" onAction={() => navigation.navigate('Highlights')}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14 }}>{hl.map(h => (
             <Pressable key={h.id} style={{ alignItems: 'center', width: 72 }} onPress={() => navigation.navigate('Highlights')} accessibilityRole="button" accessibilityLabel={`Highlight ${h.title}`}>
               <LinearGradient colors={VIVID as any} style={{ width: 66, height: 66, borderRadius: 33, padding: 3 }}><View style={{ flex: 1, borderRadius: 30, backgroundColor: `hsl(${h.hue ?? 260}, 60%, 55%)`, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.bg }}><Icon name="star" size={20} color="#fff" /></View></LinearGradient>
@@ -99,10 +100,10 @@ export function Profile({ navigation }: any) {
         <Section title={`${tab === 'motion' ? 'Flicks' : tab === 'photo' ? 'Photos' : 'Drops'} · ${tab === 'all' ? dropCount : grid.length}`}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{nv.viewer}{grid.map(p => (
             <Pressable key={p.id} style={{ width: PROFILE_W }} accessibilityRole="button" accessibilityLabel={`Open Drop ${p.text.slice(0, 20)}`} onPress={() => online() && openDrop(p)}>{p.kind === 'thought' ? <View style={[s.gridT, { backgroundColor: p.bg ?? C.violet }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }} numberOfLines={5}>{p.text}</Text></View> : <View><Media uri={(p as any).mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={150} radius={6} />{(p as any).mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <View style={s.play}><Icon name="play" size={12} color="#fff" /></View> : null}</View>}</Pressable>))}</View>
-          {postsErr ? <LoadState err={postsErr} onRetry={loadPosts} /> : !srv && postsLoading ? <LoadState loading /> : !mine.length ? <Text style={T.small}>Your Drops show up here. Tap + to make your first one.</Text> : null}
+          {postsErr ? <LoadState err={postsErr} onRetry={loadPosts} /> : !srv && postsLoading ? <LoadState loading /> : !mine.length ? <Text style={T.small}>{$t("app.screens.Money.your_drops_show_up_here_tap_to_make_your", "Your Drops show up here. Tap + to make your first one.")}</Text> : null}
         </Section>
         {/* vlq #374: section cards (config menus.meSections) instead of one long list; Open Hush lives in the Glow⇄Hush switch */}
-        <MeSectionCards module="social" navigation={navigation} title="Tools" />
+        <MeSectionCards module="social" navigation={navigation} title={$t("app.screens.Money.tools", "Tools")} />
       </View>
     </Screen>
   );

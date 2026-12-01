@@ -1,3 +1,4 @@
+import { t as $t } from '../lib/config';
 import { useFeature } from '../lib/config';
 import { ReleaseNotes } from '../components/LoopRelease';
 import React, { useEffect, useState } from 'react';
@@ -27,7 +28,7 @@ export function LoopsScreen({ navigation }: any) {
   const list = loops.filter(l => f === 'all' || l.status === f);
   return (
     <Screen>
-      <Header title="Loop Lab" sub="Private test groups · real people only" right={<IconBtn name="plus" label="New Loop" onPress={() => navigation.navigate('NewLoop')} />} />
+      <Header title={$t("app.screens.Loops.loop_lab", "Loop Lab")} sub={$t("app.screens.Loops.private_test_groups_real_people_only", "Private test groups · real people only")} right={<IconBtn name="plus" label={$t("app.screens.Loops.new_loop", "New Loop")} onPress={() => navigation.navigate('NewLoop')} />} />
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
         {(['all', 'testing', 'released', 'archived'] as const).map(k => <Chip key={k} label={k[0].toUpperCase() + k.slice(1)} active={f === k} onPress={() => setF(k)} />)}
       </View>
@@ -40,17 +41,17 @@ export function LoopsScreen({ navigation }: any) {
               <View style={{ flex: 1, paddingVertical: 4 }}>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}><Tag label={m.label} color={m.color} bg={m.bg} />{l.demo ? <DemoTag /> : null}</View>
                 <Text style={[T.h3, { marginTop: 8 }]} numberOfLines={2}>{l.title}</Text>
-                <Text style={[T.small, { marginTop: 4 }]}>{l.template} · {l.members.length}/{l.sizeLimit} members · {l.drafts.length > 1 ? 'A/B' : 'single'}</Text>
+                <Text style={[T.small, { marginTop: 4 }]}>{l.template} · {l.members.length}/{l.sizeLimit} {$t("app.screens.Loops.members", "members ·")} {l.drafts.length > 1 ? 'A/B' : 'single'}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
                   <View style={{ flex: 1 }}><Bar pct={(b.total / Math.max(1, l.members.length * l.drafts.length)) * 100} /></View>
-                  <Text style={{ fontWeight: '700', fontSize: 12 }}>{b.total} reactions</Text>
+                  <Text style={{ fontWeight: '700', fontSize: 12 }}>{b.total} {$t("app.screens.Loops.reactions", "reactions")}</Text>
                 </View>
               </View>
               <ScoreRing score={sc} size={narrow ? 50 : 62} stroke={narrow ? 6 : 7} label="" />
             </Card>
           );
         })}
-        {!list.length ? <Text style={[T.small, { textAlign: 'center', marginTop: 30 }]}>No Loops here yet.</Text> : null}
+        {!list.length ? <Text style={[T.small, { textAlign: 'center', marginTop: 30 }]}>{$t("app.screens.Loops.no_loops_here_yet", "No Loops here yet.")}</Text> : null}
       </View>
     </Screen>
   );
@@ -73,31 +74,31 @@ export function NewLoop({ navigation, route }: any) {
   };
   const Stepper = ({ v, set, lo, hi, step }: any) => (
     <View style={s.stepper}>
-      <Pressable accessibilityRole="button" onPress={() => set(Math.max(lo, v - step))} style={s.stepBtn} accessibilityLabel="Decrease"><Text style={s.stepTxt}>–</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => set(Math.max(lo, v - step))} style={s.stepBtn} accessibilityLabel={$t("app.screens.Loops.decrease", "Decrease")}><Text style={s.stepTxt}>–</Text></Pressable>
       <Text style={{ fontWeight: '700', fontSize: 22, minWidth: 44, textAlign: 'center' }}>{v}</Text>
-      <Pressable accessibilityRole="button" onPress={() => set(Math.min(hi, v + step))} style={s.stepBtn} accessibilityLabel="Increase"><Text style={s.stepTxt}>+</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => set(Math.min(hi, v + step))} style={s.stepBtn} accessibilityLabel={$t("app.screens.Loops.increase", "Increase")}><Text style={s.stepTxt}>+</Text></Pressable>
     </View>
   );
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Header title={route?.params?.first ? 'Your first Loop' : 'New Loop'} sub="Small, private, honest feedback" />
+        <Header title={route?.params?.first ? 'Your first Loop' : 'New Loop'} sub={$t("app.screens.Loops.small_private_honest_feedback", "Small, private, honest feedback")} />
         <LinearGradient colors={['#EEE8FF', '#FFE6F2']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.tip}>
           <Vibe kind="share" size={36} />
-          <Text style={{ flex: 1, fontWeight: '600', color: C.ink, lineHeight: 19 }}>Members react with <Text style={{ fontWeight: '700' }}>Vibes</Text>. Only the first 24 hours count toward the Loop Score.</Text>
+          <Text style={{ flex: 1, fontWeight: '600', color: C.ink, lineHeight: 19 }}>{$t("app.screens.Loops.members_react_with", "Members react with")} <Text style={{ fontWeight: '700' }}>{$t("app.screens.Loops.vibes", "Vibes")}</Text>. Only the first 24 hours count toward the Loop Score.</Text>
         </LinearGradient>
-        <Field label="Loop title" placeholder="e.g. Chai-break comedy · Ep 5" value={title} onChangeText={setTitle} />
-        <Field label="Opening hook (Version A)" placeholder="The first line viewers hear" value={hook} onChangeText={setHook} />
-        <Text style={[T.tiny, { marginBottom: 8 }]}>TEMPLATE</Text>
+        <Field label={$t("app.screens.Loops.loop_title", "Loop title")} placeholder={$t("app.screens.Loops.e_g_chai_break_comedy_ep_5", "e.g. Chai-break comedy · Ep 5")} value={title} onChangeText={setTitle} />
+        <Field label={$t("app.screens.Loops.opening_hook_version_a", "Opening hook (Version A)")} placeholder={$t("app.screens.Loops.the_first_line_viewers_hear", "The first line viewers hear")} value={hook} onChangeText={setHook} />
+        <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Loops.template", "TEMPLATE")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{TEMPLATES.map(t => <Chip key={t} label={t} active={tpl === t} onPress={() => setTpl(t)} />)}</View>
         <View style={{ flexDirection: 'row', gap: 12, marginTop: S.xl }}>
-          <Card style={{ flex: 1, alignItems: 'center' }}><Text style={T.tiny}>LOOP SIZE (8–50)</Text><Stepper v={size} set={setSize} lo={8} hi={50} step={2} /></Card>
-          <Card style={{ flex: 1, alignItems: 'center' }}><Text style={T.tiny}>MIN SCORE</Text><Stepper v={min} set={setMin} lo={40} hi={95} step={5} /></Card>
+          <Card style={{ flex: 1, alignItems: 'center' }}><Text style={T.tiny}>{$t("app.screens.Loops.loop_size_8_50", "LOOP SIZE (8–50)")}</Text><Stepper v={size} set={setSize} lo={8} hi={50} step={2} /></Card>
+          <Card style={{ flex: 1, alignItems: 'center' }}><Text style={T.tiny}>{$t("app.screens.Loops.min_score", "MIN SCORE")}</Text><Stepper v={min} set={setMin} lo={40} hi={95} step={5} /></Card>
         </View>
         {paidOn ? <Card style={{ marginTop: 12 }}>
-          <Row icon="cash" title="Paid-only Loop" sub="Members pay to join. Platform fee shown before checkout." tint={C.pink} right={<Toggle value={paid} onChange={setPaid} label="Paid-only Loop" />} />
+          <Row icon="cash" title={$t("app.screens.Loops.paid_only_loop", "Paid-only Loop")} sub={$t("app.screens.Loops.members_pay_to_join_platform_fee_shown_b", "Members pay to join. Platform fee shown before checkout.")} tint={C.pink} right={<Toggle value={paid} onChange={setPaid} label={$t("app.screens.Loops.paid_only_loop", "Paid-only Loop")} />} />
         </Card> : null}
-        <Btn title="Open Loop" icon="loops" onPress={go} style={{ marginTop: S.xl }} />
+        <Btn title={$t("app.screens.Loops.open_loop", "Open Loop")} icon="loops" onPress={go} style={{ marginTop: S.xl }} />
       </Screen>
       {toast}
     </View>
@@ -111,7 +112,7 @@ export function LoopDetail({ navigation, route }: any) {
   const [ver, setVer] = useState<'A' | 'B' | undefined>(undefined);
   const [note, setNote] = useState('');
   const { toast, show } = useToast();
-  if (!l) return online() ? <FanReact navigation={navigation} route={route} /> : <Screen><Header title="Loop not found" /></Screen>;   // one I'm a member of isn't in my own list
+  if (!l) return online() ? <FanReact navigation={navigation} route={route} /> : <Screen><Header title={$t("app.screens.Loops.loop_not_found", "Loop not found")} /></Screen>;   // one I'm a member of isn't in my own list
   const sc = loopScore(l, ver); const b = breakdown(l, ver); const h = loopHealth(l); const sen = sentiment(l);
   const left = Math.max(0, l.openedAt + l.windowHours * HOUR - Date.now());
   const recent = newestFirst(l.reactions.filter(r => !ver || r.version === ver));
@@ -119,7 +120,7 @@ export function LoopDetail({ navigation, route }: any) {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Header title={l.title} sub={`${l.template} · ${l.members.length}/${l.sizeLimit} members`} right={<IconBtn name="link" label="Invite link" onPress={() => { const c = st.makeInvite(l.id); show(`One-time invite ${c} · expires in 24h`); }} />} />
+        <Header title={l.title} sub={`${l.template} · ${l.members.length}/${l.sizeLimit} members`} right={<IconBtn name="link" label={$t("app.screens.Loops.invite_link", "Invite link")} onPress={() => { const c = st.makeInvite(l.id); show(`One-time invite ${c} · expires in 24h`); }} />} />
         <LinearGradient colors={['#1B2F86', '#0E1838']} style={s.dark}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
             <ScoreRing score={sc} dark size={124} target={l.minScore} />
@@ -135,7 +136,7 @@ export function LoopDetail({ navigation, route }: any) {
           </View>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
             <View style={s.pill}><Icon name="clock" size={14} color={C.lime} /><Text style={s.pillT}>{left ? `${Math.ceil(left / HOUR)}h left in window` : 'Window closed'}</Text></View>
-            <View style={s.pill}><Icon name="star" size={14} color={C.lime} /><Text style={s.pillT}>Health {h ?? '—'}</Text></View>
+            <View style={s.pill}><Icon name="star" size={14} color={C.lime} /><Text style={s.pillT}>{$t("app.screens.Loops.health", "Health")} {h ?? '—'}</Text></View>
           </View>
         </LinearGradient>
         <ReleaseNotes loopId={l.id} />
@@ -155,20 +156,20 @@ export function LoopDetail({ navigation, route }: any) {
             })}
           </View>
         ) : (
-          <Btn kind="ghost" icon="layers" title="Add Version B for side-by-side test" style={{ marginTop: S.lg }} onPress={() => { st.addVersionB(l.id, { ...l.drafts[0], title: l.drafts[0].title + ' (alt)', hue: (l.drafts[0].hue + 70) % 360 }); show('Version B added'); }} />
+          <Btn kind="ghost" icon="layers" title={$t("app.screens.Loops.add_version_b_for_side_by_side_test", "Add Version B for side-by-side test")} style={{ marginTop: S.lg }} onPress={() => { st.addVersionB(l.id, { ...l.drafts[0], title: l.drafts[0].title + ' (alt)', hue: (l.drafts[0].hue + 70) % 360 }); show('Version B added'); }} />
         )}
 
-        <Section title="Feedback summary">
+        <Section title={$t("app.screens.Loops.feedback_summary", "Feedback summary")}>
           <Card>
-            <Text style={T.small}>On-device keyword summary of {counted(l).length} counted reactions</Text>
+            <Text style={T.small}>{$t("app.screens.Loops.on_device_keyword_summary_of", "On-device keyword summary of")} {counted(l).length} {$t("app.screens.Loops.counted_reactions", "counted reactions")}</Text>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-              <View style={[s.sent, { backgroundColor: C.mintSoft }]}><Text style={{ fontWeight: '700', fontSize: 20, color: '#0D795C' }}>{sen.pos}</Text><Text style={T.small}>positive cues</Text><Text style={{ fontWeight: '700', marginTop: 4 }}>{sen.posTop.join(', ') || '—'}</Text></View>
-              <View style={[s.sent, { backgroundColor: C.dangerSoft }]}><Text style={{ fontWeight: '700', fontSize: 20, color: C.danger }}>{sen.neg}</Text><Text style={T.small}>concerns</Text><Text style={{ fontWeight: '700', marginTop: 4 }}>{sen.negTop.join(', ') || '—'}</Text></View>
+              <View style={[s.sent, { backgroundColor: C.mintSoft }]}><Text style={{ fontWeight: '700', fontSize: 20, color: '#0D795C' }}>{sen.pos}</Text><Text style={T.small}>{$t("app.screens.Loops.positive_cues", "positive cues")}</Text><Text style={{ fontWeight: '700', marginTop: 4 }}>{sen.posTop.join(', ') || '—'}</Text></View>
+              <View style={[s.sent, { backgroundColor: C.dangerSoft }]}><Text style={{ fontWeight: '700', fontSize: 20, color: C.danger }}>{sen.neg}</Text><Text style={T.small}>{$t("app.screens.Loops.concerns", "concerns")}</Text><Text style={{ fontWeight: '700', marginTop: 4 }}>{sen.negTop.join(', ') || '—'}</Text></View>
             </View>
           </Card>
         </Section>
 
-        <Section title="Live reactions" action="See the fan view" onAction={() => navigation.navigate('FanReact', { id: l.id })}>
+        <Section title={$t("app.screens.Loops.live_reactions", "Live reactions")} action="See the fan view" onAction={() => navigation.navigate('FanReact', { id: l.id })}>
           {recent.slice(0, 6).map(r => {
             const m = l.members.find(x => x.id === r.memberId);
             return (
@@ -182,26 +183,26 @@ export function LoopDetail({ navigation, route }: any) {
               </View>
             );
           })}
-          {!recent.length ? <Text style={T.small}>No reactions yet. Share your invite link.</Text> : null}
+          {!recent.length ? <Text style={T.small}>{$t("app.screens.Loops.no_reactions_yet_share_your_invite_link", "No reactions yet. Share your invite link.")}</Text> : null}
         </Section>
 
-        <Section title="Learning notes">
+        <Section title={$t("app.screens.Loops.learning_notes", "Learning notes")}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <View style={{ flex: 1 }}><Field placeholder="Pin a note to this Loop" value={note} onChangeText={setNote} /></View>
-            <Btn title="Pin" small kind="ink" style={{ marginTop: 6 }} onPress={() => { if (note.trim()) { st.addNote(l.id, note.trim()); setNote(''); } }} />
+            <View style={{ flex: 1 }}><Field placeholder={$t("app.screens.Loops.pin_a_note_to_this_loop", "Pin a note to this Loop")} value={note} onChangeText={setNote} /></View>
+            <Btn title={$t("app.screens.Loops.pin", "Pin")} small kind="ink" style={{ marginTop: 6 }} onPress={() => { if (note.trim()) { st.addNote(l.id, note.trim()); setNote(''); } }} />
           </View>
           {l.notes.map((n, i) => <Row key={i} icon="bulb" title={n} tint={C.tangerine} />)}
         </Section>
 
         <Card style={{ marginTop: S.lg }}>
-          <Row icon="eye" title="Silent mode" sub="Pause reaction notifications while testing" right={<Toggle value={l.silent} onChange={() => st.toggleLoopFlag(l.id, 'silent')} label="Silent mode" />} />
-          {online() ? <Row icon="send" title="Draft Bridge" sub="Send this private draft to a friend in Hush for feedback" onPress={() => navigation.navigate('ShareToChat', { type: 'loop', id: l.id, title: l.title })} /> : null}
-          <Row icon="copy" title="Clone Loop" sub="Reuse settings for a new experiment" onPress={() => { const nid = st.cloneLoop(l.id); navigation.replace('LoopDetail', { id: nid }); }} />
+          <Row icon="eye" title={$t("app.screens.Loops.silent_mode", "Silent mode")} sub={$t("app.screens.Loops.pause_reaction_notifications_while_testi", "Pause reaction notifications while testing")} right={<Toggle value={l.silent} onChange={() => st.toggleLoopFlag(l.id, 'silent')} label={$t("app.screens.Loops.silent_mode", "Silent mode")} />} />
+          {online() ? <Row icon="send" title={$t("app.screens.Loops.draft_bridge", "Draft Bridge")} sub={$t("app.screens.Loops.send_this_private_draft_to_a_friend_in_h", "Send this private draft to a friend in Hush for feedback")} onPress={() => navigation.navigate('ShareToChat', { type: 'loop', id: l.id, title: l.title })} /> : null}
+          <Row icon="copy" title={$t("app.screens.Loops.clone_loop", "Clone Loop")} sub={$t("app.screens.Loops.reuse_settings_for_a_new_experiment", "Reuse settings for a new experiment")} onPress={() => { const nid = st.cloneLoop(l.id); navigation.replace('LoopDetail', { id: nid }); }} />
         </Card>
 
         <View style={{ flexDirection: 'row', gap: 10, marginTop: S.xl }}>
-          <Btn title="Archive" kind="ghost" icon="archive" style={{ flex: 1 }} onPress={() => { st.setLoopStatus(l.id, 'archived', `Score ${sc ?? 'n/a'} < ${l.minScore}. ${sen.negTop.length ? 'Concerns: ' + sen.negTop.join(', ') : ''}`); navigation.navigate('Archive'); }} />
-          <Btn title="Release gate" icon="shield" style={{ flex: 1.3 }} onPress={() => navigation.navigate('ReleaseGate', { id: l.id })} />
+          <Btn title={$t("app.screens.Loops.archive", "Archive")} kind="ghost" icon="archive" style={{ flex: 1 }} onPress={() => { st.setLoopStatus(l.id, 'archived', `Score ${sc ?? 'n/a'} < ${l.minScore}. ${sen.negTop.length ? 'Concerns: ' + sen.negTop.join(', ') : ''}`); navigation.navigate('Archive'); }} />
+          <Btn title={$t("app.screens.Loops.release_gate", "Release gate")} icon="shield" style={{ flex: 1.3 }} onPress={() => navigation.navigate('ReleaseGate', { id: l.id })} />
         </View>
       </Screen>
       {toast}
@@ -221,7 +222,7 @@ export function FanReact({ navigation, route }: any) {
   const [anon, setAnon] = useState(false);
   const [as, setAs] = useState(10);
   const { toast, show } = useToast();
-  if (!l) return <Screen><Header title="Loop" />{err ? <LoadError msg={err} onRetry={() => setN(n + 1)} /> : <Text style={T.small}>{live ? 'Loading…' : 'Loop not found'}</Text>}</Screen>;
+  if (!l) return <Screen><Header title={$t("app.screens.Loops.loop", "Loop")} />{err ? <LoadError msg={err} onRetry={() => setN(n + 1)} /> : <Text style={T.small}>{live ? 'Loading…' : 'Loop not found'}</Text>}</Screen>;
   const may = live ? canReact(l, me, ver) : 'yes';
   const mine = live ? (may === 'notMember' ? null : me) : undefined;   // signed in: only for oneself, and only as a member. undefined: the demo
   const d = l.drafts.find((x: any) => x.version === ver) ?? l.drafts[0];
@@ -245,8 +246,8 @@ export function FanReact({ navigation, route }: any) {
     <View style={{ flex: 1, backgroundColor: C.night }}>
       <Screen style={{ backgroundColor: C.night }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-          <IconBtn name="back" dark label="Back" onPress={() => navigation.goBack()} />
-          <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }} numberOfLines={1}>{l.title}</Text><Text style={{ color: 'rgba(255,255,255,0.55)', fontWeight: '600', fontSize: 12 }}>Private draft · fan view</Text></View>
+          <IconBtn name="back" dark label={$t("app.screens.Loops.back", "Back")} onPress={() => navigation.goBack()} />
+          <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }} numberOfLines={1}>{l.title}</Text><Text style={{ color: 'rgba(255,255,255,0.55)', fontWeight: '600', fontSize: 12 }}>{$t("app.screens.Loops.private_draft_fan_view", "Private draft · fan view")}</Text></View>
         </View>
         <Thumb hue={d.hue} w="100%" h={380} radius={30}>
           <View style={{ position: 'absolute', left: 16, right: 16, bottom: 18 }}>
@@ -258,7 +259,7 @@ export function FanReact({ navigation, route }: any) {
             <View style={s.abSwitch}>{l.drafts.map((x: any) => <Pressable key={x.version} onPress={() => setVer(x.version)} style={[s.abBtn, ver === x.version && { backgroundColor: C.lime }]}><Text style={{ fontWeight: '700', color: ver === x.version ? C.ink : '#fff' }}>{x.version}</Text></Pressable>)}</View>
           ) : null}
         </Thumb>
-        <Text style={{ color: '#fff', fontWeight: '700', marginTop: 18, marginBottom: 10 }}>How does this land?</Text>
+        <Text style={{ color: '#fff', fontWeight: '700', marginTop: 18, marginBottom: 10 }}>{$t("app.screens.Loops.how_does_this_land", "How does this land?")}</Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {(['share', 'forme', 'work', 'skip'] as VibeKind[]).map(k => (
             <Pressable accessibilityRole="button" key={k} onPress={() => setKind(k)} accessibilityLabel={VIBE_META[k].label} style={[s.vibeBtn, kind === k && { borderColor: C.lime, backgroundColor: 'rgba(200,244,90,0.12)' }]}>
@@ -266,13 +267,13 @@ export function FanReact({ navigation, route }: any) {
             </Pressable>
           ))}
         </View>
-        <Field placeholder="Tell the creator why (helps quality score)" value={text} onChangeText={setText} multiline style={{ marginTop: 14, backgroundColor: '#1E1938', borderColor: '#2E2752', color: '#fff' } as any} />
+        <Field placeholder={$t("app.screens.Loops.tell_the_creator_why_helps_quality_score", "Tell the creator why (helps quality score)")} value={text} onChangeText={setText} multiline style={{ marginTop: 14, backgroundColor: '#1E1938', borderColor: '#2E2752', color: '#fff' } as any} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-          <Toggle value={anon} onChange={setAnon} label="Anonymous" /><Text style={{ color: '#fff', fontWeight: '700' }}>Send anonymously</Text>
+          <Toggle value={anon} onChange={setAnon} label={$t("app.screens.Loops.anonymous", "Anonymous")} /><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.screens.Loops.send_anonymously", "Send anonymously")}</Text>
         </View>
-        {mine === null ? <Text style={{ color: '#fff', fontWeight: '700' }}>This is what your members see. They react in their own app: nobody can react for them.</Text> : may !== 'yes' ? <Text style={{ color: '#fff', fontWeight: '700' }}>{may === 'done' ? 'You already reacted to this version.' : 'This Loop is locked: reactions are closed.'}</Text> : <Btn title={busy ? 'Sending…' : 'Send reaction'} icon="send" kind="lime" disabled={busy} onPress={submit} />}
-        {mine && may === 'yes' ? <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 11, marginTop: 10, textAlign: 'center' }}>Anonymous: your name and picture aren’t shown. The creator gets a notice when it arrives, and the creator and members can see when two anonymous reactions are from the same person. In a small Loop they may still guess.</Text> : null}
-        {mine === undefined ? <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 11, marginTop: 10, textAlign: 'center' }}>Testing mode: you're recording reactions on behalf of Loop members (server-verified when signed in). Low-effort replies (1–2 characters) do not count toward the score.</Text> : null}
+        {mine === null ? <Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.screens.Loops.this_is_what_your_members_see_they_react", "This is what your members see. They react in their own app: nobody can react for them.")}</Text> : may !== 'yes' ? <Text style={{ color: '#fff', fontWeight: '700' }}>{may === 'done' ? 'You already reacted to this version.' : 'This Loop is locked: reactions are closed.'}</Text> : <Btn title={busy ? 'Sending…' : 'Send reaction'} icon="send" kind="lime" disabled={busy} onPress={submit} />}
+        {mine && may === 'yes' ? <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 11, marginTop: 10, textAlign: 'center' }}>{$t("app.screens.Loops.anonymous_your_name_and_picture_aren_t_s", "Anonymous: your name and picture aren’t shown. The creator gets a notice when it arrives, and the creator and members can see when two anonymous reactions are from the same person. In a small Loop they may still guess.")}</Text> : null}
+        {mine === undefined ? <Text style={{ color: 'rgba(255,255,255,0.45)', fontSize: 11, marginTop: 10, textAlign: 'center' }}>{$t("app.screens.Loops.testing_mode_you_re_recording_reactions_", "Testing mode: you're recording reactions on behalf of Loop members (server-verified when signed in). Low-effort replies (1–2 characters) do not count toward the score.")}</Text> : null}
       </Screen>
       {toast}
     </View>
@@ -284,8 +285,8 @@ export function Archive({ navigation }: any) {
   const arch = st.loops.filter(l => l.status === 'archived');
   return (
     <Screen>
-      <Header title="Flop Files" sub="Every experiment that didn't land — and why" />
-      <LinearGradient colors={['#FFF0E3', '#FFE6F2']} style={s.tip}><Icon name="bulb" color={C.tangerine} /><Text style={{ flex: 1, fontWeight: '600' }}>Failed experiments stay here permanently. Learnings survive even if you delete the media.</Text></LinearGradient>
+      <Header title={$t("app.screens.Loops.flop_files", "Flop Files")} sub={$t("app.screens.Loops.every_experiment_that_didn_t_land_and_wh", "Every experiment that didn't land — and why")} />
+      <LinearGradient colors={['#FFF0E3', '#FFE6F2']} style={s.tip}><Icon name="bulb" color={C.tangerine} /><Text style={{ flex: 1, fontWeight: '600' }}>{$t("app.screens.Loops.failed_experiments_stay_here_permanently", "Failed experiments stay here permanently. Learnings survive even if you delete the media.")}</Text></LinearGradient>
       {arch.map(l => (
         <Card key={l.id} style={{ marginBottom: 12 }}>
           <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -298,13 +299,13 @@ export function Archive({ navigation }: any) {
           </View>
           {l.notes.map((n, i) => <Row key={i} icon="flag" title={n} tint={C.danger} />)}
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-            <Btn small kind="ghost" title="Never suggest again" icon="close" onPress={() => st.neverAgain(l.title)} style={{ flex: 1 }} />
-            <Btn small kind="ink" title="Retry as clone" icon="copy" onPress={() => { const id = st.cloneLoop(l.id); navigation.navigate('LoopDetail', { id }); }} style={{ flex: 1 }} />
+            <Btn small kind="ghost" title={$t("app.screens.Loops.never_suggest_again", "Never suggest again")} icon="close" onPress={() => st.neverAgain(l.title)} style={{ flex: 1 }} />
+            <Btn small kind="ink" title={$t("app.screens.Loops.retry_as_clone", "Retry as clone")} icon="copy" onPress={() => { const id = st.cloneLoop(l.id); navigation.navigate('LoopDetail', { id }); }} style={{ flex: 1 }} />
           </View>
         </Card>
       ))}
-      {!arch.length ? <Text style={T.small}>Nothing archived yet.</Text> : null}
-      <Section title="Never-again list">
+      {!arch.length ? <Text style={T.small}>{$t("app.screens.Loops.nothing_archived_yet", "Nothing archived yet.")}</Text> : null}
+      <Section title={$t("app.screens.Loops.never_again_list", "Never-again list")}>
         {st.neverIdeas.map(i => <Row key={i} icon="close" title={i} tint={C.danger} />)}
       </Section>
     </Screen>

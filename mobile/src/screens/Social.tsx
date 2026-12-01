@@ -1,3 +1,4 @@
+import { t as $t } from '../lib/config';
 import { Folded } from '../components/Folded';
 import { sectionOn } from '../lib/creatorGrowth';
 import { canLike, canComment, controlsOn, COMMENTS_OFF } from '../lib/postInteractions';
@@ -77,9 +78,9 @@ export function SparkRow({ navigation }: any) {
   const sp = useSocial(s => s.sparks); const seen = useSocial(s => s.seenSparks); const me = useStore(s => s.user);
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingHorizontal: 20 }} style={{ marginHorizontal: -20 }}>
-      <Pressable accessibilityRole="button" onPress={() => navigation.navigate('NewPost', { mode: 'story' })} style={{ alignItems: 'center', width: 66 }} accessibilityLabel="Create a Blink">
+      <Pressable accessibilityRole="button" onPress={() => navigation.navigate('NewPost', { mode: 'story' })} style={{ alignItems: 'center', width: 66 }} accessibilityLabel={$t("app.screens.Social.create_a_blink", "Create a Blink")}>
         <View><Avatar name={me.name} hue={280} size={62} /><View style={s.addSpark}><Icon name="plus" size={14} color={C.ink} stroke={3} /></View></View>
-        <Text style={s.sparkName}>Your Blink</Text>
+        <Text style={s.sparkName}>{$t("app.screens.Social.your_blink", "Your Blink")}</Text>
       </Pressable>
       {sp.map((x, i) => { const c = creator(x.by, (x as any).authors); const on = !seen.includes(x.id); return (
         <Pressable accessibilityRole="button" key={x.id} onPress={() => navigation.navigate('Sparks', { start: i })} style={{ alignItems: 'center', width: 66 }} accessibilityLabel={`${c.name} Spark`}>
@@ -157,14 +158,14 @@ export function PostCard({ p, navigation, inDetail = false, active = true, onWat
   if (removed === 'archived') return (
     <Card style={{ marginBottom: S.lg, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <Icon name="eye" size={18} color={C.inkSoft} />
-      <Text style={[T.small, { flex: 1 }]}>Archived — only you can see it now (Me → Archive).</Text>
-      <Pressable onPress={() => { useFlash.setState({ cur: null }); postActions.undoArchive(p.id); }} accessibilityRole="button" accessibilityLabel="Undo archive"><Text style={{ color: C.violet, fontWeight: '700' }}>Undo</Text></Pressable>
+      <Text style={[T.small, { flex: 1 }]}>{$t("app.screens.Social.archived_only_you_can_see_it_now_me_arch", "Archived — only you can see it now (Me → Archive).")}</Text>
+      <Pressable onPress={() => { useFlash.setState({ cur: null }); postActions.undoArchive(p.id); }} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.undo_archive", "Undo archive")}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Social.undo", "Undo")}</Text></Pressable>
     </Card>);
   if (gone) return (
     <Fx on={['archived', 'muted'].includes(gone.reason as string) ? moHide : moNi} kind="rise"><Card style={{ marginBottom: S.lg, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <Icon name="eye" size={18} color={C.inkSoft} />
       <Text style={[T.small, { flex: 1 }]}>{(gone.reason as string) === 'muted' ? `${c.name} is muted for 7 days.` : gone.reason === 'author' ? `You'll see less from ${c.name}.` : 'Got it — you\'ll see fewer posts like this.'}</Text>
-      <Pressable onPress={() => ((gone.reason as string) === 'muted' ? apiCall('DELETE', `/me/content-prefs/${gone.target}`) : apiCall('DELETE', `/me/not-interested/${gone.reason}/${encodeURIComponent(gone.target)}`)).then(() => setGone(null)).catch(() => setGone(null))} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>Undo</Text></Pressable>
+      <Pressable onPress={() => ((gone.reason as string) === 'muted' ? apiCall('DELETE', `/me/content-prefs/${gone.target}`) : apiCall('DELETE', `/me/not-interested/${gone.reason}/${encodeURIComponent(gone.target)}`)).then(() => setGone(null)).catch(() => setGone(null))} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Social.undo", "Undo")}</Text></Pressable>
     </Card></Fx>);
   return (
     <Card style={{ padding: 0, overflow: 'hidden', marginBottom: S.lg }}>
@@ -175,44 +176,44 @@ export function PostCard({ p, navigation, inDetail = false, active = true, onWat
           <Text style={T.small}>{p.place ? `${p.place} · ` : ''}{ago(p.at)} · {p.mood}</Text>
           {(p as any).boosted ? <View style={{ alignSelf: 'flex-start', marginTop: 2 }}><BoostedTag label={(p as any).boostLabel} /></View> : null}
         </View>
-        {p.by !== 'me' ? <Chip label={followLabel(st, p.by)} active={followLabel(st, p.by) === 'Follow'} onPress={() => st.follow(p.by)} /> : <Pressable onPress={togglePin} disabled={pinBusy} accessibilityRole="button" accessibilityState={{ busy: pinBusy, selected: !!(p as any).pinned }} accessibilityLabel="Pin to profile (Pin 3)"><Tag label={(p as any).pinned ? 'PINNED' : 'PIN'} /></Pressable>}
-        <Pressable onPress={() => { setMenu(!menu); setWhy(null); setSure(false); }} hitSlop={10} accessibilityRole="button" accessibilityLabel="Post options"><Fx on={moMenu} kind="pop" changesOnly trigger={menu}><Icon name="more" size={20} color={C.inkSoft} /></Fx></Pressable>
+        {p.by !== 'me' ? <Chip label={followLabel(st, p.by)} active={followLabel(st, p.by) === 'Follow'} onPress={() => st.follow(p.by)} /> : <Pressable onPress={togglePin} disabled={pinBusy} accessibilityRole="button" accessibilityState={{ busy: pinBusy, selected: !!(p as any).pinned }} accessibilityLabel={$t("app.screens.Social.pin_to_profile_pin_3", "Pin to profile (Pin 3)")}><Tag label={(p as any).pinned ? 'PINNED' : 'PIN'} /></Pressable>}
+        <Pressable onPress={() => { setMenu(!menu); setWhy(null); setSure(false); }} hitSlop={10} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.post_options", "Post options")}><Fx on={moMenu} kind="pop" changesOnly trigger={menu}><Icon name="more" size={20} color={C.inkSoft} /></Fx></Pressable>
       </View>
       {menu ? <View style={s.niMenu}>
         {p.by === 'me' ? (<>
-          <Pressable onPress={() => { setMenu(false); navigation.navigate('EditPost', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="wand" size={16} color={C.ink} /><Text style={s.niT}>Edit post · caption, photos, videos</Text></Pressable>
-          {(p as any).audience !== 'quiet' && (p as any).audience !== 'circle' ? <Pressable onPress={() => { setMenu(false); openBoost(); }} style={s.niRow} accessibilityRole="button"><Icon name="bolt" size={16} color={C.ink} /><Text style={s.niT}>Boost this · reach more people</Text></Pressable> : null}
-          {(p as any).audience !== 'quiet' && (p as any).audience !== 'circle' ? <Pressable onPress={() => { setMenu(false); openAdvertise(); }} style={s.niRow} accessibilityRole="button"><Icon name="chart" size={16} color={C.ink} /><Text style={s.niT}>Advertise this Drop · Adforge campaign</Text></Pressable> : null}
-          {dlOn ? <Pressable onPress={() => download(false)} style={s.niRow} accessibilityRole="button"><Icon name="download" size={16} color={C.ink} /><Text style={s.niT}>Save (with VibeLoop label)</Text></Pressable> : null}
-          {dlOn ? <Pressable onPress={() => download(true)} style={s.niRow} accessibilityRole="button"><Icon name="download" size={16} color={C.ink} /><Text style={s.niT}>Save without label</Text></Pressable> : null}
-          {statsOn ? <Pressable onPress={() => { setMenu(false); navigation.navigate('ReachWindows', { postId: p.id, mode: 'glow' }); }} style={s.niRow} accessibilityRole="button"><Icon name="chart" size={16} color={C.ink} /><Text style={s.niT}>Analytics · reach over time</Text></Pressable> : null}
+          <Pressable onPress={() => { setMenu(false); navigation.navigate('EditPost', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="wand" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.edit_post_caption_photos_videos", "Edit post · caption, photos, videos")}</Text></Pressable>
+          {(p as any).audience !== 'quiet' && (p as any).audience !== 'circle' ? <Pressable onPress={() => { setMenu(false); openBoost(); }} style={s.niRow} accessibilityRole="button"><Icon name="bolt" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.boost_this_reach_more_people", "Boost this · reach more people")}</Text></Pressable> : null}
+          {(p as any).audience !== 'quiet' && (p as any).audience !== 'circle' ? <Pressable onPress={() => { setMenu(false); openAdvertise(); }} style={s.niRow} accessibilityRole="button"><Icon name="chart" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.advertise_this_drop_adforge_campaign", "Advertise this Drop · Adforge campaign")}</Text></Pressable> : null}
+          {dlOn ? <Pressable onPress={() => download(false)} style={s.niRow} accessibilityRole="button"><Icon name="download" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.save_with_vibeloop_label", "Save (with VibeLoop label)")}</Text></Pressable> : null}
+          {dlOn ? <Pressable onPress={() => download(true)} style={s.niRow} accessibilityRole="button"><Icon name="download" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.save_without_label", "Save without label")}</Text></Pressable> : null}
+          {statsOn ? <Pressable onPress={() => { setMenu(false); navigation.navigate('ReachWindows', { postId: p.id, mode: 'glow' }); }} style={s.niRow} accessibilityRole="button"><Icon name="chart" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.analytics_reach_over_time", "Analytics · reach over time")}</Text></Pressable> : null}
           {ctlOn ? <Pressable onPress={() => setTurnOff('likesOff', canLike(p))} style={s.niRow} accessibilityRole="switch" accessibilityState={{ checked: !canLike(p) }}><Icon name="heart" size={16} color={C.ink} /><Text style={s.niT}>{canLike(p) ? 'Turn off likes' : 'Turn likes back on'}</Text></Pressable> : null}
           {ctlOn ? <Pressable onPress={() => setTurnOff('commentsOff', canComment(p))} style={s.niRow} accessibilityRole="switch" accessibilityState={{ checked: !canComment(p) }}><Icon name="comment" size={16} color={C.ink} /><Text style={s.niT}>{canComment(p) ? 'Turn off comments' : 'Turn comments back on'}</Text></Pressable> : null}
-          <Pressable onPress={() => { setNo(null); apiCall('POST', `/posts/${p.id}/archive`).then(() => { setMenu(false); setGone({ reason: 'archived', target: p.id } as any); }).catch((e: any) => setNo(`Not archived. ${e?.message ?? 'Please try again.'}`)); }} style={s.niRow} accessibilityRole="button"><Icon name="eye" size={16} color={C.ink} /><Text style={s.niT}>Archive · only you can see it</Text></Pressable>
-          <Pressable onPress={() => { setMenu(false); askDelete(); }} style={s.niRow} accessibilityRole="button" accessibilityLabel="Delete post">
-            <Icon name="trash" size={16} color={C.danger} /><Text style={[s.niT, { color: C.danger }]}>Delete post</Text></Pressable>
+          <Pressable onPress={() => { setNo(null); apiCall('POST', `/posts/${p.id}/archive`).then(() => { setMenu(false); setGone({ reason: 'archived', target: p.id } as any); }).catch((e: any) => setNo(`Not archived. ${e?.message ?? 'Please try again.'}`)); }} style={s.niRow} accessibilityRole="button"><Icon name="eye" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.archive_only_you_can_see_it", "Archive · only you can see it")}</Text></Pressable>
+          <Pressable onPress={() => { setMenu(false); askDelete(); }} style={s.niRow} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.delete_post", "Delete post")}>
+            <Icon name="trash" size={16} color={C.danger} /><Text style={[s.niT, { color: C.danger }]}>{$t("app.screens.Social.delete_post", "Delete post")}</Text></Pressable>
         </>) : (<>
-          {(p as any).mediaKind === 'video' && !(p as any).edit?.duetOf && require('../lib/config').feature('duets') ? <Pressable onPress={() => { setMenu(false); navigation.navigate('Duet', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="play" size={16} color={C.ink} /><Text style={s.niT}>Duet with this video</Text></Pressable> : null}
-          {niOn ? <Pressable onPress={() => setNiAsk(!niAsk)} style={s.niRow} accessibilityRole="button"><Icon name="close" size={16} color={C.ink} /><Text style={s.niT}>Not interested in this post</Text></Pressable> : null}
-          {niOn && niAsk ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: S.md, paddingBottom: S.sm }}>{WHY.map(([k, l]) => <Chip key={k} label={l} onPress={() => notInterested('post', k)} />)}<Chip label="Skip" onPress={() => notInterested('post')} /></View> : null}
-          {niOn && (p as any).interest ? <Pressable onPress={() => notInterested('topic', 'topic')} style={s.niRow} accessibilityRole="button"><Icon name="hash" size={16} color={C.ink} /><Text style={s.niT}>Fewer posts about {(p as any).interest}</Text></Pressable> : null}
-          {niOn ? <Pressable onPress={() => mute('7d')} style={s.niRow} accessibilityRole="button"><Icon name="bell" size={16} color={C.ink} /><Text style={s.niT} numberOfLines={1}>Mute {c.name} for 7 days</Text></Pressable> : null}
-          {niOn ? <Pressable onPress={() => notInterested('author')} style={s.niRow} accessibilityRole="button"><Icon name="user" size={16} color={C.ink} /><Text style={s.niT} numberOfLines={1}>Show less from {c.name}</Text></Pressable> : null}
-          {niOn ? <Pressable onPress={showWhy} style={s.niRow} accessibilityRole="button"><Icon name="bulb" size={16} color={C.ink} /><Text style={s.niT}>Why am I seeing this?</Text></Pressable> : null}
+          {(p as any).mediaKind === 'video' && !(p as any).edit?.duetOf && require('../lib/config').feature('duets') ? <Pressable onPress={() => { setMenu(false); navigation.navigate('Duet', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="play" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.duet_with_this_video", "Duet with this video")}</Text></Pressable> : null}
+          {niOn ? <Pressable onPress={() => setNiAsk(!niAsk)} style={s.niRow} accessibilityRole="button"><Icon name="close" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.not_interested_in_this_post", "Not interested in this post")}</Text></Pressable> : null}
+          {niOn && niAsk ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: S.md, paddingBottom: S.sm }}>{WHY.map(([k, l]) => <Chip key={k} label={l} onPress={() => notInterested('post', k)} />)}<Chip label={$t("app.screens.Social.skip", "Skip")} onPress={() => notInterested('post')} /></View> : null}
+          {niOn && (p as any).interest ? <Pressable onPress={() => notInterested('topic', 'topic')} style={s.niRow} accessibilityRole="button"><Icon name="hash" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.fewer_posts_about", "Fewer posts about")} {(p as any).interest}</Text></Pressable> : null}
+          {niOn ? <Pressable onPress={() => mute('7d')} style={s.niRow} accessibilityRole="button"><Icon name="bell" size={16} color={C.ink} /><Text style={s.niT} numberOfLines={1}>{$t("app.screens.Social.mute", "Mute")} {c.name} {$t("app.screens.Social.for_7_days", "for 7 days")}</Text></Pressable> : null}
+          {niOn ? <Pressable onPress={() => notInterested('author')} style={s.niRow} accessibilityRole="button"><Icon name="user" size={16} color={C.ink} /><Text style={s.niT} numberOfLines={1}>{$t("app.screens.Social.show_less_from", "Show less from")} {c.name}</Text></Pressable> : null}
+          {niOn ? <Pressable onPress={showWhy} style={s.niRow} accessibilityRole="button"><Icon name="bulb" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.why_am_i_seeing_this", "Why am I seeing this?")}</Text></Pressable> : null}
           <Pressable onPress={() => { setNo(null); if (!online()) return setNo('Sign in to send a report.'); sendReport(apiCall, p.id, 'Reported from the feed', setReported, setNo); }} disabled={reported !== 'idle'} style={s.niRow} accessibilityRole="button"><Icon name="flag" size={16} color={C.ink} /><Text style={s.niT}>{reportWords(reported, 'Report post', 'Reported — our team will review it')}</Text></Pressable>
         </>)}
         {no ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, padding: S.md }]}>{no}</Text> : null}
         {why ? <View style={{ paddingHorizontal: S.md, paddingBottom: 10 }}>
-          <Text style={[T.tiny, { marginTop: S.xs }]}>WHY YOU'RE SEEING THIS</Text>
+          <Text style={[T.tiny, { marginTop: S.xs }]}>{$t("app.screens.Social.why_you_re_seeing_this", "WHY YOU'RE SEEING THIS")}</Text>
           {(why.details?.length ? why.details : why.reasons.map(t => ({ code: 'reason', text: t }))).map((d, i) => (
             <View key={i} style={{ flexDirection: 'row', gap: S.sm, alignItems: 'flex-start', marginTop: 6 }}>
               <Icon name={WHY_ICON[d.code] ?? 'bulb'} size={14} color={d.code === 'boost' ? C.lime : C.violet} /><Text style={[T.small, { flex: 1 }]}>{d.text}</Text></View>))}
-          {!why.reasons.length && !why.details?.length ? <Text style={T.small}>It's a fresh post from your network.</Text> : null}
+          {!why.reasons.length && !why.details?.length ? <Text style={T.small}>{$t("app.screens.Social.it_s_a_fresh_post_from_your_network", "It's a fresh post from your network.")}</Text> : null}
           {why.feedDial?.text ? <Text style={[T.small, { marginTop: S.sm }]}>🎛 {why.feedDial.text}</Text> : null}
           {why.boost ? <View style={{ marginTop: S.sm, backgroundColor: '#FDE7F1', borderRadius: R.sm, padding: S.sm }}><Text style={[T.small, { color: C.ink }]}>{why.boost.note}</Text>
             <Pressable onPress={() => apiCall<any>('GET', '/me/feed-dial').then(d => apiCall('PUT', '/me/feed-dial', { friends: d.friends, hype: d.hype, boosts: false })).then(() => setBoostsOff(true)).catch((e: any) => setNo(`Boosted posts are still on. ${e?.message ?? 'Please try again.'}`))} disabled={boostsOff} accessibilityRole="button" style={{ marginTop: 6 }}>
               <Text style={{ color: C.violet, fontWeight: '700' }}>{boostsOff ? 'Boosted posts turned off ✓' : 'Turn off boosted posts'}</Text></Pressable></View> : null}
-          <Pressable onPress={() => { setMenu(false); navigation.navigate('Main', { screen: tabAlias('Home') }); }} accessibilityRole="button"><Text style={[T.small, { marginTop: S.sm, color: C.violet, fontWeight: '700' }]}>Tune your Streamdial on Home →</Text></Pressable></View> : null}
+          <Pressable onPress={() => { setMenu(false); navigation.navigate('Main', { screen: tabAlias('Home') }); }} accessibilityRole="button"><Text style={[T.small, { marginTop: S.sm, color: C.violet, fontWeight: '700' }]}>{$t("app.screens.Social.tune_your_streamdial_on_home", "Tune your Streamdial on Home →")}</Text></Pressable></View> : null}
       </View> : null}
       {(p.kind as string) === 'question' ? <QuestionCard p={p} onAnswer={() => navigation.navigate('PostDetail', { id: p.id })} /> : (p.kind as string) === 'link' ? <LinkCard p={p} /> : p.kind === 'thought' ? (
         <View style={[s.thought, { backgroundColor: p.bg ?? C.violet }, thoughtAr((p as any).canvas?.aspect)]}><Text style={s.thoughtT}>{p.text}</Text></View>
@@ -238,15 +239,15 @@ export function PostCard({ p, navigation, inDetail = false, active = true, onWat
       <SoundChip sound={(p as any).sound} navigation={navigation} />
       <ProductTags postId={p.id} count={((p as any).canvas?.products ?? []).length} navigation={navigation} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: tight ? 9 : 14, paddingHorizontal: tight ? 12 : 14, paddingTop: S.md }}>
-        {canLike(p) ? <Pressable accessibilityRole="button" onPress={() => setPick(!pick)} onLongPress={() => setPick(true)} accessibilityLabel="React" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        {canLike(p) ? <Pressable accessibilityRole="button" onPress={() => setPick(!pick)} onLongPress={() => setPick(true)} accessibilityLabel={$t("app.screens.Social.react", "React")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Fx on={mine ? moLike : moUnlike} kind={mine ? 'pop' : 'drop'} changesOnly trigger={mine ?? ''}>{mine ? <VibeMoji id={mine.startsWith('m') ? Number(mine.slice(1)) : REACTIONS.find(r => r.key === mine)!.id} size={26} /> : <Icon name="heart" size={24} />}</Fx>
           <Text style={{ fontWeight: '700' }}>{reactionText(p, compact)}</Text>
         </Pressable> : null}
-        <Pressable accessibilityRole="button" onPress={() => online() ? navigation.navigate('Comments', { id: p.id }) : undefined} accessibilityLabel="Comments" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="comment" size={23} /><Text style={{ fontWeight: '700' }}>{p.comments.length}</Text></Pressable>
-        <Pressable accessibilityRole="button" onPress={() => { st.share(p.id); setSharedTap(n => n + 1); shareOutside(p); }} accessibilityLabel="Share" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Fx on={moShare} kind="slide" changesOnly trigger={sharedTap}><Icon name="send" size={22} /></Fx><Text style={{ fontWeight: '700' }}>{p.shares}</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => online() ? navigation.navigate('Comments', { id: p.id }) : undefined} accessibilityLabel={$t("app.screens.Social.comments", "Comments")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="comment" size={23} /><Text style={{ fontWeight: '700' }}>{p.comments.length}</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => { st.share(p.id); setSharedTap(n => n + 1); shareOutside(p); }} accessibilityLabel={$t("app.screens.Social.share", "Share")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Fx on={moShare} kind="slide" changesOnly trigger={sharedTap}><Icon name="send" size={22} /></Fx><Text style={{ fontWeight: '700' }}>{p.shares}</Text></Pressable>
         <View style={{ flex: 1 }} />
-        {p2c ? <Pressable accessibilityRole="button" onPress={() => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text })} onLongPress={() => { const last = [...chat.convsSorted()][0]; if (last) chat.share(last.id, 'post', p.id).then(() => setHop(`Sent to ${last.title}`)).catch(() => {}); }} accessibilityLabel="Send to chat (long-press: Hop Share to your latest chat)" style={{ marginRight: tight ? 4 : 12 }}><Icon name="chat" size={23} color={C.violet} /></Pressable> : null}
-        <Pressable accessibilityRole="button" onPress={() => st.save(p.id)} onLongPress={() => online() && navigation.navigate('SaveStack', { add: p.id })} accessibilityLabel="Save (long-press for Save Stack)"><Fx on={moSave} kind="pop" changesOnly trigger={st.saved.includes(p.id)}><Icon name="bookmark" size={23} color={st.saved.includes(p.id) ? C.violet : C.ink} /></Fx></Pressable>
+        {p2c ? <Pressable accessibilityRole="button" onPress={() => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text })} onLongPress={() => { const last = [...chat.convsSorted()][0]; if (last) chat.share(last.id, 'post', p.id).then(() => setHop(`Sent to ${last.title}`)).catch(() => {}); }} accessibilityLabel={$t("app.screens.Social.send_to_chat_long_press_hop_share_to_you", "Send to chat (long-press: Hop Share to your latest chat)")} style={{ marginRight: tight ? 4 : 12 }}><Icon name="chat" size={23} color={C.violet} /></Pressable> : null}
+        <Pressable accessibilityRole="button" onPress={() => st.save(p.id)} onLongPress={() => online() && navigation.navigate('SaveStack', { add: p.id })} accessibilityLabel={$t("app.screens.Social.save_long_press_for_save_stack", "Save (long-press for Save Stack)")}><Fx on={moSave} kind="pop" changesOnly trigger={st.saved.includes(p.id)}><Icon name="bookmark" size={23} color={st.saved.includes(p.id) ? C.violet : C.ink} /></Fx></Pressable>
       </View>
       <ReactionSheet kind="vibe" open={lib} onClose={() => setLib(false)} onPick={id => { st.react(p.id, `m${id}`); setPick(false); }} />
       {reactionsShown(p) && Object.keys(p.reactions).some(k => k.startsWith('m') && p.reactions[k] > 0) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, paddingHorizontal: 14, paddingTop: S.sm }}>{Object.entries(p.reactions).filter(([k, n]) => k.startsWith('m') && n > 0).slice(0, 8).map(([k, n]) => <View key={k} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.bg, borderRadius: R.pill, paddingRight: 6 }}><VibeMoji id={Number(k.slice(1))} size={22} /><Text style={{ fontSize: 11, fontWeight: '700' }}>{n}</Text></View>)}</View> : null}
@@ -264,27 +265,27 @@ export function PostCard({ p, navigation, inDetail = false, active = true, onWat
           <Pressable accessibilityRole="button" key={r.key} onPress={() => { st.react(p.id, r.key); setPick(false); }} style={[s.pickItem, mine === r.key && { backgroundColor: C.violetSoft }]} accessibilityLabel={r.label}>
             <VibeMoji id={r.id} size={34} /><Text style={{ fontSize: 9, fontWeight: '700', color: C.inkSoft }}>{oneCount(p, r.key)}</Text>
           </Pressable>))}
-          <Pressable accessibilityRole="button" onPress={() => setLib(true)} style={s.pickItem} accessibilityLabel="More reactions"><View style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={18} color={C.violet} /></View><Text style={{ fontSize: 9, fontWeight: '700', color: C.inkSoft }}>1000</Text></Pressable></View>
+          <Pressable accessibilityRole="button" onPress={() => setLib(true)} style={s.pickItem} accessibilityLabel={$t("app.screens.Social.more_reactions", "More reactions")}><View style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={18} color={C.violet} /></View><Text style={{ fontSize: 9, fontWeight: '700', color: C.inkSoft }}>1000</Text></Pressable></View>
       ) : null}
-      {hop ? <Text style={{ paddingHorizontal: 14, paddingTop: 6, color: '#0D795C', fontWeight: '700' }}>Hop Share · {hop}</Text> : null}
+      {hop ? <Text style={{ paddingHorizontal: 14, paddingTop: 6, color: '#0D795C', fontWeight: '700' }}>{$t("app.screens.Social.hop_share", "Hop Share ·")} {hop}</Text> : null}
       {oops ? <Text style={{ paddingHorizontal: 14, paddingTop: 6, color: C.danger, fontWeight: '700' }} accessibilityLiveRegion="polite">{oops}</Text> : null}
       {p.kind !== 'thought' ? <Text style={{ paddingHorizontal: 14, paddingTop: S.sm, lineHeight: 20 }}><Text style={{ fontWeight: '700' }}>{c.handle}{p.collab ? ` × ${p.collab}` : ''} </Text>{p.text}</Text> : null}
       {p.sound || (p.lat != null && p.lng != null) || p.audience === 'circle' ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 14, paddingTop: S.sm }}>
           {p.sound ? <Tag label={`SOUND · ${p.sound}`} color={C.pink} bg={C.pinkSoft} /> : null}
-          {p.audience === 'circle' ? <Tag label="CIRCLE ONLY" color="#0D795C" bg={C.mintSoft} /> : null}
-          {p.lat != null && p.lng != null ? <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`)} accessibilityRole="link"><Tag label="OPEN MAP" /></Pressable> : null}
+          {p.audience === 'circle' ? <Tag label={$t("app.screens.Social.circle_only", "CIRCLE ONLY")} color="#0D795C" bg={C.mintSoft} /> : null}
+          {p.lat != null && p.lng != null ? <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`)} accessibilityRole="link"><Tag label={$t("app.screens.Social.open_map", "OPEN MAP")} /></Pressable> : null}
         </View>) : null}
       {p.comments.filter(x => x.moji != null || x.mediaUrl || x.text?.trim()).slice(-2).map((x, i) => {
         // Rich Replies (#STUDIO-014): a VibeMoji or photo comment has empty text — show the moji / a photo chip instead of a bare handle
         const moji = x.moji ?? parseSticker(x.text)?.id;
-        if (moji != null || x.mediaUrl) return <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingTop: S.xs }}><Text style={{ fontWeight: '700', color: C.ink }}>{creator(x.by, p.authors).handle}</Text>{moji != null ? <VibeMoji id={moji} size={28} /> : null}{x.mediaUrl ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.xs }}><Icon name="image" size={14} color={C.inkSoft} /><Text style={{ color: C.inkSoft }}>photo reply</Text></View> : null}{x.text?.trim() && !parseSticker(x.text) ? <Text style={{ color: C.inkSoft, flexShrink: 1 }} numberOfLines={1}>{x.text}</Text> : null}</View>;
+        if (moji != null || x.mediaUrl) return <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingTop: S.xs }}><Text style={{ fontWeight: '700', color: C.ink }}>{creator(x.by, p.authors).handle}</Text>{moji != null ? <VibeMoji id={moji} size={28} /> : null}{x.mediaUrl ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.xs }}><Icon name="image" size={14} color={C.inkSoft} /><Text style={{ color: C.inkSoft }}>{$t("app.screens.Social.photo_reply", "photo reply")}</Text></View> : null}{x.text?.trim() && !parseSticker(x.text) ? <Text style={{ color: C.inkSoft, flexShrink: 1 }} numberOfLines={1}>{x.text}</Text> : null}</View>;
         return <Text key={i} style={{ paddingHorizontal: 14, paddingTop: S.xs, color: C.inkSoft }}><Text style={{ fontWeight: '700', color: C.ink }}>{creator(x.by, p.authors).handle} </Text><Folded folded={(x as any).folded}>{x.text}</Folded></Text>;
       })}
       <View style={{ paddingHorizontal: 10 }}><SuggestBar text={cm} kind="vibe" onPick={m => { st.comment(p.id, stickerToken('vibe', m)); setCm(''); }} /></View>
       {!canComment(p) ? <Text style={[T.small, { padding: S.md }]} accessibilityRole="text">{COMMENTS_OFF}</Text> : <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, padding: S.md }}>
-        <TextInput value={cm} onChangeText={setCm} placeholder="Add a comment…" placeholderTextColor="#A6A2BC" style={s.cIn} />
-        <Pressable accessibilityRole="button" onPress={() => { if (cm.trim()) { st.comment(p.id, cm.trim()); setCm(''); } }} accessibilityLabel="Post comment"><Text style={{ color: C.violet, fontWeight: '700' }}>Post</Text></Pressable>
+        <TextInput value={cm} onChangeText={setCm} placeholder={$t("app.screens.Social.add_a_comment", "Add a comment…")} placeholderTextColor="#A6A2BC" style={s.cIn} />
+        <Pressable accessibilityRole="button" onPress={() => { if (cm.trim()) { st.comment(p.id, cm.trim()); setCm(''); } }} accessibilityLabel={$t("app.screens.Social.post_comment", "Post comment")}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Social.post", "Post")}</Text></Pressable>
       </View>}
     </Card>
   );
@@ -367,7 +368,7 @@ export function Home({ navigation }: any) {
       <MotionArt slot="admin.festival_header" motionKey="admin.festival_header" kind="float" style={{ width: '100%', height: 64, marginBottom: 6 }} />
       {/* v7 Glow home: one floating top card (Me · Glow⇄Hush · Search · Pings) — Hush is reached through the switch only */}
       <View style={[s.topCard, shadow, narrow && { gap: 3, paddingHorizontal: 5 }]}>
-        <Pressable onPress={() => navigation.navigate('Main', { screen: tabAlias('Profile') })} accessibilityRole="button" accessibilityLabel="Your profile"><Avatar name={me?.name ?? 'Me'} hue={me?.hue ?? 260} size={38} ring /></Pressable>
+        <Pressable onPress={() => navigation.navigate('Main', { screen: tabAlias('Profile') })} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.your_profile", "Your profile")}><Avatar name={me?.name ?? 'Me'} hue={me?.hue ?? 260} size={38} ring /></Pressable>
         <View style={{ flex: 1, alignItems: 'center' }}><DSwitch active="social" /></View>
         <OurAppsTopButton />
         <TopMenu navigation={navigation} unread={unread} IconBtn={IconBtn} />
@@ -375,7 +376,7 @@ export function Home({ navigation }: any) {
       <QuickTapBar navigation={navigation} />
       <Text style={s.hello} accessibilityRole="header">{greeting()}, {(me?.name ?? 'there').split(' ')[0]}</Text>
       <Text style={[T.small, { marginBottom: S.md }]}>{unread ? `${unread} new Ping${unread === 1 ? '' : 's'} · ` : ''}{week ? `${compact(week.totals.views)} views on your Drops this week` : 'Share a Drop, Blink or Flick today'}</Text>
-      {week ? <Pressable onPress={() => navigation.navigate('CreatorInsights')} accessibilityRole="button" accessibilityLabel="Open creator insights">
+      {week ? <Pressable onPress={() => navigation.navigate('CreatorInsights')} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.open_creator_insights", "Open creator insights")}>
         <StatStrip style={{ marginBottom: S.md }} items={[{ label: 'Views · 7d', value: compact(week.totals.views) }, { label: 'New fans', value: `+${week.followers.new}` }, { label: 'Earned', value: `₹${Math.round(week.earnings?.net ?? 0).toLocaleString('en-IN')}`, money: true }]} />
       </Pressable> : null}
       <OutboxBanner onPress={() => navigation.navigate('Outbox')} />
@@ -385,22 +386,22 @@ export function Home({ navigation }: any) {
       {feed === 'For You' ? <FeedDial onChanged={() => fetchTab(0)} /> : null}
       {feed === 'Mood' ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginTop: S.sm }}>{MOODS.map(m => <Chip key={m} label={m} icon="smile" active={mood === m} onPress={() => setMood(m)} />)}</ScrollView> : null}
       {feed === 'Topics' ? <TopicsBar onChange={() => setTopicsRev(n => n + 1)} onError={m => show(m, 'err')} /> : null}
-      {feed === 'Topics' && srv.key === key && !srv.loading && offerMore(srv.items.length, srv.next, autoTries.current) ? <Btn kind="ghost" title="Look further back" icon="clock" onPress={() => fetchTab(srv.next)} style={{ marginTop: S.sm }} /> : null}
+      {feed === 'Topics' && srv.key === key && !srv.loading && offerMore(srv.items.length, srv.next, autoTries.current) ? <Btn kind="ghost" title={$t("app.screens.Social.look_further_back", "Look further back")} icon="clock" onPress={() => fetchTab(srv.next)} style={{ marginTop: S.sm }} /> : null}
       {feed === 'Interests' ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginTop: S.sm }}>{['Food', 'Travel', 'Finance', 'Art', 'Sports'].map(m => <Chip key={m} label={m} icon="hash" active={interest === m} onPress={() => setInterest(m)} />)}</ScrollView> : null}
-      {sparkOn ? <Pressable onPress={() => navigation.navigate('DailySpark')} accessibilityRole="button" accessibilityLabel="Open Daily Spark">
+      {sparkOn ? <Pressable onPress={() => navigation.navigate('DailySpark')} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.open_daily_spark", "Open Daily Spark")}>
         <LinearGradient colors={[C.violetSoft, C.bg]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.oneQ}>
           <VibeMoji id={311} size={44} />
-          <View style={{ flex: 1 }}><Text style={T.tiny}>DAILY SPARK · {spark?.answered ? `${spark.total} ANSWERS` : 'ANSWER TO SEE OTHERS'}</Text><Text style={[T.h3, { marginTop: 2 }]}>{spark?.question ?? "What's a small habit that changed your year?"}</Text></View>
+          <View style={{ flex: 1 }}><Text style={T.tiny}>{$t("app.screens.Social.daily_spark", "DAILY SPARK ·")} {spark?.answered ? `${spark.total} ANSWERS` : 'ANSWER TO SEE OTHERS'}</Text><Text style={[T.h3, { marginTop: 2 }]}>{spark?.question ?? "What's a small habit that changed your year?"}</Text></View>
         </LinearGradient>
       </Pressable> : null}
-      <Pressable onPress={() => navigation.navigate('GlowExtras')} accessibilityRole="button" style={{ marginTop: S.sm, alignSelf: 'flex-start' }}><Text style={{ color: C.violet, fontWeight: '700' }}>Glow Extras · Time Capsules, Kudos →</Text></Pressable>
+      <Pressable onPress={() => navigation.navigate('GlowExtras')} accessibilityRole="button" style={{ marginTop: S.sm, alignSelf: 'flex-start' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Social.glow_extras_time_capsules_kudos", "Glow Extras · Time Capsules, Kudos →")}</Text></Pressable>
       <OurApps />
       <View style={{ height: S.lg }} />
       {list.map((p, i) => <React.Fragment key={p.id}><View onLayout={e => { boxes.current[p.id] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; }}><FadeInUp index={i}><PostCard p={p} navigation={navigation} active={!watch} onWatch={openWatch} onHide={hideCard} /></FadeInUp></View>{i === 0 ? <PromoSlot placement="feed" /> : null}{i === 2 ? <SponsoredCard place="feed" /> : null}</React.Fragment>)}
       {live && srv.loading && !list.length ? <View><SkeletonCard /><SkeletonCard /></View>
         : !list.length ? <Text style={[T.small, { textAlign: 'center', marginTop: 30 }]}>{feed === 'Circle' ? 'Nothing here yet — follow creators to fill your Circle.' : `No Drops in ${feed}${tag ? ` · ${tag}` : ''} yet.`}</Text> : null}
       {srv.err && online() ? <Btn small kind="ghost" title={`Couldn't load ${feed} — retry`} icon="clock" onPress={() => fetchTab(null)} style={{ marginTop: S.sm }} /> : null}
-      {live && srv.next !== null ? (srv.loading ? <Text style={[T.small, { textAlign: 'center', marginVertical: S.lg }]}>Loading more…</Text> : <View style={{ height: 24 }} />)
+      {live && srv.next !== null ? (srv.loading ? <Text style={[T.small, { textAlign: 'center', marginVertical: S.lg }]}>{$t("app.screens.Social.loading_more", "Loading more…")}</Text> : <View style={{ height: 24 }} />)
         : !live && online() && more !== null ? <Btn small kind="ghost" title={more === -1 ? 'Loading…' : 'Load older Drops'} icon="clock" disabled={more === -1} onPress={loadMore} style={{ marginTop: S.sm }} /> : null}
       {topicToast}
     </Screen>{watch && nvOn ? <WatchFeed posts={stream} start={watch} more={srv.key === key && srv.next != null} loading={srv.loading} failed={!!srv.err} loadMore={() => fetchTab(srv.next)} abs={x => mediaUri(x)!}
@@ -483,10 +484,10 @@ export function Motion({ navigation }: any) {
                 <Pressable onPress={() => st.follow(p.by)} style={s.followBtn}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{followLabel(st, p.by)}</Text></Pressable>
               </View>
               <Text style={{ color: '#fff', fontWeight: '600', marginTop: 10, fontSize: 15, lineHeight: 21 }} numberOfLines={REEL_MIN ? 2 : undefined}>{p.text}</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: S.sm }}><Icon name="music" size={14} color="#fff" /><Text style={{ color: 'rgba(255,255,255,0.8)', fontWeight: '600', fontSize: 12 }}>Original audio · {c.name}</Text></View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: S.sm }}><Icon name="music" size={14} color="#fff" /><Text style={{ color: 'rgba(255,255,255,0.8)', fontWeight: '600', fontSize: 12 }}>{$t("app.screens.Social.original_audio", "Original audio ·")} {c.name}</Text></View>
             </View>
           </Pressable>); }} />
-      {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 80, alignSelf: 'center', color: '#fff', backgroundColor: C.danger, borderRadius: 12, overflow: 'hidden', paddingHorizontal: S.md, paddingVertical: 5, fontWeight: '700' }}>Couldn’t refresh. Pull to try again.</Text> : null}
+      {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 80, alignSelf: 'center', color: '#fff', backgroundColor: C.danger, borderRadius: 12, overflow: 'hidden', paddingHorizontal: S.md, paddingVertical: 5, fontWeight: '700' }}>{$t("app.screens.Social.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}
       <OfflinePill style={{ position: 'absolute', top: ins.top + 50, left: 20 }} />
     </View>
   );
@@ -507,21 +508,21 @@ function SparksScreen({ navigation, route }: any) {
   if (adOn && blinkAd) return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <SponsoredPage ad={blinkAd} place="blinks" height={winH} onHide={() => { setAdOn(false); setI(x => x + 1); }} />
-      <Pressable onPress={() => { setAdOn(false); setI(x => x + 1); }} style={{ position: 'absolute', right: 16, bottom: 48, backgroundColor: 'rgba(255,255,255,.9)', borderRadius: 18, paddingHorizontal: S.lg, paddingVertical: 10 }} accessibilityRole="button"><Text style={{ fontWeight: '700', color: C.ink }}>Continue ›</Text></Pressable>
+      <Pressable onPress={() => { setAdOn(false); setI(x => x + 1); }} style={{ position: 'absolute', right: 16, bottom: 48, backgroundColor: 'rgba(255,255,255,.9)', borderRadius: 18, paddingHorizontal: S.lg, paddingVertical: 10 }} accessibilityRole="button"><Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.Social.continue", "Continue ›")}</Text></Pressable>
     </View>);
   if (!sp || !c) return null;
   const vote = st.votes[sp.id];
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <View style={StyleSheet.absoluteFill}>{isAudioUrl(sp.mediaUrl) ? <View style={{ flex: 1, backgroundColor: `hsl(${sp.hue}, 55%, 32%)`, alignItems: 'center', justifyContent: 'center', padding: 30 }} accessibilityLabel="Voice Blink"><Icon name="music" size={56} color="#fff" /><View style={{ width: '90%', marginTop: 20 }}><VoicePlayer uri={mediaUri(sp.mediaUrl)!} me /></View></View> : isVideoUrl(sp.mediaUrl) ? <VideoClip key={sp.id} uri={mediaUri(sp.mediaUrl)!} lens={lensOf(sp)} city={sp.place} h={2000} sound active={!held} /> : <Media uri={mediaUri(sp.mediaUrl)} hue={sp.hue} lens={lensOf(sp)} city={sp.place} h={2000} />}<CanvasText stickers={(sp as any).layers} base={30} play={!held} /></View>
+      <View style={StyleSheet.absoluteFill}>{isAudioUrl(sp.mediaUrl) ? <View style={{ flex: 1, backgroundColor: `hsl(${sp.hue}, 55%, 32%)`, alignItems: 'center', justifyContent: 'center', padding: 30 }} accessibilityLabel={$t("app.screens.Social.voice_blink", "Voice Blink")}><Icon name="music" size={56} color="#fff" /><View style={{ width: '90%', marginTop: 20 }}><VoicePlayer uri={mediaUri(sp.mediaUrl)!} me /></View></View> : isVideoUrl(sp.mediaUrl) ? <VideoClip key={sp.id} uri={mediaUri(sp.mediaUrl)!} lens={lensOf(sp)} city={sp.place} h={2000} sound active={!held} /> : <Media uri={mediaUri(sp.mediaUrl)} hue={sp.hue} lens={lensOf(sp)} city={sp.place} h={2000} />}<CanvasText stickers={(sp as any).layers} base={30} play={!held} /></View>
       <Pressable style={StyleSheet.absoluteFill} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} onLongPress={() => {}} delayLongPress={250} onPress={e => { const x = (e.nativeEvent as any).locationX ?? 300; x < 120 ? setI(Math.max(0, i - 1)) : advance(); }} />
       <View style={{ position: 'absolute', top: ins.top + 8, left: 12, right: 12 }} pointerEvents="box-none">
         <View style={{ flexDirection: 'row', gap: S.xs }}>{st.sparks.map((_, j) => <View key={j} style={s.progBg}><View style={[s.progFg, { width: `${j < i ? 100 : j === i ? Math.min(100, prog * 100) : 0}%` }]} /></View>)}</View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: S.md }}>
           <Avatar name={c.name} hue={c.hue} size={36} />
-          <Text style={{ color: '#fff', fontWeight: '700' }}>{c.name}</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{ago(sp.at)}</Text>{(sp as any).boosted ? <BoostedTag label={(sp as any).boostLabel} /> : null}{sp.by === 'me' ? <Pressable onPress={() => navigation.navigate('BoostCreate', { targetKind: 'blink', targetId: sp.id, title: sp.text })} accessibilityRole="button" accessibilityLabel="Boost this Blink" hitSlop={8}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12, opacity: 0.9 }}>⚡ Boost</Text></Pressable> : null}
-          {sp.close ? <Tag label="CLOSE CIRCLE" color={C.ink} bg="#2FB67C" /> : null}
-          <View style={{ flex: 1 }} />{chainsOn && ((sp as any).chainId || (sp as any).chainOpen) && online() ? <Pressable onPress={() => navigation.navigate('BlinkChain', { id: (sp as any).chainId ?? sp.id })} style={s.chainPill} accessibilityRole="button" accessibilityLabel="Open Blink Chain"><Icon name="link" size={14} color={C.ink} /><Text style={{ fontWeight: '700', fontSize: 12, color: C.ink }}>Chain</Text></Pressable> : null}<IconBtn dark name="close" label="Close" size={38} onPress={() => navigation.goBack()} />
+          <Text style={{ color: '#fff', fontWeight: '700' }}>{c.name}</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{ago(sp.at)}</Text>{(sp as any).boosted ? <BoostedTag label={(sp as any).boostLabel} /> : null}{sp.by === 'me' ? <Pressable onPress={() => navigation.navigate('BoostCreate', { targetKind: 'blink', targetId: sp.id, title: sp.text })} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.boost_this_blink", "Boost this Blink")} hitSlop={8}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12, opacity: 0.9 }}>⚡ Boost</Text></Pressable> : null}
+          {sp.close ? <Tag label={$t("app.screens.Social.close_circle", "CLOSE CIRCLE")} color={C.ink} bg="#2FB67C" /> : null}
+          <View style={{ flex: 1 }} />{chainsOn && ((sp as any).chainId || (sp as any).chainOpen) && online() ? <Pressable onPress={() => navigation.navigate('BlinkChain', { id: (sp as any).chainId ?? sp.id })} style={s.chainPill} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.open_blink_chain", "Open Blink Chain")}><Icon name="link" size={14} color={C.ink} /><Text style={{ fontWeight: '700', fontSize: 12, color: C.ink }}>{$t("app.screens.Social.chain", "Chain")}</Text></Pressable> : null}<IconBtn dark name="close" label={$t("app.screens.Social.close", "Close")} size={38} onPress={() => navigation.goBack()} />
         </View>
       </View>
       <View style={s.sparkCenter} pointerEvents="box-none">
@@ -546,8 +547,8 @@ function SparksScreen({ navigation, route }: any) {
       </View>
       <SparkExtras id={sp.id} mine={sp.by === 'me'} bottom={ins.bottom + 140} onSent={m => setSentMsg(m)} onTyping={setHeld} />
       {sentMsg ? <Text style={[s.sentT, { bottom: ins.bottom + 196 }]}>{sentMsg}</Text> : null}
-      {sent ? <Text style={[s.sentT, { bottom: ins.bottom + 84 }]}>Reaction sent to {c.name.split(' ')[0]}</Text> : null}
-      {online() && sp.by !== 'me' && !sent ? <Pressable onPress={() => chat.newConv([sp.by], undefined, 'glow').then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(() => {})} style={[s.replyChat, { bottom: ins.bottom + 84 }]} accessibilityRole="button"><Icon name="chat" size={16} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>Reply in Chat</Text></Pressable> : null}
+      {sent ? <Text style={[s.sentT, { bottom: ins.bottom + 84 }]}>{$t("app.screens.Social.reaction_sent_to", "Reaction sent to")} {c.name.split(' ')[0]}</Text> : null}
+      {online() && sp.by !== 'me' && !sent ? <Pressable onPress={() => chat.newConv([sp.by], undefined, 'glow').then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(() => {})} style={[s.replyChat, { bottom: ins.bottom + 84 }]} accessibilityRole="button"><Icon name="chat" size={16} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.screens.Social.reply_in_chat", "Reply in Chat")}</Text></Pressable> : null}
     </View>
   );
 }
@@ -599,6 +600,6 @@ function FlashHost() {
   return <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: ins.bottom + 96 }}>
     <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: S.md, borderRadius: 14, backgroundColor: f.kind === 'err' ? C.danger : C.ink }}>
       <Text style={{ color: '#fff', fontWeight: '700', flex: 1 }}>{f.text}</Text>
-      {f.undo ? <Pressable onPress={() => { const u = f.undo!; useFlash.setState({ cur: null }); u(); }} accessibilityRole="button"><Text style={{ color: C.lime, fontWeight: '800' }}>Undo</Text></Pressable> : null}
+      {f.undo ? <Pressable onPress={() => { const u = f.undo!; useFlash.setState({ cur: null }); u(); }} accessibilityRole="button"><Text style={{ color: C.lime, fontWeight: '800' }}>{$t("app.screens.Social.undo", "Undo")}</Text></Pressable> : null}
     </View></View>;
 }

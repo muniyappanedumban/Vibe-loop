@@ -1,6 +1,9 @@
 // R94 evidence (vibeloop4 rows): each test reads the shipped code and goes red if the feature is taken out.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-const src = (p: string) => readFileSync(new URL('../src/' + p, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const src = (p: string) => __RFS(new URL('../src/' + p, import.meta.url), 'utf8');
 test('G4 infinite scroll with a keyset cursor on the ranked feed', () => {
   const s = src('screens/Social.tsx'); assert.ok(s.includes('`/feed/v2?mode=${MODE[feed]}') && s.includes('&cursor=${encodeURIComponent(String(cursor))}'));
   assert.match(src('components/UI.tsx'), /onEndReached/);

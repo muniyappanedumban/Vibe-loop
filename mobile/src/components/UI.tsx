@@ -1,3 +1,4 @@
+import { t as $t } from '../lib/config';
 import { useScrollHost, ScrollHostCtx, BackToTop } from './ScrollHost';
 import React from 'react';
 import { CountText } from '../lib/motionKit';
@@ -35,7 +36,7 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
   // KeyboardAvoidingView: Android is edge-to-edge, so the keyboard would otherwise cover fields low on the page.
   const outerKav = React.useContext(FooterHostCtx);  // inside FooterHost the outer KAV handles the keyboard (no double padding)
   return <KeyboardAvoidingView behavior="padding" enabled={!outerKav} style={{ flex: 1, backgroundColor: C.bg }}>{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScroll={sh.onScroll} scrollEventThrottle={100} refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} colors={moPull ? [C.violet, C.pink, C.mint] : undefined} tintColor={moPull ? C.violet : undefined} progressBackgroundColor={C.surface} /> : undefined}>{inner}</ScrollView><BackToTop glow show={sh.far} onPress={sh.toTop} tint={C.violet} /></ScrollHostCtx.Provider> : inner}
-    {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 4, alignSelf: 'center', color: '#fff', backgroundColor: C.danger, borderRadius: 12, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 5, fontWeight: '700' }}>Couldn’t refresh. Pull to try again.</Text> : null}</KeyboardAvoidingView>;
+    {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 4, alignSelf: 'center', color: '#fff', backgroundColor: C.danger, borderRadius: 12, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 5, fontWeight: '700' }}>{$t("app.components.UI.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}</KeyboardAvoidingView>;
 }
 
 export function Header({ title, sub, right, back = true }: { title: string; sub?: string; right?: React.ReactNode; back?: boolean }) {
@@ -45,7 +46,7 @@ export function Header({ title, sub, right, back = true }: { title: string; sub?
   const center = hv === 'centered' || !(back && nav.canGoBack());
   return (
     <View style={st.header}>
-      {back && nav.canGoBack() ? <IconBtn name="back" onPress={() => nav.goBack()} label="Back" /> : right ? <View style={{ width: 44 }} /> : null}
+      {back && nav.canGoBack() ? <IconBtn name="back" onPress={() => nav.goBack()} label={$t("app.components.UI.back", "Back")} /> : right ? <View style={{ width: 44 }} /> : null}
       <View style={{ flex: 1, alignItems: center ? 'center' : 'flex-start' }}>
         <Text style={hv === 'large' ? T.h1 : T.h2} numberOfLines={1} accessibilityRole="header">{shown}</Text>
         {sub ? <Text style={[T.small, { marginTop: 2, textAlign: center ? 'center' : 'left' }]}>{lexText(sub)}</Text> : null}
@@ -98,12 +99,12 @@ export function Chip({ label, active, onPress, color = C.violet, icon }: { label
 export function Tag({ label, color = C.violet, bg = C.violetSoft }: { label: string; color?: string; bg?: string }) {
   return <View style={{ alignSelf: 'flex-start', paddingHorizontal: 9, paddingVertical: 4, borderRadius: R.pill, backgroundColor: bg }}><Text maxFontSizeMultiplier={1.4} style={{ fontSize: 11, fontWeight: '700', color, letterSpacing: 0.2 }}>{label}</Text></View>;
 }
-export const DemoTag = () => <Tag label="DEMO DATA" color={C.inkSoft} bg="#ECE9F5" />;
-export const SyntheticTag = () => <Tag label="AI-GENERATED" color={C.pink} bg={C.pinkSoft} />;
+export const DemoTag = () => <Tag label={$t("app.components.UI.demo_data", "DEMO DATA")} color={C.inkSoft} bg="#ECE9F5" />;
+export const SyntheticTag = () => <Tag label={$t("app.components.UI.ai_generated", "AI-GENERATED")} color={C.pink} bg={C.pinkSoft} />;
 
 /** A load that failed (network/server): the message plus a way to try again. Not the "not ready" notice. */
 export function LoadError({ msg, onRetry, style }: { msg: string; onRetry?: () => void; style?: ViewStyle }) {
-  return <Card style={style}><Text style={T.small}>{msg}</Text>{onRetry ? <Btn small kind="ghost" title="Try again" icon="undo" onPress={onRetry} style={{ marginTop: 8, alignSelf: 'flex-start' }} /> : null}</Card>;
+  return <Card style={style}><Text style={T.small}>{msg}</Text>{onRetry ? <Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} icon="undo" onPress={onRetry} style={{ marginTop: 8, alignSelf: 'flex-start' }} /> : null}</Card>;
 }
 
 /** "Not ready" notice for features that need servers not connected yet. Hidden from users unless the admin switch
@@ -232,12 +233,12 @@ export function useToast() {
 /** Shared list state: a spinner while loading, an error card with Try again, or the empty text — only after a successful empty load. */
 export function LoadState({ loading, err, onRetry, empty, offline }: { loading?: boolean; err?: string | null; onRetry?: () => void; empty?: string | null; offline?: boolean }) {
   const moSkel = useMotion('both.loading_lists'); const moErr = useMotion('both.error_card'); const moEmpty = useMotion('both.empty_states');
-  if (loading && moSkel) return <View accessibilityLabel="Loading"><SkeletonCard media={false} /><SkeletonCard media={false} /></View>;
-  if (err && !offline && moErr) return <Fx on kind="wobble" trigger={err}><Card style={{ marginVertical: S.sm }}><Text style={[T.small, { color: C.danger }]} accessibilityLiveRegion="polite">{err}</Text>{onRetry ? <Btn small kind="ghost" title="Try again" onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card></Fx>;
+  if (loading && moSkel) return <View accessibilityLabel={$t("app.components.UI.loading", "Loading")}><SkeletonCard media={false} /><SkeletonCard media={false} /></View>;
+  if (err && !offline && moErr) return <Fx on kind="wobble" trigger={err}><Card style={{ marginVertical: S.sm }}><Text style={[T.small, { color: C.danger }]} accessibilityLiveRegion="polite">{err}</Text>{onRetry ? <Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card></Fx>;
   if (!loading && !err && !offline && empty && moEmpty) return <Fx on kind="rise"><Text style={T.small}>{empty}</Text></Fx>;
-  if (offline) return <Card style={{ marginVertical: S.sm }}><Text style={T.small}>You're offline — connect to load this.</Text>{onRetry ? <Btn small kind="ghost" title="Try again" onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card>;
-  if (loading) return <View style={{ paddingVertical: S.lg, alignItems: 'center' }} accessibilityLabel="Loading"><ActivityIndicator color={C.violet} /></View>;
-  if (err) return <Card style={{ marginVertical: S.sm }}><Text style={[T.small, { color: C.danger }]} accessibilityLiveRegion="polite">{err}</Text>{onRetry ? <Btn small kind="ghost" title="Try again" onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card>;
+  if (offline) return <Card style={{ marginVertical: S.sm }}><Text style={T.small}>{$t("app.components.UI.you_re_offline_connect_to_load_this", "You're offline — connect to load this.")}</Text>{onRetry ? <Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card>;
+  if (loading) return <View style={{ paddingVertical: S.lg, alignItems: 'center' }} accessibilityLabel={$t("app.components.UI.loading", "Loading")}><ActivityIndicator color={C.violet} /></View>;
+  if (err) return <Card style={{ marginVertical: S.sm }}><Text style={[T.small, { color: C.danger }]} accessibilityLiveRegion="polite">{err}</Text>{onRetry ? <Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card>;
   return empty ? <Text style={T.small}>{empty}</Text> : null;
 }
 

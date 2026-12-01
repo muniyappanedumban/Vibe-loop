@@ -1,5 +1,6 @@
 // Settings search + favourites (curated #027): find any setting by what it does, and pin the ones you use most.
 // A plain index of real screens (no new settings are invented here); favourites live on this device only.
+import { t as $t } from '../lib/config';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -90,9 +91,9 @@ export function SettingsFinder({ navigation, side = 'glow' }: { navigation: any;
     right={<Text onPress={() => toggle(e.id)} accessibilityRole="button" accessibilityLabel={favs.includes(e.id) ? `Remove ${e.t} from favourites` : `Add ${e.t} to favourites`} style={{ fontSize: 20, color: favs.includes(e.id) ? C.violet : C.inkSoft, padding: 8 }}>{favs.includes(e.id) ? '★' : '☆'}</Text>} />;
   return (
     <View style={{ marginBottom: 12 }}>
-      <Field placeholder="Search settings" value={q} onChangeText={setQ} accessibilityLabel="Search settings" maxLength={80} />
-      {q.trim() ? <Card>{hits.length ? hits.map(h => row(h.e, h.other)) : <Text style={T.small}>No setting matches “{q}”.</Text>}</Card>
-        : fav.length ? <Card><Text style={[T.small, { marginBottom: 4 }]}>Favourites</Text>{fav.map(e => row(e))}</Card> : null}
+      <Field placeholder={$t("app.screens.SettingsFinder.search_settings", "Search settings")} value={q} onChangeText={setQ} accessibilityLabel={$t("app.screens.SettingsFinder.search_settings", "Search settings")} maxLength={80} />
+      {q.trim() ? <Card>{hits.length ? hits.map(h => row(h.e, h.other)) : <Text style={T.small}>{$t("app.screens.SettingsFinder.no_setting_matches", "No setting matches “")}{q}”.</Text>}</Card>
+        : fav.length ? <Card><Text style={[T.small, { marginBottom: 4 }]}>{$t("app.screens.SettingsFinder.favourites", "Favourites")}</Text>{fav.map(e => row(e))}</Card> : null}
     </View>
   );
 }
@@ -102,5 +103,5 @@ export function SettingsSearchToggle({ hush = false }: { hush?: boolean }) {
   const admin = useConfig(x => x.cfg.features.settingsSearch !== false); const on = useStore(x => (x.settings as any).showSettingsSearch !== false); const set = useStore(x => x.setSetting);
   if (!admin) return null;
   const T_ = hush ? require('../chat/ui').CToggle : require('../components/UI').Toggle;
-  return <T_ value={on} onChange={(v: boolean) => set('showSettingsSearch' as any, v as any)} label="Show settings search" />;
+  return <T_ value={on} onChange={(v: boolean) => set('showSettingsSearch' as any, v as any)} label={$t("app.screens.SettingsFinder.show_settings_search", "Show settings search")} />;
 }

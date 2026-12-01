@@ -1,6 +1,7 @@
 // R51: the Games section (Hush and Glow). Reads the ONE registry from the server (GET /games/registry, vibeloop2 200bfb69);
 // shows only games the admin turned on, lets the person switch each one off or on for themselves, shows the rules, and plays
 // a game here or starts it in a chat. A game that isn't built yet is never shown as playable.
+import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { Screen, Header, Card, Btn, Toggle, Chip } from '../components/UI';
@@ -19,28 +20,28 @@ export function GamesHub({ navigation }: any) {
   const [rules, setRules] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = () => { if (!online()) { setErr('Games need a connection.'); return; } call<Reg[]>('GET', '/games/registry').then(r => { setReg((Array.isArray(r) ? r : (r as any)?.items ?? []).filter((g: any) => !g.hidden)); setErr(null); }).catch(e => setErr(e?.message ?? 'Could not load games')); };
   useEffect(() => { if (on) load(); }, [on]);
-  if (!on) return <Screen><Header title="Games" /><Text style={T.small}>Games are turned off by VibeLoop.</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.GamesHub.games", "Games")} /><Text style={T.small}>{$t("app.screens.GamesHub.games_are_turned_off_by_vibeloop", "Games are turned off by VibeLoop.")}</Text></Screen>;
   const toggle = (g: Reg, v: boolean) => call<any>('PUT', `/me/games/${g.id}`, { on: v }).then(r => setReg(xs => (xs ?? []).map(x => (x.id === g.id ? { ...x, mine: r?.mine ?? v, open: r?.open } : x)))).catch(e => setErr(e?.message ?? 'Not changed'));
   // Only what the admin allows is listed (the server's `open` already includes the person's own switch; their switch stays visible to turn back on).
   const list = (reg ?? []).filter(g => g.open || g.mine === false).filter(g => group === 'all' || g.group === group);
   return <Screen><View testID="games-hub">
-    <Header title="Games" sub="Classic and new games. Play here, or with friends in a chat." />
+    <Header title={$t("app.screens.GamesHub.games", "Games")} sub={$t("app.screens.GamesHub.classic_and_new_games_play_here_or_with_", "Classic and new games. Play here, or with friends in a chat.")} />
     {err ? <Text style={[T.small, { color: C.danger }]} accessibilityRole="alert">{err}</Text> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>
-      <Chip label="All" active={group === 'all'} onPress={() => setGroup('all')} />
+      <Chip label={$t("app.screens.GamesHub.all", "All")} active={group === 'all'} onPress={() => setGroup('all')} />
       {(Object.keys(GROUP_NAMES) as Group[]).map(k => <Chip key={k} label={GROUP_NAMES[k]} active={group === k} onPress={() => setGroup(k)} />)}
     </View>
-    {reg && !list.length ? <Text style={T.small}>No games are on right now.</Text> : null}
+    {reg && !list.length ? <Text style={T.small}>{$t("app.screens.GamesHub.no_games_are_on_right_now", "No games are on right now.")}</Text> : null}
     {list.map(g => <Card key={g.id} style={{ marginBottom: S.sm }}><View testID={`games-hub-${g.id}`}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
         <View style={{ flex: 1 }}><Text style={T.h3}>{g.name}</Text>
-          <Text style={T.small}>{g.modes.map(m => MODE_NAMES[m]).join(' · ')} · {g.min === g.max ? `${g.min}` : `${g.min}–${g.max}`} player{g.max === 1 ? '' : 's'} · about {g.minutes} min{g.built ? '' : ' · coming soon'}</Text></View>
+          <Text style={T.small}>{g.modes.map(m => MODE_NAMES[m]).join(' · ')} · {g.min === g.max ? `${g.min}` : `${g.min}–${g.max}`} {$t("app.screens.GamesHub.player", "player")}{g.max === 1 ? '' : 's'} · about {g.minutes} {$t("app.screens.GamesHub.min", "min")}{g.built ? '' : ' · coming soon'}</Text></View>
         <Toggle label={`Show ${g.name}`} value={g.mine !== false} onChange={v => toggle(g, v)} />
       </View>
       <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm, flexWrap: 'wrap' }}>
         <Btn small kind="ghost" title={rules === g.id ? 'Hide rules' : 'Rules'} onPress={() => setRules(rules === g.id ? null : g.id)} />
-        {g.built && g.open && LOCAL_ROUTE[g.id] ? <Btn small title="Play here" onPress={() => navigation.navigate(LOCAL_ROUTE[g.id])} /> : null}
-        {g.built && g.open && g.max > 1 ? <Btn small kind="ghost" title="Play in a chat" onPress={() => navigation.navigate(tabAlias('Chats'))} /> : null}
+        {g.built && g.open && LOCAL_ROUTE[g.id] ? <Btn small title={$t("app.screens.GamesHub.play_here", "Play here")} onPress={() => navigation.navigate(LOCAL_ROUTE[g.id])} /> : null}
+        {g.built && g.open && g.max > 1 ? <Btn small kind="ghost" title={$t("app.screens.GamesHub.play_in_a_chat", "Play in a chat")} onPress={() => navigation.navigate(tabAlias('Chats'))} /> : null}
       </View>
       {rules === g.id ? <View style={{ marginTop: S.sm }}>{g.rules.map((r, i) => <Text key={i} style={T.small}>{i + 1}. {r}</Text>)}{g.note ? <Text style={[T.small, { marginTop: 4 }]}>{g.note}</Text> : null}</View> : null}
     </View></Card>)}

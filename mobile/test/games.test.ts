@@ -1,7 +1,10 @@
 // R44 #8 in-chat mini-games: rules, OFF by default, every game routed with root + board testIDs (vibeloop6 games_check.mjs).
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { GAMES, gamesOn, gridPlay, gridWinner, hunch, memoryDeck, isPair, QUIZ, quizStep } from '../src/lib/games.ts';
-const read = (p: string) => fs.readFileSync(new URL('../src/' + p, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const read = (p: string) => __RFS(new URL('../src/' + p, import.meta.url), 'utf8');
 test('OFF unless exactly true', () => { assert.equal(gamesOn({}), false); assert.equal(gamesOn({ chatGames: 1 }), false); assert.equal(gamesOn({ chatGames: true }), true); });
 test('three in a row: turns, wins, draws, no move after a win', () => {
   let b = Array(9).fill(''); for (const i of [0, 3, 1, 4, 2]) b = gridPlay(b, i);

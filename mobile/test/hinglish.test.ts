@@ -1,6 +1,9 @@
 // R71 #71 Hinglish typing help: rules + word list on the phone, suggestion only, OFF unless features.hinglishTyping === true.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { byRules, suggest, apply, isRomanWord, WORDS } from '../src/lib/hinglish.ts';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 
 test('letter rules: vowels, matras, joined consonants, final schwa dropped', () => {
   assert.equal(byRules('dil'), 'दिल'); assert.equal(byRules('ghar'), 'घर'); assert.equal(byRules('dost'), 'दोस्त');
@@ -13,7 +16,7 @@ test('only the last plain word; numbers, links and odd text are left alone', () 
 });
 test('applying swaps the last word only', () => { const s = suggest('main ghar')!; assert.equal(apply('main ghar', s), 'main घर'); assert.equal(apply('changed', s), 'changed'); });
 test('chat composer: OFF unless the switch is exactly true; never sent anywhere', () => {
-  const c = readFileSync(new URL('../src/chat/screens/Chats.tsx', import.meta.url), 'utf8');
+  const c = __RFS(new URL('../src/chat/screens/Chats.tsx', import.meta.url), 'utf8');
   assert.match(c, /features\.hinglishTyping === true/);
-  const lib = readFileSync(new URL('../src/lib/hinglish.ts', import.meta.url), 'utf8'); assert.ok(!/import|fetch|call\(/.test(lib.replace(/^\/\/.*$/gm, '')));
+  const lib = __RFS(new URL('../src/lib/hinglish.ts', import.meta.url), 'utf8'); assert.ok(!/import|fetch|call\(/.test(lib.replace(/^\/\/.*$/gm, '')));
 });

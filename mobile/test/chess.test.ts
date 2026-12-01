@@ -12,10 +12,13 @@ test('castling, en passant, promotion', () => {
 });
 test('illegal moves change nothing', () => { const s = chessNew(); assert.equal(play(s, 'e2e5'), s); assert.equal(play(s, 'e7e5'), s); });
 import { readFileSync } from 'node:fs';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 test('Chess screen: switch exactly true; registered; moves in UCI', () => {
-  const s = readFileSync(new URL('../src/screens/games16/Chess.tsx', import.meta.url), 'utf8'); assert.match(s, /game_chess === true/); assert.match(s, /play\(s, name\(sel\) \+ name\(i\)\)/);
-  assert.match(readFileSync(new URL('../src/screens/GamesHub.tsx', import.meta.url), 'utf8'), /chess: 'GameChess'/);
+  const s = __RFS(new URL('../src/screens/games16/Chess.tsx', import.meta.url), 'utf8'); assert.match(s, /game_chess === true/); assert.match(s, /play\(s, name\(sel\) \+ name\(i\)\)/);
+  assert.match(__RFS(new URL('../src/screens/GamesHub.tsx', import.meta.url), 'utf8'), /chess: 'GameChess'/);
 });
 test('every square is a real button over the drawing (SVG onPress can miss clicks on the web)', () => {
-  const s = readFileSync(new URL('../src/screens/games16/Chess.tsx', import.meta.url), 'utf8'); assert.ok(s.includes('<Pressable key={`b${i}`}'));
+  const s = __RFS(new URL('../src/screens/games16/Chess.tsx', import.meta.url), 'utf8'); assert.ok(s.includes('<Pressable key={`b${i}`}'));
 });

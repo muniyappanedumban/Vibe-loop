@@ -1,6 +1,7 @@
 // Duets (EM-13-052, API on dendo-01's task/duet-dendo-01): record or pick your own video to play side by side with a
 // public video Drop. The server checks permission (author + account switch, no teens, no duet of a duet) and joins the
 // two clips in the render worker; until that's done the feed plays both clips side by side.
+import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { T } from '../theme/tokens';
@@ -40,20 +41,20 @@ export function Duet({ navigation, route }: any) {
   };
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title="Duet" sub="Your video next to theirs" />
+      <Header title={$t("app.screens.Duet.duet", "Duet")} sub={$t("app.screens.Duet.your_video_next_to_theirs", "Your video next to theirs")} />
       <Card style={{ marginBottom: 10 }}>
-        <Text style={[T.h3, { marginBottom: 6 }]}>Layout</Text>
+        <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.Duet.layout", "Layout")}</Text>
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
-          <Chip label="Side by side" active={layout === 'side'} onPress={() => setLayout('side')} /><Chip label="Top and bottom" active={layout === 'top'} onPress={() => setLayout('top')} />
+          <Chip label={$t("app.screens.Duet.side_by_side", "Side by side")} active={layout === 'side'} onPress={() => setLayout('side')} /><Chip label={$t("app.screens.Duet.top_and_bottom", "Top and bottom")} active={layout === 'top'} onPress={() => setLayout('top')} />
         </View>
-        <Field value={text} onChangeText={setText} placeholder="Say something (optional)" maxLength={300} />
+        <Field value={text} onChangeText={setText} placeholder={$t("app.screens.Duet.say_something_optional", "Say something (optional)")} maxLength={300} />
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-          <Btn title="Record" icon="camera" disabled={!!busy} onPress={() => make('camera')} /><Btn kind="ghost" title="Pick a video" disabled={!!busy} onPress={() => make('gallery')} />
+          <Btn title={$t("app.screens.Duet.record", "Record")} icon="camera" disabled={!!busy} onPress={() => make('camera')} /><Btn kind="ghost" title={$t("app.screens.Duet.pick_a_video", "Pick a video")} disabled={!!busy} onPress={() => make('gallery')} />
         </View>
         {busy ? <Text style={[T.small, { marginTop: 8 }]}>{busy}</Text> : null}
-        <Text style={[T.small, { marginTop: 8 }]}>Only your own video is uploaded. The original creator is credited and can turn duets off.</Text>
+        <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.Duet.only_your_own_video_is_uploaded_the_orig", "Only your own video is uploaded. The original creator is credited and can turn duets off.")}</Text>
       </Card>
-      {duets?.length ? <Card><Text style={[T.h3, { marginBottom: 6 }]}>Duets of this video</Text>
+      {duets?.length ? <Card><Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.Duet.duets_of_this_video", "Duets of this video")}</Text>
         {duets.map(d => <Row key={d.id} icon="play" title={d.text || 'Duet'} sub={d.author?.name ?? d.by ?? ''} onPress={() => navigation.navigate('PostDetail', { id: d.id })} />)}</Card> : null}
     </Screen>{toast}</View>
   );
@@ -65,8 +66,8 @@ export function DuetSettings() {
   const set = (v: boolean) => { setAllow(v); call('PUT', '/me/duet-settings', { allow: v }).then(() => show(v ? 'Duets allowed' : 'Duets turned off')).catch(e => { setAllow(!v); show(why(e), 'err'); }); };
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title="Duets" sub="Let others put their video next to yours" />
-      <Card><Row icon="play" title="Allow duets on my videos" sub="You can also turn it off for a single video from its ⋯ menu" right={<Toggle value={allow} onChange={set} label="Allow duets" />} /></Card>
+      <Header title={$t("app.screens.Duet.duets", "Duets")} sub={$t("app.screens.Duet.let_others_put_their_video_next_to_yours", "Let others put their video next to yours")} />
+      <Card><Row icon="play" title={$t("app.screens.Duet.allow_duets_on_my_videos", "Allow duets on my videos")} sub={$t("app.screens.Duet.you_can_also_turn_it_off_for_a_single_vi", "You can also turn it off for a single video from its ⋯ menu")} right={<Toggle value={allow} onChange={set} label={$t("app.screens.Duet.allow_duets", "Allow duets")} />} /></Card>
     </Screen>{toast}</View>
   );
 }

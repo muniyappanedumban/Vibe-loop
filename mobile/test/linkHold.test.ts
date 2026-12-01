@@ -4,7 +4,10 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { linkHold, linkBlocked } from '../src/lib/linkHold.ts';
 import { SENSITIVE, PAYING, callCounter } from '../src/lib/quietRules.ts';
 import { startScreen } from '../src/lib/webTarget.ts';
-const rd = (f: string) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const rd = (f: string) => __RFS(new URL('../' + f, import.meta.url), 'utf8');
 const pay = (id = 'o1') => ({ kind: 'open', target: { route: 'PaymentResult', params: { orderId: id } } }) as any; const qr = { kind: 'open', target: { route: 'QrJoin', params: { token: 'abcdefghij' } } } as any; const post = { kind: 'resolve', url: 'https://s.example/p/1' } as any;
 function rig(st: any = {}) { const r: any = { t: 0, s: { online: true, route: 'Home', call: false, ...st }, opened: [] as any[] }; r.h = linkHold({ now: () => r.t, ttl: 1000, state: () => r.s, open: p => r.opened.push(p) }); return r; }
 

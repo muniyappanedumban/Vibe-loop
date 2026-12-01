@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { STRENGTHS, lensWith, parseLens, recipeOf } from '../src/lib/recipe.ts';
-const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8'); const R = (look: string, strength: any) => ({ look, strength });
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const read = (p: string) => __RFS(new URL(p, import.meta.url), 'utf8'); const R = (look: string, strength: any) => ({ look, strength });
 
 test('off, no recipe, another lens or a bad strength: the lens exactly as before', () => {
   assert.equal(lensWith('warm', R('warm', 0.4), false), 'warm'); assert.equal(lensWith('warm', undefined, true), 'warm'); assert.equal(lensWith('warm', R('cool', 0.4), true), 'warm'); assert.equal(lensWith(null, R('warm', 0.4), true), null); assert.equal(lensWith('none', R('none', 0.4), true), 'none');

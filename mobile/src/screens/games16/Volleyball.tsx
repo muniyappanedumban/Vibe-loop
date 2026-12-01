@@ -2,6 +2,7 @@
 // lines, net with posts, our own player figures, a striped ball with its shadow (height = shadow gap). Rules/flight: lib/games16/volleyball.
 // Hold the arrows to move; Bump / Set keep it on your side (3 touches max), Spike / Tip send it over. The computer team always plays at
 // the hardest setting; there is no level to pick. Switch: chatGames AND game_volleyball (OFF).
+import { t as $t } from '../../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, useWindowDimensions } from 'react-native';
 import Svg, { Rect, Line, G, Circle, Ellipse, Path, Defs, LinearGradient, Stop, Text as SText } from 'react-native-svg';
@@ -45,7 +46,7 @@ export function GameVolleyball() {
     raf.current = requestAnimationFrame(tick);
     return () => { if (raf.current != null) cancelAnimationFrame(raf.current); };
   }, [on]);
-  if (!on) return <Screen><Text style={T.small}>This game is turned off by VibeLoop.</Text></Screen>;
+  if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Volleyball.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
   const p = ballAt(s); const mine = canTouch(s, 0); const serving = !s.ball && s.server === 0 && s.winner == null;
   const doShot = (k: Shot) => { const aim = s.pl[2].x + s.pl[3].x > 1 ? 0.12 : 0.88; const n = play(cur.current, k, aim); cur.current = n; setS(n); };
   const hold = (m: number, f: number) => ({ onPressIn: () => { dir.current = { move: m, fwd: f }; }, onPressOut: () => { dir.current = { move: 0, fwd: 0 }; } });
@@ -66,8 +67,8 @@ export function GameVolleyball() {
         <Line x1={0} y1={NET_Y * H - 6} x2={W} y2={NET_Y * H - 6} stroke="#FFFFFF" strokeWidth={3} />
         <Circle cx={4} cy={NET_Y * H} r={4} fill="#555" /><Circle cx={W - 4} cy={NET_Y * H} r={4} fill="#555" />
         {[2, 3].map(i => <Player key={i} x={s.pl[i].x} y={s.pl[i].y} w={W} h={H} colour={KIT[i]} far />)}
-        <Player x={s.pl[1].x} y={s.pl[1].y} w={W} h={H} colour={KIT[1]} label="teammate" />
-        <Player x={s.pl[0].x} y={s.pl[0].y} w={W} h={H} colour={KIT[0]} glow={mine} label="you" />
+        <Player x={s.pl[1].x} y={s.pl[1].y} w={W} h={H} colour={KIT[1]} label={$t("app.screens.games16.Volleyball.teammate", "teammate")} />
+        <Player x={s.pl[0].x} y={s.pl[0].y} w={W} h={H} colour={KIT[0]} glow={mine} label={$t("app.screens.games16.Volleyball.you", "you")} />
         {p ? <G>
           <Ellipse cx={p.x * W} cy={p.y * H} rx={7} ry={3} fill="#0004" />
           <G transform={`translate(${p.x * W},${p.y * H - lift})`}>
@@ -75,23 +76,23 @@ export function GameVolleyball() {
             <Path d="M-8,0 Q0,-6 8,0" fill="none" stroke="#2F6FDB" strokeWidth={2} /><Path d="M-6,5 Q0,0 6,5" fill="none" stroke="#F2C230" strokeWidth={2} />
           </G>
         </G> : null}
-        <SText x={W - 10} y={16} fill="#5A4420" fontSize={10} fontFamily="sans-serif" textAnchor="end">The computer can mis-aim slightly, like a person.</SText>
+        <SText x={W - 10} y={16} fill="#5A4420" fontSize={10} fontFamily="sans-serif" textAnchor="end">{$t("app.screens.games16.Volleyball.the_computer_can_mis_aim_slightly_like_a", "The computer can mis-aim slightly, like a person.")}</SText>
         <SText x={10} y={H - 12} fill="#5A4420" fontSize={11} fontFamily="sans-serif">{s.ball && s.ball.side === 0 ? `Touches: ${s.touches} of 3` : ''}</SText>
       </Svg>
     </View>
     <Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{s.winner != null ? s.msg : serving ? 'Your serve.' : mine ? 'Your ball: play it!' : s.msg || 'Move to the ball.'}</Text>
     {s.winner == null ? <>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: S.sm }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Move left" {...hold(-1, 0)} style={pad}><Text style={padT}>◀</Text></Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Move to the net" {...hold(0, -1)} style={pad}><Text style={padT}>▲</Text></Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Move back" {...hold(0, 1)} style={pad}><Text style={padT}>▼</Text></Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Move right" {...hold(1, 0)} style={pad}><Text style={padT}>▶</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Volleyball.move_left", "Move left")} {...hold(-1, 0)} style={pad}><Text style={padT}>◀</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Volleyball.move_to_the_net", "Move to the net")} {...hold(0, -1)} style={pad}><Text style={padT}>▲</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Volleyball.move_back", "Move back")} {...hold(0, 1)} style={pad}><Text style={padT}>▼</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Volleyball.move_right", "Move right")} {...hold(1, 0)} style={pad}><Text style={padT}>▶</Text></Pressable>
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: S.sm }}>
-        {serving ? <Btn title="Serve" kind="prism" onPress={() => doShot('serve')} /> :
+        {serving ? <Btn title={$t("app.screens.games16.Volleyball.serve", "Serve")} kind="prism" onPress={() => doShot('serve')} /> :
           (['bump', 'set', 'spike', 'tip'] as Shot[]).map(k => <Btn key={k} title={k[0].toUpperCase() + k.slice(1)} kind={mine ? 'prism' : 'ghost'} onPress={() => doShot(k)} />)}
       </View>
-    </> : <Btn title="Play again" onPress={() => { const n = vbNew(Math.floor(Math.random() * 1e6)); cur.current = n; setS(n); }} style={{ marginTop: S.sm }} />}
+    </> : <Btn title={$t("app.screens.games16.Volleyball.play_again", "Play again")} onPress={() => { const n = vbNew(Math.floor(Math.random() * 1e6)); cur.current = n; setS(n); }} style={{ marginTop: S.sm }} />}
     <Celebrate show={party} emoji={['🏐', '🏆', '✨']} onDone={() => setParty(false)} />
   </View></Screen>;
 }

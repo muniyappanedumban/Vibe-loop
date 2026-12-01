@@ -1,4 +1,5 @@
 // D-Switch (tap) + Swipe Worlds (swipe the track) + Dual Pulse (separate badges) + Chat Bubble (floating shortcut).
+import { t as $t } from '../lib/config';
 import React, { useRef, useState } from 'react';
 import { View, Text, Pressable, PanResponder, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -63,7 +64,7 @@ export function DSwitch({ dark, active }: { dark?: boolean; active?: 'social' | 
     );
   };
   return (
-    <View {...pan.panHandlers} onLayout={e => setWide(e.nativeEvent.layout.width >= 160)} style={[s.track, dark && { backgroundColor: 'rgba(255,255,255,.12)', borderColor: 'transparent' }]} accessibilityRole="tablist" accessibilityHint="Tap or swipe to switch between Social and Chat">
+    <View {...pan.panHandlers} onLayout={e => setWide(e.nativeEvent.layout.width >= 160)} style={[s.track, dark && { backgroundColor: 'rgba(255,255,255,.12)', borderColor: 'transparent' }]} accessibilityRole="tablist" accessibilityHint={$t("app.components.ModuleSwitch.tap_or_swipe_to_switch_between_social_an", "Tap or swipe to switch between Social and Chat")}>
       <Side m="social" label={tr('module.social', 'Glow')} badge={p.social} /><Side m="chat" label={tr('module.chat', 'Hush')} badge={p.chat} />
     </View>
   );

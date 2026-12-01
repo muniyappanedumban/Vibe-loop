@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { allowedWebTarget, allowedWebTab, webParams, WEB_TABS } from '../src/lib/webTarget.ts';
 import { OUTSIDE, parseIncoming } from '../src/lib/incoming.ts';
-const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8'); const qs = (s: string) => { const q = new URLSearchParams(s); return (k: string) => q.get(k); };
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const app = __RFS(new URL('../App.tsx', import.meta.url), 'utf8'); const qs = (s: string) => { const q = new URLSearchParams(s); return (k: string) => q.get(k); };
 
 test('screens that act, take money, or load a url, person or object never open from a web address', () => {
   for (const r of ['Call', 'GroupCall', 'SnapView', 'LiveCamera', 'Live', 'WatchParty', 'ShareToChat', 'ChatRoom', 'NewPost', 'StatusCompose', 'Payout', 'PayoutDetails', 'Props', 'Stash', 'BackstagePass', 'BoostCreate',
@@ -32,7 +35,7 @@ test('App uses the list everywhere it reads ?s= and no screen reads autostart', 
   assert.equal(/navigate\(target, params\)/.test(app.replace(/\s+/g, ' ')) && !/webParams\(/.test(app), false);
   for (const m of app.matchAll(/get\('s'\)/g)) assert.match(app.slice(Math.max(0, m.index! - 40), m.index!), /allowedWebTarget\(/);
   assert.equal(/q\?\.forEach/.test(app), false); assert.equal(/[A-Z_]+_TABS\[target\]/.test(app), false);
-  for (const f of ['../src/chat/screens/Parity.tsx', '../src/navigation/routes.ts']) assert.equal(readFileSync(new URL(f, import.meta.url), 'utf8').includes('autostart'), false, f);
+  for (const f of ['../src/chat/screens/Parity.tsx', '../src/navigation/routes.ts']) assert.equal(__RFS(new URL(f, import.meta.url), 'utf8').includes('autostart'), false, f);
 });
 test('R44 games and Saathi open by address (no params; each has its own OFF switch); a call or payout never does', async () => {
   const { allowedWebTarget } = await import('../src/lib/webTarget.ts');

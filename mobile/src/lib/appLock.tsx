@@ -2,6 +2,7 @@
 // passcode) on launch and after it has been in the background longer than the chosen time. It covers the screen
 // without unmounting the app, so you return exactly where you were. Device-only setting; not available on the web,
 // and it can't be turned on unless the phone has a screen lock — we say so instead of pretending to protect you.
+import { t as $t } from './config';
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Platform, View, Text, Pressable } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
@@ -51,10 +52,10 @@ export function AppLockOverlay() {
   if (!on || !locked || Platform.OS === 'web') return null;
   return (
     <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24 }} accessibilityViewIsModal>
-      <Text style={{ fontSize: 22, fontWeight: '800', color: C.ink }} accessibilityRole="header">VibeLoop is locked</Text>
-      <Text style={{ color: C.inkSoft, textAlign: 'center' }}>Use your fingerprint, face or phone passcode to continue.</Text>
+      <Text style={{ fontSize: 22, fontWeight: '800', color: C.ink }} accessibilityRole="header">{$t("app.lib.appLock.vibeloop_is_locked", "VibeLoop is locked")}</Text>
+      <Text style={{ color: C.inkSoft, textAlign: 'center' }}>{$t("app.lib.appLock.use_your_fingerprint_face_or_phone_passc", "Use your fingerprint, face or phone passcode to continue.")}</Text>
       <Pressable onPress={() => unlock().then(ok => setMsg(ok ? null : 'Not unlocked'))} accessibilityRole="button" style={{ backgroundColor: C.violet, borderRadius: 14, paddingHorizontal: 22, paddingVertical: 12 }}>
-        <Text style={{ color: '#fff', fontWeight: '800' }}>Unlock</Text></Pressable>
+        <Text style={{ color: '#fff', fontWeight: '800' }}>{$t("app.lib.appLock.unlock", "Unlock")}</Text></Pressable>
       {msg ? <Text style={{ color: C.inkSoft }} accessibilityLiveRegion="polite">{msg}</Text> : null}
     </View>
   );

@@ -3,7 +3,10 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { wordsFor, CHAIN_WORDS, chains } from '../src/lib/games5/words.ts';
 import { allowedWebTarget, webParams } from '../src/lib/webTarget.ts';
-const src = (f: string) => readFileSync(new URL('../src/screens/' + f, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const src = (f: string) => __RFS(new URL('../src/screens/' + f, import.meta.url), 'utf8');
 test('guessing games offer tap choices (answer always among them)', async () => {
   const s = src('Games5b.tsx'); assert.match(s, /choices\.map\(c => <Pressable/); assert.match(s, /onPress=\{\(\) => answer\(c\)\}/);
   const fn = s.slice(s.indexOf('export function pickChoices')); const body = fn.slice(0, fn.indexOf('\n}') + 2).replace('export function pickChoices(items: { a: string }[], i: number): string[]', 'function pickChoices(items, i)');
@@ -14,7 +17,7 @@ test('Antakshari can pass by tap and shows the next letter; Pallanguzhi has a ta
   assert.match(src('Games5c.tsx'), /title=\{`Pass to Team/); assert.match(src('Games5c.tsx'), /Next letter \$\{need\}/); assert.match(src('Games5b.tsx'), /Play for me \(first open pit\)/);
 });
 test('Word Chain: own screen, always a word to tap for every letter that starts a listed word', () => {
-  assert.match(src('GamesHub.tsx'), /wordchain: 'GameWordChain'/); assert.match(readFileSync(new URL('../src/navigation/routes.ts', import.meta.url), 'utf8'), /'GameWordChain'/);
+  assert.match(src('GamesHub.tsx'), /wordchain: 'GameWordChain'/); assert.match(__RFS(new URL('../src/navigation/routes.ts', import.meta.url), 'utf8'), /'GameWordChain'/);
   for (const w of CHAIN_WORDS) { const next = wordsFor(w, [w]); for (const n of next) assert.ok(chains(w, n)); }
   assert.ok(wordsFor('', []).length === 3); assert.deepEqual(wordsFor('apple', ['eagle', 'earth']), ['engine']);
 });

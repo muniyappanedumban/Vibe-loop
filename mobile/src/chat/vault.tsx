@@ -2,6 +2,7 @@
 // A decoy PIN opens an empty vault. The vault locks again whenever the app leaves the foreground.
 // The PIN never leaves the device: only a salted SHA-512 hash is kept (SecureStore on phones).
 // Admin switch: features.hiddenVault.
+import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, AppState, Platform } from 'react-native';
 import { create } from 'zustand';
@@ -77,22 +78,22 @@ export function HushVault({ navigation }: any) {
   const on = useFeature('hiddenVault'); const v = useVault(); const convs = useChat(s => s.convs);
   const [step, setStep] = useState<'pin' | 'decoy' | null>(null); const [first, setFirst] = useState(''); const [err, setErr] = useState('');
   useEffect(() => { v.load(); }, []);
-  if (!on) return <CScreen><CHeader title="Hidden Vault" /><Text style={ct.small}>Hidden Vault is switched off.</Text></CScreen>;
-  if (!v.ready) return <CScreen><CHeader title="Hidden Vault" /><Text style={ct.small}>Loading…</Text></CScreen>;
+  if (!on) return <CScreen><CHeader title={$t("app.chat.vault.hidden_vault", "Hidden Vault")} /><Text style={ct.small}>{$t("app.chat.vault.hidden_vault_is_switched_off", "Hidden Vault is switched off.")}</Text></CScreen>;
+  if (!v.ready) return <CScreen><CHeader title={$t("app.chat.vault.hidden_vault", "Hidden Vault")} /><Text style={ct.small}>{$t("app.chat.vault.loading", "Loading…")}</Text></CScreen>;
   if (!v.saved || step) return (
-    <CScreen><CHeader title="Hidden Vault" sub="Set up your secret space" />
-      {step !== 'decoy' ? <PinPad title={first ? 'Repeat your Vault PIN' : 'Choose a 6-digit Vault PIN'} sub="Separate from your phone lock. We can't recover it — if you forget it, resetting the vault moves its chats back to your list." onDone={p => {
+    <CScreen><CHeader title={$t("app.chat.vault.hidden_vault", "Hidden Vault")} sub={$t("app.chat.vault.set_up_your_secret_space", "Set up your secret space")} />
+      {step !== 'decoy' ? <PinPad title={first ? 'Repeat your Vault PIN' : 'Choose a 6-digit Vault PIN'} sub={$t("app.chat.vault.separate_from_your_phone_lock_we_can_t_r", "Separate from your phone lock. We can't recover it — if you forget it, resetting the vault moves its chats back to your list.")} onDone={p => {
           if (!first) { setFirst(p); setErr(''); return; } if (p !== first) { setFirst(''); setErr("PINs didn't match — start again"); return; } setStep('decoy'); }} />
-        : <PinPad title="Optional: a decoy PIN" sub="Typing this PIN opens an empty vault. Use a different 6 digits, or skip." onDone={d => {
+        : <PinPad title={$t("app.chat.vault.optional_a_decoy_pin", "Optional: a decoy PIN")} sub={$t("app.chat.vault.typing_this_pin_opens_an_empty_vault_use", "Typing this PIN opens an empty vault. Use a different 6 digits, or skip.")} onDone={d => {
           if (d === first) { setErr('The decoy must differ from your real PIN'); return; } v.setPins(first, d).then(() => { setStep(null); setFirst(''); }); }} />}
-      {step === 'decoy' ? <CBtn kind="ghost" title="Skip decoy PIN" style={{ marginTop: 12 }} onPress={() => v.setPins(first).then(() => { setStep(null); setFirst(''); })} /> : null}
+      {step === 'decoy' ? <CBtn kind="ghost" title={$t("app.chat.vault.skip_decoy_pin", "Skip decoy PIN")} style={{ marginTop: 12 }} onPress={() => v.setPins(first).then(() => { setStep(null); setFirst(''); })} /> : null}
       {err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10, textAlign: 'center' }]}>{err}</Text> : null}
     </CScreen>);
   if (!v.open) return (
-    <CScreen><CHeader title="Hidden Vault" />
-      <PinPad title="Enter Vault PIN" sub="The vault locks again when you leave the app." onDone={p => setErr(v.unlock(p) ? '' : 'Wrong PIN')} />
+    <CScreen><CHeader title={$t("app.chat.vault.hidden_vault", "Hidden Vault")} />
+      <PinPad title={$t("app.chat.vault.enter_vault_pin", "Enter Vault PIN")} sub={$t("app.chat.vault.the_vault_locks_again_when_you_leave_the", "The vault locks again when you leave the app.")} onDone={p => setErr(v.unlock(p) ? '' : 'Wrong PIN')} />
       {err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10, textAlign: 'center' }]}>{err}</Text> : null}
-      <CBtn kind="ghost" title="Forgot PIN? Reset vault" style={{ marginTop: 12 }} onPress={async () => {
+      <CBtn kind="ghost" title={$t("app.chat.vault.forgot_pin_reset_vault", "Forgot PIN? Reset vault")} style={{ marginTop: 12 }} onPress={async () => {
         // Reset un-hides the chats, so it needs the phone owner's own unlock (fingerprint / face / device PIN) first.
         if (Platform.OS !== 'web') { const r = await LocalAuthentication.authenticateAsync({ promptMessage: 'Confirm it’s you to reset the vault' }).catch(() => ({ success: false }));
           if (!r.success) return setErr('Phone unlock is needed to reset the vault'); }
@@ -101,14 +102,14 @@ export function HushVault({ navigation }: any) {
   const list = v.open === 'decoy' ? [] : convs.filter(c => v.saved!.ids.includes(c.id));
   return (
     <CScreen>
-      <CHeader title="Hidden Vault" sub={`${list.length} hidden chat${list.length === 1 ? '' : 's'}`} right={<CBtn small kind="ghost" title="Lock" onPress={() => { v.lock(); navigation.goBack(); }} />} />
+      <CHeader title={$t("app.chat.vault.hidden_vault", "Hidden Vault")} sub={`${list.length} hidden chat${list.length === 1 ? '' : 's'}`} right={<CBtn small kind="ghost" title={$t("app.chat.vault.lock", "Lock")} onPress={() => { v.lock(); navigation.goBack(); }} />} />
       {list.map(c => (
-        <Pressable key={c.id} onLongPress={() => v.unhide(c.id)} delayLongPress={450} accessibilityHint="Long-press to move back to your chats">
+        <Pressable key={c.id} onLongPress={() => v.unhide(c.id)} delayLongPress={450} accessibilityHint={$t("app.chat.vault.long_press_to_move_back_to_your_chats", "Long-press to move back to your chats")}>
           <CCard onPress={() => navigation.navigate('ChatRoom', { id: c.id })} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <ChatIcon name="ghost" size={22} color={CC.teal} /><View style={{ flex: 1 }}><Text style={ct.h3} numberOfLines={1}>{c.title}</Text><Text style={ct.small}>Long-press to move back</Text></View>
+            <ChatIcon name="ghost" size={22} color={CC.teal} /><View style={{ flex: 1 }}><Text style={ct.h3} numberOfLines={1}>{c.title}</Text><Text style={ct.small}>{$t("app.chat.vault.long_press_to_move_back", "Long-press to move back")}</Text></View>
           </CCard></Pressable>))}
-      {!list.length ? <CCard style={{ alignItems: 'center', gap: 6 }}><ChatIcon name="ghost" size={34} color={CC.inkSoft} /><Text style={ct.h3}>Nothing here</Text>
-        <Text style={[ct.small, { textAlign: 'center' }]}>Long-press any chat in Hush and choose “Move to Vault”.</Text></CCard> : null}
+      {!list.length ? <CCard style={{ alignItems: 'center', gap: 6 }}><ChatIcon name="ghost" size={34} color={CC.inkSoft} /><Text style={ct.h3}>{$t("app.chat.vault.nothing_here", "Nothing here")}</Text>
+        <Text style={[ct.small, { textAlign: 'center' }]}>{$t("app.chat.vault.long_press_any_chat_in_hush_and_choose_m", "Long-press any chat in Hush and choose “Move to Vault”.")}</Text></CCard> : null}
     </CScreen>
   );
 }

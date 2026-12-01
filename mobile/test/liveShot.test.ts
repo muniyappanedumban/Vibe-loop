@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { LiveShot, handOver, takeHandOver } from '../src/lib/liveShot.ts';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 const taken = (uri = 'A') => { const l = new LiveShot(); assert.ok(l.startCapture()); l.captured(uri); return l; };
 
 test('a filter result arriving after Retake never reaches the next photo', () => {
@@ -28,7 +31,7 @@ test('one capture at a time, none over a photo, and a failed one can be repeated
 test('the screen hears every change', () => { const seen: any[] = []; const l = new LiveShot(s => seen.push(s)); l.startCapture(); l.captured('A'); l.retake(); assert.equal(seen.length, 3); assert.equal(seen[1].shot.uri, 'A'); assert.equal(seen[2].shot, null); });
 
 // Static checks: the screens use it (not render tests).
-const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
+const read = (p: string) => __RFS(new URL(p, import.meta.url), 'utf8');
 test('Live Lens sends only what startSend returned and sets no photo by itself', () => {
   const src = read('../src/chat/screens/Parity.tsx'); const body = src.slice(src.indexOf('export function LiveCamera')).split(/\nexport /)[0];
   assert.equal(/setShot|setMagicUrl|setBusy/.test(body), false);

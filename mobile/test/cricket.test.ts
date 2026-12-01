@@ -12,7 +12,10 @@ test('innings end on wickets or overs; the chase stops when passed', () => {
   m = record(m, { runs: 6, out: false, kind: 'six', dir: 0, quality: 'perfect' }); assert.ok(m.over); assert.equal(m.winner, 1);
 });
 import { readFileSync } from 'node:fs';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 test('Cricket screen: switch exactly true, no difficulty UI, registered; hub hides retired games', () => {
-  const s = readFileSync(new URL('../src/screens/games16/Cricket.tsx', import.meta.url), 'utf8'); assert.match(s, /game_cricket === true/); assert.ok(!/[Dd]ifficulty|Level \d|level \d|Easy|Medium/.test(s.replace(/^\/\/.*$/gm, '')));
-  const hub = readFileSync(new URL('../src/screens/GamesHub.tsx', import.meta.url), 'utf8'); assert.match(hub, /cricket: 'GameCricket'/); assert.match(hub, /filter\(\(g: any\) => !g\.hidden\)/);
+  const s = __RFS(new URL('../src/screens/games16/Cricket.tsx', import.meta.url), 'utf8'); assert.match(s, /game_cricket === true/); assert.ok(!/[Dd]ifficulty|Level \d|level \d|Easy|Medium/.test(s.replace(/^\/\/.*$/gm, '')));
+  const hub = __RFS(new URL('../src/screens/GamesHub.tsx', import.meta.url), 'utf8'); assert.match(hub, /cricket: 'GameCricket'/); assert.match(hub, /filter\(\(g: any\) => !g\.hidden\)/);
 });

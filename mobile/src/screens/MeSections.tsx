@@ -2,6 +2,7 @@
 // own page. Grouping + order come from config menus.meSections (admin can rename, reorder, hide sections or move rows);
 // these defaults apply until the admin sets one. Every row routes to an existing stack screen and is hidden when that
 // screen/feature is switched off, so there are no dead ends. Glow and Hush share this model (module: social | chat).
+import { t as $t } from '../lib/config';
 import React, { useState } from 'react';
 import { View, Text } from 'react-native';
 import { Screen, Header, Card, Row, Segmented } from '../components/UI';
@@ -83,7 +84,7 @@ export function MeSection({ navigation, route }: any) {
   const sec = useMeSections(module, navigation).find(s => s.key === key);
   return <Screen><Header title={sec?.label ?? 'Me'} />
     {sec ? <Card>{sec.rows.map(r => <Row key={r.route + r.label} icon={r.icon} title={lexName(r.label)} sub={r.sub} onPress={() => navigation.navigate(r.route)} />)}</Card>
-      : <Text style={T.small}>This section isn't available.</Text>}
+      : <Text style={T.small}>{$t("app.screens.MeSections.this_section_isn_t_available", "This section isn't available.")}</Text>}
   </Screen>;
 }
 

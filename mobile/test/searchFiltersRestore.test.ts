@@ -2,7 +2,10 @@
 // each helper is actually used. (linkSafety/appLock import react-native, so they are checked by source here.)
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { scamTip } from '../src/chat/scamTips.ts';
-const read = (p: string) => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const read = (p: string) => __RFS(new URL('../' + p, import.meta.url), 'utf8');
 test('scam tips: the warning signs, never a verdict', () => {
   assert.equal(scamTip('please share the OTP you got')?.id, 'otp');
   assert.equal(scamTip('enter your UPI PIN to receive ₹500')?.id, 'upi');

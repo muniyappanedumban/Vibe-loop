@@ -1,7 +1,10 @@
 // R44 #6 like / comment ON/OFF: one rule per post (server folds the admin master switches in), author switches OFF by default.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { canLike, canComment, controlsOn, COMMENTS_OFF } from '../src/lib/postInteractions.ts';
-const src = (p: string) => fs.readFileSync(new URL('../src/' + p, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const src = (p: string) => __RFS(new URL('../src/' + p, import.meta.url), 'utf8');
 test('a post is open unless the server says off', () => {
   assert.equal(canLike({}), true); assert.equal(canComment({}), true);
   assert.equal(canLike({ likesOff: true }), false); assert.equal(canComment({ commentsOff: true }), false);

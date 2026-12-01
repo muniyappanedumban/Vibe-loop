@@ -1,6 +1,7 @@
 // VibeLoop Earn — creator dashboard on the real ledger (vlq #37). Replaces the demo-store "Bag Check" on route 'Earnings'.
 // Reads: GET /me/earnings (balances), /me/earnings/ledger (paged entries), /me/earn/status (monetization approval),
 //        /me/earnings/statement?month=YYYY-MM (monthly statement). Money from the API is in paise (minor units).
+import { t as $t } from '../lib/config';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -37,9 +38,9 @@ export function EarnDashboard({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Header title="Earn" sub="Real money only — every fee shown" />
+        <Header title={$t("app.screens.Earn.earn", "Earn")} sub={$t("app.screens.Earn.real_money_only_every_fee_shown", "Real money only — every fee shown")} />
         <Segmented options={[{ key: 'overview', label: 'Overview' }, { key: 'activity', label: 'Activity' }, { key: 'statement', label: 'Statement' }]} value={tab} onChange={setTab} />
-        {err ? <Card style={{ marginTop: S.md }}><Text style={{ color: C.danger, fontWeight: '700' }}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></Card> : null}
+        {err ? <Card style={{ marginTop: S.md }}><Text style={{ color: C.danger, fontWeight: '700' }}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Earn.try_again", "Try again")} onPress={load} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></Card> : null}
         {!bal && busy ? <ActivityIndicator color={C.violet} style={{ marginTop: 30 }} /> : null}
         {bal && tab === 'overview' ? <Overview bal={bal} st={st} navigation={navigation} reload={load} show={show} /> : null}
         {tab === 'activity' ? <Activity /> : null}
@@ -61,32 +62,32 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
   return (
     <View style={{ marginTop: S.md }}>
       <Card dark>
-        <Text style={{ color: 'rgba(255,255,255,.8)', fontWeight: '700' }}>Available to cash out</Text>
+        <Text style={{ color: 'rgba(255,255,255,.8)', fontWeight: '700' }}>{$t("app.screens.Earn.available_to_cash_out", "Available to cash out")}</Text>
         <Text style={{ color: '#fff', fontWeight: '800', fontSize: 38, letterSpacing: -1.2 }} accessibilityLabel={`Available ${paise(bal.available)}`}>{paise(bal.available)}</Text>
-        <Text style={{ color: 'rgba(255,255,255,.8)', marginTop: 4 }}>Lifetime gross {paise(bal.gross)} · platform fees {paise(bal.commission)}</Text>
-        {bal.onHold ? <Text style={{ color: '#FFD27A', fontWeight: '700', marginTop: 8 }}>Payouts are on hold for your account — contact support.</Text> : null}
+        <Text style={{ color: 'rgba(255,255,255,.8)', marginTop: 4 }}>{$t("app.screens.Earn.lifetime_gross", "Lifetime gross")} {paise(bal.gross)} · platform fees {paise(bal.commission)}</Text>
+        {bal.onHold ? <Text style={{ color: '#FFD27A', fontWeight: '700', marginTop: 8 }}>{$t("app.screens.Earn.payouts_are_on_hold_for_your_account_con", "Payouts are on hold for your account — contact support.")}</Text> : null}
       </Card>
       <StatStrip style={{ marginTop: S.md }} items={[
         { label: 'Pending', value: paise(bal.pending), money: true }, { label: 'Held', value: paise(bal.held), money: true },
         { label: 'Requested', value: paise(bal.payoutRequested), money: true }, { label: 'Paid out', value: paise(bal.paid), money: true }]} />
-      <Text style={[T.small, { marginTop: 8 }]}>New earnings stay pending for {bal.holdDays} days (refund window), then become available. Minimum cash-out {paise(bal.minPayout)}.</Text>
+      <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.Earn.new_earnings_stay_pending_for", "New earnings stay pending for")} {bal.holdDays} {$t("app.screens.Earn.days_refund_window_then_become_available", "days (refund window), then become available. Minimum cash-out")} {paise(bal.minPayout)}.</Text>
       <Btn title={bal.canRequestPayout ? 'Request payout' : `Cash-out opens at ${paise(bal.minPayout)}`} icon="cash" kind="ink" disabled={!bal.canRequestPayout}
         style={{ marginTop: S.md }} onPress={() => navigation.navigate('Payout')} />
-      <Row icon="user" title="Memberships" sub="Your tiers and members" onPress={() => navigation.navigate('Memberships', { tab: 'tiers' })} />
-      <Row icon="gift" title="Support" sub="Tip jar, pausing tips, refund policy, gifts" onPress={() => navigation.navigate('EarnTools')} />
+      <Row icon="user" title={$t("app.screens.Earn.memberships", "Memberships")} sub={$t("app.screens.Earn.your_tiers_and_members", "Your tiers and members")} onPress={() => navigation.navigate('Memberships', { tab: 'tiers' })} />
+      <Row icon="gift" title={$t("app.screens.Earn.support", "Support")} sub={$t("app.screens.Earn.tip_jar_pausing_tips_refund_policy_gifts", "Tip jar, pausing tips, refund policy, gifts")} onPress={() => navigation.navigate('EarnTools')} />
       <LoopMetrics />
-      <Section title="By stream">
+      <Section title={$t("app.screens.Earn.by_stream", "By stream")}>
         <Card>{kinds.length ? kinds.map(([k, v]) => <Row key={k} icon={KIND_ICON[k] ?? 'cash'} title={KIND_LABEL[k] ?? k} right={<Text style={{ fontWeight: '700', color: v < 0 ? C.danger : C.money }}>{paise(v)}</Text>} />)
-          : <Text style={T.small}>No earnings yet. Props, gifts, memberships and Kiosk sales show up here once someone pays.</Text>}</Card>
+          : <Text style={T.small}>{$t("app.screens.Earn.no_earnings_yet_props_gifts_memberships_", "No earnings yet. Props, gifts, memberships and Kiosk sales show up here once someone pays.")}</Text>}</Card>
       </Section>
       {st ? (
-        <Section title="Monetization">
+        <Section title={$t("app.screens.Earn.monetization", "Monetization")}>
           <Card>
-            <Text style={{ fontWeight: '700', color: C.ink }}>Status: {st.status === 'none' ? 'not applied' : st.status}</Text>
+            <Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.Earn.status", "Status:")} {st.status === 'none' ? 'not applied' : st.status}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
               {Object.entries(st.checks || {}).map(([k, ok]) => <Chip key={k} icon={ok ? 'check' : 'close'} label={{ adult: '18+ with birth date', notSuspended: 'Good standing', twoFactor: 'Two-factor on' }[k] ?? k} active={ok} />)}
             </View>
-            {st.note ? <Text style={[T.small, { marginTop: 8 }]}>Note from the team: {st.note}</Text> : null}
+            {st.note ? <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.Earn.note_from_the_team", "Note from the team:")} {st.note}</Text> : null}
             <Text style={[T.small, { marginTop: 8 }]}>{st.explain}</Text>
             {(st.status === 'none' || st.status === 'rejected') ? <Btn small title={applying ? 'Sending…' : 'Apply for tips, gifts and memberships'} disabled={applying} onPress={apply} style={{ marginTop: 10, alignSelf: 'flex-start' }} /> : null}
           </Card>
@@ -120,15 +121,15 @@ function Activity() {
             <View style={{ flex: 1 }}>
               <Text style={{ fontWeight: '700', color: C.ink }}>{KIND_LABEL[e.kind] ?? e.kind}</Text>
               <Text style={T.small}>{ago(e.at)} · <Text style={{ color: STATUS_TONE[e.status] ?? C.inkSoft, fontWeight: '700' }}>{e.status}</Text>{e.status === 'pending' && e.availableAt ? ` · available ${new Date(e.availableAt).toLocaleDateString('en-IN')}` : ''}</Text>
-              {e.gross ? <Text style={T.small}>Gross {paise(e.gross)} · fee {paise(e.commission)}{e.tax ? ` · tax ${paise(e.tax)}` : ''}</Text> : null}
+              {e.gross ? <Text style={T.small}>{$t("app.screens.Earn.gross", "Gross")} {paise(e.gross)} · fee {paise(e.commission)}{e.tax ? ` · tax ${paise(e.tax)}` : ''}</Text> : null}
               {e.note ? <Text style={T.small} numberOfLines={2}>{e.note}</Text> : null}
             </View>
             <Text style={{ fontWeight: '800', color: e.net < 0 ? C.danger : C.money }}>{e.net > 0 ? '+' : ''}{paise(e.net)}</Text>
           </View>
         </Card>
       ))}
-      {!busy && !items.length && !err ? <Text style={T.small}>Nothing here yet.</Text> : null}
-      {busy ? <ActivityIndicator color={C.violet} style={{ marginTop: 10 }} /> : next ? <Btn small kind="ghost" title="Load more" onPress={() => load(next)} style={{ alignSelf: 'center' }} /> : null}
+      {!busy && !items.length && !err ? <Text style={T.small}>{$t("app.screens.Earn.nothing_here_yet", "Nothing here yet.")}</Text> : null}
+      {busy ? <ActivityIndicator color={C.violet} style={{ marginTop: 10 }} /> : next ? <Btn small kind="ghost" title={$t("app.screens.Earn.load_more", "Load more")} onPress={() => load(next)} style={{ alignSelf: 'center' }} /> : null}
     </View>
   );
 }
@@ -146,7 +147,7 @@ function StatementView() {
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Btn small kind="ghost" title="‹ Prev" onPress={() => setMonth(shiftMonth(month, -1))} />
         <Text style={{ fontWeight: '800', color: C.ink, fontSize: 16 }}>{month}</Text>
-        <Btn small kind="ghost" title="Next ›" disabled={month >= thisMonth()} onPress={() => setMonth(shiftMonth(month, 1))} />
+        <Btn small kind="ghost" title={$t("app.screens.Earn.next", "Next ›")} disabled={month >= thisMonth()} onPress={() => setMonth(shiftMonth(month, 1))} />
       </View>
       {err ? <Text style={{ color: C.danger, marginTop: 8 }}>{err}</Text> : null}
       {busy && !s ? <ActivityIndicator color={C.violet} style={{ marginTop: 20 }} /> : null}
@@ -154,8 +155,8 @@ function StatementView() {
         <StatStrip style={{ marginTop: S.md }} items={[{ label: 'Opening', value: paise(s.opening), money: true }, { label: 'Gross', value: paise(s.gross), money: true },
           { label: 'Fees', value: paise(s.commission), money: true }, { label: 'Closing', value: paise(s.closing), money: true }]} />
         <Card style={{ marginTop: S.md }}>{Object.keys(s.totalsByKind).length ? Object.entries(s.totalsByKind).map(([k, v]) => <Row key={k} icon={KIND_ICON[k] ?? 'cash'} title={KIND_LABEL[k] ?? k} right={<Text style={{ fontWeight: '700', color: C.ink }}>{paise(v)}</Text>} />)
-          : <Text style={T.small}>No activity this month.</Text>}</Card>
-        <Text style={[T.small, { marginTop: 8 }]}>{s.lines.length} line{s.lines.length === 1 ? '' : 's'} · {s.note}</Text>
+          : <Text style={T.small}>{$t("app.screens.Earn.no_activity_this_month", "No activity this month.")}</Text>}</Card>
+        <Text style={[T.small, { marginTop: 8 }]}>{s.lines.length} {$t("app.screens.Earn.line", "line")}{s.lines.length === 1 ? '' : 's'} · {s.note}</Text>
       </>) : null}
     </View>
   );
@@ -168,11 +169,11 @@ function LoopMetrics() {
   if (!m) return null;
   const pct = (x: number | null) => (x == null ? '—' : `${Math.round(x * 100)}%`);
   return (
-    <Section title="Loops & supporters">
+    <Section title={$t("app.screens.Earn.loops_supporters", "Loops & supporters")}>
       <StatStrip items={[{ label: 'Testing', value: String(m.loops.testing) }, { label: 'Finished', value: String(m.loops.finished) }, { label: 'Released', value: String(m.loops.released) }, { label: 'Release rate', value: pct(m.conversionRate) }]} />
       <Card style={{ marginTop: 8 }}>
-        <Row icon="users" title="Paying supporters" sub="People who have paid you at least once" right={<Text style={{ fontWeight: '700' }}>{m.verifiedRelationships}</Text>} />
-        <Row icon="cash" title="Cost per paying supporter" sub={m.costLogged ? 'From the costs you logged' : 'Log your costs to see this'} right={<Text style={{ fontWeight: '700' }}>{m.costPerVerifiedRelationship == null ? '—' : `₹${(m.costPerVerifiedRelationship / 100).toLocaleString('en-IN')}`}</Text>} />
+        <Row icon="users" title={$t("app.screens.Earn.paying_supporters", "Paying supporters")} sub={$t("app.screens.Earn.people_who_have_paid_you_at_least_once", "People who have paid you at least once")} right={<Text style={{ fontWeight: '700' }}>{m.verifiedRelationships}</Text>} />
+        <Row icon="cash" title={$t("app.screens.Earn.cost_per_paying_supporter", "Cost per paying supporter")} sub={m.costLogged ? 'From the costs you logged' : 'Log your costs to see this'} right={<Text style={{ fontWeight: '700' }}>{m.costPerVerifiedRelationship == null ? '—' : `₹${(m.costPerVerifiedRelationship / 100).toLocaleString('en-IN')}`}</Text>} />
         <Text style={[T.small, { marginTop: 6 }]}>“—” means not enough data yet. Nothing here is estimated.</Text>
       </Card>
     </Section>

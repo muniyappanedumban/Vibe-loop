@@ -1,5 +1,6 @@
 // Add-on batch 14 (Hush) — Night Owl Mode · Group Roles · Shared Shopping List · Polls with Deadlines · Voice Note Notes · Chat Streak.
 // Chat-bound screens take route.params.convId. Everything talks to /addons/b14/*; the server enforces every rule and the addons.hush.* switches (403 when off).
+import { t as $t } from '../../lib/config';
 import React, { useCallback, useState } from 'react';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -19,7 +20,7 @@ function useLoad<X>(path: string | null, needConv = true): [X | null, string | n
   return [d, err, load];
 }
 const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
-  ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={retry} style={{ marginTop: 10 }} /></Card>
+  ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.extras.B14.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
   : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
 const Empty = ({ text }: { text: string }) => <Text style={[T.small, { marginTop: S.md }]}>{text}</Text>;
 const useAct = (reload: () => void, show: (m: string, k?: 'ok' | 'err') => void) =>
@@ -44,7 +45,7 @@ export function HushNightOwl({ navigation }: any) {
     quiet(act('PUT', '/addons/b14/night-owl', { enabled, startMin: s, endMin: e, tzOffsetMin: tzNow() }, 'Quiet window saved')); };
   const dg = d?.lastDigest;
   return <View style={{ flex: 1 }}><Screen>
-    <Header title="Night Owl Mode" sub="Messages still arrive — chat alerts wait quietly and come back as one digest" />
+    <Header title={$t("app.screens.extras.B14.night_owl_mode", "Night Owl Mode")} sub={$t("app.screens.extras.B14.messages_still_arrive_chat_alerts_wait_q", "Messages still arrive — chat alerts wait quietly and come back as one digest")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ backgroundColor: d.active ? C.ink : C.violetSoft }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -57,19 +58,19 @@ export function HushNightOwl({ navigation }: any) {
       </Card>
       <Card style={{ marginTop: S.md }}>
         <View style={{ flexDirection: 'row', gap: S.md }}>
-          <View style={{ flex: 1 }}><Field label="Quiet from" value={from} onChangeText={setFrom} placeholder="23:00" autoCapitalize="none" keyboardType="numbers-and-punctuation" maxLength={5} /></View>
-          <View style={{ flex: 1 }}><Field label="Until" value={to} onChangeText={setTo} placeholder="07:00" autoCapitalize="none" keyboardType="numbers-and-punctuation" maxLength={5} /></View>
+          <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B14.quiet_from", "Quiet from")} value={from} onChangeText={setFrom} placeholder="23:00" autoCapitalize="none" keyboardType="numbers-and-punctuation" maxLength={5} /></View>
+          <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B14.until", "Until")} value={to} onChangeText={setTo} placeholder="07:00" autoCapitalize="none" keyboardType="numbers-and-punctuation" maxLength={5} /></View>
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>
           {[['22:00', '06:00'], ['23:00', '07:00'], ['00:30', '08:00'], ['13:00', '14:00']].map(([a, b]) => <Chip key={a} label={`${a}–${b}`} active={from === a && to === b} onPress={() => { setFrom(a); setTo(b); }} />)}
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: S.md }}><Text style={[T.body, { flex: 1 }]}>Use this window</Text><Toggle value={enabled} onChange={setEnabled} label="Use this window" /></View>
-        <Btn title="Save quiet window" icon="clock" disabled={!from.trim() || !to.trim()} onPress={save} />
-        {d.set ? <Btn small kind="ghost" title="Remove Night Owl" onPress={() => quiet(act('DELETE', '/addons/b14/night-owl', undefined, 'Removed').then(() => setSeeded(false)))} style={{ marginTop: 8 }} /> : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: S.md }}><Text style={[T.body, { flex: 1 }]}>{$t("app.screens.extras.B14.use_this_window", "Use this window")}</Text><Toggle value={enabled} onChange={setEnabled} label={$t("app.screens.extras.B14.use_this_window", "Use this window")} /></View>
+        <Btn title={$t("app.screens.extras.B14.save_quiet_window", "Save quiet window")} icon="clock" disabled={!from.trim() || !to.trim()} onPress={save} />
+        {d.set ? <Btn small kind="ghost" title={$t("app.screens.extras.B14.remove_night_owl", "Remove Night Owl")} onPress={() => quiet(act('DELETE', '/addons/b14/night-owl', undefined, 'Removed').then(() => setSeeded(false)))} style={{ marginTop: 8 }} /> : null}
       </Card>
-      <Text style={[T.h3, { marginTop: S.lg }]}>Last digest</Text>
+      <Text style={[T.h3, { marginTop: S.lg }]}>{$t("app.screens.extras.B14.last_digest", "Last digest")}</Text>
       {!dg ? <Empty text="No digest yet — held alerts are summed up here after your window ends." /> : <Card style={{ marginTop: S.sm }}>
-        <Text style={T.body}>{dg.held} alert{dg.held === 1 ? '' : 's'} held · {dg.messages} message{dg.messages === 1 ? '' : 's'}</Text>
+        <Text style={T.body}>{dg.held} {$t("app.screens.extras.B14.alert", "alert")}{dg.held === 1 ? '' : 's'} {$t("app.screens.extras.B14.held", "held ·")} {dg.messages} {$t("app.screens.extras.B14.message", "message")}{dg.messages === 1 ? '' : 's'}</Text>
         <Text style={T.small}>{clock(dg.since)} → {clock(dg.until)}</Text>
         {dg.convs.map(c => <Pressable key={c.convId} onPress={() => navigation?.navigate?.('ChatRoom', { id: c.convId })} accessibilityRole="button"
           style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: 1, borderTopColor: C.line, marginTop: 8 }}>
@@ -89,24 +90,24 @@ export function HushGroupRoles({ route }: any) {
   const act = useAct(reload, show); const [edit, setEdit] = useState<string | null>(null); const [label, setLabel] = useState('');
   const assign = (uid: string) => quiet(act('PUT', `/addons/b14/convs/${cid}/roles/${uid}`, { label: label.trim() }, 'Role given').then(() => { setEdit(null); setLabel(''); }));
   return <View style={{ flex: 1 }}><Screen>
-    <Header title="Group Roles" sub="Who does what in this group" />
+    <Header title={$t("app.screens.extras.B14.group_roles", "Group Roles")} sub={$t("app.screens.extras.B14.who_does_what_in_this_group", "Who does what in this group")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ backgroundColor: C.violetSoft }}><Text style={T.small}>{d.iAmAdmin ? 'You started this group, so you hand out roles.' : `Roles are given by the group admin, ${d.admin?.name ?? 'the creator'}.`}</Text></Card>
       {d.members.map(m => <Card key={m.user?.id} style={{ marginTop: S.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Text style={[T.body, { flex: 1 }]}>{m.user?.name ?? 'Member'}{m.me ? ' (you)' : ''}</Text>
-          {m.isAdmin ? <Tag label="ADMIN" color={C.ink} bg={C.lime} /> : null}
+          {m.isAdmin ? <Tag label={$t("app.screens.extras.B14.admin", "ADMIN")} color={C.ink} bg={C.lime} /> : null}
           {m.role ? <Tag label={m.role.toUpperCase()} /> : null}
         </View>
         {d.iAmAdmin && edit !== m.user?.id ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
           <Btn small kind="ghost" title={m.role ? 'Change role' : 'Give a role'} onPress={() => { setEdit(m.user!.id); setLabel(m.role ?? ''); }} />
-          {m.role ? <Btn small kind="ghost" title="Remove" onPress={() => quiet(act('DELETE', `/addons/b14/convs/${cid}/roles/${m.user!.id}`, undefined, 'Role removed'))} /> : null}
+          {m.role ? <Btn small kind="ghost" title={$t("app.screens.extras.B14.remove", "Remove")} onPress={() => quiet(act('DELETE', `/addons/b14/convs/${cid}/roles/${m.user!.id}`, undefined, 'Role removed'))} /> : null}
         </View> : null}
-        {!d.iAmAdmin && m.me && m.role ? <Btn small kind="ghost" title="Drop my role" onPress={() => quiet(act('DELETE', `/addons/b14/convs/${cid}/roles/${m.user!.id}`, undefined, 'Role dropped'))} style={{ marginTop: 8 }} /> : null}
+        {!d.iAmAdmin && m.me && m.role ? <Btn small kind="ghost" title={$t("app.screens.extras.B14.drop_my_role", "Drop my role")} onPress={() => quiet(act('DELETE', `/addons/b14/convs/${cid}/roles/${m.user!.id}`, undefined, 'Role dropped'))} style={{ marginTop: 8 }} /> : null}
         {edit === m.user?.id ? <View style={{ marginTop: 8 }}>
-          <Field value={label} onChangeText={setLabel} maxLength={24} placeholder="Treasurer" />
+          <Field value={label} onChangeText={setLabel} maxLength={24} placeholder={$t("app.screens.extras.B14.treasurer", "Treasurer")} />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>{[...new Set([...d.labels, ...ROLE_IDEAS])].slice(0, 10).map(x => <Chip key={x} label={x} active={label === x} onPress={() => setLabel(x)} />)}</View>
-          <View style={{ flexDirection: 'row', gap: 8 }}><Btn small title="Save" disabled={!label.trim()} onPress={() => assign(m.user!.id)} /><Btn small kind="ghost" title="Cancel" onPress={() => setEdit(null)} /></View>
+          <View style={{ flexDirection: 'row', gap: 8 }}><Btn small title={$t("app.screens.extras.B14.save", "Save")} disabled={!label.trim()} onPress={() => assign(m.user!.id)} /><Btn small kind="ghost" title={$t("app.screens.extras.B14.cancel", "Cancel")} onPress={() => setEdit(null)} /></View>
         </View> : null}
       </Card>)}
     </>}
@@ -122,19 +123,19 @@ export function HushShopList({ route }: any) {
   const add = () => { const q = parseInt(qty, 10); if (!(q >= 1 && q <= 999)) return show('Quantity is 1–999', 'err');
     quiet(act('POST', `/addons/b14/convs/${cid}/shop`, { name: name.trim(), qty: q, unit: unit.trim() }).then(() => { setName(''); setQty('1'); setUnit(''); })); };
   return <View style={{ flex: 1 }}><Screen>
-    <Header title="Shared Shopping List" sub="One list for the whole chat — tick it when you buy it" />
+    <Header title={$t("app.screens.extras.B14.shared_shopping_list", "Shared Shopping List")} sub={$t("app.screens.extras.B14.one_list_for_the_whole_chat_tick_it_when", "One list for the whole chat — tick it when you buy it")} />
     <Card>
-      <Field label="Item" value={name} onChangeText={setName} maxLength={60} placeholder="Milk" />
+      <Field label={$t("app.screens.extras.B14.item", "Item")} value={name} onChangeText={setName} maxLength={60} placeholder={$t("app.screens.extras.B14.milk", "Milk")} />
       <View style={{ flexDirection: 'row', gap: S.md }}>
-        <View style={{ flex: 1 }}><Field label="Qty" value={qty} onChangeText={t => setQty(t.replace(/\D/g, '').slice(0, 3))} keyboardType="number-pad" placeholder="1" /></View>
-        <View style={{ flex: 1 }}><Field label="Unit (optional)" value={unit} onChangeText={setUnit} maxLength={12} placeholder="L / kg / packs" /></View>
+        <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B14.qty", "Qty")} value={qty} onChangeText={t => setQty(t.replace(/\D/g, '').slice(0, 3))} keyboardType="number-pad" placeholder="1" /></View>
+        <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B14.unit_optional", "Unit (optional)")} value={unit} onChangeText={setUnit} maxLength={12} placeholder={$t("app.screens.extras.B14.l_kg_packs", "L / kg / packs")} /></View>
       </View>
-      <Btn title="Add to list" icon="plus" disabled={!name.trim()} onPress={add} />
+      <Btn title={$t("app.screens.extras.B14.add_to_list", "Add to list")} icon="plus" disabled={!name.trim()} onPress={add} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: S.lg }}>
-        <Text style={[T.h3, { flex: 1 }]}>{d.toBuy} to buy · {d.bought} bought</Text>
-        {d.bought ? <Btn small kind="ghost" title="Clear bought" onPress={() => quiet(act('POST', `/addons/b14/convs/${cid}/shop/clear`, undefined, 'Cleared'))} /> : null}
+        <Text style={[T.h3, { flex: 1 }]}>{d.toBuy} {$t("app.screens.extras.B14.to_buy", "to buy ·")} {d.bought} {$t("app.screens.extras.B14.bought", "bought")}</Text>
+        {d.bought ? <Btn small kind="ghost" title={$t("app.screens.extras.B14.clear_bought", "Clear bought")} onPress={() => quiet(act('POST', `/addons/b14/convs/${cid}/shop/clear`, undefined, 'Cleared'))} /> : null}
       </View>
       {d.items.map(i => <Card key={i.id} style={{ marginTop: S.sm, opacity: i.bought ? 0.6 : 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -148,10 +149,10 @@ export function HushShopList({ route }: any) {
             <Text style={T.tiny}>{i.bought ? `Bought by ${i.boughtBy?.name ?? 'someone'}${i.boughtAt ? ` · ${ago(i.boughtAt)}` : ''}` : `Added by ${i.addedBy?.name ?? 'someone'}`}</Text>
           </View>
           {!i.bought ? <>
-            <Pressable accessibilityRole="button" accessibilityLabel="Less" onPress={() => i.qty > 1 && quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { qty: i.qty - 1 }))} style={{ padding: 6 }}><Text style={T.h3}>−</Text></Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="More" onPress={() => i.qty < 999 && quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { qty: i.qty + 1 }))} style={{ padding: 6 }}><Icon name="plus" size={16} color={C.ink} /></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B14.less", "Less")} onPress={() => i.qty > 1 && quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { qty: i.qty - 1 }))} style={{ padding: 6 }}><Text style={T.h3}>−</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B14.more", "More")} onPress={() => i.qty < 999 && quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { qty: i.qty + 1 }))} style={{ padding: 6 }}><Icon name="plus" size={16} color={C.ink} /></Pressable>
           </> : null}
-          {i.mine ? <Pressable accessibilityRole="button" accessibilityLabel="Remove item" onPress={() => quiet(act('DELETE', `/addons/b14/shop/${i.id}`, undefined, 'Removed'))} style={{ padding: 6 }}><Icon name="trash" size={16} color={C.inkSoft} /></Pressable> : null}
+          {i.mine ? <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B14.remove_item", "Remove item")} onPress={() => quiet(act('DELETE', `/addons/b14/shop/${i.id}`, undefined, 'Removed'))} style={{ padding: 6 }}><Icon name="trash" size={16} color={C.inkSoft} /></Pressable> : null}
         </View>
       </Card>)}
       {!d.items.length ? <Empty text="The list is empty. Add the first thing you need." /> : null}
@@ -169,24 +170,24 @@ export function HushDeadlinePolls({ route }: any) {
   const make = () => quiet(act('POST', `/addons/b14/convs/${cid}/polls`, { question: q.trim(), options: opts.map(o => o.trim()).filter(Boolean), closesAt: Date.now() + span }, 'Poll posted')
     .then(() => { setQ(''); setOpts(['', '']); }));
   return <View style={{ flex: 1 }}><Screen>
-    <Header title="Polls with Deadlines" sub="Closes on its own and drops the result into the chat" />
+    <Header title={$t("app.screens.extras.B14.polls_with_deadlines", "Polls with Deadlines")} sub={$t("app.screens.extras.B14.closes_on_its_own_and_drops_the_result_i", "Closes on its own and drops the result into the chat")} />
     <Card>
-      <Field label="Question" value={q} onChangeText={setQ} maxLength={140} placeholder="Where should we eat on Saturday?" />
+      <Field label={$t("app.screens.extras.B14.question", "Question")} value={q} onChangeText={setQ} maxLength={140} placeholder={$t("app.screens.extras.B14.where_should_we_eat_on_saturday", "Where should we eat on Saturday?")} />
       {opts.map((o, i) => <Field key={i} label={`Option ${i + 1}`} value={o} maxLength={60} onChangeText={t => setOpts(opts.map((x, j) => j === i ? t : x))} placeholder={i ? 'Another choice' : 'First choice'} />)}
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>
-        {opts.length < 10 ? <Btn small kind="ghost" title="Add option" onPress={() => setOpts([...opts, ''])} /> : null}
-        {opts.length > 2 ? <Btn small kind="ghost" title="Remove last" onPress={() => setOpts(opts.slice(0, -1))} /> : null}
+        {opts.length < 10 ? <Btn small kind="ghost" title={$t("app.screens.extras.B14.add_option", "Add option")} onPress={() => setOpts([...opts, ''])} /> : null}
+        {opts.length > 2 ? <Btn small kind="ghost" title={$t("app.screens.extras.B14.remove_last", "Remove last")} onPress={() => setOpts(opts.slice(0, -1))} /> : null}
       </View>
-      <Text style={[T.tiny, { marginBottom: 6 }]}>CLOSES IN</Text>
+      <Text style={[T.tiny, { marginBottom: 6 }]}>{$t("app.screens.extras.B14.closes_in", "CLOSES IN")}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>{SPANS.map(([l, v]) => <Chip key={l} label={l} active={span === v} onPress={() => setSpan(v)} />)}</View>
-      <Btn title="Post poll" icon="chart" disabled={!q.trim() || opts.filter(o => o.trim()).length < 2} onPress={make} />
+      <Btn title={$t("app.screens.extras.B14.post_poll", "Post poll")} icon="chart" disabled={!q.trim() || opts.filter(o => o.trim()).length < 2} onPress={make} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Card key={p.id} style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Text style={[T.h3, { flex: 1 }]}>{p.question}</Text>
         <Tag label={p.closed ? 'CLOSED' : left(p.closesAt).toUpperCase()} color={p.closed ? C.inkSoft : C.violet} />
       </View>
-      <Text style={[T.small, { marginTop: 2 }]}>by {p.createdBy?.name ?? 'someone'} · {p.voters} voted · {p.closed ? 'closed' : 'closes'} {clock(p.closed && p.result ? p.result.closedAt : p.closesAt)}</Text>
+      <Text style={[T.small, { marginTop: 2 }]}>{$t("app.screens.extras.B14.by", "by")} {p.createdBy?.name ?? 'someone'} · {p.voters} {$t("app.screens.extras.B14.voted", "voted ·")} {p.closed ? 'closed' : 'closes'} {clock(p.closed && p.result ? p.result.closedAt : p.closesAt)}</Text>
       {p.options.map(o => { const pct = p.voters ? Math.round(100 * o.votes / p.voters) : 0; const won = p.closed && p.result?.winners.includes(o.i);
         return <Pressable key={o.i} disabled={p.closed} onPress={() => quiet(act('POST', `/addons/b14/polls/${p.id}/vote`, { option: o.i }))} accessibilityRole="button" style={{ marginTop: 10 }}>
           <View style={{ flexDirection: 'row', marginBottom: 4 }}>
@@ -195,8 +196,8 @@ export function HushDeadlinePolls({ route }: any) {
           </View>
           <Bar pct={pct} color={won ? C.money : C.violet} />
         </Pressable>; })}
-      {p.closed && p.result ? <Text style={[T.small, { marginTop: 10 }]}>Result: {p.result.line}</Text> : null}
-      {p.mine && !p.closed ? <Btn small kind="ghost" title="Close now" onPress={() => quiet(act('POST', `/addons/b14/polls/${p.id}/close`, undefined, 'Closed — result posted'))} style={{ marginTop: 10 }} /> : null}
+      {p.closed && p.result ? <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.extras.B14.result", "Result:")} {p.result.line}</Text> : null}
+      {p.mine && !p.closed ? <Btn small kind="ghost" title={$t("app.screens.extras.B14.close_now", "Close now")} onPress={() => quiet(act('POST', `/addons/b14/polls/${p.id}/close`, undefined, 'Closed — result posted'))} style={{ marginTop: 10 }} /> : null}
     </Card>)}
     {d && !d.length ? <Empty text="No polls in this chat yet." /> : null}
   </Screen>{toast}</View>;
@@ -208,7 +209,7 @@ export function HushVoiceNoteNotes({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<VNote[]>(cid ? `/addons/b14/convs/${cid}/voice-notes` : null);
   const act = useAct(reload, show); const [edit, setEdit] = useState<string | null>(null); const [text, setText] = useState('');
   return <View style={{ flex: 1 }}><Screen>
-    <Header title="Voice Note Notes" sub="Add a written summary to your own voice notes — everyone here can read it" />
+    <Header title={$t("app.screens.extras.B14.voice_note_notes", "Voice Note Notes")} sub={$t("app.screens.extras.B14.add_a_written_summary_to_your_own_voice_", "Add a written summary to your own voice notes — everyone here can read it")} />
     {!d ? <Wait err={err} retry={reload} /> : d.map(v => <Card key={v.msgId} style={{ marginTop: S.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Icon name="mic" size={18} color={C.violet} />
@@ -216,16 +217,16 @@ export function HushVoiceNoteNotes({ route }: any) {
         <Text style={T.tiny}>{ago(v.at)}</Text>
       </View>
       {edit === v.msgId ? <View style={{ marginTop: 8 }}>
-        <Field value={text} onChangeText={setText} maxLength={1000} multiline placeholder="What this voice note says, in a line or two" />
+        <Field value={text} onChangeText={setText} maxLength={1000} multiline placeholder={$t("app.screens.extras.B14.what_this_voice_note_says_in_a_line_or_t", "What this voice note says, in a line or two")} />
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Btn small title="Save note" disabled={!text.trim()} onPress={() => quiet(act('PUT', `/addons/b14/messages/${v.msgId}/voice-note`, { text: text.trim() }, 'Note saved').then(() => setEdit(null)))} />
-          <Btn small kind="ghost" title="Cancel" onPress={() => setEdit(null)} />
+          <Btn small title={$t("app.screens.extras.B14.save_note", "Save note")} disabled={!text.trim()} onPress={() => quiet(act('PUT', `/addons/b14/messages/${v.msgId}/voice-note`, { text: text.trim() }, 'Note saved').then(() => setEdit(null)))} />
+          <Btn small kind="ghost" title={$t("app.screens.extras.B14.cancel", "Cancel")} onPress={() => setEdit(null)} />
         </View>
       </View> : <>
         {v.note ? <Text style={[T.body, { marginTop: 8, color: C.inkSoft }]}>“{v.note.text}”</Text> : <Text style={[T.small, { marginTop: 8 }]}>{v.mine ? 'No note yet.' : 'No note from the sender.'}</Text>}
         {v.mine ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
           <Btn small kind="ghost" title={v.note ? 'Edit note' : 'Add note'} onPress={() => { setEdit(v.msgId); setText(v.note?.text ?? ''); }} />
-          {v.note ? <Btn small kind="ghost" title="Remove" onPress={() => quiet(act('DELETE', `/addons/b14/messages/${v.msgId}/voice-note`, undefined, 'Note removed'))} /> : null}
+          {v.note ? <Btn small kind="ghost" title={$t("app.screens.extras.B14.remove", "Remove")} onPress={() => quiet(act('DELETE', `/addons/b14/messages/${v.msgId}/voice-note`, undefined, 'Note removed'))} /> : null}
         </View> : null}
       </>}
     </Card>)}
@@ -242,31 +243,31 @@ export function HushChatStreak({ route, navigation }: any) {
   const [d, err, reload] = useLoad<Streak>(cid ? `/addons/b14/convs/${cid}/streak?tz=${tz}` : null);
   const [all, allErr, reloadAll] = useLoad<StreakRow[]>(`/addons/b14/streaks?tz=${tz}`, false);
   return <View style={{ flex: 1 }}><Screen>
-    <Header title="Chat Streak" sub="Days in a row you both sent at least one message" />
+    <Header title={$t("app.screens.extras.B14.chat_streak", "Chat Streak")} sub={$t("app.screens.extras.B14.days_in_a_row_you_both_sent_at_least_one", "Days in a row you both sent at least one message")} />
     {cid ? (!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ alignItems: 'center', backgroundColor: d.atRisk ? C.pinkSoft : C.violetSoft }}>
         <Icon name="flame" size={40} color={d.current ? C.violet : C.inkSoft} />
         <Text style={T.h1}>{d.current}</Text>
-        <Text style={T.small}>day streak with {d.with?.name ?? 'them'} · best {d.best}</Text>
+        <Text style={T.small}>{$t("app.screens.extras.B14.day_streak_with", "day streak with")} {d.with?.name ?? 'them'} · best {d.best}</Text>
         <View style={{ marginTop: 8 }}><Tag label={d.todayDone ? 'TODAY COUNTED' : d.atRisk ? (d.iSentToday ? `WAITING ON ${(d.with?.name ?? 'THEM').toUpperCase()}` : 'SEND A MESSAGE TODAY') : 'START ONE TODAY'} color={d.todayDone ? C.money : C.violet} /></View>
       </Card>
-      <Text style={[T.h3, { marginTop: S.lg }]}>Last 14 days</Text>
+      <Text style={[T.h3, { marginTop: S.lg }]}>{$t("app.screens.extras.B14.last_14_days", "Last 14 days")}</Text>
       <Card style={{ marginTop: S.sm }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {d.days.map(x => <View key={x.day} style={{ alignItems: 'center', width: 36 }}>
             <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: DOT[x.state], borderWidth: x.state === 'me' || x.state === 'them' ? 2 : 0, borderColor: C.violet }} />
             <Text style={T.tiny}>{x.day.slice(8)}</Text></View>)}
         </View>
-        <Text style={[T.tiny, { marginTop: 8 }]}>Filled: you both wrote · ring: only one of you</Text>
+        <Text style={[T.tiny, { marginTop: 8 }]}>{$t("app.screens.extras.B14.filled_you_both_wrote_ring_only_one_of_y", "Filled: you both wrote · ring: only one of you")}</Text>
       </Card>
     </>) : null}
-    <Text style={[T.h3, { marginTop: S.lg }]}>All your streaks</Text>
+    <Text style={[T.h3, { marginTop: S.lg }]}>{$t("app.screens.extras.B14.all_your_streaks", "All your streaks")}</Text>
     {!all ? <Wait err={allErr} retry={reloadAll} /> : all.map(s => <Card key={s.convId} style={{ marginTop: S.sm }} onPress={() => navigation?.setParams?.({ convId: s.convId })}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Icon name="flame" size={18} color={s.current ? C.violet : C.inkSoft} />
         <Text style={[T.body, { flex: 1 }]}>{s.with?.name ?? 'Chat'}</Text>
-        <Text style={T.small}>{s.current} now · best {s.best}</Text>
-        {s.atRisk ? <Tag label="AT RISK" color={C.pink} bg={C.pinkSoft} /> : null}
+        <Text style={T.small}>{s.current} {$t("app.screens.extras.B14.now_best", "now · best")} {s.best}</Text>
+        {s.atRisk ? <Tag label={$t("app.screens.extras.B14.at_risk", "AT RISK")} color={C.pink} bg={C.pinkSoft} /> : null}
       </View>
     </Card>)}
     {all && !all.length ? <Empty text="No streaks yet — chat two days in a row to start one." /> : null}

@@ -1,4 +1,5 @@
 // R77 first playable: Ludo, drawn in code (R75 style). Pass-the-phone for 2 or 4; real name on your colour. Switch: chatGames AND game_ludo (OFF).
+import { t as $t } from '../../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Animated, useWindowDimensions } from 'react-native';
 import Svg, { Rect, Circle, G, Path, Polygon, Text as SText, Defs, LinearGradient, Stop } from 'react-native-svg';
@@ -28,7 +29,7 @@ export function GameLudo() {
   const [four, setFour] = useState(false); const [s, setS] = useState<Ludo>(() => ludoNew([0, 2])); const [die, setDie] = useState(1); const [party, setParty] = useState(false); const [busy, setBusy] = useState(false);
   const spin = useRef(new Animated.Value(0)).current; const rm = useReduceMotion(); const tm = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (tm.current) clearTimeout(tm.current); }, []);
-  if (!on) return <Screen><Text style={T.small}>This game is turned off by VibeLoop.</Text></Screen>;
+  if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Ludo.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
   const names = (c: number) => (c === s.players[0] ? myName : `${NAME[c]} player`);
   const colour = s.players[s.turn]; const can = s.roll != null ? movable(s, s.roll) : [];
   const roll = () => {
@@ -44,7 +45,7 @@ export function GameLudo() {
     <View style={{ borderRadius: 20, overflow: 'hidden', marginBottom: S.sm }}>
       <Svg width={size} height={72} viewBox={`0 0 ${size} 72`}><Defs><LinearGradient id="lb" x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor="#3E63DD" /><Stop offset="1" stopColor="#B05CE0" /></LinearGradient></Defs>
         <Rect width={size} height={72} fill="url(#lb)" />{COL.map((c, i) => <Circle key={i} cx={size - 110 + i * 26} cy={36} r={10} fill={c} stroke="#fff" strokeWidth={2} />)}
-        <SText fontFamily="sans-serif" x={16} y={34} fontSize={24} fontWeight="800" fill="#fff">Ludo</SText><SText fontFamily="sans-serif" x={16} y={54} fontSize={12} fill="#fff">Race all four home</SText></Svg>
+        <SText fontFamily="sans-serif" x={16} y={34} fontSize={24} fontWeight="800" fill="#fff">{$t("app.screens.games16.Ludo.ludo", "Ludo")}</SText><SText fontFamily="sans-serif" x={16} y={54} fontSize={12} fill="#fff">{$t("app.screens.games16.Ludo.race_all_four_home", "Race all four home")}</SText></Svg>
     </View>
     <View style={{ flexDirection: 'row', gap: 6, marginBottom: S.sm }}><Chip label="2 players" active={!four} onPress={() => restart(false)} /><Chip label="4 players" active={four} onPress={() => restart(true)} /></View>
     <View testID="game-ludo-board" style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 3, borderColor: '#2B2D6E' }}>
@@ -65,13 +66,13 @@ export function GameLudo() {
         return <Pressable key={i} accessibilityRole="button" accessibilityLabel={`Move ${NAME[colour]} piece ${i + 1}`} onPress={() => move(i)} style={{ position: 'absolute', left: x * u - 4, top: y * u - 4, width: u + 8, height: u + 8, borderRadius: u }} />; })}</View> : null}
     </View>
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: S.lg, marginTop: S.md }}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Roll the die" onPress={roll} disabled={busy || s.roll != null || s.winner != null}><Die n={die} spin={spin} /></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Ludo.roll_the_die", "Roll the die")} onPress={roll} disabled={busy || s.roll != null || s.winner != null}><Die n={die} spin={spin} /></Pressable>
       <View style={{ flexShrink: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: COL[colour] }} /><Text style={{ fontWeight: '800', fontSize: 16, color: C.ink }} numberOfLines={1}>{s.winner != null ? `${names(s.winner)} wins!` : names(colour)}</Text></View>
         <Text style={T.small}>{s.winner != null ? 'All four pieces home.' : s.roll != null ? `Rolled ${s.roll} · tap a glowing piece` : 'Tap the die. A 6 brings a piece out.'}</Text>
       </View>
     </View>
-    {s.winner != null ? <Btn kind="ghost" title="Play again" onPress={() => restart(four)} style={{ marginTop: S.md }} /> : null}
+    {s.winner != null ? <Btn kind="ghost" title={$t("app.screens.games16.Ludo.play_again", "Play again")} onPress={() => restart(four)} style={{ marginTop: S.md }} /> : null}
     <Celebrate show={party} emoji={['🎲', '🏆', '✨', '🎉']} onDone={() => setParty(false)} />
   </View></Screen>;
 }

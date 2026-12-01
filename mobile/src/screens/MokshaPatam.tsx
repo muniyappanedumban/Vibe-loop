@@ -1,6 +1,7 @@
 // R75 showcase: Moksha Patam, the traditional Indian snakes-and-ladders, drawn in code (react-native-svg): a painted board, our own
 // snake "Naga" and ladders, a lotus at 100, player tokens with the real person's name and initial, a rolling die, hop-by-hop moves and a
 // win celebration. Reduce Motion: moves and the die change at once. Same rules and switch as before (game_snakeladder, OFF by default).
+import { t as $t } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Animated, useWindowDimensions } from 'react-native';
 import Svg, { Rect, Text as SText, Path, Line, Circle, G, Defs, LinearGradient, Stop, Ellipse } from 'react-native-svg';
@@ -32,8 +33,8 @@ function Banner({ w }: { w: number }) {
     <Rect x={0} y={0} width={w} height={86} rx={20} fill="url(#sky)" />
     <Circle cx={w - 60} cy={70} r={34} fill="#FFE3A3" opacity={0.9} />
     {[-2, -1, 0, 1, 2].map(k => <Ellipse key={k} cx={w - 60 + k * 14} cy={78} rx={9} ry={20} fill="#F7B7C4" stroke="#fff" strokeWidth={1} transform={`rotate(${k * 18} ${w - 60 + k * 14} 78)`} />)}
-    <SText fontFamily="sans-serif" x={18} y={40} fontSize={26} fontWeight="800" fill="#fff">Moksha Patam</SText>
-    <SText fontFamily="sans-serif" x={18} y={62} fontSize={12} fill="#fff">Climb the ladders, dodge Naga, reach the lotus</SText>
+    <SText fontFamily="sans-serif" x={18} y={40} fontSize={26} fontWeight="800" fill="#fff">{$t("app.screens.MokshaPatam.moksha_patam", "Moksha Patam")}</SText>
+    <SText fontFamily="sans-serif" x={18} y={62} fontSize={12} fill="#fff">{$t("app.screens.MokshaPatam.climb_the_ladders_dodge_naga_reach_the_l", "Climb the ladders, dodge Naga, reach the lotus")}</SText>
   </Svg>;
 }
 
@@ -45,7 +46,7 @@ export function GameSnakes() {
   const [s, setS] = useState<SL>(() => slNew(2)); const [shown, setShown] = useState<number[]>([0, 0]); const [die, setDie] = useState(1); const [busy, setBusy] = useState(false); const [party, setParty] = useState(false);
   const spin = useRef(new Animated.Value(0)).current; const rm = useReduceMotion(); const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
-  if (!on) return <Screen><Text style={T.small}>This game is turned off by VibeLoop.</Text></Screen>;
+  if (!on) return <Screen><Text style={T.small}>{$t("app.screens.MokshaPatam.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
 
   const roll = () => {
     if (busy || s.winner != null) return; const r = 1 + Math.floor(Math.random() * 6); const next = slMove(s, r); const who = s.turn; const from = s.pos[who];
@@ -64,7 +65,7 @@ export function GameSnakes() {
     <View testID="game-snakeladder-players" style={{ flexDirection: 'row', gap: S.sm, marginVertical: S.sm }}>
       {names.map((n, i) => <View key={i} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, padding: S.sm, borderRadius: 14, backgroundColor: s.turn === i && s.winner == null ? '#FFF3DC' : C.surface, borderWidth: s.turn === i ? 2 : 1, borderColor: s.turn === i ? SAFFRON : C.line }}>
         <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: TOKEN[i], alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '800' }}>{n.slice(0, 1).toUpperCase()}</Text></View>
-        <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}</Text><Text style={T.small}>on {shown[i] || 'start'}</Text></View></View>)}
+        <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}</Text><Text style={T.small}>{$t("app.screens.MokshaPatam.on", "on")} {shown[i] || 'start'}</Text></View></View>)}
     </View>
     <View testID="game-snakeladder-board" style={{ alignSelf: 'center', borderRadius: 16, overflow: 'hidden', borderWidth: 3, borderColor: INDIGO }}>
       <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
@@ -82,13 +83,13 @@ export function GameSnakes() {
       </Svg>
     </View>
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: S.lg, marginTop: S.md }}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Roll the die" onPress={roll} disabled={busy || s.winner != null}><Die n={die} spin={spin} /></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.MokshaPatam.roll_the_die", "Roll the die")} onPress={roll} disabled={busy || s.winner != null}><Die n={die} spin={spin} /></Pressable>
       <View style={{ minWidth: 0, flexShrink: 1 }}>
         <Text style={{ fontWeight: '800', color: C.ink, fontSize: 16 }}>{s.winner != null ? `${names[s.winner]} reached the lotus!` : busy ? 'Moving…' : `${names[s.turn]}, tap the die`}</Text>
         <Text style={T.small}>{s.last ? `Rolled ${s.last.roll}: ${s.last.from || 'start'} → ${s.last.to}${JUMPS[s.last.from + s.last.roll] ? (s.last.to > s.last.from + s.last.roll ? ' · up a ladder' : ' · Naga bit!') : ''}` : 'Exactly 100 wins. A 6 rolls again.'}</Text>
       </View>
     </View>
-    {s.winner != null ? <Btn kind="ghost" title="Play again" onPress={() => { setS(slNew(2)); setShown([0, 0]); setParty(false); }} style={{ marginTop: S.md }} /> : null}
+    {s.winner != null ? <Btn kind="ghost" title={$t("app.screens.MokshaPatam.play_again", "Play again")} onPress={() => { setS(slNew(2)); setShown([0, 0]); setParty(false); }} style={{ marginTop: S.md }} /> : null}
     <Celebrate show={party} emoji={['🪷', '✨', '🎉', '🪔']} onDone={() => setParty(false)} />
   </View></Screen>;
 }

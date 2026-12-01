@@ -1,5 +1,6 @@
 // R51 batch 3 (16 games): skill games on one timing meter, the two race boards, three team games, Antakshari, Draw & Guess.
 // Plain RN Views only; each OFF unless the admin turned it on (chatGames AND game_<id> exactly true); pass-the-phone where 2+.
+import { t as $t } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { Screen, Header, Btn, Field } from '../components/UI';
@@ -15,7 +16,7 @@ import { WORDS, pixNew, pixToggle, pixClear } from '../lib/games5/pixel';
 import { isRight } from '../lib/games5/content';
 
 const useAllowed = (id: string) => useConfig(x => gamesOn(x.cfg.features) && x.cfg.features[`game_${id}`] === true);
-const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>This game is turned off by VibeLoop.</Text></Screen>;
+const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>{$t("app.screens.Games5c.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
 const PC = ['#3E63DD', '#E5484D', '#30A46C', '#F5A524'];
 
 function SkillGame({ id }: { id: SkillId }) {
@@ -30,8 +31,8 @@ function SkillGame({ id }: { id: SkillId }) {
       <View style={{ position: 'absolute', left: `${a}%`, width: `${b - a}%`, top: 0, bottom: 0, backgroundColor: '#30A46C44' }} />
       <View style={{ position: 'absolute', left: `${pos}%`, width: 6, marginLeft: -3, top: 0, bottom: 0, backgroundColor: C.ink }} />
     </View>
-    <Text style={T.small}>Tap when the line is inside the green band. The closer to its centre, the better.</Text>
-    {!s.over ? <Btn title={def.verb} onPress={() => setS(skTap(s, pos))} style={{ marginTop: S.md }} /> : <Btn kind="ghost" title="Play again" onPress={() => { setS(skNew(id, players)); t0.current = Date.now(); }} style={{ marginTop: S.md }} />}
+    <Text style={T.small}>{$t("app.screens.Games5c.tap_when_the_line_is_inside_the_green_ba", "Tap when the line is inside the green band. The closer to its centre, the better.")}</Text>
+    {!s.over ? <Btn title={def.verb} onPress={() => setS(skTap(s, pos))} style={{ marginTop: S.md }} /> : <Btn kind="ghost" title={$t("app.screens.Games5c.play_again", "Play again")} onPress={() => { setS(skNew(id, players)); t0.current = Date.now(); }} style={{ marginTop: S.md }} />}
     {s.log.map((l, i) => <Text key={i} style={T.small}>{l}</Text>)}
   </View></Screen>;
 }
@@ -50,10 +51,10 @@ function RaceGame({ id }: { id: RaceId }) {
           onPress={() => { setR(raceMove(r, k, thr!)); setThr(null); }} style={{ flex: 1, height: 40, borderRadius: 10, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center', backgroundColor: p === r.turn && thr != null ? '#FFF4D6' : C.surface }}>
           <Text style={{ fontWeight: '700', color: C.ink }}>{st < 0 ? 'home' : st >= len ? '✓' : st}</Text></Pressable>)}</View>)}
     </View>
-    <Text style={T.small}>Throw the 4 cowries. A 4 or an 8 (none face up) lets a pawn in and gives another throw. Land exactly on {len} to finish.</Text>
-    {r.winner == null && thr == null ? <Btn title="Throw cowries" onPress={() => setThr(throwValue([0, 1, 2, 3].filter(() => Math.random() < 0.5).length))} style={{ marginTop: S.md }} /> : null}
-    {thr != null && r.winner == null ? <Btn kind="ghost" title="No move — pass" onPress={() => { setR({ ...r, turn: (r.turn + 1) % r.players }); setThr(null); }} style={{ marginTop: S.sm }} /> : null}
-    {r.winner != null ? <Btn kind="ghost" title="New game" onPress={() => setR(raceNew(id, 2))} /> : null}
+    <Text style={T.small}>{$t("app.screens.Games5c.throw_the_4_cowries_a_4_or_an_8_none_fac", "Throw the 4 cowries. A 4 or an 8 (none face up) lets a pawn in and gives another throw. Land exactly on")} {len} {$t("app.screens.Games5c.to_finish", "to finish.")}</Text>
+    {r.winner == null && thr == null ? <Btn title={$t("app.screens.Games5c.throw_cowries", "Throw cowries")} onPress={() => setThr(throwValue([0, 1, 2, 3].filter(() => Math.random() < 0.5).length))} style={{ marginTop: S.md }} /> : null}
+    {thr != null && r.winner == null ? <Btn kind="ghost" title={$t("app.screens.Games5c.no_move_pass", "No move — pass")} onPress={() => { setR({ ...r, turn: (r.turn + 1) % r.players }); setThr(null); }} style={{ marginTop: S.sm }} /> : null}
+    {r.winner != null ? <Btn kind="ghost" title={$t("app.screens.Games5c.new_game", "New game")} onPress={() => setR(raceNew(id, 2))} /> : null}
   </View></Screen>;
 }
 export const GameAshta = () => <RaceGame id="ashtachamma" />; export const GameChowka = () => <RaceGame id="chowkabara" />;
@@ -66,45 +67,45 @@ function TeamRound({ id, title, a, b, play, how }: { id: string; title: string; 
     <View testID={`game-${id}-board`} style={{ marginVertical: S.md, gap: S.sm }}>
       {!over ? <><Text style={T.h3}>{x == null ? a[0] : b[0]}</Text><View style={{ flexDirection: 'row', gap: S.sm, flexWrap: 'wrap' }}>
         {(x == null ? a[1] : b[1]).map(v => <Btn key={v} small kind="ghost" title={String(v)} onPress={() => { if (x == null) { setX(v); return; } const [att, def] = play(x, v, side); let s2 = addScore(sc, side, att); s2 = addScore(s2, side ? 0 : 1, def); setSc(s2); setMsg(`+${att} attack · +${def} defence`); setX(null); setRnd(rnd + 1); }} />)}
-      </View>{x != null ? <Text style={T.small}>Pass the phone — the other team chooses without looking.</Text> : null}</> : <Btn kind="ghost" title="Play again" onPress={() => { setSc([0, 0]); setRnd(0); setMsg(''); }} />}
+      </View>{x != null ? <Text style={T.small}>{$t("app.screens.Games5c.pass_the_phone_the_other_team_chooses_wi", "Pass the phone — the other team chooses without looking.")}</Text> : null}</> : <Btn kind="ghost" title={$t("app.screens.Games5c.play_again", "Play again")} onPress={() => { setSc([0, 0]); setRnd(0); setMsg(''); }} />}
       {msg ? <Text style={T.small}>{msg}</Text> : null}
     </View><Text style={T.small}>{how}</Text></View></Screen>;
 }
-export const GameKabaddi = () => <TeamRound id="kabaddi" title="Mini Kabaddi" a={['Raider: how many to tag?', [1, 2, 3]]} b={['Defence: how many hold back?', [0, 1, 2, 3]]}
+export const GameKabaddi = () => <TeamRound id="kabaddi" title={$t("app.screens.Games5c.mini_kabaddi", "Mini Kabaddi")} a={['Raider: how many to tag?', [1, 2, 3]]} b={['Defence: how many hold back?', [0, 1, 2, 3]]}
   play={(t, h) => { const r = kabaddiRaid(t, h); return [r.raider, r.defence]; }} how="The raider scores each tag the defence didn't hold back for; if the defence holds back enough, they tackle and score." />;
-export const GameKhoKho = () => <TeamRound id="khokho" title="Kho Kho Chase" a={['Runner: pick a lane', [1, 2, 3, 4]]} b={['Chaser: pick a lane', [1, 2, 3, 4]]}
+export const GameKhoKho = () => <TeamRound id="khokho" title={$t("app.screens.Games5c.kho_kho_chase", "Kho Kho Chase")} a={['Runner: pick a lane', [1, 2, 3, 4]]} b={['Chaser: pick a lane', [1, 2, 3, 4]]}
   play={(run, ch) => (khoTag(ch, run) ? [0, 1] : [1, 0])} how="The runner scores by escaping; the chasers score a tag when they pick the same lane." />;
-export const GameLagori = () => <TeamRound id="lagori" title="Lagori" a={['Thrower: aim (1 = wide … 5 = centre)', [1, 2, 3, 4, 5]]} b={['Taggers: seconds they hold the ball', [2, 4, 6, 8, 10]]}
+export const GameLagori = () => <TeamRound id="lagori" title={$t("app.screens.Games5c.lagori", "Lagori")} a={['Thrower: aim (1 = wide … 5 = centre)', [1, 2, 3, 4, 5]]} b={['Taggers: seconds they hold the ball', [2, 4, 6, 8, 10]]}
   play={(aim, hold) => { const down = lagoriKnock(aim / 5); return lagoriRebuilt(down, 14 - hold) ? [1, 0] : [0, 1]; }} how="Knock the seven stones, then rebuild them before the taggers get you. A better aim knocks more stones but takes longer to rebuild." />;
 
 export function GameAntakshari() {
   const on = useAllowed('antakshari'); const [lines, setLines] = useState<{ t: string; by: 0 | 1; pass?: boolean }[]>([]); const [txt, setTxt] = useState(''); const [err, setErr] = useState('');
-  if (!on) return <Off title="Antakshari" />;
+  if (!on) return <Off title={$t("app.screens.Games5c.antakshari", "Antakshari")} />;
   const team = (lines.length % 2) as 0 | 1; const prev = [...lines].reverse().find(l => !l.pass)?.t ?? ''; const need = prev ? lastLetter(prev).toUpperCase() : '';
-  return <Screen><View testID="game-antakshari"><Header title="Antakshari" sub={`Team ${team ? 'B' : 'A'} · ${lines.filter(l => l.by === 0 && !l.pass).length} – ${lines.filter(l => l.by === 1 && !l.pass).length}`} />
-    <Text style={T.small}>Sing a line that starts with the last letter of the other team’s line, then type the first words here. The app checks the letter only; songs are never played or stored. Sing songs you wrote or that you may sing.</Text>
+  return <Screen><View testID="game-antakshari"><Header title={$t("app.screens.Games5c.antakshari", "Antakshari")} sub={`Team ${team ? 'B' : 'A'} · ${lines.filter(l => l.by === 0 && !l.pass).length} – ${lines.filter(l => l.by === 1 && !l.pass).length}`} />
+    <Text style={T.small}>{$t("app.screens.Games5c.sing_a_line_that_starts_with_the_last_le", "Sing a line that starts with the last letter of the other team’s line, then type the first words here. The app checks the letter only; songs are never played or stored. Sing songs you wrote or that you may sing.")}</Text>
     <View testID="game-antakshari-board" style={{ marginVertical: S.md, alignItems: 'center' }}>
       <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: team ? '#E0F2F1' : '#FFF4D6', alignItems: 'center', justifyContent: 'center', marginBottom: S.sm }}><Text style={{ fontSize: 44, fontWeight: '800', color: C.ink }} accessibilityLabel={need ? `Next letter ${need}` : 'Any letter'}>{need || '★'}</Text></View>
       <Text style={T.small}>{need ? `Team ${team ? 'B' : 'A'}: start with “${need}”` : `Team ${team ? 'B' : 'A'} starts: any line`}</Text>
       {lines.slice(-6).map((l, i) => <Text key={i} style={[T.small, { alignSelf: 'stretch' }]}>{l.by ? 'B' : 'A'}: {l.pass ? 'passed' : l.t}</Text>)}</View>
-    <Field value={txt} onChangeText={t => { setTxt(t); setErr(''); }} placeholder="First words of your line" maxLength={80} />
+    <Field value={txt} onChangeText={t => { setTxt(t); setErr(''); }} placeholder={$t("app.screens.Games5c.first_words_of_your_line", "First words of your line")} maxLength={80} />
     {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
     <Btn small kind="ghost" title={`Pass to Team ${team ? 'A' : 'B'}`} onPress={() => { setLines([...lines, { t: '', by: team, pass: true }]); setTxt(''); setErr(''); }} style={{ marginBottom: S.sm }} />
-    <Btn title="Done singing" disabled={!txt.trim()} onPress={() => { if (!chains(prev, txt)) return setErr('That doesn’t start with the right letter'); setLines([...lines, { t: txt.trim(), by: team }]); setTxt(''); }} />
+    <Btn title={$t("app.screens.Games5c.done_singing", "Done singing")} disabled={!txt.trim()} onPress={() => { if (!chains(prev, txt)) return setErr('That doesn’t start with the right letter'); setLines([...lines, { t: txt.trim(), by: team }]); setTxt(''); }} />
   </View></Screen>;
 }
 
 export function GameDraw() {
   const on = useAllowed('drawguess'); const [p, setP] = useState(() => pixNew(16)); const [word, setWord] = useState(() => WORDS[Math.floor(Math.random() * WORDS.length)]); const [show, setShow] = useState(true); const [g, setG] = useState(''); const [msg, setMsg] = useState('');
-  if (!on) return <Off title="Draw & Guess" />;
+  if (!on) return <Off title={$t("app.screens.Games5c.draw_guess", "Draw & Guess")} />;
   const cell = 20;
-  return <Screen><View testID="game-drawguess"><Header title="Draw & Guess" sub={show ? `Drawer: draw “${word}” — then hide it` : 'Guessers: what is it?'} />
+  return <Screen><View testID="game-drawguess"><Header title={$t("app.screens.Games5c.draw_guess", "Draw & Guess")} sub={show ? `Drawer: draw “${word}” — then hide it` : 'Guessers: what is it?'} />
     <View testID="game-drawguess-board" style={{ flexDirection: 'row', flexWrap: 'wrap', width: cell * 16, alignSelf: 'center', marginVertical: S.md, borderWidth: 1, borderColor: C.line }}>
       {p.on.map((v, i) => <Pressable key={i} accessibilityLabel={`Cell ${i + 1}`} disabled={!show} onPress={() => setP(pixToggle(p, i))} style={{ width: cell, height: cell, backgroundColor: v ? C.ink : C.surface }} />)}
     </View>
-    {show ? <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small kind="ghost" title="Clear" onPress={() => setP(pixClear(p))} /><Btn small title="Hide the word and pass" onPress={() => setShow(false)} /></View>
-      : <><Field value={g} onChangeText={setG} placeholder="Your guess" maxLength={30} /><Btn title="Guess" disabled={!g.trim()} onPress={() => { setMsg(isRight(g, word) ? `Right! It was ${word}` : 'Not yet — try again'); setG(''); }} />
-        <Btn small kind="ghost" title="New word" onPress={() => { setWord(WORDS[Math.floor(Math.random() * WORDS.length)]); setP(pixNew(16)); setShow(true); setMsg(''); }} style={{ marginTop: S.sm }} /></>}
+    {show ? <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small kind="ghost" title={$t("app.screens.Games5c.clear", "Clear")} onPress={() => setP(pixClear(p))} /><Btn small title={$t("app.screens.Games5c.hide_the_word_and_pass", "Hide the word and pass")} onPress={() => setShow(false)} /></View>
+      : <><Field value={g} onChangeText={setG} placeholder={$t("app.screens.Games5c.your_guess", "Your guess")} maxLength={30} /><Btn title={$t("app.screens.Games5c.guess", "Guess")} disabled={!g.trim()} onPress={() => { setMsg(isRight(g, word) ? `Right! It was ${word}` : 'Not yet — try again'); setG(''); }} />
+        <Btn small kind="ghost" title={$t("app.screens.Games5c.new_word", "New word")} onPress={() => { setWord(WORDS[Math.floor(Math.random() * WORDS.length)]); setP(pixNew(16)); setShow(true); setMsg(''); }} style={{ marginTop: S.sm }} /></>}
     {msg ? <Text style={T.small}>{msg}</Text> : null}
   </View></Screen>;
 }
@@ -112,10 +113,10 @@ export function GameDraw() {
 /** Word Chain on one phone (R51; the in-chat version stays in ChatGames). Tap a word or type your own; each word starts with the last letter of the one before. */
 export function GameWordChain() {
   const on = useAllowed('wordchain'); const [used, setUsed] = useState<string[]>([]); const [txt, setTxt] = useState(''); const [err, setErr] = useState('');
-  if (!on) return <Off title="Word Chain" />;
+  if (!on) return <Off title={$t("app.screens.Games5c.word_chain", "Word Chain")} />;
   const prev = used[used.length - 1] ?? ''; const need = prev ? lastLetter(prev).toUpperCase() : ''; const offer = wordsFor(prev, used);
   const play = (w: string) => { const v = w.trim().toLowerCase(); if (!chains(prev, v)) return setErr(`Start with “${need}”`); if (used.includes(v)) return setErr('Already used'); setUsed([...used, v]); setTxt(''); setErr(''); };
-  return <Screen><View testID="game-wordchain"><Header title="Word Chain" sub={`${used.length} words · Player ${(used.length % 2) + 1}`} />
+  return <Screen><View testID="game-wordchain"><Header title={$t("app.screens.Games5c.word_chain", "Word Chain")} sub={`${used.length} words · Player ${(used.length % 2) + 1}`} />
     <View testID="game-wordchain-board" style={{ alignItems: 'center', marginVertical: S.md }}>
       <View style={{ width: 96, height: 96, borderRadius: 24, backgroundColor: '#EEF2FF', alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-4deg' }] }}><Text style={{ fontSize: 44, fontWeight: '800', color: C.ink }}>{need || '★'}</Text></View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center', marginTop: S.md }}>{used.slice(-8).map((w, i) => <Text key={i} style={{ paddingHorizontal: S.sm, paddingVertical: 4, borderRadius: 10, backgroundColor: i % 2 ? '#E0F2F1' : '#FFF4D6', color: C.ink, fontWeight: '700' }}>{w}</Text>)}</View>
@@ -123,7 +124,7 @@ export function GameWordChain() {
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, justifyContent: 'center', marginBottom: S.sm }}>{offer.map(w => <Btn key={w} small kind="ghost" title={w} onPress={() => play(w)} />)}</View>
     <Field value={txt} onChangeText={t => { setTxt(t); setErr(''); }} placeholder={need ? `A word starting with ${need}` : 'Any word to start'} maxLength={30} />
     {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
-    <Btn title="Play word" disabled={!txt.trim()} onPress={() => play(txt)} />
-    {used.length ? <Btn kind="ghost" title="New game" onPress={() => { setUsed([]); setErr(''); }} style={{ marginTop: S.sm }} /> : null}
+    <Btn title={$t("app.screens.Games5c.play_word", "Play word")} disabled={!txt.trim()} onPress={() => play(txt)} />
+    {used.length ? <Btn kind="ghost" title={$t("app.screens.Games5c.new_game", "New game")} onPress={() => { setUsed([]); setErr(''); }} style={{ marginTop: S.sm }} /> : null}
   </View></Screen>;
 }

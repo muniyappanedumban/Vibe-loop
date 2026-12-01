@@ -1,3 +1,4 @@
+import { t as $t } from '../lib/config';
 import { forgetScreenProtection } from '../lib/useScreenGuard';
 // R44 #3: screenshot protection settings for Hush chats and Glow private posts. Honest: says what each phone can and can't do.
 import React, { useEffect, useState } from 'react';
@@ -18,7 +19,7 @@ export function ScreenProtection() {
   const row = (side: 'hush' | 'glow', title: string, sub: string) => !p ? null : <Row icon="lock" title={title}
     sub={p[side].offered ? sub : 'Turned off by VibeLoop'}
     right={p[side].offered ? <Toggle label={title} value={p[side].mine} onChange={v => { if (!busy && canToggle(p[side], v)) set(side, v); }} /> : undefined} />;
-  return <Screen><Header title="Screenshot protection" sub="Stop screenshots and screen recording where your phone allows it" />
+  return <Screen><Header title={$t("app.screens.ScreenProtection.screenshot_protection", "Screenshot protection")} sub={$t("app.screens.ScreenProtection.stop_screenshots_and_screen_recording_wh", "Stop screenshots and screen recording where your phone allows it")} />
     {err ? <Text style={[T.small, { color: C.danger, marginBottom: 8 }]} accessibilityRole="alert">{err}</Text> : null}
     <Card>{row('hush', 'Hush chats', 'Your private chats')}{row('glow', 'Glow private posts and Blinks', 'Posts only your circle sees')}</Card>
     {p ? <Card style={{ marginTop: 12 }}>
