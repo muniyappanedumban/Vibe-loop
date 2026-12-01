@@ -153,3 +153,7 @@ Object.assign(ADDON_SCREENS, { GameDots, GameSnakes, GameReaction, GameColours, 
 // R51 batch 2 games
 import { GamePallanguzhi, GameThisOrThat, GameEmoji, GameRiddles, GameDuel } from '../Games5b';
 Object.assign(ADDON_SCREENS, { GamePallanguzhi, GameThisOrThat, GameEmoji, GameRiddles, GameDuel });
+
+// R51 batch 3 games
+import { GameGilli, GameLattu, GamePlane, GameFiveStones, GameNondi, GameKancha, GameCarromTarget, GamePocketCarrom, GameBoat, GameAshta, GameChowka, GameKabaddi, GameKhoKho, GameLagori, GameAntakshari, GameDraw } from '../Games5c';
+Object.assign(ADDON_SCREENS, { GameGilli, GameLattu, GamePlane, GameFiveStones, GameNondi, GameKancha, GameCarromTarget, GamePocketCarrom, GameBoat, GameAshta, GameChowka, GameKabaddi, GameKhoKho, GameLagori, GameAntakshari, GameDraw });

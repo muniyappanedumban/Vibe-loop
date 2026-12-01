@@ -13,6 +13,6 @@ test('OFF unless the admin switch is exactly true; the person can hide one', () 
   assert.deepEqual(visibleGames({ game_tictactoe: true, game_memory: true }, ['memory']).map(g => g.id), ['tictactoe']);
 });
 test('Antakshari says songs are original or licensed only; only built games are marked playable', () => {
-  assert.match(GAMES30.find(g => g.id === 'antakshari')!.rules.join(' '), /licensed/); assert.deepEqual(GAMES30.filter(g => g.built).map(g => g.id).sort(), ['colorsequence', 'dotsboxes', 'emojimystery', 'maze', 'memory', 'pallanguzhi', 'quizduel', 'reaction', 'riddles', 'schoolquiz', 'snakeladder', 'thisorthat', 'tictactoe', 'wordchain']);
+  assert.match(GAMES30.find(g => g.id === 'antakshari')!.rules.join(' '), /licensed/); assert.equal(GAMES30.filter(g => g.built).length, 30);
 });
 test('games30.json (served by the server) is exactly the app list', () => assert.deepEqual(JSON.parse(fs.readFileSync(new URL('../src/lib/games30.json', import.meta.url), 'utf8')), GAMES30));

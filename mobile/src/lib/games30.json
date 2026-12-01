@@ -16,7 +16,7 @@
    "Land outside a line or touch the stone square and your turn ends.",
    "Clear all squares to win the level."
   ],
-  "built": false,
+  "built": true,
   "voice": false
  },
  {
@@ -55,7 +55,7 @@
    "Each round picks up one more stone.",
    "Drop the tossed stone and your turn ends."
   ],
-  "built": false,
+  "built": true,
   "voice": false
  },
  {
@@ -76,7 +76,7 @@
    "Pocketing the striker loses a turn.",
    "Most points when the board is clear wins."
   ],
-  "built": false,
+  "built": true,
   "voice": false
  },
  {
@@ -114,7 +114,7 @@
    "Hit one to win it.",
    "Most marbles after 5 rounds wins."
   ],
-  "built": false,
+  "built": true,
   "voice": false
  },
  {
@@ -152,7 +152,7 @@
    "Move all four pawns round the 5×5 board to the centre.",
    "Land on an opponent outside a safe square to send them home."
   ],
-  "built": false,
+  "built": true,
   "voice": false
  },
  {
@@ -188,7 +188,7 @@
    "Only songs you wrote or that VibeLoop has licensed can be played in the app.",
    "No answer in 20 seconds loses the round."
   ],
-  "built": false,
+  "built": true,
   "note": "Songs: original or licensed only",
   "voice": true
  },
@@ -208,7 +208,7 @@
    "Hit it as far as you can before it lands.",
    "Longest total distance in 3 hits wins."
   ],
-  "built": false,
+  "built": true,
   "voice": false
  },
  {
@@ -226,7 +226,7 @@
    "Your team rebuilds the stack while the other team tags you with the ball.",
    "Rebuild it untagged to score."
   ],
-  "built": false,
+  "built": true,
   "voice": false
  },
  {
@@ -245,7 +245,7 @@
    "Get back across to score each tag.",
    "Defenders score by stopping the raider."
   ],
-  "built": false,
+  "built": true,
   "voice": false
  },
  {
@@ -263,7 +263,7 @@
    "Only the active chaser runs; tap a teammate to swap (“kho”).",
    "Tag every runner before time ends."
   ],
-  "built": false,
+  "built": true,
   "voice": false
  },
  {
@@ -282,7 +282,7 @@
    "Keep it spinning by steering away from the edge.",
    "Longest spin wins."
   ],
-  "built": false,
+  "built": true,
   "voice": false
  },
  {
@@ -302,7 +302,7 @@
    "Avoid leaves and stones.",
    "First to the drain wins."
   ],
-  "built": false,
+  "built": true,
   "voice": false
  },
  {
@@ -322,7 +322,7 @@
    "Fly through the rings for bonus points.",
    "Distance plus rings scores."
   ],
-  "built": false,
+  "built": true,
   "voice": false
  },
  {
@@ -339,7 +339,7 @@
    "Pocket the coin the board asks for.",
    "Each level has fewer shots."
   ],
-  "built": false,
+  "built": true,
   "voice": false
  },
  {
@@ -358,7 +358,7 @@
    "Throw cowries to move; 4 and 8 give another throw.",
    "All pawns home first wins."
   ],
-  "built": false,
+  "built": true,
   "voice": false
  },
  {
@@ -434,7 +434,7 @@
    "The others type guesses.",
    "Both the drawer and the first right guess score."
   ],
-  "built": false,
+  "built": true,
   "voice": false
  },
  {
