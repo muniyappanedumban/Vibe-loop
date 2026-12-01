@@ -52,6 +52,7 @@ def test_switch_off_and_cap(client, riya, monkeypatch):
     client.post("/topics/one/follow", headers=riya); client.post("/topics/two/follow", headers=riya)
     assert client.post("/topics/three/follow", headers=riya).status_code == 409
     monkeypatch.setitem(BASE["features"], "topicFollow", False)
+    from app.cache import cache; cache.clear()   # the resolved app-config is cached; an admin change clears it the same way
     assert client.post("/topics/four/follow", headers=riya).status_code == 403
     assert client.get("/me/topics", headers=riya).status_code == 403
     assert client.get("/feed?mode=topics", headers=riya).status_code == 403
