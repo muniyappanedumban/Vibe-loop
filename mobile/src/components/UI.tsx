@@ -21,7 +21,10 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
   /** Scroll position + viewport height, for screens that track what's on screen (view pings). */ onScrollY?: (y: number, viewportH: number) => void }) {
   const ins = useSafeAreaInsets(); const lastEnd = React.useRef(0);
   const moPull = useMotion('both.pull_to_refresh'); const [refreshing, setRefreshing] = React.useState(false); const [pullErr, setPullErr] = React.useState(false);
-  const pull = onRefresh ? async () => { setRefreshing(true); setPullErr(false); try { await onRefresh(); } catch { setPullErr(true); } finally { setRefreshing(false); } } : undefined;
+  // R90: pull-to-refresh everywhere. A screen without its own refresh pulls the account's data from the server (the same sync the app
+  // runs on open); screens with their own loader pass onRefresh. Signed out / demo: nothing to pull, so no refresh ring.
+  const doRefresh = onRefresh ?? (require('../lib/api').online() ? () => require('../lib/sync').pullSync() : undefined);
+  const pull = doRefresh ? async () => { setRefreshing(true); setPullErr(false); try { await doRefresh(); } catch { setPullErr(true); } finally { setRefreshing(false); } } : undefined;
   const extra = (onEndReached || onScrollY) ? (e: any) => {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
     onScrollY?.(contentOffset.y, layoutMeasurement.height);
