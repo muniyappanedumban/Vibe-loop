@@ -23,6 +23,7 @@ def test_schedule_window_cap_teen(client, admin, riya, sl, monkeypatch):
     from app import config
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["limits"], "liveScheduledMax", 1)   # R96: the cap is the admin key; set before the first request, so no cached config holds the old value
     on(client, admin)
+    assert client.put("/admin/config/base", headers=admin, json={"screens": {"Live": True}, "limits": {"liveScheduledMax": 1}}).status_code == 200   # and the way an admin sets it
     assert client.post("/live/scheduled", headers=riya, json={"title": "Too soon", "at": soon(1)}).status_code == 400
     assert client.post("/live/scheduled", headers=riya, json={"title": "Too far", "at": soon(31 * 24 * 60)}).status_code == 400
     v = client.post("/live/scheduled", headers=riya, json={"title": "Chai talk", "at": soon()}).json()
