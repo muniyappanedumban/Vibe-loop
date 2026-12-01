@@ -678,6 +678,7 @@ function WindowReport({ id }: { id: string }) {
     <div className="card" aria-busy={q.loading}>
       <div className="row" role="group" aria-label="Time window">{WINDOWS.map(([k, l]) => <button key={k} type="button" className={`btn${w === k ? ' btn--primary' : ''}`} aria-pressed={w === k} onClick={() => setW(k)}>{l}</button>)}</div>
       {q.data && hasWindows(q.data) ? <div className="stats">{winTiles(q.data).map(t => <Stat key={t.label} label={t.label} value={t.value} note={t.note} />)}</div> : null}
+      {q.data?.reachNote ? <p className="muted small">{q.data.reachNote}</p> : null}
       <p className="muted small">Paid results only. Organic results of your posts are in the Glow app's creator analytics.</p>
     </div>
   );
