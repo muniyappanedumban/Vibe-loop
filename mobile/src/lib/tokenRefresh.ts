@@ -10,3 +10,11 @@ export function singleFlight<T>(fn: () => Promise<T>): () => Promise<T> {
 }
 /** True when the person switched account after a request/refresh started: its late answer must change nothing for the new account. */
 export function switchedSince(startedAs: string | null | undefined, nowAs: string | null | undefined): boolean { return (startedAs ?? null) !== (nowAs ?? null); }
+export type RefreshOutcome = { token: string } | { why: 'none' | 'refused' | 'offline' | 'switched' };
+/** After a refresh that gave no token: show "signed out" only when this account really is signed out (refused, or no refresh
+ *  token) and the person hasn't switched to another account meanwhile. Offline or a late answer after a switch → no gate. */
+export function gateAfterRefresh(o: { why: string }, callerId: string | null | undefined, nowId: string | null | undefined): boolean {
+  if (o.why === 'offline' || o.why === 'switched') return false;
+  if (o.why === 'refused') return true;                      // that account was just forgotten (activeId is null now): say so
+  return !switchedSince(callerId, nowId);
+}

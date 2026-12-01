@@ -68,25 +68,27 @@ export async function loadDeviceId() {
 }
 loadDeviceId();
 /** Platform gates from the server: force-update (426) or maintenance (503). App root shows a blocking screen. */
-import { shouldRefresh, singleFlight, switchedSince } from './tokenRefresh';
+import { shouldRefresh, singleFlight, switchedSince, gateAfterRefresh, type RefreshOutcome } from './tokenRefresh';
 export const useGate = create<{ kind: null | 'update' | 'maintenance' | 'suspended' | 'session' | 'region'; message: string }>(() => ({ kind: null, message: '' }));
 /** EM-20-006 token rotation (dendo-01): on a 401, exchange the stored refresh token once (POST /auth/refresh) for a new
  *  access + refresh pair and retry. Concurrent 401s share one refresh (each refresh token works only once; replaying an
  *  old one ends the session on the server). A failed refresh signs the account out. Servers without /auth/refresh → no-op. */
-export const refreshAccess = singleFlight(async (): Promise<string | null> => {
-    const { apiUrl, activeId } = useSession.getState(); if (!activeId) return null;
-    const rt = await secure.get('rt.' + activeId); if (!rt) return null;
+export const refreshOutcome = singleFlight(async (): Promise<RefreshOutcome> => {
+    const { apiUrl, activeId } = useSession.getState(); if (!activeId) return { why: 'none' };
+    const rt = await secure.get('rt.' + activeId); if (!rt) return { why: 'none' };
     const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 20_000);   // a hung refresh would hang every caller
     try {
       const r = await fetch(apiUrl + '/auth/refresh', { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION }, body: JSON.stringify({ refreshToken: rt }), signal: ctl.signal });
-      if (r.status === 404) return null;
+      if (r.status === 404) return { why: 'none' };
       const d = await r.json().catch(() => ({}));
-      if (!r.ok || !d.token) { await forgetAccount(activeId); return null; }
+      if (!r.ok || !d.token) { await forgetAccount(activeId); return { why: 'refused' }; }
       await secure.set(activeId, d.token); if (d.refreshToken) await secure.set('rt.' + activeId, d.refreshToken);
-      if (switchedSince(activeId, useSession.getState().activeId)) return null;   // vibeloop3 M1: kept for the old account only; the new one is untouched
-      useSession.setState({ token: d.token }); return d.token as string;
-    } catch { return null; } finally { clearTimeout(timer); }
+      if (switchedSince(activeId, useSession.getState().activeId)) return { why: 'switched' };   // vibeloop3 M1: kept for the old account only; the new one is untouched
+      useSession.setState({ token: d.token }); return { token: d.token as string };
+    } catch { return { why: 'offline' }; } finally { clearTimeout(timer); }   // unreachable: keep the account, no sign-out
 });
+/** The new access token, or null (uploads use this). */
+export const refreshAccess = (): Promise<string | null> => refreshOutcome().then(o => ('token' in o ? o.token : null));
 
 export async function call<T = any>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false): Promise<T> {
   const { apiUrl, token, activeId: callerId } = useSession.getState();
@@ -105,8 +107,8 @@ export async function call<T = any>(method: string, path: string, body?: any, ti
     else if (r.ok && useGate.getState().kind && useGate.getState().kind !== 'suspended') useGate.setState({ kind: null, message: '' });
     if (!r.ok && r.status === 403 && typeof data?.detail === 'string' && /guardian/i.test(data.detail)) { try { require('../../App').navRef?.navigate?.('GuardianConsent'); } catch { /* not mounted yet */ } }
     if (shouldRefresh(r.status, !!token, retried, data?.detail?.code, path)) {
-      const fresh = await refreshAccess(); if (fresh) return call<T>(method, path, body, timeoutMs, stepUp, true);
-      if (!switchedSince(callerId, useSession.getState().activeId)) useGate.setState({ kind: 'session', message: 'You were signed out — please sign in again.' });   // refresh failed; never over an account switched to meanwhile
+      const o = await refreshOutcome(); if ('token' in o) return call<T>(method, path, body, timeoutMs, stepUp, true);
+      if (gateAfterRefresh(o, callerId, useSession.getState().activeId)) useGate.setState({ kind: 'session', message: 'You were signed out — please sign in again.' });   // refresh failed; never over an account switched to meanwhile
     }
     if (r.status === 401 && data?.detail?.code === 'step_up_required' && !stepUp) {  // #281: confirm it's you, then retry once
       const { requestStepUp } = require('../components/StepUpHost');
