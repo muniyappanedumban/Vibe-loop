@@ -162,9 +162,11 @@ def gate(db: Session, m: M.AiModel) -> str | None:
 def activate(db: Session, m: M.AiModel, by: str, reason: str, force_previous: bool = False):
     """Exactly one active per (name, mode): the others are retired under the row lock (and the database's partial unique index)."""
     if not force_previous and (why := gate(db, m)): raise HTTPException(409, why)
-    for o in db.scalars(select(M.AiModel).where(M.AiModel.name == m.name, M.AiModel.mode == m.mode, M.AiModel.status == "active").with_for_update()):
+    clash = (m.mode,) + (("hush", "glow") if m.mode == "both" else ("both",))       # "both" and a single mode never live together
+    for o in db.scalars(select(M.AiModel).where(M.AiModel.name == m.name, M.AiModel.mode.in_(clash), M.AiModel.status == "active").with_for_update()):
         o.status = "retired"
-    db.flush(); m.status = "active"; _cache.pop((m.name, m.mode), None)
+    db.flush(); m.status = "active"
+    for md in ("hush", "glow", "both"): _cache.pop((m.name, md), None)
     audit(db, by, "ai.activate", f"{m.name}/{m.mode} v{m.version}: {reason}"[:300]); db.commit()
 
 

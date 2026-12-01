@@ -63,3 +63,17 @@ def test_too_big_is_refused(client):
 
 def test_staff_only(client, riya):
     assert client.get("/admin/ai/models", headers=riya).status_code == 403
+
+
+def test_both_and_one_mode_never_live_together(client):
+    ai.register(ai.Spec(name="toymix", modes=("glow", "hush", "both"), floor=0.0, rule=lambda x: 0, build=lambda db: (ROWS, ROWS),
+                        train=lambda rows: b"{}", predict=lambda b, x: 1, score=lambda b, h: 1.0))
+    from sqlalchemy import select
+    with SessionLocal() as db:
+        g = ai.train_candidate(db, "toymix", "glow"); ai.activate(db, g, "t", "glow first")
+        b = ai.train_candidate(db, "toymix", "both"); ai.activate(db, b, "t", "both now")
+        live = {(m.mode, m.version) for m in db.scalars(select(M.AiModel).where(M.AiModel.name == "toymix", M.AiModel.status == "active"))}
+        assert live == {("both", b.version)}
+        h = ai.train_candidate(db, "toymix", "hush"); ai.activate(db, h, "t", "hush only")
+        live = {m.mode for m in db.scalars(select(M.AiModel).where(M.AiModel.name == "toymix", M.AiModel.status == "active"))}
+        assert live == {"hush"}                                                     # "both" retired
