@@ -2,6 +2,7 @@
 //   Create hub (ad campaign / promote a post / app-install / lead form), Audiences (#313 saved audiences),
 //   OneForm lead forms + inbox (#269 /lead-forms: builder, web link placement, responses triage, CSV export).
 // Optional endpoints answer 404/405 on servers without them → the screen says so instead of failing.
+import { formName } from './optional';
 import { useState } from 'react';
 import { api, ApiError, download, when, type Advertiser } from './api';
 import { Empty, Field, FormError, Gate, Status, useAction, useLoad } from './ui';
@@ -73,9 +74,9 @@ function FormBuilder({ done }: { done: () => void }) {
   const [f, setF] = useState({ name: '', purpose: '', template: 'local_service', fields: ['name', 'phone'] as string[], consent: '', retentionDays: 90 });
   const a = useAction();
   return (
-    <form className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { await api('/lead-forms', { method: 'POST', body: f }); done(); }); }}>
+    <form className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { await api('/lead-forms', { method: 'POST', body: { ...f, name: f.name.trim().length >= 2 ? f.name.trim() : formName(f.purpose) } }); done(); }); }}>
       <div className="grid2">
-        <Field label="Form name *"><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} required minLength={2} maxLength={80} /></Field>
+        <Field label="Form name" hint="Optional. Left empty, it's named after the purpose."><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} maxLength={80} /></Field>
         <Field label="Template"><select value={f.template} onChange={e => setF({ ...f, template: e.target.value })}>{TEMPLATES.map(t => <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>)}</select></Field>
       </div>
       <Field label="Why you're asking (shown to people) *"><input value={f.purpose} onChange={e => setF({ ...f, purpose: e.target.value })} required minLength={5} maxLength={300} /></Field>
