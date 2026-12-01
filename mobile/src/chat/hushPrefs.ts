@@ -5,13 +5,13 @@ import { call, online } from '../lib/api';
 
 type Who = 'everyone' | 'friends' | 'nobody';
 export type HushPrefs = {
-  typingVisible: boolean; photoVisibility: Who; whoCanCall: Who; callDataSaver: boolean;
+  typingVisible: boolean; photoVisibility: Who; whoCanCall: Who; callDataSaver: boolean; silenceUnknown?: boolean;
   notif: { messages: boolean; groups: boolean; calls: boolean; moods: boolean; previews: boolean };
   defaultFadeSec: number | null; bubbleTheme: string; fontSize: 's' | 'm' | 'l' | 'xl'; enterToSend: boolean;
   autoDownload: { wifi: boolean; cellular: boolean }; chatLock: boolean;
 };
 export const HUSH_DEFAULTS: HushPrefs = {
-  typingVisible: true, photoVisibility: 'everyone', whoCanCall: 'friends', callDataSaver: false,
+  typingVisible: true, photoVisibility: 'everyone', whoCanCall: 'friends', callDataSaver: false, silenceUnknown: false,
   notif: { messages: true, groups: true, calls: true, moods: true, previews: true },
   defaultFadeSec: null, bubbleTheme: 'aqua', fontSize: 'm', enterToSend: false, autoDownload: { wifi: true, cellular: false }, chatLock: false,
 };

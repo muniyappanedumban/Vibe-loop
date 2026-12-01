@@ -294,6 +294,7 @@ export function HushCalls({ navigation }: any) {
       <CollapsibleSection hush screen="HushCalls" id="who-can-call" index={0} title="Who can call me">
       <CCard>
         <Chips opts={WHO} value={st.settings.whoCanCall} onPick={v => patch({ whoCanCall: v })} />
+        <CRow icon="bell" title="Silence unknown callers" sub="People not in your Squad can still call, but it won't ring or buzz; you'll see it as a missed call" right={<CToggle value={st.settings.silenceUnknown === true} onChange={v => patch({ silenceUnknown: v })} label="Silence unknown callers" />} />
       </CCard>
       </CollapsibleSection>
       <CollapsibleSection hush screen="HushCalls" id="data-history" index={1} title="Data & history">
