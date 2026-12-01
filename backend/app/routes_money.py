@@ -29,14 +29,17 @@ from .perms import perm
 STAFF = perm("finance")
 FLAGS = ["money", "subscriptions", "store", "tips", "ads", "platformFees"]
 DEFAULT_SETTINGS = {**{k: False for k in FLAGS}, "feePercent": 0.0, "minPayout": 50000, "currency": "INR", "holdDays": 7}  # §13: percentage fees off until approved
-DEFAULT_COUNTRIES = {"IN": {"currency": "INR", "symbol": "₹"}, "US": {"currency": "USD", "symbol": "$"}, "GB": {"currency": "GBP", "symbol": "£"}, "AE": {"currency": "AED", "symbol": "AED "}}
+DEFAULT_COUNTRIES = {"IN": {"currency": "INR", "symbol": "₹"}}   # R44/R90: India only — every price is INR (no USD/GBP/AED tables)
 NOT_CONFIGURED = "Payments not configured by admin"
 MONTH_MS = 30 * 86_400_000
 
 def kvget(db, ns, key, default):
     r = db.get(M.KV, (ns, key)); return r.value if r else default
 def settings(db: Session) -> dict: return {**DEFAULT_SETTINGS, **kvget(db, "money", "settings", {})}
-def countries(db: Session) -> dict: return kvget(db, "money", "countries", DEFAULT_COUNTRIES)
+def countries(db: Session) -> dict:
+    """India only (R90): an older stored table with other countries is read as IN alone."""
+    v = kvget(db, "money", "countries", DEFAULT_COUNTRIES) or DEFAULT_COUNTRIES
+    return {"IN": v.get("IN") or DEFAULT_COUNTRIES["IN"]}
 def country_of(u: M.User) -> str: return ((u.profile or {}).get("country") or "IN").upper()[:2]
 
 def feature_on(db: Session, u: M.User | None, flag: str) -> bool:
@@ -51,7 +54,7 @@ def display(amount: int, symbol: str) -> str:
 def price_for(db: Session, prices: dict, country: str) -> dict | None:
     """Caller's country price if both the plan and the country table have it; else INR (IN)."""
     cs = countries(db)
-    for c in (country, "IN"):
+    for c in ("IN",):                                    # India only (R90): a profile country elsewhere still sees the INR price
         if c in prices and c in cs and isinstance(prices[c], int):
             return {"amount": prices[c], "currency": cs[c]["currency"], "display": display(prices[c], cs[c]["symbol"]), "country": c}
     return None

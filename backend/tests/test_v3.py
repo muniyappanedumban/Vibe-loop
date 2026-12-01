@@ -41,7 +41,7 @@ def test_plans_resolved_by_country(client, riya, admin):
     client.patch("/me/profile", json={"country": "US"}, headers=riya)
     db = SessionLocal(); usr = db.get(M.User, "usr_riya"); usr.profile = {**usr.profile, "country": "US"}; db.commit(); db.close()
     p = {x["id"]: x for x in client.get("/money/plans", headers=riya).json()}
-    assert p["plan_backstage"]["price"]["display"] == "$1.99" and p["plan_creator_pro"]["price"]["currency"] == "USD"
+    assert p["plan_backstage"]["price"]["currency"] == "INR" and p["plan_creator_pro"]["price"]["currency"] == "INR"   # R90: India only, no USD
     db = SessionLocal(); usr = db.get(M.User, "usr_riya"); usr.profile = {**usr.profile, "country": "GB"}; db.commit(); db.close()
     assert {x["id"]: x for x in client.get("/money/plans", headers=riya).json()}["plan_backstage"]["price"]["currency"] == "INR"  # no GB price → INR
 
