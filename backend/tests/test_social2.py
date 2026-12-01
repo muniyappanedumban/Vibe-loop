@@ -37,6 +37,21 @@ def test_notices_paging_and_delete(client, riya):
     client.post("/notices/read", headers=riya); assert client.delete("/notices", headers=riya).status_code == 200
     assert all(not n["read"] for n in client.get("/notices", headers=riya).json()["items"])
 
+def test_notices_that_share_a_millisecond_are_not_skipped(client, riya):
+    from app import models as M
+    from app.db import SessionLocal
+    now = M.now_ms() + 60_000
+    with SessionLocal() as db:
+        for i in range(11): db.add(M.Notice(id=f"n_tie{i:02d}", user_id="usr_riya", kind="system", title="t", at=now - (i // 5)))   # 5 + 5 + 1
+        db.commit()
+    every = client.get("/notices?limit=100", headers=riya).json()["items"]; got, cur = [], ""
+    assert [n["id"] for n in every] == [n["id"] for n in client.get("/bootstrap", headers=riya).json()["notices"]][:len(every)]   # the app pages on from bootstrap's list
+    for _ in range(60):
+        r = client.get(f"/notices?limit=3{cur}", headers=riya).json(); got += [n["id"] for n in r["items"]]
+        if r["nextBefore"] is None: break
+        assert r["nextBeforeId"] == r["items"][-1]["id"]; cur = f"&before={r['nextBefore']}&beforeId={r['nextBeforeId']}"
+    assert got == [n["id"] for n in every] and len([i for i in got if i.startswith("n_tie")]) == 11
+
 def test_hood_kick_and_ban(client):
     owner, member = u(client, "u1"), u(client, "u2")
     t = client.post("/towns", headers=owner, json={"name": "Kick Lab", "open": True}).json()
