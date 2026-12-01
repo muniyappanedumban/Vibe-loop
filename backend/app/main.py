@@ -838,6 +838,7 @@ from . import follow_lists; app.include_router(follow_lists.router)  # followers
 from . import gif_library; app.include_router(gif_library.router)  # GIFs from uploads only, shared pack is moderated (EM-12-017, features.gifLibrary)
 from . import service_status; app.include_router(service_status.router)  # EM-17-128 public service status + staff notices
 from . import speech; app.include_router(speech.router)  # voice typing via self-hosted whisper (EM-09-003, features.speechInput)
+from . import local_ai; app.include_router(local_ai.router)  # self-hosted read aloud (Piper) + translation (LibreTranslate), off by default
 from . import routes_vitals; app.include_router(routes_vitals.router)  # Vitals: real system health for Admin → Vitals (ops.read)
 from . import public_site; app.include_router(public_site.router); app.include_router(public_site.me_router)  # public website (SEO/GEO) under /_site + /me/seo
 from . import routes_lifereel; app.include_router(routes_lifereel.router)  # LifeReel: personal history, PDF + share (features.lifeReel)

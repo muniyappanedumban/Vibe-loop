@@ -1,6 +1,7 @@
 // Multi-photo carousel (post card + detail), Post detail, and the Scheduled posts screen.
 import { StatusPanel } from '../components/SystemStates';
 import { DropExpiry, FromYourLoop } from '../components/LoopRelease';
+import { Translate, ReadAloud } from '../components/ReadTranslate';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import { withParams } from '../components/RouteGuard';
@@ -60,6 +61,7 @@ function PostDetailScreen({ navigation, route }: any) {
         p ? (<>
           {p.scheduled ? <Card style={{ marginBottom: 12 }}><Text style={{ fontWeight: '700' }}>Scheduled for {fmt(p.publishAt!)}</Text><Text style={T.small}>Only you can see this until then.</Text></Card> : null}
           <PostCard p={p} navigation={navigation} inDetail active={focused} />
+          {p.text ? <View style={{ paddingHorizontal: 4 }}><Translate text={p.text} /><ReadAloud text={p.text} /></View> : null}
         </>) : null}
     </Screen>
   );
