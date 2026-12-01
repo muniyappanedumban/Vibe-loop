@@ -61,3 +61,18 @@ def test_the_sweep_removes_what_is_past_except_under_a_hold(client, riya, admin,
         assert db.scalar(__import__("sqlalchemy").select(M.Audit).where(M.Audit.action == "chat.hold")) is not None
     assert client.delete("/admin/conv/cp_held/hold?reason=closed", headers=admin).status_code == 200
     with SessionLocal() as db: sweep(db); assert db.get(M.ChatMsg, "cp_m2") is None
+
+
+
+def test_global_master_and_the_glow_mode(client, riya, monkeypatch):
+    from app.db import SessionLocal
+    monkeypatch.setitem(BASE["features"], "fadeChat", True)
+    g = client.post("/conv", headers=riya, json={"members": ["u4"], "module": "glow"}).json()["id"]
+    assert client.patch(f"/conv/{g}", headers=riya, json={"fadeSec": 86400}).status_code == 403          # Glow's own switch is OFF
+    monkeypatch.setitem(BASE["features"], "glowFadeChat", True)
+    assert client.patch(f"/conv/{g}", headers=riya, json={"fadeSec": 86400}).status_code == 200
+    monkeypatch.setitem(BASE["features"], "chatPrivacyMode", False)                                         # the global master
+    assert client.patch(f"/conv/{g}", headers=riya, json={"fadeSec": 3600}).status_code == 403
+    with SessionLocal() as db:
+        from sqlalchemy import select
+        assert db.scalar(select(M.Audit).where(M.Audit.action == "chat.privacy", M.Audit.detail.like(f"{g}%"))) is not None

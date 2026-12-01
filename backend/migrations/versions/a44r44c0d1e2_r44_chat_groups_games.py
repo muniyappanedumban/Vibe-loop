@@ -1,5 +1,6 @@
 """R44: convs.module + pair_key (unique 1:1 pair, deduped first), convs.visibility/category (public groups), group_bans,
 posts.likes_off/comments_off, game_sessions. Everything defaults to today's behaviour (private groups, likes/comments on).
+Downgrade: chats and messages stay; group bans, game sessions, per-Drop likes/comments off and the chat badge/pair key are dropped.
 
 Revision ID: a44r44c0d1e2
 Revises: f4a6c8e0b2d3

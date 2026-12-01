@@ -20,10 +20,17 @@ LIMITS = {"android": "Screenshots and screen recording are blocked in protected 
           "always": "Nobody can stop a photo of a screen taken with another phone."}
 
 
+from .config_resolver import BASE
+BASE["features"].setdefault("screenProtection", False)     # the global master (owner spec 21:20), above the two per-mode switches
+
+
 def offered(db: Session, u: M.User | None, module: str) -> bool:
-    """Layer 1, the admin's. Only a plain true offers it (unreadable: not offered, nothing is promised that isn't kept)."""
+    """Layer 1, the admin's: the global master AND this mode's switch. Only a plain true offers it (unreadable: not offered)."""
+    from .realtime import feature
     from .user_app import setting
-    return setting(db, f"defaults.{module}.screenshotProtection", u) is True
+    if not feature(db, u, "screenProtection"): return False
+    if module == "hush": return setting(db, "defaults.hush.screenshotProtection", u) is True     # literal paths: the registry scan reads them
+    return setting(db, "defaults.glow.screenshotProtection", u) is True
 
 
 def chosen(u: M.User, module: str) -> bool:

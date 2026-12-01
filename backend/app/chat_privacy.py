@@ -32,38 +32,47 @@ def bounds(db: Session, u: M.User | None) -> tuple[int, int]:
     return lo, hi
 
 
-def _memo(db: Session, u: M.User | None) -> dict:
-    """Asked once per request (a chat list asks for every chat): no query per chat."""
-    k = ("chat_privacy", getattr(u, "id", None)); m = db.info.get(k)
+from .config_resolver import BASE
+BASE["features"].setdefault("chatPrivacyMode", True)   # global master (owner spec 21:20); ON because it carries the fade timer people have today
+BASE["features"].setdefault("glowFadeChat", False)     # the Glow mode's switch (new: OFF); Hush's is the existing fadeChat
+
+
+def _memo(db: Session, u: M.User | None, module: str = "hush") -> dict:
+    """Asked once per request and mode (a chat list asks for every chat): no query per chat."""
+    k = ("chat_privacy", getattr(u, "id", None), module); m = db.info.get(k)
     if m is None:
         from .realtime import feature
-        on = feature(db, u, "fadeChat"); lo, hi = bounds(db, u)
+        mode_on = feature(db, u, "glowFadeChat") if module == "glow" else feature(db, u, "fadeChat")
+        on = feature(db, u, "chatPrivacyMode") and mode_on; lo, hi = bounds(db, u)
         m = db.info[k] = {"offered": on, "options": [s for s in OPTIONS if lo <= s <= hi] if on else []}
     return m
 
 
-def offered(db: Session, u: M.User | None) -> bool: return _memo(db, u)["offered"]
+def _mod(c) -> str: return "glow" if getattr(c, "module", None) == "glow" else "hush"
 
 
-def options(db: Session, u: M.User | None) -> list[int]: return list(_memo(db, u)["options"])
+def offered(db: Session, u: M.User | None, c=None) -> bool: return _memo(db, u, _mod(c))["offered"]
 
 
-def check(db: Session, u: M.User, sec: int | None):
-    """PATCH /conv/{cid} fadeSec: off is always allowed; on only while offered and inside the admin's bounds."""
+def options(db: Session, u: M.User | None, c=None) -> list[int]: return list(_memo(db, u, _mod(c))["options"])
+
+
+def check(db: Session, u: M.User, sec: int | None, c=None):
+    """PATCH /conv/{cid} fadeSec: off is always allowed; on only while offered (master AND this chat's mode) and inside the bounds."""
     if sec is None: return
-    if not offered(db, u): raise HTTPException(403, "Fading chats are turned off")
+    if not offered(db, u, c): raise HTTPException(403, "Fading chats are turned off")
     if sec not in OPTIONS: raise HTTPException(400, "fadeSec must be null, 3600, 86400 or 604800")
-    if sec not in options(db, u): raise HTTPException(400, f"Pick one of: {', '.join(LABEL[s] for s in options(db, u)) or 'none right now'}")
+    if sec not in options(db, u, c): raise HTTPException(400, f"Pick one of: {', '.join(LABEL[s] for s in options(db, u, c)) or 'none right now'}")
 
 
 def in_force(db: Session, c: M.Conv, u: M.User | None) -> int | None:
     """The seconds in force for new messages, or None. A chat chosen earlier stops fading new messages when the admin turns it off."""
-    return c.fade_sec if c.fade_sec and offered(db, u) else None
+    return c.fade_sec if c.fade_sec and offered(db, u, c) else None
 
 
 def status(db: Session, c: M.Conv, u: M.User | None) -> dict:
     sec = in_force(db, c, u); since = ((c.state or {}).get("_fade") or {}).get("since")
-    return {"offered": offered(db, u), "chosen": c.fade_sec, "inForce": bool(sec), "since": since if sec else None, "options": options(db, u),
+    return {"offered": offered(db, u, c), "chosen": c.fade_sec, "inForce": bool(sec), "since": since if sec else None, "options": options(db, u, c),
             "words": f"Messages are removed from VibeLoop {LABEL.get(sec, '')} after they're sent. Anyone in the chat may still have copied them." if sec else None}      # whether staff hold it is not the members' to see (and would cost a query per chat in the list)
 
 

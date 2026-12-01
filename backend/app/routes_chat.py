@@ -223,7 +223,7 @@ def create_conv(b: ConvIn, u: M.User = Depends(write_limit("conv_create")), db: 
     fade = (((u.settings or {}).get("hush") or {}).get("defaultFadeSec"))
     if fade in (3600, 86400, 604800) and c.fade_sec is None and c.created_by == u.id and (c.at or 0) >= t0:  # Hush default fade (new convs only)
         from . import chat_privacy as CP
-        if fade in CP.options(db, u): c.fade_sec = fade; CP.started(c, fade, u.id)   # R44 item 4: only while offered, inside the bounds
+        if fade in CP.options(db, u, c): c.fade_sec = fade; CP.started(c, fade, u.id)   # R44 item 4: only while offered, inside the bounds
     db.commit(); return conv_json(db, c, u)
 
 # ---------- curated #023: your own chat lists (beside friends / family / work / groups) ----------
@@ -260,8 +260,9 @@ def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Se
     c = get_conv(db, cid, u); d = b.model_dump(exclude_unset=True)
     if "fadeSec" in d:
         from . import chat_privacy as CP
-        CP.check(db, u, d["fadeSec"])          # R44 item 4: offered, inside the admin's bounds; off is always allowed
+        CP.check(db, u, d["fadeSec"], c)       # R44 item 4: offered (master AND this chat's mode), inside the bounds; off is always allowed
         c.fade_sec = d.pop("fadeSec"); CP.started(c, c.fade_sec, u.id)
+        from .security import audit; audit(db, u.handle, "chat.privacy", f"{c.id} fadeSec={c.fade_sec}")
     if d.pop("accept", None): set_state(c, u.id, request=False)
     if d.get("folder") is not None and d["folder"] not in FOLDERS and d["folder"] not in {x["id"] for x in my_lists(u)}:
         raise HTTPException(400, "Pick one of your chat lists")

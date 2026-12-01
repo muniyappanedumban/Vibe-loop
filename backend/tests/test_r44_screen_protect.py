@@ -9,7 +9,8 @@ from app import models as M
 
 
 @pytest.fixture(autouse=True)
-def fresh(monkeypatch): monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
+def fresh(monkeypatch):
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "screenProtection", True)   # the global master; its own case below
 
 
 def admin(monkeypatch, module, on: bool):
@@ -57,6 +58,7 @@ def test_an_unreadable_admin_value_is_not_offered(monkeypatch):
     from app import screen_protect as SP
     import app.user_app as UA
     monkeypatch.setattr(UA, "setting", lambda db, path, user=None: "yes")
+    import app.realtime as RT; monkeypatch.setattr(RT, "feature", lambda db, u, flag, side=None: True)   # master on: only the per-mode value is asked
     assert SP.offered(None, None, "hush") is False
 
 
@@ -72,3 +74,12 @@ def test_iphone_screenshot_tells_the_others_only_while_in_force(client, riya, mo
         from sqlalchemy import select
         n = db.scalars(select(M.Notice).where(M.Notice.user_id == "u2", M.Notice.kind == "screenshot")).all()
         assert len(n) == 1 and "blocked there" in n[0].body and not db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == cid)).all()
+
+
+
+def test_the_global_master_off_offers_nothing(client, riya, monkeypatch):
+    admin(monkeypatch, "hush", True); admin(monkeypatch, "glow", True); user("hush", True)
+    monkeypatch.setitem(BASE["features"], "screenProtection", False)
+    r = client.get("/me/screen-protection", headers=riya).json()
+    assert r["hush"] == {"offered": False, "mine": True, "inForce": False} and r["glow"]["offered"] is False
+    assert client.patch("/me/hush-settings", headers=riya, json={"blockScreenshots": True}).status_code == 403
