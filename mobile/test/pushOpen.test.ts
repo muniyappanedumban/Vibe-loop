@@ -17,3 +17,7 @@ test('at the start: whose phone it is, is asked after the list has been read', a
 test('while the account changes it waits, and asks again afterwards', async () => { let go: any; const { s, tap } = phone({ after: (f: () => void) => { go = f; } }); const p = tap('1', d('B')); await new Promise(r => setTimeout(r, 5)); assert.deepEqual(s.log, []); s.on = 'A'; s.after = (f: () => void) => f(); go(); await p; assert.deepEqual(s.log, ['switch B', 'B opens X']); });
 test('two taps one after the other, the same tap once, none without a route', async () => { const { s, tap } = phone(); tap('1', d('A')); tap('1', d('A')); tap('2', d('B')); await tap('3', {}); assert.deepEqual(s.log, ['switch A', 'A opens X', 'switch B', 'B opens X']); });
 test('a cold-start tap waits for the saved accounts to be read (vibeloop5)', async () => { const fs = await import('node:fs'); const p = fs.readFileSync(new URL('../src/lib/push.ts', import.meta.url), 'utf8'); assert.match(p, /persist\?\.hasHydrated\?\.\(\)\) return false/); });
+test('the session store keeps its persist middleware, so a tap is never stuck waiting (vibeloop5)', async () => {
+  const fs = await import('node:fs'); const a = fs.readFileSync(new URL('../src/lib/api.ts', import.meta.url), 'utf8');
+  assert.match(a, /export const useSession = create<Session>\(\)\(persist\(/);
+});
