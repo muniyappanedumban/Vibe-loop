@@ -2,6 +2,7 @@ from fastapi import FastAPI, Depends, HTTPException, Query, Body
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, model_validator, PrivateAttr
 from typing import Literal
+import logging
 import re
 from sqlalchemy import select, func, or_, and_, delete, update
 from sqlalchemy.orm import Session
@@ -725,6 +726,10 @@ def toggle_edge(kind: str, target: str, u: M.User = Depends(current_user), db: S
         if kind == "block" and want: end_ties(db, u.id, target)
         db.commit()
         if kind == "block" and want:
+            from .calls import end_between   # a live 1:1 call between the two ends for both (restacked 776390f8)
+            try: end_between(db, u.id, target)
+            except Exception:   # the block itself stands
+                import logging as _lg; db.rollback(); _lg.getLogger("vibeloop").exception("ending calls after a block failed")
             from .routes_addons import watchers_blocked
             try: watchers_blocked(db, u.id, target); db.commit()   # a Safe Arrival that counted on this person
             except Exception:   # the block itself is saved

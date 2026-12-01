@@ -2,7 +2,7 @@
 import base64, hashlib, hmac, re, time
 from .perms import perm
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select, or_
+from sqlalchemy import select, or_, and_, update
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -40,6 +40,18 @@ def missed(db: Session, c: M.Call):
     caller = db.get(M.User, c.caller_id)
     chat_notice(db, c.callee_id, "call", f"Missed {'video' if c.media == 'video' else 'voice'} call from {caller.name if caller else 'someone'}", "", "Calls", {"callId": c.id})
 
+def end_between(db: Session, a: str, b: str) -> int:
+    """A block ends any live 1:1 call between the two, for both. One UPDATE on status, so it can't lose to an answer arriving at the
+    same moment. No missed-call notice: nobody should be told about a call from someone they blocked. Media is peer to peer, so the
+    server can only tell the apps to hang up."""
+    from .realtime import publish
+    rows = db.execute(update(M.Call).where(M.Call.status.in_(("ringing", "answered")),
+                                           or_(and_(M.Call.caller_id == a, M.Call.callee_id == b), and_(M.Call.caller_id == b, M.Call.callee_id == a)))
+                      .values(status="ended", ended_at=M.now_ms()).returning(M.Call.id).execution_options(synchronize_session=False)).all()
+    db.commit()
+    for (cid,) in rows: publish([a, b], {"type": "call.end", "callId": cid, "status": "ended"})   # no "by": the app shows an ordinary hang-up
+    return len(rows)
+
 def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
     from .realtime import feature, publish, err, hub
     if not feature(db, u, "calls"): return err("disabled", "Not enabled", t)
@@ -57,6 +69,8 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         sdp = msg.get("sdp")
         if not isinstance(sdp, (str, dict)): return err("bad_request", "sdp required", t)
         c = M.Call(id=cid, caller_id=u.id, callee_id=to.id, media=media); db.add(c); db.commit()
+        if blocked_between(db, u.id, to.id):   # blocked between the check above and this call being saved
+            end_between(db, u.id, to.id); return err("call_not_allowed", "You can't call this person", t)
         silent = silenced(db, u, to)   # ONE LIST 1475: a caller who isn't a friend rings silently (shown, no sound, no push) when the person asks for it
         publish([to.id], {"type": "call.invite", "callId": cid, "from": user_json(u), "media": media, "sdp": sdp, "silent": silent})
         if not hub.online(to.id) and not silent:
@@ -65,13 +79,22 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         return {"type": "call.ringing", "callId": cid}
     c = db.get(M.Call, str(msg.get("callId", ""))[:40])
     if not c or u.id not in (c.caller_id, c.callee_id): return err("not_found", "Call not found", t)
-    settle(db, c)
     peer = c.callee_id if u.id == c.caller_id else c.caller_id
+    if blocked_between(db, u.id, peer):   # nothing more reaches the other person; hanging up still works
+        end_between(db, u.id, peer)
+        if t in ("call.end", "call.reject"):
+            db.refresh(c); publish([u.id], {"type": t, "callId": c.id, "by": u.id, "status": c.status}); return None
+        return err("bad_state", "Call is ended", t)
+    settle(db, c)
     if t == "call.ice":
+        if c.status not in ("ringing", "answered"): return None   # late candidates after a hang-up are normal; just don't relay them
         publish([peer], {"type": "call.ice", "callId": c.id, "candidate": msg.get("candidate")}); db.commit(); return None
     if t == "call.answer":
         if u.id != c.callee_id or c.status != "ringing": return err("bad_state", f"Call is {c.status}", t)
-        c.status, c.answered_at = "answered", M.now_ms(); db.commit()
+        n = db.execute(update(M.Call).where(M.Call.id == c.id, M.Call.status == "ringing").values(status="answered", answered_at=M.now_ms())
+                       .execution_options(synchronize_session=False)).rowcount
+        db.commit(); db.refresh(c)
+        if not n: return err("bad_state", f"Call is {c.status}", t)   # ended (hang-up or block) while this answer was on its way
         publish([peer, u.id], {"type": "call.answer", "callId": c.id, "sdp": msg.get("sdp"), "by": u.id}); return None
     if t == "call.reject":
         if u.id != c.callee_id or c.status != "ringing": return err("bad_state", f"Call is {c.status}", t)
