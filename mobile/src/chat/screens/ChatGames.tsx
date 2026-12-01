@@ -36,7 +36,7 @@ export function ChatGameRoom({ route }: any) {
   if (!on) return <CScreen><CHeader title="Game" /><Text style={ct.small}>Games are turned off by VibeLoop.</Text></CScreen>;
   if (!g) return <CScreen><CHeader title="Game" /><Text style={ct.small}>Loading…</Text></CScreen>;
   const move = (m: unknown) => { if (!validMove(g, m)) return; call<ChatGame>('POST', `/games/${g.id}/move`, { version: g.version, move: m }).then(setG)
-    .catch(e => { if (e?.status === 409) { show(STALE); load(); } else show(e?.message ?? 'Not played', true); }); };
+    .catch(e => { if (e?.status === 409) { show(e?.message || STALE); load(); }   /* the server's own words: stale, not your turn, square taken, game over */ else show(e?.message ?? 'Not played', true); }); };
   const join = () => call<ChatGame>('POST', `/games/${g.id}/join`).then(setG).catch(e => show(e?.message ?? 'Could not join', true));
   const turn = myTurn(g, me); const s = g.state ?? {};
   return <View style={{ flex: 1 }}><CScreen><View testID={`chat-game-${g.game}`}>
