@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import { after401, makeRefresher, shouldRefresh, type RefreshDeps } from '../src/tokenRefresh.ts';
 
 function world(answer: () => Promise<{ status: number; data: unknown }>) {
-  const s = { token: 'old' as string | null, rt: 'rt-1' as string | null, posts: 0, signOuts: 0, saved: [] as string[] };
+  const s = { token: 'old' as string | null, rt: 'rt-1' as string | null, posts: 0, signOuts: 0, saved: [] as string[], elsewhere: [] as [string, string, string | null][] };
   const d: RefreshDeps = {
     getToken: () => s.token, getRefresh: () => s.rt,
     post: async rt => { s.posts++; assert.equal(rt, 'rt-1'); await new Promise(r => setTimeout(r, 10)); return answer(); },
     save: (t, rt) => { s.token = t; s.rt = rt; s.saved.push(t); },
+    saveFor: (was, t, rt) => { s.elsewhere.push([was, t, rt]); },
     signOut: () => { s.signOuts++; s.token = null; s.rt = null; },
   };
   return { s, d, refresh: makeRefresher(d) };
@@ -70,4 +71,5 @@ test('an answer that arrives after switching to another account changes nothing'
   const p = after401(d, refresh, 'old', false, undefined, '/me'); s.token = 'other';      // switched account while refreshing
   assert.deepEqual(await p, { signedOut: false });      // the refresh answer is dropped; 'other' is not touched
   assert.equal(s.token, 'other'); assert.deepEqual(s.saved, []); assert.equal(s.signOuts, 0);
+  assert.deepEqual(s.elsewhere, [['old', 'new', 'rt-2']]);      // the old account's saved copy follows the rotation (vibeloop4 M1): no spent token offered later
 });
