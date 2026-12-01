@@ -90,7 +90,7 @@ export function Privacy() {
       <p>VibeLoop data is stored on servers located in India.</p>
 
       <h2>7. How long we keep it</h2>
-      <p>We keep your information while your account is active. Blinks and Moods expire automatically. Security logs are short-lived. When you delete your account, you are signed out at once and it enters a waiting time in which you can change your mind; after that, and after a review, your account and content are deleted within the period the law allows, except where we must keep something by law.</p>
+      <p>We keep your information while your account is active. Blinks and Moods expire automatically. Security logs are short-lived. When you delete your account, you are signed out and your account is hidden at once, and it enters a waiting time in which you can change your mind; after that, and after a review, your account and content are deleted within the period the law allows, except where we must keep something by law.</p>
 
       <h2>8. Your rights and choices</h2>
       <ul>

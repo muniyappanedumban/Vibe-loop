@@ -31,7 +31,7 @@ export function DeleteAccount() {
       <h2>Without the app</h2>
       <p>Email <a href={mail('Delete my VibeLoop account')}>{COMPANY.email}</a> with the subject "Delete my VibeLoop account" and your @ID. Write from the email address of the account if you can. We check that the account is yours before we act. Never send us a password or a sign-in code.</p>
       <h2>When it happens</h2>
-      <p>You are signed out at once. There is a waiting time and a review before the account is erased, within the period the law allows; the app shows where your request stands. If you change your mind, sign in before then and cancel the deletion. Deletion can take longer while a safety check, a payment or a legal duty has to be finished first.</p>
+      <p>You are signed out and your account is hidden from everyone at once. There is a waiting time and a review before the account is erased, within the period the law allows; the app shows where your request stands. If you change your mind, sign in before then and cancel the deletion. Deletion can take longer while a safety check, a payment or a legal duty has to be finished first.</p>
       <h2>What is deleted</h2>
       <ul>
         <li>Your profile and contact details, and the photos and videos stored for your account.</li>
