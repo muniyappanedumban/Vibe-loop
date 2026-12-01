@@ -19,6 +19,7 @@ import { GrievanceDesk } from './pages/GrievanceDesk';
 import { GeoIndia } from './pages/GeoIndia';
 import { PayMethods } from './pages/PayMethods';
 import { Translations } from './pages/Translations';
+import { AppearancePage } from './pages/Appearance';
 import { RegionalTrends } from './pages/RegionalTrends';
 import { FeedSearch } from './pages/FeedSearch';
 import { RightsRegistry } from './pages/RightsRegistry';
@@ -89,6 +90,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['navigation', 'Nav Builder'],
   ['blueprint', 'Blueprint'],
   ['themes', 'Theme Studio'],
+  ['appearance', 'Appearance'],
   ['presets', 'Filter Presets'],
   ['catalog10k', 'Feature Catalogue (10k)'],
   ['userapp', 'User App Settings'],
@@ -187,6 +189,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   blueprint: 'config.read',
   navigation: 'config.read',
   themes: 'config.read',
+  appearance: 'config.read',
   presets: 'config.read',
   userapp: 'config.read',
   switches: 'config.read',
@@ -2829,6 +2832,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   stickers: StickersPage,
   switches: AllSwitchesPage,
   themes: ThemesPage,
+  appearance: AppearancePage,
   trends: RegionalTrends,
   txmon: TxMonitor,
   uploadrights: UploadRights,

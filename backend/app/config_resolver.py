@@ -96,6 +96,8 @@ BASE["features"]["qrTokens"] = False  # HGV2-09 scoped QR invite tokens (routes_
 from . import user_app as _UA  # User App Settings: limits/defaults/access defaults come from one schema
 
 for _k, _v in _UA.base_values().items(): BASE[_k] = {**BASE.get(_k, {}), **_v}
+from . import appearance_cfg as _AP  # APPEAR-2: per-module light/dark/system, chat wallpapers, keyboard look (admin-controlled)
+BASE["appearance"] = copy.deepcopy(_AP.DEFAULT)
 def _p(primary, secondary, accent, bg, ink, nav, tertiary=None, surface="#FFFFFF", radius=None, density="comfy", mod="social"):
     d = {"primary": primary, "secondary": secondary, "accent": accent, "bg": bg, "surface": surface, "ink": ink, "navStyle": nav,
          "radius": radius or ("round" if mod == "social" else "soft"), "density": density}
@@ -220,6 +222,7 @@ DEFAULT_SLABS = [{"key": "starter", "name": "Starter", "minFollowers": 0, "maxFo
 DEFAULT_LANGS = {"available": ["en", "as", "bn", "brx", "doi", "gu", "hi", "kn", "ks", "kok", "mai", "ml", "mni", "mr", "ne", "or", "pa", "sa", "sat", "sd", "ta", "te", "ur"], "default": "en"}
 LAYER_RE = re.compile(r"^(base|country:IN|zone:[A-Z0-9_-]{1,30}|slab:[a-z0-9_-]{1,30}|lang:[a-z]{2,3})$")
 TOP_KEYS = {"menus": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
+TOP_KEYS["appearance"] = dict  # APPEAR-2
 
 def deep_merge(a, b):
     """b over a. dicts merge recursively; nav lists merge by item key; other values replace."""
@@ -394,6 +397,8 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
                 return "rtc.iceServers in config are public STUN only: [{urls: [\"stun:host:port\"]}] — put TURN in Plugs → turn"
     if err := validate_menus(override.get("menus")): return err
     if err := _UA.validate(override): return err
+    if key.startswith("lang:") and "appearance" in override: return "A language layer may not change appearance"
+    if err := _AP.validate(override): return err
     mn = override.get("moduleNames", {})
     if set(mn) - {"social", "chat"}: return "moduleNames has social and chat only"
     for v in mn.values():

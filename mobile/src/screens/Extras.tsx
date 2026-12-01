@@ -3,13 +3,15 @@ import { openLink } from '../lib/guard';
 import { switchModule } from '../components/ModuleSwitch';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
-import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput } from 'react-native';
+import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect, Path, Circle } from 'react-native-svg';
 import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, NotReady, useToast, Field, Bar, Segmented } from '../components/UI';
 import { QuickTapEditor } from '../components/QuickTaps';
-import { a11yPrefs, setA11y, appearanceMode, setAppearance, AppearanceMode } from '../theme/appearance';
+import { a11yPrefs, setA11y, appearanceMode, setAppearance, AppearanceMode, appearanceModes, previewPalette, keyboardChoice, setKeyboardLook, amoledOn, setAmoled, resetAppearance } from '../theme/appearance';
+import { HomeWallpaperPicker } from '../chat/Wallpaper';
+import { ThemeStudio } from './ThemeStudio';
 import { useVibeLite } from '../lib/vibeLite';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
@@ -146,14 +148,61 @@ function LiteCard() {  // EM-14-016 / EM-18-013/016
     </Card>
   );
 }
+const LOOKS = [
+  { key: 'light', label: 'Both light', v: { social: 'light', chat: 'light' } },
+  { key: 'dark', label: 'Both dark', v: { social: 'dark', chat: 'dark' } },
+  { key: 'mix', label: 'Glow light · Hush dark', v: { social: 'light', chat: 'dark' } },
+  { key: 'system', label: 'Follow phone', v: { social: 'system', chat: 'system' } },
+] as const;
 function AppearanceCard() {
-  const [m, setM] = useState<AppearanceMode>(appearanceMode());
+  const a = useConfig(s => s.cfg.appearance);
+  const [m, setM] = useState(appearanceModes());
+  const [kb, setKb] = useState(keyboardChoice());
+  const allowed = (mod: 'social' | 'chat') => a?.modes?.[mod] ?? ['light', 'dark', 'system', 'schedule'];
+  const [amo, setAmo] = useState(amoledOn());
+  const [draft, setDraft] = useState<any>(null);   // previewed, not yet applied (applying restarts the app)
+  const fits = (v: { social: string; chat: string }) => allowed('social').includes(v.social as any) && allowed('chat').includes(v.chat as any) && (a?.split !== false || v.social === v.chat);
+  const looks = LOOKS.filter(l => fits(l.v));
+  const cur = LOOKS.find(l => l.v.social === (draft ?? m).social && l.v.chat === (draft ?? m).chat)?.key ?? 'custom';
+  const pick = (v: any) => setDraft({ ...m, ...(draft ?? {}), ...v });
+  const shown = draft ?? m;
+  const LBL: Record<string, string> = { light: 'Light', dark: 'Dark', system: 'System', schedule: `Night ${a?.schedule?.from ?? '19:00'}–${a?.schedule?.to ?? '07:00'}` };
+  const one = (mod: 'social' | 'chat') => <Segmented options={allowed(mod).map(k => ({ key: k, label: LBL[k] ?? k }))} value={shown[mod]} onChange={(v: string) => pick({ [mod]: v })} />;
   return (
     <Card style={{ marginBottom: 12 }}>
       <Text style={T.h3}>Appearance</Text>
-      <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>Light, Dark or follow your phone. The app restarts once to apply it.</Text>
-      <Segmented options={[{ key: 'light', label: 'Light' }, { key: 'dark', label: 'Dark' }, { key: 'system', label: 'System' }]} value={m}
-        onChange={(v: string) => { setM(v as AppearanceMode); setAppearance(v as AppearanceMode); }} />
+      <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>Glow and Hush can each be light, dark or follow your phone. The app restarts once to apply it.</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {looks.map(l => <Chip key={l.key} label={l.label} active={cur === l.key} onPress={() => pick(l.v)} />)}
+      </View>
+      {a?.split !== false ? <>
+        <Text style={[T.small, { marginTop: 12, marginBottom: 6 }]}>Glow</Text>{one('social')}
+        <Text style={[T.small, { marginTop: 10, marginBottom: 6 }]}>Hush</Text>{one('chat')}
+      </> : null}
+      {draft ? <View style={{ marginTop: 12 }}>
+        <Text style={[T.small, { marginBottom: 6 }]}>Preview</Text>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          {(['social', 'chat'] as const).map(mod => { const p = previewPalette(mod, draft[mod]); return (
+            <View key={mod} style={{ flex: 1, borderRadius: 14, padding: 10, backgroundColor: p.bg, borderWidth: 1, borderColor: C.line }} accessibilityLabel={`${mod === 'social' ? 'Glow' : 'Hush'} preview`}>
+              <Text style={{ color: p.ink, fontWeight: '700' }}>{mod === 'social' ? 'Glow' : 'Hush'}</Text>
+              <View style={{ backgroundColor: p.surface, borderRadius: 10, padding: 8, marginTop: 6 }}><Text style={{ color: p.ink, fontSize: 12 }}>Hello there 👋</Text></View>
+              <View style={{ backgroundColor: p.primary, borderRadius: 999, paddingVertical: 6, marginTop: 6, alignItems: 'center' }}><Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>Button</Text></View>
+            </View>); })}
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+          <Btn small title="Apply (restarts once)" onPress={() => { setM(draft); setAppearance(draft); }} />
+          <Btn small kind="ghost" title="Cancel" onPress={() => setDraft(null)} />
+        </View>
+      </View> : null}
+      {a?.amoled?.enabled !== false ? <Row icon="eye" title="Pure black (AMOLED)" sub="Darker dark mode — saves battery on OLED screens" right={<Toggle value={amo} label="Pure black" onChange={(v: boolean) => { setAmo(v); setAmoled(v); }} />} /> : null}
+      {a?.keyboard?.enabled !== false && Platform.OS === 'ios' ? <>
+        <Text style={[T.small, { marginTop: 12, marginBottom: 6 }]}>Keyboard</Text>
+        <Segmented options={[{ key: 'auto', label: 'Match app' }, { key: 'light', label: 'Light' }, { key: 'dark', label: 'Dark' }]} value={kb} onChange={(v: string) => { setKb(v as any); setKeyboardLook(v as any); }} />
+      </> : null}
+      <Text style={[T.small, { marginTop: 12 }]}>Glow home background</Text>
+      <HomeWallpaperPicker />
+      <ThemeStudio />
+      <Btn small kind="ghost" title="Reset looks to default" style={{ marginTop: 12 }} onPress={() => resetAppearance()} />
     </Card>
   );
 }
