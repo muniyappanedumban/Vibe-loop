@@ -8,7 +8,7 @@ type Settings = { enabled: boolean; maxMultiplier: number; maxPerPage: number; c
 type Boost = { id: string; targetKind: string; targetId: string; kind: string; status: string; multiplier: number; budget: number; spent: number; maxImpressions: number | null;
   paid: { impressions: number; reach: number }; organic: { reach: number }; startsAt: number; endsAt: number; reason: string };
 const inr = (p?: number) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
-const day = (t?: number) => (t ? new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '—');
+const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short' }) : '—');
 
 export function BoostsDesk() {
   const { Card, Pill, Toggle } = KIT;
