@@ -1,0 +1,38 @@
+// R50 Smart filters (vibeloop5 contract: GET /smart-filters?mode=hush|glow&lang=xx). Pure helpers the editor renders with (tested).
+// The phone fills the words: never coordinates, the city only from what the person chose, time/date in India time for India.
+export type SfStyle = { font?: string; weight?: number; size?: number; color?: string; bg?: string; bgAlpha?: number; gradient?: string[]; opacity?: number;
+  align?: 'left' | 'center' | 'right'; letterSpacing?: number; lineSpacing?: number; rotation?: number; position?: { x: number; y: number };
+  animation?: Anim; durationMs?: number; lens?: string; hours?: 12 | 24 };
+export type Anim = 'none' | 'fade' | 'pop' | 'slide' | 'typewriter' | 'pulse';
+export type SfTemplate = { id: string; type: 'smartText' | 'time' | 'location' | 'mood' | 'weather' | 'date' | 'festival'; name: string; category?: string; text: Record<string, string>; style: SfStyle; animated?: boolean };
+export const ANIMS: readonly Anim[] = ['none', 'fade', 'pop', 'slide', 'typewriter', 'pulse'];
+/** Fonts the app can draw. Anything else falls back to the default — never a URL. Display fonts need the owner's OK to add. */
+export const FONTS = ['NotoSans', 'NotoSansTamil', 'NotoSansDevanagari', 'NotoSansTelugu'] as const;
+const HEX = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
+const clamp = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+/** The words for this language: the asked language, else English, else the first one. */
+export const pickText = (t: Record<string, string>, lang: string) => t?.[lang] ?? t?.en ?? Object.values(t ?? {})[0] ?? '';
+/** Only safe, known values reach the screen. */
+export function safeStyle(s: SfStyle = {}): Required<Pick<SfStyle, 'size' | 'weight' | 'opacity' | 'animation'>> & SfStyle {
+  return { ...s, font: (FONTS as readonly string[]).includes(s.font ?? '') ? s.font : 'NotoSans', size: clamp(s.size, 8, 200, 28), weight: clamp(s.weight, 100, 900, 700),
+    opacity: clamp(s.opacity, 0, 1, 1), bgAlpha: clamp(s.bgAlpha, 0, 1, 0), color: HEX.test(s.color ?? '') ? s.color : '#FFFFFF', bg: HEX.test(s.bg ?? '') ? s.bg : undefined,
+    gradient: (s.gradient ?? []).filter(c => HEX.test(c)).slice(0, 4), animation: ANIMS.includes(s.animation as Anim) ? s.animation! : 'none',
+    durationMs: clamp(s.durationMs, 0, 60000, 0), rotation: clamp(s.rotation, -180, 180, 0),
+    position: s.position ? { x: clamp(s.position.x, 0, 1, 0.5), y: clamp(s.position.y, 0, 1, 0.5) } : { x: 0.5, y: 0.5 } };
+}
+export type Fill = { name?: string; city?: string | null; district?: string | null; state?: string | null; now: number; tz?: string; hours?: 12 | 24 };
+/** Fills {time} {date} {weekday} {month} {year} {city} {district} {state} {name}; {weather} stays empty (no source). Unknown tokens are removed. */
+export function fillTokens(text: string, f: Fill): string {
+  const tz = f.tz ?? 'Asia/Kolkata'; const d = new Date(f.now); const o = (x: Intl.DateTimeFormatOptions) => d.toLocaleString('en-IN', { timeZone: tz, ...x });
+  const map: Record<string, string> = { time: o({ hour: 'numeric', minute: '2-digit', hour12: f.hours !== 24 }), date: o({ day: 'numeric', month: 'short', year: 'numeric' }), weekday: o({ weekday: 'long' }),
+    month: o({ month: 'long' }), year: o({ year: 'numeric' }), city: f.city ?? '', district: f.district ?? '', state: f.state ?? '', name: f.name ?? '', weather: '' };
+  return text.replace(/\{(\w+)\}/g, (_, k) => map[k] ?? '').replace(/\s{2,}/g, ' ').trim();
+}
+/** A template is usable only if its switches are on (server already drops the rest; this is the app's second check). */
+export function templateOn(t: SfTemplate, sw: Record<string, unknown>): boolean {
+  if (sw.smartFilters !== true) return false;
+  if (t.type === 'weather') return sw.weatherInfo === true && sw.sfWeatherInfo === true;
+  if (t.type === 'time' || t.type === 'date') return sw.sfAutoTime === true;
+  if (t.type === 'location') return sw.sfAutoLocation === true;
+  return true;
+}
