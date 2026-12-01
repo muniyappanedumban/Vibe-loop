@@ -1,5 +1,6 @@
 """R94 evidence (vibeloop8): tests for rows whose feature had code but no test that goes red without it.
 $16 India-first INR · 88 no self-escalation · $15 no demo money on a normal start · AD6 advertiser admin (list, verify, RBAC)."""
+import pytest
 from sqlalchemy import select, func
 from app.db import SessionLocal
 from app import models as M
@@ -55,7 +56,8 @@ def test_row_15_the_check_can_fail(client, admin, riya, monkeypatch, dated):
     assert _money_showing(client, admin, riya) == 0                 # green again
 
 
-def test_row_ad6_advertiser_admin_list_verify_and_rbac(client, admin, riya, monkeypatch, dated):   # dated: a business account is for adults
+@pytest.mark.usefixtures("dated")   # before the sign-ins, as test_ad_creatives does (a business account is for adults)
+def test_row_ad6_advertiser_admin_list_verify_and_rbac(client, admin, riya, monkeypatch):
     """AD6: staff list advertisers, verify one (the owner gets a notice), suspend pauses its campaigns; a normal user gets 403."""
     from app.providers import razorpay
     monkeypatch.setattr(razorpay, "create_link", lambda cfg, **k: {"ref": "pl_" + k["order_id"], "url": "https://rzp.example/x"})
