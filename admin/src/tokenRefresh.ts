@@ -19,3 +19,15 @@ export function singleFlight<T>(fn: () => Promise<T>): () => Promise<T> {
 export function mayRefresh(lastActivityAt: number, now: number, idleMs: number = STAFF_IDLE_MS): boolean {
   return now - lastActivityAt < idleMs;
 }
+
+/** Same sign-in only: is `current` the token `tok` was rotated into (following one or more silent refreshes)? A late 401 is
+ *  retried with the current token only then; never after a sign-out and a sign-in as somebody else in the same tab. */
+export function sameSignIn(rotated: Map<string, string>, tok: string | null, current: string | null): boolean {
+  if (!tok || !current) return false;
+  let t: string | undefined = tok; const seen = new Set<string>();
+  while (t && !seen.has(t)) { if (t === current) return true; seen.add(t); t = rotated.get(t); }
+  return false;
+}
+
+/** /auth/refresh answer: a refusal (the refresh token is no good) signs out; a server error is like being offline. */
+export function refreshRefused(status: number): boolean { return status === 400 || status === 401 || status === 403 || status === 404; }

@@ -2,7 +2,7 @@
 // One refresh for many concurrent 401s, each request retried once, no sign-out unless the refresh fails, and a staff
 // tab idle for 30 min is signed out instead of being kept alive by background polling.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { shouldRefresh, singleFlight, mayRefresh, STAFF_IDLE_MS } from '../src/tokenRefresh.ts';
+import { shouldRefresh, singleFlight, mayRefresh, STAFF_IDLE_MS, sameSignIn, refreshRefused } from '../src/tokenRefresh.ts';
 
 test('only an expired-token 401 on a signed-in, not-yet-retried, non-auth call refreshes', () => {
   assert.equal(shouldRefresh(401, true, false, undefined, '/admin/overview'), true);
@@ -55,13 +55,35 @@ test('an idle staff tab is signed out instead of refreshed', async () => {
 
 test('api.ts uses these helpers, stores the rotating refresh token and clears it on sign-out', () => {
   const src = readFileSync(new URL('../src/api.ts', import.meta.url), 'utf8');
-  assert.match(src, /import \{ shouldRefresh, singleFlight, mayRefresh \} from '\.\/tokenRefresh'/);
+  assert.match(src, /import \{ shouldRefresh, singleFlight, mayRefresh, sameSignIn, refreshRefused \} from '\.\/tokenRefresh'/);
   assert.match(src, /const refreshOnce = singleFlight\(/);
   assert.match(src, /const t = await refreshOnce\(\);/);
   assert.match(src, /if \(t === OFFLINE\) throw new ApiError\(/);                 // a network blip during refresh keeps the session
   assert.match(src, /catch \{ return OFFLINE; \}/);
-  assert.match(src, /if \(cur && cur !== tok\) return api<T>\(path, opts, stepUp, true\)/);   // a late 401 reuses the new token
+
   assert.match(src, /sessionStorage\.removeItem\(RKEY\)/);
   assert.equal((src.match(/setSession\(r\.token!?, r\.user!?, r\.refreshToken\)/g) ?? []).length, 3);   // password, code and second-step sign-ins
   assert.doesNotMatch(src, /localStorage/);   // tab-only, like the access token
+});
+
+test('F2: a late 401 is retried only with a token of the SAME sign-in, never with another staff member\'s', () => {
+  const rotated = new Map<string, string>([['a1', 'a2'], ['a2', 'a3']]);
+  assert.equal(sameSignIn(rotated, 'a1', 'a3'), true);     // two silent refreshes later: still staff A
+  assert.equal(sameSignIn(rotated, 'a1', 'b1'), false);    // signed out, then staff B signed in: never retried as B
+  assert.equal(sameSignIn(new Map(), 'a1', 'b1'), false);  // sign-in clears the chain
+  assert.equal(sameSignIn(rotated, 'a1', null), false);
+  assert.equal(sameSignIn(new Map([['x', 'y'], ['y', 'x']]), 'x', 'z'), false);   // no loop on a cycle
+});
+
+test('F3: only a refusal from /auth/refresh signs out; a server error keeps the session', () => {
+  for (const s of [400, 401, 403, 404]) assert.equal(refreshRefused(s), true);
+  for (const s of [429, 500, 502, 503, 504]) assert.equal(refreshRefused(s), false);
+});
+
+test('api.ts: the late-401 reuse is reachable, guarded by sameSignIn, and the chain resets on every sign-in or sign-out', () => {
+  const src = readFileSync(new URL('../src/api.ts', import.meta.url), 'utf8');
+  assert.match(src, /if \(sameSignIn\(rotated, tok, cur\)\) return api<T>\(path, opts, stepUp, true\)/);
+  assert.doesNotMatch(src, /shouldRefresh\([^\n]*\) && getToken\(\) === tok\)/);    // F1: the outer guard that made it dead code
+  assert.match(src, /rotated\.clear\(\)/);
+  assert.match(src, /if \(!res\.ok\) return refreshRefused\(res\.status\) \? null : OFFLINE/);
 });
