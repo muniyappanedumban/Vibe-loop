@@ -642,7 +642,7 @@ class Appeal(Base):
     __tablename__ = "appeals"
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("apl"))
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    kind: Mapped[str] = mapped_column(String(10))  # ban | post | media | restrict
+    kind: Mapped[str] = mapped_column(String(10))  # ban | post | media | restrict | campaign | creative (rejected ads, #176)
     target: Mapped[str] = mapped_column(String(80), default="")
     reason: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(String(12), default="open", index=True)  # open | upheld | reversed
