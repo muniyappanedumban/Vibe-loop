@@ -1,0 +1,154 @@
+"""R49 (vibeloop2 lane): the edit document of a video Drop, and caption export. Everything OFF by default; no model, no download.
+
+The edit document is a multi-track timeline (owner pictures 1–2) kept as data beside Post.edit, rendered later by the existing worker:
+  GET  /posts/{pid}/timeline                 author only: {version, tracks, at}; an empty document when none was saved
+  PUT  /posts/{pid}/timeline {version, tracks}   the version you read (409 if someone saved since: never a silent overwrite)
+  GET  /posts/{pid}/timeline/history         the last 20 saved versions (undo / restore across sessions)
+  POST /posts/{pid}/timeline/restore {version}   a saved version comes back as a NEW version (nothing is lost)
+Tracks: video, voice, captions, translation, gfx, broll, music, sfx, overlay; each {id, kind, hidden, locked, items:[{id, at, until, …}]}.
+A locked track can't be changed by a save (the app unlocks it first). Limits: 12 tracks, 500 items, 0–3600 s, at < until.
+Switch: features.videoTimeline (OFF).
+
+Captions out (sec 7): GET /posts/{pid}/captions.srt and .vtt, author only, features.captionExport (OFF). A caption may carry `alt`, a
+second line (e.g. Tanglish under Tamil): both lines go into the file, so a bilingual track is one export."""
+import json
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import BaseModel, Field, model_validator
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from .config_resolver import BASE
+from .security import audit, current_user
+
+router = APIRouter()
+BASE["features"].setdefault("videoTimeline", False)
+BASE["features"].setdefault("captionExport", False)
+NS, HIST = "timeline", "timelineHist"
+KINDS = ("video", "voice", "captions", "translation", "gfx", "broll", "music", "sfx", "overlay")
+MAX_TRACKS, MAX_ITEMS, MAX_SEC, KEEP = 12, 500, 3600.0, 20
+
+
+def _need(db: Session, u: M.User, flag: str):
+    from .realtime import feature
+    on = feature(db, u, "videoTimeline") if flag == "videoTimeline" else feature(db, u, "captionExport")   # literal names (switch registry)
+    if not on: raise HTTPException(403, "Video editing isn't available right now")
+
+
+def _mine(db: Session, pid: str, u: M.User) -> M.Post:
+    p = db.get(M.Post, pid[:40])
+    if not p or p.author_id != u.id or p.hidden: raise HTTPException(404, "Post not found")
+    if p.media_kind != "video": raise HTTPException(400, "The timeline is for video Drops")
+    return p
+
+
+class Item(BaseModel):
+    model_config = {"extra": "allow"}
+    id: str = Field(min_length=1, max_length=40); at: float = Field(ge=0, le=MAX_SEC); until: float = Field(gt=0, le=MAX_SEC)
+    @model_validator(mode="after")
+    def _order(self):
+        if self.until <= self.at: raise ValueError("an item ends after it starts")
+        if len(json.dumps(self.model_extra or {})) > 4000: raise ValueError("an item's settings are too big")
+        return self
+
+
+class Track(BaseModel):
+    id: str = Field(min_length=1, max_length=40); kind: Literal[KINDS]  # type: ignore[valid-type]
+    hidden: bool = False; locked: bool = False; items: list[Item] = Field(default_factory=list, max_length=MAX_ITEMS)
+
+
+class DocIn(BaseModel):
+    version: int = Field(ge=0); tracks: list[Track] = Field(max_length=MAX_TRACKS)
+    @model_validator(mode="after")
+    def _ids(self):
+        if len({t.id for t in self.tracks}) != len(self.tracks): raise ValueError("track ids must differ")
+        if sum(len(t.items) for t in self.tracks) > MAX_ITEMS: raise ValueError(f"at most {MAX_ITEMS} items in all")
+        return self
+
+
+def _doc(db: Session, pid: str) -> dict:
+    r = db.get(M.KV, (NS, pid)); return dict(r.value) if r and r.value else {"version": 0, "tracks": [], "at": None}
+
+
+@router.get("/posts/{pid}/timeline")
+def get_timeline(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "videoTimeline"); p = _mine(db, pid, u); return _doc(db, p.id)
+
+
+def _save(db: Session, p: M.Post, u: M.User, tracks: list, why: str) -> dict:
+    cur = _doc(db, p.id); new = {"version": cur["version"] + 1, "tracks": tracks, "at": M.now_ms()}
+    db.merge(M.KV(ns=NS, key=p.id, value=new))
+    h = db.get(M.KV, (HIST, p.id)); rows = list((h.value if h else None) or [])
+    rows = [new, *rows][:KEEP]; db.merge(M.KV(ns=HIST, key=p.id, value=rows))
+    audit(db, u.handle, "timeline.save", f"{p.id} v{new['version']} {why}"[:200]); db.commit()
+    return new
+
+
+@router.put("/posts/{pid}/timeline")
+def put_timeline(pid: str, b: DocIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "videoTimeline")
+    p = db.get(M.Post, pid[:40], with_for_update=True)       # two saves at once: one waits and then sees the newer version
+    if not p or p.author_id != u.id or p.hidden or p.media_kind != "video": raise HTTPException(404, "Post not found")
+    cur = _doc(db, p.id)
+    if b.version != cur["version"]: raise HTTPException(409, "This edit was saved somewhere else meanwhile — here is the newer one")
+    old = {t["id"]: t for t in cur["tracks"]}
+    for t in b.tracks:
+        o = old.get(t.id)
+        if o and o.get("locked") and t.locked and t.model_dump() != o: raise HTTPException(409, f"Track {t.id} is locked")
+    return _save(db, p, u, [t.model_dump() for t in b.tracks], "edit")
+
+
+@router.get("/posts/{pid}/timeline/history")
+def history(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "videoTimeline"); p = _mine(db, pid, u)
+    h = db.get(M.KV, (HIST, p.id)); return [{"version": r["version"], "at": r["at"], "tracks": len(r["tracks"])} for r in ((h.value if h else None) or [])]
+
+
+class RestoreIn(BaseModel): version: int = Field(ge=1)
+
+
+@router.post("/posts/{pid}/timeline/restore")
+def restore(pid: str, b: RestoreIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "videoTimeline")
+    p = db.get(M.Post, pid[:40], with_for_update=True)
+    if not p or p.author_id != u.id or p.hidden or p.media_kind != "video": raise HTTPException(404, "Post not found")
+    h = db.get(M.KV, (HIST, p.id)); old = next((r for r in ((h.value if h else None) or []) if r["version"] == b.version), None)
+    if not old: raise HTTPException(404, "That version isn't kept any more")
+    return _save(db, p, u, old["tracks"], f"restore v{b.version}")
+
+
+# ---------------- captions out ----------------
+def _ts(sec: float, sep: str) -> str:
+    ms = int(round(max(0.0, sec) * 1000)); h, ms = divmod(ms, 3_600_000); m, ms = divmod(ms, 60_000); s, ms = divmod(ms, 1000)
+    return f"{h:02d}:{m:02d}:{s:02d}{sep}{ms:03d}"
+
+
+def _clean(t: str) -> str: return " ".join(str(t or "").replace("-->", "→").split())
+
+
+def cues(caps: list) -> list[tuple[float, float, list[str]]]:
+    out = []
+    for i, c in enumerate(sorted(caps or [], key=lambda c: c.get("at", 0))):
+        at = float(c.get("at") or 0); until = c.get("until")
+        nxt = float(caps[i + 1].get("at")) if i + 1 < len(caps) and caps[i + 1].get("at") is not None else at + 3
+        end = float(until) if until is not None and float(until) > at else max(at + 0.5, min(nxt, at + 5))
+        lines = [x for x in (_clean(c.get("text")), _clean(c.get("alt"))) if x]
+        if lines: out.append((at, end, lines))
+    return out
+
+
+def srt(caps: list) -> str:
+    return "\n".join(f"{i}\n{_ts(a, ',')} --> {_ts(b, ',')}\n" + "\n".join(ls) + "\n" for i, (a, b, ls) in enumerate(cues(caps), 1))
+
+
+def vtt(caps: list) -> str:
+    return "WEBVTT\n\n" + "\n".join(f"{_ts(a, '.')} --> {_ts(b, '.')}\n" + "\n".join(ls) + "\n" for a, b, ls in cues(caps))
+
+
+@router.get("/posts/{pid}/captions.{fmt}")
+def export(pid: str, fmt: Literal["srt", "vtt"], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "captionExport"); p = _mine(db, pid, u)
+    caps = (p.edit or {}).get("captions") or []
+    body = srt(caps) if fmt == "srt" else vtt(caps)
+    return Response(body, media_type="application/x-subrip; charset=utf-8" if fmt == "srt" else "text/vtt; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{p.id}.{fmt}"'})

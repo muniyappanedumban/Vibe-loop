@@ -1,0 +1,52 @@
+"""R49 (vibeloop2 lane): the timeline document (OFF), versions that never overwrite silently, locked tracks, history/restore; SRT/VTT
+export with a bilingual second line (OFF)."""
+import pytest
+from app import config
+from app.config_resolver import BASE
+from app.db import SessionLocal
+from app import models as M
+
+
+@pytest.fixture()
+def vid(client, riya, monkeypatch):
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
+    with SessionLocal() as db:
+        db.merge(M.Post(id="vp_r49", author_id="usr_riya", kind="video", text="v", media_kind="video", media_url="/media/x.mp4",
+                        edit={"captions": [{"text": "வணக்கம்", "alt": "Vanakkam", "at": 0.5, "until": 2.0}, {"text": "Next --> line", "at": 2.5}]}))
+        db.commit()
+    return "vp_r49"
+
+
+def test_off_by_default(client, riya, vid):
+    assert BASE["features"]["videoTimeline"] is False and BASE["features"]["captionExport"] is False
+    assert client.get(f"/posts/{vid}/timeline", headers=riya).status_code == 403
+    assert client.get(f"/posts/{vid}/captions.srt", headers=riya).status_code == 403
+
+
+def test_versions_locks_history_and_restore(client, riya, vid, monkeypatch):
+    from tests.conftest import login
+    monkeypatch.setitem(BASE["features"], "videoTimeline", True)
+    assert client.get(f"/posts/{vid}/timeline", headers=login(client, "u2@demo.vibeloop.app")).status_code == 404   # the author's only
+    d = client.get(f"/posts/{vid}/timeline", headers=riya).json(); assert d["version"] == 0
+    T = [{"id": "v1", "kind": "video", "items": [{"id": "c1", "at": 0, "until": 4, "src": "/media/x.mp4"}]},
+         {"id": "m1", "kind": "music", "locked": True, "items": [{"id": "s1", "at": 0, "until": 4, "gain": -6}]}]
+    a = client.put(f"/posts/{vid}/timeline", headers=riya, json={"version": 0, "tracks": T}); assert a.status_code == 200 and a.json()["version"] == 1
+    assert client.put(f"/posts/{vid}/timeline", headers=riya, json={"version": 0, "tracks": T}).status_code == 409          # stale: never overwritten
+    T2 = [T[0], {**T[1], "items": [{"id": "s1", "at": 0, "until": 4, "gain": 0}]}]
+    assert client.put(f"/posts/{vid}/timeline", headers=riya, json={"version": 1, "tracks": T2}).status_code == 409         # locked track
+    bad = [{"id": "x", "kind": "video", "items": [{"id": "i", "at": 5, "until": 2}]}]
+    assert client.put(f"/posts/{vid}/timeline", headers=riya, json={"version": 1, "tracks": bad}).status_code == 422
+    T3 = [T[0]]; assert client.put(f"/posts/{vid}/timeline", headers=riya, json={"version": 1, "tracks": T3}).json()["version"] == 2
+    assert [h["version"] for h in client.get(f"/posts/{vid}/timeline/history", headers=riya).json()] == [2, 1]
+    r = client.post(f"/posts/{vid}/timeline/restore", headers=riya, json={"version": 1}).json()
+    assert r["version"] == 3 and len(r["tracks"]) == 2                                                                      # restore is a new version
+
+
+def test_srt_and_vtt_with_a_second_line(client, riya, vid, monkeypatch):
+    from app.video_edit import srt, vtt
+    monkeypatch.setitem(BASE["features"], "captionExport", True)
+    s = client.get(f"/posts/{vid}/captions.srt", headers=riya); assert s.status_code == 200 and "attachment" in s.headers["content-disposition"]
+    assert s.text.startswith("1\n00:00:00,500 --> 00:00:02,000\nவணக்கம்\nVanakkam\n") and "Next → line" in s.text and "Next --> line" not in s.text
+    v = client.get(f"/posts/{vid}/captions.vtt", headers=riya).text; assert v.startswith("WEBVTT\n\n00:00:00.500 --> 00:00:02.000\nவணக்கம்\nVanakkam")
+    assert "2\n00:00:02,500 --> 00:00:05,500\nNext → line" in srt([{"text": "a", "at": 0, "until": 1}, {"text": "Next --> line", "at": 2.5}])   # no end: 3 s
+    assert vtt([]) == "WEBVTT\n\n"
