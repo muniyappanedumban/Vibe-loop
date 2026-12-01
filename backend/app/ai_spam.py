@@ -1,7 +1,7 @@
 """R71 area 2 (vibeloop2): spam and scam score for PUBLIC Glow comments. Above the bar the comment is HELD — the existing hold the
 author already reviews (commentGuard): nothing is deleted, the writer isn't told, the author can let it through.
 - Hush: no content is read or trained on (owner rule). In Hush this model has no mode; scam-link warnings there stay on the device.
-- Training: comments staff removed after a spam/scam report, or that 2+ different people reported as spam/scam (positive), vs
+- Training (comments on PUBLIC posts of non-private accounts only): comments staff removed after a spam/scam report, or that 2+ different people reported as spam/scam (positive), vs
   comments 7+ days old with no report and no hold (negative). Rows are source="glow_comment" → ai.no_hush checks them.
 - Same small model as the sign-up check (hashed 3-grams, naive Bayes, JSON, a few KB, < 1 ms). OFF / missing / broken → the rules.
 - Switch: features.ai_spam (OFF)."""
@@ -33,14 +33,17 @@ def _x(t: str) -> dict: return {"handle": "", "name": t[:200]}   # the shared cl
 def build(db: Session) -> tuple[list, list]:
     tgt = func.substr(M.Report.target, 9)   # "comment:<id>"
     rep = select(tgt.label("cid")).where(M.Report.target.like("comment:%"), M.Report.reason_code.in_(("spam", "scam")))
-    upheld = set(db.scalars(rep.where(M.Report.status.in_(("removed", "actioned", "resolved")))).all())
+    upheld = set(db.scalars(rep.where(M.Report.status.in_(("removed", "actioned")))).all())   # staff took it down; "resolved" can mean dismissed
     many = set(db.scalars(select(tgt).where(M.Report.target.like("comment:%"), M.Report.reason_code.in_(("spam", "scam")))
                           .group_by(tgt).having(func.count(func.distinct(M.Report.reporter_id)) >= 2)).all())
     bad_ids = list(upheld | many)[:5000]
     anyrep = select(tgt).where(M.Report.target.like("comment:%"))
-    bad = db.scalars(select(M.Comment.text).where(M.Comment.id.in_(bad_ids))).all() if bad_ids else []
-    good = db.scalars(select(M.Comment.text).where(M.Comment.at < M.now_ms() - 7 * DAY, M.Comment.held == False,   # noqa: E712
-                                                   M.Comment.id.not_in(anyrep)).limit(20000)).all()
+    pub = (select(M.Comment.text, M.User.social).join(M.Post, M.Post.id == M.Comment.post_id).join(M.User, M.User.id == M.Post.author_id)
+           .where(M.Post.audience == "public"))                            # PUBLIC posts only: never a circle / "only me" / private account's
+    def public(rs): return [t for t, soc in rs if not (((soc or {}).get("privacy") or {}).get("privateAccount"))]
+    bad = public(db.execute(pub.where(M.Comment.id.in_(bad_ids))).all()) if bad_ids else []
+    good = public(db.execute(pub.where(M.Comment.at < M.now_ms() - 7 * DAY, M.Comment.held == False,   # noqa: E712
+                                       M.Comment.id.not_in(anyrep)).limit(20000)).all())
     rows = [{"source": "glow_comment", "module": "glow", "x": _x(t), "y": 1} for t in bad] + [{"source": "glow_comment", "module": "glow", "x": _x(t), "y": 0} for t in good]
     ai.no_hush(rows)
     rows.sort(key=lambda r: zlib.crc32(NB.text(r["x"]).encode()))

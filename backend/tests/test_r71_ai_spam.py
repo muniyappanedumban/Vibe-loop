@@ -48,11 +48,15 @@ def test_off_nothing_on_held_for_author_and_a_broken_check_never_blocks(client, 
 
 def test_builder_runs_and_takes_reported_comments(client, riya):
     with SessionLocal() as db:
-        db.merge(M.Post(id="p-spam2", author_id="usr_riya", kind="text", text="x"))
+        db.merge(M.Post(id="p-spam2", author_id="usr_riya", kind="text", text="x", audience="public"))
+        db.merge(M.Post(id="p-spam3", author_id="usr_riya", kind="text", text="x", audience="circle"))
+        db.merge(M.Comment(id="cm-circle", post_id="p-spam3", by="usr_riya", text="circle only words", at=1))
+        db.add(M.Report(reporter_id="usr_riya", target="comment:cm-okx", reason="spam", reason_code="spam", status="resolved"))
         db.merge(M.Comment(id="cm-spamx", post_id="p-spam2", by="usr_riya", text="buy followers t.me/x", at=1))
         db.merge(M.Comment(id="cm-okx", post_id="p-spam2", by="usr_riya", text="nice one", at=1))
         db.add(M.Report(reporter_id="usr_riya", target="comment:cm-spamx", reason="spam", reason_code="spam", status="removed")); db.commit()
         tr, held = S.build(db); rows = tr + held
-        assert {"buy followers t.me/x": 1, "nice one": 0}.items() <= {r["x"]["name"]: r["y"] for r in rows}.items()
-        db.query(M.Report).filter(M.Report.target == "comment:cm-spamx").delete(); db.query(M.Comment).filter(M.Comment.post_id == "p-spam2").delete()
-        db.query(M.Post).filter(M.Post.id == "p-spam2").delete(); db.commit()
+        got = {r["x"]["name"]: r["y"] for r in rows}
+        assert got.get("buy followers t.me/x") == 1 and "circle only words" not in got and got.get("nice one") != 1   # "resolved" isn't upheld
+        db.query(M.Report).filter(M.Report.target.in_(["comment:cm-spamx", "comment:cm-okx"])).delete(synchronize_session=False); db.query(M.Comment).filter(M.Comment.post_id == "p-spam2").delete()
+        db.query(M.Comment).filter(M.Comment.post_id == "p-spam3").delete(); db.query(M.Post).filter(M.Post.id.in_(["p-spam2", "p-spam3"])).delete(synchronize_session=False); db.commit()
