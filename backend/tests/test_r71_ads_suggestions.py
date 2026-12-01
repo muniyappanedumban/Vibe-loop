@@ -24,3 +24,18 @@ def test_rules_read_the_campaign():
     c = N(status="active", start_at=now - 5 * 86_400_000, end_at=now + 5 * 86_400_000, budget=100000, spent=5000, creative={}, post_id=None, impressions=4000, clicks=2)
     with SessionLocal() as db: kinds = [i["kind"] for i in suggestions(db, c, now)]
     assert "precheck" in kinds and "budget" in kinds and "quality" in kinds and "summary" in kinds
+
+
+def test_status_lines_follow_the_real_campaign_states():
+    """vibeloop3: campaigns use pending / changes / approved (routes_advertisers), not other names."""
+    from types import SimpleNamespace as N
+    from unittest.mock import patch
+    from app.ads_suggestions import suggestions
+    now = 10 * 86_400_000
+    def c(st, start): return N(status=st, creative={"x": 1}, post_id=None, budget=10**7, start_at=start, end_at=start + 7 * 86_400_000, spent=0, impressions=0, clicks=0)
+    with patch("app.routes_advertisers.policy", return_value={"minBudget": 0}):
+        kinds = lambda st, start=now - 1: [i["title"] for i in suggestions(None, c(st, start), now) if i["kind"] == "health"]   # noqa: E731
+        assert kinds("pending") == kinds("draft") == ["Not running yet"]
+        assert kinds("changes") == ["Sent back by review"]
+        assert kinds("approved", now + 3600_000) == ["Approved, starts later"]
+        assert kinds("active") == []

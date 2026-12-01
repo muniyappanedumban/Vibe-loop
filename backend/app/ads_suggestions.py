@@ -23,13 +23,15 @@ def suggestions(db: Session, c, now: int | None = None) -> list[dict]:
     now = now or M.now_ms(); pol = policy(db); out = []
     add = lambda kind, title, explain, **k: out.append({"kind": kind, "title": title, "explain": explain, **k, "model": RULES})  # noqa: E731
     # health: is it running, and why not
-    if c.status in ("draft", "pending_review", "changes_requested"):
+    if c.status in ("draft", "pending"):
         add("health", "Not running yet", "VibeLoop staff review every campaign before it starts. It runs once it is approved and its start time comes.")
-    elif c.status == "active" and c.start_at and c.start_at > now:
+    elif c.status in ("changes", "rejected"):
+        add("health", "Sent back by review", "Read the reviewer's note, change the campaign and submit it again.")
+    elif c.status in ("approved", "active") and c.start_at and c.start_at > now:
         add("health", "Approved, starts later", "It will start delivering at its start time.")
     # precheck: what is missing before review
     if not (c.creative or c.post_id): add("precheck", "Add the ad itself", "A campaign needs a post of yours or a creative before it can be reviewed.")
-    if c.budget < int(pol.get("minBudget") or 0): add("precheck", "Budget below the minimum", f"The minimum budget is {_rs(int(pol['minBudget']))}.", value=int(pol["minBudget"]))
+    if c.budget < int(pol.get("minBudget") or 0): add("precheck", "Budget below the minimum", f"The minimum budget is {_rs(int(pol['minBudget']))}.")
     if c.end_at and c.start_at and c.end_at - c.start_at < 86_400_000: add("precheck", "Very short run", "Campaigns shorter than a day often finish before they find their audience.")
     # budget pacing: spend so far against time so far (only once it has run a while)
     if c.status == "active" and c.start_at and c.end_at and c.end_at > c.start_at and now > c.start_at + 6 * 3600_000:
@@ -42,7 +44,7 @@ def suggestions(db: Session, c, now: int | None = None) -> list[dict]:
     imp, clk = int(c.impressions or 0), int(c.clicks or 0)
     if imp >= 1000:
         ctr = clk / imp
-        if ctr < 0.002: add("quality", "Few people tap it", "Under 2 in 1,000 people who see it tap it. A clearer first line or picture often helps.", value=round(ctr, 4), confidence=0.5)
+        if ctr < 0.002: add("quality", "Few people tap it", "Under 2 in 1,000 people who see it tap it. A clearer first line or picture often helps.", confidence=0.5)
     if imp >= 1000 or (c.spent or 0) > 0:
         add("summary", "So far", f"{imp:,} times shown, {clk:,} taps, {_rs(int(c.spent or 0))} spent.")
     return out
