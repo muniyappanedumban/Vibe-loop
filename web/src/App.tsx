@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { api, ApiError, getToken, rupees, setToken, type Advertiser } from './api';
+import { api, getToken, rupees, setToken, type Advertiser } from './api';
 import { useRoute } from './router';
 import { Learn } from './learn';
 import { TicketView } from './support';
 import { learnOn } from './learnModel';
-import { adsManagerOff } from './configHooks';
+import { adsManagerOff, offAnswer } from './configHooks';
 import { Audiences, CreateHub, LeadForms } from './reach';
 import { ErrorBox, Loading, useLoad } from './ui';
 import { AccountSwitcher, Analytics, Compose, HushLanding, Installs, OrgPage, Preview, forgetCurrent, rememberCurrent } from './extra';
@@ -35,9 +35,10 @@ function Workspace() {
   const learn = learnOn(cfg.data?.features);   // R54 O: shown only while the admin has switched it on
 
   let body;
-  const offByVibeLoop = adsManagerOff(cfg.data?.features) || (acc.error instanceof ApiError && acc.error.status === 403);   // R67 part 1: one clean page, server enforces too
-  if (offByVibeLoop && seg[0] === 'invoices') body = seg[1] ? <InvoiceDetail id={seg[1]} /> : <Invoices />;   // R67: switching off never hides billing records
-  else if (offByVibeLoop) body = <section className="page narrow"><h1>Ads Manager is turned off</h1><p className="muted">VibeLoop has switched the Ads Manager off for now. Your campaigns, wallet and invoices are kept. Questions: support@dendo.store</p>{acc.data ? <p>Ad wallet: <b>{rupees(acc.data.wallet)}</b></p> : null}<p><a className="btn" href="#/invoices">See your invoices</a></p></section>;
+  const offByVibeLoop = adsManagerOff(cfg.data?.features) || offAnswer(acc.error);   // R67 part 1: one clean page, server enforces too
+  if (offByVibeLoop && seg[0] === 'invoices') body = seg[1] ? <InvoiceDetail id={seg[1]} /> : <Invoices />;
+  else if (offByVibeLoop && seg[0] === 'support') body = seg[1] ? <TicketView id={decodeURIComponent(seg[1])} /> : <Support />;   // tickets stay reachable too   // R67: switching off never hides billing records
+  else if (offByVibeLoop) body = <section className="page narrow"><h1>Ads Manager is turned off</h1><p className="muted">VibeLoop has switched the Ads Manager off for now. Your campaigns, wallet and invoices are kept. Questions: support@dendo.store</p>{acc.data ? <p>Ad wallet: <b>{rupees(acc.data.wallet)}</b></p> : null}<p className="row"><a className="btn" href="#/invoices">See your invoices</a><a className="btn" href="#/support">Help &amp; support</a></p></section>;
   else if (acc.error && isNoAccount(acc.error)) body = <Onboard done={acc.reload} />;
   else if (acc.error) body = <ErrorBox error={acc.error} retry={acc.reload} />;
   else if (!acc.data) body = <Loading rows={4} label="Loading your business account" />;

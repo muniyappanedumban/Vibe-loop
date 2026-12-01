@@ -11,7 +11,7 @@ async function page(opts) {
   await p.route(/:8787\//, async r => { const u = new URL(r.request().url()); const j = (x, s = 200) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(x) });
     if (u.pathname === '/me') return j({ handle: '@d', name: 'D' });
     if (u.pathname === '/app-config') return j({ features: opts.off ? { adsManager: false } : {} });
-    if (u.pathname === '/business/account') return opts.forbidden ? j({ detail: 'Not enabled' }, 403) : j(acc);
+    if (u.pathname === '/business/account') return opts.forbidden ? j({ detail: 'This feature is switched off', feature: 'adsManager' }, 403) : opts.otherForbidden ? j({ detail: 'Not allowed' }, 403) : j(acc);
     if (u.pathname === '/speakup/mine') return j([{ id: 't1', ticket: 'VL-101', status: 'waiting', subject: 'Invoice GSTIN', category: 'ads_billing', at: 1, updatedAt: 2 }, { id: 't2', ticket: 'VL-9', status: 'open', category: 'abuse', at: 1, updatedAt: 1 }]);
     if (u.pathname === '/support/tickets' && r.request().method() === 'POST') { posted.push(JSON.parse(r.request().postData())); return j({ id: 't3', ticket: 'VL-102', status: 'open', subject: 'Wallet', category: 'ads_billing', at: 3, updatedAt: 3, updates: [{ at: 3, message: 'We got it.' }], conversation: [] }); }
     if (u.pathname === '/support/tickets/t3') return j({ id: 't3', ticket: 'VL-102', status: 'open', subject: 'Wallet', category: 'ads_billing', at: 3, updatedAt: 3, updates: [{ at: 3, message: 'We got it.' }], conversation: [] });
@@ -20,7 +20,10 @@ async function page(opts) {
 }
 { const { p } = await page({ off: true }); await p.goto(base + '/#/campaigns', { waitUntil: 'networkidle' });
   ok(await p.getByRole('heading', { name: 'Ads Manager is turned off' }).isVisible(), 'admin switch off: one clean off page');
-  ok(await p.getByText('Ad wallet:').isVisible(), 'off: the wallet balance still shows (account stays readable)'); await p.close(); }
+  ok(await p.getByText('Ad wallet:').isVisible(), 'off: the wallet balance still shows (account stays readable)');
+  await p.goto(base + '/#/support', { waitUntil: 'networkidle' }); await p.getByText('VL-101').waitFor(); ok(true, 'off: support and tickets stay reachable'); await p.close(); }
+{ const { p } = await page({ otherForbidden: true }); await p.goto(base + '/#/', { waitUntil: 'networkidle' });
+  ok(!(await p.getByRole('heading', { name: 'Ads Manager is turned off' }).count()), 'a 403 for another reason is not shown as "turned off"'); await p.close(); }
 { const { p } = await page({ forbidden: true }); await p.goto(base + '/#/', { waitUntil: 'networkidle' });
   ok(await p.getByRole('heading', { name: 'Ads Manager is turned off' }).isVisible(), 'server 403 on the account: same off page'); await p.close(); }
 { const { p, posted } = await page({}); await p.goto(base + '/#/support', { waitUntil: 'networkidle' });

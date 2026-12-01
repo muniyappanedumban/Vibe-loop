@@ -3,6 +3,8 @@
 /** Ads Manager master (vibeloop5's server key). Off only when the server says so explicitly; a server without the key keeps today's behaviour. */
 export const ADS_MANAGER_FLAG = 'adsManager';
 export const adsManagerOff = (features: Record<string, unknown> | null | undefined) => features?.[ADS_MANAGER_FLAG] === false;
+/** A 403 that means "switched off" (flags_enforce: "This feature is switched off"; or the Ads Manager's own text), not any other refusal. */
+export const offAnswer = (e: unknown) => !!e && (e as { status?: number }).status === 403 && /switched off|turned off/i.test(String((e as Error).message ?? ''));
 /** The web's switch table (for the admin directory and R67_GAP): key → what it controls. */
 export const WEB_HOOKS: [string, string][] = [
   ['adsManager', 'the whole Ads Manager (off page)'], ['adworks.learn', 'Learn tab'], ['policy.radius.enabled', 'radius and map-area targeting'],
