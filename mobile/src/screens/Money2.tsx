@@ -107,6 +107,18 @@ export function Stash({ navigation }: any) {
 }
 
 // R44 #1: the person's own subscription — cancel at period end, resume, change plan from the next renewal (routes_subs).
+// R44 #1: the person's own subscription history (vibeloop2 bcb67e4c): newest first, own only, no staff names.
+type SubHist = { id: string; planName: string; status: string; startedAt: number; renewsAt?: number | null; events: { kind: string; detail: string; at: number }[] };
+function SubHistory() {
+  const [rows, setRows] = useState<SubHist[] | null>(null); const [open, setOpen] = useState<string | null>(null);
+  useEffect(() => { if (online()) call<SubHist[]>('GET', '/me/subscriptions/history').then(setRows).catch(() => setRows([])); }, []);
+  if (!rows?.length) return null;
+  return <Card style={{ marginBottom: 12 }}><Text style={T.tiny}>YOUR SUBSCRIPTION HISTORY</Text>
+    {rows.map(r => <View key={r.id}><Row icon="clock" title={`${r.planName} · ${r.status.replace('_', ' ')}`} sub={`Started ${date(r.startedAt)}${r.renewsAt ? ` · ${r.status === 'active' ? 'renews' : 'ended'} ${date(r.renewsAt)}` : ''}`} onPress={() => setOpen(open === r.id ? null : r.id)} />
+      {open === r.id ? r.events.map((e, i) => <Text key={i} style={[T.small, { marginLeft: 12 }]}>{date(e.at)} · {e.kind.replace('_', ' ')}{e.detail ? ` · ${e.detail}` : ''}</Text>) : null}</View>)}
+  </Card>;
+}
+
 function ManageSub({ plans, show }: { plans: Plan[]; show: (m: string, k?: any) => void }) {
   const [sub, setSub] = useState<Sub | null>(null); const [sure, setSure] = useState(false); const [busy, setBusy] = useState(false); const [noChange, setNoChange] = useState(false);
   const load = () => { if (online()) call<any>('GET', '/me/subscription').then(r => setSub(r?.subscription ?? null)).catch(() => {}); };
@@ -135,7 +147,7 @@ export function BackstagePass() {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={tr('name.subscription', 'Backstage Pass')} sub="Support creators, unlock extras" />
-      <Shine motionKey="both.subscription_badge" loops={2}><ManageSub plans={plans} show={show} /></Shine>
+      <Shine motionKey="both.subscription_badge" loops={2}><ManageSub plans={plans} show={show} /></Shine><SubHistory />
       <Text style={T.tiny}>PAY SECURELY</Text><PayMethods />
       {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} /></View> : null}
       {loading && !plans.length ? <ActivityIndicator color={C.violet} style={{ marginVertical: 24 }} /> : null}
