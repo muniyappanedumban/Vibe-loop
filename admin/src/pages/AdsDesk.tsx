@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, API_URL } from '../api';
+import { AdsControls } from './AdsControls';   // owner decision 28 Nov: every ad place on/off, Glow and Hush
 
 type Adv = { id: string; businessName: string; legalName: string; email: string; category: string; website: string; taxId: string; status: string; reviewNote: string; wallet: number; at: number };
 type Cmp = { id: string; name: string; advertiser: string; objective: string; status: string; budget: number; spent: number; impressions: number; clicks: number; ctr: number | null; placements: string[]; targeting: Record<string, unknown>; creative: Record<string, string>; startAt: number; endAt: number; reviewNote: string };
@@ -26,6 +27,7 @@ export function AdsDesk() {
   const needNote = (id: string) => (note[id] ?? '').trim().length < 3;
   return (
     <div className="grid">
+      <AdsControls />
       <Card title="Ads revenue" extra={sandbox ? <Pill tone="amber">SANDBOX · test money</Pill> : null}>
         <div className="kpis">
           <Kpi label="Ad spend (all campaigns)" value={inr(totals.spend)} />
