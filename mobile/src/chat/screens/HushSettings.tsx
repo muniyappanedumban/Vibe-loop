@@ -1,3 +1,4 @@
+import { Mo } from '../../lib/motionKit';
 import { CollapsibleSection, SectionsToolbar } from '../../components/Collapsible';
 // Hush Control Room — every Hush (chat) setting in one place, all persisted on the server.
 // Profile-level privacy → PATCH /me/profile · Hush prefs + quiet hours → GET/PATCH /me/hush-settings (backend/app/routes_hush_settings.py)
@@ -421,10 +422,10 @@ export function HushAbout({ navigation, route }: any) {
   return (
     <CScreen>
       <CHeader title={glow ? 'About VibeLoop' : 'About Hush'} />
-      <CCard>
+      <Mo motionKey="hush.r72_hush_settings_version_info_fade"><CCard>
         <Text style={ct.h3}>{glow ? 'VibeLoop · Glow & Hush' : 'Hush · the quiet side of VibeLoop'}</Text>
         <Text style={[ct.small, { marginTop: 6 }]}>{glow ? 'Glow for sharing your world, Hush for private chats — one @ID, no phone number.' : 'Private chats, your Squad, Moods and Hoods. No phone number, ever.'} Version {ver}.</Text>
-      </CCard>
+      </CCard></Mo>
       {route?.params?.module !== 'glow' ? <E2eeFacts /> : null}
       <CCard style={{ marginTop: 12 }}>
         <Text style={ct.h3}>{MADE_BY.product}</Text>
