@@ -453,6 +453,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
       <CRow icon="lock" title="Vibe Lock" sub="Needs device authentication to open" right={<CToggle value={c.locked} onChange={v => patch({ locked: v })} label="Lock chat" />} />
       <Text style={[ct.tiny, { marginTop: S.sm }]}>FADE CHAT (DISAPPEARING)</Text>
       {!fadeOffered ? <Text style={[ct.small, { marginVertical: S.sm }]}>Disappearing messages are turned off by VibeLoop.</Text> : null}
+      {!fadeOffered && c.fadeSec != null ? <View style={{ flexDirection: 'row', marginBottom: S.sm }}><CChip label="Off" icon="fade" active={false} onPress={() => patch({ fadeSec: null }, 'Fade timer off')} /></View> : null}   {/* OFF is always allowed */}
       {fadeOffered ? <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginVertical: S.sm }}>{([null, ...fadeOptions] as (number | null)[]).map(v => <CChip key={String(v)} label={fadeLabel(v)} icon="fade" active={c.fadeSec === v} onPress={() => patch({ fadeSec: v }, 'Fade timer updated')} />)}</View> : null}
       {c.privacy?.inForce && c.privacy.words ? <Text style={[ct.small, { marginBottom: S.sm }]}>{c.privacy.words}</Text> : c.privacy && c.privacy.chosen && !c.privacy.inForce ? <Text style={[ct.small, { marginBottom: S.sm }]}>Your timer is kept, but new messages don’t disappear while VibeLoop has this turned off.</Text> : null}
       </CollapsibleSection>

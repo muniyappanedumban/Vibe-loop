@@ -53,3 +53,4 @@ test('R44 #4 chat privacy: the server offers it and its options; its words are s
   assert.match(c, /const fadeOffered = c\.privacy \? c\.privacy\.offered : fadeOn/); assert.match(c, /\[null, \.\.\.fadeOptions\]/);
   assert.match(c, /c\.privacy\?\.inForce && c\.privacy\.words \? <Text[^>]*>\{c\.privacy\.words\}/); assert.match(c, /don’t disappear while VibeLoop has this turned off/);
 });
+test('a kept timer can always be turned off, even while VibeLoop has it off (vibeloop2)', () => { const c = fs.readFileSync(new URL('../src/chat/screens/Chats.tsx', import.meta.url), 'utf8'); assert.match(c, /!fadeOffered && c\.fadeSec != null \? <View[^\n]*patch\(\{ fadeSec: null \}/); });
