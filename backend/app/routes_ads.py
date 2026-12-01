@@ -29,7 +29,10 @@ def slot(place: Literal["feed", "explore", "flicks", "blinks", "chat_list", "hus
     if not live(db): return {"ad": None, "slab": None}  # Promotion Centre kill switch / master off
     if not feature_on(db, u, "ads"): raise HTTPException(403, "Not enabled")
     from .routes_advertisers import campaign_for_slot
-    at = (round(lat, 2), round(lng, 2)) if lat is not None and lng is not None else None  # coarse ~1 km, used for this request only, never stored
+    from .ads_auction import personalized
+    # coarse ~1 km, used for this request only, never stored; and only for a person who agreed to personalised ads (an adult with consent on
+    # record, while the admin has them on: R32). Anyone else: the point is ignored, so radius / map-area ads are never shown (vibeloop3 MED)
+    at = (round(lat, 2), round(lng, 2)) if lat is not None and lng is not None and personalized(u, db) else None
     from .ads_auction import HUSH_PLACEMENTS
     from .routes_advertisers import policy as ad_policy
     if place in HUSH_PLACEMENTS:   # Hush: paid campaigns only, and only while the admin has that placement switched on

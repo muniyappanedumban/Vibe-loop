@@ -8,6 +8,7 @@ _RULES = [
     (re.compile(r"eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]+"), "[JWT]"),
     (re.compile(r"(?i)\b(sig|token|code|otp|secret|password|key|authkey|approvalToken|refreshToken|endCode|mfaTicket|stepUpToken)=([^&\s\"']+)"), r"\1=[REDACTED]"),
     (re.compile(r"(?i)(\"(?:sig|token|code|otp|demoCode|secret|password|keySecret|secretKey|webhookSecret|authKey|approvalToken|refreshToken|endCode|mfaTicket|stepUpToken|token)\"\s*:\s*)\"[^\"]*\""), r'\1"[REDACTED]"'),
+    (re.compile(r"(?i)\b(lat|lng|lon|latitude|longitude)=(-?[0-9.]+)"), r"\1=[REDACTED]"),   # a viewer's point in an address (/ads/slot) never lands in a log
     (re.compile(r"\b([A-Za-z0-9._%+-])[A-Za-z0-9._%+-]*@([A-Za-z0-9.-]+\.[A-Za-z]{2,})\b"), r"\1***@\2"),
 ]
 

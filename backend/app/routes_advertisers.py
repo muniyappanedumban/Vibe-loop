@@ -153,7 +153,7 @@ def get_account(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     a = my_adv(db, u)
     hist = db.scalars(select(A.AdWalletEntry).where(A.AdWalletEntry.advertiser_id == a.id).order_by(A.AdWalletEntry.at.desc()).limit(50))
     return {**adv_json(a, db), "walletHistory": [{"kind": e.kind, "amount": e.amount, "campaignId": e.campaign_id, "orderId": e.order_id, "note": e.note, "at": e.at} for e in hist],
-            "policy": {k: policy(db)[k] for k in ("minBudget", "minTopup", "cpmRate", "placements")}}
+            "policy": {**{k: policy(db)[k] for k in ("minBudget", "minTopup", "cpmRate", "placements")}, "radius": radius_policy(db)}}   # the web shows radius only when enabled
 
 class TopupIn(BaseModel): amount: int = Field(ge=100, le=100_000_000); provider: Literal["razorpay", "cashfree"] | None = None
 
@@ -211,6 +211,10 @@ def check_polygon(db: Session, g) -> dict:
     except Exception: raise HTTPException(400, "polygon.points must be [[lat, lng], …]")
     if not 3 <= len(pts) <= 50: raise HTTPException(400, "A map area needs 3–50 points")
     if any(not (6 <= la <= 37.5 and 68 <= lo <= 97.5) for la, lo in pts): raise HTTPException(400, "Map areas cover places in India only")
+    # no area so small it could single out a household (vibeloop3 MED): both sides of its box at least the admin's smallest radius
+    mn = radius_policy(db)["minKm"]; las, los = [a for a, _ in pts], [b for _, b in pts]; mid = (max(las) + min(las)) / 2
+    if km_between((min(las), min(los)), (max(las), min(los))) < mn or km_between((mid, min(los)), (mid, max(los))) < mn:
+        raise HTTPException(400, f"A map area must be at least {mn:g} km across each way")
     return {"points": [[round(a, 4), round(b, 4)] for a, b in pts], "label": str(g.get("label") or "")[:80]}
 
 def in_polygon(pt: tuple[float, float], pts: list) -> bool:
