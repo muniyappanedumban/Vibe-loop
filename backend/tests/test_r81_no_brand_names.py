@@ -1,0 +1,56 @@
+"""R81 (owner, 2 Dec): no other company's brand or signature feature names in what people see. Scans the user-visible source
+(app, admin, web, landing, server messages) for those words in string literals. ALLOWED are places that must name a real provider
+(admin integrations, meta tags, link hosts). PENDING are the known spots waiting for the owner's new names
+(.coord/R81_BRAND_AUDIT_vibeloop5.md): it may only shrink; a NEW spot fails the test. Comments are ignored."""
+import pathlib, re
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+DIRS = ["mobile/src", "admin/src", "web/src", "site", "backend/app"]
+EXT = {".ts", ".tsx", ".py", ".html", ".json"}
+WORDS = r"Instagram|WhatsApp|Snapchat|TikTok|YouTube|Facebook|Messenger|Telegram|Spotify|Netflix|Discord|Twitter|Pinterest|LinkedIn|ShareChat|Reels"
+# Signature FEATURE names (Duet, Spaces, Highlights, Remix, Streaks, Snap…) are R81 part A: they wait for the owner's new names, then join this list.
+STR = re.compile(r"""(['"`])((?:(?!\1).){0,400}?\b(?:""" + WORDS + r""")\b(?:(?!\1).){0,400}?)\1""", re.I)
+SKIP_FILES = {"mobile/src/lib/lexicon.ts"}     # the map FROM borrowed words TO ours
+ALLOWED = {                                     # file → why a provider must be named there
+    "admin/src/store.ts": "admin integrations list (real providers staff connect)",
+    "admin/src/App.tsx": "admin integrations / keys",
+    "backend/app/routes_keys.py": "provider key slots",
+    "backend/app/routes_integrations.py": "provider tests",
+    "backend/app/link_preview.py": "reads other sites' meta tags",
+    "backend/app/public_site.py": "twitter:* meta tags (web standard)",
+    "backend/app/alert_sink.py": "webhook formats",
+}
+PENDING = {  # R81 part B, routed by vibeloop1 (vibeloop2 server message, vibeloop4 app text); remove a line when it's made generic
+    "backend/app/addons/routes_addons_b11.py",          # vibeloop2: the music-link error message
+    "mobile/src/screens/SettingsFinder.tsx",            # vibeloop4: settings search words
+    "mobile/src/navigation/routes.ts",                  # vibeloop4: screenshot folder name 21-motion-reels
+}
+
+
+def hits() -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
+    for d in DIRS:
+        base = ROOT / d
+        if not base.exists(): continue
+        for p in base.rglob("*"):
+            rel = p.relative_to(ROOT).as_posix()
+            if p.suffix not in EXT or "node_modules" in rel or ".test." in rel or rel in SKIP_FILES or rel in ALLOWED: continue
+            for ln in p.read_text(encoding="utf-8", errors="ignore").splitlines():
+                s = ln.strip()
+                if s.startswith(("//", "#", "*", "/*")): continue
+                for m in STR.finditer(ln):
+                    v = m.group(2)
+                    if not re.search(r"\s", v) and ("://" in v or re.fullmatch(r"[\w.-]+\.[a-z]{2,}(/\S*)?", v)): continue   # a URL or host in code (link allow-lists)
+                    out.setdefault(rel, []).append(m.group(2)[:80])
+    return out
+
+
+def test_no_new_brand_words_in_what_people_see():
+    new = {f: v for f, v in hits().items() if f not in PENDING}
+    assert not new, f"brand words outside the allow-list (R81): {new}"
+
+
+def test_pending_list_only_shrinks():
+    found = set(hits())
+    stale = PENDING - found
+    assert not stale, f"renamed already: remove from PENDING {sorted(stale)}"
