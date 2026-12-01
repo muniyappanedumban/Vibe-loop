@@ -47,7 +47,15 @@ class ApprovalRequest(Base):
 
 
 def settings(db: Session) -> dict:
-    r = db.get(M.KV, ("money", "makerchecker")); return {**DEFAULTS, **((r.value if r else None) or {})}
+    """What nobody can read asks for the second person: a switch counts as on, a limit as 0. A missing key is its default."""
+    r = db.get(M.KV, ("money", "makerchecker")); v = r.value if r else {}
+    if not isinstance(v, dict): v = {k: None for k in DEFAULTS}
+    s = {**DEFAULTS, **v}
+    for k, d in DEFAULTS.items():
+        if isinstance(d, bool): s[k] = s[k] is not False
+        elif k == "expiryHours": s[k] = s[k] if type(s[k]) is int and 1 <= s[k] <= 720 else d   # 0 would end every request at once
+        elif type(s[k]) is not int or s[k] < 0: s[k] = 0
+    return s
 
 def needed(db: Session, action: str, amount: int = 0) -> bool:
     s = settings(db)

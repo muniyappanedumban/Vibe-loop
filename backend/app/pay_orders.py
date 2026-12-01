@@ -148,7 +148,7 @@ def check(db: Session, oid: str, by: str, by_order: bool = False) -> tuple[M.Ord
 
 def live_on(db: Session) -> bool:
     """Automatic and customer-started gateway checks of LIVE orders: off until the owner switches them on."""
-    r = db.get(M.KV, ("money", "recheckLive"), populate_existing=True); return bool(r and r.value.get("on"))
+    r = db.get(M.KV, ("money", "recheckLive"), populate_existing=True); return bool(r and isinstance(r.value, dict) and r.value.get("on") is True)
 
 def may_ask(db: Session, o: M.Order) -> bool:
     """Is a gateway call allowed for this order without a staff member asking? Needs a key, and the owner's switch when either side is live."""

@@ -156,7 +156,7 @@ def test_lookups_that_prove_nothing_are_not_read_as_absent(monkeypatch):
 # ---------- B ----------
 def test_two_connections_mark_paid_once(client):
     oid = order("created", ref="pl_x"); a, b = SessionLocal(), SessionLocal(); done = []
-    b.get(M.Order, oid)                          # b read it as unpaid before a paid it, as a second webhook does
+    had = b.get(M.Order, oid)                          # b read it as unpaid before a paid it, as a second webhook does
     mark_paid(a, oid, "razorpay")                # a holds the row lock, not committed
     t = threading.Thread(target=lambda: (mark_paid(b, oid, "razorpay"), b.commit(), done.append(1))); t.start()
     t.join(1); assert not done                   # b waits for a
@@ -177,7 +177,7 @@ def test_two_renewals_at_once_both_extend_the_period(client):
         for _ in range(2):
             o = M.Order(user_id="usr_riya", kind="subscription", ref_id=pl, amount=4900, provider="razorpay", provider_ref="pl_r", note=f"renewal:{sid}"); db.add(o); db.flush(); oids.append(o.id)
         db.commit()
-    a, b = SessionLocal(), SessionLocal(); b.get(M.Subscription, sid); mark_paid(a, oids[0], "razorpay"); done = []
+    a, b = SessionLocal(), SessionLocal(); had = b.get(M.Subscription, sid); mark_paid(a, oids[0], "razorpay"); done = []
     a.flush(); t = threading.Thread(target=lambda: (mark_paid(b, oids[1], "razorpay"), b.commit(), done.append(1))); t.start(); t.join(1)
     a.commit(); t.join(10); a.close(); b.close(); assert done
     with SessionLocal() as db: assert db.get(M.Subscription, sid).renews_at == start + 2 * step
@@ -500,3 +500,15 @@ def test_another_amount_note_thing_or_person_is_no_report(quiet, diff):
 @pytest.mark.parametrize("first_paid,n", [(-1, 0), (10, 1)])
 def test_a_renewal_after_a_paid_one_is_normal_and_a_restarted_one_is_reported(quiet, first_paid, n):
     k = {"note": "renewal:sub_x"}; assert len(alerts(pair("subscription", 30 * DAY, first_paid, a=k, b=k)[1])) == n
+
+ANSWER = {"id": "plink_1", "short_url": "u", "amount": 2900, "amount_paid": 0, "currency": "INR", "status": "created", "reference_id": "ord_1"}
+@pytest.mark.parametrize("items", [[{**ANSWER, "reference_id": "ord_2"}], [ANSWER, {**ANSWER, "reference_id": "ord_2"}], [{**ANSWER, "reference_id": None}], [{k: v for k, v in ANSWER.items() if k != "reference_id"}], [{**ANSWER, "reference_id": ""}], [ANSWER, "x"], [ANSWER, None]])
+def test_a_list_with_other_peoples_links_proves_nothing(monkeypatch, items):
+    """Complete, readable links, but not ours: the filter wasn't applied, so "ours isn't here" and "ours is here" are both worth nothing. (Only the reference is wrong, so nothing else can be the refusal.)"""
+    class A:
+        status_code, text = 200, ""
+        def __init__(self, i): self.i = i
+        def json(self): return {"payment_links": self.i}
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: A([ANSWER])); assert razorpay.find_links(CFG, "ord_1") == [{"ref": "plink_1", "url": "u", "amount": 2900, "paid": 0, "currency": "INR", "state": "open"}]
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: A(items))
+    with pytest.raises(ProviderError, match="not filtered"): razorpay.find_links(CFG, "ord_1")

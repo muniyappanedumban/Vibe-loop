@@ -90,6 +90,18 @@ def fill_empty_tables():
     return made
 
 
+def plant_dispute():
+    """A payment dispute kept under its own key (KV, so no table gives its id): in it what staff may see, and the private phrase wherever the page has no business to look."""
+    from app.db import SessionLocal
+    from app import models as M
+    from app.disputes import NS as DISPUTES
+    did = "razorpay:dp_canary"
+    with SessionLocal() as db:
+        db.merge(M.KV(ns=DISPUTES, key=did, value={"id": did, "provider": "razorpay", "providerRef": "dp_canary", "orderId": None, "amount": 100, "status": "unmatched", "reason": "canary", "at": 1,
+                                                    "history": [{"at": 1, "by": "t", "what": "opened"}], "message": SECRET, "evidence": [{"text": SECRET, "conv": {"last": SECRET}}]})); db.commit()
+    return did
+
+
 NOT_OPENED = set()      # routes no id opens in this test: the canary says nothing about them. A new one fails the test.
 PARTS = 18      # about 20 s each alone: far from the time limit, also on a loaded machine
 def part_of(every, part): return [p for n, p in enumerate(every) if n % PARTS == part]
@@ -105,7 +117,7 @@ def test_no_admin_route_with_parameters_returns_private_messages(client, riya, a
     from app import catalog10k as C
     assert client.post("/chats/c1/messages", headers=riya, json={"text": SECRET}).status_code == 200
     assert client.post("/conv/cv_u1/messages", headers=riya, json={"text": SECRET}).status_code == 200
-    made = fill_empty_tables(); ids = real_ids(client, admin) + made + ["00001", "00023", "M001", "M001.A01", "A01"]; every = admin_param_gets(); assert len(every) >= 34, len(every)
+    made = fill_empty_tables(); ids = real_ids(client, admin) + made + [plant_dispute()] + ["00001", "00023", "M001", "M001.A01", "A01"]; every = admin_param_gets(); assert len(every) >= 34, len(every)
     paths = part_of(every, part)
     client = type(client)(app, raise_server_exceptions=False); leaks, opened = [], set()
     for p in paths:

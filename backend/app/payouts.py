@@ -49,7 +49,8 @@ class PayoutTransfer(Base):
 
 
 def kyc_settings(db: Session) -> dict:
-    r = db.get(M.KV, ("money", "kyc")); return {**KYC_DEFAULTS, **((r.value if r else None) or {})}
+    r = db.get(M.KV, ("money", "kyc")); v = r.value if r else {}
+    s = {**KYC_DEFAULTS, **(v if isinstance(v, dict) else {"required": True})}; return {**s, "required": s["required"] is not False}   # only a stored false lets a payout go without KYC
 
 def kyc_ok(db: Session, creator_id: str) -> bool:
     if not kyc_settings(db)["required"]: return True
@@ -139,6 +140,13 @@ def _alert(db: Session, p: M.Payout, why: str):
         db.add(M.Notice(user_id=u.id, kind="system", title="A creator payout needs checking", body=f"Payout {p.id}: {why}"[:200], route="Admin"))
     db.flush()
 
+def _hold(db: Session, p: M.Payout, why: str):
+    """Until a person has looked. A hold that stands for another reason (a dispute, the risk engine, a person) gets ours in front, so whoever ends that one by itself doesn't free the creator."""
+    from . import ledger as L
+    L.creator_lock(db, p.creator_id); h = db.get(L.PayoutHold, p.creator_id, populate_existing=True); mine = f"payout {p.id}: {why}"
+    if not h: L.set_hold(db, p.creator_id, True, mine, "payments")
+    elif f"payout {p.id}:" not in h.reason: h.reason = f"{mine}; before: {h.reason}"[:200]; db.flush()
+
 def settle(db: Session, payout_id: str, status: str, ref: str | None, by: str, reason: str = "", amount: int | None = None) -> M.Payout | None:
     """paid → ledger row paid + journal + payout.status paid; failed → ledger row reversed (money back) + payout.status failed.
     The books follow the provider: a transfer that bounces after "paid" comes back, one paid out after "failed" is booked, and finance is told."""
@@ -156,12 +164,18 @@ def settle(db: Session, payout_id: str, status: str, ref: str | None, by: str, r
     if p.status == "approved" and t and t.status == "refused" and status == "failed": return p
     late = p.status in ("paid", "failed")
     if late:
-        if not hook or (status == "paid" and db.scalar(select(J.JournalEntry.id).where(J.JournalEntry.idem == f"payout_return:{p.id}"))):
-            if hook: _alert(db, p, f"{by} now reports {status} for a payout that was {p.status} and has already come back once; nothing was booked")
+        told = hook or (by.startswith("provider:") and (p.status, status) == ("failed", "paid"))   # the answer of the call itself: the money left after all
+        if not told or (status == "paid" and db.scalar(select(J.JournalEntry.id).where(J.JournalEntry.idem == f"payout_return:{p.id}"))):
+            if told: _alert(db, p, f"{by} now reports {status} for a payout that was {p.status} and has already come back once; nothing was booked")
             return p
         _alert(db, p, f"{by} reports {status}, but it was already {p.status}; the books now say {status}")
     if status == "paid":
         L.settle_payout(db, p.id, "paid", ref); p.status = "paid"
+        if late:   # its amount was the creator's again, and may have gone out a second time
+            L.creator_lock(db, p.creator_id); x = L.balances(db, p.creator_id, release=False)
+            if x["available"] + x["held"] < 0:
+                _alert(db, p, f"paid after all; the creator now has {-(x['available'] + x['held'])} paise too much paid or asked for, and is on hold")
+                _hold(db, p, "paid after it was called failed, more went out than there was")
         db.add(M.Notice(user_id=p.creator_id, kind="earning", title="Payout sent", body=f"₹{p.amount:g}" + (f" · ref {ref}" if ref else ""), route="Earnings"))
     else:
         L.settle_payout(db, p.id, "reversed"); p.status = "failed"
@@ -265,7 +279,11 @@ def send_payout(pid: str, b: SendIn, a: M.User = Depends(FIN), db: Session = Dep
     p = locked(db, pid); t = db.get(PayoutTransfer, pid, populate_existing=True)
     if res.get("ref") and not t.ref: t.ref = str(res["ref"])[:80]
     audit(db, by, "payout.send", f"{pid} via {b.provider} ref {res.get('ref')}"); db.flush()
-    if res["status"] != "processing" and p.status == "processing": settle(db, pid, res["status"], res.get("ref"), f"provider:{b.provider}")
+    if (res["status"] != "processing" and p.status == "processing") or (p.status, res["status"]) == ("failed", "paid"): settle(db, pid, res["status"], res.get("ref"), f"provider:{b.provider}")
+    elif (p.status, res["status"]) == ("failed", "processing"):   # its webhook gave the money back to the creator, the answer says it is on its way: nothing more is paid out to them until a person has looked
+        _alert(db, p, f"{b.provider} said failed and then that it is on its way; the creator's payouts are on hold until it is checked")
+        _hold(db, p, "the provider said failed and on its way")
+    elif (p.status, res["status"]) == ("paid", "failed"): _alert(db, p, f"{b.provider}'s webhook said paid, its answer failed; the books say paid")
     db.commit()
     return {"id": pid, "status": p.status, "provider": b.provider, "ref": res.get("ref")}
 
