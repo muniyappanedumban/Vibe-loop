@@ -111,8 +111,10 @@ def test_bulk_same_text_restricts(client, admin, riya):
 
 def test_new_account_chat_limit(client, admin):
     cfg(client, admin, {"spam": {"newAccountDmPerHour": 1}})
-    assert client.post("/auth/register", json={"handle": "freshie", "name": "F", "email": "fresh@ex.com", "birthDate": "1999-01-01"}).status_code == 200
-    tok = otp(client, "@freshie")["token"]
+    dev = {"x-device-id": "freshies-phone"}   # the same phone signs up and proves the address (signup_proof); from no known phone it asks own details
+    assert client.post("/auth/register", json={"handle": "freshie", "name": "F", "email": "fresh@ex.com", "birthDate": "1999-01-01"}, headers=dev).status_code == 200
+    t = client.post("/auth/otp/request", json={"identifier": "fresh@ex.com"}, headers=dev).json()
+    o = client.post("/auth/otp/verify", json={"identifier": "fresh@ex.com", "code": t["demoCode"]}, headers=dev).json(); assert "token" in o, o; tok = o["token"]
     sent = []
     for m in ("u1", "u3", "u4", "u5"):
         r = client.post("/conv", headers=H(tok), json={"members": [m]})

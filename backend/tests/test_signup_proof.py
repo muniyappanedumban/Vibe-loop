@@ -8,7 +8,11 @@ from app.security import verify_password
 V, PW = "victim@example.com", "Strong1pass"
 ME, HIM = {"x-device-id": "phone-of-the-owner"}, {"x-device-id": "phone-of-a-stranger"}
 N = itertools.count()
-def post(client, path, dev=ME, **b): ratelimit.limiter.reset(); return client.post(path, json=b, headers=dev)
+ADULT = "1995-01-01"   # sign-up asks a date of birth and 18+ (first release); pass birthDate=None to send none
+def post(client, path, dev=ME, **b):
+    ratelimit.limiter.reset()
+    if path == "/auth/signup": b.setdefault("birthDate", ADULT)
+    return client.post(path, json=b, headers=dev)
 def signup(client, dev=ME, **b):
     """/auth/signup, and then a date of birth written into the database: the route stores none yet (#389, V9, will), and without one nothing is finished (test_finish_age). For the cases
     here that finish such an account, or need its refusal to have another reason. post() is the raw route."""
@@ -218,7 +222,7 @@ def test_a_finish_beside_an_erasure_makes_no_circle(client):
         db.commit()
     t.join(30); assert out == [400]
 def test_signing_up_is_no_way_to_try_passwords(client):
-    post(client, "/auth/signup", HIM, email=V, password=PW, name="S", handle="stranger1"); ratelimit.limiter.reset(); out = [client.post("/auth/signup", json={"email": V, "password": f"Guess{i}pass", "name": "G", "handle": f"guess{i}x"}, headers=ME).status_code for i in range(8)]; assert out[-1] == 429
+    post(client, "/auth/signup", HIM, email=V, password=PW, name="S", handle="stranger1"); ratelimit.limiter.reset(); out = [client.post("/auth/signup", json={"email": V, "password": f"Guess{i}pass", "name": "G", "handle": f"guess{i}x", "birthDate": ADULT}, headers=ME).status_code for i in range(8)]; assert out[-1] == 429
 
 # ---- what a stranger can come back with (vibeloop3's P1) ----
 def test_the_strangers_own_phone_goes_too_also_a_proved_one(client):      # *
@@ -246,7 +250,7 @@ def test_two_first_proofs_at_once_are_one(client):
 def test_signing_up_is_counted_per_person_behind_a_proxy(client, monkeypatch):
     """Behind the load balancer everybody comes from one address: the limit is for whoever it names, not for all of them together."""
     monkeypatch.setattr(ratelimit, "TRUST_PROXY", True); ratelimit.limiter.reset()
-    go = lambda i, ip: client.post("/auth/signup", json={"email": f"px{i}@example.com", "password": PW, "name": "P", "handle": f"proxy{i}x"}, headers={"x-forwarded-for": f"{ip}, 10.0.0.1"}).status_code
+    go = lambda i, ip: client.post("/auth/signup", json={"email": f"px{i}@example.com", "password": PW, "name": "P", "handle": f"proxy{i}x", "birthDate": ADULT}, headers={"x-forwarded-for": f"{ip}, 10.0.0.1"}).status_code
     assert [go(i, f"203.0.113.{i}") for i in range(8)] == [200] * 8 and [go(20 + i, "203.0.113.99") for i in range(6)][-1] == 429
 
 # ---- a phone proves a phone (vibeloop3's P7) ----
