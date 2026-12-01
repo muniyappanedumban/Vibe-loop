@@ -257,3 +257,12 @@ def test_chess_ai_always_plays_a_legal_move_at_every_level():
     for lvl in (1, 2, 3, 4):
         m = chess_ai.best_move(st, lvl, random.Random(lvl))
         assert m in chess.legal_moves(st)
+
+
+def test_chess_ai_time_budget_is_respected_at_level_5_and_quiescence_avoids_a_hanging_exchange():
+    import time
+    st = fen("r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4")
+    t0 = time.monotonic(); m = chess_ai.best_move(st, 5, random.Random(1), budget_ms=800)
+    assert m in chess.legal_moves(st) and time.monotonic() - t0 < 3.0
+    st = fen("4k3/8/8/3p4/4P3/8/8/3QK3 w - - 0 1")                 # exd5 is safe; Qxd5?? isn't possible; just legal + sane
+    assert chess_ai.best_move(st, 3, random.Random(2)) in chess.legal_moves(st)

@@ -46,7 +46,33 @@ def _order(st, moves):
     return sorted(moves, key=key)
 
 
-def _search(st, depth, alpha, beta, ply):
+import time
+
+
+class _Out(Exception):
+    pass
+
+
+def _qsearch(st, alpha, beta, ply, clock):
+    """Quiescence: at the search's edge, keep looking at captures so a level doesn't stop mid-exchange and blunder."""
+    if clock and time.monotonic() > clock:
+        raise _Out()
+    stand = evaluate(st)
+    if stand >= beta or ply > 12:
+        return stand
+    alpha = max(alpha, stand)
+    b = st["board"]
+    for m in _order(st, [m for m in chess.legal_moves(st) if b.get(m[2:4]) or len(m) == 5]):
+        sc = -_qsearch(_child(st, m), -beta, -alpha, ply + 1, clock)
+        if sc >= beta:
+            return sc
+        alpha = max(alpha, sc)
+    return alpha
+
+
+def _search(st, depth, alpha, beta, ply, quiet=False, clock=None):
+    if clock and time.monotonic() > clock:
+        raise _Out()
     moves = chess.legal_moves(st)
     if not moves:
         white = st["side"] == "w"
@@ -54,9 +80,9 @@ def _search(st, depth, alpha, beta, ply):
             return -MATE + ply
         return 0
     if depth == 0:
-        return evaluate(st)
+        return _qsearch(st, alpha, beta, ply, clock) if quiet else evaluate(st)
     for m in _order(st, moves):
-        sc = -_search(_child(st, m), depth - 1, -beta, -alpha, ply + 1)
+        sc = -_search(_child(st, m), depth - 1, -beta, -alpha, ply + 1, quiet, clock)
         if sc >= beta:
             return sc
         if sc > alpha:
@@ -64,19 +90,35 @@ def _search(st, depth, alpha, beta, ply):
     return alpha
 
 
-def best_move(st: dict, level: int = 3, rng=None) -> str:
-    """Pick a move for the side to move. Higher level = deeper search, less randomness."""
+def _root(st, moves, depth, level, rng, quiet, clock):
+    alpha = -MATE - 1; scored = []
+    for m in moves:
+        sc = -_search(_child(st, m), depth - 1, -MATE - 1, -alpha if NOISE[level] == 0 else MATE + 1, 1, quiet, clock)
+        if NOISE[level] == 0 and sc > alpha:
+            alpha = sc
+        scored.append((sc + (rng.randint(-NOISE[level], NOISE[level]) if NOISE[level] else 0), m))
+    scored.sort(key=lambda x: -x[0])
+    return scored
+
+
+def best_move(st: dict, level: int = 3, rng=None, budget_ms: int | None = None) -> str:
+    """Pick a move for the side to move. Levels 1–5: deeper search, less randomness; level 3+ also looks through captures
+    (quiescence). With budget_ms the search deepens step by step and returns the best move of the last finished depth,
+    so a request never waits longer than the budget (plus one finished depth-1 pass, which is always done)."""
     level = max(1, min(5, int(level)))
     rng = rng or random.Random()
     moves = chess.legal_moves(st)
     if not moves:
         raise chess.Illegal("No moves left")
-    depth = DEPTH[level]; scored = []
-    alpha = -MATE - 1
-    for m in _order(st, moves):
-        sc = -_search(_child(st, m), depth - 1, -MATE - 1, -alpha if NOISE[level] == 0 else MATE + 1, 1)
-        if NOISE[level] == 0 and sc > alpha:
-            alpha = sc
-        scored.append((sc + (rng.randint(-NOISE[level], NOISE[level]) if NOISE[level] else 0), m))
-    scored.sort(key=lambda x: -x[0])
-    return scored[0][1]
+    quiet = level >= 3
+    moves = _order(st, moves)
+    best = _root(st, moves, 1, level, rng, quiet and not budget_ms, None)[0][1]
+    clock = time.monotonic() + budget_ms / 1000 if budget_ms else None
+    for d in range(2, DEPTH[level] + 1):
+        try:
+            sc = _root(st, moves, d, level, rng, quiet, clock)
+        except _Out:
+            break
+        best = sc[0][1]
+        moves = [m for _, m in sc]          # best-first ordering for the next depth
+    return best
