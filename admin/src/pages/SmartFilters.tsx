@@ -51,7 +51,12 @@ export function SmartFilters() {
       style: { font: draft.font, size: Number(draft.size), color: draft.color, animation: draft.animation }, animated: draft.animation !== 'none',
       plans: draft.plans.split(',').map(s => s.trim()).filter(Boolean) } }), 'Draft created');
   };
-  const act = (t: Tpl, a: string, extra: Record<string, unknown> = {}) => run(() => api(`/admin/smart-filters/templates/${t.id}/${a}`, { method: 'POST', body: { reason: reason.trim(), ...extra } }), `${a}: ${t.name}`);
+  // one literal path per action, so the API map test can read each call (no variable last piece)
+  const call = (t: Tpl, a: 'publish' | 'disable' | 'restore', body: Record<string, unknown>) =>
+    a === 'publish' ? api(`/admin/smart-filters/templates/${t.id}/publish`, { method: 'POST', body })
+    : a === 'disable' ? api(`/admin/smart-filters/templates/${t.id}/disable`, { method: 'POST', body })
+    : api(`/admin/smart-filters/templates/${t.id}/restore`, { method: 'POST', body });
+  const act = (t: Tpl, a: 'publish' | 'disable' | 'restore', extra: Record<string, unknown> = {}) => run(() => call(t, a, { reason: reason.trim(), ...extra }), `${a}: ${t.name}`);
 
   return (
     <div className="grid">
