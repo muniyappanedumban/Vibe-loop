@@ -14,6 +14,7 @@ test('tokens: India time, city only if chosen, weather empty, unknown removed', 
 });
 test('switches', () => {
   const t = (type: any) => ({ id: 'x', type, name: 'x', text: { en: 'x' }, style: {} });
-  assert.equal(templateOn(t('mood'), {}), false); assert.equal(templateOn(t('mood'), { smartFilters: true }), true);
-  assert.equal(templateOn(t('time'), { smartFilters: true }), false); assert.equal(templateOn(t('weather'), { smartFilters: true, sfWeatherInfo: true }), false);
+  assert.equal(templateOn(t('mood'), {}), false); assert.equal(templateOn(t('mood'), { smartFilters: true }), false); assert.equal(templateOn(t('mood'), { smartFilters: true, sfMood: true }), true);
+  assert.equal(templateOn(t('time'), { smartFilters: true, sfTime: true }), false); assert.equal(templateOn(t('time'), { smartFilters: true, sfTime: true, sfAutoTime: true }), true);
+  assert.equal(templateOn(t('weather'), { smartFilters: true, sfWeather: true, sfWeatherInfo: true }), false); assert.equal(templateOn(t('smartText'), { smartFilters: true, sfSmartText: true }), true);
 });

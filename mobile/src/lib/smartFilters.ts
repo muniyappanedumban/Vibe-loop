@@ -31,6 +31,8 @@ export function fillTokens(text: string, f: Fill): string {
 /** A template is usable only if its switches are on (server already drops the rest; this is the app's second check). */
 export function templateOn(t: SfTemplate, sw: Record<string, unknown>): boolean {
   if (sw.smartFilters !== true) return false;
+  const typeKey = `sf${t.type[0].toUpperCase()}${t.type.slice(1)}`;   // server 6ce6b216: one switch per type (sfTime, sfSmartText…)
+  if (sw[typeKey] !== true) return false;
   if (t.type === 'weather') return sw.weatherInfo === true && sw.sfWeatherInfo === true;
   if (t.type === 'time' || t.type === 'date') return sw.sfAutoTime === true;
   if (t.type === 'location') return sw.sfAutoLocation === true;
