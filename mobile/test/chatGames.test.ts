@@ -7,6 +7,7 @@ test('moves', () => {
   assert.equal(validMove(g({ game: 'guess', state: {} }), 50), true); assert.equal(validMove(g({ game: 'guess', state: {} }), 0), false);
   assert.equal(validMove(g({ game: 'chain', state: {} }), 'mango'), true); assert.equal(validMove(g({ game: 'chain', state: {} }), 'two words'), false);
 });
+test('nobody moves until the seats are filled (server: Waiting for a second player)', async () => { const { waitingForPlayers } = await import('../src/lib/chatGames.ts'); const one = g({ players: ['a'], seats: 2, turn: 'a' }); assert.equal(waitingForPlayers(one), true); assert.equal(myTurn(one, 'a'), false); assert.equal(waitingForPlayers(g({ seats: 2 })), false); });
 test('turns', () => { assert.equal(myTurn(g({ turn: 'a' }), 'a'), true); assert.equal(myTurn(g({ turn: 'b' }), 'a'), false); });
 test('the server decides; stale moves are refetched; OFF gate; entry from the chat', () => {
   const s = fs.readFileSync(new URL('../src/chat/screens/ChatGames.tsx', import.meta.url), 'utf8');

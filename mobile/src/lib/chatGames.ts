@@ -13,4 +13,6 @@ export function validMove(g: ChatGame, move: unknown): boolean {
 }
 /** 409 = someone moved first: say so and show the fresh game. */
 export const STALE = 'Someone moved first. Here is the game now.';
-export const myTurn = (g: ChatGame, me: string | null) => g.status === 'open' && (!g.turn || g.turn === me);
+/** Seats not filled yet: nobody can move (the server answers 'Waiting for a second player'). */
+export const waitingForPlayers = (g: ChatGame) => g.status === 'open' && !!g.seats && g.players.length < g.seats;
+export const myTurn = (g: ChatGame, me: string | null) => g.status === 'open' && !waitingForPlayers(g) && (!g.turn || g.turn === me);
