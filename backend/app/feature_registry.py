@@ -355,15 +355,15 @@ def put_hold(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Sess
     key = _key(key)
     if key in NEVER_LIFTED: raise HTTPException(400, "This feature is protected and cannot be held off")
     if b.get("kind") not in HOLD_KINDS: raise HTTPException(422, "kind must be safety, legal or parent")
-    reason = _reason(b); hs = holds(db); hs[key] = {"kind": b["kind"], "reason": reason, "by": a.id, "at": _now()}
-    _put(db, "featureHolds", hs); audit(db, a.id, "feature.hold", f"{key} {b['kind']} ({reason})"); db.commit()
+    reason = _reason(b); hs = holds(db); before = hs.get(key); hs[key] = {"kind": b["kind"], "reason": reason, "by": a.id, "at": _now()}
+    _put(db, "featureHolds", hs); log_change(db, key, "hold", before, hs[key], a, reason); audit(db, a.id, "feature.hold", f"{key} {b['kind']} ({reason})"); db.commit()
     return hs[key]
 
 @router.delete("/admin/features/holds/{key}")
 def drop_hold(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     key = _key(key); reason = _reason(b); hs = holds(db)
     if key not in hs: raise HTTPException(404, "No hold on this feature")
-    hs.pop(key); _put(db, "featureHolds", hs); audit(db, a.id, "feature.hold.release", f"{key} ({reason})"); db.commit()
+    before = hs.pop(key); _put(db, "featureHolds", hs); log_change(db, key, "hold", before, None, a, reason); audit(db, a.id, "feature.hold.release", f"{key} ({reason})"); db.commit()
     return {"ok": True}
 
 
@@ -396,5 +396,68 @@ def put_mode(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Sess
     if md == "on" and not pl and not mv: ms.pop(key, None)
     else: ms[key] = {"mode": md, **({"platforms": pl} if pl else {}), **({"minAppVersion": mv} if mv else {}), "reason": reason, "by": a.id, "at": _now(),
                      "previous": {k: v for k, v in (prev or {}).items() if k != "previous"} or None}
-    _put(db, "featureModes", ms); audit(db, a.id, "feature.mode", f"{key} → {md} {pl or ''} {mv or ''} ({reason})"[:300]); db.commit()
+    _put(db, "featureModes", ms); log_change(db, key, "mode", {k: v for k, v in (prev or {}).items() if k != "previous"} or None,
+                                             {k: v for k, v in (ms.get(key) or {}).items() if k != "previous"} or None, a, reason)
+    audit(db, a.id, "feature.mode", f"{key} → {md} {pl or ''} {mv or ''} ({reason})"[:300]); db.commit()
     return ms.get(key) or {"mode": "on"}
+
+
+# ---------------------------------------------------------------- R44 switch desk: one page per switch (vibeloop5)
+# Every change to a switch's mode, hold or "the person may toggle it" is kept with who, when, why, before and after (the last
+# HISTORY_PER_KEY per key), and any of them can be put back. The layers (base → … → lang) keep their own versioned history
+# (routes_config /admin/config/{layer}/history and /rollback); this covers what sits on top of them.
+HISTORY_PER_KEY = 50
+KINDS = {"mode": "featureModes", "hold": "featureHolds", "userToggle": "featureUserToggle"}
+
+def history(db: Session) -> dict: return _kv(db, "featureHistory")
+
+def log_change(db: Session, key: str, kind: str, before, after, a: M.User, reason: str):
+    h = history(db); rows = list(h.get(key) or [])
+    rows.insert(0, {"kind": kind, "before": before, "after": after, "by": a.id, "byHandle": a.handle, "at": _now(), "reason": reason})
+    h[key] = rows[:HISTORY_PER_KEY]; _put(db, "featureHistory", h)
+
+def user_toggles(db: Session) -> dict: return _kv(db, "featureUserToggle")
+
+def user_may_toggle(db: Session, key: str) -> bool:
+    """R44: a person gets their own switch for a feature only where the admin allows it. Not set = not allowed."""
+    return bool((user_toggles(db).get(key) or {}).get("allowed"))
+
+@router.put("/admin/features/user-toggle/{key}")
+def put_user_toggle(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    key = _key(key); reason = _reason(b); allowed = b.get("allowed")
+    if not isinstance(allowed, bool): raise HTTPException(422, "allowed must be true or false")
+    ut = user_toggles(db); before = ut.get(key)
+    if allowed: ut[key] = {"allowed": True, "by": a.id, "at": _now()}
+    else: ut.pop(key, None)
+    _put(db, "featureUserToggle", ut); log_change(db, key, "userToggle", before, ut.get(key), a, reason)
+    audit(db, a.id, "feature.user_toggle", f"{key} → {'allowed' if allowed else 'not allowed'} ({reason})"[:300]); db.commit()
+    return {"key": key, "allowed": allowed}
+
+@router.get("/admin/features/switch/{key}")
+def switch_view(key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Everything about one switch on one page: what it is, its master default, its Hush/Glow sides, mode and platforms, hold,
+    rollout, whether people may toggle it, and its change history."""
+    key = _key(key)
+    from .config_resolver import BASE
+    reg = next((r for r in registry() if r["key"] == key), {"key": key})
+    sides = {s: f"{s}.{key}" for s in SIDES if f"{s}.{key}" in _known()}
+    return {"key": key, "registry": reg, "default": bool(BASE["features"].get(key, False)), "protected": key in NEVER_LIFTED,
+            "clientLimitAllowed": not (key in NO_CLIENT_LIMIT or ALIASES.get(key) in NO_CLIENT_LIMIT or key in PROTECTED),
+            "sides": sides, "mode": modes(db).get(key) or {"mode": "on"}, "sideModes": {s: modes(db).get(k) or {"mode": "on"} for s, k in sides.items()},
+            "hold": holds(db).get(key), "rollout": rollouts(db).get(key), "userToggle": user_may_toggle(db, key),
+            "history": history(db).get(key, [])}
+
+@router.post("/admin/features/history/{key}/rollback")
+def rollback_change(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Put back what one history entry changed (its "before"). The putting back is itself a new history entry."""
+    key = _key(key); reason = _reason(b); rows = history(db).get(key) or []
+    i = b.get("index")
+    if not isinstance(i, int) or isinstance(i, bool) or not 0 <= i < len(rows): raise HTTPException(422, "index must name a history entry")
+    e = rows[i]; store = KINDS[e["kind"]]; cur = _kv(db, store); now = cur.get(key)
+    if e["kind"] == "hold" and key in NEVER_LIFTED and e["before"]: raise HTTPException(400, "This feature is protected and cannot be held off")
+    if e["kind"] == "mode" and key in NEVER_LIFTED and (e["before"] or {}).get("mode", "on") != "on": raise HTTPException(400, "This feature is protected and cannot be switched off or limited")
+    if e["before"] is None: cur.pop(key, None)
+    else: cur[key] = {**e["before"], "by": a.id, "at": _now(), **({"reason": reason} if e["kind"] != "userToggle" else {})}
+    _put(db, store, cur); log_change(db, key, e["kind"], now, cur.get(key), a, f"rollback of {e['at']}: {reason}")
+    audit(db, a.id, "feature.rollback_change", f"{key} {e['kind']} to before {e['at']} ({reason})"[:300]); db.commit()
+    return switch_view(key, a, db)

@@ -1,0 +1,99 @@
+/* R44 Switch Desk: one page per switch. It lists EVERY key the server knows (GET /admin/features/registry), so a new switch has an
+   admin control the moment it exists (#375), and shows for the chosen one:
+   - its master default and its Hush / Glow sides,
+   - mode (on, off, read only, maintenance) with platforms and minimum app version where that is allowed,
+   - a hold (safety, legal, parent),
+   - whether a person may switch it for themselves (off unless allowed here),
+   - the history of every change (who, when, why, before, after), any of which can be put back.
+   Every change needs a reason; the server audits it. Nothing here is hidden-only: the server enforces each setting. */
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { api } from '../api';
+import { KIT } from '../App';
+
+type Reg = { key: string; module?: string; default?: boolean; sensitivity?: string; dependsOn?: string[]; sides?: string[] };
+type Mode = { mode: string; platforms?: string[]; minAppVersion?: string; reason?: string; by?: string; at?: number };
+type Hist = { kind: 'mode' | 'hold' | 'userToggle'; before: unknown; after: unknown; by: string; byHandle?: string; at: number; reason: string };
+type View = {
+  key: string; registry: Reg; default: boolean; protected: boolean; clientLimitAllowed: boolean; sides: Record<string, string>;
+  mode: Mode; sideModes: Record<string, Mode>; hold: { kind: string; reason: string } | null; rollout: { state?: string; pct?: number } | null;
+  userToggle: boolean; history: Hist[];
+};
+const MODES = ['on', 'off', 'read_only', 'maintenance'] as const;
+const HOLDS = ['safety', 'legal', 'parent'] as const;
+const PLATFORMS = ['android', 'ios', 'web'] as const;
+const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const short = (x: unknown) => (x == null ? 'none' : typeof x === 'object' ? Object.entries(x as Record<string, unknown>)
+  .filter(([k]) => !['by', 'at', 'reason', 'previous'].includes(k)).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : String(v)}`).join(' · ') : String(x));
+
+export function SwitchDesk() {
+  const { Card, Pill } = KIT;
+  const [reg, setReg] = useState<Reg[] | null>(null); const [q, setQ] = useState(''); const [key, setKey] = useState<string | null>(null);
+  const [v, setV] = useState<View | null>(null); const [err, setErr] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
+  const [reason, setReason] = useState(''); const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<string>('on'); const [pl, setPl] = useState<string[]>([]); const [minV, setMinV] = useState('');
+  useEffect(() => { api<Reg[]>('/admin/features/registry').then(r => setReg(Array.isArray(r) ? r : (r as { items?: Reg[] }).items ?? [])).catch(e => setErr((e as Error).message)); }, []);
+  const load = useCallback(async (k: string) => {
+    try { const x = await api<View>(`/admin/features/switch/${encodeURIComponent(k)}`); setV(x); setMode(x.mode.mode); setPl(x.mode.platforms ?? []); setMinV(x.mode.minAppVersion ?? ''); setErr(null); }
+    catch (e) { setErr((e as Error).message); }
+  }, []);
+  useEffect(() => { if (key) load(key); }, [key, load]);
+  const shown = useMemo(() => (reg ?? []).filter(r => !q || r.key.toLowerCase().includes(q.toLowerCase()) || (r.module ?? '').includes(q.toLowerCase())).slice(0, 300), [reg, q]);
+  const ok = reason.trim().length >= 5;
+  const run = async (f: () => Promise<unknown>, done: string) => {
+    if (!key) return; setBusy(true); setMsg(null);
+    try { await f(); setMsg(done); setReason(''); await load(key); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+  };
+  const body = (b: Record<string, unknown>) => ({ ...b, reason: reason.trim() });
+
+  return (
+    <div className="grid">
+      <Card title={`Switches · ${reg ? reg.length : '…'} known to the server`}>
+        <input aria-label="Search switches" placeholder="Search by key or module (glow, hush, core…)" value={q} onChange={e => setQ(e.target.value)} />
+        {err && !v ? <p className="muted">{err}</p> : null}
+        <div className="chips" style={{ maxHeight: 220, overflow: 'auto', marginTop: 8 }}>
+          {shown.map(r => <button key={r.key} className={'btn sm ' + (r.key === key ? 'prism' : 'ghost')} onClick={() => setKey(r.key)}>{r.key}</button>)}
+        </div>
+      </Card>
+      {v ? <>
+        <Card title={v.key} extra={<span className="row">
+          <Pill tone={v.mode.mode === 'on' ? 'mint' : 'amber'}>{v.mode.mode.replace('_', ' ')}</Pill>
+          {v.hold ? <Pill tone="coral">held: {v.hold.kind}</Pill> : null}
+          {v.protected ? <Pill tone="gray">protected</Pill> : null}</span>}>
+          <p className="muted">Default (base layer): <b>{v.default ? 'ON' : 'OFF'}</b>. Change the default per layer on All Switches; this page narrows it.
+            {v.registry.dependsOn?.length ? ` Needs: ${v.registry.dependsOn.join(', ')}.` : ''}{v.rollout?.state ? ` Rollout: ${v.rollout.state} ${v.rollout.pct ?? ''}%.` : ''}</p>
+          {Object.keys(v.sides).length ? <p className="muted">Sides: {Object.entries(v.sides).map(([s, k]) => <button key={k} className="btn sm ghost" onClick={() => setKey(k)}>{s === 'hush' ? 'Hush' : 'Glow'}: {(v.sideModes[s]?.mode ?? 'on').replace('_', ' ')}</button>)}</p> : null}
+          <label className="small">Reason for any change (5–300 characters, kept in the audit and the history)
+            <input aria-label="Reason" value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label>
+          {msg ? <p className="muted">{msg}</p> : null}
+        </Card>
+        <Card title="Master and platforms">
+          <div className="row">{MODES.map(m => <label key={m}><input type="radio" name="mode" checked={mode === m} disabled={v.protected && m !== 'on'} onChange={() => setMode(m)} /> {m.replace('_', ' ')}</label>)}</div>
+          {v.clientLimitAllowed ? <div className="row">
+            {PLATFORMS.map(p => <label key={p}><input type="checkbox" checked={pl.includes(p)} onChange={e => setPl(e.target.checked ? [...pl, p] : pl.filter(x => x !== p))} /> {p}</label>)}
+            <input aria-label="Minimum app version" placeholder="min app version, e.g. 1.4.0" value={minV} onChange={e => setMinV(e.target.value)} style={{ width: 150 }} />
+          </div> : <p className="muted small">This switch guards money, privacy or safety, so it has no platform or version limit: use off or a hold.</p>}
+          <button className="btn sm prism" disabled={busy || !ok} onClick={() => run(() => api(`/admin/features/modes/${encodeURIComponent(v.key)}`, { method: 'PUT', body: body({ mode, ...(pl.length ? { platforms: pl } : {}), ...(minV ? { minAppVersion: minV } : {}) }) }), 'Saved')}>Save mode</button>
+        </Card>
+        <Card title="Hold">
+          {v.hold ? <><p className="muted">Held ({v.hold.kind}): {v.hold.reason}</p>
+            <button className="btn sm ghost" disabled={busy || !ok} onClick={() => run(() => api(`/admin/features/holds/${encodeURIComponent(v.key)}`, { method: 'DELETE', body: body({}) }), 'Hold released')}>Release hold</button></>
+            : <div className="row">{HOLDS.map(h => <button key={h} className="btn sm ghost" disabled={busy || !ok || v.protected} onClick={() => run(() => api(`/admin/features/holds/${encodeURIComponent(v.key)}`, { method: 'PUT', body: body({ kind: h }) }), `Held: ${h}`)}>Hold: {h}</button>)}</div>}
+        </Card>
+        <Card title="People's own switch">
+          <p className="muted">{v.userToggle ? 'People may switch this for themselves where the app offers it.' : 'People cannot switch this for themselves (the default).'}</p>
+          <button className="btn sm ghost" disabled={busy || !ok} onClick={() => run(() => api(`/admin/features/user-toggle/${encodeURIComponent(v.key)}`, { method: 'PUT', body: body({ allowed: !v.userToggle }) }), v.userToggle ? 'People may no longer switch it' : 'People may now switch it')}>
+            {v.userToggle ? 'Stop letting people switch it' : 'Let people switch it'}</button>
+        </Card>
+        <Card title={`History · ${v.history.length}`}>
+          {v.history.length === 0 ? <p className="muted">No changes yet.</p> : (
+            <table className="tbl"><thead><tr><th>When (IST)</th><th>Who</th><th>What</th><th>Before</th><th>After</th><th>Why</th><th></th></tr></thead>
+              <tbody>{v.history.map((h, i) => <tr key={`${h.at}-${i}`}>
+                <td>{when(h.at)}</td><td>{h.byHandle ?? h.by}</td><td>{h.kind === 'userToggle' ? "people's switch" : h.kind}</td>
+                <td className="small">{short(h.before)}</td><td className="small">{short(h.after)}</td><td className="small">{h.reason}</td>
+                <td><button className="btn sm ghost" disabled={busy || !ok} onClick={() => run(() => api(`/admin/features/history/${encodeURIComponent(v.key)}/rollback`, { method: 'POST', body: body({ index: i }) }), 'Put back')}>Put back</button></td>
+              </tr>)}</tbody></table>)}
+        </Card>
+      </> : <Card title="Choose a switch"><p className="muted">Pick a switch above to see and change it.</p></Card>}
+    </div>
+  );
+}

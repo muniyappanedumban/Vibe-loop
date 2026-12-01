@@ -9,6 +9,7 @@ import { TxMonitor } from './pages/TxMonitor';
 import { Retention } from './pages/Retention';
 import { WorkPricing } from './pages/WorkPricing';
 import { AdsPricing } from './pages/AdsPricing';
+import { SwitchDesk } from './pages/SwitchDesk';
 import { StepUpSheet } from './StepUp';
 import { PromotionCentre } from './pages/PromotionCentre';
 import { HelpCentre } from './pages/HelpCentre';
@@ -102,6 +103,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['catalog10k', 'Feature Catalogue (10k)'],
   ['userapp', 'User App Settings'],
   ['switches', 'All Switches'],
+  ['switchdesk', 'Switch Desk'],
   ['sections', 'Screen Sections'],
   ['screens', 'Screen Switches'],
   ['limits', 'Feature Dials'],
@@ -187,6 +189,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   monetization: 'finance.read',
   sparkboost: 'marketing.read',
   flags: 'config.read',
+  switchdesk: 'config.read',
   audit: 'audit.read',
   privacy: 'privacy.read',
   retention: 'privacy.read',
@@ -2852,6 +2855,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   retention: Retention,
   workpricing: WorkPricing,
   adspricing: AdsPricing,
+  switchdesk: SwitchDesk,
   revenue: Revenue,
   reviews: ReviewsPage,
   rights: RightsRegistry,
