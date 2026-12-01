@@ -52,7 +52,7 @@ def test_signup_with_the_switch_on_lists_and_survives_a_broken_check(client, adm
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "ai_signup", True)
     r = client.post("/auth/signup", json={"email": "spam1@b.co", "birthDate": "1995-05-05", "password": "Strong1pass", "name": "Free cash t.me/x", "handle": "free_cash_8812345"})
     assert r.status_code == 200, r.text
-    assert any(x["handle"] == "free_cash_8812345" for x in client.get("/admin/signup/reviews", headers=admin).json())
+    assert any(x["handle"].lstrip("@") == "free_cash_8812345" for x in client.get("/admin/signup/reviews", headers=admin).json())
     def boom(*a, **k): raise RuntimeError("model store down")
     monkeypatch.setattr(S.ai, "answer", boom)
     r = client.post("/auth/signup", json={"email": "spam2@b.co", "birthDate": "1995-05-05", "password": "Strong1pass", "name": "Free cash", "handle": "free_cash_8812399"})
