@@ -1,4 +1,7 @@
 import { tabAlias } from '../lib/tabs';
+import { Tip } from '../components/Tip';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useCatalogOn, itemId } from '../lib/catalog10k';
 import React, { useEffect, useMemo, useState } from 'react';
 import { call, online } from '../lib/api';
 import { View, Text, Pressable, StyleSheet, TextInput, ScrollView } from 'react-native';
@@ -23,6 +26,13 @@ export function Search({ navigation, route }: any) {
   useEffect(() => { if (!online() || !k) { setSrv(null); return; } const t = setTimeout(() => call<any>('GET', `/search?q=${encodeURIComponent(k)}`).then(setSrv).catch(() => setSrv(null)), 250); return () => clearTimeout(t); }, [k]);
   // Search v2 (server): hashtags, Hoods, Loops, typo-tolerant people; private history + type-ahead suggestions.
   const [v2, setV2] = useState<{ people?: any[]; tags?: any[]; hoods?: any[]; loops?: any[]; fuzzy?: boolean } | null>(null);
+  // CAT10K M047.A05 saved searches: pinned on this phone (history stays server-side and private as before).
+  const savedOn = useCatalogOn(itemId(47, 5, 1), 'glow'); const [saved, setSaved] = useState<string[]>([]);
+  useEffect(() => { AsyncStorage.getItem('vl.savedSearches').then(v => v && setSaved(JSON.parse(v))).catch(() => {}); }, []);
+  const toggleSaved = (x: string) => { const t = x.trim(); if (!t) return; const n = saved.includes(t) ? saved.filter(y => y !== t) : [t, ...saved].slice(0, 20); setSaved(n); AsyncStorage.setItem('vl.savedSearches', JSON.stringify(n)).catch(() => {}); };
+  // CAT10K M047.A08 result filters (client-side over the results already fetched)
+  const filtOn = useCatalogOn(itemId(47, 8, 1), 'glow'); const [only, setOnly] = useState<'' | 'people' | 'posts' | 'tags' | 'hoods' | 'loops'>('');
+  const showSec = (k: string) => !filtOn || !only || only === k;
   const [hist, setHist] = useState<{ q: string }[]>([]); const [sugg, setSugg] = useState<any[]>([]);
   const loadHist = () => { if (online()) call<any[]>('GET', '/me/search-history').then(setHist).catch(() => {}); };
   useEffect(loadHist, []);
@@ -61,6 +71,12 @@ export function Search({ navigation, route }: any) {
       <Header title="Seek" sub={k ? `${count} results for “${q}”` : 'People, Drops, Hoods, messages, VibeMoji'} />
       <View style={s.searchBox}><Icon name="search" size={18} color={C.inkSoft} /><TextInput autoFocus value={q} onChangeText={setQ} onSubmitEditing={saveQ} returnKeyType="search" placeholder="Search VibeLoop" placeholderTextColor="#A6A2BC" style={{ flex: 1, fontSize: 16, fontWeight: '600', color: C.ink }} />{q ? <Pressable onPress={() => setQ('')}><Icon name="close" size={18} color={C.inkSoft} /></Pressable> : null}</View>
       {!k ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>{['chai', 'food', 'Mumbai', 'money', 'cricket', 'Sunny', 'Live'].map(x => <Chip key={x} label={x} icon="search" onPress={() => setQ(x)} />)}</View> : null}
+      {k && savedOn ? <Pressable onPress={() => toggleSaved(q)} accessibilityRole="button" style={{ marginTop: 8 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{saved.includes(q.trim()) ? '★ Saved search — tap to remove' : '☆ Save this search'}</Text></Pressable> : null}
+      {k ? <Tip id="search-save" text="Search for something often? Save it — saved searches show up here next time." /> : null}
+      {k && filtOn && !v3 ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }} contentContainerStyle={{ gap: 6 }}>{([['', 'All'], ['people', 'People'], ['posts', 'Posts'], ['tags', 'Hashtags'], ['hoods', 'Hoods'], ['loops', 'Loops']] as const).map(([kk, l]) => <Chip key={kk || 'all'} label={l} active={only === kk} onPress={() => setOnly(kk)} />)}</ScrollView> : null}
+      {!k && savedOn && saved.length ? <Section title="Saved searches">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{saved.map(x => <Chip key={x} label={x} icon="star" onPress={() => setQ(x)} />)}</View>
+      </Section> : null}
       {!k && hist.length ? <Section title="Recent searches" action="Clear all" onAction={() => clearHist()}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{hist.map(h => <Chip key={h.q} label={h.q} icon="clock" onPress={() => setQ(h.q)} />)}</View>
       </Section> : null}
@@ -70,11 +86,11 @@ export function Search({ navigation, route }: any) {
       {k && v3?.results?.length ? <Section title="Best matches">{v3.results.map((x: any) => <Row key={x.type + x.id} icon={ICON[x.type] ?? 'search'} title={x.type === 'tags' ? `#${String(x.title).replace(/^#/, '')}` : x.title} sub={[MATCH[x.match] ?? x.match, x.sub].filter(Boolean).join(' · ')} onPress={() => openV3(x)} />)}</Section> : null}
       {k && v3?.expandedWith?.length ? <Text style={[T.small, { marginTop: 4 }]}>Also searched: {v3.expandedWith.join(', ')}</Text> : null}
       {k && v3?.related?.length ? <Section title="Related">{v3.related.map((x: any) => <Row key={'r' + x.type + x.id} icon={ICON[x.type] ?? 'search'} title={x.title} sub={[MATCH[x.match] ?? x.match, x.sub].filter(Boolean).join(' · ')} onPress={() => openV3(x)} />)}</Section> : null}
-      {!v3 && v2?.tags?.length ? <Section title="Hashtags">{v2.tags.map((t: any) => <Row key={t.tag} icon="hash" title={t.tag} sub={`${t.posts} post${t.posts === 1 ? '' : 's'}`} onPress={() => { setQ(t.tag); saveQ(); }} />)}</Section> : null}
-      {!v3 && v2?.hoods?.length ? <Section title="Hoods">{v2.hoods.map((h: any) => <Row key={h.id} icon="users" title={h.name} sub={h.about || (h.open ? 'Open Hood' : 'Invite only')} onPress={() => navigation.navigate('TownRoom', { id: h.id })} />)}</Section> : null}
-      {!v3 && v2?.loops?.length ? <Section title="Loops">{v2.loops.map((l: any) => <Row key={l.id} icon="loops" title={l.title} sub={l.template} onPress={() => navigation.navigate('LoopDetail', { id: l.id })} />)}</Section> : null}
-      {!v3?.results?.length && r?.creators.length ? <Section title="Creators">{r.creators.map(c => <Row key={c.id} title={c.name} sub={`${c.handle} · ${c.city} · ${compact(c.followers)} followers`} onPress={() => navigation.navigate('CreatorProfile', { id: c.id })} right={<Chip label={followLabel(st, c.id)} active={followLabel(st, c.id) === 'Follow'} onPress={() => st.follow(c.id)} />} />)}</Section> : null}
-      {!v3?.results?.length && r?.posts.length ? <Section title="Posts">{r.posts.map(p => <Row key={p.id} icon={p.kind === 'motion' ? 'film' : p.kind === 'thought' ? 'text' : 'image'} tint={C.pink} title={p.text} sub={`${(p as any).user?.handle ?? creator(p.by).handle} · ${p.mood}`} onPress={online() ? () => navigation.navigate('Comments', { id: p.id }) : undefined} />)}</Section> : null}
+      {!v3 && showSec('tags') && v2?.tags?.length ? <Section title="Hashtags">{v2.tags.map((t: any) => <Row key={t.tag} icon="hash" title={t.tag} sub={`${t.posts} post${t.posts === 1 ? '' : 's'}`} onPress={() => { setQ(t.tag); saveQ(); }} />)}</Section> : null}
+      {!v3 && showSec('hoods') && v2?.hoods?.length ? <Section title="Hoods">{v2.hoods.map((h: any) => <Row key={h.id} icon="users" title={h.name} sub={h.about || (h.open ? 'Open Hood' : 'Invite only')} onPress={() => navigation.navigate('TownRoom', { id: h.id })} />)}</Section> : null}
+      {!v3 && showSec('loops') && v2?.loops?.length ? <Section title="Loops">{v2.loops.map((l: any) => <Row key={l.id} icon="loops" title={l.title} sub={l.template} onPress={() => navigation.navigate('LoopDetail', { id: l.id })} />)}</Section> : null}
+      {!v3?.results?.length && showSec('people') && r?.creators.length ? <Section title="Creators">{r.creators.map(c => <Row key={c.id} title={c.name} sub={`${c.handle} · ${c.city} · ${compact(c.followers)} followers`} onPress={() => navigation.navigate('CreatorProfile', { id: c.id })} right={<Chip label={followLabel(st, c.id)} active={followLabel(st, c.id) === 'Follow'} onPress={() => st.follow(c.id)} />} />)}</Section> : null}
+      {!v3?.results?.length && showSec('posts') && r?.posts.length ? <Section title="Posts">{r.posts.map(p => <Row key={p.id} icon={p.kind === 'motion' ? 'film' : p.kind === 'thought' ? 'text' : 'image'} tint={C.pink} title={p.text} sub={`${(p as any).user?.handle ?? creator(p.by).handle} · ${p.mood}`} onPress={online() ? () => navigation.navigate('Comments', { id: p.id }) : undefined} />)}</Section> : null}
       {k ? <Row icon="users" title={`Find Hoods matching “${q}”`} sub="Communities live in Hush → Hoods" onPress={() => navigation.navigate('ChatMain', { screen: tabAlias('Towns') })} /> : null}
       {k ? <Row icon="chat" title={`Search messages for “${q}” in Hush`} sub="Opens Find Anything in Hush" onPress={() => navigation.navigate('ChatSearch')} /> : null}
       {r?.moji.length ? <Section title="VibeMoji"><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{r.moji.map(m => <Pressable key={m.id} onPress={() => navigation.navigate('Emoji', { q: m.name })} style={{ alignItems: 'center', width: 70 }}><VibeMoji id={m.id} size={48} /><Text style={{ fontSize: 10, fontWeight: '700', textAlign: 'center' }} numberOfLines={1}>{m.name}</Text></Pressable>)}</View></Section> : null}

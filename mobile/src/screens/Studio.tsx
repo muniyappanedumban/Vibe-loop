@@ -1,5 +1,6 @@
 // Creation Studio — posts & quick stories with real photos, Vibe Lenses, location, tags, collab, sound tag and audience.
 import { tabAlias } from '../lib/tabs';
+import { catalogOn, itemId } from '../lib/catalog10k';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Celebrate } from '../lib/motion';
 import { View, Text, Pressable, ScrollView, StyleSheet, Platform, Alert } from 'react-native';
@@ -64,6 +65,7 @@ export function NewPost({ navigation, route }: any) {
   const maxPhotos = useLimit('maxPhotosPerPost', 10); const schedMax = useLimit('scheduleMaxDays', 30);
   // V7 media: one tray for every Drop/Blink — multi-select photo+video, camera, per-item edit (size/crop/filter/light),
   // reorder, replace, remove, upload progress + retry. A Drop holds up to maxPhotos; each Blink item becomes its own Blink.
+  const [alts, setAlts] = useState<Record<string, string>>({}); const altOn = catalogOn(itemId(50, 9, 1), 'glow');
   const tray = useMediaTray(mode === 'thought' ? 0 : mode === 'story' ? 10 : maxPhotos); const darkroomOn = useFeature('darkroom');
   const first = tray.items[0];
   const local = first ? { uri: first.file.uri, mime: first.file.mime, kind: first.file.kind, duration: first.file.durationSec ?? 0 } : null;
@@ -161,7 +163,9 @@ export function NewPost({ navigation, route }: any) {
       }
       const body: any = { id: uid('p'), kind: mode === 'thought' ? 'thought' : 'photo', ...(mode === 'thought' && tAspect ? { aspect: tAspect } : {}), text: text.trim(), hue, mood, interest: 'Life', place: place || undefined, bg: mode === 'thought' ? bg : undefined,
         mediaUrl: mediaUrl ?? undefined, lens: lens === 'none' ? undefined : lens, lat: coords?.lat, lng: coords?.lng, tags, collab: collab.trim() || undefined, sound: soundPick?.id, audience, mediaKind: local?.kind, edit: local?.kind === 'video' ? withCover(vEdit) : undefined, poll: pollQ.trim() && pollO.split(',').filter(x => x.trim()).length >= 2 ? { q: pollQ.trim(), options: pollO.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4) } : undefined };
-      if (multi && urls.length > 1) body.media = urls.map(url => ({ url }));
+      const altOf = (i: number) => (alts[tray.items[i]?.id ?? ''] ?? '').trim() || undefined;
+      if (multi && urls.length > 1) body.media = urls.map((url, i) => ({ url, alt: altOf(i) }));
+      else if (body.mediaUrl && altOf(0) && local?.kind !== 'video') body.media = [{ url: body.mediaUrl, alt: altOf(0) }];
       if (sched) body.publishAt = schedAt;
       if (sched && isOnline) { await applyEdits(await call<any>('POST', '/posts', body)); draft.discard(); show(`Scheduled for ${fmt(schedAt!)}`); setTimeout(() => navigation.replace('Scheduled'), 700); return; }
       if (isOnline) { try { let p = await call<any>('POST', '/posts', body); p = await applyCanvas(p); p = await applyEdits(p); p = await applyShopTags(p); useSocial.setState(s => ({ posts: [p, ...s.posts] })); if (body.sound) useSoundPick.getState().set(null); } catch (e: any) { if (!isNetworkError(e)) throw e; enqueue({ id: body.id, kind: 'post', path: '/posts', body, file: fileOf(), fileField: local ? 'mediaUrl' : undefined, label: `Drop · ${body.text.slice(0, 30)}` }); show('Saved offline — your Drop posts when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; } }
@@ -216,6 +220,7 @@ export function NewPost({ navigation, route }: any) {
           <View style={{ marginTop: 12 }}>
             <MediaTray tray={tray} maxVideoSec={vidMax} onError={m => show(m, 'err')} editable={darkroomOn} allowedFilters={Array.isArray(glow?.lenses) ? glow!.lenses : null} />
             {mode === 'story' && !heldChoice && !tray.items.length ? <VoiceBlink text={text} hue={hue} hours={hoursOk} close={audience !== 'public'} onDone={() => { draft.discard(); show(`Voice Blink live for ${hoursOk}h`); setTimeout(() => navigation.goBack(), 700); }} onError={m => show(m, 'err')} /> : null}
+            {altOn && mode !== 'story' ? tray.items.filter((x: any) => x.kind !== 'video').map((x: any, i: number) => <Field key={x.id} label={`Describe photo ${i + 1} (for people using screen readers)`} value={alts[x.id] ?? ''} maxLength={420} onChangeText={v => setAlts(a => ({ ...a, [x.id]: v }))} placeholder="e.g. Two friends sharing chai at a street stall" />) : null}
             {mode === 'story' && tray.items.length > 1 ? <Text style={[T.small, { marginTop: 4 }]}>{tray.items.length} items → {tray.items.length} Blinks, posted in this order</Text> : null}
             {busy && prog == null && tray.items.length ? <Text style={[T.small, { marginTop: 4 }]}>Uploading {Math.round(tray.progress * 100)}%…</Text> : null}
           </View>

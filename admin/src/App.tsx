@@ -3,6 +3,7 @@ import { MADE_BY } from './madeBy';
 import { Blueprint } from './pages/Blueprint';
 import { KycDesk } from './pages/KycDesk';
 import { AppFamily } from './pages/AppFamily';
+import { WorkDesk } from './pages/WorkDesk';
 import { Approvals } from './pages/Approvals';
 import { TxMonitor } from './pages/TxMonitor';
 import { Retention } from './pages/Retention';
@@ -48,6 +49,7 @@ import { OnboardingArtPage } from './pages/OnboardingArt';
 import { GifReviewPage } from './pages/GifReview';
 import { ConnectPage } from './pages/ConnectPage';
 import { StatusNoticesPage } from './pages/StatusNotices';
+import { AppFeedbackPage } from './pages/AppFeedback';
 import { EarnBooksPage } from './pages/EarnBooks';
 import { ChannelsPage } from './pages/Channels';
 import { LocationPage } from './pages/Location';
@@ -83,6 +85,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['gifs', 'GIF Review'],
   ['connect', 'Vibe Connect'],
   ['statusnotices', 'Status Page'],
+  ['appfeedback', 'App Feedback'],
   ['location', 'Maps & Location'],
   ['announcements', 'Megaphone'],
   ['campaigns', 'Campaigns'],
@@ -137,6 +140,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['promos', 'Promos'],
   ['appfamily', 'Our Apps'],
   ['uploads', 'Uploads'],
+  ['workdesk', 'Vibe Work Desk'],
   ['pages', 'Page Studio'],
   ['blog', 'The Loopdown / Fresh Wire'],
   ['reviews', 'Reviews Desk'],
@@ -162,6 +166,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
 const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   appfamily: 'marketing.read',
   users: 'users.read',
+  workdesk: 'moderation.read',
   moderation: 'moderation.read',
   payouts: 'finance.read',
   kyc: 'finance.read',
@@ -224,6 +229,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   gifs: 'content.read',
   connect: 'config.read',
   statusnotices: 'ops.read',
+  appfeedback: 'analytics.read',
   location: 'privacy.read',
   copyright: 'moderation.read',
   rights: 'rights.read',
@@ -2787,6 +2793,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   identity: IdentityPage,
   incidents: Incidents,
   kyc: KycDesk,
+  workdesk: WorkDesk,
   languages: LanguagesPage,
   learn: LearnPage,
   limits: LimitsPage,
@@ -2827,6 +2834,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   gifs: GifReviewPage,
   connect: ConnectPage,
   statusnotices: StatusNoticesPage,
+  appfeedback: AppFeedbackPage,
   sparkboost: BoostsDesk,
   speakup: SpeakUpPage,
   stash: StashPage,

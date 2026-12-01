@@ -1,0 +1,151 @@
+section,name,status,evidence,left_to_build,size
+M041.A01,Payment status,N-A,owned by PR #414 (task/249-dendo-80: mobile/src/screens/Payments.tsx + backend/app/routes_my_orders.py),,
+M041.A02,Receipt download,N-A,owned by PR #414 (task/249-dendo-80: mobile/src/screens/Payments.tsx + backend/app/routes_my_orders.py),,
+M041.A03,Receipt sharing,N-A,owned by PR #414 (task/249-dendo-80: mobile/src/screens/Payments.tsx + backend/app/routes_my_orders.py),,
+M041.A04,Transaction search,N-A,owned by PR #414 (task/249-dendo-80: mobile/src/screens/Payments.tsx + backend/app/routes_my_orders.py),,
+M041.A05,Refund tracker,N-A,owned by PR #414 (task/249-dendo-80: mobile/src/screens/Payments.tsx + backend/app/routes_my_orders.py),,
+M041.A06,Payment reminder,N-A,owned by PR #414 (task/249-dendo-80: mobile/src/screens/Payments.tsx + backend/app/routes_my_orders.py),,
+M041.A07,Invoice view,N-A,owned by PR #414 (task/249-dendo-80: mobile/src/screens/Payments.tsx + backend/app/routes_my_orders.py),,
+M041.A08,Support shortcut,N-A,owned by PR #414 (task/249-dendo-80: mobile/src/screens/Payments.tsx + backend/app/routes_my_orders.py),,
+M041.A09,Payment notification,N-A,owned by PR #414 (task/249-dendo-80: mobile/src/screens/Payments.tsx + backend/app/routes_my_orders.py),,
+M041.A10,History filter,N-A,owned by PR #414 (task/249-dendo-80: mobile/src/screens/Payments.tsx + backend/app/routes_my_orders.py),,
+M042.A01,Plan overview,EXISTS,develop backend/app/routes_subs.py:146 (plan+entitlements) / mobile/src/screens/Money2.tsx:129,,
+M042.A02,Renewal reminder,EXISTS,develop routes_subs.py:5 subs_loop renewal window + notify(),,
+M042.A03,Subscription history,EXISTS,develop routes_subs.py:2 event history per subscription,,
+M042.A04,Entitlements,EXISTS,develop routes_subs.py:146 entitlements.active/perks,,
+M042.A05,Plan comparison,MISSING,no compare grep hit in mobile/src,side-by-side plan perks table in Money2 from existing plan list — WAIT: Money2.tsx is changed by PR #414; build after it merges,S
+M042.A06,Trial reminder,MISSING,no trial/free-trial in routes_subs (trial hits are ledger trial balance),trial concept needs model field -> migration,M
+M042.A07,Billing date,PARTIAL,models.py:439 renews_at exists; no 'next billing' row seen in app,show renewsAt as next billing date in subscription card — WAIT: Money2.tsx is changed by PR #414; build after it merges,XS
+M042.A08,Cancellation guidance,PARTIAL,routes_subs.py:180 cancel_at_period_end,"in-app explainer before cancel (what you lose, when it ends) — WAIT: Money2.tsx is changed by PR #414; build after it merges",XS
+M042.A09,Invoice history,N-A,owned by PR #414 (task/249-dendo-80: mobile/src/screens/Payments.tsx + backend/app/routes_my_orders.py),,
+M042.A10,Plan support,PARTIAL,support tickets exist (Vibe Desk local task/saathi-voice-vibeloop2b be378ce5),prefilled 'subscription' topic shortcut from plan card,XS
+M043.A01,Suspicious link warning,OWNED,OWNED dendo-80 #271,,
+M043.A02,Spam report,EXISTS,develop admin Spam Shield admin/src/App.tsx:58; Speak Up reports backend/app/grievance_desk.py,,
+M043.A03,Block shortcut,EXISTS,develop v2common.blocked_between; Chats.tsx block (grep 'block' mobile/src/chat/screens/Chats.tsx),,
+M043.A04,Report user,EXISTS,develop Speak Up categories admin/src/App.tsx:2973 incl harassment/scam,,
+M043.A05,Report content,EXISTS,develop Speak Up targetType/targetId admin/src/App.tsx:2966; report msg is OWNED dendo-80 #267,,
+M043.A06,Safety tips,BUILT (vibeloop2 local),SafetyCentre: plain safety tips,,XS
+M043.A07,Account recovery guide,BUILT (vibeloop2 local),SafetyCentre: account recovery steps + Start account recovery (existing /account-recovery),,XS
+M043.A08,Impersonation report,EXISTS,develop SU_CATS 'impersonation' admin/src/App.tsx:2973,,
+M043.A09,Evidence capture,EXISTS,develop ticket evidence admin/src/App.tsx:3049,,
+M043.A10,Safety center,BUILT (vibeloop2 local),"SafetyCentre hub screen, Settings → Safety centre",,S
+M044.A01,Settings backup,MISSING,no settings backup grep hit; prefs export on origin/task/cat10k-m082-100-vibeloop4 62e96325,export/import settings JSON (server prefs already exist) — curated audit do-not-build list (020 settings backup: settings already server-synced),S
+M044.A02,Chat backup reminder,BUILT (vibeloop2 local),task/chat-backup-vibeloop2: last backup + weekly/monthly reminder card + “saved where you chose” note,,XS
+M044.A03,Backup status,BUILT (vibeloop2 local),task/chat-backup-vibeloop2: last backup + weekly/monthly reminder card + “saved where you chose” note,,XS
+M044.A04,Backup schedule,BUILT (vibeloop2 local),task/chat-backup-vibeloop2: last backup + weekly/monthly reminder card + “saved where you chose” note,,S
+M044.A05,Encryption status,EXISTS,develop mobile/src/chat/screens/Me.tsx:82 Lockdown 'encryption status',,
+M044.A06,Restore preview,EXISTS(local),local task/chat-backup-vibeloop2 read-only restore viewer,,
+M044.A07,Personal data export,EXISTS,develop GET /me/export routes_insights.py:86; admin DSAR routes_retention.py:2,,
+M044.A08,Retention view,BUILT (vibeloop2 local),"GET /retention/policy (plain words from the live staff policy) + RetentionView, Settings → Privacy",,S
+M044.A09,Destination status,BUILT (vibeloop2 local),task/chat-backup-vibeloop2: last backup + weekly/monthly reminder card + “saved where you chose” note,,XS
+M044.A10,Restore checklist,BUILT (vibeloop2 local),task/chat-backup-vibeloop2: 3-step checklist above Open a backup,,XS
+M045.A01,Offline draft,OWNED dendo-80 #266,develop mobile/src/lib/drafts.ts + Drafts.tsx; chat drafts OWNED dendo-80 #266,curated 003 Hush composer draft autosave,
+M045.A02,Connection indicator,EXISTS,develop components/OfflinePill.tsx:1; Chats.tsx:151 useNetInfo,,
+M045.A03,Retry queue,EXISTS,develop screens/OutboxScreen.tsx; routes_chat.py:280 idempotent re-send,,
+M045.A04,Low data mode,PARTIAL,develop routes_hush_settings.py:21 callDataSaver; lib/uploadQuality.ts,"global low-data switch (lower upload quality, no autoplay, no prefetch)",S
+M045.A05,Wi-Fi preference,EXISTS,develop routes_hush_settings.py:24 autoDownload wifi/cellular,,
+M045.A06,Upload pause,OWNED dendo-80 #428,no pauseUpload/resume grep,curated 007 upload pause/resume built in PR #428,S
+M045.A07,Download pause,MISSING,no hit,pause auto-download toggle in chat media,S
+M045.A08,Network warning,BUILT (vibeloop2 local),lib/netWarn.ts: confirm before >25 MB upload on mobile data (Hush media + Glow uploads),,XS
+M045.A09,Offline notes,PARTIAL,notes on origin/feature/cat10k-notes (daefa003) server-side; quick notes origin/task/cat10k-m082-100-vibeloop4 abf606a3,device cache for notes when offline,S
+M045.A10,Sync status,EXISTS,develop lib/api.ts:20 lastSync; last successful sync on vibeloop4 c195ba09,,
+M046.A01,Low battery mode,MISSING,no battery grep hit,needs expo-battery (new native dep) -> reduce effects,M
+M046.A02,Reduce animations,EXISTS,develop lib/motion.tsx:9 respects system Reduce Motion,,
+M046.A03,Background refresh,MISSING,no BackgroundFetch,needs expo-background-fetch native build,M
+M046.A04,Media autoplay,EXISTS(IN_PR),origin/task/cat10k-m082-100-vibeloop4 62e96325 autoplay pref,,
+M046.A05,Data saver,PARTIAL,see M045.A04; callDataSaver only,same global switch as low data mode,S
+M046.A06,Startup diagnostics,EXISTS(IN_PR),origin/task/cat10k-m082-100-vibeloop4 mobile/src/screens/Diagnostics.tsx,,
+M046.A07,Cache status,BUILT (vibeloop2 local),HushSettings: offline cache size shown on Clear offline cache,,XS
+M046.A08,Performance summary,MISSING,no hit,device-side startup/fps timings on Diagnostics screen,S
+M046.A09,Battery hint,MISSING,no hit,static hint tied to battery API,S
+M046.A10,Lightweight mode,MISSING,no hit,one switch combining reduce motion+no autoplay+low data,S
+M047.A01,Global search,EXISTS,develop routes_search2.py + mobile/src/screens/Connect.tsx:23,,
+M047.A02,People discovery,EXISTS,develop Connect.tsx:23 people search; GetStarted.tsx:3 follow people,,
+M047.A03,Group discovery,EXISTS(IN_PR),Hood directory origin/task/cat10k-m082-100-vibeloop4 HoodDiscover.tsx (9a744f44),,
+M047.A04,Topic discovery,EXISTS,develop Discover.tsx:23 tags; hashtags in search v2,,
+M047.A05,Saved search,BUILT (vibeloop2 local),"Search: save/unsave a query, Saved searches chips (device)",,S
+M047.A06,Recent search,EXISTS,develop Connect.tsx:26 /me/search-history,,
+M047.A07,Suggestions,EXISTS,develop flags_enforce.py:15 /search/suggest,,
+M047.A08,Search filters,BUILT (vibeloop2 local),Connect search: All/People/Posts/Hashtags/Hoods/Loops chips,,S
+M047.A09,History control,EXISTS,develop Connect.tsx:37 delete search history; FeedPrefs,,
+M047.A10,Discovery preferences,EXISTS,"develop screens/FeedPrefs.tsx (interests, dial)",,
+M048.A01,Topic selection,EXISTS,develop FeedPrefs.tsx /me/interests,,
+M048.A02,Mute topic,EXISTS,develop FeedPrefs.tsx hidden topic /me/not-interested,,
+M048.A03,Hide recommendation,EXISTS,develop flags_enforce.py:37 /posts/{id}/not-interested,,
+M048.A04,Why shown,EXISTS,develop routes_ranking.py:156 /posts/{pid}/why,,
+M048.A05,Recommendation reset,EXISTS,develop routes_ranking.py:248 reset_recommendations,,
+M048.A06,Chronological feed,EXISTS,Fresh tab = newest first (routes_feed.py feed mode fresh; Social.tsx MODE Fresh),,S
+M048.A07,Saved items,EXISTS,develop screens/Keepers.tsx,,
+M048.A08,Content preference,EXISTS,develop FeedPrefs.tsx feed-dial; backend/app/content_prefs.py,,
+M048.A09,Sensitive content,PARTIAL,develop stepup.py:11 sensitive_content scope; no user blur toggle,user toggle to blur flagged posts — needs a Post column (migration token) or owner OK to store in an existing JSON,S
+M048.A10,Feed density,EXISTS(IN_PR),origin/task/cat10k-m082-100-vibeloop4 57f3a7cd,,
+M049.A01,Creator profile,EXISTS,"develop screens/CreatorHub.tsx, EditProfile.tsx",,
+M049.A02,Post draft,EXISTS,"develop lib/drafts.ts, screens/Drafts.tsx, routes_drafts.py",,
+M049.A03,Post scheduler,EXISTS,develop routes_schedule.py; Studio.tsx scheduledAt,,
+M049.A04,Content preview,EXISTS,develop PostMedia.tsx / MediaEditor frame preview,,
+M049.A05,Audience selector,EXISTS,develop visibility in PostMedia; soft launch local task/creator-tools-vibeloop2 bc7a1a86,,
+M049.A06,Comment controls,EXISTS,develop lib/config.ts:21 whoCanComment; slow mode/word filter vibeloop4 781dc670,,
+M049.A07,Creator analytics,EXISTS,"develop screens/Insights.tsx, routes_insights.py",,
+M049.A08,Pinned post,PARTIAL?,searched pinPost/pinnedPost/pinned in screens: only Highlights/tags,pin one Drop to top of profile (needs field -> maybe JSON/KV) — needs a Post column (migration token) or owner OK to store in an existing JSON,S
+M049.A09,Creator links,EXISTS,"EditProfile links field (up to 3, PATCH /me/profile links)",,S
+M049.A10,Content archive,PARTIAL?,archive grep only archive_check.py,hide-from-profile archive state — needs a Post column (migration token) or owner OK to store in an existing JSON,M
+M050.A01,Crop,EXISTS,develop components/MediaEditor.tsx:1,,
+M050.A02,Rotate,EXISTS,develop MediaEditor.tsx:2,,
+M050.A03,Annotation,MISSING,no draw/annotate grep,freehand draw layer (Canvas/SVG) baked on upload,M
+M050.A04,Filters,EXISTS,develop MediaEditor.tsx:2 47 Vibe Lens filters,,
+M050.A05,Blur region,MISSING,no blur hit in media,server-side blur box via existing render pipeline,M
+M050.A06,Text overlay,EXISTS,develop components/CanvasText.tsx,,
+M050.A07,Sticker overlay,EXISTS,develop flags_enforce.py:20 blinkStickers; Poster Maker festival stickers local cutroom 7232e5da,,
+M050.A08,Compression,EXISTS,develop lib/uploadQuality.ts:11,,
+M050.A09,Alt text,BUILT (vibeloop2 local),PostMediaIn.alt stored per item; Studio “Describe photo” fields; Carousel/Media read it to screen readers; test in test_app_feedback.py,,S
+M050.A10,Preview,EXISTS,develop MediaEditor frame shows exactly what is posted (:33),,
+M051.A01,Trim,EXISTS,develop components/VideoClip.tsx:11 trimStart/trimEnd; Studio.tsx:51,,
+M051.A02,Thumbnail,BUILT (vibeloop2 local),"POST /posts/{pid}/cover {at} grabs that frame as poster (author only, clamped); test_render.py; EditPost → Cover frame card",,S
+M051.A03,Playback speed,EXISTS,develop VideoClip.tsx:11 speed,,
+M051.A04,Caption toggle,EXISTS,develop VideoClip.tsx captions; backend/app/captions.py,,
+M051.A05,Quality,EXISTS(local),local task/hls-renditions-vibeloop2 49a11ea3 quality picker,,
+M051.A06,Mute preview,EXISTS,develop VideoClip.tsx:21 muted default,,
+M051.A07,Upload progress,EXISTS,develop components/MediaTray.tsx progress,,
+M051.A08,Description,EXISTS,develop post caption in PostMedia,,
+M051.A09,Privacy,EXISTS,develop post visibility + media_privacy.py,,
+M051.A10,Download setting,MISSING,no allowDownload grep,per-post 'allow download' flag — needs a Post column (migration token) or owner OK to store in an existing JSON,S
+M052.A01,Document preview,PARTIAL,develop Chats.tsx:8 DocumentPicker; ChatMedia.tsx:37 file rows,"needs a viewer package (expo-web-browser or a webview) — new dependency, not added; file-open check with type/size is on task/chat-voice-translate-vibeloop2",S
+M052.A02,Rename,MISSING,no hit,local display-name rename of received file,S
+M052.A03,Favorite,PARTIAL,starred messages develop; labels OWNED dendo-80 #277,,
+M052.A04,Folder,MISSING,ChatMedia folder icon only,group files into user folders,M
+M052.A05,Search,BUILT (vibeloop2 local),ChatMedia: find files by name / links by address,,XS
+M052.A06,File size,EXISTS,develop ChatMedia.tsx:37 size(...),,
+M052.A07,Download status,PARTIAL,develop Chats.tsx loadedMedia state,no on-device download store exists (files open by link); needs a local file cache first,XS
+M052.A08,Share permission,MISSING,no hit,no-forward flag per file,S
+M052.A09,Expiry reminder,OWNED,OWNED dendo-80 #286 expiring files,,
+M052.A10,Recent files,PARTIAL,ChatMedia per chat; storage OWNED dendo-80 #284,cross-chat recent files list,S
+M053.A01,Emoji favorites,OWNED,OWNED dendo-80 #276 recent+favourite reactions,,
+M053.A02,Sticker favorites,OWNED dendo-80 #276,no recentSticker/favourite sticker grep,recent + favourite reactions in Hush (curated 079),S
+M053.A03,Sticker packs,EXISTS,develop Blink stickers routes_blink_stickers.py; GIF pack local task/gif-library-vibeloop2,,
+M053.A04,Recent stickers,BUILT (vibeloop2 local),"SuggestBar: last 12 stickers on this phone, shown when composer is empty",,XS
+M053.A05,Sticker search,EXISTS,ReactionSheet.tsx: “Search 1000 reactions” by name + category,,XS
+M053.A06,Custom upload,EXISTS(local),local task/gif-library-vibeloop2 049c2e0e own uploads,,
+M053.A07,Preview,BUILT (vibeloop2 local),ReactionSheet: long-press preview (large + name),,XS
+M053.A08,Pack mute,BUILT (vibeloop2 local),ReactionSheet: Choose packs — hide categories on this phone,,XS
+M053.A09,Report,N-A,GIF moderated pack local gif-library; Speak Up generic,stickers are VibeLoop's own art; user-uploaded GIFs are reviewed before sharing (gif-library),XS
+M053.A10,Privacy,EXISTS(local),task/gif-library-vibeloop2: own GIFs private unless offered to the shared pack,,S
+M054.A01,Welcome checklist,EXISTS,develop screens/GetStarted.tsx:3,,
+M054.A02,Feature tour,BUILT (vibeloop2 local),"FeatureTour screen (5 cards, each opens the real screen), Settings → Quick tour",,S
+M054.A03,Skip tutorial,EXISTS,GetStarted already has “Skip for now” (verified GetStarted.tsx:135),,XS
+M054.A04,Replay tutorial,BUILT (vibeloop2 local),Settings → Replay getting started (GetStarted restarts from first step),,XS
+M054.A05,Contextual tips,BUILT (vibeloop2 local),"components/Tip.tsx one-time hints (Glow search, Hush chat list)",,S
+M054.A06,Help search,EXISTS,develop backend/app/help_center.py:1 help search; Saathi local,,
+M054.A07,FAQ shortcut,EXISTS,develop screens/Hub.tsx help-hub,,
+M054.A08,Problem report,EXISTS(local),local task/saathi-voice-vibeloop2b be378ce5 Contact support; troubleshooting bundle vibeloop4 c195ba09,,
+M054.A09,Feedback prompt,BUILT (vibeloop2 local),"routes_app_feedback.py (/feedback/due, /feedback, /admin/feedback) + FeedbackPrompt in Glow & Hush settings; tests/test_app_feedback.py",,XS
+M054.A10,Getting started progress,BUILT (vibeloop2 local),GetStartedCard progress bar + % done,,XS
+M055.A01,Settings search,OWNED,OWNED dendo-80 #275,,
+M055.A02,Favorite settings,MISSING,no hit,pin settings rows (device) — after dendo-80 #275 settings search lands (reuse its settings index),S
+M055.A03,Recent settings,MISSING,no hit,recently opened settings list (device) — after dendo-80 #275 settings search lands (reuse its settings index),XS
+M055.A04,Categories,EXISTS,develop HushSettings.tsx / Me.tsx CRow sections,,
+M055.A05,Reset,EXISTS(IN_PR),reset notifications origin/task/cat10k-m082-100-vibeloop4 62e96325; full reset not found,reset-all-settings to defaults,S
+M055.A06,Export,EXISTS(IN_PR),preference export origin/task/cat10k-m082-100-vibeloop4 62e96325,,
+M055.A07,Import,MISSING,no import grep,import the exported prefs JSON,S
+M055.A08,Change confirmation,BUILT (vibeloop2 local),Push settings: Saved / Not saved — reason (was a silent rollback); Hush settings already toast,,XS
+M055.A09,Unsaved warning,BUILT (vibeloop2 local),"lib/unsaved.ts beforeRemove guard, used on EditProfile",,XS
+M055.A10,Accessibility,PARTIAL,develop motion.tsx reduce motion; large-text OWNED dendo-80 #272; a11yPrefs vibeloop4,,
