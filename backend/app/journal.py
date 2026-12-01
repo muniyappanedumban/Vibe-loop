@@ -196,3 +196,33 @@ def integrity_issues(db: Session) -> list[dict]:
             issues.append({"kind": "journal_subledger_mismatch", "severity": "error", "orderId": None,
                            "detail": f"creator {cid}: journal owes {jp.get(cid, 0)}, sub-ledger {int(sub.get(cid) or 0)}"})
     return issues
+
+
+# ---------------------------------------------------------------- R67 part 3: money records are never rewritten (vibeloop5)
+# A booked amount is history: a correction is a NEW row (ledger.adjust, a reversal entry), never an edit or a delete. The ORM refuses
+# both for the journal, and for the ledger's money columns (its status, availability and payout/settlement links still move forward:
+# pending → available → paid). Bulk UPDATE/DELETE statements on these tables are kept out of app code by test_r67_money_immutable.
+from sqlalchemy import event, inspect as _inspect
+
+class Immutable(RuntimeError): pass
+
+LEDGER_FIXED = ("account", "creator_id", "kind", "order_id", "gross", "commission", "tax", "net", "currency", "idem", "at")
+
+def _changed(obj, cols) -> list[str]:
+    st = _inspect(obj); return [c for c in cols if st.attrs[c].history.has_changes()]
+
+@event.listens_for(JournalEntry, "before_update")
+@event.listens_for(JournalLine, "before_update")
+def _no_journal_edit(mapper, conn, obj): raise Immutable(f"{type(obj).__name__} is a booked record: correct it with a new entry")
+
+@event.listens_for(JournalEntry, "before_delete")
+@event.listens_for(JournalLine, "before_delete")
+def _no_journal_delete(mapper, conn, obj): raise Immutable(f"{type(obj).__name__} is a booked record and is never deleted")
+
+def _ledger_guard():
+    from .ledger import LedgerEntry
+    @event.listens_for(LedgerEntry, "before_update")
+    def _no_ledger_money_edit(mapper, conn, obj):
+        if (bad := _changed(obj, LEDGER_FIXED)): raise Immutable(f"ledger amounts never change ({', '.join(bad)}): add an adjustment instead")
+    @event.listens_for(LedgerEntry, "before_delete")
+    def _no_ledger_delete(mapper, conn, obj): raise Immutable("a ledger entry is never deleted: add a reversal instead")

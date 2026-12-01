@@ -147,6 +147,10 @@ app.include_router(routes_chat.router)
 app.include_router(routes_config.router)
 from . import location_gate as _location_gate; app.include_router(_location_gate.router)  # places: the one gate, closed
 from . import feature_registry as _feature_registry; app.include_router(_feature_registry.router)  # §04 feature registry + rollouts
+from . import ads_suggestions as _ads_sugg; app.include_router(_ads_sugg.router)  # R71 Ads Manager suggestions (OFF)
+from . import gst_series as _gst_series; app.include_router(_gst_series.router)  # R82 GST number series (OFF)
+from . import ads_goals as _ads_goals; app.include_router(_ads_goals.router)  # R90 goals, results, packages, archive (before /business/campaigns/{cid})
+from . import ads_quote as _ads_quote; app.include_router(_ads_quote.router)  # R67 campaign quote (before /business/campaigns/{cid})
 from . import smart_filters as _smart_filters; app.include_router(_smart_filters.router)  # R50 smart filters (OFF)
 from . import learn_centre as _learn_centre; app.include_router(_learn_centre.router)  # R62 sections + guides (OFF)
 from . import web_properties as _web_properties; app.include_router(_web_properties.router)  # §12 website switches (webapp / landing / ads portal)

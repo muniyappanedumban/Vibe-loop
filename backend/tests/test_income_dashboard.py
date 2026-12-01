@@ -37,7 +37,8 @@ def test_only_the_months_shown_count(client, admin):
     """vibeloop2 M1: an entry older than the window is in neither the total nor the months."""
     with SessionLocal() as db:
         e = J.post(db, "ad_spend", [("advertiser_wallet", "adv_x", 7000), ("revenue_ads", None, -7000)], idem="t-old-1", ref="c0")
-        e.at = M.now_ms() - 400 * 86_400_000
+        from sqlalchemy import update   # booked entries are immutable in app code (R67); the test backdates this one at the table, as an old row would be
+        db.execute(update(J.JournalEntry.__table__).where(J.JournalEntry.__table__.c.id == e.id).values(at=M.now_ms() - 400 * 86_400_000))
         J.post(db, "ad_spend", [("advertiser_wallet", "adv_x", 300), ("revenue_ads", None, -300)], idem="t-new-1", ref="c1"); db.commit()
     r = client.get("/admin/finance/income?months=12", headers=admin).json()
     assert r["total"] == 300 and sum(m["total"] for m in r["byMonth"]) == 300 and "12 months" in r["window"]
