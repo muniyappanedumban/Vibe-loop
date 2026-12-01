@@ -13,7 +13,7 @@ OFF → new submissions and votes are refused (403); existing items stay readabl
 from typing import Literal
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import update, String, Integer, BigInteger, select, func
+from sqlalchemy import update, String, Integer, BigInteger, Index, select, func
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as M
@@ -35,6 +35,7 @@ class GlowAsk(Base):
     status: Mapped[str] = mapped_column(String(10), default="open")  # open | answered | hidden | withdrawn
     answer_post_id: Mapped[str | None] = mapped_column(String(40), nullable=True); votes: Mapped[int] = mapped_column(Integer, default=0)
     at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+    __table_args__ = (Index("ix_glow_asks_kind_creator", "kind", "creator_id", "status"), Index("ix_glow_asks_author", "author_id", "at"))   # = migration e7f9b1d3c5a8
 
 class GlowAskVote(Base):
     __tablename__ = "glow_ask_votes"
