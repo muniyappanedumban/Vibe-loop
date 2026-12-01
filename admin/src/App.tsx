@@ -12,6 +12,7 @@ import { AdsPricing } from './pages/AdsPricing';
 import { SmartFilters } from './pages/SmartFilters';
 import { SwitchDesk } from './pages/SwitchDesk';
 import { GameRewards } from './pages/GameRewards';
+import { PrivacyControls } from './pages/PrivacyControls';
 import { StepUpSheet } from './StepUp';
 import { PromotionCentre } from './pages/PromotionCentre';
 import { HelpCentre } from './pages/HelpCentre';
@@ -110,6 +111,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['smartfilters', 'Smart Filters'],
   ['switchdesk', 'Switch Desk'],
   ['gamerewards', 'Game Rewards'],
+  ['privacyctl', 'Privacy Controls'],
   ['sections', 'Screen Sections'],
   ['screens', 'Screen Switches'],
   ['limits', 'Feature Dials'],
@@ -198,6 +200,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   smartfilters: 'config.read',
   switchdesk: 'config.read',
   gamerewards: 'finance.read',
+  privacyctl: 'config.read',
   audit: 'audit.read',
   privacy: 'privacy.read',
   retention: 'privacy.read',
@@ -2867,6 +2870,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   smartfilters: SmartFilters,
   switchdesk: SwitchDesk,
   gamerewards: GameRewards,
+  privacyctl: PrivacyControls,
   revenue: Revenue,
   reviews: ReviewsPage,
   rights: RightsRegistry,

@@ -96,6 +96,14 @@ class HoldIn(BaseModel):
     kind: str = Field(pattern="^(moderation|legal)$"); reason: str = Field(min_length=5, max_length=300)
 
 
+@router.get("/admin/conv/holds")
+def holds(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Every chat under a moderation or legal hold (R44 privacy page, vibeloop5): which chat, what kind, why, who, when. No message text."""
+    rows = db.scalars(select(M.KV).where(M.KV.ns == HOLD_NS)).all()   # holds are few (staff place each one, with a reason): all of them, newest first
+    out = [{"cid": r.key, **{k: (r.value or {}).get(k) for k in ("kind", "reason", "by", "at")}} for r in rows]
+    return sorted(out, key=lambda h: -(h["at"] or 0))
+
+
 @router.put("/admin/conv/{cid}/hold")
 def hold(cid: str, b: HoldIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if not db.get(M.Conv, cid): raise HTTPException(404, "Chat not found")
