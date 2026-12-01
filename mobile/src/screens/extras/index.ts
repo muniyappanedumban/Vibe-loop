@@ -129,3 +129,7 @@ Object.assign(ADDON_SCREENS, { GameConsole, GameGrid, GameGuess, GameMemory, Gam
 // R44 #10 chatbot = existing Saathi (features.chatbot, OFF)
 import { Saathi } from '../Saathi';
 Object.assign(ADDON_SCREENS, { Saathi });
+
+// R44 #3 screenshot protection settings (server 753ab2f5; native blocking waits for the owner's expo-screen-capture OK)
+import { ScreenProtection } from '../ScreenProtection';
+Object.assign(ADDON_SCREENS, { ScreenProtection });

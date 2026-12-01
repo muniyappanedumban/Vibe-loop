@@ -81,6 +81,7 @@ export function HushSettings({ navigation }: any) {
       <CollapsibleSection hush screen="HushSettings" id="vibe-check" index={1} title="Vibe check" summary={9}>
       <CCard>
         <CRow icon="ghost" title="Privacy" sub="Who can Whisper you, last seen, ghost hours, receipts" onPress={go('HushPrivacy')} />
+        <CRow icon="lock" title="Screenshot protection" sub="Block screenshots in chats, where your phone allows it" onPress={go('ScreenProtection')} />
         <CRow icon="shield" title="Privacy checkup" sub="Six quick checks with one-tap fixes" onPress={go('PrivacyCheckup')} />
         <CRow icon="shield" title="Blocked" sub={st ? `${st.blocked} blocked` : 'People you blocked'} onPress={go('HushBlocked')} />
         <CRow icon="bell" title="Notifications" sub={st?.quietHours.on ? `Quiet hours ${st.quietHours.from}:00–${st.quietHours.to}:00` : 'Pings, groups, calls, moods'} onPress={go('HushNotifications')} />
