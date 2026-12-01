@@ -25,6 +25,7 @@ class PostPatch(BaseModel):
     audience: Literal["public", "circle", "quiet"] | None = None
     media: list[MediaRef] | None = Field(default=None, min_length=1, max_length=20)
     photos: list[dict | None] | None = Field(default=None, max_length=20)
+    aiMade: bool | None = None
 
 
 @router.patch("/posts/{pid}")
@@ -43,6 +44,7 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
         if new != p.place: p.place, p.lat, p.lng = new, None, None      # the old position doesn't belong to another name, and a removed place leaves none
     if b.audience == "quiet" and p.collab: raise HTTPException(400, "Remove the collaborator before making it \"Only me\"")
     if b.audience: p.audience = b.audience
+    from .ai_label import set_by_author; set_by_author(db, u, p, b.aiMade)
     if b.media is not None:
         if p.kind not in ("photo", "carousel", "motion"): raise HTTPException(400, "This post type has no photos or videos")
         urls = [m.url for m in b.media]

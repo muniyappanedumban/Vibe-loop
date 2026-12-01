@@ -138,6 +138,7 @@ class Insight(Base):
 class Post(Base):
     __tablename__ = "posts"
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("p"))
+    synthetic: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))   # AI-made label (ai_label.py)
     author_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True); kind: Mapped[str] = mapped_column(String(20))
     __table_args__ = (Index("ix_posts_author_at", "author_id", "at"),)
     text: Mapped[str] = mapped_column(Text); hue: Mapped[int] = mapped_column(Integer, default=200); mood: Mapped[str] = mapped_column(String(30), default="Happy")
