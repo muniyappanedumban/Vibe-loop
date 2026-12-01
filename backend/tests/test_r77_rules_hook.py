@@ -36,3 +36,17 @@ def test_judged_game_through_the_hook(client, riya, monkeypatch):
 
 def test_without_rules_nothing_is_judged():
     assert all(G.engine(x) != "rules" for x in G.REG if x not in G.RULES)
+
+
+def test_real_rules_moksha_patam_waits_then_plays(client, riya, monkeypatch):
+    from tests.conftest import login
+    if not G.RULES: return
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "chatGames", True); monkeypatch.setitem(BASE["features"], "game_mokshapatam", True)
+    cid = client.post("/conv", headers=riya, json={"members": ["u2"]}).json()["id"]; two = login(client, "u2@demo.vibeloop.app")
+    g = client.post(f"/conv/{cid}/games", headers=riya, json={"game": "mokshapatam"}); assert g.status_code == 200, g.text; g = g.json()
+    assert client.post(f"/games/{g['id']}/move", headers=riya, json={"version": g["version"], "move": {"roll": True}}).status_code == 409   # 1 of 2–4
+    g = client.post(f"/games/{g['id']}/join", headers=two).json()
+    assert client.post(f"/games/{g['id']}/move", headers=riya, json={"version": g["version"], "move": {"roll": 6}}).status_code == 400      # no chosen dice
+    r = client.post(f"/games/{g['id']}/move", headers=riya, json={"version": g["version"], "move": {"roll": True}}); assert r.status_code == 200, r.text
+    assert len(r.json()["state"]["rolls"]) == 1 and r.json()["turn"] != "usr_riya"
+    with SessionLocal() as db: db.query(M.GameSession).filter(M.GameSession.id == g["id"]).delete(); db.commit()

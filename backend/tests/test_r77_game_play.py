@@ -27,10 +27,10 @@ def _on(mp, *games):
 
 def test_match_then_ticks_and_snapshot(client, riya, monkeypatch):
     from tests.conftest import login
-    _on(monkeypatch, "carrom"); _adults(monkeypatch); two = login(client, "u2@demo.vibeloop.app")
+    _on(monkeypatch, "football"); _adults(monkeypatch); two = login(client, "u2@demo.vibeloop.app")
     sent = []; monkeypatch.setattr("app.realtime.publish", lambda uids, evt: sent.append((list(uids), evt)))
-    assert client.post("/games/match", headers=riya, json={"game": "carrom"}).json()["status"] == "waiting"
-    r = client.post("/games/match", headers=two, json={"game": "carrom"}).json(); assert r["status"] == "matched"
+    assert client.post("/games/match", headers=riya, json={"game": "football"}).json()["status"] == "waiting"
+    r = client.post("/games/match", headers=two, json={"game": "football"}).json(); assert r["status"] == "matched"
     g = r["game"]; assert g["convId"].startswith("match:") and len(g["players"]) == 2
     t = client.post(f"/games/{g['id']}/tick", headers=two, json={"seq": 1, "m": {"x": 10, "y": 20}}); assert t.status_code == 200
     evt = sent[-1][1]; assert evt == {"type": "game.tick", "gid": g["id"], "seq": 1, "from": evt["from"], "m": {"x": 10, "y": 20}} and evt["from"] not in sent[-1][0]
@@ -67,7 +67,7 @@ def test_turn_game_in_a_match_and_no_match_across_a_block_or_bands(client, riya,
     r = client.post("/games/match", headers=riya, json={"game": "chess"}).json(); assert r["status"] == "matched"
     g = r["game"]; first = riya if g["players"][0] == "usr_riya" else two
     assert client.post(f"/games/{g['id']}/tick", headers=first, json={"seq": 1, "m": {"a": 1}}).status_code == 400          # turn game: no ticks
-    assert client.post(f"/games/{g['id']}/move", headers=first, json={"version": g["version"], "move": {"from": 12, "to": 28}}).status_code == 200
+    assert client.post(f"/games/{g['id']}/move", headers=first, json={"version": g["version"], "move": {"uci": "e2e4"} if G.judged("chess") else {"from": 12, "to": 28}}).status_code == 200
     assert client.delete("/games/match/chess", headers=riya).status_code == 200
     with SessionLocal() as db:
         db.query(M.GameSession).filter(M.GameSession.id == g["id"]).delete(); db.query(M.KV).filter(M.KV.ns == P.QNS).delete(); db.commit()

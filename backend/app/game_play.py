@@ -61,7 +61,7 @@ def plain(v, depth: int = 0) -> bool:
 @router.put("/games/{gid}/snapshot")
 def snapshot(gid: str, b: SnapIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     G._on(db, u); g = G._get(db, gid, u, lock=True); G._game_on(db, u, g.game)
-    if G.play(g.game) != "realtime": raise HTTPException(400, "This game moves in turns")
+    if G.play(g.game) != "realtime" or G.judged(g.game): raise HTTPException(400, "The server keeps this game's state")
     if g.status != "open": raise HTTPException(409, "This game is over")
     if not g.players or g.players[0] != u.id: raise HTTPException(403, "Only the host saves the game")
     if b.version != g.version: raise HTTPException(409, "Someone changed the game first")

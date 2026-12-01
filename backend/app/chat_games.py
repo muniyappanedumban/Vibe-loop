@@ -56,7 +56,7 @@ except ImportError:
 def judged(game: str) -> bool: return game in RULES
 
 
-def play(game: str) -> str: return "turn" if game in RULES else (REG.get(game) or {}).get("play", "turn")   # a judged game is checked move by move   # R77: "realtime" games take ticks, no turn order
+def play(game: str) -> str: return (REG.get(game) or {}).get("play", "turn")   # realtime → live ticks allowed (a judged one still moves in turns)   # R77: "realtime" games take ticks, no turn order
 
 
 def engine(game: str) -> str: return game if game in SEATS else "rules" if game in RULES else ENGINE.get(game, "relay")
@@ -138,7 +138,9 @@ def join(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
     if any(blocked_between(db, u.id, p) or gone_for(u, db.get(M.User, p)) for p in g.players): raise HTTPException(403, "You can't join this game")   # never across a block, nor with somebody gone
     if judged(g.game):                                  # R77: the rules seat players at the start; nobody joins a game already under way
         if (g.state or {}).get("_moved"): raise HTTPException(409, "This game has started")
-        g.state = new_state(g.game, [*g.players, u.id])
+        st = new_state(g.game, [*g.players, u.id])
+        if st.get("_wait") and len(g.players) + 1 >= seats(g.game): raise HTTPException(409, st["_wait"])   # these seats can never suit the rules
+        g.state = st
     g.players = [*g.players, u.id]; g.version += 1; db.commit(); _tell(db, g); return game_json(g, u)
 
 
@@ -198,8 +200,9 @@ def clean_move(move) -> dict:
 
 
 def new_state(game: str, players: list[str]) -> dict:
-    import secrets as _s
-    return RULES[game].start(list(players), _s.SystemRandom())
+    """The rules' starting state; while the seats don't suit the rules yet (e.g. 1 of 2–4), a waiting state that join() replaces."""
+    try: return RULES[game].start(list(players), getattr(_GR, "RNG", None))
+    except _GR.Illegal as e: return {"_wait": str(e)[:120]}
 
 
 def _rules(g: M.GameSession, uid: str, move) -> None:
@@ -207,6 +210,7 @@ def _rules(g: M.GameSession, uid: str, move) -> None:
     if len(g.players) < min_players(g.game): raise HTTPException(409, "Waiting for more players")
     if not isinstance(move, dict): raise HTTPException(400, "A move is a small object")
     st = dict(g.state or {})
+    if st.get("_wait"): raise HTTPException(409, f"Waiting for more players: {st['_wait']}")
     try: new, nxt, result = RULES[g.game].check(st, uid, clean_move(move))
     except _GR.Illegal as e: raise HTTPException(400, str(e)[:200] or "That move isn't allowed")
     g.state = {**new, "_moved": True}
@@ -236,7 +240,7 @@ def move(gid: str, b: MoveIn, u: M.User = Depends(current_user), db: Session = D
     if g.status != "open": raise HTTPException(409, "This game is over")
     if u.id not in g.players: raise HTTPException(403, "Join the game first")
     if b.version != g.version: raise HTTPException(409, "Someone moved first — here's the game now")
-    if g.turn != u.id and play(g.game) == "turn": raise HTTPException(409, "It's not your turn")
+    if g.turn != u.id and (play(g.game) == "turn" or judged(g.game)): raise HTTPException(409, "It's not your turn")
     words = [] if judged(g.game) else [b.move] if isinstance(b.move, str) else [v for v in b.move.values() if isinstance(v, str)] if isinstance(b.move, dict) else []
     if words:
         from .routes_trust import check_message
