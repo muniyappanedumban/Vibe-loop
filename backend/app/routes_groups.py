@@ -80,7 +80,7 @@ def slow_wait(db: Session, c: M.Conv, uid: str) -> int:
 
 def out(db: Session, c: M.Conv, u: M.User) -> dict:
     g = settings(c); town = db.get(M.Town, g["townId"]) if g["townId"] else None
-    return {**conv_json(db, c, u), "group": True, "myRole": role(c, u.id), "owner": g["owner"], "admins": g["admins"], "photo": g["photo"], "photoView": __import__("app.media_links", fromlist=["link"]).link(db, g["photo"], g["photoBy"]) if g["photoBy"] in c.members else g["photo"],
+    return {**conv_json(db, c, u), "group": True, "myRole": role(c, u.id), "visibility": c.visibility, "category": c.category, "owner": g["owner"], "admins": g["admins"], "photo": g["photo"], "photoView": __import__("app.media_links", fromlist=["link"]).link(db, g["photo"], g["photoBy"]) if g["photoBy"] in c.members else g["photo"],
             "purpose": g["purpose"], "onlyAdminsPost": g["onlyAdminsPost"], "approval": g["approval"], "slowModeSec": g["slowModeSec"], "rules": g["rules"],
             "slowWaitSec": slow_wait(db, c, u.id),
             "openReports": len([r for r in ((c.state or {}).get(G) or {}).get("reports") or [] if not r.get("done")]) if role(c, u.id) in ("owner", "admin") else 0,
@@ -134,6 +134,8 @@ def add_members(cid: str, b: AddIn, u: M.User = Depends(current_user), db: Sessi
     if closed(c): raise HTTPException(409, "This group has been wrapped up")
     if g["approval"]: need_admin(c, u)
     ids = [i for i in dict.fromkeys(b.ids) if i not in c.members and len(i) <= 40]
+    from .public_groups import banned
+    if any(banned(db, c.id, i) for i in ids): raise HTTPException(403, "Someone you picked was removed from this group by its admins")   # R44 bans
     if any(not may_join(db, c, i) for i in ids): raise HTTPException(400, "Add them to the group first")
     if not ids: raise HTTPException(400, "They're already in the group")
     from .user_app import setting as ua_setting
@@ -284,6 +286,8 @@ def _admit(db: Session, u: M.User, cid: str) -> dict:
     c = db.get(M.Conv, cid)
     if not c or not c.group or not c.members: raise HTTPException(410, "This group is no longer available")
     if u.id in c.members: raise HTTPException(409, "Already a member")
+    from .public_groups import banned
+    if banned(db, c.id, u.id): raise HTTPException(403, "You can't join this group")      # R44 bans: an admission code doesn't undo a ban
     need_parent(db, c, u.id)
     if any(blocked_between(db, u.id, m) for m in c.members): raise HTTPException(403, "You can't join this group")
     if len(c.members) + 1 > ua_setting(db, "limits.maxGroupSize", u): raise HTTPException(409, "This group is full")
@@ -388,6 +392,8 @@ def decide_request(cid: str, uid: str, b: DecideIn, u: M.User = Depends(current_
     reqs = g.get("requests") or []
     if not any(r.get("uid") == uid for r in reqs): raise HTTPException(404, "No request from that person")
     if b.approve and not may_join(db, c, uid): raise HTTPException(403, "Add them to the group first")
+    from .public_groups import banned
+    if b.approve and banned(db, c.id, uid): raise HTTPException(403, "That person was removed from this group by its admins")
     g["requests"] = [r for r in reqs if r.get("uid") != uid]; save(c, g)
     t = db.get(M.User, uid)
     from .leaving import gone_for

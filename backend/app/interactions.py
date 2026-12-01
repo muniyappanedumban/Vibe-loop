@@ -49,6 +49,13 @@ def defaults_for_new(db: Session, u: M.User) -> dict:
 class DefaultsIn(BaseModel): likesOff: bool | None = None; commentsOff: bool | None = None
 
 
+@router.get("/me/post-defaults")
+def get_defaults(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
+    d = (u.settings or {}).get("postDefaults") or {}
+    return {"likesOff": d.get("likesOff") is True, "commentsOff": d.get("commentsOff") is True, "available": feature(db, u, "postInteractionControls")}
+
+
 @router.put("/me/post-defaults")
 def put_defaults(b: DefaultsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature

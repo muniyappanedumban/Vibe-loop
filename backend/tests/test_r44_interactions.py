@@ -72,4 +72,5 @@ def test_my_defaults_apply_to_new_drops_while_on(client, riya, monkeypatch):
     assert client.put("/me/post-defaults", headers=riya, json={"commentsOff": True}).status_code == 403
     monkeypatch.setitem(BASE["features"], "postInteractionControls", True)
     assert client.put("/me/post-defaults", headers=riya, json={"commentsOff": True}).status_code == 200
+    assert client.get("/me/post-defaults", headers=riya).json() == {"likesOff": False, "commentsOff": True, "available": True}
     p = a_post(client, riya); assert p["commentsOff"] is True and p["likesOff"] is False
