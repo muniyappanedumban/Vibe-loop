@@ -263,9 +263,9 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int) -> boo
     if not CRV.servable(db, c, place, u): return False  # has creatives but none approved for this placement
     if not MEAS.allowed(db, c.id, u): return False  # running A/B test: this viewer belongs to another arm
     if not c.start_at <= now < c.end_at: return False
-    from .ads_auction import known_adult
+    from .adult import is_known_adult
     t = c.targeting or {}; prof = u.profile or {}
-    if (t.get("adultsOnly") or t.get("category") in RESTRICTED) and not known_adult(u): return False
+    if (t.get("adultsOnly") or t.get("category") in RESTRICTED) and not is_known_adult(u): return False
     if prof.get("teen") and t.get("category") in RESTRICTED: return False
     if t.get("countries") and country_of(u) not in [x.upper() for x in t["countries"]]: return False
     if not ZN.allowed(u, t): return False  # #177 ZoneLock (fail closed for paid campaigns)

@@ -8,6 +8,7 @@ from app.providers.common import ProviderError
 from tests.test_admin_roles import as_role
 from tests.test_payout_safety import boom, book, fake, hook, pid, send, st  # noqa: F401  (pid is a fixture)
 from tests.test_refund_dispute_lock import FOUND, cfg, fail, lookup, oid, refund_rows, rst, unclear  # noqa: F401  (fixtures)
+pytestmark = pytest.mark.usefixtures("dated")   # payouts are for known adults (39 sweep); the seed people have no date
 
 @pytest.fixture(autouse=True)
 def lock_order_is_checked(monkeypatch):

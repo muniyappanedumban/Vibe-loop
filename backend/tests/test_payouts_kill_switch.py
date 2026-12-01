@@ -5,6 +5,7 @@ from app import models as M, payouts as P, makerchecker as MC
 from app.db import SessionLocal
 from app.providers import razorpayx
 from tests.test_payouts_kyc import KYC, approve, request_payout, setup
+pytestmark = pytest.mark.usefixtures("dated")   # payouts are for known adults (39 sweep); the seed people have no date
 
 @pytest.fixture()
 def pid(client, admin, riya, monkeypatch):

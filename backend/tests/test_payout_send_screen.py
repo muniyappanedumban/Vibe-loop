@@ -5,6 +5,7 @@ from app.db import SessionLocal
 from tests.test_admin_roles import as_role
 from tests.test_ledger import _order
 from tests.test_payouts_kyc import KYC, approve, request_payout, setup
+pytestmark = pytest.mark.usefixtures("dated")   # payouts are for known adults (39 sweep); the seed people have no date
 
 U = "/admin/payouts/send-screen"
 @pytest.fixture()

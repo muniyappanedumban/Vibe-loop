@@ -340,8 +340,8 @@ def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surfa
     if channel == "card": rows = [p for p in rows if surface in (p.surfaces or [])]
     else: rows = [p for p in rows if module in (p.modules or []) and (not p.screens or screen in p.screens)]
     if not rows: return []  # the usual case stops here: two small reads
-    from .ads_auction import known_adult
-    prof = u.profile or {}; teen = bool(prof.get("teen")); adult = known_adult(u)
+    from .adult import is_known_adult
+    prof = u.profile or {}; teen = bool(prof.get("teen")); adult = is_known_adult(u)
     country = (prof.get("country") or "").upper()
     brands_ok = set(db.scalars(select(Brand.id).where(Brand.id.in_({p.brand_id for p in rows}), Brand.status == "active")))
     # cards: capped by how often the server showed it; in-app: by how often the app really drew it (it is offered on every screen change)

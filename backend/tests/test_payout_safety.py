@@ -7,6 +7,7 @@ from app.providers import razorpayx, cashfree_payouts
 from app.providers.common import ProviderError, ProviderRefused
 from tests.test_payouts_kyc import KYC, approve, request_payout, setup
 from tests.test_pay_order_safety import _loop_stall
+pytestmark = pytest.mark.usefixtures("dated")   # payouts are for known adults (39 sweep); the seed people have no date
 
 
 @pytest.fixture()

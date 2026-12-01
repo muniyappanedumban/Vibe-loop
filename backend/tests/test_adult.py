@@ -34,9 +34,10 @@ def it_is_set_once(S):
     for b in ("1990-02-02", "1980-01-01", birthday(15)): assert set_(S, "u4", b) == 409
     with S() as db: p = db.get(M.User, "u4").profile; assert p["birthDate"] == "1990-02-02" and p["teen"] is False and p["chat_bio"] == "kept" and not p.get("social_private")
 def a_teen_stays_one(S):
-    put(S, "u4", {}); r = set_(S, "u4", birthday(15)); assert r["knownAdult"] is False
-    with S() as db: p = db.get(M.User, "u4").profile; assert p["teen"] is True and p["social_private"] is True and p["who_can_message"] == "friends"
-    assert set_(S, "u4", "1990-01-01") == 409
+    # Sign-up is 18+ on this base (safety.minAge default 18, min 18), so a 15-year-old's date is refused and nothing is saved (was: saved as a teen, when minAge was 13).
+    put(S, "u4", {}); assert set_(S, "u4", birthday(15)) == 403
+    with S() as db: assert db.get(M.User, "u4").profile == {}
+    put(S, "u4", {"birthDate": birthday(15), "teen": True}); assert set_(S, "u4", "1990-01-01") == 409   # an account already known to be a teen can't make itself an adult
     put(S, "u4", {"teen": True}); assert set_(S, "u4", "1990-01-01") == 409      # marked, without a date: not by oneself
 def what_is_refused_leaves_nothing(S):
     for b, code in (("1990-13-01", 400), (f"{Y + 1}-01-01", 400), ("1800-01-01", 400), (birthday(9), 403)):

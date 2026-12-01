@@ -8,6 +8,7 @@ from app.providers import razorpayx
 from tests.test_admin_roles import as_role
 from tests.test_ledger import _order, _pay
 from tests.test_payouts_kyc import KYC, approve, request_payout, setup
+pytestmark = pytest.mark.usefixtures("dated")   # payouts are for known adults (39 sweep); the seed people have no date
 C = "usr_riya"; H = "/admin/ledger/holds"
 
 @pytest.fixture(autouse=True)

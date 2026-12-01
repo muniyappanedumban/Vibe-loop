@@ -20,7 +20,7 @@ class saved:
                 return self.v[path]
             return real(db, path, *a)
         self.keep = [(user_app, "setting", real), (botcheck, "check", botcheck.check), (routes_security, "start_session", routes_security.start_session), (refresh_tokens, "issue", refresh_tokens.issue), (refresh_tokens, "sid_of", refresh_tokens.sid_of), (I, "issue_otp", I.issue_otp), (I, "enforce", I.enforce), (I, "client_ip", I.client_ip)]
-        for m, n, f in ((user_app, "setting", ask), (botcheck, "check", lambda *a: None), (routes_security, "start_session", lambda *a: "tok"), (refresh_tokens, "issue", lambda *a: "rt"), (refresh_tokens, "sid_of", lambda t: "sid"), (I, "issue_otp", lambda db, u, *a: db.commit() or {"sent": True}), (I, "enforce", lambda *a: None), (I, "client_ip", lambda r: "127.0.0.9")): setattr(m, n, f)
+        for m, n, f in ((user_app, "setting", ask), (botcheck, "check", lambda *a: None), (routes_security, "start_session", lambda *a, **k: "tok"), (refresh_tokens, "issue", lambda *a: "rt"), (refresh_tokens, "sid_of", lambda t: "sid"), (I, "issue_otp", lambda db, u, *a: db.commit() or {"sent": True}), (I, "enforce", lambda *a: None), (I, "client_ip", lambda r: "127.0.0.9")): setattr(m, n, f)
         self.keep += [(routes_trust, "ua", routes_trust.ua)]; routes_trust.ua = ask
     def __exit__(self, *a):
         for m, n, f in self.keep: setattr(m, n, f)
@@ -51,9 +51,9 @@ def a_wide_or_unreadable_value_is_todays(S):
         for v in vs:
             with saved(**{k.replace(".", "__"): v}): r = make(S, "code"); same(r); assert r.seen is not False, (k, v)
 def a_teen_is_never_made_wider(S):
-    with saved(defaults__hush__whoCanMessage="everyone", defaults__glow__privateProfile=False):
-        for w in WAYS: same(make(S, w, TEEN), private=True, who="friends", hidden=True, teen=True)
-    with saved(defaults__hush__whoCanMessage="nobody"): same(make(S, "code", TEEN), private=True, who="nobody", hidden=True, teen=True)
+    # Sign-up is 18+ on this base whatever is saved (routes_trust.may_sign_up), so a 15-year-old gets no account at all, by every way in, even with wide defaults (was: made with teen defaults, when 13+ could sign up).
+    with saved(defaults__hush__whoCanMessage="everyone", defaults__glow__privateProfile=False, safety__minAge=13):
+        for w in WAYS: assert make(S, w, TEEN) == 403
 def nobody_else_is_touched(S):
     with S() as db: before = {u.id: (u.profile, u.settings, u.last_seen_visible) for u in db.scalars(select(M.User))}
     with saved(defaults__glow__privateProfile=True, defaults__hush__whoCanMessage="nobody", defaults__hush__readReceipts=False, defaults__hush__lastSeen="nobody", defaults__hush__typing=False, defaults__hush__fadeTimer="1h"): make(S, "code"); make(S, "password")
@@ -72,7 +72,7 @@ def the_same_door_for_every_way_in(S):
             assert make(S, w) == 503
             with S() as db: db.merge(M.KV(ns="kill", key="signups", value={"on": False})); db.commit()
             same(make(S, w))
-        with saved(safety__ageGate=False): r = make(S, w, None); same(r); assert r.birth is None
+        with saved(safety__ageGate=False): assert make(S, w, None) == 400      # the date is asked always: the switch no longer turns it off (was: an account without a date)
         with saved(): assert make(S, w).birth == ADULT
 
 def paid_loops_need_their_switch(S):
@@ -101,4 +101,4 @@ def test_an_account_is_made_nowhere_else():
     """A third way in would need the same door and the same defaults."""
     import pathlib, re
     root = pathlib.Path(main.__file__).parent
-    assert sorted(f"{p.name}" for p in root.rglob("*.py") if p.name != "seed.py" for _ in re.findall(r"= M\.User\(", p.read_text())) == ["main.py", "routes_identity.py"]
+    assert sorted(f"{p.name}" for p in root.rglob("*.py") if p.name != "seed.py" for _ in re.findall(r"= M\.User\(", p.read_text())) == ["main.py", "review_account.py", "routes_identity.py"]   # review_account.py (#389): staff-made store-review accounts, no password sign-in, no date (so never a known adult)
