@@ -1048,7 +1048,8 @@ from . import call_links; app.include_router(call_links.router)  # EM-12-043 Hus
 from . import routes_shield; app.include_router(routes_shield.router)  # EM-14-006 Vibe Shield privacy & safety checkup
 from . import link_safety; app.include_router(link_safety.router)  # curated #016 safe links: staff blocklist (checks run on device)
 from . import interactions as _interactions  # noqa: F401  R44 items 6–7: registers glowLikes/glowComments/glowShares (ON) at start-up
-from . import screen_protect; app.include_router(screen_protect.router)  # R44 item 3 screenshot protection per mode (off by default)
+from . import screen_protect; app.include_router(screen_protect.router)
+from . import chat_privacy; app.include_router(chat_privacy.router)  # R44 item 4 chat privacy mode: bounds, status, sweep, audited holds  # R44 item 3 screenshot protection per mode (off by default)
 from . import routes_connect; app.include_router(routes_connect.router)  # EM-10 Vibe Connect: provider policies, routes, emergency off, usage
 from . import routes_brand_enquiry; app.include_router(routes_brand_enquiry.router)  # EM-13-112 brand enquiry forms ("Work with me")
 from . import routes_post_kinds; app.include_router(routes_post_kinds.router)  # EM-13-008/009 question + link posts (features.questionPosts / linkPosts, off by default)

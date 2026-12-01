@@ -58,3 +58,17 @@ def test_an_unreadable_admin_value_is_not_offered(monkeypatch):
     import app.user_app as UA
     monkeypatch.setattr(UA, "setting", lambda db, path, user=None: "yes")
     assert SP.offered(None, None, "hush") is False
+
+
+def test_iphone_screenshot_tells_the_others_only_while_in_force(client, riya, monkeypatch):
+    from app.ratelimit import limiter
+    cid = client.post("/conv", headers=riya, json={"members": ["u2"]}).json()["id"]
+    admin(monkeypatch, "hush", False); user("hush", True)
+    assert client.post(f"/conv/{cid}/screenshot", headers=riya).status_code == 403          # not offered: not in force
+    admin(monkeypatch, "hush", True); limiter.reset()
+    assert client.post(f"/conv/{cid}/screenshot", headers=riya).status_code == 200
+    assert client.post(f"/conv/{cid}/screenshot", headers=riya).status_code == 429          # one per 10 s
+    with SessionLocal() as db:
+        from sqlalchemy import select
+        n = db.scalars(select(M.Notice).where(M.Notice.user_id == "u2", M.Notice.kind == "screenshot")).all()
+        assert len(n) == 1 and "blocked there" in n[0].body and not db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == cid)).all()

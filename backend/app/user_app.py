@@ -59,6 +59,8 @@ SETTINGS = [
     _s("defaults.hush.lastSeen", "hush", "Default: who sees last seen", "enum", "everyone", options=AUD3),
     _s("defaults.hush.typing", "hush", "Default: typing indicators on", "bool", True),
     _s("defaults.hush.fadeTimer", "hush", "Default fade timer", "enum", "off", options=["off", "1h", "24h", "7d"]),
+    _s("limits.fadeMinSec", "hush", "Chat privacy mode: shortest removal time (s)", "int", 3600, True, "Options are 1 h / 24 h / 7 d; only those inside min…max are offered (R44).", min=3600, max=604800),
+    _s("limits.fadeMaxSec", "hush", "Chat privacy mode: longest removal time (s)", "int", 604800, True, min=3600, max=604800),
     _s("defaults.hush.screenshotProtection", "hush", "Screenshot protection offered in Hush chats", "bool", False, True,
        "Layer 1 (admin): off = not offered. On = each person may turn it on for themselves (layer 2). In force = admin on AND person on. Android blocks; iPhone only tells the sender (R44)."),
     _s("defaults.glow.screenshotProtection", "glow", "Screenshot protection offered on Glow", "bool", False, True,

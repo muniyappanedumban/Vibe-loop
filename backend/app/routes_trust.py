@@ -260,6 +260,8 @@ def purge_loop(stop: threading.Event, every_sec: int = 3600):
         try:
             n = purge_due(db)
             if n: log.warning("erased %d accounts past their deletion date", n)
+            from .chat_privacy import sweep
+            sweep(db)        # R44 item 4: chat messages past their removal time (held chats are skipped)
             from .routes_chat import purge_moods
             m = purge_moods(db)
             if m: log.info("purged %d expired Moods", m)

@@ -132,7 +132,7 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
     e2ee = (not c.group and len(c.members) == 2 and all(m in pre["keys"] for m in c.members)) if pre is not None else conv_e2ee(db, c)
     return {"id": c.id, "title": title, "group": c.group, "members": [user_json(x) for x in others], "folder": st.get("folder"),
             "muted": is_muted(st), "mutedUntil": st.get("mutedUntil") if is_muted(st) and not st.get("muted") else None, "pinned": bool(st.get("pinned")), "locked": bool(st.get("locked")), "theme": st.get("theme"),
-            "fadeSec": c.fade_sec, "request": bool(st.get("request")), "awaitingAccept": any((s or {}).get("request") for k, s in (c.state or {}).items() if k != me.id),
+            "fadeSec": c.fade_sec, "privacy": __import__("app.chat_privacy", fromlist=["status"]).status(db, c, me), "request": bool(st.get("request")), "awaitingAccept": any((s or {}).get("request") for k, s in (c.state or {}).items() if k != me.id),
             "unread": unread, "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived"))}
 
 def prefetch_convs(db: Session, convs: list, me: M.User) -> dict:
@@ -203,7 +203,9 @@ def create_conv(b: ConvIn, u: M.User = Depends(write_limit("conv_create")), db: 
         c = M.Conv(title=(b.title or ", ".join(x.name.split()[0] for x in users))[:80], group=True, members=[u.id, *ids], created_by=u.id, state=st)
         db.add(c); db.flush()
     fade = (((u.settings or {}).get("hush") or {}).get("defaultFadeSec"))
-    if fade in (3600, 86400, 604800) and c.fade_sec is None and c.created_by == u.id and (c.at or 0) >= t0: c.fade_sec = fade  # Hush default fade (new convs only)
+    if fade in (3600, 86400, 604800) and c.fade_sec is None and c.created_by == u.id and (c.at or 0) >= t0:  # Hush default fade (new convs only)
+        from . import chat_privacy as CP
+        if fade in CP.options(db, u): c.fade_sec = fade; CP.started(c, fade, u.id)   # R44 item 4: only while offered, inside the bounds
     db.commit(); return conv_json(db, c, u)
 
 # ---------- curated #023: your own chat lists (beside friends / family / work / groups) ----------
@@ -239,10 +241,9 @@ class ConvPatch(BaseModel):
 def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_conv(db, cid, u); d = b.model_dump(exclude_unset=True)
     if "fadeSec" in d:
-        from .realtime import feature
-        if d["fadeSec"] is not None and not feature(db, u, "fadeChat"): raise HTTPException(403, "Fading chats are turned off")
-        if d["fadeSec"] not in FADES: raise HTTPException(400, "fadeSec must be null, 3600, 86400 or 604800")
-        c.fade_sec = d.pop("fadeSec")
+        from . import chat_privacy as CP
+        CP.check(db, u, d["fadeSec"])          # R44 item 4: offered, inside the admin's bounds; off is always allowed
+        c.fade_sec = d.pop("fadeSec"); CP.started(c, c.fade_sec, u.id)
     if d.pop("accept", None): set_state(c, u.id, request=False)
     if d.get("folder") is not None and d["folder"] not in FOLDERS and d["folder"] not in {x["id"] for x in my_lists(u)}:
         raise HTTPException(400, "Pick one of your chat lists")
@@ -326,7 +327,8 @@ def add_message(db: Session, c: M.Conv, u: M.User, kind: str, text: str, **kw) -
     urgent = kw.pop("urgent", False)  # P05: notice only; not stored on the message
     base = kw.get("send_at") or M.now_ms()
     exp = kw.pop("expires_at", None)
-    fade = (base + c.fade_sec * 1000) if c.fade_sec else None
+    from .chat_privacy import in_force
+    sec = in_force(db, c, u); fade = (base + sec * 1000) if sec else None     # R44 item 4: only while the admin offers it
     m = M.ChatMsg(conv_id=c.id, sender=u.id, kind=kind, text=text, at=base, expires_at=min(x for x in (exp, fade) if x) if (exp or fade) else None, **kw)
     db.add(m); db.flush()
     if not c.group and kind not in ("system",):
@@ -586,6 +588,22 @@ def open_once(mid: str, u: M.User = Depends(current_user), db: Session = Depends
         left = limit - (m.opened_by or []).count(u.id)
         return {"message": out, "mediaUrl": out["mediaUrl"], "showSec": r.get("showSec", 10), "replaysLeft": max(0, left)}
     return out
+
+@router.post("/conv/{cid}/screenshot")
+def conv_screenshot(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """R44 item 3, iPhone: a screenshot can't be blocked there, only noticed. While the caller's Hush protection is in force, the others in
+    the chat are told. Nothing is stored in the chat; never says "blocked". At most one per person per chat every 10 s."""
+    c = get_conv(db, cid, u)
+    from .screen_protect import on_for
+    if not on_for(db, u, "hush"): raise HTTPException(403, "Screenshot protection isn't on for you")
+    from .ratelimit import limiter, _deny
+    if (retry := limiter.hit(f"shot:{u.id}:{c.id}", 1, 10)): _deny(retry)
+    for t in [i for i in c.members if i != u.id]:
+        chat_notice(db, t, "screenshot", f"{u.name} took a screenshot", "Detected on iPhone; it can't be blocked there", "ChatRoom", {"id": c.id})
+    db.commit()
+    from .realtime import publish
+    publish([i for i in c.members if i != u.id], {"type": "conv.screenshot", "convId": c.id, "userId": u.id})
+    return {"ok": True}
 
 @router.post("/messages/{mid}/screenshot")
 def screenshot(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
