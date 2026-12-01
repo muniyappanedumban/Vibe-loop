@@ -160,3 +160,34 @@ def test_blocked_people_are_kept_apart(client, admin, monkeypatch):
         for m in db.query(C.CompetitionMatch).filter(C.CompetitionMatch.competition_id == cid, C.CompetitionMatch.round == 1):
             assert {db.get(C.CompetitionEntry, m.a_entry).captain_id, db.get(C.CompetitionEntry, m.b_entry).captain_id} != {us[0], us[1]}
         _clean(db)
+
+
+def test_no_entry_gets_two_byes_and_decide_only_on_stuck_full_matches(client, admin, monkeypatch):
+    _on(monkeypatch)
+    from app import chat_games as G
+    if "chess" not in G.RULES: return
+    for _ in range(5):
+        with SessionLocal() as db: cid, us = _comp(db, 5)
+        client.post(f"/admin/competitions/{cid}/start", headers=admin, json={"reason": "go now"})
+        with SessionLocal() as db:
+            r1 = db.query(C.CompetitionMatch).filter(C.CompetitionMatch.competition_id == cid, C.CompetitionMatch.round == 1).all()
+            assert sum(1 for m in r1 if bool(m.a_entry) != bool(m.b_entry)) == 3 and not any(not m.a_entry and not m.b_entry for m in r1)   # 3 byes, never 2 empties together
+            r2 = db.query(C.CompetitionMatch).filter(C.CompetitionMatch.competition_id == cid, C.CompetitionMatch.round == 2).all()
+            waiting = next(m for m in r2 if not m.session_id)
+            if waiting.a_entry:                                                   # one side known, the other still playing: no deciding now
+                r = client.post(f"/admin/competitions/{cid}/matches/{waiting.id}/decide", headers=admin, json={"winnerEntry": waiting.a_entry, "reason": "too early"})
+                assert r.status_code == 409
+            _clean(db)
+
+
+def test_erasing_a_captain_mid_game_is_a_walkover(client, admin, monkeypatch):
+    _on(monkeypatch)
+    from app import chat_games as G
+    if "chess" not in G.RULES: return
+    with SessionLocal() as db: cid, us = _comp(db, 2)
+    client.post(f"/admin/competitions/{cid}/start", headers=admin, json={"reason": "go now"})
+    with SessionLocal() as db:
+        m = db.query(C.CompetitionMatch).filter(C.CompetitionMatch.competition_id == cid).first(); g = db.get(M.GameSession, m.session_id)
+        C.erase(db, g.players[0]); db.commit()
+        assert db.get(C.CompetitionMatch, m.id).result_sig == "walkover" and db.get(C.Competition, cid).status == "done"
+        _clean(db)

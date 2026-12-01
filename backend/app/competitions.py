@@ -142,10 +142,18 @@ def act(cid: str, action: str, b: dict = Body(default={}), a: M.User = Depends(S
 EMPTY, STAFF_SIG = "empty", "needs_staff"   # result_sig markers: a slot nobody reached / a pairing staff must decide (a block between the two)
 
 
-def _blocked_pair(db: Session, a: "CompetitionEntry | None", b: "CompetitionEntry | None") -> bool:
-    from .v2common import blocked_between
+def _blocks(db: Session, entries: list) -> set:
+    """Every block between entrants, read once (not per pair per draw)."""
+    from sqlalchemy import Text, cast  # noqa: F401
+    ids = list({x for e in entries for x in (e.members or [e.captain_id])}) or [""]
+    rows = db.execute(select(M.Edge.user_id, M.Edge.target).where(M.Edge.kind == "block", M.Edge.user_id.in_(ids), M.Edge.target.in_(ids))).all()
+    return {(a, b) for a, b in rows} | {(b, a) for a, b in rows}
+
+
+def _blocked_pair(db: Session, a: "CompetitionEntry | None", b: "CompetitionEntry | None", blocks: set | None = None) -> bool:
     if not a or not b: return False
-    return any(blocked_between(db, x, y) for x in (a.members or [a.captain_id]) for y in (b.members or [b.captain_id]))
+    bl = blocks if blocks is not None else _blocks(db, [a, b])
+    return any((x, y) in bl for x in (a.members or [a.captain_id]) for y in (b.members or [b.captain_id]))
 
 
 def _seed(db: Session, c: Competition):
@@ -156,11 +164,12 @@ def _seed(db: Session, c: Competition):
     if len(entries) < 2: raise HTTPException(409, "At least 2 complete entries are needed")
     size = 1
     while size < len(entries): size *= 2
-    rng = secrets.SystemRandom(); seats = None
+    rng = secrets.SystemRandom(); seats = None; blocks = _blocks(db, entries); byes = size - len(entries)
     for _ in range(200):
-        rng.shuffle(entries); cand = entries + [None] * (size - len(entries))
-        pairs = [(cand[i], cand[i + 1]) for i in range(0, size, 2)]
-        if not any(_blocked_pair(db, x, y) for x, y in pairs): seats = cand; break
+        rng.shuffle(entries); it = iter(entries)
+        pairs = [(next(it), None) if i < byes else (next(it), next(it)) for i in range(size // 2)]   # at most one empty seat per pair: byes spread out
+        rng.shuffle(pairs)
+        if not any(_blocked_pair(db, x, y, blocks) for x, y in pairs): seats = [s for p in pairs for s in p]; break
     if seats is None: raise HTTPException(409, "No draw keeps people who blocked each other apart; remove an entry or decide by hand")
     rounds = size.bit_length() - 1
     c.status = "running"; c.bracket = {"size": size, "rounds": rounds}
@@ -270,18 +279,30 @@ def decide(cid: str, mid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Sess
     c = db.get(Competition, cid, with_for_update=True); m = db.get(CompetitionMatch, mid, with_for_update=True)
     if not c or not m or m.competition_id != c.id or c.status != "running": raise HTTPException(404, "Match not found")
     if m.winner_entry or m.result_sig == EMPTY: raise HTTPException(409, "This match is already decided")
-    if b.winnerEntry not in (m.a_entry, m.b_entry): raise HTTPException(422, "The winner must be one of the two entries")
+    if not (m.session_id or m.result_sig == STAFF_SIG) or not (m.a_entry and m.b_entry):
+        raise HTTPException(409, "Only a match that has both sides and is stuck (playing too long, or across a block) can be decided")
+    if b.winnerEntry not in (m.a_entry, m.b_entry) or not _entry(db, b.winnerEntry): raise HTTPException(422, "The winner must be one of the two entries, still in")
     m.session_id = None; _advance(db, c, m, b.winnerEntry, f"staff:{a.handle}")
     audit(db, a.handle, "competition.decide", f"{c.id} {m.id} {b.winnerEntry} {b.reason}"[:300]); db.commit(); return {"ok": True}
 
 
 def erase(db: Session, uid: str):
     """Account erasure: the person leaves every team (a team without members is gone: its matches become walkovers)."""
-    for e in db.scalars(select(CompetitionEntry).where(CompetitionEntry.status.in_(("in", "out", "won"))).with_for_update()):
+    from sqlalchemy import Text, cast, or_
+    mine = db.scalars(select(CompetitionEntry).where(CompetitionEntry.status.in_(("in", "out", "won")),
+                                                     or_(CompetitionEntry.captain_id == uid, cast(CompetitionEntry.members, Text).like(f'%"{uid}"%'))).with_for_update()).all()
+    for e in mine:
         if uid not in (e.members or []) and e.captain_id != uid: continue
+        was_captain = e.captain_id == uid
         e.members = [x for x in (e.members or []) if x != uid]
         if not e.members: e.status = "gone"
-        elif e.captain_id == uid: e.captain_id = e.members[0]
+        elif was_captain: e.captain_id = e.members[0]
+        if was_captain:                                                       # a live game still lists them: the other side goes through
+            for m in db.scalars(select(CompetitionMatch).where(CompetitionMatch.session_id.isnot(None), CompetitionMatch.winner_entry.is_(None),
+                                                               or_(CompetitionMatch.a_entry == e.id, CompetitionMatch.b_entry == e.id)).with_for_update()):
+                c = db.get(Competition, m.competition_id, with_for_update=True)
+                other = m.b_entry if m.a_entry == e.id else m.a_entry
+                if c and c.status == "running" and _entry(db, other): m.session_id = None; _advance(db, c, m, other, "walkover")
 
 
 # ---------------------------------------------------------------- people
