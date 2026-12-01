@@ -42,7 +42,7 @@ const LANE: [number, number][][] = [[1, 2, 3, 4, 5].map(x => [x, 7]), [1, 2, 3, 
 const YARD: [number, number][] = [[2.5, 2.5], [11.5, 2.5], [11.5, 11.5], [2.5, 11.5]];
 /** Grid cell (column, row) of a piece; the yard spots sit in its colour's corner. */
 export function cellOf(colour: number, rel: number, piece: number): [number, number] {
-  if (rel < 0) { const [x, y] = YARD[colour]; return [x + (piece % 2 ? 0.9 : -0.9), y + (piece < 2 ? -0.9 : 0.9)]; }
+  if (rel < 0) { const [x, y] = YARD[colour]; return [x + (piece % 2 ? 1 : -1), y + (piece < 2 ? -1 : 1)]; }   // centred on the yard circles
   if (rel === HOME) return [7 + [-0.6, 0, 0.6, 0][colour], 7 + [0, -0.6, 0, 0.6][colour]];
   if (rel > 50) return LANE[colour][rel - 51];
   return RING[ringOf(colour, rel)];
