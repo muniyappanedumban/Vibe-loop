@@ -17,12 +17,8 @@ router.include_router(_I18N.router)
 from .perms import perm
 STAFF = perm("config")
 def optional_user(db: Session, authorization: str) -> M.User | None:
-    if not authorization.startswith("Bearer "): return None
-    from .security import decode_access
-    try: data = decode_access(authorization[7:])
-    except jwt.PyJWTError: return None
-    u = db.get(M.User, data.get("sub"))
-    return u if u and not u.suspended and data.get("tv", 0) == (u.token_version or 0) else None
+    from .security import signed_in
+    return signed_in(db, authorization)
 
 def _has(routes, path: str, method: str) -> bool:
     for r in routes:
@@ -108,6 +104,10 @@ def put_layer(layer_key: str, override: dict = Body(...), a: M.User = Depends(ST
     if err := R.validate_layer(layer_key, override, R.layers(db)): raise HTTPException(400, err)
     if err := R.validate_theme_layer(layer_key, override, R.layers(db)): raise HTTPException(422, err)
     cur = db.get(M.KV, ("config", layer_key)); before = cur.value if cur else None
+    from .media_publish import files_in, goes_live
+    old = set(files_in(before))
+    for f in files_in(override):      # a layer is live when it is saved; files that were in it already were published then (or are old rows: saved again by staff)
+        if f not in old: goes_live(db, f, a.id, "A picture in the settings")
     db.merge(M.KV(ns="config", key=layer_key, value=override)); v = bump(db); _snapshot(db, layer_key, before, override, a, v, "put")
     audit(db, a.handle, "config.layer_put", f"{layer_key} v{v}"); db.commit(); return {"ok": True, "version": v}
 

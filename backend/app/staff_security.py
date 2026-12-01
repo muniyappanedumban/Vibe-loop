@@ -13,14 +13,14 @@
 
   GET/PUT /admin/staff/{uid}/scope · POST /admin/break-glass {reason, minutes} · DELETE /admin/break-glass · GET /admin/break-glass
 """
-import ipaddress, time
+import ipaddress
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
-from .security import audit, decode_access
+from .security import audit, proved_within
 from .perms import perm
 
 router = APIRouter()
@@ -63,17 +63,15 @@ def _ip_ok(ip: str, allow: str) -> bool:
 
 def enforce_staff(db: Session, u: M.User, request: Request):
     hours = int(_setting(db, "security.staffSessionHours") or 12)
-    try:
-        iat = int(decode_access(request.headers.get("authorization", "").split(" ", 1)[1]).get("iat", 0))
-        if time.time() - iat > hours * 3600: raise HTTPException(401, "Admin session expired — sign in again")
-    except HTTPException: raise
-    except Exception: pass
+    if not proved_within(request.headers.get("authorization", ""), hours * 3600):   # no proof time (older session, e-mail change, device sign-in): sign in, the owner too
+        raise HTTPException(401, "Admin session expired — sign in again")
     if u.role == "owner": return
     from .ratelimit import client_ip
     if not _ip_ok(client_ip(request), _setting(db, "security.adminIpAllow") or ""):
         raise HTTPException(403, "The admin console isn't available from this network")
     sc = scope(db, u.id)
-    mod = _module_of(request.url.path, request.query_params.get("module"))
+    from .route_path import route_path
+    mod = _module_of(route_path(request.scope), request.query_params.get("module"))
     if sc["modules"] and mod and mod not in sc["modules"]: raise HTTPException(403, f"Your admin access doesn't cover {mod.capitalize()}")
     z = request.query_params.get("zone") or request.query_params.get("state")
     if sc["zones"] and z and z not in sc["zones"]: raise HTTPException(403, f"Your admin access doesn't cover {z}")

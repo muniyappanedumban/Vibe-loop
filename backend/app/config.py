@@ -80,7 +80,8 @@ REDIS_URL = os.environ.get("REDIS_URL", "").strip() or None
 # Set to 1 only when the API sits behind a proxy/load balancer you control that sets X-Forwarded-For.
 TRUST_PROXY = os.environ.get("TRUST_PROXY", "0") == "1"
 # Signed links for private chat attachments (opened outside the app, without the bearer header).
-MEDIA_LINK_TTL_SEC = int(os.environ.get("MEDIA_LINK_TTL_SEC", "86400"))
+MEDIA_LINK_TTL_SEC = int(os.environ.get("MEDIA_LINK_TTL_SEC", "900"))      # chat files: a link lives at most this long (one window, no grace); 15 min
+STORE_LINK_TTL_SEC = int(os.environ.get("STORE_LINK_TTL_SEC", "300"))      # a paid file's link: 5 min
 
 # Optional read replica (streaming replica / PgBouncer pool pointing at it). Unset → reads use the primary.
 # Only endpoints that explicitly depend on get_read_db use it; replicas lag, so never read-your-own-writes paths.

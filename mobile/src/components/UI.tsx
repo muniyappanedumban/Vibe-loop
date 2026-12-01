@@ -1,7 +1,8 @@
+import { useScrollHost, ScrollHostCtx, BackToTop } from './ScrollHost';
 import React from 'react';
 import { PressScale, CountUp } from '../lib/motion';
 import { isRtl } from '../lib/rtl';
-import { View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Platform, Image, KeyboardAvoidingView, ActivityIndicator } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Platform, Image, KeyboardAvoidingView, ActivityIndicator, Keyboard } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, LinearGradient as SG, Stop, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,14 +18,16 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
   /** Infinite scroll: called (at most once per 800 ms) when the user is within ~1.5 screens of the end. */ onEndReached?: () => void;
   /** Scroll position + viewport height, for screens that track what's on screen (view pings). */ onScrollY?: (y: number, viewportH: number) => void }) {
   const ins = useSafeAreaInsets(); const lastEnd = React.useRef(0);
-  const onScroll = (onEndReached || onScrollY) ? (e: any) => {
+  const extra = (onEndReached || onScrollY) ? (e: any) => {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
     onScrollY?.(contentOffset.y, layoutMeasurement.height);
     if (onEndReached && contentOffset.y + layoutMeasurement.height > contentSize.height - layoutMeasurement.height * 1.5 && Date.now() - lastEnd.current > 800) { lastEnd.current = Date.now(); onEndReached(); }
   } : undefined;
-  const inner = <View style={[{ paddingTop: ins.top + 8, paddingHorizontal: pad ? S.lg + 4 : 0, paddingBottom: bottom }, style]}>{children}</View>;
+  const sh = useScrollHost(extra);
+  const inner = <View ref={sh.inner} collapsable={false} style={[{ paddingTop: ins.top + 8, paddingHorizontal: pad ? S.lg + 4 : 0, paddingBottom: bottom }, style]}>{children}</View>;
   // KeyboardAvoidingView: Android is edge-to-edge, so the keyboard would otherwise cover fields low on the page.
-  return <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.bg }}>{scroll ? <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScroll={onScroll} scrollEventThrottle={onScroll ? 100 : undefined}>{inner}</ScrollView> : inner}</KeyboardAvoidingView>;
+  const outerKav = React.useContext(FooterHostCtx);  // inside FooterHost the outer KAV handles the keyboard (no double padding)
+  return <KeyboardAvoidingView behavior="padding" enabled={!outerKav} style={{ flex: 1, backgroundColor: C.bg }}>{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScroll={sh.onScroll} scrollEventThrottle={100}>{inner}</ScrollView><BackToTop show={sh.far} onPress={sh.toTop} tint={C.violet} /></ScrollHostCtx.Provider> : inner}</KeyboardAvoidingView>;
 }
 
 export function Header({ title, sub, right, back = true }: { title: string; sub?: string; right?: React.ReactNode; back?: boolean }) {
@@ -273,3 +276,18 @@ const st = StyleSheet.create({
   rowIcon: { width: 42, height: 42, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   toast: { position: 'absolute', left: 20, right: 20, bottom: 110, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 18, zIndex: 99 },
 });
+/** A screen's main action, fixed at the bottom above the safe-area inset (owner 30 Nov). Put it after </Screen>, inside
+ *  the screen's flex:1 View, so it never scrolls away; Screen keeps its bottom padding so nothing hides under it. */
+export function FixedFooter({ children, bg = C.bg }: { children: React.ReactNode; bg?: string }) {
+  const ins = useSafeAreaInsets(); const [kb, setKb] = React.useState(false);
+  // While the keyboard is up the home-indicator inset isn't needed: keep the button flush above the keyboard
+  React.useEffect(() => { const a = Keyboard.addListener('keyboardWillShow', () => setKb(true)); const b = Keyboard.addListener('keyboardWillHide', () => setKb(false));
+    const c = Keyboard.addListener('keyboardDidShow', () => setKb(true)); const d = Keyboard.addListener('keyboardDidHide', () => setKb(false)); return () => { a.remove(); b.remove(); c.remove(); d.remove(); }; }, []);
+  return <View style={{ paddingHorizontal: S.lg + 4, paddingTop: 10, paddingBottom: kb ? 10 : Math.max(ins.bottom, 10), backgroundColor: bg, borderTopWidth: 1, borderTopColor: C.line, flexDirection: 'row', gap: 8 }}>{children}</View>;
+}
+/** Wraps a screen that has a FixedFooter: the keyboard pushes the footer up instead of covering it (vibeloop3 L1); the inner Screen then skips its own KAV.
+ *  Use in place of the screen's outer <View style={{ flex: 1 }}>. */
+export function FooterHost({ children }: { children: React.ReactNode }) {
+  return <FooterHostCtx.Provider value={true}><KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>{children}</KeyboardAvoidingView></FooterHostCtx.Provider>;
+}
+const FooterHostCtx = React.createContext(false);

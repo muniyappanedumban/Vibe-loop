@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 3 (Glow): Local Pulse · Skill Swap Board · Ask Box · Memory Lane · Goal Ladder · Wish Shelf.
 // Every screen talks to /addons/b3/* — the server enforces the admin switches (addons.glow.*) and every rule.
 import React, { useCallback, useState } from 'react';
@@ -50,7 +51,7 @@ export function LocalPulse() {
       <Chip label="All areas" active={!area} onPress={() => setArea(null)} />
       {(areas || []).map(x => <Chip key={x.area} label={`${x.area} · ${x.count}`} active={area?.toLowerCase() === x.area.toLowerCase()} onPress={() => setArea(x.area)} />)}
     </View>
-    <Section title={area ? `In ${area}` : 'Latest'}>
+    <CollapsibleSection screen="LocalPulse" id="latest" index={0} title={area ? `In ${area}` : 'Latest'}>
       {!d ? <Wait err={err} retry={reload} /> : !d.items.length ? <Empty text="No live updates here. Updates fade after a few hours." /> : d.items.map(p =>
         <Card key={p.id} style={{ marginBottom: S.sm }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Tag label={p.area} /><Text style={T.tiny}>{ago(p.at)}</Text></View>
@@ -61,7 +62,7 @@ export function LocalPulse() {
               : <Btn small kind="ghost" icon="flag" title="Report" onPress={() => run(() => call('POST', `/addons/b3/pulse/${p.id}/report`, { reason: 'Reported from Local Pulse' }), 'Thanks — our team will review it', refresh)} />}
           </View>
         </Card>)}
-    </Section>
+    </CollapsibleSection>
   </Screen>{toast}</View>;
 }
 
@@ -93,20 +94,20 @@ export function SkillSwapBoard() {
       <Btn title="Add listing" disabled={busy || teach.trim().length < 2 || learn.trim().length < 2} onPress={add} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <Section title="My listings">{!d.mine.length ? <Empty text="Add a listing to find a match." /> : d.mine.map(s => <Card key={s.id} style={{ marginBottom: S.sm }}>
+      <CollapsibleSection screen="SkillSwapBoard" id="my-listings" index={0} title="My listings">{!d.mine.length ? <Empty text="Add a listing to find a match." /> : d.mine.map(s => <Card key={s.id} style={{ marginBottom: S.sm }}>
         <Text style={T.h3}>{s.teach} ⇄ {s.learn}</Text>{!s.open ? <Tag label="CLOSED" color={C.inkSoft} bg={C.line} /> : null}
         {s.open ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
           <Btn small title="Find matches" disabled={busy} onPress={() => find(s.id)} />
           <Btn small kind="ghost" title="Close" onPress={() => run(() => call('DELETE', `/addons/b3/skills/${s.id}`), 'Closed', refresh)} />
         </View> : null}
         {matches?.id === s.id ? (matches.rows.length ? matches.rows.map(m => <SkillCard key={m.id} s={m} req />) : <Empty text="No matches yet — check back soon." />) : null}
-      </Card>)}</Section>
-      <Section title="Requests">{!swaps?.length ? <Empty text="No swap requests yet." /> : swaps.map(s => <Row key={s.id} icon="users"
+      </Card>)}</CollapsibleSection>
+      <CollapsibleSection screen="SkillSwapBoard" id="requests" index={1} title="Requests">{!swaps?.length ? <Empty text="No swap requests yet." /> : swaps.map(s => <Row key={s.id} icon="users"
         title={s.incoming ? `${name(s.from)} wants a swap` : `You asked ${name(s.to)}`} sub={`${s.listing ? `${s.listing.teach} ⇄ ${s.listing.learn} · ` : ''}${s.status}`}
         right={s.incoming && s.status === 'pending' ? <View style={{ flexDirection: 'row', gap: 6 }}>
-          <Btn small title="Accept" onPress={() => answer(s, 'accept')} /><Btn small kind="ghost" title="Decline" onPress={() => answer(s, 'decline')} /></View> : undefined} />)}</Section>
-      <Section title="Board"><Field value={q} onChangeText={setQ} placeholder="Search skills" />
-        {!shown.length ? <Empty text="Nothing on the board yet." /> : shown.map(s => <SkillCard key={s.id} s={s} req />)}</Section>
+          <Btn small title="Accept" onPress={() => answer(s, 'accept')} /><Btn small kind="ghost" title="Decline" onPress={() => answer(s, 'decline')} /></View> : undefined} />)}</CollapsibleSection>
+      <CollapsibleSection screen="SkillSwapBoard" id="board" index={2} title="Board"><Field value={q} onChangeText={setQ} placeholder="Search skills" />
+        {!shown.length ? <Empty text="Nothing on the board yet." /> : shown.map(s => <SkillCard key={s.id} s={s} req />)}</CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }
@@ -127,7 +128,7 @@ function AskBoxOf({ target }: { target: string }) {
       <Card><Field label="Your question" value={txt} onChangeText={setTxt} maxLength={300} multiline placeholder="What got you started?" />
         <Toggle value={anon} onChange={setAnon} label="Hide my name from them (staff can still see it)" />
         <Btn title={busy ? 'Sending…' : 'Send question'} disabled={busy || txt.trim().length < 3} onPress={send} style={{ marginTop: 8 }} /></Card>
-      <Section title="Answered">{!d.answered.length ? <Empty text="No answers yet." /> : d.answered.map(q => <QCard key={q.id} q={q} />)}</Section>
+      <CollapsibleSection screen="AskBox" id="answered" index={0} title="Answered">{!d.answered.length ? <Empty text="No answers yet." /> : d.answered.map(q => <QCard key={q.id} q={q} />)}</CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }
@@ -171,17 +172,17 @@ export function MemoryLane() {
   return <View style={{ flex: 1 }}><Screen>
     <Header title="Memory Lane" sub={d ? `On this day · ${d.day}` : 'Your posts from years past'} />
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <Section title="On this day">{!d.onThisDay.length ? <Empty text="No posts from this day in earlier years — come back tomorrow." /> : d.onThisDay.map(p => <Card key={p.id} style={{ marginBottom: S.sm }}>
+      <CollapsibleSection screen="MemoryLane" id="on-this-day" index={0} title="On this day">{!d.onThisDay.length ? <Empty text="No posts from this day in earlier years — come back tomorrow." /> : d.onThisDay.map(p => <Card key={p.id} style={{ marginBottom: S.sm }}>
         <Tag label={`${thisYear - p.year} YEAR${thisYear - p.year > 1 ? 'S' : ''} AGO`} /><Text style={[T.body, { marginTop: 6 }]}>{p.text}</Text>
         {p.pinId ? <Text style={[T.small, { marginTop: 6 }]}>Pinned ✓</Text> : <>
           <Field value={notes[p.id] || ''} onChangeText={t => setNotes({ ...notes, [p.id]: t })} maxLength={200} placeholder="Add a note (optional)" />
           <Btn small icon="pin" title="Pin memory" disabled={busy} onPress={() => run(() => call('POST', '/addons/b3/memories', { postId: p.id, note: (notes[p.id] || '').trim() }), 'Pinned', reload)} /></>}
-      </Card>)}</Section>
-      <Section title="Pinned memories">{!d.pinned.length ? <Empty text="Pin a memory to keep it here." /> : d.pinned.map(m => <Card key={m.id} style={{ marginBottom: S.sm }}>
+      </Card>)}</CollapsibleSection>
+      <CollapsibleSection screen="MemoryLane" id="pinned-memories" index={1} title="Pinned memories">{!d.pinned.length ? <Empty text="Pin a memory to keep it here." /> : d.pinned.map(m => <Card key={m.id} style={{ marginBottom: S.sm }}>
         <Text style={T.tiny}>{new Date(m.post.at).toDateString()}</Text><Text style={[T.body, { marginTop: 4 }]}>{m.post.text}</Text>
         {m.note ? <Text style={[T.small, { marginTop: 4 }]}>“{m.note}”</Text> : null}
         <Btn small kind="ghost" title="Unpin" onPress={() => run(() => call('DELETE', `/addons/b3/memories/${m.id}`), 'Unpinned', reload)} style={{ marginTop: 6 }} />
-      </Card>)}</Section>
+      </Card>)}</CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }
@@ -211,8 +212,8 @@ export function GoalLadder() {
         <Btn small title="Create goal" disabled={busy || title.trim().length < 2 || !steps.some(s => s.trim())} onPress={create} />
       </View></Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <Section title="My goals">{!d.goals.length ? <Empty text="No goals yet — add your first above." /> : d.goals.map(g => <GoalCard key={g.id} g={g} />)}</Section>
-      <Section title="Friends’ goals">{!d.friends?.length ? <Empty text="Your friends haven’t posted goals yet." /> : d.friends.map(g => <GoalCard key={g.id} g={g} />)}</Section>
+      <CollapsibleSection screen="GoalLadder" id="my-goals" index={0} title="My goals">{!d.goals.length ? <Empty text="No goals yet — add your first above." /> : d.goals.map(g => <GoalCard key={g.id} g={g} />)}</CollapsibleSection>
+      <CollapsibleSection screen="GoalLadder" id="friends-goals" index={1} title="Friends’ goals">{!d.friends?.length ? <Empty text="Your friends haven’t posted goals yet." /> : d.friends.map(g => <GoalCard key={g.id} g={g} />)}</CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }
@@ -245,10 +246,10 @@ export function WishShelf() {
       <Field label="Note (optional)" value={note} onChangeText={setNote} maxLength={200} placeholder="Size, colour…" />
       <Btn title="Add to shelf" disabled={busy || title.trim().length < 2} onPress={add} /></Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <Section title="My shelf">{!d.items.length ? <Empty text="Your shelf is empty." /> : d.items.map(w => <Item key={w.id} w={w}>
-        <Btn small kind="ghost" title="Remove" onPress={() => run(() => call('DELETE', `/addons/b3/wishes/${w.id}`), 'Removed', reload)} style={{ marginTop: 6 }} /></Item>)}</Section>
-      <Section title="Friends’ shelves">{!d.friends.length ? <Empty text="No friend has a shelf yet." /> : d.friends.map(x => x.user && <Row key={x.user.id} icon="gift"
-        title={x.user.name} sub={`${x.count} wish${x.count === 1 ? '' : 'es'}`} onPress={() => setOf(x.user!.id)} />)}</Section>
+      <CollapsibleSection screen="WishShelf" id="my-shelf" index={0} title="My shelf">{!d.items.length ? <Empty text="Your shelf is empty." /> : d.items.map(w => <Item key={w.id} w={w}>
+        <Btn small kind="ghost" title="Remove" onPress={() => run(() => call('DELETE', `/addons/b3/wishes/${w.id}`), 'Removed', reload)} style={{ marginTop: 6 }} /></Item>)}</CollapsibleSection>
+      <CollapsibleSection screen="WishShelf" id="friends-shelves" index={1} title="Friends’ shelves">{!d.friends.length ? <Empty text="No friend has a shelf yet." /> : d.friends.map(x => x.user && <Row key={x.user.id} icon="gift"
+        title={x.user.name} sub={`${x.count} wish${x.count === 1 ? '' : 'es'}`} onPress={() => setOf(x.user!.id)} />)}</CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }

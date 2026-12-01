@@ -73,7 +73,7 @@ def promos(placement: str | None = None, country: str | None = None, state: str 
     u = optional_user(db, authorization)
     c = ((u.profile or {}).get("country") if u else None) or country or x_country or ("IN" if u else "")
     s = (u.state if u else None) or (state if not u else "") or ""
-    if not R.resolve(db, u, country=c or None)["features"].get("promos", True): return []
+    if not R.resolve(db, u, country=c or None)["features"].get("promos") is True: return []
     return [promo_json(p) for p in select_promos(db, c, s, placement)]
 
 # ---------- admin ----------
@@ -114,6 +114,7 @@ def admin_create(b: PromoIn, a: M.User = Depends(STAFF), db: Session = Depends(g
     t = b.target.out(); check_target(t)
     p = M.Promo(title=b.title.strip(), body=b.body.strip(), kind=b.kind, media_url=b.mediaUrl, url=b.url, cta=b.cta, placement=list(dict.fromkeys(b.placement)),
                 target=t, start_at=b.startAt, end_at=b.endAt, active=b.active, priority=b.priority, by=a.handle)
+    if p.active: from .media_publish import goes_live; goes_live(db, p.media_url, a.id)
     db.add(p); db.flush(); audit(db, a.handle, "promo.create", f"{p.id} {p.title}"); db.commit(); return promo_json(p, True)
 
 @router.patch("/admin/promos/{pid}")
@@ -129,6 +130,7 @@ def admin_patch(pid: str, b: PromoPatch, a: M.User = Depends(STAFF), db: Session
         elif k in ("kind", "active", "priority") and v is None: continue
         else: setattr(p, m.get(k, k), v)
     if p.start_at and p.end_at and p.end_at <= p.start_at: raise HTTPException(400, "endAt must be after startAt")
+    if p.active: from .media_publish import goes_live; goes_live(db, p.media_url, a.id)
     audit(db, a.handle, "promo.update", f"{p.id} {','.join(d)}"); db.commit(); return promo_json(p, True)
 
 @router.delete("/admin/promos/{pid}")
@@ -141,6 +143,6 @@ def admin_delete(pid: str, a: M.User = Depends(STAFF), db: Session = Depends(get
 def admin_preview(country: str = "IN", state: str = "", placement: str | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if placement and placement not in PLACEMENTS: raise HTTPException(400, "Unknown placement")
     c, s = country.upper()[:2], state.upper()[:3]
-    enabled = R.resolve(db, None, country=c or None)["features"].get("promos", True)
+    enabled = R.resolve(db, None, country=c or None)["features"].get("promos") is True
     return {"country": c, "state": s, "zones": sorted(zones_for(db, c, s)), "enabled": enabled, "placement": placement,
             "items": [promo_json(p, True) for p in select_promos(db, c, s, placement)]}

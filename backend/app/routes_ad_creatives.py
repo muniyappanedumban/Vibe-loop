@@ -38,8 +38,9 @@ REVIEW = perm("adreview")   # India-only §14: campaign reviewers review, nothin
 DAY = 86_400_000
 LEAD_DAYS = 90
 FORMATS = ("image", "video", "carousel", "blink", "flick", "click_to_chat", "lead_form")
-FORMAT_PLACEMENTS = {"image": ("feed", "explore"), "video": ("feed", "explore", "flicks"), "carousel": ("feed", "explore"), "blink": ("blinks",),
-                     "flick": ("flicks",), "click_to_chat": ("feed", "explore"), "lead_form": ("feed", "explore")}
+_HUSH = ("hush_inbox", "hush_moods", "hush_channels", "hush_directory")   # a quiet card only: image or click-to-chat, never video in Hush
+FORMAT_PLACEMENTS = {"image": ("feed", "explore") + _HUSH, "video": ("feed", "explore", "flicks"), "carousel": ("feed", "explore"), "blink": ("blinks",),
+                     "flick": ("flicks",), "click_to_chat": ("feed", "explore") + _HUSH, "lead_form": ("feed", "explore")}
 CTAS = ("Learn more", "Shop now", "Sign up", "Book now", "Contact us", "Message us", "Download", "Get offer", "Apply now", "Watch more")
 LEAD_FIELDS = ("name", "phone", "email", "city")
 SAFETY_DEFAULTS = {"blockedTerms": ["guaranteed returns", "miracle cure", "100% cure", "get rich quick", "fairness cream", "lose 10 kg in"],
@@ -124,6 +125,10 @@ def validate(db: Session, owner_id: str, fmt: str, media: list[dict], b) -> None
         if fmt == "flick" and d and not 5 <= d <= 60: raise HTTPException(400, "Flick ads are 5–60 seconds")
         if fmt == "blink" and mf.kind == "video" and d and d > 15: raise HTTPException(400, "Blink ads are at most 15 seconds")
         if m.get("url") and not str(m["url"]).startswith("https://"): raise HTTPException(400, "Card links must be https://")
+    from .system_voice import impersonates   # ONE LIST 1554: an ad never reads like a notice from VibeLoop (shared with promotions)
+    adv = db.scalar(select(A.Advertiser.business_name).where(A.Advertiser.owner_id == owner_id).limit(1))
+    if (w := impersonates(getattr(b, "title", ""), getattr(b, "body", ""), getattr(b, "cta", ""), adv, *[m.get("headline") for m in media])):
+        raise HTTPException(400, f"An ad can't read like a VibeLoop notice (found “{w}”)")
     if b.url and not b.url.startswith("https://"): raise HTTPException(400, "Landing page must be https://")
     if fmt == "click_to_chat" and b.cta != "Message us": raise HTTPException(400, "Click-to-chat ads use the 'Message us' button")
     if fmt == "lead_form":
@@ -139,7 +144,7 @@ def cr_json(db: Session, cr: AdCreative, full: bool = True) -> dict:
     items = []
     for m in cr.media or []:
         mf = db.get(M.MediaFile, (m or {}).get("mediaId") or "")
-        if mf: items.append({"mediaId": mf.id, "url": media_url(mf), "kind": mf.kind, "durationSec": mf.duration_sec, "headline": m.get("headline"), "link": m.get("url")})
+        if mf: items.append({"mediaId": mf.id, "url": media_url(mf), "view": __import__("app.media_links", fromlist=["link"]).link(db, media_url(mf), mf.owner_id), "kind": mf.kind, "durationSec": mf.duration_sec, "headline": m.get("headline"), "link": m.get("url")})
     d = {"id": cr.id, "campaignId": cr.campaign_id, "format": cr.format, "title": cr.title, "body": cr.body, "cta": cr.cta, "url": cr.url, "media": items,
          "leadForm": {k: v for k, v in (cr.lead_form or {}).items() if k in ("fields", "privacyUrl", "thankYou")} or None,
          "placements": list(FORMAT_PLACEMENTS[cr.format])}
@@ -154,7 +159,8 @@ def has_creatives(db: Session, cid: str) -> bool:
 def for_slot(db: Session, c: A.Campaign, place: str, u: M.User) -> AdCreative | None:
     """Approved creative of this campaign that fits the placement (rotates by viewer so each sees a stable one)."""
     from .promo_settings import format_on  # Promotion Centre format switches: a format that is off is never served
-    teen = bool((u.profile or {}).get("teen"))
+    from .ads_auction import known_adult
+    teen = not known_adult(u)   # or not known to be 18
     ok = [x for x in db.scalars(select(AdCreative).where(AdCreative.campaign_id == c.id, AdCreative.status == "approved").order_by(AdCreative.at)).all()
           if place in FORMAT_PLACEMENTS[x.format] and not (teen and x.format == "lead_form") and format_on(db, x.format)]
     return ok[sum(map(ord, u.id)) % len(ok)] if ok else None
@@ -220,6 +226,11 @@ def submit_creative(crid: str, u: M.User = Depends(current_user), db: Session = 
     blocks = [f for f in cr.safety["flags"] if f["level"] == "block"]
     if blocks:
         db.commit(); raise HTTPException(400, "Fix before submitting: " + "; ".join(f"{f['code'].replace('_', ' ')} ({f['detail']})" for f in blocks))
+    from .media_publish import may_publish
+    for n, m in enumerate(cr.media or [], 1):
+        mf = db.get(M.MediaFile, m.get("mediaId") or "")
+        if not mf: raise HTTPException(400, f"File {n} is gone. Upload it again")
+        if why := may_publish(db, mf, a.owner_id): raise HTTPException(400, f"File {n}: {why}")
     cr.status = "pending"; audit(db, u.handle, "creative.submit", cr.id); db.commit()
     return cr_json(db, cr)
 
@@ -260,7 +271,7 @@ def submit_lead(crid: str, b: LeadIn, u: M.User = Depends(current_user), db: Ses
     from .crypto_store import encrypt
     cr = db.get(AdCreative, crid)
     if not cr or cr.format != "lead_form" or cr.status != "approved": raise HTTPException(404, "Form not found")
-    if (u.profile or {}).get("teen"): raise HTTPException(403, "Lead forms are for adults")
+    from .adult import need_adult; need_adult(u, "Lead forms are for adults")
     if not b.consent: raise HTTPException(400, "Tick the box to share your details with this business")
     if not _shown(db, cr, u): raise HTTPException(404, "Form not found")
     want = (cr.lead_form or {}).get("fields") or []
@@ -313,8 +324,10 @@ def review_creative(crid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Ses
     if b.action == "approve":
         flags = check(db, cr, c) if c else []
         if any(f["level"] == "block" for f in flags): raise HTTPException(400, "Brand-safety block flags must be fixed by the advertiser first")
-        for m in cr.media or []:
-            if (mf := db.get(M.MediaFile, m.get("mediaId") or "")): mf.public = True  # approved ad media is public content
+        from .media_publish import publish_for_review
+        for n, m in enumerate(cr.media or [], 1):   # approved ad media is public content; nothing is saved unless every file passes
+            mf = db.get(M.MediaFile, m.get("mediaId") or "")
+            publish_for_review(db, mf, mf.owner_id if mf else "", f"File {n} of this ad")
     elif not b.note.strip(): raise HTTPException(400, "Tell the advertiser why it was rejected")
     cr.status = "approved" if b.action == "approve" else "rejected"; cr.review_note, cr.reviewed_by = b.note, a.handle
     adv = db.get(A.Advertiser, cr.advertiser_id)

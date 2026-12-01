@@ -43,7 +43,7 @@ export function SecurityCenter({ navigation }: any) {
         <Card>
           <Row icon="flag" title="Account standing" sub="Removed content, limits and your appeals" onPress={() => navigation.navigate('AccountStanding')} />
           <Row icon="download" title="Download my data" sub="A copy of everything we keep about you" onPress={() => navigation.navigate('MyData')} />
-          <Row icon="close" tint={C.danger} title="Delete account" sub="Erased after a grace period you can cancel" onPress={() => navigation.navigate('DeleteAccount')} />
+          <Row icon="close" tint={C.danger} title="Delete account" sub="Signed out and hidden now, erased later; you can cancel" onPress={() => navigation.navigate('DeleteAccount')} />
         </Card>
       </Section>
       {sec.newDeviceAlerts !== false ? <Text style={[T.small, { marginTop: S.md }]}>You'll get a notification whenever your account signs in on a new device.</Text> : null}

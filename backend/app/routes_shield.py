@@ -45,7 +45,8 @@ def checks(db: Session, u: M.User) -> list[dict]:
     who = p.get("who_can_message", "everyone")
     add("who_can_message", "risk" if teen and who == "everyone" else "warn" if who == "everyone" else "ok", "Who can message you",
         "Anyone can start a chat with you." if who == "everyone" else "Only people you allow can message you.", "HushPrivacy", "who_can_message")
-    glow_public = not p.get("social_private")
+    from .private_account import is_private
+    glow_public = not is_private(u)
     add("glow_visibility", "risk" if teen and glow_public else "ok", "Glow profile visibility", ("Your Glow profile is public — " + ("we recommend private for under-18s." if teen else "anyone can see your posts."))
         if glow_public else "Private: only approved followers see your posts.", "GlowPrivacy", "social_private")
     add("last_seen", "ok" if not u.last_seen_visible else "warn" if teen else "ok", "Last seen", "Others can see when you were last online." if u.last_seen_visible
@@ -55,7 +56,10 @@ def checks(db: Session, u: M.User) -> list[dict]:
         live = db.scalar(select(func.count()).select_from(OrbitShare).where(OrbitShare.owner_id == u.id, OrbitShare.ended_at == None, OrbitShare.expires_at > now)) or 0  # noqa: E711
     except Exception: live = 0
     add("location", "warn" if live else "ok", "Live location", f"You're sharing live location with {live} person(s). Stop any you no longer need." if live else "You're not sharing live location.", "OrbitShares")
-    add("recovery_email", "ok" if u.verified else "warn", "Recovery email", "Verified — you can recover your account." if u.verified else "Verify your email so you can recover your account.", "Account", "email")
+    from .signup_proof import by_phone_only, says_proved
+    proved = says_proved(db, u)
+    add("recovery_email", "ok" if proved else "warn", "Recovery email", "Verified — you can recover your account." if proved else "You signed up with your phone and this email was never confirmed, so it can't be used to recover your account. Sign in by SMS; for help, ask for account recovery." if by_phone_only(u)
+        else "Verify your email so you can recover your account.", "Account", "email")
     blocked = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.user_id == u.id, M.Edge.kind == "block")) or 0
     add("blocked", "ok", "Blocked accounts", f"You've blocked {blocked} account(s). Review the list any time.", "Blocked")
     return out

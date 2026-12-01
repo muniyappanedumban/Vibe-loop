@@ -236,7 +236,9 @@ def get_personalization(u: M.User = Depends(current_user)):
 
 @router.put("/me/personalization")
 def put_personalization(b: PersonalizationIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh_settings; fresh_settings(db, u)
     cur = RK.personalization(u); ch = b.model_dump(exclude_none=True)
+    if cur.get("locked") and (b.activity or b.crossModule): raise HTTPException(403, "Personalised ranking is always off for accounts under 18")
     new = {"activity": ch.get("activity", cur["activity"]), "crossModule": ch.get("crossModule", cur["crossModule"]), "at": M.now_ms(), "resetAt": cur.get("resetAt")}
     u.settings = {**(u.settings or {}), "personalization": new}
     from .security import audit as _audit
@@ -248,6 +250,7 @@ def put_personalization(b: PersonalizationIn, u: M.User = Depends(current_user),
 def reset_recommendations(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Reset recommendation history (spec §11): learned signals before now stop counting. Your explicit choices
     (interests, Not interested, mutes) are kept — reset those on the Content preferences page."""
+    from .private_account import fresh_settings; fresh_settings(db, u)
     p = RK.personalization(u); p["resetAt"] = M.now_ms()
     u.settings = {**(u.settings or {}), "personalization": p}
     audit(db, u.handle, "personalization.reset", ""); db.commit(); return {"ok": True, "resetAt": p["resetAt"]}

@@ -7,6 +7,7 @@ from app import journal as J
 from app import gst
 from app.routes_money import mark_paid
 from tests.conftest import login
+pytestmark = pytest.mark.usefixtures("dated")   # who buys and sells here is an adult; the seed's people have no date
 
 DAY = 86_400_000
 PREV = "2026-10"   # a month that has ended

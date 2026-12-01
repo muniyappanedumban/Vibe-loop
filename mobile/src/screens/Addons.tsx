@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '../components/Collapsible';
 // VibeLoop add-ons (batch 1). Every screen talks to /addons/* and respects the admin switches (addons.glow.* / addons.hush.*).
 // Glow: Daily Spark · Time Capsules · Kudos.  Hush: Pacts · Hush Tab · Safe Arrival.  Hubs: GlowExtras · HushExtras.
 import React, { useCallback, useState } from 'react';
@@ -96,8 +97,8 @@ export function Capsules() {
       <Btn title={busy ? 'Sealing…' : 'Seal capsule'} icon="lock" disabled={busy || !f.title.trim() || !f.text.trim()} onPress={make} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <Section title={`Your capsules · ${d.mine.length}`}><Card>{d.mine.map(c => <Item key={c.id} c={c} />)}{!d.mine.length ? <Text style={T.small}>None yet.</Text> : null}</Card></Section>
-      {d.opened.length ? <Section title="Opened by your Squad"><Card>{d.opened.map(c => <Item key={c.id} c={c} />)}</Card></Section> : null}
+      <CollapsibleSection screen="Capsules" id="your-capsules" index={0} title={`Your capsules · ${d.mine.length}`}><Card>{d.mine.map(c => <Item key={c.id} c={c} />)}{!d.mine.length ? <Text style={T.small}>None yet.</Text> : null}</Card></CollapsibleSection>
+      {d.opened.length ? <CollapsibleSection screen="Capsules" id="opened-by-your-squad" index={1} title="Opened by your Squad"><Card>{d.opened.map(c => <Item key={c.id} c={c} />)}</Card></CollapsibleSection> : null}
     </>}
   </Screen>{toast}</View>;
 }
@@ -116,10 +117,10 @@ export function Kudos() {
         <Field label="Note (optional)" value={note} onChangeText={setNote} maxLength={140} placeholder="Your tips saved my trip" />
         <Btn title={busy ? 'Sending…' : 'Send kudos'} icon="heart" disabled={busy || to.trim().length < 2 || d.left < 1} onPress={give} />
       </Card>
-      <Section title="Kudos Board · this week"><Card>{d.board.map((b, i) => <Row key={b.user?.id ?? i} icon="star" tint={i < 3 ? C.tangerine : C.violet} title={`${i + 1}. ${b.user?.name}`} sub={b.user?.handle} right={<Tag label={String(b.count)} />} />)}
-        {!d.board.length ? <Text style={T.small}>No kudos this week yet — be the first.</Text> : null}</Card></Section>
-      <Section title="Your badges"><Card><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{Object.entries(d.totals).map(([l, n]) => <Tag key={l} label={`${l} · ${n}`} />)}</View></Card></Section>
-      {d.received.length ? <Section title="Received"><Card>{d.received.map(k => <Row key={k.id} icon="heart" title={`${k.label} from ${k.from?.name}`} sub={[k.note, ago(k.at)].filter(Boolean).join(' · ')} />)}</Card></Section> : null}
+      <CollapsibleSection screen="Kudos" id="kudos-board-this-week" index={0} title="Kudos Board · this week"><Card>{d.board.map((b, i) => <Row key={b.user?.id ?? i} icon="star" tint={i < 3 ? C.tangerine : C.violet} title={`${i + 1}. ${b.user?.name}`} sub={b.user?.handle} right={<Tag label={String(b.count)} />} />)}
+        {!d.board.length ? <Text style={T.small}>No kudos this week yet — be the first.</Text> : null}</Card></CollapsibleSection>
+      <CollapsibleSection screen="Kudos" id="your-badges" index={1} title="Your badges"><Card><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{Object.entries(d.totals).map(([l, n]) => <Tag key={l} label={`${l} · ${n}`} />)}</View></Card></CollapsibleSection>
+      {d.received.length ? <CollapsibleSection screen="Kudos" id="received" index={2} title="Received"><Card>{d.received.map(k => <Row key={k.id} icon="heart" title={`${k.label} from ${k.from?.name}`} sub={[k.note, ago(k.at)].filter(Boolean).join(' · ')} />)}</Card></CollapsibleSection> : null}
     </>}
   </Screen>{toast}</View>;
 }
@@ -182,7 +183,7 @@ export function HushTab({ route }: any) {
 }
 
 // ---------------- Hush · Safe Arrival ----------------
-type SA = { id: string; note: string; dueAt: number; status: string; user: U; watchers: U[] };
+type SA = { id: string; warning?: string | null; note: string; dueAt: number; status: string; user: U; watchers: U[] };
 export function SafeArrival() {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ mine: SA | null; watching: SA[] }>('/addons/safe-arrival');
   const [fr] = useLoad<{ friends: { id: string; name: string; handle: string }[] }>('/friends');
@@ -192,8 +193,9 @@ export function SafeArrival() {
   return <View style={{ flex: 1 }}><Screen>
     <Header title="Safe Arrival" sub="Your people get a nudge if you don’t check in" />
     {!d ? <Wait err={err} retry={reload} /> : d.mine ? <Card style={{ borderColor: d.mine.status === 'alerted' ? C.danger : C.violet }}>
-      <Text style={T.tiny}>{d.mine.status === 'alerted' ? 'OVERDUE — YOUR WATCHERS WERE ALERTED' : 'ACTIVE'}</Text>
+      <Text style={T.tiny}>{d.mine.status === 'alerted' ? (d.mine.warning ? 'OVERDUE' : 'OVERDUE — YOUR WATCHERS WERE ALERTED') : 'ACTIVE'}</Text>
       <Text style={[T.h2, { marginTop: 4 }]}>Check in by {when(d.mine.dueAt)}</Text>
+      {d.mine.warning ? <Text accessibilityRole="alert" style={[T.body, { color: C.danger, fontWeight: '700', marginTop: 6 }]}>{d.mine.warning}. Start it again with someone else.</Text> : null}
       <Text style={T.small}>{d.mine.note || 'No note'} · watching: {d.mine.watchers.map(x => x?.name).join(', ')}</Text>
       <Btn title="I’ve arrived safely" icon="check" style={{ marginTop: S.md }} onPress={() => act('arrived')} />
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small kind="ghost" title="+15 min" onPress={() => act('extend', 15)} style={{ flex: 1 }} /><Btn small kind="ghost" title="+1 hour" onPress={() => act('extend', 60)} style={{ flex: 1 }} /><Btn small kind="danger" title="Cancel" onPress={() => act('cancel')} style={{ flex: 1 }} /></View>

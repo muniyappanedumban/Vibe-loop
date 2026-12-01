@@ -21,6 +21,7 @@ class FakeDB:
     def execute(self, q): return self
     def add(self, o): pass
     flush = commit = rollback = close = lambda self: None
+    def refresh(self, *a, **k): pass
 
 
 NIGHT = {"quietHours": {"on": True, "from": 0, "to": 24, "tzOffsetMin": 0}}
@@ -31,6 +32,8 @@ HELD = {"quiet hours": {"quietHours": {"on": True, "from": 1, "to": 1}}, "catego
 def sent(monkeypatch):
     out = []
     monkeypatch.setattr(push, "SessionLocal", FakeDB); monkeypatch.setattr(push, "SYNC", True)
+    from app import session_end
+    monkeypatch.setattr(session_end, "live", lambda db, u: [] if u.suspended else db.all())   # which phones count is test_push_session's
     from app import config_resolver as CR, focus_modes as FM, realtime, routes_integrations as RI
     monkeypatch.setattr(RI, "get_config", lambda db, k: {}); monkeypatch.setattr(realtime, "feature", lambda *a: True)
     monkeypatch.setattr(push, "in_quiet_hours", lambda s, now=None: bool((s.get("quietHours") or {}).get("on")))
@@ -113,7 +116,7 @@ def test_unit_other_kinds_are_not_limited_here(sent, monkeypatch):
 
 # Every SecurityEvent kind in the code: pushed from the table, pushed by its own code, or quiet on purpose (with the reason).
 OWN_PUSH = {"new_device", "mfa_failed", "password_guessing"}
-QUIET = {"sign_in": "new devices have their own push", "session_revoked": "the person just did it on a device they hold", "sessions_revoked": "by the person; by staff is pushed", "email_change_failed": "the start was pushed",
+QUIET = {"sign_out": "a sign-out on that phone, told later: the person just did it, and only their own code can say it", "sign_in": "new devices have their own push", "session_revoked": "the person just did it on a device they hold", "sessions_revoked": "by the person; by staff is pushed", "email_change_failed": "the start was pushed",
          "step_up": "normal use", "step_up_failed": "normal use; 2-step failures have their own alert", "deletion_cancelled": "the person just did it", "appeal_sent": "the person just did it", "appeal_decided": "notify() pushes it",
          "restricted": "shown in Account standing", "account_mode": "not a security change", "account_deactivated": "the person just did it; its push tokens are removed", "account_reactivated": "a sign-in, which has its own alert", "device_approved": "the request was pushed", "device_denied": "the request was pushed"}
 
@@ -142,7 +145,7 @@ def test_unit_after_commit_only_and_once(monkeypatch):
     from sqlalchemy import create_engine
     from sqlalchemy.orm import Session
     import app.security_push  # noqa: F401
-    q = []; monkeypatch.setattr(push, "queue", lambda *a, **k: q.append((a, k)))
+    monkeypatch.setattr(push, "SYNC", True); q = []; monkeypatch.setattr(push, "queue", lambda *a, **k: q.append((a, k)))
     eng = create_engine("sqlite://"); M.SecurityEvent.__table__.create(eng); n = iter(range(1, 99))
     ev = lambda kind, detail="": M.SecurityEvent(id=next(n), user_id="u", kind=kind, detail=detail, ip="1.2.3.4")   # noqa: E731
     with Session(eng) as db:
@@ -157,14 +160,37 @@ def test_unit_a_queue_failure_does_not_break_the_change(monkeypatch):
     from sqlalchemy.orm import Session
     import app.security_push  # noqa: F401
     def boom(*a, **k): raise RuntimeError("x")
-    monkeypatch.setattr(push, "queue", boom); eng = create_engine("sqlite://"); M.SecurityEvent.__table__.create(eng)
+    monkeypatch.setattr(push, "SYNC", True); monkeypatch.setattr(push, "queue", boom); eng = create_engine("sqlite://"); M.SecurityEvent.__table__.create(eng)
     with Session(eng) as db: db.add(M.SecurityEvent(id=1, user_id="u", kind="2fa_off", detail="", ip="")); db.commit(); assert db.query(M.SecurityEvent).count() == 1
+
+
+def test_unit_the_commit_never_waits_for_a_second_connection(monkeypatch, tmp_path):
+    """The request still holds its connection inside after_commit: with a pool of one, a lookup there waits the whole pool timeout."""
+    import threading, time
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+    from sqlalchemy.pool import QueuePool
+    import app.security_push  # noqa: F401
+    q, came = [], threading.Event()
+    monkeypatch.setattr(push, "SYNC", False); monkeypatch.setattr(push, "queue", lambda *a, **k: (q.append(a[2]), came.set()))
+    eng = create_engine(f"sqlite:///{tmp_path}/p.db", poolclass=QueuePool, pool_size=1, max_overflow=0, pool_timeout=4, connect_args={"check_same_thread": False}); M.SecurityEvent.__table__.create(eng)
+    with Session(eng) as db:
+        t = time.monotonic(); db.add(M.SecurityEvent(id=1, user_id="u", kind="2fa_off", detail="", ip="")); db.commit(); took = time.monotonic() - t
+    assert took < 1, f"the commit waited {took:.1f} s"
+    assert came.wait(3) and q == ["Two-factor sign-in was turned off"]; time.sleep(0.2); assert len(q) == 1
+    came.clear()
+    with Session(eng) as db:   # and an event that a savepoint took back is looked up there too
+        try:
+            with db.begin_nested(): db.add(M.SecurityEvent(id=2, user_id="u", kind="2fa_on", detail="", ip="")); db.flush(); raise ValueError
+        except ValueError: pass
+        db.commit()
+    assert not came.wait(0.7) and len(q) == 1
 
 
 # ---------- over HTTP ----------
 @pytest.fixture
 def q(monkeypatch):
-    out = []; real = push.queue
+    monkeypatch.setattr(push, "SYNC", True); out = []; real = push.queue
     monkeypatch.setattr(push, "queue", lambda uid, kind, title, body, data=None, force=False: out.append((uid, kind, title)) if kind == "security" else real(uid, kind, title, body, data, force))
     return out
 
@@ -210,19 +236,49 @@ def test_two_workers_at_once_never_exceed_it(client, monkeypatch):
     assert len(out) == 8 and sum(x is not None for x in out) == push.SECURITY_PER_HOUR
 
 
-def test_unit_clocks_that_differ_a_little_are_counted_and_far_ones_are_not():
-    v = {"at": [1_000_000 + i for i in range(push.SECURITY_PER_HOUR)], "held": 0}
-    assert push.slot(v, 1_000_000)[0] is None and push.slot(v, 1_000_000 - push.SKEW_MS + 4)[0] is None
-    assert push.slot(v, 1_000_000 - push.SKEW_MS - 100)[0] == 0
+@pytest.mark.parametrize("ahead", [0, 2_000, 10_000, 24 * H])
+def test_unit_stamps_from_the_future_count_and_hold_for_an_hour_at_most(ahead):
+    now = 10 * H; r, v = push.slot({"at": [now + ahead] * push.SECURITY_PER_HOUR, "held": 0}, now)
+    assert r is None and v == {"at": [now] * push.SECURITY_PER_HOUR, "held": 1}
+    assert push.slot(v, now + H - 1)[0] is None and push.slot(v, now + H + 1)[0] == 1
 
 
-def test_unit_the_time_is_read_after_the_lock(monkeypatch):
-    """Waiting for the row takes time. The fake row lock moves the clock on, as another worker would."""
-    clock = [1_000_000]; row = M.KV(ns="sec_push", key="k", value={"at": [1_050_000] * push.SECURITY_PER_HOUR, "held": 0})
+@pytest.mark.parametrize("apart", [1_000, 6_000, 60_000, H // 2])
+def test_unit_two_servers_whose_clocks_differ_never_forget_each_others(apart):
+    """The slot rule alone, if a time ever came from two clocks again. Less than an hour apart; further apart it can't hold, which is why the time is the database's."""
+    v, sent = {}, 0
+    for i in range(40):
+        r, v = push.slot(v, 100 * H + i * 1000 + (apart if i % 2 else 0)); sent += r is not None
+    assert sent == push.SECURITY_PER_HOUR
+
+
+@pytest.mark.parametrize("at", [["x"], [None], [float("nan")], [float("inf")], [True], [[1]], [{}], "abc", 5, None, [-10**18]])
+def test_unit_things_that_are_no_times_are_dropped_and_the_row_is_repaired(at):
+    r, v = push.slot({"at": at, "held": 0}, 5 * H); assert r == 0 and v == {"at": [5 * H], "held": 0}
+
+
+@pytest.mark.parametrize("row", [None, [], ["x"], "text", 5, True])
+def test_unit_a_row_that_is_no_dict_is_empty_and_repaired(row): assert push.slot(row, 5 * H) == (0, {"at": [5 * H], "held": 0})
+
+
+@pytest.mark.parametrize("held", ["x", None, -3, float("nan"), True, [1]])
+def test_unit_an_odd_count_is_none(held): assert push.slot({"at": [], "held": held}, 5 * H)[0] == 0
+
+
+def test_unit_the_time_is_the_databases_and_read_after_the_lock(monkeypatch):
+    """The fake database answers the row first and its clock second; this server's own clock is far off and must not matter."""
+    row = M.KV(ns="sec_push", key="k", value={"at": [1_050_000] * push.SECURITY_PER_HOUR, "held": 0}); asked, waits = [], []
     class DB:
-        def execute(self, q): pass
-        def scalar(self, q): clock[0] = 1_060_000; return row
-        def commit(self): pass
+        def get_bind(self): return type("B", (), {"dialect": type("D", (), {"name": "postgresql"})})
+        def execute(self, q): (waits if "SET LOCAL lock_timeout" in str(q) else asked).append("insert")
+        def scalar(self, q): sql = str(q); asked.append("clock" if "clock_timestamp" in sql else "row"); return 1_060_000 if asked[-1] == "clock" else row
+        def commit(self): asked.append("commit")
         def close(self): pass
-    monkeypatch.undo(); monkeypatch.setattr(push, "SessionLocal", DB); monkeypatch.setattr(M, "now_ms", lambda: clock[0])
-    assert push._security_slot("u", "t") is None and row.value["held"] == 1 and len(row.value["at"]) == push.SECURITY_PER_HOUR
+    monkeypatch.undo(); monkeypatch.setattr(push, "SessionLocal", DB); monkeypatch.setattr(M, "now_ms", lambda: 10 ** 13)
+    assert push._security_slot("u", "t") is None and row.value["held"] == 1 and asked == ["insert", "row", "clock", "commit"]
+
+
+def test_the_databases_clock(client):
+    import time
+    with SessionLocal() as db: assert abs(push._db_ms(db) - time.time() * 1000) < 5_000
+    with SessionLocal() as db: a = push._db_ms(db); time.sleep(0.05); assert push._db_ms(db) >= a + 40      # it moves inside one transaction

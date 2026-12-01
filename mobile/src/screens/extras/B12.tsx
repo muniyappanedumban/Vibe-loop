@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 12 (Glow): Fit Check · Study Notes Exchange · Pet Corner · Local Deals Board · Daily Doodle Prompt · Creator Milestones.
 // Every screen talks to /addons/b12/* — the server enforces each switch (addons.glow.*), privacy, blocks and every rule.
 import React, { useCallback, useState } from 'react';
@@ -81,15 +82,15 @@ export function FitCheckPost({ route, navigation }: any) {
       <Photo url={d.mediaUrl} h={320} label={d.caption || 'Outfit photo'} />
       <Card style={{ marginTop: S.md }}>{d.caption ? <Text style={T.h2}>{d.caption}</Text> : null}
         <Text style={T.tiny}>THE FIT</Text>{d.items.map((x, i) => <Row key={i} icon="star" title={x} />)}</Card>
-      <Section title={`Scores · ${d.ratings} rating${d.ratings === 1 ? '' : 's'}`}><Card>
+      <CollapsibleSection screen="FitCheckPost" id="scores" index={0} title={`Scores · ${d.ratings} rating${d.ratings === 1 ? '' : 's'}`}><Card>
         {CATS.map(c => <View key={c.k} style={{ marginBottom: 8 }}><Text style={T.small}>{c.label} {d.averages[c.k] ?? '–'} / 5</Text><Bar pct={((d.averages[c.k] ?? 0) / 5) * 100} /></View>)}
-      </Card></Section>
+      </Card></CollapsibleSection>
       {d.mine ? <Btn kind="danger" title="Delete fit" disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b12/fits/${id}`).then(() => navigation.goBack()), 'Deleted')} />
-        : <Section title={d.myRating ? 'Change your rating' : 'Rate this fit'}><Card>
+        : <CollapsibleSection screen="FitCheckPost" id="rate" index={1} title={d.myRating ? 'Change your rating' : 'Rate this fit'}><Card>
           {CATS.map(c => <View key={c.k}><Text style={T.small}>{c.label}</Text><Chips>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={`${n}`} active={cur(c.k) === n} onPress={() => setR({ ...r, [c.k]: n })} />)}</Chips></View>)}
           <Btn title={busy ? 'Saving…' : 'Save rating'} disabled={busy || !cur('style') || !cur('colour') || !cur('vibe')}
             onPress={() => run(() => call('PUT', `/addons/b12/fits/${id}/rating`, { style: cur('style'), colour: cur('colour'), vibe: cur('vibe') }), 'Rating saved')} />
-        </Card></Section>}
+        </Card></CollapsibleSection>}
     </>}
   </Screen>{toast}</View>;
 }
@@ -201,7 +202,7 @@ export function PetCornerPet({ route, navigation }: any) {
           <Btn small kind="ghost" icon="heart" title={d.liked ? 'Glowed' : 'Glow'} disabled={busy} onPress={() => run(() => call('POST', `/addons/b12/pets/${id}/like`))} />
         </Chips> : null}
       </Card>
-      {d.mine ? <Section title="Manage"><Card>
+      {d.mine ? <CollapsibleSection screen="PetCornerPet" id="manage" index={0} title="Manage"><Card>
         {edit ? <>
           <Field label="Name" value={edit.name} onChangeText={v => setEdit({ ...edit, name: v })} maxLength={40} />
           <Field label="Bio" value={edit.bio} onChangeText={v => setEdit({ ...edit, bio: v })} maxLength={300} multiline />
@@ -210,7 +211,7 @@ export function PetCornerPet({ route, navigation }: any) {
         <Btn kind="ghost" icon="camera" title="Change photo" disabled={busy} style={{ marginTop: 8 }}
           onPress={() => run(async () => { const u = await pickPhoto(); if (u) await call('PUT', `/addons/b12/pets/${id}`, { name: d.name, species: d.species, bio: d.bio, mediaUrl: u }); }, 'Photo updated')} />
         <Btn kind="danger" title="Remove pet" disabled={busy} style={{ marginTop: 8 }} onPress={() => run(() => call('DELETE', `/addons/b12/pets/${id}`).then(() => navigation.goBack()), 'Removed')} />
-      </Card></Section> : null}
+      </Card></CollapsibleSection> : null}
     </>}
   </Screen>{toast}</View>;
 }
@@ -248,10 +249,10 @@ export function LocalDealsBoard() {
         </View>)}
         {!d.items.length ? <Empty text="No live deals here — share one you spotted." /> : null}
       </Card>
-      {d.mine.length ? <Section title="Deals you shared"><Card>
+      {d.mine.length ? <CollapsibleSection screen="LocalDealsBoard" id="deals-you-shared" index={0} title="Deals you shared"><Card>
         {d.mine.map(x => <Row key={x.id} icon="shop" title={x.shop} sub={`${x.expired ? 'Expired' : left(x.expiresAt)}${x.hidden ? ' · held for review' : ''} · ▲ ${x.upvotes}`}
           right={<Toggle on={false} label="Delete" a11y="Delete deal" onPress={() => run(() => call('DELETE', `/addons/b12/deals/${x.id}`), 'Deleted')} />} />)}
-      </Card></Section> : null}
+      </Card></CollapsibleSection> : null}
     </>}
   </Screen>{toast}</View>;
 }
@@ -281,14 +282,14 @@ export function DailyDoodlePrompt() {
             onPress={() => run(async () => { const u = await pickPhoto(); if (u) { await call('POST', '/addons/b12/doodles', { mediaUrl: u, caption: caption.trim() }); setCaption(''); } }, 'Doodle submitted')} />
         </>}
       </Card> : null}
-      <Section title={`Gallery · ${d.gallery.length}`}>
+      <CollapsibleSection screen="DailyDoodlePrompt" id="gallery" index={0} title={`Gallery · ${d.gallery.length}`}>
         {d.gallery.map(x => <Card key={x.id} style={{ marginBottom: S.sm }}>
           <Photo url={x.mediaUrl} label={x.caption || `Doodle of ${d.word}`} />
           <Row icon="user" title={`${x.user?.name ?? 'Someone'}${x.mine ? ' (you)' : ''}`} sub={[x.caption, ago(x.at)].filter(Boolean).join(' · ')}
             right={x.mine ? <Tag label={`♥ ${x.likes}`} /> : <Toggle on={x.liked} label={`${x.liked ? '♥' : '♡'} ${x.likes}`} a11y="Glow doodle" onPress={() => run(() => call('POST', `/addons/b12/doodles/${x.id}/like`))} />} />
         </Card>)}
         {!d.gallery.length ? <Card><Empty text={d.today ? 'No doodles yet today — be the first.' : 'No doodles that day.'} /></Card> : null}
-      </Section>
+      </CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }
@@ -307,12 +308,12 @@ export function CreatorMilestones({ navigation }: any) {
         <Bar pct={d.progress.pct} />
         <Text style={[T.small, { marginTop: 4 }]}>{d.progress.next ? `Next card at ${d.progress.next.toLocaleString('en-IN')}` : 'Every milestone unlocked'}</Text>
       </Card>
-      {d.mine.length ? <Section title="Your cards"><Card>{d.mine.map(m => <Row key={m.id} icon="trophy" title={m.label} sub={`${m.congrats} congrats · ${ago(m.at)}`} onPress={() => open(m)} />)}</Card></Section> : null}
-      <Section title="From creators you follow"><Card>
+      {d.mine.length ? <CollapsibleSection screen="CreatorMilestones" id="your-cards" index={0} title="Your cards"><Card>{d.mine.map(m => <Row key={m.id} icon="trophy" title={m.label} sub={`${m.congrats} congrats · ${ago(m.at)}`} onPress={() => open(m)} />)}</Card></CollapsibleSection> : null}
+      <CollapsibleSection screen="CreatorMilestones" id="from-creators-you-follow" index={1} title="From creators you follow"><Card>
         {d.feed.map(m => <Row key={m.id} icon="trophy" title={`${m.user?.name ?? 'Creator'} hit ${m.label}`} sub={`${m.congrats} congrats · ${ago(m.at)}`} onPress={() => open(m)}
           right={m.congratulated ? <Tag label="CHEERED" /> : undefined} />)}
         {!d.feed.length ? <Empty text="No milestones yet from creators you follow." /> : null}
-      </Card></Section>
+      </Card></CollapsibleSection>
     </>}
   </Screen>;
 }
@@ -332,10 +333,10 @@ export function CreatorMilestone({ route }: any) {
         <Btn title={busy ? 'Sending…' : d.congratulated ? 'Update congrats' : 'Congratulate'} disabled={busy} onPress={() => run(() => call('POST', `/addons/b12/milestones/${id}/congrats`, { note: note.trim() }).then(() => setNote('')), 'Congrats sent')} />
         {d.congratulated ? <Btn small kind="ghost" title="Take it back" disabled={busy} style={{ marginTop: 8 }} onPress={() => run(() => call('DELETE', `/addons/b12/milestones/${id}/congrats`))} /> : null}
       </Card> : null}
-      <Section title={`Congrats · ${d.congrats}`}><Card>
+      <CollapsibleSection screen="CreatorMilestone" id="congrats" index={0} title={`Congrats · ${d.congrats}`}><Card>
         {(d.notes ?? []).map(c => <Row key={c.id} icon="heart" title={c.user?.name ?? 'Someone'} sub={[c.note, ago(c.at)].filter(Boolean).join(' · ')} />)}
         {!(d.notes ?? []).length ? <Empty text="No congrats yet." /> : null}
-      </Card></Section>
+      </Card></CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }

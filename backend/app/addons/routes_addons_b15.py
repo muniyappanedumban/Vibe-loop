@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey, UniqueConstraint, select, func
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db, SessionLocal
+from ..v2common import by_itself
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
@@ -327,15 +328,17 @@ def cd_delete(cd_id: str, u: M.User = Depends(current_user), db: Session = Depen
     if d.created_by != u.id: raise HTTPException(403, "Only the person who started the countdown can remove it")
     db.delete(d); db.commit(); return {"ok": True}
 
+@by_itself
 def fire_due(db: Session, conv_ids: list[str] | None = None) -> int:
     """Countdowns that reached zero: push every member once. Called on read and from the batch loop."""
     q = select(B15Countdown).where(B15Countdown.fired == False, B15Countdown.target_at <= now_ms())  # noqa: E712
     if conv_ids is not None: q = q.where(B15Countdown.conv_id.in_(conv_ids or ["-"]))
+    from ..v2common import blocked_pair
     rows = db.scalars(q.limit(500)).all()
     for d in rows:
         d.fired = True
         c = db.get(M.Conv, d.conv_id)
-        if c and on(db, None, F_CD):
+        if c and on(db, None, F_CD) and not blocked_pair(db, c):
             for m in c.members: push(m, f"⏳ {d.title} — it's time!", "The countdown just hit zero", "CountdownTogether", {"convId": c.id})
     if rows: db.commit()
     return len(rows)
@@ -371,7 +374,7 @@ def wake_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from ..v2common import blocked_between
     return {"me": streak_of(db, u.id), "graceMinutes": on(db, u, "addons.hush.wakeGraceMinutes"),
             "received": [wake_json(db, w, u) for w in got if not blocked_between(db, u.id, w.from_id)],
-            "sent": [{**wake_json(db, w, u), "buddyStreak": streak_of(db, w.to_id)["streak"]} for w in sent]}
+            "sent": [{**wake_json(db, w, u), "buddyStreak": streak_of(db, w.to_id)["streak"]} for w in sent if not blocked_between(db, u.id, w.to_id)]}
 
 @router.post("/addons/b15/wake")
 def wake_create(b: WakeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -410,11 +413,15 @@ def wake_cancel(wid: str, u: M.User = Depends(current_user), db: Session = Depen
     if w.status != "pending": raise HTTPException(409, "Only upcoming wake-ups can be cancelled")
     w.status = "cancelled"; db.commit(); return wake_json(db, w, u)
 
+@by_itself
 def ring_due(db: Session) -> int:
     """Pending wake-ups that are due ring their sleeper; rung ones nobody confirmed within 12 hours become missed."""
+    from ..v2common import blocked_between
     t = now_ms(); n = 0
     for w in db.scalars(select(B15WakeCall).where(B15WakeCall.status == "pending", B15WakeCall.due_at <= t).limit(500)).all():
-        w.status, w.rung_at = "rung", t; n += 1
+        n += 1
+        if blocked_between(db, w.from_id, w.to_id): w.status = "cancelled"; continue   # blocked since it was set
+        w.status, w.rung_at = "rung", t
         f = db.get(M.User, w.from_id)
         push(w.to_id, f"⏰ Wake up! — {f.name if f else 'your buddy'}", w.note or "Tap “I'm up” to keep your streak", "WakeUpBuddy")
     for w in db.scalars(select(B15WakeCall).where(B15WakeCall.status == "rung", B15WakeCall.due_at <= t - 12 * 3_600_000).limit(500)).all():

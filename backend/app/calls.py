@@ -13,6 +13,10 @@ router = APIRouter()
 RING_TIMEOUT_MS = 60_000
 CALL_ID = re.compile(r"^[\w-]{3,40}$")
 
+def silenced(db: Session, a: M.User, b: M.User) -> bool:
+    """b asked for unknown callers to be silenced and a isn't b's friend (a call link or an open chat lets a ring, but quietly)."""
+    return bool(((b.settings or {}).get("hush") or {}).get("silenceUnknown")) and not are_friends(db, a.id, b.id)
+
 def can_call(db: Session, a: M.User, b: M.User) -> bool:
     if a.id == b.id or b.suspended or blocked_between(db, a.id, b.id): return False
     who = (((b.settings or {}).get("hush") or {}).get("whoCanCall")) or "friends"  # Hush Control Room
@@ -53,8 +57,9 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         sdp = msg.get("sdp")
         if not isinstance(sdp, (str, dict)): return err("bad_request", "sdp required", t)
         c = M.Call(id=cid, caller_id=u.id, callee_id=to.id, media=media); db.add(c); db.commit()
-        publish([to.id], {"type": "call.invite", "callId": cid, "from": user_json(u), "media": media, "sdp": sdp})
-        if not hub.online(to.id):
+        silent = silenced(db, u, to)   # ONE LIST 1475: a caller who isn't a friend rings silently (shown, no sound, no push) when the person asks for it
+        publish([to.id], {"type": "call.invite", "callId": cid, "from": user_json(u), "media": media, "sdp": sdp, "silent": silent})
+        if not hub.online(to.id) and not silent:
             from . import push
             push.queue(to.id, "call_invite", f"{u.name} is calling", "Incoming video call" if media == "video" else "Incoming voice call", {"kind": "call_invite", "callId": cid, "route": "Call"})
         return {"type": "call.ringing", "callId": cid}

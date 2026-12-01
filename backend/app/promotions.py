@@ -134,6 +134,10 @@ def _validate(db: Session, b: PromotionIn) -> Brand:
     br = db.get(Brand, b.brandId)
     if not br or br.status != "active": _bad("Pick an active brand")
     if br.ownership == "own" and b.klass not in OWN_CLASSES: _bad("Own brands run as essential, official or internal — not as partner or sponsored")
+    if b.klass not in OWN_CLASSES:   # ONE LIST 1554: a paid or partner promotion never reads like a notice from us (title, text, button, brand name)
+        from .system_voice import impersonates
+        if (w := impersonates(b.title, b.text, b.cta.label if b.cta else None, br.name if br else None)):
+            _bad(f"A partner or sponsored promotion can't read like a VibeLoop notice (found “{w}”)")
     if br.ownership != "own" and b.klass in OWN_CLASSES: _bad("Partner and external brands run as external (labelled Partner) or commercial (labelled Sponsored), never as “From VibeLoop”")
     if b.cta and not (b.cta.deepLink or b.cta.url): _bad("The button needs a link: an in-app link (vibeloop://open/…) or an https address")
     if b.startAt and b.endAt and b.endAt <= b.startAt: _bad("endAt must be after startAt")
@@ -293,7 +297,12 @@ def act(pid: str, action: str, b: ActIn, a: M.User = Depends(MKT), db: Session =
     if action == "approve" and not b.publish: to = "approved"
     if action == "hold": p.held_from = "live" if cur in ("live", "scheduled") else cur
     if action == "release": to, p.held_from = (p.held_from if p.held_from in ("paused", "approved") else "live"), None
-    if to == "live" or action == "approve": _recheck(db, p)
+    if to == "live" or action == "approve":
+        _recheck(db, p)
+        if to in ("live", "scheduled") and isinstance(p.media, dict):
+            from .media_publish import goes_live
+            url = p.media.get("url"); mf = db.get(M.MediaFile, url[7:].split(".")[0]) if isinstance(url, str) and url.startswith("/media/") else None
+            goes_live(db, url, mf.owner_id if mf and mf.owner_id in (p.created_by, p.edited_by) else (p.edited_by or ""), "The promotion's media")      # the file of whoever made the content
     p.status, p.reason, p.updated_at = to, b.reason.strip()[:300], M.now_ms()
     _log(db, p, action, a, b.reason.strip()); db.commit(); return pj(p, a)
 
@@ -313,7 +322,7 @@ def reach(pid: str, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
 
 
 # ---------------- serving ----------------
-def _day(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc).strftime("%Y-%m-%d")
+def _day(ms: int) -> str: from .activity import today; return today(ms)      # an India day (was UTC: F-DAY)
 
 def _zone_ok(z: dict, countries: set, country: str, state: str, pin: str) -> bool:
     if state and state in (z.get("excludeStates") or []): return False
@@ -333,13 +342,15 @@ def _zone_ok(z: dict, countries: set, country: str, state: str, pin: str) -> boo
 def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surface: str | None = None, screen: str | None = None, module: str = "glow") -> list[Promotion]:
     from .promo_settings import settings as promo_settings
     s = promo_settings(db)
-    if not s["enabled"] or s["killedAt"]: return []
+    from .first_release import no_ads
+    if no_ads() or not s["enabled"] or s["killedAt"]: return []
     now = M.now_ms(); day = _day(now)
     rows = [p for p in db.scalars(select(Promotion).where(Promotion.channel == channel, Promotion.status == "live")) if effective(p, now) == "live"]
     if channel == "card": rows = [p for p in rows if surface in (p.surfaces or [])]
     else: rows = [p for p in rows if module in (p.modules or []) and (not p.screens or screen in p.screens)]
     if not rows: return []  # the usual case stops here: two small reads
-    prof = u.profile or {}; teen = bool(prof.get("teen")); adult = bool(prof.get("birthDate")) and not teen
+    from .adult import is_known_adult
+    prof = u.profile or {}; teen = bool(prof.get("teen")); adult = is_known_adult(u)
     country = (prof.get("country") or "").upper()
     brands_ok = set(db.scalars(select(Brand.id).where(Brand.id.in_({p.brand_id for p in rows}), Brand.status == "active")))
     # cards: capped by how often the server showed it; in-app: by how often the app really drew it (it is offered on every screen change)
@@ -351,7 +362,8 @@ def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surfa
         if p.brand_id not in brands_ok or not s["formats"].get("toast" if p.format.startswith("toast") else p.format, True): continue
         seg = p.segment or {}
         if seg.get("adultsOnly") and not adult: continue  # needs a known adult, like business ads
-        if teen and (not seg.get("includeTeens", True) or p.format == "fullscreen"): continue
+        if teen and not seg.get("includeTeens", True): continue
+        if not adult and (p.format == "fullscreen" or not p.skippable): continue   # what fills the screen or can't be skipped needs a known adult
         if not _zone_ok(p.zone or {}, set(seg.get("countries") or []), country, state, pin): continue
         if counts.get(p.id, 0) >= p.per_user_daily: continue
         if not p.skippable:

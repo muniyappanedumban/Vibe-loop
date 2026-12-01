@@ -22,6 +22,15 @@ SETTINGS = [
     _s("limits.blinkHours", "glow", "Blink (story) max duration (hours)", "enum", 24, True, "Longest timer a Blink may use.", options=[1, 6, 12, 24]),
     _s("limits.postVideoMaxSec", "glow", "Post video max length (s)", "int", 60, True, min=5, max=600),
     _s("limits.blinkVideoMaxSec", "glow", "Blink video max length (s)", "int", 60, True, min=5, max=600),
+    # Video types (owner, 30 Nov): which a video Drop may be, and each one's longest length. No type: limits.postVideoMaxSec, as before.
+    _s("defaults.glow.videoTypes", "glow", "Video types people can post", "multi", ["shorts", "story", "vlog", "other"], True,
+       "Untick a type to switch it off. A video without a type uses \"Post video max length\"; a type may be longer than that. Promotion and Job are off until the owner decides (no paid-partnership disclosure or job checks yet).", options=["shorts", "story", "vlog", "promotion", "job", "other"]),
+    _s("limits.shortsVideoMaxSec", "glow", "Shorts: max length (s)", "int", 60, True, min=5, max=600),
+    _s("limits.storyVideoMaxSec", "glow", "Story video: max length (s)", "int", 60, True, min=5, max=600),
+    _s("limits.vlogVideoMaxSec", "glow", "Vlog: max length (s)", "int", 600, True, min=5, max=600),
+    _s("limits.promotionVideoMaxSec", "glow", "Promotion video: max length (s)", "int", 60, True, min=5, max=600),
+    _s("limits.jobVideoMaxSec", "glow", "Job video: max length (s)", "int", 120, True, min=5, max=600),
+    _s("limits.otherVideoMaxSec", "glow", "Other video: max length (s)", "int", 60, True, min=5, max=600),
     _s("limits.maxPhotosPerPost", "glow", "Max photos per post", "int", 10, True, min=1, max=20),
     _s("defaults.onboarding.steps", "global", "Onboarding v2 steps (new accounts)", "multi", ["welcome", "profile", "vibeQuiz", "interests", "privacy", "feedPrefs", "follow", "hushIntro", "notifications", "done"], True,
        "Untick a step to skip it for new sign-ups. Master switch: feature onboardingV2.", options=["welcome", "profile", "vibeQuiz", "interests", "privacy", "feedPrefs", "follow", "hushIntro", "notifications", "done"]),
@@ -68,6 +77,7 @@ SETTINGS = [
     _s("security.signupBotCheck", "global", "Bot check at sign-up (proof-of-work + honeypot + throwaway email block)", "bool", False, True, "Turn on once the app version that solves /auth/challenge is live; older apps then can't sign up."),
     _s("security.signupPowBits", "global", "Bot check difficulty (bits)", "int", 18, True, "Higher = slower for bots and phones. 18 ≈ under a second on a mid-range phone.", min=12, max=24),
     _s("security.stepUp", "global", "Confirm it's you before sensitive actions (export, payment, owner transfer, staff changes)", "bool", False, True, "Sign-ins in the last 5 minutes pass. Turn on once the app and admin show the step-up prompt."),
+    _s("security.atoDetection", "global", "Account-takeover detection on password sign-in", "bool", True, True, "Pauses password sign-in for an account under distributed guessing, and for a network trying many accounts; alerts the account owner."),
     _s("security.staffSessionHours", "global", "Admin session lifetime (hours)", "int", 12, True, "Staff must sign in again after this long (owner included).", min=1, max=72),
     _s("security.adminIpAllow", "global", "Admin console IP allow-list", "str", "", True, "Comma-separated IPs or CIDRs; empty = any network. The owner is never blocked."),
     _s("privacy.shieldHiddenChecks", "global", "Vibe Shield: checks to hide", "multi", [], True, "Hide checks that don't apply in a region or app version.",
@@ -80,8 +90,8 @@ SETTINGS = [
     _s("privacy.deletionGraceDays", "global", "Days before a deleted account is erased (can cancel meanwhile)", "int", 30, True, min=0, max=90),
     _s("privacy.selfExport", "global", "Users can download their data", "bool", True, True),
     _s("privacy.nominee", "global", "Users can nominate someone to exercise their data rights (DPDP Act s14)", "bool", True, True),
-    _s("safety.ageGate", "global", "Ask birth date at sign-up", "bool", True, True, "Set per country with a country layer."),
-    _s("safety.minAge", "global", "Minimum age to sign up", "int", 13, True, min=13, max=21),
+    _s("safety.ageGate", "global", "Ask birth date at sign-up", "bool", True, True, "Always on: sign-up asks for a date and 18+ whatever is set here. Keep it on, older apps hide the field when it is off."),
+    _s("safety.minAge", "global", "Minimum age to sign up", "int", 18, True, min=18, max=21),
     _s("safety.teenDefaults", "global", "Under-18s start private (profile private, only friends can message)", "bool", True, True),
     _s("safety.parentalConsent", "global", "Under-18s need parent/guardian consent before posting or messaging (DPDP Act s9)", "bool", False, True, "On: teens can read but every write waits until a guardian confirms the emailed code or staff record offline verification (Admin → Guardian consent API)."),
     _s("safety.appeals", "global", "Users can appeal bans, removed posts and blocked media", "bool", True, True),
@@ -159,9 +169,31 @@ def validate(override: dict) -> str | None:
 def get(cfg: dict, path: str):
     d = cfg
     for k in path.split("."):
-        if not isinstance(d, dict) or k not in d: return copy.deepcopy(BY_PATH[path]["default"])
+        if not isinstance(d, dict): return unreadable(path)
+        if k not in d: return copy.deepcopy(BY_PATH[path]["default"])
         d = d[k]
+    t, want = BY_PATH[path]["type"], {"bool": bool, "int": int, "str": str}
+    if t in want and (not isinstance(d, want[t]) or (t == "int" and isinstance(d, bool))): return unreadable(path)   # only a hand-written row can be like this
+    if t == "multi":   # what staff left out stays out: names nobody knows are dropped, the rest counts. Old tab names are translated by their readers
+        if not isinstance(d, list): return unreadable(path)
+        ok = [x for x in d if x in BY_PATH[path]["options"] or (path == "defaults.glow.feedTabs" and isinstance(x, str) and x in LEGACY_TABS)]
+        if len(ok) != len(d): unreadable(path)
+        return ok
+    if t in ("int", "enum", "version", "str") and check_value(BY_PATH[path], d): return unreadable(path)   # outside its limits or its list
     return d
+
+# A yes/no setting nobody can read: which answer protects people? Named one by one. Those that could shut out the very staff who repair the row
+# (or everybody: apps and senders that aren't there) keep their default, and it is logged. Everything else: off.
+PROTECT_ON = {"defaults.glow.privateProfile", "security.twoFactor", "security.newDeviceAlerts", "security.sessionList", "privacy.selfDelete", "privacy.selfExport", "privacy.nominee", "safety.ageGate", "safety.teenDefaults",
+              "safety.parentalConsent", "safety.appeals", "safety.scanUploads", "safety.hashBlocklist", "spam.autoRestrict", "addons.hush.safeArrival"}
+KEEP_DEFAULT = {"security.staffMfaRequired", "security.stepUp", "security.signupBotCheck", "auth.requirePhone", "access.maintenance", "access.readOnly", "access.forceUpdate"}
+def unreadable(path: str):
+    from .feature_registry import _tell
+    _tell("setting can't be read", path)
+    if path == "defaults.hush.callTypes": return []   # its default allows everything
+    if path == "security.adminIpAllow": return "unreadable"   # no network matches it; the owner is never held to the list (staff_security)
+    return safe_side(path) if BY_PATH[path]["type"] == "bool" else copy.deepcopy(BY_PATH[path]["default"])
+def safe_side(path: str) -> bool: return BY_PATH[path]["default"] if path in KEEP_DEFAULT else path in PROTECT_ON
 
 def setting(db, path: str, user=None):
     """Resolved value for this user (layers: base → country → zone → slab → lang)."""
@@ -169,3 +201,12 @@ def setting(db, path: str, user=None):
     return get(resolve(db, user), path)
 
 def deny(code: int, msg: str): raise HTTPException(code, msg)
+
+
+VIDEO_TYPES = ("shorts", "story", "vlog", "promotion", "job", "other")
+
+def video_limit(cfg: dict, video_type: str | None) -> int:
+    """The longest video allowed for this type (seconds). None: an ordinary video Drop (limits.postVideoMaxSec). A type that is off or unknown is refused."""
+    if video_type is None: return get(cfg, "limits.postVideoMaxSec")
+    if video_type not in VIDEO_TYPES or video_type not in (get(cfg, "defaults.glow.videoTypes") or []): deny(403, "This video type is turned off")
+    return get(cfg, f"limits.{video_type}VideoMaxSec")

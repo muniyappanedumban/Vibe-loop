@@ -56,8 +56,8 @@ class NoticeIn(BaseModel):
 @router.post("/copyright/notices")
 def file_notice(b: NoticeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not (b.goodFaith and b.accurate): raise HTTPException(400, "Both statements (good faith, accuracy under penalty of perjury) are required")
-    p = db.get(M.Post, b.postId)
-    if not p: raise HTTPException(404, "Post not found")
+    from .routes_feed import viewable_post
+    p = viewable_post(db, b.postId, u)      # a notice only about a post the filer may see (it doesn't say whether others exist)
     if p.author_id == u.id: raise HTTPException(400, "You can't file a notice against your own post")
     if db.scalar(select(CopyrightNotice).where(CopyrightNotice.post_id == p.id, CopyrightNotice.filed_by == u.id, CopyrightNotice.status == "open")):
         raise HTTPException(409, "You already have an open notice for this post")

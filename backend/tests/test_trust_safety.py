@@ -54,15 +54,16 @@ def test_age_gate_and_teen_defaults(client, admin):
     assert reg("nobday1", None).status_code == 400
     assert reg("kid12", "2020-01-01").status_code == 403
     assert reg("badday", "2999-01-01").status_code == 400
-    assert reg("teen16", "2010-06-01").status_code == 200
-    db = SessionLocal(); t = db.query(M.User).filter_by(handle="@teen16").one()
+    assert reg("teen16", "2010-06-01").status_code == 403      # 18+ (owner, 30 Nov)
+    from app.routes_trust import apply_age
+    db = SessionLocal(); t = db.get(M.User, "u1"); apply_age(db, t, "2010-06-01", 16)      # an account from before stays protected
     assert t.profile["teen"] and t.profile["social_private"] and t.profile["who_can_message"] == "friends"; db.close()
     assert reg("adult30", "1995-01-01").status_code == 200
     db = SessionLocal(); a = db.query(M.User).filter_by(handle="@adult30").one(); assert not a.profile["teen"] and "social_private" not in a.profile; db.close()
     cfg(client, admin, {"safety": {"minAge": 18}})
     assert reg("teen17", "2009-01-01").status_code == 403
-    cfg(client, admin, {"safety": {"ageGate": False, "minAge": 13}})
-    assert reg("nobday2", None).status_code == 200
+    cfg(client, admin, {"safety": {"ageGate": False, "minAge": 18}})
+    assert reg("nobday2", None).status_code == 400      # 18+ always asks (owner, 30 Nov)
 
 # ---------- 4 · appeals ----------
 def test_ban_appeal_reversed(client, admin):

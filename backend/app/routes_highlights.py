@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, JSON, ForeignKey, select, func
 from sqlalchemy.orm import Mapped, mapped_column, Session
+from .serial import safe_place as _safe_place, no_coords as _no_coords  # a place is a name, never a position (#64)
 from .db import Base, get_db
 from . import models as M
 from .security import current_user, audit
@@ -28,9 +29,13 @@ class Highlight(Base):
     at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
 
 
-def blink_json(s: M.Spark) -> dict:
+def blink_json(s: M.Spark, db: Session | None = None, viewer: str | None = None) -> dict:
+    from .routes_media import blink_url
     exp = s.expires_at or s.at + 86_400_000
-    return {"id": s.id, "hue": s.hue, "text": s.text, "lens": s.lens, "mediaUrl": s.media_url, "place": s.place, "close": s.close,
+    from .media_scope import viewer_links
+    url = blink_url(s)      # a private Blink comes back signed already; otherwise the file's own scope decides (media piece two)
+    view = viewer_links(db, s.media_url, viewer) if db is not None and s.media_url and url == s.media_url else s.media_url
+    return {"view": {s.media_url: view} if view != s.media_url else {}, "id": s.id, "hue": s.hue, "text": s.text, "lens": s.lens, "mediaUrl": url, "place": _safe_place(s.place), "close": s.close,
             "at": s.at, "expiresAt": exp, "expired": exp <= M.now_ms()}
 
 
@@ -39,7 +44,7 @@ def archive(before: int | None = None, limit: int = Query(30, ge=1, le=100), u: 
     q = select(M.Spark).where(M.Spark.author_id == u.id).order_by(M.Spark.at.desc(), M.Spark.id.desc()).limit(limit + 1)
     if before: q = q.where(M.Spark.at < before)
     rows = db.scalars(q).all()
-    items = [blink_json(s) for s in rows[:limit]]
+    items = [blink_json(s, db, u.id) for s in rows[:limit]]
     return {"items": items, "next": items[-1]["at"] if len(rows) > limit else None}
 
 
@@ -50,9 +55,12 @@ def _own_ids(db: Session, u: M.User, ids: list[str]) -> list[str]:
     if missing := [i for i in ids if i not in owned]: raise HTTPException(400, f"Not your Blinks: {', '.join(missing[:5])}")
     return ids
 
-def hl_json(db: Session, h: Highlight, viewer_is_owner: bool) -> dict:
+def hl_json(db: Session, h: Highlight, viewer_is_owner: bool, viewer=None) -> dict:
+    """viewer: a blink_rule.Viewer for somebody else's highlights; the owner's own id (str) when viewer_is_owner."""
+    from .blink_rule import for_some
+    vid = viewer.u.id if hasattr(viewer, "u") else viewer
     sparks = {s.id: s for s in db.scalars(select(M.Spark).where(M.Spark.id.in_(h.spark_ids or [""])))}
-    items = [blink_json(sparks[i]) for i in (h.spark_ids or []) if i in sparks and (viewer_is_owner or not sparks[i].close)]
+    items = [blink_json(sparks[i], db, vid) for i in (h.spark_ids or []) if i in sparks and (viewer_is_owner or (not for_some(sparks[i]) and viewer is not None and viewer.sees(sparks[i], kept=True)))]
     return {"id": h.id, "title": h.title, "hue": h.hue, "position": h.position, "at": h.at, "count": len(items),
             "cover": items[0] if items else None, "items": items}
 
@@ -71,7 +79,7 @@ class HighlightPatch(BaseModel):
 
 @router.get("/me/highlights")
 def my_highlights(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    return [hl_json(db, h, True) for h in db.scalars(select(Highlight).where(Highlight.owner_id == u.id).order_by(Highlight.position, Highlight.at))]
+    return [hl_json(db, h, True, u.id) for h in db.scalars(select(Highlight).where(Highlight.owner_id == u.id).order_by(Highlight.position, Highlight.at))]
 
 @router.post("/me/highlights")
 def create_highlight(b: HighlightIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -80,7 +88,7 @@ def create_highlight(b: HighlightIn, u: M.User = Depends(current_user), db: Sess
     pos = db.scalar(select(func.coalesce(func.max(Highlight.position), -1)).where(Highlight.owner_id == u.id)) + 1
     h = Highlight(owner_id=u.id, title=b.title.strip(), hue=b.hue, spark_ids=_own_ids(db, u, b.sparkIds), position=pos)
     db.add(h); audit(db, u.handle, "highlight.create", h.title); db.commit()
-    return hl_json(db, h, True)
+    return hl_json(db, h, True, u.id)
 
 def _mine(db: Session, u: M.User, hid: str) -> Highlight:
     h = db.get(Highlight, hid)
@@ -94,7 +102,7 @@ def update_highlight(hid: str, b: HighlightPatch, u: M.User = Depends(current_us
     if b.hue is not None: h.hue = b.hue
     if b.sparkIds is not None: h.spark_ids = _own_ids(db, u, b.sparkIds)
     if b.position is not None: h.position = b.position
-    db.commit(); return hl_json(db, h, True)
+    db.commit(); return hl_json(db, h, True, u.id)
 
 @router.delete("/me/highlights/{hid}")
 def delete_highlight(hid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -104,5 +112,7 @@ def delete_highlight(hid: str, u: M.User = Depends(current_user), db: Session = 
 @router.get("/users/{uid}/highlights")
 def user_highlights(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t = profile_owner(db, uid, u)
-    out = [hl_json(db, h, t.id == u.id) for h in db.scalars(select(Highlight).where(Highlight.owner_id == t.id).order_by(Highlight.position, Highlight.at))]
+    from .blink_rule import Viewer
+    v = Viewer(db, u)
+    out = [hl_json(db, h, t.id == u.id, v) for h in db.scalars(select(Highlight).where(Highlight.owner_id == t.id).order_by(Highlight.position, Highlight.at))]
     return [h for h in out if h["count"] > 0 or t.id == u.id]

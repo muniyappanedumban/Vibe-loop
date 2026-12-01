@@ -97,8 +97,9 @@ def _link(app: dict, platform: str) -> dict | None:
 # ---------- user side ----------
 @router.get("/apps/family")
 def family(platform: Literal["android", "ios", "web"] = "android", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .first_release import no_ads
     cfg = live(db)
-    if not cfg["section"].get("enabled"): return {"enabled": False, "items": []}
+    if no_ads() or not cfg["section"].get("enabled"): return {"enabled": False, "items": []}
     items = []
     for aid, a in sorted(cfg["apps"].items(), key=lambda kv: kv[1].get("order", 99)):
         if a.get("selfApp") or not a.get("enabled") or not _shown_here(a, u): continue
@@ -174,7 +175,8 @@ def _publish(db: Session, url: str, proposer_id: str):
     mf = _logo(db, url, proposer_id)
     if mf is None: return
     if mf.scan_status != "clean": raise HTTPException(409, "The logo is still held for a safety check")
-    mf.public = True
+    from .media_publish import publish_for_review
+    publish_for_review(db, mf, proposer_id, "This picture")
 
 def _check_links(b: AppIn):
     for name in ("android", "ios", "web"):

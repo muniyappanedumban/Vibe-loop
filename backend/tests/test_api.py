@@ -5,8 +5,8 @@ def test_health(client): assert client.get("/health").json()["ok"]
 def test_auth_rules(client):
     assert client.post("/auth/login", json={"email": "riya@vibeloop.app", "password": "nope"}).status_code == 401
     assert client.post("/auth/signup", json={"email": "a@b.co", "password": "short", "name": "A", "handle": "a"}).status_code == 400
-    r = client.post("/auth/signup", json={"email": "new@b.co", "password": "Strong1pass", "name": "New", "handle": "newbie"}); assert r.status_code == 200
-    assert client.post("/auth/signup", json={"email": "new@b.co", "password": "Strong1pass", "name": "N", "handle": "x2"}).status_code == 409
+    r = client.post("/auth/signup", json={"email": "new@b.co", "birthDate": "1995-05-05", "password": "Strong1pass", "name": "New", "handle": "newbie"}); assert r.status_code == 200
+    assert client.post("/auth/signup", json={"email": "new@b.co", "birthDate": "1995-05-05", "password": "Strong1pass", "name": "N", "handle": "x2"}).status_code == 409
     assert client.get("/bootstrap").status_code == 401
 
 def test_bootstrap_shapes(client, riya):
@@ -14,16 +14,23 @@ def test_bootstrap_shapes(client, riya):
     assert [l["id"] for l in d["loops"]] == ["l1", "l2", "l3"] and d["loops"][0]["score"] == 70
     assert len(d["social"]["posts"]) == 9 and d["social"]["chats"][0]["msgs"]
 
+def join(lid, *ids):
+    """As if each had joined."""
+    from app.db import SessionLocal
+    from app import models as M
+    with SessionLocal() as db: db.get(M.Loop, lid).members = [{"id": i, "name": i, "hue": 1, "joinedAt": 1} for i in ids]; db.commit()
+
 def test_loop_create_and_reaction_rules(client, riya):
     l = client.post("/loops", headers=riya, json={"title": "Test loop", "template": "Comedy short", "sizeLimit": 99, "minScore": 60, "draft": {"title": "T", "hook": "h", "caption": "", "hue": 1, "durationSec": 30, "synthetic": False}}).json()
-    assert l["sizeLimit"] == 50 and l["score"] is None
-    m = l["members"][0]["id"]
-    ok = client.post(f"/loops/{l['id']}/reactions", headers=riya, json={"memberId": m, "version": "A", "kind": "share", "text": "great"}); assert ok.status_code == 200
-    assert client.post(f"/loops/{l['id']}/reactions", headers=riya, json={"memberId": m, "version": "A", "kind": "skip"}).status_code == 409   # one per member per version
+    assert l["sizeLimit"] == 50 and l["score"] is None and l["members"] == []      # nobody is a member without joining
+    join(l["id"], "m0", "m1", "m2"); m = "m0"; f0, f2 = login(client, "fan0@demo.vibeloop.app"), login(client, "fan2@demo.vibeloop.app")
+    assert client.post(f"/loops/{l['id']}/reactions", headers=riya, json={"memberId": m, "version": "A", "kind": "share", "text": "great"}).status_code == 403      # never for somebody else
+    ok = client.post(f"/loops/{l['id']}/reactions", headers=f0, json={"version": "A", "kind": "share", "text": "great"}); assert ok.status_code == 200
+    assert client.post(f"/loops/{l['id']}/reactions", headers=f0, json={"version": "A", "kind": "skip"}).status_code == 409   # one per member per version
     assert client.post(f"/loops/{l['id']}/reactions", headers=riya, json={"memberId": "stranger", "version": "A", "kind": "skip"}).status_code == 403
     fan = login(client, "fan1@demo.vibeloop.app")
     assert client.post(f"/loops/{l['id']}/reactions", headers=fan, json={"version": "A", "kind": "forme", "text": "this is me"}).status_code == 200
-    client.post(f"/loops/{l['id']}/reactions", headers=riya, json={"memberId": l["members"][2]["id"], "version": "A", "kind": "work", "text": "ok, tighten it"})
+    client.post(f"/loops/{l['id']}/reactions", headers=f2, json={"version": "A", "kind": "work", "text": "ok, tighten it"})
     assert client.get(f"/loops/{l['id']}", headers=riya).json()["score"] is not None   # 3 counted reactions → real score
 
 def test_publish_requires_score_checklist_and_one_time_token(client, riya):
@@ -63,7 +70,7 @@ def test_kill_switch_blocks_publish(client, riya, admin):
 def test_social(client, riya):
     p = client.post("/posts", headers=riya, json={"kind": "thought", "text": "hello"}).json(); assert p["mine"] and p["by"] == "me"
     assert client.post("/posts/p1/react", headers=riya, json={"key": "fire"}).json()["reactions"]["fire"] == 14
-    r = client.post("/posts/p1/comments", headers=riya, json={"text": "buy fake followers"}).json(); assert r["held"] is False  # p1 author has default guard? author u1 has no guard words except default
+    r = client.post("/posts/p1/comments", headers=riya, json={"text": "buy fake followers"}).json(); assert r["held"] is True  # owner's decision 60: without words of their own, the two the screen shows count
     assert client.post("/edges/follow/u2", headers=riya).json()["on"] is True
     c = client.post("/chats/c1/messages", headers=riya, json={"text": "See you Saturday"}).json(); assert c["msgs"][-1]["from"] == "me"
     assert client.post("/chats/c4/messages", headers=riya, json={"text": "hi"}).status_code == 409  # unaccepted request

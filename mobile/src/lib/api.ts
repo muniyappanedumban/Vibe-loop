@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
+import { searchKeys } from './settingsSearch';
 
 // Default API: EXPO_PUBLIC_API_URL at build time, else emulator/localhost. Changeable at runtime on the sign-in screen.
 const DEFAULT_URL = process.env.EXPO_PUBLIC_API_URL || (Platform.OS === 'android' ? 'http://10.0.2.2:8787' : 'http://localhost:8787');
@@ -40,8 +41,14 @@ export async function activateAccount(id: string) { const t = await secure.get(i
 /** Set by the outbox module (avoids an import cycle): drop a removed account's unsent items (message bodies, file uris) from the device. */
 let purgeOutbox: ((account: string) => void) | undefined;
 export const registerOutboxPurge = (fn: (account: string) => void) => { purgeOutbox = fn; };
+/** Other per-account local state registers its clean-up here (no import cycle: the store imports api, not the other way). */
+const forgetHooks: ((account: string) => void)[] = [];
+export const onForgetAccount = (fn: (account: string) => void) => { if (!forgetHooks.includes(fn)) forgetHooks.push(fn); };
 export async function forgetAccount(id: string) {
-  await secure.set(id, null); await secure.set('rt.' + id, null); purgeOutbox?.(id); const s = useSession.getState(); const rest = s.accounts.filter(a => a.id !== id);
+  await secure.set(id, null); await secure.set('rt.' + id, null); purgeOutbox?.(id);
+  { const k = searchKeys(id); await AsyncStorage.multiRemove([k.favs, k.recent]).catch(() => {}); }
+  for (const f of forgetHooks) { try { f(id); } catch { /* one failing clean-up never stops the others */ } }      // settings-search lists of this account (every way out: sign-out, everywhere, remove, expired)
+  const s = useSession.getState(); const rest = s.accounts.filter(a => a.id !== id);
   useSession.setState({ accounts: rest, ...(s.activeId === id ? { activeId: null, token: null, mode: 'none' as const } : {}) });
 }
 /** @deprecated single-account helper kept for the password path */

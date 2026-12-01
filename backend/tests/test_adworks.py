@@ -4,6 +4,7 @@ from app import models as M
 from app import models_ads as A
 from app.routes_money import mark_paid
 from tests.conftest import login
+pytestmark = pytest.mark.usefixtures("dated")   # who buys and sells here is an adult; the seed's people have no date
 
 DAY = 86_400_000
 BIZ = {"businessName": "Chai Corner", "email": "ads@chai.example", "category": "food"}
@@ -146,3 +147,14 @@ def test_ads_desk_list_returns_ad_campaigns_not_notification_campaigns(client, a
     assert [x["id"] for x in ads] == [c["id"]] and ads[0]["advertiser"]
     assert c["id"] not in [x.get("id") for x in client.get("/admin/campaigns", headers=admin).json()]
     assert client.get("/admin/ad-campaigns", headers=riya).status_code == 403
+
+
+def test_row1449_no_age_or_gender_targeting_for_any_ad(client, admin, riya):      # ONE LIST 1449: jobs ads included, nobody can aim by age or gender
+    on(client, admin); business(client, admin, riya); fund(client, riya, 300000); pid = post(client, riya)
+    for bad in ({"ageMin": 25}, {"ages": [18, 30]}, {"gender": "female"}, {"genders": ["m"]}):
+        r = client.post("/business/campaigns", headers=riya, json={"name": "Hiring", "type": "sponsored_post", "postId": pid, "placements": ["feed"],
+                        "pricing": "cpm", "budget": 100000, "dailyCap": 50000, "startAt": M.now_ms(), "endAt": M.now_ms() + 7 * 86_400_000, "targeting": {"countries": ["IN"], "category": "jobs", **bad}})
+        assert r.status_code in (400, 422) and "Unsupported targeting" in r.text and next(iter(bad)) in r.text, (bad, r.text[:120])
+    ok = client.post("/business/campaigns", headers=riya, json={"name": "Hiring", "type": "sponsored_post", "postId": pid, "placements": ["feed"], "pricing": "cpm", "budget": 100000,
+                     "dailyCap": 50000, "startAt": M.now_ms(), "endAt": M.now_ms() + 7 * 86_400_000, "targeting": {"countries": ["IN"], "category": "jobs"}})
+    assert ok.status_code == 200, ok.text[:160]      # the same jobs ad without age/gender is accepted: the refusals above are about those keys only

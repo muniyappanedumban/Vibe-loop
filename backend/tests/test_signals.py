@@ -60,3 +60,12 @@ def test_completion_rates_helper(client, riya):
     db = SessionLocal()
     try: assert completion_rates(db, [p["id"], "nope"]) == {p["id"]: 1.0}
     finally: db.close()
+
+
+def test_row1500_what_an_under_18_watches_is_not_kept(client, riya):
+    p = _post_by_other(client, riya); before = _views(p["id"])
+    db = SessionLocal()
+    try: u = db.get(M.User, "usr_riya"); u.profile = {**(u.profile or {}), "teen": True}; db.commit()
+    finally: db.close()
+    r = client.post(f"/posts/{p['id']}/view", headers=riya, json={"watchMs": 4000, "source": "feed"})
+    assert r.status_code == 200 and r.json() == {"recorded": 0, "ignored": 1} and _views(p["id"]) == before

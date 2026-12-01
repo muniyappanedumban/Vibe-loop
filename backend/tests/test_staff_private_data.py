@@ -1,6 +1,7 @@
 """EM-19-033 / EM-12-062: no admin role — not even the owner — can read private message text through the admin API by
 default. We plant a unique phrase in a Hush chat, then call every parameter-free GET under /admin/ as the owner and as a
 platform admin and check the phrase never comes back (stats and counts are fine; content is not)."""
+import pytest
 from fastapi.routing import APIRoute
 from app.main import app
 from tests.conftest import login
@@ -32,3 +33,103 @@ def test_no_admin_route_returns_private_messages(client, riya):
             r = client.get(p, headers=h)
             if SECRET in r.text: leaks.append(f"{who} {p}")
     assert not leaks, leaks
+
+
+# ---------- the routes with parameters: every one is asked with every kind of real id ----------
+DESIGNED = set()   # a route that may show message text must be named here with its reason; none today
+
+
+def admin_param_gets():
+    out = []
+    def walk(items):
+        for r in items:
+            if hasattr(r, "effective_candidates"): c = r.effective_candidates; walk(c() if callable(c) else c)
+            elif getattr(r, "methods", None) and "GET" in r.methods and r.path.startswith("/admin/") and "{" in r.path: out.append(r.path)
+    walk(app.routes); return sorted(set(out))
+
+
+def real_ids(client, admin):
+    """One id of every kind a staff page can be opened with, the private message's own among them."""
+    from app.db import SessionLocal, Base
+    from app import models as M
+    from sqlalchemy import String, select
+    with SessionLocal() as db:
+        ids = {"usr_riya", "u1", "cv_u1", "c1", "base", "IN", "en", "hi", "social", "chat"}
+        ids |= set(db.scalars(select(M.ChatMsg.id).where(M.ChatMsg.text == SECRET))) | set(db.scalars(select(M.Message.id).where(M.Message.text == SECRET)))
+        for t in Base.metadata.sorted_tables:
+            pk = list(t.primary_key.columns)
+            if len(pk) == 1: ids |= {str(x) for x in db.scalars(select(pk[0]).limit(1))}
+    mid = next(i for i in ids if i.startswith("cm"))
+    r = client.post("/admin/speakup/legal-order", headers=admin, json={"authority": "Test court", "reference": "R-1", "orderDate": "2026-11-29", "targetType": "message", "targetId": mid})
+    assert r.status_code == 200, r.text
+    return sorted(ids | {r.json()["id"], mid})
+
+
+def fill_empty_tables():
+    """One made-up row in every empty table with a single key, so pages that need an id have one. Rows a table refuses are skipped."""
+    from app.db import SessionLocal, Base
+    from sqlalchemy import Boolean, BigInteger, Float, Integer, JSON, Numeric, func, select, text
+    made = []
+    with SessionLocal() as db:
+        for t in Base.metadata.sorted_tables:
+            pk = list(t.primary_key.columns)
+            if len(pk) != 1 or db.scalar(select(func.count()).select_from(t)): continue
+            row = {}
+            for c in t.c:
+                if c.primary_key: row[c.name] = 987654 if isinstance(c.type, (Integer, BigInteger)) else f"zz{t.name}"[: getattr(c.type, "length", None) or 40]
+                elif c.default is not None or c.nullable: continue
+                elif any(fk.column.table.name == "users" for fk in c.foreign_keys): row[c.name] = "usr_riya"
+                elif isinstance(c.type, Boolean): row[c.name] = False
+                elif isinstance(c.type, (Integer, BigInteger, Float, Numeric)): row[c.name] = 1
+                elif isinstance(c.type, JSON): row[c.name] = {}
+                else: row[c.name] = "x"
+            sp = db.begin_nested()
+            try: db.execute(text("SET LOCAL session_replication_role = replica")); db.execute(t.insert().values(**row)); sp.commit(); made.append(str(row[pk[0].name]))
+            except Exception: sp.rollback()
+        db.commit()
+    return made
+
+
+def plant_dispute():
+    """A payment dispute kept under its own key (KV, so no table gives its id): in it what staff may see, and the private phrase wherever the page has no business to look."""
+    from app.db import SessionLocal
+    from app import models as M
+    from app.disputes import NS as DISPUTES
+    did = "razorpay:dp_canary"
+    with SessionLocal() as db:
+        db.merge(M.KV(ns=DISPUTES, key=did, value={"id": did, "provider": "razorpay", "providerRef": "dp_canary", "orderId": None, "amount": 100, "status": "unmatched", "reason": "canary", "at": 1,
+                                                    "history": [{"at": 1, "by": "t", "what": "opened"}], "message": SECRET, "evidence": [{"text": SECRET, "conv": {"last": SECRET}}]})); db.commit()
+    return did
+
+
+NOT_OPENED = set()      # routes no id opens in this test: the canary says nothing about them. A new one fails the test.
+PARTS = 18      # about 20 s each alone: far from the time limit, also on a loaded machine
+def part_of(every, part): return [p for n, p in enumerate(every) if n % PARTS == part]
+
+def test_the_parts_are_every_address_once():
+    every = admin_param_gets(); parts = [part_of(every, n) for n in range(PARTS)]
+    assert all(parts) and sorted(p for ps in parts for p in ps) == sorted(every) and len(set(every)) == len(every)
+
+
+@pytest.mark.parametrize("part", range(PARTS))
+def test_no_admin_route_with_parameters_returns_private_messages(client, riya, admin, part):
+    import itertools, re
+    from app import catalog10k as C
+    assert client.post("/chats/c1/messages", headers=riya, json={"text": SECRET}).status_code == 200
+    assert client.post("/conv/cv_u1/messages", headers=riya, json={"text": SECRET}).status_code == 200
+    made = fill_empty_tables(); ids = real_ids(client, admin) + made + [plant_dispute()] + ["00001", "00023", "M001", "M001.A01", "A01"]; every = admin_param_gets(); assert len(every) >= 34, len(every)
+    paths = part_of(every, part)
+    client = type(client)(app, raise_server_exceptions=False); leaks, opened = [], set()
+    for p in paths:
+        names = re.findall(r"\{[^}]+\}", p)
+        for combo in (itertools.product(ids, repeat=1) if len(names) == 1 else itertools.product(ids[:12] + [i for i in ids if i.startswith("cm")], repeat=len(names))):
+            u = p
+            for n, v in zip(names, combo): u = u.replace(n, v, 1)
+            for q in ("", "?reason=Access request 12"):
+                r = client.get(u + q, headers=admin)
+                if r.status_code == 200: opened.add(p)
+                if SECRET in r.text and p not in DESIGNED: leaks.append(u)
+    never = set(paths) - opened; print("never opened with any id:", sorted(never))
+    assert not leaks, leaks[:20]
+    assert never <= NOT_OPENED, f"no id opens these, so nothing is proven about them: {sorted(never - NOT_OPENED)}"
+    assert opened >= {p for p in paths if p in ("/admin/privacy/users/{uid}/export", "/admin/speakup/{tid}")}, "the known ways to message text were not reached"

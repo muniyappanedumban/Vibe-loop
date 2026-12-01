@@ -150,6 +150,18 @@
     "index": true
   },
   {
+    "path": "/delete-account",
+    "title": "Delete your account — VibeLoop",
+    "description": "How to delete your VibeLoop account and data, in the app or by email without the app, and what can be kept.",
+    "index": true
+  },
+  {
+    "path": "/child-safety",
+    "title": "Child safety standards — VibeLoop",
+    "description": "VibeLoop's standards against child sexual abuse and exploitation, how to report it and who to contact.",
+    "index": true
+  },
+  {
     "path": "/about",
     "title": "About Dendo — VibeLoop",
     "description": "VibeLoop is a product of Dendo, crafted in Dharmapuri, Tamil Nadu. Our mission, the Dendo story, founder Muniyappan Edumban, Nxa Ride and all Dendo apps.",

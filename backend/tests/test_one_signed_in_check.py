@@ -1,0 +1,135 @@
+"""Reading with a token: the same answer as every signed-in request. Suspended, signed out (one device or all), deleted or unknown = nobody."""
+import pytest
+from app.db import SessionLocal
+from app import models as M, routes_config as RC, routes_trust as RT
+from app.security import decode_access
+from tests.conftest import login
+
+
+def _tok(h): return h["Authorization"]
+
+
+def _do(how, uid, tok):
+    with SessionLocal() as db:
+        u = db.get(M.User, uid)
+        if how == "suspended": u.suspended = True
+        elif how == "all devices signed out": u.token_version = (u.token_version or 0) + 1
+        elif how == "this device signed out": db.get(M.AuthSession, decode_access(tok[7:])["sid"]).revoked_at = M.now_ms()
+        elif how == "deleted": u.settings = {**(u.settings or {}), "deletedAt": M.now_ms()}
+        elif how == "session row gone": db.delete(db.get(M.AuthSession, decode_access(tok[7:])["sid"]))
+        db.commit()
+
+
+HOW = ["suspended", "all devices signed out", "this device signed out", "deleted", "session row gone"]
+
+
+def _file(owner, status):
+    with SessionLocal() as db: m = M.MediaFile(id="heldcanary1", owner_id=owner, mime="image/png", size=1, kind="image", scan_status=status); db.merge(m); db.commit()
+
+
+def _held(tok):
+    with SessionLocal() as db: return RT.can_view_held(db, db.get(M.MediaFile, "heldcanary1"), tok)
+
+
+def _viewer(tok):
+    with SessionLocal() as db: u = RC.optional_user(db, tok); return u and u.id
+
+
+@pytest.mark.parametrize("how", HOW)
+def test_staff_who_are_no_longer_signed_in_cannot_open_held_media(client, admin, how):
+    _file("usr_riya", "blocked"); t = _tok(admin); uid = decode_access(t[7:])["sub"]; assert _held(t) is True
+    _do(how, uid, t); assert _held(t) is False
+
+
+@pytest.mark.parametrize("how", HOW)
+def test_nor_the_owner_their_own_pending_file(client, riya, how):
+    _file("usr_riya", "pending"); t = _tok(riya); assert _held(t) is True
+    _do(how, "usr_riya", t); assert _held(t) is False
+
+
+@pytest.mark.parametrize("how", HOW)
+def test_a_viewer_who_is_no_longer_signed_in_is_nobody(client, riya, how):
+    t = _tok(riya); assert _viewer(t) == "usr_riya"; _do(how, "usr_riya", t); assert _viewer(t) is None
+
+
+@pytest.mark.parametrize("how", HOW)
+def test_the_viewer_of_a_request_and_last_seen(client, riya, how):
+    from app.middleware import touch_presence
+    t = _tok(riya); assert touch_presence(t)["id"] == "usr_riya"; _do(how, "usr_riya", t)
+    with SessionLocal() as db: db.get(M.User, "usr_riya").last_seen_at = 5; db.commit()
+    assert touch_presence(t) is None
+    with SessionLocal() as db: assert db.get(M.User, "usr_riya").last_seen_at == 5
+
+
+@pytest.mark.parametrize("how", HOW)
+def test_friends_only_things_need_a_viewer_who_is_signed_in(client, riya, how):
+    """photo_visible asks the VIEWER of the request; a token that has ended gives none, and no token at all still works."""
+    from app.middleware import touch_presence
+    t = _tok(riya); assert client.get("/app-config", headers=riya).status_code == 200; _do(how, "usr_riya", t)
+    assert touch_presence(t) is None and client.get("/app-config", headers=riya).status_code == 200 and client.get("/app-config").status_code == 200
+    assert touch_presence("") is None
+
+
+def test_who_may_is_unchanged(client, admin, riya):
+    other = _tok(login(client, "u4@demo.vibeloop.app"))
+    for st, want in (("pending", (True, True, False)), ("blocked", (True, False, False))):
+        _file("usr_riya", st); assert (_held(_tok(admin)), _held(_tok(riya)), _held(other)) == want
+
+
+@pytest.mark.parametrize("t", ["", "Bearer ", "Bearer x", "Bearer x.y.z", "Basic abc", "bearer x"])
+def test_nonsense_is_nobody(client, t):
+    _file("usr_riya", "pending"); assert _viewer(t) is None and _held(t) is False
+
+
+@pytest.mark.parametrize("how", HOW)
+def test_the_live_socket_refuses_too(client, riya, how):
+    from app import realtime as RT2
+    t = _tok(riya)[7:]; assert RT2._auth(t)[0] == "usr_riya"; _do(how, "usr_riya", "Bearer " + t)
+    assert RT2._auth(t) == (None, False, 4403 if how == "suspended" else 4401)
+
+
+def test_what_an_open_socket_does_when_its_device_is_signed_out(client, riya):
+    """Records today's behaviour, it doesn't approve it: the open socket is not closed and still gets events. Change this test when that is built."""
+    from app import realtime as RT2
+    t = _tok(riya)[7:]
+    with client.websocket_connect(f"/ws?token={t}") as ws:
+        assert ws.receive_json()["type"] == "hello"; _do("this device signed out", "usr_riya", "Bearer " + t)
+        RT2.hub.publish(["usr_riya"], {"type": "canary"}); assert ws.receive_json()["type"] == "canary"
+
+
+def test_the_same_answer_as_a_signed_in_request(client, riya):
+    t = _tok(riya); _do("this device signed out", "usr_riya", t); assert client.get("/me", headers=riya).status_code == 401 and _viewer(t) is None
+
+
+def _queries(client, h):
+    from app.db import engine
+    from sqlalchemy import event
+    n = []; f = lambda c, cur, st, *a: n.append(st)   # noqa: E731
+    client.get("/me/2fa", headers=h); event.listen(engine, "before_cursor_execute", f)
+    try: assert client.get("/me/2fa", headers=h).status_code == 200
+    finally: event.remove(engine, "before_cursor_execute", f)
+    return n
+
+
+def test_the_viewer_costs_one_more_query_at_most(client, riya, monkeypatch):
+    from app import middleware
+    n = _queries(client, riya); now = len(n)
+    monkeypatch.setattr(middleware, "touch_presence", lambda a: None); without = len(_queries(client, riya))
+    print("queries of a small signed-in request:", now, "without the viewer lookup:", without)
+    assert now - without <= 2, n        # the person (as before) and the session (new)
+
+
+@pytest.mark.parametrize("how", [None, *HOW])
+def test_a_friends_only_photo_needs_a_viewer_who_is_signed_in(client, riya, how):
+    """The middleware's viewer and photo_visible together, without a route in between."""
+    from app.middleware import VIEWER, touch_presence
+    from app.v2common import photo_visible
+    t = _tok(riya)
+    with SessionLocal() as db:
+        for a, b in (("usr_riya", "u4"), ("u4", "usr_riya")): db.merge(M.Friend(user_id=a, friend_id=b))
+        x = db.get(M.User, "u4"); x.settings = {**(x.settings or {}), "hush": {**((x.settings or {}).get("hush") or {}), "photoVisibility": "friends"}}; db.commit()
+    if how: _do(how, "usr_riya", t)
+    v = VIEWER.set(touch_presence(t))
+    try:
+        with SessionLocal() as db: assert photo_visible(db.get(M.User, "u4")) is (how is None)
+    finally: VIEWER.reset(v)

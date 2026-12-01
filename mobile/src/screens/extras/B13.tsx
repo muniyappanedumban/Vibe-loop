@@ -1,3 +1,5 @@
+import { FixedFooter, FooterHost } from '../../components/UI';
+import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 13 (Glow): Curious Corner · Wander Lists · Tongue Swap · Lend-a-Hand.
 // Every screen talks to /addons/b13/* — the server enforces each switch (addons.glow.*), every limit and every privacy rule.
 import React, { useCallback, useEffect, useState } from 'react';
@@ -96,7 +98,7 @@ export function CuriousQuestion({ route, navigation }: any) {
         <Btn title={busy ? 'Sending…' : d.myAnswer ? 'Update answer' : 'Answer'} disabled={busy || txt.trim().length < 2}
           onPress={() => run(() => call('POST', `/addons/b13/questions/${id}/answer`, { text: txt.trim() }).then(() => setTxt('')), 'Answer saved')} />
       </Card> : <Card style={{ marginTop: S.md }}><Empty text="Tap “Pick best” on the answer that helped you most — its author earns points." /></Card>}
-      <Section title="Answers"><Card>
+      <CollapsibleSection screen="CuriousQuestion" id="answers" index={0} title="Answers"><Card>
         {(d.list ?? []).map(a => <View key={a.id} style={{ paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.line }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Text style={[T.tiny, { flex: 1 }]}>{a.user?.name ?? 'Someone'}{a.mine ? ' (you)' : ''} · {ago(a.at)}</Text>
@@ -110,7 +112,7 @@ export function CuriousQuestion({ route, navigation }: any) {
           </View>
         </View>)}
         {!(d.list ?? []).length ? <Empty text="No answers yet." /> : null}
-      </Card></Section>
+      </Card></CollapsibleSection>
       {d.mine ? <Btn kind="danger" title="Delete question" disabled={busy} style={{ marginTop: S.lg }} onPress={() => run(() => call('DELETE', `/addons/b13/questions/${id}`).then(() => navigation.goBack()), 'Deleted')} /> : null}
     </>}
   </Screen>{toast}</View>;
@@ -125,7 +127,7 @@ export function WanderLists({ navigation }: any) {
   return <Screen>
     <Header title="Wander Lists" sub="Curated routes through a city, by people who know it" />
     <Btn title="Make a list" icon="plus" onPress={() => navigation.navigate('WanderListEdit')} />
-    <Section title="Lists">
+    <CollapsibleSection screen="WanderLists" id="lists" index={0} title="Lists">
       <Chips>{(['all', 'following', 'mine'] as const).map(x => <Chip key={x} label={x === 'all' ? 'All' : x === 'following' ? 'Following' : 'Mine'} active={view === x} onPress={() => setView(x)} />)}</Chips>
       {d?.cities.length ? <Chips>{d.cities.map(c => <Pill key={c} label={c} active={city === c} a11y={`Filter by ${c}`} onPress={() => setCity(city === c ? null : c)} />)}</Chips> : null}
       {!d ? <Wait err={err} retry={reload} /> : <Card>
@@ -133,7 +135,7 @@ export function WanderLists({ navigation }: any) {
           right={g.following ? <Tag label="FOLLOWING" /> : undefined} onPress={() => navigation.navigate('WanderList', { id: g.id })} />)}
         {!d.guides.length ? <Empty text={view === 'following' ? "You aren't following any lists yet." : view === 'mine' ? "You haven't made a list yet." : 'No lists yet — make the first one.'} /> : null}
       </Card>}
-    </Section>
+    </CollapsibleSection>
   </Screen>;
 }
 export function WanderList({ route, navigation }: any) {
@@ -151,10 +153,10 @@ export function WanderList({ route, navigation }: any) {
         </> : <Btn small kind={d.following ? 'ghost' : 'prism'} title={d.following ? `Following · ${d.followers}` : `Follow · ${d.followers}`} style={{ flex: 1 }} disabled={busy}
           onPress={() => run(() => call('POST', `/addons/b13/guides/${id}/follow`), d.following ? 'Unfollowed' : "Following — we'll tell you when it changes")} />}
       </View>
-      <Section title={`${d.stops?.length ?? 0} stops`}><Card>
+      <CollapsibleSection screen="WanderList" id="stops" index={0} title={`${d.stops?.length ?? 0} stops`}><Card>
         {(d.stops ?? []).map((s, i) => <Row key={`${i}-${s.name}`} icon={s.gem ? 'star' : 'pin'} title={`${i + 1}. ${s.name}`}
           sub={[s.area, s.note, s.gem ? `Hidden Gem · ▲ ${s.gem.upvotes}` : ''].filter(Boolean).join(' · ')} />)}
-      </Card></Section>
+      </Card></CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }
@@ -183,14 +185,14 @@ export function WanderListEdit({ route, navigation }: any) {
     } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
   if (!loaded) return <Screen><Header title="Edit list" />{<Wait err={loadErr} retry={loadGuide} />}</Screen>;
-  return <View style={{ flex: 1 }}><Screen>
+  return <FooterHost><Screen>
     <Header title={id ? 'Edit list' : 'New Wander List'} sub="Order matters — it's the route people will follow" />
     <Card>
       <Field label="Title" value={f.title} onChangeText={v => setF({ ...f, title: v })} maxLength={80} placeholder="Slow Sunday in the old city" />
       <Field label="City" value={f.city} onChangeText={v => setF({ ...f, city: v })} maxLength={60} placeholder="Bengaluru" />
       <Field label="About this list (optional)" value={f.blurb} onChangeText={v => setF({ ...f, blurb: v })} maxLength={300} multiline placeholder="Best done on foot before 11am" />
     </Card>
-    <Section title={`Stops (${stops.length})`}><Card>
+    <CollapsibleSection screen="WanderListEdit" id="stops" index={0} title={`Stops (${stops.length})`}><Card>
       {stops.map((x, i) => <View key={`${i}-${x.name}`} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.line }}>
         <Text style={T.body}>{i + 1}. {x.name}{x.gemId ? ' ★' : ''}</Text>
         {x.area || x.note ? <Text style={T.small}>{[x.area, x.note].filter(Boolean).join(' · ')}</Text> : null}
@@ -201,23 +203,22 @@ export function WanderListEdit({ route, navigation }: any) {
         </View>
       </View>)}
       {!stops.length ? <Empty text="Add at least one stop below." /> : null}
-    </Card></Section>
-    <Section title="Add a place"><Card>
+    </Card></CollapsibleSection>
+    <CollapsibleSection screen="WanderListEdit" id="add-a-place" index={1} title="Add a place"><Card>
       <Field label="Place name" value={s.name} onChangeText={v => setS({ ...s, name: v })} maxLength={80} placeholder="CTR" />
       <Field label="Area (optional)" value={s.area} onChangeText={v => setS({ ...s, area: v })} maxLength={60} placeholder="Malleshwaram" />
       <Field label="Tip (optional)" value={s.note} onChangeText={v => setS({ ...s, note: v })} maxLength={200} placeholder="Order the benne dosa" />
       <Btn small kind="ghost" title="Add stop" icon="plus" disabled={s.name.trim().length < 2} onPress={() => { setStops([...stops, { gemId: null, name: s.name.trim(), area: s.area.trim(), note: s.note.trim() }]); setS({ name: '', area: '', note: '' }); }} />
-    </Card></Section>
-    <Section title="Or pick a Hidden Gem"><Card>
+    </Card></CollapsibleSection>
+    <CollapsibleSection screen="WanderListEdit" id="or-pick-a-hidden-gem" index={2} title="Or pick a Hidden Gem"><Card>
       <Field value={gq} onChangeText={setGq} onSubmitEditing={findGems} returnKeyType="search" maxLength={60} placeholder="Search Hidden Gems by name or area" />
       <Btn small kind="ghost" title="Search gems" icon="search" onPress={findGems} />
       {gems && !gems.enabled ? <Empty text="Hidden Gems is turned off — add places as free text." /> : null}
       {(gems?.gems ?? []).map(g => <Row key={g.id} icon="star" title={g.name} sub={g.area}
         right={stops.some(x => x.gemId === g.id) ? <Tag label="ADDED" /> : <Pill label="Add" a11y={`Add ${g.name}`} onPress={() => setStops([...stops, { gemId: g.id, name: g.name, area: g.area, note: '' }])} />} />)}
       {gems?.enabled && !gems.gems.length ? <Empty text="No gems match." /> : null}
-    </Card></Section>
-    <Btn title={busy ? 'Saving…' : id ? 'Save changes' : 'Publish list'} style={{ marginTop: S.lg }} disabled={busy || f.title.trim().length < 3 || f.city.trim().length < 2 || !stops.length} onPress={save} />
-  </Screen>{toast}</View>;
+    </Card></CollapsibleSection>
+  </Screen><FixedFooter><Btn style={{ flex: 1 }} title={busy ? 'Saving…' : id ? 'Save changes' : 'Publish list'} disabled={busy || f.title.trim().length < 3 || f.city.trim().length < 2 || !stops.length} onPress={save} /></FixedFooter>{toast}</FooterHost>;
 }
 
 // ---------------- Tongue Swap (Language Buddy Board) ----------------
@@ -257,7 +258,7 @@ export function TongueSwap({ navigation }: any) {
         <Btn small kind="danger" title="Leave board" style={{ flex: 1 }} disabled={busy} onPress={() => run(() => call('DELETE', '/addons/b13/lang/profile'), 'You left the board')} />
       </View>
     </Card>}
-    {d.incoming.length ? <Section title="Requests for you"><Card>
+    {d.incoming.length ? <CollapsibleSection screen="TongueSwap" id="requests-for-you" index={0} title="Requests for you"><Card>
       {d.incoming.map(r => <View key={r.id} style={{ paddingVertical: 8 }}>
         <Row icon="users" title={r.user?.name ?? 'Someone'} sub={`${r.message || 'Wants to swap languages'} · ${ago(r.at)}`} />
         <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -265,13 +266,13 @@ export function TongueSwap({ navigation }: any) {
           <Btn small kind="ghost" title="Decline" style={{ flex: 1 }} disabled={busy} onPress={() => run(() => call('POST', `/addons/b13/lang/requests/${r.id}/respond`, { accept: false }), 'Declined')} />
         </View>
       </View>)}
-    </Card></Section> : null}
-    {d.buddies.length ? <Section title="Your buddies"><Card>
+    </Card></CollapsibleSection> : null}
+    {d.buddies.length ? <CollapsibleSection screen="TongueSwap" id="your-buddies" index={1} title="Your buddies"><Card>
       {d.buddies.map(r => <Row key={r.id} icon="chat" title={r.user?.name ?? 'Buddy'} sub={`@${r.user?.handle ?? ''} · say hi in chat`}
         onPress={() => r.user && navigation.navigate('CreatorProfile', { id: r.user.id })}
         right={<Pill label="End" a11y={`End buddy pair with ${r.user?.name ?? 'buddy'}`} onPress={() => !busy && run(() => call('DELETE', `/addons/b13/lang/requests/${r.id}`), 'Buddy pair ended')} />} />)}
-    </Card></Section> : null}
-    {d.profile ? <Section title="Matches for you">
+    </Card></CollapsibleSection> : null}
+    {d.profile ? <CollapsibleSection screen="TongueSwap" id="matches-for-you" index={2} title="Matches for you">
       <Field value={msg} onChangeText={setMsg} maxLength={200} placeholder="Optional hello to send with requests" />
       {!m ? <Wait err={mErr} retry={reloadM} /> : <Card>
         {m.map((x, i) => <Row key={x.user?.id ?? i} icon="globe" title={x.user?.name ?? 'Someone'} sub={`Teaches you ${L(x.teachesYou)} · learns ${L(x.learnsFromYou)}${x.note ? ' · ' + x.note : ''}`}
@@ -279,11 +280,11 @@ export function TongueSwap({ navigation }: any) {
             : <Btn small title="Ask" disabled={busy} onPress={() => x.user && run(() => call('POST', '/addons/b13/lang/requests', { to: x.user!.id, message: msg.trim() }), 'Request sent')} />} />)}
         {!m.length ? <Empty text="No complementary partners yet — check back as more people join." /> : null}
       </Card>}
-    </Section> : null}
-    {d.outgoing.length ? <Section title="Waiting for a reply"><Card>
+    </CollapsibleSection> : null}
+    {d.outgoing.length ? <CollapsibleSection screen="TongueSwap" id="waiting-for-a-reply" index={3} title="Waiting for a reply"><Card>
       {d.outgoing.map(r => <Row key={r.id} icon="clock" title={r.user?.name ?? 'Someone'} sub={`Sent ${ago(r.at)}`}
         right={<Pill label="Cancel" a11y="Cancel request" onPress={() => !busy && run(() => call('DELETE', `/addons/b13/lang/requests/${r.id}`), 'Request cancelled')} />} />)}
-    </Card></Section> : null}
+    </Card></CollapsibleSection> : null}
   </Screen>{toast}</View>;
 }
 
@@ -316,7 +317,7 @@ export function LendAHand({ navigation }: any) {
         <Btn small title={busy ? 'Posting…' : 'Post'} style={{ flex: 1 }} disabled={busy || f.title.trim().length < 5 || f.place.trim().length < 2 || !f.when.trim()} onPress={post} />
       </View>
     </Card>}
-    <Section title="Needs">
+    <CollapsibleSection screen="LendAHand" id="needs" index={0} title="Needs">
       <Chips>{(['upcoming', 'joined', 'mine'] as const).map(x => <Chip key={x} label={x === 'upcoming' ? 'Upcoming' : x === 'joined' ? 'Signed up' : 'Organising'} active={view === x} onPress={() => setView(x)} />)}</Chips>
       {d ? <Chips>{Object.entries(d.causes).map(([k, n]) => <Pill key={k} label={n} active={cause === k} a11y={`Filter by ${n}`} onPress={() => setCause(cause === k ? null : k)} />)}</Chips> : null}
       {!d ? <Wait err={err} retry={reload} /> : <Card>
@@ -325,7 +326,7 @@ export function LendAHand({ navigation }: any) {
           onPress={() => navigation.navigate('LendAHandNeed', { id: n.id })} />)}
         {!d.needs.length ? <Empty text={view === 'upcoming' ? 'No upcoming needs — post one if you need hands.' : view === 'joined' ? "You haven't signed up for anything yet." : "You aren't organising anything."} /> : null}
       </Card>}
-    </Section>
+    </CollapsibleSection>
   </Screen>{toast}</View>;
 }
 export function LendAHandNeed({ route, navigation }: any) {
@@ -351,7 +352,7 @@ export function LendAHandNeed({ route, navigation }: any) {
           <Btn title={busy ? 'Signing up…' : 'Sign me up'} icon="heart" disabled={busy} onPress={() => run(() => call('POST', `/addons/b13/needs/${id}/signup`, { note: note.trim() }).then(() => setNote('')), 'Signed up — the organiser will confirm')} />
         </>}
       </Card> : <>
-        <Section title={`Volunteers (${d.signups?.length ?? 0})`}><Card>
+        <CollapsibleSection screen="LendAHandNeed" id="volunteers" index={0} title={`Volunteers (${d.signups?.length ?? 0})`}><Card>
           {(d.signups ?? []).map(s => <View key={s.id} style={{ paddingVertical: 6 }}>
             <Row icon="user" title={s.user?.name ?? 'Volunteer'} sub={`${s.status}${s.note ? ' · ' + s.note : ''} · ${ago(s.at)}`} />
             {s.status !== 'declined' || !d.full ? <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -360,7 +361,7 @@ export function LendAHandNeed({ route, navigation }: any) {
             </View> : null}
           </View>)}
           {!(d.signups ?? []).length ? <Empty text="No sign-ups yet." /> : null}
-        </Card></Section>
+        </Card></CollapsibleSection>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: S.lg }}>
           {!d.past ? <Btn small kind="ghost" title={d.status === 'open' ? 'Close sign-ups' : 'Reopen sign-ups'} style={{ flex: 1 }} disabled={busy}
             onPress={() => run(() => call('POST', `/addons/b13/needs/${id}/status`, { status: d.status === 'open' ? 'closed' : 'open' }), 'Updated')} /> : null}

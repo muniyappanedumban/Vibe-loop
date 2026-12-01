@@ -24,6 +24,7 @@ def _mine(db: Session, pid: str, u: M.User) -> M.Post:
 
 @router.post("/posts/{pid}/archive")
 def archive(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import section_on; section_on(db, u, "postArchive")      # only new archiving: the list and unarchive stay, nothing is trapped
     p = _mine(db, pid, u)
     if p.publish_at == ARCHIVED: return {"ok": True, "archived": True}
     if p.publish_at is not None: raise HTTPException(409, "This post is scheduled — cancel or publish it first")

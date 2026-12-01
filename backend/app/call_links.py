@@ -100,7 +100,8 @@ def _check(db, u, token):
     if not v: raise gone
     owner = db.get(M.User, v["owner"])
     from .v2common import blocked_between
-    if not owner or owner.id == u.id or owner.suspended or blocked_between(db, u.id, owner.id) or _teen(u) or _teen(owner): raise gone
+    from .leaving import gone_for
+    if gone_for(None, owner) or owner.id == u.id or blocked_between(db, u.id, owner.id) or _teen(u) or _teen(owner): raise gone
     return v, owner
 
 

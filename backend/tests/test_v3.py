@@ -1,3 +1,4 @@
+import pytest
 import base64, hashlib, hmac, json
 from app.db import SessionLocal
 from app import models as M
@@ -54,8 +55,15 @@ def test_subscribe_409_when_not_configured(client, riya, admin):
     assert client.post("/store/orders", json={"productId": "prd_guide"}, headers=riya).json()["status"] == "free"
     db = SessionLocal(); assert db.query(M.Order).count() == 0; db.close()  # v5 seed adds one labelled demo paid order
 
+@pytest.fixture(autouse=True)
+def _gateway_says_paid(monkeypatch):
+    """A signed webhook alone no longer marks an order paid (an order with no gateway reference used to slip through), so these orders
+    carry a reference and the gateway lookup answers "paid in full". What it answers otherwise: test_provider_recheck, test_pay_order_safety."""
+    from app.providers import razorpay, cashfree
+    for m in (razorpay, cashfree): monkeypatch.setattr(m, "link_paid", lambda cfg, ref: 10**9)
+
 def _order(kind="product", provider="razorpay", amount=49900, ref="prd_zine", creator="u4"):
-    db = SessionLocal(); o = M.Order(id=M.nid("ord"), user_id="usr_riya", kind=kind, ref_id=ref, creator_id=creator, amount=amount, provider=provider); db.add(o); db.commit(); db.close(); return o.id
+    db = SessionLocal(); o = M.Order(id=M.nid("ord"), user_id="usr_riya", kind=kind, ref_id=ref, creator_id=creator, amount=amount, provider=provider, provider_ref="plink_test"); db.add(o); db.commit(); db.close(); return o.id
 def _status(oid):
     db = SessionLocal(); o = db.get(M.Order, oid); db.close(); return o.status, o.fee
 

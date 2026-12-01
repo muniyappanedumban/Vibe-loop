@@ -3,7 +3,8 @@
 // Steps: 1 amount → 2 "Pay with UPI app" (opens the secure checkout, which offers UPI apps first, then cards/netbanking)
 // or open the same payment page on another phone (the QR holds payUrl, a web link, not a UPI QR) → 3 the app waits for the server to confirm.
 import React from 'react';
-import { View, Text, Modal, Pressable, StyleSheet, Linking } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Linking } from 'react-native';
+import { MoModal } from '../lib/motion';
 import QRCode from 'react-native-qrcode-svg';
 import { C, S, T } from '../theme/tokens';
 import { Btn } from './UI';
@@ -14,7 +15,7 @@ export function PaySheet({ order, title, amount, onClose }: { order: PayOrder | 
   if (!order?.payUrl) return null;
   const paise = amount ?? order.amount;
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+    <MoModal visible transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={s.backdrop} onPress={onClose} accessibilityLabel="Close payment" />
       <View style={s.sheet}>
         <View style={s.grab} />
@@ -31,7 +32,7 @@ export function PaySheet({ order, title, amount, onClose }: { order: PayOrder | 
         <Text style={T.small}>We unlock it as soon as the payment provider confirms — usually within a minute. You can close this.</Text>
         <Btn title="Close" kind="ink" onPress={onClose} style={{ marginTop: S.md }} />
       </View>
-    </Modal>
+    </MoModal>
   );
 }
 const s = StyleSheet.create({

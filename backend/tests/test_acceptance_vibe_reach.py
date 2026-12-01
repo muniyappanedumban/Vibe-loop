@@ -13,6 +13,7 @@ from app.db import SessionLocal
 from app import models as M
 from tests.conftest import login
 from tests.test_adworks import on, business, fund, post, campaign, fake_provider  # noqa: F401
+pytestmark = pytest.mark.usefixtures("dated")   # who buys and sells here is an adult; the seed's people have no date
 
 
 def need(module: str):
@@ -71,7 +72,7 @@ def test_a03_quote_tamper_expiry_and_sandbox_verify(client, admin, riya, sandbox
     assert "expired" in client.post(f"/pricing/quotes/{q['id']}/confirm", headers=riya, json={}).json()["detail"]
     q2 = client.post("/pricing/quote", headers=riya, json={"items": [{"code": "credit_packs.basic_package"}]}).json()
     r = client.post(f"/pricing/quotes/{q2['id']}/confirm", headers=riya, json={}).json()
-    assert r["provider"] == "sandbox" and r["testMode"]
+    assert r["sandbox"] is True and r["testMode"]
     assert client.get(f"/me/service-orders/{r['orderId']}/receipt", headers=riya).status_code == 409    # not paid until verified
     # a forged provider webhook (wrong signature) never marks anything paid
     client.put("/admin/integrations", json={"razorpay": {"keyId": "rzp_test_x", "keySecret": "s", "webhookSecret": "w"}}, headers=admin)

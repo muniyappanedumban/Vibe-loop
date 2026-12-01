@@ -18,6 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from .leaving import gone_for
 from .db import get_db
 from . import models as M
 from .security import audit, current_user
@@ -77,10 +78,11 @@ def start_trial(b: TrialIn, u: M.User = Depends(current_user), db: Session = Dep
     if not p or not p.active: raise HTTPException(404, "Plan not found")
     m = meta(db, p.id)
     if not m["trialDays"]: raise HTTPException(409, "This plan has no trial")
-    if (u.profile or {}).get("teen"): raise HTTPException(403, "Trials aren't available on teen accounts")
+    from .adult import need_adult; need_adult(u, "Trials aren't available on teen accounts")
     if current_sub(db, u.id): raise HTTPException(409, "You already have a subscription")
     key = ("plans", f"trialUsed:{u.id}:{p.id}")
     if db.get(M.KV, key): raise HTTPException(409, "You've already had a trial of this plan")
+    from .money_settled import may_begin; may_begin(db, u.id)
     now = M.now_ms()
     s = M.Subscription(user_id=u.id, plan_id=p.id, status="active", renews_at=now + m["trialDays"] * DAY, order_id=f"trial:{p.id}")
     db.add(s); db.flush(); db.merge(M.KV(ns=key[0], key=key[1], value={"at": now, "subId": s.id}))
@@ -109,7 +111,7 @@ def list_seats(u: M.User = Depends(current_user), db: Session = Depends(get_db))
 def add_seat(b: SeatIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s, m = _owner_sub(db, u); ids = seats_of(db, s.id)
     t = db.get(M.User, b.userId)
-    if not t or t.suspended: raise HTTPException(404, "User not found")
+    if gone_for(u, t): raise HTTPException(404, "User not found")
     if t.id == u.id: raise HTTPException(400, "You already have the plan")
     if t.id in ids: return list_seats(u, db)
     if len(ids) >= m["seats"]: raise HTTPException(409, f"All {m['seats']} seats are in use")

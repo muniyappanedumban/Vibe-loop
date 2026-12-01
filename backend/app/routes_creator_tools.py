@@ -20,6 +20,7 @@ import re, time
 from fastapi import APIRouter, Depends, HTTPException, Body
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
+from .leaving import gone_for
 from .config_resolver import BASE
 from .db import get_db
 from . import models as M
@@ -91,7 +92,7 @@ def _readable(db: Session, u: M.User, pid: str) -> M.Post:
     try: p = viewable_post(db, pid, u)
     except HTTPException: raise HTTPException(404, "Drop not found")
     a = db.get(M.User, p.author_id)
-    if not a or a.suspended: raise HTTPException(404, "Drop not found")
+    if gone_for(u, a): raise HTTPException(404, "Drop not found")
     return p
 
 
@@ -104,7 +105,9 @@ def creator_tags(pid: str, u: M.User = Depends(current_user), db: Session = Depe
 # ---- saved creator settings ----
 def _settings(name, validate):
     def get(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-        _gate(db, u); return _kv(db, f"{name}:{u.id}", validate(None, None, None))
+        _gate(db, u); v = _kv(db, f"{name}:{u.id}", validate(None, None, None))
+        from .media_links import view
+        return {**v, "view": view(db, v, u.id)} if isinstance(v, dict) else v
     def put(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         _gate(db, u); v = validate(b, db, u); _put(db, f"{name}:{u.id}", v); db.commit(); return v
     return get, put
@@ -251,7 +254,7 @@ REASONS = ("i_am_in_it", "private_info", "my_content", "outdated", "other")
 @router.post("/posts/{pid}/removal-request")
 def removal_request(pid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u); p = db.get(M.Post, pid)
-    if not p or p.hidden or p.author_id == u.id: raise HTTPException(404, "Drop not found")
+    if not p or p.hidden or p.author_id == u.id or p.audience == "quiet": raise HTTPException(404, "Drop not found")      # "Only me": nobody else learns it is there
     from .v2common import blocked_between
     if blocked_between(db, u.id, p.author_id): raise HTTPException(404, "Drop not found")
     r = b.get("reason"); note = str(b.get("note", "")).strip()[:300]
@@ -362,11 +365,12 @@ def public_series(sid: str, u: M.User = Depends(current_user), db: Session = Dep
     s = next((x for x in _series_list(db, o) if x["id"] == sid), None) if o else None
     if not s: raise HTTPException(404, "Series not found")
     from .v2common import blocked_between
-    if o != u.id and blocked_between(db, u.id, o): raise HTTPException(404, "Series not found")
+    if blocked_between(db, u.id, o) and o != u.id or gone_for(u, db.get(M.User, o)): raise HTTPException(404, "Series not found")
+    from .routes_feed import can_see
     vis = []
     for pid in s["posts"]:
         p = db.get(M.Post, pid)
-        if p and not p.hidden and (o == u.id or p.audience == "public"): vis.append({"id": p.id, "text": (p.text or "")[:120], "at": p.at})
+        if p and not p.hidden and (o == u.id or p.audience == "public" and can_see(db, p, u)): vis.append({"id": p.id, "text": (p.text or "")[:120], "at": p.at})
     return {"id": sid, "title": s["title"], "episodes": vis, "planned": len(s["plan"]) if o == u.id else None}
 
 
@@ -484,7 +488,7 @@ def top_fans(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     for uid, n in db.execute(select(M.PostReaction.user_id, func.count()).where(M.PostReaction.post_id.in_(ids)).group_by(M.PostReaction.user_id)).all(): score[uid] = score.get(uid, 0) + n
     for uid, n in db.execute(select(M.Comment.by, func.count()).where(M.Comment.post_id.in_(ids)).group_by(M.Comment.by)).all(): score[uid] = score.get(uid, 0) + 3 * n
     score.pop(u.id, None); top = sorted(score.items(), key=lambda x: -x[1])[:20]; users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([k for k, _ in top])))} if top else {}
-    return {"items": [{"handle": users[k].handle, "name": users[k].name, "strength": v} for k, v in top if k in users], "rule": "reactions + 3×comments on your last 200 Drops"}
+    return {"items": [{"handle": users[k].handle, "name": users[k].name, "strength": v} for k, v in top if not gone_for(u, users.get(k))], "rule": "reactions + 3×comments on your last 200 Drops"}
 
 
 @router.get("/me/collab-memory")
@@ -595,7 +599,7 @@ def audience_languages(u: M.User = Depends(current_user), db: Session = Depends(
         if k == "none": continue
         overall[k] = overall.get(k, 0) + 1; per.setdefault(by, {}); per[by][k] = per[by].get(k, 0) + 1
     top = sorted(per.items(), key=lambda x: -sum(x[1].values()))[:10]; users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([k for k, _ in top])))} if top else {}
-    return {"overall": overall, "topFans": [{"handle": users[k].handle, "prefers": max(v, key=v.get), "comments": sum(v.values())} for k, v in top if k in users],
+    return {"overall": overall, "topFans": [{"handle": users[k].handle, "prefers": max(v, key=v.get), "comments": sum(v.values())} for k, v in top if not gone_for(u, users.get(k))],
             "method": "writing system of their comments on your Drops (hi = Devanagari, ur = Arabic script)"}
 
 

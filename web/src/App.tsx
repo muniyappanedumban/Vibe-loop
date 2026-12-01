@@ -31,7 +31,7 @@ function Workspace() {
   let body;
   if (acc.error && isNoAccount(acc.error)) body = <Onboard done={acc.reload} />;
   else if (acc.error) body = <ErrorBox error={acc.error} retry={acc.reload} />;
-  else if (!acc.data) body = <Loading />;
+  else if (!acc.data) body = <Loading rows={4} label="Loading your business account" />;
   else {
     const adv = acc.data;
     if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'preview') body = <Preview id={seg[1]} />;

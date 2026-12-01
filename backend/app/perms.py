@@ -125,7 +125,8 @@ def custom_perms(db: Session, uid: str) -> set[str]:
 def action_of(request: Request) -> str | None:
     """EM-19-024: which action an admin request is, applied centrally so every route gets it without per-route edits:
     DELETE → delete; …/approve, …/decide, …/review → approve; any path segment containing "export" → export."""
-    path = request.url.path.rstrip("/")
+    from .route_path import route_path
+    path = route_path(request.scope).rstrip("/")
     if request.method == "DELETE": return "delete"
     last = path.rsplit("/", 1)[-1]
     if request.method in ("POST", "PUT") and last in ("approve", "decide", "review", "verify"): return "approve"
@@ -137,16 +138,12 @@ MONEY_AREAS = {"finance", "pricing", "refunds", "payouts"}
 def money_step_up(db: Session, u, request: Request):
     """Same rule as stepup.require_step_up("payment"): off unless security.stepUp; a sign-in < 5 min old or a valid
     X-Step-Up token for scope "payment" passes; otherwise 401 step_up_required."""
-    import time
     from . import stepup
-    from .security import decode_access
     if not stepup._on(db): return
-    try:
-        if time.time() - int(decode_access(request.headers.get("authorization", "").split(" ", 1)[1]).get("iat", 0)) <= stepup.FRESH_SIGNIN: return
-    except Exception: pass
+    if stepup.fresh(request.headers.get("authorization", "")): return
     tok = request.headers.get("x-step-up", "")
     if tok and stepup._token_ok(tok, u, "payment"): return
-    raise HTTPException(401, {"code": "step_up_required", "scope": "payment", "methods": stepup.methods(u), "message": "Confirm it's you to continue"})
+    raise HTTPException(401, {"code": "step_up_required", "scope": "payment", "methods": stepup.methods(db, u), "message": "Confirm it's you to continue"})
 
 def is_staff(u) -> bool: return bool(u) and u.role in STAFF_ROLES
 

@@ -98,7 +98,7 @@ export function Profile({ navigation }: any) {
           {postsErr ? <LoadState err={postsErr} onRetry={loadPosts} /> : !srv && postsLoading ? <LoadState loading /> : !mine.length ? <Text style={T.small}>Your Drops show up here. Tap + to make your first one.</Text> : null}
         </Section>
         {/* vlq #374: section cards (config menus.meSections) instead of one long list; Open Hush lives in the Glow⇄Hush switch */}
-        <MeSectionCards module="social" navigation={navigation} />
+        <MeSectionCards module="social" navigation={navigation} title="Tools" />
       </View>
     </Screen>
   );

@@ -3,6 +3,7 @@ import json
 from sqlalchemy import select
 from .db import SessionLocal
 from . import models as M
+from .route_path import route_path
 
 MAX_BODY = 1_000_000  # 1 MB
 CHUNK_BODY = 5 * 1024 * 1024 + 64 * 1024  # v4 resumable chunk (5 MB) + slack
@@ -31,8 +32,11 @@ def kill_for(path: str) -> str | None:
 
 SCREEN_AREAS = {"/payouts": ("Payout", "payouts"), "/live": ("Live", "live"), "/towns": ("Towns", "towns"), "/status": ("Vibes", "statuses")}
 
+_WAYS_OUT = __import__("re").compile(r"^/live/[^/]+/end$")
+
 def config_area(path: str):
     """Server-driven config enforcement: (kind, key) for paths gated by app-config."""
+    if _WAYS_OUT.match(path): return None   # R6: a switched-off section never traps a person mid-action (a host can always end a live)
     for pre, k in SCREEN_AREAS.items():
         if _match(path, (pre,)): return "screen", k
     if _match(path, CHAT_PREFIXES): return "module", "chat"
@@ -76,7 +80,8 @@ def _gates(headers: dict, path: str, raw_path: str, method: str = "GET"):
         db = SessionLocal()
         try: flag = db.scalar(select(M.KV).where(M.KV.ns == "kill", M.KV.key == k))
         finally: db.close()
-        if flag and (flag.value or {}).get("on"):
+        from .v2common import stopped
+        if flag and stopped(flag.value):
             return 503, f"{k.capitalize()} is paused by the platform (kill switch)", []
     if area := config_area(raw_path):
         from .routes_config import optional_user
@@ -85,8 +90,8 @@ def _gates(headers: dict, path: str, raw_path: str, method: str = "GET"):
         try: cfg = resolve(db, optional_user(db, headers.get(b"authorization", b"").decode("latin-1")))
         finally: db.close()
         kind, key = area
-        if kind == "module" and not cfg["modules"].get(key, True): return 503, f"{key.capitalize()} is turned off in your region", []
-        if kind == "screen" and (not cfg["screens"].get(key[0], True) or not cfg["features"].get(key[1], True)): return 403, "This is turned off in your region", []
+        if kind == "module" and cfg["modules"].get(key) is not True: return 503, f"{key.capitalize()} is turned off in your region", []
+        if kind == "screen" and (cfg["screens"].get(key[0]) is not True or not (cfg["features"].get(key[1]) is True)): return 403, "This is turned off in your region", []
     return None
 
 class SecurityMiddleware:
@@ -95,7 +100,7 @@ class SecurityMiddleware:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http": return await self.app(scope, receive, send)
         headers = dict(scope.get("headers") or [])
-        path, meth = scope.get("path", ""), scope.get("method")
+        path, meth = route_path(scope), scope.get("method")
         if path == "/media" and meth == "POST": cap = MEDIA_BODY  # photo/video uploads only
         elif meth == "PUT" and path.startswith("/uploads/") and path.endswith("/chunk"): cap = CHUNK_BODY  # resumable upload chunks
         else: cap = MAX_BODY
@@ -125,7 +130,7 @@ class SecurityMiddleware:
             # (LOAD-1: on the loop they serialised every request in the worker). Pool exhausted → shed with 503.
             import anyio
             from sqlalchemy.exc import TimeoutError as _PoolTimeout
-            try: blocked = await anyio.to_thread.run_sync(_gates, headers, path, scope["path"], scope.get("method", "GET"))
+            try: blocked = await anyio.to_thread.run_sync(_gates, headers, path, path, scope.get("method", "GET"))
             except _PoolTimeout: blocked = (503, "Busy right now — please try again in a moment", [(b"retry-after", b"2")])
             if blocked: return await _send_json(send, *blocked)
 
@@ -144,7 +149,7 @@ class SecurityMiddleware:
 # ---------- v4: request id + structured log + presence + viewer context ----------
 import logging, time, uuid, re as _re
 import jwt as _jwt
-from .v2common import VIEWER, MODULE
+from .v2common import METHOD, VIEWER, MODULE
 log = logging.getLogger("vibeloop.request")
 if not log.handlers:
     _h = logging.StreamHandler(); _h.setFormatter(logging.Formatter("%(message)s")); log.addHandler(_h); log.setLevel(logging.INFO); log.propagate = False
@@ -155,15 +160,13 @@ RID_RE = _re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 def module_for(path: str) -> str: return "chat" if _match(path, CHAT_PREFIXES) else "social"
 
 def touch_presence(authz: str) -> dict | None:
-    """Decode the bearer token; record last_seen_at at most once per 60 s. Returns the viewer context or None."""
+    """Who is signed in; record last_seen_at at most once per 60 s. Returns the viewer context or None."""
     if not authz.startswith("Bearer "): return None
-    from .security import decode_access
-    try: data = decode_access(authz[7:])
-    except _jwt.PyJWTError: return None
+    from .security import signed_in
     db = SessionLocal()
     try:
-        u = db.get(M.User, data.get("sub"))
-        if not u or u.suspended or data.get("tv", 0) != (u.token_version or 0): return None
+        u = signed_in(db, authz)
+        if not u: return None
         now = M.now_ms()
         if not u.last_seen_at or now - u.last_seen_at >= PRESENCE_EVERY_MS: u.last_seen_at = now; db.commit()
         return {"id": u.id, "lsv": u.last_seen_visible is not False}
@@ -184,14 +187,14 @@ class RequestContextMiddleware:
         if scope.get("method") != "OPTIONS" and authz:   # DB work: in the thread pool, not on the event loop (LOAD-1)
             import anyio
             viewer = await anyio.to_thread.run_sync(touch_presence, authz)
-        tv, tm = VIEWER.set(viewer), MODULE.set(module_for(scope["path"]))
+        tv, tm, tw = VIEWER.set(viewer), MODULE.set(module_for(route_path(scope))), METHOD.set(scope.get("method") or "GET")
         async def send_wrapped(msg):
             if msg["type"] == "http.response.start":
                 status["code"] = msg["status"]; msg["headers"] = list(msg.get("headers", [])) + [(b"x-request-id", rid.encode())]
             await send(msg)
         try: await self.app(scope, receive, send_wrapped)
         finally:
-            VIEWER.reset(tv); MODULE.reset(tm)
+            VIEWER.reset(tv); MODULE.reset(tm); METHOD.reset(tw)
             try:  # EM-22-017: per-route usage for Vibe Pulse (route template, never ids or query strings)
                 from .pulse import record_api
                 r = scope.get("route"); record_api(scope.get("method", ""), getattr(r, "path", None) or "(unmatched)", status["code"], (time.perf_counter() - t0) * 1000)
@@ -206,7 +209,7 @@ class JsonGZipMiddleware:
         from starlette.middleware.gzip import GZipMiddleware
         self.app, self.gz = app, GZipMiddleware(app, minimum_size=1024)
     async def __call__(self, scope, receive, send):
-        if scope["type"] == "http" and not scope["path"].startswith(("/media/", "/uploads/")): return await self.gz(scope, receive, send)
+        if scope["type"] == "http" and not route_path(scope).startswith(("/media/", "/uploads/")): return await self.gz(scope, receive, send)
         return await self.app(scope, receive, send)
 
 
@@ -220,7 +223,7 @@ class TimeoutMiddleware:
         self.app, self.timeout = app, REQUEST_TIMEOUT_SEC if timeout is None else timeout
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or self.timeout <= 0 or _match(scope.get("path", ""), self.EXEMPT):
+        if scope["type"] != "http" or self.timeout <= 0 or _match(route_path(scope), self.EXEMPT):
             return await self.app(scope, receive, send)
         import asyncio
         started = {"v": False}
@@ -249,7 +252,7 @@ class AdmissionMiddleware:
         self.inflight = 0; self.shed = 0
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or self.limit <= 0 or _match(scope.get("path", ""), self.EXEMPT):
+        if scope["type"] != "http" or self.limit <= 0 or _match(route_path(scope), self.EXEMPT):
             return await self.app(scope, receive, send)
         if self.inflight >= self.limit:
             self.shed += 1

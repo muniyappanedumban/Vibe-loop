@@ -29,6 +29,7 @@ def get_exceptions(u: M.User = Depends(current_user)): return rules(u)  # overvi
 
 @router.put("/me/privacy/exceptions")
 def put_exceptions(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh_settings; fresh_settings(db, u)
     r = rules(u)
     for key, area, model in (("hideOnlineFrom", "online", M.User), ("hideLastSeenFrom", "lastseen", M.User), ("typingOffChats", "typing", M.Conv), ("receiptsOffChats", "receipts", M.Conv)):
         if key not in b: continue

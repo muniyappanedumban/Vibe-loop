@@ -59,7 +59,7 @@ FAQ = [
     ("Who makes VibeLoop?", "VibeLoop is a product of Dendo, crafted in Dharmapuri, Tamil Nadu, India."),
     ("What is the difference between Glow and Hush?", "Glow is for sharing with followers and discovering creators. Hush is for private conversations with friends: chats, groups and calls. One account, one tap to switch."),
     ("Does VibeLoop need my phone number?", "No. You sign in with a VibeLoop @ID and a one-time code sent to your email."),
-    ("Are Hush messages encrypted?", "1:1 text messages are end-to-end encrypted when both people have keys. Group chats, media and calls are not end-to-end encrypted yet, and an independent security review is still pending."),
+    ("Are Hush messages encrypted?", "All messages are protected on the way (HTTPS). Don't count on end-to-end encryption unless the message itself shows a lock: it covers only 1:1 text, and only when both people's devices have keys. Group chats, media and calls are not end-to-end encrypted, and no independent security review has been done yet."),
     ("Does VibeLoop share my location?", "Only when you choose to. Places on posts are optional, Nearby uses an approximate area, and Orbit Map sharing is with friends you pick, for a limited time."),
     ("Where can I get VibeLoop?", "VibeLoop is available for Android. An iOS app is planned."),
 ]
@@ -125,9 +125,11 @@ summary{{font-weight:700;cursor:pointer}}.av{{width:72px;height:72px;border-radi
 
 
 def _visible_user(u: M.User | None) -> bool:
-    if not u or u.suspended or not u.verified: return False
+    from .leaving import leaving
+    if not u or u.suspended or not u.verified or leaving(u): return False
     p = u.profile or {}
-    return not (p.get("social_private") or p.get("hidden") or p.get("teen"))
+    from .private_account import is_private
+    return not (is_private(u) or p.get("hidden") or p.get("teen"))
 
 
 def indexable_user(u: M.User | None) -> bool:
@@ -206,6 +208,9 @@ def delete_account(req: Request, db: Session = Depends(get_db)):
     from .routes_trust import ua
     try: grace = int(ua(db, "privacy.deletionGraceDays"))
     except Exception: grace = 30
+    from .erasure_hold import held      # ERASURE_HOLD: the erasure waits for a review, so no date is promised
+    when = ("You are signed out on every device and your account is hidden from everyone at once. It is then fully erased after a review, within the period the law allows. Signing back in before it is erased cancels the deletion." if held() else
+            f"You are signed out and your account is hidden from everyone at once. It is erased <b>{grace} days</b> after you ask. Signing back in during those {grace} days cancels the deletion.")
     app = os.environ.get("APP_WEB_URL", "").rstrip("/")
     web = f'<li>On the web: open <a href="{E(app)}/">the VibeLoop web app</a>, sign in, then do the same steps.</li>' if app else ""
     body = f"""<h1>Delete your VibeLoop account</h1>
@@ -214,13 +219,13 @@ def delete_account(req: Request, db: Session = Depends(get_db)):
 {web}
 <li>Type your @ID to confirm. You are signed out on every device.</li>
 <li>Can't sign in? Use <b>Recover your account</b> on the sign-in screen, or email the grievance officer listed in our <a href="{E(cfg(req)['base'])}/legal/privacy">Privacy Policy</a>, and ask for deletion. We confirm it is your account before acting.</li></ol></div>
-<div class="card"><h2>When it happens</h2><p>Your account is erased <b>{grace} days</b> after you ask. Signing back in during those {grace} days cancels the deletion.</p></div>
+<div class="card"><h2>When it happens</h2><p>{when}</p></div>
 <div class="card"><h2>What is deleted</h2><ul><li>Your profile, @ID, bios, photos, videos, Drops, Blinks, Flicks, comments, reactions, saved items, follows and friends.</li>
 <li>Devices, sessions, push tokens, settings, location history and every add-on record that belongs to you.</li></ul></div>
 <div class="card"><h2>What is kept, and why</h2><ul><li>Payment, payout, tax (GST) and invoice records are kept as long as Indian tax and accounting law requires, linked to an anonymised record, not your name.</li>
 <li>Messages you sent stay in the other people's chats (as in any messenger) and show "Deleted account".</li>
 <li>Reports and safety actions may be kept where the law requires (for example IT Rules 2021), without your profile.</li></ul></div>"""
-    return page(req, "Delete your VibeLoop account", f"How to delete your VibeLoop account and data: in the app or on request. Erased after {grace} days.", body, "/delete-account")
+    return page(req, "Delete your VibeLoop account", ("How to delete your VibeLoop account and data: in the app or on request. Erased after a review." if held() else f"How to delete your VibeLoop account and data: in the app or on request. Erased after {grace} days."), body, "/delete-account")
 
 
 @router.get("/about", response_class=HTMLResponse)
@@ -315,19 +320,22 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
     if not _post_ok(p): return not_found(req)
     u = db.get(M.User, p.author_id)
     if not _visible_user(u): return not_found(req)
-    c = cfg(req); reacts = db.scalar(select(func.count()).select_from(M.PostReaction).where(M.PostReaction.post_id == p.id)) or 0
+    from .serial import counts_hidden
+    c = cfg(req); reacts = None if counts_hidden(u.social) else db.scalar(select(func.count()).select_from(M.PostReaction).where(M.PostReaction.post_id == p.id)) or 0
     comments = db.scalar(select(func.count()).select_from(M.Comment).where(M.Comment.post_id == p.id, M.Comment.held == False)) or 0  # noqa: E712
     when = datetime.fromtimestamp(p.at / 1000, timezone.utc)
+    poster = next((m.get("poster") for m in (p.media or []) if isinstance(m, dict) and m.get("poster")), None) if p.media_kind == "video" else None   # ONE LIST 1797: a video shows its first frame, not a black box
+    poster_attr = ' poster="' + E(poster) + '"' if poster else ""   # pre-computed: no nested same-quote f-string (needs 3.12)
     media = (f'<img src="{E(p.media_url)}" alt="{E((p.text or "Drop by " + u.name)[:100])}" width="720" height="720">' if p.media_url and p.media_kind != "video"
-             else f'<video src="{E(p.media_url)}" controls preload="none" style="width:100%;border-radius:14px"></video>' if p.media_url else "")
+             else f'<video src="{E(p.media_url)}"{poster_attr} controls preload="none" style="width:100%;border-radius:14px"></video>' if p.media_url else "")
     ld = [{"@context": "https://schema.org", "@type": "SocialMediaPosting", "headline": (p.text or "Drop")[:110], "articleBody": p.text or "", "datePublished": when.isoformat(),
            "author": {"@type": "Person", "name": u.name, "alternateName": u.handle, "url": f"{c['base']}/@{u.handle.lstrip('@')}"},
-           "interactionStatistic": [{"@type": "InteractionCounter", "interactionType": "https://schema.org/LikeAction", "userInteractionCount": reacts},
+           "interactionStatistic": [*([{"@type": "InteractionCounter", "interactionType": "https://schema.org/LikeAction", "userInteractionCount": reacts}] if reacts is not None else []),
                                     {"@type": "InteractionCounter", "interactionType": "https://schema.org/CommentAction", "userInteractionCount": comments}],
-           **({"image": p.media_url} if p.media_url and p.media_kind != "video" else {}), **({"keywords": ", ".join(p.tags)} if p.tags else {})}]
+           **({"image": p.media_url} if p.media_url and p.media_kind != "video" else {"image": poster} if poster else {}), **({"keywords": ", ".join(p.tags)} if p.tags else {})}]
     tags = " ".join(f"#{E(t)}" for t in (p.tags or []))
     body = f"""<article class="card post"><p><a href="{E(c['base'])}/@{E(u.handle.lstrip('@'))}"><b>{E(u.name)}</b></a> <span class="muted">{E(u.handle)} · {when.strftime('%d %b %Y')}</span></p>
-{media}<p style="font-size:18px">{E(p.text or '')}</p><p class="muted">{tags}</p><p class="muted">{reacts} reactions · {comments} comments · Open in the VibeLoop app to react and comment.</p></article>"""
+{media}<p style="font-size:18px">{E(p.text or '')}</p><p class="muted">{tags}</p><p class="muted">{'' if reacts is None else f'{reacts} reactions · '}{comments} comments · Open in the VibeLoop app to react and comment.</p></article>"""
     return page(req, f"{(p.text or 'Drop')[:60]} · {u.name} on VibeLoop", (p.text or f"A Drop by {u.name}")[:200], body, f"/p/{p.id}", index=indexable_user(u), ld=ld,
                 og_image=p.media_url if p.media_url and p.media_kind != "video" else None)
 
@@ -454,6 +462,7 @@ def get_seo(u: M.User = Depends(current_user)):
 
 @me_router.put("/me/seo")
 def put_seo(b: SeoIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     if b.indexProfile and not _visible_user(u): raise HTTPException(403, "Only public adult profiles can appear in search engines")
     s = dict(u.social or {}); pv = dict(s.get("privacy") or {}); pv["searchEngines"] = b.indexProfile; s["privacy"] = pv; u.social = s; db.commit()
     return get_seo(u)

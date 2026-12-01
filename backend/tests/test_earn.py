@@ -5,6 +5,7 @@ from app import models_earn as E
 from app import ledger as L
 from app.routes_money import mark_paid
 from tests.conftest import login
+pytestmark = pytest.mark.usefixtures("dated")   # adults' features; the seed's people have no date
 
 
 @pytest.fixture(autouse=True)
@@ -124,3 +125,20 @@ def test_edit_tier_owner_only_cap_and_switch(client, admin, riya):
     with SessionLocal() as db: assert db.query(M.Audit).filter(M.Audit.action == "tier.edit").count() >= 2
     client.put("/admin/earn/settings", json={"memberships": False}, headers=admin)
     assert client.put(f"/me/earn/tiers/{extra['id']}", json={"name": "Extra", "price": 6900}, headers=riya).status_code == 403
+
+
+def test_row1654_a_gift_on_one_post_names_only_a_post_of_theirs_the_sender_can_see(client, admin, riya):
+    """ONE LIST 1654: one-time support on a specific post is a gift with postId; the post must be the creator's own and visible to the sender."""
+    on(client, admin); adult("usr_riya"); adult("u4"); approve(client, admin, riya, "usr_riya", "gifts")
+    fan = login(client, "u4@demo.vibeloop.app")
+    rocket = next(g for g in client.post("/admin/earn/gifts/defaults", headers=admin).json() if g["name"] == "Rocket")
+    mine = client.post("/posts", json={"kind": "thought", "text": "gift me"}, headers=riya).json()["id"]
+    other = client.post("/posts", json={"kind": "thought", "text": "not riya's"}, headers=login(client, "u5@demo.vibeloop.app")).json()["id"]
+    send = lambda pid: client.post("/earn/gifts/send", json={"to": "usr_riya", "giftId": rocket["id"], "postId": pid}, headers=fan)  # noqa: E731
+    assert send("p_nope").status_code == 404 and send(other).status_code == 404          # missing, or somebody else's post
+    with SessionLocal() as db: db.get(M.Post, mine).hidden = True; db.commit()
+    assert send(mine).status_code == 404                                                  # hidden
+    with SessionLocal() as db: db.get(M.Post, mine).hidden = False; db.commit()
+    o = send(mine).json(); pay(o["orderId"])
+    got = client.get("/me/gifts", headers=riya).json()
+    assert len(got) == 1 and got[0]["postId"] == mine

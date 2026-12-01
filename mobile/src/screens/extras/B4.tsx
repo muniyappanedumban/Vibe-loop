@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 4 (Glow): Photo Prompt · Mentor Match · Hidden Gems · Recipe Box · Book Nook · Meetup Board.
 // Every screen talks to /addons/b4/* — the server enforces the admin switches (addons.glow.*) and every rule.
 import React, { useCallback, useState } from 'react';
@@ -56,7 +57,7 @@ export function PhotoPrompt() {
         <Field label="Caption (optional)" value={caption} onChangeText={setCaption} maxLength={140} placeholder="Where, when, why" />
         <Btn title={busy ? 'Uploading…' : d.myEntry ? 'Replace my photo' : 'Pick a photo & enter'} icon="camera" disabled={busy} onPress={enter} />
       </Card> : null}
-      <Section title={`Gallery · ${d.entries.length}`}>
+      <CollapsibleSection screen="PhotoPrompt" id="gallery" index={0} title={`Gallery · ${d.entries.length}`}>
         {d.entries.map(e => <Card key={e.id} style={{ marginBottom: S.sm }}>
           <Image source={{ uri: mediaUri(e.mediaUrl)! }} style={{ height: 220, borderRadius: 14, backgroundColor: C.line }} resizeMode="cover" accessibilityLabel={e.caption || 'Entry photo'} />
           <Row icon="user" title={e.user?.name ?? 'Someone'} sub={[e.caption, ago(e.at)].filter(Boolean).join(' · ')}
@@ -64,7 +65,7 @@ export function PhotoPrompt() {
               <Tag label={`${e.voted ? '★' : '☆'} ${e.votes}`} color={e.voted ? C.violet : C.inkSoft} bg={e.voted ? C.violetSoft : C.track} /></Pressable>} />
         </Card>)}
         {!d.entries.length ? <Card><Empty text="No entries yet this week." /></Card> : null}
-      </Section>
+      </CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }
@@ -90,19 +91,19 @@ export function MentorMatch({ navigation }: any) {
         <Btn title="Save" icon="check" disabled={busy || f.topic.trim().length < 2} onPress={save} />
         {d.profiles.map(p => <Row key={p.id} icon={p.role === 'mentor' ? 'star' : 'book'} title={p.topic} sub={p.role === 'mentor' ? 'You mentor' : 'You’re learning'} right={<Btn small kind="ghost" title="Remove" onPress={() => drop(p.id)} />} />)}
       </Card>
-      <Section title="Your mentorships"><Card>
+      <CollapsibleSection screen="MentorMatch" id="your-mentorships" index={0} title="Your mentorships"><Card>
         {d.mentorships.map(m => <Row key={m.id} icon="users" title={`${m.topic} · ${m.iAmMentor ? m.mentee?.name : m.mentor?.name}`} sub={`${m.iAmMentor ? 'You mentor' : 'Your mentor'} · ${m.status}${m.note ? ' · ' + m.note : ''}`}
           onPress={m.status === 'active' ? () => navigation.navigate('MentorNotes', { id: m.id }) : undefined}
           right={m.status === 'pending' && m.iAmMentor ? <View style={{ flexDirection: 'row', gap: 6 }}><Btn small title="Accept" onPress={() => act(m, 'accept')} /><Btn small kind="ghost" title="Decline" onPress={() => act(m, 'decline')} /></View>
             : <Btn small kind="ghost" title="End" onPress={() => act(m, 'end')} />} />)}
         {!d.mentorships.length ? <Empty text="No mentorships yet." /> : null}
-      </Card></Section>
-      <Section title="Find a mentor">
+      </Card></CollapsibleSection>
+      <CollapsibleSection screen="MentorMatch" id="find-a-mentor" index={1} title="Find a mentor">
         <Chips><Chip label="All topics" active={!topic} onPress={() => setTopic(null)} />{d.topics.map(t => <Chip key={t} label={t} active={topic === t} onPress={() => setTopic(t)} />)}</Chips>
         <Card>{d.mentors.map(m => <Row key={m.id} icon="star" title={`${m.user?.name} · ${m.topic}`} sub={`${m.openSlots} of ${d.capacity} slots open${m.bio ? ' · ' + m.bio : ''}`}
           right={<Btn small title="Ask" disabled={busy || !m.openSlots} onPress={() => ask(m.id)} />} />)}
           {!d.mentors.length ? <Empty text="No mentors for this topic yet." /> : null}</Card>
-      </Section>
+      </CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }
@@ -117,8 +118,8 @@ export function MentorNotes({ route }: any) {
     {!id ? <Card><Empty text="Open notes from Mentor Match." /></Card> : !d ? <Wait err={err} retry={reload} /> : <>
       {d.mentorship.status === 'active' ? <Card><Field label="What did you cover?" value={txt} onChangeText={setTxt} multiline maxLength={2000} />
         <Btn title="Add note" disabled={busy || !txt.trim()} onPress={add} /></Card> : null}
-      <Section title={`Notes · ${d.notes.length}`}><Card>{d.notes.map(n => <Row key={n.id} icon="comment" title={n.user?.name ?? ''} sub={`${n.text} · ${ago(n.at)}`} />)}
-        {!d.notes.length ? <Empty text="No notes yet." /> : null}</Card></Section>
+      <CollapsibleSection screen="MentorNotes" id="notes" index={0} title={`Notes · ${d.notes.length}`}><Card>{d.notes.map(n => <Row key={n.id} icon="comment" title={n.user?.name ?? ''} sub={`${n.text} · ${ago(n.at)}`} />)}
+        {!d.notes.length ? <Empty text="No notes yet." /> : null}</Card></CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }
@@ -146,13 +147,13 @@ export function HiddenGems() {
         <Field label="Why it’s a gem" value={f.why} onChangeText={t => setF({ ...f, why: t })} maxLength={400} multiline />
         <Btn title="Share gem" icon="pin" disabled={busy || f.name.trim().length < 2 || f.area.trim().length < 2 || f.why.trim().length < 10} onPress={add} />
       </Card>
-      {d.topMonth.length ? <Section title="Top this month"><Card>{d.topMonth.map(g => <G key={g.id} g={g} />)}</Card></Section> : null}
-      <Section title="Browse">
+      {d.topMonth.length ? <CollapsibleSection screen="HiddenGems" id="top-this-month" index={0} title="Top this month"><Card>{d.topMonth.map(g => <G key={g.id} g={g} />)}</Card></CollapsibleSection> : null}
+      <CollapsibleSection screen="HiddenGems" id="browse" index={1} title="Browse">
         <Chips><Chip label="All areas" active={!area} onPress={() => setArea(null)} />{d.areas.map(a => <Chip key={a} label={a} active={area === a} onPress={() => setArea(a)} />)}</Chips>
         <Chips><Chip label="Any type" active={!cat} onPress={() => setCat(null)} />{Object.entries(d.categories).map(([k, l]) => <Chip key={k} label={l} active={cat === k} onPress={() => setCat(k)} />)}</Chips>
         <Chips><Chip label="Top" active={sort === 'top'} onPress={() => setSort('top')} /><Chip label="Newest" active={sort === 'new'} onPress={() => setSort('new')} /></Chips>
         <Card>{d.gems.map(g => <G key={g.id} g={g} />)}{!d.gems.length ? <Empty text="No gems here yet — add the first." /> : null}</Card>
-      </Section>
+      </CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }
@@ -203,8 +204,8 @@ export function RecipeDetail({ route, navigation }: any) {
           <Btn small title="I cooked it" icon="flame" disabled={busy} onPress={cooked} />
           {r.mine ? <Btn small kind="danger" title="Delete" disabled={busy} onPress={del} /> : <Btn small kind="ghost" title={r.saved ? 'Unsave' : 'Save'} icon="bookmark" disabled={busy} onPress={save} />}
         </View></Card>
-      <Section title="Ingredients"><Card>{(r.ingredients ?? []).map((i, n) => <Text key={n} style={[T.body, { marginBottom: 4 }]}>• {i}</Text>)}</Card></Section>
-      <Section title="Steps"><Card>{(r.steps ?? []).map((s, n) => <Text key={n} style={[T.body, { marginBottom: 8 }]}>{n + 1}. {s}</Text>)}</Card></Section>
+      <CollapsibleSection screen="RecipeDetail" id="ingredients" index={0} title="Ingredients"><Card>{(r.ingredients ?? []).map((i, n) => <Text key={n} style={[T.body, { marginBottom: 4 }]}>• {i}</Text>)}</Card></CollapsibleSection>
+      <CollapsibleSection screen="RecipeDetail" id="steps" index={1} title="Steps"><Card>{(r.steps ?? []).map((s, n) => <Text key={n} style={[T.body, { marginBottom: 8 }]}>{n + 1}. {s}</Text>)}</Card></CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }
@@ -285,9 +286,9 @@ export function MeetupBoard() {
         <Field label="Note (optional)" value={f.note} onChangeText={t => setF({ ...f, note: t })} maxLength={400} multiline />
         <Btn title="Post meetup" icon="calendar" disabled={busy || f.title.trim().length < 3 || f.place.trim().length < 2} onPress={make} />
       </Card>
-      {d.mine.length ? <Section title="Yours"><Card>{d.mine.map(m => <Item key={m.id} m={m} />)}</Card></Section> : null}
-      <Section title={`Upcoming · ${d.upcoming.length}`}><Card>{d.upcoming.map(m => <Item key={m.id} m={m} />)}
-        {!d.upcoming.length ? <Empty text="No meetups yet — host the first one." /> : null}</Card></Section>
+      {d.mine.length ? <CollapsibleSection screen="MeetupBoard" id="yours" index={0} title="Yours"><Card>{d.mine.map(m => <Item key={m.id} m={m} />)}</Card></CollapsibleSection> : null}
+      <CollapsibleSection screen="MeetupBoard" id="upcoming" index={1} title={`Upcoming · ${d.upcoming.length}`}><Card>{d.upcoming.map(m => <Item key={m.id} m={m} />)}
+        {!d.upcoming.length ? <Empty text="No meetups yet — host the first one." /> : null}</Card></CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }

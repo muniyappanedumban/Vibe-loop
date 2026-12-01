@@ -9,15 +9,17 @@
 """
 import random
 from datetime import datetime, timezone, timedelta
+from ..activity import today_date as _today_date  # one India-day helper (DUP-backend-1)
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Text, JSON, ForeignKey, UniqueConstraint, Index, select, func
 from sqlalchemy.orm import Session, Mapped, mapped_column
+from ..leaving import gone_for
 from ..db import get_db
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
-from ..routes_addons import on, need, push, who
+from ..routes_addons import on, need, push, who, push_always
 
 router = APIRouter()
 from ..perms import perm
@@ -81,8 +83,8 @@ class GratitudeNote(Base):
     user_id: Mapped[str] = UID(); day: Mapped[str] = mapped_column(String(10)); text: Mapped[str] = mapped_column(String(300))
     at: Mapped[int] = mapped_column(BigInteger, default=now_ms, index=True)
 
-def today() -> str: return datetime.now(timezone.utc).strftime("%Y-%m-%d")
-def day_of(ms: int) -> str: return datetime.fromtimestamp(ms / 1000, timezone.utc).strftime("%Y-%m-%d")
+def today() -> str: from ..activity import today as _t; return _t()      # one India-day helper for every daily key (DUP-backend-1, F-DAY)
+def day_of(ms: int) -> str: from ..activity import today as _t; return _t(ms)
 
 # ============================== Vibe Meter ==============================
 def vibe_json(db: Session, pid: str, me: M.User) -> dict:
@@ -120,7 +122,7 @@ def vibe_clear(pid: str, u: M.User = Depends(current_user), db: Session = Depend
 def vibe_posts(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Recent posts you can rate (not yours) + your own posts with their meters."""
     need(db, u, "addons.glow.vibeMeter", "Vibe Meter")
-    from ..routes_feed import blocked_ids
+    from ..leaving import away_ids as blocked_ids
     blocked = blocked_ids(db, u)
     rows = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None)).order_by(M.Post.at.desc()).limit(40)).all()  # noqa: E712
     out = []
@@ -148,13 +150,13 @@ def freezes_left(db: Session, u: M.User) -> int:
 def garden_json(db: Session, u: M.User) -> dict:
     days = active_days(db, u.id, now_ms() - 400 * DAY)
     frozen = set(db.scalars(select(StreakFreeze.day).where(StreakFreeze.user_id == u.id)))
-    d = datetime.now(timezone.utc).date(); watered = d.isoformat() in days
-    if not watered: d -= timedelta(days=1)  # today isn't over yet — the streak still counts until midnight UTC
+    d = _today_date(); watered = d.isoformat() in days
+    if not watered: d -= timedelta(days=1)  # today isn't over yet — the streak still counts until midnight IST
     streak = 0
     while d.isoformat() in days or d.isoformat() in frozen: streak += 1; d -= timedelta(days=1)
-    yday = (datetime.now(timezone.utc).date() - timedelta(days=1)).isoformat()
+    yday = (_today_date() - timedelta(days=1)).isoformat()
     stage = max(i for i, (n, _) in enumerate(STAGES) if streak >= n); nxt = STAGES[stage + 1][0] if stage + 1 < len(STAGES) else None
-    last14 = [(datetime.now(timezone.utc).date() - timedelta(days=i)).isoformat() for i in range(13, -1, -1)]
+    last14 = [(_today_date() - timedelta(days=i)).isoformat() for i in range(13, -1, -1)]
     return {"streak": streak, "wateredToday": watered, "stage": stage, "stageName": STAGES[stage][1], "nextStageAt": nxt, "stages": [n for _, n in STAGES],
             "freezesLeft": freezes_left(db, u), "canFreezeYesterday": yday not in days and yday not in frozen,
             "days": [{"day": x, "state": "watered" if x in days else "frozen" if x in frozen else "dry"} for x in last14]}
@@ -170,7 +172,7 @@ def garden_freeze(u: M.User = Depends(current_user), db: Session = Depends(get_d
     g = garden_json(db, u)
     if not g["canFreezeYesterday"]: raise HTTPException(409, "Yesterday doesn't need a freeze")
     if g["freezesLeft"] <= 0: raise HTTPException(429, "No freeze tokens left this month")
-    db.add(StreakFreeze(user_id=u.id, day=(datetime.now(timezone.utc).date() - timedelta(days=1)).isoformat())); db.commit()
+    db.add(StreakFreeze(user_id=u.id, day=(_today_date() - timedelta(days=1)).isoformat())); db.commit()
     return garden_json(db, u)
 
 # ============================== Micro Challenges ==============================
@@ -184,7 +186,7 @@ def challenge_json(db: Session, c: Challenge, me: M.User, entries: bool = False)
     out = {"id": c.id, "title": c.title, "rules": c.rules, "endsAt": c.ends_at, "at": c.at, "ended": ended, "entries": n}
     if entries:
         rows = db.scalars(select(ChallengeEntry).where(ChallengeEntry.challenge_id == c.id).order_by(ChallengeEntry.at.desc())).all()
-        from ..routes_feed import blocked_ids
+        from ..leaving import away_ids as blocked_ids
         blocked = blocked_ids(db, me)
         ej = [entry_json(db, e, me) for e in rows if e.user_id not in blocked]
         out["list"] = ej; out["mine"] = next((e for e in ej if e["mine"]), None)
@@ -206,7 +208,7 @@ def challenges_list(u: M.User = Depends(current_user), db: Session = Depends(get
 def challenge_get(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.microChallenges", "Micro Challenges"); return challenge_json(db, get_challenge(db, cid), u, True)
 
-class EntryIn(BaseModel): text: str = Field(min_length=1, max_length=500); mediaUrl: str | None = Field(default=None, max_length=200)
+class EntryIn(BaseModel): text: str = Field(default="", max_length=500); mediaUrl: str | None = Field(default=None, max_length=200)
 @router.post("/addons/b2/challenges/{cid}/entry")
 def challenge_enter(cid: str, b: EntryIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.microChallenges", "Micro Challenges")
@@ -214,6 +216,7 @@ def challenge_enter(cid: str, b: EntryIn, u: M.User = Depends(current_user), db:
     assert_not_restricted(u)
     c = get_challenge(db, cid)
     if c.ends_at <= now_ms(): raise HTTPException(409, "This challenge has ended")
+    if not b.text.strip() and not b.mediaUrl: raise HTTPException(400, "Write something or add a photo or video")
     if b.mediaUrl:
         mf = db.get(M.MediaFile, b.mediaUrl.split("/")[-1].split(".")[0])
         if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the file first")
@@ -228,7 +231,7 @@ def challenge_enter(cid: str, b: EntryIn, u: M.User = Depends(current_user), db:
 def challenge_vote(eid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.microChallenges", "Micro Challenges")
     e = db.get(ChallengeEntry, eid)
-    if not e: raise HTTPException(404, "Entry not found")
+    if not e or gone_for(u, db.get(M.User, e.user_id)): raise HTTPException(404, "Entry not found")
     if e.user_id == u.id: raise HTTPException(400, "You can't upvote your own entry")
     if get_challenge(db, e.challenge_id).ends_at <= now_ms(): raise HTTPException(409, "Voting has closed")
     v = list(e.votes or [])
@@ -266,12 +269,12 @@ def wall(db: Session) -> list[Spotlight]: return list(db.scalars(select(Spotligh
 @router.get("/addons/b2/spotlight")
 def spotlight_wall(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.spotlightWall", "Spotlight Wall")
-    from ..routes_feed import blocked_ids
+    from ..leaving import away_ids as blocked_ids
     blocked = blocked_ids(db, u)
     out = []
     for s in wall(db):
         t = db.get(M.User, s.user_id)
-        if t and not t.suspended and s.user_id not in blocked: out.append(spot_json(db, s, u))
+        if not gone_for(u, t) and s.user_id not in blocked: out.append(spot_json(db, s, u))
     return out
 
 class SpotIn(BaseModel): user: str = Field(min_length=1, max_length=60); reason: str = Field(min_length=3, max_length=200)
@@ -285,7 +288,7 @@ def admin_spot_add(b: SpotIn, a: M.User = Depends(STAFF), db: Session = Depends(
     if s := db.scalar(select(Spotlight).where(Spotlight.user_id == t.id)): s.reason = b.reason.strip()
     else:
         s = Spotlight(user_id=t.id, reason=b.reason.strip(), position=(db.scalar(select(func.max(Spotlight.position))) or 0) + 1, added_by=a.handle); db.add(s)
-        push(t.id, "You're on the Spotlight Wall", b.reason.strip(), "SpotlightWall")
+        push_always(t.id, "You're on the Spotlight Wall", b.reason.strip(), "SpotlightWall")
     audit(db, a.handle, "addons.spotlight_add", f"{t.handle} {b.reason[:80]}"); db.commit(); return spot_json(db, s, None)
 class OrderIn(BaseModel): ids: list[str] = Field(min_length=1, max_length=200)
 @router.put("/admin/addons/b2/spotlight/order")
@@ -306,7 +309,7 @@ def take_json(db: Session, t: DuelTake, me: M.User) -> dict:
 
 def duel_json(db: Session, d: Duel, me: M.User, full: bool = False) -> dict:
     takes = db.scalars(select(DuelTake).where(DuelTake.duel_id == d.id)).all()
-    from ..routes_feed import blocked_ids
+    from ..leaving import away_ids as blocked_ids
     blocked = blocked_ids(db, me)
     a = sum(1 for t in takes if t.side == "a"); mine = next((t for t in takes if t.user_id == me.id), None)
     out = {"id": d.id, "statement": d.statement, "sideA": d.side_a, "sideB": d.side_b, "at": d.at, "author": who(db, d.author_id), "mineDuel": d.author_id == me.id,
@@ -317,7 +320,7 @@ def duel_json(db: Session, d: Duel, me: M.User, full: bool = False) -> dict:
     return out
 
 def get_duel(db: Session, did: str, u: M.User) -> Duel:
-    from ..v2common import blocked_between
+    from ..leaving import blocked_between
     d = db.get(Duel, did)
     if not d or blocked_between(db, u.id, d.author_id): raise HTTPException(404, "Duel not found")
     return d
@@ -336,7 +339,7 @@ def duel_create(b: DuelIn, u: M.User = Depends(current_user), db: Session = Depe
 @router.get("/addons/b2/duels")
 def duel_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.hotTakeDuels", "Hot Take Duels")
-    from ..routes_feed import blocked_ids
+    from ..leaving import away_ids as blocked_ids
     blocked = blocked_ids(db, u)
     return [duel_json(db, d, u) for d in db.scalars(select(Duel).order_by(Duel.at.desc()).limit(40)) if d.author_id not in blocked]
 

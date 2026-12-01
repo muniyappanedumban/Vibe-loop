@@ -42,6 +42,10 @@ def get_keys(uid: str, u: M.User = Depends(current_user), db: Session = Depends(
     need(db, u, "e2ee")
     t = db.get(M.User, uid[:40])
     if not t or t.suspended or (t.id != u.id and blocked_between(db, u.id, t.id)): raise HTTPException(404, "Unknown user")
+    from .leaving import gone_for
+    if gone_for(u, t):      # a chat partner needs them; a stranger doesn't
+        from .v2common import are_friends
+        if not are_friends(db, u.id, t.id) and db.scalar(select(M.Conv.id).where(M.has_member(M.Conv.members, u.id), M.has_member(M.Conv.members, t.id)).limit(1)) is None: raise HTTPException(404, "Unknown user")
     return [{"deviceId": k.device_id, "publicKey": k.public_key, "at": k.at} for k in db.scalars(select(M.DeviceKey).where(M.DeviceKey.user_id == t.id).order_by(M.DeviceKey.at.desc()))]
 
 @router.get("/admin/e2ee")
@@ -51,21 +55,24 @@ def admin_e2ee(a: M.User = Depends(perm("security")), db: Session = Depends(get_
     convs = sum(1 for c in db.scalars(select(M.Conv).where(M.Conv.group == False)) if len(c.members) == 2 and set(c.members) <= keyed)  # noqa: E712
     return {"usersWithKeys": users, "devices": db.scalar(select(func.count()).select_from(M.DeviceKey)) or 0, "e2eeConvs": convs,
             "encryptedMessages": db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.enc.is_not(None))) or 0,
-            "note": "Staff (and the database) see only ciphertext for encrypted chats: no text, no search, no moderation of content. Metadata — who talked to whom, when, sizes — is still visible. "
-                    "Scope today: NaCl box per message to one device key, no forward secrecy yet; Signal-style double ratchet is the future path."}
+            "note": "Staff (and the database) see only ciphertext for encrypted messages (not for a whole chat): no text, no search, no moderation of content. Metadata — who talked to whom, when, sizes — is still visible. "
+                    "Scope today: NaCl box per message to each device key, no forward secrecy yet; Signal-style double ratchet is the future path."}
 
 # ---------- Blink (spark) viewers + replies ----------
 def live_spark(db: Session, sid: str, u: M.User) -> M.Spark:
+    from .blink_rule import Viewer
     s = db.get(M.Spark, sid[:40])
-    if not s or (s.expires_at or s.at + 86_400_000) <= M.now_ms(): raise HTTPException(404, "Blink not found")
-    if s.author_id != u.id:
-        if blocked_between(db, s.author_id, u.id): raise HTTPException(404, "Blink not found")
-        if s.close and not ((f := db.get(M.Friend, (s.author_id, u.id))) and f.close): raise HTTPException(404, "Blink not found")
+    if not s or not Viewer(db, u).sees(s): raise HTTPException(404, "Blink not found")
     return s
+
+def looks_unseen(u: M.User) -> bool:
+    """Hush, Privacy: "Look at Blinks unseen". What can't be read counts as on (user_json)."""
+    return ((u.settings or {}).get("hush") or {}).get("blinkUnseen") is True
 
 @router.post("/sparks/{sid}/view")
 def view_spark(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "storyViewers"); s = live_spark(db, sid, u)
+    if looks_unseen(u): return {"ok": True}   # nothing is kept, also not for later
     if s.author_id != u.id and not db.get(M.SparkView, (s.id, u.id)): db.add(M.SparkView(spark_id=s.id, viewer_id=u.id)); db.commit()
     return {"ok": True}
 
@@ -75,7 +82,9 @@ def spark_viewers(sid: str, u: M.User = Depends(current_user), db: Session = Dep
     s = db.get(M.Spark, sid[:40])
     if not s or s.author_id != u.id: raise HTTPException(404, "Blink not found")
     rows = db.execute(select(M.SparkView, M.User).join(M.User, M.User.id == M.SparkView.viewer_id).where(M.SparkView.spark_id == s.id).order_by(M.SparkView.at.desc()).limit(500)).all()
-    return [{"user": user_json(usr), "viewedAt": v.at} for v, usr in rows]
+    from .leaving import away_ids
+    hide = away_ids(db, u)   # blocked since, by either: neither is shown to the other
+    return [{"user": user_json(usr), "viewedAt": v.at} for v, usr in rows if usr.id not in hide]
 
 def view_counts(db: Session, ids: list[str]) -> dict:
     return dict(db.execute(select(M.SparkView.spark_id, func.count()).where(M.SparkView.spark_id.in_(ids)).group_by(M.SparkView.spark_id)).all()) if ids else {}
@@ -101,14 +110,15 @@ def reply_spark(sid: str, b: SparkReplyIn, u: M.User = Depends(current_user), db
     return {"conv": conv_json(db, c, u), "message": msg_json(db, m, u)}
 
 # ---------- follow requests ----------
-def is_private(t: M.User) -> bool: return bool(prof(t)["social_private"])
+from .private_account import is_private  # noqa: E402
 
 def follow_toggle(db: Session, u: M.User, target: str) -> dict | None:
-    """Handles /edges/follow/{id} when the target is private and followRequests is on. None → normal toggle."""
+    """Handles /edges/follow/{id} when the target is private. None → normal toggle. followRequests off: no new requests, and never a follow without one."""
     t = db.get(M.User, target)
-    if not t or db.get(M.Edge, (u.id, "follow", target)) or not is_private(t) or not feature(db, u, "followRequests"): return None
+    if not t or db.get(M.Edge, (u.id, "follow", target)) or not is_private(t): return None
     pend = db.scalar(select(M.FollowRequest).where(M.FollowRequest.from_id == u.id, M.FollowRequest.to_id == t.id, M.FollowRequest.status == "pending"))
     if pend: db.delete(pend); db.commit(); return {"on": False, "state": "none"}
+    if not feature(db, u, "followRequests"): raise HTTPException(403, "This account is private and isn't taking follow requests right now")
     if blocked_between(db, u.id, t.id): raise HTTPException(403, "You can't follow this person")
     r = M.FollowRequest(from_id=u.id, to_id=t.id); db.add(r); db.flush()
     db.add(M.Notice(user_id=t.id, module="social", kind="follow_request", title=f"{u.name} wants to follow you", body=u.handle, route="FollowRequests", params={"requestId": r.id}))
@@ -117,10 +127,11 @@ def follow_toggle(db: Session, u: M.User, target: str) -> dict | None:
 @router.get("/follow/requests")
 def follow_requests(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "followRequests")
+    from .leaving import gone_for
     q = lambda col: db.scalars(select(M.FollowRequest).where(col == u.id, M.FollowRequest.status == "pending").order_by(M.FollowRequest.at.desc()).limit(200)).all()
     inc, out = q(M.FollowRequest.to_id), q(M.FollowRequest.from_id)
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({r.from_id for r in inc} | {r.to_id for r in out})))} if (inc or out) else {}
-    return {"incoming": [{"id": r.id, "user": user_json(users[r.from_id]), "at": r.at} for r in inc if r.from_id in users],
+    return {"incoming": [{"id": r.id, "user": user_json(users[r.from_id]), "at": r.at} for r in inc if r.from_id in users and not gone_for(u, users[r.from_id])],
             "outgoing": [{"id": r.id, "user": user_json(users[r.to_id]), "at": r.at} for r in out if r.to_id in users]}
 
 @router.post("/follow/requests/{rid}/{action}")
@@ -129,6 +140,9 @@ def follow_decide(rid: str, action: str, u: M.User = Depends(current_user), db: 
     if action not in ("accept", "decline"): raise HTTPException(404, "Unknown action")
     r = db.get(M.FollowRequest, rid[:40])
     if not r or r.to_id != u.id or r.status != "pending": raise HTTPException(404, "Request not found")
+    if action == "accept" and blocked_between(db, u.id, r.from_id): raise HTTPException(403, "Unblock first")
+    from .leaving import gone_for
+    if action == "accept" and gone_for(u, db.get(M.User, r.from_id)): raise HTTPException(404, "Request not found")
     r.status = "accepted" if action == "accept" else "declined"
     if action == "accept":
         if not db.get(M.Edge, (r.from_id, "follow", u.id)): db.add(M.Edge(user_id=r.from_id, kind="follow", target=u.id))
@@ -136,10 +150,9 @@ def follow_decide(rid: str, action: str, u: M.User = Depends(current_user), db: 
     db.commit(); return {"ok": True, "status": r.status}
 
 def hidden_private(db: Session, me: M.User) -> set:
-    """Private authors whose Drops I may not see (not me, not followed). Empty when followRequests is off."""
-    if not feature(db, me, "followRequests"): return set()
-    from sqlalchemy import cast
-    from sqlalchemy.dialects.postgresql import JSONB
-    priv = set(db.scalars(select(M.User.id).where(cast(M.User.profile, JSONB).contains({"social_private": True}))))
-    if not priv: return set()
-    return priv - set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == me.id, M.Edge.kind == "follow"))) - {me.id}
+    """Private authors whose Drops I may not see (not me, not followed). No feature switch opens a private account."""
+    from .private_account import private_ids
+    from .leaving import leaving_ids
+    priv, going = private_ids(db), leaving_ids(db) - {me.id}      # somebody leaving is hidden from followers too
+    if not priv: return going
+    return going | priv - set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == me.id, M.Edge.kind == "follow"))) - {me.id}

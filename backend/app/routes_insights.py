@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
 from .security import current_user
+from .private_account import is_private
 
 router = APIRouter()
 DAY = 86_400_000
@@ -34,7 +35,7 @@ def creator_analytics(days: int = Query(30, ge=1, le=365), u: M.User = Depends(c
     rows = []
     for p in posts:
         eng = reacts.get(p.id, 0) + comments.get(p.id, 0) + (p.shares or 0) + saves.get(p.id, 0)
-        rows.append({"id": p.id, "kind": p.kind, "text": p.text[:80], "at": p.at, "views": p.views or 0, "reach": reach.get(p.id, 0), "reactions": reacts.get(p.id, 0),
+        rows.append({"id": p.id, "kind": p.kind, "text": __import__("app.serial", fromlist=["post_label"]).post_label(p), "at": p.at, "views": p.views or 0, "reach": reach.get(p.id, 0), "reactions": reacts.get(p.id, 0),
                      "comments": comments.get(p.id, 0), "shares": p.shares or 0, "saves": saves.get(p.id, 0), "engagement": eng,
                      "engagementRate": round(eng / p.views, 4) if p.views else None})
     tot = {k: sum(r[k] for r in rows) for k in ("views", "reactions", "comments", "shares", "saves", "engagement")}
@@ -44,7 +45,8 @@ def creator_analytics(days: int = Query(30, ge=1, le=365), u: M.User = Depends(c
     import datetime as dt
     new_f: dict[str, int] = {}
     for at in db.scalars(select(M.Edge.at).where(M.Edge.kind == "follow", M.Edge.target == u.id, M.Edge.at >= since)):
-        d = dt.datetime.fromtimestamp(at / 1000, dt.timezone.utc).strftime("%Y-%m-%d"); new_f[d] = new_f.get(d, 0) + 1
+        from .activity import today as _day
+        d = _day(at); new_f[d] = new_f.get(d, 0) + 1      # India days, as the rest of the app (DUP-backend-2)
     growth = [{"day": d, "newFollowers": n} for d, n in sorted(new_f.items())]
     paid = db.scalars(select(M.Order).where(M.Order.creator_id == u.id, M.Order.status == "paid", M.Order.paid_at >= since, M.Order.test_mode == False,  # noqa: E712
                                             ~M.Order.note.startswith("demo"))).all()
@@ -73,7 +75,7 @@ def privacy_dashboard(u: M.User = Depends(current_user), db: Session = Depends(g
         "payments": _count(db, select(func.count()).select_from(M.Order).where(M.Order.user_id == u.id)),
     }
     settings = [
-        {"key": "privateProfile", "label": "Private profile (only approved followers see your posts)", "value": _yesno(p.get("social_private"))},
+        {"key": "privateProfile", "label": "Private profile (only approved followers see your posts)", "value": _yesno(is_private(u))},
         {"key": "whoCanMessage", "label": "Who can message you", "value": p.get("who_can_message", "everyone")},
         {"key": "lastSeen", "label": "Show last seen", "value": _yesno(u.last_seen_visible)},
         {"key": "readReceipts", "label": "Read receipts in chat", "value": _yesno(p.get("chat_read_receipts", True))},

@@ -70,8 +70,10 @@ def need_for(method: str, path: str) -> str:
 class BusinessAccessMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
         tok = None
-        if request.url.path.startswith("/business/"):
-            tok = _need.set((need_for(request.method, request.url.path.rstrip("/")), request.headers.get("authorization", ""), request.headers.get("x-step-up", "")))
+        from .route_path import route_path
+        path = route_path(request.scope)
+        if path.startswith("/business/"):
+            tok = _need.set((need_for(request.method, path.rstrip("/")), request.headers.get("authorization", ""), request.headers.get("x-step-up", "")))
         try: return await call_next(request)
         finally:
             if tok is not None: _need.reset(tok)
@@ -102,15 +104,11 @@ def resolve(db: Session, u: M.User):
     return a
 
 def _step_up(db: Session, u: M.User, scope: str, auth: str, x_step: str):
-    import time
     from . import stepup
-    from .security import decode_access
     if not stepup._on(db): return
-    try:
-        if time.time() - int(decode_access(auth.split(" ", 1)[1]).get("iat", 0)) <= stepup.FRESH_SIGNIN: return
-    except Exception: pass
+    if stepup.fresh(auth): return
     if x_step and stepup._token_ok(x_step, u, scope): return
-    raise HTTPException(401, {"code": "step_up_required", "scope": scope, "methods": stepup.methods(u), "message": "Confirm it's you to continue"})
+    raise HTTPException(401, {"code": "step_up_required", "scope": scope, "methods": stepup.methods(db, u), "message": "Confirm it's you to continue"})
 
 
 # ---------- explicit helpers for code outside /business/* (e.g. #269 lead-form export) ----------

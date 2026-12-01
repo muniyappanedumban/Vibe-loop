@@ -40,7 +40,7 @@ def set_tags(pid: str, b: TagsIn, u: M.User = Depends(write_limit("post")), db: 
     if not _on(db, u): raise HTTPException(403, "Shopping tags are switched off")
     p = db.get(M.Post, pid)
     if not p or p.author_id != u.id: raise HTTPException(404, "Post not found")
-    if (u.profile or {}).get("teen"): raise HTTPException(403, "Product tags are for adults")
+    from .adult import need_adult; need_adult(u, "Product tags are for adults")
     ids = list(dict.fromkeys(i.strip() for i in b.productIds if i.strip()))
     owners = {u.id}
     if p.collab:

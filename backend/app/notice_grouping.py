@@ -24,7 +24,7 @@ def _settings(session: Session, uid: str) -> tuple[bool, int]:
     if ck not in session.info:
         with session.no_autoflush:
             cfg = R.resolve(session, session.get(M.User, uid))
-        session.info[ck] = (cfg["features"].get("noticeGrouping", True) is not False,
+        session.info[ck] = (cfg["features"].get("noticeGrouping") is True,
                             int((cfg.get("limits") or {}).get("noticeGroupWindowMin", DEFAULT_WINDOW_MIN) or DEFAULT_WINDOW_MIN))
     return session.info[ck]
 

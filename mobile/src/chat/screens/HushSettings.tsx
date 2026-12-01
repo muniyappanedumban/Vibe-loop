@@ -1,9 +1,12 @@
+import { CollapsibleSection, SectionsToolbar } from '../../components/Collapsible';
 // Hush Control Room — every Hush (chat) setting in one place, all persisted on the server.
 // Profile-level privacy → PATCH /me/profile · Hush prefs + quiet hours → GET/PATCH /me/hush-settings (backend/app/routes_hush_settings.py)
 import React, { useCallback, useEffect, useState } from 'react';
 import { PushPrefsCard } from '../../screens/System';
 import { MadeBy, MADE_BY } from '../../components/MadeBy';
 import { View, Text, Platform, Share } from 'react-native';
+import { deviceWords } from '../../lib/encryptionWords';
+import { useMyKey } from '../useMyKey';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
 import { CC, BUBBLE_THEMES } from '../theme';
@@ -52,6 +55,7 @@ function Off({ title }: { title: string }) { return <CScreen><CHeader title={tit
 const mb = (b: number) => (b > 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${(b / 1e6).toFixed(1)} MB`);
 
 // ---------------- hub ----------------
+import { SettingsFinder, SettingsSearchToggle } from '../../screens/SettingsFinder';
 export function HushSettings({ navigation }: any) {
   const on = useFeature('hushSettings'); const sess = useSession(); const p = useChat(s => s.profile); const { st } = useHush();
   if (!on) return <Off title="Hush Control Room" />;
@@ -60,18 +64,21 @@ export function HushSettings({ navigation }: any) {
   return (
     <CScreen>
       <CHeader title="Hush Control Room" sub="Your quiet side, your rules" />
+      <SettingsFinder navigation={navigation} side="hush" />
       <CCard onPress={go('HushProfile')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <CAvatar name={p?.name ?? me?.name ?? ''} h={me?.hue ?? 180} size={52} uri={p?.avatar_chat ?? p?.avatar_social} />
         <View style={{ flex: 1 }}><Text style={ct.h3}>{p?.name ?? me?.name}</Text><Text style={ct.small}>{p?.handle ?? me?.handle} · {p?.chat_bio || 'No Hush bio yet'}</Text></View>
         <ChatIcon name="edit" size={18} color={CC.inkSoft} />
       </CCard>
-      <Sec t="ACCOUNT" />
+      <SectionsToolbar hush screen="HushSettings" />
+      <CollapsibleSection hush screen="HushSettings" id="account" index={0} title="Account" summary={3}>
       <CCard>
         <CRow icon="user" title="Hush profile" sub="Name, Hush bio, Hush photo" onPress={go('HushProfile')} />
         <CRow icon="key" title="Change @ID" sub="Once every 30 days" onPress={go('ChangeHandle')} />
         <CRow icon="switch" title="Accounts" sub={`Switch between up to 5 · ${sess.accounts.length} on this device`} onPress={go('Accounts')} />
       </CCard>
-      <Sec t="VIBE CHECK" />
+      </CollapsibleSection>
+      <CollapsibleSection hush screen="HushSettings" id="vibe-check" index={1} title="Vibe check" summary={9}>
       <CCard>
         <CRow icon="ghost" title="Privacy" sub="Who can Whisper you, last seen, ghost hours, receipts" onPress={go('HushPrivacy')} />
         <CRow icon="shield" title="Privacy checkup" sub="Six quick checks with one-tap fixes" onPress={go('PrivacyCheckup')} />
@@ -83,12 +90,15 @@ export function HushSettings({ navigation }: any) {
         <CRow icon="lock" title="Security" sub="Encryption key, chat lock, sessions" onPress={go('HushSecurity')} />
         <CRow icon="clip" title="Storage & data" sub={st ? `${st.storage.uploads} uploads · ${mb(st.storage.bytes)}` : 'Outbox, uploads, cache'} onPress={go('HushStorage')} />
       </CCard>
-      <Sec t="MORE" />
+      </CollapsibleSection>
+      <CollapsibleSection hush screen="HushSettings" id="more" index={2} title="More" summary={3}>
       <CCard>
         <CRow icon="globe" title="Language & region" onPress={go('LanguageRegion')} />
         <CRow icon="board" title="Help" sub="Hush Guide, House Rules, SOS Lane" onPress={go('ContentHub', { module: 'hush' })} />
         <CRow icon="spark" title="About Hush" onPress={go('HushAbout')} />
+        <SettingsSearchToggle hush />
       </CCard>
+      </CollapsibleSection>
       <MadeBy style={{ marginTop: 8 }} />
     </CScreen>
   );
@@ -185,6 +195,8 @@ export function HushNotifications() {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title="Notifications" sub="Pings, on your terms" />
+      <SectionsToolbar hush screen="HushNotifications" />
+      <CollapsibleSection hush screen="HushNotifications" id="pings" index={0} title="Pings" summary={`${(Object.keys(n) as (keyof typeof n)[]).filter(k => n[k]).length} on`}>
       <CCard>
         {N('messages', 'chats', 'Messages', '1:1 chats')}
         {N('groups', 'friends', 'Groups & Hoods', 'Group chats and Town channels')}
@@ -192,8 +204,11 @@ export function HushNotifications() {
         {N('moods', 'vibes', 'Moods', 'When your Squad drops a Mood')}
         {N('previews', 'eye', 'Message previews', 'Show text in the banner')}
       </CCard>
-      {fPush ? <><Sec t="PUSH ON THIS ACCOUNT · GLOW + HUSH" /><PushPrefsCard /></> : null}
-      <Sec t="QUIET HOURS" />
+      </CollapsibleSection>
+      <CollapsibleSection hush screen="HushNotifications" id="push" index={1} title="Push on this account · Glow + Hush">
+      {fPush ? <PushPrefsCard /> : null}
+      </CollapsibleSection>
+      <CollapsibleSection hush screen="HushNotifications" id="quiet-hours" index={2} title="Quiet hours" summary={q.on ? `${q.from}:00–${q.to}:00` : 'Off'}>
       <CCard>
         <CRow icon="moon" title="Quiet hours" sub="No push pings in this window (calls too)" right={<CToggle value={q.on} onChange={v => patch({ quietHours: { on: v, tzOffsetMin: tz } }, v ? 'Quiet hours on' : 'Quiet hours off')} label="Quiet hours" />} />
         {q.on ? <>
@@ -203,6 +218,7 @@ export function HushNotifications() {
           <Chips opts={HOURS.filter(h => h >= 5 && h <= 11).map(h => [h, `${h}:00`] as [number, string])} value={q.to} onPick={v => patch({ quietHours: { to: v, tzOffsetMin: tz } })} />
         </> : null}
       </CCard>
+      </CollapsibleSection>
       {fPush ? <CBtn kind="ghost" icon="bell" title="Register this device & send a test ping" style={{ marginTop: 16 }} onPress={test} /> : null}
     </CScreen>{toast}</View>
   );
@@ -275,12 +291,17 @@ export function HushCalls({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title="Calls" sub="Who gets to ring you" />
+      <CollapsibleSection hush screen="HushCalls" id="who-can-call" index={0} title="Who can call me">
       <CCard>
-        <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>Who can call me</Text>
         <Chips opts={WHO} value={st.settings.whoCanCall} onPick={v => patch({ whoCanCall: v })} />
+      </CCard>
+      </CollapsibleSection>
+      <CollapsibleSection hush screen="HushCalls" id="data-history" index={1} title="Data & history">
+      <CCard>
         <CRow icon="spark" title="Data saver" sub="Lower call quality to use less data" right={<CToggle value={st.settings.callDataSaver} onChange={v => patch({ callDataSaver: v })} label="Call data saver" />} />
         <CRow icon="clock" title="Ring Log" sub="Call history" onPress={() => navigation.navigate('CallLog')} />
       </CCard>
+      </CollapsibleSection>
     </CScreen>{toast}</View>
   );
 }
@@ -288,17 +309,17 @@ export function HushCalls({ navigation }: any) {
 // ---------------- security ----------------
 export function HushSecurity({ navigation }: any) {
   const { st, err, patch, toast, show, reload } = useHush(); const fE2ee = useFeature('e2ee'); const fLock = useFeature('chatLock');
-  const [pk, setPk] = useState<string | null>(myPublicKey());
-  useEffect(() => { if (fE2ee && !pk) ensureKeys().then(() => setPk(myPublicKey())).catch(() => {}); }, [fE2ee]);
+  const pk = useMyKey(fE2ee); const said = deviceWords(fE2ee, pk);
+  useEffect(() => { if (fE2ee && !myPublicKey()) ensureKeys().catch(() => {}); }, [fE2ee]);
   if (!st) return <Loading err={err} title="Security" onRetry={reload} />;
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title="Security" sub="Locks, keys & sessions" />
-      <CCard style={fE2ee ? { borderColor: CC.teal } : { borderColor: CC.sun, backgroundColor: CC.sunSoft }}>
-        <View style={{ flexDirection: 'row', gap: 10 }}><ChatIcon name="lock" size={22} color={fE2ee ? CC.teal : '#C98A00'} /><View style={{ flex: 1 }}>
-          <Text style={ct.h3}>End-to-end encryption: {fE2ee ? 'on for 1:1 text' : 'off'}</Text>
-          <Text style={[ct.small, { marginTop: 4 }]}>{fE2ee ? '1:1 text is sealed on your device (NaCl box) when both people have the app. Groups, media and calls are not end-to-end yet. No forward secrecy yet.' : 'VibeLoop has encryption switched off right now.'}</Text>
-          {fE2ee ? <Text style={[ct.small, { marginTop: 8, fontWeight: '700', color: CC.ink, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' }]}>My key: {fingerprint(pk)}</Text> : null}
+      <CCard style={pk ? { borderColor: CC.teal } : { borderColor: CC.sun, backgroundColor: CC.sunSoft }}>
+        <View style={{ flexDirection: 'row', gap: 10 }}><ChatIcon name="lock" size={22} color={pk ? CC.teal : '#C98A00'} /><View style={{ flex: 1 }}>
+          <Text style={ct.h3}>{said.title}</Text>
+          <Text style={[ct.small, { marginTop: 4 }]}>{said.body}</Text>
+          {pk ? <Text style={[ct.small, { marginTop: 8, fontWeight: '700', color: CC.ink, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' }]}>My key: {fingerprint(pk)}</Text> : null}
         </View></View>
       </CCard>
       <CCard style={{ marginTop: 12 }}>
@@ -308,7 +329,7 @@ export function HushSecurity({ navigation }: any) {
         <CRow icon="clock" title="Account activity" sub="Sign-ins and security changes" onPress={() => navigation.navigate('AccountActivity')} />
         <CRow icon="shield" title="Account standing" sub="Removed content, limits, appeals" onPress={() => navigation.navigate('AccountStanding')} />
         <CRow icon="share" title="Download my data" sub="Everything we keep about you" onPress={() => navigation.navigate('MyData')} />
-        <CRow icon="close" title="Delete account" sub="Erased after a grace period" onPress={() => navigation.navigate('DeleteAccount')} />
+        <CRow icon="close" title="Delete account" sub="Signed out and hidden now, erased later; you can cancel" onPress={() => navigation.navigate('DeleteAccount')} />
         <CRow icon="shield" title="Lockdown details" sub="Login method, codes, this device" onPress={() => navigation.navigate('ChatSecurity')} />
       </CCard>
       <CBtn kind="coral" icon="close" title="Sign out on all devices" style={{ marginTop: 16 }} onPress={() => signOutEverywhere().then(() => navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'ChatMain' : 'SignIn' }] })).catch(e => show(e.message, true))} />
@@ -337,7 +358,7 @@ export function HushStorage({ navigation }: any) {
 /** What Hush encryption does today, in plain words (v7 §13/§30.2). Opened from the chat list's "Learn more". */
 export function E2eeFacts() {
   const rows: [string, string][] = [
-    ['Encrypted per message', '1:1 text is sealed on your device with NaCl box when both of you have keys. The server stores and relays only the sealed text.'],
+    ['Only some 1:1 text', 'Text can be end-to-end encrypted when your device and theirs both have keys. A device without a key can’t encrypt. A lock on a message shows that it was; without the lock, it wasn’t.'],
     ['No forward secrecy yet', "Messages use your long-term keys. If a device key leaked, older messages could be read. Rotating session keys are planned."],
     ['Groups are not end-to-end yet', 'Group chats, photos, videos, voice notes and calls are protected in transit (HTTPS) and stored on our server.'],
     ['Independent review pending', "The encryption hasn't been audited by an outside security firm yet. We'll publish the result when it is."],

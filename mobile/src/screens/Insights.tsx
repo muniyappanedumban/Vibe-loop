@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '../components/Collapsible';
 // vibeloop3 feature screens: Wellbeing, Blink archive + highlights, Creator insights, Privacy dashboard, Copyright.
 // All talk to the server (signed in only); offline they show a short explanation instead of fake data.
 import React, { useCallback, useEffect, useState } from 'react';
@@ -61,19 +62,19 @@ export function Wellbeing() {
           ))}
         </View>
       </Card>
-      <Section title="Daily limit">
+      <CollapsibleSection screen="Wellbeing" id="daily-limit" index={0} title="Daily limit">
         <View style={st2.chips}>{LIMITS.map(m => <Chip key={m} label={m ? fmtMin(m) : 'Off'} active={p.dailyLimitMin === m} onPress={() => save({ dailyLimitMin: m })} />)}</View>
-      </Section>
-      <Section title="Take-a-break reminder">
+      </CollapsibleSection>
+      <CollapsibleSection screen="Wellbeing" id="take-a-break-reminder" index={1} title="Take-a-break reminder">
         <View style={st2.chips}>{BREAKS.map(m => <Chip key={m} label={m ? `Every ${m}m` : 'Off'} active={p.breakReminderMin === m} onPress={() => save({ breakReminderMin: m })} />)}</View>
-      </Section>
-      <Section title="Bedtime">
+      </CollapsibleSection>
+      <CollapsibleSection screen="Wellbeing" id="bedtime" index={2} title="Bedtime">
         <View style={st2.chips}>{BEDTIMES.map(b => {
           const active = b.v ? p.bedtime?.startMin === b.v.startMin && p.bedtime?.endMin === b.v.endMin : !p.bedtime;
           return <Chip key={b.label} label={b.label} active={active} onPress={() => save(b.v ? { bedtime: b.v } : { clearBedtime: true })} />;
         })}</View>
         {p.bedtime ? <Text style={[T.small, { marginTop: 6 }]}>Quiet from {hhmm(p.bedtime.startMin)} to {hhmm(p.bedtime.endMin)}{s.bedtimeNow ? ' · on now' : ''}</Text> : null}
-      </Section>
+      </CollapsibleSection>
       <Card style={{ marginTop: S.md }}>
         <Row title="Quiet mode" sub="Hold notifications until you turn this off" right={<Toggle label="Quiet mode" value={!!p.quietMode} onChange={v => save({ quietMode: v })} />} />
         <Row title="Daily digest" sub="One summary a day instead of every ping" right={<Toggle label="Daily digest" value={p.digest === 'daily'} onChange={v => save({ digest: v ? 'daily' : 'off' })} />} />
@@ -175,18 +176,18 @@ export function CreatorInsights() {
           {d.totals.reach != null ? <Text style={[T.small, { marginTop: 8 }]}>Reach = different people who opened your posts; views count every open.</Text> : null}
           <Text style={[T.small, { marginTop: 8 }]}>Engagement rate {d.totals.engagementRate == null ? '—' : `${(d.totals.engagementRate * 100).toFixed(1)}%`}</Text>
         </Card>
-        <Section title="Followers">
+        <CollapsibleSection screen="CreatorInsights" id="followers" index={0} title="Followers">
           <Card><Text style={T.h3}>{d.followers.total} followers</Text><Text style={T.small}>+{d.followers.new} in the last {days} days</Text></Card>
-        </Section>
-        <Section title="Earnings">
+        </CollapsibleSection>
+        <CollapsibleSection screen="CreatorInsights" id="earnings" index={1} title="Earnings">
           <Card>
             <Text style={T.h3}>{money(d.earnings.net, d.earnings.currency)} net</Text>
             <Text style={T.small}>{money(d.earnings.gross)} gross · {money(d.earnings.fees)} fees · {d.earnings.orders} paid order{d.earnings.orders === 1 ? '' : 's'}</Text>
           </Card>
-        </Section>
-        <Section title="Top posts">
+        </CollapsibleSection>
+        <CollapsibleSection screen="CreatorInsights" id="top-posts" index={2} title="Top posts">
           {(loadWeb(d.topPosts, web, setWeb), d.topPosts.length) ? d.topPosts.map((p: any) => <Row key={p.id} icon={p.kind === 'motion' ? 'film' : p.kind === 'thought' ? 'text' : 'image'} title={p.text || '(no caption)'} sub={`${p.views} views${webSplit(web[p.id])}${p.reach != null ? ` · ${p.reach} reached` : ''} · ${p.engagement} engagements · ${ago(p.at)}`} />) : <Empty text="No posts in this window." />}
-        </Section>
+        </CollapsibleSection>
         <Text style={[T.small, { marginTop: S.md }]}>{d.note}</Text>
       </>)}
     </Screen>
@@ -201,31 +202,31 @@ export function PrivacyDashboard({ navigation }: any) {
     <Screen>
       <Header title="Privacy dashboard" sub="What we hold about you, and who can see what" />
       {d.err ? <Empty text={d.err} /> : !x ? <Empty text="Loading…" /> : (<>
-        <Section title="Your data">
+        <CollapsibleSection screen="PrivacyDashboard" id="your-data" index={0} title="Your data">
           <Card><View style={st2.dataGrid}>{Object.entries(x.data).map(([k, v]) => <View key={k} style={st2.dataCell}><Text style={T.h3}>{String(v)}</Text><Text style={T.tiny}>{(DATA_LABELS[k] ?? k).toUpperCase()}</Text></View>)}</View></Card>
-        </Section>
+        </CollapsibleSection>
         <Card style={{ marginBottom: 12 }} onPress={() => navigation.navigate('Consents')}><Row icon="check" title="Consents" sub="Terms, Privacy and offers you agreed to — review or withdraw" /></Card>
-        <Section title="Your privacy settings">
+        <CollapsibleSection screen="PrivacyDashboard" id="your-privacy-settings" index={1} title="Your privacy settings">
           <Card>{x.settings.map((s: any) => <Row key={s.key} title={s.label} right={<Tag label={String(s.value).toUpperCase()} />} />)}</Card>
           <Btn kind="ghost" title="Change privacy settings" onPress={() => navigation.navigate('Settings', { section: 'privacy' })} style={{ marginTop: 8 }} />
-        </Section>
-        <Section title="Signed-in devices">
+        </CollapsibleSection>
+        <CollapsibleSection screen="PrivacyDashboard" id="signed-in-devices" index={2} title="Signed-in devices">
           <Card>{x.sessions.map((s: any) => <Row key={s.id} icon="fingerprint" title={s.device} sub={`Last active ${ago(s.lastSeen)}`} />)}</Card>
           <Btn kind="ghost" title="Manage devices" onPress={() => navigation.navigate('Devices')} style={{ marginTop: 8 }} />
-        </Section>
-        {x.blinkViews.length ? <Section title="Who saw your Blinks (last 7 days)">
+        </CollapsibleSection>
+        {x.blinkViews.length ? <CollapsibleSection screen="PrivacyDashboard" id="who-saw-your-blinks-last-days" index={3} title="Who saw your Blinks (last 7 days)">
           <Card>{x.blinkViews.map((b: any) => <Row key={b.id} icon="eye" title={b.text || 'Blink'} sub={`${b.viewers} viewer${b.viewers === 1 ? '' : 's'} · ${ago(b.at)}`} />)}</Card>
-        </Section> : null}
-        {x.securityEvents.length ? <Section title="Recent account activity">
+        </CollapsibleSection> : null}
+        {x.securityEvents.length ? <CollapsibleSection screen="PrivacyDashboard" id="recent-account-activity" index={4} title="Recent account activity">
           <Card>{x.securityEvents.map((e: any, i: number) => <Row key={i} icon="shield" title={e.kind} sub={`${e.detail} · ${ago(e.at)}`} />)}</Card>
-        </Section> : null}
-        <Section title="Your controls">
+        </CollapsibleSection> : null}
+        <CollapsibleSection screen="PrivacyDashboard" id="your-controls" index={5} title="Your controls">
           <Card>
             <Row icon="download" title="Download my data" onPress={() => navigation.navigate('MyData')} />
             <Row icon="trash" tint={C.danger} title="Delete my account" onPress={() => navigation.navigate('DeleteAccount')} />
             <Row icon="clock" title="Wellbeing" sub="Daily limit, bedtime, quiet mode" onPress={() => navigation.navigate('Wellbeing')} />
           </Card>
-        </Section>
+        </CollapsibleSection>
         {x.notes.map((n: string) => <Text key={n} style={[T.small, { marginTop: 8 }]}>{n}</Text>)}
       </>)}
     </Screen>
@@ -246,7 +247,7 @@ export function Copyright({ navigation }: any) {
     <Screen>
       <Header title="Copyright" sub="Notices you filed and notices about your posts" right={<Btn small title="Report" icon="flag" onPress={() => navigation.navigate('CopyrightReport')} />} />
       {d.err ? <Empty text={d.err} /> : !x ? <Empty text="Loading…" /> : (<>
-        <Section title="About your posts">
+        <CollapsibleSection screen="Copyright" id="about-your-posts" index={0} title="About your posts">
           {x.againstMe.length ? x.againstMe.map((n: any) => (
             <Card key={n.id} style={{ marginBottom: S.sm }}>
               <Text style={T.h3}>{STATUS[n.status] ?? n.status}</Text>
@@ -262,10 +263,10 @@ export function Copyright({ navigation }: any) {
               </View> : null}
             </Card>
           )) : <Empty text="No copyright notices about your posts." />}
-        </Section>
-        <Section title="Notices you filed">
+        </CollapsibleSection>
+        <CollapsibleSection screen="Copyright" id="notices-you-filed" index={1} title="Notices you filed">
           {x.filed.length ? x.filed.map((n: any) => <Row key={n.id} icon="flag" title={STATUS[n.status] ?? n.status} sub={`${n.work.slice(0, 80)} · ${ago(n.at)}`} />) : <Empty text="You haven't filed any." />}
-        </Section>
+        </CollapsibleSection>
       </>)}
       {toast}
     </Screen>

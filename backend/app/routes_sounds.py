@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, or_, update
 from sqlalchemy.orm import Session
+from .leaving import away_ids
 from .db import get_db
 from . import models as M
 from .models_sounds import Sound, PostSound
@@ -43,9 +44,10 @@ def rights_ok(db: Session):
     return or_(Sound.source != "library", Sound.id.in_(rights.usable_ids(db, "sound") or {""}))
 
 def sound_json(s: Sound, by: M.User | None = None) -> dict:
+    from .leaving import gone_for
     return {"id": s.id, "title": s.title, "artist": s.artist, "url": s.url, "durationSec": s.duration_sec, "coverUrl": s.cover_url,
             "genre": s.genre, "source": s.source, "status": s.status, "uses": s.uses, "at": s.at,
-            "by": {"id": by.id, "handle": by.handle, "name": by.name} if by else None}
+            "by": {"id": by.id, "handle": by.handle, "name": by.name} if not gone_for(None, by) else None}
 
 
 def _audio_file(db: Session, u: M.User, url: str, max_sec: int) -> M.MediaFile:
@@ -127,7 +129,7 @@ def get_sound(sid: str, u: M.User = Depends(current_user), db: Session = Depends
     if not s or (s.status != "active" and s.created_by != u.id): raise HTTPException(404, "Sound not found")
     from .routes_feed import can_see, blocked_ids
     from .serial import posts_json
-    blocked = blocked_ids(db, u)
+    blocked = away_ids(db, u)
     pids = db.scalars(select(PostSound.post_id).where(PostSound.sound_id == s.id).order_by(PostSound.at.desc()).limit(90)).all()
     posts = [p for p in db.scalars(select(M.Post).where(M.Post.id.in_(pids), M.Post.hidden == False, M.Post.publish_at.is_(None))).all()  # noqa: E712
              if p.author_id not in blocked and can_see(db, p, u)][:PAGE]
@@ -158,6 +160,7 @@ def create_sound(b: SoundIn, u: M.User = Depends(current_user), db: Session = De
     mf = _audio_file(db, u, b.mediaUrl, _max_sec(db, u))
     from .routes_media import mark_public
     mark_public(db, b.mediaUrl, u)
+    if b.coverUrl: mark_public(db, b.coverUrl, u)      # shown with the sound to everybody
     s = Sound(title=b.title.strip(), artist=(b.artist or u.name).strip(), url=b.mediaUrl, duration_sec=int(round(mf.duration_sec or 0)),
               genre=b.genre.strip(), cover_url=b.coverUrl, source="original", created_by=u.id)
     db.add(s); db.flush(); RU.on_sound_created(db, u, s, b.declaration); audit(db, u.handle, "sound.create", s.id); db.commit()

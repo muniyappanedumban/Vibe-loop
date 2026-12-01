@@ -37,5 +37,7 @@ def admin_put(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Dep
         if not (url.startswith("https://") or (url.startswith("/media/") and "/" not in url[7:])) or len(url) > 300: raise HTTPException(400, f"{step}: url must be an uploaded /media/… file or https://")
         if not 3 <= len(alt) <= 200: raise HTTPException(400, f"{step}: alt text (3–200 characters) is required")
         if url.startswith("/media/") and not db.get(M.MediaFile, url[7:].split(".")[0]): raise HTTPException(400, f"{step}: upload the image first")
+        from .media_publish import goes_live
+        goes_live(db, url, a.id, f"{step}: the picture")      # shown before sign-in as soon as it is saved
         cur[step] = {"url": url, "alt": alt}
     kv_put(db, "appcfg", "onboardingArt", cur); audit(db, a.handle, "onboarding.art", ",".join(sorted(b))); db.commit(); return {"steps": STEPS, "art": cur}

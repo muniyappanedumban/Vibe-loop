@@ -4,7 +4,10 @@ import { lexName } from '../../lib/lexicon';
 import { useMeSections } from '../../screens/MeSections';
 import React, { useEffect, useMemo, useState } from 'react';
 import { switchModule } from '../../components/ModuleSwitch';
+import { CollapsibleSection } from '../../components/Collapsible';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView } from 'react-native';
+import { deviceWords } from '../../lib/encryptionWords';
+import { useMyKey } from '../useMyKey';
 import { LinearGradient } from 'expo-linear-gradient';
 import { CC, AQUA } from '../theme';
 import { ChatIcon } from '../ChatIcon';
@@ -17,6 +20,8 @@ import { switchAccount, signOut, signOutEverywhere } from '../../lib/sync';
 const alert = (m: string) => (globalThis as any).alert ? (globalThis as any).alert(m) : require('react-native').Alert.alert('Push', m);
 import { useConfig, loadConfig, LANG_NAMES, langCoverage, langNeedsReview, useT } from '../../lib/config';
 import { call } from '../../lib/api';
+import { savePrivate } from '../../lib/privateAccount';
+import { privateDeps } from '../../lib/privateDeps';
 import { SignInNeeded } from './Chats';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -30,13 +35,14 @@ export function ChatMe({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CTop title={tr('nav.ChatMe', 'Me')} right={feats.hushSettings !== false ? <CIconBtn name="gear" label="Hush settings" onPress={() => navigation.navigate('HushSettings')} /> : undefined} />
+      <CollapsibleSection hush screen="ChatMe" id="profile" index={0} title="Profile">
       <LinearGradient colors={AQUA as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.idCard}>
         <Pressable accessibilityRole="button" onPress={() => navigation.navigate('EditProfile', { module: 'chat' })} accessibilityLabel="Edit profile"><CAvatar name={me?.name ?? ''} h={me?.hue ?? 180} size={60} uri={p?.avatar_chat ?? p?.avatar_social} /></Pressable>
         <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 20 }}>{p?.name ?? me?.name}</Text><Text style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700' }}>{p?.handle ?? me?.handle}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12, marginTop: 2 }}>No phone number linked · ever</Text></View>
         <Pressable accessibilityRole="button" onPress={() => navigation.navigate('MyCode')} style={s.qrBtn} accessibilityLabel="My code"><ChatIcon name="qr" size={22} color={CC.ink} /></Pressable>
       </LinearGradient>
-
-      <Text style={[ct.tiny, { marginTop: 16, marginBottom: 8 }]}>ACCOUNTS · {sess.accounts.length}/{MAX_ACCOUNTS}</Text>
+      </CollapsibleSection>
+      <CollapsibleSection hush screen="ChatMe" id="accounts" index={1} title="Accounts" summary={`${sess.accounts.length}/${MAX_ACCOUNTS}`}>
       <CCard>
         {sess.accounts.map(a => (
           <CRow key={a.id} title={a.name} sub={a.handle + (a.id === sess.activeId ? ' · active' : '')} right={a.id === sess.activeId ? <ChatIcon name="check" size={20} color={CC.teal} /> : (
@@ -46,15 +52,15 @@ export function ChatMe({ navigation }: any) {
             </View>)} />))}
         <CBtn small kind="ghost" icon="plus" title={sess.accounts.length >= MAX_ACCOUNTS ? 'Account limit reached (5)' : 'Add another account'} disabled={sess.accounts.length >= MAX_ACCOUNTS} onPress={() => navigation.navigate('SignIn', { add: true })} />
       </CCard>
-
-      <Text style={[ct.tiny, { marginTop: 16, marginBottom: 8 }]}>TWO FACES · DIFFERENT BIO PER MODULE</Text>
+      </CollapsibleSection>
+      <CollapsibleSection hush screen="ChatMe" id="bios" index={2} title="Two Faces · bio per module">
       <CCard>
         <CInput label="Hush bio (your Squad sees this)" value={chatBio} onChangeText={setChatBio} maxLength={140} />
         <CInput label="Glow bio (public profile)" value={socialBio} onChangeText={setSocialBio} maxLength={160} />
         <CBtn small title="Save bios" icon="check" onPress={() => save({ chat_bio: chatBio, social_bio: socialBio }, 'Bios updated')} />
       </CCard>
-
-      <Text style={[ct.tiny, { marginTop: 16, marginBottom: 8 }]}>PRIVACY SPLIT</Text>
+      </CollapsibleSection>
+      <CollapsibleSection hush screen="ChatMe" id="privacy" index={3} title="Privacy split">
       <CCard>
         <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>Hush · who can message me</Text>
         <View style={{ flexDirection: 'row', gap: 6, marginVertical: 8 }}>{(['everyone', 'friends', 'nobody'] as const).map(k => <CChip key={k} label={k[0].toUpperCase() + k.slice(1)} active={p?.who_can_message === k} onPress={() => save({ who_can_message: k })} />)}</View>
@@ -62,16 +68,17 @@ export function ChatMe({ navigation }: any) {
         <CRow icon="moon" title="Ghost Hours" sub="Hide online & typing indicators" right={<CToggle value={!!p?.ghost_hours} onChange={v => save({ ghost_hours: v })} label="Ghost hours" />} />
         <CRow icon="clock" title="Last seen" sub="Off = you also won't see others' last seen" right={<CToggle value={p?.last_seen_visible !== false} onChange={v => save({ last_seen_visible: v })} label="Last seen" />} />
         {feats.lifeReel !== false ? <CRow icon="spark" title="LifeReel" sub="Your VibeLoop story — Hush counts only if you choose" onPress={() => switchModule(navigation, 'social', { screen: 'LifeReel' })} /> : null}
-        {feats.e2ee !== false ? <CRow icon="lock" title="End-to-end encryption" sub="1:1 text is sealed on your device when both of you are on the app (NaCl box). No forward secrecy yet." /> : null}
+        <E2eeRow />
         {feats.push !== false ? <CRow icon="bell" title="Push notifications" sub="Tap to (re)register this device" onPress={() => import('../../lib/push').then(m => m.registerPush()).then(r => alert(r.message))} /> : null}
         <CRow icon="check" title="Read receipts" right={<CToggle value={!!p?.chat_read_receipts} onChange={v => save({ chat_read_receipts: v })} label="Read receipts" />} />
-        <CRow icon="eye" title="Glow · private profile" sub="Separate from Hush privacy" right={<CToggle value={!!p?.social_private} onChange={v => save({ social_private: v })} label="Private social profile" />} />
+        <CRow icon="eye" title="Glow · private profile" sub="Only approved followers see your posts" right={<CToggle value={!!p?.social_private} onChange={v => savePrivate(privateDeps, v).then(() => show('Saved')).catch(e => show(e.message, true))} label="Private social profile" />} />
       </CCard>
-
-      <Text style={[ct.tiny, { marginTop: 16, marginBottom: 8 }]}>FOCUS SWITCH</Text>
+      </CollapsibleSection>
+      <CollapsibleSection hush screen="ChatMe" id="focus" index={4} title="Focus switch">
       <CCard><CRow icon="mute" title="Mute Glow, keep Hush" sub="Glow badges & alerts pause; Hush messages still arrive" right={<CToggle value={!!p?.focus_social_muted} onChange={v => save({ focus_social_muted: v }, v ? 'Focus on — Social is quiet' : 'Focus off')} label="Focus switch" />} /></CCard>
 
       {/* vlq #374: Hush Me groups (config menus.meSections, module chat) instead of one long MORE list */}
+      </CollapsibleSection>
       <HushSections navigation={navigation} />
       <CBtn kind="ghost" icon="close" title="Sign out of this account" style={{ marginTop: 16 }} onPress={() => signOut().then(() => navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'ChatMain' : 'SignIn' }] }))} />
     </CScreen>{toast}</View>
@@ -95,14 +102,14 @@ export function ChangeHandle({ navigation }: any) {
 }
 
 export function ChatSecurity({ navigation }: any) {
-  const { toast, show } = useCToast(); const e2eeFlag = useFeature('e2ee');
+  const { toast, show } = useCToast(); const e2eeFlag = useFeature('e2ee'); const said = deviceWords(e2eeFlag, useMyKey(e2eeFlag));
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title="Lockdown" />
       <CCard style={{ borderColor: CC.sun, backgroundColor: CC.sunSoft }}>
         <View style={{ flexDirection: 'row', gap: 10 }}><ChatIcon name="shield" size={24} color="#C98A00" /><View style={{ flex: 1 }}>
-          <Text style={ct.h3}>{e2eeFlag ? 'End-to-end encryption: 1:1 text only' : 'End-to-end encryption: not yet enabled'}</Text>
-          <Text style={[ct.small, { marginTop: 4 }]}>{e2eeFlag ? "1:1 text is encrypted on your device when both of you have keys. Groups, media and calls aren't yet, there's no forward secrecy, and an independent review is pending." : "Messages are protected in transit when the server runs on HTTPS and stored on VibeLoop's server. True end-to-end encryption (an audited protocol such as Signal or MLS) is planned before public launch. We won't claim it until it's real."}{' '}
+          <Text style={ct.h3}>{said.title}</Text>
+          <Text style={[ct.small, { marginTop: 4 }]}>{said.body}{' '}
             <Text style={{ color: CC.teal, fontWeight: '700' }} onPress={() => navigation.navigate('HushAbout', { section: 'e2ee' })} accessibilityRole="link">Learn more</Text></Text>
         </View></View>
       </CCard>
@@ -196,8 +203,10 @@ export function Accounts({ navigation }: any) {
 const HUSH_ICON: Record<string, any> = { chat: 'chats', shield: 'shield', camera: 'camera', bulb: 'board', gear: 'gear', star: 'star', send: 'send', clock: 'clock', lock: 'lock', user: 'user', smile: 'spark', flag: 'shield', globe: 'globe', spark: 'spark' };
 function HushSections({ navigation }: { navigation: any }) {
   const secs = useMeSections('chat', navigation);
-  return <View style={{ marginTop: 16, gap: 8 }}>{secs.map(sec => <CCard key={sec.key}>
+  if (!secs.length) return null;
+  return <CollapsibleSection hush screen="ChatMe" id="more" index={5} title="More"><View style={{ marginTop: 16, gap: 8 }}>{secs.map(sec => <CCard key={sec.key}>
     <CRow icon={HUSH_ICON[sec.icon] ?? 'more'} title={sec.label} sub={sec.rows.length === 1 ? (sec.rows[0].sub ?? lexName(sec.rows[0].label)) : sec.rows.map(r => lexName(r.label)).join(' · ')}
       onPress={() => sec.rows.length === 1 ? navigation.navigate(sec.rows[0].route) : navigation.navigate('MeSection', { module: 'chat', key: sec.key })} />
-  </CCard>)}</View>;
+  </CCard>)}</View></CollapsibleSection>;
 }
+function E2eeRow() { const on = useFeature('e2ee'); const w = deviceWords(on, useMyKey(on)); return <CRow icon="lock" title={w.title} sub={w.body} />; }

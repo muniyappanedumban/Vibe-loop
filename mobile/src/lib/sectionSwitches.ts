@@ -1,0 +1,33 @@
+// Owner 30 Nov item 2: every Glow/Hush section shows only when its admin switch is on. One switch system: cfg.features.
+// Route name -> features.<name> (list: .coord/SECTIONS_WITHOUT_SWITCH_vibeloop2.md, confirmed by vibeloop1; meSections and
+// followLists stay core). Account, safety, law and money-owed screens are never listed here. A missing key = on.
+export const SECTION_SWITCH: Record<string, string> = {
+  CallLinks: 'callLinks', CallLinkOpen: 'callLinks', GroupInvites: 'groupInvites', QrJoin: 'groupInvites', CollabRequests: 'collabRequests',
+  CreateHub: 'createHub', CreatorTools: 'creatorTools', Duet: 'duets', FeedPrefs: 'feedPrefs', IconKit: 'iconKit', IconKitScreen: 'iconKit',
+  LeadFormFill: 'leadForms', Library: 'library', LiveRoom: 'live', Live: 'live', Loops: 'loops', Nearby: 'nearby', Orbit: 'nearby',
+  PostArchive: 'postArchive', Recall: 'recall', StudioFx: 'studioFx',
+  GlowExtras: 'addonsHub', HushExtras: 'addonsHub', WorkWithMe: 'brandEnquiries', BrandEnquiries: 'brandEnquiries', Features: 'catalog',
+  Earnings: 'earn', Stash: 'earn', BackstagePass: 'earn', Props: 'earn', CashFlow: 'earn', CreatorInsights: 'insights', Vault: 'keepers',
+  Learn: 'levelUp', MemeMaker: 'memeMaker', PosterMaker: 'posterMaker', Cheers: 'socOriginals', First100: 'socOriginals', ColorDay: 'socOriginals', Fame: 'socOriginals',
+};
+/** Sections on the list that are not stack routes of their own (tabs, inner pages): their entry points still need hiding. */
+// Tabs are not stack routes: Explore (discover) and the V2 tabs (navV2, already server-driven by features.navV2) are hidden by
+// the tab list, not by Gate. Insights.tsx's privacy and copyright pages are safety screens and stay unswitched.
+export const SWITCH_NOT_WIRED: string[] = [];  // Explore tab: navItems in lib/config.ts reads features.discover
+export const NEVER_SWITCHED = ['SignIn', 'Onboarding', 'Account', 'Security', 'Privacy', 'MutedAndBlocked', 'Payments', 'Payouts', 'PayoutDetails', 'SupportTickets', 'MeSections', 'FollowList', 'PrivacyDashboard', 'Copyright', 'CopyrightReport', 'Wellbeing', 'Payments', 'PaymentResult'];
+/** Off unless the admin turns them on (owner: location is admin-only), also with an old or missing config. */
+export const DEFAULT_OFF = ['nearby'];
+/** First release (owner 30 Nov): 18+, NO ads, NO payments. Ads and money screens are opt-in: unreachable unless the
+ *  server explicitly sends every listed feature as true (same rule as useMoney). Own payment history (Payments) and
+ *  money owed (Payouts, PayoutDetails) stay reachable by law, read-only on the server side. So do statements and bought
+ *  access (vibeloop3 M1): BusinessBilling (prepaid wallet, invoices), Earnings, CashFlow, BackstagePass, Props are never
+ *  opt-in here; their entry points are hidden while money is off and the server answers them read-only. */
+export const MONEY_STAYS_REACHABLE = ['Payments', 'Payouts', 'PayoutDetails', 'BusinessBilling', 'Earnings', 'CashFlow', 'BackstagePass', 'Props'];
+export const OPT_IN_ROUTES: Record<string, string[]> = {
+  Business: ['money', 'ads'], BusinessCampaignNew: ['money', 'ads'], BusinessCampaign: ['money', 'ads'], BusinessLeads: ['money', 'ads'],
+  BoostCreate: ['money', 'ads'], Boosts: ['money', 'ads'], BoostDetail: ['money', 'ads'],
+  Stash: ['money'],
+};
+export const sectionOn = (route: string, features: Record<string, boolean> | undefined) => { const need = OPT_IN_ROUTES[route]; if (need && !need.every(k => features?.[k] === true)) return false; const f = SECTION_SWITCH[route]; if (!f) return true; return DEFAULT_OFF.includes(f) ? features?.[f] === true : features?.[f] !== false; };
+/** Tab filter: a nav item shows when enabled; Explore (Drift) is the discover section and follows features.discover. */
+export const navShown = (n: { key: string; enabled: boolean }, features: Record<string, boolean> | undefined) => n.enabled && !(n.key === 'Explore' && features?.discover === false);

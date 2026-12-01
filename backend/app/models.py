@@ -138,6 +138,7 @@ class Insight(Base):
 class Post(Base):
     __tablename__ = "posts"
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("p"))
+    synthetic: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))   # AI-made label (ai_label.py)
     author_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True); kind: Mapped[str] = mapped_column(String(20))
     __table_args__ = (Index("ix_posts_author_at", "author_id", "at"),)
     text: Mapped[str] = mapped_column(Text); hue: Mapped[int] = mapped_column(Integer, default=200); mood: Mapped[str] = mapped_column(String(30), default="Happy")
@@ -206,6 +207,8 @@ class Spark(Base):
     place: Mapped[str | None] = mapped_column(String(120), nullable=True); expires_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     chain_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)  # Blink Chains: root Blink id this frame belongs to
     chain_open: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")  # root only: friends may add frames
+    # Who the author chose (blink_rule.py): include_ids = only these people; hide_from = never these. NULL = no choice. none_as_null: a missing choice is SQL NULL, never a JSON null.
+    include_ids: Mapped[list | None] = mapped_column(JSON(none_as_null=True), nullable=True); hide_from: Mapped[list | None] = mapped_column(JSON(none_as_null=True), nullable=True)
 
 class MediaFile(Base):
     __tablename__ = "media_files"
@@ -220,6 +223,14 @@ class MediaFile(Base):
     scan_status: Mapped[str] = mapped_column(String(10), default="clean", server_default="clean", index=True)
     sha256: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     scan_note: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # Piece two: who a PUBLIC file is for, from where it is used (media_scope). everyone | audience | none; NULL counts as audience until computed (fails closed).
+    scope: Mapped[str | None] = mapped_column(String(10), nullable=True)
+
+class MediaUse(Base):
+    """Where a file is used live: (file, place, ref). audience: everyone | audience. Kept by media_scope's listeners in the same transaction as the content."""
+    __tablename__ = "media_uses"
+    media_id: Mapped[str] = mapped_column(String(40), primary_key=True); place: Mapped[str] = mapped_column(String(20), primary_key=True)
+    ref_id: Mapped[str] = mapped_column(String(40), primary_key=True); audience: Mapped[str] = mapped_column(String(10)); owner_id: Mapped[str] = mapped_column(String(40), index=True)
 
 class Tribe(Base):
     __tablename__ = "tribes"
@@ -244,6 +255,7 @@ class Report(Base):
 
 class PrivacyRequest(Base):
     __tablename__ = "privacy_requests"
+    __table_args__ = (Index("ix_privacy_requests_kind_status", "kind", "status"),)   # pending-deletion lookup (migration a1d3f5b7c9e2)
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("dsr"))
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True); kind: Mapped[str] = mapped_column(String(10))  # access|deletion
     status: Mapped[str] = mapped_column(String(20), default="pending"); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
@@ -571,6 +583,7 @@ class PushToken(Base):
     __tablename__ = "push_tokens"
     token: Mapped[str] = mapped_column(String(300), primary_key=True); user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
     platform: Mapped[str] = mapped_column(String(10)); provider: Mapped[str] = mapped_column(String(10)); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+    session_id: Mapped[str | None] = mapped_column(String(40), nullable=True)   # the sign-in that registered it (session_end.py)
 
 class PushSend(Base):
     __tablename__ = "push_sends"

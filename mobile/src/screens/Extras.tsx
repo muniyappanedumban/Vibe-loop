@@ -1,8 +1,11 @@
+import { sectionOn } from '../lib/sectionSwitches';
+import { CollapsibleSection, SectionsToolbar } from '../components/Collapsible';
 import { useConfig } from '../lib/config';
 import { openLink } from '../lib/guard';
 import { switchModule } from '../components/ModuleSwitch';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
+import { SettingsFinder, SettingsSearchToggle } from './SettingsFinder';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect, Path, Circle } from 'react-native-svg';
@@ -15,7 +18,10 @@ import { VibeMoji } from '../components/VibeMoji';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS } from '../lib/vibemoji';
 import { useSocial, creator, CREATORS, compact } from '../store/useSocial';
 import { useStore } from '../store/useStore';
-import { useSession } from '../lib/api';
+import { useSession, online } from '../lib/api';
+import { readPrivate, savePrivate } from '../lib/privateAccount';
+import { REPORT_CHIPS } from '../lib/report';
+import { privateDeps } from '../lib/privateDeps';
 import { signOut, refresh } from '../lib/sync';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -68,40 +74,46 @@ export function Growth() {
         {[['eye', 'Views', compact(views)], ['heart', 'Reactions', compact(hearts)], ['send', 'Shares', compact(shares)], ['users', 'Circle', String(st.following.length)]].map(([i, l, v]) => (
           <Card key={l} style={{ width: '48%' }}><Icon name={i as any} color={C.violet} /><Text style={[T.h1, { marginTop: 8 }]}>{v}</Text><Text style={T.small}>{l}</Text><Text style={[T.small, { fontSize: 10, marginTop: 4 }]}>Confidence: {base.length < 5 ? 'low' : 'medium'} · updated now</Text></Card>))}
       </View>
-      <Section title="Active hours">
+      <CollapsibleSection screen="Growth" id="active-hours" index={0} title="Active hours">
         <Card><Svg width="100%" height={110} viewBox="0 0 288 110">{hours.map((h, i) => <Rect key={i} x={i * 12 + 1} y={100 - h * 6.5} width={9} height={h * 6.5} rx={4} fill={h > 11 ? C.pink : C.violet} opacity={h > 11 ? 1 : 0.55} />)}</Svg>
           <Text style={T.small}>Your audience peaks around 7–9 pm (sample distribution).</Text></Card>
-      </Section>
-      <Section title="Engagement rate">
+      </CollapsibleSection>
+      <CollapsibleSection screen="Growth" id="engagement-rate" index={1} title="Engagement rate">
         <Card><Text style={T.h1}>{views ? ((hearts + shares) / views * 100).toFixed(1) : '—'}%</Text><Bar pct={views ? (hearts + shares) / views * 100 * 4 : 0} /><Text style={[T.small, { marginTop: 6 }]}>(reactions + shares) ÷ views — real counts only, no estimated reach</Text></Card>
-      </Section>
-      <Section title="Top drops">{top.map((p, i) => <Row key={p.id} icon="trophy" tint={C.tangerine} title={`${i + 1}. ${p.text}`} sub={`${p.shares} shares · ${compact(p.views)} views`} />)}</Section>
+      </CollapsibleSection>
+      <CollapsibleSection screen="Growth" id="top-drops" index={2} title="Top drops">{top.map((p, i) => <Row key={p.id} icon="trophy" tint={C.tangerine} title={`${i + 1}. ${p.text}`} sub={`${p.shares} shares · ${compact(p.views)} views`} />)}</CollapsibleSection>
       <NotReady feature="Audience map" why="Aggregated geography needs server analytics." />
     </Screen>
   );
 }
 
-export function Trust() {
+export function Trust({ navigation }: any) {
   const st = useSocial(); const p = st.privacy; const [w, setW] = useState(''); const { toast, show } = useToast();
+  const live = online(); const account = useSession(x => x.activeId); const [priv, setPrivState] = useState<boolean | null | undefined>(); const asked = useRef(0);
+  const load = () => { const n = ++asked.current; if (online()) readPrivate(privateDeps).then(v => { if (n === asked.current) setPrivState(v); }); };
+  useEffect(() => { setPrivState(undefined); load(); }, [account, live]);
+  const setPriv = (v: boolean) => {
+    if (!online()) return st.setPrivacy('privateAccount', v);
+    const n = ++asked.current; savePrivate(privateDeps, v).then(r => { if (n === asked.current && r !== null) setPrivState(r); }).catch(e => show(e.message));
+  };
   return (
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title="Privacy & Safety" sub="Privacy Lock · Block Shield · Comment Guard" />
         <LinearGradient colors={['#1B2F86', '#0E1838']} style={s.trustHero}><Icon name="shield" color={C.lime} size={30} /><View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }}>You're in control</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{st.blocked.length} blocked · {st.restricted.length} restricted · {st.reports.length} reports</Text></View></LinearGradient>
         <Card style={{ marginTop: S.lg }}>
-          <Row icon="lock" title="Private account" sub="Only approved followers see your posts" right={<Toggle value={p.privateAccount} onChange={v => st.setPrivacy('privateAccount', v)} label="Private account" />} />
-          <Row icon="heart" title="Hide reaction counts" right={<Toggle value={p.hideLikes} onChange={v => st.setPrivacy('hideLikes', v)} label="Hide counts" />} />
-          <Row icon="chat" title="Message requests" sub="Hold messages from people outside your Circle" right={<Toggle value={p.msgRequests} onChange={v => st.setPrivacy('msgRequests', v)} label="Message requests" />} />
-          <Row icon="user" title="Teen Space" sub="Stricter defaults for under-18 accounts" right={<Toggle value={p.teenSpace} onChange={v => st.setPrivacy('teenSpace', v)} label="Teen Space" />} />
+          <Row icon="lock" title="Private account" sub={live && priv === undefined ? 'Loading' : live && priv === null ? 'Not loaded. Tap here to try again.' : 'Only approved followers see your posts'} onPress={priv === null && live ? load : undefined}
+            right={live && typeof priv !== 'boolean' ? undefined : <Toggle value={live ? !!priv : p.privateAccount} onChange={setPriv} label="Private account" />} />
+          <Row icon="heart" title="Hide reaction counts" sub="Others don’t see how many reactions your posts have; you still do" right={<Toggle value={p.hideLikes} onChange={v => st.setPrivacy('hideLikes', v)} label="Hide reaction counts from others" />} />
         </Card>
-        <Section title="Comment Guard">
+        <CollapsibleSection screen="Trust" id="comment-guard" index={0} title="Comment Guard">
           <Card>
             <Row icon="shield" title="Filter comments" sub="Comments with these words are hidden" right={<Toggle value={p.commentGuard} onChange={v => st.setPrivacy('commentGuard', v)} label="Comment guard" />} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{p.guardWords.map(x => <Chip key={x} label={x} icon="close" onPress={() => st.setPrivacy('guardWords', p.guardWords.filter(y => y !== x))} />)}</View>
             <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field placeholder="Add a word" value={w} onChangeText={setW} /></View><Btn small kind="ink" title="Add" style={{ marginTop: 6 }} onPress={() => { if (w.trim()) { st.setPrivacy('guardWords', [...p.guardWords, w.trim()]); setW(''); } }} /></View>
           </Card>
-        </Section>
-        <Section title="Accounts">
+        </CollapsibleSection>
+        <CollapsibleSection screen="Trust" id="accounts" index={1} title="Accounts">
           {st.creators.slice(0, 4).map(c => (
             <Card key={c.id} style={{ marginBottom: 8, padding: 10 }}>
               <Row title={c.name} sub={c.handle} right={<View style={{ flexDirection: 'row', gap: 6 }}>
@@ -109,11 +121,12 @@ export function Trust() {
                 <Chip label={st.blocked.includes(c.id) ? 'Blocked' : 'Block'} active={st.blocked.includes(c.id)} onPress={() => st.block(c.id)} />
               </View>} />
             </Card>))}
-        </Section>
-        <Section title="Report Hub">
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{['Spam', 'Harassment', 'Impersonation', 'Misinformation', 'Copyright'].map(r => <Chip key={r} label={r} icon="flag" onPress={() => { st.report('general', r); show(`Report filed: ${r} — sent to moderation`); }} />)}</View>
-          {st.reports.slice(0, 4).map(r => <Row key={r.id} icon="flag" tint={C.danger} title={r.reason} sub={`Target: ${r.target} · in review`} />)}
-        </Section>
+        </CollapsibleSection>
+        <CollapsibleSection screen="Trust" id="report-hub" index={2} title="Report Hub">
+          <Text style={[T.small, { marginBottom: 8 }]}>Tell us what happened. A person on our team reads it.</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{REPORT_CHIPS.map(r => <Chip key={r.label} label={r.label} icon="flag" onPress={() => navigation.navigate(r.route, r.params)} />)}</View>
+          <Row icon="clock" title="My reports" sub="What happened to what you reported" onPress={() => navigation.navigate('SpeakUp', { tab: 'mine' })} />
+        </CollapsibleSection>
       </Screen>
       {toast}
     </View>
@@ -121,11 +134,11 @@ export function Trust() {
 }
 
 const SET_SECTIONS = [
-  { key: 'account', t: 'Account & security', d: 'Profile, two-factor, biometrics, sessions', icon: 'lock' },
-  { key: 'privacy', t: 'Privacy & data', d: 'Who can join, visibility, export, deletion', icon: 'eye' },
+  { key: 'account', t: 'Account & security', d: 'Profile, two-factor, devices, sessions', icon: 'lock' },
+  { key: 'privacy', t: 'Privacy & data', d: 'Visibility, export, consents, deletion', icon: 'eye' },
   { key: 'notifications', t: 'Notifications', d: 'Push categories, quiet hours', icon: 'bell' },
-  { key: 'creation', t: 'Creation & costs', d: 'AI caps, render quality, language', icon: 'wand' },
-  { key: 'monetisation', t: 'Monetisation', d: 'Payout minimum, currency', icon: 'wallet' },
+  { key: 'creation', t: 'Creation & costs', d: 'Upload quality', icon: 'wand' },
+  { key: 'monetisation', t: 'Monetisation', d: 'Payout details and minimum', icon: 'wallet' },
   { key: 'audit', t: 'Audit trail', d: 'Everything you did on this device', icon: 'shield' },
 ];
 function AppearanceCard() {
@@ -154,23 +167,32 @@ function AccessibilityCard() {
   );
 }
 export function SettingsHub({ navigation }: any) {
+  const feats = useConfig(c => c.cfg.features);
   const menuCfg = useConfig(c => (c.cfg as any).menus?.settings) as any[] | undefined; const strings = useConfig(c => (c.cfg as any).languages?.strings) as Record<string, string> | undefined;
   const cfgRoutes = new Set((menuCfg ?? []).filter((x: any) => x.route).map((x: any) => x.route)); const keep = (r: string) => !menuCfg?.length || !cfgRoutes.has(r);
   return (
     <Screen>
       <SyncCard navigation={navigation} />
       <Header title="Control Room" sub="Everything, in one place" />
+      <SettingsFinder navigation={navigation} side="glow" />
       <QuickTapEditor />
-      <AppearanceCard />
-      <AccessibilityCard />
+      <SectionsToolbar screen="SettingsHub" />
+      <CollapsibleSection screen="SettingsHub" id="settings" index={0} title="Settings" summary={SET_SECTIONS.length}>
       <Card>{SET_SECTIONS.map(x => <Row key={x.key} icon={x.icon as any} title={x.t} sub={x.d} onPress={() => navigation.navigate('Settings', { section: x.key })} />)}</Card>
-      {menuCfg?.length ? <Card style={{ marginTop: 12 }}>
+      </CollapsibleSection>
+      <CollapsibleSection screen="SettingsHub" id="look" index={1} title="Look & accessibility">
+      <AppearanceCard />
+      <Card><SettingsSearchToggle /></Card>
+      <AccessibilityCard />
+      </CollapsibleSection>
+      {menuCfg?.length ? <CollapsibleSection screen="SettingsHub" id="from-vibeloop" index={2} title="From VibeLoop"><Card>
         {/* EM-05 #354: the admin's settings menu; rows the admin hasn't listed (e.g. newer screens) still show below */}
         {menuCfg.filter((it: any) => it.enabled !== false).sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0)).map((it: any) =>
           <Row key={it.key} icon={(it.icon as any) || 'spark'} tint={C.violet} title={strings?.[`menu.settings.${it.key}`] ?? it.label}
             onPress={() => it.action === 'openHush' ? switchModule(navigation, 'chat') : it.url ? openLink(it.url) : it.route && navigation.navigate(it.route)} />)}
-      </Card> : null}
-      <Card style={{ marginTop: 12 }}>
+      </Card></CollapsibleSection> : null}
+      <CollapsibleSection screen="SettingsHub" id="help-safety" index={3} title="Help, safety & accounts">
+      <Card>
         {keep('ContentHub') ? <Row icon="bulb" tint={C.violet} title="Help & Support" sub="Help Hub, House Rules, Privacy Promise, SOS Lane, Hit Us Up" onPress={() => navigation.navigate('ContentHub')} /> : null}
         {keep('SpeakUp') ? <Row icon="flag" tint={C.danger} title="Speak Up" sub="Report harassment, violations, scams" onPress={() => navigation.navigate('SpeakUp')} /> : null}
         {keep('GlowExtras') ? <Row icon="spark" tint={C.violet} title="Glow Extras" sub="Daily Spark, Time Capsules, Kudos" onPress={() => navigation.navigate('GlowExtras')} /> : null}
@@ -180,16 +202,20 @@ export function SettingsHub({ navigation }: any) {
         {keep('Trust') ? <Row icon="shield" tint={C.pink} title="Privacy & Safety" sub="Private account, block, restrict, Comment Guard, reports" onPress={() => navigation.navigate('Trust')} /> : null}
         {keep('Emoji') ? <Row icon="smile" tint={C.tangerine} title="VibeMoji & Reaction Pack" sub="1000 original emoji" onPress={() => navigation.navigate('Emoji')} /> : null}
       </Card>
-      <Card style={{ marginTop: 12 }}>
+      </CollapsibleSection>
+      <CollapsibleSection screen="SettingsHub" id="privacy-wellbeing" index={4} title="Privacy & wellbeing">
+      <Card>
         {keep('PrivacyDashboard') ? <Row icon="eye" tint={C.violet} title="Privacy dashboard" sub="What we hold about you, devices, who saw your Blinks" onPress={() => navigation.navigate('PrivacyDashboard')} /> : null}
         {keep('Wellbeing') ? <Row icon="clock" tint="#14B88D" title="Wellbeing" sub="Daily limit, break reminders, bedtime, quiet mode" onPress={() => navigation.navigate('Wellbeing')} /> : null}
         {keep('CreatorInsights') ? <Row icon="chart" tint={C.pink} title="Creator insights" sub="Views, engagement, followers, earnings" onPress={() => navigation.navigate('CreatorInsights')} /> : null}
         {keep('BlinkArchive') ? <Row icon="archive" tint={C.tangerine} title="Blink archive & highlights" sub="Expired Blinks, profile highlights, stickers" onPress={() => navigation.navigate('BlinkArchive')} /> : null}
         {keep('Copyright') ? <Row icon="flag" tint={C.danger} title="Copyright" sub="File a notice or answer one about your post" onPress={() => navigation.navigate('Copyright')} /> : null}
       </Card>
-      <Card style={{ marginTop: 12 }}>
-        {keep('Boosts') ? <Row icon="bolt" tint={C.violet} title="My Boosts" sub="Boosted Drops & Blinks · paid vs organic reach" onPress={() => navigation.navigate('Boosts')} /> : null}
-        {keep('Business') ? <Row icon="chart" tint={C.violet} title="Ads Manager" sub="Promote your business on Glow" onPress={() => navigation.navigate('Business')} /> : null}
+      </CollapsibleSection>
+      <CollapsibleSection screen="SettingsHub" id="creator-more" index={5} title="Creator & more">
+      <Card>
+        {keep('Boosts') && sectionOn('Boosts', feats) ? <Row icon="bolt" tint={C.violet} title="My Boosts" sub="Boosted Drops & Blinks · paid vs organic reach" onPress={() => navigation.navigate('Boosts')} /> : null}
+        {keep('Business') && sectionOn('Business', feats) ? <Row icon="chart" tint={C.violet} title="Ads Manager" sub="Promote your business on Glow" onPress={() => navigation.navigate('Business')} /> : null}
         {keep('AccountMode') ? <Row icon="user" tint={C.violet} title="Account mode" sub="General, Professional or Organisation" onPress={() => navigation.navigate('AccountMode')} /> : null}
         {keep('FeedPrefs') ? <Row icon="spark" tint={C.violet} title="Stream preferences" sub="Interests, dial, hidden posts, search history" onPress={() => navigation.navigate('FeedPrefs')} /> : null}
         {keep('AdPreferences') ? <Row icon="shop" tint={C.violet} title="Ad preferences" sub="Personalised ads, hide & report" onPress={() => navigation.navigate('AdPreferences')} /> : null}
@@ -199,6 +225,7 @@ export function SettingsHub({ navigation }: any) {
         {keep('CollabRequests') ? <Row icon="users" tint={C.violet} title="Collab requests" sub="Drops you were tagged on as a collaborator" onPress={() => navigation.navigate('CollabRequests')} /> : null}
         {keep('HushAbout') ? <Row icon="loops" tint={C.violet} title="About VibeLoop" sub="Version, who makes it" onPress={() => navigation.navigate('HushAbout', { module: 'glow' })} /> : null}
       </Card>
+      </CollapsibleSection>
       <MadeBy style={{ marginTop: 8 }} />
     </Screen>
   );

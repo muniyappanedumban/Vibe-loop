@@ -14,13 +14,12 @@ Rules:
 State lives in the server-only kv table (ns "acct_mode"), so no migration is needed; account_mode() is the read helper for
 the flag engine (#151) and every module that gates on account type. Every change is audited + a security event.
 """
-import time
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
-from .security import current_user, audit, decode_access, verify_password
+from .security import current_user, audit, proved_within, verify_password
 from .ratelimit import enforce, client_ip
 
 router = APIRouter()
@@ -52,8 +51,8 @@ def notify_allowed(db: Session, uid: str, scope: str, channel: str = "push") -> 
     return bool(state(db, u)["notifications"][scope].get(channel, True))
 
 def _adult(u: M.User) -> bool:
-    from .routes_trust import is_teen
-    return not is_teen(u)
+    from .adult import is_known_adult
+    return is_known_adult(u)
 
 def _org_seat(db: Session, uid: str) -> bool:
     r = db.get(M.KV, ("org_seat", uid))
@@ -62,22 +61,19 @@ def _org_seat(db: Session, uid: str) -> bool:
 def availability(db: Session, u: M.User) -> dict:
     out = {"general": {"ok": True}}
     if u.suspended: why = "Not available while the account is restricted"
-    elif not _adult(u): why = "Professional and organisation accounts are for adults (18+)"
+    elif not _adult(u): why = "Professional and organisation accounts are for adults (18+). Add your date of birth in Edit profile if it is missing."
     else: why = None
     out["professional"] = {"ok": why is None, **({"reason": why} if why else {})}
     if why is None and not _org_seat(db, u.id): why = "Needs a seat in a verified organisation — your organisation admin adds you"
     out["organisation"] = {"ok": why is None, **({"reason": why} if why else {})}
     return out
 
-def _fresh(u: M.User, authorization: str, password: str | None, totp: str | None) -> bool:
-    try:
-        if time.time() - int(decode_access(authorization.split(" ", 1)[1]).get("iat", 0)) <= FRESH_SEC: return True
-    except Exception: pass
+def _fresh(db: Session, u: M.User, authorization: str, password: str | None, totp: str | None) -> bool:
+    if proved_within(authorization, FRESH_SEC): return True
     if password and u.password_hash and verify_password(password, u.password_hash): return True
     if totp and u.totp_secret:
-        from .crypto_store import decrypt
-        from .routes_security import totp_match
-        return totp_match(decrypt(u.totp_secret) or "", totp) is not None
+        from .routes_security import use_totp
+        return use_totp(db, u, totp)
     return False
 
 
@@ -108,8 +104,9 @@ def put_mode(b: ModeIn, req: Request, authorization: str = Header(default=""), u
         if not av["ok"]: raise HTTPException(403, av["reason"])
         if RANK[b.mode] > RANK[cur["mode"]] or {b.mode, cur["mode"]} == {"professional", "organisation"}:
             enforce("mfa_verify", u.id, client_ip(req))   # re-auth attempts are rate limited like 2FA
-            if not _fresh(u, authorization, b.password, b.totp):
-                raise HTTPException(401, "Confirm it's you: enter your password or authenticator code to switch to this account type")
+            if not _fresh(db, u, authorization, b.password, b.totp):
+                from .routes_security import ONCE
+                raise HTTPException(401, "Confirm it's you: enter your password or authenticator code to switch to this account type" + (f". {ONCE}" if b.totp else ""))
         new["mode"] = b.mode; changes.append(f"mode {cur['mode']}→{b.mode}")
         if b.mode == "general": new["context"] = "personal"
     if b.platform and b.platform != cur["platform"]: new["platform"] = b.platform; changes.append(f"platform→{b.platform}")

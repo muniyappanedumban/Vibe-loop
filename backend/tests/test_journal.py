@@ -4,6 +4,7 @@ from app import models as M
 from app import journal as J
 from app.routes_money import mark_paid
 from tests.conftest import login
+pytestmark = pytest.mark.usefixtures("dated")   # who buys and sells here is an adult; the seed's people have no date
 
 
 def money(c, admin):

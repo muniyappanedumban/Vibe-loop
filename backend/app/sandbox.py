@@ -68,7 +68,7 @@ def checkout(oid: str, t: str = "", db: Session = Depends(get_db)):
     actions = (f'<form method=post action="/sandbox/pay/{oid}?t={t}"><input type=hidden name=result value=paid><button class=pay>Pay {amt} (test)</button></form>'
                f'<form method=post action="/sandbox/pay/{oid}?t={t}"><input type=hidden name=result value=failed><button class=fail>Simulate a failed payment</button></form>')
     return PAGE.format(title=html.escape(o.kind.replace("_", " ").title()), amount=amt,
-                       body="This is the VibeLoop staging sandbox. No real money moves. Real Razorpay/Cashfree checkout replaces this page once test keys are added.", actions=actions)
+                       body="This is the VibeLoop staging sandbox. No real money moves. The real checkout replaces this page once test keys are added.", actions=actions)
 
 @router.post("/sandbox/pay/{oid}", response_class=HTMLResponse)
 def complete(oid: str, t: str = "", result: str = Form("paid"), db: Session = Depends(get_db)):

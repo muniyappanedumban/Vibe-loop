@@ -23,6 +23,9 @@ def me_id(uid: str, me: M.User) -> str: return "me" if uid == me.id else uid
 def get_conv(db: Session, cid: str, u: M.User) -> M.Conv:
     c = db.get(M.Conv, cid)
     if not c or u.id not in c.members: raise HTTPException(404, "Conversation not found")
+    if my_state(c, u.id).get("locked"):
+        from .duress import decoy
+        if decoy(db): raise HTTPException(404, "Conversation not found")   # a decoy session: a locked chat isn't there
     return c
 
 def my_state(c: M.Conv, uid: str) -> dict: return dict((c.state or {}).get(uid) or {})
@@ -49,9 +52,15 @@ def unread_count(db: Session, c: M.Conv, me: M.User) -> int:
     return db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender != me.id, M.ChatMsg.at > lr,
                                                                        M.ChatMsg.deleted == False, live_filter(M.now_ms()))) or 0  # noqa: E712
 
-def my_convs(db: Session, u: M.User) -> list[M.Conv]:
+def my_convs_all(db: Session, u: M.User) -> list[M.Conv]:
     """Only the caller's conversations, filtered in SQL (GIN index on members::jsonb) — never a full-table scan in Python."""
     return db.scalars(select(M.Conv).where(M.has_member(M.Conv.members, u.id))).all()
+
+def my_convs(db: Session, u: M.User) -> list[M.Conv]:
+    """The caller's conversations as this session may see them: a decoy session (ONE LIST 192) doesn't see locked chats."""
+    cs = my_convs_all(db, u)
+    from .duress import decoy
+    return [c for c in cs if not my_state(c, u.id).get("locked")] if decoy(db) else cs
 
 def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None) -> dict:
     rep = None
@@ -66,8 +75,9 @@ def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None) -
     seen = (m.opened_by or []).count(me.id)
     opened = (len(m.opened_by or []) > 0) if mine else (seen >= limit or bool(until and M.now_ms() > until))
     text = "" if m.deleted or (m.kind == "viewonce" and not mine) else m.text
-    from .routes_media import signed_attachment
+    from .routes_media import signed_attachment, own_snap_link
     att = None if m.deleted else signed_attachment(m.attachment)
+    if m.kind == "snap" and att and mine and (own := own_snap_link((m.attachment or {}).get("url", ""))): att = {**att, "url": own}   # the sender keeps seeing it, without a sign-in header
     if m.kind == "snap" and att and not mine:  # receivers open snaps via POST /messages/{id}/open (60 s link, once)
         att = {"kind": att.get("kind"), "mime": att.get("mime"), "locked": True, "url": None}
     if status is None and mine and not m.deleted:
@@ -133,7 +143,11 @@ def conv_e2ee(db: Session, c: M.Conv) -> bool:
 def open_dm(db: Session, me: M.User, t: M.User) -> M.Conv:
     """Reuse or create a 1:1 conv. Non-friends → Request Gate for the recipient."""
     for c in db.scalars(select(M.Conv).where(M.Conv.group == False, M.has_member(M.Conv.members, me.id), M.has_member(M.Conv.members, t.id))):  # noqa: E712
-        if sorted(c.members) == sorted([me.id, t.id]): return c
+        if sorted(c.members) == sorted([me.id, t.id]):
+            if my_state(c, me.id).get("locked"):
+                from .duress import decoy
+                if decoy(db): raise HTTPException(403, "You can't message this person")   # a decoy session never sees the locked chat
+            return c
     can_message(db, me, t)
     friends = are_friends(db, me.id, t.id)
     if prof(t)["who_can_message"] == "friends" and not friends: raise HTTPException(403, "This person only accepts messages from friends")
@@ -187,6 +201,8 @@ def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Se
     upd = {k: v for k, v in d.items() if k in ("folder", "theme") or v is not None}
     if upd: set_state(c, u.id, **upd)
     db.commit()
+    if "locked" in upd:
+        from .duress import relock; relock(db, u.id)     # open decoy sockets get the new hidden set
     from .realtime import publish
     publish(c.members if b.accept or "fadeSec" in b.model_dump(exclude_unset=True) else [u.id], {"type": "conv.updated", "convId": c.id})
     return conv_json(db, c, u)
@@ -308,6 +324,8 @@ class MsgIn(BaseModel):
     viewLimit: Literal[1, 3] = 1; viewForSec: int | None = Field(default=None, ge=60, le=7 * 86400)
 @router.post("/conv/{cid}/messages")
 def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
+    from .review_account import NO, marked
+    if b.kind == "contact" and marked(db, u.id): raise HTTPException(403, NO)
     c = get_conv(db, cid, u)
     if b.id and (ex := db.get(M.ChatMsg, b.id)):  # v4 idempotent re-send from the offline outbox
         if ex.sender != u.id or ex.conv_id != c.id: raise HTTPException(409, "Message id exists")
@@ -508,9 +526,9 @@ def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends
     from .realtime import feature
     if b.type == "post" and not feature(db, u, "post2chat"): raise HTTPException(403, "Sharing posts to chats is turned off")
     if b.type == "post":
-        p = db.get(M.Post, b.id)
-        if not p or p.hidden: raise HTTPException(404, "Post not found")
-        kind, ref = "post", {"type": "post", "id": p.id, "title": p.text[:80], "hue": p.hue}
+        from .routes_feed import viewable_post
+        p = viewable_post(db, b.id, u)      # only a post the sharer may see: not "Only me", Circle, a private account's or a blocked person's
+        kind, ref = "post", {"type": "post", "id": p.id, "title": __import__("app.serial", fromlist=["post_label"]).post_label(p), "hue": p.hue}
     else:
         l = db.get(M.Loop, b.id)
         if not l or l.owner_id != u.id: raise HTTPException(404, "Loop not found")  # Draft Bridge: own loops only
@@ -535,10 +553,12 @@ def purge_moods(db: Session) -> int:
 def status_visible(db: Session, s: M.Status, me: M.User) -> bool:
     if s.user_id == me.id: return True
     if blocked_between(db, s.user_id, me.id): return False
+    from .leaving import gone_for
+    f = db.get(M.Friend, (s.user_id, me.id))
+    if not f and gone_for(me, db.get(M.User, s.user_id)): return False   # a stranger who is leaving; friends keep them, as the chat does
     if me.id in (s.hide_ids or []): return False                       # Mood Circle: hidden from me
     if s.audience == "selected": return me.id in (s.audience_ids or [])
     if s.audience == "public": return True
-    f = db.get(M.Friend, (s.user_id, me.id))
     return bool(f) and (s.audience == "friends" or (s.audience == "close" and f.close))
 
 def status_json(db: Session, s: M.Status, me: M.User) -> dict:
@@ -591,7 +611,8 @@ def post_status(b: StatusIn, u: M.User = Depends(write_limit("status")), db: Ses
     if b.audience == "selected" or b.hideFrom:
         from .realtime import feature
         if not feature(db, u, "moodCircle"): raise HTTPException(403, "Choosing who sees a Mood is switched off")
-        friends = set(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id)))
+        from .v2common import friends_of
+        friends = set(friends_of(db, u.id))
         if b.audience == "selected":
             aud_ids = list(dict.fromkeys(i for i in b.audienceIds if i != u.id))
             if not aud_ids: raise HTTPException(400, "Pick at least one person")
@@ -611,9 +632,11 @@ def list_status(limit: int = Query(100, ge=1), u: M.User = Depends(current_user)
     muted = set(db.scalars(select(M.MoodMute.muted_id).where(M.MoodMute.user_id == u.id)))
     from .content_prefs import active, muted_author
     prefs = active(db, u, "hush"); hidden = prefs["hide"].get("status", set()) | prefs["ni"].get("status", set())  # FSI-3
+    from .leaving import gone_for
     def ok(s: M.Status) -> bool:
         if s.user_id == u.id: return True
         if s.id in hidden or muted_author(prefs, s.user_id, "status"): return False
+        if s.user_id not in fr and gone_for(u, db.get(M.User, s.user_id)): return False
         if s.user_id in blocked or s.user_id in muted or u.id in (s.hide_ids or []): return False
         if s.audience == "selected": return u.id in (s.audience_ids or [])
         return s.audience == "public" or (s.user_id in fr and (s.audience == "friends" or (s.audience == "close" and fr[s.user_id])))
