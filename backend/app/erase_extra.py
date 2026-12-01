@@ -13,7 +13,7 @@ log = logging.getLogger("vibeloop.erase")
 # Every column of posts: emptied with this value, or kept (a reason).
 POST_EMPTY = {"text": "", "media_url": None, "media": None, "media_kind": None, "edit": None, "canvas": None, "place": None, "lat": None, "lng": None, "tags": [], "collab": None,
               "sound": None, "poll": None, "lens": None, "bg": None, "slides": None, "mood": "", "interest": "", "pinned_at": None, "publish_at": None, "seed_reactions": {}}
-POST_KEPT = {"id": "comments and reports point at it", "author_id": "points at 'Deleted account'", "kind": "a word like photo", "hue": "a colour", "shares": "a count", "views": "a count",
+POST_KEPT = {"likes_off": "a yes/no", "comments_off": "a yes/no", "id": "comments and reports point at it", "author_id": "points at 'Deleted account'", "kind": "a word like photo", "hue": "a colour", "shares": "a count", "views": "a count",
              "hidden": "set: nobody sees it", "at": "order of the records", "audience": "circle or public",
              "synthetic": "the AI-made label (ONE LIST 1507): says nothing about the person"}
 
@@ -27,7 +27,7 @@ BY_POST = {"ctool": "captions, sources and marks of a post", "captions": "captio
 # KV rows of these namespaces go when value[field] is the person's id.
 BY_OWNER = {"sa_raise": "user", "sa_told": "user", "lifereel": "owner", "transfer": "owner", "gifs": "owner", "cutroom": "owner", "studiofx": "owner", "enq": "from", "assistantConv": "user"}
 # Tables that name a person without a foreign key: rows that are only about this person.
-TABLES = [("announcement_acks", "user_id"), ("promotion_events", "user_id"), ("push_sends", "user_id"), ("sealed_otks", "user_id"), ("sealed_to_device", "user_id"), ("sealed_to_device", "sender"), ("sticker_answers", "user_id"), ("media_uses", "owner_id")]   # media_uses: where their files were used; the files themselves go
+TABLES = [("announcement_acks", "user_id"), ("promotion_events", "user_id"), ("push_sends", "user_id"), ("sealed_otks", "user_id"), ("sealed_to_device", "user_id"), ("sealed_to_device", "sender"), ("sticker_answers", "user_id"), ("media_uses", "owner_id"), ("group_bans", "user_id")]   # media_uses: where their files were used; the files themselves go
 KEPT = {
     "orders, gifts, memberships, ledger_entries, journal_entries, payout_holds, membership_tiers, spark_boosts, ad_invoices, subscription_events, service_quotes": "money records (tax and accounting law; a quote is the price an order was made at)",
     "payout_transfers, refunds, tax_snapshots, approval_requests, recon_runs, webhook_events, audit, KV disputes": "money and decision records, kept on purpose; how long is a question for the owner, a CA and a lawyer",
