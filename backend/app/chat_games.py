@@ -22,6 +22,13 @@ from .security import current_user
 
 router = APIRouter()
 BASE["features"].setdefault("chatGames", False)
+# R51: the 30-game registry. ONE list: app/data/games30.json is a copy of the app's mobile/src/lib/games30.json (a test keeps them equal).
+import json as _json, os as _os, hashlib as _hl
+REGISTRY: list[dict] = _json.load(open(_os.path.join(_os.path.dirname(__file__), "data", "games30.json"), encoding="utf-8"))
+REG = {g["id"]: g for g in REGISTRY}
+for _g in REGISTRY: BASE["features"].setdefault(f"game_{_g['id']}", False)     # each game OFF until the admin says exactly true
+ENGINE = {"tictactoe": "line3", "wordchain": "chain"}                          # registry games the server already judges; the rest are relayed
+def rules_version(gid: str) -> str: return _hl.sha256(_json.dumps(REG[gid]["rules"], ensure_ascii=False).encode()).hexdigest()[:12]
 SEATS = {"line3": 2, "guess": 1, "chain": 12}        # the most who can play
 MIN_PLAYERS = {"line3": 2, "guess": 1, "chain": 1}   # nobody moves until this many have joined
 TTL_MS = 24 * 3600_000
@@ -33,6 +40,27 @@ def _on(db: Session, u: M.User):
     if not feature(db, u, "chatGames"): raise HTTPException(403, "Games in chats aren't available right now")
 
 
+def engine(game: str) -> str: return game if game in SEATS else ENGINE.get(game, "relay")
+def seats(game: str) -> int: return SEATS[game] if game in SEATS else int(REG[game]["max"])
+def min_players(game: str) -> int: return MIN_PLAYERS[game] if game in SEATS else int(REG[game]["min"])
+
+
+def game_open(db: Session, u: M.User, game: str) -> bool:
+    """R51: a registry game needs the chats master, its own switch (exactly true) and the person not having turned it off."""
+    if game in SEATS: return True
+    from . import config_resolver as R
+    from .feature_registry import asked
+    ck = ("vl_features", u.id if u else None)                                  # the same per-request cache as realtime.feature
+    if ck not in db.info: db.info[ck] = R.resolve(db, u)["features"]
+    on = asked(db.info[ck], f"game_{game}") is True                            # holds and modes apply as for every switch; keys all known (test_r51_games)
+    return on and game not in set(((u.settings or {}).get("gamesOff") or []))
+
+
+def _game_on(db: Session, u: M.User, game: str):
+    if game not in SEATS and game not in REG: raise HTTPException(404, "No such game")
+    if not game_open(db, u, game): raise HTTPException(403, "That game isn't available")
+
+
 def _conv(db: Session, cid: str, u: M.User) -> M.Conv:
     from .routes_chat import get_conv
     return get_conv(db, cid, u)
@@ -41,7 +69,8 @@ def _conv(db: Session, cid: str, u: M.User) -> M.Conv:
 def game_json(g: M.GameSession, me: M.User) -> dict:
     st = dict(g.state or {}); st.pop("secret", None)          # the number to guess is the server's
     return {"id": g.id, "convId": g.conv_id, "game": g.game, "players": g.players, "turn": g.turn, "version": g.version, "status": g.status,
-            "state": st, "seats": SEATS[g.game], "minPlayers": MIN_PLAYERS[g.game], "expiresAt": g.expires_at, "mine": me.id in (g.players or [])}
+            "state": st, "seats": seats(g.game), "minPlayers": min_players(g.game), "expiresAt": g.expires_at, "mine": me.id in (g.players or []),
+            **({"rulesVersion": rules_version(g.game), "minutes": REG[g.game]["minutes"], "judged": engine(g.game) != "relay"} if g.game in REG else {})}
 
 
 def _tell(db: Session, g: M.GameSession):
@@ -58,34 +87,34 @@ def _get(db: Session, gid: str, u: M.User, lock: bool = False) -> M.GameSession:
     return g
 
 
-class StartIn(BaseModel): game: Literal["line3", "guess", "chain"]
+class StartIn(BaseModel): game: str = Field(min_length=2, max_length=30)   # line3 | guess | chain, or a registry id (R51)
 
 
 @router.post("/conv/{cid}/games")
 def start(cid: str, b: StartIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); c = _conv(db, cid, u)
+    _on(db, u); c = _conv(db, cid, u); _game_on(db, u, b.game)
     n = db.scalar(select(func.count()).select_from(M.GameSession).where(M.GameSession.conv_id == c.id, M.GameSession.status == "open", M.GameSession.expires_at > M.now_ms())) or 0
     if n >= 3: raise HTTPException(409, "Finish a game first (3 open at most)")
-    st = {"line3": {"cells": [None] * 9}, "guess": {"secret": random.randint(1, 100), "tries": [], "hint": None}, "chain": {"words": []}}[b.game]
+    st = {"line3": {"cells": [None] * 9}, "guess": {"secret": random.randint(1, 100), "tries": [], "hint": None}, "chain": {"words": []}, "relay": {"log": []}}[engine(b.game)]
     g = M.GameSession(conv_id=c.id, game=b.game, players=[u.id], state=st, turn=u.id, created_by=u.id, expires_at=M.now_ms() + TTL_MS)
     db.add(g); db.commit(); _tell(db, g); return game_json(g, u)
 
 
 @router.post("/games/{gid}/join")
 def join(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); g = _get(db, gid, u, lock=True)
+    _on(db, u); g = _get(db, gid, u, lock=True); _game_on(db, u, g.game)
     if g.status != "open": raise HTTPException(409, "This game is over")
     if u.id in g.players: raise HTTPException(409, "You're already playing")
-    if len(g.players) >= SEATS[g.game]: raise HTTPException(409, "No seat left")
+    if len(g.players) >= seats(g.game): raise HTTPException(409, "No seat left")
     g.players = [*g.players, u.id]; g.version += 1; db.commit(); _tell(db, g); return game_json(g, u)
 
 
 class MoveIn(BaseModel):
-    version: int = Field(ge=0); move: int | str = Field(union_mode="left_to_right")
+    version: int = Field(ge=0); move: int | str | dict = Field(union_mode="left_to_right")
 
 
 def _line3(g: M.GameSession, uid: str, move) -> None:
-    if len(g.players) < MIN_PLAYERS["line3"]: raise HTTPException(409, "Waiting for a second player")
+    if len(g.players) < min_players(g.game): raise HTTPException(409, "Waiting for a second player")
     if not isinstance(move, int) or not 0 <= move <= 8: raise HTTPException(400, "Pick a square 0–8")
     cells = list(g.state["cells"])
     if cells[move] is not None: raise HTTPException(409, "That square is taken")
@@ -115,14 +144,26 @@ def _chain(g: M.GameSession, uid: str, move) -> None:
     if len(g.state["words"]) >= 200: g.status = "done"
 
 
+def _relay(g: M.GameSession, uid: str, move) -> None:
+    """A registry game the server doesn't judge yet: moves are kept in order (turn and version checked); the players' phones play it.
+    {"end": true, "winner"?: a player} ends it. Nothing is claimed about who won unless the move says so."""
+    if len(g.players) < min_players(g.game): raise HTTPException(409, "Waiting for more players")
+    if not isinstance(move, dict) or len(_json.dumps(move)) > 2000: raise HTTPException(400, "A move is a small object")
+    g.state = {**g.state, "log": [*(g.state.get("log") or []), {"by": uid, "m": move, "at": M.now_ms()}][-500:]}
+    if move.get("end") is True:
+        g.status = "done"
+        if move.get("winner") in g.players: g.state = {**g.state, "winner": move["winner"]}
+    g.turn = g.players[(g.players.index(uid) + 1) % len(g.players)]
+
+
 @router.post("/games/{gid}/move")
 def move(gid: str, b: MoveIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); g = _get(db, gid, u, lock=True)
+    _on(db, u); g = _get(db, gid, u, lock=True); _game_on(db, u, g.game)
     if g.status != "open": raise HTTPException(409, "This game is over")
     if u.id not in g.players: raise HTTPException(403, "Join the game first")
     if b.version != g.version: raise HTTPException(409, "Someone moved first — here's the game now")
     if g.turn != u.id: raise HTTPException(409, "It's not your turn")
-    {"line3": _line3, "guess": _guess, "chain": _chain}[g.game](g, u.id, b.move)
+    {"line3": _line3, "guess": _guess, "chain": _chain, "relay": _relay}[engine(g.game)](g, u.id, b.move)
     g.version += 1; g.expires_at = max(g.expires_at, M.now_ms() + 3600_000)
     db.commit(); _tell(db, g); return game_json(g, u)
 
@@ -132,7 +173,7 @@ def leave(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     g = _get(db, gid, u, lock=True)
     if u.id not in g.players: raise HTTPException(409, "You're not playing")
     g.players = [p for p in g.players if p != u.id]; g.version += 1
-    if g.status == "open" and (SEATS[g.game] == 2 or not g.players): g.status = "done"
+    if g.status == "open" and (seats(g.game) == 2 or not g.players): g.status = "done"
     elif g.turn == u.id and g.players: g.turn = g.players[0]
     db.commit(); _tell(db, g); return game_json(g, u)
 
@@ -150,3 +191,25 @@ def in_chat(cid: str, u: M.User = Depends(current_user), db: Session = Depends(g
 def sweep(db: Session) -> int:
     n = db.execute(update(M.GameSession).where(M.GameSession.status == "open", M.GameSession.expires_at <= M.now_ms()).values(status="expired")).rowcount or 0
     db.commit(); return n
+
+
+
+@router.get("/games/registry")
+def registry(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The 30 games as this person may see them: each with its rules version and whether it is open to them (admin switch AND theirs)."""
+    off = set(((u.settings or {}).get("gamesOff") or []))
+    return [{**g, "rulesVersion": rules_version(g["id"]), "open": game_open(db, u, g["id"]), "mine": g["id"] not in off, "judged": engine(g["id"]) != "relay"} for g in REGISTRY]
+
+
+class MineIn(BaseModel): on: bool
+
+
+@router.put("/me/games/{game}")
+def my_game(game: str, b: MineIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The person's own ON/OFF for one game (R51). Turning it off always works; on counts only where the admin has it on."""
+    if game not in REG: raise HTTPException(404, "No such game")
+    from .private_account import fresh_settings; fresh_settings(db, u)
+    s = dict(u.settings or {}); off = [x for x in (s.get("gamesOff") or []) if x in REG and x != game]
+    if not b.on: off.append(game)
+    s["gamesOff"] = off; u.settings = s; db.commit()
+    return {"game": game, "mine": b.on, "open": game_open(db, u, game)}
