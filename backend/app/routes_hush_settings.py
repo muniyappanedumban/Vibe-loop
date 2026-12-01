@@ -58,6 +58,7 @@ class HushPatch(BaseModel):
     notif: NotifIn | None = None; defaultFadeSec: int | None = None; bubbleTheme: str | None = None
     fontSize: Literal["s", "m", "l", "xl"] | None = None; enterToSend: bool | None = None; autoDownload: AutoDlIn | None = None
     chatLock: bool | None = None; blinkUnseen: bool | None = None; quietHours: QuietIn | None = None
+    blockScreenshots: bool | None = None   # R44 item 3: only while the admin offers it (screen_protect)
 
 @router.get("/me/hush-settings")
 def get_hush(u: M.User = Depends(current_user), db: Session = Depends(get_db)): return payload(db, u)
@@ -67,6 +68,9 @@ def patch_hush(b: HushPatch, u: M.User = Depends(current_user), db: Session = De
     d = b.model_dump(exclude_unset=True, by_alias=True)
     if "defaultFadeSec" in d and d["defaultFadeSec"] not in FADES: raise HTTPException(400, "defaultFadeSec must be null, 3600, 86400 or 604800")
     if d.get("bubbleTheme") is not None and d["bubbleTheme"] not in BUBBLES: raise HTTPException(400, "Unknown bubble theme")
+    if d.get("blockScreenshots"):
+        from .screen_protect import mode
+        if mode(db, u, "hush") != "optional": raise HTTPException(403, "Screenshot protection isn't offered right now")
     from .private_account import fresh_settings; fresh_settings(db, u)
     s = dict(u.settings or {})
     if "quietHours" in d:
