@@ -11,7 +11,7 @@ def _file(owner="usr_riya"):
 
 def u(c, id): return login(c, f"{id}@demo.vibeloop.app")
 def money_on(c, admin, **flags):
-    body = {"money": True, "subscriptions": True, "store": True, "tips": True, "ads": True, "platformFees": True, **flags}
+    body = {"money": True, "subscriptions": True, "store": True, "tips": True, "ads": True, "platformFees": True, "reason": "test setup", **flags}
     r = c.put("/admin/money/settings", json=body, headers=admin); assert r.status_code == 200, r.text
     from tests.conftest import plans_on
     plans_on(c, admin); return r.json()

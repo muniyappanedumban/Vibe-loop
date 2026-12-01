@@ -15,7 +15,7 @@ def fake_provider(monkeypatch):
     monkeypatch.setattr(razorpay, "create_link", lambda cfg, **k: {"ref": "pl_" + k["order_id"], "url": "https://rzp.example/x"})
 
 def on(c, admin, **kw):
-    c.put("/admin/money/settings", json={"money": True, "ads": True}, headers=admin)
+    c.put("/admin/money/settings", json={"money": True, "ads": True, "reason": "test setup"}, headers=admin)
     c.put("/admin/integrations", json={"razorpay": {"keyId": "rzp_test_x", "keySecret": "s", "webhookSecret": "w"}}, headers=admin)
     assert c.put("/admin/boosts/settings", json={"enabled": True, **kw}, headers=admin).status_code == 200
 
@@ -68,7 +68,7 @@ def test_paid_boost_labelled_capped_billed_and_reported(client, admin, riya):
 
 
 def test_switch_teens_and_eligibility(client, admin, riya):
-    client.put("/admin/money/settings", json={"money": True, "ads": True}, headers=admin)
+    client.put("/admin/money/settings", json={"money": True, "ads": True, "reason": "test setup"}, headers=admin)
     client.put("/admin/integrations", json={"razorpay": {"keyId": "rzp_test_x", "keySecret": "s", "webhookSecret": "w"}}, headers=admin)
     h5, _ = creator_wallet(client, admin)
     pid = post("u5")

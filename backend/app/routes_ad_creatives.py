@@ -38,7 +38,7 @@ REVIEW = perm("adreview")   # India-only §14: campaign reviewers review, nothin
 DAY = 86_400_000
 LEAD_DAYS = 90
 FORMATS = ("image", "video", "carousel", "blink", "flick", "click_to_chat", "lead_form", "audio", "text")
-FORMAT_PLACEMENTS = {"image": ("feed", "explore"), "video": ("feed", "explore", "flicks"), "carousel": ("feed", "explore"), "blink": ("blinks",),
+FORMAT_PLACEMENTS = {"image": ("feed", "explore", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"), "video": ("feed", "explore", "flicks"), "carousel": ("feed", "explore"), "blink": ("blinks",),
                      "flick": ("flicks",), "click_to_chat": ("feed", "explore"), "lead_form": ("feed", "explore"),
                      "audio": ("feed", "explore"), "text": ("feed", "explore")}
 # Owner 28 Nov: audio ads (one sound ≤60 s + optional cover photo) and text ads in professional templates (no media).

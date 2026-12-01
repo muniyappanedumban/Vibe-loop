@@ -1844,7 +1844,7 @@ function MoneyPage() {
         <Field label="Minimum Cashout" hint="Smallest balance a creator can withdraw."><span className="muted">₹</span><input type="number" min={0} value={d.minPayout / 100} onChange={e => set({ minPayout: Math.round(+e.target.value * 100) })} /></Field>
         <Field label="Base currency" hint="Prices are stored in paise. Other countries use the Country pricing table."><select value={d.currency} onChange={e => set({ currency: e.target.value })}><option>INR</option></select></Field>
         <SaveBar dirty={dirty} busy={busy} msg="Saving mirrors the switches into the config base layer (features.*) and bumps the config version." onDiscard={() => setD(clone2(st.data!))}
-          onSave={() => run(() => api<MoneySettings & { configVersion: number }>('/admin/money/settings', { method: 'PUT', body: d }), 'Money settings saved', st.reload)} label="Save money settings" />
+          onSave={() => { const adsChanged = (d as any).ads !== (st.data as any).ads; const reason = adsChanged ? (window.prompt(`Reason for turning ads ${(d as any).ads ? 'on' : 'off'} (recorded in the audit log)`) ?? '').trim() : ''; if (adsChanged && reason.length < 5) { alert('A reason of at least 5 characters is needed to change the ads switch.'); return; } run(() => api<MoneySettings & { configVersion: number }>('/admin/money/settings', { method: 'PUT', body: { ...d, ...(reason ? { reason } : {}) } }), 'Money settings saved', st.reload); }} label="Save money settings" />
       </Card>
     </>;
   }}</Gate>;

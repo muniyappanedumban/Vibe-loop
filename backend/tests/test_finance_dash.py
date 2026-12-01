@@ -22,7 +22,7 @@ def paid(db, **kw):
 
 
 def test_overview_billings_recognised_deferred_and_settlement(client, admin):
-    client.put("/admin/money/settings", json={"money": True, "tips": True, "ads": True, "platformFees": True, "feePercent": 20}, headers=admin)
+    client.put("/admin/money/settings", json={"money": True, "tips": True, "ads": True, "platformFees": True, "feePercent": 20, "reason": "test setup"}, headers=admin)
     db = SessionLocal()
     paid(db, user_id="u1", creator_id="u2", kind="tip", ref_id="u2", amount=100000)                  # ₹1000 tip: ₹200 commission
     from app import models_ads as A
