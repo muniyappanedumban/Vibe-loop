@@ -9,7 +9,7 @@ from tests.test_price_book import second
 
 
 @pytest.fixture(autouse=True)
-def _book_seeded():
+def _book_seeded(client):      # after `client`: it creates the tables
     """The book is seeded on its first read (PB.ensure); these tests also read price rows straight from the database, so it is seeded before each one (a fresh Postgres has none)."""
     with SessionLocal() as db: PB.ensure(db); db.commit()
 
