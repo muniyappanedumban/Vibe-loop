@@ -1,6 +1,7 @@
 """Secrets at rest: Fernet with a key from env MASTER_KEY. Rotation (R97): set the new key as MASTER_KEY and the old one as
 MASTER_KEY_PREVIOUS; values decrypt with either and new writes use the new key; then run the owner's re-encrypt job
-(POST /admin/security/reencrypt) and remove MASTER_KEY_PREVIOUS once it reports 0 left. In dev, a key file backend/.master_key is generated (gitignored) and a warning logged.
+(POST /admin/security/reencrypt) and remove MASTER_KEY_PREVIOUS once it reports 0 left. Run it on STAGING first, only after a fresh
+backup, and only on the owner's word; it rewrites every encrypted value. In dev, a key file backend/.master_key is generated (gitignored) and a warning logged.
 Never log or return plaintext secrets — use mask()."""
 import base64, hashlib, logging, os
 from cryptography.fernet import Fernet, InvalidToken, MultiFernet
