@@ -97,10 +97,13 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
     eng = RK.engagement_counts(db, ids); comp = RK.completion_rates(db, ids)
     cands = [p for p in cands if p.author_id == u.id or eng[p.id]["reports"] < cfg["safetyReportThreshold"]]
     RK.attach_states(db, cands, ctx)
-    scored = []
+    scored = []; feats = {}
+    if mode == "foryou":
+        from . import ai_feed; cfg = ai_feed.weights(db, u, cfg)       # R71: learned weights for the same signals (features.ai_feed OFF)
     for p in cands:
         f = RK.features(p, ctx, eng, comp, t0, cfg)
         if mode == "trending": f["relationship"] = f["interaction"] = f["category"] = 0.0
+        feats[p.id] = f
         scored.append((RK.score(f, cfg, ctx), p))
     boosts = {}
     if mode in ("foryou", "trending"): scored, boosts = SB.apply(db, u, scored, ctx)  # capped; never in Circle/Fresh/Mood/Interests
@@ -112,6 +115,8 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
     page = ranked[off:off + size]
     nxt = enc({"t0": t0, "off": off + size}) if off + size < len(ranked) else None
     items = posts_json(db, page, u)
+    if mode == "foryou":
+        from . import ai_feed; ai_feed.log(db, u, page, feats)          # a small sample of what was shown (only while ON)
     if boosts:
         used = SB.limit_page(page, boosts, SB.settings(db))
         for it, p in zip(items, page):

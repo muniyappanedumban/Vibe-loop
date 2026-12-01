@@ -263,7 +263,7 @@ def purge_loop(stop: threading.Event, every_sec: int = 3600):
             from .chat_privacy import sweep
             sweep(db)        # R44 item 4: chat messages past their removal time (held chats are skipped)
             from .chat_games import sweep as games_sweep; games_sweep(db)   # R44 item 8: open games past 24 h end
-            for _mod, _fn in (("game_play", "sweep"), ("ai_search", "sweep")):   # R77 stale match waits, R71 search marks: each on its own
+            for _mod, _fn in (("game_play", "sweep"), ("ai_search", "sweep"), ("ai_feed", "sweep")):   # R77 stale match waits, R71 search marks: each on its own
                 try: getattr(__import__(f"app.{_mod}", fromlist=[_fn]), _fn)(db)
                 except Exception: log.exception("%s sweep failed", _mod); db.rollback()
             from .routes_chat import purge_moods
