@@ -71,8 +71,7 @@ _PARSED: dict = {}
 
 def _model(blob: bytes) -> dict:
     """Parsed once per blob (a blob is immutable; keyed by its hash), not on every answer."""
-    import hashlib
-    k = hashlib.sha256(blob).digest()
+    k = (id(blob), len(blob))                              # the same bytes object comes back from ai._cache: no hashing per answer
     if k not in _PARSED:
         if len(_PARSED) > 16: _PARSED.clear()
         _PARSED[k] = json.loads(blob)

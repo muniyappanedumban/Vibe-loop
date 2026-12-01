@@ -24,13 +24,14 @@ def log(db: Session, u: M.User, page: list, feats: dict):
     try:
         if not ai.on(db, u, NAME, "glow"): return
         now = M.now_ms()
-        for p in page:
-            if int(hashlib.sha256(f"{u.id}|{p.id}|{now // DAY}".encode()).hexdigest(), 16) % SAMPLE: continue
-            f = feats.get(p.id)
-            if f: db.merge(M.KV(ns=NS, key=f"{u.id}:{p.id}"[:120], value={"f": {k: round(float(f.get(k, 0)), 4) for k in SIG}, "at": now}))
+        with db.begin_nested():                                  # only these rows roll back on an error, never the request's work
+            for p in page:
+                if int(hashlib.sha256(f"{u.id}|{p.id}|{now // DAY}".encode()).hexdigest(), 16) % SAMPLE: continue
+                f = feats.get(p.id)
+                if f: db.merge(M.KV(ns=NS, key=f"{u.id}:{p.id}"[:80], value={"f": {k: round(float(f.get(k, 0)), 4) for k in SIG}, "at": now}))
         db.commit()
     except Exception as e:
-        db.rollback(); ai.log.warning("feed log skipped: %s", type(e).__name__)
+        ai.log.warning("feed log skipped: %s", type(e).__name__)
 
 
 def sweep(db: Session) -> int:
@@ -39,16 +40,29 @@ def sweep(db: Session) -> int:
 
 
 def build(db: Session) -> tuple[list, list]:
-    rows = db.scalars(select(M.KV).where(M.KV.ns == NS, cast(M.KV.value["at"].as_string(), BigInteger) < M.now_ms() - DAY).limit(50000)).all()
-    pairs = [(r.key.split(":", 1), r.value) for r in rows if ":" in r.key]
-    pids = list({p for (_, p), _ in pairs}) or [""]
-    react = set(db.execute(select(M.PostReaction.user_id, M.PostReaction.post_id).where(M.PostReaction.post_id.in_(pids))).all())
-    comm = set(db.execute(select(M.Comment.by, M.Comment.post_id).where(M.Comment.post_id.in_(pids))).all())
-    save = set(db.execute(select(M.Edge.user_id, M.Edge.target).where(M.Edge.kind == "save", M.Edge.target.in_(pids))).all())
-    out = [{"source": "glow_feed_signals", "module": "glow", "f": v["f"], "y": int((u, p) in react or (u, p) in comm or (u, p) in save),
-            "h": int(hashlib.sha256(p.encode()).hexdigest(), 16) % 5} for (u, p), v in pairs]
+    rows = db.scalars(select(M.KV).where(M.KV.ns == NS, cast(M.KV.value["at"].as_string(), BigInteger) < M.now_ms() - DAY)
+                      .order_by(M.KV.key).limit(50000)).all()
+    per: dict = {}; pairs = []
+    for r in rows:                                               # at most 200 rows per person: heavy users don't set everyone's weights
+        if ":" not in r.key: continue
+        uid, pid = r.key.split(":", 1)
+        if per.get(uid, 0) >= 200: continue
+        per[uid] = per.get(uid, 0) + 1; pairs.append((uid, pid, r.value))
+    pids = list({p for _, p, _ in pairs}) or [""]
+    seen: dict = {}
+    for q in (select(M.PostReaction.user_id, M.PostReaction.post_id, M.PostReaction.at).where(M.PostReaction.post_id.in_(pids)),
+              select(M.Comment.by, M.Comment.post_id, M.Comment.at).where(M.Comment.post_id.in_(pids)),
+              select(M.Edge.user_id, M.Edge.target, M.Edge.at).where(M.Edge.kind == "save", M.Edge.target.in_(pids))):
+        for a, b, t in db.execute(q).all(): seen[(a, b)] = max(seen.get((a, b), 0), int(t or 0))
+    out = [{"source": "glow_feed_signals", "module": "glow", "f": v["f"], "y": int(seen.get((u, p), 0) >= int(v.get("at", 0))),   # engaged AFTER it was shown
+            "h": int(hashlib.sha256(p.encode()).hexdigest(), 16) % 5} for u, p, v in pairs]
     ai.no_hush(out)
+    from .ranking import get_config
+    global BASELINE; BASELINE = dict(get_config(db, "glow")["weights"])         # the admin's weights: what a candidate must beat
     return [r for r in out if r["h"]], [r for r in out if not r["h"]]
+
+
+BASELINE: dict = {}
 
 
 def train(rows: list) -> bytes:
@@ -62,20 +76,28 @@ def train(rows: list) -> bytes:
             b -= lr * g
             for k in SIG: w[k] -= lr * (g * r["f"][k] + 0.001 * w[k])
     sign = {k: (-1 if k == "skip" else 1) for k in SIG}                     # ranking.score subtracts skip: store it as a positive weight
-    weights = {k: round(max(0.0, min(5.0, sign[k] * w[k])), 3) for k in SIG}
+    raw = {k: max(0.0, sign[k] * w[k]) for k in SIG}
+    adm = {k: float(BASELINE.get(k, 1.0)) for k in SIG}
+    tot = sum(raw.values()) or 1.0; scale = sum(adm.values()) / tot             # same overall size as the admin's: location keeps its share
+    weights = {k: round(min(5.0, max(raw[k] * scale, 0.5 * adm[k] if k in ("skip", "relationship") else 0.0)), 3) for k in SIG}   # floors
     return json.dumps({"v": 1, "weights": weights, "bias": round(b, 4)}, separators=(",", ":")).encode()
 
 
 def predict(blob: bytes, x: dict) -> dict: return json.loads(blob)["weights"]
 
 
-def score(blob: bytes, held: list) -> float:
-    """AUC on held-out posts: how often an engaged item outscores a not-engaged one."""
-    w = predict(blob, {}); s = lambda r: sum(w[k] * r["f"][k] for k in SIG if k != "skip") - w["skip"] * r["f"]["skip"]   # noqa: E731
+def _auc(w: dict, held: list) -> float:
+    s = lambda r: sum(w.get(k, 0) * r["f"][k] for k in SIG if k != "skip") - w.get("skip", 0) * r["f"]["skip"]   # noqa: E731
     pos = [s(r) for r in held if r["y"]]; neg = [s(r) for r in held if not r["y"]]
     if not pos or not neg: return 0.0
     neg.sort(); import bisect
     return round(sum(bisect.bisect_left(neg, p) + 0.5 * (bisect.bisect_right(neg, p) - bisect.bisect_left(neg, p)) for p in pos) / (len(pos) * len(neg)), 3)
+
+
+def score(blob: bytes, held: list) -> float:
+    """Held-out AUC — and 0 unless it beats the admin's own weights on the same rows (so a candidate never makes the feed worse)."""
+    a = _auc(predict(blob, {}), held)
+    return a if not BASELINE or a > _auc(BASELINE, held) else 0.0
 
 
 ai.register(ai.Spec(NAME, ("glow",), 0.55, rule, build, train, predict, score))

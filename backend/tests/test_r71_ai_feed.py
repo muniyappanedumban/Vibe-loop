@@ -19,6 +19,12 @@ def test_learns_bounded_weights_and_beats_chance():
     assert set(w) == set(F.SIG) and all(0 <= v <= 5 for v in w.values()) and "location" not in w
     assert w["relationship"] > w["recency"] and w["skip"] > 0
     assert F.score(blob, _rows(500, 2)) > 0.75
+    adm = {"recency": 1.0, "relationship": 0.8, "interaction": 0.6, "engagement": 0.7, "completion": 0.5, "category": 0.4, "search": 0.3, "skip": 0.6}
+    F.BASELINE.update(adm); w = F.predict(F.train(_rows(1500, 1)), {})
+    assert abs(sum(w.values()) - sum(adm.values())) < 0.5 and w["skip"] >= 0.3 and w["relationship"] >= 0.4          # same size, floors
+    blob = F.train(_rows(1500, 1)); F.BASELINE.clear(); F.BASELINE.update(F.predict(blob, {}))
+    assert F.score(blob, _rows(500, 2)) == 0.0                                    # not better than the admin's weights → fails the gate
+    F.BASELINE.clear()
 
 
 def test_weights_off_is_the_config_and_on_keeps_location(client, riya, monkeypatch):

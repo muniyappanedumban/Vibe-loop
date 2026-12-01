@@ -82,12 +82,14 @@ def _blob(db: Session, name: str, mode: str) -> bytes | None:
     d = os.environ.get("AI_MODEL_DIR")
     if d and os.path.exists(p := os.path.join(d, f"{name}.{mode}.bin")):
         with open(p, "rb") as f: return f.read()
+    rk = ("ai_blob", name, mode)                          # one lookup per request (a comment list asks once, not per comment)
+    if rk in db.info: return db.info[rk]
     m = active(db, name, mode)
-    if not m: return None
+    if not m: db.info[rk] = None; return None
     hit = _cache.get((name, mode))
-    if hit and hit[0] == m.version: return hit[1]
+    if hit and hit[0] == m.version: db.info[rk] = hit[1]; return hit[1]
     if hashlib.sha256(m.blob).hexdigest() != m.sha256: raise ValueError("model blob doesn't match its checksum")
-    _cache[(name, mode)] = (m.version, m.blob); return m.blob
+    _cache[(name, mode)] = (m.version, m.blob); db.info[rk] = m.blob; return m.blob
 
 
 def on(db: Session, u, name: str, mode: str) -> bool:
@@ -112,7 +114,9 @@ def answer(db: Session, name: str, mode: str, x, u=None, blob: bytes | None = No
         return out
     except Exception as e:   # corrupt, missing or failing model → rule path, one line
         log.warning("ai %s fell back to rules: %s", name, type(e).__name__)
-        try: audit(db, "system", "ai.fallback", f"{name}/{mode} {type(e).__name__}"[:200])
+        try:
+            if ("ai_fell", name, mode) not in db.info:       # one audit line per request, not one per item
+                db.info[("ai_fell", name, mode)] = True; audit(db, "system", "ai.fallback", f"{name}/{mode} {type(e).__name__}"[:200])
         except Exception: pass
         return spec.rule(x)
 

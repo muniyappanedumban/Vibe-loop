@@ -14,18 +14,22 @@ from . import models as M, ai
 from . import ai_signup as NB
 
 NAME, BAR, DAY = "abuse", 0.8, 86_400_000
-WORDS = {
-    "en": ("idiot", "stupid", "moron", "loser", "ugly", "fatso", "retard", "kill yourself", "kys", "go die", "shut up", "worthless", "dumb"),
-    "hi": ("chutiya", "chutiye", "kutta", "kutte", "kamina", "kamine", "harami", "gadha", "bewakoof", "pagal", "saala", "bhosdi", "madarchod", "behenchod", "randi", "mc", "bc"),
-    "ta": ("loosu", "naaye", "naai", "porukki", "thevidiya", "koothi", "punda", "otha", "lusu", "erumai", "panni"),
-}
-RE = re.compile(r"(?<![a-z])(" + "|".join(sorted({re.escape(w) for ws in WORDS.values() for w in ws}, key=len, reverse=True)) + r")(?![a-z])")
+# STRONG: slurs and self-harm taunts — one is enough. WEAK: everyday rude words — common in banter, so two are needed (vibeloop5).
+# Latin-script (romanised) whole words only; Devanagari/Tamil script isn't matched by the rules (the model can learn it).
+STRONG = ("retard", "kill yourself", "kys", "go die", "chutiya", "chutiye", "bhosdi", "madarchod", "behenchod", "randi", "harami",
+          "thevidiya", "koothi", "punda", "otha")
+WEAK = ("idiot", "stupid", "moron", "loser", "ugly", "fatso", "shut up", "worthless", "dumb", "kutta", "kutte", "kamina", "kamine", "gadha",
+        "bewakoof", "pagal", "saala", "loosu", "lusu", "naaye", "naai", "porukki", "erumai", "panni")
+def _re(ws): return re.compile(r"(?<![a-z])(" + "|".join(sorted({re.escape(w) for w in ws}, key=len, reverse=True)) + r")(?![a-z])")
+RE_S, RE_W = _re(STRONG), _re(WEAK)
 
 
 def rule(x: dict) -> dict:
-    hits = sorted(set(RE.findall(str(x.get("text") or "").lower()[:1000])))
-    sc = 0.0 if not hits else 0.85 if len(hits) == 1 else 1.0
-    return {"score": sc, "why": ["hurtful words"] if hits else [], "by": "rules"}
+    t = str(x.get("text") or "").lower()[:1000]
+    s, w = set(RE_S.findall(t)), set(RE_W.findall(t))
+    sc = 0.85 if s else 0.0
+    sc = min(1.0, sc + 0.45 * len(w))
+    return {"score": round(sc, 2), "why": ["hurtful words"] if sc >= BAR else [], "by": "rules"}
 
 
 def _x(t: str) -> dict: return {"handle": "", "name": t[:200]}

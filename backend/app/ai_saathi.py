@@ -64,8 +64,10 @@ def record(db: Session, u: M.User, cid: str, words: list[str], slugs: list[str],
     if not (words and slugs and helpful) or not ai.on(db, u, NAME, "glow"): return
     who = hmac.new(f"vl-saathi:{JWT_SECRET}".encode(), u.id.encode(), hashlib.sha256).hexdigest()[:16]
     day = M.now_ms() // 86_400_000; sig = hashlib.sha256(f"{who}|{','.join(words)}|{slugs[0]}".encode()).hexdigest()[:16]
-    side = "test" if int(hashlib.sha256(cid.encode()).hexdigest(), 16) % 5 == 0 else "learn"
-    r = db.get(M.KV, (NS, side), with_for_update=True); v = dict((r.value if r else None) or {"rows": []})
+    side = "test" if int(sig, 16) % 5 == 0 else "learn"                                         # by the row itself: never on both sides
+    from .search_v3 import _insert_ignore
+    _insert_ignore(db, NS, side, {"rows": []})                                                  # two first feedbacks can't race
+    r = db.get(M.KV, (NS, side), with_for_update=True, populate_existing=True); v = dict((r.value if r else None) or {"rows": []})
     rows = list(v.get("rows") or [])
     if any(x.get("sig") == sig for x in rows): return                                          # counted already
     if sum(1 for x in rows if x.get("who") == who and x.get("day") == day) >= PER_DAY: return
@@ -73,6 +75,16 @@ def record(db: Session, u: M.User, cid: str, words: list[str], slugs: list[str],
     if len(mine) >= PER_PERSON_KEEP: rows.pop(mine[0])                                          # their oldest goes, not someone else's
     v["rows"] = (rows + [{"w": words, "s": slugs[0], "who": who, "day": day, "sig": sig}])[-5000:]
     db.merge(M.KV(ns=NS, key=side, value=v))
+
+
+def erase(db: Session, uid: str) -> None:
+    """Account erasure: the person's rows (by their keyed hash) leave both sides."""
+    import hmac
+    from .config import JWT_SECRET
+    who = hmac.new(f"vl-saathi:{JWT_SECRET}".encode(), uid.encode(), hashlib.sha256).hexdigest()[:16]
+    for side in ("learn", "test"):
+        r = db.get(M.KV, (NS, side), with_for_update=True)
+        if r and r.value: r.value = {**r.value, "rows": [x for x in r.value.get("rows", []) if x.get("who") != who]}
 
 
 def build(db: Session) -> tuple[list, list]:
