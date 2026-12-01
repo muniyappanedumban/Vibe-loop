@@ -3,9 +3,10 @@
 // A shot sets the shuttle's flight: from the hitter to a landing point in time T, with an arc of height h (z). Real badminton scoring:
 // rally point to 21, win by 2, cap 30; the rally winner serves. Difficulty is fixed at the hardest setting and hidden from players:
 // the computer reads every shot, moves fast and aims for the corner farthest from you; your timing window is short.
+// Said openly to players: the computer can mis-aim slightly, like a person (a small seeded scatter), nothing else is random.
 export type Who = 0 | 1;                         // 0 = you, 1 = computer
 export type Shot = 'clear' | 'drop' | 'smash' | 'drive';
-export type Flight = { x0: number; y0: number; tx: number; ty: number; t0: number; T: number; h: number; by: Who; kind: Shot; z0: number };
+export type Flight = { x0: number; y0: number; tx: number; ty: number; t0: number; T: number; h: number; by: Who; kind: Shot; z0: number; cleared?: boolean };
 export type Bad = { idleFrom?: number; t: number; me: { x: number; y: number }; cpu: { x: number; y: number }; sh: Flight | null; score: [number, number];
   server: Who; winner: Who | null; msg: string; seed: number; cpuReadyAt: number; rally: number; last: string | null };
 
@@ -105,10 +106,10 @@ export function step(s0: Bad, dt: number, move = 0, fwd = 0): Bad {
     const p = shuttle(s)!;
     // the net: a shuttle that crosses y = 0.5 below the net height is a fault for the hitter
     const k = (NET_Y - g.y0) / (g.ty - g.y0);
-    if (k > 0 && k < 1 && s.t - g.t0 >= k * g.T && !(g as any).cleared) {
+    if (k > 0 && k < 1 && s.t - g.t0 >= k * g.T && !g.cleared) {
       const zNet = g.z0 * (1 - k) + 4 * g.h * k * (1 - k);
       if (zNet < NET_H) { point(s, g.by === 0 ? 1 : 0, 'Into the net.'); return s; }
-      (s.sh as any) = { ...g, cleared: true };
+      s.sh = { ...g, cleared: true };
     }
     if (s.t - g.t0 >= g.T) {                                    // landed
       const out = !inCourt(g.tx, g.ty);

@@ -75,6 +75,7 @@ export function GameVolleyball() {
             <Path d="M-8,0 Q0,-6 8,0" fill="none" stroke="#2F6FDB" strokeWidth={2} /><Path d="M-6,5 Q0,0 6,5" fill="none" stroke="#F2C230" strokeWidth={2} />
           </G>
         </G> : null}
+        <SText x={W - 10} y={16} fill="#5A4420" fontSize={10} fontFamily="sans-serif" textAnchor="end">The computer can mis-aim slightly, like a person.</SText>
         <SText x={10} y={H - 12} fill="#5A4420" fontSize={11} fontFamily="sans-serif">{s.ball && s.ball.side === 0 ? `Touches: ${s.touches} of 3` : ''}</SText>
       </Svg>
     </View>

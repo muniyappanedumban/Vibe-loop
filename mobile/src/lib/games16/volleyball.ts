@@ -3,10 +3,11 @@
 // bump (a high pass to your side), set (a pass up near the net), spike (fast and steep over the net, only from a high ball near the net),
 // or tip (a soft shot over). Rally scoring to 15, two clear (no cap). The ball must not land on your side. The computer side is fixed at
 // the hardest setting and hidden from players: quick reads, accurate sets and spikes to the open court.
+// Said openly to players: the computer can mis-aim slightly, like a person (a small seeded scatter), nothing else is random.
 export type Who = 0 | 1;
 export type Shot = 'bump' | 'set' | 'spike' | 'tip' | 'serve';
 export type P = { x: number; y: number };
-export type Ball = { x0: number; y0: number; tx: number; ty: number; t0: number; T: number; h: number; z0: number; side: Who; by: number; kind: Shot };
+export type Ball = { x0: number; y0: number; tx: number; ty: number; t0: number; T: number; h: number; z0: number; side: Who; by: number; kind: Shot; over?: boolean };
 export type VB = { t: number; pl: [P, P, P, P]; ball: Ball | null; touches: number; score: [number, number]; server: Who; winner: Who | null;
   msg: string; seed: number; readyAt: number; idleFrom: number; last: string | null };
 // players 0 = you, 1 = teammate (side 0); 2, 3 = computer (side 1)
@@ -111,10 +112,10 @@ export function step(s0: VB, dt: number, move = 0, fwd = 0): VB {
   // net: a ball crossing y = 0.5 below the net height is a fault for the team that played it
   if (g.ty !== g.y0) {
     const k = (NET_Y - g.y0) / (g.ty - g.y0);
-    if (k > 0 && k < 1 && s.t - g.t0 >= k * g.T && !(g as any).over) {
+    if (k > 0 && k < 1 && s.t - g.t0 >= k * g.T && !g.over) {
       const zNet = g.z0 * (1 - k) + 4 * g.h * k * (1 - k);
       if (zNet < NET_H) { point(s, sideOf(g.by) === 0 ? 1 : 0, 'Into the net.'); return s; }
-      (s.ball as any) = { ...g, over: true };
+      s.ball = { ...g, over: true };
     }
   }
   if (s.t - g.t0 >= g.T) {                                          // the ball lands
