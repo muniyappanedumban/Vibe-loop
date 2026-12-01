@@ -53,6 +53,8 @@ export function MyPlan({ navigation }: any) {
             : <Btn small kind="ghost" title="Choose" disabled={busy} style={{ marginTop: 8 }} onPress={() => setAsk(p)} />}</Card>)}</Section> : null}
         {history.some(h => historyWords(h.kind)) ? <Section title="What happened">{history.filter(h => historyWords(h.kind)).map((h, i) => <Text key={i} style={[T.small, { marginBottom: 4 }]}>{day(h.at)}: {historyWords(h.kind)}</Text>)}</Section> : null}
       </>)}
+      {/* R67: payment history is the Payments screen (the orders list); invoices/receipts come when vibeloop5's /me/invoices lands */}
+      {!err ? <Btn kind="ghost" title="My payments" style={{ marginTop: S.md }} onPress={() => navigation.navigate('Payments')} /> : null}
     </Screen>{toast}</View>
   );
 }
