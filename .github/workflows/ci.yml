@@ -97,6 +97,7 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
       - run: npm ci
+      - run: npm run test:unit   # O1: silent refresh (web/test)
       - run: npm run build
         env: { VITE_API_URL: "https://api-staging.vibeloop.dendoadd.in" }
 
