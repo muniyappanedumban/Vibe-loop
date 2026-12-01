@@ -27,7 +27,7 @@ from .models import now_ms
 from .models_group_calls import GroupCall
 from .security import current_user
 from .perms import perm
-from .v2common import user_json, blocked_between
+from .v2common import user_json, blocked_between, blocked_with
 
 router = APIRouter()
 GRACE_MS = 45_000
@@ -50,15 +50,17 @@ def _live(c: GroupCall) -> list[dict]:
 
 
 def _state(db: Session, c: GroupCall, viewer: str | None = None) -> dict:
-    live = [p for p in _live(c) if viewer is None or p["id"] == viewer or not blocked_between(db, viewer, p["id"])]; users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([p["id"] for p in live] or [""])))}
+    live = _live(c); no = blocked_with(db, viewer, [p["id"] for p in live]) if viewer else set(); live = [p for p in live if p["id"] not in no]; users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([p["id"] for p in live] or [""])))}
     return {"callId": c.id, "convId": c.conv_id, "media": c.media, "startedAt": c.started_at,
             "participants": [{**user_json(users[p["id"]]), "joinedAt": p["joinedAt"]} for p in live if p["id"] in users]}
 
 
 def _seen_by(db: Session, uid: str, ids: list[str]) -> list[str]:
     """Blocked pairs in one group call (vibeloop5 row, 1 Dec): neither hears, sees, reads or is told about the other.
-    The block does not remove anyone from the call or the group; it only keeps the two apart inside it."""
-    return [i for i in ids if i != uid and not blocked_between(db, uid, i)]
+    The block does not remove anyone from the call or the group; it only keeps the two apart inside it.
+    LIMIT: above 6 people with call rooms on, media goes through the SFU room, where the media server shows every participant to everyone;
+    there a blocked pair can see and hear each other (group_call_rooms.after_join). Signalling and everything this server sends stay filtered."""
+    no = blocked_with(db, uid, ids); return [i for i in ids if i != uid and i not in no]   # one query for the whole list
 
 
 def _set(c: GroupCall, uid: str, **kw):

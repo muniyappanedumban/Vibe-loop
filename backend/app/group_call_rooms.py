@@ -78,7 +78,8 @@ def gate_join(db: Session, c: GroupCall, u: M.User) -> dict | None:
             from .realtime import publish
             from .v2common import user_json
             hosts = [p["id"] for p in (c.participants or []) if not p.get("leftAt") and is_host(db, c, p["id"])]
-            publish(hosts, {"type": "call.group.waiting", "callId": c.id, "user": user_json(u)})
+            from .v2common import blocked_with
+            no = blocked_with(db, u.id, hosts); publish([h for h in hosts if h not in no], {"type": "call.group.waiting", "callId": c.id, "user": user_json(u)})
         return {"type": "call.group.lobby", "callId": c.id, "status": "waiting"}
     return None
 
