@@ -280,3 +280,15 @@ def test_rbac(client, admin, riya):
     assert client.get("/promos/slot?surface=home").status_code == 401
     assert client.get("/admin/promotions?status=draft", headers=admin).json()[0]["id"] == p["id"] and client.get("/admin/promotions?status=live", headers=admin).json() == []
     assert client.put("/admin/promotions/settings", json={"formats": {"card": False}}, headers=admin).status_code == 200  # /settings is not taken for a promotion id
+
+
+def test_row1554_a_paid_or_partner_promotion_never_reads_like_a_notice_from_vibeloop(client, admin):
+    """ONE LIST 1554: commercial/external promotions can't borrow our voice; our own notices can. Ordinary copy passes."""
+    bid = brand(client, admin); partner = brand(client, admin, "Acme", "partner")
+    def code(body): return client.post("/admin/promotions", json=body, headers=admin).status_code
+    for t, x in (("VibeLoop: claim your reward", ""), ("Security alert", "Tap now"), ("Sale", "Verify your account to keep it"), ("Your account is suspended", ""),
+                 ("Official notice", ""), ("Team Vibe says hi", ""), ("System update", "reset your password")):
+        assert code(TOAST(partner, klass="commercial", title=t, text=x)) == 400, t
+        assert code(TOAST(partner, klass="external", title=t, text=x)) == 400, t
+    assert code(TOAST(partner, klass="commercial", title="Diwali drop", text="50% off shoes, solar system toys too")) == 200
+    assert code(TOAST(bid, title="VibeLoop: security alert", text="Check your account")) == 200          # our own notices keep their words
