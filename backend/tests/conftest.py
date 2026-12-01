@@ -26,6 +26,16 @@ def client():
     from app import ato; ato.reset()   # ATO counters are process memory: one test's wrong passwords must not lock later sign-ins
     return TestClient(app)
 
+@pytest.fixture(autouse=True)
+def _no_expo(monkeypatch):
+    """Nothing goes to Expo from any test: its URL answers here (empty tickets), and sends run inline so none outlives this stub on push.POOL.
+    Any other URL goes to the real httpx.post (the outbound guard still refuses it). A test that looks at what was sent sets its own post over this one."""
+    from app import push
+    real = push.httpx.post
+    class R: status_code = 200; text = ""; json = staticmethod(lambda: {"data": []})
+    monkeypatch.setattr(push.httpx, "post", lambda url, *a, **k: R() if str(url).startswith("https://exp.host/") else real(url, *a, **k))
+    monkeypatch.setattr(push, "SYNC", True)
+
 def _short_aside():
     """Safe Arrival's late Notices (safe_arrival.later_aside) wait up to two minutes on a daemon thread: here eight tries, on a thread with a name, so that it can be joined."""
     import threading
