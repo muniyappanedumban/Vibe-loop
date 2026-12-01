@@ -50,3 +50,32 @@ def test_no_template_expansion_and_unsafe_paths_refused():
 def test_music_without_voice_keeps_the_video_length():
     cmd = tr.build("ffmpeg", "i", "o", [{"path": "/m.mp3", "at": 0, "until": 0, "gain": -12, "duck": True}], [], False)
     assert "apad[a]" in cmd[cmd.index("-filter_complex") + 1]
+
+
+def test_worker_pass_off_by_default_then_mixes_shifted_and_cleans_up(client, riya, monkeypatch):
+    import os, tempfile, types
+    from app import config
+    from app.config_resolver import BASE
+    from app.db import SessionLocal
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
+    from app import models as M
+    scratch = tempfile.mkdtemp(prefix="tl", dir=os.environ.get("TMPDIR") or None)
+    vid = os.path.join(scratch, "v.mp4"); open(vid, "wb").write(b"old")
+    doc = {"tracks": [{"id": "m", "kind": "music", "items": [{"id": "a", "src": "/media/s.mp3", "at": 4, "until": 10}, {"id": "b", "src": "/media/s.mp3", "at": 0, "until": 1}]},
+                      {"id": "c", "kind": "captions", "items": [{"id": "c1", "at": 2, "until": 6, "text": "hi"}]}]}
+    seen = []
+    def run(cmd): seen.append(cmd); open(cmd[-1], "wb").write(b"new")
+    with SessionLocal() as db:
+        p = types.SimpleNamespace(id="p-tl", author_id="usr_riya", edit={"trimStart": 2, "speed": 2})
+        db.merge(M.KV(ns="timeline", key="p-tl", value=doc)); db.commit()
+        args = (db, p, vid, True, run, lambda u: "/m/s.mp3" if u.startswith("/media/") else None, "ffmpeg", scratch)
+        monkeypatch.setitem(BASE["features"], "videoTimeline", False)
+        assert tr.apply(*args) is False and not seen
+        monkeypatch.setitem(BASE["features"], "videoTimeline", True); db.info.clear()   # feature() caches per session
+        monkeypatch.setattr(tr, "can_burn", lambda ff: True)
+        assert tr.apply(*args) is True and open(vid, "rb").read() == b"new"
+        fc = seen[0][seen[0].index("-filter_complex") + 1]
+        assert "adelay=1000|1000" in fc and fc.count("[m") >= 1 and "[m2]" not in fc   # 4 s on the source = 1 s after trim 2 at 2x; the cut-away item is gone
+        assert "between(t,0.00,2.00)" in fc
+        assert sorted(os.listdir(scratch)) == ["v.mp4"]                                  # caption text files and the temp output are gone
+        db.query(M.KV).filter(M.KV.ns == "timeline", M.KV.key == "p-tl").delete(); db.commit()

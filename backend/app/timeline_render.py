@@ -90,3 +90,48 @@ def build(ff: str, src: str, out: str, audio: list[dict], lines: list[dict], has
     cmd += (["-c:a", "aac", "-b:a", "128k"] if amap else ["-an"])
     cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", *(["-shortest"] if not has_voice and mix else []), out]   # with apad, -shortest = the video length
     return cmd
+
+
+def _shift(doc: dict, trim: float, speed: float) -> dict:
+    """Timeline times are on the source; the first pass trimmed and sped it up. Items wholly cut away are dropped."""
+    out = []
+    for t in doc.get("tracks") or []:
+        items = []
+        for it in t.get("items") or []:
+            a = (_num(it.get("at"), 0, 3600, 0) - trim) / speed; b = (_num(it.get("until"), 0, 3600, 0) - trim) / speed
+            if b <= 0: continue
+            items.append({**it, "at": max(0.0, a), "until": b})
+        out.append({**t, "items": items})
+    return {**doc, "tracks": out}
+
+
+def apply(db, p, video: str, has_voice: bool, run, path_of, ff: str, scratch: str) -> bool:
+    """Second pass on the render worker, after render.build_cmd: mixes the timeline's music/SFX and burns its captions into `video`
+    (replaced in place). Nothing happens when features.videoTimeline is OFF for the author, or the timeline has nothing to add.
+    `run` carries the worker's timeout; every temp file is removed in finally. Returns True when the video changed."""
+    import secrets
+    from . import models as M
+    from .realtime import feature
+    author = db.get(M.User, p.author_id)
+    if not author or not feature(db, author, "videoTimeline"): return False
+    r = db.get(M.KV, ("timeline", p.id)); doc = dict(r.value) if r and r.value else {}
+    if not doc.get("tracks"): return False
+    e = p.edit or {}
+    doc = _shift(doc, _num(e.get("trimStart"), 0, 3600, 0), _num(e.get("speed"), 0.25, 4, 1))
+    audio = audio_items(doc, path_of)
+    caps = [it for t in doc["tracks"] if t.get("kind") == "captions" and not t.get("hidden") for it in (t.get("items") or [])]
+    temps: list[str] = []
+    def write_text(s: str) -> str:
+        f = os.path.join(scratch, f"cap-{secrets.token_hex(8)}.txt"); temps.append(f)
+        with open(f, "w", encoding="utf-8") as h: h.write(s)
+        return f
+    out = os.path.join(scratch, f"tl-{secrets.token_hex(8)}.mp4"); temps.append(out)
+    try:
+        lines = caption_lines(caps, write_text) if caps and can_burn(ff) else []
+        if not audio and not lines: return False
+        run(build(ff, video, out, audio, lines, has_voice))
+        os.replace(out, video); temps.remove(out); return True
+    finally:
+        for f in temps:
+            try: os.remove(f)
+            except FileNotFoundError: pass
