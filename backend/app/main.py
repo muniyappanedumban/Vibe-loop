@@ -749,13 +749,10 @@ def report(b: dict, u: M.User = Depends(write_limit("report")), db: Session = De
             p.hidden = True; audit(db, "system", "moderation.auto_hide", f"{p.id} after {n} reports")
     db.commit(); return {"id": r.id, "status": r.status, **({"ticket": ticket.code} if ticket else {})}
 def _legacy_can_contact(db: Session, c: M.Chat, u: M.User):
-    """The old 1:1 chats follow the same block / who-can-message rule as routes_chat.check_can_send. Groups are unchanged."""
-    from .v2common import are_friends, blocked_between, prof
+    """The old 1:1 chats follow the same rule as Hush (routes_chat.one_to_one_ok: block, gone or leaving, "nobody"). Groups are unchanged."""
+    from .routes_chat import one_to_one_ok
     others = [i for i in c.members if i != u.id]
-    if c.group or not others: return
-    t = db.get(M.User, others[0])
-    if blocked_between(db, u.id, others[0]) or (t and prof(t)["who_can_message"] == "nobody" and not are_friends(db, u.id, t.id)):
-        raise HTTPException(403, "You can't message this person")
+    if not c.group and others: one_to_one_ok(db, u, others[0])
 @app.post("/chats/{cid}/messages")
 def send(cid: str, b: dict, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     c = db.get(M.Chat, cid); text = (b.get("text") or "").strip()

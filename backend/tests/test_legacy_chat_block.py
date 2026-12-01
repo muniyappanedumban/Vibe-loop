@@ -40,3 +40,20 @@ def test_nobody_setting_is_respected_except_for_friends(client, riya):
 def test_groups_are_unchanged(client, riya):
     assert client.post("/edges/block/u2", headers=riya).json()["on"] is True
     assert client.post("/chats/c2/messages", headers=riya, json={"text": "hello group"}).status_code == 200
+
+
+@pytest.mark.parametrize("how", ["suspended", "erased", "leaving"])
+def test_nobody_writes_to_a_person_who_is_gone_or_leaving(client, riya, how):
+    """vibeloop2 MED on 5778bd4c: the legacy 1:1 and Hush share one rule (routes_chat.one_to_one_ok), gone/leaving included."""
+    from app import leaving
+    with SessionLocal() as db:
+        t = db.get(M.User, "u1")
+        if how == "suspended": t.suspended = True
+        elif how == "erased": t.settings = {**(t.settings or {}), "deletedAt": M.now_ms()}
+        db.commit()
+    if how == "leaving":
+        import app.leaving as L
+        orig = L.hidden_from; L.hidden_from = lambda me, x: x is not None and x.id == "u1"
+    try: assert client.post("/chats/c1/messages", headers=riya, json={"text": "hi"}).status_code == 403
+    finally:
+        if how == "leaving": L.hidden_from = orig
