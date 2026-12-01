@@ -41,7 +41,7 @@ export function RightsRegistry() {
             <button className="btn sm ghost" disabled={reason.trim().length < 3} onClick={() => go(async () => { await api(`/admin/rights/assets/${open}/suspend`, { method: 'POST', body: { reason } }); return 'Suspended'; })}>Suspend</button>
           </div>
           <p className="small muted mt">History</p>
-          <ol className="small">{one.data.history.map((h, i) => <li key={i}>{new Date(h.at).toLocaleString()} · {h.action} · {h.by}</li>)}</ol>
+          <ol className="small">{one.data.history.map((h, i) => <li key={i}>{new Date(h.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} · {h.action} · {h.by}</li>)}</ol>
         </Card>) : null}
       <Card title="File a rights record (JSON)">
         <textarea rows={14} style={{ width: '100%', fontFamily: 'monospace' }} value={form} onChange={e => setForm(e.target.value)} />

@@ -13,7 +13,7 @@ type Bi = { days: number; from: string; to: string; notes: string[];
   funnel: { step: string; users: number; pct: number }[] };
 
 type Sig = { views: number; viewers: number; watchMs: number; avgWatchMs: number; completionRate: number; top: { postId: string; views: number; avgWatchMs: number; completionRate: number; text?: string }[] };
-const n0 = (x: number) => x.toLocaleString();
+const n0 = (x: number) => x.toLocaleString('en-IN');
 const dur = (ms: number) => (ms >= 3_600_000 ? `${(ms / 3_600_000).toFixed(1)} h` : ms >= 60_000 ? `${Math.round(ms / 60_000)} min` : `${Math.round(ms / 1000)} s`);
 const inr = (p: number) => '₹' + (p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 const STEP: Record<string, string> = { new: 'New accounts', returned: 'Came back another day', posted: 'Posted a Drop', paid: 'Paid (tip, store or plan)' };

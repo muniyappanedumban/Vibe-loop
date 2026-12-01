@@ -13,7 +13,18 @@ def reactor(r: M.Reaction) -> str:
     from .config import JWT_SECRET
     return "anon_" + hmac.new(JWT_SECRET.encode(), f"loop-reaction:{r.loop_id}:{r.member_id}".encode(), hashlib.sha256).hexdigest()[:16]
 
-def loop_json(db: Session, l: M.Loop, rs: list | None = None, away: set | None = None) -> dict:
+def said_at(l: M.Loop, r: M.Reaction) -> int:
+    """An anonymous one has no time of its own: only whether it fell into the counted window (the app's score asks that)."""
+    end = l.opened_at + l.window_hours * 3600_000
+    return r.at if not r.anonymous else l.opened_at if r.at <= end else end + 1
+
+def reactions_json(l: M.Loop, rs: list, viewer: str | None, away: set = frozenset()) -> list[dict]:
+    """Named ones in the order they came, then the anonymous ones in the order of their words: their place would tell when they came. mine: whether it is the viewer's
+    own, said to nobody else; without a viewer nothing is anybody's."""
+    d = [{"id": r.id, "memberId": reactor(r) if r.member_id not in away else "left", "version": r.version, "kind": r.kind, "text": r.text, "at": said_at(l, r), "anonymous": r.anonymous, "mine": viewer is not None and r.member_id == viewer} for r in rs]
+    return [x for x in d if not x["anonymous"]] + sorted((x for x in d if x["anonymous"]), key=lambda x: (x["version"], x["kind"], x["text"], x["id"]))
+
+def loop_json(db: Session, l: M.Loop, rs: list | None = None, away: set | None = None, viewer: str | None = None) -> dict:
     """away: leaving_ids(db), asked once by a caller that shows many loops (PERF-2: /bootstrap stays flat)."""
     from .leaving import leaving_ids
     from .routes_loop_extras import live_members
@@ -22,7 +33,7 @@ def loop_json(db: Session, l: M.Loop, rs: list | None = None, away: set | None =
     return {"id": l.id, "title": l.title, "template": l.template, "sizeLimit": l.size_limit, "minScore": l.min_score, "windowHours": l.window_hours,
             "members": [m for m in live_members(l) if m["id"] not in away], "drafts": l.drafts, "status": l.status, "openedAt": l.opened_at, "invite": l.invite, "notes": l.notes,
             "silent": l.silent, "paidOnly": l.paid_only, "dna": l.dna, "failReason": l.fail_reason, "demo": l.demo, "score": loop_score(l, rs),
-            "reactions": [{"id": r.id, "memberId": reactor(r) if r.member_id not in away else "left", "version": r.version, "kind": r.kind, "text": r.text, "at": r.at, "anonymous": r.anonymous} for r in rs]}
+            "reactions": reactions_json(l, rs, viewer, away)}
 
 def me_id(uid: str, me: M.User) -> str: return "me" if uid == me.id else uid
 
