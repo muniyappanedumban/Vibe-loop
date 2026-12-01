@@ -69,7 +69,8 @@ def google_sign_in(b: GoogleIn, req: Request, db: Session = Depends(get_db)):
     enforce("login", "google", client_ip(req))
     claims = verify(b.idToken, ids)
     email = claims["email"].strip().lower()
-    users = [u for u in db.scalars(select(M.User).where(M.User.email == email).order_by(M.User.created_at)) if not u.suspended]
+    from .routes_deactivate import refused
+    users = sorted((u for u in db.scalars(select(M.User).where(M.User.email == email).order_by(M.User.created_at)) if not refused(u)), key=lambda u: u.suspended)   # active first; a self-deactivated one may come back
     if not users:
         if db.scalar(select(M.User.id).where(M.User.email == email, M.User.suspended == True)): raise HTTPException(403, "Account suspended")  # noqa: E712
         return JSONResponse({"needsSignup": True, "email": email, "name": (claims.get("name") or "")[:80]}, status_code=404)

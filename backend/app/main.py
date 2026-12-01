@@ -230,10 +230,20 @@ def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
 def login(b: SignIn, req: Request, db: Session = Depends(get_db)):
     ident = b.email.strip().lower()[:200]
     enforce("login", ident, req.client.host if req.client else "")
+    from . import ato
+    from .ratelimit import client_ip
+    ip = client_ip(req)
+    if (why := ato.blocked(db, ident, ip)):   # EM-20-018: paused after distributed guessing / stuffing — same answer either way
+        raise HTTPException(429, "Too many sign-in attempts — use a sign-in code instead, or try again later", headers={"Retry-After": str(ato.LOCK_MIN * 60)})
     q = select(M.User).where(M.User.handle == "@" + bare_handle(ident)) if ident.startswith("@") else select(M.User).where(M.User.email == ident).order_by(M.User.created_at)
-    u = next((x for x in db.scalars(q) if verify_password(b.password, x.password_hash)), None)  # email may hold up to 5 accounts
-    if not u: raise HTTPException(401, "Wrong email or password")
-    if u.suspended: raise HTTPException(403, "Account suspended")
+    cands = db.scalars(q).all()
+    u = next((x for x in cands if verify_password(b.password, x.password_hash)), None)  # email may hold up to 5 accounts
+    if not u:
+        ato.failed(db, ident, ip, cands)
+        raise HTTPException(401, "Wrong email or password")
+    ato.succeeded(db, u, ident, req)
+    from .routes_deactivate import refused
+    if refused(u): raise HTTPException(403, "Account suspended")   # a self-deactivated account comes back on sign-in
     audit(db, u.handle, "auth.login")
     from .routes_security import sign_in_or_challenge
     return sign_in_or_challenge(db, u, req, "password", {"user": user_admin_json(u)}, proved=True)
@@ -906,6 +916,7 @@ from . import routes_pro_profile; app.include_router(routes_pro_profile.router) 
 from . import routes_org; app.include_router(routes_org.router)  # HGV2-04 organisation workspace on the business account
 from . import routes_qr; app.include_router(routes_qr.router)  # HGV2-09 scoped QR invite tokens (features.qrTokens)
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
+from . import routes_deactivate; app.include_router(routes_deactivate.router)  # EM-17-044 temporary deactivation, reactivate on sign-in
 from . import routes_admin_extras; app.include_router(routes_admin_extras.router)  # CAT10K admin: audit/roles CSV, warn user, cache stats
 from . import routes_transfers; app.include_router(routes_transfers.router)  # HGV2-16 folder transfers + per-account caps/quota
 from . import staff_security; app.include_router(staff_security.router)  # EM-19 staff scope, session lifetime, IP allow-list, break-glass

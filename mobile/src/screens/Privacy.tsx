@@ -71,7 +71,7 @@ export function DeactivateAccount({ navigation }: any) {
       if (sec) /^\d{6}$/.test(sec) ? (body.totp = sec) : (body.password = sec);
       await call('POST', '/me/deactivate', body);
       await signOut(); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] });
-    } catch (e: any) { if (e?.status === 401) { setNeed(true); show("Confirm it's you with your password or authenticator code", 'err'); } else show(e.message, 'err'); }
+    } catch (e: any) { if (e?.status === 403 && !/suspended/i.test(String(e.message))) { setNeed(true); show("Confirm it's you with your password or authenticator code", 'err'); } else show(e.message, 'err'); }
     finally { setBusy(false); }
   };
   if (!canDeactivate) return <Screen><Header title="Take a break" /><Card><Text style={T.body}>Taking a break isn’t available right now.</Text></Card></Screen>;
