@@ -27,6 +27,7 @@ BASE["features"].setdefault("captionExport", False)
 NS, HIST = "timeline", "timelineHist"
 KINDS = ("video", "voice", "captions", "translation", "gfx", "broll", "music", "sfx", "overlay")
 MAX_TRACKS, MAX_ITEMS, MAX_SEC, KEEP = 12, 500, 3600.0, 20
+MAX_DOC, MAX_HIST = 256_000, 2_000_000   # bytes of one document, and of all kept versions together (oldest go first)
 
 
 def _need(db: Session, u: M.User, flag: str):
@@ -79,7 +80,9 @@ def _save(db: Session, p: M.Post, u: M.User, tracks: list, why: str) -> dict:
     cur = _doc(db, p.id); new = {"version": cur["version"] + 1, "tracks": tracks, "at": M.now_ms()}
     db.merge(M.KV(ns=NS, key=p.id, value=new))
     h = db.get(M.KV, (HIST, p.id)); rows = list((h.value if h else None) or [])
-    rows = [new, *rows][:KEEP]; db.merge(M.KV(ns=HIST, key=p.id, value=rows))
+    rows = [new, *rows][:KEEP]
+    while len(rows) > 1 and len(json.dumps(rows)) > MAX_HIST: rows = rows[:-1]          # the kept versions stay bounded: oldest go first
+    db.merge(M.KV(ns=HIST, key=p.id, value=rows))
     audit(db, u.handle, "timeline.save", f"{p.id} v{new['version']} {why}"[:200]); db.commit()
     return new
 
@@ -91,11 +94,15 @@ def put_timeline(pid: str, b: DocIn, u: M.User = Depends(current_user), db: Sess
     if not p or p.author_id != u.id or p.hidden or p.media_kind != "video": raise HTTPException(404, "Post not found")
     cur = _doc(db, p.id)
     if b.version != cur["version"]: raise HTTPException(409, "This edit was saved somewhere else meanwhile — here is the newer one")
-    old = {t["id"]: t for t in cur["tracks"]}
-    for t in b.tracks:
-        o = old.get(t.id)
-        if o and o.get("locked") and t.locked and t.model_dump() != o: raise HTTPException(409, f"Track {t.id} is locked")
-    return _save(db, p, u, [t.model_dump() for t in b.tracks], "edit")
+    old = {t["id"]: t for t in cur["tracks"]}; new = {t.id: t.model_dump() for t in b.tracks}
+    for tid, o in old.items():
+        if not o.get("locked"): continue
+        n = new.get(tid)
+        if n is None: raise HTTPException(409, f"Track {tid} is locked")                          # a locked track can't be removed
+        if {**n, "locked": True} != o: raise HTTPException(409, f"Track {tid} is locked")          # nor changed, also not in the save that unlocks it
+    tracks = [t.model_dump() for t in b.tracks]
+    if len(json.dumps(tracks)) > MAX_DOC: raise HTTPException(413, "This edit is too big to keep — split it into shorter pieces")
+    return _save(db, p, u, tracks, "edit")
 
 
 @router.get("/posts/{pid}/timeline/history")
@@ -124,11 +131,12 @@ def _ts(sec: float, sep: str) -> str:
 
 
 def _clean(t: str) -> str: return " ".join(str(t or "").replace("-->", "→").split())
+def _vtt_text(t: str) -> str: return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")   # no tags or entities pass through
 
 
 def cues(caps: list) -> list[tuple[float, float, list[str]]]:
-    out = []
-    for i, c in enumerate(sorted(caps or [], key=lambda c: c.get("at", 0))):
+    out = []; caps = sorted(caps or [], key=lambda c: c.get("at", 0))      # the next cue is the next in time
+    for i, c in enumerate(caps):
         at = float(c.get("at") or 0); until = c.get("until")
         nxt = float(caps[i + 1].get("at")) if i + 1 < len(caps) and caps[i + 1].get("at") is not None else at + 3
         end = float(until) if until is not None and float(until) > at else max(at + 0.5, min(nxt, at + 5))
@@ -142,7 +150,7 @@ def srt(caps: list) -> str:
 
 
 def vtt(caps: list) -> str:
-    return "WEBVTT\n\n" + "\n".join(f"{_ts(a, '.')} --> {_ts(b, '.')}\n" + "\n".join(ls) + "\n" for a, b, ls in cues(caps))
+    return "WEBVTT\n\n" + "\n".join(f"{_ts(a, '.')} --> {_ts(b, '.')}\n" + "\n".join(_vtt_text(x) for x in ls) + "\n" for a, b, ls in cues(caps))
 
 
 @router.get("/posts/{pid}/captions.{fmt}")

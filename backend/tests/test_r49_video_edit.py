@@ -50,3 +50,31 @@ def test_srt_and_vtt_with_a_second_line(client, riya, vid, monkeypatch):
     v = client.get(f"/posts/{vid}/captions.vtt", headers=riya).text; assert v.startswith("WEBVTT\n\n00:00:00.500 --> 00:00:02.000\nவணக்கம்\nVanakkam")
     assert "2\n00:00:02,500 --> 00:00:05,500\nNext → line" in srt([{"text": "a", "at": 0, "until": 1}, {"text": "Next --> line", "at": 2.5}])   # no end: 3 s
     assert vtt([]) == "WEBVTT\n\n"
+
+
+def test_erasing_the_person_takes_the_edit_document_and_its_versions(client, riya, vid, monkeypatch):
+    """vibeloop5 HIGH: timeline/timelineHist are keyed by the post id, so they go with the person's posts (erase_extra BY_POST)."""
+    from app.erase_extra import BY_POST
+    assert {"timeline", "timelineHist"} <= set(BY_POST)
+    monkeypatch.setitem(BASE["features"], "videoTimeline", True)
+    client.put(f"/posts/{vid}/timeline", headers=riya, json={"version": 0, "tracks": []})
+    from app import erase_extra as E
+    with SessionLocal() as db: E.run(db, "usr_riya"); db.commit()
+    with SessionLocal() as db: assert db.get(M.KV, ("timeline", vid)) is None and db.get(M.KV, ("timelineHist", vid)) is None
+
+
+def test_a_locked_track_cant_be_changed_in_the_save_that_unlocks_it(client, riya, vid, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "videoTimeline", True)
+    L = {"id": "m1", "kind": "music", "locked": True, "items": [{"id": "s1", "at": 0, "until": 4}]}
+    assert client.put(f"/posts/{vid}/timeline", headers=riya, json={"version": 0, "tracks": [L]}).status_code == 200
+    sneaky = {**L, "locked": False, "items": [{"id": "s1", "at": 0, "until": 9}]}
+    assert client.put(f"/posts/{vid}/timeline", headers=riya, json={"version": 1, "tracks": [sneaky]}).status_code == 409
+    assert client.put(f"/posts/{vid}/timeline", headers=riya, json={"version": 1, "tracks": []}).status_code == 409      # nor removed
+    assert client.put(f"/posts/{vid}/timeline", headers=riya, json={"version": 1, "tracks": [{**L, "locked": False}]}).status_code == 200   # unlock alone
+
+
+def test_vtt_escapes_tags_and_cues_follow_time():
+    from app.video_edit import vtt, cues
+    assert "&lt;b&gt;hi &amp; bye&lt;/b&gt;" in vtt([{"text": "<b>hi & bye</b>", "at": 0, "until": 1}])
+    c = cues([{"text": "b", "at": 5}, {"text": "a", "at": 1}])
+    assert [x[2][0] for x in c] == ["a", "b"] and c[0][1] == 5.0      # a ends where b begins
