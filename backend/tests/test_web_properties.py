@@ -1,0 +1,49 @@
+"""§12 website switches: each website is hidden until an admin switches it on AND sets its address (owner 28 Nov)."""
+from app.db import SessionLocal
+from app import models as M
+
+WHY = {"reason": "launch staging web app"}
+APP = "https://admin-staging.vibeloop.dendoadd.in/app/"
+
+
+def gate(client, prop, host): return client.get(f"/web-properties/gate?prop={prop}", headers={"X-Forwarded-Host": host}).status_code
+
+
+def test_everything_off_by_default(client, admin):
+    rows = {r["key"]: r for r in client.get("/admin/web-properties", headers=admin).json()}
+    assert set(rows) == {"webapp", "landing", "adsPortal"} and not any(r["enabled"] or r["url"] for r in rows.values())
+    assert client.get("/web-properties").json() == []
+    for p in rows: assert gate(client, p, "admin-staging.vibeloop.dendoadd.in") == 404
+
+
+def test_needs_address_then_on_then_shown(client, admin):
+    assert client.put("/admin/web-properties/webapp", headers=admin, json={"enabled": True, **WHY}).status_code == 409   # no address yet
+    r = client.put("/admin/web-properties/webapp", headers=admin, json={"url": APP, **WHY}); assert r.status_code == 200
+    assert r.json()["enabled"] is False and gate(client, "webapp", "admin-staging.vibeloop.dendoadd.in") == 404       # address alone ≠ public
+    assert client.put("/admin/web-properties/webapp", headers=admin, json={"enabled": True, **WHY}).json()["enabled"] is True
+    assert gate(client, "webapp", "admin-staging.vibeloop.dendoadd.in") == 204
+    assert gate(client, "webapp", "evil.example") == 404                       # only on its own domain
+    assert gate(client, "adsPortal", "admin-staging.vibeloop.dendoadd.in") == 404   # other sites stay off
+    assert client.get("/web-properties").json() == [{"key": "webapp", "label": "User web app", "url": APP}]
+    client.put("/admin/web-properties/webapp", headers=admin, json={"enabled": False, **WHY})
+    assert gate(client, "webapp", "admin-staging.vibeloop.dendoadd.in") == 404 and client.get("/web-properties").json() == []
+    db = SessionLocal(); acts = [x.detail for x in db.query(M.Audit).filter(M.Audit.action == "web.property").all()]; db.close()
+    assert len(acts) == 3 and any("ON" in d for d in acts)
+
+
+def test_address_validation_and_no_duplicates(client, admin):
+    for bad in ("http://x.example/", "https://localhost/", "https://x.example:8443/", "https://u:p@x.example/", "https://x.example/?a=1",
+                "https://x.example/#f", "javascript:alert(1)", "https://x.example/<script>", "https://x.example/a b", "x.example"):
+        assert client.put("/admin/web-properties/landing", headers=admin, json={"url": bad, **WHY}).status_code == 422, bad
+    assert client.put("/admin/web-properties/landing", headers=admin, json={"url": "HTTPS://WWW-Staging.vibeloop.dendoadd.in", **WHY}).json()["url"] == "https://www-staging.vibeloop.dendoadd.in/"
+    assert client.put("/admin/web-properties/adsPortal", headers=admin, json={"url": "https://www-staging.vibeloop.dendoadd.in/", **WHY}).status_code == 409
+    assert client.put("/admin/web-properties/adsPortal", headers=admin, json={"url": "https://admin-staging.vibeloop.dendoadd.in/ads", **WHY}).status_code == 200
+
+
+def test_reason_staff_and_unknown(client, admin, riya):
+    assert client.put("/admin/web-properties/webapp", headers=admin, json={"url": APP}).status_code == 422
+    assert client.put("/admin/web-properties/webapp", headers=admin, json={"url": APP, "extra": 1, **WHY}).status_code == 422
+    assert client.put("/admin/web-properties/webapp", headers=admin, json={"enabled": "yes", "url": APP, **WHY}).status_code == 422
+    assert client.put("/admin/web-properties/nope", headers=admin, json=WHY).status_code == 404
+    assert client.get("/admin/web-properties", headers=riya).status_code == 403
+    assert client.put("/admin/web-properties/webapp", headers=riya, json={"url": APP, **WHY}).status_code == 403

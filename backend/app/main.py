@@ -144,6 +144,7 @@ app.include_router(routes_chat.router)
 app.include_router(routes_config.router)
 from . import location_gate as _location_gate; app.include_router(_location_gate.router)  # places: the one gate, closed
 from . import feature_registry as _feature_registry; app.include_router(_feature_registry.router)  # §04 feature registry + rollouts
+from . import web_properties as _web_properties; app.include_router(_web_properties.router)  # §12 website switches (webapp / landing / ads portal)
 from . import routes_catalog10k; app.include_router(routes_catalog10k.router)  # CAT10K: 10,000-entry catalogue switches
 from . import focus_modes; app.include_router(focus_modes.router)  # CAT10K M025 focus modes
 from . import planner; app.include_router(planner.router)  # CAT10K M035 calendar, M036 tasks, M038 timers
