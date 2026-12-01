@@ -1,14 +1,14 @@
 """EM-16-011 promotional short links + click log (no IP stored)
 
 Revision ID: 07525f6eaabd
-Revises: d2a4b6c8e0f1
+Revises: 47ba23e2a4e9
 """
 from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
 revision: str = '07525f6eaabd'
-down_revision: Union[str, Sequence[str], None] = 'd2a4b6c8e0f1'
+down_revision: Union[str, Sequence[str], None] = '47ba23e2a4e9'
 branch_labels = None
 depends_on = None
 

@@ -1,7 +1,7 @@
 """hiring: jobs + applications + official meetings (HGV2-19/20/21)
 
 Revision ID: b7d9f1a3c5e8
-Revises: d2a4b6c8e0f1  (develop head after the 28 Nov merges; final order is set by vibeloop1's migration token)
+Revises: 07525f6eaabd  (develop head after the 28 Nov merges; final order is set by vibeloop1's migration token)
 Create Date: 2026-11-27
 
 """
@@ -10,7 +10,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision: str = 'b7d9f1a3c5e8'
-down_revision: Union[str, Sequence[str], None] = 'd2a4b6c8e0f1'
+down_revision: Union[str, Sequence[str], None] = '07525f6eaabd'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

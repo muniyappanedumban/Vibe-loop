@@ -1,14 +1,14 @@
 """FSI-6: search log (aggregate quality numbers, trending) + search feedback
 
 Revision ID: e3b5c7d9f1a2
-Revises: d2a4b6c8e0f1
+Revises: e9f1b3d5a7c8
 """
 from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
 revision: str = 'e3b5c7d9f1a2'
-down_revision: Union[str, Sequence[str], None] = 'd2a4b6c8e0f1'
+down_revision: Union[str, Sequence[str], None] = 'e9f1b3d5a7c8'
 branch_labels = None
 depends_on = None
 
