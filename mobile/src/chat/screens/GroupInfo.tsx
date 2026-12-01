@@ -169,10 +169,10 @@ export function RoomsPanel({ cid, members, admin, navigation }: { cid: string; m
 
 /** R44 #2: people banned from a public group chat (owner/admin). A ban removes them and stops re-adding, requests and codes. */
 export function GroupBans({ cid }: { cid: string }) {
-  const [rows, setRows] = useState<{ id: string; name?: string; reason?: string; at?: number }[] | null>(null); const [err, setErr] = useState<string | null>(null);
+  const [rows, setRows] = useState<{ userId: string; name?: string; reason?: string; at?: number }[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = () => call<any>('GET', `/conv/${cid}/bans`).then(r => setRows(Array.isArray(r) ? r : r?.items ?? [])).catch(e => setErr(e.message));
   useEffect(() => { load(); }, [cid]);
   if (!rows?.length && !err) return null;
   return <CCard style={{ marginBottom: 10 }}><Text style={[ct.h3, { marginBottom: 6 }]}>Banned</Text>{err ? <Text style={ct.small}>{err}</Text> : null}
-    {(rows ?? []).map(b => <CRow key={b.id} icon="user" title={b.name ?? b.id} sub={b.reason ?? ''} right={<CBtn small kind="ghost" title="Unban" onPress={() => call('DELETE', `/conv/${cid}/bans/${b.id}`).then(load).catch(e => setErr(e.message))} />} />)}</CCard>;
+    {(rows ?? []).map(b => <CRow key={b.userId} icon="user" title={b.name || 'Someone'} sub={b.reason ?? ''} right={<CBtn small kind="ghost" title="Unban" onPress={() => call('DELETE', `/conv/${cid}/bans/${b.userId}`).then(load).catch(e => setErr(e.message))} />} />)}</CCard>;
 }

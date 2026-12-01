@@ -15,5 +15,6 @@ test('the words keep a public group chat apart from a Hood; no member list in di
 });
 test('admins: visibility, category, ban and unban live in group info', () => {
   const g = read('chat/screens/GroupInfo.tsx');
-  for (const k of ['/visibility`, { visibility: \'private\' }', '/bans/${m.id}`, { reason:', "'GET', `/conv/${cid}/bans`", "'DELETE', `/conv/${cid}/bans/${b.id}`"]) assert.ok(g.includes(k), k);
+  for (const k of ['/visibility`, { visibility: \'private\' }', '/bans/${m.id}`, { reason:', "'GET', `/conv/${cid}/bans`", "'DELETE', `/conv/${cid}/bans/${b.userId}`"]) assert.ok(g.includes(k), k);
 });
+test('ban rows use the server shape {userId, name} (vibeloop2)', () => { const g = read('chat/screens/GroupInfo.tsx'); assert.match(g, /key=\{b\.userId\}/); assert.doesNotMatch(g, /bans\/\$\{b\.id\}/); });
