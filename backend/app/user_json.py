@@ -91,7 +91,7 @@ SETTINGS = {
                "bubbleTheme": S, "fontSize": S, "enterToSend": B, "blinkUnseen": B, "autoDownload": F("wifi", "cellular"), "chatLock": B, "blockScreenshots": B},
               closed={"photoVisibility": "friends", "whoCanCall": "friends", "typingVisible": False, "blinkUnseen": True, "privateReactions": True, "allowUrgent": "nobody"}),
     "quietHours": D({"on": B, "from": HOUR, "to": HOUR, "tzOffsetMin": TZ}),
-    "push": D({**{n: B for n in ("messages", "calls", "social", "money", "location", "account", "sound")}, "budgetPerHour": I(1, 1000)}), "pushPausedUntil": N, "chatLists": L(D({"id": S, "name": S})), "starLabels": D(every=S), "activity": D(every=B),   # activity: kind -> on/off
+    "push": D({**{n: B for n in ("messages", "calls", "social", "money", "location", "account", "sound")}, "budgetPerHour": I(1, 1000)}), "pushPausedUntil": N, "postDefaults": D({"likesOff": B, "commentsOff": B}), "chatLists": L(D({"id": S, "name": S})), "starLabels": D(every=S), "activity": D(every=B),   # activity: kind -> on/off
     "privacyRules": D({k: HIDE for k in ("hideOnlineFrom", "hideLastSeenFrom", "typingOffChats", "receiptsOffChats")},
                       closed={k: HideAll for k in ("hideOnlineFrom", "hideLastSeenFrom", "typingOffChats", "receiptsOffChats")}),
     "notifRules": D({"priority": IDS, "mentionOnly": IDS, "sounds": D(every=D({"sound": S, "vibration": S})), "digest": D({"on": B, "everyMin": I(1, 100_000)})}),
@@ -124,7 +124,7 @@ SHAPES = {"settings": D(SETTINGS, closed={"allowDuets": False}), "social": D(SOC
 # SERVER: kept by the server. Clients can neither write nor see them ("totp…" and "_…" names are always server-only).
 SERVER = {"settings": {"restrictedUntil", "suspendedAt", "deleteAt", "deleteRequestedAt", "deleteMovedAt", "deletedAt", "deletedBy", "guardianConsent"}, "social": set()}
 # OWN_ROUTE: written only by their validated, audited routes; the free-form writers drop them (not refuse: older builds echo everything back).
-OWN_ROUTE = {"settings": {"nominee", "personalization", "hush", "push", "privacyRules", "notifRules", "focus", "storageTools", "safeSearch", "allowDuets", "recallClearedAt", "pushPausedUntil", "chatLists", "starLabels"}, "social": {"adPrefs", "savedSearches", "screenProtect"}}
+OWN_ROUTE = {"settings": {"nominee", "personalization", "hush", "push", "privacyRules", "notifRules", "focus", "storageTools", "safeSearch", "allowDuets", "recallClearedAt", "pushPausedUntil", "chatLists", "starLabels", "postDefaults"}, "social": {"adPrefs", "savedSearches", "screenProtect"}}
 CLIENT = {"settings": {"quietHours", "activity", "minPayout", "lang", "language", "showSettingsSearch"},
           "social": {"privacy", "reactionPack", "lessons", "reminders", "profileMood", "interests", "onboarding", "vibe", "vibeQuiz", "feedDial"}}
 

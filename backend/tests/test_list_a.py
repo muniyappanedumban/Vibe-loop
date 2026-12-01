@@ -103,7 +103,7 @@ def fifty_cost_as_much_as_one(S):
             try: C.shared_posts(db, msgs, u)
             finally: event.remove(e, "before_cursor_execute", f)
             return len(asked)
-    assert cost(50) == cost(1) <= 6
+    assert cost(50) == cost(1) <= 8    # integ's blocked_ids also reads the pending-deletion list, and viewable_posts the circles: fixed, not per Drop
     ids = [f"la_p{i}" for i in range(50)] + ["la_public", "la_circle", "la_hidden", "la_later", "la_nothing"]
     for who in (A, F, X, "la_w7"):
         one = set()

@@ -139,6 +139,8 @@ class Post(Base):
     __tablename__ = "posts"
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("p"))
     synthetic: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))   # AI-made label (ai_label.py)
+    likes_off: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))   # R44: the author turned likes off
+    comments_off: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     author_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True); kind: Mapped[str] = mapped_column(String(20))
     __table_args__ = (Index("ix_posts_author_at", "author_id", "at"),)
     text: Mapped[str] = mapped_column(Text); hue: Mapped[int] = mapped_column(Integer, default=200); mood: Mapped[str] = mapped_column(String(30), default="Happy")
@@ -320,6 +322,11 @@ class Conv(Base):
     state: Mapped[dict] = mapped_column(JSON, default=dict)  # {userId: {folder, muted, pinned, locked, theme, request, lastRead}}
     fade_sec: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_by: Mapped[str] = mapped_column(String(40), default=""); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+    module: Mapped[str] = mapped_column(String(8), default="hush", server_default="hush")          # R44: where it was started (badge)
+    pair_key: Mapped[str | None] = mapped_column(String(90), nullable=True)           # R44: the one 1:1 chat of two people
+    visibility: Mapped[str] = mapped_column(String(10), default="private", server_default="private")  # R44 public groups
+    category: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    __table_args__ = (Index("uq_convs_pair_key", "pair_key", unique=True), Index("ix_convs_public_groups", "visibility", "category"))
 
 class ChatMsg(Base):
     __tablename__ = "chat_messages"
@@ -751,3 +758,21 @@ class StaffRole(Base):
     role: Mapped[str] = mapped_column(String(20), primary_key=True)
     perms: Mapped[list] = mapped_column(JSON)
     updated_by: Mapped[str] = mapped_column(String(120)); updated_at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+
+
+class GroupBan(Base):
+    """R44 public groups: a person removed and kept out (no re-add, no join request) until an admin lifts it."""
+    __tablename__ = "group_bans"
+    conv_id: Mapped[str] = mapped_column(String(40), primary_key=True); user_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    by: Mapped[str] = mapped_column(String(40)); reason: Mapped[str] = mapped_column(String(200), default=""); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+
+
+class GameSession(Base):
+    """R44 free mini-games inside a chat (original games only): turns and a version for every move, expiry."""
+    __tablename__ = "game_sessions"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("gm"))
+    conv_id: Mapped[str] = mapped_column(String(40), index=True); game: Mapped[str] = mapped_column(String(30))
+    players: Mapped[list] = mapped_column(JSON, default=list); state: Mapped[dict] = mapped_column(JSON, default=dict)
+    turn: Mapped[str | None] = mapped_column(String(40), nullable=True); version: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(12), default="open"); created_by: Mapped[str] = mapped_column(String(40))
+    at: Mapped[int] = mapped_column(BigInteger, default=now_ms); expires_at: Mapped[int] = mapped_column(BigInteger, index=True)

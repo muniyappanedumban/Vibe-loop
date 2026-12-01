@@ -617,7 +617,8 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
         data['poll'] = {"q": b.poll.q.strip(), "options": [{"text": o.strip(), "votes": 0} for o in b.poll.options], "voters": {}}
     from .serial import no_coords; no_coords(data.get('place'))   # a place is a name, never a position (vibeloop4 #64)
     if db.get(M.Post, data['id']): raise HTTPException(409, 'Post id exists')
-    p = M.Post(author_id=u.id, **data); db.add(p); db.flush()
+    from .interactions import defaults_for_new
+    p = M.Post(author_id=u.id, **data, **defaults_for_new(db, u)); db.add(p); db.flush()   # R44 item 6: the person's own defaults
     from .ai_label import set_by_author; set_by_author(db, u, p, ai_made)   # ONE LIST 1507 (features.aiLabels)
     if vtype: p.canvas = {**(p.canvas or {}), 'videoType': vtype}      # shown in post_json's canvas; the app lists by it
     if aspect: p.canvas = {**(p.canvas or {}), 'aspect': aspect}  # #366 crop preset for text (thought) posts; photos/video use Darkroom
@@ -1047,7 +1048,7 @@ from . import ai_label; app.include_router(ai_label.router)  # ONE LIST 1507 AI-
 from . import call_links; app.include_router(call_links.router)  # EM-12-043 Hush call links (features.callLinks)
 from . import routes_shield; app.include_router(routes_shield.router)  # EM-14-006 Vibe Shield privacy & safety checkup
 from . import link_safety; app.include_router(link_safety.router)  # curated #016 safe links: staff blocklist (checks run on device)
-from . import interactions as _interactions  # noqa: F401  R44 items 6–7: registers glowLikes/glowComments/glowShares (ON) at start-up
+from . import interactions as _interactions; app.include_router(_interactions.router)  # R44 items 6–7: switches (ON) + per-Drop off (OFF) + postDefaults
 from . import screen_protect; app.include_router(screen_protect.router)
 from . import chat_privacy; app.include_router(chat_privacy.router)  # R44 item 4 chat privacy mode: bounds, status, sweep, audited holds  # R44 item 3 screenshot protection per mode (off by default)
 from . import routes_connect; app.include_router(routes_connect.router)  # EM-10 Vibe Connect: provider policies, routes, emergency off, usage

@@ -5,12 +5,17 @@ Admin master switches (features.*): glowLikes (reactions on Drops and likes on c
 with 403 and post JSON says likesOff/commentsOff, so the app needs one rule. Duets (features.duets) and Remix Relay (addons.glow.remixRelay)
 already have their own switches. Hush chats are not affected. Per-Drop likes/comments off (Post.likes_off / comments_off) comes with
 the R44 migration and is checked here too, through the same functions."""
-from fastapi import HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
+from .db import get_db
+from .security import current_user
 from . import models as M
 from .config_resolver import BASE
 
+router = APIRouter()
 for _k in ("glowLikes", "glowComments", "glowShares"): BASE["features"].setdefault(_k, True)
+BASE["features"].setdefault("postInteractionControls", False)   # R44 item 6: authors may turn likes/comments off per Drop (new: OFF by default)
 WORDS = {"glowLikes": "Likes are turned off for this Drop", "glowComments": "Comments are turned off for this Drop", "glowShares": "Sharing is turned off right now"}
 
 
@@ -31,3 +36,25 @@ def allowed(db: Session, u: M.User | None, flag: str, p: M.Post | None = None) -
 
 def need(db: Session, u: M.User, flag: str, p: M.Post | None = None):
     if not allowed(db, u, flag, p): raise HTTPException(403, WORDS[flag])
+
+
+def defaults_for_new(db: Session, u: M.User) -> dict:
+    """The person's own postDefaults (settings), applied to a new Drop only while the switch is on."""
+    from .realtime import feature
+    if not feature(db, u, "postInteractionControls"): return {}
+    d = (u.settings or {}).get("postDefaults") or {}
+    return {k: v for k, v in (("likes_off", d.get("likesOff")), ("comments_off", d.get("commentsOff"))) if v is True}
+
+
+class DefaultsIn(BaseModel): likesOff: bool | None = None; commentsOff: bool | None = None
+
+
+@router.put("/me/post-defaults")
+def put_defaults(b: DefaultsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
+    if (b.likesOff or b.commentsOff) and not feature(db, u, "postInteractionControls"): raise HTTPException(403, "Turning likes or comments off isn't available right now")
+    from .private_account import fresh_settings; fresh_settings(db, u)
+    s = dict(u.settings or {}); d = dict(s.get("postDefaults") or {})
+    for k, v in b.model_dump(exclude_none=True).items(): d[k] = v
+    s["postDefaults"] = d; u.settings = s; db.commit()
+    return {"postDefaults": d}

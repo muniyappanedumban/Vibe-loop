@@ -6,10 +6,12 @@ from app import models as M
 from tests.test_v6 import u
 
 @contextmanager
+pytestmark = pytest.mark.usefixtures("dated")   # going live, posting and commenting are for known adults (first release)
+
 def block(client, a, target):
-    assert client.post(f"/edges/block/{target}", headers=a).status_code == 200
+    assert client.post(f"/edges/block/{target}", headers=a, json={"on": True}).status_code == 200
     try: yield
-    finally: assert client.post(f"/edges/block/{target}", headers=a).status_code == 200   # toggles back
+    finally: assert client.post(f"/edges/block/{target}", headers=a, json={"on": False}).status_code == 200   # unblock (integ: a repeated block within 2 min stays a block, so say what is wanted)
 
 @pytest.fixture
 def thread(client, riya):

@@ -26,6 +26,7 @@ class PostPatch(BaseModel):
     media: list[MediaRef] | None = Field(default=None, min_length=1, max_length=20)
     photos: list[dict | None] | None = Field(default=None, max_length=20)
     aiMade: bool | None = None
+    likesOff: bool | None = None; commentsOff: bool | None = None     # R44 item 6: author only, while features.postInteractionControls is on
 
 
 @router.patch("/posts/{pid}")
@@ -35,6 +36,11 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
     from .security import audit
     p = db.get(M.Post, pid[:40])
     if not p or p.author_id != u.id or p.hidden: raise HTTPException(404, "Post not found")
+    if b.likesOff is not None or b.commentsOff is not None:
+        from .realtime import feature
+        if not feature(db, u, "postInteractionControls"): raise HTTPException(403, "Turning likes or comments off isn't available right now")
+        if b.likesOff is not None: p.likes_off = b.likesOff
+        if b.commentsOff is not None: p.comments_off = b.commentsOff
     if b.text is not None:
         if not b.text.strip() and not (p.media_url or p.media or p.poll): raise HTTPException(400, "A post without a photo, video or sound needs words")
         p.text = b.text.strip()

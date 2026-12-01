@@ -132,7 +132,7 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
     e2ee = (not c.group and len(c.members) == 2 and all(m in pre["keys"] for m in c.members)) if pre is not None else conv_e2ee(db, c)
     return {"id": c.id, "title": title, "group": c.group, "members": [user_json(x) for x in others], "folder": st.get("folder"),
             "muted": is_muted(st), "mutedUntil": st.get("mutedUntil") if is_muted(st) and not st.get("muted") else None, "pinned": bool(st.get("pinned")), "locked": bool(st.get("locked")), "theme": st.get("theme"),
-            "fadeSec": c.fade_sec, "privacy": __import__("app.chat_privacy", fromlist=["status"]).status(db, c, me), "request": bool(st.get("request")), "awaitingAccept": any((s or {}).get("request") for k, s in (c.state or {}).items() if k != me.id),
+            "module": getattr(c, "module", None) or "hush", "fadeSec": c.fade_sec, "privacy": __import__("app.chat_privacy", fromlist=["status"]).status(db, c, me), "request": bool(st.get("request")), "awaitingAccept": any((s or {}).get("request") for k, s in (c.state or {}).items() if k != me.id),
             "unread": unread, "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived"))}
 
 def prefetch_convs(db: Session, convs: list, me: M.User) -> dict:
@@ -160,22 +160,38 @@ def conv_e2ee(db: Session, c: M.Conv) -> bool:
     if c.group or len(c.members) != 2: return False
     return db.scalar(select(func.count(func.distinct(M.DeviceKey.user_id))).where(M.DeviceKey.user_id.in_(c.members))) == 2
 
-def open_dm(db: Session, me: M.User, t: M.User) -> M.Conv:
-    """Reuse or create a 1:1 conv. Non-friends → Request Gate for the recipient."""
+def pair_key(a: str, b: str) -> str: return "|".join(sorted((a, b)))
+
+
+def _found(db: Session, me: M.User, c: M.Conv) -> M.Conv:
+    if my_state(c, me.id).get("locked"):
+        from .duress import decoy
+        if decoy(db): raise HTTPException(403, "You can't message this person")   # a decoy session never sees the locked chat
+    return c
+
+
+def open_dm(db: Session, me: M.User, t: M.User, module: str = "hush") -> M.Conv:
+    """Reuse or create THE 1:1 conv of two people (R44 unified chat: one per pair, whichever mode it was started from; the unique
+    pair_key makes two at once end in one). Non-friends → Request Gate for the recipient."""
+    k = pair_key(me.id, t.id)
+    if c := db.scalar(select(M.Conv).where(M.Conv.pair_key == k)): return _found(db, me, c)
     for c in db.scalars(select(M.Conv).where(M.Conv.group == False, M.has_member(M.Conv.members, me.id), M.has_member(M.Conv.members, t.id))):  # noqa: E712
-        if sorted(c.members) == sorted([me.id, t.id]):
-            if my_state(c, me.id).get("locked"):
-                from .duress import decoy
-                if decoy(db): raise HTTPException(403, "You can't message this person")   # a decoy session never sees the locked chat
-            return c
+        if sorted(c.members) == sorted([me.id, t.id]): return _found(db, me, c)       # older rows the migration left without a key
     can_message(db, me, t)
     friends = are_friends(db, me.id, t.id)
     if prof(t)["who_can_message"] == "friends" and not friends: raise HTTPException(403, "This person only accepts messages from friends")
-    c = M.Conv(title="", group=False, members=[me.id, t.id], created_by=me.id, state={me.id: {}, t.id: {"request": not friends}})
-    db.add(c); db.flush(); return c
+    from sqlalchemy.exc import IntegrityError
+    c = M.Conv(title="", group=False, members=[me.id, t.id], created_by=me.id, state={me.id: {}, t.id: {"request": not friends}}, pair_key=k,
+               module=module if module in ("hush", "glow") else "hush")
+    try:
+        with db.begin_nested(): db.add(c); db.flush()
+    except IntegrityError:                     # the other one opened it at the same moment: theirs is the chat
+        return _found(db, me, db.scalar(select(M.Conv).where(M.Conv.pair_key == k)))
+    return c
 
 class ConvIn(BaseModel):
     members: list[str] = Field(min_length=1, max_length=1024); title: str | None = Field(default=None, max_length=80)
+    module: Literal["hush", "glow"] = "hush"   # R44 unified chat: where it was started; one list, a badge per chat
 @router.get("/conv")
 def list_convs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     convs = my_convs(db, u)
@@ -193,14 +209,14 @@ def create_conv(b: ConvIn, u: M.User = Depends(write_limit("conv_create")), db: 
     if len(ids) + 1 > (mx := ua_setting(db, "limits.maxGroupSize", u)): raise HTTPException(400, f"Groups can have at most {mx} people")
     users = [db.get(M.User, i) for i in ids]
     if any(x is None or x.suspended for x in users): raise HTTPException(404, "Unknown member")
-    if len(users) == 1: c = open_dm(db, u, users[0])
+    if len(users) == 1: c = open_dm(db, u, users[0], b.module)
     else:
         st = {u.id: {}}
         for t in users:
             can_message(db, u, t)
             if prof(t)["who_can_message"] == "friends" and not are_friends(db, u.id, t.id): raise HTTPException(403, f"{t.handle} only accepts messages from friends")
             st[t.id] = {"request": not are_friends(db, u.id, t.id)}
-        c = M.Conv(title=(b.title or ", ".join(x.name.split()[0] for x in users))[:80], group=True, members=[u.id, *ids], created_by=u.id, state=st)
+        c = M.Conv(title=(b.title or ", ".join(x.name.split()[0] for x in users))[:80], group=True, members=[u.id, *ids], created_by=u.id, state=st, module=b.module)
         db.add(c); db.flush()
     fade = (((u.settings or {}).get("hush") or {}).get("defaultFadeSec"))
     if fade in (3600, 86400, 604800) and c.fade_sec is None and c.created_by == u.id and (c.at or 0) >= t0:  # Hush default fade (new convs only)

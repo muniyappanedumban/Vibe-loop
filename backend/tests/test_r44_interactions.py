@@ -22,7 +22,10 @@ def test_on_by_default_because_they_gate_what_exists():
 
 def test_likes_off(client, riya, monkeypatch):
     p = a_post(client, riya); other = login(client, "u2@demo.vibeloop.app")
-    c = client.post(f"/posts/{p['id']}/comments", headers=other, json={"text": "nice"}).json()
+    r = client.post(f"/posts/{p['id']}/comments", headers=other, json={"text": "nice"}).json()
+    from app.db import SessionLocal
+    from app import models as M
+    with SessionLocal() as db: c = {"id": db.scalar(__import__("sqlalchemy").select(M.Comment.id).where(M.Comment.post_id == p["id"]))}
     monkeypatch.setitem(BASE["features"], "glowLikes", False)
     r = client.post(f"/posts/{p['id']}/react", headers=other, json={"key": "heart"})
     assert r.status_code == 403 and "Likes are turned off" in r.text
@@ -50,3 +53,23 @@ def test_hush_chat_is_not_touched(client, riya, monkeypatch):
     c = client.post("/conv", headers=riya, json={"members": ["u2"]})
     assert c.status_code == 200
     assert client.post(f"/conv/{c.json()['id']}/messages", headers=riya, json={"text": "still here"}).status_code == 200
+
+
+def test_per_drop_off_is_the_authors_and_needs_the_switch(client, riya, monkeypatch):
+    p = a_post(client, riya); other = login(client, "u2@demo.vibeloop.app")
+    assert BASE["features"]["postInteractionControls"] is False
+    assert client.patch(f"/posts/{p['id']}", headers=riya, json={"likesOff": True}).status_code == 403
+    monkeypatch.setitem(BASE["features"], "postInteractionControls", True)
+    assert client.patch(f"/posts/{p['id']}", headers=other, json={"likesOff": True}).status_code == 404       # not theirs
+    assert client.patch(f"/posts/{p['id']}", headers=riya, json={"likesOff": True, "commentsOff": True}).status_code == 200
+    assert client.post(f"/posts/{p['id']}/react", headers=other, json={"key": "heart"}).status_code == 403
+    r = client.post(f"/posts/{p['id']}/comments", headers=other, json={"text": "hi"}); assert r.status_code == 403 and "Comments are turned off" in r.text
+    monkeypatch.setitem(BASE["features"], "postInteractionControls", False)       # a Drop's own off stays in force
+    assert client.post(f"/posts/{p['id']}/react", headers=other, json={"key": "heart"}).status_code == 403
+
+
+def test_my_defaults_apply_to_new_drops_while_on(client, riya, monkeypatch):
+    assert client.put("/me/post-defaults", headers=riya, json={"commentsOff": True}).status_code == 403
+    monkeypatch.setitem(BASE["features"], "postInteractionControls", True)
+    assert client.put("/me/post-defaults", headers=riya, json={"commentsOff": True}).status_code == 200
+    p = a_post(client, riya); assert p["commentsOff"] is True and p["likesOff"] is False
