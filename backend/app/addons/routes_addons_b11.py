@@ -14,8 +14,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey, UniqueConstraint, select, func, or_, and_
 from sqlalchemy.orm import Session, Mapped, mapped_column
+from ..leaving import gone_for
 from ..db import get_db
 from ..private_account import is_private
+from ..v2common import by_itself
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
@@ -109,8 +111,8 @@ def iso_week(ms: int) -> str:
     y, w, _ = datetime.fromtimestamp(ms / 1000, timezone.utc).isocalendar(); return f"{y}-W{w:02d}"
 
 def blocked_set(db: Session, me: M.User) -> set:
-    from ..routes_feed import blocked_ids
-    return blocked_ids(db, me)
+    from ..leaving import away_ids
+    return away_ids(db, me)
 
 def follows(db: Session, a: str, b: str) -> bool: return db.get(M.Edge, (a, "follow", b)) is not None
 
@@ -119,7 +121,7 @@ def hidden_from(db: Session, me: M.User, uid: str, blocked: set | None = None) -
     if uid == me.id: return False
     if uid in (blocked if blocked is not None else blocked_set(db, me)): return True
     t = db.get(M.User, uid)
-    if not t or t.suspended: return True
+    if gone_for(me, t): return True
     return is_private(t) and not follows(db, me.id, uid)
 
 def not_restricted(u: M.User):
@@ -242,6 +244,7 @@ def get_game(db: Session, gid: str, u: M.User) -> B11TruthGame:
     if not g or not game_visible(db, g, u): raise HTTPException(404, "Game not found")
     return g
 
+@by_itself
 def do_reveal(db: Session, g: B11TruthGame):
     g.revealed = True; g.revealed_at = now_ms()
     for uid in db.scalars(select(B11TruthGuess.user_id).where(B11TruthGuess.game_id == g.id)):
@@ -264,7 +267,8 @@ def game_create(b: GameIn, u: M.User = Depends(current_user), db: Session = Depe
 def game_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Games from people you follow, plus your own."""
     need(db, u, "addons.glow.twoTruths", "Two-Truths Game")
-    following = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")))
+    from ..v2common import followed_by
+    following = set(followed_by(db, u.id))
     bl = blocked_set(db, u)
     rows = db.scalars(select(B11TruthGame).where(B11TruthGame.author_id.in_(following | {u.id})).order_by(B11TruthGame.at.desc()).limit(60)).all()
     return [game_json(db, g, u) for g in rows if not hidden_from(db, u, g.author_id, bl)][:40]
@@ -314,7 +318,7 @@ def bucket_json(db: Session, i: B11BucketItem, me: M.User) -> dict:
     mt = list(i.metoo or []); mine = i.user_id == me.id
     return {"id": i.id, "text": i.text, "done": i.done_at is not None, "doneAt": i.done_at, "photoUrl": i.photo_url, "at": i.at,
             "user": who(db, i.user_id), "mine": mine, "meToo": len(mt), "meTooed": me.id in mt,
-            "meTooBy": [x for x in (who(db, uid) for uid in mt[:20]) if x] if mine else None}
+            "meTooBy": [x for x in (who(db, uid) for uid in mt[:20] if not gone_for(me, db.get(M.User, uid))) if x] if mine else None}
 
 def own_item(db: Session, iid: str, u: M.User) -> B11BucketItem:
     i = db.get(B11BucketItem, iid)
@@ -343,7 +347,8 @@ def bucket_of(uid: str, u: M.User = Depends(current_user), db: Session = Depends
 def bucket_friends(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Recent items from your friends — the ones you can say "me too" to."""
     need(db, u, "addons.glow.bucketBoard", "Bucket Board")
-    friends = set(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id)))
+    from ..v2common import friends_of
+    friends = set(friends_of(db, u.id))
     bl = blocked_set(db, u)
     rows = db.scalars(select(B11BucketItem).where(B11BucketItem.user_id.in_(friends)).order_by(B11BucketItem.at.desc()).limit(80)).all() if friends else []
     return [bucket_json(db, i, u) for i in rows if not hidden_from(db, u, i.user_id, bl)][:50]
@@ -425,6 +430,7 @@ def tb_entries(db: Session, pr: B11ThrowbackPrompt, me: M.User) -> list[dict]:
     for e in db.scalars(select(B11ThrowbackEntry).where(B11ThrowbackEntry.prompt_id == pr.id).order_by(B11ThrowbackEntry.at.desc()).limit(200)):
         try: p = viewable_post(db, e.post_id, me)  # the old post's audience still applies
         except HTTPException: continue
+        if gone_for(me, db.get(M.User, e.user_id)): continue
         out.append(tb_entry_json(db, e, p, me))
     return out
 
@@ -569,9 +575,12 @@ def swap_rec(b: RecIn, u: M.User = Depends(current_user), db: Session = Depends(
     if first: push(partner, "Your Vibe Swap partner sent a recommendation", "Send yours to unlock it", "VibeSwap")
     db.commit(); return pair_json(db, p, u)
 
+@by_itself
 def run_pairing(db: Session, month: str) -> dict:
     uids = [uid for uid in db.scalars(select(B11SwapOptIn.user_id).where(B11SwapOptIn.month == month))
-            if (x := db.get(M.User, uid)) and not x.suspended]
+            if not gone_for(None, db.get(M.User, uid))]
+    from ..v2common import pending_deletion_ids
+    gone = pending_deletion_ids(db); uids = [x for x in uids if x not in gone]   # a pending deletion or deactivation is not paired (one query)
     random.SystemRandom().shuffle(uids)
     blocks = {(e.user_id, e.target) for e in db.scalars(select(M.Edge).where(M.Edge.kind == "block", or_(M.Edge.user_id.in_(uids), M.Edge.target.in_(uids))))}
     pool, pairs = list(uids), []
@@ -656,7 +665,7 @@ def so_request(b: SoIn, u: M.User = Depends(current_user), db: Session = Depends
     need(db, u, "addons.glow.shoutoutSwap", "Shoutout Swap"); not_restricted(u)
     from ..v2common import find_by_handle
     t = db.get(M.User, b.to) or find_by_handle(db, b.to)
-    if not t or t.suspended or hidden_from(db, u, t.id): raise HTTPException(404, "No one with that @ID")
+    if gone_for(u, t) or hidden_from(db, u, t.id): raise HTTPException(404, "No one with that @ID")
     if t.id == u.id: raise HTTPException(400, "You can't shout yourself out")
     lo, hi = band(db, u, followers(db, u.id)); tn = followers(db, t.id)
     if not lo <= tn <= hi: raise HTTPException(400, f"Shoutout Swap pairs similar-size creators — pick someone with {lo}–{hi} followers")

@@ -8,8 +8,8 @@ import { Screen, Header, Card, Btn, Row, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
 
 type Order = { id: string; kind: string; label: string; amount: number; currency: string; status: 'pending' | 'paid' | 'failed' | 'refunded' | 'cancelled' | 'expired';
-  testMode: boolean; at: number; paidAt: number | null; canRetry: boolean; restartRoute: string | null; provider?: string; providerRef?: string | null; note?: string;
-  receipt?: { number: string; paidTotal: number; isTaxInvoice: boolean } | null; support?: string };
+  testMode: boolean; at: number; paidAt: number | null; canRetry: boolean; restartRoute: string | null; providerRef?: string | null; note?: string;
+  statusNote?: string | null; receipt?: { number: string; paidTotal: number; isTaxInvoice: boolean } | null; support?: string };
 
 const inr = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 const when = (ms?: number | null) => ms ? new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' IST' : '—';
@@ -33,7 +33,7 @@ export function Payments({ navigation }: any) {
         : !rows ? <ActivityIndicator style={{ marginTop: 30 }} accessibilityLabel="Loading payments" />
         : !rows.length ? <Card style={{ alignItems: 'center', paddingVertical: 28 }}><Text style={T.h3}>No payments yet</Text><Text style={[T.small, { textAlign: 'center' }]}>When you buy, tip or subscribe, it shows up here with a receipt.</Text></Card>
         : <Card>{rows.map(o => <Row key={o.id} icon={o.status === 'paid' ? 'check' : o.status === 'failed' ? 'close' : 'cash'} title={`${o.label} · ${inr(o.amount)}`}
-            sub={`${WORD[o.status]}${o.testMode ? ' · test' : ''} · ${when(o.at)}`} onPress={() => navigation.navigate('PaymentResult', { orderId: o.id })} />)}</Card>}
+            sub={`${o.status === 'pending' && !o.canRetry && Date.now() - o.at > 86_400_000 ? 'Not confirmed' : WORD[o.status]}${o.testMode ? ' · test' : ''} · ${when(o.at)}`} onPress={() => navigation.navigate('PaymentResult', { orderId: o.id })} />)}</Card>}
     </Screen>
   );
 }
@@ -58,19 +58,20 @@ export function PaymentResult({ route, navigation }: any) {
   };
   if (err) return <Screen><Header title="Payment" /><Card><Text style={[T.body, { color: C.danger }]} accessibilityRole="alert">{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} style={{ marginTop: 8 }} /></Card></Screen>;
   if (!o) return <Screen><Header title="Payment" /><ActivityIndicator style={{ marginTop: 30 }} accessibilityLabel="Loading payment" /></Screen>;
-  const title = o.status === 'paid' ? 'Payment confirmed' : o.status === 'pending' ? 'Waiting for confirmation' : o.status === 'failed' ? 'Payment failed' : o.status === 'expired' ? 'Payment expired' : WORD[o.status];
+  const unsure = o.status === 'pending' && !o.canRetry && !!o.statusNote && Date.now() - o.at > 86_400_000;   // a day on, nothing is on its way that we know of
+  const title = unsure ? 'We couldn’t confirm this payment' : o.status === 'paid' ? 'Payment confirmed' : o.status === 'pending' ? 'Waiting for confirmation' : o.status === 'failed' ? 'Payment failed' : o.status === 'expired' ? 'Payment expired' : WORD[o.status];
   return (
     <Screen>
       <Header title="Payment" />
       {toast}
       <Card style={{ alignItems: 'center', gap: 6, paddingVertical: 24 }}>
         <View accessibilityLiveRegion="polite" style={{ alignItems: 'center', gap: 6 }}>
-          {o.status === 'pending' ? <ActivityIndicator /> : null}
+          {o.status === 'pending' && !unsure ? <ActivityIndicator /> : null}
           <Text style={[T.h2, { color: TONE[o.status] }]} accessibilityRole="header">{title}</Text>
           <Text style={T.h1}>{inr(o.amount)}</Text>
           <Text style={T.small}>{o.label}{o.testMode ? ' · test mode, no real money' : ''}</Text>
         </View>
-        {o.status === 'pending' ? <Text style={[T.small, { textAlign: 'center' }]}>We confirm a payment only when the payment provider tells our server. This usually takes a few seconds. If you closed the payment page, you can reopen it — you won’t be charged twice.</Text> : null}
+        {o.status === 'pending' && o.statusNote ? <Text style={[T.small, { textAlign: 'center' }]}>{o.statusNote}</Text> : o.status === 'pending' ? <Text style={[T.small, { textAlign: 'center' }]}>We confirm a payment only when the payment provider tells our server. This usually takes a few seconds. If you closed the payment page, you can reopen it — you won’t be charged twice.</Text> : null}
         {o.status === 'failed' || o.status === 'expired' ? <Text style={[T.small, { textAlign: 'center' }]}>Nothing was charged for this attempt. If money left your account, it is returned by your bank automatically — or contact support with the reference below.</Text> : null}
       </Card>
       <View style={{ gap: 8, marginTop: 4 }}>

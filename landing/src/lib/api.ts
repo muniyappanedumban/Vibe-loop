@@ -49,7 +49,7 @@ export async function post<T>(path: string, body: unknown, opts: { base?: string
 }
 
 export const auth = {
-  signup: (b: { name: string; handle: string; email: string; password: string }) => post<SessionOk>('/auth/signup', b),
+  signup: (b: { name: string; handle: string; email: string; password: string; birthDate?: string }) => post<SessionOk>('/auth/signup', b),
   login: (b: { email: string; password: string }) => post<LoginResult>('/auth/login', b),
   verifyMfa: (b: { ticket: string; code: string }) => post<SessionOk>('/auth/mfa/verify', b),
   /** Ends the session the site just opened: the public site has no signed-in area, so it never keeps tokens. */

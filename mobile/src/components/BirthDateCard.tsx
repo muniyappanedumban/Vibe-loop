@@ -1,0 +1,22 @@
+import React, { useEffect, useState } from 'react';
+import { Text } from 'react-native';
+import { S, T } from '../theme/tokens';
+import { Btn, Card, Field } from './UI';
+import { call, useSession } from '../lib/api';
+import { birthProblem } from '../lib/birthDate';
+
+/** Shown only while it is missing: some parts of VibeLoop are for adults and stay shut until the date is there. */
+export function BirthDateCard({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
+  const account = useSession(x => x.activeId); const [d, setD] = useState<{ canSet: boolean } | null>(null); const [v, setV] = useState(''); const [sure, setSure] = useState(false); const [busy, setBusy] = useState(false);
+  useEffect(() => { let live = true; setD(null); setV(''); call<any>('GET', '/me/birth-date').then(r => { if (live) setD(r); }).catch(() => {}); return () => { live = false; }; }, [account]);
+  if (!d?.canSet) return null;
+  const save = async () => {
+    const p = birthProblem(v); if (p) return show(p, 'err'); if (!sure) return setSure(true);
+    setBusy(true); try { setD(await call<any>('PUT', '/me/birth-date', { birthDate: v.trim() })); show('Date of birth saved'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); setSure(false); }
+  };
+  return <Card style={{ marginTop: S.md }}>
+    <Text style={T.h3}>Date of birth</Text><Text style={T.small}>Going live, earning, ads and leads are for adults. Nobody else sees it. It can be set once.</Text>
+    <Field label="Date of birth (YYYY-MM-DD)" value={v} onChangeText={t => { setV(t); setSure(false); }} keyboardType="numbers-and-punctuation" maxLength={10} />
+    <Btn small title={sure ? `Yes, ${v.trim()} is right` : 'Save date of birth'} disabled={busy || !v} onPress={save} />
+  </Card>;
+}

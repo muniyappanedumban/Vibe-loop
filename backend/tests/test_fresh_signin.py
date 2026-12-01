@@ -39,15 +39,19 @@ def test_a_session_from_before_never_gets_one(client, on, legacy):
         r.value = v; db.commit()
     q = renew(client, p); assert auth_of(q["token"]) is None and export(client, q["token"]) == 401
     assert auth_of(renew(client, q)["token"]) is None
-@pytest.mark.parametrize("bad", [None, 0, -5, "now", True, 1.5, [1], int(time.time()) + 10_000])
+@pytest.mark.parametrize("bad", [None, 0, -5, "now", True, 1.5, [1], pytest.param(int(time.time()) + 10_000, id="future")])
 def test_a_time_that_cant_be_read_is_not_fresh(client, on, bad):
     c = {**decode_access(enter(client)["token"]), "auth": bad}; t = sign({k: v for k, v in c.items() if v is not None})
     assert auth_of(t) is None and not proved_within("Bearer " + t, 10 ** 9) and export(client, t) == 401
 def test_a_token_we_didnt_sign_is_nothing(client):
     c = decode_access(enter(client)["token"]); assert auth_of(jwt.encode(c, "x" * 40, "HS256")) is None and not proved_within("", 999) and not proved_within("Basic x", 999)
 @pytest.mark.parametrize("sec,ok", [(299, True), (302, False)])
-def test_the_edge(client, on, sec, ok):
-    c = decode_access(enter(client)["token"]); c["auth"] = int(time.time()) - sec; assert (export(client, sign(c)) == 200) is ok
+def test_the_edge(client, on, sec, ok, monkeypatch):
+    """The clock that asks "did you just sign in?" is frozen, so 299 s and 302 s are exact however slow the machine is (it flaked under load)."""
+    from app import security
+    c = decode_access(enter(client)["token"]); now = int(time.time()); c["auth"] = now - sec
+    monkeypatch.setattr(security, "time", type("Frozen", (), {"time": staticmethod(lambda: float(now))}))      # only security.py's clock: tokens are still made and checked by jwt with the real one
+    assert (export(client, sign(c)) == 200) is ok
 def test_signing_in_again_counts(client, on): p = enter(client); age(p, 999); renew(client, p); assert export(client, enter(client)["token"]) == 200
 def test_only_the_session_that_signed_in(client, on):
     old = enter(client); age(old, 999); enter(client); assert export(client, renew(client, old)["token"]) == 401
@@ -101,8 +105,9 @@ def test_every_sign_in_says_which_it_is():
                 d += {"(": 1, ")": -1}.get(src[i], 0)
                 if d == 0: break
             call = src[m.start():i + 1]; got.setdefault(f.name, []).append("_just_now" if "proved=_just_now(" in call else "proved=True" in call)
-    assert got == {"main.py": [True, True], "google_signin.py": ["_just_now"], "auth_otp.py": [True], "routes_identity.py": [True],
-                   "routes_device_login.py": [False], "routes_recovery.py": [False], "routes_security.py": [False, True]}, got   # routes_security: the pass-through, then the second step
+    assert got == {"main.py": [True, True], "google_signin.py": ["_just_now"], "auth_otp.py": [True], "routes_identity.py": [True, True],
+                   "routes_device_login.py": [False], "routes_recovery.py": [False], "routes_security.py": [False, True],
+                   "own_email.py": [False]}, got   # own_email (6e0c56f1): confirming an address mid-session starts a session that is NOT fresh; money and admin changes still ask   # routes_security: the pass-through, then the second step
 def test_nobody_asks_iat_for_freshness():
     import pathlib
     root = pathlib.Path(RS.__file__).parent
@@ -144,7 +149,7 @@ def test_a_wrong_answer_has_its_own_code(client):
     assert r.status_code == 401 and r.json()["code"] == "step_up_wrong" and "try again" in r.json()["detail"]
     c = decode_access(h["Authorization"][7:]); dead = bearer(sign({**c, "exp": int(time.time()) - 900}))
     r = client.post("/me/step-up", headers=dead, json={"scope": "export", "password": seed.DEMO_PASSWORD}); assert r.status_code == 401 and "code" not in r.json()
-@pytest.mark.parametrize("bad", ["x", "5", [], {}, 1.5, True, -1, int(time.time()) + 10_000])
+@pytest.mark.parametrize("bad", ["x", "5", [], {}, 1.5, True, -1, pytest.param(int(time.time()) + 10_000, id="future")])
 def test_a_stored_time_that_cant_be_read_still_renews(client, bad):
     p = enter(client); sid = RT.sid_of(p["token"])
     with SessionLocal() as db: r = db.get(M.KV, (RT.NS, sid)); r.value = {**r.value, "auth": bad}; db.commit()

@@ -21,7 +21,7 @@ HUSH_DEFAULTS = {
     "typingVisible": True, "photoVisibility": "everyone", "whoCanCall": "friends", "silenceUnknown": False, "callDataSaver": False,
     "notif": {"messages": True, "groups": True, "calls": True, "moods": True, "previews": True},
     "defaultFadeSec": None, "bubbleTheme": "aqua", "fontSize": "m", "enterToSend": False,
-    "autoDownload": {"wifi": True, "cellular": False}, "chatLock": False,
+    "autoDownload": {"wifi": True, "cellular": False}, "chatLock": False, "blinkUnseen": False,
 }
 QUIET_DEFAULT = {"on": False, "from": 22, "to": 7, "tzOffsetMin": 330}
 
@@ -51,7 +51,7 @@ class HushPatch(BaseModel):
     typingVisible: bool | None = None; photoVisibility: Who | None = None; whoCanCall: Who | None = None; silenceUnknown: bool | None = None; callDataSaver: bool | None = None
     notif: NotifIn | None = None; defaultFadeSec: int | None = None; bubbleTheme: str | None = None
     fontSize: Literal["s", "m", "l", "xl"] | None = None; enterToSend: bool | None = None; autoDownload: AutoDlIn | None = None
-    chatLock: bool | None = None; quietHours: QuietIn | None = None
+    chatLock: bool | None = None; blinkUnseen: bool | None = None; quietHours: QuietIn | None = None
 
 @router.get("/me/hush-settings")
 def get_hush(u: M.User = Depends(current_user), db: Session = Depends(get_db)): return payload(db, u)

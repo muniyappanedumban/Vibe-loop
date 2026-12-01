@@ -8,6 +8,7 @@ your activity from them), suspended accounts, or a user who turned that activity
 """
 import re
 from sqlalchemy.orm import Session
+from .leaving import leaving
 from . import models as M
 
 MENTION = re.compile(r"(?<![\w@])@([a-z0-9][a-z0-9._]{2,29})", re.I)
@@ -18,6 +19,7 @@ def _ok(db: Session, to_id: str | None, actor: M.User, kind: str) -> M.User | No
     if not to_id or to_id == actor.id: return None
     from .v2common import blocked_between
     t = db.get(M.User, to_id)
+    if leaving(actor): return None      # hidden from others: nothing is sent with their name
     if not t or t.suspended or blocked_between(db, actor.id, to_id): return None
     if db.get(M.Edge, (to_id, "restrict", actor.id)) is not None: return None
     if ((t.settings or {}).get("activity") or {}).get(kind) is False: return None

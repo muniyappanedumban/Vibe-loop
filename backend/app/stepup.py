@@ -25,6 +25,7 @@ from .db import get_db
 from . import models as M
 from .security import current_user, current_user_any, audit, decode_access, proved_within, verify_password
 from .ratelimit import enforce, client_ip
+from .route_path import route_path
 
 router = APIRouter()
 STEP_SCOPES = ("payment", "export", "owner_transfer", "admin_change", "payout_details")
@@ -55,11 +56,16 @@ def fresh(authorization: str) -> bool:
     """Did the person sign in within the last five minutes? A renewed token doesn't count as a sign-in."""
     return proved_within(authorization, FRESH_SIGNIN)
 
-def methods(u: M.User) -> list[str]:
+def mail_proved(db: Session, u: M.User) -> bool:
+    """A code goes to, and counts from, an address that is the person's: otherwise it is mail to a stranger and shows nothing about who is signed in."""
+    from .signup_proof import says_proved
+    return bool(u.email) and says_proved(db, u)
+
+def methods(db: Session, u: M.User) -> list[str]:
     m = []
     if u.password_hash and not u.password_hash.startswith("!"): m.append("password")
     if u.totp_secret: m.append("totp")
-    if u.email: m.append("email_code")
+    if mail_proved(db, u): m.append("email_code")
     if getattr(u, "phone_verified", False): m.append("sms_code")
     return m
 
@@ -71,7 +77,7 @@ def require_step_up(scope: str) -> Callable:
         if not _on(db): return u
         if fresh(authorization): return u
         if x_step_up and _token_ok(x_step_up, u, scope): return u
-        raise HTTPException(401, {"code": "step_up_required", "scope": scope, "methods": methods(u), "message": "Confirm it's you to continue"})
+        raise HTTPException(401, {"code": "step_up_required", "scope": scope, "methods": methods(db, u), "message": "Confirm it's you to continue"})
     return dep
 
 
@@ -87,6 +93,7 @@ def step_code(b: StepCodeIn, req: Request, u: M.User = Depends(current_user_any)
     _suspended_only_export(u, b.scope)
     from .auth_otp import issue
     if b.channel == "sms" and not getattr(u, "phone_verified", False): raise HTTPException(400, "Add and verify a mobile number first")
+    if b.channel == "email" and not mail_proved(db, u): raise HTTPException(400, "Your email isn't confirmed. Use a code by SMS, or sign in again")
     target = u.phone if b.channel == "sms" else u.email
     return issue(db, u, channel=b.channel, purpose="step_up", target=target, identifier=u.handle, ip=client_ip(req))
 
@@ -104,7 +111,7 @@ def step_up(b: StepIn, req: Request, u: M.User = Depends(current_user_any), db: 
     elif b.totp and u.totp_secret:
         from .routes_security import use_totp
         ok, how = use_totp(db, u, b.totp), "totp"
-    elif b.code:
+    elif b.code and (b.channel == "sms" or mail_proved(db, u)):
         from .auth_otp import check
         try: check(db, u, purpose="step_up", channel=b.channel, code=b.code, ip=client_ip(req)); ok, how = True, b.channel + "_code"
         except HTTPException as e:
@@ -195,12 +202,12 @@ def admin_delete_guard(request: HTTPConnection, authorization: str = Header(defa
     Same rules and 401 shape as require_step_up, so the admin's step-up sheet (#283) handles it with no page changes.
     No-op for other requests, and while security.stepUp is off."""
     # HTTPConnection, not Request: as an app-wide dependency this also runs for WebSocket routes, which have no method
-    if request.scope.get("type") != "http" or request.scope.get("method") != "DELETE" or not request.url.path.startswith("/admin/") or not _on(db): return
+    if request.scope.get("type") != "http" or request.scope.get("method") != "DELETE" or not route_path(request.scope).startswith("/admin/") or not _on(db): return
     from .security import decode_access
     try: claims = decode_access(authorization.split(" ", 1)[1])
     except Exception: return  # unauthenticated: the route's own auth answers 401/403
     if fresh(authorization): return
     u = db.get(M.User, claims.get("sub"))
     if u and x_step_up and _token_ok(x_step_up, u, "admin_change"): return
-    raise HTTPException(401, {"code": "step_up_required", "scope": "admin_change", "methods": methods(u) if u else ["password"],
+    raise HTTPException(401, {"code": "step_up_required", "scope": "admin_change", "methods": methods(db, u) if u else ["password"],
                               "message": "Confirm it's you before deleting"})

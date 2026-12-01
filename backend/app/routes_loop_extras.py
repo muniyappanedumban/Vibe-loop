@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 from .config_resolver import BASE
 from .db import get_db
 from . import models as M
+from .ratelimit import write_limit
 from .security import current_user, audit
 
 BASE["features"].setdefault("loopExtras", False)
@@ -48,6 +49,11 @@ def _kv(db, kind, lid, default):
     return r.value if r and r.value is not None else default
 
 
+def _locked_kv(db, kind, lid, default):
+    """For whoever writes it back: the row's lock, read again (an erasure takes people out of it). After the people and the Loop."""
+    r = db.get(M.KV, ("loopx", f"{kind}:{lid}"), with_for_update=True, populate_existing=True)
+    return r.value if r and r.value is not None else default
+
 def _put(db, kind, lid, value):
     r = db.get(M.KV, ("loopx", f"{kind}:{lid}"))
     if r: r.value = value
@@ -55,20 +61,54 @@ def _put(db, kind, lid, value):
     db.flush()
 
 
-def prune_gifts(db, l: M.Loop) -> None:
-    """PRD-025: drop members whose temporary gift access has run out (called wherever membership is checked)."""
-    now = M.now_ms(); keep = [m for m in (l.members or []) if not m.get("giftUntil") or m["giftUntil"] > now]
-    if len(keep) != len(l.members or []): l.members = keep; db.flush()
+def live_members(l: M.Loop) -> list:
+    """Whoever is in it now. PRD-025: a gift whose time is up is left out wherever the members are read; the row itself is cleaned by the next writer, under its lock."""
+    now = M.now_ms(); return [m for m in (l.members or []) if not m.get("giftUntil") or m["giftUntil"] > now]
 
+def people_first(db, *people: str) -> None:
+    """Their rows before the Loop's and before any row that names them, and read again: one of them may have been erased while this waited."""
+    if ids := sorted({x for x in people if x}): db.scalars(select(M.User).where(M.User.id.in_(ids)).order_by(M.User.id).with_for_update(read=True, key_share=True).execution_options(populate_existing=True)).all()
+
+def lock_loop(db, l: M.Loop, *people: str) -> M.Loop:
+    """members is one JSON, written whole: whoever changes it holds the Loop's row and has read it again. What is pending on the session is written first.
+    people: whoever gets a Notice while the Loop is held: their rows first (an erasure holds the person and then wants what is theirs)."""
+    db.flush(); people_first(db, *people); db.refresh(l, with_for_update=True)
+    if len(now := live_members(l)) != len(l.members or []): l.members = now
+    return l
+
+def why_not_join(db, l: M.Loop, x: M.User | None) -> str | None:
+    """ONE rule for every way into a Loop (code, request, gift): None, or a word for the code that asks (never shown as it is: it would say who blocked whom)."""
+    from .adult import is_minor
+    from .v2common import blocked_between
+    o = db.get(M.User, l.owner_id)
+    from .leaving import gone_for
+    if gone_for(None, o) or gone_for(None, x): return "gone"
+    if x.id == l.owner_id: return "owner"
+    if blocked_between(db, x.id, o.id): return "blocked"
+    if is_minor(x): return "minor"
+    if l.status != "testing": return "closed"
+    if x.id in _members(l): return "member"
+    return "full" if len(live_members(l)) >= l.size_limit else None
+
+def add_member(l: M.Loop, x: M.User, **more) -> None: l.members = [*(l.members or []), {"id": x.id, "name": x.name, "hue": x.hue, "joinedAt": M.now_ms(), **more}]
+
+
+def forget_member(db, uid: str) -> None:
+    """An erasure (the person is held): their seat, with the copied name, goes from every Loop, one after the other in the order of the ids, each taken and read again."""
+    from sqlalchemy import String, cast
+    for i in sorted(db.scalars(select(M.Loop.id).where(cast(M.Loop.members, String).contains(uid, autoescape=True)))):
+        l = db.get(M.Loop, i)
+        if not l: continue
+        lock_loop(db, l); now = [m for m in l.members or [] if not (isinstance(m, dict) and m.get("id") == uid)]
+        if now != (l.members or []): l.members = now
 
 def _loop(db, lid) -> M.Loop:
     l = db.get(M.Loop, lid)
     if not l: raise HTTPException(404, "Loop not found")
-    prune_gifts(db, l)
     return l
 
 
-def _members(l): return [m["id"] for m in (l.members or [])]
+def _members(l): return [m["id"] for m in live_members(l)]
 
 
 def _owner(db, u, lid):
@@ -142,7 +182,7 @@ def put_note(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), d
 def leave(lid: str, b: dict = Body(default={}), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     l = _member(db, u, lid)
     if l.owner_id == u.id: raise HTTPException(400, "The creator can't leave their own Loop")
-    reason = b.get("reason")
+    reason = b.get("reason"); lock_loop(db, l)
     if reason is not None and reason not in EXIT_REASONS: raise HTTPException(400, "Unknown reason")
     l.members = [m for m in l.members if m["id"] != u.id]
     if reason:
@@ -180,7 +220,7 @@ def report(lid: str, format: str = Query("json", pattern="^(json|csv)$"), u: M.U
     from .score import loop_score
     by = {}
     for r in rs: by.setdefault(r.version, {}).setdefault(r.kind, 0); by[r.version][r.kind] += 1
-    out = {"loop": {"id": l.id, "title": l.title, "status": l.status, "members": len(l.members or [])},
+    out = {"loop": {"id": l.id, "title": l.title, "status": l.status, "members": len(live_members(l))},
            "score": loop_score(l, rs), "versions": {d.get("version"): {"title": d.get("title"), "reactions": by.get(d.get("version"), {}),
                                                                       "score": loop_score(l, rs, d.get("version"))} for d in l.drafts},
            "comments": [{"version": r.version, "kind": r.kind, "text": r.text} for r in rs if r.text][:200],
@@ -203,27 +243,30 @@ def heatmap(lid: str, u: M.User = Depends(current_user), db: Session = Depends(g
 # ---- PRD-036 request to join ----
 @router.put("/loops/{lid}/join")
 def set_join(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _owner(db, u, lid); cur = _kv(db, "join", lid, {"open": False, "theme": "", "requests": []})
+    lock_loop(db, _owner(db, u, lid)); cur = _locked_kv(db, "join", lid, {"open": False, "theme": "", "requests": []})
     cur = {**cur, "open": bool(b.get("open")), "theme": (b.get("theme") or "").strip()[:40]}
     _put(db, "join", lid, cur); db.commit(); return {"open": cur["open"], "theme": cur["theme"]}
 
 
 @router.get("/loops-open")  # not /loops/open: main.py's /loops/{loop_id} would catch it
 def open_loops(theme: str = Query("", max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .leaving import gone_for
     _gate(db, u); out = []
     for r in db.scalars(select(M.KV).where(M.KV.ns == "loopx", M.KV.key.like("join:%"))):
         v = r.value or {}
         if not v.get("open") or (theme and theme.lower() not in v.get("theme", "").lower()): continue
         l = db.get(M.Loop, r.key[5:])
-        if not l or l.status != "testing" or len(l.members or []) >= l.size_limit: continue
+        if not l or l.status != "testing" or len(live_members(l)) >= l.size_limit: continue
         o = db.get(M.User, l.owner_id)
-        out.append({"id": l.id, "title": l.title, "theme": v.get("theme"), "owner": o.handle if o else None, "room": l.size_limit - len(l.members or [])})
+        if gone_for(u, o): continue
+        out.append({"id": l.id, "title": l.title, "theme": v.get("theme"), "owner": o.handle if o else None, "room": l.size_limit - len(live_members(l))})
     return {"items": out[:100]}
 
 
 @router.post("/loops/{lid}/join-requests")
 def request_join(lid: str, b: dict = Body(default={}), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _gate(db, u); l = _loop(db, lid); cur = _kv(db, "join", lid, {"open": False, "theme": "", "requests": []})
+    _gate(db, u); l = _loop(db, lid); people_first(db, u.id, l.owner_id); cur = _locked_kv(db, "join", lid, {"open": False, "theme": "", "requests": []})
+    if u.suspended or (u.settings or {}).get("deletedAt"): db.rollback(); raise HTTPException(401, "This account has been deleted")
     if not cur.get("open") or l.status != "testing": raise HTTPException(409, "This Loop isn't taking requests")
     if u.id == l.owner_id or u.id in _members(l): raise HTTPException(409, "You're already in this Loop")
     from .routes_trust import is_teen
@@ -238,23 +281,27 @@ def request_join(lid: str, b: dict = Body(default={}), u: M.User = Depends(curre
 
 @router.get("/loops/{lid}/join-requests")
 def join_requests(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .leaving import hidden_from
     _owner(db, u, lid); cur = _kv(db, "join", lid, {"requests": []}); out = []
     for r in cur.get("requests", []):
-        x = db.get(M.User, r["uid"]); out.append({**r, "handle": x.handle if x else None, "name": x.name if x else None})
+        x = db.get(M.User, r["uid"])
+        if hidden_from(u, x): continue
+        out.append({**r, "handle": x.handle if x else None, "name": x.name if x else None})
     return {"items": out}
 
 
 @router.post("/loops/{lid}/join-requests/{uid}")
 def decide(lid: str, uid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    l = _owner(db, u, lid); cur = _kv(db, "join", lid, {"open": False, "theme": "", "requests": []})
+    l = lock_loop(db, _owner(db, u, lid), u.id, uid); cur = _locked_kv(db, "join", lid, {"open": False, "theme": "", "requests": []})
     reqs = [dict(r) for r in cur["requests"]]; r = next((r for r in reqs if r["uid"] == uid and r["status"] == "pending"), None)
     if not r: raise HTTPException(404, "No pending request")
     ok = bool(b.get("approve"))
     if ok:
-        if len(l.members or []) >= l.size_limit: raise HTTPException(409, "This Loop is full")
-        x = db.get(M.User, uid)
-        if not x: raise HTTPException(404, "User not found")
-        l.members = [*(l.members or []), {"id": x.id, "name": x.name, "hue": x.hue, "joinedAt": M.now_ms()}]
+        x = db.get(M.User, uid); why = why_not_join(db, l, x)
+        if why == "full": raise HTTPException(409, "This Loop is full")
+        if why == "closed": raise HTTPException(409, "This Loop isn't taking members")
+        if why not in (None, "member"): raise HTTPException(404, "User not found")   # gone, blocked or otherwise not possible since they asked
+        if why is None: add_member(l, x)
     r["status"] = "approved" if ok else "declined"; _put(db, "join", lid, {**cur, "requests": reqs})
     _notice(db, uid, "You're in the Loop" if ok else "Your request to join wasn't accepted", l.title if ok else "", lid)
     audit(db, u.handle, "loop.join." + r["status"], f"{lid} {uid}"); db.commit(); return {"status": r["status"]}
@@ -264,15 +311,18 @@ def decide(lid: str, uid: str, b: dict = Body(...), u: M.User = Depends(current_
 from .text_script import script_lang  # noqa: E402,F401  (shared with creator tools)
 
 
-def _names(l): return {m["id"]: m.get("name") for m in (l.members or [])}
+def _names(db, l):
+    from .leaving import leaving_ids
+    away = leaving_ids(db); return {m["id"]: m.get("name") for m in live_members(l) if m["id"] not in away}
 
 
 # PRD-008 fan persona cards — from what members actually did in this Loop (rules shown, not a model)
 @router.get("/loops/{lid}/personas")
 def personas(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    l = _owner(db, u, lid); rs = _reactions(db, lid); names = _names(l); out = []
+    l = _owner(db, u, lid); rs = _reactions(db, lid); names = _names(db, l); out = []
     for mid, name in names.items():
-        mine = [r for r in rs if r.member_id == mid]; kinds = {k: sum(1 for r in mine if r.kind == k) for k in ("share", "work", "forme", "skip")}
+        mine = [r for r in rs if r.member_id == mid and not r.anonymous];   # what was said without a name isn't put beside one
+        kinds = {k: sum(1 for r in mine if r.kind == k) for k in ("share", "work", "forme", "skip")}
         words = sum(len((r.text or "").split()) for r in mine)
         if not mine: p, why = "Quiet", "hasn't reacted yet"
         elif words >= 12 * len(mine): p, why = "Thoughtful critic", "writes detailed notes"
@@ -294,7 +344,7 @@ def kudos(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: 
     _put(db, "kudos", lid, {"reactions": [*given["reactions"], rid][-1000:]})
     tot = _kv(db, "kudosu", r.member_id, {"points": 0}); _put(db, "kudosu", r.member_id, {"points": tot["points"] + 1})
     _notice(db, r.member_id, "Your feedback helped", f"{u.name or u.handle} gave you kudos for your note on “{l.title}”", lid)
-    db.commit(); return {"points": tot["points"] + 1}
+    db.commit(); return {"points": tot["points"] + 1} if not r.anonymous else {"ok": True}   # a person's total would tell who it is
 
 
 @router.get("/me/loop-kudos")
@@ -310,11 +360,12 @@ def resend(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db:
     if v not in [d.get("version") for d in l.drafts]: raise HTTPException(400, "Unknown version")
     draft = b.get("draft") or {}
     if not isinstance(draft, dict) or len(str(draft)) > 4000: raise HTTPException(400, "Draft too large")
+    from .serial import reactor
     old = [r for r in _reactions(db, lid) if r.version == v]
     hist = _kv(db, "resends", lid, {"items": []})["items"]
     hist = [*hist, {"version": v, "at": M.now_ms(), "note": (b.get("note") or "").strip()[:300],
                     "previous": next((d for d in l.drafts if d.get("version") == v), {}),
-                    "reactions": [{"memberId": r.member_id, "kind": r.kind, "text": r.text, "at": r.at} for r in old]}][-50:]
+                    "reactions": [{"memberId": reactor(r), "kind": r.kind, "text": r.text, "at": r.at} for r in old]}][-50:]
     _put(db, "resends", lid, {"items": hist})
     for r in old: db.delete(r)
     allowed = {k: draft[k] for k in ("title", "hook", "caption", "hue", "durationSec", "synthetic") if k in draft}
@@ -327,7 +378,7 @@ def resend(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db:
 # PRD-027 private highlight reel of the best reactions (owner only; anonymous ones stay anonymous)
 @router.get("/loops/{lid}/highlights")
 def highlights(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    l = _owner(db, u, lid); names = _names(l); rank = {"forme": 3, "share": 2, "work": 1, "skip": 0}
+    l = _owner(db, u, lid); names = _names(db, l); rank = {"forme": 3, "share": 2, "work": 1, "skip": 0}
     rs = sorted([r for r in _reactions(db, lid) if (r.text or "").strip()], key=lambda r: (rank.get(r.kind, 0), len(r.text)), reverse=True)[:12]
     return {"items": [{"version": r.version, "kind": r.kind, "text": r.text, "by": None if r.anonymous else names.get(r.member_id), "at": r.at} for r in rs]}
 
@@ -343,25 +394,46 @@ def languages(lid: str, lang: str = Query("", max_length=8), u: M.User = Depends
 
 
 # ================= part 3 (PRD-025 gift access, PRD-053 thumbnail test) =================
-#   POST /loops/{id}/gift {handle, hours: 24|72|168}   owner; adds a temporary member (counts toward the size limit),
-#                                                      removed automatically when the time is up
+#   POST /loops/{id}/gift {handle, hours: 24|72|168}   owner; OFFERS temporary access (7 days to answer). Nobody is put into a Loop:
+#   POST /loops/{id}/gift/accept · /gift/decline       the person offered it; from accepting on the hours count, and they end by themselves
 #   POST /loops/{id}/thumbnails {urls: [2–3 own /media images]}   owner; replaces the current test
 #   POST /loops/{id}/thumbnails/vote {index}           a member, once per test
 #   GET  /loops/{id}/thumbnails                        everyone in the Loop sees options; the owner also sees votes
+OFFER_MS, QUIET_MS = 7 * 86_400_000, 14 * 86_400_000      # a week to answer; after a no or a silence nothing is offered again for a while
+def _offers(db, lid, lock: bool = False) -> list: return [o for o in (_locked_kv if lock else _kv)(db, "gifts", lid, {"items": []}).get("items", []) if isinstance(o, dict) and o.get("at", 0) > M.now_ms() - QUIET_MS]
+
+def my_offers(db, uid: str) -> list[dict]:
+    """For one's own export."""
+    return [{"loop": k.key[6:], "hours": o.get("hours"), "at": o.get("at"), "declined": bool(o.get("no"))} for k in db.scalars(select(M.KV).where(M.KV.ns == "loopx", M.KV.key.like("gifts:%"))) for o in ((k.value or {}).get("items") or []) if isinstance(o, dict) and o.get("uid") == uid] + [{"loop": k.key[8:], "supporter": True, "until": k.value[uid]} for k in db.scalars(select(M.KV).where(M.KV.ns == "creator", M.KV.key.like("loopinv:%"))) if isinstance(k.value, dict) and uid in k.value]
+
 @router.post("/loops/{lid}/gift")
-def gift(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def gift(lid: str, b: dict = Body(...), u: M.User = Depends(write_limit("friend_request")), db: Session = Depends(get_db)):
     l = _owner(db, u, lid); hrs = b.get("hours", 24)
     if hrs not in (24, 72, 168): raise HTTPException(400, "hours: 24, 72 or 168")
     h = str(b.get("handle", "")).strip(); h = h if h.startswith("@") else "@" + h
-    x = db.scalar(select(M.User).where(M.User.handle == h))
-    from .v2common import blocked_between
-    if not x or x.id == u.id or blocked_between(db, u.id, x.id): raise HTTPException(404, "User not found")
-    if x.id in _members(l): raise HTTPException(409, "Already in this Loop")
-    if len(l.members or []) >= l.size_limit: raise HTTPException(409, "This Loop is full")
-    until = M.now_ms() + hrs * 3_600_000
-    l.members = [*(l.members or []), {"id": x.id, "name": x.name, "hue": x.hue, "joinedAt": M.now_ms(), "giftUntil": until}]
-    _notice(db, x.id, f"{u.name or u.handle} gave you access to a Loop", f"Until {time.strftime('%d %b %H:%M', time.gmtime(until / 1000 + IST))} IST", lid)
-    audit(db, u.handle, "loop.gift", f"{lid} {x.handle} {hrs}h"); db.commit(); return {"until": until}
+    x = db.scalar(select(M.User).where(M.User.handle == h)); lock_loop(db, l, u.id, x.id if x else ""); why = why_not_join(db, l, x)
+    if why == "member": raise HTTPException(409, "Already in this Loop")
+    if why == "full": raise HTTPException(409, "This Loop is full")
+    if why == "closed": raise HTTPException(409, "This Loop isn't taking members")
+    if why: raise HTTPException(404, "User not found")
+    items = _offers(db, lid, True)
+    if not any(o["uid"] == x.id for o in items):   # offered already, said no or said nothing: for two weeks no second notice, and the same answer (nobody has to explain a no)
+        if len(items) >= 50: raise HTTPException(409, "Too many open offers. Wait for answers first.")
+        _put(db, "gifts", lid, {"items": [*items, {"uid": x.id, "hours": hrs, "at": M.now_ms()}]})
+        _notice(db, x.id, f"{u.name or u.handle} offers you access to a Loop", f"For {hrs} hours from when you accept. You can say no; you are not in it yet.", lid)
+        audit(db, u.handle, "loop.gift", f"{lid} {x.handle} {hrs}h")
+    db.commit(); return {"offered": True, "hours": hrs}
+
+@router.post("/loops/{lid}/gift/{answer}")
+def gift_answer(lid: str, answer: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if answer not in ("accept", "decline"): raise HTTPException(404, "Not found")
+    _gate(db, u); l = _loop(db, lid); lock_loop(db, l, u.id, l.owner_id); items = _offers(db, lid, True); o = next((x for x in items if x["uid"] == u.id and not x.get("no") and x["at"] > M.now_ms() - OFFER_MS), None); why = why_not_join(db, l, u)
+    if not o or (answer == "accept" and why not in (None, "full")): db.rollback(); raise HTTPException(404, "This offer isn't valid any more")
+    if answer == "accept":
+        if why == "full": raise HTTPException(409, "This Loop is full")
+        add_member(l, u, giftUntil=M.now_ms() + o["hours"] * 3_600_000); _notice(db, l.owner_id, "Someone accepted your Loop gift", u.handle, lid)
+    _put(db, "gifts", lid, {"items": [x for x in items if x["uid"] != u.id] + ([{"uid": u.id, "at": M.now_ms(), "no": True}] if answer == "decline" else [])}); audit(db, u.handle, f"loop.gift_{answer}", lid); db.commit()
+    return {"joined": answer == "accept"}
 
 
 @router.post("/loops/{lid}/thumbnails")
@@ -390,6 +462,7 @@ def thumbs(lid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     if u.id != l.owner_id and u.id not in _members(l): raise HTTPException(404, "Loop not found")
     t = _kv(db, "thumb", lid, None)
     if not t: return {"test": None}
-    out = {"id": t["id"], "urls": t["urls"], "myVote": t["votes"].get(u.id)}
+    from .media_links import links
+    out = {"id": t["id"], "urls": links(db, t["urls"], l.owner_id), "myVote": t["votes"].get(u.id)}
     if u.id == l.owner_id: out["votes"] = [sum(1 for v in t["votes"].values() if v == i) for i in range(len(t["urls"]))]
     return {"test": out}

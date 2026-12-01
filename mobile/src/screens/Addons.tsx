@@ -183,7 +183,7 @@ export function HushTab({ route }: any) {
 }
 
 // ---------------- Hush · Safe Arrival ----------------
-type SA = { id: string; note: string; dueAt: number; status: string; user: U; watchers: U[] };
+type SA = { id: string; warning?: string | null; note: string; dueAt: number; status: string; user: U; watchers: U[] };
 export function SafeArrival() {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ mine: SA | null; watching: SA[] }>('/addons/safe-arrival');
   const [fr] = useLoad<{ friends: { id: string; name: string; handle: string }[] }>('/friends');
@@ -193,8 +193,9 @@ export function SafeArrival() {
   return <View style={{ flex: 1 }}><Screen>
     <Header title="Safe Arrival" sub="Your people get a nudge if you don’t check in" />
     {!d ? <Wait err={err} retry={reload} /> : d.mine ? <Card style={{ borderColor: d.mine.status === 'alerted' ? C.danger : C.violet }}>
-      <Text style={T.tiny}>{d.mine.status === 'alerted' ? 'OVERDUE — YOUR WATCHERS WERE ALERTED' : 'ACTIVE'}</Text>
+      <Text style={T.tiny}>{d.mine.status === 'alerted' ? (d.mine.warning ? 'OVERDUE' : 'OVERDUE — YOUR WATCHERS WERE ALERTED') : 'ACTIVE'}</Text>
       <Text style={[T.h2, { marginTop: 4 }]}>Check in by {when(d.mine.dueAt)}</Text>
+      {d.mine.warning ? <Text accessibilityRole="alert" style={[T.body, { color: C.danger, fontWeight: '700', marginTop: 6 }]}>{d.mine.warning}. Start it again with someone else.</Text> : null}
       <Text style={T.small}>{d.mine.note || 'No note'} · watching: {d.mine.watchers.map(x => x?.name).join(', ')}</Text>
       <Btn title="I’ve arrived safely" icon="check" style={{ marginTop: S.md }} onPress={() => act('arrived')} />
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small kind="ghost" title="+15 min" onPress={() => act('extend', 15)} style={{ flex: 1 }} /><Btn small kind="ghost" title="+1 hour" onPress={() => act('extend', 60)} style={{ flex: 1 }} /><Btn small kind="danger" title="Cancel" onPress={() => act('cancel')} style={{ flex: 1 }} /></View>

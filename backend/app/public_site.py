@@ -125,7 +125,8 @@ summary{{font-weight:700;cursor:pointer}}.av{{width:72px;height:72px;border-radi
 
 
 def _visible_user(u: M.User | None) -> bool:
-    if not u or u.suspended or not u.verified: return False
+    from .leaving import leaving
+    if not u or u.suspended or not u.verified or leaving(u): return False
     p = u.profile or {}
     from .private_account import is_private
     return not (is_private(u) or p.get("hidden") or p.get("teen"))
@@ -207,6 +208,9 @@ def delete_account(req: Request, db: Session = Depends(get_db)):
     from .routes_trust import ua
     try: grace = int(ua(db, "privacy.deletionGraceDays"))
     except Exception: grace = 30
+    from .erasure_hold import held      # ERASURE_HOLD: the erasure waits for a review, so no date is promised
+    when = ("You are signed out on every device at once. Your account is then fully erased after a review, within the period the law allows. Signing back in before it is erased cancels the deletion." if held() else
+            f"Your account is erased <b>{grace} days</b> after you ask. Signing back in during those {grace} days cancels the deletion.")
     app = os.environ.get("APP_WEB_URL", "").rstrip("/")
     web = f'<li>On the web: open <a href="{E(app)}/">the VibeLoop web app</a>, sign in, then do the same steps.</li>' if app else ""
     body = f"""<h1>Delete your VibeLoop account</h1>
@@ -215,13 +219,13 @@ def delete_account(req: Request, db: Session = Depends(get_db)):
 {web}
 <li>Type your @ID to confirm. You are signed out on every device.</li>
 <li>Can't sign in? Use <b>Recover your account</b> on the sign-in screen, or email the grievance officer listed in our <a href="{E(cfg(req)['base'])}/legal/privacy">Privacy Policy</a>, and ask for deletion. We confirm it is your account before acting.</li></ol></div>
-<div class="card"><h2>When it happens</h2><p>Your account is erased <b>{grace} days</b> after you ask. Signing back in during those {grace} days cancels the deletion.</p></div>
+<div class="card"><h2>When it happens</h2><p>{when}</p></div>
 <div class="card"><h2>What is deleted</h2><ul><li>Your profile, @ID, bios, photos, videos, Drops, Blinks, Flicks, comments, reactions, saved items, follows and friends.</li>
 <li>Devices, sessions, push tokens, settings, location history and every add-on record that belongs to you.</li></ul></div>
 <div class="card"><h2>What is kept, and why</h2><ul><li>Payment, payout, tax (GST) and invoice records are kept as long as Indian tax and accounting law requires, linked to an anonymised record, not your name.</li>
 <li>Messages you sent stay in the other people's chats (as in any messenger) and show "Deleted account".</li>
 <li>Reports and safety actions may be kept where the law requires (for example IT Rules 2021), without your profile.</li></ul></div>"""
-    return page(req, "Delete your VibeLoop account", f"How to delete your VibeLoop account and data: in the app or on request. Erased after {grace} days.", body, "/delete-account")
+    return page(req, "Delete your VibeLoop account", ("How to delete your VibeLoop account and data: in the app or on request. Erased after a review." if held() else f"How to delete your VibeLoop account and data: in the app or on request. Erased after {grace} days."), body, "/delete-account")
 
 
 @router.get("/about", response_class=HTMLResponse)
@@ -458,6 +462,7 @@ def get_seo(u: M.User = Depends(current_user)):
 
 @me_router.put("/me/seo")
 def put_seo(b: SeoIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     if b.indexProfile and not _visible_user(u): raise HTTPException(403, "Only public adult profiles can appear in search engines")
     s = dict(u.social or {}); pv = dict(s.get("privacy") or {}); pv["searchEngines"] = b.indexProfile; s["privacy"] = pv; u.social = s; db.commit()
     return get_seo(u)

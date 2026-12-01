@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from .adult import is_known_adult
 from . import models as M
 from .db import get_db
 from .perms import perm
@@ -45,10 +46,10 @@ def check(db: Session, u: M.User) -> dict:
     posts = db.scalar(select(func.count()).select_from(M.Post).where(M.Post.author_id == u.id, M.Post.hidden == False)) or 0  # noqa: E712
     days = max(0, (M.now_ms() - (u.created_at or M.now_ms())) // DAY)
     strikes = _strikes(db, u.id)
-    adult = bool(prof.get("birthDate")) and not prof.get("teen")  # same rule as business ads: a known adult
+    adult = is_known_adult(u)  # same rule as business ads: a known adult
     rules = [
         {"id": "adult", "ok": adult, "need": "18 or older", "have": "adult" if adult else ("under 18" if prof.get("teen") else "birth date not set"),
-         "fix": "Add your date of birth in Settings → Account." if not prof.get("teen") else "Earning features open when you turn 18."},
+         "fix": "Add your date of birth in Edit profile." if not prof.get("teen") else "Earning features open when you turn 18."},
         {"id": "good_standing", "ok": not u.suspended, "need": "account in good standing", "have": "suspended" if u.suspended else "ok", "fix": "Resolve the account restriction with support."},
         {"id": "account_age", "ok": days >= c["minAccountDays"], "need": f"account at least {c['minAccountDays']} days old", "have": f"{days} days", "fix": "Keep posting — this unlocks with time."},
         {"id": "followers", "ok": followers >= c["minFollowers"], "need": f"{c['minFollowers']} followers", "have": str(followers), "fix": "Grow your audience with original posts."},

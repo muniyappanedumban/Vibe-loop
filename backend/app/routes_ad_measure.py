@@ -114,7 +114,7 @@ def match_user(db: Session, adv_id: str, ev: dict) -> tuple[M.User | None, str |
 
 def attribute(db: Session, adv_id: str, u: M.User | None, at: int, hint: str | None) -> tuple[str | None, str]:
     from .ads_auction import trackable
-    if not trackable(u): return None, "none"   # not a known adult, or switched off: not attributed; the conversion itself still counts
+    if not trackable(u, db): return None, "none"   # not a known adult, or switched off: not attributed; the conversion itself still counts
     camps = select(A.Campaign.id).where(A.Campaign.advertiser_id == adv_id)
     last = lambda kind, win: db.scalar(select(A.AdEvent.campaign_id).where(A.AdEvent.user_id == u.id, A.AdEvent.kind == kind,  # noqa: E731
                                                                            A.AdEvent.campaign_id.in_(camps), A.AdEvent.at <= at, A.AdEvent.at >= at - win).order_by(A.AdEvent.at.desc()).limit(1))
@@ -135,7 +135,7 @@ def record(db: Session, adv_id: str, ev: dict, source: str, user: M.User | None 
     if user is None: user, hint = match_user(db, adv_id, ev)
     cid, how = attribute(db, adv_id, user, at, hint)
     from .ads_auction import trackable
-    who = user.id if trackable(user) else None   # nobody else's id is kept
+    who = user.id if trackable(user, db) else None   # nobody else's id is kept
     cv = AdConversion(advertiser_id=adv_id, event=ev["event"], event_id=eid, value=max(0, min(int(ev.get("value") or 0), 100_000_000)), source=source,
                       user_id=who, campaign_id=cid, attribution=how, at=at)
     try:
@@ -217,7 +217,7 @@ def landing(cid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     url = (c.creative or {}).get("url") or (db.scalar(select(AdCreative.url).where(AdCreative.campaign_id == cid, AdCreative.status == "approved", AdCreative.url != "").limit(1)) or "")
     if not url: raise HTTPException(404, "No landing page")
     from .ads_auction import trackable
-    if not trackable(u): return {"url": url}  # no tracking id: not a known adult, or switched off
+    if not trackable(u, db): return {"url": url}  # no tracking id: not a known adult, or switched off
     return {"url": url + ("&" if "?" in url else "?") + "vlclid=" + click_id(u.id, cid, M.now_ms(), c.advertiser_id)}
 
 
@@ -239,13 +239,13 @@ def measure_setup(u: M.User = Depends(current_user), db: Session = Depends(get_d
     return {"hasKey": bool(k.get("keySha")), "pixelId": k.get("pixelId"), "events": list(EVENTS),
             "attribution": {"clickDays": CLICK_WINDOW // DAY, "viewDays": VIEW_WINDOW // DAY}}
 
-def _day(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc).strftime("%Y-%m-%d")
+def _day(ms: int) -> str: from .activity import today; return today(ms)      # an India day (was UTC: F-DAY)
 
 PEOPLE_MIN = 50
 def people_by_month(db: Session, c: A.Campaign) -> list[dict]:
     """What an advertiser learns about conversions: per campaign and calendar month how many different people, in tens, from 50 on. No event name, day, arm or value. A month is counted once, from the
     3rd of the next one, and stays as it is for ever: whoever controls every event learns at most whether 50 people were passed in a month."""
-    now = dt.datetime.fromtimestamp(M.now_ms() / 1000, dt.timezone.utc); start = dt.datetime.fromtimestamp(c.start_at / 1000, dt.timezone.utc); out = []
+    now = dt.datetime.fromtimestamp(M.now_ms() / 1000, dt.timezone.utc); start = dt.datetime.fromtimestamp(max(c.start_at or 0, c.at or 0) / 1000, dt.timezone.utc); out = []
     y, m = start.year, start.month
     while len(out) < 120:
         ny, nm = (y + 1, 1) if m == 12 else (y, m + 1)

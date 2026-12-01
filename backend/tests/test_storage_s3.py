@@ -34,8 +34,11 @@ def s3(mdir, monkeypatch):
         yield storage.client()
     storage._reset()
 
-def photo(client, h, data=None):
+def photo(client, h, data=None, public=True):
+    """public: as if it was posted (these tests are about where a file lies, not who may open it; test_media_unpublished is). False: never published."""
     r = client.post("/media", headers=h, files={"file": ("p.jpg", data or jpeg_with_exif(), "image/jpeg")}); assert r.status_code == 200, r.text
+    if public:
+        with SessionLocal() as db: db.get(M.MediaFile, r.json()["id"]).public = True; db.commit()
     return r.json()["url"].split("/")[-1], r.json()
 
 def media_files(mdir): return sorted(f for f in os.listdir(mdir) if routes_media.NAME_RE.match(f))
@@ -176,12 +179,14 @@ def test_resumable_upload_keeps_its_name_and_complete_stays_idempotent(client, r
 
 # ---------- serving ----------
 def test_private_media_signed_link_redirects_and_bearer_streams(client, riya, s3):
-    name, up = photo(client, riya); grant(up["id"])
+    name, up = photo(client, riya, public=False); grant(up["id"])
     stored = obj(s3, name)["Body"].read()
     assert client.get(f"/media/{name}", follow_redirects=False).status_code == 404                      # no proof, no file
-    link = routes_media.signed_attachment({"url": f"/media/{name}"})["url"]
+    link = routes_media.signed_attachment({"url": f"/media/{name}"}, ttl=3600)["url"]      # a long signature (at least 15 min left): the S3 link still gets only the usual 300 s
     g = client.get(link, follow_redirects=False); q = query(g.headers["location"])
     assert g.status_code == 307 and g.headers["cache-control"] == "no-store" and q["X-Amz-Expires"] == "300" and q["response-cache-control"] == "private, max-age=3600"
+    short = routes_media.signed_attachment({"url": f"/media/{name}"}, ttl=60)["url"]      # a signature with at most 75 s left: the S3 link never outlives it
+    q2 = query(client.get(short, follow_redirects=False).headers["location"]); assert 1 <= int(q2["X-Amz-Expires"]) <= 75
     o = client.get(f"/media/{name}", headers=riya, follow_redirects=False)                              # owner with a bearer token: streamed by the API
     assert o.status_code == 200 and o.content == stored and o.headers["content-type"] == "image/jpeg" and "sandbox" in o.headers["content-security-policy"]
     with SessionLocal() as db:                                                                          # someone else: only if they're in that chat
@@ -190,19 +195,19 @@ def test_private_media_signed_link_redirects_and_bearer_streams(client, riya, s3
     assert client.get(f"/media/{name}", headers=login(client, "u1@demo.vibeloop.app"), follow_redirects=False).status_code == (200 if member else 404)
 
 def test_view_once_link_never_outlives_its_minute(client, riya, s3):
-    name, up = photo(client, riya); set_media(up["id"], view_once=True)
+    name, up = photo(client, riya, public=False); set_media(up["id"], view_once=True)
     g = client.get(routes_media.snap_link(f"/media/{name}"), follow_redirects=False); q = query(g.headers["location"])
     assert g.status_code == 307 and int(q["X-Amz-Expires"]) <= 60 and q["response-cache-control"] == "no-store" and g.headers["cache-control"] == "no-store"
     assert client.get(f"/media/{name}", follow_redirects=False).status_code == 404
 
 def test_documents_download_as_attachments(client, riya, s3):
-    up = resumable(client, riya, "Plan (final).pdf", PDF); name = up["url"].split("/")[-1]
+    up = resumable(client, riya, "Plan (final).pdf", PDF); name = up["url"].split("/")[-1]; set_media(up["id"] if "id" in up else name.split(".")[0], public=True)
     g = client.get(f"/media/{name}", follow_redirects=False); q = query(g.headers["location"])
     assert g.status_code == 307 and q["response-content-type"] == "application/pdf" and q["response-content-disposition"] == 'attachment; filename="Plan final.pdf"'
 
 def test_held_media_is_streamed_to_owner_and_staff_only(client, riya, admin, s3):
     cfg(client, admin, {"safety": {"scanUploads": True}})
-    name, up = photo(client, riya); _join_background_scans()
+    name, up = photo(client, riya, public=False); _join_background_scans()
     assert row(up["id"]).scan_status == "pending" and storage.exists(name)
     assert client.get(f"/media/{name}", follow_redirects=False).status_code == 404                      # held from the public: no URL at all
     for who in (riya, admin):
@@ -235,7 +240,7 @@ def test_scanner_plug_gets_a_link_it_can_really_open(client, riya, admin, s3, mo
     import types, threading as _th
     monkeypatch.setattr(T, "threading", types.SimpleNamespace(**{**{k: getattr(_th, k) for k in dir(_th) if not k.startswith("_")}, "Thread": Deferred}))   # only routes_trust's threads; boto3's own workers stay real
     cfg(client, admin, {"safety": {"scanUploads": True}})
-    data = jpeg_with_exif(); name, up = photo(client, riya, data)
+    data = jpeg_with_exif(); name, up = photo(client, riya, data, public=False)
     assert scheduled == [(T._scan_async, (up["id"],))]                       # exactly one scan, scheduled once the row was committed
     assert row(up["id"]).scan_status == "pending"
     scheduled[0][0](*scheduled[0][1])                                         # run it now, after the upload finished (as the thread would)
@@ -248,7 +253,7 @@ def test_scanner_plug_gets_a_link_it_can_really_open(client, riya, admin, s3, mo
 
 def test_bad_signature_is_404_not_500(client, riya, mdir, monkeypatch):
     monkeypatch.delenv("MEDIA_BACKEND", raising=False)
-    name, up = photo(client, riya); grant(up["id"])
+    name, up = photo(client, riya, public=False); grant(up["id"])
     assert client.get(f"/media/{name}?exp=9999999999&sig=%C3%A9%C3%A9", follow_redirects=False).status_code == 404
 
 def test_file_moved_to_bucket_mid_request_is_answered_from_bucket(client, riya, s3, mdir, monkeypatch):
@@ -342,7 +347,7 @@ def test_render_end_to_end_in_s3_mode(client, riya, s3, mdir, tmp_path):
 def test_tool_copies_before_the_switch_then_restores_for_rollback(client, riya, s3, mdir, monkeypatch, capsys):
     from app import media_to_s3 as tool
     monkeypatch.setenv("MEDIA_BACKEND", "local")                              # the copy is made BEFORE switching the backend
-    up = resumable(client, riya, "holiday.jpeg", jpeg_with_exif()); name = up["url"].split("/")[-1]
+    up = resumable(client, riya, "holiday.jpeg", jpeg_with_exif()); name = up["url"].split("/")[-1]; set_media(name.split(".")[0], public=True)
     (mdir / "bbbbbbbbbbbbbbbbbbbbbbbb.jpg").write_bytes(b"no row")
     original = (mdir / name).read_bytes()
     assert tool.main(["--dry-run"]) == 0 and keys(s3) == [] and "would copy " + name in capsys.readouterr().out

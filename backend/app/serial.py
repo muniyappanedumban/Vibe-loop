@@ -5,28 +5,62 @@ from . import models as M
 from .post_edit import edit_json, media_json
 from .score import loop_score
 
+def reactor(r: M.Reaction) -> str:
+    """Who reacted, as far as it may be said: the member, or for an anonymous one a label that is the same for that person within this Loop (so people can be counted),
+    differs from Loop to Loop, isn't the label of anything they said with their name, and can't be worked out from the member list without the server's key."""
+    if not r.anonymous: return r.member_id
+    import hashlib, hmac
+    from .config import JWT_SECRET
+    return "anon_" + hmac.new(JWT_SECRET.encode(), f"loop-reaction:{r.loop_id}:{r.member_id}".encode(), hashlib.sha256).hexdigest()[:16]
+
 def loop_json(db: Session, l: M.Loop, rs: list | None = None) -> dict:
+    from .leaving import leaving_ids
+    from .routes_loop_extras import live_members
+    away = leaving_ids(db)      # the copied name in Loop.members is filtered where it is shown; the row stays, so cancelling brings it back
     if rs is None: rs = db.scalars(select(M.Reaction).where(M.Reaction.loop_id == l.id).order_by(M.Reaction.at)).all()
     return {"id": l.id, "title": l.title, "template": l.template, "sizeLimit": l.size_limit, "minScore": l.min_score, "windowHours": l.window_hours,
-            "members": l.members, "drafts": l.drafts, "status": l.status, "openedAt": l.opened_at, "invite": l.invite, "notes": l.notes,
+            "members": [m for m in live_members(l) if m["id"] not in away], "drafts": l.drafts, "status": l.status, "openedAt": l.opened_at, "invite": l.invite, "notes": l.notes,
             "silent": l.silent, "paidOnly": l.paid_only, "dna": l.dna, "failReason": l.fail_reason, "demo": l.demo, "score": loop_score(l, rs),
-            "reactions": [{"id": r.id, "memberId": r.member_id, "version": r.version, "kind": r.kind, "text": r.text, "at": r.at, "anonymous": r.anonymous} for r in rs]}
+            "reactions": [{"id": r.id, "memberId": reactor(r) if r.member_id not in away else "left", "version": r.version, "kind": r.kind, "text": r.text, "at": r.at, "anonymous": r.anonymous} for r in rs]}
 
 def me_id(uid: str, me: M.User) -> str: return "me" if uid == me.id else uid
 
 POST_COMMENTS_INLINE = 50  # comments embedded per post; the full list is paged via GET /posts/{id}/comments
+
+import re as _re
+COORDS = _re.compile(r"-?\d{1,3}\.\d+\s*,\s*-?\d{1,3}\.\d+")   # vibeloop4 #64: an exact position written as a place name
+
+def safe_place(v: str | None) -> str | None:
+    """A place name never carries coordinates out of the server (older rows stored "Near 12.97, 77.59")."""
+    return None if not v or COORDS.search(v) else v
+
+def no_coords(v: str | None) -> str | None:
+    """On write: a place that is really a position is refused, not stored."""
+    if v and COORDS.search(v):
+        from fastapi import HTTPException; raise HTTPException(400, "A place is a name, not coordinates")
+    return v
+
+def area(p: M.Post) -> tuple[float, float] | None:
+    """THE position of a Drop for anybody but its author: the area (two decimals, about 1 km), whatever a client once sent. None without a place (it may have been taken away)."""
+    if not (p.place or "").strip() or p.lat is None or p.lng is None: return None
+    return round(p.lat, 2), round(p.lng, 2)
+
+def position(p: M.Post, me: M.User) -> dict:
+    """In an answer: the author gets what is stored, everybody else area()."""
+    la, ln = (p.lat, p.lng) if me is not None and p.author_id == me.id else area(p) or (None, None)
+    return {"lat": la, "lng": ln}
 
 def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> dict:
     """pre = output of preload_posts() for batch serialization (feed/bootstrap); None → per-post queries."""
     if pre is None: pre = preload_posts(db, [p])
     counts = dict(p.seed_reactions or {})
     for k, n in pre["reacts"].get(p.id, {}).items(): counts[k] = counts.get(k, 0) + n
-    cms = pre["comments"].get(p.id, [])
-    return {"id": p.id, "by": me_id(p.author_id, me), "kind": p.kind, "text": p.text, "hue": p.hue, "mood": p.mood, "interest": p.interest, "place": p.place,
+    cms = [c for c in pre["comments"].get(p.id, []) if c.by == me.id or c.by not in pre["away"]]
+    return {"id": p.id, "by": me_id(p.author_id, me), "kind": p.kind, "text": p.text, "hue": p.hue, "mood": p.mood, "interest": p.interest, "place": safe_place(p.place),
             "bg": p.bg, "slides": p.slides, "at": p.at, "shares": p.shares, "views": p.views, "mine": p.author_id == me.id,
             "reactions": {**{k: counts.get(k, 0) for k in ["heart", "fire", "laugh", "touch", "clap", "boom"]}, **{k: n for k, n in counts.items() if k.startswith("m") and n >= 1}},
             "comments": [{"by": me_id(c.by, me), "text": c.text, **({"mediaUrl": c.media_url} if c.media_url else {}), **({"moji": c.moji} if c.moji is not None else {})} for c in cms],  # Rich Replies show in previews
-            "mediaUrl": p.media_url, "lens": p.lens, "lat": p.lat, "lng": p.lng, "tags": p.tags or [], "collab": p.collab, "sound": p.sound, "audience": p.audience,
+            "mediaUrl": p.media_url, "lens": p.lens, **position(p, me), "tags": p.tags or [], "collab": p.collab, "sound": p.sound, "audience": p.audience,
             "mediaKind": p.media_kind, "edit": edit_json(p.edit, (pre.get("duet") or {}).get((p.edit or {}).get("duetOf")), p.id not in (pre.get("autocap") or ())), "canvas": p.canvas, "media": media_json(p.media) or ([{"url": p.media_url, "kind": p.media_kind or "image"}] if p.media_url else []),
             "publishAt": p.publish_at, "scheduled": p.publish_at is not None, "pinned": bool(p.pinned_at), "commentCount": pre["ccount"].get(p.id, 0),
             "poll": ({"q": p.poll["q"], "options": [{"text": o["text"], "votes": o["votes"]} for o in p.poll["options"]], "myVote": (p.poll.get("voters") or {}).get(me.id)} if p.poll else None)}
@@ -54,7 +88,8 @@ def counts_hidden(social) -> bool:
 def preload_posts(db: Session, posts: list) -> dict:
     """3 queries for any number of posts (reaction counts, inline comments via window function, comment totals) — no N+1."""
     ids = [p.id for p in posts]
-    out = {"reacts": {}, "comments": {}, "ccount": {}, "hide": set()}
+    from .leaving import leaving_ids
+    out = {"reacts": {}, "comments": {}, "ccount": {}, "hide": set(), "away": leaving_ids(db) if ids else set()}
     if not ids: return out
     for pid, k, n in db.execute(select(M.PostReaction.post_id, M.PostReaction.key, func.count()).where(M.PostReaction.post_id.in_(ids)).group_by(M.PostReaction.post_id, M.PostReaction.key)):
         out["reacts"].setdefault(pid, {})[k] = n
@@ -99,8 +134,12 @@ def chat_json(db: Session, c: M.Chat, me: M.User, msgs: list | None = None) -> d
     return {"id": c.id, "title": c.title, "group": c.group, "members": [m for m in c.members if m != me.id], "pinned": st.get("pinned", False), "muted": st.get("muted", False),
             "request": st.get("request", False), "msgs": [{"id": m.id, "from": me_id(m.sender, me), "text": m.text, "at": m.at, "react": m.react} for m in msgs]}
 
+def _refused(u: M.User) -> bool:
+    from .routes_deactivate import refused
+    return refused(u)
+
 def user_admin_json(u: M.User) -> dict:
-    return {"id": u.id, "email": u.email, "handle": u.handle, "name": u.name, "role": u.role, "suspended": u.suspended, "mfaRequired": u.mfa_required, "twoFactor": bool(u.totp_secret), "createdAt": u.created_at,
+    return {"id": u.id, "email": u.email, "handle": u.handle, "name": u.name, "role": u.role, "suspended": _refused(u), "deactivated": u.suspended and not _refused(u), "mfaRequired": u.mfa_required, "twoFactor": bool(u.totp_secret), "createdAt": u.created_at,
             "avatar": u.avatar_social or u.avatar_chat, "lastSeenAt": u.last_seen_at}
 
 

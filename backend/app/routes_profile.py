@@ -54,11 +54,13 @@ def apply_v4_profile(db: Session, u: M.User, d: dict):
 class MoodIn(BaseModel): moji: int = Field(ge=0, le=10000); text: str | None = Field(default=None, max_length=80)
 @router.put("/me/mood")
 def put_mood(b: MoodIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     md = {"moji": b.moji, "text": (b.text or "").strip(), "at": M.now_ms()}
     u.profile = {**(u.profile or {}), "moodDrop": md}; db.commit(); return {**md, "expiresAt": md["at"] + 86_400_000}
 
 @router.delete("/me/mood")
 def clear_mood(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     p = dict(u.profile or {}); p.pop("moodDrop", None); u.profile = p; db.commit(); return {"ok": True}
 
 # ---------- staff: member detail (staff see last seen regardless of privacy) ----------
@@ -69,8 +71,9 @@ def admin_user_detail(uid: str, a: M.User = Depends(perm("users")), db: Session 
     c = lambda m, *w: db.scalar(select(func.count()).select_from(m).where(*w))
     p = prof(u)
     from .auth_otp import mask_phone
+    from .signup_proof import says_proved
     return {**user_admin_json(u), "hue": u.hue, "verified": bool(u.verified), "phone": mask_phone(u.phone) if u.phone else None,
-            "phoneVerified": bool(u.phone_verified), "emailVerified": bool(u.email_verified or u.verified), "avatarSocial": u.avatar_social, "avatarChat": u.avatar_chat, "cover": u.cover,
+            "phoneVerified": bool(u.phone_verified), "emailVerified": says_proved(db, u), "avatarSocial": u.avatar_social, "avatarChat": u.avatar_chat, "cover": u.cover,
             "lastSeenAt": u.last_seen_at, "lastSeenVisible": u.last_seen_visible is not False, "city": u.city, "state": u.state or "", "country": p.get("country"),
             "lang": p.get("lang"), "pronouns": u.pronouns or "", "links": u.links or [], "bio": u.bio, "chatBio": p.get("chat_bio", ""), "moodDrop": mood_drop(u),
             "counts": {"posts": c(M.Post, M.Post.author_id == u.id), "friends": c(M.Friend, M.Friend.user_id == u.id),

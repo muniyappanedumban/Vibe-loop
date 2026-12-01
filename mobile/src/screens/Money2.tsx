@@ -1,5 +1,5 @@
 // Admin-switchable money features. Each screen renders only when the server config enables it (money && feature).
-// Payments use the provider's hosted checkout (Razorpay / Cashfree payment links) — no card data touches the app.
+// Payments use the payment provider's hosted checkout (one checkout: the server picks the gateway) — no card data touches the app.
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking, StyleSheet, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -27,8 +27,6 @@ export async function checkout(path: string, body: any, show: (m: string, k?: 'o
     if (r.payUrl) { show(r.testMode ? 'Opening TEST checkout…' : 'Opening secure checkout…'); Linking.openURL(r.payUrl); if (r.orderId) openPaymentResult(r.orderId); } else show(r.message ?? 'Order created', 'ok');
   } catch (e: any) { show(e.message, 'err'); }
 }
-const Provider = ({ v, set }: { v: string; set: (x: string) => void }) => (
-  <View style={{ flexDirection: 'row', gap: 8, marginVertical: 8 }}><Chip label="Razorpay" active={v === 'razorpay'} onPress={() => set('razorpay')} /><Chip label="Cashfree" active={v === 'cashfree'} onPress={() => set('cashfree')} /></View>);
 /** Which ways to pay are switched on (Mission Control → payment methods, /app-config payments.methods). The hosted
  *  checkout shows exactly these; this line just tells people before they tap Buy. Older servers: nothing shown. */
 function PayMethods() {
@@ -66,7 +64,7 @@ export function Purchases({ navigation }: any) {
 }
 
 export function Stash({ navigation }: any) {
-  const on = useMoney('store'); const tr = useT(); const [items, setItems] = useState<Product[]>([]); const [err, setErr] = useState<string | null>(null); const [loading, setLoading] = useState(true); const [prov, setProv] = useState('razorpay'); const { toast, show } = useToast();
+  const on = useMoney('store'); const tr = useT(); const [items, setItems] = useState<Product[]>([]); const [err, setErr] = useState<string | null>(null); const [loading, setLoading] = useState(true); const { toast, show } = useToast();
   const [title, setTitle] = useState(''); const [price, setPrice] = useState(''); const [desc, setDesc] = useState(''); const [adding, setAdding] = useState(false);
   const load = () => { if (!online()) { setErr('Sign in to see the Kiosk.'); setLoading(false); return; } setErr(null); setLoading(true); call<Product[]>('GET', '/store').then(setItems).catch(e => setErr(e.message)).finally(() => setLoading(false)); };
   useEffect(() => { if (on) load(); }, [on]);
@@ -83,7 +81,7 @@ export function Stash({ navigation }: any) {
           <Text style={[T.small, { marginTop: 6 }]}>Platform fee is shown to buyers before they pay.</Text>
         </Card>) : null}
       <Btn small kind="ghost" title="My purchases" icon="download" style={{ alignSelf: 'flex-start', marginBottom: 8 }} onPress={() => navigation.navigate('Purchases')} />
-      <Text style={T.tiny}>PAY WITH</Text><Provider v={prov} set={setProv} /><PayMethods />
+      <Text style={T.tiny}>PAY SECURELY</Text><PayMethods />
       {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} /></View> : null}
       {loading && !items.length ? <ActivityIndicator color={C.violet} style={{ marginTop: 24 }} /> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
@@ -96,7 +94,7 @@ export function Stash({ navigation }: any) {
             <View style={{ paddingHorizontal: 10, paddingBottom: 10 }}>
               <Text style={{ fontWeight: '700', fontSize: 18, marginVertical: 6, color: C.ink }}>{p.price.amount === 0 ? 'Free' : p.price.display}</Text>
               {p.owned ? <Btn small kind="ghost" title="Open" icon="download" onPress={() => openPurchase(p.id, show)} />
-                : <Btn small title={p.price.amount === 0 ? 'Get' : 'Buy'} onPress={() => checkout('/store/orders', { productId: p.id, provider: prov }, show)} />}
+                : <Btn small title={p.price.amount === 0 ? 'Get' : 'Buy'} onPress={() => checkout('/store/orders', { productId: p.id }, show)} />}
             </View>
           </Card>); })}
       </View>
@@ -106,7 +104,7 @@ export function Stash({ navigation }: any) {
 }
 
 export function BackstagePass() {
-  const on = useMoney('subscriptions'); const tr = useT(); const [plans, setPlans] = useState<Plan[]>([]); const [loading, setLoading] = useState(true); const [me, setMe] = useState<any>(null); const [prov, setProv] = useState('razorpay'); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
+  const on = useMoney('subscriptions'); const tr = useT(); const [plans, setPlans] = useState<Plan[]>([]); const [loading, setLoading] = useState(true); const [me, setMe] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const load = () => {
     if (!online()) { setErr('Sign in to see Backstage Pass plans.'); setLoading(false); return; }
     setErr(null); setLoading(true);
@@ -118,7 +116,7 @@ export function BackstagePass() {
     <View style={{ flex: 1 }}><Screen>
       <Header title={tr('name.subscription', 'Backstage Pass')} sub="Support creators, unlock extras" />
       {me?.subscription ? <Card style={{ marginBottom: 12, borderColor: C.mint }}><Row icon="check" tint="#0D795C" title={`Active · ${me.subscription.planId}`} sub={`Renews ${new Date(me.subscription.renewsAt).toDateString()}`} /></Card> : null}
-      <Text style={T.tiny}>PAY WITH</Text><Provider v={prov} set={setProv} /><PayMethods />
+      <Text style={T.tiny}>PAY SECURELY</Text><PayMethods />
       {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} /></View> : null}
       {loading && !plans.length ? <ActivityIndicator color={C.violet} style={{ marginVertical: 24 }} /> : null}
       {plans.map(p => (
@@ -126,7 +124,7 @@ export function BackstagePass() {
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 22 }}>{p.name}</Text>
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 32, marginTop: 4 }}>{p.price.display}<Text style={{ fontSize: 14 }}> / {p.period}</Text></Text>
           {p.perks.map(x => <Text key={x} style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700', marginTop: 4 }}>• {x}</Text>)}
-          <Btn kind="lime" title="Get the pass" style={{ marginTop: 12 }} onPress={() => checkout('/money/subscribe', { planId: p.id, provider: prov }, show)} />
+          <Btn kind="lime" title="Get the pass" style={{ marginTop: 12 }} onPress={() => checkout('/money/subscribe', { planId: p.id }, show)} />
         </LinearGradient>))}
       {!plans.length && !err && !loading ? <Text style={T.small}>No plans available in your country yet.</Text> : null}
       <Text style={[T.small, { marginTop: 10 }]}>Prices are set by VibeLoop per country and shown before you pay. Cancel any time from your provider receipt.</Text>
@@ -135,15 +133,15 @@ export function BackstagePass() {
 }
 
 export function Props({ route }: any) {
-  const on = useMoney('tips'); const tr = useT(); const to = route?.params?.to ?? 'u1'; const c = creator(to); const [amt, setAmt] = useState(5000); const [note, setNote] = useState(''); const [prov, setProv] = useState('razorpay'); const { toast, show } = useToast();
+  const on = useMoney('tips'); const tr = useT(); const to = route?.params?.to ?? 'u1'; const c = creator(to); const [amt, setAmt] = useState(5000); const [note, setNote] = useState(''); const { toast, show } = useToast();
   if (!on) return <Off what={tr('name.tip', 'Props')} />;
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={`${tr('name.tip', 'Props')} for ${c.name.split(' ')[0]}`} sub="A small thank-you, straight to the creator" />
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{[2000, 5000, 10000, 25000].map(a => <Chip key={a} label={`₹${a / 100}`} active={amt === a} onPress={() => setAmt(a)} />)}</View>
       <View style={{ marginTop: S.lg }}><Field label="Note (optional)" value={note} onChangeText={setNote} maxLength={120} /></View>
-      <Text style={T.tiny}>PAY WITH</Text><Provider v={prov} set={setProv} /><PayMethods />
-      <Btn title={`Send ₹${amt / 100} Props`} icon="star" onPress={() => checkout('/money/tips', { to, amount: amt, provider: prov, note }, show)} />
+      <Text style={T.tiny}>PAY SECURELY</Text><PayMethods />
+      <Btn title={`Send ₹${amt / 100} Props`} icon="star" onPress={() => checkout('/money/tips', { to, amount: amt, note }, show)} />
     </Screen>{toast}</View>
   );
 }

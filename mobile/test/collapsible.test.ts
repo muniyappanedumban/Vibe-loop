@@ -73,7 +73,7 @@ test('Control Room menu and Ads Manager are grouped; the main button is fixed at
   assert.ok(isSafety('SettingsHub', 'help-safety') && isSafety('SettingsHub', 'settings'));
   const b = readFileSync('src/screens/Business.tsx', 'utf8');
   assert.match(b, /<\/Screen>\{a \? <FixedFooter><Btn title="New campaign"/);
-  assert.match(readFileSync('src/components/UI.tsx', 'utf8'), /export function FixedFooter[\s\S]{0,300}ins\.bottom/);
+  assert.match(readFileSync('src/components/UI.tsx', 'utf8'), /export function FixedFooter[\s\S]{0,900}kb \? 10 : Math\.max\(ins\.bottom, 10\)/);
 });
 import { seeReduce } from '../src/lib/sectionsOpen';
 test('toolbar bookkeeping: real index kept, two copies of a screen counted (vibeloop3 F1/F2)', () => {
@@ -98,4 +98,17 @@ test('every section has a fixed literal id (admin keys), unique per screen, neve
     }
   }
   assert.ok(seen.size > 100);
+});
+test('main buttons stay fixed at the bottom: Create, Personas, Wander list, lead form, Ads Manager', () => {
+  for (const [f, label] of [['src/screens/Studio.tsx', 'Publishing'], ['src/screens/Chains.tsx', 'Save Personas'], ['src/screens/extras/B13.tsx', 'Publish list'], ['src/screens/LeadFormFill.tsx', "'Send'"], ['src/screens/Business.tsx', 'New campaign']] as const) {
+    const s = readFileSync(f, 'utf8'); const i = s.indexOf(label); const ff = s.lastIndexOf('<FixedFooter>', i);
+    assert.ok(i > 0 && ff > 0 && i - ff < 400 && s.slice(ff - 20, ff).includes('</Screen>'), f);
+  }
+});
+test('screens with a fixed footer sit in FooterHost so the keyboard never covers the button (vibeloop3 L1)', () => {
+  for (const f of ['src/screens/Studio.tsx', 'src/screens/Chains.tsx', 'src/screens/extras/B13.tsx', 'src/screens/LeadFormFill.tsx', 'src/screens/Business.tsx']) {
+    const s = readFileSync(f, 'utf8'); const k = s.indexOf('</FixedFooter>'); assert.ok(k > 0 && s.lastIndexOf('<FooterHost>', k) > 0 && s.indexOf('</FooterHost>', k) > k, f);
+  }
+  const ui = readFileSync('src/components/UI.tsx', 'utf8');
+  assert.match(ui, /enabled=\{!outerKav\}/); assert.match(ui, /FooterHostCtx\.Provider value=\{true\}/);
 });

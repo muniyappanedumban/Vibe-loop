@@ -46,8 +46,9 @@ def guard(request: HTTPConnection, authorization: str = Header(default=""), db: 
     try: uid = str(decode_access(authorization[7:]).get("sub") or "")
     except Exception: return
     if not marked(db, uid): return
-    u = db.get(M.User, uid)      # scope["path"] is what the routes are chosen by; nothing from the Host header
-    if not u or u.role != "creator" or request.scope.get("root_path") or not allowed(db, request.scope["method"], request.scope["path"]): raise HTTPException(403, NO)
+    u = db.get(M.User, uid)      # the path the routes are chosen by (route_path: a proxy's root_path taken off exactly as Starlette does; nothing from the Host header)
+    from .route_path import route_path
+    if not u or u.role != "creator" or not allowed(db, request.scope["method"], route_path(request.scope)): raise HTTPException(403, NO)
 
 def sign_in(db: Session, u: M.User, how: str, tv: int | None = None) -> None:
     """In the one function every sign-in ends in, and in the second step (tv: its ticket's version). A code, Google or another device never opens a marked account; a test friend is

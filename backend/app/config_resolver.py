@@ -95,12 +95,21 @@ BASE["features"]["blueprint"] = False  # EM-03 server-driven screens (routes_blu
 for _k in ("lifeReel", "broadcastChannels", "shoppingTags"): BASE["features"].setdefault(_k, True)
 # ^ their gates already ran as ON because the name was missing (realtime.feature: missing = on). Same value, but now a hold, mode, rollout
 #   or layer can reach them. Whether they should be OFF by default is the owner's choice.
+# asked by the server (noticeGrouping) or by the app alone, and ON because the name was missing: same effect, now with a switch. feature_registry.APP_ONLY_ON
+for _k in ("noticeGrouping", "chatCopy", "chatExport", "emojiSuggest", "hopBack", "outbox", "phrasebook", "quickPolish", "slashCommands", "smartChips"): BASE["features"].setdefault(_k, True)
+# new sections (owner, 30 Nov): OFF. feature_registry.NEW_OFF
+for _k in ("worthit", "worthitBest", "worthitReviews", "worthitShops", "oneTap", "oneTapFood", "oneTapRide", "oneTapParcel", "oneTapGrocery", "oneTapFlights",
+           "oneTapHotels", "oneTapGifts", "oneTapDeals", "oneTapOrders", "location"): BASE["features"].setdefault(_k, False)
 BASE["features"]["qrTokens"] = False  # HGV2-09 scoped QR invite tokens (routes_qr.py) — off until the app scanner ships
+BASE["features"]["savedSearches"] = False  # ONE LIST 923 saved searches (routes_saved_search.py) — off until an admin switches it on
+BASE["features"]["scheduledLive"] = False  # ONE LIST 1016 scheduled live (routes_live_schedule.py) — off until an admin switches it on
+BASE["features"]["chatExport"] = False  # R21 chat PDF export (routes_chat_export.py) — off until an admin switches it on
 BASE["features"].update(dict.fromkeys(("groupInvites", "collabRequests", "discover", "recall", "postArchive"), True))  # owner 30 Nov: a switch for every section; ON = as today (SECTIONS_WITHOUT_SWITCH_vibeloop2)
 BASE["features"].update({k: True for k in ("createHub", "feedPrefs", "library", "loops", "studioFx", "addonsHub", "catalog", "earn", "insights", "keepers",
                                              "levelUp", "memeMaker", "posterMaker") if k not in BASE["features"]})  # the app hides these sections by them (vibeloop4's Gate); ON = as today.
 # Never list a name here whose own module sets it OFF (socOriginals, brandEnquiries …): this runs first, so its True would win. tests/test_feature_defaults.py
 BASE["features"].setdefault("nearby", False)  # location is admin-only by the owner's word ("dont give this thing user side"): the Nearby section stays off
+BASE["features"]["topicFollow"] = False  # ONE LIST 1149 Topic Follow — off until an admin switches it on (routes_topics.py, feed mode=topics)
 from . import user_app as _UA  # User App Settings: limits/defaults/access defaults come from one schema
 
 for _k, _v in _UA.base_values().items(): BASE[_k] = {**BASE.get(_k, {}), **_v}
@@ -363,6 +372,8 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     from .feature_schedule import apply as _sched  # EM-02-031: time-boxed feature switches (overlay, never cached)
     cfg = _sched(cfg, m.get("schedules") or [], zone)
     # after the schedules, so a hold, rollout or protected key wins over a schedule that turns something on (deny wins)
+    from .feature_registry import only_true   # a section or a screen whose value nobody can read is OFF
+    cfg = {**cfg, "modules": only_true(cfg.get("modules"), BASE["modules"]), "screens": only_true(cfg.get("screens"), BASE["screens"])}
     from .first_release import overlay
     if not narrow: return nav_tabs(overlay(cfg))
     from . import feature_registry as FR  # §04: protected keys, holds, dependencies, per-user rollout cohorts (deny wins)

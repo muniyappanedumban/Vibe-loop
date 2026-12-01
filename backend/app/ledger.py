@@ -11,6 +11,7 @@ Ledger: one row per money movement, append-only (corrections are new rows), idem
   account "platform" — platform revenue: commission on creator sales, or the whole amount for platform sales
 Creator entry status: pending (inside the hold window) -> available -> paid; "held" while a payout hold is active.
 Balances are computed from these rows only — never from client data or dashboards."""
+from fastapi import HTTPException
 from sqlalchemy import String, Integer, BigInteger, Boolean, select, func, or_, and_, Index
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from sqlalchemy.exc import IntegrityError
@@ -122,7 +123,7 @@ def _add(db: Session, **kw) -> LedgerEntry | None:
         return None
     return e
 
-def held(db: Session, creator_id: str) -> bool: return db.get(PayoutHold, creator_id) is not None
+def held(db: Session, creator_id: str) -> bool: return db.scalar(select(PayoutHold.creator_id).where(PayoutHold.creator_id == creator_id)) is not None
 
 def collab_parts(db: Session, o: M.Order, creator_share: int) -> dict[str, int]:
     """PRD-165: {collaborator: paise} for a Store product sale, from the split the creator set (KV creator/split:<creator>:<product>).
@@ -162,8 +163,17 @@ def record_paid_order(db: Session, o: M.Order) -> dict | None:
     return {"gross": o.amount, "creatorShare": 0, "commission": o.amount, "creatorShareBps": 0, "ruleId": None, "source": "platform sale"}
 
 def record_refund(db: Session, o: M.Order, refund_id: str, amount: int):
-    """Reverse a refunded amount proportionally from the creator and platform entries of the order (idempotent per refund)."""
+    """Reverse a refunded amount proportionally from the creator and platform entries of the order (idempotent per refund). Owner decision 53: refunds
+    and lost disputes together never take back more than the sale. What went back beyond it is booked nowhere (how: not decided) and the owners are told. The caller holds the order's lock."""
+    sent = amount
+    gone = -int(db.scalar(select(func.coalesce(func.sum(LedgerEntry.gross), 0)).where(LedgerEntry.order_id == o.id, LedgerEntry.account == "platform", LedgerEntry.kind == "refund",
+                                                                                     LedgerEntry.idem != f"refund:{refund_id}:platform")) or 0)
+    amount = max(0, min(amount, o.amount - gone))
     entries = db.scalars(select(LedgerEntry).where(LedgerEntry.order_id == o.id, LedgerEntry.kind != "refund")).all()
+    if entries and sent > amount:
+        from .pay_orders import alert
+        alert(db, o, f"{sent - amount} paise of {refund_id} went back beyond the sale ({o.amount}); they are not in the books. Decide with the accountant")
+    if not amount: return
     parts: dict[str, int] = {}
     for e in entries:
         collab = e.account == "creator" and e.creator_id != o.creator_id  # PRD-165 collaborator row (gross 0): refunded pro rata too
@@ -187,36 +197,76 @@ def adjust(db: Session, creator_id: str, amount: int, reason: str, key: str, by:
         from . import journal; journal.on_adjustment(db, creator_id, amount, key, by, reason)
     return e
 
+def creator_lock(db: Session, creator_id: str, wait: bool = True) -> bool:
+    """One at a time per creator until this transaction ends: a payout request, a hold put on or taken off, rows coming due. The order of
+    locks is in locks.py. release_due for everybody never waits."""
+    from sqlalchemy import text
+    from .locks import took
+    db.flush()
+    if wait: took(db, "creator", creator_id)   # a try never waits, so it can't be part of a circle
+    return bool(db.scalar(text(f"SELECT {'pg_advisory_xact_lock' if wait else 'pg_try_advisory_xact_lock'}(hashtextextended(:k, 0))" + (" IS NOT NULL" if wait else "")), {"k": f"creatormoney:{creator_id}"}))
+
 def release_due(db: Session, creator_id: str | None = None) -> int:
-    """Move pending creator entries whose hold window passed to available (not while a payout hold is active)."""
-    q = db.query(LedgerEntry).filter(LedgerEntry.account == "creator", LedgerEntry.status == "pending", LedgerEntry.available_at <= M.now_ms())
-    if creator_id: q = q.filter(LedgerEntry.creator_id == creator_id)
-    holds = set(db.scalars(select(PayoutHold.creator_id)))
+    """Pending creator rows whose hold window passed become available, or held while a hold is on. Held rows without a hold become what they
+    would be (a sale booked just as the hold ended; disputes used to leave them behind). Each is one UPDATE that decides on what is stored
+    then, under the creator's lock; for everybody at once (staff pages) a creator who is busy is left for the next time."""
+    from sqlalchemy import update
+    E, now = LedgerEntry, M.now_ms(); due = and_(E.status == "pending", E.available_at <= now)
+    on = select(PayoutHold.creator_id).where(PayoutHold.creator_id == E.creator_id).exists()
+    work = and_(E.account == "creator", E.creator_id.is_not(None), or_(due, and_(E.status == "held", ~on)))
+    db.flush(); q = select(E.creator_id).where(work).distinct().order_by(E.creator_id)
     n = 0
-    for e in q.all():
-        if e.creator_id in holds: e.status = "held"
-        else: e.status = "available"; n += 1
-    db.flush()  # sessions here don't autoflush; balance queries right after must see the new statuses
-    return n
+    for cid in db.scalars(q.where(E.creator_id == creator_id) if creator_id else q).all():   # usually nobody: then nothing is locked or written
+        if not creator_lock(db, cid, wait=bool(creator_id)): continue
+        free = db.scalar(select(PayoutHold.creator_id).where(PayoutHold.creator_id == cid)) is None
+        n += db.execute(update(E).where(E.account == "creator", E.creator_id == cid, due).values(status="available" if free else "held").execution_options(synchronize_session=False)).rowcount * free
+        if free: n += _unheld(db, cid, now)
+    db.flush(); _forget_status(db); return n
+
+def _unheld(db: Session, creator_id: str, now: int) -> int:
+    from sqlalchemy import case, update
+    E = LedgerEntry
+    return db.execute(update(E).where(E.account == "creator", E.creator_id == creator_id, E.status == "held")
+                      .values(status=case((func.coalesce(E.available_at, 0) <= now, "available"), else_="pending")).execution_options(synchronize_session=False)).rowcount
+
+def _forget_status(db: Session):
+    """The UPDATEs above go past the objects this session may hold: they are read again when next used, never written back."""
+    for e in list(db.identity_map.values()):
+        if isinstance(e, LedgerEntry) and e not in db.dirty: db.expire(e, ["status"])
 
 def set_hold(db: Session, creator_id: str, on: bool, reason: str, by: str):
-    h = db.get(PayoutHold, creator_id)
-    if on and not h:
-        db.add(PayoutHold(creator_id=creator_id, reason=reason[:200], by=by))
+    from sqlalchemy import update
+    creator_lock(db, creator_id); E = LedgerEntry
+    h = db.get(PayoutHold, creator_id, populate_existing=True)
+    if on:
+        if not h: db.add(PayoutHold(creator_id=creator_id, reason=reason[:200], by=by))
+        elif h.reason.startswith("chargeback ") and not reason.startswith("chargeback "): h.reason, h.by = reason[:200], by   # a person's or the risk engine's hold outlives the dispute
         db.flush()
-        db.query(LedgerEntry).filter(LedgerEntry.account == "creator", LedgerEntry.creator_id == creator_id, LedgerEntry.status.in_(("pending", "available"))).update({"status": "held"}, synchronize_session="fetch")
-    elif not on and h:
-        db.delete(h); db.flush()
-        now = M.now_ms()
-        for e in db.query(LedgerEntry).filter(LedgerEntry.account == "creator", LedgerEntry.creator_id == creator_id, LedgerEntry.status == "held"):
-            e.status = "available" if (e.available_at or 0) <= now else "pending"
-    db.flush()
+        db.execute(update(E).where(E.account == "creator", E.creator_id == creator_id, E.status.in_(("pending", "available"))).values(status="held").execution_options(synchronize_session=False))
+    elif h:
+        db.delete(h); db.flush(); _unheld(db, creator_id, M.now_ms())
+    db.flush(); _forget_status(db)
 
 
-def balances(db: Session, creator_id: str) -> dict:
+def payable(db: Session, creator_id: str):
+    """Owner decision 42: while a hold or an open dispute is on, a payout is neither approved nor sent; it waits. Under the creator's lock until the
+    commit, so a hold that comes at the same time is either seen here or comes after the payout was claimed. A dispute whose hold two people ended doesn't count."""
+    from . import disputes as D
+    creator_lock(db, creator_id)
+    why = "payouts are on hold for this creator" if db.get(PayoutHold, creator_id, populate_existing=True) else f"payment dispute {d[0]['id']} is open" if (d := D.holding(db, creator_id)) else None
+    if why: raise HTTPException(409, f"It waits: {why}. Nothing was approved or sent")
+
+def end_hold(db: Session, creator_id: str, by: str):
+    """A person's or the risk engine's hold ends; a payment dispute that still holds goes on under its own name."""
+    from . import disputes as D
+    creator_lock(db, creator_id); set_hold(db, creator_id, False, "", by)
+    if (d := D.holding(db, creator_id)): set_hold(db, creator_id, True, D._reason(d[0]), by)
+
+
+def balances(db: Session, creator_id: str, release: bool = True) -> dict:
     """available = cleared earnings (status available) minus payouts requested or paid. Payout rows carry negative net
     with status requested -> paid, or reversed when rejected/failed (then they no longer count)."""
-    release_due(db, creator_id)
+    if release: release_due(db, creator_id)   # False: the caller goes through many creators and has released before
     mine = (LedgerEntry.account == "creator", LedgerEntry.creator_id == creator_id)
     rows = db.execute(select(LedgerEntry.status, func.coalesce(func.sum(LedgerEntry.net), 0)).where(*mine, LedgerEntry.kind != "payout")
                       .group_by(LedgerEntry.status)).all()

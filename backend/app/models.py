@@ -206,6 +206,8 @@ class Spark(Base):
     place: Mapped[str | None] = mapped_column(String(120), nullable=True); expires_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     chain_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)  # Blink Chains: root Blink id this frame belongs to
     chain_open: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")  # root only: friends may add frames
+    # Who the author chose (blink_rule.py): include_ids = only these people; hide_from = never these. NULL = no choice. none_as_null: a missing choice is SQL NULL, never a JSON null.
+    include_ids: Mapped[list | None] = mapped_column(JSON(none_as_null=True), nullable=True); hide_from: Mapped[list | None] = mapped_column(JSON(none_as_null=True), nullable=True)
 
 class MediaFile(Base):
     __tablename__ = "media_files"
@@ -244,6 +246,7 @@ class Report(Base):
 
 class PrivacyRequest(Base):
     __tablename__ = "privacy_requests"
+    __table_args__ = (Index("ix_privacy_requests_kind_status", "kind", "status"),)   # pending-deletion lookup (migration a1d3f5b7c9e2)
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("dsr"))
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True); kind: Mapped[str] = mapped_column(String(10))  # access|deletion
     status: Mapped[str] = mapped_column(String(20), default="pending"); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)

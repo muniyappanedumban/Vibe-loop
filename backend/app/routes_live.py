@@ -88,7 +88,8 @@ def _get(db: Session, lid: str) -> M.LiveEvent:
 
 def _may_watch(db: Session, v: M.LiveEvent, u: M.User):
     from .v2common import blocked_between
-    if v.author_id != u.id and blocked_between(db, u.id, v.author_id): raise HTTPException(404, "Live not found")
+    from .leaving import gone_for
+    if v.author_id != u.id and (blocked_between(db, u.id, v.author_id) or gone_for(u, db.get(M.User, v.author_id))): raise HTTPException(404, "Live not found")
     if v.audience == "followers" and v.author_id != u.id and not db.get(M.Edge, (u.id, "follow", v.author_id)):
         raise HTTPException(403, "This live is for followers")
     if v.author_id != u.id and u.id in _mod(db, v.id).get("removed", []): raise HTTPException(403, "The host removed you from this live")
@@ -103,8 +104,9 @@ class StartIn(BaseModel):
 
 @router.post("/live")
 def start(b: StartIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
+    from .v2common import publishing_open; publishing_open(db)
     _on(db, u)
-    if (u.profile or {}).get("teen"): raise HTTPException(403, "Going live is for adults")
+    from .adult import need_adult; need_adult(u, "Going live is for adults")
     from .routes_trust import assert_not_restricted
     assert_not_restricted(u); cfg = _server(db)
     if db.scalar(select(M.LiveEvent.id).where(M.LiveEvent.author_id == u.id, M.LiveEvent.status == "live")): raise HTTPException(409, "You're already live")
@@ -146,6 +148,7 @@ class CommentIn(BaseModel): text: str = Field(min_length=1, max_length=300)
 
 @router.post("/live/{lid}/comments")
 def comment(lid: str, b: CommentIn, u: M.User = Depends(write_limit("comment")), db: Session = Depends(get_db)):
+    from .v2common import publishing_open; publishing_open(db)
     _on(db, u); v = _get(db, lid)
     if v.status != "live": raise HTTPException(410, "This live has ended")
     _may_watch(db, v, u)
@@ -161,8 +164,10 @@ def comments(lid: str, after: int = Query(0, ge=0), u: M.User = Depends(current_
     _on(db, u); v = _get(db, lid); _may_watch(db, v, u)
     rows = db.execute(select(LiveComment, M.User.handle).join(M.User, M.User.id == LiveComment.user_id)
                       .where(LiveComment.live_id == v.id, LiveComment.at > after).order_by(LiveComment.at).limit(200)).all()
+    from .leaving import leaving_ids
     from .v2common import blocked_between
-    return [{"id": c.id, "text": c.text, "by": h, "at": c.at, "mine": c.user_id == u.id} for c, h in rows if not blocked_between(db, u.id, c.user_id)]
+    away = leaving_ids(db) - {u.id}
+    return [{"id": c.id, "text": c.text, "by": h, "at": c.at, "mine": c.user_id == u.id} for c, h in rows if c.user_id not in away and not blocked_between(db, u.id, c.user_id)]
 
 def _finish(db: Session, v: M.LiveEvent, status: str) -> bool:
     v.status = status; v.ended_at = now_ms()
@@ -265,7 +270,9 @@ def _live_only(v: M.LiveEvent):
 
 def _q_out(items: list, uid: str, db: Session | None = None) -> list:
     """No raw user ids go out: each question carries the asker's public handle/name (or nothing if they're gone)."""
-    shown = [q for q in items if not q.get("hidden")]
+    from .leaving import leaving_ids
+    away = leaving_ids(db) - {uid} if db is not None else set()
+    shown = [q for q in items if not q.get("hidden") and q.get("by") not in away]
     people = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({q["by"] for q in shown} or {""})))} if db is not None else {}
     who = lambda i: ({"handle": people[i].handle, "name": people[i].name} if i in people else None)
     rows = [{"id": q["id"], "text": q["text"], "author": who(q["by"]), "votes": len(q["up"]), "mine": q["by"] == uid, "upvoted": uid in q["up"],
@@ -426,9 +433,10 @@ def set_guest(lid: str, b: GuestIn, u: M.User = Depends(current_user), db: Sessi
     row = _state(db, "live_mod", lid); m = dict(row.value or {}); guests = list(m.get("guests", []))
     if b.on:
         if p.id in m.get("removed", []): raise HTTPException(409, "Let them back in first")
-        if (p.profile or {}).get("teen"): raise HTTPException(403, "Guests on a live must be adults")
+        from .adult import need_adult; need_adult(p, "Guests on a live must be adults", "them")
         from .v2common import blocked_between
-        if blocked_between(db, u.id, p.id): raise HTTPException(404, "No one with that @ID")
+        from .leaving import gone_for
+        if blocked_between(db, u.id, p.id) or gone_for(u, p): raise HTTPException(404, "No one with that @ID")
         if p.id not in guests:
             if len(guests) >= MAX_GUESTS: raise HTTPException(409, f"A live can have at most {MAX_GUESTS} guests")
             guests.append(p.id)
@@ -467,7 +475,7 @@ def set_mod(lid: str, b: ModIn, u: M.User = Depends(current_user), db: Session =
     if p.id == u.id: raise HTTPException(400, "You're already the host")
     row = _state(db, "live_mod", lid); m = dict(row.value or {}); mods = list(m.get("mods", []))
     if b.on:
-        if (p.profile or {}).get("teen"): raise HTTPException(403, "Moderators must be adults")
+        from .adult import need_adult; need_adult(p, "Moderators must be adults", "them")
         if p.id in m.get("removed", []): raise HTTPException(409, "Let them back in first")
         if p.id not in mods:
             if len(mods) >= MAX_MODS: raise HTTPException(409, f"A live can have at most {MAX_MODS} moderators")

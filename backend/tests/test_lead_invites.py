@@ -1,5 +1,5 @@
 """Bulk group invitations from lead forms (owner spec §11): accept/decline, never silent add, cap, blocks, ≤1,000 per batch."""
-from app import models as M
+from app import models as M, routes_leadforms as L
 from app.db import SessionLocal
 from tests.test_lead_forms import person, setup
 from tests.test_lead_billing import WHY, RIYA
@@ -19,7 +19,9 @@ def test_invite_then_accept_or_decline_never_silent(client, admin, riya):
     gid = group(); f, code = setup(client, admin, riya, join={"kind": "group", "refId": gid})
     a, b, c, d = person("usr_iv_a"), person("usr_iv_b"), person("usr_iv_c"), person("usr_iv_d")
     respond(client, code["web"], a, 1); respond(client, code["web"], b, 2); respond(client, code["web"], c, 3, mkt=False)
-    client.post(f"/f/{code['web']}", json={"values": {"name": "Anon", "phone": "9700000099", "guests": "1"}, "consent": True, "marketingOptIn": True})  # no account
+    # no account: since 1 Dec an answer needs a sign-in, so this is a row from before (its user_id was never kept)
+    rid = client.post(f"/f/{code['web']}", json={"values": {"name": "Anon", "phone": "9700000099", "guests": "1"}, "consent": True, "marketingOptIn": True}, headers=person("usr_iv_old")).json()["id"]
+    with SessionLocal() as db: db.get(L.LeadResponse, rid).user_id = None; db.commit()
     r = client.post(f"/lead-forms/{f['id']}/invites", headers=riya, json={"all": True}).json()
     assert r["queued"] == 2 and r["skipped"]["no_consent"] == 1 and r["skipped"]["no_account"] == 1
     with SessionLocal() as db: assert db.get(M.Conv, gid).members == [RIYA]                      # nobody added yet

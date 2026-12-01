@@ -3,6 +3,8 @@ from app import models as M
 from app import ledger as L
 from app.routes_money import mark_paid
 from tests.conftest import login
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # adults' features; the seed's people have no date
 
 
 def finance_staff(client):

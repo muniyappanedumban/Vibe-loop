@@ -24,8 +24,8 @@ DAY = 86_400_000
 MIN_LEAD_MS = 60_000  # a scheduled time must be at least a minute ahead
 
 
-def check_media_list(db: Session, u: M.User, urls: list[str] | None, max_items: int, video_max_sec: int) -> list[dict] | None:
-    """Validate an ordered media list: own uploads only, image/video, no duplicates, no snap media, ≤ admin limit."""
+def check_media_list(db: Session, u: M.User, urls: list[str] | None, max_items: int, video_max_sec: int, publish: bool = True) -> list[dict] | None:
+    """publish=False: a scheduled post. Its files are only checked now and published when the post goes live (publish_files). Validate an ordered media list: own uploads only, image/video, no duplicates, no snap media, ≤ admin limit."""
     if not urls: return None
     if len(urls) > max_items: raise HTTPException(400, f"Posts can have at most {max_items} photos")
     if len(set(urls)) != len(urls): raise HTTPException(400, "The same photo is in the post twice")
@@ -38,7 +38,8 @@ def check_media_list(db: Session, u: M.User, urls: list[str] | None, max_items: 
         if mf.kind not in ("image", "video"): raise HTTPException(400, "Posts can only hold photos and videos")
         if mf.scan_status == "blocked": raise HTTPException(400, "This file can't be posted")
         check_video_length(mf, video_max_sec)
-        mark_public(db, url, u)
+        if publish: mark_public(db, url, u)
+        else: may(db, url, u)
         out.append({"url": url, "kind": mf.kind})
     return out
 
@@ -61,18 +62,40 @@ def _notify(db: Session, p: M.Post):
     except Exception: pass
 
 
+def may(db: Session, url: str | None, u: M.User):
+    """The same answer mark_public would give, without publishing yet."""
+    if not url or not url.startswith("/media/"): return
+    from .media_publish import may_publish
+    mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0].split("?")[0])
+    if mf and (why := may_publish(db, mf, u.id)): raise HTTPException(400, why)
+
+def publish_files(db: Session, p: M.Post):
+    """When a scheduled post goes live: its own files become public now. One that can't be published any more (it was sent in private meanwhile) stays closed: the post shows without it."""
+    from .media_publish import may_publish
+    closed = 0
+    for url in {p.media_url, *((m or {}).get("url") for m in (p.media or []))}:
+        mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0]) if isinstance(url, str) and url.startswith("/media/") else None
+        if mf and not mf.public:
+            if may_publish(db, mf, p.author_id): closed += 1
+            else: mf.public = True
+    if closed:      # the author is told, never anybody else; nothing names where the file went
+        db.add(M.Notice(user_id=p.author_id, kind="post", title="A photo or video of your scheduled post stayed private",
+                        body="It was shared privately before the post went live, so it won't show to others in this post. Edit the post to add a fresh upload.", route="PostDetail", params={"id": p.id}))
+
 def _go_live(db: Session, p: M.Post):
-    p.at = M.now_ms(); p.publish_at = None; _notify(db, p)
+    p.at = M.now_ms(); p.publish_at = None; publish_files(db, p); _notify(db, p)
 
 
 def publish_due(db: Session) -> int:
     """Publish every scheduled post whose time has come. UPDATE … RETURNING makes it safe when the loop and a request race."""
+    from .v2common import kill_on
+    if kill_on(db, "publishing"): return 0   # they go out when the stop is over
     now = M.now_ms()
     ids = db.scalars(update(M.Post).where(M.Post.publish_at.is_not(None), M.Post.publish_at != ARCHIVED, M.Post.publish_at <= now, M.Post.hidden == False)  # noqa: E712
                      .values(publish_at=None).returning(M.Post.id)).all()
     if not ids: return 0
     for p in db.scalars(select(M.Post).where(M.Post.id.in_(ids))):
-        _notify(db, p)
+        publish_files(db, p); _notify(db, p)
     db.commit(); return len(ids)
 
 
@@ -133,7 +156,8 @@ def admin_scheduled(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({p.author_id for p in rows}))).all()} if rows else {}
     return {"enabled": bool(setting(db, "defaults.glow.schedulePosts")), "maxDays": setting(db, "limits.scheduleMaxDays"),
             "maxPhotos": setting(db, "limits.maxPhotosPerPost"),
-            "items": [{"id": p.id, "author": users[p.author_id].handle if p.author_id in users else p.author_id, "text": (p.text or "")[:120],
+            "items": [{"id": p.id, "author": users[p.author_id].handle if p.author_id in users else p.author_id, "text": (p.text or "")[:120] if p.audience == "public" else "",      # staff see the words of public ones only: "Only me" and Circle stay theirs (a report or case shows them)
+                       "audience": p.audience,
                        "publishAt": p.publish_at, "photos": len(p.media or []) or (1 if p.media_url else 0)} for p in rows]}
 
 

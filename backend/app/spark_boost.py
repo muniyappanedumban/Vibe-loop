@@ -13,13 +13,13 @@ Every boosted item is labelled "Boosted" (with paid / awarded) in the API.
 
 Paid boosts spend from the creator's VibeLoop Business ad wallet per boosted impression (unique viewer per day) at
 `cpm` — the same ledger path as ads (advertiser_wallet → revenue_ads), so the staging sandbox works for top-ups.
-Teens can't buy boosts. Staff can award free boosts (impression-capped) with a reason; everything is audited.
+Only known adults can buy boosts. Staff can award free boosts (impression-capped) with a reason; everything is audited.
 Reports separate paid reach (viewers reached through the boost) from organic reach (all other viewers)."""
 import datetime as dt
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Integer, BigInteger, select, func, UniqueConstraint
+from sqlalchemy import String, Integer, BigInteger, and_, or_, select, func, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from sqlalchemy.exc import IntegrityError
 from .db import Base, get_db
@@ -73,7 +73,7 @@ def delivering(db: Session, s: dict | None = None) -> bool:
     from .promo_settings import live as promos_live
     return promos_live(db)
 
-def _day(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc).strftime("%Y-%m-%d")
+def _day(ms: int) -> str: from .activity import today; return today(ms)      # an India day (was UTC: F-DAY)
 
 def price(s: dict) -> int: return max(1, int(s["cpm"]) // 1000)
 
@@ -81,15 +81,25 @@ def private(db: Session, uid: str) -> bool:
     from .private_account import is_private   # the one answer, for both switches
     return is_private(db.get(M.User, uid))
 
+def may_spend(db: Session, b: SparkBoost) -> bool:
+    """A paid boost spends only from the wallet of its author's own business, and for nobody who is suspended, leaving or erased. Read from the database, at showing and again at charging."""
+    from . import models_ads as A
+    x = db.execute(select(M.User.suspended, M.User.settings).join(A.Advertiser, A.Advertiser.owner_id == M.User.id).where(A.Advertiser.id == b.advertiser_id, A.Advertiser.status == "verified", M.User.id == b.author_id)).first()
+    return bool(x) and not x[0] and not (x[1] or {}).get("deletedAt") and not (x[1] or {}).get("deleteAt")
+
 def live(db: Session, kind: str, ids: list[str], now: int | None = None) -> dict[str, SparkBoost]:
     """Active boosts for these targets that can still deliver (budget/impressions left, window open)."""
     if not ids: return {}
+    from .leaving import no_sale, wallet_owner
     now = now or M.now_ms(); s = settings(db); out = {}
     for b in db.scalars(select(SparkBoost).where(SparkBoost.target_kind == kind, SparkBoost.target_id.in_(ids), SparkBoost.status == "active")):
         if not b.starts_at <= now < b.ends_at: continue
+        if no_sale(db, b.author_id): continue
+        if b.kind == "paid" and no_sale(db, wallet_owner(db, b.advertiser_id)): continue      # a member boosts from the business's wallet: its owner is asked too
         if private(db, b.author_id): continue   # went private, or was boosted before that was refused: shown as any other, nothing charged
         if b.kind == "paid":
             from .routes_advertisers import wallet
+            if not may_spend(db, b): continue   # also: bought by a member before that was refused: nothing more is spent
             if b.budget - b.spent < price(s) or wallet(db, b.advertiser_id) < price(s): continue
         elif b.max_impressions is not None and b.impressions >= b.max_impressions: continue
         out.setdefault(b.target_id, b)
@@ -131,8 +141,16 @@ def charge(db: Session, b: SparkBoost, viewer: M.User) -> bool:
     """One boosted impression per viewer per day. Paid: spend from the ad wallet and book ad revenue."""
     now = M.now_ms(); s = settings(db)
     if db.scalar(select(BoostImpression.id).where(BoostImpression.boost_id == b.id, BoostImpression.viewer_id == viewer.id, BoostImpression.day == _day(now))): return False
+    # One charge of a boost, and of a wallet, at a time. Taken without waiting (a page has several boosts, and other requests hold them in another order): whoever is late shows it uncharged.
+    db.flush(); b = db.scalar(select(SparkBoost).where(SparkBoost.id == b.id).with_for_update(skip_locked=True).execution_options(populate_existing=True))
+    if not b or b.status != "active" or not b.starts_at <= now < b.ends_at: return False
     cost = price(s) if b.kind == "paid" else 0
-    if b.kind == "paid": cost = min(cost, b.budget - b.spent)
+    if b.kind == "paid":
+        from . import models_ads as A
+        from .routes_advertisers import wallet
+        if not db.scalar(select(A.Advertiser.id).where(A.Advertiser.id == b.advertiser_id).with_for_update(skip_locked=True)) or not may_spend(db, b): return False
+        if b.budget - b.spent < cost or wallet(db, b.advertiser_id) < cost: return False
+    elif b.max_impressions is not None and b.impressions >= b.max_impressions: return False
     imp = BoostImpression(boost_id=b.id, viewer_id=viewer.id, day=_day(now), cost=cost)
     try:
         with db.begin_nested(): db.add(imp); db.flush()
@@ -160,7 +178,8 @@ def blink_tray(db: Session, u: M.User, sparks: list, hide: set) -> tuple[list, d
     now = M.now_ms()
     cand = db.scalars(select(SparkBoost).where(SparkBoost.target_kind == "blink", SparkBoost.status == "active", SparkBoost.author_id != u.id,
                                                SparkBoost.author_id.not_in(hide or {""}))).all()
-    may = {x.id: x for x in sparks if not x.close}   # a close-friends Blink is never boosted, also one boosted before that was refused
+    from .blink_rule import for_some
+    may = {x.id: x for x in sparks if not for_some(x)}   # a Blink for some is never boosted, also one boosted before that was refused
     bs = live(db, "blink", [b.target_id for b in cand if b.target_id in may], now)
     picked = []
     for sid, b in bs.items():
@@ -185,9 +204,13 @@ def _target(db: Session, kind: str, tid: str, owner: str | None = None):
     t = db.get(M.Post if kind == "post" else M.Spark, tid)
     if not t or (owner and t.author_id != owner): raise HTTPException(404, "Post not found")
     if kind == "post" and (t.hidden or t.publish_at is not None or t.audience != "public"): raise HTTPException(400, "Only public, live posts can be boosted")
-    if kind == "blink" and (t.expires_at or t.at + DAY) <= M.now_ms(): raise HTTPException(400, "This Blink has expired")
+    if kind == "blink":
+        from .blink_rule import for_some
+        root = db.get(M.Spark, t.chain_id) if t.chain_id else None
+        if for_some(t) or (t.chain_id and (not root or for_some(root))): raise HTTPException(400, "Only Blinks everyone can see can be boosted")
+        if (t.expires_at or t.at + DAY) <= M.now_ms(): raise HTTPException(400, "This Blink has expired")
+        if root and private(db, root.author_id): raise HTTPException(400, "Posts and Blinks of a private account can't be boosted")
     if private(db, t.author_id): raise HTTPException(400, "Posts and Blinks of a private account can't be boosted")
-    if kind == "blink" and t.close: raise HTTPException(400, "A Blink for close friends can't be boosted")
     return t
 
 def boost_json(db: Session, b: SparkBoost) -> dict:
@@ -208,43 +231,55 @@ def quote(budget: int = Query(ge=100, le=100_000_000), u: M.User = Depends(curre
     from .first_release import no_ads
     from .ads_auction import known_adult
     return {"enabled": s["enabled"] and not no_ads(), "canBuy": known_adult(u), "pricePerImpression": price(s), "estimatedImpressions": budget // price(s),
-            "maxMultiplier": s["maxMultiplier"], "minBudget": s["minBudget"], "maxDays": s["maxDays"], "label": "Boosted"}
+            "maxMultiplier": s["maxMultiplier"], "minBudget": s["minBudget"], "maxDays": s["maxDays"], "label": "Boosted",
+            "note": "Nothing is set aside: each impression is paid from the wallet when it is shown, and the boost pauses while the wallet is empty."}
 
 @router.post("/boosts")
 def buy(b: BoostIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = settings(db)
     from .first_release import no_ads
     if no_ads() or not s["enabled"]: raise HTTPException(403, "Spark Boost is turned off")
-    from .ads_auction import adults_only; adults_only(u, "Boosts are for adults")
+    from .adult import need_adult; need_adult(u, "Boosts are for adults")
     if b.budget < s["minBudget"]: raise HTTPException(400, f"Minimum boost is ₹{s['minBudget'] / 100:g}")
     if b.days > s["maxDays"]: raise HTTPException(400, f"Boosts run at most {s['maxDays']} days")
     _target(db, b.targetKind, b.targetId, u.id)
     from .routes_advertisers import my_adv, wallet
     a = my_adv(db, u)  # boosts are paid from your VibeLoop Business ad wallet
+    # /boosts isn't under /business, so nobody asks a role here. A boost is for one's own post: from the wallet of a business only its owner's, no member's, whatever the role.
+    if a.owner_id != u.id: raise HTTPException(403, "Only the owner of the business can start a boost from its wallet")
     if a.status != "verified": raise HTTPException(403, "Your business account needs verification first")
     if wallet(db, a.id) < b.budget: raise HTTPException(402, f"Add at least ₹{b.budget / 100:g} to your ad wallet first")
     if db.scalar(select(SparkBoost.id).where(SparkBoost.target_id == b.targetId, SparkBoost.status == "active")): raise HTTPException(409, "This is already boosted")
+    from .money_settled import may_begin; may_begin(db, u.id)
     now = M.now_ms()
     x = SparkBoost(target_kind=b.targetKind, target_id=b.targetId, author_id=u.id, kind="paid", advertiser_id=a.id, budget=b.budget,
                    multiplier_bps=round(min(b.multiplier, float(s["maxMultiplier"])) * 10000), by=u.handle, starts_at=now, ends_at=now + b.days * DAY)
     db.add(x); audit(db, u.handle, "boost.buy", f"{x.id} {b.targetKind}:{b.targetId} ₹{b.budget / 100:g}"); db.commit()
     return boost_json(db, x)
 
+def _theirs(db: Session, x: SparkBoost | None, u: M.User, perm: str) -> SparkBoost:
+    """One's own boost, or one paid by the business this person may act for (perm): whoever pays can see it and end it, also after the member who bought it has left."""
+    from .biz_access import biz_can
+    if not x or not (x.author_id == u.id or x.kind == "paid" and x.advertiser_id and biz_can(db, u, x.advertiser_id, perm)): raise HTTPException(404, "Boost not found")
+    return x
+
+def _business(db: Session, u: M.User) -> str:
+    from .biz_access import GRANTS, role_in
+    a, role = role_in(db, u); return a.id if a and "campaigns.read" in GRANTS.get(role, set()) else ""
+
 @router.get("/boosts")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    return {"boosts": [boost_json(db, x) for x in db.scalars(select(SparkBoost).where(SparkBoost.author_id == u.id).order_by(SparkBoost.at.desc()).limit(100))]}
+    return {"boosts": [boost_json(db, x) for x in db.scalars(select(SparkBoost).where(or_(SparkBoost.author_id == u.id, and_(SparkBoost.kind == "paid", SparkBoost.advertiser_id == _business(db, u)))).order_by(SparkBoost.at.desc()).limit(100))]}
 
 @router.get("/boosts/{bid}")
 def one(bid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    x = db.get(SparkBoost, bid)
-    if not x or x.author_id != u.id: raise HTTPException(404, "Boost not found")
-    return boost_json(db, x)
+    return boost_json(db, _theirs(db, db.get(SparkBoost, bid), u, "campaigns.read"))
 
 @router.post("/boosts/{bid}/stop")
 def stop_mine(bid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    x = db.get(SparkBoost, bid)
-    if not x or x.author_id != u.id: raise HTTPException(404, "Boost not found")
-    x.status = "stopped"; audit(db, u.handle, "boost.stop", bid); db.commit(); return boost_json(db, x)
+    x = _theirs(db, db.get(SparkBoost, bid, with_for_update=True, populate_existing=True), u, "campaigns.write")
+    if x.status == "active": x.status = "stopped"; audit(db, u.handle, "boost.stop", bid)   # a completed one stays completed
+    db.commit(); return boost_json(db, x)
 
 
 # ---------------- staff ----------------
@@ -275,6 +310,7 @@ def award(b: AwardIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db))
     if b.impressions > s["maxAwardImpressions"]: raise HTTPException(400, f"Awards are capped at {s['maxAwardImpressions']} impressions")
     t = _target(db, b.targetKind, b.targetId)
     if db.scalar(select(SparkBoost.id).where(SparkBoost.target_id == b.targetId, SparkBoost.status == "active")): raise HTTPException(409, "This is already boosted")
+    from .money_settled import may_begin; may_begin(db, None, t.author_id)
     now = M.now_ms()
     x = SparkBoost(target_kind=b.targetKind, target_id=b.targetId, author_id=t.author_id, kind="awarded", max_impressions=b.impressions,
                    multiplier_bps=round(min(b.multiplier, float(s["maxMultiplier"])) * 10000), reason=b.reason.strip(), by=a.handle,

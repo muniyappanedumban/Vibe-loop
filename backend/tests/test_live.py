@@ -3,12 +3,14 @@ import jwt
 from app import routes_live as L, models as M
 from app.db import SessionLocal
 from app.security import make_access
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # adults' features; the seed's people have no date
 
 CFG = {"url": "wss://live.example.test", "apiKey": "APIkey123", "apiSecret": "s" * 32}
 
 def person(uid, teen=False):
     with SessionLocal() as db:
-        db.merge(M.User(id=uid, email=f"{uid}@t.example", handle=f"@{uid}", name=uid, role="user", password_hash="!x", hue=10, profile={"teen": True} if teen else {}))
+        db.merge(M.User(id=uid, email=f"{uid}@t.example", handle=f"@{uid}", name=uid, role="user", password_hash="!x", hue=10, profile={"teen": True} if teen else {"birthDate": "1995-01-01", "teen": False}))
         db.commit(); return {"Authorization": f"Bearer {make_access(db.get(M.User, uid))}"}
 
 def on(c, admin, plug=True):

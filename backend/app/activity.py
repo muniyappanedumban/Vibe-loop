@@ -28,6 +28,10 @@ def today(ms: int | None = None) -> str:
     """IST calendar day (YYYY-MM-DD) for epoch ms (default: now)."""
     return dt.datetime.fromtimestamp((ms or now_ms()) / 1000, IST).strftime("%Y-%m-%d")
 
+def today_date(ms: int | None = None) -> dt.date:
+    """The IST calendar day as a date (for streaks and week strips that step back day by day)."""
+    return dt.datetime.fromtimestamp((ms or now_ms()) / 1000, IST).date()
+
 def day_start_ms(d: str) -> int:
     """Epoch ms of 00:00 IST on day d."""
     return int(dt.datetime.combine(dt.date.fromisoformat(d), dt.time(0), IST).timestamp() * 1000)

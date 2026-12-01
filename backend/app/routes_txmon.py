@@ -66,7 +66,7 @@ def health(hours: int = Query(24, ge=1, le=720), a: M.User = Depends(FIN), db: S
         p = out.setdefault(prov, {"byStatus": {}, "paidValue": 0, "stuck": 0, "webhooks": 0})
         p["byStatus"][st] = int(n)
         if st == "paid": p["paidValue"] = int(amt)
-    for prov, n in db.execute(select(M.Order.provider, func.count()).where(M.Order.at >= since, M.Order.status == "created", M.Order.at < now - STUCK_MS)
+    for prov, n in db.execute(select(M.Order.provider, func.count()).where(M.Order.at >= since, M.Order.status.in_(("created", "creating", "unknown")), M.Order.at < now - STUCK_MS)
                               .group_by(M.Order.provider)).all():
         out.setdefault(prov, {"byStatus": {}, "paidValue": 0, "stuck": 0, "webhooks": 0})["stuck"] = int(n)
     for prov, n in db.execute(select(M.WebhookEvent.provider, func.count()).where(M.WebhookEvent.at >= since).group_by(M.WebhookEvent.provider)).all():

@@ -68,9 +68,12 @@ def _start(db: Session, r: M.PrivacyRequest, u: M.User | None, a: M.User):
     if not isinstance(b, M.User): return b
     now, days = M.now_ms(), max(1, int(ua(db, "privacy.deletionGraceDays") or 0))   # never at once: the person didn't confirm it in the app
     u.settings = {**s, "deleteRequestedAt": now, "deleteAt": now + days * 86_400_000}; r.status = "scheduled"
+    from .v2common import forget_pending_deletion; forget_pending_deletion(db)   # hidden from now on
     k = db.get(M.KV, (NS_START, r.id)); k.value = {"started": now, "by": b.id, "and": a.id}
     for x in db.scalars(select(M.PrivacyRequest).where(M.PrivacyRequest.user_id == u.id, M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status.in_(OPEN), M.PrivacyRequest.id != r.id)): x.status = "merged"
-    body = f"You asked for it. On the day {days} days from now everything is erased. You can cancel until then: Privacy & Safety, Delete account."
+    from .erasure_hold import held      # ERASURE_HOLD: no date is promised while erasing waits for a review
+    body = ("You asked for it. You are signed out, and your account is fully erased after a review, within the period the law allows. You can cancel until then: Privacy & Safety, Delete account."
+            if held() else f"You asked for it. On the day {days} days from now everything is erased. You can cancel until then: Privacy & Safety, Delete account.")
     db.add(M.Notice(user_id=u.id, kind="system", title=STARTED, body=body, route="AccountStanding")); sec_event(db, u, "deletion_scheduled", f"in {days} days, by staff on the person's request")
     audit(db, a.handle, "privacy.start", f"{r.id} with {b.handle}, {days}d"); uid = u.id; db.commit()
     notify(uid, STARTED, body); return {"ok": True, "deleteAt": now + days * 86_400_000}
@@ -84,6 +87,9 @@ def open_infos(db: Session, rows: list) -> list[dict]:
         v = k.value if isinstance(k.value, dict) else {}
         if v.get("by") and isinstance(v.get("at"), int) and v["at"] > now - WAIT_MS: first[k.key] = {"action": words[k.ns], "by": v["by"], "until": v["at"] + WAIT_MS, "reason": v.get("reason")}
     who = {i: h for i, h in db.execute(select(M.User.id, M.User.handle).where(M.User.id.in_({f["by"] for f in first.values()})))} if first else {}
+    from .leaving import NS as WAIT
+    people = {r.user_id for r, _ in rows if r.kind == "deletion"}
+    waits = {k.key: k.value for k in db.scalars(select(M.KV).where(M.KV.ns == WAIT, M.KV.key.in_(people))) if isinstance(k.value, dict)} if people else {}
     out = []
     for r, u in rows:
         live, s = r.status in OPEN, (u.settings if u else None) or {}; f = first.get(r.id)
@@ -91,6 +97,7 @@ def open_infos(db: Session, rows: list) -> list[dict]:
         if r.kind == "deletion":
             d |= {"undated": live and not s.get("deleteAt") and not s.get("deletedAt"), "deleteAt": s.get("deleteAt") if live else None}
             if live and u and u.suspended and isinstance(s.get("deleteAt"), int) and s["deleteAt"] <= now: d |= {"held": True, "heldSince": max(s["deleteAt"], s["suspendedAt"] if isinstance(s.get("suspendedAt"), int) else 0)}
+            if live and u and r.user_id in waits: d |= {"moneySince": waits[r.user_id].get("since"), "money": waits[r.user_id].get("reasons")}
         out.append(d)
     return out
 
@@ -119,14 +126,18 @@ def _reject(db: Session, r: M.PrivacyRequest, u: M.User | None, a: M.User, reaso
     if r.kind == "deletion" and u and not erased:
         k = db.get(M.KV, (NS_REJECT, rid), with_for_update=True, populate_existing=True); b = _second(db, r, u, a, "reject", NS_REJECT, k, reason)
         if not isinstance(b, M.User): return b
-        if ran := _own_dates(db, r, u): s = dict(u.settings); s.pop("deleteAt"); s.pop("deleteRequestedAt"); s.pop("deleteMovedAt", None); u.settings = s
+        if ran := _own_dates(db, r, u): s = dict(u.settings); s.pop("deleteAt"); s.pop("deleteRequestedAt"); s.pop("deleteMovedAt", None); u.settings = s; __import__("app.v2common", fromlist=["x"]).forget_pending_deletion(db)
         body = ("Your account won't be deleted on the date you were given. " if ran else "") + f"Why: {reason} You can ask again in Privacy & Safety, or write to us in Speak Up."
         db.add(M.Notice(user_id=u.id, kind="system", title="Your deletion request wasn't carried out", body=body, route="AccountStanding"))
     elif u and not erased: db.add(M.Notice(user_id=u.id, kind="system", title="Your data request wasn't carried out", body=f"Why: {reason} You can ask again, or write to us in Speak Up.", route="AccountStanding"))
     r.status = "rejected"
     for ns in (NS, NS_START, NS_REJECT):
         if x := db.get(M.KV, (ns, rid)): db.delete(x)
-    audit(db, a.handle, "privacy.reject", f"{rid}: {reason}"[:300]); db.commit(); return {"ok": True, "deletionStopped": ran}
+    audit(db, a.handle, "privacy.reject", f"{rid}: {reason}"[:300]); uid = u.id if u else None; db.commit()
+    if ran:
+        from .leaving import end_sharing
+        end_sharing(db, uid); db.commit()      # after the commit: the person isn't held any more
+    return {"ok": True, "deletionStopped": ran}
 
 def act(db: Session, rid: str, action: str, a: M.User, reason: str = ""):
     r = db.get(M.PrivacyRequest, rid)
@@ -142,6 +153,8 @@ def act(db: Session, rid: str, action: str, a: M.User, reason: str = ""):
         from .erasure_hold import held
         if held(): _refuse(db, a, rid, action, "Erasing accounts is paused on this server.")   # before the second person is asked
         k = db.get(M.KV, (NS, rid), with_for_update=True, populate_existing=True)
+        from . import leaving as LV
+        if why := LV.reasons(db, u.id): _refuse(db, a, rid, action, f"Money isn't settled: {', '.join(why)[:120]}.")      # the row is ours FOR UPDATE: nothing begins after this
         b = _second(db, r, u, a, "fulfil", NS, k)
         if not isinstance(b, M.User): return b
         from .routes_trust import purge_user

@@ -32,7 +32,8 @@ def test_blocked_list_and_unblock(client, riya):
     tid = other.json()["id"] if other.status_code == 200 else client.get("/friends", headers=riya).json()["friends"][0]["id"]
     assert client.post(f"/edges/block/{tid}", headers=riya).json()["on"] is True
     assert [x["id"] for x in client.get("/me/blocked", headers=riya).json()] == [tid]
-    client.post(f"/edges/block/{tid}", headers=riya)
+    assert client.post(f"/edges/block/{tid}", headers=riya).json()["on"] is True      # a bare repeat at once is not an unblock
+    assert client.post(f"/edges/block/{tid}", headers=riya, json={"on": False}).json()["on"] is False
     assert client.get("/me/blocked", headers=riya).json() == []
 
 def test_archive_and_export(client, riya):

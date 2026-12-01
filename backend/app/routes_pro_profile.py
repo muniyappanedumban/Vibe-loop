@@ -48,8 +48,8 @@ class ProIn(BaseModel):
 
 
 def _adult(u: M.User) -> bool:
-    from .routes_trust import is_teen
-    return not is_teen(u)
+    from .adult import is_known_adult
+    return is_known_adult(u)
 
 def get(db: Session, uid: str) -> dict | None:
     r = db.get(M.KV, (NS, uid)); return dict(r.value) if r else None
@@ -63,6 +63,9 @@ def _verification(db: Session, uid: str) -> dict | None:
 
 def _out(db: Session, u: M.User, p: dict, own: bool) -> dict:
     v = _verification(db, u.id) or {}
+    from .media_links import link
+    # Others get a link that opens (the caller has asked the visibility). The person's own answer stays plain: the app sends it back when it saves.
+    if not own: p = {**p, "portfolio": [{**x, "mediaUrl": link(db, x.get("mediaUrl"), u.id)} if isinstance(x, dict) else x for x in p.get("portfolio") or []]}
     out = {**p, "handle": u.handle, "name": u.name, "verified": v.get("status") == "verified", "verifiedKind": v.get("kind") if v.get("status") == "verified" else None}
     if own: out["verification"] = {k: v.get(k) for k in ("status", "kind", "at", "decidedAt", "note")} if v else None
     else: out.pop("jobApplicationsOptIn", None)
@@ -76,7 +79,7 @@ def my_profile(u: M.User = Depends(current_user), db: Session = Depends(get_db))
 
 @router.put("/me/pro-profile")
 def put_profile(b: ProIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    if not _adult(u): raise HTTPException(403, "Professional profiles are for adults (18+)")
+    from .adult import need_adult; need_adult(u, "Professional profiles are for adults (18+)")
     if u.suspended: raise HTTPException(403, "Not available while the account is restricted")
     skills = []
     for s in b.skills:
@@ -112,7 +115,8 @@ def view_profile(handle: str, u: M.User = Depends(current_user), db: Session = D
     from .routes_feed import blocked_ids
     t = find_by_handle(db, handle)
     nf = HTTPException(404, "No professional profile")
-    if not t or t.suspended or (t.settings or {}).get("deletedAt") or t.id in blocked_ids(db, u): raise nf
+    from .leaving import hidden_from
+    if not t or t.suspended or (t.settings or {}).get("deletedAt") or hidden_from(u, t) or t.id in blocked_ids(db, u): raise nf
     p = get(db, t.id)
     if not p: raise nf
     if t.id != u.id:

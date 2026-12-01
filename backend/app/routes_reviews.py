@@ -4,21 +4,45 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select, or_, and_, func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
 from .security import current_user, require, audit
 from . import config_resolver as R
 from .v2common import are_friends, blocked_between, user_json
+from .blink_rule import removed
+from .leaving import away_ids
+from .routes_feed import blocked_ids
+from .private_account import is_private
 
 router = APIRouter()
 from .perms import perm
-STAFF = perm("support")
+STAFF = perm("moderation")      # reading: moderation.read, hiding: moderation.write
+EMPTY = {"avg": None, "count": 0, "items": []}
+
+def readable(db: Session, u: M.User, type_: str, target: str) -> bool:
+    """May u see the reviews of this person (vouch) or product? 404 when it isn't there for u at all: gone, switched off, or a block either way with its owner.
+    False: a private person u doesn't follow (their Drops are closed to u too). Product reviews ask about the product, not about a private profile: the shop shelf is public."""
+    if type_ == "product":
+        p = db.get(M.Product, target)
+        if not p or (not p.active and p.creator_id != u.id): raise HTTPException(404, "Product not found")
+        owner, words = db.get(M.User, p.creator_id), "Product not found"
+    else: owner, words = db.get(M.User, target), "User not found"
+    if owner is not None and owner.id == u.id: return True
+    if removed(owner) or blocked_between(db, u.id, owner.id): raise HTTPException(404, words)
+    return type_ == "product" or not is_private(owner) or db.get(M.Edge, (u.id, "follow", owner.id)) is not None
+
+def may_write(db: Session, u: M.User) -> None:
+    """As for a Drop: publishing isn't paused, and the person isn't restricted."""
+    from .v2common import publishing_open
+    from .routes_trust import assert_not_restricted
+    publishing_open(db); assert_not_restricted(u)
 def review_on(db: Session, u: M.User | None, kind: str) -> bool:
     f = R.resolve(db, u)["features"]
-    if not f.get("reviews", True): return False
-    if kind == "vouch": return bool(f.get("vouches", True))
-    return bool(f.get("productReviews", True)) and bool(f.get("money")) and bool(f.get("store"))  # Real Talk needs Stash on
+    if f.get("reviews") is not True: return False
+    if kind == "vouch": return f.get("vouches") is True
+    return f.get("productReviews") is True and bool(f.get("money")) and bool(f.get("store"))  # Real Talk needs Stash on
 def gate(db, u, kind):
     if not review_on(db, u, kind): raise HTTPException(403, "Not enabled")
 
@@ -41,23 +65,26 @@ def interacted(db: Session, a: M.User, b: M.User) -> bool:
     return are_friends(db, a.id, b.id) or collab_together(db, a, b) or bought_from(db, a.id, b.id)
 
 def upsert(db: Session, u: M.User, type_: str, target: str, rating: int, text: str, **kw) -> tuple[M.Review, bool]:
-    r = db.scalar(select(M.Review).where(M.Review.type == type_, M.Review.author_id == u.id, M.Review.target_id == target))
-    new = r is None
-    if new: r = M.Review(type=type_, author_id=u.id, target_id=target); db.add(r)
+    q = select(M.Review).where(M.Review.type == type_, M.Review.author_id == u.id, M.Review.target_id == target)
+    r = db.scalar(q); new = r is None
+    if new:
+        r = M.Review(type=type_, author_id=u.id, target_id=target, rating=rating)
+        try:
+            with db.begin_nested(): db.add(r); db.flush()
+        except IntegrityError: r, new = db.scalar(q), False   # tapped twice: the other one was first, this one changes it
+        if r is None: raise HTTPException(409, "Please try again")
     r.rating, r.text, r.updated_at = rating, text.strip(), M.now_ms()
     for k, v in kw.items(): setattr(r, k, v)
     db.flush(); return r, new
 
-def summary(db: Session, type_: str, target: str, viewer: M.User | None = None) -> dict:
-    """ONE LIST 1788: a review by someone blocked either way, suspended or deleted is neither listed nor counted in the average."""
-    w = [M.Review.type == type_, M.Review.target_id == target, M.Review.status == "visible"]
-    gone = select(M.User.id).where(M.User.suspended == True)  # noqa: E712
-    w.append(M.Review.author_id.not_in(gone))
-    if viewer is not None:
-        from .routes_feed import blocked_ids
-        if hide := blocked_ids(db, viewer): w.append(M.Review.author_id.not_in(hide))
-    avg, n = db.execute(select(func.avg(M.Review.rating), func.count()).where(*w)).one()  # aggregate in SQL; items capped at 100
-    rows = db.scalars(select(M.Review).where(*w).order_by(M.Review.at.desc()).limit(100)).all()
+def summary(db: Session, u: M.User, type_: str, target: str) -> dict:
+    """List, count and average come from the same rows: without whoever is blocked from u, either way, suspended or deleted (else the missing stars could be worked out)."""
+    if not readable(db, u, type_, target): return dict(EMPTY)
+    w = (M.Review.type == type_, M.Review.target_id == target, M.Review.status == "visible", M.User.suspended == False, M.User.settings["deletedAt"].as_string().is_(None),  # noqa: E712
+         M.Review.author_id.not_in(away_ids(db, u) or {""}))
+    j = (M.User, M.User.id == M.Review.author_id)
+    avg, n = db.execute(select(func.avg(M.Review.rating), func.count()).select_from(M.Review).join(*j).where(*w)).one()  # aggregate in SQL; items capped at 100
+    rows = db.scalars(select(M.Review).join(*j).where(*w).order_by(M.Review.at.desc()).limit(100)).all()
     if rows: db.scalars(select(M.User).where(M.User.id.in_({r.author_id for r in rows}))).all()
     return {"avg": round(float(avg), 2) if n else None, "count": n, "items": [review_json(db, r) for r in rows]}
 
@@ -66,7 +93,7 @@ class VouchIn(BaseModel):
     userId: str = Field(max_length=40); rating: int = Field(ge=1, le=5); text: str = Field(default="", max_length=500); context: Literal["collab", "creator"] = "creator"
 @router.post("/vouches")
 def vouch(b: VouchIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    gate(db, u, "vouch")
+    gate(db, u, "vouch"); may_write(db, u)
     t = db.get(M.User, b.userId)
     if not t or t.suspended: raise HTTPException(404, "User not found")
     if t.id == u.id: raise HTTPException(400, "You can't vouch for yourself")
@@ -79,16 +106,14 @@ def vouch(b: VouchIn, u: M.User = Depends(current_user), db: Session = Depends(g
 @router.get("/users/{uid}/vouches")
 def user_vouches(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "vouch")
-    if not db.get(M.User, uid): raise HTTPException(404, "User not found")
-    return summary(db, "vouch", uid, u)
+    return summary(db, u, "vouch", uid)
 
 # ---------- Real Talk ----------
 class ProductReviewIn(BaseModel): rating: int = Field(ge=1, le=5); text: str = Field(default="", max_length=1000)
 @router.post("/store/products/{pid}/reviews")
 def product_review(pid: str, b: ProductReviewIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    gate(db, u, "product")
+    gate(db, u, "product"); may_write(db, u); readable(db, u, "product", pid)
     p = db.get(M.Product, pid)
-    if not p: raise HTTPException(404, "Product not found")
     if p.creator_id == u.id: raise HTTPException(400, "You can't review your own product")
     paid = db.scalar(select(M.Order.id).where(M.Order.user_id == u.id, M.Order.kind == "product", M.Order.ref_id == pid, M.Order.status == "paid").limit(1))
     claimed = db.get(M.StoreClaim, (u.id, pid))
@@ -100,8 +125,16 @@ def product_review(pid: str, b: ProductReviewIn, u: M.User = Depends(current_use
 @router.get("/store/products/{pid}/reviews")
 def product_reviews(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "product")
-    if not db.get(M.Product, pid): raise HTTPException(404, "Product not found")
-    return summary(db, "product", pid, u)
+    return summary(db, u, "product", pid)
+
+@router.delete("/me/reviews/{rid}")
+def delete_mine(rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Always possible, also when reviews are switched off. One that staff hid loses its words and stays hidden, or it could simply be written again."""
+    r = db.get(M.Review, rid)
+    if not r or r.author_id != u.id: raise HTTPException(404, "Review not found")
+    if r.status == "hidden": r.text = ""
+    else: db.delete(r)
+    audit(db, u.handle, "review.delete_own", f"{rid} {r.type} {r.target_id}"); db.commit(); return {"ok": True}
 
 # ---------- admin ----------
 @router.get("/admin/reviews")
@@ -127,7 +160,7 @@ def admin_patch_review(rid: str, b: ReviewPatch, a: M.User = Depends(STAFF), db:
     r.status = b.status; audit(db, a.handle, "review.moderate", f"{rid} {b.status}"); db.commit(); return review_json(db, r, True)
 
 @router.delete("/admin/reviews/{rid}")
-def admin_delete_review(rid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def admin_delete_review(rid: str, a: M.User = Depends(perm("moderation.delete")), db: Session = Depends(get_db)):
     r = db.get(M.Review, rid)
     if not r: raise HTTPException(404, "Review not found")
     db.delete(r); audit(db, a.handle, "review.delete", f"{rid} {r.type} {r.target_id}"); db.commit(); return {"ok": True}

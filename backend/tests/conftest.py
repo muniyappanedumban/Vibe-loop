@@ -23,7 +23,19 @@ def client():
     from app.cache import cache
     _join_background_scans()
     seed.run(reset=True); limiter.reset(); cache.clear()
+    from app import ato; ato.reset()   # ATO counters are process memory: one test's wrong passwords must not lock later sign-ins
     return TestClient(app)
+
+def _short_aside():
+    """Safe Arrival's late Notices (safe_arrival.later_aside) wait up to two minutes on a daemon thread: here eight tries, on a thread with a name, so that it can be joined."""
+    import threading
+    from app import safe_arrival as SA
+    real = SA.later
+    SA.later = lambda db, items, tries=5, pause=0.2: real(db, items, min(tries, ASIDE_TRIES), pause)
+    SA._aside = lambda f: threading.Thread(target=f, daemon=True, name="sa_aside").start()
+
+ASIDE_TRIES = 8
+_short_aside()
 
 def _join_background_scans(timeout: float = 30.0):
     """FLAKE-1: an upload in the previous test may have started routes_trust._scan_async (daemon thread, sleeps 0.5 s
@@ -31,7 +43,7 @@ def _join_background_scans(timeout: float = 30.0):
     seed.run(reset=True) DROP TABLE waits until statement_timeout. Wait for those threads to finish first."""
     import threading
     for t in threading.enumerate():
-        if t is not threading.current_thread() and "_scan_async" in t.name: t.join(timeout)
+        if t is not threading.current_thread() and ("_scan_async" in t.name or t.name == "sa_aside"): t.join(timeout)
     _drain_push_pool()
 
 def _drain_push_pool(timeout: float | None = None):

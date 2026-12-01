@@ -141,3 +141,11 @@ def test_row1479_the_daily_cap_is_checked_again_when_the_event_is_charged(client
     with SessionLocal() as db:
         from sqlalchemy import func, select
         assert db.scalar(select(func.sum(A.AdEvent.cost)).where(A.AdEvent.campaign_id == cp["id"], A.AdEvent.day == day(M.now_ms()))) <= 100
+
+
+@pytest.fixture(autouse=True)
+def _admin_personalization_on(monkeypatch):
+    """R32 (1 Dec): personalised ads are the admin's switch, OFF by default (tests/test_personalized_admin_only.py).
+    These cases test the per-person rules that apply once the admin has it on."""
+    from app import ads_auction
+    monkeypatch.setattr(ads_auction, "admin_personalization_on", lambda db=None: True)

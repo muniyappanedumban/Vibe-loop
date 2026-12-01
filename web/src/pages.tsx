@@ -6,41 +6,49 @@ import {
 import { Empty, Field, FormError, Gate, Stat, Status, useAction, useLoad } from './ui';
 import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
 import { go } from './router';
+import { afterAnswer, cleanIdentifier, isCode, type SignInAnswer, type SignInStep } from './signinFlow';
 
 const SUPPORT = 'support@dendo.store';
 
 // ================= sign in (shared VibeLoop identity) =================
 export function SignIn() {
-  const [email, setEmail] = useState(''); const [password, setPassword] = useState('');
-  const [ticket, setTicket] = useState<string | null>(null); const [code, setCode] = useState('');
+  const [step, setStep] = useState<SignInStep>({ kind: 'ask', method: 'code' });
+  const [ident, setIdent] = useState(''); const [password, setPassword] = useState(''); const [code, setCode] = useState('');
   const a = useAction();
+  const done = (r: SignInAnswer) => { const n = afterAnswer(r); if ('token' in n) setToken(n.token); else if ('step' in n) { setCode(''); setStep(n.step); } else throw new Error(n.error); };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     a.run(async () => {
-      if (ticket) {
-        const r = await api<{ token: string }>('/auth/mfa/verify', { method: 'POST', body: { ticket, code: code.trim() } });
-        setToken(r.token); return;
-      }
-      const r = await api<{ token?: string; mfaRequired?: boolean; mfaTicket?: string }>('/auth/login', { method: 'POST', body: { email, password } });
-      if (r.mfaRequired && r.mfaTicket) setTicket(r.mfaTicket); else if (r.token) setToken(r.token);
+      if (step.kind === 'mfa') return done(await api<SignInAnswer>('/auth/mfa/verify', { method: 'POST', body: { ticket: step.ticket, code: code.trim() } }));
+      if (step.kind === 'code') return done(await api<SignInAnswer>('/auth/otp/verify', { method: 'POST', body: { identifier: step.identifier, code: code.trim() } }));
+      const id = cleanIdentifier(ident);
+      if (step.method === 'password') return done(await api<SignInAnswer>('/auth/login', { method: 'POST', body: { email: id, password } }));
+      await api('/auth/otp/request', { method: 'POST', body: { identifier: id } }); setCode(''); setStep({ kind: 'code', identifier: id });
     });
   };
+  const restart = () => { setStep({ kind: 'ask', method: 'code' }); setCode(''); };
+  const title = step.kind === 'mfa' ? 'Enter your 2-step code' : step.kind === 'code' ? 'Enter the code we sent' : 'Sign in to advertise on Glow';
   return (
     <main className="auth" id="main">
       <form className="card auth__card" onSubmit={submit} aria-labelledby="auth-h">
         <p className="brand">Glow <b>Adworks</b></p>
-        <h1 id="auth-h">{ticket ? 'Enter your 2-step code' : 'Sign in to advertise on Glow'}</h1>
-        <p className="muted">Use your VibeLoop account. There is no separate advertiser password.</p>
-        {ticket ? (
+        <h1 id="auth-h">{title}</h1>
+        <p className="muted">{step.kind === 'code' ? `If ${step.identifier} belongs to a VibeLoop account, a 6-digit code is on its way.` : 'Use your VibeLoop account. There is no separate advertiser password.'}</p>
+        {step.kind === 'mfa' ? (
           <Field label="6-digit code or backup code"><input value={code} onChange={e => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" required autoFocus /></Field>
+        ) : step.kind === 'code' ? (
+          <Field label="6-digit code"><input value={code} onChange={e => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={8} required autoFocus /></Field>
         ) : (<>
-          <Field label="Email or @handle"><input value={email} onChange={e => setEmail(e.target.value)} autoComplete="username" required autoFocus /></Field>
-          <Field label="Password"><input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required /></Field>
+          <Field label={step.method === 'code' ? 'Email, phone or @handle' : 'Email or @handle'}><input value={ident} onChange={e => setIdent(e.target.value)} autoComplete="username" required autoFocus /></Field>
+          {step.method === 'password' && <Field label="Password"><input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required /></Field>}
         </>)}
         <FormError err={a.err} />
-        <button className="btn btn--primary btn--block" disabled={a.busy}>{a.busy ? 'Signing in…' : ticket ? 'Verify' : 'Sign in'}</button>
-        {ticket && <button type="button" className="btn btn--link" onClick={() => { setTicket(null); setCode(''); }}>Start again</button>}
-        <p className="muted small">New to VibeLoop, or forgot your password? <a href={`${WEB_APP_URL}?space=glow`}>Open Glow on the web</a> to create an account or reset it, then come back here.
+        <button className="btn btn--primary btn--block" disabled={a.busy || (step.kind === 'code' && !isCode(code))}>
+          {a.busy ? 'Please wait…' : step.kind === 'ask' ? (step.method === 'code' ? 'Send me a code' : 'Sign in') : 'Verify'}</button>
+        {step.kind === 'ask'
+          ? <button type="button" className="btn btn--link" onClick={() => setStep({ kind: 'ask', method: step.method === 'code' ? 'password' : 'code' })}>{step.method === 'code' ? 'Use a password instead' : 'Email me a code instead'}</button>
+          : <button type="button" className="btn btn--link" onClick={restart}>Start again</button>}
+        <p className="muted small">New to VibeLoop? <a href={`${WEB_APP_URL}?space=glow`}>Open Glow on the web</a> to create an account, then come back here.
           Hush stays ad-free — advertising runs on Glow only.</p>
       </form>
     </main>
@@ -133,7 +141,7 @@ export function Dashboard({ adv }: { adv: Advertiser }) {
             <Stat label="Impressions" value={num(imp)} note={`Clicks ${num(clk)}${imp ? ` · CTR ${(clk / imp * 100).toFixed(2)}%` : ''}`} />
           </div>
           <h2>Recent campaigns</h2>
-          {cs.length ? <CampaignTable cs={cs.slice(0, 5)} /> : <Empty title="No campaigns yet"><p>Create a draft — nothing is charged until it is approved and delivers.</p></Empty>}
+          {cs.length ? <CampaignTable cs={cs.slice(0, 5)} /> : <Empty title="No campaigns yet"><p>Start with a draft. Nothing is charged until it's approved and starts delivering.</p><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></Empty>}
         </>);
       }}</Gate>
     </section>
@@ -164,7 +172,9 @@ export function Campaigns() {
       </div>
       <Gate q={q}>{cs => {
         const rows = filter === 'all' ? cs : cs.filter(c => c.status === filter || (filter === 'active' && c.status === 'approved') || (filter === 'draft' && (c.status === 'changes' || c.status === 'rejected')));
-        return rows.length ? <CampaignTable cs={rows} /> : <Empty title={filter === 'all' ? 'No campaigns yet' : 'Nothing here'} />;
+        return rows.length ? <CampaignTable cs={rows} /> : filter === 'all'
+          ? <Empty title="No campaigns yet"><p>Start with a draft. Nothing is charged until it's approved and starts delivering.</p><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></Empty>
+          : <Empty title="No campaigns with this status"><button className="btn btn--link" onClick={() => setFilter('all')}>Show all campaigns</button></Empty>;
       }}</Gate>
     </section>
   );
@@ -539,7 +549,7 @@ function Refunds({ adv }: { adv: Advertiser }) {
 export function PaymentResult({ refresh, adv }: { refresh: () => void; adv: Advertiser }) {
   const order = new URLSearchParams(location.hash.split('?')[1] ?? '').get('order') ?? (() => { try { return sessionStorage.getItem('vibeloop.adworks.pendingOrder'); } catch { return null; } })();
   // Server-side order status (GET /me/orders/{id}, PR for vlq #249). Older servers answer 404 → fall back to the wallet entry.
-  const q = useLoad(() => order ? api<{ status: string; amount: number; canRetry: boolean }>(`/me/orders/${encodeURIComponent(order)}`).catch(() => null) : Promise.resolve(null), [order]);
+  const q = useLoad(() => order ? api<{ status: string; amount: number; canRetry: boolean; statusNote?: string | null }>(`/me/orders/${encodeURIComponent(order)}`).catch(() => null) : Promise.resolve(null), [order]);
   const retry = useAction();
   const credited = adv.walletHistory?.some(e => e.orderId === order && e.kind === 'topup');
   const status = credited ? 'paid' : q.data?.status ?? 'pending';
@@ -555,7 +565,7 @@ export function PaymentResult({ refresh, adv }: { refresh: () => void; adv: Adve
             {!credited && <button className="btn" onClick={again}>Refresh wallet</button>}</>
           : status === 'failed' || status === 'expired' || status === 'cancelled' ? <><h1>Payment {status === 'failed' ? 'failed' : status}</h1><p>Nothing was charged for this attempt. If money left your account, your bank returns it automatically — or contact support with the reference below.</p>
             <div className="row"><button className="btn btn--primary" onClick={() => go('/billing')}>Try again</button></div></>
-          : <><h1>Waiting for confirmation</h1><p>We add funds only after the payment provider confirms it to our server. This usually takes a few seconds. If you closed the payment page you can reopen it — you won’t be charged twice.</p>
+          : <><h1>{q.data?.statusNote && !q.data.canRetry ? 'We couldn’t confirm this payment yet' : 'Waiting for confirmation'}</h1><p>{q.data?.statusNote ?? 'We add funds only after the payment provider confirms it to our server. This usually takes a few seconds. If you closed the payment page you can reopen it — you won’t be charged twice.'}</p>
             <div className="row"><button className="btn btn--primary" onClick={again}>Check again</button>
               {q.data?.canRetry && <button className="btn" disabled={retry.busy} onClick={reopen}>Open payment again</button>}
               <button className="btn" onClick={() => go('/billing')}>Back to billing</button></div><FormError err={retry.err} /></>}
