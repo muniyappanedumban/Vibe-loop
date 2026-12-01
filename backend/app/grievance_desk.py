@@ -59,7 +59,7 @@ def _month(m: str) -> tuple[int, int]:
 def report(month: str = Query(..., pattern=r"^\d{4}-\d{2}$"), format: str = Query("json", pattern="^(json|csv)$"), a: M.User = Depends(SUP), db: Session = Depends(get_db)):
     from .routes_speakup import sla
     s, e = _month(month); cats: dict = {}
-    for t in db.scalars(select(M.Ticket).where(M.Ticket.at >= s, M.Ticket.at < e)):
+    for t in db.scalars(select(M.Ticket).where(M.Ticket.at >= s, M.Ticket.at < e).execution_options(yield_per=1000)):   # R80: streamed, not all in memory
         x = sla(t); c = cats.setdefault(t.category, {"received": 0, "acknowledgedInTime": 0, "resolved": 0, "resolvedInTime": 0, "actioned": 0, "pending": 0})
         c["received"] += 1
         if x["ackAt"] and not x["ackOverdue"]: c["acknowledgedInTime"] += 1
