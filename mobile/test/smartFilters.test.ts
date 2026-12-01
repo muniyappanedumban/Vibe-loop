@@ -12,9 +12,12 @@ test('tokens: India time, city only if chosen, weather empty, unknown removed', 
   assert.equal(fillTokens('Hello {city} {weather} {lat}', { now, city: null }), 'Hello');
   assert.equal(fillTokens('நம்ம {city}', { now, city: 'Dharmapuri' }), 'நம்ம Dharmapuri');
 });
-test('switches', () => {
+test('switches: the collection switch shows a template; auto-fill only fills (vibeloop5)', async () => {
+  const { autoFill } = await import('../src/lib/smartFilters.ts');
   const t = (type: any) => ({ id: 'x', type, name: 'x', text: { en: 'x' }, style: {} });
   assert.equal(templateOn(t('mood'), {}), false); assert.equal(templateOn(t('mood'), { smartFilters: true }), false); assert.equal(templateOn(t('mood'), { smartFilters: true, sfMood: true }), true);
-  assert.equal(templateOn(t('time'), { smartFilters: true, sfTime: true }), false); assert.equal(templateOn(t('time'), { smartFilters: true, sfTime: true, sfAutoTime: true }), true);
-  assert.equal(templateOn(t('weather'), { smartFilters: true, sfWeather: true, sfWeatherInfo: true }), false); assert.equal(templateOn(t('smartText'), { smartFilters: true, sfSmartText: true }), true);
+  assert.equal(templateOn(t('time'), { smartFilters: true, sfTime: true }), true); assert.equal(templateOn(t('weather'), { smartFilters: true, sfWeather: true }), true);
+  assert.deepEqual(autoFill({ sfAutoTime: true }), { time: true, place: false, weather: false });
+  const now = Date.UTC(2026, 11, 1, 18, 30);
+  assert.equal(fillTokens('{time} {city}', { now, auto: { time: false, place: false }, typed: { time: '7 pm', city: 'Salem' }, city: 'Dharmapuri' }), '7 pm Salem');
 });

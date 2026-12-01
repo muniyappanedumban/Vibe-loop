@@ -20,21 +20,21 @@ export function safeStyle(s: SfStyle = {}): Required<Pick<SfStyle, 'size' | 'wei
     durationMs: clamp(s.durationMs, 0, 60000, 0), rotation: clamp(s.rotation, -180, 180, 0),
     position: s.position ? { x: clamp(s.position.x, 0, 1, 0.5), y: clamp(s.position.y, 0, 1, 0.5) } : { x: 0.5, y: 0.5 } };
 }
-export type Fill = { name?: string; city?: string | null; district?: string | null; state?: string | null; now: number; tz?: string; hours?: 12 | 24 };
+export type Fill = { name?: string; city?: string | null; district?: string | null; state?: string | null; now: number; tz?: string; hours?: 12 | 24;
+  /** auto-fill off: what the person typed instead */ auto?: { time: boolean; place: boolean }; typed?: { time?: string; date?: string; city?: string } };
 /** Fills {time} {date} {weekday} {month} {year} {city} {district} {state} {name}; {weather} stays empty (no source). Unknown tokens are removed. */
 export function fillTokens(text: string, f: Fill): string {
   const tz = f.tz ?? 'Asia/Kolkata'; const d = new Date(f.now); const o = (x: Intl.DateTimeFormatOptions) => d.toLocaleString('en-IN', { timeZone: tz, ...x });
-  const map: Record<string, string> = { time: o({ hour: 'numeric', minute: '2-digit', hour12: f.hours !== 24 }), date: o({ day: 'numeric', month: 'short', year: 'numeric' }), weekday: o({ weekday: 'long' }),
-    month: o({ month: 'long' }), year: o({ year: 'numeric' }), city: f.city ?? '', district: f.district ?? '', state: f.state ?? '', name: f.name ?? '', weather: '' };
+  const at = f.auto?.time !== false, ap = f.auto?.place !== false;
+  const map: Record<string, string> = { time: at ? o({ hour: 'numeric', minute: '2-digit', hour12: f.hours !== 24 }) : f.typed?.time ?? '', date: at ? o({ day: 'numeric', month: 'short', year: 'numeric' }) : f.typed?.date ?? '',
+    weekday: at ? o({ weekday: 'long' }) : '', month: at ? o({ month: 'long' }) : '', year: at ? o({ year: 'numeric' }) : '',
+    city: ap ? f.city ?? '' : f.typed?.city ?? '', district: ap ? f.district ?? '' : '', state: ap ? f.state ?? '' : '', name: f.name ?? '', weather: '' };
   return text.replace(/\{(\w+)\}/g, (_, k) => map[k] ?? '').replace(/\s{2,}/g, ' ').trim();
 }
-/** A template is usable only if its switches are on (server already drops the rest; this is the app's second check). */
+/** Shown when the master and its collection switch are on (sf<Type>). Auto-fill switches decide only whether the phone fills
+ *  {time}/{date} and {city} by itself; without them the person types them. Weather shows as decoration; real values need weatherInfo+sfWeatherInfo. */
 export function templateOn(t: SfTemplate, sw: Record<string, unknown>): boolean {
   if (sw.smartFilters !== true) return false;
-  const typeKey = `sf${t.type[0].toUpperCase()}${t.type.slice(1)}`;   // server 6ce6b216: one switch per type (sfTime, sfSmartText…)
-  if (sw[typeKey] !== true) return false;
-  if (t.type === 'weather') return sw.weatherInfo === true && sw.sfWeatherInfo === true;
-  if (t.type === 'time' || t.type === 'date') return sw.sfAutoTime === true;
-  if (t.type === 'location') return sw.sfAutoLocation === true;
-  return true;
+  return sw[`sf${t.type[0].toUpperCase()}${t.type.slice(1)}`] === true;   // server 6ce6b216: one switch per type
 }
+export const autoFill = (sw: Record<string, unknown>) => ({ time: sw.sfAutoTime === true, place: sw.sfAutoLocation === true, weather: sw.weatherInfo === true && sw.sfWeatherInfo === true });
