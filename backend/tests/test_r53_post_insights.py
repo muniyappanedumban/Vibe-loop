@@ -81,3 +81,9 @@ def test_review_requests_reach_moderation(client, riya, admin, monkeypatch):
     assert client.post("/admin/audience/reviews/usr_riya", headers=admin, json={"outcome": "looks_fine", "note": "x"}).status_code == 422
     assert client.post("/admin/audience/reviews/usr_riya", headers=admin, json={"outcome": "looks_fine", "note": "all real"}).json()["status"] == "done"
     assert client.get("/me/audience/quality", headers=riya).json()["reviewState"] == "done"
+
+
+def test_audience_review_queue_is_staff_only(client, riya, admin):
+    assert client.get("/admin/audience/reviews", headers=riya).status_code == 403
+    assert client.post("/admin/audience/reviews/usr_riya", headers=riya, json={"outcome": "ok", "note": "x"}).status_code == 403
+    assert client.get("/admin/audience/reviews", headers=admin).status_code == 200
