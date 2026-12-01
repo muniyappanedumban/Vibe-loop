@@ -5,6 +5,7 @@
 //   3. Glow Flicks while offline shows the offline pill instead of an error.
 // Usage: build first (cd mobile && npx expo export --platform web --output-dir dist), then
 //   API_URL=http://127.0.0.1:8000 node scripts/e2e-network.mjs      (backend in dev mode with the demo seed + demo OTP)
+import { assertLocal, lockToLocal } from './local-only.mjs';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); const dist = path.join(root, 'mobile/dist');
 const API = process.env.API_URL || 'http://127.0.0.1:8000';
@@ -14,9 +15,10 @@ const chromium = PW[ENGINE];
 const srv = http.createServer((q, r) => { let p = path.join(dist, q.url.split('?')[0]); if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(dist, 'index.html');
   r.writeHead(200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : p.endsWith('.html') ? 'text/html' : p.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' }); if (q.method === 'HEAD') return r.end(); fs.createReadStream(p).pipe(r); }).listen(4178);
 const api = async (m, p, b, t) => (await fetch(API + p, { method: m, headers: { 'content-type': 'application/json', ...(t ? { authorization: 'Bearer ' + t } : {}) }, body: b ? JSON.stringify(b) : undefined })).json();
+assertLocal(API);
 const T = (await api('POST', '/auth/login', { email: 'riya@vibeloop.app', password: 'Vibeloop2026' })).token;
 let fail = 0; const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fail++; };
-const b = await chromium.launch(ENGINE === 'chromium' ? { channel: 'chrome' } : {}); const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const pg = await ctx.newPage();
+const b = await chromium.launch(ENGINE === 'chromium' ? { channel: 'chrome' } : {}); const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const lock = await lockToLocal(ctx); const pg = await ctx.newPage();
 const base = 'http://localhost:4178';
 // Waits for the screen a person would wait for, never for "no request for 500 ms": one slow or open request anywhere (a poll, a reachability check, a
 // host the runner can't reach) keeps that from ever happening although the screen is ready. What was still open is printed, so a hang names itself.
@@ -64,8 +66,11 @@ try {
   } else { await pg.goto(`${base}/?space=hush&s=Chats`, { timeout: 60000 }); await pg.waitForFunction(() => /Friends|Requests|Groups/.test(document.body.innerText), null, { timeout: 60000 }); ok(true, `Hush chat list loads (${ENGINE})`); }
 
   // 2. offline outbox
-  const conv = (await api('GET', '/conv', null, T))[0];
-  await visit(`${base}/?space=hush&s=ChatRoom&id=${conv.id}`, () => pg.getByPlaceholder('Message', { exact: true }).waitFor({ timeout: 30000 }));
+  const conv = (await api('GET', '/conv', null, T)).find(c => !c.request && !c.archived && !c.locked);
+  // a chat can't be opened by address (webTarget.ts): tap it in the list, as a person would
+  await pg.goto(`${base}/?space=hush&s=Chats`, { waitUntil: 'networkidle' });
+  await pg.getByText(conv.title, { exact: true }).first().click({ timeout: 15000 });
+  await pg.getByPlaceholder('Message', { exact: true }).waitFor({ timeout: 15000 });
   await ctx.setOffline(true);
   const text = `offline test ${Date.now()}`;
   await pg.getByPlaceholder('Message', { exact: true }).fill(text); await pg.getByRole('button', { name: 'Send', exact: true }).click();
@@ -87,5 +92,5 @@ try {
   await ctx.setOffline(false);
 } catch (e) { ok(false, `unexpected: ${e.message.split('\n')[0]}`); console.log('still open:', stillOpen().join(' | ') || 'nothing'); console.log('last requests:', seen.slice(-8).map(short).join(' | ')); console.log('page shows:', (await pg.innerText('body').catch(() => '')).replace(/\s+/g, ' ').slice(0, 500)); }
 const slow = stillOpen(5000); if (slow.length) console.log('note: open for over 5 s at the end:', slow.join(' | '));
-await b.close(); srv.close();
+if (!lock.check()) fail++; await b.close(); srv.close();
 console.log(`[${ENGINE}] ` + (fail ? `${fail} check(s) failed` : 'all network checks passed')); process.exit(fail ? 1 : 0);

@@ -125,8 +125,8 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'IconKit', folder: '67b-iconkit-hush-1000', query: 'kit=hush' },
   { name: 'CallLog', folder: '68b-ring-log' },
   { name: 'SnapView', folder: '68e-snap-view-expired' },
-  { name: 'Call', folder: '68c-voice-call', query: 'media=audio&autostart=false' },
-  { name: 'Call', folder: '68d-face-call', query: 'media=video&autostart=false' },
+  { name: 'Call', folder: '68c-voice-call', query: 'media=audio' },
+  { name: 'Call', folder: '68d-face-call', query: 'media=video' },
   { name: 'ShareToChat', folder: '68-post2chat', query: 'type=post&id=p2&title=Marine Drive at golden hour' },
   // login safety, privacy & standing (P0 steps 1–7)
   { name: 'SecurityCenter', folder: '80-security-center' },
