@@ -6,6 +6,9 @@ import { View, Text, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
+import { useVoiceRecorder } from '../chat/VoiceNote';
+import { uploadMedia } from '../lib/uploads';
+import { feature } from '../lib/config';
 
 type Msg = { from: 'me' | 'saathi'; text: string; label?: string; articles?: { slug: string; title: string }[]; actions?: { label: string; route: string }[]; offerHandover?: boolean };
 const LANGS: [string, string][] = [['en', 'English'], ['hi', 'हिन्दी'], ['ta', 'தமிழ்']];
@@ -43,6 +46,7 @@ export function Saathi({ navigation, route }: any) {
         </Card>)}
       </ScrollView>
       <Field value={txt} onChangeText={setTxt} placeholder="Ask about your account, payments, privacy…" maxLength={500} onSubmitEditing={send} />
+      <VoiceAsk onText={t => setTxt(x => (x ? x + ' ' : '') + t)} />
       <Btn title={busy ? 'Thinking…' : 'Ask'} disabled={busy || !txt.trim() || !cid} onPress={send} />
       <View style={{ flexDirection: 'row', gap: 8, marginTop: S.md, flexWrap: 'wrap' }}>
         <Chip label="👍 Helpful" onPress={() => feedback(true)} /><Chip label="👎 Not helpful" onPress={() => feedback(false)} />
@@ -51,4 +55,19 @@ export function Saathi({ navigation, route }: any) {
       <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>Saathi never asks for your password or OTP. Don't type them here.</Text>
     </Screen>{toast}</View>
   );
+}
+
+// Voice typing (EM-09-003): hold-free tap to record, tap again to stop; the server's own whisper turns it into text you
+// can check and edit before asking. The clip is deleted on the server right after. Off when features.speechInput is off.
+function VoiceAsk({ onText }: { onText: (t: string) => void }) {
+  const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
+  const rec = useVoiceRecorder(async f => {
+    setBusy(true);
+    try { const up = await uploadMedia(f.uri, 'audio/m4a', 'question.m4a'); const r = await call<{ text: string }>('POST', '/speech/transcribe', { url: up.url });
+      r.text ? onText(r.text) : show("Didn't catch that — try again", 'err'); }
+    catch (e: any) { show(e?.message ?? 'Voice typing failed', 'err'); } finally { setBusy(false); }
+  }, m => show(m, 'err'));
+  if (!feature('speechInput') || !online()) return null;
+  return <View style={{ marginBottom: 6 }}>
+    <Btn small kind="ghost" icon="mic" disabled={busy} title={busy ? 'Listening back…' : rec.on ? 'Stop and type it in' : 'Speak your question'} onPress={() => (rec.on ? rec.stop(true) : rec.start())} />{toast}</View>;
 }
