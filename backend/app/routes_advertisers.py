@@ -215,6 +215,10 @@ def check_polygon(db: Session, g) -> dict:
     mn = radius_policy(db)["minKm"]; las, los = [a for a, _ in pts], [b for _, b in pts]; mid = (max(las) + min(las)) / 2
     if km_between((min(las), min(los)), (max(las), min(los))) < mn or km_between((mid, min(los)), (mid, max(los))) < mn:
         raise HTTPException(400, f"A map area must be at least {mn:g} km across each way")
+    import math   # …and its own area at least minKm² (a thin sliver can have a wide box): shoelace on the points projected to km (vibeloop3)
+    k = 111.32; xy = [(b * k * math.cos(math.radians(mid)), a * 110.57) for a, b in pts]
+    if abs(sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(xy, xy[1:] + xy[:1]))) / 2 < mn * mn:
+        raise HTTPException(400, f"A map area must cover at least {mn * mn:g} km²")
     return {"points": [[round(a, 4), round(b, 4)] for a, b in pts], "label": str(g.get("label") or "")[:80]}
 
 def in_polygon(pt: tuple[float, float], pts: list) -> bool:

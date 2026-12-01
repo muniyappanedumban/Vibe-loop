@@ -97,6 +97,8 @@ def test_a_map_area_is_never_tiny_and_the_point_is_not_logged(client, admin, riy
     put = lambda t: client.put(f"/business/campaigns/{cp['id']}", json={**{k: cp[k] for k in ("name", "type", "budget")}, "startAt": cp["startAt"], "endAt": cp["endAt"], "placements": ["feed"], "targeting": t}, headers=riya)
     house = [[11.0168, 76.9558], [11.0170, 76.9558], [11.0170, 76.9561]]   # a few metres: could single out one home
     assert put({"polygon": {"points": house}}).status_code == 400
+    sliver = [[11.0, 76.9], [11.3, 77.2], [11.3001, 77.2001]]   # a wide box (~45 km) but almost no area
+    assert put({"polygon": {"points": sliver}}).status_code == 400 and "km²" in put({"polygon": {"points": sliver}}).json()["detail"]
     from app.logsafe import redact
     assert "11.02" not in redact("GET /ads/slot?place=feed&lat=11.02&lng=76.96 200") and "76.96" not in redact("lat=11.02&lng=76.96")
     assert client.get(f"/business/account", headers=riya).json()["policy"]["radius"]["enabled"] is True
