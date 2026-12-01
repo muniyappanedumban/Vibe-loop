@@ -143,7 +143,7 @@ def money_step_up(db: Session, u, request: Request):
     if stepup.fresh(request.headers.get("authorization", "")): return
     tok = request.headers.get("x-step-up", "")
     if tok and stepup._token_ok(tok, u, "payment"): return
-    raise HTTPException(401, {"code": "step_up_required", "scope": "payment", "methods": stepup.methods(u), "message": "Confirm it's you to continue"})
+    raise HTTPException(401, {"code": "step_up_required", "scope": "payment", "methods": stepup.methods(db, u), "message": "Confirm it's you to continue"})
 
 def is_staff(u) -> bool: return bool(u) and u.role in STAFF_ROLES
 

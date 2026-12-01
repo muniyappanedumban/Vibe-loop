@@ -220,7 +220,7 @@ def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
     age = check_age(db, b.birthDate)
     u = M.User(email=b.email.lower(), handle=h, name=b.name, password_hash=hash_password(b.password), role="creator", profile={})
     apply_age(db, u, b.birthDate, age)
-    db.add(u); db.flush(); audit(db, u.handle, "auth.signup")
+    db.add(u); db.flush(); SP.remember(db, u, req); audit(db, u.handle, "auth.signup")      # which phone began it (Google asks)
     from .routes_security import start_session
     tok = start_session(db, u, req, "sign-up", proved=True)
     from .refresh_tokens import issue, sid_of
@@ -877,6 +877,7 @@ from . import routes_lifereel; app.include_router(routes_lifereel.router)  # Lif
 from . import routes_signals; app.include_router(routes_signals.router)  # Pulse Signals: post views + watch time (features.watchEvents)
 from . import routes_sounds; app.include_router(routes_sounds.router)  # Soundboard: sound catalogue, sound pages, Sound Library (features.sounds)
 from . import routes_recovery; app.include_router(routes_recovery.router)  # email change + staff-assisted account recovery
+from . import own_email; app.include_router(own_email.router)  # a phone-only account proves its own address
 from . import routes_channels; app.include_router(routes_channels.router)  # Hush broadcast channels (features.broadcastChannels)
 from . import routes_shoptags; app.include_router(routes_shoptags.router)  # shopping tags on Drops (features.shoppingTags)
 from . import routes_device_login; app.include_router(routes_device_login.router)  # sign in with a code / approval from a signed-in device

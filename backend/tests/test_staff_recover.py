@@ -95,7 +95,8 @@ def test_one_list_for_both():
 
 # ---- the address staff typed may be somebody's ----
 def owner_of(client, email=NEW):
-    ratelimit.limiter.reset(); r = client.post("/auth/register", json={"birthDate": "1995-01-01", "handle": "realowner", "name": "R", "email": email}).json(); x = enter(client, email, r["demoCode"]); assert x.status_code == 200; return x.json()["user"]["id"]
+    ratelimit.limiter.reset(); r = client.post("/auth/register", json={"birthDate": "1995-01-01", "handle": "realowner", "name": "R", "email": email}).json(); ratelimit.limiter.reset(); x = client.post("/auth/otp/verify", json={"identifier": email, "code": r["demoCode"], "birthDate": "1995-01-01", "name": "R", "handle": "realowner"})      # no device id: own details (own-details)
+    assert x.status_code == 200, x.text; return x.json()["user"]["id"]
 @pytest.mark.parametrize("first", ["owner", "recovered"])
 def test_it_stands_behind_whoever_proved_that_address(client, admin, monkeypatch, first):
     mine = owner_of(client) if first == "owner" else None; assert recover(client, admin).status_code == 200; mine = mine or owner_of(client)
@@ -119,3 +120,30 @@ def test_payouts_pause_for_72_hours_as_before(client, admin):
     with SessionLocal() as db: until = payout_cooldown(db, UID)
     assert until == r["payoutsPausedUntil"] and abs(until - now - COOLDOWN_MS) < 60_000 and COOLDOWN_MS == 72 * 3_600_000; enter(client, NEW, code(client, NEW))
     with SessionLocal() as db: assert payout_cooldown(db, UID) == until      # proving the address doesn't shorten it
+
+
+def test_the_words_do_not_call_the_new_address_proved(client, admin):
+    """Also not beside `verified`, until its own code has come back; an account from before email_verified keeps its words."""
+    from app import auth_otp, routes_profile, routes_shield
+    def said():
+        with SessionLocal() as db:
+            u = db.get(M.User, UID); a = db.query(M.User).filter(M.User.role == "owner").first()
+            return auth_otp.my_contact(u, db)["emailVerified"], routes_profile.admin_user_detail(UID, a, db)["emailVerified"], next(i for i in routes_shield.shield(u, db)["items"] if i["id"] == "recovery_email")["status"] == "ok"
+    with SessionLocal() as db: u = db.get(M.User, UID); u.verified, u.email_verified = True, False; db.commit()
+    assert said() == (True, True, True), "older than the column"
+    assert recover(client, admin).status_code == 200 and said() == (False, False, False)
+    assert enter(client, NEW, code(client, NEW)).status_code == 200 and said() == (True, True, True)
+
+
+@pytest.mark.parametrize("role,said", [("creator", False), ("moderator", True)])
+def test_finished_by_phone_alone_is_not_called_proved(client, admin, role, said):
+    """The codes of the address don't reach it, so nothing may say it can be recovered by e-mail. Staff aren't counted among them (by_phone_only)."""
+    from app import auth_otp, routes_profile, routes_shield
+    with SessionLocal() as db:
+        u = db.get(M.User, UID); u.role, u.verified, u.email_verified, u.phone, u.phone_verified = role, True, False, "+919876500078", True; db.commit()
+    with SessionLocal() as db:
+        u = db.get(M.User, UID); a = db.query(M.User).filter(M.User.role == "owner").first(); c = next(i for i in routes_shield.shield(u, db)["items"] if i["id"] == "recovery_email")
+        assert (auth_otp.my_contact(u, db)["emailVerified"], routes_profile.admin_user_detail(UID, a, db)["emailVerified"], c["status"] == "ok") == (said,) * 3
+        assert said or "never confirmed" in c["why"]
+    with SessionLocal() as db: db.get(M.User, UID).email_verified = True; db.commit()
+    with SessionLocal() as db: assert auth_otp.my_contact(db.get(M.User, UID), db)["emailVerified"] is True

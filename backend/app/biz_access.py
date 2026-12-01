@@ -108,7 +108,7 @@ def _step_up(db: Session, u: M.User, scope: str, auth: str, x_step: str):
     if not stepup._on(db): return
     if stepup.fresh(auth): return
     if x_step and stepup._token_ok(x_step, u, scope): return
-    raise HTTPException(401, {"code": "step_up_required", "scope": scope, "methods": stepup.methods(u), "message": "Confirm it's you to continue"})
+    raise HTTPException(401, {"code": "step_up_required", "scope": scope, "methods": stepup.methods(db, u), "message": "Confirm it's you to continue"})
 
 
 # ---------- explicit helpers for code outside /business/* (e.g. #269 lead-form export) ----------

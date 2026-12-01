@@ -7,12 +7,13 @@ must not stand in the way of whoever really has the address:
   * when the address is proved for the first time, whatever was put on the account before that ends: password, two-step, recovery codes, sessions, an unproved phone (proved)."""
 import hashlib, hmac, secrets
 from fastapi import HTTPException, Request
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 from . import models as M
 from .security import audit
 
 GIVEN_BACK = "recovered"   # key = user id: staff gave the account this address and no code sent to it has come back yet
+LATE = "late_proof"   # key = user id: an account that came to an address by codes (own_email, a change of address) when somebody had proved it already; it stays behind them
 NS = "signup_from"   # key = user id: the x-device-id the sign-up came with ("" = none was sent)
 
 def device(req: Request | None) -> str: return (req.headers.get("x-device-id") or "").strip()[:64] if req is not None else ""
@@ -31,15 +32,118 @@ def begun_here(db: Session, u: M.User, req: Request | None, ticket: str | None =
     if v.get("d"): return "sure" if v["d"] == d else None
     return "loose" if not d else None
 
+def not_anothers(db: Session, u: M.User, req: Request | None) -> bool:
+    """For Google, which proves the address and nothing else: a sign-up that isn't surely this phone's is never chosen, whoever is older and whatever date it has. Its phone may be a
+    stranger's, proved, and would sign in to it afterwards; its @ID, name and date of birth would be the stranger's as well. Nobody is left outside: they sign up, and unfinished ones
+    stand in nobody's way."""
+    return u.verified or begun_here(db, u, req) == "sure"
+
+# THE LOCK ORDER of everything that gives an address to an account or an account to an address. Each step may be left out, none may be taken after a later one:
+#   1. the address (one_at_a_time), ONE to a transaction, before any row of users: hold() takes it, nobody else
+#   2. its accounts and the one concerned, by id (hold)
+#   3. rows about that one: the KV row of the change or the proof, code rows, a recovery's ticket, sessions, notices
+# The doors: register/verify, otp/verify, Google, the second step, recovery by staff, own_email, change_confirm. An erasure takes 2 and 3 and never 1.
+# ONE exception: auth_otp.free_phone_from_pending locks the row of a number's holder, an account of ANOTHER address, last (after this address's steps; at /auth/register
+# with no address held). Nobody takes an address after it, and an erasure never takes an address, so no circle: keep it the last lock of its transaction.
+def address_key(email: str) -> int:
+    """A number that fits a bigint and gives nothing away where locks and statements are shown or logged: keyed, so that it can't be found by trying addresses either."""
+    from .config import OTP_SECRET
+    return int.from_bytes(hmac.new(OTP_SECRET, b"address-lock:" + email.strip().lower().encode(), hashlib.sha256).digest()[:8], "big", signed=True)
+
+def still_in(db: Session, u: M.User, sid: str | None) -> bool:
+    """After the wait: this sign-in wasn't ended meanwhile (sign out everywhere, a recovery), the person neither suspended nor erased. u was read again by hold."""
+    s = db.get(M.AuthSession, sid, populate_existing=True) if sid else None
+    return s is not None and s.user_id == u.id and not s.revoked_at and not u.suspended and not (u.settings or {}).get("deletedAt")
+
+def one_at_a_time(db: Session, email: str) -> None:
+    """Rows alone don't do it: an account that is on its way to the address isn't among its rows yet, and an address may have none. Until the commit. Postgres only: SQLite (never
+    production) has no such lock, and there this does NOTHING; it writes one at a time anyway, but two that read before they write aren't kept apart."""
+    if db.get_bind().dialect.name != "postgresql": return
+    db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": address_key(email)})
+
 def hold(db: Session, email: str, also: str = "") -> None:
     """The accounts of this address, before anything else is held: two finishes at once, and an erasure, wait for each other instead of passing the limit or standing in a circle."""
+    one_at_a_time(db, email)
     db.scalars(select(M.User).where((M.User.email == email.strip().lower()) | (M.User.id == also)).order_by(M.User.id).with_for_update(key_share=True).execution_options(populate_existing=True)).all()
+
+ADULT = 18      # at the merge with #389: first_release.MIN_AGE, one number
+NO_DATE = "This sign-up has no date of birth, so it can't be finished. Please start a new one with another @ID and add it."
+def least_age(db: Session) -> int:
+    """Settings can only make it more; one that isn't a number changes nothing."""
+    from .user_app import setting
+    try: return max(ADULT, int(setting(db, "safety.minAge") or 0))
+    except (TypeError, ValueError, OverflowError): return ADULT
+
+def too_young(db: Session, u: M.User, least: int | None = None) -> str | None:
+    """Why this sign-up may not be finished, or None. Whatever the settings: they can only make the age higher. A date that can't be read is none."""
+    from .routes_trust import age_of
+    p = u.profile if isinstance(u.profile, dict) else {}; born = p.get("birthDate"); age = age_of(born) if isinstance(born, str) else None
+    if age is None: return NO_DATE
+    least = least or least_age(db)
+    return f"You need to be at least {least} to use VibeLoop. This sign-up can't be finished." if age < least else None
+
+def of_age(db: Session, u: M.User) -> None:
+    """Before an UNFINISHED sign-up goes on, and before it gets a sign-in; only after a right code or password, Google's word or the checks of a recovery by staff (nobody else learns anything). Refused: all of this request is taken back, the code's use too, and
+    nobody is signed in. A finished account isn't asked."""
+    if not u.verified and (why := too_young(db, u)): db.rollback(); raise HTTPException(403, why)
+
+OWN_DETAILS = "Finish your sign-up with your own date of birth, name and @ID, or start a new one."
+OWN_USED = "Somebody has already used this sign-up, so it can't become yours. Please start a new sign-up with another @ID."
+def used(db: Session, u: M.User) -> str | None:
+    """What a sign-up has done by itself before its address was proved (a password sign-up has a session at once): None, or the first kind found. Such content and contacts would be
+    under the owner's name after finishing, so it isn't finished for anybody who isn't surely its maker. Nothing is erased or moved. Read only. The list is what others can see or
+    what reaches them (content, reactions, requests, contacts, the profile); private traces (saved items, reports, notes, orders, push tokens), settings that aren't defaults and the
+    add-on tables aren't asked."""
+    from sqlalchemy import exists, or_
+    asks = (("posts", exists().where(M.Post.author_id == u.id)), ("comments", exists().where(M.Comment.by == u.id)), ("blinks", exists().where(M.Spark.author_id == u.id)),
+            ("vibes", exists().where(M.Status.user_id == u.id)), ("messages", exists().where(M.ChatMsg.sender == u.id)), ("uploads", exists().where(M.MediaFile.owner_id == u.id)),
+            ("follows and blocks", exists().where(M.Edge.user_id == u.id)), ("friends", exists().where(or_(M.Friend.user_id == u.id, M.Friend.friend_id == u.id))),
+            ("towns", exists().where(M.TownMember.user_id == u.id)), ("chats", exists().where(M.Conv.created_by == u.id)),
+            ("reactions", exists().where(M.PostReaction.user_id == u.id)), ("friend requests", exists().where(M.FriendRequest.from_id == u.id)),
+            ("follow requests", exists().where(M.FollowRequest.from_id == u.id)))
+    for kind, q in asks:
+        if db.scalar(select(q)): return kind
+    if db.get_bind().dialect.name == "postgresql" and db.scalar(select(exists().where(M.has_member(M.Conv.members, u.id)))): return "chats"
+    if u.bio or u.avatar_social or u.avatar_chat or u.cover or u.links or getattr(u, "pronouns", ""): return "profile"
+    return None
+def own_details(db: Session, u: M.User, req: Request | None, b) -> None:
+    """An unfinished sign-up that isn't surely this phone's, finished by a code to the address: what was typed into it (date, name, @ID) may be a stranger's, and that date would pass the
+    age check for somebody else. So the one who proves the address gives all three now, after the right code (409 before: nothing is used up), or starts a new sign-up. Caller holds the
+    accounts; refused, everything of this request is taken back."""
+    if u.verified or begun_here(db, u, req, getattr(b, "ticket", None)) == "sure": return
+    if used(db, u): db.rollback(); raise HTTPException(409, {"code": "own_details", "message": OWN_USED, "newSignUp": True})      # D1: nothing used up, nothing said about what
+    if not (b.birthDate and b.name and b.name.strip() and b.handle): db.rollback(); raise HTTPException(409, {"code": "own_details", "message": OWN_DETAILS})
+    from .routes_trust import check_age, apply_age
+    from .v2common import handle_problem, stored_handle
+    try:
+        age = check_age(db, b.birthDate)
+        h = stored_handle(b.handle)
+        if h == u.handle:      # its own @ID: format and reserved are asked, "taken" by itself isn't (by kind, not by words)
+            from .v2common import HANDLE_RE, RESERVED, bare_handle
+            bh = bare_handle(b.handle); kv = db.get(M.KV, ("reserved", bh))
+            if not HANDLE_RE.match(bh): raise HTTPException(400, "@ID must be 3–20 characters: a–z, 0–9, dot or underscore")
+            if bh in RESERVED or (kv and (kv.value or {}).get("on", True)): raise HTTPException(409, "That @ID is reserved")
+        elif err := handle_problem(db, b.handle, u): raise HTTPException(*err)
+    except HTTPException: db.rollback(); raise
+    p = {k: v for k, v in (u.profile or {}).items() if k not in ("birthDate", "teen")}; u.profile = p
+    apply_age(db, u, b.birthDate, age); u.name = b.name.strip()[:60]; u.handle = h
+    from sqlalchemy.exc import IntegrityError
+    try: db.flush()      # two at once with one free @ID: the unique index decides here, not as a 500 at the commit
+    except IntegrityError: db.rollback(); raise HTTPException(409, "That @ID is taken")
+    audit(db, u.handle, "auth.own_details")
+
+def may_sign_in(db: Session, u: M.User) -> None:
+    """The same question before a sign-in that finishes nothing (a password, with or without the second step). Not for somebody who has a staff role now: how the first owner's account was
+    made isn't known, and this would lock out the only one who could repair it. FINISHING asks staff too (of_age in done, change_confirm, staff_recover), so a role finishes nobody's sign-up."""
+    from .perms import STAFF_ROLES
+    if u.role != "owner" and u.role not in STAFF_ROLES: of_age(db, u)
 
 def done(db: Session, u: M.User) -> None:
     """The sign-up is finished: from here on the phone it began on says nothing. Never without the address proved: a phone proves a phone, and a finished account is the one the
     address's codes go to. Only finishing asks: an account that is finished already (by phone before this rule, given back by staff, seeded) signs in as always, proved address or not."""
     if not u.verified:
         if not u.email_verified: raise HTTPException(403, "Finish sign-up: confirm your email too")
+        of_age(db, u)      # here as well, for every door there is or will be
         u.verified = True
     if k := db.get(M.KV, (NS, u.id)): db.delete(k)
 
@@ -58,6 +162,18 @@ def given_back(db: Session, u: M.User) -> bool:
     """Staff typed this address for the account, perhaps wrongly. Until its own code has come back it stands behind every other account of the address and takes no place of theirs."""
     return not u.email_verified and db.get(M.KV, (GIVEN_BACK, u.id)) is not None
 
+def says_proved(db: Session, u: M.User) -> bool:
+    """For words on a screen and for the step-up by mail; no sign-in asks this. `verified` stands for accounts from before email_verified, but not
+    for an address staff typed (its mark wins), nor for an account finished by its phone alone, which the address's codes don't reach."""
+    return bool(u.email_verified or (u.verified and not given_back(db, u) and not by_phone_only(u)))
+
+def joins(db: Session, u: M.User) -> None:
+    """It comes to an address now, by codes: behind whoever proved that address before, however old the account is (in_front goes by age). Caller commits."""
+    if any(a.id != u.id and a.email_verified for a in theirs(db, u.email)): db.merge(M.KV(ns=LATE, key=u.id, value={"at": M.now_ms()}))
+    elif k := db.get(M.KV, (LATE, u.id)): db.delete(k)
+
+def late(db: Session, u: M.User) -> bool: return db.get(M.KV, (LATE, u.id)) is not None
+
 def in_front(u: M.User):
     """Among finished accounts of one address: one that proved it before one that didn't; then the older."""
     return (not u.email_verified, u.created_at or 0, u.id)
@@ -65,7 +181,7 @@ def in_front(u: M.User):
 def account_for(db: Session, email: str) -> M.User | None:
     """Who a sign-in code for this address is for: the finished account that proved it (the oldest), else the oldest finished; only when there is none, the newest unfinished sign-up."""
     all_ = [a for a in accounts(db, email) if not by_phone_only(a)]; done = [a for a in all_ if a.verified]
-    return min(done, key=lambda a: (given_back(db, a), *in_front(a))) if done else all_[-1] if all_ else None
+    return min(done, key=lambda a: (given_back(db, a), late(db, a), *in_front(a))) if done else all_[-1] if all_ else None
 
 def finished(db: Session, email: str) -> int:
     return len(theirs(db, email))
@@ -126,7 +242,7 @@ def strip(db: Session, u: M.User, *, words: str = "out", tell: bool = False) -> 
     st = {k: v for k, v in (u.settings or {}).items() if k not in ("totpPending", "totpLastStep")}
     if st != (u.settings or {}): u.settings = st
     for r in db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.used_at.is_(None)).order_by(M.OtpRequest.id).with_for_update()): r.used_at = M.now_ms()
-    for ns in ("email_change", "totpUsed"):
+    for ns in ("email_change", "email_own", "totpUsed", LATE):
         if k := db.get(M.KV, (ns, u.id)): db.delete(k)
     db.query(M.RecoveryCode).filter(M.RecoveryCode.user_id == u.id).delete(); end(db, u.id, tell=tell, words=words)
 

@@ -24,7 +24,8 @@ def signup(client, handle="neha", email="neha@example.com", phone="98765 43210")
 
 
 def finish(client, email, r):
-    return client.post("/auth/register/verify", json={"email": email, "emailCode": r["email"]["demoCode"], "phoneCode": r["phone"]["demoCode"]})
+    # the same phone that registered: its ticket (V10 a8dac4a0 asks the prover's own details only when nothing says it's this phone's)
+    return client.post("/auth/register/verify", json={"email": email, "emailCode": r["email"]["demoCode"], "phoneCode": r["phone"]["demoCode"], "ticket": r["signupTicket"]})
 
 
 # ---------- detection / normalisation ----------

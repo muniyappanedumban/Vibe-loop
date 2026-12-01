@@ -124,8 +124,10 @@ def start_session(db: Session, u: M.User, req: Request, how: str, proved: bool =
     return make_access(u, s.id, int(time.time()) if proved else None)
 
 def sign_in_or_challenge(db: Session, u: M.User, req: Request, how: str, extra: dict | None = None, proved: bool = False) -> dict:
-    """Shared by every sign-in path. With 2FA on, returns a short-lived ticket instead of a token."""
+    """Shared by every sign-in path. With 2FA on, returns a short-lived ticket instead of a token. An unfinished account without a date of birth and 18 gets neither, a password doesn't help (staff: see may_sign_in)."""
     from .review_account import sign_in as _review; _review(db, u, how)
+    from .signup_proof import may_sign_in
+    may_sign_in(db, u)
     if mfa_on(db, u):
         exp = int(time.time()) + MFA_TICKET_SEC
         ticket = jwt.encode({"sub": u.id, "act": "mfa", "how": how, "tv": u.token_version or 0, "exp": exp}, APPROVAL_SECRET, "HS256")
@@ -149,8 +151,8 @@ def mfa_verify(b: MfaIn, req: Request, db: Session = Depends(get_db)):
     from .review_account import sign_in as _review; _review(db, u, str(data.get("how") or ""), data.get("tv", 0))      # this door makes its own session; the ticket's version is compared after the wait
     from . import signup_proof as SP
     if not u.verified:
-        SP.hold(db, u.email)   # the accounts first, then the code rows; read again: a first proof may have ended what this ticket was made for
-        if (u.settings or {}).get("deletedAt") or data.get("tv", 0) != (u.token_version or 0): raise HTTPException(401, "Sign-in expired — start again")
+        asked = u.email; SP.hold(db, asked, u.id)   # the accounts first, then the code rows; read again: a first proof may have ended what this ticket was made for
+        if (u.settings or {}).get("deletedAt") or u.suspended or u.email != asked or data.get("tv", 0) != (u.token_version or 0): raise HTTPException(401, "Sign-in expired — start again")
     how = check_second_factor(db, u, b.code)
     if not how:
         event(db, u, "mfa_failed", "", client_ip(req)); db.flush()
@@ -167,6 +169,7 @@ def mfa_verify(b: MfaIn, req: Request, db: Session = Depends(get_db)):
         db.commit()
         raise HTTPException(400, f"Wrong code. {ONCE}")
     if how == "recovery": event(db, u, "recovery_code_used", "", client_ip(req))
+    SP.may_sign_in(db, u)      # also for a ticket from a password, which finishes nothing (or one given before this rule); refused, the code stays unused
     SP.confirmed(db, u, str(data.get("how")))
     tok = start_session(db, u, req, f"{data.get('how', 'code')} + {how}", proved=True); audit(db, u.handle, "auth.mfa_login")
     from .refresh_tokens import issue, sid_of
