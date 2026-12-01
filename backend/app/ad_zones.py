@@ -31,7 +31,7 @@ def clean(t: dict) -> dict:
     try: m = Zone(**{"strict": True, **z})
     except ValidationError as e: raise HTTPException(400, f"zone: {e.errors()[0]['msg']}")
     zd = {k: (sorted({s.upper() for s in v}) if k in ("states", "excludeStates") else sorted(set(v))) if isinstance(v, list) else v for k, v in m.model_dump().items()}
-    if not (zd["states"] or zd["pins"] or zd["excludeStates"] or zd["excludePins"]): return {k: v for k, v in t.items() if k != "zone"}
+    if not (zd["states"] or zd["pins"] or zd["excludeStates"] or zd["excludePins"] or zd.get("districts") or zd.get("excludeDistricts")): return {k: v for k, v in t.items() if k != "zone"}
     return {**t, "zone": zd}
 
 def where(u: M.User) -> tuple[str, str, str]:
@@ -43,7 +43,8 @@ def allowed(u: M.User, t: dict) -> bool:
     if not z: return True
     from .promotions import _zone_ok
     country, state, pin = where(u)
-    return _zone_ok(z, {c.upper() for c in t.get("countries") or []}, country, state, pin)
+    from .promotions import district_of
+    return _zone_ok(z, {c.upper() for c in t.get("countries") or []}, country, state, pin, district_of(u))
 
 def label(t: dict) -> dict | None:
     z = t.get("zone")

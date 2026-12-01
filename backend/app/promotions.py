@@ -92,6 +92,7 @@ class PromotionEvent(Base):
 # ---------------- input ----------------
 from .india_types import INCountry as Country, INState as StateCode   # R44 India only
 Pin = Annotated[str, Field(pattern=r"^[1-9][0-9]{5}$")]
+District = Annotated[str, Field(pattern=r"^[A-Z]{2}:[a-z0-9-]{1,80}$")]   # geo_india district id
 Screen = Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9]{0,39}$")]
 Hex = Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")]
 
@@ -108,6 +109,9 @@ class Seg(BaseModel):
 class Zone(BaseModel):
     strict: bool = False; states: list[StateCode] = Field(default_factory=list, max_length=60); pins: list[Pin] = Field(default_factory=list, max_length=2000)
     excludeStates: list[StateCode] = Field(default_factory=list, max_length=60); excludePins: list[Pin] = Field(default_factory=list, max_length=2000)
+    # R90: districts (geo_india ids "TN:coimbatore"), include and exclude; a viewer's district comes from their PIN (or profile.district)
+    districts: list[District] = Field(default_factory=list, max_length=800)
+    excludeDistricts: list[District] = Field(default_factory=list, max_length=800)
 class PromotionIn(BaseModel):
     brandId: str = Field(min_length=1, max_length=40); channel: str = Field(default="card", pattern="^(card|inapp)$")
     klass: str = Field(default="official", pattern="^(essential|official|internal|external|commercial)$"); priority: int = Field(default=0, ge=-100, le=1000)
@@ -325,18 +329,35 @@ def _day(ms: int) -> str: from .activity import today; return today(ms)      # a
 
 from .india_states import hit
 
-def _zone_ok(z: dict, countries: set, country: str, state: str, pin: str) -> bool:
+def district_of(u) -> str:
+    """The viewer's district id: profile.district if set, else looked up from their PIN (geo_india). "" when unknown."""
+    p = (getattr(u, "profile", None) or {})
+    if p.get("district"): return str(p["district"])
+    pin = str(p.get("pin") or "")
+    if not pin: return ""
+    from sqlalchemy.orm import object_session
+    db = object_session(u)
+    if db is None: return ""
+    k = ("geo_district", pin)
+    if k not in db.info:
+        from .geo_india import GeoPin
+        g = db.get(GeoPin, pin); db.info[k] = g.district_id if g else ""
+    return db.info[k]
+
+
+def _zone_ok(z: dict, countries: set, country: str, state: str, pin: str, district: str = "") -> bool:
     if hit(state, z.get("excludeStates")): return False
     if pin and pin in (z.get("excludePins") or []): return False
+    if district and district in (z.get("excludeDistricts") or []): return False
     strict = bool(z.get("strict"))
     if countries:
         if country:
             if country not in countries: return False
         elif strict: return False
-    inc_s, inc_p = z.get("states") or [], z.get("pins") or []
-    if inc_s or inc_p:
-        if state or pin:
-            if not (hit(state, inc_s) or (pin and pin in inc_p)): return False
+    inc_s, inc_p, inc_d = z.get("states") or [], z.get("pins") or [], z.get("districts") or []
+    if inc_s or inc_p or inc_d:
+        if state or pin or district:
+            if not (hit(state, inc_s) or (pin and pin in inc_p) or (district and district in inc_d)): return False
         elif strict: return False  # strict: nothing known to match → never served
     return True
 
@@ -365,7 +386,7 @@ def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surfa
         if seg.get("adultsOnly") and not adult: continue  # needs a known adult, like business ads
         if teen and not seg.get("includeTeens", True): continue
         if not adult and (p.format == "fullscreen" or not p.skippable): continue   # what fills the screen or can't be skipped needs a known adult
-        if not _zone_ok(p.zone or {}, set(seg.get("countries") or []), country, state, pin): continue
+        if not _zone_ok(p.zone or {}, set(seg.get("countries") or []), country, state, pin, district_of(u)): continue
         if counts.get(p.id, 0) >= p.per_user_daily: continue
         if not p.skippable:
             if not s["nonSkippable"] or p.max_sec > s["maxNonSkipSec"]: continue
