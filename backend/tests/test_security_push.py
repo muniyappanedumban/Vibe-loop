@@ -282,3 +282,31 @@ def test_the_databases_clock(client):
     import time
     with SessionLocal() as db: assert abs(push._db_ms(db) - time.time() * 1000) < 5_000
     with SessionLocal() as db: a = push._db_ms(db); time.sleep(0.05); assert push._db_ms(db) >= a + 40      # it moves inside one transaction
+
+
+def test_unit_the_mark():      # the same two are in mobile/test/pushOpen.test.ts
+    assert push.mark("ExponentPushToken[abcDEF123_-xyz]", "usr_0123456789ab") == "dGA24eqfnzugbheTrHPIix" and push.mark("ExponentPushToken[q]", "usr_riya") == "1iafmHBgQan3fDFpVPnBQP"
+@pytest.mark.parametrize("data", [{}, {"route": "Devices"}, {"for": "somebody else"}])
+def test_unit_every_push_says_whose_it_is(sent, data, monkeypatch):
+    """Per token, and without the person's id. A phone with several accounts opens it as that one and as no other."""
+    toks = [M.PushToken(token=t, user_id="u", platform="ios", provider="expo") for t in ("ExponentPushToken[a]", "ExponentPushToken[b]")]
+    from app import session_end
+    monkeypatch.setattr(session_end, "live", lambda db, u: toks)
+    user(); push.queue("u", "security", "t", "b", data); assert [m["data"]["for"] for m in sent] == [push.mark(t.token, "u") for t in toks] and len({m["data"]["for"] for m in sent}) == 2
+    assert all(m["data"].get(k) == v for m in sent for k, v in data.items() if k != "for")
+def senders(root, files=None):
+    """Who hands something to the push provider: EXPO_URL by its name or as push.EXPO_URL, or the address itself, in a call; def and async def."""
+    import ast, pathlib
+    out = set()
+    for p in files or pathlib.Path(root).rglob("*.py"):
+        for f in ast.walk(ast.parse(p.read_text())):
+            if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                for n in [x for c in ast.walk(f) if isinstance(c, ast.Call) for a in (*c.args, *[k.value for k in c.keywords]) for x in ast.walk(a)]:
+                    if isinstance(n, ast.Name) and n.id == "EXPO_URL" or isinstance(n, ast.Attribute) and n.attr == "EXPO_URL" or isinstance(n, ast.Constant) and isinstance(n.value, str) and "exp.host/--/api/v2/push/send" in n.value: out.add((p.name, f.name))
+    return out
+def test_unit_there_is_one_place_that_sends(tmp_path):
+    """_send (says whose it is); the goodbye and the reachability check, which open nothing. Another would have to say it too."""
+    import pathlib
+    at = senders(pathlib.Path(M.__file__).parent); assert at == {("push.py", "_send"), ("push.py", "_farewell"), ("routes_integrations.py", "test_expo")}, at
+    for code in ("def f():\n httpx.post(EXPO_URL)", "def f():\n httpx.post(push.EXPO_URL)", "async def f():\n await c.post(url=push.EXPO_URL)", "def f():\n httpx.post('https://exp.host/--/api/v2/push/send')"):
+        p = tmp_path / "x.py"; p.write_text(code); assert senders(None, [p]) == {("x.py", "f")}, code
