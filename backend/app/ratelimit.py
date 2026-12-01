@@ -81,7 +81,8 @@ SlidingWindowLimiter = MemoryBackend  # backwards-compatible name
 
 # ---------- auth buckets: identifier + IP, 15-minute window ----------
 WINDOW = 15 * 60
-LIMITS = {"otp_request": 5, "otp_verify": 10, "login": 10, "register": 5, "mfa_verify": 8, "export": 3, "appeal": 5, "device_code": 30, "handle_check": 30}
+LIMITS = {"otp_request": 5, "otp_verify": 10, "login": 10, "register": 5, "mfa_verify": 8, "export": 3, "appeal": 5, "device_code": 30, "handle_check": 30,
+          "session_end": 60, "session_end_one": 6}   # many phones share one address; a refused one is tried again later
 
 def _deny(retry: int):
     raise HTTPException(429, "Too many attempts — try again later", headers={"Retry-After": str(retry)})
@@ -118,7 +119,10 @@ WRITE_LIMITS = {
     "orbit_share":    (20, 200, 3600),   # Orbit Map share starts (each notifies friends)
     "search":         (120, 3000, 60),     # search v3 queries per minute (typing-as-you-search included)
     "pref":           (120, 1200, 3600),   # content preferences (Not interested, mute, hide)
-    "promo_event":    (300, 30000, 3600),  # POST /promos/events batches + announcement acks (automatic while browsing; many people share one IP)
+    "promo_event":    (300, 30000, 3600),
+    "fee_quote":      (60, 600, 3600),     # GET /money/fee-quote: rates may be per creator; no bulk reading of every creator's rate  # POST /promos/events batches + announcement acks (automatic while browsing; many people share one IP)
+    "link_preview":   (30, 300, 60),       # GET /link-preview: each miss fetches a page (cached a day after)
+    "chat_export":    (3, 30, 3600),     # R21 chat PDF export: 3 per person per hour  # POST /promos/events batches + announcement acks (automatic while browsing; many people share one IP)
 }
 
 def client_ip(req: Request) -> str:

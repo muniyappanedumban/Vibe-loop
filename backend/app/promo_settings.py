@@ -31,11 +31,15 @@ DEFAULTS = {"enabled": True, "killedAt": None, "nonSkippable": False, "maxNonSki
 
 def settings(db: Session) -> dict:
     r = db.get(M.KV, ("promotions", "settings")); v = (r.value if r else None) or {}
-    return {**DEFAULTS, **{k: v[k] for k in v if k in DEFAULTS and k != "formats"},
-            "formats": {**DEFAULTS["formats"], **{k: bool(x) for k, x in (v.get("formats") or {}).items() if k in FORMATS}}}
+    if not isinstance(v, dict): v = {"enabled": None}                      # a row nobody can read: no promotions
+    fm = v.get("formats") if isinstance(v.get("formats"), dict) else {}
+    out = {**DEFAULTS, **{k: v[k] for k in v if k in DEFAULTS and k != "formats"}, "formats": {**DEFAULTS["formats"], **{k: x is True for k, x in fm.items() if k in FORMATS}}}
+    return {**out, "enabled": out["enabled"] is True, "nonSkippable": out["nonSkippable"] is True,
+            **{k: out[k] if type(out[k]) is int and lo <= out[k] <= hi else DEFAULTS[k] for k, lo, hi in (("maxNonSkipSec", 1, 6), ("nonSkipDailyCap", 1, 2))}}
 
 def live(db: Session) -> bool:
-    s = settings(db); return bool(s["enabled"]) and not s["killedAt"]
+    from .first_release import no_ads
+    s = settings(db); return not no_ads() and bool(s["enabled"]) and not s["killedAt"]
 
 def format_on(db: Session, fmt: str) -> bool:
     """Is this format switched on? Read once per request (kept on the session) — delivery asks for every candidate."""
@@ -44,7 +48,8 @@ def format_on(db: Session, fmt: str) -> bool:
     return bool(f.get("toast" if fmt.startswith("toast") else fmt, True))
 
 def public(db: Session) -> dict:
-    s = settings(db); return {k: s[k] for k in ("enabled", "killedAt", "nonSkippable", "maxNonSkipSec", "formats")}
+    from .first_release import no_ads
+    s = settings(db); return {**{k: s[k] for k in ("enabled", "killedAt", "nonSkippable", "maxNonSkipSec", "formats")}, **({"enabled": False} if no_ads() else {})}
 
 def _save(db: Session, s: dict):
     db.merge(M.KV(ns="promotions", key="settings", value=s)); db.info.pop("promo_formats", None)
@@ -93,7 +98,8 @@ def unkill(a: M.User = Depends(MKT), db: Session = Depends(get_db)):
     s = settings(db)
     if not s["killedAt"]: return get_settings(a, db)
     from . import makerchecker as MC
-    if (g := MC.gate(db, a, "policy", "promotions.unkill", {}, 0, "resume promotions after the kill switch")): return g
+    if a.role != "owner" and not MC._executing.get() and (g := MC.stop_off(db, a, "promotions.unkill", {}, "resume promotions after the kill switch")): return g
+    if (g := MC.gate(db, a, "policy", "promotions.unkill", {}, 0, "resume promotions after the kill switch")): return g   # the owner too, while maker-checker is on (as before)
     s["killedAt"] = None; _save(db, s); audit(db, a.handle, "promotions.unkill", ""); db.commit()
     return get_settings(a, db)
 

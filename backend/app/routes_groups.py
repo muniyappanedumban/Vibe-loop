@@ -373,7 +373,8 @@ def decide_request(cid: str, uid: str, b: DecideIn, u: M.User = Depends(current_
     if b.approve and not may_join(db, c, uid): raise HTTPException(403, "Add them to the group first")
     g["requests"] = [r for r in reqs if r.get("uid") != uid]; save(c, g)
     t = db.get(M.User, uid)
-    if b.approve and t and not t.suspended and uid not in c.members:
+    from .leaving import gone_for
+    if b.approve and not gone_for(u, t) and uid not in c.members:
         st = {k: dict(v) for k, v in (c.state or {}).items()}; st[uid] = {}; c.state = st; c.members = [*c.members, uid]
         changed(db, c, u, f"{u.name} let {t.name.split()[0]} in")
     else: db.commit()

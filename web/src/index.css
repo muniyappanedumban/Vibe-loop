@@ -1,4 +1,4 @@
-:root{--bg:#f7f6fb;--surface:#fff;--text:#1b1830;--muted:#5d5a72;--line:#e3e1ec;--brand:#7b3fe4;--brand-ink:#fff;--ok:#127a46;--warn:#9a5b00;--bad:#b3261e;--focus:#2f6fde;--radius:12px;color-scheme:light}
+:root{--bg:#f7f6fb;--surface:#fff;--text:#1b1830;--muted:#5d5a72;--line:#e3e1ec;--brand:#7b3fe4;--brand-ink:#fff;--ok:#127a46;--warn:#9a5b00;--bad:#b3261e;--focus:#2f6fde;--radius:12px;--ease:cubic-bezier(.2,.7,.2,1);--dur-1:120ms;--dur-2:220ms;--dur-3:420ms;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#13111c;--surface:#1d1a29;--text:#eeecf6;--muted:#aaa6bf;--line:#332f45;--brand:#a57cff;--brand-ink:#14101f;--ok:#5fd394;--warn:#f0b35a;--bad:#ff8a80;--focus:#8ab4ff;color-scheme:dark}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif}
@@ -68,3 +68,31 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,t
 .auth--hush { background: linear-gradient(160deg, #0d3b3f, #0d795c); }
 .list { padding-left: 1.2rem; display: grid; gap: 6px; }
 .stack { display: grid; gap: 16px; }
+
+/* Design pass (vibeloop3, 1 Dec): one motion scale shared with the landing (--ease, --dur-1/2/3); every move answers a person's action.
+   Reduced motion: all durations become 0 and the skeleton stops shimmering. */
+@media (prefers-reduced-motion:reduce){:root{--dur-1:0ms;--dur-2:0ms;--dur-3:0ms}}
+.btn{transition:background-color var(--dur-2) var(--ease),border-color var(--dur-2) var(--ease),transform var(--dur-1) var(--ease),box-shadow var(--dur-2) var(--ease)}
+.btn:not(:disabled):hover{border-color:color-mix(in srgb,var(--brand) 45%,var(--line))}
+.btn--primary:not(:disabled):hover{background:color-mix(in srgb,var(--brand) 88%,#000);border-color:color-mix(in srgb,var(--brand) 88%,#000)}
+.btn:not(:disabled):active{transform:translateY(1px) scale(.985)}
+.btn--link:not(:disabled):hover{text-decoration:underline;border-color:transparent}
+.side a{transition:background-color var(--dur-2) var(--ease),color var(--dur-2) var(--ease)}
+.side a:not([aria-current=page]):hover{background:color-mix(in srgb,var(--text) 6%,transparent)}
+.table-wrap tbody tr{transition:background-color var(--dur-1) var(--ease)}
+.table-wrap tbody tr:hover{background:color-mix(in srgb,var(--brand) 5%,transparent)}
+input,select,textarea{transition:border-color var(--dur-2) var(--ease),box-shadow var(--dur-2) var(--ease)}
+input:hover:not(:disabled),select:hover:not(:disabled),textarea:hover:not(:disabled){border-color:color-mix(in srgb,var(--text) 30%,var(--line))}
+/* Skeleton: the shape of what is coming, instead of a lone spinner on dashboards and tables */
+.skel{display:grid;gap:10px;padding:8px 0}
+.skel__row{height:14px;border-radius:6px;background:linear-gradient(90deg,var(--line) 0%,color-mix(in srgb,var(--line) 45%,var(--surface)) 50%,var(--line) 100%);background-size:200% 100%;animation:skel 1.4s var(--ease) infinite}
+.skel__row--wide{height:28px;width:40%}.skel__row:nth-child(3n){width:85%}.skel__row:nth-child(3n+2){width:70%}
+@keyframes skel{from{background-position:100% 0}to{background-position:-100% 0}}
+@media (prefers-reduced-motion:reduce){.skel__row{animation:none}}
+.state--empty{border:1px dashed var(--line);border-radius:var(--radius);background:var(--surface)}
+.state--err{border:1px solid color-mix(in srgb,var(--bad) 35%,var(--line));border-radius:var(--radius);background:color-mix(in srgb,var(--bad) 5%,var(--surface))}
+/* Phone header: brand and actions stay on one line each; long business names shorten instead of wrapping the bar */
+.top{min-width:0}.top .btn--link,.top a{white-space:nowrap}
+.brand{white-space:nowrap}
+@media (max-width:560px){.top{gap:6px;padding:0 10px}.top .btn--link{padding:8px 2px;font-size:14px}}
+.state--empty p{max-width:46ch;margin:0}

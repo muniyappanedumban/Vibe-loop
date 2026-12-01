@@ -130,7 +130,7 @@ OWN = {t: cols.split() for t, cols in {
     "message_receipts": "message_id user_id delivered_at read_at",
     "notices": "id user_id kind route read at module",
     "orbit_positions": "owner_id lat lng at",
-    "orders": "id user_id kind ref_id creator_id amount currency provider provider_ref pay_url test_mode status fee note at paid_at",
+    "orders": "id user_id kind ref_id creator_id amount currency provider provider_ref test_mode status fee note at paid_at",
     "pacts": "id conv_id created_by title due_at at",
     "payouts": "id creator_id amount status at",
     "post_reactions": "user_id post_id key at",
@@ -163,6 +163,7 @@ OWN = {t: cols.split() for t, cols in {
 
 # Columns of those rows that hold other people's words, ids or choices, a staff member's, or secrets.
 DROP = {t: cols.split() for t, cols in {
+    "orders": "pay_url",      # a payment page: never given out again in an export (#389)
     "b16_recipe_cards": "title ingredients steps minutes servings source_id",   # a shared card can be a copy of someone else's recipe
     "advertisers": "review_note reviewed_by",
     "b10_countdowns": "subscribers",

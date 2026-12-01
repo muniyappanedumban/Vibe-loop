@@ -75,6 +75,9 @@ def test_safe_arrival(client, riya):
     s = client.post("/addons/safe-arrival", headers=riya, json={"minutes": 30, "watchers": [fr], "note": "Cab home"}).json()
     assert s["status"] == "active"
     db = SessionLocal(); db.get(M.SafeArrival, s["id"]).due_at = 1; db.commit(); db.close()
+    assert client.get("/addons/safe-arrival", headers=riya).json()["mine"]["status"] == "active"      # a request raises nothing: the clock does
+    from app.safe_arrival import raise_due
+    with SessionLocal() as db: assert raise_due(db) == 1
     w = client.get("/addons/safe-arrival", headers=u(client, fr) if fr.startswith("u") else riya).json()
     assert client.get("/addons/safe-arrival", headers=riya).json()["mine"]["status"] == "alerted"
     assert client.post(f"/addons/safe-arrival/{s['id']}", headers=riya, json={"action": "arrived"}).json()["status"] == "arrived"

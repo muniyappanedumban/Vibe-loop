@@ -8,6 +8,7 @@ CHOSEN = {k: v for k, v in APP.items() if k not in ("privateAccount", "teenSpace
 
 class DB:
     def commit(self): pass
+    def refresh(self, *a, **k): pass      # the row lock: tests/test_profile_lock.py
 
 
 def me(**privacy): return M.User(id="u", handle="@u", email="u", name="u", role="creator", settings={}, social={"privacy": privacy, "keep": 1}, profile={}, suspended=False)

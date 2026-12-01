@@ -318,7 +318,7 @@ def reach(pid: str, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
 
 
 # ---------------- serving ----------------
-def _day(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc).strftime("%Y-%m-%d")
+def _day(ms: int) -> str: from .activity import today; return today(ms)      # an India day (was UTC: F-DAY)
 
 def _zone_ok(z: dict, countries: set, country: str, state: str, pin: str) -> bool:
     if state and state in (z.get("excludeStates") or []): return False
@@ -338,14 +338,15 @@ def _zone_ok(z: dict, countries: set, country: str, state: str, pin: str) -> boo
 def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surface: str | None = None, screen: str | None = None, module: str = "glow") -> list[Promotion]:
     from .promo_settings import settings as promo_settings
     s = promo_settings(db)
-    if not s["enabled"] or s["killedAt"]: return []
+    from .first_release import no_ads
+    if no_ads() or not s["enabled"] or s["killedAt"]: return []
     now = M.now_ms(); day = _day(now)
     rows = [p for p in db.scalars(select(Promotion).where(Promotion.channel == channel, Promotion.status == "live")) if effective(p, now) == "live"]
     if channel == "card": rows = [p for p in rows if surface in (p.surfaces or [])]
     else: rows = [p for p in rows if module in (p.modules or []) and (not p.screens or screen in p.screens)]
     if not rows: return []  # the usual case stops here: two small reads
-    from .ads_auction import known_adult
-    prof = u.profile or {}; teen = bool(prof.get("teen")); adult = known_adult(u)
+    from .adult import is_known_adult
+    prof = u.profile or {}; teen = bool(prof.get("teen")); adult = is_known_adult(u)
     country = (prof.get("country") or "").upper()
     brands_ok = set(db.scalars(select(Brand.id).where(Brand.id.in_({p.brand_id for p in rows}), Brand.status == "active")))
     # cards: capped by how often the server showed it; in-app: by how often the app really drew it (it is offered on every screen change)

@@ -4,6 +4,7 @@ import copy, re, json, hashlib
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from . import models as M
+from . import sections_cfg as _sections  # admin control of collapsible sections
 
 # Our own Gen-Z names (server-driven). Screen keys never change — only labels/strings.
 EN_STRINGS = {"module.social": "Glow", "module.chat": "Hush", "module.Social": "Glow", "module.Chat": "Hush",
@@ -54,6 +55,7 @@ BASE_MENUS = {
 BASE_MENUS["back"] = {"home": "confirm", "hush": "glow"}  # EM-05-016: ask before leaving; Hush home → back to Glow first
 BASE = {
     "menus": BASE_MENUS,
+    "sections": {},  # admin: {screen: {sectionId: {shown, open}}}; see sections_cfg (safety sections never hidden)
     "modules": {"social": True, "chat": True},
     "nav": {"social": NAV([("Home", "Hub", "home"), ("Explore", "Drift", "compass"), ("Create", "Make", "plus"), ("Motion", "Flicks", "play"), ("Profile", "Me", "user")]),
             "chat": NAV([("Chats", "Hush", "message"), ("Friends", "Squad", "users"), ("Vibes", "Moods", "sparkle"), ("Towns", "Hoods", "town"), ("ChatMe", "Me", "user")])},
@@ -74,6 +76,7 @@ BASE = {
     "moduleNames": {"social": "Glow", "chat": "Hush"},
     "rtc": {"iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]},  # v6: public STUN only; TURN creds via GET /rtc/ice
 }
+BASE["features"]["settingsSearch"] = True  # settings search in Glow and Hush (owner, 30 Nov); each person can also hide it (settings.showSettingsSearch)
 BASE["features"]["onboardingV2"] = True  # Onboarding v2 (own line so it never collides with the shared flags line)
 BASE["features"]["rtlLayout"] = False  # mirror the layout for ur/ks/sd (vibeloop2) — opt-in until every screen is checked RTL
 BASE["features"]["chatBubble"] = False  # V7-NAV: one way into Hush (the Glow⇄Hush switch); admins can turn the floating bubble back on
@@ -92,7 +95,21 @@ BASE["features"]["blueprint"] = False  # EM-03 server-driven screens (routes_blu
 for _k in ("lifeReel", "broadcastChannels", "shoppingTags"): BASE["features"].setdefault(_k, True)
 # ^ their gates already ran as ON because the name was missing (realtime.feature: missing = on). Same value, but now a hold, mode, rollout
 #   or layer can reach them. Whether they should be OFF by default is the owner's choice.
+# asked by the server (noticeGrouping) or by the app alone, and ON because the name was missing: same effect, now with a switch. feature_registry.APP_ONLY_ON
+for _k in ("noticeGrouping", "chatCopy", "chatExport", "emojiSuggest", "hopBack", "outbox", "phrasebook", "quickPolish", "slashCommands", "smartChips"): BASE["features"].setdefault(_k, True)
+# new sections (owner, 30 Nov): OFF. feature_registry.NEW_OFF
+for _k in ("worthit", "worthitBest", "worthitReviews", "worthitShops", "oneTap", "oneTapFood", "oneTapRide", "oneTapParcel", "oneTapGrocery", "oneTapFlights",
+           "oneTapHotels", "oneTapGifts", "oneTapDeals", "oneTapOrders", "location"): BASE["features"].setdefault(_k, False)
 BASE["features"]["qrTokens"] = False  # HGV2-09 scoped QR invite tokens (routes_qr.py) — off until the app scanner ships
+BASE["features"]["savedSearches"] = False  # ONE LIST 923 saved searches (routes_saved_search.py) — off until an admin switches it on
+BASE["features"]["scheduledLive"] = False  # ONE LIST 1016 scheduled live (routes_live_schedule.py) — off until an admin switches it on
+BASE["features"]["chatExport"] = False  # R21 chat PDF export (routes_chat_export.py) — off until an admin switches it on
+BASE["features"].update(dict.fromkeys(("groupInvites", "collabRequests", "discover", "recall", "postArchive"), True))  # owner 30 Nov: a switch for every section; ON = as today (SECTIONS_WITHOUT_SWITCH_vibeloop2)
+BASE["features"].update({k: True for k in ("createHub", "feedPrefs", "library", "loops", "studioFx", "addonsHub", "catalog", "earn", "insights", "keepers",
+                                             "levelUp", "memeMaker", "posterMaker") if k not in BASE["features"]})  # the app hides these sections by them (vibeloop4's Gate); ON = as today.
+# Never list a name here whose own module sets it OFF (socOriginals, brandEnquiries …): this runs first, so its True would win. tests/test_feature_defaults.py
+BASE["features"].setdefault("nearby", False)  # location is admin-only by the owner's word ("dont give this thing user side"): the Nearby section stays off
+BASE["features"]["topicFollow"] = False  # ONE LIST 1149 Topic Follow — off until an admin switches it on (routes_topics.py, feed mode=topics)
 from . import user_app as _UA  # User App Settings: limits/defaults/access defaults come from one schema
 
 for _k, _v in _UA.base_values().items(): BASE[_k] = {**BASE.get(_k, {}), **_v}
@@ -212,7 +229,7 @@ DEFAULT_SLABS = [{"key": "starter", "name": "Starter", "minFollowers": 0, "maxFo
                  {"key": "pro", "name": "Pro", "minFollowers": 10000}]
 DEFAULT_LANGS = {"available": ["en", "as", "bn", "brx", "doi", "gu", "hi", "kn", "ks", "kok", "mai", "ml", "mni", "mr", "ne", "or", "pa", "sa", "sat", "sd", "ta", "te", "ur"], "default": "en"}
 LAYER_RE = re.compile(r"^(base|country:[A-Z]{2}|zone:[A-Z0-9_-]{1,30}|slab:[a-z0-9_-]{1,30}|lang:[a-z]{2,3})$")
-TOP_KEYS = {"menus": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
+TOP_KEYS = {"menus": dict, "sections": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
 
 def deep_merge(a, b):
     """b over a. dicts merge recursively; nav lists merge by item key; other values replace."""
@@ -281,6 +298,7 @@ def resolve_with(ls: dict, country: str, zone: str, slab: str, lang: str, ver: i
     if campaign:  # a live festival theme sits on top of the layers until its end time, then the normal theme returns
         cfg["theme"] = deep_merge(cfg["theme"], expand_theme_layer(campaign["theme"])); cfg["themeCampaign"] = {"key": campaign["key"], "name": campaign.get("name"), "endAt": campaign["endAt"]}
     cfg["theme"]["hash"] = theme_hash(cfg["theme"])
+    cfg["sections"] = _sections.clean(cfg.get("sections"))
     if langs: cfg["languages"] = {**cfg["languages"], "available": langs.get("available", cfg["languages"]["available"]), "default": langs.get("default", "en")}
     strings = cfg["languages"].setdefault("strings", {})
     lang_strings = ((ls.get(f"lang:{lang}") or {}).get("languages") or {}).get("strings") or {}
@@ -354,11 +372,15 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     from .feature_schedule import apply as _sched  # EM-02-031: time-boxed feature switches (overlay, never cached)
     cfg = _sched(cfg, m.get("schedules") or [], zone)
     # after the schedules, so a hold, rollout or protected key wins over a schedule that turns something on (deny wins)
-    if not narrow: return nav_tabs(cfg)
+    from .feature_registry import only_true   # a section or a screen whose value nobody can read is OFF
+    cfg = {**cfg, "modules": only_true(cfg.get("modules"), BASE["modules"]), "screens": only_true(cfg.get("screens"), BASE["screens"])}
+    from .first_release import overlay
+    if not narrow: return nav_tabs(overlay(cfg))
     from . import feature_registry as FR  # §04: protected keys, holds, dependencies, per-user rollout cohorts (deny wins)
     feats, _ = FR.apply(cfg["features"], m.get("rollouts") or {}, m.get("holds") or {}, user.id if user else None,
                         m.get("modes") or {}, cfg.get("modules") or {}, client)
-    return nav_tabs({**cfg, "features": feats, "featureModes": FR.modes_out(m.get("modes") or {}, feats)})
+    cfg = overlay({**cfg, "features": feats})
+    return nav_tabs({**cfg, "featureModes": FR.modes_out(m.get("modes") or {}, cfg["features"])})
 
 def validate_layer(key: str, override, existing: dict) -> str | None:
     """Return an error message, or None if the layer is valid."""
@@ -380,6 +402,7 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
             if not isinstance(s, dict) or set(s) != {"urls"} or not isinstance(s["urls"], list) or not all(isinstance(x, str) and x.startswith("stun:") and len(x) < 200 for x in s["urls"]):
                 return "rtc.iceServers in config are public STUN only: [{urls: [\"stun:host:port\"]}] — put TURN in Plugs → turn"
     if err := validate_menus(override.get("menus")): return err
+    if err := _sections.validate(override.get("sections")): return err
     if err := _UA.validate(override): return err
     mn = override.get("moduleNames", {})
     if set(mn) - {"social", "chat"}: return "moduleNames has social and chat only"

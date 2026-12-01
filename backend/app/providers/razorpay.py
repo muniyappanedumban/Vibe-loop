@@ -1,19 +1,18 @@
 """Razorpay Payment Links API. Test vs live is decided by the key (rzp_test_… / rzp_live_…); the base URL is the same."""
 from ..resilience import http as httpx  # EM-21-032 circuit breaker per provider host
-from .common import TIMEOUT, ProviderError, hmac_hex, same, err_text
+from .common import TIMEOUT, ProviderError, ProviderRefused, body_of, call_create, hmac_hex, made, same, err_text
 
 BASE = "https://api.razorpay.com/v1"
 
-def create_link(cfg: dict, *, order_id: str, amount: int, currency: str, description: str, email: str | None, name: str | None, methods: dict | None = None) -> dict:
+def create_link(cfg: dict, *, order_id: str, amount: int, currency: str, description: str, email: str | None, name: str | None, methods: dict | None = None, expires_at: int | None = None) -> dict:
     body = {"amount": amount, "currency": currency, "description": description[:2048], "reference_id": order_id, "notes": {"orderId": order_id},
             "notify": {"email": False, "sms": False}, "reminder_enable": False}
+    if expires_at: body["expire_by"] = expires_at
     if methods:  # ADMIN-4: limit the hosted checkout to the enabled methods
         body["options"] = {"checkout": {"method": {k: "1" if methods.get(k) else "0" for k in ("upi", "card", "netbanking", "wallet")}}}
     if email: body["customer"] = {"email": email, **({"name": name} if name else {})}
-    try: r = httpx.post(f"{BASE}/payment_links", json=body, auth=(cfg["keyId"], cfg["keySecret"]), timeout=TIMEOUT)
-    except httpx.HTTPError as e: raise ProviderError(f"Razorpay unreachable ({type(e).__name__})")
-    if r.status_code >= 300: raise ProviderError(f"Razorpay refused the payment link — {err_text(r)}")
-    j = r.json(); return {"ref": j.get("id"), "url": j.get("short_url")}
+    j = call_create("Razorpay", lambda: httpx.post(f"{BASE}/payment_links", json=body, auth=(cfg["keyId"], cfg["keySecret"]), timeout=TIMEOUT))
+    return made("Razorpay", j.get("id"), j.get("short_url"))
 
 def test(cfg: dict) -> dict:
     try: r = httpx.get(f"{BASE}/payment_links", params={"count": 1}, auth=(cfg["keyId"], cfg["keySecret"]), timeout=TIMEOUT)
@@ -43,6 +42,20 @@ def link_paid(cfg: dict, link_id: str) -> int:
     j = r.json(); return int(j.get("amount_paid") or 0) if j.get("status") == "paid" else 0
 
 
+def find_links(cfg: dict, order_id: str) -> list[dict]:
+    """Links the gateway holds for OUR order id. [] only when it clearly answered that there are none."""
+    try: r = httpx.get(f"{BASE}/payment_links", params={"reference_id": order_id}, auth=(cfg["keyId"], cfg["keySecret"]), timeout=TIMEOUT)
+    except httpx.HTTPError as e: raise ProviderError(f"Razorpay unreachable ({type(e).__name__})")
+    if r.status_code != 200: raise ProviderError(f"Razorpay link search failed — {err_text(r)}")
+    items = body_of("Razorpay", r).get("payment_links")
+    if not isinstance(items, list): raise ProviderError("Razorpay sent an unreadable answer")
+    # Anything else in the list means the filter was not applied, so "ours is not here" would prove nothing.
+    if any(not isinstance(x, dict) or x.get("reference_id") != order_id for x in items): raise ProviderError("Razorpay link search was not filtered")
+    try: return [{"ref": x["id"], "url": x.get("short_url"), "amount": int(x["amount"]), "paid": int(x.get("amount_paid") or 0), "currency": x["currency"],
+                  "state": {"paid": "paid", "cancelled": "dead", "expired": "dead"}.get(x.get("status"), "open")} for x in items]
+    except (KeyError, TypeError, ValueError): raise ProviderError("Razorpay sent an unreadable answer")
+
+
 # ---------- refunds ----------
 def _payment_of_link(cfg: dict, link_id: str) -> str:
     """The captured payment id behind a payment link (refunds go against the payment, not the link)."""
@@ -55,13 +68,23 @@ def _payment_of_link(cfg: dict, link_id: str) -> str:
 
 def refund(cfg: dict, *, link_id: str, amount: int, refund_id: str) -> dict:
     """Create a refund (minor units). notes.refundId carries our id so the refund webhook can be matched."""
-    pid = _payment_of_link(cfg, link_id)
-    try: r = httpx.post(f"{BASE}/payments/{pid}/refund", json={"amount": amount, "speed": "normal", "receipt": refund_id[:40], "notes": {"refundId": refund_id}},
-                        auth=(cfg["keyId"], cfg["keySecret"]), timeout=TIMEOUT)
-    except httpx.HTTPError as e: raise ProviderError(f"Razorpay unreachable ({type(e).__name__})")
-    if r.status_code >= 300: raise ProviderError(f"Razorpay refused the refund — {err_text(r)}")
-    j = r.json()
+    try: pid = _payment_of_link(cfg, link_id)   # nothing has been sent yet: any failure here is a definite "no refund"
+    except (ProviderError, ValueError, KeyError) as e: raise ProviderRefused(str(e) if isinstance(e, ProviderError) else "Razorpay sent an unreadable answer")
+    j = call_create("Razorpay", lambda: httpx.post(f"{BASE}/payments/{pid}/refund", json={"amount": amount, "speed": "normal", "receipt": refund_id[:40], "notes": {"refundId": refund_id}},
+                                                 auth=(cfg["keyId"], cfg["keySecret"]), timeout=TIMEOUT), "refund")
     return {"ref": j.get("id"), "status": {"processed": "processed", "failed": "failed"}.get(j.get("status"), "processing")}
+
+def find_refund(cfg: dict, *, link_id: str, refund_id: str) -> dict | None:
+    """The gateway's refund carrying OUR id, or None. None is NOT proof that there isn't one (unproven without a test account)."""
+    pid = _payment_of_link(cfg, link_id)
+    try: r = httpx.get(f"{BASE}/payments/{pid}/refunds", params={"count": 100}, auth=(cfg["keyId"], cfg["keySecret"]), timeout=TIMEOUT)
+    except httpx.HTTPError as e: raise ProviderError(f"Razorpay unreachable ({type(e).__name__})")
+    if r.status_code != 200: raise ProviderError(f"Razorpay refund search failed — {err_text(r)}")
+    items = body_of("Razorpay", r).get("items")
+    if not isinstance(items, list): raise ProviderError("Razorpay sent an unreadable answer")
+    mine = [x for x in items if isinstance(x, dict) and ((x.get("notes") or {}) if isinstance(x.get("notes"), dict) else {}).get("refundId") == refund_id]
+    if len(mine) > 1: raise ProviderError("More than one refund carries this id")
+    return {"ref": mine[0].get("id"), "amount": mine[0].get("amount"), "status": {"processed": "processed", "failed": "failed"}.get(mine[0].get("status"), "processing")} if mine else None
 
 def refund_status(cfg: dict, refund_ref: str) -> str:
     try: r = httpx.get(f"{BASE}/refunds/{refund_ref}", auth=(cfg["keyId"], cfg["keySecret"]), timeout=TIMEOUT)

@@ -20,7 +20,7 @@ router = APIRouter()
 
 class MediaRef(BaseModel): url: str = Field(max_length=120, pattern=r"^/media/[\w.-]+$")
 class PostPatch(BaseModel):
-    text: str | None = Field(default=None, min_length=1, max_length=2200)
+    text: str | None = Field(default=None, max_length=2200)      # "" takes the caption away; only a post with media may be left without words
     place: str | None = Field(default=None, max_length=120)
     audience: Literal["public", "circle", "quiet"] | None = None
     media: list[MediaRef] | None = Field(default=None, min_length=1, max_length=20)
@@ -34,14 +34,20 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
     from .security import audit
     p = db.get(M.Post, pid[:40])
     if not p or p.author_id != u.id or p.hidden: raise HTTPException(404, "Post not found")
-    if b.text is not None: p.text = b.text.strip()
-    if "place" in b.model_fields_set: p.place = (b.place or "").strip() or None
+    if b.text is not None:
+        if not b.text.strip() and not (p.media_url or p.media or p.poll): raise HTTPException(400, "A post without a photo, video or sound needs words")
+        p.text = b.text.strip()
+    if "place" in b.model_fields_set:
+        from .serial import no_coords
+        new = no_coords((b.place or "").strip()) or None
+        if new != p.place: p.place, p.lat, p.lng = new, None, None      # the old position doesn't belong to another name, and a removed place leaves none
+    if b.audience == "quiet" and p.collab: raise HTTPException(400, "Remove the collaborator before making it \"Only me\"")
     if b.audience: p.audience = b.audience
     if b.media is not None:
         if p.kind not in ("photo", "carousel", "motion"): raise HTTPException(400, "This post type has no photos or videos")
         urls = [m.url for m in b.media]
         old = [m["url"] for m in (p.media or ([{"url": p.media_url}] if p.media_url else []))]
-        media = check_media_list(db, u, urls, setting(db, "limits.maxPhotosPerPost", u), setting(db, "limits.postVideoMaxSec", u)) or []
+        media = check_media_list(db, u, urls, setting(db, "limits.maxPhotosPerPost", u), setting(db, "limits.postVideoMaxSec", u), publish=p.publish_at is None) or []
         if old[:1] != urls[:1]: p.edit = None  # trim/speed belonged to the old first video
         p.media, p.media_url, p.media_kind, p.slides = media, media[0]["url"], media[0]["kind"], (len(media) if len(media) > 1 else None)
         if p.kind != "motion": p.kind = "carousel" if len(media) > 1 else "photo"

@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey, UniqueConstraint, select, func, delete
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db
+from ..v2common import by_itself
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
@@ -110,6 +111,7 @@ def owl_window(r: B14NightOwl, t: int | None = None) -> tuple[int, int, bool]:
 
 def owl_active(r: B14NightOwl | None, t: int | None = None) -> bool: return bool(r and r.enabled and owl_window(r, t)[2])
 
+@by_itself
 def owl_digest(db: Session, r: B14NightOwl, deliver: bool) -> dict | None:
     """Window over with held pushes → build the digest from the real messages that came in, reset the counter, push it once."""
     if not r.held or owl_active(r): return None
@@ -309,6 +311,7 @@ class DPollIn(BaseModel):
     question: str = Field(min_length=1, max_length=140); options: list[str] = Field(min_length=2, max_length=10); closesAt: int
 class DVote(BaseModel): option: int = Field(ge=0, le=9)
 
+@by_itself
 def close_poll(db: Session, p: B14Poll) -> None:
     counts = [sum(1 for v in (p.votes or {}).values() if v == i) for i in range(len(p.options))]
     total = sum(counts); top = max(counts) if counts else 0
@@ -319,7 +322,8 @@ def close_poll(db: Session, p: B14Poll) -> None:
     p.closed = True; p.result = {"counts": counts, "total": total, "winners": winners, "line": line, "closedAt": now_ms()}
     c = db.get(M.Conv, p.conv_id); author = db.get(M.User, p.created_by)
     msg = None
-    if c and author and author.id in c.members:
+    from ..v2common import blocked_between, blocked_pair
+    if c and author and author.id in c.members and not blocked_pair(db, c):   # in a chat of two who blocked each other it only closes
         from ..routes_chat import add_message
         msg = add_message(db, c, author, "text", f"Poll closed · {p.question} → {line}", ref={"type": "b14.poll", "id": p.id})
         p.summary_msg_id = msg.id
@@ -329,7 +333,7 @@ def close_poll(db: Session, p: B14Poll) -> None:
             from ..routes_chat import publish_msg
             publish_msg(db, c, msg)
         except Exception: pass
-        for m in others(c, p.created_by): push(m, "Poll closed", f"{p.question} → {line}", "HushDeadlinePolls", {"convId": c.id})
+        for m in [x for x in others(c, p.created_by) if not blocked_between(db, x, p.created_by)]: push(m, "Poll closed", f"{p.question} → {line}", "HushDeadlinePolls", {"convId": c.id})
 
 def sweep_polls(db: Session, conv_id: str | None = None) -> int:
     q = select(B14Poll).where(B14Poll.closed == False, B14Poll.closes_at <= now_ms())  # noqa: E712
@@ -372,7 +376,7 @@ def dpoll_vote(pid: str, b: DVote, u: M.User = Depends(current_user), db: Sessio
 
 @router.post("/addons/b14/polls/{pid}/close")
 def dpoll_close(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_DP, "Polls with Deadlines"); p = gone(db.get(B14Poll, pid), "Poll"); conv_for(db, p.conv_id, u)
+    need(db, u, F_DP, "Polls with Deadlines"); p = gone(db.get(B14Poll, pid), "Poll"); conv_for(db, p.conv_id, u, takes_away=True)
     if p.created_by != u.id: raise HTTPException(403, "Only whoever asked can close it early")
     if p.closed: raise HTTPException(409, "Already closed")
     close_poll(db, p); return dpoll_json(db, p, u)

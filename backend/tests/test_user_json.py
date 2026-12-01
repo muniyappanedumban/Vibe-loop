@@ -10,11 +10,11 @@ from tests.conftest import login
 JUNK = ["x", "", 0, 1, -1, 1.5, 1e300, True, False, None, [], [1], [None], ["a", 1, None, {}], {}, {"a": 1}, {"x": {"y": "z"}}, [[]], "\x00", 10**18]
 KEYS = {"settings": ["hush", "quietHours", "push", "activity", "privacyRules", "notifRules", "focus", "storageTools", "personalization", "nominee", "safeSearch",
                      "allowDuets", "recallClearedAt", "restrictedUntil", "suspendedAt", "deleteAt", "deleteMovedAt", "deletedAt", "deletedBy", "totpLastStep", "guardianConsent"],
-        "social": ["privacy", "reactionPack", "lessons", "interests", "feedDial", "adPrefs", "onboarding", "profileMood", "vibe", "vibeQuiz"]}
+        "social": ["privacy", "reactionPack", "lessons", "interests", "feedDial", "adPrefs", "onboarding", "profileMood", "vibe", "vibeQuiz", "savedSearches"]}
 DEEP = {"settings": {"hush": ["photoVisibility", "whoCanCall", "notif", "typingVisible", "autoDownload"], "quietHours": ["on", "from", "to", "tzOffsetMin"], "push": ["messages"],
                      "privacyRules": ["hideOnlineFrom", "hideLastSeenFrom", "typingOffChats"], "notifRules": ["priority", "mentionOnly", "sounds", "digest"],
                      "focus": ["active", "until", "stats", "modes"], "storageTools": ["warnBytes", "overrides"], "personalization": ["activity", "at"], "activity": ["likes"]},
-        "social": {"privacy": ["commentGuard", "guardWords", "searchEngines"], "feedDial": ["friends", "boosts"], "adPrefs": ["personalized", "hidden"], "onboarding": ["step"]}}
+        "social": {"privacy": ["commentGuard", "guardWords", "searchEngines"], "feedDial": ["friends", "boosts"], "adPrefs": ["personalized", "hidden"], "onboarding": ["step"], "savedSearches": ["glow", "hush"]}}
 
 
 def rows():
@@ -194,12 +194,13 @@ def test_the_orm_really_writes_it_back():
 class FakeDB:
     """Enough of a Session for a writer to run. Everything it looks up exists."""
     def __init__(self, **have): self.have, self.info = have, {}
+    no_autoflush = __import__("contextlib").nullcontext()      # money_settled.unsettled reads without flushing
     def get(self, model, k, **kw): return self.have.get(model.__name__)
     def scalar(self, q): return 0
     def scalars(self, q):
         rows = self.have.get("rows", [])
         return type("R", (list,), {"all": lambda s: list(s), "one_or_none": lambda s: s[0] if s else None, "first": lambda s: s[0] if s else None})(rows)
-    def execute(self, q, **k): return type("X", (), {"one": lambda s: (0, 0), "all": lambda s: [], "rowcount": 0})()
+    def execute(self, q, **k): return type("X", (), {"one": lambda s: (0, 0), "all": lambda s: [], "rowcount": 0, "__iter__": lambda s: iter(())})()      # no rows (money_settled iterates)
     def add(self, *a, **k): pass
     add_all = commit = flush = merge = delete = refresh = rollback = add
 
@@ -459,3 +460,13 @@ def test_only_the_audited_routes_write_these(client, riya):
     assert client.put("/me/personalization", headers=riya, json={"crossModule": True}).json()["crossModule"] is True
     assert client.put("/settings", headers=riya, json={"personalization": {"crossModule": False}, "language": "en"}).status_code == 200   # an old echo changes nothing
     with SessionLocal() as db: assert db.get(M.User, "usr_riya").settings["personalization"]["crossModule"] is True
+
+
+def test_show_settings_search_is_a_kept_yes_no():
+    """The person's own switch for settings search: stored as a bool, read back the same, a wrong type is refused (vibeloop5 S2)."""
+    from fastapi import HTTPException
+    from app import user_json as UJ
+    assert UJ.accept("settings", {"showSettingsSearch": False}) == {"showSettingsSearch": False}
+    assert UJ.clean("settings", {"showSettingsSearch": False})["showSettingsSearch"] is False
+    with pytest.raises(HTTPException) as e: UJ.accept("settings", {"showSettingsSearch": "no"})
+    assert e.value.status_code == 422

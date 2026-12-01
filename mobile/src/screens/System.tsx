@@ -5,6 +5,7 @@ import { MadeBy } from '../components/MadeBy';
 import { View, Text, Pressable, Linking } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Chip, Row, Toggle, Section, Btn, Field, useToast, Tag } from '../components/UI';
+import { CollapsibleSection, SectionsToolbar } from '../components/Collapsible';
 import { Icon } from '../components/Icon';
 import { useStore } from '../store/useStore';
 import { KycStatusCard } from './PayoutDetails';
@@ -79,6 +80,10 @@ function SeoCard() {
     </Card>
   );
 }
+// Owner 30 Nov: long screens in collapsible groups; a deep link to one section (route.params.section) shows it open.
+function Grp({ deep, i, id, title, children }: { deep: boolean; i: number; id: string; title: string; children: React.ReactNode }) {
+  return deep ? <Section title={title}>{children}</Section> : <CollapsibleSection screen="Settings" id={id} index={i} title={title}>{children}</CollapsibleSection>;
+}
 export function Settings({ route, navigation }: any) {
   const sec: string | undefined = route?.params?.section; const show_ = (k: string) => !sec || sec === k;
   const st = useStore(); const s = st.settings; const set = st.setSetting; const uq = useUploadQuality();
@@ -94,7 +99,8 @@ export function Settings({ route, navigation }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title={sec ? ({ account: "Account & security", privacy: "Privacy & data", notifications: "Notifications", creation: "Creation & costs", monetisation: "Monetisation", audit: "Audit trail" } as any)[sec] : "Control Room"} sub={sec ? "Control Room" : undefined} />
-        {show_('account') ? <Section title="Account & security">
+        {!sec ? <SectionsToolbar screen="Settings" /> : null}
+        {show_('account') ? <Grp deep={!!sec} i={0} id="account-security" title="Account & security">
           <Card>
             <Row icon="user" title={st.user.name} sub={st.user.handle} />
             <Row icon="shield" title="Security centre" sub="Sign-ins, devices, alerts and a security checkup" onPress={() => navigation.navigate('SecurityCenter')} />
@@ -105,8 +111,8 @@ export function Settings({ route, navigation }: any) {
             <Row icon="download" title="Download my data" onPress={() => navigation.navigate('MyData')} />
             <Row icon="close" tint={C.danger} title="Delete account" onPress={() => navigation.navigate('DeleteAccount')} />
           </Card>
-        </Section> : null}
-        {show_('privacy') ? <Section title="Privacy & data">
+        </Grp> : null}
+        {show_('privacy') ? <Grp deep={!!sec} i={1} id="privacy-data" title="Privacy & data">
           <SeoCard />
           <Card style={{ marginBottom: 12 }}>
             <Row icon="shield" title="Guardian consent" sub="For accounts under 18" onPress={() => navigation.navigate('GuardianConsent')} />
@@ -125,27 +131,27 @@ export function Settings({ route, navigation }: any) {
               <Btn small kind="danger" title={sending ? 'Sending…' : 'Send deletion request'} disabled={sending || !confirmsHandle(typed, handle)} onPress={requestDeletion} />
             </> : null}
           </Card>
-        </Section> : null}
-        {show_('notifications') ? <Section title="Push notifications">
+        </Grp> : null}
+        {show_('notifications') ? <Grp deep={!!sec} i={2} id="push-notifications" title="Push notifications">
           <PushPrefsCard />
-        </Section> : null}
+        </Grp> : null}
         {show_('account') ? <AppIconPicker /> : null}
-        {show_('creation') ? <Section title="Creation & costs">
+        {show_('creation') ? <Grp deep={!!sec} i={3} id="creation-costs" title="Creation & costs">
           <Card>
             <Text style={T.tiny}>UPLOAD QUALITY</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10, flexWrap: 'wrap' }}>{UPLOAD_QUALITY.map(o => <Chip key={o.key} label={o.label} active={uq.q === o.key} onPress={() => uq.set(o.key)} />)}</View>
             <Text style={[T.small, { marginBottom: 10 }]}>{UPLOAD_QUALITY.find(o => o.key === uq.q)?.sub}. {QUALITY_NOTE}</Text>
           </Card>
-        </Section> : null}
-        {show_('monetisation') ? <Section title="Monetisation">
+        </Grp> : null}
+        {show_('monetisation') ? <Grp deep={!!sec} i={4} id="monetisation" title="Monetisation">
           <KycStatusCard navigation={navigation} />
           <Card>
             <Row icon="cash" title="Minimum payout" sub="Set by VibeLoop. You see it, and your balance, where you cash out." onPress={() => navigation.navigate('Payout')} />
           </Card>
-        </Section> : null}
-        {show_('audit') ? <Section title="Audit trail (this device)">
+        </Grp> : null}
+        {show_('audit') ? <Grp deep={!!sec} i={5} id="audit-trail-this-device" title="Audit trail (this device)">
           <Card>{st.audit.slice(0, 5).map(a => <Row key={a.id} icon="shield" title={a.action} sub={`${a.detail} · ${ago(a.at)}`} />)}{!st.audit.length ? <Text style={T.small}>No actions yet.</Text> : null}</Card>
-        </Section> : null}
+        </Grp> : null}
         {!sec && demo ? <Btn kind="ghost" title="Reset demo data" icon="undo" style={{ marginTop: S.xl }} onPress={() => { st.reset(); show('Demo data reset'); }} /> : null}
         {!sec ? <MadeBy style={{ marginTop: 8 }} /> : null}
       </Screen>

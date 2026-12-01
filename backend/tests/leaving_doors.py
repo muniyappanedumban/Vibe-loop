@@ -1,0 +1,244 @@
+"""Every route of the app against the one rule of app/leaving.py (who is leaving, erased or suspended is not shown outside chats). The machine looks at each route and everything it calls:
+does something on the way build an answer with another person (user_json, creator_json, who, person_json, .name / .handle / .avatar in a dict, a select of User.handle) without a question
+of RULES before it? Such a route stands below with its reason, or the test is red. It is the SECOND line: it shows that a rule is CALLED
+on the way, not that it decides. The first is the sweep (leaving_sweep.py), which calls every GET with such a person in every table. Beyond a static rule: one person is asked about and everybody is
+listed; a name put into a variable and then into an f-string; calls through objects. Not seen: names already stored in rows (notices, transactions, Loop.members, tickets) and what is sent by sockets inside chats: they stay, they are the receiver's own record."""
+import ast
+import pathlib
+
+RULES = {"gone_for", "hidden_from", "leaving", "leaving_ids", "away_ids", "removed", "can_see", "viewable_post", "Viewer", "can_view", "profile_owner", "hidden_private", "no_sale"}
+IN_ADDONS = {"blocked_between", "blocked_ids", "blocked_set"}      # leaving's own there (the imports are looked at); in core files they know nothing of leaving and don't count
+
+SHOW = {"user_json", "creator_json", "who", "person_json"}
+PERSON = {"name", "handle", "avatar", "avatar_social", "avatar_chat"}
+
+def red_routes(root=None, routes=None) -> dict:
+    """{"METHOD /path": [the functions that name somebody unasked]}. root, routes: for the planted slips."""
+    import app as package
+    root = pathlib.Path(package.__file__).parent if root is None else root
+    funcs, imports, info, red, unknown, n = {}, {}, {}, {}, [], 0
+    for p in sorted(root.rglob("*.py")):
+        rel = str(p.relative_to(root)); tree = ast.parse(p.read_text())
+        imports[rel] = {a.asname or a.name: ((x.module or "").split(".")[-1], a.name) for x in ast.walk(tree) if isinstance(x, ast.ImportFrom) for a in x.names}
+        for f in [x for x in ast.walk(tree) if isinstance(x, (ast.FunctionDef, ast.AsyncFunctionDef))]:
+            funcs.setdefault((rel, f.name), []).append(f)      # same name twice in a file (nested ones): looked at together
+    stem = {pathlib.Path(rel).stem: rel for rel in imports}
+
+    def excused(fs, route: bool) -> set:
+        """Only the route's own signed-in person, known by its Depends."""
+        out = set()
+        for f in fs if route else ():
+            args = f.args.args + f.args.kwonlyargs; ds = [None] * (len(f.args.args) - len(f.args.defaults)) + list(f.args.defaults) + list(f.args.kw_defaults)
+            out |= {a.arg for a, d in zip(args, ds) if isinstance(d, ast.Call) and "current_user" in ast.dump(d) or isinstance(d, ast.Call) and "write_limit" in ast.dump(d)}
+        return out
+
+    def look(k, route=False):
+        if (k, route) in info: return info[k, route]
+        rel, fs = k[0], funcs[k]; me = excused(fs, route); rules = RULES | (IN_ADDONS if rel.startswith("addons/") else set()); asks = emits = False; calls = set()
+        person = lambda v: any(isinstance(x, ast.Attribute) and x.attr in PERSON and isinstance(x.value, ast.Name) and x.value.id not in me for x in ast.walk(v))
+        for f in fs:
+            for x in ast.walk(f):
+                if isinstance(x, ast.Call):
+                    c = x.func; name = c.id if isinstance(c, ast.Name) else c.attr if isinstance(c, ast.Attribute) else ""
+                    if name in rules: asks = True      # called, not merely standing there
+                    if any(kw.arg in PERSON and person(kw.value) for kw in x.keywords): emits = True
+                    if name == "select" and any(isinstance(y, ast.Attribute) and y.attr in ("handle", "name") and isinstance(y.value, ast.Attribute) and y.value.attr == "User" for y in ast.walk(x)): emits = True
+                    if isinstance(c, ast.Name):
+                        m, a = imports[rel].get(name, (None, None))
+                        calls |= {t for t in ((rel, name), (stem.get(m), a)) if t in funcs}
+                    elif isinstance(c, ast.Attribute) and isinstance(c.value, ast.Name) and c.value.id in imports[rel]:
+                        t = (stem.get(imports[rel][c.value.id][1]), c.attr); calls |= {t} if t in funcs else set()
+                if isinstance(x, (ast.Name, ast.Attribute)) and (x.id if isinstance(x, ast.Name) else x.attr) in SHOW: emits = True      # called, handed to map(), through an alias
+                if isinstance(x, (ast.List, ast.Tuple)) and isinstance(x.ctx, ast.Load) and any(isinstance(e, ast.Attribute) and person(e) for e in x.elts): emits = True
+                if isinstance(x, ast.Assign) and any(isinstance(t, ast.Subscript) for t in x.targets) and person(x.value): emits = True
+                if any(v is not None and person(v) for v in (x.values if isinstance(x, ast.Dict) else [x.value] if isinstance(x, ast.DictComp) else [])): emits = True
+        info[k, route] = (asks, emits, calls); return info[k, route]
+
+    def walk(rs):
+        nonlocal n
+        for r in rs:
+            if hasattr(r, "endpoint") and hasattr(r, "methods"):
+                n += 1
+                if "/admin" in r.path: continue
+                k = (r.endpoint.__module__.replace("app.", "", 1).replace(".", "/") + ".py", r.endpoint.__name__)
+                if k not in funcs: unknown.append(r.path); continue
+                todo, seen = [(k, True)], set()
+                while todo:
+                    x, route = todo.pop()
+                    if x in seen: continue
+                    seen.add(x); asks, emits, calls = look(x, route)
+                    if asks: continue      # its question counts for itself and what it calls, never for its caller
+                    if emits: red.setdefault(sorted(r.methods)[0] + " " + r.path, set()).add(x[0].split("/")[-1] + ":" + x[1])
+                    todo += [(c, False) for c in calls]
+            elif hasattr(r, "original_router"): walk(r.original_router.routes)
+            elif hasattr(r, "routes"): walk(r.routes)
+    if routes is None:
+        from app import main
+        walk(main.app.routes); assert n > 1500, n      # the machine really saw the app
+    else: walk(routes)
+    assert not [p for p in unknown if not p.startswith(("/docs", "/openapi", "/redoc"))], unknown
+    return red
+
+KEPT = {
+    "asked by the helper that loads the thing (get_..., leaving's blocked_between), or the author's own change": [
+        "DELETE /addons/b10/polls/{qid}/vote", "DELETE /addons/b5/moodboards/{bid}/pins/{pid}", "GET /addons/b12/fits/{fid}", "GET /addons/b12/pets/{pid}",
+        "GET /addons/b13/guides/{gid}", "GET /addons/b13/needs/{vid}", "GET /addons/b4/meetups/{mid}", "GET /addons/b5/moodboards/{bid}", "PATCH /addons/b5/moodboards/{bid}",
+        "POST /addons/b10/countdowns/{cid}/subscribe", "POST /addons/b10/polls/{qid}/vote", "POST /addons/b11/pins/{pid}/save", "POST /addons/b12/deals/{did}/upvote",
+        "POST /addons/b12/pets/{pid}/follow", "POST /addons/b12/pets/{pid}/like", "POST /addons/b13/answers/{aid}/upvote", "POST /addons/b13/guides/{gid}/follow",
+        "POST /addons/b13/needs/{vid}/signup", "POST /addons/b13/needs/{vid}/status", "POST /addons/b13/signups/{sid}/decide", "POST /addons/b2/duels/takes/{tid}/back",
+        "POST /addons/b4/meetups/{mid}/cancel", "POST /addons/b4/meetups/{mid}/rsvp", "POST /addons/b5/moodboards/{bid}/pins", "POST /addons/spark/{aid}/cheer",
+        "PUT /addons/b12/fits/{fid}/rating", "PUT /addons/b12/pets/{pid}", "PUT /addons/b13/guides/{gid}",
+    ],
+    'Hush: members of one chat, or friends; the name stays there': [
+        "DELETE /addons/b14/convs/{cid}/roles/{uid}", "DELETE /addons/b14/messages/{mid}/voice-note", "DELETE /addons/b14/shop/{sid}", "DELETE /addons/b16/convs/{cid}/weather",
+        "DELETE /addons/b9/budget-spends/{sid}", "DELETE /addons/b9/convs/{cid}/timezones", "DELETE /addons/b9/pins/{pid}", "GET /addons/b14/convs/{cid}/polls",
+        "GET /addons/b14/convs/{cid}/roles", "GET /addons/b14/convs/{cid}/shop", "GET /addons/b14/convs/{cid}/streak", "GET /addons/b14/convs/{cid}/voice-notes",
+        "GET /addons/b14/night-owl", "GET /addons/b14/night-owl/digest", "GET /addons/b14/streaks", "GET /addons/b15/cards", "GET /addons/b15/convs/{cid}/countdowns",
+        "GET /addons/b15/convs/{cid}/gratitude", "GET /addons/b15/convs/{cid}/place-notes", "GET /addons/b15/convs/{cid}/rules", "GET /addons/b16/convs/{cid}/lost",
+        "GET /addons/b16/convs/{cid}/night", "GET /addons/b16/convs/{cid}/packing", "GET /addons/b16/convs/{cid}/recipes", "GET /addons/b16/convs/{cid}/weather",
+        "GET /addons/b16/convs/{cid}/workouts", "GET /addons/b16/packing/templates", "GET /addons/b16/recipes/saved", "GET /addons/b17/convs/{cid}/anniversary",
+        "GET /addons/b17/convs/{cid}/pad", "GET /addons/b17/convs/{cid}/plan-polls", "GET /addons/b6/convs/{cid}/birthdays", "GET /addons/b6/convs/{cid}/checkins",
+        "GET /addons/b6/convs/{cid}/dice", "GET /addons/b6/convs/{cid}/gifts", "GET /addons/b6/convs/{cid}/plans", "GET /addons/b6/convs/{cid}/rides",
+        "GET /addons/b7/convs/{cid}/chores", "GET /addons/b7/convs/{cid}/lends", "GET /addons/b7/convs/{cid}/santa", "GET /addons/b7/convs/{cid}/trips",
+        "GET /addons/b7/convs/{cid}/watch", "GET /addons/b8/away/{uid}", "GET /addons/b8/convs/{cid}/jar", "GET /addons/b8/convs/{cid}/jar/candidates",
+        "GET /addons/b8/convs/{cid}/notes", "GET /addons/b8/emergency", "GET /addons/b8/emergency/{uid}", "GET /addons/b8/kindness", "GET /addons/b8/kindness/{uid}",
+        "GET /addons/b9/confession-boxes/{bid}", "GET /addons/b9/convs/{cid}/budgets", "GET /addons/b9/convs/{cid}/confession-boxes", "GET /addons/b9/convs/{cid}/pins",
+        "GET /addons/b9/convs/{cid}/shelf", "GET /addons/b9/convs/{cid}/sprints", "GET /addons/b9/convs/{cid}/timezones", "GET /addons/capsules", "GET /addons/capsules/{cid}",
+        "GET /addons/convs/{cid}/pacts", "GET /addons/convs/{cid}/tabs", "GET /addons/safe-arrival", "PATCH /addons/b14/shop/{sid}", "PATCH /addons/b15/cards/{card_id}",
+        "PATCH /addons/b16/packing/{pid}", "PATCH /addons/b7/trips/{tid}", "PATCH /addons/b8/notes/{nid_}", "PATCH /addons/pacts/{pid}", "POST /addons/b14/convs/{cid}/polls",
+        "POST /addons/b14/convs/{cid}/shop", "POST /addons/b14/convs/{cid}/shop/clear", "POST /addons/b14/polls/{pid}/close", "POST /addons/b14/polls/{pid}/vote",
+        "POST /addons/b15/cards", "POST /addons/b15/convs/{cid}/cards", "POST /addons/b15/convs/{cid}/countdowns", "POST /addons/b15/convs/{cid}/gratitude",
+        "POST /addons/b15/convs/{cid}/place-notes", "POST /addons/b15/convs/{cid}/rules/ack", "POST /addons/b15/convs/{cid}/rules/keepers", "POST /addons/b15/countdowns/{cd_id}/react",
+        "POST /addons/b15/wake/{wid}/awake", "POST /addons/b15/wake/{wid}/cancel", "POST /addons/b16/convs/{cid}/lost", "POST /addons/b16/convs/{cid}/night",
+        "POST /addons/b16/convs/{cid}/workouts", "POST /addons/b16/convs/{cid}/workouts/nudge", "POST /addons/b16/lost/{lid}/resolve", "POST /addons/b16/lost/{lid}/seen",
+        "POST /addons/b16/packing/templates", "POST /addons/b16/packing/templates/{tid}/use", "POST /addons/b16/recipes/{rid}/save", "POST /addons/b17/convs/{cid}/plan-polls",
+        "POST /addons/b17/plan-polls/{pid}/close", "POST /addons/b6/convs/{cid}/checkins", "POST /addons/b6/convs/{cid}/dice", "POST /addons/b6/convs/{cid}/gifts",
+        "POST /addons/b6/convs/{cid}/plans", "POST /addons/b6/convs/{cid}/rides", "POST /addons/b6/dice/{did}/settle", "POST /addons/b6/dice/{did}/vote",
+        "POST /addons/b6/gifts/{gid}/pledge", "POST /addons/b6/gifts/{gid}/purchased", "POST /addons/b6/plans/{pid}/rsvp", "POST /addons/b6/rides/{rid}",
+        "POST /addons/b7/chores/{xid}/done", "POST /addons/b7/convs/{cid}/chores", "POST /addons/b7/convs/{cid}/lends", "POST /addons/b7/convs/{cid}/santa",
+        "POST /addons/b7/convs/{cid}/trips", "POST /addons/b7/convs/{cid}/watch", "POST /addons/b7/habits", "POST /addons/b7/lends/{lid}/remind",
+        "POST /addons/b7/lends/{lid}/returned", "POST /addons/b7/santa/{sid}", "POST /addons/b7/watch/{wid}/rate", "POST /addons/b7/watch/{wid}/vote",
+        "POST /addons/b8/convs/{cid}/jar", "POST /addons/b8/convs/{cid}/notes", "POST /addons/b8/kindness", "POST /addons/b8/reminders", "POST /addons/b8/reminders/{rid}",
+        "POST /addons/b9/budgets/{bid}/spends", "POST /addons/b9/confession-boxes/{bid}/close", "POST /addons/b9/convs/{cid}/budgets", "POST /addons/b9/convs/{cid}/confession-boxes",
+        "POST /addons/b9/convs/{cid}/pins", "POST /addons/b9/convs/{cid}/shelf", "POST /addons/b9/convs/{cid}/sprints", "POST /addons/b9/pins/{pid}/vote",
+        "POST /addons/b9/shelf/{sid}/read", "POST /addons/b9/sprints/{sid}", "POST /addons/capsules", "POST /addons/convs/{cid}/pacts", "POST /addons/convs/{cid}/tabs",
+        "POST /addons/safe-arrival", "POST /addons/safe-arrival/{sid}", "POST /addons/tabs/{tid}/settle", "PUT /addons/b14/convs/{cid}/roles/{uid}",
+        "PUT /addons/b14/messages/{mid}/voice-note", "PUT /addons/b14/night-owl", "PUT /addons/b15/convs/{cid}/rules", "PUT /addons/b16/convs/{cid}/weather",
+        "PUT /addons/b16/packing/templates/{tid}", "PUT /addons/b17/convs/{cid}/pad", "PUT /addons/b17/plan-polls/{pid}/ticks", "PUT /addons/b17/silent/helpers",
+        "PUT /addons/b6/convs/{cid}/birthdays", "PUT /addons/b8/emergency", "PUT /addons/b9/convs/{cid}/timezones",
+    ],
+    'Hush: chats, groups, rooms, calls and Orbit among people who are in them together; the name stays there': [
+        "DELETE /conv/{cid}/members/{uid}", "GET /calls", "GET /calls/group/active", "GET /conv", "GET /conv/{cid}/group", "GET /conv/{cid}/requests", "GET /conv/{cid}/rooms",
+        "PATCH /conv/{cid}", "PATCH /conv/{cid}/group", "POST /conv", "POST /conv/{cid}/close", "POST /conv/{cid}/members", "POST /conv/{cid}/messages", "POST /conv/{cid}/owner",
+        "POST /conv/{cid}/reopen", "POST /conv/{cid}/rooms", "POST /conv/{cid}/rooms/{rid}/join", "POST /status", "PUT /conv/{cid}/community", "PUT /conv/{cid}/wrapup",
+    ],
+    '_visible_user asks leaving before the page': [
+        "GET /_site/@{handle}", "GET /_site/p/{pid}",
+    ],
+    'oneself': [
+        "GET /addons/b11/bucket", "GET /addons/b3/wishes", "GET /addons/b4/books",
+    ],
+    'asked two calls away (can_see_note, get_game)': [
+        "GET /addons/b11/truths/{gid}", "GET /addons/b12/notes/{nid_}", "POST /addons/b11/truths/{gid}/guess", "POST /addons/b12/notes/{nid_}/save",
+        "POST /addons/b12/notes/{nid_}/upvote",
+    ],
+    "one's own letters and bookings with one other person": [
+        "GET /addons/b3/ask", "GET /addons/b3/swaps", "GET /addons/b5/thanks", "POST /addons/b5/office/{sid}/release", "POST /addons/b5/thanks", "POST /addons/b5/thanks/{tid}/decide",
+    ],
+    'the pair of a mentorship': [
+        "GET /addons/b4/mentorships/{mid}/notes", "POST /addons/b4/mentorships/{mid}/notes",
+    ],
+    "not a person: a brand's, form's, file's or event's name; a lead form of somebody gone is closed by no_sale": [
+        "GET /brands/{bid}", "GET /brands/{bid}/drops", "GET /f/{code}", "GET /glow/brand-drops", "GET /measure/px.gif", "POST /ads/app-events", "POST /f/{code}",
+        "POST /measure/conversions", "POST /transfers",
+    ],
+    "not a person: a place, plan, gift, tier, campaign, form, file, brand or Hood has that name; or one's own business": [
+        "GET /business/brands", "GET /business/campaigns", "GET /business/campaigns/{cid}/report", "GET /business/campaigns/{cid}/report.csv", "GET /business/experiments",
+        "GET /earn/gifts", "GET /geo/pin/{pin}", "GET /geo/states", "GET /geo/states/{code}/districts", "GET /health/ready", "GET /lead-forms", "GET /me/earn/tiers", "GET /me/gifts",
+        "GET /me/memberships", "GET /me/storage/duplicates", "GET /me/storage/large", "GET /me/subscription", "GET /metrics", "GET /money/plans", "GET /promos/slot",
+        "GET /qr/scan/{tok}", "POST /business/billing/recharge", "POST /business/brands", "POST /business/brands/{bid}/archive", "POST /business/campaigns",
+        "POST /business/campaigns/{cid}/{action}", "POST /business/experiments", "POST /business/experiments/{xid}/end", "POST /business/wallet/topup", "POST /lead-forms",
+        "POST /lead-forms/{fid}/close", "POST /me/earn/tiers", "POST /me/subscription/cancel", "POST /me/subscription/change", "POST /me/subscription/renew",
+        "POST /me/subscription/resume", "POST /me/subscription/trial", "POST /qr/scan/{tok}", "POST /uploads/{sid}/complete", "PUT /business/brands/{bid}",
+        "PUT /business/campaigns/{cid}", "PUT /lead-forms/{fid}", "PUT /me/earn/tiers/{tid}",
+    ],
+    '_check asks gone_for': [
+        "GET /calls/links/{token}/preview",
+    ],
+    '_may_watch asks gone_for': [
+        "GET /live", "POST /live", "POST /live/{lid}/join",
+    ],
+    "the host's own live, and who helps or was removed in it": [
+        "GET /live/{lid}/shield", "POST /live/{lid}/end", "POST /live/{lid}/mods", "POST /live/{lid}/remove", "POST /live/{lid}/unremove", "PUT /live/{lid}/filter",
+    ],
+    "the person themselves: signing in, one's own profile, standing and settings": [
+        "GET /me", "GET /me/pro-profile", "GET /me/profile", "GET /me/shield", "GET /me/standing", "PATCH /me/profile", "POST /appeals", "POST /auth/google", "POST /auth/login",
+        "POST /auth/mfa/verify", "POST /auth/otp/request", "POST /auth/otp/verify", "POST /auth/register", "POST /auth/register/verify", "POST /auth/signup", "POST /collections",
+        "POST /me/delete", "POST /me/guardian-consent", "POST /me/handle", "POST /me/pro-profile/verify", "POST /me/shield/dismiss", "PUT /me/personas", "PUT /me/pro-profile",
+    ],
+    'the person themselves, signing in': [
+        "GET /me/accounts-for-email",
+    ],
+    "one's own lists and one's own copy of one's data": [
+        "GET /me/blocked", "GET /me/export", "GET /me/hush-archive", "GET /me/hush-export",
+    ],
+    "one's own record: who asked, whom one muted, who paid": [
+        "GET /me/content-prefs", "GET /me/earn/members", "GET /me/removal-requests",
+    ],
+    "friends and one's own lists: friends keep each other, as the chat does": [
+        "GET /me/lifereel", "GET /me/lifereel.pdf", "GET /me/mood-mutes", "GET /status/{sid}/viewers", "PATCH /friends/{uid}", "POST /me/lifereel/share", "POST /status/{sid}/react",
+        "POST /status/{sid}/reply",
+    ],
+    "one's own workspace": [
+        "GET /org", "POST /org/verify", "PUT /org/departments", "PUT /org/legal", "PUT /org/members/{uid}",
+    ],
+    'people() and the other parts ask away_ids': [
+        "GET /search/suggest", "GET /search/v2",
+    ],
+    "one's own ticket: the record of what was reported": [
+        "GET /speakup/mine", "GET /support/tickets/{tid}", "POST /speakup/{tid}/rate", "POST /support/tickets", "POST /support/tickets/{tid}/escalate",
+        "POST /support/tickets/{tid}/reopen", "POST /support/tickets/{tid}/reply",
+    ],
+    'the two sides of an agreed split': [
+        "GET /store/products/{pid}/split",
+    ],
+    "not a person: a Hood's name, or its members in a chat": [
+        "GET /towns", "GET /towns/regional", "GET /towns/{tid}", "GET /towns/{tid}/channels/{cid}/messages", "PATCH /towns/{tid}/settings", "POST /towns", "POST /towns/{tid}/board",
+        "POST /towns/{tid}/channels", "POST /towns/{tid}/channels/{cid}/messages", "POST /towns/{tid}/join",
+    ],
+    'moderators of a Hood': [
+        "GET /towns/{tid}/bans", "GET /towns/{tid}/requests",
+    ],
+    "one's own thing, just made or changed": [
+        "PATCH /addons/b4/books/{bid}", "PATCH /comments/{cid}", "POST /addons/b10/polls", "POST /addons/b11/pins", "POST /addons/b11/throwback/{prid}/entry",
+        "POST /addons/b11/truths", "POST /addons/b11/truths/{gid}/reveal", "POST /addons/b12/deals", "POST /addons/b12/doodles", "POST /addons/b12/fits", "POST /addons/b12/notes",
+        "POST /addons/b12/pets", "POST /addons/b13/guides", "POST /addons/b13/needs", "POST /addons/b2/challenges/{cid}/entry", "POST /addons/b3/goals",
+        "POST /addons/b3/goals/{gid}/tick", "POST /addons/b3/pulse", "POST /addons/b3/skills", "POST /addons/b4/books", "POST /addons/b4/gems", "POST /addons/b4/meetups",
+        "POST /addons/b4/photo-prompt/entries", "POST /addons/b4/recipes", "POST /addons/b5/missions", "POST /addons/b5/missions/{mid}/close", "POST /addons/b5/moodboards",
+        "POST /addons/b5/office", "POST /addons/b5/office/{sid}/cancel", "POST /addons/b5/polls", "POST /addons/spark", "POST /comments/{cid}/pin", "PUT /addons/b13/lang/profile",
+    ],
+    "one's own order: may_begin refuses whoever is leaving": [
+        "POST /creators/{cid}/coaching/{sid}/book", "POST /loops/{lid}/support", "POST /money/subscribe", "POST /store/orders",
+    ],
+    'asked by why_not_join, two calls away (behaviour case)': [
+        "POST /loop-invites/join", "POST /loop-invites/look",
+    ],
+    'why_not_join asks gone_for; what is written is the joiner': [
+        "POST /loops/{lid}/accept-supporter-invite", "POST /loops/{lid}/gift/{answer}", "POST /loops/{lid}/join-requests/{uid}",
+    ],
+    '_original asks gone_for': [
+        "POST /posts/{pid}/duet",
+    ],
+    "the reporter's own record": [
+        "POST /reports",
+    ],
+    'live_spark asks the Blink rule': [
+        "POST /sparks/{sid}/reply",
+    ],
+    "reviews: summary() leaves out whoever is away; POST answers one's own": [
+        "POST /store/products/{pid}/reviews", "POST /vouches",
+    ],
+    "the person's own name, just written": [
+        "PUT /creators/{cid}/credits/me",
+    ],
+}

@@ -33,7 +33,7 @@ DAY = 86_400_000
 K_MIN = 20
 
 
-def _day(ms: int | None = None) -> str: return dt.datetime.fromtimestamp((ms or M.now_ms()) / 1000, dt.timezone.utc).strftime("%Y-%m-%d")
+def _day(ms: int | None = None) -> str: from .activity import today; return today(ms)      # an India day (was UTC: F-DAY)
 
 def _bump(db: Session, key: str, field: str, by: int = 1):
     try:

@@ -1,6 +1,8 @@
 """EM-13-115: monetization eligibility — per-rule reasons, admin criteria (finance), adult rule can't be switched off."""
 from app.db import SessionLocal
 from app import models as M
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # adults' features; the seed's people have no date
 
 
 def set_user(c, h, **profile):

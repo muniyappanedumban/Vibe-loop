@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, func, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
+from .leaving import away_ids
 from .db import get_db
 from . import models as M
 from .models_signals import PostView
@@ -39,7 +40,7 @@ class ViewBatch(BaseModel):
     items: list[ViewItem] = Field(min_length=1, max_length=50)
 
 
-def _today() -> str: return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
+def _today() -> str: from .activity import today; return today()      # an India day (was UTC: F-DAY)
 
 
 def _gate(db: Session, u: M.User):
@@ -49,6 +50,8 @@ def _gate(db: Session, u: M.User):
 
 def record(db: Session, u: M.User, items: list[ViewItem]) -> dict:
     from .routes_feed import can_see
+    from .adult import is_minor
+    if is_minor(u): return {"recorded": 0, "ignored": len(items)}   # what an under-18 watches, and how long, is not kept
     day, now, rec, ign = _today(), M.now_ms(), 0, 0
     posts = {p.id: p for p in db.scalars(select(M.Post).where(M.Post.id.in_({i.postId for i in items}))).all()}
     for i in items:
@@ -84,7 +87,8 @@ def view_batch(b: ViewBatch, u: M.User = Depends(current_user), db: Session = De
 
 @router.get("/admin/signals/summary")
 def summary(days: int = Query(7, ge=1, le=90), _: M.User = Depends(perm("analytics.read")), db: Session = Depends(get_db)):
-    since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days - 1)).strftime("%Y-%m-%d")
+    from .activity import IST
+    since = (dt.datetime.now(IST) - dt.timedelta(days=days - 1)).strftime("%Y-%m-%d")      # India days, as _today
     w = PostView.day >= since
     views, viewers, watch, done = db.execute(select(func.count(), func.count(func.distinct(PostView.viewer_id)),
                                                     func.coalesce(func.sum(PostView.watch_ms), 0),
@@ -100,7 +104,7 @@ def summary(days: int = Query(7, ge=1, le=90), _: M.User = Depends(perm("analyti
             "byDay": by_day,
             "top": [{"postId": pid, "views": n, "avgWatchMs": int(avg or 0), "completionRate": round(c / n, 4) if n else 0.0,
                      "authorId": meta[pid].author_id if pid in meta else None,
-                     "text": ((meta[pid].text or "")[:80] if pid in meta else "")} for pid, n, avg, c in top]}
+                     "text": ((meta[pid].text or "")[:80] if pid in meta and meta[pid].audience == "public" else "")} for pid, n, avg, c in top]}
 
 
 # EM-14-009 Recall: "recently viewed" — your own view history (post_views is already kept per viewer and day, and
@@ -109,11 +113,12 @@ def summary(days: int = Query(7, ge=1, le=90), _: M.User = Depends(perm("analyti
 @router.get("/me/recently-viewed")
 def recently_viewed(limit: int = Query(40, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from sqlalchemy import select, func
+    # recall's switch hides the section in the app only: what is stored about a person stays readable to them, and clearing always works
     from .routes_feed import can_see, blocked_ids
     from .serial import posts_json
     rows = db.execute(select(PostView.post_id, func.max(PostView.last_at).label("t")).where(PostView.viewer_id == u.id, PostView.last_at > int((u.settings or {}).get("recallClearedAt") or 0))
                       .group_by(PostView.post_id).order_by(func.max(PostView.last_at).desc()).limit(limit * 2)).all()
-    blocked = blocked_ids(db, u); out = []
+    blocked = away_ids(db, u); out = []
     for pid, t in rows:
         p = db.get(M.Post, pid)
         if p and not p.hidden and p.author_id not in blocked and can_see(db, p, u): out.append((p, t))

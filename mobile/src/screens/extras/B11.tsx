@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 11 (Glow): Playlist Pins · Two-Truths Game · Bucket Board · Throwback Thursday · Vibe Swap · Shoutout Swap.
 // Every screen talks to /addons/b11/* — the server enforces each switch (addons.glow.*), privacy, blocks and every rule.
 import React, { useCallback, useState } from 'react';
@@ -65,7 +66,7 @@ export function PlaylistPins() {
     {tab === 'fresh' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
       <Chip label="All moods" active={!mood} onPress={() => setMood(null)} />{MOODS.map(m => <Chip key={m} label={m} active={mood === m} onPress={() => setMood(m)} />)}
     </View> : null}
-    <Section title={tab === 'top' ? 'Most saved in the last 7 days' : tab === 'saved' ? 'Your pin list' : 'Fresh pins'}>
+    <CollapsibleSection screen="PlaylistPins" id="pins" index={0} title={tab === 'top' ? 'Most saved in the last 7 days' : tab === 'saved' ? 'Your pin list' : 'Fresh pins'}>
       {!pins ? <Wait err={err} retry={reload} /> : <Card>
         {pins.map(p => <Row key={p.id} icon="music" title={`${p.title}${p.artist ? ' · ' + p.artist : ''}`}
           sub={`${p.mood} · ${nameOf(p.user)}${p.mine ? ' (you)' : ''} · ${p.weekSaves ?? p.saves} save${(p.weekSaves ?? p.saves) === 1 ? '' : 's'}${p.note ? ' · ' + p.note : ''}`}
@@ -74,7 +75,7 @@ export function PlaylistPins() {
             : <Act label={p.saved ? 'Saved' : 'Save'} a11y={p.saved ? 'Remove from saved' : 'Save pin'} onPress={() => !busy && run(() => call('POST', `/addons/b11/pins/${p.id}/save`), p.saved ? 'Removed from your list' : 'Saved to your list')} />} />)}
         {!pins.length ? <Empty text={tab === 'saved' ? 'You haven\'t saved any pins yet.' : tab === 'top' ? 'No saves this week yet.' : 'No pins yet — share the first song.'} /> : null}
       </Card>}
-    </Section>
+    </CollapsibleSection>
   </Screen>{toast}</View>;
 }
 
@@ -93,11 +94,11 @@ export function TwoTruthsGame({ navigation }: any) {
       <View style={{ flexDirection: 'row', gap: 6, marginVertical: 8 }}>{[0, 1, 2].map(i => <Chip key={i} label={`#${i + 1}`} active={lie === i} onPress={() => setLie(i)} />)}</View>
       <Btn title={busy ? 'Posting…' : 'Post game'} disabled={busy || !ok} onPress={() => run(() => call('POST', '/addons/b11/truths', { statements: st.map(s => s.trim()), lie }).then(() => { setSt(['', '', '']); setLie(null); }), 'Game posted')} />
     </Card>
-    <Section title="From you and people you follow">{!d ? <Wait err={err} retry={reload} /> : <Card>
+    <CollapsibleSection screen="TwoTruthsGame" id="from-you-and-people-you-follow" index={0} title="From you and people you follow">{!d ? <Wait err={err} retry={reload} /> : <Card>
       {d.map(g => <Row key={g.id} icon="bulb" title={`${nameOf(g.author)}${g.mineGame ? ' (you)' : ''}`} sub={`${g.statements[0]} · ${g.guesses} guess${g.guesses === 1 ? '' : 'es'} · ${g.revealed ? 'revealed' : g.myGuess !== null ? 'you guessed' : 'open'}`}
         onPress={() => navigation.navigate('TwoTruthsRound', { id: g.id })} right={<Tag label={g.revealed ? 'REVEALED' : 'OPEN'} color={g.revealed ? C.inkSoft : C.violet} bg={g.revealed ? C.track : C.violetSoft} />} />)}
       {!d.length ? <Empty text="No games yet — post one, or follow people to see theirs." /> : null}
-    </Card>}</Section>
+    </Card>}</CollapsibleSection>
   </Screen>{toast}</View>;
 }
 export function TwoTruthsRound({ route, navigation }: any) {
@@ -216,7 +217,7 @@ export function ThrowbackThursday() {
         <Text style={T.tiny}>THIS WEEK · {d.prompt.week} · CLOSES {new Date(d.prompt.closesAt).toLocaleDateString('en-IN')}</Text>
         <Text style={[T.h2, { marginTop: 4 }]}>{d.prompt.text}</Text>
       </Card>
-      <Section title={d.mine ? 'Change your throwback' : 'Your throwback'}><Card>
+      <CollapsibleSection screen="ThrowbackThursday" id="your-throwback" index={0} title={d.mine ? 'Change your throwback' : 'Your throwback'}><Card>
         <Text style={T.small}>Pick one of your posts at least {d.minAgeDays} days old.</Text>
         {!posts ? <Wait err={perr} retry={preload} /> : !posts.length ? <Empty text="You don't have a post that's old enough yet." /> : posts.slice(0, 20).map(p =>
           <Row key={p.id} icon={p.mediaUrl ? 'image' : 'text'} title={(p.text || '(media post)').slice(0, 60)} sub={new Date(p.at).toLocaleDateString('en-IN')} onPress={() => setPick(p.id)}
@@ -224,8 +225,8 @@ export function ThrowbackThursday() {
         <Field label="Caption" value={cap} onChangeText={setCap} maxLength={200} placeholder="Where it all began…" />
         <Btn icon="undo" title={busy ? 'Posting…' : d.mine ? 'Replace my throwback' : 'Post throwback'} disabled={busy || !pick || cap.trim().length < 2}
           onPress={() => run(() => call('POST', `/addons/b11/throwback/${d.prompt!.id}/entry`, { postId: pick, caption: cap.trim() }).then(() => { setPick(null); setCap(''); }), 'Throwback posted')} />
-      </Card></Section>
-      <Section title={`Throwbacks (${d.entries.length})`}>
+      </Card></CollapsibleSection>
+      <CollapsibleSection screen="ThrowbackThursday" id="throwbacks" index={1} title={`Throwbacks (${d.entries.length})`}>
         {d.entries.map(e => <Card key={e.id} style={{ marginBottom: S.md }}>
           <Text style={T.tiny}>{nameOf(e.user).toUpperCase()}{e.mine ? ' (YOU)' : ''} · {ago(e.at)}</Text>
           <Text style={[T.body, { marginTop: 4 }]}>{e.caption}</Text>
@@ -233,9 +234,9 @@ export function ThrowbackThursday() {
           {e.mine ? <View style={{ marginTop: 8, flexDirection: 'row' }}><Act label="Remove" color={C.pink} bg={C.pinkSoft} onPress={() => !busy && run(() => call('DELETE', `/addons/b11/throwback/entries/${e.id}`), 'Removed')} /></View> : null}
         </Card>)}
         {!d.entries.length ? <Card><Empty text="No throwbacks yet — be the first." /></Card> : null}
-      </Section>
+      </CollapsibleSection>
     </>}
-    {d?.past.length ? <Section title="Past prompts"><Card>{d.past.map(p => <Row key={p.id} icon="archive" title={p.text} sub={`${p.week} · ${p.entries} throwback${p.entries === 1 ? '' : 's'}`} />)}</Card></Section> : null}
+    {d?.past.length ? <CollapsibleSection screen="ThrowbackThursday" id="past-prompts" index={2} title="Past prompts"><Card>{d.past.map(p => <Row key={p.id} icon="archive" title={p.text} sub={`${p.week} · ${p.entries} throwback${p.entries === 1 ? '' : 's'}`} />)}</Card></CollapsibleSection> : null}
   </Screen>{toast}</View>;
 }
 
@@ -260,7 +261,7 @@ export function VibeSwap() {
         {waiting ? <Btn kind="ghost" title="Leave the queue" disabled={busy} onPress={() => run(() => call('POST', '/addons/b11/swap/leave'), 'Left')} />
           : <Btn title={busy ? 'Joining…' : `Join ${d.pairedThisMonth ? 'next month' : 'this month'}`} disabled={busy} onPress={() => run(() => call('POST', '/addons/b11/swap/join'), 'You\'re in')} />}
       </Card>
-      <Section title={`Your partner · ${d.month}`}>{!d.pair ? <Card><Empty text={d.pairedThisMonth ? 'You weren\'t paired this month.' : 'No partner yet — pairs are made once a month.'} /></Card> : <Card>
+      <CollapsibleSection screen="VibeSwap" id="partner" index={0} title={`Your partner · ${d.month}`}>{!d.pair ? <Card><Empty text={d.pairedThisMonth ? 'You weren\'t paired this month.' : 'No partner yet — pairs are made once a month.'} /></Card> : <Card>
         <Row icon="user" title={d.pair.partner ? `${d.pair.partner.name} @${d.pair.partner.handle}` : 'Partner unavailable'} sub={d.pair.complete ? 'Swap complete' : d.pair.theySent ? 'They sent theirs — send yours to unlock it' : 'Waiting on their recommendation'} />
         {d.pair.theirs ? <View style={{ marginTop: 6 }}><Text style={T.tiny}>THEY RECOMMEND</Text><RecView r={d.pair.theirs} show={show} /></View> : null}
         {d.pair.mine ? <View style={{ marginTop: 10 }}><Text style={T.tiny}>YOU SENT</Text><RecView r={d.pair.mine} show={show} /></View> : null}
@@ -273,9 +274,9 @@ export function VibeSwap() {
           <Btn icon="send" title={busy ? 'Sending…' : 'Send recommendation'} disabled={busy || !f.title.trim()}
             onPress={() => run(() => call('POST', '/addons/b11/swap/rec', { kind: f.kind, title: f.title.trim(), note: f.note.trim(), url: f.url.trim() || null }).then(() => setF({ ...f, title: '', note: '', url: '' })), 'Sent')} />
         </View> : null}
-      </Card>}</Section>
-      {d.history.length ? <Section title="Past swaps"><Card>{d.history.map(h => <Row key={h.id} icon="calendar" title={`${h.month} · ${h.partner?.name ?? 'Partner'}`}
-        sub={h.theirs ? `They: ${h.theirs.title}${h.mine ? ` · You: ${h.mine.title}` : ''}` : 'Swap not completed'} />)}</Card></Section> : null}
+      </Card>}</CollapsibleSection>
+      {d.history.length ? <CollapsibleSection screen="VibeSwap" id="past-swaps" index={1} title="Past swaps"><Card>{d.history.map(h => <Row key={h.id} icon="calendar" title={`${h.month} · ${h.partner?.name ?? 'Partner'}`}
+        sub={h.theirs ? `They: ${h.theirs.title}${h.mine ? ` · You: ${h.mine.title}` : ''}` : 'Swap not completed'} />)}</Card></CollapsibleSection> : null}
     </>}
   </Screen>{toast}</View>;
 }
@@ -294,21 +295,21 @@ export function ShoutoutSwap() {
     <Header title="Shoutout Swap" sub="Trade shoutouts with creators your size" />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card><Row icon="chart" title={`${d.followers} Fan${d.followers === 1 ? "" : "s"}`} sub={`You can swap with creators who have ${d.range[0]}–${d.range[1]} Fans`} /></Card>
-      {d.incoming.length ? <Section title="Asking you"><Card>{d.incoming.map(s => <Row key={s.id} icon="bell" title={`${nameOf(s.other)} · ${s.otherFollowers} Fans`} sub={s.note || ago(s.at)}
-        right={<View style={{ flexDirection: 'row', gap: 6 }}><Act label="Accept" onPress={() => act(s, 'accept', 'Accepted')} /><Act label="Decline" color={C.inkSoft} bg={C.track} onPress={() => act(s, 'decline', 'Declined')} /></View>} />)}</Card></Section> : null}
-      {d.active.length ? <Section title="In progress"><Card>{d.active.map(s => <Row key={s.id} icon="star" title={nameOf(s.other)}
+      {d.incoming.length ? <CollapsibleSection screen="ShoutoutSwap" id="asking-you" index={0} title="Asking you"><Card>{d.incoming.map(s => <Row key={s.id} icon="bell" title={`${nameOf(s.other)} · ${s.otherFollowers} Fans`} sub={s.note || ago(s.at)}
+        right={<View style={{ flexDirection: 'row', gap: 6 }}><Act label="Accept" onPress={() => act(s, 'accept', 'Accepted')} /><Act label="Decline" color={C.inkSoft} bg={C.track} onPress={() => act(s, 'decline', 'Declined')} /></View>} />)}</Card></CollapsibleSection> : null}
+      {d.active.length ? <CollapsibleSection screen="ShoutoutSwap" id="in-progress" index={1} title="In progress"><Card>{d.active.map(s => <Row key={s.id} icon="star" title={nameOf(s.other)}
         sub={`You: ${s.iMarkedDone ? 'posted' : 'not yet'} · Them: ${s.theyMarkedDone ? 'posted' : 'not yet'}`}
-        right={s.iMarkedDone ? <Tag label="DONE" /> : <Act label="I posted it" onPress={() => act(s, 'done', 'Marked done')} />} />)}</Card></Section> : null}
-      {d.outgoing.length ? <Section title="Waiting on them"><Card>{d.outgoing.map(s => <Row key={s.id} icon="clock" title={nameOf(s.other)} sub={`Sent ${ago(s.at)}`}
-        right={<Act label="Cancel" color={C.inkSoft} bg={C.track} onPress={() => act(s, 'cancel', 'Cancelled')} />} />)}</Card></Section> : null}
+        right={s.iMarkedDone ? <Tag label="DONE" /> : <Act label="I posted it" onPress={() => act(s, 'done', 'Marked done')} />} />)}</Card></CollapsibleSection> : null}
+      {d.outgoing.length ? <CollapsibleSection screen="ShoutoutSwap" id="waiting-on-them" index={2} title="Waiting on them"><Card>{d.outgoing.map(s => <Row key={s.id} icon="clock" title={nameOf(s.other)} sub={`Sent ${ago(s.at)}`}
+        right={<Act label="Cancel" color={C.inkSoft} bg={C.track} onPress={() => act(s, 'cancel', 'Cancelled')} />} />)}</Card></CollapsibleSection> : null}
     </>}
-    <Section title="Creators in your range">{!m ? <Wait err={merr} retry={mreload} /> : <Card>
+    <CollapsibleSection screen="ShoutoutSwap" id="creators-in-your-range" index={3} title="Creators in your range">{!m ? <Wait err={merr} retry={mreload} /> : <Card>
       <Field label="Note with your request (optional)" value={note} onChangeText={setNote} maxLength={200} placeholder="Collab week? I'll share your latest reel." />
       {m.map(x => <Row key={x.user?.id} icon="user" title={`${nameOf(x.user)} @${x.user?.handle ?? ''}`} sub={`${x.followers} Fans`}
         right={open_.has(x.user?.id) ? <Tag label="OPEN" color={C.inkSoft} bg={C.track} /> : <Act label="Ask" a11y={`Ask ${nameOf(x.user)} for a shoutout swap`} onPress={() => !busy && x.user && run(() => call('POST', '/addons/b11/shoutouts', { to: x.user!.id, note: note.trim() }), 'Request sent')} />} />)}
       {!m.length ? <Empty text="No creators in your range right now." /> : null}
-    </Card>}</Section>
-    {d?.history.length ? <Section title="History"><Card>{d.history.map(s => <Row key={s.id} icon="archive" title={nameOf(s.other)} sub={`${s.status} · ${ago(s.updatedAt)}`} />)}</Card></Section> : null}
+    </Card>}</CollapsibleSection>
+    {d?.history.length ? <CollapsibleSection screen="ShoutoutSwap" id="history" index={4} title="History"><Card>{d.history.map(s => <Row key={s.id} icon="archive" title={nameOf(s.other)} sub={`${s.status} · ${ago(s.updatedAt)}`} />)}</Card></CollapsibleSection> : null}
   </Screen>{toast}</View>;
 }
 

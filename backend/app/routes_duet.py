@@ -19,6 +19,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from .leaving import gone_for
+from .leaving import away_ids
 from .db import get_db
 from . import models as M
 from .security import current_user, audit
@@ -31,10 +33,13 @@ def _enabled(db: Session, u: M.User):
     from .realtime import feature
     if not feature(db, u, "duets"): raise HTTPException(503, "Duets aren't turned on yet")
 
-def author_allows(db: Session, author: M.User, p: M.Post) -> bool:
+def duets_allowed(u: M.User) -> bool:
+    """For the whole account: never of someone under 18, else what they chose."""
     from .routes_trust import is_teen
-    if is_teen(author): return False
-    if (author.settings or {}).get("allowDuets") is False: return False
+    return not is_teen(u) and (u.settings or {}).get("allowDuets") is not False
+
+def author_allows(db: Session, author: M.User, p: M.Post) -> bool:
+    if not duets_allowed(author): return False
     return db.get(M.KV, (OFF, p.id)) is None
 
 def _original(db: Session, pid: str, u: M.User) -> tuple[M.Post, M.User]:
@@ -42,18 +47,19 @@ def _original(db: Session, pid: str, u: M.User) -> tuple[M.Post, M.User]:
     p = db.get(M.Post, pid); nf = HTTPException(404, "Video not found")
     if not p or p.hidden or p.publish_at or p.media_kind != "video" or not p.media_url: raise nf
     a = db.get(M.User, p.author_id)
-    if not a or a.suspended or a.id in blocked_ids(db, u) or not can_see(db, p, u): raise nf
+    if gone_for(u, a) or a.id in blocked_ids(db, u) or not can_see(db, p, u): raise nf
     if a.id != u.id and u.id in blocked_ids(db, a): raise nf
     if p.audience != "public": raise HTTPException(403, "Only public videos can be dueted")
     return p, a
 
 
 class DuetIn(BaseModel):
-    mediaUrl: str = Field(max_length=120, pattern=r"^/media/[\w.-]+$"); text: str = Field(min_length=1, max_length=2200)
+    mediaUrl: str = Field(max_length=120, pattern=r"^/media/[\w.-]+$"); text: str = Field(default="", max_length=2200)  # caption optional (owner 30 Nov): the video is the content
     layout: Literal["side", "top"] = "side"
 
 @router.post("/posts/{pid}/duet")
 def make_duet(pid: str, b: DuetIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .v2common import publishing_open; publishing_open(db)
     _enabled(db, u)
     orig, author = _original(db, pid, u)
     if db.get(M.KV, (NS, orig.id)): raise HTTPException(400, "You can't duet a duet — duet the original")
@@ -70,7 +76,7 @@ def make_duet(pid: str, b: DuetIn, u: M.User = Depends(current_user), db: Sessio
     row = db.get(M.KV, (render.NS, out["id"]))
     if row: row.value = {**row.value, "duet": {"other": orig.media_url, "layout": b.layout}}
     if author.id != u.id:
-        db.add(M.Notice(user_id=author.id, kind="social", title=f"{u.name} made a duet with your video", body=b.text[:120], route="Post", params={"postId": out["id"]}))
+        db.add(M.Notice(user_id=author.id, kind="social", title=f"{u.name} made a duet with your video", body=b.text[:120] or "A video Drop", route="Post", params={"postId": out["id"]}))
     audit(db, u.handle, "post.duet", f"{out['id']} of {orig.id}"); db.commit()
     from .post_edit import edit_json
     out["edit"] = edit_json(np.edit, orig.media_url)
@@ -80,7 +86,7 @@ def make_duet(pid: str, b: DuetIn, u: M.User = Depends(current_user), db: Sessio
 def list_duets(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_feed import can_see, blocked_ids
     from .serial import post_json
-    orig, _ = _original(db, pid, u); blocked = blocked_ids(db, u)
+    orig, _ = _original(db, pid, u); blocked = away_ids(db, u)
     keys = [r.key for r in db.scalars(select(M.KV).where(M.KV.ns == NS)) if (r.value or {}).get("of") == orig.id]
     posts = [p for p in (db.get(M.Post, k) for k in keys) if p and not p.hidden and p.author_id not in blocked and can_see(db, p, u)]
     return {"items": [post_json(db, p, u) for p in sorted(posts, key=lambda x: -x.at)][:50]}

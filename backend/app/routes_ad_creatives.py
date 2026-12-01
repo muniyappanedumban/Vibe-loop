@@ -38,8 +38,9 @@ REVIEW = perm("adreview")   # India-only §14: campaign reviewers review, nothin
 DAY = 86_400_000
 LEAD_DAYS = 90
 FORMATS = ("image", "video", "carousel", "blink", "flick", "click_to_chat", "lead_form")
-FORMAT_PLACEMENTS = {"image": ("feed", "explore"), "video": ("feed", "explore", "flicks"), "carousel": ("feed", "explore"), "blink": ("blinks",),
-                     "flick": ("flicks",), "click_to_chat": ("feed", "explore"), "lead_form": ("feed", "explore")}
+_HUSH = ("hush_inbox", "hush_moods", "hush_channels", "hush_directory")   # a quiet card only: image or click-to-chat, never video in Hush
+FORMAT_PLACEMENTS = {"image": ("feed", "explore") + _HUSH, "video": ("feed", "explore", "flicks"), "carousel": ("feed", "explore"), "blink": ("blinks",),
+                     "flick": ("flicks",), "click_to_chat": ("feed", "explore") + _HUSH, "lead_form": ("feed", "explore")}
 CTAS = ("Learn more", "Shop now", "Sign up", "Book now", "Contact us", "Message us", "Download", "Get offer", "Apply now", "Watch more")
 LEAD_FIELDS = ("name", "phone", "email", "city")
 SAFETY_DEFAULTS = {"blockedTerms": ["guaranteed returns", "miracle cure", "100% cure", "get rich quick", "fairness cream", "lose 10 kg in"],
@@ -266,7 +267,7 @@ def submit_lead(crid: str, b: LeadIn, u: M.User = Depends(current_user), db: Ses
     from .crypto_store import encrypt
     cr = db.get(AdCreative, crid)
     if not cr or cr.format != "lead_form" or cr.status != "approved": raise HTTPException(404, "Form not found")
-    from .ads_auction import adults_only; adults_only(u, "Lead forms are for adults")
+    from .adult import need_adult; need_adult(u, "Lead forms are for adults")
     if not b.consent: raise HTTPException(400, "Tick the box to share your details with this business")
     if not _shown(db, cr, u): raise HTTPException(404, "Form not found")
     want = (cr.lead_form or {}).get("fields") or []

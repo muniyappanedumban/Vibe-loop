@@ -2,6 +2,8 @@
 from app import models as M, models_recon as R
 from app.db import SessionLocal
 from tests.test_admin_roles import as_role
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # adults' features; the seed's people have no date
 
 def seed_money():
     db = SessionLocal(); t = M.now_ms()

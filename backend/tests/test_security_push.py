@@ -116,7 +116,7 @@ def test_unit_other_kinds_are_not_limited_here(sent, monkeypatch):
 
 # Every SecurityEvent kind in the code: pushed from the table, pushed by its own code, or quiet on purpose (with the reason).
 OWN_PUSH = {"new_device", "mfa_failed", "password_guessing"}
-QUIET = {"sign_in": "new devices have their own push", "session_revoked": "the person just did it on a device they hold", "sessions_revoked": "by the person; by staff is pushed", "email_change_failed": "the start was pushed",
+QUIET = {"sign_out": "a sign-out on that phone, told later: the person just did it, and only their own code can say it", "sign_in": "new devices have their own push", "session_revoked": "the person just did it on a device they hold", "sessions_revoked": "by the person; by staff is pushed", "email_change_failed": "the start was pushed",
          "step_up": "normal use", "step_up_failed": "normal use; 2-step failures have their own alert", "deletion_cancelled": "the person just did it", "appeal_sent": "the person just did it", "appeal_decided": "notify() pushes it",
          "restricted": "shown in Account standing", "account_mode": "not a security change", "account_deactivated": "the person just did it; its push tokens are removed", "account_reactivated": "a sign-in, which has its own alert", "device_approved": "the request was pushed", "device_denied": "the request was pushed"}
 
@@ -267,9 +267,10 @@ def test_unit_an_odd_count_is_none(held): assert push.slot({"at": [], "held": he
 
 def test_unit_the_time_is_the_databases_and_read_after_the_lock(monkeypatch):
     """The fake database answers the row first and its clock second; this server's own clock is far off and must not matter."""
-    row = M.KV(ns="sec_push", key="k", value={"at": [1_050_000] * push.SECURITY_PER_HOUR, "held": 0}); asked = []
+    row = M.KV(ns="sec_push", key="k", value={"at": [1_050_000] * push.SECURITY_PER_HOUR, "held": 0}); asked, waits = [], []
     class DB:
-        def execute(self, q): asked.append("insert")
+        def get_bind(self): return type("B", (), {"dialect": type("D", (), {"name": "postgresql"})})
+        def execute(self, q): (waits if "SET LOCAL lock_timeout" in str(q) else asked).append("insert")
         def scalar(self, q): sql = str(q); asked.append("clock" if "clock_timestamp" in sql else "row"); return 1_060_000 if asked[-1] == "clock" else row
         def commit(self): asked.append("commit")
         def close(self): pass

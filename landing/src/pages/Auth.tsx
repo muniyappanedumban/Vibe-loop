@@ -155,6 +155,7 @@ export function Signup() {
   const [state, setState] = useState<State>({ kind: 'idle' });
   const formRef = useRef<HTMLFormElement>(null);
   const connected = isAuthConnected();
+  const [birth, setBirth] = useState('');   // the server decides who is old enough; it refuses in its own words when the date is needed
   const set = (k: 'name' | 'handle' | 'email' | 'password') => (e: { target: { value: string } }) => { setV(s => ({ ...s, [k]: e.target.value })); if (errors[k]) setErrors(x => ({ ...x, [k]: undefined })); };
 
   async function submit(e: FormEvent) {
@@ -164,7 +165,7 @@ export function Signup() {
     if (first) { formRef.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus(); track({ name: 'form_result', form: 'signup', outcome: 'invalid' }); return; }
     setState({ kind: 'busy' });
     try {
-      const r = await auth.signup({ name: v.name.trim(), handle: '@' + normaliseHandle(v.handle), email: v.email.trim().toLowerCase(), password: v.password });
+      const r = await auth.signup({ name: v.name.trim(), handle: '@' + normaliseHandle(v.handle), email: v.email.trim().toLowerCase(), password: v.password, ...(birth ? { birthDate: birth } : {}) });
       await auth.logout(r.token);
       setV(s => ({ ...s, password: '' }));
       setState({ kind: 'done', handle: r.user?.handle ?? '@' + normaliseHandle(v.handle) });
@@ -210,9 +211,13 @@ export function Signup() {
               <FieldError id="s-pw-err" msg={errors.password} />
             </div>
             <div className="field">
+              <label htmlFor="s-birth">Date of birth</label>
+              <input id="s-birth" name="birthDate" type="date" className="input" autoComplete="bday" value={birth} onChange={e => setBirth(e.target.value)} />
+            </div>
+            <div className="field">
               <label className="check" htmlFor="s-agree">
                 <input id="s-agree" name="agree" type="checkbox" checked={v.agree} onChange={e => { setV(s => ({ ...s, agree: e.target.checked })); if (errors.agree) setErrors(x => ({ ...x, agree: undefined })); }} aria-invalid={!!errors.agree} aria-describedby={errors.agree ? 's-agree-err' : undefined} />
-                <span>I'm at least 13 years old.</span>
+                <span>I'm at least 18 years old.</span>
               </label>
               <FieldError id="s-agree-err" msg={errors.agree} />
             </div>

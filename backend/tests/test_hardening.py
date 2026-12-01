@@ -5,6 +5,7 @@ from app.db import SessionLocal
 from app import models as M
 from tests.conftest import login
 from tests.test_v4 import upload, PNG
+pytestmark = pytest.mark.usefixtures("dated")   # adults' features; the seed's people have no date
 
 def u(c, id): return login(c, f"{id}@demo.vibeloop.app")
 PDF = b"%PDF-1.4\n% private attachment\n"
@@ -201,7 +202,9 @@ def test_redis_backend_when_available():
     assert dead.hit("k", 1, 60)  # …and the second is limited, not waved through
 
 # ---------- webhooks ----------
-def test_webhook_replay_and_timestamp(client, admin):
+def test_webhook_replay_and_timestamp(client, admin, monkeypatch):
+    from app.providers import cashfree, razorpay
+    for g in (razorpay, cashfree): monkeypatch.setattr(g, "link_paid", lambda cfg, ref: 10**9)   # the gateway is asked before an order is paid; never over the network
     from tests.test_v3 import _order, _status
     client.put("/admin/integrations", json={"razorpay": {"keyId": "k", "keySecret": "s", "webhookSecret": "whsec_r"},
                                             "cashfree": {"appId": "a", "secretKey": "s", "webhookSecret": "cf_s"}}, headers=admin)

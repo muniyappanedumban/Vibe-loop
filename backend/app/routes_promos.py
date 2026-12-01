@@ -73,7 +73,7 @@ def promos(placement: str | None = None, country: str | None = None, state: str 
     u = optional_user(db, authorization)
     c = ((u.profile or {}).get("country") if u else None) or country or x_country or ("IN" if u else "")
     s = (u.state if u else None) or (state if not u else "") or ""
-    if not R.resolve(db, u, country=c or None)["features"].get("promos", True): return []
+    if not R.resolve(db, u, country=c or None)["features"].get("promos") is True: return []
     return [promo_json(p) for p in select_promos(db, c, s, placement)]
 
 # ---------- admin ----------
@@ -143,6 +143,6 @@ def admin_delete(pid: str, a: M.User = Depends(STAFF), db: Session = Depends(get
 def admin_preview(country: str = "IN", state: str = "", placement: str | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if placement and placement not in PLACEMENTS: raise HTTPException(400, "Unknown placement")
     c, s = country.upper()[:2], state.upper()[:3]
-    enabled = R.resolve(db, None, country=c or None)["features"].get("promos", True)
+    enabled = R.resolve(db, None, country=c or None)["features"].get("promos") is True
     return {"country": c, "state": s, "zones": sorted(zones_for(db, c, s)), "enabled": enabled, "placement": placement,
             "items": [promo_json(p, True) for p in select_promos(db, c, s, placement)]}

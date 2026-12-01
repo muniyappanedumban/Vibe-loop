@@ -73,8 +73,8 @@ export default function Onboarding({ navigation }: any) {
   const ins = useSafeAreaInsets(); const { width } = useWindowDimensions();
   const [loading, setLoading] = useState(true); const [i, setI] = useState(0); const ref = useRef<any>(null);
   useEffect(() => { const t = setTimeout(() => setLoading(false), 1600); return () => clearTimeout(t); }, []);
+  const rm = useReduceMotion();      // every hook before the first return: the splash ends after 1.6 s and the next render must call the same hooks
   if (loading) return <Splash />;
-  const rm = useReduceMotion();
   const go = (n: number) => { ref.current?.scrollTo({ x: n * width, animated: !rm }); setI(n); };
   const last = i === SLIDES.length - 1;
   return (

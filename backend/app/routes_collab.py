@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from .leaving import gone_for
 from .db import get_db
 from . import models as M
 from .security import current_user
@@ -26,12 +27,13 @@ def ask(db: Session, p: M.Post, u: M.User):
 
 @router.get("/me/collab-requests")
 def my_requests(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    # stays open when the section is off: a request names them once accepted, so they must see it to decline (only accepting is switched)
     rows = [r for r in db.scalars(select(M.KV).where(M.KV.ns == "collab")) if (r.value or {}).get("partner") == u.id and r.value.get("status") == "pending"]
     out = []
     for r in rows[:100]:
         p = db.get(M.Post, r.key); a = db.get(M.User, r.value.get("by"))
-        if p and not p.hidden and a and not a.suspended:
-            out.append({"postId": p.id, "text": p.text[:200], "at": r.value.get("at"), "from": {"id": a.id, "name": a.name, "handle": a.handle}})
+        if p and not p.hidden and p.audience != "quiet" and not gone_for(u, a):      # "Only me": nobody else is asked
+            out.append({"postId": p.id, "text": __import__("app.serial", fromlist=["post_label"]).post_label(p, 200), "at": r.value.get("at"), "from": {"id": a.id, "name": a.name, "handle": a.handle}})
     return out
 
 
@@ -39,6 +41,7 @@ class DecideIn(BaseModel): accept: bool
 
 @router.post("/collab-requests/{pid}")
 def decide(pid: str, b: DecideIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if b.accept: from .realtime import section_on; section_on(db, u, "collabRequests")      # declining always works
     r = db.get(M.KV, ("collab", pid))
     if not r or (r.value or {}).get("partner") != u.id: raise HTTPException(404, "Request not found")
     r.value = {**r.value, "status": "accepted" if b.accept else "declined", "decidedAt": M.now_ms()}

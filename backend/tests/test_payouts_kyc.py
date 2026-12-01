@@ -4,6 +4,7 @@ from app.db import SessionLocal
 from app import models as M
 from app import ledger as L
 from app.payouts import CreatorKyc
+pytestmark = pytest.mark.usefixtures("dated")   # adults' features; the seed's people have no date
 
 
 class FakeResp:

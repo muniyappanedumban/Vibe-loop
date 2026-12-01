@@ -19,7 +19,7 @@ from . import support_desk as _SD  # noqa: E402  EM-07 Vibe Desk (support ticket
 router.include_router(_SD.router)
 from .perms import perm, STAFF_ROLES
 STAFF = perm("support")
-CATEGORIES = ("harassment", "violation", "complaint", "collab_dispute", "scam", "impersonation", "self_harm", "grievance", "intimate_imagery", "other")
+CATEGORIES = ("harassment", "violation", "complaint", "collab_dispute", "scam", "impersonation", "self_harm", "grievance", "intimate_imagery", "child_safety", "other")
 TARGETS = ("user", "post", "message", "product", "hood", "none")
 # HGV2-31 (#182): modules register their own report targets (job, meeting, lead_form, room, transfer, …) so Speak Up
 # never needs editing per module. A target type is ≤ 10 chars (speakup_tickets.target_type).
@@ -41,7 +41,7 @@ DAILY_CAP = 20
 # impersonation in morphed images ("intimate_imagery") must be removed within 24 hours of the complaint.
 HOUR = 3_600_000
 ACK_MS = 24 * HOUR
-RESOLVE_MS = {"intimate_imagery": 24 * HOUR, "legal_order": 36 * HOUR}  # Rule 3(1)(d): act on a court/government order within 36 hours
+RESOLVE_MS = {"intimate_imagery": 24 * HOUR, "child_safety": 24 * HOUR, "legal_order": 36 * HOUR}  # Rule 3(1)(d): act on a court/government order within 36 hours
 REMOVAL_MS = 72 * HOUR; DEFAULT_RESOLVE_MS = 15 * 24 * HOUR
 REMOVAL_CATS = {"harassment", "violation", "scam", "impersonation"}
 DONE = ("actioned", "closed")
@@ -50,7 +50,7 @@ SOS = {"page": "sos-lane", "title": "SOS Lane", "message": "If you're in danger 
                  {"label": "Women helpline", "value": "181", "type": "phone"}]}
 
 def gate(db: Session, u: M.User | None):
-    if not R.resolve(db, u)["features"].get("speakUp", True): raise HTTPException(403, "Not enabled")
+    if not R.resolve(db, u)["features"].get("speakUp") is True: raise HTTPException(403, "Not enabled")
 
 def new_code(db: Session) -> str:
     while True:
@@ -101,7 +101,7 @@ def target_info(db: Session, t: M.Ticket) -> dict | None:
         u = db.get(M.User, tid) or db.scalar(select(M.User).where(M.User.handle == "@" + tid.lstrip("@").lower()))
         return {"label": u.handle, "userId": u.id, "suspended": u.suspended} if u else None
     if ty == "post":
-        p = db.get(M.Post, tid); return {"label": p.text[:80], "userId": p.author_id, "hidden": p.hidden} if p else None
+        p = db.get(M.Post, tid); return {"label": __import__("app.serial", fromlist=["post_label"]).post_label(p), "userId": p.author_id, "hidden": p.hidden} if p else None
     if ty == "message":
         m = db.get(M.ChatMsg, tid); return {"label": "[deleted message]" if m.deleted else "[message not shown]" if t.category == "legal_order" else m.text[:80], "userId": m.sender, "deleted": m.deleted} if m else None
     if ty == "product":
@@ -135,7 +135,8 @@ def speak_up(b: SpeakUpIn, u: M.User = Depends(write_limit("report")), db: Sessi
     if b.targetType == "message":  # IDOR: you can only report messages from conversations you're in (else staff would see others' private chats)
         m = db.get(M.ChatMsg, b.targetId); c = db.get(M.Conv, m.conv_id) if m else None
         if not c or u.id not in (c.members or []): raise HTTPException(404, "Message not found")
-    urgent = b.urgent or b.category in ("self_harm", "intimate_imagery")
+    urgent = b.urgent or b.category in ("self_harm", "intimate_imagery", "child_safety")
+    from .review_account import report_ok; report_ok(db, u, b.targetType, b.targetId, urgent)
     if not urgent and (db.scalar(select(func.count()).select_from(M.Ticket).where(M.Ticket.reporter_id == u.id, M.Ticket.at > M.now_ms() - 86_400_000)) or 0) >= DAILY_CAP:
         raise HTTPException(429, "That's a lot of reports today — our team is on it. Try again tomorrow.")
     pr = "urgent" if urgent else "high" if b.category in HIGH else "normal"

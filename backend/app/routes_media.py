@@ -8,11 +8,12 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Stre
 from sqlalchemy import select
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
+from .serial import safe_place as _safe_place, no_coords as _no_coords  # a place is a name, never a position (#64)
 from .db import get_db
 from . import models as M
 from .security import current_user, audit
 from .ratelimit import write_limit
-from .config import JWT_SECRET, MEDIA_LINK_TTL_SEC
+from .config import JWT_SECRET, MEDIA_LINK_TTL_SEC, STORE_LINK_TTL_SEC
 
 MEDIA_DIR = os.environ.get("MEDIA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "media"))
 os.makedirs(MEDIA_DIR, exist_ok=True)
@@ -37,7 +38,7 @@ def sniff_video(head: bytes):
     return None
 
 @router.post("/media")
-async def upload(file: UploadFile = File(...), u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
+async def upload(file: UploadFile = File(...), videoType: str | None = Query(default=None, pattern="^(shorts|story|vlog|promotion|job|other)$"), u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
     data = await file.read(MAX_VIDEO_BYTES + 1)
     if (t := sniff(data[:16])): kind = "image"
     elif (t := sniff_video(data[:16])): kind = "video"
@@ -50,6 +51,10 @@ async def upload(file: UploadFile = File(...), u: M.User = Depends(write_limit("
     if kind == "video":
         from .routes_uploads import probe_duration
         dur = probe_duration(os.path.join(MEDIA_DIR, f"{mid}.{ext}"))
+    if videoType:
+        from .routes_uploads import type_check
+        try: type_check(db, u, videoType, dur if kind == "video" else None)
+        except HTTPException: os.remove(os.path.join(MEDIA_DIR, f"{mid}.{ext}")); raise      # nothing of a refused upload stays
     mf = M.MediaFile(id=mid, owner_id=u.id, mime=mime, size=len(data), kind=kind, name=(file.filename or "")[:200] or None, duration_sec=dur); db.add(mf)
     from .routes_trust import on_new_media
     on_new_media(db, mf, os.path.join(MEDIA_DIR, f"{mid}.{ext}"), u)   # hash blocklist + scan see the ORIGINAL bytes
@@ -69,12 +74,16 @@ def _eq(a: str | None, b: str) -> bool:
 def _media_sig(name: str, exp: int) -> str:
     return hmac.new(JWT_SECRET.encode(), f"media:{name}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
 
-def signed_attachment(att: dict | None) -> dict | None:
+def window_end(ttl: int) -> int:
+    """The end of the current window: the same link for everybody in it (so a phone's cache can keep it). Lives at least ttl/4 and at most 1.25 × ttl."""
+    ttl = max(60, int(ttl)); now = int(time.time()); end = (now // ttl + 1) * ttl
+    return end + ttl if end - now < ttl // 4 else end      # less than a quarter left: the next window, so a link lives at least ttl/4 and at most 1.25 × ttl
+
+def signed_attachment(att: dict | None, ttl: int | None = None) -> dict | None:
     """Chat attachment as returned to conv members: url carries an expiring signature so it opens outside the app
     (system browser / share sheet) without the bearer header. Expiry is bucketed to the TTL so URLs stay cacheable."""
     if not att or not str(att.get("url", "")).startswith("/media/"): return att
-    name = att["url"].split("/")[-1]; ttl = max(60, MEDIA_LINK_TTL_SEC)
-    exp = (int(time.time()) // ttl + 2) * ttl
+    name = att["url"].split("/")[-1]; exp = window_end(MEDIA_LINK_TTL_SEC if ttl is None else ttl)      # access that ends: a link given before stops within one window
     return {**att, "url": f"/media/{name}?exp={exp}&sig={_media_sig(name, exp)}"}
 
 def _scan_sig(name: str, exp: int) -> str:
@@ -93,7 +102,7 @@ def _snap_sig(name: str, exp: int) -> str:
 def own_snap_link(url: str) -> str | None:
     """The sender's own Zap, for showing it in their chat: a snap signature (the only kind view-once media takes), as long as an attachment's link lives."""
     if not url.startswith("/media/"): return None
-    name = url.split("/")[-1].split("?")[0]; ttl = max(60, MEDIA_LINK_TTL_SEC); exp = (int(time.time()) // ttl + 2) * ttl
+    name = url.split("/")[-1].split("?")[0]; exp = window_end(MEDIA_LINK_TTL_SEC)
     return f"/media/{name}?exp={exp}&sig={_snap_sig(name, exp)}"
 
 def snap_link(url: str) -> str | None:
@@ -173,7 +182,7 @@ def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Qu
             got = storage.open_stream(name)
             if not got: return JSONResponse({"detail": "Not found"}, status_code=404)
             return StreamingResponse(got[0], media_type=mime, headers={**hdr, "Content-Length": str(got[1])})
-        ttl = max(1, min(SNAP_TTL_SEC, int(exp - time.time()))) if view_once else max(1, int(exp - time.time())) if signed and exp else None   # never outlives the link it came from
+        ttl = max(1, min(SNAP_TTL_SEC, int(exp - time.time()))) if view_once else max(1, min(storage.presign_ttl(False), int(exp - time.time()))) if signed and exp else None   # never longer than the usual presign, never outlives the link it came from
         target = storage.url(name, public=not private, content_type=mime, disposition=hdr.get("Content-Disposition"), cache_control=hdr["Cache-Control"], ttl=ttl)
         age = storage.redirect_max_age(not private)
         return RedirectResponse(target, status_code=307, headers={"Cache-Control": f"public, max-age={age}" if age else "no-store", "X-Content-Type-Options": "nosniff"})
@@ -205,33 +214,60 @@ def mark_public(db: Session, url: str | None, u: M.User):
     publish(db, mf, u.id)   # own file, or one that is public already; somebody else's private file is refused, sent in a chat or not
 
 class SparkIn(BaseModel):
-    id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$"); text: str = Field(min_length=1, max_length=200); hue: int = 260; lens: str | None = None; mediaUrl: str | None = Field(default=None, pattern=r"^/media/[\w.-]+$")
+    id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$"); text: str = Field(default="", max_length=200); hue: int = 260; lens: str | None = None; mediaUrl: str | None = Field(default=None, pattern=r"^/media/[\w.-]+$")
     place: str | None = Field(default=None, max_length=120); hours: int = 24; close: bool = False
     chainOf: str | None = Field(default=None, max_length=40); chainOpen: bool = False  # Blink Chains
     # Who sees it. Taken as they come, so that a choice this server can't carry out is REFUSED (blink_choice), never dropped: dropped, it would be public.
     audience: Any = None; include: Any = None; hideFrom: Any = None; audienceIds: Any = None; visibility: Any = None; exclude: Any = None
 
-BLINK_CHOICES = ("include", "hideFrom", "audienceIds", "visibility", "exclude")
+from .config_resolver import BASE as _BASE  # noqa: E402
+_BASE["features"].setdefault("blinkChoose", False)   # choosing who sees a Blink (EM-13-072): off until it is switched on
+BLINK_CHOICES = ("audienceIds", "visibility", "exclude")   # other words for a choice, which this server doesn't have
+MAX_PICKED = 200
 BLINK_NOT_YET = "Choosing who sees a Blink isn't available yet. Nothing was posted."
 BLINK_OUT = "This Blink was posted before, and the choice of who sees it did not count: everyone who can see your Blinks can see it. Delete it if you don't want that."
 BLINK_CHAIN = "Frames of this chain are seen by everyone who can see the chain. Nothing was posted."
-def blink_choice(db: Session, b: SparkIn, u: M.User):
-    """Before anything else is done. Refuses what can't be carried out; of two answers that differ, the narrower counts."""
-    if not (b.audience is None or (isinstance(b.audience, str) and b.audience in ("everyone", "close"))) or any(getattr(b, k) is not None and getattr(b, k) != [] for k in BLINK_CHOICES):
+BLINK_PICK = "Pick the people who may see it. Nothing was posted."
+def _picked(db: Session, u: M.User, v) -> list[str] | None:
+    """A list of people who exist, without oneself; None when it isn't one."""
+    if not isinstance(v, list) or len(v) > MAX_PICKED or any(not isinstance(x, str) or not x for x in v): return None
+    ids = list(dict.fromkeys(x for x in v if x != u.id))
+    return ids if len(set(db.scalars(select(M.User.id).where(M.User.id.in_(ids or [""]))))) == len(ids) else None
+def blink_choice(db: Session, b: SparkIn, u: M.User) -> tuple[list[str] | None, list[str] | None]:
+    """Before anything else is done: who may see it -> (only these, never these). Refuses what can't be carried out; of two answers that differ, the narrower counts."""
+    from .realtime import feature
+    empty = lambda v: v is None or v == []  # noqa: E731
+    wants = b.audience == "custom" or not empty(b.include) or not empty(b.hideFrom)
+    ok = (b.audience is None or (isinstance(b.audience, str) and b.audience in ("everyone", "close", "custom"))) and all(empty(getattr(b, k)) for k in BLINK_CHOICES) and (empty(b.include) or b.audience == "custom")
+    inc = hid = None
+    if ok and wants:
+        ok = feature(db, u, "blinkChoose")
+        if ok:
+            inc, hid = (_picked(db, u, b.include) if b.audience == "custom" else None), (None if empty(b.hideFrom) else _picked(db, u, b.hideFrom))
+            if (b.audience == "custom" and not inc) or (not empty(b.hideFrom) and hid is None): raise HTTPException(422, BLINK_PICK)
+    if not ok:
         ex = db.get(M.Spark, b.id) if b.id else None
         if ex and ex.author_id == u.id: raise HTTPException(409, BLINK_OUT)   # an older server took it: "nothing was posted" would be untrue
         raise HTTPException(422, BLINK_NOT_YET)
     if b.audience == "close": b.close = True
+    if b.chainOf and (inc is not None or hid): raise HTTPException(422, BLINK_CHAIN)
+    return inc, hid or None
+def private_blink(close, include, hide) -> bool:
+    """Not for everybody: its photo is reached only through the Blink."""
+    return bool(close) or include is not None or bool(hide)
 
 @router.post("/sparks")
 def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .v2common import publishing_open; publishing_open(db)
     from .v2common import LENS_KEYS
     from .routes_uploads import media_for, check_video_length
-    blink_choice(db, b, u)
+    inc, hid = blink_choice(db, b, u)
     if b.id and (ex := db.get(M.Spark, b.id)):
         if ex.author_id != u.id: raise HTTPException(409, "Id in use")
+        if (ex.include_ids, ex.hide_from) != (inc, hid) or (b.close and not ex.close): raise HTTPException(409, BLINK_OUT)   # the one that is out has another audience than this one asks for
         return spark_out(ex)
     if b.hours not in (1, 6, 12, 24): raise HTTPException(400, "Story timer must be 1, 6, 12 or 24 hours")
+    if not b.text.strip() and not b.mediaUrl: raise HTTPException(400, "Write something or add a photo or video")      # words are optional with a photo or video
     if b.lens and b.lens not in LENS_KEYS: raise HTTPException(400, "Unknown lens")
     from .user_app import get as ua_get
     from .config_resolver import resolve as _resolve
@@ -239,17 +275,34 @@ def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = De
     if b.hours > (bh := ua_get(ucfg, "limits.blinkHours")): raise HTTPException(400, f"Blinks last at most {bh} hours")
     if b.lens and b.lens != "none" and b.lens not in ua_get(ucfg, "defaults.glow.lenses"): raise HTTPException(400, "This lens is turned off")
     check_video_length(media_for(db, b.mediaUrl), ua_get(ucfg, "limits.blinkVideoMaxSec"))
-    mark_public(db, b.mediaUrl, u)
     chain_id = None
     if b.chainOf:
         from .routes_signature import check_chain_join
         root = check_chain_join(db, u, b.chainOf); chain_id = root.id
         if b.close and not root.close: raise HTTPException(422, BLINK_CHAIN)   # a chain shows all its frames to the same people
         b.close = root.close; b.hours = 24
-    s = M.Spark(id=b.id or M.nid("s"), author_id=u.id, hue=b.hue, text=b.text, lens=b.lens, media_url=b.mediaUrl, place=b.place, close=b.close,
+    if private_blink(b.close, inc, hid): close_media(db, b.mediaUrl, u)
+    else: mark_public(db, b.mediaUrl, u)
+    s = M.Spark(id=b.id or M.nid("s"), author_id=u.id, hue=b.hue, text=b.text, lens=b.lens, media_url=b.mediaUrl, place=_no_coords(b.place), close=b.close, include_ids=inc, hide_from=hid,
                 expires_at=(root.expires_at if chain_id else M.now_ms() + b.hours * 3_600_000), chain_id=chain_id, chain_open=bool(b.chainOpen and not chain_id))
     db.add(s); audit(db, u.handle, "spark.create", f"{b.hours}h"); db.commit()
     return spark_out(s)
 
+def close_media(db: Session, url: str | None, u: M.User):
+    """A Blink for close friends keeps its file private, like a Mood: the author, and signed links given to those who may see it."""
+    if not url: return
+    from .routes_uploads import media_for
+    from .routes_chat import vault_media
+    mf = media_for(db, url)
+    if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the media first")
+    if mf.view_once: raise HTTPException(400, "Snap media can't be reused")
+    if mf.public: raise HTTPException(400, "That file is already public. Upload it fresh for a close friends Blink")
+    vault_media(db, mf, u)
+
+def blink_url(s: M.Spark) -> str | None:
+    """Call it only for somebody who may see this Blink."""
+    return signed_attachment({"url": s.media_url})["url"] if s.media_url and private_blink(s.close, s.include_ids, s.hide_from) else s.media_url
+
 def spark_out(s: M.Spark) -> dict:
-    return {"id": s.id, "by": "me", "hue": s.hue, "text": s.text, "poll": None, "close": s.close, "at": s.at, "lens": s.lens, "mediaUrl": s.media_url, "place": s.place, "expiresAt": s.expires_at, "chainId": s.chain_id, "chainOpen": bool(s.chain_open)}
+    return {"audience": "custom" if s.include_ids is not None else "close" if s.close else "everyone", "includeCount": len(s.include_ids or []), "hideFromCount": len(s.hide_from or []),
+            "id": s.id, "by": "me", "hue": s.hue, "text": s.text, "poll": None, "close": s.close, "at": s.at, "lens": s.lens, "mediaUrl": blink_url(s), "place": _safe_place(s.place), "expiresAt": s.expires_at, "chainId": s.chain_id, "chainOpen": bool(s.chain_open)}

@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 8 (Hush): Emergency Card · Remind Them · Meeting Notes · Memory Jar · Kindness Streak · Quiet Reply.
 // Every screen talks to /addons/b8/* — the server enforces switches (addons.hush.*), friendship and chat membership.
 import React, { useCallback, useState } from 'react';
@@ -77,10 +78,10 @@ export function EmergencyCard({ route }: any) {
         : <Card><Text style={T.body}>You haven't set up your card yet.</Text></Card>}
       <View style={{ flexDirection: 'row', gap: 8, marginTop: S.md }}><Btn title={d.card ? 'Edit card' : 'Create card'} icon="shield" onPress={startEdit} />
         {d.card ? <Btn kind="danger" title="Delete" onPress={remove} /> : null}</View>
-      <Section title="Cards shared with you"><Card>
+      <CollapsibleSection screen="EmergencyCard" id="cards-shared-with-you" index={0} title="Cards shared with you"><Card>
         {d.sharedWithMe.map(s => <Row key={s.user?.id} icon="shield" tint={C.pink} title={s.user?.name ?? 'Friend'} sub={`Updated ${ago(s.updatedAt)}`} onPress={() => open(s.user!.id)} />)}
         {!d.sharedWithMe.length ? <Empty text="No friend has shared a card with you." /> : null}
-      </Card></Section>
+      </Card></CollapsibleSection>
       {view && !view.mine ? <CardView c={view} /> : null}
     </>}
   </Screen>{toast}</View>;
@@ -105,17 +106,17 @@ export function RemindThem() {
       <Btn title={busy ? 'Scheduling…' : 'Schedule reminder'} icon="clock" disabled={busy || !to || !note.trim()} onPress={make} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <Section title="Reminders for you"><Card>
+      <CollapsibleSection screen="RemindThem" id="reminders-for-you" index={0} title="Reminders for you"><Card>
         {d.inbox.map(r => <View key={r.id}><Row icon="bell" title={r.note} sub={`From ${r.from?.name} · ${r.sentAt ? ago(r.sentAt) : ''}`} />
           <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }}><Btn small kind="ghost" title="Snooze 15m" onPress={() => act(r, 'snooze', 15)} />
             <Btn small kind="ghost" title="Snooze 1h" onPress={() => act(r, 'snooze', 60)} /><Btn small title="Done" onPress={() => act(r, 'done')} /></View></View>)}
         {!d.inbox.length ? <Empty text="No reminders waiting for you." /> : null}
-      </Card></Section>
-      <Section title="You scheduled"><Card>
+      </Card></CollapsibleSection>
+      <CollapsibleSection screen="RemindThem" id="you-scheduled" index={1} title="You scheduled"><Card>
         {d.sent.map(r => <Row key={r.id} icon="clock" title={`${r.to?.name}: ${r.note}`} sub={`${when(r.dueAt)}${r.snoozes ? ` · snoozed ${r.snoozes}×` : ''}`}
           right={r.status === 'pending' ? <Btn small kind="ghost" title="Cancel" onPress={() => act(r, 'cancel')} /> : <Tag label={r.status} />} />)}
         {!d.sent.length ? <Empty text="Nothing scheduled yet." /> : null}
-      </Card></Section>
+      </Card></CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }
@@ -187,11 +188,11 @@ export function MemoryJar({ route }: any) {
       <Btn small kind="ghost" title="Close" onPress={() => setCands(null)} />
     </Card> : <Btn title="Add a message" icon="bookmark" onPress={pick} />}
     {pickErr ? <Text style={[T.small, { color: C.pink }]}>{pickErr}</Text> : null}
-    {!d ? <Wait err={err} retry={reload} /> : <Section title="The jar"><Card>
+    {!d ? <Wait err={err} retry={reload} /> : <CollapsibleSection screen="MemoryJar" id="the-jar" index={0} title="The jar"><Card>
       {d.items.map(j => <Row key={j.id} icon="heart" tint={C.pink} title={`“${j.text}”`} sub={`${j.sender?.name ?? 'Someone'} · ${when(j.msgAt)} · saved by ${j.mine ? 'you' : j.savedBy?.name}`}
         right={j.mine ? <Btn small kind="ghost" title="Remove" onPress={() => remove(j)} /> : undefined} />)}
       {!d.items.length ? <Empty text="The jar is empty — save a message you love." /> : null}
-    </Card></Section>}
+    </Card></CollapsibleSection>}
   </Screen>{toast}</View>;
 }
 
@@ -213,15 +214,15 @@ export function KindnessStreak() {
       <Field label="Kind note" value={text} onChangeText={setText} maxLength={280} multiline placeholder="You made today easier, thank you" />
       <Btn title={busy ? 'Sending…' : 'Send kindness'} icon="heart" disabled={busy || !to || text.trim().length < 3} onPress={send} />
     </Card>
-    {!d ? <Wait err={err} retry={reload} /> : <Section title="Your streaks"><Card>
+    {!d ? <Wait err={err} retry={reload} /> : <CollapsibleSection screen="KindnessStreak" id="your-streaks" index={0} title="Your streaks"><Card>
       {d.pairs.map(p => <Row key={p.user?.id} icon="flame" tint={p.streak ? '#F07B1F' : C.inkSoft} title={p.user?.name ?? 'Friend'} sub={p.sentToday ? 'Sent today ✓' : 'Not sent today'}
         right={<Tag label={`${p.streak} day${p.streak === 1 ? '' : 's'}`} />} onPress={() => open(p.user!.id)} />)}
       {!d.pairs.length ? <Empty text="No kind notes yet — start a streak above." /> : null}
-    </Card></Section>}
-    {hist ? <Section title={`With ${hist.user?.name} · ${hist.streak}-day streak`}><Card>
+    </Card></CollapsibleSection>}
+    {hist ? <CollapsibleSection screen="KindnessStreak" id="streak-with" index={1} title={`With ${hist.user?.name} · ${hist.streak}-day streak`}><Card>
       {hist.notes.map(n => <Row key={n.id} icon={n.mine ? 'send' : 'heart'} title={n.text} sub={`${n.mine ? 'You' : n.from?.name} · ${n.day}`} />)}
       {!hist.notes.length ? <Empty text="No notes yet." /> : null}
-    </Card></Section> : null}
+    </Card></CollapsibleSection> : null}
   </Screen>{toast}</View>;
 }
 

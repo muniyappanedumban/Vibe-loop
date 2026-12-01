@@ -207,6 +207,23 @@ await check('Scroll-reveal: with motion on, every revealed element ends fully vi
   assert(!hidden.length, hidden.join(' | '));
 });
 
+await check('Numbered steps stay inside the text column on a phone (/delete-account)', async () => {
+  const m = await mobile.newPage(); await m.goto(base + '/delete-account');
+  const r = await m.evaluate(() => { const ol = document.querySelector('.prose ol'); const p = document.querySelector('.prose p'); if (!ol || !p) return null;
+    const li = ol.querySelector('li'); const box = li.getBoundingClientRect(); const cs = getComputedStyle(ol);
+    return { liLeft: box.left, textLeft: p.getBoundingClientRect().left, pad: parseFloat(cs.paddingLeft) }; });
+  assert(r, 'no numbered list on /delete-account');
+  assert(r.pad > 0 && r.liLeft >= r.textLeft, `list item starts at ${r.liLeft}px, text at ${r.textLeft}px (padding ${r.pad}px): the numbers hang outside the column`);
+  await m.close(); return `li ${r.liLeft}px ≥ text ${r.textLeft}px`;
+});
+
+await check('Partner apps are only shown: ordering and paying happen in the partner app (owner ask #81)', async () => {
+  await page.goto(base + '/products/dendo');
+  const t = await page.locator('main').innerText();
+  assert(/VibeLoop only shows it here: you order and pay inside Dendo, with its own account/.test(t), 'the product page does not say where ordering and paying happen');
+  assert(!(await page.locator('main form, main [data-checkout]').count()), 'a product page has a form or checkout of its own');
+});
+
 await check('No console errors in tested flows', async () => {
   const real = consoleErrors.filter(e => !e.includes('/definitely-missing'));
   assert(!real.length, real.slice(0, 5).join(' | '));

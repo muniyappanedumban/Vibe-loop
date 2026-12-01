@@ -12,7 +12,7 @@ def test_invite_clone_withdraw_owner_only(client, riya, admin):
     other = admin
     assert client.post(f"/loops/{l['id']}/invite", headers=other).status_code == 404
     inv = client.post(f"/loops/{l['id']}/invite", headers=riya).json()
-    assert len(inv["code"]) == 8 and inv["used"] is False and inv["expiresAt"] > 0
+    assert len(inv["code"]) == 10 and inv["used"] is False and inv["expiresAt"] > 0
     c = client.post(f"/loops/{l['id']}/clone", headers=riya).json()
     assert c["id"] != l["id"] and c["title"].endswith("(clone)")
     assert client.post(f"/loops/{l['id']}/withdraw", headers=other).status_code == 404
