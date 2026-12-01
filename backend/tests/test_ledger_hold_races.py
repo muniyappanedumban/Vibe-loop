@@ -237,7 +237,8 @@ def test_request_decide_hold_and_release_at_once(client, admin, riya, cash, turn
     at = client.post("/admin/approvals", headers=admin, json={"action": "payout", "payload": f"decide:{pid}:approved"}).json()["token"]
     row(); r = together(lambda: ask(client, riya, 300, tok).status_code, lambda: client.post(f"/admin/payouts/{pid}/decide", headers=admin, json={"decision": "approved", "approvalToken": at}).status_code,
                         lambda: hold(True), lambda: client.get("/admin/books/liability", headers=admin).status_code)
-    assert r[0] in (200, 403) and r[1] == 200 and r[3] == 200 and is_held()
+    assert r[0] in (200, 403) and r[1] in (200, 409) and r[3] == 200 and is_held()   # 409: the hold came first, so the payout waits (owner decision 42, ledger.payable)
+    with SessionLocal() as db: assert db.get(M.Payout, pid).status == ("approved" if r[1] == 200 else "pending_review")
 @pytest.mark.parametrize("turn", range(4))
 def test_lost_dispute_new_dispute_refund_and_payout_at_once(client, admin, riya, cash, turn):
     from app import routes_recon as RC; from app.models_recon import Refund

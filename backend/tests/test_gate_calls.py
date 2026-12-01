@@ -4,6 +4,7 @@ import pytest
 import app
 from app import makerchecker as MC
 from app.db import SessionLocal
+pytestmark = pytest.mark.usefixtures("dated")   # payouts are for known adults (39 sweep); the seed people have no date
 
 def _calls():
     for p in pathlib.Path(app.__file__).parent.rglob("*.py"):
