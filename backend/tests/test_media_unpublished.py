@@ -19,7 +19,11 @@ class Place:
         return r.json()
 @pytest.fixture(params=["local", "s3"])
 def place(request, tmp_path, monkeypatch):
-    monkeypatch.setattr(routes_media, "MEDIA_DIR", str(tmp_path)); return Place(request.param, str(tmp_path), monkeypatch)
+    monkeypatch.setattr(routes_media, "MEDIA_DIR", str(tmp_path))
+    if request.param == "s3":   # made-up credentials and region, no instance-metadata lookup: boto never looks on the network for keys (vibeloop6, 169.254.169.254)
+        for k, v in {"AWS_ACCESS_KEY_ID": "testing", "AWS_SECRET_ACCESS_KEY": "testing", "AWS_SESSION_TOKEN": "testing", "AWS_DEFAULT_REGION": "ap-south-1",
+                     "AWS_EC2_METADATA_DISABLED": "true"}.items(): monkeypatch.setenv(k, v)
+    return Place(request.param, str(tmp_path), monkeypatch)
 
 def get(client, url, h=None): return client.get(url, headers=h or {}, follow_redirects=False)
 def row(mid):
