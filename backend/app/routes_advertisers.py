@@ -129,7 +129,7 @@ class AdvIn(BaseModel):
     businessName: str = Field(min_length=2, max_length=120); legalName: str = Field(default="", max_length=160)
     email: str = Field(max_length=200, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$"); phone: str = Field(default="", max_length=30)
     category: Literal[CATEGORIES]  # type: ignore[valid-type]
-    website: str = Field(default="", max_length=300); address: str = Field(default="", max_length=300)
+    website: str = Field(default="", max_length=300); address: __import__("app.india_types", fromlist=["INAddress"]).INAddress = ""
     taxId: str = Field(default="", max_length=40); representative: str = Field(default="", max_length=120)
 
 PAN_RE = r"^[A-Z]{5}[0-9]{4}[A-Z]$"

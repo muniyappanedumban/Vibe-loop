@@ -65,3 +65,14 @@ def test_india_types():
 def test_staff_segments_and_money_forms_are_india_only(client, admin):
     assert client.post("/admin/campaigns/preview", json={"states": ["ZZ"]}, headers=admin).status_code == 422
     assert client.put("/admin/trends/curation", json={"pinned": [{"tag": "#Diwali", "states": ["XX"]}]}, headers=admin).status_code == 422
+
+
+@pytest.mark.parametrize("addr,ok", [("12 Main Road, Dharmapuri, Tamil Nadu 636701", True), ("", True), ("12 Main Road, Dharmapuri", False),
+                                     ("12 Main Road, Dharmapuri 036701", False), ("221B Baker Street, London NW1 6XE", False)])
+def test_an_address_ends_with_an_indian_pin(addr, ok):
+    from pydantic import BaseModel, ValidationError
+    from app.india_types import INAddress
+    class X(BaseModel): a: INAddress = ""
+    if ok: assert X(a=addr).a == addr
+    else:
+        with pytest.raises(ValidationError): X(a=addr)

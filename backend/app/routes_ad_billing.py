@@ -272,7 +272,7 @@ class GstIn(BaseModel):
     stateCode: str = Field(default="33", pattern=r"^[0-9]{2}$")
     rateBps: int = Field(default=1800, ge=0, le=2800)
     legalName: str = Field(default="VibeLoop", max_length=160)
-    address: str = Field(default="", max_length=300)
+    address: __import__("app.india_types", fromlist=["INAddress"]).INAddress = ""
 
 @router.get("/admin/gst/settings")
 def get_gst(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return {**gst.settings(db), "on": gst.on(db)}

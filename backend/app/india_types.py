@@ -26,3 +26,14 @@ def _country(v: str) -> str:
 INState = Annotated[str, Field(min_length=2, max_length=4), AfterValidator(_state)]
 INCountry = Annotated[str, Field(min_length=2, max_length=2), AfterValidator(_country)]
 INR = Annotated[str, Field(default="INR", pattern=r"^INR$")]
+
+
+def _address(v: str) -> str:
+    """'line, city, State PIN' (the web and app send this): ends with a 6-digit Indian PIN. Empty stays empty (optional fields)."""
+    import re
+    s = " ".join((v or "").split())
+    if s and not re.search(r"(?:^|[\s,])[1-9][0-9]{5}$", s): raise ValueError("End the address with its 6-digit PIN code")
+    return s
+
+
+INAddress = Annotated[str, Field(default="", max_length=300), AfterValidator(_address)]
