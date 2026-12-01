@@ -237,6 +237,10 @@ class ProfilePatch(BaseModel):
 def patch_profile(b: ProfilePatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .private_account import fresh; fresh(db, u)
     d = b.model_dump(exclude_unset=True)
+    from .user_app import setting
+    for k, key in (("name", "limits.nameMax"), ("social_bio", "limits.bioMax"), ("chat_bio", "limits.chatBioMax")):   # R96: admin may lower (model = ceiling)
+        mx = setting(db, key, u)
+        if isinstance(d.get(k), str) and mx is not None and len(d[k].strip()) > int(mx): raise HTTPException(422, f"{k.replace('_', ' ')}: at most {int(mx)} characters")
     from .adult import keep_teen_safe
     keep_teen_safe(db, u, d)
     if "name" in d and d["name"] is not None: u.name = d.pop("name").strip()

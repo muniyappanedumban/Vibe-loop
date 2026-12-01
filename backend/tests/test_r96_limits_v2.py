@@ -41,3 +41,11 @@ def test_admin_value_wins_for_message_length_and_pins(client, riya, monkeypatch)
     assert client.post(f"/conv/{cid}/messages", headers=riya, json={"text": "x" * 300}).status_code == 200
     monkeypatch.setitem(BASE["limits"], "messageTextMax", 200)
     assert client.post(f"/conv/{cid}/messages", headers=riya, json={"text": "x" * 300}).status_code == 422
+
+
+def test_admin_value_wins_for_profile_text(client, riya, monkeypatch):
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
+    assert client.patch("/me/profile", headers=riya, json={"social_bio": "b" * 250}).status_code == 200
+    monkeypatch.setitem(BASE["limits"], "bioMax", 100)
+    assert client.patch("/me/profile", headers=riya, json={"social_bio": "b" * 250}).status_code == 422
+    assert client.patch("/me/profile", headers=riya, json={"social_bio": "short"}).status_code == 200
