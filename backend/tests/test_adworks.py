@@ -153,5 +153,8 @@ def test_row1449_no_age_or_gender_targeting_for_any_ad(client, admin, riya):    
     on(client, admin); business(client, admin, riya); fund(client, riya, 300000); pid = post(client, riya)
     for bad in ({"ageMin": 25}, {"ages": [18, 30]}, {"gender": "female"}, {"genders": ["m"]}):
         r = client.post("/business/campaigns", headers=riya, json={"name": "Hiring", "type": "sponsored_post", "postId": pid, "placements": ["feed"],
-                        "pricing": "cpm", "budget": 100000, "dailyCap": 50000, "targeting": {"countries": ["IN"], "category": "jobs", **bad}})
-        assert r.status_code in (400, 422) and "Unsupported targeting" in r.text, (bad, r.text[:120])
+                        "pricing": "cpm", "budget": 100000, "dailyCap": 50000, "startAt": M.now_ms(), "endAt": M.now_ms() + 7 * 86_400_000, "targeting": {"countries": ["IN"], "category": "jobs", **bad}})
+        assert r.status_code in (400, 422) and "Unsupported targeting" in r.text and next(iter(bad)) in r.text, (bad, r.text[:120])
+    ok = client.post("/business/campaigns", headers=riya, json={"name": "Hiring", "type": "sponsored_post", "postId": pid, "placements": ["feed"], "pricing": "cpm", "budget": 100000,
+                     "dailyCap": 50000, "startAt": M.now_ms(), "endAt": M.now_ms() + 7 * 86_400_000, "targeting": {"countries": ["IN"], "category": "jobs"}})
+    assert ok.status_code == 200, ok.text[:160]      # the same jobs ad without age/gender is accepted: the refusals above are about those keys only
