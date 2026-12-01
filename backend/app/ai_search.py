@@ -48,7 +48,7 @@ def _read(tok: str, u: M.User) -> dict:
     import base64, hmac
     from .config import JWT_SECRET
     b, _, sig = (tok or "").partition(".")
-    if not hmac.compare_digest(sig, hmac.new(f"vl-search-click:{JWT_SECRET}".encode(), b.encode(), hashlib.sha256).hexdigest()[:32]):
+    if not hmac.compare_digest(sig.encode("utf-8", "replace"), hmac.new(f"vl-search-click:{JWT_SECRET}".encode(), b.encode(), hashlib.sha256).hexdigest()[:32].encode()):
         raise HTTPException(400, "Not a search result")
     v = json.loads(base64.urlsafe_b64decode(b + "=" * (-len(b) % 4)))
     if v.get("u") != u.id or int(v.get("e", 0)) < M.now_ms(): raise HTTPException(400, "Not a search result")
@@ -102,7 +102,7 @@ def sweep(db: Session) -> int:
     from sqlalchemy import delete
     now = M.now_ms()
     n = db.execute(delete(M.KV).where(M.KV.ns == SEEN, _num("at") < now - 2 * DAY)).rowcount or 0
-    n += db.execute(delete(M.KV).where(M.KV.ns == NS, _num("seen") < now - 8 * WEEK)).rowcount or 0
+    n += db.execute(delete(M.KV).where(M.KV.ns == NS, (_num("seen") < now - 8 * WEEK) | _num("seen").is_(None))).rowcount or 0   # also the early rows (query text, no "seen")
     db.commit(); return n
 
 

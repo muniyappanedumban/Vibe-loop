@@ -55,9 +55,9 @@ def test_real_rules_moksha_patam_waits_then_plays(client, riya, monkeypatch):
 def test_chess_against_the_computer(client, riya, monkeypatch):
     if "chess" not in G.RULES: return
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "chatGames", True); monkeypatch.setitem(BASE["features"], "game_chess", True)
-    assert client.post("/games/computer", headers=riya, json={"game": "chess", "level": 5}).status_code == 422
+    from app.config_resolver import BASE as _B; monkeypatch.setitem(_B["limits"], "chessComputerMs", 200)
     g = client.post("/games/computer", headers=riya, json={"game": "chess", "level": 1}); assert g.status_code == 200, g.text; g = g.json()
-    assert g["players"][1] == "computer:1" and g["convId"].startswith("solo:")
+    assert g["players"][1] == "computer" and g["convId"].startswith("solo:") and "level" not in str(g)
     r = client.post(f"/games/{g['id']}/move", headers=riya, json={"version": g["version"], "move": {"uci": "e2e4"}}); assert r.status_code == 200, r.text
     j = r.json(); assert j["turn"] == "usr_riya" and j["state"]["log_n"] == 2                     # the computer answered at once
     from tests.conftest import login

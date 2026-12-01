@@ -147,7 +147,7 @@ def unmatch(game: str, u: M.User = Depends(current_user), db: Session = Depends(
     return {"status": "left"}
 
 
-class SoloIn(BaseModel): game: str = Field(pattern="^chess$"); level: int = Field(default=2, ge=1, le=4)   # level 5 is too slow for a request
+class SoloIn(BaseModel): game: str = Field(pattern="^chess$")   # owner: one level (the hardest), not chosen and not shown; an old "level" is ignored
 
 
 @router.post("/games/computer")
@@ -159,8 +159,8 @@ def vs_computer(b: SoloIn, req: Request, u: M.User = Depends(current_user), db: 
     if not G.judged(b.game): raise HTTPException(404, "No computer player for this game yet")
     n = db.scalar(select(func.count()).select_from(M.GameSession).where(M.GameSession.created_by == u.id, M.GameSession.conv_id.like(f"{G.SOLO}%"),
                                                                         M.GameSession.status == "open", M.GameSession.expires_at > M.now_ms())) or 0
-    if n >= 3: raise HTTPException(409, "Finish a game first (3 open at most)")
-    players = [u.id, f"{G.CPU}{b.level}"]
+    if n >= 1: raise HTTPException(409, "Finish your game against the computer first")
+    players = [u.id, G.CPU.rstrip(":")]
     g = M.GameSession(conv_id=f"{G.SOLO}{M.nid('sq')}"[:40], game=b.game, players=players, state=G.new_state(b.game, players), turn=u.id,
                       created_by=u.id, expires_at=M.now_ms() + 24 * 3600_000)
     db.add(g); db.commit(); return G.game_json(g, u)

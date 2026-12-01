@@ -92,3 +92,12 @@ def test_no_age_no_strangers_and_one_wait_per_person(client, riya, monkeypatch):
 
 def test_match_sweep_runs():
     with SessionLocal() as db: assert P.sweep(db) >= 0
+
+
+def test_retired_games_stay_listed_but_closed(client, riya, monkeypatch):
+    _on(monkeypatch, "kabaddi2", "gillidanda", "chess")
+    reg = {x["id"]: x for x in client.get("/games/registry", headers=riya).json()}
+    assert {"kabaddi", "gillidanda", "kabaddi2", "gillidanda2"} <= set(reg) and not reg["kabaddi2"]["open"] and reg["kabaddi2"]["retired"]
+    assert reg["chess"]["open"] and not reg["chess"]["retired"]
+    _adults(monkeypatch)
+    assert client.post("/games/match", headers=riya, json={"game": "kabaddi2"}).status_code == 403

@@ -112,6 +112,7 @@ WRITE_LIMITS = {
     "post":           (30, 300, 600),
     "comment":        (30, 300, 600),
     "game_tick":      (1200, 12000, 60),  # R77 real-time games: ~20 ticks a second per player, never stored
+    "game_move":      (80, 800, 60),      # R77 turn moves (vs computer: each one costs a search)
     "game_match":     (30, 300, 600),     # R77 matchmaking requests
     "search_click":   (30, 300, 86400),   # R71 search clicks: 30 a day per person count at most
     "report":         (20, 200, 3600),
