@@ -240,6 +240,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'GameWordChain', folder: '207q-wordchain' },
   { name: 'GameLudo', folder: '208b-ludo' },
   { name: 'GameCarrom', folder: '208c-carrom' },
+  { name: 'GameChess', folder: '208d-chess' },
   { name: 'MyReceipts', folder: '30r-my-receipts' },
   { name: 'GameConsole', folder: '207a-game-console' },
   { name: 'ChatGamesList', folder: '207f-chat-games' },

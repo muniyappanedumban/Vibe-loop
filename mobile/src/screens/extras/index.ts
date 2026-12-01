@@ -177,7 +177,8 @@ Object.assign(ADDON_SCREENS, { CreatorGrowth, GuideList, ReachWindows, AudienceG
 // R77 new games (first playables; each OFF behind chatGames AND game_<id>)
 import { GameLudo } from '../games16/Ludo';
 import { GameCarrom } from '../games16/Carrom';
-Object.assign(ADDON_SCREENS, { GameLudo, GameCarrom });
+import { GameChess } from '../games16/Chess';
+Object.assign(ADDON_SCREENS, { GameLudo, GameCarrom, GameChess });
 // R67: the person's own receipts (/me/invoices)
 import { MyReceipts, MyReceipt } from '../MyReceipts';
 Object.assign(ADDON_SCREENS, { MyReceipts, MyReceipt });
