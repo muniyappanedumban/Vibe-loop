@@ -121,3 +121,7 @@ Object.assign(ADDON_SCREENS, { ServiceStatus });
 // vlq #374 Me page sections (own line)
 import { MeSection, Saved } from '../MeSections';
 Object.assign(ADDON_SCREENS, { MeSection, Saved });
+
+// Saathi help assistant (EM-09, #367)
+import { Saathi } from '../Saathi';
+Object.assign(ADDON_SCREENS, { Saathi });
