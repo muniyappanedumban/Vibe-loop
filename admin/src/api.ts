@@ -39,11 +39,14 @@ if (typeof window !== 'undefined') for (const ev of ['pointerdown', 'keydown', '
 
 /** One refresh for every request that found the token expired at the same time. Returns the new access token, or null
  *  (no refresh token, idle too long, or refused: the caller then signs out). The refresh token is rotated each time. */
-const refreshOnce = singleFlight(async (): Promise<string | null> => {
+const OFFLINE = 'offline' as const;   // the refresh couldn't reach the server: keep the session, report a network error
+const refreshOnce = singleFlight(async (): Promise<string | null | typeof OFFLINE> => {
   const rt = getRefresh(); const was = getToken();
   if (!rt || !mayRefresh(lastActivity, Date.now())) return null;
+  let res: Response;
+  try { res = await fetch(API_URL + '/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: rt }) }); }
+  catch { return OFFLINE; }
   try {
-    const res = await fetch(API_URL + '/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: rt }) });
     if (!res.ok) return null;
     const d = await res.json() as { token?: string; refreshToken?: string };
     if (!d.token || !d.refreshToken || getToken() !== was) return null;   // signed out or in again meanwhile: don't bring this one back
@@ -88,7 +91,11 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     const msg = typeof d === 'string' ? d : Array.isArray(d) ? d.map((x: { msg?: string }) => x.msg ?? JSON.stringify(x)).join('; ') : `Request failed (${res.status})`;
     const wrong = (data as { code?: string } | null)?.code === 'step_up_wrong';   // a wrong password in the sheet isn't a sign-out; an expired token is
     if (shouldRefresh(res.status, !!tok, retried, (data as { code?: unknown } | null)?.code ?? (d as { code?: unknown } | null)?.code, path) && getToken() === tok) {
-      if (await refreshOnce()) return api<T>(path, opts, stepUp, true);   // retried once with the new token; a second 401 is a real sign-out
+      const cur = getToken();
+      if (cur && cur !== tok) return api<T>(path, opts, stepUp, true);   // another call already refreshed: use that token, don't rotate again
+      const t = await refreshOnce();
+      if (t === OFFLINE) throw new ApiError(`Cannot reach the VibeLoop API at ${API_URL}. You are still signed in; try again.`, 0);
+      if (t) return api<T>(path, opts, stepUp, true);   // retried once with the new token; a second 401 is a real sign-out
     }
     if (res.status === 401 && tok && !wrong && getToken() === tok) setSession(null);   // a late answer to an earlier sign-in ends nobody else's
     const ra = Number(res.headers.get('Retry-After'));
