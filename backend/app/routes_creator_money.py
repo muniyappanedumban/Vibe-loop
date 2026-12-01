@@ -279,7 +279,9 @@ def _slot_state(db: Session, s: dict) -> str:
     o = db.get(M.Order, oid)
     if o and o.status == "paid": return "booked"
     if o and o.status in ("creating", "unknown") and o.at > M.now_ms() - 86_400_000: return "held"  # it may have been paid
-    if o and o.status == "created" and s.get("heldAt", 0) + HOLD_MS > M.now_ms(): return "held"
+    from .user_app import setting as _st
+    hold = int(_st(db, "limits.bookingHoldMin") or HOLD_MS // 60_000) * 60_000   # R96: admin value
+    if o and o.status == "created" and s.get("heldAt", 0) + hold > M.now_ms(): return "held"
     return "open"
 
 

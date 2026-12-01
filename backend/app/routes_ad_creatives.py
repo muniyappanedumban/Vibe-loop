@@ -261,10 +261,15 @@ def my_leads(campaignId: str | None = None, u: M.User = Depends(current_user), d
     rows = db.scalars(q.order_by(AdLead.at.desc()).limit(1000)).all()
     audit(db, u.handle, "leads.view", f"{a.id} {len(rows)}"); db.commit()
     return {"leads": [{"id": x.id, "campaignId": x.campaign_id, "creativeId": x.creative_id, "fields": json.loads(decrypt(x.data) or "{}"), "at": x.at} for x in rows],
-            "retentionDays": LEAD_DAYS}
+            "retentionDays": lead_days(db)}
+
+def lead_days(db: Session) -> int:
+    from .user_app import setting as _st
+    return max(7, min(LEAD_DAYS, int(_st(db, "limits.adLeadRetentionDays") or LEAD_DAYS)))   # R96: admin may shorten, never past 90 (DPDP)
+
 
 def purge(db: Session) -> int:
-    n = db.query(AdLead).filter(AdLead.at < M.now_ms() - LEAD_DAYS * DAY).delete(synchronize_session=False)
+    n = db.query(AdLead).filter(AdLead.at < M.now_ms() - lead_days(db) * DAY).delete(synchronize_session=False)
     return n
 
 
