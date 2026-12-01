@@ -76,7 +76,7 @@ def gate(db: Session, who: M.User, action: str, target: str, payload: dict, amou
         if _executing.get(): return None
     elif not needed(db, action, amount): return None
     r = ApprovalRequest(action=action, target=target, payload=payload, amount=amount, summary=summary[:300], requested_by=who.id, requested_handle=who.handle)
-    db.add(r); audit(db, who.handle, f"approval.request", f"{r.id} {target} {summary}"); db.commit()
+    db.add(r); db.flush(); audit(db, who.handle, f"approval.request", f"{r.id} {target} {summary}"); db.commit()
     return JSONResponse(status_code=202, content={"approvalRequired": True, "request": req_json(r),
                                                   "message": "Sent for approval — a different finance staff member must approve it."})
 
