@@ -8,7 +8,7 @@ import { call, online } from '../lib/api';
 import { stateName } from '../lib/india';
 import { OutboxBanner } from './OutboxScreen';
 import { SponsoredCard } from '../components/Sponsored';
-import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Chip } from '../components/UI';
 import { Icon } from '../components/Icon';
@@ -39,10 +39,11 @@ export function Explore({ navigation }: any) {
     loadExplorePage(p => call<any>('GET', p), base, tag).then(n => setPg(x => (x.key === pkey ? n : x))).catch(e => setPg(x => (x.key === pkey ? { ...x, loading: false, err: e?.message ?? 'Could not load' } : x)));
   };
   useEffect(() => { loadPage(true); }, [pkey]);
-  // A first page too short to scroll never reaches onEndReached: keep loading until the grid can scroll or the server says done.
+  // A first page too short to scroll never reaches onEndReached: while the grid ends above the bottom of the screen, load the next page.
+  const { height: winH } = useWindowDimensions(); const [gridBottom, setGridBottom] = useState(0);   // measured: does the grid end above the screen's bottom?
   const autoN = React.useRef({ key: '', n: 0 });   // at most 3 automatic pages per tag, so a server that repeats a cursor can't loop us
   useEffect(() => { if (autoN.current.key !== pkey) autoN.current = { key: pkey, n: 0 };
-    if (pg.key === pkey && !pg.done && !pg.loading && !pg.err && pg.items.length > 0 && pg.items.length < 12 && autoN.current.n < 3) { autoN.current.n += 1; loadPage(); } }, [pg]);
+    if (pg.key === pkey && !pg.done && !pg.loading && !pg.err && pg.items.length > 0 && gridBottom > 0 && gridBottom < winH && autoN.current.n < 3) { autoN.current.n += 1; loadPage(); } }, [pg, gridBottom, winH]);
   const paged = online() && pg.key === pkey && (pg.items.length > 0 || pg.done);
   const exploreHasMore = paged ? !pg.done : false;   // "all caught up" only after the server's last page (never offline)
   const grid = (paged ? pg.items as typeof so.posts : so.posts).filter(p => !so.blocked.includes(p.by) && p.kind !== 'thought' && (paged || !tag || (p.tags ?? []).includes(tag) || '#' + (p.interest ?? '').toLowerCase() === tag));
@@ -57,7 +58,7 @@ export function Explore({ navigation }: any) {
       <OutboxBanner onPress={() => navigation.navigate('Outbox')} />
       <PromoSlot placement="explore" />
       <SponsoredCard place="explore" />
-      <View style={s.grid}>
+      <View style={s.grid} onLayout={e => setGridBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
         {grid.map((p, i) => (
           <Rise motionKey="glow.explore_grid" index={i} key={p.id} style={[s.cell, i % 7 === 0 && s.big]}><Pressable accessibilityRole="button" onPress={() => navigation.navigate('Comments', { id: p.id })} accessibilityLabel={p.text}>
             <Mo motionKey="glow.r72_glow_feed_image_blur_up"><Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={i % 7 === 0 ? 250 : 124} radius={4}>
