@@ -13,6 +13,12 @@ test('both entries are OFF unless their switch is exactly true', () => {
 });
 test('review (vibeloop5): no promise the app does not keep; Safe gated inside; Lite reloads per account, keeps originals, restores when VibeLoop turns it off', () => {
   assert.doesNotMatch(read('screens/VibeSafe.tsx'), /shows you where a chat link really goes/); assert.match(read('screens/VibeSafe.tsx'), /features\.vibeSafe === true/);
-  const l = read('lib/vibeLite.ts'); assert.match(l, /onFinishHydration/); assert.match(l, /st\.activeId !== prev\.activeId\) loadVibeLite\(\)/); assert.match(l, /if \(prev\?\.saved\) \{ set\(\{ on: true \}\); return null; \}/);
+  const l = read('lib/vibeLite.ts'); assert.match(l, /onFinishHydration/); assert.match(l, /st\.activeId !== prev\.activeId\) loadVibeLite\(\)/); assert.match(l, /if \(litePlan\(prev, true\) === 'keep'\) \{ set\(\{ on: true \}\); return null; \}/);
   assert.match(read('screens/Extras.tsx'), /else restoreIfOff\(false\)/);
+});
+test('Lite behaviour: first ON saves, a second ON keeps the originals, OFF restores them (vibeloop5)', async () => {
+  const { litePlan } = await import('../src/lib/litePlan.ts');
+  let stored: any = null; const run = (on: boolean) => { const p = litePlan(stored, on); if (p === 'save') stored = { on: true, saved: { q: '1080p' } }; if (p === 'restore') stored = null; return p; };
+  assert.equal(run(true), 'save'); assert.equal(run(true), 'keep'); assert.deepEqual(stored.saved, { q: '1080p' }); assert.equal(run(false), 'restore'); assert.equal(run(false), 'none');
+  assert.match(read('lib/vibeLite.ts'), /useConfig\.subscribe\(c => \{[^\n]*vibeLite === true\) return; if \(useVibeLite\.getState\(\)\.on\) useVibeLite\.getState\(\)\.set\(false\)/);
 });
