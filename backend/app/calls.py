@@ -69,7 +69,7 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         sdp = msg.get("sdp")
         if not isinstance(sdp, (str, dict)): return err("bad_request", "sdp required", t)
         c = M.Call(id=cid, caller_id=u.id, callee_id=to.id, media=media); db.add(c); db.commit()
-        if blocked_between(db, u.id, to.id):   # blocked between the check above and this call being saved
+        if blocked_between(db, u.id, to.id):   # blocked between the check above and this call being saved (end_between commits: it ends this transaction)
             end_between(db, u.id, to.id); return err("call_not_allowed", "You can't call this person", t)
         silent = silenced(db, u, to)   # ONE LIST 1475: a caller who isn't a friend rings silently (shown, no sound, no push) when the person asks for it
         publish([to.id], {"type": "call.invite", "callId": cid, "from": user_json(u), "media": media, "sdp": sdp, "silent": silent})

@@ -2,7 +2,6 @@ from fastapi import FastAPI, Depends, HTTPException, Query, Body
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, model_validator, PrivateAttr
 from typing import Literal
-import logging
 import re
 from sqlalchemy import select, func, or_, and_, delete, update
 from sqlalchemy.orm import Session
