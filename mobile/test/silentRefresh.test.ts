@@ -46,8 +46,8 @@ test('a later expiry refreshes again (single-flight resets after it settles)', a
 
 test('api.ts uses these helpers and only shows "signed out" after the refresh failed or on the retried call', () => {
   const s = readFileSync('src/lib/api.ts', 'utf8');
-  assert.match(s, /export const refreshAccess = singleFlight\(/);
-  assert.match(s, /if \(shouldRefresh\(r\.status, !!token, retried, data\?\.detail\?\.code, path\)\) \{\n\s+const fresh = await refreshAccess\(\); if \(fresh\) return call<T>\(method, path, body, timeoutMs, stepUp, true\);\n\s+if \(!switchedSince\(callerId, useSession\.getState\(\)\.activeId\)\) useGate\.setState\(\{ kind: 'session'/);
+  assert.match(s, /export const refreshOutcome = singleFlight\(/);
+  assert.match(s, /if \(shouldRefresh\(r\.status, !!token, retried, data\?\.detail\?\.code, path\)\) \{\n\s+const o = await refreshOutcome\(\); if \('token' in o\) return call<T>\(method, path, body, timeoutMs, stepUp, true\);\n\s+if \(gateAfterRefresh\(o, callerId, useSession\.getState\(\)\.activeId\)\) useGate\.setState\(\{ kind: 'session'/);
   assert.match(s, /!\/\^\\\/\(auth\|login\|otp\)\/\.test\(path\) && retried\) useGate/);
 });
 
@@ -61,6 +61,17 @@ test('vibeloop3 M1: a refresh answer that lands after an account switch changes 
   const p = call(); session.activeId = 'B'; session.token = 'B-tok'; release(); assert.equal(await p, null);
   assert.equal(session.token, 'B-tok'); assert.equal(gate, 0); assert.equal(store.A, 'A-new');   // the old account still got its new pair
   const s = readFileSync('src/lib/api.ts', 'utf8');
-  assert.match(s, /if \(switchedSince\(activeId, useSession\.getState\(\)\.activeId\)\) return null;[^\n]*\n\s+useSession\.setState\(\{ token: d\.token \}\)/);
-  assert.match(s, /if \(!switchedSince\(callerId, useSession\.getState\(\)\.activeId\)\) useGate\.setState\(\{ kind: 'session'/);
+  assert.match(s, /if \(switchedSince\(activeId, useSession\.getState\(\)\.activeId\)\) return \{ why: 'switched' \};[^\n]*\n\s+useSession\.setState\(\{ token: d\.token \}\)/);
+  assert.match(s, /if \(gateAfterRefresh\(o, callerId, useSession\.getState\(\)\.activeId\)\) useGate\.setState\(\{ kind: 'session'/);
+});
+
+test('gate after a token-less refresh: refused → signed out (even though the account is now gone); offline or switched → no gate', async () => {
+  const { gateAfterRefresh } = await import('../src/lib/tokenRefresh.ts');
+  assert.equal(gateAfterRefresh({ why: 'refused' }, 'A', null), true);     // forgetAccount cleared activeId: still tell them
+  assert.equal(gateAfterRefresh({ why: 'offline' }, 'A', 'A'), false);     // a network blip never signs anyone out
+  assert.equal(gateAfterRefresh({ why: 'switched' }, 'A', 'B'), false);
+  assert.equal(gateAfterRefresh({ why: 'none' }, 'A', 'A'), true);         // no refresh token / old server: the 401 stands
+  assert.equal(gateAfterRefresh({ why: 'none' }, 'A', 'B'), false);
+  const s = readFileSync('src/lib/api.ts', 'utf8');
+  assert.match(s, /await forgetAccount\(activeId\); return \{ why: 'refused' \}/); assert.match(s, /catch \{ return \{ why: 'offline' \}; \}/);
 });
