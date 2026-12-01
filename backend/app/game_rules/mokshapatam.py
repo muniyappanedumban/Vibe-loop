@@ -1,6 +1,6 @@
 """Moksha Patam (Snakes & Ladders) on the same board as the app's art (mobile/src/lib/games5/snakeLadder.ts JUMPS).
 Move: {"roll": true}. The server rolls; an overshoot past 100 stays put; landing on a ladder foot or snake head jumps."""
-from . import Illegal, need_turn, roll
+from . import Illegal, need_turn, roll, log
 
 V = 1
 JUMPS = {4: 25, 13: 46, 33: 49, 42: 63, 50: 69, 62: 81, 74: 92, 27: 5, 40: 3, 43: 18, 54: 31, 66: 45, 76: 58, 89: 53, 99: 41}
@@ -23,7 +23,7 @@ def check(state: dict, by: str, move: dict, rng=None):
         to = frm
     jumped = JUMPS.get(to)
     s["pos"][by] = jumped if jumped else to
-    s["log"].append({"by": by, "roll": r, "from": frm, "to": s["pos"][by], "jump": "ladder" if jumped and jumped > to else "snake" if jumped else None})
+    log(s, {"by": by, "roll": r, "from": frm, "to": s["pos"][by], "jump": "ladder" if jumped and jumped > to else "snake" if jumped else None})
     if s["pos"][by] == 100:
         s["result"] = {"winner": by, "draw": False, "scores": dict(s["pos"])}
         s["turn"] = None

@@ -1,12 +1,12 @@
 """Carrom (2 players, singles): the coin physics run on the phone; the server checks each shot's summary is possible
 and keeps the score. Pieces: 9 white ("w"), 9 black ("b"), 1 queen ("q"). Player 1 plays white, player 2 black.
 Move: {"pocketed": ["w","q",...], "foul": bool, "striker_in": bool}
-Checked: turn order; only pieces still on the board can be pocketed; at most 6 pieces per shot (plausibility cap);
+Pocketing the opponent's last piece is a foul (it is returned). Checked: turn order; only pieces still on the board can be pocketed; at most 6 pieces per shot (plausibility cap);
 the queen must be "covered" (one of your own pieces pocketed in the same or the next shot) or it returns;
 a foul or striker pocketed returns one of your pocketed pieces (if any) and ends the turn.
 Pocketing your own piece (without a foul) gives another shot. Win: all 9 of your pieces pocketed, queen covered by someone.
 Points at the end: 1 per opponent piece left on the board, +3 if you covered the queen (common board-game scoring)."""
-from . import Illegal, need_turn
+from . import Illegal, need_turn, log
 
 V = 1
 CAP = 6
@@ -54,9 +54,12 @@ def check(state: dict, by: str, move: dict, rng=None):
             s["board"]["q"] += 1; note.append("queen returned (foul)")
         else:
             s["queen_pending"] = by
+    if other and s["mine"][opp] == 9:
+        # pocketing the opponent's LAST piece is a foul: that piece goes back to the centre and the turn ends
+        s["mine"][opp] -= 1; s["board"][them] += 1; foul = True; note.append("opponent's last piece: foul, returned")
     if foul and s["mine"][by] > 0:
         s["mine"][by] -= 1; s["board"][me] += 1; note.append("foul: one piece returned")
-    s["log"].append({"by": by, "pocketed": pk, "foul": foul, "note": note})
+    log(s, {"by": by, "pocketed": pk, "foul": foul, "note": note})
     # win: all own pieces in, and queen covered by anyone (the board can't end with the queen out of play)
     if s["mine"][by] == 9 and s["queen"] is not None:
         pts = s["board"][them] + (3 if s["queen"] == by else 0)

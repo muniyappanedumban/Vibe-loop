@@ -28,11 +28,21 @@ class ServerRNG:
 RNG = ServerRNG()
 
 
+KEEP = 200   # recent rolls/log entries kept in the state; older ones live in the caller's audit chain
+
+
 def roll(state: dict, sides: int = 6, rng=None) -> int:
-    """Roll one die on the server and keep it in the state's history (state["rolls"]), so every roll is auditable."""
+    """Roll one die on the server. The last KEEP rolls stay in state["rolls"]; state["rolls_n"] counts them all."""
     r = (rng or RNG).randint(1, sides)
-    state.setdefault("rolls", []).append(r)
+    state["rolls"] = (state.get("rolls") or [])[-(KEEP - 1):] + [r]
+    state["rolls_n"] = int(state.get("rolls_n") or 0) + 1
     return r
+
+
+def log(state: dict, entry: dict):
+    """Append to the move log, keeping only the last KEEP entries; state["log_n"] counts them all."""
+    state["log"] = (state.get("log") or [])[-(KEEP - 1):] + [entry]
+    state["log_n"] = int(state.get("log_n") or 0) + 1
 
 
 def _canon(gid: str, version: int, result: dict) -> bytes:

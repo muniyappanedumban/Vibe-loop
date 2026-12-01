@@ -3,7 +3,7 @@ Covers: legal moves only (no move may leave your king in check), castling (right
 check), en passant, promotion (q/r/b/n, default required), checkmate, stalemate, 50-move rule, threefold repetition,
 insufficient material, resignation ({"resign": true}). Board: dict square→piece, e.g. "e1":"K" (white upper, black lower).
 Player 1 plays white."""
-from . import Illegal, need_turn
+from . import Illegal, need_turn, log
 
 V = 1
 FILES = "abcdefgh"
@@ -220,7 +220,7 @@ def check(state: dict, by: str, move: dict, rng=None):
     m = move or {}
     other = [p for p in state["players"] if p != by][0]
     if m == {"resign": True}:
-        s = {**state, "log": list(state["log"]) + [{"by": by, "resign": True}]}
+        s = dict(state); log(s, {"by": by, "resign": True})
         s["result"] = {"winner": other, "draw": False, "scores": {other: 1, by: 0}, "reason": "resigned"}; s["turn"] = None
         return s, None, s["result"]
     uci = m.get("uci") if set(m) == {"uci"} else None
@@ -233,8 +233,8 @@ def check(state: dict, by: str, move: dict, rng=None):
             raise Illegal("Choose a piece for promotion")
         raise Illegal("That move isn't allowed")
     s = _apply(state, uci[:2], uci[2:4], uci[4] if len(uci) == 5 else None)
-    s["log"] = list(state["log"]) + [{"by": by, "uci": uci}]
-    s["history"] = list(state["history"]) + [_key(s)]
+    log(s, {"by": by, "uci": uci})
+    s["history"] = (list(state["history"]) + [_key(s)])[-(s["half"] + 1):]   # repetition can only span back to the last irreversible move
     s["turn"] = other
     nxt = legal_moves(s); white_to_move = s["side"] == "w"
     in_check = _attacked(s["board"], _king(s["board"], white_to_move), not white_to_move)

@@ -212,7 +212,7 @@ def test_registry_dice_and_signed_results():
     assert set(G.RULES) >= {"chess", "ludo", "mokshapatam", "carrom"}
     st = {}
     vals = [G.roll(st, 6) for _ in range(300)]
-    assert set(vals) <= set(range(1, 7)) and len(set(vals)) == 6 and st["rolls"] == vals
+    assert set(vals) <= set(range(1, 7)) and len(set(vals)) == 6 and st["rolls"] == vals[-G.KEEP:] and st["rolls_n"] == 300
     res = {"winner": A, "draw": False, "scores": {A: 1, B: 0}}
     sig = G.sign_result("g1", 1, res)
     assert G.verify_result("g1", 1, res, sig)
@@ -225,3 +225,16 @@ def test_start_refuses_bad_player_lists():
     for mod, bad in ((chess, [A]), (chess, [A, A]), (ludo, [A]), (ludo, [A, B, C, "d", "e"]), (mp, [A]), (carrom, [A, B, C])):
         with pytest.raises(G.Illegal):
             mod.start(bad)
+
+
+def test_carrom_opponents_last_piece_is_a_foul_and_returned():
+    st = carrom.start([A, B]); st["board"]["b"] = 1; st["mine"][B] = 8
+    st, nxt, res = carrom.check(st, A, {"pocketed": ["b"]})
+    assert res is None and nxt == B and st["mine"][B] == 8 and st["board"]["b"] == 1
+
+
+def test_logs_and_rolls_are_capped_but_counted():
+    st = mp.start([A, B])
+    for i in range(260):
+        st, _, res = mp.check({**st, "pos": {A: 0, B: 0}, "turn": A}, A, {"roll": True}, Fixed(1))
+    assert len(st["rolls"]) == G.KEEP and st["rolls_n"] == 260 and len(st["log"]) == G.KEEP and st["log_n"] == 260

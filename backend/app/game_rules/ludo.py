@@ -2,7 +2,7 @@
 A token leaves the yard only on a 6. A 6 gives another turn (three 6s in a row forfeit the turn). Landing on an opponent's
 token on a non-safe square sends it back to the yard and gives a bonus turn. Reaching home gives a bonus turn.
 Moves: {"roll": true} then, if any token can move, {"token": i}. The server rolls; with no legal token the turn passes."""
-from . import Illegal, need_turn, roll
+from . import Illegal, need_turn, roll, log
 
 V = 1
 STARTS = [0, 13, 26, 39]            # each seat's start square on the shared track
@@ -52,11 +52,11 @@ def check(state: dict, by: str, move: dict, rng=None):
         r = roll(s, 6, rng)
         s["sixes"] = s["sixes"] + 1 if r == 6 else 0
         if s["sixes"] == 3:
-            s["log"].append({"by": by, "roll": r, "note": "three sixes: turn lost"})
+            log(s, {"by": by, "roll": r, "note": "three sixes: turn lost"})
             s["sixes"] = 0; s["turn"] = _next(s, by)
             return s, s["turn"], None
         if not _movable(s, by, r):
-            s["log"].append({"by": by, "roll": r, "note": "no move"})
+            log(s, {"by": by, "roll": r, "note": "no move"})
             s["sixes"] = 0; s["turn"] = _next(s, by)
             return s, s["turn"], None
         s["pending"] = r
@@ -86,7 +86,7 @@ def check(state: dict, by: str, move: dict, rng=None):
     if new == HOME:
         bonus = True
     s["pending"] = None
-    s["log"].append({"by": by, "roll": r, "token": t, "to": new, "captured": captured})
+    log(s, {"by": by, "roll": r, "token": t, "to": new, "captured": captured})
     if all(x == HOME for x in s["steps"][by]):
         s["result"] = {"winner": by, "draw": False, "scores": {p: sum(1 for x in s["steps"][p] if x == HOME) for p in s["players"]}}
         s["turn"] = None
