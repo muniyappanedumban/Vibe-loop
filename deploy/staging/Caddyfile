@@ -54,6 +54,7 @@
 
 # Public website (landing/). Staging stays out of search engines (robots + noindex from VITE_DEPLOY_ENV=staging).
 {$WEB_HOST:www-staging.vibeloop.dendoadd.in} {
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	encode zstd gzip
 	# §12 website switch (#310): served only when an admin turned this site ON with this address, else 404
 	forward_auth api:8000 {
