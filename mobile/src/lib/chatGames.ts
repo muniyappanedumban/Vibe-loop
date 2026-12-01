@@ -1,7 +1,7 @@
 // R44 #8, play across phones in a chat (vibeloop2 60d776e4, features.chatGames OFF). Pure helpers (tested).
 // Games are our own: Three in a Row (line3), Number Hunch (guess), Word Chain (chain).
 export type ChatGame = { id: string; convId: string; game: 'line3' | 'guess' | 'chain'; players: string[]; turn?: string | null; version: number; status: 'open' | 'done' | 'expired';
-  state: any; seats?: number; expiresAt?: number; mine?: boolean };
+  state: any; seats?: number; minPlayers?: number; expiresAt?: number; mine?: boolean };
 export const GAME_NAMES: Record<ChatGame['game'], string> = { line3: 'Three in a Row', guess: 'Number Hunch', chain: 'Word Chain' };
 export const MAX_OPEN = 3;
 /** A move the server will take: line3 0–8 on an empty cell, guess 1–100, chain one word. Never sends what can't be right. */
@@ -14,5 +14,8 @@ export function validMove(g: ChatGame, move: unknown): boolean {
 /** 409 = someone moved first: say so and show the fresh game. */
 export const STALE = 'Someone moved first. Here is the game now.';
 /** Seats not filled yet: nobody can move (the server answers 'Waiting for a second player'). */
-export const waitingForPlayers = (g: ChatGame) => g.status === 'open' && !!g.seats && g.players.length < g.seats;
+// seats is a MAXIMUM (chain allows 12); the minimum comes from the server's minPlayers, else this list (vibeloop2).
+export const MIN_PLAYERS: Record<ChatGame['game'], number> = { line3: 2, guess: 1, chain: 1 };
+export const minPlayers = (g: ChatGame) => g.minPlayers ?? MIN_PLAYERS[g.game] ?? 1;
+export const waitingForPlayers = (g: ChatGame) => g.status === 'open' && g.players.length < minPlayers(g);
 export const myTurn = (g: ChatGame, me: string | null) => g.status === 'open' && !waitingForPlayers(g) && (!g.turn || g.turn === me);

@@ -8,7 +8,7 @@ import { call, useSession } from '../../lib/api';
 import { onEvent } from '../../lib/realtime';
 import { useConfig } from '../../lib/config';
 import { gamesOn } from '../../lib/games';
-import { GAME_NAMES, MAX_OPEN, STALE, validMove, myTurn, waitingForPlayers, type ChatGame } from '../../lib/chatGames';
+import { GAME_NAMES, MAX_OPEN, STALE, validMove, myTurn, waitingForPlayers, minPlayers, type ChatGame } from '../../lib/chatGames';
 
 export function ChatGamesList({ navigation, route }: any) {
   const on = useConfig(x => gamesOn(x.cfg.features)); const cid: string = route?.params?.convId ?? ''; const { toast, show } = useCToast();
@@ -40,7 +40,7 @@ export function ChatGameRoom({ route }: any) {
   const join = () => call<ChatGame>('POST', `/games/${g.id}/join`).then(setG).catch(e => show(e?.message ?? 'Could not join', true));
   const turn = myTurn(g, me); const s = g.state ?? {};
   return <View style={{ flex: 1 }}><CScreen><View testID={`chat-game-${g.game}`}>
-    <CHeader title={GAME_NAMES[g.game]} sub={g.status === 'done' ? 'Finished' : g.status === 'expired' ? 'Ended after 24 hours' : waitingForPlayers(g) ? `Waiting for ${g.seats! - g.players.length} more player${g.seats! - g.players.length === 1 ? '' : 's'} · they join from this chat's Games` : turn ? 'Your turn' : 'Waiting for the others'} />
+    <CHeader title={GAME_NAMES[g.game]} sub={g.status === 'done' ? 'Finished' : g.status === 'expired' ? 'Ended after 24 hours' : waitingForPlayers(g) ? `Waiting for ${minPlayers(g) - g.players.length} more player${minPlayers(g) - g.players.length === 1 ? '' : 's'} · they join from this chat's Games` : turn ? 'Your turn' : 'Waiting for the others'} />
     {!g.mine && g.status === 'open' ? <CBtn title="Join this game" onPress={join} /> : null}
     {g.game === 'line3' ? <View testID="chat-game-board" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, width: 268, alignSelf: 'center', marginVertical: 16 }}>
       {(s.cells ?? Array(9).fill(null)).map((v: number | null, i: number) => <Pressable key={i} accessibilityRole="button" accessibilityLabel={`Square ${i + 1}${v == null ? '' : v === 0 ? ', X' : ', O'}`} disabled={!turn || v != null} onPress={() => move(i)}
