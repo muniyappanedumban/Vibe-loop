@@ -236,4 +236,5 @@ SHOWN = {**dict.fromkeys(("/addons/b15/wake", "/addons/b3/swaps", "/addons/b4/me
          **dict.fromkeys(("/me/mood-mutes",), OWN)}
 def allowed(path: str) -> str | None: return SHOWN.get(path) or (HUSH if "/conv/{cid}" in path or "/convs/{cid}" in path or path in ("/conv", "/convs") else None)   # the chat list shows the same group chats /conv/{cid} does
 # How many routes of each slice show the ordinary person (SQLite, 30 Nov): the least of two whole runs. Fewer = the sweep proves less than it says.
-LEAST = [10, 7, 6, 10, 8, 6, 10, 9, 7, 8, 6, 6, 5, 6, 4, 10, 4, 10, 7, 5, 7, 7, 5, 9]
+# [13] is 5, not 6: measured 5 on SQLite at 701de9ef and now, and on Postgres (vibeloop6 g_s39all8): the slices are every 24th GET by path, so new routes shift them (CHANGED_EXPECTATIONS, 1 Dec).
+LEAST = [10, 7, 6, 10, 8, 6, 10, 9, 7, 8, 6, 6, 5, 5, 4, 10, 4, 10, 7, 5, 7, 7, 5, 9]
