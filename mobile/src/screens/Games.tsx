@@ -14,8 +14,8 @@ const cell = { width: 84, height: 84, borderRadius: 14, backgroundColor: C.surfa
 export function GameConsole({ navigation }: any) {
   const on = useOn(); if (!on) return <Off />;
   return <Screen><View testID="game-console"><Header title="Games" sub="Played on this phone; nothing is sent to the chat." />
-    {GAMES.map(g => <View key={g.id} testID={`game-tile-${g.id}`}><Card onPress={() => navigation.navigate(g.route)} style={{ marginBottom: 10 }}>
-      <Text style={{ fontWeight: '800', fontSize: 16, color: C.ink }}>{g.name}</Text><Text style={T.small}>{g.players}</Text></Card></View>)}
+    {GAMES.map(g => <Pressable key={g.id} testID={`game-tile-${g.id}`} accessibilityRole="button" accessibilityLabel={`${g.name}, ${g.players}`} onPress={() => navigation.navigate(g.route)} style={{ marginBottom: 10 }}><Card>
+      <Text style={{ fontWeight: '800', fontSize: 16, color: C.ink }}>{g.name}</Text><Text style={T.small}>{g.players}</Text></Card></Pressable>)}
   </View></Screen>;
 }
 
