@@ -34,6 +34,7 @@ services:
       PUBLIC_API_URL: https://${API_HOST}   # absolute links (sandbox checkout, media) never derived from request headers
       MARKETING_URL: ${MARKETING_URL:-}   # landing/ site (e.g. https://${WEB_HOST}); /_site marketing pages 301 there when set
       TRUST_PROXY: "1"
+      ACCESS_TTL_MIN: ${ACCESS_TTL_MIN:-720}   # Security O1: set 60 once testers run the APK with silent refresh (a707fd3a); old APKs would sign out hourly
       GIT_SHA: ${GIT_SHA:-}          # release tag for errors (deploy sets it from the checked-out commit)
       SENTRY_DSN: ${SENTRY_DSN:-}    # optional: forward errors to Sentry (unset = built-in error ring only)
       WEB_CONCURRENCY: "2"
