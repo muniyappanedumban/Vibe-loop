@@ -88,7 +88,7 @@ def create(b: JobIn, u: M.User = Depends(current_user), db: Session = Depends(ge
         af = db.get(M.MediaFile, b.audio.mediaUrl.split("/")[-1].split(".")[0])
         if not af or af.owner_id != u.id or not ((af.mime or "").startswith("audio/") or af.kind == "audio"): raise HTTPException(400, "Use your own uploaded audio for music or voice-over")
     from .user_app import setting
-    most = max(10, min(int(setting(db, "limits.cutroomMaxSec", u) or MAX_TOTAL_SEC), 1800))   # R96: admin key, default 180
+    most = max(10, min(int(setting(db, "limits.cutroomMaxSec", u) or MAX_TOTAL_SEC), 600))   # R96: admin key, default 180
     if total > most: raise HTTPException(400, f"Joined video would be {round(total)} s — keep it under {most} s")
     mix = None
     if b.music or b.voiceOver:
