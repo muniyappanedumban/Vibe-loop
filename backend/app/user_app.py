@@ -123,6 +123,7 @@ SETTINGS = [
     _s("limits.nameMax", "global", "Display name length (at most 60)", "int", 60, True, "R96: admins may lower it under the 60 ceiling", min=10, max=60),
     _s("limits.bioMax", "glow", "Glow bio length (at most 300)", "int", 300, True, "R96", min=20, max=300),
     _s("limits.chatBioMax", "hush", "Hush bio length (at most 140)", "int", 140, True, "R96", min=20, max=140),
+    _s("limits.chatExportMaxMsgs", "hush", "Chat export: newest messages included (at most 20000)", "int", 5000, True, "R96: was MAX_MSGS (the export keeps the newest ones)", min=100, max=20000),
     _s("limits.speakupPerDay", "global", "Speak Up reports per person per day (urgent ones always go through)", "int", 20, True, "R96: was DAILY_CAP in code", min=1, max=200),
     _s("access.maintenance", "global", "Maintenance mode", "bool", False, True, "On: non-staff API calls get 503; the app shows the message."),
     _s("access.maintenanceMessage", "global", "Maintenance message", "str", "We're tuning things up — back soon.", maxLen=200),

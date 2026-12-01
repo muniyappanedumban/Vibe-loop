@@ -49,3 +49,18 @@ def test_admin_value_wins_for_profile_text(client, riya, monkeypatch):
     monkeypatch.setitem(BASE["limits"], "bioMax", 100)
     assert client.patch("/me/profile", headers=riya, json={"social_bio": "b" * 250}).status_code == 422
     assert client.patch("/me/profile", headers=riya, json={"social_bio": "short"}).status_code == 200
+
+
+def test_admin_value_wins_for_chat_export():
+    from app.db import SessionLocal
+    from app import models as M, routes_chat_export as X
+    from unittest import mock
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya"); c = M.Conv(id="c-r96x", title="x", group=False, members=[u.id], created_by=u.id, state={})
+        db.add(c); db.flush()
+        for i in range(150): db.add(M.ChatMsg(conv_id=c.id, sender=u.id, kind="text", text=f"m{i}", at=1000 + i))
+        db.flush()
+        with mock.patch("app.user_app.setting", lambda db, k, u=None: 100 if k == "limits.chatExportMaxMsgs" else None):
+            assert len(X.rows_for(db, c, u)) == 100
+        assert len(X.rows_for(db, c, u)) == 150
+        db.rollback()
