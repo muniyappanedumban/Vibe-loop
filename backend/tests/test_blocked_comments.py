@@ -5,9 +5,9 @@ from app.db import SessionLocal
 from app import models as M
 from tests.test_v6 import u
 
-@contextmanager
 pytestmark = pytest.mark.usefixtures("dated")   # going live, posting and commenting are for known adults (first release)
 
+@contextmanager
 def block(client, a, target):
     assert client.post(f"/edges/block/{target}", headers=a, json={"on": True}).status_code == 200
     try: yield

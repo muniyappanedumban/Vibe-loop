@@ -32,13 +32,20 @@ def bounds(db: Session, u: M.User | None) -> tuple[int, int]:
     return lo, hi
 
 
-def offered(db: Session, u: M.User | None) -> bool:
-    from .realtime import feature
-    return feature(db, u, "fadeChat")
+def _memo(db: Session, u: M.User | None) -> dict:
+    """Asked once per request (a chat list asks for every chat): no query per chat."""
+    k = ("chat_privacy", getattr(u, "id", None)); m = db.info.get(k)
+    if m is None:
+        from .realtime import feature
+        on = feature(db, u, "fadeChat"); lo, hi = bounds(db, u)
+        m = db.info[k] = {"offered": on, "options": [s for s in OPTIONS if lo <= s <= hi] if on else []}
+    return m
 
 
-def options(db: Session, u: M.User | None) -> list[int]:
-    lo, hi = bounds(db, u); return [s for s in OPTIONS if lo <= s <= hi] if offered(db, u) else []
+def offered(db: Session, u: M.User | None) -> bool: return _memo(db, u)["offered"]
+
+
+def options(db: Session, u: M.User | None) -> list[int]: return list(_memo(db, u)["options"])
 
 
 def check(db: Session, u: M.User, sec: int | None):
