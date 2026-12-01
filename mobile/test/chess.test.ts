@@ -16,3 +16,6 @@ test('Chess screen: switch exactly true; registered; moves in UCI', () => {
   const s = readFileSync(new URL('../src/screens/games16/Chess.tsx', import.meta.url), 'utf8'); assert.match(s, /game_chess === true/); assert.match(s, /play\(s, name\(sel\) \+ name\(i\)\)/);
   assert.match(readFileSync(new URL('../src/screens/GamesHub.tsx', import.meta.url), 'utf8'), /chess: 'GameChess'/);
 });
+test('every square is a real button over the drawing (SVG onPress can miss clicks on the web)', () => {
+  const s = readFileSync(new URL('../src/screens/games16/Chess.tsx', import.meta.url), 'utf8'); assert.ok(s.includes('<Pressable key={`b${i}`}'));
+});
