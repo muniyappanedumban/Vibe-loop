@@ -138,14 +138,14 @@ def test_scan_hold_and_review(client, admin, riya):
     q = client.get("/admin/scan-queue", headers=admin).json(); item = next(x for x in q if x["id"] == up["id"])
     assert item["status"] == "pending"
     assert client.post(f"/admin/media/{up['id']}/scan", headers=admin, json={"verdict": "clean"}).json()["status"] == "clean"
-    assert client.get(up["url"]).status_code == 200
+    assert client.get(up["url"], headers=riya).status_code == 200 and client.get(up["url"]).status_code == 404   # cleared; still nobody else's until published (media piece two: unpublished = private)
     up2 = client.post("/media", files={"file": ("j.png", PNG + b"y")}, headers=riya).json()
     client.post(f"/admin/media/{up2['id']}/scan", headers=admin, json={"verdict": "blocked", "addToBlocklist": True, "label": "rules"})
     assert client.get(up2["url"], headers=riya).status_code == 404   # blocked: gone even for the owner
     st = client.get("/me/standing", headers=riya).json(); assert any(m["id"] == up2["id"] for m in st["heldMedia"])
     a = client.post("/appeals", headers=riya, json={"kind": "media", "target": up2["id"], "reason": "It's my own drawing, nothing wrong."}).json()
     client.post(f"/admin/appeals/{a['id']}/decide", headers=admin, json={"decision": "reverse"})
-    assert client.get(up2["url"]).status_code == 200
+    assert client.get(up2["url"], headers=riya).status_code == 200 and client.get(up2["url"]).status_code == 404   # back for its owner; unpublished stays private
 
 # ---------- 7 · incidents ----------
 def test_incident_lifecycle(client, admin, riya):
