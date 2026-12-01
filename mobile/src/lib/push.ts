@@ -44,7 +44,8 @@ export function startPushAuto(nav: { navigate: (r: string, p?: any) => void; isR
   // Tap on a notification → open the screen it points to (data.route / data.params from the server).
   // …but only as the account it was sent to (data.for = the server's mark for this phone's token + that account).
   const { Alert } = require('react-native');
-  const tap = tapped({ token: ownToken, ready: () => { const s = useSession.getState(); return !s.activeId || s.mode !== 'online' || !!s.token; },
+  const tap = tapped({ token: ownToken, ready: () => { if (!(useSession as any).persist?.hasHydrated?.()) return false;   // cold start: the saved accounts aren't read yet (vibeloop5)
+      const s = useSession.getState(); return !s.activeId || s.mode !== 'online' || !!s.token; },
     active: () => useSession.getState().activeId, here: () => useSession.getState().accounts.map((a: { id: string }) => a.id),
     switchTo: id => require('./sync').switchAccount(id), go: (r, p) => nav.navigate(r, p), nav: () => nav.isReady(), after: f => setTimeout(f, 0),
     say: m => Alert.alert('VibeLoop', m), wait: ms => new Promise(res => setTimeout(res, ms)) });
