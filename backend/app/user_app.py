@@ -118,6 +118,9 @@ import importlib as _il
 for _n in range(2, 18):  # add-on batches contribute their own switches
     try: SETTINGS += _il.import_module(f".addons.addon_settings_b{_n}", __package__).SETTINGS
     except ModuleNotFoundError: pass
+# R62 sections of the Creator Growth hub, per mode (vibeloop5): shown only while the master features.<key> is on too. All OFF.
+SETTINGS += [_s(f"defaults.{m}.sections.{k}", m, f"{m.title()}: {k} section", "bool", False, True, "Shown in this mode only while its master switch is on (Admin → Sections).")
+             for m in ("hush", "glow") for k in ("creatorGrowth", "learningCentre", "videoGuide", "captionGuide", "algorithmGuide", "creatorAnalytics", "audienceGrowth", "adsGuide")]
 BY_PATH = {s["path"]: s for s in SETTINGS}
 OWNED_TOP = ("defaults", "access", "security", "privacy", "safety", "spam", "addons")  # top-level keys this module owns entirely; "limits" is shared (fees etc. stay elsewhere)
 LEGACY_LIMITS = {"maxAccounts", "maxGroupSize", "statusHours", "editWindowMin", "undoWindowMin"}

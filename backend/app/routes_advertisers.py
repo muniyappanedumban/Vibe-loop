@@ -324,8 +324,9 @@ def report(db: Session, c: A.Campaign) -> dict:
             "metricsNote": "Impressions count once per viewer per hour; clicks, views and completions once per viewer per day. Completions are never charged."}
 
 @router.get("/business/campaigns/{cid}/report")
-def my_report(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _, c = owned_campaign(db, u, cid); return report(db, c)
+def my_report(cid: str, window: Literal["1h", "24h", "7d", "all"] | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _, c = owned_campaign(db, u, cid); r = report(db, c)
+    return {**r, **CR.window_report(db, c, window)} if window else r   # R62: ?window adds the time-window figures (same shape plus window fields)
 
 @router.get("/business/campaigns/{cid}/report.csv")
 def my_report_csv(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
