@@ -429,10 +429,14 @@ def approval(b: ApprovalIn, u: M.User = Depends(require("creator", "owner")), db
     if b.action not in ("publish", "payout", "message"): raise HTTPException(400, "Unknown action")
     signed, tok = issue_approval(db, u, b.action, b.payload); audit(db, u.handle, "token.issue", f"{b.action} · {tok.jti}"); db.commit()
     return {"token": signed, "id": tok.jti, "expiresAt": tok.expires_at}
-class PublishIn(BaseModel): visibility: Literal["public", "unlisted", "supporters"]; approvalToken: str = Field(max_length=2048); rights: dict
+class PublishIn(BaseModel):   # visibility: only "public" is kept (release visibility); any other word gets the plain answer in publish
+    visibility: str = Field(max_length=20); approvalToken: str = Field(max_length=2048); rights: dict
 @app.post("/loops/{loop_id}/publish")
 def publish(loop_id: str, b: PublishIn, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
     l = own_loop(db, u, loop_id)
+    # nothing in the server keeps anybody out of a Loop "unlisted" or "supporters": never take a promise that isn't kept. Before
+    # the token: an app that still offers them keeps its approval.
+    if b.visibility != "public": raise HTTPException(422, "A Loop can only be released as public. Unlisted and supporters-only aren't available.")
     from .v2common import publishing_open; publishing_open(db)
     sc = loop_score(l, db.scalars(select(M.Reaction).where(M.Reaction.loop_id == l.id)).all())
     if sc is None or sc < l.min_score: raise HTTPException(409, f"Loop Score must reach {l.min_score}")
