@@ -95,3 +95,27 @@ def test_drop_draft(client, admin):
     client.put("/admin/prices/leads.lead_report_export", headers=admin, json={"price": 900})
     assert client.delete("/admin/prices/leads.lead_report_export/draft", headers=admin).json()["draft"] is None
     assert client.get("/admin/prices", headers=admin).json()["drafts"] == 0
+
+
+def test_paid_services_are_adults_only(client, riya):
+    db = SessionLocal(); u = db.get(M.User, "usr_riya"); u.profile = {**(u.profile or {}), "teen": True}; db.commit(); db.close()
+    try:
+        assert client.post("/pricing/quote", headers=riya, json={"items": [{"code": "credit_packs.basic_package"}]}).status_code == 403
+    finally:
+        db = SessionLocal(); u = db.get(M.User, "usr_riya"); u.profile = {k: v for k, v in (u.profile or {}).items() if k != "teen"}; db.commit(); db.close()
+
+
+def test_verification_fee_refunded_when_not_reviewed(client, riya, sandbox):
+    from app import models_recon as RR
+    from sqlalchemy import select
+    q = client.post("/pricing/quote", headers=riya, json={"items": [{"code": "verification.company_verification_review"}, {"code": "credit_packs.mini_package"}]}).json()
+    r = client.post(f"/pricing/quotes/{q['id']}/confirm", headers=riya, json={}).json()
+    db = SessionLocal()
+    assert PB.refund_unreviewed(db, r["orderId"], "expired") is None  # not paid yet
+    db.close(); _pay(client, r); db = SessionLocal()
+    got = PB.refund_unreviewed(db, r["orderId"], "expired past SLA"); db.commit()
+    assert got["amount"] == 4900  # only the refundable ₹49 line, not the credit pack
+    assert PB.refund_unreviewed(db, r["orderId"], "again") is None  # idempotent
+    rows = db.scalars(select(RR.Refund).where(RR.Refund.order_id == r["orderId"])).all()
+    assert len(rows) == 1 and rows[0].status == "requested" and rows[0].requested_by == "system:price_book"
+    db.close()

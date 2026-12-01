@@ -158,7 +158,7 @@ def qj(db: Session, q: ServiceQuote) -> dict:
 
 @router.post("/pricing/quote")
 def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    v = ensure(db); lines: dict[str, dict] = {}
+    adults_only(u); v = ensure(db); lines: dict[str, dict] = {}
     for ln in b.items:
         i = db.get(PriceItem, ln.code)
         if not i or not i.active: raise HTTPException(400, f"Not available: {ln.code}")
@@ -177,6 +177,7 @@ class ConfirmIn(BaseModel): provider: str = Field(default="razorpay", pattern="^
 
 @router.post("/pricing/quotes/{qid}/confirm")
 def confirm(qid: str, b: ConfirmIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    adults_only(u)
     q = db.get(ServiceQuote, qid, with_for_update=True)
     if not q or q.user_id != u.id: raise HTTPException(404, "Quote not found")
     if q.order_id: raise HTTPException(409, "This quote already has an order")
@@ -190,6 +191,30 @@ def confirm(qid: str, b: ConfirmIn, u: M.User = Depends(current_user), db: Sessi
     oid = res["orderId"]; q.order_id = oid
     db.add_all(OrderLine(order_id=oid, code=x["code"], name=x["name"], unit_price=x["unitPrice"], qty=x["qty"], amount=x["amount"], refundable=x["refundable"]) for x in q.lines)
     db.commit(); return {**res, "quote": qj(db, q)}
+
+def adults_only(u: M.User):
+    """Owner rule (India-only spec §08/§10): paid services are 18+. Same signal Reach uses for business accounts."""
+    if (u.profile or {}).get("teen"): raise HTTPException(403, "Paid services are for adults (18+)")
+
+UNREVIEWED = "verification not reviewed"
+
+def refund_unreviewed(db: Session, order_id: str, reason: str) -> dict | None:
+    """The ₹49 verification review is refundable when NO review is performed (expired past SLA, withdrawn before review,
+    staff unable to review). Never call it on verified/rejected: payment never buys approval.
+    Requests a refund of the paid, refundable lines through the normal refund path (models_recon.Refund "requested" →
+    finance returns the money in the provider dashboard and marks it processed → ledger reversal). Idempotent per order.
+    Does not commit; the caller commits with its own state change."""
+    from . import models_recon as RR
+    o = db.get(M.Order, order_id)
+    if not o or o.status != "paid": return None
+    if db.scalar(select(RR.Refund).where(RR.Refund.order_id == o.id, RR.Refund.reason.like(UNREVIEWED + "%"))): return None
+    lines = list(db.scalars(select(OrderLine).where(OrderLine.order_id == o.id, OrderLine.refundable.is_(True), OrderLine.status == "paid")))
+    amount = sum(x.amount for x in lines)
+    if amount <= 0: return None
+    r = RR.Refund(order_id=o.id, amount=min(amount, o.amount), reason=f"{UNREVIEWED}: {reason.strip()}"[:200], requested_by="system:price_book")
+    db.add(r); db.flush()
+    audit(db, "system:price_book", "refund.request", f"{r.id} order {o.id} amount {r.amount} unreviewed")
+    return {"refundId": r.id, "amount": r.amount}
 
 def on_paid(db: Session, o: M.Order):
     """Called from routes_money.mark_paid (verified provider webhook only)."""
