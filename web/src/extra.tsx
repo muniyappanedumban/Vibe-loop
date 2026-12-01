@@ -6,7 +6,7 @@
    non-ad business tools in the web app. */
 import { placeTargets } from './placeTargets';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { api, ApiError, download, getToken, mediaSrc, num, rupees, saveBlob, setToken, toCsv, WEB_APP_URL, type Campaign, type Report } from './api';
+import { api, ApiError, download, getRefresh, getToken, mediaSrc, num, rupees, saveBlob, setToken, toCsv, WEB_APP_URL, type Campaign, type Report } from './api';
 import { Empty, ErrorBox, Field, FormError, Gate, Loading, Stat, Status, useAction, useLoad } from './ui';
 
 export const missing = (e: unknown) => e instanceof ApiError && (e.status === 404 || e.status === 405);
@@ -15,15 +15,18 @@ const optional = <T,>(p: Promise<T>) => p.catch(e => { if (missing(e)) return nu
 // ---------- 1. accounts on this browser tab + organisation workspace ----------
 // Same rule as the token itself: sessionStorage only, closing the tab signs every account out.
 const ACC = 'vibeloop.adworks.accounts';
-type Acc = { token: string; handle: string; name: string };
+type Acc = { token: string; refresh?: string | null; handle: string; name: string };
 export const savedAccounts = (): Acc[] => { try { return JSON.parse(sessionStorage.getItem(ACC) ?? '[]'); } catch { return []; } };
 const saveAccounts = (a: Acc[]) => { try { sessionStorage.setItem(ACC, JSON.stringify(a.slice(0, 5))); } catch { /* blocked */ } };
 
 /** Remember the account that is signed in now (called once the workspace knows who it is). */
 export function rememberCurrent(handle: string, name: string) {
   const t = getToken(); if (!t) return;
-  saveAccounts([{ token: t, handle, name }, ...savedAccounts().filter(a => a.handle !== handle)]);
+  saveAccounts([{ token: t, refresh: getRefresh(), handle, name }, ...savedAccounts().filter(a => a.handle !== handle)]);
 }
+// A silent refresh rotates the pair: the saved copy follows, so switching back doesn't offer a used refresh token.
+addEventListener('vl-token-rotated', e => { const { was, now, refresh } = (e as CustomEvent<{ was: string; now: string; refresh: string | null }>).detail;
+  saveAccounts(savedAccounts().map(a => a.token === was ? { ...a, token: now, refresh } : a)); });
 export function forgetCurrent() { const t = getToken(); saveAccounts(savedAccounts().filter(a => a.token !== t)); }
 
 export function AccountSwitcher({ current }: { current: string }) {
@@ -33,7 +36,7 @@ export function AccountSwitcher({ current }: { current: string }) {
     <div className="switcher">
       <button className="btn btn--link" aria-expanded={open} onClick={() => setOpen(!open)}>Switch business ▾</button>
       {open && <div className="card switcher__menu" role="menu">
-        {others.map(a => <button key={a.handle} role="menuitem" className="btn btn--block" onClick={() => setToken(a.token)}>{a.name} <span className="muted">{a.handle}</span></button>)}
+        {others.map(a => <button key={a.handle} role="menuitem" className="btn btn--block" onClick={() => setToken(a.token, a.refresh ?? null)}>{a.name} <span className="muted">{a.handle}</span></button>)}
         {!others.length && <p className="muted small">Only this account is signed in on this tab.</p>}
         <button role="menuitem" className="btn btn--link" onClick={() => setToken(null)}>+ Sign in to another business account</button>
       </div>}

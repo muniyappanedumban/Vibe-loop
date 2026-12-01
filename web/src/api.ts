@@ -1,6 +1,7 @@
 /** Adworks web — API client. Uses the shared VibeLoop identity (/auth/login, /auth/mfa/verify): no second credential system.
  *  The token lives in sessionStorage only (closing the tab signs out), never localStorage. The server authorises every call;
  *  nothing here decides prices, entitlements or whether a payment succeeded. */
+import { after401, makeRefresher, type RefreshDeps } from './tokenRefresh';
 export const API_URL: string = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:8787';
 export const WEB_APP_URL: string = (import.meta.env.VITE_WEB_APP_URL as string | undefined) || '/app/';
 const KEY = 'vibeloop.adworks.token';
@@ -11,10 +12,29 @@ export class ApiError extends Error {
 }
 
 export const getToken = () => { try { return sessionStorage.getItem(KEY); } catch { return null; } };
-export function setToken(t: string | null) {
-  try { if (t) sessionStorage.setItem(KEY, t); else sessionStorage.removeItem(KEY); } catch { /* storage blocked */ }
+const RT = KEY + '.refresh';      // the refresh token: same rule, sessionStorage only
+export const getRefresh = () => { try { return sessionStorage.getItem(RT); } catch { return null; } };
+/** Sign in as `t` (with its refresh token when the server gave one), or sign out with null (both are dropped). */
+export function setToken(t: string | null, refresh?: string | null) {
+  try {
+    if (t) sessionStorage.setItem(KEY, t); else sessionStorage.removeItem(KEY);
+    if (t && refresh) sessionStorage.setItem(RT, refresh); else if (!t || refresh === null) sessionStorage.removeItem(RT);
+  } catch { /* storage blocked */ }
   dispatchEvent(new Event('vl-auth'));
 }
+
+/** Security O1: an expired access token is swapped once for a new pair (POST /auth/refresh) and the call is sent again.
+ *  Concurrent 401s share that one refresh; a refused refresh signs out once (web/src/tokenRefresh.ts, tested). */
+const refreshDeps: RefreshDeps = {
+  getToken, getRefresh,
+  post: async rt => {
+    const r = await fetch(API_URL + '/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: rt }), cache: 'no-store', credentials: 'omit' });
+    return { status: r.status, data: await r.json().catch(() => null) };
+  },
+  save: (t, rt, was) => { setToken(t, rt); dispatchEvent(new CustomEvent('vl-token-rotated', { detail: { was, now: t, refresh: rt } })); },
+  signOut: () => setToken(null),
+};
+const refresh = makeRefresher(refreshDeps);
 
 /** A sensitive route answers 401 {detail: {code: "step_up_required", scope, methods}}: the sheet (StepUp.tsx) asks, and the request
  *  is sent once more with X-Step-Up. Cancelling, or a wrong password in the sheet, signs nobody out. */
@@ -32,7 +52,7 @@ async function confirmed(n: StepUpNeed, began: string | null): Promise<string> {
   return t;
 }
 
-export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}, stepUp?: string): Promise<T> {
+export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}, stepUp?: string, retried = false): Promise<T> {
   const headers: Record<string, string> = {};
   const tok = getToken();
   if (tok) headers.Authorization = `Bearer ${tok}`;
@@ -51,7 +71,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     const need = needOf(res.status, data);
     if (need) {
       if (stepUp) throw new ApiError(need.message ?? "Confirm it's you to continue", 401);
-      return api<T>(path, opts, await confirmed(need, tok));
+      return api<T>(path, opts, await confirmed(need, tok), retried);
     }
     const d = (data as { detail?: unknown } | null)?.detail;
     const msg = typeof d === 'string' ? d
@@ -59,7 +79,11 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
       : d && typeof d === 'object' && 'message' in d ? String((d as { message: unknown }).message)
       : `Request failed (${res.status})`;
     const wrong = (data as { code?: string } | null)?.code === 'step_up_wrong';   // a wrong password in the sheet isn't a sign-out; an expired token is
-    if (res.status === 401 && tok && !wrong && getToken() === tok) setToken(null);   // a late answer to an earlier sign-in ends nobody else's
+    if (res.status === 401 && !wrong) {      // refresh once and send again, or sign out once (a late answer to an earlier sign-in ends nobody else's)
+      const code = (d && typeof d === 'object' ? (d as { code?: unknown }).code : undefined);
+      const next = await after401(refreshDeps, refresh, tok, retried || !!stepUp, code, path);
+      if ('retryWith' in next) return api<T>(path, opts, stepUp, true);
+    }
     throw new ApiError(msg, res.status);
   }
   return data as T;
