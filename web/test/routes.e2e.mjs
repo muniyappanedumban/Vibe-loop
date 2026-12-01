@@ -17,5 +17,13 @@ ok(await p.locator('#auth-h').isVisible(), '"Open Adworks" leads to the Glow Adw
 await p.goto(base + '/#/campaigns');
 await p.locator('#auth-h').waitFor({ timeout: 5000 }).catch(() => {});
 ok(await p.locator('#auth-h').isVisible(), 'a workspace page asks to sign in first when signed out');
+const c2 = await b.newContext({ viewport: { width: 1440, height: 900 } }); const p3 = await c2.newPage();      // signed in (R26 advertiser type on the business profile)
+await p3.addInitScript(() => sessionStorage.setItem('vibeloop.adworks.token', 'demo-token'));
+await p3.route('**/business/account', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'adv_1', advertiserType: 'professional', businessName: 'Demo Shop', legalName: '', email: '', phone: '', category: 'food', website: '', address: '', taxId: '', representative: '', status: 'verified', reviewNote: null, wallet: 0, at: 0 }) }));
+await p3.route('**/me', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"handle":"@demo","name":"Demo"}' }));
+await p3.route('**/business/brands**', r => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+await p3.goto(base + '/#/profile');
+await p3.getByText('Professional account').waitFor({ timeout: 5000 }).catch(() => {});
+ok(await p3.getByText('Professional account').isVisible(), 'the business profile shows the advertiser type the server derives (R26)');
 ok(!errors.length, 'no page errors ' + errors.join(' | '));
 await b.close(); console.log(fail ? `${fail} failed` : 'all passed'); process.exit(fail ? 1 : 0);
