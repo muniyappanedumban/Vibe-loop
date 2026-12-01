@@ -253,7 +253,8 @@ def km_between(a: tuple[float, float], b: tuple[float, float]) -> float:
     return 6371 * 2 * math.asin(math.sqrt(h))
 
 def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
-    if not b.name.strip(): b.name = f"Campaign {__import__('datetime').datetime.utcfromtimestamp(b.startAt / 1000):%d %b %Y}"   # R61: the name is optional
+    if not b.name.strip():   # R61: the name is optional; named after its start day in IST
+        import datetime as _dt; b.name = f"Campaign {_dt.datetime.fromtimestamp(b.startAt / 1000, _dt.timezone(_dt.timedelta(hours=5, minutes=30))):%d %b %Y}"
     pol = policy(db)
     if b.budget < pol["minBudget"]: raise HTTPException(400, f"Minimum budget is ₹{pol['minBudget'] / 100:g}")
     if b.endAt <= b.startAt: raise HTTPException(400, "End must be after start")
