@@ -102,6 +102,7 @@ for _k in ("worthit", "worthitBest", "worthitReviews", "worthitShops", "oneTap",
            "oneTapHotels", "oneTapGifts", "oneTapDeals", "oneTapOrders", "location"): BASE["features"].setdefault(_k, False)
 BASE["features"]["qrTokens"] = False  # HGV2-09 scoped QR invite tokens (routes_qr.py) — off until the app scanner ships
 BASE["features"]["savedSearches"] = False  # ONE LIST 923 saved searches (routes_saved_search.py) — off until an admin switches it on
+BASE["features"]["scheduledLive"] = False  # ONE LIST 1016 scheduled live (routes_live_schedule.py) — off until an admin switches it on
 BASE["features"].update(dict.fromkeys(("groupInvites", "collabRequests", "discover", "recall", "postArchive"), True))  # owner 30 Nov: a switch for every section; ON = as today (SECTIONS_WITHOUT_SWITCH_vibeloop2)
 BASE["features"].update({k: True for k in ("createHub", "feedPrefs", "library", "loops", "studioFx", "addonsHub", "catalog", "earn", "insights", "keepers",
                                              "levelUp", "memeMaker", "posterMaker") if k not in BASE["features"]})  # the app hides these sections by them (vibeloop4's Gate); ON = as today.

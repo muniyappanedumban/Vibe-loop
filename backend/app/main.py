@@ -124,6 +124,7 @@ app.include_router(media_router)
 app.include_router(routes_identity.router)
 from . import routes_topics; app.include_router(routes_topics.router)  # ONE LIST 1149 Topic Follow
 from . import routes_saved_search; app.include_router(routes_saved_search.router)  # ONE LIST 923 saved searches
+from . import routes_live_schedule; app.include_router(routes_live_schedule.router)  # ONE LIST 1016 scheduled live
 from . import auth_otp; app.include_router(auth_otp.router)  # #137 phone + email OTP sign-up/login
 from . import routes_security, routes_trust, routes_addons
 app.include_router(routes_addons.router)

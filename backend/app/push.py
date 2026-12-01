@@ -24,7 +24,7 @@ SYNC = False  # tests: run sends inline
 CATEGORY = {"message": "messages", "mention": "social", "friend": "social", "ping": "messages", "town": "messages", "status": "messages",
             "call": "calls", "call_invite": "calls", "group_call": "calls",
             "reaction": "social", "comment": "social", "like": "social", "follow": "social", "follow_request": "social", "follow_accepted": "social",
-            "blink": "social", "post": "social",
+            "blink": "social", "post": "social", "live": "social",  # live: a scheduled live you asked to be reminded of has started
             "gift": "money", "earning": "money", "payment": "money", "subscription": "money", "business": "money", "tip": "money",
             "orbit": "location",
             "campaign": "social",  # ADMIN-7 marketing campaigns: off with the Social push switch
