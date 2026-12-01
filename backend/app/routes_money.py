@@ -59,11 +59,11 @@ def inr(amount: int, currency: str = "INR") -> dict:
     sym = next((c["symbol"] for c in DEFAULT_COUNTRIES.values() if c["currency"] == currency), currency + " ")
     return {"amount": amount, "currency": currency, "display": display(amount, sym)}
 
-def plan_json(db, p: M.Plan, country: str, u: M.User | None = None) -> dict:
+def plan_json(db, p: M.Plan, country: str, u: M.User | None = None, mt: dict | None = None) -> dict:
     from .plan_extras import meta, area_price
     from .routes_subs import plan_features
     from . import gst
-    pr = price_for(db, p.prices or {}, country); mt = meta(db, p.id)
+    pr = price_for(db, p.prices or {}, country); mt = mt if mt is not None else meta(db, p.id)
     if u is not None: pr = area_price(db, u, p.id, pr, mt)
     g = gst.settings(db) if gst.on(db) else None
     return {"id": p.id, "name": p.name, "perks": p.perks or [], "period": p.period, "price": pr, "demo": p.demo, **mt,
@@ -232,7 +232,8 @@ def plans(module: Literal["glow", "hush"] | None = None, u: M.User = Depends(cur
     gate(db, u, "subscriptions"); c = country_of(u)
     from .plan_extras import offered, meta as _meta
     ps = list(db.scalars(select(M.Plan).where(M.Plan.active == True).order_by(M.Plan.sort, M.Plan.at)))  # noqa: E712
-    out = [plan_json(db, p, c, u) for p in ps if offered(db, u, p.id, _meta(db, p.id))]     # where-am-I is asked once per request
+    ms = {p.id: _meta(db, p.id) for p in ps}                                                  # one read of each plan's extras
+    out = [plan_json(db, p, c, u, ms[p.id]) for p in ps if offered(db, u, p.id, ms[p.id])]   # where-am-I is asked once per request
     return [x for x in out if not module or x["module"] in (module, "both")]
 
 @router.get("/money/fee-quote")
