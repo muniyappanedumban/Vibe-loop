@@ -1104,6 +1104,7 @@ from . import ai_feed  # noqa: F401  R71 learned feed weights (features.ai_feed,
 from . import ai_abuse  # noqa: F401  R71 hurtful-comment fold (features.ai_abuse, OFF)
 from . import ai_saathi  # noqa: F401  R71 Saathi model (registers features.ai_saathi, OFF)
 from . import ai_search; app.include_router(ai_search.router)  # R71 click-trained Glow search order (features.ai_search OFF)
+from . import competitions; app.include_router(competitions.router)  # R78 competitions, badges, Gaming Passport (features.competitions/passport OFF)
 from . import ai_signup; app.include_router(ai_signup.router)  # R71 sign-up spam score → staff review (features.ai_signup OFF)
 from . import media_helpers; app.include_router(media_helpers.router)  # R71 area 12: cover candidates (features.mediaHelpers OFF)
 from . import video_ops; app.include_router(video_ops.router)  # R49 automatic edit suggestions (silence, scenes; OFF) + usage
