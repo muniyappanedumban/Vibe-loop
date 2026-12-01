@@ -6,7 +6,7 @@ from tests.conftest import login
 
 def u(c, id): return login(c, f"{id}@demo.vibeloop.app")
 def on(client, admin, flag=True):
-    r = client.put("/admin/config/base", headers=admin, json={"features": {"orbit": flag}}); assert r.status_code == 200, r.text
+    r = client.put("/admin/config/base", headers=admin, json={"features": {"orbit": flag, "nearby": flag}}); assert r.status_code == 200, r.text
 def db_do(fn):
     db = SessionLocal()
     try: out = fn(db); db.commit(); return out
@@ -52,7 +52,7 @@ def test_only_friends_valid_ttl_and_limits(client, riya, admin):
     assert client.post("/orbit/shares", headers=riya, json={"viewerIds": ["usr_riya"], "ttlMin": 15}).status_code == 400
     assert client.post("/orbit/shares", headers=riya, json={"viewerIds": ["u1"], "ttlMin": 30}).status_code == 400    # not an offered TTL
     assert client.put("/orbit/me/location", headers=riya, json={"lat": 1, "lng": 1}).status_code == 409             # not sharing → nothing stored
-    client.put("/admin/config/base", headers=admin, json={"features": {"orbit": True}, "limits": {"orbitMaxViewers": 1, "orbitTtl1Min": 5}})   # base layer is replaced as a whole
+    client.put("/admin/config/base", headers=admin, json={"features": {"orbit": True, "nearby": True}, "limits": {"orbitMaxViewers": 1, "orbitTtl1Min": 5}})   # base layer is replaced as a whole
     assert client.get("/orbit/status", headers=riya).json()["ttlOptionsMin"] == [5, 60, 480]
     assert client.post("/orbit/shares", headers=riya, json={"viewerIds": ["u1", "u3"], "ttlMin": 5}).status_code == 400
 
