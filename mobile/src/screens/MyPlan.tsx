@@ -20,9 +20,9 @@ export function MyPlan({ navigation }: any) {
     if (money) call<Plan[]>('GET', '/money/plans').then(p => alive.current && setPlans(Array.isArray(p) ? p : [])).catch(() => {});
   };
   useEffect(() => { alive.current = true; load(); return () => { alive.current = false; }; }, []);
-  const act = async (path: string, body: any, done: (s: Sub) => string) => {
+  const act = async (path: 'cancel' | 'resume' | 'change', body: any, done: (s: Sub) => string) => {
     if (busy) return; setBusy(true);
-    try { const s = await call<any>('POST', `/me/subscription/${path}`, body); if (!alive.current) return; if (isSub(s)) show(done(s)); setAsk(null); await load(); }
+    try { const s = await (path === 'cancel' ? call<any>('POST', '/me/subscription/cancel', body) : path === 'resume' ? call<any>('POST', '/me/subscription/resume', body) : call<any>('POST', '/me/subscription/change', body)); if (!alive.current) return; if (isSub(s)) show(done(s)); setAsk(null); await load(); }
     catch (e: any) { if (alive.current) { show(e.message, 'err'); await load(); } } finally { if (alive.current) setBusy(false); }
   };
   const s = sub ?? null, w = s ? says(s, isTrial(history)) : null, plan = s ? plans.find(p => p.id === s.planId) : null, rest = s ? others(s, plans) : [], pay = s ? offer(s, money, Date.now(), plan) : null;
