@@ -178,15 +178,29 @@ def suggestions(limit: int = Query(12, ge=1, le=30), u: M.User = Depends(current
     for a, v in pop:
         if a in skip: continue
         score[a] = score.get(a, 0) + min(v or 0, 500_000) / 50_000; why.setdefault(a, "Popular on Glow")
+    from . import ai_suggest as AS
+    smart = AS.on(db, u); fs = {}
+    if smart:   # R71: friend-of-a-friend + learned order (features.ai_suggest OFF → exactly the old list)
+        mut = AS.fof(db, u, following); top = max(score.values() or [1])
+        for a in set(score) | set(mut):
+            if a in skip: continue
+            fs[a] = AS.feats(mut.get(a, 0), why.get(a, "").startswith("Posts about"), score.get(a, 0) / top if top else 0)
+            if a not in why: why[a] = "Followed by people you follow"
+        w = AS.weights(db, u); score = {a: sum(w[k] * f[k] for k in w) for a, f in fs.items()}
     ids = sorted(score, key=lambda x: -score[x])[: limit * 2]
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(ids)))} if ids else {}
     out = []
+    from .adult import is_minor
+    me_minor = is_minor(u)
     for i in ids:
         x = users.get(i)
         from .leaving import leaving
         if not x or x.suspended or leaving(x) or prof(x)["hidden"] or blocked_between(db, u.id, x.id): continue
+        if smart and is_minor(x) != me_minor: continue                     # never across the teen/adult line
         out.append({"user": user_json(x), "reason": why[i], "private": bool(prof(x)["social_private"])})
         if len(out) >= limit: break
+    if smart and out:
+        AS.log(db, u, [(o["user"]["id"], fs[o["user"]["id"]]) for o in out if o["user"]["id"] in fs]); db.commit()
     return out
 
 
