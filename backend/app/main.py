@@ -859,6 +859,7 @@ from . import routes_account_mode; app.include_router(routes_account_mode.router
 from . import routes_pro_profile; app.include_router(routes_pro_profile.router)  # HGV2-03 professional profile + verification desk
 from . import routes_org; app.include_router(routes_org.router)  # HGV2-04 organisation workspace on the business account
 from . import routes_qr; app.include_router(routes_qr.router)  # HGV2-09 scoped QR invite tokens (features.qrTokens)
+from . import motion_cfg; app.include_router(motion_cfg.router)  # 266-place motion & graphics (owner approved 28 Nov)
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
 from . import routes_deactivate; app.include_router(routes_deactivate.router)  # EM-17-044 temporary deactivation, reactivate on sign-in
 from . import routes_admin_extras; app.include_router(routes_admin_extras.router)  # CAT10K admin: audit/roles CSV, warn user, cache stats

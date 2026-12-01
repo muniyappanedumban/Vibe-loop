@@ -1,6 +1,7 @@
 // System states the owner spec lists (EM-17-137 slow network, EM-17-146 optional update, EM-17-151 unexpected error).
 // Mounted once in App.tsx. None of them blocks the app: the update note can be dismissed per version, the slow-network
 // pill disappears when requests get fast again, and the error screen offers Try again (remounts the app tree).
+import { MotionArt } from './MotionArt';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -82,6 +83,7 @@ export function StatusPanel({ status, message, onRetry, empty }: { status?: numb
   const body = empty ?? ({ forbidden: 'It may be private, or the owner limited who can see it.', gone: 'It may have been removed or expired.', region: 'This isn’t offered where you are yet.', offline: 'Check your connection and try again.', error: message ?? 'Please try again.' } as any)[kind];
   return (
     <View accessibilityRole="summary" style={{ alignItems: 'center', padding: 24 }}>
+      {kind === 'empty' ? <MotionArt slot="admin.empty_state_art" motionKey="admin.empty_state_art" kind="float" style={{ width: 140, height: 110, marginBottom: 10 }} /> : null}
       <Text style={{ fontSize: 18, fontWeight: '800', textAlign: 'center', color: '#0E1838' }}>{title}</Text>
       <Text style={{ textAlign: 'center', color: '#5B6178', marginTop: 6 }}>{body}</Text>
       {onRetry && (kind === 'offline' || kind === 'error') ? <Pressable onPress={onRetry} accessibilityRole="button" style={{ marginTop: 14 }}><Text style={{ color: '#6C3BFF', fontWeight: '800' }}>Try again</Text></Pressable> : null}

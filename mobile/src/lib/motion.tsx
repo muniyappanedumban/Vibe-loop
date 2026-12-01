@@ -2,7 +2,7 @@
 // no extra native module). Every helper respects the system "Reduce Motion" setting: when it is on, things appear
 // instantly and nothing bounces, pulses or shimmers.
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Pressable, PressableProps, Text, TextStyle, View, ViewStyle, StyleProp } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Image, Pressable, PressableProps, Text, TextStyle, View, ViewStyle, StyleProp } from 'react-native';
 import { C } from '../theme/tokens';
 
 let reduce = false; const subs = new Set<(v: boolean) => void>();
@@ -85,7 +85,7 @@ export function PopIn({ on = true, children, style }: { on?: boolean; children: 
 
 /** One-off celebration: emoji burst that rises and fades (first Drop, streaks, milestones). */
 export function Celebrate({ show, emoji = ['✨', '🎉', '🔥', '💫', '🥳'], onDone }: { show: boolean; emoji?: string[]; onDone?: () => void }) {
-  const rm = useReduceMotion(); const parts = useRef(Array.from({ length: 10 }, () => new Animated.Value(0))).current;
+  const rm = useReduceMotion(); const shapeArt = useMotionArt('admin.confetti_shapes'); const shapeOn = useMotion('admin.confetti_shapes'); const shape = shapeOn ? shapeArt : null; const parts = useRef(Array.from({ length: 10 }, () => new Animated.Value(0))).current;
   useEffect(() => {
     if (!show) return;
     if (rm) { const t = setTimeout(() => onDone?.(), 600); return () => clearTimeout(t); }
@@ -98,7 +98,48 @@ export function Celebrate({ show, emoji = ['✨', '🎉', '🔥', '💫', '🥳'
       {rm ? <Text style={{ fontSize: 48 }}>{emoji[0]}</Text> : parts.map((p, i) => {
         const x = (i - 4.5) * 22; return (
           <Animated.Text key={i} style={{ position: 'absolute', fontSize: 30, opacity: p.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 1, 0] }),
-            transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, x * 1.6] }) }, { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [20, -160 - (i % 3) * 40] }) }, { scale: p.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0.4, 1.2, 0.9] }) }] }}>{emoji[i % emoji.length]}</Animated.Text>); })}
+            transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, x * 1.6] }) }, { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [20, -160 - (i % 3) * 40] }) }, { scale: p.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0.4, 1.2, 0.9] }) }] }}>{shape ? <Image source={{ uri: artUri(shape.url) }} style={{ width: 28, height: 28 }} /> : emoji[i % emoji.length]}</Animated.Text>); })}
     </View>
   );
+}
+
+// ---------------- 266-place switches (owner approved 28 Nov 2026; .coord/MOTION_CATALOGUE_266.json) ----------------
+// Every animated place asks useMotion('<key>'). It is false when: the admin master switch is off
+// (Theme Studio → theme.<social|chat>.motion.enabled), the place's area or the place itself is switched off
+// (config `motion`), or the phone's Reduce Motion is on. Unknown keys are off (typos never animate).
+import CATALOGUE from './motionCatalogue.json';
+import { useConfig } from './config';
+type Row = { key: string; area: string; default: boolean; upload: boolean; heavy: boolean };
+const ROWS: Record<string, Row> = Object.fromEntries((CATALOGUE as Row[]).map(r => [r.key, r]));
+export function motionAllowed(cfg: any, key: string, reduced: boolean): boolean {
+  const r = ROWS[key]; if (!r || reduced) return false;
+  const mod = key.startsWith('hush.') ? 'chat' : 'social';
+  if (cfg?.theme?.[mod]?.motion?.enabled === false) return false;
+  const m = cfg?.motion ?? {};
+  if (m.areas?.[r.area] === false) return false;
+  const p = m.places?.[key];
+  return typeof p === 'boolean' ? p : r.default;
+}
+export function useMotion(key: string): boolean {
+  const rm = useReduceMotion(); const cfg = useConfig(s => s.cfg);
+  return motionAllowed(cfg, key, rm);
+}
+/** Admin artwork for a slot (GET /motion/assets, cached for the session). null → use the built-in art. */
+let assets: Record<string, { url: string; alt: string }> | null = null; let loading: Promise<void> | null = null; const aSubs = new Set<() => void>();
+export function useMotionArt(key: string): { url: string; alt: string } | null {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const f = () => tick(x => x + 1); aSubs.add(f);
+    if (!assets && !loading) {
+      const { call } = require('./api');
+      loading = call('GET', '/motion/assets').then((a: any) => { assets = a ?? {}; }).catch(() => { assets = {}; }).finally(() => aSubs.forEach(g => g()));
+    }
+    return () => { aSubs.delete(f); };
+  }, []);
+  return assets?.[key] ?? null;
+}
+
+export function artUri(url: string): string {
+  if (/^https?:/.test(url)) return url;
+  const { useSession } = require('./api'); return useSession.getState().apiUrl.replace(/\/+$/, '') + url;
 }

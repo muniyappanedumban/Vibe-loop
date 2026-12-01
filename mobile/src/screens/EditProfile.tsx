@@ -1,4 +1,5 @@
 // Profile editor — Two Faces: separate Glow (social) and Hush (chat) photos; bio, pronouns, links, region, last seen.
+import { Pop } from '../lib/motionKit';
 import { IN_STATES } from '../lib/india';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Image, StyleSheet } from 'react-native';
@@ -17,6 +18,7 @@ const uploadImage = async (uri: string, mime: string) => (await uploadMedia(uri,
 export const TAGLINES = ['Digital Creator', 'Content Creator', 'Professional Content Writer', 'Video Creator', 'Photographer', 'Creative Artist', 'Entrepreneur', 'Technology Professional', 'Business Professional', 'Independent Creator', 'Community Builder'];
 
 export function EditProfile({ navigation, route }: any) {
+  const [saved, setSaved] = useState(0);   // glow.edit_profile_save
   const which: 'social' | 'chat' = route?.params?.module === 'chat' ? 'chat' : 'social';
   const p = useChat(s => s.profile); const me = useStore(s => s.user); const { toast, show } = useToast();
   const [f, setF] = useState<any>({}); const [busy, setBusy] = useState(false);
@@ -35,7 +37,7 @@ export function EditProfile({ navigation, route }: any) {
   };
   const save = async () => {
     setBusy(true);
-    try { const links = String(f.links || '').split(/\s+/).filter(Boolean).slice(0, 3); const r = await call<any>('PATCH', '/me/profile', { ...f, links }); useChat.setState({ profile: r }); show('Profile saved'); setTimeout(() => navigation.goBack(), 600); }
+    try { const links = String(f.links || '').split(/\s+/).filter(Boolean).slice(0, 3); const r = await call<any>('PATCH', '/me/profile', { ...f, links }); useChat.setState({ profile: r }); setSaved(n => n + 1); show('Profile saved'); setTimeout(() => navigation.goBack(), 600); }
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
   const abs = (u?: string | null) => (u ? (u.startsWith('/') ? useSession.getState().apiUrl + u : u) : null);
@@ -74,7 +76,7 @@ export function EditProfile({ navigation, route }: any) {
         <Row icon="image" title="Media preferences" sub="Upload quality (720p / 1080p HD / Original)" onPress={() => navigation.navigate('Settings', { section: 'creation' })} />
       </Card>
       <Text style={[T.small, { marginTop: 8 }]}>Only your display name is needed. Everything else is optional.</Text>
-      <Btn title={busy ? 'Saving…' : 'Save profile'} icon="check" disabled={busy} onPress={save} style={{ marginTop: S.xl }} />
+      <Pop motionKey="glow.edit_profile_save" trigger={saved} style={{ marginTop: S.xl }}><Btn title={busy ? 'Saving…' : saved ? '✓ Saved' : 'Save profile'} icon="check" disabled={busy} onPress={save} /></Pop>
     </Screen>{toast}</View>
   );
 }
