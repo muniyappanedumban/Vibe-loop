@@ -13,6 +13,7 @@ EVENTS = {  # SecurityEvent.kind -> (title, body)
     "2fa_reset_by_staff": ("Two-factor sign-in was reset by VibeLoop support", "If you didn't ask for this, contact support now."),
     "recovery_codes_new": ("New recovery codes were made", "Your old codes no longer work. " + NOT_YOU), "recovery_code_used": ("A recovery code was used to sign in", NOT_YOU),
     "email_change_started": ("Someone asked to change your sign-in email", NOT_YOU), "email_changed": ("Your sign-in email was changed", NOT_YOU),
+    "own_email_confirmed": ("Your email was confirmed and other devices were signed out", NOT_YOU),
     "password_changed": ("Your password was changed", NOT_YOU), "password_reset": ("Your password was reset", NOT_YOU), "password_reset_issued": ("A password reset code was made for your account", NOT_YOU),
     "refresh_token_reuse": ("We signed out a device to protect you", NOT_YOU), "deletion_scheduled": ("Your account is scheduled to be deleted", "Sign in to cancel. " + NOT_YOU),
     "data_exported": ("A copy of your data was downloaded", NOT_YOU), "account_recovered": ("Your account was recovered", NOT_YOU),

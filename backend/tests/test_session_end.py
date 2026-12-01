@@ -86,7 +86,7 @@ def test_only_answers_to_a_proven_sign_in_carry_it():
                 keys = {k.value for k in n.keys if isinstance(k, ast.Constant)}
                 if "refreshToken" in keys: with_rt.add((p.name, n.lineno))
                 if "endCode" in keys: with_end.add((p.name, n.lineno))
-    assert with_rt == with_end and len(with_rt) == 7, (with_rt ^ with_end, len(with_rt))
+    assert with_rt == with_end and len(with_rt) == 8, (with_rt ^ with_end, len(with_rt))
 def test_it_can_never_equal_a_renewal_secret():
     fk = b"k" * 32; assert RT.END.startswith("vibeloop/session-end/") and all(RT._end_secret(fk, u, s) != RT._secret(fk, g) for u in ("", "1", "u") for s in ("", "1", "rt:1") for g in range(1, 50)) and RT._end_secret(fk, "a", "b|c") != RT._end_secret(fk, "a", "bc")
 

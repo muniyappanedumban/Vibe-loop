@@ -84,4 +84,5 @@ def confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user), sid: 
     for a in SP.theirs(db, u.email):
         if a.id != u.id: db.add(M.Notice(user_id=a.id, kind="system", title="Another account was added to your email", body="It confirmed this email with a code sent to it. You see it in the list when you sign in by email. If that wasn't you, open Speak Up.", route="SecurityCenter"))
     db.flush(); tok = start_session(db, u, req, "own email"); move_phones(db, mine, sid_of(tok)); rt = issue(db, u, sid_of(tok)); db.commit()
-    return {"emailVerified": True, "token": tok, "refreshToken": rt, "payoutsPausedUntil": payout_cooldown(db, u.id)}
+    from .refresh_tokens import end_code
+    return {"emailVerified": True, "token": tok, "refreshToken": rt, "endCode": end_code(db, sid_of(tok)), "payoutsPausedUntil": payout_cooldown(db, u.id)}

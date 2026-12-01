@@ -159,7 +159,8 @@ def _openness_changed(o: M.User) -> bool:
     if (x := was_now("suspended")) and bool(x[0]) != bool(x[1]): return True
     for a in ("profile", "social"):
         if (x := was_now(a)):
-            old = M.User(profile=x[0] if a == "profile" else o.profile, social=x[0] if a == "social" else o.social)
+            from types import SimpleNamespace   # the earlier values, to ask is_private of; never a row (new_accounts: accounts are made in one place)
+            old = SimpleNamespace(profile=x[0] if a == "profile" else o.profile, social=x[0] if a == "social" else o.social)
             if is_private(old) != is_private(o): return True
     if (x := was_now("settings")):
         k = lambda s: ((s or {}).get("deletedAt"), (s or {}).get("deleteAt"))

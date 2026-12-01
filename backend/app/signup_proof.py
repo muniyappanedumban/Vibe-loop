@@ -125,6 +125,7 @@ def own_details(db: Session, u: M.User, req: Request | None, b) -> None:
             if bh in RESERVED or (kv and (kv.value or {}).get("on", True)): raise HTTPException(409, "That @ID is reserved")
         elif err := handle_problem(db, b.handle, u): raise HTTPException(*err)
     except HTTPException: db.rollback(); raise
+    from .private_account import fresh; fresh(db, u)   # profile read anew under the lock before it is written (profile_lock)
     p = {k: v for k, v in (u.profile or {}).items() if k not in ("birthDate", "teen")}; u.profile = p
     apply_age(db, u, b.birthDate, age); u.name = b.name.strip()[:60]; u.handle = h
     from sqlalchemy.exc import IntegrityError
