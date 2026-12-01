@@ -24,5 +24,5 @@ def test_tax_lines_come_from_the_booked_snapshot(client, riya):
         for o in (oid, test_oid): db.add(TaxSnapshot(source="platform_sale", ref=f"sale:{o}", party_id="usr_riya", place_of_supply="33", gross=10000, taxable=8475, rate_bps=1800, cgst=762, sgst=763, igst=0))
         db.commit()
     r = client.get(f"/me/invoices/{oid}", headers=riya).json()
-    assert r["taxInvoice"] is True and r["tax"]["taxable"] == 8475 and r["tax"]["cgst"] + r["tax"]["sgst"] == 1525 and r["tax"]["number"].startswith("INV-")
+    assert r["taxDetails"] is True and r["taxInvoice"] is False and r["document"] == "Receipt with tax details" and r["tax"]["taxable"] == 8475 and r["tax"]["cgst"] + r["tax"]["sgst"] == 1525 and r["tax"]["number"] is None
     assert client.get(f"/me/invoices/{test_oid}", headers=riya).json()["taxInvoice"] is False          # test money is never a tax invoice
