@@ -1,4 +1,5 @@
 // V7-CHAT: everything shared in one Hush chat — Photos & videos (grid + viewer), Files, Links. Newest first, pages back.
+import { openLinkSafely } from '../../lib/linkSafety';
 import React, { useEffect, useState } from 'react';
 import { Skeleton } from '../../lib/motion';
 import { View, Text, Pressable, Image, Linking, ActivityIndicator } from 'react-native';
@@ -38,7 +39,7 @@ export function ChatMedia({ route, navigation }: any) {
         <CCard>
           {items.map(x => kind === 'files'
             ? <CRow key={x.id} icon="folder" title={x.attachment?.name ?? 'File'} sub={[size(x.attachment?.size), when(x.at), x.from === 'me' ? 'You' : null].filter(Boolean).join(' · ')} onPress={() => x.attachment?.url && Linking.openURL(absUrl(x.attachment.url)).catch(() => {})} />
-            : x.links.map((l: string, i: number) => <CRow key={x.id + i} icon="link" title={l.replace(/^https?:\/\//, '').slice(0, 48)} sub={`${when(x.at)} · ${x.from === 'me' ? 'You' : 'Shared'}`} onPress={() => Linking.openURL(l).catch(() => {})} />))}
+            : x.links.map((l: string, i: number) => <CRow key={x.id + i} icon="link" title={l.replace(/^https?:\/\//, '').slice(0, 48)} sub={`${when(x.at)} · ${x.from === 'me' ? 'You' : 'Shared'}`} onPress={() => openLinkSafely(l)} />))}
           {!items.length && !busy ? <Text style={ct.small}>Nothing here yet.</Text> : null}
         </CCard>)}
       {kind === 'media' && !items.length && !busy ? <Text style={[ct.small, { marginTop: 8 }]}>Photos and videos you share in this chat show up here.</Text> : null}

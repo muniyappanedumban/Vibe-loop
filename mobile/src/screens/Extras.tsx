@@ -7,6 +7,7 @@ import { switchModule } from '../components/ModuleSwitch';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
 import { SettingsFinder, SettingsSearchToggle } from './SettingsFinder';
+import { useAppLock } from '../lib/appLock';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect, Path, Circle } from 'react-native-svg';
@@ -157,6 +158,17 @@ const SET_SECTIONS = [
   { key: 'monetisation', t: 'Monetisation', d: 'Payout details and minimum', icon: 'wallet' },
   { key: 'audit', t: 'Audit trail', d: 'Everything you did on this device', icon: 'shield' },
 ];
+function AppLockCard() {  // curated #014
+  const l = useAppLock(); const { toast, show } = useToast();
+  const set = (c: { on?: boolean; afterSec?: number }) => l.set(c).then(e => show(e ?? (c.on === undefined ? 'Saved' : c.on ? 'App lock on' : 'App lock off'), e ? 'err' : 'ok'));
+  return (
+    <Card style={{ marginBottom: 12 }}>
+      {toast}
+      <Row icon="lock" title="App lock" sub="Ask for your fingerprint, face or phone passcode to open VibeLoop" right={<Toggle value={l.on} onChange={v => set({ on: v })} label="App lock" />} />
+      {l.on ? <Segmented options={[{ key: '0', label: 'Immediately' }, { key: '60', label: '1 min' }, { key: '300', label: '5 min' }, { key: '1800', label: '30 min' }]} value={String(l.afterSec)} onChange={(v: string) => set({ afterSec: Number(v) })} /> : null}
+    </Card>
+  );
+}
 function LiteCard() {  // EM-14-016 / EM-18-013/016
   const l = useVibeLite(); const { toast, show } = useToast();
   return (
@@ -203,6 +215,7 @@ export function SettingsHub({ navigation }: any) {
       <Header title="Control Room" sub="Everything, in one place" />
       <SettingsFinder navigation={navigation} side="glow" />
       {liteOn ? <LiteCard /> : null}
+      <AppLockCard />
       <QuickTapEditor />
       <SectionsToolbar screen="SettingsHub" />
       <CollapsibleSection screen="SettingsHub" id="settings" index={0} title="Settings" summary={SET_SECTIONS.length}>
@@ -235,6 +248,7 @@ export function SettingsHub({ navigation }: any) {
       <CollapsibleSection screen="SettingsHub" id="privacy-wellbeing" index={4} title="Privacy & wellbeing">
       <Card>
         {keep('ScreenProtection') ? <Row icon="lock" tint={C.violet} title="Screenshot protection" sub="Private posts and Blinks, where your phone allows it" onPress={() => navigation.navigate('ScreenProtection')} /> : null}
+        {keep('DataUse') ? <Row icon="lock" tint={C.violet} title="What uses your data" sub="Optional features and whether their data stays on this phone" onPress={() => navigation.navigate('DataUse')} /> : null}
         {keep('PrivacyDashboard') ? <Row icon="eye" tint={C.violet} title="Privacy dashboard" sub="What we hold about you, devices, who saw your Blinks" onPress={() => navigation.navigate('PrivacyDashboard')} /> : null}
         {keep('Wellbeing') ? <Row icon="clock" tint="#14B88D" title="Wellbeing" sub="Daily limit, break reminders, bedtime, quiet mode" onPress={() => navigation.navigate('Wellbeing')} /> : null}
         {keep('CreatorInsights') ? <Row icon="chart" tint={C.pink} title="Creator insights" sub="Views, engagement, followers, earnings" onPress={() => navigation.navigate('CreatorInsights')} /> : null}

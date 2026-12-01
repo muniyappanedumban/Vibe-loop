@@ -77,7 +77,7 @@ export function CCard({ children, style, onPress }: { children: React.ReactNode;
 }
 export function CBtn({ title, onPress, icon, kind = 'aqua', disabled, small, style }: { title: string; onPress?: () => void; icon?: ChatIconName; kind?: 'aqua' | 'ink' | 'ghost' | 'coral'; disabled?: boolean; small?: boolean; style?: ViewStyle }) {
   const fg = kind === 'ghost' ? CC.ink : '#fff'; const h = small ? 40 : 52;
-  const inner = <View style={{ height: h, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: small ? 14 : 18 }}>{icon ? <ChatIcon name={icon} size={small ? 16 : 18} color={fg} fill="rgba(255,255,255,.25)" /> : null}<Text style={{ color: fg, fontWeight: '700', fontSize: small ? 13 : 15 }}><Lx s={title} /></Text></View>;
+  const inner = <View style={{ height: h, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: small ? 14 : 18 }}>{icon ? <ChatIcon name={icon} size={small ? 16 : 18} color={fg} fill="rgba(255,255,255,.25)" /> : null}<Text maxFontSizeMultiplier={1.4} style={{ color: fg, fontWeight: '700', fontSize: small ? 13 : 15 }}><Lx s={title} /></Text></View>;
   return (
     <PressScale onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} style={[{ borderRadius: 16, overflow: 'hidden', opacity: disabled ? 0.4 : 1, backgroundColor: kind === 'ink' ? CC.ink : kind === 'coral' ? CC.coral : kind === 'ghost' ? CC.surface : undefined, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: CC.line }, style]}>
       {kind === 'aqua' ? <LinearGradient colors={AQUA as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>{inner}</LinearGradient> : inner}
@@ -88,8 +88,8 @@ export function CChip({ label, active, onPress, icon, count }: { label: string; 
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={[s.chip, active && { backgroundColor: CC.teal, borderColor: CC.teal }]}>
       {icon ? <ChatIcon name={icon} size={14} color={active ? '#fff' : CC.teal} fill={active ? 'rgba(255,255,255,.25)' : undefined} /> : null}
-      <Text style={{ fontWeight: active ? '700' : '500', fontSize: 14, color: active ? '#fff' : CC.ink }}><Lx s={label} /></Text>
-      {count ? <View style={[s.cnt, active && { backgroundColor: CC.teal }]}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{count}</Text></View> : null}
+      <Text maxFontSizeMultiplier={1.4} style={{ fontWeight: active ? '700' : '500', fontSize: 14, color: active ? '#fff' : CC.ink }}><Lx s={label} /></Text>
+      {count ? <View style={[s.cnt, active && { backgroundColor: CC.teal }]}><Text maxFontSizeMultiplier={1.4} style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{count}</Text></View> : null}
     </Pressable>
   );
 }

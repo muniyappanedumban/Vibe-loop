@@ -22,7 +22,7 @@ import { SignInNeeded } from './Chats';
 import { useHushPrefs, HushPrefs } from '../hushPrefs';
 export type { HushPrefs };
 type Who = HushPrefs['whoCanCall'];
-type Quiet = { on: boolean; from: number; to: number; tzOffsetMin: number };
+type Quiet = { on: boolean; from: number; to: number; tzOffsetMin: number; weekend?: { on: boolean; from: number; to: number } };
 type HushState = { settings: HushPrefs; quietHours: Quiet; storage: { uploads: number; bytes: number }; archived: number; blocked: number };
 
 /** Loads /me/hush-settings on focus; `patch` is optimistic and rolls back on error. */
@@ -155,6 +155,8 @@ export function HushPrivacy({ navigation }: any) {
         <CRow icon="clock" title="Last seen" sub="Off = you won't see others' last seen either" right={<CToggle value={p?.last_seen_visible !== false} onChange={v => save({ last_seen_visible: v })} label="Last seen" />} />
         <CRow icon="moon" title="Ghost hours" sub="Hide online status & typing" right={<CToggle value={!!p?.ghost_hours} onChange={v => save({ ghost_hours: v })} label="Ghost hours" />} />
         {fRR ? <CRow icon="check" title="Read receipts" sub="Off = no seen ticks both ways" right={<CToggle value={p?.chat_read_receipts !== false} onChange={v => save({ chat_read_receipts: v })} label="Read receipts" />} /> : null}
+        <CRow icon="bell" title="Let friends mark urgent" sub="A friend can mark up to 3 messages a day as urgent; those still reach you in quiet hours or a pause. Mutes still apply." right={<CToggle value={s.allowUrgent === 'friends'} onChange={v => patch({ allowUrgent: v ? 'friends' : 'nobody' })} label="Let friends mark urgent" />} />
+        <CRow icon="heart" title="Private reactions" sub="Others see the reaction, not that it was you (applies to new reactions)" right={<CToggle value={!!s.privateReactions} onChange={v => patch({ privateReactions: v })} label="Private reactions" />} />
         {fTyping ? <CRow icon="edit" title="Show when I'm typing" sub="Let people see the typing dots" right={<CToggle value={s.typingVisible} onChange={v => patch({ typingVisible: v })} label="Typing indicator" />} /> : null}
         <CRow icon="ghost" title="Hidden identity" sub="Only friends with your exact @ID find you" right={<CToggle value={!!p?.hidden} onChange={v => save({ hidden: v })} label="Hidden identity" />} />
       </CCard>
@@ -203,7 +205,9 @@ export function HushNotifications() {
         {N('groups', 'friends', 'Groups & Hoods', 'Group chats and Town channels')}
         {fCalls ? N('calls', 'phone', 'Calls', 'Voice & face calls') : null}
         {N('moods', 'vibes', 'Moods', 'When your Squad drops a Mood')}
+        <PausePings />
         {N('previews', 'eye', 'Message previews', 'Show text in the banner')}
+        {N('senders', 'user', 'Show who wrote', 'Off: banners say only “VibeLoop · New message”')}
       </CCard>
       </CollapsibleSection>
       <CollapsibleSection hush screen="HushNotifications" id="push" index={1} title="Push on this account · Glow + Hush">
@@ -217,6 +221,16 @@ export function HushNotifications() {
           <Chips opts={HOURS.filter(h => h >= 18 || h <= 2).map(h => [h, `${h}:00`] as [number, string])} value={q.from} onPick={v => patch({ quietHours: { from: v, tzOffsetMin: tz } })} />
           <Text style={ct.small}>Until</Text>
           <Chips opts={HOURS.filter(h => h >= 5 && h <= 11).map(h => [h, `${h}:00`] as [number, string])} value={q.to} onPick={v => patch({ quietHours: { to: v, tzOffsetMin: tz } })} />
+          {(() => { const w = q.weekend ?? { on: false, from: 23, to: 9 }; const setW = (x: Partial<typeof w>, ok?: string) => patch({ quietHours: { weekend: { ...w, ...x }, tzOffsetMin: tz } }, ok);
+            return <>
+              <CRow icon="moon" title="Different on weekends" sub="Friday and Saturday nights use their own times" right={<CToggle value={w.on} onChange={v => setW({ on: v }, v ? 'Weekend times on' : 'Same every night')} label="Different on weekends" />} />
+              {w.on ? <>
+                <Text style={ct.small}>Weekend from</Text>
+                <Chips opts={HOURS.filter(h => h >= 18 || h <= 2).map(h => [h, `${h}:00`] as [number, string])} value={w.from} onPick={v => setW({ from: v })} />
+                <Text style={ct.small}>Weekend until</Text>
+                <Chips opts={HOURS.filter(h => h >= 5 && h <= 12).map(h => [h, `${h}:00`] as [number, string])} value={w.to} onPick={v => setW({ to: v })} />
+              </> : null}
+            </>; })()}
         </> : null}
       </CCard>
       </CollapsibleSection>
@@ -352,8 +366,32 @@ export function HushStorage({ navigation }: any) {
         {fOutbox ? <CRow icon="clock" title="Outbox" sub="Messages & files waiting to send" onPress={() => navigation.navigate('Outbox')} /> : null}
         <CRow icon="chats" title="Chat settings" sub="Auto-download, cache, export" onPress={() => navigation.navigate('HushChats')} />
       </CCard>
+      <StorageBreakdown navigation={navigation} />
     </CScreen>
   );
+}
+
+/** Curated #078: where your sent files are, biggest first. Remove from inside the chat (delete for me / unsend). */
+function StorageBreakdown({ navigation }: any) {
+  const [d, setD] = useState<{ byChat: { convId: string; title: string; files: number; bytes: number }[]; largest: { messageId: string; convId: string; name: string; bytes: number; at: number }[] } | null>(null);
+  const [err, setErr] = useState<string | null>(null); const convs = useChat(x => x.convs);
+  const load = () => call<any>('GET', '/me/storage').then(r => { setD(r); setErr(null); }).catch(e => setErr(e.message));
+  useEffect(() => { if (online()) load(); }, []);
+  const name = (id: string, t: string) => convs.find(c => c.id === id)?.title ?? t;
+  if (err) return <CCard style={{ marginTop: 12 }}><Text style={ct.small}>{err}</Text><CBtn small kind="ghost" title="Try again" onPress={load} /></CCard>;
+  if (!d) return null;
+  return (<>
+    <CCard style={{ marginTop: 12 }}>
+      <Text style={ct.h3} accessibilityRole="header">Files you sent, by chat</Text>
+      {d.byChat.length ? d.byChat.slice(0, 10).map(r => <CRow key={r.convId} icon="folder" title={name(r.convId, r.title)} sub={`${r.files} file${r.files === 1 ? '' : 's'} · ${mb(r.bytes)}`} onPress={() => navigation.navigate('ChatMedia', { id: r.convId, title: name(r.convId, r.title) })} />)
+        : <Text style={ct.small}>You haven't sent any files yet.</Text>}
+    </CCard>
+    {d.largest.length ? <CCard style={{ marginTop: 12 }}>
+      <Text style={ct.h3} accessibilityRole="header">Biggest files</Text>
+      {d.largest.slice(0, 10).map(f => <CRow key={f.messageId} icon="clip" title={f.name} sub={`${mb(f.bytes)} · ${name(f.convId, 'Chat')}`} onPress={() => navigation.navigate('ChatRoom', { id: f.convId })} />)}
+      <Text style={[ct.small, { marginTop: 6 }]}>Open the chat and long-press a file to delete it for you, or unsend it within the time limit.</Text>
+    </CCard> : null}
+  </>);
 }
 
 // ---------------- about ----------------
@@ -394,5 +432,26 @@ export function HushAbout({ navigation, route }: any) {
         <CRow icon="shield" title="Speak Up" sub="Report a problem" onPress={() => navigation.navigate('SpeakUp')} />
       </CCard>
     </CScreen>
+  );
+}
+
+/** Curated #038: pause every notification until a clear end time (security alerts still come through). */
+function PausePings() {
+  const [until, setUntil] = useState<number | null>(null); const [err, setErr] = useState<string | null>(null); const [budget, setBudget] = useState<number | null>(null);
+  useEffect(() => { call<{ pausedUntil: number | null; budgetPerHour?: number | null }>('GET', '/me/push-prefs').then(r => { setUntil(r.pausedUntil ?? null); setBudget(r.budgetPerHour ?? null); }).catch(() => {}); }, []);
+  const setB = (n: number) => call<{ budgetPerHour: number | null }>('PUT', '/me/push-prefs', { budgetPerHour: n }).then(r => setBudget(r.budgetPerHour ?? null)).catch(e => setErr(e.message));
+  const set = (minutes?: number) => call<{ pausedUntil: number | null }>('PUT', '/me/push-pause', minutes ? { minutes } : {}).then(r => { setUntil(r.pausedUntil); setErr(null); }).catch(e => setErr(e.message));
+  const live = until && until > Date.now();
+  return (
+    <View style={{ marginVertical: 6 }} accessibilityLiveRegion="polite">
+      <Text style={ct.small}>{live ? `Notifications paused until ${new Date(until!).toLocaleString('en-IN', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · security alerts still arrive` : 'Pause all notifications'}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
+        {live ? <CChip icon="bell" label="Resume now" onPress={() => set()} /> : ([[30, '30 min'], [60, '1 hour'], [480, '8 hours'], [1440, '1 day']] as const).map(([m, l]) => <CChip key={m} icon="mute" label={`Pause ${l}`} onPress={() => set(m)} />)}
+      </View>
+      <Text style={[ct.small, { marginTop: 10 }]}>Most notifications per hour (calls and account alerts always come through; the rest wait in the app)</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>{([[0, 'No limit'], [5, '5'], [10, '10'], [20, '20']] as const).map(([n, l]) =>
+        <CChip key={n} label={l} active={(budget ?? 0) === n} onPress={() => setB(n)} />)}</View>
+      {err ? <Text style={[ct.small, { color: CC.coral }]} accessibilityRole="alert">{err}</Text> : null}
+    </View>
   );
 }
