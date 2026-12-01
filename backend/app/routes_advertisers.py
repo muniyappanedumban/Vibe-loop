@@ -346,6 +346,10 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
     cost = 0
     if c.pricing == "cpm" and b.type == {"cpm": "impression", "cpc": "click", "cpv": "view"}[billing]:
         cost = tok["p"]
+        if c.daily_cap:   # ONE LIST 1479: the daily cap is checked again when the event is charged, not only when the slot was served
+            spent_today = db.scalar(select(func.coalesce(func.sum(A.AdEvent.cost), 0)).where(A.AdEvent.campaign_id == cid, A.AdEvent.day == day(now))) or 0
+            if spent_today >= c.daily_cap: CR.record_invalid(db, cid, u.id, "daily_cap", now); db.commit(); return {"counted": False, "reason": "daily cap reached"}
+            cost = min(cost, c.daily_cap - spent_today)
         cost = BILL.can_spend(db, c.advertiser_id, min(cost, c.budget - c.spent), now)  # wallet + credit line, monthly spend limit
         if cost <= 0:
             if c.spent >= c.budget: c.status = "completed"; db.commit(); return {"counted": False, "reason": "budget spent"}

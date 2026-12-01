@@ -118,3 +118,26 @@ def test_personalization_off_for_teens_and_opt_out(client, admin, riya):
     db = SessionLocal(); u = db.get(M.User, "u5")
     c = db.get(A.Campaign, cp["id"]); assert AU.quality(db, c, u, 0.01, AU.settings({})) == AU.quality(db, c, db.get(M.User, "u6"), 0.01, AU.settings({}))  # opted-out adult == teen: interests ignored
     db.close()
+
+
+def test_row1479_the_daily_cap_is_checked_again_when_the_event_is_charged(client, admin, riya):
+    """ONE LIST 1479: a slot served before the day's cap was reached can't charge past it."""
+    from app.routes_advertisers import day
+    setup(client, admin); advertiser(client, admin, riya, "Capped daily")
+    cp = campaign(client, admin, riya, bid={"bidType": "cpm", "maxBid": 50000}, dailyCap=100)
+    viewers = [login(client, f"u{i}@demo.vibeloop.app") for i in (5, 6)]
+    slots = [client.get("/ads/slot?place=feed", headers=v).json()["ad"] for v in viewers]   # both served while nothing was spent
+    assert all(s and s["campaignId"] == cp["id"] for s in slots)
+    def spent(cost):
+        with SessionLocal() as db:
+            db.add(A.AdEvent(campaign_id=cp["id"], user_id="usr_riya", kind="impression", dedupe=f"t:{cost}:{M.now_ms()}", cost=cost, day=day(M.now_ms()))); db.commit()
+    p = AU.unseal(slots[0]["token"], cp["id"], "u5", 3600, M.now_ms())["p"]
+    spent(100 - min(p, 100) // 2 if p > 1 else 99)                       # less than one full charge is left today
+    left = 100 - (100 - min(p, 100) // 2 if p > 1 else 99)
+    ev = client.post(f"/ads/campaigns/{cp['id']}/event", json={"type": "impression", "token": slots[0]["token"]}, headers=viewers[0]).json()
+    assert ev["counted"] and ev["cost"] == min(p, left)                    # charged only up to the cap
+    ev2 = client.post(f"/ads/campaigns/{cp['id']}/event", json={"type": "impression", "token": slots[1]["token"]}, headers=viewers[1]).json()
+    assert ev2 == {"counted": False, "reason": "daily cap reached"}       # the cap is full: nothing more today
+    with SessionLocal() as db:
+        from sqlalchemy import func, select
+        assert db.scalar(select(func.sum(A.AdEvent.cost)).where(A.AdEvent.campaign_id == cp["id"], A.AdEvent.day == day(M.now_ms()))) <= 100
