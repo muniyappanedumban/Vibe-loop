@@ -26,12 +26,19 @@ def client():
     from app import ato; ato.reset()   # ATO counters are process memory: one test's wrong passwords must not lock later sign-ins
     return TestClient(app)
 
+_ADS_MODULES: dict[str, bool] = {}
+
 @pytest.fixture(autouse=True)
-def _ads_manager_on(monkeypatch):
-    """R67: the Ads Manager master is OFF by default (test_r67_ads_master proves it and its 403s). The ads tests that came before it
-    test the Ads Manager itself, so here it is on unless a test switches it off again."""
-    from app.config_resolver import BASE
-    monkeypatch.setitem(BASE["features"], "adsManager", True)
+def _ads_manager_on(request, monkeypatch):
+    """R67: the Ads Manager master is OFF by default (test_r67_ads_master proves it and its 403s). Only the test modules that call the
+    Ads Manager's own routes (/business/…) run with it on; every other module, the switch and default scans included, sees the real
+    OFF default (vibeloop6's review)."""
+    f = getattr(request.module, "__file__", "") or ""
+    if f not in _ADS_MODULES:
+        _ADS_MODULES[f] = (not f.endswith("test_r67_ads_master.py")) and "/business/" in open(f, encoding="utf-8").read()
+    if _ADS_MODULES[f]:
+        from app.config_resolver import BASE
+        monkeypatch.setitem(BASE["features"], "adsManager", True)
 
 @pytest.fixture(autouse=True)
 def _no_expo(monkeypatch):

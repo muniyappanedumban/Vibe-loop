@@ -23,6 +23,9 @@ def test_off_keeps_billing_records_open(client, riya):
     for p in ("/business/invoices", "/business/account"):
         assert client.get(p, headers=riya).status_code != 403, p     # 200, or 404 when there is no business account: never "turned off"
 
+def test_default_is_off_for_tests_that_do_not_use_the_ads_manager():
+    assert BASE["features"]["adsManager"] is False   # this module is never given the conftest's "on"
+
 def test_default_is_off():
     import ast, pathlib
     src = pathlib.Path(__file__).resolve().parents[1].joinpath("app/routes_advertisers.py").read_text()
