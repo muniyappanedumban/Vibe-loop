@@ -2490,8 +2490,14 @@ const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 const spaise = (n: number) => (n < 0 ? '−' + paise(-n) : paise(n));
 function FinancePage() {
   const r = useApi<FinOverview>('/admin/finance/overview?months=6');
+  // R26: income per stream from the books (journal revenue accounts), test mode left out; viewing is audited on the server
+  const inc = useApi<{ total: number; streams: { key: string; label: string; total: number }[]; byMonth: ({ month: string; total: number } & Record<string, number | string>)[] }>('/admin/finance/income?months=6');
   return <Gate rs={[r]}>{() => { const d = r.data!; const mmax = Math.max(1, ...d.revenue.byMonth.map(m => m.gross)); const lc = d.settlements.ledgerCheck;
     return <>
+      <Card title="Income by stream · last 6 months (from the books)" extra={<LivePill />}>{inc.error ? <ApiErr msg={inc.error} retry={inc.reload} /> : !inc.data ? <p className="loading">Loading…</p>
+        : !inc.data.total ? <p className="empty">No income booked yet. Each stream fills in from the journal once paid orders, ad spend or subscriptions are booked (test mode is left out).</p>
+        : <table><thead><tr><th>Stream</th><th className="r">Income</th></tr></thead><tbody>{inc.data.streams.map(x => <tr key={x.key}><td>{x.label}</td><td className="r num">{paise(x.total)}</td></tr>)}
+            <tr><td><b>Total</b></td><td className="r num"><b>{paise(inc.data.total)}</b></td></tr></tbody></table>}</Card>
       <div className="kpis">
         <Kpi label="Gross paid volume" value={paise(d.revenue.gross)} sub={`${n0(d.revenue.paidOrders)} live orders`} />
         <Kpi label="Platform revenue" value={paise(d.revenue.platform)} sub="fees + platform plans" tone="good" />

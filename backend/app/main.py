@@ -143,8 +143,8 @@ from . import storage_tools; app.include_router(storage_tools.router)  # CAT10K 
 from . import notif_rules; app.include_router(notif_rules.router)  # CAT10K M024 notification rules
 from . import privacy_rules; app.include_router(privacy_rules.router)  # CAT10K M026 privacy exceptions
 from . import group_tools; app.include_router(group_tools.router)  # CAT10K M029 groups + M030 moderation
-from . import routes_money, routes_store, routes_ads, routes_integrations
-for _r in (routes_money, routes_store, routes_ads, routes_integrations): app.include_router(_r.router)
+from . import routes_money, routes_store, routes_ads, routes_integrations, billing_rules
+for _r in (routes_money, routes_store, routes_ads, routes_integrations, billing_rules): app.include_router(_r.router)
 from . import routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed
 for _r in (routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed): app.include_router(_r.router)
 from . import routes_pages, routes_reviews, routes_speakup
@@ -783,7 +783,15 @@ def kv_put(ns: str, key: str, value: dict, a: M.User = Depends(perm("config")), 
     if ns == "reserved": key = bare_handle(key)[:20]
     if len(key) > 80: raise HTTPException(400, "key too long")
     small_dict(value, "value", 200, 65_536)
+    from . import makerchecker as MC
+    if ns == "kill" and key in MC.FEE_SWITCHES and ((db.get(M.KV, ("kill", key)).value if db.get(M.KV, ("kill", key)) else {}) or {}).get("on") and not value.get("on"):
+        # R29: RESUMING (a stop switched off) needs a second person; STOPPING never waits — one person must be able to act alone in an incident (vibeloop2 M1)
+        if (g := MC.gate(db, a, "fee", "kill.switch", {"key": key, "value": value}, 0, f"resume {key}")): return g
     db.merge(M.KV(ns=ns, key=key, value=value)); audit(db, a.handle, f"{ns}.set", f"{key}={value}"); db.commit(); return {"ok": True}
+def _mc_kill():
+    from . import makerchecker as MC
+    MC.register("kill.switch")(lambda db, p, ap: kv_put("kill", p["key"], p["value"], ap, db))
+_mc_kill()
 @app.get("/admin/privacy")
 def admin_privacy(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("privacy")), db: Session = Depends(get_db)):
     rows = db.execute(select(M.PrivacyRequest, M.User).join(M.User, M.User.id == M.PrivacyRequest.user_id).order_by(M.PrivacyRequest.at.desc(), M.PrivacyRequest.id).offset(offset).limit(page(limit))).all()

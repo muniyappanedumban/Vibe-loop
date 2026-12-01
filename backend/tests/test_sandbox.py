@@ -24,7 +24,7 @@ def test_without_sandbox_unconfigured_is_409(client, admin, riya):
 def test_sandbox_checkout_pay_and_fail(client, admin, riya, sandbox):
     money(client, admin)
     r = client.post("/money/tips", json={"to": "u4", "amount": 5000}, headers=riya).json()
-    assert r["provider"] == "sandbox" and r["testMode"] and "/sandbox/pay/" in r["payUrl"]
+    assert r["sandbox"] is True and "provider" not in r and r["testMode"] and "/sandbox/pay/" in r["payUrl"]
     path = r["payUrl"][r["payUrl"].index("/sandbox/"):]
     assert client.get(path.split("?")[0] + "?t=wrong").status_code == 404  # signed link only
     page = client.get(path); assert page.status_code == 200 and "SANDBOX" in page.text and "₹50.00" in page.text
