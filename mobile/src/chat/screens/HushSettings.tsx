@@ -17,6 +17,7 @@ import { signOutEverywhere } from '../../lib/sync';
 import { useFeature } from '../../lib/config';
 import { fingerprint, myPublicKey, ensureKeys } from '../e2ee';
 import { SignInNeeded } from './Chats';
+import { StorageToolsCard, NotifRulesCard, PrivacyExceptionsCard } from '../cat10kCards';  // CAT10K M023/M024/M026
 
 import { useHushPrefs, HushPrefs } from '../hushPrefs';
 export type { HushPrefs };
@@ -128,6 +129,7 @@ export function HushPrivacy({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title="Privacy" sub="Vibe check who gets in" />
+      <PrivacyExceptionsCard />
       {moodCircleOn && muted.length ? <CCard style={{ marginBottom: 12 }}>
         <Text style={[ct.h3, { marginBottom: 6 }]}>Muted Moods · {muted.length}</Text>
         {muted.map((m: any) => <View key={m.user.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
@@ -199,6 +201,7 @@ export function HushNotifications() {
         {N('senders', 'user', 'Show who wrote', 'Off: banners say only “VibeLoop · New message”')}
       </CCard>
       {fPush ? <><Sec t="PUSH ON THIS ACCOUNT · GLOW + HUSH" /><PushPrefsCard /></> : null}
+      {fPush ? <NotifRulesCard /> : null}
       <Sec t="QUIET HOURS" />
       <CCard>
         <CRow icon="moon" title="Quiet hours" sub="No push pings in this window (calls too)" right={<CToggle value={q.on} onChange={v => patch({ quietHours: { on: v, tzOffsetMin: tz } }, v ? 'Quiet hours on' : 'Quiet hours off')} label="Quiet hours" />} />
@@ -350,6 +353,7 @@ export function HushStorage({ navigation }: any) {
         <CRow icon="chats" title="Chat settings" sub="Auto-download, cache, export" onPress={() => navigation.navigate('HushChats')} />
       </CCard>
       <StorageBreakdown navigation={navigation} />
+      <StorageToolsCard />
     </CScreen>
   );
 }

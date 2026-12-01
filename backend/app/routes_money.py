@@ -29,15 +29,15 @@ from .perms import perm
 STAFF = perm("finance")
 FLAGS = ["money", "subscriptions", "store", "tips", "ads", "platformFees"]
 DEFAULT_SETTINGS = {**{k: False for k in FLAGS}, "feePercent": 8.0, "minPayout": 50000, "currency": "INR", "holdDays": 7}
-DEFAULT_COUNTRIES = {"IN": {"currency": "INR", "symbol": "₹"}, "US": {"currency": "USD", "symbol": "$"}, "GB": {"currency": "GBP", "symbol": "£"}, "AE": {"currency": "AED", "symbol": "AED "}}
+DEFAULT_COUNTRIES = {"IN": {"currency": "INR", "symbol": "₹"}}   # India-only (owner 28 Nov 2026): rupees everywhere
 NOT_CONFIGURED = "Payments not configured by admin"
 MONTH_MS = 30 * 86_400_000
 
 def kvget(db, ns, key, default):
     r = db.get(M.KV, (ns, key)); return r.value if r else default
 def settings(db: Session) -> dict: return {**DEFAULT_SETTINGS, **kvget(db, "money", "settings", {})}
-def countries(db: Session) -> dict: return kvget(db, "money", "countries", DEFAULT_COUNTRIES)
-def country_of(u: M.User) -> str: return ((u.profile or {}).get("country") or "IN").upper()[:2]
+def countries(db: Session) -> dict: return DEFAULT_COUNTRIES   # India-only: older stored foreign rows are ignored
+def country_of(u: M.User) -> str: return "IN"
 
 def feature_on(db: Session, u: M.User | None, flag: str) -> bool:
     f = R.resolve(db, u)["features"]
@@ -330,9 +330,9 @@ def put_plans(items: list[PlanIn] = Body(...), a: M.User = Depends(STAFF), db: S
 def get_countries(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return countries(db)
 @router.put("/admin/money/country-pricing")
 def put_countries(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    if "IN" not in b: raise HTTPException(400, "IN (INR) is the base country and must stay")
+    if set(b) != {"IN"} or (b["IN"] or {}).get("currency", "INR").upper() != "INR":
+        raise HTTPException(400, "VibeLoop is India-only: the only country is IN and the only currency is INR (₹)")
     for c, v in b.items():
-        if not (len(c) == 2 and c.isalpha() and c.isupper()): raise HTTPException(400, f"{c}: use an ISO2 code like US")
         if not isinstance(v, dict) or not isinstance(v.get("currency"), str) or len(v["currency"]) != 3 or not isinstance(v.get("symbol"), str) or not 1 <= len(v["symbol"]) <= 5:
             raise HTTPException(400, f"{c}: needs a 3-letter currency and a symbol")
     val = {c: {"currency": v["currency"].upper(), "symbol": v["symbol"]} for c, v in b.items()}

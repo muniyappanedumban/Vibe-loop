@@ -19,7 +19,9 @@ import { Campaigns } from './pages/Campaigns';
 import { GrievanceDesk } from './pages/GrievanceDesk';
 import { GeoIndia } from './pages/GeoIndia';
 import { PayMethods } from './pages/PayMethods';
+import { MotionGraphics } from './pages/MotionGraphics';
 import { Translations } from './pages/Translations';
+import { AppearancePage } from './pages/Appearance';
 import { RegionalTrends } from './pages/RegionalTrends';
 import { FeedSearch } from './pages/FeedSearch';
 import { RightsRegistry } from './pages/RightsRegistry';
@@ -93,6 +95,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['navigation', 'Nav Builder'],
   ['blueprint', 'Blueprint'],
   ['themes', 'Theme Studio'],
+  ['appearance', 'Appearance'],
   ['presets', 'Filter Presets'],
   ['catalog10k', 'Feature Catalogue (10k)'],
   ['userapp', 'User App Settings'],
@@ -131,6 +134,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['earn', 'Earn & Books'],
   ['money', 'Money switches'],
   ['paymethods', 'Payment Methods'],
+  ['motion', 'Motion & Graphics'],
   ['plans', 'Backstage Pass'],
   ['countries', 'Country pricing'],
   ['boosts', 'Boosts'],
@@ -195,6 +199,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   blueprint: 'config.read',
   navigation: 'config.read',
   themes: 'config.read',
+  appearance: 'config.read',
   presets: 'config.read',
   userapp: 'config.read',
   switches: 'config.read',
@@ -237,6 +242,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   stickers: 'moderation.read',
   money: 'finance.read',
   paymethods: 'finance.read',
+  motion: 'config.read',
   plans: 'finance.read',
   countries: 'finance.read',
   boosts: 'marketing.read',
@@ -1284,9 +1290,9 @@ type LE = ReturnType<typeof useLayerEditor>;
 
 function LayerBar({ e, note }: { e: LE; note: ReactNode }) {
   const [kind, val] = e.layer.includes(':') ? e.layer.split(':') : ['base', ''];
-  const [cc, setCc] = useState(kind === 'country' ? val : 'US');
+  const [cc, setCc] = useState(kind === 'country' ? val : 'IN');
   const zs = Object.keys(e.zones.data!); const ss = e.slabs.data!.map(s => s.key); const ls = e.langs.data!.available.filter(l => l !== 'en');
-  const first: Record<string, string> = { base: 'base', country: 'country:' + (cc || 'US'), zone: 'zone:' + zs[0], slab: 'slab:' + ss[0], lang: 'lang:' + (ls[0] ?? 'hi') };
+  const first: Record<string, string> = { base: 'base', country: 'country:' + (cc || 'IN'), zone: 'zone:' + zs[0], slab: 'slab:' + ss[0], lang: 'lang:' + (ls[0] ?? 'hi') };
   const go = (k: string) => setHp('layer', k === 'base' ? null : k);
   return <Card className="layerbar" title="Config layer" extra={<div className="row"><LivePill /><Pill tone="violet">config v{e.lr.data!.version}</Pill>
     {e.dirty ? <Pill tone="amber">Unsaved changes</Pill> : e.exists || e.layer === 'base' ? <Pill tone="gray">Saved</Pill> : <Pill tone="amber">New layer · not saved</Pill>}</div>}>
@@ -1294,7 +1300,7 @@ function LayerBar({ e, note }: { e: LE; note: ReactNode }) {
     <div className="row">
       <div className="tabs">{(['base', 'country', 'zone', 'slab', 'lang'] as const).map(k => <button key={k} className={kind === k ? 'on' : ''} onClick={() => go(first[k])}>{k}</button>)}</div>
       {kind === 'country' && <form className="row" onSubmit={ev => { ev.preventDefault(); if (/^[A-Za-z]{2}$/.test(cc)) go('country:' + cc.toUpperCase()); }}>
-        <input className="cc" aria-label="Country code" value={cc} maxLength={2} onChange={ev => setCc(ev.target.value.toUpperCase())} placeholder="US" /><button className="btn sm ghost" disabled={!/^[A-Za-z]{2}$/.test(cc)}>Open</button></form>}
+        <input className="cc" aria-label="Country code" value={cc} maxLength={2} onChange={ev => setCc(ev.target.value.toUpperCase())} placeholder="IN" /><button className="btn sm ghost" disabled={!/^[A-Za-z]{2}$/.test(cc)}>Open</button></form>}
       {kind === 'zone' && <select aria-label="Zone" value={val} onChange={ev => go('zone:' + ev.target.value)}>{zs.map(z => <option key={z} value={z}>{z} · {e.zones.data![z].name}</option>)}</select>}
       {kind === 'slab' && <select aria-label="Slab" value={val} onChange={ev => go('slab:' + ev.target.value)}>{e.slabs.data!.map(s => <option key={s.key} value={s.key}>{s.key} · {s.name}</option>)}</select>}
       {kind === 'lang' && <select aria-label="Language" value={val} onChange={ev => go('lang:' + ev.target.value)}>{ls.map(l => <option key={l} value={l}>{l} · {LANG_NAMES[l] ?? l}</option>)}</select>}
@@ -2804,6 +2810,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   otp: OtpPage,
   pages: PagesPage,
   paymethods: PayMethods,
+  motion: MotionGraphics,
   payouts: Payouts,
   plans: PlansPage,
   plugs: PlugsPage,
@@ -2841,6 +2848,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   stickers: StickersPage,
   switches: AllSwitchesPage,
   themes: ThemesPage,
+  appearance: AppearancePage,
   trends: RegionalTrends,
   txmon: TxMonitor,
   uploadrights: UploadRights,

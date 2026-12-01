@@ -1,4 +1,5 @@
 // First-run: a branded loading screen, then 3 swipeable intro slides (Glow · Hush · A product of Dendo) → Sign in.
+import { MotionArt } from '../components/MotionArt';
 import React, { useEffect, useRef, useState } from 'react';
 import { LENSES } from '../components/Lens';
 import { MadeBy, MADE_BY } from '../components/MadeBy';
@@ -88,6 +89,7 @@ export default function Onboarding({ navigation }: any) {
       <ScrollView ref={ref} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={e => setI(Math.round(e.nativeEvent.contentOffset.x / width))} style={{ flex: 1 }}>
         {SLIDES.map(sl => (
           <ScrollView key={sl.key} style={{ width }} contentContainerStyle={{ paddingHorizontal: 22, paddingBottom: 20 }}>
+            <MotionArt slot="admin.onboarding_slides" motionKey="admin.onboarding_slides" kind="slide" style={{ width: '100%', height: 180, marginBottom: 8 }} />
             <Art k={sl.key} />
             <Text style={s.tag}>{sl.tag}</Text>
             <Text style={s.h}>{sl.title}{'\n'}<Text style={{ color: sl.key === 'hush' ? '#5EE2B8' : C.lime }}>{sl.accent}</Text></Text>

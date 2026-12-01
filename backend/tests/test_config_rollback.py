@@ -23,10 +23,10 @@ def test_history_and_rollback(client, admin, riya):
     client.put("/admin/config/base", headers=admin, json=original or {})        # leave base as we found it
 
 def test_restore_deleted_layer(client, admin):
-    client.put("/admin/config/country:QZ", headers=admin, json={"modules": {"chat": False}})
-    client.delete("/admin/config/country:QZ", headers=admin)
-    assert flags(client, admin, "country:QZ") is None
-    v = client.get("/admin/config/country:QZ/history", headers=admin).json()[0]["version"]
-    client.post(f"/admin/config/country:QZ/rollback/{v}", headers=admin)
-    assert flags(client, admin, "country:QZ") == {"modules": {"chat": False}}
-    client.delete("/admin/config/country:QZ", headers=admin)                    # clean up for other tests
+    client.put("/admin/config/slab:qz_rollback", headers=admin, json={"modules": {"chat": False}})
+    client.delete("/admin/config/slab:qz_rollback", headers=admin)
+    assert flags(client, admin, "slab:qz_rollback") is None
+    v = client.get("/admin/config/slab:qz_rollback/history", headers=admin).json()[0]["version"]
+    client.post(f"/admin/config/slab:qz_rollback/rollback/{v}", headers=admin)
+    assert flags(client, admin, "slab:qz_rollback") == {"modules": {"chat": False}}
+    client.delete("/admin/config/slab:qz_rollback", headers=admin)                    # clean up for other tests

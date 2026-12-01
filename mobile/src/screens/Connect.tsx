@@ -3,6 +3,7 @@ import { Tip } from '../components/Tip';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCatalogOn, itemId } from '../lib/catalog10k';
 import React, { useEffect, useMemo, useState } from 'react';
+import { Rise, Shake } from '../lib/motionKit';
 import { call, online } from '../lib/api';
 import { View, Text, Pressable, StyleSheet, TextInput, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -78,12 +79,12 @@ export function Search({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{saved.map(x => <Chip key={x} label={x} icon="star" onPress={() => setQ(x)} />)}</View>
       </Section> : null}
       {!k && hist.length ? <Section title="Recent searches" action="Clear all" onAction={() => clearHist()}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{hist.map(h => <Chip key={h.q} label={h.q} icon="clock" onPress={() => setQ(h.q)} />)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{hist.map((h, hi) => <Rise motionKey="glow.recent_searches" index={hi} key={h.q}><Chip label={h.q} icon="clock" onPress={() => setQ(h.q)} /></Rise>)}</View>
       </Section> : null}
       {k && sugg.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{sugg.map((x: any) => <Chip key={x.kind + x.text} label={x.text} icon={x.kind === 'history' ? 'clock' : x.kind === 'tag' ? 'hash' : x.kind === 'hood' ? 'users' : 'user'} onPress={() => setQ(x.text)} />)}</View> : null}
       {k && v3 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{(['all', 'people', 'posts', 'tags', 'loops'] as const).map(t => <Chip key={t} label={{ all: 'All', people: 'People', posts: 'Drops', tags: 'Hashtags', loops: 'Loops' }[t]} active={ty === t} onPress={() => setTy(t)} />)}</View> : null}
-      {k && v3?.restricted ? <Card style={{ marginTop: 10 }}><Text style={T.small}>No results for this search.</Text></Card> : null}
-      {k && v3?.results?.length ? <Section title="Best matches">{v3.results.map((x: any) => <Row key={x.type + x.id} icon={ICON[x.type] ?? 'search'} title={x.type === 'tags' ? `#${String(x.title).replace(/^#/, '')}` : x.title} sub={[MATCH[x.match] ?? x.match, x.sub].filter(Boolean).join(' · ')} onPress={() => openV3(x)} />)}</Section> : null}
+      {k && v3?.restricted ? <Shake motionKey="glow.no_results" trigger={k}><Card style={{ marginTop: 10 }}><Text style={T.small}>🔍 No results for this search.</Text></Card></Shake> : null}
+      {k && v3?.results?.length ? <Section title="Best matches">{v3.results.map((x: any, ri: number) => <Rise motionKey="glow.search_results" index={ri} key={x.type + x.id}><Row icon={ICON[x.type] ?? 'search'} title={x.type === 'tags' ? `#${String(x.title).replace(/^#/, '')}` : x.title} sub={[MATCH[x.match] ?? x.match, x.sub].filter(Boolean).join(' · ')} onPress={() => openV3(x)} /></Rise>)}</Section> : null}
       {k && v3?.expandedWith?.length ? <Text style={[T.small, { marginTop: 4 }]}>Also searched: {v3.expandedWith.join(', ')}</Text> : null}
       {k && v3?.related?.length ? <Section title="Related">{v3.related.map((x: any) => <Row key={'r' + x.type + x.id} icon={ICON[x.type] ?? 'search'} title={x.title} sub={[MATCH[x.match] ?? x.match, x.sub].filter(Boolean).join(' · ')} onPress={() => openV3(x)} />)}</Section> : null}
       {!v3 && showSec('tags') && v2?.tags?.length ? <Section title="Hashtags">{v2.tags.map((t: any) => <Row key={t.tag} icon="hash" title={t.tag} sub={`${t.posts} post${t.posts === 1 ? '' : 's'}`} onPress={() => { setQ(t.tag); saveQ(); }} />)}</Section> : null}

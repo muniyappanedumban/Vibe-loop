@@ -143,6 +143,8 @@ from . import storage_tools; app.include_router(storage_tools.router)  # CAT10K 
 from . import notif_rules; app.include_router(notif_rules.router)  # CAT10K M024 notification rules
 from . import privacy_rules; app.include_router(privacy_rules.router)  # CAT10K M026 privacy exceptions
 from . import group_tools; app.include_router(group_tools.router)  # CAT10K M029 groups + M030 moderation
+from . import private_chats; app.include_router(private_chats.router)  # CAT10K M028 private chats
+from . import trusted_devices; app.include_router(trusted_devices.router)  # CAT10K M027 trusted devices (checkup = Vibe Shield #358)
 from . import routes_money, routes_store, routes_ads, routes_integrations
 for _r in (routes_money, routes_store, routes_ads, routes_integrations): app.include_router(_r.router)
 from . import routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed
@@ -272,6 +274,8 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     sparks = tray_filter(db, u, sparks, hid)  # FSI-7: close-friends Blinks only for close friends, private accounts only for followers; unseen first
     from . import spark_boost as SB
     sparks, boosted = SB.blink_tray(db, u, sparks, hide)  # Spark Boost: labelled boosted Blinks first (capped)
+    from .blink_audience import allowed as _aud_ok  # EM-13-072 custom audience + hide-from (boosted Blinks are public-only anyway)
+    sparks = [s for s in sparks if _aud_ok(s, u.id)]
     vc = view_counts(db, [s.id for s in sparks if s.author_id == u.id])
     others = db.scalars(select(M.User).where(M.User.id != u.id, M.User.role == "creator", M.User.suspended == False, M.User.id.not_in(hide)).order_by(M.User.created_at, M.User.id).limit(N)).all()  # noqa: E712
     fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([o.id for o in others])).group_by(M.Edge.target)).all()) if others else {}
@@ -829,6 +833,7 @@ from . import reach_stop; app.include_router(reach_stop.router)  # Vibe Reach on
 from . import recon_exceptions; app.include_router(recon_exceptions.router)  # reconciliation exceptions inbox (assign / note / resolve)
 from . import loop_release; app.include_router(loop_release.router)  # PRD release: notes from reactions, public↔private link, Drop expiry (vlq #229)
 from . import disputes; app.include_router(disputes.router)  # chargebacks: dispute → payout hold → won / lost (ledger reversal)
+from . import user_themes; app.include_router(user_themes.router)  # APPEAR-3: personal colour studio (WCAG AA) + shareable themes
 from . import routes_analytics; app.include_router(routes_analytics.router)  # DAU/WAU/MAU, retention, funnel
 from . import routes_highlights; app.include_router(routes_highlights.router)  # Blink archive + profile highlights
 from . import routes_search2; app.include_router(routes_search2.router)  # search v2: fuzzy people, hashtags, Loops/Hoods, suggest, history
@@ -866,6 +871,7 @@ from . import routes_directory; app.include_router(routes_directory.router)  # E
 from . import routes_business_buzz; app.include_router(routes_business_buzz.router)  # SOC-125 Local Business Buzz
 from . import routes_pro_hub; app.include_router(routes_pro_hub.router)  # EM-15-001 professional hub
 from . import routes_qr; app.include_router(routes_qr.router)  # HGV2-09 scoped QR invite tokens (features.qrTokens)
+from . import motion_cfg; app.include_router(motion_cfg.router)  # 266-place motion & graphics (owner approved 28 Nov)
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
 from . import routes_deactivate; app.include_router(routes_deactivate.router)  # EM-17-044 temporary deactivation, reactivate on sign-in
 from . import link_safety; app.include_router(link_safety.router)  # curated #016 safe links: staff blocklist (checks run on device)

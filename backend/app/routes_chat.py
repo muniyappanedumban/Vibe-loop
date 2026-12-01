@@ -1,7 +1,7 @@
 """v2 chat module: conversations, messages, search, bridge, vibes (status), towns."""
 import hmac, re, secrets
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Header
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select, func, or_, and_
 from sqlalchemy.orm import Session
@@ -94,6 +94,12 @@ def peek_rules(m: M.ChatMsg) -> tuple[int, int | None]:
     r = m.ref if isinstance(m.ref, dict) and m.ref.get("type") == "peek" else {}
     return (int(r.get("limit") or 1), r.get("until"))
 
+def _wall_url(w: str | None) -> str | None:
+    """Personal wallpaper photos stay private: the owner gets a short-lived signed link (APPEAR-2)."""
+    if not w or not w.startswith("personal:"): return None
+    from .routes_media import signed_attachment
+    return (signed_attachment({"url": w.split(":", 1)[1]}) or {}).get("url")
+
 def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> dict:
     """`pre` (from prefetch_convs) carries members, last messages, unread counts and key holders for a whole list,
     so the chat list costs a fixed number of queries instead of several per conversation (PERF-2)."""
@@ -106,7 +112,7 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
     title = c.title if c.group else (others[0].name if others else c.title)
     unread = pre["unread"].get(c.id, 0) if pre is not None else unread_count(db, c, me)
     e2ee = (not c.group and len(c.members) == 2 and all(m in pre["keys"] for m in c.members)) if pre is not None else conv_e2ee(db, c)
-    return {"id": c.id, "title": title, "group": c.group, "members": [user_json(x) for x in others], "folder": st.get("folder"),
+    return {"id": c.id, "title": title, "group": c.group, "members": [user_json(x) for x in others], "folder": st.get("folder"), "wallpaper": st.get("wallpaper"), "wallpaperUrl": _wall_url(st.get("wallpaper")),
             "muted": is_muted(st), "mutedUntil": st.get("mutedUntil") if is_muted(st) and not st.get("muted") else None, "pinned": bool(st.get("pinned")), "locked": bool(st.get("locked")), "theme": st.get("theme"),
             "fadeSec": c.fade_sec, "request": bool(st.get("request")), "awaitingAccept": any((s or {}).get("request") for k, s in (c.state or {}).items() if k != me.id),
             "unread": unread, "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived"))}
@@ -149,8 +155,10 @@ def open_dm(db: Session, me: M.User, t: M.User) -> M.Conv:
 class ConvIn(BaseModel):
     members: list[str] = Field(min_length=1, max_length=1024); title: str | None = Field(default=None, max_length=80)
 @router.get("/conv")
-def list_convs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def list_convs(u: M.User = Depends(current_user), db: Session = Depends(get_db), x_private_unlock: str = Header(default="")):
     convs = my_convs(db, u)
+    from . import private_chats as PCx  # CAT10K M028: hidden entry for locked chats
+    if PCx.hide_entry(db, u, x_private_unlock): convs = [c for c in convs if not PCx.is_locked(db, u, c)]
     pre = prefetch_convs(db, convs, u)   # PERF-2: fixed number of queries for the whole list
     out = [conv_json(db, c, u, pre) for c in convs]
     out.sort(key=lambda c: (not c["pinned"], -((c["last"] or {}).get("at") or 0)))
@@ -205,6 +213,17 @@ class ConvPatch(BaseModel):
     folder: str | None = Field(default=None, max_length=24); muted: bool | None = None; pinned: bool | None = None
     muteForMin: int | None = Field(default=None, ge=1, le=7 * 24 * 60)  # curated #033: mute until now + N minutes (≤ 7 days)
     locked: bool | None = None; theme: str | None = Field(default=None, max_length=30); fadeSec: int | None = None; accept: bool | None = None
+    wallpaper: str | None = Field(default=None, max_length=120)  # APPEAR-2: none | preset:<id> | color:#RRGGBB | personal:/media/… (only you see it)
+@router.post("/me/appearance/reset")
+def reset_chat_looks(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """CAT10K M002 theme reset: clear my wallpaper and bubble theme in every chat (only my view changes)."""
+    from .catalog10k import require_on; require_on(db, "00191", "hush")   # M002 Hush appearance · Theme reset
+    n = 0
+    for c in db.scalars(select(M.Conv).where(M.has_member(M.Conv.members, u.id))).all():
+        st = (c.state or {}).get(u.id) or {}
+        if st.get("wallpaper") or st.get("theme"): set_state(c, u.id, wallpaper=None, theme=None); n += 1
+    db.commit(); return {"reset": n}
+
 @router.patch("/conv/{cid}")
 def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_conv(db, cid, u); d = b.model_dump(exclude_unset=True)
@@ -218,7 +237,16 @@ def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Se
         raise HTTPException(400, "Pick one of your chat lists")
     if (mins := d.pop("muteForMin", None)) is not None: set_state(c, u.id, muted=False, mutedUntil=M.now_ms() + mins * 60_000)
     elif d.get("muted") is not None: set_state(c, u.id, mutedUntil=None)  # explicit mute / unmute replaces a timed mute
-    upd = {k: v for k, v in d.items() if k in ("folder", "theme") or v is not None}
+    if "wallpaper" in d:
+        from . import appearance_cfg as AP, config_resolver as R
+        w = d["wallpaper"]; own = False
+        from .catalog10k import require_on; require_on(db, "00511", "hush")   # CAT10K M006 Wallpaper studio · Chat wallpaper
+        if w and w.startswith("personal:"):
+            f = db.get(M.MediaFile, w.split("/")[-1].split(".")[0])
+            own = bool(f and f.owner_id == u.id and f.kind == "image" and f.scan_status == "clean")
+        if err := AP.wallpaper_ok(R.resolve(db, u), w, own): raise HTTPException(400, err)
+        if w == "none": d["wallpaper"] = None
+    upd = {k: v for k, v in d.items() if k in ("folder", "theme", "wallpaper") or v is not None}
     if upd: set_state(c, u.id, **upd)
     db.commit()
     from .realtime import publish
@@ -226,10 +254,11 @@ def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Se
     return conv_json(db, c, u)
 
 @router.get("/conv/{cid}/messages")
-def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = None, beforeId: str | None = Query(default=None, max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = None, beforeId: str | None = Query(default=None, max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db), x_private_unlock: str = Header(default="")):
     """Newest `limit` (≤100) messages, oldest first. Page back with before=<at of the oldest message you have>; add
     beforeId=<its id> to page exactly (messages sharing that millisecond are split by id, matching the sort order)."""
     c = get_conv(db, cid, u); limit = min(limit, 100); now = M.now_ms()
+    from . import private_chats as PCx; PCx.guard(db, u, c, x_private_unlock)  # CAT10K M028: locked chat needs an unlock token
     q = select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, or_(M.ChatMsg.expires_at == None, M.ChatMsg.expires_at > now),  # noqa: E711
                                 or_(M.ChatMsg.send_at == None, M.ChatMsg.send_at <= now, M.ChatMsg.sender == u.id))  # noqa: E711
     if before is not None:
@@ -560,17 +589,20 @@ def screenshot(mid: str, u: M.User = Depends(current_user), db: Session = Depend
 @router.get("/search/messages")
 def search(q: str = Query("", max_length=200), convId: str | None = Query(default=None, max_length=40),
            sender: str | None = Query(default=None, max_length=40), since: int | None = Query(default=None, ge=0), until: int | None = Query(default=None, ge=0),
-           type: Literal["media", "file", "voice", "link"] | None = Query(default=None), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+           type: Literal["media", "file", "voice", "link"] | None = Query(default=None), u: M.User = Depends(current_user), db: Session = Depends(get_db),
+           x_private_unlock: str = Header(default="")):
     """Your messages across chats, or inside one chat (convId; curated #026). End-to-end encrypted messages are never
     searched here — the server can't read them; the app searches those on the device.
     Filters (curated #022): sender ("me" or a user id), since/until (ms), type media|file|voice|link. With a filter the
-    text may be empty (e.g. "all photos from Riya in March")."""
+    text may be empty (e.g. "all photos from Riya in March"). Locked private chats (CAT10K M028) stay out unless unlocked."""
     q = q.strip(); filtered = bool(sender or since or until or type)
     if len(q) > 100 or (not q and not filtered): raise HTTPException(400, "Search 1–100 characters")
-    mine = [c.id for c in my_convs(db, u)]
+    from . import private_chats as PCx  # CAT10K M028: locked chats stay out of search unless unlocked
+    inc = PCx.search_locked(db, u, x_private_unlock); convs = my_convs(db, u)
+    mine = [c.id for c in convs if inc or not PCx.is_locked(db, u, c)]
     if convId is not None:
-        if convId not in mine: raise HTTPException(404, "Chat not found")
-        mine = [convId]
+        if convId not in {c.id for c in convs}: raise HTTPException(404, "Chat not found")
+        mine = [convId] if convId in mine else []
     if not mine: return []
     conds = [M.ChatMsg.conv_id.in_(mine), M.ChatMsg.deleted == False, M.ChatMsg.kind.not_in(("viewonce", "snap")), M.ChatMsg.enc.is_(None)]  # noqa: E712
     if q:
