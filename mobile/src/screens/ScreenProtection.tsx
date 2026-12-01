@@ -13,9 +13,10 @@ export function ScreenProtection() {
   const set = (side: 'hush' | 'glow', on: boolean) => { setBusy(true);
     (side === 'hush' ? call('PATCH', '/me/hush-settings', { blockScreenshots: on }) : call('PUT', '/me/screen-protection', { glow: on }))
       .then(load).catch(e => setErr(e?.message ?? 'Not changed')).finally(() => setBusy(false)); };
+  // Owner spec 21:20: the person's switch shows only when the admin allows a choice; otherwise a clear state set by VibeLoop.
   const row = (side: 'hush' | 'glow', title: string, sub: string) => !p ? null : <Row icon="lock" title={title}
-    sub={p.modes[side] === 'always' ? 'Always on — set by VibeLoop' : p.modes[side] === 'off' ? 'Not offered right now' : sub}
-    right={<Toggle label={title} value={p[side]} onChange={v => { if (!busy && canToggle(p.modes[side], p[side])) set(side, v); }} />} />;
+    sub={p.modes[side] === 'always' ? 'Always on · set by VibeLoop' : p.modes[side] === 'off' ? 'Turned off by VibeLoop' : sub}
+    right={p.modes[side] === 'optional' ? <Toggle label={title} value={p[side]} onChange={v => { if (!busy) set(side, v); }} /> : undefined} />;
   return <Screen><Header title="Screenshot protection" sub="Stop screenshots and screen recording where your phone allows it" />
     {err ? <Text style={[T.small, { color: C.danger, marginBottom: 8 }]} accessibilityRole="alert">{err}</Text> : null}
     <Card>{row('hush', 'Hush chats', 'Your private chats')}{row('glow', 'Glow private posts and Blinks', 'Posts only your circle sees')}</Card>

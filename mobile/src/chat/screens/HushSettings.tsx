@@ -245,7 +245,7 @@ export function HushChats({ navigation }: any) {
       {fFade ? <CCard>
         <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>Default fade timer for new chats</Text>
         <Chips opts={[[null, 'Off'], [3600, '1 hour'], [86400, '24 hours'], [604800, '7 days']]} value={s.defaultFadeSec} onPick={v => patch({ defaultFadeSec: v })} />
-      </CCard> : null}
+      </CCard> : <CCard><Text style={ct.small}>Disappearing messages are turned off by VibeLoop.</Text></CCard>}
       <CCard style={{ marginTop: 12 }}>
         <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>Bubble drip (default theme)</Text>
         <Chips opts={Object.keys(BUBBLE_THEMES).map(k => [k, k[0].toUpperCase() + k.slice(1)] as [string, string])} value={s.bubbleTheme} onPick={v => patch({ bubbleTheme: v })} />
