@@ -165,3 +165,17 @@ def test_control_characters_dont_corrupt_exports(client, admin, riya):
     sheet = zipfile.ZipFile(io.BytesIO(x.content)).read("xl/worksheets/sheet1.xml").decode()
     xml.dom.minidom.parseString(sheet); assert "BadName" in sheet
     assert client.get(f"/lead-forms/{f['id']}/export.pdf", headers=riya).content[:5] == b"%PDF-"
+
+
+def test_each_lead_says_whether_it_was_billed_and_why(client, admin, riya):
+    """R67: {billed, amount, reason} per lead, read from the wallet (what was really paid)."""
+    aid = advertiser(1000); f, code = setup(client, admin, riya)
+    r0 = answer(client, code["web"], 1).json()["id"]                                              # billing off
+    billing(client, admin)
+    r1 = answer(client, code["web"], 2).json()["id"]; r2 = answer(client, code["web"], 3).json()["id"]
+    client.post(f"/lead-forms/{f['id']}/responses/{r2}/dispute", json={"reason": "fake number"}, headers=riya)
+    client.post(f"/admin/leads/responses/{r2}/resolve", headers=admin, json={"decision": "invalid", **WHY})
+    b = {x["id"]: x["billing"] for x in client.get(f"/lead-forms/{f['id']}/responses", headers=riya).json()}
+    assert b[r0] == {"billed": False, "amount": 0, "reason": "lead billing was off"}
+    assert b[r1] == {"billed": True, "amount": 500, "reason": "valid lead"}
+    assert b[r2] == {"billed": False, "amount": 0, "reason": "refunded: staff found it invalid"}

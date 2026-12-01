@@ -91,6 +91,21 @@ def notify(db: Session, f, resp) -> None:
     except Exception: pass  # push is best-effort; the in-app notices are the record
 
 
+def billing_of(db: Session, rids: list[str]) -> dict[str, dict]:
+    """R67: per lead {billed, amount, reason}, read from the wallet itself (one query): what the advertiser actually paid and why, never a guess."""
+    from . import models_ads as A
+    if not rids: return {}
+    keys = [f"lead:{r}" for r in rids] + [f"leadrefund:{r}" for r in rids]
+    rows = {e.idem: e for e in db.scalars(select(A.AdWalletEntry).where(A.AdWalletEntry.idem.in_(keys)))}
+    out = {}
+    for r in rids:
+        sp, rf = rows.get(f"lead:{r}"), rows.get(f"leadrefund:{r}")
+        if sp and rf: out[r] = {"billed": False, "amount": 0, "reason": "refunded: staff found it invalid"}
+        elif sp: out[r] = {"billed": True, "amount": -sp.amount, "reason": "valid lead"}
+        else: out[r] = {"billed": False, "amount": 0, "reason": "lead billing was off"}
+    return out
+
+
 # ---------------------------------------------------------------- consented join
 def validate_join(db: Session, owner: M.User, join: dict | None) -> dict | None:
     if not join: return None
