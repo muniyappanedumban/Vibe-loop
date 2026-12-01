@@ -35,6 +35,7 @@ META = {
     "recall": ("glow", "vibeloop2", "normal", []), "postArchive": ("glow", "vibeloop2", "normal", []),
     **{k: ("glow", "vibeloop4", "normal", []) for k in ("createHub", "feedPrefs", "loops", "studioFx", "addonsHub", "catalog", "insights", "keepers", "levelUp", "memeMaker", "posterMaker", "socOriginals", "nearby")},
     **{k: ("money", "vibeloop3", "normal", []) for k in ("earn",)}, **{k: ("reach", "vibeloop3", "normal", []) for k in ("brandEnquiries",)},
+    "chatExport": ("hush", "vibeloop4", "normal", []),  # R21; keep OFF until the Noto font pack (Indian scripts) is added
     "e2ee": ("hush", "vibeloop4", "protected", []), "speakUp": ("core", "vibeloop6", "protected", []),
     "money": ("money", "vibeloop3", "money", []), "tips": ("money", "vibeloop3", "money", []),
     "subscriptions": ("money", "vibeloop3", "money", []), "store": ("money", "vibeloop3", "money", []),

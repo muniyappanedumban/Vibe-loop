@@ -1,3 +1,4 @@
+import { downloadPdf } from '../lib/downloadPdf';
 // #102 LifeReel — your VibeLoop story as swipeable, animated cards (GET /me/lifereel), shareable to friends or by link,
 // sendable into a Hush chat, and downloadable as a PDF. Opening a shared reel ({ id }) shows the same cards read-only.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -100,17 +101,6 @@ function Story({ d, hush }: { d: Reel; hush: boolean }) {
   );
 }
 
-async function downloadPdf(path: string, name: string) {
-  const { apiUrl, token } = useSession.getState();
-  if (Platform.OS === 'web') {
-    const r = await fetch(apiUrl + path, { headers: { authorization: `Bearer ${token}` } }); if (!r.ok) throw new Error(`PDF failed (${r.status})`);
-    const url = URL.createObjectURL(await r.blob()); const a = document.createElement('a'); a.href = url; a.download = `${name}.pdf`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 4000); return 'Downloaded';
-  }
-  const { File, Directory, Paths } = require('expo-file-system');
-  const f = await File.downloadFileAsync(apiUrl + path, new Directory(Paths.document), { headers: { authorization: `Bearer ${token}` } });
-  await Linking.openURL(f.uri).catch(() => {});
-  return 'Saved to the app’s files';
-}
 
 export function LifeReel({ navigation, route }: any) {
   const sharedId: string | undefined = route?.params?.id; const on = useFeature('lifeReel'); const { toast, show } = useToast();
