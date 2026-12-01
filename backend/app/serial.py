@@ -88,6 +88,8 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
     # anyone else (or by a later account) had no name in the app and showed "Unknown".
     ids = {p.author_id, *(c.by for c in pre["comments"].get(p.id, []))}
     d["authors"] = {i: pre["authors"][i] for i in ids if i != me.id and i in pre["authors"]}
+    from .interactions import allowed      # R44 items 6–7: one rule for the app; the server refuses the same
+    d["likesOff"], d["commentsOff"] = not allowed(db, me, "glowLikes", p), not allowed(db, me, "glowComments", p)
     return d
 
 def counts_hidden(social) -> bool:

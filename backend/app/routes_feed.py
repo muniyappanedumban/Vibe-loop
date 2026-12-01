@@ -169,7 +169,8 @@ def delete_comment(cid: str, u: M.User = Depends(current_user), db: Session = De
 def like_comment(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = db.get(M.Comment, cid)
     if not c or (c.held and c.by != u.id): raise HTTPException(404, "Comment not found")
-    viewable_post(db, c.post_id, u); comment_shown(db, c, u)
+    p = viewable_post(db, c.post_id, u); comment_shown(db, c, u)
+    from .interactions import need; need(db, u, "glowLikes", p)   # R44 items 6–7
     lb = list(c.liked_by or [])
     liked = u.id not in lb
     c.liked_by = [x for x in lb if x != u.id] if u.id in lb else lb + [u.id]

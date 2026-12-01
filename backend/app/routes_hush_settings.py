@@ -69,8 +69,8 @@ def patch_hush(b: HushPatch, u: M.User = Depends(current_user), db: Session = De
     if "defaultFadeSec" in d and d["defaultFadeSec"] not in FADES: raise HTTPException(400, "defaultFadeSec must be null, 3600, 86400 or 604800")
     if d.get("bubbleTheme") is not None and d["bubbleTheme"] not in BUBBLES: raise HTTPException(400, "Unknown bubble theme")
     if d.get("blockScreenshots"):
-        from .screen_protect import mode
-        if mode(db, u, "hush") != "optional": raise HTTPException(403, "Screenshot protection isn't offered right now")
+        from .screen_protect import offered
+        if not offered(db, u, "hush"): raise HTTPException(403, "Screenshot protection isn't offered right now")
     from .private_account import fresh_settings; fresh_settings(db, u)
     s = dict(u.settings or {})
     if "quietHours" in d:

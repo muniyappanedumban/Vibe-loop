@@ -1,4 +1,5 @@
-"""R44 item 3: screenshot protection per mode. Off (not offered) by default; optional lets each person choose; always is on for everyone.
+"""R44 item 3 (owner spec 21:20): screenshot protection has two layers per mode. Admin offers it (OFF by default); the person's own on/off
+counts only while offered. In force = admin_on AND user_on, for Hush and Glow separately. All 4 combinations per mode are checked.
 The server never promises more than a phone can do (iPhone can't block)."""
 import pytest
 from app import config
@@ -11,44 +12,49 @@ from app import models as M
 def fresh(monkeypatch): monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
 
 
-def set_mode(monkeypatch, module, v):
-    d = BASE.setdefault("defaults", {}); m = dict(d.get(module) or {}); m["screenshotProtection"] = v
+def admin(monkeypatch, module, on: bool):
+    d = BASE.setdefault("defaults", {}); m = dict(d.get(module) or {}); m["screenshotProtection"] = on
     monkeypatch.setitem(d, module, m)
+
+
+def user(module, on: bool):
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya")
+        if module == "hush": s = dict(u.settings or {}); s["hush"] = {**(s.get("hush") or {}), "blockScreenshots": on}; u.settings = s
+        else: so = dict(u.social or {}); so["screenProtect"] = {"glow": on}; u.social = so
+        db.commit()
 
 
 def test_off_by_default_and_not_offered(client, riya):
     from app.user_app import BY_PATH
-    assert BY_PATH["defaults.hush.screenshotProtection"]["default"] == "off" and BY_PATH["defaults.glow.screenshotProtection"]["default"] == "off"
+    assert BY_PATH["defaults.hush.screenshotProtection"]["default"] is False and BY_PATH["defaults.glow.screenshotProtection"]["default"] is False
     r = client.get("/me/screen-protection", headers=riya).json()
-    assert r["hush"] is False and r["glow"] is False and r["modes"] == {"hush": "off", "glow": "off"} and "iPhone" in r["limits"]["ios"]
-    assert client.patch("/me/hush-settings", headers=riya, json={"blockScreenshots": True}).status_code == 403
-    assert client.put("/me/screen-protection", headers=riya, json={"glow": True}).status_code == 403
+    assert r["hush"] == {"offered": False, "mine": False, "inForce": False} == r["glow"] and "iPhone" in r["limits"]["ios"]
 
 
-def test_optional_is_each_persons_choice(client, riya, monkeypatch):
-    set_mode(monkeypatch, "hush", "optional"); set_mode(monkeypatch, "glow", "optional")
-    assert client.patch("/me/hush-settings", headers=riya, json={"blockScreenshots": True}).status_code == 200
-    assert client.put("/me/screen-protection", headers=riya, json={"glow": True}).status_code == 200
-    r = client.get("/me/screen-protection", headers=riya).json(); assert r["hush"] is True and r["glow"] is True
-    assert client.patch("/me/hush-settings", headers=riya, json={"blockScreenshots": False}).status_code == 200   # turning it off is always allowed
-    assert client.get("/me/screen-protection", headers=riya).json()["hush"] is False
+@pytest.mark.parametrize("module", ["hush", "glow"])
+@pytest.mark.parametrize("admin_on,user_on", [(False, False), (False, True), (True, False), (True, True)])
+def test_in_force_is_admin_and_user(client, riya, monkeypatch, module, admin_on, user_on):
+    admin(monkeypatch, module, admin_on); user(module, user_on)
+    other = "glow" if module == "hush" else "hush"; admin(monkeypatch, other, True); user(other, False)   # the other mode is its own
+    r = client.get("/me/screen-protection", headers=riya).json()
+    assert r[module] == {"offered": admin_on, "mine": user_on, "inForce": admin_on and user_on}, r
+    assert r[other]["inForce"] is False
 
 
-def test_always_is_on_for_everyone_and_off_again_means_off(client, riya, monkeypatch):
-    set_mode(monkeypatch, "hush", "always")
-    assert client.get("/me/screen-protection", headers=riya).json()["hush"] is True
-    set_mode(monkeypatch, "hush", "off")
-    with SessionLocal() as db:
-        u = db.get(M.User, "usr_riya"); s = dict(u.settings or {}); s["hush"] = {**(s.get("hush") or {}), "blockScreenshots": True}; u.settings = s; db.commit()
-    assert client.get("/me/screen-protection", headers=riya).json()["hush"] is False     # a stored yes doesn't outlive the admin's off
+@pytest.mark.parametrize("module", ["hush", "glow"])
+def test_the_person_can_turn_it_on_only_while_offered_and_off_always(client, riya, monkeypatch, module):
+    on = (lambda v: client.patch("/me/hush-settings", headers=riya, json={"blockScreenshots": v})) if module == "hush" else (lambda v: client.put("/me/screen-protection", headers=riya, json={"glow": v}))
+    admin(monkeypatch, module, False)
+    assert on(True).status_code == 403 and on(False).status_code == 200
+    admin(monkeypatch, module, True)
+    assert on(True).status_code == 200 and client.get("/me/screen-protection", headers=riya).json()[module]["inForce"] is True
+    admin(monkeypatch, module, False)       # the admin takes it back: not in force, the person's choice is kept for later
+    r = client.get("/me/screen-protection", headers=riya).json()[module]; assert r == {"offered": False, "mine": True, "inForce": False}
 
 
-def test_an_unknown_mode_counts_as_off():
-    from types import SimpleNamespace
+def test_an_unreadable_admin_value_is_not_offered(monkeypatch):
     from app import screen_protect as SP
     import app.user_app as UA
-    keep = UA.setting
-    try:
-        UA.setting = lambda db, path, user=None: "maybe"
-        assert SP.mode(None, None, "hush") == "off"
-    finally: UA.setting = keep
+    monkeypatch.setattr(UA, "setting", lambda db, path, user=None: "yes")
+    assert SP.offered(None, None, "hush") is False

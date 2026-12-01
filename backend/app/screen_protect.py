@@ -1,7 +1,8 @@
 """R44 item 3: screenshot protection, per mode, honest about what a phone can do.
 
-The admin decides per mode (user_app defaults.hush/glow.screenshotProtection): off (not offered, the default), optional (each person
-chooses), always (on for everyone). The server only stores and serves the answer; the app applies it:
+Two layers per mode (owner spec 1 Dec 21:20): the admin switch (user_app defaults.hush/glow.screenshotProtection, OFF by default) decides
+whether it is offered; the person's own on/off counts only while it is. In force = admin_on AND user_on. The server stores, enforces and
+serves both layers; the app applies the answer:
   - Android: FLAG_SECURE, so screenshots and screen recording come out black;
   - iPhone: nothing can block a screenshot; the app can only notice one and tell the sender (POST /messages/{mid}/screenshot exists).
 Nobody is promised more than that: the words in `limits` go to the app as they are.
@@ -19,22 +20,24 @@ LIMITS = {"android": "Screenshots and screen recording are blocked in protected 
           "always": "Nobody can stop a photo of a screen taken with another phone."}
 
 
-def mode(db: Session, u: M.User | None, module: str) -> str:
+def offered(db: Session, u: M.User | None, module: str) -> bool:
+    """Layer 1, the admin's. Only a plain true offers it (unreadable: not offered, nothing is promised that isn't kept)."""
     from .user_app import setting
-    v = setting(db, f"defaults.{module}.screenshotProtection", u)
-    return v if v in ("off", "optional", "always") else "off"      # unreadable: not offered (nothing is promised that isn't kept)
+    return setting(db, f"defaults.{module}.screenshotProtection", u) is True
 
 
-def on_for(db: Session, u: M.User, module: str) -> bool:
-    m = mode(db, u, module)
-    if m != "optional": return m == "always"
-    if module == "hush": return bool(((u.settings or {}).get("hush") or {}).get("blockScreenshots"))
-    return bool(((u.social or {}).get("screenProtect") or {}).get("glow"))
+def chosen(u: M.User, module: str) -> bool:
+    """Layer 2, the person's own choice, kept even while not offered (it counts again when the admin offers it again)."""
+    if module == "hush": return ((u.settings or {}).get("hush") or {}).get("blockScreenshots") is True
+    return ((u.social or {}).get("screenProtect") or {}).get("glow") is True
+
+
+def on_for(db: Session, u: M.User, module: str) -> bool: return offered(db, u, module) and chosen(u, module)
 
 
 @router.get("/me/screen-protection")
 def get_mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    return {"hush": on_for(db, u, "hush"), "glow": on_for(db, u, "glow"), "modes": {m: mode(db, u, m) for m in ("hush", "glow")}, "limits": LIMITS}
+    return {m: {"offered": offered(db, u, m), "mine": chosen(u, m), "inForce": on_for(db, u, m)} for m in ("hush", "glow")} | {"limits": LIMITS}
 
 
 class GlowIn(BaseModel): glow: bool
@@ -42,7 +45,7 @@ class GlowIn(BaseModel): glow: bool
 
 @router.put("/me/screen-protection")
 def put_glow(b: GlowIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    if mode(db, u, "glow") != "optional": raise HTTPException(403, "Screenshot protection isn't offered for Glow right now")
+    if b.glow and not offered(db, u, "glow"): raise HTTPException(403, "Screenshot protection isn't offered for Glow right now")   # off is always allowed
     from .private_account import fresh; fresh(db, u)
     so = dict(u.social or {}); so["screenProtect"] = {**(so.get("screenProtect") or {}), "glow": b.glow}; u.social = so
     audit(db, u.handle, "screen.protect", f"glow={b.glow}"); db.commit()

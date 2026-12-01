@@ -643,6 +643,7 @@ def react_post(pid: str, b: dict, u: M.User = Depends(current_user), db: Session
     key = b.get("key")
     if not isinstance(key, str) or not (key in STD_REACTIONS or VMOJI_RE.match(key)): raise HTTPException(400, "Invalid")
     p = viewable_post(db, pid, u)
+    from .interactions import need; need(db, u, "glowLikes", p)   # R44 items 6–7
     ex = db.get(M.PostReaction, (u.id, pid))
     if ex and ex.key == key: db.delete(ex)
     elif ex: ex.key, ex.at = key, M.now_ms()
@@ -654,6 +655,7 @@ def react_post(pid: str, b: dict, u: M.User = Depends(current_user), db: Session
 def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: Session = Depends(get_db)):
     from .review_account import names_nobody; names_nobody(db, u, b)
     from .v2common import publishing_open; publishing_open(db)
+    from .interactions import need; need(db, u, "glowComments", db.get(M.Post, pid))   # R44 items 6–7 (an unknown post still 404s below)
     # Rich Replies: a comment may be text, a photo (own upload), a VibeMoji, or text plus one of those.
     media_url, moji = b.get("mediaUrl"), b.get("moji")
     if media_url is not None or moji is not None:
@@ -697,6 +699,7 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
 @app.post("/posts/{pid}/share")
 def share(pid: str, b: dict | None = Body(default=None), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = viewable_post(db, pid, u)
+    from .interactions import need; need(db, u, "glowShares")   # R44 item 7
     to = (b or {}).get("to", "external")
     if to not in ("chat", "external"): raise HTTPException(400, "to must be chat or external")
     p.shares += 1; audit(db, u.handle, "post.share", f"{pid} {to}"); db.commit(); return post_json(db, p, u)
@@ -1044,6 +1047,7 @@ from . import ai_label; app.include_router(ai_label.router)  # ONE LIST 1507 AI-
 from . import call_links; app.include_router(call_links.router)  # EM-12-043 Hush call links (features.callLinks)
 from . import routes_shield; app.include_router(routes_shield.router)  # EM-14-006 Vibe Shield privacy & safety checkup
 from . import link_safety; app.include_router(link_safety.router)  # curated #016 safe links: staff blocklist (checks run on device)
+from . import interactions as _interactions  # noqa: F401  R44 items 6–7: registers glowLikes/glowComments/glowShares (ON) at start-up
 from . import screen_protect; app.include_router(screen_protect.router)  # R44 item 3 screenshot protection per mode (off by default)
 from . import routes_connect; app.include_router(routes_connect.router)  # EM-10 Vibe Connect: provider policies, routes, emergency off, usage
 from . import routes_brand_enquiry; app.include_router(routes_brand_enquiry.router)  # EM-13-112 brand enquiry forms ("Work with me")
