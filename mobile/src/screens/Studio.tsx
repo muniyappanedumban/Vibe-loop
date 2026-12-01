@@ -77,6 +77,7 @@ export function NewPost({ navigation, route }: any) {
   // reorder, replace, remove, upload progress + retry. A Drop holds up to maxPhotos; each Blink item becomes its own Blink.
   const tray = useMediaTray(mode === 'thought' ? 0 : mode === 'story' ? 10 : maxPhotos); const darkroomOn = useFeature('darkroom');
   const first = tray.items[0];
+  const mediaHelpersOn = useConfig(x => x.cfg.features.mediaHelpers === true);   // R71 area 12 (vibeloop2 e2fc1708), OFF
   const local = first ? { uri: first.file.uri, mime: first.file.mime, kind: first.file.kind, duration: first.file.durationSec ?? 0 } : null;
   const extra = tray.items.slice(1).map(x => ({ uri: x.file.uri, mime: x.file.mime, kind: x.file.kind }));
   useEffect(() => { const d = first?.file.durationSec ?? 0; setVEdit({ trimStart: 0, trimEnd: d, speed: 1, captions: [], coverAt: undefined }); }, [first?.id]);
@@ -286,6 +287,11 @@ export function NewPost({ navigation, route }: any) {
                 {[0, 0.25, 0.5, 0.75, 1].map(f => { const end = vEdit.trimEnd || local.duration || 0; const t = Math.round((vEdit.trimStart + f * (end - vEdit.trimStart)) * 10) / 10;
                   return <Chip key={f} label={`${t.toFixed(1)}s`} active={vEdit.coverAt === t} onPress={() => setVEdit(v => ({ ...v, coverAt: t }))} />; })}
               </View>
+              {mediaHelpersOn ? <><Text style={[T.tiny, { marginTop: 12, marginBottom: 6 }]}>SOUND CLEAN-UP</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  <Chip label="Reduce background noise" active={!!vEdit.denoise} onPress={() => setVEdit(v => ({ ...v, denoise: !v.denoise }))} />
+                  <Chip label="Even out the volume" active={vEdit.loudness === 'auto'} onPress={() => setVEdit(v => ({ ...v, loudness: v.loudness === 'auto' ? 'off' : 'auto' }))} />
+                </View><Text style={T.small}>Done on our server when the video is made. Nothing is sent anywhere else.</Text></> : null}
               <Text style={[T.tiny, { marginTop: 12, marginBottom: 6 }]}>CAPTIONS</Text>
               <Field placeholder="Caption text (shows on the video)" value={capText} onChangeText={setCapText} maxLength={80} />
               <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
