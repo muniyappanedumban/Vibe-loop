@@ -307,7 +307,7 @@ export function ChatRoom({ navigation, route }: any) {
             </View></CollapsibleSection>
             <CollapsibleSection hush screen="AttachSheet" id="media" index={0} title="Photos, GIFs & files"><View style={s.attach}>
             {gifOn ? <CChip icon="spark" label="GIF" onPress={() => { setAttach(false); setGifOpen(true); }} /> : null}
-            {gamesOnNow ? <CChip icon="spark" label="Games" onPress={() => { setAttach(false); navigation.navigate('GameConsole', { convId: c.id }); }} /> : null}
+            {gamesOnNow ? <CChip icon="spark" label="Games" onPress={() => { setAttach(false); navigation.navigate('GameConsole'); }} /> : null}
             {mediaOn ? <CChip icon="camera" label="Gallery · up to 10" onPress={() => sendMedia('gallery')} /> : null}
             {mediaOn && Platform.OS !== 'web' ? <CChip icon="camera" label="Camera · photo" onPress={() => sendMedia('camera', 'images')} /> : null}
             {mediaOn && Platform.OS !== 'web' ? <CChip icon="video" label="Camera · video (60 s)" onPress={() => sendMedia('camera', 'videos')} /> : null}

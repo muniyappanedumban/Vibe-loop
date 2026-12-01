@@ -22,4 +22,5 @@ test('every game: a route, a web screenshot entry, root and board testIDs; conso
   for (const g of GAMES) { assert.match(screens, new RegExp(`export function ${g.route}\\(`)); assert.match(routes, new RegExp(`name: '${g.route}'`)); assert.match(screens, new RegExp(`testID="game-${g.id}"`)); assert.match(screens, new RegExp(`testID="game-${g.id}-board"`)); }
   assert.match(routes, /name: 'GameConsole'/); assert.match(read('chat/screens/Chats.tsx'), /gamesOnNow \? <CChip[^\n]*navigate\('GameConsole'/);
   assert.doesNotMatch(screens, /canvas|WebGL|Canvas|three|Skia/);
+  assert.match(screens, /nothing is sent to the chat/); assert.match(screens, /useEffect\(\(\) => stop, \[\]\)/); assert.match(screens, /onPress=\{\(\) => \{ stop\(\); setSeed/);
 });

@@ -1,6 +1,6 @@
 // R44 #8 in-chat mini-games console (OFF by default: features.chatGames must be exactly true).
 // Original games, plain RN Views only. Each game has a web route (?s=<route>) and testIDs `game-<id>` (root) and `game-<id>-board`.
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { Screen, Header, Card, Btn } from '../components/UI';
 import { C, T } from '../theme/tokens';
@@ -11,11 +11,10 @@ const useOn = () => useConfig(x => gamesOn(x.cfg.features));
 const Off = () => <Screen><Header title="Games" /><Text style={T.small}>Games are turned off.</Text></Screen>;
 const cell = { width: 84, height: 84, borderRadius: 14, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, alignItems: 'center' as const, justifyContent: 'center' as const };
 
-export function GameConsole({ navigation, route }: any) {
+export function GameConsole({ navigation }: any) {
   const on = useOn(); if (!on) return <Off />;
-  const convId = route?.params?.convId;
-  return <Screen><View testID="game-console"><Header title="Games" sub="Quick games to play together. Nothing is sent until you share a result." />
-    {GAMES.map(g => <Card key={g.id} onPress={() => navigation.navigate(g.route, { convId })} style={{ marginBottom: 10 }}>
+  return <Screen><View testID="game-console"><Header title="Games" sub="Played on this phone; nothing is sent to the chat." />
+    {GAMES.map(g => <Card key={g.id} onPress={() => navigation.navigate(g.route)} style={{ marginBottom: 10 }}>
       <Text style={{ fontWeight: '800', fontSize: 16, color: C.ink }}>{g.name}</Text><Text style={T.small}>{g.players}</Text></Card>)}
   </View></Screen>;
 }
@@ -45,18 +44,20 @@ export function GameGuess() {
 export function GameMemory() {
   const on = useOn(); const [seed, setSeed] = useState(() => Date.now() % 100000); const deck = useMemo(() => memoryDeck(seed), [seed]);
   const [open, setOpen] = useState<number[]>([]); const [found, setFound] = useState<number[]>([]); const [moves, setMoves] = useState(0);
+  const flip = useRef<ReturnType<typeof setTimeout> | null>(null); const stop = () => { if (flip.current) clearTimeout(flip.current); flip.current = null; };
+  useEffect(() => stop, []);   // no state change after leaving the screen
   if (!on) return <Off />;
   const tap = (i: number) => {
     if (found.includes(i) || open.includes(i) || open.length === 2) return;
     const o = [...open, i]; setOpen(o);
-    if (o.length === 2) { setMoves(m => m + 1); if (isPair(deck, o[0], o[1])) { setFound(f => [...f, ...o]); setOpen([]); } else setTimeout(() => setOpen([]), 700); }
+    if (o.length === 2) { setMoves(m => m + 1); if (isPair(deck, o[0], o[1])) { setFound(f => [...f, ...o]); setOpen([]); } else { stop(); flip.current = setTimeout(() => { flip.current = null; setOpen([]); }, 700); } }
   };
   const won = found.length === deck.length;
   return <Screen><View testID="game-memory"><Header title="Pair Up" sub={won ? `All pairs in ${moves} moves` : `${found.length / 2} of ${deck.length / 2} pairs · ${moves} moves`} />
     <View testID="game-memory-board" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, width: 296, alignSelf: 'center', marginVertical: 16 }}>
       {deck.map((f, i) => { const shown = open.includes(i) || found.includes(i); return <Pressable key={i} testID={`game-memory-card-${i}`} accessibilityRole="button" accessibilityLabel={shown ? f : 'Hidden card'} onPress={() => tap(i)} style={[cell, { width: 66, height: 66, backgroundColor: shown ? C.surface : C.violet }]}>
         <Text style={{ fontSize: 28 }}>{shown ? f : ''}</Text></Pressable>; })}
-    </View><Btn title="New board" kind="ghost" onPress={() => { setSeed(s => s + 1); setOpen([]); setFound([]); setMoves(0); }} /></View></Screen>;
+    </View><Btn title="New board" kind="ghost" onPress={() => { stop(); setSeed(s => s + 1); setOpen([]); setFound([]); setMoves(0); }} /></View></Screen>;
 }
 
 export function GameQuiz() {
