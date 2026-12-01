@@ -23,7 +23,7 @@ export function MyReceipts({ navigation }: any) {
   return <Screen><Header title="My receipts" sub="Every payment that went through, newest first" />
     {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : rows === null ? <ActivityIndicator color={C.violet} style={{ marginTop: S.lg }} />
       : !rows.length ? <Text style={T.body}>No receipts yet. They appear here once a payment goes through.</Text>
-      : <Card>{rows.map(r => <Row key={r.id} icon="book" title={`${r.label} · ${money(r.amount, r.currency)}`} sub={`${docName(r)} · ${date(r.paidAt)}${r.status === 'refunded' ? ' · refunded' : ''}${r.testMode ? ' · test' : ''}`} onPress={() => navigation.navigate('MyReceipt', { oid: r.orderId })} />)}</Card>}
+      : <Card>{rows.map(r => <Row key={r.id} icon="book" title={`${r.label} · ${money(r.amount, r.currency)}`} sub={`${(r as any).taxInvoice === true ? r.document : docName(r)} · ${date(r.paidAt)}${r.status === 'refunded' ? ' · refunded' : ''}${r.testMode ? ' · test' : ''}`} onPress={() => navigation.navigate('MyReceipt', { oid: r.orderId })} />)}</Card>}
     {next ? <Btn kind="ghost" title={busy ? 'Loading…' : 'Older receipts'} disabled={busy} onPress={() => load(next)} style={{ marginTop: S.sm }} /> : null}
   </Screen>;
 }
