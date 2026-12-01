@@ -37,9 +37,14 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
     bad = [p for p in b.placements if p not in (pol.get("placements") or [])]
     if bad: problems.append("Not offered right now: " + ", ".join(sorted(set(bad))))
     days = max(1, -(-(b.endAt - b.startAt) // DAY)) if b.endAt > b.startAt else 0
-    out = {"pricing": b.pricing, "budget": b.budget, "days": days, "gst": _gst(db, b.budget), "notes": [], "lines": []}
-    if b.pricing == "cpm":
-        cpm = int(pol["cpmRate"]); spend = min(b.budget, b.dailyCap * days) if (b.dailyCap and days) else b.budget
+    # slab / fees: the server charges ads at ONE rate today (no place-based ad price, no ad platform fee), so the quote says exactly that;
+    # they are filled here the day the charge path uses them, never before (a quote must match what is charged).
+    out = {"pricing": b.pricing, "budget": b.budget, "days": days, "gst": _gst(db, b.budget), "slab": None, "fees": [], "notes": [], "lines": []}
+    cpm = int(pol.get("cpmRate") or 0)
+    if b.pricing == "cpm" and cpm <= 0:
+        problems.append("Ads aren't priced right now"); out |= {"rate": None, "perDay": None}
+    elif b.pricing == "cpm":
+        spend = min(b.budget, b.dailyCap * days) if (b.dailyCap and days) else b.budget
         if spend < b.budget: problems.append(f"With a daily cap of {_rs(b.dailyCap)} over {days} days it can spend at most {_rs(spend)}")
         imp = spend * 1000 // cpm
         out |= {"rate": {"cpm": cpm}, "perDay": (spend // days) if days else None, "estImpressions": {"min": imp * 6 // 10, "max": imp}}

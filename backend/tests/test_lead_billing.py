@@ -176,6 +176,6 @@ def test_each_lead_says_whether_it_was_billed_and_why(client, admin, riya):
     client.post(f"/lead-forms/{f['id']}/responses/{r2}/dispute", json={"reason": "fake number"}, headers=riya)
     client.post(f"/admin/leads/responses/{r2}/resolve", headers=admin, json={"decision": "invalid", **WHY})
     b = {x["id"]: x["billing"] for x in client.get(f"/lead-forms/{f['id']}/responses", headers=riya).json()}
-    assert b[r0] == {"billed": False, "amount": 0, "reason": "lead billing was off"}
+    assert b[r0] == {"billed": False, "amount": 0, "reason": "not charged"}
     assert b[r1] == {"billed": True, "amount": 500, "reason": "valid lead"}
     assert b[r2] == {"billed": False, "amount": 0, "reason": "refunded: staff found it invalid"}

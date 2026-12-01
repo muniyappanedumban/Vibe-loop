@@ -10,7 +10,7 @@ def test_cpm_quote_uses_the_admin_rate_and_names_problems(client, admin, riya):
     pol = client.get("/business/account", headers=riya).json()["policy"]
     q = client.post("/business/campaigns/quote", json={"pricing": "cpm", "budget": 100_000, "startAt": 0, "endAt": 5 * DAY}, headers=riya).json()
     assert q["ok"] and q["days"] == 5 and q["rate"]["cpm"] == pol["cpmRate"] and q["estImpressions"]["max"] == 100_000 * 1000 // pol["cpmRate"]
-    assert q["perDay"] == 20_000 and any("approve" in n for n in q["notes"])
+    assert q["slab"] is None and q["fees"] == [] and q["perDay"] == 20_000 and any("approve" in n for n in q["notes"])
     capped = client.post("/business/campaigns/quote", json={"pricing": "cpm", "budget": 100_000, "dailyCap": 10_000, "startAt": 0, "endAt": 5 * DAY}, headers=riya).json()
     assert not capped["ok"] and capped["estImpressions"]["max"] == 50_000 * 1000 // pol["cpmRate"]
     bad = client.post("/business/campaigns/quote", json={"pricing": "fixed", "budget": 100, "startAt": 5, "endAt": 1, "placements": ["vault"]}, headers=riya).json()

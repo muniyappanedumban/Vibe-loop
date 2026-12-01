@@ -102,7 +102,7 @@ def billing_of(db: Session, rids: list[str]) -> dict[str, dict]:
         sp, rf = rows.get(f"lead:{r}"), rows.get(f"leadrefund:{r}")
         if sp and rf: out[r] = {"billed": False, "amount": 0, "reason": "refunded: staff found it invalid"}
         elif sp: out[r] = {"billed": True, "amount": -sp.amount, "reason": "valid lead"}
-        else: out[r] = {"billed": False, "amount": 0, "reason": "lead billing was off"}
+        else: out[r] = {"billed": False, "amount": 0, "reason": "not charged"}
     return out
 
 
