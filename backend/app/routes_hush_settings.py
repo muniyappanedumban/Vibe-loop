@@ -18,7 +18,7 @@ Who = Literal["everyone", "friends", "nobody"]
 FADES = (None, 3600, 86400, 604800)
 BUBBLES = ("aqua", "ink", "sunset", "night", "lime", "grape")
 HUSH_DEFAULTS = {
-    "typingVisible": True, "photoVisibility": "everyone", "whoCanCall": "friends", "callDataSaver": False,
+    "typingVisible": True, "photoVisibility": "everyone", "whoCanCall": "friends", "silenceUnknown": False, "callDataSaver": False,
     "notif": {"messages": True, "groups": True, "calls": True, "moods": True, "previews": True},
     "defaultFadeSec": None, "bubbleTheme": "aqua", "fontSize": "m", "enterToSend": False,
     "autoDownload": {"wifi": True, "cellular": False}, "chatLock": False,
@@ -48,7 +48,7 @@ class QuietIn(BaseModel):
     tzOffsetMin: int | None = Field(default=None, ge=-720, le=840)
     model_config = {"populate_by_name": True}
 class HushPatch(BaseModel):
-    typingVisible: bool | None = None; photoVisibility: Who | None = None; whoCanCall: Who | None = None; callDataSaver: bool | None = None
+    typingVisible: bool | None = None; photoVisibility: Who | None = None; whoCanCall: Who | None = None; silenceUnknown: bool | None = None; callDataSaver: bool | None = None
     notif: NotifIn | None = None; defaultFadeSec: int | None = None; bubbleTheme: str | None = None
     fontSize: Literal["s", "m", "l", "xl"] | None = None; enterToSend: bool | None = None; autoDownload: AutoDlIn | None = None
     chatLock: bool | None = None; quietHours: QuietIn | None = None
