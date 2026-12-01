@@ -190,7 +190,7 @@ export const HELP: Record<string, string> = {  // one page per line
   revenue: 'Revenue trends.',
   stash: 'Stash shop products.',
   push: 'Push notifications: categories, caps, quiet hours.',
-  announcements: 'In-app announcements banner.',
+  announcements: 'In-app announcements (no push or e-mail). Creators = people with a published Drop, Flick or Blink, or a professional/organisation account; Fans = everyone else; Staff = staff roles; Everyone = Creators + Fans.',
   pages: 'Website and in-app pages (CMS).',
   blog: 'Blog posts.',
   reviews: 'User reviews moderation.',

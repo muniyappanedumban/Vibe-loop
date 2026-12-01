@@ -39,6 +39,7 @@ import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS, vibemojiSvg } from './vibemoj
 import { SECTIONS, ALL_FEATURES } from './features';
 import { PRD, PRD_GROUPS } from './prd';
 import { NAV_GROUPS, HELP, groupOf, loadFavs, saveFavs } from './nav';
+import { NEXT, showsIntro } from './pageIntro';
 import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, downloadCsv, requestCode, loginWithCode } from './api';
 import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
 import { SectionsPage } from './pages/Sections';
@@ -811,25 +812,28 @@ function Incidents() {
 }
 
 function Revenue() {
-  const ov = useApi<Overview>('/admin/overview');
-  const st = useSettings();
+  // #98 / R29: one fee, the one the server books (money settings feePercent). The old settings/monetisation copy and the demo chart are gone.
+  // Figures from /admin/finance/overview: live paid orders and processed refunds (test and demo orders left out), in paise.
+  const st = useApi<MoneySettings>('/admin/money/settings');
+  const fin = useApi<{ revenue: { gross: number; net: number; platform: number; paidOrders: number; byMonth: { month: string; gross: number; fees: number; refunded: number; orders: number }[] } }>('/admin/finance/overview?months=6');
   const { run, busy } = useAct();
-  const months = [['Jul', 18200], ['Aug', 22400], ['Sep', 25100], ['Oct', 31800], ['Nov (MTD)', 16900]] as const;
-  const max = Math.max(...months.map(m => m[1]));
-  return <Gate rs={[ov, st]}>{() => {
-    const o = ov.data!; const fee = st.settings!.monetisation.feePct;
+  return <Gate rs={[st, fin]}>{() => {
+    const s = st.data!; const fee = s.feePercent; const rv = fin.data!.revenue; const months = rv.byMonth;
+    const max = Math.max(1, ...months.map(m => m.fees));
     return <>
       <div className="kpis">
-        <Kpi label="Gross creator sales" value={inr(o.gross)} sub="Live · all time" />
-        <Kpi label="Platform fee" value={fee + '%'} sub="settings/monetisation" />
-        <Kpi label="Platform fees collected" value={inr(o.fees)} sub="Live · all time" />
-        <Kpi label="Paid to creators" value={inr(o.gross - o.fees)} sub="Live · gross − fees" />
+        <Kpi label="Gross sales" value={paise(rv.gross)} sub={`Live · ${rv.paidOrders} paid orders`} />
+        <Kpi label="Platform fee" value={s.platformFees ? fee + '%' : 'Off'} sub="Money settings (what the server books)" />
+        <Kpi label="Platform revenue" value={paise(rv.platform)} sub="Fees + VibeLoop's own plans" />
+        <Kpi label="Refunded" value={paise(rv.gross - rv.net)} sub="Processed refunds" />
       </div>
       <div className="grid g2-1">
-        <Card title="Monthly report" extra={<Demo />}><div className="vbars">{months.map(([m, v]) => <div key={m}><span className="num">{money(v * fee / 100)}</span><i style={{ height: (v / max) * 160 }} /><small>{m}</small></div>)}</div></Card>
+        <Card title="Platform fees by month" extra={<LivePill />}>{months.every(m => !m.orders)
+          ? <p className="empty">No paid orders yet. Fees appear here month by month once payments are on (live orders only; test and demo orders are left out).</p>
+          : <div className="vbars">{months.map(m => <div key={m.month}><span className="num">{paise(m.fees)}</span><i style={{ height: (m.fees / max) * 160 }} /><small>{m.month}</small></div>)}</div>}</Card>
         <Card title="Platform fee">
-          <div className="fee">{[5, 8, 10, 12, 15].map(p => <button key={p} disabled={busy} className={'btn ' + (fee === p ? 'prism' : 'ghost')} onClick={() => p !== fee && run(() => kvPut('settings', 'monetisation', { ...st.settings!.monetisation, feePct: p }), `Platform fee set to ${p}%`, st.reload)}>{p}%</button>)}</div>
-          <p className="note">Saved to <code>settings/monetisation</code> and audited. The monthly chart is demo data; billing integration is not connected.</p>
+          <div className="fee">{[5, 8, 10, 12, 15].map(p => <button key={p} disabled={busy} className={'btn ' + (fee === p ? 'prism' : 'ghost')} onClick={() => p !== fee && run(() => api('/admin/money/settings', { method: 'PUT', body: { feePercent: p } }), `Platform fee set to ${p}%`, st.reload)}>{p}%</button>)}</div>
+          <p className="note">Saved in Money settings and audited; it stays as you set it (never reset on a restart or deploy). New sales only. Turn fees on or off in <a href="#/money">Money switches</a>.</p>
         </Card>
       </div>
     </>;
@@ -846,7 +850,7 @@ function Announcements() {
       <label className="lbl">Message</label><textarea rows={5} value={b} onChange={e => setB(e.target.value)} placeholder="What should people know?" />
       <label className="lbl">Audience</label><Tabs v={aud} set={setAud} opts={[['all', 'Everyone'], ['creators', 'Creators'], ['fans', 'Fans'], ['staff', 'Staff']]} />
       <button className="btn prism mt" disabled={busy || !t.trim() || !b.trim()} onClick={() => run(() => api('/admin/announcements', { method: 'POST', body: { title: t.trim(), body: b.trim(), audience: aud } }), 'Broadcast sent', () => { setT(''); setB(''); r.reload(); })}><Icon name="announcements" size={16} />Broadcast</button>
-      <p className="note">Broadcasting creates an in-app notice for every non-staff user. Push/email delivery is not connected.</p>
+      <p className="note">Sends an in-app notice to the chosen audience only (no push or e-mail). Creators = a published Drop, Flick or Blink, or a professional/organisation account; Fans = everyone else; Staff = staff roles.</p>
     </Card>
     <Card title="Broadcasts" extra={<LivePill />}>{r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading from API…</p> :
       <>{r.data.map(a => <div key={a.id} className="ann"><div className="row"><b>{a.title}</b><Pill tone="violet">{a.audience}</Pill></div><p>{a.body}</p><small>{a.by} · {when(a.at)}</small></div>)}
@@ -935,15 +939,9 @@ function SModeration({ v, set }: Sec<'moderation'>) {
     <Chips items={v.guardWords} set={w => set({ guardWords: w })} ph="Add phrase, press Enter" />
   </>;
 }
-function SMonetisation({ v, set }: Sec<'monetisation'>) {
-  return <>
-    <Field label="Platform fee" hint="Applies to new sales only. Mirrors the Revenue page."><input type="number" min={0} max={30} value={v.feePct} onChange={e => set({ feePct: +e.target.value })} /> <span className="muted">%</span></Field>
-    <Field label="Minimum payout" hint="Creators can request a payout above this balance."><span className="muted">$</span><input type="number" min={1} value={v.minPayout} onChange={e => set({ minPayout: +e.target.value })} /></Field>
-    <Field label="Payout schedule"><select value={v.schedule} onChange={e => set({ schedule: e.target.value })}>{['Weekly (Monday)', 'Bi-weekly', 'Monthly (1st)', 'On request'].map(x => <option key={x}>{x}</option>)}</select></Field>
-    <label className="lbl">Supported currencies</label>
-    <div className="row">{['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD'].map(c => { const on = v.currencies.includes(c); return <button key={c} className={'btn sm ' + (on ? 'prism' : 'ghost')} onClick={() => set({ currencies: on ? v.currencies.filter(x => x !== c) : [...v.currencies, c] })}>{c}</button>; })}</div>
-    <NotReady>Payment rail not connected — these settings are recorded but no money moves until the payments backend is live.</NotReady>
-  </>;
+function SMonetisation(_: Sec<'monetisation'>) {
+  // #98 / R29: these used to be a second, unused copy of the fee and payout settings. The server only reads Money settings.
+  return <p className="note">The platform fee, payouts and money switches live in <a href="#/money">Money switches</a> and <a href="#/revenue">Revenue Pulse</a>; those are the values the server uses.</p>;
 }
 function SNotifications({ v, set }: Sec<'notifications'>) {
   const cats = Array.from(new Set([...Object.keys(v.push), ...Object.keys(v.email)]));
@@ -2906,7 +2904,7 @@ function Console() {
             <span className={'env ' + (health.data?.ok ? 'live' : health.error ? 'down' : '')} title={API_URL}>{health.data?.ok ? `Live API · v${health.data.version}` : health.error ? 'API unreachable' : 'Connecting…'}</span>
             <button className="btn sm ghost" onClick={() => setSession(null)}>Sign out</button></div>
         </header>
-        <div className="content"><PermCtx.Provider value={mp.data}>{mp.error ? <ApiErr msg={mp.error} retry={mp.reload} /> : !mp.data ? <p className="loading">Loading your permissions…</p>
+        <div className="content">{showsIntro(slug) && <section className="card page-intro" aria-label={`About ${title}`}><p><b>{HELP[slug] ?? title}</b></p><p className="muted">{NEXT[slug]}</p></section>}<PermCtx.Provider value={mp.data}>{mp.error ? <ApiErr msg={mp.error} retry={mp.reload} /> : !mp.data ? <p className="loading">Loading your permissions…</p>
           : can(slug) ? <View /> : <Card title="No access"><p className="muted">Your role ({mp.data.role.replace('_', ' ')}) doesn't include <code>{PAGE_PERM[slug]}</code>. Ask the owner to grant it in the Role Matrix.</p></Card>}</PermCtx.Provider></div>
       </main>
       {toastMsg && <div className={'toast' + (toastMsg.startsWith('Error') ? ' bad' : '')} role="status"><Icon name={toastMsg.startsWith('Error') ? 'x' : 'check'} size={16} />{toastMsg}</div>}

@@ -814,14 +814,33 @@ def retention_dry_run(b: dict, a: M.User = Depends(perm("privacy")), db: Session
 @app.get("/admin/announcements")
 def ann_list(limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("content")), db: Session = Depends(get_db)):
     return [{"id": x.id, "title": x.title, "body": x.body, "audience": x.audience, "by": x.by, "at": x.at} for x in db.scalars(select(M.Announcement).order_by(M.Announcement.at.desc(), M.Announcement.id).offset(offset).limit(page(limit)))]
+ANNOUNCE_AUDIENCES = ("all", "creators", "fans", "staff")
+def announcement_audience(aud: str):
+    """Who a Megaphone broadcast reaches (decided 1 Dec, vibeloop1 for the owner; reversible):
+    creators = non-staff accounts with a published Drop/Flick (a post that isn't hidden or still scheduled) or any Blink, or a
+               professional/organisation account mode (creator tools on);  fans = every other non-staff account;
+    staff = staff roles;  all = every non-staff account. Push and e-mail stay off: it is an in-app notice only."""
+    from .routes_account_mode import NS as ACCT_NS
+    now = M.now_ms()
+    posted = select(M.Post.author_id).where(M.Post.author_id.isnot(None), M.Post.hidden == False, or_(M.Post.publish_at.is_(None), M.Post.publish_at <= now))  # noqa: E712
+    blinked = select(M.Spark.author_id).where(M.Spark.author_id.isnot(None))   # no NULL can turn NOT IN into "nobody" (vibeloop2 L1)
+    pro = select(M.KV.key).where(M.KV.ns == ACCT_NS, M.KV.value["mode"].as_string().in_(("professional", "organisation")))
+    creator = or_(M.User.id.in_(posted), M.User.id.in_(blinked), M.User.id.in_(pro))
+    # people who can read it: not suspended (deleted accounts are suspended too), not deleted (vibeloop2 L2)
+    people = and_(M.User.role.notin_(STAFF_ROLES), M.User.suspended == False, M.User.settings["deletedAt"].as_string().is_(None))  # noqa: E712
+    return {"all": people, "creators": and_(people, creator), "fans": and_(people, ~creator), "staff": M.User.role.in_(STAFF_ROLES)}[aud]
+def _aud(v) -> str:
+    v = (v or "all") if isinstance(v, str) else v
+    if v not in ANNOUNCE_AUDIENCES: raise HTTPException(400, "audience must be all, creators, fans or staff")
+    return v
 @app.post("/admin/announcements")
 def ann_create(b: dict, a: M.User = Depends(perm("content")), db: Session = Depends(get_db)):
-    x = M.Announcement(title=text_field(b.get("title"), "title", 200, True), body=text_field(b.get("body"), "body", 5000, True), audience=text_field(b.get("audience", "all"), "audience", 30) or "all", by=a.handle); db.add(x)
+    x = M.Announcement(title=text_field(b.get("title"), "title", 200, True), body=text_field(b.get("body"), "body", 5000, True), audience=_aud(b.get("audience", "all")), by=a.handle); db.add(x)
     # Fan-out insert in one statement (INSERT … SELECT) instead of one ORM object per user. At very large scale this belongs in a job queue.
     from sqlalchemy import insert, literal
     db.flush()
     ins = select(func.concat("n_", func.substr(func.md5(func.concat(M.User.id, literal(x.id))), 1, 12)), M.User.id, literal("system"), literal(x.title), literal(x.body),
-                 literal(False), literal(M.now_ms()), literal("social")).where(M.User.role.notin_(STAFF_ROLES))
+                 literal(False), literal(M.now_ms()), literal("social")).where(announcement_audience(x.audience))
     db.execute(insert(M.Notice).from_select(["id", "user_id", "kind", "title", "body", "read", "at", "module"], ins))
     audit(db, a.handle, "announcement.broadcast", x.title); db.commit(); return {"id": x.id}
 @app.get("/admin/search")
