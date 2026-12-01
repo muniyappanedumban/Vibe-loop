@@ -3,6 +3,7 @@
 //  Library → trending this week (GET /sounds/trending) + most used / search (GET /sounds) → preview → "Use this sound" (picked sound is attached to your next post).
 // Admin switches: features.sounds (library + saving), features.audioPosts (audio Drops), limits.soundMaxSec.
 import { audio } from '../lib/sound';
+import { micHold } from '../lib/micHold';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import { useAudioRecorder, RecordingPresets, AudioModule, useAudioRecorderState } from 'expo-audio';
@@ -94,15 +95,16 @@ function Library({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
 
 function Recorder({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
   const rec = useAudioRecorder(RecordingPresets.HIGH_QUALITY); const state = useAudioRecorderState(rec, 250);
-  const held = React.useRef(false); const release = () => { if (held.current) { held.current = false; audio.endRecording(); } }; React.useEffect(() => release, []);
+  const [mic] = useState(() => micHold({ begin: audio.beginRecording, end: audio.endRecording })); const release = mic.release; useEffect(() => { mic.enter(); return mic.leave; }, [mic]);
   const maxSec = useLimit('soundMaxSec' as LimitKey, 300);
   const [clip, setClip] = useState<{ uri: string; sec: number } | null>(null);
   const [title, setTitle] = useState(''); const [decl, setDecl] = useState<Decl>(NO_DECL); const [caption, setCaption] = useState(''); const [busy, setBusy] = useState<string | null>(null);
   const start = async () => {
     try {
-      const p = await AudioModule.requestRecordingPermissionsAsync(); if (!p.granted) return show('Microphone permission is off', 'err');
-      await audio.beginRecording(); held.current = true; await rec.prepareToRecordAsync(); rec.record(); setClip(null);
-    } catch (e: any) { release(); show(e?.message ?? 'Could not start recording', 'err'); }
+      const p = await AudioModule.requestRecordingPermissionsAsync(); if (mic.left()) return; if (!p.granted) return show('Microphone permission is off', 'err');
+      if (!(await mic.take())) return;
+      await rec.prepareToRecordAsync(); if (mic.left()) return; rec.record(); setClip(null);
+    } catch (e: any) { release(); if (!mic.left()) show(e?.message ?? 'Could not start recording', 'err'); }
   };
   const stop = async () => {
     try { await rec.stop(); release();
