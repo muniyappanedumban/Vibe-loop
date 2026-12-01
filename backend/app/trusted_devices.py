@@ -21,17 +21,19 @@ def trusted(u) -> list: return list(copy.deepcopy((u.settings or {}).get("truste
 def trust(ses_id: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, TRUSTED); s = db.get(M.AuthSession, ses_id)
     if not s or s.user_id != u.id or s.revoked_at or not s.device_id: raise HTTPException(404, "No such device")
-    t = [d for d in trusted(u) if d != s.device_id]
-    if b.get("trusted"): t = (t + [s.device_id])[-10:]
+    t = [d for d in trusted(u) if d != s.device_id]; on_ = bool(b.get("trusted"))
+    if on_: t = (t + [s.device_id])[-10:]
     u.settings = {**(u.settings or {}), "trustedDevices": t}
     from .routes_security import event
-    event(db, u, "device_trusted" if b.get("trusted") else "device_untrusted", s.device_name, "")
+    event(db, u, "device_trusted" if on_ else "device_untrusted", s.device_name, "")
     db.commit(); return {"trustedDevices": t}
 
 @router.post("/me/sessions/revoke-untrusted")
 def revoke_untrusted(u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
-    need(db, TRUSTED); keep = set(trusted(u)); n = 0
-    for s in db.scalars(select(M.AuthSession).where(M.AuthSession.user_id == u.id, M.AuthSession.revoked_at == None, M.AuthSession.id != (sid or ""))):  # noqa: E711
-        if s.device_id not in keep: s.revoked_at = M.now_ms(); n += 1
+    need(db, TRUSTED); keep = set(trusted(u))
+    ids = [s.id for s in db.scalars(select(M.AuthSession).where(M.AuthSession.user_id == u.id, M.AuthSession.revoked_at == None, M.AuthSession.id != (sid or "")))  # noqa: E711
+           if s.device_id not in keep]
+    from . import session_end   # the one way sessions end: their phones' push tokens go too
+    n = len(session_end.end(db, u.id, ids, by=sid)) if ids else 0
     from .routes_security import event
     event(db, u, "sessions_revoked", f"{n} untrusted device(s)", ""); db.commit(); return {"ok": True, "revoked": n}

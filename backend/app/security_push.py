@@ -18,6 +18,8 @@ EVENTS = {  # SecurityEvent.kind -> (title, body)
     "data_exported": ("A copy of your data was downloaded", NOT_YOU), "account_recovered": ("Your account was recovered", NOT_YOU),
     "suspicious_sign_in": ("Someone signed in after several wrong passwords", NOT_YOU),
     "sessions_revoked_by_staff": ("VibeLoop signed you out everywhere", "Sign in again. If you need help, contact support."),
+    # trusted devices (CAT10K M027): a trusted device survives "sign out untrusted devices", so a change is told like 2-step on/off
+    "device_trusted": ("A device was marked as trusted", NOT_YOU), "device_untrusted": ("A device is no longer trusted", NOT_YOU),
 }
 
 

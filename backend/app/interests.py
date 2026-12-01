@@ -50,7 +50,7 @@ class Interest(Base):
 class UserInterest(Base):
     __tablename__ = "user_interests"
     user_id: Mapped[str] = mapped_column(String(40), primary_key=True); module: Mapped[str] = mapped_column(String(5), primary_key=True)
-    interest_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    interest_id: Mapped[str] = mapped_column(String(40), primary_key=True, index=True)   # the migration made this index ("who picked X" in admin merge)
     level: Mapped[str] = mapped_column(String(9), default="primary"); until: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
 

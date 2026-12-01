@@ -107,7 +107,7 @@ def test_collaborator_split_ledger_and_refund(client, admin, riya):
     from tests.test_ledger import money_on, _pay
     money_on(client, admin); client.post("/admin/commission/defaults", headers=admin)
     from tests.test_shoptags import _file
-    r = client.post("/store/products", headers=riya, json={"title": "Preset pack", "price": 10000, "mediaUrl": _file()}); assert r.status_code == 200, r.text; p = r.json()
+    r = client.post("/store/products", headers=riya, json={"title": "Preset pack", "price": 10000, "mediaUrl": _file(), "rightsDeclared": True}); assert r.status_code == 200, r.text; p = r.json()
     u4 = login(client, "u4@demo.vibeloop.app")
     assert client.put(f"/me/store/products/{p['id']}/split", json=[{"userId": "u4", "bps": 9500}], headers=riya).status_code == 422
     assert client.put(f"/me/store/products/{p['id']}/split", json=[{"userId": "usr_riya", "bps": 1000}], headers=riya).status_code == 400

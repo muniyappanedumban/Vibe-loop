@@ -63,7 +63,9 @@ def say(b: SayIn, u: M.User = Depends(write_limit("search")), db: Session = Depe
     try: subprocess.run([exe, "--model", v, "--output_file", out], input=b.text, text=True, check=True, timeout=60, capture_output=True)
     except subprocess.TimeoutExpired: raise HTTPException(503, "That took too long — try a shorter piece.")
     except (subprocess.CalledProcessError, OSError): raise HTTPException(503, "Read aloud failed on this server.")
-    db.add(M.MediaFile(id=mid, owner_id=u.id, mime="audio/wav", size=os.path.getsize(out), kind="audio", public=True, scan_status="clean", name="read-aloud.wav"))
+    mf = M.MediaFile(id=mid, owner_id=u.id, mime="audio/wav", size=os.path.getsize(out), kind="audio", scan_status="clean", name="read-aloud.wav"); db.add(mf)
+    from .media_publish import publish
+    publish(db, mf, u.id)   # the cache hands this link to anyone reading the same text: made public the one way files are
     res = {"url": f"/media/{mid}.wav"}; _store(db, "tts", k, res); return res
 
 class TrIn(BaseModel):

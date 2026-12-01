@@ -77,7 +77,8 @@ def put_asset(key: str, b: AssetIn, a: M.User = Depends(STAFF), db: Session = De
         if not mf: raise HTTPException(400, "Upload the image first, then use its /media/ link")
         if mf.mime not in IMAGE_MIMES: raise HTTPException(400, "Images only (PNG, WebP, SVG, GIF, JPEG)")
         if mf.scan_status != "clean": raise HTTPException(409, "This image hasn't passed the safety check yet")
-        mf.public = True
+        from .media_publish import publish
+        publish(db, mf, a.id)   # shown to everyone: the one check (the staff member's own upload, never a file given to someone in private)
     old = _kv(db, key)
     val = {"mediaUrl": b.mediaUrl, "alt": b.alt.strip(), "startAt": b.startAt, "endAt": b.endAt, "by": a.handle, "at": M.now_ms()}
     if b.mediaUrl is None:

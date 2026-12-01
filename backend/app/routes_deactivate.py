@@ -76,8 +76,8 @@ def deactivate(b: DeactivateIn, req: Request, authorization: str = Header(defaul
     db.flush(); db.refresh(u, with_for_update=True)
     if u.suspended: raise HTTPException(403, "Account suspended")
     u.suspended = True; u.settings = {**(u.settings or {}), KEY: now}   # this order: see the listener
-    from . import session_end
-    session_end.end(db, u.id)   # every session ends and every phone's push token goes, the one way sessions end
+    from .session_end import end
+    end(db, u.id)   # every session ends and every phone's push token goes, the one way sessions end
     u.token_version = (u.token_version or 0) + 1
     from .routes_security import event as sec_event
     sec_event(db, u, "account_deactivated", (b.reason or "")[:120], client_ip(req))
