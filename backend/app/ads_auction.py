@@ -111,8 +111,12 @@ def paced_out(db: Session, c, b: AdBid, now: int) -> bool:
     from . import models_ads as A
     from .routes_advertisers import day
     spent = db.scalar(select(func.coalesce(func.sum(A.AdEvent.cost), 0)).where(A.AdEvent.campaign_id == c.id, A.AdEvent.day == day(now))) or 0
-    frac = (now % 86_400_000) / 86_400_000
-    return spent > c.daily_cap * frac * 1.1 + 50
+    return spent > c.daily_cap * day_fraction(now) * 1.1 + 50
+
+def day_fraction(now: int) -> float:
+    """How much of the India day (IST) is gone at epoch ms `now`; the spend day is an India day too (F-DAY)."""
+    from .activity import day_start_ms, today
+    return (now - day_start_ms(today(now))) / 86_400_000
 
 def freq_capped(db: Session, c, b: AdBid, u: M.User, cfg: dict, now: int) -> bool:
     from . import models_ads as A

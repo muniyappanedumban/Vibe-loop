@@ -56,7 +56,7 @@ def month_range(month: str | None) -> tuple[int, int, str]:
     nxt = dt.datetime(d.year + (d.month == 12), d.month % 12 + 1, 1, tzinfo=dt.timezone.utc)
     return int(d.timestamp() * 1000), int(nxt.timestamp() * 1000), d.strftime("%Y-%m")
 
-def day(ms: int | None = None) -> str: return dt.datetime.fromtimestamp((ms or M.now_ms()) / 1000, dt.timezone.utc).strftime("%Y-%m-%d")
+def day(ms: int | None = None) -> str: from .activity import today; return today(ms)      # an India day (was UTC: F-DAY)
 
 def wallet(db: Session, adv_id: str) -> int:
     return int(db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(A.AdWalletEntry.advertiser_id == adv_id)) or 0)

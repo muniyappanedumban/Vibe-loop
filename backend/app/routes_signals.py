@@ -39,7 +39,7 @@ class ViewBatch(BaseModel):
     items: list[ViewItem] = Field(min_length=1, max_length=50)
 
 
-def _today() -> str: return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
+def _today() -> str: from .activity import today; return today()      # an India day (was UTC: F-DAY)
 
 
 def _gate(db: Session, u: M.User):
@@ -84,7 +84,8 @@ def view_batch(b: ViewBatch, u: M.User = Depends(current_user), db: Session = De
 
 @router.get("/admin/signals/summary")
 def summary(days: int = Query(7, ge=1, le=90), _: M.User = Depends(perm("analytics.read")), db: Session = Depends(get_db)):
-    since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days - 1)).strftime("%Y-%m-%d")
+    from .activity import IST
+    since = (dt.datetime.now(IST) - dt.timedelta(days=days - 1)).strftime("%Y-%m-%d")      # India days, as _today
     w = PostView.day >= since
     views, viewers, watch, done = db.execute(select(func.count(), func.count(func.distinct(PostView.viewer_id)),
                                                     func.coalesce(func.sum(PostView.watch_ms), 0),
