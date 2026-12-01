@@ -28,14 +28,14 @@ export function GameCricket() {
   useEffect(() => { if (phase === 'ready') return; t0.current = Date.now(); const loop = () => { setT(Date.now() - t0.current); raf.current = requestAnimationFrame(loop); }; raf.current = requestAnimationFrame(loop);
     return () => { if (raf.current != null) cancelAnimationFrame(raf.current); }; }, [phase]);
   useEffect(() => {
-    if (phase === 'runup' && t >= RUNUP) { tapped.current = null; setPhase('ball'); }
+    if (phase === 'runup' && t >= RUNUP) { tapped.current = null; setT(0); setPhase('ball'); }   // t restarts with each phase: a stale clock must not end the ball at once
     if (phase === 'ball' && t >= b.arriveMs + 260) finish(play(b, tapped.current));
-    if (phase === 'shot' && t >= (rm ? 0 : DUR.longer)) { setPhase('ready'); setShot(s => s); }
+    if (phase === 'shot' && t >= (rm ? 0 : DUR.longer)) { setT(0); setPhase('ready'); }
   }, [t, phase]);
   if (!on) return <Screen><Text style={T.small}>This game is turned off by VibeLoop.</Text></Screen>;
-  function finish(s: Shot) { const n = record(m, s); setShot(s); setM(n); setPhase('shot'); if (n.over && n.winner != null) setParty(true); }
+  function finish(s: Shot) { const n = record(m, s); setShot(s); setM(n); setT(0); setPhase('shot'); if (n.over && n.winner != null) setParty(true); }
   const swing = () => { if (phase === 'ball' && tapped.current == null) { tapped.current = t; if (t >= b.arriveMs - 120) finish(play(b, t)); } };
-  const bowl = () => { if (phase === 'ready' && !m.over) { setShot(null); setPhase('runup'); } };
+  const bowl = () => { if (phase === 'ready' && !m.over) { setShot(null); setT(0); setPhase('runup'); } };
 
   // Perspective: far crease at the top (yT), batter's crease at the bottom (yB).
   const cx = W / 2, yT = H * 0.30, yB = H * 0.86, wT = W * 0.10, wB = W * 0.34;
