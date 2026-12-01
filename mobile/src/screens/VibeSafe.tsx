@@ -1,3 +1,4 @@
+import { useConfig } from '../lib/config';
 // Vibe Safe (EM-14-019): scam awareness + where to report, in one place. Plain facts, real links — no fake controls.
 import React from 'react';
 import { Text, Linking } from 'react-native';
@@ -10,11 +11,13 @@ const SIGNS: [string, string][] = [
   ['KYC / account “expiring today”', 'Banks don’t ask you to update KYC through a chat link. Open the bank’s own app instead.'],
   ['Prize, lottery or job that needs a fee first', 'Real prizes and jobs never ask you to pay to release money or start work.'],
   ['“Install AnyDesk / screen share to help you”', 'Screen-sharing apps let strangers see your OTPs and banking apps.'],
-  ['Look-alike links', 'Check the real website before you type anything. VibeLoop shows you where a chat link really goes before opening it.'],
+  ['Look-alike links', 'Check the real website before you type anything. Look at the whole address, not just the start.'],
   ['Pressure and secrecy', '“Do it now”, “don’t tell anyone” and emotional stories are classic pressure tricks.'],
 ];
 
 export function VibeSafe({ navigation }: any) {
+  const on = useConfig(x => x.cfg.features.vibeSafe === true);   // OFF by default, also when opened by navigation
+  if (!on) return <Screen><Header title="Vibe Safe" /><Text style={T.small}>Vibe Safe is turned off by VibeLoop.</Text></Screen>;
   return (
     <Screen>
       <Header title="Vibe Safe" sub="Spot scams · report · get help" />

@@ -23,6 +23,8 @@ export const useVibeLite = create<S>((set, get) => ({
         if (!online()) return 'Connect once to turn on Vibe Lite';
         const hush = await call<any>('GET', '/me/hush-settings').catch(() => null);
         const mp = await call<any>('GET', '/me/media-prefs').catch(() => null);  // older servers: no media prefs
+        const prev = JSON.parse((await AsyncStorage.getItem(keyFor())) || 'null');
+        if (prev?.saved) { set({ on: true }); return null; }   // originals are already kept: never overwrite them with reduced values
         const saved: Saved = { quality: useUploadQuality.getState().q, cellular: hush?.settings?.autoDownload?.cellular ?? null, autoplay: mp?.autoplay ?? null };
         useUploadQuality.getState().set('720p');
         if (hush) await call('PATCH', '/me/hush-settings', { autoDownload: { cellular: false } }).catch(() => {});
@@ -41,6 +43,10 @@ export const useVibeLite = create<S>((set, get) => ({
     } finally { set({ busy: false }); }
   },
 }));
+/** Admin switched Vibe Lite off while this account had it on: put the person's own settings back. */
+export const restoreIfOff = async (allowed: boolean) => { if (!allowed && useVibeLite.getState().on) await useVibeLite.getState().set(false); };
 export const loadVibeLite = () => AsyncStorage.getItem(keyFor()).then(v => { let on = false; try { on = !!JSON.parse(v || 'null')?.on; } catch { /* ignore */ } useVibeLite.setState({ on }); }).catch(() => {});
 onLeave(() => useVibeLite.setState({ on: false }));   // the next account reads its own
-loadVibeLite();
+// loaded per account: when the saved session is read, and again after every switch
+useSession.persist?.onFinishHydration?.(() => { loadVibeLite(); });
+useSession.subscribe((st, prev) => { if (st.activeId !== prev.activeId) loadVibeLite(); });

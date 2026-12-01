@@ -14,7 +14,7 @@ import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, NotReady, useToast, Field, Bar, Segmented } from '../components/UI';
 import { QuickTapEditor } from '../components/QuickTaps';
 import { a11yPrefs, setA11y, appearanceMode, setAppearance, AppearanceMode } from '../theme/appearance';
-import { useVibeLite, vibeLiteOn, loadVibeLite } from '../lib/vibeLite';
+import { useVibeLite, vibeLiteOn, loadVibeLite, restoreIfOff } from '../lib/vibeLite';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS } from '../lib/vibemoji';
@@ -193,7 +193,7 @@ function AccessibilityCard() {
 }
 export function SettingsHub({ navigation }: any) {
   const safeOn = useConfig(x => x.cfg.features.vibeSafe === true);   // OFF by default
-  const liteOn = useConfig(x => vibeLiteOn(x.cfg.features)); useEffect(() => { if (liteOn) loadVibeLite(); }, [liteOn]);   // OFF by default
+  const liteOn = useConfig(x => vibeLiteOn(x.cfg.features)); useEffect(() => { if (liteOn) loadVibeLite(); else restoreIfOff(false); }, [liteOn]);   // switch off by VibeLoop → the person's own settings come back   // OFF by default
   const feats = useConfig(c => c.cfg.features);
   const menuCfg = useConfig(c => (c.cfg as any).menus?.settings) as any[] | undefined; const strings = useConfig(c => (c.cfg as any).languages?.strings) as Record<string, string> | undefined;
   const cfgRoutes = new Set((menuCfg ?? []).filter((x: any) => x.route).map((x: any) => x.route)); const keep = (r: string) => !menuCfg?.length || !cfgRoutes.has(r);
