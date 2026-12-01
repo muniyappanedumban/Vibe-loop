@@ -14,7 +14,7 @@ _PHRASES = re.compile(
 
 
 def _norm(s: str) -> str:
-    s = unicodedata.normalize("NFKC", s or "")
+    s = unicodedata.normalize("NFKD", s or "")   # NFKD splits "í" into i + accent, so the accent drop below sees it (vibeloop5)
     s = "".join(ch for ch in s if unicodedata.category(ch) not in ("Cf", "Mn"))   # zero-width and format characters, accents
     return s.lower().translate(_LOOK)
 

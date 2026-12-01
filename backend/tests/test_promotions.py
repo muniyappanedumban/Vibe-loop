@@ -286,7 +286,7 @@ def test_row1554_a_paid_or_partner_promotion_never_reads_like_a_notice_from_vibe
     """ONE LIST 1554: commercial/external promotions can't borrow our voice (title, text, button, brand name; look-alikes too); our own notices can."""
     bid = brand(client, admin); partner = brand(client, admin, "Acme", "partner")
     def code(body): return client.post("/admin/promotions", json=body, headers=admin).status_code
-    for t, x in (("VibeLoop: claim your reward", ""), ("Vibe-Loop deals", ""), ("V1be.L00p week", ""), ("Vib\u200beLoop", ""), ("VibeL\u043eop", ""),
+    for t, x in (("VibeLoop: claim your reward", ""), ("Vibe-Loop deals", ""), ("V1be.L00p week", ""), ("Vib\u200beLoop", ""), ("VibeL\u043eop", ""), ("V\u00edbeL\u00f6op", ""),
                  ("Security alert", "Tap now"), ("Sale", "Verify your account to keep it"), ("Your account is suspended", ""), ("Account locked", ""),
                  ("Official notice", ""), ("Team Vibe says hi", ""), ("System update", "reset your password"), ("Your OTP", ""), ("Finish KYC", ""),
                  ("Action required", ""), ("Payment failed", "try again"), ("Refund issued", ""), ("Log in to claim", ""), ("Hush team", ""), ("Glow", "")):
