@@ -8,7 +8,7 @@ from app import models as M
 
 def _on(mp):
     mp.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
-    for k in ("competitions", "passport", "chatGames", "game_chess"): mp.setitem(BASE["features"], k, True)
+    for k in ("competitions", "gamingPassport", "chatGames", "game_chess"): mp.setitem(BASE["features"], k, True)
     mp.setattr("app.adult.is_known_adult", lambda u: True); mp.setattr("app.adult.is_minor", lambda u: False)
 
 

@@ -1,5 +1,5 @@
 """R78 (owner, resumed 2 Dec: "give admin control, don't ask") — competitions, badges and the Gaming Passport, server side. vibeloop2.
-Everything is OFF until the admin switches it on: features.competitions, features.passport. Wallet cash is NOT here (legal check).
+Everything is OFF until the admin switches it on: features.competitions, features.gamingPassport. Wallet cash is NOT here (legal check).
 
 Competitions (single elimination, solo or team):
   staff (perm config, reason + audit):  POST /admin/competitions {game, title, kind, teamMin, teamMax, entryMax, startsAt, adultsOnly}
@@ -28,7 +28,7 @@ from .security import audit, current_user
 router = APIRouter(tags=["competitions"])
 STAFF = perm("config")
 BASE["features"].setdefault("competitions", False)
-BASE["features"].setdefault("passport", False)
+BASE["features"].setdefault("gamingPassport", False)   # one name with vibeloop5's r78_rewards KEYS
 PREFIX = "comp:"
 
 
@@ -81,7 +81,7 @@ class Badge(Base):
 # ---------------------------------------------------------------- helpers
 def _on(db: Session, u: M.User, flag: str = "competitions"):
     from .realtime import feature
-    on = feature(db, u, "competitions") if flag == "competitions" else feature(db, u, "passport")   # literal names (switch scan)
+    on = feature(db, u, "competitions") if flag == "competitions" else feature(db, u, "gamingPassport")   # literal names (switch scan)
     if not on: raise HTTPException(404, "Not available")
 
 
