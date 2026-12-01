@@ -64,3 +64,27 @@ def test_credits_points_only_and_never_below_zero(client, riya, admin):
     assert client.get("/me/credits", headers=riya).json()["balance"] == 50
     cfg(client, admin, credits=False)
     assert client.post("/admin/credits/grant", headers=admin, json={"userId": uid, "amount": 1, "reason": "while off"}).status_code == 404
+
+
+def test_two_jobs_one_applicant_keep_their_own_interview(client, riya, admin):
+    """vibeloop2 MED: one grant row per (poster, applicant); a second live interview is refused, and ending one never removes the other's."""
+    cfg(client, admin, jobs=True); a = u(client, "u1"); b = u(client, "u2")
+    j1, j2 = (client.post("/jobs", headers=a, json={"title": t, "open": True}).json()["id"] for t in ("Cook", "Driver"))
+    a1 = client.post(f"/jobs/{j1}/apply", headers=b, json={}).json()["id"]; a2 = client.post(f"/jobs/{j2}/apply", headers=b, json={}).json()["id"]
+    at = int(time.time() * 1000) + 86_400_000
+    assert client.post(f"/jobs/applications/{a1}/interview", headers=a, json={"at": at}).status_code == 200
+    assert client.post(f"/jobs/applications/{a2}/interview", headers=a, json={"at": at + 3_600_000}).status_code == 409
+    assert client.post(f"/jobs/applications/{a2}/withdraw", headers=b).status_code == 200      # a2 never held the grant
+    db = SessionLocal()
+    try: assert (db.get(M.KV, ("calllink", "grant:u1:u2")).value or {}).get("job") == a1             # a1's grant survives
+    finally: db.close()
+
+
+def test_moderator_hold_and_text_checks(client, riya, admin):
+    cfg(client, admin, jobs=True); a = u(client, "u1"); b = u(client, "u2")
+    assert client.post("/jobs", headers=a, json={"title": "Easy money, call 9840000000"}).status_code == 422
+    jid = client.post("/jobs", headers=a, json={"title": "Tailor", "open": True}).json()["id"]
+    assert client.post(f"/admin/jobs/{jid}/hold", headers=a, json={"hold": True, "reason": "scam"}).status_code in (401, 403)
+    assert client.post(f"/admin/jobs/{jid}/hold", headers=admin, json={"hold": True, "reason": "reported"}).json()["status"] == "held"
+    assert client.get(f"/jobs/{jid}", headers=b).status_code == 404
+    assert client.patch(f"/jobs/{jid}", headers=a, json={"status": "open"}).status_code == 409

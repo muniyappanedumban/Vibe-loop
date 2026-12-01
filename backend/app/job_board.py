@@ -24,6 +24,7 @@ from . import models as M
 from .config_resolver import BASE
 BASE["features"].setdefault("jobs", False)   # OFF until an admin turns it on
 from .security import current_user, audit
+from .perms import perm
 
 router = APIRouter(tags=["jobs"])
 KINDS = ("full", "part", "gig", "intern")
@@ -34,6 +35,18 @@ BEFORE, AFTER = 15 * 60_000, 2 * 3_600_000
 def _on(db: Session, u: M.User):
     from .realtime import feature
     if not feature(db, u, "jobs"): raise HTTPException(404, "Not available")
+
+
+def _clean(*texts: str | None):
+    """Spam/abuse rules (pure, no switch): links, phone numbers, money-scam words, abuse. Contact goes in the encrypted contact field."""
+    from .ai_spam import rule as spam
+    from .ai_abuse import rule as abuse
+    for t in texts:
+        if not t or not t.strip(): continue
+        r = spam({"text": t})
+        if r["score"] >= 0.8 or {"a phone number", "a chat or short link", "money-scam words"} & set(r["why"]):
+            raise HTTPException(422, "Please don't put links, phone numbers or payment requests here; people contact each other through the app.")
+        if abuse({"text": t}).get("score", 0) >= 0.8: raise HTTPException(422, "Please rephrase: this text looks abusive.")
 
 
 def _adult_writer(u: M.User):
@@ -71,21 +84,21 @@ def _app_json(a: M.JobApplication, contact: bool) -> dict:
 
 class JobIn(BaseModel):
     title: str = Field(min_length=3, max_length=120); body: str = Field(default="", max_length=5000)
-    place: str | None = Field(default=None, max_length=120); district: str | None = Field(default=None, max_length=60)
+    place: str | None = Field(default=None, max_length=120); district: str | None = Field(default=None, max_length=90)
     pay: str | None = Field(default=None, max_length=80); kind: Literal[KINDS] = "full"  # type: ignore[valid-type]
     open: bool = False
 
 
 class JobPatch(BaseModel):
     title: str | None = Field(default=None, min_length=3, max_length=120); body: str | None = Field(default=None, max_length=5000)
-    place: str | None = Field(default=None, max_length=120); district: str | None = Field(default=None, max_length=60)
+    place: str | None = Field(default=None, max_length=120); district: str | None = Field(default=None, max_length=90)
     pay: str | None = Field(default=None, max_length=80); kind: Literal[KINDS] | None = None  # type: ignore[valid-type]
     status: Literal["draft", "open", "closed"] | None = None
 
 
 @router.post("/jobs")
 def create(b: JobIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); _adult_writer(u)
+    _on(db, u); _adult_writer(u); _clean(b.title, b.body, b.place, b.pay)
     if db.scalar(select(func.count()).select_from(M.JobPost).where(M.JobPost.owner_id == u.id, M.JobPost.status == "open")) >= 20:
         raise HTTPException(429, "You can have 20 open jobs")
     j = M.JobPost(owner_id=u.id, title=" ".join(b.title.split()), body=b.body.strip(), place=b.place, district=b.district, pay_text=b.pay,
@@ -95,7 +108,7 @@ def create(b: JobIn, u: M.User = Depends(current_user), db: Session = Depends(ge
 
 
 @router.get("/jobs")
-def browse(district: str | None = Query(None, max_length=60), kind: str | None = Query(None, max_length=16), cursor: int | None = Query(None, ge=0),
+def browse(district: str | None = Query(None, max_length=90), kind: str | None = Query(None, max_length=16), cursor: int | None = Query(None, ge=0),
            u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     q = select(M.JobPost).where(M.JobPost.status == "open")
@@ -104,7 +117,10 @@ def browse(district: str | None = Query(None, max_length=60), kind: str | None =
     if cursor: q = q.where(M.JobPost.created_at < cursor)
     away = _away(db, u)
     if away: q = q.where(M.JobPost.owner_id.not_in(away))
-    rows = [j for j in db.scalars(q.order_by(M.JobPost.created_at.desc()).limit(PAGE)).all() if _visible_owner(db, u, j.owner_id)]
+    got = db.scalars(q.order_by(M.JobPost.created_at.desc()).limit(PAGE)).all()
+    from .leaving import gone_for
+    owners = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({j.owner_id for j in got} or {""})))}   # one query for the page
+    rows = [j for j in got if j.owner_id == u.id or not gone_for(u, owners.get(j.owner_id))]
     return {"items": [_job_json(j) for j in rows], "next": rows[-1].created_at if len(rows) == PAGE else None}
 
 
@@ -140,7 +156,8 @@ def one(jid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
 
 @router.patch("/jobs/{jid}")
 def edit(jid: str, b: JobPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); j = db.get(M.JobPost, jid, with_for_update=True)
+    _on(db, u); _adult_writer(u); _clean(b.title, b.body, b.place, b.pay)   # every edit, so a restricted account can't reopen a post
+    j = db.get(M.JobPost, jid, with_for_update=True)
     if not j or j.owner_id != u.id: raise HTTPException(404, "Job not found")
     if j.status == "held": raise HTTPException(409, "This job is on hold by moderators")
     for k, col in (("title", "title"), ("body", "body"), ("place", "place"), ("district", "district"), ("pay", "pay_text"), ("kind", "kind")):
@@ -163,11 +180,7 @@ def apply(jid: str, b: ApplyIn, u: M.User = Depends(current_user), db: Session =
     if j.owner_id == u.id: raise HTTPException(400, "You can't apply to your own job")
     from .v2common import blocked_between
     if blocked_between(db, u.id, j.owner_id): raise HTTPException(404, "Job not found")
-    if b.note.strip():
-        from .ai_spam import rule   # pure rules, no switch, no DB (vibeloop2): links, phone numbers, money-scam words
-        r = rule({"text": b.note})
-        if r["score"] >= 0.8 or {"a phone number", "a chat or short link", "money-scam words"} & set(r["why"]):
-            raise HTTPException(422, "Please don't put links, phone numbers or payment requests in the note; the poster contacts you through the app.")
+    _clean(b.note)
     if b.resumeMediaId:
         mf = db.get(M.MediaFile, b.resumeMediaId)
         if not mf or mf.owner_id != u.id: raise HTTPException(400, "Pick one of your own files")
@@ -228,7 +241,7 @@ def _grant_key(j: M.JobPost, a: M.JobApplication) -> str: return f"grant:{j.owne
 def _end_interview(db: Session, a: M.JobApplication, j: M.JobPost):
     if a.call_link_id:
         r = db.get(M.KV, ("calllink", a.call_link_id))
-        if r: db.delete(r)
+        if r and (r.value or {}).get("job") == a.id: db.delete(r)   # only this application's grant, never another's with the same pair
     a.call_link_id = None; a.interview_at = None
 
 
@@ -242,8 +255,12 @@ def interview(aid: str, b: InterviewIn, u: M.User = Depends(current_user), db: S
     if not now < b.at < now + 90 * 86_400_000: raise HTTPException(400, "Pick a time in the next 90 days")
     from .v2common import blocked_between
     if blocked_between(db, u.id, a.applicant_id): raise HTTPException(404, "Application not found")
-    _end_interview(db, a, j)
     key = _grant_key(j, a)
+    r = db.get(M.KV, ("calllink", key), with_for_update=True)
+    other = (r.value or {}).get("job") if r else None
+    if other and other != a.id and (r.value or {}).get("until", 0) > now:
+        raise HTTPException(409, "There's already an interview with this person; finish or cancel that one first")
+    _end_interview(db, a, j)
     r = db.get(M.KV, ("calllink", key)); v = {"until": b.at + AFTER, "from": b.at - BEFORE, "job": a.id}
     if r: r.value = v
     else: db.add(M.KV(ns="calllink", key=key, value=v))
@@ -254,3 +271,16 @@ def interview(aid: str, b: InterviewIn, u: M.User = Depends(current_user), db: S
         queue(a.applicant_id, "jobs", "Interview scheduled", j.title[:80], {"route": "JobApplication", "params": {"id": a.id}})
     except Exception: pass
     return _app_json(a, contact=True)
+
+
+class HoldIn(BaseModel): hold: bool; reason: str = Field(min_length=3, max_length=200)
+
+
+@router.post("/admin/jobs/{jid}/hold")
+def hold(jid: str, b: HoldIn, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
+    """Moderators hold a job (reports name it "job:<id>"): hidden from everyone but its owner, who can't reopen it; released back to closed."""
+    j = db.get(M.JobPost, jid, with_for_update=True)
+    if not j: raise HTTPException(404, "Job not found")
+    j.status = "held" if b.hold else "closed"; j.closed_at = M.now_ms()
+    audit(db, a.handle, "jobs.hold" if b.hold else "jobs.release", f"{jid} {b.reason}"); db.commit()
+    return _job_json(j)
