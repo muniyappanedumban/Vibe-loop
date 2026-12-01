@@ -49,7 +49,7 @@ def _fold(counts: dict) -> list[dict]:
 
 def extended(db: Session, c: A.Campaign) -> dict:
     kinds = dict(db.execute(select(A.AdEvent.kind, func.count()).where(A.AdEvent.campaign_id == c.id).group_by(A.AdEvent.kind)).all())
-    view, comp = int(kinds.get("view", 0)), int(kinds.get("complete", 0))
+    view, comp = int(kinds.get("view", 0)), int(kinds.get("complete", 0)); skips = int(kinds.get("skip", 0))  # EM-16-014
     inv = dict(db.execute(select(A.AdEvent.session, func.count()).where(A.AdEvent.campaign_id == c.id, A.AdEvent.kind == "invalid").group_by(A.AdEvent.session)).all())
     viewers = select(func.distinct(A.AdEvent.user_id)).where(A.AdEvent.campaign_id == c.id, A.AdEvent.kind == "impression").scalar_subquery()
     users = db.execute(select(M.User.id, M.User.state, M.User.city, M.User.settings).where(M.User.id.in_(viewers))).all()
@@ -64,6 +64,7 @@ def extended(db: Session, c: A.Campaign) -> dict:
             by[dim][v] = by[dim].get(v, 0) + 1
     imp, dis = int(kinds.get("impression", 0)), int(kinds.get("dismiss", 0))
     return {"views": view, "completions": comp, "dismisses": dis, "dismissRate": round(dis / imp, 4) if imp else None,
+            "skips": skips, "skipRate": round(skips / view, 4) if view else None,  # EM-16-014; N/A (None) on zero views like the other rates
             "completionRate": round(comp / view, 4) if view else None,
             "invalid": {"total": int(sum(inv.values())), "byReason": {k: int(v) for k, v in inv.items()},
                         "note": "Events the server refused: not counted, not charged."},

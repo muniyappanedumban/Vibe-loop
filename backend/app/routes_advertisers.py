@@ -282,6 +282,19 @@ def business_action(cid: str, action: Literal["submit", "pause", "resume", "canc
         c.status = "cancelled"
     WZ.record(db, c, action, u.handle); audit(db, u.handle, f"campaign.{action}", c.id); db.commit(); return cmp_json(c)
 
+@router.delete("/business/campaigns/{cid}")
+def delete_draft(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """EM-16-043: delete a campaign that never ran — a draft with no delivery or money attached. Anything that ran
+    (or was submitted) is cancelled/archived instead, so its financial and review records are kept."""
+    a, c = owned_campaign(db, u, cid)
+    if c.status != "draft" or c.spent or db.scalar(select(A.AdEvent.id).where(A.AdEvent.campaign_id == c.id).limit(1)) \
+            or db.scalar(select(A.AdWalletEntry.id).where(A.AdWalletEntry.campaign_id == c.id).limit(1)):
+        raise HTTPException(409, "Only drafts that never ran can be deleted — stop (cancel) this campaign instead")
+    from .routes_ad_creatives import AdCreative
+    for cr in db.scalars(select(AdCreative).where(AdCreative.campaign_id == c.id)): db.delete(cr)
+    audit(db, u.handle, "campaign.delete_draft", f"{c.id} {c.name}"); db.delete(c); db.commit()
+    return {"ok": True}
+
 @router.get("/business/campaigns")
 def my_campaigns(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     a = my_adv(db, u)
@@ -387,7 +400,7 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
             "slab": None, "frequency": pol["minSpacing"], "maxPerSession": pol["maxPerSession"], "placement": place}
 
 class EventIn(BaseModel):
-    type: Literal["impression", "click", "view", "complete"]  # complete = video watched to the end (#179; never charged)
+    type: Literal["impression", "click", "view", "complete", "skip"]  # complete = watched to the end; skip = viewer skipped (EM-16-014); neither is charged
     session: str = Field(default="", max_length=40)
     token: str = Field(default="", max_length=400)  # sealed delivery token from /ads/slot (carries the cleared auction price)
 
@@ -415,7 +428,7 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
         if not has_imp(): CR.record_invalid(db, cid, u.id, "no_impression", now); return {"counted": False, "reason": "no impression"}
         if b.type == "complete" and not db.scalar(select(A.AdEvent.id).where(A.AdEvent.campaign_id == cid, A.AdEvent.user_id == u.id, A.AdEvent.kind == "view")):
             CR.record_invalid(db, cid, u.id, "no_view", now); return {"counted": False, "reason": "no view"}
-        key = f"{'o' if b.type == 'complete' else b.type[0]}:{cid}:{u.id}:{day(now)}"
+        key = f"{ {'complete': 'o', 'skip': 'k'}.get(b.type, b.type[0])}:{cid}:{u.id}:{day(now)}"  # skip ≠ 's' (store visits use s:)
     if db.scalar(select(A.AdEvent.id).where(A.AdEvent.dedupe == key)): db.rollback(); CR.record_invalid(db, cid, u.id, "duplicate", now); return {"counted": False, "reason": "duplicate"}
     bid = AU.bid_of(db, c)
     billing = tok["t"]
