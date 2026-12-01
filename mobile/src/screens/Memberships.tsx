@@ -5,6 +5,7 @@ import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Field, Header, LoadError, Screen, Section, Segmented, Tag, useToast } from '../components/UI';
 import { call } from '../lib/api';
 import { checkout, useMoney } from './Money2';
+import { RefundRule } from '../components/RefundRule';
 import { canCancel, day, mayMake, offWords, priceWords, ready, rupees, says, type Draft, type Member, type Mine, type Tier } from '../lib/members';
 
 const EMPTY: Draft = { name: '', price: '', perks: '' };
@@ -26,7 +27,7 @@ function Joined({ show, on }: { show: any; on: boolean }) {
   return <>{xs.map(m => <Card key={m.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{m.tier?.name ?? 'A tier that is gone'}</Text>{m.tier ? <Text style={T.small}>{rupees(m.tier.price)} for 30 days</Text> : null}<Text style={[T.body, { marginTop: 4 }]}>{says(m, now)}</Text>
     {canCancel(m, now) ? (ask === m.id ? <><Text style={[T.body, { marginVertical: 8 }]}>You keep it until {day(m.renewsAt)}, then it ends. Money already paid isn’t returned by this.</Text><View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}><Btn small kind="danger" title={busy ? 'Cancelling…' : 'Yes, cancel'} disabled={busy} onPress={() => cancel(m)} /><Btn small kind="ghost" title="Keep it" disabled={busy} onPress={() => setAsk(null)} /></View></>
       : <Btn small kind="ghost" title="Cancel" disabled={busy} style={{ marginTop: 8 }} onPress={() => setAsk(m.id)} />) : null}
-    {on && m.tier?.active && m.status !== 'active' && m.renewsAt <= now ? <Btn small title={`Join again for ${rupees(m.tier.price)}`} style={{ marginTop: 8 }} disabled={busy} onPress={() => checkout('/earn/memberships/join', { tierId: m.tier!.id }, show)} /> : null}</Card>)}</>;
+    {on && m.tier?.active && m.status !== 'active' && m.renewsAt <= now ? <><RefundRule creatorId={m.creatorId} /><Btn small title={`Join again for ${rupees(m.tier.price)}`} style={{ marginTop: 8 }} disabled={busy} onPress={() => checkout('/earn/memberships/join', { tierId: m.tier!.id }, show)} /></> : null}</Card>)}</>;
 }
 function Tiers({ show, on }: { show: any; on: boolean }) {
   const { xs, err, load, alive } = useList<Tier>('/me/earn/tiers'); const [st, setSt] = useState<any>(null); const [edit, setEdit] = useState<Tier | 'new' | null>(null); const [d, setD] = useState<Draft>(EMPTY); const [off, setOff] = useState<string | null>(null); const [busy, setBusy] = useState(false);
@@ -52,5 +53,5 @@ export function JoinTiers({ creatorId, show }: { creatorId: string; show: any })
   const on = useMoney(); const [xs, setXs] = useState<Tier[]>([]);
   useEffect(() => { let live = true; setXs([]); if (on) call<Tier[]>('GET', `/creators/${creatorId}/tiers`).then(r => live && setXs(Array.isArray(r) ? r : [])).catch(() => {}); return () => { live = false; }; }, [on, creatorId]);
   if (!on || !xs.length) return null;
-  return <Section title="Memberships">{xs.map(t => <Card key={t.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{t.name}</Text><Text style={T.small}>{rupees(t.price)} for 30 days, paid once. It isn’t renewed by itself.</Text>{t.perks.map(p => <Text key={p} style={T.small}>• {p}</Text>)}{t.joined ? <Text style={[T.body, { marginTop: 8 }]}>You have this one.</Text> : <Btn small title={`Join for ${rupees(t.price)}`} style={{ marginTop: 8 }} onPress={() => checkout('/earn/memberships/join', { tierId: t.id }, show)} />}</Card>)}</Section>;
+  return <Section title="Memberships">{xs.map(t => <Card key={t.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{t.name}</Text><Text style={T.small}>{rupees(t.price)} for 30 days, paid once. It isn’t renewed by itself.</Text>{t.perks.map(p => <Text key={p} style={T.small}>• {p}</Text>)}{t.joined ? <Text style={[T.body, { marginTop: 8 }]}>You have this one.</Text> : <><RefundRule creatorId={creatorId} /><Btn small title={`Join for ${rupees(t.price)}`} style={{ marginTop: 8 }} onPress={() => checkout('/earn/memberships/join', { tierId: t.id }, show)} /></>}</Card>)}</Section>;
 }

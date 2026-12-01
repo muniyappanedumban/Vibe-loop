@@ -20,13 +20,13 @@ export const canCancel = (s: Sub): boolean => s.period !== 'once' && !s.cancelAt
 export const canResume = (s: Sub): boolean => s.cancelAtPeriodEnd && s.status === 'active';
 /** Only while payments are on, and only when the server would take it. */
 export const canRenew = (s: Sub, payments: boolean): boolean => payments && !s.cancelAtPeriodEnd && (s.status === 'past_due' || s.status === 'active') && (s.period !== 'once' || !!s.pendingPlan);
-export type Offer = { open: boolean; line: string; body: { amount?: number } } | null;
-/** What paying now would be. The amount that was shown goes with it: the server refuses another price instead of taking it. */
+export type Offer = { open: boolean; line: string; body: Record<string, never> } | null;
+/** What paying now would be. The server prices the renewal itself (RenewIn takes only the provider), so nothing about the amount is sent. */
 export function offer(s: Sub, payments: boolean, now: number, shown?: Plan | null): Offer {
   if (!canRenew(s, payments) || s.renewal === null) return null;
   const r = s.renewal; if (r === undefined) return { open: true, line: shown?.price && !s.pendingPlan ? `${shown.price.display} ${every(shown.period)}` : '', body: {} };
   if (typeof r !== 'object' || typeof r.amount !== 'number' || typeof r.display !== 'string') return null;
-  const line = `${r.planName}, ${r.display} ${every(r.period)}`; return typeof r.opensAt === 'number' && r.opensAt > now ? { open: false, line: `${line}. You can renew from ${day(r.opensAt)}.`, body: {} } : { open: true, line, body: { amount: r.amount } };
+  const line = `${r.planName}, ${r.display} ${every(r.period)}`; return typeof r.opensAt === 'number' && r.opensAt > now ? { open: false, line: `${line}. You can renew from ${day(r.opensAt)}.`, body: {} } : { open: true, line, body: {} };
 }
 export const others = (s: Sub, plans: Plan[]): Plan[] => plans.filter(p => p.id !== s.planId && p.id !== s.pendingPlan?.id && !!p.price);
 export const changeWords = (p: Plan, s: Sub): string => `${p.name}, ${p.price!.display} ${every(p.period)}: from ${s.status === 'past_due' ? 'your next payment' : day(s.renewsAt)}. Until then your plan stays as it is. Nothing is charged now.`;
