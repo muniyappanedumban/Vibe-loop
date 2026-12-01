@@ -1,0 +1,46 @@
+"""R44 item 11 (server): India only. Business phone is an Indian mobile, tax id a PAN or GSTIN, ads target India only; sign-in refuses foreign numbers."""
+import pytest
+from app.auth_otp import normalize_phone
+from tests.conftest import login
+
+pytestmark = pytest.mark.usefixtures("dated")
+
+
+@pytest.mark.parametrize("raw,out", [("+91 98765 43210", "+919876543210"), ("09876543210", "+919876543210"), ("+44 7700 900123", None), ("+15551234567", None), ("+91 5876543210", None)])
+def test_phone_is_indian_mobile_only(raw, out):
+    assert normalize_phone(raw) == out
+
+
+def biz(client, h, **kw):
+    return client.post("/business/account", headers=h, json={"businessName": "Asha Sweets", "email": "asha@example.in", "category": "food", **kw})
+
+
+def ads_on(client, admin): client.put("/admin/money/settings", headers=admin, json={"money": True, "ads": True})
+
+
+@pytest.mark.parametrize("field,value", [("phone", "+44 7700 900123"), ("phone", "12345"), ("taxId", "NOTAPAN"), ("taxId", "33ABCDE1234F1Z")])
+def test_business_account_refuses_non_indian_details(client, admin, riya, field, value):
+    ads_on(client, admin)
+    r = biz(client, riya, **{field: value})
+    assert r.status_code == 400, r.text
+
+
+def test_business_account_keeps_indian_details_in_one_form(client, admin, riya):
+    ads_on(client, admin)
+    r = biz(client, riya, phone="98765 43210", taxId="abcde1234f")
+    assert r.status_code == 200, r.text
+    assert r.json()["taxId"] == "ABCDE1234F"
+    from app.db import SessionLocal
+    from app import models_ads as A
+    with SessionLocal() as db: assert db.get(A.Advertiser, r.json()["id"]).phone == "+919876543210"
+
+
+@pytest.mark.parametrize("countries,code", [(["US"], 400), (["IN", "AE"], 400), (["in"], 200), (["IN"], 200), ([], 200)])
+def test_ads_target_india_only(client, admin, riya, countries, code):
+    import time
+    ads_on(client, admin); assert biz(client, riya).status_code == 200
+    now = int(time.time() * 1000)
+    r = client.post("/business/campaigns", headers=riya, json={"name": "India test", "type": "profile_promotion", "objective": "reach", "pricing": "cpm",
+        "budget": 150000, "startAt": now + 3600_000, "endAt": now + 5 * 86400_000, "targeting": {"countries": countries}, "placements": ["feed"], "creative": {}})
+    assert (r.status_code == 400) == (code == 400), r.text
+    if code == 400: assert "India only" in r.text

@@ -31,13 +31,13 @@ def finish(client, email, r):
 # ---------- detection / normalisation ----------
 @pytest.mark.parametrize("raw,out", [
     ("98765 43210", ("phone", "+919876543210")), ("+91 98765-43210", ("phone", "+919876543210")), ("09876543210", ("phone", "+919876543210")),
-    ("919876543210", ("phone", "+919876543210")), ("+44 7700 900123", ("phone", "+447700900123")), ("Neha@Example.COM", ("email", "neha@example.com")),
+    ("919876543210", ("phone", "+919876543210")), ("Neha@Example.COM", ("email", "neha@example.com")),
     ("@riya.makes", ("handle", "@riya.makes")), ("riya.makes", ("handle", "riya.makes"))])
 def test_detect(raw, out):
     assert AO.detect(raw) == out
 
 
-@pytest.mark.parametrize("bad", ["12345", "5876543210", "+91 12345 67890", "0000000000"])
+@pytest.mark.parametrize("bad", ["12345", "5876543210", "+91 12345 67890", "0000000000", "+44 7700 900123", "+1 415 555 0100", "00447700900123"])   # R44 item 11: India only
 def test_detect_rejects_bad_numbers(bad):
     with pytest.raises(HTTPException) as e: AO.detect(bad)
     assert e.value.status_code == 400

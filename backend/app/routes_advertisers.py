@@ -132,6 +132,23 @@ class AdvIn(BaseModel):
     website: str = Field(default="", max_length=300); address: str = Field(default="", max_length=300)
     taxId: str = Field(default="", max_length=40); representative: str = Field(default="", max_length=120)
 
+PAN_RE = r"^[A-Z]{5}[0-9]{4}[A-Z]$"
+
+def _india_only(b: "AdvIn") -> dict:
+    """R44 item 11: the business's phone is an Indian mobile (+91, 6–9 then 9 digits), its tax id a PAN or a GSTIN. Empty stays allowed."""
+    import re
+    from .auth_otp import normalize_phone
+    from . import gst
+    out = {}
+    if (raw := b.phone.strip()):
+        if not (p := normalize_phone(raw)): raise HTTPException(400, "Phone must be an Indian mobile number (+91, 10 digits starting 6–9)")
+        out["phone"] = p
+    else: out["phone"] = ""
+    t = b.taxId.strip().upper().replace(" ", "")
+    if t and not (re.match(PAN_RE, t) or gst.valid_gstin(t)): raise HTTPException(400, "Tax id must be a PAN (10 characters) or a GSTIN (15 characters)")
+    out["taxId"] = t
+    return out
+
 def my_adv(db: Session, u: M.User) -> A.Advertiser:
     """The business this person may act for: the owner, or a workspace member whose role allows this request
     (Vibe Reach §03 team roles — biz_access.RULES; step-up for money and exports)."""
@@ -144,8 +161,9 @@ def create_account(b: AdvIn, u: M.User = Depends(current_user), db: Session = De
     gate(db, u, "ads")
     from .adult import need_adult; need_adult(u, "Business accounts are for adults")
     if db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == u.id)): raise HTTPException(409, "You already have a business account")
-    a = A.Advertiser(owner_id=u.id, business_name=b.businessName.strip(), legal_name=b.legalName.strip(), email=b.email.strip(), phone=b.phone.strip(),
-                     category=b.category, website=b.website.strip(), address=b.address.strip(), tax_id=b.taxId.strip(), representative=b.representative.strip())
+    ind = _india_only(b)
+    a = A.Advertiser(owner_id=u.id, business_name=b.businessName.strip(), legal_name=b.legalName.strip(), email=b.email.strip(), phone=ind["phone"],
+                     category=b.category, website=b.website.strip(), address=b.address.strip(), tax_id=ind["taxId"], representative=b.representative.strip())
     db.add(a); audit(db, u.handle, "business.create", a.business_name); db.commit(); return adv_json(a, db)
 
 @router.get("/business/account")
@@ -206,6 +224,7 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     if bad: raise HTTPException(400, f"Unsupported targeting: {', '.join(sorted(bad))} (only country, zone, interests, adultsOnly)")
     ZN.clean(t)  # #177 ZoneLock: validated here, stored cleaned on create/edit
     if not isinstance(t.get("countries", []), list) or not isinstance(t.get("interests", []), list): raise HTTPException(400, "countries/interests must be lists")
+    if any(str(c).upper() != "IN" for c in t.get("countries", [])): raise HTTPException(400, "Ads can target India only")   # R44 item 11
     if len(t.get("interests", [])) > 10: raise HTTPException(400, "At most 10 interests")
 
 def owned_campaign(db: Session, u: M.User, cid: str) -> tuple[A.Advertiser, A.Campaign]:
