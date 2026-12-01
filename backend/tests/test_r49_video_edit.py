@@ -36,10 +36,12 @@ def test_versions_locks_history_and_restore(client, riya, vid, monkeypatch):
     assert client.put(f"/posts/{vid}/timeline", headers=riya, json={"version": 1, "tracks": T2}).status_code == 409         # locked track
     bad = [{"id": "x", "kind": "video", "items": [{"id": "i", "at": 5, "until": 2}]}]
     assert client.put(f"/posts/{vid}/timeline", headers=riya, json={"version": 1, "tracks": bad}).status_code == 422
-    T3 = [T[0]]; assert client.put(f"/posts/{vid}/timeline", headers=riya, json={"version": 1, "tracks": T3}).json()["version"] == 2
-    assert [h["version"] for h in client.get(f"/posts/{vid}/timeline/history", headers=riya).json()] == [2, 1]
+    T3 = [T[0]]; assert client.put(f"/posts/{vid}/timeline", headers=riya, json={"version": 1, "tracks": T3}).status_code == 409   # a locked track can't be removed (b11924bc)
+    U = [T[0], {**T[1], "locked": False}]; assert client.put(f"/posts/{vid}/timeline", headers=riya, json={"version": 1, "tracks": U}).json()["version"] == 2   # unlock first
+    assert client.put(f"/posts/{vid}/timeline", headers=riya, json={"version": 2, "tracks": T3}).json()["version"] == 3
+    assert [h["version"] for h in client.get(f"/posts/{vid}/timeline/history", headers=riya).json()] == [3, 2, 1]
     r = client.post(f"/posts/{vid}/timeline/restore", headers=riya, json={"version": 1}).json()
-    assert r["version"] == 3 and len(r["tracks"]) == 2                                                                      # restore is a new version
+    assert r["version"] == 4 and len(r["tracks"]) == 2                                                                      # restore is a new version
 
 
 def test_srt_and_vtt_with_a_second_line(client, riya, vid, monkeypatch):
