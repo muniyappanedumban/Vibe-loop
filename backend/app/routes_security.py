@@ -147,6 +147,10 @@ def mfa_verify(b: MfaIn, req: Request, db: Session = Depends(get_db)):
     if not u or u.suspended or data.get("tv", 0) != (u.token_version or 0): raise HTTPException(401, "Sign-in expired — start again")
     enforce("mfa_verify", u.id, client_ip(req))
     from .review_account import sign_in as _review; _review(db, u, str(data.get("how") or ""), data.get("tv", 0))      # this door makes its own session; the ticket's version is compared after the wait
+    from . import signup_proof as SP
+    if not u.verified:
+        SP.hold(db, u.email)   # the accounts first, then the code rows; read again: a first proof may have ended what this ticket was made for
+        if (u.settings or {}).get("deletedAt") or data.get("tv", 0) != (u.token_version or 0): raise HTTPException(401, "Sign-in expired — start again")
     how = check_second_factor(db, u, b.code)
     if not how:
         event(db, u, "mfa_failed", "", client_ip(req)); db.flush()
@@ -163,11 +167,12 @@ def mfa_verify(b: MfaIn, req: Request, db: Session = Depends(get_db)):
         db.commit()
         raise HTTPException(400, f"Wrong code. {ONCE}")
     if how == "recovery": event(db, u, "recovery_code_used", "", client_ip(req))
+    SP.confirmed(db, u, str(data.get("how")))
     tok = start_session(db, u, req, f"{data.get('how', 'code')} + {how}", proved=True); audit(db, u.handle, "auth.mfa_login")
     from .refresh_tokens import issue, sid_of
     rt = issue(db, u, sid_of(tok), auth_of(tok)); db.commit()
     from .v2common import user_json
-    accounts = db.scalars(select(M.User).where(M.User.email == u.email, M.User.verified == True).order_by(M.User.created_at)).all()  # noqa: E712
+    accounts = SP.theirs(db, u.email) if not SP.by_phone_only(u) and not SP.given_back(db, u) else [u]
     left = db.scalar(select(func.count()).select_from(M.RecoveryCode).where(M.RecoveryCode.user_id == u.id, M.RecoveryCode.used_at == None))  # noqa: E711
     return {"token": tok, "refreshToken": rt, "user": {**user_json(u), "role": u.role}, "accounts": [user_json(a) for a in accounts], "recoveryCodesLeft": left}
 
