@@ -4,7 +4,7 @@
 // Optional endpoints answer 404/405 on servers without them → the screen says so instead of failing.
 import { formName } from './optional';
 import { useState } from 'react';
-import { api, ApiError, download, when, type Advertiser } from './api';
+import { api, ApiError, download, rupees, when, type Advertiser } from './api';
 import { Empty, Field, FormError, Gate, Status, useAction, useLoad } from './ui';
 import { go } from './router';
 
@@ -47,7 +47,7 @@ export function Audiences() {
 
 // ---------------- OneForm lead forms (#269) ----------------
 type Form = { id: string; name: string; purpose: string; template: string; version: number; fields: string[]; status: string; responses?: number; expiresAt?: number | null };
-type Resp = { id: string; version: number; source?: { kind: string } | string | null; answers: Record<string, string>; status: string; at: number };
+type Resp = { id: string; version: number; source?: { kind: string } | string | null; answers: Record<string, string>; status: string; at: number; billing?: { billed: boolean; amount: number; reason: string } };
 const TEMPLATES = ['custom', 'local_service', 'event_rsvp', 'community_interest', 'feedback', 'hiring', 'client_vendor', 'business_meeting', 'app_promotion'];
 const STD = ['name', 'phone', 'email', 'city', 'state', 'pin'];
 
@@ -56,7 +56,7 @@ export function LeadForms() {
   const [open, setOpen] = useState<string | null>(null); const [creating, setCreating] = useState(false);
   if (q.error?.status === 403) return <section data-mscreen="LeadForms" className="page narrow"><h1>Lead forms</h1><Empty title="Lead forms are switched off">VibeLoop hasn't turned lead forms on for your account yet.</Empty></section>;
   return (
-    <section className="page">
+    <section data-mscreen="LeadForms" className="page">
       <div className="page__head"><h1>Lead forms</h1><button className="btn btn--primary" onClick={() => setCreating(!creating)}>{creating ? 'Close' : 'New form'}</button></div>
       <p className="muted">One form, placed anywhere — each person answers once, sees who gets their details and why, and gets a receipt. You only receive what they chose to share. No data is ever sold.</p>
       {creating && <FormBuilder done={() => { setCreating(false); q.reload(); }} />}
@@ -101,9 +101,9 @@ function FormInbox({ id }: { id: string }) {
         <button className="btn btn--link" disabled={a.busy} onClick={() => { if (window.confirm('Close this form? People can no longer answer.')) a.run(async () => { await api(`/lead-forms/${id}/close`, { method: 'POST' }); }); }}>Close form</button></div>
       {link && <p className="small">Share this link: <code>{link}</code> (works without the app)</p>}
       <FormError err={a.err} />
-      <Gate q={q}>{rs => rs.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Received (IST)</th><th scope="col">Answers</th><th scope="col">Status</th></tr></thead>
+      <Gate q={q}>{rs => rs.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Received (IST)</th><th scope="col">Answers</th><th scope="col">Status</th><th scope="col">Charged</th></tr></thead>
         <tbody>{rs.map(r => <tr key={r.id}><td>{when(r.at)}</td><td>{Object.entries(r.answers).map(([k, v]) => <div key={k}><span className="muted">{k}:</span> {v}</div>)}</td>
-          <td><select value={r.status} onChange={e => triage(r.id, e.target.value)} aria-label="Status">{['new', 'contacted', 'qualified', 'converted', 'invalid'].map(s => <option key={s} value={s}>{s}</option>)}</select></td></tr>)}</tbody></table></div>
+          <td><select value={r.status} onChange={e => triage(r.id, e.target.value)} aria-label="Status">{['new', 'contacted', 'qualified', 'converted', 'invalid'].map(s => <option key={s} value={s}>{s}</option>)}</select></td><td>{r.billing ? (r.billing.billed ? <><b>{rupees(r.billing.amount)}</b><br /><span className="muted small">{r.billing.reason}</span></> : <span className="muted small">Not charged · {r.billing.reason}</span>) : '—'}</td></tr>)}</tbody></table></div>
         : <Empty title="No responses yet" />}</Gate>
     </div>
   );

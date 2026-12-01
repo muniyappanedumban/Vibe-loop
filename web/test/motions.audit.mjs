@@ -26,8 +26,8 @@ async function stub(p, motion) {
     if (path === '/support/help/a1') return j({ title: 'A guide', body: 'Text.\n\n- one\n- two' });
     if (path === '/business/campaigns/templates') return j({ templates: [] });
     if (/\/versions$/.test(path)) return j([{ n: 1, action: 'created', by: '@d', note: '', at: now }]);
-    if (path === '/lead-forms') return j([{ id: 'f1', name: 'Home visits', purpose: 'Book a visit', fields: ['name', 'phone'], status: 'active', at: now, responses: 1 }]);
-    if (path === '/lead-forms/f1/responses') return j([{ id: 'r1', at: now, status: 'new', answers: { name: 'Asha' } }]);
+    if (path === '/lead-forms') return j([{ id: 'f1', name: 'Home visits', purpose: 'Book a visit', template: 'local_service', version: 1, fields: ['name', 'phone'], status: 'active', at: now, responses: 1 }]);
+    if (path === '/lead-forms/f1/responses') return j([{ id: 'r1', version: 1, at: now, status: 'new', answers: { name: 'Asha' }, billing: { billed: true, amount: 2500, reason: 'valid lead' } }]);
     if (path === '/business/account' && onboard) return j({ detail: 'No business account' }, 404);
     if (path === '/business/leads') return j({ leads: [{ id: 'l1', campaignId: 'c0', creativeId: 'cr1', fields: { name: 'Asha', phone: '+919876543210' }, at: now }], retentionDays: 90 });
     if (path === '/geo/states') return j([{ code: 'TN', name: 'Tamil Nadu' }]);
@@ -48,7 +48,7 @@ for (const [label, motion, rm] of [['on', true, 'no-preference'], ['reduce', tru
     const before = errs.length; await p.goto('about:blank'); await p.goto(base + '/#' + route, { waitUntil: 'networkidle' }); await p.waitForTimeout(80);   // a fresh load per screen
     if (errs.length > before && label === 'on') console.log('PAGE ERROR on', route, errs[errs.length - 1]);
     if (route === '/campaigns/new') { await p.getByRole('tab', { name: /advanced/i }).click().catch(() => {}); const x = p.locator('input').first(); if (await x.inputValue() === '') await x.fill('M'); await p.getByRole('button', { name: 'Next' }).click().catch(() => {}); await p.getByText('Location, language, app version and hours').click().catch(() => {}); await p.waitForTimeout(80); }
-    if (route === '/forms') { await p.getByRole('button', { name: /new form|create/i }).first().click().catch(() => {}); await p.getByText('Home visits').first().click().catch(() => {}); await p.waitForTimeout(80); }
+    if (route === '/forms') { await p.getByRole('button', { name: /new form|create/i }).first().click().catch(() => {}); await p.getByRole('button', { name: 'Open' }).first().click().catch(() => {}); await p.waitForTimeout(80); }
     if (route === '/campaigns/c2') { await p.getByRole('button', { name: /add creative|new creative/i }).first().click().catch(() => {}); await p.waitForTimeout(80); }
     const n = await p.evaluate(() => document.getAnimations().length);
     if (label === 'on') { animOn += n; const r = await p.evaluate(([sel, strip]) => { const f = new Function('s', 'return (' + strip + ')(s)'); const out = {};

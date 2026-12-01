@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { defaultName } from './optional';
 import { Tickets } from './support';
+import { feeText, quoteBody, shownRange, type Quote } from './quote';
 import { WINDOWS, hasWindows, winTiles, type Win, type WinReport } from './windows';
 import { addressProblem, countriesLabel, INDIA_ONLY, notOnlyIndia, indianMobile, isPin, joinAddress, taxIdProblem, type IndianAddress } from './india';
 import {
@@ -284,6 +285,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
             <Field label="Starts (IST)"><input type="datetime-local" value={d.start} onChange={e => set('start', e.target.value)} required /></Field>
             <Field label="Ends (IST)" hint="At most 90 days"><input type="datetime-local" value={d.end} onChange={e => set('end', e.target.value)} required /></Field>
           </div>
+          <QuotePanel body={quoteBody(d, budget, cap, d.start ? fromIstInput(d.start) : null, d.end ? fromIstInput(d.end) : null)} />
         </>}
         {step === 3 && <div>
           <h2>Review</h2>
@@ -347,6 +349,7 @@ export function CampaignDetail({ id }: { id: string }) {
           {c.refunded > 0 && <Stat label="Refunded" value={rupees(c.refunded)} />}
         </div>
         <WindowReport id={id} />
+        {c.pricing === 'cpm' && !['completed', 'cancelled', 'rejected'].includes(c.status) ? <FreqCap id={id} /> : null}
         <h2>By day (IST)</h2>
         {c.byDay.length ? (<>
           <div className="table-wrap"><table><thead><tr><th scope="col">Day</th><th scope="col">Impressions</th><th scope="col">Clicks</th><th scope="col">Spend</th></tr></thead>
@@ -681,5 +684,42 @@ function WindowReport({ id }: { id: string }) {
       {q.data?.reachNote ? <p className="muted small">{q.data.reachNote}</p> : null}
       <p className="muted small">Paid results only. Organic results of your posts are in the Glow app's creator analytics.</p>
     </div>
+  );
+}
+
+/** R67: what this campaign would cost, from the server's own rates (an estimate; nothing is stored or charged). Hidden on a server without it. */
+function QuotePanel({ body }: { body: ReturnType<typeof quoteBody> }) {
+  const key = body ? JSON.stringify(body) : '';
+  const q = useLoad(() => body ? api<Quote>('/business/campaigns/quote', { method: 'POST', body }).catch(() => null) : Promise.resolve(null), [key]);
+  if (!body || !q.data) return q.loading && body ? <p className="muted small">Working out the price…</p> : null;
+  const x = q.data;
+  return (
+    <div className="card" aria-live="polite">
+      <h3>Estimate</h3>
+      {x.problems.length ? <ul className="list">{x.problems.map((p, i) => <li key={i} className="form-err">{p}</li>)}</ul> : null}
+      <dl className="dl">
+        {x.lines.map((l, i) => <div key={i}><dt>{l.label}</dt><dd>{rupees(l.amount)}</dd></div>)}
+        {x.slab ? <div><dt>Price tier</dt><dd>{x.slab.name}</dd></div> : null}
+        {(x.fees ?? []).map((f, i) => <div key={`f${i}`}><dt>{f.name}</dt><dd>{feeText(f)}</dd></div>)}
+        {x.perDay ? <div><dt>About per day</dt><dd>{rupees(x.perDay)}</dd></div> : null}
+        {shownRange(x) ? <div><dt>Times shown (estimate)</dt><dd>{shownRange(x)}</dd></div> : null}
+      </dl>
+      {x.notes.map((n, i) => <p key={i} className="muted small">{n}</p>)}
+    </div>
+  );
+}
+
+/** R67: how many times one person may see this ad in a day (server: /business/campaigns/{cid}/bid; the auction uses the smaller of this and VibeLoop's own cap). */
+function FreqCap({ id }: { id: string }) {
+  const q = useLoad(() => api<{ bidType: 'cpm' | 'cpc' | 'cpv'; maxBid: number; freqCapPerDay: number; pacing: 'even' | 'asap' }>(`/business/campaigns/${id}/bid`).catch(() => null), [id]);
+  const [v, setV] = useState(''); const a = useAction();
+  if (!q.data) return null;
+  const n = Number(v || q.data.freqCapPerDay);
+  const ok = Number.isInteger(n) && n >= 1 && n <= 50;
+  return (
+    <form className="card" onSubmit={e => { e.preventDefault(); if (!ok) return; a.run(async () => { await api(`/business/campaigns/${id}/bid`, { method: 'PUT', body: { ...q.data!, freqCapPerDay: n } }); setV(''); q.reload(); }); }}>
+      <Field label="Times one person can see it in a day" hint="1–50. VibeLoop's own limit still applies if it is lower."><input type="number" min={1} max={50} value={v || String(q.data.freqCapPerDay)} onChange={e => setV(e.target.value)} aria-invalid={!ok} /></Field>
+      <FormError err={a.err} /><button className="btn" disabled={a.busy || !ok || !v || n === q.data.freqCapPerDay}>Save</button>
+    </form>
   );
 }
