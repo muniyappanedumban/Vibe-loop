@@ -161,3 +161,7 @@ Object.assign(ADDON_SCREENS, { GameGilli, GameLattu, GamePlane, GameFiveStones, 
 // R49 timeline (features.videoTimeline, OFF)
 import { VideoTimeline } from '../VideoTimeline';
 Object.assign(ADDON_SCREENS, { VideoTimeline });
+
+// R62 Creator Growth (sections OFF per mode)
+import { CreatorGrowth, GuideList, ReachWindows, AudienceGrowth } from '../CreatorGrowth';
+Object.assign(ADDON_SCREENS, { CreatorGrowth, GuideList, ReachWindows, AudienceGrowth });
