@@ -39,6 +39,10 @@ export function Explore({ navigation }: any) {
     loadExplorePage(p => call<any>('GET', p), base, tag).then(n => setPg(x => (x.key === pkey ? n : x))).catch(e => setPg(x => (x.key === pkey ? { ...x, loading: false, err: e?.message ?? 'Could not load' } : x)));
   };
   useEffect(() => { loadPage(true); }, [pkey]);
+  // A first page too short to scroll never reaches onEndReached: keep loading until the grid can scroll or the server says done.
+  const autoN = React.useRef({ key: '', n: 0 });   // at most 3 automatic pages per tag, so a server that repeats a cursor can't loop us
+  useEffect(() => { if (autoN.current.key !== pkey) autoN.current = { key: pkey, n: 0 };
+    if (pg.key === pkey && !pg.done && !pg.loading && !pg.err && pg.items.length > 0 && pg.items.length < 12 && autoN.current.n < 3) { autoN.current.n += 1; loadPage(); } }, [pg]);
   const paged = online() && pg.key === pkey && (pg.items.length > 0 || pg.done);
   const exploreHasMore = paged ? !pg.done : false;   // "all caught up" only after the server's last page (never offline)
   const grid = (paged ? pg.items as typeof so.posts : so.posts).filter(p => !so.blocked.includes(p.by) && p.kind !== 'thought' && (paged || !tag || (p.tags ?? []).includes(tag) || '#' + (p.interest ?? '').toLowerCase() === tag));
