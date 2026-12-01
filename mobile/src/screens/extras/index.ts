@@ -141,3 +141,7 @@ Object.assign(ADDON_SCREENS, { PublicGroups });
 // R44 #8 games across phones in a chat (features.chatGames, OFF)
 import { ChatGamesList, ChatGameRoom } from '../../chat/screens/ChatGames';
 Object.assign(ADDON_SCREENS, { ChatGamesList, ChatGameRoom });
+
+// R51 Games section (features.chatGames + game_<id>, OFF)
+import { GamesHub } from '../GamesHub';
+Object.assign(ADDON_SCREENS, { GamesHub });
