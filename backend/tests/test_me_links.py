@@ -21,7 +21,7 @@ def test_media_prefs_off_by_default_then_saved_and_validated(client, riya, admin
 
 
 def _post(c, h):
-    r = c.post("/posts", headers=h, json={"text": "link me"}); assert r.status_code == 200, r.text; return r.json()["id"]
+    r = c.post("/posts", headers=h, json={"kind": "thought", "text": "link me"}); assert r.status_code == 200, r.text; return r.json()["id"]
 
 
 def test_links_resolve_ours_only(client, riya):
