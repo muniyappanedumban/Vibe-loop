@@ -77,7 +77,7 @@ def test_nearby_tells_no_more_than_the_area(client, riya, mk, nearby_on):
 def test_nearby_answers_only_whole_radii(client, riya, admin, nearby_on):
     r = lambda x: client.get(f"/places/nearby?lat=12.93&lng=77.62&radiusKm={x}", headers=riya).json()["radiusKm"]
     assert [r(x) for x in (1, 1.9, 2, 2.99, 3, 4.99, 5, 9, 10, 24, 25)] == [1, 1, 1, 1, 3, 3, 5, 5, 10, 10, 25]
-    cap = lambda v: client.put("/admin/config/base", headers=admin, json={"limits": {"nearbyMaxKm": v}})
+    cap = lambda v: client.put("/admin/config/base", headers=admin, json={"features": {"nearby": True, "places": True}, "limits": {"nearbyMaxKm": v}})   # the base is written whole: the switches stay on
     assert cap(7).status_code == 200
     try: assert [r(x) for x in (2, 3, 10, 25)] == [1, 3, 5, 5]
     finally: assert cap(25).status_code == 200
