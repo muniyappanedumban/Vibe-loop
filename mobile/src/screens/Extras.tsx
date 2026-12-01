@@ -19,7 +19,7 @@ import { VibeMoji } from '../components/VibeMoji';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS } from '../lib/vibemoji';
 import { useSocial, creator, CREATORS, compact } from '../store/useSocial';
 import { useStore } from '../store/useStore';
-import { useSession, online } from '../lib/api';
+import { useSession, online, call } from '../lib/api';
 import { readPrivate, savePrivate } from '../lib/privateAccount';
 import { REPORT_CHIPS } from '../lib/report';
 import { privateDeps } from '../lib/privateDeps';
@@ -88,6 +88,19 @@ export function Growth() {
   );
 }
 
+// R44 #6: the person's defaults for new Drops (vibeloop2 d3c20a46). Shown only while VibeLoop offers the switches (available).
+function PostDefaults() {
+  const [d, setD] = useState<{ likesOff: boolean; commentsOff: boolean; available: boolean } | null>(null); const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { if (online()) call<any>('GET', '/me/post-defaults').then(setD).catch(() => setD(null)); }, []);
+  if (!d?.available) return null;
+  const put = (k: 'likesOff' | 'commentsOff', v: boolean) => call<any>('PUT', '/me/post-defaults', { [k]: v }).then((r: any) => setD(x => x ? { ...x, ...r, [k]: r?.[k] ?? v } : x)).catch((e: any) => setErr(e?.message ?? 'Not changed'));
+  return <>
+    <Row icon="heart" title="New Drops: likes off" sub="Your new posts start with likes turned off" right={<Toggle value={d.likesOff} onChange={v => put('likesOff', v)} label="New Drops start with likes off" />} />
+    <Row icon="comment" title="New Drops: comments off" sub="Your new posts start with comments turned off" right={<Toggle value={d.commentsOff} onChange={v => put('commentsOff', v)} label="New Drops start with comments off" />} />
+    {err ? <Text style={[T.small, { color: C.danger }]} accessibilityRole="alert">{err}</Text> : null}
+  </>;
+}
+
 export function Trust({ navigation }: any) {
   const st = useSocial(); const p = st.privacy; const [w, setW] = useState(''); const { toast, show } = useToast();
   const live = online(); const account = useSession(x => x.activeId); const [priv, setPrivState] = useState<boolean | null | undefined>(); const asked = useRef(0);
@@ -106,6 +119,7 @@ export function Trust({ navigation }: any) {
           <Row icon="lock" title="Private account" sub={live && priv === undefined ? 'Loading' : live && priv === null ? 'Not loaded. Tap here to try again.' : 'Only approved followers see your posts'} onPress={priv === null && live ? load : undefined}
             right={live && typeof priv !== 'boolean' ? undefined : <Toggle value={live ? !!priv : p.privateAccount} onChange={setPriv} label="Private account" />} />
           <Row icon="heart" title="Hide reaction counts" sub="Others don’t see how many reactions your posts have; you still do" right={<Toggle value={p.hideLikes} onChange={v => st.setPrivacy('hideLikes', v)} label="Hide reaction counts from others" />} />
+          <PostDefaults />
         </Card>
         <CollapsibleSection screen="Trust" id="comment-guard" index={0} title="Comment Guard">
           <Card>
