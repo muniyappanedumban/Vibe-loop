@@ -146,6 +146,25 @@ jobs:
           docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.24.3 git /repo --config /repo/.gitleaks.toml \
             --log-opts=--all --redact --verbose --no-banner --exit-code 1
 
+  # Replaces Dependabot (removed by the owner's order, R33): a known-vulnerability check on every run, no update PRs.
+  deps-audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12" }
+      - name: pip-audit (locked backend requirements)
+        run: pipx run pip-audit -r backend/requirements.lock --require-hashes --disable-pip
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - name: npm audit (high and critical fail the job)
+        run: |
+          for d in admin web mobile landing; do
+            if [ -f "$d/package-lock.json" ]; then (cd "$d" && npm audit --audit-level=high --omit=dev); fi
+          done
+
   e2e:
     name: End-to-end (web build + API)
     runs-on: ubuntu-latest
