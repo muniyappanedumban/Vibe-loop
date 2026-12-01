@@ -718,7 +718,7 @@ function FreqCap({ id }: { id: string }) {
   const ok = Number.isInteger(n) && n >= 1 && n <= 50;
   return (
     <form className="card" onSubmit={e => { e.preventDefault(); if (!ok) return; a.run(async () => { await api(`/business/campaigns/${id}/bid`, { method: 'PUT', body: { ...q.data!, freqCapPerDay: n } }); setV(''); q.reload(); }); }}>
-      <Field label="Times one person can see it in a day" hint="1–50. VibeLoop's own limit still applies if it is lower."><input type="number" min={1} max={50} value={v || String(q.data.freqCapPerDay)} onChange={e => setV(e.target.value)} aria-invalid={!ok} /></Field>
+      <Field label="Times one person can see it in a day" hint="1–50. VibeLoop's own limit still applies if it is lower. Saving keeps the current price settings."><input type="number" min={1} max={50} value={v || String(q.data.freqCapPerDay)} onChange={e => setV(e.target.value)} aria-invalid={!ok} /></Field>
       <FormError err={a.err} /><button className="btn" disabled={a.busy || !ok || !v || n === q.data.freqCapPerDay}>Save</button>
     </form>
   );
