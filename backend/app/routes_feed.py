@@ -23,6 +23,9 @@ def can_see(db: Session, p: M.Post, me: M.User, circles: set | None = None, hidd
         a = db.get(M.User, p.author_id)
         from .private_account import is_private
         if is_private(a) and not db.get(M.Edge, (me.id, "follow", a.id)): return False
+    if p.audience == "members":  # #175 subscriber-only: the creator's paying members (incl. cancelled-but-paid-up)
+        from .routes_earn import is_member
+        return is_member(db, me.id, p.author_id)
     if p.audience != "circle": return True
     if circles is not None: return p.author_id in circles
     f = db.get(M.Friend, (p.author_id, me.id)); return bool(f and f.close)
