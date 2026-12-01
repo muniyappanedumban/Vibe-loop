@@ -19,15 +19,14 @@ PAGE = 30
 
 def _list(uid: str, which: Literal["followers", "following"], cursor: int, q: str, u: M.User, db: Session):
     t = db.get(M.User, uid[:40])
-    if not t or (t.settings or {}).get("deletedAt") or blocked_between(db, u.id, t.id): raise HTTPException(404, "Not found")
+    from .leaving import hidden_from
+    if not t or (t.settings or {}).get("deletedAt") or hidden_from(u, t) or blocked_between(db, u.id, t.id): raise HTTPException(404, "Not found")
     from .routes_v6 import is_private
     if is_private(t) and u.id != t.id and not db.get(M.Edge, (u.id, "follow", t.id)): raise HTTPException(403, "This account is private")
     col_me, col_other = (M.Edge.target, M.Edge.user_id) if which == "followers" else (M.Edge.user_id, M.Edge.target)
     ids = db.scalars(select(col_other).where(M.Edge.kind == "follow", col_me == t.id)).all()
     blocked = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "block"))) | set(db.scalars(select(M.Edge.user_id).where(M.Edge.target == u.id, M.Edge.kind == "block")))
-    from .v2common import pending_deletion_ids
-    blocked |= pending_deletion_ids(db) - {u.id}   # a pending deletion is hidden from lists too
-    people = [p for p in (db.get(M.User, i) for i in ids if i not in blocked) if p and not (p.settings or {}).get("deletedAt")]
+    people = [p for p in (db.get(M.User, i) for i in ids if i not in blocked) if p and not (p.settings or {}).get("deletedAt") and not hidden_from(u, p)]
     k = q.strip().lower().lstrip("@")
     if k: people = [p for p in people if k in (p.name or "").lower() or k in (p.handle or "").lower()]
     people.sort(key=lambda p: (p.name or p.handle or "").lower())

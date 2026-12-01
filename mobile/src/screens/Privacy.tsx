@@ -21,7 +21,7 @@ const when = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'nume
 
 export function DeleteAccount({ navigation }: any) {
   const canDeactivate = useConfig(c => canServer(c.cfg, 'deactivate'));
-  const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ scheduled: boolean; deleteAt: number | null; graceDays?: number; erasureHeld?: boolean }>('/me/deletion');
+  const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ scheduled: boolean; deleteAt: number | null; graceDays?: number; erasureHeld?: boolean; waits?: string }>('/me/deletion');
   const [confirm, setConfirm] = useState(''); const [busy, setBusy] = useState(false);
   const handle = useSession(s => s.accounts.find(a => a.id === s.activeId)?.handle) ?? '';
   const del = async () => {
@@ -41,6 +41,7 @@ export function DeleteAccount({ navigation }: any) {
           <Card style={{ borderColor: C.danger }}>
             <Text style={T.h3}>Your account is scheduled for deletion</Text>
             <Text style={[T.small, { marginVertical: 8 }]}>{d.erasureHeld ? 'It will be fully erased after a review, within the period the law allows.' : `It will be erased on ${d.deleteAt ? when(d.deleteAt) : 'soon'}.`} Changed your mind? Keep it.</Text>
+            {d.waits ? <Text style={[T.small, { marginBottom: 8 }]}>There is {d.waits}. The account stays hidden from others and is erased once that is settled.</Text> : null}
             <Btn title={busy ? 'Working…' : 'Keep my account'} kind="ink" disabled={busy} onPress={cancel} />
           </Card>
         ) : (

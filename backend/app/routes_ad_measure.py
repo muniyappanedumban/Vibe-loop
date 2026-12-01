@@ -245,7 +245,7 @@ PEOPLE_MIN = 50
 def people_by_month(db: Session, c: A.Campaign) -> list[dict]:
     """What an advertiser learns about conversions: per campaign and calendar month how many different people, in tens, from 50 on. No event name, day, arm or value. A month is counted once, from the
     3rd of the next one, and stays as it is for ever: whoever controls every event learns at most whether 50 people were passed in a month."""
-    now = dt.datetime.fromtimestamp(M.now_ms() / 1000, dt.timezone.utc); start = dt.datetime.fromtimestamp(c.start_at / 1000, dt.timezone.utc); out = []
+    now = dt.datetime.fromtimestamp(M.now_ms() / 1000, dt.timezone.utc); start = dt.datetime.fromtimestamp(max(c.start_at or 0, c.at or 0) / 1000, dt.timezone.utc); out = []
     y, m = start.year, start.month
     while len(out) < 120:
         ny, nm = (y + 1, 1) if m == 12 else (y, m + 1)

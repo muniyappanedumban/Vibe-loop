@@ -173,6 +173,7 @@ def set_region(b: RegionIn, u: M.User = Depends(current_user), db: Session = Dep
     """Manual home region (EM-11-020): no GPS — the person picks state, optional district and PIN. Validated against the
     location DB so a PIN can't contradict the state. Used for local content, support hours, config zones and ZoneLock."""
     ensure_seed(db); st = b.state.upper()
+    from .private_account import fresh; fresh(db, u)   # after ensure_seed, which commits
     if not db.get(GeoState, st): raise HTTPException(400, "Unknown state")
     did = None
     if b.district:

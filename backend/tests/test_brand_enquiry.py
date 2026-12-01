@@ -1,5 +1,7 @@
 from conftest import login
 from app.config_resolver import BASE
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # adults' features; the seed's people have no date
 
 
 def body(**kw): return {"brand": "Chai Co", "email": "deals@chai.example.com", "budget": "10k_50k", "message": "We'd love a reel for our launch.", **kw}

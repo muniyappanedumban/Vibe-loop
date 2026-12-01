@@ -74,7 +74,7 @@ export const SETTINGS_INDEX: Entry[] = ([
 const INDEX = build(SETTINGS_INDEX);      // once, in memory
 
 export function SettingsFinder({ navigation, side = 'glow' }: { navigation: any; side?: Side }) {
-  const features = useConfig(x => x.cfg.features); const mine = useStore(x => x.settings) as any;
+  const features = useConfig(x => x.cfg.features); const sections = useConfig(x => (x.cfg as any).sections); const mine = useStore(x => x.settings) as any;
   const [q, setQ] = useState(''); const [favs, setFavs] = useState<string[]>([]); const [recent, setRecent] = useState<string[]>([]);
   const account = useSession(x => x.activeId); const { favs: KEY, recent: RECENT } = searchKeys(account);
   useEffect(() => { setFavs([]); setRecent([]); let live = true;      // a switch never shows the last account's list, even for a moment
@@ -82,9 +82,9 @@ export function SettingsFinder({ navigation, side = 'glow' }: { navigation: any;
     return () => { live = false; }; }, [KEY, RECENT]);
   const toggle = (id: string) => { const next = favs.includes(id) ? favs.filter(x => x !== id) : [...favs, id].slice(-8); setFavs(next); AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {}); };
   const open = (e: Entry) => { const next = [e.id, ...recent.filter(x => x !== e.id)].slice(0, 10); setRecent(next); AsyncStorage.setItem(RECENT, JSON.stringify(next)).catch(() => {}); openEntry(e, navigation, useSectionsOpen.getState().reveal, tabAlias); };
-  const hits = useMemo(() => search(INDEX, q, { side, features, favs, recent }), [q, side, features, favs, recent]);
+  const hits = useMemo(() => search(INDEX, q, { side, features, sections, favs, recent }), [q, side, features, sections, favs, recent]);
   if (!searchShown(features, mine)) return null;
-  const fav = SETTINGS_INDEX.filter(e => favs.includes(e.id) && search(INDEX, e.t, { side, features }).some(h => h.e.id === e.id));
+  const fav = SETTINGS_INDEX.filter(e => favs.includes(e.id) && search(INDEX, e.t, { side, features, sections }).some(h => h.e.id === e.id));
   const row = (e: Entry, other = false) => <Row key={e.id} icon="spark" title={e.t} sub={other ? `${e.side === 'hush' ? 'Hush' : 'Glow'} · ${e.d}` : e.d} onPress={() => open(e)}
     right={<Text onPress={() => toggle(e.id)} accessibilityRole="button" accessibilityLabel={favs.includes(e.id) ? `Remove ${e.t} from favourites` : `Add ${e.t} to favourites`} style={{ fontSize: 20, color: favs.includes(e.id) ? C.violet : C.inkSoft, padding: 8 }}>{favs.includes(e.id) ? '★' : '☆'}</Text>} />;
   return (

@@ -238,6 +238,7 @@ def get_personalization(u: M.User = Depends(current_user)):
 def put_personalization(b: PersonalizationIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .private_account import fresh_settings; fresh_settings(db, u)
     cur = RK.personalization(u); ch = b.model_dump(exclude_none=True)
+    if cur.get("locked") and (b.activity or b.crossModule): raise HTTPException(403, "Personalised ranking is always off for accounts under 18")
     new = {"activity": ch.get("activity", cur["activity"]), "crossModule": ch.get("crossModule", cur["crossModule"]), "at": M.now_ms(), "resetAt": cur.get("resetAt")}
     u.settings = {**(u.settings or {}), "personalization": new}
     from .security import audit as _audit

@@ -6,6 +6,8 @@ from app.db import SessionLocal
 from app.config import JWT_SECRET
 from app.routes_account_mode import account_mode, notify_allowed
 from tests.test_dpdp import make_teen
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # adults' features; the seed's people have no date
 
 
 def old_token(client, h):

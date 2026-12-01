@@ -1,5 +1,7 @@
 """Parallel first-time saves must never 500 on a duplicate kv key (found by the V2 race tests)."""
 import concurrent.futures as cf
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # adults' features; the seed's people have no date
 
 
 def parallel(n, fn):

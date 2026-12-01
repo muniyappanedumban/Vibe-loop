@@ -266,7 +266,7 @@ def submit_lead(crid: str, b: LeadIn, u: M.User = Depends(current_user), db: Ses
     from .crypto_store import encrypt
     cr = db.get(AdCreative, crid)
     if not cr or cr.format != "lead_form" or cr.status != "approved": raise HTTPException(404, "Form not found")
-    from .ads_auction import adults_only; adults_only(u, "Lead forms are for adults")
+    from .adult import need_adult; need_adult(u, "Lead forms are for adults")
     if not b.consent: raise HTTPException(400, "Tick the box to share your details with this business")
     if not _shown(db, cr, u): raise HTTPException(404, "Form not found")
     want = (cr.lead_form or {}).get("fields") or []

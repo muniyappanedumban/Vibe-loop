@@ -6,7 +6,7 @@ from datetime import datetime, timezone, timedelta
 from .resilience import http as httpx  # EM-21-032 circuit breaker per provider host
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func, delete
+from sqlalchemy import select, func, delete, text
 from sqlalchemy.orm import Session
 from .db import get_db, SessionLocal
 from . import models as M
@@ -67,7 +67,17 @@ def queue_notice(uid: str, n: dict):
     if n.get("kind") in PUSH_KINDS: _submit(_send_notice, uid, n)
 
 def queue(uid: str, kind: str, title: str, body: str, data: dict | None = None, force: bool = False):
+    if kind == "addon":   # add-ons tell people about each other from many places: what the one who acts caused never reaches someone blocked
+        from .v2common import VIEWER
+        if (v := VIEWER.get()) and v["id"] != uid: return _submit(_addon, v["id"], uid, kind, title, body, data or {}, force)
     _submit(_security if kind in ALWAYS else _send, uid, kind, title, body, data or {}, force)
+
+def _addon(actor: str, uid: str, *a):
+    from .v2common import blocked_between
+    db = SessionLocal()
+    try: blocked = blocked_between(db, actor, uid)
+    finally: db.close()
+    if not blocked: _send(uid, *a)
 
 SECURITY_PER_HOUR = 5
 def _security(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False):
@@ -86,6 +96,7 @@ def _security_slot(uid: str, title: str) -> int | None:
     key = hashlib.sha256(f"{uid}:{title}".encode()).hexdigest()
     db = SessionLocal()
     try:
+        if db.get_bind().dialect.name == "postgresql": db.execute(text("SET LOCAL lock_timeout = '2s'"))   # a push worker never waits long for a row (an erasure may hold it): not checked = it goes out
         db.execute(insert(M.KV).values(ns="sec_push", key=key, value={"at": [], "held": 0}).on_conflict_do_nothing(index_elements=[M.KV.ns, M.KV.key]))
         r = db.scalar(select(M.KV).where(M.KV.ns == "sec_push", M.KV.key == key).with_for_update().execution_options(populate_existing=True))
         now = _db_ms(db)   # once the row is ours, and from the database: one clock for every server
@@ -143,34 +154,40 @@ def _farewell(uid: str, tokens: list[str], words: str = "out"):
         log.warning("sign-out push failed (%s)", type(e).__name__); db.rollback()
     finally: db.close()
 
+def _drop(db: Session, token: str):
+    """A phone that isn't registered any more. Held by an erasure or a sign-out: it goes with that, and no push worker waits for it."""
+    if t := db.scalar(select(M.PushToken).where(M.PushToken.token == token).with_for_update(skip_locked=True)): db.execute(delete(M.PushToken).where(M.PushToken.token == t.token))
+
 def _send_notice(uid: str, n: dict):
     _send(uid, n["kind"], n["title"], n.get("body") or "", {"route": n.get("route"), "params": n.get("params"), "kind": n["kind"], "noticeId": n.get("id")}, False, n.get("module"))
 
-def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False, module: str | None = None, _retrying: bool = False):
-    db = SessionLocal()
+def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False, module: str | None = None, _retrying: bool = False, strict: bool = False, line: dict | None = None) -> str:
+    """"sent": Expo took it for at least one phone. "stored": a dead letter will try again. "none": nothing went out (no phone, switched off ...).
+    strict: a database error is raised, not only logged (Safe Arrival must know). line: shared by several sends; once Expo didn't answer, the next ones are stored at once."""
+    db = SessionLocal(); said = "none"
     try:
         u = db.get(M.User, uid)
-        if not u: return
+        if not u: return said
         from .session_end import live
-        toks = live(db, u)   # only phones that are still signed in
-        if not toks: return
+        toks = live(db, u)   # only phones that are still signed in; suspended and deleted people have none
+        if not toks: return said
         force = force or kind in ALWAYS   # a retry from the dead-letter queue arrives without force
         if not force:
             from .realtime import feature
             from .v2common import prof
-            if not feature(db, u, "push"): return
-            if module == "social" and prof(u)["focus_social_muted"]: return  # Focus Switch
+            if not feature(db, u, "push"): return said
+            if module == "social" and prof(u)["focus_social_muted"]: return said  # Focus Switch
             from . import notif_rules as NR  # CAT10K M024: priority contacts, mention-only groups, sounds, Glow digest
             vip = NR.is_priority(db, u, module, data)  # priority contacts break through quiet hours and focus modes
-            if not vip and in_quiet_hours(u.settings or {}): return
+            if not vip and in_quiet_hours(u.settings or {}): return said
             from . import focus_modes as FM  # CAT10K M025: active focus mode holds back pushes except allowed people/chats
-            if not vip and not FM.gate(db, u, module, data): db.commit(); return
-            if (((u.settings or {}).get("push") or {}).get(CATEGORY.get(kind, "account"))) is False: return   # per-category switch
-            if not NR.allow(db, u, kind, module, data): return
-            if not vip and NR.hold_for_digest(db, u, kind, module, title): return
+            if not vip and not FM.gate(db, u, module, data): db.commit(); return said
+            if (((u.settings or {}).get("push") or {}).get(CATEGORY.get(kind, "account"))) is False: return said   # per-category switch
+            if not NR.allow(db, u, kind, module, data): return said
+            if not vip and NR.hold_for_digest(db, u, kind, module, title): return said
             if module != "social":
                 gate = hush_gate(db, u, kind, data)
-                if gate is False: return
+                if gate is False: return said
                 if gate == "nopreview":
                     body = "New message"
                     if kind == "addon": title = "VibeLoop"  # add-on titles carry chat content (names, places, items)
@@ -189,28 +206,34 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             msgs = [{"to": t.token, "title": title[:100], "body": body[:180], "data": data, "sound": None if snd == "none" else "default", "channelId": cat,
                      "priority": "high" if cat in ("messages", "calls") else "default"} for t in expo]
             try:
+                if line is not None and line.get("down"): raise ValueError("no answer a moment ago")
                 r = httpx.post(EXPO_URL, json=msgs, headers=hdr, timeout=10)
                 tickets = (r.json() or {}).get("data") if r.status_code == 200 else None
                 if not isinstance(tickets, list): tickets = [{"status": "error", "message": f"HTTP {r.status_code}"}] * len(expo)
-            except (httpx.HTTPError, ValueError) as e: tickets = [{"status": "error", "message": f"Expo unreachable ({type(e).__name__})"}] * len(expo)
+            except (httpx.HTTPError, ValueError) as e:
+                if line is not None and isinstance(e, httpx.HTTPError): line["down"] = True
+                tickets = [{"status": "error", "message": f"Expo unreachable ({type(e).__name__})"}] * len(expo)
             pending = []
             for t, tk in zip(expo, tickets):
                 ok = isinstance(tk, dict) and tk.get("status") == "ok"
                 errc = "" if ok else str((tk.get("details") or {}).get("error") or tk.get("message") or "error")[:300]
                 row = M.PushSend(user_id=uid, kind=kind, provider="expo", status="sent" if ok else "failed", error=errc); db.add(row)
-                if errc == "DeviceNotRegistered": db.execute(delete(M.PushToken).where(M.PushToken.token == t.token))
+                if ok: said = "sent"
+                if errc == "DeviceNotRegistered": _drop(db, t.token)
                 elif not ok and not _retrying:   # EM-21-031: temporary failure -> dead-letter queue, retried with backoff
                     from .deadletter import dead_letter
-                    dead_letter(db, "push", f"{uid}:{kind}", {"uid": uid, "kind": kind, "title": title, "body": body, "data": data, "module": module}, errc)
+                    if said == "none": said = "stored"
+                    dead_letter(db, "push", f"{uid}:{kind}", {"uid": uid, "kind": kind, "title": title, "body": body, "data": data, "module": module, "force": force}, errc)
                 if ok and tk.get("id"): pending.append((row, tk["id"], t.token))
             db.flush()
-            if pending and not SYNC: POOL.submit(_receipts, [(r.id, tid, tok) for r, tid, tok in pending], hdr)   # tests call _receipts directly
-        db.commit()
+            if pending and not SYNC: POOL.submit(_receipts, [(r.id, tid, tok) for r, tid, tok in pending], hdr, uid, data)   # tests call _receipts directly
+        db.commit(); return said
     except Exception as e:
-        log.warning("push send failed (%s)", type(e).__name__); db.rollback()
+        if strict: db.rollback(); raise
+        log.warning("push send failed (%s)", type(e).__name__); db.rollback(); return "none"
     finally: db.close()
 
-def _receipts(items: list, hdr: dict):
+def _receipts(items: list, hdr: dict, uid: str | None = None, data: dict | None = None):
     """Expo receipts ~20 s later: "sent" (accepted by Expo) becomes "delivered" (handed to FCM/APNs) or "failed" with the
     reason (e.g. InvalidCredentials = Firebase key missing in Expo, DeviceNotRegistered = token removed)."""
     if not SYNC: time.sleep(RECEIPT_DELAY_SEC)   # Expo asks to wait before fetching receipts
@@ -226,8 +249,11 @@ def _receipts(items: list, hdr: dict):
             if rc.get("status") == "ok": row.status = "delivered"
             else:
                 row.status = "failed"; row.error = str((rc.get("details") or {}).get("error") or rc.get("message") or "error")[:300]
-                if row.error == "DeviceNotRegistered": db.execute(delete(M.PushToken).where(M.PushToken.token == tok))
+                if row.error == "DeviceNotRegistered": _drop(db, tok)
         db.commit()
+        if uid and items and all((x := db.get(M.PushSend, rid)) is not None and x.status == "failed" for rid, _, _ in items):
+            from .safe_arrival import not_delivered
+            not_delivered(db, uid, data or {})   # the ticket was good, the phone never got it
     except Exception as e:
         log.warning("push receipts failed (%s)", type(e).__name__); db.rollback()
     finally: db.close()
@@ -302,11 +328,7 @@ def push_test(b: TestIn, a: M.User = Depends(STAFF), db: Session = Depends(get_d
     return {"queued": bool(n), "tokens": n, "message": f"Queued to {n} device(s) — check Push Center for the result" if n else "That user has no push tokens yet"}
 
 
-def send_now(uid: str, kind: str, title: str, body: str, data: dict, module: str | None = None) -> bool:
-    """EM-21-031 retry path: send synchronously; True if Expo accepted at least one device (no new dead letter on failure)."""
-    from .db import SessionLocal
-    with SessionLocal() as db:
-        before = db.scalar(select(func.count()).select_from(M.PushSend).where(M.PushSend.user_id == uid, M.PushSend.status == "sent")) or 0
-    _send(uid, kind, title, body, data, module=module, _retrying=True)
-    with SessionLocal() as db:
-        return (db.scalar(select(func.count()).select_from(M.PushSend).where(M.PushSend.user_id == uid, M.PushSend.status == "sent")) or 0) > before
+def send_now(uid: str, kind: str, title: str, body: str, data: dict, module: str | None = None, force: bool = False) -> bool:
+    """EM-21-031 retry path: send synchronously; True if Expo accepted at least one device (no new dead letter on failure). Only its own outcome counts: another push to the same
+    person in between must not make a failed retry look delivered."""
+    return _send(uid, kind, title, body, data, force, module=module, _retrying=True) == "sent"

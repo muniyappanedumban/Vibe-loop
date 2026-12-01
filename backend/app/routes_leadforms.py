@@ -76,7 +76,7 @@ def _on(db: Session, u: M.User | None):
     if not feature(db, u, "leadForms"): raise HTTPException(403, "Lead forms are turned off")
 
 def _adult(u: M.User):
-    from .ads_auction import adults_only; adults_only(u, "Lead forms are for adults")
+    from .adult import need_adult; need_adult(u, "Lead forms are for adults")
 
 class Question(BaseModel):
     id: str = Field(pattern=r"^[a-z0-9_]{1,24}$"); label: str = Field(min_length=1, max_length=120)
@@ -169,6 +169,8 @@ def _by_code(db: Session, code: str) -> tuple[LeadPlacement, LeadForm]:
     f = db.get(LeadForm, x.form_id) if x else None
     if not x or not f: raise HTTPException(404, "Form not found")
     if f.status != "active" or (f.expires_at and f.expires_at <= now_ms()): raise HTTPException(410, "This form is closed")
+    from .leaving import no_sale
+    if no_sale(db, f.owner_id): raise HTTPException(410, "This form is closed")
     if f.target_count and db.scalar(select(func.count()).select_from(LeadResponse).where(LeadResponse.form_id == f.id)) >= f.target_count:
         raise HTTPException(410, "This form has all the responses it needs")
     return x, f

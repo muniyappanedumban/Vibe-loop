@@ -54,11 +54,13 @@ def apply_v4_profile(db: Session, u: M.User, d: dict):
 class MoodIn(BaseModel): moji: int = Field(ge=0, le=10000); text: str | None = Field(default=None, max_length=80)
 @router.put("/me/mood")
 def put_mood(b: MoodIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     md = {"moji": b.moji, "text": (b.text or "").strip(), "at": M.now_ms()}
     u.profile = {**(u.profile or {}), "moodDrop": md}; db.commit(); return {**md, "expiresAt": md["at"] + 86_400_000}
 
 @router.delete("/me/mood")
 def clear_mood(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     p = dict(u.profile or {}); p.pop("moodDrop", None); u.profile = p; db.commit(); return {"ok": True}
 
 # ---------- staff: member detail (staff see last seen regardless of privacy) ----------

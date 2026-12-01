@@ -40,8 +40,8 @@ def the_preferences(S):
     with S() as db:
         u = db.get(M.User, "u5"); u.profile = {"teen": True}; u.social = YES; g = R.get_ad_prefs(u); assert g["personalized"] is False and not g["canPersonalize"] and "under 18" in g["explain"]
 def adults_only(S):
-    keep = R.CRV.servable, R.MEAS.allowed, R.BILL.can_spend, R.ZN.allowed
-    R.CRV.servable = R.MEAS.allowed = R.ZN.allowed = lambda *a: True; R.BILL.can_spend = lambda *a: 10
+    keep = R.CRV.servable, R.MEAS.allowed, R.BILL.can_spend, R.ZN.allowed, R._no_sale
+    R.CRV.servable = R.MEAS.allowed = R.ZN.allowed = lambda *a: True; R.BILL.can_spend = lambda *a: 10; R._no_sale = lambda *a: False      # the advertiser is not what is proved here
     c = lambda **t: N(id="c", placements=["feed"], start_at=0, end_at=10, targeting=t, spent=0, budget=5, daily_cap=0, pricing="cpm", advertiser_id="a")
     cat = sorted(R.RESTRICTED)[0]
     try:
@@ -52,7 +52,7 @@ def adults_only(S):
                 for p in MINORS: assert not go(p, **t), (p, t)
             assert go(ADULT, YES, interests=["food"]) and not go(ADULT, NO, interests=["food"]) and not go(ADULT, interests=["food"]) and not go(ADULT, YES, interests=["cars"])
             for p in MINORS: assert go(p) and not go(p, YES, interests=["food"]), p      # an ordinary ad: as before
-    finally: R.CRV.servable, R.MEAS.allowed, R.BILL.can_spend, R.ZN.allowed = keep
+    finally: R.CRV.servable, R.MEAS.allowed, R.BILL.can_spend, R.ZN.allowed, R._no_sale = keep
 def house_promotions_for_adults(S):
     from types import SimpleNamespace as N
     from app import promo_settings as PS
@@ -129,7 +129,7 @@ def selling_and_leads_need_a_known_adult(S):
             assert B.quote(1000, u, None)["canBuy"] is ok and (_code(lambda: B.buy(N(budget=1), u, None)) == (400 if ok else 403)) and _code(lambda: C.submit_lead("c", N(consent=False), u, lead)) == (400 if ok else 403), p
     finally: B.settings, B.price = keep, pr
     try: A.adults_only(who({}), "Boosts are for adults")
-    except HTTPException as e: assert e.detail == "Boosts are for adults. It needs a date of birth that says you are 18 or more"
+    except HTTPException as e: assert e.detail == "Boosts are for adults. Add your date of birth first (Edit profile). It can be set once."
     try: A.adults_only(who({"teen": True}), "Boosts are for adults")
     except HTTPException as e: assert e.detail == "Boosts are for adults"
 def _code(f):
@@ -186,7 +186,7 @@ def a_list_of_people_teaches_nothing(S):
         with S() as db:
             keep, ME._adv_by_key = ME._adv_by_key, lambda db, k: "ak_adv"; ids = [f"al{i}" for i in range(70)]
             for i in ids: db.add(M.User(id=i, email=f"{i}@example.com", handle=f"@{i}", name=i, role="creator", hue=1, password_hash="x", profile=dict(ADULT), social=dict(YES))); db.flush(); db.add(AD.AdEvent(campaign_id="c_ak_adv", user_id=i, kind="click", session="s", dedupe=i, cost=0, day=1, at=now[0] - 5000))
-            c = db.get(AD.Campaign, "c_ak_adv"); c.start_at = ms(2026, 2, 5); db.commit(); n = [0]
+            c = db.get(AD.Campaign, "c_ak_adv"); c.start_at = c.at = ms(2026, 2, 5); db.commit(); n = [0]
             def send(who, event="purchase", value=100): n[0] += 1; return ME.conversions(ME.BatchIn(events=[ME.ConvIn(event=event, eventId=f"e{n[0]}", emailSha256=h(who), value=value)]), "k", db)["results"][0]
             rep = lambda: json.dumps(ME.campaign_report(db, db.get(AD.Campaign, "c_ak_adv")), sort_keys=True)
             first = rep(); assert json.loads(first)["conversionsByMonth"] == [{"month": "2026-02", "people": "fewer than 50"}]

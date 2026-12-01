@@ -5,6 +5,7 @@ from app import models_earn as E
 from app import ledger as L
 from app.routes_money import mark_paid
 from tests.conftest import login
+pytestmark = pytest.mark.usefixtures("dated")   # adults' features; the seed's people have no date
 
 
 @pytest.fixture(autouse=True)

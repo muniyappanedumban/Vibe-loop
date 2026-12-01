@@ -24,7 +24,7 @@ BY_PERSON = {"notes": "private notes", "notes_in": "notes inbox", "planner": "pr
 # KV rows of these namespaces go when one part of the key is the id of a post by this person.
 BY_POST = {"ctool": "captions, sources and marks of a post", "captions": "caption job", "render": "render job: names the input files", "collab": "collaboration of a post", "duet": "duet job", "duet_off": ""}
 # KV rows of these namespaces go when value[field] is the person's id.
-BY_OWNER = {"lifereel": "owner", "transfer": "owner", "gifs": "owner", "cutroom": "owner", "studiofx": "owner", "enq": "from", "assistantConv": "user"}
+BY_OWNER = {"sa_raise": "user", "sa_told": "user", "lifereel": "owner", "transfer": "owner", "gifs": "owner", "cutroom": "owner", "studiofx": "owner", "enq": "from", "assistantConv": "user"}
 # Tables that name a person without a foreign key: rows that are only about this person.
 TABLES = [("announcement_acks", "user_id"), ("promotion_events", "user_id"), ("push_sends", "user_id"), ("sealed_otks", "user_id"), ("sealed_to_device", "user_id"), ("sealed_to_device", "sender"), ("sticker_answers", "user_id")]
 KEPT = {
@@ -35,7 +35,7 @@ KEPT = {
     "chat_messages, messages, town_messages": "they stay with the other people and show 'Deleted account' (documented above)", "consent_records": "proof of consent", "rights_strikes, copyright_notices, upload_declarations, incidents": "safety and rights records",
     "sealed_device_changes": "tells other people's devices that keys changed", "lead_responses, ad_conversions": "answers this person gave to a business stay with it / its measurement stays without the person: a legal question for the owner. Answers to THIS person's own forms go with lead_forms (the database cascades): owner question 45",
     "dead letters of OTHER people": "a push to someone else can carry this person's name and words; it isn't found by id: OPEN (a time limit on the table would end it)",
-    "KV org, org_seat": "the organisation's own record of its members", "KV creator jar/slots/split/costs": "money settings", "KV live_*, loopx qa/join/exits, others' cheers and rr boxes": "things said in other people's spaces: the id then points at 'Deleted account'; open question for the owner",
+    "KV org, org_seat": "the organisation's own record of its members", "KV creator jar/slots/split/costs": "money settings", "KV live_*, loopx qa/exits, others' cheers and rr boxes": "things said in other people's spaces: the id then points at 'Deleted account'; open question for the owner",
 }
 
 
@@ -61,6 +61,24 @@ def _try(db: Session, what: str, f):
     sp = db.begin_nested()
     try: f(); db.flush(); sp.commit(); return True
     except Exception as e: sp.rollback(); log.error("erase %s failed (%s)", what, type(e).__name__); return False
+
+def _loop_offers(db: Session, uid: str):
+    """Offers, requests and supporters' invites in other people's Loops hold the id in their value. Each row is taken and read again: a gift or a decision beside this must not write the id back."""
+    for ns, pre in (("loopx", "gifts:"), ("loopx", "join:"), ("creator", "loopinv:")):
+        for key in sorted(db.scalars(select(M.KV.key).where(M.KV.ns == ns, M.KV.key.startswith(pre, autoescape=True)))):
+            k = db.get(M.KV, (ns, key), populate_existing=True); v = k.value if k and isinstance(k.value, dict) else {}
+            if uid not in str(v): continue
+            k = db.get(M.KV, (ns, key), with_for_update=True, populate_existing=True); v = k.value if k and isinstance(k.value, dict) else {}
+            new = {f: [x for x in xs if not (isinstance(x, dict) and x.get("uid") == uid)] if isinstance(xs, list) else xs for f, xs in v.items() if f != uid}
+            if new != v: k.value = new
+
+def _copied_names(db: Session, uid: str):
+    """Other people's rows that hold a COPY of the name: a Loop's members (the seat goes) and a mention sticker (the words go). Loops in one order, each taken and read again."""
+    from sqlalchemy import String, cast
+    from .routes_blink_stickers import BlinkSticker
+    from .routes_loop_extras import forget_member; forget_member(db, uid)
+    for s in db.scalars(select(BlinkSticker).where(BlinkSticker.kind == "mention", cast(BlinkSticker.config, String).contains(uid, autoescape=True))):
+        if isinstance(s.config, dict) and s.config.get("userId") == uid: s.config = {**s.config, "handle": "", "name": "Deleted account"}
 
 def _conversions(db: Session, uid: str):
     from .routes_ad_measure import forget
@@ -135,6 +153,8 @@ def run(db: Session, uid: str) -> list[str]:
     """Erases it all; returns what could not be erased (empty = everything). Safe to run again."""
     from .db import Base
     bad, mine = [], set(); steps = [("posts", lambda: mine.update(posts(db, uid))), ("kv by person", lambda: _kv_by_part(db, BY_PERSON, {uid})), ("kv by post", lambda: _kv_by_part(db, BY_POST, mine)), ("dead letters", lambda: _dead_letters(db, uid))]
+    steps.append(("loop offers", lambda: _loop_offers(db, uid)))
+    steps.append(("copied names", lambda: _copied_names(db, uid)))
     steps.append(("ad conversions", lambda: _conversions(db, uid)))
     for ns, f in BY_OWNER.items():
         steps.append((f"kv {ns}", lambda ns=ns, f=f: [db.delete(r) for r in db.scalars(select(M.KV).where(M.KV.ns == ns, M.KV.value[f].as_string() == uid))]))

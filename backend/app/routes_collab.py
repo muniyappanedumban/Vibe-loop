@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from .leaving import gone_for
 from .db import get_db
 from . import models as M
 from .security import current_user
@@ -31,7 +32,7 @@ def my_requests(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     out = []
     for r in rows[:100]:
         p = db.get(M.Post, r.key); a = db.get(M.User, r.value.get("by"))
-        if p and not p.hidden and a and not a.suspended:
+        if p and not p.hidden and not gone_for(u, a):
             out.append({"postId": p.id, "text": __import__("app.serial", fromlist=["post_label"]).post_label(p, 200), "at": r.value.get("at"), "from": {"id": a.id, "name": a.name, "handle": a.handle}})
     return out
 

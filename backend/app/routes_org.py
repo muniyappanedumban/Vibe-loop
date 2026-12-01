@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from .leaving import gone_for
 from .db import get_db
 from . import models as M
 from . import models_ads as A
@@ -157,11 +158,11 @@ def invite(b: MemberIn, u: M.User = Depends(current_user), db: Session = Depends
     adv, org, role = my_org(db, u); _need(role)
     if b.role == "admin" and role != "owner": raise HTTPException(403, "Only the owner can add admins")
     from .v2common import find_by_handle
-    from .routes_trust import is_teen
     t = find_by_handle(db, b.handle)
-    if not t or t.suspended or (t.settings or {}).get("deletedAt"): raise HTTPException(404, "No such account")
+    if gone_for(u, t): raise HTTPException(404, "No such account")
     if t.id == adv.owner_id or t.id in org["members"]: raise HTTPException(409, "Already in this workspace")
-    if is_teen(t): raise HTTPException(400, "Organisation seats are for adults")
+    from .adult import is_known_adult
+    if not is_known_adult(t): raise HTTPException(400, "Organisation seats are for adults (this account has no confirmed age of 18 or more)")
     if b.department and b.department not in org["departments"]: raise HTTPException(400, "Unknown department")
     from .kvutil import kv_lock
     kv_lock(db, "org_lock", adv.id)   # serialise invites per workspace so parallel invites can't overshoot the seat limit

@@ -537,10 +537,12 @@ def purge_moods(db: Session) -> int:
 def status_visible(db: Session, s: M.Status, me: M.User) -> bool:
     if s.user_id == me.id: return True
     if blocked_between(db, s.user_id, me.id): return False
+    from .leaving import gone_for
+    f = db.get(M.Friend, (s.user_id, me.id))
+    if not f and gone_for(me, db.get(M.User, s.user_id)): return False   # a stranger who is leaving; friends keep them, as the chat does
     if me.id in (s.hide_ids or []): return False                       # Mood Circle: hidden from me
     if s.audience == "selected": return me.id in (s.audience_ids or [])
     if s.audience == "public": return True
-    f = db.get(M.Friend, (s.user_id, me.id))
     return bool(f) and (s.audience == "friends" or (s.audience == "close" and f.close))
 
 def status_json(db: Session, s: M.Status, me: M.User) -> dict:
@@ -593,7 +595,8 @@ def post_status(b: StatusIn, u: M.User = Depends(write_limit("status")), db: Ses
     if b.audience == "selected" or b.hideFrom:
         from .realtime import feature
         if not feature(db, u, "moodCircle"): raise HTTPException(403, "Choosing who sees a Mood is switched off")
-        friends = set(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id)))
+        from .v2common import friends_of
+        friends = set(friends_of(db, u.id))
         if b.audience == "selected":
             aud_ids = list(dict.fromkeys(i for i in b.audienceIds if i != u.id))
             if not aud_ids: raise HTTPException(400, "Pick at least one person")
@@ -613,9 +616,11 @@ def list_status(limit: int = Query(100, ge=1), u: M.User = Depends(current_user)
     muted = set(db.scalars(select(M.MoodMute.muted_id).where(M.MoodMute.user_id == u.id)))
     from .content_prefs import active, muted_author
     prefs = active(db, u, "hush"); hidden = prefs["hide"].get("status", set()) | prefs["ni"].get("status", set())  # FSI-3
+    from .leaving import gone_for
     def ok(s: M.Status) -> bool:
         if s.user_id == u.id: return True
         if s.id in hidden or muted_author(prefs, s.user_id, "status"): return False
+        if s.user_id not in fr and gone_for(u, db.get(M.User, s.user_id)): return False
         if s.user_id in blocked or s.user_id in muted or u.id in (s.hide_ids or []): return False
         if s.audience == "selected": return u.id in (s.audience_ids or [])
         return s.audience == "public" or (s.user_id in fr and (s.audience == "friends" or (s.audience == "close" and fr[s.user_id])))

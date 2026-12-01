@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select, delete, func
 from sqlalchemy.orm import Session
+from .leaving import away_ids
 from .db import get_db
 from . import models as M
 from .security import current_user, audit
@@ -141,11 +142,12 @@ def list_members(tid: str, offset: int = Query(0, ge=0), limit: int = Query(50, 
     from .routes_chat import get_town
     t, mem = get_town(db, tid, u)
     if not mem: raise HTTPException(403, "Join this Hood to see its members")
+    from .leaving import hidden_from
     rank = case({"owner": 0, "admin": 1, "moderator": 2}, value=M.TownMember.role, else_=3)
     rows = db.scalars(select(M.TownMember).where(M.TownMember.town_id == t.id).order_by(rank, M.TownMember.at).offset(offset).limit(limit + 1)).all()
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({r.user_id for r in rows})))} if rows else {}
     total = db.scalar(select(func.count()).select_from(M.TownMember).where(M.TownMember.town_id == t.id))
-    return {"total": total, "items": [{"user": user_json(users[r.user_id]), "role": r.role, "at": r.at, "me": r.user_id == u.id} for r in rows[:limit] if r.user_id in users],
+    return {"total": total, "items": [{"user": user_json(users[r.user_id]), "role": r.role, "at": r.at, "me": r.user_id == u.id} for r in rows[:limit] if r.user_id in users and not hidden_from(u, users[r.user_id])],
             "nextOffset": offset + limit if len(rows) > limit else None}
 
 # ---------- Signature features (each behind an admin switch) ----------
@@ -179,7 +181,7 @@ def add_echo(pid: str, b: EchoIn, u: M.User = Depends(current_user), db: Session
 @router.get("/posts/{pid}/echoes")
 def list_echoes(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_feed import viewable_post, blocked_ids
-    _on(db, u, "echoes"); p = viewable_post(db, pid, u); blocked = blocked_ids(db, u)
+    _on(db, u, "echoes"); p = viewable_post(db, pid, u); blocked = away_ids(db, u)
     rows = [e for e in db.scalars(select(M.Echo).where(M.Echo.post_id == p.id).order_by(M.Echo.at.desc()).limit(100)) if e.by not in blocked]
     return [_echo_json(db, e, u) for e in rows]
 
@@ -214,6 +216,7 @@ def get_dial(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.put("/me/feed-dial")
 def put_dial(b: DialIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     _on(db, u, "feedDial")
     old = (u.social or {}).get("feedDial") or {}
     boosts = old.get("boosts", True) if b.boosts is None else b.boosts

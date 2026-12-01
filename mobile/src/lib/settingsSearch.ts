@@ -2,6 +2,7 @@
 // Ranking: exact title > title prefix > a word starting with it > keyword or synonym > contains > one typo (words of 5+ letters).
 // Favourites and recent uses are boosted. Own side first, then the other side (marked). Sections switched off never show.
 import { sectionOn } from './sectionSwitches';
+import { sectionShownByAdmin, type SectionCfg } from './sectionsOpen';
 
 export type Side = 'glow' | 'hush';
 /** reveal: [screen, section] of the collapsible section that holds the result; it is opened before navigating (useSectionsOpen.reveal). */
@@ -61,12 +62,13 @@ const HUSH_SETTINGS = ['HushSettings', 'HushProfile', 'HushPrivacy', 'HushBlocke
 export const NEEDS: Record<string, string> = Object.fromEntries(HUSH_SETTINGS.map(r => [r, 'hushSettings']));
 const routeOn = (route: string, f?: Record<string, boolean>) => sectionOn(route, f) && !(NEEDS[route] && f?.[NEEDS[route]] === false);
 
-export type Opts = { side: Side; features?: Record<string, boolean>; favs?: string[]; recent?: string[]; limit?: number };
+export type Opts = { side: Side; features?: Record<string, boolean>; sections?: SectionCfg; favs?: string[]; recent?: string[]; limit?: number };
 export function search(index: Index, query: string, o: Opts): Hit[] {
   const q = normalize(query).slice(0, 80); if (!q) return [];
   const qWords = split(q).slice(0, 6); const out: Hit[] = [];
   for (const x of index) {
     if (!routeOn(x.e.route, o.features) || o.features?.[x.e.id] === false) continue;
+    if (x.e.reveal && !sectionShownByAdmin(o.sections, x.e.reveal[0], x.e.reveal[1])) continue;      // its group is hidden by the admin: the hit would land on nothing
     let s = score(x, q, qWords); if (!s) continue;
     if (o.favs?.includes(x.e.id)) s += 60;
     const r = o.recent?.indexOf(x.e.id) ?? -1; if (r >= 0) s += 40 - Math.min(r, 9) * 4;

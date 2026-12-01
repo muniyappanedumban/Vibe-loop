@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Body, Request, Header
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
+from .leaving import gone_for
 from .db import get_db
 from . import models as M
 from .security import current_user, require, audit
@@ -67,42 +68,100 @@ def order_json(o: M.Order) -> dict:
             "status": o.status, "fee": o.fee, "payUrl": open_link(o.pay_url), "testMode": o.test_mode, "at": o.at, "paidAt": o.paid_at, "note": o.note,
             "sandbox": (o.provider_ref or "").startswith("sbx_")}
 
-def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: str | None, amount: int, currency: str, provider: str, description: str, note: str = "") -> dict:
-    """Creates the order + a real hosted payment link. 409 when the admin hasn't configured the provider."""
+UNSURE = "We couldn't confirm this payment yet. Check My payments before trying again, so you don't pay twice."
+
+def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: str | None, amount: int, currency: str, provider: str, description: str, note: str = "", on_created=None) -> dict:
+    """Saves the order, THEN asks the gateway for a hosted link. 409 when the admin hasn't configured the provider.
+    on_created(order) runs in the same transaction as the insert, so whatever points at the order survives a lost answer."""
     from .first_release import payments_closed; payments_closed()   # every order comes through here: before anything is written or a payment page is asked for
+    from . import sandbox, pay_methods, pay_orders as PO
+    from .providers.common import ProviderRefused
+    from .providers.adapters import ADAPTERS
+    if provider not in ADAPTERS: raise HTTPException(400, "Unknown payment gateway")
     cfg = get_config(db, provider)
-    from . import sandbox, pay_methods
     methods = pay_methods.check_order(db, amount)  # ADMIN-4
     if not cfg and not sandbox.enabled(): raise HTTPException(409, NOT_CONFIGURED)
+    # One attempt at a time for the same thing: while an earlier one is unresolved a second link could be paid too.
+    what = (kind, ref_id, creator_id, amount, currency, note[:200])
+    if (same := PO.replay(db, u, *what)): return same
+    old = db.scalar(select(M.Order).where(M.Order.user_id == u.id, M.Order.kind == kind, M.Order.ref_id == ref_id, M.Order.amount == amount,
+                                             M.Order.status.in_(PO.UNRESOLVED)).limit(1))
+    if old: raise PO.PayError(409, f"{UNSURE} ({PO.label(old)})", "order_unresolved", old.id)
+    from .money_settled import may_begin; may_begin(db, u.id, creator_id)   # after replay: what was begun can still be looked at
     o = M.Order(user_id=u.id, kind=kind, ref_id=ref_id, creator_id=creator_id, amount=amount, currency=currency, provider=provider,
-                test_mode=(cfg or {}).get("mode") != "live", note=note[:200])
-    db.add(o); db.flush()
+                test_mode=(cfg or {}).get("mode") != "live", note=note[:200], status="creating" if cfg else "created")
+    db.add(o); db.flush(); PO.remember(db, u, o, *what)
+    if on_created: on_created(o)
     if not cfg:  # staging/dev sandbox: built-in checkout page, always test mode
         link = sandbox.link(o.id); o.provider_ref, o.pay_url, o.test_mode = link["ref"], link["url"], True
         audit(db, u.handle, "order.create", f"{o.id} {kind} {amount} {currency} via sandbox"); db.commit()
         return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "provider": "sandbox", "testMode": True,
                 "message": "Opens the sandbox checkout (staging — no real money)."}
+    audit(db, u.handle, "order.create", f"{o.id} {kind} {amount} {currency} via {provider}")
+    oid, handle, args = o.id, u.handle, dict(order_id=o.id, amount=amount, currency=currency, description=description, email=u.email, name=u.name, methods=methods, expires_at=(o.at + PO.LINK_TTL_MS) // 1000)
+    if provider == "cashfree": args["phone"] = (u.profile or {}).get("phone")
+    db.commit()  # from here the order exists whatever happens to the call; no lock or transaction is held during it
     try:
-        if provider == "razorpay": link = razorpay.create_link(cfg, order_id=o.id, amount=amount, currency=currency, description=description, email=u.email, name=u.name, methods=methods)
-        else: link = cashfree.create_link(cfg, order_id=o.id, amount=amount, currency=currency, description=description, email=u.email, name=u.name, phone=(u.profile or {}).get("phone"), methods=methods)
-    except ProviderError as e:
-        db.rollback(); raise HTTPException(502, str(e))
-    o.provider_ref, o.pay_url = link["ref"], link["url"]
-    audit(db, u.handle, f"order.create", f"{o.id} {kind} {amount} {currency} via {provider}"); db.commit()
+        link = ADAPTERS[provider].create_link(cfg, **args)
+        if not link.get("ref") or not link.get("url") or len(link["ref"]) > 80 or len(link["url"]) > 300: raise ProviderError("unusable link")
+    except Exception as e:  # noqa: BLE001  anything but a definite refusal may have created a link
+        refused = isinstance(e, ProviderRefused)
+        if not isinstance(e, ProviderError): log.exception("create link failed for %s", oid)
+        db.rollback(); o = PO.locked(db, oid)
+        if o.status == "creating":
+            o.status = "failed" if refused else "unknown"
+            audit(db, handle, "order.refused" if refused else "order.unknown", f"{oid} {str(e) if isinstance(e, ProviderError) else type(e).__name__}"[:200])
+        db.commit()
+        if refused: raise PO.PayError(502, "The payment could not be started. Nothing was charged. Please try again.", "refused", oid)  # the gateway's own words are in the audit row
+        raise PO.PayError(503, UNSURE, "order_unresolved", oid)
+    o = PO.locked(db, oid)
+    if not o.provider_ref: o.provider_ref, o.pay_url = link["ref"], link["url"]
+    if o.status in PO.UNRESOLVED: o.status = "created"
+    db.commit()
     return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "provider": provider, "testMode": o.test_mode,
             "message": "Opens the payment page. Your order is confirmed only after the payment provider confirms it." + (" (test mode — no real money)" if o.test_mode else "")}
 
+def late(db: Session, o: M.Order):
+    from .pay_orders import alert
+    alert(db, o, f"a payment event arrived for an order that is {o.status}; check whether money was taken")
+
+REPEATED = ("tip", "gift", "ad_topup")   # kinds people rightly buy again, also with two pages open
+def began_again(db: Session, o: M.Order) -> str | None:
+    """An earlier order for the same thing that was still open when this one was started, and was paid since: the person may have started
+    again. A repeat bought after the first was paid is not one. For REPEATED kinds only if the first page was already closed (a day) and the
+    amount is the same. Only a report: nothing is refunded by itself."""
+    from .pay_orders import LINK_TTL_MS
+    q = select(M.Order.id).where(M.Order.user_id == o.user_id, M.Order.kind == o.kind, M.Order.ref_id == o.ref_id, M.Order.note == o.note, M.Order.id != o.id,
+                                 M.Order.status == "paid", M.Order.at < o.at, M.Order.paid_at >= o.at)
+    if o.kind in REPEATED: q = q.where(M.Order.amount == o.amount, M.Order.at <= o.at - LINK_TTL_MS)
+    return db.scalar(q.order_by(M.Order.at).limit(1))
+
 def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | None:
-    o = db.get(M.Order, order_id) if order_id else None
-    if not o or o.provider != provider or o.status == "paid": return o
+    """The only way an order becomes paid. The row lock makes every caller (webhooks, recheck, sandbox, job) take turns; the
+    second one sees the committed status and does nothing. Refunded, charged-back and voided orders never become paid again."""
+    from .pay_orders import FINAL, locked
+    o = locked(db, order_id) if order_id else None
+    if not o or o.provider != provider: return o
+    if o.status in FINAL:
+        if o.status != "paid": late(db, o)
+        return o
     s = settings(db)
+    # The person was told it was over, or could start again because its page had expired, or owns the item already: maybe paid twice.
+    from .pay_orders import LINK_TTL_MS, alert
+    over = o.status in ("failed", "expired", "cancelled"); old = M.now_ms() - o.at > LINK_TTL_MS
+    if over or old or o.kind == "product":
+        q = select(M.Order.id).where(M.Order.user_id == o.user_id, M.Order.kind == o.kind, M.Order.ref_id == o.ref_id, M.Order.id != o.id, M.Order.status == "paid", M.Order.note == o.note)
+        twin = db.scalar((q if o.kind == "product" else q.where(M.Order.at >= o.at)).limit(1))
+        if over or twin: alert(db, o, (f"paid after it was {o.status}" if over else "paid, but the same had been paid already") + (f"; the same was also paid as {twin}: refund one of them" if twin else ""))
+    earlier = None if o.kind == "product" else began_again(db, o)
+    if earlier: alert(db, o, f"paid, but {earlier}, started earlier for the same, was paid after this one was started: check whether one must be refunded")
     o.status, o.paid_at = "paid", M.now_ms()
     o.fee = round(o.amount * float(s["feePercent"]) / 100) if s.get("platformFees") and o.kind != "subscription" else 0
     if o.kind == "subscription":
         from .routes_subs import on_renewal_paid, period_ms
         if not on_renewal_paid(db, o):  # first purchase: new subscription for the plan's period
             db.add(M.Subscription(user_id=o.user_id, plan_id=o.ref_id, status="active", renews_at=o.paid_at + period_ms(db, o.ref_id), order_id=o.id))
-    if o.kind == "product" and (p := db.get(M.Product, o.ref_id)) and p.stock is not None: p.stock = max(0, p.stock - 1)
+    if o.kind == "product" and (p := db.get(M.Product, o.ref_id, with_for_update=True, populate_existing=True)) and p.stock is not None: p.stock = max(0, p.stock - 1)
     from .routes_advertisers import on_topup_paid
     if on_topup_paid(db, o):  # prepaid ad wallet: revenue is booked when spent, not at top-up
         audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} ad wallet"); return o
@@ -137,7 +196,7 @@ class TipIn(BaseModel):
 def tip(b: TipIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "tips")
     to = db.get(M.User, b.to)
-    if not to or to.suspended: raise HTTPException(404, "User not found")
+    if gone_for(u, to): raise HTTPException(404, "User not found")
     if to.id == u.id: raise HTTPException(400, "You can't tip yourself")
     from .routes_creator_money import paused
     if paused(db, to.id): raise HTTPException(409, "This creator has paused tips")
@@ -159,31 +218,23 @@ def money_me(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     inc["refunded"] = -int(refunds); inc["balance"] = L.balances(db, u.id)
     orders = db.scalars(select(M.Order).where(M.Order.user_id == u.id).order_by(M.Order.at.desc()).limit(50)).all()
     return {"subscription": {"planId": sub.plan_id, "status": sub.status, "renewsAt": sub.renews_at} if sub else None, "income": inc, "currency": "INR",
-            "orders": [order_json(o) for o in orders]}
+            "orders": [{**order_json(o), "status": "created" if o.status in ("creating", "unknown") else o.status} for o in orders]}  # names old apps know
 
 # ---------- webhooks (signature-verified only) ----------
 def _secret(db, name, *keys):
     cfg = get_config(db, name) or {}
     return next((cfg[k] for k in keys if cfg.get(k)), None)
 
-def provider_confirms(db: Session, o: M.Order) -> bool | None:
-    """Payments spec §4: before activating, ask the provider itself whether this order's link was paid in full.
-    True = confirmed, False = provider says not paid / short, None = provider unreachable (left unpaid; staff re-check later).
-    Sandbox links have no provider to ask."""
-    if not o.provider_ref or o.provider_ref.startswith("sbx_"): return True
-    mod = {"razorpay": razorpay, "cashfree": cashfree}.get(o.provider)
-    try: paid = mod.link_paid(get_config(db, o.provider) or {}, o.provider_ref)
-    except (ProviderError, KeyError) as e: log.warning("provider re-check failed for %s: %s", o.id, e); return None
-    return paid >= o.amount
-
-
 def confirm_and_mark(db: Session, ref: str | None, provider: str) -> M.Order | None:
+    """A signed event is a reason to ask the gateway, never proof by itself (payments spec §4)."""
+    from . import pay_orders as PO
     o = db.get(M.Order, ref) if ref else None
-    if o and o.provider == provider and o.status != "paid":
-        ok = provider_confirms(db, o)
-        if not ok:
-            audit(db, f"webhook:{provider}", "order.paid_unconfirmed", f"{o.id} provider={'unreachable' if ok is None else 'not paid'}"); return o
-    return mark_paid(db, ref, provider)
+    if not o or o.provider != provider: return o  # an order belongs to the gateway it was created with, for life
+    if o.status in PO.FINAL:
+        if o.status != "paid": late(db, o)
+        return o
+    ans = PO.ask(db, o, claimed_paid=True)
+    return PO.apply(db, o.id, ans, f"webhook:{provider}", claimed_paid=True)
 
 
 WEBHOOK_TOLERANCE_SEC = 300  # Cashfree signs the timestamp; reject anything older/newer than 5 min (replay window)
@@ -201,9 +252,20 @@ def fresh_timestamp(ts: str | None) -> bool:
     if t > 1e12: t /= 1000  # milliseconds
     return abs(time.time() - t) <= WEBHOOK_TOLERANCE_SEC
 
+async def _in_thread(fn, *a):
+    """Webhook work waits on row locks and asks the gateway, so it must not run on the event loop: one slow order would stop the whole
+    worker. The body is read on the loop; everything else, including opening and closing the session, happens in one worker thread."""
+    from starlette.concurrency import run_in_threadpool
+    def work():
+        from .db import SessionLocal
+        with SessionLocal() as db: return fn(db, *a)
+    return await run_in_threadpool(work)
+
 @router.post("/webhooks/razorpay")
-async def wh_razorpay(req: Request, x_razorpay_signature: str | None = Header(default=None), x_razorpay_event_id: str | None = Header(default=None), db: Session = Depends(get_db)):
-    body = await req.body()
+async def wh_razorpay(req: Request, x_razorpay_signature: str | None = Header(default=None), x_razorpay_event_id: str | None = Header(default=None)):
+    return await _in_thread(_wh_razorpay, await req.body(), x_razorpay_signature)
+
+def _wh_razorpay(db: Session, body: bytes, x_razorpay_signature: str | None):
     if not razorpay.verify_webhook(_secret(db, "razorpay", "webhookSecret") or "", body, x_razorpay_signature):
         log.warning("razorpay webhook rejected: bad signature"); raise HTTPException(401, "Invalid signature")
     try: ev = json.loads(body)
@@ -219,15 +281,17 @@ async def wh_razorpay(req: Request, x_razorpay_signature: str | None = Header(de
     return {"ok": True, "order": o.id if o else None, "status": o.status if o else None}
 
 @router.post("/webhooks/cashfree")
-async def wh_cashfree(req: Request, x_webhook_signature: str | None = Header(default=None), x_webhook_timestamp: str | None = Header(default=None), db: Session = Depends(get_db)):
-    body = await req.body()
+async def wh_cashfree(req: Request, x_webhook_signature: str | None = Header(default=None), x_webhook_timestamp: str | None = Header(default=None)):
+    return await _in_thread(_wh_cashfree, await req.body(), x_webhook_signature, x_webhook_timestamp, req.headers.get("x-idempotency-key") or "")
+
+def _wh_cashfree(db: Session, body: bytes, x_webhook_signature: str | None, x_webhook_timestamp: str | None, idem: str):
     if not cashfree.verify_webhook(_secret(db, "cashfree", "webhookSecret", "secretKey") or "", x_webhook_timestamp, body, x_webhook_signature):
         log.warning("cashfree webhook rejected: bad signature"); raise HTTPException(401, "Invalid signature")
     if not fresh_timestamp(x_webhook_timestamp):
         log.warning("cashfree webhook rejected: timestamp outside tolerance"); raise HTTPException(401, "Stale webhook timestamp")
     try: ev = json.loads(body)
     except ValueError: raise HTTPException(400, "Bad JSON")
-    eid = (req.headers.get("x-idempotency-key") or "")[:100] or "sha256:" + hashlib.sha256((x_webhook_timestamp or "").encode() + body).hexdigest()
+    eid = idem[:100] or "sha256:" + hashlib.sha256((x_webhook_timestamp or "").encode() + body).hexdigest()
     if not first_time(db, "cashfree", eid): return {"ok": True, "duplicate": True}
     from .disputes import from_webhook
     if (d := from_webhook(db, "cashfree", ev)) is not None: db.commit(); return {"ok": True, "dispute": d.get("id"), "status": d.get("status")}
@@ -343,7 +407,7 @@ def income(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
            "store": sum(o.amount for o in paid if o.kind == "product"), "tips": sum(o.amount for o in paid if o.kind == "tip"), "ads": ad_revenue(db)}
     tot["platform"] = tot["fees"] + tot["subs"] + tot["ads"]
     return {"currency": "INR", "paidOrders": len(paid), "totals": tot, "byDay": list(by_day.values()),
-            "pending": db.scalar(select(func.count()).select_from(M.Order).where(M.Order.status == "created")) or 0,
+            "pending": db.scalar(select(func.count()).select_from(M.Order).where(M.Order.status.in_(("created", "creating", "unknown")))) or 0,
             "activeSubscriptions": db.scalar(select(func.count()).select_from(M.Subscription).where(M.Subscription.status == "active")) or 0,
             "adImpressions": db.scalar(select(func.coalesce(func.sum(M.Ad.impressions), 0))) or 0,
             "note": "Counts only orders confirmed by a signature-verified provider webhook. Ads = campaign spend recognised in the ledger (prepaid top-ups are not income until spent)."}
@@ -354,9 +418,42 @@ def recheck(oid: str, a: M.User = Depends(perm("finance")), db: Session = Depend
     """Ask the provider again for an order a webhook could not confirm; marks it paid only if the provider says so."""
     o = db.get(M.Order, oid)
     if not o: raise HTTPException(404, "Order not found")
-    if o.status == "paid": return order_json(o)
-    ok = provider_confirms(db, o)
-    if ok is None: raise HTTPException(503, "Payment provider unreachable — try again")
-    if not ok: raise HTTPException(409, "The provider does not show this order as fully paid")
-    mark_paid(db, o.id, o.provider); audit(db, a.handle, "order.recheck_paid", o.id); db.commit()
-    return order_json(db.get(M.Order, oid))
+    from . import pay_orders as PO
+    if o.status in PO.FINAL: return order_json(o)
+    o, ans = PO.check(db, oid, a.handle)
+    if ans["state"] == "down": raise HTTPException(503, "Payment provider unreachable — try again")
+    if ans["state"] == "mismatch": raise HTTPException(409, f"Not marked paid: {ans['why']}")
+    if ans["state"] != "paid": raise HTTPException(409, "The provider does not show this order as fully paid")
+    audit(db, a.handle, "order.recheck_paid", o.id); db.commit()
+    return order_json(o)
+
+
+def owner_finance(a: M.User = Depends(perm("finance"))) -> M.User:
+    """The owner, through the same door as every finance action: require("owner") alone skips two-factor, the IP list, the session limit and step-up."""
+    if a.role != "owner": raise HTTPException(403, "Only the owner can change this")
+    return a
+
+class LiveCheckIn(BaseModel): on: bool
+
+@router.get("/admin/money/recheck-live")
+def get_recheck_live(a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
+    from . import pay_orders as PO
+    return {"on": PO.live_on(db)}
+
+@router.put("/admin/money/recheck-live")
+def put_recheck_live(b: LiveCheckIn, a: M.User = Depends(owner_finance), db: Session = Depends(get_db)):
+    """Owner only: may the job and "Check again" ask the gateway about LIVE orders? Off by default. Webhooks and staff Recheck always may."""
+    db.merge(M.KV(ns="money", key="recheckLive", value={"on": b.on})); audit(db, a.handle, "order.recheck_live", str(b.on)); db.commit(); return {"on": b.on}
+
+class CloseIn(BaseModel): note: str = Field(min_length=10, max_length=200)
+
+@router.post("/admin/money/orders/{oid}/close-unknown")
+def close_unknown(oid: str, b: CloseIn, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
+    """Last step: finance looked in the gateway's dashboard and there is no payment. Only after two days. Never marks anything paid, and a
+    verified payment that turns up later still pays the order."""
+    from . import pay_orders as PO
+    o = PO.locked(db, oid)
+    if not o: raise HTTPException(404, "Order not found")
+    if o.status not in PO.UNRESOLVED: raise HTTPException(409, f"This order is {o.status}")
+    if M.now_ms() - o.at < 2 * PO.LINK_TTL_MS: raise HTTPException(409, "Automatic checks are still running. This opens after two days; use Recheck now")
+    o.status = "failed"; audit(db, a.handle, "order.close_unknown", f"{oid}: {b.note.strip()}"[:300]); db.commit(); return order_json(o)

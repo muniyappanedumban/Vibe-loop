@@ -52,9 +52,10 @@ def _visible(db: Session, c: HushChannel | None, u: M.User) -> HushChannel:
 def _sub(db: Session, cid: str, uid: str) -> ChannelSub | None: return db.get(ChannelSub, (cid, uid))
 
 def channel_json(db: Session, c: HushChannel, u: M.User, sub: ChannelSub | None = None, owner: M.User | None = None) -> dict:
+    from .leaving import hidden_from
     owner = owner or db.get(M.User, c.owner_id)
     return {"id": c.id, "name": c.name, "about": c.about, "public": c.public, "subscribers": c.subscribers, "posts": c.posts, "lastPostAt": c.last_post_at,
-            "owner": {"id": owner.id, "handle": owner.handle, "name": owner.name} if owner else None, "mine": c.owner_id == u.id,
+            "owner": {"id": owner.id, "handle": owner.handle, "name": owner.name} if owner and not hidden_from(u, owner) else None, "mine": c.owner_id == u.id,
             "subscribed": bool(sub), "muted": bool(sub and sub.muted), "suspended": c.suspended, "at": c.at}
 
 def post_json(p: ChannelPost, mine_react: str | None) -> dict:

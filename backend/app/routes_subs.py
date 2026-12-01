@@ -137,7 +137,7 @@ def subs_loop(stop: threading.Event, every_sec: int | None = None):
 def on_renewal_paid(db: Session, o: M.Order) -> bool:
     """Called from mark_paid for subscription orders. True when the order renewed an existing subscription."""
     if not (o.note or "").startswith("renewal:"): return False
-    s = db.get(M.Subscription, o.note.split(":", 1)[1])
+    db.flush(); s = db.get(M.Subscription, o.note.split(":", 1)[1], with_for_update=True, populate_existing=True)  # two renewal orders at once
     if not s: return False
     lc = life(db, s)
     paid = o.paid_at or M.now_ms()
@@ -234,13 +234,17 @@ def renew(b: RenewIn, u: M.User = Depends(current_user), db: Session = Depends(g
     from .first_release import payments_closed; payments_closed()   # also before the page of an earlier renewal is given out again
     if lc.renewal_order_id and (o := db.get(M.Order, lc.renewal_order_id)) and o.status == "created" and o.pay_url:
         return {"orderId": o.id, "payUrl": o.pay_url, "status": o.status, "reused": True}
+    if lc.renewal_order_id and o and o.status in ("creating", "unknown"):
+        from .routes_money import UNSURE
+        from .pay_orders import PayError; raise PayError(409, UNSURE, "order_unresolved", o.id)
     p = db.get(M.Plan, lc.pending_plan_id or s.plan_id)
     if not p or not p.active: raise HTTPException(409, "This plan is no longer available — pick another plan")
     pr = price_for(db, p.prices or {}, country_of(u))
     if not pr: raise HTTPException(400, "This plan has no price for your country")
+    def link(o):  # same transaction as the order, so a lost gateway answer can't detach the renewal
+        life(db, s).renewal_order_id = o.id; event(db, s, "renewal_link", o.id, u.handle)
     out = create_order(db, u, kind="subscription", ref_id=p.id, creator_id=None, amount=pr["amount"], currency=pr["currency"], provider=b.provider,
-                       description=f"{p.name} renewal", note=f"renewal:{s.id}")
-    lc = life(db, s); lc.renewal_order_id = out["orderId"]; event(db, s, "renewal_link", out["orderId"], u.handle); db.commit()
+                       description=f"{p.name} renewal", note=f"renewal:{s.id}", on_created=link)
     return out
 
 

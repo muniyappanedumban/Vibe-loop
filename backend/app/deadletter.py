@@ -36,11 +36,28 @@ def dead_letter(db: Session, source: str, ref: str, payload: dict, error: str):
     db.add(DeadLetter(source=source, ref=ref[:80], payload=payload, error=error[:500], next_at=now_ms() + BACKOFF_MIN[0] * 60_000))
 
 def _retry_push(p: dict) -> bool:
-    """Re-send through the normal path (all user switches and quiet hours are re-checked). True when Expo accepted it."""
+    """Re-send through the normal path (all user switches and quiet hours are re-checked, unless it went out forced the first time). True when Expo accepted it."""
     from . import push
-    return push.send_now(p["uid"], p["kind"], p["title"], p["body"], p.get("data") or {}, module=p.get("module"))
+    from .db import SessionLocal
+    from .safe_arrival import came_through, still_true
+    with SessionLocal() as db:
+        if not still_true(db, p["uid"], p.get("data") or {}): return True   # nothing to say any more
+    ok = push.send_now(p["uid"], p["kind"], p["title"], p["body"], p.get("data") or {}, module=p.get("module"), force=p.get("force") is True)   # rows stored before have no "force": not forced, as they were
+    if ok:
+        with SessionLocal() as db: came_through(db, p["uid"], p.get("data") or {})
+    return ok
 
 HANDLERS: dict[str, Callable[[dict], bool]] = {"push": _retry_push}
+
+def _given_up(d: DeadLetter) -> None:
+    """After the last try: a Safe Arrival alarm that reached nobody is never just silence. Its own session: this one holds the letters' rows."""
+    if d.source != "push": return
+    from .db import SessionLocal
+    from .safe_arrival import not_delivered
+    try:
+        with SessionLocal() as db: not_delivered(db, d.payload.get("uid"), d.payload.get("data") or {})
+    except Exception:
+        import logging; logging.getLogger("vibeloop.deadletter").exception("given-up push not followed up")
 
 def _attempt(db: Session, d: DeadLetter):
     ok, err = False, ""
@@ -48,7 +65,7 @@ def _attempt(db: Session, d: DeadLetter):
     except Exception as e: err = type(e).__name__
     d.attempts += 1
     if ok: d.status = "done"
-    elif d.attempts >= len(BACKOFF_MIN): d.status = "dropped"; d.error = (err or d.error)[:500]
+    elif d.attempts >= len(BACKOFF_MIN): d.status = "dropped"; d.error = (err or d.error)[:500]; _given_up(d)
     else: d.next_at = now_ms() + BACKOFF_MIN[d.attempts] * 60_000; d.error = (err or d.error)[:500]
 
 def run_once(db: Session, limit: int = 100) -> int:
@@ -70,7 +87,8 @@ def act(did: int, action: Literal["retry", "drop"], a: M.User = Depends(OPS), db
     d = db.get(DeadLetter, did)
     if not d: raise HTTPException(404, "Not found")
     if d.status == "done": raise HTTPException(409, "Already delivered")
-    if action == "drop": d.status = "dropped"
+    if action == "drop":
+        d.status = "dropped"; _given_up(d)   # dropped by hand: nobody was told either
     else: d.status = "open"; _attempt(db, d)
     audit(db, a.handle, f"deadletter.{action}", f"{d.id} {d.source} {d.ref}"); db.commit(); return _json(d)
 

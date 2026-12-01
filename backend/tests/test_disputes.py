@@ -21,11 +21,11 @@ def test_manual_dispute_lost_reverses_and_won_does_not(client, admin, riya):
     d1 = client.post("/admin/money/disputes", json={"orderId": lost, "amount": 10000, "providerRef": "dp_1", "reason": "card holder dispute"}, headers=admin).json()
     assert d1["status"] == "open"
     with SessionLocal() as db: assert L.held(db, "u4")                                         # creator payouts held
-    client.post(f"/admin/money/disputes/{d1['id']}/resolve", json={"outcome": "lost"}, headers=admin)
+    client.post(f"/admin/money/disputes/{d1['id']}/resolve", json={"outcome": "lost", "note": "bank letter"}, headers=admin)
     assert _net(lost) == {"creator": 0, "platform": 0}                                         # fully reversed
     with SessionLocal() as db: assert db.get(M.Order, lost).status == "chargeback" and not L.held(db, "u4")
     d2 = client.post("/admin/money/disputes", json={"orderId": won, "amount": 10000, "providerRef": "dp_2", "reason": "fraud claim"}, headers=admin).json()
-    before = _net(won); client.post(f"/admin/money/disputes/{d2['id']}/resolve", json={"outcome": "won"}, headers=admin)
+    before = _net(won); client.post(f"/admin/money/disputes/{d2['id']}/resolve", json={"outcome": "won", "note": "bank letter"}, headers=admin)
     assert _net(won) == before                                                                   # won: nothing moves
     run = client.post("/admin/money/reconcile", headers=admin).json()
     assert not [i for i in run["issues"] if i.get("severity") == "error"], run["issues"]
@@ -41,6 +41,6 @@ def test_dispute_webhooks_and_unmatched(client, admin):
     assert _net(oid) == {"creator": 0, "platform": 0}
     u = _hook(client, {"event": "payment.dispute.created", "payload": {"dispute": {"entity": {"id": "disp_x", "amount": 700}}, "payment": {"entity": {"notes": {}}}}})
     assert u["status"] == "unmatched"                                                            # never guessed
-    assert client.post("/admin/money/disputes/razorpay:disp_x/resolve", json={"outcome": "lost"}, headers=admin).status_code == 409
+    assert client.post("/admin/money/disputes/razorpay:disp_x/resolve", json={"outcome": "lost", "note": "bank letter"}, headers=admin).status_code == 409
     other = _order(amount=5000); _pay(other)
     assert client.post("/admin/money/disputes/razorpay:disp_x/link", json={"orderId": other}, headers=admin).json()["status"] == "open"

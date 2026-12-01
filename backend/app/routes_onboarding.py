@@ -70,7 +70,7 @@ PRESETS = {
                  "lastSeen": True, "hush": {"whoCanCall": "friends", "photoVisibility": "everyone"}},
     "ghost": {"label": "Ghost", "blurb": "Private profile, hidden from search, no last seen or read receipts",
               "profile": {"social_private": True, "who_can_message": "friends", "hidden": True, "chat_read_receipts": False},
-              "lastSeen": False, "hush": {"whoCanCall": "friends", "photoVisibility": "friends"}},
+              "lastSeen": False, "hush": {"whoCanCall": "friends", "photoVisibility": "friends"}, "unseen": True},
 }
 
 
@@ -108,6 +108,7 @@ class QuizIn(BaseModel):
 
 @router.post("/onboarding/quiz")
 def quiz(b: QuizIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     _need(db, u)
     picked = []
     for qid, oid in b.answers.items():
@@ -129,6 +130,7 @@ class InterestsIn(BaseModel):
 
 @router.put("/me/interests")
 def put_interests(b: InterestsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     canon = {i.lower(): i for i in INTERESTS}
     bad = [i for i in b.interests if i.lower() not in canon]
     if bad: raise HTTPException(400, f"Unknown interest: {', '.join(bad[:3])}")
@@ -145,11 +147,14 @@ class PresetIn(BaseModel):
 
 @router.post("/me/privacy-preset")
 def privacy_preset(b: PresetIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     _need(db, u); p = PRESETS[b.preset]
+    from .adult import keep_teen_safe
+    keep_teen_safe(db, u, p["profile"])
     from .private_account import fresh_settings, set_private
     fresh_settings(db, u)
     u.profile = {**(u.profile or {}), **p["profile"]}; set_private(u, p["profile"]["social_private"]); u.last_seen_visible = p["lastSeen"]
-    st = u.settings or {}; u.settings = {**st, "hush": {**(st.get("hush") or {}), **p["hush"]}}
+    st = u.settings or {}; u.settings = {**st, "hush": {**(st.get("hush") or {}), **p["hush"], **({"blinkUnseen": True} if p.get("unseen") else {})}}
     db.commit(); return {"preset": b.preset, "private": p["profile"]["social_private"], "whoCanMessage": p["profile"]["who_can_message"],
                          "lastSeen": p["lastSeen"], "readReceipts": p["profile"]["chat_read_receipts"], **p["hush"]}
 
@@ -178,7 +183,8 @@ def suggestions(limit: int = Query(12, ge=1, le=30), u: M.User = Depends(current
     out = []
     for i in ids:
         x = users.get(i)
-        if not x or x.suspended or prof(x)["hidden"] or blocked_between(db, u.id, x.id): continue
+        from .leaving import leaving
+        if not x or x.suspended or leaving(x) or prof(x)["hidden"] or blocked_between(db, u.id, x.id): continue
         out.append({"user": user_json(x), "reason": why[i], "private": bool(prof(x)["social_private"])})
         if len(out) >= limit: break
     return out
@@ -210,6 +216,7 @@ class ProgressIn(BaseModel):
 
 @router.post("/onboarding/progress")
 def progress(b: ProgressIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     _need(db, u)
     if b.step is not None and b.step not in STEPS: raise HTTPException(400, "Unknown step")
     ob = dict((u.social or {}).get("onboarding") or {})

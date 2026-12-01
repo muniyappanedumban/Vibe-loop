@@ -12,6 +12,7 @@ import { uploadMedia } from '../lib/uploads';
 import { CollapsibleSection } from '../components/Collapsible';
 import { useSectionsOpen } from '../lib/sectionsOpenStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BirthDateCard } from '../components/BirthDateCard';
 
 // All 28 states + 8 UTs (lib/india); same codes as before (TN, KA, KL, MH, DL, WB, TS, GJ …).
 // Avatar & cover use the same resumable /uploads flow as Drops and Blinks.
@@ -69,6 +70,7 @@ export function EditProfile({ navigation, route }: any) {
       <CollapsibleSection screen="EditProfile" id="basics" index={0} title="Basics">
       <Card>
         <Field label="Display name" value={f.name ?? ''} onChangeText={v => setF({ ...f, name: v })} maxLength={40} />
+        <BirthDateCard show={show} />
         <Field label="Pronouns (optional)" value={f.pronouns ?? ''} onChangeText={v => setF({ ...f, pronouns: v })} maxLength={20} placeholder="she/her" />
       </Card>
       </CollapsibleSection>
