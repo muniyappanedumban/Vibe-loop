@@ -403,7 +403,7 @@ def wake_confirm(wid: str, u: M.User = Depends(current_user), db: Session = Depe
     w.status, w.woke_at = "awake", t
     w.on_time = t <= w.due_at + on(db, u, "addons.hush.wakeGraceMinutes") * MIN
     w.rung_at = w.rung_at or t; db.commit()
-    push(w.from_id, f"{u.name} is up {'☀️' if w.on_time else '(a bit late)'}", f"Streak: {streak_of(db, u.id)['streak']} on-time wakes", "WakeUpBuddy")
+    push(w.from_id, f"{u.name} is up {'☀️' if w.on_time else '(a bit late)'}", f"Flame: {streak_of(db, u.id)['streak']} on-time wakes", "WakeUpBuddy")
     return {**wake_json(db, w, u), "me": streak_of(db, u.id)}
 
 @router.post("/addons/b15/wake/{wid}/cancel")

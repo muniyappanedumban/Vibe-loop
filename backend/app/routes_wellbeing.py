@@ -59,6 +59,19 @@ def in_window(minute: int, start: int, end: int) -> bool:
     return start <= minute < end if start <= end else (minute >= start or minute < end)  # wraps past midnight
 
 
+def quiet_now(db: Session, u: M.User, data: dict | None = None) -> bool:
+    """Quiet mode or bedtime: pushes are held, like quiet hours. Never a Safe Arrival: somebody who hasn't arrived can't wait for the morning. Security pushes don't ask. What can't be read holds nothing."""
+    from .realtime import feature
+    if (data or {}).get("route") == "SafeArrival" or not feature(db, u, "wellbeing"): return False
+    p = prefs_of(db, u.id); b = p.get("bedtime")
+    if p.get("quietMode") is True: return True
+    try: now = local_now(p); return isinstance(b, dict) and in_window(now.hour * 60 + now.minute, int(b["startMin"]), int(b["endMin"]))
+    except (KeyError, TypeError, ValueError, OverflowError): return False
+
+def daily_digest(db: Session, u: M.User) -> bool:
+    from .realtime import feature
+    return prefs_of(db, u.id).get("digest") == "daily" and feature(db, u, "wellbeing")
+
 @router.get("/me/wellbeing")
 def get_prefs(u: M.User = Depends(current_user), db: Session = Depends(get_db)): return prefs_of(db, u.id)
 

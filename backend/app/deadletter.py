@@ -5,9 +5,10 @@ dead_letter(db, source, ref, payload, error) stores one failed item. A handler p
 retry now or drop (Admin, ops permission, audited). Wired today: push notifications that Expo refused or could not be
 reached for (not 'DeviceNotRegistered', which is permanent). Other sources register a handler in HANDLERS.
 The retry loop runs in the worker (`run_once` every minute through jobs.start, leader-locked)."""
+import time
 from typing import Callable, Literal
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import String, Text, Integer, BigInteger, JSON, Index, select, func
+from sqlalchemy import String, Text, Integer, BigInteger, JSON, Index, select, func, case
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as M
@@ -18,6 +19,11 @@ from .perms import perm
 router = APIRouter()
 OPS = perm("ops")
 BACKOFF_MIN = [1, 5, 30, 120, 720]
+HELP_MIN = [1, 1, 2, 5, 10, 15, 20]   # a call for help is written before its first try, and is worth nothing after an hour
+URGENT = ("SilentCheck", "SafeArrival")
+def _route(d) -> str | None:
+    x = d.payload.get("data") if isinstance(d.payload, dict) else None
+    return x.get("route") if isinstance(x, dict) else None
 
 
 class DeadLetter(Base):
@@ -32,7 +38,9 @@ class DeadLetter(Base):
     __table_args__ = (Index("ix_dead_letters_due", "status", "next_at"),)
 
 
-def dead_letter(db: Session, source: str, ref: str, payload: dict, error: str):
+def dead_letter(db: Session, source: str, ref: str, payload: dict, error: str, by: str | None = None):
+    """by: whose name stands in it, when it is somebody else's: an erasure finds it by that (erase_extra)."""
+    if by: payload = {**payload, "by": by}
     db.add(DeadLetter(source=source, ref=ref[:80], payload=payload, error=error[:500], next_at=now_ms() + BACKOFF_MIN[0] * 60_000))
 
 def _retry_push(p: dict) -> bool:
@@ -41,7 +49,7 @@ def _retry_push(p: dict) -> bool:
     from .db import SessionLocal
     from .safe_arrival import came_through, still_true
     with SessionLocal() as db:
-        if not still_true(db, p["uid"], p.get("data") or {}): return True   # nothing to say any more
+        if not still_true(db, p["uid"], p.get("data") or {}): return "over" if isinstance(p.get("data"), dict) and p["data"].get("route") == "SilentCheck" else True   # nothing to say any more; a call for help that wasn't sent never counts as taken
     ok = push.send_now(p["uid"], p["kind"], p["title"], p["body"], p.get("data") or {}, module=p.get("module"), force=p.get("force") is True)   # rows stored before have no "force": not forced, as they were
     if ok:
         with SessionLocal() as db: came_through(db, p["uid"], p.get("data") or {})
@@ -64,16 +72,52 @@ def _attempt(db: Session, d: DeadLetter):
     try: ok = HANDLERS[d.source](d.payload)
     except Exception as e: err = type(e).__name__
     d.attempts += 1
-    if ok: d.status = "done"
+    if ok == "over": d.status = "dropped"
+    elif ok: d.status = "done"
+    elif _route(d) == "SilentCheck" and d.attempts <= len(HELP_MIN): d.next_at = now_ms() + HELP_MIN[d.attempts - 1] * 60_000; d.error = (err or d.error)[:500]
     elif d.attempts >= len(BACKOFF_MIN): d.status = "dropped"; d.error = (err or d.error)[:500]; _given_up(d)
     else: d.next_at = now_ms() + BACKOFF_MIN[d.attempts] * 60_000; d.error = (err or d.error)[:500]
 
+def now(ids: list[int]) -> None:
+    """Letters that were written as a duty, right after their commit. Each is claimed as the loop claims it, so one of the two sends it.
+    At least once, not exactly once: what Expo took and whose commit failed is sent again. Right for an alarm."""
+    from .db import SessionLocal
+    for i in ids:
+        with SessionLocal() as db:
+            try:
+                d = db.scalar(select(DeadLetter).where(DeadLetter.id == i, DeadLetter.status == "open", DeadLetter.attempts == 0).with_for_update(skip_locked=True))
+                if d: _attempt(db, d)
+                db.commit()
+            except Exception:
+                db.rollback(); import logging; logging.getLogger("vibeloop.deadletter").exception("a letter was not sent at once; the loop does")
+
+HELD_PAUSE_SEC = 0.5
+def help_not_delivered(db: Session, uid: str, check: str) -> None:
+    """Expo had taken a call for help and the phone never got it: it isn't counted as sent any more, and is tried again while that is worth something (still_true)."""
+    q = select(DeadLetter).where(DeadLetter.ref == f"help:{check}:{uid}"[:80], DeadLetter.status == "done"); d = None
+    for n in range(3):      # held by the try that is just ending: asked again, never waited for in the database
+        d = db.scalar(q.with_for_update(skip_locked=True).execution_options(populate_existing=True)); db.rollback() if d is None else None
+        if d is not None or db.scalar(q.with_only_columns(DeadLetter.id)) is None: break
+        db.rollback(); time.sleep(HELD_PAUSE_SEC)
+    if d:
+        if d.attempts > len(HELP_MIN): d.status = "dropped"
+        else: d.status, d.next_at = "open", now_ms() + HELP_MIN[max(0, d.attempts - 1)] * 60_000
+    db.commit()
+
+ROUND_SEC = 45      # then the next round begins, with the alarms that came due meanwhile at its head
 def run_once(db: Session, limit: int = 100) -> int:
-    rows = db.scalars(select(DeadLetter).where(DeadLetter.status == "open", DeadLetter.next_at <= now_ms()).order_by(DeadLetter.next_at)
-                      .limit(limit).with_for_update(skip_locked=True)).all()
-    for d in rows:
-        if d.source in HANDLERS: _attempt(db, d)
-    db.commit(); return len(rows)
+    """One letter, one transaction: claimed and asked again under its row, tried, committed. Who is killed at the hundredth has finished ninety-nine, and no row is held while another is sent. Alarms first."""
+    due = [DeadLetter.status == "open", DeadLetter.next_at <= now_ms()]; n = 0
+    ids = list(db.scalars(select(DeadLetter.id).where(*due).order_by(case((DeadLetter.payload[("data", "route")].as_string().in_(URGENT), 0), else_=1), DeadLetter.next_at, DeadLetter.id).limit(limit))); db.commit()
+    end = time.monotonic() + ROUND_SEC
+    for i in ids:
+        if time.monotonic() > end: break
+        d = db.scalar(select(DeadLetter).where(DeadLetter.id == i, *due).with_for_update(skip_locked=True).execution_options(populate_existing=True))
+        if d:
+            n += 1
+            if d.source in HANDLERS: _attempt(db, d)
+        db.commit()
+    return n
 
 def _json(d: DeadLetter) -> dict:
     return {"id": d.id, "source": d.source, "ref": d.ref, "error": d.error, "attempts": d.attempts, "status": d.status, "nextAt": d.next_at, "at": d.at}

@@ -39,6 +39,20 @@ DAY = 86_400_000
 REOPEN_DAYS = 7
 ESCALATE_AFTER = 2 * DAY
 OPEN_STATES = ("open", "assigned", "reviewing", "waiting", "internal", "escalated", "reopened")
+# R67: the owner's names for the same statuses (one store; names on the wire). New · Open · Assigned · Waiting user · Waiting admin ·
+# Escalated · Resolved · Closed (+ Reopened). The stored values stay; both forms are accepted by /set.
+LABEL = {"open": "New", "reviewing": "Open", "assigned": "Assigned", "waiting": "Waiting user", "internal": "Waiting admin",
+         "escalated": "Escalated", "actioned": "Resolved", "closed": "Closed", "reopened": "Reopened"}
+FROM_LABEL = {v.lower(): k for k, v in LABEL.items()} | {"new": "open", "in progress": "reviewing", "resolved": "actioned"}
+# Which status may follow which (staff): a closed ticket only reopens; nothing goes back to New.
+NEXT = {"open": {"assigned", "reviewing", "waiting", "internal", "escalated", "actioned", "closed"},
+        "assigned": {"reviewing", "waiting", "internal", "escalated", "actioned", "closed"},
+        "reviewing": {"assigned", "waiting", "internal", "escalated", "actioned", "closed"},
+        "waiting": {"reviewing", "assigned", "internal", "escalated", "actioned", "closed"},
+        "internal": {"reviewing", "assigned", "waiting", "escalated", "actioned", "closed"},
+        "escalated": {"reviewing", "assigned", "waiting", "internal", "actioned", "closed"},
+        "actioned": {"closed", "reopened"}, "closed": {"reopened"},
+        "reopened": {"assigned", "reviewing", "waiting", "internal", "escalated", "actioned", "closed"}}
 
 
 def meta(db: Session, tid: str) -> dict:
@@ -81,7 +95,11 @@ def view(db: Session, t: M.Ticket, staff: bool = False) -> dict:
     m = meta(db, t.id)
     out = {**ticket_json(db, t, staff), "module": m.get("module"), "subject": m.get("subject"), "department": m.get("department"),
            "rating": rating(t), "mergedInto": m.get("mergedInto"), "related": m.get("related", []), "possibleDuplicateOf": m.get("possibleDuplicateOf"),
-           "conversation": _thread(t, staff)}
+           "conversation": _thread(t, staff), "statusLabel": LABEL.get(t.status, t.status)}
+    if staff:
+        from .routes_speakup import sla
+        from .grievance_desk import assignee
+        out["sla"] = sla(t); out["assignee"] = assignee(t)        # the Speak Up SLA and assignment, reused (one ticket system)
     return out
 
 def _log(t: M.Ticket, entry: dict):
@@ -198,7 +216,8 @@ def queue(department: str | None = None, status: str | None = None, limit: int =
     q = q.where(M.Ticket.status == status) if status else q.where(M.Ticket.status.in_(OPEN_STATES))
     rows = list(db.scalars(q)); ms = metas(db, [t.id for t in rows])
     if department: rows = [t for t in rows if ms.get(t.id, {}).get("department") == department]
-    return [{"id": t.id, "ticket": t.code, "status": t.status, "priority": t.priority, "category": t.category, "module": ms.get(t.id, {}).get("module"),
+    from .routes_speakup import sla
+    return [{"id": t.id, "ticket": t.code, "status": t.status, "statusLabel": LABEL.get(t.status, t.status), "sla": sla(t), "priority": t.priority, "category": t.category, "module": ms.get(t.id, {}).get("module"),
              "subject": ms.get(t.id, {}).get("subject"), "department": ms.get(t.id, {}).get("department"), "assignee": assignee(t),
              "possibleDuplicateOf": ms.get(t.id, {}).get("possibleDuplicateOf"), "updatedAt": t.updated_at} for t in rows[:limit]]
 
@@ -216,6 +235,14 @@ def staff_view(tid: str, a: M.User = Depends(SUP), db: Session = Depends(get_db)
 class StaffReplyIn(BaseModel):
     text: str | None = Field(default=None, max_length=2000); cannedId: str | None = Field(default=None, max_length=32)
     lang: str = Field(default="en", max_length=5); internal: bool = False; waitForUser: bool = False
+    reasonId: str | None = Field(default=None, max_length=32)      # R67: why (from the admin's reasons list), kept with the reply
+
+
+def fill(text: str, t: M.Ticket, db: Session, a: M.User) -> str:
+    """Placeholders in a template: {name} {ticket} {agent} {status}. Unknown ones stay as written; nothing else is looked up."""
+    who = db.get(M.User, t.reporter_id) if t.reporter_id else None
+    vals = {"name": (who.name.split()[0] if who and who.name else "there"), "ticket": t.code, "agent": a.name.split()[0] if a.name else "our team", "status": LABEL.get(t.status, t.status)}
+    return re.sub(r"\{(name|ticket|agent|status)\}", lambda m: vals[m.group(1)], text)
 
 @router.post("/admin/support/tickets/{tid}/reply")
 def staff_reply(tid: str, b: StaffReplyIn, a: M.User = Depends(SUP), db: Session = Depends(get_db)):
@@ -224,9 +251,14 @@ def staff_reply(tid: str, b: StaffReplyIn, a: M.User = Depends(SUP), db: Session
         from .grievance_desk import get_canned
         c = next((x for x in get_canned(a, db) if x["id"] == b.cannedId), None)
         if not c: raise HTTPException(404, "No such canned reply")
-        text = ((c.get("texts") or {}).get(b.lang) or c["text"]).strip()
+        if c.get("on") is False: raise HTTPException(409, "That reply template is switched off")
+        text = fill(((c.get("texts") or {}).get(b.lang) or c["text"]).strip(), t, db, a)
+    if b.reasonId:
+        rs = {r["id"] for r in _settings(db, "reasons", {"items": []})["items"] if r.get("on", True)}
+        if b.reasonId not in rs: raise HTTPException(400, "Pick one of the reasons")
     if not text: raise HTTPException(400, "Write a reply or pick a canned one")
-    _log(t, {"by": a.handle, "from": "staff", "msg": text, **({"internal": True} if b.internal else {})})
+    _log(t, {"by": a.handle, "from": "staff", "msg": text, **({"internal": True} if b.internal else {}), **({"reason": b.reasonId} if b.reasonId else {}),
+             **({"template": b.cannedId} if b.cannedId else {})})
     if not b.internal:
         if b.waitForUser: t.status = "waiting"
         elif t.status in ("open", "assigned", "reopened"): t.status = "reviewing"
@@ -234,7 +266,7 @@ def staff_reply(tid: str, b: StaffReplyIn, a: M.User = Depends(SUP), db: Session
     audit(db, a.handle, "support.reply", f"{t.code} {'internal' if b.internal else 'public'}"); db.commit(); return view(db, t, True)
 
 class SetIn(BaseModel):
-    status: Literal["open", "assigned", "reviewing", "waiting", "internal", "escalated", "actioned", "closed", "reopened"] | None = None
+    status: str | None = Field(default=None, max_length=20)    # a stored status or the owner's name for it (LABEL)
     priority: Literal["urgent", "high", "normal"] | None = None; department: str | None = Field(default=None, max_length=30)
 
 @router.post("/admin/support/tickets/{tid}/set")
@@ -244,10 +276,14 @@ def staff_set(tid: str, b: SetIn, a: M.User = Depends(SUP), db: Session = Depend
         if b.department and b.department not in {d["id"] for d in _settings(db, "departments", {"items": []})["items"]}: raise HTTPException(400, "Unknown department")
         m["department"] = b.department or None; _save_meta(db, t.id, m); ch.append(f"department={b.department}")
     if b.priority and b.priority != t.priority: t.priority = b.priority; ch.append(f"priority={b.priority}")
-    if b.status and b.status != t.status:
-        t.status = b.status; ch.append(f"status={b.status}")
-        msg = {"actioned": "Resolved. If it isn't, reply or reopen within 7 days.", "closed": "Closed.", "waiting": "We need something from you — please reply."}.get(b.status)
-        _log(t, {"by": a.handle, "status": b.status, **({"public": msg} if msg else {})})
+    st = (b.status or "").strip()
+    st = st if st in LABEL else FROM_LABEL.get(st.lower(), "") if st else ""
+    if b.status and not st: raise HTTPException(422, "Unknown status")
+    if st and st != t.status and st not in NEXT.get(t.status, set()): raise HTTPException(409, f"A ticket that is {LABEL.get(t.status, t.status)} can't become {LABEL[st]}")
+    if st and st != t.status:
+        t.status = st; ch.append(f"status={st}")
+        msg = {"actioned": "Resolved. If it isn't, reply or reopen within 7 days.", "closed": "Closed.", "waiting": "We need something from you — please reply."}.get(st)
+        _log(t, {"by": a.handle, "status": st, **({"public": msg} if msg else {})})
         if msg: _notify(db, t, msg)
     if not ch: raise HTTPException(400, "Nothing to change")
     t.updated_at = M.now_ms(); audit(db, a.handle, "support.set", f"{t.code} {' '.join(ch)}"); db.commit(); return view(db, t, True)
@@ -302,3 +338,21 @@ def reports(days: int = Query(30, ge=1, le=365), a: M.User = Depends(SUP), db: S
             "agents": [{"agent": g["agent"], "tickets": g["tickets"], "resolved": g["resolved"], "avgFirstResponseMs": avg(g["firstResponseMs"]),
                         "avgResolutionMs": avg(g["resolutionMs"]), "avgRating": round(sum(g["ratings"]) / len(g["ratings"]), 2) if g["ratings"] else None}
                        for g in sorted(agents.values(), key=lambda g: -g["resolved"])]}
+
+
+
+# ---------------- R67 reasons list (on/off, per language) ----------------
+class Reason(BaseModel):
+    id: str = Field(pattern=r"^[a-z0-9_-]{2,32}$"); label: str = Field(min_length=2, max_length=60)
+    labels: dict[str, str] = Field(default_factory=dict, max_length=23); on: bool = True
+
+
+@router.get("/admin/support/reasons")
+def get_reasons(a: M.User = Depends(SUP), db: Session = Depends(get_db)): return _settings(db, "reasons", {"items": []})["items"]
+
+
+@router.put("/admin/support/reasons")
+def put_reasons(items: list[Reason], a: M.User = Depends(SUP), db: Session = Depends(get_db)):
+    if len(items) > 100 or len({i.id for i in items}) != len(items): raise HTTPException(400, "At most 100 reasons, each id once")
+    v = [i.model_dump() for i in items]; db.merge(M.KV(ns="supportDesk", key="reasons", value={"items": v}))
+    audit(db, a.handle, "support.reasons", ",".join(i.id for i in items)[:300]); db.commit(); return v

@@ -17,7 +17,7 @@ from . import routes_identity, routes_chat, routes_config
 from .ratelimit import client_ip, enforce, write_limit
 from fastapi import Request
 from .v2common import bare_handle
-from .serial import loop_json, post_json, posts_json, creator_json, chat_json, user_admin_json
+from .serial import loop_json, post_json, posts_json, creator_json, chat_json, user_admin_json, authors_for
 from .routes_feed import viewable_post, blocked_ids
 import json as _json
 
@@ -68,6 +68,7 @@ def start_loops(stop):
         jobs.start(name, fn, stop)
     from .pay_orders import loop as payorders_loop; jobs.start("payorders", payorders_loop, stop)  # orders whose gateway answer was lost, and expired links
     from .media_scope import scope_loop; jobs.start("mediascope", scope_loop, stop)  # piece two backstop: only widening can wait for it (10 min)
+    from .chat_due import due_loop; jobs.start("chatdue", due_loop, stop)   # planned chat messages: the rules are asked again at their time
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
 
 @asynccontextmanager
@@ -113,8 +114,8 @@ from . import locks  # noqa: F401,E402  registers a session listener: at start, 
 from . import notice_grouping  # noqa: F401,E402  Quiet Stack: collapse repeat notifications (features.noticeGrouping)
 app.add_middleware(SecurityMiddleware)
 app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-                   allow_headers=["Authorization", "Content-Type", "X-Request-ID", "Idempotency-Key", "X-Country", "If-None-Match", "Accept-Language", "X-App-Version", "X-Device-Id", "X-Device-Name"],
-                   expose_headers=["X-Request-ID", "X-Order-Id", "ETag", "Retry-After"], max_age=600)
+                   allow_headers=["Authorization", "Content-Type", "X-Request-ID", "Idempotency-Key", "X-Country", "If-None-Match", "Accept-Language", "X-App-Version", "X-Device-Id", "X-Device-Name", "X-Platform"],
+                   expose_headers=["X-Request-ID", "X-Order-Id", "ETag", "Retry-After", "X-Next-Cursor"], max_age=600)
 from .middleware import RequestContextMiddleware, JsonGZipMiddleware
 from .middleware import TimeoutMiddleware
 app.add_middleware(JsonGZipMiddleware)
@@ -122,6 +123,8 @@ app.add_middleware(TimeoutMiddleware)  # REQUEST_TIMEOUT_SEC; inside the request
 from .middleware import AdmissionMiddleware
 app.add_middleware(AdmissionMiddleware)  # PERF-2: off unless MAX_INFLIGHT>0 (tune after the production load test)
 app.add_middleware(RequestContextMiddleware)
+from .api_version import ApiVersionMiddleware
+app.add_middleware(ApiVersionMiddleware)   # audit A: /v1/<path> = /<path> (outermost: everything inside sees the plain path)
 from . import observability; observability.install(app); app.include_router(observability.router)  # ENT-2: metrics, error ring, /client-errors, alerts, optional Sentry
 from .routes_media import router as media_router
 app.include_router(media_router)
@@ -159,12 +162,13 @@ from . import routes_money, routes_store, routes_ads, routes_integrations, billi
 for _r in (routes_money, routes_store, routes_ads, routes_integrations, billing_rules): app.include_router(_r.router)
 from . import loop_invites as _loop_invites; app.include_router(_loop_invites.router)  # Loop invite codes
 from . import adult as _adult_mod; app.include_router(_adult_mod.router)  # date of birth, known adults
+from . import private_chats; app.include_router(private_chats.router)  # CAT10K M028 private chats (LOST restack)
 from . import routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed
 for _r in (routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed): app.include_router(_r.router)
 from . import routes_pages, routes_reviews, routes_speakup
 for _r in (routes_pages, routes_reviews, routes_speakup): app.include_router(_r.router)
 from . import session_end  # noqa: F401,E402  its commit listeners must be there before any request: adding one while another thread commits breaks that commit
-from . import realtime, push, security_push, calls, routes_v6  # v6 realtime parity
+from . import v2common, realtime, push, security_push, calls, routes_v6  # v6 realtime parity
 for _r in (realtime, push, calls, routes_v6): app.include_router(_r.router)
 from . import routes_hush_settings; app.include_router(routes_hush_settings.router)  # Hush Control Room
 from . import captions; app.include_router(captions.router)  # #98 auto captions (whisper.cpp, self-hosted)
@@ -234,6 +238,7 @@ def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
     u = M.User(email=b.email.lower(), handle=h, name=b.name, password_hash=hash_password(b.password), role="creator", profile={}, settings={})
     apply_age(db, u, b.birthDate, age); apply_defaults(db, u)
     db.add(u); db.flush(); SP.remember(db, u, req); audit(db, u.handle, "auth.signup")      # which phone began it (Google asks)
+    from . import ai_signup; ai_signup.assess(db, u)   # R71: staff review list only (features.ai_signup OFF); never blocks
     from .routes_security import start_session
     tok = start_session(db, u, req, "sign-up", proved=True)
     from .refresh_tokens import end_code, issue, sid_of
@@ -306,8 +311,11 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from . import spark_boost as SB
     sparks, boosted = SB.blink_tray(db, u, sparks, hide)  # Spark Boost: labelled boosted Blinks first (capped)
     vc = view_counts(db, [s.id for s in sparks if s.author_id == u.id])
+    _looks = look_recipe.blinks(db, u, sparks)
     others = db.scalars(select(M.User).where(M.User.id != u.id, M.User.role == "creator", M.User.suspended == False, M.User.id.not_in(set(hide) | _away)).order_by(M.User.created_at, M.User.id).limit(N)).all()  # noqa: E712
     fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([o.id for o in others])).group_by(M.Edge.target)).all()) if others else {}
+    from .v2common import photo_friends
+    _pf = photo_friends(db, others)  # friends-only Hush photos: one query for the whole list, none when not needed
     chats = db.scalars(select(M.Chat).where(M.has_member(M.Chat.members, u.id)).limit(N)).all()
     my_reacts = {r.post_id: r.key for r in db.scalars(select(M.PostReaction).where(M.PostReaction.user_id == u.id, M.PostReaction.post_id.in_([p.id for p in posts])))} if posts else {}
     pub = db.scalars(select(M.Publish).join(M.Loop).where(M.Loop.owner_id == u.id).order_by(M.Publish.at.desc()).limit(N)).all()
@@ -318,6 +326,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _rs = {}; from .leaving import leaving_ids as _lv; _left = _lv(db) if loops else set()
     if loops:
         for r in db.scalars(select(M.Reaction).where(M.Reaction.loop_id.in_([l.id for l in loops])).order_by(M.Reaction.at)): _rs.setdefault(r.loop_id, []).append(r)
+    _sa = authors_for(db, {s.author_id for s in sparks}, u)
     _cm = {}
     if chats:
         rn = func.row_number().over(partition_by=M.Message.chat_id, order_by=M.Message.at.desc()).label("rn")
@@ -328,17 +337,18 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         "loops": [loop_json(db, l, _rs.get(l.id, []), _left, viewer=u.id) for l in loops],
         "txns": [{"id": t.id, "kind": t.kind, "from": t.from_name, "gross": t.gross, "fee": t.fee, "at": t.at, "demo": t.demo} for t in db.scalars(select(M.Txn).where(M.Txn.creator_id == u.id).order_by(M.Txn.at.desc()).limit(N))],
         "payouts": [{"id": p.id, "amount": p.amount, "status": p.status, "at": p.at, "tokenId": p.token_id} for p in db.scalars(select(M.Payout).where(M.Payout.creator_id == u.id).order_by(M.Payout.at.desc()).limit(N))],
-        "notices": [{"id": n.id, "module": n.module or "social", "kind": n.kind, "title": n.title, "body": n.body, "at": n.at, "read": n.read, "route": n.route, "params": n.params} for n in db.scalars(select(M.Notice).where(M.Notice.user_id == u.id).order_by(M.Notice.at.desc(), M.Notice.id.desc()).limit(100))],
+        "notices": [{"id": n.id, "module": n.module or "social", "kind": n.kind, "title": n.title, "body": n.body, "at": n.at, "read": n.read, "route": n.route, "params": v2common.shown_params(n)} for n in db.scalars(select(M.Notice).where(M.Notice.user_id == u.id).order_by(M.Notice.at.desc(), M.Notice.id.desc()).limit(100))],
         "audit": [{"id": str(a.id), "at": a.at, "actor": a.actor, "action": a.action, "detail": a.detail} for a in db.scalars(select(M.Audit).where(M.Audit.actor == u.handle).order_by(M.Audit.id.desc()).limit(50))],
         "assets": [{"id": a.id, "title": a.title, "kind": a.kind, "hue": a.hue, "synthetic": a.synthetic, "coreIdentity": a.core_identity, "versions": a.versions} for a in db.scalars(select(M.Asset).where(M.Asset.owner_id == u.id).limit(N))],
         "insights": [{"id": i.id, "text": i.text, "source": i.source, "corrected": i.corrected, "note": i.note} for i in db.scalars(select(M.Insight).where(M.Insight.owner_id == u.id).limit(N))],
         "published": [{"loopId": p.loop_id, "at": p.at, "visibility": p.visibility, "approver": p.approver, "tokenId": p.token_id} for p in pub],
         "settings": public_settings(u.settings), "duetsAllowed": duets_allowed(u),   # as the server acts on it; settings.allowDuets is only what was chosen
         "social": {
-            "creators": [creator_json(o, fol.get(o.id, 0)) for o in others],
+            "creators": [creator_json(o, fol.get(o.id, 0), _pf) for o in others],
             "posts": posts_json(db, posts, u),
             "sparks": [{"id": s.id, "by": "me" if s.author_id == u.id else s.author_id, "hue": s.hue, "text": s.text, "poll": s.poll, "close": s.close, "at": s.at, "lens": s.lens, "mediaUrl": _blink_url(s), "place": _safe_place(s.place), "expiresAt": s.expires_at or s.at + 86_400_000, "chainId": s.chain_id, "chainOpen": bool(s.chain_open),
-                        **({"viewCount": vc.get(s.id, 0)} if s.author_id == u.id else {}), "view": {k: x for k in [s.media_url] if k and _blink_url(s) == k and (x := __import__("app.media_scope", fromlist=["viewer_links"]).viewer_links(db, k, u.id)) != k}, **(SB.label(boosted[s.id]) if s.id in boosted else {})} for s in sparks],
+                        "authors": {s.author_id: _sa[s.author_id]} if s.author_id != u.id and s.author_id in _sa else {},
+                        **({"viewCount": vc.get(s.id, 0)} if s.author_id == u.id else {}), "view": {k: x for k in [s.media_url] if k and _blink_url(s) == k and (x := __import__("app.media_scope", fromlist=["viewer_links"]).viewer_links(db, k, u.id)) != k}, **(SB.label(boosted[s.id]) if s.id in boosted else {}), **_looks.get(s.id, {})} for s in sparks],
             "chats": [chat_json(db, c, u, _cm.get(c.id, [])) for c in chats],
             "tribes": [{"id": t.id, "name": t.name, "kind": t.kind, "members": t.members, "hue": t.hue, "desc": t.desc} for t in db.scalars(select(M.Tribe).limit(N))],
             "lives": _lives_for(db, u, hide | _away, N),
@@ -549,10 +559,12 @@ def privacy_request(kind: str, u: M.User = Depends(current_user), db: Session = 
 from .v2common import LENS_KEYS
 class Caption(BaseModel):
     text: str = Field(min_length=1, max_length=80); align: Literal["left", "center", "right"] = "center"; at: float = Field(ge=0, le=180); style: Literal["pop", "clean", "neon"] = "clean"
+from . import look_recipe  # lens strength (features.lookRecipes)
 class VideoEdit(BaseModel):
     trimStart: float = Field(default=0, ge=0, le=180); trimEnd: float = Field(gt=0, le=180); speed: Literal[0.5, 1, 1.5, 2] = 1
     captions: list[Caption] = Field(default_factory=list, max_length=20)
     coverAt: float | None = Field(default=None, ge=0, le=180)  # #366 thumbnail picker: cover frame, seconds in the source video
+    denoise: bool = False; loudness: Literal["off", "auto"] = "off"   # R71 #21: render-time only, while features.mediaHelpers is ON
     @model_validator(mode="after")
     def _order(self):
         if self.trimEnd <= self.trimStart: raise ValueError("trimEnd must be greater than trimStart")
@@ -561,13 +573,17 @@ class VideoEdit(BaseModel):
 class PostPoll(BaseModel):
     q: str = Field(min_length=1, max_length=140); options: list[str] = Field(min_length=2, max_length=4)
 class PostMediaIn(BaseModel): url: str = Field(max_length=120, pattern=r'^/media/[\w.-]+$')
-class PostIn(BaseModel): id: str | None = Field(default=None, pattern=r'^[\w-]{3,40}$'); kind: str = Field(max_length=20); text: str = Field(default="", max_length=2200); videoType: Literal["shorts", "story", "vlog", "promotion", "job", "other"] | None = None; hue: int = Field(default=200, ge=0, le=360); mood: str = Field(default="Happy", max_length=30); interest: str = Field(default="Life", max_length=30); place: str | None = Field(default=None, max_length=120); bg: str | None = Field(default=None, max_length=20); slides: int | None = Field(default=None, ge=0, le=20); mediaUrl: str | None = Field(default=None, max_length=120, pattern=r'^/media/[\w.-]+$'); lens: str | None = Field(default=None, max_length=20); lat: float | None = Field(default=None, ge=-90, le=90); lng: float | None = Field(default=None, ge=-180, le=180); tags: list[str] = Field(default_factory=list, max_length=20); collab: str | None = Field(default=None, max_length=40); sound: str | None = Field(default=None, max_length=80); audience: str = Field(default="public", max_length=12); edit: VideoEdit | None = None; aspect: Literal['16:9', '9:16', '1:1', '4:5'] | None = None; poll: PostPoll | None = None; media: list[PostMediaIn] | None = Field(default=None, max_length=20); publishAt: int | None = Field(default=None, ge=0); aiMade: bool | None = None; _content: bool = PrivateAttr(default=False)  # set by the server for kinds whose content isn't text or media (a link): never by a client
+class PostIn(BaseModel): id: str | None = Field(default=None, pattern=r'^[\w-]{3,40}$'); kind: str = Field(max_length=20); text: str = Field(default="", max_length=2200); videoType: Literal["shorts", "story", "vlog", "promotion", "job", "other"] | None = None; hue: int = Field(default=200, ge=0, le=360); mood: str = Field(default="Happy", max_length=30); interest: str = Field(default="Life", max_length=30); place: str | None = Field(default=None, max_length=120); bg: str | None = Field(default=None, max_length=20); slides: int | None = Field(default=None, ge=0, le=20); mediaUrl: str | None = Field(default=None, max_length=120, pattern=r'^/media/[\w.-]+$'); lens: str | None = Field(default=None, max_length=20); lat: float | None = Field(default=None, ge=-90, le=90); lng: float | None = Field(default=None, ge=-180, le=180); tags: list[str] = Field(default_factory=list, max_length=20); collab: str | None = Field(default=None, max_length=40); sound: str | None = Field(default=None, max_length=80); audience: str = Field(default="public", max_length=12); edit: VideoEdit | None = None; recipe: look_recipe.Recipe | None = None; aspect: Literal['16:9', '9:16', '1:1', '4:5'] | None = None; videoFormat: Literal['short', 'full'] | None = None; poll: PostPoll | None = None; media: list[PostMediaIn] | None = Field(default=None, max_length=20); publishAt: int | None = Field(default=None, ge=0); aiMade: bool | None = None; _content: bool = PrivateAttr(default=False)  # set by the server for kinds whose content isn't text or media (a link): never by a client
 @app.post("/posts")
 def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     from .review_account import names_nobody; names_nobody(db, u, b)
     from .v2common import publishing_open; publishing_open(db)
     from .routes_trust import assert_not_restricted
     assert_not_restricted(u)
+    from .user_app import setting as _setting                      # R96: caption and hashtag counts are admin keys (the model keeps the ceilings)
+    _tm, _gm = _setting(db, "limits.postTextMax", u), _setting(db, "limits.postTagsMax", u)
+    if _tm is not None and len(b.text or "") > int(_tm): raise HTTPException(422, f"A caption is at most {int(_tm)} characters")
+    if _gm is not None and len([t for t in (b.tags or []) if str(t).strip()]) > int(_gm): raise HTTPException(422, f"At most {int(_gm)} hashtags")
     if b.id and (ex := db.get(M.Post, b.id)):  # v4 idempotent create (offline outbox re-send)
         if ex.author_id != u.id: raise HTTPException(409, 'Post id exists')
         return post_json(db, ex, u)
@@ -602,20 +618,28 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     data = b.model_dump(); aspect = data.pop('aspect', None); vtype = data.pop('videoType', None); data['media_url'] = data.pop('mediaUrl'); data['tags'] = [t.strip()[:40] for t in data['tags'] if t.strip()]; data['id'] = data['id'] or M.nid('p')
     data['media_kind'] = mf.kind if mf else None
     if not (data.get('place') or '').strip() or data.get('lat') is None or data.get('lng') is None: data['lat'] = data['lng'] = None      # a position is kept with a place only, and whole
+    data.pop('recipe', None)
+    if (rec := look_recipe.check(db, u, b.recipe, b.lens, bool(mf) and b.kind in ('photo', 'carousel', 'motion'))): data['edit'] = {**(data.get('edit') or {}), look_recipe.EDIT_KEY: rec}
     data['media'] = media; data['publish_at'] = publish_at; data.pop('publishAt', None); ai_made = data.pop('aiMade', None)
     if publish_at: data['at'] = publish_at
     from .routes_uploads import check_video_length
-    check_video_length(mf, vmax)
+    vfmt = data.pop('videoFormat', None)
+    if vfmt is None: check_video_length(mf, vmax)
+    else:   # vlq #378: a Short (Flick) or Full video, measured after trim and speed; only when the app says which
+        from .routes_uploads import check_post_video
+        check_post_video(mf, b.edit, vfmt, min(vmax, ua_get(ucfg, "limits.shortVideoMaxSec")), vmax, ua_get(ucfg, "limits.videoMinSec"))
     if b.videoType and not (mf and mf.kind == "video") and not any(x["kind"] == "video" for x in (media or [])): raise HTTPException(400, "A video type needs a video")
     if b.poll:
         if any(not o.strip() or len(o) > 60 for o in b.poll.options): raise HTTPException(400, 'Poll options are 1–60 characters')
         data['poll'] = {"q": b.poll.q.strip(), "options": [{"text": o.strip(), "votes": 0} for o in b.poll.options], "voters": {}}
     from .serial import no_coords; no_coords(data.get('place'))   # a place is a name, never a position (vibeloop4 #64)
     if db.get(M.Post, data['id']): raise HTTPException(409, 'Post id exists')
-    p = M.Post(author_id=u.id, **data); db.add(p); db.flush()
+    from .interactions import defaults_for_new
+    p = M.Post(author_id=u.id, **data, **defaults_for_new(db, u)); db.add(p); db.flush()   # R44 item 6: the person's own defaults
     from .ai_label import set_by_author; set_by_author(db, u, p, ai_made)   # ONE LIST 1507 (features.aiLabels)
     if vtype: p.canvas = {**(p.canvas or {}), 'videoType': vtype}      # shown in post_json's canvas; the app lists by it
     if aspect: p.canvas = {**(p.canvas or {}), 'aspect': aspect}  # #366 crop preset for text (thought) posts; photos/video use Darkroom
+    if vfmt and mf and mf.kind == 'video': p.canvas = {**(p.canvas or {}), 'videoFormat': vfmt}  # vlq #378 Short (Flick) vs Full video
     if b.collab:  # EM-13-111: the partner is asked first; the co-author label shows once they accept
         from .routes_collab import ask
         ask(db, p, u)
@@ -637,6 +661,7 @@ def react_post(pid: str, b: dict, u: M.User = Depends(current_user), db: Session
     key = b.get("key")
     if not isinstance(key, str) or not (key in STD_REACTIONS or VMOJI_RE.match(key)): raise HTTPException(400, "Invalid")
     p = viewable_post(db, pid, u)
+    from .interactions import need; need(db, u, "glowLikes", p)   # R44 items 6–7
     ex = db.get(M.PostReaction, (u.id, pid))
     if ex and ex.key == key: db.delete(ex)
     elif ex: ex.key, ex.at = key, M.now_ms()
@@ -648,6 +673,7 @@ def react_post(pid: str, b: dict, u: M.User = Depends(current_user), db: Session
 def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: Session = Depends(get_db)):
     from .review_account import names_nobody; names_nobody(db, u, b)
     from .v2common import publishing_open; publishing_open(db)
+    from .interactions import need; need(db, u, "glowComments", db.get(M.Post, pid))   # R44 items 6–7 (an unknown post still 404s below)
     # Rich Replies: a comment may be text, a photo (own upload), a VibeMoji, or text plus one of those.
     media_url, moji = b.get("mediaUrl"), b.get("moji")
     if media_url is not None or moji is not None:
@@ -666,6 +692,11 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
     if not text and not media_url and not moji: raise HTTPException(400, "Invalid")
     text = text or ""
     p = viewable_post(db, pid, u)
+    if text and b.get("confirmed") is not True:
+        from .ai_abuse import kind_nudge                              # audit A: "are you sure?" before a hurtful comment (features.kindNudge OFF)
+        if (why := kind_nudge(db, u, text)):
+            from fastapi.responses import JSONResponse
+            return JSONResponse({"detail": why, "code": "kind_nudge", "nudge": True}, status_code=409)
     cid = b.get("id")
     if cid is not None and (not isinstance(cid, str) or not re.match(r'^[\w-]{3,40}$', cid)): raise HTTPException(400, "Invalid id")
     if cid and (ex := db.get(M.Comment, cid)):  # v4 idempotent
@@ -675,9 +706,14 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
     if reply is not None and (not isinstance(reply, str) or len(reply) > 40): raise HTTPException(400, "Invalid replyTo")
     if reply and (not isinstance(reply, str) or not (rc := db.get(M.Comment, reply)) or rc.post_id != pid): raise HTTPException(400, "Reply target not on this post")
     from .private_account import DEMO
+    if reply:
+        from .routes_feed import comment_shown
+        comment_shown(db, rc, u)
     author = db.get(M.User, p.author_id); guard = ((author.social or {}).get("privacy") or {})
     held = bool(guard.get("commentGuard", True)) and any(w.lower() in text.lower() for w in guard.get("guardWords", DEMO["guardWords"]))   # the words the screen shows
     restricted = db.get(M.Edge, (p.author_id, "restrict", u.id)) is not None
+    if not held and not restricted and u.id != p.author_id:
+        from . import ai_spam; held = ai_spam.hold(db, author, text)   # R71: spam/scam → the same hold the author reviews (features.ai_spam OFF)
     if media_url:
         from .routes_media import mark_public
         mark_public(db, media_url, u)
@@ -688,6 +724,7 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
 @app.post("/posts/{pid}/share")
 def share(pid: str, b: dict | None = Body(default=None), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = viewable_post(db, pid, u)
+    from .interactions import need; need(db, u, "glowShares")   # R44 item 7
     to = (b or {}).get("to", "external")
     if to not in ("chat", "external"): raise HTTPException(400, "to must be chat or external")
     p.shares += 1; audit(db, u.handle, "post.share", f"{pid} {to}"); db.commit(); return post_json(db, p, u)
@@ -1000,6 +1037,8 @@ from . import routes_copyright; app.include_router(routes_copyright.router)  # c
 from . import routes_blink_stickers; app.include_router(routes_blink_stickers.router)  # interactive Blink stickers
 from . import routes_ledger; app.include_router(routes_ledger.router)  # commission rules + creator ledger (VibeLoop Earn)
 from . import routes_places; app.include_router(routes_places.router)  # Places: Google Maps search/preview, nearby (features.places)
+from . import moments; app.include_router(moments.router)  # Moments/Sparks: names, show time, replays, shorter Moods (vlq #335)
+from . import magic_filters; app.include_router(magic_filters.router)  # magic filters baked by FFmpeg (vlq #329, features.magicFilters)
 from . import hls; app.include_router(hls.router)  # HLS renditions (EM-18-020, features.hlsRenditions)
 from . import follow_lists; app.include_router(follow_lists.router)  # followers / following lists (EM-17-086/087)
 from . import gif_library; app.include_router(gif_library.router)  # GIFs from uploads only, shared pack is moderated (EM-12-017, features.gifLibrary)
@@ -1044,7 +1083,29 @@ from . import deadletter; app.include_router(deadletter.router)  # EM-21-031 dea
 from . import ai_label; app.include_router(ai_label.router)  # ONE LIST 1507 AI-made label (features.aiLabels)
 from . import call_links; app.include_router(call_links.router)  # EM-12-043 Hush call links (features.callLinks)
 from . import routes_shield; app.include_router(routes_shield.router)  # EM-14-006 Vibe Shield privacy & safety checkup
+from . import link_safety; app.include_router(link_safety.router)  # curated #016 safe links: staff blocklist (checks run on device)
+from . import interactions as _interactions; app.include_router(_interactions.router)  # R44 items 6–7: switches (ON) + per-Drop off (OFF) + postDefaults
+from . import screen_protect; app.include_router(screen_protect.router)  # R44 item 3 screenshot protection per mode (off by default)
+from . import chat_privacy; app.include_router(chat_privacy.router)  # R44 item 4 chat privacy mode: bounds, status, sweep, audited holds
+from . import public_groups; app.include_router(public_groups.router)  # R44 item 2 public groups (features.publicGroups OFF): discover, join, bans
+from . import chat_games; app.include_router(chat_games.router)  # R44 item 8 / R51 games in chats (features.chatGames OFF)
+from . import game_play; app.include_router(game_play.router)  # R77 real-time ticks, host snapshot, matchmaking (on game_sessions)
+from . import video_edit; app.include_router(video_edit.router)  # R49 edit document (features.videoTimeline OFF) + SRT/VTT (features.captionExport OFF)
+from . import ai as _ai; app.include_router(_ai.router)  # R71 own small models: registry, gate, activate, rollback (all OFF)
+from . import ai_suggest  # noqa: F401  R71 people-you-may-know (features.ai_suggest, OFF)
+from . import ai_feed  # noqa: F401  R71 learned feed weights (features.ai_feed, OFF)
+from . import ai_abuse  # noqa: F401  R71 hurtful-comment fold (features.ai_abuse, OFF)
+from . import ai_saathi  # noqa: F401  R71 Saathi model (registers features.ai_saathi, OFF)
+from . import ai_search; app.include_router(ai_search.router)  # R71 click-trained Glow search order (features.ai_search OFF)
+from . import ai_signup; app.include_router(ai_signup.router)  # R71 sign-up spam score → staff review (features.ai_signup OFF)
+from . import media_helpers; app.include_router(media_helpers.router)  # R71 area 12: cover candidates (features.mediaHelpers OFF)
+from . import video_ops; app.include_router(video_ops.router)  # R49 automatic edit suggestions (silence, scenes; OFF) + usage
+from . import post_insights; app.include_router(post_insights.router)  # R53 time-based reach per Drop, growth, audience quality (OFF)
 from . import routes_connect; app.include_router(routes_connect.router)  # EM-10 Vibe Connect: provider policies, routes, emergency off, usage
+from . import glow_discovery; app.include_router(glow_discovery.router)  # V2 F002 TimeBox + F015 Discovery Reset (vlq #349)
+from . import glow_asks; app.include_router(glow_asks.router)  # V2 F008 Community Questions + F012 Creator Requests (vlq #349)
+from . import glow_trails; app.include_router(glow_trails.router)  # V2 F003 LoopTrail + F011 Skill Journey (vlq #349)
+from . import glow_premiere; app.include_router(glow_premiere.router)  # V2 F014 Community Premiere (vlq #349)
 from . import routes_brand_enquiry; app.include_router(routes_brand_enquiry.router)  # EM-13-112 brand enquiry forms ("Work with me")
 from . import routes_post_kinds; app.include_router(routes_post_kinds.router)  # EM-13-008/009 question + link posts (features.questionPosts / linkPosts, off by default)
 from . import duress; app.include_router(duress.router)  # ONE LIST 192: decoy PIN for Hush (features.duressPin, off by default)
@@ -1058,3 +1119,4 @@ from . import safe_search; app.include_router(safe_search.router)  # EM-13-098 s
 from . import routes_soc_originals; app.include_router(routes_soc_originals.router)  # SOC originals: Secret Cheer, First 100 Club, Color Day, 60-Second Fame (features.socOriginals)
 from . import monetize_eligibility; app.include_router(monetize_eligibility.router)  # EM-13-115 monetization eligibility criteria + self-check
 from . import me_links; app.include_router(me_links.router)  # /me/media-prefs (Vibe Lite, features.vibeLite OFF) + /links/resolve (vibeloop8)
+from . import glow_library; app.include_router(glow_library.router)  # V2 F021 Library: history, saved (features.library, vlq #371)

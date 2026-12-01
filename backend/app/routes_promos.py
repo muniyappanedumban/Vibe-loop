@@ -81,7 +81,7 @@ def promos(placement: str | None = None, country: str | None = None, state: str 
 # ---------- admin ----------
 class Target(BaseModel):
     global_: bool = Field(default=False, alias="global"); countries: list[str] = Field(default_factory=list, max_length=250)
-    zones: list[str] = Field(default_factory=list, max_length=50); states: list[str] = Field(default_factory=list, max_length=100)
+    zones: list[str] = Field(default_factory=list, max_length=50); states: list[__import__('app.india_types', fromlist=['INState']).INState] = Field(default_factory=list, max_length=100)
     model_config = {"populate_by_name": True}
     def out(self) -> dict:
         return {"global": self.global_, "countries": sorted({c.strip().upper()[:2] for c in self.countries if c.strip()}),

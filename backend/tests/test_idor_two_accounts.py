@@ -52,7 +52,10 @@ def test_a_lead_forms_answers_are_its_owners_only(client, admin, riya):
 
 
 # ---- the assistant: a conversation is its person's only ----
-def test_an_assistant_conversation_is_its_persons_only(client, riya):
+def test_an_assistant_conversation_is_its_persons_only(client, riya, monkeypatch):
+    from app import config
+    from app.config_resolver import BASE
+    monkeypatch.setitem(BASE["features"], "chatbot", True); monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)   # R44 item 10 master switch
     from app.assistant import settings
     with SessionLocal() as db: on = settings(db)["enabled"]
     if not on:

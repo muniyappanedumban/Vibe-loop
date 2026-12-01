@@ -377,6 +377,43 @@ def L_erasing_a_watcher_keeps_what_the_clock_wrote(S):
     assert was["lease"] > 0 and was["done"] == {X: "sent", B: "sent"} and kv(S, "sa_raise") == {**was, "done": {B: "sent"}} and kv(S, "sa_told")["watchers"] == [B] and fetch(S, M.SafeArrival, "sa").watchers == [B]
     with S() as db: SA.forget(db, B); db.commit()
     assert kv(S, "sa_raise")["done"] == {} and kv(S, "sa_told")["watchers"] == [] and kv(S, "sa_raise")["gen"] == gen and fetch(S, M.SafeArrival, "sa").watchers == []
+def L_how_many_were_really_told(S):
+    """The app may say "we alerted n" only from this number: none without an alarm, 0 before anybody was, then each one; taken back when a phone never got it; odd or missing notes say nothing."""
+    people(S); arrival(S, watchers=(B, X)); n = lambda: told_of(S)
+    assert n() is None
+    raise_(S); gen = kv(S, "sa_raise")["gen"]; assert n() == 0
+    for k, who in enumerate((B, X), 1):
+        with S() as o: SA._begin(o, "sa", gen, who)
+        assert n() == k - 1      # being sent isn't told
+        with S() as o: SA._finish(o, "sa", gen, who, "sent")
+        assert n() == k
+    with S() as db: s = db.get(M.SafeArrival, "sa"); assert R.sa_mine(db, s)["told"] == 2 and "told" not in R.sa_json(db, s)      # a watcher doesn't see it
+    for odd in (None, [], "x", {}, {"watchers": None}, {"watchers": "ab"}, {"watchers": [1]}, {"watchers": [B, B]}):
+        with S() as db:
+            k = db.get(M.KV, ("sa_told", "sa"))
+            if odd is None: db.delete(k)
+            elif k: k.value = odd
+            else: db.add(M.KV(ns="sa_told", key="sa", value=odd))
+            db.commit()
+        assert n() == (1 if odd == {"watchers": [B, B]} else None), odd
+    for st in ("active", "arrived", "cancelled"):      # a note left over from an alarm that is over says nothing
+        with S() as db: db.get(M.SafeArrival, "sa").status = st; db.commit()
+        assert n() is None, st
+    with S() as db: db.get(M.SafeArrival, "sa").status = "alerted"; db.commit()
+    act(S, "arrived"); assert n() is None
+def L_was_there_an_alarm(S):
+    """Closing it says whether an alarm had been raised, from the state under the lock: the app's clock isn't asked. The one who starts or reads it isn't told "alarmed"."""
+    people(S)
+    for action in ("arrived", "cancel", "extend"):
+        for raised in (False, True):
+            with S() as db: [db.delete(x) for x in db.scalars(select(M.SafeArrival))]; [db.delete(k) for k in db.scalars(select(M.KV).where(M.KV.ns.in_(("sa_raise", "sa_told"))))]; db.commit()
+            arrival(S, late=raised)
+            if raised: raise_(S)
+            with net(S): r = act(S, action)
+            assert r["alarmed"] is raised, (action, raised)
+    with S() as db: s = db.get(M.SafeArrival, "sa"); assert "alarmed" not in R.sa_mine(db, s) and "alarmed" not in R.sa_json(db, s)
+def told_of(S):
+    with S() as db: return SA.told(db, db.get(M.SafeArrival, "sa"))
 def L_the_running_ones_are_read_again(S):
     """locked(): the session still holds the arrival as it was; what another one wrote since is what comes back."""
     people(S); arrival(S)
@@ -547,7 +584,7 @@ def people2(S):
         db.flush(); [db.delete(u) for i in (A, B, X, A2) if (u := db.get(M.User, i))]; db.commit()
     people(S)
 
-CASES = [L_the_running_ones_are_read_again, reachable_is_what_the_sending_reaches, a_retry_goes_by_its_own_outcome, the_sending_always_says_what_became_of_it, P_the_owners_row_is_held_for_a_moment, a_new_start_speaks_of_an_alert_only_to_those_who_had_one, small_steps, J_a_receipt_that_fails_while_a_later_watcher_is_being_told, J_the_receipt_is_there_before_the_outcome, K_the_owners_alarm_has_its_notice, N_alarmed_while_the_answer_is_being_written, N_marking_fails_and_then_the_person_answers, N_who_is_alarmed_comes_from_the_locked_row, L_erasing_a_watcher_keeps_what_the_clock_wrote, L_the_only_watcher_is_erased, M_order_and_notes_nobody_can_read, M_one_time_out_and_the_rest_is_stored_at_once, no_beat_when_every_row_failed, a_letter_dropped_by_staff_is_not_silence, only_change_writes_a_note,
+CASES = [L_was_there_an_alarm, L_how_many_were_really_told, L_the_running_ones_are_read_again, reachable_is_what_the_sending_reaches, a_retry_goes_by_its_own_outcome, the_sending_always_says_what_became_of_it, P_the_owners_row_is_held_for_a_moment, a_new_start_speaks_of_an_alert_only_to_those_who_had_one, small_steps, J_a_receipt_that_fails_while_a_later_watcher_is_being_told, J_the_receipt_is_there_before_the_outcome, K_the_owners_alarm_has_its_notice, N_alarmed_while_the_answer_is_being_written, N_marking_fails_and_then_the_person_answers, N_who_is_alarmed_comes_from_the_locked_row, L_erasing_a_watcher_keeps_what_the_clock_wrote, L_the_only_watcher_is_erased, M_order_and_notes_nobody_can_read, M_one_time_out_and_the_rest_is_stored_at_once, no_beat_when_every_row_failed, a_letter_dropped_by_staff_is_not_silence, only_change_writes_a_note,
          each_step_asks_for_itself, the_owner_is_told_once_also_after_a_stop, a_letter_came_through_before_the_owner_was_asked, what_is_lost_late_in_another_round_or_after_the_end, the_ordinary_way, nobody_can_be_reached, one_of_two_is_enough, a_row_that_raises_stops_nobody_else, a_bad_row_goes_to_the_back, the_process_ends_between_two_steps, a_database_error_while_sending_keeps_the_note, a_claim_is_taken_by_one,
          answered_meanwhile, extended_and_missed_again_while_the_first_round_is_still_sending, blocked_between_two_watchers, the_answer_goes_to_those_who_were_alarmed, a_receipt_that_fails, a_receipt_after_the_answer_says_nothing, a_letter_that_is_given_up,
          a_letter_that_comes_through, the_owners_letter_stays_true_until_somebody_was_told, what_a_later_try_may_say, a_request_raises_nothing_and_says_whether_the_clock_runs, a_failing_heartbeat_stops_nothing, the_budget_ends_a_round,

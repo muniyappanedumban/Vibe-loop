@@ -94,7 +94,7 @@ def overview(days: int = Query(7, ge=1, le=90), a: M.User = Depends(ANA), db: Se
     people = {"activeToday": AC.distinct_between(db, t, t), "activeInWindow": AC.distinct_between(db, AC.day_add(t, -days + 1), t),
               "verified": "see /admin/bi/overview (verified accounts, EM-22-007)",
               "byState": {**{s: n for s, n in by_state.items() if s and n >= K_MIN}, **({"other": other} if other else {})}}
-    hush_people = db.scalar(select(func.count(func.distinct(M.ChatMsg.sender))).where(M.ChatMsg.at >= since)) or 0
+    hush_people = db.scalar(select(func.count(func.distinct(M.ChatMsg.sender))).where(M.ChatMsg.at >= since, M.ChatMsg.at <= M.now_ms())) or 0
     glow_people = db.scalar(select(func.count(func.distinct(M.Post.author_id))).where(M.Post.at >= since)) or 0
     ev = _sum_kv(db, "events", dl); ss = _sum_kv(db, "sessions", dl)
     modules = {"hushMessagers": hush_people, "glowPosters": glow_people, "switchesToHush": ev.get("switch_to_hush", 0), "switchesToGlow": ev.get("switch_to_glow", 0),
@@ -104,7 +104,7 @@ def overview(days: int = Query(7, ge=1, le=90), a: M.User = Depends(ANA), db: Se
                "blinks": db.scalar(select(func.count()).select_from(M.Spark).where(M.Spark.at >= since)) or 0}
     lat = [d_ - at for at, d_ in db.execute(select(M.ChatMsg.at, func.min(M.MessageReceipt.delivered_at)).join(M.MessageReceipt, M.MessageReceipt.message_id == M.ChatMsg.id)
                                          .where(M.ChatMsg.at >= since, M.MessageReceipt.delivered_at.isnot(None)).group_by(M.ChatMsg.id, M.ChatMsg.at).limit(20000)).all() if d_ and d_ >= at]
-    sent = db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.at >= since)) or 0
+    sent = db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.at >= since, M.ChatMsg.at <= M.now_ms())) or 0
     messaging = {"sent": sent, "deliveredShare": round(len(lat) / sent, 4) if sent else None, "deliveryMsP50": _pct(lat, .5), "deliveryMsP95": _pct(lat, .95)}
     calls_rows = db.execute(select(M.Call.status, M.Call.started_at, M.Call.answered_at).where(M.Call.started_at >= since)).all()
     ans = [x.answered_at - x.started_at for x in calls_rows if x.answered_at]

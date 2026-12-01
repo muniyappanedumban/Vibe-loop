@@ -284,7 +284,7 @@ def tab_json(db: Session, t: M.Tab) -> dict:
             "split": [{"user": who(db, uid), "share": share, "settled": uid in (t.settled or []) or uid == t.paid_by} for uid, share in (t.split or {}).items()]}
 
 class TabIn(BaseModel):
-    title: str = Field(min_length=1, max_length=80); amount: int = Field(gt=0, le=100_000_000); currency: str = Field(default="INR", pattern=r"^[A-Z]{3}$")
+    title: str = Field(min_length=1, max_length=80); amount: int = Field(gt=0, le=100_000_000); currency: str = Field(default="INR", pattern=r"^INR$")   # R44 India only
     members: list[str] | None = None; shares: dict[str, int] | None = None
 @router.post("/addons/convs/{cid}/tabs")
 def tab_create(cid: str, b: TabIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -346,11 +346,11 @@ def tab_delete(tid: str, u: M.User = Depends(current_user), db: Session = Depend
 # =====================================================================
 # Hush · Safe Arrival
 # =====================================================================
-from .safe_arrival import GONE, NOBODY, clock_ok, end_round, later_aside, locked, notice, notify, push_now, reachable, watchers_of as _watchers  # noqa: E402
+from .safe_arrival import GONE, NOBODY, clock_ok, end_round, later_aside, locked, notice, notify, push_now, reachable, told, watchers_of as _watchers  # noqa: E402
 
 def sa_mine(db: Session, s: M.SafeArrival) -> dict:
-    """For the one who set it up: how many can be told, and a warning when that is nobody."""
-    return {**sa_json(db, s), "alerts": (n := len(reachable(db, s))), "warning": None if n else NOBODY, "clockOk": clock_ok(db)}
+    """For the one who set it up: how many can be told, how many really were (told), and a warning when that is nobody."""
+    return {**sa_json(db, s), "alerts": (n := len(reachable(db, s))), "warning": None if n else NOBODY, "clockOk": clock_ok(db), "told": told(db, s)}
 
 @by_itself
 def watchers_blocked(db: Session, a: str, b: str) -> None:
@@ -379,7 +379,7 @@ def safe_start(b: SafeIn, u: M.User = Depends(current_user), db: Session = Depen
     db.add(s); db.flush()
     title, unsaid = f"{u.name} started a new Safe Arrival", f"{u.name} didn't say they arrived. The alert you got stays unanswered; a new Safe Arrival runs now."
     raised = sorted(w for w, st in was.items() if st == "alerted")
-    held = notify(db, [(w, title, unsaid) for w in raised])
+    held = notify(db, [(w, title, unsaid) for w in raised], by=u.id)
     db.commit()
     when = datetime.fromtimestamp(s.due_at / 1000, timezone.utc).strftime('%H:%M UTC')
     for w in raised: push_now(w, title, unsaid, s.id, "replaced")   # a raised alert is never silenced by starting again
@@ -404,23 +404,24 @@ def safe_act(sid: str, b: SafeAct, u: M.User = Depends(current_user), db: Sessio
     s = next(iter(locked(db, u.id, sid)), None)
     if not s: raise HTTPException(409, "This check-in is already closed")
     was_alerted, name = s.status == "alerted", u.name
-    alarmed = end_round(db, s); alarmed = alarmed if was_alerted else []; now_, later = [], []
+    alarmed = end_round(db, s); was_alarm = was_alerted or bool(alarmed)   # under the arrival's lock: an alarm ran, was being sent or was sent. The phone's clock can't know it
+    alarmed = alarmed if was_alerted else []; now_, later = [], []
     if b.action == "extend":
         s.due_at = max(s.due_at, M.now_ms()) + b.minutes * 60_000; s.status = "active"
         when = datetime.fromtimestamp(s.due_at / 1000, timezone.utc).strftime('%H:%M UTC')
         now_ = [(w, f"{name} answered and needs more time", f"Expected by {when}. You'll hear if they don't check in.") for w in alarmed]
     else:
         s.status = "arrived" if b.action == "arrived" else "cancelled"; s.closed_at = M.now_ms()
-        if b.action == "arrived": msg = (f"{name} arrived safely", s.note or "Checked in")
+        if b.action == "arrived": msg = (f"{name} arrived safely", "Checked in")      # never the note: it goes past hidden previews, onto a locked screen
         else: msg = (f"{name} is okay", "They cancelled the alert")
         now_ = [(w, *msg) for w in alarmed]
         if b.action == "arrived" or was_alerted: later = [(w, *msg) for w in _watchers(db, s) if w not in alarmed]
-    held = notify(db, now_)   # who was alarmed finds the answer also when the push is lost
+    held = notify(db, now_, by=u.id)   # who was alarmed finds the answer also when the push is lost
     db.commit()
     for w, title, body in now_: push_now(w, title, body, s.id, "answer")
     for w, title, body in later: push(w, title, body, "SafeArrival")
     later_aside(db, held)   # last, and it waits for nothing
-    return sa_mine(db, s)
+    return {**sa_mine(db, s), "alarmed": was_alarm}
 
 # ---------- admin overview ----------
 @router.get("/admin/addons")

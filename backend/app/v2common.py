@@ -77,16 +77,34 @@ def mood_drop(u: M.User) -> dict | None:
     md = (u.profile or {}).get("moodDrop")
     return md if md and md.get("at", 0) > M.now_ms() - DAY else None
 
-def photo_visible(u: M.User) -> bool:
-    """Hush photoVisibility: may the current viewer see u's chat photo?"""
+def photo_rule(u: M.User) -> str:
+    """everyone | nobody | friends. Any other stored value counts as friends, in single lookups and lists alike."""
     w = (((u.settings or {}).get("hush") or {}).get("photoVisibility")) or "everyone"
+    return w if w in ("everyone", "nobody") else "friends"
+
+def photo_visible(u: M.User, friends: set | None = None) -> bool:
+    """Hush photoVisibility: may the current viewer see u's chat photo? Lists pass `friends` (see photo_friends) to avoid a query each."""
+    w = photo_rule(u)
     if w == "everyone": return True
     v = VIEWER.get()
     if v and v["id"] == u.id: return True
     if w == "nobody" or not v: return False
+    if friends is not None: return u.id in friends
     from sqlalchemy.orm import object_session
     db = object_session(u)
     return bool(db) and are_friends(db, u.id, v["id"])
+
+def glow_photo(u: M.User, friends: set | None = None) -> str | None:
+    """Photo for Glow content: the Glow one, else the Hush one only for people its photoVisibility allows."""
+    if u.avatar_social: return u.avatar_social
+    return u.avatar_chat if u.avatar_chat and photo_visible(u, friends) else None
+
+def photo_friends(db: Session, users: list) -> set:
+    """Which of these "friends only" Hush photos the viewer may see: one query, and none when nobody on the list needs it."""
+    v = VIEWER.get()
+    ids = [x.id for x in users if not x.avatar_social and x.avatar_chat and photo_rule(x) == "friends"]
+    if not v or not ids: return set()
+    return set(db.scalars(select(M.Friend.user_id).where(M.Friend.user_id.in_(ids), M.Friend.friend_id == v["id"])))
 
 def user_json(u: M.User) -> dict:
     p = prof(u)
@@ -145,6 +163,10 @@ def can_message(db: Session, me: M.User, target: M.User):
     if blocked_between(db, me.id, target.id) or gone_for(me, target): raise HTTPException(403, "You can't message this person")      # new contact only: a chat that is there doesn't ask
     w = prof(target)["who_can_message"]
     if w == "nobody": raise HTTPException(403, "This person isn't accepting messages")
+
+def shown_params(n) -> dict | None:
+    """As it goes out: whose name stands in a safety notice ("by") is for the erasure only."""
+    return {k: v for k, v in n.params.items() if k != "by"} if n.kind == "safety" and isinstance(n.params, dict) else n.params
 
 def chat_notice(db: Session, user_id: str, kind: str, title: str, body: str = "", route: str | None = None, params: dict | None = None):
     db.add(M.Notice(user_id=user_id, kind=kind, title=title[:200], body=body[:500], route=route, params=params, module="chat"))

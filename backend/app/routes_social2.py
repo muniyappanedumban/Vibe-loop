@@ -7,7 +7,7 @@ from .leaving import away_ids
 from .db import get_db
 from . import models as M
 from .security import current_user, audit
-from .v2common import user_json
+from .v2common import shown_params, user_json
 
 router = APIRouter()
 
@@ -31,6 +31,12 @@ def pin_comment(cid: str, u: M.User = Depends(current_user), db: Session = Depen
     c = db.get(M.Comment, cid); p = db.get(M.Post, c.post_id) if c else None
     if not c or not p or c.held: raise HTTPException(404, "Comment not found")
     if p.author_id != u.id: raise HTTPException(403, "Only the post's author can pin comments")
+    from .routes_feed import comment_shown
+    try: comment_shown(db, c, u)
+    except HTTPException:
+        if not c.pinned: raise
+        c.pinned = False; db.commit()   # a pinned comment the author can't see any more can be taken down, unread
+        return {"id": c.id, "postId": c.post_id, "pinned": False, "text": "", "user": None, "hidden": True}
     was = bool(c.pinned)
     for other in db.scalars(select(M.Comment).where(M.Comment.post_id == p.id, M.Comment.pinned == True)): other.pinned = False  # noqa: E712
     c.pinned = not was; db.commit(); return comment_json(db, c, u)
@@ -68,7 +74,7 @@ def status_viewers(sid: str, u: M.User = Depends(current_user), db: Session = De
 
 # ---------- Notifications v2 ----------
 def _notice_json(n: M.Notice) -> dict:
-    return {"id": n.id, "module": n.module or "social", "kind": n.kind, "title": n.title, "body": n.body, "at": n.at, "read": n.read, "route": n.route, "params": n.params}
+    return {"id": n.id, "module": n.module or "social", "kind": n.kind, "title": n.title, "body": n.body, "at": n.at, "read": n.read, "route": n.route, "params": shown_params(n)}
 
 @router.get("/notices")
 def list_notices(before: int | None = Query(None, ge=0), kind: str | None = Query(None, max_length=20), limit: int = Query(30, ge=1, le=100),
@@ -173,7 +179,9 @@ def add_echo(pid: str, b: EchoIn, u: M.User = Depends(current_user), db: Session
     if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the voice clip first")
     if mf.kind != "audio": raise HTTPException(400, "An Echo must be an audio clip")
     dur = mf.duration_sec or b.durationSec
-    if dur > ECHO_MAX_SEC + 0.5: raise HTTPException(400, f"Echoes are up to {ECHO_MAX_SEC} seconds")
+    from .user_app import setting
+    mx = int(setting(db, "limits.echoMaxSec", u) or ECHO_MAX_SEC)   # R96: admin value (default 10)
+    if dur > mx + 0.5: raise HTTPException(400, f"Echoes are up to {mx} seconds")
     if db.scalar(select(func.count()).select_from(M.Echo).where(M.Echo.post_id == p.id, M.Echo.by == u.id)) >= 3: raise HTTPException(429, "Up to 3 Echoes per post")
     e = M.Echo(post_id=p.id, by=u.id, url=b.url, duration_sec=int(round(dur))); db.add(e)
     if p.author_id != u.id: db.add(M.Notice(user_id=p.author_id, kind="reaction", title=f"{u.name} left an Echo on your Drop", body="10-second voice reaction", route="Comments", params={"id": p.id}))

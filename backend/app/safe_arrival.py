@@ -17,6 +17,7 @@ LATE = "You didn't check in, and nobody who watches your Safe Arrival can be rea
 NOT_YET = "You didn't check in, and we couldn't reach anybody who watches your Safe Arrival yet. Call someone if you need help."
 
 
+ALARM_WORDS = "They expected to arrive by now. Open VibeLoop for their note, or give them a call."      # never the note itself: it is often a place, and this stands on a locked screen
 GONE = "Nobody who watches your Safe Arrival can be reached any more. Start it again with someone else."
 
 
@@ -30,6 +31,13 @@ def reachable(db: Session, s: M.SafeArrival) -> list[str]:
     from .session_end import live   # only phones that are still signed in: the rule of the sending itself
     phones = {w for w, x in us.items() if any(t.provider == "expo" for t in live(db, x))}
     return [w for w in watchers_of(db, s) if w in phones and w in us and not us[w].suspended and not (us[w].settings or {}).get("deletedAt")]
+
+def told(db: Session, s: M.SafeArrival) -> int | None:
+    """How many of this alarm's watchers the push service has taken the alert for; a phone that never got it is taken out again when that is known. 0 while nobody was. None: no alarm, or one from
+    before this was kept: then nothing may be said. A block since doesn't change it."""
+    if s.status != "alerted": return None
+    k = db.get(M.KV, ("sa_told", s.id), populate_existing=True); w = k.value.get("watchers") if k and isinstance(k.value, dict) else None
+    return len(set(w)) if isinstance(w, list) and all(isinstance(x, str) for x in w) else None
 
 def locked(db: Session, uid: str, sid: str | None = None, wait: bool = True) -> list[M.SafeArrival]:
     """The running ones (active or alerted) of this person, or the one, read again under the lock every writer takes: first the person, then the rows.
@@ -71,17 +79,17 @@ def end_round(db: Session, s: M.SafeArrival) -> list[str]:
         return list(s.watchers or []) if told is None and s.status == "alerted" else {*((told or {}).get("watchers") or []), *(w for w, x in going.items() if x == "sending")}
     alarmed = change(db, s.id, f); return [w for w in watchers_of(db, s) if w in alarmed]
 
-def notice(uid: str, title: str, body: str) -> M.Notice:
-    return M.Notice(user_id=uid, module="chat", kind="safety", title=title, body=body, route="SafeArrival", params={})
+def notice(uid: str, title: str, body: str, route: str = "SafeArrival", by: str | None = None) -> M.Notice:
+    return M.Notice(user_id=uid, module="chat", kind="safety", title=title, body=body, route=route, params={"by": by} if by else {})
 
 def _free(db: Session, uid: str) -> bool:
     """May something that points at this person be written now, while an arrival is held? Taken without waiting: an erasure holds the person and wants arrivals (a circle over the foreign key)."""
     return db.scalar(select(M.User.id).where(M.User.id == uid).with_for_update(read=True, key_share=True, skip_locked=True)) is not None
 
-def notify(db: Session, items: list[tuple[str, str, str]]) -> list[tuple[str, str, str]]:
+def notify(db: Session, items: list[tuple[str, str, str]], route: str = "SafeArrival", by: str | None = None) -> list[tuple]:
     """Notices in the transaction that holds the arrival. Returns those whose person is held at the moment: for later(), after the commit."""
     rest = []
-    for x in items: db.add(notice(*x)) if _free(db, x[0]) else rest.append(x)
+    for x in items: db.add(notice(*x, route, by)) if _free(db, x[0]) else rest.append((*x, route, by))
     return rest
 
 def later(db: Session, items: list[tuple[str, str, str]], tries: int = 5, pause: float = 0.2) -> None:
@@ -89,9 +97,10 @@ def later(db: Session, items: list[tuple[str, str, str]], tries: int = 5, pause:
     would wait for each other. Whoever was erased meanwhile gets none."""
     for x in items:
         try:
-            if not any(_free(db, x[0]) or db.rollback() or time.sleep(pause) for _ in range(tries)): log.warning("a Safe Arrival notice was left out: its person is held"); continue
-            u = db.get(M.User, x[0], populate_existing=True)
-            if u and not (u.settings or {}).get("deletedAt"): db.add(notice(*x))
+            who = [x[0], *([x[4]] if len(x) > 4 and x[4] else [])]      # who gets it, and whose name stands in it
+            if not any(all(_free(db, w) for w in who) or db.rollback() or time.sleep(pause) for _ in range(tries)): log.warning("a Safe Arrival notice was left out: its person is held"); continue
+            us = [db.get(M.User, w, populate_existing=True) for w in who]
+            if all(u and not (u.settings or {}).get("deletedAt") for u in us): db.add(notice(*x))
             db.commit()
         except Exception: db.rollback(); log.exception("a Safe Arrival notice was not written")
 
@@ -208,13 +217,13 @@ def tell_one(db: Session, sid: str, v: dict, line: dict | None = None) -> None:
     """line: shared by all sends of a round; once Expo didn't answer, the rest are stored as letters at once instead of waiting 10 s each."""
     from . import push
     line = {} if line is None else line; gen, uid = v.get("gen"), v.get("user")
-    s = db.get(M.SafeArrival, sid, populate_existing=True); people = list(s.watchers or []) if s else []; note = s.note if s else ""
-    name = (u.name if uid and (u := db.get(M.User, uid)) else None) or "Your friend"; db.rollback()
+    s = db.get(M.SafeArrival, sid, populate_existing=True); people = list(s.watchers or []) if s else []
+    name = (u.name[:60] if uid and (u := db.get(M.User, uid)) else None) or "Your friend"; db.rollback()
     for w in people:
         step = _begin(db, sid, gen, w)
         if step in ("over", "other"): return
         if step != "send": continue
-        said = push._send(w, "addon", f"{name} hasn't checked in", f"They expected to arrive by now{' — ' + note if note else ''}. Give them a call.", data_of(sid, "watcher", gen), True, strict=True, line=line)
+        said = push._send(w, "addon", f"{name} hasn't checked in", ALARM_WORDS, data_of(sid, "watcher", gen), True, strict=True, line=line)
         ours, status = _finish(db, sid, gen, w, said)
         if status not in ("alerted", None) and said != "none":   # they answered while it was on its way, and "arrived" may have come first
             push._send(w, "addon", f"{name} arrived safely" if status == "arrived" else f"{name} has answered", "The alert you may just have got is over.", data_of(sid, "correction"), True, line=line)
@@ -243,10 +252,19 @@ def _params(data) -> dict:
     p = data.get("params") if isinstance(data, dict) else None
     return p if isinstance(p, dict) and p.get("arrivalId") else {}
 
+def _help(data) -> str | None:
+    """Which Silent Check's call for help a push is. What can't be read is none."""
+    p = data.get("params") if isinstance(data, dict) and data.get("route") == "SilentCheck" else None
+    return str(p["help"]) if isinstance(p, dict) and p.get("help") else None
+
 def still_true(db: Session, uid: str, data: dict) -> bool:
     """Asked right before a later try of a push (deadletter), up to hours later."""
     p = _params(data)
-    if not p: return True
+    if not p:
+        if h := _help(data):      # a call for help: not to somebody blocked since, not after the check is gone, not an hour late as if it were now
+            from .addons.routes_addons_b17 import B17SilentCheck
+            c = db.get(B17SilentCheck, str(h)); return c is not None and c.answer == "need_help" and (c.answered_at or 0) >= M.now_ms() - 3_600_000 and uid in (c.alerted or []) and not blocked_between(db, c.target_id, uid)
+        return True
     s = db.get(M.SafeArrival, str(p["arrivalId"]), populate_existing=True)
     if not s: return False
     t = db.get(M.KV, ("sa_told", s.id), populate_existing=True); v = (t.value if t else None) or {}; same = p.get("gen") == v.get("gen")
@@ -270,6 +288,9 @@ def came_through(db: Session, uid: str, data: dict) -> None:
 
 def not_delivered(db: Session, uid: str, data: dict) -> None:
     """Expo had taken it and the phone never got it, or a letter was given up: that watcher wasn't told. While the clock still tells, it decides at its end; else, if nobody was told, the owner hears it, once in this round."""
+    if h := _help(data):
+        from .deadletter import help_not_delivered
+        help_not_delivered(db, uid, str(h)); return
     p = _params(data)
     if not p.get("gen") or p.get("as") not in ("watcher", "owner"): return
     def f(n):

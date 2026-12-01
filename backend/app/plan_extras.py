@@ -46,9 +46,62 @@ def seat_sub(db: Session, uid: str) -> M.Subscription | None:
     return None
 
 
+class OfferIn(BaseModel):
+    percent: int = Field(ge=1, le=90); startAt: int = Field(ge=0); endAt: int = Field(ge=0)
+
+
 class MetaIn(BaseModel):
     module: Literal["glow", "hush", "both"] = "both"; type: Literal[TYPES] = "individual"  # type: ignore[valid-type]
     seats: int = Field(default=0, ge=0, le=500); trialDays: int = Field(default=0, ge=0, le=30)
+    # R54 area plans (features.areaPlans OFF): where the plan is offered — "IN" (all India), a state code, or a zone key. Empty = not offered
+    # while area plans are on. An offer is a time-boxed percentage off; codes are not built (owner).
+    areas: list[str] = Field(default_factory=list, max_length=60); offer: OfferIn | None = None
+
+
+BASE_FEATURES_SET = False
+def _register():
+    global BASE_FEATURES_SET
+    if not BASE_FEATURES_SET:
+        from .config_resolver import BASE
+        BASE["features"].setdefault("areaPlans", False); BASE_FEATURES_SET = True
+_register()
+
+
+def _where(db: Session, u: M.User) -> tuple[set, str] | None:
+    """Once per request: (the person's state codes, their zone), or None when area plans are off."""
+    k = ("area_where", u.id); w = db.info.get(k, False)
+    if w is False:
+        from .realtime import feature
+        if not feature(db, u, "areaPlans"): w = None
+        else:
+            from .india_states import codes
+            from . import config_resolver as R
+            st = (u.state or "").upper(); p = u.profile or {}
+            w = (codes(st), R.zone_for("IN", R.zones(db), st, str(p.get("district") or ""), str(p.get("pin") or "")).upper())
+        db.info[k] = w
+    return w
+
+
+def offered(db: Session, u: M.User, pid: str, m: dict | None = None) -> bool:
+    """R54: with area plans on, a plan is offered only where the admin activated it (all India, the person's state, or their zone)."""
+    w = _where(db, u)
+    if w is None: return True
+    areas = {a.upper() for a in ((m or meta(db, pid)).get("areas") or [])}
+    return bool(areas) and ("IN" in areas or bool(w[0] & areas) or w[1] in areas)
+
+
+def area_price(db: Session, u: M.User, pid: str, pr: dict | None, m: dict | None = None, renewal: bool = False) -> dict | None:
+    """The price this person pays: refused where not offered; a live offer applied (the same number on the list and at checkout).
+    A renewal of a plan someone already has is never refused for its area: they keep it at the base price (no offer) until it lapses."""
+    if not pr: return pr
+    m = m or meta(db, pid)
+    if not offered(db, u, pid, m):
+        if renewal: return pr
+        raise HTTPException(409, "This plan isn't offered in your area — pick another plan")
+    o = m.get("offer"); now = M.now_ms()
+    if o and o["startAt"] <= now < o["endAt"]:
+        return {**pr, "amount": max(100, pr["amount"] * (100 - int(o["percent"])) // 100), "was": pr["amount"], "offerEndsAt": o["endAt"]}
+    return pr
 
 @router.get("/admin/money/plans/{pid}/meta")
 def get_meta(pid: str, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
@@ -61,8 +114,14 @@ def put_meta(pid: str, b: MetaIn, a: M.User = Depends(perm("finance")), db: Sess
     from . import makerchecker as MC
     from .routes_money import lock_plans
     lock_plans(db); now = meta(db, pid)
-    if b.trialDays != now["trialDays"]:   # a free trial changes what people pay: a second person, always
-        if (g := MC.gate(db, a, "policy", "plans.meta", {"pid": pid, "meta": b.model_dump(), "seen": now}, 0, f"{pid} trial {now['trialDays']} -> {b.trialDays} days", always=True)): return g
+    if b.areas:
+        from .india_types import _codes
+        zs = {k.upper() for k in __import__("app.config_resolver", fromlist=["zones"]).zones(db)}
+        bad = [x for x in b.areas if x.upper() not in _codes() | zs | {"IN"}]
+        if bad: raise HTTPException(422, f"Unknown area: {', '.join(bad[:5])} (IN, an Indian state, or a zone)")
+    if b.offer and b.offer.endAt <= b.offer.startAt: raise HTTPException(422, "The offer must end after it starts")
+    if b.trialDays != now["trialDays"] or (b.offer or None) != (now.get("offer") and OfferIn(**now["offer"])) or sorted(b.areas) != sorted(now.get("areas") or []):   # money changes (who may pay, at what price): a second person   # a free trial changes what people pay: a second person, always
+        if (g := MC.gate(db, a, "policy", "plans.meta", {"pid": pid, "meta": b.model_dump(), "seen": now}, 0, f"{pid} trial {now['trialDays']} -> {b.trialDays} days, offer {b.offer.percent if b.offer else 0}%", always=True)): return g
     db.merge(M.KV(ns="plans", key=f"meta:{pid}", value=b.model_dump()))
     audit(db, a.handle, "plan.meta", f"{pid} {b.model_dump()}"); db.commit(); return meta(db, pid)
 

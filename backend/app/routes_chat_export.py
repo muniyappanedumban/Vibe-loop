@@ -29,7 +29,9 @@ def rows_for(db: Session, c: M.Conv, u: M.User) -> list[list[str]]:
     hidden = set(my_state(c, u.id).get("hidden") or []); now = M.now_ms()
     q = select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id)
     if hidden: q = q.where(M.ChatMsg.id.notin_(hidden))   # CE2: before the limit, like get_messages
-    msgs = db.scalars(q.order_by(M.ChatMsg.at.desc()).limit(MAX_MSGS)).all()
+    from .user_app import setting
+    mx = setting(db, "limits.chatExportMaxMsgs", u); mx = MAX_MSGS if mx is None else max(100, min(20000, int(mx)))   # R96: admin value
+    msgs = db.scalars(q.order_by(M.ChatMsg.at.desc()).limit(mx)).all()
     names = {x.id: x.name for x in db.scalars(select(M.User).where(M.User.id.in_(list(c.members) or [""])))}
     out = []
     for m in reversed(msgs):

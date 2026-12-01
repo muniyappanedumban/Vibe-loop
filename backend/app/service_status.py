@@ -37,17 +37,21 @@ def public_status():
     if _cache["v"] and time.time() - _cache["at"] < 20: return _cache["v"]
     db = SessionLocal(); parts = {p: "operational" for p in PARTS}
     try:
+        notices, maint = [], False
         try: db.execute(select(1))
-        except Exception: parts["database"] = "outage"
+        except Exception: parts["database"] = "outage"; db.rollback()
         from .config import REDIS_URL
         if REDIS_URL:
             try:
                 from .cache import cache
                 if not cache.ping(): parts["realtime"] = "degraded"
             except Exception: parts["realtime"] = "degraded"
-        notices = _notices(db)
         from .config_resolver import resolve
-        maint = bool((resolve(db, None).get("access") or {}).get("maintenance"))   # same switch the access gate uses
+        try:
+            if parts["database"] == "operational":
+                notices = _notices(db)
+                maint = bool((resolve(db, None).get("access") or {}).get("maintenance"))   # same switch the access gate uses
+        except Exception: parts["database"] = "outage"      # lost between the two: this page answers, above all then
     finally: db.close()
     rank = {"operational": 0, "info": 0, "degraded": 1, "outage": 2}
     for n in notices:

@@ -200,8 +200,11 @@ def purge_user(db: Session, u: M.User, by: str):
     db.flush()   # what the caller has set on u (the deletion dates) must not be lost by reading it again
     db.refresh(u, with_for_update=True)   # the person's row first, as everything else takes it: deleting the rest first would be a circle with a block or a Safe Arrival
     from . import leaving as LV; LV.forget(db, uid)
+    from .look_recipe import forget
+    forget(db, list(db.scalars(select(M.Spark.id).where(M.Spark.author_id == uid)))); db.flush()   # words on Blinks (KV by Blink id)
     left = erase_steps(db, uid)   # every step that can fail on its own; what failed is tried again (purge_due)
     for pr in db.scalars(select(M.Product).where(M.Product.creator_id == uid)): pr.active = False
+
     names = []
     for mf in db.scalars(select(M.MediaFile).where(M.MediaFile.owner_id == uid)):
         names.append(media_name(mf)); mf.scan_status = "blocked"; mf.scan_note = "owner deleted"
@@ -257,10 +260,18 @@ def purge_loop(stop: threading.Event, every_sec: int = 3600):
         try:
             n = purge_due(db)
             if n: log.warning("erased %d accounts past their deletion date", n)
+            from .chat_privacy import sweep
+            sweep(db)        # R44 item 4: chat messages past their removal time (held chats are skipped)
+            from .chat_games import sweep as games_sweep; games_sweep(db)   # R44 item 8: open games past 24 h end
+            for _mod, _fn in (("game_play", "sweep"), ("ai_search", "sweep"), ("ai_feed", "sweep"), ("ai_suggest", "sweep")):   # R77 stale match waits, R71 search marks: each on its own
+                try: getattr(__import__(f"app.{_mod}", fromlist=[_fn]), _fn)(db)
+                except Exception: log.exception("%s sweep failed", _mod); db.rollback()
             from .routes_chat import purge_moods
             m = purge_moods(db)
             if m: log.info("purged %d expired Moods", m)
         except Exception: log.exception("purge loop failed"); db.rollback()
+        try: from .push import sweep_caps; sweep_caps(db)
+        except Exception: log.exception("the sweep of phones' channels failed"); db.rollback()
         finally: db.close()
 
 @router.get("/admin/privacy/purge-left")
@@ -318,7 +329,7 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
     return {"exportedAt": M.now_ms(), "format": "vibeloop-export/1",
             "account": {"id": u.id, "handle": u.handle, "name": u.name, "email": u.email, "role": u.role, "createdAt": u.created_at, "twoFactor": bool(u.totp_secret)},
             "profile": u.profile or {}, "social": getattr(u, "social", None) or {}, "settings": settings,
-            "posts": [{"id": p.id, "at": p.at, "kind": p.kind, "text": p.text, "media": p.media_url, "hidden": p.hidden} for p in posts],
+            "posts": [{"id": p.id, "at": p.at, "kind": p.kind, "text": p.text, "media": p.media_url, "hidden": p.hidden, **_on_photo(p)} for p in posts],
             "comments": [{"id": c.id, "post": c.post_id, "text": c.text, "at": c.at} for c in comments],
             "media": [{"id": m.id, "kind": m.kind, "mime": m.mime, "size": m.size, "at": m.at, "status": m.scan_status} for m in media],
             "chats": chats, "incomplete": incomplete, **({"chatsNote": no_chats} if no_chats else {}),
@@ -411,7 +422,7 @@ def admin_appeals(status: str = "open", a: M.User = Depends(STAFF), db: Session 
     out = []
     for ap, usr in db.execute(q).all():
         d = appeal_json(ap, usr)
-        if ap.kind == "post" and (p := db.get(M.Post, ap.target)): d["content"] = {"text": p.text, "media": p.media_url}
+        if ap.kind == "post" and (p := db.get(M.Post, ap.target)): d["content"] = {"text": p.text, "media": p.media_url, **_on_photo(p)}
         if ap.kind == "media" and (m := db.get(M.MediaFile, ap.target)): d["content"] = {"mediaId": m.id, "kind": m.kind, "status": m.scan_status, "note": m.scan_note}
         out.append(d)
     return out
@@ -474,7 +485,7 @@ def check_message(db: Session, u: M.User, c: M.Conv, text: str):
         from .v2common import are_friends
         first_here = not db.scalar(select(M.ChatMsg.id).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender == u.id).limit(1))
         if first_here and others and not are_friends(db, u.id, others[0]):
-            started = db.scalar(select(func.count(func.distinct(M.ChatMsg.conv_id))).where(M.ChatMsg.sender == u.id, M.ChatMsg.at > now - HOUR))
+            started = db.scalar(select(func.count(func.distinct(M.ChatMsg.conv_id))).where(M.ChatMsg.sender == u.id, M.ChatMsg.at > now - HOUR, M.ChatMsg.at <= now))
             if started >= ua(db, "spam.newAccountDmPerHour"):
                 db.add(M.SpamFlag(user_id=u.id, kind="new_account_burst", detail=f"{started} new chats in 1 h")); db.commit()
                 raise HTTPException(429, "New accounts can start only a few chats per hour — try again later")
@@ -498,7 +509,7 @@ def suspicion(db: Session, u: M.User) -> tuple[int, list[str]]:
     if flags: score += min(40, 20 * flags); why.append(f"{flags} spam flag(s)")
     reports = db.scalar(select(func.count()).select_from(M.Report).where(M.Report.target == u.id)) or 0
     if reports: score += min(30, 10 * reports); why.append(f"{reports} report(s)")
-    sent = db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.sender == u.id, M.ChatMsg.at > now - DAY)) or 0
+    sent = db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.sender == u.id, M.ChatMsg.at > now - DAY, M.ChatMsg.at <= now)) or 0
     if sent > 300: score += 20; why.append(f"{sent} messages in 24 h")
     return min(100, score), why
 
@@ -713,6 +724,11 @@ def _gc_hash(uid: str, code: str) -> str:
     import hmac
     from .config import OTP_SECRET
     return hmac.new(OTP_SECRET, f"gc:{uid}:{code}".encode(), hashlib.sha256).hexdigest()
+
+def _on_photo(p: M.Post) -> dict:
+    from .layers import post_words
+    w = post_words(p.canvas); return {"textOnPhoto": w} if w else {}
+
 def is_teen(u: M.User) -> bool:
     from .adult import is_minor
     return is_minor(u)

@@ -44,11 +44,11 @@ def test_four_eyes_send_and_stats(client, admin):
 def test_schedule_segment_cancel(client, admin):
     from app import campaigns
     consent_all()
-    db = SessionLocal(); u = db.get(M.User, "u4"); u.state = "ZZ"; t = db.get(M.User, "u6"); t.state = "ZZ"; t.profile = {**(t.profile or {}), "teen": True}; db.commit(); db.close()
-    assert client.post("/admin/campaigns/preview", json={"states": ["ZZ"]}, headers=admin).json()["audience"] == 1  # teen excluded
-    assert client.post("/admin/campaigns/preview", json={"states": ["ZZ"], "includeTeens": True}, headers=admin).json()["audience"] == 2
+    db = SessionLocal(); u = db.get(M.User, "u4"); u.state = "LD"; t = db.get(M.User, "u6"); t.state = "LD"; t.profile = {**(t.profile or {}), "teen": True}; db.commit(); db.close()
+    assert client.post("/admin/campaigns/preview", json={"states": ["LD"]}, headers=admin).json()["audience"] == 1  # teen excluded
+    assert client.post("/admin/campaigns/preview", json={"states": ["LD"], "includeTeens": True}, headers=admin).json()["audience"] == 2
     later = M.now_ms() + 3_600_000
-    c = client.post("/admin/campaigns", json={"title": "Pongal", "body": "Happy Pongal", "segment": {"states": ["ZZ"]}, "sendAt": later}, headers=admin).json()
+    c = client.post("/admin/campaigns", json={"title": "Pongal", "body": "Happy Pongal", "segment": {"states": ["LD"]}, "sendAt": later}, headers=admin).json()
     db = SessionLocal(); x = db.get(M.User, "u5"); x.role = "owner"; db.commit(); email = x.email; db.close()
     other = login(client, email)
     assert client.post(f"/admin/campaigns/{c['id']}/approve", headers=other).json()["status"] == "scheduled"

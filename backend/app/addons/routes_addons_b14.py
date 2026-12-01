@@ -405,7 +405,7 @@ def vnote_list(cid: str, u: M.User = Depends(current_user), db: Session = Depend
     need(db, u, F_VN, "Voice Note Notes"); c = conv_for(db, cid, u)
     from ..routes_chat import visible
     t = now_ms()
-    msgs = [m for m in db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.kind == "voice", M.ChatMsg.deleted == False)  # noqa: E712
+    msgs = [m for m in db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.kind == "voice", M.ChatMsg.deleted == False, M.ChatMsg.at <= now_ms())  # noqa: E712
                                  .order_by(M.ChatMsg.at.desc()).limit(60)) if visible(m, u, t)]
     notes = {n.msg_id: n for n in db.scalars(select(B14VoiceNote).where(B14VoiceNote.msg_id.in_([m.id for m in msgs] or ["-"])))}
     return [vnote_row(db, m, notes.get(m.id), u) for m in msgs]
@@ -471,13 +471,13 @@ def streak_for(db: Session, c: M.Conv, u: M.User, tz: int) -> dict:
 
 @router.get("/addons/b14/convs/{cid}/streak")
 def streak_get(cid: str, tz: int = Query(330, ge=-720, le=840), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_CS, "Chat Streak"); c = conv_for(db, cid, u)
-    if c.group or len(c.members) != 2: raise HTTPException(400, "Chat Streak is for one-to-one chats")
+    need(db, u, F_CS, "Chat Flame"); c = conv_for(db, cid, u)
+    if c.group or len(c.members) != 2: raise HTTPException(400, "Chat Flame is for one-to-one chats")
     return streak_for(db, c, u, tz)
 
 @router.get("/addons/b14/streaks")
 def streaks_all(tz: int = Query(330, ge=-720, le=840), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_CS, "Chat Streak")
+    need(db, u, F_CS, "Chat Flame")
     convs = db.scalars(select(M.Conv).where(M.Conv.group == False, M.has_member(M.Conv.members, u.id)).limit(60)).all()  # noqa: E712
     out = [s for s in (streak_for(db, c, u, tz) for c in convs if len(c.members) == 2) if s["current"] or s["best"]]
     out.sort(key=lambda s: (-s["current"], -s["best"]))
@@ -487,7 +487,7 @@ def streaks_all(tz: int = Query(330, ge=-720, le=840), u: M.User = Depends(curre
 # Admin
 # =====================================================================
 ITEMS = [("Night Owl Mode", "nightOwl", B14NightOwl), ("Group Roles", "groupRoles", B14GroupRole), ("Shared Shopping List", "shopList", B14ShopItem),
-         ("Polls with Deadlines", "deadlinePolls", B14Poll), ("Voice Note Notes", "voiceNoteNotes", B14VoiceNote), ("Chat Streak", "chatStreak", B14StreakBest)]
+         ("Polls with Deadlines", "deadlinePolls", B14Poll), ("Voice Note Notes", "voiceNoteNotes", B14VoiceNote), ("Chat Flame", "chatStreak", B14StreakBest)]
 
 @router.get("/admin/addons/b14")
 def admin_b14(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):

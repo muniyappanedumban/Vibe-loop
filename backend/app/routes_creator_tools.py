@@ -251,18 +251,28 @@ def add_research(b: dict = Body(...), u: M.User = Depends(current_user), db: Ses
 REASONS = ("i_am_in_it", "private_info", "my_content", "outdated", "other")
 
 
+def _rr_box(db, owner: str, *others):
+    """The requests to this person, under the row's lock and read again, as a copy. The people first: an erasure holds the person and then wants what is theirs, and the Notices point at them."""
+    import copy
+    from .kvutil import kv_lock
+    db.scalars(select(M.User.id).where(M.User.id.in_({owner, *others})).order_by(M.User.id).with_for_update(read=True, key_share=True)).all()
+    row = kv_lock(db, "ctool", f"rr:{owner}", {"items": []}); v = row.value.get("items") if isinstance(row.value, dict) else None
+    return row, copy.deepcopy(v) if isinstance(v, list) else []
+
+
 @router.post("/posts/{pid}/removal-request")
 def removal_request(pid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u); p = db.get(M.Post, pid)
-    if not p or p.hidden or p.author_id == u.id or p.audience == "quiet": raise HTTPException(404, "Drop not found")      # "Only me": nobody else learns it is there
+    if not p or p.hidden or p.publish_at is not None or p.author_id == u.id or p.audience == "quiet": raise HTTPException(404, "Drop not found")      # "Only me": nobody else learns it is there; out already
     from .v2common import blocked_between
     if blocked_between(db, u.id, p.author_id): raise HTTPException(404, "Drop not found")
     r = b.get("reason"); note = str(b.get("note", "")).strip()[:300]
     if r not in REASONS: raise HTTPException(400, "reason: " + "|".join(REASONS))
-    box = _kv(db, f"rr:{p.author_id}", {"items": []})["items"]
+    row, box = _rr_box(db, p.author_id, u.id)
+    if not db.get(M.Post, pid, populate_existing=True) or (db.get(M.User, p.author_id).settings or {}).get("deletedAt"): db.rollback(); raise HTTPException(404, "Drop not found")      # erased while this waited
     if any(x["postId"] == pid and x["from"] == u.id and x["status"] == "open" for x in box): raise HTTPException(409, "You already asked about this Drop")
     it = {"id": M.nid("rr"), "postId": pid, "from": u.id, "reason": r, "note": note, "status": "open", "at": M.now_ms()}
-    _put(db, f"rr:{p.author_id}", {"items": [*box, it][-500:]})
+    row.value = {"items": [*box, it][-500:]}
     db.add(M.Notice(user_id=p.author_id, kind="system", title="Someone asked you to remove a Drop", body=note[:120] or r, route="RemovalRequests"))
     db.commit(); return {"status": "open"}
 
@@ -279,13 +289,14 @@ def my_removal_requests(u: M.User = Depends(current_user), db: Session = Depends
 def decide_removal(rid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u); st = b.get("status")
     if st not in ("removed", "kept"): raise HTTPException(400, "status removed|kept")
-    box = [dict(x) for x in _kv(db, f"rr:{u.id}", {"items": []})["items"]]; x = next((x for x in box if x["id"] == rid), None)
+    asker = next((x["from"] for x in _kv(db, f"rr:{u.id}", {"items": []})["items"] if x["id"] == rid), u.id)
+    row, box = _rr_box(db, u.id, asker); x = next((x for x in box if x["id"] == rid), None)
     if not x or x["status"] != "open": raise HTTPException(404, "Request not found")
     x["status"] = st; x["decidedAt"] = M.now_ms()
     if st == "removed":
         p = db.get(M.Post, x["postId"])
         if p and p.author_id == u.id: p.hidden = True
-    _put(db, f"rr:{u.id}", {"items": box})
+    row.value = {"items": box}
     db.add(M.Notice(user_id=x["from"], kind="system", title="Your removal request was answered", body="The Drop was taken down" if st == "removed" else "The creator kept the Drop up", route="Notifications"))
     audit(db, u.handle, "removal." + st, x["postId"]); db.commit(); return {"status": st}
 
@@ -365,12 +376,12 @@ def public_series(sid: str, u: M.User = Depends(current_user), db: Session = Dep
     s = next((x for x in _series_list(db, o) if x["id"] == sid), None) if o else None
     if not s: raise HTTPException(404, "Series not found")
     from .v2common import blocked_between
-    if blocked_between(db, u.id, o) and o != u.id or gone_for(u, db.get(M.User, o)): raise HTTPException(404, "Series not found")
-    from .routes_feed import can_see
-    vis = []
-    for pid in s["posts"]:
-        p = db.get(M.Post, pid)
-        if p and not p.hidden and (o == u.id or p.audience == "public" and can_see(db, p, u)): vis.append({"id": p.id, "text": (p.text or "")[:120], "at": p.at})
+    from .private_account import is_private
+    from .routes_feed import viewable_posts
+    a = db.get(M.User, o)
+    if o != u.id and (a is None or a.suspended or (a.settings or {}).get("deletedAt") or blocked_between(db, u.id, o) or gone_for(u, a) or (is_private(a) and not db.get(M.Edge, (u.id, "follow", o)))): raise HTTPException(404, "Series not found")      # its name too is theirs to show
+    ids = s["posts"]; may = viewable_posts(db, ids, u); by = {p.id: p for p in db.scalars(select(M.Post).where(M.Post.id.in_(ids or [""])))}
+    vis = [{"id": p.id, "text": (p.text or "")[:120], "at": p.at} for p in (by[i] for i in ids if i in may and i in by) if o == u.id or (p.audience == "public" and p.author_id == o)]
     return {"id": sid, "title": s["title"], "episodes": vis, "planned": len(s["plan"]) if o == u.id else None}
 
 

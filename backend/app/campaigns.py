@@ -38,7 +38,7 @@ class Campaign(Base):
 
 class Segment(BaseModel):
     countries: list[str] = Field(default_factory=list, max_length=50)
-    states: list[str] = Field(default_factory=list, max_length=60)
+    states: list[__import__('app.india_types', fromlist=['INState']).INState] = Field(default_factory=list, max_length=60)
     districts: list[str] = Field(default_factory=list, max_length=200)   # EM-11-016: "TN:coimbatore" or a district name
     pins: list[str] = Field(default_factory=list, max_length=500)        # EM-11-016: 6-digit PIN codes
 

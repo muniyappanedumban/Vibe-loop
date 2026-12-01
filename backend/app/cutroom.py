@@ -79,7 +79,7 @@ def create(b: JobIn, u: M.User = Depends(current_user), db: Session = Depends(ge
     for c in b.clips:
         mf = db.get(M.MediaFile, c.mediaUrl.split("/")[-1].split(".")[0])
         if not mf or mf.owner_id != u.id or mf.kind != "video": raise HTTPException(400, "Use your own uploaded video clips")
-        if mf.view_once: raise HTTPException(400, "Snap media can't be reused")
+        if mf.view_once: raise HTTPException(400, "Zap media can't be reused")
         dur = mf.duration_sec or 0
         end = min(c.end if c.end is not None else dur or 600, dur or 600)
         if end <= c.start: raise HTTPException(400, "Each clip's end must be after its start")

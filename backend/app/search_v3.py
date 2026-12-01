@@ -82,11 +82,11 @@ def _tags(db, u, q, limit):
 
 def _hoods(db, u, q, limit):
     from .routes_search2 import hoods
-    return [(t.id, t.name, t.about or "", [t.name, t.about or ""], {"open": t.open}) for t in hoods(db, q, limit)]
+    return [(t.id, t.name, t.about or "", [t.name, t.about or ""], {"open": t.open}) for t in hoods(db, q, limit, u.id)]
 
 def _loops(db, u, q, limit):
     from .routes_search2 import loops
-    return [(l.id, l.title, l.template, [l.title], {}) for l in loops(db, q, limit)]
+    return [(l.id, l.title, l.template, [l.title], {}) for l in loops(db, u, q, limit)]
 
 FINDERS = {"people": _people, "posts": _posts, "tags": _tags, "hoods": _hoods, "loops": _loops}
 MODULE_TYPES = {"glow": ("people", "posts", "tags", "loops"), "hush": ("people", "hoods")}
@@ -109,6 +109,8 @@ def run(db: Session, u: M.User, q: str, type: str, module: str, limit: int) -> d
                 if k not in best or RANK[lv] < RANK[best[k]["match"]]:
                     best[k] = {"type": t, "id": rid, "title": title, "sub": sub, "match": lv, **extra}
     items = sorted(best.values(), key=lambda x: (RANK[x["match"]], types.index(x["type"])))
+    if module == "glow":
+        from . import ai_search; items = ai_search.reorder(db, u, nq, items, RANK, types)   # R71: learned order inside a match level (OFF)
     strong = [x for x in items if x["match"] not in ("typo",) and not (x["match"] == "synonym" and any(y["match"] == "exact" for y in items))]
     weak = [x for x in items if x not in strong]
     if not strong: strong, weak = [], items  # nothing really matched: everything found is shown as related, apart
@@ -122,6 +124,9 @@ def search_v3(req: Request, q: str = Query(..., min_length=1, max_length=60), ty
     enforce_write("search", u.id, client_ip(req))
     out = run(db, u, q, type, module, limit)
     from .safe_search import apply as _safe; out = _safe(db, u, out)  # EM-13-098
+    if module == "glow" and out.get("results"):
+        from . import ai_search
+        if ai_search.ai.on(db, u, ai_search.NAME, "glow"): out["clickToken"] = ai_search.token(u, out["normalized"], out["results"])   # R71 (OFF)
     if save and not out.get("restricted"):
         from .routes_search2 import save_history
         save_history(db, u, out["normalized"], module); db.commit()
@@ -167,3 +172,10 @@ def put_res(b: dict, module: Literal["glow", "hush"] = "glow", a: M.User = Depen
 def test_search(q: str = Query(..., min_length=1, max_length=60), module: Literal["glow", "hush"] = "glow", a: M.User = Depends(CFG), db: Session = Depends(get_db)):
     """Preview what search returns for this query, as seen by the staff member running it."""
     return run(db, a, q, "all", module, 10)
+
+
+def _insert_ignore(db: Session, ns: str, key: str, value: dict) -> bool:
+    """True when this call made the row (two at once: only one wins)."""
+    from sqlalchemy.dialects import postgresql, sqlite
+    ins = (postgresql if db.bind.dialect.name == "postgresql" else sqlite).insert
+    return db.execute(ins(M.KV).values(ns=ns, key=key, value=value).on_conflict_do_nothing().returning(M.KV.key)).first() is not None   # RETURNING: a row only when this call made it

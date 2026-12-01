@@ -314,7 +314,7 @@ def dice_settle(did: str, b: Settle, u: M.User = Depends(current_user), db: Sess
 F_GP = "addons.hush.giftPool"
 class GiftIn(BaseModel):
     forName: str = Field(min_length=1, max_length=80); idea: str = Field(default="", max_length=140)
-    target: int = Field(gt=0, le=100_000_000); currency: str = Field(default="INR", pattern=r"^[A-Z]{3}$")
+    target: int = Field(gt=0, le=100_000_000); currency: str = Field(default="INR", pattern=r"^INR$")
 class Pledge(BaseModel): amount: int = Field(ge=0, le=100_000_000)  # 0 withdraws
 
 def gift_json(db: Session, g: B6Gift, u: M.User) -> dict:

@@ -31,7 +31,7 @@ NS, OFF = "duet", "duet_off"
 
 def _enabled(db: Session, u: M.User):
     from .realtime import feature
-    if not feature(db, u, "duets"): raise HTTPException(503, "Duets aren't turned on yet")
+    if not feature(db, u, "duets"): raise HTTPException(503, "Pairclips aren't turned on yet")
 
 def duets_allowed(u: M.User) -> bool:
     """For the whole account: never of someone under 18, else what they chose."""
@@ -108,7 +108,7 @@ def post_setting(pid: str, b: AllowIn, u: M.User = Depends(current_user), db: Se
 @router.put("/me/duet-settings")
 def account_setting(b: AllowIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_trust import is_teen
-    if b.allow and is_teen(u): raise HTTPException(403, "Duets of under-18s' videos are always off")
+    if b.allow and is_teen(u): raise HTTPException(403, "Pairclips of under-18s' videos are always off")
     from .private_account import fresh_settings; fresh_settings(db, u)
     u.settings = {**(u.settings or {}), "allowDuets": b.allow}
     audit(db, u.handle, "settings.duets", str(b.allow)); db.commit()

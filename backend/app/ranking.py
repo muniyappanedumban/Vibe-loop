@@ -12,10 +12,12 @@ from sqlalchemy import select, func, Integer
 from sqlalchemy.orm import Session
 from . import models as M
 
+from .config_resolver import BASE as _BASE
+_BASE["features"].setdefault("locationDiscovery", False)   # R53: admin switch for location as a ranking signal (OFF)
 DEFAULTS = {
     "version": 1,
     "weights": {"recency": 1.0, "relationship": 0.8, "interaction": 0.6, "engagement": 0.7, "completion": 0.5, "category": 0.4,
-                "search": 0.3, "skip": 0.6},
+                "search": 0.3, "skip": 0.6, "location": 0.0},   # R53: location is one signal, weight 0 until the admin sets one (never "nearby first")
     "halfLifeHours": 18, "windowDays": 14, "candidateLimit": 600,
     "maxPerAuthorPerPage": 2, "maxSameCategoryRun": 3,
     "safetyReportThreshold": 3, "trendingWindowHours": 48, "pageSize": 20,
@@ -131,14 +133,20 @@ def user_context(db: Session, u: M.User, cfg: dict | None = None) -> dict:
     ni = {k: set() for k in NI_KINDS.values()}
     for kind, target in db.execute(select(M.Edge.kind, M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind.in_(list(NI_KINDS.values())))).all():
         ni[kind].add(target.lower() if kind == "ni_topic" else target)
-    dial = (u.social or {}).get("feedDial") or {}
+    from .realtime import feature
+    dial = ((u.social or {}).get("feedDial") or {}) if feature(db, u, "feedDial") else {}      # switched off: what was saved shapes nothing, as in /feed
     if not pers["activity"]:  # activity-based personalization off: only explicit choices count
         inter_authors, liked_interests, seen, skips, terms, n_views = {}, {}, set(), {}, set(), 0
     from .content_prefs import active
     prefs = active(db, u, "glow")
     chosen |= prefs["interested"].get("topic", set())                       # "Interested" in a topic counts like a chosen interest
     for a in prefs["interested"].get("author", set()): inter_authors[a] = inter_authors.get(a, 0) + 6
-    return {"follows": follows, "friends": friends, "interactions": inter_authors, "likedInterests": liked_interests, "chosen": chosen, "ni": ni, "prefs": prefs,
+    from .realtime import feature as _f
+    disc = ((u.settings or {}).get("discovery") or {})
+    # R53 location discovery: coarse (a state, never a point), only with the admin switch AND the person's own yes; a place they
+    # chose by hand wins over their profile's state. Nothing about anybody's exact place is read.
+    state = (disc.get("state") or u.state or "").upper()[:4] if _f(db, u, "locationDiscovery") and disc.get("useLocation") is True else ""
+    return {"state": state, "authorStates": {}, "follows": follows, "friends": friends, "interactions": inter_authors, "likedInterests": liked_interests, "chosen": chosen, "ni": ni, "prefs": prefs,
             "seen": seen, "skips": {a: n for a, n in skips.items() if n >= 2}, "searchTerms": terms, "views": n_views,
             "coldStart": n_views < int(cfg["coldStartViews"]),
             "friendsDial": float(dial.get("friends", 0.5)), "hypeDial": float(dial.get("hype", 0.5))}
@@ -164,7 +172,11 @@ def features(p: M.Post, ctx: dict, eng: dict, comp: dict, now: int, cfg: dict) -
     words = {(p.interest or "").lower(), *[str(t).lower().lstrip("#") for t in (p.tags or [])]} - {""}
     search = 1.0 if terms and (words & terms or any(t in (p.text or "").lower() for t in terms if len(t) >= 4)) else 0.0
     skip = min(1.0, ctx.get("skips", {}).get(p.author_id, 0) / 4)
-    return {"recency": 0.5 ** (age_h / cfg["halfLifeHours"]), "relationship": rel, "interaction": min(1.0, ctx["interactions"].get(p.author_id, 0) / 6),
+    loc = 0.0
+    if ctx.get("state"):
+        from .india_states import codes
+        loc = 1.0 if (ctx.get("authorStates") or {}).get(p.author_id, "").upper() in codes(ctx["state"]) else 0.0
+    return {"location": loc, "recency": 0.5 ** (age_h / cfg["halfLifeHours"]), "relationship": rel, "interaction": min(1.0, ctx["interactions"].get(p.author_id, 0) / 6),
             "engagement": eng_score, "completion": comp.get(p.id, 0.0), "category": cat, "search": search, "skip": skip,
             "seen": p.id in ctx.get("seen", set())}
 
@@ -212,3 +224,11 @@ def diversify(ranked: list[M.Post], cfg: dict) -> list[M.Post]:
         if pick is None: pick = 0  # nothing satisfies the caps: keep going rather than drop content
         out.append(rest.pop(pick))
     return out
+
+
+
+def attach_states(db: Session, posts, ctx: dict) -> None:
+    """One query for the candidates' authors' states, only when the person uses location discovery."""
+    if not ctx.get("state"): return
+    ids = {p.author_id for p in posts}
+    ctx["authorStates"] = {i: (st or "") for i, st in db.execute(select(M.User.id, M.User.state).where(M.User.id.in_(ids or {""}))).all()}

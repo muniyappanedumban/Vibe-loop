@@ -73,7 +73,8 @@ def test_row1664_release_visibility_is_one_of_the_three(client, riya):
     rights = {"rights": True, "music": True, "consent": True}
     for v in ("everyone", "private", "", "PUBLIC"):
         assert client.post("/loops/l1/publish", headers=riya, json={"visibility": v, "approvalToken": tok(f"l1:{v}"), "rights": rights}).status_code == 422, v
-    assert client.post("/loops/l1/publish", headers=riya, json={"visibility": "unlisted", "approvalToken": tok("l1:unlisted"), "rights": rights}).status_code == 200
+    assert client.post("/loops/l1/publish", headers=riya, json={"visibility": "unlisted", "approvalToken": tok("l1:unlisted"), "rights": rights}).status_code == 422   # 0b35857c: public only
+    assert client.post("/loops/l1/publish", headers=riya, json={"visibility": "public", "approvalToken": tok("l1:public"), "rights": rights}).status_code == 200
 
 
 def test_row1666_a_release_names_who_approved_it_and_the_token(client, riya):

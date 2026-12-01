@@ -10,6 +10,6 @@ SETTINGS: list[dict] = [
     _s("addons.hush.meetingNotes", "hush", "Add-on: Meeting Notes (chat notes with assigned action items)", "bool", True, True),
     _s("addons.hush.memoryJar", "hush", "Add-on: Memory Jar (save favourite messages into a chat's shared jar)", "bool", True, True),
     _s("addons.hush.memoryJarMax", "hush", "Memory Jar: most saved messages per chat", "int", 500, True, min=10, max=5000),
-    _s("addons.hush.kindnessStreak", "hush", "Add-on: Kindness Streak (a kind note to a friend each day, streak per pair)", "bool", True, True),
+    _s("addons.hush.kindnessStreak", "hush", "Add-on: Kindness Flame (a kind note to a friend each day, streak per pair)", "bool", True, True),
     _s("addons.hush.quietReply", "hush", "Add-on: Quiet Reply (personal away note during chosen hours)", "bool", True, True),
 ]
