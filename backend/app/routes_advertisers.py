@@ -41,7 +41,7 @@ HOUR = 3_600_000
 CATEGORIES = ("retail", "food", "education", "entertainment", "tech", "services", "travel", "beauty", "fitness", "local", "other")
 RESTRICTED = ("alcohol", "gambling", "dating", "finance_risky")  # always adults-only; staff decide case by case
 POLICY_DEFAULTS = {"maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000,
-                   "placements": ["feed", "explore"], "requireVerified": True}
+                   "placements": ["feed", "explore"], "requireVerified": True, "personalization": False}   # R32: admin-only, OFF
 
 
 def policy(db: Session) -> dict:
@@ -75,8 +75,17 @@ def book_revenue(db: Session, c: A.Campaign, amount: int, key: str):
     L._add(db, account="platform", creator_id=None, kind="campaign", gross=amount, commission=amount, net=amount, status="booked", idem=f"adspend:{key}", note=f"campaign {c.id}")
     from . import journal; journal.on_ad_spend(db, c.advertiser_id, amount, key, c.id)  # wallet liability → recognised ad revenue
 
+def advertiser_type(db: Session, a: A.Advertiser) -> str:
+    """Owner R26 advertiser types. 'professional' = the owner's account mode is professional/organisation; 'normal' = a regular
+    account that set up a business account. Admin house ads are not advertisers at all: staff create them (routes_ads, /admin/ads)
+    and they are labelled 'house'. Derived, never stored, so it follows the account mode. No type changes any rule yet: per-type
+    limits or prices are the owner's to decide (listed), not guessed here."""
+    u = db.get(M.User, a.owner_id)
+    from .routes_account_mode import account_mode
+    return "professional" if u and account_mode(db, u) in ("professional", "organisation") else "normal"
+
 def adv_json(a: A.Advertiser, db: Session) -> dict:
-    return {"id": a.id, "ownerId": a.owner_id, "businessName": a.business_name, "legalName": a.legal_name, "email": a.email, "phone": a.phone,
+    return {"id": a.id, "advertiserType": advertiser_type(db, a), "ownerId": a.owner_id, "businessName": a.business_name, "legalName": a.legal_name, "email": a.email, "phone": a.phone,
             "category": a.category, "website": a.website, "address": a.address, "taxId": a.tax_id, "representative": a.representative,
             "status": a.status, "reviewNote": a.review_note, "wallet": wallet(db, a.id), "at": a.at}
 
@@ -149,7 +158,7 @@ class CampaignIn(BaseModel):
     dailyCap: int | None = Field(default=None, ge=100)
     startAt: int; endAt: int
     targeting: dict = Field(default_factory=dict)
-    placements: list[Literal["feed", "explore", "flicks", "blinks"]] = Field(default_factory=lambda: ["feed"], min_length=1)
+    placements: list[Literal["feed", "explore", "flicks", "blinks", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"]] = Field(default_factory=lambda: ["feed"], min_length=1)
 
 def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     pol = policy(db)
@@ -264,7 +273,7 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int) -> boo
     if not ZN.allowed(u, t): return False  # #177 ZoneLock (fail closed for paid campaigns)
     if t.get("interests"):
         from .ads_auction import personalized
-        if not personalized(u): return False  # interest-targeted campaigns reach only known adults who switched personalized ads on
+        if not personalized(u, db): return False  # interest-targeted campaigns reach only known adults who switched personalized ads on
         mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])}
         if not mine & {str(x).lower() for x in t["interests"]}: return False
     if c.spent >= c.budget: return False
@@ -409,19 +418,23 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
             lo, hi = ranges[k]
             if not isinstance(v, int) or not lo <= v <= hi: raise HTTPException(400, f"{k} must be {lo}–{hi}")
         elif k == "placements":
-            if not isinstance(v, list) or not v or any(x not in ("feed", "explore", "flicks", "blinks") for x in v): raise HTTPException(400, "placements: feed, explore, flicks, blinks only (never Hush, calls or Vault)")
+            if not isinstance(v, list) or not v or any(x not in _AU.PLACEMENTS for x in v): raise HTTPException(400, "placements: feed, explore, flicks, blinks, hush_inbox, hush_moods, hush_channels, hush_directory only (never chats, calls or Vault)")
         elif k in ("ctrPrior", "viewPrior"):
             pass
-        elif k == "requireVerified":
-            if not isinstance(v, bool): raise HTTPException(400, "requireVerified must be true/false")
+        elif k in ("requireVerified", "personalization"):
+            if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
         else: raise HTTPException(400, f"Unknown setting: {k}")
         p[k] = v
     db.merge(M.KV(ns="ads", key="policy", value=p)); audit(db, a.handle, "ads.policy", str(p)); db.commit(); return p
 
 @router.get("/admin/advertisers")
-def list_advertisers(status: str | None = None, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def list_advertisers(status: str | None = None, type: str | None = Query(default=None, pattern="^(normal|professional)$"), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     q = select(A.Advertiser).order_by(A.Advertiser.at.desc()).limit(500)
     if status: q = q.where(A.Advertiser.status == status)
+    if type:   # in SQL before the limit, so a long list never hides matches (vibeloop2)
+        from .routes_account_mode import NS as ACCT_NS
+        pro = select(M.KV.key).where(M.KV.ns == ACCT_NS, M.KV.value["mode"].as_string().in_(("professional", "organisation")))
+        q = q.where(A.Advertiser.owner_id.in_(pro) if type == "professional" else A.Advertiser.owner_id.not_in(pro))
     return [adv_json(x, db) for x in db.scalars(q)]
 
 class VerifyIn(BaseModel):
@@ -554,10 +567,10 @@ class AdPrefsIn(BaseModel):
     personalized: bool
 
 @router.get("/me/ad-preferences")
-def get_ad_prefs(u: M.User = Depends(current_user)):
+def get_ad_prefs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .ads_auction import known_adult, personalized
     adult, teen = known_adult(u), bool((u.profile or {}).get("teen"))
-    return {"personalized": personalized(u), "canPersonalize": adult, "hiddenAds": len(hidden_ads(u)),
+    return {"personalized": personalized(u, db), "canPersonalize": adult, "hiddenAds": len(hidden_ads(u)),
             "explain": "Personalized ads use only the interests you chose. Sponsored posts never use your messages, Moods, location history or "
                        "anything private. They are off until you turn them on; off, you still see sponsored posts, ranked only by where they appear." +
                        (" Personalized ads are always off for accounts under 18." if teen else "" if adult else " They need a date of birth that says you are 18 or more.")}
@@ -569,4 +582,4 @@ def put_ad_prefs(b: AdPrefsIn, u: M.User = Depends(current_user), db: Session = 
     if b.personalized and not known_adult(u): raise HTTPException(403, "Personalized ads need a date of birth that says you are 18 or more")
     soc = dict(u.social or {}); soc["adPrefs"] = {**(soc.get("adPrefs") or {}), "personalized": b.personalized}; u.social = soc
     audit(db, u.handle, "ads.prefs", f"personalized={b.personalized}"); db.commit()
-    return get_ad_prefs(u)
+    return get_ad_prefs(u, db)

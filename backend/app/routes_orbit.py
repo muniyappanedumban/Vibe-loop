@@ -55,6 +55,15 @@ def _limits(db: Session, u: M.User) -> tuple[list[int], int]:
     return ttl, mv
 
 
+from .config_resolver import BASE as _BASE
+_BASE["features"].setdefault("orbitPrecise", False)   # owner R32: precision is the admin's switch, not the person's; OFF = always approximate
+
+
+def _precision(db: Session, u: M.User, asked: str) -> str:
+    from .realtime import feature
+    return asked if asked == "approx" or feature(db, u, "orbitPrecise") else "approx"   # an older build asking "precise" gets approx
+
+
 def _enabled(db: Session, u: M.User) -> bool:
     from .realtime import feature
     return feature(db, u, "orbit")
@@ -146,10 +155,11 @@ def start(b: ShareIn, u: M.User = Depends(write_limit("orbit_share")), db: Sessi
     for s in _active(db, u.id):
         if s.viewer_id in ids: _end(s, "stopped", t)            # re-sharing replaces the old window/precision
     db.flush()
+    prec = _precision(db, u, b.precision)
     for v in ids:
-        db.add(OrbitShare(owner_id=u.id, viewer_id=v, precision=b.precision, started_at=t, expires_at=exp))
+        db.add(OrbitShare(owner_id=u.id, viewer_id=v, precision=prec, started_at=t, expires_at=exp))
         span = f"{b.ttlMin} min" if b.ttlMin < 60 else f"{b.ttlMin // 60} h" + (f" {b.ttlMin % 60} min" if b.ttlMin % 60 else "")
-        chat_notice(db, v, "orbit", f"{u.name} is sharing their location with you", f"For {span}" + (" · approximate area" if b.precision == "approx" else ""), "Orbit")
+        chat_notice(db, v, "orbit", f"{u.name} is sharing their location with you", f"For {span}" + (" · approximate area" if prec == "approx" else ""), "Orbit")
     db.flush()
     if b.lat is not None and b.lng is not None: _store(db, u.id, b.lat, b.lng)
     db.commit()

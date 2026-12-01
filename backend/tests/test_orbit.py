@@ -39,6 +39,7 @@ def test_share_with_friend_approximate_by_default(client, riya, admin):
 
 def test_precise_only_when_chosen_and_per_share(client, riya, admin):
     on(client, admin)
+    r = client.put("/admin/config/base", headers=admin, json={"features": {"orbit": True, "nearby": True, "orbitPrecise": True}}); assert r.status_code == 200   # R32: the admin allows precise
     client.post("/orbit/shares", headers=riya, json={"viewerIds": ["u1"], "ttlMin": 15, "precision": "precise", "lat": 12.971599, "lng": 77.594566})
     client.post("/orbit/shares", headers=riya, json={"viewerIds": ["u3"], "ttlMin": 15})
     p1 = client.get("/orbit/status", headers=u(client, "u1")).json()["withMe"][0]["position"]
@@ -93,3 +94,12 @@ def test_admin_sees_aggregates_only(client, riya, admin):
     assert s["activeShares"] == 2 and s["activeSharers"] == 1 and s["positionsStored"] == 1
     assert "usr_riya" not in str(s) and "12.97" not in str(s)
     assert client.get("/admin/orbit/stats", headers=riya).status_code == 403
+
+
+
+def test_precise_is_the_admins_switch_not_the_persons(client, riya, admin):
+    """Owner R32: with the admin's orbitPrecise OFF (default), an older build asking 'precise' still shares the approximate area."""
+    on(client, admin)
+    client.post("/orbit/shares", headers=riya, json={"viewerIds": ["u1"], "ttlMin": 15, "precision": "precise", "lat": 12.971599, "lng": 77.594566})
+    w = client.get("/orbit/status", headers=u(client, "u1")).json()["withMe"][0]
+    assert w["precision"] == "approx" and (w["position"]["lat"], w["position"]["lng"]) == (12.97, 77.59)
