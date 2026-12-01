@@ -149,3 +149,7 @@ Object.assign(ADDON_SCREENS, { GamesHub });
 // R51 batch 1 games (each OFF unless game_<id>)
 import { GameDots, GameSnakes, GameReaction, GameColours, GameMaze } from '../Games5';
 Object.assign(ADDON_SCREENS, { GameDots, GameSnakes, GameReaction, GameColours, GameMaze });
+
+// R51 batch 2 games
+import { GamePallanguzhi, GameThisOrThat, GameEmoji, GameRiddles, GameDuel } from '../Games5b';
+Object.assign(ADDON_SCREENS, { GamePallanguzhi, GameThisOrThat, GameEmoji, GameRiddles, GameDuel });

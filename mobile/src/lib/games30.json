@@ -35,7 +35,7 @@
    "When the next pit is empty, take the seeds in the pit after it.",
    "Most seeds when no moves remain wins."
   ],
-  "built": false,
+  "built": true,
   "voice": false
  },
  {
@@ -415,7 +415,7 @@
    "Guess the film, food or place it stands for.",
    "First right answer scores."
   ],
-  "built": false,
+  "built": true,
   "voice": false
  },
  {
@@ -453,7 +453,7 @@
    "See how your friends picked.",
    "No right or wrong."
   ],
-  "built": false,
+  "built": true,
   "voice": false
  },
  {
@@ -549,7 +549,7 @@
    "First right answer scores.",
    "Hints cost a point."
   ],
-  "built": false,
+  "built": true,
   "voice": false
  },
  {
@@ -566,7 +566,7 @@
    "Ten questions, ten seconds each.",
    "Faster right answers score more."
   ],
-  "built": false,
+  "built": true,
   "voice": false
  }
 ]
