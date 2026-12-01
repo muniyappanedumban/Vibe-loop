@@ -94,7 +94,8 @@ def _insights(db: Session, u: M.User, p: M.Post) -> dict:
         eng = (db.scalar(select(func.count()).select_from(M.PostReaction).where(M.PostReaction.post_id == p.id, M.PostReaction.at.between(t0, end), _people_ok(db, u, M.PostReaction.user_id))) or 0) + \
               (db.scalar(select(func.count()).select_from(M.Comment).where(M.Comment.post_id == p.id, M.Comment.held == False, M.Comment.at.between(t0, end), _people_ok(db, u, M.Comment.by))) or 0)  # noqa: E712
         saves = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "save", M.Edge.target == p.id, M.Edge.at.between(t0, end), _people_ok(db, u, M.Edge.user_id))) or 0
-        firsts = select(both.c.v, func.min(func.coalesce(o.c.at, 0)).label("f")).select_from(both.outerjoin(o, o.c.v == both.c.v)).group_by(both.c.v).subquery()
+        seen = union(select(o.c.v, o.c.at), select(pd.c.v, pd.c.at)).subquery()       # first sight, organic or paid
+        firsts = select(seen.c.v, func.min(seen.c.at).label("f")).group_by(seen.c.v).subquery()
         fav = db.scalar(select(func.count()).select_from(M.Edge).join(firsts, firsts.c.v == M.Edge.user_id).where(
             M.Edge.kind == "follow", M.Edge.target == u.id, M.Edge.at >= firsts.c.f, M.Edge.at <= firsts.c.f + DAY)) or 0
         src = dict(db.execute(select(o.c.src, func.count(func.distinct(o.c.v))).group_by(o.c.src)).all())

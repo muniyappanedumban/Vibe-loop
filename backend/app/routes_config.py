@@ -103,8 +103,14 @@ def rollback_layer(layer_key: str, version: int, a: M.User = Depends(STAFF), db:
     audit(db, a.handle, "config.layer_rollback", f"{layer_key} to before v{version} -> v{v}"); db.commit(); return {"ok": True, "version": v}
 
 @router.put("/admin/config/{layer_key}")
-def put_layer(layer_key: str, override: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def put_layer(layer_key: str, override: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db), commit: bool = True):
     if err := R.validate_layer(layer_key, override, R.layers(db)): raise HTTPException(400, err)
+    if layer_key.startswith("user:"):        # R67: its own namespace; no global version bump, no cache flush
+        uid = layer_key[5:]
+        if not db.get(M.User, uid): raise HTTPException(404, "No such person")
+        db.merge(M.KV(ns=R.USER_NS, key=uid, value=override)); audit(db, a.handle, "config.user_layer", f"{uid} {sorted(override)}"[:200])
+        if commit: db.commit()
+        return {"ok": True, "version": R.version(db)}
     if err := R.validate_theme_layer(layer_key, override, R.layers(db)): raise HTTPException(422, err)
     cur = db.get(M.KV, ("config", layer_key)); before = cur.value if cur else None
     from .media_publish import files_in, goes_live
@@ -112,11 +118,17 @@ def put_layer(layer_key: str, override: dict = Body(...), a: M.User = Depends(ST
     for f in files_in(override):      # a layer is live when it is saved; files that were in it already were published then (or are old rows: saved again by staff)
         if f not in old: goes_live(db, f, a.id, "A picture in the settings")
     db.merge(M.KV(ns="config", key=layer_key, value=override)); v = bump(db); _snapshot(db, layer_key, before, override, a, v, "put")
-    audit(db, a.handle, "config.layer_put", f"{layer_key} v{v}"); db.commit(); return {"ok": True, "version": v}
+    audit(db, a.handle, "config.layer_put", f"{layer_key} v{v}")
+    if commit: db.commit()
+    return {"ok": True, "version": v}
 
 @router.delete("/admin/config/{layer_key}")
 def del_layer(layer_key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if layer_key == "base": raise HTTPException(400, "The base layer can't be deleted")
+    if layer_key.startswith("user:"):
+        r = db.get(M.KV, (R.USER_NS, layer_key[5:]))
+        if not r: raise HTTPException(404, "No such layer")
+        db.delete(r); audit(db, a.handle, "config.user_layer_delete", layer_key[5:]); db.commit(); return {"ok": True, "version": R.version(db)}
     r = db.get(M.KV, ("config", layer_key))
     if not r: raise HTTPException(404, "No such layer")
     rest = {k: v for k, v in R.layers(db).items() if k != layer_key}
@@ -209,15 +221,19 @@ def effective(db: Session, u: M.User, path: str, client: dict | None = None) -> 
     country = (p.get("country") or "IN").upper()[:2]; lang = (p.get("lang") or m["langs"].get("default", "en")).lower()[:3]
     slab = R.slab_for(R.followers(db, u.id), m["slabs"]); zone = R.zone_for(country, m["zones"], u.state or "", str(p.get("district") or ""), str(p.get("pin") or ""))
     c = client or {}
-    keys = ["base", *R.scope_keys(ls, country, zone, slab, lang, u.role or "", (u.city or "").strip().lower().replace(" ", "-")[:40],
-                                  c.get("platform") or "", c.get("version") or ""), f"user:{u.id}"]
+    plat = c.get("platform") if c.get("platform") in ("android", "ios", "web") else ""
+    cver = c.get("version") if isinstance(c.get("version"), str) and R.APPVER_RE.match(c["version"]) else ""
+    c = {"platform": plat or None, "version": cver or None}; client = c if plat or cver else None
+    ul = R.user_layer(db, u.id)
+    ls = {**ls, **({f"user:{u.id}": ul} if ul else {})}
+    keys = ["base", *R.scope_keys(ls, country, zone, slab, lang, u.role or "", (u.city or "").strip().lower().replace(" ", "-")[:40], plat, cver), f"user:{u.id}"]
     decided = "default"
     for k in keys:
         if k not in ls: continue
         v, has = _at(R._expand(ls[k]), path)
         if has and (not k.startswith("user:") or v is False): decided = k       # a person's layer only ever decides an OFF
     final, found = _at(R.resolve(db, u, client=client), path)
-    layered, _ = _at(R.resolve_with(ls, country, zone, slab, lang, m["ver"], m["langs"], None, u.role or "", (u.city or "").strip().lower().replace(" ", "-")[:40], c.get("platform") or "", c.get("version") or ""), path)
+    layered, _ = _at(R.resolve_with({k: v for k, v in ls.items() if not k.startswith("user:")}, country, zone, slab, lang, m["ver"], m["langs"], None, u.role or "", (u.city or "").strip().lower().replace(" ", "-")[:40], c.get("platform") or "", c.get("version") or ""), path)
     if found and decided.startswith("user:"): pass
     elif found and final != layered: decided = "hold / mode / schedule / rollout / release lock"
     return {"path": path, "value": final if found else None, "decidedBy": decided, "layersAsked": [k for k in keys if k in ls]}
@@ -268,8 +284,8 @@ def publish_draft(layer_key: str, b: dict = Body(...), a: M.User = Depends(STAFF
     if len(reason) < 5: raise HTTPException(422, "Say why (at least 5 characters)")
     r = db.get(M.KV, ("config_draft", layer_key))
     if not r: raise HTTPException(404, "No draft")
-    out = put_layer(layer_key, r.value["override"], a, db)
-    db.delete(db.get(M.KV, ("config_draft", layer_key))); audit(db, a.handle, "config.publish", f"{layer_key} v{out['version']}: {reason}"[:300]); db.commit()
+    out = put_layer(layer_key, r.value["override"], a, db, commit=False)        # one commit for the layer, the cleared draft and the audit row
+    db.delete(r); audit(db, a.handle, "config.publish", f"{layer_key} v{out['version']}: {reason}"[:300]); db.commit()
     return out
 
 

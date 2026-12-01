@@ -236,6 +236,12 @@ LAYER_RE = re.compile(r"^(base|country:[A-Z]{2}|zone:[A-Z0-9_-]{1,30}|slab:[a-z0
 # R67 scopes, most general first; a later layer wins: base → country → zone → slab → role → city → device → appver (every one at or below
 # the app's version, lowest first) → lang. A user layer is applied last, per person, and can only turn things OFF (master OFF wins).
 SCOPED = ("role:", "city:", "device:", "appver:")
+APPVER_RE = re.compile(r"^\d{1,3}(\.\d{1,3}){0,2}$")
+USER_NS = "config_user"   # a person's layer: its own namespace, read by key; saving one never bumps the global version or flushes caches
+
+
+def user_layer(db: Session, uid: str) -> dict | None:
+    r = db.get(M.KV, (USER_NS, uid)); return r.value if r else None
 TOP_KEYS = {"menus": dict, "motion": dict, "sections": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
 
 def deep_merge(a, b):
@@ -388,13 +394,15 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     zone = zone_for(country, m["zones"], (user.state if user else "") or "", str(p.get("district") or ""), str(p.get("pin") or ""))
     camp = active_campaign(m.get("camps") or [], zone)
     ls = m["layers"]; c = client or {}
+    plat = c.get("platform") if c.get("platform") in ("android", "ios", "web") else ""          # bounded: never a raw client string in a cache key
+    cver = c.get("version") if isinstance(c.get("version"), str) and APPVER_RE.match(c["version"]) else ""
     role = (getattr(user, "role", "") or "") if user and any(k.startswith("role:") for k in ls) else ""
     city = ((getattr(user, "city", "") or "").strip().lower().replace(" ", "-")[:40]) if user and any(k.startswith("city:") for k in ls) else ""
-    device = (c.get("platform") or "") if c.get("platform") in ("android", "ios", "web") and any(k.startswith("device:") for k in ls) else ""
-    appver = (c.get("version") or "") if c.get("version") and any(k.startswith("appver:") for k in ls) else ""
+    device = plat if plat and any(k.startswith("device:") for k in ls) else ""
+    appver = cver if cver and any(k.startswith("appver:") for k in ls) else ""
     cfg = cache.get_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}:{camp['key'] if camp else '-'}:{role}:{city}:{device}:{appver}", ttl,
                            lambda: resolve_with(ls, country, zone, slab, lang, m["ver"], m["langs"], camp, role, city, device, appver))
-    if user and (ul := ls.get(f"user:{user.id}")): cfg = user_overlay(cfg, ul)
+    if user and (ul := user_layer(db, user.id)): cfg = user_overlay(cfg, ul)
     from .feature_schedule import apply as _sched  # EM-02-031: time-boxed feature switches (overlay, never cached)
     cfg = _sched(cfg, m.get("schedules") or [], zone)
     # after the schedules, so a hold, rollout or protected key wins over a schedule that turns something on (deny wins)
@@ -411,7 +419,8 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
 def validate_layer(key: str, override, existing: dict) -> str | None:
     """Return an error message, or None if the layer is valid."""
     if not LAYER_RE.match(key): return "Layer key must be base | country:XX | zone:KEY | slab:key | lang:code | role:name | city:name | device:android|ios|web | appver:1.2.3 | user:id"
-    if key.startswith("user:") and set(override) - {"features", "modules", "screens", "limits"}: return "A person's layer may only turn features, modules or screens off, or lower limits"
+    if not isinstance(override, dict): return "Layer must be a JSON object"
+    if key.startswith("user:") and set(override) - {"features", "modules", "screens"}: return "A person's layer may only turn features, modules or screens off"
     if not isinstance(override, dict): return "Layer must be a JSON object"
     for k, v in override.items():
         if k not in TOP_KEYS: return f"Unknown config key: {k}"
@@ -541,7 +550,7 @@ def validate_theme_layer(key: str, override, existing: dict) -> str | None:
 
 def user_overlay(cfg: dict, ul: dict) -> dict:
     """A per-person layer (R67) only takes things AWAY: features/modules/screens set false are OFF for this person; a true can't switch
-    on what the layers above have OFF (the admin's master OFF wins). Limits may only be lowered."""
+    on what the layers above have OFF (the admin's master OFF wins)."""
     out = dict(cfg)
     for part in ("features", "modules", "screens"):
         if isinstance(ul.get(part), dict):
@@ -549,9 +558,4 @@ def user_overlay(cfg: dict, ul: dict) -> dict:
             for k, v in ul[part].items():
                 if v is False and k in cur: cur[k] = False
             out[part] = cur
-    if isinstance(ul.get("limits"), dict):
-        lim = dict(cfg.get("limits") or {})
-        for k, v in ul["limits"].items():
-            if isinstance(v, (int, float)) and not isinstance(v, bool) and isinstance(lim.get(k), (int, float)) and v < lim[k]: lim[k] = v
-        out["limits"] = lim
-    return out
+    return out      # no limits: for some a lower value is looser (cooldowns, minimum ages), so a person's layer never touches them

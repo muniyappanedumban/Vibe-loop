@@ -13,6 +13,20 @@ def fresh(monkeypatch): monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
 def test_layer_keys_and_the_persons_layer_shape():
     for k in ("role:creator", "city:dharmapuri", "device:android", "appver:1.4", "user:usr_riya"): assert validate_layer(k, {"features": {}}, {}) is None, k
     assert validate_layer("device:symbian", {}, {}) and validate_layer("user:usr_riya", {"theme": {}}, {})
+    assert validate_layer("user:usr_riya", {"limits": {"cooldownSec": 0}}, {})            # never limits: some are looser when lower
+    assert validate_layer("base", ["not", "a", "dict"], {}) == "Layer must be a JSON object"
+
+
+def test_a_strange_app_version_is_ignored_not_cached(client, riya):
+    for v in ("1" * 500, "x.y", "1.2.3.4.5"):
+        r = client.get("/app-config", headers={**riya, "x-platform": "android", "x-app-version": v[:12]}); assert r.status_code == 200
+        assert "appVersion" not in r.json()["resolvedFor"]
+
+
+def test_a_persons_layer_doesnt_bump_the_global_version(client, admin):
+    v0 = client.get("/admin/config/layers", headers=admin).json()["version"]
+    client.put("/admin/config/user:u3", headers=admin, json={"features": {"polls": False}})
+    assert client.get("/admin/config/layers", headers=admin).json()["version"] == v0
 
 
 def test_scopes_apply_in_order(client, admin, riya):
