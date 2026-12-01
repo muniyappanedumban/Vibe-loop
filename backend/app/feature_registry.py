@@ -65,7 +65,8 @@ NEW_OFF = {"worthit": [], "worthitBest": ["worthit"], "worthitReviews": ["worthi
            **{"oneTap" + x: ["oneTap"] for x in ("Food", "Ride", "Parcel", "Grocery", "Flights", "Hotels", "Gifts", "Deals", "Orders")}}
 META.update({k: ("core", "vibeloop4" if k != "location" else "vibeloop2", "normal", d) for k, d in NEW_OFF.items()})
 # Keys the app asks for and no server code does: ON today because nothing said OFF. Listed so that staff can switch them.
-APP_ONLY_ON = ("chatCopy", "chatExport", "emojiSuggest", "hopBack", "outbox", "phrasebook", "quickPolish", "slashCommands", "smartChips")
+APP_ONLY_ON = ("chatCopy", "emojiSuggest",   # chatExport left: OFF by default since R21 (config_resolver), until the font pack
+               "hopBack", "outbox", "phrasebook", "quickPolish", "slashCommands", "smartChips")
 SIDES = ("glow", "hush")
 PAIRED = {k for k in NEW_OFF if k != "location"}
 PAIR_KEYS = [f"{s}.{k}" for k in sorted(PAIRED) for s in SIDES]   # only narrows its key: no value of its own = the key's value
