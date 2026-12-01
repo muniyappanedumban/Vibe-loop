@@ -281,7 +281,7 @@ def tab_json(db: Session, t: M.Tab) -> dict:
             "split": [{"user": who(db, uid), "share": share, "settled": uid in (t.settled or []) or uid == t.paid_by} for uid, share in (t.split or {}).items()]}
 
 class TabIn(BaseModel):
-    title: str = Field(min_length=1, max_length=80); amount: int = Field(gt=0, le=100_000_000); currency: str = Field(default="INR", pattern=r"^[A-Z]{3}$")
+    title: str = Field(min_length=1, max_length=80); amount: int = Field(gt=0, le=100_000_000); currency: str = Field(default="INR", pattern=r"^INR$")   # R44 India only
     members: list[str] | None = None; shares: dict[str, int] | None = None
 @router.post("/addons/convs/{cid}/tabs")
 def tab_create(cid: str, b: TabIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

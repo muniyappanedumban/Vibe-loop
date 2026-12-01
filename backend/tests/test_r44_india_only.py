@@ -50,3 +50,18 @@ def test_ads_target_india_only(client, admin, riya, countries, code):
 def test_the_reach_estimate_is_india_only_too(client, riya, countries, code):
     r = client.post("/business/campaigns/estimate", headers=riya, json={"targeting": {"countries": countries}})
     assert r.status_code == code, r.text
+
+
+def test_india_types():
+    from pydantic import BaseModel, ValidationError
+    from app.india_types import INState, INCountry, INR
+    class X(BaseModel): s: INState; c: INCountry; m: INR
+    assert X(s="tn", c="in", m="INR").model_dump() == {"s": "TN", "c": "IN", "m": "INR"}
+    assert X(s="TS", c="IN", m="INR").s == "TS" and X(s="OR", c="IN", m="INR").s == "OR"     # the older codes still count
+    for bad in ({"s": "ZZ", "c": "IN", "m": "INR"}, {"s": "TN", "c": "US", "m": "INR"}, {"s": "TN", "c": "IN", "m": "USD"}):
+        with pytest.raises(ValidationError): X(**bad)
+
+
+def test_staff_segments_and_money_forms_are_india_only(client, admin):
+    assert client.post("/admin/campaigns/preview", json={"states": ["ZZ"]}, headers=admin).status_code == 422
+    assert client.put("/admin/trends/curation", json={"pinned": [{"tag": "#Diwali", "states": ["XX"]}]}, headers=admin).status_code == 422
