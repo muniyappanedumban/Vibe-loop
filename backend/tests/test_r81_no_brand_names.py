@@ -21,7 +21,6 @@ ALLOWED = {                                     # file → why a provider must b
     "backend/app/alert_sink.py": "webhook formats",
 }
 PENDING = {  # R81 part B, routed by vibeloop1 (vibeloop2 server message, vibeloop4 app text); remove a line when it's made generic
-    "backend/app/addons/routes_addons_b11.py",          # vibeloop2: the music-link error message
     "mobile/src/screens/SettingsFinder.tsx",            # vibeloop4: settings search words
     "mobile/src/navigation/routes.ts",                  # vibeloop4: screenshot folder name 21-motion-reels
 }
