@@ -10,6 +10,7 @@ import { C } from '../theme/tokens';
 import { CC } from '../chat/theme';
 import { Icon, IconName } from './Icon';
 import { LENSES } from './Lens';
+import { offeredFor } from '../lib/lensFx';
 import { usePresets, useAdminPresets, MAX_PRESETS } from '../lib/presets';
 import { EditedMedia } from './EditedMedia';
 import { Segmented } from './UI';
@@ -49,7 +50,7 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
   const adminPresets = useAdminPresets();
   const { presets, add: addPreset, remove: removePreset } = usePresets();
   const presetName = () => `${LENSES.find(l => l.key === e.filter)?.name ?? 'Raw'}${e.light ? ` ${e.light > 0 ? '+' : ''}${Math.round(e.light * 100)}` : ''}`;
-  const filters = LENSES.filter(l => l.key === 'none' || !allowedFilters || allowedFilters.includes(l.key));
+  const filters = LENSES.filter(l => (l.key === 'none' || !allowedFilters || allowedFilters.includes(l.key)) && offeredFor(l.key, it?.file.kind));
   const save = () => { if (!id) return; if (all && onSaveAll) onSaveAll(e); else onSave(id, e); onClose(); };
   const tool = (icon: IconName, label: string, onPress: () => void, on?: boolean) => (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: !!on }} style={[st.tool, on && { backgroundColor: brand }]}>
@@ -109,9 +110,9 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
             </ScrollView>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, alignItems: 'center' }} style={{ marginTop: 10, flexGrow: 0 }}>
               <Pressable onPress={() => (e.filter !== 'none' || e.light) && addPreset({ name: presetName(), filter: e.filter, light: e.light })} disabled={e.filter === 'none' && !e.light} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaEditor.save_the_current_filter_and_light_as_my_", "Save the current filter and light as my preset")} style={[st.preset, { borderColor: brand, opacity: e.filter === 'none' && !e.light ? 0.4 : 1 }]}><Text style={[st.presetT, { color: brand }]}>+ Save preset</Text></Pressable>
-              {adminPresets.filter(p => LENSES.some(l => l.key === p.filter) && (p.filter === 'none' || !allowedFilters || allowedFilters.includes(p.filter))).map(p => (
+              {adminPresets.filter(p => LENSES.some(l => l.key === p.filter) && offeredFor(p.filter, it?.file.kind) && (p.filter === 'none' || !allowedFilters || allowedFilters.includes(p.filter))).map(p => (
                 <Pressable key={p.id} onPress={() => set({ filter: p.filter, light: p.light })} accessibilityRole="button" accessibilityLabel={`VibeLoop preset ${p.name}`} style={[st.preset, e.filter === p.filter && e.light === p.light && { borderColor: brand }]}><Text style={st.presetT}>✦ {p.name}</Text></Pressable>))}
-              {presets.filter(p => p.filter === 'none' || !allowedFilters || allowedFilters.includes(p.filter)).map(p => (
+              {presets.filter(p => offeredFor(p.filter, it?.file.kind) && (p.filter === 'none' || !allowedFilters || allowedFilters.includes(p.filter))).map(p => (
                 <Pressable key={p.id} onPress={() => set({ filter: p.filter, light: p.light })} onLongPress={() => removePreset(p.id)} accessibilityRole="button" accessibilityLabel={`My preset ${p.name}`} accessibilityHint={$t("app.components.MediaEditor.long_press_to_delete", "Long press to delete")} style={[st.preset, e.filter === p.filter && e.light === p.light && { borderColor: brand }]}><Text style={st.presetT}>{p.name}</Text></Pressable>))}
               {presets.length ? <Text style={st.presetHint}>{$t("app.components.MediaEditor.long_press_to_delete_up_to", "Long-press to delete · up to")} {MAX_PRESETS}</Text> : null}
             </ScrollView>

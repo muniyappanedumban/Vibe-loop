@@ -6,6 +6,8 @@ import Svg, { Path } from 'react-native-svg';
 import { useFlickMuted, ensurePlaybackMode } from '../lib/sound';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { LensOverlay } from './Lens';
+import { SlowZoom } from './SlowZoom';
+import { lensFx } from '../lib/lensFx';
 import { SeekBar } from './SeekBar';
 import { PlaySample, SeekLink } from '../lib/seek';
 import { trimOf, correct, nextLook } from '../lib/trim';
@@ -93,7 +95,7 @@ export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, mut
   const cap = [...e.captions].filter(c => c.at <= t).sort((a, b) => b.at - a.at)[0];
   return (
     <View style={{ width: '100%', height: h, backgroundColor: '#000', overflow: 'hidden' }}>
-      <VideoView player={player} style={StyleSheet.absoluteFill} contentFit={fit} nativeControls={false} onFirstFrameRender={() => { if (!cb.current.ready) { cb.current.ready = true; cb.current.onReady?.(); } }} />
+      <SlowZoom on={!!lensFx(lens).zoom}><VideoView player={player} style={StyleSheet.absoluteFill} contentFit={fit} nativeControls={false} onFirstFrameRender={() => { if (!cb.current.ready) { cb.current.ready = true; cb.current.onReady?.(); } }} /></SlowZoom>
       <LensOverlay lens={lens} city={city} />
       {seek && !once ? <SeekBar key={uri} player={player} t={t} trim={tr} paused={paused} onPaused={pauseBy} onSeek={seekBy} bottom={seekBottom} /> : null}
       {cap ? <CaptionView c={cap} /> : null}

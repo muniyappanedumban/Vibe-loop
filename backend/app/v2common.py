@@ -193,4 +193,4 @@ def payouts_stopped(db: Session):
 def kill_on(db: Session, key: str) -> bool:
     return stop_row(db, key)
 
-LENS_KEYS = set("none,warm,cool,noir,neon,vintage,festival,city,mood,sparkle,chai,mint,dusk,blush,arctic,matcha,velvet,sunburst,citrus,ocean,lilac,ember,slate,peach,volt,cocoa,aurora,rosegold,midnight,polaroid,film,cinema,grid,vignette,glitch,heartframe,cinematic,portrait,natural,hushglow,lightleak,diwali,holi,pongal,onam,ugadi,eid".split(","))
+LENS_KEYS = set("none,warm,cool,noir,neon,vintage,festival,city,mood,sparkle,chai,mint,dusk,blush,arctic,matcha,velvet,sunburst,citrus,ocean,lilac,ember,slate,peach,volt,cocoa,aurora,rosegold,midnight,polaroid,film,cinema,grid,vignette,glitch,heartframe,cinematic,portrait,natural,hushglow,lightleak,diwali,holi,pongal,onam,ugadi,eid,movie,zoomin,softblur,portraitblur".split(","))

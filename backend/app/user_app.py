@@ -10,6 +10,9 @@ FEED_TABS = ["forYou", "circle", "trending", "fresh", "mood", "interests"]
 LEGACY_TABS = {"following": "circle", "nearby": "trending"}  # names saved by older admin builds
 REACTIONS = ["heart", "fire", "laugh", "wow", "sad", "clap", "hundred", "sparkle"]
 LENSES = sorted(LENS_KEYS)
+# Owner 2 Dec (R52): new looks start OFF; the admin allows each one in "Allowed lenses". Saved admin lists keep what they had.
+NEW_LENSES = {"movie", "zoomin", "softblur", "portraitblur"}
+LENSES_ON = [k for k in LENSES if k not in NEW_LENSES]
 AUD3 = ["everyone", "friends", "nobody"]
 
 def _s(path, module, label, type, default, enforced=False, help="", **kw):
@@ -45,7 +48,7 @@ SETTINGS = [
     _s("limits.uploadMaxProMB", "glow", "Upload size cap, verified professionals (MB)", "int", 4000, True, "Verified professional profile or a seat in a verified organisation. Owner decision 6: 4 GB at launch.", min=1, max=4000),
     _s("limits.storageQuotaGB", "glow", "Storage per account, general (GB)", "int", 20, True, "Stored files plus uploads in progress.", min=1, max=10000),
     _s("limits.storageQuotaProGB", "glow", "Storage per account, verified professionals (GB)", "int", 100, True, min=1, max=10000),
-    _s("defaults.glow.lenses", "glow", "Allowed lenses", "multi", LENSES, True, options=LENSES),
+    _s("defaults.glow.lenses", "glow", "Allowed lenses", "multi", LENSES_ON, True, options=LENSES),
     _s("defaults.glow.feedTabs", "glow", "Feed tabs shown", "multi", FEED_TABS, options=FEED_TABS),
     _s("defaults.glow.reactions", "glow", "Reaction set", "multi", REACTIONS, options=REACTIONS),
     _s("defaults.glow.hashtags", "glow", "Hashtags", "bool", True, True, "Off: tags are dropped from new posts."),
