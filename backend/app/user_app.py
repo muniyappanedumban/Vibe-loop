@@ -50,6 +50,8 @@ SETTINGS = [
     _s("limits.creditsMaxBalance", "global", "Credits: most one person can hold (points, never money)", "int", 100000, True, "R90 credits (vibeloop5).", min=1, max=10_000_000),
     _s("limits.uploadOpenSessions", "glow", "Unfinished resumable uploads per person", "int", 20, True, "R96: each reserves disk until finished or the 24 h cleanup.", min=1, max=100),
     _s("limits.transferMaxFiles", "glow", "Files per folder transfer", "int", 500, True, "R96.", min=1, max=5000),
+    _s("limits.profileVideoMaxSec", "glow", "Profile video max length (s)", "int", 30, True, "R96: the clip on a Glow profile.", min=5, max=120),
+    _s("limits.cutroomMaxSec", "glow", "Joined video (Cut Room) max length (s)", "int", 180, True, "R96: total length after joining clips. At most 10 min: the render worker's FFmpeg timeout is fixed, so longer joins could fail.", min=10, max=600),
     _s("limits.uploadMaxBytes", "glow", "Upload size maximum in bytes, above 4 GB (0 = off: the MB caps below apply)", "int", 0, True, "R96 owner: admin-set maximum for resumable uploads (per plan/role/section through config layers). When above 0 it replaces the MB caps and the 4 GB ceiling; checked at start and again at completion.", min=0, max=1_000_000_000_000),
     _s("limits.uploadMaxProMB", "glow", "Upload size cap, verified professionals (MB)", "int", 4000, True, "Verified professional profile or a seat in a verified organisation. Owner decision 6: 4 GB at launch.", min=1, max=4000),
     _s("limits.storageQuotaGB", "glow", "Storage per account, general (GB)", "int", 20, True, "Stored files plus uploads in progress.", min=1, max=10000),

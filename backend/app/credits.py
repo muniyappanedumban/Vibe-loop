@@ -40,6 +40,17 @@ def _add(db: Session, who: M.User, delta: int, reason: str, ref: str | None, by:
     return now + delta
 
 
+def _may_receive(who: M.User):
+    """Grant policy (vibeloop1, 4 Dec): only to a known adult (18+), active, not restricted account; never to a restricted, suspended,
+    leaving or erased one. Corrections downwards stay possible. Erasure removes the entries (users FK sweep). Earn paths: none, OFF."""
+    from .adult import is_known_adult
+    from .leaving import gone_for
+    from .routes_trust import restricted
+    if gone_for(None, who): raise HTTPException(409, "This account can't receive credits")
+    if restricted(who): raise HTTPException(409, "This account is limited right now and can't receive credits")
+    if not is_known_adult(who): raise HTTPException(409, "Credits go only to accounts with a confirmed age of 18 or more")
+
+
 def spend(db: Session, u: M.User, amount: int, reason: str, ref: str | None = None) -> int:
     if amount <= 0: raise HTTPException(400, "Amount must be positive")
     need_credits(db, u)
@@ -69,6 +80,7 @@ def grant(b: GrantIn, a: M.User = Depends(perm("ops")), db: Session = Depends(ge
     who = db.get(M.User, b.userId)
     if not who: raise HTTPException(404, "User not found")
     need_credits(db, who)
+    if b.amount > 0: _may_receive(who)
     bal = _add(db, who, b.amount, b.reason, ref, a.id)
     audit(db, a.handle, "credits.grant", f"{who.id} {b.amount:+d} {b.reason}"); db.commit()
     return {"userId": who.id, "balance": bal}

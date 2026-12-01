@@ -116,12 +116,16 @@ def test_nobody_publishes_somebody_elses_private_file_as_a_cover(client, riya, a
     up = place.upload(client, riya); report(client, riya, up["url"])
     r = client.post("/admin/pages", json={"slug": "media-cover-x", "title": "X", "coverUrl": up["url"], "published": True}, headers=admin); assert r.status_code == 400 and row(up["id"])[0] is False
 
-@pytest.mark.parametrize("who,code", [("admin@vibeloop.app", 200), ("analyst@vibeloop.app", 404)])
-def test_held_files_open_only_for_who_decides(client, riya, place, who, code):
+@pytest.mark.parametrize("who,code", [("admin", 200), ("analyst", 404)])
+def test_held_files_open_only_for_who_decides(client, riya, admin, place, who, code):
+    """The owner (admin) decides about held files; an analyst (moderation.read only) gets nothing. The analyst is made here, as the
+    staff-role tests do (tests.test_admin_roles.as_role: a seeded person with that role), so this never skips."""
     up = place.upload(client, riya)
     with SessionLocal() as db: db.get(M.MediaFile, up["id"]).scan_status = "pending"; db.commit()
-    try: h = login(client, who)
-    except AssertionError: pytest.skip(f"{who} isn't seeded")
+    if who == "admin": h = admin
+    else:
+        from tests.test_admin_roles import as_role
+        h = as_role(client, "analyst")
     r = get(client, up["url"], h); assert r.status_code in ((200, 307) if code == 200 else (404,)) and (code != 200 or r.headers.get("cache-control") == "no-store")
 def test_held_evidence_opens_only_through_its_case(client, riya, admin, place):
     up = place.upload(client, riya); report(client, riya, up["url"])

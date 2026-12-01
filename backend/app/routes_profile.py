@@ -31,7 +31,9 @@ def own_video(db: Session, u: M.User, url: str | None) -> str | None:
     if not re.match(r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$", url): raise bad
     mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
     if not mf or mf.owner_id != u.id or mf.kind != "video": raise bad
-    if mf.duration_sec and mf.duration_sec > PROFILE_VIDEO_MAX_SEC + 0.5: raise HTTPException(400, f"Profile videos are up to {PROFILE_VIDEO_MAX_SEC} seconds")
+    from .user_app import setting
+    most = max(5, min(int(setting(db, "limits.profileVideoMaxSec", u) or PROFILE_VIDEO_MAX_SEC), 120))   # R96: admin key, default 30
+    if mf.duration_sec and mf.duration_sec > most + 0.5: raise HTTPException(400, f"Profile videos are up to {most} seconds")
     from .media_publish import publish
     publish(db, mf, u.id)
     return url
