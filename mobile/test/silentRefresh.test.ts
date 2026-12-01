@@ -47,6 +47,20 @@ test('a later expiry refreshes again (single-flight resets after it settles)', a
 test('api.ts uses these helpers and only shows "signed out" after the refresh failed or on the retried call', () => {
   const s = readFileSync('src/lib/api.ts', 'utf8');
   assert.match(s, /export const refreshAccess = singleFlight\(/);
-  assert.match(s, /if \(shouldRefresh\(r\.status, !!token, retried, data\?\.detail\?\.code, path\)\) \{\n\s+const fresh = await refreshAccess\(\); if \(fresh\) return call<T>\(method, path, body, timeoutMs, stepUp, true\);\n\s+useGate\.setState\(\{ kind: 'session'/);
+  assert.match(s, /if \(shouldRefresh\(r\.status, !!token, retried, data\?\.detail\?\.code, path\)\) \{\n\s+const fresh = await refreshAccess\(\); if \(fresh\) return call<T>\(method, path, body, timeoutMs, stepUp, true\);\n\s+if \(!switchedSince\(callerId, useSession\.getState\(\)\.activeId\)\) useGate\.setState\(\{ kind: 'session'/);
   assert.match(s, /!\/\^\\\/\(auth\|login\|otp\)\/\.test\(path\) && retried\) useGate/);
+});
+
+test('vibeloop3 M1: a refresh answer that lands after an account switch changes nothing for the new account and shows no gate', async () => {
+  const { switchedSince } = await import('../src/lib/tokenRefresh.ts');
+  const session = { activeId: 'A', token: 'A-old' as string }; const store: Record<string, string> = {}; let gate = 0;
+  let release!: () => void; const wait = new Promise<void>(r => { release = r; });
+  const refresh = singleFlight(async () => { const id = session.activeId; await wait; store[id] = 'A-new';
+    if (switchedSince(id, session.activeId)) return null; session.token = 'A-new'; return 'A-new'; });
+  const call = async () => { const callerId = session.activeId; const f = await refresh(); if (!f && !switchedSince(callerId, session.activeId)) gate++; return f; };
+  const p = call(); session.activeId = 'B'; session.token = 'B-tok'; release(); assert.equal(await p, null);
+  assert.equal(session.token, 'B-tok'); assert.equal(gate, 0); assert.equal(store.A, 'A-new');   // the old account still got its new pair
+  const s = readFileSync('src/lib/api.ts', 'utf8');
+  assert.match(s, /if \(switchedSince\(activeId, useSession\.getState\(\)\.activeId\)\) return null;[^\n]*\n\s+useSession\.setState\(\{ token: d\.token \}\)/);
+  assert.match(s, /if \(!switchedSince\(callerId, useSession\.getState\(\)\.activeId\)\) useGate\.setState\(\{ kind: 'session'/);
 });

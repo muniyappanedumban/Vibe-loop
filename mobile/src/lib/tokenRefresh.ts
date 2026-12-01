@@ -8,3 +8,5 @@ export function singleFlight<T>(fn: () => Promise<T>): () => Promise<T> {
   let p: Promise<T> | null = null;
   return () => { if (p) return p; p = fn().finally(() => { p = null; }); return p; };
 }
+/** True when the person switched account after a request/refresh started: its late answer must change nothing for the new account. */
+export function switchedSince(startedAs: string | null | undefined, nowAs: string | null | undefined): boolean { return (startedAs ?? null) !== (nowAs ?? null); }

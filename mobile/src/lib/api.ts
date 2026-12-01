@@ -68,7 +68,7 @@ export async function loadDeviceId() {
 }
 loadDeviceId();
 /** Platform gates from the server: force-update (426) or maintenance (503). App root shows a blocking screen. */
-import { shouldRefresh, singleFlight } from './tokenRefresh';
+import { shouldRefresh, singleFlight, switchedSince } from './tokenRefresh';
 export const useGate = create<{ kind: null | 'update' | 'maintenance' | 'suspended' | 'session' | 'region'; message: string }>(() => ({ kind: null, message: '' }));
 /** EM-20-006 token rotation (dendo-01): on a 401, exchange the stored refresh token once (POST /auth/refresh) for a new
  *  access + refresh pair and retry. Concurrent 401s share one refresh (each refresh token works only once; replaying an
@@ -83,12 +83,13 @@ export const refreshAccess = singleFlight(async (): Promise<string | null> => {
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.token) { await forgetAccount(activeId); return null; }
       await secure.set(activeId, d.token); if (d.refreshToken) await secure.set('rt.' + activeId, d.refreshToken);
+      if (switchedSince(activeId, useSession.getState().activeId)) return null;   // vibeloop3 M1: kept for the old account only; the new one is untouched
       useSession.setState({ token: d.token }); return d.token as string;
     } catch { return null; } finally { clearTimeout(timer); }
 });
 
 export async function call<T = any>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false): Promise<T> {
-  const { apiUrl, token } = useSession.getState();
+  const { apiUrl, token, activeId: callerId } = useSession.getState();
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), timeoutMs); const t0 = Date.now();
   try {
     const r = await fetch(apiUrl + path, { method, signal: ctl.signal, headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION, 'x-device-id': DEVICE_ID || (await loadDeviceId()), 'x-device-name': DEVICE_NAME, ...(stepUp ? { 'x-step-up': stepUp } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -105,7 +106,7 @@ export async function call<T = any>(method: string, path: string, body?: any, ti
     if (!r.ok && r.status === 403 && typeof data?.detail === 'string' && /guardian/i.test(data.detail)) { try { require('../../App').navRef?.navigate?.('GuardianConsent'); } catch { /* not mounted yet */ } }
     if (shouldRefresh(r.status, !!token, retried, data?.detail?.code, path)) {
       const fresh = await refreshAccess(); if (fresh) return call<T>(method, path, body, timeoutMs, stepUp, true);
-      useGate.setState({ kind: 'session', message: 'You were signed out — please sign in again.' });   // refresh failed or no refresh token
+      if (!switchedSince(callerId, useSession.getState().activeId)) useGate.setState({ kind: 'session', message: 'You were signed out — please sign in again.' });   // refresh failed; never over an account switched to meanwhile
     }
     if (r.status === 401 && data?.detail?.code === 'step_up_required' && !stepUp) {  // #281: confirm it's you, then retry once
       const { requestStepUp } = require('../components/StepUpHost');
