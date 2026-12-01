@@ -17,7 +17,8 @@ const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDi
 const list = files.length ? files.map(f => path.resolve(f)) : walk(path.join(ROOT, 'src'));
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || 'text';
 const worth = s => /[A-Za-z]{2,}/.test(s) && /^[A-Za-z]/.test(s.trim());
-const catalogue = {}; let total = 0, changed = 0;
+const catalogue = {}; let total = 0, changed = 0; const split = [];      // text cut by an expression ('Only ', {n}, ' left'): word order differs by language, so these want one key with {n} by hand (vibeloop7)
+const isT = e => e && ts.isCallExpression(e) && e.expression.getText() === '$t';
 for (const f of list) {
   const src = fs.readFileSync(f, 'utf8'); const sf = ts.createSourceFile(f, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const base = path.relative(path.join(ROOT, 'src'), f).replace(/\.tsx$/, '').replace(/[\\/]/g, '.');
@@ -30,8 +31,11 @@ for (const f of list) {
       if (text && worth(text) && !/[{}<>]/.test(text)) {
         const a = n.getFullStart() + raw.search(/\S/), b = n.getFullStart() + raw.replace(/\s+$/, '').length;   // only the words; spacing kept
         const k = key(text); catalogue[k] = text;
+        if (n.parent && 'children' in n.parent && n.parent.children.some(c => ts.isJsxExpression(c) && c.expression && !isT(c.expression))) split.push(`${path.relative(ROOT, f)}:${sf.getLineAndCharacterOfPosition(a).line + 1} ${text}`);
         edits.push([a, b, `{$t(${JSON.stringify(k)}, ${JSON.stringify(text)})}`]);
       }
+    } else if (ts.isJsxExpression(n) && isT(n.expression) && ts.isJsxElement(n.parent) && n.parent.children.some(c => ts.isJsxExpression(c) && c.expression && !isT(c.expression))) {
+      split.push(`${path.relative(ROOT, f)}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1} ${n.expression.arguments[1]?.getText(sf)}`);      // already wrapped, still cut
     } else if (ts.isJsxAttribute(n) && n.initializer && ts.isStringLiteral(n.initializer) && PROPS.has(n.name.getText(sf))) {
       const text = n.initializer.text;
       if (worth(text)) { const k = key(text); catalogue[k] = text; edits.push([n.initializer.getStart(sf), n.initializer.end, `{$t(${JSON.stringify(k)}, ${JSON.stringify(text)})}`]); }
@@ -61,4 +65,5 @@ if (write) for (const tf of fs.readdirSync(path.join(ROOT, 'test')).filter(n => 
 }
 if (write) { const p = path.join(ROOT, '../backend/app/i18n_packs/_app_strings.json'); const old = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : {};
   fs.writeFileSync(p, JSON.stringify({ ...old, ...catalogue }, Object.keys({ ...old, ...catalogue }).sort(), 1) + '\n'); }
-console.log(JSON.stringify({ files: changed, strings: total, keys: Object.keys(catalogue).length, write }));
+console.log(JSON.stringify({ files: changed, strings: total, keys: Object.keys(catalogue).length, write, split: split.length }));
+if (split.length) console.error(`WARN ${split.length} texts are cut by an expression; give each one key with {n} by hand:\n` + split.join('\n'));
