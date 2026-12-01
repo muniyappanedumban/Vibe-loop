@@ -129,7 +129,7 @@ def add_winner(b: Winner, a: M.User = Depends(perm("users.write")), db: Session 
 
 @router.get("/admin/r78/winners")
 def winners(a: M.User = Depends(perm("users")), db: Session = Depends(get_db)):
-    rows = db.scalars(select(M.KV).where(M.KV.ns == "r78winner")).all()
+    rows = db.scalars(select(M.KV).where(M.KV.ns == "r78winner").limit(2000)).all()   # bounded (vibeloop2 LOW); newest 500 shown
     return {"items": sorted((r.value for r in rows), key=lambda v: -v["at"])[:500]}
 
 
@@ -156,7 +156,8 @@ def grant(b: Grant, a: M.User = Depends(perm("finance.write")), db: Session = De
         from .adult import is_minor
         if is_minor(t): raise HTTPException(403, "Cash rewards are for adults only")
     key = f"{w['uid']}:{w['id']}:{r['id']}"
-    row = db.get(M.KV, ("r78grant", key))
+    db.get(M.KV, ("r78winner", b.winnerKey), with_for_update=True, populate_existing=True)   # one grant at a time per winner (vibeloop2 MED)
+    row = db.get(M.KV, ("r78grant", key), populate_existing=True)
     if row: return row.value                                                      # once per winner and reward
     if r.get("stock") is not None:
         cat = db.get(M.KV, ("r78", "catalog"), with_for_update=True); items = cat.value["items"]

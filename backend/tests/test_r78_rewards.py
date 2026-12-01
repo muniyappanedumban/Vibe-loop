@@ -83,3 +83,15 @@ def test_details_private_audited_and_deletable(client, admin, riya):
 def test_erase_lists_the_r78_spaces():
     from app.erase_extra import BY_PERSON
     assert {"r78prof", "r78winner", "r78grant"} <= set(BY_PERSON)
+
+
+def test_concurrent_grants_give_once_and_take_stock_once(client, admin):
+    import threading
+    turn_on(client, admin, ["gameRewards", "rewardGift"])
+    client.put("/admin/r78/rewards/mug", json={"id": "mug", "type": "gift", "name": "Mug", "stock": 5}, headers=admin)
+    wk = winner(client, admin); out = []
+    def go(): out.append(client.post("/admin/r78/grants", json={"winnerKey": wk, "rewardId": "mug"}, headers=admin).status_code)
+    ts = [threading.Thread(target=go) for _ in range(4)]; [t.start() for t in ts]; [t.join() for t in ts]
+    assert out.count(200) == 4
+    items = client.get("/admin/r78/rewards", headers=admin).json()["items"]
+    assert next(i for i in items if i["id"] == "mug")["stock"] == 4          # one grant, one item taken
