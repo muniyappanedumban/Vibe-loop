@@ -63,7 +63,8 @@ export function GameGilliDanda() {
         {[10, 20, 30, 40, 50].map(d => <G key={d}><Line x1={gx(d)} y1={ground + 2} x2={gx(d)} y2={ground + 8} stroke="#fff" strokeWidth={1} opacity={0.7} /><SText fontFamily="sans-serif" x={gx(d) - 6} y={ground + 20} fontSize={9} fill="#fff">{d}m</SText></G>)}
         <Ellipse cx={gx(0)} cy={ground + 2} rx={8} ry={2.5} fill="#5A3A1E" />
         <Person x={gx(0) - 6} y={ground} s={1.4} shirt={m.turn ? '#E5484D' : '#3E63DD'} bat={phase === 'swing' ? -0.4 - v * 1.6 : phase === 'fly' ? 0.6 : -0.3} />
-        {FIELDERS.map((f, i) => <Person key={i} x={gx(f)} y={ground} s={1.1} shirt={last?.why === 'caught' && last.catcher === i ? '#F5B400' : '#7C5CBF'} />)}
+        {FIELDERS.map((f, i) => { const runTo = fly && fly.h.why === 'caught' && fly.h.catcher === i ? f + (fly.h.range - f) * Math.min(1, phase === 'fly' ? t / 1000 / fly.h.flight : 1) : f;   // the catcher runs under it
+          return <Person key={i} x={gx(runTo)} y={ground} s={1.1} shirt={last?.why === 'caught' && last.catcher === i ? '#F5B400' : '#7C5CBF'} />; })}
         {phase === 'pop' || phase === 'swing' ? <Line x1={gx(0) - 2} y1={ground - 4 - (phase === 'pop' ? v : pop) * 26} x2={gx(0) + 10} y2={ground - 6 - (phase === 'pop' ? v : pop) * 26} stroke="#B07A3F" strokeWidth={3} strokeLinecap="round" />
           : p ? <G><Ellipse cx={gx(p.x)} cy={ground + 1} rx={4} ry={1.5} fill="#0003" /><Line x1={gx(p.x) - 5} y1={gy(p.y) - 3} x2={gx(p.x) + 5} y2={gy(p.y) - 5} stroke="#B07A3F" strokeWidth={3} strokeLinecap="round" /></G>
           : <Line x1={gx(0) - 2} y1={ground - 3} x2={gx(0) + 10} y2={ground - 5} stroke="#B07A3F" strokeWidth={3} strokeLinecap="round" />}
