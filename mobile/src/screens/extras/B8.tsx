@@ -1,4 +1,4 @@
-import { PhoneField } from '../../components/PhoneField';
+import { PhoneField, storedPhone } from '../../components/PhoneField';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 8 (Hush): Emergency Card · Remind Them · Meeting Notes · Memory Jar · Kindness Streak · Quiet Reply.
 // Every screen talks to /addons/b8/* — the server enforces switches (addons.hush.*), friendship and chat membership.
@@ -52,9 +52,9 @@ export function EmergencyCard({ route }: any) {
   const [f, setF] = useState<{ blood: string; allergies: string; meds: string; notes: string; cName: string; cPhone: string; cRel: string; shared: string[] } | null>(null);
   const [view, setView] = useState<Card8 | null>(null); const [busy, setBusy] = useState(false);
   const startEdit = () => { const c = d?.card; const k = c?.contacts[0]; setF({ blood: c?.blood ?? '', allergies: c?.allergies ?? '', meds: c?.meds ?? '', notes: c?.notes ?? '', cName: k?.name ?? '', cPhone: k?.phone ?? '', cRel: k?.relation ?? '', shared: (c?.sharedWith ?? []).map(x => x!.id) }); };
-  const save = async () => { if (!f) return; setBusy(true);
+  const save = async () => { if (!f) return; const phone = storedPhone(f.cPhone); if (phone === null) return show('Enter a 10-digit Indian mobile number for the contact', 'err'); setBusy(true);
     try { await call('PUT', '/addons/b8/emergency', { blood: f.blood, allergies: f.allergies, meds: f.meds, notes: f.notes, sharedWith: f.shared,
-      contacts: f.cName.trim() && f.cPhone.trim() ? [{ name: f.cName.trim(), phone: f.cPhone.trim(), relation: f.cRel.trim() }] : [] });
+      contacts: f.cName.trim() && f.cPhone.trim() ? [{ name: f.cName.trim(), phone, relation: f.cRel.trim() }] : [] });
       setF(null); reload(); show('Emergency Card saved'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const open = (id: string) => call<Card8>('GET', `/addons/b8/emergency/${id}`).then(setView).catch(e => show(e.message, 'err'));
   const remove = () => call('DELETE', '/addons/b8/emergency').then(() => { reload(); show('Card deleted'); }).catch(e => show(e.message, 'err'));
@@ -72,7 +72,7 @@ export function EmergencyCard({ route }: any) {
       <Field label="Relation" value={f.cRel} onChangeText={v => setF({ ...f, cRel: v })} maxLength={30} />
       <Text style={[T.tiny, { marginVertical: 6 }]}>WHO CAN SEE IT</Text>
       <FriendPick friends={friends} picked={f.shared} onPick={id => setF({ ...f, shared: f.shared.includes(id) ? f.shared.filter(x => x !== id) : [...f.shared, id] })} />
-      <Btn title={busy ? 'Saving…' : 'Save card'} disabled={busy} onPress={save} style={{ marginTop: S.md }} />
+      <Btn title={busy ? 'Saving…' : 'Save card'} disabled={busy || storedPhone(f.cPhone) === null} onPress={save} style={{ marginTop: S.md }} />
       <Btn kind="ghost" title="Cancel" onPress={() => setF(null)} style={{ marginTop: 6 }} />
     </Card> : <>
       {d.card ? <><CardView c={d.card} /><Text style={[T.small, { marginTop: 6 }]}>Shared with: {d.card.sharedWith?.map(x => x?.name).join(', ') || 'nobody yet'}</Text></>

@@ -5,6 +5,7 @@ import { C, R, T } from '../theme/tokens';
 
 export const digitsOf = (s: string) => { const d = s.replace(/\D/g, ''); return d.length === 12 && d.startsWith('91') ? d.slice(2) : d.length === 11 && d.startsWith('0') ? d.slice(1) : d; };
 export const validPhone = (s: string) => /^[6-9]\d{9}$/.test(digitsOf(s));
+export { storedPhone } from '../lib/locale';
 export const pretty = (s: string) => { const d = digitsOf(s).slice(0, 10); return d.length > 5 ? `${d.slice(0, 5)} ${d.slice(5)}` : d; };
 
 export function PhoneField({ value, onChange, label = 'Mobile number', autoFocus }: { value: string; onChange: (v: string) => void; label?: string; autoFocus?: boolean }) {
