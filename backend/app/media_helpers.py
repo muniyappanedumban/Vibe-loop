@@ -97,3 +97,17 @@ def audio_filters(edit: dict) -> list[str]:
     if edit.get("denoise") is True: f.append("afftdn=nf=-25")
     if edit.get("loudness") == "auto": f.append(LOUDNORM)
     return f
+
+
+def set_cover(db: Session, u: M.User, p: M.Post, url: str):
+    """PATCH /posts/{pid} {coverUrl}: after publish, the cover becomes one of the candidates made for THIS post's video by its author.
+    No re-render: the poster is swapped. 404 while OFF, 400 for any other picture."""
+    if not on(db, u): raise HTTPException(404, "Not found")
+    if p.media_kind != "video" or not p.media_url: raise HTTPException(400, "Only a video Drop has a cover")
+    mid = p.media_url.split("/")[-1].split(".")[0]
+    r = db.get(M.KV, (NS, f"{u.id}:{mid}"))
+    if not r or url not in {c.get("url") for c in (r.value or {}).get("candidates", [])}: raise HTTPException(400, "Pick one of the suggested covers")
+    media = list(p.media or [{"url": p.media_url, "kind": "video"}])
+    media[0] = {**media[0], "poster": url}; p.media = media
+    p.edit = {**(p.edit or {}), "poster": url}
+    audit(db, u.handle, "post.cover", f"{p.id} {url}")

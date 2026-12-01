@@ -46,3 +46,17 @@ def test_one_running_request_per_person_and_erased_with_them(client, riya, monke
     assert client.post("/media/mhvid000000000000000002/thumbnails", headers=riya).status_code == 429
     with SessionLocal() as db: db.query(M.KV).filter(M.KV.ns == MH.BUSY).delete(); db.commit()
     assert "thumbs" in E.BY_PERSON and "thumbs_busy" in E.BY_PERSON and E.has_part("usr_riya:mhvid000000000000000002", {"usr_riya"})
+
+
+def test_cover_after_publish_only_from_this_videos_candidates(client, riya, monkeypatch):
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
+    with SessionLocal() as db:
+        db.merge(M.Post(id="p-mhcover", author_id="usr_riya", kind="motion", text="", media_kind="video", media_url="/media/mhvid000000000000000003.mp4"))
+        db.merge(M.KV(ns=MH.NS, key="usr_riya:mhvid000000000000000003", value={"candidates": [{"at": 1.0, "url": "/media/c1.jpg", "score": 0.9}]})); db.commit()
+    assert client.patch("/posts/p-mhcover", headers=riya, json={"coverUrl": "/media/c1.jpg"}).status_code == 404     # OFF
+    monkeypatch.setitem(BASE["features"], "mediaHelpers", True)
+    assert client.patch("/posts/p-mhcover", headers=riya, json={"coverUrl": "/media/other.jpg"}).status_code == 400
+    assert client.patch("/posts/p-mhcover", headers=riya, json={"coverUrl": "/media/c1.jpg"}).status_code == 200
+    with SessionLocal() as db:
+        p = db.get(M.Post, "p-mhcover"); assert p.media[0]["poster"] == "/media/c1.jpg" and p.edit["poster"] == "/media/c1.jpg"
+        db.delete(p); db.query(M.KV).filter(M.KV.ns == MH.NS).delete(); db.commit()
