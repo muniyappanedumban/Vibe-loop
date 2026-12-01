@@ -137,7 +137,7 @@ def cpu_reply(gid: str) -> None:
         db.commit(); _tell(db, g)
 
 
-def chatless(g) -> bool: return g.conv_id.startswith((MATCH, SOLO))
+def chatless(g) -> bool: return g.conv_id.startswith((MATCH, SOLO, "comp:"))   # R78: competition matches have no chat either
 def humans(g) -> list[str]: return [p for p in (g.players or []) if p != CPU.rstrip(":") and not p.startswith(CPU)]
 
 
@@ -294,6 +294,8 @@ def move(gid: str, b: MoveIn, req: Request, u: M.User = Depends(current_user), d
         check_message(db, u, db.get(M.Conv, g.conv_id), " ".join(words)[:400])     # the chat's own content rules for any words in a move
     {"line3": _line3, "guess": _guess, "chain": _chain, "relay": _relay, "rules": _rules}[engine(g.game)](g, u.id, b.move)
     g.version += 1; g.expires_at = max(g.expires_at, M.now_ms() + 3600_000)
+    if g.status == "done" and g.conv_id.startswith("comp:"):
+        from . import competitions; competitions.on_result(db, g)          # R78: the signed result moves the bracket on, same transaction
     db.commit(); _tell(db, g)
     if g.turn == CPU.rstrip(":") and g.status == "open":
         cpu_reply(g.id); db.refresh(g)                                  # the person's move is saved first; the answer comes outside the lock
@@ -307,6 +309,8 @@ def leave(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     g.players = [p for p in g.players if p != u.id]; g.version += 1
     if g.status == "open" and (seats(g.game) == 2 or len(g.players) < min_players(g.game) or not g.players): g.status = "done"
     elif g.turn == u.id and g.players: g.turn = g.players[0]
+    if g.conv_id.startswith("comp:"):
+        from . import competitions; competitions.forfeit(db, g, u.id)      # R78: leaving a competition game hands the match to the other side
     db.commit(); _tell(db, g); return game_json(g, u)
 
 

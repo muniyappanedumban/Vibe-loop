@@ -8,6 +8,8 @@ OWN = {t: cols.split() for t, cols in {
     "assets": "id owner_id title kind hue synthetic core_identity versions",
     "b10_countdowns": "id owner_id title event_at reminded at",
     "credit_entries": "id user_id delta reason ref at",
+    "badges": "id user_id code source ref at",                                   # R78
+    "competition_entries": "id competition_id name captain_id status at",        # R78: the person's own entry (as captain)
     "job_posts": "id owner_id org_id title body place district pay_text kind status created_at closed_at",
     "job_applications": "id job_id applicant_id note resume_media_id status interview_at at",
     "b10_nod_areas": "id user_id area area_key at",
@@ -167,6 +169,8 @@ OWN = {t: cols.split() for t, cols in {
 # Columns of those rows that hold other people's words, ids or choices, a staff member's, or secrets.
 DROP = {t: cols.split() for t, cols in {
     "credit_entries": "by",   # the staff member who granted it
+    "badges": "verified_by",  # R78: a staff handle or "server"
+    "competition_entries": "members",   # R78: the other team members' ids
     "job_applications": "contact_enc call_link_id",   # encrypted at rest; a call link is a join secret
     "orders": "pay_url",      # a payment page: never given out again in an export (#389)
     "b16_recipe_cards": "title ingredients steps minutes servings source_id",   # a shared card can be a copy of someone else's recipe
