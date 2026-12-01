@@ -1,3 +1,4 @@
+import { Fx, useMotion } from '../lib/motion';
 import React, { useEffect, useRef, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
 import { View, Text, StyleSheet, Pressable, TextInput, Platform } from 'react-native';
@@ -23,6 +24,7 @@ export const handleProblem = (h: string) => {
 };
 
 export default function SignIn({ navigation, route }: any) {
+  const moBoxes = useMotion('both.sign_in_otp_boxes'); const moOk = useMotion('both.otp_success'); const [unlocked, setUnlocked] = useState(false);
   const sess = useSession(); const adding = !!route?.params?.add;
   const [tab, setTab] = useState<'in' | 'up'>('in'); const [step, setStep] = useState<'id' | 'code' | 'mfa' | 'verify2' | 'device' | 'password'>('id'); const [pw, setPw] = useState(''); const [mfaTicket, setMfaTicket] = useState(''); const [mfaCode, setMfaCode] = useState('');
   const [avail, setAvail] = useState<{ h: string; available: boolean; reason: string | null } | null>(null);
@@ -64,7 +66,7 @@ export default function SignIn({ navigation, route }: any) {
     try {
       const r = await verifyOtp(identifier, c);
       if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaCode(''); setStep('mfa'); return; }
-      goHome(r);
+      if (moOk) { setUnlocked(true); setTimeout(() => goHome(r), 450); } else goHome(r);   // both.otp_success: lock opens, then home
     }
     catch (e: any) { show(e.message, 'err'); setCode(''); } finally { setBusy(false); }
   };
@@ -220,9 +222,10 @@ export default function SignIn({ navigation, route }: any) {
             <View style={s.demo}><Icon name="flag" size={18} color={C.tangerine} /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700' }}>Demo mode — {ticket.channel === 'sms' ? 'SMS' : 'email'} isn't connected</Text><Text style={T.small}>Your code is <Text style={{ fontWeight: '700', color: C.ink, letterSpacing: 2 }}>{ticket.demoCode}</Text></Text></View>
               <Btn small kind="ink" title="Use" onPress={() => { setCode(ticket.demoCode!); verify(ticket.demoCode!); }} /></View>) : null}
           <Pressable accessibilityRole="button" onPress={() => codeRef.current?.focus()} style={s.boxes} accessibilityLabel="One-time code">
-            {Array.from({ length: 6 }).map((_, i) => <View key={i} style={[s.box, code.length === i && s.boxOn]}><Text style={s.boxT}>{code[i] ?? ''}</Text></View>)}
+            {Array.from({ length: 6 }).map((_, i) => <View key={i} style={[s.box, code.length === i && s.boxOn]}>{code[i] ? <Fx on={moBoxes} kind="pop" trigger={code[i]}><Text style={s.boxT}>{code[i]}</Text></Fx> : <Text style={s.boxT} />}</View>)}
           </Pressable>
           <TextInput ref={codeRef} value={code} onChangeText={t => { const c = t.replace(/\D/g, '').slice(0, 6); setCode(c); if (c.length === 6) verify(c); }} keyboardType="number-pad" maxLength={6} style={s.hidden} accessibilityLabel="Code input" autoComplete="one-time-code" textContentType="oneTimeCode" placeholder="6-digit code" />
+          {unlocked ? <Fx on={moOk} kind="spin" style={{ alignItems: 'center', marginTop: S.md }}><Text style={{ fontSize: 34 }} accessibilityLabel="Verified">🔓</Text></Fx> : null}
           <Btn title={busy ? 'Checking…' : 'Verify & continue'} icon="lock" disabled={busy || code.length !== 6} onPress={() => verify()} style={{ marginTop: S.lg }} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 14 }}>
             <Pressable onPress={() => setStep('id')} style={s.link} hitSlop={8} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>Change</Text></Pressable>

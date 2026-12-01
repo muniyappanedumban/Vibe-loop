@@ -19,7 +19,8 @@ export const visibleGroups = <G extends { items: { on?: boolean }[] }>(groups: G
   groups.map(g => ({ ...g, items: g.items.filter(i => i.on !== false) })).filter(g => g.items.length > 0);
 
 // ---- Admin control (owner 30 Nov): app-config `sections` = { [screen]: { [sectionId]: { shown?: boolean; open?: boolean } } }.
-export type SectionCfg = Record<string, Record<string, { shown?: boolean; open?: boolean }>>;
+/** R26: an admin-mandatory section — always shown, always open, no user toggle, skipped by Expand/Collapse all (`forced`). */
+export type SectionCfg = Record<string, Record<string, { shown?: boolean; open?: boolean; forced?: boolean }>>;
 /** Sections holding Report, Block, Child safety, Delete account, or a person's own privacy, devices or sign-out controls: the admin
  *  can never hide them. Hiding only removes the app's entry point (routes still work), so this is not a security boundary. */
 export const SAFETY_SECTIONS: Record<string, string[]> = {
@@ -29,9 +30,12 @@ export const SAFETY_SECTIONS: Record<string, string[]> = {
 };
 const SAFETY_WORDS = /report|block|child|safety|delete|privacy|device|security|sign|account|who-can|guard/i;
 export const isSafety = (screen: string, id: string) => (SAFETY_SECTIONS[screen] ?? []).includes(id) || SAFETY_WORDS.test(id);
-export const sectionShownByAdmin = (cfg: SectionCfg | undefined, screen: string, id: string) => isSafety(screen, id) || cfg?.[screen]?.[id]?.shown !== false;
+// Decision (A), vibeloop1: safety sections are never HIDDEN (sectionShownByAdmin) but stay FOLDABLE; forced only where the admin sets it.
+export const isForced = (cfg: SectionCfg | undefined, screen: string, id: string) => cfg?.[screen]?.[id]?.forced === true;
+export const sectionShownByAdmin = (cfg: SectionCfg | undefined, screen: string, id: string) => isSafety(screen, id) || isForced(cfg, screen, id) || cfg?.[screen]?.[id]?.shown !== false;
 /** The user's own remembered choice wins; otherwise the admin default; otherwise first-open. */
 export const openState = (m: OpenMap, account: string | null | undefined, screen: string, id: string, index: number, cfg?: SectionCfg) => {
+  if (isForced(cfg, screen, id)) return true;
   const v = m[openKey(account, screen, id)]; if (v !== undefined) return v;
   const a = cfg?.[screen]?.[id]?.open; return typeof a === 'boolean' ? a : index === 0;
 };

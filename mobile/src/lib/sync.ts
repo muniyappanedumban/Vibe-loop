@@ -34,6 +34,8 @@ export async function bootstrap() {
   // Pending follow requests I sent (private accounts) → "Requested" state on follow buttons. 403 = feature off.
   call<any>('GET', '/follow/requests').then(r => same(mine) && useSocial.setState({ requested: (r.outgoing ?? []).map((x: any) => x.user?.id).filter(Boolean) })).catch(() => same(mine) && useSocial.setState({ requested: [] }));
 }
+/** Pull to refresh: unlike refresh() it rejects on failure, so the screen can say so instead of looking refreshed. */
+export const pullSync = (): Promise<void> => (online() ? bootstrap() : Promise.resolve());
 export function refresh() { if (!online()) return Promise.resolve(); if (refreshing) return refreshing; const mine = scope(); const p: Promise<void> = bootstrap().catch(e => { if (same(mine)) useSession.setState({ error: e.message }); }).finally(() => { if (refreshing === p) refreshing = null; }); return (refreshing = p); }
 
 /** Fire-and-forget server write (no-op in offline demo mode). */

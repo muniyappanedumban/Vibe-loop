@@ -1,5 +1,7 @@
+import { DUR } from '../theme/motionTokens';
 // First-run: a branded loading screen, then 3 swipeable intro slides (Glow · Hush · A product of Dendo) → Sign in.
 import { useReduceMotion } from '../lib/motion';
+import { MotionArt } from '../components/MotionArt';
 import React, { useEffect, useRef, useState } from 'react';
 import { LENSES } from '../components/Lens';
 import { MadeBy, MADE_BY } from '../components/MadeBy';
@@ -18,7 +20,7 @@ function Logo({ size = 32 }: { size?: number }) {
 /** Branded loading screen: logo + name + spinner. */
 export function Splash() {
   const rm = useReduceMotion(); const fade = useRef(new Animated.Value(rm ? 1 : 0)).current;
-  useEffect(() => { if (rm) { fade.setValue(1); return; } Animated.timing(fade, { toValue: 1, duration: 500, useNativeDriver: true }).start(); }, [rm]);
+  useEffect(() => { if (rm) { fade.setValue(1); return; } Animated.timing(fade, { toValue: 1, duration: DUR.slow, useNativeDriver: true }).start(); }, [rm]);
   return (
     <View style={{ flex: 1, backgroundColor: C.night, alignItems: 'center', justifyContent: 'center' }}>
       <LinearGradient colors={['#24242E', '#0E1838']} style={StyleSheet.absoluteFill} />
@@ -90,6 +92,7 @@ export default function Onboarding({ navigation }: any) {
       <ScrollView ref={ref} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={e => setI(Math.round(e.nativeEvent.contentOffset.x / width))} style={{ flex: 1 }}>
         {SLIDES.map(sl => (
           <ScrollView key={sl.key} style={{ width }} contentContainerStyle={{ paddingHorizontal: 22, paddingBottom: 20 }}>
+            <MotionArt slot="admin.onboarding_slides" motionKey="admin.onboarding_slides" kind="slide" style={{ width: '100%', height: 180, marginBottom: 8 }} />
             <Art k={sl.key} />
             <Text style={s.tag}>{sl.tag}</Text>
             <Text style={s.h}>{sl.title}{'\n'}<Text style={{ color: sl.key === 'hush' ? '#5EE2B8' : C.lime }}>{sl.accent}</Text></Text>

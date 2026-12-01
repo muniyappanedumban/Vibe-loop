@@ -1,3 +1,4 @@
+import { ListSkeleton } from '../../lib/motion';
 // Group invitations from lead forms (owner spec §11): you joined nothing yet — accept or decline each one. Server: /me/group-invites.
 import React, { useCallback, useEffect, useState } from 'react';
 import { Text, View, ActivityIndicator } from 'react-native';
@@ -20,7 +21,7 @@ export function GroupInvites() {
     <CScreen>
       <CHeader title="Invitations" sub="Groups you were invited to after answering a form. Nothing changes until you choose." />
       {err ? <CCard><Text style={ct.small}>{err}</Text><CBtn small title="Retry" onPress={load} /></CCard> : null}
-      {!items && !err ? <ActivityIndicator style={{ marginTop: 24 }} accessibilityLabel="Loading invitations" /> : null}
+      {!items && !err ? <ListSkeleton rows={3} label="Loading invitations" /> : null}
       {items && !items.length ? <CCard><Text style={ct.h3}>No invitations</Text><Text style={ct.small}>When a business invites you to its group or Town, it shows up here.</Text></CCard> : null}
       {(items ?? []).map(i => (
         <CCard key={i.formId}>
