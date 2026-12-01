@@ -228,3 +228,15 @@ def test_people_before_the_message(client, riya, monkeypatch):
 def test_an_app_that_doesnt_know_never_shows_it_as_sent(client, riya):
     m = plan(client, riya); direct(BLOCKS["the reader blocked the writer"]); due(m["id"], 2 * HOUR); run()
     j = next(x for x in client.get("/conv/cv_u1/messages", headers=riya).json() if x["id"] == m["id"]); assert j["sendAt"] > M.now_ms() and j["notSent"] and j["status"] in (None, "sent")
+
+
+def test_search_never_finds_a_planned_message(client, riya):
+    """vibeloop5: a message planned for later (or never sent) isn't found by search, by anyone."""
+    import json
+    from tests.conftest import login
+    from app import models as M
+    cid = client.post("/conv", headers=riya, json={"members": ["u2"]}).json()["id"]
+    assert client.post(f"/conv/{cid}/messages", headers=riya, json={"text": "zebrasecretword", "sendAt": M.now_ms() + 3_600_000}).status_code == 200
+    for h in (riya, login(client, "u2@demo.vibeloop.app")):
+        r = client.get("/search/messages?q=zebrasecretword", headers=h); assert r.status_code == 200
+        assert "zebrasecretword" not in json.dumps(r.json())

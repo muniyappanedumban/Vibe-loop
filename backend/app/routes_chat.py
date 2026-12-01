@@ -669,6 +669,7 @@ def search(q: str = Query("", max_length=200), convId: str | None = Query(defaul
         mine = [convId]
     if not mine: return []
     conds = [M.ChatMsg.conv_id.in_(mine), M.ChatMsg.deleted == False, M.ChatMsg.kind.not_in(("viewonce", "snap")), M.ChatMsg.enc.is_(None)]  # noqa: E712
+    conds.append(live_filter(M.now_ms()))   # nothing planned (not yet sent, or never sent) and nothing faded is found (vibeloop5)
     if q:
         like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         conds.append(M.ChatMsg.text.ilike(like, escape="\\"))

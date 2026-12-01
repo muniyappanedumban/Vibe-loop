@@ -64,3 +64,21 @@ def test_mutuals(client, riya, a, b):
     get = lambda: client.get(f"/users/{FRIEND}/posts", headers=riya).json()["user"]["mutuals"]  # noqa: E731
     before = get(); block(a, b); after = get()
     assert before["count"] == after["count"] + 1 and THEM not in [x["id"] for x in after["sample"]]
+
+
+def test_shared_friends_count_follows_blocks_suspension_and_leaving(client, riya):
+    """vibeloop5 MED: mutualFriends left out nobody; now blocked (either way), suspended and leaving friends don't count."""
+    from app.db import SessionLocal
+    from app import models as M
+    from tests.conftest import login
+    with SessionLocal() as db:
+        for a, b in (("usr_riya", "u4"), ("u4", "usr_riya"), ("u3", "u4"), ("u4", "u3"), ("usr_riya", "u5"), ("u5", "usr_riya"), ("u3", "u5"), ("u5", "u3")):
+            db.merge(M.Friend(user_id=a, friend_id=b))
+        db.commit()
+    see = lambda: client.get("/users/u3/posts", headers=riya).json()["user"]["mutualFriends"]
+    base = see(); assert base >= 2
+    with SessionLocal() as db: db.get(M.User, "u4").suspended = True; db.commit()
+    assert see() == base - 1
+    with SessionLocal() as db: db.get(M.User, "u4").suspended = False; db.commit()
+    assert client.post("/edges/block/u5", headers=riya, json={"on": True}).status_code == 200
+    assert see() == base - 1

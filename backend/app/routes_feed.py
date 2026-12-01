@@ -196,9 +196,11 @@ def _relation(db: Session, u: M.User, t: M.User) -> dict:
     from .v2common import photo_friends
     pf = photo_friends(db, sample)
     myf = friends_of(db, u.id)
-    mf = db.scalar(select(func.count()).select_from(M.Friend).where(M.Friend.user_id == t.id, M.Friend.friend_id.in_(myf))) or 0
-    away = away_ids(db, u)
-    return {"mutuals": {"count": len([i for i in ids if i not in away]), "sample": [{"id": x.id, "name": x.name, "hue": x.hue, "avatar": creator_json(x, 0, pf)["avatar"]} for x in sample]},
+    away = away_ids(db, u) | set(blocked_ids(db, u))            # leaving, blocked either way
+    fr = list(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == t.id, M.Friend.friend_id.in_(myf))))
+    sus = set(db.scalars(select(M.User.id).where(M.User.id.in_(set(ids) | set(fr) or {""}), M.User.suspended == True)))  # noqa: E712
+    mf = len([i for i in fr if i not in away and i not in sus])    # shared friends follow the same rules as the follow mutuals (vibeloop5 MED)
+    return {"mutuals": {"count": len([i for i in ids if i not in away and i not in sus]), "sample": [{"id": x.id, "name": x.name, "hue": x.hue, "avatar": creator_json(x, 0, pf)["avatar"]} for x in sample]},
             "mutualFriends": mf, "restricted": bool(db.get(M.Edge, (u.id, "restrict", t.id)))}
 
 @router.get("/users/{uid}/posts")

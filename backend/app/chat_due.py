@@ -69,6 +69,7 @@ def deliver(db: Session, mid: str) -> str | None:
     m = _row(db, mid, wait=False)
     if not m: db.rollback(); return None
     c, u = db.get(M.Conv, m.conv_id), db.get(M.User, m.sender)
+    seen = (m.text, m.enc, m.attachment, m.edited)                               # what the content rules read; an edit after this is asked again
     ok = allowed(db, c, u, m)                                                     # may commit (a spam flag) and so let go of the row
     db.commit()                                                                   # let go of the message: people first, then the message, always
     # (nothing else holds a person's row FOR UPDATE and then takes a chat message; inserts that name a person need its key only, and wait here.)
@@ -78,6 +79,7 @@ def deliver(db: Session, mid: str) -> str | None:
     if not m: db.rollback(); return None
     db.expire_all(); c, u, m = db.get(M.Conv, m.conv_id), db.get(M.User, m.sender), db.get(M.ChatMsg, mid)
     now = M.now_ms()
+    if ok == "yes" and (m.text, m.enc, m.attachment, m.edited) != seen: ok = "later"   # edited in between: its new words are checked at the next run, never sent unchecked
     if ok == "yes":
         from .routes_chat import check_can_send
         try:
