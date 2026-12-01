@@ -26,3 +26,8 @@ test('Carrom screen: switch exactly true, Reduce Motion plays out at once, regis
   const s = readFileSync(new URL('../src/screens/games16/Carrom.tsx', import.meta.url), 'utf8'); assert.match(s, /game_carrom === true/); assert.match(s, /if \(rm\) \{ const end = playOut\(shot\)/);
   assert.match(readFileSync(new URL('../src/screens/GamesHub.tsx', import.meta.url), 'utf8'), /carrom: 'GameCarrom'/); assert.match(readFileSync(new URL('../src/lib/webTarget.ts', import.meta.url), 'utf8'), /'GameCarrom'/);
 });
+test('after a shot the striker is never placed on a coin', () => {
+  const s0 = carromNew(); const blocked = { ...s0, discs: s0.discs.map(d => (d.kind === 'black' && d.id === 'o1' ? { ...d, x: 0.5, y: BASE[1] } : d)) };
+  const after = settle(blocked, []); const st = after.discs.find(d => d.kind === 'striker')!; assert.equal(after.turn, 1);
+  for (const d of after.discs) if (d.kind !== 'striker' && !d.in) assert.ok(Math.hypot(d.x - st.x, d.y - st.y) >= d.r + st.r - 1e-9);
+});

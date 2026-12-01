@@ -59,7 +59,9 @@ export function settle(s: Carrom, fell: Disc[]): Carrom {
   let winner: 0 | 1 | null = null; for (const p of [0, 1] as const) if (!left(OWN[p]) && queenBy != null) winner = p;
   if (winner == null && !left(OWN[me]) && queenBy == null) { back(mine); score[me]--; msg = 'The queen must be covered before your last coin.'; }
   const turn = (winner != null || again ? me : ((1 - me) as 0 | 1));
-  const st = ds.find(d => d.kind === 'striker')!; st.in = false; st.x = 0.5; st.y = BASE[turn]; st.vx = 0; st.vy = 0;
+  const st = ds.find(d => d.kind === 'striker')!; st.in = false; st.y = BASE[turn]; st.vx = 0; st.vy = 0;
+  const free = (x: number) => !ds.some(d => d.kind !== 'striker' && !d.in && Math.hypot(d.x - x, d.y - st.y) < d.r + STRIKER);
+  st.x = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.2, 0.8].find(free) ?? 0.5;   // never placed on top of a coin
   return { ...s, discs: ds, score, queenBy, queenPending, winner, msg, turn, fouls };
 }
 /** Run a whole shot without drawing (Reduce Motion and tests): steps until everything stops, then the rules. */

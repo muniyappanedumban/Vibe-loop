@@ -21,6 +21,7 @@ export function GameCarrom() {
   const [s, setS] = useState<Carrom>(carromNew); const [angle, setAngle] = useState(-Math.PI / 2); const [power, setPower] = useState(0.6); const [party, setParty] = useState(false);
   const rm = useReduceMotion(); const raf = useRef<number | null>(null); const fell = useRef<Disc[]>([]); const cur = useRef(s); cur.current = s;
   useEffect(() => () => { if (raf.current != null) cancelAnimationFrame(raf.current); }, []);
+  useEffect(() => { setAngle(s.turn ? Math.PI / 2 : -Math.PI / 2); }, [s.turn]);   // each player aims away from their own line
   const striker = s.discs.find(d => d.kind === 'striker')!; const busy = moving(s);
   const pan = useRef(PanResponder.create({ onStartShouldSetPanResponder: () => !moving(cur.current), onMoveShouldSetPanResponder: () => !moving(cur.current),
     onPanResponderMove: (_e, g) => { const st = cur.current.discs.find(d => d.kind === 'striker')!; const tx = st.x * size - g.dx, ty = st.y * size - g.dy;   // pull back like a sling: aim is opposite the drag
