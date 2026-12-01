@@ -32,3 +32,15 @@ def test_windows_counts_and_privacy(client, riya, post, monkeypatch):
     assert w["1h"]["organic"]["reach"] == 7 and w["1h"]["total"]["reach"] == 7
     assert w["15m"]["sources"] == {"feed": 5, "search": "fewer than 5"}      # all 7 views fall inside 15 minutes
     assert w["1h"]["sources"]["search"] == "fewer than 5" and w["1h"]["paid"]["reach"] == 0
+
+
+def test_growth_and_audience_quality(client, riya, monkeypatch):
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
+    assert client.get("/me/growth?days=7", headers=riya).status_code == 403 and client.get("/me/audience/quality", headers=riya).status_code == 403
+    monkeypatch.setitem(BASE["features"], "creatorAnalytics", True); monkeypatch.setitem(BASE["features"], "audienceGrowth", True)
+    g = client.get("/me/growth?days=7", headers=riya); assert g.status_code == 200 and set(g.json()) >= {"followers", "reach7d", "topPosts", "organicVsPaid"}
+    assert client.get("/me/growth?days=5", headers=riya).status_code == 422
+    q = client.get("/me/audience/quality", headers=riya).json(); assert 0 <= q["score"] <= 100 and q["reviewState"] == "none"
+    assert client.post("/me/audience/review-request", headers=riya).json() == {"reviewState": "requested"}
+    assert client.get("/me/audience/quality", headers=riya).json()["reviewState"] == "requested"
+    with SessionLocal() as db: assert db.get(M.User, "usr_riya") is not None    # nothing was removed by asking

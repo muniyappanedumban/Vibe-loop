@@ -79,3 +79,75 @@ def insights(pid: str, u: M.User = Depends(current_user), db: Session = Depends(
     return {"postId": p.id, "publishedAt": t0, "windows": out,
             "method": "Reporting windows after publish, not promised delivery. Reach counts each person once (organic and paid together in total). "
                       "Under 5 people shows as 'fewer than 5'. Follows are counted within 24 hours after a view, where measurable. IST clock."}
+
+
+# ---------------- R53/R54 creator growth and audience quality (vibeloop4's screens, R62) ----------------
+BASE["features"].setdefault("audienceGrowth", False)
+
+
+def _need(db: Session, u: M.User, flag: str):
+    from .realtime import feature
+    on = feature(db, u, "creatorAnalytics") if flag == "creatorAnalytics" else feature(db, u, "audienceGrowth")   # literal names (switch registry)
+    if not on: raise HTTPException(403, "Not available right now")
+
+
+@router.get("/me/growth")
+def growth(days: int = 7, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """A thin view next to /me/creator/analytics: new followers per IST day, 7-day reach, top Drops, and reach split organic vs paid.
+    Unfollows aren't kept as events, so `net` is the new followers of that day (method says so)."""
+    _need(db, u, "creatorAnalytics")
+    if days not in (7, 28, 90): raise HTTPException(422, "days must be 7, 28 or 90")
+    from sqlalchemy import func
+    from .models_signals import PostView
+    from .activity import today as _day
+    now = M.now_ms(); since = now - days * 86_400_000
+    per: dict[str, int] = {}
+    for at in db.scalars(select(M.Edge.at).where(M.Edge.kind == "follow", M.Edge.target == u.id, M.Edge.at >= since)): per[_day(at)] = per.get(_day(at), 0) + 1
+    mine = select(M.Post.id).where(M.Post.author_id == u.id)
+    reach7 = db.scalar(select(func.count(func.distinct(PostView.viewer_id))).where(PostView.post_id.in_(mine), PostView.first_at >= now - 7 * 86_400_000)) or 0
+    org = set(db.scalars(select(PostView.viewer_id).where(PostView.post_id.in_(mine), PostView.first_at >= since).distinct()))
+    paid: set = set()
+    try:
+        from .spark_boost import SparkBoost, BoostImpression
+        bids = select(SparkBoost.id).where(SparkBoost.target_kind == "post", SparkBoost.target_id.in_(mine))
+        paid |= set(db.scalars(select(BoostImpression.viewer_id).where(BoostImpression.boost_id.in_(bids), BoostImpression.at >= since).distinct()))
+    except ImportError: pass
+    eng = dict(db.execute(select(M.PostReaction.post_id, func.count()).where(M.PostReaction.post_id.in_(mine), M.PostReaction.at >= since).group_by(M.PostReaction.post_id)).all())
+    top = [pid for pid, _ in sorted(eng.items(), key=lambda x: -x[1])[:5]]
+    return {"days": days, "followers": [{"day": d, "net": n} for d, n in sorted(per.items())], "reach7d": k(reach7), "topPosts": top,
+            "organicVsPaid": {"organic": k(len(org - paid)), "paid": k(len(paid)), "total": k(len(org | paid))},
+            "method": "New followers per India day (unfollows aren't recorded, so 'net' = new). Reach counts each person once. Under 5 shows as 'fewer than 5'."}
+
+
+def _suspicious(db: Session, u: M.User) -> tuple[int, int]:
+    """Followers that look like fake accounts: suspended, or new (< 7 days) with no post, no profile photo and following very many.
+    A signal for a HUMAN review only: nothing is removed by it."""
+    from sqlalchemy import func
+    fids = list(db.scalars(select(M.Edge.user_id).where(M.Edge.kind == "follow", M.Edge.target == u.id).limit(20_000)))
+    if not fids: return 0, 0
+    posts = set(db.scalars(select(M.Post.author_id).where(M.Post.author_id.in_(fids)).distinct()))
+    many = set(db.scalars(select(M.Edge.user_id).where(M.Edge.kind == "follow", M.Edge.user_id.in_(fids)).group_by(M.Edge.user_id).having(func.count() > 500)))
+    sus = 0
+    for x in db.scalars(select(M.User).where(M.User.id.in_(fids))):
+        if x.suspended or (x.id not in posts and not (x.profile or {}).get("avatar") and x.id in many): sus += 1
+    return sus, len(fids)
+
+
+@router.get("/me/audience/quality")
+def quality(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "audienceGrowth")
+    sus, n = _suspicious(db, u); r = db.get(M.KV, ("audienceReview", u.id))
+    return {"score": 100 if not n else round(100 * (n - sus) / n), "suspiciousCount": k(sus), "followers": k(n),
+            "reviewState": (r.value or {}).get("status") if r else "none",
+            "method": "A signal only. Accounts are never removed automatically; a person from our team reviews when you ask."}
+
+
+@router.post("/me/audience/review-request")
+def review_request(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "audienceGrowth")
+    r = db.get(M.KV, ("audienceReview", u.id))
+    if r and (r.value or {}).get("status") == "requested": return {"reviewState": "requested"}
+    sus, n = _suspicious(db, u)
+    db.merge(M.KV(ns="audienceReview", key=u.id, value={"status": "requested", "at": M.now_ms(), "suspicious": sus, "followers": n}))
+    from .security import audit; audit(db, u.handle, "audience.review_request", f"{sus}/{n}"); db.commit()
+    return {"reviewState": "requested"}
