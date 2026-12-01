@@ -72,3 +72,14 @@ def test_place_rate_and_fees_in_the_quote_match_what_approval_locks(client, admi
     from app.ad_pricing import price
     from app.routes_advertisers import policy
     with SessionLocal() as db: assert price(policy(db), {"zone": {"states": ["KA"]}})["cpm"] == q["rate"]["cpm"]
+
+
+@pytest.mark.usefixtures("dated")
+def test_all_india_can_pay_the_top_place_rate_when_the_owner_says_so(client, admin, riya):
+    setup(client, admin, riya)
+    client.put("/admin/ads/policy", json={"cpmRate": 15000, "placeRates": [{"id": "metro", "name": "Metro", "states": ["MH"], "cpmRate": 30000}]}, headers=admin)
+    body = {"pricing": "cpm", "budget": 100_000, "startAt": 0, "endAt": 86_400_000}
+    assert client.post("/business/campaigns/quote", json=body, headers=riya).json()["rate"]["cpm"] == 15000          # default: base rate
+    assert client.put("/admin/ads/policy", json={"allIndiaUsesHighest": True}, headers=admin).status_code == 200
+    q = client.post("/business/campaigns/quote", json=body, headers=riya).json()
+    assert q["rate"]["cpm"] == 30000 and q["slab"]["id"] == "metro"

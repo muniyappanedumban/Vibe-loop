@@ -52,6 +52,7 @@ def assign(db: Session, ref: str, kind: str, at: int, test_mode: bool) -> str | 
     """kind "inv" | "cn". Called right after the snapshot row is flushed, inside the booking transaction."""
     s = settings(db)
     if not s["enabled"] or test_mode: return None
+    if len(ref) > 80: raise ValueError("tax snapshot ref longer than the number key")   # refs are "sale:"/"refund:" + ids today
     if (have := number_for(db, ref)): return have
     f = fy(at); key = f"{kind}:{f}"
     _insert_ignore(db, "gstseq", key, {"n": 0})

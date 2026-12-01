@@ -15,15 +15,15 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(
 
 export function AdPlacePrices() {
   const { Card } = KIT;
-  const [rates, setRates] = useState<PlaceRate[] | null>(null); const [fees, setFees] = useState<Fee[]>([]); const [base, setBase] = useState(0);
+  const [rates, setRates] = useState<PlaceRate[] | null>(null); const [highest, setHighest] = useState(false); const [fees, setFees] = useState<Fee[]>([]); const [base, setBase] = useState(0);
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [nr, setNr] = useState({ name: '', states: '', rupees: '' }); const [nf, setNf] = useState({ name: '', pct: '' });
   const load = useCallback(async () => {
-    try { const p = await api<{ cpmRate: number; placeRates?: PlaceRate[]; fees?: Fee[] }>('/admin/ads/policy'); setRates(p.placeRates ?? []); setFees(p.fees ?? []); setBase(p.cpmRate); }
+    try { const p = await api<{ cpmRate: number; placeRates?: PlaceRate[]; fees?: Fee[]; allIndiaUsesHighest?: boolean }>('/admin/ads/policy'); setRates(p.placeRates ?? []); setHighest(!!p.allIndiaUsesHighest); setFees(p.fees ?? []); setBase(p.cpmRate); }
     catch (e) { setMsg((e as Error).message); }
   }, []);
   useEffect(() => { load(); }, [load]);
-  const save = async (body: { placeRates?: PlaceRate[]; fees?: Fee[] }, ok: string) => {
+  const save = async (body: { placeRates?: PlaceRate[]; fees?: Fee[]; allIndiaUsesHighest?: boolean }, ok: string) => {
     setBusy(true); setMsg(null);
     try { await api('/admin/ads/policy', { method: 'PUT', body }); setMsg(ok); await load(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
@@ -37,8 +37,10 @@ export function AdPlacePrices() {
   return (
     <Card title="Ad prices by place and platform fees">
       <p className="muted small">All-India rate: {rs(base)} per 1,000 people shown (set above). A campaign aimed at states listed here pays the highest matching
-        place rate. Fees are added on top as a share of that rate. Campaigns keep the price they had when approved; changes apply to new approvals and quotes.</p>
+        place rate. Fees are added on top as a share of that rate. Campaigns keep the price they had when approved (shown on the campaign); changes apply to new approvals and quotes. If an advertiser changes the states after the estimate, the approved price follows the saved states.</p>
       {msg ? <p className="small" role="status">{msg}</p> : null}
+      <label className="row small"><input type="checkbox" checked={highest} disabled={busy || !rates.length} onChange={e => save({ allIndiaUsesHighest: e.target.checked }, e.target.checked ? 'All-India campaigns now pay the highest place price' : 'All-India campaigns pay the all-India rate')} />
+        All-India campaigns (no state chosen) pay the highest place price instead of the all-India rate</label>
       <table className="tbl"><thead><tr><th>Place</th><th>States</th><th className="num">Per 1,000</th><th className="num">With fees</th><th /></tr></thead>
         <tbody>{rates.map(r => <tr key={r.id}><td>{r.name}</td><td className="small">{r.states.join(', ')}</td><td className="num">{rs(r.cpmRate)}</td>
           <td className="num">{rs(Math.round(r.cpmRate * (1 + feePct / 100)))}</td>

@@ -534,7 +534,7 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
             if not isinstance(v["enabled"], bool) or not (0.5 <= v["minKm"] <= v["maxKm"] <= 500): raise HTTPException(400, "radius km must be 0.5 ≤ min ≤ max ≤ 500")
         elif k in ("placeRates", "fees"):   # R82: place prices and platform fees (ad_pricing)
             from . import ad_pricing as _AP; v = _AP.check(k, v)
-        elif k in ("requireVerified", "personalization", "usePriceBook"):
+        elif k in ("requireVerified", "personalization", "usePriceBook", "allIndiaUsesHighest"):
             if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
         else: raise HTTPException(400, f"Unknown setting: {k}")
         p[k] = v

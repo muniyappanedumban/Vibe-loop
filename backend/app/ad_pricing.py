@@ -3,7 +3,8 @@ use the same function, so what an advertiser is quoted is what they pay.
 Policy keys (PUT /admin/ads/policy, finance, audited):
   placeRates: [{id, name, states:[2-letter codes], cpmRate (paise per 1,000)}]   empty = one rate for all India (cpmRate)
   fees:       [{id, name, bps (1 = 0.01%)}]                                      empty = no platform fee
-A campaign's rate is the HIGHEST place rate among the states it targets (all-India campaigns: the base cpmRate), plus each fee
+  allIndiaUsesHighest: bool (default false) — all-India campaigns pay the highest place rate instead of the base rate (owner's choice)
+A campaign's rate is the HIGHEST place rate among the states it targets (all-India campaigns: the base cpmRate, or the top place rate), plus each fee
 as a share of that rate. It is locked when staff approve the campaign (routes_advertisers.review)."""
 import re
 from fastapi import HTTPException
@@ -43,6 +44,8 @@ def price(pol: dict, targeting: dict | None) -> dict:
     st = set(states_of(targeting))
     for r in pol.get("placeRates") or []:
         if st & set(r["states"]) and (slab is None or r["cpmRate"] > slab["cpmRate"]): slab = r
+    if not st and pol.get("allIndiaUsesHighest") and pol.get("placeRates"):   # owner's choice: all-India pays the top place rate
+        slab = max(pol["placeRates"], key=lambda r: r["cpmRate"]); slab = {**slab, "name": f"All India ({slab['name']} rate)"}
     if slab: base = int(slab["cpmRate"])
     fees = [{"id": f["id"], "name": f["name"], "bps": f["bps"], "amount": base * f["bps"] // 10000} for f in (pol.get("fees") or [])]
     return {"base": base, "slab": {"id": slab["id"], "name": slab["name"]} if slab else None, "fees": fees, "cpm": base + sum(f["amount"] for f in fees)}
