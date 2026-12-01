@@ -309,6 +309,8 @@ def leave(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     g.players = [p for p in g.players if p != u.id]; g.version += 1
     if g.status == "open" and (seats(g.game) == 2 or len(g.players) < min_players(g.game) or not g.players): g.status = "done"
     elif g.turn == u.id and g.players: g.turn = g.players[0]
+    if g.conv_id.startswith("comp:"):
+        from . import competitions; competitions.forfeit(db, g, u.id)      # R78: leaving a competition game hands the match to the other side
     db.commit(); _tell(db, g); return game_json(g, u)
 
 

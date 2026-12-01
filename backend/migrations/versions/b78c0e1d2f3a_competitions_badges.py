@@ -28,6 +28,7 @@ def upgrade() -> None:
         sa.Column("members", sa.JSON, nullable=False), sa.Column("status", sa.String(10), nullable=False), sa.Column("at", sa.BigInteger, nullable=False),
         sa.UniqueConstraint("competition_id", "captain_id", name="uq_competition_entries_captain"))
     op.create_index("ix_competition_entries_competition_id", "competition_entries", ["competition_id"])
+    op.create_index("ix_competition_entries_captain_id", "competition_entries", ["captain_id"])
     op.create_table("competition_matches",
         sa.Column("id", sa.String(40), primary_key=True),
         sa.Column("competition_id", sa.String(40), sa.ForeignKey("competitions.id", ondelete="CASCADE"), nullable=False),

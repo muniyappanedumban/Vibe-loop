@@ -61,3 +61,102 @@ def test_three_entries_one_bye(client, admin, monkeypatch):
         r2 = [m for m in ms if m.round == 2]; assert r2 and (r2[0].a_entry or r2[0].b_entry)                             # the bye went through
         for T in (C.CompetitionMatch, C.CompetitionEntry, C.Competition): db.query(T).delete()
         db.query(M.GameSession).filter(M.GameSession.conv_id.like("comp:%")).delete(synchronize_session=False); db.commit()
+
+
+# ---- vibeloop5's read: each case below was red on 9bd72f1e ----
+def _comp(db, n, kind="solo"):
+    c = C.Competition(game="chess", title="t", created_by="x", status="open", kind=kind); db.add(c); db.flush()
+    us = []
+    for i in range(n):
+        uid = f"usr_cp{i}"
+        if not db.get(M.User, uid): db.add(M.User(id=uid, email=f"{uid}@x.co", handle=f"@{uid}", name=uid, password_hash="!", role="creator", profile={}, settings={}))
+        us.append(uid)
+    db.flush()
+    for uid in us: db.add(C.CompetitionEntry(competition_id=c.id, name=uid, captain_id=uid, members=[uid]))
+    db.commit(); return c.id, us
+
+
+def _clean(db):
+    for T in (C.Badge, C.CompetitionMatch, C.CompetitionEntry, C.Competition): db.query(T).delete()
+    db.query(M.GameSession).filter(M.GameSession.conv_id.like("comp:%")).delete(synchronize_session=False)
+    db.query(M.Edge).filter(M.Edge.kind == "block", M.Edge.user_id.like("usr_cp%")).delete(synchronize_session=False); db.commit()
+
+
+def _finish(db, cid, winner_side="a"):
+    """Ends every playable match by the rules' own signed result (as chat_games does after a final move)."""
+    from app import chat_games as G
+    for _ in range(20):
+        m = db.query(C.CompetitionMatch).filter(C.CompetitionMatch.competition_id == cid, C.CompetitionMatch.session_id.isnot(None), C.CompetitionMatch.winner_entry.is_(None)).first()
+        if not m: return
+        g = db.get(M.GameSession, m.session_id); w = g.players[0 if winner_side == "a" else 1]
+        res = {"winner": w, "draw": False, "scores": {}}; g.version += 1
+        g.state = {**g.state, "result": {**res, "sig": G._GR.sign_result(g.id, g.version, res)}}; g.status = "done"
+        C.on_result(db, g); db.commit()
+
+
+def test_critical_a_bye_never_wins_before_anyone_plays(client, admin, monkeypatch):
+    _on(monkeypatch)
+    from app import chat_games as G
+    if "chess" not in G.RULES: return
+    with SessionLocal() as db: cid, us = _comp(db, 5)
+    assert client.post(f"/admin/competitions/{cid}/start", headers=admin, json={"reason": "go now"}).status_code == 200
+    with SessionLocal() as db:
+        c = db.get(C.Competition, cid); assert c.status == "running"                                    # not "done" after the draw
+        assert not db.query(C.Badge).filter(C.Badge.code == "comp_winner").count()
+        assert db.query(C.CompetitionMatch).filter(C.CompetitionMatch.competition_id == cid).count() == 7   # 4 + 2 + 1 created up front
+        _finish(db, cid)
+        c = db.get(C.Competition, cid); assert c.status == "done"
+        assert db.query(C.Badge).filter(C.Badge.code == "comp_winner").count() == 1
+        assert db.query(C.CompetitionMatch).filter(C.CompetitionMatch.competition_id == cid, C.CompetitionMatch.session_id.isnot(None)).count() == 4   # 5 players → 4 real games
+        _clean(db)
+
+
+def test_a_forged_result_moves_nothing(client, admin, monkeypatch):
+    _on(monkeypatch)
+    from app import chat_games as G
+    if "chess" not in G.RULES: return
+    with SessionLocal() as db: cid, us = _comp(db, 2)
+    client.post(f"/admin/competitions/{cid}/start", headers=admin, json={"reason": "go now"})
+    with SessionLocal() as db:
+        m = db.query(C.CompetitionMatch).filter(C.CompetitionMatch.competition_id == cid).first(); g = db.get(M.GameSession, m.session_id)
+        g.state = {**g.state, "result": {"winner": g.players[0], "draw": False, "sig": "0" * 64}}; g.status = "done"
+        C.on_result(db, g); db.commit(); assert db.get(C.CompetitionMatch, m.id).winner_entry is None
+        _clean(db)
+
+
+def test_leaving_the_game_is_a_forfeit_and_erasure_is_a_walkover(client, admin, monkeypatch):
+    _on(monkeypatch)
+    from app import chat_games as G
+    if "chess" not in G.RULES: return
+    with SessionLocal() as db: cid, us = _comp(db, 4)
+    client.post(f"/admin/competitions/{cid}/start", headers=admin, json={"reason": "go now"})
+    with SessionLocal() as db:
+        ms = db.query(C.CompetitionMatch).filter(C.CompetitionMatch.competition_id == cid, C.CompetitionMatch.round == 1).order_by(C.CompetitionMatch.slot).all()
+        g = db.get(M.GameSession, ms[0].session_id); C.forfeit(db, g, g.players[0]); db.commit()
+        assert db.get(C.CompetitionMatch, ms[0].id).result_sig == "forfeit"
+        g2 = db.get(M.GameSession, ms[1].session_id); gone = g2.players[1]
+        C.erase(db, gone); db.commit()
+        g2.version += 1; res = {"winner": None, "draw": True, "scores": {}}
+        g2.state = {**g2.state, "result": {**res, "sig": G._GR.sign_result(g2.id, g2.version, res)}}; g2.status = "done"
+        C.on_result(db, g2); db.commit()
+        assert db.get(C.CompetitionMatch, ms[1].id).result_sig == "walkover"                                # no crash, the other goes through
+        _clean(db)
+
+
+def test_blocked_people_are_kept_apart(client, admin, monkeypatch):
+    _on(monkeypatch)
+    from app import chat_games as G
+    if "chess" not in G.RULES: return
+    with SessionLocal() as db:
+        cid, us = _comp(db, 2); db.add(M.Edge(user_id=us[0], kind="block", target=us[1])); db.commit()
+    assert client.post(f"/admin/competitions/{cid}/start", headers=admin, json={"reason": "go now"}).status_code == 409      # no fair draw
+    with SessionLocal() as db:
+        cid2, us2 = None, None
+        _clean(db)
+    with SessionLocal() as db:
+        cid, us = _comp(db, 4); db.add(M.Edge(user_id=us[0], kind="block", target=us[1])); db.commit()
+    assert client.post(f"/admin/competitions/{cid}/start", headers=admin, json={"reason": "go now"}).status_code == 200
+    with SessionLocal() as db:
+        for m in db.query(C.CompetitionMatch).filter(C.CompetitionMatch.competition_id == cid, C.CompetitionMatch.round == 1):
+            assert {db.get(C.CompetitionEntry, m.a_entry).captain_id, db.get(C.CompetitionEntry, m.b_entry).captain_id} != {us[0], us[1]}
+        _clean(db)

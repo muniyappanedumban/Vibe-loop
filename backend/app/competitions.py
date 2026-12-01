@@ -50,8 +50,8 @@ class CompetitionEntry(Base):
     __tablename__ = "competition_entries"
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: M.nid("cen"))
     competition_id: Mapped[str] = mapped_column(ForeignKey("competitions.id", ondelete="CASCADE"), index=True)
-    name: Mapped[str] = mapped_column(String(60)); captain_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    members: Mapped[list] = mapped_column(JSON, default=list); status: Mapped[str] = mapped_column(String(10), default="in")   # in | out | won
+    name: Mapped[str] = mapped_column(String(60)); captain_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    members: Mapped[list] = mapped_column(JSON, default=list); status: Mapped[str] = mapped_column(String(10), default="in")   # in | out | won | gone
     at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
     __table_args__ = (UniqueConstraint("competition_id", "captain_id", name="uq_competition_entries_captain"),)
 
@@ -139,65 +139,149 @@ def act(cid: str, action: str, b: dict = Body(default={}), a: M.User = Depends(S
     audit(db, a.handle, f"competition.{action}", f"{c.id} {reason}"[:300]); db.commit(); return comp_json(db, c)
 
 
+EMPTY, STAFF_SIG = "empty", "needs_staff"   # result_sig markers: a slot nobody reached / a pairing staff must decide (a block between the two)
+
+
+def _blocked_pair(db: Session, a: "CompetitionEntry | None", b: "CompetitionEntry | None") -> bool:
+    from .v2common import blocked_between
+    if not a or not b: return False
+    return any(blocked_between(db, x, y) for x in (a.members or [a.captain_id]) for y in (b.members or [b.captain_id]))
+
+
 def _seed(db: Session, c: Competition):
-    """Single elimination. Entries shuffled with the server's RNG; the bracket is padded with byes to a power of two."""
+    """Single elimination. EVERY round and slot is created now; byes come only from round-1 seats. Round 1 is drawn with the server's RNG
+    so that no two blocked people meet (up to 200 draws); later rounds can still bring two blocked people together: that match waits for staff."""
     entries = [e for e in db.scalars(select(CompetitionEntry).where(CompetitionEntry.competition_id == c.id, CompetitionEntry.status == "in"))
                if len(e.members or []) >= c.team_min]
     if len(entries) < 2: raise HTTPException(409, "At least 2 complete entries are needed")
-    rng = secrets.SystemRandom(); rng.shuffle(entries)
     size = 1
     while size < len(entries): size *= 2
-    seats = [e.id for e in entries] + [None] * (size - len(entries))
-    c.status = "running"; c.bracket = {"size": size, "rounds": size.bit_length() - 1}
+    rng = secrets.SystemRandom(); seats = None
+    for _ in range(200):
+        rng.shuffle(entries); cand = entries + [None] * (size - len(entries))
+        pairs = [(cand[i], cand[i + 1]) for i in range(0, size, 2)]
+        if not any(_blocked_pair(db, x, y) for x, y in pairs): seats = cand; break
+    if seats is None: raise HTTPException(409, "No draw keeps people who blocked each other apart; remove an entry or decide by hand")
+    rounds = size.bit_length() - 1
+    c.status = "running"; c.bracket = {"size": size, "rounds": rounds}
+    for r in range(1, rounds + 1):
+        for slot in range(size >> r): db.add(CompetitionMatch(competition_id=c.id, round=r, slot=slot))
+    db.flush()
     for slot in range(size // 2):
-        m = CompetitionMatch(competition_id=c.id, round=1, slot=slot, a_entry=seats[slot * 2], b_entry=seats[slot * 2 + 1])
-        db.add(m); db.flush(); _begin(db, c, m)
+        m = _match(db, c.id, 1, slot); m.a_entry = seats[slot * 2].id if seats[slot * 2] else None; m.b_entry = seats[slot * 2 + 1].id if seats[slot * 2 + 1] else None
+    db.flush()
+    for slot in range(size // 2): _settle(db, c, _match(db, c.id, 1, slot))
 
 
-def _begin(db: Session, c: Competition, m: CompetitionMatch):
-    """A match with both sides becomes a judged session; one side alone (a bye) advances at once."""
+def _match(db: Session, cid: str, r: int, slot: int, lock: bool = False) -> "CompetitionMatch":
+    q = select(CompetitionMatch).where(CompetitionMatch.competition_id == cid, CompetitionMatch.round == r, CompetitionMatch.slot == slot)
+    return db.scalar(q.with_for_update() if lock else q)
+
+
+def _decided(m: "CompetitionMatch") -> bool: return bool(m.winner_entry) or m.result_sig == EMPTY
+
+
+def _entry(db: Session, eid: str | None) -> "CompetitionEntry | None":
+    e = db.get(CompetitionEntry, eid) if eid else None
+    return e if e and e.status != "gone" else None
+
+
+def _settle(db: Session, c: Competition, m: "CompetitionMatch"):
+    """Called once both feeders of m are decided (or m is in round 1): both sides → a judged game (or staff, across a block);
+    one side → it goes through (a bye or a walkover); no side → the slot is empty and that is passed on."""
     from . import chat_games as G
-    if m.a_entry and m.b_entry:
-        a, b = db.get(CompetitionEntry, m.a_entry), db.get(CompetitionEntry, m.b_entry)
+    a, b = _entry(db, m.a_entry), _entry(db, m.b_entry)
+    if a and b:
+        if _blocked_pair(db, a, b): m.result_sig = STAFF_SIG; return
         players = [a.captain_id, b.captain_id]
         g = M.GameSession(conv_id=f"{PREFIX}{c.id}:{m.id}"[:40], game=c.game, players=players, state=G.new_state(c.game, players), turn=players[0],
                           created_by=players[0], expires_at=M.now_ms() + 7 * 86_400_000)
         db.add(g); db.flush(); m.session_id = g.id
-    elif m.a_entry or m.b_entry: _advance(db, c, m, m.a_entry or m.b_entry, "bye")
+    elif a or b: _advance(db, c, m, (a or b).id, "bye")
+    else: m.result_sig = EMPTY; _pass_on(db, c, m)
 
 
-def _advance(db: Session, c: Competition, m: CompetitionMatch, winner: str, sig: str):
+def _advance(db: Session, c: Competition, m: "CompetitionMatch", winner: str, sig: str):
     m.winner_entry, m.result_sig = winner, sig
     loser = m.b_entry if winner == m.a_entry else m.a_entry
-    if loser and (le := db.get(CompetitionEntry, loser)): le.status = "out"; [_grant(db, x, "comp_player", c.id, "competition", "server") for x in le.members or []]
+    if loser and (le := _entry(db, loser)):
+        le.status = "out"
+        for x in le.members or []: _grant(db, x, "comp_player", c.id, "competition", "server")
+    _pass_on(db, c, m)
+
+
+def _pass_on(db: Session, c: Competition, m: "CompetitionMatch"):
     rounds = int((c.bracket or {}).get("rounds", 1))
-    if m.round >= rounds:                                                   # the final
-        we = db.get(CompetitionEntry, winner); we.status = "won"; c.status = "done"
-        for x in we.members or []: _grant(db, x, "comp_winner", c.id, "competition", "server"); _grant(db, x, "comp_player", c.id, "competition", "server")
-        return
-    nxt = db.scalar(select(CompetitionMatch).where(CompetitionMatch.competition_id == c.id, CompetitionMatch.round == m.round + 1,
-                                                    CompetitionMatch.slot == m.slot // 2).with_for_update())
-    if not nxt:
-        nxt = CompetitionMatch(competition_id=c.id, round=m.round + 1, slot=m.slot // 2); db.add(nxt); db.flush()
-    if m.slot % 2 == 0: nxt.a_entry = winner
-    else: nxt.b_entry = winner
-    sib = db.scalar(select(CompetitionMatch).where(CompetitionMatch.competition_id == c.id, CompetitionMatch.round == m.round, CompetitionMatch.slot == m.slot ^ 1))
-    if nxt.a_entry and nxt.b_entry: _begin(db, c, nxt)
-    elif sib is None or (sib.winner_entry is None and not sib.a_entry and not sib.b_entry): _begin(db, c, nxt)   # the other side is empty: a bye
+    if m.round >= rounds:                                                   # the final is decided
+        we = _entry(db, m.winner_entry)
+        if we:
+            we.status = "won"
+            for x in we.members or []: _grant(db, x, "comp_winner", c.id, "competition", "server"); _grant(db, x, "comp_player", c.id, "competition", "server")
+        c.status = "done"; return
+    nxt = _match(db, c.id, m.round + 1, m.slot // 2, lock=True)
+    if m.winner_entry:
+        if m.slot % 2 == 0: nxt.a_entry = m.winner_entry
+        else: nxt.b_entry = m.winner_entry
+    sib = _match(db, c.id, m.round, m.slot ^ 1)
+    if _decided(m) and _decided(sib) and not nxt.session_id and not _decided(nxt) and nxt.result_sig != STAFF_SIG: _settle(db, c, nxt)
 
 
 def on_result(db: Session, g: M.GameSession):
-    """chat_games calls this when a judged session in a competition ends. The signed result decides; a draw replays the match."""
+    """chat_games calls this when a judged session in a competition ends. Only a result the rules signed counts (verified here);
+    a draw replays the match; an entry gone meanwhile (erasure) gives the other a walkover."""
+    if not g.conv_id.startswith(PREFIX): return
+    from . import chat_games as G
+    cid, _, mid = g.conv_id[len(PREFIX):].partition(":")
+    c = db.get(Competition, cid, with_for_update=True); m = db.get(CompetitionMatch, mid, with_for_update=True)
+    if not c or not m or c.status != "running" or m.winner_entry or m.session_id != g.id or not G.judged(g.game): return
+    res = dict((g.state or {}).get("result") or {}); sig = res.pop("sig", None)
+    if not sig or not G._GR.verify_result(g.id, g.version, res, sig): return       # not the server's own result: nothing moves
+    a, b = _entry(db, m.a_entry), _entry(db, m.b_entry)
+    if not a or not b: return _walkover(db, c, m)
+    w = res.get("winner")
+    if w == a.captain_id: _advance(db, c, m, a.id, sig)
+    elif w == b.captain_id: _advance(db, c, m, b.id, sig)
+    else: m.session_id = None; _settle(db, c, m)                             # a draw: the two play again
+
+
+def _walkover(db: Session, c: Competition, m: "CompetitionMatch"):
+    a, b = _entry(db, m.a_entry), _entry(db, m.b_entry)
+    if a or b: _advance(db, c, m, (a or b).id, "walkover")
+    else: m.result_sig = EMPTY; _pass_on(db, c, m)
+
+
+def forfeit(db: Session, g: M.GameSession, leaver: str):
+    """chat_games: a player left a competition game — the other side goes through (server-decided, recorded as a forfeit)."""
     if not g.conv_id.startswith(PREFIX): return
     cid, _, mid = g.conv_id[len(PREFIX):].partition(":")
     c = db.get(Competition, cid, with_for_update=True); m = db.get(CompetitionMatch, mid, with_for_update=True)
     if not c or not m or c.status != "running" or m.winner_entry or m.session_id != g.id: return
-    res = (g.state or {}).get("result") or {}
-    a, b = db.get(CompetitionEntry, m.a_entry), db.get(CompetitionEntry, m.b_entry)
-    w = res.get("winner")
-    if w == a.captain_id: _advance(db, c, m, a.id, res.get("sig") or "")
-    elif w == b.captain_id: _advance(db, c, m, b.id, res.get("sig") or "")
-    else: m.session_id = None; _begin(db, c, m)                              # a draw: the two play again
+    a, b = _entry(db, m.a_entry), _entry(db, m.b_entry)
+    other = b if a and a.captain_id == leaver else a if b and b.captain_id == leaver else None
+    if other: _advance(db, c, m, other.id, "forfeit")
+
+
+class DecideIn(BaseModel): winnerEntry: str = Field(max_length=40); reason: str = Field(min_length=5, max_length=300)
+
+
+@router.post("/admin/competitions/{cid}/matches/{mid}/decide")
+def decide(cid: str, mid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """A match that can't be played (a block between the two, a game that expired): staff decide it, with a reason; audited."""
+    c = db.get(Competition, cid, with_for_update=True); m = db.get(CompetitionMatch, mid, with_for_update=True)
+    if not c or not m or m.competition_id != c.id or c.status != "running": raise HTTPException(404, "Match not found")
+    if m.winner_entry or m.result_sig == EMPTY: raise HTTPException(409, "This match is already decided")
+    if b.winnerEntry not in (m.a_entry, m.b_entry): raise HTTPException(422, "The winner must be one of the two entries")
+    m.session_id = None; _advance(db, c, m, b.winnerEntry, f"staff:{a.handle}")
+    audit(db, a.handle, "competition.decide", f"{c.id} {m.id} {b.winnerEntry} {b.reason}"[:300]); db.commit(); return {"ok": True}
+
+
+def erase(db: Session, uid: str):
+    """Account erasure: the person leaves every team (a team without members is gone: its matches become walkovers)."""
+    for e in db.scalars(select(CompetitionEntry).where(CompetitionEntry.status.in_(("in", "out", "won"))).with_for_update()):
+        if uid not in (e.members or []) and e.captain_id != uid: continue
+        e.members = [x for x in (e.members or []) if x != uid]
+        if not e.members: e.status = "gone"
+        elif e.captain_id == uid: e.captain_id = e.members[0]
 
 
 # ---------------------------------------------------------------- people
@@ -213,16 +297,12 @@ def one(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
     _on(db, u); c = db.get(Competition, cid)
     if not c or c.status == "draft" or not _band_ok(c, u): raise HTTPException(404, "Competition not found")
     ms = db.scalars(select(CompetitionMatch).where(CompetitionMatch.competition_id == c.id).order_by(CompetitionMatch.round, CompetitionMatch.slot)).all()
-    names = {e.id: e.name for e in db.scalars(select(CompetitionEntry).where(CompetitionEntry.competition_id == c.id))}
-    return {**comp_json(db, c, u), "matches": [{"round": m.round, "slot": m.slot, "a": names.get(m.a_entry), "b": names.get(m.b_entry),
-                                                "winner": names.get(m.winner_entry), "sessionId": m.session_id if u.id in _players(db, m) else None} for m in ms]}
-
-
-def _players(db: Session, m: CompetitionMatch) -> set:
-    out = set()
-    for e in (m.a_entry, m.b_entry):
-        if e and (x := db.get(CompetitionEntry, e)): out.add(x.captain_id)
-    return out
+    es = {e.id: e for e in db.scalars(select(CompetitionEntry).where(CompetitionEntry.competition_id == c.id))}
+    nm = lambda i: es[i].name if i in es else None   # noqa: E731
+    cap = lambda i: es[i].captain_id if i in es else None   # noqa: E731
+    return {**comp_json(db, c, u), "matches": [{"id": m.id, "round": m.round, "slot": m.slot, "a": nm(m.a_entry), "b": nm(m.b_entry), "winner": nm(m.winner_entry),
+                                                "state": "decided" if m.winner_entry else m.result_sig or ("playing" if m.session_id else "waiting"),
+                                                "sessionId": m.session_id if u.id in (cap(m.a_entry), cap(m.b_entry)) else None} for m in ms]}
 
 
 class EntryIn(BaseModel): name: str | None = Field(default=None, min_length=2, max_length=60)
@@ -251,7 +331,9 @@ def _member_of(db: Session, cid: str, uid: str) -> CompetitionEntry | None:
 def join(cid: str, eid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     from .v2common import blocked_between
-    c = db.get(Competition, cid); e = db.get(CompetitionEntry, eid, with_for_update=True)
+    from .routes_trust import assert_not_restricted
+    assert_not_restricted(u)
+    c = db.get(Competition, cid, with_for_update=True); e = db.get(CompetitionEntry, eid, with_for_update=True)   # the competition row: one team per person
     if not c or c.status != "open" or c.kind != "team" or not e or e.competition_id != c.id or not _band_ok(c, u): raise HTTPException(404, "Team not found")
     if _member_of(db, c.id, u.id): raise HTTPException(409, "You're already in this competition")
     if len(e.members or []) >= c.team_max: raise HTTPException(409, "This team is full")
@@ -261,12 +343,14 @@ def join(cid: str, eid: str, u: M.User = Depends(current_user), db: Session = De
 
 @router.delete("/competitions/{cid}/entries/mine")
 def leave(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    c = db.get(Competition, cid)
+    _on(db, u)
+    c = db.get(Competition, cid, with_for_update=True)   # never at the same time as start
     if not c or c.status != "open": raise HTTPException(409, "You can leave only before it starts")
     e = _member_of(db, cid, u.id)
     if not e: raise HTTPException(404, "You're not in this competition")
-    if e.captain_id == u.id: db.delete(e)
-    else: e.members = [x for x in e.members if x != u.id]
+    e.members = [x for x in e.members if x != u.id]
+    if not e.members: db.delete(e)
+    elif e.captain_id == u.id: e.captain_id = e.members[0]              # the team stays; the next member leads it
     db.commit(); return {"ok": True}
 
 
