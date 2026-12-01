@@ -1,0 +1,65 @@
+"""R90 (vibeloop8) jobs + credits over HTTP. Needs a database. Switch keys: features.jobs, features.credits (both OFF by default)."""
+import time
+from tests.conftest import login
+from app.db import SessionLocal
+from app import models as M
+
+def u(c, id): return login(c, f"{id}@demo.vibeloop.app")
+def cfg(c, admin, **f): r = c.put("/admin/config/base", headers=admin, json={"features": f}); assert r.status_code == 200, r.text
+
+
+def test_off_by_default_and_404(client, riya):
+    for m, p in (("get", "/jobs"), ("post", "/jobs"), ("get", "/me/credits")):
+        assert getattr(client, m)(p, headers=riya, **({"json": {"title": "Cook"}} if m == "post" else {})).status_code == 404
+
+
+def test_post_apply_review_interview_withdraw(client, riya, admin):
+    cfg(client, admin, jobs=True); a = u(client, "u1"); b = u(client, "u2")
+    j = client.post("/jobs", headers=a, json={"title": "Weekend cook", "district": "TN:dharmapuri", "pay": "per day", "kind": "part", "open": True})
+    assert j.status_code == 200, j.text; jid = j.json()["id"]
+    assert any(x["id"] == jid for x in client.get("/jobs?district=TN:dharmapuri", headers=b).json()["items"])
+    r = client.post(f"/jobs/{jid}/apply", headers=b, json={"note": "I can cook", "contact": "98400 00000"}); assert r.status_code == 200, r.text
+    aid = r.json()["id"]; assert r.json()["contact"] == "98400 00000"
+    assert client.post(f"/jobs/{jid}/apply", headers=b, json={}).status_code == 409
+    assert client.post(f"/jobs/{jid}/apply", headers=a, json={}).status_code == 400            # own job
+    db = SessionLocal()
+    try: assert db.get(M.JobApplication, aid).contact_enc.startswith("enc:")                       # encrypted at rest
+    finally: db.close()
+    assert client.get(f"/jobs/{jid}/applications", headers=b).status_code == 404                 # applicant isn't the poster
+    apps = client.get(f"/jobs/{jid}/applications", headers=a).json()["items"]; assert apps[0]["contact"] == "98400 00000"
+    third = u(client, "u3")
+    assert client.get(f"/jobs/{jid}/applications", headers=third).status_code == 404
+    assert client.post(f"/jobs/applications/{aid}/status", headers=b, json={"status": "hired"}).status_code == 404
+    at = int(time.time() * 1000) + 86_400_000
+    r = client.post(f"/jobs/applications/{aid}/interview", headers=a, json={"at": at}); assert r.status_code == 200, r.text
+    assert r.json()["status"] == "interview"
+    db = SessionLocal()
+    try:
+        from app.call_links import link_allows
+        assert not link_allows(db, db.get(M.User, "u2"), db.get(M.User, "u1"))                  # not yet: opens 15 min before
+    finally: db.close()
+    assert client.post(f"/jobs/applications/{aid}/withdraw", headers=b).json()["status"] == "withdrawn"
+    db = SessionLocal()
+    try: a_ = db.get(M.JobApplication, aid); assert a_.contact_enc is None and a_.call_link_id is None
+    finally: db.close()
+
+
+def test_closed_and_draft_jobs_are_hidden(client, riya, admin):
+    cfg(client, admin, jobs=True); a = u(client, "u1"); b = u(client, "u2")
+    jid = client.post("/jobs", headers=a, json={"title": "Draft job"}).json()["id"]
+    assert client.get(f"/jobs/{jid}", headers=b).status_code == 404 and client.get(f"/jobs/{jid}", headers=a).status_code == 200
+    client.patch(f"/jobs/{jid}", headers=a, json={"status": "open"}); assert client.get(f"/jobs/{jid}", headers=b).status_code == 200
+    client.patch(f"/jobs/{jid}", headers=a, json={"status": "closed"}); assert client.get(f"/jobs/{jid}", headers=b).status_code == 404
+
+
+def test_credits_points_only_and_never_below_zero(client, riya, admin):
+    cfg(client, admin, credits=True)
+    me = client.get("/me/credits", headers=riya).json(); assert me["isMoney"] is False and me["balance"] == 0
+    uid = client.get("/me", headers=riya).json()["id"]
+    assert client.post("/admin/credits/grant", headers=riya, json={"userId": uid, "amount": 5, "reason": "thanks"}).status_code in (401, 403)
+    r = client.post("/admin/credits/grant", headers=admin, json={"userId": uid, "amount": 50, "reason": "welcome"}); assert r.status_code == 200, r.text
+    assert r.json()["balance"] == 50
+    assert client.post("/admin/credits/grant", headers=admin, json={"userId": uid, "amount": -60, "reason": "fix"}).status_code == 409
+    assert client.get("/me/credits", headers=riya).json()["balance"] == 50
+    cfg(client, admin, credits=False)
+    assert client.post("/admin/credits/grant", headers=admin, json={"userId": uid, "amount": 1, "reason": "while off"}).status_code == 404
