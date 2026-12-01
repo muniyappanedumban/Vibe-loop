@@ -45,10 +45,21 @@ def _on(db: Session, u: M.User):
     if not feature(db, u, "chatGames"): raise HTTPException(403, "Games in chats aren't available right now")
 
 
-def play(game: str) -> str: return (REG.get(game) or {}).get("play", "turn")   # R77: "realtime" games take ticks, no turn order
+# R77: server rules + anti-cheat are vibeloop6's package app/game_rules (start/check/public/roll, sign_result). Until it lands, nothing is judged by it.
+try:
+    from . import game_rules as _GR
+    RULES = dict(getattr(_GR, "RULES", {}))
+except ImportError:
+    _GR, RULES = None, {}
 
 
-def engine(game: str) -> str: return game if game in SEATS else ENGINE.get(game, "relay")
+def judged(game: str) -> bool: return game in RULES
+
+
+def play(game: str) -> str: return "turn" if game in RULES else (REG.get(game) or {}).get("play", "turn")   # a judged game is checked move by move   # R77: "realtime" games take ticks, no turn order
+
+
+def engine(game: str) -> str: return game if game in SEATS else "rules" if game in RULES else ENGINE.get(game, "relay")
 def seats(game: str) -> int: return SEATS[game] if game in SEATS else int(REG[game]["max"])
 def min_players(game: str) -> int: return MIN_PLAYERS[game] if game in SEATS else int(REG[game]["min"])
 
@@ -76,6 +87,8 @@ def _conv(db: Session, cid: str, u: M.User) -> M.Conv:
 
 def game_json(g: M.GameSession, me: M.User) -> dict:
     st = dict(g.state or {}); st.pop("secret", None)          # the number to guess is the server's
+    st.pop("_moved", None)
+    if judged(g.game) and hasattr(RULES[g.game], "public"): st = RULES[g.game].public(st, me.id)   # what this player may see
     return {"id": g.id, "convId": g.conv_id, "game": g.game, "players": g.players, "turn": g.turn, "version": g.version, "status": g.status,
             "state": st, "seats": seats(g.game), "minPlayers": min_players(g.game), "expiresAt": g.expires_at, "mine": me.id in (g.players or []),
             **({"rulesVersion": rules_version(g.game), "minutes": REG[g.game]["minutes"], "judged": engine(g.game) != "relay"} if g.game in REG else {})}
@@ -109,7 +122,7 @@ def start(cid: str, b: StartIn, u: M.User = Depends(current_user), db: Session =
     _on(db, u); c = _conv(db, cid, u); _game_on(db, u, b.game)
     n = db.scalar(select(func.count()).select_from(M.GameSession).where(M.GameSession.conv_id == c.id, M.GameSession.status == "open", M.GameSession.expires_at > M.now_ms())) or 0
     if n >= 3: raise HTTPException(409, "Finish a game first (3 open at most)")
-    st = {"line3": {"cells": [None] * 9}, "guess": {"secret": random.randint(1, 100), "tries": [], "hint": None}, "chain": {"words": []}, "relay": {"log": []}}[engine(b.game)]
+    st = new_state(b.game, [u.id]) if judged(b.game) else {"line3": {"cells": [None] * 9}, "guess": {"secret": random.randint(1, 100), "tries": [], "hint": None}, "chain": {"words": []}, "relay": {"log": []}}[engine(b.game)]
     g = M.GameSession(conv_id=c.id, game=b.game, players=[u.id], state=st, turn=u.id, created_by=u.id, expires_at=M.now_ms() + TTL_MS)
     db.add(g); db.commit(); _tell(db, g); return game_json(g, u)
 
@@ -123,6 +136,9 @@ def join(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
     from .v2common import blocked_between
     from .leaving import gone_for
     if any(blocked_between(db, u.id, p) or gone_for(u, db.get(M.User, p)) for p in g.players): raise HTTPException(403, "You can't join this game")   # never across a block, nor with somebody gone
+    if judged(g.game):                                  # R77: the rules seat players at the start; nobody joins a game already under way
+        if (g.state or {}).get("_moved"): raise HTTPException(409, "This game has started")
+        g.state = new_state(g.game, [*g.players, u.id])
     g.players = [*g.players, u.id]; g.version += 1; db.commit(); _tell(db, g); return game_json(g, u)
 
 
@@ -181,6 +197,25 @@ def clean_move(move) -> dict:
     return out
 
 
+def new_state(game: str, players: list[str]) -> dict:
+    import secrets as _s
+    return RULES[game].start(list(players), _s.SystemRandom())
+
+
+def _rules(g: M.GameSession, uid: str, move) -> None:
+    """R77: a judged game — vibeloop6's rules check the move under the row lock; the server rolls any dice; a result is signed."""
+    if len(g.players) < min_players(g.game): raise HTTPException(409, "Waiting for more players")
+    if not isinstance(move, dict): raise HTTPException(400, "A move is a small object")
+    st = dict(g.state or {})
+    try: new, nxt, result = RULES[g.game].check(st, uid, clean_move(move))
+    except _GR.Illegal as e: raise HTTPException(400, str(e)[:200] or "That move isn't allowed")
+    g.state = {**new, "_moved": True}
+    if nxt in g.players: g.turn = nxt
+    if result:
+        g.status = "done"
+        g.state = {**new, "result": {**result, "sig": _GR.sign_result(g.id, g.version + 1, result)}}
+
+
 def _relay(g: M.GameSession, uid: str, move) -> None:
     """A registry game the server doesn't judge yet: moves are kept in order (turn and version checked); the players' phones play it.
     {"end": true, "winner"?: a player} ends it. Nothing is claimed about who won unless the move says so."""
@@ -202,12 +237,12 @@ def move(gid: str, b: MoveIn, u: M.User = Depends(current_user), db: Session = D
     if u.id not in g.players: raise HTTPException(403, "Join the game first")
     if b.version != g.version: raise HTTPException(409, "Someone moved first — here's the game now")
     if g.turn != u.id and play(g.game) == "turn": raise HTTPException(409, "It's not your turn")
-    words = [b.move] if isinstance(b.move, str) else [v for v in b.move.values() if isinstance(v, str)] if isinstance(b.move, dict) else []
+    words = [] if judged(g.game) else [b.move] if isinstance(b.move, str) else [v for v in b.move.values() if isinstance(v, str)] if isinstance(b.move, dict) else []
     if words:
         from .routes_trust import check_message
         if g.conv_id.startswith(MATCH): raise HTTPException(400, "Matched games carry no words")   # strangers: no free text between them
         check_message(db, u, db.get(M.Conv, g.conv_id), " ".join(words)[:400])     # the chat's own content rules for any words in a move
-    {"line3": _line3, "guess": _guess, "chain": _chain, "relay": _relay}[engine(g.game)](g, u.id, b.move)
+    {"line3": _line3, "guess": _guess, "chain": _chain, "relay": _relay, "rules": _rules}[engine(g.game)](g, u.id, b.move)
     g.version += 1; g.expires_at = max(g.expires_at, M.now_ms() + 3600_000)
     db.commit(); _tell(db, g); return game_json(g, u)
 

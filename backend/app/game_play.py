@@ -92,7 +92,7 @@ def match(b: MatchIn, req: Request, u: M.User = Depends(current_user), db: Sessi
     players = [r.key.split(":", 1)[1] for r in mates] + [u.id]   # the longest waiting is host
     for r in mates: db.delete(r)
     db.query(M.KV).filter(M.KV.ns == QNS, M.KV.key == f"{b.game}:{u.id}").delete(synchronize_session=False)
-    st = {"log": []} if G.play(b.game) == "turn" else {"snap": {}}
+    st = G.new_state(b.game, players) if G.judged(b.game) else {"log": []} if G.play(b.game) == "turn" else {"snap": {}}
     g = M.GameSession(conv_id=f"{G.MATCH}{M.nid('mq')}"[:40], game=b.game, players=players, state=st, turn=players[0], created_by=players[0],
                       expires_at=now + 2 * 3600_000)
     db.add(g); db.commit(); G._tell(db, g); return {"status": "matched", "game": G.game_json(g, u)}
