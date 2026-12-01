@@ -20,7 +20,7 @@ export const HOME_FAQ_TEXT: FaqItem[] = [
 ];
 
 export const HELP_FAQ_TEXT: FaqItem[] = [
-  { q: 'How do I delete my account?', a: 'In the app, open your account settings and choose Delete account. You\'re signed out at once, and there\'s a waiting time and a review before it\'s erased, in case you change your mind.' },
+  { q: 'How do I delete my account?', a: 'In the app, open your account settings and choose Delete account. You\'re signed out and your account is hidden at once, and there\'s a waiting time and a review before it\'s erased, in case you change your mind.' },
   { q: 'How do I download my data?', a: 'In the app, open your account settings and choose Download my data.' },
   { q: 'How do I report someone?', a: 'Open their profile, post or chat, tap the menu and choose Report. You can block them from the same menu.' },
   { q: 'How do I keep my profile private?', a: 'Turn on private profile in your privacy settings. Only Fans you approve will see your Drops.', link: { to: '/features/glow', label: 'About Glow' } },

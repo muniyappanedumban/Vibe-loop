@@ -67,6 +67,7 @@ def start_loops(stop):
                      ("retention", retention_loop), ("softlaunch", softlaunch_loop), ("leadforms", _leads_loop()), ("deadletter", deadletter_loop)):
         jobs.start(name, fn, stop)
     from .pay_orders import loop as payorders_loop; jobs.start("payorders", payorders_loop, stop)  # orders whose gateway answer was lost, and expired links
+    from .media_scope import scope_loop; jobs.start("mediascope", scope_loop, stop)  # piece two backstop: only widening can wait for it (10 min)
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
 
 @asynccontextmanager
@@ -334,7 +335,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
             "creators": [creator_json(o, fol.get(o.id, 0)) for o in others],
             "posts": posts_json(db, posts, u),
             "sparks": [{"id": s.id, "by": "me" if s.author_id == u.id else s.author_id, "hue": s.hue, "text": s.text, "poll": s.poll, "close": s.close, "at": s.at, "lens": s.lens, "mediaUrl": _blink_url(s), "place": _safe_place(s.place), "expiresAt": s.expires_at or s.at + 86_400_000, "chainId": s.chain_id, "chainOpen": bool(s.chain_open),
-                        **({"viewCount": vc.get(s.id, 0)} if s.author_id == u.id else {}), **(SB.label(boosted[s.id]) if s.id in boosted else {})} for s in sparks],
+                        **({"viewCount": vc.get(s.id, 0)} if s.author_id == u.id else {}), "view": {k: x for k in [s.media_url] if k and _blink_url(s) == k and (x := __import__("app.media_scope", fromlist=["viewer_links"]).viewer_links(db, k, u.id)) != k}, **(SB.label(boosted[s.id]) if s.id in boosted else {})} for s in sparks],
             "chats": [chat_json(db, c, u, _cm.get(c.id, [])) for c in chats],
             "tribes": [{"id": t.id, "name": t.name, "kind": t.kind, "members": t.members, "hue": t.hue, "desc": t.desc} for t in db.scalars(select(M.Tribe).limit(N))],
             "lives": _lives_for(db, u, hide | _away, N),
@@ -872,12 +873,12 @@ def kv_put(ns: str, key: str, value: dict, a: M.User = Depends(perm("config")), 
         from . import makerchecker as MC
         cur = db.get(M.KV, (ns, key), with_for_update=True, populate_existing=True)
         from .v2common import stopped
+        if not isinstance(value.get("on"), bool): raise HTTPException(400, "on must be true or false")
         if cur and stopped(cur.value) and value.get("on") is not True:
             # R29: resuming one of the fee switches waits for a second person with that switch's permission while feeSwitches is on (vibeloop2 M1)…
             if key in MC.FEE_SWITCHES and (g := MC.gate(db, a, "fee", "kill.switch", {"key": key, "value": value}, 0, f"resume {key}")): return g
             # …and owner decision 50: taking ANY stop off is the owner or two people, also while maker-checker is off. Stopping never waits.
             if (g := MC.stop_off(db, a, "kill.off", {"key": key}, f"take the stop '{key}' off")): return g
-        if not isinstance(value.get("on"), bool): raise HTTPException(400, "on must be true or false")
     db.merge(M.KV(ns=ns, key=key, value=value)); audit(db, a.handle, f"{ns}.set", f"{key}={value}"); db.commit(); return {"ok": True}
 def _kill_off(db: Session, p: dict, ap: M.User):
     db.merge(M.KV(ns="kill", key=p["key"], value={"on": False})); audit(db, ap.handle, "kill.set", f"{p['key']}=off (second person)"); db.commit(); return {"ok": True}
@@ -985,6 +986,7 @@ from . import gif_library; app.include_router(gif_library.router)  # GIFs from u
 from . import service_status; app.include_router(service_status.router)  # EM-17-128 public service status + staff notices
 from . import routes_vitals; app.include_router(routes_vitals.router)  # Vitals: real system health for Admin → Vitals (ops.read)
 from . import public_site; app.include_router(public_site.router); app.include_router(public_site.me_router)  # public website (SEO/GEO) under /_site + /me/seo
+from . import media_scope  # noqa: F401  piece two: its before_flush listener narrows in the same transaction
 from . import media_cases; app.include_router(media_cases.router)  # evidence and proofs: each through its own case, never by a link
 from . import routes_lifereel; app.include_router(routes_lifereel.router)  # LifeReel: personal history, PDF + share (features.lifeReel)
 from . import routes_signals; app.include_router(routes_signals.router)  # Pulse Signals: post views + watch time (features.watchEvents)

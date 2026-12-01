@@ -222,6 +222,14 @@ class MediaFile(Base):
     scan_status: Mapped[str] = mapped_column(String(10), default="clean", server_default="clean", index=True)
     sha256: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     scan_note: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # Piece two: who a PUBLIC file is for, from where it is used (media_scope). everyone | audience | none; NULL counts as audience until computed (fails closed).
+    scope: Mapped[str | None] = mapped_column(String(10), nullable=True)
+
+class MediaUse(Base):
+    """Where a file is used live: (file, place, ref). audience: everyone | audience. Kept by media_scope's listeners in the same transaction as the content."""
+    __tablename__ = "media_uses"
+    media_id: Mapped[str] = mapped_column(String(40), primary_key=True); place: Mapped[str] = mapped_column(String(20), primary_key=True)
+    ref_id: Mapped[str] = mapped_column(String(40), primary_key=True); audience: Mapped[str] = mapped_column(String(10)); owner_id: Mapped[str] = mapped_column(String(40), index=True)
 
 class Tribe(Base):
     __tablename__ = "tribes"

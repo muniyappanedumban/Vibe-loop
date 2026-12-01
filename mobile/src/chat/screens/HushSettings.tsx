@@ -329,7 +329,7 @@ export function HushSecurity({ navigation }: any) {
         <CRow icon="clock" title="Account activity" sub="Sign-ins and security changes" onPress={() => navigation.navigate('AccountActivity')} />
         <CRow icon="shield" title="Account standing" sub="Removed content, limits, appeals" onPress={() => navigation.navigate('AccountStanding')} />
         <CRow icon="share" title="Download my data" sub="Everything we keep about you" onPress={() => navigation.navigate('MyData')} />
-        <CRow icon="close" title="Delete account" sub="Signed out now, erased later; you can cancel" onPress={() => navigation.navigate('DeleteAccount')} />
+        <CRow icon="close" title="Delete account" sub="Signed out and hidden now, erased later; you can cancel" onPress={() => navigation.navigate('DeleteAccount')} />
         <CRow icon="shield" title="Lockdown details" sub="Login method, codes, this device" onPress={() => navigation.navigate('ChatSecurity')} />
       </CCard>
       <CBtn kind="coral" icon="close" title="Sign out on all devices" style={{ marginTop: 16 }} onPress={() => signOutEverywhere().then(() => navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'ChatMain' : 'SignIn' }] })).catch(e => show(e.message, true))} />

@@ -209,8 +209,8 @@ def delete_account(req: Request, db: Session = Depends(get_db)):
     try: grace = int(ua(db, "privacy.deletionGraceDays"))
     except Exception: grace = 30
     from .erasure_hold import held      # ERASURE_HOLD: the erasure waits for a review, so no date is promised
-    when = ("You are signed out on every device at once. Your account is then fully erased after a review, within the period the law allows. Signing back in before it is erased cancels the deletion." if held() else
-            f"Your account is erased <b>{grace} days</b> after you ask. Signing back in during those {grace} days cancels the deletion.")
+    when = ("You are signed out on every device and your account is hidden from everyone at once. It is then fully erased after a review, within the period the law allows. Signing back in before it is erased cancels the deletion." if held() else
+            f"You are signed out and your account is hidden from everyone at once. It is erased <b>{grace} days</b> after you ask. Signing back in during those {grace} days cancels the deletion.")
     app = os.environ.get("APP_WEB_URL", "").rstrip("/")
     web = f'<li>On the web: open <a href="{E(app)}/">the VibeLoop web app</a>, sign in, then do the same steps.</li>' if app else ""
     body = f"""<h1>Delete your VibeLoop account</h1>

@@ -8,6 +8,7 @@ def test_public_delete_page(client, monkeypatch, held):
     monkeypatch.setenv("ERASURE_HOLD", "1" if held else "0")
     t = client.get("/_site/delete-account").text
     assert ("after a review, within the period the law allows" in t) is held
+    assert "hidden from everyone at once" in t      # true since 33817f7c (hidden while the deletion waits)
     assert ("days</b> after you ask" in t) is (not held)
 
 
