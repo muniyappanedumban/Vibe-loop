@@ -578,6 +578,10 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     from .v2common import publishing_open; publishing_open(db)
     from .routes_trust import assert_not_restricted
     assert_not_restricted(u)
+    from .user_app import setting as _setting                      # R96: caption and hashtag counts are admin keys (the model keeps the ceilings)
+    _tm, _gm = _setting(db, "limits.postTextMax", u), _setting(db, "limits.postTagsMax", u)
+    if _tm is not None and len(b.text or "") > int(_tm): raise HTTPException(422, f"A caption is at most {int(_tm)} characters")
+    if _gm is not None and len([t for t in (b.tags or []) if str(t).strip()]) > int(_gm): raise HTTPException(422, f"At most {int(_gm)} hashtags")
     if b.id and (ex := db.get(M.Post, b.id)):  # v4 idempotent create (offline outbox re-send)
         if ex.author_id != u.id: raise HTTPException(409, 'Post id exists')
         return post_json(db, ex, u)

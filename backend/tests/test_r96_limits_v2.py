@@ -64,3 +64,12 @@ def test_admin_value_wins_for_chat_export():
             assert len(X.rows_for(db, c, u)) == 100
         assert len(X.rows_for(db, c, u)) == 150
         db.rollback()
+
+
+def test_admin_value_wins_for_post_caption_and_tags(client, riya, monkeypatch):
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
+    assert client.post("/posts", headers=riya, json={"kind": "thought", "text": "c" * 500, "tags": ["a", "b", "c"]}).status_code == 200
+    monkeypatch.setitem(BASE["limits"], "postTextMax", 300)
+    assert client.post("/posts", headers=riya, json={"kind": "thought", "text": "c" * 500}).status_code == 422
+    monkeypatch.setitem(BASE["limits"], "postTagsMax", 2)
+    assert client.post("/posts", headers=riya, json={"kind": "thought", "text": "ok", "tags": ["a", "b", "c"]}).status_code == 422
