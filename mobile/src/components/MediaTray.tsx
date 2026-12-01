@@ -3,6 +3,7 @@
 // Blinks, Flicks), Moods, chat, comments and Edit profile so every surface picks media the same way.
 import { t as $t } from '../lib/config';
 import React, { useState } from 'react';
+import { Mo } from '../lib/motionKit';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { C } from '../theme/tokens';
 import { CC } from '../chat/theme';
@@ -44,7 +45,7 @@ export function MediaTray({ tray, allow = 'all', maxVideoSec, tone = 'glow', onE
               {it.file.kind === 'image' ? <EditedMedia uri={it.file.uri} edit={toApiEdit(it.edit, it.file.width, it.file.height) ?? { rotate: 0, flip: false, srcAr: rotatedAr(it.file.width, it.file.height) }} width={size - 3} height={size - 3} />
                 : <View style={[StyleSheet.absoluteFill, { backgroundColor: '#101828', alignItems: 'center', justifyContent: 'center' }]}><Icon name="play" size={22} color="#fff" /></View>}
               {!isNoEdit(it.edit) ? <View style={[st.edited, { backgroundColor: k.brand }]}><Icon name="wand" size={11} color="#fff" /></View> : null}
-              <View style={[st.badge, { backgroundColor: k.brand }]}><Text style={st.badgeT}>{i + 1}</Text></View>
+              <Mo motionKey="glow.r72_create_make_multi_select_number_pop" trigger={tray.items.length} style={[st.badge, { backgroundColor: k.brand }]}><Text style={st.badgeT}>{i + 1}</Text></Mo>
               {it.file.kind === 'video' && it.file.durationSec ? <Text style={st.dur}>{fmtDur(it.file.durationSec)}</Text> : null}
               {it.status === 'uploading' ? <View style={st.progWrap}><View style={[st.prog, { width: `${Math.round(it.progress * 100)}%`, backgroundColor: k.brand }]} /></View> : null}
               {it.status === 'done' ? <View style={[st.ok, { backgroundColor: C.money }]}><Icon name="check" size={12} color="#fff" stroke={2.6} /></View> : null}

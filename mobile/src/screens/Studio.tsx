@@ -6,6 +6,7 @@ import { tabAlias } from '../lib/tabs';
 import { takeHandOver } from '../lib/liveShot';
 import { MagicFilters } from '../components/MagicFilters';
 import React, { useEffect, useMemo, useState } from 'react';
+import { Mo } from '../lib/motionKit';
 import { TrimBar } from '../components/TrimBar';
 import { Celebrate } from '../lib/motion';
 import { View, Text, Pressable, ScrollView, StyleSheet, Platform, Alert } from 'react-native';
@@ -230,7 +231,7 @@ export function NewPost({ navigation, route }: any) {
 
         <View style={{ marginTop: S.lg }}>
           {mode === 'thought' ? (
-            <View><View style={[s.thought, { backgroundColor: bg }, tAspect ? { aspectRatio: ({ '16:9': 16 / 9, '9:16': 9 / 16, '1:1': 1, '4:5': 4 / 5 } as any)[tAspect], minHeight: 0 } : null]}><Text style={s.thoughtT}>{text || 'Your thought appears here…'}</Text></View>
+            <View><Mo motionKey="glow.r72_create_make_aspect_ratio_morph" trigger={tAspect}><View style={[s.thought, { backgroundColor: bg }, tAspect ? { aspectRatio: ({ '16:9': 16 / 9, '9:16': 9 / 16, '1:1': 1, '4:5': 4 / 5 } as any)[tAspect], minHeight: 0 } : null]}><Text style={s.thoughtT}>{text || 'Your thought appears here…'}</Text></View></Mo>
               <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>{([null, '1:1', '4:5', '16:9', '9:16'] as const).map(a => <Chip key={a ?? 'auto'} label={a ?? 'Auto'} active={tAspect === a} onPress={() => setTAspect(a)} />)}</View></View>
           ) : (
             local?.kind === 'video' ? <View style={{ borderRadius: 26, overflow: 'hidden' }}><VideoClip uri={local.uri} edit={vEdit} lens={drawn} city={place.split(',').pop()?.trim()} h={mode === 'story' ? 420 : 380} />{textOk ? <CanvasText stickers={layers} /> : null}</View> :
@@ -324,7 +325,7 @@ export function NewPost({ navigation, route }: any) {
         {tags.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: -4, marginBottom: 10 }}>{tags.map(t => <Tag key={t} label={t} color={t.startsWith('@') ? C.pink : C.violet} bg={t.startsWith('@') ? C.pinkSoft : C.violetSoft} />)}</View> : null}
 
         <Card>
-          <Row icon="pin" title={place || 'Add location'} sub={place ? 'Tap to change' : 'Optional: search or use your area'} onPress={() => setLocOpen(true)} />
+          <Mo motionKey="glow.r72_create_make_location_pin_drop" trigger={place}><Row icon="pin" title={place || 'Add location'} sub={place ? 'Tap to change' : 'Optional: search or use your area'} onPress={() => setLocOpen(true)} /></Mo>
           {place ? <MapPreview lat={coords?.lat ?? null} lng={coords?.lng ?? null} name={place} h={120} /> : null}
           <LocationPicker visible={locOpen} onClose={() => setLocOpen(false)} current={place ? { place, lat: coords?.lat ?? null, lng: coords?.lng ?? null, approximate: true } : null}
             onPick={(p: PickedPlace | null) => { setPlace(p?.place ?? ''); setCoords(p && p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : null); }} />
@@ -366,11 +367,11 @@ export function NewPost({ navigation, route }: any) {
         </Card> : null}
 
         <Text style={[T.tiny, { marginTop: S.lg, marginBottom: 8 }]}>{$t("app.screens.Studio.who_sees_it", "WHO SEES IT")}</Text>
-        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+        <Mo motionKey="glow.r72_create_make_audience_switch_slide" trigger={audience}><View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
           <Chip icon="globe" label={mode === 'story' ? 'Public' : 'Glow + website'} active={audience === 'public'} onPress={() => choose('public')} />
           <Chip icon="heart" label={$t("app.screens.Studio.circle_only", "Circle only")} active={audience === 'circle'} onPress={() => choose('circle')} />
           {mode !== 'story' ? <Chip icon="lock" label={$t("app.screens.Studio.quiet_share", "Quiet share")} active={audience === 'quiet'} onPress={() => setAudience('quiet')} /> : null}
-        </View>
+        </View></Mo>
         {mode !== 'story' && isOnline ? <Card style={{ marginTop: 12 }}><Row icon="chat" title={$t("app.screens.Studio.also_send_to_a_chat", "Also send to a chat")} sub={$t("app.screens.Studio.post2chat_after_publishing", "Post2Chat after publishing")} right={<Toggle value={toChat} onChange={setToChat} label={$t("app.screens.Studio.also_send_to_chat", "Also send to chat")} />} /></Card> : null}
         {mode !== 'story' && schedOn && isOnline ? <Card style={{ marginTop: 12 }}>
           <Row icon="clock" title={schedAt ? `Goes live ${fmt(schedAt)}` : 'Schedule for later'} sub={schedAt ? 'Only you can see it until then' : `Pick a time up to ${schedMax} days ahead`} right={schedAt ? <Btn small kind="ghost" title={$t("app.screens.Studio.now", "Now")} onPress={() => setSchedAt(null)} /> : undefined} />

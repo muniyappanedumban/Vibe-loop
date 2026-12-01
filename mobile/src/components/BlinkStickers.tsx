@@ -7,10 +7,22 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Chip, Row, useToast } from './UI';
 import { call, online } from '../lib/api';
 import { ago } from '../lib/util';
+import { Mo } from '../lib/motionKit';
 
 type Sticker = { id: string; kind: 'quiz' | 'slider' | 'question' | 'countdown' | 'link' | 'mention'; config: any; answered: boolean; mine: any; responses: number; counts?: number[] | null; average?: number | null; reminders?: number };
 
 const left = (ms: number) => { const s = Math.max(0, Math.floor((ms - Date.now()) / 1000)); const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m ${s % 60}s`; };
+
+// R72 (vibeloop7): one motion per sticker kind, literal keys (OFF by default). mention plays on appear, the others when the viewer answers.
+function StickerMo({ s, children }: { s: Sticker; children: React.ReactNode }) {
+  const t = s.answered;
+  if (s.kind === 'mention') return <Mo motionKey="glow.r72_blinks_stories_mention_sticker_wiggle">{children}</Mo>;
+  if (s.kind === 'quiz') return <Mo motionKey="glow.r72_blinks_stories_quiz_sticker_reveal" trigger={t}>{children}</Mo>;
+  if (s.kind === 'slider') return <Mo motionKey="glow.r72_blinks_stories_slider_sticker_fill" trigger={t}>{children}</Mo>;
+  if (s.kind === 'question') return <Mo motionKey="glow.r72_blinks_stories_question_sticker_flip" trigger={t}>{children}</Mo>;
+  if (s.kind === 'link') return <Mo motionKey="glow.r72_blinks_stories_link_sticker_lift" trigger={t}>{children}</Mo>;
+  return <>{children}</>;
+}
 
 export function BlinkStickers({ sparkId, mine }: { sparkId: string; mine: boolean }) {
   const [items, setItems] = useState<Sticker[]>([]); const [err, setErr] = useState('');
@@ -21,7 +33,7 @@ export function BlinkStickers({ sparkId, mine }: { sparkId: string; mine: boolea
   if (!items.length) return null;
   return (
     <View style={{ gap: 10, marginTop: 14 }}>
-      {items.map(s => <StickerCard key={s.id} s={s} mine={mine} onAnswer={b => answer(s, b)} />)}
+      {items.map(s => <StickerMo key={s.id} s={s}><StickerCard s={s} mine={mine} onAnswer={b => answer(s, b)} /></StickerMo>)}
       {err ? <Text style={st.err}>{err}</Text> : null}
     </View>
   );
