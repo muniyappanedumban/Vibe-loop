@@ -52,7 +52,7 @@ def a_real_gate(S):
     keep = routes_money.gate; routes_money.gate = lambda *a: None
     def go():
         with S() as db:
-            try: return bool(PP._adult(db.get(M.User, "u4"))), R.create_account(R.AdvIn(**{k: v for k, v in (("businessName", "Shop"), ("legalName", "Shop Ltd"), ("email", "s@example.com"), ("category", "retail"), ("country", "IN"), ("gstin", None), ("phone", "9876543210"), ("address", "a b c d")) if k in R.AdvIn.model_fields}), db.get(M.User, "u4"), db) and 200
+            try: return bool(PP._adult(db.get(M.User, "u4"))), R.create_account(R.AdvIn(**{k: v for k, v in (("businessName", "Shop"), ("legalName", "Shop Ltd"), ("email", "s@example.com"), ("category", "retail"), ("country", "IN"), ("gstin", None), ("phone", "9876543210"), ("address", "12 Main Road, Coimbatore 641001")) if k in R.AdvIn.model_fields}), db.get(M.User, "u4"), db) and 200
             except HTTPException as e: db.rollback(); return bool(PP._adult(db.get(M.User, "u4"))), e.status_code
     try:
         for p in ({}, {"teen": True}, {"birthDate": birthday(15)}): put(S, "u4", p); assert go() == (False, 403), p

@@ -452,7 +452,7 @@ def friends_series_reels_and_shops(S):
         with S() as db: u = get(db, U); u.suspended, u.settings = False, {"deleteAt": 2**45}; db.commit()
         assert open_(U)[:3] == (True,) * 3      # oneself
         with S() as db: u = get(db, U); u.settings = {}; u.profile = {"social_private": True}; db.delete(db.get(M.Edge, (ME, "follow", U))); db.commit()
-        with S() as db: assert CT.public_series("ser_x", get(db, ME), db)["episodes"] == []      # a private account's Drops
+        with S() as db: assert refused(lambda: CT.public_series("ser_x", get(db, ME), db)) == 404      # a private account's series: not to a non-follower at all (list-g, test_series_reads)
     finally:
         CT._gate = keep
         with S() as db: db.delete(db.get(M.FriendRequest, "fr_in")); [db.delete(db.get(M.KV, k)) for k in (("ctool", f"series:{U}"), ("ctool", "seriesowner:ser_x"), ("lifereel", "lr_x"))]; db.commit()

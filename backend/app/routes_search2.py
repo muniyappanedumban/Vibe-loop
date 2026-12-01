@@ -41,6 +41,19 @@ def norm(q: str) -> str: return " ".join(q.strip().lower().split())[:60]
 def tag_norm(t: str) -> str: return t.strip().lstrip("#").lower()
 
 
+def here(u: M.User):
+    """Accounts that are there for u at all: not suspended, not erased, not leaving, no block either way. (Oneself is.)"""
+    from .leaving import LIST
+    E = M.Edge
+    return select(M.User.id).where(M.User.suspended == False, M.User.settings["deletedAt"].as_string().is_(None),  # noqa: E712
+                                   or_(M.User.id == u.id, M.User.id.not_in(select(M.KV.key).where(M.KV.ns == LIST))),      # leaving: the same list leaving.py keeps, inside the query
+                                   M.User.id.not_in(select(E.target).where(E.user_id == u.id, E.kind == "block")), M.User.id.not_in(select(E.user_id).where(E.target == u.id, E.kind == "block")))
+
+def open_to(u: M.User):
+    """The ONE answer for what somebody made (posts, tags, Loops): their account is here, and it isn't private, or u follows it, or it is u's own. Part of the same query."""
+    from .private_account import private_rows
+    return here(u).where(or_(M.User.id == u.id, ~func.coalesce(private_rows(), False), M.User.id.in_(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow"))))
+
 def people(db: Session, u: M.User, q: str, limit: int) -> list[M.User]:
     from .leaving import leaving
     hide = away_ids(db, u) | {u.id}; like = f"%{q}%"
@@ -50,7 +63,7 @@ def people(db: Session, u: M.User, q: str, limit: int) -> list[M.User]:
     if has_trgm(db):
         sim = func.greatest(func.similarity(handle, q), func.similarity(name, q))
         match = or_(match, sim > SIM); order = [sim.desc(), M.User.handle]
-    rows = [x for x in db.scalars(select(M.User).where(M.User.suspended == False, match).order_by(*order).limit(limit * 3 + len(hide))).all() if x.id not in hide and not leaving(x)]  # noqa: E712
+    rows = [x for x in db.scalars(select(M.User).where(M.User.suspended == False, M.User.id.in_(here(u)), match).order_by(*order).limit(limit * 3 + len(hide))).all() if x.id not in hide and not leaving(x)]  # noqa: E712
     return rank_people(db, u, q, rows)[:limit]
 
 
@@ -89,7 +102,7 @@ def tags(db: Session, u: M.User, q: str, limit: int) -> list[dict]:
     if not t: return []
     hide = away_ids(db, u)
     elem = func.lower(func.ltrim(func.jsonb_array_elements_text(cast(M.Post.tags, JSONB)), "#")).label("tag")
-    sub = select(elem, M.Post.author_id).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public").subquery()  # noqa: E712
+    sub = select(elem, M.Post.author_id).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", M.Post.author_id.in_(open_to(u))).subquery()  # noqa: E712
     match = sub.c.tag.like(f"%{t}%")
     fuzzy = has_trgm(db)
     if fuzzy: match = or_(match, func.similarity(sub.c.tag, t) > SIM)  # "travle" → #travel
@@ -104,7 +117,7 @@ def tags(db: Session, u: M.User, q: str, limit: int) -> list[dict]:
 def tag_posts(db: Session, u: M.User, tag: str, limit: int) -> list[M.Post]:
     t = tag_norm(tag)
     hide = away_ids(db, u)
-    cands = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.author_id.not_in(hide or {""}),  # noqa: E712
+    cands = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.author_id.not_in(hide or {""}), M.Post.author_id.in_(open_to(u)),  # noqa: E712
                                             or_(func.lower(cast(M.Post.tags, Text)).like(f'%"{t}"%'), func.lower(cast(M.Post.tags, Text)).like(f'%"#{t}"%')))
                         .order_by(M.Post.at.desc()).limit(limit * 3)).all()
     from .content_prefs import active, post_blocked
@@ -119,26 +132,27 @@ def text_posts(db: Session, u: M.User, q: str, limit: int) -> list[M.Post]:
     if has_trgm(db) and len(q) >= 4:
         sim = func.word_similarity(q, body)  # best-matching word inside the caption, so typos in one word still hit
         match = or_(match, sim > 0.5); order = [sim.desc(), M.Post.at.desc()]
-    cands = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.author_id.not_in(hide or {""}), match)  # noqa: E712
+    cands = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.author_id.not_in(hide or {""}), M.Post.author_id.in_(open_to(u)), match)  # noqa: E712
                        .order_by(*order).limit(limit * 3)).all()
     from .content_prefs import active, post_blocked
     prefs = active(db, u, "glow")
     return [p for p in cands if can_see(db, p, u) and not post_blocked(prefs, p)][:limit]
 
 
-def loops(db: Session, q: str, limit: int) -> list[M.Loop]:
+def loops(db: Session, u: M.User, q: str, limit: int) -> list[M.Loop]:
+    """A released Loop: its title, template and owner. Nothing of the drafts."""
     like = f"%{q}%"; title = func.lower(M.Loop.title)
     match = title.like(like)
     if has_trgm(db): match = or_(match, func.similarity(title, q) > SIM)
-    from .leaving import leaving_ids
-    return db.scalars(select(M.Loop).where(M.Loop.status == "released", M.Loop.owner_id.not_in(leaving_ids(db) | {""}), match).order_by(M.Loop.opened_at.desc()).limit(limit)).all()
+    return db.scalars(select(M.Loop).where(M.Loop.status == "released", M.Loop.owner_id.in_(open_to(u)), match).order_by(M.Loop.opened_at.desc()).limit(limit)).all()
 
 
-def hoods(db: Session, q: str, limit: int) -> list[M.Town]:
+def hoods(db: Session, q: str, limit: int, uid: str) -> list[M.Town]:
+    """A closed Hood is found by its members only; with the invite code one joins it without searching."""
     like = f"%{q}%"; name = func.lower(M.Town.name)
     match = or_(name.like(like), func.lower(M.Town.about).like(like))
     if has_trgm(db): match = or_(match, func.similarity(name, q) > SIM)
-    return db.scalars(select(M.Town).where(M.Town.suspended == False, match).order_by(M.Town.open.desc(), M.Town.name).limit(limit)).all()  # noqa: E712
+    return db.scalars(select(M.Town).where(M.Town.suspended == False, or_(M.Town.open == True, M.Town.id.in_(select(M.TownMember.town_id).where(M.TownMember.user_id == uid))), match).order_by(M.Town.open.desc(), M.Town.name).limit(limit)).all()  # noqa: E712
 
 
 def person_json(x: M.User) -> dict:
@@ -171,8 +185,8 @@ def search_v2(q: str = Query(..., min_length=1, max_length=60), type: Literal["a
             seen = {p.id for p in found}
             found += [p for p in text_posts(db, u, nq, limit) if p.id not in seen][:max(0, limit - len(found))]
         out["posts"] = posts_json(db, found, u)
-    if type in ("all", "loops"): out["loops"] = [{"id": l.id, "title": l.title, "template": l.template, "ownerId": l.owner_id} for l in loops(db, nq, limit)]
-    if type in ("all", "hoods"): out["hoods"] = [{"id": t.id, "name": t.name, "about": t.about, "hue": t.hue, "open": t.open} for t in hoods(db, nq, limit)]
+    if type in ("all", "loops"): out["loops"] = [{"id": l.id, "title": l.title, "template": l.template, "ownerId": l.owner_id} for l in loops(db, u, nq, limit)]
+    if type in ("all", "hoods"): out["hoods"] = [{"id": t.id, "name": t.name, "about": t.about, "hue": t.hue, "open": t.open} for t in hoods(db, nq, limit, u.id)]
     if save: save_history(db, u, nq, module)
     return out
 
@@ -185,7 +199,7 @@ def suggest(q: str = Query(..., min_length=1, max_length=60), module: Literal["g
         out.append({"kind": "history", "text": h})
     out += [{"kind": "person", "text": x.handle, "id": x.id} for x in people(db, u, nq, 3)]
     out += [{"kind": "tag", "text": t["tag"]} for t in tags(db, u, nq, 3)]
-    out += [{"kind": "hood", "text": t.name, "id": t.id} for t in hoods(db, nq, 2)]
+    out += [{"kind": "hood", "text": t.name, "id": t.id} for t in hoods(db, nq, 2, u.id)]
     seen, dedup = set(), []
     for s in out:
         k = (s["kind"], s["text"].lower())

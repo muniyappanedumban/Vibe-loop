@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
-from .security import require, audit
+from .security import require, audit, current_user
 from . import config_resolver as R
 
 router = APIRouter()
@@ -103,8 +103,14 @@ def rollback_layer(layer_key: str, version: int, a: M.User = Depends(STAFF), db:
     audit(db, a.handle, "config.layer_rollback", f"{layer_key} to before v{version} -> v{v}"); db.commit(); return {"ok": True, "version": v}
 
 @router.put("/admin/config/{layer_key}")
-def put_layer(layer_key: str, override: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def put_layer(layer_key: str, override: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db), commit: bool = True):
     if err := R.validate_layer(layer_key, override, R.layers(db)): raise HTTPException(400, err)
+    if layer_key.startswith("user:"):        # R67: its own namespace; no global version bump, no cache flush
+        uid = layer_key[5:]
+        if not db.get(M.User, uid): raise HTTPException(404, "No such person")
+        db.merge(M.KV(ns=R.USER_NS, key=uid, value=override)); audit(db, a.handle, "config.user_layer", f"{uid} {sorted(override)}"[:200])
+        if commit: db.commit()
+        return {"ok": True, "version": R.version(db)}
     if err := R.validate_theme_layer(layer_key, override, R.layers(db)): raise HTTPException(422, err)
     cur = db.get(M.KV, ("config", layer_key)); before = cur.value if cur else None
     from .media_publish import files_in, goes_live
@@ -112,11 +118,17 @@ def put_layer(layer_key: str, override: dict = Body(...), a: M.User = Depends(ST
     for f in files_in(override):      # a layer is live when it is saved; files that were in it already were published then (or are old rows: saved again by staff)
         if f not in old: goes_live(db, f, a.id, "A picture in the settings")
     db.merge(M.KV(ns="config", key=layer_key, value=override)); v = bump(db); _snapshot(db, layer_key, before, override, a, v, "put")
-    audit(db, a.handle, "config.layer_put", f"{layer_key} v{v}"); db.commit(); return {"ok": True, "version": v}
+    audit(db, a.handle, "config.layer_put", f"{layer_key} v{v}")
+    if commit: db.commit()
+    return {"ok": True, "version": v}
 
 @router.delete("/admin/config/{layer_key}")
 def del_layer(layer_key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if layer_key == "base": raise HTTPException(400, "The base layer can't be deleted")
+    if layer_key.startswith("user:"):
+        r = db.get(M.KV, (R.USER_NS, layer_key[5:]))
+        if not r: raise HTTPException(404, "No such layer")
+        db.delete(r); audit(db, a.handle, "config.user_layer_delete", layer_key[5:]); db.commit(); return {"ok": True, "version": R.version(db)}
     r = db.get(M.KV, ("config", layer_key))
     if not r: raise HTTPException(404, "No such layer")
     rest = {k: v for k, v in R.layers(db).items() if k != layer_key}
@@ -191,3 +203,101 @@ def put_langs(l: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Dep
     if not isinstance(av, list) or not av or any(not isinstance(x, str) or not 2 <= len(x) <= 3 for x in av) or l.get("default") not in av: raise HTTPException(400, "available must list codes and include default")
     v = {"available": av, "default": l["default"]}
     db.merge(M.KV(ns="appcfg", key="languages", value=v)); bump(db); audit(db, a.handle, "config.languages", ",".join(av)); db.commit(); return v
+
+
+# ---------------- R67 part 1: effective value, drafts with a reason, the control tree ----------------
+def _at(cfg: dict, path: str):
+    cur = cfg
+    for part in path.split("."):
+        if not isinstance(cur, dict) or part not in cur: return None, False
+        cur = cur[part]
+    return cur, True
+
+
+def effective(db: Session, u: M.User, path: str, client: dict | None = None) -> dict:
+    """The value this person gets for `path`, and what decided it: a layer key, or a hold / mode / schedule / rollout / release lock."""
+    ls = R.layers(db); m = R._meta(db)
+    p = u.profile or {}
+    country = (p.get("country") or "IN").upper()[:2]; lang = (p.get("lang") or m["langs"].get("default", "en")).lower()[:3]
+    slab = R.slab_for(R.followers(db, u.id), m["slabs"]); zone = R.zone_for(country, m["zones"], u.state or "", str(p.get("district") or ""), str(p.get("pin") or ""))
+    c = client or {}
+    plat = c.get("platform") if c.get("platform") in ("android", "ios", "web") else ""
+    cver = c.get("version") if isinstance(c.get("version"), str) and R.APPVER_RE.match(c["version"]) else ""
+    c = {"platform": plat or None, "version": cver or None}; client = c if plat or cver else None
+    ul = R.user_layer(db, u.id)
+    ls = {**ls, **({f"user:{u.id}": ul} if ul else {})}
+    keys = ["base", *R.scope_keys(ls, country, zone, slab, lang, u.role or "", (u.city or "").strip().lower().replace(" ", "-")[:40], plat, cver), f"user:{u.id}"]
+    decided = "default"
+    for k in keys:
+        if k not in ls: continue
+        v, has = _at(R._expand(ls[k]), path)
+        if has and (not k.startswith("user:") or v is False): decided = k       # a person's layer only ever decides an OFF
+    final, found = _at(R.resolve(db, u, client=client), path)
+    layered, _ = _at(R.resolve_with({k: v for k, v in ls.items() if not k.startswith("user:")}, country, zone, slab, lang, m["ver"], m["langs"], None, u.role or "", (u.city or "").strip().lower().replace(" ", "-")[:40], c.get("platform") or "", c.get("version") or ""), path)
+    if found and decided.startswith("user:"): pass
+    elif found and final != layered: decided = "hold / mode / schedule / rollout / release lock"
+    return {"path": path, "value": final if found else None, "decidedBy": decided, "layersAsked": [k for k in keys if k in ls]}
+
+
+@router.get("/admin/config/effective")
+def admin_effective(userId: str, path: str, platform: str | None = None, appVersion: str | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Staff only: what one person gets (R67). Viewing someone's effective config is audited."""
+    t = db.get(M.User, userId[:40])
+    if not t: raise HTTPException(404, "No such person")
+    out = effective(db, t, path[:200], {"platform": platform, "version": appVersion} if platform or appVersion else None)
+    audit(db, a.handle, "config.effective_view", f"{t.id} {path[:80]}"); db.commit(); return out
+
+
+@router.get("/me/config/effective")
+def my_effective(path: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """A person sees only their OWN effective value, never anybody else's (and not other people's layers)."""
+    out = effective(db, u, path[:200])
+    return {"path": out["path"], "value": out["value"], "decidedBy": "you" if out["decidedBy"] == f"user:{u.id}" else ("app settings" if out["decidedBy"] != "default" else "default")}
+
+
+@router.get("/admin/config/{layer_key}/draft")
+def get_draft(layer_key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    r = db.get(M.KV, ("config_draft", layer_key)); return {"layer": layer_key, "draft": (r.value or {}).get("override") if r else None, "by": (r.value or {}).get("by") if r else None}
+
+
+@router.put("/admin/config/{layer_key}/draft")
+def put_draft(layer_key: str, override: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Saved, not live (R67): checked now, published later with a reason. Preview it with GET /admin/config/{layer}/draft/preview."""
+    if err := R.validate_layer(layer_key, override, R.layers(db)): raise HTTPException(400, err)
+    db.merge(M.KV(ns="config_draft", key=layer_key, value={"override": override, "by": a.handle, "at": M.now_ms()}))
+    audit(db, a.handle, "config.draft", layer_key); db.commit(); return {"ok": True}
+
+
+@router.get("/admin/config/{layer_key}/draft/preview")
+def preview_draft(layer_key: str, userId: str | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    r = db.get(M.KV, ("config_draft", layer_key))
+    if not r: raise HTTPException(404, "No draft")
+    ls = {**R.layers(db), layer_key: r.value["override"]}; m = R._meta(db)
+    t = db.get(M.User, userId) if userId else None
+    return R.resolve_with(ls, "IN", "GLOBAL", "starter", m["langs"].get("default", "en"), m["ver"], m["langs"], None, (t.role if t else "") or "")
+
+
+@router.post("/admin/config/{layer_key}/publish")
+def publish_draft(layer_key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """The draft goes live with a reason (≥ 5 characters), audited with the version; the draft is cleared."""
+    reason = str(b.get("reason") or "").strip()
+    if len(reason) < 5: raise HTTPException(422, "Say why (at least 5 characters)")
+    r = db.get(M.KV, ("config_draft", layer_key))
+    if not r: raise HTTPException(404, "No draft")
+    out = put_layer(layer_key, r.value["override"], a, db, commit=False)        # one commit for the layer, the cleared draft and the audit row
+    db.delete(r); audit(db, a.handle, "config.publish", f"{layer_key} v{out['version']}: {reason}"[:300]); db.commit()
+    return out
+
+
+@router.get("/admin/config/tree")
+def control_tree(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Read-only (R67): module → feature → screen → component → action, from what the app already has (registry, sections, screens,
+    blueprint). Nothing new is stored."""
+    from . import feature_registry as FR
+    reg = FR.registry(); cfg = R.resolve(db, None, narrow=False)
+    mods: dict = {}
+    for r in reg:
+        mod = r.get("module") or "app"
+        mods.setdefault(mod, {"module": mod, "on": (cfg.get("modules") or {}).get(mod, True), "features": []})["features"].append(
+            {"key": r["key"], "on": bool((cfg.get("features") or {}).get(r["key"])), "dependsOn": r.get("dependsOn") or [], "sides": r.get("sides") or []})
+    return {"modules": list(mods.values()), "screens": cfg.get("screens") or {}, "sections": cfg.get("sections") or {}}

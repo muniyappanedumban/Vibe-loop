@@ -1,0 +1,166 @@
+"""R77 (owner: the new 16 games) on the EXISTING game_sessions and registry (chat_games). Server half of first-playable:
+  POST   /games/{gid}/tick {seq, m}             realtime games: fanned out over WS as game.tick {gid, seq, from, m}; never stored;
+                                                 m ≤ 512 bytes (chat_games.clean_move shape); ~20/s per player (bucket game_tick)
+  PUT    /games/{gid}/snapshot {version, state}  realtime games: the host (players[0]) saves the state a reconnecting phone catches up from
+  POST   /games/match {game}                     → {status: "waiting"} or the new session (no chat: its players are its members)
+  DELETE /games/match/{game}                     leave the queue
+Matching: same game, the game's switch open for both (admin + their own), never across a block or a leaving account, teens only with
+teens; a wait older than 2 minutes is dropped. Matched sessions carry no words between strangers. Rewards/tournaments: NOT here (R76
+waits for the owner's legal check)."""
+import json
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from . import chat_games as G
+from .security import current_user
+
+router = APIRouter()
+QNS, WAIT_MS, TICK_BYTES, SNAP_BYTES = "gmatchq", 120_000, 512, 32_000
+
+
+class TickIn(BaseModel): seq: int = Field(ge=0, le=2**31); m: dict
+
+
+@router.post("/games/{gid}/tick")
+def tick(gid: str, b: TickIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .ratelimit import enforce_write, client_ip
+    enforce_write("game_tick", u.id, client_ip(req))
+    G._on(db, u); g = G._get(db, gid, u); G._game_on(db, u, g.game)
+    if G.play(g.game) != "realtime": raise HTTPException(400, "This game moves in turns")
+    if g.status != "open": raise HTTPException(409, "This game is over")
+    if u.id not in g.players: raise HTTPException(403, "Join the game first")
+    if len(g.players) < G.min_players(g.game): raise HTTPException(409, "Waiting for more players")
+    m = G.clean_move(b.m)
+    if any(isinstance(v, str) for v in m.values()): raise HTTPException(400, "A tick carries numbers only")
+    if len(json.dumps(m)) > TICK_BYTES: raise HTTPException(400, "A tick is too big")
+    from .realtime import publish
+    publish([p for p in g.players if p != u.id], {"type": "game.tick", "gid": g.id, "seq": b.seq, "from": u.id, "m": m})
+    return {"ok": True}
+
+
+class SnapIn(BaseModel): version: int = Field(ge=0); state: dict
+
+
+_ID = __import__("re").compile(r"^[A-Za-z0-9_-]{1,24}$")
+
+
+def plain(v, depth: int = 0) -> bool:
+    """A saved game state is numbers, yes/no, lists and objects of those, and short id-like words only (no free text: matched players are
+    strangers). Bounded depth; NaN/Infinity are refused by the caller's json.dumps."""
+    if depth > 8: return False
+    if v is None or isinstance(v, bool) or isinstance(v, (int, float)): return True
+    if isinstance(v, str): return bool(_ID.match(v))
+    if isinstance(v, list): return len(v) <= 400 and all(plain(x, depth + 1) for x in v)
+    if isinstance(v, dict): return len(v) <= 100 and all(isinstance(k, str) and _ID.match(k) and plain(x, depth + 1) for k, x in v.items())
+    return False
+
+
+@router.put("/games/{gid}/snapshot")
+def snapshot(gid: str, b: SnapIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    G._on(db, u); g = G._get(db, gid, u, lock=True); G._game_on(db, u, g.game)
+    if G.play(g.game) != "realtime" or G.judged(g.game): raise HTTPException(400, "The server keeps this game's state")
+    if g.status != "open": raise HTTPException(409, "This game is over")
+    if not g.players or g.players[0] != u.id: raise HTTPException(403, "Only the host saves the game")
+    if b.version != g.version: raise HTTPException(409, "Someone changed the game first")
+    try: raw = json.dumps(b.state, allow_nan=False)
+    except ValueError: raise HTTPException(400, "The saved state holds numbers that aren't numbers")
+    if len(raw) > SNAP_BYTES: raise HTTPException(400, "The saved state is too big")
+    if not plain(b.state): raise HTTPException(400, "The saved state holds numbers and short names only")
+    g.state = {**(g.state or {}), "snap": b.state}; g.version += 1; g.expires_at = max(g.expires_at, M.now_ms() + 3600_000)
+    db.commit(); G._tell(db, g); return G.game_json(g, u)
+
+
+class MatchIn(BaseModel): game: str = Field(min_length=2, max_length=30)
+
+
+def _at():
+    """value.at as a BIGINT (milliseconds don't fit Postgres' INTEGER)."""
+    from sqlalchemy import BigInteger, cast
+    return cast(M.KV.value["at"].as_string(), BigInteger)
+
+
+def sweep(db: Session) -> int:
+    """From the purge loop (not from requests): waits older than 2 minutes go; rows another request holds are skipped."""
+    keys = db.scalars(select(M.KV.key).where(M.KV.ns == QNS, _at() < M.now_ms() - WAIT_MS).with_for_update(skip_locked=True).limit(500)).all()
+    if keys: db.execute(delete(M.KV).where(M.KV.ns == QNS, M.KV.key.in_(keys)))
+    db.commit(); return len(keys)
+
+
+def _band(db: Session, u: M.User) -> str | None:
+    """Strangers are matched within one band, decided now (not when they queued). Unknown age → no matching with strangers."""
+    from .adult import is_minor, is_known_adult
+    return "teen" if is_minor(u) else "adult" if is_known_adult(u) else None
+
+
+def _insert_ignore(db: Session, ns: str, key: str, value: dict):
+    from sqlalchemy.dialects import postgresql, sqlite
+    ins = (postgresql if db.bind.dialect.name == "postgresql" else sqlite).insert
+    db.execute(ins(M.KV).values(ns=ns, key=key, value=value).on_conflict_do_nothing())
+
+
+@router.post("/games/match")
+def match(b: MatchIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """One queue row per PERSON (key = their id; the game in it), locked first: a second request of theirs while one is matching gets 409,
+    so nobody lands in two games. Mates are taken longest-waiting first under SKIP LOCKED, each re-checked after the lock."""
+    from sqlalchemy.exc import OperationalError
+    from .ratelimit import enforce_write, client_ip
+    from .v2common import blocked_between
+    from .leaving import gone_for
+    enforce_write("game_match", u.id, client_ip(req))
+    G._on(db, u); G._game_on(db, u, b.game)
+    if b.game not in G.REG: raise HTTPException(404, "No such game")
+    band = _band(db, u)
+    if band is None: raise HTTPException(403, "Add your date of birth to play with new people")
+    need = max(2, G.min_players(b.game)); now = M.now_ms()
+    _insert_ignore(db, QNS, u.id, {"game": b.game, "at": now})
+    try: me = db.get(M.KV, (QNS, u.id), with_for_update={"nowait": True}, populate_existing=True)
+    except OperationalError:
+        db.rollback(); raise HTTPException(409, "Still matching your last request")
+    if not me: raise HTTPException(409, "Still matching your last request")
+    if (me.value or {}).get("game") != b.game: me.value = {"game": b.game, "at": now}                 # one wait per person: the newest game
+    rows = db.scalars(select(M.KV).where(M.KV.ns == QNS, M.KV.key != u.id, M.KV.value["game"].as_string() == b.game)
+                      .order_by(_at()).with_for_update(skip_locked=True).limit(50)).all()
+    mates: list[M.KV] = []
+    for r in rows:
+        other = r.key; o = db.get(M.User, other)
+        if now - int((r.value or {}).get("at", 0)) > WAIT_MS: continue                                   # stale: the sweep removes it
+        if not o or o.suspended or _band(db, o) != band or blocked_between(db, u.id, other) or gone_for(u, o) or not G.game_open(db, o, b.game): continue
+        if any(blocked_between(db, other, x.key) or gone_for(o, db.get(M.User, x.key)) for x in mates): continue
+        mates.append(r)
+        if len(mates) + 1 >= need: break
+    if len(mates) + 1 < need:
+        db.commit(); return {"status": "waiting", "waitSec": WAIT_MS // 1000}
+    players = [r.key for r in mates] + [u.id]   # the longest waiting is host
+    for r in [*mates, me]: db.delete(r)
+    st = G.new_state(b.game, players) if G.judged(b.game) else {"log": []} if G.play(b.game) == "turn" else {"snap": {}}
+    g = M.GameSession(conv_id=f"{G.MATCH}{M.nid('mq')}"[:40], game=b.game, players=players, state=st, turn=players[0], created_by=players[0],
+                      expires_at=now + 2 * 3600_000)
+    db.add(g); db.commit(); G._tell(db, g); return {"status": "matched", "game": G.game_json(g, u)}
+
+
+@router.delete("/games/match/{game}")
+def unmatch(game: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    db.query(M.KV).filter(M.KV.ns == QNS, M.KV.key == u.id).delete(synchronize_session=False); db.commit()
+    return {"status": "left"}
+
+
+class SoloIn(BaseModel): game: str = Field(pattern="^chess$")   # owner: one level (the hardest), not chosen and not shown; an old "level" is ignored
+
+
+@router.post("/games/computer")
+def vs_computer(b: SoloIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """A chess game against the server's own computer player (game_rules.chess_ai). The person plays white and moves first."""
+    from .ratelimit import enforce_write, client_ip
+    enforce_write("game_match", u.id, client_ip(req))
+    G._on(db, u); G._game_on(db, u, b.game)
+    if not G.judged(b.game): raise HTTPException(404, "No computer player for this game yet")
+    n = db.scalar(select(func.count()).select_from(M.GameSession).where(M.GameSession.created_by == u.id, M.GameSession.conv_id.like(f"{G.SOLO}%"),
+                                                                        M.GameSession.status == "open", M.GameSession.expires_at > M.now_ms())) or 0
+    if n >= 1: raise HTTPException(409, "Finish your game against the computer first")
+    players = [u.id, G.CPU.rstrip(":")]
+    g = M.GameSession(conv_id=f"{G.SOLO}{M.nid('sq')}"[:40], game=b.game, players=players, state=G.new_state(b.game, players), turn=u.id,
+                      created_by=u.id, expires_at=M.now_ms() + 24 * 3600_000)
+    db.add(g); db.commit(); return G.game_json(g, u)

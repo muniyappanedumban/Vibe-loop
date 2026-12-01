@@ -268,12 +268,21 @@ def _state(db: Session, ns: str, lid: str) -> M.KV:
 def _live_only(v: M.LiveEvent):
     if v.status != "live": raise HTTPException(410, "This live has ended")
 
-def _q_out(items: list, uid: str, db: Session | None = None) -> list:
+def _q_blocked(items: list, uid: str, db: Session) -> set:
+    """Askers with a block between them and this viewer, either way (owner, 29 Nov 2026). One query for the list."""
+    ids = {q["by"] for q in items if not q.get("hidden")} - {uid}
+    if not ids: return set()
+    return {b if a == uid else a for a, b in db.execute(select(M.Edge.user_id, M.Edge.target).where(M.Edge.kind == "block",
+            ((M.Edge.user_id == uid) & M.Edge.target.in_(ids)) | ((M.Edge.target == uid) & M.Edge.user_id.in_(ids))))}
+
+def _q_out(items: list, uid: str, db: Session | None = None, mod: bool = False) -> list:
     """No raw user ids go out: each question carries the asker's public handle/name (or nothing if they're gone)."""
     from .leaving import leaving_ids
     away = leaving_ids(db) - {uid} if db is not None else set()
     shown = [q for q in items if not q.get("hidden") and q.get("by") not in away]
-    people = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({q["by"] for q in shown} or {""})))} if db is not None else {}
+    off = _q_blocked(shown, uid, db) if db is not None else set()
+    if not mod: shown = [q for q in shown if q["by"] not in off]   # the host and live moderators keep the text, to moderate it, but no name
+    people = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(({q["by"] for q in shown} - off) or {""})))} if db is not None else {}
     who = lambda i: ({"handle": people[i].handle, "name": people[i].name} if i in people else None)
     rows = [{"id": q["id"], "text": q["text"], "author": who(q["by"]), "votes": len(q["up"]), "mine": q["by"] == uid, "upvoted": uid in q["up"],
              "answered": q["answered"], "at": q["at"]} for q in shown]
@@ -290,12 +299,12 @@ def ask(lid: str, b: QuestionIn, u: M.User = Depends(current_user), db: Session 
     row = _state(db, "live_q", lid); items = list((row.value or {}).get("items", []))
     if len(items) >= Q_MAX: raise HTTPException(409, "This live has all the questions it can take")
     items.append({"id": nid("lq"), "text": b.text.strip(), "by": u.id, "up": [], "answered": False, "at": now_ms()})
-    row.value = {"items": items}; db.commit(); return _q_out(items, u.id, db)
+    row.value = {"items": items}; db.commit(); return _q_out(items, u.id, db, _can_moderate(db, v, u))
 
 @router.get("/live/{lid}/questions")
 def questions(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     v = _get(db, lid); _may_watch(db, v, u)
-    row = db.get(M.KV, ("live_q", lid)); return _q_out(((row.value or {}).get("items", []) if row else []), u.id, db)
+    row = db.get(M.KV, ("live_q", lid)); return _q_out(((row.value or {}).get("items", []) if row else []), u.id, db, _can_moderate(db, v, u))
 
 def _q_edit(db: Session, lid: str, qid: str, fn):
     row = _state(db, "live_q", lid); items = [dict(q) for q in (row.value or {}).get("items", [])]
@@ -305,11 +314,12 @@ def _q_edit(db: Session, lid: str, qid: str, fn):
 
 @router.post("/live/{lid}/questions/{qid}/upvote")
 def upvote(lid: str, qid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    v = _get(db, lid); _live_only(v); _may_watch(db, v, u)
+    v = _get(db, lid); _live_only(v); _may_watch(db, v, u); mod = _can_moderate(db, v, u)
     def f(q):
         if q["by"] == u.id: raise HTTPException(400, "You can't upvote your own question")
+        if _q_blocked([q], u.id, db) and not mod: raise HTTPException(404, "Question not found")
         q["up"] = [x for x in q["up"] if x != u.id] if u.id in q["up"] else q["up"] + [u.id]   # tap again to undo
-    return _q_out(_q_edit(db, lid, qid, f), u.id, db)
+    return _q_out(_q_edit(db, lid, qid, f), u.id, db, mod)
 
 class QMarkIn(BaseModel): action: Literal["answered", "hide"]
 
@@ -320,7 +330,7 @@ def mark_question(lid: str, qid: str, b: QMarkIn, u: M.User = Depends(current_us
     def f(q):
         if b.action == "answered": q["answered"] = True
         else: q["hidden"] = True
-    return _q_out(_q_edit(db, lid, qid, f), u.id, db)
+    return _q_out(_q_edit(db, lid, qid, f), u.id, db, True)
 
 class VoteOpenIn(BaseModel):
     question: str = Field(min_length=3, max_length=120); options: list[str] = Field(min_length=2, max_length=4)
@@ -438,7 +448,9 @@ def set_guest(lid: str, b: GuestIn, u: M.User = Depends(current_user), db: Sessi
         from .leaving import gone_for
         if blocked_between(db, u.id, p.id) or gone_for(u, p): raise HTTPException(404, "No one with that @ID")
         if p.id not in guests:
-            if len(guests) >= MAX_GUESTS: raise HTTPException(409, f"A live can have at most {MAX_GUESTS} guests")
+            from .user_app import setting as _st
+            _mg = _st(db, "limits.liveGuestsMax", u); _mg = MAX_GUESTS if _mg is None else int(_mg)   # R96: admin value
+            if len(guests) >= _mg: raise HTTPException(409, f"A live can have at most {_mg} guests")
             guests.append(p.id)
     else:
         guests = [g for g in guests if g != p.id]

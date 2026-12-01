@@ -1,3 +1,4 @@
+import { t as $t } from './config';
 import { DUR } from '../theme/motionTokens';
 // Motion kit for the owner-approved 266-place plan (vibeloop6 lanes: Profile & creator, Discover & search, Kiosk, Money).
 // Every wrapper takes `motionKey` (a catalogue key, checked by scripts/check-motion-keys.mjs) and renders STATIC content when
@@ -115,7 +116,7 @@ export function RupeeSpinner({ motionKey, size = 44 }: { motionKey: string; size
   const on = useMotion(motionKey); const v = useRef(new Animated.Value(0)).current;
   useEffect(() => { if (!on) return; const a = Animated.loop(Animated.timing(v, { toValue: 1, duration: DUR.long, easing: Easing.linear, useNativeDriver: ND })); a.start(); return () => a.stop(); }, [on]);  // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Paying">
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={$t("app.lib.motionKit.paying", "Paying")}>
       <Animated.View style={{ position: 'absolute', width: size, height: size, borderRadius: size / 2, borderWidth: 3, borderColor: '#7b3fe455', borderTopColor: '#7b3fe4',
         transform: on ? [{ rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] : [] }} />
       <Text style={{ fontWeight: '800', fontSize: size * 0.38 }}>₹</Text>
@@ -142,4 +143,15 @@ export function Settle({ motionKey, children, style }: Base) {
   useEffect(() => { if (on) Animated.timing(v, { toValue: 1, duration: DUR.story, easing: Easing.out(Easing.quad), useNativeDriver: ND }).start(); }, [on]);  // eslint-disable-line react-hooks/exhaustive-deps
   if (!on) return <View style={style}>{children}</View>;
   return <Animated.View style={[style, { transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1.08, 1] }) }] }]}>{children}</Animated.View>;
+}
+
+// ---------------- R72 (owner-confirmed 300 app motions, vibeloop4) ----------------
+// One wrapper for every R72 place: Mo with a literal R72 catalogue key and an optional trigger. The key's effect and trigger come from lib/r72Kinds
+// (from the owner's proposal). "appear" plays on mount; tap/success/type/… play when `trigger` changes (never on mount).
+// OFF (the default for every R72 key), Reduce Motion or an unknown key → children render still (same element type, no remount).
+import { Fx } from './motion';
+import { R72 } from './r72Kinds';
+export function Mo({ motionKey, trigger, children, style }: Base & { trigger?: unknown }) {
+  const on = useMotion(motionKey); const r = R72[motionKey]; const appear = !r || r[1] === 'appear';
+  return <Fx on={on && !!r} kind={r ? r[0] : 'rise'} trigger={trigger} changesOnly={!appear} loop={false} style={style}>{children}</Fx>;
 }

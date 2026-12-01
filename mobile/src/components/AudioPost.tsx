@@ -2,6 +2,7 @@
 //  - AudioPost: the player shown in a feed card for an audio Drop (kind "audio", mediaUrl = uploaded audio).
 //  - SoundChip: "♪ title · artist" under any post that carries a sound; tapping opens the Sound Booth library so the
 //    viewer can find and "use this sound". Both hide themselves when the admin switches the feature off.
+import { t as $t } from '../lib/config';
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { C, R } from '../theme/tokens';
@@ -11,10 +12,10 @@ import { useFeature } from '../lib/config';
 
 export function AudioPost({ url, text, durationSec }: { url: string; text?: string; durationSec?: number | null }) {
   const on = useFeature('audioPosts');
-  if (!on) return <View style={{ margin: 12, padding: 14, borderRadius: R.md, backgroundColor: C.violetSoft }}><Text style={{ color: C.inkSoft }}>Audio Drops are switched off.</Text></View>;
+  if (!on) return <View style={{ margin: 12, padding: 14, borderRadius: R.md, backgroundColor: C.violetSoft }}><Text style={{ color: C.inkSoft }}>{$t("app.components.AudioPost.audio_drops_are_switched_off", "Audio Drops are switched off.")}</Text></View>;
   return (
-    <View style={{ marginHorizontal: 12, marginTop: 10 }} accessibilityLabel="Audio Drop">
-      <AudioPlayer url={url} title={text ? text.slice(0, 60) : 'Audio Drop'} sub="Audio Drop" durationSec={durationSec ?? undefined} dark />
+    <View style={{ marginHorizontal: 12, marginTop: 10 }} accessibilityLabel={$t("app.components.AudioPost.audio_drop", "Audio Drop")}>
+      <AudioPlayer url={url} title={text ? text.slice(0, 60) : 'Audio Drop'} sub={$t("app.components.AudioPost.audio_drop", "Audio Drop")} durationSec={durationSec ?? undefined} dark />
     </View>
   );
 }

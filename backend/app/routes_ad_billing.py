@@ -16,7 +16,7 @@ Ad spend is recognised GST-inclusive as it happens; the monthly invoice moves th
 A month whose net spend is negative (refunds of an earlier month's spend) gets a credit note."""
 import csv, io
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, select, func, UniqueConstraint
@@ -166,10 +166,13 @@ def inv_json(i: AdInvoice, db: Session, full: bool = False) -> dict:
     return d
 
 @router.get("/business/invoices")
-def my_invoices(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def my_invoices(resp: Response, limit: int = Query(200, ge=1, le=200), before: str | None = Query(None, max_length=80),
+                u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_advertisers import my_adv
+    from .paging import page
     a = my_adv(db, u)
-    return {"invoices": [inv_json(i, db) for i in db.scalars(select(AdInvoice).where(AdInvoice.advertiser_id == a.id).order_by(AdInvoice.at.desc()))]}
+    rows = page(db, select(AdInvoice).where(AdInvoice.advertiser_id == a.id), AdInvoice.at, AdInvoice.id, limit, before, resp)
+    return {"invoices": [inv_json(i, db) for i in rows]}
 
 @router.get("/business/invoices/{iid}")
 def my_invoice(iid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -272,7 +275,7 @@ class GstIn(BaseModel):
     stateCode: str = Field(default="33", pattern=r"^[0-9]{2}$")
     rateBps: int = Field(default=1800, ge=0, le=2800)
     legalName: str = Field(default="VibeLoop", max_length=160)
-    address: str = Field(default="", max_length=300)
+    address: __import__("app.india_types", fromlist=["INAddress"]).INAddress = ""
 
 @router.get("/admin/gst/settings")
 def get_gst(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return {**gst.settings(db), "on": gst.on(db)}

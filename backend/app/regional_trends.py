@@ -85,7 +85,7 @@ def admin_trends(state: str | None = Query(None, pattern=r"^[A-Za-z]{2,4}$"), co
     return {"state": state, "country": country, "hours": hours, **r, "curated": curated(db, r["tags"], state)[:50], "minViewers": MIN_VIEWERS}
 
 class Pin(BaseModel):
-    tag: str = Field(min_length=1, max_length=41); states: list[str] | None = Field(default=None, max_length=40); until: int | None = Field(default=None, ge=0)
+    tag: str = Field(min_length=1, max_length=41); states: list[__import__('app.india_types', fromlist=['INState']).INState] | None = Field(default=None, max_length=40); until: int | None = Field(default=None, ge=0)
 class CurationIn(BaseModel):
     pinned: list[Pin] = Field(default_factory=list, max_length=20); blocked: list[str] = Field(default_factory=list, max_length=500)
 

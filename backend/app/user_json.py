@@ -87,11 +87,12 @@ ANY = D()
 WHO = E("everyone", "friends", "nobody")
 
 SETTINGS = {
-    "hush": D({"photoVisibility": WHO, "whoCanCall": WHO, "silenceUnknown": B, "typingVisible": B, "callDataSaver": B, "notif": F("messages", "groups", "calls", "moods", "previews", closed={"previews": False}), "defaultFadeSec": I(0, 10**9),
-               "bubbleTheme": S, "fontSize": S, "enterToSend": B, "blinkUnseen": B, "autoDownload": F("wifi", "cellular"), "chatLock": B},
-              closed={"photoVisibility": "friends", "whoCanCall": "friends", "typingVisible": False, "blinkUnseen": True}),
+    "hush": D({"photoVisibility": WHO, "whoCanCall": WHO, "silenceUnknown": B, "typingVisible": B, "privateReactions": B, "allowUrgent": E("nobody", "friends"), "callDataSaver": B, "notif": F("messages", "groups", "calls", "moods", "previews", "senders", closed={"previews": False}), "defaultFadeSec": I(0, 10**9),
+               "bubbleTheme": S, "fontSize": S, "enterToSend": B, "blinkUnseen": B, "autoDownload": F("wifi", "cellular"), "chatLock": B, "blockScreenshots": B},
+              closed={"photoVisibility": "friends", "whoCanCall": "friends", "typingVisible": False, "blinkUnseen": True, "privateReactions": True, "allowUrgent": "nobody"}),
     "quietHours": D({"on": B, "from": HOUR, "to": HOUR, "tzOffsetMin": TZ}),
-    "push": F("messages", "calls", "social", "money", "location", "account", "sound"), "activity": D(every=B),   # activity: kind -> on/off
+    "push": D({**{n: B for n in ("messages", "calls", "social", "money", "location", "account", "sound")}, "budgetPerHour": I(1, 1000)}), "pushPausedUntil": N, "digest": ANY, "postDefaults": D({"likesOff": B, "commentsOff": B}), "privateChats": ANY, "gamesOff": L(S), "discovery": D({"useLocation": B, "state": S}),   # CAT10K M028: hashes, audit, unlock (private_chats)
+ "chatLists": L(D({"id": S, "name": S})), "starLabels": D(every=S), "activity": D(every=B),   # activity: kind -> on/off
     "privacyRules": D({k: HIDE for k in ("hideOnlineFrom", "hideLastSeenFrom", "typingOffChats", "receiptsOffChats")},
                       closed={k: HideAll for k in ("hideOnlineFrom", "hideLastSeenFrom", "typingOffChats", "receiptsOffChats")}),
     "notifRules": D({"priority": IDS, "mentionOnly": IDS, "sounds": D(every=D({"sound": S, "vibration": S})), "digest": D({"on": B, "everyMin": I(1, 100_000)})}),
@@ -114,6 +115,7 @@ SOCIAL = {
     "reactionPack": L(N), "lessons": IDS, "reminders": IDS, "profileMood": N, "interests": IDS, "onboarding": D({"step": S, "doneAt": N}),
     "vibe": D({"key": S, "title": S, "blurb": S}), "vibeQuiz": D({"answers": D(every=S), "at": N}),
     "feedDial": D({"friends": N, "hype": N, "boosts": B}, closed={"boosts": False}), "adPrefs": D({"personalized": B, "hidden": IDS}, closed={"personalized": False}),
+    "screenProtect": D({"glow": B}),   # R44 item 3 (screen_protect)
     "savedSearches": D({"glow": L(D({"q": S, "at": N})), "hush": L(D({"q": S, "at": N}))}),  # ONE LIST 923 (routes_saved_search)
 }
 SHAPES = {"settings": D(SETTINGS, closed={"allowDuets": False}), "social": D(SOCIAL)}
@@ -123,7 +125,7 @@ SHAPES = {"settings": D(SETTINGS, closed={"allowDuets": False}), "social": D(SOC
 # SERVER: kept by the server. Clients can neither write nor see them ("totp…" and "_…" names are always server-only).
 SERVER = {"settings": {"restrictedUntil", "suspendedAt", "deleteAt", "deleteRequestedAt", "deleteMovedAt", "deletedAt", "deletedBy", "guardianConsent"}, "social": set()}
 # OWN_ROUTE: written only by their validated, audited routes; the free-form writers drop them (not refuse: older builds echo everything back).
-OWN_ROUTE = {"settings": {"nominee", "personalization", "hush", "push", "privacyRules", "notifRules", "focus", "storageTools", "safeSearch", "allowDuets", "recallClearedAt"}, "social": {"adPrefs", "savedSearches"}}
+OWN_ROUTE = {"settings": {"nominee", "personalization", "hush", "push", "privacyRules", "notifRules", "focus", "storageTools", "safeSearch", "allowDuets", "recallClearedAt", "pushPausedUntil", "chatLists", "starLabels", "postDefaults", "privateChats", "digest", "gamesOff", "discovery"}, "social": {"adPrefs", "savedSearches", "screenProtect"}}
 CLIENT = {"settings": {"quietHours", "activity", "minPayout", "lang", "language", "showSettingsSearch"},
           "social": {"privacy", "reactionPack", "lessons", "reminders", "profileMood", "interests", "onboarding", "vibe", "vibeQuiz", "feedDial"}}
 

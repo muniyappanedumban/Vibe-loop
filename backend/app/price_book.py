@@ -383,7 +383,7 @@ def rule_for(db: Session, code: str, where: dict) -> dict | None:
     return best
 
 class RuleIn(BaseModel):
-    price: int = Field(ge=0, le=10_000_000); states: list[str] = Field(default_factory=list, max_length=40)
+    price: int = Field(ge=0, le=10_000_000); states: list[__import__('app.india_types', fromlist=['INState']).INState] = Field(default_factory=list, max_length=40)
     zones: list[str] = Field(default_factory=list, max_length=20); startAt: int | None = None; endAt: int | None = None
     note: str = Field(default="", max_length=200)
 

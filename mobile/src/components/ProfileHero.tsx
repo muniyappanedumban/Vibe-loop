@@ -1,7 +1,8 @@
 // V7 profile header shared by your own profile and other people's: cover (profile video › cover photo › Glow gradient),
 // avatar, name + handle, a StatStrip (Drops · Followers · Following) and, on other people, mutuals.
+import { t as $t } from '../lib/config';
 import { MotionArt } from './MotionArt';
-import { RipplePress, Shine, Settle, Drop } from '../lib/motionKit';
+import { RipplePress, Shine, Settle, Drop, Mo } from '../lib/motionKit';
 import React from 'react';
 import { View, Text, Image, Pressable, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -36,17 +37,17 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar }: { u
       <View style={{ paddingHorizontal: 20, marginTop: -48 }}>
         <RipplePress motionKey="glow.avatar_tap" size={104} onPress={onAvatar} style={[st.avatarWrap, { alignItems: 'center', justifyContent: 'center' }]}><Avatar name={user.name} hue={user.hue ?? 260} size={96} ring uri={abs(user.avatar) ?? undefined} /></RipplePress>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
-          <Text style={T.h1} accessibilityRole="header">{user.name}</Text>{user.badge ? <Shine motionKey="glow.verified_badge"><Text style={{ color: C.violet, fontWeight: '900' }} accessibilityLabel="Verified">✓</Text></Shine> : null}{user.badge ? <MotionArt slot="admin.badge_artwork" motionKey="admin.badge_artwork" kind="fade" style={{ width: 22, height: 22 }} /> : null}{tag ? <Tag label={tag} /> : null}
+          <Text style={T.h1} accessibilityRole="header">{user.name}</Text>{user.badge ? <Shine motionKey="glow.verified_badge"><Text style={{ color: C.violet, fontWeight: '900' }} accessibilityLabel={$t("app.components.ProfileHero.verified", "Verified")}>✓</Text></Shine> : null}{user.badge ? <MotionArt slot="admin.badge_artwork" motionKey="admin.badge_artwork" kind="fade" style={{ width: 22, height: 22 }} /> : null}{tag ? <Tag label={tag} /> : null}
         </View>
         <Text style={T.small}>{user.handle}{user.pronouns ? ` · ${user.pronouns}` : ''}</Text>
         {mutualLine || user.mutualFriends ? (
           <Pressable onPress={onMutuals} disabled={!onMutuals} accessibilityRole={onMutuals ? 'button' : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
-            {m?.sample.length ? <View style={{ flexDirection: 'row' }}>{m.sample.map((x, i) => <View key={x.id} style={{ marginLeft: i ? -10 : 0, borderRadius: 14, borderWidth: 2, borderColor: C.bg }}><Avatar name={x.name} hue={x.hue ?? 260} size={24} uri={abs(x.avatar) ?? undefined} /></View>)}</View> : null}
+            {m?.sample.length ? <View style={{ flexDirection: 'row' }}>{m.sample.map((x, i) => <Mo key={x.id} motionKey="glow.r72_profile_creator_mutual_followers_stack" style={{ marginLeft: i ? -10 : 0, borderRadius: 14, borderWidth: 2, borderColor: C.bg }}><View><Avatar name={x.name} hue={x.hue ?? 260} size={24} uri={abs(x.avatar) ?? undefined} /></View></Mo>)}</View> : null}
             <Text style={[T.small, { flex: 1 }]} numberOfLines={2}>{[mutualLine, user.mutualFriends ? `${user.mutualFriends} mutual friend${user.mutualFriends === 1 ? '' : 's'} in Hush` : null].filter(Boolean).join(' · ')}</Text>
           </Pressable>) : null}
         <View style={{ marginTop: S.md }}>
-          {(() => { const f = user.followers ?? 0; const m = [1000000, 100000, 10000, 1000].find(x => f >= x && f < x * 1.1); return m ? <Drop motionKey="glow.milestone" style={{ marginBottom: 8 }}><MotionArt slot="admin.milestone_art" motionKey="admin.milestone_art" kind="float" style={{ width: 48, height: 48 }} /><Text style={T.small}>🏆 {m >= 1000000 ? `${m / 1000000}M` : `${m / 1000}K`} followers</Text></Drop> : null; })()}
-          <StatStrip motionKey="glow.stats" items={[{ label: 'Drops', value: fmt(user.posts ?? 0) }, { label: 'Followers', value: fmt(user.followers ?? 0) }, { label: 'Following', value: fmt(user.following ?? 0) }]} />
+          {(() => { const f = user.followers ?? 0; const m = [1000000, 100000, 10000, 1000].find(x => f >= x && f < x * 1.1); return m ? <Drop motionKey="glow.milestone" style={{ marginBottom: 8 }}><MotionArt slot="admin.milestone_art" motionKey="admin.milestone_art" kind="float" style={{ width: 48, height: 48 }} /><Text style={T.small}>🏆 {m >= 1000000 ? `${m / 1000000}M` : `${m / 1000}K`} {$t("app.components.ProfileHero.followers", "followers")}</Text></Drop> : null; })()}
+          <Mo motionKey="glow.r72_profile_creator_follower_count_roll"><StatStrip motionKey="glow.stats" items={[{ label: 'Drops', value: fmt(user.posts ?? 0) }, { label: 'Followers', value: fmt(user.followers ?? 0) }, { label: 'Following', value: fmt(user.following ?? 0) }]} /></Mo>
           {onStat ? <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
             <View style={{ flex: 1 }} />
             <Pressable style={{ flex: 1 }} onPress={() => onStat('followers')} accessibilityRole="button" accessibilityLabel={`${user.followers ?? 0} followers — see who`} />

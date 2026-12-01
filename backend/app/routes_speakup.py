@@ -2,7 +2,7 @@
 self_harm or urgent=true → priority "urgent" and the response carries SOS Lane info. Staff actions are audited and the reporter gets a notice."""
 import secrets
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
@@ -92,6 +92,10 @@ def ticket_json(db: Session, t: M.Ticket, admin: bool = False) -> dict:
         d["history"] = t.history or []; d["target"] = target_info(db, t)
     return d
 
+def post_note(p: M.Post) -> dict:
+    from .layers import post_words
+    w = post_words(p.canvas); return {"onPhoto": w[:400]} if w else {}
+
 def target_info(db: Session, t: M.Ticket) -> dict | None:
     """Who/what the ticket points at, plus the user an action would hit."""
     if not t.target_id or t.target_type == "none": return None
@@ -101,7 +105,7 @@ def target_info(db: Session, t: M.Ticket) -> dict | None:
         u = db.get(M.User, tid) or db.scalar(select(M.User).where(M.User.handle == "@" + tid.lstrip("@").lower()))
         return {"label": u.handle, "userId": u.id, "suspended": u.suspended} if u else None
     if ty == "post":
-        p = db.get(M.Post, tid); return {"label": __import__("app.serial", fromlist=["post_label"]).post_label(p), "userId": p.author_id, "hidden": p.hidden} if p else None
+        p = db.get(M.Post, tid); return {"label": __import__("app.serial", fromlist=["post_label"]).post_label(p), **post_note(p), "userId": p.author_id, "hidden": p.hidden} if p else None
     if ty == "message":
         m = db.get(M.ChatMsg, tid); return {"label": "[deleted message]" if m.deleted else "[message not shown]" if t.category == "legal_order" else m.text[:80], "userId": m.sender, "deleted": m.deleted} if m else None
     if ty == "product":
@@ -137,7 +141,7 @@ def speak_up(b: SpeakUpIn, u: M.User = Depends(write_limit("report")), db: Sessi
         if not c or u.id not in (c.members or []): raise HTTPException(404, "Message not found")
     urgent = b.urgent or b.category in ("self_harm", "intimate_imagery", "child_safety")
     from .review_account import report_ok; report_ok(db, u, b.targetType, b.targetId, urgent)
-    if not urgent and (db.scalar(select(func.count()).select_from(M.Ticket).where(M.Ticket.reporter_id == u.id, M.Ticket.at > M.now_ms() - 86_400_000)) or 0) >= DAILY_CAP:
+    if not urgent and (db.scalar(select(func.count()).select_from(M.Ticket).where(M.Ticket.reporter_id == u.id, M.Ticket.at > M.now_ms() - 86_400_000)) or 0) >= int(__import__("app.user_app", fromlist=["setting"]).setting(db, "limits.speakupPerDay", u) or DAILY_CAP):   # R96
         raise HTTPException(429, "That's a lot of reports today — our team is on it. Try again tomorrow.")
     pr = "urgent" if urgent else "high" if b.category in HIGH else "normal"
     now = M.now_ms()
@@ -161,9 +165,11 @@ def grievance_officer(db: Session = Depends(get_db)):
     return {**base, "configured": True, "title": p.title, "body": p.body, "contacts": p.items or [], "updatedAt": p.updated_at}
 
 @router.get("/speakup/mine")
-def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def mine(resp: Response, limit: int = Query(100, ge=1, le=200), before: str | None = Query(None, max_length=80),
+         u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .paging import page
     gate(db, u)
-    return [ticket_json(db, t) for t in db.scalars(select(M.Ticket).where(M.Ticket.reporter_id == u.id).order_by(M.Ticket.at.desc()).limit(100))]
+    return [ticket_json(db, t) for t in page(db, select(M.Ticket).where(M.Ticket.reporter_id == u.id), M.Ticket.at, M.Ticket.id, limit, before, resp)]
 
 class RateIn(BaseModel):
     stars: int = Field(ge=1, le=5); note: str = Field(default="", max_length=300)

@@ -7,6 +7,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { VibeMoji } from './VibeMoji';
 import { SlowZoom } from './SlowZoom';
 import { lensFx, PORTRAIT_WINDOW as PW } from '../lib/lensFx';
+import { parseLens } from '../lib/recipe';
 
 // Vibe Lenses (count = LENSES.length; copy elsewhere reads it, never a hardcoded number). `t` = tint overlay, `g` = two-stop gradient wash, `f` = frame; the rest are special renderers below.
 type LensDef = { key: string; name: string; t?: string; g?: [string, string, ...string[]]; f?: string };
@@ -36,7 +37,12 @@ export const LENSES: LensDef[] = [
 export const LENS_KEYS = LENSES.map(l => l.key);
 export type LensKey = string;
 
-export function LensOverlay({ lens, city, moji = 118 }: { lens?: string | null; city?: string | null; moji?: number }) {
+export function LensOverlay({ lens, city, moji }: { lens?: string | null; city?: string | null; moji?: number }) {
+  const { key, strength } = parseLens(lens);
+  const o = <Overlay lens={key} city={city} moji={moji} />;
+  return strength < 1 ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: strength }]}>{o}</View> : o;
+}
+function Overlay({ lens, city, moji = 118 }: { lens?: string | null; city?: string | null; moji?: number }) {
   const def = LENSES.find(l => l.key === lens);
   if (def?.t) return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: def.t }]} />;
   if (def?.g) return <LinearGradient pointerEvents="none" colors={def.g} style={StyleSheet.absoluteFill} />;

@@ -69,6 +69,7 @@ def snapshot(db: Session, source: str, ref: str, gross: int, party_id: str | Non
     t = TaxSnapshot(source=source, ref=ref[:80], party_id=party_id, buyer_gstin=buyer_gstin or None, place_of_supply=pos, gross=gross, taxable=taxable,
                     rate_bps=s["rateBps"], cgst=cgst, sgst=sgst, igst=igst, test_mode=test_mode)
     db.add(t); db.flush()
+    from .gst_series import assign; assign(db, t.ref, "inv", t.at or M.now_ms(), test_mode)   # R82: OFF until the owner turns numbering on
     return t
 
 def credit_note(db: Session, orig_ref: str, ref: str, gross_back: int) -> TaxSnapshot | None:
@@ -81,6 +82,7 @@ def credit_note(db: Session, orig_ref: str, ref: str, gross_back: int) -> TaxSna
     t = TaxSnapshot(source="refund", ref=ref[:80], party_id=o.party_id, buyer_gstin=o.buyer_gstin, place_of_supply=o.place_of_supply, gross=-gross_back,
                     taxable=-(gross_back - cgst - sgst - igst), rate_bps=o.rate_bps, cgst=-cgst, sgst=-sgst, igst=-igst, test_mode=o.test_mode)
     db.add(t); db.flush()
+    from .gst_series import assign; assign(db, t.ref, "cn", t.at or M.now_ms(), o.test_mode)
     return t
 
 def total_tax(t: TaxSnapshot | None) -> int: return (t.cgst + t.sgst + t.igst) if t else 0

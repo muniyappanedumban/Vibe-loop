@@ -2,6 +2,7 @@
 // built-in UI with sections from a fixed list of 11 components and typed props. No remote code, no HTML; actions only
 // navigate to app screens or open https links. Without a layout (or with features.blueprint off) the built-in screen
 // shows. The last good layout per screen is cached so a bad network or a failed fetch never blanks a screen.
+import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Image, ScrollView, Pressable, ActivityIndicator, Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -160,7 +161,7 @@ function DialogB({ p, navigation }: any) {
   return <Card style={{ marginBottom: 10, borderWidth: 1, borderColor: C.line }}>{p.title ? <Text style={T.h3}>{p.title}</Text> : null}{p.body ? <Text style={T.body}>{p.body}</Text> : null}
     <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
       {(p.buttons ?? (p.confirm ? [{ label: p.confirm, action: p.action }] : [])).map((b: any, i: number) => <Btn key={i} small kind={i ? 'ghost' : undefined} title={b.label} onPress={() => { act(b.action, navigation)?.(); setShut(true); }} />)}
-      <Btn small kind="ghost" title="Close" onPress={() => setShut(true)} /></View></Card>;
+      <Btn small kind="ghost" title={$t("app.components.Blueprint.close", "Close")} onPress={() => setShut(true)} /></View></Card>;
 }
 function LeadFormB({ formId, navigation }: any) {
   const f = useObj<any>(formId ? `/f/${encodeURIComponent(formId)}` : null);
@@ -191,7 +192,7 @@ export function BlueprintScreen({ layout, navigation, onRetry }: { layout: Layou
           case 'buttons': return <View key={s.id} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>{(p.items ?? []).map((b: any, i: number) => <Btn key={i} small kind={i ? 'ghost' : undefined} title={b.label} onPress={act(b.action, navigation)} />)}</View>;
           case 'feed': return <FeedBlock key={s.id} source={p.source} pageSize={p.pageSize} navigation={navigation} />;
           case 'carousel': return <CarouselBlock key={s.id} source={p.source} title={p.title} navigation={navigation} />;
-          case 'empty': return <Card key={s.id} style={{ marginBottom: 8, alignItems: 'center' }}><Text style={T.h3}>{p.title}</Text>{p.body ? <Text style={[T.small, { textAlign: 'center' }]}>{p.body}</Text> : null}{p.action ? <Btn small kind="ghost" title="Open" onPress={act(p.action, navigation)} /> : null}</Card>;
+          case 'empty': return <Card key={s.id} style={{ marginBottom: 8, alignItems: 'center' }}><Text style={T.h3}>{p.title}</Text>{p.body ? <Text style={[T.small, { textAlign: 'center' }]}>{p.body}</Text> : null}{p.action ? <Btn small kind="ghost" title={$t("app.components.Blueprint.open", "Open")} onPress={act(p.action, navigation)} /> : null}</Card>;
           case 'loading': return p.style === 'spinner' ? <ActivityIndicator key={s.id} color={C.violet} style={{ marginVertical: 12 }} /> : <View key={s.id}>{Array.from({ length: Math.min(12, p.rows ?? 2) }).map((_, i) => <SkeletonCard key={i} media={false} />)}</View>;
           case 'error': return <Card key={s.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{p.title}</Text>{onRetry ? <Btn small kind="ghost" title={p.retryLabel || 'Try again'} onPress={onRetry} /> : null}</Card>;
           case 'spacer': return <View key={s.id} style={{ height: Math.max(4, Math.min(64, p.size ?? 8)) }} />;
@@ -221,7 +222,7 @@ export function BlueprintScreen({ layout, navigation, onRetry }: { layout: Layou
           case 'leadForm': return <LeadFormB key={s.id} formId={p.formId} navigation={navigation} />;
           case 'expandable': return <ExpandB key={s.id} {...p} />;
           case 'fab': return <View key={s.id} style={{ alignItems: 'flex-end', marginBottom: 8 }}><Btn small icon={p.icon} title={p.label || ''} onPress={act(p.action, navigation)} /></View>;
-          case 'helpWidget': return <Card key={s.id} style={{ marginBottom: 8 }} onPress={() => navigation.navigate('HelpArticle', { topic: p.topic })}><Row icon={'help' as any} title="Help" sub={p.topic} /></Card>;
+          case 'helpWidget': return <Card key={s.id} style={{ marginBottom: 8 }} onPress={() => navigation.navigate('HelpArticle', { topic: p.topic })}><Row icon={'help' as any} title={$t("app.components.Blueprint.help", "Help")} sub={p.topic} /></Card>;
           case 'skeleton': return <View key={s.id}>{Array.from({ length: Math.min(12, p.rows ?? 2) }).map((_, i) => <SkeletonCard key={i} media={false} />)}</View>;
           case 'offline': return online() ? null : <Card key={s.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{p.title || 'You are offline'}</Text>{p.body ? <Text style={T.small}>{p.body}</Text> : null}</Card>;
           default: return null;

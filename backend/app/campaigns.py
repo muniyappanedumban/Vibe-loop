@@ -38,7 +38,7 @@ class Campaign(Base):
 
 class Segment(BaseModel):
     countries: list[str] = Field(default_factory=list, max_length=50)
-    states: list[str] = Field(default_factory=list, max_length=60)
+    states: list[__import__('app.india_types', fromlist=['INState']).INState] = Field(default_factory=list, max_length=60)
     districts: list[str] = Field(default_factory=list, max_length=200)   # EM-11-016: "TN:coimbatore" or a district name
     pins: list[str] = Field(default_factory=list, max_length=500)        # EM-11-016: 6-digit PIN codes
 
@@ -77,7 +77,8 @@ def audience(db: Session, seg: dict, now: int) -> list[str]:
         out.append(u.id)
     from .consents import marketing_ok
     ok = marketing_ok(db, set(out))
-    return [x for x in out if x in ok][:MAX_AUDIENCE]  # marketing consent (DPDP): nobody who hasn't agreed
+    from .user_app import setting as _st
+    return [x for x in out if x in ok][:int(_st(db, "limits.campaignMaxAudience") or MAX_AUDIENCE)]   # R96: admin value  # marketing consent (DPDP): nobody who hasn't agreed
 
 def send(db: Session, c: Campaign) -> int:
     now = M.now_ms(); ids = audience(db, c.segment or {}, now)

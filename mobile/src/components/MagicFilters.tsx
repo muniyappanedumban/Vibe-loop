@@ -1,0 +1,32 @@
+// Magic filters for Drops (#329): pick a look for a photo in the tray; the server bakes it into a new unpublished photo (open by its exact URL until used)
+// (original untouched) and the tray item becomes that photo. Hidden unless the server offers magic filters.
+import React, { useEffect, useState } from 'react';
+import { ScrollView, Pressable, Text, View } from 'react-native';
+import { C, T } from '../theme/tokens';
+import { call, online, useSession } from '../lib/api';
+import { uploadMedia } from '../lib/uploads';
+
+export function MagicFilters({ tray, onError }: { tray: any; onError: (m: string) => void }) {
+  const [list, setList] = useState<{ id: string; label: string }[]>([]); const [busy, setBusy] = useState<string | null>(null);
+  useEffect(() => { if (online()) call<any[]>('GET', '/media/magic/filters').then(setList).catch(() => setList([])); }, []);
+  const target = (tray.items as any[]).find(x => x.file?.kind === 'image');
+  if (!list.length || !target) return null;
+  const apply = async (f: string) => {
+    if (tray.isLocked()) return;
+    setBusy(f);
+    try {
+      const url = target.url ?? (await uploadMedia(target.file.uri, target.file.mime || 'image/jpeg', target.file.name || 'photo.jpg')).url;
+      const r = await call<{ url: string }>('POST', '/media/magic', { url, filter: f });
+      if (!tray.swapRemote(target, r.url, useSession.getState().apiUrl + r.url)) onError('The photo changed meanwhile, so the filter was not applied');
+    } catch (e: any) { if (tray.current().some((x: any) => x.id === target.id && x.file === target.file)) onError(e?.message ?? 'Filter failed'); }  // a failure for a photo no longer there says nothing finally { setBusy(null); }
+  };
+  return (
+    <View style={{ marginVertical: 8 }}>
+      <Text style={[T.small, { marginBottom: 4 }]}>✨ Magic filters — applied to your first photo</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+        {list.map(m => <Pressable key={m.id} disabled={!!busy || tray.locked} onPress={() => apply(m.id)} accessibilityRole="button" accessibilityLabel={`Magic filter ${m.label}`}
+          style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: C.violetSoft }}><Text style={{ color: C.ink, fontWeight: '600' }}>{busy === m.id ? '…' : m.label}</Text></Pressable>)}
+      </ScrollView>
+    </View>
+  );
+}

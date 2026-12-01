@@ -114,6 +114,7 @@ def register(b: RegisterIn, req: Request, db: Session = Depends(get_db)):
     apply_defaults(db, u)
     if phone: u.phone = phone
     db.add(u); db.flush(); ticket = SP.remember(db, u, req); audit(db, u.handle, "auth.register")
+    from . import ai_signup; ai_signup.assess(db, u)   # R71: staff review list only (features.ai_signup OFF); never blocks
     if not phone: return {**issue_otp(db, u, email, ip), "signupTicket": ticket}  # older apps: email-only sign-up, unchanged
     from .auth_otp import issue
     e = issue(db, u, channel="email", purpose="reg_email", target=email, identifier=email, ip=ip)
@@ -236,6 +237,10 @@ class ProfilePatch(BaseModel):
 def patch_profile(b: ProfilePatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .private_account import fresh; fresh(db, u)
     d = b.model_dump(exclude_unset=True)
+    from .user_app import setting
+    for k, key in (("name", "limits.nameMax"), ("social_bio", "limits.bioMax"), ("chat_bio", "limits.chatBioMax")):   # R96: admin may lower (model = ceiling)
+        mx = setting(db, key, u)
+        if isinstance(d.get(k), str) and mx is not None and len(d[k].strip()) > int(mx): raise HTTPException(422, f"{k.replace('_', ' ')}: at most {int(mx)} characters")
     from .adult import keep_teen_safe
     keep_teen_safe(db, u, d)
     if "name" in d and d["name"] is not None: u.name = d.pop("name").strip()
@@ -272,7 +277,8 @@ def accounts_for_email(u: M.User = Depends(current_user), db: Session = Depends(
     from .signup_proof import theirs
     accts = theirs(db, u.email)
     if u.id not in {a.id for a in accts}: accts = [u]   # it carries the address but never proved it: who else is there, and how many, is nothing to it
-    return {"email": mask_email(u.email), "count": len(accts), "max": MAX_ACCOUNTS_PER_EMAIL, "accounts": [user_json(a) for a in accts]}
+    from .user_app import setting
+    return {"email": mask_email(u.email), "count": len(accts), "max": int(setting(db, "limits.maxAccounts", u) or MAX_ACCOUNTS_PER_EMAIL), "accounts": [user_json(a) for a in accts]}   # R96: the number signup enforces
 
 # ---------- friends ----------
 @router.get("/friends")

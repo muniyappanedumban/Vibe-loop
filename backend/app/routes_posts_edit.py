@@ -26,6 +26,8 @@ class PostPatch(BaseModel):
     media: list[MediaRef] | None = Field(default=None, min_length=1, max_length=20)
     photos: list[dict | None] | None = Field(default=None, max_length=20)
     aiMade: bool | None = None
+    coverUrl: str | None = Field(default=None, max_length=120, pattern=r'^/media/[\w.-]+$')   # R71 #19: one of /media/{id}/thumbnails' candidates
+    likesOff: bool | None = None; commentsOff: bool | None = None     # R44 item 6: author only, while features.postInteractionControls is on
 
 
 @router.patch("/posts/{pid}")
@@ -35,6 +37,14 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
     from .security import audit
     p = db.get(M.Post, pid[:40])
     if not p or p.author_id != u.id or p.hidden: raise HTTPException(404, "Post not found")
+    if b.likesOff is not None or b.commentsOff is not None:
+        from .realtime import feature
+        if not feature(db, u, "postInteractionControls"): raise HTTPException(403, "Turning likes or comments off isn't available right now")
+        if b.likesOff is not None: p.likes_off = b.likesOff
+        if b.commentsOff is not None: p.comments_off = b.commentsOff
+    if b.coverUrl is not None:
+        from . import media_helpers
+        media_helpers.set_cover(db, u, p, b.coverUrl)
     if b.text is not None:
         if not b.text.strip() and not (p.media_url or p.media or p.poll): raise HTTPException(400, "A post without a photo, video or sound needs words")
         p.text = b.text.strip()
@@ -45,12 +55,15 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
     if b.audience == "quiet" and p.collab: raise HTTPException(400, "Remove the collaborator before making it \"Only me\"")
     if b.audience: p.audience = b.audience
     from .ai_label import set_by_author; set_by_author(db, u, p, b.aiMade)
+    if p.audience == "public":
+        from .layers import without_places; from .routes_trust import is_teen
+        if is_teen(u): p.canvas = without_places(p.canvas)
     if b.media is not None:
         if p.kind not in ("photo", "carousel", "motion"): raise HTTPException(400, "This post type has no photos or videos")
         urls = [m.url for m in b.media]
         old = [m["url"] for m in (p.media or ([{"url": p.media_url}] if p.media_url else []))]
         media = check_media_list(db, u, urls, setting(db, "limits.maxPhotosPerPost", u), setting(db, "limits.postVideoMaxSec", u), publish=p.publish_at is None) or []
-        if old[:1] != urls[:1]: p.edit = None  # trim/speed belonged to the old first video
+        if old[:1] != urls[:1]: p.edit = {"recipe": p.edit["recipe"]} if (p.edit or {}).get("recipe") else None  # trim/speed belonged to the old first video; the lens stays
         p.media, p.media_url, p.media_kind, p.slides = media, media[0]["url"], media[0]["kind"], (len(media) if len(media) > 1 else None)
         if p.kind != "motion": p.kind = "carousel" if len(media) > 1 else "photo"
         cv = dict(p.canvas or {}); prev = cv.get("photos") or []

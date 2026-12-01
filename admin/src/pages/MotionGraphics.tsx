@@ -10,17 +10,23 @@ type Place = { key: string; area: string; default: boolean; upload: boolean; hea
 type Cat = { areas: string[]; places: Place[] };
 type Slot = { key: string; area: string; asset: { mediaUrl: string; alt: string; startAt?: number | null; endAt?: number | null } | null };
 const nice = (s: string) => s.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-const label = (k: string) => k.split('.')[1].replace(/_/g, ' ');
+const label = (k: string) => k.split('.')[1].replace(/^r72_/, '').replace(/_/g, ' ');
+// R72 (owner confirmed 2 Dec): the 626 new places carry keys "<module>.r72_…" in areas "r72-…"; all start OFF.
+const isNew = (p: Place) => p.area.startsWith('r72-');
+const SETS = { all: 'All places', orig: 'Original 266', r72: 'New 626 (2 Dec)' } as const;
+const MODS = { all: 'All modules', glow: 'Glow', hush: 'Hush', both: 'Both', ads: 'Ads Manager', admin: 'Admin' } as const;
 
 export function MotionGraphics() {
   const { Card, ApiErr } = KIT;
   const cat = useApi<Cat>('/admin/motion/catalogue'); const layers = useApi<any>('/admin/config/layers'); const slots = useApi<Slot[]>('/admin/motion/assets');
   const [layer, setLayer] = useState('base'); const [draft, setDraft] = useState<{ areas: Record<string, boolean>; places: Record<string, boolean> } | null>(null);
-  const [q, setQ] = useState(''); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const [q, setQ] = useState(''); const [set, setSet] = useState<keyof typeof SETS>('all'); const [mod, setMod] = useState<keyof typeof MODS>('all'); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const cur = useMemo(() => draft ?? (layers.data?.layers?.[layer]?.motion ?? { areas: {}, places: {} }), [draft, layers.data, layer]);
   if (!cat.data || !layers.data) return (cat.error || layers.error) ? <ApiErr msg={(cat.error || layers.error)!} retry={() => { cat.reload(); layers.reload(); }} /> : <Card title="Motion & Graphics"><p className="muted">Loading…</p></Card>;
   const eff = (p: Place) => cur.areas?.[p.area] === false ? false : (cur.places?.[p.key] ?? p.default);
   const setArea = (a: string, v: boolean) => setDraft({ areas: { ...(cur.areas ?? {}), [a]: v }, places: { ...(cur.places ?? {}) } });
+  const setMany = (ps: Place[], v: boolean) => setDraft({ areas: { ...(cur.areas ?? {}) }, places: { ...(cur.places ?? {}), ...Object.fromEntries(ps.map(p => [p.key, v])) } });
+  const keep = (p: Place) => (set === 'all' || (set === 'r72') === isNew(p)) && (mod === 'all' || p.key.startsWith(`${mod}.`));
   const setPlace = (k: string, v: boolean) => setDraft({ areas: { ...(cur.areas ?? {}) }, places: { ...(cur.places ?? {}), [k]: v } });
   const save = async () => { if (!draft || busy) return; setBusy(true); setMsg(null);
     try { const full = { ...(layers.data.layers?.[layer] ?? {}), motion: draft }; await api(`/admin/config/${encodeURIComponent(layer)}`, { method: 'PUT', body: full }); setDraft(null); layers.reload(); setMsg(`Saved to ${layer} — the apps pick it up on their next config refresh`); }
@@ -33,16 +39,20 @@ export function MotionGraphics() {
         {msg ? <p className="small" role="status">{msg}</p> : null}
         <div className="row">
           <label className="small">Layer <select value={layer} onChange={e => { setLayer(e.target.value); setDraft(null); }}>{Object.keys(layers.data.layers ?? { base: {} }).map(k => <option key={k}>{k}</option>)}</select></label>
+          <select aria-label="Which places" value={set} onChange={e => setSet(e.target.value as keyof typeof SETS)}>{Object.entries(SETS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          <select aria-label="Module" value={mod} onChange={e => setMod(e.target.value as keyof typeof MODS)}>{Object.entries(MODS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           <input placeholder="Search places" value={q} onChange={e => setQ(e.target.value)} aria-label="Search places" />
           <button className="btn sm prism" disabled={!draft || busy} onClick={save}>{busy ? 'Saving…' : 'Save changes'}</button>
           {draft ? <button className="btn sm ghost" onClick={() => setDraft(null)}>Discard</button> : null}
         </div>
       </Card>
       {cat.data.areas.map(a => {
-        const ps = cat.data!.places.filter(p => p.area === a && (!q || p.key.includes(q.toLowerCase().replace(/\s+/g, '_'))));
+        const ps = cat.data!.places.filter(p => p.area === a && keep(p) && (!q || p.key.includes(q.toLowerCase().replace(/\s+/g, '_'))));
         if (!ps.length) return null; const areaOn = cur.areas?.[a] !== false;
         return <Card key={a} title={`${nice(a)} · ${ps.filter(eff).length}/${ps.length}`}>
-          <label className="row small"><input type="checkbox" checked={areaOn} onChange={e => setArea(a, e.target.checked)} /> Whole area on</label>
+          <div className="row small"><label><input type="checkbox" checked={areaOn} onChange={e => setArea(a, e.target.checked)} /> Whole area on</label>
+            <button className="btn sm ghost" disabled={!areaOn} onClick={() => setMany(ps, true)}>Turn these {ps.length} on</button>
+            <button className="btn sm ghost" disabled={!areaOn} onClick={() => setMany(ps, false)}>Turn these off</button></div>
           <div className="row" style={{ flexWrap: 'wrap', gap: 10, opacity: areaOn ? 1 : 0.5 }}>
             {ps.map(p => <label key={p.key} className="small" style={{ minWidth: 190 }}><input type="checkbox" disabled={!areaOn} checked={cur.places?.[p.key] ?? p.default} onChange={e => setPlace(p.key, e.target.checked)} /> {label(p.key)}{p.heavy ? ' · heavy' : ''}{p.upload ? ' · artwork' : ''}</label>)}
           </div>

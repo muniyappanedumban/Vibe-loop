@@ -13,7 +13,7 @@ log = logging.getLogger("vibeloop.erase")
 # Every column of posts: emptied with this value, or kept (a reason).
 POST_EMPTY = {"text": "", "media_url": None, "media": None, "media_kind": None, "edit": None, "canvas": None, "place": None, "lat": None, "lng": None, "tags": [], "collab": None,
               "sound": None, "poll": None, "lens": None, "bg": None, "slides": None, "mood": "", "interest": "", "pinned_at": None, "publish_at": None, "seed_reactions": {}}
-POST_KEPT = {"id": "comments and reports point at it", "author_id": "points at 'Deleted account'", "kind": "a word like photo", "hue": "a colour", "shares": "a count", "views": "a count",
+POST_KEPT = {"likes_off": "a yes/no", "comments_off": "a yes/no", "id": "comments and reports point at it", "author_id": "points at 'Deleted account'", "kind": "a word like photo", "hue": "a colour", "shares": "a count", "views": "a count",
              "hidden": "set: nobody sees it", "at": "order of the records", "audience": "circle or public",
              "synthetic": "the AI-made label (ONE LIST 1507): says nothing about the person"}
 
@@ -21,13 +21,15 @@ POST_KEPT = {"id": "comments and reports point at it", "author_id": "points at '
 BY_PERSON = {"notes": "private notes", "notes_in": "notes inbox", "planner": "private planner", "planner_in": "planner inbox", "col_shared": "collections shared with them", "notif_digest": "held notices",
              "enq_open": "enquiry note", "pro_profile": "professional profile", "shield_dismiss": "hidden tips", "email_change": "holds an email address", "email_own": "holds an email address and a phone", "late_proof": "the order of an address's accounts", "recovery_cooldown": "", "acct_mode": "account mode",
              "usage_split": "daily use", "helpVotes": "help votes", "leadinv": "invitations", "ctool": "private notes, research, outlines, requests", "loopx": "private loop notes", "cheer": "cheers inbox",
-             "guardian": "guardian's name and email", "org_invite": "invitations", "totpUsed": "last 2-step code step", "recovered": "an address given by staff that isn't proved yet", "signup_from": "the phone an unfinished sign-up was begun on"}
+             "guardian": "guardian's name and email", "org_invite": "invitations", "totpUsed": "last 2-step code step", "recovered": "an address given by staff that isn't proved yet", "signup_from": "the phone an unfinished sign-up was begun on", "audienceReview": "their own request for a follower review (R54)",
+             "thumbs": "cover suggestions of their videos (R71)", "thumbs_busy": "", "signupReview": "a staff review of their new account (R71)", "gmatchq": "waiting for a game partner (R77)", "feedlog": "a sample of feed items shown to them (R71, 7 days)", "suggestlog": "people suggested to them (R71, 14 days)",
+             "r78prof": "winner details (name, location, skills, address, contact)", "r78winner": "verified winner records", "r78grant": "rewards given"}
 # KV rows of these namespaces go when one part of the key is the id of a post by this person.
-BY_POST = {"ctool": "captions, sources and marks of a post", "captions": "caption job", "render": "render job: names the input files", "collab": "collaboration of a post", "duet": "duet job", "duet_off": ""}
+BY_POST = {"ctool": "captions, sources and marks of a post", "captions": "caption job", "render": "render job: names the input files", "collab": "collaboration of a post", "duet": "duet job", "duet_off": "", "timeline": "a video Drop's edit document (R49)", "timelineHist": "its kept versions (R49)", "vsuggest": "automatic edit suggestions of a Drop (R49)"}
 # KV rows of these namespaces go when value[field] is the person's id.
 BY_OWNER = {"sa_raise": "user", "sa_told": "user", "lifereel": "owner", "transfer": "owner", "gifs": "owner", "cutroom": "owner", "studiofx": "owner", "enq": "from", "assistantConv": "user"}
 # Tables that name a person without a foreign key: rows that are only about this person.
-TABLES = [("announcement_acks", "user_id"), ("promotion_events", "user_id"), ("push_sends", "user_id"), ("sealed_otks", "user_id"), ("sealed_to_device", "user_id"), ("sealed_to_device", "sender"), ("sticker_answers", "user_id"), ("media_uses", "owner_id")]   # media_uses: where their files were used; the files themselves go
+TABLES = [("announcement_acks", "user_id"), ("promotion_events", "user_id"), ("push_sends", "user_id"), ("sealed_otks", "user_id"), ("sealed_to_device", "user_id"), ("sealed_to_device", "sender"), ("sticker_answers", "user_id"), ("media_uses", "owner_id"), ("group_bans", "user_id"), ("glow_asks", "author_id"), ("glow_asks", "creator_id"), ("glow_ask_votes", "user_id"), ("glow_trails", "owner_id"), ("glow_trail_progress", "user_id")]   # media_uses: where their files were used; the files themselves go
 KEPT = {
     "orders, gifts, memberships, ledger_entries, journal_entries, payout_holds, membership_tiers, spark_boosts, ad_invoices, subscription_events, service_quotes": "money records (tax and accounting law; a quote is the price an order was made at)",
     "payout_transfers, refunds, tax_snapshots, approval_requests, recon_runs, webhook_events, audit, KV disputes": "money and decision records, kept on purpose; how long is a question for the owner, a CA and a lawyer",
@@ -51,12 +53,17 @@ def _kv_by_part(db: Session, spaces, ids: set[str]):
 
 DEAD_FIELDS = ("uid", "userId", "user_id")
 def _dead_letters(db: Session, uid: str):
-    """Failed pushes TO this person: title, body, device. Whose it is stands in the payload and at the start of ref ("<uid>:<kind>"); both are compared
+    """And those in which THEY are named ("by": a call for help, done ones too). Failed pushes TO this person: title, body, device. Whose it is stands in the payload and at the start of ref ("<uid>:<kind>"); both are compared
     whole. A row with an odd payload is found by its ref. One source today: push (push.py); another one that names its person the same way goes too."""
     from sqlalchemy import func, or_
     from .deadletter import DeadLetter as D
-    mine = [D.payload[f].as_string() == uid for f in DEAD_FIELDS] + [D.ref == uid, func.substr(D.ref, 1, len(uid) + 1) == uid + ":"]
+    mine = [D.payload["by"].as_string() == uid] + [D.payload[f].as_string() == uid for f in DEAD_FIELDS] + [D.ref == uid, func.substr(D.ref, 1, len(uid) + 1) == uid + ":"]
     for i in list(db.scalars(select(D.id).where(or_(*mine)))): db.execute(D.__table__.delete().where(D.__table__.c.id == i))
+
+def _safety_notices(db: Session, uid: str):
+    """Others' notices that say this person's name: an alarm of theirs, a call for help. Reads every notice (no index on kind and params): for the list of indexes."""
+    N = M.Notice
+    for i in list(db.scalars(select(N.id).where(N.kind == "safety", N.params["by"].as_string() == uid))): db.execute(N.__table__.delete().where(N.__table__.c.id == i))
 
 def _try(db: Session, what: str, f):
     sp = db.begin_nested()
@@ -150,13 +157,44 @@ def left_list(db: Session) -> list[dict]:
         out.append({"userId": r.key, "steps": v.get("left") or [], "since": since, "ageHours": max(0, now - since) // HOUR if since else None, "tries": t, "lastTry": at, "nextTry": at + pause(t)})
     return sorted(out, key=lambda x: x["since"])
 
+def _ask_votes(db: Session, uid: str):
+    """Their votes leave, and each ask they voted on is counted again from the votes that are left (so 'top' isn't inflated)."""
+    from .glow_asks import GlowAsk, GlowAskVote
+    from sqlalchemy import delete, func
+    ids = list(db.scalars(select(GlowAskVote.ask_id).where(GlowAskVote.user_id == uid)))
+    if not ids: return
+    db.execute(delete(GlowAskVote).where(GlowAskVote.user_id == uid))
+    for a in db.scalars(select(GlowAsk).where(GlowAsk.id.in_(ids)).with_for_update()):
+        a.votes = db.scalar(select(func.count()).select_from(GlowAskVote).where(GlowAskVote.ask_id == a.id)) or 0
+
+
+def _games(db: Session, uid: str):
+    """Every game row that names them goes or is scrubbed, also one they left before (vibeloop5): games live 24 h, ≤ 3 per chat, so this scan
+    of the recent ones is small; older finished rows are removed by expiry too."""
+    from sqlalchemy import delete
+    db.execute(delete(M.GameSession).where(M.GameSession.created_by == uid))
+    for g in db.scalars(select(M.GameSession).where(M.GameSession.expires_at > M.now_ms() - 7 * 86_400_000).with_for_update()):
+        if uid not in (g.players or []) and not any(x.get("by") == uid for x in ((g.state or {}).get("log") or [])): continue
+        st = dict(g.state or {})
+        st["log"] = [{"by": "gone", "m": {}, "at": x.get("at")} if x.get("by") == uid else x for x in (st.get("log") or [])]
+        st["words"] = [{**w, "by": "gone"} if w.get("by") == uid else w for w in (st.get("words") or [])]
+        for k in ("winner",): st.pop(k, None) if st.get(k) == uid else None
+        if (st.get("claim") or {}).get("by") == uid or (st.get("claim") or {}).get("winner") == uid: st.pop("claim", None)
+        g.players = [p for p in (g.players or []) if p != uid]; g.state = st
+        if g.turn == uid: g.turn = g.players[0] if g.players else None
+
+
 def run(db: Session, uid: str) -> list[str]:
     """Erases it all; returns what could not be erased (empty = everything). Safe to run again."""
     from .db import Base
     bad, mine = [], set(); steps = [("posts", lambda: mine.update(posts(db, uid))), ("kv by person", lambda: _kv_by_part(db, BY_PERSON, {uid})), ("kv by post", lambda: _kv_by_part(db, BY_POST, mine)), ("dead letters", lambda: _dead_letters(db, uid))]
     steps.append(("loop offers", lambda: _loop_offers(db, uid)))
+    steps.append(("saathi learning rows", lambda: __import__("app.ai_saathi", fromlist=["erase"]).erase(db, uid)))   # R71 (rows keyed by a person hash)
     steps.append(("copied names", lambda: _copied_names(db, uid)))
+    steps.append(("safety notices", lambda: _safety_notices(db, uid)))
     steps.append(("ad conversions", lambda: _conversions(db, uid)))
+    steps.append(("glow ask votes", lambda: _ask_votes(db, uid)))
+    steps.append(("chat games", lambda: _games(db, uid)))        # R51: games they began go; in others their moves' words and their name go      # before TABLES deletes the rows: the counts go down with them
     for ns, f in BY_OWNER.items():
         steps.append((f"kv {ns}", lambda ns=ns, f=f: [db.delete(r) for r in db.scalars(select(M.KV).where(M.KV.ns == ns, M.KV.value[f].as_string() == uid))]))
     for t, c in TABLES:

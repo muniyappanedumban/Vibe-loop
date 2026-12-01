@@ -58,5 +58,13 @@ for (const f of files) for (const m of read(f).matchAll(/(?<![\w$])['"]?(?:route
 for (const t of inData.keys()) targets.add(t);
 const badTargets = [...targets].filter(t => !reg.has(t)).sort();
 const badListed = [...listed].filter(t => !reg.has(t)).sort();
-console.log(JSON.stringify({ registered: reg.size, navigateTargets: targets.size, listed: listed.size, unregisteredTargets: badTargets, unregisteredListed: badListed }, null, 1));
-process.exit(badTargets.length || badListed.length ? 1 : 0);
+// Web: every listed screen opens from a web link (src/lib/webTarget.ts) unless it is on the reviewed list of screens that
+// must NOT open from a link (calls, camera, account, security…: scripts/web-excluded.json). A new screen missing from both fails.
+const wt = read('src/lib/webTarget.ts');
+const webOk = new Set([...wt.matchAll(/'([A-Z][A-Za-z0-9]+)'/g)].map(m => m[1]));
+for (const m of wt.matchAll(/\b([A-Z][A-Za-z0-9]+):\s*\{/g)) webOk.add(m[1]);
+const ex = existsSync('scripts/web-excluded.json') ? new Set(JSON.parse(read('scripts/web-excluded.json'))) : new Set();
+const notOnWeb = [...listed].filter(t => !webOk.has(t) && !ex.has(t)).sort();
+if (process.argv.includes('--write-web-excluded')) { const all = [...listed].filter(t => !webOk.has(t)).sort(); (await import('node:fs')).writeFileSync('scripts/web-excluded.json', JSON.stringify(all, null, 0).replace(/,/g, ',\n') + '\n'); }
+console.log(JSON.stringify({ registered: reg.size, navigateTargets: targets.size, listed: listed.size, unregisteredTargets: badTargets, unregisteredListed: badListed, notOnWebAndNotExcluded: notOnWeb }, null, 1));
+process.exit(badTargets.length || badListed.length || (notOnWeb.length && !process.argv.includes('--write-web-excluded')) ? 1 : 0);

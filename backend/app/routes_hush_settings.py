@@ -18,8 +18,8 @@ Who = Literal["everyone", "friends", "nobody"]
 FADES = (None, 3600, 86400, 604800)
 BUBBLES = ("aqua", "ink", "sunset", "night", "lime", "grape")
 HUSH_DEFAULTS = {
-    "typingVisible": True, "photoVisibility": "everyone", "whoCanCall": "friends", "silenceUnknown": False, "callDataSaver": False,
-    "notif": {"messages": True, "groups": True, "calls": True, "moods": True, "previews": True},
+    "typingVisible": True, "privateReactions": False, "allowUrgent": "nobody", "photoVisibility": "everyone", "whoCanCall": "friends", "silenceUnknown": False, "callDataSaver": False,
+    "notif": {"messages": True, "groups": True, "calls": True, "moods": True, "previews": True, "senders": True},
     "defaultFadeSec": None, "bubbleTheme": "aqua", "fontSize": "m", "enterToSend": False,
     "autoDownload": {"wifi": True, "cellular": False}, "chatLock": False, "blinkUnseen": False,
 }
@@ -42,16 +42,23 @@ def payload(db: Session, u: M.User) -> dict:
 
 class NotifIn(BaseModel):
     messages: bool | None = None; groups: bool | None = None; calls: bool | None = None; moods: bool | None = None; previews: bool | None = None
+    senders: bool | None = None  # curated #035: off = lock-screen banners hide who wrote and which chat
 class AutoDlIn(BaseModel): wifi: bool | None = None; cellular: bool | None = None
 class QuietIn(BaseModel):
     on: bool | None = None; from_: int | None = Field(default=None, alias="from", ge=0, le=23); to: int | None = Field(default=None, ge=0, le=23)
     tzOffsetMin: int | None = Field(default=None, ge=-720, le=840)
+    weekend: "WeekendIn | None" = None  # curated #039: Saturday/Sunday nights can differ
     model_config = {"populate_by_name": True}
+class WeekendIn(BaseModel):
+    on: bool = False; from_: int = Field(default=23, alias="from", ge=0, le=23); to: int = Field(default=9, ge=0, le=23)
+    model_config = {"populate_by_name": True}
+QuietIn.model_rebuild()
 class HushPatch(BaseModel):
-    typingVisible: bool | None = None; photoVisibility: Who | None = None; whoCanCall: Who | None = None; silenceUnknown: bool | None = None; callDataSaver: bool | None = None
+    typingVisible: bool | None = None; privateReactions: bool | None = None; allowUrgent: Literal["nobody", "friends"] | None = None; photoVisibility: Who | None = None; whoCanCall: Who | None = None; silenceUnknown: bool | None = None; callDataSaver: bool | None = None
     notif: NotifIn | None = None; defaultFadeSec: int | None = None; bubbleTheme: str | None = None
     fontSize: Literal["s", "m", "l", "xl"] | None = None; enterToSend: bool | None = None; autoDownload: AutoDlIn | None = None
     chatLock: bool | None = None; blinkUnseen: bool | None = None; quietHours: QuietIn | None = None
+    blockScreenshots: bool | None = None   # R44 item 3: only while the admin offers it (screen_protect)
 
 @router.get("/me/hush-settings")
 def get_hush(u: M.User = Depends(current_user), db: Session = Depends(get_db)): return payload(db, u)
@@ -61,10 +68,14 @@ def patch_hush(b: HushPatch, u: M.User = Depends(current_user), db: Session = De
     d = b.model_dump(exclude_unset=True, by_alias=True)
     if "defaultFadeSec" in d and d["defaultFadeSec"] not in FADES: raise HTTPException(400, "defaultFadeSec must be null, 3600, 86400 or 604800")
     if d.get("bubbleTheme") is not None and d["bubbleTheme"] not in BUBBLES: raise HTTPException(400, "Unknown bubble theme")
+    if d.get("blockScreenshots"):
+        from .screen_protect import offered
+        if not offered(db, u, "hush"): raise HTTPException(403, "Screenshot protection isn't offered right now")
     from .private_account import fresh_settings; fresh_settings(db, u)
     s = dict(u.settings or {})
     if "quietHours" in d:
         q = {k: v for k, v in (d.pop("quietHours") or {}).items() if v is not None}
+        if isinstance(q.get("weekend"), dict): q["weekend"] = {"on": bool(q["weekend"].get("on")), "from": q["weekend"].get("from_", q["weekend"].get("from", 23)), "to": q["weekend"].get("to", 9)}
         s["quietHours"] = {**QUIET_DEFAULT, **(s.get("quietHours") or {}), **q}
     cur = dict(s.get("hush") or {})
     for k, v in d.items():
@@ -133,3 +144,20 @@ def push_test(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     n = db.scalar(select(func.count()).select_from(M.PushToken).where(M.PushToken.user_id == u.id)) or 0
     if n: push.queue(u.id, "test", "Hush test ping", "Push works on this device ✨", force=True)
     return {"devices": int(n), "sent": bool(n)}
+
+
+@router.get("/me/storage")
+def storage_breakdown(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Curated #078: which chats hold the files you sent, and your biggest ones (newest 2000 file messages scanned).
+    Removing is done in the chat (delete for me / unsend within its window) — this screen only shows where space goes."""
+    from .routes_chat import my_convs
+    convs = {c.id: c for c in my_convs(db, u)}
+    rows = db.scalars(select(M.ChatMsg).where(M.ChatMsg.sender == u.id, M.ChatMsg.deleted == False, M.ChatMsg.attachment.is_not(None),  # noqa: E712
+                                              M.ChatMsg.conv_id.in_(list(convs) or [""])).order_by(M.ChatMsg.at.desc()).limit(2000)).all()
+    per: dict[str, dict] = {}; files = []
+    for m in rows:
+        a = m.attachment or {}; size = int(a.get("size") or 0)
+        x = per.setdefault(m.conv_id, {"convId": m.conv_id, "title": convs[m.conv_id].title or "Chat", "files": 0, "bytes": 0}); x["files"] += 1; x["bytes"] += size
+        files.append({"messageId": m.id, "convId": m.conv_id, "name": a.get("name") or a.get("kind") or "file", "kind": a.get("kind"), "bytes": size, "at": m.at})
+    return {"total": storage_of(db, u), "byChat": sorted(per.values(), key=lambda r: -r["bytes"])[:50],
+            "largest": sorted(files, key=lambda f: -f["bytes"])[:20]}

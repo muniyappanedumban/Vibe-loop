@@ -2,9 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { confirmsHandle } from '../src/lib/confirmHandle.ts';
-const read = (f: string) => readFileSync(new URL('../' + f, import.meta.url), 'utf8'); const sys = read('src/screens/System.tsx'); const body = sys.slice(sys.indexOf('export function Settings('));
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const read = (f: string) => __RFS(new URL('../' + f, import.meta.url), 'utf8'); const sys = read('src/screens/System.tsx'); const body = sys.slice(sys.indexOf('export function Settings('));
 test('no switch is shown whose value nothing reads', () => { for (const k of ['biometric', 'whoCanJoin', 'aiEnabled', 'aiMonthlyCap', 'renderQuality', 'language', 'autosaveSec', 'currency', 'minPayout']) assert.doesNotMatch(body, new RegExp(`set\\('${k}'`), k); });
-test('every setting that is shown is read somewhere else', () => { const all = readdirSync(new URL('../src', import.meta.url), { recursive: true }).filter((f: any) => /\.tsx?$/.test(f) && !/System\.tsx$|useStore\.ts$/.test(f)).map((f: any) => read('src/' + f)).join('\n'); const keys = [...body.matchAll(/set\('(\w+)'/g)].map(m => m[1]); assert.deepEqual([...new Set(keys)], ['defaultVisibility']); for (const k of keys) assert.match(all, new RegExp(`settings\\.${k}\\b`), k); });
+test('every setting that is shown is read somewhere else', () => { const all = readdirSync(new URL('../src', import.meta.url), { recursive: true }).filter((f: any) => /\.tsx?$/.test(f) && !/System\.tsx$|useStore\.ts$/.test(f)).map((f: any) => read('src/' + f)).join('\n'); const keys = [...body.matchAll(/set\('(\w+)'/g)].map(m => m[1]); assert.deepEqual([...new Set(keys)], []); for (const k of keys) assert.match(all, new RegExp(`settings\\.${k}\\b`), k); });
 test('no fixed text is shown as a fact about this person', () => { for (const t of ['4021', 'Terms v1', 'Keep deleted drafts', 'VibeLoop/Exports', 'Goal ₹5,000', 'PAN not added', 'Not set up', 'not enforced yet']) assert.ok(!body.includes(t), t); });
 test('the stored values stay as they were', () => { const st = read('src/store/useStore.ts'); for (const k of ['biometric', 'whoCanJoin', 'aiEnabled', 'aiMonthlyCap', 'renderQuality', 'language', 'autosaveSec', 'currency', 'minPayout']) assert.match(st, new RegExp(`\\b${k}: `), k); });
 test('the deletion request says "sent" only after the server\'s yes; the data export is the real one', () => { assert.match(body, /call\('POST', '\/privacy\/deletion'\)\.then\(\(\) => \{ show\('Deletion request sent[^']*'\);/); assert.equal([...body.matchAll(/privacy\/deletion'/g)].length, 1); assert.doesNotMatch(body, /exportData|my-data\.json/); });

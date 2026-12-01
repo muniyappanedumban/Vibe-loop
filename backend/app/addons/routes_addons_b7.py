@@ -349,7 +349,7 @@ def habit_checkin(hid: str, u: M.User = Depends(current_user), db: Session = Dep
         db.add(B7HabitCheck(habit_id=h.id, user_id=u.id, day=d)); db.commit()
         other = h.buddy_id if h.owner_id == u.id else h.owner_id
         done = db.scalar(select(B7HabitCheck).where(B7HabitCheck.habit_id == h.id, B7HabitCheck.user_id == other, B7HabitCheck.day == d))
-        push(other, f"{u.name} checked in: {h.title}", "Streak day locked in!" if done else "Your turn — keep the shared streak alive", "HabitBuddies")
+        push(other, f"{u.name} checked in: {h.title}", "Flame day locked in!" if done else "Your turn — keep the shared streak alive", "HabitBuddies")
     return habit_json(db, h, u.id)
 
 @router.delete("/addons/b7/habits/{hid}")

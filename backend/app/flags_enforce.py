@@ -14,6 +14,10 @@ from .route_path import route_path
 # (methods or None for all, regex on the path, flag)
 RULES: list[tuple[set[str] | None, re.Pattern, str]] = [(m, re.compile(p), f) for m, p, f in [
     (None, r"^/search/(v2|suggest)$", "searchV2"),
+    (None, r"^/discovery/timebox$", "timeBox"),
+    (None, r"^/discovery/moods?$", "moodDiscovery"),
+    (None, r"^/discovery/pulse$", "loopPulse"),
+    ({"POST"}, r"^/me/discovery/reset$", "discoveryReset"),
     (None, r"^/me/search-history$", "searchV2"),
     (None, r"^/me/blinks/archive$", "highlights"),
     (None, r"^/me/highlights(/[^/]+)?$", "highlights"),
@@ -34,6 +38,10 @@ RULES: list[tuple[set[str] | None, re.Pattern, str]] = [(m, re.compile(p), f) fo
     ({"PUT"}, r"^/orbit/me/location$", "orbit"),                   #   status + stop stay open so owners can end sharing
     (None, r"^/me/earnings(/ledger)?$", "money"),
     (None, r"^/me/mood-mutes(/[^/]+)?$", "moodCircle"),             # Mood Circle
+    # R67 part 4: the Ads Manager master (OFF by default). Its billing records stay open: invoices and reading the account (wallet balance,
+    # history), so switching it off never hides what someone was charged.
+    (None, r"^/business/(?!invoices(/[^/]+)?$)(?!account$).+$", "adsManager"),
+    ({"POST", "PUT", "PATCH", "DELETE"}, r"^/business/account$", "adsManager"),
     (None, r"^/me/drafts(/[^/]+)?$", "drafts"),                    # Draftbox
     ({"POST"}, r"^/posts/[^/]+/not-interested$", "notInterested"),  # HGV2-01: server-enforced, not only hidden in the app
     (None, r"^/me/not-interested(/.*)?$", "notInterested"),
@@ -43,6 +51,16 @@ RULES: list[tuple[set[str] | None, re.Pattern, str]] = [(m, re.compile(p), f) fo
     ({"POST"}, r"^/orbit/shares$", "nearby"),                       #   no new shares (DELETE /orbit/shares stays open)
     ({"PUT"}, r"^/orbit/me/location$", "nearby"),                   #   no location updates
     ({"POST"}, r"^/studio/fx$", "studioFx"),                        # Studio FX: no new render jobs; GET /studio/fx/{jid} stays open
+    # R90 (owner): the remaining app section switches with a server side. NEW actions only — leaving, withdrawing, deleting and
+    # reading what you already have stay open. Sections that are only app menus (createHub, addonsHub, iconKit, memeMaker, posterMaker,
+    # levelUp, recall, keepers → hiddenVault's own rule, feedPrefs → feedDial above) have no server endpoint to refuse.
+    ({"POST"}, r"^/loops$", "loops"),                                                     # Loops: no new Loops
+    ({"POST"}, r"^/loops/[^/]+/(clone|publish|invite|reactions|gift|kudos|questions|support|join-requests|thumbnails|thumbnails/vote)$", "loops"),
+    ({"PUT"}, r"^/loops/[^/]+/(join|public-post)$", "loops"),
+    ({"GET"}, r"^/posts/[^/]+/insights$", "insights"),                                    # Creator insights
+    ({"GET"}, r"^/me/(growth|audience/quality|audience-languages)$", "insights"),
+    ({"POST"}, r"^/me/audience/review-request$", "insights"),
+    ({"GET"}, r"^/catalog10k/public$", "catalog"),                                         # the Features catalogue section
 ]]
 NEW_FLAGS = ["searchV2", "highlights", "blinkStickers", "wellbeing", "copyrightFlow", "commentsV2",
              "notInterested", "watchEvents", "drafts", "audioPosts", "sounds", "moodCircle", "richReplies", "hoodWatch", "places"]  # all default ON (see config_resolver.BASE)

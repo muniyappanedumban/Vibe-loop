@@ -173,6 +173,19 @@ def my_subscription(u: M.User = Depends(current_user), db: Session = Depends(get
     return {"subscription": out, "history": [{"kind": e.kind, "detail": e.detail, "at": e.at} for e in db.scalars(
         select(SubEvent).where(SubEvent.sub_id == s.id).order_by(SubEvent.at.desc()).limit(30))] if s else []}
 
+@router.get("/me/subscriptions/history")
+def my_history(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """R44 item 1: every subscription this person has had (newest first), each with its own events. Staff names stay staff-side ("by" is
+    left out); amounts are in the orders, not repeated here. Read-only: nothing is advanced or charged by looking."""
+    subs = db.scalars(select(M.Subscription).where(M.Subscription.user_id == u.id).order_by(M.Subscription.at.desc()).limit(50)).all()
+    ev: dict[str, list] = {}
+    if subs:
+        for e in db.scalars(select(SubEvent).where(SubEvent.sub_id.in_([x.id for x in subs])).order_by(SubEvent.at.desc())):
+            if len(ev.setdefault(e.sub_id, [])) < 100: ev[e.sub_id].append({"kind": e.kind, "detail": e.detail, "at": e.at})
+    plans = {p.id: p for p in db.scalars(select(M.Plan).where(M.Plan.id.in_({x.plan_id for x in subs} or {""})))}
+    return [{"id": x.id, "planId": x.plan_id, "planName": plans[x.plan_id].name if x.plan_id in plans else x.plan_id, "status": x.status,
+             "startedAt": x.at, "renewsAt": x.renews_at, "events": ev.get(x.id, [])} for x in subs]
+
 @router.get("/me/entitlements")
 def my_entitlements(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = current_sub(db, u.id)
@@ -216,6 +229,8 @@ def change_plan(b: ChangeIn, u: M.User = Depends(current_user), db: Session = De
     s = _mine(db, u); p = db.get(M.Plan, b.planId)
     if not p or not p.active: raise HTTPException(404, "Plan not found")
     if p.id == s.plan_id: raise HTTPException(409, "That's already your plan")
+    from .plan_extras import offered
+    if not offered(db, u, p.id): raise HTTPException(409, "This plan isn't offered in your area")   # R54: only the plan you have is grandfathered
     life(db, s).pending_plan_id = p.id; event(db, s, "plan_change", f"{s.plan_id} -> {p.id} at renewal", u.handle); db.commit()
     return sub_json(db, s)
 
@@ -241,6 +256,7 @@ def renew(b: RenewIn, u: M.User = Depends(current_user), db: Session = Depends(g
     if not p or not p.active: raise HTTPException(409, "This plan is no longer available — pick another plan")
     pr = price_for(db, p.prices or {}, country_of(u))
     if not pr: raise HTTPException(400, "This plan has no price for your country")
+    from .plan_extras import area_price; pr = area_price(db, u, p.id, pr, renewal=(p.id == s.plan_id))   # R54: someone who has THIS plan keeps it (base price) even if their area isn't offered now
     def link(o):  # same transaction as the order, so a lost gateway answer can't detach the renewal
         life(db, s).renewal_order_id = o.id; event(db, s, "renewal_link", o.id, u.handle)
     out = create_order(db, u, kind="subscription", ref_id=p.id, creator_id=None, amount=pr["amount"], currency=pr["currency"], provider=b.provider,
@@ -318,7 +334,7 @@ def admin_action(sid: str, b: AdminActIn, a: M.User = Depends(FIN), db: Session 
 # ---------------- per-feature entitlements (social spec §19, vlq #336) ----------------
 # A plan unlocks only the features listed for it (kv plan_features[plan_id] = [keys]); an empty list unlocks nothing.
 # Server code asks has_feature(db, user, key) — never "has any subscription".
-FEATURE_KEYS = ("hd_download", "watermark_free", "uhd_download", "extra_storage", "advanced_filters", "magic_filters",
+FEATURE_KEYS = ("auto_edits", "hd_download", "watermark_free", "uhd_download", "extra_storage", "advanced_filters", "magic_filters",
                 "story_analytics", "longer_moments", "custom_moment_labels", "priority_support", "creator_tools_pro", "ad_free_glow")
 
 def plan_features(db: Session, plan_id: str) -> list[str]:

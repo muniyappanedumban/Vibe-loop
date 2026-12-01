@@ -1,3 +1,4 @@
+from typing import Annotated
 """Organisation workspace (HGV2-04, vlq #154; owner decision 11: built on the Advertiser business account).
 
 One business account (advertisers row) = one workspace. The workspace adds legal identity (CIN / Udyam / GSTIN, registered
@@ -101,7 +102,7 @@ def get_org(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 
 class LegalIn(BaseModel):
-    legalName: str = Field(min_length=2, max_length=160); address: str = Field(min_length=10, max_length=300)
+    legalName: str = Field(min_length=2, max_length=160); address: Annotated[__import__("app.india_types", fromlist=["INAddress"]).INAddress, Field(min_length=10)]
     cin: str | None = Field(default=None, max_length=21); udyam: str | None = Field(default=None, max_length=19); gstin: str | None = Field(default=None, max_length=15)
 
 @router.put("/org/legal")
@@ -151,7 +152,7 @@ def request_verify(b: VerifyIn, u: M.User = Depends(current_user), db: Session =
 
 
 class MemberIn(BaseModel):
-    handle: str = Field(min_length=2, max_length=60); role: str = Field(pattern="^(admin|manager|member|viewer|campaign_manager|creative_editor|analyst|lead_operator|billing_manager|read_only)$"); department: str | None = Field(default=None, max_length=60)
+    handle: str = Field(min_length=2, max_length=60); role: str = Field(default="member", pattern="^(admin|manager|member|viewer|campaign_manager|creative_editor|analyst|lead_operator|billing_manager|read_only)$"); department: str | None = Field(default=None, max_length=60)
 
 @router.post("/org/members")
 def invite(b: MemberIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

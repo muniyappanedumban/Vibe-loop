@@ -1,7 +1,9 @@
 // V7-MEDIA tray: the picked photos/videos before publish. Thumbnails with order numbers, video length, per-item upload
 // progress, retry on failure, replace and remove, plus an add tile (Gallery · Photo · Record). Used by Make (Drops,
 // Blinks, Flicks), Moods, chat, comments and Edit profile so every surface picks media the same way.
+import { t as $t } from '../lib/config';
 import React, { useState } from 'react';
+import { Mo } from '../lib/motionKit';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { C } from '../theme/tokens';
 import { CC } from '../chat/theme';
@@ -43,12 +45,12 @@ export function MediaTray({ tray, allow = 'all', maxVideoSec, tone = 'glow', onE
               {it.file.kind === 'image' ? <EditedMedia uri={it.file.uri} edit={toApiEdit(it.edit, it.file.width, it.file.height) ?? { rotate: 0, flip: false, srcAr: rotatedAr(it.file.width, it.file.height) }} width={size - 3} height={size - 3} />
                 : <View style={[StyleSheet.absoluteFill, { backgroundColor: '#101828', alignItems: 'center', justifyContent: 'center' }]}><Icon name="play" size={22} color="#fff" /></View>}
               {!isNoEdit(it.edit) ? <View style={[st.edited, { backgroundColor: k.brand }]}><Icon name="wand" size={11} color="#fff" /></View> : null}
-              <View style={[st.badge, { backgroundColor: k.brand }]}><Text style={st.badgeT}>{i + 1}</Text></View>
+              <Mo motionKey="glow.r72_create_make_multi_select_number_pop" trigger={tray.items.length} style={[st.badge, { backgroundColor: k.brand }]}><Text style={st.badgeT}>{i + 1}</Text></Mo>
               {it.file.kind === 'video' && it.file.durationSec ? <Text style={st.dur}>{fmtDur(it.file.durationSec)}</Text> : null}
               {it.status === 'uploading' ? <View style={st.progWrap}><View style={[st.prog, { width: `${Math.round(it.progress * 100)}%`, backgroundColor: k.brand }]} /></View> : null}
               {it.status === 'done' ? <View style={[st.ok, { backgroundColor: C.money }]}><Icon name="check" size={12} color="#fff" stroke={2.6} /></View> : null}
               {it.status === 'failed' ? <Pressable disabled={tray.locked} onPress={() => tray.retry(it.id).catch(() => {})} accessibilityRole="button" accessibilityLabel={`Retry upload ${i + 1}`} style={st.failed}>
-                <Icon name="undo" size={18} color="#fff" /><Text style={st.failedT}>Retry</Text></Pressable> : null}
+                <Icon name="undo" size={18} color="#fff" /><Text style={st.failedT}>{$t("app.components.MediaTray.retry", "Retry")}</Text></Pressable> : null}
             </Pressable>
             <View style={st.row}>
               <Pressable onPress={() => tray.move(it.id, -1)} disabled={tray.locked || i === 0} accessibilityRole="button" accessibilityLabel={`Move item ${i + 1} earlier`} hitSlop={6} style={st.arrow}><Text style={[st.mini, { color: i === 0 ? k.line : k.muted }]}>‹</Text></Pressable>
@@ -57,7 +59,7 @@ export function MediaTray({ tray, allow = 'all', maxVideoSec, tone = 'glow', onE
             </View>
           </View>))}
         {!tray.full ? (
-          <Pressable disabled={tray.locked} onPress={() => (camera ? setMenu(m => !m) : run('gallery'))} accessibilityRole="button" accessibilityLabel="Add photos or videos" style={[st.add, { width: size, height: size, borderColor: k.brand, backgroundColor: k.soft }]}>
+          <Pressable disabled={tray.locked} onPress={() => (camera ? setMenu(m => !m) : run('gallery'))} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaTray.add_photos_or_videos", "Add photos or videos")} style={[st.add, { width: size, height: size, borderColor: k.brand, backgroundColor: k.soft }]}>
             <Icon name="plus" size={24} color={k.brand} stroke={2.4} />
             <Text style={[st.addT, { color: k.brand }]}>{tray.items.length ? `${tray.items.length}/${tray.max}` : 'Add'}</Text>
           </Pressable>) : null}
@@ -70,7 +72,7 @@ export function MediaTray({ tray, allow = 'all', maxVideoSec, tone = 'glow', onE
         </View>) : null}
       {editable ? <MediaEditor visible={!!editId && !tray.locked} items={tray.items} startId={editId ?? undefined} onClose={() => setEditId(null)} tone={tone} allowedFilters={allowedFilters}
         onSave={tray.setEdit} onSaveAll={tray.editAll} onReplace={id => run('gallery', undefined, id)} onRemove={tray.remove} key={editId ?? 'none'} /> : null}
-      {tray.items.some(x => x.status === 'failed') ? <Text style={[st.hint, { color: k.bad }]}>Some uploads failed — tap Retry on the item, or remove it.</Text>
+      {tray.items.some(x => x.status === 'failed') ? <Text style={[st.hint, { color: k.bad }]}>{$t("app.components.MediaTray.some_uploads_failed_tap_retry_on_the_ite", "Some uploads failed — tap Retry on the item, or remove it.")}</Text>
         : tray.items.length ? <Text style={[st.hint, { color: k.muted }]}>{editable ? 'Tap to edit size, crop & filter' : 'Tap to replace'}{tray.items.length > 1 ? ' · ‹ › to reorder' : ''}</Text> : null}
     </View>
   );

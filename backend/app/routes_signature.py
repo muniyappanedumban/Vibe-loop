@@ -32,9 +32,12 @@ def check_chain_join(db: Session, u: M.User, root_id: str) -> M.Spark:
     root = db.get(M.Spark, root_id[:40])
     if root and root.chain_id: root = db.get(M.Spark, root.chain_id)  # joining via a frame → its root
     if not root or not _alive(root): raise HTTPException(404, "That Blink has ended")
+    if root.author_id != u.id:      # first whether anything of its author is there for me at all, with the answer of one that doesn't exist: no other word before it
+        from .private_account import is_private
+        a = db.get(M.User, root.author_id)
+        if a is None or a.suspended or (a.settings or {}).get("deletedAt") or blocked_between(db, u.id, a.id) or (is_private(a) and not db.get(M.Edge, (u.id, "follow", a.id))): raise HTTPException(404, "That Blink has ended")
     if not root.chain_open: raise HTTPException(403, "This Blink isn't open for a chain")
     if root.author_id != u.id:
-        if blocked_between(db, u.id, root.author_id): raise HTTPException(404, "That Blink has ended")
         friend = are_friends(db, root.author_id, u.id) or db.get(M.Edge, (u.id, "follow", root.author_id)) is not None
         if not friend: raise HTTPException(403, "Only friends and followers can join this chain")
         if root.close:
@@ -59,9 +62,11 @@ def get_chain(sid: str, u: M.User = Depends(current_user), db: Session = Depends
     v.load(f.author_id for f in frames); frames = [f for f in frames if v.sees(f)]
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({f.author_id for f in frames})))}
     from .routes_media import blink_url
+    from .look_recipe import blinks
+    looks = blinks(db, u, frames)
     return {"rootId": root.id, "open": bool(root.chain_open), "frames": [{
         "id": f.id, "by": "me" if f.author_id == u.id else f.author_id, "user": user_json(users[f.author_id]) if f.author_id in users else None,
-        "hue": f.hue, "text": f.text, "lens": f.lens, "mediaUrl": blink_url(f), "place": _safe_place(f.place), "at": f.at} for f in frames]}
+        "hue": f.hue, "text": f.text, "lens": f.lens, "mediaUrl": blink_url(f), "place": _safe_place(f.place), "at": f.at, **looks.get(f.id, {})} for f in frames]}
 
 @router.post("/chains/{sid}/close")
 def close_chain(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -81,10 +86,7 @@ class PhotoEdit(BaseModel):
     rotate: int = 0; flip: bool = False; crop: Crop | None = None
     aspect: str = "orig"; filter: str | None = Field(default=None, max_length=20); light: float = Field(default=0, ge=-0.5, le=0.5)
     srcAr: float | None = Field(default=None, gt=0.1, lt=10)
-class Sticker(BaseModel):
-    kind: str = Field(pattern=r"^(emoji|moji|text)$"); value: str = Field(min_length=1, max_length=40)
-    x: float = Field(ge=0, le=1); y: float = Field(ge=0, le=1); scale: float = Field(default=1, ge=0.3, le=4); rot: float = Field(default=0, ge=-180, le=180)
-    color: str = "#FFFFFF"; photo: int = Field(default=0, ge=0, lt=20)
+from .layers import Sticker
 class Stroke(BaseModel):
     color: str = "#FFFFFF"; width: float = Field(default=6, ge=1, le=40); photo: int = Field(default=0, ge=0, lt=20)
     points: list[float] = Field(min_length=4, max_length=1000)  # flat x0,y0,x1,y1… in 0..1
@@ -107,7 +109,7 @@ class CanvasIn(BaseModel):
     stickers: list[Sticker] | None = Field(default=None, max_length=STICKERS_MAX)
     drawing: list[Stroke] | None = Field(default=None, max_length=STROKES_MAX)
 
-def _darkroom(db: Session, u: M.User, b: CanvasIn, old: dict) -> dict:
+def _darkroom(db: Session, u: M.User, b: CanvasIn, old: dict, public: bool = True) -> dict:
     keys = {"photos", "stickers", "drawing"} & b.model_fields_set
     out = {k: old[k] for k in ("photos", "stickers", "drawing") if k in old and k not in keys}
     if not keys: return out
@@ -127,11 +129,8 @@ def _darkroom(db: Session, u: M.User, b: CanvasIn, old: dict) -> dict:
                         **({"srcAr": round(e.srcAr, 4)} if e.srcAr else {})})
         if any(eds): out["photos"] = eds
     if b.stickers:
-        for st in b.stickers:
-            if not HEX.match(st.color): raise HTTPException(400, "Sticker colour must be #RRGGBB")
-            if st.kind == "moji" and not (st.value.isdigit() and 1 <= int(st.value) <= 1000): raise HTTPException(400, "Unknown VibeMoji")
-            if st.kind == "emoji" and not one_emoji(st.value.strip()): raise HTTPException(400, "One emoji per sticker")
-        out["stickers"] = [{**st.model_dump(), "x": round(st.x, 4), "y": round(st.y, 4), "value": st.value.strip()} for st in b.stickers]
+        from .layers import check; from .look_recipe import on; from .routes_trust import is_teen
+        out["stickers"] = check(b.stickers, on(db, u), is_teen(u) and public)
     if b.drawing:
         if sum(len(s.points) for s in b.drawing) > POINTS_MAX: raise HTTPException(400, "Drawing is too detailed")
         for s in b.drawing:
@@ -140,6 +139,12 @@ def _darkroom(db: Session, u: M.User, b: CanvasIn, old: dict) -> dict:
         out["drawing"] = [{"color": s.color, "width": s.width, "photo": s.photo, "points": [round(v, 4) for v in s.points]} for s in b.drawing]
     return out
 
+LAYERS = ("audio", "caption", "photos", "stickers", "drawing")
+def canvas_base(old: dict | None, legacy: bool) -> dict:
+    """What a layer save starts from. canvas also holds what isn't a layer (products #118, aspect #366, videoFormat #378, link, question):
+    that always stays. audio + caption stay unless this call is about them; the Darkroom layers are added by _darkroom()."""
+    return {k: v for k, v in (old or {}).items() if k not in LAYERS or (not legacy and k in ("audio", "caption"))}
+
 @router.put("/posts/{pid}/canvas")
 def set_canvas(pid: str, b: CanvasIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .serial import post_json
@@ -147,7 +152,7 @@ def set_canvas(pid: str, b: CanvasIn, u: M.User = Depends(current_user), db: Ses
     if legacy: need(db, u, "canvasPosts")
     p = db.get(M.Post, pid[:40])
     if not p or p.author_id != u.id: raise HTTPException(404, "Post not found")
-    out: dict = {} if legacy else {k: v for k, v in (p.canvas or {}).items() if k in ("audio", "caption")}
+    out = canvas_base(p.canvas, legacy)
     if b.audio:
         mf = db.get(M.MediaFile, b.audio.url.split("/")[-1].split(".")[0])
         if not mf or mf.owner_id != u.id or mf.kind != "audio": raise HTTPException(400, "Upload an audio clip first")
@@ -158,8 +163,7 @@ def set_canvas(pid: str, b: CanvasIn, u: M.User = Depends(current_user), db: Ses
     if b.caption:
         if not HEX.match(b.caption.color): raise HTTPException(400, "Caption colour must be #RRGGBB")
         out["caption"] = {"text": b.caption.text.strip(), "color": b.caption.color, "y": round(b.caption.y, 2)}
-    out.update(_darkroom(db, u, b, p.canvas or {}))
-    if (pv := (p.canvas or {}).get("products")): out["products"] = pv  # keep shopping tags (#118)
+    out.update(_darkroom(db, u, b, p.canvas or {}, p.audience == "public"))
     p.canvas = out or None; db.commit(); return post_json(db, p, u)
 
 # ---------- Personas ----------

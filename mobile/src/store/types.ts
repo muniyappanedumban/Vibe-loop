@@ -1,7 +1,7 @@
 import type { VibeKind } from '../components/Vibe';
 export type Role = 'creator' | 'editor' | 'analyst' | 'viewer' | 'fan';
 export type Member = { id: string; name: string; hue: number; joinedAt: number };
-export type Reaction = { id: string; memberId: string; version: 'A' | 'B'; kind: VibeKind; text: string; at: number; anonymous?: boolean };
+export type Reaction = { id: string; memberId: string; version: 'A' | 'B'; kind: VibeKind; text: string; at: number; anonymous?: boolean; mine?: boolean };
 export type Draft = { version: 'A' | 'B'; title: string; hook: string; caption: string; hue: number; durationSec: number; synthetic: boolean };
 export type LoopStatus = 'draft' | 'testing' | 'locked' | 'released' | 'archived';
 export type Loop = {

@@ -1,6 +1,7 @@
 // Festcraft (VibeDesign/VibeFest, STUDIO-028): festival posters and invitations on YOUR photo. Each template is an
 // original colour preset (Vibe Lens, #133) plus three text lines placed as canvas text stickers (same as Memeforge).
 // No celebrity, film, deity-image or other-platform artwork is bundled — only colour washes and your words.
+import { t as $t } from '../lib/config';
 import React, { useState } from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -53,7 +54,7 @@ export function PosterMaker({ navigation }: any) {
   };
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title="Poster Maker" sub="Festival posters & invitations on your photo" />
+      <Header title={$t("app.screens.PosterMaker.poster_maker", "Poster Maker")} sub={$t("app.screens.PosterMaker.festival_posters_invitations_on_your_pho", "Festival posters & invitations on your photo")} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginBottom: S.md }}>
         {TPLS.map(t => <Chip key={t.key} label={t.name} active={tpl.key === t.key} onPress={() => choose(t)} />)}
       </ScrollView>
@@ -63,15 +64,15 @@ export function PosterMaker({ navigation }: any) {
       <Card style={{ padding: 0, overflow: 'hidden' }} onPress={photo ? undefined : pick}>
         <Media uri={photo?.uri} hue={30} lens={tpl.lens} h={420}>
           <CanvasText stickers={stickers} />
-          {!photo ? <View style={{ position: 'absolute', left: 0, right: 0, top: '45%', alignItems: 'center' }}><Text style={[T.h3, { color: '#fff' }]}>Tap to pick your photo</Text></View> : null}
+          {!photo ? <View style={{ position: 'absolute', left: 0, right: 0, top: '45%', alignItems: 'center' }}><Text style={[T.h3, { color: '#fff' }]}>{$t("app.screens.PosterMaker.tap_to_pick_your_photo", "Tap to pick your photo")}</Text></View> : null}
         </Media>
       </Card>
-      {photo ? <Btn small kind="ghost" title="Change photo" icon="image" style={{ alignSelf: 'flex-end', marginTop: 6 }} onPress={pick} /> : null}
+      {photo ? <Btn small kind="ghost" title={$t("app.screens.PosterMaker.change_photo", "Change photo")} icon="image" style={{ alignSelf: 'flex-end', marginTop: 6 }} onPress={pick} /> : null}
       <Field label={`Headline (${title.length}/${MAX})`} value={title} onChangeText={v => setTitle(v.slice(0, MAX))} />
-      <Field label={`Details — date, time or place (${detail.length}/${MAX})`} value={detail} onChangeText={v => setDetail(v.slice(0, MAX))} placeholder="Sat 12 Nov · 7 pm · Our home" />
-      <Field label={`From (optional, ${from.length}/${MAX})`} value={from} onChangeText={v => setFrom(v.slice(0, MAX))} placeholder="With love, the Iyers" />
+      <Field label={`Details — date, time or place (${detail.length}/${MAX})`} value={detail} onChangeText={v => setDetail(v.slice(0, MAX))} placeholder={$t("app.screens.PosterMaker.sat_12_nov_7_pm_our_home", "Sat 12 Nov · 7 pm · Our home")} />
+      <Field label={`From (optional, ${from.length}/${MAX})`} value={from} onChangeText={v => setFrom(v.slice(0, MAX))} placeholder={$t("app.screens.PosterMaker.with_love_the_iyers", "With love, the Iyers")} />
       <Btn title={busy ? 'Posting…' : 'Post poster'} icon="send" disabled={busy || !photo || !online() || !title.trim()} onPress={post} />
-      <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>Templates are VibeLoop's own colour styles. Use your own photos; don't use film stills, celebrity pictures or other apps' designs.</Text>
+      <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.screens.PosterMaker.templates_are_vibeloop_s_own_colour_styl", "Templates are VibeLoop's own colour styles. Use your own photos; don't use film stills, celebrity pictures or other apps' designs.")}</Text>
     </Screen>{toast}</View>
   );
 }

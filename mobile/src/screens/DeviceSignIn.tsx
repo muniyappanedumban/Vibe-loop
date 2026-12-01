@@ -1,6 +1,7 @@
 // Sign in on another device without SMS or email (server: dendo-ea, device-login branch on top of #137).
 //  DeviceCode (Security → Sign in another device): a 6-digit code that changes every 60 s; type it on the new device
 //  together with your @ID. DeviceApprovals: requests from new devices ("Approve sign-in?") — approve or deny.
+import { t as $t } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, AccessibilityInfo } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -17,18 +18,18 @@ export function DeviceCode({ navigation }: any) {
   useEffect(() => { clearInterval(timer.current); timer.current = setInterval(() => setLeft(l => { if (l <= 1) { load(); return 0; } return l - 1; }), 1000); return () => clearInterval(timer.current); }, [c?.code]);
   return (
     <Screen>
-      <Header title="Sign in another device" sub="No SMS or email needed" />
-      {err ? <Card><Text style={T.small}>{err}</Text><Btn small kind="ghost" title="Try again" style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={load} /></Card> : !c ? <SkeletonCard media={false} /> : (<>
+      <Header title={$t("app.screens.DeviceSignIn.sign_in_another_device", "Sign in another device")} sub={$t("app.screens.DeviceSignIn.no_sms_or_email_needed", "No SMS or email needed")} />
+      {err ? <Card><Text style={T.small}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.DeviceSignIn.try_again", "Try again")} style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={load} /></Card> : !c ? <SkeletonCard media={false} /> : (<>
         <Card style={{ alignItems: 'center', paddingVertical: 28 }}>
-          <Text style={T.small}>On the new device, choose “Use my other device”, enter</Text>
+          <Text style={T.small}>{$t("app.screens.DeviceSignIn.on_the_new_device_choose_use_my_other_de", "On the new device, choose “Use my other device”, enter")}</Text>
           <Text style={[T.h3, { marginTop: 4 }]}>{c.handle}</Text>
-          <Text style={T.small}>and this code:</Text>
+          <Text style={T.small}>{$t("app.screens.DeviceSignIn.and_this_code", "and this code:")}</Text>
           <Text accessibilityLabel={`Code ${c.code.split('').join(' ')}`} selectable style={{ fontSize: 44, fontWeight: '800', letterSpacing: 10, color: C.ink, marginTop: 10, fontVariant: ['tabular-nums'] }}>{c.code.slice(0, 3)} {c.code.slice(3)}</Text>
           <View style={{ height: 6, alignSelf: 'stretch', borderRadius: 3, backgroundColor: C.track, marginTop: 16, overflow: 'hidden' }}><View style={{ height: 6, width: `${Math.round((left / (c.expiresIn || 60)) * 100)}%`, backgroundColor: C.violet }} /></View>
-          <Text style={[T.small, { marginTop: 6 }]} accessibilityLiveRegion="polite">New code in {left}s</Text>
+          <Text style={[T.small, { marginTop: 6 }]} accessibilityLiveRegion="polite">{$t("app.screens.DeviceSignIn.new_code_in", "New code in")} {left}s</Text>
         </Card>
-        <Btn kind="ghost" title="Requests from new devices" icon="shield" style={{ marginTop: S.md }} onPress={() => navigation.navigate('DeviceApprovals')} />
-        <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>Only show this code to yourself. Anyone with it and your @ID can sign in as you for the next minute. Wrong codes lock after 5 tries.</Text>
+        <Btn kind="ghost" title={$t("app.screens.DeviceSignIn.requests_from_new_devices", "Requests from new devices")} icon="shield" style={{ marginTop: S.md }} onPress={() => navigation.navigate('DeviceApprovals')} />
+        <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.screens.DeviceSignIn.only_show_this_code_to_yourself_anyone_w", "Only show this code to yourself. Anyone with it and your @ID can sign in as you for the next minute. Wrong codes lock after 5 tries.")}</Text>
       </>)}
     </Screen>
   );
@@ -47,19 +48,19 @@ export function DeviceApprovals() {
   const ago = (t: number) => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? `${s}s ago` : `${Math.round(s / 60)} min ago`; };
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title="Approve sign-in" sub="Requests from new devices" />
-      {err ? <Card><Text style={T.small}>{err}</Text><Btn small kind="ghost" title="Try again" style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={load} /></Card> : !items ? <SkeletonCard media={false} /> :
-        !items.length ? <Card><Text style={T.small}>No sign-in requests right now. When you choose “Approve on my other device” on a new phone or browser, it shows up here.</Text></Card> :
+      <Header title={$t("app.screens.DeviceSignIn.approve_sign_in", "Approve sign-in")} sub={$t("app.screens.DeviceSignIn.requests_from_new_devices", "Requests from new devices")} />
+      {err ? <Card><Text style={T.small}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.DeviceSignIn.try_again", "Try again")} style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={load} /></Card> : !items ? <SkeletonCard media={false} /> :
+        !items.length ? <Card><Text style={T.small}>{$t("app.screens.DeviceSignIn.no_sign_in_requests_right_now_when_you_c", "No sign-in requests right now. When you choose “Approve on my other device” on a new phone or browser, it shows up here.")}</Text></Card> :
         items.map(r => (
           <Card key={r.id} style={{ marginBottom: 10 }}>
             <Row icon="shield" title={r.device || 'New device'} sub={`${r.ip ? r.ip + ' · ' : ''}${ago(r.at)} · expires in ${Math.max(0, Math.round((r.expiresAt - Date.now()) / 1000))}s`} />
-            <Text style={[T.small, { marginTop: 6 }]}>Is this you signing in right now? Only approve if you just asked for it on that device.</Text>
+            <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.DeviceSignIn.is_this_you_signing_in_right_now_only_ap", "Is this you signing in right now? Only approve if you just asked for it on that device.")}</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-              <Btn small title="Approve" icon="check" disabled={busy === r.id} onPress={() => act(r.id, true)} />
-              <Btn small kind="danger" title="Deny" icon="close" disabled={busy === r.id} onPress={() => act(r.id, false)} />
+              <Btn small title={$t("app.screens.DeviceSignIn.approve", "Approve")} icon="check" disabled={busy === r.id} onPress={() => act(r.id, true)} />
+              <Btn small kind="danger" title={$t("app.screens.DeviceSignIn.deny", "Deny")} icon="close" disabled={busy === r.id} onPress={() => act(r.id, false)} />
             </View>
           </Card>))}
-      <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>Didn’t ask for this? Deny it — your account stays safe. Consider turning on two-factor in Security.</Text>
+      <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.screens.DeviceSignIn.didn_t_ask_for_this_deny_it_your_account", "Didn’t ask for this? Deny it — your account stays safe. Consider turning on two-factor in Security.")}</Text>
     </Screen>{toast}</View>
   );
 }

@@ -181,6 +181,22 @@ def type_check(db: Session, u: M.User, video_type: str, seconds: float | None):
     mx = video_limit(resolve(db, u), video_type)
     if seconds and seconds > mx + 0.5: raise HTTPException(400, f"{video_type.capitalize()} videos must be {mx} seconds or shorter")
 
+def check_post_video(mf: M.MediaFile | None, edit, fmt: str | None, short_max: int, full_max: int, min_sec: int = 1):
+    """vlq #378: a video Drop is a Short (Flick, ≤ short_max) or a Full video (≤ full_max), measured AFTER trim and speed —
+    a longer source is fine when the trimmed window fits (the render worker cuts it). Measured duration (ffprobe) wins over
+    the client's claim; without a measurement the trim window is used."""
+    if not mf or mf.kind != "video": return
+    src = float(mf.duration_sec or 0)
+    if edit is not None:
+        end = min(edit.trimEnd, src) if src else edit.trimEnd
+        eff = max(0.0, end - edit.trimStart) / float(edit.speed or 1)
+    else: eff = src
+    limit = short_max if fmt == "short" else full_max if fmt == "full" else min(full_max, max(short_max, full_max))
+    if eff and eff > limit + 0.5:
+        what = "Flicks" if fmt == "short" else "Videos"
+        raise HTTPException(400, f"{what} can be up to {limit} seconds — trim it (it is {round(eff)} s now)")
+    if eff and eff < min_sec - 0.05: raise HTTPException(400, f"Videos must be at least {min_sec} seconds")
+
 def media_for(db: Session, url: str | None) -> M.MediaFile | None:
     if not url or not url.startswith("/media/"): return None
     return db.get(M.MediaFile, url.split("/")[-1].split(".")[0])

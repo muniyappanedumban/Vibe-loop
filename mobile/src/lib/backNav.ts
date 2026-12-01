@@ -2,7 +2,7 @@
 // out of the app: home = exit | confirm (ask first) | firstTab (go to the first tab, then exit); hush = stay | glow
 // (back on the Hush home switches to Glow first). Only acts at the root — inner screens keep normal back.
 import { useEffect } from 'react';
-import { Alert, BackHandler, Platform } from 'react-native';
+import { BackHandler, Platform } from 'react-native';
 import { useConfig } from './config';
 
 export function useBackNav(navRef: any) {
@@ -17,7 +17,7 @@ export function useBackNav(navRef: any) {
       const tabs = top.state; const first = tabs?.routes?.[0]?.name;
       if ((back?.home ?? 'confirm') === 'firstTab' && tabs && (tabs.index ?? 0) > 0 && first) { navRef.navigate(top.name, { screen: first }); return true; }
       if ((back?.home ?? 'confirm') === 'confirm') {
-        Alert.alert('Leave VibeLoop?', undefined, [{ text: 'Stay', style: 'cancel' }, { text: 'Leave', style: 'destructive', onPress: () => BackHandler.exitApp() }]);
+        require('../components/LeaveDialog').askLeave();   // R90: our own sheet, not the stock alert
         return true;
       }
       return false;

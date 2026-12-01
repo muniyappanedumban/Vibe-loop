@@ -1,3 +1,4 @@
+import { t as $t } from '../lib/config';
 import { useBlueprint, BlueprintScreen } from './Blueprint';
 // Wraps every stack screen: if the server config turns a screen off for this user's region/slab, show an honest notice.
 import React from 'react';
@@ -15,12 +16,12 @@ export function gate(key: string, Comp: React.ComponentType<any>) {
     if (on) return <Comp {...props} />;
     return (
       <Screen>
-        <Header title="Not available here" />
+        <Header title={$t("app.components.Gate.not_available_here", "Not available here")} />
         <View style={{ alignItems: 'center', marginTop: 40, gap: 12 }}>
           <Icon name="globe" size={48} color={C.violet} />
-          <Text style={[T.h2, { textAlign: 'center' }]}>This section is turned off right now</Text>
-          <Text style={[T.small, { textAlign: 'center' }]}>Country {where.country} · zone {where.zone} · plan {where.slab}. VibeLoop controls availability per region; nothing is broken.</Text>
-          <Btn kind="ghost" title="Go back" onPress={() => props.navigation.goBack()} />
+          <Text style={[T.h2, { textAlign: 'center' }]}>{$t("app.components.Gate.this_section_is_turned_off_right_now", "This section is turned off right now")}</Text>
+          <Text style={[T.small, { textAlign: 'center' }]}>{$t("app.components.Gate.country", "Country")} {where.country} · zone {where.zone} · plan {where.slab}. VibeLoop controls availability per region; nothing is broken.</Text>
+          <Btn kind="ghost" title={$t("app.components.Gate.go_back", "Go back")} onPress={() => props.navigation.goBack()} />
         </View>
       </Screen>
     );

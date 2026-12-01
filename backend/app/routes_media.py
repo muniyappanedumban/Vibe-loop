@@ -105,10 +105,10 @@ def own_snap_link(url: str) -> str | None:
     name = url.split("/")[-1].split("?")[0]; exp = window_end(MEDIA_LINK_TTL_SEC)
     return f"/media/{name}?exp={exp}&sig={_snap_sig(name, exp)}"
 
-def snap_link(url: str) -> str | None:
-    """One-time snap open → a link valid for 60 s (signed in its own namespace)."""
+def snap_link(url: str, show_sec: int = 0) -> str | None:
+    """One-time Moment open → a link valid for 60 s, or for the Moment's show time if longer (max 1 h), signed in its own namespace."""
     if not url.startswith("/media/"): return None
-    name = url.split("/")[-1].split("?")[0]; exp = int(time.time()) + SNAP_TTL_SEC
+    name = url.split("/")[-1].split("?")[0]; exp = int(time.time()) + max(SNAP_TTL_SEC, min(3600, int(show_sec or 0)) + 5)
     return f"/media/{name}?exp={exp}&sig={_snap_sig(name, exp)}"
 
 def _viewer_id(db: Session, authorization: str) -> str | None:
@@ -185,7 +185,7 @@ def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Qu
             got = storage.open_stream(name)
             if not got: return JSONResponse({"detail": "Not found"}, status_code=404)
             return StreamingResponse(got[0], media_type=mime, headers={**hdr, "Content-Length": str(got[1])})
-        ttl = max(1, min(SNAP_TTL_SEC, int(exp - time.time()))) if view_once else max(1, min(storage.presign_ttl(False), int(exp - time.time()))) if signed and exp else None   # never longer than the usual presign, never outlives the link it came from
+        ttl = max(1, min(3605, int(exp - time.time()))) if view_once else max(1, min(storage.presign_ttl(False), int(exp - time.time()))) if signed and exp else None   # a Zap/Moment link never outlives its own expiry (≤ 1 h); never longer than the usual presign, never outlives the link it came from
         target = storage.url(name, public=not private, content_type=mime, disposition=hdr.get("Content-Disposition"), cache_control=hdr["Cache-Control"], ttl=ttl)
         age = storage.redirect_max_age(not private)
         return RedirectResponse(target, status_code=307, headers={"Cache-Control": f"public, max-age={age}" if age else "no-store", "X-Content-Type-Options": "nosniff"})
@@ -216,12 +216,17 @@ def mark_public(db: Session, url: str | None, u: M.User):
     from .media_publish import publish
     publish(db, mf, u.id)   # own file, or one that is public already; somebody else's private file is refused, sent in a chat or not
 
+from . import look_recipe
+from .look_recipe import Recipe
+from .layers import BLINK_MAX, Sticker
 class SparkIn(BaseModel):
     id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$"); text: str = Field(default="", max_length=200); hue: int = 260; lens: str | None = None; mediaUrl: str | None = Field(default=None, pattern=r"^/media/[\w.-]+$")
     place: str | None = Field(default=None, max_length=120); hours: int = 24; close: bool = False
     chainOf: str | None = Field(default=None, max_length=40); chainOpen: bool = False  # Blink Chains
     # Who sees it. Taken as they come, so that a choice this server can't carry out is REFUSED (blink_choice), never dropped: dropped, it would be public.
     audience: Any = None; include: Any = None; hideFrom: Any = None; audienceIds: Any = None; visibility: Any = None; exclude: Any = None
+    recipe: Recipe | None = None  # lens strength
+    layers: list[Sticker] | None = Field(default=None, max_length=BLINK_MAX)  # text and art over the Blink
 
 from .config_resolver import BASE as _BASE  # noqa: E402
 _BASE["features"].setdefault("blinkChoose", False)   # choosing who sees a Blink (EM-13-072): off until it is switched on
@@ -268,7 +273,7 @@ def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = De
     if b.id and (ex := db.get(M.Spark, b.id)):
         if ex.author_id != u.id: raise HTTPException(409, "Id in use")
         if (ex.include_ids, ex.hide_from) != (inc, hid) or (b.close and not ex.close): raise HTTPException(409, BLINK_OUT)   # the one that is out has another audience than this one asks for
-        return spark_out(ex)
+        return {**spark_out(ex), **look_recipe.blinks(db, u, [ex]).get(ex.id, {})}
     if b.hours not in (1, 6, 12, 24): raise HTTPException(400, "Story timer must be 1, 6, 12 or 24 hours")
     if not b.text.strip() and not b.mediaUrl: raise HTTPException(400, "Write something or add a photo or video")      # words are optional with a photo or video
     if b.lens and b.lens not in LENS_KEYS: raise HTTPException(400, "Unknown lens")
@@ -278,6 +283,7 @@ def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = De
     if b.hours > (bh := ua_get(ucfg, "limits.blinkHours")): raise HTTPException(400, f"Blinks last at most {bh} hours")
     if b.lens and b.lens != "none" and b.lens not in ua_get(ucfg, "defaults.glow.lenses"): raise HTTPException(400, "This lens is turned off")
     check_video_length(media_for(db, b.mediaUrl), ua_get(ucfg, "limits.blinkVideoMaxSec"))
+    look = look_recipe.check(db, u, b.recipe, b.lens, bool(b.mediaUrl)); layers = look_recipe.check_layers(db, u, b.layers, not b.close)
     chain_id = None
     if b.chainOf:
         from .routes_signature import check_chain_join
@@ -288,8 +294,8 @@ def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = De
     else: mark_public(db, b.mediaUrl, u)
     s = M.Spark(id=b.id or M.nid("s"), author_id=u.id, hue=b.hue, text=b.text, lens=b.lens, media_url=b.mediaUrl, place=_no_coords(b.place), close=b.close, include_ids=inc, hide_from=hid,
                 expires_at=(root.expires_at if chain_id else M.now_ms() + b.hours * 3_600_000), chain_id=chain_id, chain_open=bool(b.chainOpen and not chain_id))
-    db.add(s); audit(db, u.handle, "spark.create", f"{b.hours}h"); db.commit()
-    return spark_out(s)
+    db.add(s); look_recipe.put_blink(db, s.id, look, layers); audit(db, u.handle, "spark.create", f"{b.hours}h"); db.commit()
+    return {**spark_out(s), **look_recipe.blinks(db, u, [s]).get(s.id, {})}
 
 def close_media(db: Session, url: str | None, u: M.User):
     """A Blink for close friends keeps its file private, like a Mood: the author, and signed links given to those who may see it."""

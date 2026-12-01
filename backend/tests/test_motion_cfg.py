@@ -5,9 +5,9 @@ from app import models as M
 
 
 def test_catalogue_and_defaults(client):
-    assert len(MC.CATALOGUE) == 266 and len(MC.KEYS) == 266 and len(MC.SLOTS) >= 10
+    assert len(MC.CATALOGUE) == 892 and len(MC.KEYS) == 892 and len(MC.SLOTS) >= 10
     c = client.get("/app-config").json()["motion"]
-    assert len(c["places"]) == 266 and c["places"]["admin.festival_header"] is False and c["places"]["glow.like"] is True
+    assert len(c["places"]) == 892 and c["places"]["admin.festival_header"] is False and c["places"]["glow.like"] is True
 
 
 def test_validation(client, admin):
@@ -36,3 +36,14 @@ def test_asset_slots(client, admin, riya):
     assert client.put(f"/admin/motion/assets/{k}", json={"mediaUrl": "/media/mtnart1.png", "startAt": M.now_ms() + 86_400_000}, headers=admin).status_code == 200
     assert k not in client.get("/motion/assets").json()   # scheduled for tomorrow
     assert client.put(f"/admin/motion/assets/{k}", json={"mediaUrl": None}, headers=admin).json()["asset"] is None
+
+
+def test_r72_new_motions_are_off_until_switched_on():
+    """R72 (owner confirmed 2 Dec): 626 new places (300 app, 326 Ads Manager) join the ONE catalogue, every one OFF by default; the
+    existing 266 keep their defaults. Mobile and server catalogues stay identical."""
+    import json, pathlib
+    from app import motion_cfg as MC
+    new = [r for r in MC.CATALOGUE if ".r72_" in r["key"]]
+    assert len(new) == 626 and all(r["default"] is False and r["area"].startswith("r72-") for r in new)
+    root = pathlib.Path(__file__).resolve().parents[2]
+    assert json.loads((root / "mobile/src/lib/motionCatalogue.json").read_text()) == MC.CATALOGUE
