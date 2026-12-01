@@ -11,6 +11,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'Create', folder: '08-create-studio' },
   { name: 'Copilot', folder: '09-brief-copilot' },
   { name: 'Editor', folder: '10-video-editor' },
+  { name: 'VideoTimeline', folder: '10b-video-timeline' },
   { name: 'Audio', folder: '11-audio-subtitles' },
   { name: 'Library', folder: '12-library' },
   { name: 'Memory', folder: '13-memory-graph' },

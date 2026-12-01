@@ -157,3 +157,7 @@ Object.assign(ADDON_SCREENS, { GamePallanguzhi, GameThisOrThat, GameEmoji, GameR
 // R51 batch 3 games
 import { GameGilli, GameLattu, GamePlane, GameFiveStones, GameNondi, GameKancha, GameCarromTarget, GamePocketCarrom, GameBoat, GameAshta, GameChowka, GameKabaddi, GameKhoKho, GameLagori, GameAntakshari, GameDraw } from '../Games5c';
 Object.assign(ADDON_SCREENS, { GameGilli, GameLattu, GamePlane, GameFiveStones, GameNondi, GameKancha, GameCarromTarget, GamePocketCarrom, GameBoat, GameAshta, GameChowka, GameKabaddi, GameKhoKho, GameLagori, GameAntakshari, GameDraw });
+
+// R49 timeline (features.videoTimeline, OFF)
+import { VideoTimeline } from '../VideoTimeline';
+Object.assign(ADDON_SCREENS, { VideoTimeline });
