@@ -505,7 +505,7 @@ class VideoEdit(BaseModel):
         return self
 class PostPoll(BaseModel):
     q: str = Field(min_length=1, max_length=140); options: list[str] = Field(min_length=2, max_length=4)
-class PostMediaIn(BaseModel): url: str = Field(max_length=120, pattern=r'^/media/[\w.-]+$')
+class PostMediaIn(BaseModel): url: str = Field(max_length=120, pattern=r'^/media/[\w.-]+$'); alt: str | None = Field(default=None, max_length=420)  # CAT10K M050.A09 image description
 class PostIn(BaseModel): id: str | None = Field(default=None, pattern=r'^[\w-]{3,40}$'); kind: str = Field(max_length=20); text: str = Field(min_length=1, max_length=2200); hue: int = Field(default=200, ge=0, le=360); mood: str = Field(default="Happy", max_length=30); interest: str = Field(default="Life", max_length=30); place: str | None = Field(default=None, max_length=120); bg: str | None = Field(default=None, max_length=20); slides: int | None = Field(default=None, ge=0, le=20); mediaUrl: str | None = Field(default=None, max_length=120, pattern=r'^/media/[\w.-]+$'); lens: str | None = Field(default=None, max_length=20); lat: float | None = Field(default=None, ge=-90, le=90); lng: float | None = Field(default=None, ge=-180, le=180); tags: list[str] = Field(default_factory=list, max_length=20); collab: str | None = Field(default=None, max_length=40); sound: str | None = Field(default=None, max_length=80); audience: str = Field(default="public", max_length=12); edit: VideoEdit | None = None; aspect: Literal['16:9', '9:16', '1:1', '4:5'] | None = None; poll: PostPoll | None = None; media: list[PostMediaIn] | None = Field(default=None, max_length=20); publishAt: int | None = Field(default=None, ge=0)
 @app.post("/posts")
 def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
@@ -525,6 +525,9 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     if b.slides and b.slides > (mp := ua_get(ucfg, "limits.maxPhotosPerPost")): raise HTTPException(400, f'Posts can have at most {mp} photos')
     from .routes_schedule import check_media_list, check_publish_at
     media = check_media_list(db, u, [m.url for m in b.media] if b.media else None, ua_get(ucfg, "limits.maxPhotosPerPost"), ua_get(ucfg, "limits.postVideoMaxSec"))
+    if media and b.media:   # carry each item's description (alt text) through; empty ones are dropped
+        for item, src in zip(media, b.media):
+            if src.alt and src.alt.strip(): item["alt"] = " ".join(src.alt.split())[:420]
     if media: b.mediaUrl = media[0]["url"]; b.slides = len(media) if len(media) > 1 else b.slides
     if media and len(media) > 1 and b.kind == "photo": b.kind = "carousel"
     publish_at = check_publish_at(db, u, b.publishAt) if b.publishAt is not None else None
@@ -893,3 +896,4 @@ from . import routes_reach_overview; app.include_router(routes_reach_overview.ro
 from . import safe_search; app.include_router(safe_search.router)  # EM-13-098 safe search (features.safeSearch, off by default)
 from . import routes_soc_originals; app.include_router(routes_soc_originals.router)  # SOC originals: Secret Cheer, First 100 Club, Color Day, 60-Second Fame (features.socOriginals)
 from . import monetize_eligibility; app.include_router(monetize_eligibility.router)  # EM-13-115 monetization eligibility criteria + self-check
+from . import routes_app_feedback; app.include_router(routes_app_feedback.router)  # CAT10K M054.A09 feedback prompt

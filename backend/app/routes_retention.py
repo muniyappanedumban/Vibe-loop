@@ -124,3 +124,16 @@ def dsar_queue(a: M.User = Depends(PRIV), db: Session = Depends(get_db)):
     rows = db.execute(select(M.PrivacyRequest, M.User.handle).join(M.User, M.User.id == M.PrivacyRequest.user_id).where(M.PrivacyRequest.status == "pending")).all()
     out = [{"id": r.id, "user": h, "kind": r.kind, "at": r.at, "dueAt": r.at + due_ms, "overdue": now > r.at + due_ms} for r, h in rows]
     return sorted(out, key=lambda x: (not x["overdue"], x["dueAt"]))
+
+
+@router.get("/retention/policy")
+def public_policy(db: Session = Depends(get_db)):
+    """CAT10K M044.A08: the same windows staff set, in plain words for people. Only what this job actually enforces is
+    listed; anything not listed follows your own deletes and account deletion."""
+    p = policy(db); auto = bool(p.get("scheduled"))
+    def line(days: int, what: str) -> dict:
+        return {"what": what, "days": days or None, "text": (f"Deleted after {days} days" + ("" if auto else " (when staff run the clean-up)")) if days else "Kept until you delete it"}
+    return {"items": [line(int(p["readNoticesDays"]), "Notifications you've already read"), line(int(p["searchHistoryDays"]), "Your search history")],
+            "always": ["Posts, chats and your files stay until you delete them or delete your account.",
+                       "Payment and order records are not removed by this clean-up; they follow VibeLoop's money-records rules."],
+            "dataRequestDays": int(p["dsarDueDays"])}

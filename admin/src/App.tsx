@@ -48,6 +48,7 @@ import { OnboardingArtPage } from './pages/OnboardingArt';
 import { GifReviewPage } from './pages/GifReview';
 import { ConnectPage } from './pages/ConnectPage';
 import { StatusNoticesPage } from './pages/StatusNotices';
+import { AppFeedbackPage } from './pages/AppFeedback';
 import { EarnBooksPage } from './pages/EarnBooks';
 import { ChannelsPage } from './pages/Channels';
 import { LocationPage } from './pages/Location';
@@ -83,6 +84,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['gifs', 'GIF Review'],
   ['connect', 'Vibe Connect'],
   ['statusnotices', 'Status Page'],
+  ['appfeedback', 'App Feedback'],
   ['location', 'Maps & Location'],
   ['announcements', 'Megaphone'],
   ['campaigns', 'Campaigns'],
@@ -224,6 +226,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   gifs: 'content.read',
   connect: 'config.read',
   statusnotices: 'ops.read',
+  appfeedback: 'analytics.read',
   location: 'privacy.read',
   copyright: 'moderation.read',
   rights: 'rights.read',
@@ -2827,6 +2830,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   gifs: GifReviewPage,
   connect: ConnectPage,
   statusnotices: StatusNoticesPage,
+  appfeedback: AppFeedbackPage,
   sparkboost: BoostsDesk,
   speakup: SpeakUpPage,
   stash: StashPage,

@@ -2,6 +2,7 @@
 import { StatusPanel } from '../components/SystemStates';
 import { DropExpiry, FromYourLoop } from '../components/LoopRelease';
 import { Translate, ReadAloud } from '../components/ReadTranslate';
+import { catalogOn, itemId } from '../lib/catalog10k';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import { withParams } from '../components/RouteGuard';
@@ -22,7 +23,7 @@ import { useSocial, Post } from '../store/useSocial';
 import { mediaUri } from './Studio';
 import { PostCard } from './Social';
 
-export type MediaItem = { url: string; kind: 'image' | 'video' };
+export type MediaItem = { url: string; kind: 'image' | 'video'; alt?: string };
 
 /** Swipeable carousel with page dots. Order = the order the author picked. */
 export function Carousel({ items, h = 340, lens, place, hue = 200, edit, photos, sound = false, active = true, onIndex }: { sound?: boolean; active?: boolean; onIndex?: (i: number) => void; items: MediaItem[]; h?: number; lens?: string | null; place?: string | null; hue?: number; edit?: any; photos?: (any | null)[] | null }) {
@@ -33,7 +34,7 @@ export function Carousel({ items, h = 340, lens, place, hue = 200, edit, photos,
     <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ height: h }}>
       <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={32} accessibilityLabel={`Photo ${idx + 1} of ${items.length}`}>
         {items.map((m, i) => (
-          <View key={m.url + i} style={{ width, height: h }}>
+          <View key={m.url + i} style={{ width, height: h }} accessible={!!m.alt} accessibilityRole={m.alt ? 'image' : undefined} accessibilityLabel={m.alt || undefined}>
             {m.kind === 'video' ? <VideoClip uri={mediaUri(m.url)!} edit={i === 0 ? edit : undefined} lens={lens} city={place} h={h} active={active && i === idx} sound={sound} localSound={!sound} />
               : photos?.[i] ? <EditedMedia uri={mediaUri(m.url)!} edit={photos[i]} width={width} height={h} />  // Darkroom: per-photo size/crop/filter
               : <Media uri={mediaUri(m.url)} hue={hue} lens={lens} city={place?.split(',').pop()?.trim()} h={h} />}
@@ -142,6 +143,7 @@ export function EditPost({ navigation, route }: any) {
           {p.mediaKind === 'video' || p.kind === 'motion' ? <CaptionsCard postId={p.id} /> : null}
           <DropExpiry postId={p.id} initial={(p as any).expiresAt} />
           <FromYourLoop postId={p.id} />
+          {(p.mediaKind === 'video' || p.kind === 'motion') && catalogOn(itemId(51, 2, 1), 'glow') ? <CoverCard postId={p.id} /> : null}
           <Card style={{ marginTop: 4 }}>
             <Row icon="pin" title={place || 'Add location'} sub={place ? 'Tap to change or remove' : 'Optional'} onPress={() => setLocOpen(true)} />
           </Card>
@@ -208,3 +210,15 @@ const st = StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,.5)' },
   count: { position: 'absolute', top: 12, right: 12, backgroundColor: 'rgba(18,15,36,.55)', paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 },
 });
+
+/** CAT10K M051.A02: pick which moment of your video is the cover in grids and previews. */
+function CoverCard({ postId }: { postId: string }) {
+  const [at, setAt] = useState('1'); const [poster, setPoster] = useState<string | null>(null); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
+  const go = () => { setBusy(true); call<any>('POST', `/posts/${postId}/cover`, { at: Math.max(0, Number(at) || 0) }).then(r => { setPoster(r.poster); show(`Cover set at ${r.at}s`); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
+  return <Card style={{ marginTop: 12 }}>
+    <Text style={T.h3}>Cover frame</Text>
+    <Field label="Second of the video to use" value={at} onChangeText={setAt} keyboardType="decimal-pad" maxLength={6} />
+    {poster ? <Image source={{ uri: mediaUri(poster)! }} style={{ width: 120, height: 160, borderRadius: 10, marginBottom: 8 }} accessibilityLabel="New cover" /> : null}
+    <Btn small title={busy ? 'Setting…' : 'Use this moment'} disabled={busy} onPress={go} />{toast}
+  </Card>;
+}

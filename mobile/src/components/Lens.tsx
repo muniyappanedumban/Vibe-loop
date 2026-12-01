@@ -71,9 +71,9 @@ export function LensOverlay({ lens, city, moji = 118 }: { lens?: string | null; 
   }
 }
 /** Photo (if uploaded) or generated cover art, with the lens applied. */
-export function Media({ uri, hue, lens, city, h = 340, radius = 0, children }: { uri?: string | null; hue: number; lens?: string | null; city?: string | null; h?: number; radius?: number; children?: React.ReactNode }) {
+export function Media({ uri, hue, lens, city, h = 340, radius = 0, children, alt }: { uri?: string | null; hue: number; lens?: string | null; city?: string | null; h?: number; radius?: number; children?: React.ReactNode; alt?: string }) {
   return (
-    <View style={{ width: '100%', height: h, borderRadius: radius, overflow: 'hidden', backgroundColor: '#0E1838' }}>
+    <View style={{ width: '100%', height: h, borderRadius: radius, overflow: 'hidden', backgroundColor: '#0E1838' }} accessible={!!alt} accessibilityRole={alt ? 'image' : undefined} accessibilityLabel={alt || undefined}>
       {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors /> : (
         <LinearGradient colors={[`hsl(${hue},42%,56%)`, `hsl(${hue + 30},38%,38%)`, '#0E1838']} locations={[0, 0.55, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.8, y: 1 }} style={StyleSheet.absoluteFill} />)}
       <LensOverlay lens={lens} city={city} />

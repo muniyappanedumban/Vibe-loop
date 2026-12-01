@@ -64,3 +64,13 @@ def test_cover_frame_mapping_and_validation(client, riya):
     v = upload(client, riya, "clip.mp4", MP4, durationSec=4)
     bad = client.post("/posts", headers=riya, json={"kind": "motion", "text": "x", "mediaUrl": v["url"], "edit": {"trimStart": 1, "trimEnd": 2, "coverAt": 3}})
     assert bad.status_code == 422
+
+
+@need_ffmpeg
+def test_choose_cover_frame(client, riya, admin, tmp_path):
+    """CAT10K M051.A02: the author picks the poster frame; others can't; time is clamped to the clip."""
+    p, _ = video_post(client, riya, clip(tmp_path))
+    assert client.post(f"/posts/{p['id']}/cover", headers=admin, json={"at": 1}).status_code == 404
+    r = client.post(f"/posts/{p['id']}/cover", headers=riya, json={"at": 99}); assert r.status_code == 200, r.text
+    assert r.json()["at"] <= 4 and r.json()["poster"].endswith(".jpg") and client.get(r.json()["poster"]).status_code == 200
+    db = SessionLocal(); post = db.get(M.Post, p["id"]); assert post.media[0]["poster"] == r.json()["poster"]; db.close()

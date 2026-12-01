@@ -1,4 +1,6 @@
 import { AppIconPicker } from '../components/AppIconPicker';
+import { FeedbackPrompt } from '../components/FeedbackPrompt';
+import { catalogOn, itemId } from '../lib/catalog10k';
 import { useLiveSync } from '../lib/sync';
 import React, { useEffect, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
@@ -50,13 +52,18 @@ const PUSH_CATS: [string, any, string, string][] = [
 export function PushPrefsCard() {
   const [p, setP] = useState<{ categories: Record<string, boolean>; devices: number } | null>(null); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { if (online()) call<any>('GET', '/me/push-prefs').then(setP).catch(e => setErr(e.status === 404 ? 'Push settings arrive with the next server update.' : e.message)); }, []);
-  const set = (k: string, v: boolean) => { if (!p) return; setP({ ...p, categories: { ...p.categories, [k]: v } }); call<any>('PUT', '/me/push-prefs', { [k]: v }).then(setP).catch(() => setP(p)); };
+  // CAT10K M055.A08 change confirmation: say "Saved" or why it didn't save (it used to roll back silently)
+  const [note, setNote] = useState<{ t: string; bad?: boolean } | null>(null);
+  useEffect(() => { if (!note) return; const h = setTimeout(() => setNote(null), 2500); return () => clearTimeout(h); }, [note]);
+  const set = (k: string, v: boolean) => { if (!p) return; setP({ ...p, categories: { ...p.categories, [k]: v } });
+    call<any>('PUT', '/me/push-prefs', { [k]: v }).then(r => { setP(r); setNote({ t: 'Saved' }); }).catch((e: any) => { setP(p); setNote({ t: `Not saved — ${e?.message ?? 'try again'}`, bad: true }); }); };
   if (!online()) return <Card><Text style={T.small}>Sign in to choose which push notifications you get.</Text></Card>;
   if (err) return <Card><Text style={T.small}>{err}</Text></Card>;
   if (!p) return <Card><Text style={T.small}>Loading…</Text></Card>;
   return (
     <Card>
       {PUSH_CATS.map(([k, icon, t, sub]) => <Row key={k} icon={icon} title={t} sub={sub} right={<Toggle value={p.categories[k] !== false} onChange={v => set(k, v)} label={t} />} />)}
+      {note ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 6, color: note.bad ? C.danger : C.ink, fontWeight: '700' }]}>{note.t}</Text> : null}
       <Text style={[T.small, { marginTop: 8 }]}>{p.devices ? `Sent to ${p.devices} device${p.devices === 1 ? '' : 's'} signed in to this account.` : 'No device has push turned on yet — allow notifications when the app asks.'}</Text>
     </Card>
   );
@@ -89,11 +96,15 @@ export function Settings({ route, navigation }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title={sec ? ({ account: "Account & security", privacy: "Privacy & data", notifications: "Notifications", creation: "Creation & costs", monetisation: "Monetisation", audit: "Audit trail" } as any)[sec] : "Control Room"} sub={sec ? "Control Room" : undefined} />
+        {!sec ? <FeedbackPrompt app="glow" /> : null}
         {show_('account') ? <Section title="Account & security">
           <Card>
             <Row icon="user" title={st.user.name} sub={st.user.handle} />
             <Row icon="shield" title="Security centre" sub="Sign-ins, devices, alerts and a security checkup" onPress={() => navigation.navigate('SecurityCenter')} />
+            {catalogOn(itemId(43, 10, 1), 'glow') ? <Row icon="shield" title="Safety centre" sub="Blocking, reporting, tips and account recovery" onPress={() => navigation.navigate('SafetyCentre')} /> : null}
             <Row icon="lock" title="Two-factor sign-in" sub="Authenticator app + recovery codes" onPress={() => navigation.navigate('TwoFactor')} />
+            {catalogOn(itemId(54, 2, 1), 'glow') ? <Row icon="compass" title="Quick tour" sub="Five cards on what VibeLoop can do" onPress={() => navigation.navigate('FeatureTour')} /> : null}
+            {catalogOn(itemId(54, 4, 1), 'glow') ? <Row icon="spark" title="Replay getting started" sub="Walk through the first steps again" onPress={() => navigation.navigate('GetStarted')} /> : null}
             <Row icon="fingerprint" title="Biometric for publish & payout" right={<Toggle value={s.biometric} onChange={v => set('biometric', v)} label="Biometric" />} />
             <Row icon="layers" title="Your devices" sub="Where you're signed in" onPress={() => navigation.navigate('Devices')} />
             <Row icon="clock" title="Account activity" sub="Sign-ins and security changes" onPress={() => navigation.navigate('AccountActivity')} />
@@ -110,6 +121,7 @@ export function Settings({ route, navigation }: any) {
           </Card>
           <Card>
             <Row icon="eye" title="Muted & blocked" sub="Accounts, words and posts you've muted, hidden, restricted or blocked" onPress={() => navigation.navigate('MutedAndBlocked')} />
+            {catalogOn(itemId(44, 8, 1), 'glow') ? <Row icon="clock" title="How long we keep things" sub="Read notifications, search history and more" onPress={() => navigation.navigate('RetentionView')} /> : null}
             <Text style={[T.tiny, { marginTop: 4 }]}>WHO CAN JOIN LOOPS</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}>{(['invite', 'request', 'anyone'] as const).map(v => <Chip key={v} label={v === 'invite' ? 'Invite only' : v === 'request' ? 'Request' : 'Anyone'} active={s.whoCanJoin === v} onPress={() => set('whoCanJoin', v)} />)}</View>
             <Text style={T.tiny}>DEFAULT VISIBILITY</Text>
