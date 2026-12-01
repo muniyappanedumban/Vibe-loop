@@ -12,3 +12,10 @@ test('never stored, never asks for location anywhere in the file', () => {
   const s = fs.readFileSync(new URL('../src/lib/adArea.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(s, /AsyncStorage|SecureStore|request\w*Permissions|getCurrentPosition/); assert.equal(coarse(1.005, 2.004), '&lat=1.00&lng=2.00');
 });
+test('sponsored card: text templates are exactly the server TEXT_STYLES; one sound plays only on tap; cover image is the picture', () => {
+  const s = fs.readFileSync(new URL('../src/components/Sponsored.tsx', import.meta.url), 'utf8');
+  const names = [...s.slice(s.indexOf('export const TEXT_LOOK')).split('};')[0].matchAll(/(\w+): \{ bg/g)].map(m => m[1]);
+  assert.deepEqual(names, ['classic', 'bold', 'spotlight', 'minimal', 'announcement', 'offer', 'hiring', 'event']);   // backend/app/routes_ad_creatives.py TEXT_STYLES
+  assert.match(s, /<AudioPlayer url=\{abs\(snd\.url\)!\}/); assert.match(s, /abs\(cover\?\.url \?\? ad\.mediaUrl\)/);
+  assert.doesNotMatch(fs.readFileSync(new URL('../src/components/AudioPlayer.tsx', import.meta.url), 'utf8'), /autoplay|shouldPlay: true|player\.play\(\);\s*\}, \[\]/i);
+});
