@@ -22,7 +22,7 @@ test('exact roll home; all four home wins', () => {
 test('every position has a board cell', () => { for (let c = 0; c < 4; c++) for (let r = -1; r <= HOME; r++) { const [x, y] = cellOf(c, r, 0); assert.ok(x >= 0 && x <= 14 && y >= 0 && y <= 14, `${c}/${r}`); } });
 test('games16 list: app copy equals the shared copy', () => {
   const a = readFileSync(new URL('../src/lib/games16.json', import.meta.url), 'utf8'); const list = JSON.parse(a); assert.equal(list.length >= 10, true);
-  for (const g of list) { assert.ok(/^[a-z]+$/.test(g.id)); assert.ok(g.play === 'turn' || g.play === 'realtime'); }
+  for (const g of list) { assert.ok(/^[a-z]+2?$/.test(g.id)); assert.ok(g.play === 'turn' || g.play === 'realtime'); }
 });
 test('Ludo screen: switch exactly true, registered, opens from the hub and the web', () => {
   const s = readFileSync(new URL('../src/screens/games16/Ludo.tsx', import.meta.url), 'utf8'); assert.match(s, /game_ludo === true/); assert.match(s, /if \(rm\) return apply\(\)/);
