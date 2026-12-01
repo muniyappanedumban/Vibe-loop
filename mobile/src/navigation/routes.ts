@@ -206,6 +206,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'PlaylistPins', folder: '206-playlist-pins' },
   { name: 'TwoTruthsGame', folder: '207-two-truths-game' },
   { name: 'GameConsole', folder: '207a-game-console' },
+  { name: 'ChatGamesList', folder: '207f-chat-games' },
   { name: 'GameGrid', folder: '207b-game-grid' },
   { name: 'GameGuess', folder: '207c-game-guess' },
   { name: 'GameMemory', folder: '207d-game-memory' },

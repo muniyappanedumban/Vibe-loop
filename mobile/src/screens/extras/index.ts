@@ -137,3 +137,7 @@ Object.assign(ADDON_SCREENS, { ScreenProtection });
 // R44 #2 public group chats (features.publicGroups, OFF)
 import { PublicGroups } from '../../chat/screens/PublicGroups';
 Object.assign(ADDON_SCREENS, { PublicGroups });
+
+// R44 #8 games across phones in a chat (features.chatGames, OFF)
+import { ChatGamesList, ChatGameRoom } from '../../chat/screens/ChatGames';
+Object.assign(ADDON_SCREENS, { ChatGamesList, ChatGameRoom });

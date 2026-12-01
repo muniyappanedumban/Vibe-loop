@@ -1,0 +1,16 @@
+// R44 #8, play across phones in a chat (vibeloop2 60d776e4, features.chatGames OFF). Pure helpers (tested).
+// Games are our own: Three in a Row (line3), Number Hunch (guess), Word Chain (chain).
+export type ChatGame = { id: string; convId: string; game: 'line3' | 'guess' | 'chain'; players: string[]; turn?: string | null; version: number; status: 'open' | 'done' | 'expired';
+  state: any; seats?: number; expiresAt?: number; mine?: boolean };
+export const GAME_NAMES: Record<ChatGame['game'], string> = { line3: 'Three in a Row', guess: 'Number Hunch', chain: 'Word Chain' };
+export const MAX_OPEN = 3;
+/** A move the server will take: line3 0–8 on an empty cell, guess 1–100, chain one word. Never sends what can't be right. */
+export function validMove(g: ChatGame, move: unknown): boolean {
+  if (g.status !== 'open') return false;
+  if (g.game === 'line3') return Number.isInteger(move) && (move as number) >= 0 && (move as number) <= 8 && g.state?.cells?.[move as number] == null;
+  if (g.game === 'guess') return Number.isInteger(move) && (move as number) >= 1 && (move as number) <= 100;
+  return typeof move === 'string' && /^\S{1,30}$/.test(move.trim());
+}
+/** 409 = someone moved first: say so and show the fresh game. */
+export const STALE = 'Someone moved first. Here is the game now.';
+export const myTurn = (g: ChatGame, me: string | null) => g.status === 'open' && (!g.turn || g.turn === me);
