@@ -3,6 +3,8 @@ import { api, getToken, rupees, setToken, type Advertiser } from './api';
 import { useRoute } from './router';
 import { Learn } from './learn';
 import { TicketView } from './support';
+import { AiInsights } from './ai';
+import { aiOn } from './aiModel';
 import { learnOn } from './learnModel';
 import { adsManagerOff, offAnswer } from './configHooks';
 import { Audiences, CreateHub, LeadForms } from './reach';
@@ -32,7 +34,8 @@ function Workspace() {
   const me = useLoad(() => api<{ handle: string; name: string }>('/me').then(u => { rememberCurrent(u.handle, u.name); return u; }), []);
   const seg = route.split('/').filter(Boolean);
   const cfg = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null), []);
-  const learn = learnOn(cfg.data?.features);   // R54 O: shown only while the admin has switched it on
+  const learn = learnOn(cfg.data?.features);
+  const ai = aiOn(cfg.data?.features);   // R71: the AI section is shown only while the admin has it on   // R54 O: shown only while the admin has switched it on
 
   let body;
   const offByVibeLoop = adsManagerOff(cfg.data?.features) || offAnswer(acc.error);   // R67 part 1: one clean page, server enforces too
@@ -67,6 +70,7 @@ function Workspace() {
     else if (seg[0] === 'settings') body = <Settings signOut={signOut} />;
     else if (seg[0] === 'support' && seg[1]) body = <TicketView id={decodeURIComponent(seg[1])} />;
     else if (seg[0] === 'support') body = <Support />;
+    else if (seg[0] === 'ai' && ai) body = <AiInsights />;
     else if (seg[0] === 'learn' && learn) body = <Learn slug={seg[1] ? decodeURIComponent(seg[1]) : undefined} />;
     else body = <Dashboard adv={adv} />;
   }
@@ -83,7 +87,7 @@ function Workspace() {
         <button className="btn btn--link" onClick={signOut}>Sign out</button>
       </header>
       <nav id="nav" className={`side${menu ? ' open' : ''}`} aria-label="Adworks">
-        {[...NAV, ...(learn ? [['/learn', 'Learn'] as const] : [])].map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
+        {[...NAV, ...(ai ? [['/ai', 'AI insights'] as const] : []), ...(learn ? [['/learn', 'Learn'] as const] : [])].map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
         <span className="muted small" style={{ padding: '12px 12px 2px' }}>More</span>
         {MORE.map(([p, l]) => <a key={p} href={`#${p}`} className="small" aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
       </nav>
