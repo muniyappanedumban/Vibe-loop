@@ -44,3 +44,7 @@ test('iPhone: detection only, when admin AND person are on; one notice per burst
   const g = fs.readFileSync(new URL('../src/lib/useScreenGuard.ts', import.meta.url), 'utf8');
   assert.match(g, /POST', `\/conv\/\$\{convId\}\/screenshot`/); assert.doesNotMatch(g, /blocked/i.source ? /screenshot was blocked/i : /x^/);
 });
+test('each protected screen has its own key, and the cached answer belongs to one account (vibeloop3)', () => {
+  const g = fs.readFileSync(new URL('../src/lib/useScreenGuard.ts', import.meta.url), 'utf8');
+  assert.match(g, /const tag = `vl-\$\{side\}-\$\{\+\+seq\}`/); assert.match(g, /cached\.who !== who/);
+});
