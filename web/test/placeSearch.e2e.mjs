@@ -10,7 +10,7 @@ const b = await chromium.launch(); const p = await b.newPage({ viewport: { width
 await p.addInitScript(() => sessionStorage.setItem('vibeloop.adworks.token', 'demo-token'));
 await p.route('http://localhost:8787/**', r => { const u = new URL(r.request().url()); const j = (x, s = 200) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(x) });
   if (u.pathname === '/me') return j({ handle: '@d', name: 'D' });
-  if (u.pathname === '/business/account') return j({ id: 'a', businessName: 'Demo', status: 'verified', wallet: 100000, at: 0, policy: { minBudget: 100, minTopup: 100, cpmRate: 1, placements: ['feed'], ...(radius ? { radius: { enabled: true, minKm: 2, maxKm: 50 } } : {}) } });
+  if (u.pathname === '/business/account') return j({ id: 'a', businessName: 'Demo', status: 'verified', wallet: 100000, at: 0, policy: { minBudget: 100, minTopup: 100, cpmRate: 1, placements: ['feed'], ...(radius ? { radius: { enabled: true, minKm: 15, maxKm: 50 } } : {}) } });
   if (u.pathname === '/geo/states') return j([{ code: 'TN', name: 'Tamil Nadu' }, { code: 'KA', name: 'Karnataka' }]);
   if (u.pathname === '/places/search') return j({ items: [{ name: 'Brigade Road', address: 'Brigade Rd, Bengaluru, Karnataka 560025', lat: 12.97, lng: 77.6 }, { name: 'Somewhere', address: 'Unknown', lat: 13, lng: 77 }], provider: 'x' });
   if (u.pathname === '/business/campaigns/templates') return j({ templates: [] });
@@ -35,7 +35,7 @@ ok(!(await p.getByText('Area around a place (radius)').count()) && !(await p.get
 } else {
 ok(await p.getByText('Area around a place (radius)').isVisible() && await p.getByText('Or a map area (corner points)').isVisible(), 'radius ON: radius and map-area pickers shown');
 await p.getByRole('button', { name: 'Around here' }).first().click();
-const range = p.locator('input[type=range]').first(); ok(await range.getAttribute('min') === '2' && await range.getAttribute('max') === '50', "the slider follows VibeLoop's km limits (2–50)");
+const range = p.locator('input[type=range]').first(); ok(await range.getAttribute('min') === '15' && await range.getAttribute('max') === '50' && await range.inputValue() === '15', "the slider follows VibeLoop's km limits (15–50) and a place picked starts at 15, not 10");
 }
 await b.close();
 
