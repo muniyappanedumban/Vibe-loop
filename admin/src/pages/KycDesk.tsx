@@ -6,7 +6,7 @@ import { api, useApi } from '../api';
 
 type Row = { creatorId: string; handle: string; status: 'pending' | 'verified' | 'rejected'; legalName: string; pan: string;
   bank: { account: string; ifsc: string } | null; vpa: string | null; note: string; at: number; reviewedAt: number | null };
-const when = (t?: number | null) => (t ? new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
+const when = (t?: number | null) => (t ? new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 
 export function KycDesk() {
   const { Card, Pill, Toggle } = KIT;

@@ -7,7 +7,7 @@ import { api, useApi } from '../api';
 
 type Req = { id: string; action: string; target: string; payload: unknown; amount: number | null; summary: string; status: string;
   requestedBy: string; decidedBy: string | null; note: string; result: unknown; at: number; decidedAt: number | null; mine: boolean };
-const when = (t?: number | null) => (t ? new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
+const when = (t?: number | null) => (t ? new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 const inr = (n: number | null) => (n == null ? '—' : `₹${(n / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`);
 const ACTION: Record<string, string> = { refund: 'Refund', payout: 'Payout', payout_paid: 'Send payout', adjustment: 'Ledger adjustment', commission: 'Commission rule', credit_line: 'Credit line', tax: 'Tax settings', policy: 'Safety policy change', settings: 'Approval settings' };
 

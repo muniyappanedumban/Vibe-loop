@@ -7,7 +7,7 @@ import { api, useApi } from '../api';
 type Item = { id: string; code: string; category: string; priority: string; status: string; at: number; assignee: string | null;
   sla: { ackOverdue: boolean; resolveOverdue: boolean; resolveDueAt: number } };
 type Report = { month: string; byCategory: Record<string, Record<string, number>>; totals: Record<string, number> };
-const when = (t: number) => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export function GrievanceDesk() {
   const { Card, Pill } = KIT;

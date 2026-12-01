@@ -15,7 +15,7 @@ type Patch = Record<string, Record<string, string | boolean>>;
 const SECTION: Record<string, string> = { payments: 'Payments', payouts: 'Creator payouts', messaging: 'SMS & email codes', push: 'Push', maps: 'Maps', calls: 'Calls',
   safety: 'Safety', ai: 'AI', storage: 'Storage', server: 'Server secrets', build: 'App build & stores', other: 'Other' };
 const WHERE: Record<string, string> = { admin: 'Admin → Plugs', server: 'Server environment', build: 'Build system' };
-const when = (t?: number | null) => (t ? new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
+const when = (t?: number | null) => (t ? new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 const mask = (v: string) => (v.length <= 4 ? '••••' : '••••' + v.slice(-4));
 
 /** key = value / key: value lines; # comments ignored. */
