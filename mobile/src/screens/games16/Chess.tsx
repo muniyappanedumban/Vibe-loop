@@ -1,7 +1,7 @@
 // R77 first playable: Chess, full rules (lib/games16/chess), pass-the-phone. Board and pieces are our own drawings (react-native-svg).
 // Tap a piece to see its moves, tap a square to move. Switch: chatGames AND game_chess (OFF).
 import React, { useState } from 'react';
-import { View, Text, useWindowDimensions } from 'react-native';
+import { View, Text, Pressable, useWindowDimensions } from 'react-native';
 import Svg, { Rect, G, Path, Circle, Text as SText } from 'react-native-svg';
 import { Screen, Btn } from '../../components/UI';
 import { C, T, S } from '../../theme/tokens';
@@ -55,6 +55,8 @@ export function GameChess() {
         {hints.map(i => { const { x, y } = xy(i); return s.b[i] ? <Circle key={`h${i}`} cx={x + u / 2} cy={y + u / 2} r={u * 0.44} fill="none" stroke={HINT} strokeWidth={3} opacity={0.6} onPress={() => tap(i)} />
           : <Circle key={`h${i}`} cx={x + u / 2} cy={y + u / 2} r={u * 0.15} fill={HINT} opacity={0.45} onPress={() => tap(i)} />; })}
       </Svg>
+      <View style={{ position: 'absolute', left: 0, top: 0, width: size, height: size }} pointerEvents="box-none">{Array.from({ length: 64 }, (_, i) => { const { x, y } = xy(i);
+        return <Pressable key={`b${i}`} accessibilityRole="button" accessibilityLabel={`${name(i)}${s.b[i] ? ` ${s.b[i]}` : ''}`} onPress={() => tap(i)} style={{ position: 'absolute', left: x, top: y, width: u, height: u }} />; })}</View>
     </View>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: S.sm }}>
       <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: '#FFFDF6', borderWidth: 2, borderColor: '#3A2E22' }} /><Text style={{ fontWeight: '700', color: C.ink, flex: 1 }} numberOfLines={1}>{names[0]} (white){s.white && !over ? ' · to move' : ''}</Text><Text style={T.small}>{taken(false).length ? `took ${taken(false).length}` : ''}</Text></View>
