@@ -57,7 +57,8 @@ def _ours(db: Session, req: Request, url: str) -> tuple[str, str] | None:
     if m: return ("p" if m.group(1).lower() == "p/" else "@", unquote(m.group(2)))
     base = urlsplit(cfg(req)["base"]); x = urlsplit(url)
     if x.scheme != "https" and not (x.scheme == base.scheme == "http"): return None
-    if (x.hostname or "").lower() != (base.hostname or "").lower() or x.port != base.port or x.username or x.password: return None
+    port = lambda y: y.port or {"https": 443, "http": 80}.get(y.scheme)   # an explicit :443 is the same site
+    if (x.hostname or "").lower() != (base.hostname or "").lower() or port(x) != port(base) or x.username or x.password: return None
     rest = x.path[len(base.path.rstrip("/")):] if x.path.startswith(base.path.rstrip("/") + "/") else None
     if rest is None: return None
     m = re.fullmatch(r"/(p/|@)([^/]{1,64})/?", rest)
@@ -76,8 +77,9 @@ def resolve(req: Request, url: str = Query(min_length=8, max_length=512), u: M.U
         if p.publish_at and p.author_id != u.id: raise HTTPException(404, "Post not found")
         return {"route": "PostDetail", "params": {"id": p.id}}
     if not HANDLE.fullmatch(key): raise HTTPException(404, "Not found")
-    from .v2common import find_by_handle, blocked_between
+    from .v2common import find_by_handle, blocked_between, prof, are_friends
     from .leaving import gone_for
     t = find_by_handle(db, key)
     if t is None or gone_for(u, t) or (t.id != u.id and blocked_between(db, u.id, t.id)): raise HTTPException(404, "Not found")
+    if t.id != u.id and prof(t)["hidden"] and not are_friends(db, u.id, t.id): raise HTTPException(404, "Not found")   # as @ID lookup: a link can't confirm a hidden account
     return {"route": "CreatorProfile", "params": {"id": t.id}}

@@ -45,3 +45,17 @@ def test_links_resolve_hides_what_the_app_would_hide(client, riya):
     with SessionLocal() as db:
         db.get(M.User, rid).suspended = True; db.commit()
     assert client.get("/links/resolve", headers=other, params={"url": f"vibeloop://@riya"}).status_code == 404
+
+
+def test_links_resolve_hidden_account_and_default_port(client, riya):
+    from app.v2common import PROFILE_DEFAULTS  # noqa: F401  (hidden lives in the profile)
+    site = client.get("/app-config", headers=riya).json()["links"]["site"]; pid = _post(client, riya)
+    if site.startswith("https://") and ":" not in site[8:].split("/")[0]:
+        host, _, rest = site[8:].partition("/")
+        assert client.get("/links/resolve", headers=riya, params={"url": f"https://{host}:443/{rest + '/' if rest else ''}p/{pid}"}).status_code == 200
+    rid = client.get("/me", headers=riya).json()["id"]
+    with SessionLocal() as db:
+        x = db.get(M.User, rid); x.profile = {**(x.profile or {}), "hidden": True}; db.commit()
+    stranger = u(client, "u9")
+    assert client.get("/links/resolve", headers=stranger, params={"url": "vibeloop://@riya"}).status_code == 404
+    assert client.get("/links/resolve", headers=riya, params={"url": "vibeloop://@riya"}).status_code == 200      # yourself
