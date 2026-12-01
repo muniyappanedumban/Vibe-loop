@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api, getToken, setToken, type Advertiser } from './api';
 import { useRoute } from './router';
+import { Learn } from './learn';
+import { learnOn } from './learnModel';
 import { Audiences, CreateHub, LeadForms } from './reach';
 import { ErrorBox, Loading, useLoad } from './ui';
 import { AccountSwitcher, Analytics, Compose, HushLanding, Installs, OrgPage, Preview, forgetCurrent, rememberCurrent } from './extra';
@@ -27,6 +29,8 @@ function Workspace() {
   const signOut = () => { forgetCurrent(); api('/auth/logout', { method: 'POST' }).catch(() => undefined).finally(() => setToken(null)); };
   const me = useLoad(() => api<{ handle: string; name: string }>('/me').then(u => { rememberCurrent(u.handle, u.name); return u; }), []);
   const seg = route.split('/').filter(Boolean);
+  const cfg = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null), []);
+  const learn = learnOn(cfg.data?.features);   // R54 O: shown only while the admin has switched it on
 
   let body;
   if (acc.error && isNoAccount(acc.error)) body = <Onboard done={acc.reload} />;
@@ -56,6 +60,7 @@ function Workspace() {
     else if (seg[0] === 'profile') body = <Profile adv={adv} />;
     else if (seg[0] === 'settings') body = <Settings signOut={signOut} />;
     else if (seg[0] === 'support') body = <Support />;
+    else if (seg[0] === 'learn' && learn) body = <Learn slug={seg[1] ? decodeURIComponent(seg[1]) : undefined} />;
     else body = <Dashboard adv={adv} />;
   }
   const active = '/' + (seg[0] ?? '');
@@ -71,7 +76,7 @@ function Workspace() {
         <button className="btn btn--link" onClick={signOut}>Sign out</button>
       </header>
       <nav id="nav" className={`side${menu ? ' open' : ''}`} aria-label="Adworks">
-        {NAV.map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
+        {[...NAV, ...(learn ? [['/learn', 'Learn'] as const] : [])].map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
         <span className="muted small" style={{ padding: '12px 12px 2px' }}>More</span>
         {MORE.map(([p, l]) => <a key={p} href={`#${p}`} className="small" aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
       </nav>
