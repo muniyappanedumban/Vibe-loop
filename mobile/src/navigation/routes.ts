@@ -243,6 +243,8 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'GameChess', folder: '208d-chess' },
   { name: 'GameCricket', folder: '208f-cricket' },
   { name: 'GameFootball', folder: '208g-football' },
+  { name: 'GameBadminton', folder: '208j-badminton' },
+  { name: 'GameVolleyball', folder: '208k-volleyball' },
   { name: 'MyReceipts', folder: '30r-my-receipts' },
   { name: 'GameConsole', folder: '207a-game-console' },
   { name: 'ChatGamesList', folder: '207f-chat-games' },

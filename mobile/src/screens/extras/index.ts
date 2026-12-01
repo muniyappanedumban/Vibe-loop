@@ -181,7 +181,9 @@ import { GameChess } from '../games16/Chess';
 import { GameGilliDanda } from '../games16/GilliDanda';
 import { GameCricket } from '../games16/Cricket';
 import { GameFootball } from '../games16/Football';
-Object.assign(ADDON_SCREENS, { GameLudo, GameCarrom, GameChess, GameGilliDanda, GameCricket, GameFootball });
+import { GameBadminton } from '../games16/Badminton';
+import { GameVolleyball } from '../games16/Volleyball';
+Object.assign(ADDON_SCREENS, { GameLudo, GameCarrom, GameChess, GameGilliDanda, GameCricket, GameFootball, GameBadminton, GameVolleyball });
 // R67: the person's own receipts (/me/invoices)
 import { MyReceipts, MyReceipt } from '../MyReceipts';
 Object.assign(ADDON_SCREENS, { MyReceipts, MyReceipt });
