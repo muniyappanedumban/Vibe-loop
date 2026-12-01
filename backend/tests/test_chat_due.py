@@ -240,3 +240,22 @@ def test_search_never_finds_a_planned_message(client, riya):
     for h in (riya, login(client, "u2@demo.vibeloop.app")):
         r = client.get("/search/messages?q=zebrasecretword", headers=h); assert r.status_code == 200
         assert "zebrasecretword" not in json.dumps(r.json())
+
+
+def test_a_planned_message_is_edited_and_cancelled_by_rule(client, riya):
+    """vibeloop5 LOWs: before its time the writer may change or cancel it any time (not by the edit window's arithmetic); a change isn't
+    'edited' and nobody else hears of it; the writer's planned messages come apart from the chat, by their time."""
+    from tests.conftest import login
+    from app import models as M
+    cid = client.post("/conv", headers=riya, json={"members": ["u2"]}).json()["id"]
+    from app.db import SessionLocal
+    with SessionLocal() as db: c = db.get(M.Conv, cid); c.state = {k: {} for k in c.members}; db.commit()   # accepted: the request gate is another test's
+    t = M.now_ms()
+    a = client.post(f"/conv/{cid}/messages", headers=riya, json={"text": "second", "sendAt": t + 7_200_000}).json()
+    rb = client.post(f"/conv/{cid}/messages", headers=riya, json={"text": "first", "sendAt": t + 3_600_000}); assert rb.status_code == 200, rb.text; b = rb.json()
+    e = client.patch(f"/messages/{a['id']}", headers=riya, json={"text": "second, better"}); assert e.status_code == 200 and e.json()["edited"] is False
+    got = client.get(f"/conv/{cid}/planned", headers=riya).json(); assert [m["text"] for m in got] == ["first", "second, better"], (got, a, b)
+    assert client.get(f"/conv/{cid}/planned", headers=login(client, "u2@demo.vibeloop.app")).json() == []
+    assert all(m["id"] not in (a["id"], b["id"]) for m in client.get(f"/conv/{cid}/messages?planned=apart", headers=riya).json())
+    assert client.delete(f"/messages/{b['id']}", headers=riya).status_code == 200
+    assert [m["text"] for m in client.get(f"/conv/{cid}/planned", headers=riya).json()] == ["second, better"]

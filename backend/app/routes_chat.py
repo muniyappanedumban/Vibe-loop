@@ -279,7 +279,7 @@ def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Se
     return conv_json(db, c, u)
 
 @router.get("/conv/{cid}/messages")
-def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = None, beforeId: str | None = Query(default=None, max_length=40), peek: bool = False, u: M.User = Depends(current_user), db: Session = Depends(get_db), x_private_unlock: str = Header(default="")):
+def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = None, beforeId: str | None = Query(default=None, max_length=40), peek: bool = False, planned: Literal["inline", "apart"] = "inline", u: M.User = Depends(current_user), db: Session = Depends(get_db), x_private_unlock: str = Header(default="")):
     """Newest `limit` (≤100) messages, oldest first. Page back with before=<at of the oldest message you have>; add
     beforeId=<its id> to page exactly (messages sharing that millisecond are split by id, matching the sort order).
     peek=1: the same rows, but reading them marks nothing read or delivered and tells nobody (chat backup)."""
@@ -287,6 +287,7 @@ def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = N
     from . import private_chats as PCx; PCx.guard(db, u, c, x_private_unlock)  # CAT10K M028: locked chat needs an unlock token
     q = select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, or_(M.ChatMsg.expires_at == None, M.ChatMsg.expires_at > now),  # noqa: E711
                                 or_(M.ChatMsg.send_at == None, M.ChatMsg.send_at <= now, M.ChatMsg.sender == u.id))  # noqa: E711
+    if planned == "apart": q = q.where(or_(M.ChatMsg.send_at == None, M.ChatMsg.send_at <= now))   # noqa: E711  (newer apps show them in GET /conv/{cid}/planned)
     if before is not None:
         q = q.where(or_(M.ChatMsg.at < before, and_(M.ChatMsg.at == before, M.ChatMsg.id < beforeId))) if beforeId else q.where(M.ChatMsg.at < before)
     hidden = list(((c.state or {}).get(u.id) or {}).get("hidden") or [])  # V7: "Delete for me"
@@ -523,11 +524,24 @@ def get_msg(db: Session, mid: str, u: M.User) -> tuple[M.ChatMsg, M.Conv]:
     return m, c
 
 class EditIn(BaseModel): text: str = Field(min_length=1, max_length=4000)
+@router.get("/conv/{cid}/planned")
+def planned_strip(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Your own planned (and never-sent) messages in this chat, by their time: the "planned" strip, so they don't sit at the top of the chat."""
+    c = get_conv(db, cid, u)
+    from .chat_due import waiting, due_at
+    rows = [m for m in db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender == u.id, M.ChatMsg.deleted == False, M.ChatMsg.send_at > M.now_ms()).limit(100)) if waiting(m) or not_sent(m)]  # noqa: E712
+    return [msg_json(db, m, u) for m in sorted(rows, key=lambda m: (not_sent(m), due_at(m) or 0))]
+
 @router.patch("/messages/{mid}")
 def edit_msg(mid: str, b: EditIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     m, _ = get_msg(db, mid, u)
     if m.sender != u.id: raise HTTPException(403, "You can only edit your own messages")
     if m.deleted or m.kind not in ("text",) or m.enc: raise HTTPException(409, "This message can't be edited")
+    from .chat_due import waiting
+    if not_sent(m): raise HTTPException(409, "This message wasn't sent; write it again")
+    if waiting(m):      # planned, not sent yet: the writer may change it any time before; it isn't "edited" (nobody saw it), and only they hear of it
+        m.text = b.text.strip(); db.commit()
+        from .realtime import publish; publish([u.id], {"type": "message.updated", "convId": m.conv_id, "message": msg_json(db, m, u)}); return msg_json(db, m, u)
     from .user_app import setting as ua_setting
     if M.now_ms() - m.at > (w := ua_setting(db, "limits.editWindowMin", u)) * 60_000: raise HTTPException(409, f"Edit window ({w} min) has passed")
     m.text, m.edited = b.text.strip(), True; db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
@@ -536,6 +550,12 @@ def edit_msg(mid: str, b: EditIn, u: M.User = Depends(current_user), db: Session
 def delete_msg(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     m, _ = get_msg(db, mid, u)
     if m.sender != u.id: raise HTTPException(403, "You can only unsend your own messages")
+    from .chat_due import waiting
+    if waiting(m) or not_sent(m):     # planned or never sent: cancelled any time, and only its writer hears of it
+        m.deleted, m.text, m.poll, m.ref, m.enc = True, "", None, None, None
+        if r := db.get(M.KV, ("chat_due", m.id)): db.delete(r)
+        db.commit()
+        from .realtime import publish; publish([u.id], {"type": "message.updated", "convId": m.conv_id, "message": msg_json(db, m, u)}); return msg_json(db, m, u)
     from .user_app import setting as ua_setting
     if M.now_ms() - m.at > (w := ua_setting(db, "limits.undoWindowMin", u)) * 60_000: raise HTTPException(409, f"Undo window ({w} min) has passed")
     m.deleted, m.text, m.poll, m.ref, m.enc = True, "", None, None, None; db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
