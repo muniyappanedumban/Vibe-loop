@@ -43,14 +43,31 @@ def current_alerts(db: Session) -> list[dict]:
 _LEDGER = {"at": 0.0, "alert": None}
 LEDGER_EVERY_S = 600   # the books are checked every 10 min, not every minute (one GROUP BY over journal lines)
 
+from contextlib import contextmanager
+@contextmanager
+def _snapshot():
+    """Its own read-only session, one snapshot for all the check's statements (vibeloop5 M1: under READ COMMITTED a payment committing between
+    the journal sum and the sub-ledger sum looked like a mismatch), and a time limit so a big journal can't stall the alert loop. The loop's
+    own session is never touched, so nothing of it is rolled back."""
+    s = SessionLocal()
+    try:
+        if s.get_bind().dialect.name == "postgresql":
+            s.connection(execution_options={"isolation_level": "REPEATABLE READ"})
+            from sqlalchemy import text
+            s.execute(text("SET TRANSACTION READ ONLY")); s.execute(text("SET LOCAL statement_timeout = '20s'"))
+        yield s
+    finally: s.rollback(); s.close()
+
 def _ledger_alert(db: Session) -> dict:
     """ONE LIST 1488: an alert the moment the books don't balance (an entry whose lines don't sum to 0, or the journal and the
     creator sub-ledger disagree). The same checks as the reconcile run, without waiting for somebody to press it."""
     now = time.time()
     if _LEDGER["alert"] is None or now - _LEDGER["at"] >= LEDGER_EVERY_S:
         from . import journal
-        try: bad = [i for i in journal.integrity_issues(db) if i.get("severity") == "error"]; detail = "; ".join(i["detail"] for i in bad[:5]) or "balanced"
-        except Exception as e: db.rollback(); bad = [1]; detail = f"the check itself failed ({type(e).__name__})"
+        try:
+            with _snapshot() as s: bad = [i for i in journal.integrity_issues(s) if i.get("severity") == "error"]
+            detail = "; ".join(i["detail"] for i in bad[:5]) or "balanced"
+        except Exception as e: bad = [1]; detail = f"the check itself failed ({type(e).__name__})"
         _LEDGER.update(at=now, alert={"key": "ledger_unbalanced", "firing": bool(bad), "severity": "high", "title": "Books out of balance",
                                       "detail": detail[:500], "runbook": "MONEY §reconcile (Admin → Money → Reconcile)"})
     return _LEDGER["alert"]

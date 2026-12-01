@@ -1,5 +1,6 @@
 """ENT-05 jobs (leader + heartbeat) and ENT-09 /metrics + alert sink."""
 import threading
+import pytest
 from app.db import SessionLocal
 from app import models as M, jobs
 from tests.conftest import login
@@ -63,3 +64,27 @@ def test_row1488_books_out_of_balance_fire_an_alert(client, admin, monkeypatch):
         out = AS.evaluate_and_send(db, post=lambda url, json, timeout: None)
         assert any(b["key"] == "ledger_unbalanced" and b["status"] == "firing" and "check itself failed" in b["detail"] for b in out)   # a check that can't run is not "balanced"
     finally: db.close(); AS._LEDGER["alert"] = None
+
+
+def test_row1488_a_payment_committing_mid_check_is_not_an_alarm(monkeypatch):
+    """vibeloop5 M1: the check reads the journal and the creator sub-ledger in ONE snapshot, so a payout row committed between its reads
+    doesn't make books that are fine look out of balance. Postgres only: SQLite has no REPEATABLE READ snapshot to prove."""
+    from app import alert_sink as AS, journal as J, ledger as L
+    from app.db import engine
+    if engine.dialect.name != "postgresql": pytest.skip("needs Postgres snapshots")
+    real = J.balances; done = []
+    def balances(db, *a, **k):
+        out = real(db, *a, **k)
+        if k.get("party") and not done:                                         # between the journal read and the sub-ledger read…
+            with SessionLocal() as other:                                       # …someone else's credit commits (no journal line yet)
+                other.add(L.LedgerEntry(account="creator", creator_id="usr_riya", kind="tip", gross=777, net=777, status="pending", available_at=0, idem=M.nid("mid"))); other.commit()
+            done.append(1)
+        return out
+    AS._LEDGER["alert"] = None
+    with SessionLocal() as db:
+        try: before = AS._ledger_alert(db); AS._LEDGER["alert"] = None
+        finally: AS._LEDGER["alert"] = None
+        monkeypatch.setattr(J, "balances", balances)
+        try: a = AS._ledger_alert(db)
+        finally: AS._LEDGER["alert"] = None
+    assert done and (a["firing"], a["detail"]) == (before["firing"], before["detail"]), (before, a)   # the row committed mid-check is in neither read
