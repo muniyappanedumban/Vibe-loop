@@ -1,0 +1,68 @@
+"""R77: the new 16 join the ONE registry (OFF), realtime ticks are fanned out not stored, the host's snapshot, matchmaking with blocks and teen bands."""
+import json, pathlib
+from app import config, chat_games as G, game_play as P
+from app.config_resolver import BASE
+from app.db import SessionLocal
+from app import models as M
+
+
+def test_registry_has_the_new_games_off_and_equal_to_the_app():
+    here = json.loads((pathlib.Path(__file__).parents[1] / "app/data/games16.json").read_text(encoding="utf-8"))
+    app_file = pathlib.Path(__file__).parents[2] / "mobile/src/lib/games16.json"
+    if app_file.exists(): assert here == json.loads(app_file.read_text(encoding="utf-8"))
+    for g in here:
+        assert G.REG[g["id"]] == g and BASE["features"][f"game_{g['id']}"] is False and g["play"] in ("turn", "realtime")
+    assert G.play("carrom") == "realtime" and G.play("chess") == "turn" and G.play("kabaddi") == "realtime"   # the new kabaddi replaced the old
+
+
+def _on(mp, *games):
+    mp.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); mp.setitem(BASE["features"], "chatGames", True)
+    for g in games: mp.setitem(BASE["features"], f"game_{g}", True)
+
+
+def test_match_then_ticks_and_snapshot(client, riya, monkeypatch):
+    from tests.conftest import login
+    _on(monkeypatch, "carrom"); two = login(client, "u2@demo.vibeloop.app")
+    sent = []; monkeypatch.setattr("app.realtime.publish", lambda uids, evt: sent.append((list(uids), evt)))
+    assert client.post("/games/match", headers=riya, json={"game": "carrom"}).json()["status"] == "waiting"
+    r = client.post("/games/match", headers=two, json={"game": "carrom"}).json(); assert r["status"] == "matched"
+    g = r["game"]; assert g["convId"].startswith("match:") and len(g["players"]) == 2
+    t = client.post(f"/games/{g['id']}/tick", headers=two, json={"seq": 1, "m": {"x": 10, "y": 20}}); assert t.status_code == 200
+    evt = sent[-1][1]; assert evt == {"type": "game.tick", "gid": g["id"], "seq": 1, "from": evt["from"], "m": {"x": 10, "y": 20}} and evt["from"] not in sent[-1][0]
+    assert client.post(f"/games/{g['id']}/tick", headers=two, json={"seq": 2, "m": {"say": "hi"}}).status_code == 400          # no words
+    assert client.post(f"/games/{g['id']}/tick", headers=two, json={"seq": 2, "m": {"p": list(range(64)), "q": list(range(64)), "r": list(range(64))}}).status_code == 400  # > 512 bytes
+    host = riya if g["players"][0] == "usr_riya" else two; guest = two if host is riya else riya
+    assert client.put(f"/games/{g['id']}/snapshot", headers=guest, json={"version": g["version"], "state": {"x": 1}}).status_code == 403
+    s = client.put(f"/games/{g['id']}/snapshot", headers=host, json={"version": g["version"], "state": {"x": 1}}); assert s.status_code == 200
+    assert client.get(f"/games/{g['id']}", headers=guest).json()["state"]["snap"] == {"x": 1}
+    third = login(client, "u3@demo.vibeloop.app") if True else None
+    assert client.get(f"/games/{g['id']}", headers=third).status_code == 404                                                     # not a player
+    with SessionLocal() as db: db.query(M.GameSession).filter(M.GameSession.id == g["id"]).delete(); db.commit()
+
+
+def test_turn_game_in_a_match_and_no_match_across_a_block_or_bands(client, riya, monkeypatch):
+    from tests.conftest import login
+    _on(monkeypatch, "chess"); two = login(client, "u2@demo.vibeloop.app")
+    with SessionLocal() as db:
+        u2 = db.scalar(__import__("sqlalchemy").select(M.User).where(M.User.email == "u2@demo.vibeloop.app"))
+        db.merge(M.Edge(user_id="usr_riya", kind="block", target=u2.id)); db.commit(); u2id = u2.id
+    assert client.post("/games/match", headers=riya, json={"game": "chess"}).json()["status"] == "waiting"
+    assert client.post("/games/match", headers=two, json={"game": "chess"}).json()["status"] == "waiting"                    # blocked: never paired
+    with SessionLocal() as db:
+        db.query(M.Edge).filter(M.Edge.user_id == "usr_riya", M.Edge.kind == "block").delete(); db.commit()
+    monkeypatch.setattr(P, "_band", lambda db, u: "teen" if u.id == "usr_riya" else "adult")
+    assert client.post("/games/match", headers=riya, json={"game": "chess"}).json()["status"] == "waiting"                   # teen ≠ adult
+    assert client.post("/games/match", headers=two, json={"game": "chess"}).json()["status"] == "waiting"
+    monkeypatch.setattr(P, "_band", lambda db, u: "adult")
+    r = client.post("/games/match", headers=riya, json={"game": "chess"}).json(); assert r["status"] == "matched"
+    g = r["game"]; first = riya if g["players"][0] == "usr_riya" else two
+    assert client.post(f"/games/{g['id']}/tick", headers=first, json={"seq": 1, "m": {"a": 1}}).status_code == 400          # turn game: no ticks
+    assert client.post(f"/games/{g['id']}/move", headers=first, json={"version": g["version"], "move": {"from": 12, "to": 28}}).status_code == 200
+    assert client.delete("/games/match/chess", headers=riya).status_code == 200
+    with SessionLocal() as db:
+        db.query(M.GameSession).filter(M.GameSession.id == g["id"]).delete(); db.query(M.KV).filter(M.KV.ns == P.QNS).delete(); db.commit()
+    from app import erase_extra as E; assert P.QNS in E.BY_PERSON and u2id
+
+
+def test_off_by_default(client, riya):
+    assert client.post("/games/match", headers=riya, json={"game": "carrom"}).status_code == 403

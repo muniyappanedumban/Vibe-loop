@@ -25,6 +25,11 @@ BASE["features"].setdefault("chatGames", False)
 # R51: the 30-game registry. ONE list: app/data/games30.json is a copy of the app's mobile/src/lib/games30.json (a test keeps them equal).
 import json as _json, os as _os, hashlib as _hl
 REGISTRY: list[dict] = _json.load(open(_os.path.join(_os.path.dirname(__file__), "data", "games30.json"), encoding="utf-8"))
+# R77: the owner's new 16 (vibeloop4's list, same shape + "play": turn|realtime) join the registry; the old 30 stay registered and OFF.
+_G16 = _os.path.join(_os.path.dirname(__file__), "data", "games16.json")
+if _os.path.exists(_G16):
+    _new = _json.load(open(_G16, encoding="utf-8")); _ids = {g["id"] for g in _new}
+    REGISTRY = [g for g in REGISTRY if g["id"] not in _ids] + _new    # same id (kabaddi, gillidanda): the new game replaces the old entry
 REG = {g["id"]: g for g in REGISTRY}
 for _g in REGISTRY: BASE["features"].setdefault(f"game_{_g['id']}", False)     # each game OFF until the admin says exactly true
 ENGINE = {"tictactoe": "line3", "wordchain": "chain"}                          # registry games the server already judges; the rest are relayed
@@ -38,6 +43,9 @@ LINES = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4
 def _on(db: Session, u: M.User):
     from .realtime import feature
     if not feature(db, u, "chatGames"): raise HTTPException(403, "Games in chats aren't available right now")
+
+
+def play(game: str) -> str: return (REG.get(game) or {}).get("play", "turn")   # R77: "realtime" games take ticks, no turn order
 
 
 def engine(game: str) -> str: return game if game in SEATS else ENGINE.get(game, "relay")
@@ -73,8 +81,12 @@ def game_json(g: M.GameSession, me: M.User) -> dict:
             **({"rulesVersion": rules_version(g.game), "minutes": REG[g.game]["minutes"], "judged": engine(g.game) != "relay"} if g.game in REG else {})}
 
 
+MATCH = "match:"   # R77: a session made by matchmaking has no chat; its players are its members
+
+
 def _tell(db: Session, g: M.GameSession):
     from .realtime import publish
+    if g.conv_id.startswith(MATCH): publish(list(g.players or []), {"type": "game.updated", "gameId": g.id, "convId": None, "version": g.version}); return
     c = db.get(M.Conv, g.conv_id)
     if c: publish(c.members, {"type": "game.updated", "gameId": g.id, "convId": g.conv_id, "version": g.version})
 
@@ -82,7 +94,9 @@ def _tell(db: Session, g: M.GameSession):
 def _get(db: Session, gid: str, u: M.User, lock: bool = False) -> M.GameSession:
     g = db.get(M.GameSession, gid, with_for_update=lock)
     if not g: raise HTTPException(404, "Game not found")
-    _conv(db, g.conv_id, u)          # members only (404 otherwise)
+    if g.conv_id.startswith(MATCH):
+        if u.id not in (g.players or []) and u.id not in (g.state or {}).get("seated", []): raise HTTPException(404, "Game not found")
+    else: _conv(db, g.conv_id, u)          # members only (404 otherwise)
     if g.status == "open" and g.expires_at <= M.now_ms(): g.status = "expired"
     return g
 
@@ -187,10 +201,11 @@ def move(gid: str, b: MoveIn, u: M.User = Depends(current_user), db: Session = D
     if g.status != "open": raise HTTPException(409, "This game is over")
     if u.id not in g.players: raise HTTPException(403, "Join the game first")
     if b.version != g.version: raise HTTPException(409, "Someone moved first — here's the game now")
-    if g.turn != u.id: raise HTTPException(409, "It's not your turn")
+    if g.turn != u.id and play(g.game) == "turn": raise HTTPException(409, "It's not your turn")
     words = [b.move] if isinstance(b.move, str) else [v for v in b.move.values() if isinstance(v, str)] if isinstance(b.move, dict) else []
     if words:
         from .routes_trust import check_message
+        if g.conv_id.startswith(MATCH): raise HTTPException(400, "Matched games carry no words")   # strangers: no free text between them
         check_message(db, u, db.get(M.Conv, g.conv_id), " ".join(words)[:400])     # the chat's own content rules for any words in a move
     {"line3": _line3, "guess": _guess, "chain": _chain, "relay": _relay}[engine(g.game)](g, u.id, b.move)
     g.version += 1; g.expires_at = max(g.expires_at, M.now_ms() + 3600_000)
