@@ -145,7 +145,7 @@ class RemIn(BaseModel): to: str = Field(min_length=1, max_length=40); note: str 
 @router.post("/addons/b8/reminders")
 def rem_create(b: RemIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.hush.remindThem", "Remind Them")
-    friend_or_400(db, u, b.to, "The person you remind")
+    if b.to != u.id: friend_or_400(db, u, b.to, "The person you remind")  # curated #029: reminding yourself is always allowed
     now = now_ms(); mx = on(db, u, "addons.hush.remindMaxDays")
     if not now + 60_000 <= b.dueAt <= now + mx * DAY: raise HTTPException(400, f"Pick a time between 1 minute and {mx} days from now")
     n = db.scalar(select(func.count()).select_from(Reminder).where(Reminder.from_id == u.id, Reminder.at > now - DAY)) or 0

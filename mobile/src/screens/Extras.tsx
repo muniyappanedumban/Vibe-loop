@@ -3,6 +3,8 @@ import { openLink } from '../lib/guard';
 import { switchModule } from '../components/ModuleSwitch';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
+import { SettingsFinder } from './SettingsFinder';
+import { useAppLock } from '../lib/appLock';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect, Path, Circle } from 'react-native-svg';
@@ -146,6 +148,17 @@ function LiteCard() {  // EM-14-016 / EM-18-013/016
     </Card>
   );
 }
+function AppLockCard() {  // curated #014
+  const l = useAppLock(); const { toast, show } = useToast();
+  const set = (c: { on?: boolean; afterSec?: number }) => l.set(c).then(e => show(e ?? (c.on === undefined ? 'Saved' : c.on ? 'App lock on' : 'App lock off'), e ? 'err' : 'ok'));
+  return (
+    <Card style={{ marginBottom: 12 }}>
+      {toast}
+      <Row icon="lock" title="App lock" sub="Ask for your fingerprint, face or phone passcode to open VibeLoop" right={<Toggle value={l.on} onChange={v => set({ on: v })} label="App lock" />} />
+      {l.on ? <Segmented options={[{ key: '0', label: 'Immediately' }, { key: '60', label: '1 min' }, { key: '300', label: '5 min' }, { key: '1800', label: '30 min' }]} value={String(l.afterSec)} onChange={(v: string) => set({ afterSec: Number(v) })} /> : null}
+    </Card>
+  );
+}
 function AppearanceCard() {
   const [m, setM] = useState<AppearanceMode>(appearanceMode());
   return (
@@ -178,6 +191,8 @@ export function SettingsHub({ navigation }: any) {
     <Screen>
       <SyncCard navigation={navigation} />
       <Header title="Control Room" sub="Everything, in one place" />
+      <SettingsFinder navigation={navigation} />
+      <AppLockCard />
       <LiteCard />
       <QuickTapEditor />
       <AppearanceCard />
@@ -201,6 +216,7 @@ export function SettingsHub({ navigation }: any) {
         {keep('Emoji') ? <Row icon="smile" tint={C.tangerine} title="VibeMoji & Reaction Pack" sub="1000 original emoji" onPress={() => navigation.navigate('Emoji')} /> : null}
       </Card>
       <Card style={{ marginTop: 12 }}>
+        <Row icon="lock" tint={C.violet} title="What uses your data" sub="Optional features and whether their data stays on this phone" onPress={() => navigation.navigate('DataUse')} />
         {keep('PrivacyDashboard') ? <Row icon="eye" tint={C.violet} title="Privacy dashboard" sub="What we hold about you, devices, who saw your Blinks" onPress={() => navigation.navigate('PrivacyDashboard')} /> : null}
         {keep('Wellbeing') ? <Row icon="clock" tint="#14B88D" title="Wellbeing" sub="Daily limit, break reminders, bedtime, quiet mode" onPress={() => navigation.navigate('Wellbeing')} /> : null}
         {keep('CreatorInsights') ? <Row icon="chart" tint={C.pink} title="Creator insights" sub="Views, engagement, followers, earnings" onPress={() => navigation.navigate('CreatorInsights')} /> : null}

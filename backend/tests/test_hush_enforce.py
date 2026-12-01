@@ -51,6 +51,9 @@ def test_push_toggles(client, riya, expo):
     a1 = u(client, "u1"); client.post("/push/token", headers=a1, json={"token": "ExponentPushToken[h1]", "platform": "ios"})
     set_hush("u1", notif={"messages": True, "previews": False})
     client.post("/conv/cv_u1/messages", headers=riya, json={"text": "secret"}); assert expo[-1]["json"][0]["body"] == "New message"
+    title_with_sender = expo[-1]["json"][0]["title"]; assert title_with_sender != "VibeLoop"
+    set_hush("u1", notif={"messages": True, "senders": False})  # curated #035: hide who wrote, too
+    client.post("/conv/cv_u1/messages", headers=riya, json={"text": "secret2"}); assert expo[-1]["json"][0]["title"] == "VibeLoop" and expo[-1]["json"][0]["body"] == "New message"
     n = len(expo); set_hush("u1", notif={"messages": False})
     client.post("/conv/cv_u1/messages", headers=riya, json={"text": "again"}); assert len(expo) == n
     set_hush("u1", notif={})

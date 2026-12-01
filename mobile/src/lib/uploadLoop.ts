@@ -11,7 +11,7 @@ export type UpDeps = {
   put(id: string, offset: number, body: unknown): Promise<{ status: number; received?: number; detail?: string; retryAfter?: number }>;
   complete(id: string): Promise<any>;
 };
-export async function uploadLoop(d: UpDeps, st: UpState, onState: (s: UpState) => void, o: { chunk: number; max: number; onProgress?: (p: number) => void }): Promise<any> {
+export async function uploadLoop(d: UpDeps, st: UpState, onState: (s: UpState) => void, o: { chunk: number; max: number; onProgress?: (p: number) => void; beforeChunk?: () => void }): Promise<any> {
   const size = await d.size();
   if (!size) throw new UploadError(400, 'This file is empty or no longer on your phone — please pick it again');
   if (size > o.max) throw new UploadError(413, 'Files can be up to 1 GB');
@@ -26,6 +26,7 @@ export async function uploadLoop(d: UpDeps, st: UpState, onState: (s: UpState) =
   if (!id) { const r = await d.create(size); id = r.uploadId; received = r.received ?? 0; onState({ uploadId: id, received }); }
   let stuck = 0; const chunk = Math.min(st.chunk ?? o.chunk, o.chunk);
   while (received < size) {
+    o.beforeChunk?.();   // throws when the person paused it; what the server has stays there
     const { body, bytes } = await d.read(received, Math.min(chunk, size - received));
     if (!bytes) { onState({}); throw new UploadError(400, 'This file changed while it was uploading — please try again'); }
     let r: Awaited<ReturnType<UpDeps['put']>>;
