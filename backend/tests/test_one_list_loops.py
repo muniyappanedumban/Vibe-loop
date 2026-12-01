@@ -43,18 +43,22 @@ def test_rows1599_1600_1615_patch_keeps_reason_b_version_and_notes(client, riya)
 
 
 def test_row1608_a_silent_loop_sends_no_reaction_notice(client, riya):
-    l = _loop(client, riya, "lp_silent_t"); mid = l["members"][0]["id"]
+    from tests.test_api import join
+    from tests.conftest import login
+    l = _loop(client, riya, "lp_silent_t"); join(l["id"], "m0"); m0 = login(client, "fan0@demo.vibeloop.app")   # a loop starts with no members
     client.patch(f"/loops/{l['id']}", headers=riya, json={"silent": True})
-    assert client.post(f"/loops/{l['id']}/reactions", headers=riya, json={"memberId": mid, "version": "A", "kind": "share", "text": "nice"}).status_code == 200
+    assert client.post(f"/loops/{l['id']}/reactions", headers=m0, json={"version": "A", "kind": "share", "text": "nice"}).status_code == 200   # members react for themselves
     with SessionLocal() as db:
         assert not [n for n in db.query(M.Notice).filter_by(user_id="usr_riya", kind="reaction").all() if (n.params or {}).get("id") == l["id"]]
 
 
 def test_rows1612_1631_publish_needs_the_loops_own_min_score_and_ai_rights(client, riya):
     def tok(p): return client.post("/approvals", headers=riya, json={"action": "publish", "payload": p}).json()["token"]
-    l = _loop(client, riya, "lp_min_t")
-    for m in l["members"][:3]: client.post(f"/loops/{l['id']}/reactions", headers=riya, json={"memberId": m["id"], "version": "A", "kind": "share", "text": "x" * 40})
-    for m in l["members"][3:5]: client.post(f"/loops/{l['id']}/reactions", headers=riya, json={"memberId": m["id"], "version": "A", "kind": "skip", "text": "x" * 40})
+    from tests.test_api import join
+    from tests.conftest import login
+    l = _loop(client, riya, "lp_min_t"); join(l["id"], *[f"m{i}" for i in range(5)])
+    for i, kind in enumerate(["share"] * 3 + ["skip"] * 2):              # each member reacts for themselves
+        assert client.post(f"/loops/{l['id']}/reactions", headers=login(client, f"fan{i}@demo.vibeloop.app"), json={"version": "A", "kind": kind, "text": "x" * 40}).status_code == 200
     rights = {"rights": True, "music": True, "consent": True}
     r = client.post(f"/loops/{l['id']}/publish", headers=riya, json={"visibility": "public", "approvalToken": tok(f"{l['id']}:public"), "rights": rights})
     assert r.status_code == 409 and "90" in r.text                     # 60 < this loop's own 90
