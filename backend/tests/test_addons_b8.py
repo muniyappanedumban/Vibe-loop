@@ -96,3 +96,12 @@ def test_admin_overview(client, riya, admin):
     assert client.get("/admin/addons/b8", headers=riya).status_code == 403
     off(client, admin, "memoryJar")
     assert not next(i for i in client.get("/admin/addons/b8", headers=admin).json()["items"] if i["flag"] == "addons.hush.memoryJar")["on"]
+
+
+def test_remind_myself(client, riya):
+    """Curated #029: 'Remind me' about a message — a reminder to yourself needs no friendship check."""
+    me_id = client.get("/me", headers=riya).json()["id"]
+    r = client.post("/addons/b8/reminders", headers=riya, json={"to": me_id, "note": "Weekend crew: book tickets", "dueAt": now() + 3_600_000})
+    assert r.status_code == 200, r.text
+    db = SessionLocal(); db.get(Reminder, r.json()["id"]).due_at = now() - 1; db.commit(); assert deliver_due(db) >= 1; db.close()
+    assert any(x["id"] == r.json()["id"] for x in client.get("/addons/b8/reminders", headers=riya).json()["inbox"])

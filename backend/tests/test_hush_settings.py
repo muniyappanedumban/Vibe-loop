@@ -16,7 +16,7 @@ def test_patch_persists_and_partial_merge(client, riya):
     client.patch("/me/hush-settings", headers=riya, json={"notif": {"calls": False}})
     j = client.get("/me/hush-settings", headers=riya).json(); s = j["settings"]
     assert s["typingVisible"] is False and s["whoCanCall"] == "nobody" and s["defaultFadeSec"] == 86400 and s["bubbleTheme"] == "grape"
-    assert s["notif"] == {"messages": True, "groups": False, "calls": False, "moods": True, "previews": True}
+    assert s["notif"] == {"messages": True, "groups": False, "calls": False, "moods": True, "previews": True, "senders": True}
     assert s["autoDownload"] == {"wifi": True, "cellular": True}
     assert j["quietHours"]["on"] is True and j["quietHours"]["from"] == 23 and j["quietHours"]["to"] == 6
     client.patch("/me/hush-settings", headers=riya, json={"defaultFadeSec": None})
