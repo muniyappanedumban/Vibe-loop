@@ -9,7 +9,7 @@ import { api } from '../api';
 import { KIT } from '../App';
 
 type Layer = Record<string, unknown>;
-type Game = { id: string; name: string; group: string; modes: string[]; min: number; max: number; minutes: number; rules: string[]; voice: boolean; judged: boolean };
+type Game = { id: string; name: string; group: string; modes: string[]; min: number; max: number; minutes: number; rules: string[]; voice: boolean; judged: boolean; retired?: boolean };
 type Mode = { mode: string; reason?: string };
 type Tune = { strength: number | null; timeBudgetMs: number | null; by?: string; at?: number; reason?: string };
 const GROUPS: Record<string, string> = { nostalgic: 'Indian nostalgic', childhood: 'Childhood', social: 'Social' };
@@ -58,10 +58,10 @@ export function GamesDesk() {
         <table className="tbl"><thead><tr><th>Game</th><th>Group</th><th>Players</th><th>Minutes</th><th>Play</th><th>On</th><th>Mode</th></tr></thead>
           <tbody>{shown.map(g => { const k = `game_${g.id}`; const on = feats[k] === true; const m = modes[k]?.mode ?? 'on';
             return [<tr key={g.id}>
-              <td><button className="btn sm ghost" onClick={() => { setOpen(open === g.id ? null : g.id); setDraft({ strength: '', time: '' }); }}>{g.name}</button>{g.voice ? <Pill tone="gray">voice</Pill> : null}</td>
+              <td><button className="btn sm ghost" onClick={() => { setOpen(open === g.id ? null : g.id); setDraft({ strength: '', time: '' }); }}>{g.name}</button>{g.voice ? <Pill tone="gray">voice</Pill> : null}{g.retired ? <Pill tone="amber">retired · kept, OFF</Pill> : null}</td>
               <td>{GROUPS[g.group] ?? g.group}</td><td>{g.min === g.max ? g.min : `${g.min}–${g.max}`}</td><td>{g.minutes}</td>
               <td className="small">{g.modes.join(', ')}{g.judged ? ' · judged' : ''}</td>
-              <td><Toggle on={on} disabled={busy} label={`${g.name} on`} onClick={() => setFeat(k, !on)} /></td>
+              <td><Toggle on={on && !g.retired} disabled={busy || !!g.retired} label={`${g.name} on`} onClick={() => setFeat(k, !on)} /></td>
               <td><select aria-label={`${g.name} mode`} value={m} disabled={busy || !ok} onChange={e => setMode(k, e.target.value)}>
                 {MODES.map(x => <option key={x} value={x}>{x.replace('_', ' ')}</option>)}</select></td>
             </tr>, open === g.id ? <tr key={`${g.id}-r`}><td colSpan={7}><ol className="small">{g.rules.map((r, i) => <li key={i}>{r}</li>)}</ol>
