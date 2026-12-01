@@ -7,6 +7,12 @@ from tests.conftest import login
 from tests.test_admin_roles import as_role
 from tests.test_price_book import second
 
+
+@pytest.fixture(autouse=True)
+def _book_seeded():
+    """The book is seeded on its first read (PB.ensure); these tests also read price rows straight from the database, so it is seeded before each one (a fresh Postgres has none)."""
+    with SessionLocal() as db: PB.ensure(db); db.commit()
+
 A, B = "jobs.individual_job_posting", "leads.lead_report_export"
 def draft(c, h, code=A, price=700): assert c.put(f"/admin/prices/{code}", headers=h, json={"price": price}).status_code == 200
 def ask(c, h): return c.post("/admin/prices/publish", headers=h, json={"note": "why"})

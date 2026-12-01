@@ -270,6 +270,7 @@ def ij(i: PriceItem, admin: bool = False) -> dict:
 
 def _item(db: Session, code: str) -> PriceItem:
     i = db.get(PriceItem, code)
+    if not i and not db.scalar(select(func.max(PriceBookVersion.version))): ensure(db); i = db.get(PriceItem, code)      # a fresh database: the book is seeded on first read, by every route
     if not i: raise HTTPException(404, "Unknown price item")
     return i
 

@@ -5,6 +5,12 @@ from app import models as M
 from app import price_book as PB
 
 
+@pytest.fixture(autouse=True)
+def _book_seeded():
+    """The book is seeded on its first read (PB.ensure); these tests also read price rows straight from the database, so it is seeded before each one (a fresh Postgres has none)."""
+    with SessionLocal() as db: PB.ensure(db); db.commit()
+
+
 @pytest.fixture()
 def sandbox(monkeypatch):
     import app.sandbox as S
