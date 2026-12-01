@@ -5,6 +5,8 @@ overshoot them, and an upload is refused up front when the server disk couldn't 
 
   limits.uploadMaxMB      general per-file cap (MB, decimal)          default 1000  (1 GB)
   limits.uploadMaxProMB   verified professional per-file cap (MB)     default 4000  (4 GB)
+  limits.uploadMaxBytes   R96 (owner yes): admin maximum in bytes, 0 = OFF (default). Above 0 it replaces both MB caps and the
+                          4 GB ceiling, for whoever the config layer sets it for (plan, role, Hush/Glow). Checked at start and at completion.
   limits.storageQuotaGB / limits.storageQuotaProGB   total stored + in-flight per account (GB)   defaults 20 / 100
 """
 import shutil
@@ -27,7 +29,8 @@ def verified_pro(db: Session, u: M.User) -> bool:
 def caps(db: Session, u: M.User) -> dict:
     from .user_app import setting
     pro = verified_pro(db, u)
-    file_cap = min(HARD_MAX, int(setting(db, "limits.uploadMaxProMB" if pro else "limits.uploadMaxMB", u)) * MB)
+    big = int(setting(db, "limits.uploadMaxBytes", u) or 0)
+    file_cap = big if big > 0 else min(HARD_MAX, int(setting(db, "limits.uploadMaxProMB" if pro else "limits.uploadMaxMB", u)) * MB)
     quota = int(setting(db, "limits.storageQuotaProGB" if pro else "limits.storageQuotaGB", u)) * GB
     used = int(db.scalar(select(func.coalesce(func.sum(M.MediaFile.size), 0)).where(M.MediaFile.owner_id == u.id, M.MediaFile.scan_status != "blocked")) or 0)
     reserved = int(db.scalar(select(func.coalesce(func.sum(M.UploadSession.size), 0)).where(M.UploadSession.owner_id == u.id, M.UploadSession.done == False)) or 0)  # noqa: E712
@@ -38,7 +41,7 @@ def check(db: Session, u: M.User, size: int, part_dir: str) -> dict:
     """Raise 413/507 when this upload can't start; otherwise return the caps (call inside the transaction that reserves)."""
     c = caps(db, u)
     if size > c["fileCap"]:
-        hint = "" if c["tier"] == "verified_professional" else " — verified professionals can send up to 4 GB"
+        hint = "" if c["tier"] == "verified_professional" or c["fileCap"] > HARD_MAX else " — verified professionals can send up to 4 GB"
         raise HTTPException(413, f"Files must be {c['fileCap'] // MB:,} MB or smaller{hint}")
     if size > c["available"]: raise HTTPException(413, f"Not enough storage left ({c['available'] // MB:,} MB free of {c['quota'] // GB} GB) — delete old files first")
     try: free = shutil.disk_usage(part_dir).free

@@ -18,7 +18,7 @@ from .routes_media import MEDIA_DIR
 router = APIRouter()
 CHUNK = 5 * 1024 * 1024
 CHUNK_SLACK = 64 * 1024
-MAX_UPLOAD = 4_000_000_000  # hard ceiling; per-account caps in transfer_limits (1 GB general / 4 GB verified professional)
+MAX_UPLOAD = 4_000_000_000  # default ceiling; per-account caps in transfer_limits (1 GB general / 4 GB verified professional; limits.uploadMaxBytes above, R96)
 MAX_VIDEO_SEC = 60
 MAX_OPEN_SESSIONS = 20  # unfinished resumable uploads per user (each reserves disk until complete / 24 h cleanup)
 PART_DIR = os.path.join(MEDIA_DIR, "uploads")
@@ -109,6 +109,9 @@ async def chunk(sid: str, offset: int, req: Request, u: M.User = Depends(current
     if offset != s.received: return JSONResponse({"detail": "Out-of-order chunk — resume from `received`", "received": s.received}, status_code=409)
     data = await req.body()
     if not data: raise HTTPException(400, "Empty chunk")
+    want = (req.headers.get("x-chunk-sha256") or "").lower()   # R96: optional per-chunk checksum; a bad chunk writes nothing, resume from `received`
+    if want and hashlib.sha256(data).hexdigest() != want:
+        return JSONResponse({"detail": "Chunk checksum mismatch — send this chunk again", "received": s.received}, status_code=422)
     if len(data) > CHUNK + CHUNK_SLACK: raise HTTPException(413, "Chunk too large")
     if s.received + len(data) > s.size: raise HTTPException(400, "More bytes than the declared size")
     if offset == 0:
@@ -137,9 +140,14 @@ def complete(sid: str, u: M.User = Depends(current_user), db: Session = Depends(
     s = db.get(M.UploadSession, sid, populate_existing=True)   # it may have finished between the read above and the lock
     if not s: raise HTTPException(404, "Upload not found")
     if s.done and s.media_id: return media_out(db.get(M.MediaFile, s.media_id), s.ext)
+    from . import transfer_limits as TL
+    if s.size > TL.caps(db, u)["fileCap"]:   # R96: an admin lowering the maximum applies to uploads not finished yet
+        audit(db, u.handle, "upload.over_limit", f"{s.id} {s.size}B"); drop(db, s)
+        raise HTTPException(413, "This file is now over the upload limit set by the admins")
     path = part_path(s.id)
     if not os.path.exists(path):   # an earlier finish moved the file and died before saving: the client starts again
         drop(db, s); raise HTTPException(404, "Upload not found")
+    if os.path.getsize(path) != s.size: drop(db, s); raise HTTPException(400, "The stored file isn't the declared size — upload again")   # R96 final size check
     if s.sha256:
         h = hashlib.sha256()
         with open(path, "rb") as f:

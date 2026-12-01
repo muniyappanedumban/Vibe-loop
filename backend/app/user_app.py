@@ -40,6 +40,7 @@ SETTINGS = [
     _s("defaults.glow.schedulePosts", "glow", "Scheduled posts (pick a future publish time)", "bool", True, True, "Off: new posts can't be scheduled; already-scheduled posts still go out."),
     _s("limits.scheduleMaxDays", "glow", "Furthest a post can be scheduled (days)", "int", 30, True, min=1, max=30),
     _s("limits.uploadMaxMB", "glow", "Upload size cap, general accounts (MB, 1 GB = 1000)", "int", 1000, True, "Resumable uploads and transfers; direct photo/video uploads keep their 5/50 MB hard caps.", min=1, max=4000),
+    _s("limits.uploadMaxBytes", "glow", "Upload size maximum in bytes, above 4 GB (0 = off: the MB caps below apply)", "int", 0, True, "R96 owner: admin-set maximum for resumable uploads (per plan/role/section through config layers). When above 0 it replaces the MB caps and the 4 GB ceiling; checked at start and again at completion.", min=0, max=1_000_000_000_000),
     _s("limits.uploadMaxProMB", "glow", "Upload size cap, verified professionals (MB)", "int", 4000, True, "Verified professional profile or a seat in a verified organisation. Owner decision 6: 4 GB at launch.", min=1, max=4000),
     _s("limits.storageQuotaGB", "glow", "Storage per account, general (GB)", "int", 20, True, "Stored files plus uploads in progress.", min=1, max=10000),
     _s("limits.storageQuotaProGB", "glow", "Storage per account, verified professionals (GB)", "int", 100, True, min=1, max=10000),
