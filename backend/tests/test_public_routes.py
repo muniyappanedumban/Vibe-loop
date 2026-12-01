@@ -62,6 +62,8 @@ PUBLIC = {
     "GET /support/help/popular",
     "GET /support/help/search",
     "GET /support/help/{slug}",
+    "GET /web-properties",      # #310: only websites an admin switched on AND gave an address (key, label, url)
+    "GET /web-properties/gate",      # #310: the edge (Caddy forward_auth) asks it before serving a website; 204 or 404, nothing else
     "POST /account-recovery",
     "POST /auth/device-approve",
     "POST /auth/device-approve/poll",
