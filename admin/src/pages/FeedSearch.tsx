@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { Interests } from './Interests';
+import { FsiAnalytics } from './FsiAnalytics';
 
 type Cfg = { version: number; weights: Record<string, number> } & Record<string, unknown>;
 type CfgRes = { module: string; current: Cfg; defaults: Cfg; limits: Record<string, [number, number]> };
@@ -21,7 +22,7 @@ const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asi
 
 export function FeedSearch() {
   const { Card, Pill } = KIT;
-  const [module, setModule] = useState<'glow' | 'hush'>('glow'); const [tab, setTab] = useState<'ranking' | 'search' | 'interests'>('ranking');
+  const [module, setModule] = useState<'glow' | 'hush'>('glow'); const [tab, setTab] = useState<'ranking' | 'search' | 'interests' | 'analytics'>('ranking');
   const [msg, setMsg] = useState<string | null>(null);
   const cfg = useApi<CfgRes>(`/admin/ranking/config?module=${module}`);
   const hist = useApi<Hist[]>(`/admin/ranking/history?module=${module}`);
@@ -39,11 +40,11 @@ export function FeedSearch() {
       <Card title="Feed & Search" extra={<div className="row">
         {(['glow', 'hush'] as const).map(m => <button key={m} className={'btn sm ' + (module === m ? 'prism' : 'ghost')} onClick={() => setModule(m)}>{m === 'glow' ? 'Glow' : 'Hush'}</button>)}
         <span className="muted small">|</span>
-        {(['ranking', 'search', 'interests'] as const).map(t => <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} onClick={() => setTab(t)}>{t === 'ranking' ? 'Recommendations' : t === 'search' ? 'Search' : 'Interests'}</button>)}</div>}>
+        {(['ranking', 'search', 'interests', 'analytics'] as const).map(t => <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} onClick={() => setTab(t)}>{t === 'ranking' ? 'Recommendations' : t === 'search' ? 'Search' : t === 'interests' ? 'Interests' : 'Analytics'}</button>)}</div>}>
         <p className="muted small">Glow and Hush are tuned separately; one never changes the other. Every save is a new version you can roll back.</p>
         {msg ? <p className="small">{msg}</p> : null}
       </Card>
-      {tab === 'interests' ? <Interests module={module} /> : tab === 'ranking' ? <>
+      {tab === 'analytics' ? <FsiAnalytics module={module} /> : tab === 'interests' ? <Interests module={module} /> : tab === 'ranking' ? <>
         <Card title={`Ranking weights · v${c?.version ?? '…'}`}>
           {!c ? <p className="muted">{cfg.error ?? 'Loading…'}</p> : <table><tbody>
             {Object.keys(c.weights).map(k => <tr key={k}><td><b>{k}</b><div className="small muted">{WEIGHT_HELP[k] ?? ''}</div></td>
