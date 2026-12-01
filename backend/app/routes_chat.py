@@ -548,19 +548,34 @@ def screenshot(mid: str, u: M.User = Depends(current_user), db: Session = Depend
     return {"ok": True}
 
 @router.get("/search/messages")
-def search(q: str = Query(max_length=200), convId: str | None = Query(default=None, max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def search(q: str = Query("", max_length=200), convId: str | None = Query(default=None, max_length=40),
+           sender: str | None = Query(default=None, max_length=40), since: int | None = Query(default=None, ge=0), until: int | None = Query(default=None, ge=0),
+           type: Literal["media", "file", "voice", "link"] | None = Query(default=None), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Your messages across chats, or inside one chat (convId; curated #026). End-to-end encrypted messages are never
-    searched here — the server can't read them; the app searches those on the device."""
-    q = q.strip()
-    if not 1 <= len(q) <= 100: raise HTTPException(400, "Search 1–100 characters")
+    searched here — the server can't read them; the app searches those on the device.
+    Filters (curated #022): sender ("me" or a user id), since/until (ms), type media|file|voice|link. With a filter the
+    text may be empty (e.g. "all photos from Riya in March")."""
+    q = q.strip(); filtered = bool(sender or since or until or type)
+    if len(q) > 100 or (not q and not filtered): raise HTTPException(400, "Search 1–100 characters")
     mine = [c.id for c in my_convs(db, u)]
     if convId is not None:
         if convId not in mine: raise HTTPException(404, "Chat not found")
         mine = [convId]
     if not mine: return []
-    like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-    rows = db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id.in_(mine), M.ChatMsg.deleted == False, M.ChatMsg.kind.not_in(("viewonce", "snap")), M.ChatMsg.enc.is_(None),  # noqa: E712
-                                              M.ChatMsg.text.ilike(like, escape="\\")).order_by(M.ChatMsg.at.desc()).limit(100)).all()
+    conds = [M.ChatMsg.conv_id.in_(mine), M.ChatMsg.deleted == False, M.ChatMsg.kind.not_in(("viewonce", "snap")), M.ChatMsg.enc.is_(None)]  # noqa: E712
+    if q:
+        like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        conds.append(M.ChatMsg.text.ilike(like, escape="\\"))
+    if sender: conds.append(M.ChatMsg.sender == (u.id if sender == "me" else sender))
+    if since: conds.append(M.ChatMsg.at >= since)
+    if until: conds.append(M.ChatMsg.at <= until)
+    if type == "voice": conds.append(M.ChatMsg.kind == "voice")
+    elif type in ("media", "file"):
+        conds += [M.ChatMsg.kind == "file", M.ChatMsg.attachment.isnot(None)]
+    elif type == "link": conds.append(M.ChatMsg.text.ilike("%http%"))
+    rows = db.scalars(select(M.ChatMsg).where(*conds).order_by(M.ChatMsg.at.desc()).limit(300 if type in ("media", "file") else 100)).all()
+    if type in ("media", "file"):
+        rows = [m for m in rows if ((m.attachment or {}).get("kind") in ("image", "video")) == (type == "media")]
     now = M.now_ms()
     return [msg_json(db, m, u) for m in rows if visible(m, u, now)][:50]
 
