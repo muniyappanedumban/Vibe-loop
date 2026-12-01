@@ -43,8 +43,6 @@ router = APIRouter()
 MKT = perm("marketing")
 LADDER = {"essential": 0, "official": 1, "internal": 2, "external": 3, "commercial": 4}
 OWN_CLASSES = ("essential", "official", "internal")
-import re as _re
-SYSTEM_WORDS = _re.compile(r"vibe\s*loop|\bofficial\b|system\s+(notice|message|alert|update)|security\s+(alert|notice|warning)|your\s+account|verify\s+(your|now)|\bsuspend|\bpassword\b|\bsupport\s+team\b|\bteam\s+vibe", _re.I)
 LABEL = {"essential": "From VibeLoop", "official": "From VibeLoop", "internal": "From VibeLoop", "external": "Partner", "commercial": "Sponsored"}
 SURFACES = ("home", "explore", "launch", "feed", "flicks", "blinks", "web")
 CARD_FORMATS = ("image", "video", "banner", "card", "text", "fullscreen")  # what the model and the app can really render
@@ -136,8 +134,10 @@ def _validate(db: Session, b: PromotionIn) -> Brand:
     br = db.get(Brand, b.brandId)
     if not br or br.status != "active": _bad("Pick an active brand")
     if br.ownership == "own" and b.klass not in OWN_CLASSES: _bad("Own brands run as essential, official or internal — not as partner or sponsored")
-    if b.klass not in OWN_CLASSES and SYSTEM_WORDS.search(f"{b.title}\n{b.text}"):   # ONE LIST 1554: a paid or partner promotion never reads like a notice from us
-        _bad("A partner or sponsored promotion can't read like a VibeLoop notice (no “VibeLoop”, “official”, “security alert”, “your account”, “verify”…)")
+    if b.klass not in OWN_CLASSES:   # ONE LIST 1554: a paid or partner promotion never reads like a notice from us (title, text, button, brand name)
+        from .system_voice import impersonates
+        if (w := impersonates(b.title, b.text, b.cta.label if b.cta else None, br.name if br else None)):
+            _bad(f"A partner or sponsored promotion can't read like a VibeLoop notice (found “{w}”)")
     if br.ownership != "own" and b.klass in OWN_CLASSES: _bad("Partner and external brands run as external (labelled Partner) or commercial (labelled Sponsored), never as “From VibeLoop”")
     if b.cta and not (b.cta.deepLink or b.cta.url): _bad("The button needs a link: an in-app link (vibeloop://open/…) or an https address")
     if b.startAt and b.endAt and b.endAt <= b.startAt: _bad("endAt must be after startAt")

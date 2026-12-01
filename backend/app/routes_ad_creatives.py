@@ -125,6 +125,10 @@ def validate(db: Session, owner_id: str, fmt: str, media: list[dict], b) -> None
         if fmt == "flick" and d and not 5 <= d <= 60: raise HTTPException(400, "Flick ads are 5–60 seconds")
         if fmt == "blink" and mf.kind == "video" and d and d > 15: raise HTTPException(400, "Blink ads are at most 15 seconds")
         if m.get("url") and not str(m["url"]).startswith("https://"): raise HTTPException(400, "Card links must be https://")
+    from .system_voice import impersonates   # ONE LIST 1554: an ad never reads like a notice from VibeLoop (shared with promotions)
+    adv = db.scalar(select(A.Advertiser.business_name).where(A.Advertiser.owner_id == owner_id).limit(1))
+    if (w := impersonates(getattr(b, "title", ""), getattr(b, "body", ""), getattr(b, "cta", ""), adv, *[m.get("headline") for m in media])):
+        raise HTTPException(400, f"An ad can't read like a VibeLoop notice (found “{w}”)")
     if b.url and not b.url.startswith("https://"): raise HTTPException(400, "Landing page must be https://")
     if fmt == "click_to_chat" and b.cta != "Message us": raise HTTPException(400, "Click-to-chat ads use the 'Message us' button")
     if fmt == "lead_form":
