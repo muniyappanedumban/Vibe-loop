@@ -8,7 +8,7 @@ limits.autoEditMinutesPlus) or the free one (limits.autoEditMinutes). Jobs run o
   POST /posts/{pid}/suggest {kind: silence|scenes, minSilenceSec?, noiseDb?, sceneThreshold?}   → {status}
   GET  /posts/{pid}/suggest                                                                  → {status, kind, cuts|splits, usage}
   GET  /me/video/usage                                                                       → {usedSec, limitSec, month}"""
-import re, subprocess
+import logging, re, subprocess
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -70,12 +70,15 @@ def used_sec(db: Session, uid: str) -> int:
     r = db.get(M.KV, ("vusage", f"{uid}:{_month()}")); return (int((r.value or {}).get("sec", 0)) + int((r.value or {}).get("held", 0))) if r else 0
 
 
-def _row(db: Session, uid: str) -> M.KV:
-    """The person's usage row for this month, locked (one lock per person for reserve, charge and release)."""
-    k = f"{uid}:{_month()}"; r = db.get(M.KV, ("vusage", k), with_for_update=True)
+def _row(db: Session, uid: str, month: str | None = None) -> M.KV:
+    """The person's usage row for a month (default: this one), locked (one lock per person for reserve, charge and release).
+    Two first requests at once: the insert is ON CONFLICT DO NOTHING, then both read the one row under the lock."""
+    k = f"{uid}:{month or _month()}"; r = db.get(M.KV, ("vusage", k), with_for_update=True)
     if not r:
-        r = M.KV(ns="vusage", key=k, value={"sec": 0, "held": 0}); db.add(r); db.flush()
-        r = db.get(M.KV, ("vusage", k), with_for_update=True)
+        ins = (__import__("sqlalchemy.dialects.postgresql", fromlist=["insert"]).insert if db.bind.dialect.name == "postgresql"
+               else __import__("sqlalchemy.dialects.sqlite", fromlist=["insert"]).insert)
+        db.execute(ins(M.KV).values(ns="vusage", key=k, value={"sec": 0, "held": 0}).on_conflict_do_nothing())
+        r = db.get(M.KV, ("vusage", k), with_for_update=True, populate_existing=True)
     return r
 
 
@@ -86,12 +89,15 @@ def reserve(db: Session, u: M.User, sec: int):
     v["held"] = int(v.get("held", 0)) + sec; r.value = v
 
 
-def settle(db: Session, uid: str, held: int, real: int | None):
-    """In the worker, under the same lock: the hold is released; the real seconds are charged only when the job finished."""
-    r = _row(db, uid); v = dict(r.value or {})
+def settle(db: Session, uid: str, held: int, real: int | None, month: str | None = None):
+    """In the worker, under the same lock: the hold is released from the month it was placed in; the real seconds are charged only when the job finished."""
+    r = _row(db, uid, month); v = dict(r.value or {})
     v["held"] = max(0, int(v.get("held", 0)) - held)
     if real is not None: v["sec"] = int(v.get("sec", 0)) + real
     r.value = v
+
+
+log = logging.getLogger("vibeloop.video_ops")
 
 
 class SuggestIn(BaseModel):
@@ -116,7 +122,7 @@ def request(pid: str, b: SuggestIn, u: M.User = Depends(current_user), db: Sessi
     est = int(probe_duration(path) or 0) if path else 0          # the server's own measure of the file, not the app's word
     est = max(est, 1)
     reserve(db, u, est)
-    db.merge(M.KV(ns=NS, key=p.id, value={"status": "queued", "by": u.id, "src": p.media_url, "req": b.model_dump(), "at": M.now_ms(), "held": est}))
+    db.merge(M.KV(ns=NS, key=p.id, value={"status": "queued", "by": u.id, "src": p.media_url, "req": b.model_dump(), "at": M.now_ms(), "held": est, "month": _month()}))
     audit(db, u.handle, "video.suggest", f"{p.id} {b.kind}"); db.commit(); return {"status": "queued"}
 
 
@@ -137,7 +143,7 @@ def process(db: Session, row: M.KV) -> str:
     from . import render as R
     v = dict(row.value or {}); req = v.get("req") or {}
     def finish(status, charge: int | None = None, **kw):
-        settle(db, v["by"], int(v.get("held", 0)), charge)       # the hold goes; the real seconds only when done
+        settle(db, v["by"], int(v.get("held", 0)), charge, v.get("month"))       # the hold goes; the real seconds only when done
         row.value = {**v, "status": status, "kind": req.get("kind"), "held": 0, **kw}; db.commit(); return status
     if not R.FFMPEG: return finish("unavailable", error="FFmpeg isn't installed on this server")
     src = R.path_of(v.get("src") or "")
@@ -150,22 +156,40 @@ def process(db: Session, row: M.KV) -> str:
             r = subprocess.run(scene_cmd(R.FFMPEG, src, float(req.get("sceneThreshold", 0.35))), capture_output=True, text=True, timeout=600)
             out = {"splits": parse_scenes(r.stderr)}
         if r.returncode != 0: return finish("failed", error=(r.stderr or "ffmpeg failed").strip()[-300:])
+        from .routes_uploads import probe_duration
+        dur = probe_duration(src) or 0
     except subprocess.TimeoutExpired: return finish("failed", error="The video took too long to analyse")
-    from .routes_uploads import probe_duration
-    dur = probe_duration(src) or 0
+    except Exception:                                            # any other error: the hold is still released, never left "running"
+        db.rollback(); log.exception("video_ops job %s", row.key); return finish("failed", error="The analysis didn't work. Try again.")
     return finish("done", charge=max(1, int(dur or 1)), **out)
+
+
+STALE_MS = (600 + 300) * 1000   # the FFmpeg timeout plus a margin: a job running longer belongs to a worker that died
+
+
+def reap(db: Session) -> int:
+    """Jobs left "running" by a crashed worker: the hold is released (nothing charged) and the job shows failed, so it can be asked again."""
+    n = 0; cut = M.now_ms() - STALE_MS
+    rows = db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["status"].as_string() == "running").with_for_update(skip_locked=True).limit(50)).all()
+    for row in rows:
+        v = dict(row.value or {})
+        if int(v.get("started", 0)) > cut: continue
+        settle(db, v["by"], int(v.get("held", 0)), None, v.get("month"))
+        row.value = {**v, "status": "failed", "held": 0, "error": "The analysis stopped. Try again."}; n += 1
+    db.commit(); return n
 
 
 def _claim(db: Session) -> M.KV | None:
     """One job per transaction: taken under SKIP LOCKED, marked running and committed before any work, so no other worker takes it."""
     row = db.scalar(select(M.KV).where(M.KV.ns == NS, M.KV.value["status"].as_string() == "queued").with_for_update(skip_locked=True).limit(1))
     if not row: return None
-    row.value = {**row.value, "status": "running"}; db.commit(); return row
+    row.value = {**row.value, "status": "running", "started": M.now_ms()}; db.commit(); return row
 
 
 def run_pending(limit: int = 2) -> int:
     db = SessionLocal(); n = 0
     try:
+        reap(db)
         while n < limit and (row := _claim(db)): process(db, row); n += 1
         return n
     finally: db.close()

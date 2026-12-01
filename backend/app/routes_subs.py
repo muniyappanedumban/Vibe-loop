@@ -229,6 +229,8 @@ def change_plan(b: ChangeIn, u: M.User = Depends(current_user), db: Session = De
     s = _mine(db, u); p = db.get(M.Plan, b.planId)
     if not p or not p.active: raise HTTPException(404, "Plan not found")
     if p.id == s.plan_id: raise HTTPException(409, "That's already your plan")
+    from .plan_extras import offered
+    if not offered(db, u, p.id): raise HTTPException(409, "This plan isn't offered in your area")   # R54: only the plan you have is grandfathered
     life(db, s).pending_plan_id = p.id; event(db, s, "plan_change", f"{s.plan_id} -> {p.id} at renewal", u.handle); db.commit()
     return sub_json(db, s)
 
@@ -254,7 +256,7 @@ def renew(b: RenewIn, u: M.User = Depends(current_user), db: Session = Depends(g
     if not p or not p.active: raise HTTPException(409, "This plan is no longer available — pick another plan")
     pr = price_for(db, p.prices or {}, country_of(u))
     if not pr: raise HTTPException(400, "This plan has no price for your country")
-    from .plan_extras import area_price; pr = area_price(db, u, p.id, pr, renewal=True)   # R54: someone who has it keeps it (base price) even if their area isn't offered now
+    from .plan_extras import area_price; pr = area_price(db, u, p.id, pr, renewal=(p.id == s.plan_id))   # R54: someone who has THIS plan keeps it (base price) even if their area isn't offered now
     def link(o):  # same transaction as the order, so a lost gateway answer can't detach the renewal
         life(db, s).renewal_order_id = o.id; event(db, s, "renewal_link", o.id, u.handle)
     out = create_order(db, u, kind="subscription", ref_id=p.id, creator_id=None, amount=pr["amount"], currency=pr["currency"], provider=b.provider,

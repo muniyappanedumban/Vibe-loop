@@ -39,3 +39,14 @@ def test_real_render(tmp_path):
     audio = [{"path": str(m), "at": 0, "until": 0, "gain": -12, "duck": True}]
     subprocess.run(tr.build(ff, str(v), str(out), audio, lines, True, 240), check=True, timeout=60)
     assert out.stat().st_size > 1000
+
+
+def test_no_template_expansion_and_unsafe_paths_refused():
+    fc = tr.build("ffmpeg", "i", "o", [], [{"file": "/t/1", "font": "/f.ttf", "at": 0, "until": 1, "row": 0}], True)
+    assert "expansion=none" in fc[fc.index("-filter_complex") + 1]
+    with pytest.raises(AssertionError): tr.build("ffmpeg", "i", "o", [], [{"file": "/t/a':x", "font": "/f.ttf", "at": 0, "until": 1, "row": 0}], True)
+
+
+def test_music_without_voice_keeps_the_video_length():
+    cmd = tr.build("ffmpeg", "i", "o", [{"path": "/m.mp3", "at": 0, "until": 0, "gain": -12, "duck": True}], [], False)
+    assert "apad[a]" in cmd[cmd.index("-filter_complex") + 1]

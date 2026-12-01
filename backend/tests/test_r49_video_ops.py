@@ -38,3 +38,24 @@ def test_off_and_the_limit(client, riya, monkeypatch):
     with SessionLocal() as db:
         db.merge(M.Post(id="vo_2", author_id="usr_riya", kind="video", text="v", media_kind="video", media_url="/media/y.mp4")); db.commit()
     assert client.post("/posts/vo_2/suggest", headers=riya, json={"kind": "scenes"}).status_code == 402      # the hold counts against the limit
+
+
+def test_any_error_releases_the_hold_and_a_dead_worker_is_reaped(client, riya):
+    from app.db import SessionLocal
+    from app import models as M, video_ops as V
+    db = SessionLocal()
+    try:
+        u = db.query(M.User).first(); mo = V._month()
+        db.merge(M.KV(ns="vusage", key=f"{u.id}:{mo}", value={"sec": 0, "held": 30})); db.commit()
+        row = M.KV(ns=V.NS, key="p-err", value={"status": "running", "by": u.id, "src": "/media/x.mp4", "req": {"kind": "silence", "noiseDb": "bad"}, "held": 10, "month": mo, "started": M.now_ms()})
+        db.merge(row); db.commit(); row = db.get(M.KV, (V.NS, "p-err"))
+        import app.render as R; R_ff, R_po = R.FFMPEG, R.path_of
+        R.FFMPEG, R.path_of = "ffmpeg", (lambda s: "/nonexistent.mp4")
+        try: assert V.process(db, row) == "failed"
+        finally: R.FFMPEG, R.path_of = R_ff, R_po
+        assert db.get(M.KV, ("vusage", f"{u.id}:{mo}")).value["held"] == 20
+        db.merge(M.KV(ns=V.NS, key="p-dead", value={"status": "running", "by": u.id, "held": 20, "month": mo, "started": M.now_ms() - V.STALE_MS - 1})); db.commit()
+        assert V.reap(db) == 1
+        assert db.get(M.KV, ("vusage", f"{u.id}:{mo}")).value["held"] == 0 and db.get(M.KV, (V.NS, "p-dead")).value["status"] == "failed"
+    finally:
+        db.query(M.KV).filter(M.KV.ns == V.NS, M.KV.key.in_(["p-err", "p-dead"])).delete(synchronize_session=False); db.commit(); db.close()

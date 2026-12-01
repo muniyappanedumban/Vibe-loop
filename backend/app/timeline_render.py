@@ -10,6 +10,7 @@ SCRIPTS = [(re.compile(r"[஀-௿]"), "NotoSansTamil-Regular.ttf"), (re.compile(
            (re.compile(r"[ఀ-౿]"), "NotoSansTelugu-Regular.ttf")]
 DEFAULT_FONT = "NotoSans-Regular.ttf"
 MAX_AUDIO, MAX_CAPS = 8, 300
+_SAFE = re.compile(r"[A-Za-z0-9_./-]+")   # no quote, colon, comma or backslash can reach the filter string
 
 
 def can_burn(ff: str) -> bool:
@@ -61,8 +62,9 @@ def build(ff: str, src: str, out: str, audio: list[dict], lines: list[dict], has
     for a in audio: cmd += ["-i", a["path"]]
     v = f"[0:v]scale=-2:'min({height},ih)':flags=bicubic"
     for ln in lines:
+        assert _SAFE.fullmatch(ln["font"]) and _SAFE.fullmatch(ln["file"]), "font/text paths must be plain paths"
         y = "h-(text_h*2.6)-40" if ln["row"] == 0 else "h-(text_h*1.3)-30"
-        v += (f",drawtext=fontfile='{ln['font']}':textfile='{ln['file']}':fontcolor=white:fontsize=h/22:borderw=3:bordercolor=black@0.8"
+        v += (f",drawtext=fontfile='{ln['font']}':textfile='{ln['file']}':expansion=none:fontcolor=white:fontsize=h/22:borderw=3:bordercolor=black@0.8"
               f":x=(w-text_w)/2:y={y}:enable='between(t,{ln['at']:.2f},{ln['until']:.2f})'")
     fc = [v + "[v]"]
     mix = []
@@ -80,11 +82,11 @@ def build(ff: str, src: str, out: str, audio: list[dict], lines: list[dict], has
         else: fc.append("[key]anullsink")
         fc.append("[voice]" + "".join(plain) + f"amix=inputs={1 + len(plain)}:duration=first:normalize=0[a]")
         amap = ["-map", "[a]"]
-    elif mix:
-        fc.append("".join(f"[m{i}]" for i, _ in mix) + f"amix=inputs={len(mix)}:normalize=0[a]"); amap = ["-map", "[a]"]
+    elif mix:   # no voice: the music bed is padded/cut to the video, never the other way round
+        fc.append("".join(f"[m{i}]" for i, _ in mix) + f"amix=inputs={len(mix)}:normalize=0,apad[a]"); amap = ["-map", "[a]"]
     elif has_voice: amap = ["-map", "0:a"]
     else: amap = []
     cmd += ["-filter_complex", ";".join(fc), "-map", "[v]", *amap]
     cmd += (["-c:a", "aac", "-b:a", "128k"] if amap else ["-an"])
-    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", *(["-shortest"] if not has_voice and mix else []), out]
+    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", *(["-shortest"] if not has_voice and mix else []), out]   # with apad, -shortest = the video length
     return cmd
