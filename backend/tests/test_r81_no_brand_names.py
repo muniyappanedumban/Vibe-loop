@@ -20,6 +20,7 @@ ALLOWED = {                                     # file → why a provider must b
     "backend/app/public_site.py": "twitter:* meta tags (web standard)",
     "backend/app/alert_sink.py": "webhook formats",
     "mobile/src/lib/linkSafety.ts": "lookalike-domain check: the real hosts it protects people from imitations of",
+    "backend/app/ai_spam.py": "spam/scam DETECTION patterns (chat-link hosts like t.me / wa.me), matched against comments, never shown to people",
 }
 PENDING = {  # R81 part B, routed by vibeloop1 (vibeloop2 server message, vibeloop4 app text); remove a line when it's made generic
     "mobile/src/navigation/routes.ts",                  # vibeloop4: screenshot folder name 21-motion-reels
