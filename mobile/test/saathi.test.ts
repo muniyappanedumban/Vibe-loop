@@ -10,3 +10,8 @@ test('uses the existing Saathi API, no second bot endpoint', () => {
   assert.match(s, /consent: true/); assert.match(s, /Never share passwords, OTPs or card numbers/); assert.doesNotMatch(s, /\/bot\//);
   assert.match(read('screens/Hub.tsx'), /botOn \? <Btn[^\n]*navigate\('Saathi'/); assert.match(read('navigation/routes.ts'), /name: 'Saathi'/);
 });
+test('nothing stored before the first question; a failed send is marked; handover asks first', () => {
+  const s = read('screens/Saathi.tsx');
+  assert.doesNotMatch(s, /useEffect\(\(\) => \{[^\n]*POST', '\/assistant\/conversations'/); assert.match(s, /start\(\)\.then\(cid => call/);
+  assert.match(s, /notSent: true/); assert.match(s, /sure \? handover\(\) : setSure\(true\)/);
+});
