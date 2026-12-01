@@ -5,10 +5,21 @@ test('only "optional" lets a person turn it on; off is allowed unless "always"',
   assert.equal(canToggle('optional', false), true); assert.equal(canToggle('off', false), false); assert.equal(canToggle('always', true), false);
   assert.equal(canToggle('off', true), true);
 });
-test('this build says it cannot block yet (expo-screen-capture not installed)', () => {
-  assert.equal(nativeBlockAvailable(), false); assert.match(NOT_IN_BUILD, /can’t block screenshots yet/);
+test('blocking is claimed only on Android with the module, and only when the server says on (admin AND person)', async () => {
+  const { shouldBlock } = await import('../src/lib/screenProtection.ts');
+  assert.equal(nativeBlockAvailable('ios'), false); assert.equal(nativeBlockAvailable('web'), false);
+  const p: any = { hush: true, glow: false, modes: { hush: 'optional', glow: 'off' }, limits: {} };
+  assert.equal(shouldBlock(p, 'hush', 'android', true), true); assert.equal(shouldBlock(p, 'glow', 'android', true), false);
+  assert.equal(shouldBlock(p, 'hush', 'ios', true), false); assert.equal(shouldBlock(p, 'hush', 'android', false), false); assert.equal(shouldBlock(null, 'hush', 'android', true), false);
   const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(pkg.dependencies?.['expo-screen-capture'], undefined);
+  assert.match(pkg.dependencies?.['expo-screen-capture'] ?? '', /^~58\./);   // owner yes (R46/R47), added by vibeloop1 8dcc15a3
+  assert.match(NOT_IN_BUILD, /can’t block screenshots yet/);
+});
+test('the guard is on the Hush chat room and on private Glow posts, and is released when they close', () => {
+  const g = fs.readFileSync(new URL('../src/lib/useScreenGuard.ts', import.meta.url), 'utf8');
+  assert.match(g, /preventScreenCaptureAsync\(tag\)/); assert.match(g, /allowScreenCaptureAsync\(tag\)/);
+  assert.match(fs.readFileSync(new URL('../src/chat/screens/Chats.tsx', import.meta.url), 'utf8'), /useScreenGuard\('hush'\)/);
+  assert.match(fs.readFileSync(new URL('../src/screens/PostMedia.tsx', import.meta.url), 'utf8'), /useScreenGuard\('glow', [^\n]*audience !== 'public'\)/);
 });
 test('uses the server contract and the entry rows exist', () => {
   const s = fs.readFileSync(new URL('../src/screens/ScreenProtection.tsx', import.meta.url), 'utf8');

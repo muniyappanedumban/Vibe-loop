@@ -1,10 +1,15 @@
 // R44 #3 screenshot / screen-recording protection: what the server says applies (GET /me/screen-protection, vibeloop2 753ab2f5).
 // The app ASKS the server and shows the honest limits; it only enforces when the native module is in the build.
-// expo-screen-capture is NOT installed yet (waiting for the owner's own yes), so this build never claims to block anything.
+// expo-screen-capture (owner yes R46/R47, added by vibeloop1 8dcc15a3): Android blocks (FLAG_SECURE); iPhone can't block, only detect.
 export type Mode = 'off' | 'optional' | 'always';
 export type Protection = { hush: boolean; glow: boolean; modes: { hush: Mode; glow: Mode }; limits: { android?: string; ios?: string; always?: string } };
 /** Can the person change it here? Only while the admin mode is "optional"; turning it off is always allowed. */
 export const canToggle = (mode: Mode, on: boolean) => mode === 'optional' || (on && mode !== 'always');
 /** The words for this build: the server's own limits text, plus that this build cannot block yet. */
 export const NOT_IN_BUILD = 'This version of the app can’t block screenshots yet. Your choice is saved and takes effect in an update.';
-export const nativeBlockAvailable = (): boolean => false;   // flips when expo-screen-capture is added (owner decision D-SC1)
+let SC: any;   // the native module, loaded once; null on web or in a build without it
+export function screenCapture(): any { if (SC !== undefined) return SC; try { SC = require('expo-screen-capture'); } catch { SC = null; } return SC; }
+/** Blocking is real only on Android with the module in the build. iPhone: never claimed. */
+export const nativeBlockAvailable = (os: string = require('react-native').Platform.OS): boolean => os === 'android' && !!screenCapture()?.preventScreenCaptureAsync;
+/** Applies only when the admin AND the person say on (the server's effective answer), per Hush / Glow. */
+export const shouldBlock = (p: Protection | null, side: 'hush' | 'glow', os: string, available: boolean) => !!p && p[side] === true && os === 'android' && available;
