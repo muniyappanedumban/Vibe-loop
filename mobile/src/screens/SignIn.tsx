@@ -1,3 +1,4 @@
+import { birthProblem, toIsoBirth, maskBirth } from '../lib/birthDate';
 import { Fx, useMotion } from '../lib/motion';
 import React, { useEffect, useRef, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
@@ -47,13 +48,13 @@ export default function SignIn({ navigation, route }: any) {
 
   const send = async () => {
     sess.setApiUrl(url);
-    if (tab === 'up') { const hp = handleProblem(handle); if (hp) return show(hp, 'err'); if (name.trim().length < 2) return show('Add your display name', 'err'); if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) return show('Add your date of birth as YYYY-MM-DD', 'err'); if (!/^\S+@\S+\.\S+$/.test(email)) return show('Add an email for codes & recovery', 'err'); }
+    if (tab === 'up') { const hp = handleProblem(handle); if (hp) return show(hp, 'err'); if (name.trim().length < 2) return show('Add your display name', 'err'); { const bp = birthProblem(dob); if (bp) return show(bp, 'err'); } if (!/^\S+@\S+\.\S+$/.test(email)) return show('Add an email for codes & recovery', 'err'); }
     if (tab === 'up' && !validPhone(phone)) return show('Add your 10-digit mobile number', 'err');
     else if (tab === 'in' && ident.trim().length < 3) return show('Enter your phone number, email or @ID', 'err');
     setBusy(true);
     try {
       if (tab === 'up') {
-        const t = await register(handle, name, email, dob || undefined, '+91' + digitsOf(phone));
+        const t = await register(handle, name, email, (dob && toIsoBirth(dob)) || undefined, '+91' + digitsOf(phone));
         if (t.phone && t.email) { setTwo({ email: t.email, phone: t.phone }); setECode(''); setPCode(''); setDone2({ email: false, phone: false }); setEWait(30); setPWait(30); setStep('verify2'); return; }
         setTicket(t); setStep('code'); setCode(''); setWait(Math.max(30, resendSec)); setTimeout(() => codeRef.current?.focus(), 200); return;
       }
@@ -160,7 +161,7 @@ export default function SignIn({ navigation, route }: any) {
             <Field label="Your @ID (public username)" value={handle} onChangeText={t => setHandle(t.replace(/\s/g, '').toLowerCase())} autoCapitalize="none" autoCorrect={false} placeholder="@yourname" />
             <Text style={[T.small, { marginTop: -6, marginBottom: 10, color: handle && (handleProblem(handle) || avail?.available === false) ? C.danger : C.inkSoft }]} accessibilityLiveRegion="polite">{handle ? handleProblem(handle) ?? (avail?.h === handle ? (avail.available ? `✓ @${handle.replace(/^@/, '')} is free` : avail.reason) : `dendo.one/@${handle.replace(/^@/, '')} — we'll confirm it's free when you sign up`) : 'Your @ID is public. Your sign-in stays private.'}</Text>
             <Field label="Display name" value={name} onChangeText={setName} placeholder="Riya Kapoor" />
-            <Field label={`Date of birth (YYYY-MM-DD) — you must be ${Math.max(18, safety?.minAge ?? 18)}+`} value={dob} onChangeText={t => setDob(t.replace(/[^0-9-]/g, '').slice(0, 10))} keyboardType="numbers-and-punctuation" placeholder="2004-08-21" />
+            <Field label={`Date of birth (DD-MM-YYYY) — you must be ${Math.max(18, safety?.minAge ?? 18)}+`} value={dob} onChangeText={t => setDob(maskBirth(t))} keyboardType="number-pad" placeholder="21-08-2004" />
             <Field label="Email (for codes & recovery — never shown)" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="you@example.com" />
             <PhoneField value={phone} onChange={setPhone} label="Mobile number (verified by SMS — never shown)" />
           </>)}
