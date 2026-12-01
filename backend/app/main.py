@@ -323,7 +323,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         for m in db.scalars(select(M.Message).join(sub, sub.c.id == M.Message.id).where(sub.c.rn <= 100).order_by(M.Message.at)): _cm.setdefault(m.chat_id, []).append(m)
     return {
         "user": {"id": u.id, "name": u.name, "handle": u.handle, "role": u.role},
-        "loops": [loop_json(db, l, _rs.get(l.id, []), _left) for l in loops],
+        "loops": [loop_json(db, l, _rs.get(l.id, []), _left, viewer=u.id) for l in loops],
         "txns": [{"id": t.id, "kind": t.kind, "from": t.from_name, "gross": t.gross, "fee": t.fee, "at": t.at, "demo": t.demo} for t in db.scalars(select(M.Txn).where(M.Txn.creator_id == u.id).order_by(M.Txn.at.desc()).limit(N))],
         "payouts": [{"id": p.id, "amount": p.amount, "status": p.status, "at": p.at, "tokenId": p.token_id} for p in db.scalars(select(M.Payout).where(M.Payout.creator_id == u.id).order_by(M.Payout.at.desc()).limit(N))],
         "notices": [{"id": n.id, "module": n.module or "social", "kind": n.kind, "title": n.title, "body": n.body, "at": n.at, "read": n.read, "route": n.route, "params": n.params} for n in db.scalars(select(M.Notice).where(M.Notice.user_id == u.id).order_by(M.Notice.at.desc(), M.Notice.id.desc()).limit(100))],
@@ -365,13 +365,14 @@ def create_loop(b: LoopIn, u: M.User = Depends(require("creator", "owner")), db:
                drafts=[{**b.draft, "version": "A"}], members=[],   # nobody is a member without having joined
                dna={"mood": "New", "energy": 50, "depth": 50, "pace": 50})
     db.add(l); db.flush(); audit(db, u.handle, "loop.create", b.title); db.commit()
-    return loop_json(db, l)
+    return loop_json(db, l, viewer=u.id)
+NOT_FOR_MEMBERS = {"invite": None, "notes": [], "failReason": None}   # the code is the creator's to give, the notes are what they keep for themselves
 @app.get("/loops/{loop_id}")
 def get_loop(loop_id: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     l = db.get(M.Loop, loop_id)
     from .routes_loop_extras import _members
     if not l or (l.owner_id != u.id and u.id not in _members(l)): raise HTTPException(404, "Loop not found")
-    return loop_json(db, l) if l.owner_id == u.id else {**loop_json(db, l), "invite": None}   # the code is the creator's to give
+    d = loop_json(db, l, viewer=u.id); return d if l.owner_id == u.id else {**d, **NOT_FOR_MEMBERS}
 class LoopPatch(BaseModel): status: str | None = Field(default=None, max_length=20); failReason: str | None = Field(default=None, max_length=1000); silent: bool | None = None; paidOnly: bool | None = None; note: str | None = Field(default=None, max_length=1000); versionB: dict | None = None
 @app.patch("/loops/{loop_id}")
 def patch_loop(loop_id: str, b: LoopPatch, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
@@ -387,7 +388,7 @@ def patch_loop(loop_id: str, b: LoopPatch, u: M.User = Depends(require("creator"
         l.paid_only = b.paidOnly
     if b.note: l.notes = [b.note, *l.notes][:100]
     if b.versionB and len(l.drafts) < 2: l.drafts = [*l.drafts, {**b.versionB, "version": "B"}]
-    db.commit(); return loop_json(db, l)
+    db.commit(); return loop_json(db, l, viewer=u.id)
 @app.post("/loops/{loop_id}/invite")
 def invite(loop_id: str, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
     from .loop_invites import make
@@ -401,7 +402,7 @@ def clone(loop_id: str, b: dict | None = None, u: M.User = Depends(require("crea
     if cid is not None and (not isinstance(cid, str) or not re.fullmatch(r"[\w-]{3,40}", cid)): raise HTTPException(422, "Bad loop id")
     if cid and db.get(M.Loop, cid): raise HTTPException(409, "Loop id exists")
     c = M.Loop(id=cid or M.nid("loop"), owner_id=u.id, title=l.title + " (clone)", template=l.template, size_limit=l.size_limit, min_score=l.min_score, drafts=l.drafts, members=[], dna=l.dna, notes=l.notes)   # they joined the other one, not this
-    db.add(c); db.flush(); audit(db, u.handle, "loop.clone", l.id); db.commit(); return loop_json(db, c)
+    db.add(c); db.flush(); audit(db, u.handle, "loop.clone", l.id); db.commit(); return loop_json(db, c, viewer=u.id)
 class ReactIn(BaseModel): memberId: str | None = Field(default=None, max_length=40); version: str = Field(max_length=1); kind: str = Field(max_length=10); text: str = Field(default="", max_length=500); anonymous: bool = False
 @app.post("/loops/{loop_id}/reactions")
 def react(loop_id: str, b: ReactIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -418,8 +419,8 @@ def react(loop_id: str, b: ReactIn, u: M.User = Depends(current_user), db: Sessi
     if b.kind not in ("share", "skip", "work", "forme") or b.version not in [d["version"] for d in l.drafts]: raise HTTPException(400, "Invalid reaction")
     if db.scalar(select(M.Reaction).where(M.Reaction.loop_id == l.id, M.Reaction.member_id == member, M.Reaction.version == b.version)): raise HTTPException(409, "You already reacted to this version.")
     r = M.Reaction(loop_id=l.id, member_id=member, version=b.version, kind=b.kind, text=b.text[:500], anonymous=b.anonymous); db.add(r)
-    if not l.silent: db.add(M.Notice(user_id=l.owner_id, kind="reaction", title=f"New reaction on Version {b.version}", body=f"“{b.text}”" if b.text else "Reaction without text", route="LoopDetail", params={"id": l.id}))
-    db.commit(); return {**loop_json(db, l), "invite": None}
+    if not l.silent: db.add(M.Notice(user_id=l.owner_id, kind="reaction", title=f"New reaction on Version {b.version}", body="Anonymous" if b.anonymous else f"“{b.text}”" if b.text else "Reaction without text", route="LoopDetail", params={"id": l.id}))
+    db.commit(); return {**loop_json(db, l, viewer=u.id), **NOT_FOR_MEMBERS}
 
 # ---------- approvals, publish, payouts ----------
 class ApprovalIn(BaseModel): action: str = Field(max_length=20); payload: str = Field(max_length=500)
@@ -440,10 +441,10 @@ def publish(loop_id: str, b: PublishIn, u: M.User = Depends(require("creator", "
     tok = consume_approval(db, u, b.approvalToken, "publish", f"{l.id}:{b.visibility}")
     l.status = "released"; p = M.Publish(loop_id=l.id, visibility=b.visibility, approver=u.handle, token_id=tok.jti); db.add(p)
     audit(db, u.handle, "publish", f"{l.title} · {b.visibility} · {tok.jti}"); db.commit()
-    return {"ok": True, "publish": {"loopId": l.id, "at": p.at, "visibility": p.visibility, "approver": p.approver, "tokenId": p.token_id}, "loop": loop_json(db, l)}
+    return {"ok": True, "publish": {"loopId": l.id, "at": p.at, "visibility": p.visibility, "approver": p.approver, "tokenId": p.token_id}, "loop": loop_json(db, l, viewer=u.id)}
 @app.post("/loops/{loop_id}/withdraw")
 def withdraw(loop_id: str, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
-    l = own_loop(db, u, loop_id); l.status = "locked"; audit(db, u.handle, "publish.withdraw", l.id); db.commit(); return loop_json(db, l)
+    l = own_loop(db, u, loop_id); l.status = "locked"; audit(db, u.handle, "publish.withdraw", l.id); db.commit(); return loop_json(db, l, viewer=u.id)
 def balance(db, u) -> int:
     """Withdrawable balance in paise, from the authoritative ledger (cleared earnings minus payouts requested/paid).
     Seeded demo Txn rows are display-only and never withdrawable."""
