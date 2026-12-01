@@ -60,8 +60,9 @@ def _complete(lim: dict, done: int, total: int) -> bool:
     if not total: return False
     return done >= total if lim["completeRule"] == "all" else done * 100 >= total * int(lim["percent"])
 
-def tj(db: Session, t: GlowTrail, me: M.User, full: bool = False) -> dict:
-    o = db.get(M.User, t.owner_id); pr = db.get(GlowTrailProgress, (t.id, me.id))
+_NOPE = object()
+def tj(db: Session, t: GlowTrail, me: M.User, full: bool = False, prog: dict | None = None) -> dict:
+    o = db.get(M.User, t.owner_id); pr = prog.get(t.id) if prog is not None else db.get(GlowTrailProgress, (t.id, me.id))
     d = {"id": t.id, "kind": t.kind, "title": t.title, "about": t.about, "category": t.category, "visibility": t.visibility, "status": t.status,
          "count": len(t.items), "owner": {"id": o.id, "handle": o.handle, "name": o.name} if o else None, "mine": t.owner_id == me.id,
          "progress": {"position": pr.position, "done": len(pr.done), "completed": pr.completed_at is not None} if pr else None,
@@ -123,8 +124,8 @@ def list_trails(kind: Literal["trail", "skill"], ownerId: str | None = Query(Non
     if ownerId != u.id: q = q.where(GlowTrail.visibility == "public")   # unlisted: by its link only
     rows = list(db.scalars(q.order_by(GlowTrail.at.desc()).limit(100)))
     V.warm([t.owner_id for t in rows])
-    if rows: db.scalars(select(GlowTrailProgress).where(GlowTrailProgress.trail_id.in_([t.id for t in rows]), GlowTrailProgress.user_id == u.id)).all()
-    return [tj(db, t, u) for t in rows if V.person(t.owner_id)]
+    prog = {p.trail_id: p for p in db.scalars(select(GlowTrailProgress).where(GlowTrailProgress.trail_id.in_([t.id for t in rows] or [""]), GlowTrailProgress.user_id == u.id))}
+    return [tj(db, t, u, prog=prog) for t in rows if V.person(t.owner_id)]
 
 @router.get("/trails/{tid}")
 def get_trail(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -154,7 +155,7 @@ def mine(kind: Literal["trail", "skill"] | None = None, u: M.User = Depends(curr
     V.warm([t.owner_id for t in ts.values()])
     for pr in rows:            # your own progress stays yours to see with the switch OFF (it is your data; the trail's steps stay closed)
         t = ts.get(pr.trail_id)
-        if t and (not kind or t.kind == kind) and V.person(t.owner_id): out.append(tj(db, t, u))
+        if t and (not kind or t.kind == kind) and V.person(t.owner_id): out.append(tj(db, t, u, prog={pr.trail_id: pr}))
     return out
 
 @router.get("/admin/glow/trails")
