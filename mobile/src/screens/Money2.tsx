@@ -1,5 +1,8 @@
+import { subView, type Sub } from '../lib/subscription';
+import { date } from '../lib/locale';
 // Admin-switchable money features. Each screen renders only when the server config enables it (money && feature).
 // Payments use the payment provider's hosted checkout (one checkout: the server picks the gateway) — no card data touches the app.
+import { Shine, Steps } from '../lib/motionKit';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking, StyleSheet, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -103,6 +106,23 @@ export function Stash({ navigation }: any) {
   );
 }
 
+// R44 #1: the person's own subscription — cancel at period end, resume, change plan from the next renewal (routes_subs).
+function ManageSub({ plans, show }: { plans: Plan[]; show: (m: string, k?: any) => void }) {
+  const [sub, setSub] = useState<Sub | null>(null); const [sure, setSure] = useState(false); const [busy, setBusy] = useState(false); const [noChange, setNoChange] = useState(false);
+  const load = () => { if (online()) call<any>('GET', '/me/subscription').then(r => setSub(r?.subscription ?? null)).catch(() => {}); };
+  useEffect(load, []);
+  const act = (path: string, body: any, done: string) => { setBusy(true); call<Sub>('POST', path, body).then(r => { setSub(r); setSure(false); show(done); }).catch((e: any) => { if (e?.status === 403 && path.endsWith('/change')) setNoChange(true); show(e?.message ?? 'Not changed. Please try again.', 'err'); }).finally(() => setBusy(false)); };
+  const v = subView(sub, t => date(t)); if (!v || !sub) return null;
+  return <Card style={{ marginBottom: 12, borderColor: C.mint }}>
+    <Row icon="check" tint="#0D795C" title={v.title} sub={v.line} />
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+      {v.actions.includes('cancel') ? <Btn small kind="ghost" disabled={busy} title={sure ? (v.endsNow ? 'Tap again to end it now' : 'Tap again to cancel') : 'Cancel subscription'} onPress={() => sure ? act('/me/subscription/cancel', undefined, v.endsNow ? 'Cancelled. Your perks end now.' : 'Cancelled. Your perks stay until the period ends.') : setSure(true)} /> : null}
+      {v.actions.includes('resume') ? <Btn small disabled={busy} title="Resume" onPress={() => act('/me/subscription/resume', undefined, 'Resumed')} /> : null}
+      {v.actions.includes('change') && !noChange ? plans.filter(p => p.id !== sub.planId && p.id !== sub.pendingPlan?.id).map(p => <Btn key={p.id} small kind="ghost" disabled={busy} title={`Switch to ${p.name} at renewal`} onPress={() => act('/me/subscription/change', { planId: p.id }, `Switches to ${p.name} at renewal`)} />) : null}
+    </View>
+  </Card>;
+}
+
 export function BackstagePass() {
   const on = useMoney('subscriptions'); const tr = useT(); const [plans, setPlans] = useState<Plan[]>([]); const [loading, setLoading] = useState(true); const [me, setMe] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const load = () => {
@@ -115,7 +135,7 @@ export function BackstagePass() {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={tr('name.subscription', 'Backstage Pass')} sub="Support creators, unlock extras" />
-      {me?.subscription ? <Card style={{ marginBottom: 12, borderColor: C.mint }}><Row icon="check" tint="#0D795C" title={`Active · ${me.subscription.planId}`} sub={`Renews ${new Date(me.subscription.renewsAt).toDateString()}`} /></Card> : null}
+      <Shine motionKey="both.subscription_badge" loops={2}><ManageSub plans={plans} show={show} /></Shine>
       <Text style={T.tiny}>PAY SECURELY</Text><PayMethods />
       {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} /></View> : null}
       {loading && !plans.length ? <ActivityIndicator color={C.violet} style={{ marginVertical: 24 }} /> : null}
@@ -199,6 +219,7 @@ export function RefundRequests({ route }: any) {
         : !rows.length ? <Text style={T.small}>No refund requests.</Text>
         : rows.map(r => <Card key={r.id} style={{ marginBottom: 8 }}>
             <Text style={T.h3}>{r.ticket ?? 'Refund'} · ₹{((r.refund?.amount ?? r.orderAmount ?? 0) / 100).toLocaleString('en-IN')}</Text>
+            {r.status === 'rejected' || r.status === 'failed' ? null : <Steps motionKey="both.refund_status" steps={['Requested', 'Approved', 'Refunded']} reached={({ requested: 0, approved: 1, refunded: 2 } as Record<string, number>)[r.status] ?? 0} style={{ marginVertical: 6 }} />}
             <Text style={T.small}>{RSTATUS[r.status] ?? r.status}{r.message ? ` · ${r.message}` : ''}</Text>
             <Text style={[T.small, { color: C.inkSoft }]}>{new Date(r.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}{r.refund?.providerRef ? ` · ref ${r.refund.providerRef}` : ''}</Text>
           </Card>)}

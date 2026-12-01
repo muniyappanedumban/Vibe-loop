@@ -1,5 +1,8 @@
+import { canLike, canComment, controlsOn, COMMENTS_OFF } from '../lib/postInteractions';
 import { TopicsBar } from '../components/TopicsBar';
 import { autoMore, offerMore } from '../lib/topics';
+import { isDoubleTap, doubleTapReacts } from '../lib/doubleTap';
+import { MotionArt } from '../components/MotionArt';
 import { tabAlias } from '../lib/tabs';
 import { useLiveSync } from '../lib/sync';
 import { SparkExtras } from '../chat/screens/Parity';
@@ -8,7 +11,7 @@ import { withParams } from '../components/RouteGuard';
 import { BlinkStickers } from '../components/BlinkStickers';
 import React, { useEffect, useRef, useState } from 'react';
 import { BoostedTag } from './Boost';
-import { FadeInUp, SkeletonCard, Pulse } from '../lib/motion';
+import { FadeInUp, SkeletonCard, Pulse, Fx, useMotion } from '../lib/motion';
 import { View, Text, Pressable, ScrollView, StyleSheet, FlatList, useWindowDimensions, TextInput } from 'react-native';
 import { FeedDial, MoodAvatar, CanvasAudio } from '../components/Signature';
 import { AudioPost, SoundChip } from '../components/AudioPost';
@@ -80,6 +83,9 @@ export function SparkRow({ navigation }: any) {
 
 const WHY_ICON: Record<string, any> = { boost: 'bolt', relationship: 'users', interaction: 'chat', category: 'hash', engagement: 'heart', recency: 'clock', completion: 'play', popular: 'flame' };  // codes from GET /posts/{id}/why
 export function PostCard({ p, navigation, inDetail = false, active = true }: { p: Post; navigation: any; inDetail?: boolean; active?: boolean }) {
+  const moLike = useMotion('glow.like'); const moSave = useMotion('glow.save_post'); const moShare = useMotion('glow.share_sent');
+  const moPoll = useMotion('glow.poll_vote'); const moHide = useMotion('glow.hide_post'); const moNi = useMotion('glow.not_interested'); const moMenu = useMotion('glow.post_menu'); const moUnlike = useMotion('glow.unlike'); const moTap = useMotion('glow.double_tap_photo');
+  const [sharedTap, setSharedTap] = useState(0);   // glow.share_sent: only MY share slides the icon, not other people's live shares
   const tight = useWindowDimensions().width < 360; // 320–359dp phones: tighter action row so Save never spills off the card
   const st = useSocial(); const c = creator(p.by); const mine = st.myReacts[p.id]; const [pick, setPick] = useState(false); const [cm, setCm] = useState('');
   const mv = useMediaViewer(); const slide = React.useRef(0); const playHere = active && !mv.isOpen;
@@ -101,6 +107,10 @@ export function PostCard({ p, navigation, inDetail = false, active = true }: { p
       .catch(e => setOops(e?.message || 'Vote failed — try again')).finally(() => setVoting(null));
   };
   const p2c = useFeature('post2chat') && online();
+  const ctlOn = useConfig(x => controlsOn(x.cfg.features));   // R44 #6: author's like/comment switches (OFF by default)
+  const setTurnOff = (k: 'likesOff' | 'commentsOff', v: boolean) => apiCall<any>('PATCH', `/posts/${p.id}`, { [k]: v })
+    .then(() => useSocial.setState(x => ({ posts: x.posts.map(q => q.id === p.id ? { ...q, [k]: v } : q) })))
+    .catch((e: any) => setNo(e?.message ?? 'Not changed. Please try again.'));
   const following = st.following.includes(p.by);
   // "Not interested" + "Why am I seeing this?" (admin switch features.notInterested). Hiding is undoable.
   const niOn = useFeature('notInterested') && online() && p.by !== 'me';
@@ -112,14 +122,14 @@ export function PostCard({ p, navigation, inDetail = false, active = true }: { p
   const notInterested = (reason: 'post' | 'author' | 'topic', why?: string) => apiCall<any>('POST', `/posts/${p.id}/not-interested`, { reason, ...(why ? { why } : {}) }).then(r => { setGone({ reason: r.reason ?? reason, target: r.target ?? (reason === 'post' ? p.id : p.by) }); setMenu(false); }).catch(() => setMenu(false));
   const showWhy = () => apiCall<any>('GET', `/posts/${p.id}/why`).then(r => setWhy({ reasons: (r.reasons ?? []).map((x: any) => (typeof x === 'string' ? x : x.text ?? x.label ?? String(x))), details: r.details, feedDial: r.feedDial, boost: r.boost })).catch(() => setWhy({ reasons: ['Ranking details aren\'t available right now.'] }));
   if (gone) return (
-    <Card style={{ marginBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+    <Fx on={['archived', 'muted'].includes(gone.reason as string) ? moHide : moNi} kind="rise"><Card style={{ marginBottom: S.lg, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <Icon name="eye" size={18} color={C.inkSoft} />
       <Text style={[T.small, { flex: 1 }]}>{(gone.reason as string) === 'archived' ? 'Archived — only you can see it now (Me → Archive).' : (gone.reason as string) === 'muted' ? `${c.name} is muted for 7 days.` : gone.reason === 'author' ? `You'll see less from ${c.name}.` : 'Got it — you\'ll see fewer posts like this.'}</Text>
       <Pressable onPress={() => ((gone.reason as string) === 'archived' ? apiCall('POST', `/posts/${p.id}/unarchive`) : (gone.reason as string) === 'muted' ? apiCall('DELETE', `/me/content-prefs/${gone.target}`) : apiCall('DELETE', `/me/not-interested/${gone.reason}/${encodeURIComponent(gone.target)}`)).then(() => setGone(null)).catch(() => setGone(null))} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>Undo</Text></Pressable>
-    </Card>);
+    </Card></Fx>);
   return (
-    <Card style={{ padding: 0, overflow: 'hidden', marginBottom: 16 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 }}>
+    <Card style={{ padding: 0, overflow: 'hidden', marginBottom: S.lg }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: S.md }}>
         <Pressable onPress={openAuthor} accessibilityRole="button" accessibilityLabel={`Open ${c.name}'s profile`}><MoodAvatar userId={p.by === 'me' ? useSession.getState().activeId ?? undefined : p.by} name={c.name} hue={c.hue} size={40} /></Pressable>
         <View style={{ flex: 1 }}>
           <Text style={{ fontWeight: '700' }} onPress={openAuthor}>{c.name} {'badge' in c && c.badge ? <Icon name="shield" size={13} color={C.violet} /> : null}</Text>
@@ -127,52 +137,54 @@ export function PostCard({ p, navigation, inDetail = false, active = true }: { p
           {(p as any).boosted ? <View style={{ alignSelf: 'flex-start', marginTop: 2 }}><BoostedTag label={(p as any).boostLabel} /></View> : null}
         </View>
         {p.by !== 'me' ? <Chip label={followLabel(st, p.by)} active={followLabel(st, p.by) === 'Follow'} onPress={() => st.follow(p.by)} /> : <Pressable onPress={togglePin} disabled={pinBusy} accessibilityRole="button" accessibilityState={{ busy: pinBusy, selected: !!(p as any).pinned }} accessibilityLabel="Pin to profile (Pin 3)"><Tag label={(p as any).pinned ? 'PINNED' : 'PIN'} /></Pressable>}
-        <Pressable onPress={() => { setMenu(!menu); setWhy(null); setSure(false); }} hitSlop={10} accessibilityRole="button" accessibilityLabel="Post options"><Icon name="more" size={20} color={C.inkSoft} /></Pressable>
+        <Pressable onPress={() => { setMenu(!menu); setWhy(null); setSure(false); }} hitSlop={10} accessibilityRole="button" accessibilityLabel="Post options"><Fx on={moMenu} kind="pop" changesOnly trigger={menu}><Icon name="more" size={20} color={C.inkSoft} /></Fx></Pressable>
       </View>
       {menu ? <View style={s.niMenu}>
         {p.by === 'me' ? (<>
           <Pressable onPress={() => { setMenu(false); navigation.navigate('EditPost', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="wand" size={16} color={C.ink} /><Text style={s.niT}>Edit post · caption, photos, videos</Text></Pressable>
           {(p as any).audience !== 'quiet' && (p as any).audience !== 'circle' ? <Pressable onPress={() => { setMenu(false); navigation.navigate('BoostCreate', { targetKind: 'post', targetId: p.id, title: p.text }); }} style={s.niRow} accessibilityRole="button"><Icon name="bolt" size={16} color={C.ink} /><Text style={s.niT}>Boost this · reach more people</Text></Pressable> : null}
           {(p as any).audience !== 'quiet' && (p as any).audience !== 'circle' ? <Pressable onPress={() => { setMenu(false); navigation.navigate('BusinessCampaignNew', { postId: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="chart" size={16} color={C.ink} /><Text style={s.niT}>Advertise this Drop · Adforge campaign</Text></Pressable> : null}
+          {ctlOn ? <Pressable onPress={() => setTurnOff('likesOff', canLike(p))} style={s.niRow} accessibilityRole="switch" accessibilityState={{ checked: !canLike(p) }}><Icon name="heart" size={16} color={C.ink} /><Text style={s.niT}>{canLike(p) ? 'Turn off likes' : 'Turn likes back on'}</Text></Pressable> : null}
+          {ctlOn ? <Pressable onPress={() => setTurnOff('commentsOff', canComment(p))} style={s.niRow} accessibilityRole="switch" accessibilityState={{ checked: !canComment(p) }}><Icon name="comment" size={16} color={C.ink} /><Text style={s.niT}>{canComment(p) ? 'Turn off comments' : 'Turn comments back on'}</Text></Pressable> : null}
           <Pressable onPress={() => { setNo(null); apiCall('POST', `/posts/${p.id}/archive`).then(() => { setMenu(false); setGone({ reason: 'archived', target: p.id } as any); }).catch((e: any) => setNo(`Not archived. ${e?.message ?? 'Please try again.'}`)); }} style={s.niRow} accessibilityRole="button"><Icon name="eye" size={16} color={C.ink} /><Text style={s.niT}>Archive · only you can see it</Text></Pressable>
           <Pressable onPress={() => { if (!sure) return setSure(true); st.deletePost(p.id); setMenu(false); }} style={s.niRow} accessibilityRole="button" accessibilityLabel={sure ? 'Confirm delete post' : 'Delete post'}>
             <Icon name="trash" size={16} color={C.danger} /><Text style={[s.niT, { color: C.danger }]}>{sure ? 'Tap again to delete for good' : 'Delete post'}</Text></Pressable>
         </>) : (<>
           {(p as any).mediaKind === 'video' && !(p as any).edit?.duetOf && require('../lib/config').feature('duets') ? <Pressable onPress={() => { setMenu(false); navigation.navigate('Duet', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="play" size={16} color={C.ink} /><Text style={s.niT}>Duet with this video</Text></Pressable> : null}
           {niOn ? <Pressable onPress={() => setNiAsk(!niAsk)} style={s.niRow} accessibilityRole="button"><Icon name="close" size={16} color={C.ink} /><Text style={s.niT}>Not interested in this post</Text></Pressable> : null}
-          {niOn && niAsk ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 12, paddingBottom: 8 }}>{WHY.map(([k, l]) => <Chip key={k} label={l} onPress={() => notInterested('post', k)} />)}<Chip label="Skip" onPress={() => notInterested('post')} /></View> : null}
+          {niOn && niAsk ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: S.md, paddingBottom: S.sm }}>{WHY.map(([k, l]) => <Chip key={k} label={l} onPress={() => notInterested('post', k)} />)}<Chip label="Skip" onPress={() => notInterested('post')} /></View> : null}
           {niOn && (p as any).interest ? <Pressable onPress={() => notInterested('topic', 'topic')} style={s.niRow} accessibilityRole="button"><Icon name="hash" size={16} color={C.ink} /><Text style={s.niT}>Fewer posts about {(p as any).interest}</Text></Pressable> : null}
           {niOn ? <Pressable onPress={() => mute('7d')} style={s.niRow} accessibilityRole="button"><Icon name="bell" size={16} color={C.ink} /><Text style={s.niT} numberOfLines={1}>Mute {c.name} for 7 days</Text></Pressable> : null}
           {niOn ? <Pressable onPress={() => notInterested('author')} style={s.niRow} accessibilityRole="button"><Icon name="user" size={16} color={C.ink} /><Text style={s.niT} numberOfLines={1}>Show less from {c.name}</Text></Pressable> : null}
           {niOn ? <Pressable onPress={showWhy} style={s.niRow} accessibilityRole="button"><Icon name="bulb" size={16} color={C.ink} /><Text style={s.niT}>Why am I seeing this?</Text></Pressable> : null}
           <Pressable onPress={() => { setNo(null); if (!online()) return setNo('Sign in to send a report.'); sendReport(apiCall, p.id, 'Reported from the feed', setReported, setNo); }} disabled={reported !== 'idle'} style={s.niRow} accessibilityRole="button"><Icon name="flag" size={16} color={C.ink} /><Text style={s.niT}>{reportWords(reported, 'Report post', 'Reported — our team will review it')}</Text></Pressable>
         </>)}
-        {no ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, padding: 12 }]}>{no}</Text> : null}
-        {why ? <View style={{ paddingHorizontal: 12, paddingBottom: 10 }}>
-          <Text style={[T.tiny, { marginTop: 4 }]}>WHY YOU'RE SEEING THIS</Text>
+        {no ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, padding: S.md }]}>{no}</Text> : null}
+        {why ? <View style={{ paddingHorizontal: S.md, paddingBottom: 10 }}>
+          <Text style={[T.tiny, { marginTop: S.xs }]}>WHY YOU'RE SEEING THIS</Text>
           {(why.details?.length ? why.details : why.reasons.map(t => ({ code: 'reason', text: t }))).map((d, i) => (
-            <View key={i} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginTop: 6 }}>
+            <View key={i} style={{ flexDirection: 'row', gap: S.sm, alignItems: 'flex-start', marginTop: 6 }}>
               <Icon name={WHY_ICON[d.code] ?? 'bulb'} size={14} color={d.code === 'boost' ? C.lime : C.violet} /><Text style={[T.small, { flex: 1 }]}>{d.text}</Text></View>))}
           {!why.reasons.length && !why.details?.length ? <Text style={T.small}>It's a fresh post from your network.</Text> : null}
-          {why.feedDial?.text ? <Text style={[T.small, { marginTop: 8 }]}>🎛 {why.feedDial.text}</Text> : null}
-          {why.boost ? <View style={{ marginTop: 8, backgroundColor: '#FDE7F1', borderRadius: 10, padding: 8 }}><Text style={[T.small, { color: C.ink }]}>{why.boost.note}</Text>
+          {why.feedDial?.text ? <Text style={[T.small, { marginTop: S.sm }]}>🎛 {why.feedDial.text}</Text> : null}
+          {why.boost ? <View style={{ marginTop: S.sm, backgroundColor: '#FDE7F1', borderRadius: R.sm, padding: S.sm }}><Text style={[T.small, { color: C.ink }]}>{why.boost.note}</Text>
             <Pressable onPress={() => apiCall<any>('GET', '/me/feed-dial').then(d => apiCall('PUT', '/me/feed-dial', { friends: d.friends, hype: d.hype, boosts: false })).then(() => setBoostsOff(true)).catch((e: any) => setNo(`Boosted posts are still on. ${e?.message ?? 'Please try again.'}`))} disabled={boostsOff} accessibilityRole="button" style={{ marginTop: 6 }}>
               <Text style={{ color: C.violet, fontWeight: '700' }}>{boostsOff ? 'Boosted posts turned off ✓' : 'Turn off boosted posts'}</Text></Pressable></View> : null}
-          <Pressable onPress={() => { setMenu(false); navigation.navigate('Main', { screen: tabAlias('Home') }); }} accessibilityRole="button"><Text style={[T.small, { marginTop: 8, color: C.violet, fontWeight: '700' }]}>Tune your Streamdial on Home →</Text></Pressable></View> : null}
+          <Pressable onPress={() => { setMenu(false); navigation.navigate('Main', { screen: tabAlias('Home') }); }} accessibilityRole="button"><Text style={[T.small, { marginTop: S.sm, color: C.violet, fontWeight: '700' }]}>Tune your Streamdial on Home →</Text></Pressable></View> : null}
       </View> : null}
       {(p.kind as string) === 'question' ? <QuestionCard p={p} onAnswer={() => navigation.navigate('PostDetail', { id: p.id })} /> : (p.kind as string) === 'link' ? <LinkCard p={p} /> : p.kind === 'thought' ? (
         <View style={[s.thought, { backgroundColor: p.bg ?? C.violet }, thoughtAr((p as any).canvas?.aspect)]}><Text style={s.thoughtT}>{p.text}</Text></View>
       ) : p.kind === 'audio' && p.mediaUrl ? <AudioPost url={p.mediaUrl} text={p.text} durationSec={(p as any).durationSec} /> : (
         <Pressable onPress={() => { const n = Date.now();
-          if (n - lastTap.current < 320) { if (openT.current) clearTimeout(openT.current); openT.current = null; if (st.myReacts[p.id] !== 'heart') st.react(p.id, 'heart'); setBurst(true); setTimeout(() => setBurst(false), 650); lastTap.current = 0; return; }
+          if (isDoubleTap(n, lastTap.current)) { if (openT.current) clearTimeout(openT.current); openT.current = null; if (canLike(p)) { if (doubleTapReacts(st.myReacts[p.id])) st.react(p.id, 'heart'); setBurst(true); setTimeout(() => setBurst(false), 650); } lastTap.current = 0; return; }
           lastTap.current = n; openT.current = setTimeout(() => { openT.current = null; silenceFeed(); if (!inDetail) return navigation.navigate('PostDetail', { id: p.id }); const n0 = p.media && p.media.length > 1 ? slide.current : 0; const m0 = p.media?.[n0]; const u = m0?.url ?? p.mediaUrl; if (u) mv.open({ uri: mediaUri(u)!, kind: (m0?.kind ?? ((p as any).mediaKind === 'video' ? 'video' : 'image')) as any, caption: p.text || undefined, edit: n0 === 0 ? (p as any).edit : null, photoEdit: (p as any).canvas?.photos?.[n0] ?? undefined }); }, 330); }} onLongPress={() => p.kind === 'motion' && navigation.navigate('Main', { screen: tabAlias('Motion') })} accessibilityHint={inDetail ? "Double tap to like" : "Tap to open, double tap to like"}>
-          {p.media && p.media.length > 1 ? <View><Carousel items={p.media} lens={p.lens} place={p.place} hue={p.hue} edit={(p as any).edit} photos={(p as any).canvas?.photos} h={360} sound={inDetail} active={playHere} onIndex={i => { slide.current = i; }} />{burst ? <View style={s.burstSmall} pointerEvents="none"><VibeMoji id={7} size={96} /></View> : null}</View> :
+          {p.media && p.media.length > 1 ? <View><Carousel items={p.media} lens={p.lens} place={p.place} hue={p.hue} edit={(p as any).edit} photos={(p as any).canvas?.photos} h={360} sound={inDetail} active={playHere} onIndex={i => { slide.current = i; }} />{burst ? <View style={s.burstSmall} pointerEvents="none"><Fx on={moTap} kind="pop"><VibeMoji id={7} size={96} /></Fx></View> : null}</View> :
           (p as any).edit?.duetOf && !(p as any).edit?.rendered && (p as any).edit?.duetMediaUrl ? <DuetPlayer post={p} h={440} /> :
           (p as any).mediaKind === 'video' && p.mediaUrl ? <VideoClip uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={p.lens} city={p.place} h={440} sound={inDetail} localSound={!inDetail} active={playHere} /> :
-          p.mediaUrl && (p as any).canvas?.photos?.[0] ? <EditedMedia uri={mediaUri(p.mediaUrl)!} edit={(p as any).canvas.photos[0]} minAr={0.8}><CanvasText stickers={(p as any).canvas?.stickers} />{burst ? <View style={s.burstSmall}><VibeMoji id={7} size={96} /></View> : null}</EditedMedia> :
+          p.mediaUrl && (p as any).canvas?.photos?.[0] ? <EditedMedia uri={mediaUri(p.mediaUrl)!} edit={(p as any).canvas.photos[0]} minAr={0.8}><CanvasText stickers={(p as any).canvas?.stickers} />{burst ? <View style={s.burstSmall}><Fx on={moTap} kind="pop"><VibeMoji id={7} size={96} /></Fx></View> : null}</EditedMedia> :
           <Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} city={p.place?.split(',').pop()?.trim()} h={p.kind === 'motion' ? 420 : 340}>
             <CanvasText stickers={(p as any).canvas?.stickers} />
-            {burst ? <View style={s.burstSmall}><VibeMoji id={7} size={96} /></View> : null}
+            {burst ? <View style={s.burstSmall}><Fx on={moTap} kind="pop"><VibeMoji id={7} size={96} /></Fx></View> : null}
             {p.kind === 'motion' ? <View style={s.playBadge}><Icon name="play" size={16} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{compact(p.views)}</Text></View> : null}
             {p.kind === 'carousel' ? <View style={s.dots}>{Array.from({ length: p.slides ?? 3 }).map((_, i) => <View key={i} style={[s.dot, i === 0 && { backgroundColor: '#fff', width: 16 }]} />)}</View> : null}
           </Media>}
@@ -183,26 +195,26 @@ export function PostCard({ p, navigation, inDetail = false, active = true }: { p
       {inDetail ? mv.viewer : null}
       <SoundChip sound={(p as any).sound} navigation={navigation} />
       <ProductTags postId={p.id} count={((p as any).canvas?.products ?? []).length} navigation={navigation} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: tight ? 9 : 14, paddingHorizontal: tight ? 12 : 14, paddingTop: 12 }}>
-        <Pressable accessibilityRole="button" onPress={() => setPick(!pick)} onLongPress={() => setPick(true)} accessibilityLabel="React" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          {mine ? <VibeMoji id={mine.startsWith('m') ? Number(mine.slice(1)) : REACTIONS.find(r => r.key === mine)!.id} size={26} /> : <Icon name="heart" size={24} />}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: tight ? 9 : 14, paddingHorizontal: tight ? 12 : 14, paddingTop: S.md }}>
+        {canLike(p) ? <Pressable accessibilityRole="button" onPress={() => setPick(!pick)} onLongPress={() => setPick(true)} accessibilityLabel="React" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Fx on={mine ? moLike : moUnlike} kind={mine ? 'pop' : 'drop'} changesOnly trigger={mine ?? ''}>{mine ? <VibeMoji id={mine.startsWith('m') ? Number(mine.slice(1)) : REACTIONS.find(r => r.key === mine)!.id} size={26} /> : <Icon name="heart" size={24} />}</Fx>
           <Text style={{ fontWeight: '700' }}>{reactionText(p, compact)}</Text>
-        </Pressable>
+        </Pressable> : null}
         <Pressable accessibilityRole="button" onPress={() => online() ? navigation.navigate('Comments', { id: p.id }) : undefined} accessibilityLabel="Comments" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="comment" size={23} /><Text style={{ fontWeight: '700' }}>{p.comments.length}</Text></Pressable>
-        <Pressable accessibilityRole="button" onPress={() => { st.share(p.id); shareOutside(p); }} accessibilityLabel="Share" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="send" size={22} /><Text style={{ fontWeight: '700' }}>{p.shares}</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => { st.share(p.id); setSharedTap(n => n + 1); shareOutside(p); }} accessibilityLabel="Share" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Fx on={moShare} kind="slide" changesOnly trigger={sharedTap}><Icon name="send" size={22} /></Fx><Text style={{ fontWeight: '700' }}>{p.shares}</Text></Pressable>
         <View style={{ flex: 1 }} />
         {p2c ? <Pressable accessibilityRole="button" onPress={() => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text })} onLongPress={() => { const last = [...chat.convsSorted()][0]; if (last) chat.share(last.id, 'post', p.id).then(() => setHop(`Sent to ${last.title}`)).catch(() => {}); }} accessibilityLabel="Send to chat (long-press: Hop Share to your latest chat)" style={{ marginRight: tight ? 4 : 12 }}><Icon name="chat" size={23} color={C.violet} /></Pressable> : null}
-        <Pressable accessibilityRole="button" onPress={() => st.save(p.id)} onLongPress={() => online() && navigation.navigate('SaveStack', { add: p.id })} accessibilityLabel="Save (long-press for Save Stack)"><Icon name="bookmark" size={23} color={st.saved.includes(p.id) ? C.violet : C.ink} /></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => st.save(p.id)} onLongPress={() => online() && navigation.navigate('SaveStack', { add: p.id })} accessibilityLabel="Save (long-press for Save Stack)"><Fx on={moSave} kind="pop" changesOnly trigger={st.saved.includes(p.id)}><Icon name="bookmark" size={23} color={st.saved.includes(p.id) ? C.violet : C.ink} /></Fx></Pressable>
       </View>
       <ReactionSheet kind="vibe" open={lib} onClose={() => setLib(false)} onPick={id => { st.react(p.id, `m${id}`); setPick(false); }} />
-      {reactionsShown(p) && Object.keys(p.reactions).some(k => k.startsWith('m') && p.reactions[k] > 0) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, paddingHorizontal: 14, paddingTop: 8 }}>{Object.entries(p.reactions).filter(([k, n]) => k.startsWith('m') && n > 0).slice(0, 8).map(([k, n]) => <View key={k} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.bg, borderRadius: 999, paddingRight: 6 }}><VibeMoji id={Number(k.slice(1))} size={22} /><Text style={{ fontSize: 11, fontWeight: '700' }}>{n}</Text></View>)}</View> : null}
+      {reactionsShown(p) && Object.keys(p.reactions).some(k => k.startsWith('m') && p.reactions[k] > 0) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, paddingHorizontal: 14, paddingTop: S.sm }}>{Object.entries(p.reactions).filter(([k, n]) => k.startsWith('m') && n > 0).slice(0, 8).map(([k, n]) => <View key={k} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.bg, borderRadius: R.pill, paddingRight: 6 }}><VibeMoji id={Number(k.slice(1))} size={22} /><Text style={{ fontSize: 11, fontWeight: '700' }}>{n}</Text></View>)}</View> : null}
       {(p as any).poll ? (
         <View style={{ marginHorizontal: 14, marginTop: 10, padding: 10, borderRadius: 14, backgroundColor: C.bg }}>
           <Text style={{ fontWeight: '700', marginBottom: 6 }}>{(p as any).poll.q}</Text>
           {(p as any).poll.options.map((o: any, i: number) => { const tot = (p as any).poll.options.reduce((a: number, x: any) => a + (x.votes || 0), 0) || 1; return (
-            <Pressable accessibilityRole="button" key={i} onPress={() => vote(i)} disabled={voting !== null} accessibilityState={{ busy: voting === i, disabled: voting !== null }} style={{ opacity: voting !== null && voting !== i ? 0.6 : 1, height: 38, borderRadius: 10, marginTop: 5, overflow: 'hidden', backgroundColor: C.surface, justifyContent: 'center', paddingHorizontal: 10 }} accessibilityLabel={`Vote ${o.text}`}>
+            <Pressable accessibilityRole="button" key={i} onPress={() => vote(i)} disabled={voting !== null} accessibilityState={{ busy: voting === i, disabled: voting !== null }} style={{ opacity: voting !== null && voting !== i ? 0.6 : 1, height: 38, borderRadius: R.sm, marginTop: 5, overflow: 'hidden', backgroundColor: C.surface, justifyContent: 'center', paddingHorizontal: 10 }} accessibilityLabel={`Vote ${o.text}`}>
               <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${((o.votes || 0) / tot) * 100}%`, backgroundColor: C.violetSoft }} />
-              <Text style={{ fontWeight: '700' }}>{voting === i ? '… ' : (p as any).poll.myVote === i ? '✓ ' : ''}{o.text} · {o.votes || 0}</Text>
+              <Fx on={moPoll} kind="pop" changesOnly trigger={(p as any).poll.myVote === i}><Text style={{ fontWeight: '700' }}>{voting === i ? '… ' : (p as any).poll.myVote === i ? '✓ ' : ''}{o.text} · {o.votes || 0}</Text></Fx>
             </Pressable>); })}
         </View>) : null}
       {pick ? (
@@ -214,9 +226,9 @@ export function PostCard({ p, navigation, inDetail = false, active = true }: { p
       ) : null}
       {hop ? <Text style={{ paddingHorizontal: 14, paddingTop: 6, color: '#0D795C', fontWeight: '700' }}>Hop Share · {hop}</Text> : null}
       {oops ? <Text style={{ paddingHorizontal: 14, paddingTop: 6, color: C.danger, fontWeight: '700' }} accessibilityLiveRegion="polite">{oops}</Text> : null}
-      {p.kind !== 'thought' ? <Text style={{ paddingHorizontal: 14, paddingTop: 8, lineHeight: 20 }}><Text style={{ fontWeight: '700' }}>{c.handle}{p.collab ? ` × ${p.collab}` : ''} </Text>{p.text}</Text> : null}
+      {p.kind !== 'thought' ? <Text style={{ paddingHorizontal: 14, paddingTop: S.sm, lineHeight: 20 }}><Text style={{ fontWeight: '700' }}>{c.handle}{p.collab ? ` × ${p.collab}` : ''} </Text>{p.text}</Text> : null}
       {p.sound || (p.lat != null && p.lng != null) || p.audience === 'circle' ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 14, paddingTop: 8 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 14, paddingTop: S.sm }}>
           {p.sound ? <Tag label={`SOUND · ${p.sound}`} color={C.pink} bg={C.pinkSoft} /> : null}
           {p.audience === 'circle' ? <Tag label="CIRCLE ONLY" color="#0D795C" bg={C.mintSoft} /> : null}
           {p.lat != null && p.lng != null ? <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`)} accessibilityRole="link"><Tag label="OPEN MAP" /></Pressable> : null}
@@ -224,14 +236,14 @@ export function PostCard({ p, navigation, inDetail = false, active = true }: { p
       {p.comments.filter(x => x.moji != null || x.mediaUrl || x.text?.trim()).slice(-2).map((x, i) => {
         // Rich Replies (#STUDIO-014): a VibeMoji or photo comment has empty text — show the moji / a photo chip instead of a bare handle
         const moji = x.moji ?? parseSticker(x.text)?.id;
-        if (moji != null || x.mediaUrl) return <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingTop: 4 }}><Text style={{ fontWeight: '700', color: C.ink }}>{creator(x.by).handle}</Text>{moji != null ? <VibeMoji id={moji} size={28} /> : null}{x.mediaUrl ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="image" size={14} color={C.inkSoft} /><Text style={{ color: C.inkSoft }}>photo reply</Text></View> : null}{x.text?.trim() && !parseSticker(x.text) ? <Text style={{ color: C.inkSoft, flexShrink: 1 }} numberOfLines={1}>{x.text}</Text> : null}</View>;
-        return <Text key={i} style={{ paddingHorizontal: 14, paddingTop: 4, color: C.inkSoft }}><Text style={{ fontWeight: '700', color: C.ink }}>{creator(x.by).handle} </Text>{x.text}</Text>;
+        if (moji != null || x.mediaUrl) return <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingTop: S.xs }}><Text style={{ fontWeight: '700', color: C.ink }}>{creator(x.by).handle}</Text>{moji != null ? <VibeMoji id={moji} size={28} /> : null}{x.mediaUrl ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.xs }}><Icon name="image" size={14} color={C.inkSoft} /><Text style={{ color: C.inkSoft }}>photo reply</Text></View> : null}{x.text?.trim() && !parseSticker(x.text) ? <Text style={{ color: C.inkSoft, flexShrink: 1 }} numberOfLines={1}>{x.text}</Text> : null}</View>;
+        return <Text key={i} style={{ paddingHorizontal: 14, paddingTop: S.xs, color: C.inkSoft }}><Text style={{ fontWeight: '700', color: C.ink }}>{creator(x.by).handle} </Text>{x.text}</Text>;
       })}
       <View style={{ paddingHorizontal: 10 }}><SuggestBar text={cm} kind="vibe" onPick={m => { st.comment(p.id, stickerToken('vibe', m)); setCm(''); }} /></View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12 }}>
+      {!canComment(p) ? <Text style={[T.small, { padding: S.md }]} accessibilityRole="text">{COMMENTS_OFF}</Text> : <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, padding: S.md }}>
         <TextInput value={cm} onChangeText={setCm} placeholder="Add a comment…" placeholderTextColor="#A6A2BC" style={s.cIn} />
         <Pressable accessibilityRole="button" onPress={() => { if (cm.trim()) { st.comment(p.id, cm.trim()); setCm(''); } }} accessibilityLabel="Post comment"><Text style={{ color: C.violet, fontWeight: '700' }}>Post</Text></Pressable>
-      </View>
+      </View>}
     </Card>
   );
 }
@@ -300,6 +312,7 @@ export function Home({ navigation }: any) {
   useEffect(() => { if (online()) apiCall<any>('GET', '/me/creator/analytics?days=7').then(setWeek).catch(() => setWeek(null)); }, []);
   return (
     <Screen onEndReached={endReached} onScrollY={onScrollY}>
+      <MotionArt slot="admin.festival_header" motionKey="admin.festival_header" kind="float" style={{ width: '100%', height: 64, marginBottom: 6 }} />
       {/* v7 Glow home: one floating top card (Me · Glow⇄Hush · Search · Pings) — Hush is reached through the switch only */}
       <View style={[s.topCard, shadow, narrow && { gap: 3, paddingHorizontal: 5 }]}>
         <Pressable onPress={() => navigation.navigate('Main', { screen: tabAlias('Profile') })} accessibilityRole="button" accessibilityLabel="Your profile"><Avatar name={me?.name ?? 'Me'} hue={me?.hue ?? 260} size={38} ring /></Pressable>
@@ -316,27 +329,27 @@ export function Home({ navigation }: any) {
       <OutboxBanner onPress={() => navigation.navigate('Outbox')} />
       <PromoSlot placement="home_banner" />
       <SparkRow navigation={navigation} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginTop: S.lg }}>{tabs.map(f => <Chip key={f} label={f} active={feed === f} onPress={() => setFeed(f)} />)}</ScrollView>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginTop: S.lg }}>{tabs.map(f => <Chip key={f} label={f} active={feed === f} onPress={() => setFeed(f)} />)}</ScrollView>
       {feed === 'For You' ? <FeedDial onChanged={() => fetchTab(0)} /> : null}
-      {feed === 'Mood' ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginTop: 8 }}>{MOODS.map(m => <Chip key={m} label={m} icon="smile" active={mood === m} onPress={() => setMood(m)} />)}</ScrollView> : null}
+      {feed === 'Mood' ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginTop: S.sm }}>{MOODS.map(m => <Chip key={m} label={m} icon="smile" active={mood === m} onPress={() => setMood(m)} />)}</ScrollView> : null}
       {feed === 'Topics' ? <TopicsBar onChange={() => setTopicsRev(n => n + 1)} onError={m => show(m, 'err')} /> : null}
-      {feed === 'Topics' && srv.key === key && !srv.loading && offerMore(srv.items.length, srv.next, autoTries.current) ? <Btn kind="ghost" title="Look further back" icon="clock" onPress={() => fetchTab(srv.next)} style={{ marginTop: 8 }} /> : null}
-      {feed === 'Interests' ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginTop: 8 }}>{['Food', 'Travel', 'Finance', 'Art', 'Sports'].map(m => <Chip key={m} label={m} icon="hash" active={interest === m} onPress={() => setInterest(m)} />)}</ScrollView> : null}
+      {feed === 'Topics' && srv.key === key && !srv.loading && offerMore(srv.items.length, srv.next, autoTries.current) ? <Btn kind="ghost" title="Look further back" icon="clock" onPress={() => fetchTab(srv.next)} style={{ marginTop: S.sm }} /> : null}
+      {feed === 'Interests' ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginTop: S.sm }}>{['Food', 'Travel', 'Finance', 'Art', 'Sports'].map(m => <Chip key={m} label={m} icon="hash" active={interest === m} onPress={() => setInterest(m)} />)}</ScrollView> : null}
       {sparkOn ? <Pressable onPress={() => navigation.navigate('DailySpark')} accessibilityRole="button" accessibilityLabel="Open Daily Spark">
         <LinearGradient colors={[C.violetSoft, C.bg]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.oneQ}>
           <VibeMoji id={311} size={44} />
           <View style={{ flex: 1 }}><Text style={T.tiny}>DAILY SPARK · {spark?.answered ? `${spark.total} ANSWERS` : 'ANSWER TO SEE OTHERS'}</Text><Text style={[T.h3, { marginTop: 2 }]}>{spark?.question ?? "What's a small habit that changed your year?"}</Text></View>
         </LinearGradient>
       </Pressable> : null}
-      <Pressable onPress={() => navigation.navigate('GlowExtras')} accessibilityRole="button" style={{ marginTop: 8, alignSelf: 'flex-start' }}><Text style={{ color: C.violet, fontWeight: '700' }}>Glow Extras · Time Capsules, Kudos →</Text></Pressable>
+      <Pressable onPress={() => navigation.navigate('GlowExtras')} accessibilityRole="button" style={{ marginTop: S.sm, alignSelf: 'flex-start' }}><Text style={{ color: C.violet, fontWeight: '700' }}>Glow Extras · Time Capsules, Kudos →</Text></Pressable>
       <OurApps />
       <View style={{ height: S.lg }} />
       {list.map((p, i) => <React.Fragment key={p.id}><View onLayout={e => { boxes.current[p.id] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; }}><FadeInUp index={i}><PostCard p={p} navigation={navigation} /></FadeInUp></View>{i === 0 ? <PromoSlot placement="feed" /> : null}{i === 2 ? <SponsoredCard place="feed" /> : null}</React.Fragment>)}
       {live && srv.loading && !list.length ? <View><SkeletonCard /><SkeletonCard /></View>
         : !list.length ? <Text style={[T.small, { textAlign: 'center', marginTop: 30 }]}>{feed === 'Circle' ? 'Nothing here yet — follow creators to fill your Circle.' : `No Drops in ${feed}${tag ? ` · ${tag}` : ''} yet.`}</Text> : null}
-      {srv.err && online() ? <Btn small kind="ghost" title={`Couldn't load ${feed} — retry`} icon="clock" onPress={() => fetchTab(null)} style={{ marginTop: 8 }} /> : null}
-      {live && srv.next !== null ? (srv.loading ? <Text style={[T.small, { textAlign: 'center', marginVertical: 16 }]}>Loading more…</Text> : <View style={{ height: 24 }} />)
-        : !live && online() && more !== null ? <Btn small kind="ghost" title={more === -1 ? 'Loading…' : 'Load older Drops'} icon="clock" disabled={more === -1} onPress={loadMore} style={{ marginTop: 8 }} /> : null}
+      {srv.err && online() ? <Btn small kind="ghost" title={`Couldn't load ${feed} — retry`} icon="clock" onPress={() => fetchTab(null)} style={{ marginTop: S.sm }} /> : null}
+      {live && srv.next !== null ? (srv.loading ? <Text style={[T.small, { textAlign: 'center', marginVertical: S.lg }]}>Loading more…</Text> : <View style={{ height: 24 }} />)
+        : !live && online() && more !== null ? <Btn small kind="ghost" title={more === -1 ? 'Loading…' : 'Load older Drops'} icon="clock" disabled={more === -1} onPress={loadMore} style={{ marginTop: S.sm }} /> : null}
       {topicToast}
     </Screen>
   );
@@ -360,6 +373,13 @@ export function Motion({ navigation }: any) {
       .then(r => setSrv(x => ({ items: cursor ? [...x.items, ...r.items.filter((p: any) => isVid(p) && !x.items.some(q => q.id === p.id))] : r.items.filter(isVid), next: r.next ?? null, loading: false, failed: false })))
       .catch(() => setSrv(x => ({ ...x, loading: false, failed: true })));
   };
+  // Pull: page 1 again. Keeps the current Flicks and says so when it fails (load() above swallows errors by design).
+  const [pulling, setPulling] = useState(false); const [pullErr, setPullErr] = useState(false);
+  const pull = async () => {
+    if (!online()) return; const mode = fmodeRef.current; setPulling(true); setPullErr(false);
+    try { const r = await apiCall<any>('GET', `/feed/v2?mode=${mode}&kind=video`); if (fmodeRef.current === mode) { empties.current = 0; setSrv({ items: r.items.filter(isVid), next: r.next ?? null, loading: false, failed: false }); } }
+    catch { setPullErr(true); } finally { setPulling(false); }
+  };
   useEffect(() => { empties.current = 0; setSrv({ items: [], next: null, loading: false, failed: false }); load(); }, [fmode]);
   // a page with no videos (older server without the kind filter) → keep paging, a few pages at most
   const empties = useRef(0);
@@ -380,25 +400,25 @@ export function Motion({ navigation }: any) {
   const withAd: any[] = flickAd && !adGone && reels.length >= 3 ? [...reels.slice(0, 3), { id: `ad-${flickAd.campaignId ?? flickAd.id}`, __ad: flickAd }, ...reels.slice(3)] : reels;
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <FlatList data={withAd} keyExtractor={(p: any) => p.id} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={height} decelerationRate="fast"
+      <FlatList data={withAd} keyExtractor={(p: any) => p.id} refreshing={pulling} onRefresh={pull} progressViewOffset={60} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={height} decelerationRate="fast"
         onViewableItemsChanged={onView} viewabilityConfig={{ itemVisiblePercentThreshold: 80 }}
         onEndReached={() => { if (srv.next && !srv.loading) load(srv.next); }} onEndReachedThreshold={2}
         ListEmptyComponent={<View style={{ height, alignItems: 'center', justifyContent: 'center', padding: 30 }}><Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>{srv.loading ? 'Loading Flicks…' : 'No Flicks yet — be the first to post a video.'}</Text></View>}
         renderItem={({ item: p0 }: { item: any }) => { if (p0.__ad) return <SponsoredPage ad={p0.__ad} place="flicks" height={height} onHide={() => setAdGone(true)} />; const p = p0 as Post; const c = creator(p.by); const mine = st.myReacts[p.id]; return (
-          <Pressable onPress={() => { st.react(p.id, 'heart'); setBurst(p.id); setTimeout(() => setBurst(null), 700); }} style={{ width, height }}>
+          <Pressable onPress={() => { if (!canLike(p)) return; st.react(p.id, 'heart'); setBurst(p.id); setTimeout(() => setBurst(null), 700); }} style={{ width, height }}>
             {(p as any).mediaKind === 'video' && p.mediaUrl ? <View style={StyleSheet.absoluteFill}><VideoClip uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={p.lens} h={height} sound active={activeId === p.id && focused} /></View> : <Thumb hue={p.hue} w="100%" h={height} radius={0} />}
             <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.35)', 'transparent', 'transparent', 'rgba(0,0,0,0.7)']} style={StyleSheet.absoluteFill} />
             {burst === p.id ? <View style={s.burst}><VibeMoji id={7} size={120} /></View> : null}
             <View pointerEvents="box-none" style={[s.reelTop, { top: ins.top + 10 }]}><Text style={s.reelTitle}>{tr('nav.Motion', 'Flicks')}</Text><View style={{ flex: 1 }} />
-              {([['foryou', 'For you'], ['trending', 'Trending'], ['circle', 'Following'], ['fresh', 'Fresh']] as const).map(([k, l]) => <Pressable key={k} onPress={() => setFmode(k)} accessibilityRole="tab" accessibilityState={{ selected: fmode === k }} hitSlop={6} style={{ paddingHorizontal: 8, paddingVertical: 4 }}>
+              {([['foryou', 'For you'], ['trending', 'Trending'], ['circle', 'Following'], ['fresh', 'Fresh']] as const).map(([k, l]) => <Pressable key={k} onPress={() => setFmode(k)} accessibilityRole="tab" accessibilityState={{ selected: fmode === k }} hitSlop={6} style={{ paddingHorizontal: S.sm, paddingVertical: S.xs }}>
                 <Text style={{ color: fmode === k ? '#fff' : 'rgba(255,255,255,0.6)', fontWeight: fmode === k ? '800' : '600', fontSize: 13 }}>{l}</Text></Pressable>)}</View>
-            <View style={[s.rail, { bottom: 188 }, short && { gap: 8 }]}>
-              {[{ i: mine ? null : 'heart', moji: mine ? REACTIONS.find(r => r.key === mine)!.id : null, n: reactionText(p, compact), on: () => st.react(p.id, 'heart'), l: 'React' },
+            <View style={[s.rail, { bottom: 188 }, short && { gap: S.sm }]}>
+              {[...(canLike(p) ? [{ i: mine ? null : 'heart', moji: mine ? REACTIONS.find(r => r.key === mine)!.id : null, n: reactionText(p, compact), on: () => st.react(p.id, 'heart'), l: 'React' }] : []),
                 { i: 'comment', n: String(p.comments.length), on: () => online() && navigation.navigate('Comments', { id: p.id }), l: 'Comments' }, { i: 'send', n: String(p.shares), on: () => { st.share(p.id); shareOutside(p); }, l: 'Share' },
                 { i: 'bookmark', n: st.saved.includes(p.id) ? 'Saved' : 'Save', on: () => st.save(p.id), l: 'Save' },
                 ...(!REEL_MIN && online() ? [{ i: 'chat', n: 'Talk', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text }), l: 'Reel2Talk' }] : []),
                 ...(!REEL_MIN && online() && partyOn && (p as any).mediaKind === 'video' ? [{ i: 'users', n: 'Party', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text, party: true }), l: 'Watch together' }] : [])].map((b: any) => (
-                <Pressable accessibilityRole="button" key={b.l} onPress={b.on} accessibilityLabel={b.l} style={{ alignItems: 'center', gap: 4 }}>
+                <Pressable accessibilityRole="button" key={b.l} onPress={b.on} accessibilityLabel={b.l} style={{ alignItems: 'center', gap: S.xs }}>
                   <View style={[s.railBtn, short && s.railBtnS]}>{b.moji ? <VibeMoji id={b.moji} size={short ? 26 : 30} /> : <Icon name={b.i} size={short ? 22 : 26} color="#fff" />}</View>
                   {!short || /^\d/.test(b.n) ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{b.n}</Text> : null}
                 </Pressable>))}
@@ -410,9 +430,10 @@ export function Motion({ navigation }: any) {
                 <Pressable onPress={() => st.follow(p.by)} style={s.followBtn}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{followLabel(st, p.by)}</Text></Pressable>
               </View>
               <Text style={{ color: '#fff', fontWeight: '600', marginTop: 10, fontSize: 15, lineHeight: 21 }} numberOfLines={REEL_MIN ? 2 : undefined}>{p.text}</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}><Icon name="music" size={14} color="#fff" /><Text style={{ color: 'rgba(255,255,255,0.8)', fontWeight: '600', fontSize: 12 }}>Original audio · {c.name}</Text></View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: S.sm }}><Icon name="music" size={14} color="#fff" /><Text style={{ color: 'rgba(255,255,255,0.8)', fontWeight: '600', fontSize: 12 }}>Original audio · {c.name}</Text></View>
             </View>
           </Pressable>); }} />
+      {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 80, alignSelf: 'center', color: '#fff', backgroundColor: C.danger, borderRadius: 12, overflow: 'hidden', paddingHorizontal: S.md, paddingVertical: 5, fontWeight: '700' }}>Couldn’t refresh. Pull to try again.</Text> : null}
       <OfflinePill style={{ position: 'absolute', top: ins.top + 50, left: 20 }} />
     </View>
   );
@@ -433,7 +454,7 @@ function SparksScreen({ navigation, route }: any) {
   if (adOn && blinkAd) return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <SponsoredPage ad={blinkAd} place="blinks" height={winH} onHide={() => { setAdOn(false); setI(x => x + 1); }} />
-      <Pressable onPress={() => { setAdOn(false); setI(x => x + 1); }} style={{ position: 'absolute', right: 16, bottom: 48, backgroundColor: 'rgba(255,255,255,.9)', borderRadius: 18, paddingHorizontal: 16, paddingVertical: 10 }} accessibilityRole="button"><Text style={{ fontWeight: '700', color: C.ink }}>Continue ›</Text></Pressable>
+      <Pressable onPress={() => { setAdOn(false); setI(x => x + 1); }} style={{ position: 'absolute', right: 16, bottom: 48, backgroundColor: 'rgba(255,255,255,.9)', borderRadius: 18, paddingHorizontal: S.lg, paddingVertical: 10 }} accessibilityRole="button"><Text style={{ fontWeight: '700', color: C.ink }}>Continue ›</Text></Pressable>
     </View>);
   if (!sp || !c) return null;
   const vote = st.votes[sp.id];
@@ -442,8 +463,8 @@ function SparksScreen({ navigation, route }: any) {
       <View style={StyleSheet.absoluteFill}>{isAudioUrl(sp.mediaUrl) ? <View style={{ flex: 1, backgroundColor: `hsl(${sp.hue}, 55%, 32%)`, alignItems: 'center', justifyContent: 'center', padding: 30 }} accessibilityLabel="Voice Blink"><Icon name="music" size={56} color="#fff" /><View style={{ width: '90%', marginTop: 20 }}><VoicePlayer uri={mediaUri(sp.mediaUrl)!} me /></View></View> : isVideoUrl(sp.mediaUrl) ? <VideoClip key={sp.id} uri={mediaUri(sp.mediaUrl)!} lens={sp.lens} city={sp.place} h={2000} sound active={!held} /> : <Media uri={mediaUri(sp.mediaUrl)} hue={sp.hue} lens={sp.lens} city={sp.place} h={2000} />}</View>
       <Pressable style={StyleSheet.absoluteFill} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} onLongPress={() => {}} delayLongPress={250} onPress={e => { const x = (e.nativeEvent as any).locationX ?? 300; x < 120 ? setI(Math.max(0, i - 1)) : advance(); }} />
       <View style={{ position: 'absolute', top: ins.top + 8, left: 12, right: 12 }} pointerEvents="box-none">
-        <View style={{ flexDirection: 'row', gap: 4 }}>{st.sparks.map((_, j) => <View key={j} style={s.progBg}><View style={[s.progFg, { width: `${j < i ? 100 : j === i ? Math.min(100, prog * 100) : 0}%` }]} /></View>)}</View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
+        <View style={{ flexDirection: 'row', gap: S.xs }}>{st.sparks.map((_, j) => <View key={j} style={s.progBg}><View style={[s.progFg, { width: `${j < i ? 100 : j === i ? Math.min(100, prog * 100) : 0}%` }]} /></View>)}</View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: S.md }}>
           <Avatar name={c.name} hue={c.hue} size={36} />
           <Text style={{ color: '#fff', fontWeight: '700' }}>{c.name}</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{ago(sp.at)}</Text>{(sp as any).boosted ? <BoostedTag label={(sp as any).boostLabel} /> : null}{sp.by === 'me' ? <Pressable onPress={() => navigation.navigate('BoostCreate', { targetKind: 'blink', targetId: sp.id, title: sp.text })} accessibilityRole="button" accessibilityLabel="Boost this Blink" hitSlop={8}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12, opacity: 0.9 }}>⚡ Boost</Text></Pressable> : null}
           {sp.close ? <Tag label="CLOSE CIRCLE" color={C.ink} bg="#2FB67C" /> : null}
@@ -481,39 +502,39 @@ function SparksScreen({ navigation, route }: any) {
 export { NewPost } from './Studio';
 
 const s = StyleSheet.create({
-  niMenu: { marginHorizontal: 12, marginBottom: 10, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: C.bg },
-  niRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 11 }, niT: { fontWeight: '700', color: C.ink, flex: 1 },
+  niMenu: { marginHorizontal: S.md, marginBottom: 10, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: C.bg },
+  niRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: S.md, paddingVertical: 11 }, niT: { fontWeight: '700', color: C.ink, flex: 1 },
   canvasCap: { fontSize: 30, fontWeight: '700', textAlign: 'center', letterSpacing: -0.8, textShadowColor: 'rgba(0,0,0,0.45)', textShadowRadius: 12, textShadowOffset: { width: 0, height: 2 } },
   logo: { fontSize: 26, fontWeight: '700', letterSpacing: -1, color: C.ink },
-  topCard: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.surface, borderRadius: 28, paddingHorizontal: 10, paddingVertical: 8, marginBottom: S.lg, borderWidth: 1, borderColor: C.line },
+  topCard: { flexDirection: 'row', alignItems: 'center', gap: S.sm, backgroundColor: C.surface, borderRadius: 28, paddingHorizontal: 10, paddingVertical: S.sm, marginBottom: S.lg, borderWidth: 1, borderColor: C.line },
   hello: { fontSize: 28, fontWeight: '700', letterSpacing: -0.6, color: C.ink },
   addSpark: { position: 'absolute', right: -2, bottom: -2, width: 24, height: 24, borderRadius: 12, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.bg },
   sparkRing: { width: 66, height: 66, borderRadius: 33, padding: 3 }, sparkInner: { flex: 1, borderRadius: 33, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
   sparkName: { fontSize: 11, fontWeight: '700', marginTop: 6, color: C.ink },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, marginBottom: S.lg },
-  oneQ: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: R.md, marginTop: S.lg },
-  thought: { minHeight: 220, padding: 24, justifyContent: 'center' }, thoughtT: { color: '#fff', fontSize: 22, fontWeight: '700', letterSpacing: -0.5, lineHeight: 29 },
-  playBadge: { position: 'absolute', top: 12, left: 12, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(18,15,36,0.55)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
-  dots: { position: 'absolute', bottom: 12, alignSelf: 'center', flexDirection: 'row', gap: 4 }, dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.5)' },
-  picker: { flexDirection: 'row', justifyContent: 'space-between', marginHorizontal: 12, marginTop: 10, padding: 6, borderRadius: 999, backgroundColor: C.bg, borderWidth: 1, borderColor: C.line },
-  pickItem: { alignItems: 'center', padding: 4, borderRadius: 16 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: S.lg, marginBottom: S.lg },
+  oneQ: { flexDirection: 'row', alignItems: 'center', gap: S.md, padding: 14, borderRadius: R.md, marginTop: S.lg },
+  thought: { minHeight: 220, padding: S.xl, justifyContent: 'center' }, thoughtT: { color: '#fff', fontSize: 22, fontWeight: '700', letterSpacing: -0.5, lineHeight: 29 },
+  playBadge: { position: 'absolute', top: 12, left: 12, flexDirection: 'row', alignItems: 'center', gap: S.xs, backgroundColor: 'rgba(18,15,36,0.55)', borderRadius: R.pill, paddingHorizontal: 10, paddingVertical: 5 },
+  dots: { position: 'absolute', bottom: 12, alignSelf: 'center', flexDirection: 'row', gap: S.xs }, dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.5)' },
+  picker: { flexDirection: 'row', justifyContent: 'space-between', marginHorizontal: S.md, marginTop: 10, padding: 6, borderRadius: R.pill, backgroundColor: C.bg, borderWidth: 1, borderColor: C.line },
+  pickItem: { alignItems: 'center', padding: S.xs, borderRadius: R.md },
   cIn: { flex: 1, height: 40, borderRadius: 20, backgroundColor: C.bg, paddingHorizontal: 14, fontWeight: '600', color: C.ink },
   reelTop: { position: 'absolute', left: 20, right: 20, flexDirection: 'row', alignItems: 'center' }, reelTitle: { color: '#fff', fontWeight: '700', fontSize: 24, letterSpacing: -0.6 },
-  rail: { position: 'absolute', right: 14, gap: 18, alignItems: 'center' }, railBtn: { width: 50, height: 50, borderRadius: 25, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' }, railBtnS: { width: 44, height: 44, borderRadius: 22 },
-  reelInfo: { position: 'absolute', left: 18, right: 84, bottom: 120 }, followBtn: { borderWidth: 1.5, borderColor: '#fff', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
+  rail: { position: 'absolute', right: 14, gap: 18, alignItems: 'center' }, railBtn: { width: 50, height: 50, borderRadius: 25, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' }, railBtnS: { width: 44, height: 44, borderRadius: R.lg },
+  reelInfo: { position: 'absolute', left: 18, right: 84, bottom: 120 }, followBtn: { borderWidth: 1.5, borderColor: '#fff', borderRadius: R.pill, paddingHorizontal: S.md, paddingVertical: 5 },
   burst: { position: 'absolute', top: '38%', alignSelf: 'center' },
-  chainPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: C.lime, paddingHorizontal: 10, height: 30, borderRadius: 15, marginRight: 8 },
+  chainPill: { flexDirection: 'row', alignItems: 'center', gap: S.xs, backgroundColor: C.lime, paddingHorizontal: 10, height: 30, borderRadius: 15, marginRight: S.sm },
   progBg: { flex: 1, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)', overflow: 'hidden' }, progFg: { height: 3, backgroundColor: '#fff' },
   burstSmall: { position: 'absolute', top: '35%', alignSelf: 'center' },
-  replyChat: { position: 'absolute', right: 16, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(18,15,36,0.7)', paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999 },
+  replyChat: { position: 'absolute', right: 16, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(18,15,36,0.7)', paddingHorizontal: 14, paddingVertical: 9, borderRadius: R.pill },
   sparkCenter: { position: 'absolute', top: '30%', left: 24, right: 24, alignItems: 'center' }, sparkText: { color: '#fff', fontSize: 30, fontWeight: '700', textAlign: 'center', letterSpacing: -0.8 },
-  poll: { marginTop: 24, width: '100%', backgroundColor: C.surface, borderRadius: 24, padding: 16 },
-  pollOpt: { height: 48, borderRadius: 16, borderWidth: 1, borderColor: C.line, marginTop: 8, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, overflow: 'hidden' },
+  poll: { marginTop: S.xl, width: '100%', backgroundColor: C.surface, borderRadius: 24, padding: S.lg },
+  pollOpt: { height: 48, borderRadius: R.md, borderWidth: 1, borderColor: C.line, marginTop: S.sm, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, overflow: 'hidden' },
   pollFill: { position: 'absolute', left: 0, top: 0, bottom: 0 },
-  sparkReact: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between', backgroundColor: 'rgba(18,15,36,0.55)', borderRadius: 999, padding: 6 },
-  sparkMoji: { padding: 4, borderRadius: 20 }, sentT: { position: 'absolute', alignSelf: 'center', color: '#fff', fontWeight: '700', backgroundColor: 'rgba(18,15,36,0.7)', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, overflow: 'hidden' },
+  sparkReact: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between', backgroundColor: 'rgba(18,15,36,0.55)', borderRadius: R.pill, padding: 6 },
+  sparkMoji: { padding: S.xs, borderRadius: 20 }, sentT: { position: 'absolute', alignSelf: 'center', color: '#fff', fontWeight: '700', backgroundColor: 'rgba(18,15,36,0.7)', paddingHorizontal: 14, paddingVertical: S.sm, borderRadius: R.pill, overflow: 'hidden' },
   swatch: { width: 40, height: 40, borderRadius: 14, borderWidth: 2, borderColor: 'transparent' },
-  notice: { flexDirection: 'row', gap: 8, padding: 12, borderRadius: 16, backgroundColor: '#FFF4EA', marginVertical: 12 },
+  notice: { flexDirection: 'row', gap: S.sm, padding: S.md, borderRadius: R.md, backgroundColor: '#FFF4EA', marginVertical: S.md },
 });
 /** #366: text posts can be 16:9 / 9:16 (shown as 4:5 in the feed, like tall photos) / 1:1 / 4:5. */
 const thoughtAr = (a?: string) => a === '16:9' ? { aspectRatio: 16 / 9, minHeight: 0 } : a === '1:1' ? { aspectRatio: 1, minHeight: 0 } : a === '4:5' || a === '9:16' ? { aspectRatio: 4 / 5, minHeight: 0 } : null;

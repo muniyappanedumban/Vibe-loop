@@ -4,7 +4,7 @@
    Every server call that belongs to a not-yet-merged PR treats 404/405 as "not available on this server" and hides
    the feature instead of showing a dead button. Hush never carries ads: the Hush landing only links to Hush's own
    non-ad business tools in the web app. */
-import { placeTargets } from './placeTargets';
+import { clampKm, inIndia, placeTargets, radiusOn } from './placeTargets';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { api, ApiError, download, getRefresh, getToken, mediaSrc, num, rupees, saveBlob, setToken, toCsv, WEB_APP_URL, type Campaign, type Report } from './api';
 import { Empty, ErrorBox, Field, FormError, Gate, Loading, Stat, Status, useAction, useLoad } from './ui';
@@ -95,13 +95,16 @@ export function Compose() {
 
 // ---------- 3. ZoneLock + extra targeting (fields the server validates in #309 / #384) ----------
 export type ExtraTargeting = { states: string; pins: string; excludeStates: string; excludePins: string; strict: boolean;
-  langs: string; cities: string; appMin: string; appMax: string; days: string[]; from: string; to: string };
+  langs: string; cities: string; appMin: string; appMax: string; days: string[]; from: string; to: string;
+  radius: { lat: number; lng: number; km: number; minKm?: number; label: string } | null;
+  polygon: { points: [number, number][]; label: string } | null };
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 export const emptyExtra = (t?: Record<string, unknown>): ExtraTargeting => {
   const z = (t?.zone ?? {}) as Record<string, unknown>; const h = (t?.hours ?? {}) as Record<string, unknown>; const v = (t?.appVersion ?? {}) as Record<string, string>;
   const j = (x: unknown) => Array.isArray(x) ? x.join(', ') : '';
   return { states: j(z.states), pins: j(z.pins), excludeStates: j(z.excludeStates), excludePins: j(z.excludePins), strict: z.strict !== false,
-    langs: j(t?.langs), cities: j(t?.cities), appMin: v.min ?? '', appMax: v.max ?? '', days: (h.days as string[]) ?? [], from: String(h.from ?? ''), to: String(h.to ?? '') };
+    langs: j(t?.langs), cities: j(t?.cities), appMin: v.min ?? '', appMax: v.max ?? '', days: (h.days as string[]) ?? [], from: String(h.from ?? ''), to: String(h.to ?? ''),
+    radius: (t?.radius as ExtraTargeting['radius']) ?? null, polygon: (t?.polygon as ExtraTargeting['polygon']) ?? null };
 };
 /** Only the keys the advertiser actually filled in, so an empty editor never narrows a campaign. */
 export function extraToTargeting(x: ExtraTargeting): Record<string, unknown> {
@@ -111,21 +114,21 @@ export function extraToTargeting(x: ExtraTargeting): Record<string, unknown> {
   if (l(x.langs).length) out.langs = l(x.langs).map(s => s.toLowerCase());
   if (l(x.cities).length) out.cities = l(x.cities);
   if (x.appMin || x.appMax) out.appVersion = { ...(x.appMin ? { min: x.appMin } : {}), ...(x.appMax ? { max: x.appMax } : {}) };
+  if (x.radius) out.radius = x.radius;
+  if (x.polygon) out.polygon = x.polygon;
   if (x.from && x.to) out.hours = { ...(x.days.length ? { days: x.days } : {}), from: x.from, to: x.to };
   return out;
 }
-export function TargetingExtra({ x, set }: { x: ExtraTargeting; set: (x: ExtraTargeting) => void }) {
+export function TargetingExtra({ x, set, radius }: { x: ExtraTargeting; set: (x: ExtraTargeting) => void; radius?: { enabled?: boolean; minKm?: number; maxKm?: number } }) {
+  const on = radiusOn(radius);
   const f = <K extends keyof ExtraTargeting>(k: K, v: ExtraTargeting[K]) => set({ ...x, [k]: v });
   return (
     <details className="card card--flat">
       <summary><b>Location, language, app version and hours</b> <span className="muted small">(optional — leave empty to skip)</span></summary>
-      <div className="grid2">
-        <Field label="Only these states" hint="Codes like TN, KA"><input value={x.states} onChange={e => f('states', e.target.value)} /></Field>
-        <Field label="Only these PIN codes"><input value={x.pins} onChange={e => f('pins', e.target.value)} inputMode="numeric" /></Field>
-        <Field label="Never these states"><input value={x.excludeStates} onChange={e => f('excludeStates', e.target.value)} /></Field>
-        <Field label="Never these PIN codes"><input value={x.excludePins} onChange={e => f('excludePins', e.target.value)} inputMode="numeric" /></Field>
-      </div>
-      <PlaceFinder onAdd={(kind, val, exclude) => { const k = kind === 'state' ? (exclude ? 'excludeStates' : 'states') : (exclude ? 'excludePins' : 'pins'); const cur = x[k].split(',').map(v => v.trim()).filter(Boolean); if (!cur.includes(val)) f(k, [...cur, val].join(', ')); }} />
+      <LocationPanel x={x} set={set} radiusOn={on} km={[radius?.minKm ?? 1, radius?.maxKm ?? 100]} />
+      {on && !x.polygon && <RadiusPicker r={x.radius} set={r => f('radius', r)} minKm={radius?.minKm ?? 1} maxKm={radius?.maxKm ?? 100} />}
+      {on && !x.radius && <PolygonPicker g={x.polygon} set={g => f('polygon', g)} />}
+      {!on && (x.radius || x.polygon) ? <p className="notice" role="status">This campaign uses an area around a place, which VibeLoop has turned off. Saving needs it removed. <button type="button" className="btn btn--link" onClick={() => set({ ...x, radius: null, polygon: null })}>Remove the area</button></p> : null}
       <label className="check"><input type="checkbox" checked={x.strict} onChange={e => f('strict', e.target.checked)} /> Strict: never show the ad to people whose location isn't known</label>
       <div className="grid2">
         <Field label="App languages" hint="Codes like ta, hi, en"><input value={x.langs} onChange={e => f('langs', e.target.value)} /></Field>
@@ -243,29 +246,92 @@ export function HushLanding() {
 
 /** Vibe Reach §10 text zone helper (no map key): pick a state from the India list, or look up a PIN to confirm its
  *  district + state before adding it. Uses the existing /geo API; adds to the same include/exclude fields above. */
-function PlaceFinder({ onAdd }: { onAdd: (kind: 'state' | 'pin', value: string, exclude: boolean) => void }) {
-  const st = useLoad(() => api<{ code: string; name: string }[]>('/geo/states').catch(() => []), []);
-  const [q, setQ] = useState(''); const [found, setFound] = useState<{ name: string; address: string }[] | null>(null); const [searchOff, setSearchOff] = useState(false);
-  const search = () => { const t = q.trim(); if (t.length < 2) return; setFound(null);
-    api<{ items: { name: string; address: string }[] }>(`/places/search?q=${encodeURIComponent(t)}`).then(r => setFound((r.items ?? []).slice(0, 6)))
-      .catch(e => { if ((e as { status?: number }).status === 403) setSearchOff(true); else setErr((e as Error).message); }); };
-  const [pin, setPin] = useState(''); const [hit, setHit] = useState<{ pin: string; district: string | null; state: { name: string } | null } | null>(null); const [err, setErr] = useState<string | null>(null);
-  const look = (p: string) => { setPin(p); setHit(null); setErr(null); if (/^[1-9]\d{5}$/.test(p)) api<typeof hit>(`/geo/pin/${p}`).then(setHit).catch(e => setErr(e.message)); };
+/** Owner 28 Nov: "set location and radius". A centre point (search or this device) + km. People only see it when their
+ *  app shares a coarse (~1 km) location for that request; the point is never stored for them. Admin sets the km range or turns it off. */
+function RadiusPicker({ r, set, minKm, maxKm }: { r: ExtraTargeting['radius']; set: (r: ExtraTargeting['radius']) => void; minKm: number; maxKm: number }) {
+  const [q, setQ] = useState(''); const [hits, setHits] = useState<{ name: string; address: string; lat: number; lng: number }[]>([]); const [err, setErr] = useState('');
+  const search = () => { setErr(''); api<{ items: { name: string; address: string; lat: number; lng: number }[] }>(`/places/search?q=${encodeURIComponent(q.trim())}`)
+    .then(d => { setHits(d.items.slice(0, 6)); if (!d.items.length) setErr('No places found'); }).catch(e => setErr((e as Error).message)); };
+  const [unit, setUnit] = useState<'km' | 'mi'>('km'); const show = (km: number) => unit === 'km' ? `${km} km` : `${Math.round(km / 1.609)} mi`;
+  const here = () => navigator.geolocation?.getCurrentPosition(p => set({ lat: +p.coords.latitude.toFixed(4), lng: +p.coords.longitude.toFixed(4), km: clampKm(r?.km ?? 10, minKm, maxKm), label: 'Around my location' }), () => setErr('Location permission was refused'));
   return (
-    <div className="grid2" style={{ marginBottom: 8 }}>
-      {st.data?.length ? <Field label="Add a state / UT"><select value="" onChange={e => { if (e.target.value) onAdd('state', e.target.value, false); }}><option value="">Choose…</option>{st.data.map(s => <option key={s.code} value={s.code}>{s.name} ({s.code})</option>)}</select></Field> : null}
-      {!searchOff && <Field label="Find a place" hint="Adds its state or PIN code. Ads use the state and PIN people gave us, not their GPS.">
-        <div className="row"><input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); search(); } }} maxLength={80} aria-label="Place name" />
-          <button type="button" className="btn" onClick={search} disabled={q.trim().length < 2}>Search</button></div>
-        {found && (found.length ? <ul className="plain">{found.map((p, i) => { const t = placeTargets(p.address || p.name, st.data ?? []); return <li key={i}><span>{p.name}</span>{' '}
-          {t.state && <button type="button" className="btn btn--link" onClick={() => onAdd('state', t.state!.code, false)}>Add {t.state.name}</button>}
-          {t.pin && <button type="button" className="btn btn--link" onClick={() => onAdd('pin', t.pin!, false)}>Add PIN {t.pin}</button>}
-          {!t.state && !t.pin && <span className="muted small"> no state or PIN in this result</span>}</li>; })}</ul> : <p className="muted small">No places found. Try a town or area name.</p>)}
-      </Field>}
-      <Field label="Look up a PIN code" hint={hit ? `${hit.pin}: ${hit.district ?? '—'}, ${hit.state?.name ?? ''}` : err ?? '6 digits'}>
-        <div className="row"><input value={pin} onChange={e => look(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" aria-label="PIN code" />
-          {hit ? <><button type="button" className="btn" onClick={() => onAdd('pin', hit.pin, false)}>Include</button><button type="button" className="btn btn--link" onClick={() => onAdd('pin', hit.pin, true)}>Exclude</button></> : null}</div>
-      </Field>
-    </div>
+    <fieldset className="field"><legend className="field__label">Area around a place (radius)</legend>
+      {r ? <p className="small">Within <b>{r.km} km</b> of <b>{r.label || `${r.lat}, ${r.lng}`}</b> <button type="button" className="btn btn--link" onClick={() => set(null)}>Remove</button></p> : <p className="muted small">Optional. Leave empty to use states / PIN codes only.</p>}
+      <div className="row"><input placeholder="Search a place — shop, area, town" value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (q.trim().length >= 2) search(); } }} />
+        <button type="button" className="btn" disabled={q.trim().length < 2} onClick={search}>Search</button>
+        <button type="button" className="btn btn--link" onClick={here}>Use my location</button></div>
+      {hits.length > 0 && <ul className="thumbs">{hits.map(h => <li key={`${h.lat},${h.lng}`}><span>{h.name}<span className="muted small"> {h.address}</span></span>
+        <button type="button" className="btn btn--link" onClick={() => { set({ lat: +h.lat.toFixed(4), lng: +h.lng.toFixed(4), km: clampKm(r?.km ?? 10, minKm, maxKm), label: h.name.slice(0, 80) }); setHits([]); }}>Use</button></li>)}</ul>}
+      {r && <div className="row"><label className="check"><input type="radio" checked={unit === 'km'} onChange={() => setUnit('km')} /> km</label><label className="check"><input type="radio" checked={unit === 'mi'} onChange={() => setUnit('mi')} /> miles</label></div>}
+      {r && <Field label={`Radius: ${show(r.km)}`}><div className="row"><input type="range" min={minKm} max={maxKm} step={1} value={r.km} onChange={e => set({ ...r, km: +e.target.value, minKm: Math.min(r.minKm ?? 0, +e.target.value - 1) })} />
+        <input type="number" min={unit === 'km' ? minKm : Math.ceil(minKm / 1.609)} max={unit === 'km' ? maxKm : Math.floor(maxKm / 1.609)} step={1} style={{ width: 80 }} aria-label={`Radius in ${unit}`} value={unit === 'km' ? r.km : Math.round(r.km / 1.609)} onChange={e => { const km = Math.max(minKm, Math.min(maxKm, Math.round(unit === 'km' ? +e.target.value : +e.target.value * 1.609))); set({ ...r, km, minKm: Math.min(r.minKm ?? 0, km - 1) }); }} /></div></Field>}
+      {r && <Field label={`Skip the centre: ${show(r.minKm ?? 0)}`} hint="A ring — e.g. 10–50 km reaches nearby towns but not the city itself. 0 = whole circle."><input type="range" min={0} max={Math.max(0, r.km - 1)} step={1} value={r.minKm ?? 0} onChange={e => set({ ...r, minKm: +e.target.value })} /></Field>}
+      {err && <p className="muted small" role="status">{err}</p>}
+    </fieldset>
   );
 }
+
+/** Enterprise Ads §07: a drawn area as corner points (3–50), India only. People are matched on their coarse ~1 km point. */
+function PolygonPicker({ g, set }: { g: ExtraTargeting['polygon']; set: (g: ExtraTargeting['polygon']) => void }) {
+  const [txt, setTxt] = useState(g ? g.points.map(p => p.join(', ')).join('\n') : ''); const [label, setLabel] = useState(g?.label ?? ''); const [err, setErr] = useState('');
+  const apply = () => { const pts = txt.split('\n').map(l => l.split(',').map(v => parseFloat(v.trim()))).filter(p => p.length === 2 && p.every(Number.isFinite)) as [number, number][];
+    if (pts.length < 3 || pts.length > 50) return setErr('Add 3–50 corner points, one "lat, lng" per line');
+    if (!pts.every(([a, b]) => inIndia(a, b))) return setErr('Every corner must be in India (latitude first, then longitude)'); setErr(''); set({ points: pts, label }); };
+  return (
+    <details className="field" open={!!g}><summary className="field__label">Or a map area (corner points)</summary>
+      {g && <p className="small">Area <b>{g.label || 'unnamed'}</b> with {g.points.length} corners <button type="button" className="btn btn--link" onClick={() => { set(null); setTxt(''); }}>Remove</button></p>}
+      <Field label="Name (optional)"><input value={label} onChange={e => setLabel(e.target.value)} maxLength={80} /></Field>
+      <Field label="Corners — one “lat, lng” per line" hint="Copy points from any map app, in order around the area."><textarea rows={4} value={txt} onChange={e => setTxt(e.target.value)} placeholder={'11.05, 76.90\n11.05, 77.05\n10.95, 77.05\n10.95, 76.90'} /></Field>
+      <button type="button" className="btn" onClick={apply}>Use this area</button>{err && <p className="muted small" role="status">{err}</p>}
+    </details>
+  );
+}
+
+/** One search box for states, PIN codes and places (owner 28 Nov): pick one or several, include or exclude, shown as chips.
+ *  Codes still go to the same zone fields (states / pins / excludeStates / excludePins), so nothing changes on the server. */
+function LocationPanel({ x, set, radiusOn: rOn, km: [kMin, kMax] }: { x: ExtraTargeting; set: (x: ExtraTargeting) => void; radiusOn: boolean; km: [number, number] }) {
+  const st = useLoad(() => api<{ code: string; name: string }[]>('/geo/states').catch(() => []), []);
+  const [q, setQ] = useState(''); const [pin, setPin] = useState<{ pin: string; district: string | null; state: { name: string } | null } | null>(null);
+  const [places, setPlaces] = useState<{ name: string; address: string; lat: number; lng: number }[]>([]); const [multi, setMulti] = useState(true); const [busy, setBusy] = useState(false);
+  const l = (v: string) => v.split(',').map(t => t.trim()).filter(Boolean);
+  const name = (code: string) => st.data?.find(s => s.code === code)?.name ?? code;
+  const add = (k: 'states' | 'pins' | 'excludeStates' | 'excludePins', v: string) => {
+    const cur = multi ? l(x[k]) : []; if (cur.includes(v)) return;
+    const base = multi ? x : { ...x, states: '', pins: '', excludeStates: k.startsWith('exclude') ? x.excludeStates : '', excludePins: k.startsWith('exclude') ? x.excludePins : '' };
+    set({ ...base, [k]: [...cur, v].join(', ') }); setQ(''); setPin(null); setPlaces([]);
+  };
+  const drop = (k: 'states' | 'pins' | 'excludeStates' | 'excludePins', v: string) => set({ ...x, [k]: l(x[k]).filter(y => y !== v).join(', ') });
+  const search = (v: string) => {
+    setQ(v); setPin(null); setPlaces([]);
+    if (/^[1-9]\d{5}$/.test(v)) { api<typeof pin>(`/geo/pin/${v}`).then(setPin).catch(() => setPin(null)); return; }
+    if (v.trim().length >= 3 && !/^\d+$/.test(v)) { setBusy(true); api<{ items: typeof places }>(`/places/search?q=${encodeURIComponent(v.trim())}`).then(d => setPlaces(d.items.slice(0, 5))).catch(() => {}).finally(() => setBusy(false)); }
+  };
+  const stHits = q.trim().length >= 2 ? (st.data ?? []).filter(s => s.name.toLowerCase().includes(q.trim().toLowerCase()) || s.code.toLowerCase() === q.trim().toLowerCase()).slice(0, 6) : [];
+  const chips = (k: 'states' | 'pins' | 'excludeStates' | 'excludePins', label: (v: string) => string, cls: string) => l(x[k]).map(v =>
+    <span key={k + v} className={`chip ${cls}`}>{label(v)}<button type="button" aria-label={`Remove ${label(v)}`} onClick={() => drop(k, v)}>×</button></span>);
+  const any = l(x.states).length + l(x.pins).length + l(x.excludeStates).length + l(x.excludePins).length;
+  return (
+    <fieldset className="field loc">
+      <legend className="field__label">Where <span className="muted small">(optional — leave empty for all of India)</span></legend>
+      <div className="row"><label className="check"><input type="radio" checked={!multi} onChange={() => setMulti(false)} /> One place</label><label className="check"><input type="radio" checked={multi} onChange={() => setMulti(true)} /> Several places</label></div>
+      <input className="loc__search" value={q} onChange={e => search(e.target.value)} placeholder="Search a state, city, area or 6-digit PIN code" aria-label="Search location" />
+      {(stHits.length > 0 || pin || places.length > 0 || busy) && <ul className="loc__hits" role="listbox">
+        {stHits.map(s => <li key={s.code}><span><b>{s.name}</b> <span className="muted small">state / UT</span></span><span><button type="button" className="btn btn--sm" onClick={() => add('states', s.code)}>Include</button><button type="button" className="btn btn--link" onClick={() => add('excludeStates', s.code)}>Exclude</button></span></li>)}
+        {pin && <li><span><b>{pin.pin}</b> <span className="muted small">{pin.district ?? ''}{pin.state ? `, ${pin.state.name}` : ''}</span></span><span><button type="button" className="btn btn--sm" onClick={() => add('pins', pin.pin)}>Include</button><button type="button" className="btn btn--link" onClick={() => add('excludePins', pin.pin)}>Exclude</button></span></li>}
+        {places.map(p => <li key={`${p.lat},${p.lng}`}><span><b>{p.name}</b> <span className="muted small">{p.address}</span></span>{rOn ? <button type="button" className="btn btn--sm" onClick={() => { set({ ...x, polygon: null, radius: { lat: +p.lat.toFixed(4), lng: +p.lng.toFixed(4), km: clampKm(x.radius?.km ?? 10, kMin, kMax), minKm: Math.min(x.radius?.minKm ?? 0, Math.max(0, clampKm(x.radius?.km ?? 10, kMin, kMax) - 1)), label: p.name.slice(0, 80) } }); setQ(''); setPlaces([]); }}>Around here</button>
+          : (() => { const t = placeTargets(p.address || p.name, st.data ?? []); return <span>{t.state && <button type="button" className="btn btn--sm" onClick={() => add('states', t.state!.code)}>Add {t.state.name}</button>}{t.pin && <button type="button" className="btn btn--sm" onClick={() => add('pins', t.pin!)}>Add PIN {t.pin}</button>}{!t.state && !t.pin && <span className="muted small">no state or PIN in this result</span>}</span>; })()}</li>)}
+        {busy && <li className="muted small">Searching…</li>}
+      </ul>}
+      {any > 0 && <div className="chips">{chips('states', name, '')}{chips('pins', v => v, '')}{chips('excludeStates', v => `not ${name(v)}`, 'chip--no')}{chips('excludePins', v => `not ${v}`, 'chip--no')}</div>}
+      <details className="muted small"><summary>Type codes instead</summary>
+        <div className="grid2">
+          <Field label="Only these states" hint="Codes like TN, KA"><input value={x.states} onChange={e => set({ ...x, states: e.target.value })} /></Field>
+          <Field label="Only these PIN codes"><input value={x.pins} onChange={e => set({ ...x, pins: e.target.value })} inputMode="numeric" /></Field>
+          <Field label="Never these states"><input value={x.excludeStates} onChange={e => set({ ...x, excludeStates: e.target.value })} /></Field>
+          <Field label="Never these PIN codes"><input value={x.excludePins} onChange={e => set({ ...x, excludePins: e.target.value })} inputMode="numeric" /></Field>
+        </div>
+      </details>
+    </fieldset>
+  );
+}
+

@@ -1,9 +1,10 @@
 import { useScrollHost, ScrollHostCtx, BackToTop } from '../components/ScrollHost';
+import { useMotion } from '../lib/motion';
 import { tabAlias } from '../lib/tabs';
 import React from 'react';
 import { PressScale } from '../lib/motion';
 import { isRtl } from '../lib/rtl';
-import { View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Image, KeyboardAvoidingView } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Image, KeyboardAvoidingView, RefreshControl } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -19,10 +20,12 @@ export const ct = {
 };
 export const hue = (h: number, s = 70, l = 55) => `hsl(${h}, ${s}%, ${l}%)`;
 
-export function CScreen({ children, scroll = true, bottom = 120 }: { children: React.ReactNode; scroll?: boolean; bottom?: number }) {
-  const ins = useSafeAreaInsets(); const sh = useScrollHost();
+export function CScreen({ children, scroll = true, bottom = 120, onRefresh }: { children: React.ReactNode; scroll?: boolean; bottom?: number; onRefresh?: () => Promise<any> | void }) {
+  const ins = useSafeAreaInsets(); const sh = useScrollHost(); const moPull = useMotion('both.pull_to_refresh'); const [refreshing, setRefreshing] = React.useState(false); const [pullErr, setPullErr] = React.useState(false);
+  const pull = onRefresh ? async () => { setRefreshing(true); setPullErr(false); try { await onRefresh(); } catch { setPullErr(true); } finally { setRefreshing(false); } } : undefined;
   const inner = <View ref={sh.inner} collapsable={false} style={{ paddingTop: ins.top + 8, paddingHorizontal: 18, paddingBottom: bottom }}>{children}</View>;
-  return <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: CC.bg }}>{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onScroll={sh.onScroll} scrollEventThrottle={100}>{inner}</ScrollView><BackToTop show={sh.far} onPress={sh.toTop} tint={CC.teal} /></ScrollHostCtx.Provider> : inner}</KeyboardAvoidingView>;
+  return <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: CC.bg }}>{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onScroll={sh.onScroll} scrollEventThrottle={100} refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} colors={moPull ? [CC.teal, CC.aqua] : undefined} tintColor={moPull ? CC.teal : undefined} /> : undefined}>{inner}</ScrollView><BackToTop show={sh.far} onPress={sh.toTop} tint={CC.teal} /></ScrollHostCtx.Provider> : inner}
+    {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 4, alignSelf: 'center', color: '#fff', backgroundColor: CC.coral, borderRadius: 12, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 5, fontWeight: '700' }}>Couldn’t refresh. Pull to try again.</Text> : null}</KeyboardAvoidingView>;
 }
 // Module switch on its own row; the screen title shares the next row with the action icons, so nothing spills off 320dp phones.
 /** v7 Hush home header (every Hush tab): one calm floating card — Me · Glow⇄Hush · tab actions — then the big title. */

@@ -1,3 +1,4 @@
+import { ListSkeleton, Fx, useMotion } from '../../lib/motion';
 // Hush broadcast channels (vlq #75): one-to-many updates. Owner posts; subscribers read, react and can mute.
 // API: /channels (discover/create), /channels/mine, /channels/{id}(/subscribe|/mute|/posts|/posts/{pid}/react). Switch: features.broadcastChannels.
 import React, { useCallback, useEffect, useState } from 'react';
@@ -34,7 +35,7 @@ export function Channels({ navigation }: any) {
   const [mine, setMine] = useState<{ owned: Channel[]; subscribed: Channel[] } | null>(null);
   const [found, setFound] = useState<Channel[]>([]); const [q, setQ] = useState(''); const [err, setErr] = useState<string | null>(null);
   const [creating, setCreating] = useState(false); const [name, setName] = useState(''); const [about, setAbout] = useState(''); const [pub, setPub] = useState(true);
-  const { toast, show } = useCToast();
+  const { toast, show } = useCToast(); const moCh = useMotion('hush.channels');
   const load = useCallback(async () => {
     try { const [m, d] = await Promise.all([call<any>('GET', '/channels/mine'), call<any>('GET', `/channels${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`)]); setMine(m); setFound(d.items); setErr(null); }
     catch (e: any) { setErr(e?.message ?? 'Could not load channels'); }
@@ -59,9 +60,9 @@ export function Channels({ navigation }: any) {
         </CCard>
       ) : null}
       {err ? <Text style={{ color: '#C2334A', marginBottom: 8 }}>{err}</Text> : null}
-      {!mine && !err ? <ActivityIndicator color={CC.teal} /> : null}
+      {!mine && !err ? <ListSkeleton rows={3} label="Loading channels" /> : null}
       {mine?.owned.length ? <><Text style={[ct.tiny, { marginBottom: 8 }]}>YOUR CHANNELS</Text>{mine.owned.map(c => <Row key={c.id} c={c} onPress={() => navigation.navigate('Channel', { id: c.id })} />)}</> : null}
-      {mine?.subscribed.length ? <><Text style={[ct.tiny, { marginVertical: 8 }]}>SUBSCRIBED</Text>{mine.subscribed.map(c => <Row key={c.id} c={c} onPress={() => navigation.navigate('Channel', { id: c.id })} />)}</> : null}
+      {mine?.subscribed.length ? <><Text style={[ct.tiny, { marginVertical: 8 }]}>SUBSCRIBED</Text><Fx on={moCh} kind="rise" changesOnly trigger={mine.subscribed.length}>{mine.subscribed.map(c => <Row key={c.id} c={c} onPress={() => navigation.navigate('Channel', { id: c.id })} />)}</Fx></> : null}
       <Text style={[ct.tiny, { marginVertical: 8 }]}>DISCOVER</Text>
       <CInput placeholder="Search channels" value={q} onChangeText={setQ} />
       <HushSponsoredRow place="hush_channels" />

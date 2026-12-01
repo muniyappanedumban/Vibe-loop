@@ -38,8 +38,8 @@ export function VitalsPage() {
   if (!v) return <Card title="Vitals"><p className="muted">Measuring…</p></Card>;
   const pct = v.media.totalBytes ? Math.round((v.media.usedBytes ?? 0) / v.media.totalBytes * 100) : null;
   return <>
-    {cs.data ? <Card title="Response cache"><p className="small">Hit rate {cs.data.hitRate == null ? '—' : `${(cs.data.hitRate * 100).toFixed(1)}%`} · {cs.data.hits.toLocaleString()} hits · {cs.data.misses.toLocaleString()} misses · {cs.data.errors} errors <span className="muted">(since this server started)</span></p></Card> : null}
-    <p className="note">Measured {new Date(v.at).toLocaleTimeString()} on API process {v.api.pid} ({v.env}) in {v.probeMs} ms. <button className="btn sm ghost" onClick={r.reload}>Refresh</button></p>
+    {cs.data ? <Card title="Response cache"><p className="small">Hit rate {cs.data.hitRate == null ? '—' : `${(cs.data.hitRate * 100).toFixed(1)}%`} · {cs.data.hits.toLocaleString('en-IN')} hits · {cs.data.misses.toLocaleString('en-IN')} misses · {cs.data.errors} errors <span className="muted">(since this server started)</span></p></Card> : null}
+    <p className="note">Measured {new Date(v.at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })} on API process {v.api.pid} ({v.env}) in {v.probeMs} ms. <button className="btn sm ghost" onClick={r.reload}>Refresh</button></p>
     <div className="grid g3">
       {svc('VibeLoop API', { ok: v.api.ok }, [['Version', v.api.version], ['Process uptime', dur(v.api.uptimeSec)]])}
       {svc('Database', v.db, [['Round trip', v.db.ms != null ? v.db.ms + ' ms' : '—'], ['Size', bytes(v.db.sizeBytes)], ['Connections', String(v.db.connections ?? '—')], ['Migration', v.db.revision ?? '—']])}
@@ -55,12 +55,12 @@ export function VitalsPage() {
         {o.data.alerts.map(a => <tr key={a.key}><td>{a.title} <span className="muted small">({a.severity})</span></td>
           <td><Pill tone={a.firing ? 'red' : 'mint'}>{a.firing ? 'FIRING' : 'ok'}</Pill></td><td className="small">{a.detail}</td><td className="muted small">{a.runbook}</td></tr>)}
       </tbody></table>
-      <p className="note">Last hour: {o.data.lastHour.requests.toLocaleString()} requests · {o.data.lastHour.e5} server errors · {o.data.lastHour.e4} client errors · p95 ≈ {o.data.lastHour.p95ms ?? '—'} ms.
+      <p className="note">Last hour: {o.data.lastHour.requests.toLocaleString('en-IN')} requests · {o.data.lastHour.e5} server errors · {o.data.lastHour.e4} client errors · p95 ≈ {o.data.lastHour.p95ms ?? '—'} ms.
         Error tracking: {o.data.sentry ? <Pill tone="mint">Sentry on</Pill> : <Pill tone="gray">built-in only (set SENTRY_DSN to forward)</Pill>}{o.data.release ? ` · release ${o.data.release.slice(0, 7)}` : ''}</p>
     </Card>}
     {o.data && <Card title={`Recent errors (${o.data.errors.length})`}>
       {!o.data.errors.length ? <p className="muted">No errors recorded.</p> : <table><thead><tr><th>When</th><th>Where</th><th>Message</th></tr></thead><tbody>
-        {o.data.errors.slice(0, 30).map((e, i) => <tr key={i}><td className="small">{new Date(e.at).toLocaleString()}</td>
+        {o.data.errors.slice(0, 30).map((e, i) => <tr key={i}><td className="small">{new Date(e.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td>
           <td className="small"><Pill tone={e.source === 'api' ? 'red' : 'amber'}>{e.source}</Pill> {e.path ?? e.route ?? ''} {e.platform ?? ''}</td>
           <td className="small"><details><summary>{e.message}</summary><pre style={{ whiteSpace: 'pre-wrap', fontSize: 11 }}>{e.stack}</pre></details></td></tr>)}
       </tbody></table>}

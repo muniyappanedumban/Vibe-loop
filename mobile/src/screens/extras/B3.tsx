@@ -1,3 +1,4 @@
+import { date } from '../../lib/locale';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 3 (Glow): Local Pulse · Skill Swap Board · Ask Box · Memory Lane · Goal Ladder · Wish Shelf.
 // Every screen talks to /addons/b3/* — the server enforces the admin switches (addons.glow.*) and every rule.
@@ -179,7 +180,7 @@ export function MemoryLane() {
           <Btn small icon="pin" title="Pin memory" disabled={busy} onPress={() => run(() => call('POST', '/addons/b3/memories', { postId: p.id, note: (notes[p.id] || '').trim() }), 'Pinned', reload)} /></>}
       </Card>)}</CollapsibleSection>
       <CollapsibleSection screen="MemoryLane" id="pinned-memories" index={1} title="Pinned memories">{!d.pinned.length ? <Empty text="Pin a memory to keep it here." /> : d.pinned.map(m => <Card key={m.id} style={{ marginBottom: S.sm }}>
-        <Text style={T.tiny}>{new Date(m.post.at).toDateString()}</Text><Text style={[T.body, { marginTop: 4 }]}>{m.post.text}</Text>
+        <Text style={T.tiny}>{date(m.post.at)}</Text><Text style={[T.body, { marginTop: 4 }]}>{m.post.text}</Text>
         {m.note ? <Text style={[T.small, { marginTop: 4 }]}>“{m.note}”</Text> : null}
         <Btn small kind="ghost" title="Unpin" onPress={() => run(() => call('DELETE', `/addons/b3/memories/${m.id}`), 'Unpinned', reload)} style={{ marginTop: 6 }} />
       </Card>)}</CollapsibleSection>

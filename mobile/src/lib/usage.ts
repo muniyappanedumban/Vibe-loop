@@ -3,6 +3,7 @@
 // Off when the admin switches `features.wellbeing` off. Nothing is reported offline (minutes are just dropped).
 import { AppState } from 'react-native';
 import { call, useSession } from './api';
+import { onLeave } from './accountScope';
 import { feature } from './config';
 
 let since: number | null = null, pending = 0, started = false;
@@ -26,3 +27,4 @@ export function startUsageReporter() {
   useSession.subscribe(st => { if (st.module !== lastModule) { flush().finally(() => { lastModule = st.module; }); } });
   setInterval(() => { if (AppState.currentState === 'active') flush(); }, 5 * 60 * 1000);
 }
+onLeave(() => { pending = 0; if (since !== null) since = Date.now(); });

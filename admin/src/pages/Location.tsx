@@ -19,7 +19,7 @@ export function LocationPage() {
   const on = (k: string) => f[k] !== false;
   const maps = plugs.data?.maps;
   const ttl = ['orbitTtl1Min', 'orbitTtl2Min', 'orbitTtl3Min'].map(k => Number(L[k] ?? 0)).filter(x => x > 0 && x <= 1440);
-  const n = (x: number | undefined) => (x == null ? '—' : x.toLocaleString());
+  const n = (x: number | undefined) => (x == null ? '—' : x.toLocaleString('en-IN'));
 
   return <>
     <p className="note">Location features are opt-in and approximate by default. This page shows totals only: staff can never see where a member is, who they share with, or any location history.</p>

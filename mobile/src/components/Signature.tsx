@@ -3,6 +3,7 @@
 //  • Mood Ring — a person's live Mood colours the ring around their avatar everywhere.
 //  • Echo — 10-second voice reactions on a Drop.
 import React, { useEffect, useState } from 'react';
+import { onLeave } from '../lib/accountScope';
 import { View, Text, Pressable, Platform } from 'react-native';
 import { create } from 'zustand';
 import { C, S, T, R } from '../theme/tokens';
@@ -60,6 +61,7 @@ export const useMoodRings = create<{ rings: Record<string, Ring>; at: number; lo
   rings: {}, at: 0,
   load: () => { if (!online() || Date.now() - get().at < 60_000) return; set({ at: Date.now() }); call<Record<string, Ring>>('GET', '/moods/rings').then(rings => set({ rings })).catch(() => {}); },
 }));
+onLeave(() => useMoodRings.setState({ rings: {}, at: 0 }));
 const MOJI_HUES = ['#5B4CF5', '#FF6B4A', '#0EA5A0', '#FFC23D', '#E5484D', '#2BD9A8', '#7C6CFF'];
 export const ringColor = (r?: Ring) => (!r ? null : r.bg ?? MOJI_HUES[(r.moji ?? 0) % MOJI_HUES.length]);
 /** Avatar with a Mood Ring when that person has a live Mood (and the admin switch is on). */

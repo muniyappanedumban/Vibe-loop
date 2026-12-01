@@ -30,6 +30,7 @@ from . import models_ads as A
 from .config import JWT_SECRET
 from .security import current_user, audit
 
+from .ratelimit import ip_limit as _ip_limit   # security O3
 router = APIRouter()
 DAY = 86_400_000
 CLICK_WINDOW, VIEW_WINDOW = 7 * DAY, 1 * DAY
@@ -164,13 +165,13 @@ def told(r: dict) -> dict:
     """What an advertiser hears about one event: taken or not. Never whether it found somebody: a list of e-mails sent one by one must teach nothing (numbers: campaign_report)."""
     return {k: v for k, v in r.items() if k in ("eventId", "status", "reason")}
 
-@router.post("/measure/conversions")
+@router.post("/measure/conversions", dependencies=[Depends(_ip_limit("measure"))])
 def conversions(b: BatchIn, x_vl_key: str = Header(default=""), db: Session = Depends(get_db)):
     adv = _adv_by_key(db, x_vl_key)
     out = [told(record(db, adv, e.model_dump(), "api")) for e in b.events]; db.commit()
     return {"results": out, "accepted": sum(r["status"] == "accepted" for r in out)}
 
-@router.get("/measure/px.gif")
+@router.get("/measure/px.gif", dependencies=[Depends(_ip_limit("measure"))])
 def pixel(p: str = Query(..., max_length=40), e: str = Query(..., max_length=14), eid: str = Query(..., max_length=80), v: int = Query(0, ge=0, le=100_000_000),
           vlclid: str | None = Query(None, max_length=200), db: Session = Depends(get_db)):
     """Website pixel. Only attributes with a signed vlclid (the public pixel id can't impersonate a person)."""

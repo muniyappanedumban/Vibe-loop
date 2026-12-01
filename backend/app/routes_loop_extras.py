@@ -211,6 +211,8 @@ def thanks(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db:
 
 
 # ---- PRD-012 report / PRD-021 heatmap ----
+def _by_words(items): return sorted(items, key=lambda x: (x["version"], x["kind"], x["text"]))   # not in the order they came: that would tell who wrote an anonymous one
+
 def _reactions(db, lid): return db.scalars(select(M.Reaction).where(M.Reaction.loop_id == lid)).all()
 
 
@@ -223,7 +225,7 @@ def report(lid: str, format: str = Query("json", pattern="^(json|csv)$"), u: M.U
     out = {"loop": {"id": l.id, "title": l.title, "status": l.status, "members": len(live_members(l))},
            "score": loop_score(l, rs), "versions": {d.get("version"): {"title": d.get("title"), "reactions": by.get(d.get("version"), {}),
                                                                       "score": loop_score(l, rs, d.get("version"))} for d in l.drafts},
-           "comments": [{"version": r.version, "kind": r.kind, "text": r.text} for r in rs if r.text][:200],
+           "comments": _by_words([{"version": r.version, "kind": r.kind, "text": r.text} for r in rs if r.text])[:200],
            "questions": len(_kv(db, "qa", lid, {"items": []})["items"]), "exits": exits(lid, u, db)["counts"]}
     if format == "json": return out
     s = io.StringIO(); w = csv.writer(s); w.writerow(["version", "kind", "count"])
@@ -236,6 +238,7 @@ def report(lid: str, format: str = Query("json", pattern="^(json|csv)$"), u: M.U
 def heatmap(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _owner(db, u, lid); grid = [[0] * 24 for _ in range(7)]
     for r in _reactions(db, lid):
+        if r.anonymous: continue   # its hour would tell whose it is
         t = time.gmtime(r.at / 1000 + IST); grid[t.tm_wday][t.tm_hour] += 1
     return {"timezone": "Asia/Kolkata", "days": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], "grid": grid}
 
@@ -324,7 +327,7 @@ def personas(lid: str, u: M.User = Depends(current_user), db: Session = Depends(
         mine = [r for r in rs if r.member_id == mid and not r.anonymous];   # what was said without a name isn't put beside one
         kinds = {k: sum(1 for r in mine if r.kind == k) for k in ("share", "work", "forme", "skip")}
         words = sum(len((r.text or "").split()) for r in mine)
-        if not mine: p, why = "Quiet", "hasn't reacted yet"
+        if not mine: p, why = "Quiet", "no reaction with their name yet"
         elif words >= 12 * len(mine): p, why = "Thoughtful critic", "writes detailed notes"
         elif kinds["share"] + kinds["forme"] >= max(1, len(mine)) * 0.7: p, why = "Champion", "mostly shares or says it's for them"
         elif kinds["skip"] >= len(mine) * 0.5: p, why = "Tough crowd", "skips half or more"
@@ -338,10 +341,12 @@ def personas(lid: str, u: M.User = Depends(current_user), db: Session = Depends(
 def kudos(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     l = _owner(db, u, lid); rid = str(b.get("reactionId") or "")
     r = db.get(M.Reaction, rid)
-    if not r or r.loop_id != lid or r.member_id not in _members(l): raise HTTPException(404, "Reaction not found")
+    if not r or r.loop_id != lid or (r.member_id not in _members(l) and not r.anonymous): raise HTTPException(404, "Reaction not found")
+    gone = r.member_id not in _members(l)   # an anonymous one is answered the same: a 404 after somebody left would tell whose it was
     given = _kv(db, "kudos", lid, {"reactions": []})
     if rid in given["reactions"]: raise HTTPException(409, "Already given")
     _put(db, "kudos", lid, {"reactions": [*given["reactions"], rid][-1000:]})
+    if gone: db.commit(); return {"ok": True}
     tot = _kv(db, "kudosu", r.member_id, {"points": 0}); _put(db, "kudosu", r.member_id, {"points": tot["points"] + 1})
     _notice(db, r.member_id, "Your feedback helped", f"{u.name or u.handle} gave you kudos for your note on “{l.title}”", lid)
     db.commit(); return {"points": tot["points"] + 1} if not r.anonymous else {"ok": True}   # a person's total would tell who it is
@@ -360,12 +365,12 @@ def resend(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db:
     if v not in [d.get("version") for d in l.drafts]: raise HTTPException(400, "Unknown version")
     draft = b.get("draft") or {}
     if not isinstance(draft, dict) or len(str(draft)) > 4000: raise HTTPException(400, "Draft too large")
-    from .serial import reactor
+    from .serial import reactor, said_at
     old = [r for r in _reactions(db, lid) if r.version == v]
     hist = _kv(db, "resends", lid, {"items": []})["items"]
     hist = [*hist, {"version": v, "at": M.now_ms(), "note": (b.get("note") or "").strip()[:300],
                     "previous": next((d for d in l.drafts if d.get("version") == v), {}),
-                    "reactions": [{"memberId": reactor(r), "kind": r.kind, "text": r.text, "at": r.at} for r in old]}][-50:]
+                    "reactions": [{"memberId": reactor(r), "kind": r.kind, "text": r.text, "at": said_at(l, r)} for r in old]}][-50:]
     _put(db, "resends", lid, {"items": hist})
     for r in old: db.delete(r)
     allowed = {k: draft[k] for k in ("title", "hook", "caption", "hue", "durationSec", "synthetic") if k in draft}
@@ -379,8 +384,8 @@ def resend(lid: str, b: dict = Body(...), u: M.User = Depends(current_user), db:
 @router.get("/loops/{lid}/highlights")
 def highlights(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     l = _owner(db, u, lid); names = _names(db, l); rank = {"forme": 3, "share": 2, "work": 1, "skip": 0}
-    rs = sorted([r for r in _reactions(db, lid) if (r.text or "").strip()], key=lambda r: (rank.get(r.kind, 0), len(r.text)), reverse=True)[:12]
-    return {"items": [{"version": r.version, "kind": r.kind, "text": r.text, "by": None if r.anonymous else names.get(r.member_id), "at": r.at} for r in rs]}
+    rs = sorted([r for r in _reactions(db, lid) if (r.text or "").strip()], key=lambda r: (rank.get(r.kind, 0), len(r.text), r.text), reverse=True)[:12]
+    return {"items": [{"version": r.version, "kind": r.kind, "text": r.text, "by": None if r.anonymous else names.get(r.member_id), "at": None if r.anonymous else r.at} for r in rs]}
 
 
 # PRD-034 reactions in many languages inside one Loop: counts per script + filter
@@ -389,7 +394,7 @@ def languages(lid: str, lang: str = Query("", max_length=8), u: M.User = Depends
     _owner(db, u, lid); rs = [r for r in _reactions(db, lid) if (r.text or "").strip()]; counts = {}
     for r in rs: k = script_lang(r.text); counts[k] = counts.get(k, 0) + 1
     items = [{"version": r.version, "kind": r.kind, "text": r.text, "lang": script_lang(r.text)} for r in rs if not lang or script_lang(r.text) == lang]
-    return {"counts": counts, "items": items[:200], "method": "writing system of each note (no translation)"}
+    return {"counts": counts, "items": _by_words(items)[:200], "method": "writing system of each note (no translation)"}
 
 
 

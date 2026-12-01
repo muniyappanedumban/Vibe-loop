@@ -30,6 +30,7 @@ from . import models as M
 from .security import audit, current_user
 from .perms import perm
 
+from .ratelimit import ip_limit as _ip_limit   # security O3
 router = APIRouter()
 STAFF = perm("content")
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
@@ -149,7 +150,7 @@ def _card(db: Session, a: dict) -> dict:
 C = dict(module=Query(None, pattern="^(glow|hush)$"), platform=Query(None, max_length=10), mode=Query(None, max_length=14), lang=Query(None, max_length=8),
          state=Query(None, max_length=4), district=Query(None, max_length=60), appVersion=Query(None, max_length=20))
 
-@router.get("/support/help/search")
+@router.get("/support/help/search", dependencies=[Depends(_ip_limit("help_search"))])
 def search(q: str = Query(..., min_length=2, max_length=80), module: str | None = C["module"], platform: str | None = C["platform"], mode: str | None = C["mode"],
            lang: str | None = C["lang"], state: str | None = C["state"], district: str | None = C["district"], appVersion: str | None = C["appVersion"], db: Session = Depends(get_db)):
     words = _norm(q).split()

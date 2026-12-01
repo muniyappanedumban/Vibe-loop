@@ -112,3 +112,18 @@ test('screens with a fixed footer sit in FooterHost so the keyboard never covers
   const ui = readFileSync('src/components/UI.tsx', 'utf8');
   assert.match(ui, /enabled=\{!outerKav\}/); assert.match(ui, /FooterHostCtx\.Provider value=\{true\}/);
 });
+import { isForced } from '../src/lib/sectionsOpen';
+test('R26 admin-mandatory section: always shown, always open (user choice ignored), no toggle, not in Expand all', () => {
+  const cfg = { Settings: { notices: { forced: true, shown: false, open: false } } } as any;
+  assert.equal(isForced(cfg, 'Settings', 'notices'), true);
+  assert.equal(sectionShownByAdmin(cfg, 'Settings', 'notices'), true, 'forced beats shown:false');
+  assert.equal(openState(setMany({}, 'u', 'Settings', ['notices'], false), 'u', 'Settings', 'notices', 3, cfg), true, 'a user close is ignored');
+  const c = readFileSync('src/components/Collapsible.tsx', 'utf8');
+  assert.match(c, /if \(!shown \|\| forced\) return; see\(/); assert.match(c, /\{forced \? <View accessibilityRole="header"/);
+});
+test('decision (A): with no config a safety section is shown but stays foldable; forced only by the admin', () => {
+  assert.equal(isForced(undefined, 'Settings', 'account-security'), false);
+  assert.equal(sectionShownByAdmin(undefined, 'Settings', 'account-security'), true);
+  assert.equal(sectionShownByAdmin({ Settings: { 'account-security': { shown: false } } } as any, 'Settings', 'account-security'), true, 'never hidden');
+  assert.equal(isForced({ Settings: { 'account-security': { forced: true } } } as any, 'Settings', 'account-security'), true);
+});

@@ -1,12 +1,14 @@
 // End-to-end: drive the mobile web build against the live API and assert the server state changed.
+import { assertLocal, lockToLocal } from './local-only.mjs';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); const dist = path.join(root, 'mobile/dist'); const API = process.env.API_URL || 'http://localhost:8787';
 const { chromium } = createRequire(path.join(root, 'admin/package.json'))('playwright');
 const srv = http.createServer((q, r) => { let p = path.join(dist, q.url.split('?')[0]); if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(dist, 'index.html'); r.writeHead(200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : 'text/html' }); fs.createReadStream(p).pipe(r); }).listen(4177);
 const api = async (m, p, b, t) => (await fetch(API + p, { method: m, headers: { 'content-type': 'application/json', ...(t ? { authorization: 'Bearer ' + t } : {}) }, body: b && JSON.stringify(b) })).json();
+assertLocal(API);
 const T = (await api('POST', '/auth/login', { email: 'riya@vibeloop.app', password: 'Vibeloop2026' })).token;
 let fail = 0; const ok = (c, m) => { console.log(`${c ? '✓' : '✗'} ${m}`); if (!c) fail++; };
-const b = await chromium.launch({ channel: 'chrome' }); const pg = await b.newPage({ viewport: { width: 390, height: 844 } }); const base = 'http://localhost:4177';
+const b = await chromium.launch({ channel: 'chrome' }); const pg = await b.newPage({ viewport: { width: 390, height: 844 } }); const base = 'http://localhost:4177'; const lock = await lockToLocal(pg);
 await pg.goto(`${base}/?s=SignIn`, { waitUntil: 'networkidle' });
 await pg.evaluate(api => { const k = 'vibeloop-session'; const s = JSON.parse(localStorage.getItem(k) || '{"state":{},"version":0}'); s.state.apiUrl = api; localStorage.setItem(k, JSON.stringify(s)); }, API);
 await pg.goto(`${base}/?s=SignIn`, { waitUntil: 'networkidle' });
@@ -47,4 +49,4 @@ ok((await api('GET', '/conv/cv_u1/messages', null, T)).some(m => m.kind === 'pos
 await pg.goto(`${base}/?s=Friends`, { waitUntil: 'networkidle' }); await pg.waitForTimeout(1500);
 const inc = (await api('GET', '/friends', null, T)).incoming.length; await pg.locator('[role=button][aria-label="Accept"] >> visible=true').first().click(); await pg.waitForTimeout(1200);
 ok((await api('GET', '/friends', null, T)).incoming.length === inc - 1, 'accepting a friend request saved on server');
-await b.close(); srv.close(); process.exit(fail ? 1 : 0);
+const local = lock.check(); await b.close(); srv.close(); process.exit(!local ? 2 : fail ? 1 : 0);

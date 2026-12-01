@@ -138,6 +138,22 @@ def enforce_write(bucket: str, user_id: str, ip: str):
     if user_id and (retry := limiter.hit(f"w:{bucket}:u:{user_id}", per_user, window)): _deny(retry)
     if ip and (retry := limiter.hit(f"w:{bucket}:ip:{ip}", per_ip, window)): _deny(retry)
 
+# ---------- public reads: per client IP only (security O3, denial of service; generous because many people share one IP) ----------
+IP_LIMITS = {                     # (requests per IP, window seconds)
+    "help_search":  (300, 60),      # GET /support/help/search (300: a college or office NAT searching at once, vibeloop2)
+    "geo":          (300, 60),      # GET /geo/pin/{pin}, /geo/zones-of (forms look up as people type)
+    "measure":      (3000, 60),     # POST /measure/conversions, GET /measure/px.gif (an advertiser's server or many visitors behind one IP)
+    "sandbox_pay":  (30, 60),       # GET/POST /sandbox/pay/{oid} (staging test checkout)
+}
+
+def ip_limit(bucket: str):
+    """FastAPI dependency for a public route: refuses with 429 + Retry-After past IP_LIMITS[bucket] from one client IP."""
+    IP_LIMITS[bucket]   # an unknown bucket fails at import, not on the first request
+    def dep(req: Request):
+        per_ip, window = IP_LIMITS[bucket]; ip = client_ip(req)
+        if ip and (retry := limiter.hit(f"ip:{bucket}:{ip}", per_ip, window)): _deny(retry)
+    return dep
+
 def write_limit(bucket: str):
     """FastAPI dependency: authenticated write endpoint limited per user and per IP. Returns the current user."""
     from .security import current_user

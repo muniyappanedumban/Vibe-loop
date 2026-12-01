@@ -130,7 +130,16 @@ def complete(sid: str, u: M.User = Depends(current_user), db: Session = Depends(
     if s.done and s.media_id:
         mf = db.get(M.MediaFile, s.media_id); return media_out(mf, s.ext)
     if s.received != s.size: return JSONResponse({"detail": "Upload incomplete", "received": s.received}, status_code=409)
+    # One finisher at a time: a client that timed out retries while the first call is still hashing. An advisory try-lock, not the row
+    # lock: chunk() is async and would stall the event loop waiting for that row. 429, not 503: apps read 503 as maintenance.
+    if not db.scalar(select(func.pg_try_advisory_xact_lock(func.hashtextextended(f"upload:{sid}", 0)))):
+        raise HTTPException(429, "Still finishing this upload, try again in a moment", headers={"Retry-After": "5"})
+    s = db.get(M.UploadSession, sid, populate_existing=True)   # it may have finished between the read above and the lock
+    if not s: raise HTTPException(404, "Upload not found")
+    if s.done and s.media_id: return media_out(db.get(M.MediaFile, s.media_id), s.ext)
     path = part_path(s.id)
+    if not os.path.exists(path):   # an earlier finish moved the file and died before saving: the client starts again
+        drop(db, s); raise HTTPException(404, "Upload not found")
     if s.sha256:
         h = hashlib.sha256()
         with open(path, "rb") as f:

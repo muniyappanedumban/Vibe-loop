@@ -38,7 +38,7 @@ function Row({ p, reload }: { p: Prop; reload: () => void }) {
       </label>
       {!p.url && <small className="muted">Add the address first</small>}
       {msg && <small className="muted"> {msg}</small>}
-      {p.updatedBy && <div><small className="muted">Last change {p.updatedBy} · {p.at ? new Date(p.at).toLocaleString() : ''}</small></div>}
+      {p.updatedBy && <div><small className="muted">Last change {p.updatedBy} · {p.at ? new Date(p.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : ''}</small></div>}
     </td>
   </tr>;
 }

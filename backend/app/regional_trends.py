@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
+from .india_states import codes, hit
 from . import models as M
 from .models_signals import PostView
 from .security import audit, current_user
@@ -37,7 +38,7 @@ def compute(db: Session, hours: int, state: str | None, country: str | None, lim
     days = {dt.datetime.fromtimestamp((since + i * 86_400_000) / 1000, tz).strftime("%Y-%m-%d") for i in range(hours // 24 + 2) for tz in (dt.timezone.utc, ist)}
     q = (select(PostView.post_id, PostView.viewer_id, M.User.state, M.User.profile)
          .join(M.User, M.User.id == PostView.viewer_id).where(PostView.day.in_(days), PostView.last_at >= since))
-    if state: q = q.where(M.User.state == state.upper())
+    if state: q = q.where(M.User.state.in_(codes(state)))
     viewers = defaultdict(set)
     for pid, vid, st, prof in db.execute(q).all():
         if country and ((prof or {}).get("country") or "").upper() != country.upper(): continue
@@ -63,7 +64,7 @@ def compute(db: Session, hours: int, state: str | None, country: str | None, lim
 def curated(db: Session, tags: list[dict], state: str | None) -> list[dict]:
     c = curation(db); now = M.now_ms(); blocked = {norm(x) for x in c["blocked"]}
     pins = [{"key": norm(p["tag"]), "viewers": None, "pinned": True} for p in c["pinned"]
-            if (not p.get("until") or p["until"] > now) and (not p.get("states") or (state or "").upper() in p["states"])]
+            if (not p.get("until") or p["until"] > now) and (not p.get("states") or hit(state, p["states"]))]
     seen = {p["key"] for p in pins}
     return [p for p in pins if p["key"] not in blocked] + [t for t in tags if t["key"] not in blocked and t["key"] not in seen]
 

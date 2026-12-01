@@ -1,3 +1,4 @@
+import { date } from '../lib/locale';
 // Brand enquiry forms (EM-13-112): "Work with me" on a creator's profile. Brands send a structured enquiry that lands in
 // the creator's Enquiries inbox, not their DMs. The creator switches it on/off here and marks each one replied / declined / spam.
 import React, { useEffect, useState } from 'react';
@@ -58,7 +59,7 @@ export function BrandEnquiries() {
       {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <Text style={T.small}>No enquiries yet.</Text> :
         rows.map(r => <Card key={r.id} style={{ marginBottom: 8 }}>
           <Text style={T.h3}>{r.brand} · {BUDGET[r.budget] ?? r.budget}</Text>
-          <Text style={T.small}>from {r.from.name} (@{String(r.from.handle).replace(/^@/, '')}) · {new Date(r.at).toLocaleDateString()} · {r.status}</Text>
+          <Text style={T.small}>from {r.from.name} (@{String(r.from.handle).replace(/^@/, '')}) · {date(r.at)} · {r.status}</Text>
           <Text style={[T.body, { marginVertical: 6 }]}>{r.message}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             <Btn small title="Reply by email" onPress={() => { Linking.openURL(`mailto:${r.email}?subject=${encodeURIComponent('Re: ' + r.brand)}`); mark(r.id, 'replied'); }} />

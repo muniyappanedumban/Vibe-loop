@@ -14,11 +14,13 @@ import { encryptFor, decrypt, Enc } from './e2ee';
 import { lexText } from '../lib/lexicon';
 import { PAGE } from '../lib/msgPages';
 import { chatSync } from '../lib/chatSync';
+import { onLeave, same, scope, type Scope } from '../lib/accountScope';
 const lastRead: Record<string, string> = {};
 async function decryptAll(convId: string, ms: Msg[]) {
   const c = useChat.getState().convs.find(x => x.id === convId); const peer = c && !c.group ? c.members[0]?.id : null; if (!peer) return;
-  const todo = ms.filter(m => m.enc && m.plain === undefined); if (!todo.length) return;
+  const mine = scope(); const todo = ms.filter(m => m.enc && m.plain === undefined); if (!todo.length) return;
   const out: Record<string, string> = {}; for (const m of todo) out[m.id] = (await decrypt(m.enc!, peer, m.from === 'me')) ?? CANT_OPEN;
+  if (!same(mine)) return;
   useChat.setState(s => ({ msgs: { ...s.msgs, [convId]: (s.msgs[convId] ?? []).map(m => (out[m.id] !== undefined ? { ...m, plain: out[m.id] } : m)) } }));
 }
 
@@ -35,11 +37,13 @@ export type TMsg = { id: string; from: CUser | string; text: string; at: number 
 export type Profile = { profile_video?: string | null; name: string; handle: string; social_bio: string; chat_bio: string; hidden: boolean; who_can_message: 'everyone' | 'friends' | 'nobody'; ghost_hours: boolean; focus_social_muted: boolean; social_private: boolean; chat_read_receipts: boolean; handle_changed_at?: number | null; mood?: number | null; avatar_social?: string | null; avatar_chat?: string | null; cover?: string | null; state?: string; pronouns?: string; links?: string[]; last_seen_visible?: boolean; country?: string; lang?: string };
 
 type S = {
+  /** Whose chat list `convs` is, when it came complete from the server. Null: none yet, from the saved copy, or a load that failed. */
+  convsOf: Scope | null;
   ready: boolean; error: string | null; profile: Profile | null;
   friends: CUser[]; incoming: { id: string; from: CUser; at: number }[]; outgoing: { id: string; to: CUser; at: number }[];
   convs: Conv[]; msgs: Record<string, Msg[]>; older: Record<string, boolean>; statuses: Status[]; towns: Town[]; townMsgs: Record<string, TMsg[]>; pulse: { social: number; chat: number; detail?: { messages: number; requests: number; notices: number } };
 };
-const init: S = { ready: false, error: null, profile: null, friends: [], incoming: [], outgoing: [], convs: [], msgs: {}, older: {}, statuses: [], towns: [], townMsgs: {}, pulse: { social: 0, chat: 0 } };
+const init: S = { convsOf: null, ready: false, error: null, profile: null, friends: [], incoming: [], outgoing: [], convs: [], msgs: {}, older: {}, statuses: [], towns: [], townMsgs: {}, pulse: { social: 0, chat: 0 } };
 export const useChat = create<S>()(() => init);
 const set = useChat.setState; const get = useChat.getState;
 // Server sends `by`/`from` as "me" | userId plus a `user` object; the UI wants "me" | User.
@@ -50,24 +54,30 @@ const sync = chatSync<Msg>({
   get: id => get().msgs[id] ?? [], older: id => get().older[id], account: () => useSession.getState().activeId,
   set: (id, rows, older) => { set(s => ({ msgs: { ...s.msgs, [id]: rows }, older: { ...s.older, [id]: older } })); decryptAll(id, rows); },
 });
-const wrap = async <T,>(p: Promise<T>) => { try { const r = await p; set({ error: null }); return r; } catch (e: any) { set({ error: e.message }); throw e; } };
+/** A read whose answer counts only for the account that asked. */
+const take = async <T,>(p: Promise<T>, use: (r: T) => void): Promise<void> => { const mine = scope(); const r = await p; if (same(mine)) use(r); };
+const wrap = async <T,>(p: Promise<T>) => { const mine = scope(); try { const r = await p; if (same(mine)) set({ error: null }); return r; } catch (e: any) { if (same(mine)) set({ error: e.message }); throw e; } };
+const cacheKey = (id: string) => `vibeloop-chat-cache-${id}`; let loads = 0, lists = 0; let saveT: any = null;
 
 export const chat = {
-  reset: () => { sync.reset(); set(init); },
+  reset: () => { sync.reset(); for (const k of Object.keys(lastRead)) delete lastRead[k]; clearTimeout(saveT); saveT = null; set(init, true); },
   convsSorted: () => get().convs.filter(c => !c.request).sort((a, b) => (b.last?.at ?? 0) - (a.last?.at ?? 0)),
   /** Offline cache: restore the last synced chats for the active account (read old chats without internet). */
-  async hydrate() { const id = useSession.getState().activeId; if (!id) return; try { const raw = await AsyncStorage.getItem(`vibeloop-chat-cache-${id}`); if (raw && !get().ready) set({ ...JSON.parse(raw), ready: true, error: 'Offline — showing saved chats' }); } catch {} },
+  async hydrate() { const id = useSession.getState().activeId, mine = scope(); if (!id) return; try { const raw = await AsyncStorage.getItem(cacheKey(id)); if (!raw || get().ready || !same(mine)) return;
+    const { owner, ...saved } = JSON.parse(raw); if (owner !== id) { await AsyncStorage.removeItem(cacheKey(id)); return; }   // saved by an older build, which could put one account's chats under another's name
+    set({ ...saved, convsOf: null, ready: true, error: 'Offline — showing saved chats' }); } catch {} },
   /** Load chat data if a chat screen is opened directly (deep link, notification, Smart Jump). */
   ensure() { if (!get().ready && online()) return chat.loadAll().catch((e: any) => set({ error: e?.message ?? 'Couldn’t load chats' })); return Promise.resolve(); },
   async loadAll() {
-    if (!online()) return;
-    await chat.hydrate();
+    if (!online()) return; const mine = scope(), turn = ++loads;
+    await chat.hydrate(); if (!same(mine)) return; const list = ++lists;
     // Each part loads on its own: one switched-off or failing endpoint (e.g. Towns off → 403) must not leave the whole
     // inbox stuck on "Offline — showing saved chats". Only a real network failure keeps the offline banner; an expired
     // session (401) says so instead of pretending to be offline.
     const r = await Promise.allSettled([
       call<any>('GET', '/friends'), call<Conv[]>('GET', '/conv'), call<Status[]>('GET', '/status'), call<Town[]>('GET', '/towns'), call<Profile>('GET', '/me/profile'), call<any>('GET', '/pulse'),
     ]);
+    if (!same(mine) || turn !== loads) return;
     const ok = <T,>(i: number, d: T): T => (r[i].status === 'fulfilled' ? (r[i] as PromiseFulfilledResult<any>).value : d);
     const errs = r.filter(x => x.status === 'rejected').map(x => (x as PromiseRejectedResult).reason);
     const fr = ok<any>(0, null), convs = ok<Conv[] | null>(1, null);
@@ -77,12 +87,12 @@ export const chat = {
       ready: true,
       error: expired ? 'Your session ended — sign in again' : offline ? 'Offline — showing saved chats' : convs === null ? (errs[0]?.message ?? 'Could not load chats') : null,
       ...(fr ? { friends: fr.friends, incoming: fr.incoming, outgoing: fr.outgoing } : {}),
-      ...(convs ? { convs } : {}),
+      ...(convs && (list === lists || !st.convsOf) ? { convs, convsOf: mine } : {}),   // a list asked for later wins
       statuses: normS(ok<any[]>(2, st.statuses as any) as any), towns: ok<Town[]>(3, st.towns), profile: ok<Profile | null>(4, st.profile), pulse: ok<any>(5, st.pulse),
     }));
   },
-  async pulse() { if (online()) set({ pulse: await call('GET', '/pulse') }); },
-  async refreshConvs() { if (online()) set({ convs: await call('GET', '/conv') }); },
+  async pulse() { if (!online()) return; const mine = scope(); const pulse = await call<any>('GET', '/pulse'); if (same(mine)) set({ pulse }); },
+  async refreshConvs() { if (!online()) return; const mine = scope(), t = ++lists; const convs = await call<Conv[]>('GET', '/conv'); if (same(mine) && t === lists) set({ convs, convsOf: mine }); },
   openConv: (id: string) => wrap(sync.open(id)),
   /** The page before the oldest message on screen. Safe to call twice: the second call waits for the first. */
   loadOlder: (id: string): Promise<void> => (online() ? wrap(sync.loadOlder(id)) : Promise.resolve()),
@@ -100,16 +110,16 @@ export const chat = {
   /** Send now if possible; otherwise queue in the outbox (shows as pending, sends automatically later). */
   async send(convId: string, body: { text: string; kind?: string; replyTo?: string; poll?: { q: string; options: string[] }; viewOnce?: boolean; sendAt?: number; durationSec?: number; enc?: any }, file?: UploadFile) {
     const id = 'm_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
-    const full = { ...body, id };
+    const full = { ...body, id }; const mine = scope();   // the author is whoever was active when it was sent
     if (!file) {
       try { await call('POST', `/conv/${convId}/messages`, full); await Promise.all([chat.openConv(convId), chat.refreshConvs()]); return; }
-      catch (e: any) { if (!isNetworkError(e)) { set({ error: e.message }); throw e; } }
+      catch (e: any) { if (!isNetworkError(e)) { if (same(mine)) set({ error: e.message }); throw e; } }
     }
-    enqueue({ id, kind: 'msg', path: `/conv/${convId}/messages`, body: { ...full, kind: body.kind ?? (file ? 'file' : 'text') }, file, fileField: file ? 'attachment' : undefined, label: file ? `${body.kind === 'voice' ? 'Voice note' : body.kind === 'snap' ? lexText('Snap') : file.mime.startsWith('image/') ? 'Photo' : file.mime.startsWith('video/') ? 'Video' : 'File'} · ${file.name}` : `Message · ${body.text.slice(0, 40)}` });
+    enqueue({ id, kind: 'msg', path: `/conv/${convId}/messages`, body: { ...full, kind: body.kind ?? (file ? 'file' : 'text') }, file, fileField: file ? 'attachment' : undefined, label: file ? `${body.kind === 'voice' ? 'Voice note' : body.kind === 'snap' ? lexText('Snap') : file.mime.startsWith('image/') ? 'Photo' : file.mime.startsWith('video/') ? 'Video' : 'File'} · ${file.name}` : `Message · ${body.text.slice(0, 40)}` }, mine.account);
   },
   /** Pending (outbox) messages for a conversation, rendered after the synced ones. */
   pendingFor(convId: string): Msg[] {
-    return useOutbox.getState().items.filter(i => i.kind === 'msg' && i.path === `/conv/${convId}/messages`).map(i => ({ id: i.id, convId, from: 'me', kind: i.body.kind ?? 'text', text: i.body.text, replyTo: null, reactions: [], starred: false, pinned: false, edited: false, deleted: false, at: i.at, expiresAt: null, sendAt: null, poll: null, ref: null, opened: false, pending: true, progress: i.progress, failed: i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : undefined, attachment: i.file ? { url: i.file.uri, name: i.file.name, size: i.file.size, mime: i.file.mime, kind: i.file.mime.startsWith('image/') ? 'image' : i.file.mime.startsWith('video/') ? 'video' : 'file' } : null }));
+    return useOutbox.getState().items.filter(i => i.account === useSession.getState().activeId && i.kind === 'msg' && i.path === `/conv/${convId}/messages`).map(i => ({ id: i.id, convId, from: 'me', kind: i.body.kind ?? 'text', text: i.body.text, replyTo: null, reactions: [], starred: false, pinned: false, edited: false, deleted: false, at: i.at, expiresAt: null, sendAt: null, poll: null, ref: null, opened: false, pending: true, progress: i.progress, failed: i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : undefined, attachment: i.file ? { url: i.file.uri, name: i.file.name, size: i.file.size, mime: i.file.mime, kind: i.file.mime.startsWith('image/') ? 'image' : i.file.mime.startsWith('video/') ? 'video' : 'file' } : null }));
   },
   async msgAction(convId: string, id: string, action: 'react' | 'star' | 'pin' | 'vote' | 'open', body?: any) { const r = await wrap(call<any>('POST', `/messages/${id}/${action}`, body)); await chat.refreshMsg(convId, id); return r; },
   async edit(convId: string, id: string, text: string) { await wrap(call('PATCH', `/messages/${id}`, { text })); await chat.refreshMsg(convId, id); },
@@ -130,26 +140,26 @@ export const chat = {
   async answer(id: string, ok: boolean) { await wrap(call('POST', `/friends/requests/${id}/${ok ? 'accept' : 'decline'}`)); await chat.loadFriends(); },
   async unfriend(id: string) { await wrap(call('DELETE', `/friends/${id}`)); await chat.loadFriends(); },
   async friendFlag(id: string, body: { close?: boolean; bestie?: boolean }) { await wrap(call('PATCH', `/friends/${id}`, body)); await chat.loadFriends(); },
-  async loadFriends() { const fr = await call<any>('GET', '/friends'); set({ friends: fr.friends, incoming: fr.incoming, outgoing: fr.outgoing }); },
+  async loadFriends() { await take(call<any>('GET', '/friends'), fr => set({ friends: fr.friends, incoming: fr.incoming, outgoing: fr.outgoing })); },
   async ping(to: string, moji: number, kind: 'wave' | 'heart' | 'ping') { await wrap(call('POST', '/pings', { to, moji, kind })); },
   /** Photo/video Moods upload through the outbox (resumable, survives offline) and then POST /status with attachment {url}. */
   async postStatus(body: { kind: 'text' | 'mood' | 'photo' | 'video' | 'voice'; text?: string; moji?: number; bg?: string; audience: string; audienceIds?: string[]; hideFrom?: string[] }, file?: UploadFile) {
     if (file) { const id = 'st_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); enqueue({ id, kind: 'post', path: '/status', body: { ...body, id }, file, fileField: 'attachment', label: `Mood · ${body.kind === 'video' ? 'Video' : body.kind === 'voice' ? 'Voice' : 'Photo'}` }); return; }
-    await wrap(call('POST', '/status', body)); set({ statuses: normS(await call('GET', '/status')) });
+    await wrap(call('POST', '/status', body)); await chat.loadStatuses();
   },
-  async loadStatuses() { if (online()) set({ statuses: normS(await call('GET', '/status')) }); },
+  async loadStatuses() { if (online()) await take(call<any[]>('GET', '/status'), r => set({ statuses: normS(r) })); },
   /** Photo/video Moods still uploading (outbox) — shown first in the Moods grid with progress. */
   pendingStatuses(): Status[] {
-    return useOutbox.getState().items.filter(i => i.path === '/status' && i.file).map(i => ({ id: i.id, by: 'me', kind: i.body.kind, text: i.body.text ?? '', moji: null, bg: i.body.bg ?? null, audience: i.body.audience, at: i.at, expiresAt: i.at + 86400_000, pending: true, progress: i.progress, failed: i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : undefined, media: { url: i.file!.uri, kind: i.file!.mime.startsWith('video/') ? 'video' : 'image' } }));
+    return useOutbox.getState().items.filter(i => i.account === useSession.getState().activeId && i.path === '/status' && i.file).map(i => ({ id: i.id, by: 'me', kind: i.body.kind, text: i.body.text ?? '', moji: null, bg: i.body.bg ?? null, audience: i.body.audience, at: i.at, expiresAt: i.at + 86400_000, pending: true, progress: i.progress, failed: i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : undefined, media: { url: i.file!.uri, kind: i.file!.mime.startsWith('video/') ? 'video' : 'image' } }));
   },
   async replyStatus(id: string, text: string) { await wrap(call('POST', `/status/${id}/reply`, { text })); await chat.refreshConvs(); },
-  async deleteStatus(id: string) { await wrap(call('DELETE', `/status/${id}`)); set({ statuses: normS(await call('GET', '/status')) }); },
-  async loadTowns() { set({ towns: await call('GET', '/towns') }); },
+  async deleteStatus(id: string) { await wrap(call('DELETE', `/status/${id}`)); await chat.loadStatuses(); },
+  async loadTowns() { await take(call<Town[]>('GET', '/towns'), towns => set({ towns })); },
   async createTown(name: string, open: boolean, about: string) { const t = await wrap(call<Town>('POST', '/towns', { name, open, about })); await chat.loadTowns(); return t; },
   async town(id: string) { const t = await wrap(call<Town>('GET', `/towns/${id}`)); set(s => ({ towns: s.towns.some(x => x.id === id) ? s.towns.map(x => (x.id === id ? t : x)) : [...s.towns, t] })); return t; },
   async joinTown(id: string, code?: string, acceptRules?: boolean) { const r = await wrap(call<any>('POST', `/towns/${id}/join`, { code, acceptRules })); await chat.loadTowns(); return r; },
   async leaveTown(id: string) { await wrap(call('POST', `/towns/${id}/leave`)); await chat.loadTowns(); },
-  async townMsgs(id: string, cid: string) { const m = normT(await call<any[]>('GET', `/towns/${id}/channels/${cid}/messages`)); set(s => ({ townMsgs: { ...s.townMsgs, [`${id}/${cid}`]: m } })); },
+  async townMsgs(id: string, cid: string) { await take(call<any[]>('GET', `/towns/${id}/channels/${cid}/messages`), r => set(s => ({ townMsgs: { ...s.townMsgs, [`${id}/${cid}`]: normT(r) } }))); },
   async townSend(id: string, cid: string, text: string) { await wrap(call('POST', `/towns/${id}/channels/${cid}/messages`, { text })); await chat.townMsgs(id, cid); },
   async townBoard(id: string, text: string) { await wrap(call('POST', `/towns/${id}/board`, { text })); await chat.town(id); },
   async townInvite(id: string) { await wrap(call('POST', `/towns/${id}/invite`)); return chat.town(id); },
@@ -162,13 +172,14 @@ export const chat = {
 export const uname = (u: CUser | string | undefined, friends: CUser[] = []) => (typeof u === 'string' ? (u === 'me' ? 'You' : friends.find(f => f.id === u)?.name ?? '') : u?.name ?? '');
 export const memberOf = (c: Conv, id: string) => c.members.find(m => m.id === id);
 
+onLeave(chat.reset);   // before another account is active: nothing of this one may be shown, saved or sent as the next
 // Persist a compact cache per account so Hush works offline (last 200 messages per chat).
-let saveT: any = null;
 useChat.subscribe(st => {
-  const id = useSession.getState().activeId; if (!id || !st.ready) return;
+  const id = useSession.getState().activeId, mine = scope(); if (!id || !st.ready || mine.account !== id) return;
   clearTimeout(saveT); saveT = setTimeout(() => {
+    if (!same(mine)) return;
     const msgs = Object.fromEntries(Object.entries(st.msgs).map(([k, v]) => [k, v.slice(-200)]));
-    AsyncStorage.setItem(`vibeloop-chat-cache-${id}`, JSON.stringify({ profile: st.profile, friends: st.friends, incoming: st.incoming, outgoing: st.outgoing, convs: st.convs, msgs, statuses: st.statuses, towns: st.towns, townMsgs: st.townMsgs })).catch(() => {});
+    AsyncStorage.setItem(cacheKey(id), JSON.stringify({ owner: id, profile: st.profile, friends: st.friends, incoming: st.incoming, outgoing: st.outgoing, convs: st.convs, msgs, statuses: st.statuses, towns: st.towns, townMsgs: st.townMsgs })).catch(() => {});
   }, 800);
 });
 // When the outbox delivers a message, refresh that chat.

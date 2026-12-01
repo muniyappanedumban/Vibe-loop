@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
+import { addressProblem, countriesLabel, INDIA_ONLY, notOnlyIndia, indianMobile, isPin, joinAddress, taxIdProblem, type IndianAddress } from './india';
 import {
-  api, ApiError, download, CATEGORIES, CTAS, FORMATS, OBJECTIVES, PLACEMENTS, HUSH_PLACEMENTS, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
+  api, ApiError, download, CATEGORIES, CTAS, FORMATS, TEXT_STYLES, OBJECTIVES, PLACEMENTS, HUSH_PLACEMENTS, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
   type Advertiser, type Billing, type Campaign, type Creative, type Invoice, type Lead, type Report,
 } from './api';
 import { Empty, Field, FormError, Gate, Stat, Status, useAction, useLoad } from './ui';
@@ -59,20 +60,29 @@ export function SignIn() {
 const EMPTY_ADV = { businessName: '', legalName: '', email: '', phone: '', category: 'other', website: '', address: '', taxId: '', representative: '' };
 export function Onboard({ done }: { done: () => void }) {
   const [f, setF] = useState(EMPTY_ADV); const a = useAction();
+  const [addr, setAddr] = useState<IndianAddress>({ line: '', city: '', state: '', pin: '' });
+  const states = useLoad(() => api<{ code: string; name: string }[]>('/geo/states').catch(() => []), []);
   const set = (k: keyof typeof EMPTY_ADV) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const phone = indianMobile(f.phone), taxErr = taxIdProblem(f.taxId), addrErr = addressProblem(addr);
   return (
     <section className="page narrow">
       <h1>Create your business account</h1>
-      <p className="muted">For adults (18+) only. Staff review your business before you can add funds or submit campaigns. Verification is a review, not a purchase.</p>
-      <form className="card grid2" onSubmit={e => { e.preventDefault(); a.run(async () => { await api('/business/account', { method: 'POST', body: f }); done(); }); }}>
+      <p className="muted">For adults (18+) only, businesses in India. Staff review your business before you can add funds or submit campaigns. Verification is a review, not a purchase.</p>
+      <form className="card grid2" onSubmit={e => { e.preventDefault(); a.run(async () => {
+        if (phone === null) throw new Error('Enter a 10-digit Indian mobile number.');
+        if (taxErr) throw new Error(taxErr); if (addrErr) throw new Error(addrErr);
+        await api('/business/account', { method: 'POST', body: { ...f, phone, taxId: f.taxId.trim().toUpperCase(), address: joinAddress(addr) } }); done(); }); }}>
         <Field label="Business name *"><input value={f.businessName} onChange={set('businessName')} required minLength={2} maxLength={120} /></Field>
         <Field label="Legal name"><input value={f.legalName} onChange={set('legalName')} maxLength={160} /></Field>
         <Field label="Business email *"><input type="email" value={f.email} onChange={set('email')} required /></Field>
-        <Field label="Phone"><input type="tel" value={f.phone} onChange={set('phone')} maxLength={30} /></Field>
+        <Field label="Mobile number" hint={phone === null ? 'A 10-digit Indian mobile number' : 'India (+91)'}><div className="row nowrap"><span className="prefix" aria-hidden="true">+91</span><input type="tel" inputMode="numeric" autoComplete="tel-national" aria-invalid={phone === null} value={f.phone} onChange={set('phone')} maxLength={16} placeholder="98765 43210" /></div></Field>
         <Field label="Category *"><select value={f.category} onChange={set('category')}>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></Field>
         <Field label="Website" hint="https:// only"><input type="url" value={f.website} onChange={set('website')} pattern="https://.*" /></Field>
-        <Field label="Address"><input value={f.address} onChange={set('address')} maxLength={300} /></Field>
-        <Field label="GSTIN / PAN"><input value={f.taxId} onChange={set('taxId')} maxLength={40} /></Field>
+        <Field label="Address"><input value={addr.line} onChange={e => setAddr({ ...addr, line: e.target.value })} maxLength={200} autoComplete="street-address" /></Field>
+        <Field label="City or town"><input value={addr.city} onChange={e => setAddr({ ...addr, city: e.target.value })} maxLength={60} autoComplete="address-level2" /></Field>
+        <Field label="State or union territory"><select value={addr.state} onChange={e => setAddr({ ...addr, state: e.target.value })}><option value="">Choose…</option>{(states.data ?? []).map(s => <option key={s.code} value={s.name}>{s.name}</option>)}</select></Field>
+        <Field label="PIN code" hint={addr.pin && !isPin(addr.pin) ? '6 digits' : undefined}><input inputMode="numeric" autoComplete="postal-code" value={addr.pin} onChange={e => setAddr({ ...addr, pin: e.target.value.replace(/\D/g, '').slice(0, 6) })} aria-invalid={!!addr.pin && !isPin(addr.pin)} /></Field>
+        <Field label="GSTIN or PAN" hint={taxErr ?? undefined}><input value={f.taxId} onChange={set('taxId')} maxLength={15} aria-invalid={!!taxErr} style={{ textTransform: 'uppercase' }} /></Field>
         <Field label="Authorised representative"><input value={f.representative} onChange={set('representative')} maxLength={120} /></Field>
         <div className="span2"><FormError err={a.err} /><button className="btn btn--primary" disabled={a.busy}>{a.busy ? 'Creating…' : 'Create business account'}</button></div>
       </form>
@@ -190,7 +200,7 @@ const toDraft = (c?: Campaign): Draft => {
   return { name: c?.name ?? '', type: c?.type ?? (qs.get('post') ? 'sponsored_post' : 'profile_promotion'), objective: c?.objective ?? qs.get('objective') ?? 'reach', postId: c?.postId ?? qs.get('post') ?? '', url: String(c?.creative?.url ?? ''),
     pricing: c?.pricing ?? 'cpm', budget: c ? String(c.budget / 100) : '500', dailyCap: c?.dailyCap ? String(c.dailyCap / 100) : '',
     start: toIstInput(c?.startAt ?? now), end: toIstInput(c?.endAt ?? now + 7 * 86_400_000),
-    countries: ((c?.targeting?.countries as string[]) ?? ['IN']).join(', '), interests: ((c?.targeting?.interests as string[]) ?? []).join(', '),
+    countries: ((c?.targeting?.countries as string[]) ?? []).join(', '), /* what an older campaign targeted: only to warn before saving it as India */ interests: ((c?.targeting?.interests as string[]) ?? []).join(', '),
     adultsOnly: Boolean(c?.targeting?.adultsOnly), placements: c?.placements ?? ['feed'], extra: emptyExtra(c?.targeting),
     androidUrl: String(c?.creative?.androidUrl ?? ''), iosUrl: String(c?.creative?.iosUrl ?? ''), brandId: String(c?.creative?.brandId ?? '') };
 };
@@ -213,7 +223,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
   const budget = Math.round(Number(d.budget) * 100), cap = d.dailyCap ? Math.round(Number(d.dailyCap) * 100) : null;
   const body = () => ({ name: d.name.trim(), type: d.type, objective: d.objective, postId: d.type === 'sponsored_post' ? d.postId.trim() || null : null,
     creative: { ...(d.url ? { url: d.url.trim() } : {}), ...(d.brandId ? { brandId: d.brandId } : {}), ...(d.objective === 'app_installs' ? { ...(d.androidUrl ? { androidUrl: d.androidUrl.trim() } : {}), ...(d.iosUrl ? { iosUrl: d.iosUrl.trim() } : {}) } : {}) }, pricing: d.pricing, budget, dailyCap: cap, startAt: fromIstInput(d.start), endAt: fromIstInput(d.end),
-    targeting: { countries: list(d.countries).map(x => x.toUpperCase()), interests: list(d.interests), adultsOnly: d.adultsOnly, ...extraToTargeting(d.extra) }, placements: d.placements });
+    targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly, ...extraToTargeting(d.extra) }, placements: d.placements });
   const save = () => a.run(async () => {
     // Vibe Reach §06: a material change to a campaign that was reviewed goes back to review; show the money difference first
     if (existing && (budget !== existing.budget || (cap ?? null) !== (existing.dailyCap ?? null))) {
@@ -231,7 +241,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
       <ol className="steps" aria-label="Steps">{STEPS.map((s, i) => !order.includes(i) ? null : <li key={s} aria-current={i === step ? 'step' : undefined} className={i === step ? 'on' : i < step ? 'done' : ''}><button type="button" onClick={() => setStep(i)}>{i + 1}. {s}</button></li>)}</ol>
       <form className="card" onSubmit={e => { e.preventDefault(); if (step < STEPS.length - 1) nextStep(); else save(); }}>
         {step === 0 && <>
-          {!existing && tpl.data?.templates.length ? <div className="row" style={{ marginBottom: 12 }}>{tpl.data.templates.map(t => <button type="button" key={t.objective} className="btn" onClick={() => setD({ ...d, objective: t.objective, pricing: t.pricing, placements: t.placements, countries: ((t.targeting.countries as string[]) ?? ['IN']).join(', ') })}>{t.name}</button>)}</div> : null}
+          {!existing && tpl.data?.templates.length ? <div className="row" style={{ marginBottom: 12 }}>{tpl.data.templates.map(t => <button type="button" key={t.objective} className="btn" onClick={() => setD({ ...d, objective: t.objective, pricing: t.pricing, placements: t.placements })}>{t.name}</button>)}</div> : null}
           {brands.data?.length ? <Field label="Brand" hint="Shown as the advertiser on the ad. Leave as your business if unsure."><select value={d.brandId} onChange={e => set('brandId', e.target.value)}><option value="">{adv.businessName}</option>{brands.data.map(b => <option key={b.id} value={b.id}>{b.name}{b.verified ? ' ✓' : ''}</option>)}</select></Field> : null}
           <Field label="Campaign name *"><input value={d.name} onChange={e => set('name', e.target.value)} required minLength={2} maxLength={120} /></Field>
           <Field label="What are you promoting?"><select value={d.type} onChange={e => set('type', e.target.value)}><option value="profile_promotion">Your Glow profile</option><option value="sponsored_post">One of your Glow posts</option></select></Field>
@@ -244,20 +254,22 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           </div>}
         </>}
         {step === 1 && <>
-          {aud.data?.length ? <Field label="Saved audiences"><select defaultValue="" onChange={e => { const p = aud.data!.find(x => x.id === e.target.value); if (p) setD({ ...d, countries: ((p.targeting.countries as string[]) ?? []).join(', '), interests: ((p.targeting.interests as string[]) ?? []).join(', '), adultsOnly: !!p.targeting.adultsOnly }); }}><option value="">Choose…</option>{aud.data.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field> : null}
-          <Field label="Countries" hint="ISO codes, comma separated, e.g. IN"><input value={d.countries} onChange={e => set('countries', e.target.value)} /></Field>
+          {aud.data?.length ? <Field label="Saved audiences"><select defaultValue="" onChange={e => { const p = aud.data!.find(x => x.id === e.target.value); if (p) setD({ ...d, interests: ((p.targeting.interests as string[]) ?? []).join(', '), adultsOnly: !!p.targeting.adultsOnly }); }}><option value="">Choose…</option>{aud.data.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field> : null}
+          <Field label="Country" hint="Ads run in India only. Narrow by state or PIN below."><input value="India" readOnly aria-readonly="true" /></Field>
+          {notOnlyIndia(d.countries) ? <p className="notice" role="status">This campaign targeted {d.countries}. Saving it changes the audience to India only.</p> : null}
           <Field label="Interests (max 10)" hint="Matches interests people chose themselves. Messages, moods, health and other sensitive data are never used."><input value={d.interests} onChange={e => set('interests', e.target.value)} /></Field>
           <label className="check"><input type="checkbox" checked={d.adultsOnly} onChange={e => set('adultsOnly', e.target.checked)} /> Adults (18+) only</label>
-          {([['Glow', PLACEMENTS.map(p => [p, p] as const)], ['Hush', HUSH_PLACEMENTS]] as const).map(([app, opts]) => (
+          {/* Hush placements are listed only when VibeLoop has switched at least one on (approved Hush ad-free policy otherwise) */}
+          {(([['Glow', PLACEMENTS.map(p => [p, p])]] as [string, (readonly [string, string])[]][]).concat(HUSH_PLACEMENTS.some(([p]) => (adv.policy?.placements ?? []).includes(p)) ? [['Hush', HUSH_PLACEMENTS.map(x => [x[0], x[1]] as const)]] : [])).map(([app, opts]) => (
             <fieldset key={app} className="field"><legend className="field__label">{app} placements</legend>
               {opts.map(([p, label]) => { const on = (adv.policy?.placements ?? ['feed', 'explore']).includes(p);  // admin policy decides what's offered
                 return <label key={p} className="check" style={on ? undefined : { opacity: 0.6 }}><input type="checkbox" disabled={!on} checked={on && d.placements.includes(p)} onChange={e => set('placements', e.target.checked ? [...d.placements, p] : d.placements.filter(x => x !== p))} /> {label}{on ? '' : ' — Turned off by VibeLoop'}</label>; })}
             </fieldset>))}
-          <TargetingExtra x={d.extra} set={x => set('extra', x)} />
+          <TargetingExtra x={d.extra} set={x => set('extra', x)} radius={adv.policy?.radius} />
           <p className="muted small">Ads never appear inside conversations, calls or locked chats, and never use messages, contacts or other private data. Hush placements are billed and reported separately. Under-18s never see ads targeted to them.</p>
           <div className="row">
-            <button type="button" className="btn" onClick={() => api<typeof est>('/business/campaigns/estimate', { method: 'POST', body: { targeting: { countries: list(d.countries).map(x => x.toUpperCase()), interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(setEst).catch(() => setEst({ estimate: null, atLeast: null, note: 'Estimates are not available on this server yet.' }))}>Estimate audience</button>
-            <button type="button" className="btn btn--link" onClick={() => { const name = window.prompt('Name this audience'); if (name && name.trim().length >= 2) api('/business/audiences', { method: 'POST', body: { name: name.trim(), targeting: { countries: list(d.countries).map(x => x.toUpperCase()), interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(aud.reload).catch(() => undefined); }}>Save as audience</button>
+            <button type="button" className="btn" onClick={() => api<typeof est>('/business/campaigns/estimate', { method: 'POST', body: { targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(setEst).catch(() => setEst({ estimate: null, atLeast: null, note: 'Estimates are not available on this server yet.' }))}>Estimate audience</button>
+            <button type="button" className="btn btn--link" onClick={() => { const name = window.prompt('Name this audience'); if (name && name.trim().length >= 2) api('/business/audiences', { method: 'POST', body: { name: name.trim(), targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(aud.reload).catch(() => undefined); }}>Save as audience</button>
           </div>
           {est ? <p className="small" role="status">{est.estimate != null ? `About ${num(est.estimate)} accounts match today.` : est.atLeast ? `Fewer than ${est.atLeast.replace(/^fewer than /, '')} accounts match — too few to show.` : ''} <span className="muted">{est.note}</span></p> : null}
         </>}
@@ -275,7 +287,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           <dl className="dl">
             <div><dt>Name</dt><dd>{d.name || '—'}</dd></div><div><dt>Promoting</dt><dd>{d.type === 'sponsored_post' ? `Post ${d.postId}` : 'Your profile'}</dd></div>
             <div><dt>Objective</dt><dd>{d.objective}</dd></div><div><dt>Placements</dt><dd>{d.placements.join(', ') || '—'}</dd></div>
-            <div><dt>Audience</dt><dd>{d.countries || 'any'}{d.interests && ` · ${d.interests}`}{d.adultsOnly && ' · 18+'}</dd></div>
+            <div><dt>Audience</dt><dd>India{d.interests && ` · ${d.interests}`}{d.adultsOnly && ' · 18+'}</dd></div>
             <div><dt>Budget</dt><dd>{rupees(budget)} {d.pricing.toUpperCase()}{cap ? ` · daily cap ${rupees(cap)}` : ''}</dd></div>
             <div><dt>Schedule</dt><dd>{d.start.replace('T', ' ')} → {d.end.replace('T', ' ')} IST</dd></div>
           </dl>
@@ -345,7 +357,7 @@ export function CampaignDetail({ id }: { id: string }) {
         <dl className="dl">
           <div><dt>Schedule</dt><dd>{when(c.startAt)} → {when(c.endAt)}</dd></div><div><dt>Placements</dt><dd>{c.placements.join(', ')}</dd></div>
           <div><dt>Pricing</dt><dd>{c.pricing.toUpperCase()}{c.cpmRate ? ` · locked CPM ${rupees(c.cpmRate)}` : ''}{c.dailyCap ? ` · daily cap ${rupees(c.dailyCap)}` : ''}</dd></div>
-          <div><dt>Audience</dt><dd>{((c.targeting.countries as string[]) ?? []).join(', ') || 'Any country'}{((c.targeting.interests as string[]) ?? []).length ? ` · ${(c.targeting.interests as string[]).join(', ')}` : ''}{c.targeting.adultsOnly ? ' · 18+ only' : ''}</dd></div>
+          <div><dt>Audience</dt><dd>{countriesLabel(c.targeting.countries)}{((c.targeting.interests as string[]) ?? []).length ? ` · ${(c.targeting.interests as string[]).join(', ')}` : ''}{c.targeting.adultsOnly ? ' · 18+ only' : ''}</dd></div>
         </dl>
       </section>
     )}</Gate>
@@ -414,14 +426,14 @@ function Creatives({ campaign }: { campaign: Campaign }) {
 }
 
 function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
-  const [f, setF] = useState<{ format: string; title: string; body: string; cta: string; url: string; media: { id: string; url: string; name: string }[]; fields: string[]; privacyUrl: string }>({ format: 'click_to_chat', title: '', body: '', cta: 'Message us', url: '', media: [], fields: ['name', 'phone'], privacyUrl: '' });
+  const [f, setF] = useState<{ format: string; title: string; body: string; cta: string; url: string; media: { id: string; url: string; name: string }[]; fields: string[]; privacyUrl: string; style: string }>({ format: 'click_to_chat', title: '', body: '', cta: 'Message us', url: '', media: [], fields: ['name', 'phone'], privacyUrl: '', style: 'classic' });
   const a = useAction();
-  const up = useAction(); const many = f.format === 'carousel';
+  const up = useAction(); const many = f.format === 'carousel' || f.format === 'audio'; const isText = f.format === 'text'; const isAudio = f.format === 'audio';
   const needsUrl = ['image', 'video', 'carousel'].includes(f.format);
   return (
     <form className="card" onSubmit={e => { e.preventDefault(); a.run(async () => {
       await api(`/business/campaigns/${cid}/creatives`, { method: 'POST', body: { format: f.format, title: f.title, body: f.body, cta: f.cta, url: f.url,
-        media: f.media.map(m => ({ mediaId: m.id })), leadForm: f.format === 'lead_form' ? { fields: f.fields, privacyUrl: f.privacyUrl } : null } });
+        media: f.media.map(m => ({ mediaId: m.id })), leadForm: f.format === 'lead_form' ? { fields: f.fields, privacyUrl: f.privacyUrl } : null, style: isText ? f.style : null } });
       done();
     }); }}>
       <div className="grid2">
@@ -431,13 +443,15 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
         <Field label={needsUrl ? 'Landing page *' : 'Landing page'} hint="https:// only"><input type="url" required={needsUrl} value={f.url} onChange={e => setF({ ...f, url: e.target.value })} pattern="https://.*" /></Field>
       </div>
       <Field label="Text"><textarea value={f.body} onChange={e => setF({ ...f, body: e.target.value })} maxLength={500} rows={3} /></Field>
-      <Field label={many ? 'Images (2–10) *' : f.format === 'video' || f.format === 'flick' ? 'Video *' : 'Image or video *'} hint="JPEG, PNG, WebP, GIF up to 5 MB, or MP4/MOV/WebM up to 50 MB. Files are safety-scanned and location data is removed.">
-        <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm" multiple={many} disabled={up.busy}
+      {isText && <Field label="Text style" hint="A professional layout for a text-only ad"><div className="row">{TEXT_STYLES.map(x => <label key={x} className="check"><input type="radio" name="style" checked={f.style === x} onChange={() => setF({ ...f, style: x })} /> {x}</label>)}</div></Field>}
+      {isText && (f.title || f.body) && <div className={`textad textad--${f.style}`} aria-label="Preview"><b>{f.title}</b><p>{f.body}</p>{f.url && <span className="btn btn--primary">{f.cta}</span>}</div>}
+      {!isText && <Field label={isAudio ? 'Sound (MP3/M4A/WAV, up to 60 s) * + optional cover photo' : many ? 'Images (2–10) *' : f.format === 'video' || f.format === 'flick' ? 'Video *' : 'Image or video *'} hint="JPEG, PNG, WebP, GIF up to 5 MB, or MP4/MOV/WebM up to 50 MB. Files are safety-scanned and location data is removed.">
+        <input type="file" accept={isAudio ? 'audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/ogg,image/jpeg,image/png,image/webp' : 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm'} multiple={many} disabled={up.busy}
           onChange={e => { const files = [...(e.target.files ?? [])]; e.target.value = ''; up.run(async () => {
             const done: typeof f.media = []; for (const fl of files) { const r = await uploadMedia(fl); done.push({ id: r.id, url: r.url, name: fl.name }); }
-            setF(cur => ({ ...cur, media: many ? [...cur.media, ...done].slice(0, 10) : done.slice(0, 1) }));
+            setF(cur => ({ ...cur, media: many ? [...cur.media, ...done].slice(0, isAudio ? 2 : 10) : done.slice(0, 1) }));
           }); }} />
-      </Field>
+      </Field>}
       {up.busy && <p className="muted small" role="status">Uploading…</p>}<FormError err={up.err} />
       {f.media.length > 0 && <ul className="thumbs">{f.media.map(m => <li key={m.id}><span>{m.name}</span><button type="button" className="btn btn--link" onClick={() => setF(cur => ({ ...cur, media: cur.media.filter(x => x.id !== m.id) }))}>Remove<span className="sr"> {m.name}</span></button></li>)}</ul>}
       {f.format === 'lead_form' && <fieldset className="field"><legend className="field__label">Fields people are asked for (each person reviews and consents before sending)</legend>

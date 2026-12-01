@@ -323,8 +323,10 @@ def reach(pid: str, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
 # ---------------- serving ----------------
 def _day(ms: int) -> str: from .activity import today; return today(ms)      # an India day (was UTC: F-DAY)
 
+from .india_states import hit
+
 def _zone_ok(z: dict, countries: set, country: str, state: str, pin: str) -> bool:
-    if state and state in (z.get("excludeStates") or []): return False
+    if hit(state, z.get("excludeStates")): return False
     if pin and pin in (z.get("excludePins") or []): return False
     strict = bool(z.get("strict"))
     if countries:
@@ -334,7 +336,7 @@ def _zone_ok(z: dict, countries: set, country: str, state: str, pin: str) -> boo
     inc_s, inc_p = z.get("states") or [], z.get("pins") or []
     if inc_s or inc_p:
         if state or pin:
-            if not ((state and state in inc_s) or (pin and pin in inc_p)): return False
+            if not (hit(state, inc_s) or (pin and pin in inc_p)): return False
         elif strict: return False  # strict: nothing known to match → never served
     return True
 

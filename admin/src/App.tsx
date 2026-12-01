@@ -23,6 +23,7 @@ import { DisputesPage } from './pages/Disputes';
 import { GeoIndia } from './pages/GeoIndia';
 import { PayMethods } from './pages/PayMethods';
 import { BadgeDesk } from './pages/BadgeDesk';
+import { MotionGraphics } from './pages/MotionGraphics';
 import { Translations } from './pages/Translations';
 import { RegionalTrends } from './pages/RegionalTrends';
 import { FeedSearch } from './pages/FeedSearch';
@@ -141,6 +142,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['money', 'Money switches'],
   ['paymethods', 'Payment Methods'],
   ['badges', 'Badge Desk'],
+  ['motion', 'Motion & Graphics'],
   ['plans', 'Backstage Pass'],
   ['countries', 'Country pricing'],
   ['boosts', 'Boosts'],
@@ -248,6 +250,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   money: 'finance.read',
   paymethods: 'finance.read',
   badges: 'users.read',
+  motion: 'config.read',
   plans: 'finance.read',
   countries: 'finance.read',
   boosts: 'marketing.read',
@@ -279,7 +282,7 @@ type Slug = typeof PAGES[number][0];
 
 const money = (n: number) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const inr = (n: number) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-const when = (t: string | number) => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }) + ' UTC';
+const when = (t: string | number) => new Date(t).toLocaleString('en-IN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + ' IST';
 const cap = (r: string) => r.charAt(0).toUpperCase() + r.slice(1);
 
 type Route = { slug: Slug; sub: string; q: string };
@@ -421,9 +424,9 @@ function Dashboard() {
         <div className="hero-ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" stroke="#EFEFF2" strokeWidth="12" fill="none" /><circle cx="60" cy="60" r="50" stroke="url(#lg2)" strokeWidth="12" fill="none" strokeDasharray="314" strokeDashoffset={314 * (1 - Math.min(1, o.creators / Math.max(1, o.users)))} strokeLinecap="round" transform="rotate(-90 60 60)" /><defs><linearGradient id="lg2"><stop offset="0" stopColor="#5B4CF5" /><stop offset=".6" stopColor="#5B4CF5" /><stop offset="1" stopColor="#5B4CF5" /></linearGradient></defs></svg><div><strong>{o.creators}</strong><span>Creators of {o.users}</span></div></div>
       </div>
       <div className="kpis">
-        <Kpi label="Accounts" value={o.users.toLocaleString()} sub={`${o.creators} creators`} />
-        <Kpi label="Loops" value={o.loops.toLocaleString()} sub={`${o.posts} posts`} />
-        <Kpi label="Fan reactions" value={o.reactions.toLocaleString()} sub={`Gross ${inr(o.gross)} · fees ${inr(o.fees)}`} />
+        <Kpi label="Accounts" value={o.users.toLocaleString('en-IN')} sub={`${o.creators} creators`} />
+        <Kpi label="Loops" value={o.loops.toLocaleString('en-IN')} sub={`${o.posts} posts`} />
+        <Kpi label="Fan reactions" value={o.reactions.toLocaleString('en-IN')} sub={`Gross ${inr(o.gross)} · fees ${inr(o.fees)}`} />
         <Kpi label="Kill switches engaged" value={String(kills)} sub={kills ? 'Check flags page' : 'All clear'} tone={kills ? 'bad' : 'good'} />
       </div>
       <DashConfig />
@@ -752,7 +755,7 @@ function ScheduledPostsCard() {
       <div className="row" style={{ gap: 8, marginBottom: 8 }}>{r.data.enabled ? <Pill tone="mint">scheduling on</Pill> : <Pill tone="gray">scheduling off</Pill>}<small>up to {r.data.maxDays} days ahead · max {r.data.maxPhotos} photos per post</small></div>
       {r.data.items.length === 0 ? <p className="muted">Nothing scheduled right now.</p> :
       <table><thead><tr><th>Goes live</th><th>Author</th><th>Caption</th><th>Photos</th></tr></thead><tbody>
-        {r.data.items.map(x => <tr key={x.id}><td className="mono">{new Date(x.publishAt).toLocaleString()}</td><td>{x.author}</td><td>{x.text}</td><td className="num">{x.photos}</td></tr>)}
+        {r.data.items.map(x => <tr key={x.id}><td className="mono">{new Date(x.publishAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td><td>{x.author}</td><td>{x.text}</td><td className="num">{x.photos}</td></tr>)}
       </tbody></table>}
     </>}
   </Card>;
@@ -1583,7 +1586,7 @@ function SlabsPage() {
           <div className="row"><button className="btn sm ghost" disabled={!dirty || busy} onClick={() => setDraft(clone(s.data!))}>Discard</button>
             <button className="btn sm prism" disabled={!dirty || busy} onClick={() => run(() => api('/admin/slabs', { method: 'PUT', body: draft }), 'Slabs saved', s.reload)}>Save slabs</button></div></div>
       </Card>
-      <Card title="Slab ladder"><div className="ladder">{draft.map(x => <div key={x.key}><b>{x.name}</b><small className="mono">{x.minFollowers.toLocaleString()} – {x.maxFollowers != null ? x.maxFollowers.toLocaleString() : '∞'}</small></div>)}</div></Card>
+      <Card title="Slab ladder"><div className="ladder">{draft.map(x => <div key={x.key}><b>{x.name}</b><small className="mono">{x.minFollowers.toLocaleString('en-IN')} – {x.maxFollowers != null ? x.maxFollowers.toLocaleString('en-IN') : '∞'}</small></div>)}</div></Card>
     </>;
   }}</Gate>;
 }
@@ -1841,7 +1844,7 @@ function CashFlowPage() {
         <Kpi label="Platform income" value={paise(t.platform)} sub="Fees + Backstage Pass" tone={t.platform ? 'good' : ''} />
         <Kpi label="Paid orders" value={String(i.paidOrders)} sub={`${i.pending} awaiting payment`} />
         <Kpi label="Active Backstage Passes" value={String(i.activeSubscriptions)} sub={paise(t.subs) + ' collected'} />
-        <Kpi label="Boost impressions" value={i.adImpressions.toLocaleString()} sub="Ad income ₹0 · no paid booking yet" />
+        <Kpi label="Boost impressions" value={i.adImpressions.toLocaleString('en-IN')} sub="Ad income ₹0 · no paid booking yet" />
       </div>
       <div className="grid g2-1">
         <Card title="Income by day" extra={<LivePill />}>{i.byDay.length ? <div className="vbars">{i.byDay.slice(-14).map(d => <div key={d.day}><span className="num">{paise(d.fees + d.subs)}</span><i style={{ height: ((d.fees + d.subs) / max) * 160 }} /><small>{d.day.slice(5)}</small></div>)}</div>
@@ -2293,7 +2296,7 @@ type CallParty = { id: string; handle: string; name: string } | null;
 type CallRow = { id: string; caller: CallParty; callee: CallParty; media: string; status: string; startedAt: number; answeredAt: number | null; endedAt: number | null };
 type PushStats = { tokens: { total: number; byPlatform: Record<string, number>; byProvider: Record<string, number> }; last24h: { sent: number; failed: number; skipped: number }; recent: { id: string; userId: string; handle: string | null; kind: string; ok: boolean; status: string; error: string | null; at: number }[] };
 type E2eeStats = { usersWithKeys: number; devices: number; e2eeConvs: number; encryptedMessages: number; note?: string };
-const n0 = (x: number | undefined | null) => (x ?? 0).toLocaleString();
+const n0 = (x: number | undefined | null) => (x ?? 0).toLocaleString('en-IN');
 
 function MinuteBars({ pts }: { pts: { minute: number | string; count: number }[] }) {
   const W = 640, H = 140, pad = 20; const max = Math.max(1, ...pts.map(p => p.count)); const bw = (W - pad * 2) / Math.max(1, pts.length);
@@ -2490,7 +2493,7 @@ function RenderPage() {
       <Card title="Jobs" extra={<div className="row"><select value={status} onChange={e => setStatus(e.target.value)}>{['', 'queued', 'running', 'done', 'failed', 'skipped', 'dropped'].map(x => <option key={x} value={x}>{x || 'All'}</option>)}</select><LivePill /><button className="btn sm ghost" onClick={r.reload}>Refresh</button></div>}>
         {d.items.length ? <table><thead><tr><th>Post</th><th>Status</th><th>Tries</th><th>Result</th><th>Updated</th><th /></tr></thead><tbody>
           {d.items.map(j => <tr key={j.postId}><td><code>{j.postId}</code></td><td><b>{j.status}</b></td><td>{j.attempts}</td>
-            <td className="muted">{j.error ?? (j.out ? `${j.durationSec ? j.durationSec.toFixed(1) + ' s · ' : ''}${j.out}` : '—')}</td><td>{new Date(j.at).toLocaleString()}</td>
+            <td className="muted">{j.error ?? (j.out ? `${j.durationSec ? j.durationSec.toFixed(1) + ' s · ' : ''}${j.out}` : '—')}</td><td>{new Date(j.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td>
             <td className="r">{['failed', 'skipped', 'done'].includes(j.status) && <button disabled={busy} className="btn sm ghost" onClick={() => run(() => api(`/admin/render/${j.postId}/retry`, { method: 'POST' }), 'Queued again', r.reload)}>Retry</button>}</td></tr>)}
         </tbody></table> : <p className="empty">No render jobs yet — they appear when someone posts a video Drop.</p>}
       </Card>
@@ -2833,6 +2836,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   pages: PagesPage,
   paymethods: PayMethods,
   badges: BadgeDesk,
+  motion: MotionGraphics,
   payouts: Payouts,
   plans: PlansPage,
   plugs: PlugsPage,

@@ -3,7 +3,7 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]   # every merge is tested; deploying is a separate, manual workflow
+    branches: [main, develop, Krishna35250]   # every merge is tested; Krishna35250 = the one working branch (R43); deploying is a separate, manual workflow
   pull_request:
   workflow_call:          # lets the deploy workflows reuse these checks
 
@@ -71,7 +71,7 @@ jobs:
           cid=$(docker ps -q --filter "ancestor=postgres:16-alpine")
           docker exec "$cid" psql -U vibeloop -d vibeloop_test -c "ALTER SYSTEM SET max_locks_per_transaction = 512"
           docker restart "$cid"
-          for i in $(seq 1 30); do docker exec "$cid" pg_isready -U vibeloop && break; sleep 1; done
+          for _ in $(seq 1 30); do docker exec "$cid" pg_isready -U vibeloop && break; sleep 1; done
       - name: No placeholders in shipped code (EM-23-021)
         run: python ../scripts/check_placeholders.py ..
       - run: alembic upgrade head
@@ -191,7 +191,7 @@ jobs:
         run: |
           alembic upgrade head && python -c "from app import seed; seed.run()"
           ENV=dev DEMO_OTP=1 WORKER_MODE=off nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > ../api.log 2>&1 &
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/health && break; sleep 1; done
+          for _ in $(seq 1 30); do curl -sf http://127.0.0.1:8000/health && break; sleep 1; done
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm, cache-dependency-path: "mobile/package-lock.json" }
       - run: npm ci

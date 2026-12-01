@@ -330,6 +330,14 @@ def publish_msg(db: Session, c: M.Conv, m: M.ChatMsg, kind: str = "message.new")
         viewer = db.get(M.User, i)
         if viewer: publish([i], {"type": kind, "convId": c.id, "message": msg_json(db, m, viewer)})
 
+def one_to_one_ok(db: Session, u: M.User, other: str):
+    """The ONE rule for writing to one person (Hush and the legacy chats): not blocked either way, not gone or leaving
+    (suspended, erased, deletion pending: leaving.gone_for), and their "nobody" setting unless friends. Refuses with 403."""
+    from .leaving import gone_for
+    t = db.get(M.User, other)
+    if blocked_between(db, u.id, other) or gone_for(u, t) or (prof(t)["who_can_message"] == "nobody" and not are_friends(db, u.id, t.id)):
+        raise HTTPException(403, "You can't message this person")
+
 def check_can_send(db: Session, c: M.Conv, u: M.User, but: str = ""):
     if my_state(c, u.id).get("request"): raise HTTPException(409, "Accept the message request first")
     if c.group:
@@ -338,9 +346,7 @@ def check_can_send(db: Session, c: M.Conv, u: M.User, but: str = ""):
         from .routes_groups import slow_wait  # curated #063 slow mode
         if (wait := slow_wait(db, c, u.id)): raise HTTPException(429, {"code": "slow_mode", "message": f"Slow mode is on — you can post again in {wait} s", "retryAfterSec": wait})
     others = [i for i in c.members if i != u.id]
-    if not c.group and others:
-        t = db.get(M.User, others[0])
-        if blocked_between(db, u.id, others[0]) or (t and prof(t)["who_can_message"] == "nobody" and not are_friends(db, u.id, t.id)): raise HTTPException(403, "You can't message this person")
+    if not c.group and others: one_to_one_ok(db, u, others[0])
     if any((c.state or {}).get(i, {}).get("request") for i in others):
         sent = db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender == u.id, M.ChatMsg.id != but))
         if sent >= 1: raise HTTPException(409, "Wait until they accept your message request")

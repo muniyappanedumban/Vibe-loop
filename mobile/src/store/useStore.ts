@@ -1,3 +1,4 @@
+import { owned } from '../lib/ownedStore';
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { persist, createJSONStorage } from 'zustand/middleware';
@@ -57,6 +58,7 @@ const initial = (): State => ({
   settings: { pushLoops: true, pushReactions: true, pushEarnings: true, pushSystem: true, quietHours: false, biometric: true, mfa: false, whoCanJoin: 'invite', defaultVisibility: 'unlisted', aiEnabled: true, aiMonthlyCap: 500, renderQuality: '1080p', autosaveSec: 15, language: 'Hinglish', minPayout: 500, currency: 'INR', dark: false },
 });
 
+const mine = owned<any>(() => useStore.getState().reset());
 export const useStore = create<State & Actions>()(persist(immer((set, get) => ({
   ...initial(),
   log: (action, detail) => set(s => { s.audit.unshift({ id: uid('au'), at: now(), actor: s.user.handle, action, detail }); }),
@@ -132,6 +134,6 @@ export const useStore = create<State & Actions>()(persist(immer((set, get) => ({
   neverAgain: idea => set(s => { if (!s.neverIdeas.includes(idea)) s.neverIdeas.unshift(idea); }),
   saveBrief: (brief, out) => set(s => { s.briefs.unshift({ id: uid('b'), brief, at: now(), out }); s.audit.unshift({ id: uid('au'), at: now(), actor: s.user.handle, action: 'copilot.generate', detail: brief.slice(0, 40) }); }),
   reset: () => set(() => initial()),
-})), { name: 'vibeloop-v1', storage: createJSONStorage(() => AsyncStorage), partialize: s => ({ ...s, history: [], future: [] }) as any }));
+})), { name: 'vibeloop-v1', storage: createJSONStorage(() => AsyncStorage), ...mine, partialize: s => mine.partialize({ ...s, history: [], future: [] }) }));
 
 export const balanceOf = (s: State) => s.txns.reduce((a, t) => a + t.gross - t.fee, 0) - s.payouts.filter(p => p.status !== 'rejected').reduce((a, p) => a + p.amount, 0);

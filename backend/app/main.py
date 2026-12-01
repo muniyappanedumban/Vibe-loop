@@ -329,7 +329,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         for m in db.scalars(select(M.Message).join(sub, sub.c.id == M.Message.id).where(sub.c.rn <= 100).order_by(M.Message.at)): _cm.setdefault(m.chat_id, []).append(m)
     return {
         "user": {"id": u.id, "name": u.name, "handle": u.handle, "role": u.role},
-        "loops": [loop_json(db, l, _rs.get(l.id, []), _left) for l in loops],
+        "loops": [loop_json(db, l, _rs.get(l.id, []), _left, viewer=u.id) for l in loops],
         "txns": [{"id": t.id, "kind": t.kind, "from": t.from_name, "gross": t.gross, "fee": t.fee, "at": t.at, "demo": t.demo} for t in db.scalars(select(M.Txn).where(M.Txn.creator_id == u.id).order_by(M.Txn.at.desc()).limit(N))],
         "payouts": [{"id": p.id, "amount": p.amount, "status": p.status, "at": p.at, "tokenId": p.token_id} for p in db.scalars(select(M.Payout).where(M.Payout.creator_id == u.id).order_by(M.Payout.at.desc()).limit(N))],
         "notices": [{"id": n.id, "module": n.module or "social", "kind": n.kind, "title": n.title, "body": n.body, "at": n.at, "read": n.read, "route": n.route, "params": v2common.shown_params(n)} for n in db.scalars(select(M.Notice).where(M.Notice.user_id == u.id).order_by(M.Notice.at.desc(), M.Notice.id.desc()).limit(100))],
@@ -372,13 +372,14 @@ def create_loop(b: LoopIn, u: M.User = Depends(require("creator", "owner")), db:
                drafts=[{**b.draft, "version": "A"}], members=[],   # nobody is a member without having joined
                dna={"mood": "New", "energy": 50, "depth": 50, "pace": 50})
     db.add(l); db.flush(); audit(db, u.handle, "loop.create", b.title); db.commit()
-    return loop_json(db, l)
+    return loop_json(db, l, viewer=u.id)
+NOT_FOR_MEMBERS = {"invite": None, "notes": [], "failReason": None}   # the code is the creator's to give, the notes are what they keep for themselves
 @app.get("/loops/{loop_id}")
 def get_loop(loop_id: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     l = db.get(M.Loop, loop_id)
     from .routes_loop_extras import _members
     if not l or (l.owner_id != u.id and u.id not in _members(l)): raise HTTPException(404, "Loop not found")
-    return loop_json(db, l) if l.owner_id == u.id else {**loop_json(db, l), "invite": None}   # the code is the creator's to give
+    d = loop_json(db, l, viewer=u.id); return d if l.owner_id == u.id else {**d, **NOT_FOR_MEMBERS}
 class LoopPatch(BaseModel): status: str | None = Field(default=None, max_length=20); failReason: str | None = Field(default=None, max_length=1000); silent: bool | None = None; paidOnly: bool | None = None; note: str | None = Field(default=None, max_length=1000); versionB: dict | None = None
 @app.patch("/loops/{loop_id}")
 def patch_loop(loop_id: str, b: LoopPatch, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
@@ -394,7 +395,7 @@ def patch_loop(loop_id: str, b: LoopPatch, u: M.User = Depends(require("creator"
         l.paid_only = b.paidOnly
     if b.note: l.notes = [b.note, *l.notes][:100]
     if b.versionB and len(l.drafts) < 2: l.drafts = [*l.drafts, {**b.versionB, "version": "B"}]
-    db.commit(); return loop_json(db, l)
+    db.commit(); return loop_json(db, l, viewer=u.id)
 @app.post("/loops/{loop_id}/invite")
 def invite(loop_id: str, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
     from .loop_invites import make
@@ -408,7 +409,7 @@ def clone(loop_id: str, b: dict | None = None, u: M.User = Depends(require("crea
     if cid is not None and (not isinstance(cid, str) or not re.fullmatch(r"[\w-]{3,40}", cid)): raise HTTPException(422, "Bad loop id")
     if cid and db.get(M.Loop, cid): raise HTTPException(409, "Loop id exists")
     c = M.Loop(id=cid or M.nid("loop"), owner_id=u.id, title=l.title + " (clone)", template=l.template, size_limit=l.size_limit, min_score=l.min_score, drafts=l.drafts, members=[], dna=l.dna, notes=l.notes)   # they joined the other one, not this
-    db.add(c); db.flush(); audit(db, u.handle, "loop.clone", l.id); db.commit(); return loop_json(db, c)
+    db.add(c); db.flush(); audit(db, u.handle, "loop.clone", l.id); db.commit(); return loop_json(db, c, viewer=u.id)
 class ReactIn(BaseModel): memberId: str | None = Field(default=None, max_length=40); version: str = Field(max_length=1); kind: str = Field(max_length=10); text: str = Field(default="", max_length=500); anonymous: bool = False
 @app.post("/loops/{loop_id}/reactions")
 def react(loop_id: str, b: ReactIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -425,8 +426,8 @@ def react(loop_id: str, b: ReactIn, u: M.User = Depends(current_user), db: Sessi
     if b.kind not in ("share", "skip", "work", "forme") or b.version not in [d["version"] for d in l.drafts]: raise HTTPException(400, "Invalid reaction")
     if db.scalar(select(M.Reaction).where(M.Reaction.loop_id == l.id, M.Reaction.member_id == member, M.Reaction.version == b.version)): raise HTTPException(409, "You already reacted to this version.")
     r = M.Reaction(loop_id=l.id, member_id=member, version=b.version, kind=b.kind, text=b.text[:500], anonymous=b.anonymous); db.add(r)
-    if not l.silent: db.add(M.Notice(user_id=l.owner_id, kind="reaction", title=f"New reaction on Version {b.version}", body=f"“{b.text}”" if b.text else "Reaction without text", route="LoopDetail", params={"id": l.id}))
-    db.commit(); return {**loop_json(db, l), "invite": None}
+    if not l.silent: db.add(M.Notice(user_id=l.owner_id, kind="reaction", title=f"New reaction on Version {b.version}", body="Anonymous" if b.anonymous else f"“{b.text}”" if b.text else "Reaction without text", route="LoopDetail", params={"id": l.id}))
+    db.commit(); return {**loop_json(db, l, viewer=u.id), **NOT_FOR_MEMBERS}
 
 # ---------- approvals, publish, payouts ----------
 class ApprovalIn(BaseModel): action: str = Field(max_length=20); payload: str = Field(max_length=500)
@@ -435,10 +436,14 @@ def approval(b: ApprovalIn, u: M.User = Depends(require("creator", "owner")), db
     if b.action not in ("publish", "payout", "message"): raise HTTPException(400, "Unknown action")
     signed, tok = issue_approval(db, u, b.action, b.payload); audit(db, u.handle, "token.issue", f"{b.action} · {tok.jti}"); db.commit()
     return {"token": signed, "id": tok.jti, "expiresAt": tok.expires_at}
-class PublishIn(BaseModel): visibility: Literal["public", "unlisted", "supporters"]; approvalToken: str = Field(max_length=2048); rights: dict
+class PublishIn(BaseModel):   # visibility: only "public" is kept (release visibility); any other word gets the plain answer in publish
+    visibility: str = Field(max_length=20); approvalToken: str = Field(max_length=2048); rights: dict
 @app.post("/loops/{loop_id}/publish")
 def publish(loop_id: str, b: PublishIn, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
     l = own_loop(db, u, loop_id)
+    # nothing in the server keeps anybody out of a Loop "unlisted" or "supporters": never take a promise that isn't kept. Before
+    # the token: an app that still offers them keeps its approval.
+    if b.visibility != "public": raise HTTPException(422, "A Loop can only be released as public. Unlisted and supporters-only aren't available.")
     from .v2common import publishing_open; publishing_open(db)
     sc = loop_score(l, db.scalars(select(M.Reaction).where(M.Reaction.loop_id == l.id)).all())
     if sc is None or sc < l.min_score: raise HTTPException(409, f"Loop Score must reach {l.min_score}")
@@ -447,10 +452,10 @@ def publish(loop_id: str, b: PublishIn, u: M.User = Depends(require("creator", "
     tok = consume_approval(db, u, b.approvalToken, "publish", f"{l.id}:{b.visibility}")
     l.status = "released"; p = M.Publish(loop_id=l.id, visibility=b.visibility, approver=u.handle, token_id=tok.jti); db.add(p)
     audit(db, u.handle, "publish", f"{l.title} · {b.visibility} · {tok.jti}"); db.commit()
-    return {"ok": True, "publish": {"loopId": l.id, "at": p.at, "visibility": p.visibility, "approver": p.approver, "tokenId": p.token_id}, "loop": loop_json(db, l)}
+    return {"ok": True, "publish": {"loopId": l.id, "at": p.at, "visibility": p.visibility, "approver": p.approver, "tokenId": p.token_id}, "loop": loop_json(db, l, viewer=u.id)}
 @app.post("/loops/{loop_id}/withdraw")
 def withdraw(loop_id: str, u: M.User = Depends(require("creator", "owner")), db: Session = Depends(get_db)):
-    l = own_loop(db, u, loop_id); l.status = "locked"; audit(db, u.handle, "publish.withdraw", l.id); db.commit(); return loop_json(db, l)
+    l = own_loop(db, u, loop_id); l.status = "locked"; audit(db, u.handle, "publish.withdraw", l.id); db.commit(); return loop_json(db, l, viewer=u.id)
 def balance(db, u) -> int:
     """Withdrawable balance in paise, from the authoritative ledger (cleared earnings minus payouts requested/paid).
     Seeded demo Txn rows are display-only and never withdrawable."""
@@ -747,6 +752,10 @@ def toggle_edge(kind: str, target: str, u: M.User = Depends(current_user), db: S
         if kind == "block" and want: end_ties(db, u.id, target)
         db.commit()
         if kind == "block" and want:
+            from .calls import end_between   # a live 1:1 call between the two ends for both (restacked 776390f8)
+            try: end_between(db, u.id, target)
+            except Exception:   # the block itself stands
+                import logging as _lg; db.rollback(); _lg.getLogger("vibeloop").exception("ending calls after a block failed")
             from .routes_addons import watchers_blocked
             try: watchers_blocked(db, u.id, target); db.commit()   # a Safe Arrival that counted on this person
             except Exception:   # the block itself is saved
@@ -766,12 +775,18 @@ def report(b: dict, u: M.User = Depends(write_limit("report")), db: Session = De
         if db.scalar(select(func.count(func.distinct(M.Report.reporter_id))).where(M.Report.target == r.target)) >= n:
             p.hidden = True; audit(db, "system", "moderation.auto_hide", f"{p.id} after {n} reports")
     db.commit(); return {"id": r.id, "status": r.status, **({"ticket": ticket.code} if ticket else {})}
+def _legacy_can_contact(db: Session, c: M.Chat, u: M.User):
+    """The old 1:1 chats follow the same rule as Hush (routes_chat.one_to_one_ok: block, gone or leaving, "nobody"). Groups are unchanged."""
+    from .routes_chat import one_to_one_ok
+    others = [i for i in c.members if i != u.id]
+    if not c.group and others: one_to_one_ok(db, u, others[0])
 @app.post("/chats/{cid}/messages")
 def send(cid: str, b: dict, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     c = db.get(M.Chat, cid); text = (b.get("text") or "").strip()
     if not c or u.id not in c.members: raise HTTPException(404, "Chat not found")
     if not text: raise HTTPException(400, "Empty message")
     if ((c.state or {}).get(u.id) or {}).get("request"): raise HTTPException(409, "Accept the message request first")
+    _legacy_can_contact(db, c, u)
     db.add(M.Message(chat_id=cid, sender=u.id, text=text[:4000])); db.commit(); return chat_json(db, c, u)
 @app.post("/chats/{cid}/messages/{mid}/react")
 def react_msg(cid: str, mid: str, b: dict, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -779,6 +794,7 @@ def react_msg(cid: str, mid: str, b: dict, u: M.User = Depends(current_user), db
     if not m or not c or u.id not in c.members or m.chat_id != c.id: raise HTTPException(404, "Not found")  # IDOR: message must belong to this chat
     moji = b.get("moji")
     if moji is not None and (not isinstance(moji, int) or isinstance(moji, bool) or not 0 <= moji <= 10000): raise HTTPException(400, "Invalid moji")
+    _legacy_can_contact(db, c, u)
     m.react = None if m.react == moji else moji; db.commit(); return chat_json(db, c, u)
 @app.patch("/chats/{cid}")
 def chat_state(cid: str, b: dict, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -1029,6 +1045,7 @@ from . import routes_org; app.include_router(routes_org.router)  # HGV2-04 organ
 from . import routes_qr; app.include_router(routes_qr.router)  # HGV2-09 scoped QR invite tokens (features.qrTokens)
 from . import media_rights; app.include_router(media_rights.router)  # §5 media downloads + watermark-free/UHD entitlements (features.mediaDownloads)
 from . import badges; app.include_router(badges.router)  # #348 verification badge types (admin on/off, paid review SKU off)
+from . import motion_cfg; app.include_router(motion_cfg.router)  # 266-place motion & graphics (owner approved 28 Nov)
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
 from . import routes_deactivate; app.include_router(routes_deactivate.router)  # EM-17-044 temporary deactivation, reactivate on sign-in
 from . import routes_admin_extras; app.include_router(routes_admin_extras.router)  # CAT10K admin: audit/roles CSV, warn user, cache stats
