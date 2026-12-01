@@ -28,3 +28,18 @@ def test_tables_are_placed_for_export_and_erasure():
 def test_job_application_cascades_with_its_post():
     fk = next(iter(M.JobApplication.__table__.c.job_id.foreign_keys))
     assert fk.ondelete == "CASCADE"
+
+
+def test_credits_are_non_monetary_and_only_the_gated_module_writes_them():
+    """R78/R90: credits are points, not money (no amount in rupees, no currency, no conversion), OFF until the admin switch.
+    Only app/credits.py may name CreditEntry, and it must refuse every write while features["credits"] is OFF (asked through need_credits)."""
+    cols = set(M.CreditEntry.__table__.c.keys())
+    assert not cols & {"amount", "amount_paise", "currency", "inr", "price", "rate", "payout_id", "order_id"}
+    users = sorted(p.relative_to(APP).as_posix() for p in APP.rglob("*.py") if re.search(r"\bCreditEntry\b|credit_entries", p.read_text()))
+    assert set(users) <= {"models.py", "export_tables.py", "credits.py"}, users
+    c = APP / "credits.py"
+    if c.exists():
+        src = c.read_text()
+        assert "def need_credits" in src
+        writes = [b for b in re.split(r"\n(?=def |@router)", src) if "CreditEntry(" in b]
+        assert writes and all("need_credits(" in b for b in writes)
