@@ -110,6 +110,8 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
         raise HTTPException(400, "VibeLoop takes payments in Indian Rupees (INR) only")
     if type(amount) is not int or amount <= 0: raise HTTPException(400, "Amount must be whole paise above zero")      # not a bool either (vibeloop5)
     from . import billing_rules; billing_rules.check(db, kind)        # R30: an item type the admin sent to store billing never goes direct
+    from .providers.adapters import ADAPTERS
+    if provider and provider not in ADAPTERS: raise HTTPException(400, "Unknown payment gateway")   # a name no gateway has is refused, never swapped (test_pay_order_safety)
     # Old apps still send a provider: it is used only if the admin has it switched on; otherwise the server picks (vibeloop2 M1)
     provider = provider if usable(db, provider) else checkout_provider(db)
     from . import connect

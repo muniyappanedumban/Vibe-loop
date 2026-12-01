@@ -41,13 +41,14 @@ def test_the_server_picks_the_gateway_when_the_app_sends_none(client, admin, riy
 
 def test_a_failed_payment_page_never_shows_the_gateways_words(client, admin, riya, monkeypatch):
     from app import routes_money as RM
-    from app.providers.common import ProviderError
+    from app.providers.common import ProviderRefused   # a definite "no" (bad key): 502, nothing charged. A plain ProviderError is "outcome unknown" (order_unresolved)
     monkeypatch.setattr(RM, "get_config", lambda db, p: {"mode": "test"} if p == "razorpay" else None)
-    def boom(cfg, **kw): raise ProviderError("Razorpay: BAD_REQUEST_ERROR key_id invalid")
+    monkeypatch.setattr(RM, "usable", lambda db, p: p == "razorpay")   # keys AND its Connect switch on (0b75a0c1), so the gateway is really asked
+    def boom(cfg, **kw): raise ProviderRefused("Razorpay: BAD_REQUEST_ERROR key_id invalid")
     monkeypatch.setattr(RM.razorpay, "create_link", boom)
     money(client, admin)
     r = client.post("/money/tips", json={"to": "u4", "amount": 5000}, headers=riya)
-    assert r.status_code == 502 and _clean(r.json()) and "razorpay" not in r.text.lower() and "Nothing was charged" in r.json()["detail"]
+    assert r.status_code == 502, r.text; assert _clean(r.json()) and "razorpay" not in r.text.lower() and "Nothing was charged" in r.json()["detail"]
 
 
 def test_a_gateway_switched_off_is_never_picked_even_with_keys(client, admin):
@@ -120,7 +121,8 @@ def test_emergency_off_also_stops_the_sandbox(client, admin, riya, sandbox):
 # ---- ONE LIST 1493 / 1661: the platform fee is shown before payment, by the rule the paid path books
 def test_fee_is_quoted_before_payment_and_equals_what_is_booked(client, admin, riya, sandbox):
     from tests.test_sandbox import money as _m
-    _m(client, admin)                        # platformFees on, feePercent default 8
+    _m(client, admin)                        # platformFees on
+    client.put("/admin/money/settings", json={"feePercent": 8}, headers=admin)   # the default is 0 (spec §13, 317694a5)
     q = client.get("/money/fee-quote", params={"kind": "tip", "amount": 10000, "creatorId": "u4"}, headers=riya).json()
     assert q == {"amount": 10000, "platformFee": 800, "creatorGets": 9200, "creatorSale": True}, q
     r = client.post("/money/tips", json={"to": "u4", "amount": 10000}, headers=riya).json()

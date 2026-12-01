@@ -12,7 +12,7 @@ def paid_tip(amount=10000, test=False):
 
 
 def test_streams_come_from_the_books(client, admin):
-    client.put("/admin/money/settings", json={"money": True, "tips": True, "platformFees": True}, headers=admin)
+    client.put("/admin/money/settings", json={"money": True, "tips": True, "platformFees": True, "feePercent": 8}, headers=admin)   # default is 0 (spec §13, 317694a5)
     paid_tip(10000)                         # 8% commission → 800 income
     paid_tip(10000, test=True)              # test mode: not income
     with SessionLocal() as db:

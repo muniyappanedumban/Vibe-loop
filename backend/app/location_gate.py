@@ -14,7 +14,8 @@ from .perms import perm, STAFF_ROLES
 from .security import audit
 
 router = APIRouter(tags=["location-gate"])
-PRIVACY, CONFIG = perm("privacy"), perm("config")
+PRIVACY = perm("privacy")   # one per line: the static guard check (test_staff_access) reads `NAME = perm(...)`
+CONFIG = perm("config")
 TEST, SIGN, STAGE = ("location", "testers"), ("location", "signoff"), ("location", "stage")
 SEEDED = {"usr_riya", "usr_riya_chat", "u1", "u2", "u3", "u4", "u5", "u6"}   # app/seed.py; an address proves nothing. Besides them only the staff's own
 

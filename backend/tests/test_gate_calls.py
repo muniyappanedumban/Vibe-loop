@@ -51,4 +51,23 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     pid = request_payout(client, riya).json()["id"]; approve(client, admin, pid); P(f"/admin/payouts/{pid}/paid", {"reference": "UTR1"}); P(f"/admin/payouts/{pid}/failed", {"reason": "bounced"})
     ps = request_payout(client, riya).json()["id"]; approve(client, admin, ps); monkeypatch.setattr(sandbox, "SANDBOX_MONEY", True); ok(client.post(f"/admin/payouts/{ps}/send", json={"provider": "sandbox"}, headers=admin))
     client.put("/admin/approvals/settings", json={"enabled": True}, headers=admin); client.put("/admin/approvals/settings", json={"enabled": False}, headers=admin)
+    # money settings, fee-switch resume, Ads Manager price-book switch, plans and the price book (ask once each; those that always wait answer 202)
+    client.put("/admin/approvals/settings", json={"enabled": True}, headers=admin); from tests.test_makerchecker import finance_staff
+    fin = finance_staff(client); client.put("/admin/money/settings", json={"feePercent": 9}, headers=fin)
+    client.put("/admin/kv/kill/payouts", json={"on": True}, headers=admin); client.put("/admin/kv/kill/payouts", json={"on": False}, headers=admin)
+    client.put("/admin/approvals/settings", json={"enabled": False}, headers=admin)
+    assert client.put("/admin/ads/policy", json={"usePriceBook": True}, headers=admin).status_code == 202   # ON always waits
+    ps = client.get("/admin/money/plans", headers=admin).json(); p0 = ps[0]
+    client.put("/admin/money/plans", headers=admin, json=[{**{k: p[k] for k in ("id", "name", "perks", "period", "prices", "sort")}, "active": True,
+                                                            "prices": {c: v + 100 for c, v in p["prices"].items()} if p is p0 else p["prices"]} for p in ps])
+    client.put(f"/admin/money/plans/{p0['id']}/meta", headers=admin, json={"trialDays": 9})
+    from tests.test_admin_roles import as_role
+    code = "jobs.individual_job_posting"; two = as_role(client, "finance_approver")
+    client.put("/admin/prices/ranges/pro.consultation", json={"min": 50000, "max": 100000, "note": "gate calls"}, headers=admin)
+    r = client.post(f"/admin/prices/{code}/rules", json={"price": 1500, "note": "gate calls"}, headers=admin)
+    rule = client.post(f"/admin/prices/rule-requests/{r.json()['request']['id']}/approve", headers=two, json={}).json()["result"]
+    client.delete(f"/admin/prices/{code}/rules/{rule['id']}", headers=admin)
+    client.put(f"/admin/prices/{code}", headers=admin, json={"price": 700}); r = client.post("/admin/prices/publish", headers=admin, json={"note": "gate calls"})
+    assert client.post(f"/admin/prices/rule-requests/{r.json()['request']['id']}/approve", headers=two, json={}).json()["status"] == "executed"
+    assert client.post("/admin/prices/rollback", headers=admin, json={"version": 1}).status_code == 202
     assert TARGETS - set(asked) == set()

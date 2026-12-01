@@ -96,7 +96,12 @@ LOOK = {"payout.send": "Payouts: is it processing or paid? Then the provider's d
         "refund.fail_unclear": "Refund Desk: is this refund failed? If not, what does the gateway list for it?", "ledger.unhold": "Disputes: is the creator still held?", "refund.create": "Refund Desk: is there a refund for this order and amount?",
         "ledger.adjustment": "Ledger: is the adjustment there? Its key makes a second one impossible.", "ads.credit": "The advertiser's credit line.", "gst.settings": "GST settings.",
         "commission.create": "Commission rules: is the rule there?", "commission.end": "Commission rules: has it ended?", "commission.defaults": "Commission rules.",
-        "promotions.settings": "Promotion settings.", "promotions.unkill": "Promotion settings.", "kill.off": "Kill switches: is it off?", "reach.resume": "Vibe Reach: is it running again?", "rights.settings": "Rights settings.", "makerchecker.settings": "Approval settings."}
+        "promotions.settings": "Promotion settings.", "promotions.unkill": "Promotion settings.", "kill.off": "Kill switches: is it off?", "reach.resume": "Vibe Reach: is it running again?", "rights.settings": "Rights settings.", "makerchecker.settings": "Approval settings.",
+        "ads.policy": "Ads Pricing: is 'Ads Manager uses the price book' ON?", "kill.switch": "Kill switches: is the fee switch running again?",
+        "money.settings": "Money settings: is the platform fee the one asked for?", "plans.meta": "Plans: are the plan's details changed?",
+        "plans.set": "Plans: is the plan's price the one asked for?", "prices.publish": "Price book: is the new version live?",
+        "prices.range": "Price book: is the line's range the one asked for?", "prices.rollback": "Price book: is the earlier version live again?",
+        "prices.rule_add": "Price book: is the rule there?", "prices.rule_delete": "Price book: is the rule gone?"}
 STUCK_MS = 5 * 60_000
 
 # target → executor(db, payload, approver) ; registered by the modules that own the endpoints

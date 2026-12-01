@@ -17,9 +17,10 @@ def test_saved_fee_survives_seed_reload_and_restart(client, admin, riya):
     with SessionLocal() as db: assert RM.settings(db)["feePercent"] == 12.5
 
 
-def test_eight_percent_is_only_the_never_set_default():
+def test_the_never_set_default_is_no_percentage_fee():
+    """India pricing spec §13 (317694a5, audit #497 P-04): percentage fees are off until approved, so a never-set fee is 0."""
     from app.routes_money import DEFAULT_SETTINGS
-    assert DEFAULT_SETTINGS["feePercent"] == 8.0
+    assert DEFAULT_SETTINGS["feePercent"] == 0.0
 
 
 
