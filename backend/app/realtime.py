@@ -225,11 +225,12 @@ hub = Hub()
 def publish(uids, evt: dict): hub.publish(uids, evt)
 
 # ---------- notices → notice.new (+ push) after commit, for every code path that adds a Notice ----------
+from .v2common import shown_params  # noqa: E402
 @event.listens_for(Session, "pending_to_persistent")
 def _track(session, obj):
     if isinstance(obj, M.Notice):
         session.info.setdefault("vl_notices", []).append({"id": obj.id, "user_id": obj.user_id, "module": obj.module or "social", "kind": obj.kind, "title": obj.title,
-                                                         "body": obj.body, "at": obj.at, "read": obj.read, "route": obj.route, "params": obj.params})
+                                                         "body": obj.body, "at": obj.at, "read": obj.read, "route": obj.route, "params": shown_params(obj)})
 @event.listens_for(Session, "after_commit")
 def _flush_notices(session):
     items = session.info.pop("vl_notices", None)

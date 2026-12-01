@@ -89,7 +89,7 @@ def visible_notices(db: Session, uid: str, rows: list) -> list:
     """Notices about hidden chats are left out for a decoy session; they're not deleted (vibeloop5 #2)."""
     if not decoy(db): return rows
     h = hidden_convs(db, uid)
-    return [n for n in rows if conv_of({"route": n.route, "params": n.params}) not in h]
+    return [n for n in rows if conv_of({"route": n.route, "params": dict(n.params or {})}) not in h]   # params only read here to find the chat, never sent
 
 
 def log(db: Session, uid: str, what: str):

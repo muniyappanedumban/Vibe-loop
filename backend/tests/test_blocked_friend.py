@@ -268,7 +268,7 @@ def no_text_told_across_a_block_names_the_one_who_acts(S):
     root = pathlib.Path(main.__file__).parent
     said = [l.strip() for p in [root / "routes_addons.py", *sorted((root / "addons").glob("*.py"))] for l in p.read_text().split("\n") if "push_always(" in l]
     named = [l for l in said if re.search(r"\{(u|a)\.(name|handle)", l)]
-    assert len(said) == 17 and len(named) == 1 and "needs help" in named[0], (len(said), named)      # to helpers the person chose, the blocked ones already taken out
+    assert len(said) == 16 and named == [], (len(said), named)      # "needs help" is a letter now (test_alarm_gates), only to those who aren't blocked
 def settling_across_a_block(S):
     from app import routes_addons as R
     people(S); add(S, M.Conv(id="two", title="", group=False, members=[A, B], created_by=A, state={}), M.Edge(user_id=B, kind="block", target=A))

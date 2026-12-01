@@ -7,7 +7,7 @@ from .leaving import away_ids
 from .db import get_db
 from . import models as M
 from .security import current_user, audit
-from .v2common import user_json
+from .v2common import shown_params, user_json
 
 router = APIRouter()
 
@@ -68,7 +68,7 @@ def status_viewers(sid: str, u: M.User = Depends(current_user), db: Session = De
 
 # ---------- Notifications v2 ----------
 def _notice_json(n: M.Notice) -> dict:
-    return {"id": n.id, "module": n.module or "social", "kind": n.kind, "title": n.title, "body": n.body, "at": n.at, "read": n.read, "route": n.route, "params": n.params}
+    return {"id": n.id, "module": n.module or "social", "kind": n.kind, "title": n.title, "body": n.body, "at": n.at, "read": n.read, "route": n.route, "params": shown_params(n)}
 
 @router.get("/notices")
 def list_notices(before: int | None = Query(None, ge=0), kind: str | None = Query(None, max_length=20), limit: int = Query(30, ge=1, le=100),

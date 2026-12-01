@@ -261,6 +261,8 @@ def purge_loop(stop: threading.Event, every_sec: int = 3600):
             m = purge_moods(db)
             if m: log.info("purged %d expired Moods", m)
         except Exception: log.exception("purge loop failed"); db.rollback()
+        try: from .push import sweep_caps; sweep_caps(db)
+        except Exception: log.exception("the sweep of phones' channels failed"); db.rollback()
         finally: db.close()
 
 @router.get("/admin/privacy/purge-left")

@@ -73,9 +73,10 @@ def _announce(session: Session):
     items = session.info.pop("vl_notice_updates", None)
     if not items: return
     from .realtime import hub
+    from .v2common import shown_params
     for n in items:
         hub.publish([n.user_id], {"type": "notice.update", "notice": {"id": n.id, "module": n.module or "social", "kind": n.kind, "title": n.title,
-                                                                       "body": n.body, "at": n.at, "read": n.read, "route": n.route, "params": n.params}})
+                                                                       "body": n.body, "at": n.at, "read": n.read, "route": n.route, "params": shown_params(n)}})
 
 
 @event.listens_for(Session, "after_rollback")

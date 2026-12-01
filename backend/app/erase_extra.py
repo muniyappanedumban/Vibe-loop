@@ -51,12 +51,17 @@ def _kv_by_part(db: Session, spaces, ids: set[str]):
 
 DEAD_FIELDS = ("uid", "userId", "user_id")
 def _dead_letters(db: Session, uid: str):
-    """Failed pushes TO this person: title, body, device. Whose it is stands in the payload and at the start of ref ("<uid>:<kind>"); both are compared
+    """And those in which THEY are named ("by": a call for help, done ones too). Failed pushes TO this person: title, body, device. Whose it is stands in the payload and at the start of ref ("<uid>:<kind>"); both are compared
     whole. A row with an odd payload is found by its ref. One source today: push (push.py); another one that names its person the same way goes too."""
     from sqlalchemy import func, or_
     from .deadletter import DeadLetter as D
-    mine = [D.payload[f].as_string() == uid for f in DEAD_FIELDS] + [D.ref == uid, func.substr(D.ref, 1, len(uid) + 1) == uid + ":"]
+    mine = [D.payload["by"].as_string() == uid] + [D.payload[f].as_string() == uid for f in DEAD_FIELDS] + [D.ref == uid, func.substr(D.ref, 1, len(uid) + 1) == uid + ":"]
     for i in list(db.scalars(select(D.id).where(or_(*mine)))): db.execute(D.__table__.delete().where(D.__table__.c.id == i))
+
+def _safety_notices(db: Session, uid: str):
+    """Others' notices that say this person's name: an alarm of theirs, a call for help. Reads every notice (no index on kind and params): for the list of indexes."""
+    N = M.Notice
+    for i in list(db.scalars(select(N.id).where(N.kind == "safety", N.params["by"].as_string() == uid))): db.execute(N.__table__.delete().where(N.__table__.c.id == i))
 
 def _try(db: Session, what: str, f):
     sp = db.begin_nested()
@@ -156,6 +161,7 @@ def run(db: Session, uid: str) -> list[str]:
     bad, mine = [], set(); steps = [("posts", lambda: mine.update(posts(db, uid))), ("kv by person", lambda: _kv_by_part(db, BY_PERSON, {uid})), ("kv by post", lambda: _kv_by_part(db, BY_POST, mine)), ("dead letters", lambda: _dead_letters(db, uid))]
     steps.append(("loop offers", lambda: _loop_offers(db, uid)))
     steps.append(("copied names", lambda: _copied_names(db, uid)))
+    steps.append(("safety notices", lambda: _safety_notices(db, uid)))
     steps.append(("ad conversions", lambda: _conversions(db, uid)))
     for ns, f in BY_OWNER.items():
         steps.append((f"kv {ns}", lambda ns=ns, f=f: [db.delete(r) for r in db.scalars(select(M.KV).where(M.KV.ns == ns, M.KV.value[f].as_string() == uid))]))

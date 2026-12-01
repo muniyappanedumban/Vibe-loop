@@ -136,6 +136,10 @@ def can_message(db: Session, me: M.User, target: M.User):
     w = prof(target)["who_can_message"]
     if w == "nobody": raise HTTPException(403, "This person isn't accepting messages")
 
+def shown_params(n) -> dict | None:
+    """As it goes out: whose name stands in a safety notice ("by") is for the erasure only."""
+    return {k: v for k, v in n.params.items() if k != "by"} if n.kind == "safety" and isinstance(n.params, dict) else n.params
+
 def chat_notice(db: Session, user_id: str, kind: str, title: str, body: str = "", route: str | None = None, params: dict | None = None):
     db.add(M.Notice(user_id=user_id, kind=kind, title=title[:200], body=body[:500], route=route, params=params, module="chat"))
 

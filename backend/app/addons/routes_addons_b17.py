@@ -18,6 +18,8 @@ from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
 from ..routes_addons import on, need, push, who, conv_for, DAY, push_always
+from ..safe_arrival import later_aside, notify
+
 
 router = APIRouter()
 from ..perms import perm
@@ -100,9 +102,26 @@ def helpers_of(db: Session, uid: str) -> list[str]:
     ok = set(friend_ids(db, uid))
     return [c for c in (row.contacts if row else []) if c in ok]
 
+ANSWER_PAUSE_MS, HELP_HOUR_MS, LOUD_PER_HOUR = 600_000, 3_600_000, 5
+def call_for_help(db: Session, u: M.User, c) -> tuple[list[int], list]:
+    """The duty to tell, written down with the answer: one letter and one notice each. Nothing is dropped: the first five in an hour from this person to this one go past every switch, later ones are
+    ordinary pushes. The note stays off the push: it may name a place, and this stands on a locked screen."""
+    from ..deadletter import DeadLetter
+    before = [x for a in db.scalars(select(B17SilentCheck.alerted).where(B17SilentCheck.target_id == u.id, B17SilentCheck.answer == "need_help", B17SilentCheck.answered_at >= now_ms() - HELP_HOUR_MS, B17SilentCheck.id != c.id)) for x in a or []]
+    title, body = f"{u.name[:60]} needs help", "They asked for help in Silent Check. Open it for their words, and reach out now."
+    rows = [DeadLetter(source="push", ref=f"help:{c.id}:{h}"[:80], next_at=now_ms(), payload={"uid": h, "by": u.id, "kind": "addon", "title": title, "body": body, "data": {"route": "SilentCheck", "params": {"help": c.id}}, "module": None, "force": before.count(h) < LOUD_PER_HOUR}) for h in c.alerted]
+    db.add_all(rows); db.flush()
+    return [r.id for r in rows], notify(db, [(h, title, body) for h in c.alerted], route="SilentCheck", by=u.id)
+
+def sent(db: Session, c) -> int | None:
+    """How many the push service has taken it for: SENT, never "reached" (a taken push says nothing about the phone). None: not a call for help, or an old one."""
+    if c.answer != "need_help" or (c.answered_at or 0) < now_ms() - DAY: return None
+    from ..deadletter import DeadLetter
+    return len(set(db.scalars(select(DeadLetter.ref).where(DeadLetter.ref.in_([f"help:{c.id}:{h}"[:80] for h in c.alerted or []]), DeadLetter.status == "done"))))
+
 def check_json(db: Session, c: B17SilentCheck, u: M.User) -> dict:
     return {"id": c.id, "asker": who(db, c.asker_id), "target": who(db, c.target_id), "answer": c.answer, "note": c.note,
-            "answeredAt": c.answered_at, "at": c.at, "mine": c.asker_id == u.id, "forMe": c.target_id == u.id, "alerted": len(c.alerted or [])}
+            "answeredAt": c.answered_at, "at": c.at, "mine": c.asker_id == u.id, "forMe": c.target_id == u.id, "alerted": len(c.alerted or []), **dict.fromkeys(("sent", "reached"), sent(db, c) if c.target_id == u.id else None)}      # "reached": the old name, for older apps
 
 @router.get("/addons/b17/silent")
 def silent_home(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -114,11 +133,13 @@ def silent_home(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     recent_help = db.scalars(select(B17SilentCheck).where(B17SilentCheck.answer == "need_help", B17SilentCheck.answered_at >= now_ms() - 7 * DAY)
                              .order_by(B17SilentCheck.answered_at.desc()).limit(500)).all()
     from ..v2common import blocked_between
-    incoming = [c for c in incoming if not blocked_between(db, u.id, c.asker_id)]; sent = [c for c in sent if not blocked_between(db, u.id, c.target_id)]
+    cut = {c.id for c in incoming if blocked_between(db, u.id, c.asker_id)}
+    incoming = [c for c in incoming if c.id not in cut or (c.answer == "need_help" and (c.answered_at or 0) >= now_ms() - DAY)]      # one's own call for help stays, whoever was blocked since
+    sent = [c for c in sent if not blocked_between(db, u.id, c.target_id)]
     alerts = [check_json(db, c, u) for c in recent_help if u.id in (c.alerted or []) and not blocked_between(db, u.id, c.target_id)]
     sent_today = db.scalar(select(func.count()).select_from(B17SilentCheck).where(B17SilentCheck.asker_id == u.id, B17SilentCheck.at >= now_ms() - DAY)) or 0
     return {"friends": [w for f in friend_ids(db, u.id) if (w := who(db, f))], "helpers": [w for h in helpers_of(db, u.id) if (w := who(db, h))],
-            "incoming": [check_json(db, c, u) for c in incoming], "sent": [check_json(db, c, u) for c in sent], "alerts": alerts,
+            "incoming": [{**check_json(db, c, u), **({"asker": {"id": "", "handle": "", "name": "Someone"}} if c.id in cut else {})} for c in incoming], "sent": [check_json(db, c, u) for c in sent], "alerts": alerts,
             "leftToday": max(0, on(db, u, "addons.hush.silentCheckPerDay") - sent_today), "maxHelpers": on(db, u, "addons.hush.silentCheckMaxHelpers")}
 
 class AskIn(BaseModel): to: str = Field(min_length=1, max_length=40)
@@ -142,25 +163,32 @@ class ReplyIn(BaseModel): answer: str = Field(pattern=r"^(ok|not_now|need_help)$
 @router.post("/addons/b17/silent/{chk}/reply")
 def silent_reply(chk: str, b: ReplyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_SC, "Silent Check")
-    c = db.get(B17SilentCheck, chk)
+    db.scalar(select(M.User.id).where(M.User.id == u.id).with_for_update(key_share=True))      # first the person (as an erasure does), then the check: two calls of theirs are counted one after the other
+    c = db.get(B17SilentCheck, chk, with_for_update=True, populate_existing=True)      # two taps at once ask for help once
     if not c or c.target_id != u.id: raise HTTPException(404, "Check not found")
-    if c.answer == "need_help": raise HTTPException(409, "You already asked for help — your helpers were alerted")
+    if c.answer == "need_help": raise HTTPException(409, "You already asked for help")
     if c.answer == b.answer: raise HTTPException(409, "You already sent that answer")
+    first = c.answered_at is None or c.answered_at < now_ms() - ANSWER_PAUSE_MS      # changing one's mind again and again isn't a push each time
     c.answer = b.answer; c.note = b.note.strip(); c.answered_at = now_ms()
     label = {"ok": "is ok", "not_now": "can't talk right now", "need_help": "needs help"}[b.answer]
     from ..v2common import blocked_between
-    if not blocked_between(db, u.id, c.asker_id):
-        push(c.asker_id, f"{u.name} {label}", c.note or "Tap to see their answer", "SilentCheck")
+    asker_ok = not blocked_between(db, u.id, c.asker_id); letters, held = [], []
     if b.answer == "need_help":
         hs = [h for h in helpers_of(db, u.id) if h != c.asker_id]
-        c.alerted = hs + ([c.asker_id] if not blocked_between(db, u.id, c.asker_id) else [])
-        for h in hs: push_always(h, f"{u.name} needs help", c.note or "They asked for help in Silent Check — reach out now", "SilentCheck")
-    db.commit(); return check_json(db, c, u)
+        c.alerted = hs + ([c.asker_id] if asker_ok else []); letters, held = call_for_help(db, u, c)
+    asker, title, body = c.asker_id, f"{u.name[:60]} {label}", c.note or "Tap to see their answer"
+    db.commit()
+    if letters:
+        from .. import deadletter, push as P
+        P._submit(deadletter.now, letters)      # at once; whatever happens to this process, the loop finishes it
+        later_aside(db, held)
+    if asker_ok and b.answer != "need_help" and first: push(asker, title, body, "SilentCheck")      # after the commit: whoever opens it finds it
+    return check_json(db, c, u)
 
 @router.delete("/addons/b17/silent/{chk}")
 def silent_cancel(chk: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_SC, "Silent Check")
-    c = db.get(B17SilentCheck, chk)
+    c = db.get(B17SilentCheck, chk, with_for_update=True, populate_existing=True)      # an answer that is on its way is waited for: what asks for help isn't taken away from under it
     if not c or c.asker_id != u.id: raise HTTPException(404, "Check not found")
     if c.answer: raise HTTPException(409, "They already answered")
     db.delete(c); db.commit(); return {"ok": True}
@@ -395,3 +423,6 @@ def admin_b17_silent(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
 @router.post("/admin/addons/b17/anniversaries/remind")
 def admin_b17_remind(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     n = remind_due(db); audit(db, a.handle, "addons.b17_anniv_remind", str(n)); db.commit(); return {"sent": n}
+
+
+reached = sent      # the old name, for older callers; the answer keeps "reached" for older apps, unshown
