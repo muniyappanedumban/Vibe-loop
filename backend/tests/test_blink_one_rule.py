@@ -135,7 +135,8 @@ def who_may_join(S):
             except HTTPException as e: return e.status_code
     people(S); assert {i: join(B, i) for i in PEOPLE} == {A: 200, FOLLOWER: 200, FRIEND: 200, CLOSE: 200, STRANGER: 403}
     assert {i: join(C, i) for i in PEOPLE} == {A: 200, FOLLOWER: 403, FRIEND: 403, CLOSE: 200, STRANGER: 403}
-    edit(S, profile={"social_private": True}); assert {i: join(B, i) for i in PEOPLE} == {A: 200, FOLLOWER: 200, FRIEND: 404, CLOSE: 200, STRANGER: 403}
+    # private author: anyone who doesn't follow gets the answer of a Blink that doesn't exist (404), stranger and friend alike (af8e63b6 gate)
+    edit(S, profile={"social_private": True}); assert {i: join(B, i) for i in PEOPLE} == {A: 200, FOLLOWER: 200, FRIEND: 404, CLOSE: 200, STRANGER: 404}
     edit(S, profile={}, suspended=True); assert join(B, FRIEND) == 404 and join(B, FOLLOWER) == 404
 def a_view_or_a_vote_that_is_refused_leaves_nothing(S):
     from app.routes_v6 import view_spark
