@@ -109,7 +109,7 @@ export async function call<T = any>(method: string, path: string, body?: any, ti
       if (tok) return call<T>(method, path, body, timeoutMs, tok);
       throw new ApiError(401, String(data.detail.message ?? "Confirm it's you to continue"), undefined, data);
     }
-    if (!r.ok) { const ra = parseInt(r.headers.get('retry-after') ?? '', 10); throw new ApiError(r.status, typeof data.detail === 'string' ? data.detail : `Request failed (${r.status})`, isFinite(ra) ? ra : undefined, data); }
+    if (!r.ok) { const ra = parseInt(r.headers.get('retry-after') ?? '', 10); throw new ApiError(r.status, typeof data.detail === 'string' ? data.detail : typeof data.detail?.message === 'string' ? data.detail.message : `Request failed (${r.status})`, isFinite(ra) ? ra : (data.detail?.retryAfterSec ?? undefined), data); }
     return data as T;
   } catch (e: any) {
     if (e instanceof ApiError) throw e;

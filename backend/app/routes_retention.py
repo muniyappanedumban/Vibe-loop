@@ -92,6 +92,9 @@ def _targets(db: Session, p: dict, now: int):
 
 def execute(db: Session, dry: bool, by: str) -> dict:
     p = policy(db); now = M.now_ms(); res = {}
+    if not dry:
+        from .search_ux import purge_old
+        res["searchLog"] = purge_old(db)  # aggregate search log: always 90 days
     for name, count_q, del_q in _targets(db, p, now):
         res[name] = int(db.scalar(count_q) or 0) if dry else int(db.execute(del_q).rowcount or 0)
     audit(db, by, "retention.dry_run" if dry else "retention.run", f"{p} → {res}"); db.commit()

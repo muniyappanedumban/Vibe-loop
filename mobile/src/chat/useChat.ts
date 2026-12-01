@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { call, online, useSession, ApiError } from '../lib/api';
 import { enqueue, isNetworkError, onSent, useOutbox } from '../lib/outbox';
 import { UploadFile } from '../lib/uploads';
-import { feature } from '../lib/config';
+import { feature, useConfig } from '../lib/config';
 import { onEvent, rtSend, useRealtime } from '../lib/realtime';
 import { encryptFor, decrypt, Enc } from './e2ee';
 import { lexText } from '../lib/lexicon';
@@ -15,6 +15,22 @@ import { PAGE } from '../lib/msgPages';
 import { chatSync } from '../lib/chatSync';
 const lastRead: Record<string, string> = {};
 async function decryptAll(convId: string, ms: Msg[]) {
+  // #293 Sealed v3 messages (groups too): decrypt with the Olm/Megolm machine; null → key not here yet.
+  const v3 = ms.filter(m => (m.enc as any)?.v === 3 && m.plain === undefined);
+  if (v3.length) {
+    try {
+      const S = require('./sealed/machine'); const me = useSession.getState().activeId;
+      if (S.sealedSupported() && await chat.ensureSealed()) {
+        const got: Record<string, string> = {}; const unv = new Set<string>();
+        for (const m of v3) {
+          const info = await S.openMessageInfo(convId, { id: m.id, senderId: m.from === 'me' ? me : m.from, at: m.at, enc: m.enc as any });
+          got[m.id] = info?.text ?? '🔒 Waiting for this message’s key'; if (info?.unverified && m.from !== 'me') unv.add(m.id);
+        }
+        useChat.setState(s => ({ msgs: { ...s.msgs, [convId]: (s.msgs[convId] ?? []).map(m => (got[m.id] !== undefined ? { ...m, plain: got[m.id], unverified: unv.has(m.id) } as any : m)) } }));
+      }
+    } catch { /* machine unavailable on this device: leave the lock shown */ }
+    ms = ms.filter(m => (m.enc as any)?.v !== 3);
+  }
   const c = useChat.getState().convs.find(x => x.id === convId); const peer = c && !c.group ? c.members[0]?.id : null; if (!peer) return;
   const todo = ms.filter(m => m.enc && m.plain === undefined); if (!todo.length) return;
   const out: Record<string, string> = {}; for (const m of todo) out[m.id] = (await decrypt(m.enc!, peer, m.from === 'me')) ?? '🔒 Can’t decrypt on this device';
@@ -22,8 +38,8 @@ async function decryptAll(convId: string, ms: Msg[]) {
 }
 
 export type CUser = { id: string; handle: string; name: string; hue: number; bio?: string; verified?: boolean; mood?: number | null; close?: boolean; bestie?: boolean; since?: number; avatar?: string | null; lastSeen?: number | null; flame?: number; moodDrop?: { moji: number; text?: string } | null };
-export type Conv = { e2ee?: boolean; id: string; title: string; group: boolean; members: CUser[]; folder: string | null; muted: boolean; pinned: boolean; locked: boolean; theme: string | null; fadeSec: number | null; request: boolean; archived?: boolean; unread: number; last: { text: string; at: number; from: string } | null };
-export type Msg = { id: string; convId: string; from: string; kind: 'text' | 'poll' | 'post' | 'draft' | 'viewonce' | 'ping' | 'system' | 'file' | 'voice' | 'snap' | 'call' | 'contact'; status?: 'sent' | 'delivered' | 'read' | null; durationSec?: number | null; enc?: Enc | null; plain?: string; attachment?: { url: string | null; name?: string; size?: number; mime: string; kind: string; locked?: boolean; durationSec?: number } | null; pending?: boolean; progress?: number; failed?: string; text: string; replyTo: { id: string; text: string; from: string } | null;
+export type Conv = { e2ee?: boolean; id: string; title: string; group: boolean; members: CUser[]; folder: string | null; muted: boolean; mutedUntil?: number | null; pinned: boolean; locked: boolean; theme: string | null; fadeSec: number | null; request: boolean; archived?: boolean; unread: number; last: { text: string; at: number; from: string } | null };
+export type Msg = { starLabel?: string | null; forwarded?: boolean; forwardedMany?: boolean; editCount?: number; id: string; convId: string; from: string; kind: 'text' | 'poll' | 'post' | 'draft' | 'viewonce' | 'ping' | 'system' | 'file' | 'voice' | 'snap' | 'call' | 'contact'; status?: 'sent' | 'delivered' | 'read' | null; durationSec?: number | null; enc?: Enc | null; plain?: string; attachment?: { url: string | null; name?: string; size?: number; mime: string; kind: string; locked?: boolean; durationSec?: number } | null; pending?: boolean; progress?: number; failed?: string; text: string; replyTo: { id: string; text: string; from: string } | null;
   reactions: { moji: number; by: string }[]; starred: boolean; pinned: boolean; edited: boolean; deleted: boolean; at: number; expiresAt: number | null; sendAt: number | null;
   poll: { q: string; options: { text: string; votes: number }[]; myVote: number | null } | null; ref: { type: 'post' | 'loop' | 'lifereel' | 'contact'; id: string; title: string; hue: number; name?: string; handle?: string; stats?: { drops?: number; reactions?: number; friends?: number } } | null; opened: boolean };
 export type StatusMedia = { url: string; kind: 'image' | 'video'; mime?: string; size?: number; durationSec?: number | null };
@@ -58,6 +74,12 @@ export const chat = {
   async hydrate() { const id = useSession.getState().activeId; if (!id) return; try { const raw = await AsyncStorage.getItem(`vibeloop-chat-cache-${id}`); if (raw && !get().ready) set({ ...JSON.parse(raw), ready: true, error: 'Offline — showing saved chats' }); } catch {} },
   /** Load chat data if a chat screen is opened directly (deep link, notification, Smart Jump). */
   ensure() { if (!get().ready && online()) return chat.loadAll().catch((e: any) => set({ error: e?.message ?? 'Couldn’t load chats' })); return Promise.resolve(); },
+  /** Start the Sealed machine once per signed-in account (web + features.sealed). */
+  async ensureSealed(): Promise<boolean> {
+    const { activeId, token } = useSession.getState() as any; if (!activeId || !token) return false;
+    if ((chat as any)._sealedFor === activeId) return true;
+    try { const S = require('./sealed/machine'); if (!S.sealedSupported() || !feature('sealed')) return false; const ok = await S.startSealed(`@${activeId}:vibeloop`, token); if (ok) (chat as any)._sealedFor = activeId; return !!ok; } catch { return false; }
+  },
   async loadAll() {
     if (!online()) return;
     await chat.hydrate();
@@ -97,7 +119,9 @@ export const chat = {
   async sendEncrypted(convId: string, peerId: string, text: string, meta: { replyTo?: string; sendAt?: number } = {}) { const { enc, keyChanged } = await encryptFor(peerId, text); await wrap(call('POST', `/conv/${convId}/messages`, { id: 'm_' + Math.random().toString(36).slice(2, 12), kind: 'text', enc, ...meta })); await Promise.all([chat.openConv(convId), chat.refreshConvs()]); return { keyChanged }; },
   async openSnap(convId: string, id: string) { const r = await wrap(call<any>('POST', `/messages/${id}/open`)); await chat.refreshMsg(convId, id); return r as { message: Msg; mediaUrl: string }; },
   /** Send now if possible; otherwise queue in the outbox (shows as pending, sends automatically later). */
-  async send(convId: string, body: { text: string; kind?: string; replyTo?: string; poll?: { q: string; options: string[] }; viewOnce?: boolean; sendAt?: number; durationSec?: number; enc?: any }, file?: UploadFile) {
+  async send(convId: string, body: { text: string; kind?: string; replyTo?: string; poll?: { q: string; options: string[] }; viewOnce?: boolean; sendAt?: number; durationSec?: number; enc?: any; expireAfterSec?: number; urgent?: boolean }, file?: UploadFile) {
+    // Sealed on: this path can't seal (only sendText → sealMessage can), so refuse rather than send unencrypted.
+    { const { unsealedSendBlock } = require('./sealed/policy'); const b = unsealedSendBlock((useConfig.getState().cfg.features as any)?.sealed === true); if (b) { set({ error: b }); throw new Error(b); } }
     const id = 'm_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
     const full = { ...body, id };
     if (!file) {
@@ -118,7 +142,7 @@ export const chat = {
   /** V7: shared photos & videos / files / links of one chat (newest first). */
   async convMedia(convId: string, kind: 'media' | 'files' | 'links', before?: number | null) { return call<{ items: any[]; next: number | null }>('GET', `/conv/${convId}/media?kind=${kind}${before ? `&before=${before}` : ''}`); },
   async forward(convId: string, id: string, to: string) { await wrap(call('POST', `/messages/${id}/forward`, { convId: to })); await chat.refreshConvs(); },
-  async patchConv(id: string, body: Partial<{ folder: string | null; muted: boolean; pinned: boolean; locked: boolean; theme: string; fadeSec: number | null; accept: boolean }>) {
+  async patchConv(id: string, body: Partial<{ folder: string | null; muted: boolean; muteForMin: number; pinned: boolean; locked: boolean; theme: string; fadeSec: number | null; accept: boolean }>) {
     const c = await wrap(call<Conv>('PATCH', `/conv/${id}`, body)); set(s => ({ convs: s.convs.map(x => (x.id === id ? { ...x, ...c } : x)) })); return c;
   },
   /** Server-side archive (Hush Control Room); GET /conv carries `archived`. */
@@ -141,7 +165,7 @@ export const chat = {
   pendingStatuses(): Status[] {
     return useOutbox.getState().items.filter(i => i.path === '/status' && i.file).map(i => ({ id: i.id, by: 'me', kind: i.body.kind, text: i.body.text ?? '', moji: null, bg: i.body.bg ?? null, audience: i.body.audience, at: i.at, expiresAt: i.at + 86400_000, pending: true, progress: i.progress, failed: i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : undefined, media: { url: i.file!.uri, kind: i.file!.mime.startsWith('video/') ? 'video' : 'image' } }));
   },
-  async replyStatus(id: string, text: string) { await wrap(call('POST', `/status/${id}/reply`, { text })); await chat.refreshConvs(); },
+  async replyStatus(id: string, text: string) { { const b = require('./sealed/policy').unsealedSendBlock((useConfig.getState().cfg.features as any)?.sealed === true); if (b) throw new Error(b); } await wrap(call('POST', `/status/${id}/reply`, { text })); await chat.refreshConvs(); },
   async deleteStatus(id: string) { await wrap(call('DELETE', `/status/${id}`)); set({ statuses: normS(await call('GET', '/status')) }); },
   async loadTowns() { set({ towns: await call('GET', '/towns') }); },
   async createTown(name: string, open: boolean, about: string) { const t = await wrap(call<Town>('POST', '/towns', { name, open, about })); await chat.loadTowns(); return t; },
@@ -154,7 +178,9 @@ export const chat = {
   async townInvite(id: string) { await wrap(call('POST', `/towns/${id}/invite`)); return chat.town(id); },
   async townChannel(id: string, name: string) { await wrap(call('POST', `/towns/${id}/channels`, { name })); return chat.town(id); },
   async share(convId: string, type: 'post' | 'loop', id: string, note?: string) { await wrap(call('POST', '/bridge/share', { convId, type, id, note })); await chat.refreshConvs(); },
-  async search(q: string) { return wrap(call<Msg[]>('GET', `/search/messages?q=${encodeURIComponent(q)}`)); },
+  async search(q: string, convId?: string, f: { sender?: string; since?: number; type?: string } = {}) {
+    const extra = Object.entries(f).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => `&${k}=${encodeURIComponent(String(v))}`).join('');
+    return wrap(call<Msg[]>('GET', `/search/messages?q=${encodeURIComponent(q)}${convId ? `&convId=${encodeURIComponent(convId)}` : ''}${extra}`)); },
   async saveProfile(p: Partial<Profile>) { const r = await wrap(call<Profile>('PATCH', '/me/profile', p)); set({ profile: r }); return r; },
   async changeHandle(handle: string) { const r = await wrap(call<any>('POST', '/me/handle', { handle })); await chat.loadAll(); return r; },
 };

@@ -18,7 +18,7 @@ def test_onboarding_flow(client, riya, admin):
     # interests
     assert client.put("/me/interests", headers=a, json={"interests": ["food", "Travel", "Food"]}).json()["interests"] == ["Food", "Travel"]
     assert client.put("/me/interests", headers=a, json={"interests": ["Crypto"]}).status_code == 400
-    assert client.put("/me/interests", headers=a, json={"interests": ["Food"] * 11}).status_code == 422
+    assert client.put("/me/interests", headers=a, json={"interests": ["Food"] * 11}).status_code == 400  # over maxPerUser (admin setting, default 10)
 
     # follow suggestions: interest matches first, never self / already-followed
     s = client.get("/onboarding/suggestions?limit=8", headers=a).json()

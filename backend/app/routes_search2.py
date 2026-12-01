@@ -16,6 +16,8 @@ from .routes_feed import blocked_ids, can_see
 router = APIRouter()
 from . import search_v3 as _S3  # noqa: E402  FSI-5 search v3
 router.include_router(_S3.router)
+from . import search_ux as _SUX  # noqa: E402  FSI-6 search history / saved / trending / feedback / log
+router.include_router(_SUX.router)
 HISTORY_MAX = 30
 SIM = 0.3  # trigram similarity cut-off for "did you mean"
 

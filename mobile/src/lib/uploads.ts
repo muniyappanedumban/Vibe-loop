@@ -28,10 +28,12 @@ export async function fileSize(uri: string): Promise<number> {
 }
 
 /** Uploads (or resumes) a file. Calls onState after each chunk so the outbox can persist progress. */
-export async function uploadResumable(f: UploadFile, st: UploadState, onState: (s: UploadState) => void, onProgress?: (p: number) => void) {
-  try { return await uploadOnce(f, st, onState, onProgress); } finally { webBlobs.delete(f.uri); }  // free the cached Blob once this upload settles
+/** Thrown between chunks when the person paused this upload (curated #007); progress is kept on the server. */
+export class UploadPaused extends Error { constructor() { super('Paused'); } }
+export async function uploadResumable(f: UploadFile, st: UploadState, onState: (s: UploadState) => void, onProgress?: (p: number) => void, paused?: () => boolean) {
+  try { return await uploadOnce(f, st, onState, onProgress, paused); } finally { webBlobs.delete(f.uri); }  // free the cached Blob once this upload settles
 }
-async function uploadOnce(f: UploadFile, st: UploadState, onState: (s: UploadState) => void, onProgress?: (p: number) => void): Promise<any> {
+async function uploadOnce(f: UploadFile, st: UploadState, onState: (s: UploadState) => void, onProgress?: (p: number) => void, paused?: () => boolean): Promise<any> {
   const size = await fileSize(f.uri).catch(() => 0);
   const account = useSession.getState().activeId;
   const mine = () => { if (useSession.getState().activeId !== account) throw new UploadError(0, 'Waiting for this account'); };   // never send A's file with B's session
@@ -56,7 +58,7 @@ async function uploadOnce(f: UploadFile, st: UploadState, onState: (s: UploadSta
         return putOnce(send, refreshAccess);
       },
       complete: id => (mine(), call<any>('POST', `/uploads/${id}/complete`, undefined, COMPLETE_MS)),
-    }, st, onState, { chunk: CHUNK, max: MAX_UPLOAD, onProgress });
+    }, st, onState, { chunk: CHUNK, max: MAX_UPLOAD, onProgress, beforeChunk: () => { if (paused?.()) throw new UploadPaused(); } });
   } catch (e) { throw e instanceof UploadError ? new ApiError(e.status, e.message, e.retryAfter) : e; }
 }
 

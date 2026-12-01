@@ -21,6 +21,10 @@ from .routes_feed import can_see, my_circles, blocked_ids, viewable_post
 router = APIRouter()
 from . import content_prefs as _CP  # noqa: E402  FSI-3 content preferences
 router.include_router(_CP.router)
+from . import stories_recs as _SR  # noqa: E402  FSI-7 story tray + suggestions
+router.include_router(_SR.router)
+from . import fsi_analytics as _FA  # noqa: E402  FSI-9 feed / interest / preference analytics
+router.include_router(_FA.router)
 from . import regional_trends as _RTR  # noqa: E402  ADMIN-6 regional trends
 router.include_router(_RTR.router)
 from . import spark_boost as SB  # noqa: E402  Spark Boost (mounted here; ranking hook below)
@@ -84,6 +88,7 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
             if len(rows) < size * 2: break
         page = out[:size]
         nxt = enc({"at": page[-1].at, "id": page[-1].id}) if len(out) > size or (page and len(page) == size) else None
+        from .fsi_analytics import count_impressions; count_impressions(db, "glow", len(page), mode); db.commit()
         return {"mode": mode, "items": posts_json(db, page, u), "next": nxt, "rankVersion": None}
 
     t0 = int(c.get("t0") or M.now_ms()); off = int(c.get("off") or 0)
@@ -116,6 +121,7 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
         for it, p in zip(items, page):
             if p.id in used: SB.charge(db, boosts[p.id], u); it.update(SB.label(boosts[p.id]))
         db.commit()
+    from .fsi_analytics import count_impressions; count_impressions(db, "glow", len(items), mode); db.commit()
     return {"mode": mode, "items": items, "next": nxt, "rankVersion": cfg["version"]}
 
 

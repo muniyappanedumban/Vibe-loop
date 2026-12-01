@@ -15,7 +15,7 @@ community. Every change posts a system message and a realtime `conv.updated` to 
 """
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -32,7 +32,8 @@ def settings(c: M.Conv) -> dict:
     owner = g.get("owner") or (c.created_by if c.created_by in c.members else (c.members[0] if c.members else None))
     admins = [a for a in (g.get("admins") or []) if a in c.members and a != owner]
     return {"owner": owner, "admins": admins, "photo": g.get("photo"), "purpose": g.get("purpose", ""),
-            "onlyAdminsPost": bool(g.get("onlyAdminsPost")), "approval": bool(g.get("approval")), "townId": g.get("townId")}
+            "onlyAdminsPost": bool(g.get("onlyAdminsPost")), "approval": bool(g.get("approval")), "townId": g.get("townId"),
+            "slowModeSec": int(g.get("slowModeSec") or 0), "rules": g.get("rules", "")}
 
 
 def save(c: M.Conv, g: dict):
@@ -66,10 +67,23 @@ def can_post(c: M.Conv, uid: str) -> bool:
     return not (c.group and settings(c)["onlyAdminsPost"] and role(c, uid) not in ("owner", "admin"))
 
 
+SLOW = (0, 10, 30, 60, 300, 900)  # curated #063 slow mode choices (seconds)
+
+
+def slow_wait(db: Session, c: M.Conv, uid: str) -> int:
+    """Seconds this member must still wait before posting again (0 = may post). Admins are never slowed."""
+    sec = settings(c)["slowModeSec"] if c.group else 0
+    if not sec or role(c, uid) in ("owner", "admin"): return 0
+    last = db.scalar(select(func.max(M.ChatMsg.at)).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender == uid, M.ChatMsg.kind != "system", M.ChatMsg.at <= M.now_ms()))  # scheduled (future) messages don't count
+    return max(0, int((last + sec * 1000 - M.now_ms() + 999) // 1000)) if last else 0
+
+
 def out(db: Session, c: M.Conv, u: M.User) -> dict:
     g = settings(c); town = db.get(M.Town, g["townId"]) if g["townId"] else None
     return {**conv_json(db, c, u), "group": True, "myRole": role(c, u.id), "owner": g["owner"], "admins": g["admins"], "photo": g["photo"],
-            "purpose": g["purpose"], "onlyAdminsPost": g["onlyAdminsPost"], "approval": g["approval"],
+            "purpose": g["purpose"], "onlyAdminsPost": g["onlyAdminsPost"], "approval": g["approval"], "slowModeSec": g["slowModeSec"], "rules": g["rules"],
+            "slowWaitSec": slow_wait(db, c, u.id),
+            "openReports": len([r for r in ((c.state or {}).get(G) or {}).get("reports") or [] if not r.get("done")]) if role(c, u.id) in ("owner", "admin") else 0,
             "roles": {i: role(c, i) for i in c.members},
             "parent": parent_of(c), "rooms": len(((c.state or {}).get(G) or {}).get("rooms") or []),
             "community": {"id": town.id, "name": town.name} if town and not town.suspended else None,
@@ -91,10 +105,13 @@ def get_group(cid: str, u: M.User = Depends(current_user), db: Session = Depends
 class GroupPatch(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=80); photo: str | None = Field(default=None, max_length=300)
     purpose: str | None = Field(default=None, max_length=300); onlyAdminsPost: bool | None = None; approval: bool | None = None
+    slowModeSec: int | None = None
+    rules: str | None = Field(default=None, max_length=1000)  # curated #064: house rules shown to newcomers
 
 @router.patch("/conv/{cid}/group")
 def patch_group(cid: str, b: GroupPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = group(db, cid, u); need_admin(c, u); d = b.model_dump(exclude_unset=True)
+    if "slowModeSec" in d and d["slowModeSec"] not in SLOW: raise HTTPException(400, f"Slow mode must be one of {', '.join(map(str, SLOW))} seconds")
     if d.get("photo") and not (d["photo"].startswith("/media/") or d["photo"].startswith("https://")): raise HTTPException(400, "Photo must be an uploaded image")
     g = {**((c.state or {}).get(G) or {}), **settings(c)}
     if "title" in d: c.title = " ".join(d.pop("title").split())
@@ -371,6 +388,61 @@ def decide_request(cid: str, uid: str, b: DecideIn, u: M.User = Depends(current_
         changed(db, c, u, f"{u.name} let {t.name.split()[0]} in")
     else: db.commit()
     return out(db, c, u)
+
+
+# ---------- curated #062: members report a message to the group's admins ----------
+# Kept in the group's own state (newest 200), so no new table. Admins see the message and the reason, never who reported.
+class GroupReportIn(BaseModel):
+    messageId: str = Field(min_length=1, max_length=40); reason: str = Field(pattern="^(spam|abuse|off_topic|other)$")
+
+
+@router.post("/conv/{cid}/group/reports")
+def report_to_admins(cid: str, b: GroupReportIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    c = group(db, cid, u); m = db.get(M.ChatMsg, b.messageId)
+    if not m or m.conv_id != c.id or m.deleted: raise HTTPException(404, "Message not found")
+    if m.sender == u.id: raise HTTPException(400, "You can't report your own message")
+    g = {**((c.state or {}).get(G) or {})}; reps = list(g.get("reports") or [])
+    import hashlib
+    who = hashlib.sha256(f"{c.id}:{u.id}".encode()).hexdigest()[:16]
+    if any(r["messageId"] == m.id and r["by"] == who for r in reps): return {"ok": True, "duplicate": True}
+    reps.append({"id": M.nid("grp"), "messageId": m.id, "reason": b.reason, "by": who, "at": M.now_ms(), "done": None}); g["reports"] = reps[-200:]
+    save(c, g); db.commit()
+    from .realtime import publish
+    publish([i for i in c.members if role(c, i) in ("owner", "admin")], {"type": "conv.updated", "convId": c.id})
+    return {"ok": True}
+
+
+@router.get("/conv/{cid}/group/reports")
+def admin_reports(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    c = group(db, cid, u); need_admin(c, u)
+    rows = [r for r in reversed(((c.state or {}).get(G) or {}).get("reports") or []) if not r.get("done")]
+    msgs = {m.id: m for m in db.scalars(select(M.ChatMsg).where(M.ChatMsg.id.in_([r["messageId"] for r in rows])))} if rows else {}
+    out_rows = []
+    for r in rows:
+        m = msgs.get(r["messageId"])
+        out_rows.append({"id": r["id"], "reason": r["reason"], "at": r["at"], "messageId": r["messageId"], "count": sum(1 for x in rows if x["messageId"] == r["messageId"]),
+                         "message": None if not m else {"from": m.sender, "text": "" if m.deleted else ("(end-to-end encrypted)" if getattr(m, "enc", None) else m.text[:500]), "at": m.at, "deleted": m.deleted}})
+    return {"reports": out_rows}
+
+
+class ResolveIn(BaseModel): action: str = Field(pattern="^(dismiss|remove)$")
+
+
+@router.post("/conv/{cid}/group/reports/{rid}/resolve")
+def resolve(cid: str, rid: str, b: ResolveIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    c = group(db, cid, u); need_admin(c, u)
+    g = {**((c.state or {}).get(G) or {})}; reps = [dict(x) for x in g.get("reports") or []]  # copies: in-place edits wouldn't be saved
+    r = next((x for x in reps if x["id"] == rid), None)
+    if not r: raise HTTPException(404, "Report not found")
+    for x in reps:  # resolve every open report about the same message at once
+        if x["messageId"] == r["messageId"] and not x.get("done"): x["done"] = {"action": b.action, "by": u.id, "at": M.now_ms()}
+    g["reports"] = reps; save(c, g)
+    if b.action == "remove":
+        m = db.get(M.ChatMsg, r["messageId"])
+        if m and m.conv_id == c.id and not m.deleted:
+            m.deleted, m.text = True, ""
+            changed(db, c, u, f"{u.name} (admin) removed a reported message"); return {"ok": True, "removed": True}
+    db.commit(); return {"ok": True, "removed": False}
 
 
 # Speak Up report target (#386 registry): "group" covers Hush groups and their rooms (a room is a group conv).
