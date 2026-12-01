@@ -32,8 +32,8 @@ function Banner({ w }: { w: number }) {
     <Rect x={0} y={0} width={w} height={86} rx={20} fill="url(#sky)" />
     <Circle cx={w - 60} cy={70} r={34} fill="#FFE3A3" opacity={0.9} />
     {[-2, -1, 0, 1, 2].map(k => <Ellipse key={k} cx={w - 60 + k * 14} cy={78} rx={9} ry={20} fill="#F7B7C4" stroke="#fff" strokeWidth={1} transform={`rotate(${k * 18} ${w - 60 + k * 14} 78)`} />)}
-    <SText x={18} y={40} fontSize={26} fontWeight="800" fill="#fff">Moksha Patam</SText>
-    <SText x={18} y={62} fontSize={12} fill="#fff">Climb the ladders, dodge Naga, reach the lotus</SText>
+    <SText fontFamily="sans-serif" x={18} y={40} fontSize={26} fontWeight="800" fill="#fff">Moksha Patam</SText>
+    <SText fontFamily="sans-serif" x={18} y={62} fontSize={12} fill="#fff">Climb the ladders, dodge Naga, reach the lotus</SText>
   </Svg>;
 }
 
@@ -68,9 +68,9 @@ export function GameSnakes() {
     </View>
     <View testID="game-snakeladder-board" style={{ alignSelf: 'center', borderRadius: 16, overflow: 'hidden', borderWidth: 3, borderColor: INDIGO }}>
       <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        {Array.from({ length: 100 }, (_, i) => i + 1).map(n => { const { x, y } = cellXY(n, size); const dark = (Math.floor((n - 1) / 10) + n) % 2 === 0;
+        {Array.from({ length: 100 }, (_, i) => i + 1).map(n => { const { x, y } = cellXY(n, size); const dark = (Math.floor((n - 1) / 10) + ((n - 1) % 10)) % 2 === 0;   // a true checkerboard
           return <G key={n}><Rect x={x - c / 2} y={y - c / 2} width={c} height={c} fill={n === 100 ? '#FCE4EC' : dark ? SAFFRON : CREAM} opacity={dark ? 0.55 : 1} />
-            <SText x={x - c / 2 + 3} y={y - c / 2 + 10} fontSize={8} fill={INDIGO} opacity={0.7}>{n}</SText></G>; })}
+            <SText fontFamily="sans-serif" x={x - c / 2 + 3} y={y - c / 2 + 10} fontSize={8} fill={INDIGO} opacity={0.7}>{n}</SText></G>; })}
         {jumps.filter(([a, b]) => b > a).map(([a, b]) => { const L = ladder(cellXY(a, size), cellXY(b, size), c * 0.42);
           return <G key={`l${a}`}>{L.rails.map((r, i) => <Line key={i} x1={r[0]} y1={r[1]} x2={r[2]} y2={r[3]} stroke="#8B5A2B" strokeWidth={3.5} strokeLinecap="round" />)}{L.rungs.map((r, i) => <Line key={`r${i}`} x1={r[0]} y1={r[1]} x2={r[2]} y2={r[3]} stroke="#B07A3F" strokeWidth={2.5} />)}</G>; })}
         {jumps.filter(([a, b]) => b < a).map(([a, b], k) => { const h = cellXY(a, size), t = cellXY(b, size); const d = snakePath(h, t, c * 0.9 * (k % 2 ? 1 : -1));
@@ -78,7 +78,7 @@ export function GameSnakes() {
             <Circle cx={h.x} cy={h.y} r={c * 0.26} fill={LEAF} /><Circle cx={h.x - c * 0.09} cy={h.y - c * 0.06} r={2.2} fill="#fff" /><Circle cx={h.x + c * 0.09} cy={h.y - c * 0.06} r={2.2} fill="#fff" /><Path d={`M${h.x},${h.y + c * 0.2} l0,${c * 0.16} m0,0 l-3,4 m3,-4 l3,4`} stroke={TERRA} strokeWidth={1.5} /></G>; })}
         {(() => { const { x, y } = cellXY(100, size); return [0, 1, 2, 3, 4, 5].map(k => <Ellipse key={k} cx={x} cy={y} rx={c * 0.14} ry={c * 0.34} fill="#F48FB1" opacity={0.85} transform={`rotate(${k * 30} ${x} ${y})`} />); })()}
         {shown.map((p, i) => { if (!p) return null; const { x, y } = cellXY(p, size); const off = (i - 0.5) * c * 0.3;
-          return <G key={`t${i}`}><Circle cx={x + off} cy={y + 3} r={c * 0.27} fill="#0003" /><Circle cx={x + off} cy={y} r={c * 0.27} fill={TOKEN[i]} stroke="#fff" strokeWidth={2} /><SText x={x + off} y={y + 4} fontSize={11} fontWeight="800" fill="#fff" textAnchor="middle">{names[i].slice(0, 1).toUpperCase()}</SText></G>; })}
+          return <G key={`t${i}`}><Circle cx={x + off} cy={y + 3} r={c * 0.27} fill="#0003" /><Circle cx={x + off} cy={y} r={c * 0.27} fill={TOKEN[i]} stroke="#fff" strokeWidth={2} /><SText fontFamily="sans-serif" x={x + off} y={y + 4} fontSize={11} fontWeight="800" fill="#fff" textAnchor="middle">{names[i].slice(0, 1).toUpperCase()}</SText></G>; })}
       </Svg>
     </View>
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: S.lg, marginTop: S.md }}>
