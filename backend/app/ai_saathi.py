@@ -30,14 +30,19 @@ def expand(text: str) -> str:
     return " ".join([text, *add]).strip()[:200]
 
 
+_VOCAB: dict = {}
+
+
 def vocab(db: Session) -> set[str]:
-    """Words of our published help articles (titles, summaries, bodies, FAQ items)."""
+    """Words of our published help articles (titles, summaries, bodies, FAQ items). Cached 10 minutes per process."""
+    import time
+    if _VOCAB and time.monotonic() - _VOCAB["at"] < 600: return _VOCAB["v"]
     from .help_center import _articles, _ctx
     out: set[str] = set()
     for a in _articles(db, _ctx(None, None, None, None, None, None, None)):
         out |= set(WORD.findall(" ".join([a.get("title", ""), a.get("summary", ""), a.get("body", ""),
                                           *[f"{i.get('q', '')} {i.get('a', '')}" for i in (a.get("items") or [])]]).lower()))
-    return out
+    _VOCAB.update(v=out, at=time.monotonic()); return out
 
 
 def words_of(db: Session, text: str) -> list[str]:
@@ -47,18 +52,33 @@ def words_of(db: Session, text: str) -> list[str]:
 def rule(x: dict) -> dict: return {}            # no learned weights: the help search's own order stands
 
 
+PER_DAY, PER_PERSON_KEEP = 5, 3   # a person teaches at most 5 times a day, and at most 3 rows of theirs stay in each side
+
+
 def record(db: Session, u: M.User, cid: str, words: list[str], slugs: list[str], helpful: bool):
-    """From Saathi's feedback: only while ON; only the help-vocabulary words; the conversation id decides learn/test side."""
+    """From Saathi's feedback: only while ON; only help-vocabulary words. Each row carries a keyed hash of the person (never the id):
+    one count per person per (words, article), 5 a day, and no person can hold more than 3 rows per side, so one account can't
+    push out everyone else's (vibeloop5)."""
+    import hmac
+    from .config import JWT_SECRET
     if not (words and slugs and helpful) or not ai.on(db, u, NAME, "glow"): return
+    who = hmac.new(f"vl-saathi:{JWT_SECRET}".encode(), u.id.encode(), hashlib.sha256).hexdigest()[:16]
+    day = M.now_ms() // 86_400_000; sig = hashlib.sha256(f"{who}|{','.join(words)}|{slugs[0]}".encode()).hexdigest()[:16]
     side = "test" if int(hashlib.sha256(cid.encode()).hexdigest(), 16) % 5 == 0 else "learn"
     r = db.get(M.KV, (NS, side), with_for_update=True); v = dict((r.value if r else None) or {"rows": []})
-    v["rows"] = (v["rows"] + [{"w": words, "s": slugs[0]}])[-5000:]
+    rows = list(v.get("rows") or [])
+    if any(x.get("sig") == sig for x in rows): return                                          # counted already
+    if sum(1 for x in rows if x.get("who") == who and x.get("day") == day) >= PER_DAY: return
+    mine = [i for i, x in enumerate(rows) if x.get("who") == who]
+    if len(mine) >= PER_PERSON_KEEP: rows.pop(mine[0])                                          # their oldest goes, not someone else's
+    v["rows"] = (rows + [{"w": words, "s": slugs[0], "who": who, "day": day, "sig": sig}])[-5000:]
     db.merge(M.KV(ns=NS, key=side, value=v))
 
 
 def build(db: Session) -> tuple[list, list]:
     def rows(side):
-        r = db.get(M.KV, (NS, side)); return [{"source": "saathi_feedback", "module": "glow", **x} for x in ((r.value if r else None) or {}).get("rows", [])]
+        r = db.get(M.KV, (NS, side))
+        return [{"source": "saathi_feedback", "module": "glow", "w": x["w"], "s": x["s"]} for x in ((r.value if r else None) or {}).get("rows", [])]
     a, b = rows("learn"), rows("test"); ai.no_hush(a); ai.no_hush(b); return a, b
 
 
@@ -89,16 +109,16 @@ def score(blob: bytes, held: list) -> float:
 ai.register(ai.Spec(NAME, ("glow",), 0.5, rule, build, train, predict, score))
 
 
-def search_text(db: Session, u: M.User, text: str) -> str:
-    """What Saathi hands to the help search: with the word map while ON, the question as typed while OFF."""
-    try: return expand(text) if ai.on(db, u, NAME, "glow") else text
+def search_text(db: Session, u: M.User, text: str, module: str = "glow") -> str:
+    """What Saathi hands to the help search: with the word map while ON (Glow-side Saathi only), the question as typed otherwise."""
+    try: return expand(text) if module == "glow" and ai.on(db, u, NAME, "glow") else text
     except Exception: return text
 
 
-def reorder(db: Session, u: M.User, text: str, found: list[dict]) -> tuple[list[dict], list[str]]:
-    """Learned order of the help search's own results (nothing added). Returns (articles, the help words used)."""
+def reorder(db: Session, u: M.User, text: str, found: list[dict], module: str = "glow") -> tuple[list[dict], list[str]]:
+    """Learned order of the help search's own results (nothing added; Glow-side only). Returns (articles, the help words used)."""
     try:
-        if not ai.on(db, u, NAME, "glow"): return found, []
+        if module != "glow" or not ai.on(db, u, NAME, "glow"): return found, []
         ws = words_of(db, text); w = ai.answer(db, NAME, "glow", {"w": ws}, u) or {}
         if w: found = sorted(found, key=lambda a: -w.get(a["slug"], -1e9))
         return found, ws

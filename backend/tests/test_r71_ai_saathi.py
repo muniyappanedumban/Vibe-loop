@@ -30,5 +30,9 @@ def test_only_help_words_are_kept_and_only_while_on(client, riya, monkeypatch):
         monkeypatch.setitem(BASE["features"], "ai_saathi", True); db.info.clear()
         S.record(db, u, "c1", ["refund"], ["refunds"], True); S.record(db, u, "c2", ["refund"], ["refunds"], False); db.commit()
         got = [r for side in ("learn", "test") if (k := db.get(M.KV, (S.NS, side))) for r in k.value["rows"]]
-        assert got == [{"w": ["refund"], "s": "refunds"}]                                            # unhelpful isn't learned
+        assert [{k: r[k] for k in ("w", "s")} for r in got] == [{"w": ["refund"], "s": "refunds"}] and "usr_riya" not in str(got)   # unhelpful isn't learned
+        for i in range(10): S.record(db, u, f"c{i + 10}", ["payment"], [f"s{i}"], True)
+        db.commit()
+        got = [r for side in ("learn", "test") if (k := db.get(M.KV, (S.NS, side))) for r in k.value["rows"]]
+        assert len(got) <= S.PER_DAY and sum(1 for side in ("learn", "test") if (k := db.get(M.KV, (S.NS, side))) for _ in k.value["rows"]) <= 2 * S.PER_PERSON_KEEP
         db.query(M.KV).filter(M.KV.ns == S.NS).delete(); db.commit()
