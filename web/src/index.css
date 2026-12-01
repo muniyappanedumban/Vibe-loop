@@ -120,3 +120,6 @@ input:hover:not(:disabled),select:hover:not(:disabled),textarea:hover:not(:disab
 .btn--sm{padding:4px 10px;font-size:13px}
 @keyframes locIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.loc__hits,.chip{animation:none}}
+
+/* Copy a reference (ui.tsx CopyButton); R72 CopiedChip motions animate .copied when switched on */
+.copy{display:inline-flex;align-items:center;gap:6px}.copied{font-size:12px;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--ok) 14%,var(--surface));color:var(--ok)}

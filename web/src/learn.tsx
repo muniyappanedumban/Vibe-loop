@@ -11,7 +11,7 @@ export function Learn({ slug }: { slug?: string }) {
   const q = useLoad(() => api<Home>(`/support/help/home?${CTX}`), []);
   const secs = learnSections(q.data);
   return (
-    <section className="page">
+    <section data-mscreen="Learn" className="page">
       <h1>Learn</h1>
       <p className="muted">How ads work on Glow, written by VibeLoop. Nothing here promises reach, leads, installs or sales.</p>
       {q.error ? <ErrorBox error={q.error} retry={q.reload} /> : q.loading ? <Loading rows={4} label="Loading guides" />
@@ -26,9 +26,9 @@ export function Learn({ slug }: { slug?: string }) {
 }
 
 function Article({ slug }: { slug: string }) {
-  const q = useLoad(() => api<{ title: string; summary?: string; body?: string; updatedAt?: number }>(`/support/help/${encodeURIComponent(slug)}?${CTX}`), [slug]);
+  const q = useLoad(() => api<{ title: string; summary?: string; body?: string; updatedAt?: number }>(`/support/help/${encodeURIComponent(slug)}?module=glow&platform=web`), [slug]);
   return (
-    <section className="page narrow">
+    <section data-mscreen="Article" className="page narrow">
       <p><a href="#/learn">← All guides</a></p>
       {q.error ? <ErrorBox error={q.error} retry={q.reload} /> : !q.data ? <Loading rows={6} label="Loading guide" /> : <article className="card">
         <h1>{q.data.title}</h1>

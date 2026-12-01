@@ -3,7 +3,7 @@
 // cpm / cpc in paise; reach is distinct viewers and may be hidden (null) under the small-group rule. Pure, tested.
 export const WINDOWS = [['1h', 'Last hour'], ['24h', '24 hours'], ['7d', '7 days'], ['all', 'Lifetime']] as const;
 export type Win = typeof WINDOWS[number][0];
-export type WinReport = { window?: string; reach?: number | null; impressions?: number; clicks?: number; videoViews?: number | null; frequency?: number | null; cpm?: number | null; cpc?: number | null; from?: number; to?: number };
+export type WinReport = { reachNote?: string; window?: string; reach?: number | null; impressions?: number; clicks?: number; videoViews?: number | null; frequency?: number | null; cpm?: number | null; cpc?: number | null; from?: number; to?: number };
 /** A server without windows ignores the parameter: no `window` in the answer means don't show the window view at all. */
 export const hasWindows = (r: WinReport | null | undefined) => !!r && typeof r.window === 'string';
 const n = (v: number | null | undefined) => (v == null ? '—' : v.toLocaleString('en-IN'));

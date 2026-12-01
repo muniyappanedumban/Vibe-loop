@@ -7,6 +7,6 @@ export const adsManagerOff = (features: Record<string, unknown> | null | undefin
 export const offAnswer = (e: unknown) => !!e && (e as { status?: number }).status === 403 && /switched off|turned off/i.test(String((e as Error).message ?? ''));
 /** The web's switch table (for the admin directory and R67_GAP): key → what it controls. */
 export const WEB_HOOKS: [string, string][] = [
-  ['adsManager', 'the whole Ads Manager (off page)'], ['adworks.learn', 'Learn tab'], ['policy.radius.enabled', 'radius and map-area targeting'],
+  ['adsManager', 'the whole Ads Manager (off page)'], ['adworks.learn', 'Learn tab'], ['adworks.ai', 'AI insights section (R71)'], ['policy.radius.enabled', 'radius and map-area targeting'],
   ['policy.placements', 'which placements can be chosen'], ['policy.placements (hush_*)', 'Hush placements listed'], ['speakUp (server 403)', 'support tickets'],
 ];

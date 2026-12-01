@@ -4,7 +4,7 @@
 // Optional endpoints answer 404/405 on servers without them → the screen says so instead of failing.
 import { formName } from './optional';
 import { useState } from 'react';
-import { api, ApiError, download, when, type Advertiser } from './api';
+import { api, ApiError, download, rupees, when, type Advertiser } from './api';
 import { Empty, Field, FormError, Gate, Status, useAction, useLoad } from './ui';
 import { go } from './router';
 
@@ -18,7 +18,7 @@ export function CreateHub({ adv }: { adv: Advertiser }) {
     ['/forms', 'Lead form', 'A consented enquiry form you can place in posts, groups, a web link or a QR code.'],
   ];
   return (
-    <section className="page">
+    <section data-mscreen="CreateHub" className="page">
       <h1>Create</h1>
       {adv.status !== 'verified' && <div className="notice">You can prepare drafts now. Paying and submitting wait until VibeLoop verifies your business.</div>}
       <div className="cards">{tiles.map(([to, t, d]) => <button key={to} className="card" style={{ textAlign: 'left' }} onClick={() => go(to)}><h2 style={{ marginTop: 0 }}>{t}</h2><p className="muted small">{d}</p></button>)}</div>
@@ -32,7 +32,7 @@ export function Audiences() {
   const q = useLoad(() => api<Aud[]>('/business/audiences').catch(e => { if (missing(e)) return null as unknown as Aud[]; throw e; }), []);
   const a = useAction();
   return (
-    <section className="page">
+    <section data-mscreen="Audiences" className="page">
       <div className="page__head"><h1>Audiences</h1><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>Build one in a campaign</button></div>
       <p className="muted">Saved targeting you can reuse. Based only on what people chose (interests, region, language) — never messages, health or other sensitive data, and never people under 18 for restricted categories.</p>
       {q.data === null && !q.loading ? <Empty title="Not available yet">Saved audiences arrive with the next server update.</Empty> :
@@ -47,16 +47,16 @@ export function Audiences() {
 
 // ---------------- OneForm lead forms (#269) ----------------
 type Form = { id: string; name: string; purpose: string; template: string; version: number; fields: string[]; status: string; responses?: number; expiresAt?: number | null };
-type Resp = { id: string; version: number; source?: { kind: string } | string | null; answers: Record<string, string>; status: string; at: number };
+type Resp = { id: string; version: number; source?: { kind: string } | string | null; answers: Record<string, string>; status: string; at: number; billing?: { billed: boolean; amount: number; reason: string } };
 const TEMPLATES = ['custom', 'local_service', 'event_rsvp', 'community_interest', 'feedback', 'hiring', 'client_vendor', 'business_meeting', 'app_promotion'];
 const STD = ['name', 'phone', 'email', 'city', 'state', 'pin'];
 
 export function LeadForms() {
   const q = useLoad(() => api<Form[]>('/lead-forms').catch(e => { if (missing(e)) return null as unknown as Form[]; throw e; }), []);
   const [open, setOpen] = useState<string | null>(null); const [creating, setCreating] = useState(false);
-  if (q.error?.status === 403) return <section className="page narrow"><h1>Lead forms</h1><Empty title="Lead forms are switched off">VibeLoop hasn't turned lead forms on for your account yet.</Empty></section>;
+  if (q.error?.status === 403) return <section data-mscreen="LeadForms" className="page narrow"><h1>Lead forms</h1><Empty title="Lead forms are switched off">VibeLoop hasn't turned lead forms on for your account yet.</Empty></section>;
   return (
-    <section className="page">
+    <section data-mscreen="LeadForms" className="page">
       <div className="page__head"><h1>Lead forms</h1><button className="btn btn--primary" onClick={() => setCreating(!creating)}>{creating ? 'Close' : 'New form'}</button></div>
       <p className="muted">One form, placed anywhere — each person answers once, sees who gets their details and why, and gets a receipt. You only receive what they chose to share. No data is ever sold.</p>
       {creating && <FormBuilder done={() => { setCreating(false); q.reload(); }} />}
@@ -74,7 +74,7 @@ function FormBuilder({ done }: { done: () => void }) {
   const [f, setF] = useState({ name: '', purpose: '', template: 'local_service', fields: ['name', 'phone'] as string[], consent: '', retentionDays: 90 });
   const a = useAction();
   return (
-    <form className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { await api('/lead-forms', { method: 'POST', body: { ...f, name: f.name.trim().length >= 2 ? f.name.trim() : formName(f.purpose) } }); done(); }); }}>
+    <form data-mscreen="FormBuilder" className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { await api('/lead-forms', { method: 'POST', body: { ...f, name: f.name.trim().length >= 2 ? f.name.trim() : formName(f.purpose) } }); done(); }); }}>
       <div className="grid2">
         <Field label="Form name" hint="Optional. Left empty, it's named after the purpose."><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} maxLength={80} /></Field>
         <Field label="Template"><select value={f.template} onChange={e => setF({ ...f, template: e.target.value })}>{TEMPLATES.map(t => <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>)}</select></Field>
@@ -94,16 +94,16 @@ function FormInbox({ id }: { id: string }) {
   const a = useAction(); const [link, setLink] = useState<string | null>(null);
   const triage = (rid: string, status: string) => a.run(async () => { await api(`/lead-forms/${id}/responses/${rid}`, { method: 'PATCH', body: { status } }); q.reload(); });
   return (
-    <div className="card">
+    <div data-mscreen="FormInbox" className="card">
       <div className="row"><h2 style={{ margin: 0 }}>Responses</h2><span className="grow" />
         <button className="btn" disabled={a.busy} onClick={() => a.run(async () => { const p = await api<{ link: string }>(`/lead-forms/${id}/placements`, { method: 'POST', body: { kind: 'web' } }); setLink(p.link); })}>Get web link</button>
         <button className="btn" onClick={() => download(`/lead-forms/${id}/export.csv`, `lead-form-${id}.csv`).catch(() => undefined)}>Export CSV</button>
         <button className="btn btn--link" disabled={a.busy} onClick={() => { if (window.confirm('Close this form? People can no longer answer.')) a.run(async () => { await api(`/lead-forms/${id}/close`, { method: 'POST' }); }); }}>Close form</button></div>
       {link && <p className="small">Share this link: <code>{link}</code> (works without the app)</p>}
       <FormError err={a.err} />
-      <Gate q={q}>{rs => rs.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Received (IST)</th><th scope="col">Answers</th><th scope="col">Status</th></tr></thead>
+      <Gate q={q}>{rs => rs.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Received (IST)</th><th scope="col">Answers</th><th scope="col">Status</th><th scope="col">Charged</th></tr></thead>
         <tbody>{rs.map(r => <tr key={r.id}><td>{when(r.at)}</td><td>{Object.entries(r.answers).map(([k, v]) => <div key={k}><span className="muted">{k}:</span> {v}</div>)}</td>
-          <td><select value={r.status} onChange={e => triage(r.id, e.target.value)} aria-label="Status">{['new', 'contacted', 'qualified', 'converted', 'invalid'].map(s => <option key={s} value={s}>{s}</option>)}</select></td></tr>)}</tbody></table></div>
+          <td><select value={r.status} onChange={e => triage(r.id, e.target.value)} aria-label="Status">{['new', 'contacted', 'qualified', 'converted', 'invalid'].map(s => <option key={s} value={s}>{s}</option>)}</select></td><td>{r.billing ? (r.billing.billed ? <><b>{rupees(r.billing.amount)}</b><br /><span className="muted small">{r.billing.reason}</span></> : <span className="muted small">Not charged · {r.billing.reason}</span>) : '—'}</td></tr>)}</tbody></table></div>
         : <Empty title="No responses yet" />}</Gate>
     </div>
   );

@@ -1,7 +1,7 @@
 // R67 part 2: support tickets inside the Ads Manager (the same desk the app uses; nothing new on the server).
 import { useState } from 'react';
 import { api, ApiError, when } from './api';
-import { Empty, ErrorBox, Field, FormError, Loading, useAction, useLoad } from './ui';
+import { CopyButton, Empty, ErrorBox, Field, FormError, Loading, useAction, useLoad } from './ui';
 import { go } from './router';
 import { CATS, canReopen, canReply, statusLabel, ticketProblem, timeline, type Ticket } from './supportModel';
 
@@ -13,7 +13,7 @@ export function Tickets() {
   const mine = (q.data ?? []).filter(t => ['ads_billing', 'payment', 'technical', 'account', 'feedback'].includes(t.category));
   return (
     <>
-      <form className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { const p = ticketProblem(f.subject, f.details); if (p) throw new Error(p);
+      <form data-mscreen="Tickets" className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { const p = ticketProblem(f.subject, f.details); if (p) throw new Error(p);
         const t = await api<Ticket>('/support/tickets', { method: 'POST', body: { module: 'glow', category: f.category, subject: f.subject.trim(), details: f.details.trim() } }); go(`/support/${t.id}`); }); }}>
         <h2>Contact support</h2>
         <Field label="About"><select value={f.category} onChange={e => setF({ ...f, category: e.target.value })}>{CATS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
@@ -32,12 +32,16 @@ export function Tickets() {
 export function TicketView({ id }: { id: string }) {
   const q = useLoad(() => api<Ticket>(`/support/tickets/${encodeURIComponent(id)}`), [id]);
   const [text, setText] = useState(''); const a = useAction();
-  const post = (path: string, body?: unknown) => a.run(async () => { q.setData(await api<Ticket>(`/support/tickets/${encodeURIComponent(id)}/${path}`, { method: 'POST', body })); setText(''); });
+  const save = (t: () => Promise<Ticket>) => a.run(async () => { q.setData(await t()); setText(''); });      // one literal path per action (backend test_app_api_map reads them)
+  const tid = encodeURIComponent(id);
+  const post = (path: 'reply' | 'reopen', body?: unknown) => save(() => path === 'reply'
+    ? api<Ticket>(`/support/tickets/${tid}/reply`, { method: 'POST', body })
+    : api<Ticket>(`/support/tickets/${tid}/reopen`, { method: 'POST' }));
   return (
-    <section className="page narrow">
+    <section data-mscreen="TicketView" className="page narrow">
       <p><a href="#/support">← Help &amp; support</a></p>
       {q.error ? <ErrorBox error={q.error} retry={q.reload} /> : !q.data ? <Loading rows={4} label="Loading ticket" /> : <>
-        <h1>{q.data.ticket} · {q.data.subject}</h1><p className="muted">{statusLabel(q.data.status)}</p>
+        <h1>{q.data.ticket} · {q.data.subject}</h1><CopyButton text={q.data.ticket} label="Copy ticket number" /><p className="muted">{statusLabel(q.data.status)}</p>
         <ol className="list">{timeline(q.data).map((m, i) => <li key={i}><b>{m.who}</b> <span className="muted small">{when(m.at)}</span><br />{m.text}</li>)}</ol>
         {canReply(q.data) && <form className="card" onSubmit={e => { e.preventDefault(); if (text.trim()) post('reply', { text: text.trim() }); }}>
           <Field label="Reply"><textarea rows={3} value={text} onChange={e => setText(e.target.value)} maxLength={2000} /></Field>
