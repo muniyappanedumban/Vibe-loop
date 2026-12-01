@@ -35,7 +35,7 @@ def test_a_registry_game_needs_its_switch_and_the_persons_yes(client, riya, chat
     assert client.post(f"/conv/{chat}/games", headers=riya, json={"game": "memory"}).status_code == 403          # their own OFF
     assert client.post(f"/conv/{chat}/games", headers=riya, json={"game": "nosuchgame"}).status_code == 404
     reg = {x["id"]: x for x in client.get("/games/registry", headers=riya).json()}
-    assert len(reg) == len(REG) and reg["memory"]["open"] is False and reg["memory"]["mine"] is False
+    assert len(reg) == 40 and reg["memory"]["open"] is False and reg["memory"]["mine"] is False
 
 
 def test_a_relayed_game_keeps_order_and_ends_when_told(client, riya, chat, monkeypatch):

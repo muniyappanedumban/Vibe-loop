@@ -28,8 +28,8 @@ REGISTRY: list[dict] = _json.load(open(_os.path.join(_os.path.dirname(__file__),
 # R77: the owner's new 16 (vibeloop4's list, same shape + "play": turn|realtime) join the registry; the old 30 stay registered and OFF.
 _G16 = _os.path.join(_os.path.dirname(__file__), "data", "games16.json")
 if _os.path.exists(_G16):
-    _new = _json.load(open(_G16, encoding="utf-8")); _ids = {g["id"] for g in _new}
-    REGISTRY = [g for g in REGISTRY if g["id"] not in _ids] + _new    # same id (kabaddi, gillidanda): the new game replaces the old entry
+    _old = {g["id"] for g in REGISTRY}
+    REGISTRY = REGISTRY + [g for g in _json.load(open(_G16, encoding="utf-8")) if g["id"] not in _old]   # old ids stay as they were (vibeloop4 names new ones apart)
 REG = {g["id"]: g for g in REGISTRY}
 for _g in REGISTRY: BASE["features"].setdefault(f"game_{_g['id']}", False)     # each game OFF until the admin says exactly true
 ENGINE = {"tictactoe": "line3", "wordchain": "chain"}                          # registry games the server already judges; the rest are relayed

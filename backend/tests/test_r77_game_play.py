@@ -12,7 +12,12 @@ def test_registry_has_the_new_games_off_and_equal_to_the_app():
     if app_file.exists(): assert here == json.loads(app_file.read_text(encoding="utf-8"))
     for g in here:
         assert G.REG[g["id"]] == g and BASE["features"][f"game_{g['id']}"] is False and g["play"] in ("turn", "realtime")
-    assert G.play("carrom") == "realtime" and G.play("chess") == "turn" and G.play("kabaddi") == "realtime"   # the new kabaddi replaced the old
+    old = json.loads((pathlib.Path(__file__).parents[1] / "app/data/games30.json").read_text(encoding="utf-8"))
+    assert all(G.REG[g["id"]] == g for g in old) and not ({g["id"] for g in old} & {g["id"] for g in here})   # old ids kept as they were
+    assert G.play("carrom") == "realtime" and G.play("chess") == "turn" and G.play("kabaddi2") == "realtime"
+
+
+def _adults(mp): mp.setattr(P, "_band", lambda db, u: "adult")
 
 
 def _on(mp, *games):
@@ -22,7 +27,7 @@ def _on(mp, *games):
 
 def test_match_then_ticks_and_snapshot(client, riya, monkeypatch):
     from tests.conftest import login
-    _on(monkeypatch, "carrom"); two = login(client, "u2@demo.vibeloop.app")
+    _on(monkeypatch, "carrom"); _adults(monkeypatch); two = login(client, "u2@demo.vibeloop.app")
     sent = []; monkeypatch.setattr("app.realtime.publish", lambda uids, evt: sent.append((list(uids), evt)))
     assert client.post("/games/match", headers=riya, json={"game": "carrom"}).json()["status"] == "waiting"
     r = client.post("/games/match", headers=two, json={"game": "carrom"}).json(); assert r["status"] == "matched"
@@ -35,6 +40,11 @@ def test_match_then_ticks_and_snapshot(client, riya, monkeypatch):
     assert client.put(f"/games/{g['id']}/snapshot", headers=guest, json={"version": g["version"], "state": {"x": 1}}).status_code == 403
     s = client.put(f"/games/{g['id']}/snapshot", headers=host, json={"version": g["version"], "state": {"x": 1}}); assert s.status_code == 200
     assert client.get(f"/games/{g['id']}", headers=guest).json()["state"]["snap"] == {"x": 1}
+    v = client.get(f"/games/{g['id']}", headers=host).json()["version"]
+    for bad in ({"a": {"b": "free text here"}}, {"a": ["hello there"]}, {"a": float("nan")}):
+        import json as _j
+        r = client.put(f"/games/{g['id']}/snapshot", headers={**host, "content-type": "application/json"}, content=_j.dumps({"version": v, "state": bad}))
+        assert r.status_code in (400, 422), bad
     third = login(client, "u3@demo.vibeloop.app") if True else None
     assert client.get(f"/games/{g['id']}", headers=third).status_code == 404                                                     # not a player
     with SessionLocal() as db: db.query(M.GameSession).filter(M.GameSession.id == g["id"]).delete(); db.commit()
@@ -42,7 +52,7 @@ def test_match_then_ticks_and_snapshot(client, riya, monkeypatch):
 
 def test_turn_game_in_a_match_and_no_match_across_a_block_or_bands(client, riya, monkeypatch):
     from tests.conftest import login
-    _on(monkeypatch, "chess"); two = login(client, "u2@demo.vibeloop.app")
+    _on(monkeypatch, "chess"); _adults(monkeypatch); two = login(client, "u2@demo.vibeloop.app")
     with SessionLocal() as db:
         u2 = db.scalar(__import__("sqlalchemy").select(M.User).where(M.User.email == "u2@demo.vibeloop.app"))
         db.merge(M.Edge(user_id="usr_riya", kind="block", target=u2.id)); db.commit(); u2id = u2.id
@@ -66,3 +76,15 @@ def test_turn_game_in_a_match_and_no_match_across_a_block_or_bands(client, riya,
 
 def test_off_by_default(client, riya):
     assert client.post("/games/match", headers=riya, json={"game": "carrom"}).status_code == 403
+
+
+def test_no_age_no_strangers_and_one_wait_per_person(client, riya, monkeypatch):
+    _on(monkeypatch, "carrom", "chess")
+    monkeypatch.setattr(P, "_band", lambda db, u: None)
+    assert client.post("/games/match", headers=riya, json={"game": "carrom"}).status_code == 403
+    _adults(monkeypatch)
+    assert client.post("/games/match", headers=riya, json={"game": "carrom"}).json()["status"] == "waiting"
+    assert client.post("/games/match", headers=riya, json={"game": "chess"}).json()["status"] == "waiting"
+    with SessionLocal() as db:
+        rows = db.query(M.KV).filter(M.KV.ns == P.QNS).all(); assert [(r.key, r.value["game"]) for r in rows] == [("usr_riya", "chess")]
+        db.query(M.KV).filter(M.KV.ns == P.QNS).delete(); db.commit()
