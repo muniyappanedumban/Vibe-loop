@@ -125,3 +125,6 @@ Object.assign(ADDON_SCREENS, { MeSection, Saved });
 // Saathi help assistant (EM-09, #367)
 import { Saathi } from '../Saathi';
 Object.assign(ADDON_SCREENS, { Saathi });
+// Brand Drops (SOC-122, API vibeloop3 task/brand-drops)
+import { BrandPage } from '../BrandDrops';
+Object.assign(ADDON_SCREENS, { BrandPage });

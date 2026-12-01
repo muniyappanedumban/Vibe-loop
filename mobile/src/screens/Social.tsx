@@ -46,6 +46,7 @@ import { silenceFeed } from '../components/VideoClip';
 import { useMediaViewer } from '../chat/media';
 import { TopMenu } from '../components/MenuHost';
 import { DuetPlayer } from './Duet';
+import { BrandDropsRail } from './BrandDrops';
 import { Linking } from 'react-native';
 import { chat } from '../chat/useChat';
 import { online, useSession } from '../lib/api';
@@ -298,6 +299,7 @@ export function Home({ navigation }: any) {
       <QuickTapBar navigation={navigation} />
       <Text style={s.hello} accessibilityRole="header">{greeting()}, {(me?.name ?? 'there').split(' ')[0]}</Text>
       <Text style={[T.small, { marginBottom: S.md }]}>{unread ? `${unread} new Ping${unread === 1 ? '' : 's'} · ` : ''}{week ? `${compact(week.totals.views)} views on your Drops this week` : 'Share a Drop, Blink or Flick today'}</Text>
+      {require('../lib/config').feature('brandDrops') ? <BrandDropsRail navigation={navigation} /> : null}
       {week ? <Pressable onPress={() => navigation.navigate('CreatorInsights')} accessibilityRole="button" accessibilityLabel="Open creator insights">
         <StatStrip style={{ marginBottom: S.md }} items={[{ label: 'Views · 7d', value: compact(week.totals.views) }, { label: 'New fans', value: `+${week.followers.new}` }, { label: 'Earned', value: `₹${Math.round(week.earnings?.net ?? 0).toLocaleString('en-IN')}`, money: true }]} />
       </Pressable> : null}
