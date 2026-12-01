@@ -3,7 +3,7 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]   # every merge is tested; deploying is a separate, manual workflow
+    branches: [main, develop, Krishna35250]   # every merge is tested; Krishna35250 = the one working branch (R43); deploying is a separate, manual workflow
   pull_request:
   workflow_call:          # lets the deploy workflows reuse these checks
 
