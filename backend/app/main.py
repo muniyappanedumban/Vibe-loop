@@ -326,7 +326,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         "loops": [loop_json(db, l, _rs.get(l.id, []), _left) for l in loops],
         "txns": [{"id": t.id, "kind": t.kind, "from": t.from_name, "gross": t.gross, "fee": t.fee, "at": t.at, "demo": t.demo} for t in db.scalars(select(M.Txn).where(M.Txn.creator_id == u.id).order_by(M.Txn.at.desc()).limit(N))],
         "payouts": [{"id": p.id, "amount": p.amount, "status": p.status, "at": p.at, "tokenId": p.token_id} for p in db.scalars(select(M.Payout).where(M.Payout.creator_id == u.id).order_by(M.Payout.at.desc()).limit(N))],
-        "notices": [{"id": n.id, "module": n.module or "social", "kind": n.kind, "title": n.title, "body": n.body, "at": n.at, "read": n.read, "route": n.route, "params": n.params} for n in db.scalars(select(M.Notice).where(M.Notice.user_id == u.id).order_by(M.Notice.at.desc()).limit(100))],
+        "notices": [{"id": n.id, "module": n.module or "social", "kind": n.kind, "title": n.title, "body": n.body, "at": n.at, "read": n.read, "route": n.route, "params": n.params} for n in db.scalars(select(M.Notice).where(M.Notice.user_id == u.id).order_by(M.Notice.at.desc(), M.Notice.id.desc()).limit(100))],
         "audit": [{"id": str(a.id), "at": a.at, "actor": a.actor, "action": a.action, "detail": a.detail} for a in db.scalars(select(M.Audit).where(M.Audit.actor == u.handle).order_by(M.Audit.id.desc()).limit(50))],
         "assets": [{"id": a.id, "title": a.title, "kind": a.kind, "hue": a.hue, "synthetic": a.synthetic, "coreIdentity": a.core_identity, "versions": a.versions} for a in db.scalars(select(M.Asset).where(M.Asset.owner_id == u.id).limit(N))],
         "insights": [{"id": i.id, "text": i.text, "source": i.source, "corrected": i.corrected, "note": i.note} for i in db.scalars(select(M.Insight).where(M.Insight.owner_id == u.id).limit(N))],
@@ -725,6 +725,10 @@ def toggle_edge(kind: str, target: str, u: M.User = Depends(current_user), db: S
         if kind == "block" and want: end_ties(db, u.id, target)
         db.commit()
         if kind == "block" and want:
+            from .calls import end_between   # a live 1:1 call between the two ends for both (restacked 776390f8)
+            try: end_between(db, u.id, target)
+            except Exception:   # the block itself stands
+                import logging as _lg; db.rollback(); _lg.getLogger("vibeloop").exception("ending calls after a block failed")
             from .routes_addons import watchers_blocked
             try: watchers_blocked(db, u.id, target); db.commit()   # a Safe Arrival that counted on this person
             except Exception:   # the block itself is saved
@@ -744,12 +748,18 @@ def report(b: dict, u: M.User = Depends(write_limit("report")), db: Session = De
         if db.scalar(select(func.count(func.distinct(M.Report.reporter_id))).where(M.Report.target == r.target)) >= n:
             p.hidden = True; audit(db, "system", "moderation.auto_hide", f"{p.id} after {n} reports")
     db.commit(); return {"id": r.id, "status": r.status, **({"ticket": ticket.code} if ticket else {})}
+def _legacy_can_contact(db: Session, c: M.Chat, u: M.User):
+    """The old 1:1 chats follow the same rule as Hush (routes_chat.one_to_one_ok: block, gone or leaving, "nobody"). Groups are unchanged."""
+    from .routes_chat import one_to_one_ok
+    others = [i for i in c.members if i != u.id]
+    if not c.group and others: one_to_one_ok(db, u, others[0])
 @app.post("/chats/{cid}/messages")
 def send(cid: str, b: dict, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     c = db.get(M.Chat, cid); text = (b.get("text") or "").strip()
     if not c or u.id not in c.members: raise HTTPException(404, "Chat not found")
     if not text: raise HTTPException(400, "Empty message")
     if ((c.state or {}).get(u.id) or {}).get("request"): raise HTTPException(409, "Accept the message request first")
+    _legacy_can_contact(db, c, u)
     db.add(M.Message(chat_id=cid, sender=u.id, text=text[:4000])); db.commit(); return chat_json(db, c, u)
 @app.post("/chats/{cid}/messages/{mid}/react")
 def react_msg(cid: str, mid: str, b: dict, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -757,6 +767,7 @@ def react_msg(cid: str, mid: str, b: dict, u: M.User = Depends(current_user), db
     if not m or not c or u.id not in c.members or m.chat_id != c.id: raise HTTPException(404, "Not found")  # IDOR: message must belong to this chat
     moji = b.get("moji")
     if moji is not None and (not isinstance(moji, int) or isinstance(moji, bool) or not 0 <= moji <= 10000): raise HTTPException(400, "Invalid moji")
+    _legacy_can_contact(db, c, u)
     m.react = None if m.react == moji else moji; db.commit(); return chat_json(db, c, u)
 @app.patch("/chats/{cid}")
 def chat_state(cid: str, b: dict, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

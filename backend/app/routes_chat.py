@@ -208,9 +208,10 @@ def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Se
     return conv_json(db, c, u)
 
 @router.get("/conv/{cid}/messages")
-def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = None, beforeId: str | None = Query(default=None, max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = None, beforeId: str | None = Query(default=None, max_length=40), peek: bool = False, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Newest `limit` (≤100) messages, oldest first. Page back with before=<at of the oldest message you have>; add
-    beforeId=<its id> to page exactly (messages sharing that millisecond are split by id, matching the sort order)."""
+    beforeId=<its id> to page exactly (messages sharing that millisecond are split by id, matching the sort order).
+    peek=1: the same rows, but reading them marks nothing read or delivered and tells nobody (chat backup)."""
     c = get_conv(db, cid, u); limit = min(limit, 100); now = M.now_ms()
     q = select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, or_(M.ChatMsg.expires_at == None, M.ChatMsg.expires_at > now),  # noqa: E711
                                 or_(M.ChatMsg.send_at == None, M.ChatMsg.send_at <= now, M.ChatMsg.sender == u.id))  # noqa: E711
@@ -222,9 +223,10 @@ def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = N
     from .realtime import feature, publish
     rr = feature(db, u, "readReceipts")
     newly = {}
-    if rr: newly = mark_delivered_ids(db, u, msgs)
-    if before is None: set_state(c, u.id, lastRead=now)
-    db.commit()
+    if not peek:
+        if rr: newly = mark_delivered_ids(db, u, msgs)
+        if before is None: set_state(c, u.id, lastRead=now)
+        db.commit()
     for s_, mid in newly.items(): publish([s_], {"type": "receipt", "convId": c.id, "messageId": mid, "userId": u.id, "kind": "delivered", "at": now})
     st = statuses(db, msgs, u, c) if rr else {}
     return [msg_json(db, m, u, st.get(m.id, "")) for m in msgs]
@@ -254,15 +256,21 @@ def publish_msg(db: Session, c: M.Conv, m: M.ChatMsg, kind: str = "message.new")
         viewer = db.get(M.User, i)
         if viewer: publish([i], {"type": kind, "convId": c.id, "message": msg_json(db, m, viewer)})
 
+def one_to_one_ok(db: Session, u: M.User, other: str):
+    """The ONE rule for writing to one person (Hush and the legacy chats): not blocked either way, not gone or leaving
+    (suspended, erased, deletion pending: leaving.gone_for), and their "nobody" setting unless friends. Refuses with 403."""
+    from .leaving import gone_for
+    t = db.get(M.User, other)
+    if blocked_between(db, u.id, other) or gone_for(u, t) or (prof(t)["who_can_message"] == "nobody" and not are_friends(db, u.id, t.id)):
+        raise HTTPException(403, "You can't message this person")
+
 def check_can_send(db: Session, c: M.Conv, u: M.User):
     if my_state(c, u.id).get("request"): raise HTTPException(409, "Accept the message request first")
     if c.group:
         from .routes_groups import can_post
         if not can_post(c, u.id): raise HTTPException(403, "Only admins can post in this group")
     others = [i for i in c.members if i != u.id]
-    if not c.group and others:
-        t = db.get(M.User, others[0])
-        if blocked_between(db, u.id, others[0]) or (t and prof(t)["who_can_message"] == "nobody" and not are_friends(db, u.id, t.id)): raise HTTPException(403, "You can't message this person")
+    if not c.group and others: one_to_one_ok(db, u, others[0])
     if any((c.state or {}).get(i, {}).get("request") for i in others):
         sent = db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender == u.id))
         if sent >= 1: raise HTTPException(409, "Wait until they accept your message request")
