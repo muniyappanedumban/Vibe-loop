@@ -1,5 +1,6 @@
 """R90 (vibeloop8) jobs + credits over HTTP. Needs a database. Switch keys: features.jobs, features.credits (both OFF by default)."""
 import time
+import pytest
 from tests.conftest import login
 from app.db import SessionLocal
 from app import models as M
@@ -53,6 +54,7 @@ def test_closed_and_draft_jobs_are_hidden(client, riya, admin):
     client.patch(f"/jobs/{jid}", headers=a, json={"status": "closed"}); assert client.get(f"/jobs/{jid}", headers=b).status_code == 404
 
 
+@pytest.mark.usefixtures("dated")   # credits go only to confirmed adults (grant policy)
 def test_credits_points_only_and_never_below_zero(client, riya, admin):
     cfg(client, admin, credits=True)
     me = client.get("/me/credits", headers=riya).json(); assert me["isMoney"] is False and me["balance"] == 0
@@ -90,6 +92,7 @@ def test_moderator_hold_and_text_checks(client, riya, admin):
     assert client.patch(f"/jobs/{jid}", headers=a, json={"status": "open"}).status_code == 409
 
 
+@pytest.mark.usefixtures("dated")   # credits go only to confirmed adults (grant policy)
 def test_credit_grants_no_self_and_once_per_click(client, admin, riya):
     cfg(client, admin, credits=True)
     me_admin = client.get("/me", headers=admin).json()["id"]; uid = client.get("/me", headers=riya).json()["id"]
@@ -99,3 +102,20 @@ def test_credit_grants_no_self_and_once_per_click(client, admin, riya):
     again = client.post("/admin/credits/grant", headers=admin, json=body).json(); assert again["balance"] == 7 and again["repeat"]
     r = client.put("/admin/config/base", headers=admin, json={"features": {"credits": True}, "limits": {"creditsMaxBalance": 10}}); assert r.status_code == 200, r.text   # PUT replaces the base layer
     assert client.post("/admin/credits/grant", headers=admin, json={**body, "requestId": "req-cap-0001", "amount": 5}).status_code == 409
+
+
+@pytest.mark.usefixtures("dated")
+def test_credit_grant_policy_adults_active_not_restricted(client, admin, riya):
+    """vibeloop1 4 Dec: only confirmed adults, active, not restricted; never restricted, suspended, leaving or erased."""
+    cfg(client, admin, credits=True)
+    def grant(uid, rid): return client.post("/admin/credits/grant", headers=admin, json={"userId": uid, "amount": 5, "reason": "policy", "requestId": rid})
+    assert grant("u1", "req-pol-adult1").status_code == 200                                   # dated adult
+    db = SessionLocal()
+    try:
+        x = db.get(M.User, "u2"); x.profile = {**(x.profile or {}), "birthDate": None}; db.commit()     # no confirmed age
+        y = db.get(M.User, "u3"); y.settings = {**(y.settings or {}), "restrictedUntil": M.now_ms() + 3_600_000}; db.commit()
+        z = db.get(M.User, "u4"); z.suspended = True; db.commit()
+        w = db.get(M.User, "u6"); w.settings = {**(w.settings or {}), "deleteAt": M.now_ms() + 86_400_000}; db.commit()  # leaving
+    finally: db.close()
+    for uid in ("u2", "u3", "u4", "u6"): assert grant(uid, f"req-pol-{uid}-x").status_code == 409, uid
+    assert client.post("/admin/credits/grant", headers=admin, json={"userId": "u1", "amount": -5, "reason": "fix", "requestId": "req-pol-down1"}).status_code == 200   # a correction down still works
