@@ -35,7 +35,7 @@ export function GuideList({ navigation, route }: any) {
   return <Screen><View testID="guide-list"><Header title="Guides" sub="Written by the VibeLoop team" />
     {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
     {items && !items.length ? <Text style={T.small}>No guides here yet.</Text> : null}
-    {(items ?? []).map(i => <Card key={i.slug} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('HelpArticle', { slug: i.slug })}><Text style={T.h3}>{i.title}</Text><Text style={T.small}>{i.summary}{i.minutes ? ` · ${i.minutes} min` : ''}</Text></Card>)}
+    {(items ?? []).map(i => <Card key={i.slug} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('HelpArticle', { slug: i.slug, module: mode })}><Text style={T.h3}>{i.title}</Text><Text style={T.small}>{i.summary}{i.minutes ? ` · ${i.minutes} min` : ''}</Text></Card>)}
   </View></Screen>;
 }
 

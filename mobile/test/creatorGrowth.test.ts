@@ -19,3 +19,7 @@ t2('privacy contract 6c519c52', () => {
   for (const gone of ['avgWatchSec', 'impressions', 'q.score', "'other' ? 'Other states'"]) a2.ok(!s.includes(gone), gone);
   a2.match(s, /q\.band/); a2.match(s, /429 \? 'You can ask again later'/);
 });
+t2('guide detail reads /learn/guides/{slug}?module= (vibeloop5 b9e74fe1)', () => {
+  a2.match(fs2.readFileSync(new URL('../src/screens/Hub.tsx', import.meta.url), 'utf8'), /\/learn\/guides\/\$\{encodeURIComponent\(slug\)\}\?module=/);
+  a2.match(fs2.readFileSync(new URL('../src/screens/CreatorGrowth.tsx', import.meta.url), 'utf8'), /slug: i\.slug, module: mode/);
+});

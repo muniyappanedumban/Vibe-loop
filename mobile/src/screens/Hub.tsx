@@ -324,9 +324,10 @@ function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; naviga
 
 export function HelpArticle({ navigation, route }: any) {
   const slug = route?.params?.slug; const { toast, show } = useToast(); const [a, setA] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const [voted, setVoted] = useState<boolean | null>(null);
-  const load = () => call<any>('GET', `/support/help/${encodeURIComponent(slug)}`).then(setA).catch(e => setErr(e.message));
+  const guideMod = route?.params?.module; // R62 guides (vibeloop5 b9e74fe1) live under /learn/guides/{slug}?module=
+  const load = () => call<any>('GET', guideMod ? `/learn/guides/${encodeURIComponent(slug)}?module=${guideMod}` : `/support/help/${encodeURIComponent(slug)}`).then(setA).catch(e => setErr(e.message));
   useEffect(() => { load(); }, [slug]);
-  const vote = (helpful: boolean) => { if (!online()) return show('Sign in to vote', 'err'); call('POST', `/support/help/${encodeURIComponent(slug)}/vote`, { helpful }).then(() => { setVoted(helpful); show('Thanks for the feedback'); }).catch(e => show(e.message, 'err')); };
+  const vote = (helpful: boolean) => { if (guideMod) return show('Votes are only for help articles', 'err'); if (!online()) return show('Sign in to vote', 'err'); call('POST', `/support/help/${encodeURIComponent(slug)}/vote`, { helpful }).then(() => { setVoted(helpful); show('Thanks for the feedback'); }).catch(e => show(e.message, 'err')); };
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={a?.title ?? 'Help'} sub={a?.category ?? ''} />
