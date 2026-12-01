@@ -27,7 +27,7 @@ CATALOGUE: list[dict] = json.load(open(os.path.join(os.path.dirname(__file__), "
 KEYS = {r["key"]: r for r in CATALOGUE}
 AREAS = sorted({r["area"] for r in CATALOGUE})
 SLOTS = [r["key"] for r in CATALOGUE if r["upload"]]
-IMAGE_MIMES = {"image/png", "image/webp", "image/svg+xml", "image/gif", "image/jpeg"}
+IMAGE_MIMES = {"image/png", "image/webp", "image/gif", "image/jpeg"}   # no SVG: it can carry script when opened from the media origin
 
 DEFAULT = {"areas": {}, "places": {r["key"]: r["default"] for r in CATALOGUE}}
 
@@ -75,9 +75,10 @@ def put_asset(key: str, b: AssetIn, a: M.User = Depends(STAFF), db: Session = De
         name = b.mediaUrl.split("/")[-1].split("?")[0]; mid = name.split(".")[0]
         mf = db.get(M.MediaFile, mid) if b.mediaUrl.startswith("/media/") else None
         if not mf: raise HTTPException(400, "Upload the image first, then use its /media/ link")
-        if mf.mime not in IMAGE_MIMES: raise HTTPException(400, "Images only (PNG, WebP, SVG, GIF, JPEG)")
+        if mf.mime not in IMAGE_MIMES: raise HTTPException(400, "Images only (PNG, WebP, GIF, JPEG)")
         if mf.scan_status != "clean": raise HTTPException(409, "This image hasn't passed the safety check yet")
-        mf.public = True
+        from .media_publish import publish
+        publish(db, mf, a.id)   # the one door that makes a file public (as routes_schedule.publish_files)
     old = _kv(db, key)
     val = {"mediaUrl": b.mediaUrl, "alt": b.alt.strip(), "startAt": b.startAt, "endAt": b.endAt, "by": a.handle, "at": M.now_ms()}
     if b.mediaUrl is None:
