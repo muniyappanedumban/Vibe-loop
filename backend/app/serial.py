@@ -13,10 +13,11 @@ def reactor(r: M.Reaction) -> str:
     from .config import JWT_SECRET
     return "anon_" + hmac.new(JWT_SECRET.encode(), f"loop-reaction:{r.loop_id}:{r.member_id}".encode(), hashlib.sha256).hexdigest()[:16]
 
-def loop_json(db: Session, l: M.Loop, rs: list | None = None) -> dict:
+def loop_json(db: Session, l: M.Loop, rs: list | None = None, away: set | None = None) -> dict:
+    """away: leaving_ids(db), asked once by a caller that shows many loops (PERF-2: /bootstrap stays flat)."""
     from .leaving import leaving_ids
     from .routes_loop_extras import live_members
-    away = leaving_ids(db)      # the copied name in Loop.members is filtered where it is shown; the row stays, so cancelling brings it back
+    away = leaving_ids(db) if away is None else away      # the copied name in Loop.members is filtered where it is shown; the row stays, so cancelling brings it back
     if rs is None: rs = db.scalars(select(M.Reaction).where(M.Reaction.loop_id == l.id).order_by(M.Reaction.at)).all()
     return {"id": l.id, "title": l.title, "template": l.template, "sizeLimit": l.size_limit, "minScore": l.min_score, "windowHours": l.window_hours,
             "members": [m for m in live_members(l) if m["id"] not in away], "drafts": l.drafts, "status": l.status, "openedAt": l.opened_at, "invite": l.invite, "notes": l.notes,

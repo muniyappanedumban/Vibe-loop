@@ -125,6 +125,7 @@ def own_details(db: Session, u: M.User, req: Request | None, b) -> None:
             if bh in RESERVED or (kv and (kv.value or {}).get("on", True)): raise HTTPException(409, "That @ID is reserved")
         elif err := handle_problem(db, b.handle, u): raise HTTPException(*err)
     except HTTPException: db.rollback(); raise
+    from .private_account import fresh; fresh(db, u)   # profile read anew under the lock before it is written (profile_lock)
     p = {k: v for k, v in (u.profile or {}).items() if k not in ("birthDate", "teen")}; u.profile = p
     apply_age(db, u, b.birthDate, age); u.name = b.name.strip()[:60]; u.handle = h
     from sqlalchemy.exc import IntegrityError
@@ -238,6 +239,7 @@ def strip(db: Session, u: M.User, *, words: str = "out", tell: bool = False) -> 
     """Everything somebody could come back with, whoever set it: password, second step and its recovery codes, the phone (also a proved one), every code under way (sign-in, phone change,
     device sign-in), an address change under way, every session with its push messages and approved devices. The ONE list: for a first proof and for a recovery by staff. Caller commits."""
     from .session_end import end
+    from .private_account import fresh_settings; fresh_settings(db, u)   # the settings are written below: read anew under the row lock first (settings_lock)
     u.password_hash = "!otp-only"; u.totp_secret = None; u.mfa_required = False; u.token_version = (u.token_version or 0) + 1; u.phone, u.phone_verified = None, False
     st = {k: v for k, v in (u.settings or {}).items() if k not in ("totpPending", "totpLastStep")}
     if st != (u.settings or {}): u.settings = st

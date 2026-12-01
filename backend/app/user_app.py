@@ -185,7 +185,7 @@ def get(cfg: dict, path: str):
 # A yes/no setting nobody can read: which answer protects people? Named one by one. Those that could shut out the very staff who repair the row
 # (or everybody: apps and senders that aren't there) keep their default, and it is logged. Everything else: off.
 PROTECT_ON = {"defaults.glow.privateProfile", "security.twoFactor", "security.newDeviceAlerts", "security.sessionList", "privacy.selfDelete", "privacy.selfExport", "privacy.nominee", "safety.ageGate", "safety.teenDefaults",
-              "safety.parentalConsent", "safety.appeals", "safety.scanUploads", "safety.hashBlocklist", "spam.autoRestrict", "addons.hush.safeArrival"}
+              "safety.parentalConsent", "safety.appeals", "safety.scanUploads", "safety.hashBlocklist", "spam.autoRestrict", "addons.hush.safeArrival", "security.atoDetection"}
 KEEP_DEFAULT = {"security.staffMfaRequired", "security.stepUp", "security.signupBotCheck", "auth.requirePhone", "access.maintenance", "access.readOnly", "access.forceUpdate"}
 def unreadable(path: str):
     from .feature_registry import _tell

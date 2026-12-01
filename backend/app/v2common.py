@@ -115,10 +115,8 @@ def pending_deletion_ids(db: Session) -> set:
         ids = set(db.scalars(select(M.PrivacyRequest.user_id).where(M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status == "scheduled")))
         db.info[k] = {u.id for u in db.scalars(select(M.User).where(M.User.id.in_(ids)))
                       if (u.settings or {}).get("deleteAt") and not (u.settings or {}).get("deletedAt")} if ids else set()
-        from .routes_deactivate import is_deactivated   # a self-deactivated account is hidden the same way until it signs in again
-        # narrowed in SQL (vibeloop3 D1): only rows carrying the self-deactivation marker, never every suspended account
-        q = select(M.User).where(M.User.suspended == True, M.User.settings["_deactivatedAt"].as_string().isnot(None))  # noqa: E712
-        db.info[k] |= {u.id for u in db.scalars(q) if is_deactivated(u)}
+        from .leaving import deactivated_ids   # a self-deactivated account is hidden the same way until it signs in again: from the list beside users (leaving.DEACT), never a scan
+        db.info[k] |= deactivated_ids(db)
     return db.info[k]
 
 def forget_pending_deletion(db: Session): db.info.pop("vl_pending_deletion", None)

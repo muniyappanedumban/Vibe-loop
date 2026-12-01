@@ -13,6 +13,13 @@ EMAIL = "riya@vibeloop.app"
 UID = "usr_riya"
 
 
+@pytest.fixture(autouse=True)
+def no_expo(monkeypatch):
+    """Nothing leaves the machine: Expo's sender answers here. A case that looks at what was sent sets its own post over this one."""
+    class R: status_code = 200; text = ""; json = staticmethod(lambda: {"data": []})
+    monkeypatch.setattr(push.httpx, "post", lambda *a, **k: R())
+
+
 def reg(client, h, n): r = client.post("/push/token", headers=h, json={"token": T % n, "platform": "ios"}); assert r.status_code == 200, r.text
 def done(r): assert r.status_code == 200, r.text; return r   # a case proves nothing when the action it is about was refused
 def tokens(uid=UID):

@@ -71,13 +71,13 @@ def may(db: Session, url: str | None, u: M.User):
 
 def publish_files(db: Session, p: M.Post):
     """When a scheduled post goes live: its own files become public now. One that can't be published any more (it was sent in private meanwhile) stays closed: the post shows without it."""
-    from .media_publish import may_publish
+    from .media_publish import publish
     closed = 0
     for url in {p.media_url, *((m or {}).get("url") for m in (p.media or []))}:
         mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0]) if isinstance(url, str) and url.startswith("/media/") else None
         if mf and not mf.public:
-            if may_publish(db, mf, p.author_id): closed += 1
-            else: mf.public = True
+            try: publish(db, mf, p.author_id)      # the one door that makes a file public (test_publish_check)
+            except HTTPException: closed += 1
     if closed:      # the author is told, never anybody else; nothing names where the file went
         db.add(M.Notice(user_id=p.author_id, kind="post", title="A photo or video of your scheduled post stayed private",
                         body="It was shared privately before the post went live, so it won't show to others in this post. Edit the post to add a fresh upload.", route="PostDetail", params={"id": p.id}))

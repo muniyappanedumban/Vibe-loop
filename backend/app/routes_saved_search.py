@@ -33,6 +33,7 @@ def _fresh_social(db: Session, u: M.User):
     except InvalidRequestError: db.rollback(); raise HTTPException(401, "This account has been deleted")
 
 def _write(db: Session, u: M.User, allm: dict):
+    from .private_account import fresh; fresh(db, u)   # social is one JSON: the rest of it read anew under the lock, so an older copy puts nothing back (profile_lock)
     u.social = {**(u.social if isinstance(u.social, dict) else {}), "savedSearches": allm}; db.commit()
 
 class SaveIn(BaseModel):

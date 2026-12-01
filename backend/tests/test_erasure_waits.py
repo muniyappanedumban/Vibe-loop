@@ -464,12 +464,22 @@ def a_members_boost_asks_the_wallets_owner(S):
         keep = sh.RA.wallet; sh.RA.wallet = lambda *a: 10**9
         live = lambda: q(S, lambda db: bool(SB.live(db, "post", ["p_" + OK])))
         try:
-            assert live()
+            assert not live()      # 9960b0a7: a paid boost spends only from its author's own business wallet (may_spend), so a member's boost from another's wallet never runs, whatever the owner's state
             for name, change in STATES.items():
                 with S() as db: u = get(db, U); u.suspended, u.settings = False, {}; change(u); db.commit()
                 assert not live(), name
             with S() as db: u = get(db, U); u.suspended, u.settings = False, {}; db.scalar(select(SB.SparkBoost).where(SB.SparkBoost.author_id == OK)).advertiser_id = None; db.commit()
             assert not live()      # no wallet, no owner
+            # the proof the loop above can't give any more: the owner's OWN boost from their own wallet runs, and each state of theirs stops it (vibeloop5)
+            with S() as db:
+                mine = db.scalar(select(SB.SparkBoost).where(SB.SparkBoost.author_id == U)); mine.kind, mine.budget, mine.advertiser_id = "paid", 10**6, "sh_" + U; kind, tid = mine.target_kind, mine.target_id; db.commit()
+            own = lambda: q(S, lambda db: bool(SB.live(db, kind, [tid])))
+            with S() as db: u = get(db, U); u.suspended, u.settings = False, {}; db.commit()
+            assert own()
+            for name, change in STATES.items():
+                with S() as db: u = get(db, U); u.suspended, u.settings = False, {}; change(u); db.commit()
+                assert not own(), name
+            with S() as db: u = get(db, U); u.suspended, u.settings = False, {}; db.commit()
         finally: sh.RA.wallet = keep
 def a_copied_name_goes_too(S):
     """Loop.members and mention stickers hold a copy of the name; found by the sweep. An id that only looks alike stays."""

@@ -24,12 +24,12 @@ def private_rows():
 
 def private_ids(db: Session) -> set[str]: return set(db.scalars(select(M.User.id).where(private_rows())))
 
-def fresh(db: Session, u: M.User) -> M.User:
+def fresh(db: Session, u: M.User, staff: bool = False) -> M.User:
     """First thing in a route that writes u.profile or u.social: those are one JSON each, written whole, so a save that read them before another one
     wrote would put the old values back ("private" off again, after a mood). From here on the row is this transaction's and read anew.
     What was changed on u before this call would be lost: call it first.
     The account was erased while this one waited: 401, as fresh_settings; no name, bio or birthday is written into what is left of it."""
-    return _taken(db, u, {}, False)
+    return _taken(db, u, {}, staff)
 
 def _taken(db: Session, u: M.User | None, what: dict, staff: bool, whole: bool = False) -> M.User:
     """ONE way to take the row for a write: an account that was erased (or is gone) by the time the row is ours is refused, and nothing is written into what is left of it."""

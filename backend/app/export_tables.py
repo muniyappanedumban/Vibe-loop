@@ -218,7 +218,7 @@ DROP = {t: cols.split() for t, cols in {
     "sealed_devices": "keys fallback",
     "spam_flags": "detail",
     "spark_answers": "cheers",
-    "sparks": "poll",
+    "sparks": "poll include_ids hide_from",   # who the author chose, like statuses audience_ids/hide_ids
     "speakup_tickets": "evidence history",
     "statuses": "audience audience_ids hide_ids",
     "tabs": "split settled",

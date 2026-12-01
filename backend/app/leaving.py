@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from . import models as M
 
 NS, LIST, TELL_AGAIN = "purge_wait", "leaving", 30 * 86_400_000
+DEACT = "deactivated"      # self-deactivated accounts, beside users like LIST: hidden lists read this, never a scan of users
 WORDS = {"payment": "a payment that isn't finished", "payout": "a payout that isn't finished", "refund": "a refund that isn't finished",
          "refund_request": "a refund request that isn't answered", "dispute": "a dispute about a payment"}
 
@@ -48,6 +49,15 @@ def _list(db: Session, u: M.User) -> None:
     if leaving(u) and not k: db.add(M.KV(ns=LIST, key=u.id, value={}))
     elif k and not leaving(u): db.delete(k)
 
+def deactivated_ids(db: Session) -> set[str]:
+    return set(db.scalars(select(M.KV.key).where(M.KV.ns == DEACT)))
+
+def _deact(db: Session, u: M.User) -> None:
+    from .routes_deactivate import is_deactivated
+    k = db.get(M.KV, (DEACT, u.id))
+    if is_deactivated(u) and not k: db.add(M.KV(ns=DEACT, key=u.id, value={}))
+    elif k and not is_deactivated(u): db.delete(k)
+
 def end_sharing(db: Session, uid: str) -> None:
     """The live position of somebody who is leaving: shares end for good (cancelling doesn't start them again) and the position goes. Never while the person is held FOR UPDATE: start() of Orbit
     holds share rows and then wants the person. Until it has run the readers drop leaving owners."""
@@ -59,7 +69,10 @@ def end_sharing(db: Session, uid: str) -> None:
 def _keep_list(db: Session, ctx, instances) -> None:
     """The list is written in the same transaction as settings.deleteAt, whoever writes it (the person's row is theirs then), so nobody can forget it."""
     for u in [x for x in (*db.new, *db.dirty) if isinstance(x, M.User)]:
-        if u.id and inspect(u).attrs.settings.history.has_changes(): _list(db, u)
+        if not u.id: continue
+        a = inspect(u).attrs
+        if a.settings.history.has_changes(): _list(db, u)
+        if a.settings.history.has_changes() or a.suspended.history.has_changes(): _deact(db, u)
 
 PAGE = 500
 def _dated(db: Session):
@@ -77,6 +90,13 @@ def repair(db: Session) -> int:
         elif k := db.get(M.KV, (LIST, uid)): db.delete(k)
         db.commit(); n += 1
     from .models_orbit import OrbitPosition, OrbitShare
+    from .routes_deactivate import KEY, is_deactivated      # the deactivated list against the accounts, the same way
+    say = {u.id for u in db.scalars(select(M.User).where(M.User.suspended == True, M.User.settings[KEY].as_string().is_not(None))) if is_deactivated(u)}  # noqa: E712
+    for uid in say ^ deactivated_ids(db):
+        u = db.get(M.User, uid, with_for_update={"key_share": True}, populate_existing=True)
+        if u: _deact(db, u)
+        elif k := db.get(M.KV, (DEACT, uid)): db.delete(k)
+        db.commit(); n += 1
     away = leaving_ids(db)
     for uid in {*db.scalars(select(OrbitShare.owner_id).where(OrbitShare.ended_at.is_(None))), *db.scalars(select(OrbitPosition.owner_id))} & away: end_sharing(db, uid); db.commit()
     return n

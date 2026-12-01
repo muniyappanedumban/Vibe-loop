@@ -52,9 +52,9 @@ def upcoming(limit: int = Query(30, ge=1, le=100), u: M.User = Depends(current_u
     _on(db, u)
     # SL3: the visibility rules in SQL first (blocks both ways; followers-only only for followers or the host), so other
     # people's hidden rows can't use up the page; _may_watch still runs on each row (host-removed people)
-    from .routes_feed import blocked_ids
+    from .leaving import away_ids
     from sqlalchemy import or_
-    hide = blocked_ids(db, u); follows = select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")
+    hide = away_ids(db, u); follows = select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")
     q = select(M.LiveEvent).where(M.LiveEvent.status == "scheduled", M.LiveEvent.at > now_ms() - START_EARLY_MS,
                                   or_(M.LiveEvent.audience == "everyone", M.LiveEvent.author_id == u.id, M.LiveEvent.author_id.in_(follows)))
     if hide: q = q.where(M.LiveEvent.author_id.not_in(hide))

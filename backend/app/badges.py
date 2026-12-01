@@ -128,6 +128,7 @@ def decide(t: str, uid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Sessio
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "User not found")
     if u.id == a.id: raise HTTPException(409, "You can't review your own request")
+    from .private_account import fresh; fresh(db, u, staff=True)   # the profile is written whole below: read it anew under the row lock (profile_lock)
     if b.decision == "unable": _close_unreviewed(db, k, cur, "closed_unreviewed", b.reason)
     else:
         cur.update(status="approved" if b.decision == "approve" else "rejected", reason=b.reason, by=a.handle, decidedAt=M.now_ms())
@@ -146,6 +147,7 @@ def revoke(t: str, uid: str, b: RevokeIn, a: M.User = Depends(STAFF), db: Sessio
     _type(db, t, need_on=False); u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "User not found")
     if u.id == a.id: raise HTTPException(409, "You can't revoke your own badge")
+    from .private_account import fresh; fresh(db, u, staff=True)   # as decide
     p = dict(u.profile or {}); have = list(p.get("badges") or [])
     if t not in have: raise HTTPException(409, "This user doesn't have that badge")
     p["badges"] = [x for x in have if x != t]; u.profile = p

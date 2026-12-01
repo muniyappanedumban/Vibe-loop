@@ -16,8 +16,12 @@ def test_every_key_the_code_asks_is_registered():
         for c in ast.walk(ast.parse(open(p).read())):
             if not isinstance(c, ast.Call): continue
             name = getattr(c.func, "id", getattr(c.func, "attr", ""))
+            if name == "section_on" and len(c.args) > 2:      # realtime.section_on passes its name on: a literal is checked, anything else is loose
+                if isinstance(c.args[2], ast.Constant): n += 1; assert c.args[2].value in known, (p, c.lineno, c.args[2].value)
+                else: loose.append(p)
             if name == "feature" and len(c.args) > 2 or name == wrap.get(p) and len(c.args) > 2:
                 if isinstance(c.args[2], ast.Constant): n += 1; assert c.args[2].value in known, (p, c.lineno, c.args[2].value)
+                elif p == "app/realtime.py" and isinstance(c.args[2], ast.Name) and c.args[2].id == "flag" and any(isinstance(f, ast.FunctionDef) and f.name == "section_on" and f.lineno <= c.lineno <= f.end_lineno for f in ast.walk(ast.parse(open(p).read()))): pass   # only section_on's own pass-through; its callers' literals are checked above
                 else: loose.append(p)
     assert n > 60 and set(loose) == {"app/routes_post_kinds.py", "app/routes_v6.py", "app/routes_signature.py", "app/routes_chat.py", "app/routes_sounds.py", "app/routes_social2.py"}, loose
     from app.flags_enforce import RULES
@@ -206,7 +210,7 @@ def test_a_whole_branch_nobody_can_read_is_the_safe_side_too(odd, caplog):
     from app.staff_security import _ip_ok
     for d in ({"security": odd}, {"security": {"adminIpAllow": odd if odd != "x" else 7}}): assert not _ip_ok("10.0.0.1", UA.get(d, "security.adminIpAllow"))
     assert _ip_ok("10.0.0.1", UA.get({"security": {"adminIpAllow": "10.0.0.0/8"}}, "security.adminIpAllow")) and _ip_ok("10.0.0.1", UA.get({}, "security.adminIpAllow"))
-    assert UA.get({"safety": {"minAge": odd if odd != 5 else "5"}}, "safety.minAge") == 13 and UA.get({"safety": {"minAge": 16}}, "safety.minAge") == 16
+    assert UA.get({"safety": {"minAge": odd if odd != 5 else "5"}}, "safety.minAge") == 18 and UA.get({"safety": {"minAge": 19}}, "safety.minAge") == 19
     assert any("safety.parentalConsent" in r.getMessage() for r in caplog.records) and not any("echoes" in r.getMessage() for r in caplog.records)
     for p in ("security.staffMfaRequired", "security.stepUp", "security.signupBotCheck", "auth.requirePhone"):      # would shut out whoever repairs it
         top, k = p.split("."); d = UA.BY_PATH[p]["default"]
