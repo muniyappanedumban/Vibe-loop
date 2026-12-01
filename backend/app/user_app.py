@@ -118,6 +118,10 @@ import importlib as _il
 for _n in range(2, 18):  # add-on batches contribute their own switches
     try: SETTINGS += _il.import_module(f".addons.addon_settings_b{_n}", __package__).SETTINGS
     except ModuleNotFoundError: pass
+# R50 Smart Filters, per mode (vibeloop5): a collection shows in Hush / Glow only where that mode has it on (all OFF by default).
+SETTINGS += [_s(f"defaults.{m}.smartFilters.{t}", m, f"Smart filters in {m.title()}: {t}", "bool", False, True,
+                "Shown in this mode only while the master and this collection are on too (Admin → Smart Filters).")
+             for m in ("hush", "glow") for t in ("smartText", "time", "location", "mood", "weather", "date", "festival")]
 BY_PATH = {s["path"]: s for s in SETTINGS}
 OWNED_TOP = ("defaults", "access", "security", "privacy", "safety", "spam", "addons")  # top-level keys this module owns entirely; "limits" is shared (fees etc. stay elsewhere)
 LEGACY_LIMITS = {"maxAccounts", "maxGroupSize", "statusHours", "editWindowMin", "undoWindowMin"}
