@@ -18,7 +18,7 @@ MONEY_FLAGS = ["money", "subscriptions", "store", "tips", "ads", "platformFees"]
 NAV = lambda items: [{"key": k, "label": l, "icon": i, "enabled": True, "order": n + 1} for n, (k, l, i) in enumerate(items)]
 # V2 §0.2 nav (vlq #350): GLOW Today/Explore/Create/Spaces/Me, HUSH Inbox/Rooms/Work/Vault/Me. Off until features.navV2.
 # Keys are new tab names; the app maps each to a screen and maps old tab deep links (Home→Today, Chats→Inbox, …).
-NAV_V2 = {"social": NAV([("Today", "Today", "home"), ("Explore", "Explore", "compass"), ("Create", "Create", "plus"), ("Spaces", "Spaces", "town"), ("Me", "Me", "user")]),
+NAV_V2 = {"social": NAV([("Today", "Today", "home"), ("Explore", "Explore", "compass"), ("Create", "Create", "plus"), ("Spaces", "Nooks", "town"), ("Me", "Me", "user")]),
           "chat": NAV([("Inbox", "Inbox", "message"), ("Rooms", "Rooms", "town"), ("Work", "Work", "users"), ("VaultTab", "Vault", "sparkle"), ("HushMe", "Me", "user")])}
 NAV_V2_ALIAS = {"Home": "Today", "Profile": "Me", "Motion": "Explore", "Chats": "Inbox", "Towns": "Rooms", "Friends": "Inbox", "Vibes": "Inbox", "ChatMe": "HushMe"}
 MENU_LISTS = ("top", "drawer", "quick", "profile", "settings")

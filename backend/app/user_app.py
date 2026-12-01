@@ -27,7 +27,7 @@ SETTINGS = [
     # Video types (owner, 30 Nov): which a video Drop may be, and each one's longest length. No type: limits.postVideoMaxSec, as before.
     _s("defaults.glow.videoTypes", "glow", "Video types people can post", "multi", ["shorts", "story", "vlog", "other"], True,
        "Untick a type to switch it off. A video without a type uses \"Post video max length\"; a type may be longer than that. Promotion and Job are off until the owner decides (no paid-partnership disclosure or job checks yet).", options=["shorts", "story", "vlog", "promotion", "job", "other"]),
-    _s("limits.shortsVideoMaxSec", "glow", "Shorts: max length (s)", "int", 60, True, min=5, max=600),
+    _s("limits.shortsVideoMaxSec", "glow", "Flicks: max length (s)", "int", 60, True, min=5, max=600),
     _s("limits.storyVideoMaxSec", "glow", "Story video: max length (s)", "int", 60, True, min=5, max=600),
     _s("limits.vlogVideoMaxSec", "glow", "Vlog: max length (s)", "int", 600, True, min=5, max=600),
     _s("limits.promotionVideoMaxSec", "glow", "Promotion video: max length (s)", "int", 60, True, min=5, max=600),
@@ -117,7 +117,7 @@ SETTINGS = [
     _s("limits.maxAccounts", "global", "Max accounts per email", "int", 5, True, min=1, max=10),
     _s("limits.maxDevices", "hush", "Linked devices per account", "int", 5, True, "R96: was MAX_DEVICES in code", min=1, max=20),
     _s("limits.echoMaxSec", "glow", "Echo voice reply length (s)", "int", 10, True, "R96: was ECHO_MAX_SEC in code", min=3, max=60),
-    _s("limits.highlightsMax", "glow", "Highlights per profile", "int", 30, True, "R96: was MAX_HIGHLIGHTS", min=1, max=200),
+    _s("limits.highlightsMax", "glow", "Glints per profile", "int", 30, True, "R96: was MAX_HIGHLIGHTS", min=1, max=200),
     _s("limits.pinnedPostsMax", "glow", "Pinned posts per profile", "int", 3, True, "R96: was MAX_PINS", min=0, max=12),
     _s("limits.blinkStickersMax", "glow", "Stickers per Blink", "int", 3, True, "R96: was MAX_PER_BLINK", min=0, max=10),
     _s("limits.mentionsNotifyMax", "glow", "@mentions in one post/comment that notify", "int", 10, True, "R96: was MAX_MENTIONS (extra mentions stay as text, unnotified)", min=0, max=50),

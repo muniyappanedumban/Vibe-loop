@@ -98,7 +98,7 @@ def create_highlight(b: HighlightIn, u: M.User = Depends(current_user), db: Sess
 
 def _mine(db: Session, u: M.User, hid: str) -> Highlight:
     h = db.get(Highlight, hid)
-    if not h or h.owner_id != u.id: raise HTTPException(404, "Highlight not found")
+    if not h or h.owner_id != u.id: raise HTTPException(404, "Glint not found")
     return h
 
 @router.patch("/me/highlights/{hid}")
