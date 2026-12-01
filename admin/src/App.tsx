@@ -24,6 +24,7 @@ import { FeedSearch } from './pages/FeedSearch';
 import { RightsRegistry } from './pages/RightsRegistry';
 import { UploadRights } from './pages/UploadRights';
 import { AdsDesk } from './pages/AdsDesk';
+import { PromoLinks } from './pages/PromoLinks';
 import { ReachOverview } from './pages/ReachOverview';
 import { MonetizationEligibility } from './pages/MonetizationEligibility';
 import { BoostsDesk } from './pages/BoostsDesk';
@@ -114,6 +115,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['workpricing', 'Work Pricing'],
   ['sparkboost', 'Spark Boost'],
   ['adsdesk', 'Ads Desk'],
+  ['promolinks', 'Short links'],
   ['reach', 'Vibe Reach'],
   ['monetization', 'Earning eligibility'],
   ['promocentre', 'Promotion Centre'],
@@ -167,6 +169,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   approvals: 'finance.read',
   txmon: 'finance.read',
   adsdesk: 'finance.read',
+  promolinks: 'marketing.read',
   reach: 'marketing.read',
   monetization: 'finance.read',
   sparkboost: 'marketing.read',
@@ -1844,7 +1847,7 @@ function MoneyPage() {
         <Field label="Minimum Cashout" hint="Smallest balance a creator can withdraw."><span className="muted">₹</span><input type="number" min={0} value={d.minPayout / 100} onChange={e => set({ minPayout: Math.round(+e.target.value * 100) })} /></Field>
         <Field label="Base currency" hint="Prices are stored in paise. Other countries use the Country pricing table."><select value={d.currency} onChange={e => set({ currency: e.target.value })}><option>INR</option></select></Field>
         <SaveBar dirty={dirty} busy={busy} msg="Saving mirrors the switches into the config base layer (features.*) and bumps the config version." onDiscard={() => setD(clone2(st.data!))}
-          onSave={() => run(() => api<MoneySettings & { configVersion: number }>('/admin/money/settings', { method: 'PUT', body: d }), 'Money settings saved', st.reload)} label="Save money settings" />
+          onSave={() => { const adsChanged = (d as any).ads !== (st.data as any).ads; const reason = adsChanged ? (window.prompt(`Reason for turning ads ${(d as any).ads ? 'on' : 'off'} (recorded in the audit log)`) ?? '').trim() : ''; if (adsChanged && reason.length < 5) { alert('A reason of at least 5 characters is needed to change the ads switch.'); return; } run(() => api<MoneySettings & { configVersion: number }>('/admin/money/settings', { method: 'PUT', body: { ...d, ...(reason ? { reason } : {}) } }), 'Money settings saved', st.reload); }} label="Save money settings" />
       </Card>
     </>;
   }}</Gate>;
@@ -2742,6 +2745,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   blueprint: Blueprint,
   abuse: Abuse,
   adsdesk: AdsDesk,
+  promolinks: PromoLinks,
   reach: ReachOverview,
   monetization: MonetizationEligibility,
   allkeys: AllKeys,

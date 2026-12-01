@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { Brand } from './brand';
+import { LookPicker } from './looks';
 import { api, getToken, setToken, type Advertiser } from './api';
 import { useRoute } from './router';
 import { Audiences, CreateHub, LeadForms } from './reach';
@@ -64,13 +66,13 @@ function Workspace() {
       <a className="skip" href="#main">Skip to content</a>
       <header className="top">
         <button className="btn btn--icon menu-btn" aria-expanded={menu} aria-controls="nav" onClick={() => setMenu(!menu)} aria-label="Menu">☰</button>
-        <span className="brand">Glow <b>Adworks</b></span>
+        <Brand /><LookPicker />
         <span className="grow" />
         {acc.data && <span className="muted small biz">{acc.data.businessName}</span>}
         {me.data && <AccountSwitcher current={me.data.handle} />}
         <button className="btn btn--link" onClick={signOut}>Sign out</button>
       </header>
-      <nav id="nav" className={`side${menu ? ' open' : ''}`} aria-label="Adworks">
+      <nav id="nav" className={`side${menu ? ' open' : ''}`} aria-label="Adforge">
         {NAV.map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
         <span className="muted small" style={{ padding: '12px 12px 2px' }}>More</span>
         {MORE.map(([p, l]) => <a key={p} href={`#${p}`} className="small" aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
