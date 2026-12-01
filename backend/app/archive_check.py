@@ -1,6 +1,8 @@
 """Archive safety checks for uploaded zip/docx/xlsx/pptx (HGV2-D4, vlq #149). Read the central directory only — nothing is
 extracted to disk. Refused: path traversal / absolute paths / symlinks, decompression bombs (size or ratio), too many
-entries, encrypted entries, archives nested deeper than MAX_DEPTH, and Office files without [Content_Types].xml."""
+entries, encrypted entries, archives nested deeper than MAX_DEPTH, Office files without [Content_Types].xml, and programs
+inside (by extension, or by the first bytes of each entry: Windows/ELF/Mach-O/WebAssembly headers and #! scripts). No virus
+scanner is bundled: this is a structural check only (R90, vibeloop8)."""
 import io, stat, zipfile
 
 MAX_ENTRIES = 10_000
@@ -12,6 +14,10 @@ NESTED_READ_MAX = 64 * 1024 ** 2
 ARCHIVE_EXT = (".zip", ".jar", ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp", ".apk", ".epub")
 OPAQUE_EXT = (".7z", ".rar", ".gz", ".tgz", ".bz2", ".xz", ".tar", ".cab", ".iso")   # can't be inspected here → refused
 OFFICE = ("docx", "xlsx", "pptx")
+EXEC_EXT = (".exe", ".dll", ".scr", ".com", ".bat", ".cmd", ".msi", ".ps1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".hta",
+            ".lnk", ".sh", ".app", ".dmg", ".pkg", ".deb", ".rpm", ".so", ".dylib", ".elf", ".bin", ".apk", ".jar", ".class")
+EXEC_MAGIC = (b"MZ", b"\x7fELF", b"#!", b"\xfe\xed\xfa\xce", b"\xfe\xed\xfa\xcf", b"\xce\xfa\xed\xfe", b"\xcf\xfa\xed\xfe",
+              b"\xca\xfe\xba\xbe", b"\x00asm")
 
 
 class Unsafe(Exception): pass
@@ -33,6 +39,11 @@ def _walk(zf: zipfile.ZipFile, depth: int, budget: list[int]):
         if budget[0] < 0: raise Unsafe("too large when unpacked (zip bomb)")
         if i.file_size > RATIO_MIN and i.file_size > MAX_RATIO * max(1, i.compress_size): raise Unsafe("compression ratio too high (zip bomb)")
         low = i.filename.lower()
+        if not i.is_dir():
+            if low.endswith(EXEC_EXT): raise Unsafe(f"program inside {i.filename[:80]!r}")
+            if i.file_size >= 2:
+                with zf.open(i) as fh: head = fh.read(8)
+                if any(head.startswith(m) for m in EXEC_MAGIC): raise Unsafe(f"program inside {i.filename[:80]!r}")
         if low.endswith(OPAQUE_EXT): raise Unsafe(f"nested archive that can't be checked {i.filename[:80]!r}")
         if low.endswith(ARCHIVE_EXT) and not i.is_dir():
             if depth >= MAX_DEPTH: raise Unsafe("archives nested too deep")
