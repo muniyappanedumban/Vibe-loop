@@ -30,5 +30,5 @@ def test_windows_counts_and_privacy(client, riya, post, monkeypatch):
     w = {x["label"]: x for x in client.get(f"/posts/{post}/insights", headers=riya).json()["windows"]}
     assert w["15m"]["reached"] and w["3h"]["reached"] is False and w["30d"]["reached"] is False
     assert w["1h"]["organic"]["reach"] == 7 and w["1h"]["total"]["reach"] == 7
-    assert w["15m"]["sources"] == {"feed": 5, "search": "fewer than 5"} or w["15m"]["organic"]["reach"] in (7, "fewer than 5")
+    assert w["15m"]["sources"] == {"feed": 5, "search": "fewer than 5"}      # all 7 views fall inside 15 minutes
     assert w["1h"]["sources"]["search"] == "fewer than 5" and w["1h"]["paid"]["reach"] == 0
