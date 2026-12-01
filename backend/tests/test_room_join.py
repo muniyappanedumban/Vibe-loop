@@ -12,7 +12,9 @@ class DB:
         self.c = {"cv_r": M.Conv(id="cv_r", title="Secret plans", group=True, members=[ADM], created_by=ADM, state={ADM: {}, "_g": {"owner": ADM, "parent": "cv_g"}}),
                   "cv_x": M.Conv(id="cv_x", title="Plain", group=True, members=[ADM], created_by=ADM, state={ADM: {}, "_g": {"owner": ADM}})}
         if parent: self.c["cv_g"] = M.Conv(id="cv_g", title="Group", group=True, members=[ADM, IN], created_by=ADM, state={ADM: {}, IN: {}, "_g": {"owner": ADM, "rooms": ["cv_r"]}})
-    def get(self, model, key, **kw): return self.c.get(key) if model is M.Conv else user(key)
+    def get(self, model, key, **kw):
+        if model is M.GroupBan: return None   # nobody here is banned (may_join asks since af09531f)
+        return self.c.get(key) if model is M.Conv else user(key)
     def add(self, x): pass
     def flush(self): pass
     def commit(self): self.commits += 1
@@ -102,7 +104,7 @@ def test_no_new_way_in():
     """A new place that adds people to a conversation must ask may_join; then count it here. (join_room needs no check: it requires an admin of the group.)"""
     import pathlib, re
     hits = [f"{p.name}" for p in pathlib.Path(RG.__file__).parent.rglob("*.py") for l in p.read_text().splitlines() if re.search(r"\b(c|r|conv)\.members = \[\*", l)]
-    assert sorted(hits) == ["lead_billing.py"] + ["routes_groups.py"] * 4 + ["routes_qr.py"]
+    assert sorted(hits) == ["lead_billing.py", "public_groups.py"] + ["routes_groups.py"] * 4 + ["routes_qr.py"]   # public_groups.join asks may_join (af09531f)
 
 
 # ---- HTTP (need a database)
