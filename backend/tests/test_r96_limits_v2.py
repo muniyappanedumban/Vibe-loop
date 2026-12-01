@@ -73,3 +73,10 @@ def test_admin_value_wins_for_post_caption_and_tags(client, riya, monkeypatch):
     assert client.post("/posts", headers=riya, json={"kind": "thought", "text": "c" * 500}).status_code == 422
     monkeypatch.setitem(BASE["limits"], "postTagsMax", 2)
     assert client.post("/posts", headers=riya, json={"kind": "thought", "text": "ok", "tags": ["a", "b", "c"]}).status_code == 422
+
+
+def test_live_limits_registered_with_old_defaults():
+    d = {s["path"]: s["default"] for s in SETTINGS}
+    assert d["limits.liveGuestsMax"] == 3 and d["limits.liveScheduledMax"] == 5 and d["limits.chatExportMaxMsgs"] == 5000
+    from app import routes_live as L, routes_live_schedule as S
+    assert L.MAX_GUESTS == 3 and S.MAX_PENDING == 5            # the fallbacks equal the registered defaults
