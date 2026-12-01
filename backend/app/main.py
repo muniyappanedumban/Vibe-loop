@@ -873,12 +873,12 @@ def kv_put(ns: str, key: str, value: dict, a: M.User = Depends(perm("config")), 
         from . import makerchecker as MC
         cur = db.get(M.KV, (ns, key), with_for_update=True, populate_existing=True)
         from .v2common import stopped
+        if not isinstance(value.get("on"), bool): raise HTTPException(400, "on must be true or false")
         if cur and stopped(cur.value) and value.get("on") is not True:
             # R29: resuming one of the fee switches waits for a second person with that switch's permission while feeSwitches is on (vibeloop2 M1)…
             if key in MC.FEE_SWITCHES and (g := MC.gate(db, a, "fee", "kill.switch", {"key": key, "value": value}, 0, f"resume {key}")): return g
             # …and owner decision 50: taking ANY stop off is the owner or two people, also while maker-checker is off. Stopping never waits.
             if (g := MC.stop_off(db, a, "kill.off", {"key": key}, f"take the stop '{key}' off")): return g
-        if not isinstance(value.get("on"), bool): raise HTTPException(400, "on must be true or false")
     db.merge(M.KV(ns=ns, key=key, value=value)); audit(db, a.handle, f"{ns}.set", f"{key}={value}"); db.commit(); return {"ok": True}
 def _kill_off(db: Session, p: dict, ap: M.User):
     db.merge(M.KV(ns="kill", key=p["key"], value={"on": False})); audit(db, ap.handle, "kill.set", f"{p['key']}=off (second person)"); db.commit(); return {"ok": True}
