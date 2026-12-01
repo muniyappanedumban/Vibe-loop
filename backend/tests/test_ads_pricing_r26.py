@@ -1,9 +1,13 @@
 """R26 Ads Manager pricing: a live (published, active) price book ads line is the one source for the CPM rate, the minimum
 campaign budget and the CPC/CPV bid minimums. Lines are seeded OFF, so nothing changes until they are published."""
+import pytest
 from app.db import SessionLocal
 from app import price_book as PB
 from tests.test_makerchecker import finance_staff
 from tests.test_ads_auction import setup, advertiser, campaign, fake_provider  # noqa: F401  (autouse: no real payment link)
+
+
+pytestmark = pytest.mark.usefixtures("dated")   # advertisers are adults; the seed's people have no date
 
 
 def switch_on(c, admin):
@@ -13,7 +17,7 @@ def switch_on(c, admin):
     rid = r.json()["request"]["id"]
     assert c.post(f"/admin/approvals/requests/{rid}/approve", headers=admin).status_code == 403
     fin = finance_staff(c)
-    assert c.post(f"/admin/approvals/requests/{rid}/approve", json={"note": "ok"}, headers=fin).json()["status"] == "executed"
+    d = c.post(f"/admin/approvals/requests/{rid}/approve", json={"note": "ok"}, headers=fin).json(); assert d["status"] == "executed", d.get("result")
     assert c.get("/admin/ads/policy", headers=admin).json()["usePriceBook"] is True
 
 
