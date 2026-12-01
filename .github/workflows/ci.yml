@@ -6,6 +6,7 @@ on:
     branches: [main, develop, Krishna35250]   # every merge is tested; Krishna35250 = the one working branch (R43); deploying is a separate, manual workflow
   pull_request:
   workflow_call:          # lets the deploy workflows reuse these checks
+  workflow_dispatch:      # run on demand (e.g. the final tip, since commits carry [skip ci])
 
 # A newer push to the same pull request cancels the older run (saves Actions minutes; the old result is stale anyway).
 # Pushes to develop/main and runs called from the deploy workflows get their own group, so they are never cancelled.
