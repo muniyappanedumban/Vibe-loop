@@ -238,3 +238,22 @@ def test_logs_and_rolls_are_capped_but_counted():
     for i in range(260):
         st, _, res = mp.check({**st, "pos": {A: 0, B: 0}, "turn": A}, A, {"roll": True}, Fixed(1))
     assert len(st["rolls"]) == G.KEEP and st["rolls_n"] == 260 and len(st["log"]) == G.KEEP and st["log_n"] == 260
+
+
+# ---------------- chess computer opponent ----------------
+from app.game_rules import chess_ai
+
+
+def test_chess_ai_finds_mate_in_one_and_takes_a_free_queen():
+    st = fen("6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1")                 # back-rank mate: Ra8#
+    for lvl in (2, 3, 4):
+        assert chess_ai.best_move(st, lvl, random.Random(1)) == "a1a8"
+    st = fen("4k3/8/8/3q4/8/8/8/3RK3 w - - 0 1")                  # Rxd5 wins the queen
+    assert chess_ai.best_move(st, 3, random.Random(1)) == "d1d5"
+
+
+def test_chess_ai_always_plays_a_legal_move_at_every_level():
+    st = chess.start([A, B])
+    for lvl in (1, 2, 3, 4):
+        m = chess_ai.best_move(st, lvl, random.Random(lvl))
+        assert m in chess.legal_moves(st)
