@@ -310,7 +310,7 @@ except ImportError:  # stepup not on this build yet
 # members must be members of the parent group. Rooms are listed in the parent's settings; a room points to its parent.
 # Leaving or being removed from the parent removes you from every room in it (live revoke).
 class RoomIn(BaseModel):
-    title: str = Field(min_length=1, max_length=80); members: list[str] = Field(default_factory=list, max_length=1024)
+    title: str = Field(default="", max_length=80); members: list[str] = Field(default_factory=list, max_length=1024)   # R61: a room without a name is named for you
     onlyAdminsPost: bool = False
 
 
@@ -341,7 +341,7 @@ def create_room(cid: str, b: RoomIn, u: M.User = Depends(current_user), db: Sess
     if len(pg.get("rooms") or []) >= 50: raise HTTPException(400, "A group can have up to 50 rooms")
     ids = [i for i in dict.fromkeys(b.members) if i != u.id]
     if any(i not in p.members for i in ids): raise HTTPException(400, "Everyone in a room must be in the group")
-    r = M.Conv(title=" ".join(b.title.split())[:80], group=True, members=[u.id, *ids], created_by=u.id,
+    r = M.Conv(title=(" ".join(b.title.split()) or "Room")[:80], group=True, members=[u.id, *ids], created_by=u.id,
                state={u.id: {}, **{i: {} for i in ids}, G: {"owner": u.id, "admins": [a for a in pg["admins"] + [pg["owner"]] if a in ids],
                                                             "parent": p.id, "onlyAdminsPost": b.onlyAdminsPost}})
     db.add(r); db.flush()

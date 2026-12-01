@@ -152,7 +152,7 @@ def request_verify(b: VerifyIn, u: M.User = Depends(current_user), db: Session =
 
 
 class MemberIn(BaseModel):
-    handle: str = Field(min_length=2, max_length=60); role: str = Field(pattern="^(admin|manager|member|viewer|campaign_manager|creative_editor|analyst|lead_operator|billing_manager|read_only)$"); department: str | None = Field(default=None, max_length=60)
+    handle: str = Field(min_length=2, max_length=60); role: str = Field(default="member", pattern="^(admin|manager|member|viewer|campaign_manager|creative_editor|analyst|lead_operator|billing_manager|read_only)$"); department: str | None = Field(default=None, max_length=60)
 
 @router.post("/org/members")
 def invite(b: MemberIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

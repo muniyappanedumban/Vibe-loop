@@ -76,7 +76,7 @@ def tj(db: Session, t: GlowTrail, me: M.User, full: bool = False, prog: dict | N
 
 
 class TrailIn(BaseModel):
-    kind: Literal["trail", "skill"]; title: str = Field(min_length=3, max_length=80); about: str = Field(default="", max_length=300)
+    kind: Literal["trail", "skill"]; title: str = Field(default="", max_length=80); about: str = Field(default="", max_length=300)
     category: str = Field(default="", max_length=30); items: list[str] = Field(max_length=200); visibility: Literal["public", "unlisted"] = "public"
 
 def _check(db: Session, u: M.User, b: TrailIn) -> list[str]:
@@ -91,7 +91,7 @@ def _check(db: Session, u: M.User, b: TrailIn) -> list[str]:
 @router.post("/trails")
 def create(b: TrailIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, b.kind); ids = _check(db, u, b)
-    t = GlowTrail(kind=b.kind, owner_id=u.id, title=b.title.strip(), about=b.about.strip(), category=b.category, items=ids, visibility=b.visibility)
+    t = GlowTrail(kind=b.kind, owner_id=u.id, title=b.title.strip() or ("My skill journey" if b.kind == "skill" else "My trail"), about=b.about.strip(), category=b.category, items=ids, visibility=b.visibility)
     db.add(t); db.commit(); return tj(db, t, u, True)
 
 def _trail(db: Session, tid: str, u: M.User) -> GlowTrail:
@@ -105,7 +105,7 @@ def _trail(db: Session, tid: str, u: M.User) -> GlowTrail:
 def edit(tid: str, b: TrailIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t = _trail(db, tid, u)
     if t.owner_id != u.id: raise HTTPException(403, "Not yours")
-    _on(db, u, t.kind); t.items = _check(db, u, b); t.title, t.about, t.category, t.visibility = b.title.strip(), b.about.strip(), b.category, b.visibility
+    _on(db, u, t.kind); t.items = _check(db, u, b); t.title, t.about, t.category, t.visibility = b.title.strip() or t.title, b.about.strip(), b.category, b.visibility
     db.commit(); return tj(db, t, u, True)
 
 @router.delete("/trails/{tid}")

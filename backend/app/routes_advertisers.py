@@ -128,7 +128,7 @@ def cmp_json(c: A.Campaign) -> dict:
 class AdvIn(BaseModel):
     businessName: str = Field(min_length=2, max_length=120); legalName: str = Field(default="", max_length=160)
     email: str = Field(max_length=200, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$"); phone: str = Field(default="", max_length=30)
-    category: Literal[CATEGORIES]  # type: ignore[valid-type]
+    category: Literal[CATEGORIES] = "other"  # type: ignore[valid-type]   # R61: optional (not legal identity)
     website: str = Field(default="", max_length=300); address: __import__("app.india_types", fromlist=["INAddress"]).INAddress = ""
     taxId: str = Field(default="", max_length=40); representative: str = Field(default="", max_length=120)
 
@@ -194,7 +194,7 @@ def on_topup_paid(db: Session, o: M.Order) -> bool:
     return True
 
 class CampaignIn(BaseModel):
-    name: str = Field(min_length=2, max_length=120)
+    name: str = Field(default="", max_length=120)   # R61: optional; an empty name is given one (validate_campaign)
     type: Literal["sponsored_post", "profile_promotion"] = "sponsored_post"
     objective: Literal["reach", "engagement", "profile_visits", "clicks"] = "reach"
     postId: str | None = Field(default=None, max_length=40)
@@ -253,6 +253,7 @@ def km_between(a: tuple[float, float], b: tuple[float, float]) -> float:
     return 6371 * 2 * math.asin(math.sqrt(h))
 
 def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
+    if not b.name.strip(): b.name = f"Campaign {__import__('datetime').datetime.utcfromtimestamp(b.startAt / 1000):%d %b %Y}"   # R61: the name is optional
     pol = policy(db)
     if b.budget < pol["minBudget"]: raise HTTPException(400, f"Minimum budget is ₹{pol['minBudget'] / 100:g}")
     if b.endAt <= b.startAt: raise HTTPException(400, "End must be after start")
