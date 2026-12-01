@@ -36,7 +36,7 @@ STYLE_KEYS = {"font": str, "weight": int, "size": int, "color": str, "gradient":
 ANIMATIONS = ("none", "fade", "pop", "slide", "typewriter", "pulse")      # the app maps each to its own motion, Reduce Motion respected
 FONTS = ("NotoSans", "NotoSansTamil", "NotoSansDevanagari", "NotoSansTelugu")   # the fonts the app ships today (owner-approved, assets/fonts);
 # Kannada, Malayalam, Bengali, Gujarati, Gurmukhi, Oriya, Nastaliq and display fonts are new downloads: added here only after the owner's yes.
-NS, USERS = "sfTemplate", "sfUser"
+NS, USERS = "sfTemplate", "sfUser"   # sfUser = staff's "keep this person away" record: a moderation record, kept on erase like other staff actions
 KEEP = 20
 COLOR = re.compile(r"^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$")
 COORD = re.compile(r"-?\d{1,3}\.\d{3,}\s*[,;]\s*-?\d{1,3}\.\d{3,}")     # something that looks like lat,lng
@@ -125,7 +125,7 @@ def _save(db: Session, r: M.KV, doc: dict, a: M.User, what: str, reason: str = "
     doc["history"] = hist[:KEEP]
     r.value = doc
     from sqlalchemy.orm.attributes import flag_modified
-    flag_modified(r, "value")
+    flag_modified(r, "value"); _bump(db)
     audit(db, a.handle, f"smartfilter.{what}", f"{doc['id']} v{doc['version']} {doc['state']} {reason}"[:300])
 
 
@@ -177,7 +177,7 @@ def act(tid: str, action: str, b: dict = Body(default={}), a: M.User = Depends(S
 @router.delete("/admin/smart-filters/templates/{tid}")
 def remove(tid: str, b: dict = Body(default={}), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     reason = _reason(b); r = _row(db, tid, lock=True)
-    audit(db, a.handle, "smartfilter.delete", f"{tid} {r.value.get('name')} ({reason})"[:300]); db.delete(r); db.commit(); return {"ok": True}
+    audit(db, a.handle, "smartfilter.delete", f"{tid} {r.value.get('name')} ({reason})"[:300]); db.delete(r); _bump(db); db.commit(); return {"ok": True}
 
 
 @router.put("/admin/smart-filters/users/{uid}")
@@ -193,6 +193,24 @@ def user_access(uid: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: S
 
 
 # ---------------------------------------------------------------- the app
+def _bump(db: Session):
+    """Catalogue version: every save/delete moves it, so the cached published list is never stale past the change."""
+    r = db.get(M.KV, ("sfMeta", "ver")); n = int(((r.value if r else None) or {}).get("n", 0)) + 1
+    db.merge(M.KV(ns="sfMeta", key="ver", value={"n": n}))
+
+
+def _published(db: Session) -> list[dict]:
+    """vibeloop2 R50 read (MED, scale): the app's list is read on every editor open, so the published templates are cached (60 s, keyed by the
+    catalogue version) WITHOUT their history; only plans/type/animated are kept beside the public shape for the per-person filter."""
+    from .cache import cache
+    r = db.get(M.KV, ("sfMeta", "ver")); ver = int(((r.value if r else None) or {}).get("n", 0))
+    def build():
+        rows = db.scalars(select(M.KV.value).where(M.KV.ns == NS)).all()
+        return [{"doc": out(d, staff=False), "plans": d.get("plans") or [], "type": d.get("type"), "animated": bool(d.get("animated"))}
+                for d in rows if d.get("state") == "published"]
+    return cache.get_or_set(f"sf:pub:{ver}", 60, build)
+
+
 def _plans(db: Session, u: M.User) -> set[str]:
     return set(db.scalars(select(M.Subscription.plan_id).where(M.Subscription.user_id == u.id, M.Subscription.status == "active")))
 
@@ -214,9 +232,7 @@ def catalogue(mode: str = Query("glow", pattern="^(hush|glow)$"), lang: str | No
     on = {t for t in TYPES if sw["smartFilters"] and kinds[t] and setting(db, f"defaults.{mode}.smartFilters.{t}", u) is True}
     if not on or db.get(M.KV, (USERS, u.id)): return {"types": [], "templates": [], "switches": {**sw, "weatherInfo": False}}
     plans = _plans(db, u)
-    rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS))]
-    items = [out(d, staff=False) for d in rows if d.get("state") == "published" and d.get("type") in on and (not d.get("plans") or plans & set(d["plans"]))
-             and (sw["sfAnimatedText"] or not d.get("animated"))]
+    items = [p["doc"] for p in _published(db) if p["type"] in on and (not p["plans"] or plans & set(p["plans"])) and (sw["sfAnimatedText"] or not p["animated"])]
     if not sw["sfMultilingual"]: items = [{**i, "text": {"en": (i.get("text") or {}).get("en") or next(iter((i.get("text") or {}).values()), "")}} for i in items]
     elif lang in LANGS: items = sorted(items, key=lambda i: lang not in (i.get("text") or {}))   # the person's language first
     return {"types": sorted(on), "templates": items[:2000],
