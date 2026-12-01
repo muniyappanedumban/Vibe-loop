@@ -28,6 +28,8 @@ from .perms import perm
 from . import ad_zones as ZN  # noqa: E402  #177 ZoneLock for paid campaigns
 from . import campaign_reports as CR  # noqa: E402  #179 report extensions
 router = APIRouter()
+from . import app_installs as _AI  # noqa: E402  #178 app-install campaigns
+router.include_router(_AI.router)
 router.include_router(ZN.router)
 # mounted here so main.py stays untouched; first, so /business/campaigns/{cid}/creatives wins over /business/campaigns/{cid}/{action}
 router.include_router(CRV.router)
@@ -141,7 +143,7 @@ def on_topup_paid(db: Session, o: M.Order) -> bool:
 class CampaignIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     type: Literal["sponsored_post", "profile_promotion"] = "sponsored_post"
-    objective: Literal["reach", "engagement", "profile_visits", "clicks"] = "reach"
+    objective: Literal["reach", "engagement", "profile_visits", "clicks", "app_installs"] = "reach"
     postId: str | None = Field(default=None, max_length=40)
     creative: dict = Field(default_factory=dict)
     pricing: Literal["cpm", "fixed"] = "cpm"
@@ -202,6 +204,7 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     cr = b.creative or {}
     if cr.get("url") and not str(cr["url"]).startswith("https://"): raise HTTPException(400, "Landing page must be https://")
     from .business_brands import check_campaign_brand; check_campaign_brand(db, a.id, cr)   # A01: one of this business's own brands
+    from . import app_installs as AI; AI.validate(b.objective, cr)  # #178 store links
     t = b.targeting or {}
     bad = set(t) - {"countries", "interests", "adultsOnly", "category", "zone", "radius", "polygon"}
     if bad: raise HTTPException(400, f"Unsupported targeting: {', '.join(sorted(bad))} (only country, zone, radius, map area, interests, adultsOnly)")
@@ -273,7 +276,8 @@ def report(db: Session, c: A.Campaign) -> dict:
         if f: x[f] += n
         x["spend"] += int(cost)
     refunded = int(db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(A.AdWalletEntry.campaign_id == c.id, A.AdWalletEntry.kind == "refund")) or 0)
-    return {**cmp_json(c), **CR.extended(db, c), "reach": reach, "reachNote": "Unique signed-in viewers (deduplicated).", "refunded": refunded, "byDay": list(days.values()),
+    extra = {"appInstalls": _AI.funnel(db, c)} if c.objective == "app_installs" else {}
+    return {**cmp_json(c), **CR.extended(db, c), **extra, "reach": reach, "reachNote": "Unique signed-in viewers (deduplicated).", "refunded": refunded, "byDay": list(days.values()),
             "metricsNote": "Impressions count once per viewer per hour; clicks, views and completions once per viewer per day. Completions are never charged."}
 
 @router.get("/business/campaigns/{cid}/report")
