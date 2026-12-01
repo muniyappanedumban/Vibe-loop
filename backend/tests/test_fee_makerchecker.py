@@ -21,7 +21,7 @@ def test_off_by_default_the_fee_applies_at_once(client, admin):
 
 
 def test_fee_change_waits_for_a_second_person(client, admin):
-    client.put("/admin/money/settings", json={"platformFees": True}, headers=admin)
+    client.put("/admin/money/settings", json={"platformFees": True, "feePercent": 8}, headers=admin)   # the default is 0 (spec §13, 317694a5); the owner set 8
     mc_on(client, admin); fin = finance_staff(client)
     r = client.put("/admin/money/settings", json={"feePercent": 15}, headers=fin)
     assert r.status_code == 202 and r.json()["approvalRequired"] and fee() == 8            # pending: nothing changed yet
@@ -33,7 +33,7 @@ def test_fee_change_waits_for_a_second_person(client, admin):
 
 
 def test_rejected_fee_change_never_applies(client, admin):
-    client.put("/admin/money/settings", json={"platformFees": True}, headers=admin)
+    client.put("/admin/money/settings", json={"platformFees": True, "feePercent": 8}, headers=admin)   # the default is 0 (spec §13, 317694a5); the owner set 8
     mc_on(client, admin); fin = finance_staff(client)
     rid = client.put("/admin/money/settings", json={"feePercent": 3}, headers=fin).json()["request"]["id"]
     assert client.post(f"/admin/approvals/requests/{rid}/reject", json={"note": "not approved: too low"}, headers=admin).status_code == 200 and fee() == 8

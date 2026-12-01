@@ -105,7 +105,7 @@ def test_a_refund_is_settled_once_when_two_settle_it_at_the_same_moment(client, 
     oid = _order(amount=10000); rid = client.post("/admin/money/refunds", json={"orderId": oid, "reason": "late"}, headers=admin).json()["id"]
     out = []
     with SessionLocal() as hold:
-        hold.get(R.Refund, rid, with_for_update=True)      # the webhook's transaction, stopped while it holds the refund
+        RR.locked_refund(hold, rid)                         # the webhook's transaction (order, then refund), stopped while it holds them
         t = threading.Thread(target=lambda: out.append(client.put(f"/admin/money/refunds/{rid}", json={"status": "processed", "providerRef": "rf_hand"}, headers=admin).status_code))
         t.start(); time.sleep(0.6); assert not out, "the manual settle must wait for the refund's lock"
         RR.on_refund_event(hold, "razorpay", {"refundId": rid, "status": "processed", "ref": "rf_hook"}); hold.commit()
@@ -127,7 +127,7 @@ def test_sync_holds_no_refund_lock_while_it_asks_the_provider(client, admin, mon
     rids = []
     for _ in range(2):
         oid = _order(amount=10000); rid = client.post("/admin/money/refunds", json={"orderId": oid, "reason": "late"}, headers=admin).json()["id"]
-        with SessionLocal() as db: db.get(R.Refund, rid).status = "processing"; db.commit()
+        with SessionLocal() as db: x = db.get(R.Refund, rid); x.status, x.provider_ref = "processing", f"rfnd_{rid}"; db.commit()   # sent: the gateway's refund id is known, so the sync asks refund_status
         rids.append(rid)
     blocked = []
     def status(cfg, ref):
@@ -141,4 +141,4 @@ def test_sync_holds_no_refund_lock_while_it_asks_the_provider(client, admin, mon
     monkeypatch.setattr(razorpay, "refund_status", status)
     with SessionLocal() as db:
         done = RR.sync_processing(db); db.commit()
-    assert done["settled"] >= 2 and blocked == [], blocked
+    assert done["settled"] >= 2 and blocked == [], (done, blocked)

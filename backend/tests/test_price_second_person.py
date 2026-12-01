@@ -105,9 +105,12 @@ def test_dropping_a_draft_forgets_who_wrote_it(client, admin):
     with SessionLocal() as db:      # start from a book with no drafts: an earlier case may have left one written by this approver on another line
         for i in db.query(PB.PriceItem).filter(PB.PriceItem.draft.is_not(None)): i.draft, i.draft_by = None, ""; PB._clear_authors(db, i.code)
         db.commit()
-    h = as_role(client, "finance_approver"); draft(client, h); client.delete(f"/admin/prices/{A}/draft", headers=h); draft(client, admin)
+    h = as_role(client, "finance_approver"); draft(client, h)
+    # dropping a draft is pricing.delete, which an approver doesn't hold (403): the owner drops it
+    assert client.delete(f"/admin/prices/{A}/draft", headers=h).status_code == 403 and client.delete(f"/admin/prices/{A}/draft", headers=admin).status_code == 200
+    draft(client, admin)
     r = approve(client, ask(client, admin), h).json()
-    assert r["status"] == "executed" and live()[0] == 700, r      # the request's result says why if it failed
+    assert r["status"] == "executed" and live()[0] == 700, r.get("result")      # the request's result says why if it failed
 
 def test_a_draft_from_before_ids_were_kept_is_matched_by_handle(client, admin):
     h = as_role(client, "finance_approver"); draft(client, h)

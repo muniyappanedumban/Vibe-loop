@@ -1,6 +1,6 @@
 """Owner decision 50 (29 Nov, OWNER_DECISIONS_2026-11-29b): a stop goes on with one person and at once; it comes off by the owner or by two people."""
 import pytest
-from app import models as M, promo_settings as PS, reach_stop as RS
+from app import models as M, promo_settings as PS, reach_stop as RS, makerchecker as MCm
 from app.db import SessionLocal
 from tests.test_admin_roles import as_role
 
@@ -25,7 +25,12 @@ def test_off_needs_two(client, admin, key, mc):
 @pytest.mark.parametrize("key", KEYS)
 def test_the_owner_alone_may(client, admin, key): put(client, admin, key, {"on": True}); assert put(client, admin, key, {"on": False}).status_code == 200 and not on(key)
 @pytest.mark.parametrize("value", [{}, {"on": None}, {"on": 0}, {"on": ""}, {"off": True}])
-def test_no_way_round_by_an_odd_value(client, admin, value): h = pressers(client); put(client, h, "payouts", {"on": True}); assert put(client, h, "payouts", value).status_code == 202 and on("payouts")
+def test_no_way_round_by_an_odd_value(client, admin, value):
+    """7328ed47 (vibeloop3): an odd value is refused (400) before any approval is asked, so it can't start one either; the stop stays on."""
+    h = pressers(client); put(client, h, "payouts", {"on": True})
+    with SessionLocal() as db: before = db.query(MCm.ApprovalRequest).count()
+    assert put(client, h, "payouts", value).status_code == 400 and on("payouts")
+    with SessionLocal() as db: assert db.query(MCm.ApprovalRequest).count() == before
 def test_pressing_it_again_changes_nothing(client, admin): h = pressers(client); put(client, h, "payouts", {"on": True}); assert put(client, h, "payouts", {"on": True, "note": "x"}).status_code == 200 and on("payouts")
 def test_off_when_it_was_off_asks_nobody(client, admin): h = pressers(client); assert put(client, h, "payouts", {"on": False}).status_code == 200
 def test_a_rejected_request_leaves_it_on(client, admin):

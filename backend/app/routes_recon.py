@@ -197,12 +197,11 @@ def _unsettle(db: Session, r: R.Refund, o: M.Order | None, ref: str | None, by: 
 
 def on_refund_event(db: Session, provider: str, ev: dict) -> R.Refund | None:
     """Verified provider refund webhook → settle our refund (idempotent)."""
-    r = db.get(R.Refund, ev["refundId"], with_for_update=True, populate_existing=True)      # held: a webhook or the sync settling it at the same moment waits, then sees it settled
+    r, _ = locked_refund(db, ev["refundId"])   # order row, then refund row, as every money path: a manual settle at the same moment waits, then sees it settled (no deadlock)
     if not r or (r.status == "processed") or (r.status == "failed" and ev["status"] != "processed"): return r
     o = db.get(M.Order, r.order_id)
     if not o or o.provider != provider: return None
     if ev["status"] == "failed":   # the gateway contradicted itself about this one: an old "failed" that comes once more frees nothing; only the poll, or a second person, calls it failed
-        r, _ = locked_refund(db, r.id)
         if _held_again(db, r.id): return r
     finalize(db, r, ev["status"], ev.get("ref"), f"webhook:{provider}")
     return r
