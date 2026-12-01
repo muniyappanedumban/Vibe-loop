@@ -54,6 +54,7 @@ export async function flush() {
         set(s => ({ items: s.items.filter(x => x.id !== it.id), online: true }));
         listeners.forEach(fn => fn(it, res));
       } catch (e: any) {
+        if (!stillMine(it)) { patch(it.id, { status: 'queued', error: undefined }); break; }   // an account switch, not a lost connection
         if (isNetworkError(e)) { patch(it.id, { status: 'queued', error: 'Waiting for connection' }); set(() => ({ online: false })); break; }
         const tries = moved ? 0 : it.tries ?? 0; const wait = nextDelay(e?.status, tries, e?.retryAfter);   // progress starts the count again
         if (wait != null) { patch(it.id, { status: 'queued', tries: tries + 1, nextAt: Date.now() + wait, error: 'Trying again soon' }); continue; }
