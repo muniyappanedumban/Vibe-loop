@@ -49,10 +49,16 @@ def _live(c: GroupCall) -> list[dict]:
     return [p for p in (c.participants or []) if not p.get("leftAt") and (t - p["joinedAt"] < GRACE_MS or hub.online(p["id"]))]
 
 
-def _state(db: Session, c: GroupCall) -> dict:
-    live = _live(c); users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([p["id"] for p in live] or [""])))}
+def _state(db: Session, c: GroupCall, viewer: str | None = None) -> dict:
+    live = [p for p in _live(c) if viewer is None or p["id"] == viewer or not blocked_between(db, viewer, p["id"])]; users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([p["id"] for p in live] or [""])))}
     return {"callId": c.id, "convId": c.conv_id, "media": c.media, "startedAt": c.started_at,
             "participants": [{**user_json(users[p["id"]]), "joinedAt": p["joinedAt"]} for p in live if p["id"] in users]}
+
+
+def _seen_by(db: Session, uid: str, ids: list[str]) -> list[str]:
+    """Blocked pairs in one group call (vibeloop5 row, 1 Dec): neither hears, sees, reads or is told about the other.
+    The block does not remove anyone from the call or the group; it only keeps the two apart inside it."""
+    return [i for i in ids if i != uid and not blocked_between(db, uid, i)]
 
 
 def _set(c: GroupCall, uid: str, **kw):
@@ -83,16 +89,16 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         if media not in ("audio", "video"): return err("bad_request", "media must be audio or video", t)
         if not conv or not conv.group or u.id not in (conv.members or []): return err("not_found", "Group not found", t)
         if (c := active_for(db, conv.id)):
-            db.commit(); return {"type": "call.group.exists", **_state(db, c)}
+            db.commit(); return {"type": "call.group.exists", **_state(db, c, u.id)}
         c = GroupCall(conv_id=conv.id, started_by=u.id, media=media, participants=[{"id": u.id, "joinedAt": now_ms(), "leftAt": None}])
         db.add(c); db.commit()
-        others = [m for m in conv.members if m != u.id]
+        others = _seen_by(db, u.id, list(conv.members))   # nobody is rung (or pushed) by someone they blocked, or who blocked them
         publish(others, {"type": "call.group.ring", "callId": c.id, "convId": conv.id, "title": conv.title or "Group", "from": user_json(u), "media": media})
         from . import push
         for m in others:
             if not hub.online(m):
                 push.queue(m, "group_call", f"{u.name} started a group call", conv.title or "Group call", {"kind": "group_call", "route": "GroupCall", "params": {"callId": c.id, "convId": conv.id, "media": media, "title": conv.title or "Group call", "ring": True, "from": {"name": u.name}}})
-        return {"type": "call.group.state", **_state(db, c)}
+        return {"type": "call.group.state", **_state(db, c, u.id)}
     c = db.get(GroupCall, str(msg.get("callId", ""))[:40], with_for_update=True)
     conv = db.get(M.Conv, c.conv_id) if c else None
     if not c or not conv or u.id not in (conv.members or []): return err("not_found", "Call not found", t)
@@ -106,10 +112,10 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
             ps = [dict(p) for p in (c.participants or []) if p["id"] != u.id or p.get("leftAt")]
             ps.append({"id": u.id, "joinedAt": now_ms(), "leftAt": None}); c.participants = ps
         db.commit()
-        publish([i for i in ids if i != u.id], {"type": "call.group.joined", "callId": c.id, "user": user_json(u)})
+        publish(_seen_by(db, u.id, ids), {"type": "call.group.joined", "callId": c.id, "user": user_json(u)})
         from .group_call_rooms import after_join  # #298: past 6 people → everyone moves to the SFU
         after_join(db, c, u, sorted(set(ids) | {u.id}))
-        return {"type": "call.group.state", **_state(db, c)}
+        return {"type": "call.group.state", **_state(db, c, u.id)}
     if u.id not in ids: return err("bad_state", "Join the call first", t)
     if t == "call.group.signal":
         to = str(msg.get("to", ""))[:40]; kind = msg.get("kind")
@@ -124,16 +130,16 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         db.commit(); publish([to], out); return None
     if t == "call.group.status":
         st = msg.get("state") if isinstance(msg.get("state"), dict) else {}
-        db.commit(); publish([i for i in ids if i != u.id], {"type": "call.group.status", "callId": c.id, "by": u.id, "state": {k: bool(st[k]) for k in ("muted", "camOff", "hand") if k in st}}); return None
+        db.commit(); publish(_seen_by(db, u.id, ids), {"type": "call.group.status", "callId": c.id, "by": u.id, "state": {k: bool(st[k]) for k in ("muted", "camOff", "hand") if k in st}}); return None
     if t == "call.group.chat":  # HGV2-18 in-call chat: relayed to the people in the call only, never stored
         text = str(msg.get("text", "")).strip()[:300]
         if not text: return err("bad_request", "text required", t)
         if u.id not in ids: return err("bad_state", "Join the call first", t)
-        db.commit(); publish([i for i in ids if i != u.id], {"type": "call.group.chat", "callId": c.id, "from": user_json(u), "text": text, "at": now_ms()})
+        db.commit(); publish(_seen_by(db, u.id, ids), {"type": "call.group.chat", "callId": c.id, "from": user_json(u), "text": text, "at": now_ms()})
         return {"type": "call.group.chat.sent", "callId": c.id, "text": text}
     if t == "call.group.leave":
         _set(c, u.id, leftAt=now_ms()); ended = _end_if_empty(db, c); db.commit()
-        publish([i for i in ids if i != u.id], {"type": "call.group.left", "callId": c.id, "userId": u.id})
+        publish(_seen_by(db, u.id, ids), {"type": "call.group.left", "callId": c.id, "userId": u.id})
         if ended: publish(list(conv.members), {"type": "call.group.ended", "callId": c.id, "convId": conv.id})
         return {"type": "call.group.left", "callId": c.id, "userId": u.id}
     return err("unknown", f"Unknown frame type {t}", t)
@@ -146,7 +152,7 @@ def group_active(convId: str = Query(..., max_length=40), u: M.User = Depends(cu
     conv = db.get(M.Conv, convId)
     if not conv or u.id not in (conv.members or []): raise HTTPException(404, "Group not found")
     c = active_for(db, conv.id); db.commit()
-    return {"call": _state(db, c) if c else None, "max": _max(db, u)}
+    return {"call": _state(db, c, u.id) if c else None, "max": _max(db, u)}
 
 
 @router.get("/admin/calls/group")
