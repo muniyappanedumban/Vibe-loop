@@ -31,3 +31,9 @@ def test_no_secret_reaches_a_log_line(client, logged):
     text = logged.getvalue(); assert len(text) > 200, "nothing was captured, so nothing is proven"
     leaks = [s[:6] + "…" for s in secrets if s and s in text]
     assert not leaks, (leaks, [l[:300] for l in text.splitlines() if any(s and s in l for s in secrets)][:5])
+
+
+def test_plain_words_stay_readable():
+    """vibeloop2 LOW on 99b09ce0: prose with a colon keeps its meaning; only key-name forms are hidden."""
+    for t in ("Invalid token: expired", "password: too short", "reset token: not found", "monkey: banana", "max_tokens=500"): assert logsafe.redact(t) == t, t
+    for t in ("keySecret: abc123", "apiKey: zz9", "client_secret: cs", "webhookSecret=q", "token=abc"): assert "[REDACTED]" in logsafe.redact(t), t
