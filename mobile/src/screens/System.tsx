@@ -12,7 +12,8 @@ import { Icon } from '../components/Icon';
 import { useStore } from '../store/useStore';
 import { KycStatusCard } from './PayoutDetails';
 import { confirmsHandle } from '../lib/confirmHandle';
-import { useUploadQuality, UPLOAD_QUALITY, QUALITY_NOTE } from '../lib/uploadQuality';
+import { useUploadQuality, UPLOAD_QUALITY, qualitySub, qualityNote } from '../lib/uploadQuality';
+import { useConfig } from '../lib/config';
 import { ago } from '../lib/util';
 import { online, useSession, call } from '../lib/api';
 import { signOut, refresh } from '../lib/sync';
@@ -106,7 +107,7 @@ function Grp({ deep, i, id, title, children }: { deep: boolean; i: number; id: s
 }
 export function Settings({ route, navigation }: any) {
   const sec: string | undefined = route?.params?.section; const show_ = (k: string) => !sec || sec === k;
-  const st = useStore(); const s = st.settings; const set = st.setSetting; const uq = useUploadQuality();
+  const st = useStore(); const s = st.settings; const set = st.setSetting; const uq = useUploadQuality(); const cfgLimits = useConfig(c => c.cfg.limits);
   const { toast, show } = useToast();
   const demo = useSession(x => x.mode === 'demo'); const handle = useSession(x => x.accounts.find(a => a.id === x.activeId)?.handle) ?? st.user.handle;
   const [ask, setAsk] = useState(false); const [typed, setTyped] = useState(''); const [sending, setSending] = useState(false);
@@ -158,7 +159,7 @@ export function Settings({ route, navigation }: any) {
           <Card>
             <Text style={T.tiny}>{$t("app.screens.System.upload_quality", "UPLOAD QUALITY")}</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10, flexWrap: 'wrap' }}>{UPLOAD_QUALITY.map(o => <Chip key={o.key} label={o.label} active={uq.q === o.key} onPress={() => uq.set(o.key)} />)}</View>
-            <Text style={[T.small, { marginBottom: 10 }]}>{UPLOAD_QUALITY.find(o => o.key === uq.q)?.sub}. {QUALITY_NOTE}</Text>
+            <Text style={[T.small, { marginBottom: 10 }]}>{qualitySub(uq.q, cfgLimits)}. {qualityNote(cfgLimits)}</Text>
           </Card>
         </Grp> : null}
         {show_('monetisation') ? <Grp deep={!!sec} i={4} id="monetisation" title={$t("app.screens.System.monetisation", "Monetisation")}>

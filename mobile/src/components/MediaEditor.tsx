@@ -3,6 +3,7 @@
 import { t as $t } from '../lib/config';
 import { MoModal } from '../lib/motion';
 import React, { useMemo, useRef, useState } from 'react';
+import { Mo } from '../lib/motionKit';
 import { View, Text, Pressable, Modal, ScrollView, StyleSheet, PanResponder, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C } from '../theme/tokens';
@@ -32,11 +33,11 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
   const srcAr = rotatedAr(it?.file.width, it?.file.height, e.rotate);
   const api = toApiEdit(e, it?.file.width, it?.file.height);
   const crop = cropOf(e, srcAr) ?? { x: 0, y: 0, w: 1, h: 1 };
-  // drag moves the crop window; the frame shows exactly what will be posted
-  const start = useRef({ cx: 0.5, cy: 0.5 }); const eRef = useRef(e); eRef.current = e; const cropRef = useRef(crop); cropRef.current = crop;
+  // drag moves the crop window; the frame shows exactly what will be posted (R72: each drag replays the crop-grid fade)
+  const start = useRef({ cx: 0.5, cy: 0.5 }); const [dragN, setDragN] = useState(0); const eRef = useRef(e); eRef.current = e; const cropRef = useRef(crop); cropRef.current = crop;
   const pan = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => true, onMoveShouldSetPanResponder: () => true,
-    onPanResponderGrant: () => { start.current = { cx: eRef.current.cx, cy: eRef.current.cy }; },
+    onPanResponderGrant: () => { setDragN(n => n + 1); start.current = { cx: eRef.current.cx, cy: eRef.current.cy }; },
     onPanResponderMove: (_, g) => {
       const c = cropRef.current; const RW = frameW / c.w; const RH = RW / srcAr;
       const fx = eRef.current.flip ? -1 : 1;
@@ -67,7 +68,7 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
         <View style={st.stage}>
           <View {...pan.panHandlers} accessibilityLabel={$t("app.components.MediaEditor.drag_to_position_the_crop", "Drag to position the crop")} style={{ width: frameW }}>
             <EditedMedia uri={it.file.uri} kind={it.file.kind} edit={api ?? { rotate: 0, flip: false, srcAr }} width={frameW} radius={18} play />
-            <View pointerEvents="none" style={StyleSheet.absoluteFill}>{[1, 2].map(i => <View key={'v' + i} style={[st.grid, { left: `${(i * 100) / 3}%`, top: 0, bottom: 0, width: 1 }]} />)}{[1, 2].map(i => <View key={'h' + i} style={[st.grid, { top: `${(i * 100) / 3}%`, left: 0, right: 0, height: 1 }]} />)}</View>
+            <Mo motionKey="glow.r72_create_make_crop_grid_fade" trigger={dragN} style={StyleSheet.absoluteFill}><View pointerEvents="none" style={StyleSheet.absoluteFill}>{[1, 2].map(i => <View key={'v' + i} style={[st.grid, { left: `${(i * 100) / 3}%`, top: 0, bottom: 0, width: 1 }]} />)}{[1, 2].map(i => <View key={'h' + i} style={[st.grid, { top: `${(i * 100) / 3}%`, left: 0, right: 0, height: 1 }]} />)}</View></Mo>
           </View>
           <Text style={st.hint}>{e.zoom > 1 || e.aspect !== 'orig' ? 'Drag to move the crop' : 'Pick a size, then drag to position'}</Text>
         </View>

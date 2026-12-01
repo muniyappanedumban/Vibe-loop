@@ -6,7 +6,7 @@ import { Fx, useMotion } from '../lib/motion';
 // Content hub (admin-managed CMS): Help Hub, House Rules, Privacy Promise, Data Receipt, Our Story, SOS Lane, Hit Us Up,
 // Glow/Hush Guide, Get the Apps, The Loopdown / Hush Notes (blog), Fresh Wire (news). Plus Speak Up, Vouches, Real Talk.
 import { Swing, PriceChange, Drop, Stamp } from '../lib/motionKit';
-import { Pop, Rise } from '../lib/motionKit';
+import { Pop, Rise, Mo } from '../lib/motionKit';
 import { lensOf } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { GrievanceOfficerCard } from './Dpdp';
@@ -253,6 +253,7 @@ export function ProductView({ navigation, route }: any) {
       <Text style={{ marginTop: 6, lineHeight: 21 }}>{p.desc}</Text>
       {p.owned ? <Drop motionKey="glow.file_download" style={{ marginTop: 12 }}><Btn title={$t("app.screens.Hub.open_your_file", "Open your file")} icon="download" onPress={() => openPurchase(p.id, show)} /></Drop>
         : <>{p.price.amount > 0 ? <RefundRule creatorId={p.creatorId} /> : null}<Pop motionKey="glow.add_to_cart" trigger={buyTap} style={{ marginTop: 12 }}><Btn title={p.price.amount === 0 ? 'Get it' : 'Buy'} onPress={() => { setBuyTap(n => n + 1); checkout('/store/orders', { productId: p.id }, show); }} /></Pop></>}
+      {p.kind === 'physical' && typeof p.stock === 'number' && p.stock > 0 && p.stock <= 5 ? <Mo motionKey="glow.r72_kiosk_shop_paid_files_stock_low_pulse" style={{ marginTop: 6, alignSelf: 'flex-start' }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t("app.screens.Hub.only_n_left", "Only {n} left").replace('{n}', String(p.stock))}</Text></Mo> : null}
       {p.locked ? <Text style={[T.small, { marginTop: 6 }]}>🔒 The file unlocks after your payment is confirmed.</Text> : null}
       {p.owned ? <Stamp motionKey="glow.buy_unlock" style={{ marginTop: 6, alignSelf: 'flex-start' }}><Text style={T.small} accessibilityLabel={$t("app.screens.Hub.unlocked", "Unlocked")}>🔓 Unlocked — it's yours</Text></Stamp> : null}
       {f.productReviews !== false ? <Section title={`Real Talk · ${r.count}${r.avg ? ` · ${Number(r.avg).toFixed(1)}★` : ''}`}>

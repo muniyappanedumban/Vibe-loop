@@ -1,6 +1,6 @@
 // Live Lane — upcoming lives & reminders (broadcast itself needs a media server). Admin-switchable.
 import { t as $t } from '../lib/config';
-import { Shine } from '../lib/motionKit';
+import { Shine, Mo } from '../lib/motionKit';
 import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, TextInput, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -37,7 +37,7 @@ export function Live({ navigation }: any) {
           <Card key={l.id} style={{ marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}>
             <Thumb hue={l.hue} w={64} h={84} radius={14} />
             <View style={{ flex: 1 }}><Text style={T.h3}>{l.title}</Text><Text style={T.small}>{c.name} · starts in {left(l.at)}</Text></View>
-            <Btn small title={on ? 'Reminded' : 'Remind'} kind={on ? 'lime' : 'ghost'} icon="bell" onPress={() => st.remind(l.id)} />
+            <Mo motionKey="glow.r72_glow_live_live_reminder_bell" trigger={on}><Btn small title={on ? 'Reminded' : 'Remind'} kind={on ? 'lime' : 'ghost'} icon="bell" onPress={() => st.remind(l.id)} /></Mo>
           </Card>); })}
       </Section>}
     </Screen>
@@ -67,7 +67,7 @@ function ScheduledLives({ navigation }: any) {
       <Text style={T.h3}>{v.title}</Text><Text style={T.small}>{v.host?.name ?? ''} {startsIn(v.at, Date.now())} · {v.reminders} {$t("app.screens.LiveLane.reminded", "reminded")}</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
         {v.mine ? <>{canStart(v.at, Date.now()) ? <Btn small title={$t("app.screens.LiveLane.go_live_2", "Go live")} icon="bolt" onPress={() => start(v)} /> : null}<Btn small kind="ghost" title={$t("app.screens.LiveLane.cancel", "Cancel")} onPress={() => cancel(v)} /></>
-          : <Btn small title={v.remindMe ? 'Reminded' : 'Remind me'} kind={v.remindMe ? 'lime' : 'ghost'} icon="bell" onPress={() => remind(v)} />}
+          : <Mo motionKey="glow.r72_glow_live_live_reminder_bell" trigger={!!v.remindMe}><Btn small title={v.remindMe ? 'Reminded' : 'Remind me'} kind={v.remindMe ? 'lime' : 'ghost'} icon="bell" onPress={() => remind(v)} /></Mo>}
       </View>
     </Card>)}
     {list && !list.length ? <Text style={T.small}>{$t("app.screens.LiveLane.no_upcoming_lives_yet", "No upcoming lives yet.")}</Text> : null}

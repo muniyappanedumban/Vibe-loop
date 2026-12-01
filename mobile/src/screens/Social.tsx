@@ -14,6 +14,7 @@ import { OfflinePill } from '../components/OfflinePill';
 import { withParams } from '../components/RouteGuard';
 import { BlinkStickers } from '../components/BlinkStickers';
 import React, { useEffect, useRef, useState } from 'react';
+import { Mo } from '../lib/motionKit';
 import { BoostedTag } from './Boost';
 import { FadeInUp, SkeletonCard, Pulse, Fx, useMotion } from '../lib/motion';
 import { View, Text, Pressable, ScrollView, StyleSheet, FlatList, useWindowDimensions, TextInput } from 'react-native';
@@ -517,7 +518,7 @@ function SparksScreen({ navigation, route }: any) {
       <View style={StyleSheet.absoluteFill}>{isAudioUrl(sp.mediaUrl) ? <View style={{ flex: 1, backgroundColor: `hsl(${sp.hue}, 55%, 32%)`, alignItems: 'center', justifyContent: 'center', padding: 30 }} accessibilityLabel={$t("app.screens.Social.voice_blink", "Voice Blink")}><Icon name="music" size={56} color="#fff" /><View style={{ width: '90%', marginTop: 20 }}><VoicePlayer uri={mediaUri(sp.mediaUrl)!} me /></View></View> : isVideoUrl(sp.mediaUrl) ? <VideoClip key={sp.id} uri={mediaUri(sp.mediaUrl)!} lens={lensOf(sp)} city={sp.place} h={2000} sound active={!held} /> : <Media uri={mediaUri(sp.mediaUrl)} hue={sp.hue} lens={lensOf(sp)} city={sp.place} h={2000} />}<CanvasText stickers={(sp as any).layers} base={30} play={!held} /></View>
       <Pressable style={StyleSheet.absoluteFill} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} onLongPress={() => {}} delayLongPress={250} onPress={e => { const x = (e.nativeEvent as any).locationX ?? 300; x < 120 ? setI(Math.max(0, i - 1)) : advance(); }} />
       <View style={{ position: 'absolute', top: ins.top + 8, left: 12, right: 12 }} pointerEvents="box-none">
-        <View style={{ flexDirection: 'row', gap: S.xs }}>{st.sparks.map((_, j) => <View key={j} style={s.progBg}><View style={[s.progFg, { width: `${j < i ? 100 : j === i ? Math.min(100, prog * 100) : 0}%` }]} /></View>)}</View>
+        <Mo motionKey="glow.r72_blinks_stories_hold_to_pause_dim" trigger={held}><View style={{ flexDirection: 'row', gap: S.xs }}>{st.sparks.map((_, j) => <View key={j} style={s.progBg}><View style={[s.progFg, { width: `${j < i ? 100 : j === i ? Math.min(100, prog * 100) : 0}%` }]} /></View>)}</View></Mo>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: S.md }}>
           <Avatar name={c.name} hue={c.hue} size={36} />
           <Text style={{ color: '#fff', fontWeight: '700' }}>{c.name}</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{ago(sp.at)}</Text>{(sp as any).boosted ? <BoostedTag label={(sp as any).boostLabel} /> : null}{sp.by === 'me' ? <Pressable onPress={() => navigation.navigate('BoostCreate', { targetKind: 'blink', targetId: sp.id, title: sp.text })} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.boost_this_blink", "Boost this Blink")} hitSlop={8}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12, opacity: 0.9 }}>⚡ Boost</Text></Pressable> : null}
@@ -547,7 +548,7 @@ function SparksScreen({ navigation, route }: any) {
       </View>
       <SparkExtras id={sp.id} mine={sp.by === 'me'} bottom={ins.bottom + 140} onSent={m => setSentMsg(m)} onTyping={setHeld} />
       {sentMsg ? <Text style={[s.sentT, { bottom: ins.bottom + 196 }]}>{sentMsg}</Text> : null}
-      {sent ? <Text style={[s.sentT, { bottom: ins.bottom + 84 }]}>{$t("app.screens.Social.reaction_sent_to", "Reaction sent to")} {c.name.split(' ')[0]}</Text> : null}
+      {sent ? <Mo motionKey="glow.r72_blinks_stories_reaction_float_up" trigger={sent} style={[s.sentT, { bottom: ins.bottom + 84 }]}><Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>{$t("app.screens.Social.reaction_sent_to", "Reaction sent to")} {c.name.split(' ')[0]}</Text></Mo> : null}
       {online() && sp.by !== 'me' && !sent ? <Pressable onPress={() => chat.newConv([sp.by], undefined, 'glow').then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(() => {})} style={[s.replyChat, { bottom: ins.bottom + 84 }]} accessibilityRole="button"><Icon name="chat" size={16} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.screens.Social.reply_in_chat", "Reply in Chat")}</Text></Pressable> : null}
     </View>
   );

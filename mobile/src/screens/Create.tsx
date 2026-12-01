@@ -1,5 +1,6 @@
 import { t as $t } from '../lib/config';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Mo } from '../lib/motionKit';
 import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect, Line } from 'react-native-svg';
@@ -110,7 +111,7 @@ export function Editor() {
   const [fmt, setFmt] = useState<keyof typeof FORMATS>('9:16');
   const [safe, setSafe] = useState(true);
   const [t, setT] = useState(4);
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState(false); const [undoN, setUndoN] = useState(0);   // R72: undo plays the rewind motion
   const total = Math.max(...st.clips.map(c => c.start + c.len / c.speed), 1);
   useEffect(() => { if (!playing) return; const i = setInterval(() => setT(x => (x + 0.25 > total ? 0 : x + 0.25)), 250); return () => clearInterval(i); }, [playing, total]);
   const cur = st.clips.find(c => c.track === 'video' && t >= c.start && t < c.start + c.len / c.speed);
@@ -123,14 +124,14 @@ export function Editor() {
   const pw = fmt === '16:9' ? 320 : fmt === '1:1' ? 240 : 190;
   return (
     <Screen>
-      <Header title={$t("app.screens.Create.cut_room", "Cut Room")} sub={$t("app.screens.Create.non_destructive_originals_never_change", "Non-destructive · originals never change")} right={<View style={{ flexDirection: 'row', gap: 6 }}><IconBtn name="undo" label={$t("app.screens.Create.undo", "Undo")} onPress={st.undo} /><IconBtn name="redo" label={$t("app.screens.Create.redo", "Redo")} onPress={st.redo} /></View>} />
+      <Header title={$t("app.screens.Create.cut_room", "Cut Room")} sub={$t("app.screens.Create.non_destructive_originals_never_change", "Non-destructive · originals never change")} right={<View style={{ flexDirection: 'row', gap: 6 }}><IconBtn name="undo" label={$t("app.screens.Create.undo", "Undo")} onPress={() => { st.undo(); setUndoN(n => n + 1); }} /><IconBtn name="redo" label={$t("app.screens.Create.redo", "Redo")} onPress={st.redo} /></View>} />
       <View style={{ alignItems: 'center' }}>
-        <View style={{ width: pw, height: pw / FORMATS[fmt], borderRadius: 22, overflow: 'hidden' }}>
+        <Mo motionKey="glow.r72_flicks_video_undo_rewind" trigger={undoN}><View style={{ width: pw, height: pw / FORMATS[fmt], borderRadius: 22, overflow: 'hidden' }}>
           <Thumb hue={cur?.hue ?? 260} w="100%" h={pw / FORMATS[fmt]} radius={22} label={cur?.label}>
             {st.clips.filter(c => c.track === 'text' && t >= c.start && t < c.start + c.len).map(c => <Text key={c.id} style={s.overlay}>{c.label}</Text>)}
             {safe ? <View style={s.safe} pointerEvents="none"><Text style={s.safeT}>{$t("app.screens.Create.safe_zone", "SAFE ZONE")}</Text></View> : null}
           </Thumb>
-        </View>
+        </View></Mo>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 }}>
         <Pressable onPress={() => setPlaying(!playing)} style={s.play} accessibilityRole="button" accessibilityLabel={playing ? 'Pause' : 'Play'}><Icon name={playing ? 'pause' : 'play'} color="#fff" /></Pressable>
@@ -138,7 +139,7 @@ export function Editor() {
         <View style={{ flex: 1 }} />
         {(Object.keys(FORMATS) as (keyof typeof FORMATS)[]).map(f => <Chip key={f} label={f} active={fmt === f} onPress={() => setFmt(f)} />)}
       </View>
-      <Card style={{ marginTop: 14, padding: 12 }}>
+      <Mo motionKey="glow.r72_flicks_video_split_clip_cut" trigger={st.clips.length}><Card style={{ marginTop: 14, padding: 12 }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View style={{ width: total * PX + 40 }}>
             <Pressable onPress={(e: any) => setT(Math.max(0, Math.min(total, (e.nativeEvent.locationX ?? 0) / PX)))} style={{ height: 44, flexDirection: 'row' }} accessibilityRole="adjustable" accessibilityLabel={`Playhead ${t.toFixed(1)} seconds. Tap the ruler to move it`}>
@@ -156,7 +157,7 @@ export function Editor() {
             <View pointerEvents="none" style={[s.head, { left: t * PX }]} />
           </View>
         </ScrollView>
-      </Card>
+      </Card></Mo>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
         <Chip icon="scissors" label={$t("app.screens.Create.split_at_playhead", "Split at playhead")} onPress={split} />
         <Chip icon="clock" label={$t("app.screens.Create.trim_1s", "Trim −1s")} onPress={() => op('trim', c => (c.len = Math.max(1, c.len - 1)))} />
