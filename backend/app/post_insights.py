@@ -170,3 +170,33 @@ def review_request(req: Request, u: M.User = Depends(current_user), db: Session 
     db.merge(M.KV(ns="audienceReview", key=u.id, value={"status": "requested", "at": M.now_ms(), "unusual": s["sus"], "followers": s["n"]}))
     from .security import audit; audit(db, u.handle, "audience.review_request", ""); db.commit()
     return {"reviewState": "requested"}
+
+
+# ---------------- R54: fake-follower review requests reach moderation (staff, audited; vibeloop5 builds the screen) ----------------
+from .perms import perm as _perm
+MOD = _perm("moderation")
+
+
+@router.get("/admin/audience/reviews")
+def review_queue(state: str = "requested", a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+    """Creators who asked for a human review of unusual followers. Staff see the counts the creator never sees exactly; nothing is removed
+    from here — removing an account goes through the normal moderation actions, one account at a time, with a reason."""
+    rows = db.scalars(select(M.KV).where(M.KV.ns == "audienceReview").limit(500)).all()
+    out = [{"userId": r.key, **{k: (r.value or {}).get(k) for k in ("status", "at", "unusual", "followers", "outcome", "by", "doneAt")}} for r in rows if (r.value or {}).get("status") == state]
+    return sorted(out, key=lambda x: x["at"] or 0)
+
+
+@router.post("/admin/audience/reviews/{uid}")
+def review_done(uid: str, b: dict, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+    outcome = b.get("outcome"); note = str(b.get("note") or "").strip()[:300]
+    if outcome not in ("looks_fine", "accounts_actioned", "needs_more"): raise HTTPException(422, "outcome: looks_fine | accounts_actioned | needs_more")
+    if len(note) < 5: raise HTTPException(422, "Say what you found (at least 5 characters)")
+    r = db.get(M.KV, ("audienceReview", uid), with_for_update=True)
+    if not r or (r.value or {}).get("status") != "requested": raise HTTPException(404, "No open request")
+    r.value = {**r.value, "status": "done", "outcome": outcome, "by": a.handle, "doneAt": M.now_ms()}
+    from .security import audit; audit(db, a.handle, "audience.review_done", f"{uid} {outcome}: {note}"[:300])
+    from .v2common import chat_notice
+    chat_notice(db, uid, "account", "Your follower review is done",
+                {"looks_fine": "Your followers look fine.", "accounts_actioned": "We looked into some accounts that follow you.", "needs_more": "We need a little more time."}[outcome],
+                "AudienceGrowth", {})
+    db.commit(); return {"userId": uid, "status": "done", "outcome": outcome}

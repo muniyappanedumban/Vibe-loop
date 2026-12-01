@@ -71,3 +71,13 @@ def test_growth_is_coarse(client, riya, monkeypatch):
     g = client.get("/me/growth?days=7", headers=riya).json()
     assert all(v in (0, FEW) or v % 5 == 0 for v in (g["reach7d"], *g["organicVsPaid"].values()))
     assert client.get("/me/growth?days=5", headers=riya).status_code == 422
+
+
+def test_review_requests_reach_moderation(client, riya, admin, monkeypatch):
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "audienceGrowth", True)
+    client.post("/me/audience/review-request", headers=riya)
+    assert client.get("/admin/audience/reviews", headers=riya).status_code == 403
+    q = client.get("/admin/audience/reviews", headers=admin).json(); assert [x["userId"] for x in q] == ["usr_riya"]
+    assert client.post("/admin/audience/reviews/usr_riya", headers=admin, json={"outcome": "looks_fine", "note": "x"}).status_code == 422
+    assert client.post("/admin/audience/reviews/usr_riya", headers=admin, json={"outcome": "looks_fine", "note": "all real"}).json()["status"] == "done"
+    assert client.get("/me/audience/quality", headers=riya).json()["reviewState"] == "done"
