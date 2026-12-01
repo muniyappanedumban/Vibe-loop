@@ -59,11 +59,16 @@ def inr(amount: int, currency: str = "INR") -> dict:
     sym = next((c["symbol"] for c in DEFAULT_COUNTRIES.values() if c["currency"] == currency), currency + " ")
     return {"amount": amount, "currency": currency, "display": display(amount, sym)}
 
-def plan_json(db, p: M.Plan, country: str) -> dict:
-    from .plan_extras import meta
+def plan_json(db, p: M.Plan, country: str, u: M.User | None = None) -> dict:
+    from .plan_extras import meta, area_price
     from .routes_subs import plan_features
-    return {"id": p.id, "name": p.name, "perks": p.perks or [], "period": p.period, "price": price_for(db, p.prices or {}, country), "demo": p.demo, **meta(db, p.id),
-            "autoRenew": False, "features": plan_features(db, p.id)}
+    from . import gst
+    pr = price_for(db, p.prices or {}, country)
+    if u is not None: pr = area_price(db, u, p.id, pr)
+    g = gst.settings(db) if gst.on(db) else None
+    return {"id": p.id, "name": p.name, "perks": p.perks or [], "period": p.period, "price": pr, "demo": p.demo, **meta(db, p.id),
+            "autoRenew": False, "features": plan_features(db, p.id),
+            "gst": {"included": True, "rateBps": g.get("rateBps") or g.get("rate")} if g else None}       # R54: shown before purchase
 
 def order_json(o: M.Order, staff: bool = False) -> dict:
     """ONE LIST 684: a person's own view never names the payment gateway (one checkout); staff views do."""
@@ -225,7 +230,8 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
 @router.get("/money/plans")
 def plans(module: Literal["glow", "hush"] | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "subscriptions"); c = country_of(u)
-    out = [plan_json(db, p, c) for p in db.scalars(select(M.Plan).where(M.Plan.active == True).order_by(M.Plan.sort, M.Plan.at))]  # noqa: E712
+    from .plan_extras import offered
+    out = [plan_json(db, p, c, u) for p in db.scalars(select(M.Plan).where(M.Plan.active == True).order_by(M.Plan.sort, M.Plan.at)) if offered(db, u, p.id)]  # noqa: E712
     return [x for x in out if not module or x["module"] in (module, "both")]
 
 @router.get("/money/fee-quote")
@@ -245,6 +251,7 @@ def subscribe(b: SubscribeIn, u: M.User = Depends(current_user), db: Session = D
     if not p or not p.active: raise HTTPException(404, "Plan not found")
     pr = price_for(db, p.prices or {}, country_of(u))
     if not pr: raise HTTPException(400, "This plan has no price for your country")
+    from .plan_extras import area_price; pr = area_price(db, u, p.id, pr)       # R54: offered here? the same offer price as the list
     return create_order(db, u, kind="subscription", ref_id=p.id, creator_id=None, amount=pr["amount"], currency=pr["currency"], provider=b.provider, description=f"{p.name} ({p.period})")
 
 class TipIn(BaseModel):

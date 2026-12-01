@@ -13,7 +13,7 @@ def test_meta_and_module_filter(client, admin, riya):
     m = client.put("/admin/money/plans/plan_backstage/meta", headers=admin, json={"module": "glow", "type": "creator", "seats": 2, "trialDays": 7})
     from tests.conftest import plan_approved
     m = plan_approved(client, m)
-    assert m == {"module": "glow", "type": "creator", "seats": 2, "trialDays": 7}
+    assert m == {"module": "glow", "type": "creator", "seats": 2, "trialDays": 7, "areas": [], "offer": None}   # R54 adds areas/offer (empty)
     assert client.put("/admin/money/plans/plan_backstage/meta", headers=admin, json={"trialDays": 90}).status_code == 422
     ids = lambda q: [p["id"] for p in client.get("/money/plans" + q, headers=riya).json()]  # noqa: E731
     assert "plan_backstage" in ids("?module=glow") and "plan_backstage" not in ids("?module=hush")
