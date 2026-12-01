@@ -83,6 +83,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
       const code = (d && typeof d === 'object' ? (d as { code?: unknown }).code : undefined);
       const next = await after401(refreshDeps, refresh, tok, retried || !!stepUp, code, path);
       if ('retryWith' in next) return api<T>(path, opts, stepUp, true);
+      if ('offline' in next) throw new ApiError('Can’t reach VibeLoop. Check your connection and try again.', 0);   // still signed in
     }
     throw new ApiError(msg, res.status);
   }
