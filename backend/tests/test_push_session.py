@@ -17,7 +17,7 @@ UID = "usr_riya"
 def no_expo(monkeypatch):
     """Nothing leaves the machine: Expo's sender answers here. A case that looks at what was sent sets its own post over this one."""
     class R: status_code = 200; text = ""; json = staticmethod(lambda: {"data": []})
-    monkeypatch.setattr(push.httpx, "post", lambda *a, **k: R())
+    monkeypatch.setattr(push.httpx, "post", lambda *a, **k: R()); monkeypatch.setattr(push, "SYNC", True)   # inline: a send on the pool could outlive this stub (the farewell of _signout_others did)
 
 
 def reg(client, h, n): r = client.post("/push/token", headers=h, json={"token": T % n, "platform": "ios"}); assert r.status_code == 200, r.text
