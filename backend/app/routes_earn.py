@@ -130,6 +130,10 @@ def send_gift(b: SendGiftIn, u: M.User = Depends(current_user), db: Session = De
     if not can_earn(db, to, "gifts"): raise HTTPException(403, "This creator can't receive gifts yet")
     g = db.get(E.GiftItem, b.giftId)
     if not g or not g.active: raise HTTPException(404, "Gift not found")
+    if b.postId:   # ONE LIST 1654, a gift on one post: only a post by the person gifted, that the sender can see (not someone else's, not hidden)
+        from .routes_feed import can_see
+        p = db.get(M.Post, b.postId)
+        if not p or p.author_id != to.id or p.hidden or not can_see(db, p, u): raise HTTPException(404, "Post not found")
     since = M.now_ms() - DAY
     spent = db.scalar(select(func.coalesce(func.sum(M.Order.amount), 0)).where(M.Order.user_id == u.id, M.Order.kind == "gift", M.Order.at >= since, M.Order.status.in_(("created", "paid")))) or 0
     if spent + g.price > s["maxGiftSpendPerDay"]: raise HTTPException(429, f"Daily gift limit is ₹{s['maxGiftSpendPerDay'] / 100:g}")
