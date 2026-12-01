@@ -6,6 +6,7 @@ from app import routes_live_schedule as S, models as M
 from app.models import now_ms
 from app.db import SessionLocal
 from tests.test_live import person, on, CFG
+pytestmark = pytest.mark.usefixtures("dated")   # adult-only gates ask a known age; the seed has none on purpose
 
 
 @pytest.fixture()

@@ -2,7 +2,7 @@
 from datetime import date
 import pytest
 from fastapi import HTTPException
-from app import first_release as F, models as M, routes_trust as T
+from app import first_release as F, models as M, ratelimit, routes_trust as T
 from app.db import SessionLocal
 from tests.test_trust_safety import cfg
 
@@ -167,7 +167,7 @@ def test_staff_give_no_boost(client, admin, monkeypatch):
 def test_every_door_asks_for_18_with_every_switch_off(client, admin, monkeypatch, env):
     monkeypatch.delenv("FIRST_RELEASE", raising=False); cfg(client, admin, {"safety": {"ageGate": False}})
     if env: monkeypatch.setenv("FIRST_RELEASE", env)
-    old = lambda h, b: client.post("/auth/signup", json={"email": f"{h}@o.co", "password": "Strong1pass", "name": "Old", "handle": h, **({"birthDate": b} if b else {})}).status_code
+    old = lambda h, b: (ratelimit.limiter.reset(), client.post("/auth/signup", json={"email": f"{h}@o.co", "password": "Strong1pass", "name": "Old", "handle": h, **({"birthDate": b} if b else {})}))[1].status_code   # limiter reset: eight sign-ups from one test address would hit 429, not the age check
     for i, b in enumerate((None, "", "2999-01-01", "nonsense", born(15), born(17), born(18, 1))):
         assert reg(client, f"door{i}", b).status_code in (400, 403) and old(f"olddoor{i}", b) in (400, 403, 422), b
     assert reg(client, "dooradult", born(18)).status_code == 200 and old("olddooradult", born(18)) == (403 if env else 200)

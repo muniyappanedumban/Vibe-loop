@@ -2,6 +2,7 @@
 rollback restores slabs for future quotes only, approved-range checks cover slab unit prices."""
 import pytest
 from app import slabs as S, price_book as PB
+pytestmark = pytest.mark.usefixtures("dated")   # adult-only gates ask a known age; the seed has none on purpose
 
 
 def test_types():

@@ -3,6 +3,7 @@ import pytest
 from app.db import SessionLocal
 from app import models as M
 from app import price_book as PB
+pytestmark = pytest.mark.usefixtures("dated")   # adult-only gates ask a known age; the seed has none on purpose
 
 
 @pytest.fixture(autouse=True)

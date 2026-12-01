@@ -132,10 +132,13 @@ def test_a_wrong_password_says_nothing_about_the_age(client):
 def test_a_finished_one_signs_in_with_its_password_as_before(client):
     from app import seed
     born("usr_riya", "2012-01-01"); assert post(client, "/auth/login", email="riya@vibeloop.app", password=seed.DEMO_PASSWORD).status_code == 200
-def test_the_raw_route_stores_no_date_and_is_not_finished(client):
-    """Nothing is written by the test: as a client gets it today. When V9 stores the date, this case changes with it."""
-    u = post(client, "/auth/signup", email=V, password=PW, name="O", handle="owner11").json()["user"]["id"]; c = code(client); was = state(u); r = enter(client, c)
-    assert r.status_code == 403 and r.json()["detail"] == SP.NO_DATE and state(u) == was
+def test_the_raw_route_stores_its_date_and_the_code_finishes_it(client):
+    """V9 landed: /auth/signup asks a date (18+) and stores it, so its own sign-in code finishes the account. Without a date it is refused (400) and nothing is made."""
+    assert post(client, "/auth/signup", email="nodate@example.com", password=PW, name="O", handle="owner12", birthDate=None).status_code == 400
+    with SessionLocal() as db: assert not db.query(M.User).filter_by(email="nodate@example.com").count()
+    u = post(client, "/auth/signup", email=V, password=PW, name="O", handle="owner11").json()["user"]["id"]
+    with SessionLocal() as db: assert (db.get(M.User, u).profile or {}).get("birthDate") == "1995-01-01"
+    r = enter(client, code(client)); assert r.status_code == 200 and r.json()["user"]["id"] == u, r.text
 
 def recovery(client, uid):
     from tests.test_staff_recover import recover, ticket

@@ -1,8 +1,10 @@
+import pytest
 """§5 media downloads: switch off by default, author opt-in, watermark label, signed 5-min link, per-media
 watermark-free/UHD entitlements granted only via verified payment, UHD only when a real variant exists."""
 import time
 from app.db import SessionLocal
 from app import models as M, media_rights as MR, price_book as PB
+pytestmark = pytest.mark.usefixtures("dated")   # adult-only gates ask a known age; the seed has none on purpose
 
 
 def _post(media):

@@ -79,8 +79,9 @@ def google_sign_in(b: GoogleIn, req: Request, db: Session = Depends(get_db)):
     if not users: return JSONResponse({"needsSignup": True, "email": email, "name": (claims.get("name") or "")[:80]}, status_code=404)
     SP.hold(db, email)
     db.expire_all()   # the list itself is asked again: somebody may have finished, moved here or away, been suspended or erased while this waited
-    users = [x for x in SP.accounts(db, email) if not x.suspended and not SP.by_phone_only(x) and (x.verified or not x.phone or x.phone_verified) and SP.not_anothers(db, x, req)]
+    users = [x for x in SP.accounts(db, email) if not refused(x) and not SP.by_phone_only(x) and (x.verified or not x.phone or x.phone_verified) and SP.not_anothers(db, x, req)]
     if not users: raise HTTPException(401, "Sign in again")
+    users.sort(key=lambda x: x.suspended)   # active first again; a self-deactivated one (refused() lets it through) may still come back, as before the hold
     # Every unfinished one left was begun on this phone (not_anothers), so a date moves nobody else's forward: one without a date doesn't stand in the way of this person's new one.
     least = SP.least_age(db)
     users.sort(key=lambda x: (not x.verified, not x.verified and SP.too_young(db, x, least) is not None, SP.given_back(db, x), SP.late(db, x), *SP.in_front(x)))   # a finished one first; Google proves the address, so whatever stood on an unproved one before ends

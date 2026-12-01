@@ -1,7 +1,9 @@
+import pytest
 """#348 badge types: off by default, admin switch, 18+, one open request, staff decides (payment never buys
 approval), 'unable'/withdraw refunds a paid review, review SKUs proposed/off, no self-review."""
 from app.db import SessionLocal
 from app import models as M, badges as B, price_book as PB
+pytestmark = pytest.mark.usefixtures("dated")   # adult-only gates ask a known age; the seed has none on purpose
 
 
 def test_badge_flow(client, admin, riya):

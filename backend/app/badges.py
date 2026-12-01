@@ -56,7 +56,7 @@ class ApplyIn(BaseModel): note: str = Field(default="", max_length=500); orderId
 @router.post("/me/badges/{t}/apply")
 def apply(t: str, b: ApplyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _type(db, t)
-    if (u.profile or {}).get("teen"): raise HTTPException(403, "Badges are for adults (18+)")
+    from .adult import need_adult; need_adult(u, "Badges are for adults (18+)")
     k = f"{u.id}:{t}"; cur = _kv(db, "badgeReq", k, {})
     if cur.get("status") == "pending": raise HTTPException(409, "You already have a request for this badge")
     if t in ((u.profile or {}).get("badges") or []): raise HTTPException(409, "You already have this badge")

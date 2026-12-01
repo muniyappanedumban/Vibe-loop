@@ -115,7 +115,8 @@ def test_a07_minor_and_sensitive_targeting_rejected(client, admin, riya):
 
 
 # ---------- A10 lead form submitted without installing the app ----------
-def test_a10_lead_form_without_install(client, admin, riya):
+def test_a10_lead_form_without_install(client, admin, riya, dated):
+    """Was: anybody answers with no account. Now (vibeloop1 decision a, 057f13ea): no install needed to see it, but answering needs a sign-in so 18+ is asked."""
     need("routes_leadforms")
     assert client.put("/admin/config/base", headers=admin, json={"features": {"leadForms": True}}).status_code == 200
     f = client.post("/lead-forms", headers=riya, json={"name": "Chai enquiries", "purpose": "Call you back about catering", "template": "local_service",
@@ -123,8 +124,10 @@ def test_a10_lead_form_without_install(client, admin, riya):
     code = {p["kind"]: p["code"] for p in client.post(f"/lead-forms/{f['id']}/placements", json=[{"kind": "web"}], headers=riya).json()}["web"]
     page = client.get(f"/f/{code}"); assert page.status_code == 200 and page.json()["consent"]           # public web page, no sign-in
     vals = {"values": {"name": "Asha", "phone": "98765 43210"}}
-    assert client.post(f"/f/{code}", json=vals).status_code == 400                                       # consent required
-    ok = client.post(f"/f/{code}", json={**vals, "consent": True}).json(); assert ok["submitted"]        # no account, no app
+    assert client.post(f"/f/{code}", json={**vals, "consent": True}).status_code == 401                 # no account: sign in first
+    from tests.conftest import login; asha = login(client, "u1@demo.vibeloop.app")
+    assert client.post(f"/f/{code}", json=vals, headers=asha).status_code == 400                         # consent required
+    ok = client.post(f"/f/{code}", json={**vals, "consent": True}, headers=asha).json(); assert ok["submitted"], ok
     rs = client.get(f"/lead-forms/{f['id']}/responses", headers=riya).json()
     assert len(rs) == 1 and rs[0]["source"] == "web"
 

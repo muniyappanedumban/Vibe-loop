@@ -7,6 +7,7 @@ from app.routes_subs import SubEvent
 DAY = 86_400_000
 
 
+pytestmark = pytest.mark.usefixtures("dated")   # trials are for known adults: the seed has no date on purpose
 @pytest.fixture(autouse=True)
 def fake_provider(monkeypatch):
     from app.providers import razorpay
