@@ -41,3 +41,25 @@ def test_metrics_auth_and_format(client, admin, riya, monkeypatch):
     assert m.status_code == 200 and "vl_requests_last_hour" in m.text and 'vl_alert_firing{key="jobs_stale"' in m.text
     assert client.get("/metrics", headers=admin).status_code == 200
     assert client.get("/admin/ops/alert-sink", headers=riya).status_code == 403
+
+
+def test_row1488_books_out_of_balance_fire_an_alert(client, admin, monkeypatch):
+    """ONE LIST 1488: an unbalanced journal reaches the alert webhook without anybody running a reconcile; balanced again → resolved."""
+    from app import alert_sink as AS, journal as J
+    client.put("/admin/ops/alert-sink", json={"enabled": True, "webhookUrl": "https://hooks.example/x", "minSeverity": "high"}, headers=admin)
+    issues = [{"kind": "journal_unbalanced", "severity": "error", "orderId": None, "detail": "entry je_x off by 5"}]
+    monkeypatch.setattr(J, "integrity_issues", lambda db: list(issues)); monkeypatch.setitem(AS._LEDGER, "alert", None)
+    db = SessionLocal()
+    try:
+        out = AS.evaluate_and_send(db, post=lambda url, json, timeout: None)
+        assert any(b["key"] == "ledger_unbalanced" and b["status"] == "firing" and "je_x" in b["detail"] for b in out), out
+        issues.clear(); AS._LEDGER["alert"] = None                                   # the next check (10 min later) finds the books balanced
+        out = AS.evaluate_and_send(db, post=lambda url, json, timeout: None)
+        assert any(b["key"] == "ledger_unbalanced" and b["status"] == "resolved" for b in out), out
+        issues.append({"kind": "x", "severity": "warn", "detail": "a warning only"}); AS._LEDGER["alert"] = None
+        assert not any(b["key"] == "ledger_unbalanced" for b in AS.evaluate_and_send(db, post=lambda *a, **k: None))   # warnings don't page anybody
+        AS._LEDGER["alert"] = None
+        monkeypatch.setattr(J, "integrity_issues", lambda db: (_ for _ in ()).throw(RuntimeError("db")))
+        out = AS.evaluate_and_send(db, post=lambda url, json, timeout: None)
+        assert any(b["key"] == "ledger_unbalanced" and b["status"] == "firing" and "check itself failed" in b["detail"] for b in out)   # a check that can't run is not "balanced"
+    finally: db.close(); AS._LEDGER["alert"] = None

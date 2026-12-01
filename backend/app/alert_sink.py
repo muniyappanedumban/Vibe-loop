@@ -37,7 +37,23 @@ def current_alerts(db: Session) -> list[dict]:
     stale = [n for n, b in jobs.beats().items() if b["stale"]]
     out.append({"key": "jobs_stale", "firing": bool(stale), "severity": "high", "title": "Background job stopped",
                 "detail": ", ".join(stale) or "all loops healthy", "runbook": "RELIABILITY_AND_DISASTER_RECOVERY §jobs"})
+    out.append(_ledger_alert(db))
     return out
+
+_LEDGER = {"at": 0.0, "alert": None}
+LEDGER_EVERY_S = 600   # the books are checked every 10 min, not every minute (one GROUP BY over journal lines)
+
+def _ledger_alert(db: Session) -> dict:
+    """ONE LIST 1488: an alert the moment the books don't balance (an entry whose lines don't sum to 0, or the journal and the
+    creator sub-ledger disagree). The same checks as the reconcile run, without waiting for somebody to press it."""
+    now = time.time()
+    if _LEDGER["alert"] is None or now - _LEDGER["at"] >= LEDGER_EVERY_S:
+        from . import journal
+        try: bad = [i for i in journal.integrity_issues(db) if i.get("severity") == "error"]; detail = "; ".join(i["detail"] for i in bad[:5]) or "balanced"
+        except Exception as e: db.rollback(); bad = [1]; detail = f"the check itself failed ({type(e).__name__})"
+        _LEDGER.update(at=now, alert={"key": "ledger_unbalanced", "firing": bool(bad), "severity": "high", "title": "Books out of balance",
+                                      "detail": detail[:500], "runbook": "MONEY §reconcile (Admin → Money → Reconcile)"})
+    return _LEDGER["alert"]
 
 def evaluate_and_send(db: Session, post=None) -> list[dict]:
     """Send state changes to the webhook. Returns what was sent."""
