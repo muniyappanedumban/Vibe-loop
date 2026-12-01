@@ -31,6 +31,22 @@ from .security import audit, current_user
 from .perms import perm
 
 router = APIRouter()
+from .config_resolver import BASE
+BASE["features"].setdefault("chatbot", False)   # R44 item 10: the chatbot section's master switch, OFF by default; Saathi lives under it
+
+
+def _on(db: Session, u: M.User):
+    """Starting and talking need the master switch; seeing and deleting your own conversations never do."""
+    from .realtime import feature
+    if not feature(db, u, "chatbot"): raise HTTPException(403, "Saathi is switched off right now — use Help or Speak Up")
+
+
+def faq_answer(db: Session, text: str) -> dict | None:
+    """The admin's own FAQ (R44 item 10) is matched first: an entry whose keywords appear in the question. No AI, no provider."""
+    t = text.lower(); r = db.get(M.KV, ("assistant", "faq"))
+    for e in ((r.value if r else None) or {}).get("items") or []:
+        if e.get("on", True) and any(k and k.lower() in t for k in e.get("keywords") or []): return e
+    return None
 STAFF = perm("content")
 DAY = 86_400_000
 DEFAULTS = {"enabled": True, "retentionDays": 30}
@@ -90,6 +106,7 @@ class NewIn(BaseModel): module: Literal["glow", "hush"] = "glow"; lang: str = Fi
 
 @router.post("/assistant/conversations")
 def start(b: NewIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u)
     if not settings(db)["enabled"]: raise HTTPException(403, "Saathi is switched off right now — use Help or Speak Up")
     purge(db)
     cid = "asc_" + uuid.uuid4().hex[:16]; lang = b.lang.lower() if b.lang.lower() in LABEL else "en"
@@ -102,14 +119,17 @@ class MsgIn(BaseModel): text: str = Field(min_length=1, max_length=1000)
 @router.post("/assistant/conversations/{cid}/messages")
 def message(cid: str, b: MsgIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .ratelimit import enforce_write, client_ip
-    enforce_write("report", u.id, client_ip(req))
+    _on(db, u); enforce_write("assistant", u.id, client_ip(req))
     r, v = _conv(db, u, cid); lang = v["lang"]
     text, had_secret = mask(b.text.strip())
     v["messages"].append({"from": "user", "text": text, "at": M.now_ms()})
     reply: dict = {"from": "saathi", "at": M.now_ms(), "automated": True, "label": LABEL[lang], "articles": [], "actions": []}
     parts = [_t("secret", lang)] if had_secret else []
-    kind = intent(text)
-    if kind == "ticket":
+    kind = intent(text); faq = faq_answer(db, text) if kind == "help" else None
+    if faq:
+        kind = "faq"; parts.append(str(faq.get("answer") or "")[:1000])
+        if faq.get("route"): reply["actions"].append({"label": str(faq.get("label") or "Open")[:40], "route": str(faq["route"])[:60]})
+    elif kind == "ticket":
         ts = db.scalars(select(M.Ticket).where(M.Ticket.reporter_id == u.id).order_by(M.Ticket.updated_at.desc()).limit(3)).all()
         parts.append(" · ".join(f"{t.code}: {t.status}" for t in ts) if ts else _t("notickets", lang))
         reply["actions"].append({"label": "My tickets", "route": "SpeakUp"})
@@ -138,6 +158,7 @@ class HandoverIn(BaseModel): consent: bool
 @router.post("/assistant/conversations/{cid}/handover")
 def handover(cid: str, b: HandoverIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Human support: only with the person's consent; the (already masked) transcript goes into a normal Speak Up ticket."""
+    _on(db, u)
     if not b.consent: raise HTTPException(400, "Your OK is needed to share this conversation with our team")
     r, v = _conv(db, u, cid)
     if v.get("ticket"): return {"ticket": v["ticket"]}
@@ -154,6 +175,7 @@ class FeedbackIn(BaseModel): helpful: bool; note: str = Field(default="", max_le
 
 @router.post("/assistant/conversations/{cid}/feedback")
 def feedback(cid: str, b: FeedbackIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u)
     r, v = _conv(db, u, cid); v["feedback"] = {"helpful": b.helpful, "note": mask(b.note)[0], "at": M.now_ms()}; _save(db, r, v); db.commit()
     return {"ok": True}
 
@@ -202,3 +224,21 @@ def report(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
         f = v.get("feedback"); up += bool(f and f["helpful"]); down += bool(f and not f["helpful"]); handed += bool(v.get("ticket"))
     return {"conversations": len(convs), "byIntent": intents, "helpful": up, "notHelpful": down, "handedToHuman": handed, "unanswered": unanswered,
             "provider": None, "note": "No generative AI provider is connected; answers come only from approved help content."}
+
+
+class FaqItem(BaseModel):
+    keywords: list[str] = Field(min_length=1, max_length=20); answer: str = Field(min_length=1, max_length=1000)
+    route: str | None = Field(default=None, max_length=60); label: str | None = Field(default=None, max_length=40); on: bool = True
+
+class FaqIn(BaseModel): items: list[FaqItem] = Field(default_factory=list, max_length=200)
+
+@router.get("/admin/assistant/faq")
+def get_faq(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    r = db.get(M.KV, ("assistant", "faq")); return {"items": ((r.value if r else None) or {}).get("items") or []}
+
+@router.put("/admin/assistant/faq")
+def put_faq(b: FaqIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """The admin's FAQ list (vibeloop5 builds the screen). Keywords are matched case-blind inside the question; first match wins."""
+    items = [{**i.model_dump(), "keywords": [k.strip()[:60] for k in i.keywords if k.strip()]} for i in b.items]
+    db.merge(M.KV(ns="assistant", key="faq", value={"items": items})); audit(db, a.handle, "assistant.faq", f"{len(items)} items"); db.commit()
+    return {"items": items}

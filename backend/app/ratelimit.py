@@ -111,7 +111,8 @@ WRITE_LIMITS = {
     "conv_create":    (20, 200, 600),
     "post":           (30, 300, 600),
     "comment":        (30, 300, 600),
-    "report":         (20, 200, 3600),   # /reports + /speakup (speakup also has a daily cap)
+    "report":         (20, 200, 3600),
+    "assistant":      (60, 600, 3600),   # Saathi questions (R44 item 10): its own bucket, no longer the reports one   # /reports + /speakup (speakup also has a daily cap)
     "friend_request": (30, 300, 3600),
     "upload_init":    (60, 600, 3600),   # /uploads (resumable start) + /media
     "status":         (30, 300, 3600),
