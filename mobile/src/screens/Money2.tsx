@@ -1,3 +1,4 @@
+import { date } from '../lib/locale';
 // Admin-switchable money features. Each screen renders only when the server config enables it (money && feature).
 // Payments use the payment provider's hosted checkout (one checkout: the server picks the gateway) — no card data touches the app.
 import React, { useEffect, useState } from 'react';
@@ -115,7 +116,7 @@ export function BackstagePass() {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={tr('name.subscription', 'Backstage Pass')} sub="Support creators, unlock extras" />
-      {me?.subscription ? <Card style={{ marginBottom: 12, borderColor: C.mint }}><Row icon="check" tint="#0D795C" title={`Active · ${me.subscription.planId}`} sub={`Renews ${new Date(me.subscription.renewsAt).toDateString()}`} /></Card> : null}
+      {me?.subscription ? <Card style={{ marginBottom: 12, borderColor: C.mint }}><Row icon="check" tint="#0D795C" title={`Active · ${me.subscription.planId}`} sub={`Renews ${date(me.subscription.renewsAt)}`} /></Card> : null}
       <Text style={T.tiny}>PAY SECURELY</Text><PayMethods />
       {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} /></View> : null}
       {loading && !plans.length ? <ActivityIndicator color={C.violet} style={{ marginVertical: 24 }} /> : null}

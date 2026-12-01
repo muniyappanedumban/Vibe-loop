@@ -1,3 +1,4 @@
+import { PhoneField } from '../../components/PhoneField';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 8 (Hush): Emergency Card · Remind Them · Meeting Notes · Memory Jar · Kindness Streak · Quiet Reply.
 // Every screen talks to /addons/b8/* — the server enforces switches (addons.hush.*), friendship and chat membership.
@@ -67,7 +68,7 @@ export function EmergencyCard({ route }: any) {
       <Field label="Medication" value={f.meds} onChangeText={v => setF({ ...f, meds: v })} maxLength={300} />
       <Field label="Other notes" value={f.notes} onChangeText={v => setF({ ...f, notes: v })} maxLength={500} multiline />
       <Field label="Emergency contact name" value={f.cName} onChangeText={v => setF({ ...f, cName: v })} maxLength={60} />
-      <Field label="Phone" value={f.cPhone} onChangeText={v => setF({ ...f, cPhone: v })} keyboardType="phone-pad" maxLength={20} />
+      <PhoneField label="Phone" value={f.cPhone} onChange={v => setF({ ...f, cPhone: v })} />
       <Field label="Relation" value={f.cRel} onChangeText={v => setF({ ...f, cRel: v })} maxLength={30} />
       <Text style={[T.tiny, { marginVertical: 6 }]}>WHO CAN SEE IT</Text>
       <FriendPick friends={friends} picked={f.shared} onPick={id => setF({ ...f, shared: f.shared.includes(id) ? f.shared.filter(x => x !== id) : [...f.shared, id] })} />

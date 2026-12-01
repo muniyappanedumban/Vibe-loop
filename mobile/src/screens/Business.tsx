@@ -1,3 +1,4 @@
+import { PhoneField } from '../components/PhoneField';
 import { CollapsibleSection } from '../components/Collapsible';
 // #73 VibeLoop Ads Manager (works in the app and the web build). Business sign-up, verification status, ad wallet,
 // campaign wizard (objective → audience → placements → budget & schedule → creative → review), campaign reports with
@@ -48,7 +49,7 @@ export function Business({ navigation }: any) {
       <Card><Text style={T.h3}>Create your business account</Text><Text style={[T.small, { marginTop: 4 }]}>We verify every advertiser before ads run. Ads appear only in Glow — never in Hush chats, calls or Moods.</Text></Card>
       <Field label="Business name" value={f.businessName} onChangeText={v => setF({ ...f, businessName: v })} maxLength={120} />
       <Field label="Business email" value={f.email} onChangeText={v => setF({ ...f, email: v.trim() })} autoCapitalize="none" keyboardType="email-address" />
-      <Field label="Phone (optional)" value={f.phone} onChangeText={v => setF({ ...f, phone: v })} keyboardType="phone-pad" />
+      <PhoneField label="Phone (optional)" value={f.phone} onChange={v => setF({ ...f, phone: v })} />
       <Field label="Website (optional)" value={f.website} onChangeText={v => setF({ ...f, website: v.trim() })} autoCapitalize="none" />
       <Field label="GSTIN / tax id (optional)" value={f.taxId} onChangeText={v => setF({ ...f, taxId: v.toUpperCase() })} autoCapitalize="characters" maxLength={40} />
       <Text style={[T.tiny, { marginBottom: 8 }]}>CATEGORY</Text>

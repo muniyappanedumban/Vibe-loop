@@ -1,3 +1,4 @@
+import { date, dateTime } from '../../lib/locale';
 // Hush · Back up chats (EM-12-060): a passphrase-locked file saved where YOU choose (phone storage, Files, your own cloud
 // drive). VibeLoop never receives the file or the passphrase. Open a backup here to read it on any phone.
 import React, { useState, useEffect } from 'react';
@@ -57,7 +58,7 @@ export function ChatBackup({ navigation }: any) {
       <CHeader title="Back up chats" sub="A locked file you keep — not stored by VibeLoop" />
       {!opened ? <>
         <CCard style={{ marginBottom: 12 }}>
-          <Text style={{ color: CC.ink, fontWeight: '700' }}>{last ? `Last backup ${new Date(last.at).toLocaleDateString()} · ${last.chats} chats` : 'No backup made on this phone yet'}</Text>
+          <Text style={{ color: CC.ink, fontWeight: '700' }}>{last ? `Last backup ${date(last.at)} · ${last.chats} chats` : 'No backup made on this phone yet'}</Text>
           <Text style={{ color: CC.inkSoft, fontSize: 12 }}>Saved where you chose — VibeLoop can't see or check the file.</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{[[0, 'No reminder'], [7, 'Remind weekly'], [30, 'Remind monthly']].map(([d, l]) =>
             <CBtn key={d} small kind={remind === d ? 'aqua' : 'ghost'} title={String(l)} onPress={() => setReminder(Number(d))} />)}</View>
@@ -82,9 +83,9 @@ export function ChatBackup({ navigation }: any) {
         <Text style={{ color: CC.ink, fontWeight: '700', marginVertical: 8 }}>{conv.title}</Text>
         {conv.messages.map((m, i) => <View key={i} style={{ marginBottom: 6, alignSelf: m.from === 'me' ? 'flex-end' : 'flex-start', maxWidth: '85%', backgroundColor: m.from === 'me' ? CC.tealSoft : CC.surface, borderRadius: 12, padding: 8 }}>
           {m.from !== 'me' ? <Text style={{ color: CC.inkSoft, fontSize: 11 }}>{m.from}</Text> : null}
-          <Text style={{ color: CC.ink }}>{m.text}</Text><Text style={{ color: CC.inkSoft, fontSize: 10 }}>{new Date(m.at).toLocaleString()}</Text></View>)}
+          <Text style={{ color: CC.ink }}>{m.text}</Text><Text style={{ color: CC.inkSoft, fontSize: 10 }}>{dateTime(m.at)}</Text></View>)}
       </> : <>
-        <Text style={{ color: CC.inkSoft, marginBottom: 8 }}>Backup from {new Date(opened.madeAt).toLocaleString()} · read only</Text>
+        <Text style={{ color: CC.inkSoft, marginBottom: 8 }}>Backup from {dateTime(opened.madeAt)} · read only</Text>
         {opened.convs.map(c => <CCard key={c.id} style={{ marginBottom: 6 }} onPress={() => setView(c.id)}><Text style={{ color: CC.ink, fontWeight: '700' }}>{c.title}</Text><Text style={{ color: CC.inkSoft }}>{c.messages.length} messages</Text></CCard>)}
         <CBtn kind="ghost" title="Close backup" onPress={() => setOpened(null)} />
       </>}
