@@ -32,6 +32,17 @@ def test_endpoint_off_404_owner_only_and_cached(client, riya, monkeypatch):
     assert client.post("/media/mhvid000000000000000001/thumbnails", headers=riya).status_code == 404       # switch OFF
     monkeypatch.setitem(BASE["features"], "mediaHelpers", True)
     assert client.post("/media/mhvid000000000000000001/thumbnails", headers=login(client, "u2@demo.vibeloop.app")).status_code == 404   # not theirs
-    with SessionLocal() as db: db.merge(M.KV(ns=MH.NS, key="mhvid000000000000000001", value={"candidates": [{"at": 1.0, "url": "/media/x.jpg", "score": 0.9}]})); db.commit()
+    with SessionLocal() as db: db.merge(M.KV(ns=MH.NS, key="usr_riya:mhvid000000000000000001", value={"candidates": [{"at": 1.0, "url": "/media/x.jpg", "score": 0.9}]})); db.commit()
     r = client.post("/media/mhvid000000000000000001/thumbnails", headers=riya)
     assert r.status_code == 200 and r.json()["candidates"][0]["score"] == 0.9                                 # stored: no second run
+
+
+def test_one_running_request_per_person_and_erased_with_them(client, riya, monkeypatch):
+    from app import erase_extra as E
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "mediaHelpers", True)
+    with SessionLocal() as db:
+        db.merge(M.MediaFile(id="mhvid000000000000000002", owner_id="usr_riya", mime="video/mp4", size=10, kind="video", public=True, duration_sec=5, scan_status="clean"))
+        db.merge(M.KV(ns=MH.BUSY, key="usr_riya", value={"at": M.now_ms()})); db.commit()
+    assert client.post("/media/mhvid000000000000000002/thumbnails", headers=riya).status_code == 429
+    with SessionLocal() as db: db.query(M.KV).filter(M.KV.ns == MH.BUSY).delete(); db.commit()
+    assert "thumbs" in E.BY_PERSON and "thumbs_busy" in E.BY_PERSON and E.has_part("usr_riya:mhvid000000000000000002", {"usr_riya"})

@@ -12,7 +12,7 @@ from .ratelimit import write_limit
 from .security import audit
 
 router = APIRouter()
-NS, N, TIMEOUT = "thumbs", 6, 20
+NS, BUSY, N, TIMEOUT, BUDGET = "thumbs", "thumbs_busy", 6, 8, 30   # one frame ≤ 8 s, the whole request ≤ 30 s, one at a time per person
 YAVG = re.compile(r"lavfi\.signalstats\.YAVG=([\d.]+)"); BLUR = re.compile(r"lavfi\.blur=([\d.]+)")
 
 
@@ -45,8 +45,27 @@ def thumbnails(mid: str, u: M.User = Depends(write_limit("insights")), db: Sessi
     if not on(db, u): raise HTTPException(404, "Not found")
     mf = db.get(M.MediaFile, mid.split(".")[0][:40])
     if not mf or mf.owner_id != u.id or mf.kind != "video": raise HTTPException(404, "Video not found")
-    if (r := db.get(M.KV, (NS, mf.id))) and r.value: return r.value
+    key = f"{u.id}:{mf.id}"
+    if (r := db.get(M.KV, (NS, key))) and r.value: return r.value
     from . import render as R
+    import time
+    from sqlalchemy.exc import IntegrityError
+    now = M.now_ms()
+    b = db.get(M.KV, (BUSY, u.id), with_for_update=True)             # one running request per person: the row is the lock
+    if b and now - int((b.value or {}).get("at", 0)) < (BUDGET + 10) * 1000: raise HTTPException(429, "Still working on your last request")
+    try:
+        if b: b.value = {"at": now}
+        else: db.add(M.KV(ns=BUSY, key=u.id, value={"at": now}))
+        db.commit()
+    except IntegrityError:
+        db.rollback(); raise HTTPException(429, "Still working on your last request")
+    try: return _run(db, u, mf, key, R, time.monotonic() + BUDGET)
+    finally:
+        db.query(M.KV).filter(M.KV.ns == BUSY, M.KV.key == u.id).delete(synchronize_session=False); db.commit()
+
+
+def _run(db: Session, u: M.User, mf: M.MediaFile, key: str, R, deadline: float) -> dict:
+    import time
     if not R.FFMPEG: raise HTTPException(503, "Thumbnails aren't available on this server")
     src = R.path_of(f"/media/{mf.id}.{(mf.mime or 'video/mp4').split('/')[-1]}") or next(
         (R.path_of(f"/media/{mf.id}.{x}") for x in ("mp4", "mov", "webm") if R.path_of(f"/media/{mf.id}.{x}")), None)
@@ -54,9 +73,11 @@ def thumbnails(mid: str, u: M.User = Depends(write_limit("insights")), db: Sessi
     out = []
     try:
         for at in times(float(mf.duration_sec or 0)):
+            left = deadline - time.monotonic()
+            if left < 1: break                                       # the whole request stays inside BUDGET
             tmp = os.path.join(R.media_dir(), f"thumb-{secrets.token_hex(6)}.jpg")
             try:
-                p = subprocess.run(frame_cmd(R.FFMPEG, src, at, tmp), capture_output=True, text=True, timeout=TIMEOUT)
+                p = subprocess.run(frame_cmd(R.FFMPEG, src, at, tmp), capture_output=True, text=True, timeout=min(TIMEOUT, left))
                 if p.returncode != 0 or not os.path.exists(tmp): continue
                 _, url = R._new_media(db, u.id, tmp, "image", "image/jpeg", "jpg", mf)
                 out.append({"at": at, "url": url, "score": score(p.stdout + p.stderr)})
@@ -65,7 +86,7 @@ def thumbnails(mid: str, u: M.User = Depends(write_limit("insights")), db: Sessi
                 if os.path.exists(tmp): os.remove(tmp)
     finally: R.release(src)
     res = {"candidates": sorted(out, key=lambda c: -c["score"])}
-    db.merge(M.KV(ns=NS, key=mf.id, value=res)); audit(db, u.handle, "media.thumbnails", f"{mf.id} {len(out)}"); db.commit()
+    db.merge(M.KV(ns=NS, key=key, value=res)); audit(db, u.handle, "media.thumbnails", f"{mf.id} {len(out)}"); db.commit()
     return res
 
 
