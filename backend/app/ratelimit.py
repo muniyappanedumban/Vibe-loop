@@ -121,6 +121,7 @@ WRITE_LIMITS = {
     "pref":           (120, 1200, 3600),   # content preferences (Not interested, mute, hide)
     "promo_event":    (300, 30000, 3600),
     "fee_quote":      (60, 600, 3600),     # GET /money/fee-quote: rates may be per creator; no bulk reading of every creator's rate  # POST /promos/events batches + announcement acks (automatic while browsing; many people share one IP)
+    "link_preview":   (30, 300, 60),       # GET /link-preview: each miss fetches a page (cached a day after)
 }
 
 def client_ip(req: Request) -> str:
