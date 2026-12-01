@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
+import { shouldRefresh, singleFlight, mayRefresh } from './tokenRefresh';
 
 export const API_URL: string = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:8787';
 const KEY = 'vibeloop.admin.token';
 const UKEY = 'vibeloop.admin.user';
+const RKEY = 'vibeloop.admin.refresh';   // rotating refresh token (security O1); same tab-only storage as the access token
 
 export interface ApiUser { id: string; email: string; handle: string; name: string; role: string; suspended: boolean; mfaRequired: boolean; createdAt: number; avatar?: string | null; lastSeenAt?: number | null ; twoFactor?: boolean }
 export interface Overview { users: number; creators: number; loops: number; reactions: number; posts: number; openReports: number; pendingPayouts: number; pendingPrivacy: number; gross: number; fees: number }
@@ -21,14 +23,34 @@ export class ApiError extends Error {
 }
 
 export const getToken = () => { try { return sessionStorage.getItem(KEY); } catch { return null; } };
+const getRefresh = () => { try { return sessionStorage.getItem(RKEY); } catch { return null; } };
 export const getUser = (): ApiUser | null => { try { return JSON.parse(sessionStorage.getItem(UKEY) ?? 'null'); } catch { return null; } };
-export function setSession(token: string | null, user?: ApiUser) {
+export function setSession(token: string | null, user?: ApiUser, refreshToken?: string | null) {
   try {
-    if (token) { sessionStorage.setItem(KEY, token); if (user) sessionStorage.setItem(UKEY, JSON.stringify(user)); }
-    else { sessionStorage.removeItem(KEY); sessionStorage.removeItem(UKEY); }
+    if (token) { sessionStorage.setItem(KEY, token); if (user) sessionStorage.setItem(UKEY, JSON.stringify(user)); if (refreshToken) sessionStorage.setItem(RKEY, refreshToken); }
+    else { sessionStorage.removeItem(KEY); sessionStorage.removeItem(UKEY); sessionStorage.removeItem(RKEY); }
   } catch { /* storage unavailable */ }
   dispatchEvent(new Event('vl-auth'));
 }
+
+/** Staff idle limit (tokenRefresh.mayRefresh): only a person's own input counts as activity, never background polling. */
+let lastActivity = Date.now();
+if (typeof window !== 'undefined') for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, () => { lastActivity = Date.now(); }, { passive: true });
+
+/** One refresh for every request that found the token expired at the same time. Returns the new access token, or null
+ *  (no refresh token, idle too long, or refused: the caller then signs out). The refresh token is rotated each time. */
+const refreshOnce = singleFlight(async (): Promise<string | null> => {
+  const rt = getRefresh(); const was = getToken();
+  if (!rt || !mayRefresh(lastActivity, Date.now())) return null;
+  try {
+    const res = await fetch(API_URL + '/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: rt }) });
+    if (!res.ok) return null;
+    const d = await res.json() as { token?: string; refreshToken?: string };
+    if (!d.token || !d.refreshToken || getToken() !== was) return null;   // signed out or in again meanwhile: don't bring this one back
+    try { sessionStorage.setItem(KEY, d.token); sessionStorage.setItem(RKEY, d.refreshToken); } catch { return null; }
+    return d.token;
+  } catch { return null; }
+});
 
 /** Step-up (HGV2-05, #281): a sensitive admin route answers 401 {detail: {code: "step_up_required", scope, methods}}.
  *  The StepUp sheet registers a handler that asks the admin to confirm it's them and returns a short-lived token
@@ -37,7 +59,7 @@ export type StepUpNeed = { scope: string; methods: string[]; message?: string };
 let stepUpHandler: ((n: StepUpNeed) => Promise<string | null>) | null = null;
 export const setStepUpHandler = (h: typeof stepUpHandler) => { stepUpHandler = h; };
 
-export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}, stepUp?: string): Promise<T> {
+export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}, stepUp?: string, retried = false): Promise<T> {
   const headers: Record<string, string> = {};
   const tok = getToken();
   if (tok) headers.Authorization = `Bearer ${tok}`;
@@ -65,6 +87,9 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     }
     const msg = typeof d === 'string' ? d : Array.isArray(d) ? d.map((x: { msg?: string }) => x.msg ?? JSON.stringify(x)).join('; ') : `Request failed (${res.status})`;
     const wrong = (data as { code?: string } | null)?.code === 'step_up_wrong';   // a wrong password in the sheet isn't a sign-out; an expired token is
+    if (shouldRefresh(res.status, !!tok, retried, (data as { code?: unknown } | null)?.code ?? (d as { code?: unknown } | null)?.code, path) && getToken() === tok) {
+      if (await refreshOnce()) return api<T>(path, opts, stepUp, true);   // retried once with the new token; a second 401 is a real sign-out
+    }
     if (res.status === 401 && tok && !wrong && getToken() === tok) setSession(null);   // a late answer to an earlier sign-in ends nobody else's
     const ra = Number(res.headers.get('Retry-After'));
     const err = new ApiError(msg, res.status, Number.isFinite(ra) && ra > 0 ? ra : null); err.code = String((data as { code?: unknown } | null)?.code ?? ""); throw err;
@@ -84,10 +109,10 @@ export class ApprovalPending extends Error { requestId: string; constructor(msg:
 export const STAFF = ['owner', 'super_admin', 'ops_admin', 'moderator', 'security_admin', 'finance_admin', 'marketing_admin', 'analyst', 'support', 'admin'];
 /** Password sign-in. Returns { mfaTicket } when the account has two-factor on; finish with loginMfa. */
 export async function login(email: string, password: string): Promise<{ mfaTicket?: string }> {
-  const r = await api<{ token?: string; user?: ApiUser; mfaRequired?: boolean; mfaTicket?: string }>('/auth/login', { method: 'POST', body: { email, password } });
+  const r = await api<{ token?: string; refreshToken?: string; user?: ApiUser; mfaRequired?: boolean; mfaTicket?: string }>('/auth/login', { method: 'POST', body: { email, password } });
   if (r.mfaRequired && r.mfaTicket) return { mfaTicket: r.mfaTicket };
   if (!STAFF.includes(r.user!.role)) throw new ApiError('This account is not staff.', 403);
-  setSession(r.token!, r.user!);
+  setSession(r.token!, r.user!, r.refreshToken);
   return {};
 }
 /** #352: when password sign-in is paused (429, account under password guessing), staff sign in with an emailed code. */
@@ -95,16 +120,16 @@ export async function requestCode(email: string) {
   await api('/auth/otp/request', { method: 'POST', body: { identifier: email } });
 }
 export async function loginWithCode(email: string, code: string): Promise<{ mfaTicket?: string }> {
-  const r = await api<{ token?: string; user?: ApiUser; mfaRequired?: boolean; mfaTicket?: string }>('/auth/otp/verify', { method: 'POST', body: { identifier: email, code: code.trim() } });
+  const r = await api<{ token?: string; refreshToken?: string; user?: ApiUser; mfaRequired?: boolean; mfaTicket?: string }>('/auth/otp/verify', { method: 'POST', body: { identifier: email, code: code.trim() } });
   if (r.mfaRequired && r.mfaTicket) return { mfaTicket: r.mfaTicket };
   if (!STAFF.includes(r.user!.role)) throw new ApiError('This account is not staff.', 403);
-  setSession(r.token!, r.user!);
+  setSession(r.token!, r.user!, r.refreshToken);
   return {};
 }
 export async function loginMfa(ticket: string, code: string) {
-  const r = await api<{ token: string; user: ApiUser & { role: string } }>('/auth/mfa/verify', { method: 'POST', body: { ticket, code: code.trim() } });
+  const r = await api<{ token: string; refreshToken?: string; user: ApiUser & { role: string } }>('/auth/mfa/verify', { method: 'POST', body: { ticket, code: code.trim() } });
   if (!STAFF.includes(r.user.role)) throw new ApiError('This account is not staff.', 403);
-  setSession(r.token, r.user);
+  setSession(r.token, r.user, r.refreshToken);
 }
 
 /** Fetch a GET endpoint; `reload` refetches. `path` null skips fetching. */
