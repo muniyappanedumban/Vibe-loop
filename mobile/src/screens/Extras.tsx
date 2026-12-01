@@ -3,7 +3,7 @@ import { visibleSections } from '../lib/creatorGrowth';
 import { sectionOn } from '../lib/sectionSwitches';
 import { CollapsibleSection, SectionsToolbar } from '../components/Collapsible';
 import { Fx, useMotion } from '../lib/motion';
-import { useConfig } from '../lib/config';
+import { useConfig, useLimit } from '../lib/config';
 import { openLink } from '../lib/guard';
 import { switchModule } from '../components/ModuleSwitch';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -206,6 +206,7 @@ function AccessibilityCard() {
   );
 }
 export function SettingsHub({ navigation }: any) {
+  const maxAcc = useLimit('maxAccounts', 5);   // R96: the admin's number
   const growthOn = useConfig(x => visibleSections({ features: x.cfg.features as any, defaults: (x.cfg as any).defaults }, 'glow').length > 0);   // R62 (OFF)
   const gamesHubOn = useConfig(x => x.cfg.features.chatGames === true);   // R51 (OFF)
   const safeOn = useConfig(x => x.cfg.features.vibeSafe === true);   // OFF by default
@@ -243,7 +244,7 @@ export function SettingsHub({ navigation }: any) {
         {keep('VibeSafe') && safeOn ? <Row icon="shield" tint={C.danger} title={$t("app.screens.Extras.vibe_safe", "Vibe Safe")} sub={$t("app.screens.Extras.scam_warning_signs_reporting_cyber_crime", "Scam warning signs, reporting, cyber-crime help (1930)")} onPress={() => navigation.navigate('VibeSafe')} /> : null}
         {keep('GlowExtras') ? <Row icon="spark" tint={C.violet} title={$t("app.screens.Extras.glow_extras", "Glow Extras")} sub={$t("app.screens.Extras.daily_spark_time_capsules_kudos", "Daily Spark, Time Capsules, Kudos")} onPress={() => navigation.navigate('GlowExtras')} /> : null}
         {keep('Outbox') ? <Row icon="send" tint={C.violet} title={$t("app.screens.Extras.outbox", "Outbox")} sub={$t("app.screens.Extras.offline_posts_messages_uploads", "Offline posts, messages & uploads")} onPress={() => navigation.navigate('Outbox')} /> : null}
-        {keep('Accounts') ? <Row icon="users" tint="#14B88D" title={$t("app.screens.Extras.five_faces", "Five Faces")} sub={$t("app.screens.Extras.switch_between_up_to_5_ids", "Switch between up to 5 @IDs")} onPress={() => navigation.navigate('Accounts')} /> : null}
+        {keep('Accounts') ? <Row icon="users" tint="#14B88D" title={$t("app.screens.Extras.five_faces", "Five Faces")} sub={`Switch between up to ${maxAcc} @IDs`} onPress={() => navigation.navigate('Accounts')} /> : null}
         {keep('LanguageRegion') ? <Row icon="globe" tint={C.violet} title={$t("app.screens.Extras.region_lingo", "Region & Lingo")} sub={$t("app.screens.Extras.app_language_country_zone_tier", "App language, country, zone & tier")} onPress={() => navigation.navigate('LanguageRegion')} /> : null}
         {keep('Trust') ? <Row icon="shield" tint={C.pink} title={$t("app.screens.Extras.privacy_safety", "Privacy & Safety")} sub={$t("app.screens.Extras.private_account_block_restrict_comment_g", "Private account, block, restrict, Comment Guard, reports")} onPress={() => navigation.navigate('Trust')} /> : null}
         {keep('Emoji') ? <Row icon="smile" tint={C.tangerine} title={$t("app.screens.Extras.vibemoji_reaction_pack", "VibeMoji & Reaction Pack")} sub="1000 original emoji" onPress={() => navigation.navigate('Emoji')} /> : null}

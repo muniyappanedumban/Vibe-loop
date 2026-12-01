@@ -51,7 +51,7 @@ Hush|Smart Jump|Notifications open the right module|Notifications
 Hush|Focus Switch|Mute Glow, keep Hush|ChatMe
 Hush|Privacy Split|Separate privacy for Glow and Hush|ChatMe
 Hush|@ID Login|No phone number — @ID + one-time code|SignIn
-Hush|Five Faces|Up to 5 accounts, instant switch|Accounts
+Hush|Five Faces|Several accounts, instant switch|Accounts
 Hush|ID Card|Your QR @ID card|MyCode
 Hush|ID Finder|Find people by exact @ID only|NewChat
 Hush|Request Gate|Strangers land in requests|Chats
