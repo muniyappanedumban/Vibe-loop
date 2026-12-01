@@ -113,3 +113,26 @@ def test_erasing_a_player_takes_their_games_and_words():
     with SessionLocal() as db:
         assert db.get(M.GameSession, "gm_e1") is None
         g = db.get(M.GameSession, "gm_e2"); assert g.players == ["u8"] and g.state["log"][0]["m"] == {} and "claim" not in g.state
+
+
+def test_a_player_who_left_is_scrubbed_on_erasure_too():
+    """vibeloop5: an erasure leaves nothing that names the person, also in a game they left before."""
+    from app.erase_extra import _games
+    from app.db import SessionLocal
+    from app import models as M
+    with SessionLocal() as db:
+        db.add(M.GameSession(id="gm_left", conv_id="c", game="quizduel", players=["u8"], created_by="u8", expires_at=M.now_ms() + 3_600_000,
+                             state={"log": [{"by": "u9", "m": {"text": "bye"}, "at": 1}, {"by": "u8", "m": {"a": 1}, "at": 2}]})); db.commit()
+    with SessionLocal() as db: _games(db, "u9"); db.commit()
+    with SessionLocal() as db:
+        log = db.get(M.GameSession, "gm_left").state["log"]; assert log[0] == {"by": "gone", "m": {}, "at": 1} and log[1]["by"] == "u8"
+
+
+def test_old_games_go_a_week_after_their_end():
+    from app.chat_games import sweep
+    from app.db import SessionLocal
+    from app import models as M
+    with SessionLocal() as db:
+        db.add(M.GameSession(id="gm_old", conv_id="c", game="guess", players=["u8"], state={}, created_by="u8", expires_at=M.now_ms() - 8 * 86_400_000)); db.commit()
+        sweep(db)
+    with SessionLocal() as db: assert db.get(M.GameSession, "gm_old") is None

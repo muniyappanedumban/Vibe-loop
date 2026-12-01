@@ -167,9 +167,11 @@ def _ask_votes(db: Session, uid: str):
 
 
 def _games(db: Session, uid: str):
+    """Every game row that names them goes or is scrubbed, also one they left before (vibeloop5): games live 24 h, ≤ 3 per chat, so this scan
+    of the recent ones is small; older finished rows are removed by expiry too."""
     from sqlalchemy import delete
     db.execute(delete(M.GameSession).where(M.GameSession.created_by == uid))
-    for g in db.scalars(select(M.GameSession).where(M.has_member(M.GameSession.players, uid)).with_for_update()):
+    for g in db.scalars(select(M.GameSession).where(M.GameSession.expires_at > M.now_ms() - 7 * 86_400_000).with_for_update()):
         if uid not in (g.players or []) and not any(x.get("by") == uid for x in ((g.state or {}).get("log") or [])): continue
         st = dict(g.state or {})
         st["log"] = [{"by": "gone", "m": {}, "at": x.get("at")} if x.get("by") == uid else x for x in (st.get("log") or [])]

@@ -221,7 +221,10 @@ def in_chat(cid: str, u: M.User = Depends(current_user), db: Session = Depends(g
 
 
 def sweep(db: Session) -> int:
-    n = db.execute(update(M.GameSession).where(M.GameSession.status == "open", M.GameSession.expires_at <= M.now_ms()).values(status="expired")).rowcount or 0
+    now = M.now_ms()
+    n = db.execute(update(M.GameSession).where(M.GameSession.status == "open", M.GameSession.expires_at <= now).values(status="expired")).rowcount or 0
+    from sqlalchemy import delete
+    db.execute(delete(M.GameSession).where(M.GameSession.expires_at <= now - 7 * 86_400_000))   # a game is kept a week after its end, then goes (erasure scans that week)
     db.commit(); return n
 
 
