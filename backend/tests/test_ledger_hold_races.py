@@ -235,10 +235,12 @@ def together(*fs):
 def test_request_decide_hold_and_release_at_once(client, admin, riya, cash, turn):
     pid = ask(client, riya, 100, token(client, riya, 100)).json()["id"]; tok = token(client, riya, 300)
     at = client.post("/admin/approvals", headers=admin, json={"action": "payout", "payload": f"decide:{pid}:approved"}).json()["token"]
-    row(); r = together(lambda: ask(client, riya, 300, tok).status_code, lambda: client.post(f"/admin/payouts/{pid}/decide", headers=admin, json={"decision": "approved", "approvalToken": at}).status_code,
+    row(); r = together(lambda: ask(client, riya, 300, tok).status_code, lambda: (lambda x: (x.status_code, x.json().get("detail", "")))(client.post(f"/admin/payouts/{pid}/decide", headers=admin, json={"decision": "approved", "approvalToken": at})),
                         lambda: hold(True), lambda: client.get("/admin/books/liability", headers=admin).status_code)
-    assert r[0] in (200, 403) and r[1] in (200, 409) and r[3] == 200 and is_held()   # 409: the hold came first, so the payout waits (owner decision 42, ledger.payable)
-    with SessionLocal() as db: assert db.get(M.Payout, pid).status == ("approved" if r[1] == 200 else "pending_review")
+    code, why = r[1]
+    assert r[0] in (200, 403) and code in (200, 409) and r[3] == 200 and is_held()   # 409: the hold came first, so the payout waits (owner decision 42, ledger.payable)
+    assert code == 200 or str(why).startswith("It waits: payouts are on hold"), why   # no other 409 passes (vibeloop3)
+    with SessionLocal() as db: assert db.get(M.Payout, pid).status == ("approved" if code == 200 else "pending_review")
 @pytest.mark.parametrize("turn", range(4))
 def test_lost_dispute_new_dispute_refund_and_payout_at_once(client, admin, riya, cash, turn):
     from app import routes_recon as RC; from app.models_recon import Refund
