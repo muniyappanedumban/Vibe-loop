@@ -24,3 +24,4 @@ test('vibeloop5 review: renew sends no amount (server prices it); refund rule st
   for (let k = m.indexOf("checkout('/earn/memberships/join'"); k > 0; k = m.indexOf("checkout('/earn/memberships/join'", k + 1)) assert.ok(m.slice(k - 400, k).includes('<RefundRule '), String(k));
   assert.equal(canRenew(s({ status: 'past_due' }), false), false);
 });
+test('each plan action calls its own literal route (readable by the api map)', () => { const s = readFileSync(new URL('../src/screens/MyPlan.tsx', import.meta.url), 'utf8'); for (const a of ['cancel', 'resume', 'change']) assert.ok(s.includes(`call<any>('POST', '/me/subscription/${a}'`), a); assert.ok(!s.includes('`/me/subscription/${path}`')); });
