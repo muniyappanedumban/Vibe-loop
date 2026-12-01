@@ -318,13 +318,18 @@ def parent_of(c: M.Conv) -> str | None: return ((c.state or {}).get(G) or {}).ge
 
 
 def may_join(db: Session, c: M.Conv, uid: str) -> bool:
-    """Every way into a group asks this. A room takes only members of its group; if that group is gone, nobody new."""
+    """Every way into a group asks this. Nobody the admins banned (R44: QR codes, invites, lead forms, requests, codes alike); a room takes
+    only members of its group; if that group is gone, nobody new."""
+    from .public_groups import banned
+    if banned(db, c.id, uid): return False
     pid = parent_of(c)
     if not pid: return True
     p = db.get(M.Conv, pid); return bool(p and uid in p.members)
 
 
 def need_parent(db: Session, c: M.Conv, uid: str):
+    from .public_groups import banned
+    if banned(db, c.id, uid): raise HTTPException(403, "You can't join this group")
     if not may_join(db, c, uid): raise HTTPException(403, "This room is only for members of its group. Join the group first.")
 
 

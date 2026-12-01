@@ -59,3 +59,26 @@ def test_approval_groups_take_a_request(client, riya, monkeypatch):
     u5 = login(client, "u5@demo.vibeloop.app")
     assert client.post(f"/groups/{cid}/join", headers=u5).json() == {"requested": True}
     assert "u5" in [r["user"]["id"] for r in client.get(f"/conv/{cid}/requests", headers=riya).json()]
+
+
+def test_every_way_into_a_group_asks_the_ban():
+    """vibeloop5 HIGH: QR codes, invite codes, lead forms, requests, admission codes, rooms and public join all ask may_join (which asks the
+    ban) or need_parent/banned. Found from the code itself: any function that adds to a group's members."""
+    import ast, pathlib
+    bad = []
+    for p in sorted(pathlib.Path("app").rglob("*.py")):
+        tree = ast.parse(p.read_text())
+        for fn in [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)]:
+            src = ast.get_source_segment(p.read_text(), fn) or ""
+            if "c.members = [*c.members" in src and not any(k in src for k in ("may_join(", "need_parent(", "banned(")): bad.append(f"{p.name}:{fn.name}")
+    assert bad == [], bad
+
+
+def test_a_banned_person_is_refused_by_may_join(client, riya, monkeypatch):
+    from app.db import SessionLocal
+    from app import models as M
+    from app.routes_groups import may_join
+    monkeypatch.setitem(BASE["features"], "publicGroups", True)
+    cid = a_group(client, riya)
+    assert client.put(f"/conv/{cid}/bans/u3", headers=riya, json={"reason": "spam"}).status_code == 200
+    with SessionLocal() as db: c = db.get(M.Conv, cid); assert may_join(db, c, "u3") is False and may_join(db, c, "u5") is True

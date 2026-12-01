@@ -80,6 +80,8 @@ def join(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
     if g.get("closedAt"): raise HTTPException(409, "This group has been wrapped up")
     if u.id in c.members: raise HTTPException(409, "Already a member")
     if any(blocked_between(db, u.id, m) for m in c.members): raise HTTPException(404, "Group not found")
+    from .routes_groups import may_join
+    if not may_join(db, c, u.id): raise HTTPException(404, "Group not found")
     if len(c.members) + 1 > ua_setting(db, "limits.maxGroupSize", u): raise HTTPException(409, "This group is full")
     if g.get("approval"):
         full = {**((c.state or {}).get("_g") or {}), **g}; reqs = [r for r in full.get("requests") or [] if r.get("uid") != u.id]
