@@ -2,7 +2,19 @@
 campaign budget and the CPC/CPV bid minimums. Lines are seeded OFF, so nothing changes until they are published."""
 from app.db import SessionLocal
 from app import price_book as PB
+from tests.test_makerchecker import finance_staff
 from tests.test_ads_auction import setup, advertiser, campaign, fake_provider  # noqa: F401  (autouse: no real payment link)
+
+
+def switch_on(c, admin):
+    """Turning it ON needs a second person, even with maker-checker off; the requester can't approve it."""
+    r = c.put("/admin/ads/policy", json={"usePriceBook": True}, headers=admin)
+    assert r.status_code == 202 and c.get("/admin/ads/policy", headers=admin).json()["usePriceBook"] is False
+    rid = r.json()["request"]["id"]
+    assert c.post(f"/admin/approvals/requests/{rid}/approve", headers=admin).status_code == 403
+    fin = finance_staff(c)
+    assert c.post(f"/admin/approvals/requests/{rid}/approve", json={"note": "ok"}, headers=fin).json()["status"] == "executed"
+    assert c.get("/admin/ads/policy", headers=admin).json()["usePriceBook"] is True
 
 
 def _set(code, price, active=True):
@@ -18,7 +30,7 @@ def test_off_by_default_policy_unchanged(client, admin):
 
 
 def test_live_lines_set_rate_budget_and_lock_policy(client, admin, riya):
-    setup(client, admin, usePriceBook=True)
+    setup(client, admin); switch_on(client, admin)
     _set("ads.cpm_per_1000_valid_impressions", 2000); _set("ads.minimum_campaign_budget", 5000)
     p = client.get("/admin/ads/policy", headers=admin).json()
     assert p["cpmRate"] == 2000 and p["minBudget"] == 5000 and set(p["fromPriceBook"]) == {"cpmRate", "minBudget"}
@@ -42,7 +54,27 @@ def test_bid_minimums_from_price_book(client, admin, riya):
     cp = campaign(client, admin, riya)
     _set("ads.cpc_per_valid_click", 200)
     assert client.put(f"/business/campaigns/{cp['id']}/bid", json={"bidType": "cpc", "maxBid": 100}, headers=riya).status_code == 200  # switch OFF
-    assert client.put("/admin/ads/policy", json={"usePriceBook": True}, headers=admin).status_code == 200
+    switch_on(client, admin)
     r = client.put(f"/business/campaigns/{cp['id']}/bid", json={"bidType": "cpc", "maxBid": 100}, headers=riya)
     assert r.status_code == 400 and "price book" in r.json()["detail"]
     assert client.put(f"/business/campaigns/{cp['id']}/bid", json={"bidType": "cpc", "maxBid": 200}, headers=riya).status_code == 200
+
+
+def test_switch_off_never_waits_and_old_low_bids_sit_out(client, admin, riya):
+    from app.routes_advertisers import auction_cfg
+    from app import ads_auction as AU
+    from app import models_ads as A
+    from app import models as M
+    setup(client, admin)
+    advertiser(client, admin, riya, "Old bid")
+    cp = campaign(client, admin, riya, bid={"bidType": "cpc", "maxBid": 600})   # ₹6/click, above the floor; saved before any minimum
+    db = SessionLocal(); c = db.get(A.Campaign, cp["id"]); u = db.get(M.User, "u5")
+    assert AU.run(db, u, [c], auction_cfg(db), M.now_ms()) is not None   # it can win today
+    db.close()
+    _set("ads.cpc_per_valid_click", 1000); switch_on(client, admin)
+    db = SessionLocal(); c = db.get(A.Campaign, cp["id"]); u = db.get(M.User, "u5")
+    assert auction_cfg(db)["bidMin"]["cpc"] == 1000 and AU.run(db, u, [c], auction_cfg(db), M.now_ms()) is None   # sits out, never charged more
+    db.close()
+    r = client.put("/admin/ads/policy", json={"usePriceBook": False}, headers=admin)
+    assert r.status_code == 200 and r.json()["usePriceBook"] is False   # switching OFF: at once, no second person
+    db = SessionLocal(); assert auction_cfg(db)["bidMin"] == {}; db.close()

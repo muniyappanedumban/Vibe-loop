@@ -124,6 +124,7 @@ def run(db: Session, u: M.User, candidates: list, cfg: dict, now: int) -> dict |
     for c in candidates:
         b = bid_of(db, c)
         if freq_capped(db, c, b, u, cfg, now) or paced_out(db, c, b, now): continue
+        if b.max_bid < cfg.get("bidMin", {}).get(b.bid_type, 0): continue   # R26: a bid saved under a newer price-book minimum sits out until raised
         p_ctr, p_view = rates(db, c.id, cfg)
         e = ecpm(b, p_ctr, p_view); qs = quality(db, c, u, p_ctr, cfg)
         if e < cfg["floorCpm"]: continue
