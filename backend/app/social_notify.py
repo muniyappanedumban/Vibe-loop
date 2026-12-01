@@ -38,13 +38,15 @@ def mentions(db: Session, text: str | None, actor: M.User, post: M.Post, where: 
     from .v2common import find_by_handle
     from .routes_feed import can_see
     seen, n = set(skip or ()), 0
-    for h in MENTION.findall(text)[: MAX_MENTIONS * 2]:
+    from .user_app import setting
+    mx = setting(db, "limits.mentionsNotifyMax", None); mx = MAX_MENTIONS if mx is None else int(mx)   # R96
+    for h in MENTION.findall(text)[: mx * 2]:
         t = find_by_handle(db, h)
         if not t or t.id in seen: continue
         seen.add(t.id)
         if not can_see(db, post, t): continue
         if activity(db, t.id, actor, "mention", f"mentioned you {where}", "PostDetail", {"id": post.id}, text): n += 1
-        if n >= MAX_MENTIONS: break
+        if n >= mx: break
     return n
 
 

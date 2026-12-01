@@ -3,6 +3,7 @@
 // area name is shown; a searched public place (a park, a café) keeps its real coordinates. The Maps key never leaves the
 // server — search/preview go through /places/*. Without a key the server falls back to places already used on VibeLoop
 // and previews 404, so MapPreview shows a plain location card instead of a map.
+import { t as $t } from '../lib/config';
 import { MoModal } from '../lib/motion';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Modal, Image, ActivityIndicator, ScrollView, Linking, Platform } from 'react-native';
@@ -84,15 +85,15 @@ export function LocationPicker({ visible, onClose, onPick, current }: { visible:
       <View style={{ flex: 1, backgroundColor: 'rgba(14,24,56,0.35)', justifyContent: 'flex-end' }}>
         <View style={{ backgroundColor: C.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '92%', paddingBottom: Platform.OS === 'ios' ? 28 : 16 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', padding: S.lg, paddingBottom: S.sm }}>
-            <Text style={[T.h2, { flex: 1 }]}>Add location</Text>
-            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12}><Text style={[T.h3, { color: C.violet }]}>Close</Text></Pressable>
+            <Text style={[T.h2, { flex: 1 }]}>{$t("app.components.LocationPicker.add_location", "Add location")}</Text>
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={$t("app.components.LocationPicker.close", "Close")} hitSlop={12}><Text style={[T.h3, { color: C.violet }]}>{$t("app.components.LocationPicker.close", "Close")}</Text></Pressable>
           </View>
           <ScrollView contentContainerStyle={{ paddingHorizontal: S.lg, gap: S.md }} keyboardShouldPersistTaps="handled">
-            {off ? <Text style={T.small}>Location features are switched off right now. You can still type a place name.</Text> : null}
-            <Field placeholder="Search a place — café, park, area…" value={q} onChangeText={setQ} autoCorrect={false} accessibilityLabel="Search places" />
+            {off ? <Text style={T.small}>{$t("app.components.LocationPicker.location_features_are_switched_off_right", "Location features are switched off right now. You can still type a place name.")}</Text> : null}
+            <Field placeholder={$t("app.components.LocationPicker.search_a_place_caf_park_area", "Search a place — café, park, area…")} value={q} onChangeText={setQ} autoCorrect={false} accessibilityLabel={$t("app.components.LocationPicker.search_places", "Search places")} />
             {!off ? <Pressable onPress={useMyArea} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, backgroundColor: C.surface, borderRadius: R.lg, padding: S.md }}>
               <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="compass" size={18} color={C.violet} /></View>
-              <View style={{ flex: 1 }}><Text style={T.h3}>Use my area</Text><Text style={T.small}>Approximate (about 1 km) — your exact spot is never shared</Text></View>
+              <View style={{ flex: 1 }}><Text style={T.h3}>{$t("app.components.LocationPicker.use_my_area", "Use my area")}</Text><Text style={T.small}>{$t("app.components.LocationPicker.approximate_about_1_km_your_exact_spot_i", "Approximate (about 1 km) — your exact spot is never shared")}</Text></View>
               {busy ? <ActivityIndicator color={C.violet} /> : null}
             </Pressable> : null}
             {note ? <Text style={[T.small, { color: C.inkSoft }]}>{note}</Text> : null}
@@ -101,11 +102,11 @@ export function LocationPicker({ visible, onClose, onPick, current }: { visible:
                 style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, backgroundColor: sel?.place === h.name ? C.violetSoft : C.surface, borderRadius: R.lg, padding: S.md }}>
                 <Icon name="pin" size={18} color={C.violet} />
                 <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{h.name}</Text>{h.address ? <Text style={T.small} numberOfLines={1}>{h.address}</Text> : null}</View>
-                {h.source === 'vibeloop' ? <Tag label="ON VIBELOOP" /> : null}
+                {h.source === 'vibeloop' ? <Tag label={$t("app.components.LocationPicker.on_vibeloop", "ON VIBELOOP")} /> : null}
               </Pressable>))}
             {typed.length >= 2 && !hits.some(h => h.name.toLowerCase() === typed.toLowerCase()) ? (
               <Pressable onPress={() => setSel({ place: typed.slice(0, 80), lat: null, lng: null, approximate: true })} accessibilityRole="button" style={{ padding: S.md }}>
-                <Text style={[T.body, { color: C.violet }]}>Use “{typed.slice(0, 80)}” as the place name</Text>
+                <Text style={[T.body, { color: C.violet }]}>{$t("app.components.LocationPicker.use", "Use “")}{typed.slice(0, 80)}” as the place name</Text>
               </Pressable>) : null}
             {sel ? <View style={{ gap: S.sm, marginTop: S.sm }}>
               <MapPreview lat={sel.lat} lng={sel.lng} name={sel.place} />
@@ -113,8 +114,8 @@ export function LocationPicker({ visible, onClose, onPick, current }: { visible:
             </View> : null}
           </ScrollView>
           <View style={{ flexDirection: 'row', gap: S.md, paddingHorizontal: S.lg, paddingTop: S.md }}>
-            {current ? <Btn kind="ghost" title="Remove" onPress={() => { onPick(null); onClose(); }} style={{ flex: 1 }} /> : null}
-            <Btn title="Done" disabled={!sel} onPress={() => { onPick(sel); onClose(); }} style={{ flex: 2 }} />
+            {current ? <Btn kind="ghost" title={$t("app.components.LocationPicker.remove", "Remove")} onPress={() => { onPick(null); onClose(); }} style={{ flex: 1 }} /> : null}
+            <Btn title={$t("app.components.LocationPicker.done", "Done")} disabled={!sel} onPress={() => { onPick(sel); onClose(); }} style={{ flex: 2 }} />
           </View>
         </View>
       </View>

@@ -26,6 +26,7 @@ class PostPatch(BaseModel):
     media: list[MediaRef] | None = Field(default=None, min_length=1, max_length=20)
     photos: list[dict | None] | None = Field(default=None, max_length=20)
     aiMade: bool | None = None
+    coverUrl: str | None = Field(default=None, max_length=120, pattern=r'^/media/[\w.-]+$')   # R71 #19: one of /media/{id}/thumbnails' candidates
     likesOff: bool | None = None; commentsOff: bool | None = None     # R44 item 6: author only, while features.postInteractionControls is on
 
 
@@ -41,6 +42,9 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
         if not feature(db, u, "postInteractionControls"): raise HTTPException(403, "Turning likes or comments off isn't available right now")
         if b.likesOff is not None: p.likes_off = b.likesOff
         if b.commentsOff is not None: p.comments_off = b.commentsOff
+    if b.coverUrl is not None:
+        from . import media_helpers
+        media_helpers.set_cover(db, u, p, b.coverUrl)
     if b.text is not None:
         if not b.text.strip() and not (p.media_url or p.media or p.poll): raise HTTPException(400, "A post without a photo, video or sound needs words")
         p.text = b.text.strip()

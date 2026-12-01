@@ -448,7 +448,9 @@ def set_guest(lid: str, b: GuestIn, u: M.User = Depends(current_user), db: Sessi
         from .leaving import gone_for
         if blocked_between(db, u.id, p.id) or gone_for(u, p): raise HTTPException(404, "No one with that @ID")
         if p.id not in guests:
-            if len(guests) >= MAX_GUESTS: raise HTTPException(409, f"A live can have at most {MAX_GUESTS} guests")
+            from .user_app import setting as _st
+            _mg = _st(db, "limits.liveGuestsMax", u); _mg = MAX_GUESTS if _mg is None else int(_mg)   # R96: admin value
+            if len(guests) >= _mg: raise HTTPException(409, f"A live can have at most {_mg} guests")
             guests.append(p.id)
     else:
         guests = [g for g in guests if g != p.id]

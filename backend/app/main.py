@@ -114,8 +114,8 @@ from . import locks  # noqa: F401,E402  registers a session listener: at start, 
 from . import notice_grouping  # noqa: F401,E402  Quiet Stack: collapse repeat notifications (features.noticeGrouping)
 app.add_middleware(SecurityMiddleware)
 app.add_middleware(CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-                   allow_headers=["Authorization", "Content-Type", "X-Request-ID", "Idempotency-Key", "X-Country", "If-None-Match", "Accept-Language", "X-App-Version", "X-Device-Id", "X-Device-Name"],
-                   expose_headers=["X-Request-ID", "X-Order-Id", "ETag", "Retry-After"], max_age=600)
+                   allow_headers=["Authorization", "Content-Type", "X-Request-ID", "Idempotency-Key", "X-Country", "If-None-Match", "Accept-Language", "X-App-Version", "X-Device-Id", "X-Device-Name", "X-Platform"],
+                   expose_headers=["X-Request-ID", "X-Order-Id", "ETag", "Retry-After", "X-Next-Cursor"], max_age=600)
 from .middleware import RequestContextMiddleware, JsonGZipMiddleware
 from .middleware import TimeoutMiddleware
 app.add_middleware(JsonGZipMiddleware)
@@ -123,6 +123,8 @@ app.add_middleware(TimeoutMiddleware)  # REQUEST_TIMEOUT_SEC; inside the request
 from .middleware import AdmissionMiddleware
 app.add_middleware(AdmissionMiddleware)  # PERF-2: off unless MAX_INFLIGHT>0 (tune after the production load test)
 app.add_middleware(RequestContextMiddleware)
+from .api_version import ApiVersionMiddleware
+app.add_middleware(ApiVersionMiddleware)   # audit A: /v1/<path> = /<path> (outermost: everything inside sees the plain path)
 from . import observability; observability.install(app); app.include_router(observability.router)  # ENT-2: metrics, error ring, /client-errors, alerts, optional Sentry
 from .routes_media import router as media_router
 app.include_router(media_router)
@@ -145,6 +147,14 @@ app.include_router(routes_chat.router)
 app.include_router(routes_config.router)
 from . import location_gate as _location_gate; app.include_router(_location_gate.router)  # places: the one gate, closed
 from . import feature_registry as _feature_registry; app.include_router(_feature_registry.router)  # §04 feature registry + rollouts
+from . import ads_suggestions as _ads_sugg; app.include_router(_ads_sugg.router)  # R71 Ads Manager suggestions (OFF)
+from . import gst_series as _gst_series; app.include_router(_gst_series.router)  # R82 GST number series (OFF)
+from . import ads_goals as _ads_goals; app.include_router(_ads_goals.router)  # R90 goals, results, packages, archive (before /business/campaigns/{cid})
+from . import ads_quote as _ads_quote; app.include_router(_ads_quote.router)  # R67 campaign quote (before /business/campaigns/{cid})
+from . import smart_filters as _smart_filters; app.include_router(_smart_filters.router)  # R50 smart filters (OFF)
+from . import learn_centre as _learn_centre; app.include_router(_learn_centre.router)  # R62 sections + guides (OFF)
+from . import r78_rewards as _r78; app.include_router(_r78.router)  # R78 rewards engine + winner details (all OFF)
+from . import key_rotation as _key_rotation; app.include_router(_key_rotation.router)  # R97 master-key rotation: owner re-encrypt job
 from . import web_properties as _web_properties; app.include_router(_web_properties.router)  # §12 website switches (webapp / landing / ads portal)
 from . import routes_catalog10k; app.include_router(routes_catalog10k.router)  # CAT10K: 10,000-entry catalogue switches
 from . import focus_modes; app.include_router(focus_modes.router)  # CAT10K M025 focus modes
@@ -234,6 +244,7 @@ def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
     u = M.User(email=b.email.lower(), handle=h, name=b.name, password_hash=hash_password(b.password), role="creator", profile={}, settings={})
     apply_age(db, u, b.birthDate, age); apply_defaults(db, u)
     db.add(u); db.flush(); SP.remember(db, u, req); audit(db, u.handle, "auth.signup")      # which phone began it (Google asks)
+    from . import ai_signup; ai_signup.assess(db, u)   # R71: staff review list only (features.ai_signup OFF); never blocks
     from .routes_security import start_session
     tok = start_session(db, u, req, "sign-up", proved=True)
     from .refresh_tokens import end_code, issue, sid_of
@@ -559,6 +570,7 @@ class VideoEdit(BaseModel):
     trimStart: float = Field(default=0, ge=0, le=180); trimEnd: float = Field(gt=0, le=180); speed: Literal[0.5, 1, 1.5, 2] = 1
     captions: list[Caption] = Field(default_factory=list, max_length=20)
     coverAt: float | None = Field(default=None, ge=0, le=180)  # #366 thumbnail picker: cover frame, seconds in the source video
+    denoise: bool = False; loudness: Literal["off", "auto"] = "off"   # R71 #21: render-time only, while features.mediaHelpers is ON
     @model_validator(mode="after")
     def _order(self):
         if self.trimEnd <= self.trimStart: raise ValueError("trimEnd must be greater than trimStart")
@@ -574,6 +586,10 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     from .v2common import publishing_open; publishing_open(db)
     from .routes_trust import assert_not_restricted
     assert_not_restricted(u)
+    from .user_app import setting as _setting                      # R96: caption and hashtag counts are admin keys (the model keeps the ceilings)
+    _tm, _gm = _setting(db, "limits.postTextMax", u), _setting(db, "limits.postTagsMax", u)
+    if _tm is not None and len(b.text or "") > int(_tm): raise HTTPException(422, f"A caption is at most {int(_tm)} characters")
+    if _gm is not None and len([t for t in (b.tags or []) if str(t).strip()]) > int(_gm): raise HTTPException(422, f"At most {int(_gm)} hashtags")
     if b.id and (ex := db.get(M.Post, b.id)):  # v4 idempotent create (offline outbox re-send)
         if ex.author_id != u.id: raise HTTPException(409, 'Post id exists')
         return post_json(db, ex, u)
@@ -682,6 +698,11 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
     if not text and not media_url and not moji: raise HTTPException(400, "Invalid")
     text = text or ""
     p = viewable_post(db, pid, u)
+    if text and b.get("confirmed") is not True:
+        from .ai_abuse import kind_nudge                              # audit A: "are you sure?" before a hurtful comment (features.kindNudge OFF)
+        if (why := kind_nudge(db, u, text)):
+            from fastapi.responses import JSONResponse
+            return JSONResponse({"detail": why, "code": "kind_nudge", "nudge": True}, status_code=409)
     cid = b.get("id")
     if cid is not None and (not isinstance(cid, str) or not re.match(r'^[\w-]{3,40}$', cid)): raise HTTPException(400, "Invalid id")
     if cid and (ex := db.get(M.Comment, cid)):  # v4 idempotent
@@ -697,6 +718,8 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
     author = db.get(M.User, p.author_id); guard = ((author.social or {}).get("privacy") or {})
     held = bool(guard.get("commentGuard", True)) and any(w.lower() in text.lower() for w in guard.get("guardWords", DEMO["guardWords"]))   # the words the screen shows
     restricted = db.get(M.Edge, (p.author_id, "restrict", u.id)) is not None
+    if not held and not restricted and u.id != p.author_id:
+        from . import ai_spam; held = ai_spam.hold(db, author, text)   # R71: spam/scam → the same hold the author reviews (features.ai_spam OFF)
     if media_url:
         from .routes_media import mark_public
         mark_public(db, media_url, u)
@@ -1068,12 +1091,23 @@ from . import call_links; app.include_router(call_links.router)  # EM-12-043 Hus
 from . import routes_shield; app.include_router(routes_shield.router)  # EM-14-006 Vibe Shield privacy & safety checkup
 from . import link_safety; app.include_router(link_safety.router)  # curated #016 safe links: staff blocklist (checks run on device)
 from . import interactions as _interactions; app.include_router(_interactions.router)  # R44 items 6–7: switches (ON) + per-Drop off (OFF) + postDefaults
-from . import screen_protect; app.include_router(screen_protect.router)
-from . import chat_privacy; app.include_router(chat_privacy.router)
-from . import public_groups; app.include_router(public_groups.router)
-from . import chat_games; app.include_router(chat_games.router)
+from . import screen_protect; app.include_router(screen_protect.router)  # R44 item 3 screenshot protection per mode (off by default)
+from . import chat_privacy; app.include_router(chat_privacy.router)  # R44 item 4 chat privacy mode: bounds, status, sweep, audited holds
+from . import public_groups; app.include_router(public_groups.router)  # R44 item 2 public groups (features.publicGroups OFF): discover, join, bans
+from . import chat_games; app.include_router(chat_games.router)  # R44 item 8 / R51 games in chats (features.chatGames OFF)
 from . import games_tuning as _gtune; app.include_router(_gtune.router)  # R79 admin-only difficulty tuning (never sent to the app)
-from . import video_edit; app.include_router(video_edit.router)  # R49 edit document (features.videoTimeline OFF) + SRT/VTT (features.captionExport OFF)  # R44 item 8 free mini-games in chats (features.chatGames OFF)  # R44 item 2 public groups (features.publicGroups OFF): discover, join, bans  # R44 item 4 chat privacy mode: bounds, status, sweep, audited holds  # R44 item 3 screenshot protection per mode (off by default)
+from . import game_play; app.include_router(game_play.router)  # R77 real-time ticks, host snapshot, matchmaking (on game_sessions)
+from . import video_edit; app.include_router(video_edit.router)  # R49 edit document (features.videoTimeline OFF) + SRT/VTT (features.captionExport OFF)
+from . import ai as _ai; app.include_router(_ai.router)  # R71 own small models: registry, gate, activate, rollback (all OFF)
+from . import ai_suggest  # noqa: F401  R71 people-you-may-know (features.ai_suggest, OFF)
+from . import ai_feed  # noqa: F401  R71 learned feed weights (features.ai_feed, OFF)
+from . import ai_abuse  # noqa: F401  R71 hurtful-comment fold (features.ai_abuse, OFF)
+from . import ai_saathi  # noqa: F401  R71 Saathi model (registers features.ai_saathi, OFF)
+from . import ai_search; app.include_router(ai_search.router)  # R71 click-trained Glow search order (features.ai_search OFF)
+from . import ai_signup; app.include_router(ai_signup.router)  # R71 sign-up spam score → staff review (features.ai_signup OFF)
+from . import media_helpers; app.include_router(media_helpers.router)  # R71 area 12: cover candidates (features.mediaHelpers OFF)
+from . import video_ops; app.include_router(video_ops.router)  # R49 automatic edit suggestions (silence, scenes; OFF) + usage
+from . import post_insights; app.include_router(post_insights.router)  # R53 time-based reach per Drop, growth, audience quality (OFF)
 from . import routes_connect; app.include_router(routes_connect.router)  # EM-10 Vibe Connect: provider policies, routes, emergency off, usage
 from . import glow_discovery; app.include_router(glow_discovery.router)  # V2 F002 TimeBox + F015 Discovery Reset (vlq #349)
 from . import glow_asks; app.include_router(glow_asks.router)  # V2 F008 Community Questions + F012 Creator Requests (vlq #349)
@@ -1091,4 +1125,5 @@ from . import routes_reach_overview; app.include_router(routes_reach_overview.ro
 from . import safe_search; app.include_router(safe_search.router)  # EM-13-098 safe search (features.safeSearch, off by default)
 from . import routes_soc_originals; app.include_router(routes_soc_originals.router)  # SOC originals: Secret Cheer, First 100 Club, Color Day, 60-Second Fame (features.socOriginals)
 from . import monetize_eligibility; app.include_router(monetize_eligibility.router)  # EM-13-115 monetization eligibility criteria + self-check
+from . import me_links; app.include_router(me_links.router)  # /me/media-prefs (Vibe Lite, features.vibeLite OFF) + /links/resolve (vibeloop8)
 from . import glow_library; app.include_router(glow_library.router)  # V2 F021 Library: history, saved (features.library, vlq #371)

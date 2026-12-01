@@ -2,7 +2,7 @@
 from typing import Any
 
 # A new field is not sent until it is listed here. Every VideoEdit field must be.
-EDIT_FIELDS = ("trimStart", "trimEnd", "speed", "captions", "coverAt", "rendered", "render", "poster", "duetOf", "duetLayout", "recipe")
+EDIT_FIELDS = ("trimStart", "trimEnd", "speed", "captions", "coverAt", "denoise", "loudness", "rendered", "render", "poster", "duetOf", "duetLayout", "recipe")
 
 
 def edit_json(edit: Any, duet_src: str | None = None, trust_auto: bool = True, lens: str | None = None, looks: bool = False) -> dict | None:

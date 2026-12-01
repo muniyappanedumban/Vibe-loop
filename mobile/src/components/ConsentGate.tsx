@@ -1,6 +1,7 @@
 // Shown over the app when the server says a required document (Terms, Privacy) needs your consent: first sign-in, or a
 // new version was published. Nothing shows on older servers without /me/consents. Declining means signing out — the
 // service can't run without Terms + Privacy — and says so plainly.
+import { t as $t } from '../lib/config';
 import { MoModal } from '../lib/motion';
 import React, { useEffect, useState } from 'react';
 import { Modal, View, Text, Pressable, ScrollView, Linking } from 'react-native';
@@ -30,26 +31,26 @@ export function ConsentGate() {
     <MoModal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={() => {}}>
       <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ padding: S.lg, paddingTop: 56 }}>
         <Text style={T.h1}>{first ? 'Before you start' : 'We updated our terms'}</Text>
-        <Text style={[T.small, { marginTop: 6, marginBottom: S.lg }]}>{first ? 'Please read and accept these to use VibeLoop.' : 'Please read what changed and accept to keep using VibeLoop.'} We keep a record of what you accepted and when, and you can review it any time in Privacy → Consents.</Text>
+        <Text style={[T.small, { marginTop: 6, marginBottom: S.lg }]}>{first ? 'Please read and accept these to use VibeLoop.' : 'Please read what changed and accept to keep using VibeLoop.'} {$t("app.components.ConsentGate.we_keep_a_record_of_what_you_accepted_an", "We keep a record of what you accepted and when, and you can review it any time in Privacy → Consents.")}</Text>
         {need.map(d => (
           <Card key={d} style={{ marginBottom: 10 }}>
             <Text style={T.h3}>{DOCS[d].title} <Text style={T.tiny}>· version {c!.documents[d].current}</Text></Text>
             <Text style={[T.small, { marginTop: 4 }]}>{DOCS[d].what}</Text>
-            <Pressable onPress={() => openDoc(d).then(ok => !ok && setMissing(m => ({ ...m, [d]: true })))} accessibilityRole="link" style={{ marginTop: 6 }}><Text style={{ color: C.violet, fontWeight: '700' }}>Read the full {DOCS[d].title} →</Text></Pressable>
+            <Pressable onPress={() => openDoc(d).then(ok => !ok && setMissing(m => ({ ...m, [d]: true })))} accessibilityRole="link" style={{ marginTop: 6 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.components.ConsentGate.read_the_full", "Read the full")} {DOCS[d].title} →</Text></Pressable>
             {missing[d] ? <Text style={[T.small, { marginTop: 4 }]}>{NOT_PUBLISHED}</Text> : null}
             <Pressable onPress={() => setTicked(t => ({ ...t, [d]: !t[d] }))} accessibilityRole="checkbox" accessibilityState={{ checked: !!ticked[d] }} aria-checked={!!ticked[d]} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 10 }}>
               <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: C.violet, backgroundColor: ticked[d] ? C.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{ticked[d] ? <Icon name="check" size={13} color="#fff" /> : null}</View>
-              <Text style={[T.body, { flex: 1 }]}>I have read and accept the {DOCS[d].title}</Text>
+              <Text style={[T.body, { flex: 1 }]}>{$t("app.components.ConsentGate.i_have_read_and_accept_the", "I have read and accept the")} {DOCS[d].title}</Text>
             </Pressable>
           </Card>))}
         {c?.documents?.marketing && !c.documents.marketing.accepted ? <Card style={{ marginBottom: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><View style={{ flex: 1 }}><Text style={T.h3}>{DOCS.marketing.title}</Text><Text style={[T.small, { marginTop: 4 }]}>{DOCS.marketing.what}</Text></View>
-            <Toggle value={mkt} onChange={setMkt} label="Offers and news" /></View>
+            <Toggle value={mkt} onChange={setMkt} label={$t("app.components.ConsentGate.offers_and_news", "Offers and news")} /></View>
         </Card> : null}
         {err ? <Text style={[T.small, { color: C.danger, marginBottom: 8 }]}>{err}</Text> : null}
         <Btn title={busy ? 'Saving…' : 'Accept and continue'} icon="check" disabled={busy || !need.every(d => ticked[d])} onPress={accept} />
-        <Btn kind="ghost" title="Decline and sign out" style={{ marginTop: 10 }} disabled={busy} onPress={() => signOut().catch(() => {})} />
-        <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>VibeLoop can't run your account without the Terms and Privacy Policy. Declining signs you out; nothing else changes, and you can come back any time. To erase your data instead, sign in and use Delete account.</Text>
+        <Btn kind="ghost" title={$t("app.components.ConsentGate.decline_and_sign_out", "Decline and sign out")} style={{ marginTop: 10 }} disabled={busy} onPress={() => signOut().catch(() => {})} />
+        <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.components.ConsentGate.vibeloop_can_t_run_your_account_without_", "VibeLoop can't run your account without the Terms and Privacy Policy. Declining signs you out; nothing else changes, and you can come back any time. To erase your data instead, sign in and use Delete account.")}</Text>
       </ScrollView>
     </MoModal>
   );

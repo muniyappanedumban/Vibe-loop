@@ -11,7 +11,7 @@ per person per form, explicit consent naming the recipient and purpose, answers 
 Admin switch: features.leadForms (off by default). Inbox, statuses and export are HGV2-14."""
 import hashlib, json, secrets
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Header, Request
+from fastapi import APIRouter, Depends, HTTPException, Header, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Text, Integer, BigInteger, Boolean, ForeignKey, JSON, Index, UniqueConstraint, select, func, update
 from sqlalchemy.exc import IntegrityError
@@ -246,17 +246,20 @@ def submit(code: str, b: AnswerIn, req: Request, authorization: str = Header(def
                         "marketingOptIn": b.marketingOptIn, **({"joined": joined} if joined else {})}}
 
 @router.get("/lead-forms/{fid}/responses")
-def responses(fid: str, status: str | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def responses(fid: str, resp: Response, status: str | None = None, limit: int = Query(500, ge=1, le=500), before: str | None = Query(None, max_length=80),
+              u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Owner view (decrypted, audited). Statuses, assignment and export arrive with the inbox (HGV2-14)."""
     from .crypto_store import decrypt
     _on(db, u); f = _own(db, fid, u)
     q = select(LeadResponse).where(LeadResponse.form_id == f.id, LeadResponse.purge_at > now_ms())
     if status: q = q.where(LeadResponse.status == status)
-    rows = db.scalars(q.order_by(LeadResponse.at.desc()).limit(500)).all()
+    from .paging import page
+    rows = page(db, q, LeadResponse.at, LeadResponse.id, limit, before, resp)
     places = {p.id: p.kind for p in db.scalars(select(LeadPlacement).where(LeadPlacement.form_id == f.id))}
     audit(db, u.handle, "leadform.read", f"{f.id} {len(rows)}"); db.commit()
+    from . import lead_billing as LB; bill = LB.billing_of(db, [r.id for r in rows])   # R67: billed / amount / reason per lead, from the wallet
     return [{"id": r.id, "version": r.form_version, "source": places.get(r.placement_id), "answers": json.loads(decrypt(r.answers) or "{}"),
-             "marketingOptIn": r.marketing_opt_in, "status": r.status, "assignee": r.assignee, "note": r.note, "at": r.at} for r in rows]
+             "marketingOptIn": r.marketing_opt_in, "status": r.status, "assignee": r.assignee, "note": r.note, "at": r.at, "billing": bill[r.id]} for r in rows]
 
 def purge_expired(db: Session) -> int:
     """Retention: delete responses past their purge date (called by the background loop)."""

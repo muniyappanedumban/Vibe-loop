@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { build, normalize, oneEdit, openEntry, searchKeys, search, searchShown, type SettingEntry } from '../src/lib/settingsSearch.ts';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 
 const E = (id: string, t: string, side: 'glow' | 'hush' = 'glow', more: Partial<SettingEntry> = {}): SettingEntry => ({ id, t, d: '', route: 'X' + id, side, ...more });
 const idx = build([E('notif', 'Notifications', 'glow', { words: 'push alerts', syn: 'bell' }), E('hnotif', 'Hush notifications', 'hush'), E('priv', 'Privacy & data', 'glow', { words: 'delete account' }),
@@ -47,35 +50,35 @@ test('opening a hit reveals its section first, then navigates (tab alias applied
 });
 test('every reveal names a real collapsible section (screen and id), so a renamed section fails here', async () => {
   const fs = await import('node:fs'); const path = await import('node:path');
-  const src = fs.readFileSync(new URL('../src/screens/SettingsFinder.tsx', import.meta.url), 'utf8');
+  const src = __RFS(new URL('../src/screens/SettingsFinder.tsx', import.meta.url), 'utf8');
   const pairs = [...src.matchAll(/reveal: \['([A-Za-z]+)', '([a-z-]+)'\]/g)].map(m => [m[1], m[2]]);
   assert.ok(pairs.length >= 12);
-  const all: string[] = []; const walk = (d: string) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) walk(p); else if (p.endsWith('.tsx')) all.push(fs.readFileSync(p, 'utf8')); } };
+  const all: string[] = []; const walk = (d: string) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) walk(p); else if (p.endsWith('.tsx')) all.push(__RFS(p, 'utf8')); } };
   walk(new URL('../src', import.meta.url).pathname); const text = all.join('\n');
   for (const [s, id] of pairs) assert.ok(text.includes(`screen="${s}" id="${id}"`), `${s}/${id} has no CollapsibleSection`);
 });
 test('favourites and recents are kept per account and dropped at sign-out', async () => {
   const a = searchKeys('acc1'), b = searchKeys('acc2');
   assert.notEqual(a.favs, b.favs); assert.notEqual(a.recent, b.recent); assert.equal(searchKeys(null).favs, 'vl.settings.favs.-');
-  const fs = await import('node:fs'); const api = fs.readFileSync(new URL('../src/lib/api.ts', import.meta.url), 'utf8');
+  const fs = await import('node:fs'); const api = __RFS(new URL('../src/lib/api.ts', import.meta.url), 'utf8');
   const forget = api.slice(api.indexOf('export async function forgetAccount'), api.indexOf('export async function forgetAccount') + 600);
   assert.match(forget, /searchKeys\(id\)[^\n]*multiRemove\(\[k\.favs, k\.recent\]\)/);      // the one place every way out passes
-  const finder = fs.readFileSync(new URL('../src/screens/SettingsFinder.tsx', import.meta.url), 'utf8');
+  const finder = __RFS(new URL('../src/screens/SettingsFinder.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(finder, /'vl\.settings\.(favs|recent)'/);
 });
 test('remembered sections are forgotten with the account (forgetAccount runs every registered clean-up)', async () => {
-  const fs = await import('node:fs'); const api = fs.readFileSync(new URL('../src/lib/api.ts', import.meta.url), 'utf8');
+  const fs = await import('node:fs'); const api = __RFS(new URL('../src/lib/api.ts', import.meta.url), 'utf8');
   const forget = api.slice(api.indexOf('export async function forgetAccount'), api.indexOf('export async function forgetAccount') + 800);
   assert.match(forget, /for \(const f of forgetHooks\)/);
-  const store = fs.readFileSync(new URL('../src/lib/sectionsOpenStore.ts', import.meta.url), 'utf8');
+  const store = __RFS(new URL('../src/lib/sectionsOpenStore.ts', import.meta.url), 'utf8');
   assert.match(store, /onForgetAccount\(id => useSectionsOpen\.getState\(\)\.forget\(id\)\)/);
-  assert.match(fs.readFileSync(new URL('../src/lib/sync.ts', import.meta.url), 'utf8'), /^import '\.\/sectionsOpenStore';/m);      // registered at start-up, not on first screen
+  assert.match(__RFS(new URL('../src/lib/sync.ts', import.meta.url), 'utf8'), /^import '\.\/sectionsOpenStore';/m);      // registered at start-up, not on first screen
   const { forgetAccount, setOpen } = await import('../src/lib/sectionsOpen.ts');
   let m = setOpen({}, 'a1', 'EditProfile', 'bios', true); m = setOpen(m, 'a2', 'EditProfile', 'bios', true);
   assert.deepEqual(Object.keys(forgetAccount(m, 'a1')), ['a2|EditProfile|bios']);
 });
 test('Quiet hours and Who can call me open their own group (phone check row 15)', async () => {
-  const fs = await import('node:fs'); const src = fs.readFileSync(new URL('../src/screens/SettingsFinder.tsx', import.meta.url), 'utf8');
+  const fs = await import('node:fs'); const src = __RFS(new URL('../src/screens/SettingsFinder.tsx', import.meta.url), 'utf8');
   assert.match(src, /t: 'Quiet hours'[^\n]*reveal: \['HushNotifications', 'quiet-hours'\]/);
   assert.match(src, /t: 'Who can call me'[^\n]*reveal: \['HushCalls', 'who-can-call'\]/);
   const idx = build([E('hn-quiet', 'Quiet hours', 'hush', { route: 'HushNotifications', d: 'Hush notifications · silence alerts at night' }), E('hcalls', 'Hush calls', 'hush', { route: 'HushCalls', d: 'Who can ring you, data saver' }),

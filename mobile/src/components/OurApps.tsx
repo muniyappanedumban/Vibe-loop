@@ -3,6 +3,7 @@
 // Tapping an app tries its app link first (myapp:// or intent://) so an installed app opens directly; if that fails the
 // store opens (Google Play on Android, App Store on iPhone) or the web link. Nothing renders when the server says off.
 // The update note itself is vibeloop2's UpdateNote (SystemStates.tsx, #330), which reads /apps/update.
+import { t as $t } from '../lib/config';
 import { MoModal } from '../lib/motion';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Image, Linking, Platform, ScrollView, Modal } from 'react-native';
@@ -88,7 +89,7 @@ export function OurAppsTopButton({ size = 40 }: { size?: number }) {
       {img ? <Image source={{ uri: img }} style={{ width: size - 12, height: size - 12, borderRadius: (size - 12) / 4, backgroundColor: C.night }} /> : <Icon name={(d.top?.icon || 'library') as IconName} size={20} color={C.ink} />}
     </Pressable>
     <MoModal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={() => setOpen(false)} accessibilityLabel="Close" />
+      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={() => setOpen(false)} accessibilityLabel={$t("app.components.OurApps.close", "Close")} />
       <View accessibilityViewIsModal style={{ backgroundColor: C.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 36 }}>
         <Text style={T.h2 ?? T.h3}>{d.title}</Text>
         {d.subtitle ? <Text style={T.small}>{d.subtitle}</Text> : null}

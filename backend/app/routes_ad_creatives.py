@@ -21,7 +21,7 @@ can submit a given form once. Teens never see lead forms."""
 import json
 from typing import Literal
 from urllib.parse import urlparse
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, select, func, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, Session
@@ -252,19 +252,26 @@ def delete_creative(crid: str, u: M.User = Depends(current_user), db: Session = 
     return {"deleted": True}
 
 @router.get("/business/leads")
-def my_leads(campaignId: str | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def my_leads(resp: Response, campaignId: str | None = None, limit: int = Query(1000, ge=1, le=1000), before: str | None = Query(None, max_length=80),
+             u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_advertisers import my_adv
     from .crypto_store import decrypt
     a = my_adv(db, u); purge(db)
     q = select(AdLead).where(AdLead.advertiser_id == a.id)
     if campaignId: q = q.where(AdLead.campaign_id == campaignId)
-    rows = db.scalars(q.order_by(AdLead.at.desc()).limit(1000)).all()
+    from .paging import page
+    rows = page(db, q, AdLead.at, AdLead.id, limit, before, resp)
     audit(db, u.handle, "leads.view", f"{a.id} {len(rows)}"); db.commit()
     return {"leads": [{"id": x.id, "campaignId": x.campaign_id, "creativeId": x.creative_id, "fields": json.loads(decrypt(x.data) or "{}"), "at": x.at} for x in rows],
-            "retentionDays": LEAD_DAYS}
+            "retentionDays": lead_days(db)}
+
+def lead_days(db: Session) -> int:
+    from .user_app import setting as _st
+    return max(7, min(LEAD_DAYS, int(_st(db, "limits.adLeadRetentionDays") or LEAD_DAYS)))   # R96: admin may shorten, never past 90 (DPDP)
+
 
 def purge(db: Session) -> int:
-    n = db.query(AdLead).filter(AdLead.at < M.now_ms() - LEAD_DAYS * DAY).delete(synchronize_session=False)
+    n = db.query(AdLead).filter(AdLead.at < M.now_ms() - lead_days(db) * DAY).delete(synchronize_session=False)
     return n
 
 

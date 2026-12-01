@@ -41,7 +41,9 @@ def schedule(b: ScheduleIn, u: M.User = Depends(write_limit("post")), db: Sessio
     now = now_ms()
     if b.at < now + MIN_AHEAD_MS or b.at > now + MAX_AHEAD_MS: raise HTTPException(400, "Pick a time from 5 minutes to 30 days from now")
     n = db.scalar(select(func.count()).select_from(M.LiveEvent).where(M.LiveEvent.author_id == u.id, M.LiveEvent.status == "scheduled", alive(now))) or 0
-    if n >= MAX_PENDING: raise HTTPException(409, f"You can have up to {MAX_PENDING} upcoming lives")
+    from .user_app import setting
+    mx = setting(db, "limits.liveScheduledMax", u); mx = MAX_PENDING if mx is None else int(mx)   # R96: admin value
+    if n >= mx: raise HTTPException(409, f"You can have up to {mx} upcoming lives")
     # room stays None until it starts (the host picks video or audio when starting)
     v = M.LiveEvent(id=nid("lv"), author_id=u.id, title=b.title.strip(), at=b.at, hue=(u.hue or 200), status="scheduled", audience=b.audience)
     db.add(v); db.flush(); audit(db, u.handle, "live.schedule", v.id); db.commit()

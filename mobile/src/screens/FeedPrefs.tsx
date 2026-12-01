@@ -1,6 +1,7 @@
 // Stream preferences: one place for what shapes your Stream (owner feed/search/interests spec, app side).
 // Interests (GET/PUT /me/interests), Stream dial (GET/PUT /me/feed-dial), hidden posts / people / topics with undo
 // (GET /me/not-interested, DELETE /me/not-interested/{reason}/{target}) and search history (GET/DELETE /me/search-history).
+import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -39,15 +40,15 @@ export function FeedPrefs({ navigation }: any) {
   const clearHist = () => call('DELETE', `/me/search-history?module=${mod}`).then(() => { setHist([]); show('Search history cleared'); }).catch(e => show(e.message, 'err'));
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title="Stream preferences" sub="What you see in Glow, and why" />
+      <Header title={$t("app.screens.FeedPrefs.stream_preferences", "Stream preferences")} sub={$t("app.screens.FeedPrefs.what_you_see_in_glow_and_why", "What you see in Glow, and why")} />
       {err ? <LoadError msg={err} onRetry={load} /> : !dial || !prefs ? <SkeletonCard media={false} /> : (<>
-        <Section title="Stream dial"><Card>
+        <Section title={$t("app.screens.FeedPrefs.stream_dial", "Stream dial")}><Card>
           {([['friends', 'People you follow'], ['hype', 'Trending and new creators']] as const).map(([k, label]) => (
             <View key={k} style={{ marginBottom: 10 }}>
               <Text style={[T.body, { marginBottom: 6 }]}>{label}</Text>
               <View style={{ flexDirection: 'row', gap: 8 }}>{LEVELS.map(l => <Chip key={l.l} label={l.l} active={Math.abs(dial[k] - l.v) < 0.17} onPress={() => saveDial({ ...dial, [k]: l.v })} />)}</View>
             </View>))}
-          <Toggle label="Show boosted posts" value={dial.boosts} onChange={v => saveDial({ ...dial, boosts: v })} />
+          <Toggle label={$t("app.screens.FeedPrefs.show_boosted_posts", "Show boosted posts")} value={dial.boosts} onChange={v => saveDial({ ...dial, boosts: v })} />
         </Card></Section>
         <Section title={`Your interests (${mine.length}/10)`}><Card>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{(catalog.length ? catalog : mine).map(x => <Chip key={x} label={x} active={mine.includes(x)} onPress={() => toggleInterest(x)} />)}</View>
@@ -56,25 +57,25 @@ export function FeedPrefs({ navigation }: any) {
         {(['ni', 'hide', 'mute', 'interested'] as const).map(k => { const xs = prefs.items.filter(p => p.kind === k); return (
           <Section key={k} title={`${KIND[k]} (${xs.length})`} action={xs.length ? 'Reset' : undefined} onAction={() => reset(k)}><Card>
             {!xs.length ? <Text style={T.small}>{k === 'ni' ? 'Use “Not interested” on any post to see less like it.' : k === 'mute' ? 'Nothing muted.' : k === 'hide' ? 'Nothing hidden.' : 'Nothing marked.'}</Text> :
-              xs.map(p => <Row key={p.id} icon="eye" title={what(p)} sub={[p.scope && p.scope !== 'all' ? p.scope : '', p.reason?.replace(/_/g, ' ') ?? '', p.until ? `until ${new Date(p.until).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}` : ''].filter(Boolean).join(' · ')} right={<Btn small kind="ghost" title="Undo" onPress={() => undo(p)} />} />)}
-            {k === 'mute' ? <View style={{ marginTop: 8 }}><Field value={kw} onChangeText={setKw} placeholder="Mute a word or phrase" maxLength={60} />
+              xs.map(p => <Row key={p.id} icon="eye" title={what(p)} sub={[p.scope && p.scope !== 'all' ? p.scope : '', p.reason?.replace(/_/g, ' ') ?? '', p.until ? `until ${new Date(p.until).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}` : ''].filter(Boolean).join(' · ')} right={<Btn small kind="ghost" title={$t("app.screens.FeedPrefs.undo", "Undo")} onPress={() => undo(p)} />} />)}
+            {k === 'mute' ? <View style={{ marginTop: 8 }}><Field value={kw} onChangeText={setKw} placeholder={$t("app.screens.FeedPrefs.mute_a_word_or_phrase", "Mute a word or phrase")} maxLength={60} />
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>{(prefs.durations ?? ['24h', '7d', '30d', 'forever']).map(d => <Chip key={d} label={d === 'forever' ? 'Until I unmute' : d} active={dur === d} onPress={() => setDur(d)} />)}</View>
-              <Btn small title="Mute" disabled={!kw.trim()} onPress={muteWord} /></View> : null}
+              <Btn small title={$t("app.screens.FeedPrefs.mute", "Mute")} disabled={!kw.trim()} onPress={muteWord} /></View> : null}
           </Card></Section>); })}
-        {prefs.blocked.length || prefs.restricted.length ? <Section title="Blocked and restricted"><Card>
-          {prefs.blocked.map((b, i) => <Row key={'b' + i} icon="close" title={b.user?.name ?? ''} sub="Blocked" />)}
-          {prefs.restricted.map((b, i) => <Row key={'r' + i} icon="lock" title={b.user?.name ?? ''} sub="Restricted" />)}
+        {prefs.blocked.length || prefs.restricted.length ? <Section title={$t("app.screens.FeedPrefs.blocked_and_restricted", "Blocked and restricted")}><Card>
+          {prefs.blocked.map((b, i) => <Row key={'b' + i} icon="close" title={b.user?.name ?? ''} sub={$t("app.screens.FeedPrefs.blocked", "Blocked")} />)}
+          {prefs.restricted.map((b, i) => <Row key={'r' + i} icon="lock" title={b.user?.name ?? ''} sub={$t("app.screens.FeedPrefs.restricted", "Restricted")} />)}
         </Card></Section> : null}
-        {pz ? <Section title="Personalisation"><Card>
-          <Toggle label="Use my activity to rank what I see" value={pz.activity} onChange={v => savePz({ ...pz, activity: v })} />
-          <Toggle label="Let Hush and Glow share interests" value={pz.crossModule} onChange={v => savePz({ ...pz, crossModule: v })} />
+        {pz ? <Section title={$t("app.screens.FeedPrefs.personalisation", "Personalisation")}><Card>
+          <Toggle label={$t("app.screens.FeedPrefs.use_my_activity_to_rank_what_i_see", "Use my activity to rank what I see")} value={pz.activity} onChange={v => savePz({ ...pz, activity: v })} />
+          <Toggle label={$t("app.screens.FeedPrefs.let_hush_and_glow_share_interests", "Let Hush and Glow share interests")} value={pz.crossModule} onChange={v => savePz({ ...pz, crossModule: v })} />
         </Card></Section> : null}
-        <Section title="Search history"><Card>
+        <Section title={$t("app.screens.FeedPrefs.search_history", "Search history")}><Card>
           <Text style={T.small}>{hist.length ? `${hist.length} recent searches are kept to suggest results.` : 'No search history.'}</Text>
-          {hist.length ? <Btn small kind="ghost" title="Clear search history" style={{ marginTop: 8 }} onPress={clearHist} /> : null}
+          {hist.length ? <Btn small kind="ghost" title={$t("app.screens.FeedPrefs.clear_search_history", "Clear search history")} style={{ marginTop: 8 }} onPress={clearHist} /> : null}
         </Card></Section>
-        <Btn kind="ghost" title="Ad preferences" style={{ marginTop: S.md }} onPress={() => navigation.navigate('AdPreferences')} />
-        <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>These settings only change your own Stream. Nobody is told what you hide.</Text>
+        <Btn kind="ghost" title={$t("app.screens.FeedPrefs.ad_preferences", "Ad preferences")} style={{ marginTop: S.md }} onPress={() => navigation.navigate('AdPreferences')} />
+        <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.screens.FeedPrefs.these_settings_only_change_your_own_stre", "These settings only change your own Stream. Nobody is told what you hide.")}</Text>
       </>)}
     </Screen>{toast}</View>
   );

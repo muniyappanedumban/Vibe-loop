@@ -13,7 +13,7 @@ OFF → new trails and new progress are refused; existing progress is kept (owne
 from typing import Literal
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Integer, BigInteger, JSON, select
+from sqlalchemy import String, Integer, BigInteger, Index, JSON, select
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as M
@@ -35,6 +35,7 @@ class GlowTrail(Base):
     items: Mapped[list] = mapped_column(JSON, default=list); visibility: Mapped[str] = mapped_column(String(8), default="public")
     status: Mapped[str] = mapped_column(String(8), default="live")  # live | archived
     at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+    __table_args__ = (Index("ix_glow_trails_owner", "owner_id", "kind"),)   # = migration e7f9b1d3c5a8
 
 class GlowTrailProgress(Base):
     __tablename__ = "glow_trail_progress"

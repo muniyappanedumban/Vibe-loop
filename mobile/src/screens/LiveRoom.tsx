@@ -2,6 +2,7 @@
 // The API signs a short-lived room token for our self-hosted LiveKit-class media server; video uses the LiveKit JS
 // client when it is in the build (web today). Without it — or without the media server keys in Admin → Plugs — the
 // screen says so plainly; it never pretends a broadcast is playing.
+import { t as $t } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Platform, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -22,15 +23,15 @@ export function LiveNow({ navigation }: any) {
   return (
     <View>
       <Card style={{ marginBottom: 10 }}>
-        <Text style={[T.h3, { marginBottom: 6 }]}>Go live</Text>
-        <Field value={title} onChangeText={setTitle} placeholder="What's your live about?" maxLength={120} />
+        <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.LiveRoom.go_live", "Go live")}</Text>
+        <Field value={title} onChangeText={setTitle} placeholder={$t("app.screens.LiveRoom.what_s_your_live_about", "What's your live about?")} maxLength={120} />
         <View style={{ flexDirection: 'row', gap: 8, marginVertical: 8 }}>{(['everyone', 'followers'] as const).map(a => <Chip key={a} label={a === 'everyone' ? 'Everyone' : 'Followers'} active={aud === a} onPress={() => setAud(a)} />)}</View>
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>{(['video', 'audio'] as const).map(m => <Chip key={m} label={m === 'video' ? 'Video' : 'Audio room'} active={mode === m} onPress={() => setMode(m)} />)}</View>
-        <Btn title="Start live" icon="live" disabled={title.trim().length < 3} onPress={start} />
+        <Btn title={$t("app.screens.LiveRoom.start_live", "Start live")} icon="live" disabled={title.trim().length < 3} onPress={start} />
       </Card>
       {rows?.length ? rows.map(v => <Card key={v.id} style={{ marginBottom: 8 }} onPress={() => navigation.navigate('LiveRoom', { id: v.id })}>
         <Row icon="live" title={v.title} sub={`${v.host?.name ?? 'Live'} · ${v.mode === 'audio' ? 'AUDIO' : 'LIVE'}${v.peakViewers ? ` · ${v.peakViewers} watching at peak` : ''}`} /></Card>)
-        : rows ? <Text style={[T.small, { marginBottom: 10 }]}>Nobody is live right now.</Text> : null}
+        : rows ? <Text style={[T.small, { marginBottom: 10 }]}>{$t("app.screens.LiveRoom.nobody_is_live_right_now", "Nobody is live right now.")}</Text> : null}
       {toast}
     </View>
   );
@@ -81,19 +82,19 @@ export function LiveRoom({ navigation, route }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title={v?.title ?? 'Live'} sub={v?.host ? `${v.host.name} · LIVE` : 'LIVE'} />
       {err ? <Card><Text style={T.small}>{err}</Text></Card> : <>
-        {v?.mode === 'audio' ? <Card style={{ marginBottom: 10, alignItems: 'center', paddingVertical: 30 }}><Text style={T.h3}>Audio room</Text><Text style={T.small}>{media === 'on' ? 'Listening live' : media === 'connecting' ? 'Connecting…' : 'Audio for lives isn\'t in this app build yet — comments work.'}</Text>{Platform.OS === 'web' ? <View ref={box} style={{ height: 0, overflow: 'hidden' }} /> : null}</Card> : <View style={{ height: 260, borderRadius: 18, backgroundColor: '#111', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginBottom: 10 }}>
+        {v?.mode === 'audio' ? <Card style={{ marginBottom: 10, alignItems: 'center', paddingVertical: 30 }}><Text style={T.h3}>{$t("app.screens.LiveRoom.audio_room", "Audio room")}</Text><Text style={T.small}>{media === 'on' ? 'Listening live' : media === 'connecting' ? 'Connecting…' : 'Audio for lives isn\'t in this app build yet — comments work.'}</Text>{Platform.OS === 'web' ? <View ref={box} style={{ height: 0, overflow: 'hidden' }} /> : null}</Card> : <View style={{ height: 260, borderRadius: 18, backgroundColor: '#111', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginBottom: 10 }}>
           {Platform.OS === 'web' ? <View ref={box} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} /> : null}
           {media !== 'on' ? <Text style={{ color: '#fff', textAlign: 'center', padding: 20 }}>{media === 'connecting' ? 'Connecting…' : media === 'unsupported' ? 'Video for lives isn\'t in this app build yet — comments work. (Needs the media client; the live is real on the server.)' : 'Loading…'}</Text> : null}
         </View>}
         <LiveExtras id={id} host={!!mine} show={show} />
         {mine && !ended ? <LiveShield id={id} show={show} /> : null}
-        {(v as any)?.guest ? <Text style={[T.small, { marginBottom: 8 }]}>You're a guest on this live — your camera and mic are on.</Text> : null}
-        <Card style={{ maxHeight: 260, marginBottom: 8 }}><ScrollView>{msgs.length ? msgs.map(m => <Text key={m.id} style={[T.small, { marginBottom: 4 }]}><Text style={{ fontWeight: '700', color: C.ink }}>@{m.by.replace(/^@/, '')}</Text> {m.text}</Text>) : <Text style={T.small}>No comments yet.</Text>}</ScrollView></Card>
-        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><View style={{ flex: 1 }}><Field value={txt} onChangeText={setTxt} placeholder="Say something nice" maxLength={300} /></View><Btn small title="Send" onPress={send} /></View>
-        {mine && !ended ? <Btn kind="ghost" title="End live" style={{ marginTop: S.md }} onPress={end} /> : null}
-        {mine && ended ? <Card style={{ marginTop: S.md }}><Text style={T.h3}>Post a replay?</Text>
-          <Text style={[T.small, { marginVertical: 6 }]}>VibeLoop doesn't record lives. If you saved your own recording, you can post it as a Flick.</Text>
-          <View style={{ flexDirection: 'row', gap: 8 }}><Btn small title={rp ?? 'Pick recording'} disabled={!!rp} onPress={replay} /><Btn small kind="ghost" title="Done" onPress={() => navigation.goBack()} /></View></Card> : null}
+        {(v as any)?.guest ? <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.LiveRoom.you_re_a_guest_on_this_live_your_camera_", "You're a guest on this live — your camera and mic are on.")}</Text> : null}
+        <Card style={{ maxHeight: 260, marginBottom: 8 }}><ScrollView>{msgs.length ? msgs.map(m => <Text key={m.id} style={[T.small, { marginBottom: 4 }]}><Text style={{ fontWeight: '700', color: C.ink }}>@{m.by.replace(/^@/, '')}</Text> {m.text}</Text>) : <Text style={T.small}>{$t("app.screens.LiveRoom.no_comments_yet", "No comments yet.")}</Text>}</ScrollView></Card>
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><View style={{ flex: 1 }}><Field value={txt} onChangeText={setTxt} placeholder={$t("app.screens.LiveRoom.say_something_nice", "Say something nice")} maxLength={300} /></View><Btn small title={$t("app.screens.LiveRoom.send", "Send")} onPress={send} /></View>
+        {mine && !ended ? <Btn kind="ghost" title={$t("app.screens.LiveRoom.end_live", "End live")} style={{ marginTop: S.md }} onPress={end} /> : null}
+        {mine && ended ? <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t("app.screens.LiveRoom.post_a_replay", "Post a replay?")}</Text>
+          <Text style={[T.small, { marginVertical: 6 }]}>{$t("app.screens.LiveRoom.vibeloop_doesn_t_record_lives_if_you_sav", "VibeLoop doesn't record lives. If you saved your own recording, you can post it as a Flick.")}</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}><Btn small title={rp ?? 'Pick recording'} disabled={!!rp} onPress={replay} /><Btn small kind="ghost" title={$t("app.screens.LiveRoom.done", "Done")} onPress={() => navigation.goBack()} /></View></Card> : null}
       </>}
     </Screen>{toast}</View>
   );
@@ -121,27 +122,27 @@ function LiveExtras({ id, host, show }: { id: string; host: boolean; show: (m: s
   return (<>
     {tot ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>{REACTS.map(([k, e]) => <Chip key={k} label={`${e} ${tot[k] ?? 0}`} onPress={() => react(k)} />)}</View> : null}
     {vote !== undefined ? <Card style={{ marginBottom: 8 }}>
-      <Text style={[T.h3, { marginBottom: 6 }]}>Live vote</Text>
+      <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.LiveRoom.live_vote", "Live vote")}</Text>
       {vote ? <>
         <Text style={[T.body, { marginBottom: 6 }]}>{vote.question}</Text>
         {vote.options.map((o, i) => <Row key={i} icon={vote.myChoice === i ? 'check' : 'chart'} title={o.text} sub={vote.myChoice != null || !vote.open || host ? `${o.votes} vote${o.votes === 1 ? '' : 's'}${vote.total ? ` · ${Math.round(o.votes * 100 / vote.total)}%` : ''}` : 'Tap to vote'}
           onPress={vote.open && vote.myChoice == null && !host ? () => act(`vote/${vote.id}`, { option: i }) : undefined} />)}
-        {host && vote.open ? <Btn small kind="ghost" title="Close vote" onPress={() => act(`vote/${vote.id}/close`)} /> : !vote.open ? <Text style={T.small}>Voting closed</Text> : null}
-      </> : !host ? <Text style={T.small}>No vote running.</Text> : null}
+        {host && vote.open ? <Btn small kind="ghost" title={$t("app.screens.LiveRoom.close_vote", "Close vote")} onPress={() => act(`vote/${vote.id}/close`)} /> : !vote.open ? <Text style={T.small}>{$t("app.screens.LiveRoom.voting_closed", "Voting closed")}</Text> : null}
+      </> : !host ? <Text style={T.small}>{$t("app.screens.LiveRoom.no_vote_running", "No vote running.")}</Text> : null}
       {host ? <View style={{ marginTop: 8 }}>
-        <Field value={vq} onChangeText={setVq} placeholder="Ask your viewers…" maxLength={120} />
+        <Field value={vq} onChangeText={setVq} placeholder={$t("app.screens.LiveRoom.ask_your_viewers", "Ask your viewers…")} maxLength={120} />
         {opts.map((o, i) => <Field key={i} value={o} onChangeText={t => setOpts(x => x.map((y, j) => (j === i ? t : y)))} placeholder={`Option ${i + 1}`} maxLength={60} />)}
-        <View style={{ flexDirection: 'row', gap: 8 }}>{opts.length < 4 ? <Btn small kind="ghost" title="Add option" onPress={() => setOpts(x => [...x, ''])} /> : null}<Btn small title={vote ? 'Replace vote' : 'Start vote'} onPress={startVote} /></View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>{opts.length < 4 ? <Btn small kind="ghost" title={$t("app.screens.LiveRoom.add_option", "Add option")} onPress={() => setOpts(x => [...x, ''])} /> : null}<Btn small title={vote ? 'Replace vote' : 'Start vote'} onPress={startVote} /></View>
       </View> : null}
     </Card> : null}
     {qs ? <Card style={{ marginBottom: 8 }}>
-      <Text style={[T.h3, { marginBottom: 6 }]}>Questions</Text>
+      <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.LiveRoom.questions", "Questions")}</Text>
       {qs.length ? qs.map(x => <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6, opacity: x.answered ? 0.55 : 1 }}>
-        <View style={{ flex: 1 }}><Text style={T.body}>{x.text}</Text><Text style={T.small}>{x.mine ? 'You' : x.author ? `@${x.author.handle.replace(/^@/, '')}` : 'A viewer'} · {x.votes} up{x.answered ? ' · answered' : ''}</Text></View>
+        <View style={{ flex: 1 }}><Text style={T.body}>{x.text}</Text><Text style={T.small}>{x.mine ? 'You' : x.author ? `@${x.author.handle.replace(/^@/, '')}` : 'A viewer'} · {x.votes} {$t("app.screens.LiveRoom.up", "up")}{x.answered ? ' · answered' : ''}</Text></View>
         {!x.mine && !x.answered ? <Chip label={x.upvoted ? '▲ Upvoted' : '▲ Upvote'} active={x.upvoted} onPress={() => act(`questions/${x.id}/upvote`)} /> : null}
-        {host && !x.answered ? <><Chip label="Answered" onPress={() => act(`questions/${x.id}`, { action: 'answered' })} /><Chip label="Hide" onPress={() => act(`questions/${x.id}`, { action: 'hide' })} /></> : null}
-      </View>) : <Text style={T.small}>No questions yet.</Text>}
-      {!host ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 4 }}><View style={{ flex: 1 }}><Field value={q} onChangeText={setQ} placeholder="Ask the host a question" maxLength={200} /></View><Btn small title="Ask" onPress={ask} /></View> : null}
+        {host && !x.answered ? <><Chip label={$t("app.screens.LiveRoom.answered", "Answered")} onPress={() => act(`questions/${x.id}`, { action: 'answered' })} /><Chip label={$t("app.screens.LiveRoom.hide", "Hide")} onPress={() => act(`questions/${x.id}`, { action: 'hide' })} /></> : null}
+      </View>) : <Text style={T.small}>{$t("app.screens.LiveRoom.no_questions_yet", "No questions yet.")}</Text>}
+      {!host ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 4 }}><View style={{ flex: 1 }}><Field value={q} onChangeText={setQ} placeholder={$t("app.screens.LiveRoom.ask_the_host_a_question", "Ask the host a question")} maxLength={200} /></View><Btn small title={$t("app.screens.LiveRoom.ask", "Ask")} onPress={ask} /></View> : null}
     </Card> : null}
   </>);
 }
@@ -158,20 +159,20 @@ function LiveShield({ id, show }: { id: string; show: (m: string, k?: any) => vo
   if (!sh) return null;
   return (
     <Card style={{ marginBottom: 8 }}>
-      <Text style={[T.h3, { marginBottom: 6 }]}>Host controls</Text>
+      <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.LiveRoom.host_controls", "Host controls")}</Text>
       <Field value={h} onChangeText={setH} placeholder="@handle" maxLength={40} autoCapitalize="none" />
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
-        <Btn small kind="danger" title="Remove viewer" disabled={!handle()} onPress={() => act('remove', { handle: handle() }, 'Removed from this live')} />
-        <Btn small kind="ghost" title="Invite as guest" disabled={!handle() || sh.guests.length >= 3} onPress={() => act('guests', { handle: handle(), on: true }, 'Guest invited')} />
+        <Btn small kind="danger" title={$t("app.screens.LiveRoom.remove_viewer", "Remove viewer")} disabled={!handle()} onPress={() => act('remove', { handle: handle() }, 'Removed from this live')} />
+        <Btn small kind="ghost" title={$t("app.screens.LiveRoom.invite_as_guest", "Invite as guest")} disabled={!handle() || sh.guests.length >= 3} onPress={() => act('guests', { handle: handle(), on: true }, 'Guest invited')} />
       </View>
-      {sh.guests.length ? <Text style={[T.small, { marginTop: 8 }]}>Guests ({sh.guests.length}/3)</Text> : null}
-      {sh.guests.map(g => <Row key={g} icon="user" title={`@${g.replace(/^@/, '')}`} right={<Chip label="Remove guest" onPress={() => act('guests', { handle: g, on: false }, 'Guest removed')} />} />)}
-      {sh.removed.length ? <Text style={[T.small, { marginTop: 8 }]}>Removed</Text> : null}
-      {sh.removed.map(r => <Row key={r} icon="close" title={`@${r.replace(/^@/, '')}`} right={<Chip label="Let back in" onPress={() => act('unremove', { handle: r }, 'Let back in')} />} />)}
-      <Text style={[T.small, { marginTop: 8 }]}>Blocked words in comments</Text>
+      {sh.guests.length ? <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.LiveRoom.guests", "Guests (")}{sh.guests.length}/3)</Text> : null}
+      {sh.guests.map(g => <Row key={g} icon="user" title={`@${g.replace(/^@/, '')}`} right={<Chip label={$t("app.screens.LiveRoom.remove_guest", "Remove guest")} onPress={() => act('guests', { handle: g, on: false }, 'Guest removed')} />} />)}
+      {sh.removed.length ? <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.LiveRoom.removed", "Removed")}</Text> : null}
+      {sh.removed.map(r => <Row key={r} icon="close" title={`@${r.replace(/^@/, '')}`} right={<Chip label={$t("app.screens.LiveRoom.let_back_in", "Let back in")} onPress={() => act('unremove', { handle: r }, 'Let back in')} />} />)}
+      <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.LiveRoom.blocked_words_in_comments", "Blocked words in comments")}</Text>
       <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginVertical: 4 }}>{sh.words.map(x => <Chip key={x} label={`${x} ✕`} onPress={() => saveWords(sh.words.filter(y => y !== x))} />)}</View>
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><View style={{ flex: 1 }}><Field value={w} onChangeText={setW} placeholder="Add a word" maxLength={30} /></View>
-        <Btn small title="Add" disabled={!w.trim()} onPress={() => saveWords([...sh.words, w.trim()])} /></View>
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><View style={{ flex: 1 }}><Field value={w} onChangeText={setW} placeholder={$t("app.screens.LiveRoom.add_a_word", "Add a word")} maxLength={30} /></View>
+        <Btn small title={$t("app.screens.LiveRoom.add", "Add")} disabled={!w.trim()} onPress={() => saveWords([...sh.words, w.trim()])} /></View>
     </Card>
   );
 }

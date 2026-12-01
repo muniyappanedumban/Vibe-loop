@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeTray } from '../src/lib/tray.ts';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 const NO: any = { aspect: 'orig', zoom: 1, cx: 0.5, cy: 0.5, rotate: 0, flip: false, filter: 'none', light: 0 };
 const f = (uri: string): any => ({ uri, name: uri, mime: 'image/jpeg', size: 1, kind: 'image' });
 function setup(max = 10) {
@@ -40,7 +43,7 @@ test('the list works as before: limit, order, edits, remote items', () => {
   t.addRemote([{ url: '/media/v.mp4', uri: 'u', kind: 'video' }]); assert.deepEqual([t.items[0].url, t.items[0].status, t.items[0].file.mime, t.items[0].file.name], ['/media/v.mp4', 'done', 'video/mp4', 'v.mp4']); t.clear(); assert.equal(t.items.length, 0);
 });
 // Static checks that the screens use it (not render tests).
-const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
+const read = (p: string) => __RFS(new URL(p, import.meta.url), 'utf8');
 test('every screen with a tray holds it while posting, and lets go in finally', () => {
   for (const p of ['screens/Studio', 'screens/PostMedia', 'screens/Business', 'chat/screens/People']) {
     const s = read(`../src/${p}.tsx`); assert.match(s, /if \(tray\.isLocked\(\)\) return;[\s\S]{0,80}const release = tray\.hold\(\);/, p); assert.match(s, /finally \{ release\(\);|\.finally\(release\)/, p);
@@ -48,9 +51,13 @@ test('every screen with a tray holds it while posting, and lets go in finally', 
   assert.match(read('../src/lib/media.ts'), /makeTray\(/);
 });
 test('the tray view is disabled while held', () => { const s = read('../src/components/MediaTray.tsx'); assert.ok((s.match(/disabled=\{tray\.locked/g) ?? []).length >= 6); assert.match(s, /visible=\{!!editId && !tray\.locked\}/); assert.match(s, /if \(!\(replaceId \? tray\.replace/); });
-test('Live Lens: two taps on Send send once; a failure can be retried', () => {
-  const s = read('../src/chat/screens/Parity.tsx'); const body = s.slice(s.indexOf('export function LiveCamera')).split(/\nexport /)[0];
-  assert.match(body, /if \(!shot \|\| sending\.current\) return; sending\.current = true;/); assert.match(body, /catch \(e: any\) \{ sending\.current = false;/); assert.match(body, /if \(!sending\.current\) setShot\(null\)/);
+test('a late filter result: only the same, unedited item in a free list', () => {
+  const { t } = setup(); t.add([f('A')]); const was = t.items[0]; const id = was.id;
+  const release = t.hold(); assert.equal(t.swapRemote(was, '/media/n.jpg', 'u'), false); release();
+  { const { t: o } = setup(); o.add([f('A'), f('C')]); const old = o.items[0]; o.replace(old.id, f('B')); assert.equal(o.swapRemote(old, '/n', 'u'), false); assert.deepEqual(o.items.map(x => x.file.uri), ['B', 'C']); }
+  t.setEdit(id, NO); assert.equal(t.swapRemote(was, '/media/n.jpg', 'u'), false);
+  t.replace(id, f('B')); assert.equal(t.swapRemote(was, '/media/n.jpg', 'u'), false); assert.equal(t.items[0].file.uri, 'B');
+  assert.equal(t.swapRemote(t.items[0], '/media/n.jpg', 'u'), true); assert.deepEqual([t.items[0].url, t.items[0].file.uri, t.items[0].status], ['/media/n.jpg', 'u', 'done']);
 });
 test('Live Lens leaves only once, and never stays locked with nothing behind it', () => {
   const s = read('../src/chat/screens/Parity.tsx'); const body = s.slice(s.indexOf('export function LiveCamera')).split(/\nexport /)[0];

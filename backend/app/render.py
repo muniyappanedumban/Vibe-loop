@@ -80,7 +80,9 @@ def build_cmd(src: str, out: str, edit: dict | None, audio: bool) -> list[str]:
     v = f"scale=-2:'min({MAX_HEIGHT},ih)':flags=bicubic,setpts=PTS/{speed:g}" if speed != 1 else f"scale=-2:'min({MAX_HEIGHT},ih)':flags=bicubic"
     cmd += ["-vf", v]
     if audio:
-        if speed != 1: cmd += ["-af", atempo(speed)]
+        from .media_helpers import audio_filters   # R71 #21: noise clean-up / loudness (keys present only while mediaHelpers is ON)
+        af = ([atempo(speed)] if speed != 1 else []) + audio_filters(e)
+        if af: cmd += ["-af", ",".join(af)]
         cmd += ["-c:a", "aac", "-b:a", "128k"]
     else: cmd += ["-an"]
     cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]
@@ -150,6 +152,8 @@ def process(db: Session, job_row: M.KV) -> str:
     src_mf = db.get(M.MediaFile, job["src"].split("/")[-1].split(".")[0])
     tmp_vid = os.path.join(media_dir(), f"render-{secrets.token_hex(6)}.mp4"); tmp_jpg = tmp_vid[:-4] + ".jpg"
     edit = {k: v for k, v in (p.edit or {}).items() if k in ("trimStart", "trimEnd", "speed", "captions")}
+    from . import media_helpers
+    if media_helpers.on(db, db.get(M.User, p.author_id)): edit |= {k: v for k, v in (p.edit or {}).items() if k in ("denoise", "loudness")}
     other_path = None
     try:
         if duet:
@@ -158,6 +162,8 @@ def process(db: Session, job_row: M.KV) -> str:
             run(build_duet_cmd(other_path, src_path, tmp_vid, duet.get("layout", "side"), has_audio(other_path), has_audio(src_path)))
         else:
             run(build_cmd(src_path, tmp_vid, edit, has_audio(src_path)))
+            from . import timeline_render   # R49: music/SFX mix with ducking + caption burn-in (features.videoTimeline, OFF)
+            timeline_render.apply(db, p, tmp_vid, has_audio(src_path), run, path_of, FFMPEG, media_dir())
         run(poster_cmd(tmp_vid, tmp_jpg, 0.3 if duet else cover_at(p.edit or {})))
     except Exception as e:
         for f in (tmp_vid, tmp_jpg):
@@ -230,6 +236,7 @@ def render_loop(stop: threading.Event, every_sec: float = 3.0):
         try:
             run_pending()
             from . import captions; captions.run_pending()  # #98 auto captions share the render worker
+            from . import video_ops; video_ops.run_pending()  # R49 automatic edit suggestions share it too
             ticks += 1
             if ticks % 100 == 0:
                 db = SessionLocal()

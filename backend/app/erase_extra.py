@@ -21,9 +21,11 @@ POST_KEPT = {"likes_off": "a yes/no", "comments_off": "a yes/no", "id": "comment
 BY_PERSON = {"notes": "private notes", "notes_in": "notes inbox", "planner": "private planner", "planner_in": "planner inbox", "col_shared": "collections shared with them", "notif_digest": "held notices",
              "enq_open": "enquiry note", "pro_profile": "professional profile", "shield_dismiss": "hidden tips", "email_change": "holds an email address", "email_own": "holds an email address and a phone", "late_proof": "the order of an address's accounts", "recovery_cooldown": "", "acct_mode": "account mode",
              "usage_split": "daily use", "helpVotes": "help votes", "leadinv": "invitations", "ctool": "private notes, research, outlines, requests", "loopx": "private loop notes", "cheer": "cheers inbox",
-             "guardian": "guardian's name and email", "org_invite": "invitations", "totpUsed": "last 2-step code step", "recovered": "an address given by staff that isn't proved yet", "signup_from": "the phone an unfinished sign-up was begun on"}
+             "guardian": "guardian's name and email", "org_invite": "invitations", "totpUsed": "last 2-step code step", "recovered": "an address given by staff that isn't proved yet", "signup_from": "the phone an unfinished sign-up was begun on", "audienceReview": "their own request for a follower review (R54)",
+             "thumbs": "cover suggestions of their videos (R71)", "thumbs_busy": "", "signupReview": "a staff review of their new account (R71)", "gmatchq": "waiting for a game partner (R77)", "feedlog": "a sample of feed items shown to them (R71, 7 days)", "suggestlog": "people suggested to them (R71, 14 days)",
+             "r78prof": "winner details (name, location, skills, address, contact)", "r78winner": "verified winner records", "r78grant": "rewards given"}
 # KV rows of these namespaces go when one part of the key is the id of a post by this person.
-BY_POST = {"ctool": "captions, sources and marks of a post", "captions": "caption job", "render": "render job: names the input files", "collab": "collaboration of a post", "duet": "duet job", "duet_off": "", "timeline": "a video Drop's edit document (R49)", "timelineHist": "its kept versions (R49)"}
+BY_POST = {"ctool": "captions, sources and marks of a post", "captions": "caption job", "render": "render job: names the input files", "collab": "collaboration of a post", "duet": "duet job", "duet_off": "", "timeline": "a video Drop's edit document (R49)", "timelineHist": "its kept versions (R49)", "vsuggest": "automatic edit suggestions of a Drop (R49)"}
 # KV rows of these namespaces go when value[field] is the person's id.
 BY_OWNER = {"sa_raise": "user", "sa_told": "user", "lifereel": "owner", "transfer": "owner", "gifs": "owner", "cutroom": "owner", "studiofx": "owner", "enq": "from", "assistantConv": "user"}
 # Tables that name a person without a foreign key: rows that are only about this person.
@@ -187,6 +189,7 @@ def run(db: Session, uid: str) -> list[str]:
     from .db import Base
     bad, mine = [], set(); steps = [("posts", lambda: mine.update(posts(db, uid))), ("kv by person", lambda: _kv_by_part(db, BY_PERSON, {uid})), ("kv by post", lambda: _kv_by_part(db, BY_POST, mine)), ("dead letters", lambda: _dead_letters(db, uid))]
     steps.append(("loop offers", lambda: _loop_offers(db, uid)))
+    steps.append(("saathi learning rows", lambda: __import__("app.ai_saathi", fromlist=["erase"]).erase(db, uid)))   # R71 (rows keyed by a person hash)
     steps.append(("copied names", lambda: _copied_names(db, uid)))
     steps.append(("safety notices", lambda: _safety_notices(db, uid)))
     steps.append(("ad conversions", lambda: _conversions(db, uid)))

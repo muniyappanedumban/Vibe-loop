@@ -1,4 +1,5 @@
 // Voice notes: hold-to-record (expo-audio), sent via the offline-safe outbox; playback with 1×/1.5×/2× speed (Voice Speed).
+import { t as $t } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { useAudioRecorder, RecordingPresets, AudioModule, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
@@ -38,7 +39,7 @@ export function VoicePlayer({ uri, me, durationSec }: { uri: string; me: boolean
         <View style={{ height: 4, borderRadius: 2, backgroundColor: me ? 'rgba(255,255,255,.3)' : CC.line }}><View style={{ width: `${pct}%`, height: 4, borderRadius: 2, backgroundColor: me ? '#fff' : CC.teal }} /></View>
         <Text style={{ color: fg, fontSize: 11, marginTop: 4 }}>{Math.round(st.currentTime || 0)}s / {Math.round(st.duration || durationSec || 0)}s</Text>
       </View>
-      <Pressable accessibilityRole="button" onPress={() => setRate(r => (r === 1 ? 1.5 : r === 1.5 ? 2 : 1))} accessibilityLabel="Voice speed"><Text style={{ color: fg, fontWeight: '700' }}>{rate}×</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => setRate(r => (r === 1 ? 1.5 : r === 1.5 ? 2 : 1))} accessibilityLabel={$t("app.chat.VoiceNote.voice_speed", "Voice speed")}><Text style={{ color: fg, fontWeight: '700' }}>{rate}×</Text></Pressable>
     </View>
   );
 }

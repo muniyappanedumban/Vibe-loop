@@ -13,8 +13,6 @@ from .chat_due import MAX_WAITING, hold, not_sent, shown_at, shown_send_at, wait
 from .v2common import user_json, are_friends, blocked_between, can_message, chat_notice, prof, DAY
 
 router = APIRouter()
-EDIT_WINDOW = 15 * 60_000
-UNDO_WINDOW = 60 * 60_000
 FOLDERS = ("friends", "family", "work", "groups")
 FADES = (None, 3600, 86400, 604800)
 
@@ -431,6 +429,9 @@ def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Se
 def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = None):
     """The one message-send path (all checks: privacy/blocks, trust, group tools, feature switches, attachment owner/size/type).
     `ref` lets callers such as Blink replies (routes_v6.reply_spark) attach context; it never overrides a contact/peek ref."""
+    from .user_app import setting as _setting
+    _mx = int(_setting(db, "limits.messageTextMax", u) or 4000)   # R96: admins may lower it (4000 = the model's ceiling)
+    if b.text and len(b.text) > _mx: raise HTTPException(422, f"A message is at most {_mx} characters")
     from .review_account import NO, marked
     if b.kind == "contact" and marked(db, u.id): raise HTTPException(403, NO)
     if b.id and (ex := db.get(M.ChatMsg, b.id)):  # v4 idempotent re-send from the offline outbox

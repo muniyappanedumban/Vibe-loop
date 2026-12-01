@@ -53,7 +53,7 @@ def test_chain_rules_and_expiry(client, riya):
     assert mv(u2, 2, "apple").status_code == 400 and mv(u2, 2, "orange").status_code == 200
     assert mv(riya, 3, "eel").status_code == 200 and mv(u2, 4, "lemon").status_code == 200
     assert mv(riya, 5, "nmango").status_code == 200 and mv(u2, 6, "orange").status_code == 409    # used already
-    with SessionLocal() as db: db.get(M.GameSession, g["id"]).expires_at = 1; db.commit(); assert sweep(db) == 1
+    with SessionLocal() as db: db.get(M.GameSession, g["id"]).expires_at = M.now_ms() - 1000; db.commit(); assert sweep(db) == 1   # just expired (expires_at=1 was also past the 7-day delete)
     assert client.get(f"/games/{g['id']}", headers=riya).json()["status"] == "expired"
 
 

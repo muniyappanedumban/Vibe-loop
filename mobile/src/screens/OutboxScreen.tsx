@@ -1,10 +1,11 @@
+import { t as $t } from '../lib/config';
 import { Fx, useMotion } from '../lib/motion';
 import React from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { Screen, Header, Card, Bar, Btn, Tag } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { C, T } from '../theme/tokens';
-import { useOutbox, retry, discard, flush } from '../lib/outbox';
+import { useOutbox, retry, discard, flush, pause, resume } from '../lib/outbox';
 import { sendHelp } from '../lib/sendError';
 import { useSession } from '../lib/api';
 
@@ -13,21 +14,22 @@ export function OutboxScreen() {
   const mine = items.filter(i => i.account === me);
   return (
     <Screen>
-      <Header title="Outbox" sub={online ? 'Online · sending queued items' : 'Offline · items wait here safely'} right={<Tag label={online ? 'ONLINE' : 'OFFLINE'} color={online ? '#0D795C' : C.tangerine} bg={online ? C.mintSoft : '#FFF1E6'} />} />
+      <Header title={$t("app.screens.OutboxScreen.outbox", "Outbox")} sub={online ? 'Online · sending queued items' : 'Offline · items wait here safely'} right={<Tag label={online ? 'ONLINE' : 'OFFLINE'} color={online ? '#0D795C' : C.tangerine} bg={online ? C.mintSoft : '#FFF1E6'} />} />
       {mine.map(i => (
         <Card key={i.id} style={{ marginBottom: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Icon name={i.kind === 'msg' ? (i.file ? 'download' : 'chat') : i.kind === 'spark' ? 'clock' : 'image'} color={C.violet} />
-            <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{i.label}</Text><Text style={T.small}>{i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : i.status === 'sending' ? 'Sending…' : i.error ?? 'Queued'}{i.file?.size ? ` · ${(i.file.size / 1048576).toFixed(1)} MB` : ''}</Text></View>
+            <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{i.label}</Text><Text style={T.small}>{i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : i.status === 'paused' ? `Paused${i.progress ? ` at ${Math.round(i.progress * 100)}%` : ''}` : i.status === 'sending' ? 'Sending…' : i.error ?? 'Queued'}{i.file?.size ? ` · ${(i.file.size / 1048576).toFixed(1)} MB` : ''}</Text></View>
           </View>
           {i.file && i.progress != null && i.status !== 'failed' ? <View style={{ marginTop: 10 }}><Bar pct={i.progress * 100} /><Text style={[T.small, { marginTop: 4 }]}>{Math.round(i.progress * 100)}% uploaded · resumes where it stopped</Text></View> : null}
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-            {i.status === 'failed' ? <Btn small title="Retry" icon="undo" onPress={() => retry(i.id)} style={{ flex: 1 }} /> : null}
-            <Btn small kind="ghost" title="Discard" icon="trash" onPress={() => discard(i.id)} style={{ flex: 1 }} />
+            {i.status === 'failed' ? <Btn small title={$t("app.screens.OutboxScreen.retry", "Retry")} icon="undo" onPress={() => retry(i.id)} style={{ flex: 1 }} /> : null}
+            {i.file && i.status !== 'failed' ? (i.status === 'paused' ? <Btn small title={$t("app.screens.OutboxScreen.resume", "Resume")} icon="play" onPress={() => resume(i.id)} style={{ flex: 1 }} /> : <Btn small kind="ghost" title={$t("app.screens.OutboxScreen.pause", "Pause")} icon="pause" onPress={() => pause(i.id)} style={{ flex: 1 }} />) : null}
+            <Btn small kind="ghost" title={$t("app.screens.OutboxScreen.discard", "Discard")} icon="trash" onPress={() => discard(i.id)} style={{ flex: 1 }} />
           </View>
         </Card>))}
-      {!mine.length ? <Card style={{ alignItems: 'center', gap: 6 }}><Icon name="check" size={32} color="#0D795C" /><Text style={T.h3}>All sent</Text><Text style={T.small}>Anything you create offline waits here and sends itself.</Text></Card> : null}
-      <Btn kind="ghost" title="Try sending now" icon="send" style={{ marginTop: 12 }} onPress={() => flush()} />
+      {!mine.length ? <Card style={{ alignItems: 'center', gap: 6 }}><Icon name="check" size={32} color="#0D795C" /><Text style={T.h3}>{$t("app.screens.OutboxScreen.all_sent", "All sent")}</Text><Text style={T.small}>{$t("app.screens.OutboxScreen.anything_you_create_offline_waits_here_a", "Anything you create offline waits here and sends itself.")}</Text></Card> : null}
+      <Btn kind="ghost" title={$t("app.screens.OutboxScreen.try_sending_now", "Try sending now")} icon="send" style={{ marginTop: 12 }} onPress={() => flush()} />
     </Screen>
   );
 }
@@ -37,7 +39,7 @@ export function OutboxBanner({ onPress }: { onPress: () => void }) {
   const moOff = useMotion('both.offline_banner'); const moBack = useMotion('both.back_online');
   const was = React.useRef(online); const [back, setBack] = React.useState(false);
   React.useEffect(() => { if (online && !was.current) { setBack(true); const t = setTimeout(() => setBack(false), 1800); was.current = online; return () => clearTimeout(t); } was.current = online; }, [online]);
-  if (back && !n) return <Fx on={moBack} kind="pop" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: '#E7F8EE', marginBottom: 12 }}><Icon name="check" size={18} color={C.mint} /><Text style={{ fontWeight: '700', color: C.ink }}>Back online</Text></Fx>;
+  if (back && !n) return <Fx on={moBack} kind="pop" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: '#E7F8EE', marginBottom: 12 }}><Icon name="check" size={18} color={C.mint} /><Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.OutboxScreen.back_online", "Back online")}</Text></Fx>;
   if (!n && online) return null;
   return (
     <Fx on={moOff} kind="drop" trigger={online}><Pressable onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, backgroundColor: online ? C.violetSoft : '#FFF1E6', marginBottom: 12 }} accessibilityRole="button">

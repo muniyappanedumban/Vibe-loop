@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, ApprovalPending } from '../api';
 import { KIT } from '../App';
 import type { PriceRow } from './WorkPricing';
+import { AdPlacePrices } from './OwnerPricing';
 
 type Book = { version: number; items: PriceRow[]; drafts: number };
 type Policy = { usePriceBook?: boolean; cpmRate: number; minBudget: number; fromPriceBook?: Record<string, string> };
@@ -62,6 +63,7 @@ export function AdsPricing() {
             </tr>)}</tbody></table>)}
         <p className="muted">Drafts go live only when published and approved by a second person. The server refuses amounts the owner hasn't approved.</p>
       </Card>
+      <AdPlacePrices />
     </div>
   );
 }

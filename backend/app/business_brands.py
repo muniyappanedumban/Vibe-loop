@@ -48,7 +48,9 @@ def my_brands(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 def add_brand(b: BizBrandIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     a = _adv(db, u)
     n = db.scalar(select(func.count()).select_from(Brand).where(Brand.advertiser_id == a.id, Brand.status == "active")) or 0
-    if n >= MAX_BRANDS: raise HTTPException(409, f"At most {MAX_BRANDS} active brands per business")
+    from .user_app import setting as _st
+    mx = int(_st(db, "limits.adsMaxBrands") or MAX_BRANDS)   # R96: admin value
+    if n >= mx: raise HTTPException(409, f"At most {mx} active brands per business")
     if db.scalar(select(Brand.id).where(Brand.advertiser_id == a.id, func.lower(Brand.name) == b.name.strip().lower(), Brand.status == "active")): raise HTTPException(409, "You already have a brand with that name")
     from .media_publish import goes_live; goes_live(db, b.logoUrl, u.id, "The logo")
     x = Brand(name=b.name.strip(), slug=_slug(db, b.name), ownership="external", advertiser_id=a.id, website=b.website, logo_url=b.logoUrl, links={}, verified=False, by=u.handle)

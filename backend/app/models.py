@@ -1,5 +1,5 @@
 import time, uuid
-from sqlalchemy import Index, String, Integer, Float, Boolean, JSON, ForeignKey, Text, UniqueConstraint, BigInteger, text
+from sqlalchemy import LargeBinary, Index, String, Integer, Float, Boolean, JSON, ForeignKey, Text, UniqueConstraint, BigInteger, text
 from sqlalchemy.orm import Mapped, mapped_column
 from .db import Base
 from .user_json import Clean
@@ -776,3 +776,17 @@ class GameSession(Base):
     turn: Mapped[str | None] = mapped_column(String(40), nullable=True); version: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(12), default="open"); created_by: Mapped[str] = mapped_column(String(40))
     at: Mapped[int] = mapped_column(BigInteger, default=now_ms); expires_at: Mapped[int] = mapped_column(BigInteger, index=True)
+
+
+
+class AiModel(Base):
+    """R71 own small models (ai.py). One row per version; exactly one active per (name, mode)."""
+    __tablename__ = "ai_models"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("aim"))
+    name: Mapped[str] = mapped_column(String(40)); version: Mapped[int] = mapped_column(Integer); mode: Mapped[str] = mapped_column(String(6))
+    status: Mapped[str] = mapped_column(String(10), default="candidate", server_default="candidate")
+    blob: Mapped[bytes] = mapped_column(LargeBinary); sha256: Mapped[str] = mapped_column(String(64)); metrics: Mapped[dict] = mapped_column(JSON, default=dict)
+    trained_at: Mapped[int] = mapped_column(BigInteger, default=now_ms); trained_by: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    parent_version: Mapped[int | None] = mapped_column(Integer, nullable=True); note: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    __table_args__ = (UniqueConstraint("name", "version", name="uq_ai_models_name_version"), Index("ix_ai_models_name_status", "name", "status"),
+                      Index("uq_ai_models_one_active", "name", "mode", unique=True, postgresql_where=text("status = 'active'"), sqlite_where=text("status = 'active'")))

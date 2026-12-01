@@ -31,8 +31,8 @@ def test_every_name_the_app_reads_is_there():
     import app.main  # noqa: F401  (routes_brand_enquiry and routes_soc_originals register their own defaults)
     assert BASE["features"]["brandEnquiries"] is False and "brandEnquiry" not in BASE["features"]   # one name, the server's (owner audit b3)
     names = "groupInvites collabRequests createHub feedPrefs library live loops nearby postArchive recall studioFx addonsHub catalog earn insights keepers levelUp memeMaker posterMaker socOriginals discover".split()
-    off = ("nearby", "live", "socOriginals")   # socOriginals: its module defaults it OFF (Secret Cheer, First 100, Color Day, Fame); vibeloop1 30 Nov
-    assert all(n in BASE["features"] for n in names) and BASE["features"]["nearby"] is False and BASE["features"]["socOriginals"] is False and all(BASE["features"][n] for n in names if n not in off)
+    off = ("nearby", "live", "socOriginals", "library")   # library: V2 F021 ships OFF (R61, config_resolver BASE); socOriginals: its module defaults it OFF (Secret Cheer, First 100, Color Day, Fame); vibeloop1 30 Nov
+    assert all(n in BASE["features"] for n in names) and BASE["features"]["nearby"] is False and BASE["features"]["socOriginals"] is False and BASE["features"]["library"] is False and all(BASE["features"][n] for n in names if n not in off)
 
 @pytest.mark.parametrize("name,path", [("groupInvites", "/me/group-invites"), ("collabRequests", "/me/collab-requests"), ("recall", "/me/recently-viewed")])
 def test_what_a_person_must_see_to_decline_or_clear_stays_readable(client, riya, admin, name, path):

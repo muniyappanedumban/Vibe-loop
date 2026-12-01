@@ -1,3 +1,4 @@
+import { t as $t } from '../../lib/config';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 5 (Glow): Collab Canvas · Creator Office Hours · Fan Missions · Moodboard Pins · Time-Lock Polls · Thank-You Stories.
 // Every screen talks to /addons/b5/* — the server enforces the admin switches (addons.glow.*) and every rule.
@@ -21,7 +22,7 @@ function useLoad<X>(path: string | null): [X | null, string | null, () => void] 
   return [d, err, load];
 }
 const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
-  ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={retry} style={{ marginTop: 10 }} /></Card>
+  ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.extras.B5.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
   : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
 const Empty = ({ t }: { t: string }) => <Text style={T.small}>{t}</Text>;
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -47,21 +48,21 @@ export function CollabCanvas({ route }: any) {
     {open === c.id ? <View>
       {c.tiles.map((t, i) => <View key={t.id} style={{ padding: 10, borderRadius: 12, backgroundColor: C.violetSoft, marginBottom: 6 }}><Text style={T.body}>{t.text}</Text><Text style={T.tiny}>{i + 1} · {t.by?.name}</Text></View>)}
       {!c.tiles.length ? <Empty t="No tiles yet." /> : null}
-      {c.isAuthor && !c.locked ? (c.myTurn ? <View style={{ marginTop: 8 }}><Field label="Your tile" value={tile} onChangeText={setTile} maxLength={280} multiline placeholder="Add the next line…" />
-        <Btn small title="Add tile" disabled={busy || !tile.trim()} onPress={() => add(c)} /></View> : <Text style={[T.small, { marginTop: 8 }]}>Waiting for {c.nextUp?.name}’s turn.</Text>) : null}
+      {c.isAuthor && !c.locked ? (c.myTurn ? <View style={{ marginTop: 8 }}><Field label={$t("app.screens.extras.B5.your_tile", "Your tile")} value={tile} onChangeText={setTile} maxLength={280} multiline placeholder={$t("app.screens.extras.B5.add_the_next_line", "Add the next line…")} />
+        <Btn small title={$t("app.screens.extras.B5.add_tile", "Add tile")} disabled={busy || !tile.trim()} onPress={() => add(c)} /></View> : <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.extras.B5.waiting_for", "Waiting for")} {c.nextUp?.name}’s turn.</Text>) : null}
       {c.mine ? <Btn small kind="ghost" title={c.locked ? 'Unlock' : 'Lock as final'} icon="lock" disabled={busy} onPress={() => lock(c)} style={{ marginTop: 8 }} /> : null}
     </View> : null}
   </Card>;
   return <View style={{ flex: 1 }}><Screen>
-    <Header title="Collab Canvas" sub="Write a board together, one tile at a time" />
+    <Header title={$t("app.screens.extras.B5.collab_canvas", "Collab Canvas")} sub={$t("app.screens.extras.B5.write_a_board_together_one_tile_at_a_tim", "Write a board together, one tile at a time")} />
     <Card>
-      <Field label="Canvas title" value={title} onChangeText={setTitle} maxLength={80} placeholder="Our monsoon poem" />
-      <Field label="Co-authors (up to 8 @IDs)" value={who} onChangeText={setWho} autoCapitalize="none" placeholder="@aanya.eats @dev.codes" />
+      <Field label={$t("app.screens.extras.B5.canvas_title", "Canvas title")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B5.our_monsoon_poem", "Our monsoon poem")} />
+      <Field label={$t("app.screens.extras.B5.co_authors_up_to_8_ids", "Co-authors (up to 8 @IDs)")} value={who} onChangeText={setWho} autoCapitalize="none" placeholder="@aanya.eats @dev.codes" />
       <Btn title={busy ? 'Starting…' : 'Start canvas'} icon="layers" disabled={busy || !title.trim()} onPress={create} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
       <CollapsibleSection screen="CollabCanvas" id="your-canvases" index={0} title={`Your canvases · ${d.mine.length}`}>{d.mine.map(c => <Board key={c.id} c={c} />)}{!d.mine.length ? <Card><Empty t="Start one and invite your people." /></Card> : null}</CollapsibleSection>
-      {d.final.length ? <CollapsibleSection screen="CollabCanvas" id="finished-boards" index={1} title="Finished boards">{d.final.map(c => <Board key={c.id} c={c} />)}</CollapsibleSection> : null}
+      {d.final.length ? <CollapsibleSection screen="CollabCanvas" id="finished-boards" index={1} title={$t("app.screens.extras.B5.finished_boards", "Finished boards")}>{d.final.map(c => <Board key={c.id} c={c} />)}</CollapsibleSection> : null}
     </>}
   </Screen>{toast}</View>;
 }
@@ -78,31 +79,31 @@ export function OfficeHours() {
   const open = () => run(() => call('POST', '/addons/b5/office', { startsAt: start(), minutes: f.minutes, weeks: f.weeks, topic: f.topic.trim() }), 'Slots opened');
   const SlotRow = ({ s }: { s: Slot }) => <Row icon="calendar" tint={s.status === 'cancelled' ? C.inkSoft : C.violet} title={`${when(s.startsAt)} · ${s.minutes} min`}
     sub={[s.topic, s.mine ? (s.bookedBy ? `Booked by ${s.bookedBy.name}` : s.status) : s.bookedByMe ? 'You booked this' : s.status === 'booked' ? 'Taken' : `with ${s.creator?.name}`].filter(Boolean).join(' · ')}
-    right={s.status === 'cancelled' ? <Tag label="Cancelled" color={C.inkSoft} bg={C.track} />
-      : s.mine ? <Btn small kind="ghost" title="Cancel" disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/office/${s.id}/cancel`), 'Slot cancelled — booker notified')} />
-      : s.bookedByMe ? <Btn small kind="ghost" title="Release" disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/office/${s.id}/release`), 'Booking released')} />
-      : s.status === 'open' && hs?.canBook ? <Btn small title="Book" disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/office/${s.id}/book`), 'Booked!')} /> : undefined} />;
+    right={s.status === 'cancelled' ? <Tag label={$t("app.screens.extras.B5.cancelled", "Cancelled")} color={C.inkSoft} bg={C.track} />
+      : s.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B5.cancel", "Cancel")} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/office/${s.id}/cancel`), 'Slot cancelled — booker notified')} />
+      : s.bookedByMe ? <Btn small kind="ghost" title={$t("app.screens.extras.B5.release", "Release")} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/office/${s.id}/release`), 'Booking released')} />
+      : s.status === 'open' && hs?.canBook ? <Btn small title={$t("app.screens.extras.B5.book", "Book")} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/office/${s.id}/book`), 'Booked!')} /> : undefined} />;
   return <View style={{ flex: 1 }}><Screen>
-    <Header title="Office Hours" sub="Book time with creators you follow" />
+    <Header title={$t("app.screens.extras.B5.office_hours", "Office Hours")} sub={$t("app.screens.extras.B5.book_time_with_creators_you_follow", "Book time with creators you follow")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <CollapsibleSection screen="OfficeHours" id="creators-with-open-slots" index={0} title="Creators with open slots"><Card>
+      <CollapsibleSection screen="OfficeHours" id="creators-with-open-slots" index={0} title={$t("app.screens.extras.B5.creators_with_open_slots", "Creators with open slots")}><Card>
         {d.hosts.map(h => <Row key={h.user?.id} icon="user" title={h.user?.name ?? ''} sub={`${h.open} open slot${h.open === 1 ? '' : 's'}`} onPress={() => h.user && loadHost(h.user.id)} />)}
         {!d.hosts.length ? <Empty t="No one you follow has open slots right now." /> : null}
       </Card></CollapsibleSection>
       {host ? <CollapsibleSection screen="OfficeHours" id="slots" index={1} title={hs ? `${hs.creator?.name}’s slots` : 'Loading…'}><Card>
-        {!hs ? <ActivityIndicator color={C.violet} /> : <>{!hs.canBook ? <Text style={T.small}>Follow this creator to book.</Text> : null}
+        {!hs ? <ActivityIndicator color={C.violet} /> : <>{!hs.canBook ? <Text style={T.small}>{$t("app.screens.extras.B5.follow_this_creator_to_book", "Follow this creator to book.")}</Text> : null}
           {hs.slots.map(s => <SlotRow key={s.id} s={s} />)}{!hs.slots.length ? <Empty t="No upcoming slots." /> : null}</>}
       </Card></CollapsibleSection> : null}
-      <CollapsibleSection screen="OfficeHours" id="your-bookings" index={2} title="Your bookings"><Card>{d.booked.map(s => <SlotRow key={s.id} s={s} />)}{!d.booked.length ? <Empty t="Nothing booked yet." /> : null}</Card></CollapsibleSection>
-      <CollapsibleSection screen="OfficeHours" id="host-office-hours" index={3} title="Host office hours"><Card>
-        <Text style={T.tiny}>DAY</Text><View style={chips}>{[1, 2, 3, 5, 7].map(n => <Chip key={n} label={n === 1 ? 'Tomorrow' : `In ${n} days`} active={f.inDays === n} onPress={() => setF({ ...f, inDays: n })} />)}</View>
-        <Text style={T.tiny}>TIME</Text><View style={chips}>{[10, 14, 18, 20].map(n => <Chip key={n} label={`${n}:00`} active={f.hour === n} onPress={() => setF({ ...f, hour: n })} />)}</View>
-        <Text style={T.tiny}>LENGTH</Text><View style={chips}>{[15, 30, 60].map(n => <Chip key={n} label={`${n} min`} active={f.minutes === n} onPress={() => setF({ ...f, minutes: n })} />)}</View>
-        <Text style={T.tiny}>REPEAT WEEKLY</Text><View style={chips}>{[1, 2, 4, 8].map(n => <Chip key={n} label={n === 1 ? 'Once' : `${n} weeks`} active={f.weeks === n} onPress={() => setF({ ...f, weeks: n })} />)}</View>
-        <Field label="Topic (optional)" value={f.topic} onChangeText={t => setF({ ...f, topic: t })} maxLength={120} placeholder="Editing Q&A" />
+      <CollapsibleSection screen="OfficeHours" id="your-bookings" index={2} title={$t("app.screens.extras.B5.your_bookings", "Your bookings")}><Card>{d.booked.map(s => <SlotRow key={s.id} s={s} />)}{!d.booked.length ? <Empty t="Nothing booked yet." /> : null}</Card></CollapsibleSection>
+      <CollapsibleSection screen="OfficeHours" id="host-office-hours" index={3} title={$t("app.screens.extras.B5.host_office_hours", "Host office hours")}><Card>
+        <Text style={T.tiny}>{$t("app.screens.extras.B5.day", "DAY")}</Text><View style={chips}>{[1, 2, 3, 5, 7].map(n => <Chip key={n} label={n === 1 ? 'Tomorrow' : `In ${n} days`} active={f.inDays === n} onPress={() => setF({ ...f, inDays: n })} />)}</View>
+        <Text style={T.tiny}>{$t("app.screens.extras.B5.time", "TIME")}</Text><View style={chips}>{[10, 14, 18, 20].map(n => <Chip key={n} label={`${n}:00`} active={f.hour === n} onPress={() => setF({ ...f, hour: n })} />)}</View>
+        <Text style={T.tiny}>{$t("app.screens.extras.B5.length", "LENGTH")}</Text><View style={chips}>{[15, 30, 60].map(n => <Chip key={n} label={`${n} min`} active={f.minutes === n} onPress={() => setF({ ...f, minutes: n })} />)}</View>
+        <Text style={T.tiny}>{$t("app.screens.extras.B5.repeat_weekly", "REPEAT WEEKLY")}</Text><View style={chips}>{[1, 2, 4, 8].map(n => <Chip key={n} label={n === 1 ? 'Once' : `${n} weeks`} active={f.weeks === n} onPress={() => setF({ ...f, weeks: n })} />)}</View>
+        <Field label={$t("app.screens.extras.B5.topic_optional", "Topic (optional)")} value={f.topic} onChangeText={t => setF({ ...f, topic: t })} maxLength={120} placeholder={$t("app.screens.extras.B5.editing_q_a", "Editing Q&A")} />
         <Btn title={busy ? 'Opening…' : 'Open slots'} icon="calendar" disabled={busy} onPress={open} />
       </Card></CollapsibleSection>
-      {d.hosting.length ? <CollapsibleSection screen="OfficeHours" id="your-slots" index={4} title="Your slots"><Card>{d.hosting.map(s => <SlotRow key={s.id} s={s} />)}</Card></CollapsibleSection> : null}
+      {d.hosting.length ? <CollapsibleSection screen="OfficeHours" id="your-slots" index={4} title={$t("app.screens.extras.B5.your_slots", "Your slots")}><Card>{d.hosting.map(s => <SlotRow key={s.id} s={s} />)}</Card></CollapsibleSection> : null}
     </>}
   </Screen>{toast}</View>;
 }
@@ -115,26 +116,26 @@ export function FanMissions() {
   const [f, setF] = useState({ title: '', detail: '', points: 20 }); const [proof, setProof] = useState<Record<string, string>>({}); const [busy, run] = useAct(show, reload);
   const create = () => run(() => call('POST', '/addons/b5/missions', { title: f.title.trim(), detail: f.detail.trim(), points: f.points }).then(() => setF({ ...f, title: '', detail: '' })), 'Mission posted');
   return <View style={{ flex: 1 }}><Screen>
-    <Header title="Fan Missions" sub="Small quests from creators — earn points" />
+    <Header title={$t("app.screens.extras.B5.fan_missions", "Fan Missions")} sub={$t("app.screens.extras.B5.small_quests_from_creators_earn_points", "Small quests from creators — earn points")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <CollapsibleSection screen="FanMissions" id="missions-from-creators-you-follow" index={0} title="Missions from creators you follow">{d.feed.map(m => <Card key={m.id} style={{ marginBottom: S.md }}>
+      <CollapsibleSection screen="FanMissions" id="missions-from-creators-you-follow" index={0} title={$t("app.screens.extras.B5.missions_from_creators_you_follow", "Missions from creators you follow")}>{d.feed.map(m => <Card key={m.id} style={{ marginBottom: S.md }}>
         <Row icon="flag" title={m.title} sub={`${m.creator?.name} · ${m.points} pts · ${m.completed} done`} right={m.myClaim ? <Tag label={m.myClaim.status} /> : undefined} />
         {m.detail ? <Text style={[T.body, { marginBottom: 8 }]}>{m.detail}</Text> : null}
-        {m.myClaim?.status !== 'approved' ? <><Field label={m.myClaim ? 'Update your proof' : 'Proof (what you did)'} value={proof[m.id] ?? ''} onChangeText={t => setProof({ ...proof, [m.id]: t })} maxLength={500} placeholder="Shared it on my story at 9pm" />
-          <Btn small title="Mark done" disabled={busy || (proof[m.id] ?? '').trim().length < 3} onPress={() => run(() => call('POST', `/addons/b5/missions/${m.id}/claim`, { proof: proof[m.id].trim() }), 'Sent for approval')} /></> : null}
+        {m.myClaim?.status !== 'approved' ? <><Field label={m.myClaim ? 'Update your proof' : 'Proof (what you did)'} value={proof[m.id] ?? ''} onChangeText={t => setProof({ ...proof, [m.id]: t })} maxLength={500} placeholder={$t("app.screens.extras.B5.shared_it_on_my_story_at_9pm", "Shared it on my story at 9pm")} />
+          <Btn small title={$t("app.screens.extras.B5.mark_done", "Mark done")} disabled={busy || (proof[m.id] ?? '').trim().length < 3} onPress={() => run(() => call('POST', `/addons/b5/missions/${m.id}/claim`, { proof: proof[m.id].trim() }), 'Sent for approval')} /></> : null}
       </Card>)}{!d.feed.length ? <Card><Empty t="Creators you follow haven’t posted missions yet." /></Card> : null}</CollapsibleSection>
-      <CollapsibleSection screen="FanMissions" id="post-a-mission" index={1} title="Post a mission"><Card>
-        <Field label="Mission" value={f.title} onChangeText={t => setF({ ...f, title: t })} maxLength={80} placeholder="Share my newest loop" />
-        <Field label="Details (optional)" value={f.detail} onChangeText={t => setF({ ...f, detail: t })} maxLength={500} multiline />
+      <CollapsibleSection screen="FanMissions" id="post-a-mission" index={1} title={$t("app.screens.extras.B5.post_a_mission", "Post a mission")}><Card>
+        <Field label={$t("app.screens.extras.B5.mission", "Mission")} value={f.title} onChangeText={t => setF({ ...f, title: t })} maxLength={80} placeholder={$t("app.screens.extras.B5.share_my_newest_loop", "Share my newest loop")} />
+        <Field label={$t("app.screens.extras.B5.details_optional", "Details (optional)")} value={f.detail} onChangeText={t => setF({ ...f, detail: t })} maxLength={500} multiline />
         <View style={chips}>{[10, 20, 50, 100].map(n => <Chip key={n} label={`${n} pts`} active={f.points === n} onPress={() => setF({ ...f, points: n })} />)}</View>
-        <Btn title="Post mission" icon="flag" disabled={busy || f.title.trim().length < 3} onPress={create} />
+        <Btn title={$t("app.screens.extras.B5.post_mission", "Post mission")} icon="flag" disabled={busy || f.title.trim().length < 3} onPress={create} />
       </Card></CollapsibleSection>
       {d.review.length ? <CollapsibleSection screen="FanMissions" id="to-review" index={2} title={`To review · ${d.review.length}`}><Card>{d.review.map(c => <Row key={c.id} icon="check" title={`${c.fan?.name} · ${c.mission}`} sub={c.proof}
-        right={<View style={{ flexDirection: 'row', gap: 6 }}><Btn small title="OK" disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/missions/claims/${c.id}`, { approve: true }), `+${c.points} pts awarded`)} />
-          <Btn small kind="ghost" title="No" disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/missions/claims/${c.id}`, { approve: false }), 'Declined')} /></View>} />)}</Card></CollapsibleSection> : null}
-      {d.mine.length ? <CollapsibleSection screen="FanMissions" id="your-missions" index={3} title="Your missions"><Card>{d.mine.map(m => <Row key={m.id} icon="flag" tint={m.active ? C.violet : C.inkSoft} title={m.title} sub={`${m.points} pts · ${m.completed} done${m.active ? '' : ' · closed'}`}
-        right={m.active ? <Btn small kind="ghost" title="Close" disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/missions/${m.id}/close`), 'Mission closed')} /> : undefined} />)}</Card></CollapsibleSection> : null}
-      <CollapsibleSection screen="FanMissions" id="your-top-fans" index={4} title="Your top fans"><Card>{d.board.map((b, i) => <Row key={b.user?.id ?? i} icon="trophy" tint={i < 3 ? C.tangerine : C.violet} title={`${i + 1}. ${b.user?.name}`} right={<Tag label={`${b.points} pts`} />} />)}
+        right={<View style={{ flexDirection: 'row', gap: 6 }}><Btn small title={$t("app.screens.extras.B5.ok", "OK")} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/missions/claims/${c.id}`, { approve: true }), `+${c.points} pts awarded`)} />
+          <Btn small kind="ghost" title={$t("app.screens.extras.B5.no", "No")} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/missions/claims/${c.id}`, { approve: false }), 'Declined')} /></View>} />)}</Card></CollapsibleSection> : null}
+      {d.mine.length ? <CollapsibleSection screen="FanMissions" id="your-missions" index={3} title={$t("app.screens.extras.B5.your_missions", "Your missions")}><Card>{d.mine.map(m => <Row key={m.id} icon="flag" tint={m.active ? C.violet : C.inkSoft} title={m.title} sub={`${m.points} pts · ${m.completed} done${m.active ? '' : ' · closed'}`}
+        right={m.active ? <Btn small kind="ghost" title={$t("app.screens.extras.B5.close", "Close")} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/missions/${m.id}/close`), 'Mission closed')} /> : undefined} />)}</Card></CollapsibleSection> : null}
+      <CollapsibleSection screen="FanMissions" id="your-top-fans" index={4} title={$t("app.screens.extras.B5.your_top_fans", "Your top fans")}><Card>{d.board.map((b, i) => <Row key={b.user?.id ?? i} icon="trophy" tint={i < 3 ? C.tangerine : C.violet} title={`${i + 1}. ${b.user?.name}`} right={<Tag label={`${b.points} pts`} />} />)}
         {!d.board.length ? <Empty t="Approve proofs to fill your board." /> : null}</Card></CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
@@ -155,29 +156,29 @@ export function MoodboardPins() {
   };
   const pin = () => run(() => call('POST', `/addons/b5/moodboards/${openId}/pins`, { mediaUrl: media, note: note.trim() }).then(() => { setNote(''); setMedia(null); }), 'Pinned');
   return <View style={{ flex: 1 }}><Screen>
-    <Header title="Moodboard Pins" sub="Your photos + notes, gathered by vibe" />
+    <Header title={$t("app.screens.extras.B5.moodboard_pins", "Moodboard Pins")} sub={$t("app.screens.extras.B5.your_photos_notes_gathered_by_vibe", "Your photos + notes, gathered by vibe")} />
     <Card>
-      <Field label="New moodboard" value={name} onChangeText={setName} maxLength={60} placeholder="Desk setup ideas" />
-      <Toggle value={pub} onChange={setPub} label="Public (anyone can view)" />
-      <Btn title="Create" icon="palette" disabled={busy || !name.trim()} onPress={() => run(() => call('POST', '/addons/b5/moodboards', { name: name.trim(), public: pub }).then(() => setName('')), 'Moodboard created')} style={{ marginTop: 8 }} />
+      <Field label={$t("app.screens.extras.B5.new_moodboard", "New moodboard")} value={name} onChangeText={setName} maxLength={60} placeholder={$t("app.screens.extras.B5.desk_setup_ideas", "Desk setup ideas")} />
+      <Toggle value={pub} onChange={setPub} label={$t("app.screens.extras.B5.public_anyone_can_view", "Public (anyone can view)")} />
+      <Btn title={$t("app.screens.extras.B5.create", "Create")} icon="palette" disabled={busy || !name.trim()} onPress={() => run(() => call('POST', '/addons/b5/moodboards', { name: name.trim(), public: pub }).then(() => setName('')), 'Moodboard created')} style={{ marginTop: 8 }} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <CollapsibleSection screen="MoodboardPins" id="your-moodboards" index={0} title={`Your moodboards · ${d.length}`}><Card>
       {d.map(m => <Row key={m.id} icon={m.public ? 'globe' : 'lock'} title={m.name} sub={`${m.count} pin${m.count === 1 ? '' : 's'} · ${m.public ? 'Public' : 'Private'}`} onPress={() => setOpenId(openId === m.id ? null : m.id)} />)}
       {!d.length ? <Empty t="No moodboards yet." /> : null}
     </Card></CollapsibleSection>}
     {openId ? <CollapsibleSection screen="MoodboardPins" id="moodboard" index={1} title={b?.name ?? 'Moodboard'}>{!b ? <Wait err={berr} retry={breload} /> : <Card>
-      <Toggle value={b.public} onChange={v => run(() => call('PATCH', `/addons/b5/moodboards/${b.id}`, { public: v }), v ? 'Now public' : 'Now private')} label="Public" />
+      <Toggle value={b.public} onChange={v => run(() => call('PATCH', `/addons/b5/moodboards/${b.id}`, { public: v }), v ? 'Now public' : 'Now private')} label={$t("app.screens.extras.B5.public", "Public")} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 10 }}>{(b.pins ?? []).map(p => <View key={p.id} style={{ width: '47%', borderRadius: 12, backgroundColor: C.violetSoft, padding: 6 }}>
         {p.mediaUrl ? <Image source={src(p.mediaUrl)} style={{ width: '100%', height: 110, borderRadius: 8 }} accessibilityLabel={p.note || 'Pinned photo'} /> : null}
         {p.note ? <Text style={[T.small, { marginTop: 4 }]}>{p.note}</Text> : null}
-        <Btn small kind="ghost" title="Unpin" disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b5/moodboards/${b.id}/pins/${p.id}`), 'Unpinned')} style={{ marginTop: 4 }} />
+        <Btn small kind="ghost" title={$t("app.screens.extras.B5.unpin", "Unpin")} disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b5/moodboards/${b.id}/pins/${p.id}`), 'Unpinned')} style={{ marginTop: 4 }} />
       </View>)}</View>
       {!(b.pins ?? []).length ? <Empty t="Pin a photo or a note to start." /> : null}
-      {media ? <Image source={src(media)} style={{ width: 80, height: 80, borderRadius: 8, marginBottom: 8 }} accessibilityLabel="Photo to pin" /> : null}
+      {media ? <Image source={src(media)} style={{ width: 80, height: 80, borderRadius: 8, marginBottom: 8 }} accessibilityLabel={$t("app.screens.extras.B5.photo_to_pin", "Photo to pin")} /> : null}
       <Btn small kind="ghost" title={media ? 'Change photo' : 'Add photo'} icon="image" disabled={busy} onPress={pick} />
-      <Field label="Note" value={note} onChangeText={setNote} maxLength={300} placeholder="Warm light, wood tones" />
-      <Btn small title="Pin it" icon="pin" disabled={busy || (!media && !note.trim())} onPress={pin} />
-      <Btn small kind="danger" title="Delete moodboard" disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b5/moodboards/${b.id}`).then(() => setOpenId(null)), 'Deleted')} style={{ marginTop: 10 }} />
+      <Field label={$t("app.screens.extras.B5.note", "Note")} value={note} onChangeText={setNote} maxLength={300} placeholder={$t("app.screens.extras.B5.warm_light_wood_tones", "Warm light, wood tones")} />
+      <Btn small title={$t("app.screens.extras.B5.pin_it", "Pin it")} icon="pin" disabled={busy || (!media && !note.trim())} onPress={pin} />
+      <Btn small kind="danger" title={$t("app.screens.extras.B5.delete_moodboard", "Delete moodboard")} disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b5/moodboards/${b.id}`).then(() => setOpenId(null)), 'Deleted')} style={{ marginTop: 10 }} />
     </Card>}</CollapsibleSection> : null}
   </Screen>{toast}</View>;
 }
@@ -190,24 +191,24 @@ export function TimeLockPolls() {
   const [q, setQ] = useState(''); const [opts, setOpts] = useState('');  const [rv, setRv] = useState(DAY); const [busy, run] = useAct(show, reload);
   const make = () => run(() => call('POST', '/addons/b5/polls', { question: q.trim(), options: opts.split('\n').map(s => s.trim()).filter(Boolean), revealAt: Date.now() + rv }).then(() => { setQ(''); setOpts(''); }), 'Poll sealed');
   return <View style={{ flex: 1 }}><Screen>
-    <Header title="Time-Lock Polls" sub="Nobody sees results until reveal time" />
+    <Header title={$t("app.screens.extras.B5.time_lock_polls", "Time-Lock Polls")} sub={$t("app.screens.extras.B5.nobody_sees_results_until_reveal_time", "Nobody sees results until reveal time")} />
     <Card>
-      <Field label="Question" value={q} onChangeText={setQ} maxLength={200} placeholder="Which loop should I post next?" />
-      <Field label="Options (2–6, one per line)" value={opts} onChangeText={setOpts} multiline placeholder={'Sunset timelapse\nStreet food tour'} />
-      <Text style={T.tiny}>REVEAL IN</Text><View style={chips}>{REVEAL.map(r => <Chip key={r.l} label={r.l} active={rv === r.ms} onPress={() => setRv(r.ms)} />)}</View>
+      <Field label={$t("app.screens.extras.B5.question", "Question")} value={q} onChangeText={setQ} maxLength={200} placeholder={$t("app.screens.extras.B5.which_loop_should_i_post_next", "Which loop should I post next?")} />
+      <Field label={$t("app.screens.extras.B5.options_2_6_one_per_line", "Options (2–6, one per line)")} value={opts} onChangeText={setOpts} multiline placeholder={'Sunset timelapse\nStreet food tour'} />
+      <Text style={T.tiny}>{$t("app.screens.extras.B5.reveal_in", "REVEAL IN")}</Text><View style={chips}>{REVEAL.map(r => <Chip key={r.l} label={r.l} active={rv === r.ms} onPress={() => setRv(r.ms)} />)}</View>
       <Btn title={busy ? 'Sealing…' : 'Post poll'} icon="clock" disabled={busy || q.trim().length < 3 || opts.split('\n').filter(s => s.trim()).length < 2} onPress={make} />
     </Card>
-    {!d ? <Wait err={err} retry={reload} /> : <CollapsibleSection screen="TimeLockPolls" id="polls-from-you-people-you-follow" index={0} title="Polls from you + people you follow">
+    {!d ? <Wait err={err} retry={reload} /> : <CollapsibleSection screen="TimeLockPolls" id="polls-from-you-people-you-follow" index={0} title={$t("app.screens.extras.B5.polls_from_you_people_you_follow", "Polls from you + people you follow")}>
       {d.map(p => <Card key={p.id} style={{ marginBottom: S.md }}>
-        <Text style={T.tiny}>{p.creator?.name} · {p.revealed ? 'RESULTS OUT' : `REVEALS ${when(p.revealAt).toUpperCase()}`} · {p.votes} vote{p.votes === 1 ? '' : 's'}</Text>
+        <Text style={T.tiny}>{p.creator?.name} · {p.revealed ? 'RESULTS OUT' : `REVEALS ${when(p.revealAt).toUpperCase()}`} · {p.votes} {$t("app.screens.extras.B5.vote", "vote")}{p.votes === 1 ? '' : 's'}</Text>
         <Text style={[T.h2, { marginVertical: 6 }]}>{p.question}</Text>
         {p.options.map((o, i) => <View key={i} style={{ marginBottom: 8 }}>
           {p.revealed && p.results ? <><Text style={T.body}>{o}{p.myVote === i ? ' · your vote' : ''} — {p.results[i]}</Text><Bar pct={p.votes ? (p.results[i] / p.votes) * 100 : 0} /></>
             : p.myVote === null ? <Btn small kind="ghost" title={o} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/polls/${p.id}/vote`, { choice: i }), 'Vote locked in')} />
             : <Text style={T.body}>{p.myVote === i ? '● ' : '○ '}{o}</Text>}
         </View>)}
-        {!p.revealed && p.myVote !== null ? <Tag label="Voted · sealed until reveal" /> : null}
-        {p.mine ? <Btn small kind="ghost" title="Delete" disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b5/polls/${p.id}`), 'Poll deleted')} style={{ marginTop: 6 }} /> : null}
+        {!p.revealed && p.myVote !== null ? <Tag label={$t("app.screens.extras.B5.voted_sealed_until_reveal", "Voted · sealed until reveal")} /> : null}
+        {p.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B5.delete", "Delete")} disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b5/polls/${p.id}`), 'Poll deleted')} style={{ marginTop: 6 }} /> : null}
       </Card>)}
       {!d.length ? <Card><Empty t="No polls yet — seal the first one." /></Card> : null}
     </CollapsibleSection>}
@@ -221,21 +222,21 @@ export function ThankYouStories() {
   const [to, setTo] = useState(''); const [text, setText] = useState(''); const [ctx, setCtx] = useState('help'); const [busy, run] = useAct(show, reload);
   const send = () => run(() => call('POST', '/addons/b5/thanks', { to: to.trim(), text: text.trim(), context: ctx }).then(() => { setTo(''); setText(''); }), 'Sent — it shows once they approve');
   return <View style={{ flex: 1 }}><Screen>
-    <Header title="Thank-You Stories" sub="Say thanks out loud — with their OK" />
+    <Header title={$t("app.screens.extras.B5.thank_you_stories", "Thank-You Stories")} sub={$t("app.screens.extras.B5.say_thanks_out_loud_with_their_ok", "Say thanks out loud — with their OK")} />
     <Card>
-      <Field label="Who helped you (@ID)" value={to} onChangeText={setTo} autoCapitalize="none" placeholder="@dev.codes" />
-      <View style={chips}><Chip label="Helped me" active={ctx === 'help'} onPress={() => setCtx('help')} /><Chip label="We collabed" active={ctx === 'collab'} onPress={() => setCtx('collab')} /></View>
-      <Field label="Your story" value={text} onChangeText={setText} multiline maxLength={600} placeholder="They stayed up to help me fix my edit…" />
+      <Field label={$t("app.screens.extras.B5.who_helped_you_id", "Who helped you (@ID)")} value={to} onChangeText={setTo} autoCapitalize="none" placeholder="@dev.codes" />
+      <View style={chips}><Chip label={$t("app.screens.extras.B5.helped_me", "Helped me")} active={ctx === 'help'} onPress={() => setCtx('help')} /><Chip label={$t("app.screens.extras.B5.we_collabed", "We collabed")} active={ctx === 'collab'} onPress={() => setCtx('collab')} /></View>
+      <Field label={$t("app.screens.extras.B5.your_story", "Your story")} value={text} onChangeText={setText} multiline maxLength={600} placeholder={$t("app.screens.extras.B5.they_stayed_up_to_help_me_fix_my_edit", "They stayed up to help me fix my edit…")} />
       <Btn title={busy ? 'Sending…' : 'Send thank-you'} icon="heart" disabled={busy || to.trim().length < 2 || text.trim().length < 10} onPress={send} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
       {d.inbox.length ? <CollapsibleSection screen="ThankYouStories" id="waiting-ok" index={0} title={`Waiting for your OK · ${d.inbox.length}`}><Card>{d.inbox.map(t => <View key={t.id} style={{ marginBottom: 10 }}>
         <Row icon="gift" title={`From ${t.author?.name}`} sub={t.text} />
-        <View style={{ flexDirection: 'row', gap: 8 }}><Btn small title="Show publicly" disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/thanks/${t.id}/decide`, { approve: true }), 'Now on your profile')} />
-          <Btn small kind="ghost" title="Keep private" disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/thanks/${t.id}/decide`, { approve: false }), 'Declined')} /></View>
+        <View style={{ flexDirection: 'row', gap: 8 }}><Btn small title={$t("app.screens.extras.B5.show_publicly", "Show publicly")} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/thanks/${t.id}/decide`, { approve: true }), 'Now on your profile')} />
+          <Btn small kind="ghost" title={$t("app.screens.extras.B5.keep_private", "Keep private")} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/thanks/${t.id}/decide`, { approve: false }), 'Declined')} /></View>
       </View>)}</Card></CollapsibleSection> : null}
-      <CollapsibleSection screen="ThankYouStories" id="thanks-about-you" index={1} title="Thanks about you"><Card>{d.aboutMe.map(t => <Row key={t.id} icon="heart" title={t.author?.name ?? ''} sub={`${t.text} · ${ago(t.at)}`} />)}{!d.aboutMe.length ? <Empty t="Approved stories appear here and on your profile." /> : null}</Card></CollapsibleSection>
-      <CollapsibleSection screen="ThankYouStories" id="you-wrote" index={2} title="You wrote"><Card>{d.written.map(t => <Row key={t.id} icon="send" title={`To ${t.subject?.name}`} sub={t.text}
+      <CollapsibleSection screen="ThankYouStories" id="thanks-about-you" index={1} title={$t("app.screens.extras.B5.thanks_about_you", "Thanks about you")}><Card>{d.aboutMe.map(t => <Row key={t.id} icon="heart" title={t.author?.name ?? ''} sub={`${t.text} · ${ago(t.at)}`} />)}{!d.aboutMe.length ? <Empty t="Approved stories appear here and on your profile." /> : null}</Card></CollapsibleSection>
+      <CollapsibleSection screen="ThankYouStories" id="you-wrote" index={2} title={$t("app.screens.extras.B5.you_wrote", "You wrote")}><Card>{d.written.map(t => <Row key={t.id} icon="send" title={`To ${t.subject?.name}`} sub={t.text}
         right={<Tag label={t.status} color={t.status === 'approved' ? C.money : C.inkSoft} bg={t.status === 'approved' ? C.moneySoft : C.track} />} />)}{!d.written.length ? <Empty t="Nothing yet." /> : null}</Card></CollapsibleSection>
     </>}
   </Screen>{toast}</View>;

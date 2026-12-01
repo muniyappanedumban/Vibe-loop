@@ -29,14 +29,17 @@ from .perms import perm
 STAFF = perm("finance")
 FLAGS = ["money", "subscriptions", "store", "tips", "ads", "platformFees"]
 DEFAULT_SETTINGS = {**{k: False for k in FLAGS}, "feePercent": 0.0, "minPayout": 50000, "currency": "INR", "holdDays": 7}  # §13: percentage fees off until approved
-DEFAULT_COUNTRIES = {"IN": {"currency": "INR", "symbol": "₹"}, "US": {"currency": "USD", "symbol": "$"}, "GB": {"currency": "GBP", "symbol": "£"}, "AE": {"currency": "AED", "symbol": "AED "}}
+DEFAULT_COUNTRIES = {"IN": {"currency": "INR", "symbol": "₹"}}   # R44/R90: India only — every price is INR (no USD/GBP/AED tables)
 NOT_CONFIGURED = "Payments not configured by admin"
 MONTH_MS = 30 * 86_400_000
 
 def kvget(db, ns, key, default):
     r = db.get(M.KV, (ns, key)); return r.value if r else default
 def settings(db: Session) -> dict: return {**DEFAULT_SETTINGS, **kvget(db, "money", "settings", {})}
-def countries(db: Session) -> dict: return kvget(db, "money", "countries", DEFAULT_COUNTRIES)
+def countries(db: Session) -> dict:
+    """India only (R90): an older stored table with other countries is read as IN alone."""
+    v = kvget(db, "money", "countries", DEFAULT_COUNTRIES) or DEFAULT_COUNTRIES
+    return {"IN": v.get("IN") or DEFAULT_COUNTRIES["IN"]}
 def country_of(u: M.User) -> str: return ((u.profile or {}).get("country") or "IN").upper()[:2]
 
 def feature_on(db: Session, u: M.User | None, flag: str) -> bool:
@@ -51,7 +54,7 @@ def display(amount: int, symbol: str) -> str:
 def price_for(db: Session, prices: dict, country: str) -> dict | None:
     """Caller's country price if both the plan and the country table have it; else INR (IN)."""
     cs = countries(db)
-    for c in (country, "IN"):
+    for c in ("IN",):                                    # India only (R90): a profile country elsewhere still sees the INR price
         if c in prices and c in cs and isinstance(prices[c], int):
             return {"amount": prices[c], "currency": cs[c]["currency"], "display": display(prices[c], cs[c]["symbol"]), "country": c}
     return None
@@ -59,11 +62,16 @@ def inr(amount: int, currency: str = "INR") -> dict:
     sym = next((c["symbol"] for c in DEFAULT_COUNTRIES.values() if c["currency"] == currency), currency + " ")
     return {"amount": amount, "currency": currency, "display": display(amount, sym)}
 
-def plan_json(db, p: M.Plan, country: str) -> dict:
-    from .plan_extras import meta
+def plan_json(db, p: M.Plan, country: str, u: M.User | None = None, mt: dict | None = None) -> dict:
+    from .plan_extras import meta, area_price
     from .routes_subs import plan_features
-    return {"id": p.id, "name": p.name, "perks": p.perks or [], "period": p.period, "price": price_for(db, p.prices or {}, country), "demo": p.demo, **meta(db, p.id),
-            "autoRenew": False, "features": plan_features(db, p.id)}
+    from . import gst
+    pr = price_for(db, p.prices or {}, country); mt = mt if mt is not None else meta(db, p.id)
+    if u is not None: pr = area_price(db, u, p.id, pr, mt)
+    g = gst.settings(db) if gst.on(db) else None
+    return {"id": p.id, "name": p.name, "perks": p.perks or [], "period": p.period, "price": pr, "demo": p.demo, **mt,
+            "autoRenew": False, "features": plan_features(db, p.id),
+            "gst": {"included": True, "rateBps": g.get("rateBps") or g.get("rate")} if g else None}       # R54: shown before purchase
 
 def order_json(o: M.Order, staff: bool = False) -> dict:
     """ONE LIST 684: a person's own view never names the payment gateway (one checkout); staff views do."""
@@ -225,7 +233,10 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
 @router.get("/money/plans")
 def plans(module: Literal["glow", "hush"] | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "subscriptions"); c = country_of(u)
-    out = [plan_json(db, p, c) for p in db.scalars(select(M.Plan).where(M.Plan.active == True).order_by(M.Plan.sort, M.Plan.at))]  # noqa: E712
+    from .plan_extras import offered, meta as _meta
+    ps = list(db.scalars(select(M.Plan).where(M.Plan.active == True).order_by(M.Plan.sort, M.Plan.at)))  # noqa: E712
+    ms = {p.id: _meta(db, p.id) for p in ps}                                                  # one read of each plan's extras
+    out = [plan_json(db, p, c, u, ms[p.id]) for p in ps if offered(db, u, p.id, ms[p.id])]   # where-am-I is asked once per request
     return [x for x in out if not module or x["module"] in (module, "both")]
 
 @router.get("/money/fee-quote")
@@ -245,6 +256,7 @@ def subscribe(b: SubscribeIn, u: M.User = Depends(current_user), db: Session = D
     if not p or not p.active: raise HTTPException(404, "Plan not found")
     pr = price_for(db, p.prices or {}, country_of(u))
     if not pr: raise HTTPException(400, "This plan has no price for your country")
+    from .plan_extras import area_price; pr = area_price(db, u, p.id, pr)       # R54: offered here? the same offer price as the list
     return create_order(db, u, kind="subscription", ref_id=p.id, creator_id=None, amount=pr["amount"], currency=pr["currency"], provider=b.provider, description=f"{p.name} ({p.period})")
 
 class TipIn(BaseModel):

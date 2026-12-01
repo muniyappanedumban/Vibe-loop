@@ -1,4 +1,6 @@
 // V7-CHAT: everything shared in one Hush chat — Photos & videos (grid + viewer), Files, Links. Newest first, pages back.
+import { t as $t } from '../../lib/config';
+import { openLinkSafely } from '../../lib/linkSafety';
 import React, { useEffect, useState } from 'react';
 import { Skeleton } from '../../lib/motion';
 import { View, Text, Pressable, Image, Linking, ActivityIndicator } from 'react-native';
@@ -23,7 +25,7 @@ export function ChatMedia({ route, navigation }: any) {
   useEffect(() => { setItems([]); load(null); }, [kind, id]);
   return (
     <View style={{ flex: 1 }}><CScreen>
-      <CHeader title="Media, files & links" sub={title} />
+      <CHeader title={$t("app.chat.screens.ChatMedia.media_files_links", "Media, files & links")} sub={title} />
       <CSegmented options={[{ key: 'media', label: 'Media' }, { key: 'files', label: 'Files' }, { key: 'links', label: 'Links' }]} value={kind} onChange={setKind} style={{ marginBottom: 14 }} />
       {err ? <Text style={ct.small}>{err}</Text> : null}
       {kind === 'media' ? (
@@ -38,12 +40,12 @@ export function ChatMedia({ route, navigation }: any) {
         <CCard>
           {items.map(x => kind === 'files'
             ? <CRow key={x.id} icon="folder" title={x.attachment?.name ?? 'File'} sub={[size(x.attachment?.size), when(x.at), x.from === 'me' ? 'You' : null].filter(Boolean).join(' · ')} onPress={() => x.attachment?.url && Linking.openURL(absUrl(x.attachment.url)).catch(() => {})} />
-            : x.links.map((l: string, i: number) => <CRow key={x.id + i} icon="link" title={l.replace(/^https?:\/\//, '').slice(0, 48)} sub={`${when(x.at)} · ${x.from === 'me' ? 'You' : 'Shared'}`} onPress={() => Linking.openURL(l).catch(() => {})} />))}
-          {!items.length && !busy ? <Text style={ct.small}>Nothing here yet.</Text> : null}
+            : x.links.map((l: string, i: number) => <CRow key={x.id + i} icon="link" title={l.replace(/^https?:\/\//, '').slice(0, 48)} sub={`${when(x.at)} · ${x.from === 'me' ? 'You' : 'Shared'}`} onPress={() => openLinkSafely(l)} />))}
+          {!items.length && !busy ? <Text style={ct.small}>{$t("app.chat.screens.ChatMedia.nothing_here_yet", "Nothing here yet.")}</Text> : null}
         </CCard>)}
-      {kind === 'media' && !items.length && !busy ? <Text style={[ct.small, { marginTop: 8 }]}>Photos and videos you share in this chat show up here.</Text> : null}
-      {busy ? <View style={{ flexDirection: 'row', gap: 4, marginTop: 4 }}>{[0, 1, 2].map(k => <Skeleton key={k} w="32.5%" h={110} r={10} />)}</View> : next ? <Pressable onPress={() => load(next)} style={{ marginTop: 14, alignSelf: 'center' }} accessibilityRole="button"><Text style={{ color: CC.teal, fontWeight: '700' }}>Load older</Text></Pressable> : null}
-      <Text style={[ct.small, { marginTop: 16 }]}>End-to-end encrypted messages aren't listed here — only your devices can read them.</Text>
+      {kind === 'media' && !items.length && !busy ? <Text style={[ct.small, { marginTop: 8 }]}>{$t("app.chat.screens.ChatMedia.photos_and_videos_you_share_in_this_chat", "Photos and videos you share in this chat show up here.")}</Text> : null}
+      {busy ? <View style={{ flexDirection: 'row', gap: 4, marginTop: 4 }}>{[0, 1, 2].map(k => <Skeleton key={k} w="32.5%" h={110} r={10} />)}</View> : next ? <Pressable onPress={() => load(next)} style={{ marginTop: 14, alignSelf: 'center' }} accessibilityRole="button"><Text style={{ color: CC.teal, fontWeight: '700' }}>{$t("app.chat.screens.ChatMedia.load_older", "Load older")}</Text></Pressable> : null}
+      <Text style={[ct.small, { marginTop: 16 }]}>{$t("app.chat.screens.ChatMedia.end_to_end_encrypted_messages_aren_t_lis", "End-to-end encrypted messages aren't listed here — only your devices can read them.")}</Text>
     </CScreen>{viewer}</View>
   );
 }

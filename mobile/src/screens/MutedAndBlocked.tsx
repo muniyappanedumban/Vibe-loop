@@ -1,3 +1,4 @@
+import { t as $t } from '../lib/config';
 import { date } from '../lib/locale';
 // EM-17-039/040: one place to see and undo what you've muted, hidden, blocked or restricted (GET /me/content-prefs).
 import React, { useEffect, useState } from 'react';
@@ -18,13 +19,13 @@ export function MutedAndBlocked() {
   const mutes = (d?.items ?? []).filter((r: any) => r.kind === 'mute'); const hidden = (d?.items ?? []).filter((r: any) => r.kind === 'hide' || r.kind === 'ni');
   return (
     <Screen>
-      <Header title="Muted & blocked" sub="Undo anything here" />
+      <Header title={$t("app.screens.MutedAndBlocked.muted_blocked", "Muted & blocked")} sub={$t("app.screens.MutedAndBlocked.undo_anything_here", "Undo anything here")} />
       <Segmented options={[{ key: 'glow', label: 'Glow' }, { key: 'hush', label: 'Hush' }]} value={mod} onChange={setMod} style={{ marginBottom: 10 }} />
       {!d ? <LoadState loading={!err} err={err} onRetry={load} /> : <>
-        <Section title={`Muted · ${mutes.length}`}><Card>{mutes.length ? mutes.map((r: any) => <Row key={r.id} icon="eye" title={name(r)} sub={`${LABEL[r.targetType] ?? r.targetType}${r.until ? ` · until ${date(r.until)}` : ''}`} right={<Btn small kind="ghost" title="Unmute" onPress={() => undo(r.id)} />} />) : <Text style={T.small}>Nothing muted.</Text>}</Card></Section>
-        <Section title={`Hidden & not interested · ${hidden.length}`}><Card>{hidden.length ? hidden.map((r: any) => <Row key={r.id} icon="close" title={name(r)} sub={`${LABEL[r.targetType] ?? r.targetType} · ${r.kind === 'ni' ? 'Not interested' : 'Hidden'}`} right={<Btn small kind="ghost" title="Undo" onPress={() => undo(r.id)} />} />) : <Text style={T.small}>Nothing hidden.</Text>}</Card></Section>
-        <Section title={`Restricted · ${d.restricted.length}`}><Card>{d.restricted.length ? d.restricted.map((r: any) => <Row key={r.user.id} icon="eye" title={name(r)} sub="Their comments only show to them" right={<Btn small kind="ghost" title="Unrestrict" onPress={() => unedge('restrict', r.user.id)} />} />) : <Text style={T.small}>Nobody restricted.</Text>}</Card></Section>
-        <Section title={`Blocked · ${d.blocked.length}`}><Card>{d.blocked.length ? d.blocked.map((r: any) => <Row key={r.user.id} icon="shield" title={name(r)} right={<Btn small kind="ghost" title="Unblock" onPress={() => unedge('block', r.user.id)} />} />) : <Text style={T.small}>Nobody blocked.</Text>}</Card></Section>
+        <Section title={`Muted · ${mutes.length}`}><Card>{mutes.length ? mutes.map((r: any) => <Row key={r.id} icon="eye" title={name(r)} sub={`${LABEL[r.targetType] ?? r.targetType}${r.until ? ` · until ${date(r.until)}` : ''}`} right={<Btn small kind="ghost" title={$t("app.screens.MutedAndBlocked.unmute", "Unmute")} onPress={() => undo(r.id)} />} />) : <Text style={T.small}>{$t("app.screens.MutedAndBlocked.nothing_muted", "Nothing muted.")}</Text>}</Card></Section>
+        <Section title={`Hidden & not interested · ${hidden.length}`}><Card>{hidden.length ? hidden.map((r: any) => <Row key={r.id} icon="close" title={name(r)} sub={`${LABEL[r.targetType] ?? r.targetType} · ${r.kind === 'ni' ? 'Not interested' : 'Hidden'}`} right={<Btn small kind="ghost" title={$t("app.screens.MutedAndBlocked.undo", "Undo")} onPress={() => undo(r.id)} />} />) : <Text style={T.small}>{$t("app.screens.MutedAndBlocked.nothing_hidden", "Nothing hidden.")}</Text>}</Card></Section>
+        <Section title={`Restricted · ${d.restricted.length}`}><Card>{d.restricted.length ? d.restricted.map((r: any) => <Row key={r.user.id} icon="eye" title={name(r)} sub={$t("app.screens.MutedAndBlocked.their_comments_only_show_to_them", "Their comments only show to them")} right={<Btn small kind="ghost" title={$t("app.screens.MutedAndBlocked.unrestrict", "Unrestrict")} onPress={() => unedge('restrict', r.user.id)} />} />) : <Text style={T.small}>{$t("app.screens.MutedAndBlocked.nobody_restricted", "Nobody restricted.")}</Text>}</Card></Section>
+        <Section title={`Blocked · ${d.blocked.length}`}><Card>{d.blocked.length ? d.blocked.map((r: any) => <Row key={r.user.id} icon="shield" title={name(r)} right={<Btn small kind="ghost" title={$t("app.screens.MutedAndBlocked.unblock", "Unblock")} onPress={() => unedge('block', r.user.id)} />} />) : <Text style={T.small}>{$t("app.screens.MutedAndBlocked.nobody_blocked", "Nobody blocked.")}</Text>}</Card></Section>
       </>}
       {toast}
     </Screen>

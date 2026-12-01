@@ -20,10 +20,12 @@ def test_off_by_default(client, riya):
 
 
 def test_schedule_window_cap_teen(client, admin, riya, sl, monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["limits"], "liveScheduledMax", 1)   # R96: the cap is the admin key; set before the first request, so no cached config holds the old value
     on(client, admin)
+    assert client.put("/admin/config/base", headers=admin, json={"screens": {"Live": True}, "limits": {"liveScheduledMax": 1}}).status_code == 200   # and the way an admin sets it
     assert client.post("/live/scheduled", headers=riya, json={"title": "Too soon", "at": soon(1)}).status_code == 400
     assert client.post("/live/scheduled", headers=riya, json={"title": "Too far", "at": soon(31 * 24 * 60)}).status_code == 400
-    monkeypatch.setattr(S, "MAX_PENDING", 1)
     v = client.post("/live/scheduled", headers=riya, json={"title": "Chai talk", "at": soon()}).json()
     assert v["status"] == "scheduled" and v["mine"] is True and v["reminders"] == 0
     assert client.post("/live/scheduled", headers=riya, json={"title": "Another", "at": soon()}).status_code == 409
@@ -84,7 +86,7 @@ def test_reminders_become_notices_at_start(client, admin, riya, sl):
 
 def test_missed_schedules_expire(client, admin, riya, sl, monkeypatch):
     """SL2: a schedule whose time passed long ago doesn't count against the cap and can't be started."""
-    on(client, admin); monkeypatch.setattr(S, "MAX_PENDING", 1)
+    on(client, admin); monkeypatch.setitem(BASE["limits"], "liveScheduledMax", 1); __import__("app.config", fromlist=["x"]); monkeypatch.setattr(__import__("app.config", fromlist=["x"]), "CONFIG_CACHE_TTL_SEC", 0)   # R96: the cap is the admin key now; config cache off so the new value is read
     v = client.post("/live/scheduled", headers=riya, json={"title": "Missed one", "at": soon(10)}).json()
     with SessionLocal() as db: db.get(M.LiveEvent, v["id"]).at = now_ms() - 3 * 3600_000; db.commit()
     assert client.post(f"/live/scheduled/{v['id']}/start", headers=riya).status_code == 409

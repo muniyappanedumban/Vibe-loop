@@ -1,5 +1,6 @@
 // R44 #8 in-chat mini-games console (OFF by default: features.chatGames must be exactly true).
 // Original games, plain RN Views only. Each game has a web route (?s=<route>) and testIDs `game-<id>` (root) and `game-<id>-board`.
+import { t as $t } from '../lib/config';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { Screen, Header, Card, Btn } from '../components/UI';
@@ -8,14 +9,15 @@ import { useConfig } from '../lib/config';
 import { GAMES, gamesOn, gridPlay, gridWinner, hunch, memoryDeck, isPair, QUIZ, quizStep } from '../lib/games';
 
 const useOn = () => useConfig(x => gamesOn(x.cfg.features));
-const Off = () => <Screen><Header title="Games" /><Text style={T.small}>Games are turned off.</Text></Screen>;
+const Off = () => <Screen><Header title={$t("app.screens.Games.games", "Games")} /><Text style={T.small}>{$t("app.screens.Games.games_are_turned_off", "Games are turned off.")}</Text></Screen>;
 const cell = { width: 84, height: 84, borderRadius: 14, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, alignItems: 'center' as const, justifyContent: 'center' as const };
 
 export function GameConsole({ navigation }: any) {
   const on = useOn(); if (!on) return <Off />;
-  return <Screen><View testID="game-console"><Header title="Games" sub="Played on this phone; nothing is sent to the chat." />
-    {GAMES.map(g => <Card key={g.id} onPress={() => navigation.navigate(g.route)} style={{ marginBottom: 10 }}>
-      <Text style={{ fontWeight: '800', fontSize: 16, color: C.ink }}>{g.name}</Text><Text style={T.small}>{g.players}</Text></Card>)}
+  return <Screen><View testID="game-console"><Header title={$t("app.screens.Games.games", "Games")} sub={$t("app.screens.Games.played_on_this_phone_nothing_is_sent_to_", "Played on this phone; nothing is sent to the chat.")} />
+    <Card onPress={() => navigation.navigate('GamesHub')} style={{ marginBottom: 10 }}><Text style={{ fontWeight: '800', fontSize: 16, color: C.ink }}>{$t("app.screens.Games.all_games", "All games")}</Text><Text style={T.small}>{$t("app.screens.Games.the_full_games_section_rules_and_which_g", "The full Games section: rules, and which games you want to see")}</Text></Card>
+    {GAMES.map(g => <Pressable key={g.id} testID={`game-tile-${g.id}`} accessibilityRole="button" accessibilityLabel={`${g.name}, ${g.players}`} onPress={() => navigation.navigate(g.route)} style={{ marginBottom: 10 }}><Card>
+      <Text style={{ fontWeight: '800', fontSize: 16, color: C.ink }}>{g.name}</Text><Text style={T.small}>{g.players}</Text></Card></Pressable>)}
   </View></Screen>;
 }
 
@@ -23,11 +25,11 @@ export function GameGrid() {
   const on = useOn(); const [b, setB] = useState<string[]>(Array(9).fill(''));
   if (!on) return <Off />;
   const w = gridWinner(b); const turn = b.filter(Boolean).length % 2 === 0 ? 'X' : 'O';
-  return <Screen><View testID="game-tictactoe"><Header title="Three in a Row" sub={w ? (w === 'draw' ? 'A draw' : `${w} wins`) : `${turn} to play · pass the phone`} />
+  return <Screen><View testID="game-tictactoe"><Header title={$t("app.screens.Games.three_in_a_row", "Three in a Row")} sub={w ? (w === 'draw' ? 'A draw' : `${w} wins`) : `${turn} to play · pass the phone`} />
     <View testID="game-tictactoe-board" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, width: 268, alignSelf: 'center', marginVertical: 16 }}>
       {b.map((v, i) => <Pressable key={i} testID={`game-tictactoe-cell-${i}`} accessibilityRole="button" accessibilityLabel={`Square ${i + 1}${v ? `, ${v}` : ''}`} onPress={() => setB(gridPlay(b, i))} style={cell}>
         <Text style={{ fontSize: 36, fontWeight: '800', color: v === 'X' ? C.violet : C.ink }}>{v}</Text></Pressable>)}
-    </View><Btn title="New game" kind="ghost" onPress={() => setB(Array(9).fill(''))} /></View></Screen>;
+    </View><Btn title={$t("app.screens.Games.new_game", "New game")} kind="ghost" onPress={() => setB(Array(9).fill(''))} /></View></Screen>;
 }
 
 export function GameGuess() {
@@ -35,10 +37,10 @@ export function GameGuess() {
   const picks = useMemo(() => { const n = 5, step = Math.max(1, Math.floor((hi - lo) / (n - 1))); return Array.from({ length: n }, (_, k) => Math.min(hi, lo + k * step)).filter((x, i, a) => a.indexOf(x) === i); }, [lo, hi]);
   if (!on) return <Off />;
   const guess = (g: number) => { const r = hunch(secret, g); setTries(t => t + 1); if (r === 'right') setDone(true); else if (r === 'higher') setLo(g + 1); else setHi(g - 1); };
-  return <Screen><View testID="game-guess"><Header title="Number Hunch" sub={done ? `Got it in ${tries}!` : `It's between ${lo} and ${hi}`} />
+  return <Screen><View testID="game-guess"><Header title={$t("app.screens.Games.number_hunch", "Number Hunch")} sub={done ? `Got it in ${tries}!` : `It's between ${lo} and ${hi}`} />
     <View testID="game-guess-board" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 16 }}>
       {done ? null : picks.map(x => <Pressable key={x} testID={`game-guess-pick-${x}`} accessibilityRole="button" onPress={() => guess(x)} style={[cell, { width: 64, height: 64 }]}><Text style={{ fontSize: 22, fontWeight: '800', color: C.ink }}>{x}</Text></Pressable>)}
-    </View><Btn title="New number" kind="ghost" onPress={() => { setSecret(1 + Math.floor(Math.random() * 100)); setLo(1); setHi(100); setTries(0); setDone(false); }} /></View></Screen>;
+    </View><Btn title={$t("app.screens.Games.new_number", "New number")} kind="ghost" onPress={() => { setSecret(1 + Math.floor(Math.random() * 100)); setLo(1); setHi(100); setTries(0); setDone(false); }} /></View></Screen>;
 }
 
 export function GameMemory() {
@@ -53,24 +55,24 @@ export function GameMemory() {
     if (o.length === 2) { setMoves(m => m + 1); if (isPair(deck, o[0], o[1])) { setFound(f => [...f, ...o]); setOpen([]); } else { stop(); flip.current = setTimeout(() => { flip.current = null; setOpen([]); }, 700); } }
   };
   const won = found.length === deck.length;
-  return <Screen><View testID="game-memory"><Header title="Pair Up" sub={won ? `All pairs in ${moves} moves` : `${found.length / 2} of ${deck.length / 2} pairs · ${moves} moves`} />
+  return <Screen><View testID="game-memory"><Header title={$t("app.screens.Games.pair_up", "Pair Up")} sub={won ? `All pairs in ${moves} moves` : `${found.length / 2} of ${deck.length / 2} pairs · ${moves} moves`} />
     <View testID="game-memory-board" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, width: 296, alignSelf: 'center', marginVertical: 16 }}>
       {deck.map((f, i) => { const shown = open.includes(i) || found.includes(i); return <Pressable key={i} testID={`game-memory-card-${i}`} accessibilityRole="button" accessibilityLabel={shown ? f : 'Hidden card'} onPress={() => tap(i)} style={[cell, { width: 66, height: 66, backgroundColor: shown ? C.surface : C.violet }]}>
         <Text style={{ fontSize: 28 }}>{shown ? f : ''}</Text></Pressable>; })}
-    </View><Btn title="New board" kind="ghost" onPress={() => { stop(); setSeed(s => s + 1); setOpen([]); setFound([]); setMoves(0); }} /></View></Screen>;
+    </View><Btn title={$t("app.screens.Games.new_board", "New board")} kind="ghost" onPress={() => { stop(); setSeed(s => s + 1); setOpen([]); setFound([]); setMoves(0); }} /></View></Screen>;
 }
 
 export function GameQuiz() {
   const on = useOn(); const [st, setSt] = useState<{ i: number; score: [number, number]; done: boolean; right?: boolean }>({ i: 0, score: [0, 0], done: false });
   if (!on) return <Off />;
   const q = QUIZ[st.i];
-  return <Screen><View testID="game-quiz"><Header title="Team Quiz" sub={`Team A ${st.score[0]} · Team B ${st.score[1]}`} />
+  return <Screen><View testID="game-quiz"><Header title={$t("app.screens.Games.team_quiz", "Team Quiz")} sub={`Team A ${st.score[0]} · Team B ${st.score[1]}`} />
     <View testID="game-quiz-board" style={{ marginVertical: 16 }}>
       {st.done || !q ? <Text style={{ fontSize: 20, fontWeight: '800', color: C.ink }}>{st.score[0] === st.score[1] ? 'A tie!' : st.score[0] > st.score[1] ? 'Team A wins' : 'Team B wins'}</Text> : <>
-        <Text style={T.small}>{st.i % 2 === 0 ? 'Team A' : 'Team B'} answers{st.right === undefined ? '' : st.right ? ' · last one was right' : ' · last one was wrong'}</Text>
+        <Text style={T.small}>{st.i % 2 === 0 ? 'Team A' : 'Team B'} {$t("app.screens.Games.answers", "answers")}{st.right === undefined ? '' : st.right ? ' · last one was right' : ' · last one was wrong'}</Text>
         <Text style={{ fontSize: 18, fontWeight: '800', color: C.ink, marginVertical: 10 }}>{q.q}</Text>
         {q.a.map((a, k) => <View key={a} testID={`game-quiz-answer-${k}`}><Btn kind="ghost" title={a} onPress={() => setSt(quizStep(st, k))} style={{ marginBottom: 8 }} /></View>)}</>}
-    </View><Btn title="Play again" kind="ghost" onPress={() => setSt({ i: 0, score: [0, 0], done: false })} /></View></Screen>;
+    </View><Btn title={$t("app.screens.Games.play_again", "Play again")} kind="ghost" onPress={() => setSt({ i: 0, score: [0, 0], done: false })} /></View></Screen>;
 }
 
 export const SCREENS = { GameConsole, GameGrid, GameGuess, GameMemory, GameQuiz };

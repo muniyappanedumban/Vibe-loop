@@ -29,7 +29,7 @@ export function StepUpSheet() {
     done((await api<{ stepUpToken: string }>('/me/step-up', { method: 'POST', body: { scope: p.scope, ...what } })).stepUpToken);
   });
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="stepup-h" onKeyDown={e => e.key === 'Escape' && done(null)}
+    <div data-mscreen="StepUpSheet" role="dialog" aria-modal="true" aria-labelledby="stepup-h" onKeyDown={e => e.key === 'Escape' && done(null)}
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.45)', display: 'grid', placeItems: 'center', zIndex: 1000 }}>
       <form className="card" style={{ width: 380, maxWidth: '92vw' }} onSubmit={e => { e.preventDefault(); if (value && !busy && (!code || sent)) void confirm(); }}>
         <h2 id="stepup-h">Confirm it’s you</h2>

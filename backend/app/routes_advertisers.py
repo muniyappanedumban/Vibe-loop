@@ -10,7 +10,7 @@ Targeting is privacy-safe only: country, user-chosen interests, adults-only. Nev
 sensitive data. Teens never see adults-only campaigns. Every sponsored item is labelled "Sponsored"."""
 import datetime as dt
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, and_
 from sqlalchemy.orm import Session
@@ -38,6 +38,8 @@ MOD = perm("moderation")
 REVIEW = perm("adreview")   # India-only §14: campaign reviewers review, nothing else
 DAY = 86_400_000
 HOUR = 3_600_000
+from .config_resolver import BASE as _BASE
+_BASE["features"].setdefault("adsManager", False)   # R67: the Ads Manager master; flags_enforce refuses /business/* while OFF (billing records stay open)
 CATEGORIES = ("retail", "food", "education", "entertainment", "tech", "services", "travel", "beauty", "fitness", "local", "other")
 RESTRICTED = ("alcohol", "gambling", "dating", "finance_risky")  # always adults-only; staff decide case by case
 POLICY_DEFAULTS = {"usePriceBook": False, "maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000,
@@ -196,7 +198,7 @@ def on_topup_paid(db: Session, o: M.Order) -> bool:
 class CampaignIn(BaseModel):
     name: str = Field(default="", max_length=120)   # R61: optional; an empty name is given one (validate_campaign)
     type: Literal["sponsored_post", "profile_promotion"] = "sponsored_post"
-    objective: Literal["reach", "engagement", "profile_visits", "clicks"] = "reach"
+    objective: Literal["reach", "engagement", "profile_visits", "clicks", "video_views", "leads", "followers", "app_installs", "events"] = "reach"   # R90 goals (ads_goals)
     postId: str | None = Field(default=None, max_length=40)
     creative: dict = Field(default_factory=dict)
     pricing: Literal["cpm", "fixed"] = "cpm"
@@ -326,9 +328,16 @@ def business_action(cid: str, action: Literal["submit", "pause", "resume", "canc
     audit(db, u.handle, f"campaign.{action}", c.id); db.commit(); return cmp_json(c)
 
 @router.get("/business/campaigns")
-def my_campaigns(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def my_campaigns(resp: Response, limit: int = Query(200, ge=1, le=200), before: str | None = Query(None, max_length=80),
+                 u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .paging import page
     a = my_adv(db, u)
-    return [cmp_json(c) for c in db.scalars(select(A.Campaign).where(A.Campaign.advertiser_id == a.id).order_by(A.Campaign.at.desc()))]
+    return [cmp_json(c) for c in page(db, select(A.Campaign).where(A.Campaign.advertiser_id == a.id, A.Campaign.status != "archived"), A.Campaign.at, A.Campaign.id, limit, before, resp)]   # R80 paging (vibeloop2) + archived kept out (vibeloop5 R90)
+
+@router.get("/business/campaigns/archived")
+def my_archived(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    a = my_adv(db, u)
+    return [cmp_json(c) for c in db.scalars(select(A.Campaign).where(A.Campaign.advertiser_id == a.id, A.Campaign.status == "archived").order_by(A.Campaign.at.desc()).limit(200))]
 
 def report(db: Session, c: A.Campaign) -> dict:
     reach = db.scalar(select(func.count(func.distinct(A.AdEvent.user_id))).where(A.AdEvent.campaign_id == c.id, A.AdEvent.kind == "impression")) or 0
@@ -345,8 +354,9 @@ def report(db: Session, c: A.Campaign) -> dict:
             "metricsNote": "Impressions count once per viewer per hour; clicks, views and completions once per viewer per day. Completions are never charged."}
 
 @router.get("/business/campaigns/{cid}/report")
-def my_report(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _, c = owned_campaign(db, u, cid); return report(db, c)
+def my_report(cid: str, window: Literal["1h", "24h", "7d", "all"] | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _, c = owned_campaign(db, u, cid); r = report(db, c)
+    return {**r, **CR.window_report(db, c, window)} if window else r   # R62: ?window adds the time-window figures (same shape plus window fields)
 
 @router.get("/business/campaigns/{cid}/report.csv")
 def my_report_csv(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -551,7 +561,11 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
             if not isinstance(v, dict) or set(v) - {"enabled", "minKm", "maxKm"}: raise HTTPException(400, "radius: {enabled, minKm, maxKm}")
             v = {**radius_policy(db), **v}
             if not isinstance(v["enabled"], bool) or not (0.5 <= v["minKm"] <= v["maxKm"] <= 500): raise HTTPException(400, "radius km must be 0.5 ≤ min ≤ max ≤ 500")
-        elif k in ("requireVerified", "personalization", "usePriceBook"):
+        elif k == "packages":               # R90: admin-set packages (ads_goals)
+            from . import ads_goals as _AG; v = _AG.check_packages(v)
+        elif k in ("placeRates", "fees"):   # R82: place prices and platform fees (ad_pricing)
+            from . import ad_pricing as _AP; v = _AP.check(k, v)
+        elif k in ("requireVerified", "personalization", "usePriceBook", "allIndiaUsesHighest"):
             if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
         else: raise HTTPException(400, f"Unknown setting: {k}")
         p[k] = v
@@ -614,7 +628,8 @@ def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Dep
     if c.status not in allowed: raise HTTPException(409, f"Can't {b.action} a {c.status} campaign")
     if b.action in ("reject", "request_changes") and not b.note.strip(): raise HTTPException(400, "Tell the business why")
     c.status = {"approve": "approved", "reject": "rejected", "request_changes": "changes", "pause": "paused", "resume": "approved", "cancel": "cancelled"}[b.action]
-    if b.action == "approve": c.cpm_rate = policy(db)["cpmRate"]  # price locked at approval
+    if b.action == "approve":   # price locked at approval: the place rate for its states + platform fees (R82; same as the quote)
+        from . import ad_pricing as _AP; c.cpm_rate = _AP.price(policy(db), c.targeting)["cpm"]
     c.review_note, c.reviewed_by = b.note, a.handle
     adv = db.get(A.Advertiser, c.advertiser_id)
     if adv: db.add(M.Notice(user_id=adv.owner_id, kind="business", title=f"Campaign {c.status}: {c.name}", body=b.note, route="Business"))

@@ -60,6 +60,7 @@ def real_ids(client, admin):
             pk = list(t.primary_key.columns)
             if len(pk) == 1: ids |= {str(x) for x in db.scalars(select(pk[0]).limit(1))}
     mid = next(i for i in ids if i.startswith("cm"))
+    assert client.put("/admin/config/base/draft", headers=admin, json={"features": {"chatGames": False}}).status_code == 200   # a real draft: /draft/preview opens with "base"
     r = client.post("/admin/speakup/legal-order", headers=admin, json={"authority": "Test court", "reference": "R-1", "orderDate": "2026-11-29", "targetType": "message", "targetId": mid})
     assert r.status_code == 200, r.text
     return sorted(ids | {r.json()["id"], mid})
@@ -90,6 +91,18 @@ def fill_empty_tables():
     return made
 
 
+def plant_r78_details():
+    """R78 winner details for a real member (KV, so no table gives the route an id): staff may read them with a reason; the canary must not be there."""
+    import json
+    from app.db import SessionLocal
+    from app import models as M
+    from app.crypto_store import encrypt
+    with SessionLocal() as db:
+        db.merge(M.KV(ns="r78prof", key="usr_riya", value={"name": "Riya", "location": "", "skills": [], "profession": "", "consentAt": 1, "consentVersion": "r78-1",
+                                                          "private": encrypt(json.dumps({"address": "12 Main Road, Coimbatore 641001", "phone": "", "email": ""}))})); db.commit()
+    return "usr_riya"
+
+
 def plant_dispute():
     """A payment dispute kept under its own key (KV, so no table gives its id): in it what staff may see, and the private phrase wherever the page has no business to look."""
     from app.db import SessionLocal
@@ -102,6 +115,7 @@ def plant_dispute():
     return did
 
 
+# Ids also include "live", a switch key, so /admin/features/switch/{key} is opened and checked too (Q98).
 NOT_OPENED = {          # routes no id opens in this test: the canary says nothing about them. A new one fails the test.
     # 6a274fcc: each streams ONE uploaded file (MediaFile bytes) that stands in that case's own evidence list; never message text. Opening them
     # needs a planted upload inside a ticket/org/person case, which this sweep doesn't make. Access rules: test_media_unpublished.
@@ -120,7 +134,7 @@ def test_no_admin_route_with_parameters_returns_private_messages(client, riya, a
     from app import catalog10k as C
     assert client.post("/chats/c1/messages", headers=riya, json={"text": SECRET}).status_code == 200
     assert client.post("/conv/cv_u1/messages", headers=riya, json={"text": SECRET}).status_code == 200
-    made = fill_empty_tables(); ids = real_ids(client, admin) + made + [plant_dispute()] + ["00001", "00023", "M001", "M001.A01", "A01"]; every = admin_param_gets(); assert len(every) >= 34, len(every)
+    made = fill_empty_tables(); ids = real_ids(client, admin) + made + [plant_dispute(), plant_r78_details()] + ["00001", "00023", "M001", "M001.A01", "A01", "live"]; every = admin_param_gets(); assert len(every) >= 34, len(every)
     paths = part_of(every, part)
     client = type(client)(app, raise_server_exceptions=False); leaks, opened = [], set()
     for p in paths:

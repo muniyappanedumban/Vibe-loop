@@ -1,5 +1,6 @@
 // DPDP Act screens (#106, API by dendo-ea in #80): guardian consent for under-18 accounts (s9), a nominee who can use
 // your data rights if you can't (s14), and the Grievance Officer card (IT Rules 2021, Rule 3(2)).
+import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Linking } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -18,8 +19,8 @@ export function GuardianConsent() {
   const verify = async () => { setBusy(true); try { const r = await call<GC>('POST', '/me/guardian-consent/verify', { code }); setG(r); show('Approved — your account is fully unlocked'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title="Guardian consent" sub="For accounts under 18" />
-      {err ? <LoadError msg={err} onRetry={load} /> : !g ? <SkeletonCard media={false} /> : !g.teen ? <Card><Text style={T.small}>Your account is 18+, so guardian consent isn't needed.</Text></Card> : (<>
+      <Header title={$t("app.screens.Dpdp.guardian_consent", "Guardian consent")} sub={$t("app.screens.Dpdp.for_accounts_under_18", "For accounts under 18")} />
+      {err ? <LoadError msg={err} onRetry={load} /> : !g ? <SkeletonCard media={false} /> : !g.teen ? <Card><Text style={T.small}>{$t("app.screens.Dpdp.your_account_is_18_so_guardian_consent_i", "Your account is 18+, so guardian consent isn't needed.")}</Text></Card> : (<>
         <Card>
           <Row icon="shield" title={g.status === 'granted' ? 'Approved by your ' + (g.relationship ?? 'guardian') : g.status === 'requested' ? 'Waiting for the code' : g.status === 'revoked' ? 'Approval was withdrawn' : 'Not approved yet'}
             sub={g.status === 'granted' ? `${g.guardianName ?? ''} · ${g.guardianEmail ?? ''}` : g.required ? 'Posting, messaging and uploads are paused until a parent or guardian approves. Reports always work.' : 'Optional right now — you can still ask a parent to approve.'}
@@ -28,17 +29,17 @@ export function GuardianConsent() {
         {g.status !== 'granted' ? (<>
           <Text style={[T.tiny, { marginTop: S.lg, marginBottom: 8 }]}>1 · YOUR PARENT OR GUARDIAN</Text>
           <Segmented options={[{ key: 'parent', label: 'Parent' }, { key: 'guardian', label: 'Guardian' }]} value={rel} onChange={setRel} style={{ marginBottom: 12 }} />
-          <Field label="Their name" value={name} onChangeText={setName} maxLength={80} />
-          <Field label="Their email (not yours)" value={email} onChangeText={v => setEmail(v.trim())} autoCapitalize="none" keyboardType="email-address" />
+          <Field label={$t("app.screens.Dpdp.their_name", "Their name")} value={name} onChangeText={setName} maxLength={80} />
+          <Field label={$t("app.screens.Dpdp.their_email_not_yours", "Their email (not yours)")} value={email} onChangeText={v => setEmail(v.trim())} autoCapitalize="none" keyboardType="email-address" />
           <Btn title={busy ? 'Sending…' : g.status === 'requested' ? 'Send a new code' : 'Send code to them'} icon="send" disabled={busy || name.trim().length < 2 || !email.includes('@')} onPress={send} />
           {g.status === 'requested' ? (<>
             <Text style={[T.tiny, { marginTop: S.lg, marginBottom: 8 }]}>2 · ENTER THE 6-DIGIT CODE THEY GOT</Text>
-            {demo ? <Card style={{ marginBottom: 8 }}><Text style={T.small}>Staging demo code: <Text style={{ fontWeight: '700', letterSpacing: 2 }}>{demo}</Text></Text></Card> : null}
-            <Field label="Code" value={code} onChangeText={v => setCode(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} />
+            {demo ? <Card style={{ marginBottom: 8 }}><Text style={T.small}>{$t("app.screens.Dpdp.staging_demo_code", "Staging demo code:")} <Text style={{ fontWeight: '700', letterSpacing: 2 }}>{demo}</Text></Text></Card> : null}
+            <Field label={$t("app.screens.Dpdp.code", "Code")} value={code} onChangeText={v => setCode(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} />
             <Btn title={busy ? 'Checking…' : 'Approve'} icon="check" disabled={busy || code.length !== 6} onPress={verify} />
           </>) : null}
         </>) : null}
-        <Text style={[T.small, { marginTop: S.lg }]}>We ask for this under India's Digital Personal Data Protection Act. Your parent's email is only used for this approval.</Text>
+        <Text style={[T.small, { marginTop: S.lg }]}>{$t("app.screens.Dpdp.we_ask_for_this_under_india_s_digital_pe", "We ask for this under India's Digital Personal Data Protection Act. Your parent's email is only used for this approval.")}</Text>
       </>)}
     </Screen>{toast}</View>
   );
@@ -53,18 +54,18 @@ export function Nominee() {
   const remove = async () => { setBusy(true); try { await call('DELETE', '/me/nominee'); setD(x => x ? { ...x, nominee: null } : x); setF({ name: '', relationship: '', contact: '' }); setEdit(true); show('Nominee removed'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title="Nominee" sub="Someone who can act on your data if you can't" />
-      {err ? <LoadError msg={err} onRetry={load} /> : !d ? <SkeletonCard media={false} /> : !d.enabled ? <Card><Text style={T.small}>Nominee isn't switched on yet.</Text></Card> : (<>
+      <Header title={$t("app.screens.Dpdp.nominee", "Nominee")} sub={$t("app.screens.Dpdp.someone_who_can_act_on_your_data_if_you_", "Someone who can act on your data if you can't")} />
+      {err ? <LoadError msg={err} onRetry={load} /> : !d ? <SkeletonCard media={false} /> : !d.enabled ? <Card><Text style={T.small}>{$t("app.screens.Dpdp.nominee_isn_t_switched_on_yet", "Nominee isn't switched on yet.")}</Text></Card> : (<>
         {d.nominee && !edit ? <Card>
           <Row icon="user" title={d.nominee.name} sub={`${d.nominee.relationship} · ${d.nominee.contact}`} />
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small kind="ghost" title="Change" icon="wand" onPress={() => setEdit(true)} /><Btn small kind="ghost" title="Remove" icon="trash" disabled={busy} onPress={remove} /></View>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small kind="ghost" title={$t("app.screens.Dpdp.change", "Change")} icon="wand" onPress={() => setEdit(true)} /><Btn small kind="ghost" title={$t("app.screens.Dpdp.remove", "Remove")} icon="trash" disabled={busy} onPress={remove} /></View>
         </Card> : (<>
-          <Field label="Name" value={f.name} onChangeText={v => setF({ ...f, name: v })} maxLength={80} />
-          <Field label="Relationship" value={f.relationship} onChangeText={v => setF({ ...f, relationship: v })} maxLength={40} placeholder="Sister, spouse, friend…" />
-          <Field label="Email or phone" value={f.contact} onChangeText={v => setF({ ...f, contact: v })} maxLength={120} autoCapitalize="none" />
+          <Field label={$t("app.screens.Dpdp.name", "Name")} value={f.name} onChangeText={v => setF({ ...f, name: v })} maxLength={80} />
+          <Field label={$t("app.screens.Dpdp.relationship", "Relationship")} value={f.relationship} onChangeText={v => setF({ ...f, relationship: v })} maxLength={40} placeholder={$t("app.screens.Dpdp.sister_spouse_friend", "Sister, spouse, friend…")} />
+          <Field label={$t("app.screens.Dpdp.email_or_phone", "Email or phone")} value={f.contact} onChangeText={v => setF({ ...f, contact: v })} maxLength={120} autoCapitalize="none" />
           <Btn title={busy ? 'Saving…' : 'Save nominee'} icon="check" disabled={busy || f.name.trim().length < 2 || f.relationship.trim().length < 2 || f.contact.trim().length < 5} onPress={save} />
         </>)}
-        <Text style={[T.small, { marginTop: S.lg }]}>Under India's DPDP Act (s14) your nominee can ask us to access, correct or erase your data if you die or can't act yourself. Only you and our privacy team see this.</Text>
+        <Text style={[T.small, { marginTop: S.lg }]}>{$t("app.screens.Dpdp.under_india_s_dpdp_act_s14_your_nominee_", "Under India's DPDP Act (s14) your nominee can ask us to access, correct or erase your data if you die or can't act yourself. Only you and our privacy team see this.")}</Text>
       </>)}
     </Screen>{toast}</View>
   );

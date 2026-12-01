@@ -1,5 +1,6 @@
 // Add-on batch 17 (Hush) — Silent Check · Shared Notes Pad · Group Anniversary · Poll of Plans.
 // Every screen talks to /addons/b17/* — the server enforces each switch (addons.hush.*), membership, friendship and every rule.
+import { t as $t } from '../../lib/config';
 import React, { useCallback, useState } from 'react';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -18,7 +19,7 @@ function useLoad<X>(path: string | null, needConv = false): [X | null, string | 
   return [d, err, load];
 }
 const Wait = ({ err, retry }: { err: string | null; retry: () => void }) => err
-  ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={retry} style={{ marginTop: 10 }} /></Card>
+  ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.extras.B17.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
   : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
 const Empty = ({ text }: { text: string }) => <Text style={[T.small, { marginTop: S.md }]}>{text}</Text>;
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -42,23 +43,23 @@ export function SilentCheck() {
     answer === 'need_help' ? 'Your helpers were alerted' : 'Answer sent');
   const toggleHelper = (id: string) => setEditHelpers(h => h ? (h.includes(id) ? h.filter(x => x !== id) : [...h, id]) : h);
   return <View style={{ flex: 1 }}><Screen>
-    <Header title="Silent Check" sub="Ask a friend “are you ok?” — they answer with one tap" />
+    <Header title={$t("app.screens.extras.B17.silent_check", "Silent Check")} sub={$t("app.screens.extras.B17.ask_a_friend_are_you_ok_they_answer_with", "Ask a friend “are you ok?” — they answer with one tap")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
-      {d.alerts.length ? <Section title="Someone needs you">{d.alerts.map(a => <Card key={a.id} style={{ marginBottom: S.sm, borderColor: '#E5484D', borderWidth: 1 }}>
-        <Text style={T.h3}>{a.target?.name ?? 'A friend'} asked for help</Text>
+      {d.alerts.length ? <Section title={$t("app.screens.extras.B17.someone_needs_you", "Someone needs you")}>{d.alerts.map(a => <Card key={a.id} style={{ marginBottom: S.sm, borderColor: '#E5484D', borderWidth: 1 }}>
+        <Text style={T.h3}>{a.target?.name ?? 'A friend'} {$t("app.screens.extras.B17.asked_for_help", "asked for help")}</Text>
         <Text style={[T.small, { marginTop: 4 }]}>{a.note ? `“${a.note}” · ` : ''}{a.answeredAt ? ago(a.answeredAt) : ''}</Text>
       </Card>)}</Section> : null}
-      <Section title="Checks for you">
+      <Section title={$t("app.screens.extras.B17.checks_for_you", "Checks for you")}>
         {!d.incoming.length ? <Card><Empty text="No one has checked on you lately." /></Card> : d.incoming.map(c => <Card key={c.id} style={{ marginBottom: S.sm }}>
-          <Text style={T.body}>{c.asker?.name ?? 'A friend'} asks: are you ok?</Text>
+          <Text style={T.body}>{c.asker?.name ?? 'A friend'} {$t("app.screens.extras.B17.asks_are_you_ok", "asks: are you ok?")}</Text>
           <Text style={[T.tiny, { marginTop: 2 }]}>{ago(c.at)}{c.answer ? ` · you said “${ANS[c.answer].label}”` : ''}</Text>
           {c.answer !== 'need_help' ? <>
-            <Field value={note[c.id] ?? ''} onChangeText={t => setNote({ ...note, [c.id]: t })} maxLength={140} placeholder="Add a short note (optional)" />
+            <Field value={note[c.id] ?? ''} onChangeText={t => setNote({ ...note, [c.id]: t })} maxLength={140} placeholder={$t("app.screens.extras.B17.add_a_short_note_optional", "Add a short note (optional)")} />
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
               {(['ok', 'not_now', 'need_help'] as const).filter(a => a !== c.answer).map(a =>
                 <Btn key={a} small kind={a === 'need_help' ? 'danger' : a === 'ok' ? 'prism' : 'ghost'} title={ANS[a].label} disabled={busy} onPress={() => reply(c, a)} />)}
             </View>
-          </> : <View style={{ marginTop: 8 }}><Tag label="HELPERS ALERTED" color="#E5484D" /></View>}
+          </> : <View style={{ marginTop: 8 }}><Tag label={$t("app.screens.extras.B17.helpers_alerted", "HELPERS ALERTED")} color="#E5484D" /></View>}
         </Card>)}
       </Section>
       <Section title={`Check on a friend · ${d.leftToday} left today`}>
@@ -68,17 +69,17 @@ export function SilentCheck() {
           </View>
         </Card>}
       </Section>
-      <Section title="Sent">
+      <Section title={$t("app.screens.extras.B17.sent", "Sent")}>
         {!d.sent.length ? <Card><Empty text="You haven’t checked on anyone yet." /></Card> : d.sent.map(c => <Card key={c.id} style={{ marginBottom: S.sm }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Text style={[T.body, { flex: 1 }]}>{c.target?.name ?? 'Friend'}</Text>
             <Tag label={c.answer ? ANS[c.answer].label.toUpperCase() : 'WAITING'} color={c.answer ? ANS[c.answer].color : C.inkSoft} />
           </View>
           <Text style={[T.tiny, { marginTop: 2 }]}>{ago(c.at)}{c.note ? ` · “${c.note}”` : ''}</Text>
-          {!c.answer ? <Btn small kind="ghost" title="Withdraw" disabled={busy} onPress={() => act('DELETE', `/addons/b17/silent/${c.id}`, undefined, 'Withdrawn')} style={{ marginTop: 8 }} /> : null}
+          {!c.answer ? <Btn small kind="ghost" title={$t("app.screens.extras.B17.withdraw", "Withdraw")} disabled={busy} onPress={() => act('DELETE', `/addons/b17/silent/${c.id}`, undefined, 'Withdrawn')} style={{ marginTop: 8 }} /> : null}
         </Card>)}
       </Section>
-      <Section title="My helpers">
+      <Section title={$t("app.screens.extras.B17.my_helpers", "My helpers")}>
         <Card>
           <Row icon="shield" title={d.helpers.length ? d.helpers.map(h => h?.name).join(', ') : 'No helpers yet'} sub={`When you answer “Need help”, these friends get an alert (up to ${d.maxHelpers}).`} />
           {editHelpers ? <>
@@ -86,11 +87,11 @@ export function SilentCheck() {
               {d.friends.map(f => f && <Chip key={f.id} label={f.name} active={editHelpers.includes(f.id)} onPress={() => toggleHelper(f.id)} />)}
             </View>
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-              <Btn small title="Save helpers" disabled={busy || editHelpers.length > d.maxHelpers}
+              <Btn small title={$t("app.screens.extras.B17.save_helpers", "Save helpers")} disabled={busy || editHelpers.length > d.maxHelpers}
                 onPress={() => act('PUT', '/addons/b17/silent/helpers', { ids: editHelpers }, 'Helpers saved').then(r => { if (r) setEditHelpers(null); })} />
-              <Btn small kind="ghost" title="Cancel" onPress={() => setEditHelpers(null)} />
+              <Btn small kind="ghost" title={$t("app.screens.extras.B17.cancel", "Cancel")} onPress={() => setEditHelpers(null)} />
             </View>
-          </> : <Btn small kind="ghost" title="Choose helpers" disabled={!d.friends.length} onPress={() => setEditHelpers(d.helpers.map(h => h?.id ?? '').filter(Boolean))} style={{ marginTop: 8 }} />}
+          </> : <Btn small kind="ghost" title={$t("app.screens.extras.B17.choose_helpers", "Choose helpers")} disabled={!d.friends.length} onPress={() => setEditHelpers(d.helpers.map(h => h?.id ?? '').filter(Boolean))} style={{ marginTop: 8 }} />}
         </Card>
       </Section>
     </>}
@@ -114,21 +115,21 @@ export function SharedNotesPad({ route }: any) {
       .catch(e => { if (e instanceof ApiError && e.status === 409) setConflict(true); show(e.message, 'err'); })
       .finally(() => setBusy(false)); };
   return <View style={{ flex: 1 }}><Screen>
-    <Header title="Shared Notes Pad" sub="One pad for this chat — everyone can edit" />
+    <Header title={$t("app.screens.extras.B17.shared_notes_pad", "Shared Notes Pad")} sub={$t("app.screens.extras.B17.one_pad_for_this_chat_everyone_can_edit", "One pad for this chat — everyone can edit")} />
     {!pad ? <Wait err={err} retry={() => load()} /> : <>
       <Card>
         <Text style={T.small}>{pad.editedBy ? `Last edited by ${pad.editedBy.name}${pad.editedAt ? ` · ${ago(pad.editedAt)}` : ''} · v${pad.version}` : 'Nobody has written here yet.'}</Text>
-        <Field value={draft} onChangeText={t => { setDraft(t); setDirty(true); }} multiline maxLength={pad.maxChars} placeholder="Packing list, addresses, ideas…" style={{ height: 220, marginTop: 8 }} />
+        <Field value={draft} onChangeText={t => { setDraft(t); setDirty(true); }} multiline maxLength={pad.maxChars} placeholder={$t("app.screens.extras.B17.packing_list_addresses_ideas", "Packing list, addresses, ideas…")} style={{ height: 220, marginTop: 8 }} />
         <Text style={T.tiny}>{draft.length}/{pad.maxChars}{dirty ? ' · unsaved changes' : ''}</Text>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
           <Btn small title={busy ? 'Saving…' : 'Save'} icon="check" disabled={busy || !dirty} onPress={save} />
-          <Btn small kind="ghost" title="Discard" disabled={busy || !dirty} onPress={() => { setDraft(pad.text); setDirty(false); }} />
+          <Btn small kind="ghost" title={$t("app.screens.extras.B17.discard", "Discard")} disabled={busy || !dirty} onPress={() => { setDraft(pad.text); setDirty(false); }} />
         </View>
       </Card>
       {conflict ? <Card style={{ marginTop: S.md, borderColor: C.pink, borderWidth: 1 }}>
-        <Text style={T.body}>Someone saved a newer version while you were editing.</Text>
-        <Text style={[T.small, { marginTop: 4 }]}>Load it to see their changes. Your draft stays in the box so you can re-apply it.</Text>
-        <Btn small kind="ink" title="Load latest, keep my draft" onPress={() => load(true)} style={{ marginTop: 8 }} />
+        <Text style={T.body}>{$t("app.screens.extras.B17.someone_saved_a_newer_version_while_you_", "Someone saved a newer version while you were editing.")}</Text>
+        <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.extras.B17.load_it_to_see_their_changes_your_draft_", "Load it to see their changes. Your draft stays in the box so you can re-apply it.")}</Text>
+        <Btn small kind="ink" title={$t("app.screens.extras.B17.load_latest_keep_my_draft", "Load latest, keep my draft")} onPress={() => load(true)} style={{ marginTop: 8 }} />
       </Card> : null}
     </>}
   </Screen>{toast}</View>;
@@ -141,27 +142,27 @@ export function GroupAnniversary({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [d, err, reload] = useLoad<Anniv>(cid ? `/addons/b17/convs/${cid}/anniversary` : null, true); const { busy, act } = useAct(reload, show);
   return <View style={{ flex: 1 }}><Screen>
-    <Header title="Group Anniversary" sub="How long this group has been together" />
+    <Header title={$t("app.screens.extras.B17.group_anniversary", "Group Anniversary")} sub={$t("app.screens.extras.B17.how_long_this_group_has_been_together", "How long this group has been together")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ alignItems: 'center', backgroundColor: C.violetSoft }}>
         <Text style={{ fontSize: 56 }}>{d.isToday ? '🎉' : '🗓️'}</Text>
         <Text style={T.h2}>{d.isToday ? `${d.title} turns ${d.years} today!` : d.years ? `${d.years} year${d.years === 1 ? '' : 's'} together` : `${d.days} day${d.days === 1 ? '' : 's'} together`}</Text>
-        <Text style={T.small}>Started {new Date(d.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</Text>
+        <Text style={T.small}>{$t("app.screens.extras.B17.started", "Started")} {new Date(d.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</Text>
         {!d.isToday ? <View style={{ marginTop: 8 }}><Tag label={d.inDays === 1 ? 'TOMORROW' : `${d.nextYears}${d.nextYears === 1 ? 'ST' : d.nextYears === 2 ? 'ND' : d.nextYears === 3 ? 'RD' : 'TH'} IN ${d.inDays} DAYS`} /></View> : null}
       </Card>
-      <Section title="By the numbers"><Card>
+      <Section title={$t("app.screens.extras.B17.by_the_numbers", "By the numbers")}><Card>
         <Row icon="chat" title={`${d.stats.messages.toLocaleString('en-IN')} messages`} sub={`${d.stats.messagesLastYear.toLocaleString('en-IN')} in the last 12 months`} />
         <Row icon="users" title={`${d.stats.members} members`} />
         {d.stats.topSenders.length ? <View style={{ marginTop: 8 }}>
-          <Text style={T.tiny}>MOST TALKATIVE</Text>
+          <Text style={T.tiny}>{$t("app.screens.extras.B17.most_talkative", "MOST TALKATIVE")}</Text>
           {d.stats.topSenders.map((t, i) => <View key={t.user?.id ?? i} style={{ marginTop: 6 }}>
             <View style={{ flexDirection: 'row' }}><Text style={[T.body, { flex: 1 }]}>{t.user?.name ?? 'Member'}</Text><Text style={T.small}>{t.messages}</Text></View>
             <Bar pct={d.stats.messages ? (100 * t.messages) / d.stats.messages : 0} />
           </View>)}
         </View> : <Empty text="No messages yet — say hi!" />}
       </Card></Section>
-      <Section title="Reminder"><Card>
-        <Row icon="bell" title={d.muted ? 'Reminder off for you' : 'You’ll get a reminder on the day'} sub="Every member gets one push on the group’s anniversary." />
+      <Section title={$t("app.screens.extras.B17.reminder", "Reminder")}><Card>
+        <Row icon="bell" title={d.muted ? 'Reminder off for you' : 'You’ll get a reminder on the day'} sub={$t("app.screens.extras.B17.every_member_gets_one_push_on_the_group_", "Every member gets one push on the group’s anniversary.")} />
         <Btn small kind="ghost" title={d.muted ? 'Turn reminder on' : 'Mute reminder'} disabled={busy}
           onPress={() => act('PUT', `/addons/b17/convs/${cid}/anniversary/mute`, { muted: !d.muted }, d.muted ? 'Reminder on' : 'Reminder muted')} style={{ marginTop: 8 }} />
       </Card></Section>
@@ -180,35 +181,35 @@ export function PollOfPlans({ route }: any) {
     act('POST', `/addons/b17/convs/${cid}/plan-polls`, { title: title.trim(), place: place.trim(), slots: ts }, 'Poll posted').then(r => { if (r) { setTitle(''); setPlace(''); setSlots(['', '']); } }); };
   const tick = (p: Poll, i: number) => act('PUT', `/addons/b17/plan-polls/${p.id}/ticks`, { slots: p.myTicks.includes(i) ? p.myTicks.filter(x => x !== i) : [...p.myTicks, i] });
   return <View style={{ flex: 1 }}><Screen>
-    <Header title="Poll of Plans" sub="Suggest times, everyone ticks what works" />
+    <Header title={$t("app.screens.extras.B17.poll_of_plans", "Poll of Plans")} sub={$t("app.screens.extras.B17.suggest_times_everyone_ticks_what_works", "Suggest times, everyone ticks what works")} />
     <Card>
-      <Field label="What" value={title} onChangeText={setTitle} maxLength={80} placeholder="Board-game night" />
-      <Field label="Where (optional)" value={place} onChangeText={setPlace} maxLength={120} placeholder="Aarav’s place" />
+      <Field label={$t("app.screens.extras.B17.what", "What")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B17.board_game_night", "Board-game night")} />
+      <Field label={$t("app.screens.extras.B17.where_optional", "Where (optional)")} value={place} onChangeText={setPlace} maxLength={120} placeholder={$t("app.screens.extras.B17.aarav_s_place", "Aarav’s place")} />
       {slots.map((s, i) => <Field key={i} label={`Option ${i + 1} (YYYY-MM-DD HH:MM)`} value={s} autoCapitalize="none" placeholder="2026-12-24 19:00"
         onChangeText={t => setSlots(slots.map((x, j) => j === i ? t : x))} />)}
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        {slots.length < 4 ? <Btn small kind="ghost" title="Add a time" icon="plus" onPress={() => setSlots([...slots, ''])} /> : null}
-        {slots.length > 2 ? <Btn small kind="ghost" title="Remove last" onPress={() => setSlots(slots.slice(0, -1))} /> : null}
+        {slots.length < 4 ? <Btn small kind="ghost" title={$t("app.screens.extras.B17.add_a_time", "Add a time")} icon="plus" onPress={() => setSlots([...slots, ''])} /> : null}
+        {slots.length > 2 ? <Btn small kind="ghost" title={$t("app.screens.extras.B17.remove_last", "Remove last")} onPress={() => setSlots(slots.slice(0, -1))} /> : null}
       </View>
-      <Btn title="Ask the chat" icon="calendar" disabled={busy || !title.trim() || slots.some(s => !s.trim())} onPress={create} style={{ marginTop: 10 }} />
+      <Btn title={$t("app.screens.extras.B17.ask_the_chat", "Ask the chat")} icon="calendar" disabled={busy || !title.trim() || slots.some(s => !s.trim())} onPress={create} style={{ marginTop: 10 }} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Card key={p.id} style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{p.title}</Text>
-        {p.closed ? <Tag label="LOCKED IN" color="#0D795C" /> : <Tag label={`${p.responded} REPLIED`} />}</View>
-      <Text style={[T.small, { marginTop: 2 }]}>{p.place ? `${p.place} · ` : ''}by {p.createdBy?.name ?? 'someone'} · {ago(p.at)}</Text>
+        {p.closed ? <Tag label={$t("app.screens.extras.B17.locked_in", "LOCKED IN")} color="#0D795C" /> : <Tag label={`${p.responded} REPLIED`} />}</View>
+      <Text style={[T.small, { marginTop: 2 }]}>{p.place ? `${p.place} · ` : ''}{$t("app.screens.extras.B17.by", "by")} {p.createdBy?.name ?? 'someone'} · {ago(p.at)}</Text>
       {p.slots.map(s => { const final = p.finalSlot === s.i; const best = !p.closed && p.best === s.i; const mine = p.myTicks.includes(s.i);
         return <Pressable key={s.i} disabled={p.closed || busy} onPress={() => tick(p, s.i)} accessibilityRole="checkbox" accessibilityState={{ checked: mine }} aria-checked={mine}
           style={{ marginTop: 10, padding: 10, borderRadius: 12, borderWidth: final || best ? 2 : 1, borderColor: final ? C.money : best ? C.violet : C.line, opacity: p.closed && !final ? 0.5 : 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Text style={[T.body, { flex: 1, fontWeight: mine ? '800' : '400' }]}>{mine ? '☑ ' : '☐ '}{when(s.startsAt)}</Text>
-            {best ? <Tag label="BEST" /> : null}{final ? <Tag label="CHOSEN" color="#0D795C" /> : null}
+            {best ? <Tag label={$t("app.screens.extras.B17.best", "BEST")} /> : null}{final ? <Tag label={$t("app.screens.extras.B17.chosen", "CHOSEN")} color="#0D795C" /> : null}
             <Text style={[T.small, { marginLeft: 8 }]}>{s.count}</Text>
           </View>
           {s.who.length ? <Text style={[T.tiny, { marginTop: 4 }]}>{s.who.map(w => w?.name).join(', ')}</Text> : null}
         </Pressable>; })}
       {p.mine && !p.closed ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-        <Btn small kind="ink" title="Lock in best time" disabled={busy || p.best === null} onPress={() => act('POST', `/addons/b17/plan-polls/${p.id}/close`, {}, 'Time locked in')} />
-        <Btn small kind="ghost" title="Delete" disabled={busy} onPress={() => act('DELETE', `/addons/b17/plan-polls/${p.id}`, undefined, 'Poll deleted')} />
+        <Btn small kind="ink" title={$t("app.screens.extras.B17.lock_in_best_time", "Lock in best time")} disabled={busy || p.best === null} onPress={() => act('POST', `/addons/b17/plan-polls/${p.id}/close`, {}, 'Time locked in')} />
+        <Btn small kind="ghost" title={$t("app.screens.extras.B17.delete", "Delete")} disabled={busy} onPress={() => act('DELETE', `/addons/b17/plan-polls/${p.id}`, undefined, 'Poll deleted')} />
       </View> : null}
     </Card>)}
     {d && !d.length ? <Empty text="No polls yet. Suggest a few times above." /> : null}

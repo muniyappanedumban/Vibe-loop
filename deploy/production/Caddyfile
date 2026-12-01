@@ -42,6 +42,7 @@
 
 # Public website (landing/), indexable in production.
 {$WEB_HOST} {
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	encode zstd gzip
 	reverse_proxy web:8080
 }

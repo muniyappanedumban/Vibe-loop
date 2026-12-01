@@ -95,8 +95,10 @@ def sticker_json(db: Session, s: BlinkSticker, u: M.User, owner: bool) -> dict:
 def add_sticker(sid: str, b: StickerIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = live_spark(db, sid, u)
     if s.author_id != u.id: raise HTTPException(403, "Only the Blink's author can add stickers")
-    if (db.scalar(select(func.count()).select_from(BlinkSticker).where(BlinkSticker.spark_id == s.id)) or 0) >= MAX_PER_BLINK:
-        raise HTTPException(409, f"At most {MAX_PER_BLINK} stickers per Blink")
+    from .user_app import setting
+    mx = setting(db, "limits.blinkStickersMax", u); mx = MAX_PER_BLINK if mx is None else int(mx)   # R96
+    if (db.scalar(select(func.count()).select_from(BlinkSticker).where(BlinkSticker.spark_id == s.id)) or 0) >= mx:
+        raise HTTPException(409, f"At most {mx} stickers per Blink")
     if b.kind == "mention":  # EM-13-065: @mention someone on a Blink; they're told (notification rules apply)
         from .v2common import find_by_handle, blocked_between
         t = find_by_handle(db, (b.handle or "").lstrip("@"))

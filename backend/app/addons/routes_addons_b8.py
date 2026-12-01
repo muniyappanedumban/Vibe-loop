@@ -323,7 +323,7 @@ def kn_json(db: Session, k: KindNote, me: M.User) -> dict:
 class KindIn(BaseModel): to: str = Field(min_length=1, max_length=40); text: str = Field(min_length=3, max_length=280)
 @router.post("/addons/b8/kindness")
 def kind_send(b: KindIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, "addons.hush.kindnessStreak", "Kindness Streak")
+    need(db, u, "addons.hush.kindnessStreak", "Kindness Flame")
     friend_or_400(db, u, b.to, "The person you send kindness to")
     d = today()
     if db.scalar(select(KindNote).where(KindNote.from_id == u.id, KindNote.to_id == b.to, KindNote.day == d)): raise HTTPException(409, "You already sent them a kind note today")
@@ -334,7 +334,7 @@ def kind_send(b: KindIn, u: M.User = Depends(current_user), db: Session = Depend
 
 @router.get("/addons/b8/kindness")
 def kind_overview(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, "addons.hush.kindnessStreak", "Kindness Streak")
+    need(db, u, "addons.hush.kindnessStreak", "Kindness Flame")
     rows = db.execute(select(KindNote.from_id, KindNote.to_id).where(or_(KindNote.from_id == u.id, KindNote.to_id == u.id)).distinct()).all()
     others = {b if a == u.id else a for a, b in rows}; d = today()
     pairs = []
@@ -346,7 +346,7 @@ def kind_overview(u: M.User = Depends(current_user), db: Session = Depends(get_d
 
 @router.get("/addons/b8/kindness/{uid}")
 def kind_history(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, "addons.hush.kindnessStreak", "Kindness Streak")
+    need(db, u, "addons.hush.kindnessStreak", "Kindness Flame")
     if not db.get(M.User, uid) or uid == u.id: raise HTTPException(404, "User not found")
     rows = db.scalars(select(KindNote).where(or_(and_(KindNote.from_id == u.id, KindNote.to_id == uid), and_(KindNote.from_id == uid, KindNote.to_id == u.id))).order_by(KindNote.at.desc()).limit(100)).all()
     from ..v2common import are_friends
@@ -409,7 +409,7 @@ def admin_b8(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     c = lambda model, col: db.scalar(select(func.count()).select_from(model).where(col > wk)) or 0  # noqa: E731
     rows = [("Emergency Card", "emergencyCard", EmergencyCard, EmergencyCard.at), ("Remind Them", "remindThem", Reminder, Reminder.at),
             ("Meeting Notes", "meetingNotes", MeetingNote, MeetingNote.at), ("Memory Jar", "memoryJar", JarItem, JarItem.at),
-            ("Kindness Streak", "kindnessStreak", KindNote, KindNote.at), ("Quiet Reply", "quietReply", AwayNote, AwayNote.at)]
+            ("Kindness Flame", "kindnessStreak", KindNote, KindNote.at), ("Quiet Reply", "quietReply", AwayNote, AwayNote.at)]
     return {"title": "Hush care kit", "module": "hush",
             "items": [{"name": n, "flag": f"addons.hush.{k}", "on": bool(on(db, None, f"addons.hush.{k}")), "week": c(m, col)} for n, k, m, col in rows],
             "pendingReminders": db.scalar(select(func.count()).select_from(Reminder).where(Reminder.status == "pending")) or 0}

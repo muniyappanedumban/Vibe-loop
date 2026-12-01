@@ -1,5 +1,6 @@
 // Settings search + favourites (curated #027): find any setting by what it does, and pin the ones you use most.
 // A plain index of real screens (no new settings are invented here); favourites live on this device only.
+import { t as $t } from '../lib/config';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -28,6 +29,7 @@ export const SETTINGS_INDEX: Entry[] = ([
   { id: 'audit', t: 'Audit trail', d: 'Everything you did on this device', route: 'Settings', params: { section: 'audit' } },
   { id: 'region', t: 'Region & Lingo', d: 'App language, country, zone', route: 'LanguageRegion', words: 'hindi tamil telugu language' },
   { id: 'trust', t: 'Privacy & Safety', d: 'Private account, block, restrict, Comment Guard', route: 'Trust', words: 'block restrict comments' },
+  { id: 'datause', t: 'What uses your data', d: 'Optional features, device vs server', route: 'DataUse', words: 'data map privacy features' },
   { id: 'pdash', t: 'Privacy dashboard', d: 'What we hold about you, devices', route: 'PrivacyDashboard' },
   { id: 'well', t: 'Wellbeing', d: 'Daily limit, break reminders, bedtime', route: 'Wellbeing', words: 'screen time sleep' },
   { id: 'feed', t: 'Stream preferences', d: 'Interests, hidden posts, search history', route: 'FeedPrefs', words: 'not interested topics' },
@@ -60,7 +62,7 @@ export const SETTINGS_INDEX: Entry[] = ([
   { id: 'ep-photos', t: 'Profile photo & cover', d: 'Edit profile · photo, cover, profile video', route: 'EditProfile', reveal: ['EditProfile', 'photos'], words: 'avatar picture dp video' },
   { id: 'ep-tagline', t: 'Tagline', d: 'Edit profile · a line under your name', route: 'EditProfile', reveal: ['EditProfile', 'tagline'], words: 'creator title' },
   { id: 'ep-bios', t: 'Bio', d: 'Edit profile · Glow and Hush bios', route: 'EditProfile', reveal: ['EditProfile', 'bios'], words: 'about description' },
-  { id: 'ep-links', t: 'Profile links', d: 'Edit profile · up to 3 links', route: 'EditProfile', reveal: ['EditProfile', 'links'], words: 'website url instagram youtube' },
+  { id: 'ep-links', t: 'Profile links', d: 'Edit profile · up to 3 links', route: 'EditProfile', reveal: ['EditProfile', 'links'], words: 'website url social link' },
   { id: 'ep-state', t: 'Your state', d: 'Edit profile · for local Hoods and offers', route: 'EditProfile', reveal: ['EditProfile', 'state'], words: 'location region city' },
   { id: 'ep-lastseen', t: 'Last seen', d: 'Edit profile · show when you were last online', route: 'EditProfile', reveal: ['EditProfile', 'lastseen'], words: 'online status' },
   { id: 'hm-accounts', t: 'Hush accounts', d: 'Hush Me · your accounts, add another', route: 'ChatMain', tab: 'ChatMe', side: 'hush', reveal: ['ChatMe', 'accounts'], words: 'switch add account' },
@@ -89,9 +91,9 @@ export function SettingsFinder({ navigation, side = 'glow' }: { navigation: any;
     right={<Text onPress={() => toggle(e.id)} accessibilityRole="button" accessibilityLabel={favs.includes(e.id) ? `Remove ${e.t} from favourites` : `Add ${e.t} to favourites`} style={{ fontSize: 20, color: favs.includes(e.id) ? C.violet : C.inkSoft, padding: 8 }}>{favs.includes(e.id) ? '★' : '☆'}</Text>} />;
   return (
     <View style={{ marginBottom: 12 }}>
-      <Field placeholder="Search settings" value={q} onChangeText={setQ} accessibilityLabel="Search settings" maxLength={80} />
-      {q.trim() ? <Card>{hits.length ? hits.map(h => row(h.e, h.other)) : <Text style={T.small}>No setting matches “{q}”.</Text>}</Card>
-        : fav.length ? <Card><Text style={[T.small, { marginBottom: 4 }]}>Favourites</Text>{fav.map(e => row(e))}</Card> : null}
+      <Field placeholder={$t("app.screens.SettingsFinder.search_settings", "Search settings")} value={q} onChangeText={setQ} accessibilityLabel={$t("app.screens.SettingsFinder.search_settings", "Search settings")} maxLength={80} />
+      {q.trim() ? <Card>{hits.length ? hits.map(h => row(h.e, h.other)) : <Text style={T.small}>{$t("app.screens.SettingsFinder.no_setting_matches", "No setting matches “")}{q}”.</Text>}</Card>
+        : fav.length ? <Card><Text style={[T.small, { marginBottom: 4 }]}>{$t("app.screens.SettingsFinder.favourites", "Favourites")}</Text>{fav.map(e => row(e))}</Card> : null}
     </View>
   );
 }
@@ -101,5 +103,5 @@ export function SettingsSearchToggle({ hush = false }: { hush?: boolean }) {
   const admin = useConfig(x => x.cfg.features.settingsSearch !== false); const on = useStore(x => (x.settings as any).showSettingsSearch !== false); const set = useStore(x => x.setSetting);
   if (!admin) return null;
   const T_ = hush ? require('../chat/ui').CToggle : require('../components/UI').Toggle;
-  return <T_ value={on} onChange={(v: boolean) => set('showSettingsSearch' as any, v as any)} label="Show settings search" />;
+  return <T_ value={on} onChange={(v: boolean) => set('showSettingsSearch' as any, v as any)} label={$t("app.screens.SettingsFinder.show_settings_search", "Show settings search")} />;
 }
