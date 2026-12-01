@@ -121,6 +121,12 @@ def slot(v: dict, now: int, per_hour: int | None = None) -> tuple[int | None, di
 
 BYE = ("You were signed out on this phone", "If this wasn't you, secure your account.")
 BYES = {"out": BYE, "deleting": ("Your VibeLoop account is set to be deleted", "If this wasn't you, sign in to stop it."), "deleted": ("VibeLoop", "Your VibeLoop account was deleted.")}   # and the kinds of security_push.EVENTS, in their own words
+def mark(token: str, uid: str) -> str:
+    """Whose push it is, for that phone alone: it knows its token and the ids of its accounts and works out the same (mobile/src/lib/pushOpen.ts, one shared example in both tests).
+    The person's id itself isn't given to the push provider."""
+    import base64, hashlib
+    return base64.urlsafe_b64encode(hashlib.sha256(f"{token}:{uid}".encode()).digest()).decode()[:22]
+
 def farewell(uid: str, tokens: list[str], words: str = "out"): _submit(_farewell, uid, tokens, words)
 def _farewell(uid: str, tokens: list[str], words: str = "out"):
     """The last line a phone gets when someone else ended its sign-in (session_end). Fixed words, no data. Limited PER PHONE: one person's made-up tokens
@@ -204,7 +210,7 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             from . import notif_rules as NR
             snd, vib = NR.style(db, u, data) if not force else ("default", "default")
             data = {**data, **({"vibration": vib} if vib != "default" else {}), **({"sound": snd} if snd not in ("default", "none") else {})}  # app plays its bundled tone
-            msgs = [{"to": t.token, "title": title[:100], "body": body[:180], "data": data, "sound": None if snd == "none" else "default", "channelId": cat,
+            msgs = [{"to": t.token, "title": title[:100], "body": body[:180], "data": {**data, "for": mark(t.token, uid)}, "sound": None if snd == "none" else "default", "channelId": cat,
                      "priority": "high" if cat in ("messages", "calls") else "default"} for t in expo]
             try:
                 if line is not None and line.get("down"): raise ValueError("no answer a moment ago")
