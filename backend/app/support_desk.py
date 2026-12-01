@@ -149,7 +149,9 @@ def _done_at(t: M.Ticket) -> int | None:
 def reopen(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t = _own(db, u, tid)
     if t.status not in ("actioned", "closed") or meta(db, t.id).get("mergedInto"): raise HTTPException(409, "Only resolved or closed tickets can be reopened")
-    if (M.now_ms() - (_done_at(t) or 0)) > REOPEN_DAYS * DAY: raise HTTPException(409, f"Tickets can be reopened within {REOPEN_DAYS} days — open a new one")
+    from .user_app import setting as _st
+    days = int(_st(db, "limits.supportReopenDays") or REOPEN_DAYS)   # R96: admin value
+    if (M.now_ms() - (_done_at(t) or 0)) > days * DAY: raise HTTPException(409, f"Tickets can be reopened within {days} days — open a new one")
     t.status = "reopened"; _log(t, {"from": "user", "status": "reopened", "public": "You reopened this ticket."})
     audit(db, u.handle, "support.reopen", t.code); db.commit(); return view(db, t)
 

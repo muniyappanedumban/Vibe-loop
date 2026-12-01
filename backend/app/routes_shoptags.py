@@ -33,7 +33,7 @@ def _cards(db: Session, ids: list[str]) -> list[dict]:
     rows = {p.id: p for p in db.scalars(select(M.Product).where(M.Product.id.in_(ids), M.Product.active == True))}  # noqa: E712
     return [{k: v for k, v in product_json(rows[i]).items() if k in ("id", "creatorId", "title", "price", "mediaUrl", "kind", "demo")} for i in ids if i in rows]
 
-class TagsIn(BaseModel): productIds: list[str] = Field(default_factory=list, max_length=MAX_TAGS)
+class TagsIn(BaseModel): productIds: list[str] = Field(default_factory=list, max_length=20)   # the hard ceiling; the admin value is checked in set_tags (R96)
 
 @router.put("/posts/{pid}/products")
 def set_tags(pid: str, b: TagsIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
@@ -42,6 +42,9 @@ def set_tags(pid: str, b: TagsIn, u: M.User = Depends(write_limit("post")), db: 
     if not p or p.author_id != u.id: raise HTTPException(404, "Post not found")
     from .adult import need_adult; need_adult(u, "Product tags are for adults")
     ids = list(dict.fromkeys(i.strip() for i in b.productIds if i.strip()))
+    from .user_app import setting as _st
+    mx = int(_st(db, "limits.shopTagsMax", u) or MAX_TAGS)   # R96: admin value
+    if len(ids) > mx: raise HTTPException(422, f"At most {mx} product tags per post")
     owners = {u.id}
     if p.collab:
         from .v2common import find_by_handle
