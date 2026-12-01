@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { api, getToken, setToken, type Advertiser } from './api';
+import { api, ApiError, getToken, setToken, type Advertiser } from './api';
 import { useRoute } from './router';
 import { Learn } from './learn';
+import { TicketView } from './support';
 import { learnOn } from './learnModel';
+import { adsManagerOff } from './configHooks';
 import { Audiences, CreateHub, LeadForms } from './reach';
 import { ErrorBox, Loading, useLoad } from './ui';
 import { AccountSwitcher, Analytics, Compose, HushLanding, Installs, OrgPage, Preview, forgetCurrent, rememberCurrent } from './extra';
@@ -33,7 +35,10 @@ function Workspace() {
   const learn = learnOn(cfg.data?.features);   // R54 O: shown only while the admin has switched it on
 
   let body;
-  if (acc.error && isNoAccount(acc.error)) body = <Onboard done={acc.reload} />;
+  const offByVibeLoop = adsManagerOff(cfg.data?.features) || (acc.error instanceof ApiError && acc.error.status === 403);   // R67 part 1: one clean page, server enforces too
+  if (offByVibeLoop && seg[0] === 'invoices') body = seg[1] ? <InvoiceDetail id={seg[1]} /> : <Invoices />;   // R67: switching off never hides billing records
+  else if (offByVibeLoop) body = <section className="page narrow"><h1>Ads Manager is turned off</h1><p className="muted">VibeLoop has switched the Ads Manager off for now. Your campaigns, wallet and invoices are kept. Questions: support@dendo.store</p><p><a className="btn" href="#/invoices">See your invoices</a></p></section>;
+  else if (acc.error && isNoAccount(acc.error)) body = <Onboard done={acc.reload} />;
   else if (acc.error) body = <ErrorBox error={acc.error} retry={acc.reload} />;
   else if (!acc.data) body = <Loading rows={4} label="Loading your business account" />;
   else {
@@ -59,6 +64,7 @@ function Workspace() {
     else if (seg[0] === 'invoices') body = <Invoices />;
     else if (seg[0] === 'profile') body = <Profile adv={adv} />;
     else if (seg[0] === 'settings') body = <Settings signOut={signOut} />;
+    else if (seg[0] === 'support' && seg[1]) body = <TicketView id={decodeURIComponent(seg[1])} />;
     else if (seg[0] === 'support') body = <Support />;
     else if (seg[0] === 'learn' && learn) body = <Learn slug={seg[1] ? decodeURIComponent(seg[1]) : undefined} />;
     else body = <Dashboard adv={adv} />;

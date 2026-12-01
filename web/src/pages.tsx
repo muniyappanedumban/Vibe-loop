@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { defaultName } from './optional';
+import { Tickets } from './support';
 import { WINDOWS, hasWindows, winTiles, type Win, type WinReport } from './windows';
 import { addressProblem, countriesLabel, INDIA_ONLY, notOnlyIndia, indianMobile, isPin, joinAddress, taxIdProblem, type IndianAddress } from './india';
 import {
@@ -661,6 +662,7 @@ export function Support() {
           <li><b>What we never do:</b> show ads in Hush, chats or calls; target by messages, health or other sensitive traits; target teens; sell personal data; guarantee reach, leads or installs.</li>
         </ul>
       </div>
+      <Tickets />
     </section>
   );
 }

@@ -1,0 +1,50 @@
+// R67 part 2: support tickets inside the Ads Manager (the same desk the app uses; nothing new on the server).
+import { useState } from 'react';
+import { api, ApiError, when } from './api';
+import { Empty, ErrorBox, Field, FormError, Loading, useAction, useLoad } from './ui';
+import { go } from './router';
+import { CATS, canReopen, canReply, statusLabel, ticketProblem, timeline, type Ticket } from './supportModel';
+
+const off = (e: unknown) => e instanceof ApiError && e.status === 403;
+export function Tickets() {
+  const q = useLoad(() => api<Ticket[]>('/speakup/mine'), []);
+  const [f, setF] = useState({ category: 'ads_billing', subject: '', details: '' }); const a = useAction();
+  if (q.error && off(q.error)) return <p className="muted">Support tickets are turned off right now. Email us instead.</p>;
+  const mine = (q.data ?? []).filter(t => ['ads_billing', 'payment', 'technical', 'account', 'feedback'].includes(t.category));
+  return (
+    <>
+      <form className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { const p = ticketProblem(f.subject, f.details); if (p) throw new Error(p);
+        const t = await api<Ticket>('/support/tickets', { method: 'POST', body: { module: 'glow', category: f.category, subject: f.subject.trim(), details: f.details.trim() } }); go(`/support/${t.id}`); }); }}>
+        <h2>Contact support</h2>
+        <Field label="About"><select value={f.category} onChange={e => setF({ ...f, category: e.target.value })}>{CATS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+        <Field label="Subject"><input value={f.subject} onChange={e => setF({ ...f, subject: e.target.value })} maxLength={120} /></Field>
+        <Field label="What happened" hint="Add the campaign name, invoice number or order reference if it's about one."><textarea rows={5} value={f.details} onChange={e => setF({ ...f, details: e.target.value })} maxLength={2000} /></Field>
+        <FormError err={a.err} /><button className="btn btn--primary" disabled={a.busy}>{a.busy ? 'Sending…' : 'Send to support'}</button>
+      </form>
+      <h2>Your tickets</h2>
+      {q.error ? <ErrorBox error={q.error} retry={q.reload} /> : q.loading ? <Loading rows={3} label="Loading your tickets" />
+        : mine.length ? <ul className="list">{mine.map(t => <li key={t.id}><a href={`#/support/${t.id}`}><b>{t.ticket}</b> {t.subject ?? t.category}</a> <span className="muted">· {statusLabel(t.status)} · {when(t.updatedAt)}</span></li>)}</ul>
+        : <Empty title="No tickets yet">When you contact support, the conversation shows here.</Empty>}
+    </>
+  );
+}
+
+export function TicketView({ id }: { id: string }) {
+  const q = useLoad(() => api<Ticket>(`/support/tickets/${encodeURIComponent(id)}`), [id]);
+  const [text, setText] = useState(''); const a = useAction();
+  const post = (path: string, body?: unknown) => a.run(async () => { q.setData(await api<Ticket>(`/support/tickets/${encodeURIComponent(id)}/${path}`, { method: 'POST', body })); setText(''); });
+  return (
+    <section className="page narrow">
+      <p><a href="#/support">← Help &amp; support</a></p>
+      {q.error ? <ErrorBox error={q.error} retry={q.reload} /> : !q.data ? <Loading rows={4} label="Loading ticket" /> : <>
+        <h1>{q.data.ticket} · {q.data.subject}</h1><p className="muted">{statusLabel(q.data.status)}</p>
+        <ol className="list">{timeline(q.data).map((m, i) => <li key={i}><b>{m.who}</b> <span className="muted small">{when(m.at)}</span><br />{m.text}</li>)}</ol>
+        {canReply(q.data) && <form className="card" onSubmit={e => { e.preventDefault(); if (text.trim()) post('reply', { text: text.trim() }); }}>
+          <Field label="Reply"><textarea rows={3} value={text} onChange={e => setText(e.target.value)} maxLength={2000} /></Field>
+          <button className="btn btn--primary" disabled={a.busy || !text.trim()}>Send reply</button></form>}
+        {canReopen(q.data) && <button className="btn" disabled={a.busy} onClick={() => post('reopen')}>Reopen</button>}
+        <FormError err={a.err} />
+      </>}
+    </section>
+  );
+}
