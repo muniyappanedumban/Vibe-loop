@@ -73,6 +73,8 @@ def hush_gate(db, u: M.User, kind: str, data: dict):
         cid = params.get("convId") if kind == "addon" else params.get("id")
         c = db.get(M.Conv, cid) if cid else None
         if not n["groups" if c is not None and c.group else "messages"]: return False
+        from . import private_chats as PCx  # CAT10K M028: locked chats push without a preview
+        if c is not None and PCx.no_preview(db, u, c): return "nopreview"
         if not n["senders"]: return "private"  # curated #035: hide sender + chat name as well as the text
         return True if n["previews"] else "nopreview"
     if kind in ("call", "call_invite") and not n["calls"]: return False

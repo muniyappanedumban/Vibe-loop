@@ -157,6 +157,7 @@ from . import routes_money, routes_store, routes_ads, routes_integrations, billi
 for _r in (routes_money, routes_store, routes_ads, routes_integrations, billing_rules): app.include_router(_r.router)
 from . import loop_invites as _loop_invites; app.include_router(_loop_invites.router)  # Loop invite codes
 from . import adult as _adult_mod; app.include_router(_adult_mod.router)  # date of birth, known adults
+from . import private_chats; app.include_router(private_chats.router)  # CAT10K M028 private chats (LOST restack)
 from . import routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed
 for _r in (routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed): app.include_router(_r.router)
 from . import routes_pages, routes_reviews, routes_speakup
