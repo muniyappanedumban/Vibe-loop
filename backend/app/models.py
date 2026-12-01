@@ -246,6 +246,7 @@ class Report(Base):
 
 class PrivacyRequest(Base):
     __tablename__ = "privacy_requests"
+    __table_args__ = (Index("ix_privacy_requests_kind_status", "kind", "status"),)   # pending-deletion lookup (migration a1d3f5b7c9e2)
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("dsr"))
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True); kind: Mapped[str] = mapped_column(String(10))  # access|deletion
     status: Mapped[str] = mapped_column(String(20), default="pending"); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
