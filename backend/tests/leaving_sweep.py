@@ -235,6 +235,36 @@ SHOWN = {**dict.fromkeys(("/addons/b15/wake", "/addons/b3/swaps", "/addons/b4/me
          **dict.fromkeys(("/addons/b17/silent", "/addons/b3/wishes", "/friends", "/lifereel/{sid}", "/me/lifereel", "/moods/rings", "/status", "/users/lookup"), FRIEND),
          **dict.fromkeys(("/me/mood-mutes",), OWN)}
 def allowed(path: str) -> str | None: return SHOWN.get(path) or (HUSH if "/conv/{cid}" in path or "/convs/{cid}" in path or path in ("/conv", "/convs") else None)   # the chat list shows the same group chats /conv/{cid} does
-# How many routes of each slice show the ordinary person (SQLite, 30 Nov): the least of two whole runs. Fewer = the sweep proves less than it says.
-# [13] is 5, not 6: measured 5 on SQLite at 701de9ef and now, and on Postgres (vibeloop6 g_s39all8): the slices are every 24th GET by path, so new routes shift them (CHANGED_EXPECTATIONS, 1 Dec).
-LEAST = [10, 7, 6, 10, 8, 6, 10, 9, 7, 8, 6, 6, 5, 5, 4, 10, 4, 10, 7, 5, 7, 7, 5, 9]
+# Every route that showed the ordinary person in the last whole run (SQLite runner on integration 9d9928c2, 1 Dec; 171 routes, the same
+# total as the old per-slice LEAST). Named, not counted per slice: slices are every 24th GET by path, so new routes move routes between
+# slices and a count silently tests something else (vibeloop3). A route that stops showing the person fails by its name.
+MUST_SHOW = frozenset({
+    '/_site/@{handle}', '/_site/p/{pid}', '/_site/search', '/addons/b10/cards', '/addons/b10/cards/friends', '/addons/b10/cards/shelf/{uid}', '/addons/b10/countdowns',
+    '/addons/b10/countdowns/u/{uid}', '/addons/b10/nod', '/addons/b10/polls', '/addons/b10/polls/u/{uid}', '/addons/b10/relays', '/addons/b10/relays/{rid}',
+    '/addons/b10/sunrise/u/{uid}', '/addons/b11/bucket', '/addons/b11/bucket/friends', '/addons/b11/bucket/user/{uid}', '/addons/b11/pins', '/addons/b11/shoutouts',
+    '/addons/b11/shoutouts/matches', '/addons/b11/swap', '/addons/b11/throwback', '/addons/b11/throwback/{prid}', '/addons/b11/truths', '/addons/b11/truths/{gid}',
+    '/addons/b12/deals', '/addons/b12/doodles', '/addons/b12/fits', '/addons/b12/fits/{fid}', '/addons/b12/milestones', '/addons/b12/milestones/{mid}',
+    '/addons/b12/notes', '/addons/b12/notes/{nid_}', '/addons/b12/pets', '/addons/b12/pets/{pid}', '/addons/b13/guides', '/addons/b13/guides/{gid}',
+    '/addons/b13/lang/matches', '/addons/b13/needs', '/addons/b13/needs/{vid}', '/addons/b13/questions', '/addons/b13/questions/{qid}', '/addons/b14/convs/{cid}/polls',
+    '/addons/b14/convs/{cid}/roles', '/addons/b14/convs/{cid}/shop', '/addons/b14/convs/{cid}/streak', '/addons/b15/convs/{cid}/countdowns',
+    '/addons/b15/convs/{cid}/gratitude', '/addons/b15/convs/{cid}/place-notes', '/addons/b15/convs/{cid}/rules', '/addons/b15/wake', '/addons/b16/convs/{cid}/packing',
+    '/addons/b16/convs/{cid}/recipes', '/addons/b16/convs/{cid}/workouts', '/addons/b17/convs/{cid}/anniversary', '/addons/b17/convs/{cid}/plan-polls',
+    '/addons/b17/silent', '/addons/b2/challenges/{cid}', '/addons/b2/duels', '/addons/b2/duels/{did}', '/addons/b2/spotlight', '/addons/b2/vibe-posts',
+    '/addons/b3/ask/box/{ref}', '/addons/b3/goals', '/addons/b3/pulse', '/addons/b3/skills', '/addons/b3/skills/{sid}/matches', '/addons/b3/swaps', '/addons/b3/wishes',
+    '/addons/b3/wishes/of/{ref}', '/addons/b4/books/feed', '/addons/b4/gems', '/addons/b4/meetups', '/addons/b4/meetups/{mid}', '/addons/b4/mentors',
+    '/addons/b4/mentorships/{mid}/notes', '/addons/b4/recipes', '/addons/b4/recipes/{rid}', '/addons/b5/canvas', '/addons/b5/canvas/{cid}', '/addons/b5/missions',
+    '/addons/b5/missions/creator/{ref}', '/addons/b5/moodboards', '/addons/b5/moodboards/{bid}', '/addons/b5/office', '/addons/b5/office/creator/{ref}',
+    '/addons/b5/polls', '/addons/b5/polls/{pid}', '/addons/b5/thanks', '/addons/b5/thanks/user/{ref}', '/addons/b6/convs/{cid}/birthdays',
+    '/addons/b6/convs/{cid}/checkins', '/addons/b6/convs/{cid}/gifts', '/addons/b6/convs/{cid}/plans', '/addons/b6/convs/{cid}/rides', '/addons/b7/convs/{cid}/lends',
+    '/addons/b7/convs/{cid}/santa', '/addons/b7/convs/{cid}/trips', '/addons/b7/convs/{cid}/watch', '/addons/b7/habits', '/addons/b8/away/{uid}',
+    '/addons/b8/convs/{cid}/jar', '/addons/b8/convs/{cid}/notes', '/addons/b8/kindness', '/addons/b8/kindness/{uid}', '/addons/b8/reminders',
+    '/addons/b9/confession-boxes/{bid}', '/addons/b9/convs/{cid}/budgets', '/addons/b9/convs/{cid}/confession-boxes', '/addons/b9/convs/{cid}/pins',
+    '/addons/b9/convs/{cid}/shelf', '/addons/b9/convs/{cid}/sprints', '/addons/b9/convs/{cid}/timezones', '/addons/convs/{cid}/pacts', '/addons/convs/{cid}/tabs',
+    '/addons/kudos', '/addons/safe-arrival', '/addons/spark', '/bootstrap', '/calls', '/channels', '/channels/{cid}', '/collections', '/conv/{cid}/group', '/feed',
+    '/feed/v2', '/follow/requests', '/friends', '/lifereel/{sid}', '/live', '/loops-open', '/loops/{lid}/highlights', '/loops/{lid}/join-requests',
+    '/loops/{lid}/personas', '/loops/{loop_id}', '/me/audience-languages', '/me/collab-requests', '/me/earn/members', '/me/enquiries', '/me/gifts', '/me/hush-export',
+    '/me/lifereel', '/me/likes', '/me/mood-mutes', '/me/removal-requests', '/me/top-fans', '/money/me', '/moods/rings', '/onboarding/suggestions', '/orbit/status',
+    '/places/nearby', '/posts/{pid}', '/posts/{pid}/comments', '/posts/{pid}/echoes', '/search', '/series/{sid}', '/sounds', '/sounds/{sid}', '/sparks/{sid}/viewers',
+    '/status', '/status/{sid}/viewers', '/stickers/{stid}/responses', '/towns/{tid}/members', '/users/lookup', '/users/{uid}/enquiry-form', '/users/{uid}/face',
+    '/users/{uid}/first100', '/users/{uid}/followers', '/users/{uid}/following', '/users/{uid}/pinned', '/users/{uid}/posts',
+})

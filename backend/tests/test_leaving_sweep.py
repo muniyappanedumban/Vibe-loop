@@ -9,7 +9,8 @@ def test_slice(client, n):
     r = L.run(SessionLocal, n); case(r, n)
 
 def case(r, n):
-    assert len(r["ordinary"]) >= L.LEAST[n], (n, len(r["ordinary"]), r["uncovered"])
+    here = L.MUST_SHOW & (set(r["ordinary"]) | set(r["uncovered"]))      # the named routes that fall in this slice
+    assert here <= set(r["ordinary"]), (n, sorted(here - set(r["ordinary"])))   # each still shows the ordinary person, so its hiding is really tested
     assert not r["crashed"], r["crashed"]
     for state in ("leaving", "erased"):
         for path, who in r[state].items():
@@ -20,4 +21,4 @@ def case(r, n):
 def test_the_slices_are_everything():
     from app import main
     rs = L.gets(main.app.router); parts = [r.path for n in range(L.SLICES) for r in L.slice_of(rs, n)]
-    assert sorted(parts) == sorted(r.path for r in rs) and len(parts) > 500 and len(L.LEAST) == L.SLICES and sum(L.LEAST) >= 160, (len(parts), sum(L.LEAST))
+    assert sorted(parts) == sorted(r.path for r in rs) and len(parts) > 500 and len(L.MUST_SHOW) >= 160 and L.MUST_SHOW <= set(parts), (len(parts), len(L.MUST_SHOW), sorted(L.MUST_SHOW - set(parts))[:5])
