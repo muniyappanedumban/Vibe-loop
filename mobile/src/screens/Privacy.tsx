@@ -21,7 +21,7 @@ const when = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'nume
 
 export function DeleteAccount({ navigation }: any) {
   const canDeactivate = useConfig(c => canServer(c.cfg, 'deactivate'));
-  const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ scheduled: boolean; deleteAt: number | null; waits?: string }>('/me/deletion');
+  const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ scheduled: boolean; deleteAt: number | null; waits?: string; graceDays?: number; erasureHeld?: boolean }>('/me/deletion');
   const [confirm, setConfirm] = useState(''); const [busy, setBusy] = useState(false);
   const handle = useSession(s => s.accounts.find(a => a.id === s.activeId)?.handle) ?? '';
   const del = async () => {
@@ -40,14 +40,14 @@ export function DeleteAccount({ navigation }: any) {
         {!d ? (err ? <Card><Text style={T.body}>{err}</Text></Card> : <ActivityIndicator color={C.violet} />) : d.scheduled ? (
           <Card style={{ borderColor: C.danger }}>
             <Text style={T.h3}>Your account is scheduled for deletion</Text>
-            <Text style={[T.small, { marginVertical: 8 }]}>It will be erased on {d.deleteAt ? when(d.deleteAt) : 'soon'}. Changed your mind? Keep it.</Text>
+            <Text style={[T.small, { marginVertical: 8 }]}>{d.erasureHeld ? 'It will be fully erased after a review, within the period the law allows.' : `It will be erased on ${d.deleteAt ? when(d.deleteAt) : 'soon'}.`} Changed your mind? Keep it.</Text>
             {d.waits ? <Text style={[T.small, { marginBottom: 8 }]}>There is {d.waits}. The account stays hidden from others and is erased once that is settled.</Text> : null}
             <Btn title={busy ? 'Working…' : 'Keep my account'} kind="ink" disabled={busy} onPress={cancel} />
           </Card>
         ) : (
           <Card>
             <Text style={T.h3}>What happens</Text>
-            <Text style={[T.small, { marginTop: 8 }]}>• You're signed out on every device right away.{'\n'}• Your account is erased after the grace period (usually 30 days). Sign in before then to cancel.{'\n'}• Erased: profile, posts, comments, Moods, Blinks, friends, photos and videos, devices.{'\n'}• Chats you sent stay with the people you sent them to, shown as "Deleted account".{'\n'}• Payment records are kept as the law requires.</Text>
+            <Text style={[T.small, { marginTop: 8 }]}>• You're signed out on every device right away.{'\n'}• {d.erasureHeld ? 'Your account is fully erased after a review, within the period the law allows' : `Your account is erased after the grace period (usually ${d.graceDays ?? 30} days)`}. Sign in before then to cancel.{'\n'}• Erased: profile, posts, comments, Moods, Blinks, friends, photos and videos, devices.{'\n'}• Chats you sent stay with the people you sent them to, shown as "Deleted account".{'\n'}• Payment records are kept as the law requires.</Text>
             {canDeactivate ? <Btn small kind="ghost" title="Just need a break? Deactivate instead" icon="clock" onPress={() => navigation.navigate('DeactivateAccount')} style={{ marginTop: 12 }} /> : null}
             <Btn small kind="ghost" title="Download my data first" icon="download" onPress={() => navigation.navigate('MyData')} style={{ marginTop: 12 }} />
             <Field label={`Type your @ID (${handle}) to confirm`} value={confirm} onChangeText={setConfirm} autoCapitalize="none" placeholder={handle} />
@@ -72,7 +72,7 @@ export function DeactivateAccount({ navigation }: any) {
       if (sec) /^\d{6}$/.test(sec) ? (body.totp = sec) : (body.password = sec);
       await call('POST', '/me/deactivate', body);
       await signOut(); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] });
-    } catch (e: any) { if (e?.status === 401) { setNeed(true); show("Confirm it's you with your password or authenticator code", 'err'); } else show(e.message, 'err'); }
+    } catch (e: any) { if (e?.status === 403 && !/suspended/i.test(String(e.message))) { setNeed(true); show("Confirm it's you with your password or authenticator code", 'err'); } else show(e.message, 'err'); }
     finally { setBusy(false); }
   };
   if (!canDeactivate) return <Screen><Header title="Take a break" /><Card><Text style={T.body}>Taking a break isn’t available right now.</Text></Card></Screen>;

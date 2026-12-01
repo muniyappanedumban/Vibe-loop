@@ -87,7 +87,8 @@ class B13Signup(Base):
 def blocked_ids(db: Session, uid: str) -> set[str]:
     """Everyone I blocked plus everyone who blocked me."""
     from ..leaving import away_ids
-    return away_ids(db, uid)
+    from ..v2common import pending_deletion_ids   # also covers deactivated accounts (deactivate branch)
+    return away_ids(db, uid) | (pending_deletion_ids(db) - {uid})
 
 def not_restricted(u: M.User):
     from ..routes_trust import assert_not_restricted

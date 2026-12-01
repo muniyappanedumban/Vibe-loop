@@ -8,7 +8,7 @@ import { Screen, Header, Card, Btn, Row, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
 
 type Order = { id: string; kind: string; label: string; amount: number; currency: string; status: 'pending' | 'paid' | 'failed' | 'refunded' | 'cancelled' | 'expired';
-  testMode: boolean; at: number; paidAt: number | null; canRetry: boolean; restartRoute: string | null; provider?: string; providerRef?: string | null; note?: string;
+  testMode: boolean; at: number; paidAt: number | null; canRetry: boolean; restartRoute: string | null; providerRef?: string | null; note?: string;
   statusNote?: string | null; receipt?: { number: string; paidTotal: number; isTaxInvoice: boolean } | null; support?: string };
 
 const inr = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;

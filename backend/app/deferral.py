@@ -54,7 +54,7 @@ def schedule(db: Session, o: M.Order, amount: int) -> bool:
     db.add(DeferralSchedule(order_id=o.id, amount=amount, unreleased=amount, start_at=start, end_at=end, last_at=start, test_mode=o.test_mode))
     db.flush(); return True
 
-def _day(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc).strftime("%Y-%m-%d")
+def _day(ms: int) -> str: from .activity import today; return today(ms)      # an India day (was UTC: F-DAY)
 
 def release_one(db: Session, s: DeferralSchedule, now: int) -> int:
     if s.unreleased <= 0 or now <= s.last_at: return 0

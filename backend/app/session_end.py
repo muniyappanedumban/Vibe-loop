@@ -30,6 +30,9 @@ def end(db: Session, uid: str, sids: list[str] | None = None, keep: str | None =
     if keep: q = q.where(S.id != keep)
     ids = list(db.scalars(q))
     if ids: db.execute(update(S).where(S.id.in_(ids), S.revoked_at.is_(None)).values(revoked_at=M.now_ms()))
+    if ids:
+        from .duress import forget_session
+        for i in ids: forget_session(db, i)       # a decoy mark ends with its session
     drop_tokens(db, uid, None if sids is None and not keep else ids, tell, by, words)
     return ids
 

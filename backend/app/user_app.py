@@ -77,6 +77,7 @@ SETTINGS = [
     _s("security.signupBotCheck", "global", "Bot check at sign-up (proof-of-work + honeypot + throwaway email block)", "bool", False, True, "Turn on once the app version that solves /auth/challenge is live; older apps then can't sign up."),
     _s("security.signupPowBits", "global", "Bot check difficulty (bits)", "int", 18, True, "Higher = slower for bots and phones. 18 ≈ under a second on a mid-range phone.", min=12, max=24),
     _s("security.stepUp", "global", "Confirm it's you before sensitive actions (export, payment, owner transfer, staff changes)", "bool", False, True, "Sign-ins in the last 5 minutes pass. Turn on once the app and admin show the step-up prompt."),
+    _s("security.atoDetection", "global", "Account-takeover detection on password sign-in", "bool", True, True, "Pauses password sign-in for an account under distributed guessing, and for a network trying many accounts; alerts the account owner."),
     _s("security.staffSessionHours", "global", "Admin session lifetime (hours)", "int", 12, True, "Staff must sign in again after this long (owner included).", min=1, max=72),
     _s("security.adminIpAllow", "global", "Admin console IP allow-list", "str", "", True, "Comma-separated IPs or CIDRs; empty = any network. The owner is never blocked."),
     _s("privacy.shieldHiddenChecks", "global", "Vibe Shield: checks to hide", "multi", [], True, "Hide checks that don't apply in a region or app version.",
@@ -168,9 +169,31 @@ def validate(override: dict) -> str | None:
 def get(cfg: dict, path: str):
     d = cfg
     for k in path.split("."):
-        if not isinstance(d, dict) or k not in d: return copy.deepcopy(BY_PATH[path]["default"])
+        if not isinstance(d, dict): return unreadable(path)
+        if k not in d: return copy.deepcopy(BY_PATH[path]["default"])
         d = d[k]
+    t, want = BY_PATH[path]["type"], {"bool": bool, "int": int, "str": str}
+    if t in want and (not isinstance(d, want[t]) or (t == "int" and isinstance(d, bool))): return unreadable(path)   # only a hand-written row can be like this
+    if t == "multi":   # what staff left out stays out: names nobody knows are dropped, the rest counts. Old tab names are translated by their readers
+        if not isinstance(d, list): return unreadable(path)
+        ok = [x for x in d if x in BY_PATH[path]["options"] or (path == "defaults.glow.feedTabs" and isinstance(x, str) and x in LEGACY_TABS)]
+        if len(ok) != len(d): unreadable(path)
+        return ok
+    if t in ("int", "enum", "version", "str") and check_value(BY_PATH[path], d): return unreadable(path)   # outside its limits or its list
     return d
+
+# A yes/no setting nobody can read: which answer protects people? Named one by one. Those that could shut out the very staff who repair the row
+# (or everybody: apps and senders that aren't there) keep their default, and it is logged. Everything else: off.
+PROTECT_ON = {"defaults.glow.privateProfile", "security.twoFactor", "security.newDeviceAlerts", "security.sessionList", "privacy.selfDelete", "privacy.selfExport", "privacy.nominee", "safety.ageGate", "safety.teenDefaults",
+              "safety.parentalConsent", "safety.appeals", "safety.scanUploads", "safety.hashBlocklist", "spam.autoRestrict", "addons.hush.safeArrival"}
+KEEP_DEFAULT = {"security.staffMfaRequired", "security.stepUp", "security.signupBotCheck", "auth.requirePhone", "access.maintenance", "access.readOnly", "access.forceUpdate"}
+def unreadable(path: str):
+    from .feature_registry import _tell
+    _tell("setting can't be read", path)
+    if path == "defaults.hush.callTypes": return []   # its default allows everything
+    if path == "security.adminIpAllow": return "unreadable"   # no network matches it; the owner is never held to the list (staff_security)
+    return safe_side(path) if BY_PATH[path]["type"] == "bool" else copy.deepcopy(BY_PATH[path]["default"])
+def safe_side(path: str) -> bool: return BY_PATH[path]["default"] if path in KEEP_DEFAULT else path in PROTECT_ON
 
 def setting(db, path: str, user=None):
     """Resolved value for this user (layers: base → country → zone → slab → lang)."""

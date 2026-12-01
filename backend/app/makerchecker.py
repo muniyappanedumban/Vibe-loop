@@ -9,6 +9,8 @@ approval request that a *different* finance staff member must approve (then it e
   credit_line     granting or raising an advertiser's post-paid credit line (ADS-4)
   tax             changing GST settings (GSTIN, rate, state) when taxSettings is on (LS-3)
   hold_end        ending a payment dispute's payout hold by hand (always, also while this is off; owner decision 44)
+  fee             the platform fee (feePercent), switching platform fees on/off, and the publishing / payouts / AI-generation
+                  switches (owner R29 + vibeloop1, 1 Dec) when feeSwitches is on
   policy          loosening a safety policy outside money: resuming promotions after the kill switch, switching on
                   non-skippable promotions, switching off media-rights enforcement or upload review (always, when enabled)
 Requests expire after expiryHours. Nobody — owner included — approves their own request. Everything is audited.
@@ -22,8 +24,10 @@ from .db import Base
 from . import models as M
 from .security import audit
 
-DEFAULTS = {"enabled": False, "adjustmentAbove": 0, "refundAbove": 1_000_000, "payoutAbove": 0, "commissionRules": True, "taxSettings": True, "expiryHours": 72}
-ACTIONS = ("adjustment", "refund", "payout_paid", "commission", "credit_line", "tax", "policy", "hold_end")
+DEFAULTS = {"enabled": False, "adjustmentAbove": 0, "refundAbove": 1_000_000, "payoutAbove": 0, "commissionRules": True, "taxSettings": True,
+            "feeSwitches": True, "expiryHours": 72}
+ACTIONS = ("adjustment", "refund", "payout_paid", "commission", "credit_line", "tax", "fee", "policy", "hold_end")
+FEE_SWITCHES = ("publishing", "payouts", "ai_generation")   # the three staging switches of the owner's 29 Nov answer (row 681)
 _executing: contextvars.ContextVar[bool] = contextvars.ContextVar("mc_executing", default=False)
 
 
@@ -54,6 +58,7 @@ def needed(db: Session, action: str, amount: int = 0) -> bool:
     if action == "commission": return bool(s["commissionRules"])
     if action == "credit_line": return amount > 0
     if action == "tax": return bool(s["taxSettings"])
+    if action == "fee": return bool(s["feeSwitches"])
     if action == "policy": return True  # no per-policy opt-out: with maker-checker on, loosening a safety policy always needs a second person
     return False
 
@@ -155,13 +160,14 @@ def _finish(db: Session, rid: str, status: str, result: dict, action: str = "") 
 
 
 # ---------------- API ----------------
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 from .db import get_db
 from .perms import perm
 
 router = APIRouter()
 FIN = perm("finance")
+STAFF_ANY = perm(None)   # approve/reject: the per-request permission is checked in _may_decide
 
 @router.get("/admin/approvals/requests")
 def list_requests(status: str | None = "pending", action: str | None = None, limit: int = Query(100, ge=1, le=500), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
@@ -173,13 +179,28 @@ def list_requests(status: str | None = "pending", action: str | None = None, lim
 
 class DecideIn(BaseModel): note: str = Field(default="", max_length=300)
 
+def approver_perm(r: "ApprovalRequest") -> str:
+    """Who may decide a request: finance for money; resuming publishing or AI generation is an ops/safety call (vibeloop2)."""
+    if r.target == "kill.switch" and (r.payload or {}).get("key") in ("publishing", "ai_generation"): return "ops.write"
+    return "finance.write"
+
+def _may_decide(db: Session, rid: str, a: M.User, request: Request):
+    from .perms import user_perms, money_step_up
+    r = db.get(ApprovalRequest, rid)
+    if not r: raise HTTPException(404, "Request not found")
+    need = approver_perm(r)
+    if a.role != "owner" and need not in user_perms(db, a): raise HTTPException(403, f"Requires permission: {need}")
+    if need.startswith("finance."): money_step_up(db, a, request)   # as FIN did: every staff money decision re-confirms identity
+
 @router.post("/admin/approvals/requests/{rid}/approve")
-def approve(rid: str, b: DecideIn | None = None, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def approve(rid: str, request: Request, b: DecideIn | None = None, a: M.User = Depends(STAFF_ANY), db: Session = Depends(get_db)):
+    _may_decide(db, rid, a, request)
     return req_json(decide(db, rid, a, True, (b.note if b else "")))
 
 @router.post("/admin/approvals/requests/{rid}/reject")
-def reject(rid: str, b: DecideIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def reject(rid: str, b: DecideIn, request: Request, a: M.User = Depends(STAFF_ANY), db: Session = Depends(get_db)):
     if len(b.note.strip()) < 3: raise HTTPException(400, "Say why it's rejected")
+    _may_decide(db, rid, a, request)
     return req_json(decide(db, rid, a, False, b.note))
 
 @router.post("/admin/approvals/requests/{rid}/cancel")
@@ -218,7 +239,7 @@ def put_settings(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db
     approval from a different finance staff member."""
     s = settings(db); new = dict(s)
     for k, v in b.items():
-        if k in ("enabled", "commissionRules", "taxSettings"):
+        if k in ("enabled", "commissionRules", "taxSettings", "feeSwitches"):
             if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
         elif k in ("adjustmentAbove", "refundAbove", "payoutAbove"):
             if not isinstance(v, int) or not 0 <= v <= 1_000_000_000: raise HTTPException(400, f"{k} is in paise (0–₹1,00,00,000)")
@@ -228,6 +249,7 @@ def put_settings(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db
         new[k] = v
     loosening = s["enabled"] and (not new["enabled"] or (s["commissionRules"] and not new["commissionRules"])
                                    or (s["taxSettings"] and not new["taxSettings"])
+                                   or (s["feeSwitches"] and not new["feeSwitches"])
                                    or any(new[k] > s[k] for k in ("adjustmentAbove", "refundAbove", "payoutAbove")))
     if loosening and not _executing.get():
         g = gate(db, a, "commission", "makerchecker.settings", b, 0, f"loosen maker-checker: {b}")

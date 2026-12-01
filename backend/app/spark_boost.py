@@ -73,7 +73,7 @@ def delivering(db: Session, s: dict | None = None) -> bool:
     from .promo_settings import live as promos_live
     return promos_live(db)
 
-def _day(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc).strftime("%Y-%m-%d")
+def _day(ms: int) -> str: from .activity import today; return today(ms)      # an India day (was UTC: F-DAY)
 
 def price(s: dict) -> int: return max(1, int(s["cpm"]) // 1000)
 

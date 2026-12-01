@@ -43,7 +43,8 @@ def order_json(o: M.Order, full: bool = False) -> dict:
          "status": state, "testMode": bool(o.test_mode), "at": o.at, "paidAt": o.paid_at,
          "canRetry": state == "pending" and o.status == "created" and bool(open_link(o.pay_url)) and M.now_ms() - o.at <= PENDING_TTL_MS, "restartRoute": RESTART.get(o.kind)}
     if full:
-        d.update({"statusNote": status_note(o), "provider": o.provider, "providerRef": o.provider_ref, "note": o.note or "",
+        d.update({"statusNote": status_note(o), "providerRef": o.provider_ref,   # ONE LIST 684: no gateway name in the person's own view
+                  "note": o.note or "",
                   # What the payer paid; the creator/platform split is internal and not a tax invoice (GST invoices: ads → /business/invoices).
                   "receipt": {"number": f"RCPT-{o.id.removeprefix('ord_').upper()}", "paidTotal": o.amount if state in ("paid", "refunded") else 0,
                               "isTaxInvoice": False} if state in ("paid", "refunded") else None,

@@ -160,6 +160,7 @@ def create_sound(b: SoundIn, u: M.User = Depends(current_user), db: Session = De
     mf = _audio_file(db, u, b.mediaUrl, _max_sec(db, u))
     from .routes_media import mark_public
     mark_public(db, b.mediaUrl, u)
+    if b.coverUrl: mark_public(db, b.coverUrl, u)      # shown with the sound to everybody
     s = Sound(title=b.title.strip(), artist=(b.artist or u.name).strip(), url=b.mediaUrl, duration_sec=int(round(mf.duration_sec or 0)),
               genre=b.genre.strip(), cover_url=b.coverUrl, source="original", created_by=u.id)
     db.add(s); db.flush(); RU.on_sound_created(db, u, s, b.declaration); audit(db, u.handle, "sound.create", s.id); db.commit()

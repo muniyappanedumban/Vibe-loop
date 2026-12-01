@@ -12,11 +12,14 @@ import { useSocial, creator, CREATORS, TRIBES, LIVES, compact } from '../store/u
 import { useStore } from '../store/useStore';
 import { ago } from '../lib/util';
 import { LiveNow } from './LiveRoom';
+import { call } from '../lib/api';
+import { useConfig } from '../lib/config';
+import { validWhen, canStart, startsIn } from '../lib/scheduledLive';
 
 // (Direct messages live in the Chat module — src/chat/screens. The old Social-side message screens were removed to avoid duplicates.)
 
 export function Live({ navigation }: any) {
-  const st = useSocial();
+  const st = useSocial(); const schedOn = useConfig(c => c.cfg.features.scheduledLive === true);
   const left = (t: number) => { const m = Math.max(0, Math.round((t - Date.now()) / 60000)); return m > 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
   return (
     <Screen>
@@ -27,18 +30,48 @@ export function Live({ navigation }: any) {
         <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '600', marginTop: 6 }}>Live comments, hearts, Q&A and host moderation.</Text>
       </LinearGradient>
       <Section title="Live now"><LiveNow navigation={navigation} /></Section>
-      <Section title="Upcoming (Live Countdown)">
+      {schedOn ? <ScheduledLives navigation={navigation} /> : <Section title="Upcoming (Live Countdown)">
         {st.lives.map(l => { const c = creator(l.by); const on = st.reminders.includes(l.id); return (
           <Card key={l.id} style={{ marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}>
             <Thumb hue={l.hue} w={64} h={84} radius={14} />
             <View style={{ flex: 1 }}><Text style={T.h3}>{l.title}</Text><Text style={T.small}>{c.name} · starts in {left(l.at)}</Text></View>
             <Btn small title={on ? 'Reminded' : 'Remind'} kind={on ? 'lime' : 'ghost'} icon="bell" onPress={() => st.remind(l.id)} />
           </Card>); })}
-      </Section>
+      </Section>}
     </Screen>
   );
 }
 
+
+/** Server-filtered upcoming lives (blocks, followers-only) + schedule your own; only when the admin switched it on. */
+function ScheduledLives({ navigation }: any) {
+  const [list, setList] = useState<any[] | null>(null); const [title, setTitle] = useState(''); const [hours, setHours] = useState('2'); const [busy, setBusy] = useState(false);
+  const { toast, show } = useToast();
+  const load = () => call<any[]>('GET', '/live/scheduled').then(setList).catch(e => { setList([]); show(e.message, 'err'); });
+  React.useEffect(() => { load(); }, []);
+  const add = () => { const at = Date.now() + Math.round(Number(hours) * 3_600_000); if (busy) return;
+    if (title.trim().length < 3) return show('Give your live a title', 'err'); if (!validWhen(at, Date.now())) return show('Pick a time from 5 minutes to 30 days from now', 'err');
+    setBusy(true); call('POST', '/live/scheduled', { title: title.trim(), at }).then(() => { setTitle(''); show('Live announced'); load(); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
+  const remind = (v: any) => call<any>('POST', `/live/scheduled/${v.id}/remind?on=${!v.remindMe}`).then(r => setList(l => (l ?? []).map(x => x.id === v.id ? r : x))).catch(e => show(e.message, 'err'));
+  const start = (v: any) => call<any>('POST', `/live/scheduled/${v.id}/start`).then(r => navigation.navigate('LiveRoom', { id: r.id, live: r })).catch(e => show(e.message, 'err'));
+  const cancel = (v: any) => call('DELETE', `/live/scheduled/${v.id}`).then(load).catch(e => show(e.message, 'err'));
+  return <Section title="Upcoming lives">
+    <Card style={{ marginBottom: 10 }}>
+      <Field label="Announce a live" value={title} onChangeText={setTitle} maxLength={120} placeholder="Sunday chai talk" />
+      <Field label="Starts in (hours)" value={hours} onChangeText={t => setHours(t.replace(/[^0-9.]/g, ''))} keyboardType="decimal-pad" />
+      <Btn small title={busy ? 'Announcing…' : 'Announce'} icon="bell" disabled={busy} onPress={add} />
+    </Card>
+    {(list ?? []).map(v => <Card key={v.id} style={{ marginBottom: 10, padding: 12 }}>
+      <Text style={T.h3}>{v.title}</Text><Text style={T.small}>{v.host?.name ?? ''} {startsIn(v.at, Date.now())} · {v.reminders} reminded</Text>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+        {v.mine ? <>{canStart(v.at, Date.now()) ? <Btn small title="Go live" icon="bolt" onPress={() => start(v)} /> : null}<Btn small kind="ghost" title="Cancel" onPress={() => cancel(v)} /></>
+          : <Btn small title={v.remindMe ? 'Reminded' : 'Remind me'} kind={v.remindMe ? 'lime' : 'ghost'} icon="bell" onPress={() => remind(v)} />}
+      </View>
+    </Card>)}
+    {list && !list.length ? <Text style={T.small}>No upcoming lives yet.</Text> : null}
+    {toast}
+  </Section>;
+}
 
 const s = StyleSheet.create({
   liveHero: { borderRadius: 28, padding: 20, marginBottom: 6 }, liveDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#fff' },

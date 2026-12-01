@@ -52,7 +52,7 @@ class RiskFlag(Base):
 def settings(db: Session) -> dict:
     r = db.get(M.KV, ("risk", "settings")); return {**DEFAULTS, **((r.value if r else None) or {})}
 
-def today() -> str: return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
+def today() -> str: from .activity import today as india_day; return india_day()      # an India day (was UTC: F-DAY)
 
 def flag(db: Session, kind: str, severity: str, stype: str, sid: str, evidence: dict, cfg: dict, key: str | None = None) -> RiskFlag | None:
     dedupe = f"{kind}:{sid}:{key or today()}"

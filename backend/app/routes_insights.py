@@ -45,7 +45,8 @@ def creator_analytics(days: int = Query(30, ge=1, le=365), u: M.User = Depends(c
     import datetime as dt
     new_f: dict[str, int] = {}
     for at in db.scalars(select(M.Edge.at).where(M.Edge.kind == "follow", M.Edge.target == u.id, M.Edge.at >= since)):
-        d = dt.datetime.fromtimestamp(at / 1000, dt.timezone.utc).strftime("%Y-%m-%d"); new_f[d] = new_f.get(d, 0) + 1
+        from .activity import today as _day
+        d = _day(at); new_f[d] = new_f.get(d, 0) + 1      # India days, as the rest of the app (DUP-backend-2)
     growth = [{"day": d, "newFollowers": n} for d, n in sorted(new_f.items())]
     paid = db.scalars(select(M.Order).where(M.Order.creator_id == u.id, M.Order.status == "paid", M.Order.paid_at >= since, M.Order.test_mode == False,  # noqa: E712
                                             ~M.Order.note.startswith("demo"))).all()

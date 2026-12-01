@@ -107,7 +107,24 @@ def followed_by(db: Session, uid: str) -> list[str]:
     """Whom this person follows, without those blocked by either of them."""
     return list(db.scalars(select(M.Edge.target).where(M.Edge.user_id == uid, M.Edge.kind == "follow", _not_blocked(M.Edge.target, uid))))
 
+def pending_deletion_ids(db: Session) -> set:
+    """People whose account deletion is waiting (the grace days, or an erasure hold), and self-deactivated accounts: hidden from everyone, as if already gone,
+    until they cancel. One query per request (cached on the session); cancel and request clear the cache."""
+    k = "vl_pending_deletion"
+    if k not in db.info:
+        ids = set(db.scalars(select(M.PrivacyRequest.user_id).where(M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status == "scheduled")))
+        db.info[k] = {u.id for u in db.scalars(select(M.User).where(M.User.id.in_(ids)))
+                      if (u.settings or {}).get("deleteAt") and not (u.settings or {}).get("deletedAt")} if ids else set()
+        from .routes_deactivate import is_deactivated   # a self-deactivated account is hidden the same way until it signs in again
+        # narrowed in SQL (vibeloop3 D1): only rows carrying the self-deactivation marker, never every suspended account
+        q = select(M.User).where(M.User.suspended == True, M.User.settings["_deactivatedAt"].as_string().isnot(None))  # noqa: E712
+        db.info[k] |= {u.id for u in db.scalars(q) if is_deactivated(u)}
+    return db.info[k]
+
+def forget_pending_deletion(db: Session): db.info.pop("vl_pending_deletion", None)
+
 def blocked_between(db: Session, a: str, b: str) -> bool:
+    if pending_deletion_ids(db) & {a, b}: return True   # a pending deletion hides the account both ways (vibeloop3, 30 Nov)
     return db.scalar(select(M.Edge).where(M.Edge.kind == "block", or_(and_(M.Edge.user_id == a, M.Edge.target == b), and_(M.Edge.user_id == b, M.Edge.target == a)))) is not None
 
 def blocked_pair(db: Session, c: M.Conv) -> bool:

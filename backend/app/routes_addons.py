@@ -11,6 +11,7 @@ Hush
 """
 import threading, logging
 from datetime import datetime, timezone, timedelta
+from .activity import today_date as _today_date  # one India-day helper (DUP-backend-1)
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
@@ -54,7 +55,7 @@ POOL = ["What's a small habit that changed your year?", "Which song is stuck in 
         "Which app could you never delete?", "A tiny thing that made you smile today?", "What's your hidden talent?",
         "Tea or coffee — and how?", "Best advice you've been given?"]
 
-def today() -> str: return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+def today() -> str: from .activity import today as _t; return _t()      # one India-day helper for every daily key (DUP-backend-1, F-DAY)
 
 def question_for(db: Session, day: str) -> str:
     q = db.get(M.SparkQuestion, day)
@@ -109,7 +110,7 @@ def spark_cheer(aid: str, u: M.User = Depends(current_user), db: Session = Depen
 class SparkQIn(BaseModel): day: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$"); text: str = Field(min_length=5, max_length=200)
 @router.get("/admin/addons/spark")
 def admin_spark_list(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    base = datetime.now(timezone.utc).date()
+    base = _today_date()
     days = [(base + timedelta(days=i)).isoformat() for i in range(-7, 15)]
     counts = dict(db.execute(select(M.SparkAnswer.day, func.count()).where(M.SparkAnswer.day.in_(days)).group_by(M.SparkAnswer.day)).all())
     return [{"day": d, "question": question_for(db, d), "custom": db.get(M.SparkQuestion, d) is not None, "answers": counts.get(d, 0)} for d in days]
@@ -134,7 +135,8 @@ def admin_spark_remove(aid: str, a: M.User = Depends(STAFF), db: Session = Depen
 def capsule_json(db: Session, c: M.Capsule, me: M.User) -> dict:
     sealed = c.unlock_at > M.now_ms()
     return {"id": c.id, "title": c.title, "audience": c.audience, "unlockAt": c.unlock_at, "at": c.at, "sealed": sealed, "mine": c.owner_id == me.id,
-            "owner": who(db, c.owner_id), "text": None if sealed else c.text, "mediaUrl": None if sealed else c.media_url}
+            "owner": who(db, c.owner_id), "text": None if sealed else c.text, "mediaUrl": None if sealed else c.media_url,
+            "view": {} if sealed or c.owner_id != me.id else __import__("app.media_links", fromlist=["view"]).view(db, c.media_url, c.owner_id)}
 
 class CapsuleIn(BaseModel):
     title: str = Field(min_length=1, max_length=80); text: str = Field(min_length=1, max_length=5000); mediaUrl: str | None = Field(default=None, max_length=200)

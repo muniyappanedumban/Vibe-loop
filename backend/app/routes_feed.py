@@ -16,7 +16,10 @@ def can_see(db: Session, p: M.Post, me: M.User, circles: set | None = None, hidd
     """Audience "circle" = the author's Inner Circle (friends.close). circles = preloaded authors whose circle I'm in.
     v6: private profiles → accepted followers only. hidden = preloaded routes_v6.hidden_private()."""
     if p.author_id == me.id: return True
+    if p.audience == "quiet": return False      # "Only me" in the app: its author, nobody else by any read (staff only through a report or a case)
     if p.publish_at is not None: return False  # scheduled: only the author until it goes live
+    from .v2common import pending_deletion_ids
+    if p.author_id in pending_deletion_ids(db): return False  # the author's deletion is waiting: hidden, as if gone
     if hidden is not None:
         if p.author_id in hidden: return False
     else:
@@ -36,8 +39,9 @@ def my_circles(db: Session, me: M.User) -> set:
 
 def blocked_ids(db: Session, me: M.User) -> set:
     """Both directions: people I blocked and people who blocked me."""
+    from .v2common import pending_deletion_ids
     return set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == me.id, M.Edge.kind == "block"))) | \
-           set(db.scalars(select(M.Edge.user_id).where(M.Edge.target == me.id, M.Edge.kind == "block")))
+           set(db.scalars(select(M.Edge.user_id).where(M.Edge.target == me.id, M.Edge.kind == "block"))) | (pending_deletion_ids(db) - {me.id})  # pending deletion: hidden
 
 def viewable_post(db: Session, pid: str, me: M.User) -> M.Post:
     """IDOR guard for every post interaction: exists, not removed, audience allows me, no block either way."""
@@ -46,11 +50,17 @@ def viewable_post(db: Session, pid: str, me: M.User) -> M.Post:
     return p
 
 @router.get("/feed")
-def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interests"] = "foryou", cursor: int = Query(0, ge=0),
+def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interests", "topics"] = "foryou", cursor: int = Query(0, ge=0),
          tag: str | None = Query(None, max_length=30), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .user_app import setting, LEGACY_TABS
     tabs = {LEGACY_TABS.get(t, t).lower() for t in (setting(db, "defaults.glow.feedTabs", u) or [])}
-    if tabs and mode not in tabs: raise HTTPException(403, "This feed is turned off")
+    # "topics" is its own section (features.topicFollow), not one of the admin's stream tabs
+    if tabs and mode != "topics" and mode not in tabs: raise HTTPException(403, "This feed is turned off")
+    topics: set[str] = set()
+    if mode == "topics":
+        from .routes_topics import _on, my_topics
+        _on(db, u); topics = set(my_topics(db, u))
+        if not topics: return {"mode": mode, "items": [], "nextCursor": None}
     blocked = blocked_ids(db, u)
     circles = my_circles(db, u)
     from .routes_v6 import hidden_private
@@ -66,6 +76,8 @@ def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interes
     if mode in ("mood", "interests"):
         if not tag: raise HTTPException(400, "Pick a mood or interest")
         q = q.where(func.lower(M.Post.mood if mode == "mood" else M.Post.interest) == tag.lower()).order_by(M.Post.at.desc(), M.Post.id)
+    elif mode == "topics":
+        q = q.where(M.Post.at > M.now_ms() - 30 * 86_400_000).order_by(M.Post.at.desc(), M.Post.id)
     elif mode == "trending":
         q = q.where(M.Post.at > M.now_ms() - 7 * 86_400_000).order_by((M.Post.shares * 20 + M.Post.views).desc(), M.Post.at.desc(), M.Post.id)
     elif mode == "foryou":
@@ -83,11 +95,19 @@ def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interes
         q = q.where(M.Post.at > M.now_ms() - 30 * 86_400_000).order_by(score.desc(), M.Post.at.desc(), M.Post.id)
     else: q = q.order_by(M.Post.at.desc(), M.Post.id)
     out, off, more = [], cursor, False
+    # topics: the tag match runs here, so one request reads at most SCAN_MAX rows and returns the cursor it reached
+    # (vibeloop3 T1: a rare tag must not make a request scan 30 days of posts)
+    from .routes_topics import SCAN_MAX
     while True:  # skip posts the caller may not see, keep pages full
+        if mode == "topics" and off - cursor >= SCAN_MAX:
+            more = db.scalars(q.offset(off).limit(1)).first() is not None; break
         rows = db.scalars(q.offset(off).limit(PAGE * 2)).all()
         for p in rows:
             if len(out) == PAGE: more = True; break
             off += 1
+            if mode == "topics":
+                from .routes_topics import post_has_topic
+                if not post_has_topic(p, topics): continue
             if can_see(db, p, u, circles, hid): out.append(p)
         if more or len(rows) < PAGE * 2: break
     if not more and len(out) == PAGE: more = db.scalars(q.offset(off).limit(1)).first() is not None
@@ -173,7 +193,8 @@ def user_posts(uid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(curre
     rows = db.scalars(q.offset(cursor).limit(PAGE + 1)).all()
     more = len(rows) > PAGE; rows = rows[:PAGE]
     vis = [p for p in rows if can_see(db, p, u)]
-    total = db.scalar(select(func.count()).select_from(M.Post).where(M.Post.author_id == t.id, M.Post.hidden == False, M.Post.publish_at.is_(None))) or 0  # noqa: E712
+    total = db.scalar(select(func.count()).select_from(M.Post).where(M.Post.author_id == t.id, M.Post.hidden == False, M.Post.publish_at.is_(None),  # noqa: E712
+                                                                   *(() if t.id == u.id else (M.Post.audience != "quiet",)))) or 0      # nobody else counts "Only me" posts
     locked = t.id != u.id and bool(rows) and not vis
     return {"user": {**creator_json(t, followers), "following": following, "posts": total, "followState": "self" if t.id == u.id else _follow_state(db, u, t),
                      "profileVideo": (t.profile or {}).get("profile_video"), **_relation(db, u, t)},

@@ -179,7 +179,7 @@ def send_refund(rid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db
 
 def on_refund_event(db: Session, provider: str, ev: dict) -> R.Refund | None:
     """Verified provider refund webhook → settle our refund (idempotent)."""
-    r = db.get(R.Refund, ev["refundId"])
+    r = db.get(R.Refund, ev["refundId"], with_for_update=True, populate_existing=True)      # held: a webhook or the sync settling it at the same moment waits, then sees it settled
     if not r or (r.status == "processed") or (r.status == "failed" and ev["status"] != "processed"): return r
     o = db.get(M.Order, r.order_id)
     if not o or o.provider != provider: return None

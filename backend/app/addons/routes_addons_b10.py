@@ -121,7 +121,8 @@ def not_restricted(u: M.User):
 def blocked_ids(db: Session, uid: str) -> set[str]:
     """Everyone I blocked or who blocked me."""
     from ..leaving import away_ids
-    return away_ids(db, uid)
+    from ..v2common import pending_deletion_ids   # also covers deactivated accounts (deactivate branch)
+    return away_ids(db, uid) | (pending_deletion_ids(db) - {uid})
 
 def following(db: Session, uid: str) -> set[str]:
     from ..v2common import followed_by

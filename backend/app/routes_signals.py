@@ -40,7 +40,7 @@ class ViewBatch(BaseModel):
     items: list[ViewItem] = Field(min_length=1, max_length=50)
 
 
-def _today() -> str: return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
+def _today() -> str: from .activity import today; return today()      # an India day (was UTC: F-DAY)
 
 
 def _gate(db: Session, u: M.User):
@@ -87,7 +87,8 @@ def view_batch(b: ViewBatch, u: M.User = Depends(current_user), db: Session = De
 
 @router.get("/admin/signals/summary")
 def summary(days: int = Query(7, ge=1, le=90), _: M.User = Depends(perm("analytics.read")), db: Session = Depends(get_db)):
-    since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days - 1)).strftime("%Y-%m-%d")
+    from .activity import IST
+    since = (dt.datetime.now(IST) - dt.timedelta(days=days - 1)).strftime("%Y-%m-%d")      # India days, as _today
     w = PostView.day >= since
     views, viewers, watch, done = db.execute(select(func.count(), func.count(func.distinct(PostView.viewer_id)),
                                                     func.coalesce(func.sum(PostView.watch_ms), 0),
@@ -103,7 +104,7 @@ def summary(days: int = Query(7, ge=1, le=90), _: M.User = Depends(perm("analyti
             "byDay": by_day,
             "top": [{"postId": pid, "views": n, "avgWatchMs": int(avg or 0), "completionRate": round(c / n, 4) if n else 0.0,
                      "authorId": meta[pid].author_id if pid in meta else None,
-                     "text": ((meta[pid].text or "")[:80] if pid in meta else "")} for pid, n, avg, c in top]}
+                     "text": ((meta[pid].text or "")[:80] if pid in meta and meta[pid].audience == "public" else "")} for pid, n, avg, c in top]}
 
 
 # EM-14-009 Recall: "recently viewed" — your own view history (post_views is already kept per viewer and day, and

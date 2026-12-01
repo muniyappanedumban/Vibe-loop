@@ -69,10 +69,24 @@ def google_sign_in(b: GoogleIn, req: Request, db: Session = Depends(get_db)):
     enforce("login", "google", client_ip(req))
     claims = verify(b.idToken, ids)
     email = claims["email"].strip().lower()
-    users = [u for u in db.scalars(select(M.User).where(M.User.email == email).order_by(M.User.created_at)) if not u.suspended]
+    from .routes_deactivate import refused
+    users = sorted((u for u in db.scalars(select(M.User).where(M.User.email == email).order_by(M.User.created_at)) if not refused(u)), key=lambda u: u.suspended)   # active first; a self-deactivated one may come back
     if not users:
         if db.scalar(select(M.User.id).where(M.User.email == email, M.User.suspended == True)): raise HTTPException(403, "Account suspended")  # noqa: E712
         return JSONResponse({"needsSignup": True, "email": email, "name": (claims.get("name") or "")[:80]}, status_code=404)
+    from . import signup_proof as SP
+    users = [x for x in users if not SP.by_phone_only(x) and (x.verified or not x.phone or x.phone_verified) and SP.not_anothers(db, x, req)]   # a sign-up that still waits for its phone isn't finished this way
+    if not users: return JSONResponse({"needsSignup": True, "email": email, "name": (claims.get("name") or "")[:80]}, status_code=404)
+    SP.hold(db, email)
+    db.expire_all()   # the list itself is asked again: somebody may have finished, moved here or away, been suspended or erased while this waited
+    users = [x for x in SP.accounts(db, email) if not x.suspended and not SP.by_phone_only(x) and (x.verified or not x.phone or x.phone_verified) and SP.not_anothers(db, x, req)]
+    if not users: raise HTTPException(401, "Sign in again")
+    # Every unfinished one left was begun on this phone (not_anothers), so a date moves nobody else's forward: one without a date doesn't stand in the way of this person's new one.
+    least = SP.least_age(db)
+    users.sort(key=lambda x: (not x.verified, not x.verified and SP.too_young(db, x, least) is not None, SP.given_back(db, x), SP.late(db, x), *SP.in_front(x)))   # a finished one first; Google proves the address, so whatever stood on an unproved one before ends
+    SP.of_age(db, users[0])
+    if not users[0].verified: SP.room(db, email)
+    if not SP.waits_for_second_step(db, users[0]): SP.proved(db, users[0], client_ip(req)); SP.done(db, users[0])
     u = users[0]   # an email may hold several accounts: Google signs in to the first; switch accounts in the app as usual
     audit(db, u.handle, "auth.login.google", claims["sub"][-6:])
     from .routes_security import sign_in_or_challenge

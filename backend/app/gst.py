@@ -15,9 +15,14 @@ from .db import Base
 from . import models as M
 
 DEFAULTS = {"enabled": False, "gstin": "", "stateCode": "33", "rateBps": 1800, "legalName": "VibeLoop", "address": ""}  # 33 = Tamil Nadu
-STATE_BY_NAME = {"TN": "33", "TAMIL NADU": "33", "KA": "29", "KARNATAKA": "29", "KL": "32", "KERALA": "32", "MH": "27", "MAHARASHTRA": "27",
-                 "DL": "07", "DELHI": "07", "AP": "37", "ANDHRA PRADESH": "37", "TS": "36", "TELANGANA": "36", "WB": "19", "WEST BENGAL": "19",
-                 "GJ": "24", "GUJARAT": "24", "UP": "09", "UTTAR PRADESH": "09", "RJ": "08", "RAJASTHAN": "08", "PY": "34", "PUDUCHERRY": "34"}
+def _states() -> dict[str, str]:
+    """GST state codes for all 28 states and 8 UTs, from the ONE list in geo_india.STATES (ONE LIST 1481; was 12 states here,
+    a second partial copy). Keys: the app's two-letter code and the name in capitals; plus older short forms still in use."""
+    from .geo_india import STATES
+    out = {k: c for a, n, _, c in STATES for k in (a, n.upper())}
+    out.update({"TS": "36", "OR": "21", "CT": "22"})        # older two-letter forms (Telangana, Odisha, Chhattisgarh)
+    return out
+STATE_BY_NAME = _states()
 
 
 class TaxSnapshot(Base):

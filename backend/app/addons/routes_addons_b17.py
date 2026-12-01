@@ -6,6 +6,7 @@
   Poll of Plans     propose 2–4 time slots for a meetup; members tick the ones they can make; the best slot is highlighted; creator locks one in.
 """
 from datetime import datetime, timezone, date
+from ..activity import today_date as _today_date  # one India-day helper (DUP-backend-1)
 from fastapi import APIRouter, Depends, HTTPException, Header, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, Text, JSON, ForeignKey, UniqueConstraint, select, func
@@ -222,7 +223,7 @@ def anniv_on(created: date, year: int) -> date:
     except ValueError: return date(year, 2, 28)  # born on 29 Feb → 28 Feb in common years
 
 def anniv_info(db: Session, c: M.Conv) -> dict:
-    created = datetime.fromtimestamp(c.at / 1000, timezone.utc).date(); today_ = datetime.now(timezone.utc).date()
+    created = _today_date(c.at); today_ = _today_date()
     nxt = anniv_on(created, today_.year)
     if nxt < today_ or (nxt == today_ and today_.year == created.year): nxt = anniv_on(created, today_.year + 1)
     years = today_.year - created.year - (1 if anniv_on(created, today_.year) > today_ else 0)
@@ -285,7 +286,7 @@ def anniv_upcoming(u: M.User = Depends(current_user), db: Session = Depends(get_
     rows = [c for c in db.scalars(select(M.Conv).where(M.Conv.group == True)) if u.id in (c.members or [])]  # noqa: E712
     out = []
     for c in rows:
-        created = datetime.fromtimestamp(c.at / 1000, timezone.utc).date(); today_ = datetime.now(timezone.utc).date()
+        created = _today_date(c.at); today_ = _today_date()
         nxt = anniv_on(created, today_.year)
         if nxt < today_ or today_.year == created.year and nxt <= today_: nxt = anniv_on(created, today_.year + 1)
         out.append({"convId": c.id, "title": c.title or "Group", "createdAt": c.at, "next": nxt.isoformat(), "inDays": (nxt - today_).days,
