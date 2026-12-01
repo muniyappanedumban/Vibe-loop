@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { addressProblem, INDIA_ONLY, indianMobile, isPin, joinAddress, taxIdProblem, type IndianAddress } from './india';
 import {
   api, ApiError, download, CATEGORIES, CTAS, FORMATS, OBJECTIVES, PLACEMENTS, HUSH_PLACEMENTS, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
   type Advertiser, type Billing, type Campaign, type Creative, type Invoice, type Lead, type Report,
@@ -59,20 +60,29 @@ export function SignIn() {
 const EMPTY_ADV = { businessName: '', legalName: '', email: '', phone: '', category: 'other', website: '', address: '', taxId: '', representative: '' };
 export function Onboard({ done }: { done: () => void }) {
   const [f, setF] = useState(EMPTY_ADV); const a = useAction();
+  const [addr, setAddr] = useState<IndianAddress>({ line: '', city: '', state: '', pin: '' });
+  const states = useLoad(() => api<{ code: string; name: string }[]>('/geo/states').catch(() => []), []);
   const set = (k: keyof typeof EMPTY_ADV) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const phone = indianMobile(f.phone), taxErr = taxIdProblem(f.taxId), addrErr = addressProblem(addr);
   return (
     <section className="page narrow">
       <h1>Create your business account</h1>
-      <p className="muted">For adults (18+) only. Staff review your business before you can add funds or submit campaigns. Verification is a review, not a purchase.</p>
-      <form className="card grid2" onSubmit={e => { e.preventDefault(); a.run(async () => { await api('/business/account', { method: 'POST', body: f }); done(); }); }}>
+      <p className="muted">For adults (18+) only, businesses in India. Staff review your business before you can add funds or submit campaigns. Verification is a review, not a purchase.</p>
+      <form className="card grid2" onSubmit={e => { e.preventDefault(); a.run(async () => {
+        if (phone === null) throw new Error('Enter a 10-digit Indian mobile number.');
+        if (taxErr) throw new Error(taxErr); if (addrErr) throw new Error(addrErr);
+        await api('/business/account', { method: 'POST', body: { ...f, phone, taxId: f.taxId.trim().toUpperCase(), address: joinAddress(addr) } }); done(); }); }}>
         <Field label="Business name *"><input value={f.businessName} onChange={set('businessName')} required minLength={2} maxLength={120} /></Field>
         <Field label="Legal name"><input value={f.legalName} onChange={set('legalName')} maxLength={160} /></Field>
         <Field label="Business email *"><input type="email" value={f.email} onChange={set('email')} required /></Field>
-        <Field label="Phone"><input type="tel" value={f.phone} onChange={set('phone')} maxLength={30} /></Field>
+        <Field label="Mobile number" hint={phone === null ? 'A 10-digit Indian mobile number' : 'India (+91)'}><div className="row nowrap"><span className="prefix" aria-hidden="true">+91</span><input type="tel" inputMode="numeric" autoComplete="tel-national" aria-invalid={phone === null} value={f.phone} onChange={set('phone')} maxLength={16} placeholder="98765 43210" /></div></Field>
         <Field label="Category *"><select value={f.category} onChange={set('category')}>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></Field>
         <Field label="Website" hint="https:// only"><input type="url" value={f.website} onChange={set('website')} pattern="https://.*" /></Field>
-        <Field label="Address"><input value={f.address} onChange={set('address')} maxLength={300} /></Field>
-        <Field label="GSTIN / PAN"><input value={f.taxId} onChange={set('taxId')} maxLength={40} /></Field>
+        <Field label="Address"><input value={addr.line} onChange={e => setAddr({ ...addr, line: e.target.value })} maxLength={200} autoComplete="street-address" /></Field>
+        <Field label="City or town"><input value={addr.city} onChange={e => setAddr({ ...addr, city: e.target.value })} maxLength={60} autoComplete="address-level2" /></Field>
+        <Field label="State or union territory"><select value={addr.state} onChange={e => setAddr({ ...addr, state: e.target.value })}><option value="">Choose…</option>{(states.data ?? []).map(s => <option key={s.code} value={s.name}>{s.name}</option>)}</select></Field>
+        <Field label="PIN code" hint={addr.pin && !isPin(addr.pin) ? '6 digits' : undefined}><input inputMode="numeric" autoComplete="postal-code" value={addr.pin} onChange={e => setAddr({ ...addr, pin: e.target.value.replace(/\D/g, '').slice(0, 6) })} aria-invalid={!!addr.pin && !isPin(addr.pin)} /></Field>
+        <Field label="GSTIN or PAN" hint={taxErr ?? undefined}><input value={f.taxId} onChange={set('taxId')} maxLength={15} aria-invalid={!!taxErr} style={{ textTransform: 'uppercase' }} /></Field>
         <Field label="Authorised representative"><input value={f.representative} onChange={set('representative')} maxLength={120} /></Field>
         <div className="span2"><FormError err={a.err} /><button className="btn btn--primary" disabled={a.busy}>{a.busy ? 'Creating…' : 'Create business account'}</button></div>
       </form>
@@ -213,7 +223,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
   const budget = Math.round(Number(d.budget) * 100), cap = d.dailyCap ? Math.round(Number(d.dailyCap) * 100) : null;
   const body = () => ({ name: d.name.trim(), type: d.type, objective: d.objective, postId: d.type === 'sponsored_post' ? d.postId.trim() || null : null,
     creative: { ...(d.url ? { url: d.url.trim() } : {}), ...(d.brandId ? { brandId: d.brandId } : {}), ...(d.objective === 'app_installs' ? { ...(d.androidUrl ? { androidUrl: d.androidUrl.trim() } : {}), ...(d.iosUrl ? { iosUrl: d.iosUrl.trim() } : {}) } : {}) }, pricing: d.pricing, budget, dailyCap: cap, startAt: fromIstInput(d.start), endAt: fromIstInput(d.end),
-    targeting: { countries: list(d.countries).map(x => x.toUpperCase()), interests: list(d.interests), adultsOnly: d.adultsOnly, ...extraToTargeting(d.extra) }, placements: d.placements });
+    targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly, ...extraToTargeting(d.extra) }, placements: d.placements });
   const save = () => a.run(async () => {
     // Vibe Reach §06: a material change to a campaign that was reviewed goes back to review; show the money difference first
     if (existing && (budget !== existing.budget || (cap ?? null) !== (existing.dailyCap ?? null))) {
@@ -245,7 +255,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
         </>}
         {step === 1 && <>
           {aud.data?.length ? <Field label="Saved audiences"><select defaultValue="" onChange={e => { const p = aud.data!.find(x => x.id === e.target.value); if (p) setD({ ...d, countries: ((p.targeting.countries as string[]) ?? []).join(', '), interests: ((p.targeting.interests as string[]) ?? []).join(', '), adultsOnly: !!p.targeting.adultsOnly }); }}><option value="">Choose…</option>{aud.data.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field> : null}
-          <Field label="Countries" hint="ISO codes, comma separated, e.g. IN"><input value={d.countries} onChange={e => set('countries', e.target.value)} /></Field>
+          <Field label="Country" hint="Ads run in India only. Narrow by state or PIN below."><input value="India" readOnly aria-readonly="true" /></Field>
           <Field label="Interests (max 10)" hint="Matches interests people chose themselves. Messages, moods, health and other sensitive data are never used."><input value={d.interests} onChange={e => set('interests', e.target.value)} /></Field>
           <label className="check"><input type="checkbox" checked={d.adultsOnly} onChange={e => set('adultsOnly', e.target.checked)} /> Adults (18+) only</label>
           {([['Glow', PLACEMENTS.map(p => [p, p] as const)], ['Hush', HUSH_PLACEMENTS]] as const).map(([app, opts]) => (
@@ -256,8 +266,8 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           <TargetingExtra x={d.extra} set={x => set('extra', x)} />
           <p className="muted small">Ads never appear inside conversations, calls or locked chats, and never use messages, contacts or other private data. Hush placements are billed and reported separately. Under-18s never see ads targeted to them.</p>
           <div className="row">
-            <button type="button" className="btn" onClick={() => api<typeof est>('/business/campaigns/estimate', { method: 'POST', body: { targeting: { countries: list(d.countries).map(x => x.toUpperCase()), interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(setEst).catch(() => setEst({ estimate: null, atLeast: null, note: 'Estimates are not available on this server yet.' }))}>Estimate audience</button>
-            <button type="button" className="btn btn--link" onClick={() => { const name = window.prompt('Name this audience'); if (name && name.trim().length >= 2) api('/business/audiences', { method: 'POST', body: { name: name.trim(), targeting: { countries: list(d.countries).map(x => x.toUpperCase()), interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(aud.reload).catch(() => undefined); }}>Save as audience</button>
+            <button type="button" className="btn" onClick={() => api<typeof est>('/business/campaigns/estimate', { method: 'POST', body: { targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(setEst).catch(() => setEst({ estimate: null, atLeast: null, note: 'Estimates are not available on this server yet.' }))}>Estimate audience</button>
+            <button type="button" className="btn btn--link" onClick={() => { const name = window.prompt('Name this audience'); if (name && name.trim().length >= 2) api('/business/audiences', { method: 'POST', body: { name: name.trim(), targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(aud.reload).catch(() => undefined); }}>Save as audience</button>
           </div>
           {est ? <p className="small" role="status">{est.estimate != null ? `About ${num(est.estimate)} accounts match today.` : est.atLeast ? `Fewer than ${est.atLeast.replace(/^fewer than /, '')} accounts match — too few to show.` : ''} <span className="muted">{est.note}</span></p> : null}
         </>}
@@ -275,7 +285,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           <dl className="dl">
             <div><dt>Name</dt><dd>{d.name || '—'}</dd></div><div><dt>Promoting</dt><dd>{d.type === 'sponsored_post' ? `Post ${d.postId}` : 'Your profile'}</dd></div>
             <div><dt>Objective</dt><dd>{d.objective}</dd></div><div><dt>Placements</dt><dd>{d.placements.join(', ') || '—'}</dd></div>
-            <div><dt>Audience</dt><dd>{d.countries || 'any'}{d.interests && ` · ${d.interests}`}{d.adultsOnly && ' · 18+'}</dd></div>
+            <div><dt>Audience</dt><dd>India{d.interests && ` · ${d.interests}`}{d.adultsOnly && ' · 18+'}</dd></div>
             <div><dt>Budget</dt><dd>{rupees(budget)} {d.pricing.toUpperCase()}{cap ? ` · daily cap ${rupees(cap)}` : ''}</dd></div>
             <div><dt>Schedule</dt><dd>{d.start.replace('T', ' ')} → {d.end.replace('T', ' ')} IST</dd></div>
           </dl>
@@ -345,7 +355,7 @@ export function CampaignDetail({ id }: { id: string }) {
         <dl className="dl">
           <div><dt>Schedule</dt><dd>{when(c.startAt)} → {when(c.endAt)}</dd></div><div><dt>Placements</dt><dd>{c.placements.join(', ')}</dd></div>
           <div><dt>Pricing</dt><dd>{c.pricing.toUpperCase()}{c.cpmRate ? ` · locked CPM ${rupees(c.cpmRate)}` : ''}{c.dailyCap ? ` · daily cap ${rupees(c.dailyCap)}` : ''}</dd></div>
-          <div><dt>Audience</dt><dd>{((c.targeting.countries as string[]) ?? []).join(', ') || 'Any country'}{((c.targeting.interests as string[]) ?? []).length ? ` · ${(c.targeting.interests as string[]).join(', ')}` : ''}{c.targeting.adultsOnly ? ' · 18+ only' : ''}</dd></div>
+          <div><dt>Audience</dt><dd>{((c.targeting.countries as string[]) ?? ['IN']).map(x => x === 'IN' ? 'India' : x).join(', ')}{((c.targeting.interests as string[]) ?? []).length ? ` · ${(c.targeting.interests as string[]).join(', ')}` : ''}{c.targeting.adultsOnly ? ' · 18+ only' : ''}</dd></div>
         </dl>
       </section>
     )}</Gate>
