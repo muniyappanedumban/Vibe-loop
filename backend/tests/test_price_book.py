@@ -379,3 +379,15 @@ def test_there_is_no_way_to_edit_or_replace_a_rule(client, admin):
     w = sorted((m, r.path) for r in PB.router.routes if "/rules" in getattr(r, "path", "") and "/admin/prices" in r.path for m in r.methods if m not in ("GET", "HEAD"))
     assert w == [("DELETE", "/admin/prices/{code}/rules/{rid}"), ("POST", "/admin/prices/{code}/rules")]
     assert client.put(f"/admin/prices/{CODE}", json={"rules": [{"price": 1}]}, headers=admin).status_code in (400, 422) and _live(client, admin) == []
+
+
+def test_a_lost_line_comes_back_off_as_a_new_version(client):
+    """A book that has versions but lost a seeded line (vibeloop5's case): ensure() brings it back OFF, never on, and says so in a new version."""
+    code = "leads.lead_report_export"
+    with SessionLocal() as db:
+        PB.ensure(db); db.commit(); was = db.get(PB.PriceItem, code).active; db.delete(db.get(PB.PriceItem, code)); db.commit()
+        v0 = db.scalar(PB.select(PB.func.max(PB.PriceBookVersion.version)))
+        v = PB.ensure(db); db.commit(); i = db.get(PB.PriceItem, code)
+        assert i is not None and i.active is False and v == v0 + 1 and "missing lines added, off" in db.get(PB.PriceBookVersion, v).note
+        assert PB.ensure(db) == v      # nothing more to add
+        i.active = was; db.commit()      # later tests see the line as it was

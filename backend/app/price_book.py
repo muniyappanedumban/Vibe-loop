@@ -223,7 +223,7 @@ def _set_slab(db: Session, code: str, slab: dict | None):
 def ensure(db: Session) -> int:
     """Seed Appendix B once (as version 1); returns the current book version."""
     v = db.scalar(select(func.max(PriceBookVersion.version)))
-    if v: return _reconcile(db, v)
+    if v: return _reconcile(db, _fill_missing(db, v))
     items = []
     for n, (s, aud, name, rupees, ref) in enumerate(SEED):
         c = code_of(s, name)
@@ -231,6 +231,18 @@ def ensure(db: Session) -> int:
     db.add_all(items); db.flush()
     db.add(PriceBookVersion(version=1, snapshot=_snap(db.scalars(select(PriceItem))), note="Appendix B launch prices", by="system")); db.flush()
     return 1
+
+def _fill_missing(db: Session, v: int) -> int:
+    """A book with versions but without some seeded lines (lost rows, a partial restore): the missing lines come back OFF,
+    at their seed price, as a new version. Like _reconcile it never switches a line on: that still needs a second person."""
+    have = set(db.scalars(select(PriceItem.code)))
+    miss = [(n, s, aud, name, rupees, ref) for n, (s, aud, name, rupees, ref) in enumerate(SEED) if code_of(s, name) not in have]
+    if not miss: return v
+    db.add_all([PriceItem(code=code_of(s, name), section=s, audience=aud, name=name, price=rupees * 100, refundable=ref, active=False, order_no=n) for n, s, aud, name, rupees, ref in miss]); db.flush()
+    v += 1
+    db.add(PriceBookVersion(version=v, snapshot=_snap(db.scalars(select(PriceItem))), note=f"System: {len(miss)} missing lines added, off", by="system"))
+    audit(db, "system", "price.fill_missing", f"v{v} {len(miss)} lines off: {', '.join(code_of(s, name) for _, s, _a, name, _r, _f in miss)}"[:300])
+    db.flush(); return v
 
 def _reconcile(db: Session, v: int) -> int:
     """A book seeded before the India pricing spec: switch off historical lines, cap out-of-range live prices (new
@@ -270,7 +282,7 @@ def ij(i: PriceItem, admin: bool = False) -> dict:
 
 def _item(db: Session, code: str) -> PriceItem:
     i = db.get(PriceItem, code)
-    if not i and not db.scalar(select(func.max(PriceBookVersion.version))): ensure(db); i = db.get(PriceItem, code)      # a fresh database: the book is seeded on first read, by every route
+    if not i: ensure(db); i = db.get(PriceItem, code)      # a fresh database: the book is seeded on first read, by every route
     if not i: raise HTTPException(404, "Unknown price item")
     return i
 
