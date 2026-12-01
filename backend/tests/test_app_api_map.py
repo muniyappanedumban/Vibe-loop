@@ -7,13 +7,10 @@ import json, pathlib, re
 from app.main import app
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-SKIP_MAX = 37      # calls whose last piece is chosen at run time: the blind spot may not grow quietly (vibeloop5); 37 on bc6cc51e
+SKIP_MAX = 38      # calls whose last piece is chosen at run time: the blind spot may not grow quietly (vibeloop5); 37 on bc6cc51e,
+                   # +1 on purpose: DELETE /admin/prices/{code}/rules/{rid} (admin PriceParts.tsx; the route exists, two ids end the path)
 PENDING = {
     "GET /posts/X/web-views": "site341 web/app view split (mobile Insights.tsx, failure is silent)",
-    "POST /me/deactivate": "dendo-01 take-a-break (mobile shows it only when capabilities.deactivate is true)",
-    "GET /admin/prices": "item 40 price book (WorkPricing.tsx)", "GET /admin/prices/versions": "item 40 price book",
-    "PUT /admin/prices/X": "item 40 price book", "DELETE /admin/prices/X/draft": "item 40 price book",
-    "POST /admin/prices/publish": "item 40 price book", "POST /admin/prices/rollback": "item 40 price book",
     **{k: "Vibe Reach ads portal (web/src), server half on the ads lane; NO_ADS in the first release" for k in (
         "GET /business/audiences", "POST /business/audiences", "DELETE /business/audiences/X", "GET /business/campaigns/templates",
         "GET /business/campaigns/X/versions", "GET /business/creatives", "POST /business/creatives/X/copy")},
