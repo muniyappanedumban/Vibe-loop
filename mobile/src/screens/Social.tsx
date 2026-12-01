@@ -138,7 +138,7 @@ export function PostCard({ p, navigation, inDetail = false, active = true, onWat
   const ctlOn = useConfig(x => controlsOn(x.cfg.features));
   const dlOn = useConfig(x => x.cfg.features.mediaDownloads === true) && !!(p.mediaUrl || p.media?.length);   // R90/§5: download with or without the label (server media_rights; OFF)
   const download = (clean: boolean) => { setMenu(false); apiCall<any>('GET', `/posts/${encodeURIComponent(p.id)}/download?item=0&quality=standard&clean=${clean ? 1 : 0}`)
-    .then(r => { const u = mediaUri(r.url); if (u) Linking.openURL(u); }).catch((e: any) => Alert.alert(e?.status === 402 ? 'Unlock needed' : 'Not available', e?.status === 402 ? 'Saving without the VibeLoop label is a separate unlock for this post.' : e?.message ?? 'Try again later')); };
+    .then(r => { const u = mediaUri(r.url); if (u) Linking.openURL(u); }).catch((e: any) => flash(e?.status === 402 ? 'Saving without the VibeLoop label is a separate unlock for this post.' : e?.message ?? 'Not available. Try again later', 'err')); };   // a toast also shows on web (Alert doesn't)
   const statsOn = useConfig(x => sectionOn({ features: x.cfg.features as any, defaults: (x.cfg as any).defaults }, 'glow', 'creatorAnalytics'));   // R62 (OFF)   // R44 #6: author's like/comment switches (OFF by default)
   const setTurnOff = (k: 'likesOff' | 'commentsOff', v: boolean) => apiCall<any>('PATCH', `/posts/${p.id}`, { [k]: v })
     .then(() => useSocial.setState(x => ({ posts: x.posts.map(q => q.id === p.id ? { ...q, [k]: v } : q) })))
