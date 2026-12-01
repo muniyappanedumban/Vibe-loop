@@ -41,3 +41,13 @@ def test_user_toggle_is_off_unless_allowed():
     from app.feature_registry import user_may_toggle
     from app.db import SessionLocal
     with SessionLocal() as db: assert user_may_toggle(db, K) is False
+
+
+def test_putting_back_follows_todays_rules(client, admin, monkeypatch):
+    """vibeloop2 MED: a key that later guards money, privacy or safety can't get a platform limit back through history."""
+    from app import feature_registry as FR
+    assert client.put(f"/admin/features/modes/{K}", headers=admin, json={"mode": "on", "platforms": ["web"], **R}).status_code == 200
+    assert client.put(f"/admin/features/modes/{K}", headers=admin, json={"mode": "on", **R}).status_code == 200
+    monkeypatch.setattr(FR, "NO_CLIENT_LIMIT", FR.NO_CLIENT_LIMIT | {K})
+    r = client.post(f"/admin/features/history/{K}/rollback", headers=admin, json={"index": 0, **R}); assert r.status_code == 422 and "platform" in r.text
+    assert view(client, admin)["mode"] == {"mode": "on"}

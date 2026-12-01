@@ -376,6 +376,15 @@ NO_CLIENT_LIMIT = {"sealed", "readReceipts", "followRequests", "safeSearch", "sa
 
 def modes(db: Session) -> dict: return _kv(db, "featureModes")
 
+def _check_mode(key: str, md, pl, mv):
+    """The one set of rules for a mode, used when it is set and when a history entry is put back (vibeloop2 MED)."""
+    if md not in MODES: raise HTTPException(422, "mode must be on, off, read_only or maintenance")
+    if key in NEVER_LIFTED and md != "on": raise HTTPException(400, "This feature is protected and cannot be switched off or limited")
+    if pl is not None and (not isinstance(pl, list) or not pl or any(x not in PLATFORMS for x in pl)): raise HTTPException(422, "platforms: android, ios, web")
+    if (pl is not None or mv is not None) and (key in NO_CLIENT_LIMIT or ALIASES.get(key) in NO_CLIENT_LIMIT or key in PROTECTED):
+        raise HTTPException(422, "This feature guards money, privacy or safety, so it can't have a platform or version limit. Use OFF or a hold.")
+    if mv is not None and (not isinstance(mv, str) or not re.fullmatch(r"\d{1,3}(\.\d{1,3}){0,2}", mv)): raise HTTPException(422, "minAppVersion like 1.4.0")
+
 @router.get("/admin/features/modes")
 def get_modes(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return modes(db)
 
@@ -383,15 +392,8 @@ def get_modes(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return
 def put_mode(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     """mode on = the layers decide; off = master OFF everywhere; read_only = reads keep working, writes 423;
     maintenance = the feature answers 503 with a notice. Optional platforms [android|ios|web] and minAppVersion."""
-    key = _key(key); reason = _reason(b); md = b.get("mode")
-    if md not in MODES: raise HTTPException(422, "mode must be on, off, read_only or maintenance")
-    if key in NEVER_LIFTED and md != "on": raise HTTPException(400, "This feature is protected and cannot be switched off or limited")
-    pl = b.get("platforms")
-    if pl is not None and (not isinstance(pl, list) or not pl or any(x not in PLATFORMS for x in pl)): raise HTTPException(422, "platforms: android, ios, web")
-    mv = b.get("minAppVersion")
-    if (pl is not None or mv is not None) and (key in NO_CLIENT_LIMIT or ALIASES.get(key) in NO_CLIENT_LIMIT or key in PROTECTED):
-        raise HTTPException(422, "This feature guards money, privacy or safety, so it can't have a platform or version limit. Use OFF or a hold.")
-    if mv is not None and (not isinstance(mv, str) or not re.fullmatch(r"\d{1,3}(\.\d{1,3}){0,2}", mv)): raise HTTPException(422, "minAppVersion like 1.4.0")
+    key = _key(key); reason = _reason(b); md, pl, mv = b.get("mode"), b.get("platforms"), b.get("minAppVersion")
+    _check_mode(key, md, pl, mv)
     ms = modes(db); prev = ms.get(key)
     if md == "on" and not pl and not mv: ms.pop(key, None)
     else: ms[key] = {"mode": md, **({"platforms": pl} if pl else {}), **({"minAppVersion": mv} if mv else {}), "reason": reason, "by": a.id, "at": _now(),
@@ -454,8 +456,12 @@ def rollback_change(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), d
     i = b.get("index")
     if not isinstance(i, int) or isinstance(i, bool) or not 0 <= i < len(rows): raise HTTPException(422, "index must name a history entry")
     e = rows[i]; store = KINDS[e["kind"]]; cur = _kv(db, store); now = cur.get(key)
-    if e["kind"] == "hold" and key in NEVER_LIFTED and e["before"]: raise HTTPException(400, "This feature is protected and cannot be held off")
-    if e["kind"] == "mode" and key in NEVER_LIFTED and (e["before"] or {}).get("mode", "on") != "on": raise HTTPException(400, "This feature is protected and cannot be switched off or limited")
+    bf = e["before"] or {}
+    if e["kind"] == "hold" and e["before"]:   # the same rules as setting it now, not as they were then
+        if key in NEVER_LIFTED: raise HTTPException(400, "This feature is protected and cannot be held off")
+        if bf.get("kind") not in HOLD_KINDS: raise HTTPException(422, "kind must be safety, legal or parent")
+    if e["kind"] == "mode" and e["before"]: _check_mode(key, bf.get("mode"), bf.get("platforms"), bf.get("minAppVersion"))
+    if e["kind"] == "userToggle" and e["before"] and not isinstance(bf.get("allowed"), bool): raise HTTPException(422, "allowed must be true or false")
     if e["before"] is None: cur.pop(key, None)
     else: cur[key] = {**e["before"], "by": a.id, "at": _now(), **({"reason": reason} if e["kind"] != "userToggle" else {})}
     _put(db, store, cur); log_change(db, key, e["kind"], now, cur.get(key), a, f"rollback of {e['at']}: {reason}")
