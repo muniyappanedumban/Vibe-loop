@@ -9,6 +9,7 @@ def page(db, q, at_col, id_col, limit: int, before: str | None, resp: Response) 
         a, _, i = before.partition(":")
         try: a = int(a)
         except ValueError: raise HTTPException(400, "Bad cursor")
+        if not 0 <= a < 2**63: raise HTTPException(400, "Bad cursor")     # beyond BIGINT would reach the database as an error
         q = q.where(or_(at_col < a, and_(at_col == a, id_col < i[:60])))
     rows = list(db.scalars(q.order_by(None).order_by(at_col.desc(), id_col.desc()).limit(limit + 1)))
     if len(rows) > limit:

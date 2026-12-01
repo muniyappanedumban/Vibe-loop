@@ -16,6 +16,7 @@ def test_speakup_mine_pages_without_gaps(client, riya):
         if not cur: break
     assert sorted(seen) == [f"SU-PG{i}" for i in range(7)] and len(seen) == len(set(seen))
     assert client.get("/speakup/mine?before=zz", headers=riya).status_code == 400
+    assert client.get(f"/speakup/mine?before={2**64}:x", headers=riya).status_code == 400
     with SessionLocal() as db: db.query(M.Ticket).filter(M.Ticket.code.like("SU-PG%")).delete(synchronize_session=False); db.commit()
 
 
