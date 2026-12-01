@@ -136,7 +136,7 @@ export function CallScreen({ navigation, route }: any) {
   const toggleCam = () => { stream.current?.getVideoTracks().forEach((t: any) => (t.enabled = camOff)); setCamOff(!camOff); if (v2) tell({ camOff: !camOff }); };
   const toggleSpeaker = () => { routeAudio(!speaker); setSpeaker(!speaker); };
   const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-  const label = { idle: 'Starting…', calling: 'Calling…', ringing: 'Ringing…', incoming: `Incoming ${media} call`, connected: clock, reconnecting: `Reconnecting… · ${clock}`, ended: 'Call ended' }[state];
+  const label = { idle: 'Starting…', calling: 'Calling…', ringing: 'Ringing…', incoming: incoming?.silent === true ? `Silenced ${media} call · not in your Squad` : `Incoming ${media} call`, connected: clock, reconnecting: `Reconnecting… · ${clock}`, ended: 'Call ended' }[state];
   const first = (who?.name ?? 'Friend').split(' ')[0];
   const notes = live && v2 ? [peerSt.reconnecting && `${first}'s connection dropped — reconnecting`, peerSt.muted && `${first} is muted`, media === 'video' && peerSt.camOff && `${first} turned their camera off`].filter(Boolean) as string[] : [];
   const Btn = ({ on, icon, label: l, onPress }: { on?: boolean; icon: any; label: string; onPress: () => void }) => (
