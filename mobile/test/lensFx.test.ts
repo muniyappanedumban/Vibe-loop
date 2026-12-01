@@ -1,6 +1,6 @@
 // Owner 2 Dec (R52): Movie, Slow Zoom, Soft Blur, Portrait Blur, added once, OFF until the admin allows them.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { lensFx, NEW_LENSES, PORTRAIT_WINDOW, ZOOM } from '../src/lib/lensFx';
+import { lensFx, NEW_LENSES, PORTRAIT_WINDOW, ZOOM, offeredFor } from '../src/lib/lensFx';
 const lens = fs.readFileSync(new URL('../src/components/Lens.tsx', import.meta.url), 'utf8');
 const keys = [...lens.matchAll(/\{ key: '([a-z]+)'/g)].map(m => m[1]);
 test('each new look is a lens once, and no look the owner named is added twice', () => {
@@ -24,6 +24,21 @@ test('what each look does to the media', () => {
 test('photos and videos draw the looks; Slow Zoom stops when motion is reduced', () => {
   const em = fs.readFileSync(new URL('../src/components/EditedMedia.tsx', import.meta.url), 'utf8');
   assert.match(em, /blurRadius=\{fx\.blur\}/); assert.match(em, /fx\.portrait \?/); assert.match(em, /<SlowZoom on=\{!!fx\.zoom\}>/);
-  assert.match(em, /if \(!on \|\| rm\) \{ v\.setValue\(0\); return; \}/);
-  assert.match(fs.readFileSync(new URL('../src/components/VideoClip.tsx', import.meta.url), 'utf8'), /<SlowZoom on=\{!!lensFx\(lens\)\.zoom\}>/);
+  const sz = fs.readFileSync(new URL('../src/components/SlowZoom.tsx', import.meta.url), 'utf8');
+  assert.match(sz, /if \(!on \|\| rm\) \{ v\.setValue\(0\); return; \}/); assert.match(sz, /return \(\) => loop\.stop\(\)/);
+  const vc = fs.readFileSync(new URL('../src/components/VideoClip.tsx', import.meta.url), 'utf8');
+  assert.match(vc, /<SlowZoom on=\{!!lensFx\(lens\)\.zoom\}>/); assert.match(lens, /<SlowZoom on=\{!!fx\.zoom\}><Image/);
+});
+test('the zoom stays inside the frame: every frame it sits in clips (vibeloop4 MED)', () => {
+  const em = fs.readFileSync(new URL('../src/components/EditedMedia.tsx', import.meta.url), 'utf8');
+  const vc = fs.readFileSync(new URL('../src/components/VideoClip.tsx', import.meta.url), 'utf8');
+  assert.match(em, /borderRadius: radius, overflow: 'hidden'/); assert.match(vc, /height: h, backgroundColor: '#000', overflow: 'hidden'/);
+  assert.match(lens, /height: h, borderRadius: radius, overflow: 'hidden'/);
+});
+test('blur looks are offered for photos only, never promised on a video (vibeloop4 NIT)', () => {
+  assert.equal(offeredFor('softblur', 'video'), false); assert.equal(offeredFor('portraitblur', 'video'), false);
+  assert.equal(offeredFor('softblur', 'image'), true); assert.equal(offeredFor('zoomin', 'video'), true); assert.equal(offeredFor('movie', undefined), true);
+  const ed = fs.readFileSync(new URL('../src/components/MediaEditor.tsx', import.meta.url), 'utf8');
+  assert.equal((ed.match(/offeredFor\(/g) ?? []).length, 3);
+  assert.match(fs.readFileSync(new URL('../src/screens/Studio.tsx', import.meta.url), 'utf8'), /lenses\.filter\(l => offeredFor\(l\.key, local\?\.kind\)\)/);
 });

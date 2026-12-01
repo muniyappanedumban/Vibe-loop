@@ -1,25 +1,13 @@
 // Renders a photo or video with its Darkroom edit (size/crop, rotate, flip, filter, light) without touching the file.
 // Used by the editor preview, the media tray, feed cards and post detail, so everyone sees the same frame.
-import React, { useEffect, useRef, useState } from 'react';
-import { View, Image, StyleSheet, ViewStyle, Animated, Easing } from 'react-native';
+import React, { useState } from 'react';
+import { View, Image, StyleSheet, ViewStyle } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { LensOverlay } from './Lens';
 import type { ApiEdit } from '../lib/media';
-import { lensFx, PORTRAIT_WINDOW, ZOOM } from '../lib/lensFx';
-import { useReduceMotion } from '../lib/motion';
+import { lensFx, PORTRAIT_WINDOW } from '../lib/lensFx';
+import { SlowZoom } from './SlowZoom';
 
-/** Slow Zoom (R52): a gentle push-in and back, looping; still when the person asked for less motion. */
-export function SlowZoom({ on, children }: { on: boolean; children: React.ReactNode }) {
-  const rm = useReduceMotion(); const v = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (!on || rm) { v.setValue(0); return; }
-    const loop = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: ZOOM.ms, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-      Animated.timing(v, { toValue: 0, duration: ZOOM.ms, easing: Easing.inOut(Easing.quad), useNativeDriver: true })]));
-    loop.start(); return () => loop.stop();
-  }, [on, rm, v]);
-  if (!on) return <>{children}</>;
-  return <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [ZOOM.from, ZOOM.to] }) }] }]}>{children}</Animated.View>;
-}
 
 function Vid({ uri, play }: { uri: string; play?: boolean }) {
   const player = useVideoPlayer(uri, p => { p.loop = true; p.muted = true; if (play) p.play(); });

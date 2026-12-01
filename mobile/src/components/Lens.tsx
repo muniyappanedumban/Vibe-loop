@@ -5,6 +5,8 @@ import { View, Text, StyleSheet, Image } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { VibeMoji } from './VibeMoji';
+import { SlowZoom } from './SlowZoom';
+import { lensFx, PORTRAIT_WINDOW as PW } from '../lib/lensFx';
 
 // Vibe Lenses (count = LENSES.length; copy elsewhere reads it, never a hardcoded number). `t` = tint overlay, `g` = two-stop gradient wash, `f` = frame; the rest are special renderers below.
 type LensDef = { key: string; name: string; t?: string; g?: [string, string, ...string[]]; f?: string };
@@ -77,9 +79,13 @@ export function LensOverlay({ lens, city, moji = 118 }: { lens?: string | null; 
 }
 /** Photo (if uploaded) or generated cover art, with the lens applied. */
 export function Media({ uri, hue, lens, city, h = 340, radius = 0, children }: { uri?: string | null; hue: number; lens?: string | null; city?: string | null; h?: number; radius?: number; children?: React.ReactNode }) {
+  const fx = lensFx(lens);
   return (
     <View style={{ width: '100%', height: h, borderRadius: radius, overflow: 'hidden', backgroundColor: '#0E1838' }}>
-      {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors /> : (
+      {uri ? <SlowZoom on={!!fx.zoom}><Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={fx.blur} accessibilityIgnoresInvertColors />
+        {fx.portrait ? <View pointerEvents="none" style={{ position: 'absolute', left: `${PW.left * 100}%`, top: `${PW.top * 100}%`, width: `${PW.width * 100}%`, height: `${PW.height * 100}%`, borderRadius: 999, overflow: 'hidden' }}>
+          <Image source={{ uri }} resizeMode="cover" style={{ position: 'absolute', left: `${(-PW.left / PW.width) * 100}%`, top: `${(-PW.top / PW.height) * 100}%`, width: `${100 / PW.width}%`, height: `${100 / PW.height}%` }} accessibilityIgnoresInvertColors />
+        </View> : null}</SlowZoom> : (
         <LinearGradient colors={[`hsl(${hue},42%,56%)`, `hsl(${hue + 30},38%,38%)`, '#0E1838']} locations={[0, 0.55, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.8, y: 1 }} style={StyleSheet.absoluteFill} />)}
       <LensOverlay lens={lens} city={city} />
       {children}

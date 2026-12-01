@@ -14,6 +14,9 @@ export function lensFx(key?: string | null): LensFx {
     default: return {};
   }
 }
+/** Blur looks are real only on photos; the editor doesn't offer them for a video (vibeloop4 NIT: never promise what isn't done). */
+export const PHOTO_ONLY = new Set(['softblur', 'portraitblur']);
+export const offeredFor = (key: string, kind?: string) => kind !== 'video' || !PHOTO_ONLY.has(key);
 /** Slow Zoom: 1 → 1.12 over 6 s and back; none when the person asked for less motion. */
 export const ZOOM = { from: 1, to: 1.12, ms: 6000 } as const;
 /** The sharp window Portrait Blur keeps in focus (fractions of the frame): the centre, where a face usually is. */

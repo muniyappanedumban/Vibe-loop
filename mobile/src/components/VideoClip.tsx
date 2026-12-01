@@ -6,7 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useFlickMuted, ensurePlaybackMode } from '../lib/sound';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { LensOverlay } from './Lens';
-import { SlowZoom } from './EditedMedia';
+import { SlowZoom } from './SlowZoom';
 import { lensFx } from '../lib/lensFx';
 import { trimOf, correct, nextLook } from '../lib/trim';
 import { useStream, useQuality } from '../lib/stream';
