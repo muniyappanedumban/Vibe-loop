@@ -14,8 +14,14 @@ export function taxIdProblem(raw: string): string | null {
   const t = raw.trim().toUpperCase();
   if (!t) return null;
   if (/^[A-Z]{5}\d{4}[A-Z]$/.test(t)) return null;
-  if (/^(0[1-9]|[1-3]\d)[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(t)) return null;
+  if (/^(0[1-9]|[1-3]\d)[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(t) && +t.slice(0, 2) <= 38) return gstinCheckOk(t) ? null : 'This GSTIN\u2019s last character doesn\u2019t match. Check it for a typo.';
   return 'Enter a 15-character GSTIN or a 10-character PAN.';
+}
+/** GSTIN check character (mod 36, weights 1/2 alternating). State codes 01–38 (38 = Ladakh). */
+export function gstinCheckOk(g: string): boolean {
+  const A = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'; let sum = 0;
+  for (let i = 0; i < 14; i++) { const p = A.indexOf(g[i]) * (i % 2 ? 2 : 1); sum += Math.floor(p / 36) + (p % 36); }
+  return A[(36 - (sum % 36)) % 36] === g[14];
 }
 export type IndianAddress = { line: string; city: string; state: string; pin: string };
 /** One address string for the server's single field: "line, city, State PIN" (only the parts filled in). */
@@ -29,3 +35,7 @@ export function addressProblem(a: IndianAddress): string | null {
 }
 /** Ads run in India only: whatever a saved campaign or template says, the web sends IN. */
 export const INDIA_ONLY = ['IN'] as const;
+/** A saved campaign's audience country as words; an empty or missing list is India (ads run in India only). */
+export const countriesLabel = (c: unknown) => { const l = Array.isArray(c) ? c.filter((x): x is string => typeof x === 'string') : []; return (l.length ? l : ['IN']).map(x => x === 'IN' ? 'India' : x).join(', '); };
+/** An older campaign that targeted somewhere other than India: say so before a save makes it India only. */
+export const notOnlyIndia = (countries: string) => countries.split(',').map(x => x.trim().toUpperCase()).filter(Boolean).some(x => x !== 'IN');

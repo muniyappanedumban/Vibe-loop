@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { addressProblem, INDIA_ONLY, indianMobile, isPin, joinAddress, taxIdProblem, type IndianAddress } from './india';
+import { addressProblem, countriesLabel, INDIA_ONLY, notOnlyIndia, indianMobile, isPin, joinAddress, taxIdProblem, type IndianAddress } from './india';
 import {
   api, ApiError, download, CATEGORIES, CTAS, FORMATS, OBJECTIVES, PLACEMENTS, HUSH_PLACEMENTS, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
   type Advertiser, type Billing, type Campaign, type Creative, type Invoice, type Lead, type Report,
@@ -200,7 +200,7 @@ const toDraft = (c?: Campaign): Draft => {
   return { name: c?.name ?? '', type: c?.type ?? (qs.get('post') ? 'sponsored_post' : 'profile_promotion'), objective: c?.objective ?? qs.get('objective') ?? 'reach', postId: c?.postId ?? qs.get('post') ?? '', url: String(c?.creative?.url ?? ''),
     pricing: c?.pricing ?? 'cpm', budget: c ? String(c.budget / 100) : '500', dailyCap: c?.dailyCap ? String(c.dailyCap / 100) : '',
     start: toIstInput(c?.startAt ?? now), end: toIstInput(c?.endAt ?? now + 7 * 86_400_000),
-    countries: ((c?.targeting?.countries as string[]) ?? ['IN']).join(', '), interests: ((c?.targeting?.interests as string[]) ?? []).join(', '),
+    countries: ((c?.targeting?.countries as string[]) ?? []).join(', '), /* what an older campaign targeted: only to warn before saving it as India */ interests: ((c?.targeting?.interests as string[]) ?? []).join(', '),
     adultsOnly: Boolean(c?.targeting?.adultsOnly), placements: c?.placements ?? ['feed'], extra: emptyExtra(c?.targeting),
     androidUrl: String(c?.creative?.androidUrl ?? ''), iosUrl: String(c?.creative?.iosUrl ?? ''), brandId: String(c?.creative?.brandId ?? '') };
 };
@@ -241,7 +241,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
       <ol className="steps" aria-label="Steps">{STEPS.map((s, i) => !order.includes(i) ? null : <li key={s} aria-current={i === step ? 'step' : undefined} className={i === step ? 'on' : i < step ? 'done' : ''}><button type="button" onClick={() => setStep(i)}>{i + 1}. {s}</button></li>)}</ol>
       <form className="card" onSubmit={e => { e.preventDefault(); if (step < STEPS.length - 1) nextStep(); else save(); }}>
         {step === 0 && <>
-          {!existing && tpl.data?.templates.length ? <div className="row" style={{ marginBottom: 12 }}>{tpl.data.templates.map(t => <button type="button" key={t.objective} className="btn" onClick={() => setD({ ...d, objective: t.objective, pricing: t.pricing, placements: t.placements, countries: ((t.targeting.countries as string[]) ?? ['IN']).join(', ') })}>{t.name}</button>)}</div> : null}
+          {!existing && tpl.data?.templates.length ? <div className="row" style={{ marginBottom: 12 }}>{tpl.data.templates.map(t => <button type="button" key={t.objective} className="btn" onClick={() => setD({ ...d, objective: t.objective, pricing: t.pricing, placements: t.placements })}>{t.name}</button>)}</div> : null}
           {brands.data?.length ? <Field label="Brand" hint="Shown as the advertiser on the ad. Leave as your business if unsure."><select value={d.brandId} onChange={e => set('brandId', e.target.value)}><option value="">{adv.businessName}</option>{brands.data.map(b => <option key={b.id} value={b.id}>{b.name}{b.verified ? ' ✓' : ''}</option>)}</select></Field> : null}
           <Field label="Campaign name *"><input value={d.name} onChange={e => set('name', e.target.value)} required minLength={2} maxLength={120} /></Field>
           <Field label="What are you promoting?"><select value={d.type} onChange={e => set('type', e.target.value)}><option value="profile_promotion">Your Glow profile</option><option value="sponsored_post">One of your Glow posts</option></select></Field>
@@ -254,8 +254,9 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           </div>}
         </>}
         {step === 1 && <>
-          {aud.data?.length ? <Field label="Saved audiences"><select defaultValue="" onChange={e => { const p = aud.data!.find(x => x.id === e.target.value); if (p) setD({ ...d, countries: ((p.targeting.countries as string[]) ?? []).join(', '), interests: ((p.targeting.interests as string[]) ?? []).join(', '), adultsOnly: !!p.targeting.adultsOnly }); }}><option value="">Choose…</option>{aud.data.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field> : null}
+          {aud.data?.length ? <Field label="Saved audiences"><select defaultValue="" onChange={e => { const p = aud.data!.find(x => x.id === e.target.value); if (p) setD({ ...d, interests: ((p.targeting.interests as string[]) ?? []).join(', '), adultsOnly: !!p.targeting.adultsOnly }); }}><option value="">Choose…</option>{aud.data.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field> : null}
           <Field label="Country" hint="Ads run in India only. Narrow by state or PIN below."><input value="India" readOnly aria-readonly="true" /></Field>
+          {notOnlyIndia(d.countries) ? <p className="notice" role="status">This campaign targeted {d.countries}. Saving it changes the audience to India only.</p> : null}
           <Field label="Interests (max 10)" hint="Matches interests people chose themselves. Messages, moods, health and other sensitive data are never used."><input value={d.interests} onChange={e => set('interests', e.target.value)} /></Field>
           <label className="check"><input type="checkbox" checked={d.adultsOnly} onChange={e => set('adultsOnly', e.target.checked)} /> Adults (18+) only</label>
           {([['Glow', PLACEMENTS.map(p => [p, p] as const)], ['Hush', HUSH_PLACEMENTS]] as const).map(([app, opts]) => (
@@ -355,7 +356,7 @@ export function CampaignDetail({ id }: { id: string }) {
         <dl className="dl">
           <div><dt>Schedule</dt><dd>{when(c.startAt)} → {when(c.endAt)}</dd></div><div><dt>Placements</dt><dd>{c.placements.join(', ')}</dd></div>
           <div><dt>Pricing</dt><dd>{c.pricing.toUpperCase()}{c.cpmRate ? ` · locked CPM ${rupees(c.cpmRate)}` : ''}{c.dailyCap ? ` · daily cap ${rupees(c.dailyCap)}` : ''}</dd></div>
-          <div><dt>Audience</dt><dd>{((c.targeting.countries as string[]) ?? ['IN']).map(x => x === 'IN' ? 'India' : x).join(', ')}{((c.targeting.interests as string[]) ?? []).length ? ` · ${(c.targeting.interests as string[]).join(', ')}` : ''}{c.targeting.adultsOnly ? ' · 18+ only' : ''}</dd></div>
+          <div><dt>Audience</dt><dd>{countriesLabel(c.targeting.countries)}{((c.targeting.interests as string[]) ?? []).length ? ` · ${(c.targeting.interests as string[]).join(', ')}` : ''}{c.targeting.adultsOnly ? ' · 18+ only' : ''}</dd></div>
         </dl>
       </section>
     )}</Gate>
