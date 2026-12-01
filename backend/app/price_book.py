@@ -1,7 +1,8 @@
 """HGV2-07 (vlq #157) · Price book, server quote, order lines, confirm step, receipts.
 
-Prices are the owner's Appendix B launch prices (spec .coord/OWNER_SPEC_HUSH_GLOW_V2.md §3–§17), loaded ACTIVE on first use
-(owner decision relayed 27 Nov: launch prices live, admin-editable). Amounts are paise, GST-inclusive (same rule as gst.py).
+Prices are the owner's Appendix B launch prices (spec .coord/OWNER_SPEC_HUSH_GLOW_V2.md §3–§17), loaded on first use
+(owner decision relayed 27 Nov: launch prices live, admin-editable) — only those inside the approved live ranges (approved(), owner spec 28 Nov);
+the rest are seeded OFF as sandbox SKUs. Amounts are paise, GST-inclusive (same rule as gst.py).
 "Target" install counts are targets, not guarantees (owner decision) — the label says so. The ₹49 verification review is
 refundable (owner decision).
 
@@ -71,6 +72,14 @@ SECTIONS = tuple(dict.fromkeys(s for s, *_ in SEED))
 NOTE = {"installs": "Target, not guaranteed", "company_installs": "Target, not guaranteed", "verification": "Refundable if not approved",
         "credit_packs": "Prepaid service credits: non-transferable, no cash-out"}
 
+def approved(section: str, price: int, refundable: bool) -> bool:
+    """The only amounts that may be LIVE (owner India pricing spec 28 Nov, vlq #323, tests/test_pricing_policy.py): professional service fees
+    ₹1–₹9, prepaid credit packs ₹10–₹1,000, the refundable ₹49 company verification review. Every other line stays a disabled sandbox SKU:
+    seeded off, and publishing it as active is refused."""
+    if section == "credit_packs": return 1000 <= price <= 100_000
+    if section == "verification": return price == 4900 and refundable
+    return 100 <= price <= 900
+
 def code_of(section: str, name: str) -> str: return f"{section}.{re.sub(r'[^a-z0-9]+', '_', name.lower().replace(',', '')).strip('_')}"[:60]
 
 
@@ -117,7 +126,8 @@ def ensure(db: Session) -> int:
     items = []
     for n, (s, aud, name, rupees, ref) in enumerate(SEED):
         c = code_of(s, name)
-        if not db.get(PriceItem, c): items.append(PriceItem(code=c, section=s, audience=aud, name=name, price=rupees * 100, refundable=ref, active=True, order_no=n))
+        if not db.get(PriceItem, c): items.append(PriceItem(code=c, section=s, audience=aud, name=name, price=rupees * 100, refundable=ref,
+                                                     active=approved(s, rupees * 100, ref), order_no=n))
     db.add_all(items); db.flush()
     db.add(PriceBookVersion(version=1, snapshot=_snap(db.scalars(select(PriceItem))), note="Appendix B launch prices", by="system")); db.flush()
     return 1
@@ -281,6 +291,8 @@ def publish(b: PublishIn, a: M.User = Depends(perm("pricing.approve")), db: Sess
     drafts = db.scalars(select(PriceItem).where(PriceItem.draft.is_not(None))).all()
     drafts = [i for i in drafts if i.draft]
     if not drafts: raise HTTPException(409, "No drafts to publish")
+    if bad := [i.code for i in drafts if i.draft.get("active", i.active) and not approved(i.section, i.draft.get("price", i.price), i.refundable)]:
+        raise HTTPException(409, f"Outside the approved live prices (services ₹1–₹9, credit packs ₹10–₹1,000, verification ₹49) — keep these off: {', '.join(bad)}"[:300])
     from . import makerchecker as MC  # a price change is a policy change: second person when maker-checker is on
     if (g := MC.gate(db, a, "policy", "prices.publish", b.model_dump(), 0, f"publish {len(drafts)} price changes: {b.note}"[:300])): return g
     for i in drafts:
@@ -307,7 +319,7 @@ def rollback(b: RollbackIn, a: M.User = Depends(perm("pricing.approve")), db: Se
     if (g := MC.gate(db, a, "policy", "prices.rollback", b.model_dump(), 0, f"roll prices back to v{b.version}")): return g
     for i in db.scalars(select(PriceItem)):
         s = x.snapshot.get(i.code)
-        if s: i.price, i.active, i.name = s["price"], s["active"], s["name"]
+        if s: i.price, i.active, i.name = s["price"], s["active"] and approved(i.section, s["price"], i.refundable), s["name"]
         else: i.active = False  # added after that version: switched off, not deleted
         i.draft, i.draft_by, i.updated_at = None, "", M.now_ms()
     v = _new_version(db, a, f"rollback to v{b.version}")

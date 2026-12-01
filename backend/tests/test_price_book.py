@@ -15,13 +15,16 @@ def _pay(client, r):
     client.post(r["payUrl"][r["payUrl"].index("/sandbox/"):], data={"result": "paid"})
 
 
-def test_appendix_b_seeded_active(client, riya):
+def test_appendix_b_seeded_active(client, riya, admin):
     r = client.get("/pricing").json()
     codes = {i["code"]: i for i in r["items"]}
-    assert len(codes) == len(PB.SEED) and r["gstInclusive"] and r["minDirect"] == 1000
+    every = {i["code"]: i for i in client.get("/admin/prices", headers=admin).json()["items"]}
+    assert len(every) == len(PB.SEED) and r["gstInclusive"] and r["minDirect"] == 1000
+    # only the approved amounts are live (develop's tests/test_pricing_policy.py, owner spec 28 Nov); the rest exist as disabled sandbox SKUs
+    assert set(codes) == {c for c, i in every.items() if i["active"]} and set(codes) < set(every)
     assert codes["jobs.individual_job_posting"]["price"] == 500
     assert codes["verification.company_verification_review"]["price"] == 4900 and codes["verification.company_verification_review"]["refundable"]
-    assert codes["company_installs.target_1000000_installations"]["price"] == 999900
+    assert every["company_installs.target_1000000_installations"]["price"] == 999900 and not every["company_installs.target_1000000_installations"]["active"]
     assert codes["installs.target_10_installations"]["note"] == "Target, not guaranteed"
     assert [i["price"] for i in r["items"] if i["section"] == "credit_packs"] == [1000, 2500, 5000, 10000, 25000, 50000, 100000]
     assert client.get("/pricing?section=meetings").json()["items"][0]["section"] == "meetings"
