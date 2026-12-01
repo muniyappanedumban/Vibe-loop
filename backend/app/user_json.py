@@ -101,6 +101,7 @@ SETTINGS = {
         "schedule": D({"on": B, "from": HOUR, "to": HOUR, "tzOffsetMin": I(-10**6, 10**6), "days": L(I(0, 6))})}))}),
     "storageTools": D({"warnBytes": N, "overrides": D(every=F("photos", "videos"))}),
     "personalization": D({"activity": B, "crossModule": B, "at": N, "resetAt": N}, closed={"activity": False, "crossModule": False}),
+    "mediaPrefs": D({"autoplay": S}),   # /me/media-prefs: always | wifi | never
     "nominee": D({"name": S, "relationship": S, "contact": S, "at": N}),
     "safeSearch": B, "allowDuets": B, "showSettingsSearch": B, "recallClearedAt": N, "minPayout": N, "lang": S, "language": S,
     "restrictedUntil": N, "suspendedAt": N, "deleteAt": N, "deleteRequestedAt": N, "deleteMovedAt": N, "deletedAt": N, "deletedBy": S, "guardianConsent": ANY,
@@ -125,7 +126,7 @@ SHAPES = {"settings": D(SETTINGS, closed={"allowDuets": False}), "social": D(SOC
 # SERVER: kept by the server. Clients can neither write nor see them ("totp…" and "_…" names are always server-only).
 SERVER = {"settings": {"restrictedUntil", "suspendedAt", "deleteAt", "deleteRequestedAt", "deleteMovedAt", "deletedAt", "deletedBy", "guardianConsent"}, "social": set()}
 # OWN_ROUTE: written only by their validated, audited routes; the free-form writers drop them (not refuse: older builds echo everything back).
-OWN_ROUTE = {"settings": {"nominee", "personalization", "hush", "push", "privacyRules", "notifRules", "focus", "storageTools", "safeSearch", "allowDuets", "recallClearedAt", "pushPausedUntil", "chatLists", "starLabels", "postDefaults", "privateChats", "digest", "gamesOff", "discovery"}, "social": {"adPrefs", "savedSearches", "screenProtect"}}
+OWN_ROUTE = {"settings": {"mediaPrefs", "nominee", "personalization", "hush", "push", "privacyRules", "notifRules", "focus", "storageTools", "safeSearch", "allowDuets", "recallClearedAt", "pushPausedUntil", "chatLists", "starLabels", "postDefaults", "privateChats", "digest", "gamesOff", "discovery"}, "social": {"adPrefs", "savedSearches", "screenProtect"}}
 CLIENT = {"settings": {"quietHours", "activity", "minPayout", "lang", "language", "showSettingsSearch"},
           "social": {"privacy", "reactionPack", "lessons", "reminders", "profileMood", "interests", "onboarding", "vibe", "vibeQuiz", "feedDial"}}
 
