@@ -1,3 +1,4 @@
+import { lensOf } from '../lib/config';
 import { useLiveSync } from '../lib/sync';
 // Drift — discovery grid (Explore): search, trending tags, a 3-column grid of Drops & Flicks, Hoods to join.
 import { Pop, Rise, Shine } from '../lib/motionKit';
@@ -42,7 +43,7 @@ export function Explore({ navigation }: any) {
       <View style={s.grid}>
         {grid.map((p, i) => (
           <Rise motionKey="glow.explore_grid" index={i} key={p.id} style={[s.cell, i % 7 === 0 && s.big]}><Pressable accessibilityRole="button" onPress={() => navigation.navigate('Comments', { id: p.id })} accessibilityLabel={p.text}>
-            <Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} h={i % 7 === 0 ? 250 : 124} radius={4}>
+            <Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={i % 7 === 0 ? 250 : 124} radius={4}>
               {(p as any).mediaKind === 'video' || p.kind === 'motion' ? <View style={s.badge}><Icon name="play" size={12} color="#fff" /></View> : null}
             </Media>
           </Pressable></Rise>))}

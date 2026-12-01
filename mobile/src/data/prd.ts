@@ -172,7 +172,7 @@ One-time signed approval token required for every publish|ReleaseGate
 Full publishing recovery states with proof|
 Always-available manual export fallback|
 Sequential public storytelling mode|
-Creator-controlled visibility (public / unlisted / supporters only)|ReleaseGate
+Creator-controlled visibility (public / unlisted / supporters only)|
 Different captions per distribution surface|
 Auto-generated release notes from Loop insights|
 Public content remains linked to original private learnings|

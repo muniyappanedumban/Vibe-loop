@@ -1,3 +1,4 @@
+import { visibleSections } from '../lib/creatorGrowth';
 import { sectionOn } from '../lib/sectionSwitches';
 import { CollapsibleSection, SectionsToolbar } from '../components/Collapsible';
 import { Fx, useMotion } from '../lib/motion';
@@ -7,6 +8,7 @@ import { switchModule } from '../components/ModuleSwitch';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
 import { SettingsFinder, SettingsSearchToggle } from './SettingsFinder';
+import { useAppLock } from '../lib/appLock';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect, Path, Circle } from 'react-native-svg';
@@ -14,12 +16,13 @@ import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, NotReady, useToast, Field, Bar, Segmented } from '../components/UI';
 import { QuickTapEditor } from '../components/QuickTaps';
 import { a11yPrefs, setA11y, appearanceMode, setAppearance, AppearanceMode } from '../theme/appearance';
+import { useVibeLite, vibeLiteOn, loadVibeLite, restoreIfOff } from '../lib/vibeLite';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS } from '../lib/vibemoji';
 import { useSocial, creator, CREATORS, compact } from '../store/useSocial';
 import { useStore } from '../store/useStore';
-import { useSession, online } from '../lib/api';
+import { useSession, online, call } from '../lib/api';
 import { readPrivate, savePrivate } from '../lib/privateAccount';
 import { REPORT_CHIPS } from '../lib/report';
 import { privateDeps } from '../lib/privateDeps';
@@ -88,6 +91,19 @@ export function Growth() {
   );
 }
 
+// R44 #6: the person's defaults for new Drops (vibeloop2 d3c20a46). Shown only while VibeLoop offers the switches (available).
+function PostDefaults() {
+  const [d, setD] = useState<{ likesOff: boolean; commentsOff: boolean; available: boolean } | null>(null); const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { if (online()) call<any>('GET', '/me/post-defaults').then(setD).catch(() => setD(null)); }, []);
+  if (!d?.available) return null;
+  const put = (k: 'likesOff' | 'commentsOff', v: boolean) => call<any>('PUT', '/me/post-defaults', { [k]: v }).then((r: any) => setD(x => x ? { ...x, ...r, [k]: r?.[k] ?? v } : x)).catch((e: any) => setErr(e?.message ?? 'Not changed'));
+  return <>
+    <Row icon="heart" title="New Drops: likes off" sub="Your new posts start with likes turned off" right={<Toggle value={d.likesOff} onChange={v => put('likesOff', v)} label="New Drops start with likes off" />} />
+    <Row icon="comment" title="New Drops: comments off" sub="Your new posts start with comments turned off" right={<Toggle value={d.commentsOff} onChange={v => put('commentsOff', v)} label="New Drops start with comments off" />} />
+    {err ? <Text style={[T.small, { color: C.danger }]} accessibilityRole="alert">{err}</Text> : null}
+  </>;
+}
+
 export function Trust({ navigation }: any) {
   const st = useSocial(); const p = st.privacy; const [w, setW] = useState(''); const { toast, show } = useToast();
   const live = online(); const account = useSession(x => x.activeId); const [priv, setPrivState] = useState<boolean | null | undefined>(); const asked = useRef(0);
@@ -106,6 +122,7 @@ export function Trust({ navigation }: any) {
           <Row icon="lock" title="Private account" sub={live && priv === undefined ? 'Loading' : live && priv === null ? 'Not loaded. Tap here to try again.' : 'Only approved followers see your posts'} onPress={priv === null && live ? load : undefined}
             right={live && typeof priv !== 'boolean' ? undefined : <Toggle value={live ? !!priv : p.privateAccount} onChange={setPriv} label="Private account" />} />
           <Row icon="heart" title="Hide reaction counts" sub="Others don’t see how many reactions your posts have; you still do" right={<Toggle value={p.hideLikes} onChange={v => st.setPrivacy('hideLikes', v)} label="Hide reaction counts from others" />} />
+          <PostDefaults />
         </Card>
         <CollapsibleSection screen="Trust" id="comment-guard" index={0} title="Comment Guard">
           <Card>
@@ -142,6 +159,26 @@ const SET_SECTIONS = [
   { key: 'monetisation', t: 'Monetisation', d: 'Payout details and minimum', icon: 'wallet' },
   { key: 'audit', t: 'Audit trail', d: 'Everything you did on this device', icon: 'shield' },
 ];
+function AppLockCard() {  // curated #014
+  const l = useAppLock(); const { toast, show } = useToast();
+  const set = (c: { on?: boolean; afterSec?: number }) => l.set(c).then(e => show(e ?? (c.on === undefined ? 'Saved' : c.on ? 'App lock on' : 'App lock off'), e ? 'err' : 'ok'));
+  return (
+    <Card style={{ marginBottom: 12 }}>
+      {toast}
+      <Row icon="lock" title="App lock" sub="Ask for your fingerprint, face or phone passcode to open VibeLoop" right={<Toggle value={l.on} onChange={v => set({ on: v })} label="App lock" />} />
+      {l.on ? <Segmented options={[{ key: '0', label: 'Immediately' }, { key: '60', label: '1 min' }, { key: '300', label: '5 min' }, { key: '1800', label: '30 min' }]} value={String(l.afterSec)} onChange={(v: string) => set({ afterSec: Number(v) })} /> : null}
+    </Card>
+  );
+}
+function LiteCard() {  // EM-14-016 / EM-18-013/016
+  const l = useVibeLite(); const { toast, show } = useToast();
+  return (
+    <Card style={{ marginBottom: 12 }}>
+      {toast}
+      <Row icon="bolt" title="Vibe Lite (data saver)" sub="Smaller uploads (720p), no auto-download of chat media on mobile data, videos don't autoplay. Off puts your settings back." right={<Toggle value={l.on} onChange={v => { if (!l.busy) l.set(v).then(e => show(e ?? (v ? 'Vibe Lite on' : 'Vibe Lite off — settings restored'), e ? 'err' : 'ok')); }} label="Vibe Lite" />} />
+    </Card>
+  );
+}
 function AppearanceCard() {
   const [m, setM] = useState<AppearanceMode>(appearanceMode()); const moTheme = useMotion('both.theme_toggle');
   return (
@@ -168,6 +205,10 @@ function AccessibilityCard() {
   );
 }
 export function SettingsHub({ navigation }: any) {
+  const growthOn = useConfig(x => visibleSections({ features: x.cfg.features as any, defaults: (x.cfg as any).defaults }, 'glow').length > 0);   // R62 (OFF)
+  const gamesHubOn = useConfig(x => x.cfg.features.chatGames === true);   // R51 (OFF)
+  const safeOn = useConfig(x => x.cfg.features.vibeSafe === true);   // OFF by default
+  const liteOn = useConfig(x => vibeLiteOn(x.cfg.features)); useEffect(() => { if (liteOn) loadVibeLite(); else restoreIfOff(false); }, [liteOn]);   // switch off by VibeLoop → the person's own settings come back   // OFF by default
   const feats = useConfig(c => c.cfg.features);
   const menuCfg = useConfig(c => (c.cfg as any).menus?.settings) as any[] | undefined; const strings = useConfig(c => (c.cfg as any).languages?.strings) as Record<string, string> | undefined;
   const cfgRoutes = new Set((menuCfg ?? []).filter((x: any) => x.route).map((x: any) => x.route)); const keep = (r: string) => !menuCfg?.length || !cfgRoutes.has(r);
@@ -176,6 +217,8 @@ export function SettingsHub({ navigation }: any) {
       <SyncCard navigation={navigation} />
       <Header title="Control Room" sub="Everything, in one place" />
       <SettingsFinder navigation={navigation} side="glow" />
+      {liteOn ? <LiteCard /> : null}
+      <AppLockCard />
       <QuickTapEditor />
       <SectionsToolbar screen="SettingsHub" />
       <CollapsibleSection screen="SettingsHub" id="settings" index={0} title="Settings" summary={SET_SECTIONS.length}>
@@ -196,6 +239,7 @@ export function SettingsHub({ navigation }: any) {
       <Card>
         {keep('ContentHub') ? <Row icon="bulb" tint={C.violet} title="Help & Support" sub="Help Hub, House Rules, Privacy Promise, SOS Lane, Hit Us Up" onPress={() => navigation.navigate('ContentHub')} /> : null}
         {keep('SpeakUp') ? <Row icon="flag" tint={C.danger} title="Speak Up" sub="Report harassment, violations, scams" onPress={() => navigation.navigate('SpeakUp')} /> : null}
+        {keep('VibeSafe') && safeOn ? <Row icon="shield" tint={C.danger} title="Vibe Safe" sub="Scam warning signs, reporting, cyber-crime help (1930)" onPress={() => navigation.navigate('VibeSafe')} /> : null}
         {keep('GlowExtras') ? <Row icon="spark" tint={C.violet} title="Glow Extras" sub="Daily Spark, Time Capsules, Kudos" onPress={() => navigation.navigate('GlowExtras')} /> : null}
         {keep('Outbox') ? <Row icon="send" tint={C.violet} title="Outbox" sub="Offline posts, messages & uploads" onPress={() => navigation.navigate('Outbox')} /> : null}
         {keep('Accounts') ? <Row icon="users" tint="#14B88D" title="Five Faces" sub="Switch between up to 5 @IDs" onPress={() => navigation.navigate('Accounts')} /> : null}
@@ -206,7 +250,11 @@ export function SettingsHub({ navigation }: any) {
       </CollapsibleSection>
       <CollapsibleSection screen="SettingsHub" id="privacy-wellbeing" index={4} title="Privacy & wellbeing">
       <Card>
+        {keep('ScreenProtection') ? <Row icon="lock" tint={C.violet} title="Screenshot protection" sub="Private posts and Blinks, where your phone allows it" onPress={() => navigation.navigate('ScreenProtection')} /> : null}
+        {keep('DataUse') ? <Row icon="lock" tint={C.violet} title="What uses your data" sub="Optional features and whether their data stays on this phone" onPress={() => navigation.navigate('DataUse')} /> : null}
         {keep('PrivacyDashboard') ? <Row icon="eye" tint={C.violet} title="Privacy dashboard" sub="What we hold about you, devices, who saw your Blinks" onPress={() => navigation.navigate('PrivacyDashboard')} /> : null}
+        {growthOn ? <Row icon="chart" tint={C.pink} title="Creator Growth" sub="Guides, reach over time, audience growth" onPress={() => navigation.navigate('CreatorGrowth', { mode: 'glow' })} /> : null}
+        {gamesHubOn ? <Row icon="star" tint={C.violet} title="Games" sub="30 classic and new games" onPress={() => navigation.navigate('GamesHub')} /> : null}
         {keep('Wellbeing') ? <Row icon="clock" tint="#14B88D" title="Wellbeing" sub="Daily limit, break reminders, bedtime, quiet mode" onPress={() => navigation.navigate('Wellbeing')} /> : null}
         {keep('CreatorInsights') ? <Row icon="chart" tint={C.pink} title="Creator insights" sub="Views, engagement, followers, earnings" onPress={() => navigation.navigate('CreatorInsights')} /> : null}
         {keep('BlinkArchive') ? <Row icon="archive" tint={C.tangerine} title="Blink archive & highlights" sub="Expired Blinks, profile highlights, stickers" onPress={() => navigation.navigate('BlinkArchive')} /> : null}
@@ -217,6 +265,8 @@ export function SettingsHub({ navigation }: any) {
       <Card>
         {keep('Boosts') && sectionOn('Boosts', feats) ? <Row icon="bolt" tint={C.violet} title="My Boosts" sub="Boosted Drops & Blinks · paid vs organic reach" onPress={() => navigation.navigate('Boosts')} /> : null}
         {keep('Business') && sectionOn('Business', feats) ? <Row icon="chart" tint={C.violet} title="Ads Manager" sub="Promote your business on Glow" onPress={() => navigation.navigate('Business')} /> : null}
+        <Row icon="star" tint={C.violet} title="My plan" sub="What you have, until when, change or cancel" onPress={() => navigation.navigate('Subscription')} />
+        <Row icon="user" tint={C.violet} title="My memberships" sub="Creators you joined, until when, cancel" onPress={() => navigation.navigate('Memberships')} />
         {keep('AccountMode') ? <Row icon="user" tint={C.violet} title="Account mode" sub="General, Professional or Organisation" onPress={() => navigation.navigate('AccountMode')} /> : null}
         {keep('FeedPrefs') ? <Row icon="spark" tint={C.violet} title="Stream preferences" sub="Interests, dial, hidden posts, search history" onPress={() => navigation.navigate('FeedPrefs')} /> : null}
         {keep('AdPreferences') ? <Row icon="shop" tint={C.violet} title="Ad preferences" sub="Personalised ads, hide & report" onPress={() => navigation.navigate('AdPreferences')} /> : null}

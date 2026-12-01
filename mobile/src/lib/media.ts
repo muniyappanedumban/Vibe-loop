@@ -101,6 +101,6 @@ export function useMediaTray(max = 10) {
   /** Per-item edits for the API (null where unedited); null when nothing is edited at all. */
   const apiEdits = (): (ApiEdit | null)[] | null => { const l = t.items.map(x => toApiEdit(x.edit, x.file.width, x.file.height)); return l.some(Boolean) ? l : null; };
   const progress = items.length ? items.reduce((a, x) => a + (x.status === 'done' ? 1 : x.progress), 0) / items.length : 0;
-  return { items, locked, hold: t.hold, isLocked: () => t.locked, add: t.add, addRemote: t.addRemote, remove: t.remove, replace: t.replace, move: t.move, clear: t.clear, setEdit: t.setEdit, editAll: t.editAll,
+  return { items, locked, hold: t.hold, isLocked: () => t.locked, add: t.add, addRemote: t.addRemote, remove: t.remove, replace: t.replace, swapRemote: t.swapRemote, current: () => t.items, move: t.move, clear: t.clear, setEdit: t.setEdit, editAll: t.editAll,
     apiEdits, uploadAll: t.uploadAll, retry: t.retry, progress, full: items.length >= max, max };
 }

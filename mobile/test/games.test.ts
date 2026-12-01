@@ -20,7 +20,14 @@ test('team quiz: teams alternate, right answers score', () => {
 test('every game: a route, a web screenshot entry, root and board testIDs; console entry in chat; plain views only', () => {
   const screens = read('screens/Games.tsx'); const routes = read('navigation/routes.ts');
   for (const g of GAMES) { assert.match(screens, new RegExp(`export function ${g.route}\\(`)); assert.match(routes, new RegExp(`name: '${g.route}'`)); assert.match(screens, new RegExp(`testID="game-${g.id}"`)); assert.match(screens, new RegExp(`testID="game-${g.id}-board"`)); }
-  assert.match(routes, /name: 'GameConsole'/); assert.match(read('chat/screens/Chats.tsx'), /gamesOnNow \? <CChip[^\n]*navigate\('GameConsole'/);
+  assert.match(routes, /name: 'GameConsole'/); assert.match(screens, /testID=\{`game-tile-\$\{g\.id\}`\}/);   // vibeloop6 clicks these for the in-page mount/unmount check assert.match(read('chat/screens/Chats.tsx'), /gamesOnNow \? <CChip[^\n]*navigate\('GameConsole'/);
   assert.doesNotMatch(screens, /canvas|WebGL|Canvas|three|Skia/);
   assert.match(screens, /nothing is sent to the chat/); assert.match(screens, /useEffect\(\(\) => stop, \[\]\)/); assert.match(screens, /onPress=\{\(\) => \{ stop\(\); setSeed/);
+});
+test('R44 #5 one chat list: Glow buttons open the pair chat labelled glow; the list badges it; no second chat system', () => {
+  const u = fs.readFileSync(new URL('../src/chat/useChat.ts', import.meta.url), 'utf8');
+  assert.match(u, /newConv\(members: string\[\], title\?: string, module: 'hush' \| 'glow' = 'hush'\)/); assert.match(u, /'\/conv', \{ members, title, module \}/);
+  assert.match(fs.readFileSync(new URL('../src/screens/Hub.tsx', import.meta.url), 'utf8'), /newConv\(\[id\], undefined, 'glow'\)/);
+  assert.match(fs.readFileSync(new URL('../src/screens/Social.tsx', import.meta.url), 'utf8'), /newConv\(\[sp\.by\], undefined, 'glow'\)/);
+  assert.match(fs.readFileSync(new URL('../src/chat/screens/Chats.tsx', import.meta.url), 'utf8'), /c\.module === 'glow' \?/);
 });

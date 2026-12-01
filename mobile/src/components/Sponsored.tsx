@@ -1,3 +1,5 @@
+import { AudioPlayer } from './AudioPlayer';
+import { adAreaQuery } from '../lib/adArea';
 // #74 In-app ad surfaces — Glow only. Sponsored cards for the feed and explore, a full-screen sponsored page for Flicks
 // and Blinks. Every ad shows a clear "Sponsored" label with Why this ad · Hide · Report. Events go to the server with the
 // sealed delivery token: impression on show, view after ≥2 s on screen, click on the call to action.
@@ -7,7 +9,7 @@
 // Glow places still render nothing while Hush is open, and Hush places render nothing in Glow.
 import { sendReport, reportWords, ReportState } from '../lib/report';
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, Image, Linking, StyleSheet } from 'react-native';
+import { View, Text, Pressable, Image, Linking, StyleSheet, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { C, S, T } from '../theme/tokens';
 import { CC } from '../chat/theme';   // Hush rows use the Hush palette
@@ -33,7 +35,7 @@ export function useAd(place: Place) {
   useEffect(() => {
     if (!on || (mod === 'chat') !== isHush(place) || !online()) { setAd(null); return; }   // each side only asks for its own places
     let alive = true;
-    Promise.all([call<any>('GET', `/ads/slot?place=${place}`), loadHidden()]).then(([r]) => { const a: Ad | null = r?.ad ?? null; if (alive) setAd(a && !hidden!.has(a.campaignId ?? a.id ?? '') ? a : null); }).catch(() => alive && setAd(null));
+    Promise.all([adAreaQuery(place, Platform.OS).then(q => call<any>('GET', `/ads/slot?place=${place}${q}`)), loadHidden()]).then(([r]) => { const a: Ad | null = r?.ad ?? null; if (alive) setAd(a && !hidden!.has(a.campaignId ?? a.id ?? '') ? a : null); }).catch(() => alive && setAd(null));
     return () => { alive = false; };
   }, [on, mod, place]);
   return (mod === 'chat') !== isHush(place) ? null : ad;
@@ -82,7 +84,9 @@ function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad
 export function SponsoredCard({ place }: { place: 'feed' | 'explore' }) {
   const ad0 = useAd(place); const [gone, setGone] = useState(false); const ad = gone ? null : ad0; useAdEvents(ad); const menu = useState<'menu' | 'why' | null>(null);
   if (!ad) return null;
-  const img = abs(ad.mediaUrl);
+  const cr = (ad as any).creative as { format?: string; style?: string | null; media?: { url: string; kind: string; durationSec?: number }[] } | null;   // server 39a84bc1 formats
+  const snd = cr?.media?.find(m => m.kind === 'audio'); const cover = cr?.media?.find(m => m.kind === 'image');
+  const img = abs(cover?.url ?? ad.mediaUrl); const textAd = cr?.format === 'text'; const ts = TEXT_LOOK[cr?.style ?? 'classic'] ?? TEXT_LOOK.classic;
   return (
     <Card style={{ marginBottom: 16, padding: 0 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12 }}>
@@ -92,9 +96,10 @@ export function SponsoredCard({ place }: { place: 'feed' | 'explore' }) {
       </View>
       <AdMenu ad={ad} place={place} onHide={() => setGone(true)} part="panel" state={menu} />
       {img ? <Image source={{ uri: img }} style={{ width: '100%', height: 220 }} resizeMode="cover" accessibilityLabel={ad.title ?? 'Sponsored image'} /> : null}
-      <View style={{ padding: 12 }}>
-        {ad.title ? <Text style={T.h3}>{ad.title}</Text> : null}
-        {ad.body ? <Text style={[T.small, { marginTop: 4 }]}>{ad.body}</Text> : null}
+      {snd ? <View style={{ paddingHorizontal: 12 }}><AudioPlayer url={abs(snd.url)!} title={ad.title || 'Sponsored audio'} sub={ad.sponsor} durationSec={snd.durationSec} /></View> : null}   {/* plays only on tap: AudioPlayer never autoplays */}
+      <View style={[{ padding: 12 }, textAd && { margin: 12, borderRadius: 14, backgroundColor: ts.bg, borderLeftWidth: ts.bar ? 6 : 0, borderLeftColor: ts.bar }]}>
+        {ad.title ? <Text style={[T.h3, textAd && { color: ts.fg, fontSize: 20 }]}>{ad.title}</Text> : null}
+        {ad.body ? <Text style={[T.small, { marginTop: 4 }, textAd && { color: ts.fg, fontSize: 15 }]}>{ad.body}</Text> : null}
         {ad.url ? <Btn small kind="ink" title={ad.cta || 'Learn more'} icon="link" style={{ marginTop: 10 }} onPress={() => { event(ad, 'click'); Linking.openURL(ad.url!).catch(() => {}); }} /> : null}
       </View>
     </Card>
@@ -121,6 +126,11 @@ export function SponsoredPage({ ad, place, height, onHide }: { ad: Ad; place: 'f
   );
 }
 
+/** Text-ad templates (server TEXT_STYLES; same names as the Ads Manager website). */
+export const TEXT_LOOK: Record<string, { bg: string; fg: string; bar?: string }> = {
+  classic: { bg: C.bg, fg: C.ink }, bold: { bg: '#111111', fg: '#ffffff' }, spotlight: { bg: '#6D28D9', fg: '#ffffff' }, minimal: { bg: 'transparent', fg: C.ink },
+  announcement: { bg: C.bg, fg: C.ink, bar: '#2563EB' }, offer: { bg: '#FEF3C7', fg: '#422006' }, hiring: { bg: C.bg, fg: C.ink, bar: '#059669' }, event: { bg: '#EEF2FF', fg: '#1E1B4B' },
+};
 const st = StyleSheet.create({
   logo: { width: 34, height: 34, borderRadius: 17, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' },
   menu: { position: 'absolute', right: 0, top: 26, width: 230, backgroundColor: C.surface, borderRadius: 14, borderWidth: 1, borderColor: C.line, zIndex: 20, elevation: 8, shadowColor: '#0E1838', shadowOpacity: 0.15, shadowRadius: 12 },

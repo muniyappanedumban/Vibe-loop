@@ -24,3 +24,16 @@ def test_font_files_and_licence_are_shipped():
     d = pdf_fonts._DIR
     assert os.path.exists(os.path.join(d, "OFL.txt"))
     for n in ("NotoSans", *pdf_fonts.SCRIPTS): assert os.path.getsize(os.path.join(d, f"{n}-Regular.ttf")) > 50_000
+
+
+def test_indic_text_is_shaped_when_harfbuzz_is_installed():
+    """Owner 'yes harfbuzz' (1 Dec): with uharfbuzz present, reportlab shapes Devanagari/Telugu/Tamil, so conjuncts join."""
+    import os, pytest
+    hb = pytest.importorskip("uharfbuzz")
+    from reportlab.pdfbase.ttfonts import TTFont
+    from app import pdf_fonts
+    for name in ("NotoSansDevanagari", "NotoSansTelugu"):
+        f = TTFont(name + "_t", os.path.join(pdf_fonts._DIR, f"{name}-Regular.ttf")); assert getattr(f, "shapable", False), name
+    font = hb.Font(hb.Face(hb.Blob.from_file_path(os.path.join(pdf_fonts._DIR, "NotoSansDevanagari-Regular.ttf"))))
+    b = hb.Buffer(); b.add_str("क्षत्रिय"); b.guess_segment_properties(); hb.shape(font, b, {})
+    assert len(b.glyph_infos) < len("क्षत्रिय")   # the conjuncts became joined glyphs

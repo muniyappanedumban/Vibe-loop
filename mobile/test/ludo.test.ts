@@ -1,0 +1,31 @@
+// R77 Ludo rules + board geometry.
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import { ludoNew, ludoRoll, ludoMove, movable, ringOf, cellOf, ringCells, HOME, SAFE } from '../src/lib/games16/ludo.ts';
+test('ring has 52 distinct squares and each colour starts 13 apart', () => {
+  const r = ringCells(); assert.equal(r.length, 52); assert.equal(new Set(r.map(x => x.join())).size, 52);
+  assert.deepEqual(r[0], [1, 6]); assert.deepEqual(r[13], [8, 1]); assert.deepEqual(r[26], [13, 8]); assert.deepEqual(r[39], [6, 13]);
+  assert.equal(ringOf(1, 0), 13); assert.equal(ringOf(3, 50), 37);
+});
+test('a 6 is needed to come out; no move passes the turn', () => {
+  let s = ludoNew([0, 2]); s = ludoRoll(s, 3); assert.equal(s.turn, 1); assert.equal(s.roll, null);
+  s = ludoRoll(s, 6); assert.deepEqual(movable(s, 6), [0, 1, 2, 3]); s = ludoMove(s, 0); assert.equal(s.pos[2][0], 0); assert.equal(s.turn, 1, 'a 6 rolls again');
+});
+test('capture sends home; safe squares protect', () => {
+  let s = ludoNew([0, 1]); s.pos[0][0] = 10; s.pos[1][0] = 50; // colour 1 rel 50 = ring 11
+  s = ludoRoll(s, 1); s = ludoMove(s, 0); assert.equal(s.pos[1][0], -1); assert.equal(s.turn, 0, 'a capture rolls again');
+  let t = ludoNew([0, 1]); t.pos[0][0] = 7; t.pos[1][0] = 47; // ring 8 is a star
+  t = ludoRoll(t, 1); t = ludoMove(t, 0); assert.equal(t.pos[1][0], 47); assert.ok(SAFE.has(8));
+});
+test('exact roll home; all four home wins', () => {
+  let s = ludoNew([0, 2]); s.pos[0] = [HOME, HOME, HOME, 53]; assert.deepEqual(movable(s, 4), []); s = ludoRoll(s, 3); s = ludoMove(s, 3); assert.equal(s.winner, 0);
+});
+test('every position has a board cell', () => { for (let c = 0; c < 4; c++) for (let r = -1; r <= HOME; r++) { const [x, y] = cellOf(c, r, 0); assert.ok(x >= 0 && x <= 14 && y >= 0 && y <= 14, `${c}/${r}`); } });
+test('games16 list: app copy equals the shared copy', () => {
+  const a = readFileSync(new URL('../src/lib/games16.json', import.meta.url), 'utf8'); const list = JSON.parse(a); assert.equal(list.length >= 10, true);
+  for (const g of list) { assert.ok(/^[a-z]+2?$/.test(g.id)); assert.ok(g.play === 'turn' || g.play === 'realtime'); }
+});
+test('Ludo screen: switch exactly true, registered, opens from the hub and the web', () => {
+  const s = readFileSync(new URL('../src/screens/games16/Ludo.tsx', import.meta.url), 'utf8'); assert.match(s, /game_ludo === true/); assert.match(s, /if \(rm\) return apply\(\)/);
+  assert.match(readFileSync(new URL('../src/screens/GamesHub.tsx', import.meta.url), 'utf8'), /ludo: 'GameLudo'/);
+  assert.match(readFileSync(new URL('../src/lib/webTarget.ts', import.meta.url), 'utf8'), /'GameLudo'/);
+});

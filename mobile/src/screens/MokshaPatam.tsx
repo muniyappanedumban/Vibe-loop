@@ -1,0 +1,94 @@
+// R75 showcase: Moksha Patam, the traditional Indian snakes-and-ladders, drawn in code (react-native-svg): a painted board, our own
+// snake "Naga" and ladders, a lotus at 100, player tokens with the real person's name and initial, a rolling die, hop-by-hop moves and a
+// win celebration. Reduce Motion: moves and the die change at once. Same rules and switch as before (game_snakeladder, OFF by default).
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, Pressable, Animated, useWindowDimensions } from 'react-native';
+import Svg, { Rect, Text as SText, Path, Line, Circle, G, Defs, LinearGradient, Stop, Ellipse } from 'react-native-svg';
+import { Screen, Btn } from '../components/UI';
+import { C, T, S } from '../theme/tokens';
+import { useConfig } from '../lib/config';
+import { useSession } from '../lib/api';
+import { gamesOn } from '../lib/games';
+import { slNew, slMove, JUMPS, type SL } from '../lib/games5/snakeLadder';
+import { cellXY, hopPath, snakePath, ladder, isDark } from '../lib/games5/mokshaGeo';
+import { useReduceMotion, Celebrate } from '../lib/motion';
+import { DUR, EASE } from '../theme/motionTokens';
+
+const SAFFRON = '#F4A62A', CREAM = '#FFF3DC', TERRA = '#C8553D', LEAF = '#2F8F5B', INDIGO = '#2B2D6E';
+const TOKEN = ['#3E63DD', '#E5484D', '#30A46C', '#B05CE0'];
+const PIPS: Record<number, [number, number][]> = { 1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2, 2]], 4: [[0, 0], [2, 0], [0, 2], [2, 2]], 5: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]], 6: [[0, 0], [2, 0], [0, 1], [2, 1], [0, 2], [2, 2]] };
+
+export function Die({ n, spin }: { n: number; spin: Animated.Value }) {
+  const rot = spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
+  return <Animated.View style={{ transform: [{ rotate: rot }] }} accessibilityLabel={`Die shows ${n}`}>
+    <Svg width={64} height={64} viewBox="0 0 64 64"><Rect x={4} y={4} width={56} height={56} rx={14} fill="#fff" stroke={INDIGO} strokeWidth={3} />
+      {PIPS[n].map(([c, r], i) => <Circle key={i} cx={18 + c * 14} cy={18 + r * 14} r={5} fill={n === 1 ? TERRA : INDIGO} />)}</Svg></Animated.View>;
+}
+
+/** Our own banner art: a rising sun over lotus petals. */
+function Banner({ w }: { w: number }) {
+  return <Svg width={w} height={86} viewBox={`0 0 ${w} 86`}>
+    <Defs><LinearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#FFB547" /><Stop offset="1" stopColor="#FF7A59" /></LinearGradient></Defs>
+    <Rect x={0} y={0} width={w} height={86} rx={20} fill="url(#sky)" />
+    <Circle cx={w - 60} cy={70} r={34} fill="#FFE3A3" opacity={0.9} />
+    {[-2, -1, 0, 1, 2].map(k => <Ellipse key={k} cx={w - 60 + k * 14} cy={78} rx={9} ry={20} fill="#F7B7C4" stroke="#fff" strokeWidth={1} transform={`rotate(${k * 18} ${w - 60 + k * 14} 78)`} />)}
+    <SText fontFamily="sans-serif" x={18} y={40} fontSize={26} fontWeight="800" fill="#fff">Moksha Patam</SText>
+    <SText fontFamily="sans-serif" x={18} y={62} fontSize={12} fill="#fff">Climb the ladders, dodge Naga, reach the lotus</SText>
+  </Svg>;
+}
+
+export function GameSnakes() {
+  const on = useConfig(x => gamesOn(x.cfg.features) && x.cfg.features.game_snakeladder === true);
+  const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const myName = (me as any)?.name || (me as any)?.handle || 'You';
+  const names = [myName, 'Friend'];
+  const { width } = useWindowDimensions(); const size = Math.min(width - 32, 380);
+  const [s, setS] = useState<SL>(() => slNew(2)); const [shown, setShown] = useState<number[]>([0, 0]); const [die, setDie] = useState(1); const [busy, setBusy] = useState(false); const [party, setParty] = useState(false);
+  const spin = useRef(new Animated.Value(0)).current; const rm = useReduceMotion(); const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  if (!on) return <Screen><Text style={T.small}>This game is turned off by VibeLoop.</Text></Screen>;
+
+  const roll = () => {
+    if (busy || s.winner != null) return; const r = 1 + Math.floor(Math.random() * 6); const next = slMove(s, r); const who = s.turn; const from = s.pos[who];
+    const finish = () => { setS(next); setShown(next.pos); setBusy(false); if (next.winner != null) setParty(true); };
+    if (rm) { setDie(r); finish(); return; }
+    setBusy(true); spin.setValue(0); Animated.timing(spin, { toValue: 1, duration: DUR.wobble, easing: EASE.out, useNativeDriver: true }).start(() => setDie(r));
+    const path = hopPath(from, r); const t0 = DUR.emphasis;
+    path.forEach((n, i) => timers.current.push(setTimeout(() => setShown(p => { const q = [...p]; q[who] = n; return q; }), t0 + i * DUR.micro)));
+    const after = t0 + path.length * DUR.micro + (JUMPS[from + r] ? DUR.settle : 0);
+    timers.current.push(setTimeout(finish, after));
+  };
+  const c = size / 10;
+  const jumps = Object.entries(JUMPS).map(([a, b]) => [Number(a), b] as const);
+  return <Screen><View testID="game-snakeladder">
+    <Banner w={size} />
+    <View testID="game-snakeladder-players" style={{ flexDirection: 'row', gap: S.sm, marginVertical: S.sm }}>
+      {names.map((n, i) => <View key={i} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, padding: S.sm, borderRadius: 14, backgroundColor: s.turn === i && s.winner == null ? '#FFF3DC' : C.surface, borderWidth: s.turn === i ? 2 : 1, borderColor: s.turn === i ? SAFFRON : C.line }}>
+        <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: TOKEN[i], alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '800' }}>{n.slice(0, 1).toUpperCase()}</Text></View>
+        <View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}</Text><Text style={T.small}>on {shown[i] || 'start'}</Text></View></View>)}
+    </View>
+    <View testID="game-snakeladder-board" style={{ alignSelf: 'center', borderRadius: 16, overflow: 'hidden', borderWidth: 3, borderColor: INDIGO }}>
+      <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+        {Array.from({ length: 100 }, (_, i) => i + 1).map(n => { const { x, y } = cellXY(n, size); const dark = isDark(n);   // a true checkerboard by row and column on screen
+          return <G key={n}><Rect x={x - c / 2} y={y - c / 2} width={c} height={c} fill={n === 100 ? '#FCE4EC' : dark ? SAFFRON : CREAM} opacity={dark ? 0.55 : 1} />
+            <SText fontFamily="sans-serif" x={x - c / 2 + 3} y={y - c / 2 + 10} fontSize={8} fill={INDIGO} opacity={0.7}>{n}</SText></G>; })}
+        {jumps.filter(([a, b]) => b > a).map(([a, b]) => { const L = ladder(cellXY(a, size), cellXY(b, size), c * 0.42);
+          return <G key={`l${a}`}>{L.rails.map((r, i) => <Line key={i} x1={r[0]} y1={r[1]} x2={r[2]} y2={r[3]} stroke="#8B5A2B" strokeWidth={3.5} strokeLinecap="round" />)}{L.rungs.map((r, i) => <Line key={`r${i}`} x1={r[0]} y1={r[1]} x2={r[2]} y2={r[3]} stroke="#B07A3F" strokeWidth={2.5} />)}</G>; })}
+        {jumps.filter(([a, b]) => b < a).map(([a, b], k) => { const h = cellXY(a, size), t = cellXY(b, size); const d = snakePath(h, t, c * 0.9 * (k % 2 ? 1 : -1));
+          return <G key={`s${a}`}><Path d={d} stroke={LEAF} strokeWidth={c * 0.34} strokeLinecap="round" fill="none" /><Path d={d} stroke="#9BE7A8" strokeWidth={c * 0.1} strokeDasharray="4 6" strokeLinecap="round" fill="none" />
+            <Circle cx={h.x} cy={h.y} r={c * 0.26} fill={LEAF} /><Circle cx={h.x - c * 0.09} cy={h.y - c * 0.06} r={2.2} fill="#fff" /><Circle cx={h.x + c * 0.09} cy={h.y - c * 0.06} r={2.2} fill="#fff" /><Path d={`M${h.x},${h.y + c * 0.2} l0,${c * 0.16} m0,0 l-3,4 m3,-4 l3,4`} stroke={TERRA} strokeWidth={1.5} /></G>; })}
+        {(() => { const { x, y } = cellXY(100, size); return [0, 1, 2, 3, 4, 5].map(k => <Ellipse key={k} cx={x} cy={y} rx={c * 0.14} ry={c * 0.34} fill="#F48FB1" opacity={0.85} transform={`rotate(${k * 30} ${x} ${y})`} />); })()}
+        {shown.map((p, i) => { if (!p) return null; const { x, y } = cellXY(p, size); const off = (i - 0.5) * c * 0.3;
+          return <G key={`t${i}`}><Circle cx={x + off} cy={y + 3} r={c * 0.27} fill="#0003" /><Circle cx={x + off} cy={y} r={c * 0.27} fill={TOKEN[i]} stroke="#fff" strokeWidth={2} /><SText fontFamily="sans-serif" x={x + off} y={y + 4} fontSize={11} fontWeight="800" fill="#fff" textAnchor="middle">{names[i].slice(0, 1).toUpperCase()}</SText></G>; })}
+      </Svg>
+    </View>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: S.lg, marginTop: S.md }}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Roll the die" onPress={roll} disabled={busy || s.winner != null}><Die n={die} spin={spin} /></Pressable>
+      <View style={{ minWidth: 0, flexShrink: 1 }}>
+        <Text style={{ fontWeight: '800', color: C.ink, fontSize: 16 }}>{s.winner != null ? `${names[s.winner]} reached the lotus!` : busy ? 'Moving…' : `${names[s.turn]}, tap the die`}</Text>
+        <Text style={T.small}>{s.last ? `Rolled ${s.last.roll}: ${s.last.from || 'start'} → ${s.last.to}${JUMPS[s.last.from + s.last.roll] ? (s.last.to > s.last.from + s.last.roll ? ' · up a ladder' : ' · Naga bit!') : ''}` : 'Exactly 100 wins. A 6 rolls again.'}</Text>
+      </View>
+    </View>
+    {s.winner != null ? <Btn kind="ghost" title="Play again" onPress={() => { setS(slNew(2)); setShown([0, 0]); setParty(false); }} style={{ marginTop: S.md }} /> : null}
+    <Celebrate show={party} emoji={['🪷', '✨', '🎉', '🪔']} onDone={() => setParty(false)} />
+  </View></Screen>;
+}

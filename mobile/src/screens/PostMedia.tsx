@@ -1,6 +1,9 @@
+import { useScreenGuard } from '../lib/useScreenGuard';
 import { ListSkeleton } from '../lib/motion';
 import { captionMissing } from '../lib/captionRule';
 // Multi-photo carousel (post card + detail), Post detail, and the Scheduled posts screen.
+import { lensOf } from '../lib/config';
+import { useDropWatch } from './useWatch';
 import { StatusPanel } from '../components/SystemStates';
 import { DropExpiry, FromYourLoop } from '../components/LoopRelease';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -14,7 +17,7 @@ import { Screen, Header, Card, Btn, Chip, Field, Row, Segmented, useToast } from
 import { MediaTray } from '../components/MediaTray';
 import { LocationPicker, PickedPlace } from '../components/LocationPicker';
 import { useMediaTray, fromApiEdit } from '../lib/media';
-import { useFeature, useLimit, useDefaults } from '../lib/config';
+import { useFeature, useLimit, useDefaults, useConfig } from '../lib/config';
 import { Media } from '../components/Lens';
 import { EditedMedia } from '../components/EditedMedia';
 import { VideoClip } from '../components/VideoClip';
@@ -52,16 +55,19 @@ export const PostDetail = withParams(PostDetailScreen, ['id'], 'Post');
 function PostDetailScreen({ navigation, route }: any) {
   const id: string = route?.params?.id ?? ''; const focused = useIsFocused();   // sound stops when another screen covers the post
   const [p, setP] = useState<Post | null>(null); const [err, setErr] = useState<string | null>(null); const [errStatus, setErrStatus] = useState<number | undefined>(); const [busy, setBusy] = useState(true);
+  useScreenGuard('glow', !!p && !!(p as any).audience && (p as any).audience !== 'public');   // R44 #3: private posts only, admin AND person on
   const load = useCallback(() => { setBusy(true); setErr(null); call<Post>('GET', `/posts/${encodeURIComponent(id)}`).then(setP).catch(e => { setErrStatus(e.status); setErr(e.message ?? 'Could not load this post'); }).finally(() => setBusy(false)); }, [id]);
   useEffect(load, [load]);
+  const w = useDropWatch(navigation, p);
   return (
     <Screen>
+      {w.view}
       <Header title="Drop" />
       {busy ? <SkeletonCard /> :
         err ? <Card><StatusPanel status={errStatus} message={err} onRetry={load} /></Card> :
         p ? (<>
           {p.scheduled ? <Card style={{ marginBottom: 12 }}><Text style={{ fontWeight: '700' }}>Scheduled for {fmt(p.publishAt!)}</Text><Text style={T.small}>Only you can see this until then.</Text></Card> : null}
-          <PostCard p={p} navigation={navigation} inDetail active={focused} />
+          <PostCard p={p} navigation={navigation} inDetail active={focused && !w.open} onWatch={w.onWatch} onHide={w.onHide} />
         </>) : null}
     </Screen>
   );
@@ -100,6 +106,22 @@ function CaptionsCard({ postId }: { postId: string }) {
   );
 }
 
+/** R71 area 12 (vibeloop2 e2fc1708 + 7637cccc): the server suggests up to 6 cover frames (best first); picking one swaps the poster. OFF unless features.mediaHelpers === true. */
+export const videoMediaId = (url: string) => (/\/media\/([0-9a-zA-Z_-]{6,64})\.(mp4|mov|webm|m4v)/.exec(url) || [])[1] ?? null;
+function CoverPicker({ postId, mediaUrl }: { postId: string; mediaUrl: string }) {
+  const on = useConfig(x => x.cfg.features.mediaHelpers === true); const mid = videoMediaId(mediaUrl);
+  const [c, setC] = useState<{ at: number; url: string; score: number }[] | null>(null); const [picked, setPicked] = useState<string | null>(null); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
+  const ask = () => { if (!mid) return; setBusy(true); call<any>('POST', `/media/${encodeURIComponent(mid)}/thumbnails`).then(r => setC(Array.isArray(r?.candidates) ? r.candidates.slice(0, 6) : [])).catch(e => show(e?.status === 404 ? 'Cover suggestions are not available' : e.message, 'err')).finally(() => setBusy(false)); };
+  const pick = (url: string) => { setBusy(true); call('PATCH', `/posts/${encodeURIComponent(postId)}`, { coverUrl: url }).then(() => { setPicked(url); show('Cover changed'); }).catch(e => show(e.message ?? 'Not changed', 'err')).finally(() => setBusy(false)); };
+  if (!on || !mid) return null;
+  return <Card style={{ marginTop: 12 }}><Text style={T.h3}>Cover</Text><Text style={T.small}>Frames our server picked from your video: sharp, bright and not mid-cut. Best first.</Text>
+    {c === null ? <Btn small kind="ghost" title={busy ? 'Looking…' : 'Suggest covers'} disabled={busy} style={{ marginTop: 8 }} onPress={ask} />
+      : !c.length ? <Text style={[T.small, { marginTop: 8 }]}>No suggestions for this video.</Text>
+      : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>{c.map((x, i) => <View key={x.url} style={{ width: '30%' }}><Image source={{ uri: mediaUri(x.url)! }} style={{ width: '100%', aspectRatio: 9 / 16, borderRadius: 8, borderWidth: picked === x.url ? 3 : 0, borderColor: C.violet }} accessibilityLabel={`Cover option ${i + 1} at ${x.at.toFixed(1)} seconds`} />
+          <Btn small kind={picked === x.url ? 'ink' : 'ghost'} title={picked === x.url ? 'Chosen' : 'Use'} disabled={busy} onPress={() => pick(x.url)} style={{ marginTop: 4 }} /></View>)}</View>}
+    {toast}</Card>;
+}
+
 export function EditPost({ navigation, route }: any) {
   const id: string = route?.params?.id ?? ''; const { toast, show } = useToast();
   const [p, setP] = useState<Post | null>(null); const [text, setText] = useState(''); const [place, setPlace] = useState(''); const [audience, setAudience] = useState<'public' | 'circle' | 'quiet'>('public');
@@ -124,7 +146,8 @@ export function EditPost({ navigation, route }: any) {
       const body: any = { text: text.trim(), place: place || null, audience };
       if (hasMedia) { const urls = await tray.uploadAll(); body.media = urls.map(url => ({ url })); if (darkroomOn) body.photos = tray.apiEdits() ?? []; }
       const np = await call<Post>('PATCH', `/posts/${p!.id}`, body);
-      useSocial.setState(s => ({ posts: s.posts.map(x => (x.id === np.id ? { ...x, ...np, by: x.by } : x)) }));
+      // vlq #377: the feed shows this Drop from the server list too — keep the edited copy in the store so every list refreshes
+      useSocial.setState(s => ({ posts: s.posts.some(x => x.id === np.id) ? s.posts.map(x => (x.id === np.id ? { ...x, ...np, by: x.by } : x)) : [{ ...(np as any), by: 'me' }, ...s.posts] }));
       show('Post updated'); setTimeout(() => navigation.goBack(), 600);
     } catch (e: any) { show(e.message ?? 'Could not save', 'err'); } finally { release(); setBusy(false); }
   };
@@ -140,6 +163,7 @@ export function EditPost({ navigation, route }: any) {
           </Card> : null}
           <Field label="Caption" value={text} onChangeText={setText} multiline maxLength={2200} />
           {p.mediaKind === 'video' || p.kind === 'motion' ? <CaptionsCard postId={p.id} /> : null}
+          {p.mediaKind === 'video' && p.mediaUrl ? <CoverPicker postId={p.id} mediaUrl={p.mediaUrl} /> : null}
           <DropExpiry postId={p.id} initial={(p as any).expiresAt} />
           <FromYourLoop postId={p.id} />
           <Card style={{ marginTop: 4 }}>
@@ -184,7 +208,7 @@ export function Scheduled({ navigation }: any) {
          <Btn small title="New Drop" icon="plus" onPress={() => navigation.navigate('NewPost')} style={{ marginTop: 12 }} /></Card> :
        items.map(p => (
         <Card key={p.id} style={{ marginBottom: S.md }}>
-          {p.media && p.media.length ? <View style={{ borderRadius: 16, overflow: 'hidden', marginBottom: 10 }}><Carousel items={p.media} h={180} lens={p.lens} hue={p.hue} photos={(p as any).canvas?.photos} /></View> : null}
+          {p.media && p.media.length ? <View style={{ borderRadius: 16, overflow: 'hidden', marginBottom: 10 }}><Carousel items={p.media} h={180} lens={lensOf(p)} hue={p.hue} photos={(p as any).canvas?.photos} /></View> : null}
           <Text style={{ fontWeight: '700' }} numberOfLines={2}>{p.text}</Text>
           <Text style={[T.small, { marginTop: 4 }]}>Goes live {fmt(p.publishAt!)}{p.media && p.media.length > 1 ? ` · ${p.media.length} photos` : ''}</Text>
           {editing === p.id ? (

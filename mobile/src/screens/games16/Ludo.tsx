@@ -1,0 +1,77 @@
+// R77 first playable: Ludo, drawn in code (R75 style). Pass-the-phone for 2 or 4; real name on your colour. Switch: chatGames AND game_ludo (OFF).
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, Pressable, Animated, useWindowDimensions } from 'react-native';
+import Svg, { Rect, Circle, G, Path, Polygon, Text as SText, Defs, LinearGradient, Stop } from 'react-native-svg';
+import { Screen, Btn, Chip } from '../../components/UI';
+import { C, T, S } from '../../theme/tokens';
+import { useConfig } from '../../lib/config';
+import { useSession } from '../../lib/api';
+import { gamesOn } from '../../lib/games';
+import { useReduceMotion, Celebrate } from '../../lib/motion';
+import { DUR, EASE } from '../../theme/motionTokens';
+import { ludoNew, ludoRoll, ludoMove, movable, cellOf, ringCells, laneCells, SAFE, type Ludo } from '../../lib/games16/ludo';
+import { Die } from '../MokshaPatam';
+
+const COL = ['#E5484D', '#30A46C', '#F5B400', '#3E63DD'];          // our palette: red, green, gold, blue
+const SOFT = ['#FDECEC', '#E6F6EC', '#FFF6D6', '#E8EEFD'];
+const NAME = ['Red', 'Green', 'Gold', 'Blue'];
+
+function Star({ x, y, r }: { x: number; y: number; r: number }) {
+  const pts = Array.from({ length: 10 }, (_, i) => { const a = (Math.PI / 5) * i - Math.PI / 2; const rr = i % 2 ? r * 0.45 : r; return `${(x + Math.cos(a) * rr).toFixed(1)},${(y + Math.sin(a) * rr).toFixed(1)}`; }).join(' ');
+  return <Polygon points={pts} fill="#fff" opacity={0.9} stroke="#0002" strokeWidth={0.5} />;
+}
+
+export function GameLudo() {
+  const on = useConfig(x => gamesOn(x.cfg.features) && x.cfg.features.game_ludo === true);
+  const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const myName = (me as any)?.name || 'You';
+  const { width } = useWindowDimensions(); const size = Math.min(width - 32, 380); const u = size / 15;
+  const [four, setFour] = useState(false); const [s, setS] = useState<Ludo>(() => ludoNew([0, 2])); const [die, setDie] = useState(1); const [party, setParty] = useState(false); const [busy, setBusy] = useState(false);
+  const spin = useRef(new Animated.Value(0)).current; const rm = useReduceMotion(); const tm = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (tm.current) clearTimeout(tm.current); }, []);
+  if (!on) return <Screen><Text style={T.small}>This game is turned off by VibeLoop.</Text></Screen>;
+  const names = (c: number) => (c === s.players[0] ? myName : `${NAME[c]} player`);
+  const colour = s.players[s.turn]; const can = s.roll != null ? movable(s, s.roll) : [];
+  const roll = () => {
+    if (busy || s.roll != null || s.winner != null) return; const r = 1 + Math.floor(Math.random() * 6);
+    const apply = () => { setDie(r); const n = ludoRoll(s, r); setS(n); setBusy(false); };
+    if (rm) return apply();
+    setBusy(true); spin.setValue(0); Animated.timing(spin, { toValue: 1, duration: DUR.wobble, easing: EASE.out, useNativeDriver: true }).start(); tm.current = setTimeout(apply, DUR.wobble);
+  };
+  const move = (i: number) => { const n = ludoMove(s, i); setS(n); if (n.winner != null) setParty(true); };
+  const restart = (f: boolean) => { setFour(f); setS(ludoNew(f ? [0, 1, 2, 3] : [0, 2])); setParty(false); };
+  const sq = (x: number, y: number, fill: string, k: string) => <Rect key={k} x={x * u} y={y * u} width={u} height={u} fill={fill} stroke="#0001" strokeWidth={0.6} />;
+  return <Screen><View testID="game-ludo">
+    <View style={{ borderRadius: 20, overflow: 'hidden', marginBottom: S.sm }}>
+      <Svg width={size} height={72} viewBox={`0 0 ${size} 72`}><Defs><LinearGradient id="lb" x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor="#3E63DD" /><Stop offset="1" stopColor="#B05CE0" /></LinearGradient></Defs>
+        <Rect width={size} height={72} fill="url(#lb)" />{COL.map((c, i) => <Circle key={i} cx={size - 110 + i * 26} cy={36} r={10} fill={c} stroke="#fff" strokeWidth={2} />)}
+        <SText fontFamily="sans-serif" x={16} y={34} fontSize={24} fontWeight="800" fill="#fff">Ludo</SText><SText fontFamily="sans-serif" x={16} y={54} fontSize={12} fill="#fff">Race all four home</SText></Svg>
+    </View>
+    <View style={{ flexDirection: 'row', gap: 6, marginBottom: S.sm }}><Chip label="2 players" active={!four} onPress={() => restart(false)} /><Chip label="4 players" active={four} onPress={() => restart(true)} /></View>
+    <View testID="game-ludo-board" style={{ alignSelf: 'center', borderRadius: 14, overflow: 'hidden', borderWidth: 3, borderColor: '#2B2D6E' }}>
+      <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+        <Rect width={size} height={size} fill="#FFFDF7" />
+        {[[0, 0], [9, 0], [9, 9], [0, 9]].map(([x, y], c) => <G key={`y${c}`}><Rect x={x * u} y={y * u} width={6 * u} height={6 * u} fill={COL[c]} /><Rect x={(x + 1) * u} y={(y + 1) * u} width={4 * u} height={4 * u} rx={u} fill="#fff" />
+          {[0, 1, 2, 3].map(i => <Circle key={i} cx={(x + 2 + (i % 2) * 2) * u} cy={(y + 2 + (i < 2 ? 0 : 2)) * u} r={u * 0.6} fill={SOFT[c]} stroke={COL[c]} strokeWidth={1.5} />)}</G>)}
+        {ringCells().map(([x, y], i) => sq(x, y, i % 13 === 0 ? COL[i / 13] : '#fff', `r${i}`))}
+        {[0, 1, 2, 3].map(c => laneCells(c).map(([x, y], i) => sq(x, y, COL[c], `l${c}${i}`)))}
+        {ringCells().map(([x, y], i) => (SAFE.has(i) && i % 13 ? <Star key={`s${i}`} x={(x + 0.5) * u} y={(y + 0.5) * u} r={u * 0.36} /> : null))}
+        {[0, 1, 2, 3].map(c => { const cx = 7.5 * u, cy = 7.5 * u; const pts = [[6, 6], [9, 6], [9, 9], [6, 9]]; const a = pts[c], b = pts[(c + 1) % 4];
+          return <Path key={`h${c}`} d={`M${cx},${cy} L${a[0] * u},${a[1] * u} L${b[0] * u},${b[1] * u} Z`} fill={COL[[0, 1, 2, 3][c === 0 ? 1 : c === 1 ? 2 : c === 2 ? 3 : 0]]} opacity={0.9} />; })}
+        {s.players.map(c => s.pos[c].map((p, i) => { const [x, y] = cellOf(c, p, i); const live = c === colour && can.includes(i);
+          return <G key={`p${c}${i}`} onPress={live ? () => move(i) : undefined}><Circle cx={(x + 0.5) * u} cy={(y + 0.5) * u + 2} r={u * 0.36} fill="#0003" />
+            <Circle cx={(x + 0.5) * u} cy={(y + 0.5) * u} r={u * 0.36} fill={COL[c]} stroke={live ? '#111' : '#fff'} strokeWidth={live ? 3 : 2} /><Circle cx={(x + 0.5) * u} cy={(y + 0.5) * u - u * 0.08} r={u * 0.12} fill="#fff" opacity={0.75} /></G>; }))}
+      </Svg>
+      {can.length ? <View style={{ position: 'absolute', inset: 0 }} pointerEvents="box-none">{can.map(i => { const [x, y] = cellOf(colour, s.pos[colour][i], i);
+        return <Pressable key={i} accessibilityRole="button" accessibilityLabel={`Move ${NAME[colour]} piece ${i + 1}`} onPress={() => move(i)} style={{ position: 'absolute', left: x * u - 4, top: y * u - 4, width: u + 8, height: u + 8, borderRadius: u }} />; })}</View> : null}
+    </View>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: S.lg, marginTop: S.md }}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Roll the die" onPress={roll} disabled={busy || s.roll != null || s.winner != null}><Die n={die} spin={spin} /></Pressable>
+      <View style={{ flexShrink: 1, minWidth: 0 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: COL[colour] }} /><Text style={{ fontWeight: '800', fontSize: 16, color: C.ink }} numberOfLines={1}>{s.winner != null ? `${names(s.winner)} wins!` : names(colour)}</Text></View>
+        <Text style={T.small}>{s.winner != null ? 'All four pieces home.' : s.roll != null ? `Rolled ${s.roll} · tap a glowing piece` : 'Tap the die. A 6 brings a piece out.'}</Text>
+      </View>
+    </View>
+    {s.winner != null ? <Btn kind="ghost" title="Play again" onPress={() => restart(four)} style={{ marginTop: S.md }} /> : null}
+    <Celebrate show={party} emoji={['🎲', '🏆', '✨', '🎉']} onDone={() => setParty(false)} />
+  </View></Screen>;
+}

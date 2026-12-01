@@ -128,7 +128,6 @@ export function ChatSecurity({ navigation }: any) {
   );
 }
 
-const COUNTRIES = [['IN', 'India'], ['US', 'United States'], ['GB', 'United Kingdom'], ['AE', 'UAE'], ['SG', 'Singapore'], ['LK', 'Sri Lanka']];
 export function LanguageRegion() {
   const cfg = useConfig(s => s.cfg); const [busy, setBusy] = useState(false); const { toast, show } = useCToast();
   const [pin, setPin] = useState(''); const [myState, setMyState] = useState<string | null>(null);
@@ -144,10 +143,9 @@ export function LanguageRegion() {
         <Text style={ct.tiny}>APP LANGUAGE</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: 10 }}>{cfg.languages.available.map(l => <CChip key={l} label={`${LANG_NAMES[l] ?? l}${langCoverage(l) === 'partial' ? ' · partial' : langCoverage(l) === 'english' ? ' · English text' : ''}${langNeedsReview(l) ? ' · needs review' : ''}`} active={cfg.resolvedFor.lang === l} onPress={() => !busy && apply({ lang: l }, 'Language updated')} />)}</View>
         <Text style={[ct.tiny, { marginBottom: 6 }]}>All 22 scheduled languages of India. “partial” = some screens translated; “English text” = you can pick it now, the words stay in English until its pack is ready. “needs review” = drafted by machine, not yet checked by a native speaker.</Text>
-        <Text style={ct.tiny}>COUNTRY</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: 10 }}>{COUNTRIES.map(([k, l]) => <CChip key={k} label={l} active={cfg.resolvedFor.country === k} onPress={() => !busy && apply({ country: k }, 'Region updated')} />)}</View>
+        <Text style={[ct.small, { marginTop: S.xs }]}>Country: India. VibeLoop is for India only (owner R90), so there is nothing to choose here.</Text>
       </CCard>
-      {cfg.resolvedFor.country === 'IN' ? <CCard style={{ marginTop: S.md }}>
+      {true ? <CCard style={{ marginTop: S.md }}>
         <Text style={ct.tiny}>STATE / UNION TERRITORY (OPTIONAL)</Text>
         <CInput label="PIN code (fills the state for you)" value={pin} onChangeText={v => setPin(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} />
         {pin.length === 6 ? <Text style={[ct.tiny, { marginTop: S.xs }]}>{stateForPin(pin) ? `Looks like ${stateName(stateForPin(pin))} — tap it below to save` : 'We couldn’t match that PIN — pick your state below'}</Text> : null}

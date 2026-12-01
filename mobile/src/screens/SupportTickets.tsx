@@ -7,13 +7,18 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, LoadState, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
 import { AvailabilityBadge } from './Hub';
+import { useConfig } from '../lib/config';
+import { suggestCategory } from '../lib/ticketCategory';
 
 const TOPICS: [string, string][] = [['account', 'Account'], ['login', 'Signing in'], ['payment', 'Payments'], ['ads_billing', 'Ads billing'], ['technical', 'Something broken'], ['privacy_help', 'Privacy'], ['feature_request', 'Idea'], ['feedback', 'Feedback']];
 const STATUS: Record<string, string> = { open: 'New', assigned: 'Assigned', reviewing: 'In progress', waiting: 'Waiting for you', internal: 'With our team', escalated: 'Escalated', actioned: 'Resolved', closed: 'Closed', reopened: 'Reopened' };
 
 export function ContactSupport({ navigation, route }: any) {
   const { toast, show } = useToast(); const [module, setModule] = useState<'glow' | 'hush'>(route?.params?.module === 'hush' ? 'hush' : 'glow');
-  const [cat, setCat] = useState('technical'); const [subject, setSubject] = useState(''); const [details, setDetails] = useState(''); const [busy, setBusy] = useState(false);
+  const autoOn = useConfig(x => x.cfg.features.ticketAutoCategory === true);   // R71 #47 (OFF)
+  const [cat, setCat] = useState('technical'); const [picked, setPicked] = useState(false); const [subject, setSubject] = useState(''); const [details, setDetails] = useState(''); const [busy, setBusy] = useState(false);
+  const guess = autoOn && !picked ? suggestCategory(`${subject} ${details}`) : null;
+  useEffect(() => { if (guess) setCat(guess); }, [guess]);
   const send = async () => {
     if (!online()) return show('Sign in to contact support', 'err');
     setBusy(true);
@@ -27,7 +32,8 @@ export function ContactSupport({ navigation, route }: any) {
       <Header title="Contact support" sub="A person on our team replies here" />
       <AvailabilityBadge />
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>{(['glow', 'hush'] as const).map(m => <Chip key={m} label={m === 'glow' ? 'Glow' : 'Hush'} active={module === m} onPress={() => setModule(m)} />)}</View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{TOPICS.map(([k, l]) => <Chip key={k} label={l} active={cat === k} onPress={() => setCat(k)} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{TOPICS.map(([k, l]) => <Chip key={k} label={l} active={cat === k} onPress={() => { setCat(k); setPicked(true); }} />)}</View>
+      {guess && cat === guess ? <Text style={[T.small, { marginBottom: 8 }]}>Topic suggested from what you wrote. Tap another to change it.</Text> : null}
       <Field label="Subject" value={subject} onChangeText={setSubject} maxLength={120} placeholder="e.g. Can't upload a video" />
       <Field label="What happened?" value={details} onChangeText={setDetails} multiline maxLength={2000} placeholder="Steps, what you expected, what you saw" />
       <Btn title={busy ? 'Sending…' : 'Send to support'} disabled={busy || subject.trim().length < 4 || details.trim().length < 10} onPress={send} />

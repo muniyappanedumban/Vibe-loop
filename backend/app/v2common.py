@@ -125,6 +125,16 @@ def blocked_between(db: Session, a: str, b: str) -> bool:
     if pending_deletion_ids(db) & {a, b}: return True   # a pending deletion hides the account both ways (vibeloop3, 30 Nov)
     return db.scalar(select(M.Edge).where(M.Edge.kind == "block", or_(and_(M.Edge.user_id == a, M.Edge.target == b), and_(M.Edge.user_id == b, M.Edge.target == a)))) is not None
 
+def blocked_with(db: Session, a: str, ids) -> set[str]:
+    """Of `ids`, the ones in a block with `a` (either way), in ONE query; the same rule as blocked_between."""
+    ids = {i for i in ids if i and i != a}
+    if not ids: return set()
+    if a in pending_deletion_ids(db): return ids
+    out = ids & pending_deletion_ids(db)
+    for x, y in db.execute(select(M.Edge.user_id, M.Edge.target).where(M.Edge.kind == "block", or_(and_(M.Edge.user_id == a, M.Edge.target.in_(ids)), and_(M.Edge.target == a, M.Edge.user_id.in_(ids))))):
+        out.add(y if x == a else x)
+    return out
+
 def blocked_pair(db: Session, c: M.Conv) -> bool:
     """A chat of two who blocked each other, whichever of them: nothing new goes into it and nothing rings."""
     m = list(dict.fromkeys(c.members or [])); return not c.group and len(m) == 2 and blocked_between(db, m[0], m[1])

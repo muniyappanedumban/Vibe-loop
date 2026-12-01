@@ -32,6 +32,15 @@ Object.assign(ADDON_SCREENS, { AccountMode });
 // Store: files you bought (#259)
 import { Purchases, RefundRequests } from '../Money2';
 Object.assign(ADDON_SCREENS, { Purchases, RefundRequests });
+// My plan (the server's notices about a plan lead to "Subscription")
+import { MyPlan } from '../MyPlan';
+Object.assign(ADDON_SCREENS, { Subscription: MyPlan });
+// Memberships: joined, my tiers, my members
+import { Memberships } from '../Memberships';
+Object.assign(ADDON_SCREENS, { Memberships });
+// Tip jar, pausing tips, refund policy, gifts
+import { EarnTools } from '../EarnTools';
+Object.assign(ADDON_SCREENS, { EarnTools });
 // Hush group info (HGV2-08)
 import { GroupInfo, JoinCode } from '../../chat/screens/GroupInfo';
 Object.assign(ADDON_SCREENS, { GroupInfo, JoinCode });
@@ -129,3 +138,50 @@ Object.assign(ADDON_SCREENS, { GameConsole, GameGrid, GameGuess, GameMemory, Gam
 // R44 #10 chatbot = existing Saathi (features.chatbot, OFF)
 import { Saathi } from '../Saathi';
 Object.assign(ADDON_SCREENS, { Saathi });
+
+// R44 #3 screenshot protection settings (server 753ab2f5; native blocking waits for the owner's expo-screen-capture OK)
+import { ScreenProtection } from '../ScreenProtection';
+Object.assign(ADDON_SCREENS, { ScreenProtection });
+
+// R44 #2 public group chats (features.publicGroups, OFF)
+import { PublicGroups } from '../../chat/screens/PublicGroups';
+Object.assign(ADDON_SCREENS, { PublicGroups });
+
+// R44 #8 games across phones in a chat (features.chatGames, OFF)
+import { ChatGamesList, ChatGameRoom } from '../../chat/screens/ChatGames';
+Object.assign(ADDON_SCREENS, { ChatGamesList, ChatGameRoom });
+
+// R51 Games section (features.chatGames + game_<id>, OFF)
+import { GamesHub } from '../GamesHub';
+Object.assign(ADDON_SCREENS, { GamesHub });
+
+// R51 batch 1 games (each OFF unless game_<id>)
+import { GameDots, GameSnakes, GameReaction, GameColours, GameMaze } from '../Games5';
+Object.assign(ADDON_SCREENS, { GameDots, GameSnakes, GameReaction, GameColours, GameMaze });
+
+// R51 batch 2 games
+import { GamePallanguzhi, GameThisOrThat, GameEmoji, GameRiddles, GameDuel } from '../Games5b';
+Object.assign(ADDON_SCREENS, { GamePallanguzhi, GameThisOrThat, GameEmoji, GameRiddles, GameDuel });
+
+// R51 batch 3 games
+import { GameGilli, GameLattu, GamePlane, GameFiveStones, GameNondi, GameKancha, GameCarromTarget, GamePocketCarrom, GameBoat, GameAshta, GameChowka, GameKabaddi, GameKhoKho, GameLagori, GameAntakshari, GameDraw, GameWordChain } from '../Games5c';
+Object.assign(ADDON_SCREENS, { GameGilli, GameLattu, GamePlane, GameFiveStones, GameNondi, GameKancha, GameCarromTarget, GamePocketCarrom, GameBoat, GameAshta, GameChowka, GameKabaddi, GameKhoKho, GameLagori, GameAntakshari, GameDraw, GameWordChain });
+
+// R49 timeline (features.videoTimeline, OFF)
+import { VideoTimeline } from '../VideoTimeline';
+Object.assign(ADDON_SCREENS, { VideoTimeline });
+
+// R62 Creator Growth (sections OFF per mode)
+import { CreatorGrowth, GuideList, ReachWindows, AudienceGrowth } from '../CreatorGrowth';
+Object.assign(ADDON_SCREENS, { CreatorGrowth, GuideList, ReachWindows, AudienceGrowth });
+// R77 new games (first playables; each OFF behind chatGames AND game_<id>)
+import { GameLudo } from '../games16/Ludo';
+import { GameCarrom } from '../games16/Carrom';
+import { GameChess } from '../games16/Chess';
+import { GameGilliDanda } from '../games16/GilliDanda';
+import { GameCricket } from '../games16/Cricket';
+import { GameFootball } from '../games16/Football';
+Object.assign(ADDON_SCREENS, { GameLudo, GameCarrom, GameChess, GameGilliDanda, GameCricket, GameFootball });
+// R67: the person's own receipts (/me/invoices)
+import { MyReceipts, MyReceipt } from '../MyReceipts';
+Object.assign(ADDON_SCREENS, { MyReceipts, MyReceipt });

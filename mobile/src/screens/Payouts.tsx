@@ -16,6 +16,7 @@ import { ago, money, DAY } from '../lib/util';
 import { online, call } from '../lib/api';
 import { switchModule } from '../components/ModuleSwitch';
 import { useMoney } from './Money2';
+import { RELEASE_AS, RELEASE_SAYS, releasedAs } from '../lib/release';
 import { publishOnline, payoutOnline } from '../lib/sync';
 
 /** Hold-to-sign: the explicit human approval step that mints a one-time token. */
@@ -34,7 +35,7 @@ function SignButton({ title, onSigned, disabled }: { title: string; onSigned: ()
 export function ReleaseGate({ navigation, route }: any) {
   const st = useStore();
   const l = st.loops.find(x => x.id === (route?.params?.id ?? 'l1'));
-  const [vis, setVis] = useState<'public' | 'unlisted' | 'supporters'>(st.settings.defaultVisibility);
+  const [taking, setTaking] = useState(false);   // every hook stands before the return: a Loop may arrive while this is open
   const [checks, setChecks] = useState({ rights: false, music: false, consent: false, synthetic: false });
   const { toast, show } = useToast();
   if (!l) return null;
@@ -42,9 +43,9 @@ export function ReleaseGate({ navigation, route }: any) {
   const synth = l.drafts.some(d => d.synthetic);
   const allChecked = checks.rights && checks.music && checks.consent && (!synth || checks.synthetic);
   const sign = async () => {
-    if (online()) { try { const p = await publishOnline(l.id, vis, checks); show(`Released · server token ${p.tokenId.slice(0, 12)}… consumed`); } catch (e: any) { show(e.message, 'err'); } return; }
-    const tok = st.issueToken('publish', `publish:${l.id}:${vis}`);
-    const r = st.publish(l.id, vis, tok.id);
+    if (online()) { try { const p = await publishOnline(l.id, RELEASE_AS, checks); show(`Released · server token ${p.tokenId.slice(0, 12)}… consumed`); } catch (e: any) { show(e.message, 'err'); } return; }
+    const tok = st.issueToken('publish', `publish:${l.id}:${RELEASE_AS}`);
+    const r = st.publish(l.id, RELEASE_AS, tok.id);
     r.ok ? show(`Released · token ${tok.id.slice(0, 12)}… consumed`) : show(r.reason!, 'err');
   };
   const items: [keyof typeof checks, string][] = [['rights', 'I own or have rights to all footage'], ['music', 'Music & sounds are licensed'], ['consent', 'Everyone shown has consented'], ['synthetic', 'AI-generated parts are labelled']];
@@ -61,7 +62,7 @@ export function ReleaseGate({ navigation, route }: any) {
           </View>
         </Card>
         <Section title="Visibility">
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{(['public', 'unlisted', 'supporters'] as const).map(v => <Chip key={v} icon={v === 'public' ? 'globe' : v === 'unlisted' ? 'link' : 'star'} label={v[0].toUpperCase() + v.slice(1)} active={vis === v} onPress={() => setVis(v)} />)}</View>
+          <Text style={T.body}>{RELEASE_SAYS}</Text>
         </Section>
         <Section title="Rights checklist">
           <Card>{items.filter(([k]) => k !== 'synthetic' || synth || true).map(([k, t]) => (
@@ -74,10 +75,10 @@ export function ReleaseGate({ navigation, route }: any) {
           </>) : (
             <SignButton title={passes ? (allChecked ? 'Hold to sign & release' : 'Complete the checklist') : 'Score too low to release'} disabled={!passes || !allChecked} onSigned={sign} />
           )}
-          <Text style={[T.small, { textAlign: 'center', marginTop: 10 }]}>Signing mints a one-time approval token bound to you, this Loop and this visibility. It expires in 5 minutes.</Text>
+          <Text style={[T.small, { textAlign: 'center', marginTop: 10 }]}>Signing mints a one-time approval token bound to you, this Loop and a public release. It expires in 5 minutes.</Text>
         </View>
         <Section title="Publish history">
-          {st.published.map(p => { const L = st.loops.find(x => x.id === p.loopId); return <Row key={p.tokenId} icon="send" title={`${L?.title ?? p.loopId} · ${p.visibility}`} sub={`Approved by ${p.approver} · ${ago(p.at)}`} />; })}
+          {st.published.map(p => { const L = st.loops.find(x => x.id === p.loopId); return <Row key={p.tokenId} icon="send" title={`${L?.title ?? p.loopId} · ${releasedAs(p.visibility)}`} sub={`Approved by ${p.approver} · ${ago(p.at)}`} />; })}
         </Section>
         <NotReady feature="External platform posting" why="OAuth connections to other platforms aren't set up yet." fallback="always-available manual export from the Library." />
       </Screen>

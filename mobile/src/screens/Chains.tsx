@@ -1,5 +1,6 @@
 import { FixedFooter, FooterHost } from '../components/UI';
 // Signature screens: Blink Chain player, Watch-party, Personas editor.
+import { lensOf } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { withParams } from '../components/RouteGuard';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
@@ -9,6 +10,7 @@ import { Screen, Header, Card, Btn, Field, Row, Toggle, IconBtn, useToast } from
 import { Icon } from '../components/Icon';
 import { Media } from '../components/Lens';
 import { VideoClip } from '../components/VideoClip';
+import { CanvasText } from '../components/CanvasText';
 import { VibeMoji } from '../components/VibeMoji';
 import { MoodAvatar } from '../components/Signature';
 import { isVideoUrl } from '../lib/uploads';
@@ -31,7 +33,7 @@ function BlinkChainScreen({ navigation, route }: any) {
   const f = chain.frames[i]; const last = i === chain.frames.length - 1 && prog >= 1;
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <View style={StyleSheet.absoluteFill}>{isVideoUrl(f.mediaUrl) ? <VideoClip key={f.id} uri={mediaUri(f.mediaUrl)!} lens={f.lens} city={f.place} h={2000} /> : <Media uri={mediaUri(f.mediaUrl)} hue={f.hue} lens={f.lens} city={f.place} h={2000} />}</View>
+      <View style={StyleSheet.absoluteFill}>{isVideoUrl(f.mediaUrl) ? <VideoClip key={f.id} uri={mediaUri(f.mediaUrl)!} lens={lensOf(f)} city={f.place} h={2000} /> : <Media uri={mediaUri(f.mediaUrl)} hue={f.hue} lens={lensOf(f)} city={f.place} h={2000} />}<CanvasText stickers={f.layers} base={30} play={!held} /></View>
       <Pressable style={StyleSheet.absoluteFill} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} onLongPress={() => {}} delayLongPress={250}
         onPress={e => { const x = (e.nativeEvent as any).locationX ?? 300; x < 120 ? setI(Math.max(0, i - 1)) : i < chain.frames.length - 1 ? setI(i + 1) : navigation.goBack(); }} />
       <View style={{ position: 'absolute', top: ins.top + 8, left: 12, right: 12 }} pointerEvents="box-none">

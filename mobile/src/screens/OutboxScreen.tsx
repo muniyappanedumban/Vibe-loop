@@ -4,7 +4,7 @@ import { View, Text, Pressable } from 'react-native';
 import { Screen, Header, Card, Bar, Btn, Tag } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { C, T } from '../theme/tokens';
-import { useOutbox, retry, discard, flush } from '../lib/outbox';
+import { useOutbox, retry, discard, flush, pause, resume } from '../lib/outbox';
 import { sendHelp } from '../lib/sendError';
 import { useSession } from '../lib/api';
 
@@ -18,11 +18,12 @@ export function OutboxScreen() {
         <Card key={i.id} style={{ marginBottom: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Icon name={i.kind === 'msg' ? (i.file ? 'download' : 'chat') : i.kind === 'spark' ? 'clock' : 'image'} color={C.violet} />
-            <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{i.label}</Text><Text style={T.small}>{i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : i.status === 'sending' ? 'Sending…' : i.error ?? 'Queued'}{i.file?.size ? ` · ${(i.file.size / 1048576).toFixed(1)} MB` : ''}</Text></View>
+            <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{i.label}</Text><Text style={T.small}>{i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : i.status === 'paused' ? `Paused${i.progress ? ` at ${Math.round(i.progress * 100)}%` : ''}` : i.status === 'sending' ? 'Sending…' : i.error ?? 'Queued'}{i.file?.size ? ` · ${(i.file.size / 1048576).toFixed(1)} MB` : ''}</Text></View>
           </View>
           {i.file && i.progress != null && i.status !== 'failed' ? <View style={{ marginTop: 10 }}><Bar pct={i.progress * 100} /><Text style={[T.small, { marginTop: 4 }]}>{Math.round(i.progress * 100)}% uploaded · resumes where it stopped</Text></View> : null}
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
             {i.status === 'failed' ? <Btn small title="Retry" icon="undo" onPress={() => retry(i.id)} style={{ flex: 1 }} /> : null}
+            {i.file && i.status !== 'failed' ? (i.status === 'paused' ? <Btn small title="Resume" icon="play" onPress={() => resume(i.id)} style={{ flex: 1 }} /> : <Btn small kind="ghost" title="Pause" icon="pause" onPress={() => pause(i.id)} style={{ flex: 1 }} />) : null}
             <Btn small kind="ghost" title="Discard" icon="trash" onPress={() => discard(i.id)} style={{ flex: 1 }} />
           </View>
         </Card>))}

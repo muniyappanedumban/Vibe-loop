@@ -72,6 +72,8 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
       <Text style={[T.small, { marginTop: 8 }]}>New earnings stay pending for {bal.holdDays} days (refund window), then become available. Minimum cash-out {paise(bal.minPayout)}.</Text>
       <Btn title={bal.canRequestPayout ? 'Request payout' : `Cash-out opens at ${paise(bal.minPayout)}`} icon="cash" kind="ink" disabled={!bal.canRequestPayout}
         style={{ marginTop: S.md }} onPress={() => navigation.navigate('Payout')} />
+      <Row icon="user" title="Memberships" sub="Your tiers and members" onPress={() => navigation.navigate('Memberships', { tab: 'tiers' })} />
+      <Row icon="gift" title="Support" sub="Tip jar, pausing tips, refund policy, gifts" onPress={() => navigation.navigate('EarnTools')} />
       <LoopMetrics />
       <Section title="By stream">
         <Card>{kinds.length ? kinds.map(([k, v]) => <Row key={k} icon={KIND_ICON[k] ?? 'cash'} title={KIND_LABEL[k] ?? k} right={<Text style={{ fontWeight: '700', color: v < 0 ? C.danger : C.money }}>{paise(v)}</Text>} />)
