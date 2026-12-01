@@ -132,7 +132,7 @@ export const LEXICON: Record<string, string> = {
   "Recipe Swap": "Recipeswap",
   "Region & Lingo": "Lingo",
   "Remind Them": "Nudge",
-  "Remix Relay": "Remixrelay",
+  "Remix Relay": "Twistrelay",
   "Ride Rota": "Riderota",
   "Ring Log": "Ringlog",
   "Safe Arrival": "Homesafe",
@@ -152,7 +152,7 @@ export const LEXICON: Record<string, string> = {
   "Start a Hood": "Hoodnew",
   "Start a Hush": "Hushnew",
   "Storage & data": "Datavault",
-  "Streak Garden": "Streakgrove",
+  "Streak Garden": "Flamegrove",
   "Study Notes": "Studynotes",
   "Study Sprint": "Studysprint",
   "Sunrise Notes": "Dawnnotes",
@@ -195,6 +195,14 @@ export const TERMS: Record<string, string> = {
   "Followers": "Fans",
   "Likes": "Glows",
   "Like": "Glow",
+  // R98 (owner-approved renames, 4 Dec): display words only; internal keys/routes keep the old names
+  "Duets": "Pairclips",
+  "Duet": "Pairclip",
+  "Spaces": "Nooks",
+  "Remixes": "Twists",
+  "Remix": "Twist",
+  "Streaks": "Flames",
+  "Streak": "Flame",
 };
 
 export const lexName = (title: string) => LEXICON[title] ?? title;

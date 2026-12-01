@@ -102,7 +102,7 @@ export function BlinkArchive({ navigation }: any) {
   };
   return (
     <Screen>
-      <Header title={$t("app.screens.Insights.blink_archive", "Blink archive")} sub={$t("app.screens.Insights.every_blink_you_posted_even_after_it_exp", "Every Blink you posted, even after it expired. Only you see this.")} right={<Btn small kind="ghost" title={$t("app.screens.Insights.highlights", "Highlights")} onPress={() => navigation.navigate('Highlights')} />} />
+      <Header title={$t("app.screens.Insights.blink_archive", "Blink archive")} sub={$t("app.screens.Insights.every_blink_you_posted_even_after_it_exp", "Every Blink you posted, even after it expired. Only you see this.")} right={<Btn small kind="ghost" title={$t("app.screens.Insights.highlights", "Glints")} onPress={() => navigation.navigate('Highlights')} />} />
       {err ? <LoadState err={err} onRetry={online() ? () => load() : undefined} /> : null}
       {picked.length ? (
         <Card style={{ marginBottom: S.md }}>
@@ -135,7 +135,7 @@ export function Highlights({ navigation, route }: any) {
   const move = async (id: string, position: number) => { try { await call('PATCH', `/me/highlights/${id}`, { position: Math.max(0, position) }); h.reload(); } catch (e: any) { show(e.message, 'err'); } };
   return (
     <Screen>
-      <Header title={$t("app.screens.Insights.highlights", "Highlights")} sub={mine ? 'Collections of your Blinks shown on your profile' : 'Pinned Blinks'} right={mine ? <Btn small title={$t("app.screens.Insights.new", "New")} icon="plus" onPress={() => navigation.navigate('BlinkArchive')} /> : undefined} />
+      <Header title={$t("app.screens.Insights.highlights", "Glints")} sub={mine ? 'Collections of your Blinks shown on your profile' : 'Pinned Blinks'} right={mine ? <Btn small title={$t("app.screens.Insights.new", "New")} icon="plus" onPress={() => navigation.navigate('BlinkArchive')} /> : undefined} />
       {h.err ? <Empty text={h.err} /> : null}
       {(h.data ?? []).map((x: any) => (
         <Card key={x.id} style={{ marginBottom: S.md }}>

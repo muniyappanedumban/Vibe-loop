@@ -207,7 +207,7 @@ export function WakeUpBuddy() {
       </View>
     </Card>; };
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.extras.B15.wake_up_buddy", "Wake-up Buddy")} sub={$t("app.screens.extras.B15.wake_a_friend_up_they_confirm_streaks_gr", "Wake a friend up — they confirm, streaks grow")} />
+    <Header title={$t("app.screens.extras.B15.wake_up_buddy", "Wake-up Buddy")} sub={$t("app.screens.extras.B15.wake_a_friend_up_they_confirm_streaks_gr", "Wake a friend up — they confirm, flames grow")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card>
         <Text style={T.h2}>🔥 {d.me.streak} {$t("app.screens.extras.B15.on_time_wake", "on-time wake")}{d.me.streak === 1 ? '' : 's'}</Text>

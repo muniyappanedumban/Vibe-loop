@@ -209,14 +209,14 @@ export function KindnessStreak() {
   const send = async () => { setBusy(true); try { const r = await call<{ streak: number }>('POST', '/addons/b8/kindness', { to, text: text.trim() }); setText(''); reload(); show(`Sent · ${r.streak}-day streak`); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const open = (id: string) => call<any>('GET', `/addons/b8/kindness/${id}`).then(setHist).catch(e => show(e.message, 'err'));
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.extras.B8.kindness_streak", "Kindness Streak")} sub={$t("app.screens.extras.B8.one_kind_note_a_day_keeps_the_streak_ali", "One kind note a day keeps the streak alive")} />
+    <Header title={$t("app.screens.extras.B8.kindness_streak", "Kindness Flame")} sub={$t("app.screens.extras.B8.one_kind_note_a_day_keeps_the_streak_ali", "One kind note a day keeps the flame alive")} />
     <Card>
       <Text style={[T.tiny, { marginBottom: 6 }]}>{$t("app.screens.extras.B8.to", "TO")}</Text>
       <FriendPick friends={friends} picked={to ? [to] : []} onPick={setTo} />
       <Field label={$t("app.screens.extras.B8.kind_note", "Kind note")} value={text} onChangeText={setText} maxLength={280} multiline placeholder={$t("app.screens.extras.B8.you_made_today_easier_thank_you", "You made today easier, thank you")} />
       <Btn title={busy ? 'Sending…' : 'Send kindness'} icon="heart" disabled={busy || !to || text.trim().length < 3} onPress={send} />
     </Card>
-    {!d ? <Wait err={err} retry={reload} /> : <CollapsibleSection screen="KindnessStreak" id="your-streaks" index={0} title={$t("app.screens.extras.B8.your_streaks", "Your streaks")}><Card>
+    {!d ? <Wait err={err} retry={reload} /> : <CollapsibleSection screen="KindnessStreak" id="your-streaks" index={0} title={$t("app.screens.extras.B8.your_streaks", "Your flames")}><Card>
       {d.pairs.map(p => <Row key={p.user?.id} icon="flame" tint={p.streak ? '#F07B1F' : C.inkSoft} title={p.user?.name ?? 'Friend'} sub={p.sentToday ? 'Sent today ✓' : 'Not sent today'}
         right={<Tag label={`${p.streak} day${p.streak === 1 ? '' : 's'}`} />} onPress={() => open(p.user!.id)} />)}
       {!d.pairs.length ? <Empty text="No kind notes yet — start a streak above." /> : null}
@@ -267,6 +267,6 @@ export const ENTRIES: AddonEntry[] = [
   { route: 'RemindThem', title: 'Remind Them', sub: 'Schedule a nudge to a friend at the right moment', icon: 'bell', module: 'hush', flag: 'hush.remindThem' },
   { route: 'MeetingNotes', title: 'Meeting Notes', sub: 'Chat notes with action items for each member', icon: 'book', module: 'hush', flag: 'hush.meetingNotes', needsConv: true },
   { route: 'MemoryJar', title: 'Memory Jar', sub: 'Keep the chat’s favourite messages in one jar', icon: 'bookmark', module: 'hush', flag: 'hush.memoryJar', needsConv: true },
-  { route: 'KindnessStreak', title: 'Kindness Streak', sub: 'A kind note a day — keep the streak going with each friend', icon: 'flame', module: 'hush', flag: 'hush.kindnessStreak' },
+  { route: 'KindnessStreak', title: 'Kindness Streak', sub: 'A kind note a day — keep the flame going with each friend', icon: 'flame', module: 'hush', flag: 'hush.kindnessStreak' },
   { route: 'QuietReply', title: 'Quiet Reply', sub: 'An away note your 1:1 chats see during your quiet hours', icon: 'clock', module: 'hush', flag: 'hush.quietReply' },
 ];

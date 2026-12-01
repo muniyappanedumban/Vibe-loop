@@ -243,12 +243,12 @@ export function HushChatStreak({ route, navigation }: any) {
   const [d, err, reload] = useLoad<Streak>(cid ? `/addons/b14/convs/${cid}/streak?tz=${tz}` : null);
   const [all, allErr, reloadAll] = useLoad<StreakRow[]>(`/addons/b14/streaks?tz=${tz}`, false);
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.extras.B14.chat_streak", "Chat Streak")} sub={$t("app.screens.extras.B14.days_in_a_row_you_both_sent_at_least_one", "Days in a row you both sent at least one message")} />
+    <Header title={$t("app.screens.extras.B14.chat_streak", "Chat Flame")} sub={$t("app.screens.extras.B14.days_in_a_row_you_both_sent_at_least_one", "Days in a row you both sent at least one message")} />
     {cid ? (!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ alignItems: 'center', backgroundColor: d.atRisk ? C.pinkSoft : C.violetSoft }}>
         <Icon name="flame" size={40} color={d.current ? C.violet : C.inkSoft} />
         <Text style={T.h1}>{d.current}</Text>
-        <Text style={T.small}>{$t("app.screens.extras.B14.day_streak_with", "day streak with")} {d.with?.name ?? 'them'} · best {d.best}</Text>
+        <Text style={T.small}>{$t("app.screens.extras.B14.day_streak_with", "day flame with")} {d.with?.name ?? 'them'} · best {d.best}</Text>
         <View style={{ marginTop: 8 }}><Tag label={d.todayDone ? 'TODAY COUNTED' : d.atRisk ? (d.iSentToday ? `WAITING ON ${(d.with?.name ?? 'THEM').toUpperCase()}` : 'SEND A MESSAGE TODAY') : 'START ONE TODAY'} color={d.todayDone ? C.money : C.violet} /></View>
       </Card>
       <Text style={[T.h3, { marginTop: S.lg }]}>{$t("app.screens.extras.B14.last_14_days", "Last 14 days")}</Text>
@@ -261,7 +261,7 @@ export function HushChatStreak({ route, navigation }: any) {
         <Text style={[T.tiny, { marginTop: 8 }]}>{$t("app.screens.extras.B14.filled_you_both_wrote_ring_only_one_of_y", "Filled: you both wrote · ring: only one of you")}</Text>
       </Card>
     </>) : null}
-    <Text style={[T.h3, { marginTop: S.lg }]}>{$t("app.screens.extras.B14.all_your_streaks", "All your streaks")}</Text>
+    <Text style={[T.h3, { marginTop: S.lg }]}>{$t("app.screens.extras.B14.all_your_streaks", "All your flames")}</Text>
     {!all ? <Wait err={allErr} retry={reloadAll} /> : all.map(s => <Card key={s.convId} style={{ marginTop: S.sm }} onPress={() => navigation?.setParams?.({ convId: s.convId })}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Icon name="flame" size={18} color={s.current ? C.violet : C.inkSoft} />

@@ -27,7 +27,7 @@ const SPACES: (E & { icon: IconName })[] = [
 ];
 export function SpacesHub({ navigation }: any) {
   const xs = useAvailable(navigation, SPACES) as typeof SPACES;
-  return <Screen><Header title={$t("app.screens.NavV2Hubs.spaces", "Spaces")} sub={$t("app.screens.NavV2Hubs.places_to_gather_around_what_you_like", "Places to gather around what you like")} />
+  return <Screen><Header title={$t("app.screens.NavV2Hubs.spaces", "Nooks")} sub={$t("app.screens.NavV2Hubs.places_to_gather_around_what_you_like", "Places to gather around what you like")} />
     {xs.length ? xs.map(x => <Card key={x.route} style={{ marginBottom: 8 }}><Row icon={x.icon} title={x.title} sub={x.sub} onPress={() => navigation.navigate(x.route)} /></Card>)
       : <Text style={T.small}>{$t("app.screens.NavV2Hubs.nothing_here_yet", "Nothing here yet.")}</Text>}
   </Screen>;

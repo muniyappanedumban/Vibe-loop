@@ -154,7 +154,7 @@ export function HabitBuddies() {
   if (!isOn('habitBuddies')) return <Off title={$t("app.screens.extras.B7.habit_buddies", "Habit Buddies")} />;
   const add = async () => { if (await run('POST', '/addons/b7/habits', { title: title.trim(), buddy }, 'Invite sent')) setTitle(''); };
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.extras.B7.habit_buddies", "Habit Buddies")} sub={$t("app.screens.extras.B7.a_streak_only_counts_when_you_both_show_", "A streak only counts when you both show up")} />
+    <Header title={$t("app.screens.extras.B7.habit_buddies", "Habit Buddies")} sub={$t("app.screens.extras.B7.a_streak_only_counts_when_you_both_show_", "A flame only counts when you both show up")} />
     <Card><Field label={$t("app.screens.extras.B7.habit", "Habit")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B7.read_20_pages", "Read 20 pages")} />
       <Text style={[T.tiny, { marginBottom: 6 }]}>{$t("app.screens.extras.B7.buddy_from_your_squad", "BUDDY (FROM YOUR SQUAD)")}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{!fr ? <ActivityIndicator color={C.violet} /> : !fr.friends.length ? <Text style={T.small}>{$t("app.screens.extras.B7.add_friends_first", "Add friends first.")}</Text> : fr.friends.map(f => <Chip key={f.id} label={f.name} active={buddy === f.id} onPress={() => setBuddy(f.id)} />)}</View>

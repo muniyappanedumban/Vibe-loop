@@ -78,7 +78,7 @@ export function RemixRelays({ navigation }: any) {
   const item = (r: Relay) => <Row key={r.id} icon="link" title={r.title} sub={`${r.count}/${r.maxLinks} lines · ${nm(r.owner)}${r.lastLine ? ` · “${r.lastLine}”` : ''}`}
     right={r.canAdd ? <Tag label={$t("app.screens.extras.B10.your_turn", "YOUR TURN")} /> : undefined} onPress={() => navigation.navigate('RemixRelayChain', { id: r.id })} />;
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.extras.B10.remix_relay", "Remix Relay")} sub={$t("app.screens.extras.B10.start_a_story_everyone_adds_one_line_con", "Start a story — everyone adds one line continuing the last")} />
+    <Header title={$t("app.screens.extras.B10.remix_relay", "Twist Relay")} sub={$t("app.screens.extras.B10.start_a_story_everyone_adds_one_line_con", "Start a story — everyone adds one line continuing the last")} />
     <Card>
       <Field label={$t("app.screens.extras.B10.relay_title", "Relay title")} value={f.title} onChangeText={v => setF({ ...f, title: v })} maxLength={80} placeholder={$t("app.screens.extras.B10.the_last_train_home", "The last train home")} />
       <Field label={$t("app.screens.extras.B10.first_line", "First line")} value={f.first} onChangeText={v => setF({ ...f, first: v })} maxLength={200} multiline placeholder={$t("app.screens.extras.B10.the_platform_was_empty_except_for_a_cat", "The platform was empty, except for a cat.")} />
