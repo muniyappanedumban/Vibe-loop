@@ -34,3 +34,24 @@ def test_transcribes_and_deletes_clip(client, riya, monkeypatch):
     assert r.status_code == 200 and r.json()["text"] == "how do I reset my password?", r.text
     db = SessionLocal(); assert db.get(M.MediaFile, mid) is None; db.close()
     assert not [f for f in os.listdir(render.media_dir()) if f.startswith(mid + ".")]
+
+def test_voice_transcript_members_only_cached(client, riya, admin, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "voiceTranscripts", True)
+    monkeypatch.setattr(captions, "capable", lambda: True)
+    monkeypatch.setattr(captions, "whisper_bin", lambda: "whisper"); monkeypatch.setattr(captions, "whisper_model", lambda: "m.bin")
+    monkeypatch.setattr(render, "FFMPEG", "ffmpeg")
+    runs = []
+    def fake_run(cmd, **kw):
+        runs.append(cmd[0])
+        if cmd[0] == "whisper":
+            with open(cmd[cmd.index("-of") + 1] + ".json", "w") as f:
+                json.dump({"result": {"language": "ta"}, "transcription": [{"text": " vanakkam", "offsets": {"from": 0, "to": 900}, "tokens": [{"text": "van", "p": 0.9}, {"text": "akkam", "p": 0.7}]}]}, f)
+    monkeypatch.setattr(speech.subprocess, "run", fake_run)
+    v = clip(client, riya)
+    m = client.post("/conv/cv_u1/messages", headers=riya, json={"text": "Voice note · 3s", "kind": "voice", "durationSec": 3, "attachment": {"url": v["url"]}}); assert m.status_code == 200, m.text
+    mid = m.json()["id"]
+    assert client.post(f"/messages/{mid}/transcript", headers=admin).status_code == 404          # not in this chat
+    u1 = login(client, "u1@demo.vibeloop.app")
+    r = client.post(f"/messages/{mid}/transcript", headers=u1).json()
+    assert r == {"text": "vanakkam", "confidence": 0.8, "lang": "ta", "machine": True}
+    assert client.post(f"/messages/{mid}/transcript", headers=riya).json()["text"] == "vanakkam" and runs.count("whisper") == 1
