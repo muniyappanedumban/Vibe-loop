@@ -122,7 +122,7 @@ def module_of(key: str) -> str | None: return "social" if key.startswith("glow."
 def version_lt(a: str, b: str) -> bool:
     def t(v): return tuple(int(x) for x in (v or "0").split(".")[:3] if x.isdigit())
     return t(a) < t(b)
-KEY_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9]{1,39}(\.[a-z][a-zA-Z0-9]{1,30}){0,3}$")
+KEY_RE = re.compile(r"^(?:[a-zA-Z][a-zA-Z0-9]{1,39}(\.[a-z][a-zA-Z0-9]{1,30}){0,3}|game_[a-z0-9]{2,30})$")   # R51: game_<id> switches too
 MAX_HISTORY = 20
 
 
