@@ -281,7 +281,7 @@ def jar_candidates(cid: str, u: M.User = Depends(current_user), db: Session = De
     need(db, u, "addons.hush.memoryJar", "Memory Jar"); conv_of(db, cid, u)
     from ..routes_chat import visible
     now = now_ms(); saved = set(db.scalars(select(JarItem.msg_id).where(JarItem.conv_id == cid)))
-    msgs = db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == cid, M.ChatMsg.deleted == False, M.ChatMsg.kind == "text").order_by(M.ChatMsg.at.desc()).limit(40)).all()  # noqa: E712
+    msgs = db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == cid, M.ChatMsg.deleted == False, M.ChatMsg.kind == "text", M.ChatMsg.at <= now).order_by(M.ChatMsg.at.desc()).limit(40)).all()  # noqa: E712
     return [{"id": m.id, "text": m.text, "at": m.at, "sender": who(db, m.sender), "saved": m.id in saved} for m in msgs if m.text and visible(m, u, now)]
 
 class JarIn(BaseModel): msgId: str = Field(min_length=1, max_length=40)

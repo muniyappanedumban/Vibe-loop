@@ -482,7 +482,7 @@ def check_message(db: Session, u: M.User, c: M.Conv, text: str):
         from .v2common import are_friends
         first_here = not db.scalar(select(M.ChatMsg.id).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender == u.id).limit(1))
         if first_here and others and not are_friends(db, u.id, others[0]):
-            started = db.scalar(select(func.count(func.distinct(M.ChatMsg.conv_id))).where(M.ChatMsg.sender == u.id, M.ChatMsg.at > now - HOUR))
+            started = db.scalar(select(func.count(func.distinct(M.ChatMsg.conv_id))).where(M.ChatMsg.sender == u.id, M.ChatMsg.at > now - HOUR, M.ChatMsg.at <= now))
             if started >= ua(db, "spam.newAccountDmPerHour"):
                 db.add(M.SpamFlag(user_id=u.id, kind="new_account_burst", detail=f"{started} new chats in 1 h")); db.commit()
                 raise HTTPException(429, "New accounts can start only a few chats per hour — try again later")
@@ -506,7 +506,7 @@ def suspicion(db: Session, u: M.User) -> tuple[int, list[str]]:
     if flags: score += min(40, 20 * flags); why.append(f"{flags} spam flag(s)")
     reports = db.scalar(select(func.count()).select_from(M.Report).where(M.Report.target == u.id)) or 0
     if reports: score += min(30, 10 * reports); why.append(f"{reports} report(s)")
-    sent = db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.sender == u.id, M.ChatMsg.at > now - DAY)) or 0
+    sent = db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.sender == u.id, M.ChatMsg.at > now - DAY, M.ChatMsg.at <= now)) or 0
     if sent > 300: score += 20; why.append(f"{sent} messages in 24 h")
     return min(100, score), why
 

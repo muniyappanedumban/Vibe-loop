@@ -68,7 +68,7 @@ def build(db: Session, u: M.User, period: str) -> dict:
     from .v2common import friends_of
     friends = db.execute(select(M.Friend, M.User).join(M.User, M.User.id == M.Friend.friend_id).where(M.Friend.user_id == u.id, M.Friend.friend_id.in_(friends_of(db, u.id)), M.Friend.since >= s).order_by(M.Friend.since.desc())).all()
     flame = max((f.flame or 0 for f, _ in friends), default=0)
-    msgs = db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.sender == u.id, M.ChatMsg.at >= s)) or 0
+    msgs = db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.sender == u.id, M.ChatMsg.at >= s, M.ChatMsg.at <= M.now_ms())) or 0
     calls = db.scalars(select(M.Call).where(or_(M.Call.caller_id == u.id, M.Call.callee_id == u.id), M.Call.started_at >= s)).all()
     call_min = round(sum(((c.ended_at or c.answered_at or 0) - (c.answered_at or 0)) for c in calls if c.answered_at and c.ended_at) / 60000)
     days = max(1, (now - (u.created_at or now)) // 86_400_000)

@@ -255,10 +255,10 @@ def anniv_info(db: Session, c: M.Conv) -> dict:
     nxt = anniv_on(created, today_.year)
     if nxt < today_ or (nxt == today_ and today_.year == created.year): nxt = anniv_on(created, today_.year + 1)
     years = today_.year - created.year - (1 if anniv_on(created, today_.year) > today_ else 0)
-    q = select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.deleted == False)  # noqa: E712
+    q = select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.deleted == False, M.ChatMsg.at <= now_ms())  # noqa: E712
     total = db.scalar(q) or 0
     last_year = db.scalar(q.where(M.ChatMsg.at >= now_ms() - 365 * DAY)) or 0
-    top = db.execute(select(M.ChatMsg.sender, func.count()).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.deleted == False)  # noqa: E712
+    top = db.execute(select(M.ChatMsg.sender, func.count()).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.deleted == False, M.ChatMsg.at <= now_ms())  # noqa: E712
                      .group_by(M.ChatMsg.sender).order_by(func.count().desc()).limit(3)).all()
     return {"createdAt": c.at, "createdOn": created.isoformat(), "years": max(0, years), "days": (today_ - created).days,
             "isToday": anniv_on(created, today_.year) == today_ and today_.year > created.year,

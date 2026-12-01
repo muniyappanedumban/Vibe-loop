@@ -405,7 +405,7 @@ def vnote_list(cid: str, u: M.User = Depends(current_user), db: Session = Depend
     need(db, u, F_VN, "Voice Note Notes"); c = conv_for(db, cid, u)
     from ..routes_chat import visible
     t = now_ms()
-    msgs = [m for m in db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.kind == "voice", M.ChatMsg.deleted == False)  # noqa: E712
+    msgs = [m for m in db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.kind == "voice", M.ChatMsg.deleted == False, M.ChatMsg.at <= now_ms())  # noqa: E712
                                  .order_by(M.ChatMsg.at.desc()).limit(60)) if visible(m, u, t)]
     notes = {n.msg_id: n for n in db.scalars(select(B14VoiceNote).where(B14VoiceNote.msg_id.in_([m.id for m in msgs] or ["-"])))}
     return [vnote_row(db, m, notes.get(m.id), u) for m in msgs]

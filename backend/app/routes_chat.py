@@ -9,6 +9,7 @@ from .db import get_db
 from . import models as M
 from .security import current_user, audit
 from .ratelimit import write_limit
+from .chat_due import MAX_WAITING, hold, not_sent, shown_at, shown_send_at, waiting_count
 from .v2common import user_json, are_friends, blocked_between, can_message, chat_notice, prof, DAY
 
 router = APIRouter()
@@ -108,7 +109,7 @@ def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None, d
             status = statuses(db, [m], me, c).get(m.id)
     return {"id": m.id, "convId": m.conv_id, "from": me_id(m.sender, me), "kind": m.kind, "text": text, "replyTo": rep,
             "reactions": [{"moji": r["moji"], "by": me_id(r["by"], me) if (r["by"] == me.id or not r.get("priv")) else "someone"} for r in (m.reactions or [])], "starred": me.id in (m.starred_by or []), "starLabel": (((me.settings or {}).get("starLabels") or {}).get(m.id)) if me.id in (m.starred_by or []) else None,
-            "pinned": m.pinned, "edited": m.edited, "deleted": m.deleted, "at": m.at, "expiresAt": m.expires_at, "sendAt": m.send_at,
+            "pinned": m.pinned, "edited": m.edited, "deleted": m.deleted, "at": shown_at(m), "expiresAt": m.expires_at, "sendAt": shown_send_at(m), **({"notSent": True} if not_sent(m) else {}),
             "poll": poll, "ref": None if m.deleted else ref_for(db, m, me, drops), "opened": opened, "attachment": att,
             "enc": None if m.deleted else m.enc, "status": (status or None) if mine else None,
             **({"viewsLeft": max(0, limit - seen), "viewUntil": until} if m.kind == "viewonce" and not mine else {}),
@@ -328,7 +329,7 @@ def publish_msg(db: Session, c: M.Conv, m: M.ChatMsg, kind: str = "message.new")
         viewer = db.get(M.User, i)
         if viewer: publish([i], {"type": kind, "convId": c.id, "message": msg_json(db, m, viewer)})
 
-def check_can_send(db: Session, c: M.Conv, u: M.User):
+def check_can_send(db: Session, c: M.Conv, u: M.User, but: str = ""):
     if my_state(c, u.id).get("request"): raise HTTPException(409, "Accept the message request first")
     if c.group:
         from .routes_groups import can_post
@@ -340,34 +341,46 @@ def check_can_send(db: Session, c: M.Conv, u: M.User):
         t = db.get(M.User, others[0])
         if blocked_between(db, u.id, others[0]) or (t and prof(t)["who_can_message"] == "nobody" and not are_friends(db, u.id, t.id)): raise HTTPException(403, "You can't message this person")
     if any((c.state or {}).get(i, {}).get("request") for i in others):
-        sent = db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender == u.id))
+        sent = db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender == u.id, M.ChatMsg.id != but))
         if sent >= 1: raise HTTPException(409, "Wait until they accept your message request")
 
 def add_message(db: Session, c: M.Conv, u: M.User, kind: str, text: str, **kw) -> M.ChatMsg:
     urgent = kw.pop("urgent", False)  # P05: notice only; not stored on the message
-    base = kw.get("send_at") or M.now_ms()
-    exp = kw.pop("expires_at", None)
-    from .chat_privacy import in_force
-    sec = in_force(db, c, u); fade = (base + sec * 1000) if sec else None     # R44 item 4: only while the admin offers it
-    m = M.ChatMsg(conv_id=c.id, sender=u.id, kind=kind, text=text, at=base, expires_at=min(x for x in (exp, fade) if x) if (exp or fade) else None, **kw)
+    held = kw.get("send_at")   # chat_due.hold(): waits, nobody else sees it; the rules are asked again at its time
+    base = held or M.now_ms(); exp = kw.pop("expires_at", None)
+    m = M.ChatMsg(conv_id=c.id, sender=u.id, kind=kind, text=text, at=base, expires_at=exp if held else fade_at(c, base, exp, db, u), **kw)
     db.add(m); db.flush()
+    if not held: announce(db, c, u, m, urgent)
+    return m
+
+def fade_at(c: M.Conv, base: int, exp: int | None, db: Session | None = None, u: M.User | None = None) -> int | None:
+    """The time a message leaves: its own expiry, or the chat's privacy mode while it is in force (R44 item 4: master AND mode AND chosen)."""
+    if db is not None:
+        from .chat_privacy import in_force
+        sec = in_force(db, c, u)
+    else: sec = c.fade_sec
+    fade = (base + sec * 1000) if sec else None
+    return min(x for x in (exp, fade) if x) if (exp or fade) else None
+
+def announce(db: Session, c: M.Conv, u: M.User, m: M.ChatMsg, urgent: bool = False):
+    """What a message that is delivered now sets off (at once, or at its planned time through chat_due.deliver)."""
+    kind, text, enc = m.kind, m.text, m.enc
     if not c.group and kind not in ("system",):
         from .routes_micro import bump_flame
         for t in c.members:
             if t != u.id: bump_flame(db, u.id, t)
-    if not kw.get("send_at") and not c.group:
+    if not c.group:
         for t in c.members:
             if t != u.id and not is_muted(my_state(c, t)):
                 body = {"viewonce": "View-once message", "snap": "Sent you a Zap", "voice": "Voice note"}.get(kind) or ("Sent a file" if kind == "file" and not text else (text or "New message")[:80])
-                if kw.get("enc"): body = "New message"  # E2EE: never put content in notices / pushes
+                if enc: body = "New message"  # E2EE: never put content in notices / pushes
                 chat_notice(db, t, "message", f"{'Urgent · ' if urgent else ''}New message from {u.name}", body, "ChatRoom", {"id": c.id, **({"urgent": True} if urgent else {})})
-    if c.group and not kw.get("send_at") and "@" in (text or "") and not kw.get("enc"):
+    if c.group and "@" in (text or "") and not enc:
         import re as _re
         handles = {"@" + h.lower() for h in _re.findall(r"@([a-z0-9._]{3,20})", text.lower())}
         if handles:
             for t in db.scalars(select(M.User).where(M.User.id.in_([i for i in c.members if i != u.id]), M.User.handle.in_(handles))):
                 if not is_muted(my_state(c, t.id)): chat_notice(db, t.id, "mention", f"{u.name} mentioned you in {c.title}", text[:80], "ChatRoom", {"id": c.id})
-    return m
 
 class PollIn(BaseModel): q: str = Field(min_length=1, max_length=200); options: list[str] = Field(min_length=2, max_length=6)
 class AttachIn(BaseModel): url: str = Field(pattern=r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$")
@@ -437,6 +450,7 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
         if b.enc or kind != "text" or b.text.strip() or b.attachment: raise HTTPException(400, "Sealed messages carry only the encrypted content (kind text)")
         enc = {"v": 3, "megolm": b.sealed.model_dump(exclude_none=True)}; extra_kw["enc"] = enc   # works in 1:1 and group chats
     if b.sendAt is not None and not (now < b.sendAt <= now + 30 * DAY): raise HTTPException(400, "sendAt must be in the future (max 30 days)")
+    if b.sendAt is not None and waiting_count(db, c.id, u.id) >= MAX_WAITING: raise HTTPException(409, f"You can plan up to {MAX_WAITING} messages in a chat")
     text = b.text.strip(); poll = None; att = None
     if kind == "poll":
         if not b.poll or any(not o.strip() or len(o) > 80 for o in b.poll.options): raise HTTPException(400, "A poll needs a question and 2–6 options")
@@ -461,7 +475,7 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
             att["durationSec"] = b.durationSec
         if kind == "snap":
             att = make_snap(db, mf, b.attachment.url)
-            extra_kw["expires_at"] = now + DAY
+            extra_kw["expires_at"] = (b.sendAt or now) + DAY
             from .moments import moment_ref
             extra_kw["ref"] = moment_ref(db, b.showSec, b.replay)
         else: grant_media(db, mf.id, c.id)
@@ -486,7 +500,7 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     if b.expireAfterSec and "expires_at" not in extra_kw: extra_kw["expires_at"] = (b.sendAt or now) + b.expireAfterSec * 1000
     if enc: text = "[encrypted]"
     if ref and "ref" not in extra_kw: extra_kw["ref"] = ref
-    m = add_message(db, c, u, kind, text, reply_to=b.replyTo, poll=poll, send_at=b.sendAt, attachment=att, **extra, **extra_kw)
+    m = add_message(db, c, u, kind, text, reply_to=b.replyTo, poll=poll, send_at=hold(b.sendAt) if b.sendAt else None, attachment=att, **extra, **extra_kw)
     db.commit(); publish_msg(db, c, m); return msg_json(db, m, u)
 
 def make_snap(db: Session, mf: M.MediaFile, url: str) -> dict:
