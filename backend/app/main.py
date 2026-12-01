@@ -135,6 +135,7 @@ app.include_router(routes_trust.router)
 from . import routes_town_region; app.include_router(routes_town_region.router)  # EM-13-120 regional Hoods — before routes_chat so /towns/regional beats /towns/{tid}
 app.include_router(routes_chat.router)
 app.include_router(routes_config.router)
+from . import location_gate as _location_gate; app.include_router(_location_gate.router)  # places: the one gate, closed
 from . import feature_registry as _feature_registry; app.include_router(_feature_registry.router)  # §04 feature registry + rollouts
 from . import routes_catalog10k; app.include_router(routes_catalog10k.router)  # CAT10K: 10,000-entry catalogue switches
 from . import focus_modes; app.include_router(focus_modes.router)  # CAT10K M025 focus modes
@@ -224,9 +225,9 @@ def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
     db.add(u); db.flush(); SP.remember(db, u, req); audit(db, u.handle, "auth.signup")      # which phone began it (Google asks)
     from .routes_security import start_session
     tok = start_session(db, u, req, "sign-up", proved=True)
-    from .refresh_tokens import issue, sid_of
+    from .refresh_tokens import end_code, issue, sid_of
     rt = issue(db, u, sid_of(tok), auth_of(tok)); db.commit()
-    return {"token": tok, "refreshToken": rt, "user": user_admin_json(u)}
+    return {"token": tok, "refreshToken": rt, "endCode": end_code(db, sid_of(tok)), "user": user_admin_json(u)}
 @app.post("/auth/login")
 def login(b: SignIn, req: Request, db: Session = Depends(get_db)):
     ident = b.email.strip().lower()[:200]
@@ -561,6 +562,7 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     publish_at = check_publish_at(db, u, b.publishAt) if b.publishAt is not None else None
     if not ua_get(ucfg, "defaults.glow.hashtags"): b.tags = []
     if b.audience not in ('public', 'circle', 'quiet'): raise HTTPException(400, 'Audience must be public, circle or quiet')
+    if b.collab and b.audience == "quiet": raise HTTPException(400, "An \"Only me\" post has no collaborator")      # nobody else is asked or named
     mf = db.get(M.MediaFile, b.mediaUrl.split('/')[-1].split('.')[0]) if b.mediaUrl else None
     if b.mediaUrl and not mf: raise HTTPException(400, 'Upload the media first')
     from .routes_media import mark_public
@@ -569,6 +571,7 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     if b.collab and not db.scalar(select(M.User).where(M.User.handle == ('@' + b.collab.lstrip('@')).lower())): raise HTTPException(404, 'Collab partner @ID not found')
     data = b.model_dump(); aspect = data.pop('aspect', None); vtype = data.pop('videoType', None); data['media_url'] = data.pop('mediaUrl'); data['tags'] = [t.strip()[:40] for t in data['tags'] if t.strip()]; data['id'] = data['id'] or M.nid('p')
     data['media_kind'] = mf.kind if mf else None
+    if not (data.get('place') or '').strip() or data.get('lat') is None or data.get('lng') is None: data['lat'] = data['lng'] = None      # a position is kept with a place only, and whole
     data['media'] = media; data['publish_at'] = publish_at; data.pop('publishAt', None)
     if publish_at: data['at'] = publish_at
     from .routes_uploads import check_video_length

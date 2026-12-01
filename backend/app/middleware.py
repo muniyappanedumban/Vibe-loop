@@ -89,8 +89,8 @@ def _gates(headers: dict, path: str, raw_path: str, method: str = "GET"):
         try: cfg = resolve(db, optional_user(db, headers.get(b"authorization", b"").decode("latin-1")))
         finally: db.close()
         kind, key = area
-        if kind == "module" and not cfg["modules"].get(key, True): return 503, f"{key.capitalize()} is turned off in your region", []
-        if kind == "screen" and (not cfg["screens"].get(key[0], True) or not cfg["features"].get(key[1], True)): return 403, "This is turned off in your region", []
+        if kind == "module" and cfg["modules"].get(key) is not True: return 503, f"{key.capitalize()} is turned off in your region", []
+        if kind == "screen" and (cfg["screens"].get(key[0]) is not True or not (cfg["features"].get(key[1]) is True)): return 403, "This is turned off in your region", []
     return None
 
 class SecurityMiddleware:

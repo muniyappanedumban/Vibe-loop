@@ -74,8 +74,8 @@ def _state(flag: str, authorization: str, client: dict | None = None) -> tuple[b
             try: u = db.get(M.User, decode_access(authorization[7:].strip()).get("sub"))
             except Exception: u = None  # bad token → route's own auth answers 401; we only judge the flag
         cfg = R.resolve(db, u, client=client)
-        dotted = "." in flag  # V2 keys fail closed when unknown; legacy keys keep their default-on behaviour
-        return bool(cfg["features"].get(flag, not dotted)), (cfg.get("featureModes") or {}).get(flag, "on")
+        from .feature_registry import asked
+        return asked(cfg["features"], flag), (cfg.get("featureModes") or {}).get(flag, "on")
     finally: db.close()
 
 def _enabled(flag: str, authorization: str) -> bool: return _state(flag, authorization)[0]

@@ -38,7 +38,10 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
         if not b.text.strip() and not (p.media_url or p.media or p.poll): raise HTTPException(400, "A post without a photo, video or sound needs words")
         p.text = b.text.strip()
     if "place" in b.model_fields_set:
-        from .serial import no_coords; p.place = no_coords((b.place or "").strip()) or None
+        from .serial import no_coords
+        new = no_coords((b.place or "").strip()) or None
+        if new != p.place: p.place, p.lat, p.lng = new, None, None      # the old position doesn't belong to another name, and a removed place leaves none
+    if b.audience == "quiet" and p.collab: raise HTTPException(400, "Remove the collaborator before making it \"Only me\"")
     if b.audience: p.audience = b.audience
     if b.media is not None:
         if p.kind not in ("photo", "carousel", "motion"): raise HTTPException(400, "This post type has no photos or videos")

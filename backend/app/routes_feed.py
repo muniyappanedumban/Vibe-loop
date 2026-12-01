@@ -16,6 +16,7 @@ def can_see(db: Session, p: M.Post, me: M.User, circles: set | None = None, hidd
     """Audience "circle" = the author's Inner Circle (friends.close). circles = preloaded authors whose circle I'm in.
     v6: private profiles → accepted followers only. hidden = preloaded routes_v6.hidden_private()."""
     if p.author_id == me.id: return True
+    if p.audience == "quiet": return False      # "Only me" in the app: its author, nobody else by any read (staff only through a report or a case)
     if p.publish_at is not None: return False  # scheduled: only the author until it goes live
     from .v2common import pending_deletion_ids
     if p.author_id in pending_deletion_ids(db): return False  # the author's deletion is waiting: hidden, as if gone
@@ -180,7 +181,8 @@ def user_posts(uid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(curre
     rows = db.scalars(q.offset(cursor).limit(PAGE + 1)).all()
     more = len(rows) > PAGE; rows = rows[:PAGE]
     vis = [p for p in rows if can_see(db, p, u)]
-    total = db.scalar(select(func.count()).select_from(M.Post).where(M.Post.author_id == t.id, M.Post.hidden == False, M.Post.publish_at.is_(None))) or 0  # noqa: E712
+    total = db.scalar(select(func.count()).select_from(M.Post).where(M.Post.author_id == t.id, M.Post.hidden == False, M.Post.publish_at.is_(None),  # noqa: E712
+                                                                   *(() if t.id == u.id else (M.Post.audience != "quiet",)))) or 0      # nobody else counts "Only me" posts
     locked = t.id != u.id and bool(rows) and not vis
     return {"user": {**creator_json(t, followers), "following": following, "posts": total, "followState": "self" if t.id == u.id else _follow_state(db, u, t),
                      "profileVideo": (t.profile or {}).get("profile_video"), **_relation(db, u, t)},

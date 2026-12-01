@@ -136,9 +136,9 @@ def sign_in_or_challenge(db: Session, u: M.User, req: Request, how: str, extra: 
         db.commit()
         return {"mfaRequired": True, "mfaTicket": ticket, "expiresIn": MFA_TICKET_SEC}
     tok = start_session(db, u, req, how, proved)
-    from .refresh_tokens import issue, sid_of
+    from .refresh_tokens import end_code, issue, sid_of
     rt = issue(db, u, sid_of(tok), auth_of(tok)); db.commit()
-    return {"token": tok, "refreshToken": rt, **(extra or {})}
+    return {"token": tok, "refreshToken": rt, "endCode": end_code(db, sid_of(tok)), **(extra or {})}
 
 # ---------- 2FA endpoints ----------
 class MfaIn(BaseModel): ticket: str = Field(min_length=10, max_length=2000); code: str = Field(min_length=6, max_length=24)
@@ -175,12 +175,12 @@ def mfa_verify(b: MfaIn, req: Request, db: Session = Depends(get_db)):
     SP.may_sign_in(db, u)      # also for a ticket from a password, which finishes nothing (or one given before this rule); refused, the code stays unused
     SP.confirmed(db, u, str(data.get("how")))
     tok = start_session(db, u, req, f"{data.get('how', 'code')} + {how}", proved=True); audit(db, u.handle, "auth.mfa_login")
-    from .refresh_tokens import issue, sid_of
+    from .refresh_tokens import end_code, issue, sid_of
     rt = issue(db, u, sid_of(tok), auth_of(tok)); db.commit()
     from .v2common import user_json
     accounts = SP.theirs(db, u.email) if not SP.by_phone_only(u) and not SP.given_back(db, u) else [u]
     left = db.scalar(select(func.count()).select_from(M.RecoveryCode).where(M.RecoveryCode.user_id == u.id, M.RecoveryCode.used_at == None))  # noqa: E711
-    return {"token": tok, "refreshToken": rt, "user": {**user_json(u), "role": u.role}, "accounts": [user_json(a) for a in accounts], "recoveryCodesLeft": left}
+    return {"token": tok, "refreshToken": rt, "endCode": end_code(db, sid_of(tok)), "user": {**user_json(u), "role": u.role}, "accounts": [user_json(a) for a in accounts], "recoveryCodesLeft": left}
 
 @router.get("/me/2fa")
 def mfa_status(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
