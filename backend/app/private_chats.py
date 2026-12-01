@@ -66,7 +66,7 @@ def set_cfg(b: dict = Body(...), u: M.User = Depends(current_user), db: Session 
 def unlock(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, "lock"); from .private_account import fresh_settings; fresh_settings(db, u)   # read the counters on a locked row: two wrong PINs at once count as two
     c = cfg(u); t = now_ms()
-    if not c["pinHash"]: raise HTTPException(400, "No PIN set")
+    if not c["pinHash"]: raise HTTPException(403, "Wrong PIN")   # the same answer as a wrong PIN: a stolen session learns nothing
     if c["lockedUntil"] > t: raise HTTPException(429, "Too many tries — wait a few minutes")
     ok = verify_password(str(b.get("pin", "")), c["pinHash"])
     if not ok and b.get("recoveryCode") and c["recoveryHash"] and on(db, "recovery"):
