@@ -16,6 +16,11 @@ if os.environ.get("PYTEST_XDIST_WORKER"):
 from fastapi.testclient import TestClient
 from app import seed
 from app.main import app
+# Tests never reach the real Expo. Sends run on a background pool, so a push that a test doesn't stub went out for real, and Expo answers
+# "DeviceNotRegistered" for the made-up tokens, which makes push.py delete them in the middle of a test (test_push_session::test_theft failed so in CI,
+# depending on timing). Here every unstubbed send fails at once, as on a machine without a network. Tests that stub httpx.post are unchanged.
+from app import push as _push
+_push.EXPO_URL = _push.RECEIPT_URL = "http://127.0.0.1:9/no-expo-in-tests"
 
 @pytest.fixture()
 def client():
