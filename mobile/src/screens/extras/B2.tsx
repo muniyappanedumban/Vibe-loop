@@ -58,7 +58,7 @@ const PLANT = ['🟫', '🌰', '🌱', '🪴', '🌷', '🌸', '🌳'];
 export function StreakGarden() {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<Garden>('/addons/b2/garden'); const { busy, run } = useAct(show, reload);
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.extras.B2.streak_garden", "Streak Garden")} sub={$t("app.screens.extras.B2.post_or_answer_something_each_day_to_wat", "Post or answer something each day to water your plant")} />
+    <Header title={$t("app.screens.extras.B2.streak_garden", "Flame Garden")} sub={$t("app.screens.extras.B2.post_or_answer_something_each_day_to_wat", "Post or answer something each day to water your plant")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ alignItems: 'center', backgroundColor: C.violetSoft }}>
         <Text style={{ fontSize: 64 }}>{PLANT[d.stage] ?? '🌱'}</Text>
@@ -70,7 +70,7 @@ export function StreakGarden() {
         {d.days.map(x => <View key={x.day} style={{ alignItems: 'center', width: 36 }}><Text style={{ fontSize: 18 }}>{x.state === 'watered' ? '💧' : x.state === 'frozen' ? '❄️' : '·'}</Text><Text style={T.tiny}>{x.day.slice(8)}</Text></View>)}
       </View></Card></CollapsibleSection>
       <CollapsibleSection screen="StreakGarden" id="freeze-tokens" index={1} title={$t("app.screens.extras.B2.freeze_tokens", "Freeze tokens")}><Card>
-        <Row icon="shield" title={`${d.freezesLeft} left this month`} sub={$t("app.screens.extras.B2.missed_yesterday_a_freeze_keeps_your_str", "Missed yesterday? A freeze keeps your streak alive.")} />
+        <Row icon="shield" title={`${d.freezesLeft} left this month`} sub={$t("app.screens.extras.B2.missed_yesterday_a_freeze_keeps_your_str", "Missed yesterday? A freeze keeps your flame alive.")} />
         {d.canFreezeYesterday ? <Btn title={busy ? 'Freezing…' : 'Freeze yesterday'} disabled={busy || d.freezesLeft <= 0} onPress={() => run(() => call('POST', '/addons/b2/garden/freeze'), 'Yesterday frozen')} />
           : <Empty text="Yesterday is covered — nothing to freeze." />}
       </Card></CollapsibleSection>

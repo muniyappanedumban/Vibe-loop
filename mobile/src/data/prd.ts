@@ -85,7 +85,7 @@ Content gap detection from personal history only|
 Non-destructive multi-track timeline editor|Editor
 Frame-accurate trim, split, and speed ramps|Editor
 Fully editable style presets saved by creator|
-Cinema, Shorts, Comedy, Educational, Podcast, Series presets|
+Cinema, Flicks, Comedy, Educational, Podcast, Series presets|
 Automatic scene and shot detection with labels|
 Beat-sync suggestions from audio track|
 Subtitle system keeping original language separate from translation|Audio

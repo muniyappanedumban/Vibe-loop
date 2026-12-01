@@ -57,7 +57,7 @@ export function LoopsScreen({ navigation }: any) {
   );
 }
 
-const TEMPLATES = ['Comedy short', 'Educational', 'Series episode', 'Lifestyle', 'Podcast clip', 'Festival special', 'Cinema', 'Shorts'];
+const TEMPLATES = ['Comedy short', 'Educational', 'Series episode', 'Lifestyle', 'Podcast clip', 'Festival special', 'Cinema', 'Flicks'];
 export function NewLoop({ navigation, route }: any) {
   const create = useStore(s => s.createLoop);
   const [title, setTitle] = useState('');

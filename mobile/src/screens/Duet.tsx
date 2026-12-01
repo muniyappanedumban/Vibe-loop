@@ -12,7 +12,7 @@ import { uploadMedia } from '../lib/uploads';
 import { mediaUri } from './Studio';
 import { VideoClip } from '../components/VideoClip';
 
-const why = (e: any) => e?.status === 503 ? 'Duets are switched off right now.' : e?.status === 403 ? 'The creator doesn\'t allow duets on this video.' : e?.status === 404 ? 'This video isn\'t available.' : e?.message ?? 'Something went wrong';
+const why = (e: any) => e?.status === 503 ? 'Pairclips are switched off right now.' : e?.status === 403 ? 'The creator doesn\'t allow pairclips on this video.' : e?.status === 404 ? 'This video isn\'t available.' : e?.message ?? 'Something went wrong';
 
 /** Side-by-side player for a duet Drop that hasn't been rendered yet. Returns null for anything else. */
 export function DuetPlayer({ post, h = 360 }: { post: any; h?: number }) {
@@ -36,12 +36,12 @@ export function Duet({ navigation, route }: any) {
       const m = await pickMedia(src, 'videos'); if (!m) return;
       setBusy('Uploading…'); const up = await uploadMedia(m.uri, m.mime, m.name, p => setBusy(`Uploading ${Math.round(p * 100)}%`));
       setBusy('Posting…'); const d = await call<any>('POST', `/posts/${pid}/duet`, { mediaUrl: up.url, text: text.trim(), layout });
-      show('Duet posted'); navigation.replace?.('PostDetail', { id: d.id }) ?? navigation.goBack();
+      show('Pairclip posted'); navigation.replace?.('PostDetail', { id: d.id }) ?? navigation.goBack();
     } catch (e: any) { show(why(e), 'err'); } finally { setBusy(null); }
   };
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={$t("app.screens.Duet.duet", "Duet")} sub={$t("app.screens.Duet.your_video_next_to_theirs", "Your video next to theirs")} />
+      <Header title={$t("app.screens.Duet.duet", "Pairclip")} sub={$t("app.screens.Duet.your_video_next_to_theirs", "Your video next to theirs")} />
       <Card style={{ marginBottom: 10 }}>
         <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.Duet.layout", "Layout")}</Text>
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
@@ -52,9 +52,9 @@ export function Duet({ navigation, route }: any) {
           <Btn title={$t("app.screens.Duet.record", "Record")} icon="camera" disabled={!!busy} onPress={() => make('camera')} /><Btn kind="ghost" title={$t("app.screens.Duet.pick_a_video", "Pick a video")} disabled={!!busy} onPress={() => make('gallery')} />
         </View>
         {busy ? <Text style={[T.small, { marginTop: 8 }]}>{busy}</Text> : null}
-        <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.Duet.only_your_own_video_is_uploaded_the_orig", "Only your own video is uploaded. The original creator is credited and can turn duets off.")}</Text>
+        <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.Duet.only_your_own_video_is_uploaded_the_orig", "Only your own video is uploaded. The original creator is credited and can turn pairclips off.")}</Text>
       </Card>
-      {duets?.length ? <Card><Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.Duet.duets_of_this_video", "Duets of this video")}</Text>
+      {duets?.length ? <Card><Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.Duet.duets_of_this_video", "Pairclips of this video")}</Text>
         {duets.map(d => <Row key={d.id} icon="play" title={d.text || 'Duet'} sub={d.author?.name ?? d.by ?? ''} onPress={() => navigation.navigate('PostDetail', { id: d.id })} />)}</Card> : null}
     </Screen>{toast}</View>
   );
@@ -63,11 +63,11 @@ export function Duet({ navigation, route }: any) {
 /** Settings → who can duet my videos (account-wide; teens are always off on the server). */
 export function DuetSettings() {
   const [allow, setAllow] = useState(true); const { toast, show } = useToast();
-  const set = (v: boolean) => { setAllow(v); call('PUT', '/me/duet-settings', { allow: v }).then(() => show(v ? 'Duets allowed' : 'Duets turned off')).catch(e => { setAllow(!v); show(why(e), 'err'); }); };
+  const set = (v: boolean) => { setAllow(v); call('PUT', '/me/duet-settings', { allow: v }).then(() => show(v ? 'Pairclips allowed' : 'Pairclips turned off')).catch(e => { setAllow(!v); show(why(e), 'err'); }); };
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={$t("app.screens.Duet.duets", "Duets")} sub={$t("app.screens.Duet.let_others_put_their_video_next_to_yours", "Let others put their video next to yours")} />
-      <Card><Row icon="play" title={$t("app.screens.Duet.allow_duets_on_my_videos", "Allow duets on my videos")} sub={$t("app.screens.Duet.you_can_also_turn_it_off_for_a_single_vi", "You can also turn it off for a single video from its ⋯ menu")} right={<Toggle value={allow} onChange={set} label={$t("app.screens.Duet.allow_duets", "Allow duets")} />} /></Card>
+      <Header title={$t("app.screens.Duet.duets", "Pairclips")} sub={$t("app.screens.Duet.let_others_put_their_video_next_to_yours", "Let others put their video next to yours")} />
+      <Card><Row icon="play" title={$t("app.screens.Duet.allow_duets_on_my_videos", "Allow pairclips on my videos")} sub={$t("app.screens.Duet.you_can_also_turn_it_off_for_a_single_vi", "You can also turn it off for a single video from its ⋯ menu")} right={<Toggle value={allow} onChange={set} label={$t("app.screens.Duet.allow_duets", "Allow pairclips")} />} /></Card>
     </Screen>{toast}</View>
   );
 }
