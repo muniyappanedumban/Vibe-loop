@@ -12,7 +12,8 @@ export type Receipt = { id: string; orderId: string; label: string; amount: numb
   creditNotes?: { ref: string; amount: number; taxable?: number; tax?: number }[] };
 export const money = (paise: number, cur = 'INR') => `${cur === 'INR' ? '₹' : cur + ' '}${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: paise % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 /** Never "Tax invoice": the server decides the document name (vibeloop2 legal read). */
-export const docName = (r: Pick<Receipt, 'document'>) => (/invoice/i.test(r.document ?? '') ? 'Receipt' : r.document || 'Receipt');
+export const isTaxInvoice = (r: Partial<Receipt> & { taxInvoice?: boolean }) => r.taxInvoice === true && !!(r.tax as any)?.number;   // only once the GST series is on (vibeloop5 c8ef4d47)
+export const docName = (r: Pick<Receipt, 'document'> & { taxInvoice?: boolean; tax?: any }) => (isTaxInvoice(r) ? r.document : /invoice/i.test(r.document ?? '') ? 'Receipt' : r.document || 'Receipt');
 
 export function MyReceipts({ navigation }: any) {
   const [rows, setRows] = useState<Receipt[] | null>(null); const [next, setNext] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
@@ -37,7 +38,7 @@ export function MyReceipt({ route }: any) {
       {r.tax ? <Card style={{ marginBottom: S.sm }}><Text style={T.h3}>Tax details</Text>
         {line('Seller', r.tax.supplier.legalName)}{line('GSTIN', r.tax.supplier.gstin)}{line('Place of supply', r.tax.placeOfSupply)}{line('Taxable value', money(r.tax.taxable))}
         {r.tax.igst ? line('IGST', money(r.tax.igst)) : <>{line('CGST', money(r.tax.cgst))}{line('SGST', money(r.tax.sgst))}</>}{line('Total', money(r.tax.total))}
-        <Text style={[T.small, { marginTop: 6 }]}>This is a receipt with tax details, not a tax invoice.</Text></Card> : null}
+        {isTaxInvoice(r as any) ? <Text style={[T.small, { marginTop: 6 }]}>Tax invoice number {(r.tax as any).number}</Text> : <Text style={[T.small, { marginTop: 6 }]}>This is a receipt with tax details, not a tax invoice.</Text>}</Card> : null}
       {(r.creditNotes ?? []).length ? <Card><Text style={T.h3}>Refunds</Text>{r.creditNotes!.map(n => line(n.ref, `− ${money(n.amount, r.currency)}`))}</Card> : null}
     </>}
   </Screen>;
