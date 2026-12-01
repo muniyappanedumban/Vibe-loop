@@ -7,7 +7,7 @@ import {
   api, ApiError, download, CATEGORIES, CTAS, FORMATS, TEXT_STYLES, OBJECTIVES, PLACEMENTS, HUSH_PLACEMENTS, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
   type Advertiser, type Billing, type Campaign, type Creative, type Invoice, type Lead, type Report,
 } from './api';
-import { Empty, Field, FormError, Gate, Stat, Status, useAction, useLoad } from './ui';
+import { CopyButton, Empty, Field, FormError, Gate, Stat, Status, useAction, useLoad } from './ui';
 import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
 import { go } from './router';
 import { afterAnswer, cleanIdentifier, isCode, type SignInAnswer, type SignInStep } from './signinFlow';
@@ -34,7 +34,7 @@ export function SignIn() {
   const title = step.kind === 'mfa' ? 'Enter your 2-step code' : step.kind === 'code' ? 'Enter the code we sent' : 'Sign in to advertise on Glow';
   return (
     <main className="auth" id="main">
-      <form className="card auth__card" onSubmit={submit} aria-labelledby="auth-h">
+      <form data-mscreen="SignIn" className="card auth__card" onSubmit={submit} aria-labelledby="auth-h">
         <p className="brand">Glow <b>Adworks</b></p>
         <h1 id="auth-h">{title}</h1>
         <p className="muted">{step.kind === 'code' ? `If ${step.identifier} belongs to a VibeLoop account, a 6-digit code is on its way.` : 'Use your VibeLoop account. There is no separate advertiser password.'}</p>
@@ -68,7 +68,7 @@ export function Onboard({ done }: { done: () => void }) {
   const set = (k: keyof typeof EMPTY_ADV) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const phone = indianMobile(f.phone), taxErr = taxIdProblem(f.taxId), addrErr = addressProblem(addr);
   return (
-    <section className="page narrow">
+    <section data-mscreen="Onboard" className="page narrow">
       <h1>Create your business account</h1>
       <p className="muted">For adults (18+) only, businesses in India. Staff review your business before you can add funds or submit campaigns. Verification is a review, not a purchase.</p>
       <form className="card grid2" onSubmit={e => { e.preventDefault(); a.run(async () => {
@@ -100,7 +100,7 @@ function Brands() {
   const a = useAction(); const [name, setName] = useState(''); const [edit, setEdit] = useState<{ id: string; name: string } | null>(null);
   if (q.data === null && !q.loading) return null;
   return (
-    <div className="card">
+    <div data-mscreen="Brands" className="card">
       <h2 style={{ marginTop: 0 }}>Brands</h2>
       <p className="muted small">Run ads under different brand names from this business. “Verified by VibeLoop” appears only after VibeLoop checks a brand — it can't be bought.</p>
       <Gate q={q}>{rows => <>{rows.length ? <ul className="list">{rows.map(b => <li key={b.id}>
@@ -123,7 +123,7 @@ function Brands() {
 const ADV_TYPE = { normal: 'Regular account', professional: 'Professional account' } as const;
 export function Profile({ adv }: { adv: Advertiser }) {
   return (
-    <section className="page">
+    <section data-mscreen="Profile" className="page">
       <h1>Business profile</h1>
       <div className="card">
         <p><Status s={adv.status} /> {adv.reviewNote && <span className="muted">— {adv.reviewNote}</span>}</p>
@@ -142,7 +142,7 @@ export function Profile({ adv }: { adv: Advertiser }) {
 export function Dashboard({ adv }: { adv: Advertiser }) {
   const q = useLoad(() => api<Campaign[]>('/business/campaigns'), []);
   return (
-    <section className="page">
+    <section data-mscreen="Dashboard" className="page">
       <div className="page__head"><h1>{adv.businessName}</h1><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></div>
       {adv.status !== 'verified' && <div className="notice">Your business is <b>{adv.status}</b>. You can draft campaigns now; adding funds and submitting wait for staff verification.</div>}
       <Gate q={q}>{cs => {
@@ -166,7 +166,7 @@ export function Dashboard({ adv }: { adv: Advertiser }) {
 // ================= campaigns =================
 function CampaignTable({ cs }: { cs: Campaign[] }) {
   return (
-    <div className="table-wrap"><table>
+    <div data-mscreen="CampaignTable" className="table-wrap"><table>
       <thead><tr><th scope="col">Campaign</th><th scope="col">Status</th><th scope="col">Budget</th><th scope="col">Spent</th><th scope="col">Impr.</th><th scope="col">CTR</th><th scope="col">Dates (IST)</th></tr></thead>
       <tbody>{cs.map(c => (
         <tr key={c.id}><td><a href={`#/campaigns/${c.id}`}>{c.name}</a><div className="muted small">{c.objective.replace('_', ' ')} · {c.pricing.toUpperCase()}</div></td>
@@ -180,7 +180,7 @@ export function Campaigns() {
   const q = useLoad(() => api<Campaign[]>('/business/campaigns'), []);
   const [filter, setFilter] = useState('all');
   return (
-    <section className="page">
+    <section data-mscreen="Campaigns" className="page">
       <div className="page__head"><h1>Campaigns</h1><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></div>
       <div className="tabs" role="tablist" aria-label="Filter campaigns">
         {['all', 'draft', 'pending', 'active', 'paused', 'completed'].map(s => <button key={s} role="tab" aria-selected={filter === s} className={filter === s ? 'on' : ''} onClick={() => setFilter(s)}>{s === 'pending' ? 'in review' : s}</button>)}
@@ -238,7 +238,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
   });
   const minBudget = adv.policy?.minBudget;
   return (
-    <section className="page narrow">
+    <section data-mscreen="CampaignWizard" className="page narrow">
       <h1>{existing ? `Edit “${existing.name}”` : 'New campaign'}</h1>
       {!existing && <div className="tabs" role="tablist" aria-label="Setup mode">{(['quick', 'advanced'] as const).map(m => <button key={m} type="button" role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => { setMode(m); if (m === 'quick' && step === 1) setStep(2); }}>{m === 'quick' ? 'Quick setup' : 'Advanced'}</button>)}</div>}
       <ol className="steps" aria-label="Steps">{STEPS.map((s, i) => !order.includes(i) ? null : <li key={s} aria-current={i === step ? 'step' : undefined} className={i === step ? 'on' : i < step ? 'done' : ''}><button type="button" onClick={() => setStep(i)}>{i + 1}. {s}</button></li>)}</ol>
@@ -311,13 +311,13 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
 /** Vibe Reach §06 duplicate: a new draft with the same settings (creatives are copied from the library separately). */
 export function CampaignDuplicate({ id, adv }: { id: string; adv: Advertiser }) {
   const q = useLoad(() => api<Report>(`/business/campaigns/${id}/report`), [id]);
-  return <Gate q={q}>{c => <CampaignWizard adv={adv} copyOf={c} />}</Gate>;
+  return <div data-mscreen="CampaignDuplicate"><Gate q={q}>{c => <CampaignWizard adv={adv} copyOf={c} />}</Gate></div>;
 }
 
 export function CampaignEdit({ id, adv }: { id: string; adv: Advertiser }) {
   const q = useLoad(() => api<Report>(`/business/campaigns/${id}/report`), [id]);
   return <Gate q={q}>{c => ['draft', 'changes', 'rejected'].includes(c.status) ? <CampaignWizard existing={c} adv={adv} />
-    : <section className="page"><Empty title="This campaign can’t be edited">Only drafts or campaigns sent back for changes can be edited. Pause it, or create a new one.</Empty></section>}</Gate>;
+    : <section data-mscreen="CampaignEdit" className="page"><Empty title="This campaign can’t be edited">Only drafts or campaigns sent back for changes can be edited. Pause it, or create a new one.</Empty></section>}</Gate>;
 }
 
 export function CampaignDetail({ id }: { id: string }) {
@@ -326,8 +326,8 @@ export function CampaignDetail({ id }: { id: string }) {
   const act = (action: string) => a.run(async () => { await api(`/business/campaigns/${id}/${action}`, { method: 'POST' }); q.reload(); });
   return (
     <Gate q={q}>{c => (
-      <section className="page">
-        <p><a href="#/campaigns">← Campaigns</a> · <a href={`#/campaigns/${c.id}/preview`}>Full-screen preview</a></p>
+      <section data-mscreen="CampaignDetail" className="page">
+        <p><a href="#/campaigns">← Campaigns</a> · <a href={`#/campaigns/${c.id}/preview`}>Full-screen preview</a> · <span className="muted small">ID {c.id}</span> <CopyButton text={c.id} label="Copy ID" /></p>
         <div className="page__head"><h1>{c.name} <Status s={c.status} /></h1>
           <div className="row">
             <button className="btn" onClick={() => go(`/campaigns/${id}/duplicate`)}>Duplicate</button>
@@ -374,7 +374,7 @@ function Versions({ id }: { id: string }) {
   if (!q.data?.length) return null;
   return (<>
     <h2>History</h2>
-    <div className="table-wrap"><table><thead><tr><th scope="col">#</th><th scope="col">What</th><th scope="col">Who</th><th scope="col">When (IST)</th><th scope="col">Note</th></tr></thead>
+    <div data-mscreen="Versions" className="table-wrap"><table><thead><tr><th scope="col">#</th><th scope="col">What</th><th scope="col">Who</th><th scope="col">When (IST)</th><th scope="col">Note</th></tr></thead>
       <tbody>{q.data.map(v => <tr key={v.n}><td>{v.n}</td><td>{v.action}</td><td>{v.by}</td><td>{when(v.at)}</td><td className="small">{v.note || '—'}</td></tr>)}</tbody></table></div>
   </>);
 }
@@ -385,7 +385,7 @@ export function Library() {
   const cs = useLoad(() => api<Campaign[]>('/business/campaigns'), []);
   const a = useAction(); const [msg, setMsg] = useState<string | null>(null);
   return (
-    <section className="page">
+    <section data-mscreen="Library" className="page">
       <h1>Creative library</h1>
       <Gate q={q}>{list => !list.length ? <Empty title="No creatives yet">Creatives you add to campaigns appear here.</Empty> : (
         <div className="cards">{list.map(cr => (
@@ -407,7 +407,7 @@ function Creatives({ campaign }: { campaign: Campaign }) {
   const a = useAction();
   const editable = !['completed', 'cancelled'].includes(campaign.status);
   return (<>
-    <div className="page__head"><h2>Creatives</h2>{editable && <button className="btn" onClick={() => setOpen(!open)}>{open ? 'Close' : 'Add creative'}</button>}</div>
+    <div data-mscreen="Creatives" className="page__head"><h2>Creatives</h2>{editable && <button className="btn" onClick={() => setOpen(!open)}>{open ? 'Close' : 'Add creative'}</button>}</div>
     {open && <CreativeForm cid={campaign.id} done={() => { setOpen(false); q.reload(); }} />}
     <FormError err={a.err} />
     <Gate q={q}>{list => list.length ? (
@@ -435,7 +435,7 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
   const up = useAction(); const many = f.format === 'carousel' || f.format === 'audio'; const isText = f.format === 'text'; const isAudio = f.format === 'audio';
   const needsUrl = ['image', 'video', 'carousel'].includes(f.format);
   return (
-    <form className="card" onSubmit={e => { e.preventDefault(); a.run(async () => {
+    <form data-mscreen="CreativeForm" className="card" onSubmit={e => { e.preventDefault(); a.run(async () => {
       await api(`/business/campaigns/${cid}/creatives`, { method: 'POST', body: { format: f.format, title: f.title, body: f.body, cta: f.cta, url: f.url,
         media: f.media.map(m => ({ mediaId: m.id })), leadForm: f.format === 'lead_form' ? { fields: f.fields, privacyUrl: f.privacyUrl } : null, style: isText ? f.style : null } });
       done();
@@ -472,7 +472,7 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
 export function Leads() {
   const q = useLoad(() => api<{ leads: Lead[]; retentionDays: number }>('/business/leads'), []);
   return (
-    <section className="page">
+    <section data-mscreen="Leads" className="page">
       <h1>Leads</h1>
       <p className="muted">Only people who chose to send you their details through your own lead form. VibeLoop never sells or shares personal data. Every view and export is logged.</p>
       <Gate q={q}>{r => r.leads.length ? (<>
@@ -504,7 +504,7 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
     go(`/billing/result?order=${encodeURIComponent(r.orderId)}`);
   });
   return (
-    <section className="page">
+    <section data-mscreen="BillingPage" className="page">
       <h1>Billing &amp; wallet</h1>
       <div className="stats"><Stat label="Ad wallet" value={rupees(adv.wallet)} />{b.data && <Stat label="Spendable" value={rupees(b.data.spendable)} note="Wallet plus any approved credit line" />}</div>
       <div className="card">
@@ -551,7 +551,7 @@ function Refunds({ adv }: { adv: Advertiser }) {
   const topups = (adv.walletHistory ?? []).filter(e => e.kind === 'topup' && e.orderId);
   return (<>
     <h2>Refunds</h2>
-    <form className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { await api('/me/refund-requests', { method: 'POST', body: { orderId: order, reason, note } }); setOrder(''); setNote(''); q.reload(); }); }}>
+    <form data-mscreen="Refunds" className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { await api('/me/refund-requests', { method: 'POST', body: { orderId: order, reason, note } }); setOrder(''); setNote(''); q.reload(); }); }}>
       <p className="muted small">Ask for a refund of a wallet top-up. Finance reviews each request (usually within 3 working days); budget already spent on delivered ads can’t be refunded. Requests are accepted for a limited time after payment.</p>
       <div className="grid2">
         <Field label="Top-up"><select value={order} onChange={e => setOrder(e.target.value)} required><option value="">Choose…</option>{topups.map(t => <option key={t.orderId!} value={t.orderId!}>{rupees(t.amount)} · {day(t.at)}</option>)}</select></Field>
@@ -579,7 +579,7 @@ export function PaymentResult({ refresh, adv }: { refresh: () => void; adv: Adve
     const w = window.open(r.payUrl, '_blank'); if (w) w.opener = null; else window.location.assign(r.payUrl);
   });
   return (
-    <section className="page narrow">
+    <section data-mscreen="PaymentResult" className="page narrow">
       <div className="card" role="status" aria-live="polite">
         {status === 'paid' ? <><h1>Payment confirmed</h1><p>{rupees(adv.walletHistory?.find(e => e.orderId === order)?.amount ?? q.data?.amount)} {credited ? 'was added to your ad wallet.' : 'is confirmed; your wallet updates in a moment.'}</p>
             {!credited && <button className="btn" onClick={again}>Refresh wallet</button>}</>
@@ -598,7 +598,7 @@ export function PaymentResult({ refresh, adv }: { refresh: () => void; adv: Adve
 export function Invoices() {
   const q = useLoad(() => api<{ invoices: Invoice[] }>('/business/invoices'), []);
   return (
-    <section className="page">
+    <section data-mscreen="Invoices" className="page">
       <h1>Invoices</h1>
       <p className="muted">Monthly invoices for ad spend (tax invoices when GST applies, credit notes for refunds).</p>
       <Gate q={q}>{r => r.invoices.length ? (
@@ -613,10 +613,10 @@ export function InvoiceDetail({ id }: { id: string }) {
   const q = useLoad(() => api<Invoice>(`/business/invoices/${id}`), [id]);
   return (
     <Gate q={q}>{i => (
-      <section className="page narrow">
+      <section data-mscreen="InvoiceDetail" className="page narrow">
         <p className="noprint"><a href="#/invoices">← Invoices</a></p>
         <article className="card invoice">
-          <h1>{i.taxInvoice ? 'Tax invoice' : i.kind === 'credit_note' ? 'Credit note' : 'Invoice'} {i.number}</h1>
+          <h1>{i.taxInvoice ? 'Tax invoice' : i.kind === 'credit_note' ? 'Credit note' : 'Invoice'} {i.number}</h1><CopyButton text={i.number} label="Copy number" />
           <div className="grid2">
             <div><h3>From</h3><p>{i.seller?.legalName}<br />{i.seller?.address}{i.seller?.gstin && <><br />GSTIN {i.seller.gstin}</>}</p></div>
             <div><h3>To</h3><p>{i.buyer?.name}<br />{i.buyer?.address}{i.buyer?.gstin && <><br />GSTIN {i.buyer.gstin}</>}</p></div>
@@ -639,7 +639,7 @@ export function InvoiceDetail({ id }: { id: string }) {
 export function Settings({ signOut }: { signOut: () => void }) {
   const a = useAction();
   return (
-    <section className="page narrow">
+    <section data-mscreen="Settings" className="page narrow">
       <h1>Settings</h1>
       <div className="card"><h2>Security</h2>
         <p className="muted small">2-step verification, devices and password are managed in your VibeLoop account (shared with the app). This tab keeps you signed in only until you close it.</p>
@@ -653,7 +653,7 @@ export function Settings({ signOut }: { signOut: () => void }) {
 
 export function Support() {
   return (
-    <section className="page narrow">
+    <section data-mscreen="Support" className="page narrow">
       <h1>Help &amp; support</h1>
       <div className="card">
         <ul className="list">
@@ -675,7 +675,7 @@ function WindowReport({ id }: { id: string }) {
   const q = useLoad(() => api<WinReport>(`/business/campaigns/${id}/report?window=${w}`).catch(() => null), [id, w]);
   if (!q.loading && !hasWindows(q.data)) return null;
   return (
-    <div className="card" aria-busy={q.loading}>
+    <div data-mscreen="WindowReport" className="card" aria-busy={q.loading}>
       <div className="row" role="group" aria-label="Time window">{WINDOWS.map(([k, l]) => <button key={k} type="button" className={`btn${w === k ? ' btn--primary' : ''}`} aria-pressed={w === k} onClick={() => setW(k)}>{l}</button>)}</div>
       {q.data && hasWindows(q.data) ? <div className="stats">{winTiles(q.data).map(t => <Stat key={t.label} label={t.label} value={t.value} note={t.note} />)}</div> : null}
       {q.data?.reachNote ? <p className="muted small">{q.data.reachNote}</p> : null}

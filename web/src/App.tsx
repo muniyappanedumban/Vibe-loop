@@ -5,6 +5,7 @@ import { Learn } from './learn';
 import { TicketView } from './support';
 import { AiInsights } from './ai';
 import { aiOn } from './aiModel';
+import { applyMotion, watchScroll } from './motion/runtime';
 import { learnOn } from './learnModel';
 import { adsManagerOff, offAnswer } from './configHooks';
 import { Audiences, CreateHub, LeadForms } from './reach';
@@ -22,6 +23,7 @@ export default function App() {
   const [tok, setTok] = useState(getToken);
   useEffect(() => { const f = () => setTok(getToken()); addEventListener('vl-auth', f); return () => removeEventListener('vl-auth', f); }, []);
   const route = useRoute();
+  useEffect(() => { watchScroll(); api<Parameters<typeof applyMotion>[0]>('/app-config').then(applyMotion).catch(() => undefined); }, [tok]);   // R72: motions the admin switched on (all OFF by default)
   if (route.startsWith('/hush')) return <HushLanding />;   // separate Hush business landing (no ads)
   return tok ? <Workspace key={tok} /> : <SignIn />;
 }

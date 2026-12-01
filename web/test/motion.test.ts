@@ -1,0 +1,17 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { ALL_KEYS, cls, enabledKeys } from '../src/motion/runtime.ts';
+const css = readFileSync(new URL('../src/motion/motions.css', import.meta.url), 'utf8');
+test('all 326 owner-approved Ads Manager motions are in the catalogue, once each', () => {
+  assert.equal(ALL_KEYS.length, 326); assert.equal(new Set(ALL_KEYS).size, 326);
+});
+test('every motion is OFF unless the server switches it on exactly', () => {
+  assert.deepEqual(enabledKeys(null), []); assert.deepEqual(enabledKeys({ motion: { [ALL_KEYS[0]]: 'true' } }), []);
+  assert.deepEqual(enabledKeys({ motion: { [ALL_KEYS[0]]: true, 'not.a.key': true } }), [ALL_KEYS[0]]);
+});
+test('every rule only runs without reduced motion, and only behind its own class', () => {
+  assert.match(css, /^\/\* GENERATED[^\n]*\n@media \(prefers-reduced-motion: no-preference\)\{/); assert.ok(css.trimEnd().endsWith('}'));
+  assert.equal((css.match(/@media/g) ?? []).length, 1);
+  for (const k of ALL_KEYS) assert.ok(css.includes(`html.${cls(k)}`), k);
+});
