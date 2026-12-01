@@ -45,6 +45,21 @@ Object.assign(ADDON_SCREENS, { PostArchive });
 // Hush privacy checkup (EM-12-059)
 import { PrivacyCheckup } from '../../chat/screens/PrivacyCheckup';
 Object.assign(ADDON_SCREENS, { PrivacyCheckup });
+// Jobs (EM-17-101..106) — screens for the hiring module
+import { Jobs, JobDetail, MyApplications, MyMeetings } from '../Jobs';
+Object.assign(ADDON_SCREENS, { Jobs, JobDetail, MyApplications, MyMeetings });
+ADDON_ENTRIES.push({ route: 'Jobs', title: 'Jobs', sub: 'Find work from verified employers', icon: 'user', module: 'glow', flag: 'glow.jobs' });
+
+// Vibe Work professional section (dendo-01; EM-17-098/099/100/105/107, EM-11-012/017, EM-15-004/005/017, EM-21-013)
+import * as PRO from '../pro/Pro';
+Object.assign(ADDON_SCREENS, { ProHome: PRO.ProHome, ProProfile: PRO.ProProfile, ProVerify: PRO.ProVerify, BusinessRegister: PRO.BusinessRegister,
+  EmployerJobs: PRO.EmployerJobs, PostJob: PRO.PostJob, Applicants: PRO.Applicants, LocalJobs: PRO.LocalJobs, Companies: PRO.Companies,
+  CompanyPage: PRO.CompanyPage, CompanyEnquiry: PRO.CompanyEnquiry, OrgEnquiries: PRO.OrgEnquiries, ProServices: PRO.ProServices, BookService: PRO.BookService });
+ADDON_ENTRIES.push({ route: 'ProHome', title: 'Vibe Work', sub: 'Professional profile, jobs, companies, meetings', icon: 'user', module: 'glow', flag: 'glow.jobs' });
+// Local Business Buzz (SOC-125, API vibeloop4 routes_business_buzz.py)
+import { LocalBuzz, OrgUpdates } from '../BusinessBuzz';
+Object.assign(ADDON_SCREENS, { LocalBuzz, OrgUpdates });
+ADDON_ENTRIES.push({ route: 'LocalBuzz', title: 'Local business', sub: 'News, offers and events from verified businesses near you', icon: 'shop', module: 'glow', flag: 'glow.businessBuzz' });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });

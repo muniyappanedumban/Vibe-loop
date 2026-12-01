@@ -3,6 +3,7 @@ import { MADE_BY } from './madeBy';
 import { Blueprint } from './pages/Blueprint';
 import { KycDesk } from './pages/KycDesk';
 import { AppFamily } from './pages/AppFamily';
+import { WorkDesk } from './pages/WorkDesk';
 import { Approvals } from './pages/Approvals';
 import { TxMonitor } from './pages/TxMonitor';
 import { Retention } from './pages/Retention';
@@ -135,6 +136,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['promos', 'Promos'],
   ['appfamily', 'Our Apps'],
   ['uploads', 'Uploads'],
+  ['workdesk', 'Vibe Work Desk'],
   ['pages', 'Page Studio'],
   ['blog', 'The Loopdown / Fresh Wire'],
   ['reviews', 'Reviews Desk'],
@@ -160,6 +162,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
 const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   appfamily: 'marketing.read',
   users: 'users.read',
+  workdesk: 'moderation.read',
   moderation: 'moderation.read',
   payouts: 'finance.read',
   kyc: 'finance.read',
@@ -2783,6 +2786,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   identity: IdentityPage,
   incidents: Incidents,
   kyc: KycDesk,
+  workdesk: WorkDesk,
   languages: LanguagesPage,
   learn: LearnPage,
   limits: LimitsPage,

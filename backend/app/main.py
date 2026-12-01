@@ -57,12 +57,14 @@ def start_loops(stop):
     from .routes_retention import retention_loop  # ENT-12: scheduled retention purge (policy.scheduled)
     from .routes_creator_tools import softlaunch_loop  # PRD-177: soft-launched Drops open to everyone on time
     from .deadletter import deadletter_loop       # EM-21-031: retry failed pushes etc. with backoff
+    from .routes_hiring import hiring_loop          # hiring: close past-deadline jobs, prune resumes 180 d after close
     jobs.start("render", render_loop, stop, leader=False)  # renders claim jobs with SKIP LOCKED: parallel across processes is fine
     from .storage import storage_loop             # MEDIA_BACKEND=s3: copy local media to the bucket, retry erasure deletes
     jobs.start("storage", storage_loop, stop, leader=False)  # per host: one sweeper per media volume (file lock); idle in local mode
     for name, fn in (("purge", purge_loop), ("addons", addons_loop), ("schedule", schedule_loop), ("risk", risk_loop),
                      ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop),
-                     ("retention", retention_loop), ("softlaunch", softlaunch_loop), ("leadforms", _leads_loop()), ("deadletter", deadletter_loop)):
+                     ("retention", retention_loop), ("softlaunch", softlaunch_loop), ("leadforms", _leads_loop()), ("deadletter", deadletter_loop),
+                     ("hiring", hiring_loop)):
         jobs.start(name, fn, stop)
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
 
@@ -852,6 +854,14 @@ from . import botcheck; app.include_router(botcheck.router)  # sign-up bot check
 from . import routes_account_mode; app.include_router(routes_account_mode.router)  # HGV2-02 general/professional/organisation + Hush/Glow + work switch
 from . import routes_pro_profile; app.include_router(routes_pro_profile.router)  # HGV2-03 professional profile + verification desk
 from . import routes_org; app.include_router(routes_org.router)  # HGV2-04 organisation workspace on the business account
+from . import models_hiring  # noqa: E402,F401  hiring tables
+from . import routes_hiring; app.include_router(routes_hiring.router)  # HGV2-19/20 hiring: jobs, applications, pipeline, reports
+from . import routes_meetings; app.include_router(routes_meetings.router)  # HGV2-21 official meetings + interviews
+from . import routes_services; app.include_router(routes_services.router)  # EM-21-013 professional service offerings → meeting bookings
+from . import routes_company_enquiry; app.include_router(routes_company_enquiry.router)  # EM-15-011 business enquiry form
+from . import routes_directory; app.include_router(routes_directory.router)  # EM-11-017 regional business directory
+from . import routes_business_buzz; app.include_router(routes_business_buzz.router)  # SOC-125 Local Business Buzz
+from . import routes_pro_hub; app.include_router(routes_pro_hub.router)  # EM-15-001 professional hub
 from . import routes_qr; app.include_router(routes_qr.router)  # HGV2-09 scoped QR invite tokens (features.qrTokens)
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
 from . import routes_deactivate; app.include_router(routes_deactivate.router)  # EM-17-044 temporary deactivation, reactivate on sign-in
