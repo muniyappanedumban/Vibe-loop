@@ -95,7 +95,7 @@
    "A ladder takes you up, a snake takes you down.",
    "Exactly 100 wins."
   ],
-  "built": false,
+  "built": true,
   "voice": false
  },
  {
@@ -133,7 +133,7 @@
    "Close a box and it is yours — play again.",
    "Most boxes wins."
   ],
-  "built": false,
+  "built": true,
   "voice": false
  },
  {
@@ -473,7 +473,7 @@
    "Tap as fast as you can — too early is a miss.",
    "Fastest average of 5 wins."
   ],
-  "built": false,
+  "built": true,
   "voice": false
  },
  {
@@ -512,7 +512,7 @@
    "Repeat the order.",
    "Each round adds one more."
   ],
-  "built": false,
+  "built": true,
   "voice": false
  },
  {
@@ -530,7 +530,7 @@
    "Find the way out before the timer ends.",
    "Each level is bigger."
   ],
-  "built": false,
+  "built": true,
   "voice": false
  },
  {
