@@ -45,16 +45,29 @@ test('a retried call that is refused again signs out without another refresh', a
   assert.equal(s.posts, 0); assert.equal(s.signOuts, 1);
 });
 
-test('no stored refresh token, or the server cannot be reached: sign out as before, once', async () => {
+test('no stored refresh token: sign out as before, once', async () => {
   const a = world(async () => ({ status: 200, data: {} })); a.s.rt = null;
   assert.deepEqual(await after401(a.d, a.refresh, 'old', false, undefined, '/me'), { signedOut: true }); assert.equal(a.s.posts, 0);
-  const b = world(async () => { throw new Error('offline'); });
-  assert.deepEqual(await after401(b.d, b.refresh, 'old', false, undefined, '/me'), { signedOut: true }); assert.equal(b.s.signOuts, 1);
+});
+
+test('the server cannot be reached, or fails: still signed in, the refresh token kept (vibeloop5 L1)', async () => {
+  for (const answer of [async () => { throw new Error('offline'); }, async () => ({ status: 503, data: null })]) {
+    const b = world(answer as () => Promise<{ status: number; data: unknown }>);
+    assert.deepEqual(await after401(b.d, b.refresh, 'old', false, undefined, '/me'), { offline: true });
+    assert.equal(b.s.signOuts, 0); assert.equal(b.s.token, 'old'); assert.equal(b.s.rt, 'rt-1');
+  }
+});
+
+test('a 401 that arrives after another call already refreshed retries with that token, without a second rotation (vibeloop5 L2)', async () => {
+  const { s, d, refresh } = world(async () => ({ status: 200, data: { token: 'new', refreshToken: 'rt-2' } }));
+  assert.deepEqual(await after401(d, refresh, 'old', false, undefined, '/me'), { retryWith: 'new' });
+  assert.deepEqual(await after401(d, refresh, 'old', false, undefined, '/business/campaigns'), { retryWith: 'new' });      // late, same old token
+  assert.equal(s.posts, 1);
 });
 
 test('an answer that arrives after switching to another account changes nothing', async () => {
   const { s, d, refresh } = world(async () => ({ status: 200, data: { token: 'new', refreshToken: 'rt-2' } }));
   const p = after401(d, refresh, 'old', false, undefined, '/me'); s.token = 'other';      // switched account while refreshing
-  assert.deepEqual(await p, { signedOut: false });
+  assert.deepEqual(await p, { signedOut: false });      // the refresh answer is dropped; 'other' is not touched
   assert.equal(s.token, 'other'); assert.deepEqual(s.saved, []); assert.equal(s.signOuts, 0);
 });

@@ -21,27 +21,39 @@ export type RefreshDeps = {
   signOut: () => void;
 };
 
-/** One refresh shared by every caller at that moment. null = no new token (none stored, refused, unreachable, or the person
- *  signed in as someone else meanwhile). A refused refresh token is dropped, so it is never offered again. */
-export function makeRefresher(d: RefreshDeps): () => Promise<string | null> {
-  return singleFlight(async () => {
+/** One refresh shared by every caller at that moment. A token = the new access token. null = refused or nothing to offer (no
+ *  refresh token, a 401/403/404 from /auth/refresh, a malformed answer, or the person signed in as someone else meanwhile).
+ *  OFFLINE = the server couldn't be reached or failed (5xx): the session is kept, since the refresh token may still be good. */
+export const OFFLINE = 'offline' as const;
+export type Refresher = (() => Promise<string | null | typeof OFFLINE>) & { rotated: Map<string, string> };
+export function makeRefresher(d: RefreshDeps): Refresher {
+  const rotated = new Map<string, string>();      // old access token → the one it was swapped for (this tab only)
+  return Object.assign(singleFlight(async () => {
     const began = d.getToken(), rt = d.getRefresh();
     if (!began || !rt) return null;
     let r: { status: number; data: unknown };
-    try { r = await d.post(rt); } catch { return null; }
+    try { r = await d.post(rt); } catch { return OFFLINE; }
+    if (r.status >= 500 || r.status === 0) return OFFLINE;
     const body = (r.data ?? {}) as { token?: unknown; refreshToken?: unknown };
     if (r.status < 200 || r.status >= 300 || typeof body.token !== 'string') return null;
     if (d.getToken() !== began) return null;      // a late answer belongs to the sign-in it was asked for
     d.save(body.token, typeof body.refreshToken === 'string' ? body.refreshToken : null, began);
+    rotated.set(began, body.token); if (rotated.size > 20) rotated.delete(rotated.keys().next().value as string);
     return body.token;
-  });
+  }), { rotated });
 }
 
-/** What to do with a 401 for a call sent with `tok`: retry once with a fresh token, or sign out. Only the first caller for that
- *  sign-in signs out; the others find it already gone. */
-export async function after401(d: RefreshDeps, refresh: () => Promise<string | null>, tok: string | null, retried: boolean, code: unknown, path: string)
-  : Promise<{ retryWith: string } | { signedOut: boolean }> {
-  if (shouldRefresh(401, !!tok, retried, code, path)) { const t = await refresh(); if (t) return { retryWith: t }; }
+/** What to do with a 401 for a call sent with `tok`: retry once with a fresh token, keep the session when the server can't be
+ *  reached, or sign out. Only the first caller for that sign-in signs out; the others find it already gone. */
+export async function after401(d: RefreshDeps, refresh: Refresher, tok: string | null, retried: boolean, code: unknown, path: string)
+  : Promise<{ retryWith: string } | { offline: true } | { signedOut: boolean }> {
+  if (shouldRefresh(401, !!tok, retried, code, path)) {
+    const now = d.getToken();
+    if (now && tok && refresh.rotated.get(tok) === now) return { retryWith: now };      // another call already swapped THIS sign-in's token: use it, don't rotate again (never another account's)
+    const t = await refresh();
+    if (t === OFFLINE) return { offline: true };
+    if (t) return { retryWith: t };
+  }
   if (tok && d.getToken() === tok) { d.signOut(); return { signedOut: true }; }
   return { signedOut: false };
 }
