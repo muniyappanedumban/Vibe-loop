@@ -201,8 +201,10 @@ def submit(code: str, b: AnswerIn, req: Request, authorization: str = Header(def
     u = _viewer(db, authorization); _on(db, u)
     ip = client_ip(req)
     if (r := limiter.hit(f"w:leadform:{'u:' + u.id if u else 'ip:' + ip}", 20, 3600)): _deny(r)
+    # Answering shares name, phone and more with a business: only a signed-in person, so 18+ is always asked (vibeloop1, 1 Dec; was open to anybody)
+    if not u: raise HTTPException(401, "Sign in to VibeLoop to answer this form")
     x, f = _by_code(db, code)
-    if u: _adult(u)
+    _adult(u)
     if u and u.id == f.owner_id: raise HTTPException(400, "You can't answer your own form")
     if not b.consent: raise HTTPException(400, "Tick the box to share your answers with this recipient")
     ans: dict[str, str] = {}

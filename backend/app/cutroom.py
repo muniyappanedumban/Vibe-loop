@@ -108,7 +108,7 @@ def status(jid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     r = _job(db, jid)
     if not r or (r.value or {}).get("owner") != u.id: raise HTTPException(404, "Job not found")
     v = r.value
-    return {"id": jid, "status": v["status"], **({"mediaUrl": v["mediaUrl"], "durationSec": v.get("durationSec")} if v.get("mediaUrl") else {}),
+    return {"id": jid, "status": v["status"], **({"mediaUrl": v["mediaUrl"], "view": __import__("app.media_links", fromlist=["view"]).view(db, v["mediaUrl"], v.get("owner")), "durationSec": v.get("durationSec")} if v.get("mediaUrl") else {}),
             **({"error": v["error"]} if v.get("error") else {})}
 
 

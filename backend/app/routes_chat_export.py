@@ -1,0 +1,53 @@
+"""R21 chat PDF export: a member downloads their own copy of a Hush conversation as a PDF. Reuses the one PDF writer
+(lead_billing.export_bytes, reportlab) — no second PDF code. features.chatExport (default OFF).
+What goes in: messages visible to this person (not their "delete for me" ones, not view-once/snaps, not scheduled-not-yet-
+sent, not faded/expired). End-to-end encrypted messages are NOT readable by the server and are listed as
+"[encrypted message]" (the honest limit; a device-side export is the E2EE plan's job). Deleted ones show "message deleted".
+KNOWN LIMIT (CE1, owner follow-up R21-font): the PDF uses reportlab's built-in font, which has no Tamil/Hindi/Telugu or
+emoji glyphs — keep chatExport OFF until an open-licence Noto font pack is added (needs the owner's OK to download it).
+Limits: 5000 newest messages; 3 exports per person per hour; audited (who, which chat, how many)."""
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import Response
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from .security import current_user, audit
+from .ratelimit import write_limit
+from .routes_chat import get_conv, my_state
+
+router = APIRouter(tags=["chat"])
+MAX_MSGS = 5000
+SKIP_KINDS = {"viewonce", "snap", "ping", "system"}
+
+def _on(db: Session, u: M.User):
+    from .realtime import feature
+    if not feature(db, u, "chatExport"): raise HTTPException(403, "Chat export is turned off")
+
+def rows_for(db: Session, c: M.Conv, u: M.User) -> list[list[str]]:
+    import datetime as dt
+    hidden = set(my_state(c, u.id).get("hidden") or []); now = M.now_ms()
+    q = select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id)
+    if hidden: q = q.where(M.ChatMsg.id.notin_(hidden))   # CE2: before the limit, like get_messages
+    msgs = db.scalars(q.order_by(M.ChatMsg.at.desc()).limit(MAX_MSGS)).all()
+    names = {x.id: x.name for x in db.scalars(select(M.User).where(M.User.id.in_(list(c.members) or [""])))}
+    out = []
+    for m in reversed(msgs):
+        if m.id in hidden or m.kind in SKIP_KINDS: continue
+        if m.send_at and m.send_at > now: continue
+        if m.expires_at and m.expires_at <= now: continue
+        text = "message deleted" if m.deleted else "[encrypted message]" if m.enc else (m.text or (f"[{(m.attachment or {}).get('name') or m.kind}]" if m.kind != "text" else ""))
+        when = dt.datetime.fromtimestamp(m.at / 1000, dt.timezone(dt.timedelta(hours=5, minutes=30))).strftime("%d %b %Y %H:%M")
+        out.append([when, "You" if m.sender == u.id else names.get(m.sender, "Former member"), text])
+    return out
+
+@router.get("/conv/{cid}/export.pdf")
+def export_pdf(cid: str, u: M.User = Depends(write_limit("chat_export")), db: Session = Depends(get_db)):
+    _on(db, u); c = get_conv(db, cid, u)    # members only (404 otherwise)
+    if my_state(c, u.id).get("request"): raise HTTPException(409, "Accept the message request first")
+    rows = rows_for(db, c, u)
+    from .lead_billing import export_bytes
+    title = f"Hush chat — {c.title or 'conversation'} — exported for you ({len(rows)} messages, times in IST)"
+    data, ctype = export_bytes("pdf", title, ["When (IST)", "From", "Message"], rows)
+    audit(db, u.handle, "chat.export", f"{c.id} {len(rows)}"); db.commit()
+    return Response(data, media_type=ctype, headers={"Content-Disposition": f'attachment; filename="hush-chat-{c.id}.pdf"', "Cache-Control": "no-store"})

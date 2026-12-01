@@ -462,6 +462,7 @@ def thumbs(lid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     if u.id != l.owner_id and u.id not in _members(l): raise HTTPException(404, "Loop not found")
     t = _kv(db, "thumb", lid, None)
     if not t: return {"test": None}
-    out = {"id": t["id"], "urls": t["urls"], "myVote": t["votes"].get(u.id)}
+    from .media_links import links
+    out = {"id": t["id"], "urls": links(db, t["urls"], l.owner_id), "myVote": t["votes"].get(u.id)}
     if u.id == l.owner_id: out["votes"] = [sum(1 for v in t["votes"].values() if v == i) for i in range(len(t["urls"]))]
     return {"test": out}

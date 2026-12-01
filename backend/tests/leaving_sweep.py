@@ -234,6 +234,6 @@ SHOWN = {**dict.fromkeys(("/addons/b15/wake", "/addons/b3/swaps", "/addons/b4/me
                           "/me/removal-requests", "/money/me", "/status/{sid}/viewers", "/orbit/status", "/addons/b9/confession-boxes/{bid}"), PAIR),
          **dict.fromkeys(("/addons/b17/silent", "/addons/b3/wishes", "/friends", "/lifereel/{sid}", "/me/lifereel", "/moods/rings", "/status", "/users/lookup"), FRIEND),
          **dict.fromkeys(("/me/mood-mutes",), OWN)}
-def allowed(path: str) -> str | None: return SHOWN.get(path) or (HUSH if "/conv/{cid}" in path or "/convs/{cid}" in path else None)
+def allowed(path: str) -> str | None: return SHOWN.get(path) or (HUSH if "/conv/{cid}" in path or "/convs/{cid}" in path or path in ("/conv", "/convs") else None)   # the chat list shows the same group chats /conv/{cid} does
 # How many routes of each slice show the ordinary person (SQLite, 30 Nov): the least of two whole runs. Fewer = the sweep proves less than it says.
 LEAST = [10, 7, 6, 10, 8, 6, 10, 9, 7, 8, 6, 6, 5, 6, 4, 10, 4, 10, 7, 5, 7, 7, 5, 9]

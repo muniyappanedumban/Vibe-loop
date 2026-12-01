@@ -83,7 +83,7 @@ def status(tid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
         st = {"path": f["path"], "size": f["size"], "uploadId": f["uploadId"], "received": s.received if s else 0, "done": bool(s and s.done)}
         if s and s.done and s.media_id:
             mf = db.get(M.MediaFile, s.media_id)
-            st.update(url=f"/media/{s.media_id}.{s.ext}", sha256=(mf.sha256 if mf else None)); done_n += 1
+            st.update(url=f"/media/{s.media_id}.{s.ext}", view=__import__("app.media_links", fromlist=["link"]).link(db, f"/media/{s.media_id}.{s.ext}", u.id), sha256=(mf.sha256 if mf else None)); done_n += 1
         elif not s: st["dropped"] = True
         out.append(st)
     complete = done_n == len(t["files"])

@@ -10,11 +10,11 @@ from tests.conftest import login
 JUNK = ["x", "", 0, 1, -1, 1.5, 1e300, True, False, None, [], [1], [None], ["a", 1, None, {}], {}, {"a": 1}, {"x": {"y": "z"}}, [[]], "\x00", 10**18]
 KEYS = {"settings": ["hush", "quietHours", "push", "activity", "privacyRules", "notifRules", "focus", "storageTools", "personalization", "nominee", "safeSearch",
                      "allowDuets", "recallClearedAt", "restrictedUntil", "suspendedAt", "deleteAt", "deleteMovedAt", "deletedAt", "deletedBy", "totpLastStep", "guardianConsent"],
-        "social": ["privacy", "reactionPack", "lessons", "interests", "feedDial", "adPrefs", "onboarding", "profileMood", "vibe", "vibeQuiz"]}
+        "social": ["privacy", "reactionPack", "lessons", "interests", "feedDial", "adPrefs", "onboarding", "profileMood", "vibe", "vibeQuiz", "savedSearches"]}
 DEEP = {"settings": {"hush": ["photoVisibility", "whoCanCall", "notif", "typingVisible", "autoDownload"], "quietHours": ["on", "from", "to", "tzOffsetMin"], "push": ["messages"],
                      "privacyRules": ["hideOnlineFrom", "hideLastSeenFrom", "typingOffChats"], "notifRules": ["priority", "mentionOnly", "sounds", "digest"],
                      "focus": ["active", "until", "stats", "modes"], "storageTools": ["warnBytes", "overrides"], "personalization": ["activity", "at"], "activity": ["likes"]},
-        "social": {"privacy": ["commentGuard", "guardWords", "searchEngines"], "feedDial": ["friends", "boosts"], "adPrefs": ["personalized", "hidden"], "onboarding": ["step"]}}
+        "social": {"privacy": ["commentGuard", "guardWords", "searchEngines"], "feedDial": ["friends", "boosts"], "adPrefs": ["personalized", "hidden"], "onboarding": ["step"], "savedSearches": ["glow", "hush"]}}
 
 
 def rows():

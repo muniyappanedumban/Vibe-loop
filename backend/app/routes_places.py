@@ -32,6 +32,8 @@ TIMEOUT = 6
 _preview_cache: dict[tuple, bytes] = {}
 
 
+RADII = (1, 3, 5, 10, 25)   # km, as the app offers them (Nearby.tsx): Nearby answers no other question (a radius of 1.37 would measure a distance)
+
 def coarse(v: float | None) -> float | None:
     return None if v is None else round(v, 2)  # ~1.1 km — never store/show precise user location by default
 
@@ -135,17 +137,18 @@ def nearby(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-1
     """Opt-in: public posts tagged with a place within radiusKm (Resonance Radius). Distances rounded to whole km."""
     _on(db, u)
     from .routes_feed import can_see, blocked_ids
-    from .serial import posts_json
+    from .serial import area, posts_json
     from .config_resolver import resolve
     try: cap = float((resolve(db, u).get("limits") or {}).get("nearbyMaxKm", 25) or 25)
     except (TypeError, ValueError): cap = 25.0
-    radiusKm = max(1.0, min(radiusKm, cap, 25.0))          # admin can lower the maximum (limits.nearbyMaxKm)
-    la, ln = coarse(lat), coarse(lng); d = radiusKm / 111.0
-    box = and_(M.Post.lat.between(la - d, la + d), M.Post.lng.between(ln - d * 1.5, ln + d * 1.5))
+    radiusKm = float(max([r for r in RADII if r <= min(radiusKm, cap)] or [1]))          # admin can lower the maximum (limits.nearbyMaxKm)
+    la, ln = coarse(lat), coarse(lng); cells = lambda mid, d: ((round(mid * 100) - math.ceil(d * 100)) / 100 - 0.005, (round(mid * 100) + math.ceil(d * 100)) / 100 + 0.005)      # whole areas: the stored number decides nothing at the edge
+    (la0, la1), (ln0, ln1) = cells(la, radiusKm / 111.0), cells(ln, radiusKm / 111.0 * 1.5)
+    box = and_(M.Post.lat.between(la0, la1), M.Post.lng.between(ln0, ln1))
     hide = blocked_ids(db, u)
-    rows = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", box,  # noqa: E712
+    rows = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", box, func.trim(func.coalesce(M.Post.place, "")) != "",  # noqa: E712  (no place: its stored position is nobody's to find)
                                            M.Post.author_id.not_in(hide or {""})).order_by(M.Post.at.desc()).offset(cursor).limit(60)).all()
-    out = [(p, _km(la, ln, p.lat, p.lng)) for p in rows if p.lat is not None and can_see(db, p, u)]
+    out = [(p, _km(la, ln, *at)) for p in rows if (at := area(p)) and can_see(db, p, u)]
     out = [(p, k) for p, k in out if k <= radiusKm][:30]
     items = posts_json(db, [p for p, _ in out], u)
     for it, (_, k) in zip(items, out):

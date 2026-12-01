@@ -66,3 +66,17 @@ def test_cancel_shows_them_again(client, gone):
 
 def test_without_a_request_nobody_is_hidden(client):
     with SessionLocal() as db: assert RIYA not in pending_deletion_ids(db)
+
+
+@pytest.mark.parametrize("mod", ["routes_addons_b3", "routes_addons_b10", "routes_addons_b12", "routes_addons_b13"])
+def test_add_on_lists_hide_them_too(client, gone, mod):     # vibeloop5's P1: the add-ons have their own blocked_ids
+    import importlib
+    f = importlib.import_module(f"app.addons.{mod}").blocked_ids
+    with SessionLocal() as db: assert RIYA in f(db, "u2") and "u2" not in f(db, "u2")
+    tok = otp(client, "@riya.makes")["token"]; client.post("/me/deletion/cancel", headers=H(tok))
+    with SessionLocal() as db: assert RIYA not in f(db, "u2")
+
+
+def test_people_i_blocked_is_not_filled_by_pending_ones(client, gone):
+    viewer, _, _ = gone
+    assert RIYA not in [x["id"] for x in client.get("/me/blocked", headers=viewer).json()]

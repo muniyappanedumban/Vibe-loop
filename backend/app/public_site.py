@@ -324,13 +324,15 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
     c = cfg(req); reacts = None if counts_hidden(u.social) else db.scalar(select(func.count()).select_from(M.PostReaction).where(M.PostReaction.post_id == p.id)) or 0
     comments = db.scalar(select(func.count()).select_from(M.Comment).where(M.Comment.post_id == p.id, M.Comment.held == False)) or 0  # noqa: E712
     when = datetime.fromtimestamp(p.at / 1000, timezone.utc)
+    poster = next((m.get("poster") for m in (p.media or []) if isinstance(m, dict) and m.get("poster")), None) if p.media_kind == "video" else None   # ONE LIST 1797: a video shows its first frame, not a black box
+    poster_attr = ' poster="' + E(poster) + '"' if poster else ""   # pre-computed: no nested same-quote f-string (needs 3.12)
     media = (f'<img src="{E(p.media_url)}" alt="{E((p.text or "Drop by " + u.name)[:100])}" width="720" height="720">' if p.media_url and p.media_kind != "video"
-             else f'<video src="{E(p.media_url)}" controls preload="none" style="width:100%;border-radius:14px"></video>' if p.media_url else "")
+             else f'<video src="{E(p.media_url)}"{poster_attr} controls preload="none" style="width:100%;border-radius:14px"></video>' if p.media_url else "")
     ld = [{"@context": "https://schema.org", "@type": "SocialMediaPosting", "headline": (p.text or "Drop")[:110], "articleBody": p.text or "", "datePublished": when.isoformat(),
            "author": {"@type": "Person", "name": u.name, "alternateName": u.handle, "url": f"{c['base']}/@{u.handle.lstrip('@')}"},
            "interactionStatistic": [*([{"@type": "InteractionCounter", "interactionType": "https://schema.org/LikeAction", "userInteractionCount": reacts}] if reacts is not None else []),
                                     {"@type": "InteractionCounter", "interactionType": "https://schema.org/CommentAction", "userInteractionCount": comments}],
-           **({"image": p.media_url} if p.media_url and p.media_kind != "video" else {}), **({"keywords": ", ".join(p.tags)} if p.tags else {})}]
+           **({"image": p.media_url} if p.media_url and p.media_kind != "video" else {"image": poster} if poster else {}), **({"keywords": ", ".join(p.tags)} if p.tags else {})}]
     tags = " ".join(f"#{E(t)}" for t in (p.tags or []))
     body = f"""<article class="card post"><p><a href="{E(c['base'])}/@{E(u.handle.lstrip('@'))}"><b>{E(u.name)}</b></a> <span class="muted">{E(u.handle)} · {when.strftime('%d %b %Y')}</span></p>
 {media}<p style="font-size:18px">{E(p.text or '')}</p><p class="muted">{tags}</p><p class="muted">{'' if reacts is None else f'{reacts} reactions · '}{comments} comments · Open in the VibeLoop app to react and comment.</p></article>"""

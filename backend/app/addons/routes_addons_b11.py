@@ -579,6 +579,8 @@ def swap_rec(b: RecIn, u: M.User = Depends(current_user), db: Session = Depends(
 def run_pairing(db: Session, month: str) -> dict:
     uids = [uid for uid in db.scalars(select(B11SwapOptIn.user_id).where(B11SwapOptIn.month == month))
             if not gone_for(None, db.get(M.User, uid))]
+    from ..v2common import pending_deletion_ids
+    gone = pending_deletion_ids(db); uids = [x for x in uids if x not in gone]   # a pending deletion or deactivation is not paired (one query)
     random.SystemRandom().shuffle(uids)
     blocks = {(e.user_id, e.target) for e in db.scalars(select(M.Edge).where(M.Edge.kind == "block", or_(M.Edge.user_id.in_(uids), M.Edge.target.in_(uids))))}
     pool, pairs = list(uids), []

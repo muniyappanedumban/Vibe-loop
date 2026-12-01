@@ -348,7 +348,7 @@ def mood_json(db: Session, b: Moodboard, me: M.User, pins=True) -> dict:
     ps = db.scalars(select(MoodPin).where(MoodPin.board_id == b.id).order_by(MoodPin.at.desc())).all()
     return {"id": b.id, "name": b.name, "public": b.public, "at": b.at, "owner": who(db, b.owner_id), "mine": b.owner_id == me.id, "count": len(ps),
             "cover": next((p.media_url for p in ps if p.media_url), None),
-            "pins": [{"id": p.id, "mediaUrl": p.media_url, "note": p.note, "at": p.at} for p in ps] if pins else None}
+            "pins": [{"id": p.id, "mediaUrl": p.media_url, "note": p.note, "at": p.at, **({"view": __import__("app.media_links", fromlist=["link"]).link(db, p.media_url, b.owner_id)} if b.owner_id == me.id else {})} for p in ps] if pins else None}
 
 def mood_get(db: Session, bid: str, me: M.User, owner=False) -> Moodboard:
     b = db.get(Moodboard, bid)

@@ -219,7 +219,7 @@ def change_plan(b: ChangeIn, u: M.User = Depends(current_user), db: Session = De
     life(db, s).pending_plan_id = p.id; event(db, s, "plan_change", f"{s.plan_id} -> {p.id} at renewal", u.handle); db.commit()
     return sub_json(db, s)
 
-class RenewIn(BaseModel): provider: Literal["razorpay", "cashfree"] = "razorpay"
+class RenewIn(BaseModel): provider: Literal["razorpay", "cashfree"] | None = None
 
 @router.post("/me/subscription/renew")
 def renew(b: RenewIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

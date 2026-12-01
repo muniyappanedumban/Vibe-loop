@@ -79,6 +79,7 @@ def list_notices(before: int | None = Query(None, ge=0), kind: str | None = Quer
     elif kind: q = q.where(M.Notice.kind == kind)
     if before is not None: q = q.where(M.Notice.at < before)
     rows = db.scalars(q.order_by(M.Notice.at.desc()).limit(limit + 1)).all()
+    from .duress import visible_notices; rows = visible_notices(db, u.id, rows)
     return {"items": [_notice_json(n) for n in rows[:limit]], "nextBefore": rows[limit - 1].at if len(rows) > limit else None}
 
 @router.delete("/notices/{nid}")

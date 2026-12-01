@@ -108,13 +108,17 @@ def followed_by(db: Session, uid: str) -> list[str]:
     return list(db.scalars(select(M.Edge.target).where(M.Edge.user_id == uid, M.Edge.kind == "follow", _not_blocked(M.Edge.target, uid))))
 
 def pending_deletion_ids(db: Session) -> set:
-    """People whose account deletion is waiting (the grace days, or an erasure hold): hidden from everyone, as if already gone,
+    """People whose account deletion is waiting (the grace days, or an erasure hold), and self-deactivated accounts: hidden from everyone, as if already gone,
     until they cancel. One query per request (cached on the session); cancel and request clear the cache."""
     k = "vl_pending_deletion"
     if k not in db.info:
         ids = set(db.scalars(select(M.PrivacyRequest.user_id).where(M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status == "scheduled")))
         db.info[k] = {u.id for u in db.scalars(select(M.User).where(M.User.id.in_(ids)))
                       if (u.settings or {}).get("deleteAt") and not (u.settings or {}).get("deletedAt")} if ids else set()
+        from .routes_deactivate import is_deactivated   # a self-deactivated account is hidden the same way until it signs in again
+        # narrowed in SQL (vibeloop3 D1): only rows carrying the self-deactivation marker, never every suspended account
+        q = select(M.User).where(M.User.suspended == True, M.User.settings["_deactivatedAt"].as_string().isnot(None))  # noqa: E712
+        db.info[k] |= {u.id for u in db.scalars(q) if is_deactivated(u)}
     return db.info[k]
 
 def forget_pending_deletion(db: Session): db.info.pop("vl_pending_deletion", None)
@@ -137,18 +141,26 @@ def can_message(db: Session, me: M.User, target: M.User):
 def chat_notice(db: Session, user_id: str, kind: str, title: str, body: str = "", route: str | None = None, params: dict | None = None):
     db.add(M.Notice(user_id=user_id, kind=kind, title=title[:200], body=body[:500], route=route, params=params, module="chat"))
 
+def stopped(v) -> bool:
+    """The value of an emergency stop that has a row. {"on": false}: running. Anything else, also what nobody can read: stopped, that is what it is there for."""
+    return not (isinstance(v, dict) and v.get("on") is False)
+
+def stop_row(db: Session, key: str) -> bool:
+    """Read from the database, not from this session. The ROW is asked for: a stored null is a row nobody can read, not "no row"."""
+    r = db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == "kill", M.KV.key == key)).first()
+    return r is not None and stopped(r[1])
+
 def publishing_open(db: Session) -> None:
     """The platform's emergency stop "all publishing": nothing new becomes visible to others. What is there stays; reading, editing a draft, deleting and private chats aren't touched."""
-    if kill_on(db, "publishing"): raise HTTPException(503, "Publishing is paused by the platform. Nothing was posted: please try again later.")
+    if (flag := db.get(M.KV, ("kill", "publishing"))) and stopped(flag.value): raise HTTPException(503, "Publishing is paused by the platform. Nothing was posted: please try again later.")
 
 PAYOUTS_STOPPED = "Payouts are stopped by the platform (kill switch). Nothing was sent or approved. What a provider already has is not affected."
 def payouts_stopped(db: Session):
     """Call it once the payout's row is locked. Read from the database, not from this session: the switch may have been thrown while we waited."""
     from .pay_orders import PayError
-    v = db.scalar(select(M.KV.value).where(M.KV.ns == "kill", M.KV.key == "payouts"))
-    if v and v.get("on"): raise PayError(503, PAYOUTS_STOPPED, "payouts_stopped")
+    if stop_row(db, "payouts"): raise PayError(503, PAYOUTS_STOPPED, "payouts_stopped")
 
 def kill_on(db: Session, key: str) -> bool:
-    f = db.get(M.KV, ("kill", key)); return bool(f and (f.value or {}).get("on"))
+    return stop_row(db, key)
 
 LENS_KEYS = set("none,warm,cool,noir,neon,vintage,festival,city,mood,sparkle,chai,mint,dusk,blush,arctic,matcha,velvet,sunburst,citrus,ocean,lilac,ember,slate,peach,volt,cocoa,aurora,rosegold,midnight,polaroid,film,cinema,grid,vignette,glitch,heartframe,cinematic,portrait,natural,hushglow,lightleak,diwali,holi,pongal,onam,ugadi,eid".split(","))

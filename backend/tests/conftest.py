@@ -23,6 +23,7 @@ def client():
     from app.cache import cache
     _join_background_scans()
     seed.run(reset=True); limiter.reset(); cache.clear()
+    from app import ato; ato.reset()   # ATO counters are process memory: one test's wrong passwords must not lock later sign-ins
     return TestClient(app)
 
 def _short_aside():

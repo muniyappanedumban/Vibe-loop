@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, JSON, ForeignKey, select, func
 from sqlalchemy.orm import Mapped, mapped_column, Session
+from .serial import safe_place as _safe_place, no_coords as _no_coords  # a place is a name, never a position (#64)
 from .db import Base, get_db
 from . import models as M
 from .security import current_user, audit
@@ -31,7 +32,7 @@ class Highlight(Base):
 def blink_json(s: M.Spark) -> dict:
     from .routes_media import blink_url
     exp = s.expires_at or s.at + 86_400_000
-    return {"id": s.id, "hue": s.hue, "text": s.text, "lens": s.lens, "mediaUrl": blink_url(s), "place": s.place, "close": s.close,
+    return {"id": s.id, "hue": s.hue, "text": s.text, "lens": s.lens, "mediaUrl": blink_url(s), "place": _safe_place(s.place), "close": s.close,
             "at": s.at, "expiresAt": exp, "expired": exp <= M.now_ms()}
 
 

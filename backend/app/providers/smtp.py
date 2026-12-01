@@ -58,11 +58,13 @@ def send_note(cfg: dict, *, to: str, subject: str, body: str) -> dict:
         return {"ok": False, "message": type(e).__name__}
 
 
-def send_email_otp(cfg: dict, *, to: str, name: str, code: str) -> dict:
+KINDS = {"own_email": "Somebody signed in with a phone asks to add this address to their VibeLoop account. If that isn't you, do nothing and give this code to nobody.\n\n"}
+
+def send_email_otp(cfg: dict, *, to: str, name: str, code: str, kind: str = "") -> dict:
     m = EmailMessage()
     m["From"] = formataddr((cfg.get("fromName") or "VibeLoop", cfg["fromEmail"])) if "<" not in cfg["fromEmail"] else cfg["fromEmail"]
     m["To"], m["Subject"] = to, f"{code} is your VibeLoop code"
-    m.set_content(f"Hi {name or 'there'},\n\nYour VibeLoop code is {code}. It expires in 5 minutes and works once.\n"
+    m.set_content(f"Hi {name or 'there'},\n\n{KINDS.get(kind, '')}Your VibeLoop code is {code}. It expires in 5 minutes and works once.\n"
                   "If you didn't ask for it, ignore this email — never share the code with anyone.\n\n— VibeLoop")
     try:
         with connect(cfg) as s: s.send_message(m)

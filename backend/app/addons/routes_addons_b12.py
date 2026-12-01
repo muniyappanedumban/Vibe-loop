@@ -8,6 +8,7 @@
   Creator Milestones   cards at 100 / 1k / 10k followers, computed from follow edges; fans congratulate once with a note.
 """
 from datetime import datetime, timezone
+from ..activity import today_date as _today_date  # one India-day helper (DUP-backend-1)
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, Text, JSON, ForeignKey, UniqueConstraint, select, func
@@ -124,14 +125,15 @@ class B12Congrats(Base):
 # =====================================================================
 # Shared helpers
 # =====================================================================
-def today() -> str: return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+def today() -> str: from ..activity import today as _t; return _t()      # one India-day helper for every daily key (DUP-backend-1, F-DAY)
 def gone(x, name: str):
     if not x: raise HTTPException(404, f"{name} not found")
     return x
 def blocked_ids(db: Session, uid: str) -> set[str]:
     """Everyone I blocked + everyone who blocked me — hidden both ways."""
     from ..leaving import away_ids
-    return away_ids(db, uid)
+    from ..v2common import pending_deletion_ids   # also covers deactivated accounts (deactivate branch)
+    return away_ids(db, uid) | (pending_deletion_ids(db) - {uid})
 def not_restricted(u: M.User):
     from ..routes_trust import assert_not_restricted
     assert_not_restricted(u)
@@ -587,7 +589,7 @@ class WordIn(BaseModel): day: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$"); word:
 @router.get("/admin/addons/b12/doodle-words")
 def admin_words(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     from datetime import timedelta
-    base = datetime.now(timezone.utc).date(); days = [(base + timedelta(days=i)).isoformat() for i in range(-7, 15)]
+    base = _today_date(); days = [(base + timedelta(days=i)).isoformat() for i in range(-7, 15)]
     counts = dict(db.execute(select(B12Doodle.day, func.count()).where(B12Doodle.day.in_(days)).group_by(B12Doodle.day)).all())
     return [{"day": d, "word": word_for(db, d)[0], "custom": word_for(db, d)[1], "doodles": counts.get(d, 0)} for d in days]
 

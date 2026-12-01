@@ -18,7 +18,10 @@ from .db import Base
 from . import models as M
 from .config import JWT_SECRET
 
-PLACEMENTS = ("feed", "explore", "flicks", "blinks")
+HUSH_PLACEMENTS = ("hush_inbox", "hush_moods", "hush_channels", "hush_directory")   # owner R26 (1 Dec; rows 418/793 cancelled): Hush ads,
+# each open only when the admin puts it in the ads policy's placements (OFF by default). Never inside a chat, a call, Vault, payments,
+# security or support screens. NO_ADS (first release) still closes every slot (promo_settings.live).
+PLACEMENTS = ("feed", "explore", "flicks", "blinks") + HUSH_PLACEMENTS
 BID_TYPES = ("cpm", "cpc", "cpv")
 AUCTION_DEFAULTS = {"floorCpm": 5000, "ctrPrior": 0.01, "viewPrior": 0.3, "priorWeight": 200, "defaultFreqCapPerDay": 3, "tokenTtlSec": 3600, "reportMinPeople": 5}
 
@@ -49,15 +52,26 @@ def rates(db: Session, cid: str, cfg: dict) -> tuple[float, float]:
 
 from .adult import is_known_adult as known_adult, need_adult as adults_only  # noqa: E402  one rule for money and for ads
 
-def personalized(u: M.User) -> bool:
-    """Personalized ads: only for a known adult who switched them on in Ad preferences. For everybody else ranking is
-    contextual only: placement, bid, floor, engagement and reports, never the viewer's interests."""
-    prefs = (u.social or {}).get("adPrefs")
-    return known_adult(u) and isinstance(prefs, dict) and prefs.get("personalized") is True
+def admin_personalization_on(db: Session | None = None) -> bool:
+    """Owner R32: personalised ads are the admin's switch (ads policy `personalization`, OFF by default). Read per call, on the
+    request's own session when given (vibeloop2 L1), so a switch-off applies at once."""
+    if db is not None:
+        r = db.get(M.KV, ("ads", "policy")); return bool(((r.value if r else None) or {}).get("personalization") is True)
+    from .db import SessionLocal
+    with SessionLocal() as s: return admin_personalization_on(s)
 
-def trackable(u: M.User | None) -> bool:
+
+def personalized(u: M.User, db: Session | None = None) -> bool:
+    """Personalized ads: only while the ADMIN has them on (R32), only for a known adult, and — until the owner decides R32-consent —
+    only for a person whose consent is on record (an older build's opt-in). Everybody else: contextual ranking only (placement, bid,
+    floor, engagement, reports), never the viewer's interests."""
+    prefs = (u.social or {}).get("adPrefs")
+    if not (known_adult(u) and isinstance(prefs, dict) and prefs.get("personalized") is True): return False
+    return admin_personalization_on(db)
+
+def trackable(u: M.User | None, db: Session | None = None) -> bool:
     """May what this person does be tied to this person for an advertiser? The same rule as personalized ads: a known adult who switched them on. Anyone else is only counted."""
-    return u is not None and personalized(u)
+    return u is not None and personalized(u, db)
 
 def reporters(db: Session, c) -> int:
     """How many different people reported this ad, ever: one person is one, whichever way it was sent (ad: or campaign:). Not counted: accounts that are suspended or deleted,
@@ -73,9 +87,9 @@ def report_min(cfg: dict) -> int:
     n = cfg.get("reportMinPeople"); return n if isinstance(n, int) and not isinstance(n, bool) and 2 <= n <= 100_000 else AUCTION_DEFAULTS["reportMinPeople"]
 
 def quality(db: Session, c, u: M.User, p_ctr: float, cfg: dict) -> float:
-    mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])} if personalized(u) else set()
+    mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])} if personalized(u, db) else set()
     wanted = {str(x).lower() for x in ((c.targeting or {}).get("interests") or [])}
-    relevance = (0.3 if mine & wanted else (0.15 if not wanted else 0.0)) if personalized(u) else 0.15  # contextual: same for everyone
+    relevance = (0.3 if mine & wanted else (0.15 if not wanted else 0.0)) if personalized(u, db) else 0.15  # contextual: same for everyone
     engagement = min(p_ctr / cfg["ctrPrior"], 3.0) / 3.0          # 0..1, prior-relative
     reports = reporters(db, c); reports = reports if reports >= report_min(cfg) else 0
     return max(0.2, min(2.0, 0.6 + relevance + 0.8 * engagement - 0.1 * reports))
@@ -89,8 +103,12 @@ def paced_out(db: Session, c, b: AdBid, now: int) -> bool:
     from . import models_ads as A
     from .routes_advertisers import day
     spent = db.scalar(select(func.coalesce(func.sum(A.AdEvent.cost), 0)).where(A.AdEvent.campaign_id == c.id, A.AdEvent.day == day(now))) or 0
-    frac = (now % 86_400_000) / 86_400_000
-    return spent > c.daily_cap * frac * 1.1 + 50
+    return spent > c.daily_cap * day_fraction(now) * 1.1 + 50
+
+def day_fraction(now: int) -> float:
+    """How much of the India day (IST) is gone at epoch ms `now`; the spend day is an India day too (F-DAY)."""
+    from .activity import day_start_ms, today
+    return (now - day_start_ms(today(now))) / 86_400_000
 
 def freq_capped(db: Session, c, b: AdBid, u: M.User, cfg: dict, now: int) -> bool:
     from . import models_ads as A

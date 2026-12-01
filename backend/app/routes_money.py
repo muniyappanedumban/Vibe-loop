@@ -3,7 +3,7 @@ No fake payments: orders get a real provider payment link, and only a signature-
 import hashlib, json, logging, time
 from sqlalchemy.exc import IntegrityError
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Body, Request, Header
+from fastapi import APIRouter, Depends, HTTPException, Body, Request, Header, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
@@ -11,6 +11,7 @@ from .leaving import gone_for
 from .db import get_db
 from . import models as M
 from .security import current_user, require, audit
+from .ratelimit import write_limit
 from . import config_resolver as R
 from .routes_integrations import get_config
 from .providers import razorpay, cashfree
@@ -62,25 +63,62 @@ def plan_json(db, p: M.Plan, country: str) -> dict:
     return {"id": p.id, "name": p.name, "perks": p.perks or [], "period": p.period, "price": price_for(db, p.prices or {}, country), "demo": p.demo, **meta(db, p.id),
             "autoRenew": False, "features": plan_features(db, p.id)}
 
-def order_json(o: M.Order) -> dict:
+def order_json(o: M.Order, staff: bool = False) -> dict:
+    """ONE LIST 684: a person's own view never names the payment gateway (one checkout); staff views do."""
     from .first_release import open_link
-    return {"id": o.id, "kind": o.kind, "refId": o.ref_id, "creatorId": o.creator_id, "amount": o.amount, "currency": o.currency, "provider": o.provider,
+    return {"id": o.id, "kind": o.kind, "refId": o.ref_id, "creatorId": o.creator_id, "amount": o.amount, "currency": o.currency, **({"provider": o.provider} if staff else {}),
             "status": o.status, "fee": o.fee, "payUrl": open_link(o.pay_url), "testMode": o.test_mode, "at": o.at, "paidAt": o.paid_at, "note": o.note,
             "sandbox": (o.provider_ref or "").startswith("sbx_")}
 
 UNSURE = "We couldn't confirm this payment yet. Check My payments before trying again, so you don't pay twice."
 
-def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: str | None, amount: int, currency: str, provider: str, description: str, note: str = "", on_created=None) -> dict:
+def usable(db: Session, p: str | None) -> bool:
+    """A gateway the server may use: keys stored AND switched on in Connect (and not under the emergency off)."""
+    from . import connect
+    return p in ("razorpay", "cashfree") and bool(get_config(db, p)) and connect.policy(db, p)["enabled"] and not connect.global_state(db).get("emergencyOff")
+
+
+def checkout_provider(db: Session) -> str:
+    """ONE LIST 684, one checkout: the server picks the gateway, never the person. The admin's Connect routes for payments
+    (primary, then fallback) are tried in order; a gateway counts only when its keys are stored AND its switch is on."""
+    from . import connect
+    r = connect.routes(db).get("payments") or {}
+    order = [p for p in (r.get("primary"), r.get("fallback"), "razorpay", "cashfree") if p in ("razorpay", "cashfree")]
+    for p in dict.fromkeys(order):
+        if usable(db, p): return p
+    return "razorpay"   # none usable: the sandbox (staging) or the 409 below answers
+
+
+def fee_quote(db: Session, kind: str, amount: int, creator_id: str | None) -> dict:
+    """ONE LIST 1493/1661: what the platform keeps, shown BEFORE payment, by the same rule the paid path books
+    (ledger.split: versioned rule, else feePercent when platformFees is on). The payer pays `amount` either way; the fee comes
+    out of the creator's share. A subscription or a sale with no creator is VibeLoop's own sale: no fee line."""
+    from . import ledger
+    product = ledger.ORDER_PRODUCT.get(kind, kind)
+    if not creator_id or product == "subscription": return {"amount": amount, "platformFee": 0, "creatorGets": 0, "creatorSale": False}
+    sp = ledger.split(db, amount, product, creator_id)
+    return {"amount": amount, "platformFee": sp["commission"], "creatorGets": sp["creatorShare"], "creatorSale": True}
+
+
+def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: str | None, amount: int, currency: str, provider: str | None, description: str, note: str = "", on_created=None) -> dict:
     """Saves the order, THEN asks the gateway for a hosted link. 409 when the admin hasn't configured the provider.
     on_created(order) runs in the same transaction as the insert, so whatever points at the order survives a lost answer."""
     from .first_release import payments_closed; payments_closed()   # every order comes through here: before anything is written or a payment page is asked for
+    from . import billing_rules; billing_rules.check(db, kind)        # R30: an item type the admin sent to store billing never goes direct
+    # Old apps still send a provider: it is used only if the admin has it switched on; otherwise the server picks (vibeloop2 M1)
+    provider = provider if usable(db, provider) else checkout_provider(db)
+    from . import connect
+    if connect.global_state(db).get("emergencyOff"):   # also in staging's sandbox, so a check of the switch shows what production would do
+        raise HTTPException(503, "Payments are paused right now. Nothing was charged. Please try again later.")
     from . import sandbox, pay_methods, pay_orders as PO
     from .providers.common import ProviderRefused
     from .providers.adapters import ADAPTERS
     if provider not in ADAPTERS: raise HTTPException(400, "Unknown payment gateway")
-    cfg = get_config(db, provider)
+    cfg = get_config(db, provider) if usable(db, provider) else None   # a gateway switched off or under emergency off is never called
     methods = pay_methods.check_order(db, amount)  # ADMIN-4
-    if not cfg and not sandbox.enabled(): raise HTTPException(409, NOT_CONFIGURED)
+    if not cfg and not sandbox.enabled():
+        if any(get_config(db, p) for p in ("razorpay", "cashfree")): raise HTTPException(503, "Payments are paused right now. Nothing was charged. Please try again later.")
+        raise HTTPException(409, NOT_CONFIGURED)
     # One attempt at a time for the same thing: while an earlier one is unresolved a second link could be paid too.
     what = (kind, ref_id, creator_id, amount, currency, note[:200])
     if (same := PO.replay(db, u, *what)): return same
@@ -90,12 +128,13 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     from .money_settled import may_begin; may_begin(db, u.id, creator_id)   # after replay: what was begun can still be looked at
     o = M.Order(user_id=u.id, kind=kind, ref_id=ref_id, creator_id=creator_id, amount=amount, currency=currency, provider=provider,
                 test_mode=(cfg or {}).get("mode") != "live", note=note[:200], status="creating" if cfg else "created")
+    q = fee_quote(db, kind, amount, creator_id); o.fee = q["platformFee"]   # the quote; the paid path books the authoritative value
     db.add(o); db.flush(); PO.remember(db, u, o, *what)
     if on_created: on_created(o)
     if not cfg:  # staging/dev sandbox: built-in checkout page, always test mode
         link = sandbox.link(o.id); o.provider_ref, o.pay_url, o.test_mode = link["ref"], link["url"], True
         audit(db, u.handle, "order.create", f"{o.id} {kind} {amount} {currency} via sandbox"); db.commit()
-        return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "provider": "sandbox", "testMode": True,
+        return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "sandbox": True, "testMode": True, "feeQuote": q,
                 "message": "Opens the sandbox checkout (staging — no real money)."}
     audit(db, u.handle, "order.create", f"{o.id} {kind} {amount} {currency} via {provider}")
     oid, handle, args = o.id, u.handle, dict(order_id=o.id, amount=amount, currency=currency, description=description, email=u.email, name=u.name, methods=methods, expires_at=(o.at + PO.LINK_TTL_MS) // 1000)
@@ -118,7 +157,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     if not o.provider_ref: o.provider_ref, o.pay_url = link["ref"], link["url"]
     if o.status in PO.UNRESOLVED: o.status = "created"
     db.commit()
-    return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "provider": provider, "testMode": o.test_mode,
+    return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "sandbox": False, "testMode": o.test_mode, "feeQuote": q,
             "message": "Opens the payment page. Your order is confirmed only after the payment provider confirms it." + (" (test mode — no real money)" if o.test_mode else "")}
 
 def late(db: Session, o: M.Order):
@@ -180,7 +219,16 @@ def plans(module: Literal["glow", "hush"] | None = None, u: M.User = Depends(cur
     out = [plan_json(db, p, c) for p in db.scalars(select(M.Plan).where(M.Plan.active == True).order_by(M.Plan.sort, M.Plan.at))]  # noqa: E712
     return [x for x in out if not module or x["module"] in (module, "both")]
 
-class SubscribeIn(BaseModel): planId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] = "razorpay"
+@router.get("/money/fee-quote")
+def quote(kind: Literal["tip", "product", "membership", "gift"], amount: int = Query(ge=100, le=10_000_000), creatorId: str = Query(max_length=40),
+          u: M.User = Depends(write_limit("fee_quote")), db: Session = Depends(get_db)):
+    """Before checkout: the platform fee and what the creator gets, for this kind and amount (row 1661). A per-creator rate is
+    seen by whoever is about to pay that creator (that is the point of showing the fee); the limit stops reading everyone's."""
+    gate(db, u, "money")
+    if not db.get(M.User, creatorId): raise HTTPException(404, "Creator not found")
+    return fee_quote(db, kind, amount, creatorId)
+
+class SubscribeIn(BaseModel): planId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] | None = None
 @router.post("/money/subscribe")
 def subscribe(b: SubscribeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "subscriptions")
@@ -191,7 +239,7 @@ def subscribe(b: SubscribeIn, u: M.User = Depends(current_user), db: Session = D
     return create_order(db, u, kind="subscription", ref_id=p.id, creator_id=None, amount=pr["amount"], currency=pr["currency"], provider=b.provider, description=f"{p.name} ({p.period})")
 
 class TipIn(BaseModel):
-    to: str = Field(max_length=40); amount: int = Field(ge=100, le=10_000_000); provider: Literal["razorpay", "cashfree"] = "razorpay"; note: str = Field(default="", max_length=200)
+    to: str = Field(max_length=40); amount: int = Field(ge=100, le=10_000_000); provider: Literal["razorpay", "cashfree"] | None = None; note: str = Field(default="", max_length=200)
 @router.post("/money/tips")
 def tip(b: TipIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "tips")
@@ -311,7 +359,7 @@ def get_settings(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): ret
 
 @router.put("/admin/money/settings")
 def put_settings(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    s = settings(db)
+    s = settings(db); before = dict(s)
     for k, v in b.items():
         if k in FLAGS:
             if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
@@ -325,6 +373,9 @@ def put_settings(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = 
             if not isinstance(v, int) or not 0 <= v <= 90: raise HTTPException(400, "holdDays must be 0–90 (days before creator earnings become available)")
         else: raise HTTPException(400, f"Unknown setting: {k}")
         s[k] = v
+    if s["feePercent"] != before["feePercent"] or s["platformFees"] != before["platformFees"]:   # R29: the fee needs a second person when maker-checker is on
+        from . import makerchecker as MC
+        if (g := MC.gate(db, a, "fee", "money.settings", b, 0, f"platform fee {before['feePercent']}% → {s['feePercent']}%, fees {'on' if s['platformFees'] else 'off'}")): return g
     db.merge(M.KV(ns="money", key="settings", value=s))
     # mirror into the config base layer so the app (and server gates) see the same switches
     layers = R.layers(db); base = dict(layers.get("base") or {})
@@ -419,13 +470,13 @@ def recheck(oid: str, a: M.User = Depends(perm("finance")), db: Session = Depend
     o = db.get(M.Order, oid)
     if not o: raise HTTPException(404, "Order not found")
     from . import pay_orders as PO
-    if o.status in PO.FINAL: return order_json(o)
+    if o.status in PO.FINAL: return order_json(o, staff=True)
     o, ans = PO.check(db, oid, a.handle)
     if ans["state"] == "down": raise HTTPException(503, "Payment provider unreachable — try again")
     if ans["state"] == "mismatch": raise HTTPException(409, f"Not marked paid: {ans['why']}")
     if ans["state"] != "paid": raise HTTPException(409, "The provider does not show this order as fully paid")
     audit(db, a.handle, "order.recheck_paid", o.id); db.commit()
-    return order_json(o)
+    return order_json(o, staff=True)
 
 
 def owner_finance(a: M.User = Depends(perm("finance"))) -> M.User:
@@ -456,4 +507,10 @@ def close_unknown(oid: str, b: CloseIn, a: M.User = Depends(perm("finance")), db
     if not o: raise HTTPException(404, "Order not found")
     if o.status not in PO.UNRESOLVED: raise HTTPException(409, f"This order is {o.status}")
     if M.now_ms() - o.at < 2 * PO.LINK_TTL_MS: raise HTTPException(409, "Automatic checks are still running. This opens after two days; use Recheck now")
-    o.status = "failed"; audit(db, a.handle, "order.close_unknown", f"{oid}: {b.note.strip()}"[:300]); db.commit(); return order_json(o)
+    o.status = "failed"; audit(db, a.handle, "order.close_unknown", f"{oid}: {b.note.strip()}"[:300]); db.commit(); return order_json(o, staff=True)
+
+
+def _register_mc():
+    from . import makerchecker as MC
+    MC.register("money.settings")(lambda db, p, ap: put_settings(p, ap, db))
+_register_mc()

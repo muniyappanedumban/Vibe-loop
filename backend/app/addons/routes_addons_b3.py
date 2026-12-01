@@ -123,7 +123,8 @@ def find_user(db: Session, ref: str) -> M.User:
 
 def blocked_ids(db: Session, me: str) -> set[str]:
     from ..leaving import away_ids
-    return away_ids(db, me)
+    from ..v2common import pending_deletion_ids   # also covers deactivated accounts (deactivate branch)
+    return away_ids(db, me) | (pending_deletion_ids(db) - {me})
 
 def norm(s: str) -> str: return " ".join(s.lower().split())
 

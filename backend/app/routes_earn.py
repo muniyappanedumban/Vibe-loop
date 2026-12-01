@@ -116,7 +116,7 @@ def catalog(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 class SendGiftIn(BaseModel):
     to: str = Field(max_length=40); giftId: str = Field(max_length=40); postId: str | None = Field(default=None, max_length=40)
-    message: str = Field(default="", max_length=140); provider: Literal["razorpay", "cashfree"] = "razorpay"
+    message: str = Field(default="", max_length=140); provider: Literal["razorpay", "cashfree"] | None = None
 
 @router.post("/earn/gifts/send")
 def send_gift(b: SendGiftIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -190,7 +190,7 @@ def creator_tiers(cid: str, u: M.User = Depends(current_user), db: Session = Dep
                                                                      E.Membership.renews_at > M.now_ms()))}
     return [{**tier_json(t), "joined": t.id in mine} for t in db.scalars(select(E.MembershipTier).where(E.MembershipTier.creator_id == cid, E.MembershipTier.active == True).order_by(E.MembershipTier.price))]  # noqa: E712
 
-class JoinIn(BaseModel): tierId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] = "razorpay"
+class JoinIn(BaseModel): tierId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] | None = None
 
 @router.post("/earn/memberships/join")
 def join(b: JoinIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

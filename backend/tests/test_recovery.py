@@ -43,7 +43,7 @@ def test_staff_recovery_flow_and_payout_cooldown(client, admin, riya):
     assert any(x["id"] == tid for x in client.get("/admin/speakup?category=account_recovery", headers=admin).json()["items"])
     assert client.post("/admin/users/usr_riya/recover", headers=riya, json={"newEmail": "riya.backup@example.com", "ticketId": tid, "note": "verified by video call"}).status_code == 403
     out = client.post("/admin/users/usr_riya/recover", headers=admin, json={"newEmail": "riya.backup@example.com", "ticketId": tid, "note": "verified by video call with ID"}).json()
-    assert out["email"] == "riya.backup@example.com" and out["payoutsPausedUntil"]
+    assert out["email"] == "r***@example.com" and out["payoutsPausedUntil"]
     assert client.get("/me", headers=riya).status_code == 401
     db = SessionLocal(); assert db.get(M.Ticket, tid).status == "actioned"; db.close()
     from app.routes_recovery import payout_cooldown
