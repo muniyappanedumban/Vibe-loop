@@ -76,6 +76,8 @@ export function GameFootball() {
           <Circle cx={ball.x} cy={ball.y} r={ball.r} fill="#fff" stroke="#333" strokeWidth={1} /><Path d={`M${ball.x - ball.r * 0.35},${ball.y - ball.r * 0.2} l${ball.r * 0.35},${-ball.r * 0.25} l${ball.r * 0.35},${ball.r * 0.25} l${-ball.r * 0.13},${ball.r * 0.4} h${-ball.r * 0.44} z`} fill="#222" /></G>
         {word ? <SText fontFamily="sans-serif" x={W / 2} y={H * 0.66} fontSize={42} fontWeight="900" fill={last?.result === 'goal' ? '#FFFFFF' : '#FF6B6B'} stroke="#0008" strokeWidth={1} textAnchor="middle">{word}</SText> : null}
       </Svg>
+      {phase === 'aim' && s.winner == null ? <View style={{ position: 'absolute', left: 0, top: 0, width: W, height: H }} pointerEvents="box-none">{[0, 1, 2].flatMap(c => [0, 1, 2].map(r => { const z = { col: c, row: r } as Zone; const p = zc(z); const d = Math.min(gw, gh) / 3.5;
+        return <Pressable key={`zp${c}${r}`} accessibilityRole="button" accessibilityLabel={`Shoot ${['top', 'middle', 'bottom'][r]} ${['left', 'centre', 'right'][c]}`} onPress={() => { setAim(z); setPhase('power'); }} style={{ position: 'absolute', left: p.x - d / 2, top: p.y - d / 2, width: d, height: d, borderRadius: d / 2 }} />; }))}</View> : null}
     </View>
     {phase === 'power' ? <Pressable accessibilityRole="button" accessibilityLabel="Shoot" onPress={() => shoot(v)} style={{ marginTop: S.sm }}>
       <Text style={T.small}>Power: tap to strike. Too much sends it over or off the post.</Text>

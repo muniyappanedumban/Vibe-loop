@@ -17,4 +17,5 @@ import { readFileSync } from 'node:fs';
 test('Football screen: switch exactly true, no difficulty UI, registered', () => {
   const s = readFileSync(new URL('../src/screens/games16/Football.tsx', import.meta.url), 'utf8'); assert.match(s, /game_football === true/); assert.ok(!/[Dd]ifficulty|Level \d|Easy|Medium/.test(s.replace(/^\/\/.*$/gm, '')));
   assert.match(readFileSync(new URL('../src/screens/GamesHub.tsx', import.meta.url), 'utf8'), /football: 'GameFootball'/);
+  assert.match(s, /accessibilityLabel={`Shoot /);   // zones are real buttons (SVG onPress can miss clicks on the web)
 });
