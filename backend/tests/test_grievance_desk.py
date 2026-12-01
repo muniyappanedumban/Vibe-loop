@@ -15,7 +15,7 @@ def test_assign_queue_report_canned(client, admin, riya):
     _age(t["id"], 25)
     assert t["id"] in [x["id"] for x in client.get("/admin/speakup/queue?overdue=true", headers=admin).json()]
     client.patch(f"/admin/speakup/{t['id']}", headers=admin, json={"status": "closed", "message": "Resolved"})
-    month = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m")
+    month = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=25)).strftime("%Y-%m")   # the month the aged ticket now falls in (on the 1st it is last month)
     r = client.get(f"/admin/speakup/report?month={month}", headers=admin).json()
     g = r["byCategory"]["grievance"]; assert g["received"] >= 1 and g["resolved"] >= 1 and r["totals"]["received"] >= 1
     csv = client.get(f"/admin/speakup/report?month={month}&format=csv", headers=admin)

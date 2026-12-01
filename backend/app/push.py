@@ -41,22 +41,40 @@ def _submit(fn, *a):
     else: POOL.submit(fn, *a)
 
 def in_quiet_hours(settings: dict, now: datetime | None = None) -> bool:
+    """Quiet hours in the person's own time zone. Optional weekend window (curated #039): Friday and Saturday nights
+    use `weekend.from/to` instead. An overnight window belongs to the evening it starts on (Fri 23:00 → Sat 09:00 is
+    a weekend window; Sun 22:00 → Mon 07:00 is a weekday one)."""
     q = (settings or {}).get("quietHours") or {}
     if not q.get("on"): return False
-    try: start, end, off = int(q.get("from", 22)) % 24, int(q.get("to", 7)) % 24, int(q.get("tzOffsetMin", 330))
+    try: off = int(q.get("tzOffsetMin", 330))
     except (TypeError, ValueError): return False
-    h = ((now or datetime.now(timezone.utc)) + timedelta(minutes=off)).hour
-    return (start <= h < end) if start < end else (h >= start or h < end)
+    local = (now or datetime.now(timezone.utc)) + timedelta(minutes=off)
+    def window(day_index: int) -> tuple[int, int] | None:
+        w = q.get("weekend") or {}
+        src = w if day_index in (4, 5) and w.get("on") else q  # Fri, Sat evenings
+        try: return int(src.get("from", 22)) % 24, int(src.get("to", 7)) % 24
+        except (TypeError, ValueError): return None
+    h = local.hour; today = window(local.weekday()); yday = window((local.weekday() - 1) % 7)
+    if today:
+        s0, e0 = today
+        if (s0 < e0 and s0 <= h < e0) or (s0 > e0 and h >= s0): return True
+    if yday:
+        s1, e1 = yday
+        if s1 > e1 and h < e1: return True  # tail of last night's window
+    return False
 
 def hush_gate(db, u: M.User, kind: str, data: dict):
     """Hush Control Room notification toggles. False = drop; "nopreview" = send with a generic body."""
-    n = {"messages": True, "groups": True, "calls": True, "moods": True, "previews": True, **(((u.settings or {}).get("hush") or {}).get("notif") or {})}
+    n = {"messages": True, "groups": True, "calls": True, "moods": True, "previews": True, "senders": True, **(((u.settings or {}).get("hush") or {}).get("notif") or {})}
     params = (data or {}).get("params") or {}
     if kind in ("message", "mention") or (kind == "addon" and params.get("convId")):
         # chat-scoped add-on pushes (Hush add-ons carry params.convId) follow the same switches as messages
         cid = params.get("convId") if kind == "addon" else params.get("id")
         c = db.get(M.Conv, cid) if cid else None
         if not n["groups" if c is not None and c.group else "messages"]: return False
+        if not n["senders"]: return "private"  # curated #035: hide sender + chat name as well as the text
+        from . import private_chats as PCx  # CAT10K M028: locked chats push without a preview
+        if c is not None and PCx.no_preview(db, u, c): return "nopreview"
         return True if n["previews"] else "nopreview"
     if kind in ("call", "call_invite") and not n["calls"]: return False
     if kind == "mood" and not n["moods"]: return False
@@ -143,40 +161,65 @@ def _farewell(uid: str, tokens: list[str], words: str = "out"):
         log.warning("sign-out push failed (%s)", type(e).__name__); db.rollback()
     finally: db.close()
 
+PAUSE_MAX_MIN = 7 * 24 * 60
+
+def paused_until(settings: dict | None, now: int) -> int | None:
+    """When the pause ends, or None. A stored value that isn't a time within the limit is no pause: people get their notifications."""
+    t = (settings or {}).get("pushPausedUntil")
+    return t if type(t) is int and now < t <= now + PAUSE_MAX_MIN * 60_000 else None
+
+def push_budget(settings: dict | None) -> int | None:
+    """Pushes an hour the person allows, or None for no limit. Anything that isn't 1-60 is no limit."""
+    p = (settings or {}).get("push"); n = p.get("budgetPerHour") if isinstance(p, dict) else None
+    return n if type(n) is int and 1 <= n <= 60 else None
+
 def _send_notice(uid: str, n: dict):
     _send(uid, n["kind"], n["title"], n.get("body") or "", {"route": n.get("route"), "params": n.get("params"), "kind": n["kind"], "noticeId": n.get("id")}, False, n.get("module"))
 
 def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False, module: str | None = None, _retrying: bool = False):
     db = SessionLocal()
+    # EM-16-047/060/063: campaign pushes record why a person got nothing (no device, push off, quiet hours, …) so reports
+    # never claim delivery to every device. Other kinds (chat etc.) stay unlogged on skip to keep push_sends small.
+    rec = f"c:{data.get('campaign')}"[:20] if kind == "campaign" and data.get("campaign") else None
+    def skip(why: str):
+        if rec:
+            db.add(M.PushSend(user_id=uid, kind=rec, provider="-", status="skipped", error=why)); db.commit()
     try:
         u = db.get(M.User, uid)
-        if not u: return
+        if not u: return skip("account_unavailable")
         from .session_end import live
         toks = live(db, u)   # only phones that are still signed in
-        if not toks: return
+        if not toks: return skip("account_unavailable" if u.suspended or (u.settings or {}).get("deletedAt") else "no_device")
         force = force or kind in ALWAYS   # a retry from the dead-letter queue arrives without force
         if not force:
             from .realtime import feature
             from .v2common import prof
-            if not feature(db, u, "push"): return
-            if module == "social" and prof(u)["focus_social_muted"]: return  # Focus Switch
+            if not feature(db, u, "push"): return skip("push_off")
+            if module == "social" and prof(u)["focus_social_muted"]: return skip("focus_mode")  # Focus Switch
+            urgent = bool(((data or {}).get("params") or {}).get("urgent")) and (((u.settings or {}).get("hush") or {}).get("allowUrgent") == "friends")  # P05
             from . import notif_rules as NR  # CAT10K M024: priority contacts, mention-only groups, sounds, Glow digest
             vip = NR.is_priority(db, u, module, data)  # priority contacts break through quiet hours and focus modes
-            if not vip and in_quiet_hours(u.settings or {}): return
+            if not vip and in_quiet_hours(u.settings or {}) and not urgent: return skip("quiet_hours")
+            if paused_until(u.settings, M.now_ms()) and not urgent and CATEGORY.get(kind, "account") != "account": return skip("paused")  # curated #038: one-tap pause; account/security alerts still arrive
+            budget = push_budget(u.settings)  # proposal P10: you set the ceiling; calls + account alerts are exempt
+            if budget and not urgent and CATEGORY.get(kind, "account") not in ("calls", "account"):
+                ntok = max(1, sum(1 for t in toks if t.provider == "expo"))
+                sent = db.scalar(select(func.count()).select_from(M.PushSend).where(M.PushSend.user_id == uid, M.PushSend.status == "sent", M.PushSend.at > M.now_ms() - 3_600_000)) or 0
+                if sent >= budget * ntok: return skip("budget")  # still in the in-app notifications list
             from . import focus_modes as FM  # CAT10K M025: active focus mode holds back pushes except allowed people/chats
-            if not vip and not FM.gate(db, u, module, data): db.commit(); return
-            if (((u.settings or {}).get("push") or {}).get(CATEGORY.get(kind, "account"))) is False: return   # per-category switch
-            if not NR.allow(db, u, kind, module, data): return
-            if not vip and NR.hold_for_digest(db, u, kind, module, title): return
+            if not vip and not FM.gate(db, u, module, data): db.commit(); return skip("focus_mode")
+            if (((u.settings or {}).get("push") or {}).get(CATEGORY.get(kind, "account"))) is False: return skip("category_off")   # per-category switch
+            if not NR.allow(db, u, kind, module, data): return skip("notif_rule")
+            if not vip and NR.hold_for_digest(db, u, kind, module, title): return skip("digest_held")
             if module != "social":
                 gate = hush_gate(db, u, kind, data)
                 if gate is False: return
-                if gate == "nopreview":
+                if gate in ("nopreview", "private"):
                     body = "New message"
-                    if kind == "addon": title = "VibeLoop"  # add-on titles carry chat content (names, places, items)
+                    if kind == "addon" or gate == "private": title = "VibeLoop"  # add-on titles carry chat content; "private" hides the sender/chat too
         expo = [t for t in toks if t.provider == "expo"]
         for t in toks:
-            if t.provider != "expo": db.add(M.PushSend(user_id=uid, kind=kind, provider=t.provider, status="skipped", error="FCM sending not configured — use Expo tokens"))
+            if t.provider != "expo": db.add(M.PushSend(user_id=uid, kind=rec or kind, provider=t.provider, status="skipped", error="FCM sending not configured — use Expo tokens"))
         if expo:
             from .routes_integrations import get_config
             cfg = get_config(db, "expo") or {}
@@ -197,7 +240,7 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             for t, tk in zip(expo, tickets):
                 ok = isinstance(tk, dict) and tk.get("status") == "ok"
                 errc = "" if ok else str((tk.get("details") or {}).get("error") or tk.get("message") or "error")[:300]
-                row = M.PushSend(user_id=uid, kind=kind, provider="expo", status="sent" if ok else "failed", error=errc); db.add(row)
+                row = M.PushSend(user_id=uid, kind=rec or kind, provider="expo", status="sent" if ok else "failed", error=errc); db.add(row)
                 if errc == "DeviceNotRegistered": db.execute(delete(M.PushToken).where(M.PushToken.token == t.token))
                 elif not ok and not _retrying:   # EM-21-031: temporary failure -> dead-letter queue, retried with backoff
                     from .deadletter import dead_letter
@@ -235,16 +278,26 @@ def _receipts(items: list, hdr: dict):
 class PushPrefs(BaseModel):
     messages: bool | None = None; calls: bool | None = None; social: bool | None = None
     money: bool | None = None; location: bool | None = None; account: bool | None = None
+    budgetPerHour: int | None = Field(default=None, ge=0, le=60)  # P10: 0 = no limit
 @router.get("/me/push-prefs")
 def get_push_prefs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = ((u.settings or {}).get("push") or {})
-    return {"categories": {c: p.get(c) is not False for c in CATEGORIES},
+    return {"categories": {c: p.get(c) is not False for c in CATEGORIES}, "budgetPerHour": p.get("budgetPerHour"),
             "devices": db.scalar(select(func.count()).select_from(M.PushToken).where(M.PushToken.user_id == u.id)) or 0,
-            "quietHours": (u.settings or {}).get("quietHours") or {"on": False}}
+            "quietHours": (u.settings or {}).get("quietHours") or {"on": False},
+            "pausedUntil": paused_until(u.settings, M.now_ms())}
+class PauseIn(BaseModel): minutes: int | None = Field(default=None, ge=1, le=PAUSE_MAX_MIN)  # None = resume now
+
+@router.put("/me/push-pause")
+def pause_push(b: PauseIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Curated #038: pause every non-urgent notification until a clear end time (security alerts still arrive)."""
+    s = dict(u.settings or {}); s["pushPausedUntil"] = M.now_ms() + b.minutes * 60_000 if b.minutes else None
+    u.settings = s; db.commit(); return {"pausedUntil": s["pushPausedUntil"]}
+
 @router.put("/me/push-prefs")
 def put_push_prefs(b: PushPrefs, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = dict(u.settings or {}); p = dict(s.get("push") or {})
-    for c, v in b.model_dump(exclude_none=True).items(): p[c] = bool(v)
+    for c, v in b.model_dump(exclude_none=True).items(): p[c] = (int(v) or None) if c == "budgetPerHour" else bool(v)
     s["push"] = p; u.settings = s; db.commit(); return get_push_prefs(u, db)
 
 class TokenIn(BaseModel):

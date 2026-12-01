@@ -1,7 +1,7 @@
 """v2 chat module: conversations, messages, search, bridge, vibes (status), towns."""
 import hmac, re, secrets
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Header
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select, func, or_, and_
 from sqlalchemy.orm import Session
@@ -18,6 +18,7 @@ FOLDERS = ("friends", "family", "work", "groups")
 FADES = (None, 3600, 86400, 604800)
 
 def me_id(uid: str, me: M.User) -> str: return "me" if uid == me.id else uid
+# reactions marked "priv" (P17 private reaction mode) show as "someone" to everyone but the reactor
 
 # ---------- conversations ----------
 def get_conv(db: Session, cid: str, u: M.User) -> M.Conv:
@@ -26,6 +27,10 @@ def get_conv(db: Session, cid: str, u: M.User) -> M.Conv:
     return c
 
 def my_state(c: M.Conv, uid: str) -> dict: return dict((c.state or {}).get(uid) or {})
+
+def is_muted(st: dict) -> bool:
+    """Muted for good, or until a time (curated #033: 'mute for 8 hours')."""
+    return bool(st.get("muted")) or (st.get("mutedUntil") or 0) > M.now_ms()
 
 def set_state(c: M.Conv, uid: str, **kv):
     st = {k: dict(v) for k, v in (c.state or {}).items()}; st[uid] = {**st.get(uid, {}), **kv}; c.state = st
@@ -77,8 +82,9 @@ def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None) -
             from .receipts import statuses
             status = statuses(db, [m], me, c).get(m.id)
     return {"id": m.id, "convId": m.conv_id, "from": me_id(m.sender, me), "kind": m.kind, "text": text, "replyTo": rep,
-            "reactions": [{"moji": r["moji"], "by": me_id(r["by"], me)} for r in (m.reactions or [])], "starred": me.id in (m.starred_by or []),
-            "pinned": m.pinned, "edited": m.edited, "deleted": m.deleted, "at": m.at, "expiresAt": m.expires_at, "sendAt": m.send_at,
+            "reactions": [{"moji": r["moji"], "by": me_id(r["by"], me) if (r["by"] == me.id or not r.get("priv")) else "someone"} for r in (m.reactions or [])], "starred": me.id in (m.starred_by or []), "starLabel": (((me.settings or {}).get("starLabels") or {}).get(m.id)) if me.id in (m.starred_by or []) else None,
+            "pinned": m.pinned, "edited": m.edited, "forwarded": bool((m.meta or {}).get("fwd")), "forwardedMany": ((m.meta or {}).get("fwd") or 0) >= 5,
+            "editCount": len((m.meta or {}).get("hist") or []), "deleted": m.deleted, "at": m.at, "expiresAt": m.expires_at, "sendAt": m.send_at,
             "poll": poll, "ref": None if m.deleted else m.ref, "opened": opened, "attachment": att,
             "enc": None if m.deleted else m.enc, "status": (status or None) if mine else None,
             **({"viewsLeft": max(0, limit - seen), "viewUntil": until} if m.kind == "viewonce" and not mine else {}),
@@ -87,6 +93,12 @@ def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None) -
 def peek_rules(m: M.ChatMsg) -> tuple[int, int | None]:
     r = m.ref if isinstance(m.ref, dict) and m.ref.get("type") == "peek" else {}
     return (int(r.get("limit") or 1), r.get("until"))
+
+def _wall_url(w: str | None) -> str | None:
+    """Personal wallpaper photos stay private: the owner gets a short-lived signed link (APPEAR-2)."""
+    if not w or not w.startswith("personal:"): return None
+    from .routes_media import signed_attachment
+    return (signed_attachment({"url": w.split(":", 1)[1]}) or {}).get("url")
 
 def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> dict:
     """`pre` (from prefetch_convs) carries members, last messages, unread counts and key holders for a whole list,
@@ -100,8 +112,8 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
     title = c.title if c.group else (others[0].name if others else c.title)
     unread = pre["unread"].get(c.id, 0) if pre is not None else unread_count(db, c, me)
     e2ee = (not c.group and len(c.members) == 2 and all(m in pre["keys"] for m in c.members)) if pre is not None else conv_e2ee(db, c)
-    return {"id": c.id, "title": title, "group": c.group, "members": [user_json(x) for x in others], "folder": st.get("folder"),
-            "muted": bool(st.get("muted")), "pinned": bool(st.get("pinned")), "locked": bool(st.get("locked")), "theme": st.get("theme"),
+    return {"id": c.id, "title": title, "group": c.group, "members": [user_json(x) for x in others], "folder": st.get("folder"), "wallpaper": st.get("wallpaper"), "wallpaperUrl": _wall_url(st.get("wallpaper")),
+            "muted": is_muted(st), "mutedUntil": st.get("mutedUntil") if is_muted(st) and not st.get("muted") else None, "pinned": bool(st.get("pinned")), "locked": bool(st.get("locked")), "theme": st.get("theme"),
             "fadeSec": c.fade_sec, "request": bool(st.get("request")), "awaitingAccept": any((s or {}).get("request") for k, s in (c.state or {}).items() if k != me.id),
             "unread": unread, "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived"))}
 
@@ -143,8 +155,10 @@ def open_dm(db: Session, me: M.User, t: M.User) -> M.Conv:
 class ConvIn(BaseModel):
     members: list[str] = Field(min_length=1, max_length=1024); title: str | None = Field(default=None, max_length=80)
 @router.get("/conv")
-def list_convs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def list_convs(u: M.User = Depends(current_user), db: Session = Depends(get_db), x_private_unlock: str = Header(default="")):
     convs = my_convs(db, u)
+    from . import private_chats as PCx  # CAT10K M028: hidden entry for locked chats
+    if PCx.hide_entry(db, u, x_private_unlock): convs = [c for c in convs if not PCx.is_locked(db, u, c)]
     pre = prefetch_convs(db, convs, u)   # PERF-2: fixed number of queries for the whole list
     out = [conv_json(db, c, u, pre) for c in convs]
     out.sort(key=lambda c: (not c["pinned"], -((c["last"] or {}).get("at") or 0)))
@@ -172,9 +186,44 @@ def create_conv(b: ConvIn, u: M.User = Depends(write_limit("conv_create")), db: 
     if fade in (3600, 86400, 604800) and c.fade_sec is None and c.created_by == u.id and (c.at or 0) >= t0: c.fade_sec = fade  # Hush default fade (new convs only)
     db.commit(); return conv_json(db, c, u)
 
+# ---------- curated #023: your own chat lists (beside friends / family / work / groups) ----------
+def my_lists(u: M.User) -> list[dict]: return [x for x in (u.settings or {}).get("chatLists") or [] if x.get("id") and x.get("name")]
+
+class ListIn(BaseModel): name: str = Field(min_length=1, max_length=24)
+
+@router.get("/me/chat-lists")
+def get_lists(u: M.User = Depends(current_user)): return {"lists": my_lists(u), "max": 10}
+
+@router.post("/me/chat-lists")
+def add_list(b: ListIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    ls = my_lists(u); name = " ".join(b.name.split())
+    if len(ls) >= 10: raise HTTPException(400, "Up to 10 lists")
+    if any(x["name"].lower() == name.lower() for x in ls) or name.lower() in FOLDERS: raise HTTPException(409, "You already have that list")
+    ls.append({"id": "l_" + M.nid("x")[-8:], "name": name}); st = dict(u.settings or {}); st["chatLists"] = ls; u.settings = st; db.commit()
+    return {"lists": ls, "max": 10}
+
+@router.delete("/me/chat-lists/{lid}")
+def del_list(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    ls = [x for x in my_lists(u) if x["id"] != lid]; st = dict(u.settings or {}); st["chatLists"] = ls; u.settings = st
+    for c in my_convs(db, u):  # chats in that list go back to no list
+        if my_state(c, u.id).get("folder") == lid: set_state(c, u.id, folder=None)
+    db.commit(); return {"lists": ls, "max": 10}
+
 class ConvPatch(BaseModel):
-    folder: Literal["friends", "family", "work", "groups"] | None = None; muted: bool | None = None; pinned: bool | None = None
+    folder: str | None = Field(default=None, max_length=24); muted: bool | None = None; pinned: bool | None = None
+    muteForMin: int | None = Field(default=None, ge=1, le=7 * 24 * 60)  # curated #033: mute until now + N minutes (≤ 7 days)
     locked: bool | None = None; theme: str | None = Field(default=None, max_length=30); fadeSec: int | None = None; accept: bool | None = None
+    wallpaper: str | None = Field(default=None, max_length=120)  # APPEAR-2: none | preset:<id> | color:#RRGGBB | personal:/media/… (only you see it)
+@router.post("/me/appearance/reset")
+def reset_chat_looks(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """CAT10K M002 theme reset: clear my wallpaper and bubble theme in every chat (only my view changes)."""
+    from .catalog10k import require_on; require_on(db, "00191", "hush")   # M002 Hush appearance · Theme reset
+    n = 0
+    for c in db.scalars(select(M.Conv).where(M.has_member(M.Conv.members, u.id))).all():
+        st = (c.state or {}).get(u.id) or {}
+        if st.get("wallpaper") or st.get("theme"): set_state(c, u.id, wallpaper=None, theme=None); n += 1
+    db.commit(); return {"reset": n}
+
 @router.patch("/conv/{cid}")
 def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_conv(db, cid, u); d = b.model_dump(exclude_unset=True)
@@ -184,7 +233,20 @@ def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Se
         if d["fadeSec"] not in FADES: raise HTTPException(400, "fadeSec must be null, 3600, 86400 or 604800")
         c.fade_sec = d.pop("fadeSec")
     if d.pop("accept", None): set_state(c, u.id, request=False)
-    upd = {k: v for k, v in d.items() if k in ("folder", "theme") or v is not None}
+    if d.get("folder") is not None and d["folder"] not in FOLDERS and d["folder"] not in {x["id"] for x in my_lists(u)}:
+        raise HTTPException(400, "Pick one of your chat lists")
+    if (mins := d.pop("muteForMin", None)) is not None: set_state(c, u.id, muted=False, mutedUntil=M.now_ms() + mins * 60_000)
+    elif d.get("muted") is not None: set_state(c, u.id, mutedUntil=None)  # explicit mute / unmute replaces a timed mute
+    if "wallpaper" in d:
+        from . import appearance_cfg as AP, config_resolver as R
+        w = d["wallpaper"]; own = False
+        from .catalog10k import require_on; require_on(db, "00511", "hush")   # CAT10K M006 Wallpaper studio · Chat wallpaper
+        if w and w.startswith("personal:"):
+            f = db.get(M.MediaFile, w.split("/")[-1].split(".")[0])
+            own = bool(f and f.owner_id == u.id and f.kind == "image" and f.scan_status == "clean")
+        if err := AP.wallpaper_ok(R.resolve(db, u), w, own): raise HTTPException(400, err)
+        if w == "none": d["wallpaper"] = None
+    upd = {k: v for k, v in d.items() if k in ("folder", "theme", "wallpaper") or v is not None}
     if upd: set_state(c, u.id, **upd)
     db.commit()
     from .realtime import publish
@@ -192,10 +254,11 @@ def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Se
     return conv_json(db, c, u)
 
 @router.get("/conv/{cid}/messages")
-def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = None, beforeId: str | None = Query(default=None, max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = None, beforeId: str | None = Query(default=None, max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db), x_private_unlock: str = Header(default="")):
     """Newest `limit` (≤100) messages, oldest first. Page back with before=<at of the oldest message you have>; add
     beforeId=<its id> to page exactly (messages sharing that millisecond are split by id, matching the sort order)."""
     c = get_conv(db, cid, u); limit = min(limit, 100); now = M.now_ms()
+    from . import private_chats as PCx; PCx.guard(db, u, c, x_private_unlock)  # CAT10K M028: locked chat needs an unlock token
     q = select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, or_(M.ChatMsg.expires_at == None, M.ChatMsg.expires_at > now),  # noqa: E711
                                 or_(M.ChatMsg.send_at == None, M.ChatMsg.send_at <= now, M.ChatMsg.sender == u.id))  # noqa: E711
     if before is not None:
@@ -243,6 +306,8 @@ def check_can_send(db: Session, c: M.Conv, u: M.User):
     if c.group:
         from .routes_groups import can_post
         if not can_post(c, u.id): raise HTTPException(403, "Only admins can post in this group")
+        from .routes_groups import slow_wait  # curated #063 slow mode
+        if (wait := slow_wait(db, c, u.id)): raise HTTPException(429, {"code": "slow_mode", "message": f"Slow mode is on — you can post again in {wait} s", "retryAfterSec": wait})
     others = [i for i in c.members if i != u.id]
     if not c.group and others:
         t = db.get(M.User, others[0])
@@ -252,6 +317,7 @@ def check_can_send(db: Session, c: M.Conv, u: M.User):
         if sent >= 1: raise HTTPException(409, "Wait until they accept your message request")
 
 def add_message(db: Session, c: M.Conv, u: M.User, kind: str, text: str, **kw) -> M.ChatMsg:
+    urgent = kw.pop("urgent", False)  # P05: notice only; not stored on the message
     base = kw.get("send_at") or M.now_ms()
     exp = kw.pop("expires_at", None)
     fade = (base + c.fade_sec * 1000) if c.fade_sec else None
@@ -263,16 +329,16 @@ def add_message(db: Session, c: M.Conv, u: M.User, kind: str, text: str, **kw) -
             if t != u.id: bump_flame(db, u.id, t)
     if not kw.get("send_at") and not c.group:
         for t in c.members:
-            if t != u.id and not my_state(c, t).get("muted"):
+            if t != u.id and not is_muted(my_state(c, t)):
                 body = {"viewonce": "View-once message", "snap": "Sent you a snap", "voice": "Voice note"}.get(kind) or ("Sent a file" if kind == "file" and not text else (text or "New message")[:80])
                 if kw.get("enc"): body = "New message"  # E2EE: never put content in notices / pushes
-                chat_notice(db, t, "message", f"New message from {u.name}", body, "ChatRoom", {"id": c.id})
+                chat_notice(db, t, "message", f"{'Urgent · ' if urgent else ''}New message from {u.name}", body, "ChatRoom", {"id": c.id, **({"urgent": True} if urgent else {})})
     if c.group and not kw.get("send_at") and "@" in (text or "") and not kw.get("enc"):
         import re as _re
         handles = {"@" + h.lower() for h in _re.findall(r"@([a-z0-9._]{3,20})", text.lower())}
         if handles:
             for t in db.scalars(select(M.User).where(M.User.id.in_([i for i in c.members if i != u.id]), M.User.handle.in_(handles))):
-                if not my_state(c, t.id).get("muted"): chat_notice(db, t.id, "mention", f"{u.name} mentioned you in {c.title}", text[:80], "ChatRoom", {"id": c.id})
+                if not is_muted(my_state(c, t.id)): chat_notice(db, t.id, "mention", f"{u.name} mentioned you in {c.title}", text[:80], "ChatRoom", {"id": c.id})
     return m
 
 class PollIn(BaseModel): q: str = Field(min_length=1, max_length=200); options: list[str] = Field(min_length=2, max_length=6)
@@ -306,6 +372,9 @@ class MsgIn(BaseModel):
     replyTo: str | None = Field(default=None, max_length=40); poll: PollIn | None = None; viewOnce: bool = False; sendAt: int | None = None
     # HGV2-17 Peekvault: a view-once text can allow 1 or 3 opens per person and/or close after a time window
     viewLimit: Literal[1, 3] = 1; viewForSec: int | None = Field(default=None, ge=60, le=7 * 86400)
+    # Proposal P06: this one message (e.g. a sensitive file) disappears after a while. Doesn't recall copies already downloaded.
+    expireAfterSec: Literal[3600, 86400, 604800] | None = None
+    urgent: bool = False  # proposal P05 quiet escalation (1:1, friends, recipient opted in, ≤ 3 a day)
 @router.post("/conv/{cid}/messages")
 def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     c = get_conv(db, cid, u)
@@ -370,6 +439,14 @@ def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Se
         r = db.get(M.ChatMsg, b.replyTo)
         if not r or r.conv_id != c.id: raise HTTPException(400, "Reply target not in this chat")
     extra = {"id": b.id} if b.id else {}
+    if b.urgent:
+        other = next((i for i in c.members if i != u.id), None); t = db.get(M.User, other) if other and not c.group else None
+        if not t or not are_friends(db, u.id, t.id): raise HTTPException(403, "Urgent is only for one-to-one chats with friends")
+        if (((t.settings or {}).get("hush") or {}).get("allowUrgent") or "nobody") != "friends": raise HTTPException(403, f"{t.name} doesn't accept urgent messages")
+        day_ago = now - DAY; log = [x for x in (my_state(c, u.id).get("urgentLog") or []) if x > day_ago]
+        if len(log) >= 3: raise HTTPException(429, "You can mark at most 3 messages a day as urgent to this person")
+        set_state(c, u.id, urgentLog=log + [now]); extra_kw["urgent"] = True
+    if b.expireAfterSec and "expires_at" not in extra_kw: extra_kw["expires_at"] = (b.sendAt or now) + b.expireAfterSec * 1000
     if enc: text = "[encrypted]"
     m = add_message(db, c, u, kind, text, reply_to=b.replyTo, poll=poll, send_at=b.sendAt, attachment=att, **extra, **extra_kw)
     db.commit(); publish_msg(db, c, m); return msg_json(db, m, u)
@@ -401,7 +478,8 @@ def edit_msg(mid: str, b: EditIn, u: M.User = Depends(current_user), db: Session
     if m.deleted or m.kind not in ("text",) or m.enc: raise HTTPException(409, "This message can't be edited")
     from .user_app import setting as ua_setting
     if M.now_ms() - m.at > (w := ua_setting(db, "limits.editWindowMin", u)) * 60_000: raise HTTPException(409, f"Edit window ({w} min) has passed")
-    m.text, m.edited = b.text.strip(), True; db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
+    meta = dict(m.meta or {}); meta["hist"] = ((meta.get("hist") or []) + [{"t": m.text[:4000], "at": M.now_ms()}])[-5:]  # P18: last 5 versions
+    m.meta = meta; m.text, m.edited = b.text.strip(), True; db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
 
 @router.delete("/messages/{mid}")
 def delete_msg(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -409,7 +487,7 @@ def delete_msg(mid: str, u: M.User = Depends(current_user), db: Session = Depend
     if m.sender != u.id: raise HTTPException(403, "You can only unsend your own messages")
     from .user_app import setting as ua_setting
     if M.now_ms() - m.at > (w := ua_setting(db, "limits.undoWindowMin", u)) * 60_000: raise HTTPException(409, f"Undo window ({w} min) has passed")
-    m.deleted, m.text, m.poll, m.ref, m.enc = True, "", None, None, None; db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
+    m.deleted, m.text, m.poll, m.ref, m.enc, m.meta = True, "", None, None, None, None; db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
 
 class ReactIn(BaseModel): moji: int = Field(ge=0, le=10000)
 @router.post("/messages/{mid}/react")
@@ -417,13 +495,26 @@ def react(mid: str, b: ReactIn, u: M.User = Depends(current_user), db: Session =
     m, _ = get_msg(db, mid, u)
     if m.deleted: raise HTTPException(409, "Message was unsent")
     rs = [r for r in (m.reactions or []) if r["by"] != u.id]
-    if not any(r["by"] == u.id and r["moji"] == b.moji for r in (m.reactions or [])): rs.append({"moji": b.moji, "by": u.id})
+    if not any(r["by"] == u.id and r["moji"] == b.moji for r in (m.reactions or [])): rs.append({"moji": b.moji, "by": u.id, **({"priv": True} if (((u.settings or {}).get("hush") or {}).get("privateReactions")) else {})})
     m.reactions = rs; db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
 
 @router.post("/messages/{mid}/star")
 def star(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     m, _ = get_msg(db, mid, u); s = list(m.starred_by or [])
     m.starred_by = [x for x in s if x != u.id] if u.id in s else s + [u.id]; db.commit(); return msg_json(db, m, u)
+
+class StarLabelIn(BaseModel): label: str | None = Field(default=None, max_length=24)
+
+@router.put("/messages/{mid}/star-label")
+def star_label(mid: str, b: StarLabelIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Curated #025: your own label on a starred message (e.g. 'Recipes', 'Work'). Private to you; ≤ 1000 labelled."""
+    m, _ = get_msg(db, mid, u)
+    if u.id not in (m.starred_by or []): raise HTTPException(409, "Star the message first")
+    st = dict(u.settings or {}); labels = dict(st.get("starLabels") or {}); lab = " ".join((b.label or "").split())
+    if lab: labels[m.id] = lab
+    else: labels.pop(m.id, None)
+    if len(labels) > 1000: raise HTTPException(400, "Up to 1000 labelled messages")
+    st["starLabels"] = labels; u.settings = st; db.commit(); return msg_json(db, m, u)
 
 @router.post("/messages/{mid}/pin")
 def pin(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -441,7 +532,15 @@ def forward(mid: str, b: ForwardIn, u: M.User = Depends(current_user), db: Sessi
     else:
         n = add_message(db, c, u, m.kind, m.text, ref=m.ref, attachment=m.attachment)
         if m.attachment and (url := m.attachment.get("url", "")).startswith("/media/"): grant_media(db, url.split("/")[-1].split(".")[0], c.id)
+    n.meta = {"fwd": min(5, ((m.meta or {}).get("fwd") or 0) + 1)}  # P02: a count only — never the original sender or chat
     db.commit(); publish_msg(db, c, n); return msg_json(db, n, u)
+
+@router.get("/messages/{mid}/edits")
+def edit_history(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """P18: earlier versions of an edited message — conversation members only (same check as reading it)."""
+    m, _ = get_msg(db, mid, u)
+    if m.enc or m.deleted: return {"versions": []}
+    return {"versions": [{"text": h.get("t", ""), "at": h.get("at")} for h in (m.meta or {}).get("hist") or []], "current": m.text}
 
 class VoteIn(BaseModel): option: int = Field(ge=0, le=9)
 @router.post("/messages/{mid}/vote")
@@ -488,14 +587,37 @@ def screenshot(mid: str, u: M.User = Depends(current_user), db: Session = Depend
     return {"ok": True}
 
 @router.get("/search/messages")
-def search(q: str = Query(max_length=200), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    q = q.strip()
-    if not 1 <= len(q) <= 100: raise HTTPException(400, "Search 1–100 characters")
-    mine = [c.id for c in my_convs(db, u)]
+def search(q: str = Query("", max_length=200), convId: str | None = Query(default=None, max_length=40),
+           sender: str | None = Query(default=None, max_length=40), since: int | None = Query(default=None, ge=0), until: int | None = Query(default=None, ge=0),
+           type: Literal["media", "file", "voice", "link"] | None = Query(default=None), u: M.User = Depends(current_user), db: Session = Depends(get_db),
+           x_private_unlock: str = Header(default="")):
+    """Your messages across chats, or inside one chat (convId; curated #026). End-to-end encrypted messages are never
+    searched here — the server can't read them; the app searches those on the device.
+    Filters (curated #022): sender ("me" or a user id), since/until (ms), type media|file|voice|link. With a filter the
+    text may be empty (e.g. "all photos from Riya in March"). Locked private chats (CAT10K M028) stay out unless unlocked."""
+    q = q.strip(); filtered = bool(sender or since or until or type)
+    if len(q) > 100 or (not q and not filtered): raise HTTPException(400, "Search 1–100 characters")
+    from . import private_chats as PCx  # CAT10K M028: locked chats stay out of search unless unlocked
+    inc = PCx.search_locked(db, u, x_private_unlock); convs = my_convs(db, u)
+    mine = [c.id for c in convs if inc or not PCx.is_locked(db, u, c)]
+    if convId is not None:
+        if convId not in {c.id for c in convs}: raise HTTPException(404, "Chat not found")
+        mine = [convId] if convId in mine else []
     if not mine: return []
-    like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-    rows = db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id.in_(mine), M.ChatMsg.deleted == False, M.ChatMsg.kind.not_in(("viewonce", "snap")), M.ChatMsg.enc.is_(None),  # noqa: E712
-                                              M.ChatMsg.text.ilike(like, escape="\\")).order_by(M.ChatMsg.at.desc()).limit(100)).all()
+    conds = [M.ChatMsg.conv_id.in_(mine), M.ChatMsg.deleted == False, M.ChatMsg.kind.not_in(("viewonce", "snap")), M.ChatMsg.enc.is_(None)]  # noqa: E712
+    if q:
+        like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        conds.append(M.ChatMsg.text.ilike(like, escape="\\"))
+    if sender: conds.append(M.ChatMsg.sender == (u.id if sender == "me" else sender))
+    if since: conds.append(M.ChatMsg.at >= since)
+    if until: conds.append(M.ChatMsg.at <= until)
+    if type == "voice": conds.append(M.ChatMsg.kind == "voice")
+    elif type in ("media", "file"):
+        conds += [M.ChatMsg.kind == "file", M.ChatMsg.attachment.isnot(None)]
+    elif type == "link": conds.append(M.ChatMsg.text.ilike("%http%"))
+    rows = db.scalars(select(M.ChatMsg).where(*conds).order_by(M.ChatMsg.at.desc()).limit(300 if type in ("media", "file") else 100)).all()
+    if type in ("media", "file"):
+        rows = [m for m in rows if ((m.attachment or {}).get("kind") in ("image", "video")) == (type == "media")]
     now = M.now_ms()
     return [msg_json(db, m, u) for m in rows if visible(m, u, now)][:50]
 

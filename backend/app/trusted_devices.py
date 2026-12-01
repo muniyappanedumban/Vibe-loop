@@ -1,0 +1,39 @@
+"""CAT10K M027 Security (02601-02700) — sign-in, 2FA, sessions, events and new-device alerts already exist in routes_security.
+Adds: trusted devices (mark a session's device as trusted; "sign out untrusted devices" keeps them). The account checkup is
+Vibe Shield (/me/shield, PR #358) — not duplicated here; trusted_devices() is exposed for it to add a check."""
+import copy
+from fastapi import APIRouter, Depends, HTTPException, Body
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M, catalog10k as CAT
+from .security import current_user, current_sid
+
+router = APIRouter()
+def on(db, area, p=1): return CAT.enabled(CAT.state(db), CAT.item_id(27, area, p), "hush") or CAT.enabled(CAT.state(db), CAT.item_id(27, area, p), "glow")
+def need(db, area, p=1):
+    if not on(db, area, p): raise HTTPException(403, f"Feature {CAT.item_id(27, area, p)} is turned off")
+TRUSTED = 8
+def trusted_devices(u) -> list: return trusted(u)
+def trusted(u) -> list: return list(copy.deepcopy((u.settings or {}).get("trustedDevices") or []))
+
+@router.put("/me/sessions/{ses_id}/trust")
+def trust(ses_id: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    need(db, TRUSTED); s = db.get(M.AuthSession, ses_id)
+    if not s or s.user_id != u.id or s.revoked_at or not s.device_id: raise HTTPException(404, "No such device")
+    t = [d for d in trusted(u) if d != s.device_id]; on_ = bool(b.get("trusted"))
+    if on_: t = (t + [s.device_id])[-10:]
+    u.settings = {**(u.settings or {}), "trustedDevices": t}
+    from .routes_security import event
+    event(db, u, "device_trusted" if on_ else "device_untrusted", s.device_name, "")
+    db.commit(); return {"trustedDevices": t}
+
+@router.post("/me/sessions/revoke-untrusted")
+def revoke_untrusted(u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
+    need(db, TRUSTED); keep = set(trusted(u))
+    ids = [s.id for s in db.scalars(select(M.AuthSession).where(M.AuthSession.user_id == u.id, M.AuthSession.revoked_at == None, M.AuthSession.id != (sid or "")))  # noqa: E711
+           if s.device_id not in keep]
+    from . import session_end   # the one way sessions end: their phones' push tokens go too
+    n = len(session_end.end(db, u.id, ids, by=sid)) if ids else 0
+    from .routes_security import event
+    event(db, u, "sessions_revoked", f"{n} untrusted device(s)", ""); db.commit(); return {"ok": True, "revoked": n}

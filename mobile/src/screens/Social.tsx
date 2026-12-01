@@ -1,5 +1,8 @@
 import { tabAlias } from '../lib/tabs';
+import { MotionArt } from '../components/MotionArt';
 import { useLiveSync } from '../lib/sync';
+import { Wallpaper } from '../chat/Wallpaper';
+import { useHomeWallpaper } from '../theme/homeWallpaper';
 import { SparkExtras } from '../chat/screens/Parity';
 import { OfflinePill } from '../components/OfflinePill';
 import { withParams } from '../components/RouteGuard';
@@ -46,6 +49,7 @@ import { silenceFeed } from '../components/VideoClip';
 import { useMediaViewer } from '../chat/media';
 import { TopMenu } from '../components/MenuHost';
 import { DuetPlayer } from './Duet';
+import { BrandDropsRail } from './BrandDrops';
 import { Linking } from 'react-native';
 import { chat } from '../chat/useChat';
 import { online, useSession } from '../lib/api';
@@ -165,7 +169,7 @@ export function PostCard({ p, navigation, inDetail = false, active = true }: { p
           (p as any).edit?.duetOf && !(p as any).edit?.rendered && (p as any).edit?.duetMediaUrl ? <DuetPlayer post={p} h={440} /> :
           (p as any).mediaKind === 'video' && p.mediaUrl ? <VideoClip uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={p.lens} city={p.place} h={440} sound={inDetail} localSound={!inDetail} active={playHere} /> :
           p.mediaUrl && (p as any).canvas?.photos?.[0] ? <EditedMedia uri={mediaUri(p.mediaUrl)!} edit={(p as any).canvas.photos[0]} minAr={0.8}><CanvasText stickers={(p as any).canvas?.stickers} />{burst ? <View style={s.burstSmall}><VibeMoji id={7} size={96} /></View> : null}</EditedMedia> :
-          <Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} city={p.place?.split(',').pop()?.trim()} h={p.kind === 'motion' ? 420 : 340}>
+          <Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} city={p.place?.split(',').pop()?.trim()} h={p.kind === 'motion' ? 420 : 340} alt={(p.media as any)?.[0]?.alt}>
             <CanvasText stickers={(p as any).canvas?.stickers} />
             {burst ? <View style={s.burstSmall}><VibeMoji id={7} size={96} /></View> : null}
             {p.kind === 'motion' ? <View style={s.playBadge}><Icon name="play" size={16} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{compact(p.views)}</Text></View> : null}
@@ -234,6 +238,10 @@ export function PostCard({ p, navigation, inDetail = false, active = true }: { p
 const FEEDS = ['For You', 'Circle', 'Trending', 'Fresh', 'Mood', 'Interests'] as const;
 const MOODS = ['Funny', 'Inspiring', 'Relaxing', 'Emotional', 'Happy'];
 const greeting = () => { const h = new Date().getHours(); return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
+function HomeBg() {
+  const v = useHomeWallpaper(x => x.value);
+  return v.startsWith('personal:') ? <Wallpaper value={v} url={v.slice(9)} /> : <Wallpaper value={v} />;
+}
 export function Home({ navigation }: any) {
   useLiveSync();
   const st = useSocial(); const tr = useT();
@@ -287,7 +295,8 @@ export function Home({ navigation }: any) {
   const [week, setWeek] = useState<any>(null);  // real numbers only: /me/creator/analytics (hidden when offline or unavailable)
   useEffect(() => { if (online()) apiCall<any>('GET', '/me/creator/analytics?days=7').then(setWeek).catch(() => setWeek(null)); }, []);
   return (
-    <Screen onEndReached={endReached} onScrollY={onScrollY}>
+    <Screen onEndReached={endReached} onScrollY={onScrollY} background={<HomeBg />}>
+      <MotionArt slot="admin.festival_header" motionKey="admin.festival_header" kind="float" style={{ width: '100%', height: 64, marginBottom: 6 }} />
       {/* v7 Glow home: one floating top card (Me · Glow⇄Hush · Search · Pings) — Hush is reached through the switch only */}
       <View style={[s.topCard, shadow]}>
         <Pressable onPress={() => navigation.navigate('Main', { screen: tabAlias('Profile') })} accessibilityRole="button" accessibilityLabel="Your profile"><Avatar name={me?.name ?? 'Me'} hue={me?.hue ?? 260} size={38} ring /></Pressable>
@@ -298,6 +307,7 @@ export function Home({ navigation }: any) {
       <QuickTapBar navigation={navigation} />
       <Text style={s.hello} accessibilityRole="header">{greeting()}, {(me?.name ?? 'there').split(' ')[0]}</Text>
       <Text style={[T.small, { marginBottom: S.md }]}>{unread ? `${unread} new Ping${unread === 1 ? '' : 's'} · ` : ''}{week ? `${compact(week.totals.views)} views on your Drops this week` : 'Share a Drop, Blink or Flick today'}</Text>
+      {require('../lib/config').feature('brandDrops') ? <BrandDropsRail navigation={navigation} /> : null}
       {week ? <Pressable onPress={() => navigation.navigate('CreatorInsights')} accessibilityRole="button" accessibilityLabel="Open creator insights">
         <StatStrip style={{ marginBottom: S.md }} items={[{ label: 'Views · 7d', value: compact(week.totals.views) }, { label: 'New fans', value: `+${week.followers.new}` }, { label: 'Earned', value: `₹${Math.round(week.earnings?.net ?? 0).toLocaleString('en-IN')}`, money: true }]} />
       </Pressable> : null}

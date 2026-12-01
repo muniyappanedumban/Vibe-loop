@@ -7,7 +7,7 @@ import { api, useApi } from '../api';
 
 type Camp = { id: string; title: string; body: string; status: string; push: boolean; segment: { countries: string[]; states: string[]; includeTeens: boolean; audience: string };
   sendAt: number | null; createdBy: string; approvedBy: string | null; sentAt: number | null; targeted: number; opened: number; mine: boolean };
-const when = (t: number | null) => (t ? new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
+const when = (t: number | null) => (t ? new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 const list = (s: string) => s.split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
 
 export function Campaigns() {

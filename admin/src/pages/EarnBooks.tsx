@@ -6,23 +6,16 @@
    Amounts from these APIs are paise (minor units). */
 import { useState } from 'react';
 import { KIT } from '../App';
-import { api, useApi, API_URL, getToken } from '../api';
+import { api, useApi, downloadCsv } from '../api';
 
 const paise = (n: number) => '₹' + (n / 100).toLocaleString('en-IN', { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 });
-const when = (t: number) => new Date(t).toLocaleString();
+const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
 type Creator = { creatorId: string; handle: string; status: string; features: Record<string, boolean>; note: string; reviewedBy: string | null; at: number;
   followers: number; adult: boolean; twoFactor: boolean; accountAgeDays: number | null };
 type Liab = { currency: string; total: number; creators: { creatorId: string; handle: string; available: number; pending: number; held: number; payoutRequested: number; owed: number; paidToDate: number; onHold: boolean }[] };
 type Stmt = { creatorId: string; month: string; opening: number; closing: number; gross: number; commission: number; totalsByKind: Record<string, number>;
   lines: { date: string; kind: string; orderId: string; payoutId: string; gross: number; commission: number; tax: number; net: number; status: string; reference: string; note: string }[]; note: string };
 type Settle = { orders: number; totals: { gross: number; refunded: number; creatorShare: number; platformNet: number }; rows: { orderId: string; paidAt: string; provider: string; kind: string; creatorId: string; gross: number; refunded: number; creatorShare: number; platformNet: number; status: string }[]; note: string };
-
-async function downloadCsv(path: string, name: string) {
-  const tok = getToken();
-  const r = await fetch(API_URL + path, { headers: tok ? { Authorization: `Bearer ${tok}` } : {} });
-  if (!r.ok) throw new Error(`Download failed (${r.status})`);
-  const url = URL.createObjectURL(await r.blob()); const a = document.createElement('a'); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url);
-}
 
 export function EarnBooksPage() {
   const [tab, setTab] = useState<'queue' | 'liability' | 'statement' | 'settlement'>('queue');

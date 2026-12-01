@@ -1,6 +1,7 @@
 // EM-17-110/111/113 · My payments: history, the result after checkout (pending / paid / failed + retry) and receipt.
 // Status always comes from the server (/me/orders): an order is paid only after the verified provider webhook,
 // never because the app came back from the checkout page. Retry re-opens the SAME order — no second charge.
+import { RupeeSpinner, Stamp, Shake, Slide, Pop, Steps } from '../lib/motionKit';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Linking, ActivityIndicator, AppState } from 'react-native';
 import { C, T } from '../theme/tokens';
@@ -28,12 +29,13 @@ export function Payments({ navigation }: any) {
   useEffect(() => { load(); }, [load]);
   return (
     <Screen>
-      <Header title="My payments" sub="Everything you paid for on VibeLoop" />
+      <Header title="My payments" sub="Everything you paid for on VibeLoop" right={rows?.length ? <Pop motionKey="glow.cart_badge" trigger={rows.length}><Text style={{ fontWeight: '800', color: C.violet }} accessibilityLabel={`${rows.length} payments`}>{rows.length}</Text></Pop> : undefined} />
       {err ? <Card><Text style={[T.body, { color: C.danger }]} accessibilityRole="alert">{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} style={{ marginTop: 8 }} /></Card>
         : !rows ? <ActivityIndicator style={{ marginTop: 30 }} accessibilityLabel="Loading payments" />
         : !rows.length ? <Card style={{ alignItems: 'center', paddingVertical: 28 }}><Text style={T.h3}>No payments yet</Text><Text style={[T.small, { textAlign: 'center' }]}>When you buy, tip or subscribe, it shows up here with a receipt.</Text></Card>
         : <Card>{rows.map(o => <Row key={o.id} icon={o.status === 'paid' ? 'check' : o.status === 'failed' ? 'close' : 'cash'} title={`${o.label} · ${inr(o.amount)}`}
             sub={`${WORD[o.status]}${o.testMode ? ' · test' : ''} · ${when(o.at)}`} onPress={() => navigation.navigate('PaymentResult', { orderId: o.id })} />)}</Card>}
+      {rows?.length ? <Card style={{ marginTop: 8 }}><Text style={T.small}>Latest: {rows[0].label}</Text><Steps motionKey="glow.order_status" steps={['Started', 'Paid', 'Done']} reached={rows[0].status === 'paid' ? 2 : 0} style={{ marginTop: 6 }} /></Card> : null}
     </Screen>
   );
 }
@@ -65,8 +67,10 @@ export function PaymentResult({ route, navigation }: any) {
       {toast}
       <Card style={{ alignItems: 'center', gap: 6, paddingVertical: 24 }}>
         <View accessibilityLiveRegion="polite" style={{ alignItems: 'center', gap: 6 }}>
-          {o.status === 'pending' ? <ActivityIndicator /> : null}
-          <Text style={[T.h2, { color: TONE[o.status] }]} accessibilityRole="header">{title}</Text>
+          {o.status === 'pending' ? <RupeeSpinner motionKey="both.paying" /> : null}
+          {o.status === 'paid' ? <Stamp motionKey="both.payment_confirmed"><Text style={{ fontSize: 34, color: TONE.paid }} accessibilityElementsHidden>₹✓</Text></Stamp> : null}
+          <Shake motionKey="both.payment_failed" trigger={o.status === 'failed' || o.status === 'expired' ? o.status : null}>
+          <Text style={[T.h2, { color: TONE[o.status] }]} accessibilityRole="header">{title}</Text></Shake>
           <Text style={T.h1}>{inr(o.amount)}</Text>
           <Text style={T.small}>{o.label}{o.testMode ? ' · test mode, no real money' : ''}</Text>
         </View>
@@ -78,12 +82,12 @@ export function PaymentResult({ route, navigation }: any) {
         {o.status === 'pending' ? <Btn kind="ghost" title="Check again" onPress={load} /> : null}
         {(o.status === 'failed' || o.status === 'expired') && o.restartRoute ? <Btn title="Try again" onPress={() => navigation.navigate(o.restartRoute)} /> : null}
       </View>
-      {o.receipt ? <Card style={{ marginTop: 12 }}>
+      {o.receipt ? <Slide motionKey="both.receipt" from="top"><Card style={{ marginTop: 12 }}>
         <Text style={T.h3} accessibilityRole="header">Receipt</Text>
         {[['Receipt no.', o.receipt.number], ['Item', o.label], ['Amount paid', inr(o.receipt.paidTotal)], ['Paid on', when(o.paidAt)], ['Payment ref.', o.providerRef ?? '—'],
           ['Status', WORD[o.status]]].map(([k, v]) => <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 5 }}><Text style={T.small}>{k}</Text><Text style={[T.body, { flexShrink: 1, textAlign: 'right' }]} selectable>{v}</Text></View>)}
         <Text style={[T.small, { marginTop: 6 }]}>This is a payment receipt, not a GST tax invoice.</Text>
-      </Card> : null}
+      </Card></Slide> : null}
       <Card style={{ marginTop: 12 }}>
         <Text style={T.small}>Reference</Text><Text style={T.body} selectable>{o.id}</Text>
         <Text style={[T.small, { marginTop: 6 }]}>Started {when(o.at)}</Text>

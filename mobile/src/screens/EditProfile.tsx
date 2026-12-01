@@ -1,4 +1,6 @@
 // Profile editor — Two Faces: separate Glow (social) and Hush (chat) photos; bio, pronouns, links, region, last seen.
+import { useUnsavedGuard } from '../lib/unsaved';
+import { Pop } from '../lib/motionKit';
 import { IN_STATES } from '../lib/india';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Image, StyleSheet } from 'react-native';
@@ -17,11 +19,15 @@ const uploadImage = async (uri: string, mime: string) => (await uploadMedia(uri,
 export const TAGLINES = ['Digital Creator', 'Content Creator', 'Professional Content Writer', 'Video Creator', 'Photographer', 'Creative Artist', 'Entrepreneur', 'Technology Professional', 'Business Professional', 'Independent Creator', 'Community Builder'];
 
 export function EditProfile({ navigation, route }: any) {
+  const [savedN, setSavedN] = useState(0);   // glow.edit_profile_save
   const which: 'social' | 'chat' = route?.params?.module === 'chat' ? 'chat' : 'social';
   const p = useChat(s => s.profile); const me = useStore(s => s.user); const { toast, show } = useToast();
   const [f, setF] = useState<any>({}); const [busy, setBusy] = useState(false);
   useEffect(() => { if (!p) chat.loadAll().catch(() => {}); }, []);
+  const base = React.useRef<string>('');
   useEffect(() => { if (p) setF({ name: p.name, tagline: (p as any).tagline ?? '', social_bio: p.social_bio, chat_bio: p.chat_bio, pronouns: p.pronouns ?? '', links: (p.links ?? []).join(' '), state: p.state ?? '', last_seen_visible: p.last_seen_visible !== false, avatar_social: p.avatar_social, avatar_chat: p.avatar_chat, cover: p.cover, profile_video: p.profile_video }); }, [p]);
+  useEffect(() => { if (!base.current && Object.keys(f).length) base.current = JSON.stringify(f); }, [f]);
+  const saved = useUnsavedGuard(navigation, !!base.current && JSON.stringify(f) !== base.current);
   if (!online()) return <Screen><Header title="Edit profile" /><Text style={T.small}>Sign in to edit your profile.</Text></Screen>;
   const pick = async (field: 'avatar_social' | 'avatar_chat' | 'cover') => {
     let f0; try { f0 = await pickMedia('gallery', 'images', { aspect: field === 'cover' ? [3, 1] : [1, 1] }); } catch (e: any) { return show(e.message, 'err'); }
@@ -35,7 +41,7 @@ export function EditProfile({ navigation, route }: any) {
   };
   const save = async () => {
     setBusy(true);
-    try { const links = String(f.links || '').split(/\s+/).filter(Boolean).slice(0, 3); const r = await call<any>('PATCH', '/me/profile', { ...f, links }); useChat.setState({ profile: r }); show('Profile saved'); setTimeout(() => navigation.goBack(), 600); }
+    try { const links = String(f.links || '').split(/\s+/).filter(Boolean).slice(0, 3); const r = await call<any>('PATCH', '/me/profile', { ...f, links }); useChat.setState({ profile: r }); setSavedN(n => n + 1); show('Profile saved'); saved(); setTimeout(() => navigation.goBack(), 600); }
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
   const abs = (u?: string | null) => (u ? (u.startsWith('/') ? useSession.getState().apiUrl + u : u) : null);
@@ -74,7 +80,7 @@ export function EditProfile({ navigation, route }: any) {
         <Row icon="image" title="Media preferences" sub="Upload quality (720p / 1080p HD / Original)" onPress={() => navigation.navigate('Settings', { section: 'creation' })} />
       </Card>
       <Text style={[T.small, { marginTop: 8 }]}>Only your display name is needed. Everything else is optional.</Text>
-      <Btn title={busy ? 'Saving…' : 'Save profile'} icon="check" disabled={busy} onPress={save} style={{ marginTop: S.xl }} />
+      <Pop motionKey="glow.edit_profile_save" trigger={savedN} style={{ marginTop: S.xl }}><Btn title={busy ? 'Saving…' : savedN ? '✓ Saved' : 'Save profile'} icon="check" disabled={busy} onPress={save} /></Pop>
     </Screen>{toast}</View>
   );
 }

@@ -12,7 +12,7 @@ def biz(client, h, name, email):
 
 
 def test_brands_under_one_advertiser(client, admin, riya):
-    client.put("/admin/money/settings", headers=admin, json={"money": True, "ads": True})
+    client.put("/admin/money/settings", headers=admin, json={"money": True, "ads": True, "reason": "test setup"})
     a = biz(client, riya, "Kovai Foods", "hi@kovaifoods.example")
     b1 = client.post("/business/brands", headers=riya, json={"name": "Kovai Sweets", "website": "https://kovaisweets.example"}).json()
     b2 = client.post("/business/brands", headers=riya, json={"name": "Kovai Snacks"}).json()

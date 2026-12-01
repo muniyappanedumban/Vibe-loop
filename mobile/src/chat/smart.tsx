@@ -1,5 +1,6 @@
 // Hush "smart messages": rich text, special cards carried as text tokens (so every client & old build can show them),
 // slash commands, smart replies, quick replies, and local chat prefs (archive / mark unread).
+import { openLinkSafely } from '../lib/linkSafety';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking } from 'react-native';
 import { create } from 'zustand';
@@ -11,10 +12,11 @@ import { ChatIcon } from './ChatIcon';
 // ---------- rich text: *bold* _italic_ ~strike~ `code` ||spoiler|| @mention ----------
 export function RichText({ text, me, onMention, scale = 1 }: { text: string; me: boolean; onMention?: (h: string) => void; scale?: number }) {
   const [shown, setShown] = useState<Record<number, boolean>>({});
-  const parts = text.split(/(\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~|`[^`\n]+`|\|\|[^|\n]+\|\||@[a-z0-9._]{3,20})/gi).filter(Boolean);
+  const parts = text.split(/(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]]|\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~|`[^`\n]+`|\|\|[^|\n]+\|\||@[a-z0-9._]{3,20})/gi).filter(Boolean);
   const base = { fontSize: 15 * scale, fontWeight: '500' as const, color: me ? '#fff' : CC.ink, lineHeight: 21 * scale };
   return (
     <Text style={base}>{parts.map((p, i) => {
+      if (/^https?:\/\//i.test(p)) return <Text key={i} onPress={() => openLinkSafely(p)} accessibilityRole="link" accessibilityHint="Shows where the link goes before opening" style={{ color: me ? '#fff' : CC.teal, textDecorationLine: 'underline' }}>{p}</Text>;  // curated #016
       if (/^\*[^*]+\*$/.test(p)) return <Text key={i} style={{ fontWeight: '700' }}>{p.slice(1, -1)}</Text>;
       if (/^_[^_]+_$/.test(p)) return <Text key={i} style={{ fontStyle: 'italic' }}>{p.slice(1, -1)}</Text>;
       if (/^~[^~]+~$/.test(p)) return <Text key={i} style={{ textDecorationLine: 'line-through' }}>{p.slice(1, -1)}</Text>;

@@ -11,7 +11,7 @@ def _file(owner="usr_riya"):
 
 def u(c, id): return login(c, f"{id}@demo.vibeloop.app")
 def money_on(c, admin, **flags):
-    body = {"money": True, "subscriptions": True, "store": True, "tips": True, "ads": True, "platformFees": True, **flags}
+    body = {"money": True, "subscriptions": True, "store": True, "tips": True, "ads": True, "platformFees": True, "reason": "test setup", **flags}
     r = c.put("/admin/money/settings", json=body, headers=admin); assert r.status_code == 200, r.text
     from tests.conftest import plans_on
     plans_on(c, admin); return r.json()
@@ -40,9 +40,7 @@ def test_plans_resolved_by_country(client, riya, admin):
     client.patch("/me/profile", json={"country": "US"}, headers=riya)
     db = SessionLocal(); usr = db.get(M.User, "usr_riya"); usr.profile = {**usr.profile, "country": "US"}; db.commit(); db.close()
     p = {x["id"]: x for x in client.get("/money/plans", headers=riya).json()}
-    assert p["plan_backstage"]["price"]["display"] == "$1.99" and p["plan_creator_pro"]["price"]["currency"] == "USD"
-    db = SessionLocal(); usr = db.get(M.User, "usr_riya"); usr.profile = {**usr.profile, "country": "GB"}; db.commit(); db.close()
-    assert {x["id"]: x for x in client.get("/money/plans", headers=riya).json()}["plan_backstage"]["price"]["currency"] == "INR"  # no GB price → INR
+    assert p["plan_backstage"]["price"]["display"] == "₹99" and p["plan_creator_pro"]["price"]["currency"] == "INR"   # India-only: always ₹
 
 def test_subscribe_409_when_not_configured(client, riya, admin):
     money_on(client, admin)
@@ -150,7 +148,7 @@ def test_store_product_permissions(client, riya, admin):
     money_on(client, admin)
     fan = login(client, "fan0@demo.vibeloop.app")
     assert client.post("/store/products", json={"title": "x", "price": 100}, headers=fan).status_code == 403
-    r = client.post("/store/products", json={"title": "Riya LUTs", "price": 19900, "mediaUrl": _file()}, headers=riya); assert r.status_code == 200, r.text
+    r = client.post("/store/products", json={"title": "Riya LUTs", "price": 19900, "mediaUrl": _file(), "rightsDeclared": True}, headers=riya); assert r.status_code == 200, r.text
     pid = r.json()["id"]; assert r.json()["price"]["display"] == "₹199"
     assert client.patch(f"/store/products/{pid}", json={"price": 9900}, headers=u(client, "u4")).status_code == 403
     assert client.patch(f"/store/products/{pid}", json={"price": 9900}, headers=riya).json()["price"]["amount"] == 9900
@@ -162,9 +160,10 @@ def test_store_product_permissions(client, riya, admin):
 
 def test_admin_plans_and_countries(client, admin, riya):
     assert client.put("/admin/money/plans", json=[{"name": "X", "prices": {"JP": 100}}], headers=admin).status_code == 400
-    r = client.put("/admin/money/plans", json=[{"id": "plan_backstage", "name": "Backstage Pass", "prices": {"IN": 4900, "GB": 99}}], headers=admin).json()
+    r = client.put("/admin/money/plans", json=[{"id": "plan_backstage", "name": "Backstage Pass", "prices": {"IN": 4900}}], headers=admin).json()
     assert {p["id"]: p["active"] for p in r} == {"plan_backstage": True, "plan_creator_pro": False}
     assert client.put("/admin/money/country-pricing", json={"US": {"currency": "USD", "symbol": "$"}}, headers=admin).status_code == 400
+    assert client.put("/admin/money/plans", json=[{"id": "plan_backstage", "name": "Backstage Pass", "prices": {"IN": 4900, "GB": 99}}], headers=admin).status_code == 400  # INR only
     assert client.get("/admin/money/plans", headers=riya).status_code == 403
 
 def test_genz_names_in_config(client):

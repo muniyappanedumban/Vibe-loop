@@ -1,5 +1,7 @@
 // Keyword → emoji/icon suggestions from our own libraries (VibeMoji for Glow, BubbleMoji + Hush IconKit for chat).
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { catalogOn, itemId } from '../lib/catalog10k';
 import { ScrollView, Pressable, View, Text } from 'react-native';
 import { VIBEMOJI } from '../lib/vibemoji';
 import { BUBBLEMOJI } from '../chat/bubblemoji';
@@ -21,8 +23,17 @@ export function suggest(text: string, kind: 'vibe' | 'bubble', n = 10): number[]
   const byCat = lib.filter(m => cats.includes(m.category));
   return Array.from(new Set([...byName, ...byCat].map(m => m.id))).slice(0, n);
 }
-export function SuggestBar({ text, kind, onPick }: { text: string; kind: 'vibe' | 'bubble'; onPick: (id: number) => void }) {
-  const ids = useMemo(() => (feature('emojiSuggest') ? suggest(text, kind) : []), [text, kind]);
+// CAT10K M053.A04 recent stickers: the last 12 you sent, kept on this phone; shown when the composer is empty.
+const RKEY = (k: string) => `vl.recentStickers.${k}`; const recent: Record<string, number[]> = { vibe: [], bubble: [] };
+(['vibe', 'bubble'] as const).forEach(k => AsyncStorage.getItem(RKEY(k)).then(v => { if (v) recent[k] = JSON.parse(v); }).catch(() => {}));
+export function rememberSticker(kind: 'vibe' | 'bubble', id: number) {
+  recent[kind] = [id, ...recent[kind].filter(x => x !== id)].slice(0, 12); AsyncStorage.setItem(RKEY(kind), JSON.stringify(recent[kind])).catch(() => {});
+}
+export function SuggestBar({ text, kind, onPick: pick }: { text: string; kind: 'vibe' | 'bubble'; onPick: (id: number) => void }) {
+  const [n, bump] = useState(0);
+  const app = kind === 'bubble' ? 'hush' : 'glow';
+  const onPick = (id: number) => { rememberSticker(kind, id); bump(x => x + 1); pick(id); };
+  const ids = useMemo(() => (feature('emojiSuggest') ? (text.trim() ? suggest(text, kind) : catalogOn(itemId(53, 4, 1), app) ? recent[kind] : []) : []), [text, kind, n]);
   if (!ids.length) return null;
   return (
     <View style={{ marginBottom: 6 }}>

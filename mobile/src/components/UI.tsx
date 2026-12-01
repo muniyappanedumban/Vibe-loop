@@ -1,4 +1,5 @@
 import React from 'react';
+import { CountText } from '../lib/motionKit';
 import { PressScale, CountUp } from '../lib/motion';
 import { isRtl } from '../lib/rtl';
 import { View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Platform, Image, KeyboardAvoidingView, ActivityIndicator } from 'react-native';
@@ -13,7 +14,8 @@ import { useLexTitle, lexText, Lx } from '../lib/lexicon';
 
 export const hsl = (h: number, s = 80, l = 62) => `hsl(${h}, ${s}%, ${l}%)`;
 
-export function Screen({ children, scroll = true, pad = true, bottom = 120, style, onEndReached, onScrollY }: { children: React.ReactNode; scroll?: boolean; pad?: boolean; bottom?: number; style?: ViewStyle;
+export function Screen({ children, scroll = true, pad = true, bottom = 120, style, onEndReached, onScrollY, background }: { children: React.ReactNode; scroll?: boolean; pad?: boolean; bottom?: number; style?: ViewStyle;
+  /** Optional full-bleed layer drawn behind the content (e.g. the Glow home wallpaper). */ background?: React.ReactNode;
   /** Infinite scroll: called (at most once per 800 ms) when the user is within ~1.5 screens of the end. */ onEndReached?: () => void;
   /** Scroll position + viewport height, for screens that track what's on screen (view pings). */ onScrollY?: (y: number, viewportH: number) => void }) {
   const ins = useSafeAreaInsets(); const lastEnd = React.useRef(0);
@@ -24,7 +26,7 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
   } : undefined;
   const inner = <View style={[{ paddingTop: ins.top + 8, paddingHorizontal: pad ? S.lg + 4 : 0, paddingBottom: bottom }, style]}>{children}</View>;
   // KeyboardAvoidingView: Android is edge-to-edge, so the keyboard would otherwise cover fields low on the page.
-  return <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.bg }}>{scroll ? <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScroll={onScroll} scrollEventThrottle={onScroll ? 100 : undefined}>{inner}</ScrollView> : inner}</KeyboardAvoidingView>;
+  return <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.bg }}>{background}{scroll ? <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScroll={onScroll} scrollEventThrottle={onScroll ? 100 : undefined}>{inner}</ScrollView> : inner}</KeyboardAvoidingView>;
 }
 
 export function Header({ title, sub, right, back = true }: { title: string; sub?: string; right?: React.ReactNode; back?: boolean }) {
@@ -48,7 +50,7 @@ export function IconBtn({ name, onPress, label, dark, badge, size = 44 }: { name
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={badge ? `${label}, ${badge} new` : label} onPress={onPress} style={({ pressed }) => [{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? 'rgba(255,255,255,0.12)' : C.surface, borderWidth: dark ? 0 : 1, borderColor: C.line, opacity: pressed ? 0.7 : 1 }]}>
       <Icon name={name} size={20} color={dark ? '#fff' : C.ink} />
-      {badge ? <View style={st.badge}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{badge}</Text></View> : null}
+      {badge ? <View style={st.badge}><Text maxFontSizeMultiplier={1.4} style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{badge}</Text></View> : null}
     </Pressable>
   );
 }
@@ -64,7 +66,7 @@ export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, sma
   const content = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: h, paddingHorizontal: small ? 14 : 20 }}>
       {icon ? <Icon name={icon} size={small ? 16 : 19} color={fg} /> : null}
-      <Text style={{ color: fg, fontWeight: '700', fontSize: small ? 14 : 16, letterSpacing: 0 }}><Lx s={title} /></Text>
+      <Text maxFontSizeMultiplier={1.4} style={{ color: fg, fontWeight: '700', fontSize: small ? 14 : 16, letterSpacing: 0 }}><Lx s={title} /></Text>
     </View>
   );
   const bg = kind === 'ink' ? C.night : kind === 'ghost' ? C.surface : kind === 'lime' ? C.lime : kind === 'danger' ? C.danger : undefined;
@@ -79,13 +81,13 @@ export function Chip({ label, active, onPress, color = C.violet, icon }: { label
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={[st.chip, active && { backgroundColor: C.pink, borderColor: C.pink }]}>
       {icon ? <Icon name={icon} size={14} color={active ? '#fff' : color} /> : null}
-      <Text style={{ fontSize: 14, fontWeight: active ? '700' : '500', color: active ? '#fff' : C.ink }}><Lx s={label} /></Text>
+      <Text maxFontSizeMultiplier={1.4} style={{ fontSize: 14, fontWeight: active ? '700' : '500', color: active ? '#fff' : C.ink }}><Lx s={label} /></Text>
     </Pressable>
   );
 }
 
 export function Tag({ label, color = C.violet, bg = C.violetSoft }: { label: string; color?: string; bg?: string }) {
-  return <View style={{ alignSelf: 'flex-start', paddingHorizontal: 9, paddingVertical: 4, borderRadius: R.pill, backgroundColor: bg }}><Text style={{ fontSize: 11, fontWeight: '700', color, letterSpacing: 0.2 }}>{label}</Text></View>;
+  return <View style={{ alignSelf: 'flex-start', paddingHorizontal: 9, paddingVertical: 4, borderRadius: R.pill, backgroundColor: bg }}><Text maxFontSizeMultiplier={1.4} style={{ fontSize: 11, fontWeight: '700', color, letterSpacing: 0.2 }}>{label}</Text></View>;
 }
 export const DemoTag = () => <Tag label="DEMO DATA" color={C.inkSoft} bg="#ECE9F5" />;
 export const SyntheticTag = () => <Tag label="AI-GENERATED" color={C.pink} bg={C.pinkSoft} />;
@@ -237,14 +239,16 @@ export function Segmented<K extends string>({ options, value, onChange, style }:
   );
 }
 /** v6 stat strip: one white card, values split by hairlines (Today's earnings · Trips · …). `money` values render green. */
-export function StatStrip({ items, style }: { items: { label: string; value: string; money?: boolean }[]; style?: ViewStyle }) {
+export function StatStrip({ items, style, motionKey }: { items: { label: string; value: string; money?: boolean }[]; style?: ViewStyle; motionKey?: string }) {
+  // motionKey (266-place plan): when given, the count-up follows that place's admin switch + Reduce Motion
   return (
     <View style={[seg.strip, shadow, style]}>
       {items.map((it, i) => (
         <View key={it.label} style={[seg.stat, i > 0 && seg.statDiv]} accessible accessibilityLabel={`${it.label}: ${it.value}`}>
           <Text style={seg.statL} numberOfLines={1}>{lexText(it.label)}</Text>
           {(() => { const mm = /^([₹+]?)([\d,]+)$/.exec(it.value); return mm
-            ? <CountUp value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }]} />
+            ? (motionKey ? <CountText motionKey={motionKey} value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }]} />
+              : <CountUp value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }]} />)
             : <Text style={[seg.statV, it.money && { color: C.money }]} numberOfLines={1} adjustsFontSizeToFit>{it.value}</Text>; })()}
         </View>))}
     </View>

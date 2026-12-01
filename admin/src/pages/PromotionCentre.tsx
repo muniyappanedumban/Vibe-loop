@@ -27,7 +27,7 @@ const NEEDS_REASON = ['request_changes', 'reject', 'hold', 'stop'];
 const REVIEW = ['approve', 'request_changes', 'reject'];
 const TONE: Record<string, string> = { live: 'mint', approved: 'mint', scheduled: 'blue', in_review: 'amber', changes_requested: 'amber', paused: 'gray', on_hold: 'amber',
   draft: 'gray', completed: 'gray', rejected: 'red', stopped: 'red', archived: 'gray' };
-const when = (t: number) => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 type Tab = 'settings' | 'brands' | 'promotions' | 'rules';
 
 export function PromotionCentre() {

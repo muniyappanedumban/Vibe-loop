@@ -87,11 +87,12 @@ ANY = D()
 WHO = E("everyone", "friends", "nobody")
 
 SETTINGS = {
-    "hush": D({"photoVisibility": WHO, "whoCanCall": WHO, "typingVisible": B, "callDataSaver": B, "notif": F("messages", "groups", "calls", "moods", "previews", closed={"previews": False}), "defaultFadeSec": I(0, 10**9),
-               "bubbleTheme": S, "fontSize": S, "enterToSend": B, "autoDownload": F("wifi", "cellular"), "chatLock": B},
-              closed={"photoVisibility": "friends", "whoCanCall": "friends", "typingVisible": False}),
-    "quietHours": D({"on": B, "from": HOUR, "to": HOUR, "tzOffsetMin": TZ}),
-    "push": F("messages", "calls", "social", "money", "location", "account", "sound"), "activity": D(every=B),   # activity: kind -> on/off
+    "hush": D({"photoVisibility": WHO, "whoCanCall": WHO, "typingVisible": B, "callDataSaver": B, "notif": F("messages", "groups", "calls", "moods", "previews", "senders", closed={"previews": False, "senders": False}), "defaultFadeSec": I(0, 10**9),
+               "bubbleTheme": S, "fontSize": S, "enterToSend": B, "autoDownload": F("wifi", "cellular"), "chatLock": B,
+               "privateReactions": B, "allowUrgent": E("nobody", "friends")},
+              closed={"photoVisibility": "friends", "whoCanCall": "friends", "typingVisible": False, "privateReactions": True, "allowUrgent": "nobody"}),
+    "quietHours": D({"on": B, "from": HOUR, "to": HOUR, "tzOffsetMin": TZ, "weekend": D({"on": B, "from": HOUR, "to": HOUR})}),
+    "push": D({**{k: B for k in ("messages", "calls", "social", "money", "location", "account", "sound")}, "budgetPerHour": I(1, 60)}), "activity": D(every=B),   # activity: kind -> on/off
     "privacyRules": D({k: HIDE for k in ("hideOnlineFrom", "hideLastSeenFrom", "typingOffChats", "receiptsOffChats")},
                       closed={k: HideAll for k in ("hideOnlineFrom", "hideLastSeenFrom", "typingOffChats", "receiptsOffChats")}),
     "notifRules": D({"priority": IDS, "mentionOnly": IDS, "sounds": D(every=D({"sound": S, "vibration": S})), "digest": D({"on": B, "everyMin": I(1, 100_000)})}),
@@ -101,9 +102,12 @@ SETTINGS = {
     "storageTools": D({"warnBytes": N, "overrides": D(every=F("photos", "videos"))}),
     "personalization": D({"activity": B, "crossModule": B, "at": N, "resetAt": N}, closed={"activity": False, "crossModule": False}),
     "nominee": D({"name": S, "relationship": S, "contact": S, "at": N}),
+    "pushPausedUntil": N, "chatLists": L(D({"id": S, "name": S})), "starLabels": D(every=S),
     "safeSearch": B, "allowDuets": B, "recallClearedAt": N, "minPayout": N, "lang": S, "language": S,
     "restrictedUntil": N, "suspendedAt": N, "deleteAt": N, "deleteRequestedAt": N, "deletedAt": N, "deletedBy": S, "guardianConsent": ANY,
     "totpLastStep": N, "totpPending": S,
+    "privateChats": ANY, "trustedDevices": IDS,   # CAT10K M028 lock PIN/recovery/unlock hashes (server only) · M027 trusted device ids
+    "search": D({"historyPaused": B, "personalized": B}), "savedSearches": L(ANY), "stories": D({"suggestions": B}),   # FSI-6/7 search prefs + saved searches · story suggestions (own routes)
 }
 # Unreadable = still in force; the stored value is kept as it is. suspendedAt: the appeal window counts as not yet over.
 RESTRICTIONS = {"restrictedUntil": FAR, "suspendedAt": FAR, "deleteAt": FAR, "deleteRequestedAt": FAR, "deletedAt": FAR, "deletedBy": "unknown",
@@ -120,9 +124,9 @@ SHAPES = {"settings": D(SETTINGS, closed={"allowDuets": False}), "social": D(SOC
 # The registry: every key server code reads or writes is in exactly one of these. Anything else a client sends is stored and echoed, and
 # no server code may use it (tests/test_user_json.py reads the source and fails otherwise).
 # SERVER: kept by the server. Clients can neither write nor see them ("totp…" and "_…" names are always server-only).
-SERVER = {"settings": {"restrictedUntil", "suspendedAt", "deleteAt", "deleteRequestedAt", "deletedAt", "deletedBy", "guardianConsent"}, "social": set()}
+SERVER = {"settings": {"restrictedUntil", "suspendedAt", "deleteAt", "deleteRequestedAt", "deletedAt", "deletedBy", "guardianConsent", "privateChats"}, "social": set()}
 # OWN_ROUTE: written only by their validated, audited routes; the free-form writers drop them (not refuse: older builds echo everything back).
-OWN_ROUTE = {"settings": {"nominee", "personalization"}, "social": {"adPrefs"}}
+OWN_ROUTE = {"settings": {"nominee", "personalization", "pushPausedUntil", "chatLists", "starLabels", "trustedDevices", "search", "savedSearches", "stories"}, "social": {"adPrefs"}}
 CLIENT = {"settings": {"hush", "quietHours", "push", "activity", "privacyRules", "notifRules", "focus", "storageTools", "safeSearch", "allowDuets", "recallClearedAt", "minPayout", "lang", "language"},
           "social": {"privacy", "reactionPack", "lessons", "reminders", "profileMood", "interests", "onboarding", "vibe", "vibeQuiz", "feedDial"}}
 

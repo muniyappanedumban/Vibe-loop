@@ -107,7 +107,7 @@ def test_collaborator_split_ledger_and_refund(client, admin, riya):
     from tests.test_ledger import money_on, _pay
     money_on(client, admin); client.post("/admin/commission/defaults", headers=admin)
     from tests.test_shoptags import _file
-    r = client.post("/store/products", headers=riya, json={"title": "Preset pack", "price": 10000, "mediaUrl": _file()}); assert r.status_code == 200, r.text; p = r.json()
+    r = client.post("/store/products", headers=riya, json={"title": "Preset pack", "price": 10000, "mediaUrl": _file(), "rightsDeclared": True}); assert r.status_code == 200, r.text; p = r.json()
     u4 = login(client, "u4@demo.vibeloop.app")
     assert client.put(f"/me/store/products/{p['id']}/split", json=[{"userId": "u4", "bps": 9500}], headers=riya).status_code == 422
     assert client.put(f"/me/store/products/{p['id']}/split", json=[{"userId": "usr_riya", "bps": 1000}], headers=riya).status_code == 400
@@ -150,3 +150,17 @@ def test_loop_metrics(client, admin, riya):
     r = client.get("/me/earn/loop-metrics", headers=riya).json()
     assert r["loops"]["released"] == base["loops"]["released"] + 2 and r["loops"]["finished"] == base["loops"]["finished"] + 3
     assert r["verifiedRelationships"] >= 1 and r["costPerVerifiedRelationship"] == 3000 // r["verifiedRelationships"]
+
+
+def test_coaching_needs_an_eligible_coach(client, admin, riya):
+    from app import models as M
+    from app.db import SessionLocal
+    on(client, admin); adult("usr_riya")
+    fan = login(client, "u4@demo.vibeloop.app")
+    s = client.post("/me/coaching/slots", json={"startAt": M.now_ms() + 3 * 86_400_000, "minutes": 30, "price": 50000}, headers=riya).json()
+    with SessionLocal() as db: u = db.get(M.User, "usr_riya"); u.profile = {**(u.profile or {}), "teen": True}; db.commit()
+    try:
+        r = client.post(f"/creators/usr_riya/coaching/{s['id']}/book", json={}, headers=fan)
+        assert r.status_code == 409 and "paid bookings" in r.json()["detail"]   # EM-13-115: teens never earn
+    finally:
+        adult("usr_riya")

@@ -9,6 +9,8 @@ paths = [
   '''backend/tests/test_keys\.py''',
   '''backend/tests/test_plugs_all_keys\.py''',
   '''backend/tests/test_v3\.py''',
+  # Fake idempotency keys ('pay_fedcba9876543210') in the checkout state-machine tests (task/checkout-logic-dendo-80).
+  '''mobile/test/checkout\.test\.ts''',
   # Firebase Android client config: its API key is a public app identifier by design (Google: "not a secret").
   # It must be restricted to package app.vibeloop.mobile in Google Cloud Console (owner action).
   '''mobile/google-services\.json''',

@@ -106,6 +106,8 @@ def device_of(req: Request) -> tuple[str, str]:
 
 def start_session(db: Session, u: M.User, req: Request, how: str) -> str:
     """Create the session row, log the sign-in, alert on a new device. Returns the access token. Caller commits."""
+    from .routes_deactivate import reactivate
+    reactivate(db, u, how)   # a self-deactivated account becomes visible again on its next full sign-in
     did, name = device_of(req); ip = client_ip(req)
     seen = db.scalar(select(func.count()).select_from(M.AuthSession).where(M.AuthSession.user_id == u.id, M.AuthSession.device_id == did))
     first_ever = not db.scalar(select(func.count()).select_from(M.AuthSession).where(M.AuthSession.user_id == u.id))
@@ -142,7 +144,8 @@ def mfa_verify(b: MfaIn, req: Request, db: Session = Depends(get_db)):
     except jwt.PyJWTError: raise HTTPException(401, "Sign-in expired — start again")
     if data.get("act") != "mfa": raise HTTPException(401, "Sign-in expired — start again")
     u = db.get(M.User, str(data["sub"]))
-    if not u or u.suspended or data.get("tv", 0) != (u.token_version or 0): raise HTTPException(401, "Sign-in expired — start again")
+    from .routes_deactivate import refused
+    if not u or refused(u) or data.get("tv", 0) != (u.token_version or 0): raise HTTPException(401, "Sign-in expired — start again")
     enforce("mfa_verify", u.id, client_ip(req))
     how = check_second_factor(db, u, b.code)
     if not how:

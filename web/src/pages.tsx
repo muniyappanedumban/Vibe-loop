@@ -1,6 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Logo } from './brand';
+import { LookPicker } from './looks';
 import {
-  api, ApiError, download, CATEGORIES, CTAS, FORMATS, OBJECTIVES, PLACEMENTS, HUSH_PLACEMENTS, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
+  api, ApiError, download, CATEGORIES, CTAS, FORMATS, TEXT_STYLES, OBJECTIVES, PLACEMENTS, HUSH_PLACEMENTS, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
   type Advertiser, type Billing, type Campaign, type Creative, type Invoice, type Lead, type Report,
 } from './api';
 import { Empty, Field, FormError, Gate, Stat, Status, useAction, useLoad } from './ui';
@@ -9,39 +11,70 @@ import { go } from './router';
 
 const SUPPORT = 'support@dendo.store';
 
-// ================= sign in (shared VibeLoop identity) =================
+// ================= sign in (shared VibeLoop identity: account · one-time code · Google) =================
+type SignInRes = { token?: string; mfaRequired?: boolean; mfaTicket?: string };
+declare global { interface Window { google?: any } }   // Google Identity Services, loaded only when the admin switched Google sign-in on
+
 export function SignIn() {
+  const [tab, setTab] = useState<'account' | 'otp' | 'google'>('account');
   const [email, setEmail] = useState(''); const [password, setPassword] = useState('');
+  const [ident, setIdent] = useState(''); const [otp, setOtp] = useState(''); const [sent, setSent] = useState(false);
   const [ticket, setTicket] = useState<string | null>(null); const [code, setCode] = useState('');
+  const [g, setG] = useState<{ enabled: boolean; clientId: string | null } | null>(null); const [gNote, setGNote] = useState<string | null>(null);
   const a = useAction();
+  const done = (r: SignInRes) => { if (r.mfaRequired && r.mfaTicket) setTicket(r.mfaTicket); else if (r.token) setToken(r.token); };
+  useEffect(() => { api<{ enabled: boolean; clientId: string | null }>('/auth/google/config').then(setG).catch(() => setG({ enabled: false, clientId: null })); }, []);
+  useEffect(() => {   // render the official Google button only on the Google tab, only when switched on
+    if (tab !== 'google' || !g?.enabled || !g.clientId) return;
+    const mount = () => {
+      const el = document.getElementById('g-btn'); if (!el || !window.google?.accounts?.id) return;
+      window.google.accounts.id.initialize({ client_id: g.clientId, callback: (resp: { credential: string }) => a.run(async () => {
+        try { done(await api<SignInRes>('/auth/google', { method: 'POST', body: { idToken: resp.credential } })); }
+        catch (e) { if (e instanceof ApiError && e.status === 404) { setGNote('No VibeLoop account uses this Google email yet. Create one in Glow on the web first, then sign in here.'); return; } throw e; }
+      }) });
+      window.google.accounts.id.renderButton(el, { theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill', width: 300 });
+    };
+    if (window.google?.accounts?.id) { mount(); return; }
+    const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = mount; document.head.appendChild(s);
+  }, [tab, g]);  // eslint-disable-line react-hooks/exhaustive-deps
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
     a.run(async () => {
-      if (ticket) {
-        const r = await api<{ token: string }>('/auth/mfa/verify', { method: 'POST', body: { ticket, code: code.trim() } });
-        setToken(r.token); return;
-      }
-      const r = await api<{ token?: string; mfaRequired?: boolean; mfaTicket?: string }>('/auth/login', { method: 'POST', body: { email, password } });
-      if (r.mfaRequired && r.mfaTicket) setTicket(r.mfaTicket); else if (r.token) setToken(r.token);
+      if (ticket) { done(await api<SignInRes>('/auth/mfa/verify', { method: 'POST', body: { ticket, code: code.trim() } })); return; }
+      if (tab === 'account') { done(await api<SignInRes>('/auth/login', { method: 'POST', body: { email, password } })); return; }
+      if (tab === 'otp' && !sent) { await api('/auth/otp/request', { method: 'POST', body: { identifier: ident.trim() } }); setSent(true); return; }
+      if (tab === 'otp') done(await api<SignInRes>('/auth/otp/verify', { method: 'POST', body: { identifier: ident.trim(), code: otp.trim() } }));
     });
   };
+  const tabs: [typeof tab, string][] = [['account', 'VibeLoop account'], ['otp', 'One-time code'], ...(g?.enabled ? [['google', 'Google'] as [typeof tab, string]] : [])];
   return (
     <main className="auth" id="main">
-      <form className="card auth__card" onSubmit={submit} aria-labelledby="auth-h">
-        <p className="brand">Glow <b>Adworks</b></p>
+      <div className="auth__glow" aria-hidden /><LookPicker />
+      <form className="card auth__card rise" onSubmit={submit} aria-labelledby="auth-h">
+        <p className="brand brand--lg"><Logo size={36} /> <span>VibeLoop <b>Adforge</b></span></p>
         <h1 id="auth-h">{ticket ? 'Enter your 2-step code' : 'Sign in to advertise on Glow'}</h1>
-        <p className="muted">Use your VibeLoop account. There is no separate advertiser password.</p>
+        <p className="muted">One VibeLoop account for everything. There is no separate advertiser password.</p>
+        {!ticket && <div className="tabs" role="tablist" aria-label="How to sign in">{tabs.map(([k, label]) =>
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={'tab' + (tab === k ? ' tab--on' : '')} onClick={() => { setTab(k); a.setErr(null); setGNote(null); }}>{label}</button>)}</div>}
         {ticket ? (
           <Field label="6-digit code or backup code"><input value={code} onChange={e => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" required autoFocus /></Field>
-        ) : (<>
+        ) : tab === 'account' ? (<>
           <Field label="Email or @handle"><input value={email} onChange={e => setEmail(e.target.value)} autoComplete="username" required autoFocus /></Field>
           <Field label="Password"><input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required /></Field>
-        </>)}
+        </>) : tab === 'otp' ? (<>
+          <Field label="Mobile number (+91) or email" hint="We send a 6-digit code. Indian mobile numbers only."><input value={ident} onChange={e => { setIdent(e.target.value); setSent(false); }} autoComplete="username" inputMode="email" required autoFocus /></Field>
+          {sent && <Field label="6-digit code" hint="Didn't get it? Wait a moment, then send again."><input value={otp} onChange={e => setOtp(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={6} required autoFocus /></Field>}
+        </>) : (
+          <div className="gbox">{g?.clientId ? <div id="g-btn" /> : <p className="muted">Google sign-in isn't available right now.</p>}
+            {gNote && <p className="notice small">{gNote} <a href={`${WEB_APP_URL}?space=glow`}>Open Glow on the web</a></p>}</div>
+        )}
         <FormError err={a.err} />
-        <button className="btn btn--primary btn--block" disabled={a.busy}>{a.busy ? 'Signing in…' : ticket ? 'Verify' : 'Sign in'}</button>
+        {tab !== 'google' || ticket ? <button className="btn btn--primary btn--block" disabled={a.busy}>{a.busy ? 'Please wait…' : ticket ? 'Verify' : tab === 'otp' && !sent ? 'Send code' : 'Sign in'}</button> : null}
         {ticket && <button type="button" className="btn btn--link" onClick={() => { setTicket(null); setCode(''); }}>Start again</button>}
+        {tab === 'otp' && sent && !ticket && <button type="button" className="btn btn--link" onClick={() => { setSent(false); setOtp(''); }}>Send a new code</button>}
         <p className="muted small">New to VibeLoop, or forgot your password? <a href={`${WEB_APP_URL}?space=glow`}>Open Glow on the web</a> to create an account or reset it, then come back here.
-          Hush stays ad-free — advertising runs on Glow only.</p>
+          Ads never appear inside private chats or calls; Hush placements run only where VibeLoop admins switch them on.</p>
       </form>
     </main>
   );
@@ -236,7 +269,8 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           <Field label="Countries" hint="ISO codes, comma separated, e.g. IN"><input value={d.countries} onChange={e => set('countries', e.target.value)} /></Field>
           <Field label="Interests (max 10)" hint="Matches interests people chose themselves. Messages, moods, health and other sensitive data are never used."><input value={d.interests} onChange={e => set('interests', e.target.value)} /></Field>
           <label className="check"><input type="checkbox" checked={d.adultsOnly} onChange={e => set('adultsOnly', e.target.checked)} /> Adults (18+) only</label>
-          {([['Glow', PLACEMENTS.map(p => [p, p] as const)], ['Hush', HUSH_PLACEMENTS]] as const).map(([app, opts]) => (
+          {/* Hush placements are listed only when VibeLoop has switched at least one on (approved Hush ad-free policy otherwise) */}
+          {(([['Glow', PLACEMENTS.map(p => [p, p])]] as [string, (readonly [string, string])[]][]).concat(HUSH_PLACEMENTS.some(([p]) => (adv.policy?.placements ?? []).includes(p)) ? [['Hush', HUSH_PLACEMENTS.map(x => [x[0], x[1]] as const)]] : [])).map(([app, opts]) => (
             <fieldset key={app} className="field"><legend className="field__label">{app} placements</legend>
               {opts.map(([p, label]) => { const on = (adv.policy?.placements ?? ['feed', 'explore']).includes(p);  // admin policy decides what's offered
                 return <label key={p} className="check" style={on ? undefined : { opacity: 0.6 }}><input type="checkbox" disabled={!on} checked={on && d.placements.includes(p)} onChange={e => set('placements', e.target.checked ? [...d.placements, p] : d.placements.filter(x => x !== p))} /> {label}{on ? '' : ' — Turned off by VibeLoop'}</label>; })}
@@ -402,14 +436,14 @@ function Creatives({ campaign }: { campaign: Campaign }) {
 }
 
 function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
-  const [f, setF] = useState<{ format: string; title: string; body: string; cta: string; url: string; media: { id: string; url: string; name: string }[]; fields: string[]; privacyUrl: string }>({ format: 'click_to_chat', title: '', body: '', cta: 'Message us', url: '', media: [], fields: ['name', 'phone'], privacyUrl: '' });
+  const [f, setF] = useState<{ format: string; title: string; body: string; cta: string; url: string; media: { id: string; url: string; name: string }[]; fields: string[]; privacyUrl: string; style: string }>({ format: 'click_to_chat', title: '', body: '', cta: 'Message us', url: '', media: [], fields: ['name', 'phone'], privacyUrl: '', style: 'classic' });
   const a = useAction();
-  const up = useAction(); const many = f.format === 'carousel';
+  const up = useAction(); const many = f.format === 'carousel' || f.format === 'audio'; const isText = f.format === 'text'; const isAudio = f.format === 'audio';
   const needsUrl = ['image', 'video', 'carousel'].includes(f.format);
   return (
     <form className="card" onSubmit={e => { e.preventDefault(); a.run(async () => {
       await api(`/business/campaigns/${cid}/creatives`, { method: 'POST', body: { format: f.format, title: f.title, body: f.body, cta: f.cta, url: f.url,
-        media: f.media.map(m => ({ mediaId: m.id })), leadForm: f.format === 'lead_form' ? { fields: f.fields, privacyUrl: f.privacyUrl } : null } });
+        media: f.media.map(m => ({ mediaId: m.id })), leadForm: f.format === 'lead_form' ? { fields: f.fields, privacyUrl: f.privacyUrl } : null, style: isText ? f.style : null } });
       done();
     }); }}>
       <div className="grid2">
@@ -419,13 +453,15 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
         <Field label={needsUrl ? 'Landing page *' : 'Landing page'} hint="https:// only"><input type="url" required={needsUrl} value={f.url} onChange={e => setF({ ...f, url: e.target.value })} pattern="https://.*" /></Field>
       </div>
       <Field label="Text"><textarea value={f.body} onChange={e => setF({ ...f, body: e.target.value })} maxLength={500} rows={3} /></Field>
-      <Field label={many ? 'Images (2–10) *' : f.format === 'video' || f.format === 'flick' ? 'Video *' : 'Image or video *'} hint="JPEG, PNG, WebP, GIF up to 5 MB, or MP4/MOV/WebM up to 50 MB. Files are safety-scanned and location data is removed.">
-        <input type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm" multiple={many} disabled={up.busy}
+      {isText && <Field label="Text style" hint="A professional layout for a text-only ad"><div className="row">{TEXT_STYLES.map(x => <label key={x} className="check"><input type="radio" name="style" checked={f.style === x} onChange={() => setF({ ...f, style: x })} /> {x}</label>)}</div></Field>}
+      {isText && (f.title || f.body) && <div className={`textad textad--${f.style}`} aria-label="Preview"><b>{f.title}</b><p>{f.body}</p>{f.url && <span className="btn btn--primary">{f.cta}</span>}</div>}
+      {!isText && <Field label={isAudio ? 'Sound (MP3/M4A/WAV, up to 60 s) * + optional cover photo' : many ? 'Images (2–10) *' : f.format === 'video' || f.format === 'flick' ? 'Video *' : 'Image or video *'} hint="JPEG, PNG, WebP, GIF up to 5 MB, or MP4/MOV/WebM up to 50 MB. Files are safety-scanned and location data is removed.">
+        <input type="file" accept={isAudio ? 'audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/ogg,image/jpeg,image/png,image/webp' : 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm'} multiple={many} disabled={up.busy}
           onChange={e => { const files = [...(e.target.files ?? [])]; e.target.value = ''; up.run(async () => {
             const done: typeof f.media = []; for (const fl of files) { const r = await uploadMedia(fl); done.push({ id: r.id, url: r.url, name: fl.name }); }
-            setF(cur => ({ ...cur, media: many ? [...cur.media, ...done].slice(0, 10) : done.slice(0, 1) }));
+            setF(cur => ({ ...cur, media: many ? [...cur.media, ...done].slice(0, isAudio ? 2 : 10) : done.slice(0, 1) }));
           }); }} />
-      </Field>
+      </Field>}
       {up.busy && <p className="muted small" role="status">Uploading…</p>}<FormError err={up.err} />
       {f.media.length > 0 && <ul className="thumbs">{f.media.map(m => <li key={m.id}><span>{m.name}</span><button type="button" className="btn btn--link" onClick={() => setF(cur => ({ ...cur, media: cur.media.filter(x => x.id !== m.id) }))}>Remove<span className="sr"> {m.name}</span></button></li>)}</ul>}
       {f.format === 'lead_form' && <fieldset className="field"><legend className="field__label">Fields people are asked for (each person reviews and consents before sending)</legend>
@@ -627,7 +663,7 @@ export function Support() {
       <h1>Help &amp; support</h1>
       <div className="card">
         <ul className="list">
-          <li><b>Payments, refunds, invoices:</b> email <a href={`mailto:${SUPPORT}?subject=Adworks%20billing`}>{SUPPORT}</a> with your order reference or invoice number. Unspent budget of a stopped campaign stays in your wallet; refunds of wallet balance follow the published refund terms.</li>
+          <li><b>Payments, refunds, invoices:</b> email <a href={`mailto:${SUPPORT}?subject=Adforge%20billing`}>{SUPPORT}</a> with your order reference or invoice number. Unspent budget of a stopped campaign stays in your wallet; refunds of wallet balance follow the published refund terms.</li>
           <li><b>Campaign review:</b> the reviewer note on the campaign tells you what to change; edit and submit again.</li>
           <li><b>What we never do:</b> show ads in Hush, chats or calls; target by messages, health or other sensitive traits; target teens; sell personal data; guarantee reach, leads or installs.</li>
         </ul>

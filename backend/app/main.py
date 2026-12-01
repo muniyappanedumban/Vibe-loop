@@ -57,12 +57,14 @@ def start_loops(stop):
     from .routes_retention import retention_loop  # ENT-12: scheduled retention purge (policy.scheduled)
     from .routes_creator_tools import softlaunch_loop  # PRD-177: soft-launched Drops open to everyone on time
     from .deadletter import deadletter_loop       # EM-21-031: retry failed pushes etc. with backoff
+    from .routes_hiring import hiring_loop          # hiring: close past-deadline jobs, prune resumes 180 d after close
     jobs.start("render", render_loop, stop, leader=False)  # renders claim jobs with SKIP LOCKED: parallel across processes is fine
     from .storage import storage_loop             # MEDIA_BACKEND=s3: copy local media to the bucket, retry erasure deletes
     jobs.start("storage", storage_loop, stop, leader=False)  # per host: one sweeper per media volume (file lock); idle in local mode
     for name, fn in (("purge", purge_loop), ("addons", addons_loop), ("schedule", schedule_loop), ("risk", risk_loop),
                      ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop),
-                     ("retention", retention_loop), ("softlaunch", softlaunch_loop), ("leadforms", _leads_loop()), ("deadletter", deadletter_loop)):
+                     ("retention", retention_loop), ("softlaunch", softlaunch_loop), ("leadforms", _leads_loop()), ("deadletter", deadletter_loop),
+                     ("hiring", hiring_loop)):
         jobs.start(name, fn, stop)
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
 
@@ -141,6 +143,8 @@ from . import storage_tools; app.include_router(storage_tools.router)  # CAT10K 
 from . import notif_rules; app.include_router(notif_rules.router)  # CAT10K M024 notification rules
 from . import privacy_rules; app.include_router(privacy_rules.router)  # CAT10K M026 privacy exceptions
 from . import group_tools; app.include_router(group_tools.router)  # CAT10K M029 groups + M030 moderation
+from . import private_chats; app.include_router(private_chats.router)  # CAT10K M028 private chats
+from . import trusted_devices; app.include_router(trusted_devices.router)  # CAT10K M027 trusted devices (checkup = Vibe Shield #358)
 from . import routes_money, routes_store, routes_ads, routes_integrations
 for _r in (routes_money, routes_store, routes_ads, routes_integrations): app.include_router(_r.router)
 from . import routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed
@@ -221,10 +225,20 @@ def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
 def login(b: SignIn, req: Request, db: Session = Depends(get_db)):
     ident = b.email.strip().lower()[:200]
     enforce("login", ident, req.client.host if req.client else "")
+    from . import ato
+    from .ratelimit import client_ip
+    ip = client_ip(req)
+    if (why := ato.blocked(db, ident, ip)):   # EM-20-018: paused after distributed guessing / stuffing — same answer either way
+        raise HTTPException(429, "Too many sign-in attempts — use a sign-in code instead, or try again later", headers={"Retry-After": str(ato.LOCK_MIN * 60)})
     q = select(M.User).where(M.User.handle == "@" + bare_handle(ident)) if ident.startswith("@") else select(M.User).where(M.User.email == ident).order_by(M.User.created_at)
-    u = next((x for x in db.scalars(q) if verify_password(b.password, x.password_hash)), None)  # email may hold up to 5 accounts
-    if not u: raise HTTPException(401, "Wrong email or password")
-    if u.suspended: raise HTTPException(403, "Account suspended")
+    cands = db.scalars(q).all()
+    u = next((x for x in cands if verify_password(b.password, x.password_hash)), None)  # email may hold up to 5 accounts
+    if not u:
+        ato.failed(db, ident, ip, cands)
+        raise HTTPException(401, "Wrong email or password")
+    ato.succeeded(db, u, ident, req)
+    from .routes_deactivate import refused
+    if refused(u): raise HTTPException(403, "Account suspended")   # a self-deactivated account comes back on sign-in
     audit(db, u.handle, "auth.login")
     from .routes_security import sign_in_or_challenge
     return sign_in_or_challenge(db, u, req, "password", {"user": user_admin_json(u)})
@@ -256,15 +270,12 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _cp = _prefs(db, u, "glow"); _hid = _cp["hide"].get("story", set()) | _cp["ni"].get("story", set())
     posts = [p for p in posts if not __import__("app.content_prefs", fromlist=["post_blocked"]).post_blocked(_cp, p)]
     sparks = [s for s in sparks if s.author_id == u.id or (s.id not in _hid and not _muted(_cp, s.author_id, "stories"))]
-    # Privacy: close-friends Blinks only for the author's close friends; private accounts' Blinks only for followers.
-    _close = set(db.scalars(select(M.Friend.user_id).where(M.Friend.friend_id == u.id, M.Friend.close == True, M.Friend.user_id.in_({s.author_id for s in sparks if s.close} or {""}))))  # noqa: E712
-    sparks = [s for s in sparks if s.author_id == u.id or (s.author_id not in hid and (not s.close or s.author_id in _close))]
-    from .content_prefs import active as _prefs, muted_author as _muted  # FSI-3: Blinks muted (stories/all) or hidden stay out
-    _cp = _prefs(db, u, "glow"); _hid = _cp["hide"].get("story", set()) | _cp["ni"].get("story", set())
-    posts = [p for p in posts if not __import__("app.content_prefs", fromlist=["post_blocked"]).post_blocked(_cp, p)]
-    sparks = [s for s in sparks if s.author_id == u.id or (s.id not in _hid and not _muted(_cp, s.author_id, "stories"))]
+    from .stories_recs import tray_filter
+    sparks = tray_filter(db, u, sparks, hid)  # FSI-7: close-friends Blinks only for close friends, private accounts only for followers; unseen first
     from . import spark_boost as SB
     sparks, boosted = SB.blink_tray(db, u, sparks, hide)  # Spark Boost: labelled boosted Blinks first (capped)
+    from .blink_audience import allowed as _aud_ok  # EM-13-072 custom audience + hide-from (boosted Blinks are public-only anyway)
+    sparks = [s for s in sparks if _aud_ok(s, u.id)]
     vc = view_counts(db, [s.id for s in sparks if s.author_id == u.id])
     others = db.scalars(select(M.User).where(M.User.id != u.id, M.User.role == "creator", M.User.suspended == False, M.User.id.not_in(hide)).order_by(M.User.created_at, M.User.id).limit(N)).all()  # noqa: E712
     fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([o.id for o in others])).group_by(M.Edge.target)).all()) if others else {}
@@ -493,7 +504,7 @@ class VideoEdit(BaseModel):
         return self
 class PostPoll(BaseModel):
     q: str = Field(min_length=1, max_length=140); options: list[str] = Field(min_length=2, max_length=4)
-class PostMediaIn(BaseModel): url: str = Field(max_length=120, pattern=r'^/media/[\w.-]+$')
+class PostMediaIn(BaseModel): url: str = Field(max_length=120, pattern=r'^/media/[\w.-]+$'); alt: str | None = Field(default=None, max_length=420)  # CAT10K M050.A09 image description
 class PostIn(BaseModel): id: str | None = Field(default=None, pattern=r'^[\w-]{3,40}$'); kind: str = Field(max_length=20); text: str = Field(min_length=1, max_length=2200); hue: int = Field(default=200, ge=0, le=360); mood: str = Field(default="Happy", max_length=30); interest: str = Field(default="Life", max_length=30); place: str | None = Field(default=None, max_length=120); bg: str | None = Field(default=None, max_length=20); slides: int | None = Field(default=None, ge=0, le=20); mediaUrl: str | None = Field(default=None, max_length=120, pattern=r'^/media/[\w.-]+$'); lens: str | None = Field(default=None, max_length=20); lat: float | None = Field(default=None, ge=-90, le=90); lng: float | None = Field(default=None, ge=-180, le=180); tags: list[str] = Field(default_factory=list, max_length=20); collab: str | None = Field(default=None, max_length=40); sound: str | None = Field(default=None, max_length=80); audience: str = Field(default="public", max_length=12); edit: VideoEdit | None = None; aspect: Literal['16:9', '9:16', '1:1', '4:5'] | None = None; poll: PostPoll | None = None; media: list[PostMediaIn] | None = Field(default=None, max_length=20); publishAt: int | None = Field(default=None, ge=0)
 @app.post("/posts")
 def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
@@ -513,11 +524,17 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     if b.slides and b.slides > (mp := ua_get(ucfg, "limits.maxPhotosPerPost")): raise HTTPException(400, f'Posts can have at most {mp} photos')
     from .routes_schedule import check_media_list, check_publish_at
     media = check_media_list(db, u, [m.url for m in b.media] if b.media else None, ua_get(ucfg, "limits.maxPhotosPerPost"), ua_get(ucfg, "limits.postVideoMaxSec"))
+    if media and b.media:   # carry each item's description (alt text) through; empty ones are dropped
+        for item, src in zip(media, b.media):
+            if src.alt and src.alt.strip(): item["alt"] = " ".join(src.alt.split())[:420]
     if media: b.mediaUrl = media[0]["url"]; b.slides = len(media) if len(media) > 1 else b.slides
     if media and len(media) > 1 and b.kind == "photo": b.kind = "carousel"
     publish_at = check_publish_at(db, u, b.publishAt) if b.publishAt is not None else None
     if not ua_get(ucfg, "defaults.glow.hashtags"): b.tags = []
-    if b.audience not in ('public', 'circle', 'quiet'): raise HTTPException(400, 'Audience must be public, circle or quiet')
+    if b.audience not in ('public', 'circle', 'quiet', 'members'): raise HTTPException(400, 'Audience must be public, circle, quiet or members')
+    if b.audience == 'members':
+        from .routes_earn import can_post_for_members
+        if not can_post_for_members(db, u): raise HTTPException(403, 'Members-only posts need VibeLoop Earn memberships and at least one active tier')
     mf = db.get(M.MediaFile, b.mediaUrl.split('/')[-1].split('.')[0]) if b.mediaUrl else None
     if b.mediaUrl and not mf: raise HTTPException(400, 'Upload the media first')
     from .routes_media import mark_public
@@ -539,6 +556,8 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     if b.collab:  # EM-13-111: the partner is asked first; the co-author label shows once they accept
         from .routes_collab import ask
         ask(db, p, u)
+    if p.audience == 'members':
+        from .routes_media import set_paid; set_paid(db, [p.media_url, *[x.get('url') for x in (p.media or [])]], True, f'post {p.id}')
     from .routes_sounds import link_post_sound; link_post_sound(db, p, u, b.sound)  # sound="snd_…" → catalogue sound
     from . import render
     render.enqueue(db, p, u)  # video Drops: real trim/speed render + faststart + poster in the background
@@ -814,6 +833,7 @@ from . import reach_stop; app.include_router(reach_stop.router)  # Vibe Reach on
 from . import recon_exceptions; app.include_router(recon_exceptions.router)  # reconciliation exceptions inbox (assign / note / resolve)
 from . import loop_release; app.include_router(loop_release.router)  # PRD release: notes from reactions, public↔private link, Drop expiry (vlq #229)
 from . import disputes; app.include_router(disputes.router)  # chargebacks: dispute → payout hold → won / lost (ledger reversal)
+from . import user_themes; app.include_router(user_themes.router)  # APPEAR-3: personal colour studio (WCAG AA) + shareable themes
 from . import routes_analytics; app.include_router(routes_analytics.router)  # DAU/WAU/MAU, retention, funnel
 from . import routes_highlights; app.include_router(routes_highlights.router)  # Blink archive + profile highlights
 from . import routes_search2; app.include_router(routes_search2.router)  # search v2: fuzzy people, hashtags, Loops/Hoods, suggest, history
@@ -827,6 +847,8 @@ from . import hls; app.include_router(hls.router)  # HLS renditions (EM-18-020, 
 from . import follow_lists; app.include_router(follow_lists.router)  # followers / following lists (EM-17-086/087)
 from . import gif_library; app.include_router(gif_library.router)  # GIFs from uploads only, shared pack is moderated (EM-12-017, features.gifLibrary)
 from . import service_status; app.include_router(service_status.router)  # EM-17-128 public service status + staff notices
+from . import speech; app.include_router(speech.router)  # voice typing via self-hosted whisper (EM-09-003, features.speechInput)
+from . import local_ai; app.include_router(local_ai.router)  # self-hosted read aloud (Piper) + translation (LibreTranslate), off by default
 from . import routes_vitals; app.include_router(routes_vitals.router)  # Vitals: real system health for Admin → Vitals (ops.read)
 from . import public_site; app.include_router(public_site.router); app.include_router(public_site.me_router)  # public website (SEO/GEO) under /_site + /me/seo
 from . import routes_lifereel; app.include_router(routes_lifereel.router)  # LifeReel: personal history, PDF + share (features.lifeReel)
@@ -840,8 +862,19 @@ from . import botcheck; app.include_router(botcheck.router)  # sign-up bot check
 from . import routes_account_mode; app.include_router(routes_account_mode.router)  # HGV2-02 general/professional/organisation + Hush/Glow + work switch
 from . import routes_pro_profile; app.include_router(routes_pro_profile.router)  # HGV2-03 professional profile + verification desk
 from . import routes_org; app.include_router(routes_org.router)  # HGV2-04 organisation workspace on the business account
+from . import models_hiring  # noqa: E402,F401  hiring tables
+from . import routes_hiring; app.include_router(routes_hiring.router)  # HGV2-19/20 hiring: jobs, applications, pipeline, reports
+from . import routes_meetings; app.include_router(routes_meetings.router)  # HGV2-21 official meetings + interviews
+from . import routes_services; app.include_router(routes_services.router)  # EM-21-013 professional service offerings → meeting bookings
+from . import routes_company_enquiry; app.include_router(routes_company_enquiry.router)  # EM-15-011 business enquiry form
+from . import routes_directory; app.include_router(routes_directory.router)  # EM-11-017 regional business directory
+from . import routes_business_buzz; app.include_router(routes_business_buzz.router)  # SOC-125 Local Business Buzz
+from . import routes_pro_hub; app.include_router(routes_pro_hub.router)  # EM-15-001 professional hub
 from . import routes_qr; app.include_router(routes_qr.router)  # HGV2-09 scoped QR invite tokens (features.qrTokens)
+from . import motion_cfg; app.include_router(motion_cfg.router)  # 266-place motion & graphics (owner approved 28 Nov)
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
+from . import routes_deactivate; app.include_router(routes_deactivate.router)  # EM-17-044 temporary deactivation, reactivate on sign-in
+from . import link_safety; app.include_router(link_safety.router)  # curated #016 safe links: staff blocklist (checks run on device)
 from . import routes_admin_extras; app.include_router(routes_admin_extras.router)  # CAT10K admin: audit/roles CSV, warn user, cache stats
 from . import routes_transfers; app.include_router(routes_transfers.router)  # HGV2-16 folder transfers + per-account caps/quota
 from . import staff_security; app.include_router(staff_security.router)  # EM-19 staff scope, session lifetime, IP allow-list, break-glass
@@ -860,6 +893,7 @@ from . import deadletter; app.include_router(deadletter.router)  # EM-21-031 dea
 from . import call_links; app.include_router(call_links.router)  # EM-12-043 Hush call links (features.callLinks)
 from . import routes_shield; app.include_router(routes_shield.router)  # EM-14-006 Vibe Shield privacy & safety checkup
 from . import routes_connect; app.include_router(routes_connect.router)  # EM-10 Vibe Connect: provider policies, routes, emergency off, usage
+from . import promo_links; app.include_router(promo_links.router)  # EM-16-011 promotional short links /l/{code} (off by default)
 from . import routes_brand_enquiry; app.include_router(routes_brand_enquiry.router)  # EM-13-112 brand enquiry forms ("Work with me")
 from . import routes_post_kinds; app.include_router(routes_post_kinds.router)  # EM-13-008/009 question + link posts (features.questionPosts / linkPosts, off by default)
 from . import onboarding_art; app.include_router(onboarding_art.router)  # EM-04-028 onboarding illustrations
@@ -870,3 +904,4 @@ from . import routes_reach_overview; app.include_router(routes_reach_overview.ro
 from . import safe_search; app.include_router(safe_search.router)  # EM-13-098 safe search (features.safeSearch, off by default)
 from . import routes_soc_originals; app.include_router(routes_soc_originals.router)  # SOC originals: Secret Cheer, First 100 Club, Color Day, 60-Second Fame (features.socOriginals)
 from . import monetize_eligibility; app.include_router(monetize_eligibility.router)  # EM-13-115 monetization eligibility criteria + self-check
+from . import routes_app_feedback; app.include_router(routes_app_feedback.router)  # CAT10K M054.A09 feedback prompt

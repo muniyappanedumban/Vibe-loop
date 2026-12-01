@@ -17,7 +17,12 @@ from .db import Base
 from . import models as M
 from .config import JWT_SECRET
 
-PLACEMENTS = ("feed", "explore", "flicks", "blinks")
+GLOW_PLACEMENTS = ("feed", "explore", "flicks", "blinks")
+# Owner decision 28 Nov (OWNER_DECISION_HUSH_ADS): Hush may carry sponsored items on these four surfaces only, each behind
+# its own admin switch plus a master switch, all OFF by default (policy hushAds / hushPlacements). Never chat threads,
+# calls, Vault, payments, security, support or sign-in — those surfaces have no placement key at all.
+HUSH_PLACEMENTS = ("hush_inbox", "hush_moods", "hush_channels", "hush_directory")
+PLACEMENTS = GLOW_PLACEMENTS + HUSH_PLACEMENTS
 BID_TYPES = ("cpm", "cpc", "cpv")
 AUCTION_DEFAULTS = {"floorCpm": 5000, "ctrPrior": 0.01, "viewPrior": 0.3, "priorWeight": 200, "defaultFreqCapPerDay": 3, "tokenTtlSec": 3600}
 
@@ -100,8 +105,10 @@ def run(db: Session, u: M.User, candidates: list, cfg: dict, now: int) -> dict |
 
 
 # ---------------- sealed delivery token ----------------
-def seal(cid: str, uid: str, bid_type: str, price: int, now: int) -> str:
-    body = json.dumps({"c": cid, "u": uid, "t": bid_type, "p": price, "at": now}, separators=(",", ":")).encode()
+def seal(cid: str, uid: str, bid_type: str, price: int, now: int, place: str | None = None) -> str:
+    d = {"c": cid, "u": uid, "t": bid_type, "p": price, "at": now}
+    if place: d["pl"] = place  # per-placement billing + reporting
+    body = json.dumps(d, separators=(",", ":")).encode()
     mac = hmac.new(JWT_SECRET.encode(), b"adtok:" + body, hashlib.sha256).digest()[:16]
     return base64.urlsafe_b64encode(body + mac).decode().rstrip("=")
 

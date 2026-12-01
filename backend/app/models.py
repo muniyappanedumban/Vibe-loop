@@ -206,6 +206,9 @@ class Spark(Base):
     place: Mapped[str | None] = mapped_column(String(120), nullable=True); expires_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     chain_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)  # Blink Chains: root Blink id this frame belongs to
     chain_open: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")  # root only: friends may add frames
+    # EM-13-072 custom audience (blink_audience.py): everyone | close | custom; include = custom list; hide_from = never shown to
+    audience: Mapped[str] = mapped_column(String(8), default="everyone", server_default="everyone")
+    include_ids: Mapped[list] = mapped_column(JSON, default=list, server_default="[]"); hide_from: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
 
 class MediaFile(Base):
     __tablename__ = "media_files"
@@ -324,6 +327,8 @@ class ChatMsg(Base):
     opened_by: Mapped[list] = mapped_column(JSON, default=list)
     attachment: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # v4 kind=file {url,name,size,mime,kind}
     enc: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # v6 E2EE {v,nonce,box,senderKey} — opaque, never logged
+    # Curated P02/P18: {"fwd": n (count only, ≤5 — never who/where from), "hist": [{"t", "at"} ≤5 previous texts]}. Never set for enc.
+    meta: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     __table_args__ = (Index("ix_chat_messages_conv_at", "conv_id", "at"),)
 
 class Status(Base):
@@ -422,6 +427,8 @@ class Product(Base):
     media_url: Mapped[str | None] = mapped_column(String(200), nullable=True); kind: Mapped[str] = mapped_column(String(10), default="digital")
     stock: Mapped[int | None] = mapped_column(Integer, nullable=True); active: Mapped[bool] = mapped_column(Boolean, default=True)
     demo: Mapped[bool] = mapped_column(Boolean, default=False); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+    # HGV2-23: public sample (anyone) vs the paid file (owners only); when the creator declared the rights to sell it
+    preview_url: Mapped[str | None] = mapped_column(String(200), nullable=True); rights_declared_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
 class Order(Base):
     """A payment intent. Only a verified provider webhook moves status to paid (and records the platform fee)."""
@@ -642,7 +649,7 @@ class Appeal(Base):
     __tablename__ = "appeals"
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("apl"))
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    kind: Mapped[str] = mapped_column(String(10))  # ban | post | media | restrict
+    kind: Mapped[str] = mapped_column(String(10))  # ban | post | media | restrict | campaign | creative (rejected ads, #176)
     target: Mapped[str] = mapped_column(String(80), default="")
     reason: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(String(12), default="open", index=True)  # open | upheld | reversed

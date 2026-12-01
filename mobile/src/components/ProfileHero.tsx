@@ -1,5 +1,7 @@
 // V7 profile header shared by your own profile and other people's: cover (profile video › cover photo › Glow gradient),
 // avatar, name + handle, a StatStrip (Drops · Followers · Following) and, on other people, mutuals.
+import { MotionArt } from './MotionArt';
+import { RipplePress, Shine, Settle, Drop } from '../lib/motionKit';
 import React from 'react';
 import { View, Text, Image, Pressable, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -19,22 +21,22 @@ function CoverVideo({ uri }: { uri: string }) {
 export type HeroUser = { name: string; handle: string; hue?: number; avatar?: string | null; cover?: string | null; profileVideo?: string | null; pronouns?: string; badge?: boolean;
   posts?: number; followers?: number; following?: number; mutuals?: { count: number; sample: { id: string; name: string; hue?: number; avatar?: string | null }[] }; mutualFriends?: number };
 
-export function ProfileHero({ user, top, tag, onStat, onMutuals }: { user: HeroUser; top?: React.ReactNode; tag?: string; onStat?: (k: 'posts' | 'followers' | 'following') => void; onMutuals?: () => void }) {
+export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar }: { user: HeroUser; top?: React.ReactNode; tag?: string; onStat?: (k: 'posts' | 'followers' | 'following') => void; onMutuals?: () => void; onAvatar?: () => void }) {
   const video = abs(user.profileVideo); const cover = abs(user.cover);
   const m = user.mutuals; const names = m?.sample.map(x => x.name.split(' ')[0]) ?? [];
   const mutualLine = m && m.count ? `Followed by ${names.slice(0, 2).join(', ')}${m.count > 2 ? ` and ${m.count - Math.min(2, names.length)} other${m.count - Math.min(2, names.length) === 1 ? '' : 's'}` : ''} you follow` : null;
   return (
     <View>
       <View style={st.cover} accessibilityLabel={video ? 'Profile video' : cover ? 'Cover photo' : undefined}>
-        {video ? <CoverVideo uri={video} /> : cover ? <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : <LinearGradient colors={VIVID as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
+        {video ? <CoverVideo uri={video} /> : cover ? <Settle motionKey="glow.cover_photo" style={StyleSheet.absoluteFill}><Image source={{ uri: cover }} style={StyleSheet.absoluteFill} resizeMode="cover" /></Settle> : <LinearGradient colors={VIVID as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
         <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0)']} style={[StyleSheet.absoluteFill, { height: 80 }]} pointerEvents="none" />
         {video ? <View style={st.vBadge}><Text style={st.vBadgeT}>▶ Profile video</Text></View> : null}
         <View style={st.topRow}>{top}</View>
       </View>
       <View style={{ paddingHorizontal: 20, marginTop: -48 }}>
-        <View style={st.avatarWrap}><Avatar name={user.name} hue={user.hue ?? 260} size={96} ring uri={abs(user.avatar) ?? undefined} /></View>
+        <RipplePress motionKey="glow.avatar_tap" size={104} onPress={onAvatar} style={[st.avatarWrap, { alignItems: 'center', justifyContent: 'center' }]}><Avatar name={user.name} hue={user.hue ?? 260} size={96} ring uri={abs(user.avatar) ?? undefined} /></RipplePress>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
-          <Text style={T.h1} accessibilityRole="header">{user.name}</Text>{tag ? <Tag label={tag} /> : null}
+          <Text style={T.h1} accessibilityRole="header">{user.name}</Text>{user.badge ? <Shine motionKey="glow.verified_badge"><Text style={{ color: C.violet, fontWeight: '900' }} accessibilityLabel="Verified">✓</Text></Shine> : null}{user.badge ? <MotionArt slot="admin.badge_artwork" motionKey="admin.badge_artwork" kind="fade" style={{ width: 22, height: 22 }} /> : null}{tag ? <Tag label={tag} /> : null}
         </View>
         <Text style={T.small}>{user.handle}{user.pronouns ? ` · ${user.pronouns}` : ''}</Text>
         {mutualLine || user.mutualFriends ? (
@@ -43,7 +45,8 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals }: { user: HeroU
             <Text style={[T.small, { flex: 1 }]} numberOfLines={2}>{[mutualLine, user.mutualFriends ? `${user.mutualFriends} mutual friend${user.mutualFriends === 1 ? '' : 's'} in Hush` : null].filter(Boolean).join(' · ')}</Text>
           </Pressable>) : null}
         <View style={{ marginTop: S.md }}>
-          <StatStrip items={[{ label: 'Drops', value: fmt(user.posts ?? 0) }, { label: 'Followers', value: fmt(user.followers ?? 0) }, { label: 'Following', value: fmt(user.following ?? 0) }]} />
+          {(() => { const f = user.followers ?? 0; const m = [1000000, 100000, 10000, 1000].find(x => f >= x && f < x * 1.1); return m ? <Drop motionKey="glow.milestone" style={{ marginBottom: 8 }}><MotionArt slot="admin.milestone_art" motionKey="admin.milestone_art" kind="float" style={{ width: 48, height: 48 }} /><Text style={T.small}>🏆 {m >= 1000000 ? `${m / 1000000}M` : `${m / 1000}K`} followers</Text></Drop> : null; })()}
+          <StatStrip motionKey="glow.stats" items={[{ label: 'Drops', value: fmt(user.posts ?? 0) }, { label: 'Followers', value: fmt(user.followers ?? 0) }, { label: 'Following', value: fmt(user.following ?? 0) }]} />
           {onStat ? <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
             <View style={{ flex: 1 }} />
             <Pressable style={{ flex: 1 }} onPress={() => onStat('followers')} accessibilityRole="button" accessibilityLabel={`${user.followers ?? 0} followers — see who`} />

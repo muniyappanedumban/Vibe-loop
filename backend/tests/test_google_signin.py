@@ -61,3 +61,9 @@ def test_disabled_switch_and_no_client_id(client, admin):
     assert client.post("/auth/google", json={"idToken": tok()}).status_code == 503
     on(client, admin, enabled=True, ids="")
     assert client.post("/auth/google", json={"idToken": tok()}).status_code == 503
+
+
+def test_public_config(client, admin):
+    assert client.get("/auth/google/config").json() == {"enabled": False, "clientId": None}
+    on(client, admin)
+    assert client.get("/auth/google/config").json() == {"enabled": True, "clientId": CID}

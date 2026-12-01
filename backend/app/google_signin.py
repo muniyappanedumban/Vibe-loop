@@ -63,7 +63,8 @@ def google_sign_in(b: GoogleIn, req: Request, db: Session = Depends(get_db)):
     enforce("login", "google", client_ip(req))
     claims = verify(b.idToken, ids)
     email = claims["email"].strip().lower()
-    users = [u for u in db.scalars(select(M.User).where(M.User.email == email).order_by(M.User.created_at)) if not u.suspended]
+    from .routes_deactivate import refused
+    users = sorted((u for u in db.scalars(select(M.User).where(M.User.email == email).order_by(M.User.created_at)) if not refused(u)), key=lambda u: u.suspended)   # active first; a self-deactivated one may come back
     if not users:
         if db.scalar(select(M.User.id).where(M.User.email == email, M.User.suspended == True)): raise HTTPException(403, "Account suspended")  # noqa: E712
         return JSONResponse({"needsSignup": True, "email": email, "name": (claims.get("name") or "")[:80]}, status_code=404)
@@ -72,3 +73,13 @@ def google_sign_in(b: GoogleIn, req: Request, db: Session = Depends(get_db)):
     from .routes_security import sign_in_or_challenge
     from .serial import user_admin_json
     return sign_in_or_challenge(db, u, req, "google", {"user": user_admin_json(u)})
+
+
+@router.get("/auth/google/config")
+def public_config(db: Session = Depends(get_db)):
+    """Public: what a sign-in screen needs to show the Google button (client ids are public by design; no secret here)."""
+    from .routes_integrations import get_config
+    cfg = get_config(db, "googleSignIn") or {}
+    ids = [x.strip() for x in str(cfg.get("clientIds") or "").split(",") if x.strip()]
+    on = bool(cfg.get("enabled") and ids)
+    return {"enabled": on, "clientId": ids[0] if on else None}

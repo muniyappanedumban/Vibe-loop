@@ -22,7 +22,7 @@ jobs:
   backend:
     name: Backend tests
     runs-on: ubuntu-latest
-    timeout-minutes: 75      # 39 min of tests alone on 29 Nov 2026 (1,393 cases); stop a hung job instead of waiting hours
+    timeout-minutes: 120     # 39 min on 29 Nov (1,393 cases); ~80 min on 1 Dec (2,400+ cases after Wave Q) — still stops a hung job
     services:
       postgres:
         image: postgres:16-alpine

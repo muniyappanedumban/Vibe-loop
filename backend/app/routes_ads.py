@@ -1,7 +1,7 @@
 """v3 "Boosts": admin-created ads, shown labelled Sponsored, only for slabs (creator tiers) the admin enabled."""
 import random
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Body
+from fastapi import Query, APIRouter, Depends, HTTPException, Body, Header
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -22,13 +22,18 @@ def ad_slabs(db: Session) -> dict:
     r = db.get(M.KV, ("ads", "slabs")); return r.value if r else DEFAULT_SLABS
 
 @router.get("/ads/slot")
-def slot(place: Literal["feed", "explore", "flicks", "blinks", "chat_list"], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def slot(place: Literal["feed", "explore", "flicks", "blinks", "chat_list", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"],
+         lat: float | None = Query(None, ge=-90, le=90), lng: float | None = Query(None, ge=-180, le=180),
+         x_app_version: str = Header(default=""), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    db.info["app_version"] = x_app_version[:20] or None  # EM-16-032 app-version targeting
     if place == "chat_list": return {"ad": None, "slab": None}  # older app builds still ask; Hush never shows ads
     from .promo_settings import live
     if not live(db): return {"ad": None, "slab": None}  # Promotion Centre kill switch / master off
     if not feature_on(db, u, "ads"): raise HTTPException(403, "Not enabled")
     from .routes_advertisers import campaign_for_slot
-    if (c := campaign_for_slot(db, u, place)): return c  # paid business campaigns first (own frequency/pacing rules)
+    at = (round(lat, 2), round(lng, 2)) if lat is not None and lng is not None else None  # coarse ~1 km, used for this request only
+    if (c := campaign_for_slot(db, u, place, at)): return c  # paid business campaigns first (own frequency/pacing rules)
+    if place.startswith("hush_"): return {"ad": None, "slab": None}  # Hush: paid campaigns only (switches + adults checked above), no house ads
     slab = R.slab_for(R.followers(db, u.id), R.slabs(db)); rule = ad_slabs(db).get(slab) or {}
     if not rule.get("enabled") or place not in rule.get("places", []): return {"ad": None, "slab": slab}
     ads = [a for a in db.scalars(select(M.Ad).where(M.Ad.active == True)) if place in (a.places or [])]  # noqa: E712

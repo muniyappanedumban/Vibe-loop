@@ -119,8 +119,8 @@ def overview(days: int = Query(7, ge=1, le=90), a: M.User = Depends(ANA), db: Se
     subs = db.execute(select(M.Order.paid_at, M.Order.amount).where(M.Order.kind == "subscription", M.Order.status == "paid", M.Order.test_mode.is_(False), M.Order.paid_at >= since)).all()
     rev: dict = {}
     for p_at, amt in subs: rev[_day(p_at)] = rev.get(_day(p_at), 0) + amt
-    svc = db.execute(select(M.Order.paid_at, M.Order.amount).where(M.Order.kind == "service", M.Order.status == "paid", M.Order.test_mode.is_(False), M.Order.paid_at >= since)).all()
-    srev: dict = {}  # EM-22-027: professional/V2 services paid through the price book (kind "service")
+    svc = db.execute(select(M.Order.paid_at, M.Order.amount).where(M.Order.kind == "service", M.Order.status == "paid", M.Order.test_mode.is_(False), M.Order.provider != "credits", M.Order.paid_at >= since)).all()
+    srev: dict = {}  # EM-22-027: professional/V2 services paid through the price book (kind "service"); credit-paid orders (#173) excluded — the pack purchase was the revenue
     for p_at, amt in svc: srev[_day(p_at)] = srev.get(_day(p_at), 0) + amt
     storage = {"bytes": int(db.scalar(select(func.coalesce(func.sum(M.MediaFile.size), 0))) or 0),
                "byKind": {k: int(v) for k, v in db.execute(select(M.MediaFile.kind, func.coalesce(func.sum(M.MediaFile.size), 0)).group_by(M.MediaFile.kind)).all()}}
