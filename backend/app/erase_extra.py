@@ -31,6 +31,8 @@ KEPT = {
     "orders, gifts, memberships, ledger_entries, journal_entries, payout_holds, membership_tiers, spark_boosts, ad_invoices, subscription_events": "money records (tax and accounting law)",
     "payout_transfers, refunds, tax_snapshots, approval_requests, recon_runs, webhook_events, audit, KV disputes": "money and decision records, kept on purpose; how long is a question for the owner, a CA and a lawyer",
     "orders.note, gifts.note": "the person's own words on a money record: OPEN, emptying them is proposed (vibeloop3), not decided",
+    "service_quotes, credit_accounts, credit_entries": "money records: price-book quotes point at orders; the service-credit ledger (tax and accounting law)",
+    "marketplace_briefs": "the advertiser's brief (business record); the person's own pitches go (marketplace_applications)",
     "boost_impressions": "counts an advertiser was charged for", "creator_kyc, pro_verify": "identity checks: how long is a legal question for the owner",
     "chat_messages, messages, town_messages": "they stay with the other people and show 'Deleted account' (documented above)", "consent_records": "proof of consent", "rights_strikes, copyright_notices, upload_declarations, incidents": "safety and rights records",
     "sealed_device_changes": "tells other people's devices that keys changed", "lead_responses, ad_conversions": "answers this person gave to a business stay with it / its measurement: a legal question for the owner. Answers to THIS person's own forms go with lead_forms (the database cascades): owner question 45",

@@ -15,11 +15,14 @@ from .security import current_user, require, audit
 from .routes_money import gate, inr, create_order, order_json
 
 router = APIRouter()
+from . import paid_files as PF  # noqa: E402  HGV2-23 preview / history / revoke / watermark / rights
+router.include_router(PF.router)
 CREATORS = ("creator", "owner")
 
 def owns(db: Session, u: M.User | None, p: M.Product) -> bool:
     if not u: return False
     if u.id == p.creator_id: return True
+    if PF.revoked(db, u.id, p.id): return False  # access removed by the creator or finance (chargeback, abuse)
     if db.get(M.StoreClaim, (u.id, p.id)): return True
     return db.scalar(select(M.Order.id).where(M.Order.user_id == u.id, M.Order.kind == "product", M.Order.ref_id == p.id, M.Order.status == "paid").limit(1)) is not None
 
@@ -31,7 +34,7 @@ def file_link(p: M.Product) -> str | None:
 def product_json(p: M.Product, db: Session | None = None, u: M.User | None = None, owner_view: bool = False) -> dict:
     mine = owner_view or (db is not None and owns(db, u, p))
     return {"id": p.id, "creatorId": p.creator_id, "title": p.title, "desc": p.desc, "price": inr(p.price, p.currency),
-            "mediaUrl": file_link(p) if mine else None, "locked": bool(p.media_url) and not mine, "owned": mine,
+            "mediaUrl": file_link(p) if mine else None, "previewUrl": p.preview_url, "rightsDeclared": p.rights_declared_at is not None, "locked": bool(p.media_url) and not mine, "owned": mine,
             "kind": p.kind, "stock": p.stock, "active": p.active, "demo": p.demo}
 
 @router.get("/store")
@@ -45,22 +48,33 @@ def list_store(creator: str | None = Query(default=None, max_length=40), limit: 
 class ProductIn(BaseModel):
     title: str = Field(min_length=1, max_length=120); desc: str = Field(default="", max_length=2000); price: int = Field(ge=0, le=10_000_000)
     mediaUrl: str | None = Field(default=None, pattern=r"^/media/[\w.-]+$"); kind: Literal["digital", "physical"] = "digital"; stock: int | None = Field(default=None, ge=0)
+    previewUrl: str | None = Field(default=None, pattern=r"^/media/[\w.-]+$")
+    rightsDeclared: bool = False  # "I own or have the rights to sell this file" — required for paid items
+RIGHTS = "Confirm you own or have the rights to sell this file (rightsDeclared: true)"
 NO_PHYSICAL = "Physical products aren't supported yet — there is no delivery flow. Sell digital items (files) only."
 class ProductPatch(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=120); desc: str | None = Field(default=None, max_length=2000); price: int | None = Field(default=None, ge=0, le=10_000_000)
     mediaUrl: str | None = Field(default=None, pattern=r"^/media/[\w.-]+$"); kind: Literal["digital", "physical"] | None = None; stock: int | None = Field(default=None, ge=0); active: bool | None = None
+    previewUrl: str | None = Field(default=None, pattern=r"^/media/[\w.-]+$"); rightsDeclared: bool | None = None
 
 @router.post("/store/products")
 def create_product(b: ProductIn, u: M.User = Depends(require(*CREATORS)), db: Session = Depends(get_db)):
     gate(db, u, "store")
     if b.kind == "physical": raise HTTPException(400, NO_PHYSICAL)
     if b.price > 0 and not b.mediaUrl: raise HTTPException(400, "A paid item needs the file buyers get")
-    _own_file(db, b.mediaUrl, u)
+    if b.price > 0 and not b.rightsDeclared: raise HTTPException(400, RIGHTS)
+    _own_file(db, b.mediaUrl, u); _own_file(db, b.previewUrl, u)
+    if b.previewUrl:
+        from .routes_media import mark_public
+        mark_public(db, b.previewUrl, u)  # the sample is public by design
     if b.price == 0:
         from .routes_media import mark_public
         mark_public(db, b.mediaUrl, u)  # free items may be public; paid files stay private (signed links for buyers)
-    p = M.Product(creator_id=u.id, title=b.title.strip(), desc=b.desc, price=b.price, media_url=b.mediaUrl, kind=b.kind, stock=b.stock)
-    db.add(p); db.flush(); audit(db, u.handle, "store.product_create", p.id); db.commit(); return product_json(p, owner_view=True)
+    p = M.Product(creator_id=u.id, title=b.title.strip(), desc=b.desc, price=b.price, media_url=b.mediaUrl, kind=b.kind, stock=b.stock,
+                  preview_url=b.previewUrl, rights_declared_at=M.now_ms() if b.rightsDeclared else None)
+    db.add(p); db.flush()
+    from .routes_media import set_paid; set_paid(db, [p.media_url], p.price > 0, f"product {p.id}")  # paid file: signed links only
+    audit(db, u.handle, "store.product_create", f"{p.id} rights={'declared' if b.rightsDeclared else 'n/a'}"); db.commit(); return product_json(p, owner_view=True)
 
 @router.patch("/store/products/{pid}")
 def patch_product(pid: str, b: ProductPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -78,7 +92,16 @@ def patch_product(pid: str, b: ProductPatch, u: M.User = Depends(current_user), 
             mark_public(db, d["mediaUrl"], u)
         p.media_url = d.pop("mediaUrl")
     if price > 0 and not p.media_url: raise HTTPException(400, "A paid item needs the file buyers get")
+    if d.pop("rightsDeclared", None): p.rights_declared_at = p.rights_declared_at or M.now_ms()
+    if price > 0 and not p.rights_declared_at: raise HTTPException(400, RIGHTS)
+    if "previewUrl" in d:
+        _own_file(db, d["previewUrl"], u)
+        if d["previewUrl"]:
+            from .routes_media import mark_public
+            mark_public(db, d["previewUrl"], u)
+        p.preview_url = d.pop("previewUrl")
     for k, v in d.items(): setattr(p, k, v)
+    from .routes_media import set_paid; set_paid(db, [p.media_url], p.price > 0, f"product {p.id}")
     audit(db, u.handle, "store.product_patch", f"{pid} {','.join(b.model_fields_set)}"); db.commit(); return product_json(p, owner_view=True)
 
 def _own_file(db: Session, url: str | None, u: M.User):
@@ -87,14 +110,18 @@ def _own_file(db: Session, url: str | None, u: M.User):
     if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the file first (your own upload)")
 
 @router.get("/store/products/{pid}/access")
-def access(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """The file you bought: a short-lived signed link. 403 until the payment is confirmed by the provider."""
+def access(pid: str, mode: Literal["open", "download"] = "open", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The file you bought: a short-lived signed link. 403 until the payment is confirmed by the provider (or after a
+    revoke). Every open / download is logged for the buyer's history; the link carries a watermark label."""
     gate(db, u, "store")
     p = db.get(M.Product, pid)
     if not p: raise HTTPException(404, "Product not found")
     if not owns(db, u, p): raise HTTPException(403, "Buy this item to open it")
     if not p.media_url: raise HTTPException(404, "This item has no file")
-    return {"productId": p.id, "url": file_link(p)}
+    if u.id != p.creator_id: PF.log(db, p.id, u.id, mode)
+    wm = PF.watermark(db, u, p); db.commit()
+    return {"productId": p.id, "url": file_link(p), "mode": mode, "watermark": wm,
+            "watermarkNote": "Shown over the file in the app to discourage sharing; it can't stop a determined copier."}
 
 @router.get("/me/purchases")
 def purchases(u: M.User = Depends(current_user), db: Session = Depends(get_db)):

@@ -61,6 +61,8 @@ def live_spark(db: Session, sid: str, u: M.User) -> M.Spark:
     if s.author_id != u.id:
         if blocked_between(db, s.author_id, u.id): raise HTTPException(404, "Blink not found")
         if s.close and not ((f := db.get(M.Friend, (s.author_id, u.id))) and f.close): raise HTTPException(404, "Blink not found")
+        from .blink_audience import allowed
+        if not allowed(s, u.id): raise HTTPException(404, "Blink not found")  # custom audience / hidden from this person
     return s
 
 @router.post("/sparks/{sid}/view")

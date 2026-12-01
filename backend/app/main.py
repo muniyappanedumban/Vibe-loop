@@ -275,6 +275,8 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     sparks = [s for s in sparks if s.author_id == u.id or (s.id not in _hid and not _muted(_cp, s.author_id, "stories"))]
     from . import spark_boost as SB
     sparks, boosted = SB.blink_tray(db, u, sparks, hide)  # Spark Boost: labelled boosted Blinks first (capped)
+    from .blink_audience import allowed as _aud_ok  # EM-13-072 custom audience + hide-from (boosted Blinks are public-only anyway)
+    sparks = [s for s in sparks if _aud_ok(s, u.id)]
     vc = view_counts(db, [s.id for s in sparks if s.author_id == u.id])
     others = db.scalars(select(M.User).where(M.User.id != u.id, M.User.role == "creator", M.User.suspended == False, M.User.id.not_in(hide)).order_by(M.User.created_at, M.User.id).limit(N)).all()  # noqa: E712
     fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([o.id for o in others])).group_by(M.Edge.target)).all()) if others else {}
@@ -527,7 +529,10 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     if media and len(media) > 1 and b.kind == "photo": b.kind = "carousel"
     publish_at = check_publish_at(db, u, b.publishAt) if b.publishAt is not None else None
     if not ua_get(ucfg, "defaults.glow.hashtags"): b.tags = []
-    if b.audience not in ('public', 'circle', 'quiet'): raise HTTPException(400, 'Audience must be public, circle or quiet')
+    if b.audience not in ('public', 'circle', 'quiet', 'members'): raise HTTPException(400, 'Audience must be public, circle, quiet or members')
+    if b.audience == 'members':
+        from .routes_earn import can_post_for_members
+        if not can_post_for_members(db, u): raise HTTPException(403, 'Members-only posts need VibeLoop Earn memberships and at least one active tier')
     mf = db.get(M.MediaFile, b.mediaUrl.split('/')[-1].split('.')[0]) if b.mediaUrl else None
     if b.mediaUrl and not mf: raise HTTPException(400, 'Upload the media first')
     from .routes_media import mark_public
@@ -549,6 +554,8 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     if b.collab:  # EM-13-111: the partner is asked first; the co-author label shows once they accept
         from .routes_collab import ask
         ask(db, p, u)
+    if p.audience == 'members':
+        from .routes_media import set_paid; set_paid(db, [p.media_url, *[x.get('url') for x in (p.media or [])]], True, f'post {p.id}')
     from .routes_sounds import link_post_sound; link_post_sound(db, p, u, b.sound)  # sound="snd_…" → catalogue sound
     from . import render
     render.enqueue(db, p, u)  # video Drops: real trim/speed render + faststart + poster in the background

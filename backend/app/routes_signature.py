@@ -34,6 +34,8 @@ def check_chain_join(db: Session, u: M.User, root_id: str) -> M.Spark:
     if not root.chain_open: raise HTTPException(403, "This Blink isn't open for a chain")
     if root.author_id != u.id:
         if blocked_between(db, u.id, root.author_id): raise HTTPException(404, "That Blink has ended")
+        from .blink_audience import allowed
+        if not allowed(root, u.id): raise HTTPException(404, "That Blink has ended")
         friend = are_friends(db, root.author_id, u.id) or db.get(M.Edge, (u.id, "follow", root.author_id)) is not None
         if not friend: raise HTTPException(403, "Only friends and followers can join this chain")
         if root.close:
