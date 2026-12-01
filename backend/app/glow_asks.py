@@ -51,6 +51,10 @@ def _on(db: Session, u: M.User, kind: str):
     if not (feature(db, u, "communityQuestions") if kind == "question" else feature(db, u, "creatorRequests")):  # literals: test_switches_closed reads them (FLAG maps the same)
         raise HTTPException(403, "Not enabled")
 
+def _is_on(db: Session, u: M.User, kind: str) -> bool:
+    try: _on(db, u, kind); return True
+    except HTTPException: return False
+
 def _visible(V, a: GlowAsk) -> bool: return V.person(a.author_id) and (not a.creator_id or V.person(a.creator_id))
 
 def aj(db: Session, a: GlowAsk, me: M.User, V=None) -> dict:
@@ -89,9 +93,15 @@ def list_asks(kind: Literal["question", "request"], creatorId: str | None = Quer
               u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .glow_visible import Viewer
     V = Viewer(db, u); q = select(GlowAsk).where(GlowAsk.kind == kind, GlowAsk.status.in_(("open", "answered")), V.authors(GlowAsk.author_id))
+    if not _is_on(db, u, kind): q = q.where(GlowAsk.author_id == u.id)        # OFF: only authors keep read (their own), as the module says
     if creatorId: q = q.where(GlowAsk.creator_id == creatorId)
     q = q.order_by(GlowAsk.votes.desc(), GlowAsk.at.desc()) if sort == "top" else q.order_by(GlowAsk.at.desc())
-    return [aj(db, a, u, V) for a in db.scalars(q.limit(100)) if _visible(V, a)]
+    rows = list(db.scalars(q.limit(100)))
+    V.warm([x for a in rows for x in (a.author_id, a.creator_id)])         # batched: people, my votes and answer posts in 3 queries for the page
+    ids = [a.id for a in rows]
+    if ids: db.scalars(select(GlowAskVote).where(GlowAskVote.ask_id.in_(ids), GlowAskVote.user_id == u.id)).all()
+    if (ps := [a.answer_post_id for a in rows if a.answer_post_id]): db.scalars(select(M.Post).where(M.Post.id.in_(ps))).all()
+    return [aj(db, a, u, V) for a in rows if _visible(V, a)]
 
 def _ask(db: Session, aid: str, u: M.User) -> GlowAsk:
     from .glow_visible import Viewer

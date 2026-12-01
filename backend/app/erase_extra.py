@@ -155,6 +155,17 @@ def left_list(db: Session) -> list[dict]:
         out.append({"userId": r.key, "steps": v.get("left") or [], "since": since, "ageHours": max(0, now - since) // HOUR if since else None, "tries": t, "lastTry": at, "nextTry": at + pause(t)})
     return sorted(out, key=lambda x: x["since"])
 
+def _ask_votes(db: Session, uid: str):
+    """Their votes leave, and each ask they voted on is counted again from the votes that are left (so 'top' isn't inflated)."""
+    from .glow_asks import GlowAsk, GlowAskVote
+    from sqlalchemy import delete, func
+    ids = list(db.scalars(select(GlowAskVote.ask_id).where(GlowAskVote.user_id == uid)))
+    if not ids: return
+    db.execute(delete(GlowAskVote).where(GlowAskVote.user_id == uid))
+    for a in db.scalars(select(GlowAsk).where(GlowAsk.id.in_(ids)).with_for_update()):
+        a.votes = db.scalar(select(func.count()).select_from(GlowAskVote).where(GlowAskVote.ask_id == a.id)) or 0
+
+
 def run(db: Session, uid: str) -> list[str]:
     """Erases it all; returns what could not be erased (empty = everything). Safe to run again."""
     from .db import Base
@@ -163,6 +174,7 @@ def run(db: Session, uid: str) -> list[str]:
     steps.append(("copied names", lambda: _copied_names(db, uid)))
     steps.append(("safety notices", lambda: _safety_notices(db, uid)))
     steps.append(("ad conversions", lambda: _conversions(db, uid)))
+    steps.append(("glow ask votes", lambda: _ask_votes(db, uid)))      # before TABLES deletes the rows: the counts go down with them
     for ns, f in BY_OWNER.items():
         steps.append((f"kv {ns}", lambda ns=ns, f=f: [db.delete(r) for r in db.scalars(select(M.KV).where(M.KV.ns == ns, M.KV.value[f].as_string() == uid))]))
     for t, c in TABLES:

@@ -52,6 +52,10 @@ def _on(db: Session, u: M.User, kind: str):
     if not (feature(db, u, "loopTrails") if kind == "trail" else feature(db, u, "skillJourney")):  # literals: test_switches_closed reads them (FLAG maps the same)
         raise HTTPException(403, "Not enabled")
 
+def _is_on(db: Session, u: M.User, kind: str) -> bool:
+    try: _on(db, u, kind); return True
+    except HTTPException: return False
+
 def _complete(lim: dict, done: int, total: int) -> bool:
     if not total: return False
     return done >= total if lim["completeRule"] == "all" else done * 100 >= total * int(lim["percent"])
@@ -115,11 +119,18 @@ def list_trails(kind: Literal["trail", "skill"], ownerId: str | None = Query(Non
     from .glow_visible import Viewer
     V = Viewer(db, u); q = q.where(V.authors(GlowTrail.owner_id))
     if ownerId: q = q.where(GlowTrail.owner_id == ownerId)
+    if not _is_on(db, u, kind): ownerId = u.id; q = q.where(GlowTrail.owner_id == u.id)     # OFF: only the owner keeps read
     if ownerId != u.id: q = q.where(GlowTrail.visibility == "public")   # unlisted: by its link only
-    return [tj(db, t, u) for t in db.scalars(q.order_by(GlowTrail.at.desc()).limit(100)) if V.person(t.owner_id)]
+    rows = list(db.scalars(q.order_by(GlowTrail.at.desc()).limit(100)))
+    V.warm([t.owner_id for t in rows])
+    if rows: db.scalars(select(GlowTrailProgress).where(GlowTrailProgress.trail_id.in_([t.id for t in rows]), GlowTrailProgress.user_id == u.id)).all()
+    return [tj(db, t, u) for t in rows if V.person(t.owner_id)]
 
 @router.get("/trails/{tid}")
-def get_trail(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)): return tj(db, _trail(db, tid, u), u, True)
+def get_trail(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    t = _trail(db, tid, u)
+    if t.owner_id != u.id: _on(db, u, t.kind)          # OFF: only the owner keeps read
+    return tj(db, t, u, True)
 
 class StepIn(BaseModel): postId: str = Field(max_length=40); position: int | None = Field(default=None, ge=0, le=500)
 
@@ -139,8 +150,10 @@ def mine(kind: Literal["trail", "skill"] | None = None, u: M.User = Depends(curr
     rows = db.scalars(select(GlowTrailProgress).where(GlowTrailProgress.user_id == u.id).order_by(GlowTrailProgress.at.desc()).limit(100)).all()
     from .glow_visible import Viewer
     out, V = [], Viewer(db, u)
-    for pr in rows:
-        t = db.get(GlowTrail, pr.trail_id)
+    ts = {t.id: t for t in db.scalars(select(GlowTrail).where(GlowTrail.id.in_([pr.trail_id for pr in rows] or [""])))}   # one query, not one per row
+    V.warm([t.owner_id for t in ts.values()])
+    for pr in rows:            # your own progress stays yours to see with the switch OFF (it is your data; the trail's steps stay closed)
+        t = ts.get(pr.trail_id)
         if t and (not kind or t.kind == kind) and V.person(t.owner_id): out.append(tj(db, t, u))
     return out
 

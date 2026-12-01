@@ -16,8 +16,10 @@ class Viewer:
         """May they meet at all? Yourself always; never across a block (either way), a suspended or a missing account."""
         if uid == self.me.id: return True
         if uid not in self._ok:
+            from .leaving import leaving
             a = self.db.get(M.User, uid) if uid and uid not in self.blocked else None
-            self._ok[uid] = bool(a and not a.suspended)
+            st = (getattr(a, "settings", None) or {}) if a else {}
+            self._ok[uid] = bool(a) and not a.suspended and not st.get("deletedAt") and not (hasattr(a, "settings") and leaving(a))   # suspended, erased or leaving: as leaving.gone_for
         return self._ok[uid]
 
     def post(self, p: M.Post | None) -> bool:
@@ -32,4 +34,11 @@ class Viewer:
 
     def authors(self, col):
         """SQL condition for a list's LIMIT, so blocked or suspended authors don't use it up."""
-        return col.notin_(self.blocked | {""}) & col.notin_(select(M.User.id).where(M.User.suspended.is_(True)))
+        from .leaving import LIST
+        gone = select(M.User.id).where(M.User.suspended.is_(True) | M.User.settings["deletedAt"].as_string().is_not(None))
+        return col.notin_(self.blocked | {""}) & col.notin_(gone) & (col.notin_(select(M.KV.key).where(M.KV.ns == LIST)) | (col == self.me.id))
+
+    def warm(self, uids):
+        """One query for many people, so person() asks no more (the identity map answers db.get)."""
+        ids = [i for i in set(uids) if i and i not in self._ok]
+        if ids: self.db.scalars(select(M.User).where(M.User.id.in_(ids))).all()
