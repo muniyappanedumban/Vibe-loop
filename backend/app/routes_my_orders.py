@@ -114,15 +114,18 @@ def _doc(db: Session, o: M.Order, full: bool, taxed: set | None = None) -> dict:
          # Not a GST tax invoice yet (vibeloop2 read): GST needs a consecutive per-financial-year serial taken when the sale is booked. Until
          # that series exists (and the CA confirms it), this is a receipt with tax details, never called a tax invoice and never given an INV- number.
          "taxInvoice": False, "document": "Receipt with tax details" if tax_inv else "Receipt", "testMode": bool(o.test_mode)}
+    from .gst_series import number_for
+    no = number_for(db, f"sale:{o.id}") if tax_inv else None
+    if no: d["taxInvoice"], d["document"] = True, "Tax invoice"       # R82: only with a number from the owner's series
     if not full: return d
     s = settings(db)
     if tax_inv:
         d["tax"] = {"supplier": {"legalName": s["legalName"], "gstin": s["gstin"], "stateCode": s["stateCode"], "address": s["address"]},
                     "placeOfSupply": snap.place_of_supply, "taxable": snap.taxable, "rateBps": snap.rate_bps, "cgst": snap.cgst, "sgst": snap.sgst,
-                    "igst": snap.igst, "total": snap.gross, "number": None}   # set once the per-FY serial exists
+                    "igst": snap.igst, "total": snap.gross, "number": no}   # R82 series number, or None while numbering is off
     refunds = db.scalars(select(RR.Refund).where(RR.Refund.order_id == o.id, RR.Refund.status == "processed").order_by(RR.Refund.id)).all()
     notes = {t.ref: t for t in db.scalars(select(TaxSnapshot).where(TaxSnapshot.ref.in_([f"refund:{r.id}" for r in refunds] or [""])))}
-    d["creditNotes"] = [{"number": None, "ref": f"RFND-{r.id.upper()}", "refundId": r.id, "amount": r.amount,
+    d["creditNotes"] = [{"number": number_for(db, f"refund:{r.id}"), "ref": f"RFND-{r.id.upper()}", "refundId": r.id, "amount": r.amount,
                          **({"taxable": -notes[f"refund:{r.id}"].taxable, "tax": -(notes[f"refund:{r.id}"].cgst + notes[f"refund:{r.id}"].sgst + notes[f"refund:{r.id}"].igst)}
                             if f"refund:{r.id}" in notes else {})} for r in refunds]
     return d

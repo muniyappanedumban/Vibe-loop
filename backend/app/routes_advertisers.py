@@ -532,6 +532,8 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
             if not isinstance(v, dict) or set(v) - {"enabled", "minKm", "maxKm"}: raise HTTPException(400, "radius: {enabled, minKm, maxKm}")
             v = {**radius_policy(db), **v}
             if not isinstance(v["enabled"], bool) or not (0.5 <= v["minKm"] <= v["maxKm"] <= 500): raise HTTPException(400, "radius km must be 0.5 ≤ min ≤ max ≤ 500")
+        elif k in ("placeRates", "fees"):   # R82: place prices and platform fees (ad_pricing)
+            from . import ad_pricing as _AP; v = _AP.check(k, v)
         elif k in ("requireVerified", "personalization", "usePriceBook"):
             if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
         else: raise HTTPException(400, f"Unknown setting: {k}")
@@ -595,7 +597,8 @@ def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Dep
     if c.status not in allowed: raise HTTPException(409, f"Can't {b.action} a {c.status} campaign")
     if b.action in ("reject", "request_changes") and not b.note.strip(): raise HTTPException(400, "Tell the business why")
     c.status = {"approve": "approved", "reject": "rejected", "request_changes": "changes", "pause": "paused", "resume": "approved", "cancel": "cancelled"}[b.action]
-    if b.action == "approve": c.cpm_rate = policy(db)["cpmRate"]  # price locked at approval
+    if b.action == "approve":   # price locked at approval: the place rate for its states + platform fees (R82; same as the quote)
+        from . import ad_pricing as _AP; c.cpm_rate = _AP.price(policy(db), c.targeting)["cpm"]
     c.review_note, c.reviewed_by = b.note, a.handle
     adv = db.get(A.Advertiser, c.advertiser_id)
     if adv: db.add(M.Notice(user_id=adv.owner_id, kind="business", title=f"Campaign {c.status}: {c.name}", body=b.note, route="Business"))

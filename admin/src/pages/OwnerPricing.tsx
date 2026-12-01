@@ -1,0 +1,103 @@
+/* R82 (owner, 2 Dec): the figures only the owner sets.
+   1. Ad prices by place + platform fees (ads policy placeRates / fees). The Ads Manager quote and the price locked at approval use the
+      same server function (ad_pricing.price), so what an advertiser sees is what they pay. Empty lists = one all-India rate, no fee.
+   2. GST invoice / credit-note number series (OFF until the owner turns it on with the CA's confirmation). */
+import { useCallback, useEffect, useState } from 'react';
+import { api } from '../api';
+import { KIT } from '../App';
+
+type PlaceRate = { id: string; name: string; states: string[]; cpmRate: number };
+type Fee = { id: string; name: string; bps: number };
+type Series = { enabled: boolean; invoicePrefix: string; creditPrefix: string; digits: number; caReference: string; fy: string; maxLength: number;
+  series: Record<'inv' | 'cn', { issued: number; next: string }>; by?: string };
+const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`;
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'x';
+
+export function AdPlacePrices() {
+  const { Card } = KIT;
+  const [rates, setRates] = useState<PlaceRate[] | null>(null); const [fees, setFees] = useState<Fee[]>([]); const [base, setBase] = useState(0);
+  const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const [nr, setNr] = useState({ name: '', states: '', rupees: '' }); const [nf, setNf] = useState({ name: '', pct: '' });
+  const load = useCallback(async () => {
+    try { const p = await api<{ cpmRate: number; placeRates?: PlaceRate[]; fees?: Fee[] }>('/admin/ads/policy'); setRates(p.placeRates ?? []); setFees(p.fees ?? []); setBase(p.cpmRate); }
+    catch (e) { setMsg((e as Error).message); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  const save = async (body: { placeRates?: PlaceRate[]; fees?: Fee[] }, ok: string) => {
+    setBusy(true); setMsg(null);
+    try { await api('/admin/ads/policy', { method: 'PUT', body }); setMsg(ok); await load(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+  };
+  if (!rates) return <Card title="Ad prices by place"><p className="muted">{msg ?? 'Loading…'}</p></Card>;
+  const feePct = fees.reduce((s, f) => s + f.bps, 0) / 100;
+  const addRate = () => {
+    const states = nr.states.toUpperCase().split(/[\s,]+/).filter(Boolean); const cpm = Math.round(Number(nr.rupees) * 100);
+    save({ placeRates: [...rates, { id: slug(nr.name), name: nr.name.trim(), states, cpmRate: cpm }] }, `${nr.name}: ${rs(cpm)} per 1,000`).then(() => setNr({ name: '', states: '', rupees: '' }));
+  };
+  const addFee = () => save({ fees: [...fees, { id: slug(nf.name), name: nf.name.trim(), bps: Math.round(Number(nf.pct) * 100) }] }, `${nf.name}: ${nf.pct}%`).then(() => setNf({ name: '', pct: '' }));
+  return (
+    <Card title="Ad prices by place and platform fees">
+      <p className="muted small">All-India rate: {rs(base)} per 1,000 people shown (set above). A campaign aimed at states listed here pays the highest matching
+        place rate. Fees are added on top as a share of that rate. Campaigns keep the price they had when approved; changes apply to new approvals and quotes.</p>
+      {msg ? <p className="small" role="status">{msg}</p> : null}
+      <table className="tbl"><thead><tr><th>Place</th><th>States</th><th className="num">Per 1,000</th><th className="num">With fees</th><th /></tr></thead>
+        <tbody>{rates.map(r => <tr key={r.id}><td>{r.name}</td><td className="small">{r.states.join(', ')}</td><td className="num">{rs(r.cpmRate)}</td>
+          <td className="num">{rs(Math.round(r.cpmRate * (1 + feePct / 100)))}</td>
+          <td><button className="btn sm ghost" disabled={busy} onClick={() => save({ placeRates: rates.filter(x => x.id !== r.id) }, `${r.name} removed`)}>Remove</button></td></tr>)}
+          {!rates.length ? <tr><td colSpan={5} className="muted small">No place prices: every campaign pays the all-India rate.</td></tr> : null}</tbody></table>
+      <div className="row">
+        <input aria-label="Place name" placeholder="Name (e.g. Metro states)" value={nr.name} maxLength={60} onChange={e => setNr({ ...nr, name: e.target.value })} />
+        <input aria-label="States" placeholder="State codes: MH, KA, TN" value={nr.states} onChange={e => setNr({ ...nr, states: e.target.value })} />
+        <input aria-label="Rupees per 1,000" type="number" min={1} placeholder="₹ per 1,000" value={nr.rupees} onChange={e => setNr({ ...nr, rupees: e.target.value })} />
+        <button className="btn sm" disabled={busy || nr.name.trim().length < 2 || !nr.states.trim() || !(Number(nr.rupees) >= 1)} onClick={addRate}>Add place price</button>
+      </div>
+      <h4>Platform fees · {feePct}% in total</h4>
+      <table className="tbl"><tbody>{fees.map(f => <tr key={f.id}><td>{f.name}</td><td className="num">{f.bps / 100}%</td>
+        <td><button className="btn sm ghost" disabled={busy} onClick={() => save({ fees: fees.filter(x => x.id !== f.id) }, `${f.name} removed`)}>Remove</button></td></tr>)}
+        {!fees.length ? <tr><td colSpan={3} className="muted small">No platform fee.</td></tr> : null}</tbody></table>
+      <div className="row">
+        <input aria-label="Fee name" placeholder="Fee name" value={nf.name} maxLength={60} onChange={e => setNf({ ...nf, name: e.target.value })} />
+        <input aria-label="Fee percent" type="number" min={0} max={50} step={0.01} placeholder="%" value={nf.pct} onChange={e => setNf({ ...nf, pct: e.target.value })} />
+        <button className="btn sm" disabled={busy || nf.name.trim().length < 2 || !(Number(nf.pct) >= 0 && Number(nf.pct) <= 50)} onClick={addFee}>Add fee</button>
+      </div>
+      <p className="muted small">Every change is recorded in the audit log.</p>
+    </Card>
+  );
+}
+
+export function GstSeriesCard() {
+  const { Card, Pill } = KIT;
+  const [s, setS] = useState<Series | null>(null); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const [f, setF] = useState({ invoicePrefix: '', creditPrefix: '', digits: 5, caReference: '', reason: '' });
+  const load = useCallback(async () => {
+    try { const v = await api<Series>('/admin/finance/gst-series'); setS(v); setF(x => ({ ...x, invoicePrefix: v.invoicePrefix, creditPrefix: v.creditPrefix, digits: v.digits, caReference: v.caReference })); }
+    catch (e) { setMsg((e as Error).message); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  if (!s) return <Card title="GST invoice numbers"><p className="muted">{msg ?? 'Loading…'}</p></Card>;
+  const put = async (enabled: boolean) => {
+    setBusy(true); setMsg(null);
+    try { setS(await api<Series>('/admin/finance/gst-series', { method: 'PUT', body: { ...f, enabled } })); setMsg(enabled ? 'Numbering is on' : 'Saved'); }
+    catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+  };
+  const ok = f.reason.trim().length >= 5;
+  return (
+    <Card title="GST invoice numbers" extra={<Pill tone={s.enabled ? 'mint' : 'amber'}>{s.enabled ? 'ON' : 'OFF'}</Pill>}>
+      <p className="muted small">One consecutive series per financial year (1 April), at most {s.maxLength} characters. While OFF, people get a
+        "Receipt with tax details" and no invoice number. Turn it on only after your CA confirms the format. Only the owner can change this.</p>
+      <p className="small">FY {s.fy}: invoices issued {s.series.inv.issued}, next <code>{s.series.inv.next}</code> · credit notes issued {s.series.cn.issued}, next <code>{s.series.cn.next}</code></p>
+      {msg ? <p className="small" role="status">{msg}</p> : null}
+      <div className="row">
+        <label className="small">Invoice prefix <input aria-label="Invoice prefix" value={f.invoicePrefix} maxLength={6} onChange={e => setF({ ...f, invoicePrefix: e.target.value.toUpperCase() })} /></label>
+        <label className="small">Credit note prefix <input aria-label="Credit note prefix" value={f.creditPrefix} maxLength={6} onChange={e => setF({ ...f, creditPrefix: e.target.value.toUpperCase() })} /></label>
+        <label className="small">Digits <select aria-label="Digits" value={f.digits} onChange={e => setF({ ...f, digits: Number(e.target.value) })}>{[3, 4, 5, 6].map(n => <option key={n}>{n}</option>)}</select></label>
+      </div>
+      <label className="small">CA confirmation (who, date, document) <input aria-label="CA confirmation" value={f.caReference} maxLength={200} onChange={e => setF({ ...f, caReference: e.target.value })} /></label>
+      <label className="small">Reason (audited) <input aria-label="Reason" value={f.reason} maxLength={300} onChange={e => setF({ ...f, reason: e.target.value })} /></label>
+      <div className="row">
+        <button className="btn sm" disabled={busy || !ok} onClick={() => put(s.enabled)}>Save</button>
+        {s.enabled ? <button className="btn sm ghost" disabled={busy || !ok} onClick={() => put(false)}>Turn numbering off</button>
+          : <button className="btn sm prism" disabled={busy || !ok || f.caReference.trim().length < 5} onClick={() => put(true)}>Turn numbering on</button>}
+      </div>
+    </Card>
+  );
+}

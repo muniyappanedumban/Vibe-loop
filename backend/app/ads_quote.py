@@ -22,6 +22,7 @@ class QuoteIn(BaseModel):
     dailyCap: int | None = Field(default=None, ge=100, le=1_000_000_000)
     startAt: int = Field(ge=0); endAt: int = Field(ge=0)
     placements: list[str] = Field(default_factory=lambda: ["feed"], min_length=1, max_length=8)
+    targeting: dict = Field(default_factory=dict)       # R82: {zone:{states:[…]}} picks the place rate
 
 
 def _rs(p: int) -> str: return f"₹{p / 100:,.2f}".replace(".00", "")
@@ -37,10 +38,12 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
     bad = [p for p in b.placements if p not in (pol.get("placements") or [])]
     if bad: problems.append("Not offered right now: " + ", ".join(sorted(set(bad))))
     days = max(1, -(-(b.endAt - b.startAt) // DAY)) if b.endAt > b.startAt else 0
-    # slab / fees: the server charges ads at ONE rate today (no place-based ad price, no ad platform fee), so the quote says exactly that;
-    # they are filled here the day the charge path uses them, never before (a quote must match what is charged).
-    out = {"pricing": b.pricing, "budget": b.budget, "days": days, "gst": _gst(db, b.budget), "slab": None, "fees": [], "notes": [], "lines": []}
-    cpm = int(pol.get("cpmRate") or 0)
+    # R82: the same price() the approval locks in (place rate for the targeted states + platform fees), so quote == charge.
+    from .ad_pricing import price
+    pr = price(pol, b.targeting)
+    out = {"pricing": b.pricing, "budget": b.budget, "days": days, "gst": _gst(db, b.budget), "slab": pr["slab"], "fees": pr["fees"] if b.pricing == "cpm" else [],
+           "notes": [], "lines": []}
+    cpm = pr["cpm"]
     if b.pricing == "cpm" and cpm <= 0:
         problems.append("Ads aren't priced right now"); out |= {"rate": None, "perDay": None}
     elif b.pricing == "cpm":
@@ -48,7 +51,10 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
         if spend < b.budget: problems.append(f"With a daily cap of {_rs(b.dailyCap)} over {days} days it can spend at most {_rs(spend)}")
         imp = spend * 1000 // cpm
         out |= {"rate": {"cpm": cpm}, "perDay": (spend // days) if days else None, "estImpressions": {"min": imp * 6 // 10, "max": imp}}
-        out["lines"] = [{"label": "Price per 1,000 people shown", "amount": cpm}, {"label": "Most it can spend", "amount": spend}]
+        out["rate"]["base"] = pr["base"]
+        out["lines"] = [{"label": f"Price per 1,000 people shown{' · ' + pr['slab']['name'] if pr['slab'] else ''}", "amount": pr["base"]},
+                        *[{"label": f"{f['name']} ({f['bps'] / 100:g}%)", "amount": f["amount"]} for f in pr["fees"]],
+                        {"label": "Total per 1,000", "amount": cpm}, {"label": "Most it can spend", "amount": spend}]
         out["notes"] = ["The rate is fixed when VibeLoop staff approve the campaign; until then it can change.",
                         "Shown counts are an estimate: they depend on who is around and on other ads."]
     else:
