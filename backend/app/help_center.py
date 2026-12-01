@@ -202,6 +202,7 @@ def count_view(db: Session, slug: str): _bump(db, "helpStats", slug, "views")
 class Cat(BaseModel):
     id: str = Field(pattern=r"^[a-z0-9_-]{2,30}$"); name: str = Field(min_length=2, max_length=60)
     names: dict[str, str] = Field(default_factory=dict, max_length=13); icon: str = Field(default="", max_length=30)
+    feature: str | None = Field(default=None, max_length=40)   # R62: its articles show only while this switch is on (learn_centre.gated)
 
 @router.get("/admin/help/categories")
 def get_cats(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return _kv(db, "help", "categories", {"items": []})["items"]

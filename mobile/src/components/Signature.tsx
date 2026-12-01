@@ -2,6 +2,7 @@
 //  • Streamdial — the user tunes their own For You (Friends ↔ Discover, Calm ↔ Hype).
 //  • Mood Ring — a person's live Mood colours the ring around their avatar everywhere.
 //  • Echo — 10-second voice reactions on a Drop.
+import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { onLeave } from '../lib/accountScope';
 import { View, Text, Pressable, Platform } from 'react-native';
@@ -41,15 +42,15 @@ export function FeedDial({ onChanged }: { onChanged: () => void }) {
   return (
     <View style={{ marginTop: S.sm }}>
       <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 44 }}>
-        <Icon name="wand" size={16} color={C.violet} /><Text style={{ color: C.violet, fontWeight: '700' }}>Streamdial</Text><Text style={T.small}>· you own your algorithm</Text>
+        <Icon name="wand" size={16} color={C.violet} /><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.components.Signature.streamdial", "Streamdial")}</Text><Text style={T.small}>· you own your algorithm</Text>
       </Pressable>
       {open && d ? <View style={{ backgroundColor: C.surface, borderRadius: R.lg, padding: S.lg, marginTop: S.sm, borderWidth: 1, borderColor: C.line }}>
         <Dial left="Discover" right="Friends" value={d.friends} onChange={v => save({ ...d, friends: v })} />
         <Dial left="Calm" right="Hype" value={d.hype} onChange={v => save({ ...d, hype: v })} />
         <Pressable onPress={() => save({ ...d, boosts: d.boosts === false })} accessibilityRole="switch" accessibilityState={{ checked: d.boosts !== false }} aria-checked={d.boosts !== false} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
-          <Text style={{ fontWeight: '700', color: C.ink }}>Show boosted posts</Text><Text style={{ fontWeight: '700', color: d.boosts === false ? C.inkSoft : C.violet }}>{d.boosts === false ? 'Off' : 'On'}</Text>
+          <Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.components.Signature.show_boosted_posts", "Show boosted posts")}</Text><Text style={{ fontWeight: '700', color: d.boosts === false ? C.inkSoft : C.violet }}>{d.boosts === false ? 'Off' : 'On'}</Text>
         </Pressable>
-        <Text style={[T.small, { marginTop: S.md }]}>Changes your For You instantly. Only you can see this.</Text>
+        <Text style={[T.small, { marginTop: S.md }]}>{$t("app.components.Signature.changes_your_for_you_instantly_only_you_", "Changes your For You instantly. Only you can see this.")}</Text>
       </View> : null}
     </View>
   );
@@ -89,16 +90,16 @@ export function EchoPanel({ postId, isAuthor, show }: { postId: string; isAuthor
     <View style={{ backgroundColor: C.violetSoft, borderRadius: R.lg, padding: S.md, marginBottom: S.lg }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Icon name="mic" size={18} color={C.violet} />
-        <View style={{ flex: 1 }}><Text style={T.h3}>Echoes · {items.length}</Text><Text style={T.small}>10-second voice reactions</Text></View>
-        {Platform.OS !== 'web' ? <Pressable onPressIn={rec.start} onPressOut={() => rec.stop(true)} disabled={busy} accessibilityRole="button" accessibilityLabel="Hold to record an Echo"
+        <View style={{ flex: 1 }}><Text style={T.h3}>{$t("app.components.Signature.echoes", "Echoes ·")} {items.length}</Text><Text style={T.small}>10-second voice reactions</Text></View>
+        {Platform.OS !== 'web' ? <Pressable onPressIn={rec.start} onPressOut={() => rec.stop(true)} disabled={busy} accessibilityRole="button" accessibilityLabel={$t("app.components.Signature.hold_to_record_an_echo", "Hold to record an Echo")}
           style={{ paddingHorizontal: 14, height: 40, borderRadius: 20, backgroundColor: rec.on ? C.danger : C.violet, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ color: '#fff', fontWeight: '700' }}>{busy ? 'Posting…' : rec.on ? 'Release to post' : 'Hold to Echo'}</Text></Pressable> : <Text style={T.small}>Record in the app</Text>}
+          <Text style={{ color: '#fff', fontWeight: '700' }}>{busy ? 'Posting…' : rec.on ? 'Release to post' : 'Hold to Echo'}</Text></Pressable> : <Text style={T.small}>{$t("app.components.Signature.record_in_the_app", "Record in the app")}</Text>}
       </View>
       {items.map(e => (
         <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: S.md }}>
           <MoodAvatar userId={e.user?.id} name={e.user?.name ?? '?'} hue={e.user?.hue} size={30} uri={e.user?.avatar} />
           <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', fontSize: 12 }} numberOfLines={1}>{e.user?.handle} <Text style={T.small}>{ago(e.at)}</Text></Text><VoicePlayer uri={absUrl(e.url)} me={false} durationSec={e.durationSec} /></View>
-          {e.mine || isAuthor ? <Pressable accessibilityRole="button" onPress={() => call('DELETE', `/echoes/${e.id}`).then(load).catch(err => show(err.message, 'err'))} hitSlop={8} accessibilityLabel="Delete Echo"><Icon name="close" size={16} color={C.inkSoft} /></Pressable> : null}
+          {e.mine || isAuthor ? <Pressable accessibilityRole="button" onPress={() => call('DELETE', `/echoes/${e.id}`).then(load).catch(err => show(err.message, 'err'))} hitSlop={8} accessibilityLabel={$t("app.components.Signature.delete_echo", "Delete Echo")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable> : null}
         </View>))}
     </View>
   );

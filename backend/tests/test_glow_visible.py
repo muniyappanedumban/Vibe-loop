@@ -52,6 +52,7 @@ def world(client, admin, riya, monkeypatch):
         db.get(M.User, HIM).state = "TN"; r = db.get(M.User, ME); r.settings = {**(r.settings or {}), "digest": {"on": True, "hour": 0, "categories": []}}
         db.add(M.MediaFile(id="vis0video", owner_id=HIM, mime="video/mp4", size=10, kind="video", duration_sec=120))
         for i in (1, 2): db.add(M.Post(id=f"vis{i}", author_id=HIM, kind="motion", text=f"vis {i}", mood="Happy", tags=["#happy"], audience="public", media_kind="video", media_url="/media/vis0video.mp4", views=10 ** 6, at=now - i))
+        db.flush()   # the posts are in before their comments (Postgres checks comments_post_id_fkey; SQLite doesn't)
         for x in ("u1", "u2", "u3", "u4"): db.get(M.User, x).created_at = 1; db.add(M.Comment(post_id="vis1", by=x, text="hi", at=now))
         db.commit()
     t = client.post("/trails", headers=him, json={"kind": "trail", "title": "His trail", "items": ["vis1", "vis2"]}).json()["id"]

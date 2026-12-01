@@ -251,7 +251,7 @@ class RelayIn(BaseModel):
 
 @router.post("/addons/b10/relays")
 def relay_create(b: RelayIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_RELAY, "Remix Relay"); not_restricted(u)
+    need(db, u, F_RELAY, "Twist Relay"); not_restricted(u)
     if b.maxLinks > (cap := on(db, u, "addons.glow.remixRelayMaxLinks")): raise HTTPException(400, f"A relay can have at most {cap} links")
     title, line = " ".join(b.title.split()), b.firstLine.strip()
     if len(title) < 3 or len(line) < 2: raise HTTPException(400, "Add a title and a first line")
@@ -261,19 +261,19 @@ def relay_create(b: RelayIn, u: M.User = Depends(current_user), db: Session = De
 
 @router.get("/addons/b10/relays")
 def relay_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_RELAY, "Remix Relay"); bl = blocked_ids(db, u.id); fl = following(db, u.id)
+    need(db, u, F_RELAY, "Twist Relay"); bl = blocked_ids(db, u.id); fl = following(db, u.id)
     rows = db.scalars(select(B10Relay).order_by(B10Relay.at.desc()).limit(60)).all()
     js = [relay_json(db, r, u) for r in rows if can_view(db, r.owner_id, u, bl, fl)]
     return {"open": [x for x in js if x["status"] == "open"], "closed": [x for x in js if x["status"] == "closed"][:20]}
 
 @router.get("/addons/b10/relays/{rid}")
 def relay_get(rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_RELAY, "Remix Relay"); return relay_json(db, get_relay(db, rid, u), u, True)
+    need(db, u, F_RELAY, "Twist Relay"); return relay_json(db, get_relay(db, rid, u), u, True)
 
 class LinkIn(BaseModel): line: str = Field(min_length=2, max_length=200)
 @router.post("/addons/b10/relays/{rid}/links")
 def relay_add(rid: str, b: LinkIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_RELAY, "Remix Relay"); not_restricted(u)
+    need(db, u, F_RELAY, "Twist Relay"); not_restricted(u)
     r = get_relay(db, rid, u)
     if r.status != "open": raise HTTPException(409, "This relay is closed")
     links = links_of(db, r.id)
@@ -295,14 +295,14 @@ def relay_add(rid: str, b: LinkIn, u: M.User = Depends(current_user), db: Sessio
 
 @router.post("/addons/b10/relays/{rid}/close")
 def relay_close(rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_RELAY, "Remix Relay"); r = get_relay(db, rid, u)
+    need(db, u, F_RELAY, "Twist Relay"); r = get_relay(db, rid, u)
     if r.owner_id != u.id: raise HTTPException(403, "Only the relay owner can close it")
     if r.status == "closed": raise HTTPException(409, "Already closed")
     r.status = "closed"; db.commit(); return relay_json(db, r, u, True)
 
 @router.delete("/addons/b10/relays/{rid}")
 def relay_delete(rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_RELAY, "Remix Relay"); r = get_relay(db, rid, u)
+    need(db, u, F_RELAY, "Twist Relay"); r = get_relay(db, rid, u)
     if r.owner_id != u.id: raise HTTPException(403, "Only the relay owner can delete it")
     db.delete(r); db.commit(); return {"ok": True}
 
@@ -678,7 +678,7 @@ def admin_cd_delete(cid: str, a: M.User = Depends(STAFF), db: Session = Depends(
 def admin_b10(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     wk = now_ms() - 7 * DAY
     c = lambda model: db.scalar(select(func.count()).select_from(model).where(model.at > wk)) or 0  # noqa: E731
-    items = [("Sunrise Notes", "sunriseNotes", c(B10SunriseNote)), ("Remix Relay", "remixRelay", c(B10Relay) + c(B10RelayLink)),
+    items = [("Sunrise Notes", "sunriseNotes", c(B10SunriseNote)), ("Twist Relay", "remixRelay", c(B10Relay) + c(B10RelayLink)),
              ("Neighbour Nod", "neighbourNod", c(B10Nod)), ("Creator Polls Board", "creatorPollsBoard", c(B10PollQuestion)),
              ("Compliment Cards", "complimentCards", c(B10Card)), ("Event Countdowns", "eventCountdowns", c(B10Countdown))]
     return {"title": "Glow Extras · Batch 10", "module": "glow",

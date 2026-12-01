@@ -1,5 +1,6 @@
 // Followers / Following (EM-17-086/087): who follows someone and who they follow, searchable, 30 at a time.
 // Private accounts show this only to the owner and their followers; blocked people never appear (server rules).
+import { t as $t } from '../lib/config';
 import { followTab } from '../lib/followTab';
 import React, { useEffect, useState } from 'react';
 import { Text } from 'react-native';
@@ -19,12 +20,12 @@ export function FollowList({ navigation, route }: any) {
     <Screen>
       <Header title={route?.params?.name ?? 'People'} />
       <Segmented options={[{ key: 'followers', label: 'Followers' }, { key: 'following', label: 'Following' }]} value={tab} onChange={setTab} style={{ marginBottom: 10 }} />
-      <Field placeholder="Search by name or @handle" value={q} onChangeText={setQ} accessibilityLabel="Search people" />
+      <Field placeholder={$t("app.screens.FollowList.search_by_name_or_handle", "Search by name or @handle")} value={q} onChangeText={setQ} accessibilityLabel={$t("app.screens.FollowList.search_people", "Search people")} />
       {items === null || err ? <LoadState loading={items === null && !err} err={err} onRetry={() => load(0)} /> : <>
         <Text style={[T.small, { marginBottom: 6 }]}>{total} {tab === 'followers' ? 'follower' : 'following'}{total === 1 || tab === 'following' ? '' : 's'}</Text>
         <Card>{items.length ? items.map(p => <Row key={p.id} icon="user" title={p.name + (p.verified ? ' ✓' : '')} sub={'@' + p.handle.replace(/^@/, '') + (p.me ? ' · you' : p.following ? ' · you follow' : '')}
           onPress={() => navigation.push('CreatorProfile', { id: p.id })} />) : <Text style={T.small}>{q ? 'Nobody matches.' : 'Nobody here yet.'}</Text>}</Card>
-        {next != null ? <Btn small kind="ghost" title="Show more" onPress={() => load(next)} style={{ marginTop: 8 }} /> : null}
+        {next != null ? <Btn small kind="ghost" title={$t("app.screens.FollowList.show_more", "Show more")} onPress={() => load(next)} style={{ marginTop: 8 }} /> : null}
       </>}
     </Screen>
   );

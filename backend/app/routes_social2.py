@@ -179,7 +179,9 @@ def add_echo(pid: str, b: EchoIn, u: M.User = Depends(current_user), db: Session
     if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the voice clip first")
     if mf.kind != "audio": raise HTTPException(400, "An Echo must be an audio clip")
     dur = mf.duration_sec or b.durationSec
-    if dur > ECHO_MAX_SEC + 0.5: raise HTTPException(400, f"Echoes are up to {ECHO_MAX_SEC} seconds")
+    from .user_app import setting
+    mx = int(setting(db, "limits.echoMaxSec", u) or ECHO_MAX_SEC)   # R96: admin value (default 10)
+    if dur > mx + 0.5: raise HTTPException(400, f"Echoes are up to {mx} seconds")
     if db.scalar(select(func.count()).select_from(M.Echo).where(M.Echo.post_id == p.id, M.Echo.by == u.id)) >= 3: raise HTTPException(429, "Up to 3 Echoes per post")
     e = M.Echo(post_id=p.id, by=u.id, url=b.url, duration_sec=int(round(dur))); db.add(e)
     if p.author_id != u.id: db.add(M.Notice(user_id=p.author_id, kind="reaction", title=f"{u.name} left an Echo on your Drop", body="10-second voice reaction", route="Comments", params={"id": p.id}))

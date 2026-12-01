@@ -2,8 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { REPORT_CHIPS, reportWords, sendReport } from '../src/lib/report.ts';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 
-const src = (f: string) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
+const src = (f: string) => __RFS(new URL('../src/' + f, import.meta.url), 'utf8');
 function run(answer: any) { const calls: any[] = [], seen: string[] = [], no: string[] = []; const call = async (...a: any[]) => { calls.push(a); seen.push('asked'); await null; if (answer instanceof Error) throw answer; return answer; }; return { calls, seen, no, go: (t = 'p1') => sendReport(call, t, 'why', s => seen.push(s), w => no.push(w)) }; }
 test('said only after the server has it', async () => { const r = run({ id: 'r1', status: 'open' }); await r.go(); assert.deepEqual(r.seen, ['sending', 'asked', 'sent']); assert.deepEqual(r.no, []); assert.deepEqual(r.calls, [['POST', '/reports', { target: 'p1', reason: 'why' }]]); });
 for (const a of [new Error('Too many reports'), new Error(''), null, {}, { status: 'open' }]) test(`not taken: ${a instanceof Error ? a.message || 'no words' : JSON.stringify(a)}`, async () => { const r = run(a); await r.go(); assert.equal(r.seen.at(-1), 'idle'); assert.ok(!r.seen.includes('sent')); assert.equal(r.no.length, 1); assert.match(r.no[0], /^Your report wasn’t sent\. \S/); });
@@ -11,7 +14,7 @@ test('a second tap sends nothing again; after a refusal it can be tried again', 
 test('two different targets are two reports', async () => { const r = run({ id: 'x' }); await Promise.all([r.go('a'), r.go('b')]); assert.equal(r.calls.length, 2); });
 test('words', () => assert.deepEqual(['idle', 'sending', 'sent'].map(s => reportWords(s as any, 'Report', 'Reported')), ['Report', 'Sending your report…', 'Reported']));
 test('every chip opens a screen that exists, with a category the server knows', () => {
-  const routes = src('navigation/routes.ts'); const cats = /CATEGORIES = \(([^)]*)\)/.exec(readFileSync(new URL('../../backend/app/routes_speakup.py', import.meta.url), 'utf8'))![1];
+  const routes = src('navigation/routes.ts'); const cats = /CATEGORIES = \(([^)]*)\)/.exec(__RFS(new URL('../../backend/app/routes_speakup.py', import.meta.url), 'utf8'))![1];
   for (const c of REPORT_CHIPS) { assert.ok(routes.includes(`name: '${c.route}'`), c.label); assert.equal(c.route === 'SpeakUp', !!c.params?.category); if (c.params) assert.ok(cats.includes(`"${c.params.category}"`), c.label); }
 });
 test('no screen says a report was sent by itself, or sends one about nothing', () => {

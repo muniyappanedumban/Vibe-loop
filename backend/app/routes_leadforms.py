@@ -257,8 +257,9 @@ def responses(fid: str, resp: Response, status: str | None = None, limit: int = 
     rows = page(db, q, LeadResponse.at, LeadResponse.id, limit, before, resp)
     places = {p.id: p.kind for p in db.scalars(select(LeadPlacement).where(LeadPlacement.form_id == f.id))}
     audit(db, u.handle, "leadform.read", f"{f.id} {len(rows)}"); db.commit()
+    from . import lead_billing as LB; bill = LB.billing_of(db, [r.id for r in rows])   # R67: billed / amount / reason per lead, from the wallet
     return [{"id": r.id, "version": r.form_version, "source": places.get(r.placement_id), "answers": json.loads(decrypt(r.answers) or "{}"),
-             "marketingOptIn": r.marketing_opt_in, "status": r.status, "assignee": r.assignee, "note": r.note, "at": r.at} for r in rows]
+             "marketingOptIn": r.marketing_opt_in, "status": r.status, "assignee": r.assignee, "note": r.note, "at": r.at, "billing": bill[r.id]} for r in rows]
 
 def purge_expired(db: Session) -> int:
     """Retention: delete responses past their purge date (called by the background loop)."""

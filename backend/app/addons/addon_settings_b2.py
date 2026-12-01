@@ -4,8 +4,8 @@ def _s(path, module, label, type, default, enforced=False, help="", **kw):
 
 SETTINGS: list[dict] = [
     _s("addons.glow.vibeMeter", "glow", "Add-on: Vibe Meter (0-100 'how did this make you feel' slider on posts)", "bool", True, True),
-    _s("addons.glow.streakGarden", "glow", "Add-on: Streak Garden (daily activity grows a plant)", "bool", True, True),
-    _s("addons.glow.streakFreezesPerMonth", "glow", "Streak Garden: freeze tokens per month", "int", 2, True, min=0, max=31),
+    _s("addons.glow.streakGarden", "glow", "Add-on: Flame Garden (daily activity grows a plant)", "bool", True, True),
+    _s("addons.glow.streakFreezesPerMonth", "glow", "Flame Garden: freeze tokens per month", "int", 2, True, min=0, max=31),
     _s("addons.glow.microChallenges", "glow", "Add-on: Micro Challenges (weekly staff challenge, entries + upvotes)", "bool", True, True),
     _s("addons.glow.spotlightWall", "glow", "Add-on: Spotlight Wall (staff-curated featured creators)", "bool", True, True),
     _s("addons.glow.hotTakeDuels", "glow", "Add-on: Hot Take Duels (pick a side + one-line argument)", "bool", True, True),

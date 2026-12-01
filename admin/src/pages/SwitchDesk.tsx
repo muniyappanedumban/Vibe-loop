@@ -19,6 +19,12 @@ type View = {
   userToggle: boolean; history: Hist[];
 };
 const MODES = ['on', 'off', 'read_only', 'maintenance'] as const;
+/** What OFF does beyond hiding the screen, where it isn't obvious (server rules in flags_enforce, R90). */
+const OFF_NOTE: Record<string, string> = {
+  insights: 'Off also hides creators\' existing stats (the server refuses the stats routes), not only the Insights screen.',
+  loops: 'Off stops new Loops and new activity in them; people can still leave, withdraw and read what they already have.',
+  catalog: 'Off hides the Features catalogue for everyone.',
+};
 const HOLDS = ['safety', 'legal', 'parent'] as const;
 const PLATFORMS = ['android', 'ios', 'web'] as const;
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -61,6 +67,7 @@ export function SwitchDesk() {
           {v.protected ? <Pill tone="gray">protected</Pill> : null}</span>}>
           <p className="muted">Default (base layer): <b>{v.default ? 'ON' : 'OFF'}</b>. Change the default per layer on All Switches; this page narrows it.
             {v.registry.dependsOn?.length ? ` Needs: ${v.registry.dependsOn.join(', ')}.` : ''}{v.rollout?.state ? ` Rollout: ${v.rollout.state} ${v.rollout.pct ?? ''}%.` : ''}</p>
+          {OFF_NOTE[v.key] ? <p className="small"><b>When off:</b> {OFF_NOTE[v.key]}</p> : null}
           {Object.keys(v.sides).length ? <p className="muted">Sides: {Object.entries(v.sides).map(([s, k]) => <button key={k} className="btn sm ghost" onClick={() => setKey(k)}>{s === 'hush' ? 'Hush' : 'Glow'}: {(v.sideModes[s]?.mode ?? 'on').replace('_', ' ')}</button>)}</p> : null}
           <label className="small">Reason for any change (5–300 characters, kept in the audit and the history)
             <input aria-label="Reason" value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label>

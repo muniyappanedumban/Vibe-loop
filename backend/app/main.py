@@ -123,6 +123,8 @@ app.add_middleware(TimeoutMiddleware)  # REQUEST_TIMEOUT_SEC; inside the request
 from .middleware import AdmissionMiddleware
 app.add_middleware(AdmissionMiddleware)  # PERF-2: off unless MAX_INFLIGHT>0 (tune after the production load test)
 app.add_middleware(RequestContextMiddleware)
+from .api_version import ApiVersionMiddleware
+app.add_middleware(ApiVersionMiddleware)   # audit A: /v1/<path> = /<path> (outermost: everything inside sees the plain path)
 from . import observability; observability.install(app); app.include_router(observability.router)  # ENT-2: metrics, error ring, /client-errors, alerts, optional Sentry
 from .routes_media import router as media_router
 app.include_router(media_router)
@@ -145,6 +147,14 @@ app.include_router(routes_chat.router)
 app.include_router(routes_config.router)
 from . import location_gate as _location_gate; app.include_router(_location_gate.router)  # places: the one gate, closed
 from . import feature_registry as _feature_registry; app.include_router(_feature_registry.router)  # §04 feature registry + rollouts
+from . import ads_suggestions as _ads_sugg; app.include_router(_ads_sugg.router)  # R71 Ads Manager suggestions (OFF)
+from . import gst_series as _gst_series; app.include_router(_gst_series.router)  # R82 GST number series (OFF)
+from . import ads_goals as _ads_goals; app.include_router(_ads_goals.router)  # R90 goals, results, packages, archive (before /business/campaigns/{cid})
+from . import ads_quote as _ads_quote; app.include_router(_ads_quote.router)  # R67 campaign quote (before /business/campaigns/{cid})
+from . import smart_filters as _smart_filters; app.include_router(_smart_filters.router)  # R50 smart filters (OFF)
+from . import learn_centre as _learn_centre; app.include_router(_learn_centre.router)  # R62 sections + guides (OFF)
+from . import r78_rewards as _r78; app.include_router(_r78.router)  # R78 rewards engine + winner details (all OFF)
+from . import key_rotation as _key_rotation; app.include_router(_key_rotation.router)  # R97 master-key rotation: owner re-encrypt job
 from . import web_properties as _web_properties; app.include_router(_web_properties.router)  # §12 website switches (webapp / landing / ads portal)
 from . import routes_catalog10k; app.include_router(routes_catalog10k.router)  # CAT10K: 10,000-entry catalogue switches
 from . import focus_modes; app.include_router(focus_modes.router)  # CAT10K M025 focus modes
@@ -576,6 +586,10 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     from .v2common import publishing_open; publishing_open(db)
     from .routes_trust import assert_not_restricted
     assert_not_restricted(u)
+    from .user_app import setting as _setting                      # R96: caption and hashtag counts are admin keys (the model keeps the ceilings)
+    _tm, _gm = _setting(db, "limits.postTextMax", u), _setting(db, "limits.postTagsMax", u)
+    if _tm is not None and len(b.text or "") > int(_tm): raise HTTPException(422, f"A caption is at most {int(_tm)} characters")
+    if _gm is not None and len([t for t in (b.tags or []) if str(t).strip()]) > int(_gm): raise HTTPException(422, f"At most {int(_gm)} hashtags")
     if b.id and (ex := db.get(M.Post, b.id)):  # v4 idempotent create (offline outbox re-send)
         if ex.author_id != u.id: raise HTTPException(409, 'Post id exists')
         return post_json(db, ex, u)
@@ -684,6 +698,11 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
     if not text and not media_url and not moji: raise HTTPException(400, "Invalid")
     text = text or ""
     p = viewable_post(db, pid, u)
+    if text and b.get("confirmed") is not True:
+        from .ai_abuse import kind_nudge                              # audit A: "are you sure?" before a hurtful comment (features.kindNudge OFF)
+        if (why := kind_nudge(db, u, text)):
+            from fastapi.responses import JSONResponse
+            return JSONResponse({"detail": why, "code": "kind_nudge", "nudge": True}, status_code=409)
     cid = b.get("id")
     if cid is not None and (not isinstance(cid, str) or not re.match(r'^[\w-]{3,40}$', cid)): raise HTTPException(400, "Invalid id")
     if cid and (ex := db.get(M.Comment, cid)):  # v4 idempotent
@@ -1105,6 +1124,7 @@ from . import routes_reach_overview; app.include_router(routes_reach_overview.ro
 from . import safe_search; app.include_router(safe_search.router)  # EM-13-098 safe search (features.safeSearch, off by default)
 from . import routes_soc_originals; app.include_router(routes_soc_originals.router)  # SOC originals: Secret Cheer, First 100 Club, Color Day, 60-Second Fame (features.socOriginals)
 from . import monetize_eligibility; app.include_router(monetize_eligibility.router)  # EM-13-115 monetization eligibility criteria + self-check
+from . import me_links; app.include_router(me_links.router)  # /me/media-prefs (Vibe Lite, features.vibeLite OFF) + /links/resolve (vibeloop8)
 from . import glow_library; app.include_router(glow_library.router)  # V2 F021 Library: history, saved (features.library, vlq #371)
 from . import job_board; app.include_router(job_board.router)  # R90 jobs marketplace + interviews (features.jobs, OFF; vibeloop8)
 from . import credits; app.include_router(credits.router)  # R90 credits wallet: points only, never money (features.credits, OFF; vibeloop8)

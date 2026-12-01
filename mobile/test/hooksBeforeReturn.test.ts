@@ -2,6 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 
 // "Rendered more hooks than during the previous render": a component returned early on one render and called a hook after that return on the next.
 // A rough check of every function component: a top-level `return` (two-space indent), then a top-level `use…(` call later in the same component.
@@ -19,7 +22,7 @@ function early(src: string): string[] {
   return out;
 }
 test('no component calls a hook after an early return', () => {
-  const bad = [...files(join(root, 'src')), join(root, 'App.tsx')].flatMap(f => early(readFileSync(f, 'utf8')).map(x => `${f.slice(root.length + 1)}:${x}`));
+  const bad = [...files(join(root, 'src')), join(root, 'App.tsx')].flatMap(f => early(__RFS(f, 'utf8')).map(x => `${f.slice(root.length + 1)}:${x}`));
   assert.deepEqual(bad, []);
 });
 test('the check sees the fault it is for', () => {

@@ -9,7 +9,9 @@ import { TxMonitor } from './pages/TxMonitor';
 import { Retention } from './pages/Retention';
 import { WorkPricing } from './pages/WorkPricing';
 import { AdsPricing } from './pages/AdsPricing';
+import { SmartFilters } from './pages/SmartFilters';
 import { SwitchDesk } from './pages/SwitchDesk';
+import { GameRewards } from './pages/GameRewards';
 import { StepUpSheet } from './StepUp';
 import { PromotionCentre } from './pages/PromotionCentre';
 import { HelpCentre } from './pages/HelpCentre';
@@ -105,7 +107,9 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['catalog10k', 'Feature Catalogue (10k)'],
   ['userapp', 'User App Settings'],
   ['switches', 'All Switches'],
+  ['smartfilters', 'Smart Filters'],
   ['switchdesk', 'Switch Desk'],
+  ['gamerewards', 'Game Rewards'],
   ['sections', 'Screen Sections'],
   ['screens', 'Screen Switches'],
   ['limits', 'Feature Dials'],
@@ -191,7 +195,9 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   monetization: 'finance.read',
   sparkboost: 'marketing.read',
   flags: 'config.read',
+  smartfilters: 'config.read',
   switchdesk: 'config.read',
+  gamerewards: 'finance.read',
   audit: 'audit.read',
   privacy: 'privacy.read',
   retention: 'privacy.read',
@@ -1207,7 +1213,7 @@ const FEATURE_DESC: Record<string, string> = {
   rtlLayout: 'Right-to-left layout for Urdu, Kashmiri and Sindhi (opt-in until every screen is checked mirrored)',
   moodCircle: 'Hush · Mood Circle (choose who sees a Mood, hide from, mute, report)', richReplies: 'Glow · Photo + VibeMoji comments', hoodWatch: 'Hush · Hood Watch (rules, join approvals, mod deletes, ban list)',
   shoppingTags: 'Glow · Shopping tags on Drops (tag your Stash products; needs Stash on)', broadcastChannels: 'Hush · Broadcast channels (one-to-many updates, no ads)',
-  searchV2: 'Search v2 (typo-tolerant people, suggestions, history)', highlights: 'Blink archive + Highlights', gifLibrary: 'GIFs from uploads (shared pack reviewed first)', blinkStickers: 'Blink stickers (quiz/slider/question/countdown/link)', wellbeing: 'Wellbeing (daily limit, breaks, bedtime, quiet mode)', copyrightFlow: 'Copyright reports + counter-notices', commentsV2: 'Comment edit + pin', notInterested: 'Not interested (feed)', watchEvents: 'View + watch-time tracking', drafts: 'Draft sync', audioPosts: 'Audio posts', sounds: 'Sound library', places: 'Places: location search, map previews, Nearby', orbit: 'Orbit Map: friend location sharing (off until privacy sign-off)',
+  searchV2: 'Search v2 (typo-tolerant people, suggestions, history)', highlights: 'Blink archive + Glints', gifLibrary: 'GIFs from uploads (shared pack reviewed first)', blinkStickers: 'Blink stickers (quiz/slider/question/countdown/link)', wellbeing: 'Wellbeing (daily limit, breaks, bedtime, quiet mode)', copyrightFlow: 'Copyright reports + counter-notices', commentsV2: 'Comment edit + pin', notInterested: 'Not interested (feed)', watchEvents: 'View + watch-time tracking', drafts: 'Draft sync', audioPosts: 'Audio posts', sounds: 'Sound library', places: 'Places: location search, map previews, Nearby', orbit: 'Orbit Map: friend location sharing (off until privacy sign-off)',
   feedDial: 'Glow · Feed Dial (users tune For You: Friends↔Discover, Calm↔Hype)', moodRing: 'Mood Ring (live Mood colours avatar rings)', echoes: 'Glow · Echo (10-second voice reactions on Drops)',
   hiddenVault: 'Hush · Hidden Vault (PIN-locked chats, decoy PIN)', blinkChains: 'Glow · Blink Chains (friends add frames to one group story)', canvasPosts: 'Glow · Canvas posts (audio + caption layers on a Drop)',
   watchParty: 'Hush · Watch-party (watch a Flick together in sync)', personas: 'Personas (public / Inner Circle / work faces)', videoRender: 'Glow · Video render worker (bake trim/speed, faststart, poster frames)', callsV2: 'Hush · Calls v2 (auto-reconnect on network drop, speaker/earpiece, in-call status)', darkroom: 'Glow · Darkroom (crop/rotate/flip, stickers, drawing on posts)', autoCaptions: 'Glow · Auto captions for video Drops (self-hosted whisper.cpp on the render worker; off until CPU is measured)', showNotReady: 'Show "not ready yet" notices (testers only)',
@@ -1232,7 +1238,7 @@ const CFG_DEFAULTS: J = {
   nav: { social: navDef([['Home', 'Home', 'home'], ['Explore', 'Explore', 'compass'], ['Create', 'Create', 'plus'], ['Motion', 'Motion', 'play'], ['Profile', 'Profile', 'user']]),
     chat: navDef([['Chats', 'Chats', 'message'], ['Friends', 'Friends', 'users'], ['Vibes', 'Vibes', 'sparkle'], ['Towns', 'Towns', 'town'], ['ChatMe', 'Me', 'user']]) },
   // V2 §0.2 tab sets (vlq #350), used only while features.navV2 is on
-  navV2: { social: navDef([['Today', 'Today', 'home'], ['Explore', 'Explore', 'compass'], ['Create', 'Create', 'plus'], ['Spaces', 'Spaces', 'town'], ['Me', 'Me', 'user']]),
+  navV2: { social: navDef([['Today', 'Today', 'home'], ['Explore', 'Explore', 'compass'], ['Create', 'Create', 'plus'], ['Spaces', 'Nooks', 'town'], ['Me', 'Me', 'user']]),
     chat: navDef([['Inbox', 'Inbox', 'message'], ['Rooms', 'Rooms', 'town'], ['Work', 'Work', 'users'], ['VaultTab', 'Vault', 'sparkle'], ['HushMe', 'Me', 'user']]) },
   screens: {}, features: Object.fromEntries(FEATURE_KEYS.map(k => [k, true])),
   limits: { maxAccounts: 5, maxGroupSize: 50, statusHours: 24, editWindowMin: 15, undoWindowMin: 60 }, fees: { platformFee: 0.08 }, languages: { strings: {} }, moduleNames: { social: 'Glow', chat: 'Hush' },
@@ -1411,7 +1417,7 @@ function NavModule({ e, mod, field = 'nav' }: { e: LE; mod: typeof MODS[number];
 /** V2 §0.2 tab sets (vlq #350): one switch, then the same editor over navV2. Old tab deep links map to the new tabs. */
 function NavV2({ e }: { e: LE }) {
   const on = e.eff.features?.navV2 === true;
-  return <Card title="V2 tab sets (Today · Explore · Create · Spaces · Me / Inbox · Rooms · Work · Vault · Me)" extra={<div className="row"><Src set={e.draft.features && 'navV2' in e.draft.features} /><span className="small muted">{on ? 'On' : 'Off'}</span>
+  return <Card title="V2 tab sets (Today · Explore · Create · Nooks · Me / Inbox · Rooms · Work · Vault · Me)" extra={<div className="row"><Src set={e.draft.features && 'navV2' in e.draft.features} /><span className="small muted">{on ? 'On' : 'Off'}</span>
     <Toggle label="V2 tab sets" on={on} onClick={() => e.upd(d => { d.features = { ...(d.features ?? {}), navV2: !on }; })} /></div>}>
     <p className="note"><code>features.navV2</code> — off by default. While on, these lists replace the bottom tabs above for this layer; links to old tabs (Hub, Hush chats, Hoods, Me) open the matching new tab. Saved and audited like any layer edit.</p>
     <div className="grid g2">{MODS.map(m => <NavModule key={m} e={e} mod={m} field="navV2" />)}</div>
@@ -2858,7 +2864,9 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   retention: Retention,
   workpricing: WorkPricing,
   adspricing: AdsPricing,
+  smartfilters: SmartFilters,
   switchdesk: SwitchDesk,
+  gamerewards: GameRewards,
   revenue: Revenue,
   reviews: ReviewsPage,
   rights: RightsRegistry,

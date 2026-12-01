@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { trimOf, correct, nextLook } from '../src/lib/trim.ts';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 /** A 60 s clip played for `secs`, as VideoClip drives it. Returns every source second that was on screen. */
 function play(e: any, secs: number, speed = 1) {
   const tr = trimOf(e); let t = 0, look = 0, seen: number[] = [];
@@ -25,6 +28,6 @@ test('only the end cut; not trimmed; nonsense values', () => {
   assert.equal(nextLook(null, 1), 200); assert.equal(Math.round(nextLook({ a: 0, b: 5 }, 4.9, 2)), 50); assert.equal(nextLook({ a: 0, b: 5 }, 4.999), 16); assert.equal(nextLook({ a: 0, b: 5 }, 7), 200);
 });
 test('both players use it: no native loop while trimmed, and the end of the file restarts at the trim', () => {
-  for (const f of ['../src/components/VideoClip.tsx', '../src/chat/media.tsx']) { const s = readFileSync(new URL(f, import.meta.url), 'utf8');
+  for (const f of ['../src/components/VideoClip.tsx', '../src/chat/media.tsx']) { const s = __RFS(new URL(f, import.meta.url), 'utf8');
     assert.match(s, /loop = !tr/, f); assert.match(s, /'playToEnd'/, f); assert.match(s, /correct\(tr,/, f); assert.match(s, /nextLook\(tr,/, f); }
 });

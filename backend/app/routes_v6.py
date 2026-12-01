@@ -30,7 +30,9 @@ def put_key(b: KeyIn, u: M.User = Depends(current_user), db: Session = Depends(g
     k = db.get(M.DeviceKey, (u.id, b.deviceId))
     if k: k.public_key, k.at = b.publicKey, M.now_ms()
     else:
-        if db.scalar(select(func.count()).select_from(M.DeviceKey).where(M.DeviceKey.user_id == u.id)) >= MAX_DEVICES: raise HTTPException(409, f"At most {MAX_DEVICES} devices — remove one first")
+        from .user_app import setting
+        mx = int(setting(db, "limits.maxDevices", u) or MAX_DEVICES)   # R96: admin value (default 5)
+        if db.scalar(select(func.count()).select_from(M.DeviceKey).where(M.DeviceKey.user_id == u.id)) >= mx: raise HTTPException(409, f"At most {mx} devices — remove one first")
         db.add(M.DeviceKey(user_id=u.id, device_id=b.deviceId, public_key=b.publicKey))
     db.commit(); return {"ok": True, "deviceId": b.deviceId}
 

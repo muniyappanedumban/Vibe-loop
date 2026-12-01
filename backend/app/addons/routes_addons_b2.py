@@ -163,12 +163,12 @@ def garden_json(db: Session, u: M.User) -> dict:
 
 @router.get("/addons/b2/garden")
 def garden_get(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, "addons.glow.streakGarden", "Streak Garden"); return garden_json(db, u)
+    need(db, u, "addons.glow.streakGarden", "Flame Garden"); return garden_json(db, u)
 
 @router.post("/addons/b2/garden/freeze")
 def garden_freeze(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Spend a freeze token to cover yesterday (if you missed it)."""
-    need(db, u, "addons.glow.streakGarden", "Streak Garden")
+    need(db, u, "addons.glow.streakGarden", "Flame Garden")
     g = garden_json(db, u)
     if not g["canFreezeYesterday"]: raise HTTPException(409, "Yesterday doesn't need a freeze")
     if g["freezesLeft"] <= 0: raise HTTPException(429, "No freeze tokens left this month")
@@ -428,7 +428,7 @@ def gratitude_delete(nid_: str, u: M.User = Depends(current_user), db: Session =
 def admin_b2(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     wk = now_ms() - 7 * DAY
     c = lambda model: db.scalar(select(func.count()).select_from(model).where(model.at > wk)) or 0  # noqa: E731
-    items = [("Vibe Meter", "vibeMeter", c(VibeVote)), ("Streak Garden", "streakGarden", c(StreakFreeze)),
+    items = [("Vibe Meter", "vibeMeter", c(VibeVote)), ("Flame Garden", "streakGarden", c(StreakFreeze)),
              ("Micro Challenges", "microChallenges", c(ChallengeEntry) + c(Challenge)), ("Spotlight Wall", "spotlightWall", c(Spotlight)),
              ("Hot Take Duels", "hotTakeDuels", c(Duel) + c(DuelTake)), ("Gratitude Jar", "gratitudeJar", c(GratitudeNote))]
     return {"title": "Glow Extras · Batch 2", "module": "glow",

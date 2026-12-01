@@ -170,7 +170,8 @@ def test_store_product_permissions(client, riya, admin):
 
 def test_admin_plans_and_countries(client, admin, riya):
     assert client.put("/admin/money/plans", json=[{"name": "X", "prices": {"JP": 100}}], headers=admin).status_code == 400
-    r = client.put("/admin/money/plans", json=[{"id": "plan_backstage", "name": "Backstage Pass", "prices": {"IN": 4900, "GB": 99}}], headers=admin)
+    assert client.put("/admin/money/plans", json=[{"id": "plan_backstage", "name": "Backstage Pass", "prices": {"IN": 4900, "GB": 99}}], headers=admin).status_code == 400   # R90: India only
+    r = client.put("/admin/money/plans", json=[{"id": "plan_backstage", "name": "Backstage Pass", "prices": {"IN": 4900}}], headers=admin)
     from tests.conftest import plan_approved
     plan_approved(client, r); r = client.get("/admin/money/plans", headers=admin).json()
     assert {p["id"]: p["active"] for p in r} == {"plan_backstage": True, "plan_creator_pro": False}

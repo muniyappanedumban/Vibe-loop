@@ -1,3 +1,4 @@
+import { t as $t } from '../lib/config';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -17,17 +18,17 @@ export function Library({ navigation }: any) {
   const list = st.assets.filter(a => (k === 'all' || a.kind === k) && a.title.toLowerCase().includes(q.toLowerCase()));
   return (
     <Screen>
-      <Header title="Asset Locker" sub={`${st.assets.length} assets · every version kept`} right={<IconBtn name="graph" label="Memory Graph" onPress={() => navigation.navigate('Memory')} />} />
+      <Header title={$t("app.screens.Library.asset_locker", "Asset Locker")} sub={`${st.assets.length} assets · every version kept`} right={<IconBtn name="graph" label={$t("app.screens.Library.memory_graph", "Memory Graph")} onPress={() => navigation.navigate('Memory')} />} />
       <Pressable onPress={() => navigation.navigate('Memory')}>
         <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.mem}>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }}>Your Brain Map</Text>
-            <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '600', marginTop: 4 }}>{st.insights.length} insights · {st.loops.length} Loops learned from</Text>
+            <Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }}>{$t("app.screens.Library.your_brain_map", "Your Brain Map")}</Text>
+            <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '600', marginTop: 4 }}>{st.insights.length} {$t("app.screens.Library.insights", "insights ·")} {st.loops.length} {$t("app.screens.Library.loops_learned_from", "Loops learned from")}</Text>
           </View>
           <View style={s.memIcon}><Icon name="graph" color={C.ink} /></View>
         </LinearGradient>
       </Pressable>
-      <Field placeholder="Search assets" value={q} onChangeText={setQ} />
+      <Field placeholder={$t("app.screens.Library.search_assets", "Search assets")} value={q} onChangeText={setQ} />
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{(['all', 'video', 'audio', 'image', 'script'] as const).map(x => <Chip key={x} label={x[0].toUpperCase() + x.slice(1)} active={k === x} onPress={() => setK(x)} />)}</View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: S.lg }}>
         {list.map(a => (
@@ -43,7 +44,7 @@ export function Library({ navigation }: any) {
       {open ? (() => { const a = st.assets.find(x => x.id === open)!; return (
         <Card style={{ marginTop: S.lg }}>
           <Text style={T.h3}>{a.title}</Text>
-          <Text style={T.small}>Version history (originals never modified)</Text>
+          <Text style={T.small}>{$t("app.screens.Library.version_history_originals_never_modified", "Version history (originals never modified)")}</Text>
           {[...a.versions].reverse().map(v => <Row key={v.v} icon="layers" title={`v${v.v} · ${v.note}`} sub={ago(v.at)} />)}
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
             <Btn small kind={a.coreIdentity ? 'lime' : 'ghost'} icon="star" title={a.coreIdentity ? 'Core identity' : 'Mark core identity'} onPress={() => st.toggleCore(a.id)} style={{ flex: 1 }} />
@@ -67,7 +68,7 @@ export function Memory() {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Header title="Brain Map" sub="What works — uniquely for you" />
+        <Header title={$t("app.screens.Library.brain_map", "Brain Map")} sub={$t("app.screens.Library.what_works_uniquely_for_you", "What works — uniquely for you")} />
         <LinearGradient colors={['#22389F', '#0E1838']} style={{ borderRadius: 28, padding: 8 }}>
           <Svg width="100%" height={250} viewBox="0 0 300 250">
             {nodes.slice(1).map((n, i) => <Line key={i} x1={150} y1={110} x2={n.x} y2={n.y} stroke="rgba(255,255,255,0.18)" strokeWidth={2} />)}
@@ -80,33 +81,33 @@ export function Memory() {
             </React.Fragment>))}
           </Svg>
         </LinearGradient>
-        <Section title="Loop Score trend">
+        <Section title={$t("app.screens.Library.loop_score_trend", "Loop Score trend")}>
           <Card>
             <Svg width="100%" height={90} viewBox="0 0 300 90">
               <Path d={scored.map((x, i) => `${i ? 'L' : 'M'}${20 + i * (260 / Math.max(1, scored.length - 1))} ${80 - (x.sc! / 100) * 70}`).join(' ')} stroke={C.violet} strokeWidth={3} fill="none" strokeLinecap="round" />
               {scored.map((x, i) => <Circle key={i} cx={20 + i * (260 / Math.max(1, scored.length - 1))} cy={80 - (x.sc! / 100) * 70} r={5} fill={C.pink} />)}
             </Svg>
-            <Text style={T.small}>{scored.length} scored Loops · confidence: {scored.length < 5 ? 'low (few data points)' : 'medium'}</Text>
+            <Text style={T.small}>{scored.length} {$t("app.screens.Library.scored_loops_confidence", "scored Loops · confidence:")} {scored.length < 5 ? 'low (few data points)' : 'medium'}</Text>
           </Card>
         </Section>
-        <Section title="Insights you can correct">
+        <Section title={$t("app.screens.Library.insights_you_can_correct", "Insights you can correct")}>
           {st.insights.map(i => (
             <Card key={i.id} style={{ marginBottom: 10 }}>
               {edit === i.id ? (<>
                 <Field value={txt} onChangeText={setTxt} multiline />
-                <Btn small title="Save correction" onPress={() => { st.correctInsight(i.id, txt); setEdit(null); show('Insight corrected'); }} />
+                <Btn small title={$t("app.screens.Library.save_correction", "Save correction")} onPress={() => { st.correctInsight(i.id, txt); setEdit(null); show('Insight corrected'); }} />
               </>) : (<>
                 <Text style={[T.body, { lineHeight: 20 }]}>{i.text}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
-                  <Text style={[T.small, { flex: 1 }]}>Source: {i.source}</Text>
-                  {i.corrected ? <Tag label="CORRECTED BY YOU" color="#0D795C" bg={C.mintSoft} /> : null}
-                  <Pressable onPress={() => { setEdit(i.id); setTxt(i.text); }}><Text style={{ color: C.violet, fontWeight: '700' }}>Edit</Text></Pressable>
+                  <Text style={[T.small, { flex: 1 }]}>{$t("app.screens.Library.source", "Source:")} {i.source}</Text>
+                  {i.corrected ? <Tag label={$t("app.screens.Library.corrected_by_you", "CORRECTED BY YOU")} color="#0D795C" bg={C.mintSoft} /> : null}
+                  <Pressable onPress={() => { setEdit(i.id); setTxt(i.text); }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Library.edit", "Edit")}</Text></Pressable>
                 </View>
               </>)}
             </Card>
           ))}
         </Section>
-        <Section title="Content DNA">
+        <Section title={$t("app.screens.Library.content_dna", "Content DNA")}>
           {st.loops.slice(0, 3).map(l => (
             <Card key={l.id} style={{ marginBottom: 10 }}>
               <Text style={T.h3} numberOfLines={1}>{l.title}</Text>
@@ -116,7 +117,7 @@ export function Memory() {
             </Card>
           ))}
         </Section>
-        <Btn kind="ghost" icon="download" title="Export graph backup (JSON)" style={{ marginTop: S.lg }} onPress={() => {
+        <Btn kind="ghost" icon="download" title={$t("app.screens.Library.export_graph_backup_json", "Export graph backup (JSON)")} style={{ marginTop: S.lg }} onPress={() => {
           const data = JSON.stringify({ insights: st.insights, neverIdeas: st.neverIdeas, loops: st.loops.map(l => ({ id: l.id, title: l.title, dna: l.dna, score: loopScore(l) })) }, null, 2);
           if (typeof document !== 'undefined') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = 'vibeloop-memory.json'; a.click(); show('Backup downloaded'); } else show(`Backup ready (${data.length} bytes)`);
         }} />

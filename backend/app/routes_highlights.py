@@ -87,8 +87,10 @@ def my_highlights(u: M.User = Depends(current_user), db: Session = Depends(get_d
 
 @router.post("/me/highlights")
 def create_highlight(b: HighlightIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    if (db.scalar(select(func.count()).select_from(Highlight).where(Highlight.owner_id == u.id)) or 0) >= MAX_HIGHLIGHTS:
-        raise HTTPException(409, f"At most {MAX_HIGHLIGHTS} highlights")
+    from .user_app import setting
+    mx = int(setting(db, "limits.highlightsMax", u) or MAX_HIGHLIGHTS)   # R96
+    if (db.scalar(select(func.count()).select_from(Highlight).where(Highlight.owner_id == u.id)) or 0) >= mx:
+        raise HTTPException(409, f"At most {mx} highlights")
     pos = db.scalar(select(func.coalesce(func.max(Highlight.position), -1)).where(Highlight.owner_id == u.id)) + 1
     h = Highlight(owner_id=u.id, title=b.title.strip(), hue=b.hue, spark_ids=_own_ids(db, u, b.sparkIds), position=pos)
     db.add(h); audit(db, u.handle, "highlight.create", h.title); db.commit()
@@ -96,7 +98,7 @@ def create_highlight(b: HighlightIn, u: M.User = Depends(current_user), db: Sess
 
 def _mine(db: Session, u: M.User, hid: str) -> Highlight:
     h = db.get(Highlight, hid)
-    if not h or h.owner_id != u.id: raise HTTPException(404, "Highlight not found")
+    if not h or h.owner_id != u.id: raise HTTPException(404, "Glint not found")
     return h
 
 @router.patch("/me/highlights/{hid}")

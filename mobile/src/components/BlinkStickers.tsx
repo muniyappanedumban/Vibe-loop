@@ -1,4 +1,5 @@
 // Interactive Blink stickers: shown on a Blink in the viewer (answer once), and an editor for your own live Blinks.
+import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { withParams } from './RouteGuard';
 import { View, Text, Pressable, TextInput, StyleSheet, Linking } from 'react-native';
@@ -6,10 +7,22 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Chip, Row, useToast } from './UI';
 import { call, online } from '../lib/api';
 import { ago } from '../lib/util';
+import { Mo } from '../lib/motionKit';
 
 type Sticker = { id: string; kind: 'quiz' | 'slider' | 'question' | 'countdown' | 'link' | 'mention'; config: any; answered: boolean; mine: any; responses: number; counts?: number[] | null; average?: number | null; reminders?: number };
 
 const left = (ms: number) => { const s = Math.max(0, Math.floor((ms - Date.now()) / 1000)); const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m ${s % 60}s`; };
+
+// R72 (vibeloop7): one motion per sticker kind, literal keys (OFF by default). mention plays on appear, the others when the viewer answers.
+function StickerMo({ s, children }: { s: Sticker; children: React.ReactNode }) {
+  const t = s.answered;
+  if (s.kind === 'mention') return <Mo motionKey="glow.r72_blinks_stories_mention_sticker_wiggle">{children}</Mo>;
+  if (s.kind === 'quiz') return <Mo motionKey="glow.r72_blinks_stories_quiz_sticker_reveal" trigger={t}>{children}</Mo>;
+  if (s.kind === 'slider') return <Mo motionKey="glow.r72_blinks_stories_slider_sticker_fill" trigger={t}>{children}</Mo>;
+  if (s.kind === 'question') return <Mo motionKey="glow.r72_blinks_stories_question_sticker_flip" trigger={t}>{children}</Mo>;
+  if (s.kind === 'link') return <Mo motionKey="glow.r72_blinks_stories_link_sticker_lift" trigger={t}>{children}</Mo>;
+  return <>{children}</>;
+}
 
 export function BlinkStickers({ sparkId, mine }: { sparkId: string; mine: boolean }) {
   const [items, setItems] = useState<Sticker[]>([]); const [err, setErr] = useState('');
@@ -20,7 +33,7 @@ export function BlinkStickers({ sparkId, mine }: { sparkId: string; mine: boolea
   if (!items.length) return null;
   return (
     <View style={{ gap: 10, marginTop: 14 }}>
-      {items.map(s => <StickerCard key={s.id} s={s} mine={mine} onAnswer={b => answer(s, b)} />)}
+      {items.map(s => <StickerMo key={s.id} s={s}><StickerCard s={s} mine={mine} onAnswer={b => answer(s, b)} /></StickerMo>)}
       {err ? <Text style={st.err}>{err}</Text> : null}
     </View>
   );
@@ -65,8 +78,8 @@ function StickerCard({ s, mine, onAnswer }: { s: Sticker; mine: boolean; onAnswe
             </Pressable>
           ))}
         </View>
-        {can ? <Btn small title="Send" onPress={() => onAnswer({ value: val })} style={{ marginTop: 8 }} />
-          : <Text style={st.meta}>{s.average != null ? `Average ${s.average}%` : ''}{s.mine ? ` · you ${s.mine.value}%` : ''} · {s.responses} answer{s.responses === 1 ? '' : 's'}</Text>}
+        {can ? <Btn small title={$t("app.components.BlinkStickers.send", "Send")} onPress={() => onAnswer({ value: val })} style={{ marginTop: 8 }} />
+          : <Text style={st.meta}>{s.average != null ? `Average ${s.average}%` : ''}{s.mine ? ` · you ${s.mine.value}%` : ''} · {s.responses} {$t("app.components.BlinkStickers.answer", "answer")}{s.responses === 1 ? '' : 's'}</Text>}
       </View>
     );
   }
@@ -75,8 +88,8 @@ function StickerCard({ s, mine, onAnswer }: { s: Sticker; mine: boolean; onAnswe
       <View style={st.card}>
         <Text style={st.q}>{s.config.prompt}</Text>
         {can ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-          <TextInput value={text} onChangeText={setText} placeholder="Type your answer" maxLength={280} style={st.input} placeholderTextColor="#A6A2BC" />
-          <Btn small title="Send" disabled={!text.trim()} onPress={() => onAnswer({ text })} />
+          <TextInput value={text} onChangeText={setText} placeholder={$t("app.components.BlinkStickers.type_your_answer", "Type your answer")} maxLength={280} style={st.input} placeholderTextColor="#A6A2BC" />
+          <Btn small title={$t("app.components.BlinkStickers.send", "Send")} disabled={!text.trim()} onPress={() => onAnswer({ text })} />
         </View> : <Text style={st.meta}>{mine ? `${s.responses} answer${s.responses === 1 ? '' : 's'}` : 'Answer sent'}</Text>}
       </View>
     );
@@ -86,7 +99,7 @@ function StickerCard({ s, mine, onAnswer }: { s: Sticker; mine: boolean; onAnswe
       <View style={st.card}>
         <Text style={st.q}>{s.config.prompt}</Text>
         <Text style={[T.h2, { textAlign: 'center' }]}>{left(s.config.endsAt)}</Text>
-        {can ? <Btn small kind="ghost" title="Remind me" onPress={() => onAnswer({})} /> : <Text style={st.meta}>{s.reminders ?? 0} reminder{s.reminders === 1 ? '' : 's'}{s.answered ? ' · you\'re in' : ''}</Text>}
+        {can ? <Btn small kind="ghost" title={$t("app.components.BlinkStickers.remind_me", "Remind me")} onPress={() => onAnswer({})} /> : <Text style={st.meta}>{s.reminders ?? 0} {$t("app.components.BlinkStickers.reminder", "reminder")}{s.reminders === 1 ? '' : 's'}{s.answered ? ' · you\'re in' : ''}</Text>}
       </View>
     );
   }
@@ -120,7 +133,7 @@ function BlinkStickersEditScreen({ route }: any) {
   const showResp = (sid: string) => call<any[]>('GET', `/stickers/${sid}/responses`).then(r => setResp(x => ({ ...x, [sid]: r }))).catch(e => show(e.message, 'err'));
   return (
     <Screen>
-      <Header title="Blink stickers" sub="Up to 3 per Blink. Answers are visible only to you." />
+      <Header title={$t("app.components.BlinkStickers.blink_stickers", "Blink stickers")} sub={$t("app.components.BlinkStickers.up_to_3_per_blink_answers_are_visible_on", "Up to 3 per Blink. Answers are visible only to you.")} />
       {err ? <Text style={[T.small, { textAlign: 'center', marginTop: 20 }]}>{err}</Text> : null}
       {items.map(s => (
         <Card key={s.id} style={{ marginBottom: S.sm }}>
@@ -131,8 +144,8 @@ function BlinkStickersEditScreen({ route }: any) {
       {!err && items.length < 3 ? (
         <Card>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{KINDS.map(k => <Chip key={k} label={k} active={kind === k} onPress={() => setKind(k)} />)}</View>
-          {kind === 'mention' ? <Field label="Mention @ID" value={label} onChangeText={setLabel} autoCapitalize="none" placeholder="@friend" maxLength={40} /> : null}
-          {kind !== 'link' && kind !== 'mention' ? <Field label="Question / title" value={prompt} onChangeText={setPrompt} maxLength={120} /> : null}
+          {kind === 'mention' ? <Field label={$t("app.components.BlinkStickers.mention_id", "Mention @ID")} value={label} onChangeText={setLabel} autoCapitalize="none" placeholder="@friend" maxLength={40} /> : null}
+          {kind !== 'link' && kind !== 'mention' ? <Field label={$t("app.components.BlinkStickers.question_title", "Question / title")} value={prompt} onChangeText={setPrompt} maxLength={120} /> : null}
           {kind === 'quiz' ? (<>
             {opts.map((o, i) => (
               <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -140,12 +153,12 @@ function BlinkStickersEditScreen({ route }: any) {
                 <Chip label={correct === i ? 'Correct' : 'Mark correct'} active={correct === i} onPress={() => setCorrect(i)} />
               </View>
             ))}
-            {opts.length < 4 ? <Btn small kind="ghost" title="Add option" onPress={() => setOpts(x => [...x, ''])} /> : null}
+            {opts.length < 4 ? <Btn small kind="ghost" title={$t("app.components.BlinkStickers.add_option", "Add option")} onPress={() => setOpts(x => [...x, ''])} /> : null}
           </>) : null}
           {kind === 'slider' ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{['😍', '🔥', '😂', '😮', '💜'].map(e => <Chip key={e} label={e} active={emoji === e} onPress={() => setEmoji(e)} />)}</View> : null}
           {kind === 'countdown' ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{[1, 6, 24, 72].map(h => <Chip key={h} label={`${h}h`} active={hours === h} onPress={() => setHours(h)} />)}</View> : null}
-          {kind === 'link' ? (<><Field label="Link (https only)" value={url} onChangeText={setUrl} autoCapitalize="none" maxLength={300} /><Field label="Button text" value={label} onChangeText={setLabel} maxLength={40} /></>) : null}
-          <Btn title="Add sticker" icon="plus" onPress={add} />
+          {kind === 'link' ? (<><Field label={$t("app.components.BlinkStickers.link_https_only", "Link (https only)")} value={url} onChangeText={setUrl} autoCapitalize="none" maxLength={300} /><Field label={$t("app.components.BlinkStickers.button_text", "Button text")} value={label} onChangeText={setLabel} maxLength={40} /></>) : null}
+          <Btn title={$t("app.components.BlinkStickers.add_sticker", "Add sticker")} icon="plus" onPress={add} />
         </Card>
       ) : null}
       {toast}

@@ -1,5 +1,6 @@
 // Privacy & standing: Delete account (grace period + cancel), Download my data, Account standing + appeals.
 // Server: /me/delete, /me/deletion, /me/deletion/cancel, /me/export, /me/standing, /appeals. Admin switches: privacy.*, safety.*.
+import { t as $t } from '../lib/config';
 import React, { useCallback, useState } from 'react';
 import { View, Text, ActivityIndicator, Share, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -36,20 +37,20 @@ export function DeleteAccount({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Header title="Delete account" sub="Leave VibeLoop for good" />
+        <Header title={$t("app.screens.Privacy.delete_account", "Delete account")} sub={$t("app.screens.Privacy.leave_vibeloop_for_good", "Leave VibeLoop for good")} />
         {!d ? (err ? <Card><Text style={T.body}>{err}</Text></Card> : <ActivityIndicator color={C.violet} />) : d.scheduled ? (
           <Card style={{ borderColor: C.danger }}>
-            <Text style={T.h3}>Your account is scheduled for deletion</Text>
-            <Text style={[T.small, { marginVertical: 8 }]}>{d.erasureHeld ? 'It will be fully erased after a review, within the period the law allows.' : `It will be erased on ${d.deleteAt ? when(d.deleteAt) : 'soon'}.`} Changed your mind? Keep it.</Text>
-            {d.waits ? <Text style={[T.small, { marginBottom: 8 }]}>There is {d.waits}. The account stays hidden from others and is erased once that is settled.</Text> : null}
+            <Text style={T.h3}>{$t("app.screens.Privacy.your_account_is_scheduled_for_deletion", "Your account is scheduled for deletion")}</Text>
+            <Text style={[T.small, { marginVertical: 8 }]}>{d.erasureHeld ? 'It will be fully erased after a review, within the period the law allows.' : `It will be erased on ${d.deleteAt ? when(d.deleteAt) : 'soon'}.`} {$t("app.screens.Privacy.changed_your_mind_keep_it", "Changed your mind? Keep it.")}</Text>
+            {d.waits ? <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.Privacy.there_is", "There is")} {d.waits}. The account stays hidden from others and is erased once that is settled.</Text> : null}
             <Btn title={busy ? 'Working…' : 'Keep my account'} kind="ink" disabled={busy} onPress={cancel} />
           </Card>
         ) : (
           <Card>
-            <Text style={T.h3}>What happens</Text>
+            <Text style={T.h3}>{$t("app.screens.Privacy.what_happens", "What happens")}</Text>
             <Text style={[T.small, { marginTop: 8 }]}>• You're signed out on every device right away.{'\n'}• {d.erasureHeld ? 'Your account is fully erased after a review, within the period the law allows' : `Your account is erased after the grace period (usually ${d.graceDays ?? 30} days)`}. Sign in before then to cancel.{'\n'}• Erased: profile, posts, comments, Moods, Blinks, friends, photos and videos, devices.{'\n'}• Chats you sent stay with the people you sent them to, shown as "Deleted account".{'\n'}• Payment records are kept as the law requires.</Text>
-            {canDeactivate ? <Btn small kind="ghost" title="Just need a break? Deactivate instead" icon="clock" onPress={() => navigation.navigate('DeactivateAccount')} style={{ marginTop: 12 }} /> : null}
-            <Btn small kind="ghost" title="Download my data first" icon="download" onPress={() => navigation.navigate('MyData')} style={{ marginTop: 12 }} />
+            {canDeactivate ? <Btn small kind="ghost" title={$t("app.screens.Privacy.just_need_a_break_deactivate_instead", "Just need a break? Deactivate instead")} icon="clock" onPress={() => navigation.navigate('DeactivateAccount')} style={{ marginTop: 12 }} /> : null}
+            <Btn small kind="ghost" title={$t("app.screens.Privacy.download_my_data_first", "Download my data first")} icon="download" onPress={() => navigation.navigate('MyData')} style={{ marginTop: 12 }} />
             <Field label={`Type your @ID (${handle}) to confirm`} value={confirm} onChangeText={setConfirm} autoCapitalize="none" placeholder={handle} />
             <Btn kind="danger" title={busy ? 'Deleting…' : 'Delete my account'} disabled={busy || confirm.trim().length < 2} onPress={del} />
           </Card>
@@ -75,17 +76,17 @@ export function DeactivateAccount({ navigation }: any) {
     } catch (e: any) { if (e?.status === 403 && !/suspended/i.test(String(e.message))) { setNeed(true); show("Confirm it's you with your password or authenticator code", 'err'); } else show(e.message, 'err'); }
     finally { setBusy(false); }
   };
-  if (!canDeactivate) return <Screen><Header title="Take a break" /><Card><Text style={T.body}>Taking a break isn’t available right now.</Text></Card></Screen>;
+  if (!canDeactivate) return <Screen><Header title={$t("app.screens.Privacy.take_a_break", "Take a break")} /><Card><Text style={T.body}>{$t("app.screens.Privacy.taking_a_break_isn_t_available_right_now", "Taking a break isn’t available right now.")}</Text></Card></Screen>;
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title="Take a break" sub="Deactivate your account for a while" />
+      <Header title={$t("app.screens.Privacy.take_a_break", "Take a break")} sub={$t("app.screens.Privacy.deactivate_your_account_for_a_while", "Deactivate your account for a while")} />
       <Card>
-        <Text style={T.h3}>What happens</Text>
+        <Text style={T.h3}>{$t("app.screens.Privacy.what_happens", "What happens")}</Text>
         <Text style={[T.small, { marginTop: 8 }]}>• Your profile, Drops, Blinks and Moods are hidden from everyone.{'\n'}• People can't message, call or follow you, and you get no notifications.{'\n'}• You're signed out on every device.{'\n'}• Nothing is deleted. Sign in again any time to come back as you were.</Text>
         <Field label={`Type your @ID (${handle}) to confirm`} value={confirm} onChangeText={setConfirm} autoCapitalize="none" placeholder={handle} />
-        {need ? <Field label="Password or 6-digit authenticator code" value={secret} onChangeText={setSecret} secureTextEntry /> : null}
+        {need ? <Field label={$t("app.screens.Privacy.password_or_6_digit_authenticator_code", "Password or 6-digit authenticator code")} value={secret} onChangeText={setSecret} secureTextEntry /> : null}
         <Btn kind="ink" title={busy ? 'Working…' : 'Deactivate for now'} disabled={busy || confirm.trim().length < 2} onPress={go} />
-        <Btn small kind="ghost" title="Delete my account instead" style={{ marginTop: 10 }} onPress={() => navigation.navigate('DeleteAccount')} />
+        <Btn small kind="ghost" title={$t("app.screens.Privacy.delete_my_account_instead", "Delete my account instead")} style={{ marginTop: 10 }} onPress={() => navigation.navigate('DeleteAccount')} />
       </Card>
     </Screen>{toast}</View>
   );
@@ -115,9 +116,9 @@ export function MyData() {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Header title="Download my data" sub="Everything VibeLoop keeps about you" />
+        <Header title={$t("app.screens.Privacy.download_my_data", "Download my data")} sub={$t("app.screens.Privacy.everything_vibeloop_keeps_about_you", "Everything VibeLoop keeps about you")} />
         <Card>
-          <Text style={T.small}>One JSON file with your account, profile, settings, posts, comments, Hush chats (encrypted messages stay encrypted), uploads list, devices, security events and appeals. You can download it 3 times per hour.</Text>
+          <Text style={T.small}>{$t("app.screens.Privacy.one_json_file_with_your_account_profile_", "One JSON file with your account, profile, settings, posts, comments, Hush chats (encrypted messages stay encrypted), uploads list, devices, security events and appeals. You can download it 3 times per hour.")}</Text>
           <Btn title={busy ? 'Preparing…' : 'Download my data'} icon="download" disabled={busy} onPress={run} style={{ marginTop: 12 }} />
           {sum ? <Text style={[T.small, { marginTop: 10 }]}>{sum}</Text> : null}
         </Card>
@@ -140,12 +141,12 @@ export function AccountStanding({ navigation }: any) {
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
   const AppealBtn = ({ kind, target = '' }: { kind: string; target?: string }) => !d?.appealsOn ? null : pending(kind, target)
-    ? <Tag label="APPEAL OPEN" color={C.tangerine} bg="#FFF4D6" />
-    : <Btn small kind="ghost" title="Appeal" onPress={() => { setOpen({ kind, target }); setReason(''); }} />;
+    ? <Tag label={$t("app.screens.Privacy.appeal_open", "APPEAL OPEN")} color={C.tangerine} bg="#FFF4D6" />
+    : <Btn small kind="ghost" title={$t("app.screens.Privacy.appeal", "Appeal")} onPress={() => { setOpen({ kind, target }); setReason(''); }} />;
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Header title="Account standing" sub="Actions on your account and your appeals" back={!d?.suspended && navigation.canGoBack()} />
+        <Header title={$t("app.screens.Privacy.account_standing", "Account standing")} sub={$t("app.screens.Privacy.actions_on_your_account_and_your_appeals", "Actions on your account and your appeals")} back={!d?.suspended && navigation.canGoBack()} />
         {!d ? (err ? <Card><Text style={T.body}>{err}</Text></Card> : <ActivityIndicator color={C.violet} />) : (<>
           <Card style={d.suspended ? { borderColor: C.danger } : undefined}>
             <Row icon={d.suspended || d.restrictedUntil ? 'flag' : 'check'} tint={d.suspended ? C.danger : d.restrictedUntil ? C.tangerine : '#0D795C'}
@@ -153,18 +154,18 @@ export function AccountStanding({ navigation }: any) {
               sub={d.suspended ? 'You broke the House Rules. You can appeal if you think we got it wrong.' : d.restrictedUntil ? `Sending and posting are paused until ${new Date(d.restrictedUntil).toLocaleString('en-IN')} because of unusual activity.` : 'No actions against your account.'}
               right={d.suspended ? <AppealBtn kind="ban" /> : d.restrictedUntil ? <AppealBtn kind="restrict" /> : undefined} />
           </Card>
-          {d.removedPosts.length ? <Section title="Removed posts"><Card>{d.removedPosts.map(p => <Row key={p.id} icon="flag" tint={C.danger} title={p.text || 'Post'} sub={ago(p.at)} right={<AppealBtn kind="post" target={p.id} />} />)}</Card></Section> : null}
-          {d.heldMedia.length ? <Section title="Held or removed files"><Card>{d.heldMedia.map(m => <Row key={m.id} icon={m.status === 'pending' ? 'clock' : 'flag'} tint={m.status === 'pending' ? C.tangerine : C.danger} title={m.status === 'pending' ? `${m.kind} waiting for a safety check` : `${m.kind} removed`} sub={`${m.note ?? ''} · ${ago(m.at)}`} right={m.status === 'blocked' ? <AppealBtn kind="media" target={m.id} /> : undefined} />)}</Card></Section> : null}
+          {d.removedPosts.length ? <Section title={$t("app.screens.Privacy.removed_posts", "Removed posts")}><Card>{d.removedPosts.map(p => <Row key={p.id} icon="flag" tint={C.danger} title={p.text || 'Post'} sub={ago(p.at)} right={<AppealBtn kind="post" target={p.id} />} />)}</Card></Section> : null}
+          {d.heldMedia.length ? <Section title={$t("app.screens.Privacy.held_or_removed_files", "Held or removed files")}><Card>{d.heldMedia.map(m => <Row key={m.id} icon={m.status === 'pending' ? 'clock' : 'flag'} tint={m.status === 'pending' ? C.tangerine : C.danger} title={m.status === 'pending' ? `${m.kind} waiting for a safety check` : `${m.kind} removed`} sub={`${m.note ?? ''} · ${ago(m.at)}`} right={m.status === 'blocked' ? <AppealBtn kind="media" target={m.id} /> : undefined} />)}</Card></Section> : null}
           {open ? (
             <Card style={{ marginTop: S.md, borderColor: C.violet }}>
-              <Text style={T.h3}>Appeal: {KIND[open.kind]}</Text>
-              <Field label="Tell us why we should look again (10+ characters)" value={reason} onChangeText={setReason} multiline placeholder="What happened, and why it follows the rules" />
-              <View style={{ flexDirection: 'row', gap: 8 }}><Btn small kind="ghost" title="Cancel" onPress={() => setOpen(null)} style={{ flex: 1 }} /><Btn small title={busy ? 'Sending…' : 'Send appeal'} disabled={busy || reason.trim().length < 10} onPress={send} style={{ flex: 1 }} /></View>
+              <Text style={T.h3}>{$t("app.screens.Privacy.appeal_2", "Appeal:")} {KIND[open.kind]}</Text>
+              <Field label={$t("app.screens.Privacy.tell_us_why_we_should_look_again_10_char", "Tell us why we should look again (10+ characters)")} value={reason} onChangeText={setReason} multiline placeholder={$t("app.screens.Privacy.what_happened_and_why_it_follows_the_rul", "What happened, and why it follows the rules")} />
+              <View style={{ flexDirection: 'row', gap: 8 }}><Btn small kind="ghost" title={$t("app.screens.Privacy.cancel", "Cancel")} onPress={() => setOpen(null)} style={{ flex: 1 }} /><Btn small title={busy ? 'Sending…' : 'Send appeal'} disabled={busy || reason.trim().length < 10} onPress={send} style={{ flex: 1 }} /></View>
             </Card>) : null}
-          {d.appeals.length ? <Section title="Your appeals"><Card>{d.appeals.map(a => <Row key={a.id} icon={a.status === 'open' ? 'clock' : a.status === 'reversed' ? 'check' : 'close'} tint={a.status === 'reversed' ? '#0D795C' : a.status === 'open' ? C.tangerine : C.inkSoft}
+          {d.appeals.length ? <Section title={$t("app.screens.Privacy.your_appeals", "Your appeals")}><Card>{d.appeals.map(a => <Row key={a.id} icon={a.status === 'open' ? 'clock' : a.status === 'reversed' ? 'check' : 'close'} tint={a.status === 'reversed' ? '#0D795C' : a.status === 'open' ? C.tangerine : C.inkSoft}
             title={`${KIND[a.kind] ?? a.kind} · ${a.status === 'open' ? 'under review' : a.status === 'reversed' ? 'reversed' : 'decision kept'}`} sub={[a.note, ago(a.at)].filter(Boolean).join(' · ')} />)}</Card></Section> : null}
-          {!d.suspended && !navigation.canGoBack() ? <Btn title="Continue to VibeLoop" style={{ marginTop: S.lg }} onPress={() => { useGate.setState({ kind: null, message: '' }); navigation.reset({ index: 0, routes: [{ name: useSession.getState().module === 'chat' ? 'ChatMain' : 'Main' }] }); }} /> : null}
-          {d.suspended ? <Btn kind="ghost" title="Sign out" style={{ marginTop: S.lg }} onPress={async () => { useGate.setState({ kind: null, message: '' }); await signOut(); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} /> : null}
+          {!d.suspended && !navigation.canGoBack() ? <Btn title={$t("app.screens.Privacy.continue_to_vibeloop", "Continue to VibeLoop")} style={{ marginTop: S.lg }} onPress={() => { useGate.setState({ kind: null, message: '' }); navigation.reset({ index: 0, routes: [{ name: useSession.getState().module === 'chat' ? 'ChatMain' : 'Main' }] }); }} /> : null}
+          {d.suspended ? <Btn kind="ghost" title={$t("app.screens.Privacy.sign_out", "Sign out")} style={{ marginTop: S.lg }} onPress={async () => { useGate.setState({ kind: null, message: '' }); await signOut(); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} /> : null}
         </>)}
       </Screen>
       {toast}

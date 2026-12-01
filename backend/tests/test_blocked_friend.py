@@ -333,7 +333,7 @@ def nothing_new_in_a_chat_of_two(S):
 def a_birthday(S):
     from app.addons import routes_addons_b6 as D
     from datetime import datetime, timezone, timedelta
-    people(S); t = datetime.now(timezone.utc).date() + timedelta(days=1); keep, D.on = D.on, lambda *a: True
+    people(S); t = D._today_date() + timedelta(days=1); keep, D.on = D.on, lambda *a: True   # the app's India day, not UTC (failed 18:30–24:00 UTC)
     add(S, M.Conv(id="three", title="t", group=True, members=[A, B, X], created_by=A, state={}), D.B6Birthday(id="bd", conv_id="three", user_id=A, month=t.month, day=t.day, reminded=""))
     def go():
         with S() as db: db.get(D.B6Birthday, "bd").reminded = ""; db.commit()

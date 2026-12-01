@@ -38,6 +38,10 @@ RULES: list[tuple[set[str] | None, re.Pattern, str]] = [(m, re.compile(p), f) fo
     ({"PUT"}, r"^/orbit/me/location$", "orbit"),                   #   status + stop stay open so owners can end sharing
     (None, r"^/me/earnings(/ledger)?$", "money"),
     (None, r"^/me/mood-mutes(/[^/]+)?$", "moodCircle"),             # Mood Circle
+    # R67 part 4: the Ads Manager master (OFF by default). Its billing records stay open: invoices and reading the account (wallet balance,
+    # history), so switching it off never hides what someone was charged.
+    (None, r"^/business/(?!invoices(/[^/]+)?$)(?!account$).+$", "adsManager"),
+    ({"POST", "PUT", "PATCH", "DELETE"}, r"^/business/account$", "adsManager"),
     (None, r"^/me/drafts(/[^/]+)?$", "drafts"),                    # Draftbox
     ({"POST"}, r"^/posts/[^/]+/not-interested$", "notInterested"),  # HGV2-01: server-enforced, not only hidden in the app
     (None, r"^/me/not-interested(/.*)?$", "notInterested"),

@@ -1,5 +1,6 @@
 // Login safety screens: Security center, Two-factor (authenticator + recovery codes), Devices, Account activity.
 // All data comes from the server (/me/2fa, /me/sessions, /me/security-events); admin switches live in app-config.security.
+import { t as $t } from '../lib/config';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Linking, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -22,31 +23,31 @@ function useLoad<X>(path: string): [X | null, string | null, () => void] {
   return [d, err, load];
 }
 const Loading = ({ err, retry }: { err: string | null; retry: () => void }) => err
-  ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={retry} style={{ marginTop: 10 }} /></Card>
+  ? <Card><Text style={T.body}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Security.try_again", "Try again")} onPress={retry} style={{ marginTop: 10 }} /></Card>
   : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
 
 export function SecurityCenter({ navigation }: any) {
   const sec = useSec(); const [mfa] = useLoad<{ enabled: boolean; recoveryCodesLeft: number; available: boolean }>('/me/2fa');
   return (
     <Screen>
-      <Header title="Login & security" sub="Keep your @ID yours" />
+      <Header title={$t("app.screens.Security.login_security", "Login & security")} sub={$t("app.screens.Security.keep_your_id_yours", "Keep your @ID yours")} />
       <Card>
-        {sec.twoFactor !== false || mfa?.enabled ? <Row icon="lock" title="Two-factor sign-in" sub={mfa ? (mfa.enabled ? `On · ${mfa.recoveryCodesLeft} recovery codes left` : 'Off · add an authenticator app') : '…'}
+        {sec.twoFactor !== false || mfa?.enabled ? <Row icon="lock" title={$t("app.screens.Security.two_factor_sign_in", "Two-factor sign-in")} sub={mfa ? (mfa.enabled ? `On · ${mfa.recoveryCodesLeft} recovery codes left` : 'Off · add an authenticator app') : '…'}
           right={mfa ? <Tag label={mfa.enabled ? 'ON' : 'OFF'} color={mfa.enabled ? '#0D795C' : C.inkSoft} bg={mfa.enabled ? C.mintSoft : C.line} /> : undefined} onPress={() => navigation.navigate('TwoFactor')} /> : null}
-        {sec.sessionList !== false ? <Row icon="layers" title="Your devices" sub="See where you're signed in and sign devices out" onPress={() => navigation.navigate('Devices')} /> : null}
-        <Row icon="clock" title="Account activity" sub="Sign-ins, new devices and security changes" onPress={() => navigation.navigate('AccountActivity')} />
-        <Row icon="link" title="Sign-in email" sub="Change the email you sign in with (codes to old + new inbox)" onPress={() => navigation.navigate('ChangeEmail')} />
-        <Row icon="chat" title="Phone number" sub="Add or change the mobile number you sign in with (code by SMS to the new number)" onPress={() => navigation.navigate('AddPhone')} />
-        <Row icon="shield" title="Sign in another device" sub="Show a 6-digit code, or approve a sign-in request — no SMS or email needed" onPress={() => navigation.navigate('DeviceCode')} />
+        {sec.sessionList !== false ? <Row icon="layers" title={$t("app.screens.Security.your_devices", "Your devices")} sub={$t("app.screens.Security.see_where_you_re_signed_in_and_sign_devi", "See where you're signed in and sign devices out")} onPress={() => navigation.navigate('Devices')} /> : null}
+        <Row icon="clock" title={$t("app.screens.Security.account_activity", "Account activity")} sub={$t("app.screens.Security.sign_ins_new_devices_and_security_change", "Sign-ins, new devices and security changes")} onPress={() => navigation.navigate('AccountActivity')} />
+        <Row icon="link" title={$t("app.screens.Security.sign_in_email", "Sign-in email")} sub={$t("app.screens.Security.change_the_email_you_sign_in_with_codes_", "Change the email you sign in with (codes to old + new inbox)")} onPress={() => navigation.navigate('ChangeEmail')} />
+        <Row icon="chat" title={$t("app.screens.Security.phone_number", "Phone number")} sub={$t("app.screens.Security.add_or_change_the_mobile_number_you_sign", "Add or change the mobile number you sign in with (code by SMS to the new number)")} onPress={() => navigation.navigate('AddPhone')} />
+        <Row icon="shield" title={$t("app.screens.Security.sign_in_another_device", "Sign in another device")} sub={$t("app.screens.Security.show_a_6_digit_code_or_approve_a_sign_in", "Show a 6-digit code, or approve a sign-in request — no SMS or email needed")} onPress={() => navigation.navigate('DeviceCode')} />
       </Card>
-      <Section title="Privacy & standing">
+      <Section title={$t("app.screens.Security.privacy_standing", "Privacy & standing")}>
         <Card>
-          <Row icon="flag" title="Account standing" sub="Removed content, limits and your appeals" onPress={() => navigation.navigate('AccountStanding')} />
-          <Row icon="download" title="Download my data" sub="A copy of everything we keep about you" onPress={() => navigation.navigate('MyData')} />
-          <Row icon="close" tint={C.danger} title="Delete account" sub="Signed out and hidden now, erased later; you can cancel" onPress={() => navigation.navigate('DeleteAccount')} />
+          <Row icon="flag" title={$t("app.screens.Security.account_standing", "Account standing")} sub={$t("app.screens.Security.removed_content_limits_and_your_appeals", "Removed content, limits and your appeals")} onPress={() => navigation.navigate('AccountStanding')} />
+          <Row icon="download" title={$t("app.screens.Security.download_my_data", "Download my data")} sub={$t("app.screens.Security.a_copy_of_everything_we_keep_about_you", "A copy of everything we keep about you")} onPress={() => navigation.navigate('MyData')} />
+          <Row icon="close" tint={C.danger} title={$t("app.screens.Security.delete_account", "Delete account")} sub={$t("app.screens.Security.signed_out_and_hidden_now_erased_later_y", "Signed out and hidden now, erased later; you can cancel")} onPress={() => navigation.navigate('DeleteAccount')} />
         </Card>
       </Section>
-      {sec.newDeviceAlerts !== false ? <Text style={[T.small, { marginTop: S.md }]}>You'll get a notification whenever your account signs in on a new device.</Text> : null}
+      {sec.newDeviceAlerts !== false ? <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.Security.you_ll_get_a_notification_whenever_your_", "You'll get a notification whenever your account signs in on a new device.")}</Text> : null}
     </Screen>
   );
 }
@@ -66,43 +67,43 @@ export function TwoFactor({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Header title="Two-factor sign-in" sub="A code from your authenticator app, every new sign-in" />
+        <Header title={$t("app.screens.Security.two_factor_sign_in", "Two-factor sign-in")} sub={$t("app.screens.Security.a_code_from_your_authenticator_app_every", "A code from your authenticator app, every new sign-in")} />
         {!st ? <Loading err={err} retry={reload} /> : codes ? (
           <Card>
-            <Text style={T.h3}>Save your recovery codes</Text>
-            <Text style={[T.small, { marginVertical: 8 }]}>Each code works once if you lose your phone. Keep them somewhere safe — we only show them now.</Text>
+            <Text style={T.h3}>{$t("app.screens.Security.save_your_recovery_codes", "Save your recovery codes")}</Text>
+            <Text style={[T.small, { marginVertical: 8 }]}>{$t("app.screens.Security.each_code_works_once_if_you_lose_your_ph", "Each code works once if you lose your phone. Keep them somewhere safe — we only show them now.")}</Text>
             {codes.map(c => <Text key={c} selectable style={{ fontFamily: 'monospace', fontSize: 16, fontWeight: '700', color: C.ink, paddingVertical: 3 }}>{c}</Text>)}
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-              <Btn small kind="ghost" icon="copy" title="Copy all" onPress={() => copy(codes.join('\n'), 'Recovery codes')} style={{ flex: 1 }} />
-              <Btn small kind="ink" title="I saved them" onPress={() => setCodes(null)} style={{ flex: 1 }} />
+              <Btn small kind="ghost" icon="copy" title={$t("app.screens.Security.copy_all", "Copy all")} onPress={() => copy(codes.join('\n'), 'Recovery codes')} style={{ flex: 1 }} />
+              <Btn small kind="ink" title={$t("app.screens.Security.i_saved_them", "I saved them")} onPress={() => setCodes(null)} style={{ flex: 1 }} />
             </View>
           </Card>
         ) : st.enabled ? (<>
-          <Card><Row icon="check" tint="#0D795C" title="Two-factor is on" sub={`${st.recoveryCodesLeft} of 10 recovery codes left`} /></Card>
-          <Section title="Change it">
+          <Card><Row icon="check" tint="#0D795C" title={$t("app.screens.Security.two_factor_is_on", "Two-factor is on")} sub={`${st.recoveryCodesLeft} of 10 recovery codes left`} /></Card>
+          <Section title={$t("app.screens.Security.change_it", "Change it")}>
             <Card>
-              <Field label="Current authenticator or recovery code" value={code} onChangeText={setCode} autoCapitalize="none" placeholder="123456" />
+              <Field label={$t("app.screens.Security.current_authenticator_or_recovery_code", "Current authenticator or recovery code")} value={code} onChangeText={setCode} autoCapitalize="none" placeholder="123456" />
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                <Btn small kind="ghost" title="New recovery codes" disabled={busy || code.length < 6} onPress={newCodes} style={{ flex: 1 }} />
-                <Btn small kind="danger" title="Turn off" disabled={busy || code.length < 6} onPress={disable} style={{ flex: 1 }} />
+                <Btn small kind="ghost" title={$t("app.screens.Security.new_recovery_codes", "New recovery codes")} disabled={busy || code.length < 6} onPress={newCodes} style={{ flex: 1 }} />
+                <Btn small kind="danger" title={$t("app.screens.Security.turn_off", "Turn off")} disabled={busy || code.length < 6} onPress={disable} style={{ flex: 1 }} />
               </View>
             </Card>
           </Section>
         </>) : !st.available ? (
-          <Card><Text style={T.body}>Two-factor sign-in isn't available right now.</Text></Card>
+          <Card><Text style={T.body}>{$t("app.screens.Security.two_factor_sign_in_isn_t_available_right", "Two-factor sign-in isn't available right now.")}</Text></Card>
         ) : !setup ? (
           <Card>
-            <Text style={T.h3}>Protect your @ID</Text>
-            <Text style={[T.small, { marginVertical: 8 }]}>After your email code, you'll also enter a 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, Authy…).</Text>
+            <Text style={T.h3}>{$t("app.screens.Security.protect_your_id", "Protect your @ID")}</Text>
+            <Text style={[T.small, { marginVertical: 8 }]}>{$t("app.screens.Security.after_your_email_code_you_ll_also_enter_", "After your email code, you'll also enter a 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, Authy…).")}</Text>
             <Btn title={busy ? 'Starting…' : 'Set up two-factor'} icon="lock" disabled={busy} onPress={start} />
           </Card>
         ) : (
           <Card>
             <Text style={T.h3}>1 · Add VibeLoop to your authenticator</Text>
-            <Btn small kind="ghost" title="Open authenticator app" onPress={() => Linking.openURL(setup.otpauth).catch(() => show('No authenticator app found — copy the key instead', 'err'))} style={{ marginTop: 8 }} />
-            <Text style={[T.small, { marginTop: 10 }]}>Or enter this key by hand:</Text>
+            <Btn small kind="ghost" title={$t("app.screens.Security.open_authenticator_app", "Open authenticator app")} onPress={() => Linking.openURL(setup.otpauth).catch(() => show('No authenticator app found — copy the key instead', 'err'))} style={{ marginTop: 8 }} />
+            <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.Security.or_enter_this_key_by_hand", "Or enter this key by hand:")}</Text>
             <Text selectable style={{ fontFamily: 'monospace', fontSize: 15, fontWeight: '700', color: C.ink, marginVertical: 6 }}>{setup.secret.replace(/(.{4})/g, '$1 ').trim()}</Text>
-            <Btn small kind="ghost" icon="copy" title="Copy key" onPress={() => copy(setup.secret, 'Key')} />
+            <Btn small kind="ghost" icon="copy" title={$t("app.screens.Security.copy_key", "Copy key")} onPress={() => copy(setup.secret, 'Key')} />
             <Text style={[T.h3, { marginTop: S.lg }]}>2 · Enter the 6-digit code it shows</Text>
             <Field value={code} onChangeText={t => setCode(t.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" placeholder="123456" />
             <Btn title={busy ? 'Checking…' : 'Turn on'} icon="check" disabled={busy || code.length !== 6} onPress={enable} />
@@ -126,15 +127,15 @@ export function Devices({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Header title="Your devices" sub="Where your @ID is signed in" />
+        <Header title={$t("app.screens.Security.your_devices", "Your devices")} sub={$t("app.screens.Security.where_your_id_is_signed_in", "Where your @ID is signed in")} />
         {!d ? <Loading err={err} retry={reload} /> : (<>
           <Card>
             {d.items.map(s => <Row key={s.id} icon={s.current ? 'check' : 'layers'} tint={s.current ? '#0D795C' : C.violet} title={s.device} sub={`${s.current ? 'This device · ' : ''}active ${ago(s.lastSeen)} · signed in ${ago(s.createdAt)}${s.ip ? ' · ' + s.ip : ''}`}
-              right={<Btn small kind={s.current ? 'ghost' : 'danger'} title="Sign out" disabled={busy} onPress={() => out(s)} />} />)}
-            {!d.items.length ? <Text style={T.small}>No active devices.</Text> : null}
+              right={<Btn small kind={s.current ? 'ghost' : 'danger'} title={$t("app.screens.Security.sign_out", "Sign out")} disabled={busy} onPress={() => out(s)} />} />)}
+            {!d.items.length ? <Text style={T.small}>{$t("app.screens.Security.no_active_devices", "No active devices.")}</Text> : null}
           </Card>
-          {d.items.filter(s => !s.current).length ? <Btn kind="danger" title="Sign out all other devices" disabled={busy} onPress={others} style={{ marginTop: S.md }} /> : null}
-          <Text style={[T.small, { marginTop: S.md }]}>Don't recognise a device? Sign it out, then turn on two-factor sign-in.</Text>
+          {d.items.filter(s => !s.current).length ? <Btn kind="danger" title={$t("app.screens.Security.sign_out_all_other_devices", "Sign out all other devices")} disabled={busy} onPress={others} style={{ marginTop: S.md }} /> : null}
+          <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.Security.don_t_recognise_a_device_sign_it_out_the", "Don't recognise a device? Sign it out, then turn on two-factor sign-in.")}</Text>
         </>)}
       </Screen>
       {toast}
@@ -153,11 +154,11 @@ export function AccountActivity() {
   const [d, err, reload] = useLoad<{ items: { id: number; at: number; kind: string; detail: string; ip: string }[] }>('/me/security-events');
   return (
     <Screen>
-      <Header title="Account activity" sub="Last 50 security events" />
+      <Header title={$t("app.screens.Security.account_activity", "Account activity")} sub={$t("app.screens.Security.last_50_security_events", "Last 50 security events")} />
       {!d ? <Loading err={err} retry={reload} /> : (
         <Card>
           {d.items.map(e => { const k = EV[e.kind] ?? { label: e.kind, icon: 'clock', tint: C.inkSoft }; return <Row key={e.id} icon={k.icon} tint={k.tint} title={k.label} sub={[e.detail, e.ip, ago(e.at)].filter(Boolean).join(' · ')} />; })}
-          {!d.items.length ? <Text style={T.small}>Nothing yet.</Text> : null}
+          {!d.items.length ? <Text style={T.small}>{$t("app.screens.Security.nothing_yet", "Nothing yet.")}</Text> : null}
         </Card>)}
     </Screen>
   );

@@ -1,0 +1,56 @@
+// R49 multi-layer timeline (owner pictures): 10 tracks on one time axis; tap an element to move, resize, hide, lock, duplicate,
+// delete or restore it; undo/redo; typed commands (rules, no AI); SRT/VTT export. OFF unless features.videoTimeline is exactly true.
+// Hush: private — only your own media, nothing is published from here. Rendering uses the existing server worker (not here).
+import { t as $t } from '../lib/config';
+import React, { useState } from 'react';
+import { View, Text, Pressable, ScrollView, Share } from 'react-native';
+import { Screen, Header, Btn, Field, Chip } from '../components/UI';
+import { C, T, S } from '../theme/tokens';
+import { useConfig } from '../lib/config';
+import { TRACKS, TRACK_NAMES, hNew, add, move, resize, setHidden, setLocked, duplicate, remove, restore, undo, redo, onTrack, type Hist, type Track, type El } from '../lib/timeline';
+import { parse, apply } from '../lib/editCommands';
+import { toSrt, toVtt } from '../lib/subtitles';
+
+const SEC = 24;   // pixels per second on the axis
+const COL: Record<Track, string> = { video: '#5B6B82', voice: '#2A9D8F', captions: '#E07A2F', translation: '#9D7CD8', motion: '#4A78D0', broll: '#7E5BC2', music: '#3E9A6E', sfx: '#C2577A', animation: '#9A7D62', overlay: '#6F7F95' };
+export function VideoTimeline({ route }: any) {
+  const on = useConfig(x => x.cfg.features.videoTimeline === true); const mode: 'hush' | 'glow' = route?.params?.mode === 'hush' ? 'hush' : 'glow';
+  const [h, setH] = useState<Hist>(() => hNew(Number(route?.params?.duration) || 20, route?.params?.els ?? []));
+  const [sel, setSel] = useState<string | null>(null); const [cmd, setCmd] = useState(''); const [said, setSaid] = useState(''); const [out, setOut] = useState<string | null>(null);
+  if (!on) return <Screen><Header title={$t("app.screens.VideoTimeline.timeline", "Timeline")} /><Text style={T.small}>{$t("app.screens.VideoTimeline.the_timeline_editor_is_turned_off_by_vib", "The timeline editor is turned off by VibeLoop.")}</Text></Screen>;
+  const e = h.now.els.find(x => x.id === sel) ?? null; const W = h.now.duration * SEC;
+  const addOn = (t: Track) => { const n = add(h, { track: t, start: 0, end: Math.min(3, h.now.duration), label: TRACK_NAMES[t] }); setH(n); setSel(n.now.els[n.now.els.length - 1].id); };
+  const cues = () => onTrack(h.now, 'captions').filter(x => !x.hidden).map(x => ({ start: x.start, end: x.end, text: String(x.data?.text ?? x.label) }));
+  return <Screen><View testID="video-timeline">
+    <Header title={$t("app.screens.VideoTimeline.timeline", "Timeline")} sub={`${Math.round(h.now.duration)} s · ${mode === 'hush' ? 'Hush: private, your own media only' : 'Glow'} · tap an item to edit`} />
+    <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}><Btn small kind="ghost" title={$t("app.screens.VideoTimeline.undo", "Undo")} disabled={!h.past.length} onPress={() => setH(undo(h))} /><Btn small kind="ghost" title={$t("app.screens.VideoTimeline.redo", "Redo")} disabled={!h.future.length} onPress={() => setH(redo(h))} /></View>
+    <ScrollView horizontal testID="video-timeline-board" style={{ marginBottom: S.md }}><View>
+      <View style={{ flexDirection: 'row', marginLeft: 92 }}>{Array.from({ length: Math.ceil(h.now.duration / 5) + 1 }, (_, i) => <Text key={i} style={{ width: 5 * SEC, fontSize: 10, color: C.inkSoft }}>{i * 5}s</Text>)}</View>
+      {TRACKS.map(t => <View key={t} style={{ flexDirection: 'row', alignItems: 'center', height: 36 }}>
+        <Pressable onPress={() => addOn(t)} accessibilityRole="button" accessibilityLabel={`Add to ${TRACK_NAMES[t]}`} style={{ width: 88, marginRight: 4 }}><Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '700', color: C.ink }}>{TRACK_NAMES[t]} ＋</Text></Pressable>
+        <View style={{ width: W, height: 30, backgroundColor: C.surface, borderRadius: 6 }}>
+          {onTrack(h.now, t).map(x => <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`${TRACK_NAMES[t]} ${x.label}, ${x.start} to ${x.end} seconds${x.locked ? ', locked' : ''}${x.hidden ? ', hidden' : ''}`} onPress={() => setSel(x.id)}
+            style={{ position: 'absolute', left: x.start * SEC, width: Math.max(8, (x.end - x.start) * SEC), top: 2, bottom: 2, borderRadius: 6, backgroundColor: COL[t], opacity: x.hidden ? 0.35 : 1, borderWidth: sel === x.id ? 2 : 0, borderColor: C.ink, justifyContent: 'center', paddingHorizontal: 4 }}>
+            <Text numberOfLines={1} style={{ color: '#fff', fontSize: 11, fontWeight: '700' }}>{x.locked ? '🔒 ' : ''}{x.label}</Text></Pressable>)}
+        </View></View>)}
+    </View></ScrollView>
+    {e ? <View style={{ gap: S.sm, marginBottom: S.md }}>
+      <Text style={T.h3}>{TRACK_NAMES[e.track]} · {e.label} · {e.start}s–{e.end}s</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        <Chip label="◀ 1s" onPress={() => setH(move(h, e.id, -1))} /><Chip label="1s ▶" onPress={() => setH(move(h, e.id, 1))} />
+        <Chip label={$t("app.screens.VideoTimeline.shorter", "Shorter")} onPress={() => setH(resize(h, e.id, 'end', e.end - 1))} /><Chip label={$t("app.screens.VideoTimeline.longer", "Longer")} onPress={() => setH(resize(h, e.id, 'end', e.end + 1))} />
+        <Chip label={e.hidden ? 'Show' : 'Hide'} active={!!e.hidden} onPress={() => setH(setHidden(h, e.id, !e.hidden))} />
+        <Chip label={e.locked ? 'Unlock' : 'Lock'} active={!!e.locked} onPress={() => setH(setLocked(h, e.id, !e.locked))} />
+        <Chip label={$t("app.screens.VideoTimeline.duplicate", "Duplicate")} onPress={() => setH(duplicate(h, e.id))} />
+        {e.deleted ? <Chip label={$t("app.screens.VideoTimeline.restore", "Restore")} onPress={() => setH(restore(h, e.id))} /> : <Chip label={$t("app.screens.VideoTimeline.delete", "Delete")} onPress={() => { setH(remove(h, e.id)); }} />}
+      </View>
+      {e.track === 'captions' ? <Field value={String(e.data?.text ?? '')} onChangeText={v => setH({ ...h, now: { ...h.now, els: h.now.els.map(x => (x.id === e.id && !x.locked ? { ...x, data: { ...x.data, text: v }, label: v || x.label } : x)) } })} placeholder={$t("app.screens.VideoTimeline.caption_text_any_language", "Caption text (any language)")} maxLength={120} /> : null}
+    </View> : null}
+    <Field value={cmd} onChangeText={setCmd} placeholder={$t("app.screens.VideoTimeline.type_an_edit_bigger_captions_make_a_30_s", "Type an edit: bigger captions · make a 30 second version · remove music · add title: …")} maxLength={120} />
+    <Btn title={$t("app.screens.VideoTimeline.apply", "Apply")} disabled={!cmd.trim()} onPress={() => { const r = apply(h, parse(cmd)); setH(r.h); setSaid(r.said); setCmd(''); }} />
+    {said ? <Text style={[T.small, { marginTop: 6 }]}>{said}</Text> : null}
+    <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.md }}><Btn small kind="ghost" title={$t("app.screens.VideoTimeline.subtitles_srt", "Subtitles (SRT)")} onPress={() => setOut(toSrt(cues()))} /><Btn small kind="ghost" title={$t("app.screens.VideoTimeline.subtitles_vtt", "Subtitles (VTT)")} onPress={() => setOut(toVtt(cues()))} /></View>
+    {out != null ? <View style={{ marginTop: S.sm }}><Text selectable style={[T.small, { fontFamily: 'monospace' }]}>{out || 'No captions yet.'}</Text>{out ? <Btn small kind="ghost" title={$t("app.screens.VideoTimeline.share_subtitle_file_text", "Share subtitle file text")} onPress={() => Share.share({ message: out }).catch(() => {})} /> : null}</View> : null}
+  </View></Screen>;
+}
+export type { El };
