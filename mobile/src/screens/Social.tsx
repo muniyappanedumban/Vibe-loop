@@ -1,3 +1,4 @@
+import { sectionOn } from '../lib/creatorGrowth';
 import { canLike, canComment, controlsOn, COMMENTS_OFF } from '../lib/postInteractions';
 import { TopicsBar } from '../components/TopicsBar';
 import { autoMore, offerMore } from '../lib/topics';
@@ -132,7 +133,8 @@ export function PostCard({ p, navigation, inDetail = false, active = true, onWat
     : (flash(a ? 'Your business is still being verified — you can draft in Ads Manager' : 'Create a business account to advertise (we verify every advertiser)', 'err'), navigation.navigate('Business')))
     .catch(() => { flash('Create a business account to advertise (we verify every advertiser)', 'err'); navigation.navigate('Business'); });
   const p2c = useFeature('post2chat') && online();
-  const ctlOn = useConfig(x => controlsOn(x.cfg.features));   // R44 #6: author's like/comment switches (OFF by default)
+  const ctlOn = useConfig(x => controlsOn(x.cfg.features));
+  const statsOn = useConfig(x => sectionOn({ features: x.cfg.features as any, defaults: (x.cfg as any).defaults }, 'glow', 'creatorAnalytics'));   // R62 (OFF)   // R44 #6: author's like/comment switches (OFF by default)
   const setTurnOff = (k: 'likesOff' | 'commentsOff', v: boolean) => apiCall<any>('PATCH', `/posts/${p.id}`, { [k]: v })
     .then(() => useSocial.setState(x => ({ posts: x.posts.map(q => q.id === p.id ? { ...q, [k]: v } : q) })))
     .catch((e: any) => setNo(e?.message ?? 'Not changed. Please try again.'));
@@ -177,6 +179,7 @@ export function PostCard({ p, navigation, inDetail = false, active = true, onWat
           <Pressable onPress={() => { setMenu(false); navigation.navigate('EditPost', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="wand" size={16} color={C.ink} /><Text style={s.niT}>Edit post · caption, photos, videos</Text></Pressable>
           {(p as any).audience !== 'quiet' && (p as any).audience !== 'circle' ? <Pressable onPress={() => { setMenu(false); openBoost(); }} style={s.niRow} accessibilityRole="button"><Icon name="bolt" size={16} color={C.ink} /><Text style={s.niT}>Boost this · reach more people</Text></Pressable> : null}
           {(p as any).audience !== 'quiet' && (p as any).audience !== 'circle' ? <Pressable onPress={() => { setMenu(false); openAdvertise(); }} style={s.niRow} accessibilityRole="button"><Icon name="chart" size={16} color={C.ink} /><Text style={s.niT}>Advertise this Drop · Adforge campaign</Text></Pressable> : null}
+          {statsOn ? <Pressable onPress={() => { setMenu(false); navigation.navigate('ReachWindows', { postId: p.id, mode: 'glow' }); }} style={s.niRow} accessibilityRole="button"><Icon name="chart" size={16} color={C.ink} /><Text style={s.niT}>Analytics · reach over time</Text></Pressable> : null}
           {ctlOn ? <Pressable onPress={() => setTurnOff('likesOff', canLike(p))} style={s.niRow} accessibilityRole="switch" accessibilityState={{ checked: !canLike(p) }}><Icon name="heart" size={16} color={C.ink} /><Text style={s.niT}>{canLike(p) ? 'Turn off likes' : 'Turn likes back on'}</Text></Pressable> : null}
           {ctlOn ? <Pressable onPress={() => setTurnOff('commentsOff', canComment(p))} style={s.niRow} accessibilityRole="switch" accessibilityState={{ checked: !canComment(p) }}><Icon name="comment" size={16} color={C.ink} /><Text style={s.niT}>{canComment(p) ? 'Turn off comments' : 'Turn comments back on'}</Text></Pressable> : null}
           <Pressable onPress={() => { setNo(null); apiCall('POST', `/posts/${p.id}/archive`).then(() => { setMenu(false); setGone({ reason: 'archived', target: p.id } as any); }).catch((e: any) => setNo(`Not archived. ${e?.message ?? 'Please try again.'}`)); }} style={s.niRow} accessibilityRole="button"><Icon name="eye" size={16} color={C.ink} /><Text style={s.niT}>Archive · only you can see it</Text></Pressable>

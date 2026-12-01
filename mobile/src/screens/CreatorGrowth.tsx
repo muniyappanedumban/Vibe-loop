@@ -66,6 +66,6 @@ export function AudienceGrowth({ route }: any) {
   return <Screen><View testID="audience-growth"><Header title="Audience growth" sub="Grow real followers. A person reviews anything suspicious; nobody is removed automatically." />
     {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
     {q ? <Card><Text style={T.h3}>Audience quality: {q.score ?? '—'}</Text><Text style={T.small}>{showCount(q.suspiciousCount)} accounts look unusual · review: {q.reviewState ?? 'none'}</Text>
-      {!sent && q.reviewState !== 'pending' ? <Btn small kind="ghost" title="Ask for a human review" onPress={() => call('POST', '/me/audience/review-request').then(() => setSent(true)).catch(e => setErr(e?.message ?? 'Not sent'))} style={{ marginTop: S.sm }} /> : <Text style={[T.small, { marginTop: S.sm }]}>Review requested.</Text>}</Card> : null}
+      {!sent && q.reviewState !== 'requested' ? <Btn small kind="ghost" title="Ask for a human review" onPress={() => call('POST', '/me/audience/review-request').then(() => setSent(true)).catch(e => setErr(e?.message ?? 'Not sent'))} style={{ marginTop: S.sm }} /> : <Text style={[T.small, { marginTop: S.sm }]}>Review requested.</Text>}</Card> : null}
   </View></Screen>;
 }
