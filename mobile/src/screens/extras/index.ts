@@ -133,3 +133,7 @@ Object.assign(ADDON_SCREENS, { Saathi });
 // R44 #3 screenshot protection settings (server 753ab2f5; native blocking waits for the owner's expo-screen-capture OK)
 import { ScreenProtection } from '../ScreenProtection';
 Object.assign(ADDON_SCREENS, { ScreenProtection });
+
+// R44 #2 public group chats (features.publicGroups, OFF)
+import { PublicGroups } from '../../chat/screens/PublicGroups';
+Object.assign(ADDON_SCREENS, { PublicGroups });

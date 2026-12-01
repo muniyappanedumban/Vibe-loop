@@ -3,7 +3,9 @@
 // POST /conv/{cid}/owner, PUT /conv/{cid}/community. The server enforces every rule; buttons only show what your role allows.
 import React, { useEffect, useState } from 'react';
 import { View, Text, Share } from 'react-native';
-import { CScreen, CHeader, CCard, CBtn, CRow, CInput, CToggle, CAvatar, useCToast, ct } from '../ui';
+import { CScreen, CHeader, CCard, CBtn, CChip, CRow, CInput, CToggle, CAvatar, useCToast, ct } from '../ui';
+import { useConfig } from '../../lib/config';
+import { CATEGORIES, catLabel, publicGroupsOn, LABEL_GROUP } from '../../lib/publicGroups';
 import { call, online } from '../../lib/api';
 import { chat } from '../useChat';
 import { CollapsibleSection, SectionsToolbar } from '../../components/Collapsible';
@@ -12,10 +14,11 @@ import { outsiderRows } from '../../lib/roomOutsiders';
 
 type Member = { id: string; name: string; handle: string; avatar?: string | null };
 type G = { id: string; title: string; members: Member[]; myRole: 'owner' | 'admin' | 'member'; roles: Record<string, string>; purpose: string; photo?: string | null;
-  onlyAdminsPost: boolean; approval: boolean; community: { id: string; name: string } | null; endsAt?: number | null; closed?: boolean };
+  onlyAdminsPost: boolean; approval: boolean; community: { id: string; name: string } | null; endsAt?: number | null; closed?: boolean ; visibility?: 'private' | 'public'; category?: string | null };
 
 export function GroupInfo({ navigation, route }: any) {
   const id = route?.params?.id; const { toast, show } = useCToast();
+  const pubOn = useConfig(x => publicGroupsOn(x.cfg.features));   // R44 #2 (OFF)
   const [g, setG] = useState<G | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [title, setTitle] = useState(''); const [purpose, setPurpose] = useState(''); const [towns, setTowns] = useState<{ id: string; name: string; role?: string }[]>([]);
   const load = () => { if (!online()) { setErr('Group info needs a connection.'); return; } setErr(null);
@@ -38,7 +41,16 @@ export function GroupInfo({ navigation, route }: any) {
         <CToggle label="Only admins can post" value={g.onlyAdminsPost} onChange={v => act(() => call('PATCH', `/conv/${id}/group`, { onlyAdminsPost: v }))} />
         <CToggle label="Only admins can add people" value={g.approval} onChange={v => act(() => call('PATCH', `/conv/${id}/group`, { approval: v }))} />
         <CBtn small title="Save" disabled={busy || !title.trim()} onPress={() => act(() => call('PATCH', `/conv/${id}/group`, { title: title.trim(), purpose }), 'Saved')} />
+        {pubOn || g.visibility === 'public' ? <View style={{ marginTop: 8 }}>
+          <Text style={ct.tiny}>WHO CAN FIND THIS GROUP</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>
+            <CChip label="Private · invite only" active={g.visibility !== 'public'} onPress={() => act(() => call('PUT', `/conv/${id}/visibility`, { visibility: 'private' }), 'Now private')} />
+            {pubOn ? <CChip label={LABEL_GROUP} active={g.visibility === 'public'} onPress={() => act(() => call('PUT', `/conv/${id}/visibility`, { visibility: 'public', category: g.category ?? 'other' }), 'Anyone can find it now')} /> : null}
+          </View>
+          {g.visibility === 'public' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{CATEGORIES.map(c => <CChip key={c} label={catLabel(c)} active={g.category === c} onPress={() => act(() => call('PUT', `/conv/${id}/visibility`, { visibility: 'public', category: c }))} />)}</View> : null}
+        </View> : null}
       </CCard> : g.purpose ? <CCard style={{ marginBottom: 10 }}><Text style={ct.small}>{g.purpose}</Text></CCard> : null}
+      {admin && g.visibility === 'public' ? <GroupBans cid={id} /> : null}
       </CollapsibleSection>
       <CollapsibleSection hush screen="GroupInfo" id="members" index={0} title="Members" summary={g.members.length + 1}>
       <CCard style={{ marginBottom: 10 }}>
@@ -48,7 +60,7 @@ export function GroupInfo({ navigation, route }: any) {
           <CRow key={m.id} title={m.name} sub={[`@${m.handle.replace(/^@/, '')}`, label(m.id)].filter(Boolean).join(' · ')} right={
             <View style={{ flexDirection: 'row', gap: 6 }}>
               {owner ? <CBtn small kind="ghost" title={r === 'admin' ? 'Remove admin' : 'Make admin'} onPress={() => act(() => call('PUT', `/conv/${id}/admins/${m.id}`, { admin: r !== 'admin' }))} /> : null}
-              {admin && r !== 'owner' && (owner || r !== 'admin') ? <CBtn small kind="coral" title="Remove" onPress={() => act(() => call('DELETE', `/conv/${id}/members/${m.id}`), 'Removed')} /> : null}
+              {admin && r !== 'owner' && (owner || r !== 'admin') ? <><CBtn small kind="coral" title="Remove" onPress={() => act(() => call('DELETE', `/conv/${id}/members/${m.id}`), 'Removed')} />{g.visibility === 'public' ? <CBtn small kind="coral" title="Ban" onPress={() => act(() => call('PUT', `/conv/${id}/bans/${m.id}`, { reason: 'admin' }), 'Banned · they can’t come back')} /> : null}</> : null}
             </View>} />); })}
       </CCard>
       </CollapsibleSection>
@@ -153,4 +165,14 @@ export function RoomsPanel({ cid, members, admin, navigation }: { cid: string; m
       {toast}
     </CCard>
   );
+}
+
+/** R44 #2: people banned from a public group chat (owner/admin). A ban removes them and stops re-adding, requests and codes. */
+export function GroupBans({ cid }: { cid: string }) {
+  const [rows, setRows] = useState<{ id: string; name?: string; reason?: string; at?: number }[] | null>(null); const [err, setErr] = useState<string | null>(null);
+  const load = () => call<any>('GET', `/conv/${cid}/bans`).then(r => setRows(Array.isArray(r) ? r : r?.items ?? [])).catch(e => setErr(e.message));
+  useEffect(() => { load(); }, [cid]);
+  if (!rows?.length && !err) return null;
+  return <CCard style={{ marginBottom: 10 }}><Text style={[ct.h3, { marginBottom: 6 }]}>Banned</Text>{err ? <Text style={ct.small}>{err}</Text> : null}
+    {(rows ?? []).map(b => <CRow key={b.id} icon="user" title={b.name ?? b.id} sub={b.reason ?? ''} right={<CBtn small kind="ghost" title="Unban" onPress={() => call('DELETE', `/conv/${cid}/bans/${b.id}`).then(load).catch(e => setErr(e.message))} />} />)}</CCard>;
 }

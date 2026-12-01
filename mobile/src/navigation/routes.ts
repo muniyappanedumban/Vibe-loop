@@ -101,6 +101,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'StatusView', folder: '60a-vibe-view', query: 'id=st_u1' },
   { name: 'StatusCompose', folder: '60-new-vibe' },
   { name: 'Towns', folder: '61-towns' },
+  { name: 'PublicGroups', folder: '61c-public-groups' },
   { name: 'TownRoom', folder: '62-town-room', query: 'id=town_cbe' },
   { name: 'CreateTown', folder: '63-create-town' },
   { name: 'ChatMe', folder: '64-chat-me' },
