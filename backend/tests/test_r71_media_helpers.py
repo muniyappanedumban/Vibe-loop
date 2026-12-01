@@ -1,0 +1,37 @@
+"""R71 area 12: cover candidates + denoise/loudness — OFF by default (404, fields ignored), owner-only, stored once."""
+from app import config, media_helpers as MH, render as R
+from app.config_resolver import BASE
+from app.db import SessionLocal
+from app import models as M
+
+
+def test_off_by_default_and_registered():
+    from app import feature_registry as FR
+    assert BASE["features"]["mediaHelpers"] is False and "mediaHelpers" in FR.NEW_OFF
+
+
+def test_times_skip_ends_and_score_prefers_bright_sharp():
+    assert MH.times(10) == [1.0, 2.6, 4.2, 5.8, 7.4, 9.0] and MH.times(0) == [0.3]
+    good = MH.score("lavfi.signalstats.YAVG=128\nlavfi.blur=0.5"); dark = MH.score("lavfi.signalstats.YAVG=8\nlavfi.blur=9")
+    assert 0 <= dark < good <= 1
+
+
+def test_audio_filters_only_from_the_keys():
+    assert MH.audio_filters({}) == []
+    assert MH.audio_filters({"denoise": True, "loudness": "auto"})[0].startswith("afftdn") and "loudnorm" in MH.audio_filters({"loudness": "auto"})[0]
+    cmd = R.build_cmd("in.mp4", "o.mp4", {"speed": 2, "denoise": True}, True)
+    af = cmd[cmd.index("-af") + 1]; assert af.startswith("atempo") and "afftdn" in af
+    assert "-af" not in R.build_cmd("in.mp4", "o.mp4", {"denoise": "yes"}, True)   # only a real true
+
+
+def test_endpoint_off_404_owner_only_and_cached(client, riya, monkeypatch):
+    from tests.conftest import login
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
+    with SessionLocal() as db:
+        db.merge(M.MediaFile(id="mhvid000000000000000001", owner_id="usr_riya", mime="video/mp4", size=10, kind="video", public=True, duration_sec=5, scan_status="clean")); db.commit()
+    assert client.post("/media/mhvid000000000000000001/thumbnails", headers=riya).status_code == 404       # switch OFF
+    monkeypatch.setitem(BASE["features"], "mediaHelpers", True)
+    assert client.post("/media/mhvid000000000000000001/thumbnails", headers=login(client, "u2@demo.vibeloop.app")).status_code == 404   # not theirs
+    with SessionLocal() as db: db.merge(M.KV(ns=MH.NS, key="mhvid000000000000000001", value={"candidates": [{"at": 1.0, "url": "/media/x.jpg", "score": 0.9}]})); db.commit()
+    r = client.post("/media/mhvid000000000000000001/thumbnails", headers=riya)
+    assert r.status_code == 200 and r.json()["candidates"][0]["score"] == 0.9                                 # stored: no second run
