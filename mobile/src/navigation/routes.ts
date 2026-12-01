@@ -237,6 +237,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'GameLagori', folder: '207q-lagori' },
   { name: 'GameAntakshari', folder: '207q-antakshari' },
   { name: 'GameDraw', folder: '207q-drawguess' },
+  { name: 'GameWordChain', folder: '207q-wordchain' },
   { name: 'GameConsole', folder: '207a-game-console' },
   { name: 'ChatGamesList', folder: '207f-chat-games' },
   { name: 'GameGrid', folder: '207b-game-grid' },

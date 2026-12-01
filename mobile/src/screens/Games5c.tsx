@@ -10,7 +10,7 @@ import { useReduceMotion } from '../lib/motion';
 import { SKILL, skNew, skTap, meterAt, type SkillId } from '../lib/games5/skill';
 import { RACE, raceNew, raceMove, throwValue, type RaceId } from '../lib/games5/race';
 import { kabaddiRaid, khoTag, lagoriKnock, lagoriRebuilt, addScore, type TeamScore } from '../lib/games5/team';
-import { chains } from '../lib/games5/words';
+import { chains, lastLetter, CHAIN_WORDS, wordsFor } from '../lib/games5/words';
 import { WORDS, pixNew, pixToggle, pixClear } from '../lib/games5/pixel';
 import { isRight } from '../lib/games5/content';
 
@@ -78,14 +78,18 @@ export const GameLagori = () => <TeamRound id="lagori" title="Lagori" a={['Throw
   play={(aim, hold) => { const down = lagoriKnock(aim / 5); return lagoriRebuilt(down, 14 - hold) ? [1, 0] : [0, 1]; }} how="Knock the seven stones, then rebuild them before the taggers get you. A better aim knocks more stones but takes longer to rebuild." />;
 
 export function GameAntakshari() {
-  const on = useAllowed('antakshari'); const [lines, setLines] = useState<{ t: string; by: 0 | 1 }[]>([]); const [txt, setTxt] = useState(''); const [err, setErr] = useState('');
+  const on = useAllowed('antakshari'); const [lines, setLines] = useState<{ t: string; by: 0 | 1; pass?: boolean }[]>([]); const [txt, setTxt] = useState(''); const [err, setErr] = useState('');
   if (!on) return <Off title="Antakshari" />;
-  const team = (lines.length % 2) as 0 | 1; const prev = lines[lines.length - 1]?.t ?? '';
-  return <Screen><View testID="game-antakshari"><Header title="Antakshari" sub={`Team ${team ? 'B' : 'A'} · ${lines.filter(l => l.by === 0).length} – ${lines.filter(l => l.by === 1).length}`} />
+  const team = (lines.length % 2) as 0 | 1; const prev = [...lines].reverse().find(l => !l.pass)?.t ?? ''; const need = prev ? lastLetter(prev).toUpperCase() : '';
+  return <Screen><View testID="game-antakshari"><Header title="Antakshari" sub={`Team ${team ? 'B' : 'A'} · ${lines.filter(l => l.by === 0 && !l.pass).length} – ${lines.filter(l => l.by === 1 && !l.pass).length}`} />
     <Text style={T.small}>Sing a line that starts with the last letter of the other team’s line, then type the first words here. The app checks the letter only; songs are never played or stored. Sing songs you wrote or that you may sing.</Text>
-    <View testID="game-antakshari-board" style={{ marginVertical: S.md }}>{lines.slice(-6).map((l, i) => <Text key={i} style={T.small}>{l.by ? 'B' : 'A'}: {l.t}</Text>)}</View>
+    <View testID="game-antakshari-board" style={{ marginVertical: S.md, alignItems: 'center' }}>
+      <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: team ? '#E0F2F1' : '#FFF4D6', alignItems: 'center', justifyContent: 'center', marginBottom: S.sm }}><Text style={{ fontSize: 44, fontWeight: '800', color: C.ink }} accessibilityLabel={need ? `Next letter ${need}` : 'Any letter'}>{need || '★'}</Text></View>
+      <Text style={T.small}>{need ? `Team ${team ? 'B' : 'A'}: start with “${need}”` : `Team ${team ? 'B' : 'A'} starts: any line`}</Text>
+      {lines.slice(-6).map((l, i) => <Text key={i} style={[T.small, { alignSelf: 'stretch' }]}>{l.by ? 'B' : 'A'}: {l.pass ? 'passed' : l.t}</Text>)}</View>
     <Field value={txt} onChangeText={t => { setTxt(t); setErr(''); }} placeholder="First words of your line" maxLength={80} />
     {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
+    <Btn small kind="ghost" title={`Pass to Team ${team ? 'A' : 'B'}`} onPress={() => { setLines([...lines, { t: '', by: team, pass: true }]); setTxt(''); setErr(''); }} style={{ marginBottom: S.sm }} />
     <Btn title="Done singing" disabled={!txt.trim()} onPress={() => { if (!chains(prev, txt)) return setErr('That doesn’t start with the right letter'); setLines([...lines, { t: txt.trim(), by: team }]); setTxt(''); }} />
   </View></Screen>;
 }
@@ -102,5 +106,24 @@ export function GameDraw() {
       : <><Field value={g} onChangeText={setG} placeholder="Your guess" maxLength={30} /><Btn title="Guess" disabled={!g.trim()} onPress={() => { setMsg(isRight(g, word) ? `Right! It was ${word}` : 'Not yet — try again'); setG(''); }} />
         <Btn small kind="ghost" title="New word" onPress={() => { setWord(WORDS[Math.floor(Math.random() * WORDS.length)]); setP(pixNew(16)); setShow(true); setMsg(''); }} style={{ marginTop: S.sm }} /></>}
     {msg ? <Text style={T.small}>{msg}</Text> : null}
+  </View></Screen>;
+}
+
+/** Word Chain on one phone (R51; the in-chat version stays in ChatGames). Tap a word or type your own; each word starts with the last letter of the one before. */
+export function GameWordChain() {
+  const on = useAllowed('wordchain'); const [used, setUsed] = useState<string[]>([]); const [txt, setTxt] = useState(''); const [err, setErr] = useState('');
+  if (!on) return <Off title="Word Chain" />;
+  const prev = used[used.length - 1] ?? ''; const need = prev ? lastLetter(prev).toUpperCase() : ''; const offer = wordsFor(prev, used);
+  const play = (w: string) => { const v = w.trim().toLowerCase(); if (!chains(prev, v)) return setErr(`Start with “${need}”`); if (used.includes(v)) return setErr('Already used'); setUsed([...used, v]); setTxt(''); setErr(''); };
+  return <Screen><View testID="game-wordchain"><Header title="Word Chain" sub={`${used.length} words · Player ${(used.length % 2) + 1}`} />
+    <View testID="game-wordchain-board" style={{ alignItems: 'center', marginVertical: S.md }}>
+      <View style={{ width: 96, height: 96, borderRadius: 24, backgroundColor: '#EEF2FF', alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-4deg' }] }}><Text style={{ fontSize: 44, fontWeight: '800', color: C.ink }}>{need || '★'}</Text></View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center', marginTop: S.md }}>{used.slice(-8).map((w, i) => <Text key={i} style={{ paddingHorizontal: S.sm, paddingVertical: 4, borderRadius: 10, backgroundColor: i % 2 ? '#E0F2F1' : '#FFF4D6', color: C.ink, fontWeight: '700' }}>{w}</Text>)}</View>
+    </View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, justifyContent: 'center', marginBottom: S.sm }}>{offer.map(w => <Btn key={w} small kind="ghost" title={w} onPress={() => play(w)} />)}</View>
+    <Field value={txt} onChangeText={t => { setTxt(t); setErr(''); }} placeholder={need ? `A word starting with ${need}` : 'Any word to start'} maxLength={30} />
+    {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
+    <Btn title="Play word" disabled={!txt.trim()} onPress={() => play(txt)} />
+    {used.length ? <Btn kind="ghost" title="New game" onPress={() => { setUsed([]); setErr(''); }} style={{ marginTop: S.sm }} /> : null}
   </View></Screen>;
 }
