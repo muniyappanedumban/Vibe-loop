@@ -113,16 +113,20 @@ def cpu_reply(gid: str) -> None:
     then the row is locked again and the answer applied only if nobody changed the game meanwhile. Always the hardest level (owner)."""
     from .db import SessionLocal
     from .game_rules import chess_ai
-    from . import config_resolver as _R
     import secrets as _s
     with SessionLocal() as db:
         g = db.get(M.GameSession, gid)
         if not g or g.status != "open" or g.turn != CPU.rstrip(":"): return
         v, st = g.version, dict(g.state or {})
-        ms = (_R.resolve(db, None).get("limits") or {}).get("chessComputerMs")
+        try:
+            from .games_tuning import tuning                            # vibeloop5's admin-only store (never in /app-config)
+            t = tuning(db, "chess") or {}
+        except ImportError: t = {}
+        ms, lv = t.get("timeBudgetMs"), t.get("strength")
+        lv = lv if isinstance(lv, int) and not isinstance(lv, bool) and 1 <= lv <= 5 else 5   # owner: the hardest unless staff tune it
         db.rollback()                                                   # nothing held while it thinks
         ms = ms if isinstance(ms, int) and not isinstance(ms, bool) and 200 <= ms <= 3000 else 900
-        m = chess_ai.best_move(st, 5, _s.SystemRandom(), ms)
+        m = chess_ai.best_move(st, lv, _s.SystemRandom(), ms)
         g = db.get(M.GameSession, gid, with_for_update=True, populate_existing=True)
         if not g or g.version != v or g.status != "open" or g.turn != CPU.rstrip(":"): db.rollback(); return
         new, nxt, result = RULES[g.game].check(dict(g.state), CPU.rstrip(":"), {"uci": m})

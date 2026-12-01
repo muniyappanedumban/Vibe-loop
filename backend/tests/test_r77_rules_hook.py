@@ -55,7 +55,8 @@ def test_real_rules_moksha_patam_waits_then_plays(client, riya, monkeypatch):
 def test_chess_against_the_computer(client, riya, monkeypatch):
     if "chess" not in G.RULES: return
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "chatGames", True); monkeypatch.setitem(BASE["features"], "game_chess", True)
-    from app.config_resolver import BASE as _B; monkeypatch.setitem(_B["limits"], "chessComputerMs", 200)
+    import sys, types as _t
+    monkeypatch.setitem(sys.modules, "app.games_tuning", _t.SimpleNamespace(tuning=lambda db, g: {"timeBudgetMs": 200}))
     g = client.post("/games/computer", headers=riya, json={"game": "chess", "level": 1}); assert g.status_code == 200, g.text; g = g.json()
     assert g["players"][1] == "computer" and g["convId"].startswith("solo:") and "level" not in str(g)
     r = client.post(f"/games/{g['id']}/move", headers=riya, json={"version": g["version"], "move": {"uci": "e2e4"}}); assert r.status_code == 200, r.text
@@ -63,3 +64,8 @@ def test_chess_against_the_computer(client, riya, monkeypatch):
     from tests.conftest import login
     assert client.get(f"/games/{g['id']}", headers=login(client, "u2@demo.vibeloop.app")).status_code == 404
     with SessionLocal() as db: db.query(M.GameSession).filter(M.GameSession.id == g["id"]).delete(); db.commit()
+
+
+def test_the_thinking_time_never_reaches_the_app(client, riya):
+    t = client.get("/app-config", headers=riya).text
+    assert not any(k in t for k in ("chessComputerMs", "timeBudgetMs", "strength", "difficulty"))
