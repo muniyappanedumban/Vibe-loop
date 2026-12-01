@@ -114,6 +114,13 @@ SETTINGS = [
     _s("limits.commentVideoMaxSec", "global", "Longest video reply in comments (seconds)", "int", 30, False, min=5, max=120),
     _s("limits.autoHideReports", "global", "Auto-hide a post after N reports (0 = off)", "int", 5, True, min=0, max=1000),
 ]
+# R78 (owner 2 Dec): games competition / rewards / passports / internships, per mode; each also needs its master features.<key> (r78_rewards).
+for _m in ("hush", "glow"):
+    for _k, _l in (("competitions", "Competitions"), ("gameRewards", "Game rewards"), ("rewardBadge", "Badge rewards"), ("rewardSkin", "Skin rewards"),
+                   ("rewardCoupon", "Coupon rewards"), ("rewardGift", "Gift rewards"), ("rewardCash", "Wallet cash rewards (legal check first)"),
+                   ("gamingPassport", "Gaming passport"), ("proPassport", "Professional passport"), ("internships", "Internship programme"),
+                   ("assessments", "Assessment centre"), ("winnerDetails", "Winner details collection")):
+        SETTINGS.append(_s(f"defaults.{_m}.r78.{_k}", _m, f"{_l} ({_m.capitalize()})", "bool", False))
 import importlib as _il
 for _n in range(2, 18):  # add-on batches contribute their own switches
     try: SETTINGS += _il.import_module(f".addons.addon_settings_b{_n}", __package__).SETTINGS
