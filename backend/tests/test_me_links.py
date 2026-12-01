@@ -56,6 +56,6 @@ def test_links_resolve_hidden_account_and_default_port(client, riya):
     rid = client.get("/me", headers=riya).json()["id"]
     with SessionLocal() as db:
         x = db.get(M.User, rid); x.profile = {**(x.profile or {}), "hidden": True}; db.commit()
-    stranger = u(client, "u9")
+    stranger = u(client, "u2")   # a seeded person who is not riya's friend (seed: riya is friends with u1, u3, u4, u6)
     assert client.get("/links/resolve", headers=stranger, params={"url": "vibeloop://@riya"}).status_code == 404
     assert client.get("/links/resolve", headers=riya, params={"url": "vibeloop://@riya"}).status_code == 200      # yourself
