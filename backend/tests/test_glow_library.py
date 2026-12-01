@@ -38,3 +38,25 @@ def test_blocked_or_suspended_authors_leave_the_library(client, admin, riya, how
     else:
         with SessionLocal() as db: db.get(M.User, "u5").suspended = True; db.commit()
     assert has() == [False, False]
+
+
+def test_saved_costs_the_same_for_fifty_as_for_one(client, riya, monkeypatch):
+    """vibeloop5 MED: no query per Drop."""
+    from sqlalchemy import event
+    from app.config_resolver import BASE
+    from app import config
+    from app.db import SessionLocal, engine
+    from app import models as M
+    monkeypatch.setitem(BASE["features"], "library", True); monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 300)
+    def cost(n):
+        with SessionLocal() as db:
+            for i in range(n):
+                db.merge(M.Post(id=f"lib_q{i}", author_id=f"u{1 + i % 5}", kind="thought", text="q")); db.merge(M.Edge(user_id="usr_riya", kind="save", target=f"lib_q{i}"))
+            db.commit()
+        client.get("/me/library/saved", headers=riya)       # warm
+        asked = []; f = lambda *a: asked.append(1); event.listen(engine, "before_cursor_execute", f)
+        try: r = client.get("/me/library/saved", headers=riya); assert r.status_code == 200
+        finally: event.remove(engine, "before_cursor_execute", f)
+        return len(asked)
+    one = cost(1); fifty = cost(50)
+    assert fifty <= one + 3, (one, fifty)

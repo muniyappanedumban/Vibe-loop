@@ -23,16 +23,36 @@ def _on(db: Session, u: M.User):
 @router.get("/me/library/history")
 def history(cursor: int | None = Query(None, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
-    from .glow_visible import Viewer
-    V = Viewer(db, u)   # blocks both ways and suspended accounts, as everywhere else
     from .serial import posts_json
-    q = select(PostView.post_id, func.max(PostView.last_at).label("t")).where(PostView.viewer_id == u.id).group_by(PostView.post_id)
-    if cursor: q = q.having(func.max(PostView.last_at) < cursor)
-    rows = db.execute(q.order_by(func.max(PostView.last_at).desc()).limit(40)).all()
-    ps = [(p, t) for p, t in ((db.get(M.Post, pid), t) for pid, t in rows) if V.post(p)]
+    PAGE, got, cur, more = 40, [], cursor, True
+    for _ in range(5):          # a page is filled from up to 5 batches, so hidden Drops don't make it short (a fixed number of queries each)
+        q = select(PostView.post_id, func.max(PostView.last_at).label("t")).where(PostView.viewer_id == u.id).group_by(PostView.post_id)
+        if cur: q = q.having(func.max(PostView.last_at) < cur)
+        rows = db.execute(q.order_by(func.max(PostView.last_at).desc()).limit(PAGE)).all()
+        more = len(rows) == PAGE
+        if rows: cur = rows[-1][1]
+        got += [(pid, t) for pid, t in rows if pid in _visible(db, u, [r[0] for r in rows])]
+        if len(got) >= PAGE or not more: break
+    got = got[:PAGE]; by = _posts(db, [pid for pid, _ in got])
+    ps = [(by[pid], t) for pid, t in got if pid in by]
     items = posts_json(db, [p for p, _ in ps], u)
     for it, (_, t) in zip(items, ps): it["watchedAt"] = t
-    return {"items": items, "next": rows[-1][1] if len(rows) == 40 else None}
+    return {"items": items, "next": (ps[-1][1] if len(got) == PAGE else cur) if more else None}
+
+
+def _visible(db: Session, u: M.User, ids: list) -> set:
+    """One batched answer (feed.viewable_posts: blocks both ways, suspended and leaving authors, audience): no query per Drop."""
+    from .routes_feed import viewable_posts
+    from .leaving import leaving_ids
+    ok = viewable_posts(db, ids, u)
+    if not ok: return ok
+    away = leaving_ids(db)
+    authors = dict(db.execute(select(M.Post.id, M.Post.author_id).where(M.Post.id.in_(ok))).all())
+    sus = set(db.scalars(select(M.User.id).where(M.User.id.in_(set(authors.values())), M.User.suspended == True)))  # noqa: E712
+    return {i for i in ok if authors.get(i) not in sus and (authors.get(i) not in away or authors.get(i) == u.id)}
+
+
+def _posts(db: Session, ids: list) -> dict: return {p.id: p for p in db.scalars(select(M.Post).where(M.Post.id.in_(ids or [""])))}
 
 @router.delete("/me/library/history")
 def clear_history(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -42,9 +62,8 @@ def clear_history(u: M.User = Depends(current_user), db: Session = Depends(get_d
 @router.get("/me/library/saved")
 def saved(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
-    from .glow_visible import Viewer
-    V = Viewer(db, u)   # blocks both ways and suspended accounts, as everywhere else
     from .serial import posts_json
     ids = [e.target for e in db.scalars(select(M.Edge).where(M.Edge.user_id == u.id, M.Edge.kind == "save").order_by(M.Edge.at.desc()).limit(200))]
-    ps = [p for p in (db.get(M.Post, i) for i in ids) if V.post(p)]
+    ok = _visible(db, u, ids); by = _posts(db, [i for i in ids if i in ok])
+    ps = [by[i] for i in ids if i in by]
     return {"items": posts_json(db, ps, u)}
