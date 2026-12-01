@@ -80,7 +80,8 @@ def report(month: str = Query(..., pattern=r"^\d{4}-\d{2}$"), format: str = Quer
 
 class Canned(BaseModel):
     id: str = Field(pattern=r"^[a-z0-9_-]{2,32}$"); title: str = Field(min_length=2, max_length=60); text: str = Field(min_length=2, max_length=1000)
-    texts: dict[str, str] = Field(default_factory=dict, max_length=13)  # EM-07: the same reply in other languages {ta: …, hi: …}; `text` is the fallback
+    texts: dict[str, str] = Field(default_factory=dict, max_length=23)  # EM-07: the same reply in other languages {ta: …, hi: …}; `text` is the fallback
+    on: bool = True                                                     # R67: a template can be switched off without deleting it
 
 @router.get("/admin/speakup/canned")
 def get_canned(a: M.User = Depends(SUP), db: Session = Depends(get_db)):
@@ -91,5 +92,8 @@ def put_canned(items: list[Canned], a: M.User = Depends(SUP), db: Session = Depe
     if len(items) > 50: raise HTTPException(400, "At most 50 canned replies")
     if len({i.id for i in items}) != len(items): raise HTTPException(400, "Duplicate id")
     v = [i.model_dump() for i in items]
-    db.merge(M.KV(ns="support", key="canned", value={"items": v})); audit(db, a.handle, "speakup.canned", ",".join(i.id for i in items)[:300]); db.commit()
+    r = db.get(M.KV, ("support", "canned")); old = (r.value if r else None) or {}
+    hist = [{"at": M.now_ms(), "by": a.handle, "items": old.get("items", [])}, *(old.get("history") or [])][:20] if old.get("items") else (old.get("history") or [])
+    ver = int(old.get("version") or 0) + 1                               # R67: versioned, the last 20 kept
+    db.merge(M.KV(ns="support", key="canned", value={"items": v, "version": ver, "history": hist})); audit(db, a.handle, "speakup.canned", f"v{ver} " + ",".join(i.id for i in items)[:280]); db.commit()
     return v
