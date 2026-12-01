@@ -47,7 +47,7 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
         if p.kind not in ("photo", "carousel", "motion"): raise HTTPException(400, "This post type has no photos or videos")
         urls = [m.url for m in b.media]
         old = [m["url"] for m in (p.media or ([{"url": p.media_url}] if p.media_url else []))]
-        media = check_media_list(db, u, urls, setting(db, "limits.maxPhotosPerPost", u), setting(db, "limits.postVideoMaxSec", u)) or []
+        media = check_media_list(db, u, urls, setting(db, "limits.maxPhotosPerPost", u), setting(db, "limits.postVideoMaxSec", u), publish=p.publish_at is None) or []
         if old[:1] != urls[:1]: p.edit = None  # trim/speed belonged to the old first video
         p.media, p.media_url, p.media_kind, p.slides = media, media[0]["url"], media[0]["kind"], (len(media) if len(media) > 1 else None)
         if p.kind != "motion": p.kind = "carousel" if len(media) > 1 else "photo"

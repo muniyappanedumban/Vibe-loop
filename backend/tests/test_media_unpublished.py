@@ -124,3 +124,22 @@ def test_held_evidence_opens_only_through_its_case(client, riya, admin, place):
     with SessionLocal() as db: db.get(M.MediaFile, up["id"]).scan_status = "pending"; db.commit()
     tid = client.get("/speakup/mine", headers=riya).json()[0]["id"]
     assert get(client, up["url"], admin).status_code == 404 and client.get(f"/admin/case-files/ticket/{tid}/{up['url'][7:]}", headers=admin).status_code == 200
+
+def test_a_scheduled_posts_file_opens_when_the_post_goes_live(client, riya, place, monkeypatch):
+    from app import routes_schedule as RS
+    monkeypatch.setattr(RS, "check_publish_at", lambda db, u, at, **k: int(at))
+    up = place.upload(client, riya); at = M.now_ms() + 3_600_000
+    r = client.post("/posts", json={"kind": "photo", "text": "later", "mediaUrl": up["url"], "publishAt": at}, headers=riya); assert r.status_code == 200, r.text
+    assert row(up["id"])[0] is False and not opens(client, up["url"])
+    with SessionLocal() as db: db.query(M.Post).filter_by(id=r.json()["id"]).update({"publish_at": 1}); db.commit(); RS.publish_due(db)
+    assert row(up["id"])[0] is True and opens(client, up["url"])
+
+def test_a_file_sent_privately_before_go_live_stays_closed_and_the_author_is_told(client, riya, place, monkeypatch):
+    from app import routes_schedule as RS
+    monkeypatch.setattr(RS, "check_publish_at", lambda db, u, at, **k: int(at))
+    up = place.upload(client, riya); r = client.post("/posts", json={"kind": "photo", "text": "later", "mediaUrl": up["url"], "publishAt": M.now_ms() + 3_600_000}, headers=riya)
+    report(client, riya, up["url"])      # used privately meanwhile
+    with SessionLocal() as db:
+        db.query(M.Post).filter_by(id=r.json()["id"]).update({"publish_at": 1}); db.commit(); RS.publish_due(db)
+        assert db.query(M.Notice).filter_by(user_id="usr_riya", title="A photo or video of your scheduled post stayed private").count() == 1
+    assert row(up["id"])[0] is False and not opens(client, up["url"])
