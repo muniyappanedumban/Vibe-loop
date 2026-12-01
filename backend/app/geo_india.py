@@ -18,6 +18,7 @@ from . import models as M
 from .security import audit
 from .perms import perm
 
+from .ratelimit import ip_limit as _ip_limit   # security O3
 router = APIRouter()
 CFG = perm("config")
 PIN = re.compile(r"^[1-9][0-9]{5}$")
@@ -80,7 +81,7 @@ def districts(code: str, db: Session = Depends(get_db)):
     if not db.get(GeoState, code.upper()): raise HTTPException(404, "Unknown state")
     return [{"id": d.id, "name": d.name, "demo": d.demo} for d in db.scalars(select(GeoDistrict).where(GeoDistrict.state_code == code.upper()).order_by(GeoDistrict.name))]
 
-@router.get("/geo/pin/{pin}")
+@router.get("/geo/pin/{pin}", dependencies=[Depends(_ip_limit("geo"))])
 def pin_lookup(pin: str, db: Session = Depends(get_db)):
     if not PIN.match(pin): raise HTTPException(400, "A PIN code is 6 digits and doesn't start with 0")
     ensure_seed(db); p = db.get(GeoPin, pin)
@@ -190,6 +191,6 @@ def set_region(b: RegionIn, u: M.User = Depends(current_user), db: Session = Dep
     audit(db, u.handle, "me.region", f"{st} {did or '-'} {b.pin or '-'}"); db.commit()
     return my_region(u, db)
 
-@router.get("/geo/zones-of")
+@router.get("/geo/zones-of", dependencies=[Depends(_ip_limit("geo"))])
 def zones_of(state: str = "", district: str = "", pin: str = "", country: str = "IN", db: Session = Depends(get_db)):
     return chain(db, country.upper()[:2], state.upper()[:4], district[:90], pin[:6])
