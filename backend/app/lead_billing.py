@@ -180,11 +180,13 @@ def _pdf(title: str, header: list[str], rows: list[list[str]]) -> bytes:
     from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph
     from reportlab.lib.styles import getSampleStyleSheet
     buf = io.BytesIO(); doc = SimpleDocTemplate(buf, pagesize=landscape(A4), title=title)
-    st = getSampleStyleSheet(); body = st["BodyText"]; body.fontSize = 7
+    from .pdf_fonts import ready, markup, BASE
+    st = getSampleStyleSheet(); body = st["BodyText"]; body.fontSize = 7; head = st["Heading3"]
+    if ready(): body.fontName = BASE; head.fontName = BASE   # Noto: Tamil/Hindi/Telugu glyphs (R21-font)
     import re; bad = re.compile(r"[\x00-\x08\x0B\x0C\x0E-\x1F]")
-    data = [[Paragraph(escape(h), body) for h in header]] + [[Paragraph(escape(bad.sub("", str(v)))[:300], body) for v in r] for r in rows]
+    data = [[Paragraph(markup(h), body) for h in header]] + [[Paragraph(markup(bad.sub("", str(v))[:300]), body) for v in r] for r in rows]
     t = Table(data, repeatRows=1); t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.25, colors.grey), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EEF0F6"))]))
-    doc.build([Paragraph(escape(title), st["Heading3"]), t]); return buf.getvalue()
+    doc.build([Paragraph(markup(title), head), t]); return buf.getvalue()
 
 def export_bytes(fmt: str, title: str, header: list[str], rows: list[list[str]]) -> tuple[bytes, str]:
     if fmt == "xlsx": return _xlsx(header, rows), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
