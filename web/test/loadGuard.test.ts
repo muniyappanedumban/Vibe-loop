@@ -17,3 +17,7 @@ test('a failing submission frees the lock', async () => {
   const one = once(); await assert.rejects(one(async () => { throw new Error('x'); }));
   assert.deepEqual(await one(async () => 3), { ran: true, value: 3 });
 });
+test('a remount (StrictMode) lets answers count again; a real unmount drops them', () => {
+  const g = latestOnly(); g.stop(); g.start(); const n = g.next(); assert.equal(g.current(n), true);
+  g.stop(); assert.equal(g.current(n), false);
+});

@@ -18,7 +18,7 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   }, [run, guard]);
   // A new key (another campaign, another filter) never shows the previous key's data while it loads.
   useEffect(() => { setData(null); reload(); }, [reload]);
-  useEffect(() => () => guard.stop(), [guard]);
+  useEffect(() => { guard.start(); return () => guard.stop(); }, [guard]);      // not a one-way stop: StrictMode remounts
   return { data, error, loading, reload, setData };
 }
 

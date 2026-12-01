@@ -6,6 +6,8 @@ export function latestOnly() {
     next: () => ++seq,
     current: (n: number) => alive && n === seq,
     stop: () => { alive = false; },
+    /** Mounted again (React StrictMode mounts, unmounts and mounts once more in development): answers count again. */
+    start: () => { alive = true; },
   };
 }
 /** One submission at a time: a second press while the first is still running is ignored (double click, Enter + click). */

@@ -106,6 +106,8 @@ function Brands() {
   );
 }
 
+// R26 (server 4408d346): the type follows the owner's account mode and is never chosen here; no rule differs by type yet.
+const ADV_TYPE = { normal: 'Regular account', professional: 'Professional account' } as const;
 export function Profile({ adv }: { adv: Advertiser }) {
   return (
     <section className="page">
@@ -113,7 +115,7 @@ export function Profile({ adv }: { adv: Advertiser }) {
       <div className="card">
         <p><Status s={adv.status} /> {adv.reviewNote && <span className="muted">— {adv.reviewNote}</span>}</p>
         <dl className="dl">
-          {([['Business', adv.businessName], ['Legal name', adv.legalName], ['Email', adv.email], ['Phone', adv.phone], ['Category', adv.category], ['Website', adv.website],
+          {([['Business', adv.businessName], ['Advertiser type', adv.advertiserType ? ADV_TYPE[adv.advertiserType] : ''], ['Legal name', adv.legalName], ['Email', adv.email], ['Phone', adv.phone], ['Category', adv.category], ['Website', adv.website],
             ['Address', adv.address], ['Tax ID', adv.taxId], ['Representative', adv.representative], ['Created', when(adv.at)]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || '—'}</dd></div>)}
         </dl>
         {adv.status !== 'verified' && <p className="muted small">Verification is done by VibeLoop staff. To change details or ask about the review, email <a href={`mailto:${SUPPORT}`}>{SUPPORT}</a>.</p>}
