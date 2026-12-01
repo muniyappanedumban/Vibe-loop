@@ -1,7 +1,7 @@
 """v3 "Boosts": admin-created ads, shown labelled Sponsored, only for slabs (creator tiers) the admin enabled."""
 import random
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Body
+from fastapi import Query, APIRouter, Depends, HTTPException, Body
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -22,17 +22,19 @@ def ad_slabs(db: Session) -> dict:
     r = db.get(M.KV, ("ads", "slabs")); return r.value if r else DEFAULT_SLABS
 
 @router.get("/ads/slot")
-def slot(place: Literal["feed", "explore", "flicks", "blinks", "chat_list", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def slot(place: Literal["feed", "explore", "flicks", "blinks", "chat_list", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"], lat: float | None = Query(None, ge=-90, le=90), lng: float | None = Query(None, ge=-180, le=180),
+         u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if place == "chat_list": return {"ad": None, "slab": None}  # older app builds still ask: they never get one (new builds ask hush_inbox)
     from .promo_settings import live
     if not live(db): return {"ad": None, "slab": None}  # Promotion Centre kill switch / master off
     if not feature_on(db, u, "ads"): raise HTTPException(403, "Not enabled")
     from .routes_advertisers import campaign_for_slot
+    at = (round(lat, 2), round(lng, 2)) if lat is not None and lng is not None else None  # coarse ~1 km, used for this request only, never stored
     from .ads_auction import HUSH_PLACEMENTS
     from .routes_advertisers import policy as ad_policy
     if place in HUSH_PLACEMENTS:   # Hush: paid campaigns only, and only while the admin has that placement switched on
-        return (campaign_for_slot(db, u, place) if place in ad_policy(db)["placements"] else None) or {"ad": None, "slab": None}
-    if (c := campaign_for_slot(db, u, place)): return c  # paid business campaigns first (own frequency/pacing rules)
+        return (campaign_for_slot(db, u, place, at) if place in ad_policy(db)["placements"] else None) or {"ad": None, "slab": None}
+    if (c := campaign_for_slot(db, u, place, at)): return c  # paid business campaigns first (own frequency/pacing rules)
     slab = R.slab_for(R.followers(db, u.id), R.slabs(db)); rule = ad_slabs(db).get(slab) or {}
     if not rule.get("enabled") or place not in rule.get("places", []): return {"ad": None, "slab": slab}
     ads = [a for a in db.scalars(select(M.Ad).where(M.Ad.active == True)) if place in (a.places or [])]  # noqa: E712

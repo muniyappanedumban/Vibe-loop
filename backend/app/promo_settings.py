@@ -24,7 +24,7 @@ from .perms import perm, user_perms
 router = APIRouter()
 MKT = perm("marketing")
 PROMO_FORMATS = ("image", "video", "banner", "card", "text", "fullscreen", "toast", "popup")
-AD_FORMATS = ("carousel", "blink", "flick", "click_to_chat", "lead_form")  # image + video are shared with PROMO_FORMATS
+AD_FORMATS = ("carousel", "blink", "flick", "click_to_chat", "lead_form", "audio")  # image, video + text are shared with PROMO_FORMATS
 FORMATS = PROMO_FORMATS + AD_FORMATS
 DEFAULTS = {"enabled": True, "killedAt": None, "nonSkippable": False, "maxNonSkipSec": 6, "nonSkipDailyCap": 2, "formats": {f: True for f in FORMATS}}
 

@@ -188,6 +188,44 @@ class CampaignIn(BaseModel):
     targeting: dict = Field(default_factory=dict)
     placements: list[Literal["feed", "explore", "flicks", "blinks", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"]] = Field(default_factory=lambda: ["feed"], min_length=1)
 
+RADIUS_DEFAULTS = {"enabled": False, "minKm": 1, "maxKm": 100}  # OFF by default (owner 1 Dec: yes, admin-set limits); admin: PUT /admin/ads/policy {"radius": {...}}
+
+def radius_policy(db: Session) -> dict: return {**RADIUS_DEFAULTS, **(policy(db).get("radius") or {})}
+
+def check_radius(db: Session, r) -> dict:
+    """Owner 28 Nov: "set location and radius". A point + km, inside India; admin sets the allowed km range or turns it off."""
+    rp = radius_policy(db)
+    if not rp["enabled"]: raise HTTPException(400, "Radius targeting is turned off by VibeLoop")
+    try: lat, lng, km = float(r["lat"]), float(r["lng"]), float(r["km"])
+    except Exception: raise HTTPException(400, "radius needs lat, lng and km")
+    if not (6 <= lat <= 37.5 and 68 <= lng <= 97.5): raise HTTPException(400, "Radius targeting covers places in India only")
+    if not (rp["minKm"] <= km <= rp["maxKm"]): raise HTTPException(400, f"Radius must be {rp['minKm']}–{rp['maxKm']} km")
+    mn = float(r.get("minKm") or 0)
+    if not 0 <= mn < km: raise HTTPException(400, "Inner radius must be less than the outer radius")
+    return {"lat": round(lat, 4), "lng": round(lng, 4), "km": km, "minKm": mn, "label": str(r.get("label") or "")[:80]}
+
+def check_polygon(db: Session, g) -> dict:
+    """Enterprise Ads §07: a drawn area (3–50 points, India only). Matched against the viewer's coarse ~1 km point."""
+    if not radius_policy(db)["enabled"]: raise HTTPException(400, "Map-area targeting is turned off by VibeLoop")
+    try: pts = [(float(a), float(b)) for a, b in (g.get("points") or [])]
+    except Exception: raise HTTPException(400, "polygon.points must be [[lat, lng], …]")
+    if not 3 <= len(pts) <= 50: raise HTTPException(400, "A map area needs 3–50 points")
+    if any(not (6 <= la <= 37.5 and 68 <= lo <= 97.5) for la, lo in pts): raise HTTPException(400, "Map areas cover places in India only")
+    return {"points": [[round(a, 4), round(b, 4)] for a, b in pts], "label": str(g.get("label") or "")[:80]}
+
+def in_polygon(pt: tuple[float, float], pts: list) -> bool:
+    x, y, inside = pt[1], pt[0], False
+    for i in range(len(pts)):
+        (y1, x1), (y2, x2) = pts[i], pts[i - 1]
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1: inside = not inside
+    return inside
+
+def km_between(a: tuple[float, float], b: tuple[float, float]) -> float:
+    import math
+    la1, lo1, la2, lo2 = map(math.radians, (a[0], a[1], b[0], b[1]))
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 6371 * 2 * math.asin(math.sqrt(h))
+
 def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     pol = policy(db)
     if b.budget < pol["minBudget"]: raise HTTPException(400, f"Minimum budget is ₹{pol['minBudget'] / 100:g}")
@@ -202,11 +240,14 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     if cr.get("url") and not str(cr["url"]).startswith("https://"): raise HTTPException(400, "Landing page must be https://")
     from .business_brands import check_campaign_brand; check_campaign_brand(db, a.id, cr)   # A01: one of this business's own brands
     t = b.targeting or {}
-    bad = set(t) - {"countries", "interests", "adultsOnly", "category", "zone"}
-    if bad: raise HTTPException(400, f"Unsupported targeting: {', '.join(sorted(bad))} (only country, zone, interests, adultsOnly)")
+    bad = set(t) - {"countries", "interests", "adultsOnly", "category", "zone", "radius", "polygon"}
+    if bad: raise HTTPException(400, f"Unsupported targeting: {', '.join(sorted(bad))} (only country, zone, radius, map area, interests, adultsOnly)")
     ZN.clean(t)  # #177 ZoneLock: validated here, stored cleaned on create/edit
     if not isinstance(t.get("countries", []), list) or not isinstance(t.get("interests", []), list): raise HTTPException(400, "countries/interests must be lists")
     if len(t.get("interests", [])) > 10: raise HTTPException(400, "At most 10 interests")
+    if "radius" in t: t["radius"] = check_radius(db, t["radius"])
+    if "polygon" in t: t["polygon"] = check_polygon(db, t["polygon"])
+    if "radius" in t and "polygon" in t: raise HTTPException(400, "Use a radius or a map area, not both")
 
 def owned_campaign(db: Session, u: M.User, cid: str) -> tuple[A.Advertiser, A.Campaign]:
     a = my_adv(db, u); c = db.get(A.Campaign, cid)
@@ -292,7 +333,7 @@ def _no_sale(db: Session, c: A.Campaign) -> bool:
     from .leaving import no_sale
     adv = db.get(A.Advertiser, c.advertiser_id); return no_sale(db, adv.owner_id if adv else None)
 
-def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int) -> bool:
+def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tuple[float, float] | None = None) -> bool:
     from .routes_money import country_of
     if place not in (c.placements or []): return False
     if _no_sale(db, c): return False  # nothing more is sold for somebody whose account is being deleted
@@ -306,6 +347,11 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int) -> boo
     if prof.get("teen") and t.get("category") in RESTRICTED: return False
     if t.get("countries") and country_of(u) not in [x.upper() for x in t["countries"]]: return False
     if not ZN.allowed(u, t): return False  # #177 ZoneLock (fail closed for paid campaigns)
+    if (r := t.get("radius")):  # needs the viewer's coarse (~1 km) point, sent per request and never stored; no point → not shown
+        if not at: return False
+        d = km_between(at, (r["lat"], r["lng"]))
+        if d > r["km"] or d < float(r.get("minKm") or 0): return False   # ring (annulus) when minKm > 0
+    if (g := t.get("polygon")) and (not at or not in_polygon(at, g["points"])): return False
     if t.get("interests"):
         from .ads_auction import personalized
         if not personalized(u, db): return False  # interest-targeted campaigns reach only known adults who switched personalized ads on
@@ -331,7 +377,7 @@ def sponsorable(p, owner_id) -> bool:
     """The one rule for a sponsored post, when the campaign is made AND every time it is shown: the owner's own, public, live and not removed."""
     return bool(p and owner_id and p.author_id == owner_id and not p.hidden and p.audience == "public" and p.publish_at is None)
 
-def campaign_for_slot(db: Session, u: M.User, place: str) -> dict | None:
+def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float] | None = None) -> dict | None:
     """Runs the ADS-1 auction among eligible campaigns and returns the winner with a sealed price token."""
     from . import ads_auction as AU
     if place not in AU.PLACEMENTS: return None  # never Hush, calls, Vault
@@ -341,7 +387,7 @@ def campaign_for_slot(db: Session, u: M.User, place: str) -> dict | None:
     cands = []
     for c in db.scalars(select(A.Campaign).where(A.Campaign.status.in_(("approved", "active")))).all():
         start_if_due(db, c, now)
-        if c.status == "active" and eligible(db, u, c, place, now): cands.append(c)
+        if c.status == "active" and eligible(db, u, c, place, now, at): cands.append(c)
     db.commit()
     w = AU.run(db, u, cands, cfg, now)
     if not w: return None
@@ -472,6 +518,10 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
             if not isinstance(v, list) or not v or any(x not in _AU.PLACEMENTS for x in v): raise HTTPException(400, "placements: feed, explore, flicks, blinks, hush_inbox, hush_moods, hush_channels, hush_directory only (never chats, calls or Vault)")
         elif k in ("ctrPrior", "viewPrior"):
             pass
+        elif k == "radius":  # {enabled, minKm, maxKm}: point + radius targeting (owner 28 Nov)
+            if not isinstance(v, dict) or set(v) - {"enabled", "minKm", "maxKm"}: raise HTTPException(400, "radius: {enabled, minKm, maxKm}")
+            v = {**radius_policy(db), **v}
+            if not isinstance(v["enabled"], bool) or not (0.5 <= v["minKm"] <= v["maxKm"] <= 500): raise HTTPException(400, "radius km must be 0.5 ≤ min ≤ max ≤ 500")
         elif k in ("requireVerified", "personalization", "usePriceBook"):
             if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
         else: raise HTTPException(400, f"Unknown setting: {k}")
