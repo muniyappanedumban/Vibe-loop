@@ -56,3 +56,13 @@ def test_upload_flow_refuses_and_audits(client, riya, admin, tmp_path):
     r = client.post("/uploads", headers=riya, json={"filename": "ok.zip", "size": len(ok), "mime": ""}); sid = r.json()["uploadId"]
     client.put(f"/uploads/{sid}/chunk?offset=0", headers={**riya, "Content-Type": "application/octet-stream"}, content=ok)
     assert client.post(f"/uploads/{sid}/complete", headers=riya).status_code == 200
+
+
+def test_programs_inside_are_refused(tmp_path):   # R90 (vibeloop8): by extension and by header bytes, also when nested
+    assert "program inside" in inspect(z([("setup.exe", "x")], tmp_path / "p1.zip"), "zip")
+    assert "program inside" in inspect(z([("photo.jpg", b"MZ\x90\x00rest")], tmp_path / "p2.zip"), "zip")
+    assert "program inside" in inspect(z([("notes.txt", b"\x7fELF\x02\x01")], tmp_path / "p3.zip"), "zip")
+    assert "program inside" in inspect(z([("run", "#!/bin/sh\necho hi")], tmp_path / "p4.zip"), "zip")
+    assert "program inside" in inspect(z([("inner.zip", zbytes([("a/b.bat", "echo")]))], tmp_path / "p5.zip"), "zip")
+    assert "program inside" in inspect(z([("macro.vbs", "x"), ("word/document.xml", "<w/>")], tmp_path / "p6.docx", ctype=True), "docx")
+    assert inspect(z([("readme.md", "# fine"), ("data.json", "{}")], tmp_path / "ok2.zip"), "zip") is None

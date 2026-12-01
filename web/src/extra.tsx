@@ -33,7 +33,7 @@ export function AccountSwitcher({ current }: { current: string }) {
   const [open, setOpen] = useState(false);
   const others = savedAccounts().filter(a => a.handle !== current);
   return (
-    <div className="switcher">
+    <div data-mscreen="AccountSwitcher" className="switcher">
       <button className="btn btn--link" aria-expanded={open} onClick={() => setOpen(!open)}>Switch business ▾</button>
       {open && <div className="card switcher__menu" role="menu">
         {others.map(a => <button key={a.handle} role="menuitem" className="btn btn--block" onClick={() => setToken(a.token, a.refresh ?? null)}>{a.name} <span className="muted">{a.handle}</span></button>)}
@@ -53,11 +53,11 @@ export function OrgPage() {
   const [handle, setHandle] = useState(''); const [role, setRole] = useState('member'); const a = useAction();
   if (q.loading) return <Loading />;
   if (q.error) return <ErrorBox error={q.error} retry={q.reload} />;
-  if (!q.data) return <section className="page"><h1>Team</h1><Empty title="Team workspaces aren't on this server yet">Your business works as a single owner account until organisation workspaces are switched on.</Empty></section>;
+  if (!q.data) return <section data-mscreen="OrgPage" className="page"><h1>Team</h1><Empty title="Team workspaces aren't on this server yet">Your business works as a single owner account until organisation workspaces are switched on.</Empty></section>;
   const o = q.data; const canManage = ['owner', 'admin'].includes(o.myRole);
   const invite = (e: FormEvent) => { e.preventDefault(); a.run(async () => { await api('/org/members', { method: 'POST', body: { handle: handle.trim(), role } }); setHandle(''); q.reload(); }); };
   return (
-    <section className="page">
+    <section data-mscreen="OrgPage" className="page">
       <h1>Team · {o.name}</h1>
       <div className="stats"><Stat label="Your role" value={o.myRole} /><Stat label="Seats" value={`${o.seatsUsed} / ${o.seats}`} /><Stat label="Business" value={<Status s={o.businessStatus} />} /></div>
       <div className="card"><h2>Members</h2>
@@ -80,7 +80,7 @@ export function Compose() {
   const [text, setText] = useState(''); const a = useAction(); const [done, setDone] = useState<{ id: string } | null>(null);
   const post = (e: FormEvent) => { e.preventDefault(); a.run(async () => { setDone(await api<{ id: string }>('/posts', { method: 'POST', body: { kind: 'thought', text: text.trim(), audience: 'public' } })); setText(''); }); };
   return (
-    <section className="page narrow">
+    <section data-mscreen="Compose" className="page narrow">
       <h1>Post to Glow</h1>
       <p className="muted">An ordinary, free post on your business profile. It isn't an ad and isn't labelled Sponsored. You can promote it later as a sponsored post.</p>
       <form className="card" onSubmit={post}>
@@ -123,7 +123,7 @@ export function TargetingExtra({ x, set, radius }: { x: ExtraTargeting; set: (x:
   const on = radiusOn(radius);
   const f = <K extends keyof ExtraTargeting>(k: K, v: ExtraTargeting[K]) => set({ ...x, [k]: v });
   return (
-    <details className="card card--flat">
+    <details data-mscreen="TargetingExtra" className="card card--flat">
       <summary><b>Location, language, app version and hours</b> <span className="muted small">(optional — leave empty to skip)</span></summary>
       <LocationPanel x={x} set={set} radiusOn={on} km={[radius?.minKm ?? 1, radius?.maxKm ?? 100]} />
       {on && !x.polygon && <RadiusPicker r={x.radius} set={r => f('radius', r)} minKm={radius?.minKm ?? 1} maxKm={radius?.maxKm ?? 100} />}
@@ -150,7 +150,7 @@ type Funnel = { impressions: number; storeVisits: number; installs: number; firs
 export function Installs() {
   const q = useLoad(() => api<Campaign[]>('/business/campaigns'), []);
   return (
-    <section className="page">
+    <section data-mscreen="Installs" className="page">
       <h1>App installs</h1>
       <p className="muted">Store visits are counted by VibeLoop. Installs and first opens are counted only when your app reports them back; reinstalls and implausibly fast installs are rejected. Targets are estimates, never guaranteed.</p>
       <Gate q={q}>{list => { const apps = list.filter(c => c.objective === 'app_installs');
@@ -174,7 +174,7 @@ function InstallRow({ c }: { c: Campaign }) {
 export function Analytics() {
   const q = useLoad(() => api<Campaign[]>('/business/campaigns'), []); const [err, setErr] = useState<string | null>(null);
   return (
-    <section className="page">
+    <section data-mscreen="Analytics" className="page">
       <h1>Analytics</h1>
       <Gate q={q}>{list => {
         const live = list.filter(c => c.status !== 'draft');
@@ -201,7 +201,7 @@ export function Preview({ id }: { id: string }) {
   const q = useLoad(() => api<Report>(`/business/campaigns/${id}/report`), [id]);   // the campaign is read through its report (no single-campaign GET)
   const [wide, setWide] = useState(false);
   return (
-    <section className="page">
+    <section data-mscreen="Preview" className="page">
       <div className="row"><h1 className="grow">Preview</h1><button className="btn" onClick={() => setWide(!wide)}>{wide ? 'Phone view' : 'Desktop view'}</button><a className="btn btn--link" href={`#/campaigns/${id}`}>Back</a></div>
       <Gate q={q}>{c => { const cr = c.creative as Record<string, unknown>; const img = mediaSrc(((cr.media as { url?: string }[] | undefined)?.[0]?.url) ?? (cr.image as string | undefined));
         const card = (where: string): ReactNode => (
@@ -229,7 +229,7 @@ export function HushLanding() {
   const hushOn = (pol.data?.placements ?? []).some(p => p.startsWith('hush'));
   return (
     <main className="auth auth--hush" id="main">
-      <div className="card auth__card">
+      <div data-mscreen="HushLanding" className="card auth__card">
         <p className="brand">Hush <b>for business</b></p>
         <h1>Reach people on Hush, respectfully</h1>
         <p>Hush is VibeLoop's private side. Sponsored posts can appear in a few Hush places, such as the chat list, between Moods and in Channels, <b>only where VibeLoop has switched them on</b>. Ads never appear inside a conversation or a call, and they never use what people write, who they talk to, or their contacts.</p>
@@ -255,7 +255,7 @@ function RadiusPicker({ r, set, minKm, maxKm }: { r: ExtraTargeting['radius']; s
   const [unit, setUnit] = useState<'km' | 'mi'>('km'); const show = (km: number) => unit === 'km' ? `${km} km` : `${Math.round(km / 1.609)} mi`;
   const here = () => navigator.geolocation?.getCurrentPosition(p => set({ lat: +p.coords.latitude.toFixed(4), lng: +p.coords.longitude.toFixed(4), km: clampKm(r?.km ?? 10, minKm, maxKm), label: 'Around my location' }), () => setErr('Location permission was refused'));
   return (
-    <fieldset className="field"><legend className="field__label">Area around a place (radius)</legend>
+    <fieldset data-mscreen="RadiusPicker" className="field"><legend className="field__label">Area around a place (radius)</legend>
       {r ? <p className="small">Within <b>{r.km} km</b> of <b>{r.label || `${r.lat}, ${r.lng}`}</b> <button type="button" className="btn btn--link" onClick={() => set(null)}>Remove</button></p> : <p className="muted small">Optional. Leave empty to use states / PIN codes only.</p>}
       <div className="row"><input placeholder="Search a place — shop, area, town" value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (q.trim().length >= 2) search(); } }} />
         <button type="button" className="btn" disabled={q.trim().length < 2} onClick={search}>Search</button>
@@ -278,7 +278,7 @@ function PolygonPicker({ g, set }: { g: ExtraTargeting['polygon']; set: (g: Extr
     if (pts.length < 3 || pts.length > 50) return setErr('Add 3–50 corner points, one "lat, lng" per line');
     if (!pts.every(([a, b]) => inIndia(a, b))) return setErr('Every corner must be in India (latitude first, then longitude)'); setErr(''); set({ points: pts, label }); };
   return (
-    <details className="field" open={!!g}><summary className="field__label">Or a map area (corner points)</summary>
+    <details data-mscreen="PolygonPicker" className="field" open={!!g}><summary className="field__label">Or a map area (corner points)</summary>
       {g && <p className="small">Area <b>{g.label || 'unnamed'}</b> with {g.points.length} corners <button type="button" className="btn btn--link" onClick={() => { set(null); setTxt(''); }}>Remove</button></p>}
       <Field label="Name (optional)"><input value={label} onChange={e => setLabel(e.target.value)} maxLength={80} /></Field>
       <Field label="Corners — one “lat, lng” per line" hint="Copy points from any map app, in order around the area."><textarea rows={4} value={txt} onChange={e => setTxt(e.target.value)} placeholder={'11.05, 76.90\n11.05, 77.05\n10.95, 77.05\n10.95, 76.90'} /></Field>
@@ -311,7 +311,7 @@ function LocationPanel({ x, set, radiusOn: rOn, km: [kMin, kMax] }: { x: ExtraTa
     <span key={k + v} className={`chip ${cls}`}>{label(v)}<button type="button" aria-label={`Remove ${label(v)}`} onClick={() => drop(k, v)}>×</button></span>);
   const any = l(x.states).length + l(x.pins).length + l(x.excludeStates).length + l(x.excludePins).length;
   return (
-    <fieldset className="field loc">
+    <fieldset data-mscreen="LocationPanel" className="field loc">
       <legend className="field__label">Where <span className="muted small">(optional — leave empty for all of India)</span></legend>
       <div className="row"><label className="check"><input type="radio" checked={!multi} onChange={() => setMulti(false)} /> One place</label><label className="check"><input type="radio" checked={multi} onChange={() => setMulti(true)} /> Several places</label></div>
       <input className="loc__search" value={q} onChange={e => search(e.target.value)} placeholder="Search a state, city, area or 6-digit PIN code" aria-label="Search location" />
