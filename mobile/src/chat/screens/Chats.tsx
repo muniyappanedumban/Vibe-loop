@@ -135,7 +135,7 @@ function ConvRow({ c, onPress, marked, onLong }: { c: Conv; onPress: () => void;
       {c.group ? <LinearGradient colors={AQUA as any} style={{ width: 50, height: 50, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="friends" color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient> : <CAvatar name={other?.name ?? c.title} h={other?.hue ?? 180} size={50} uri={other?.avatar} online={!!other?.lastSeen && Date.now() - other.lastSeen < 120_000} />}
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-          <Text style={ct.h3} numberOfLines={1}>{c.title}</Text>
+          <Text style={ct.h3} numberOfLines={1}>{c.title}{c.module === 'glow' ? <Text style={[ct.tiny, { color: CC.inkSoft }]}>{'  · from Glow'}</Text> : null}</Text>
           {c.pinned ? <Fx on={moPin} kind="pop" changesOnly trigger={c.pinned}><ChatIcon name="pin" size={13} color={CC.teal} /></Fx> : null}{c.locked ? <ChatIcon name="lock" size={13} color={CC.ink} /> : null}{c.muted ? <Fx on={moMute} kind="pop" changesOnly trigger={c.muted}><ChatIcon name="mute" size={13} color={CC.inkSoft} /></Fx> : null}{c.fadeSec ? <ChatIcon name="fade" size={13} color={CC.aqua} /> : null}
         </View>
         <Text style={ct.small} numberOfLines={1}>{c.locked ? 'Locked chat' : c.request ? 'Message request · tap to review' : c.last ? `${c.last.from === 'me' ? 'You: ' : ''}${parseToken(c.last.text || '') ? 'Sent a card' : /^\[\[(v|b):/.test(c.last.text || '') ? 'Sent a sticker' : c.last.text || 'Shared a post'}` : 'Say hi'}</Text>

@@ -26,7 +26,7 @@ async function decryptAll(convId: string, ms: Msg[]) {
 
 export type CUser = { id: string; handle: string; name: string; hue: number; bio?: string; verified?: boolean; mood?: number | null; close?: boolean; bestie?: boolean; since?: number; avatar?: string | null; lastSeen?: number | null; flame?: number; moodDrop?: { moji: number; text?: string } | null };
 export type ChatPrivacy = { offered: boolean; chosen: number | null; inForce: boolean; since?: number | null; options: number[]; words?: string };   // R44 #4 (vibeloop2 4e811732)
-export type Conv = { privacy?: ChatPrivacy; e2ee?: boolean; id: string; title: string; group: boolean; members: CUser[]; folder: string | null; muted: boolean; pinned: boolean; locked: boolean; theme: string | null; fadeSec: number | null; request: boolean; archived?: boolean; unread: number; last: { text: string; at: number; from: string } | null };
+export type Conv = { module?: 'hush' | 'glow'; privacy?: ChatPrivacy; e2ee?: boolean; id: string; title: string; group: boolean; members: CUser[]; folder: string | null; muted: boolean; pinned: boolean; locked: boolean; theme: string | null; fadeSec: number | null; request: boolean; archived?: boolean; unread: number; last: { text: string; at: number; from: string } | null };
 export type Msg = { id: string; convId: string; from: string; kind: 'text' | 'poll' | 'post' | 'draft' | 'viewonce' | 'ping' | 'system' | 'file' | 'voice' | 'snap' | 'call' | 'contact'; status?: 'sent' | 'delivered' | 'read' | null; durationSec?: number | null; enc?: Enc | null; plain?: string; attachment?: { url: string | null; name?: string; size?: number; mime: string; kind: string; locked?: boolean; durationSec?: number } | null; pending?: boolean; progress?: number; failed?: string; text: string; replyTo: { id: string; text: string; from: string } | null;
   reactions: { moji: number; by: string }[]; starred: boolean; pinned: boolean; edited: boolean; deleted: boolean; at: number; expiresAt: number | null; sendAt: number | null;
   poll: { q: string; options: { text: string; votes: number }[]; myVote: number | null } | null; ref: { type: 'post' | 'loop' | 'lifereel' | 'contact'; id: string; title: string; hue: number; name?: string; handle?: string; stats?: { drops?: number; reactions?: number; friends?: number } } | null; opened: boolean };
@@ -135,7 +135,8 @@ export const chat = {
   },
   /** Server-side archive (Hush Control Room); GET /conv carries `archived`. */
   async archive(id: string, archived: boolean) { await wrap(call('POST', `/conv/${id}/archive`, { archived })); set(s => ({ convs: s.convs.map(x => (x.id === id ? { ...x, archived } : x)) })); },
-  async newConv(members: string[], title?: string) { const c = await wrap(call<Conv>('POST', '/conv', { members, title })); await chat.refreshConvs(); return c; },
+  /** R44 #5: one chat per pair whichever side starts it; `module` only labels where a NEW chat began (server 50b3e311). */
+  async newConv(members: string[], title?: string, module: 'hush' | 'glow' = 'hush') { const c = await wrap(call<Conv>('POST', '/conv', { members, title, module })); await chat.refreshConvs(); return c; },
   async lookup(handle: string) { return wrap(call<CUser>('GET', `/users/lookup?handle=${encodeURIComponent(handle)}`)); },
   async friendRequest(handle: string) { await wrap(call('POST', '/friends/request', { handle })); await chat.loadFriends(); },
   async answer(id: string, ok: boolean) { await wrap(call('POST', `/friends/requests/${id}/${ok ? 'accept' : 'decline'}`)); await chat.loadFriends(); },
