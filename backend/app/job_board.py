@@ -163,6 +163,11 @@ def apply(jid: str, b: ApplyIn, u: M.User = Depends(current_user), db: Session =
     if j.owner_id == u.id: raise HTTPException(400, "You can't apply to your own job")
     from .v2common import blocked_between
     if blocked_between(db, u.id, j.owner_id): raise HTTPException(404, "Job not found")
+    if b.note.strip():
+        from .ai_spam import rule   # pure rules, no switch, no DB (vibeloop2): links, phone numbers, money-scam words
+        r = rule({"text": b.note})
+        if r["score"] >= 0.8 or {"a phone number", "a chat or short link", "money-scam words"} & set(r["why"]):
+            raise HTTPException(422, "Please don't put links, phone numbers or payment requests in the note; the poster contacts you through the app.")
     if b.resumeMediaId:
         mf = db.get(M.MediaFile, b.resumeMediaId)
         if not mf or mf.owner_id != u.id: raise HTTPException(400, "Pick one of your own files")

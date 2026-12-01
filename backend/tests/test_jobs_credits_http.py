@@ -18,6 +18,7 @@ def test_post_apply_review_interview_withdraw(client, riya, admin):
     j = client.post("/jobs", headers=a, json={"title": "Weekend cook", "district": "TN:dharmapuri", "pay": "per day", "kind": "part", "open": True})
     assert j.status_code == 200, j.text; jid = j.json()["id"]
     assert any(x["id"] == jid for x in client.get("/jobs?district=TN:dharmapuri", headers=b).json()["items"])
+    assert client.post(f"/jobs/{jid}/apply", headers=b, json={"note": "call me on 9840000000"}).status_code == 422   # contact goes in contact, not the note
     r = client.post(f"/jobs/{jid}/apply", headers=b, json={"note": "I can cook", "contact": "98400 00000"}); assert r.status_code == 200, r.text
     aid = r.json()["id"]; assert r.json()["contact"] == "98400 00000"
     assert client.post(f"/jobs/{jid}/apply", headers=b, json={}).status_code == 409
