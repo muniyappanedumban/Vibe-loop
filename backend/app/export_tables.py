@@ -7,6 +7,9 @@ OWN = {t: cols.split() for t, cols in {
     "advertisers": "id owner_id business_name legal_name email phone category website address tax_id representative status at",
     "assets": "id owner_id title kind hue synthetic core_identity versions",
     "b10_countdowns": "id owner_id title event_at reminded at",
+    "credit_entries": "id user_id delta reason ref at",
+    "job_posts": "id owner_id org_id title body place district pay_text kind status created_at closed_at",
+    "job_applications": "id job_id applicant_id note resume_media_id status interview_at at",
     "b10_nod_areas": "id user_id area area_key at",
     "b10_poll_questions": "id creator_id question options status outcome closed_at at",
     "b10_relay_links": "id relay_id user_id position line at",
@@ -163,6 +166,8 @@ OWN = {t: cols.split() for t, cols in {
 
 # Columns of those rows that hold other people's words, ids or choices, a staff member's, or secrets.
 DROP = {t: cols.split() for t, cols in {
+    "credit_entries": "by",   # the staff member who granted it
+    "job_applications": "contact_enc call_link_id",   # encrypted at rest; a call link is a join secret
     "orders": "pay_url",      # a payment page: never given out again in an export (#389)
     "b16_recipe_cards": "title ingredients steps minutes servings source_id",   # a shared card can be a copy of someone else's recipe
     "advertisers": "review_note reviewed_by",

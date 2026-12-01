@@ -39,12 +39,15 @@ def sniff_video(head: bytes):
 
 @router.post("/media")
 async def upload(file: UploadFile = File(...), videoType: str | None = Query(default=None, pattern="^(shorts|story|vlog|promotion|job|other)$"), u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
-    data = await file.read(MAX_VIDEO_BYTES + 1)
+    from .user_app import setting
+    pmax = max(1, min(int(setting(db, "limits.photoUploadMaxMB", u) or 5), 50)) * 1024 * 1024        # R96: admin keys, clamped both ends (read into memory)
+    vmax = max(1, min(int(setting(db, "limits.videoUploadMaxMB", u) or 50), 200)) * 1024 * 1024
+    data = await file.read(max(pmax, vmax) + 1)
     if (t := sniff(data[:16])): kind = "image"
     elif (t := sniff_video(data[:16])): kind = "video"
     else: raise HTTPException(415, "Only JPEG, PNG, WebP or GIF images, or MP4, MOV or WebM videos are allowed")
-    if kind == "image" and len(data) > MAX_BYTES: raise HTTPException(413, "Photos must be 5 MB or smaller")
-    if len(data) > MAX_VIDEO_BYTES: raise HTTPException(413, "Videos must be 50 MB or smaller")
+    if kind == "image" and len(data) > pmax: raise HTTPException(413, f"Photos must be {pmax // 1048576} MB or smaller")
+    if kind == "video" and len(data) > vmax: raise HTTPException(413, f"Videos must be {vmax // 1048576} MB or smaller")
     mid = secrets.token_hex(12); mime, ext = t
     with open(os.path.join(MEDIA_DIR, f"{mid}.{ext}"), "wb") as f: f.write(data)
     dur = None

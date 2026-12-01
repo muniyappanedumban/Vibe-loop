@@ -80,6 +80,9 @@ def spark_today(day: str | None = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"), c
     # answers are revealed once you've answered (no copying) — past days are always open
     rows = [] if (d == today() and not mine) else db.scalars(select(M.SparkAnswer).where(M.SparkAnswer.day == d).order_by(M.SparkAnswer.at.desc()).offset(cursor).limit(30)).all()
     rows = [a for a in rows if a.user_id not in blocked]
+    from .leaving import gone_for   # suspended and erased authors too, not only blocked/leaving (test_leaving_sweep slice 7)
+    people = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({a.user_id for a in rows} or {""})))}
+    rows = [a for a in rows if a.user_id == u.id or not gone_for(u, people.get(a.user_id))]
     return {"day": d, "question": question_for(db, d), "answered": bool(mine), "mine": answer_json(db, mine, u) if mine else None, "total": total,
             "answers": [answer_json(db, a, u) for a in rows], "nextCursor": cursor + 30 if len(rows) == 30 else None}
 

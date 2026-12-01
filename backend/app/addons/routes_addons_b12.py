@@ -472,10 +472,14 @@ def doodle_json(db: Session, d: B12Doodle, u: M.User) -> dict:
 def doodle_day(day: str | None = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_DOO, "Daily Doodle Prompt"); d = day or today()
     if d > today(): raise HTTPException(400, "That day hasn't happened yet")
-    bl = blocked_ids(db, u.id)
+    from ..leaving import away_ids
+    bl = away_ids(db, u)   # blocked either way, or leaving (test_leaving_sweep)
     q = select(B12Doodle).where(B12Doodle.day == d).order_by(B12Doodle.at.desc()).limit(100)
     if bl: q = q.where(B12Doodle.user_id.not_in(bl))
     rows = db.scalars(q).all(); mine = db.scalar(select(B12Doodle).where(B12Doodle.day == d, B12Doodle.user_id == u.id))
+    from ..leaving import gone_for   # suspended and erased authors too (test_leaving_sweep slice 2)
+    people = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({x.user_id for x in rows} or {""})))}
+    rows = [x for x in rows if x.user_id == u.id or not gone_for(u, people.get(x.user_id))]
     return {"day": d, "today": d == today(), "word": word_for(db, d)[0], "mine": doodle_json(db, mine, u) if mine else None,
             "gallery": [doodle_json(db, x, u) for x in sorted(rows, key=lambda x: -len(x.likes or []))]}
 
