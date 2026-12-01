@@ -6,7 +6,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import { call, online, useSession, saveAccountToken, activateAccount, forgetAccount } from './api';
 import { useStore } from '../store/useStore';
 import { useSocial } from '../store/useSocial';
-import './outbox';  // registers the outbox purge used by forgetAccount
+import './outbox';
+import { rememberTicket, forgetTicket, withTicket } from './signupTicket';  // registers the outbox purge used by forgetAccount
 import './sectionsOpenStore';  // registers its forget hook at start-up, before any sign-out or expired refresh (vibeloop5)
 
 let refreshing: Promise<void> | null = null;
@@ -46,15 +47,16 @@ export const replaceChat = (c: any) => useSocial.setState(s => ({ chats: s.chats
 
 const toAccount = (u: any): import('./api').Account => ({ id: u.id, handle: u.handle, name: u.name, hue: u.hue ?? 280 });
 async function finishLogin(r: any) {
+  forgetTicket();   // signed in: the sign-up ticket has done its job
   useStore.getState().reset(); useSocial.setState(useSocial.getInitialState?.() ?? {});
   await saveAccountToken(toAccount(r.user), r.token, r.refreshToken); await bootstrap(); return r.user;
 }
 export type OtpTicket = { sent: boolean; channel: string; to: string; expiresIn: number; demoCode?: string; resendIn?: number };
 export const requestOtp = (identifier: string) => call<OtpTicket>('POST', '/auth/otp/request', { identifier: identifier.trim() });
-export const register = async (handle: string, name: string, email: string, birthDate?: string, phone?: string) => call<OtpTicket & { email?: OtpTicket; phone?: OtpTicket }>('POST', '/auth/register', { handle: handle.trim(), name: name.trim(), email: email.trim(), ...(birthDate ? { birthDate } : {}), ...(phone ? { phone } : {}), ...(await botFields()) });
+export const register = async (handle: string, name: string, email: string, birthDate?: string, phone?: string) => { forgetTicket(); const r = await call<OtpTicket & { email?: OtpTicket; phone?: OtpTicket }>('POST', '/auth/register', { handle: handle.trim(), name: name.trim(), email: email.trim(), ...(birthDate ? { birthDate } : {}), ...(phone ? { phone } : {}), ...(await botFields()) }); rememberTicket(r); return r; };
 /** #137 sign-up: verify the email code and/or the SMS code; when both are done the account is active and signed in. */
 export async function verifySignup(email: string, codes: { emailCode?: string; phoneCode?: string }): Promise<LoginStep | { done: false; emailVerified: boolean; phoneVerified: boolean }> {
-  const r = await call<any>('POST', '/auth/register/verify', { email: email.trim(), ...codes });
+  const r = await call<any>('POST', '/auth/register/verify', withTicket({ email: email.trim(), ...codes }));
   return r.done === false ? r : loginStep(r);
 }
 /** Device sign-in (dendo-ea server, stacked on #137): a code shown on a signed-in device, or approve-by-push. */
@@ -68,7 +70,7 @@ export const resendSignupCode = (email: string, channel: 'email' | 'sms') => cal
 /** Result of a sign-in step: signed in, or the account has two-factor on and needs a second code. */
 export type LoginStep = { user: any; mfaTicket?: undefined; needsPhone?: boolean; requirePhone?: boolean } | { user?: undefined; mfaTicket: string };
 async function loginStep(r: any): Promise<LoginStep> { return r.mfaRequired ? { mfaTicket: r.mfaTicket } : { user: await finishLogin(r), needsPhone: !!r.needsPhone, requirePhone: !!r.requirePhone }; }
-export async function verifyOtp(identifier: string, code: string) { return loginStep(await call<any>('POST', '/auth/otp/verify', { identifier: identifier.trim(), code })); }
+export async function verifyOtp(identifier: string, code: string) { return loginStep(await call<any>('POST', '/auth/otp/verify', withTicket({ identifier: identifier.trim(), code }))); }
 /** Second step for accounts with two-factor: authenticator code or a recovery code. */
 export async function verifyMfa(ticket: string, code: string) { return finishLogin(await call<any>('POST', '/auth/mfa/verify', { ticket, code: code.trim() })); }
 /** Password login (staff / seeded test users). */
