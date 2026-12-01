@@ -552,6 +552,8 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     if b.collab:  # EM-13-111: the partner is asked first; the co-author label shows once they accept
         from .routes_collab import ask
         ask(db, p, u)
+    if p.audience == 'members':
+        from .routes_media import set_paid; set_paid(db, [p.media_url, *[x.get('url') for x in (p.media or [])]], True, f'post {p.id}')
     from .routes_sounds import link_post_sound; link_post_sound(db, p, u, b.sound)  # sound="snd_…" → catalogue sound
     from . import render
     render.enqueue(db, p, u)  # video Drops: real trim/speed render + faststart + poster in the background
