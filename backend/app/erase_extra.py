@@ -23,7 +23,7 @@ BY_PERSON = {"notes": "private notes", "notes_in": "notes inbox", "planner": "pr
              "usage_split": "daily use", "helpVotes": "help votes", "leadinv": "invitations", "ctool": "private notes, research, outlines, requests", "loopx": "private loop notes", "cheer": "cheers inbox",
              "guardian": "guardian's name and email", "org_invite": "invitations", "totpUsed": "last 2-step code step", "recovered": "an address given by staff that isn't proved yet", "signup_from": "the phone an unfinished sign-up was begun on", "audienceReview": "their own request for a follower review (R54)"}
 # KV rows of these namespaces go when one part of the key is the id of a post by this person.
-BY_POST = {"ctool": "captions, sources and marks of a post", "captions": "caption job", "render": "render job: names the input files", "collab": "collaboration of a post", "duet": "duet job", "duet_off": "", "timeline": "a video Drop's edit document (R49)", "timelineHist": "its kept versions (R49)"}
+BY_POST = {"ctool": "captions, sources and marks of a post", "captions": "caption job", "render": "render job: names the input files", "collab": "collaboration of a post", "duet": "duet job", "duet_off": "", "timeline": "a video Drop's edit document (R49)", "timelineHist": "its kept versions (R49)", "vsuggest": "automatic edit suggestions of a Drop (R49)"}
 # KV rows of these namespaces go when value[field] is the person's id.
 BY_OWNER = {"sa_raise": "user", "sa_told": "user", "lifereel": "owner", "transfer": "owner", "gifs": "owner", "cutroom": "owner", "studiofx": "owner", "enq": "from", "assistantConv": "user"}
 # Tables that name a person without a foreign key: rows that are only about this person.

@@ -230,6 +230,7 @@ def render_loop(stop: threading.Event, every_sec: float = 3.0):
         try:
             run_pending()
             from . import captions; captions.run_pending()  # #98 auto captions share the render worker
+            from . import video_ops; video_ops.run_pending()  # R49 automatic edit suggestions share it too
             ticks += 1
             if ticks % 100 == 0:
                 db = SessionLocal()

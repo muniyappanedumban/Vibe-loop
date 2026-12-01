@@ -59,6 +59,8 @@ SETTINGS = [
     _s("defaults.hush.lastSeen", "hush", "Default: who sees last seen", "enum", "everyone", options=AUD3),
     _s("defaults.hush.typing", "hush", "Default: typing indicators on", "bool", True),
     _s("defaults.hush.fadeTimer", "hush", "Default fade timer", "enum", "off", options=["off", "1h", "24h", "7d"]),
+    _s("limits.autoEditMinutes", "glow", "Automatic edits: minutes of video a month (free)", "int", 0, True, "R49. 0 = none without a plan.", min=0, max=6000),
+    _s("limits.autoEditMinutesPlus", "glow", "Automatic edits: minutes of video a month (plan with auto_edits)", "int", 120, True, min=0, max=60000),
     _s("limits.fadeMinSec", "hush", "Chat privacy mode: shortest removal time (s)", "int", 3600, True, "Options are 1 h / 24 h / 7 d; only those inside min…max are offered (R44).", min=3600, max=604800),
     _s("limits.fadeMaxSec", "hush", "Chat privacy mode: longest removal time (s)", "int", 604800, True, min=3600, max=604800),
     _s("defaults.hush.screenshotProtection", "hush", "Screenshot protection offered in Hush chats", "bool", False, True,

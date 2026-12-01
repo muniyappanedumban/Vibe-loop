@@ -332,7 +332,7 @@ def admin_action(sid: str, b: AdminActIn, a: M.User = Depends(FIN), db: Session 
 # ---------------- per-feature entitlements (social spec §19, vlq #336) ----------------
 # A plan unlocks only the features listed for it (kv plan_features[plan_id] = [keys]); an empty list unlocks nothing.
 # Server code asks has_feature(db, user, key) — never "has any subscription".
-FEATURE_KEYS = ("hd_download", "watermark_free", "uhd_download", "extra_storage", "advanced_filters", "magic_filters",
+FEATURE_KEYS = ("auto_edits", "hd_download", "watermark_free", "uhd_download", "extra_storage", "advanced_filters", "magic_filters",
                 "story_analytics", "longer_moments", "custom_moment_labels", "priority_support", "creator_tools_pro", "ad_free_glow")
 
 def plan_features(db: Session, plan_id: str) -> list[str]:
