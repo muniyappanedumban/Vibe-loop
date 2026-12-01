@@ -22,7 +22,8 @@ from .security import current_user
 
 router = APIRouter()
 BASE["features"].setdefault("chatGames", False)
-SEATS = {"line3": 2, "guess": 1, "chain": 12}
+SEATS = {"line3": 2, "guess": 1, "chain": 12}        # the most who can play
+MIN_PLAYERS = {"line3": 2, "guess": 1, "chain": 1}   # nobody moves until this many have joined
 TTL_MS = 24 * 3600_000
 LINES = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6)]
 
@@ -40,7 +41,7 @@ def _conv(db: Session, cid: str, u: M.User) -> M.Conv:
 def game_json(g: M.GameSession, me: M.User) -> dict:
     st = dict(g.state or {}); st.pop("secret", None)          # the number to guess is the server's
     return {"id": g.id, "convId": g.conv_id, "game": g.game, "players": g.players, "turn": g.turn, "version": g.version, "status": g.status,
-            "state": st, "seats": SEATS[g.game], "expiresAt": g.expires_at, "mine": me.id in (g.players or [])}
+            "state": st, "seats": SEATS[g.game], "minPlayers": MIN_PLAYERS[g.game], "expiresAt": g.expires_at, "mine": me.id in (g.players or [])}
 
 
 def _tell(db: Session, g: M.GameSession):
@@ -84,7 +85,7 @@ class MoveIn(BaseModel):
 
 
 def _line3(g: M.GameSession, uid: str, move) -> None:
-    if len(g.players) < 2: raise HTTPException(409, "Waiting for a second player")
+    if len(g.players) < MIN_PLAYERS["line3"]: raise HTTPException(409, "Waiting for a second player")
     if not isinstance(move, int) or not 0 <= move <= 8: raise HTTPException(400, "Pick a square 0–8")
     cells = list(g.state["cells"])
     if cells[move] is not None: raise HTTPException(409, "That square is taken")

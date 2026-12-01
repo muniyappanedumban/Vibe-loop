@@ -63,7 +63,7 @@ def world(client, admin, riya, monkeypatch):
 LISTS = ["/discovery/mood?key=Happy", "/discovery/pulse?state=TN", "/me/digest/today", "/discovery/timebox?minutes=10", "/trails?kind=trail", "/asks?kind=question", "/premieres"]
 def _has(w, path):
     r = w.c.get(path, headers=w.me); assert r.status_code == 200, (path, r.text); return any(x in r.text for x in ('"vis1"', w.trail, w.ask, w.prm))
-def _block(w, who): assert w.c.post(f"/edges/block/{HIM if who == 'me' else ME}", headers=w.me if who == "me" else w.him).json()["on"] is True
+def _block(w, who): assert w.c.post(f"/edges/block/{HIM if who == 'me' else ME}", headers=w.me if who == "me" else w.him, json={"on": True}).json()["on"] is True
 def _direct(w):
     j = lambda m, p, b=None: w.c.request(m, p, headers=w.me, json=b).status_code
     return {"trail": j("GET", f"/trails/{w.trail}"), "step": j("POST", f"/trails/{w.trail}/progress", {"postId": "vis1"}), "vote": j("POST", f"/asks/{w.ask}/vote"),
@@ -78,7 +78,7 @@ def test_a_block_either_way_removes_it_from_every_list_and_direct_call(world, wh
     _direct(world); _block(world, who)
     for p in LISTS + ["/me/trails"]: assert not _has(world, p), p
     d = _direct(world); assert set(d.values()) == {404}, d
-    _block_off = world.c.post(f"/edges/block/{HIM if who == 'me' else ME}", headers=world.me if who == "me" else world.him).json()["on"]; assert _block_off is False
+    _block_off = world.c.post(f"/edges/block/{HIM if who == 'me' else ME}", headers=world.me if who == "me" else world.him, json={"on": False}).json()["on"]; assert _block_off is False   # say what is wanted: a repeat within 2 min stays a block
     for p in LISTS: assert _has(world, p), p
 
 def test_suspended_author(world):
@@ -108,8 +108,8 @@ def test_premiere_chat_hides_lines_between_blocked_viewers_and_moderators_still_
     with SessionLocal() as db: k = db.get(M.KV, ("premiere", world.prm)); k.value = {**k.value, "startAt": M.now_ms() - 30_000}; db.commit()
     assert world.c.post(f"/premieres/{world.prm}/chat", headers=u2, json={"text": "hello"}).status_code == 200
     msgs = lambda h: world.c.get(f"/premieres/{world.prm}", headers=h).json()["messages"]
-    assert msgs(world.me); world.c.post("/edges/block/u2", headers=world.me); assert msgs(world.me) == [] and len(msgs(world.him)) == 1
-    mid = msgs(world.him)[0]["id"]; world.c.post("/edges/block/usr_admin", headers=world.him)
+    assert msgs(world.me); world.c.post("/edges/block/u2", headers=world.me, json={"on": True}); assert msgs(world.me) == [] and len(msgs(world.him)) == 1
+    mid = msgs(world.him)[0]["id"]; world.c.post("/edges/block/usr_admin", headers=world.him, json={"on": True})
     assert world.c.post(f"/premieres/{world.prm}/chat/{mid}/hide", headers=admin).status_code == 200 and msgs(world.him) == []
 
 def test_one_bad_digest_setting_does_not_stop_the_run(world, admin, monkeypatch):

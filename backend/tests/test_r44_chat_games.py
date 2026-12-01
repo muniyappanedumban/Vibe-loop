@@ -37,7 +37,7 @@ def test_line3_turns_versions_and_a_win(client, riya):
 
 def test_guess_never_shows_the_number_until_the_end(client, riya):
     cid = chat(client, riya); g = client.post(f"/conv/{cid}/games", headers=riya, json={"game": "guess"}).json()
-    assert "secret" not in g["state"]
+    assert "secret" not in g["state"] and g["minPlayers"] == 1 and g["seats"] == 1
     with SessionLocal() as db: s = db.get(M.GameSession, g["id"]).state["secret"]
     r = client.post(f"/games/{g['id']}/move", headers=riya, json={"version": 0, "move": s}).json()
     assert r["state"]["hint"] == "right" and r["status"] == "done" and r["state"]["answer"] == s and "secret" not in r["state"]
