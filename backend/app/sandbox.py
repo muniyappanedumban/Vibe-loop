@@ -16,6 +16,7 @@ from . import models as M
 from .config import SANDBOX_MONEY, PUBLIC_API_URL, JWT_SECRET
 from .security import audit
 
+from .ratelimit import ip_limit as _ip_limit   # security O3
 router = APIRouter()
 _req_base: contextvars.ContextVar[str] = contextvars.ContextVar("sandbox_base", default="")
 API_HOST = os.environ.get("API_HOST", "").strip().lower()
@@ -59,7 +60,7 @@ def _order(db: Session, oid: str, t: str) -> M.Order:
     if not o or not hmac.compare_digest(t or "", sig(oid)) or not (o.provider_ref or "").startswith("sbx_"): raise HTTPException(404, "Checkout not found")
     return o
 
-@router.get("/sandbox/pay/{oid}", response_class=HTMLResponse)
+@router.get("/sandbox/pay/{oid}", response_class=HTMLResponse, dependencies=[Depends(_ip_limit("sandbox_pay"))])
 def checkout(oid: str, t: str = "", db: Session = Depends(get_db)):
     o = _order(db, oid, t)
     amt = f"₹{o.amount / 100:,.2f}"
@@ -70,7 +71,7 @@ def checkout(oid: str, t: str = "", db: Session = Depends(get_db)):
     return PAGE.format(title=html.escape(o.kind.replace("_", " ").title()), amount=amt,
                        body="This is the VibeLoop staging sandbox. No real money moves. The real checkout replaces this page once test keys are added.", actions=actions)
 
-@router.post("/sandbox/pay/{oid}", response_class=HTMLResponse)
+@router.post("/sandbox/pay/{oid}", response_class=HTMLResponse, dependencies=[Depends(_ip_limit("sandbox_pay"))])
 def complete(oid: str, t: str = "", result: str = Form("paid"), db: Session = Depends(get_db)):
     o = _order(db, oid, t)
     if o.status == "created":

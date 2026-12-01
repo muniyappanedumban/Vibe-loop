@@ -1,0 +1,24 @@
+"""Security O3: the six public routes that had no rate limit refuse past their per-IP limit with 429 + Retry-After. Limits are shrunk
+to 2 here; the real ones (ratelimit.IP_LIMITS) are generous because many people share one IP."""
+import pytest
+from app import ratelimit as RL
+
+CALLS = [("help_search", "get", "/support/help/search?q=pay", None),
+         ("geo", "get", "/geo/pin/636701", None),
+         ("geo", "get", "/geo/zones-of?state=TN", None),
+         ("measure", "post", "/measure/conversions", {"events": []}),
+         ("measure", "get", "/measure/px.gif?p=x&e=view&eid=e1", None),
+         ("sandbox_pay", "get", "/sandbox/pay/ord_x?t=bad", None),
+         ("sandbox_pay", "post", "/sandbox/pay/ord_x?t=bad", None)]
+
+@pytest.mark.parametrize("bucket,method,url,body", CALLS, ids=[c[2].split("?")[0] for c in CALLS])
+def test_a_public_route_refuses_past_its_limit(client, monkeypatch, bucket, method, url, body):
+    monkeypatch.setitem(RL.IP_LIMITS, bucket, (2, 60))
+    call = lambda: getattr(client, method)(url, **({"json": body} if body is not None else {}))   # noqa: E731
+    first = [call().status_code for _ in range(2)]
+    assert 429 not in first, first                      # within the limit: whatever the route itself answers
+    r = call(); assert r.status_code == 429 and int(r.headers["retry-after"]) > 0, (r.status_code, r.text[:200])
+
+def test_every_bucket_is_used_and_generous():
+    assert {c[0] for c in CALLS} == set(RL.IP_LIMITS)
+    assert all(n >= 30 for n, _ in RL.IP_LIMITS.values())
