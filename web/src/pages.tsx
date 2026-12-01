@@ -15,7 +15,7 @@ export function SignIn() {
   const [step, setStep] = useState<SignInStep>({ kind: 'ask', method: 'code' });
   const [ident, setIdent] = useState(''); const [password, setPassword] = useState(''); const [code, setCode] = useState('');
   const a = useAction();
-  const done = (r: SignInAnswer) => { const n = afterAnswer(r); if ('token' in n) setToken(n.token); else if ('step' in n) { setCode(''); setStep(n.step); } else throw new Error(n.error); };
+  const done = (r: SignInAnswer) => { const n = afterAnswer(r); if ('token' in n) setToken(n.token, n.refreshToken); else if ('step' in n) { setCode(''); setStep(n.step); } else throw new Error(n.error); };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     a.run(async () => {
