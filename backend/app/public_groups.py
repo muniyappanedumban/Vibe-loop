@@ -122,4 +122,6 @@ def unban(cid: str, uid: str, u: M.User = Depends(current_user), db: Session = D
 def bans(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_groups import group, need_admin
     c = group(db, cid, u); need_admin(c, u)
-    return [{"userId": b.user_id, "reason": b.reason, "at": b.at} for b in db.scalars(select(M.GroupBan).where(M.GroupBan.conv_id == cid).order_by(M.GroupBan.at.desc()).limit(500))]
+    rows = list(db.scalars(select(M.GroupBan).where(M.GroupBan.conv_id == cid).order_by(M.GroupBan.at.desc()).limit(500)))
+    names = {x.id: x.name for x in db.scalars(select(M.User).where(M.User.id.in_([b.user_id for b in rows] or [""])))}
+    return [{"userId": b.user_id, "name": names.get(b.user_id) or "Someone", "reason": b.reason, "at": b.at} for b in rows]
