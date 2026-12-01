@@ -17,6 +17,7 @@ import { ProfileHero } from '../components/ProfileHero';
 import { Icon, IconName } from '../components/Icon';
 import { call, online, useSession } from '../lib/api';
 import { useConfig } from '../lib/config';
+import { readNext } from '../lib/learnNext';
 import { useViewer, useViewerOn } from '../components/MediaViewer';
 import { gridSet, postOf } from '../lib/viewerSet';
 import { creator, useSocial, followLabel } from '../store/useSocial';
@@ -332,6 +333,10 @@ export function HelpArticle({ navigation, route }: any) {
   const guideMod = route?.params?.module; // R62 guides (vibeloop5 b9e74fe1) live under /learn/guides/{slug}?module=
   const load = () => call<any>('GET', guideMod ? `/learn/guides/${encodeURIComponent(slug)}?module=${encodeURIComponent(guideMod)}` : `/support/help/${encodeURIComponent(slug)}`).then(setA).catch(e => setErr(e.message));
   useEffect(() => { load(); }, [slug]);
+  // R71 #40 "Read next" (OFF): the guide after this one in its own section's order; the person's own reads, nothing sent beyond the list request.
+  const nextOn = useConfig(x => x.cfg.features.learnReadNext === true); const [nextG, setNextG] = useState<any>(null);
+  useEffect(() => { setNextG(null); if (!nextOn || !guideMod || !a?.section || a?.slug !== slug) return; let live = true;
+    call<any>('GET', `/learn/guides?module=${encodeURIComponent(guideMod)}&section=${encodeURIComponent(a.section)}`).then(r => { if (live) setNextG(readNext(r?.items ?? [], slug)); }).catch(() => {}); return () => { live = false; }; }, [nextOn, guideMod, a?.section, a?.slug, slug]);
   const vote = (helpful: boolean) => { if (guideMod) return show('Votes are only for help articles', 'err'); if (!online()) return show('Sign in to vote', 'err'); call('POST', `/support/help/${encodeURIComponent(slug)}/vote`, { helpful }).then(() => { setVoted(helpful); show('Thanks for the feedback'); }).catch(e => show(e.message, 'err')); };
   return (
     <View style={{ flex: 1 }}><Screen>
@@ -343,6 +348,7 @@ export function HelpArticle({ navigation, route }: any) {
         <Card style={{ marginBottom: 12 }}><Text style={T.h3}>Was this helpful?</Text>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Chip label="👍 Yes" active={voted === true} onPress={() => vote(true)} /><Chip label="👎 No" active={voted === false} onPress={() => vote(false)} /></View>
           {voted === false ? <Btn small kind="ghost" icon="flag" title="Contact support" style={{ marginTop: 8 }} onPress={() => navigation.navigate('ContactSupport')} /> : null}</Card>
+        {nextG ? <Card style={{ marginBottom: 12 }} onPress={() => navigation.replace('HelpArticle', { slug: nextG.slug, module: guideMod })}><Text style={T.tiny}>READ NEXT</Text><Text style={T.h3}>{nextG.title}</Text>{nextG.minutes ? <Text style={T.small}>{nextG.minutes} min</Text> : null}</Card> : null}
         {(a.related ?? []).length ? <CollapsibleSection screen="HelpArticle" id="related" index={0} title="Related"><Card>{a.related.map((r: any) => <Row key={r.slug} icon="book" title={r.title} onPress={() => navigation.push('HelpArticle', { slug: r.slug })} />)}</Card></CollapsibleSection> : null}
       </>}
     </Screen>{toast}</View>
