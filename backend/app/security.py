@@ -60,6 +60,7 @@ def signed_in(db: Session, authorization: str) -> M.User | None:
     if sid := data.get("sid"):
         ses = db.get(M.AuthSession, str(sid))
         if not ses or ses.user_id != u.id or ses.revoked_at: return None
+    db.info["vl_sid"] = str(data.get("sid") or "") or None   # decoy PIN: every way of signing a request in tells which session it is
     return u
 
 def _auth(authorization: str, db: Session, allow_suspended: bool) -> M.User:
@@ -76,6 +77,7 @@ def _auth(authorization: str, db: Session, allow_suspended: bool) -> M.User:
     if u.role != "creator":
         from .review_account import NO, marked
         if marked(db, u.id): raise HTTPException(403, NO)      # a review account that was made staff by hand reads nothing as staff either
+    db.info["vl_sid"] = str(data.get("sid") or "") or None   # which session asks (decoy PIN, ONE LIST 192); on the request's session, shared with the route
     if sid := data.get("sid"):
         ses = db.get(M.AuthSession, str(sid))
         if not ses or ses.user_id != u.id or ses.revoked_at: raise HTTPException(401, "Session ended — sign in again")

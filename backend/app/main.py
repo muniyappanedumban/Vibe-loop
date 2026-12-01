@@ -952,6 +952,7 @@ from . import routes_shield; app.include_router(routes_shield.router)  # EM-14-0
 from . import routes_connect; app.include_router(routes_connect.router)  # EM-10 Vibe Connect: provider policies, routes, emergency off, usage
 from . import routes_brand_enquiry; app.include_router(routes_brand_enquiry.router)  # EM-13-112 brand enquiry forms ("Work with me")
 from . import routes_post_kinds; app.include_router(routes_post_kinds.router)  # EM-13-008/009 question + link posts (features.questionPosts / linkPosts, off by default)
+from . import duress; app.include_router(duress.router)  # ONE LIST 192: decoy PIN for Hush (features.duressPin, off by default)
 from . import onboarding_art; app.include_router(onboarding_art.router)  # EM-04-028 onboarding illustrations
 from . import voice_consent; app.include_router(voice_consent.router)  # EM-09-048 Saathi voice consent (features.saathiVoice; no voice processing)
 from . import routes_loop_extras; app.include_router(routes_loop_extras.router)  # Creator PRD Loop extras: Q&A, notes, exit, thanks, report, heatmap, join requests (features.loopExtras)

@@ -153,6 +153,7 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
         if not u: return
         from .session_end import live
         toks = live(db, u)   # only phones that are still signed in
+        from .duress import push_tokens; toks = push_tokens(db, uid, toks, data)   # never a hidden chat's push to a decoy session's phone
         if not toks: return
         force = force or kind in ALWAYS   # a retry from the dead-letter queue arrives without force
         if not force:

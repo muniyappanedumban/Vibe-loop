@@ -26,8 +26,8 @@ PRESENCE_KEY = "vl:on:"   # hash per user: node id → last heartbeat (unix s); 
 PRESENCE_TTL = 90
 
 class Conn:
-    __slots__ = ("ws", "loop", "user_id", "pending")
-    def __init__(self, ws, loop, user_id): self.ws, self.loop, self.user_id, self.pending = ws, loop, user_id, None
+    __slots__ = ("ws", "loop", "user_id", "pending", "sid", "hide")
+    def __init__(self, ws, loop, user_id, sid=None): self.ws, self.loop, self.user_id, self.pending, self.sid, self.hide = ws, loop, user_id, None, sid, frozenset()
 
 # ---- replay after reconnect (ONE LIST 138) ----
 # Every lasting frame for a person gets `seq`, that person's increasing number. A socket opened with ?since=<last seq>
@@ -149,12 +149,25 @@ class Hub:
     def count(self) -> tuple[int, int]:
         with self.lock: return sum(len(s) for s in self.conns.values()), len(self.conns)
 
+    def rehide(self, uid: str, sid: str):
+        """A session just became a decoy one: its open sockets stop getting frames about the hidden chats."""
+        from .duress import hidden_convs
+        db = SessionLocal()
+        try: h = frozenset(hidden_convs(db, uid, sid))
+        finally: db.close()
+        with self.lock:
+            for c in self.conns.get(uid, ()):
+                if c.sid == sid: c.hide = h
+
     def deliver_local(self, uids, evt: dict, seqs: dict | None = None):
         seqs = seqs or {}
+        from .duress import conv_of
+        cid = conv_of(evt)
         with self.lock:
             targets = []
             for u in set(uids):
                 for c in self.conns.get(u, ()):
+                    if cid and cid in c.hide: continue      # a decoy session never hears about the hidden chats
                     e = {**evt, "seq": seqs[u]} if u in seqs else evt
                     if c.pending is not None: c.pending.append(e)      # this socket is still being replayed to: keep order
                     else: targets.append((c, e))
@@ -254,6 +267,10 @@ def _auth(token: str):
         return u.id, bool(prof(u)["ghost_hours"]), None
     finally: db.close()
 
+def _sid_of(token: str) -> str | None:
+    try: return decode_access(token or "").get("sid")
+    except jwt.PyJWTError: return None
+
 def presence_targets(uid: str) -> list[str]:
     db = SessionLocal()
     try: return list(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == uid)))
@@ -278,13 +295,21 @@ def _went_offline(uid: str, ghost: bool):
     # Only announce "offline" when no other process still holds a socket for this user (shared presence via Redis).
     if not ghost and not hub.online(uid): _presence(uid, False)
 
+def _hidden_for(uid: str, sid: str) -> frozenset:
+    from .duress import hidden_convs
+    db = SessionLocal()
+    try: return frozenset(hidden_convs(db, uid, sid))
+    finally: db.close()
+
 @router.websocket("/ws")
 async def ws_endpoint(ws: WebSocket):
     uid, ghost, code = await run_in_threadpool(_auth, ws.query_params.get("token", ""))
     await ws.accept()
     if code: await ws.close(code=code); return
     hub.start_subscriber()
-    c = Conn(ws, asyncio.get_running_loop(), uid)
+    sid = await run_in_threadpool(_sid_of, ws.query_params.get("token", ""))
+    c = Conn(ws, asyncio.get_running_loop(), uid, sid)
+    if sid: c.hide = await run_in_threadpool(_hidden_for, uid, sid)   # set before the socket joins the hub: no frame about a hidden chat can slip in first
     ep = await run_in_threadpool(epoch)
     since = parse_since(ws.query_params.get("since", ""), ep)
     if since is not None: c.pending = []     # live frames wait until the missed ones are out, so the order holds
@@ -297,7 +322,9 @@ async def ws_endpoint(ws: WebSocket):
         await ws.send_json({"type": "hello", "userId": uid, "serverTime": M.now_ms(), "epoch": ep, "seq": cur, "replay": frames is not None})
         if frames is None: await ws.send_json({"type": "resync", "seq": cur})
         else:
-            for f in frames: await ws.send_json(f)
+            from .duress import conv_of
+            for f in frames:
+                if not (c.hide and conv_of(f) in c.hide): await ws.send_json(f)      # a replay to a decoy session skips the hidden chats too
         last = cur if frames is None else (frames[-1]["seq"] if frames else since)
         while True:                                          # drain what came in meanwhile, then go live
             with hub.lock: queued, c.pending = c.pending, ([] if c.pending else None)

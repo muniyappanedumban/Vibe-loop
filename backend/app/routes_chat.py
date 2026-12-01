@@ -23,6 +23,9 @@ def me_id(uid: str, me: M.User) -> str: return "me" if uid == me.id else uid
 def get_conv(db: Session, cid: str, u: M.User) -> M.Conv:
     c = db.get(M.Conv, cid)
     if not c or u.id not in c.members: raise HTTPException(404, "Conversation not found")
+    if my_state(c, u.id).get("locked"):
+        from .duress import decoy
+        if decoy(db): raise HTTPException(404, "Conversation not found")   # a decoy session: a locked chat isn't there
     return c
 
 def my_state(c: M.Conv, uid: str) -> dict: return dict((c.state or {}).get(uid) or {})
@@ -49,9 +52,15 @@ def unread_count(db: Session, c: M.Conv, me: M.User) -> int:
     return db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender != me.id, M.ChatMsg.at > lr,
                                                                        M.ChatMsg.deleted == False, live_filter(M.now_ms()))) or 0  # noqa: E712
 
-def my_convs(db: Session, u: M.User) -> list[M.Conv]:
+def my_convs_all(db: Session, u: M.User) -> list[M.Conv]:
     """Only the caller's conversations, filtered in SQL (GIN index on members::jsonb) — never a full-table scan in Python."""
     return db.scalars(select(M.Conv).where(M.has_member(M.Conv.members, u.id))).all()
+
+def my_convs(db: Session, u: M.User) -> list[M.Conv]:
+    """The caller's conversations as this session may see them: a decoy session (ONE LIST 192) doesn't see locked chats."""
+    cs = my_convs_all(db, u)
+    from .duress import decoy
+    return [c for c in cs if not my_state(c, u.id).get("locked")] if decoy(db) else cs
 
 def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None) -> dict:
     rep = None
@@ -134,7 +143,11 @@ def conv_e2ee(db: Session, c: M.Conv) -> bool:
 def open_dm(db: Session, me: M.User, t: M.User) -> M.Conv:
     """Reuse or create a 1:1 conv. Non-friends → Request Gate for the recipient."""
     for c in db.scalars(select(M.Conv).where(M.Conv.group == False, M.has_member(M.Conv.members, me.id), M.has_member(M.Conv.members, t.id))):  # noqa: E712
-        if sorted(c.members) == sorted([me.id, t.id]): return c
+        if sorted(c.members) == sorted([me.id, t.id]):
+            if my_state(c, me.id).get("locked"):
+                from .duress import decoy
+                if decoy(db): raise HTTPException(403, "You can't message this person")   # a decoy session never sees the locked chat
+            return c
     can_message(db, me, t)
     friends = are_friends(db, me.id, t.id)
     if prof(t)["who_can_message"] == "friends" and not friends: raise HTTPException(403, "This person only accepts messages from friends")
@@ -188,6 +201,8 @@ def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Se
     upd = {k: v for k, v in d.items() if k in ("folder", "theme") or v is not None}
     if upd: set_state(c, u.id, **upd)
     db.commit()
+    if "locked" in upd:
+        from .duress import relock; relock(db, u.id)     # open decoy sockets get the new hidden set
     from .realtime import publish
     publish(c.members if b.accept or "fadeSec" in b.model_dump(exclude_unset=True) else [u.id], {"type": "conv.updated", "convId": c.id})
     return conv_json(db, c, u)
