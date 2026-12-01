@@ -5,6 +5,9 @@ import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 function run(extra?: string, file = 'src/components/Probe.tsx', edit?: (d: string) => void) {
@@ -20,6 +23,6 @@ test('a screen that does not exist is found however it is written', () => {
 test('words that only look like it are left alone', () => { for (const s of ["const a = { subroute: 'Nowhere' };", "const a = { route: 'lowercase' };", "const a = { routeName: 'Nowhere' };", "const a = { title: 'Nowhere' };"]) assert.deepEqual(run(s).bad, [], s); });
 test('optional rows are optional in their own file only', () => {
   assert.deepEqual(run("const a = { route: 'ProHub' };").bad, ['ProHub']);
-  const hub = readFileSync(join(root, 'src/screens/NavV2Hubs.tsx'), 'utf8'); assert.match(hub, /names\.includes\(x\.route\)/);   // what makes them optional
-  assert.deepEqual(run(undefined, undefined, d => { const f = join(d, 'src/screens/NavV2Hubs.tsx'); writeFileSync(f, readFileSync(f, 'utf8').replace("route: 'Jobs'", "route: 'Jobz'")); }).bad, ['Jobz']);
+  const hub = __RFS(join(root, 'src/screens/NavV2Hubs.tsx'), 'utf8'); assert.match(hub, /names\.includes\(x\.route\)/);   // what makes them optional
+  assert.deepEqual(run(undefined, undefined, d => { const f = join(d, 'src/screens/NavV2Hubs.tsx'); writeFileSync(f, __RFS(f, 'utf8').replace("route: 'Jobs'", "route: 'Jobz'")); }).bad, ['Jobz']);
 });

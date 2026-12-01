@@ -15,6 +15,10 @@ const LINK_FILTERS = SITE_HOST ? [{ action: 'VIEW', autoVerify: true, category: 
 const IOS_GOOGLE = fs.existsSync(`${__dirname}/GoogleService-Info.plist`) ? './GoogleService-Info.plist' : undefined;
 // HTTPS-only builds (staging / production APKs) must not allow cleartext HTTP. Local dev against http://10.0.2.2 keeps it.
 const HTTPS_ONLY = /^https:\/\//.test(process.env.EXPO_PUBLIC_API_URL || '');
+// A staging/production build must point at a real https API: an APK built with a LAN or emulator address (e.g. http://192.168.x.x,
+// 10.0.2.2, localhost) can never reach the server (vibeloop3 screenshot audit). Stop such a build instead of shipping it.
+if ((process.env.APP_VARIANT === 'staging' || process.env.APP_VARIANT === 'production') && !HTTPS_ONLY)
+  throw new Error(`APP_VARIANT=${process.env.APP_VARIANT} needs EXPO_PUBLIC_API_URL=https://… (got "${process.env.EXPO_PUBLIC_API_URL || ''}")`);
 const plugins = (config) => config.plugins.map(p => Array.isArray(p) && p[0] === 'expo-build-properties' && HTTPS_ONLY
   ? [p[0], { ...p[1], android: { ...(p[1].android || {}), usesCleartextTraffic: false } }] : p);
 

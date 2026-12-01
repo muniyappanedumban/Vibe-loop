@@ -102,6 +102,7 @@ def plant_dispute():
     return did
 
 
+# Ids also include "live", a switch key, so /admin/features/switch/{key} is opened and checked too (Q98).
 NOT_OPENED = {          # routes no id opens in this test: the canary says nothing about them. A new one fails the test.
     # 6a274fcc: each streams ONE uploaded file (MediaFile bytes) that stands in that case's own evidence list; never message text. Opening them
     # needs a planted upload inside a ticket/org/person case, which this sweep doesn't make. Access rules: test_media_unpublished.
@@ -120,7 +121,7 @@ def test_no_admin_route_with_parameters_returns_private_messages(client, riya, a
     from app import catalog10k as C
     assert client.post("/chats/c1/messages", headers=riya, json={"text": SECRET}).status_code == 200
     assert client.post("/conv/cv_u1/messages", headers=riya, json={"text": SECRET}).status_code == 200
-    made = fill_empty_tables(); ids = real_ids(client, admin) + made + [plant_dispute()] + ["00001", "00023", "M001", "M001.A01", "A01"]; every = admin_param_gets(); assert len(every) >= 34, len(every)
+    made = fill_empty_tables(); ids = real_ids(client, admin) + made + [plant_dispute()] + ["00001", "00023", "M001", "M001.A01", "A01", "live"]; every = admin_param_gets(); assert len(every) >= 34, len(every)
     paths = part_of(every, part)
     client = type(client)(app, raise_server_exceptions=False); leaks, opened = [], set()
     for p in paths:

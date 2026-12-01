@@ -114,10 +114,26 @@ SETTINGS = [
     _s("limits.commentVideoMaxSec", "global", "Longest video reply in comments (seconds)", "int", 30, False, min=5, max=120),
     _s("limits.autoHideReports", "global", "Auto-hide a post after N reports (0 = off)", "int", 5, True, min=0, max=1000),
 ]
+# R96 (owner: everything admin-controlled) — vibeloop5's lane; defaults equal the old constants, bounds keep them sane
+SETTINGS += [
+    _s("limits.supportReopenDays", "global", "Days a closed support ticket can be reopened", "int", 7, True, "R96: was REOPEN_DAYS", min=1, max=60),
+    _s("limits.shopTagsMax", "glow", "Product tags per post", "int", 5, True, "R96: was MAX_TAGS", min=1, max=20),
+    _s("limits.bookingHoldMin", "global", "Minutes an unpaid booking holds its slot", "int", 30, True, "R96: was HOLD_MS", min=5, max=240),
+    _s("limits.adsMaxBrands", "global", "Active brands per business", "int", 20, True, "R96: was MAX_BRANDS", min=1, max=200),
+    _s("limits.campaignMaxAudience", "global", "Most people one notification campaign may reach", "int", 200000, True, "R96: was MAX_AUDIENCE (marketing consent still required)", min=100, max=5000000),
+    _s("limits.adLeadRetentionDays", "global", "Days ad leads are kept before deletion", "int", 90, True, "R96: was LEAD_DAYS; 90 is the most (DPDP)", min=7, max=90),
+]
 import importlib as _il
 for _n in range(2, 18):  # add-on batches contribute their own switches
     try: SETTINGS += _il.import_module(f".addons.addon_settings_b{_n}", __package__).SETTINGS
     except ModuleNotFoundError: pass
+# R50 Smart Filters, per mode (vibeloop5): a collection shows in Hush / Glow only where that mode has it on (all OFF by default).
+SETTINGS += [_s(f"defaults.{m}.smartFilters.{t}", m, f"Smart filters in {m.title()}: {t}", "bool", False, True,
+                "Shown in this mode only while the master and this collection are on too (Admin → Smart Filters).")
+             for m in ("hush", "glow") for t in ("smartText", "time", "location", "mood", "weather", "date", "festival")]
+# R62 sections of the Creator Growth hub, per mode (vibeloop5): shown only while the master features.<key> is on too. All OFF.
+SETTINGS += [_s(f"defaults.{m}.sections.{k}", m, f"{m.title()}: {k} section", "bool", False, True, "Shown in this mode only while its master switch is on (Admin → Sections).")
+             for m in ("hush", "glow") for k in ("creatorGrowth", "learningCentre", "videoGuide", "captionGuide", "algorithmGuide", "creatorAnalytics", "audienceGrowth", "adsGuide")]
 BY_PATH = {s["path"]: s for s in SETTINGS}
 OWNED_TOP = ("defaults", "access", "security", "privacy", "safety", "spam", "addons")  # top-level keys this module owns entirely; "limits" is shared (fees etc. stay elsewhere)
 LEGACY_LIMITS = {"maxAccounts", "maxGroupSize", "statusHours", "editWindowMin", "undoWindowMin"}

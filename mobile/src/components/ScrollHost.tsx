@@ -1,5 +1,6 @@
 // Shared scroll behaviour for Screen (Glow) and CScreen (Hush): a section that opens scrolls itself into view, and a
 // floating "back to top" button appears after the user has scrolled down. One implementation for both looks.
+import { t as $t } from '../lib/config';
 import React from 'react';
 import { ScrollView, View, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,7 +24,7 @@ export function useScrollHost(onScrollExtra?: (e: any) => void) {
 export function BackToTop({ show, onPress, tint, glow = false }: { show: boolean; onPress: () => void; tint: string; glow?: boolean }) {
   const ins = useSafeAreaInsets(); const mo = useMotion('glow.scroll_to_top') && glow;   // Glow-only catalogue place; Hush keeps it still
   if (!show) return null;
-  return <Fx on={mo} kind="rise" style={{ position: 'absolute', right: 16, bottom: ins.bottom + 84 }}><Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Back to top"
+  return <Fx on={mo} kind="rise" style={{ position: 'absolute', right: 16, bottom: ins.bottom + 84 }}><Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={$t("app.components.ScrollHost.back_to_top", "Back to top")}
     style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: tint, alignItems: 'center', justifyContent: 'center', elevation: 4, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } }}>
     <View style={{ transform: [{ rotate: '-90deg' }] }}><Icon name="chevron" size={20} color="#fff" /></View>
   </Pressable></Fx>;

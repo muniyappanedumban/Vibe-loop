@@ -1,5 +1,6 @@
 // Cutroom · Join clips (#49): pick 2–10 of your videos, trim each, choose a speed, and the server stitches them into one
 // real MP4 (POST /cutroom/jobs, poll GET /cutroom/jobs/{id}); then post it as a Drop. Nothing is faked on the phone.
+import { t as $t } from '../lib/config';
 import React, { useState } from 'react';
 import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -52,37 +53,37 @@ export function JoinClips({ navigation }: any) {
   };
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title="Join clips" sub="Cutroom · several clips → one video" />
+      <Header title={$t("app.screens.JoinClips.join_clips", "Join clips")} sub={$t("app.screens.JoinClips.cutroom_several_clips_one_video", "Cutroom · several clips → one video")} />
       {phase === 'done' && out ? <Card>
-        <Text style={T.h3}>Your video is ready{out.durationSec ? ` · ${Math.round(out.durationSec)} s` : ''}</Text>
-        <Field label="Caption" value={caption} onChangeText={setCaption} maxLength={2200} />
-        <Btn title="Post as a Drop" icon="check" onPress={post} />
+        <Text style={T.h3}>{$t("app.screens.JoinClips.your_video_is_ready", "Your video is ready")}{out.durationSec ? ` · ${Math.round(out.durationSec)} s` : ''}</Text>
+        <Field label={$t("app.screens.JoinClips.caption", "Caption")} value={caption} onChangeText={setCaption} maxLength={2200} />
+        <Btn title={$t("app.screens.JoinClips.post_as_a_drop", "Post as a Drop")} icon="check" onPress={post} />
       </Card> : <>
         {clips.map((c, i) => <Card key={i} style={{ marginBottom: 8 }}>
-          <Text style={T.h3}>Clip {i + 1}{c.dur ? ` · ${c.dur} s` : ''}</Text>
-          <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field label="From (s)" value={c.start} onChangeText={v => setClips(x => x.map((y, k) => (k === i ? { ...y, start: v.replace(/[^0-9.]/g, '') } : y)))} keyboardType="decimal-pad" /></View>
-            <View style={{ flex: 1 }}><Field label="To (s)" value={c.end} onChangeText={v => setClips(x => x.map((y, k) => (k === i ? { ...y, end: v.replace(/[^0-9.]/g, '') } : y)))} keyboardType="decimal-pad" /></View></View>
-          <View style={{ flexDirection: 'row', gap: 8 }}><Btn small kind="ghost" title="Up" onPress={() => move(i, -1)} /><Btn small kind="ghost" title="Down" onPress={() => move(i, 1)} /><Btn small kind="ghost" title="Remove" onPress={() => setClips(x => x.filter((_, k) => k !== i))} /></View>
+          <Text style={T.h3}>{$t("app.screens.JoinClips.clip", "Clip")} {i + 1}{c.dur ? ` · ${c.dur} s` : ''}</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field label={$t("app.screens.JoinClips.from_s", "From (s)")} value={c.start} onChangeText={v => setClips(x => x.map((y, k) => (k === i ? { ...y, start: v.replace(/[^0-9.]/g, '') } : y)))} keyboardType="decimal-pad" /></View>
+            <View style={{ flex: 1 }}><Field label={$t("app.screens.JoinClips.to_s", "To (s)")} value={c.end} onChangeText={v => setClips(x => x.map((y, k) => (k === i ? { ...y, end: v.replace(/[^0-9.]/g, '') } : y)))} keyboardType="decimal-pad" /></View></View>
+          <View style={{ flexDirection: 'row', gap: 8 }}><Btn small kind="ghost" title={$t("app.screens.JoinClips.up", "Up")} onPress={() => move(i, -1)} /><Btn small kind="ghost" title={$t("app.screens.JoinClips.down", "Down")} onPress={() => move(i, 1)} /><Btn small kind="ghost" title={$t("app.screens.JoinClips.remove", "Remove")} onPress={() => setClips(x => x.filter((_, k) => k !== i))} /></View>
         </Card>)}
         {clips.length < 10 ? <Btn kind="ghost" icon="plus" title={clips.length ? 'Add more clips' : 'Pick video clips'} onPress={add} disabled={phase === 'working'} /> : null}
         <View style={{ flexDirection: 'row', gap: 8, marginVertical: S.md }}>{[0.5, 1, 1.5, 2].map(v => <Chip key={v} label={`${v}×`} active={speed === v} onPress={() => setSpeed(v)} />)}</View>
         <Card style={{ marginBottom: S.md }}>
-          <Text style={T.h3}>Voice-over (optional)</Text>
+          <Text style={T.h3}>{$t("app.screens.JoinClips.voice_over_optional", "Voice-over (optional)")}</Text>
           <Text style={[T.small, { marginBottom: 6 }]}>{vo ? 'Recorded — it plays over the joined video.' : 'Record your voice to lay over the video.'}</Text>
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
             <Btn small kind="ghost" icon="music" title={rec.on ? 'Stop recording' : vo ? 'Record again' : 'Record voice-over'} onPress={() => (rec.on ? rec.stop(true) : rec.start())} />
             {vo ? <Chip label={keepOrig ? 'Keep clip sound' : 'Voice only'} active={keepOrig} onPress={() => setKeepOrig(!keepOrig)} /> : null}
-            {vo ? <Btn small kind="ghost" title="Remove" onPress={() => setVo(null)} /> : null}
+            {vo ? <Btn small kind="ghost" title={$t("app.screens.JoinClips.remove", "Remove")} onPress={() => setVo(null)} /> : null}
           </View>
         </Card>
         {mixOn ? <Card style={{ marginBottom: S.md }}>
-          <Text style={T.h3}>Music (optional)</Text>
+          <Text style={T.h3}>{$t("app.screens.JoinClips.music_optional", "Music (optional)")}</Text>
           <Text style={[T.small, { marginBottom: 6 }]}>{music ? `${music.title} — it softens while you speak.` : 'Only sounds cleared for use are listed.'}</Text>
-          {music ? <Btn small kind="ghost" title="Remove music" onPress={() => setMusic(null)} /> : !sounds ? <Btn small kind="ghost" icon="music" title="Choose music" onPress={loadSounds} /> :
-            <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{sounds.slice(0, 20).map(x => <Chip key={x.id} label={x.title} onPress={() => setMusic({ id: x.id, title: x.title })} />)}{!sounds.length ? <Text style={T.small}>No sounds yet.</Text> : null}</View>}
+          {music ? <Btn small kind="ghost" title={$t("app.screens.JoinClips.remove_music", "Remove music")} onPress={() => setMusic(null)} /> : !sounds ? <Btn small kind="ghost" icon="music" title={$t("app.screens.JoinClips.choose_music", "Choose music")} onPress={loadSounds} /> :
+            <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{sounds.slice(0, 20).map(x => <Chip key={x.id} label={x.title} onPress={() => setMusic({ id: x.id, title: x.title })} />)}{!sounds.length ? <Text style={T.small}>{$t("app.screens.JoinClips.no_sounds_yet", "No sounds yet.")}</Text> : null}</View>}
         </Card> : null}
         <Btn title={phase === 'working' ? note : `Join ${clips.length} clips`} icon="film" disabled={phase === 'working' || clips.length < 2} onPress={join} />
-        <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>Up to 10 clips and 3 minutes in total. Clips are fitted to a 9:16 frame; clips without sound get silence.</Text>
+        <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.screens.JoinClips.up_to_10_clips_and_3_minutes_in_total_cl", "Up to 10 clips and 3 minutes in total. Clips are fitted to a 9:16 frame; clips without sound get silence.")}</Text>
       </>}
     </Screen>{toast}</View>
   );

@@ -2,6 +2,7 @@
 // own page. Grouping + order come from config menus.meSections (admin can rename, reorder, hide sections or move rows);
 // these defaults apply until the admin sets one. Every row routes to an existing stack screen and is hidden when that
 // screen/feature is switched off, so there are no dead ends. Glow and Hush share this model (module: social | chat).
+import { t as $t } from '../lib/config';
 import React, { useState } from 'react';
 import { View, Text } from 'react-native';
 import { Screen, Header, Card, Row, Segmented } from '../components/UI';
@@ -9,6 +10,7 @@ import type { IconName } from '../components/Icon';
 import { C, S, T } from '../theme/tokens';
 import { useConfig } from '../lib/config';
 import { sectionOn } from '../lib/sectionSwitches';
+import { rowShown } from '../lib/meGate';
 import { lexName } from '../lib/lexicon';
 import { switchModule } from '../components/ModuleSwitch';
 import { CollapsibleSection } from '../components/Collapsible';
@@ -40,7 +42,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
   // Hush Me
   { key: 'hush-chats', label: 'Chats & storage', icon: 'chat', module: 'chat', rows: [
     { route: 'Starred', label: 'Star Box', sub: 'Starred messages', icon: 'star' }, { route: 'Outbox', label: 'Outbox', sub: 'Messages waiting to send', icon: 'send' },
-    { route: 'CallLog', label: 'Ring Log', sub: 'Your calls', icon: 'clock' }] },
+    { route: 'CallLog', label: 'Ring Log', sub: 'Your calls', icon: 'clock', needs: 'calls' }] },
   { key: 'hush-privacy', label: 'Privacy & security', icon: 'shield', module: 'chat', rows: [
     { route: 'ChatSecurity', label: 'Lockdown', sub: 'Lock, devices, encryption', icon: 'lock' }, { route: 'ChangeHandle', label: 'New @ID', icon: 'user' }] },
   { key: 'hush-moments', label: 'Zaps', icon: 'camera', module: 'chat', rows: [
@@ -48,7 +50,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
   { key: 'hush-help', label: 'Help', icon: 'bulb', module: 'chat', rows: [
     { route: 'ContentHub', label: 'Help & Support', icon: 'bulb' }, { route: 'SpeakUp', label: 'Speak Up', sub: 'Report a problem', icon: 'flag' }] },
   { key: 'hush-settings', label: 'Settings', icon: 'gear', module: 'chat', rows: [
-    { route: 'HushSettings', label: 'Hush Control Room', icon: 'gear' }, { route: 'LanguageRegion', label: 'Region & Lingo', icon: 'globe' }, { route: 'HushExtras', label: 'Hush Extras', icon: 'spark' }] },
+    { route: 'HushSettings', label: 'Hush Control Room', icon: 'gear', needs: 'hushSettings' }, { route: 'LanguageRegion', label: 'Region & Lingo', icon: 'globe' }, { route: 'HushExtras', label: 'Hush Extras', icon: 'spark' }] },
 ];
 
 /** Sections for a module: admin config (menus.meSections) or the defaults; rows filtered by screen switches + features. */
@@ -56,8 +58,7 @@ export function useMeSections(module: 'social' | 'chat', navigation: any): MeSec
   const cfg = useConfig(s => s.cfg) as any; const feats = cfg.features ?? {}; const screens = cfg.screens ?? {}; const strings = cfg.languages?.strings ?? {};
   let names: string[] = []; try { names = navigation.getParent?.()?.getState?.()?.routeNames ?? navigation.getState?.()?.routeNames ?? []; } catch {}
   const list: MeSectionDef[] = (Array.isArray(cfg.menus?.meSections) && cfg.menus.meSections.length ? cfg.menus.meSections : DEFAULT_SECTIONS);
-  const need = (n?: string) => !n || (n === 'money' || n === 'trendcheck' ? feats[n] === true : feats[n] !== false);  // money + trendcheck are opt-in
-  const rowOk = (r: MeRow) => screens[r.route] !== false && sectionOn(r.route, feats) && need(r.needs) && (!names.length || names.includes(r.route));
+  const rowOk = (r: MeRow) => rowShown(r, feats, screens, names) && sectionOn(r.route, feats);
   return list.filter(s => s.module === module && s.enabled !== false).sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
     .map(s => ({ ...s, label: strings[`me.section.${s.key}`] ?? s.label, rows: s.rows.filter(rowOk) })).filter(s => s.rows.length);
 }
@@ -83,7 +84,7 @@ export function MeSection({ navigation, route }: any) {
   const sec = useMeSections(module, navigation).find(s => s.key === key);
   return <Screen><Header title={sec?.label ?? 'Me'} />
     {sec ? <Card>{sec.rows.map(r => <Row key={r.route + r.label} icon={r.icon} title={lexName(r.label)} sub={r.sub} onPress={() => navigation.navigate(r.route)} />)}</Card>
-      : <Text style={T.small}>This section isn't available.</Text>}
+      : <Text style={T.small}>{$t("app.screens.MeSections.this_section_isn_t_available", "This section isn't available.")}</Text>}
   </Screen>;
 }
 

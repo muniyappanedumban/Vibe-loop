@@ -77,7 +77,8 @@ def audience(db: Session, seg: dict, now: int) -> list[str]:
         out.append(u.id)
     from .consents import marketing_ok
     ok = marketing_ok(db, set(out))
-    return [x for x in out if x in ok][:MAX_AUDIENCE]  # marketing consent (DPDP): nobody who hasn't agreed
+    from .user_app import setting as _st
+    return [x for x in out if x in ok][:int(_st(db, "limits.campaignMaxAudience") or MAX_AUDIENCE)]   # R96: admin value  # marketing consent (DPDP): nobody who hasn't agreed
 
 def send(db: Session, c: Campaign) -> int:
     now = M.now_ms(); ids = audience(db, c.segment or {}, now)

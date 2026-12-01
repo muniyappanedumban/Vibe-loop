@@ -4,7 +4,10 @@ import { readFileSync } from 'node:fs';
 import { blinkAudience, blinkChoice, draftHasChoice, BLINK_NOT_YET } from '../src/lib/blinkAudience.ts';
 import { sendHelp } from '../src/lib/sendError.ts';
 import { nextDelay } from '../src/lib/retryPolicy.ts';
-const src = (f: string) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const src = (f: string) => __RFS(new URL('../src/' + f, import.meta.url), 'utf8');
 
 test('a Blink with a choice of people is never sent', () => {
   for (const b of [{ audience: 'custom', include: ['u1'] }, { audience: 'custom' }, { include: ['u1'] }, { audience: 'close', close: true, include: ['u1'] }, { audience: 'everyone', hideFrom: ['u2'] }, { close: true, hideFrom: ['u2'] }, { only: ['u1'] }, { audienceIds: ['u1'] },
@@ -39,4 +42,4 @@ test('the composer offers no choice of people, and every Blink body says who see
   const closes = s.split("close={audience !== 'public'}").length - 1, bare = s.split("close: audience !== 'public'").length - 1; assert.deepEqual([closes, bare], [1, 1]);   // the voice Blink, which sends close alone, and the offline demo's own list, which sends nothing
   assert.match(s, /if \(mode === 'story' && heldChoice\) return show/); assert.match(s, /mode === 'story' && !heldChoice && !tray\.items\.length \? <VoiceBlink/);
 });
-test('app and server say the same sentence', () => { const py = readFileSync(new URL('../../backend/app/routes_media.py', import.meta.url), 'utf8'); assert.ok(py.includes(`BLINK_NOT_YET = "${BLINK_NOT_YET}"`)); });
+test('app and server say the same sentence', () => { const py = __RFS(new URL('../../backend/app/routes_media.py', import.meta.url), 'utf8'); assert.ok(py.includes(`BLINK_NOT_YET = "${BLINK_NOT_YET}"`)); });

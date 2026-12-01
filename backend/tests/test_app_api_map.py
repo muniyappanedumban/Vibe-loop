@@ -7,7 +7,9 @@ import json, pathlib, re
 from app.main import app
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-SKIP_MAX = 38      # calls whose last piece is chosen at run time: the blind spot may not grow quietly (vibeloop5); 37 on bc6cc51e,
+SKIP_MAX = 40      # calls whose last piece is chosen at run time: the blind spot may not grow quietly (vibeloop5); 37 on bc6cc51e,
+                   # +2 on purpose (vibeloop4 7e85ed1c): PUT and DELETE /conv/{cid}/bans/{uid} (app GroupInfo.tsx, public groups;
+                   # server route on vibeloop2 d3c20a46; two ids end the path)
                    # +1 on purpose: DELETE /admin/prices/{code}/rules/{rid} (admin PriceParts.tsx; the route exists, two ids end the path)
 PENDING = {
     "GET /posts/X/web-views": "site341 web/app view split (mobile Insights.tsx, failure is silent)",

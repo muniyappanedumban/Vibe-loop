@@ -1,7 +1,10 @@
 // R44 #10 chatbot = existing Saathi (no second bot): OFF by default, existing /assistant API, consented handover, deletable, safe routes only.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { chatbotOn, followable } from '../src/lib/saathi.ts';
-const read = (p: string) => fs.readFileSync(new URL('../src/' + p, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const read = (p: string) => __RFS(new URL('../src/' + p, import.meta.url), 'utf8');
 test('OFF unless exactly true', () => { assert.equal(chatbotOn({}), false); assert.equal(chatbotOn({ chatbot: 'on' }), false); assert.equal(chatbotOn({ chatbot: true }), true); });
 test('a reply can only open screens the app allows', () => { assert.equal(followable({ route: 'SpeakUp' }), true); assert.equal(followable({ route: 'Payouts' }), false); });
 test('uses the existing Saathi API, no second bot endpoint', () => {

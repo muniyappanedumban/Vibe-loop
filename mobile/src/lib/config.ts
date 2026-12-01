@@ -1,3 +1,4 @@
+import { lensWith } from './recipe';
 // Server-driven app config: nav bars, modules, screens, features, limits and UI language come from GET /app-config.
 // The last good config is cached so the app still renders offline; built-in defaults apply before first fetch.
 import React from 'react';
@@ -24,8 +25,8 @@ export type UserAppDefaults = {
 };
 export type UserAppAccess = { signupOpen: boolean; maintenance: boolean; maintenanceMessage: string; minAppVersion: string; forceUpdate: boolean; latestAppVersion?: string; updateMessage?: string };
 /** Numeric keys in cfg.limits (all optional on the client; server defaults in backend/app/user_app.py). */
-export type LimitKey = 'postExpiryMinMin' | 'postExpiryMaxDays' | 'maxAccounts' | 'maxGroupSize' | 'statusHours' | 'editWindowMin' | 'undoWindowMin' | 'blinkHours' | 'postVideoMaxSec' | 'blinkVideoMaxSec'
-  | 'maxPhotosPerPost' | 'uploadMaxMB' | 'fileMaxMB' | 'voiceNoteMaxSec' | 'chatVideoMaxSec' | 'otpResendSec' | 'autoHideReports' | 'scheduleMaxDays';
+export type LimitKey = 'shortVideoMaxSec' | 'videoMinSec' | 'postExpiryMinMin' | 'postExpiryMaxDays' | 'maxAccounts' | 'maxGroupSize' | 'statusHours' | 'editWindowMin' | 'undoWindowMin' | 'blinkHours' | 'postVideoMaxSec' | 'blinkVideoMaxSec'
+  | 'maxPhotosPerPost' | 'uploadMaxMB' | 'uploadMaxBytes' | 'photoUploadMaxMB' | 'videoUploadMaxMB' | 'fileMaxMB' | 'voiceNoteMaxSec' | 'chatVideoMaxSec' | 'otpResendSec' | 'autoHideReports' | 'scheduleMaxDays';
 const nav = (keys: [string, string, string][]) => keys.map(([key, label, icon], i) => ({ key, label, icon, enabled: true, order: i + 1 }));
 export const DEFAULT_CONFIG: AppConfig = {
   version: 0, resolvedFor: { country: 'IN', zone: 'IN', slab: 'starter', lang: 'en' }, modules: { social: true, chat: true },
@@ -77,3 +78,9 @@ export const useAccess = () => useConfig(s => s.cfg.access);
 export const useDefaults = () => useConfig(s => s.cfg.defaults);
 /** Semver-ish compare: true when a < b. */
 export const versionLt = (a: string, b: string) => { const p = (v: string) => String(v).split('.').map(n => parseInt(n, 10) || 0); const x = p(a), y = p(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) < (y[i] ?? 0); } return false; };
+
+/** Draws a Drop's or Blink's lens at the strength its author chose. Exactly true is needed: off or missing = as before. */
+export const looksOn = () => (useConfig.getState().cfg.features as any).lookRecipes === true;
+export const useLooksOn = () => useConfig(s => (s.cfg.features as any).lookRecipes === true);
+/** p: a Drop (recipe inside edit) or a Blink (recipe on it). */
+export const lensOf = (p: any): string | null => lensWith(p?.lens, p?.edit?.recipe ?? p?.recipe, looksOn());

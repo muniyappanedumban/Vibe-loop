@@ -1,4 +1,5 @@
 // The one source for the maker credit in the app. Admin has its own copy in admin/src/madeBy.ts with the same wording.
+import { t as $t } from '../lib/config';
 import React from 'react';
 import { View, Text, ViewStyle, Pressable } from 'react-native';
 import { isDark } from '../theme/appearance';
@@ -18,8 +19,8 @@ export function MadeBy({ dark, style, align = 'center' }: { dark?: boolean; styl
       <Text style={{ color: c, fontSize: 12, fontWeight: '600' }}>{MADE_BY.product}</Text>
       {footer() === 'minimal' || footer() === 'none' ? null : <Text style={{ color: c, fontSize: 11, fontWeight: '500' }}>{MADE_BY.crafted}</Text>}
       {footer() === 'links' ? <View style={{ flexDirection: 'row', gap: 12, marginTop: 4 }}>
-        <Pressable onPress={() => openLegal('terms')} accessibilityRole="link"><Text style={{ color: c, fontSize: 11, fontWeight: '700' }}>Terms</Text></Pressable>
-        <Pressable onPress={() => openLegal('privacy')} accessibilityRole="link"><Text style={{ color: c, fontSize: 11, fontWeight: '700' }}>Privacy</Text></Pressable>
+        <Pressable onPress={() => openLegal('terms')} accessibilityRole="link"><Text style={{ color: c, fontSize: 11, fontWeight: '700' }}>{$t("app.components.MadeBy.terms", "Terms")}</Text></Pressable>
+        <Pressable onPress={() => openLegal('privacy')} accessibilityRole="link"><Text style={{ color: c, fontSize: 11, fontWeight: '700' }}>{$t("app.components.MadeBy.privacy", "Privacy")}</Text></Pressable>
       </View> : null}
     </View>
   );

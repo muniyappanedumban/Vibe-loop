@@ -1,5 +1,6 @@
 // Add or change your phone number (#137): SMS code to the NEW number → verified. Shown after sign-in to members who only
 // have an email ("Add and verify your phone" — skippable unless the admin turns on auth.requirePhone), and from settings.
+import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Platform, TextInput } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -27,25 +28,25 @@ export function AddPhone({ navigation, route }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={cur?.phoneVerified ? 'Phone number' : 'Add your phone'} sub={required ? 'Needed to keep using VibeLoop' : 'Sign in by SMS and recover your account more easily'} />
-      {cur?.phoneVerified ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{cur.phone}</Text><Text style={T.small}>Verified. To change it, enter a new number below — we'll text a code to the new number.</Text></Card> : null}
+      {cur?.phoneVerified ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{cur.phone}</Text><Text style={T.small}>{$t("app.screens.AddPhone.verified_to_change_it_enter_a_new_number", "Verified. To change it, enter a new number below — we'll text a code to the new number.")}</Text></Card> : null}
       {!ticket ? (<>
         <PhoneField value={phone} onChange={setPhone} label={cur?.phoneVerified ? 'New mobile number' : 'Mobile number'} autoFocus />
         <Btn title={busy ? 'Sending…' : wait ? `Try again in ${wait}s` : 'Send code by SMS'} icon="send" disabled={busy || wait > 0 || !validPhone(phone)} onPress={send} />
       </>) : (<>
-        <Text style={[T.body, { marginBottom: 10 }]}>Enter the 6-digit code sent to <Text style={{ fontWeight: '700' }}>{ticket.to}</Text>.</Text>
-        {ticket.demoCode ? <Card style={{ marginBottom: 10 }}><Text style={T.small}>Demo mode — SMS isn't connected. Your code is <Text style={{ fontWeight: '700', letterSpacing: 2, color: C.ink }}>{ticket.demoCode}</Text></Text><Btn small kind="ink" title="Use" style={{ marginTop: 6, alignSelf: 'flex-start' }} onPress={() => { setCode(ticket.demoCode); confirm(ticket.demoCode); }} /></Card> : null}
+        <Text style={[T.body, { marginBottom: 10 }]}>{$t("app.screens.AddPhone.enter_the_6_digit_code_sent_to", "Enter the 6-digit code sent to")} <Text style={{ fontWeight: '700' }}>{ticket.to}</Text>.</Text>
+        {ticket.demoCode ? <Card style={{ marginBottom: 10 }}><Text style={T.small}>{$t("app.screens.AddPhone.demo_mode_sms_isn_t_connected_your_code_", "Demo mode — SMS isn't connected. Your code is")} <Text style={{ fontWeight: '700', letterSpacing: 2, color: C.ink }}>{ticket.demoCode}</Text></Text><Btn small kind="ink" title={$t("app.screens.AddPhone.use", "Use")} style={{ marginTop: 6, alignSelf: 'flex-start' }} onPress={() => { setCode(ticket.demoCode); confirm(ticket.demoCode); }} /></Card> : null}
         <TextInput value={code} onChangeText={t => { const c = t.replace(/\D/g, '').slice(0, 6); setCode(c); if (c.length === 6) confirm(c); }} keyboardType="number-pad" maxLength={6}
-          autoComplete={Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'} textContentType="oneTimeCode" accessibilityLabel="SMS code" placeholder="••••••" placeholderTextColor={C.inkSoft}
+          autoComplete={Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'} textContentType="oneTimeCode" accessibilityLabel={$t("app.screens.AddPhone.sms_code", "SMS code")} placeholder="••••••" placeholderTextColor={C.inkSoft}
           style={{ height: 56, borderRadius: 16, borderWidth: 1.5, borderColor: C.violet, backgroundColor: C.surface, color: C.ink, fontSize: 24, letterSpacing: 10, textAlign: 'center' }} />
-        {Platform.OS === 'android' ? <Text style={[T.small, { marginTop: 6 }]}>Android may offer to fill the code from the SMS for you.</Text> : null}
+        {Platform.OS === 'android' ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.AddPhone.android_may_offer_to_fill_the_code_from_", "Android may offer to fill the code from the SMS for you.")}</Text> : null}
         <Btn title={busy ? 'Checking…' : 'Verify'} icon="check" disabled={busy || code.length !== 6} style={{ marginTop: S.md }} onPress={() => confirm()} />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 }}>
-          <Pressable onPress={() => setTicket(null)} accessibilityRole="button" hitSlop={10}><Text style={{ color: C.violet, fontWeight: '700' }}>Change number</Text></Pressable>
+          <Pressable onPress={() => setTicket(null)} accessibilityRole="button" hitSlop={10}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.AddPhone.change_number", "Change number")}</Text></Pressable>
           <Pressable disabled={wait > 0} onPress={send} accessibilityRole="button" hitSlop={10}><Text style={{ color: wait ? C.inkSoft : C.violet, fontWeight: '700' }}>{wait ? `Resend in ${wait}s` : 'Resend code'}</Text></Pressable>
         </View>
       </>)}
-      {fromLogin && !required ? <Btn kind="ghost" title="Skip for now" style={{ marginTop: S.lg }} onPress={() => navigation.goBack()} /> : null}
-      <Text style={[T.small, { marginTop: S.lg, color: C.inkSoft }]}>Your number stays private: it's only used for sign-in codes and account recovery, never shown on your profile or used for ads.</Text>
+      {fromLogin && !required ? <Btn kind="ghost" title={$t("app.screens.AddPhone.skip_for_now", "Skip for now")} style={{ marginTop: S.lg }} onPress={() => navigation.goBack()} /> : null}
+      <Text style={[T.small, { marginTop: S.lg, color: C.inkSoft }]}>{$t("app.screens.AddPhone.your_number_stays_private_it_s_only_used", "Your number stays private: it's only used for sign-in codes and account recovery, never shown on your profile or used for ads.")}</Text>
     </Screen>{toast}</View>
   );
 }

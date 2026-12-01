@@ -1,0 +1,13 @@
+// Whether a row on a Me page is shown. The screen's own switch counts even when the row doesn't name it: sections saved by an admin may
+// carry no `needs`, and a row must not lead to a "switched off" page. ROUTE_NEEDS must equal App.tsx's needs(...) (test/meSections.test.ts).
+export const ROUTE_NEEDS = new Map<string, string>([
+  ...['HushSettings', 'HushProfile', 'HushPrivacy', 'HushBlocked', 'HushNotifications', 'HushChats', 'HushArchive', 'HushCalls', 'HushSecurity', 'HushStorage', 'HushAbout'].map(r => [r, 'hushSettings'] as [string, string]),
+  ['LeadFormFill', 'leadForms'], ['Call', 'calls'], ['GroupCall', 'groupCalls'], ['CallLog', 'calls'], ['LiveCamera', 'liveCamera'], ['SnapView', 'snaps'], ['FollowRequests', 'followRequests'],
+  ['CashFlow', 'money'], ['Features', 'trendcheck'],   // not in App.tsx's needs(): as the default rows have it
+]);
+const OPT_IN = new Set(['money', 'trendcheck']);
+type Flags = Record<string, unknown>;
+const on = (feats: Flags, n?: string) => !n || (OPT_IN.has(n) ? feats[n] === true : feats[n] !== false);
+/** `names`: the routes this navigator has; empty = unknown, so nothing is hidden for that reason. */
+export const rowShown = (r: { route: string; needs?: string }, feats: Flags, screens: Flags, names: string[]) =>
+  screens[r.route] !== false && on(feats, r.needs) && on(feats, ROUTE_NEEDS.get(r.route)) && (!names.length || names.includes(r.route));

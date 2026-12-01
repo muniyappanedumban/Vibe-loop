@@ -38,7 +38,7 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 export function Gate<T>({ q, children }: { q: { data: T | null; error: ApiError | null; loading: boolean; reload: () => void }; children: (d: T) => ReactNode }) {
   if (q.error) return <ErrorBox error={q.error} retry={q.reload} />;
   if (q.loading && q.data == null) return <Loading rows={5} />;      // the shape of the list or dashboard, not a lone spinner
-  return q.data == null ? null : <>{children(q.data)}</>;
+  return q.data == null ? null : <div data-mscreen="Gate" style={{ display: 'contents' }}>{children(q.data)}</div>;
 }
 
 /** Runs an action with busy + error state; returns true on success. */
@@ -68,4 +68,11 @@ export const Status = ({ s }: { s: string }) => <span className={`pill pill--${S
 
 export function Stat({ label, value, note }: { label: string; value: ReactNode; note?: string }) {
   return <div className="stat"><span className="stat__label">{label}</span><span className="stat__value">{value}</span>{note && <span className="stat__note">{note}</span>}</div>;
+}
+
+/** Copy a reference (campaign ID, invoice or ticket number) for support. Shows "Copied" briefly (R72 CopiedChip motions move it). */
+export function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
+  const [done, setDone] = useState(false);
+  const copy = () => { navigator.clipboard?.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1500); }).catch(() => undefined); };
+  return <span className="copy"><button type="button" className="btn btn--link btn--sm" onClick={copy} aria-label={`${label}: ${text}`}>{label}</button>{done ? <span className="copied" role="status">Copied</span> : null}</span>;
 }
