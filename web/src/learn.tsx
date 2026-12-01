@@ -26,7 +26,7 @@ export function Learn({ slug }: { slug?: string }) {
 }
 
 function Article({ slug }: { slug: string }) {
-  const q = useLoad(() => api<{ title: string; summary?: string; body?: string; updatedAt?: number }>(`/support/help/${encodeURIComponent(slug)}?${CTX}`), [slug]);
+  const q = useLoad(() => api<{ title: string; summary?: string; body?: string; updatedAt?: number }>(`/support/help/${encodeURIComponent(slug)}?module=glow&platform=web`), [slug]);
   return (
     <section data-mscreen="Article" className="page narrow">
       <p><a href="#/learn">← All guides</a></p>

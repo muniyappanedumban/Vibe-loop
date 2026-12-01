@@ -32,7 +32,11 @@ export function Tickets() {
 export function TicketView({ id }: { id: string }) {
   const q = useLoad(() => api<Ticket>(`/support/tickets/${encodeURIComponent(id)}`), [id]);
   const [text, setText] = useState(''); const a = useAction();
-  const post = (path: string, body?: unknown) => a.run(async () => { q.setData(await api<Ticket>(`/support/tickets/${encodeURIComponent(id)}/${path}`, { method: 'POST', body })); setText(''); });
+  const save = (t: () => Promise<Ticket>) => a.run(async () => { q.setData(await t()); setText(''); });      // one literal path per action (backend test_app_api_map reads them)
+  const tid = encodeURIComponent(id);
+  const post = (path: 'reply' | 'reopen', body?: unknown) => save(() => path === 'reply'
+    ? api<Ticket>(`/support/tickets/${tid}/reply`, { method: 'POST', body })
+    : api<Ticket>(`/support/tickets/${tid}/reopen`, { method: 'POST' }));
   return (
     <section data-mscreen="TicketView" className="page narrow">
       <p><a href="#/support">← Help &amp; support</a></p>
