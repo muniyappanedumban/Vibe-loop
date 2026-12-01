@@ -40,10 +40,10 @@ def _walk(zf: zipfile.ZipFile, depth: int, budget: list[int]):
         if i.file_size > RATIO_MIN and i.file_size > MAX_RATIO * max(1, i.compress_size): raise Unsafe("compression ratio too high (zip bomb)")
         low = i.filename.lower()
         if not i.is_dir():
-            if low.endswith(EXEC_EXT): raise Unsafe(f"program inside {i.filename[:80]!r}")
+            if low.endswith(EXEC_EXT): raise Unsafe(f"program or script inside {i.filename[:80]!r} (code and scripts, e.g. .js/.sh, can't be shared in an archive)")
             if i.file_size >= 2:
                 with zf.open(i) as fh: head = fh.read(8)
-                if any(head.startswith(m) for m in EXEC_MAGIC): raise Unsafe(f"program inside {i.filename[:80]!r}")
+                if any(head.startswith(m) for m in EXEC_MAGIC): raise Unsafe(f"program or script inside {i.filename[:80]!r} (code and scripts, e.g. .js/.sh, can't be shared in an archive)")
         if low.endswith(OPAQUE_EXT): raise Unsafe(f"nested archive that can't be checked {i.filename[:80]!r}")
         if low.endswith(ARCHIVE_EXT) and not i.is_dir():
             if depth >= MAX_DEPTH: raise Unsafe("archives nested too deep")

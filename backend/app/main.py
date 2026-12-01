@@ -1106,3 +1106,5 @@ from . import safe_search; app.include_router(safe_search.router)  # EM-13-098 s
 from . import routes_soc_originals; app.include_router(routes_soc_originals.router)  # SOC originals: Secret Cheer, First 100 Club, Color Day, 60-Second Fame (features.socOriginals)
 from . import monetize_eligibility; app.include_router(monetize_eligibility.router)  # EM-13-115 monetization eligibility criteria + self-check
 from . import glow_library; app.include_router(glow_library.router)  # V2 F021 Library: history, saved (features.library, vlq #371)
+from . import job_board; app.include_router(job_board.router)  # R90 jobs marketplace + interviews (features.jobs, OFF; vibeloop8)
+from . import credits; app.include_router(credits.router)  # R90 credits wallet: points only, never money (features.credits, OFF; vibeloop8)

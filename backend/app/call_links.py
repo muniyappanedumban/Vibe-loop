@@ -60,7 +60,8 @@ def _live(db, h):
 def link_allows(db: Session, caller: M.User, owner: M.User) -> bool:
     """True while `caller` holds an unexpired grant from redeeming one of `owner`'s links."""
     r = _get(db, f"grant:{owner.id}:{caller.id}")
-    return bool(r and r.value and r.value.get("until", 0) > M.now_ms())
+    now = M.now_ms()   # "from": a job interview grant opens shortly before its time (job_board)
+    return bool(r and r.value and r.value.get("until", 0) > now and r.value.get("from", 0) <= now)
 
 
 def _mine(db, uid): r = _get(db, f"mine:{uid}"); return list((r.value or {}).get("items", [])) if r else []

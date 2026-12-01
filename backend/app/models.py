@@ -800,11 +800,11 @@ class JobPost(Base):
     owner_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     org_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
     title: Mapped[str] = mapped_column(String(120)); body: Mapped[str] = mapped_column(Text, default="")
-    place: Mapped[str | None] = mapped_column(String(120), nullable=True); district: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    place: Mapped[str | None] = mapped_column(String(120), nullable=True); district: Mapped[str | None] = mapped_column(String(90), nullable=True)
     pay_text: Mapped[str | None] = mapped_column(String(80), nullable=True); kind: Mapped[str] = mapped_column(String(16), default="full")
     status: Mapped[str] = mapped_column(String(12), default="draft", server_default="draft")
     created_at: Mapped[int] = mapped_column(BigInteger, default=now_ms); closed_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
-    __table_args__ = (Index("ix_job_posts_status_district", "status", "district"),)
+    __table_args__ = (Index("ix_job_posts_status_district", "status", "district"), Index("ix_job_posts_status_created", "status", "created_at"))
 
 class JobApplication(Base):
     """One application. contact_enc is crypto_store-encrypted; only the applicant and the post's owner read it. Interviews reuse call_links."""

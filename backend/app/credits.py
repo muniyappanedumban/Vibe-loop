@@ -1,0 +1,66 @@
+"""R90 (vibeloop8) credits wallet: POINTS, not money (R78: no wallet or money movement until the legal check under India's 2025 gaming law).
+features.credits, OFF by default (404 while OFF). Credits are earned or granted only: never bought, never cashed out, never turned into
+rupees, and nothing here touches ledger/journal/payments (tests/test_jobs_credits_schema.py). Every write goes through need_credits.
+  GET  /me/credits                         balance + last 50 entries
+  POST /admin/credits/grant {userId, amount, reason}   staff with perm("ops"); +1..10000, or a correction down to 0 (never below)
+spend() is for in-app uses later (none yet): the balance is checked under the person's users-row lock in the same transaction."""
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import select, func
+from sqlalchemy.orm import Session
+from .db import get_db
+from . import models as M
+from .config_resolver import BASE
+BASE["features"].setdefault("credits", False)   # OFF until an admin turns it on
+from .perms import perm
+from .security import current_user, audit
+
+router = APIRouter(tags=["credits"])
+
+
+def need_credits(db: Session, u: M.User | None):
+    from .realtime import feature
+    if not feature(db, u, "credits"): raise HTTPException(404, "Not available")
+
+
+def balance(db: Session, uid: str) -> int:
+    return int(db.scalar(select(func.coalesce(func.sum(M.CreditEntry.delta), 0)).where(M.CreditEntry.user_id == uid)) or 0)
+
+
+def _add(db: Session, who: M.User, delta: int, reason: str, ref: str | None, by: str) -> int:
+    """The one writer. Locks the person's users row, so two writes can't both pass the >= 0 check."""
+    need_credits(db, who)
+    db.get(M.User, who.id, with_for_update=True, populate_existing=True)
+    now = balance(db, who.id)
+    if now + delta < 0: raise HTTPException(409, "Not enough credits")
+    db.add(M.CreditEntry(user_id=who.id, delta=delta, reason=reason[:40], ref=(ref or None) and ref[:60], by=by[:40]))
+    return now + delta
+
+
+def spend(db: Session, u: M.User, amount: int, reason: str, ref: str | None = None) -> int:
+    if amount <= 0: raise HTTPException(400, "Amount must be positive")
+    need_credits(db, u)
+    return _add(db, u, -amount, reason, ref, "self")
+
+
+@router.get("/me/credits")
+def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    need_credits(db, u)
+    rows = db.scalars(select(M.CreditEntry).where(M.CreditEntry.user_id == u.id).order_by(M.CreditEntry.at.desc(), M.CreditEntry.id.desc()).limit(50)).all()
+    return {"balance": balance(db, u.id), "isMoney": False,
+            "items": [{"id": r.id, "delta": r.delta, "reason": r.reason, "ref": r.ref, "at": r.at} for r in rows]}
+
+
+class GrantIn(BaseModel):
+    userId: str = Field(min_length=1, max_length=40); amount: int = Field(ge=-10000, le=10000); reason: str = Field(min_length=3, max_length=40)
+
+
+@router.post("/admin/credits/grant")
+def grant(b: GrantIn, a: M.User = Depends(perm("ops")), db: Session = Depends(get_db)):
+    if b.amount == 0: raise HTTPException(400, "Amount can't be 0")
+    who = db.get(M.User, b.userId)
+    if not who: raise HTTPException(404, "User not found")
+    need_credits(db, who)
+    bal = _add(db, who, b.amount, b.reason, None, a.id)
+    audit(db, a.handle, "credits.grant", f"{who.id} {b.amount:+d} {b.reason}"); db.commit()
+    return {"userId": who.id, "balance": bal}

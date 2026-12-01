@@ -23,7 +23,7 @@ def upgrade() -> None:
         sa.Column("title", sa.String(120), nullable=False),
         sa.Column("body", sa.Text, nullable=False),
         sa.Column("place", sa.String(120), nullable=True),
-        sa.Column("district", sa.String(60), nullable=True),
+        sa.Column("district", sa.String(90), nullable=True),
         sa.Column("pay_text", sa.String(80), nullable=True),
         sa.Column("kind", sa.String(16), nullable=False),
         sa.Column("status", sa.String(12), nullable=False, server_default="draft"),
@@ -32,6 +32,7 @@ def upgrade() -> None:
     )
     op.create_index("ix_job_posts_owner_id", "job_posts", ["owner_id"])
     op.create_index("ix_job_posts_status_district", "job_posts", ["status", "district"])
+    op.create_index("ix_job_posts_status_created", "job_posts", ["status", "created_at"])
     op.create_table(
         "job_applications",
         sa.Column("id", sa.String(40), primary_key=True),
@@ -67,6 +68,7 @@ def downgrade() -> None:
     op.drop_index("ix_job_applications_applicant_id", table_name="job_applications")
     op.drop_index("ix_job_applications_job_id", table_name="job_applications")
     op.drop_table("job_applications")
+    op.drop_index("ix_job_posts_status_created", table_name="job_posts")
     op.drop_index("ix_job_posts_status_district", table_name="job_posts")
     op.drop_index("ix_job_posts_owner_id", table_name="job_posts")
     op.drop_table("job_posts")
