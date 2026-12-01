@@ -313,7 +313,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_duet import duets_allowed
     soc = u.social or {}
     # PERF-2: reactions for all loops and the newest 100 messages of every chat, each in one query (was one per item)
-    _rs = {}
+    _rs = {}; from .leaving import leaving_ids as _lv; _left = _lv(db) if loops else set()
     if loops:
         for r in db.scalars(select(M.Reaction).where(M.Reaction.loop_id.in_([l.id for l in loops])).order_by(M.Reaction.at)): _rs.setdefault(r.loop_id, []).append(r)
     _cm = {}
@@ -323,7 +323,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         for m in db.scalars(select(M.Message).join(sub, sub.c.id == M.Message.id).where(sub.c.rn <= 100).order_by(M.Message.at)): _cm.setdefault(m.chat_id, []).append(m)
     return {
         "user": {"id": u.id, "name": u.name, "handle": u.handle, "role": u.role},
-        "loops": [loop_json(db, l, _rs.get(l.id, [])) for l in loops],
+        "loops": [loop_json(db, l, _rs.get(l.id, []), _left) for l in loops],
         "txns": [{"id": t.id, "kind": t.kind, "from": t.from_name, "gross": t.gross, "fee": t.fee, "at": t.at, "demo": t.demo} for t in db.scalars(select(M.Txn).where(M.Txn.creator_id == u.id).order_by(M.Txn.at.desc()).limit(N))],
         "payouts": [{"id": p.id, "amount": p.amount, "status": p.status, "at": p.at, "tokenId": p.token_id} for p in db.scalars(select(M.Payout).where(M.Payout.creator_id == u.id).order_by(M.Payout.at.desc()).limit(N))],
         "notices": [{"id": n.id, "module": n.module or "social", "kind": n.kind, "title": n.title, "body": n.body, "at": n.at, "read": n.read, "route": n.route, "params": n.params} for n in db.scalars(select(M.Notice).where(M.Notice.user_id == u.id).order_by(M.Notice.at.desc()).limit(100))],
