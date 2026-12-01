@@ -231,7 +231,11 @@ DEFAULT_ZONES = {"IN-SOUTH": {"name": "India South", "countries": ["IN"], "state
 DEFAULT_SLABS = [{"key": "starter", "name": "Starter", "minFollowers": 0, "maxFollowers": 999}, {"key": "rising", "name": "Rising", "minFollowers": 1000, "maxFollowers": 9999},
                  {"key": "pro", "name": "Pro", "minFollowers": 10000}]
 DEFAULT_LANGS = {"available": ["en", "as", "bn", "brx", "doi", "gu", "hi", "kn", "ks", "kok", "mai", "ml", "mni", "mr", "ne", "or", "pa", "sa", "sat", "sd", "ta", "te", "ur"], "default": "en"}
-LAYER_RE = re.compile(r"^(base|country:[A-Z]{2}|zone:[A-Z0-9_-]{1,30}|slab:[a-z0-9_-]{1,30}|lang:[a-z]{2,3})$")
+LAYER_RE = re.compile(r"^(base|country:[A-Z]{2}|zone:[A-Z0-9_-]{1,30}|slab:[a-z0-9_-]{1,30}|lang:[a-z]{2,3}"
+                      r"|role:[a-z_]{2,30}|city:[a-z0-9-]{2,40}|device:(android|ios|web)|appver:\d{1,3}(\.\d{1,3}){0,2}|user:[A-Za-z0-9_]{2,40})$")
+# R67 scopes, most general first; a later layer wins: base → country → zone → slab → role → city → device → appver (every one at or below
+# the app's version, lowest first) → lang. A user layer is applied last, per person, and can only turn things OFF (master OFF wins).
+SCOPED = ("role:", "city:", "device:", "appver:")
 TOP_KEYS = {"menus": dict, "motion": dict, "sections": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
 
 def deep_merge(a, b):
@@ -296,9 +300,19 @@ def active_campaign(camps: list, zone: str, now: int | None = None) -> dict | No
     now = now or int(time.time() * 1000)
     return next((c for c in camps or [] if c.get("enabled", True) and c["startAt"] <= now < c["endAt"] and (not c.get("zones") or zone in c["zones"])), None)
 
-def resolve_with(ls: dict, country: str, zone: str, slab: str, lang: str, ver: int = 1, langs: dict | None = None, campaign: dict | None = None) -> dict:
+def scope_keys(ls: dict, country: str, zone: str, slab: str, lang: str, role: str = "", city: str = "", device: str = "", appver: str = "") -> list[str]:
+    """The layer keys that apply, in order (R67)."""
+    from .feature_registry import version_lt
+    vers = sorted((k for k in ls if k.startswith("appver:") and appver and not version_lt(appver, k[7:])),
+                  key=lambda k: [int(x) for x in k[7:].split(".")])
+    return [k for k in (f"country:{country}", f"zone:{zone}", f"slab:{slab}", f"role:{role}" if role else "", f"city:{city}" if city else "",
+                        f"device:{device}" if device else "", *vers, f"lang:{lang}") if k]
+
+
+def resolve_with(ls: dict, country: str, zone: str, slab: str, lang: str, ver: int = 1, langs: dict | None = None, campaign: dict | None = None,
+                 role: str = "", city: str = "", device: str = "", appver: str = "") -> dict:
     cfg = deep_merge(copy.deepcopy(BASE), copy.deepcopy(_expand(ls.get("base") or {})))  # never mutate the shared BASE
-    for key in (f"country:{country}", f"zone:{zone}", f"slab:{slab}", f"lang:{lang}"):
+    for key in scope_keys(ls, country, zone, slab, lang, role, city, device, appver):
         if key in ls and not (key.startswith("lang:") and "theme" in ls[key]): cfg = deep_merge(cfg, _expand(ls[key]))
     if campaign:  # a live festival theme sits on top of the layers until its end time, then the normal theme returns
         cfg["theme"] = deep_merge(cfg["theme"], expand_theme_layer(campaign["theme"])); cfg["themeCampaign"] = {"key": campaign["key"], "name": campaign.get("name"), "endAt": campaign["endAt"]}
@@ -323,7 +337,8 @@ def resolve_with(ls: dict, country: str, zone: str, slab: str, lang: str, ver: i
         for it in mod: it["label"] = strings.get(f"nav.{it['key']}", it["label"])
     for lst in MENU_LISTS:  # translated menu labels: languages.strings "menu.<list>.<key>"
         for it in (cfg.get("menus") or {}).get(lst, []): it["label"] = strings.get(f"menu.{lst}.{it['key']}", it["label"])
-    return {"version": ver, "resolvedFor": {"country": country, "zone": zone, "slab": slab, "lang": lang}, **cfg}
+    return {"version": ver, "resolvedFor": {"country": country, "zone": zone, "slab": slab, "lang": lang, **({"role": role} if role else {}),
+                                           **({"city": city} if city else {}), **({"device": device} if device else {}), **({"appVersion": appver} if appver else {})}, **cfg}
 
 NAV_V2_KEY = "_navV2"  # internal: never leaves resolve()
 
@@ -372,8 +387,14 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     slab = slab or slab_for(followers(db, user.id) if user else 0, m["slabs"])
     zone = zone_for(country, m["zones"], (user.state if user else "") or "", str(p.get("district") or ""), str(p.get("pin") or ""))
     camp = active_campaign(m.get("camps") or [], zone)
-    cfg = cache.get_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}:{camp['key'] if camp else '-'}", ttl,
-                           lambda: resolve_with(m["layers"], country, zone, slab, lang, m["ver"], m["langs"], camp))
+    ls = m["layers"]; c = client or {}
+    role = (getattr(user, "role", "") or "") if user and any(k.startswith("role:") for k in ls) else ""
+    city = ((getattr(user, "city", "") or "").strip().lower().replace(" ", "-")[:40]) if user and any(k.startswith("city:") for k in ls) else ""
+    device = (c.get("platform") or "") if c.get("platform") in ("android", "ios", "web") and any(k.startswith("device:") for k in ls) else ""
+    appver = (c.get("version") or "") if c.get("version") and any(k.startswith("appver:") for k in ls) else ""
+    cfg = cache.get_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}:{camp['key'] if camp else '-'}:{role}:{city}:{device}:{appver}", ttl,
+                           lambda: resolve_with(ls, country, zone, slab, lang, m["ver"], m["langs"], camp, role, city, device, appver))
+    if user and (ul := ls.get(f"user:{user.id}")): cfg = user_overlay(cfg, ul)
     from .feature_schedule import apply as _sched  # EM-02-031: time-boxed feature switches (overlay, never cached)
     cfg = _sched(cfg, m.get("schedules") or [], zone)
     # after the schedules, so a hold, rollout or protected key wins over a schedule that turns something on (deny wins)
@@ -389,7 +410,8 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
 
 def validate_layer(key: str, override, existing: dict) -> str | None:
     """Return an error message, or None if the layer is valid."""
-    if not LAYER_RE.match(key): return "Layer key must be base | country:XX | zone:KEY | slab:key | lang:code"
+    if not LAYER_RE.match(key): return "Layer key must be base | country:XX | zone:KEY | slab:key | lang:code | role:name | city:name | device:android|ios|web | appver:1.2.3 | user:id"
+    if key.startswith("user:") and set(override) - {"features", "modules", "screens", "limits"}: return "A person's layer may only turn features, modules or screens off, or lower limits"
     if not isinstance(override, dict): return "Layer must be a JSON object"
     for k, v in override.items():
         if k not in TOP_KEYS: return f"Unknown config key: {k}"
@@ -514,3 +536,22 @@ def validate_theme_layer(key: str, override, existing: dict) -> str | None:
         for k in combo[1:]: th = deep_merge(th, expand_theme_layer(ls[k].get("theme", {})))
         if err := check_contrast(th): return err
     return None
+
+
+
+def user_overlay(cfg: dict, ul: dict) -> dict:
+    """A per-person layer (R67) only takes things AWAY: features/modules/screens set false are OFF for this person; a true can't switch
+    on what the layers above have OFF (the admin's master OFF wins). Limits may only be lowered."""
+    out = dict(cfg)
+    for part in ("features", "modules", "screens"):
+        if isinstance(ul.get(part), dict):
+            cur = dict(cfg.get(part) or {})
+            for k, v in ul[part].items():
+                if v is False and k in cur: cur[k] = False
+            out[part] = cur
+    if isinstance(ul.get("limits"), dict):
+        lim = dict(cfg.get("limits") or {})
+        for k, v in ul["limits"].items():
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and isinstance(lim.get(k), (int, float)) and v < lim[k]: lim[k] = v
+        out["limits"] = lim
+    return out
