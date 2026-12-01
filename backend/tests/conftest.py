@@ -27,6 +27,13 @@ def client():
     return TestClient(app)
 
 @pytest.fixture(autouse=True)
+def _ads_manager_on(monkeypatch):
+    """R67: the Ads Manager master is OFF by default (test_r67_ads_master proves it and its 403s). The ads tests that came before it
+    test the Ads Manager itself, so here it is on unless a test switches it off again."""
+    from app.config_resolver import BASE
+    monkeypatch.setitem(BASE["features"], "adsManager", True)
+
+@pytest.fixture(autouse=True)
 def _no_expo(monkeypatch):
     """Nothing goes to Expo from any test: its URL answers here (empty tickets), and sends run inline so none outlives this stub on push.POOL.
     Any other URL goes to the real httpx.post (the outbound guard still refuses it). A test that looks at what was sent sets its own post over this one."""
