@@ -602,7 +602,7 @@ def confirm(qid: str, b: ConfirmIn, u: M.User = Depends(current_user), db: Sessi
 
 def adults_only(u: M.User):
     """Owner rule (India-only spec §08/§10): paid services are 18+. Same signal Reach uses for business accounts."""
-    if (u.profile or {}).get("teen"): raise HTTPException(403, "Paid services are for adults (18+)")
+    from .adult import need_adult; need_adult(u, "Paid services are for adults (18+)")
 
 UNREVIEWED = "verification not reviewed"
 

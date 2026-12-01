@@ -35,7 +35,7 @@ def _json(db: Session, v: M.LiveEvent, u: M.User) -> dict:
 @router.post("/live/scheduled")
 def schedule(b: ScheduleIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     _on(db, u)
-    if (u.profile or {}).get("teen"): raise HTTPException(403, "Going live is for adults")
+    from .adult import need_adult; need_adult(u, "Going live is for adults")
     from .routes_trust import assert_not_restricted
     assert_not_restricted(u)
     now = now_ms()
