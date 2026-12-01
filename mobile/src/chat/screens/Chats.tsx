@@ -149,7 +149,7 @@ function ConvRow({ c, onPress, marked, onLong }: { c: Conv; onPress: () => void;
 }
 
 export function ChatRoom({ navigation, route }: any) {
-  useScreenGuard('hush');   // R44 #3: Android blocks screenshots here when admin AND person say on
+  useScreenGuard('hush', true, route?.params?.id);   // R44 #3: Android blocks; iPhone detects and tells the chat (admin AND person on)
   const moKey = useMotion('hush.key_changed'); const [keyTurn, setKeyTurn] = useState(0);
   const moBlock = useMotion('hush.block_confirm'); const [shield, setShield] = useState(false);   // status only: a shield, no decoration
   const id = route?.params?.id; const st = useChat(); const c = st.convs.find(x => x.id === id); const outbox = useOutbox(s => s.items); const netOn = useOutbox(s => s.online);

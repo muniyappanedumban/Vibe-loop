@@ -18,7 +18,7 @@ test('blocking is claimed only on Android with the module, and only when the ser
 test('the guard is on the Hush chat room and on private Glow posts, and is released when they close', () => {
   const g = fs.readFileSync(new URL('../src/lib/useScreenGuard.ts', import.meta.url), 'utf8');
   assert.match(g, /preventScreenCaptureAsync\(tag\)/); assert.match(g, /allowScreenCaptureAsync\(tag\)/);
-  assert.match(fs.readFileSync(new URL('../src/chat/screens/Chats.tsx', import.meta.url), 'utf8'), /useScreenGuard\('hush'\)/);
+  assert.match(fs.readFileSync(new URL('../src/chat/screens/Chats.tsx', import.meta.url), 'utf8'), /useScreenGuard\('hush', true, route\?\.params\?\.id\)/);
   assert.match(fs.readFileSync(new URL('../src/screens/PostMedia.tsx', import.meta.url), 'utf8'), /useScreenGuard\('glow', [^\n]*audience !== 'public'\)/);
 });
 test('uses the server contract and the entry rows exist', () => {
@@ -30,4 +30,17 @@ test('owner spec: the switch shows only when the admin allows a choice; otherwis
   const s = fs.readFileSync(new URL('../src/screens/ScreenProtection.tsx', import.meta.url), 'utf8');
   assert.match(s, /right=\{p\[side\]\.offered \? <Toggle/); assert.match(s, /'Turned off by VibeLoop'/);
   for (const f of ['../src/chat/screens/Chats.tsx', '../src/chat/screens/HushSettings.tsx']) assert.match(fs.readFileSync(new URL(f, import.meta.url), 'utf8'), /Disappearing messages are turned off by VibeLoop\./, f);
+});
+test('iPhone: detection only, when admin AND person are on; one notice per burst; the words say detected, never blocked', async () => {
+  const { shouldDetect, throttle } = await import('../src/lib/screenProtection.ts');
+  const on: any = { hush: { offered: true, mine: true, inForce: true }, glow: { offered: true, mine: false, inForce: false }, limits: {} };
+  assert.equal(shouldDetect(on, 'hush', 'ios', true), true); assert.equal(shouldDetect(on, 'hush', 'android', true), false);
+  assert.equal(shouldDetect(on, 'glow', 'ios', true), false); assert.equal(shouldDetect(on, 'hush', 'ios', false), false); assert.equal(shouldDetect(null, 'hush', 'ios', true), false);
+  let t = 0; const once = throttle(10_000, () => t); const sent: number[] = [];
+  const mod = { listeners: [] as (() => void)[], addScreenshotListener(f: () => void) { this.listeners.push(f); return { remove() {} }; } };   // the module, mocked
+  mod.addScreenshotListener(() => { if (once()) sent.push(t); });
+  for (const at of [0, 2000, 9000, 10_500, 11_000]) { t = at; mod.listeners.forEach(f => f()); }
+  assert.deepEqual(sent, [0, 10_500]);
+  const g = fs.readFileSync(new URL('../src/lib/useScreenGuard.ts', import.meta.url), 'utf8');
+  assert.match(g, /POST', `\/conv\/\$\{convId\}\/screenshot`/); assert.doesNotMatch(g, /blocked/i.source ? /screenshot was blocked/i : /x^/);
 });

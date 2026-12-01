@@ -3,13 +3,19 @@
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { call, online } from './api';
-import { screenCapture, nativeBlockAvailable, shouldBlock, type Protection } from './screenProtection';
+import { screenCapture, nativeBlockAvailable, shouldBlock, shouldDetect, throttle, type Protection } from './screenProtection';
 
 let cached: { at: number; p: Promise<Protection | null> } | null = null;
 const protection = () => { if (!cached || Date.now() - cached.at > 60_000) cached = { at: Date.now(), p: online() ? call<Protection>('GET', '/me/screen-protection').catch(() => null) : Promise.resolve(null) }; return cached.p; };
 export const forgetScreenProtection = () => { cached = null; };   // after the person changes it
 
-export function useScreenGuard(side: 'hush' | 'glow', active = true) {
+export function useScreenGuard(side: 'hush' | 'glow', active = true, convId?: string) {
+  useEffect(() => {   // iPhone: detection only. The other person sees "<name> took a screenshot" (server words: detected, not blocked).
+    const mod = screenCapture(); if (!active || side !== 'hush' || !convId || Platform.OS !== 'ios' || !mod?.addScreenshotListener) return;
+    let sub: { remove: () => void } | null = null, live = true; const once = throttle(10_000);
+    protection().then(p => { if (live && shouldDetect(p, side, Platform.OS, true)) sub = mod.addScreenshotListener(() => { if (once()) call('POST', `/conv/${convId}/screenshot`).catch(() => {}); }); });
+    return () => { live = false; sub?.remove(); };
+  }, [side, active, convId]);
   useEffect(() => {
     if (!active || !nativeBlockAvailable(Platform.OS)) return;
     let on = false, live = true; const tag = `vl-${side}`;

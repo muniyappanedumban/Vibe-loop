@@ -14,3 +14,7 @@ export function screenCapture(): any { if (SC !== undefined) return SC; try { SC
 export const nativeBlockAvailable = (os: string = require('react-native').Platform.OS): boolean => os === 'android' && !!screenCapture()?.preventScreenCaptureAsync;
 /** Applies only when the admin AND the person say on (the server's effective answer), per Hush / Glow. */
 export const shouldBlock = (p: Protection | null, side: 'hush' | 'glow', os: string, available: boolean) => !!p && p[side]?.inForce === true && os === 'android' && available;
+/** iPhone can't block; where the module can see a screenshot, the chat is told it was DETECTED (never "blocked"). */
+export const shouldDetect = (p: Protection | null, side: 'hush' | 'glow', os: string, hasListener: boolean) => !!p && p[side]?.inForce === true && os === 'ios' && hasListener;
+/** One notice per chat per 10 s, however many screenshots are taken in a burst. */
+export function throttle(ms: number, now: () => number = Date.now) { let last = -Infinity; return () => { const t = now(); if (t - last < ms) return false; last = t; return true; }; }
