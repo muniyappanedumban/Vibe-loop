@@ -4,6 +4,12 @@ import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { call } from './api';
 import { feature } from './config';
+import { tapped } from './pushOpen';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+/** The address this phone gets its notifications at: kept on the phone only, to tell whose a tapped one is (restacked from 05777c3c for vibeloop5; server 05fce019 sends data.for). */
+const OWN = 'vibeloop.pushToken';
+const ownToken = (): Promise<string | null> => AsyncStorage.getItem(OWN).catch(() => null);
 
 export type PushState = { ok: boolean; message: string };
 // Android channels = server push categories (backend/app/push.py CATEGORY); users can tune each one in system settings too.
@@ -19,6 +25,7 @@ export async function registerPush(): Promise<PushState> {
     let token: string | null = null; let provider = 'expo';
     try { token = (await Notifications.getExpoPushTokenAsync()).data; } catch { try { token = (await Notifications.getDevicePushTokenAsync()).data as string; provider = 'fcm'; } catch {} }
     if (!token) return { ok: false, message: 'This build has no push credentials (Firebase/EAS project) yet — notifications will start once they are added' };
+    await AsyncStorage.setItem(OWN, token).catch(() => {});
     await call('POST', '/push/token', { token, platform: Platform.OS, provider });
     return { ok: true, message: 'Push notifications are on' };
   } catch (e: any) { return { ok: false, message: e?.message ?? 'Could not register for push' }; }
@@ -35,12 +42,13 @@ export function startPushAuto(nav: { navigate: (r: string, p?: any) => void; isR
   AppState.addEventListener('change', (s: string) => { if (s === 'active') tryReg(); });
   setTimeout(tryReg, 4000);
   // Tap on a notification → open the screen it points to (data.route / data.params from the server).
-  const open = (resp: any) => {
-    const d = resp?.notification?.request?.content?.data ?? {};
-    if (!d.route) return;
-    const go = () => (nav.isReady() ? nav.navigate(String(d.route), d.params ?? {}) : setTimeout(go, 300));
-    go();
-  };
+  // …but only as the account it was sent to (data.for = the server's mark for this phone's token + that account).
+  const { Alert } = require('react-native');
+  const tap = tapped({ token: ownToken, ready: () => { const s = useSession.getState(); return !s.activeId || s.mode !== 'online' || !!s.token; },
+    active: () => useSession.getState().activeId, here: () => useSession.getState().accounts.map((a: { id: string }) => a.id),
+    switchTo: id => require('./sync').switchAccount(id), go: (r, p) => nav.navigate(r, p), nav: () => nav.isReady(), after: f => setTimeout(f, 0),
+    say: m => Alert.alert('VibeLoop', m), wait: ms => new Promise(res => setTimeout(res, ms)) });
+  const open = (resp: any) => { tap(resp?.notification?.request?.identifier, resp?.notification?.request?.content?.data ?? {}); };
   Notifications.addNotificationResponseReceivedListener(open);
   Notifications.getLastNotificationResponseAsync().then(r => r && open(r)).catch(() => {});
 }
