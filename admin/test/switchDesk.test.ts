@@ -1,0 +1,22 @@
+// R44 #375: a switch with no admin control is a switch nobody can turn off. The Switch Desk lists every key the server's registry
+// returns (never a hard-coded list), and every change it can make sends a reason; this pins both, so neither can quietly regress.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const src = readFileSync('src/pages/SwitchDesk.tsx', 'utf8');
+const app = readFileSync('src/App.tsx', 'utf8');
+
+test('the desk lists what the server knows, not a fixed list', () => {
+  assert.match(src, /api<Reg\[\]>\('\/admin\/features\/registry'\)/);
+  assert.doesNotMatch(src, /FEATURE_KEYS/);
+});
+test('it is a page staff can reach, with the config permission', () => {
+  assert.match(app, /\['switchdesk', 'Switch Desk'\]/); assert.match(app, /switchdesk: 'config\.read'/); assert.match(app, /switchdesk: SwitchDesk/);
+});
+test('every change sends a reason and nothing can be sent without one', () => {
+  const calls = src.match(/method: '(PUT|POST|DELETE)'/g) ?? [];
+  assert.equal(calls.length, 5);
+  assert.equal((src.match(/body: body\(/g) ?? []).length, 5);
+  assert.equal((src.match(/disabled=\{busy \|\| !ok/g) ?? []).length, 5);
+});
