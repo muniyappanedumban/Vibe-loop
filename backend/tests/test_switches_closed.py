@@ -19,8 +19,9 @@ def test_every_key_the_code_asks_is_registered():
             if name == "section_on" and len(c.args) > 2 and isinstance(c.args[2], ast.Constant): n += 1; assert c.args[2].value in known, (p, c.lineno, c.args[2].value)   # realtime.section_on passes its name on
             if name == "feature" and len(c.args) > 2 or name == wrap.get(p) and len(c.args) > 2:
                 if isinstance(c.args[2], ast.Constant): n += 1; assert c.args[2].value in known, (p, c.lineno, c.args[2].value)
+                elif p == "app/realtime.py" and isinstance(c.args[2], ast.Name) and c.args[2].id == "flag" and any(isinstance(f, ast.FunctionDef) and f.name == "section_on" and f.lineno <= c.lineno <= f.end_lineno for f in ast.walk(ast.parse(open(p).read()))): pass   # only section_on's own pass-through; its callers' literals are checked above
                 else: loose.append(p)
-    assert n > 60 and set(loose) == {"app/routes_post_kinds.py", "app/routes_v6.py", "app/routes_signature.py", "app/routes_chat.py", "app/routes_sounds.py", "app/routes_social2.py", "app/realtime.py"}, loose
+    assert n > 60 and set(loose) == {"app/routes_post_kinds.py", "app/routes_v6.py", "app/routes_signature.py", "app/routes_chat.py", "app/routes_sounds.py", "app/routes_social2.py"}, loose
     from app.flags_enforce import RULES
     assert {f for _, _, f in RULES} <= known
     from app.middleware import SCREEN_AREAS
