@@ -3,6 +3,7 @@
 // the remote description is queued. Route params: { convId, media, title } to start, or { callId, convId, media, title,
 // ring: true } from an incoming ring (shows Join / Not now first).
 import { audio } from '../../lib/sound';
+import { holdCall } from '../../lib/guard';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Platform, StyleSheet, ScrollView, TextInput } from 'react-native';
 import { CAvatar } from '../ui';
@@ -33,6 +34,7 @@ export function GroupCall({ navigation, route }: any) {
   const [muted, setMuted] = useState(false); const [hand, setHand] = useState(false); const [chatOpen, setChatOpen] = useState(false); const [lines, setLines] = useState<{ who: string; text: string }[]>([]); const [say, setSay] = useState(''); const [camOff, setCamOff] = useState(false); const [secs, setSecs] = useState(0);
   const callId = useRef<string | null>(prm.callId ?? null); const local = useRef<any>(null); const ice = useRef<any[]>([]);
   const peers = useRef<Map<string, Peer>>(new Map()); const phaseRef = useRef(phase); phaseRef.current = phase;
+  const onCall = phase !== 'ended'; useEffect(() => (onCall ? holdCall() : undefined), [onCall]);   // even with another screen on top
   const redraw = () => setTick(x => x + 1);
   // #298 group-call rooms (features.groupCallRooms): lobby, host controls. Server enforces; the app reflects it.
   const rooms = feature('groupCallRooms');

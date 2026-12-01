@@ -6,6 +6,7 @@ from app.main import app
 
 PUBLIC = {
     "GET /badges/types", "GET /pricing", "GET /pricing/ranges",      # public price list and badge kinds: what anything costs is shown before sign-up (price book)
+    "GET /motion/assets",      # admin artwork for motion slots: the same for everyone, no personal data (motion_cfg)
     "POST /auth/session/end",      # a sign-out told later: proven by its own end code, never a bearer (session_end)
     "GET /_site",
     "GET /_site/",

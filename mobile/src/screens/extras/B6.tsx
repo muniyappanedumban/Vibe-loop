@@ -7,6 +7,7 @@ import { Screen, Header, Card, Btn, Field, Chip, Tag, Bar, useToast } from '../.
 import { call } from '../../lib/api';
 import { C, S, T } from '../../theme/tokens';
 import { ago } from '../../lib/util';
+import { Fx, useMotion } from '../../lib/motion';
 
 export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag: string; needsConv?: boolean };
 type U = { id: string; name: string; handle: string } | null;
@@ -65,7 +66,7 @@ export function CheckInCircle({ route }: any) {
 type Plan = { id: string; title: string; place: string; startsAt: number; createdBy: U; mine: boolean; me: string | null; counts: Record<'yes' | 'maybe' | 'no', number>; rsvps: { user: U; answer: string }[] };
 export function PlanBoard({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Plan[]>(cid ? `/addons/b6/convs/${cid}/plans` : null);
-  const [title, setTitle] = useState(''); const [place, setPlace] = useState(''); const [at, setAt] = useState(''); const act = useAct(reload, show);
+  const [title, setTitle] = useState(''); const [place, setPlace] = useState(''); const [at, setAt] = useState(''); const act = useAct(reload, show); const moEvent = useMotion('hush.community_event');
   const add = () => { const t = parseWhen(at); if (isNaN(t)) return show('Use the format 2026-12-24 19:00', 'err');
     act('POST', `/addons/b6/convs/${cid}/plans`, { title: title.trim(), place: place.trim(), startsAt: t }, 'Plan added').then(() => { setTitle(''); setPlace(''); setAt(''); }); };
   return <View style={{ flex: 1 }}><Screen>
@@ -79,10 +80,10 @@ export function PlanBoard({ route }: any) {
     {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Card key={p.id} style={{ marginTop: S.md }}>
       <Text style={T.h3}>{p.title}</Text>
       <Text style={[T.small, { marginTop: 2 }]}>{when(p.startsAt)}{p.place ? ` · ${p.place}` : ''} · by {p.createdBy?.name}</Text>
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+      <Fx on={moEvent} kind="pop" changesOnly trigger={p.me ?? ''}><View style={{ flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
         {(['yes', 'maybe', 'no'] as const).map(a => <Chip key={a} label={`${a === 'yes' ? 'Going' : a === 'maybe' ? 'Maybe' : 'Can’t'} · ${p.counts[a]}`} active={p.me === a}
           onPress={() => act('POST', `/addons/b6/plans/${p.id}/rsvp`, { answer: a })} />)}
-      </View>
+      </View></Fx>
       {p.rsvps.length ? <Text style={[T.small, { marginTop: 8 }]}>{p.rsvps.filter(r => r.answer === 'yes').map(r => r.user?.name).join(', ') || 'No one confirmed yet'}</Text> : null}
       {p.mine ? <Btn small kind="ghost" title="Remove" onPress={() => act('DELETE', `/addons/b6/plans/${p.id}`, undefined, 'Removed')} style={{ marginTop: 8 }} /> : null}
     </Card>)}

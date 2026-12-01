@@ -1,3 +1,4 @@
+import { ListSkeleton } from '../lib/motion';
 import { captionMissing } from '../lib/captionRule';
 // Multi-photo carousel (post card + detail), Post detail, and the Scheduled posts screen.
 import { StatusPanel } from '../components/SystemStates';
@@ -178,7 +179,7 @@ export function Scheduled({ navigation }: any) {
     <Screen>
       <Header title="Scheduled" sub="Drops waiting for their publish time — only you can see them" />
       {err ? <Card><Text style={T.body}>{err}</Text><Btn small title="Try again" onPress={load} style={{ marginTop: 12 }} /></Card> :
-       items == null ? <ActivityIndicator style={{ marginTop: 40 }} color={C.violet} /> :
+       items == null ? <ListSkeleton rows={3} label="Loading scheduled Drops" /> :
        items.length === 0 ? <Card><Text style={{ fontWeight: '700' }}>Nothing scheduled</Text><Text style={[T.small, { marginTop: 4 }]}>When you publish a Drop, pick "Schedule" to choose a later time.</Text>
          <Btn small title="New Drop" icon="plus" onPress={() => navigation.navigate('NewPost')} style={{ marginTop: 12 }} /></Card> :
        items.map(p => (
