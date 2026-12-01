@@ -1,3 +1,4 @@
+import { subView, type Sub } from '../lib/subscription';
 import { date } from '../lib/locale';
 // Admin-switchable money features. Each screen renders only when the server config enables it (money && feature).
 // Payments use the payment provider's hosted checkout (one checkout: the server picks the gateway) — no card data touches the app.
@@ -104,6 +105,23 @@ export function Stash({ navigation }: any) {
   );
 }
 
+// R44 #1: the person's own subscription — cancel at period end, resume, change plan from the next renewal (routes_subs).
+function ManageSub({ plans, show }: { plans: Plan[]; show: (m: string, k?: any) => void }) {
+  const [sub, setSub] = useState<Sub | null>(null); const [sure, setSure] = useState(false); const [busy, setBusy] = useState(false);
+  const load = () => { if (online()) call<any>('GET', '/me/subscription').then(r => setSub(r?.subscription ?? null)).catch(() => {}); };
+  useEffect(load, []);
+  const act = (path: string, body: any, done: string) => { setBusy(true); call<Sub>('POST', path, body).then(r => { setSub(r); setSure(false); show(done); }).catch((e: any) => show(e?.message ?? 'Not changed. Please try again.', 'err')).finally(() => setBusy(false)); };
+  const v = subView(sub, t => date(t)); if (!v || !sub) return null;
+  return <Card style={{ marginBottom: 12, borderColor: C.mint }}>
+    <Row icon="check" tint="#0D795C" title={v.title} sub={v.line} />
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+      {v.actions.includes('cancel') ? <Btn small kind="ghost" disabled={busy} title={sure ? 'Tap again to cancel' : 'Cancel subscription'} onPress={() => sure ? act('/me/subscription/cancel', undefined, 'Cancelled. Your perks stay until the period ends.') : setSure(true)} /> : null}
+      {v.actions.includes('resume') ? <Btn small disabled={busy} title="Resume" onPress={() => act('/me/subscription/resume', undefined, 'Resumed')} /> : null}
+      {v.actions.includes('change') ? plans.filter(p => p.id !== sub.planId).map(p => <Btn key={p.id} small kind="ghost" disabled={busy} title={`Switch to ${p.name} at renewal`} onPress={() => act('/me/subscription/change', { planId: p.id }, `Switches to ${p.name} at renewal`)} />) : null}
+    </View>
+  </Card>;
+}
+
 export function BackstagePass() {
   const on = useMoney('subscriptions'); const tr = useT(); const [plans, setPlans] = useState<Plan[]>([]); const [loading, setLoading] = useState(true); const [me, setMe] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const load = () => {
@@ -116,7 +134,7 @@ export function BackstagePass() {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={tr('name.subscription', 'Backstage Pass')} sub="Support creators, unlock extras" />
-      {me?.subscription ? <Card style={{ marginBottom: 12, borderColor: C.mint }}><Row icon="check" tint="#0D795C" title={`Active · ${me.subscription.planId}`} sub={`Renews ${date(me.subscription.renewsAt)}`} /></Card> : null}
+      <ManageSub plans={plans} show={show} />
       <Text style={T.tiny}>PAY SECURELY</Text><PayMethods />
       {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} /></View> : null}
       {loading && !plans.length ? <ActivityIndicator color={C.violet} style={{ marginVertical: 24 }} /> : null}
