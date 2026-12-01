@@ -252,6 +252,12 @@ export function SettingsHub({ navigation }: any) {
       <Card style={{ marginTop: 12 }}>
         {keep('PrivacyDashboard') ? <Row icon="eye" tint={C.violet} title="Privacy dashboard" sub="What we hold about you, devices, who saw your Blinks" onPress={() => navigation.navigate('PrivacyDashboard')} /> : null}
         {keep('Wellbeing') ? <Row icon="clock" tint="#14B88D" title="Wellbeing" sub="Daily limit, break reminders, bedtime, quiet mode" onPress={() => navigation.navigate('Wellbeing')} /> : null}
+        {keep('FocusModes') ? <Row icon="bell" tint={C.violet} title="Focus modes" sub="Work, study, sleep — hold back notifications" onPress={() => navigation.navigate('FocusModes')} /> : null}
+        {keep('Tasks') ? <Row icon="check" tint="#14B88D" title="Tasks" sub="To-dos, shared lists, reminders" onPress={() => navigation.navigate('Tasks')} /> : null}
+        {keep('Calendar') ? <Row icon="clock" tint={C.violet} title="Calendar" sub="Plans, birthdays, countdowns, invites" onPress={() => navigation.navigate('Calendar')} /> : null}
+        {keep('Timers') ? <Row icon="clock" tint={C.pink} title="Timers" sub="Focus and study sessions, weekly summary" onPress={() => navigation.navigate('Timers')} /> : null}
+        {keep('Notes') ? <Row icon="text" tint={C.tangerine} title="Notes" sub="Quick notes, saved links, private notes" onPress={() => navigation.navigate('Notes')} /> : null}
+        {keep('PrivateChatSettings') ? <Row icon="lock" tint={C.pink} title="Private chats" sub="PIN for locked chats, hide them, no previews" onPress={() => navigation.navigate('PrivateChatSettings')} /> : null}
         {keep('CreatorInsights') ? <Row icon="chart" tint={C.pink} title="Creator insights" sub="Views, engagement, followers, earnings" onPress={() => navigation.navigate('CreatorInsights')} /> : null}
         {keep('BlinkArchive') ? <Row icon="archive" tint={C.tangerine} title="Blink archive & highlights" sub="Expired Blinks, profile highlights, stickers" onPress={() => navigation.navigate('BlinkArchive')} /> : null}
         {keep('Copyright') ? <Row icon="flag" tint={C.danger} title="Copyright" sub="File a notice or answer one about your post" onPress={() => navigation.navigate('Copyright')} /> : null}
