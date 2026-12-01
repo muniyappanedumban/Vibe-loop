@@ -20,16 +20,19 @@ def optional_user(db: Session, authorization: str) -> M.User | None:
     from .security import signed_in
     return signed_in(db, authorization)
 
-def _has(routes, path: str, method: str) -> bool:
+def _has(routes, path: str, method: str, param: str | None = None) -> bool:
     for r in routes:
-        if getattr(r, "path", None) == path and method in (getattr(r, "methods", None) or ()): return True
+        if getattr(r, "path", None) == path and method in (getattr(r, "methods", None) or ()):   # first match is the one that answers
+            return param is None or param in [p.alias for p in r.dependant.query_params]
         sub = getattr(getattr(r, "original_router", None), "routes", None) or getattr(r, "routes", None)
-        if sub and _has(sub, path, method): return True
+        if sub and _has(sub, path, method, param): return True
     return False
 
 def capabilities(app) -> dict:
     """Read from the routes themselves, so a button can't be shown for a route this server doesn't have (and appears by itself once it does)."""
-    if not hasattr(app.state, "capabilities"): app.state.capabilities = {"deactivate": _has(app.routes, "/me/deactivate", "POST")}
+    if not hasattr(app.state, "capabilities"): app.state.capabilities = {
+        "deactivate": _has(app.routes, "/me/deactivate", "POST"),
+        "chatPeek": _has(app.routes, "/conv/{cid}/messages", "GET", "peek")}   # an older server ignores peek=1 and would mark the chat read
     return app.state.capabilities
 
 @router.get("/app-config")
