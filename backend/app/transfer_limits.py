@@ -46,5 +46,8 @@ def check(db: Session, u: M.User, size: int, part_dir: str) -> dict:
     if size > c["available"]: raise HTTPException(413, f"Not enough storage left ({c['available'] // MB:,} MB free of {c['quota'] // GB} GB) — delete old files first")
     try: free = shutil.disk_usage(part_dir).free
     except OSError: free = None
+    if free is not None and size > HARD_MAX:   # R96 (vibeloop2 MED 2): bytes other open big uploads will still write, server-wide
+        pending = int(db.scalar(select(func.coalesce(func.sum(M.UploadSession.size - M.UploadSession.received), 0)).where(M.UploadSession.done == False, M.UploadSession.size > HARD_MAX)) or 0)  # noqa: E712
+        free -= pending
     if free is not None and free < size + DISK_HEADROOM: raise HTTPException(507, "The server is short of space for this file right now — try again later", headers={"Retry-After": "3600"})
     return c

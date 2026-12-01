@@ -54,12 +54,13 @@ def _walk(zf: zipfile.ZipFile, depth: int, budget: list[int]):
             with inner: _walk(inner, depth + 1, budget)
 
 
-def inspect(path: str, ext: str) -> str | None:
-    """None if the archive is safe, else a short reason."""
+def inspect(path: str, ext: str, max_total: int | None = None) -> str | None:
+    """None if the archive is safe, else a short reason. max_total: the unpacked budget (R96: follows the person's file cap, up to 200 GB);
+    bombs still hit the per-entry ratio check."""
     try:
         with zipfile.ZipFile(path) as zf:
             if ext in OFFICE and "[Content_Types].xml" not in zf.namelist(): return f"not a valid .{ext} file"
-            _walk(zf, 0, [MAX_TOTAL])
+            _walk(zf, 0, [max_total or MAX_TOTAL])
     except Unsafe as e: return str(e)
     except (zipfile.BadZipFile, zipfile.LargeZipFile, NotImplementedError, RuntimeError, ValueError, EOFError) as e: return f"damaged archive ({type(e).__name__})"
     return None

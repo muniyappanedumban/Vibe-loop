@@ -20,6 +20,8 @@ CHUNK = 5 * 1024 * 1024
 CHUNK_SLACK = 64 * 1024
 MAX_UPLOAD = 4_000_000_000  # default ceiling; per-account caps in transfer_limits (1 GB general / 4 GB verified professional; limits.uploadMaxBytes above, R96)
 MAX_VIDEO_SEC = 60
+BIG = 4_000_000_000          # R96: above this, per-chunk hashes replace the whole-file pass and the disk check counts other open big uploads
+MAX_OPEN_BIG = 2             # unfinished uploads above BIG per user
 MAX_OPEN_SESSIONS = 20  # unfinished resumable uploads per user (each reserves disk until complete / 24 h cleanup)
 PART_DIR = os.path.join(MEDIA_DIR, "uploads")
 os.makedirs(PART_DIR, exist_ok=True)
@@ -90,6 +92,8 @@ def start(b: UploadIn, u: M.User = Depends(write_limit("upload_init")), db: Sess
     db.execute(select(M.User.id).where(M.User.id == u.id).with_for_update())   # serialise this user's reservations (quota can't be overshot in parallel)
     TL.check(db, u, b.size, PART_DIR)
     open_n = db.scalar(select(func.count()).select_from(M.UploadSession).where(M.UploadSession.owner_id == u.id, M.UploadSession.done == False))  # noqa: E712
+    if b.size > BIG and db.scalar(select(func.count()).select_from(M.UploadSession).where(M.UploadSession.owner_id == u.id, M.UploadSession.done == False, M.UploadSession.size > BIG)) >= MAX_OPEN_BIG:  # noqa: E712
+        raise HTTPException(429, "Finish one of your large uploads first", headers={"Retry-After": "3600"})
     if open_n >= MAX_OPEN_SESSIONS: raise HTTPException(429, "Too many unfinished uploads — finish or wait for them to expire", headers={"Retry-After": "3600"})
     ext = ext_of(b.filename)
     if ext not in ALLOWED: raise HTTPException(415, "This file type isn't allowed")
@@ -109,7 +113,8 @@ async def chunk(sid: str, offset: int, req: Request, u: M.User = Depends(current
     if offset != s.received: return JSONResponse({"detail": "Out-of-order chunk — resume from `received`", "received": s.received}, status_code=409)
     data = await req.body()
     if not data: raise HTTPException(400, "Empty chunk")
-    want = (req.headers.get("x-chunk-sha256") or "").lower()   # R96: optional per-chunk checksum; a bad chunk writes nothing, resume from `received`
+    want = (req.headers.get("x-chunk-sha256") or "").lower()
+    if not want and s.size > BIG: raise HTTPException(400, "Files over 4 GB need X-Chunk-SHA256 on every chunk")   # vibeloop2 MED 1: no whole-file pass then   # R96: optional per-chunk checksum; a bad chunk writes nothing, resume from `received`
     if want and hashlib.sha256(data).hexdigest() != want:
         return JSONResponse({"detail": "Chunk checksum mismatch — send this chunk again", "received": s.received}, status_code=422)
     if len(data) > CHUNK + CHUNK_SLACK: raise HTTPException(413, "Chunk too large")
@@ -148,14 +153,15 @@ def complete(sid: str, u: M.User = Depends(current_user), db: Session = Depends(
     if not os.path.exists(path):   # an earlier finish moved the file and died before saving: the client starts again
         drop(db, s); raise HTTPException(404, "Upload not found")
     if os.path.getsize(path) != s.size: drop(db, s); raise HTTPException(400, "The stored file isn't the declared size — upload again")   # R96 final size check
-    if s.sha256:
+    if s.sha256 and s.size <= BIG:   # above BIG every chunk was hashed on arrival: no minutes-long pass inside the request
         h = hashlib.sha256()
         with open(path, "rb") as f:
             for blk in iter(lambda: f.read(1 << 20), b""): h.update(blk)
         if h.hexdigest() != s.sha256: drop(db, s); raise HTTPException(400, "Checksum mismatch — upload again")
     if ALLOWED[s.ext][2] == "zip":   # zip/docx/xlsx/pptx: traversal, bomb and nesting checks before anything else sees it
         from .archive_check import inspect
-        if (why := inspect(path, s.ext)):
+        cap = TL.caps(db, u)["fileCap"]
+        if (why := inspect(path, s.ext, max_total=max(2 * 1024 ** 3, min(2 * cap, 200 * 10 ** 9)))):
             audit(db, u.handle, "upload.archive_refused", f"{s.id} {s.filename} {why}"); drop(db, s)
             raise HTTPException(422, f"This archive can't be uploaded: {why}")
     dur = None

@@ -43,3 +43,14 @@ def test_admin_lowering_the_max_applies_at_completion(client, riya, admin, monke
     client.put(f"/uploads/{up}/chunk?offset=0", headers={**riya, **OCT}, content=TXT)
     setmax(client, admin, 10)                                                                              # admins lower it to 10 bytes
     r = client.post(f"/uploads/{up}/complete", headers=riya); assert r.status_code == 413 and "limit" in r.json()["detail"]
+
+
+def test_big_uploads_need_chunk_hashes_and_count_server_disk(client, riya, admin, monkeypatch):
+    """vibeloop2 MEDs: over 4 GB every chunk carries X-Chunk-SHA256 (no whole-file pass at completion); the disk check counts
+    what other open big uploads will still write; at most 2 open big uploads per person."""
+    setmax(client, admin, 20_000_000_000, quota_gb=100)
+    monkeypatch.setattr(TL.shutil, "disk_usage", lambda p: type("D", (), {"free": 14_000_000_000})())
+    up = client.post("/uploads", headers=riya, json={"filename": "a.zip", "size": 5_000_000_000}); assert up.status_code == 200, up.text
+    r = client.put(f"/uploads/{up.json()['uploadId']}/chunk?offset=0", headers={**riya, **OCT}, content=b"PK\x03\x04" + b"0" * 60)
+    assert r.status_code == 400 and "X-Chunk-SHA256" in r.json()["detail"]
+    assert client.post("/uploads", headers=riya, json={"filename": "b.zip", "size": 5_000_000_000}).status_code == 507   # 14 GB free - 5 GB pending < 5 GB + headroom
