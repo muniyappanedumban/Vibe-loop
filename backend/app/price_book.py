@@ -22,7 +22,7 @@ A service is never activated from the client: only routes_money.mark_paid (verif
 import re
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, select, func
+from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, select, func, text
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as M
@@ -221,7 +221,10 @@ def _set_slab(db: Session, code: str, slab: dict | None):
     db.flush()
 
 def ensure(db: Session) -> int:
-    """Seed Appendix B once (as version 1); returns the current book version."""
+    """Seed Appendix B once (as version 1); returns the current book version. Two requests at once: on Postgres the second
+    waits for the first (a lock held to the end of the transaction) and then reads what the first wrote, so the same version
+    or line is never written twice (vibeloop5 M1)."""
+    if db.get_bind().dialect.name == "postgresql": db.execute(text("SELECT pg_advisory_xact_lock(hashtext('price_book.ensure'))"))
     v = db.scalar(select(func.max(PriceBookVersion.version)))
     if v: return _reconcile(db, _fill_missing(db, v))
     items = []
@@ -280,9 +283,15 @@ def ij(i: PriceItem, admin: bool = False) -> dict:
     if admin: d |= {"active": i.active, "draft": i.draft, "draftBy": i.draft_by or None, "updatedAt": i.updated_at, **_can_be_live(i)}
     return d
 
+_SEED_CODES: frozenset[str] = frozenset()
+def seed_codes() -> frozenset[str]:
+    global _SEED_CODES
+    if not _SEED_CODES: _SEED_CODES = frozenset(code_of(s, name) for s, _a, name, _r, _f in SEED)
+    return _SEED_CODES
+
 def _item(db: Session, code: str) -> PriceItem:
     i = db.get(PriceItem, code)
-    if not i: ensure(db); i = db.get(PriceItem, code)      # a fresh database: the book is seeded on first read, by every route
+    if not i and code in seed_codes(): ensure(db); i = db.get(PriceItem, code)      # only a code the book should have (vibeloop5 L1): others are a plain 404      # a fresh database: the book is seeded on first read, by every route
     if not i: raise HTTPException(404, "Unknown price item")
     return i
 

@@ -391,3 +391,31 @@ def test_a_lost_line_comes_back_off_as_a_new_version(client):
         assert i is not None and i.active is False and v == v0 + 1 and "missing lines added, off" in db.get(PB.PriceBookVersion, v).note
         assert PB.ensure(db) == v      # nothing more to add
         i.active = was; db.commit()      # later tests see the line as it was
+
+
+def test_two_requests_filling_a_lost_line_write_it_once(client):
+    """vibeloop5 M1: two requests at once on a book missing a line: exactly one new version, the line once, no error (Postgres lock)."""
+    import threading
+    code = "leads.lead_report_export"
+    with SessionLocal() as db:
+        if db.get_bind().dialect.name != "postgresql": pytest.skip("the lock is Postgres's; SQLite runs one writer at a time")
+        PB.ensure(db); db.commit(); was = db.get(PB.PriceItem, code).active; db.delete(db.get(PB.PriceItem, code)); db.commit()
+        v0 = db.scalar(PB.select(PB.func.max(PB.PriceBookVersion.version)))
+    out, bar = [], threading.Barrier(2)
+    def one():
+        with SessionLocal() as s:
+            try: bar.wait(10); out.append(PB.ensure(s)); s.commit()
+            except Exception as e: out.append(repr(e))
+    ts = [threading.Thread(target=one) for _ in range(2)]; [t.start() for t in ts]; [t.join(30) for t in ts]
+    with SessionLocal() as db:
+        assert out == [v0 + 1, v0 + 1], out
+        assert db.scalar(PB.select(PB.func.max(PB.PriceBookVersion.version))) == v0 + 1
+        assert db.query(PB.PriceItem).filter_by(code=code).count() == 1
+        db.get(PB.PriceItem, code).active = was; db.commit()
+
+
+def test_an_unknown_code_is_a_plain_404_and_writes_nothing(client, admin):
+    """vibeloop5 L1: only a code the book should have makes a read look for missing lines."""
+    with SessionLocal() as db: PB.ensure(db); db.commit(); v0 = db.scalar(PB.select(PB.func.max(PB.PriceBookVersion.version)))
+    assert client.get("/admin/prices/no.such_code/rules", headers=admin).status_code == 404
+    with SessionLocal() as db: assert db.scalar(PB.select(PB.func.max(PB.PriceBookVersion.version))) == v0
