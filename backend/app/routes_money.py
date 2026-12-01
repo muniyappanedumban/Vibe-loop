@@ -137,6 +137,8 @@ def tip(b: TipIn, u: M.User = Depends(current_user), db: Session = Depends(get_d
     to = db.get(M.User, b.to)
     if not to or to.suspended: raise HTTPException(404, "User not found")
     if to.id == u.id: raise HTTPException(400, "You can't tip yourself")
+    from . import monetize_eligibility as _ME  # EM-13-115: the recipient must be allowed to earn (teen / suspended → never; criteria when on)
+    if not _ME.eligible(db, to): raise HTTPException(409, "This creator can't receive tips yet")
     from .routes_creator_money import paused
     if paused(db, to.id): raise HTTPException(409, "This creator has paused tips")
     return create_order(db, u, kind="tip", ref_id=to.id, creator_id=to.id, amount=b.amount, currency="INR", provider=b.provider, description=f"Props for {to.handle}", note=b.note)
