@@ -71,7 +71,7 @@ export function GamesDesk() {
                 <span className="muted">Now: strength {tunes[g.id]?.strength ?? 'default'} · time per move {tunes[g.id]?.timeBudgetMs ? `${tunes[g.id].timeBudgetMs} ms` : 'default'}{tunes[g.id]?.by ? ` · ${tunes[g.id].by}` : ''}</span>
                 <select aria-label={`${g.name} strength`} value={draft.strength} onChange={e => setDraft({ ...draft, strength: e.target.value })}>
                   <option value="">strength: default</option>{[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>strength {n}</option>)}</select>
-                <input aria-label={`${g.name} time budget ms`} type="number" min={50} max={2000} placeholder="ms per move (50–2000)" value={draft.time} onChange={e => setDraft({ ...draft, time: e.target.value })} />
+                <input aria-label={`${g.name} time budget ms`} type="number" min={200} max={2000} placeholder="ms per move (200–2000)" value={draft.time} onChange={e => setDraft({ ...draft, time: e.target.value })} />
                 <button className="btn sm" disabled={busy || !ok || (!draft.strength && !draft.time)} onClick={() => setTune(g.id)}>Save difficulty</button>
                 <button className="btn sm ghost" disabled={busy || !ok || !tunes[g.id]} onClick={() => resetTune(g.id)}>Back to defaults</button>
               </div></td></tr> : null];

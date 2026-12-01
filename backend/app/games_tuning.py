@@ -1,4 +1,4 @@
-"""R79 (owner, 2 Dec): admin-only difficulty tuning per game. Strength (1–5) and the computer's time budget per move (50–2000 ms).
+"""R79 (owner, 2 Dec): admin-only difficulty tuning per game. Strength (1–5) and the computer's time budget per move (200–2000 ms).
 Never sent to the app: no user route returns it, it is not part of the config layers, and resolve() never sees it. Every change
 needs a reason and is audited. The game server (vibeloop2's chat_games / chess_ai) reads tuning(db, game_id); unset = the game's
 own defaults (None). The time budget is also a hard cap the server must honour, so tuning can never make a request run long.
@@ -14,7 +14,7 @@ from .perms import perm
 from .security import audit
 
 router = APIRouter(tags=["games-tuning"])
-LIMITS = {"strength": (1, 5), "timeBudgetMs": (50, 2000)}
+LIMITS = {"strength": (1, 5), "timeBudgetMs": (200, 2000)}
 NS, KEY = "games", "tuning"
 
 
@@ -35,7 +35,7 @@ def _known(db: Session, gid: str) -> bool:
 
 class TuneIn(BaseModel):
     strength: int | None = Field(None, ge=1, le=5)
-    timeBudgetMs: int | None = Field(None, ge=50, le=2000)
+    timeBudgetMs: int | None = Field(None, ge=200, le=2000)
     reason: str = Field(min_length=5, max_length=300)
 
 

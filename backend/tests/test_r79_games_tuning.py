@@ -11,7 +11,7 @@ def test_tuning_is_admin_only_audited_and_bounded(client, admin, riya):
     assert client.get("/admin/games/tuning", headers=riya).status_code == 403
     assert client.put(f"/admin/games/tuning/{GID}", json={"strength": 3, "reason": "harder"}, headers=riya).status_code == 403
     assert client.put(f"/admin/games/tuning/{GID}", json={"strength": 9, "reason": "too strong"}, headers=admin).status_code == 422
-    assert client.put(f"/admin/games/tuning/{GID}", json={"timeBudgetMs": 60000, "reason": "too long"}, headers=admin).status_code == 422
+    assert client.put(f"/admin/games/tuning/{GID}", json={"timeBudgetMs": 100, "reason": "too short"}, headers=admin).status_code == 422
     assert client.put(f"/admin/games/tuning/{GID}", json={"strength": 3}, headers=admin).status_code == 422          # reason required
     assert client.put("/admin/games/tuning/nogame", json={"strength": 3, "reason": "unknown game"}, headers=admin).status_code == 404
     r = client.put(f"/admin/games/tuning/{GID}", json={"strength": 4, "timeBudgetMs": 300, "reason": "owner R79 test"}, headers=admin)
