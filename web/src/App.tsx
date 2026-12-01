@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
-import { api, getToken, setToken, type Advertiser } from './api';
+import { api, getToken, rupees, setToken, type Advertiser } from './api';
 import { useRoute } from './router';
+import { Learn } from './learn';
+import { TicketView } from './support';
+import { learnOn } from './learnModel';
+import { adsManagerOff, offAnswer } from './configHooks';
 import { Audiences, CreateHub, LeadForms } from './reach';
 import { ErrorBox, Loading, useLoad } from './ui';
 import { AccountSwitcher, Analytics, Compose, HushLanding, Installs, OrgPage, Preview, forgetCurrent, rememberCurrent } from './extra';
@@ -27,9 +31,15 @@ function Workspace() {
   const signOut = () => { forgetCurrent(); api('/auth/logout', { method: 'POST' }).catch(() => undefined).finally(() => setToken(null)); };
   const me = useLoad(() => api<{ handle: string; name: string }>('/me').then(u => { rememberCurrent(u.handle, u.name); return u; }), []);
   const seg = route.split('/').filter(Boolean);
+  const cfg = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null), []);
+  const learn = learnOn(cfg.data?.features);   // R54 O: shown only while the admin has switched it on
 
   let body;
-  if (acc.error && isNoAccount(acc.error)) body = <Onboard done={acc.reload} />;
+  const offByVibeLoop = adsManagerOff(cfg.data?.features) || offAnswer(acc.error);   // R67 part 1: one clean page, server enforces too
+  if (offByVibeLoop && seg[0] === 'invoices') body = seg[1] ? <InvoiceDetail id={seg[1]} /> : <Invoices />;
+  else if (offByVibeLoop && seg[0] === 'support') body = seg[1] ? <TicketView id={decodeURIComponent(seg[1])} /> : <Support />;   // tickets stay reachable too   // R67: switching off never hides billing records
+  else if (offByVibeLoop) body = <section className="page narrow"><h1>Ads Manager is turned off</h1><p className="muted">VibeLoop has switched the Ads Manager off for now. Your campaigns, wallet and invoices are kept. Questions: support@dendo.store</p>{acc.data ? <p>Ad wallet: <b>{rupees(acc.data.wallet)}</b></p> : null}<p className="row"><a className="btn" href="#/invoices">See your invoices</a><a className="btn" href="#/support">Help &amp; support</a></p></section>;
+  else if (acc.error && isNoAccount(acc.error)) body = <Onboard done={acc.reload} />;
   else if (acc.error) body = <ErrorBox error={acc.error} retry={acc.reload} />;
   else if (!acc.data) body = <Loading rows={4} label="Loading your business account" />;
   else {
@@ -55,7 +65,9 @@ function Workspace() {
     else if (seg[0] === 'invoices') body = <Invoices />;
     else if (seg[0] === 'profile') body = <Profile adv={adv} />;
     else if (seg[0] === 'settings') body = <Settings signOut={signOut} />;
+    else if (seg[0] === 'support' && seg[1]) body = <TicketView id={decodeURIComponent(seg[1])} />;
     else if (seg[0] === 'support') body = <Support />;
+    else if (seg[0] === 'learn' && learn) body = <Learn slug={seg[1] ? decodeURIComponent(seg[1]) : undefined} />;
     else body = <Dashboard adv={adv} />;
   }
   const active = '/' + (seg[0] ?? '');
@@ -71,7 +83,7 @@ function Workspace() {
         <button className="btn btn--link" onClick={signOut}>Sign out</button>
       </header>
       <nav id="nav" className={`side${menu ? ' open' : ''}`} aria-label="Adworks">
-        {NAV.map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
+        {[...NAV, ...(learn ? [['/learn', 'Learn'] as const] : [])].map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
         <span className="muted small" style={{ padding: '12px 12px 2px' }}>More</span>
         {MORE.map(([p, l]) => <a key={p} href={`#${p}`} className="small" aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
       </nav>

@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { defaultName } from './optional';
+import { Tickets } from './support';
+import { WINDOWS, hasWindows, winTiles, type Win, type WinReport } from './windows';
 import { addressProblem, countriesLabel, INDIA_ONLY, notOnlyIndia, indianMobile, isPin, joinAddress, taxIdProblem, type IndianAddress } from './india';
 import {
   api, ApiError, download, CATEGORIES, CTAS, FORMATS, TEXT_STYLES, OBJECTIVES, PLACEMENTS, HUSH_PLACEMENTS, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
@@ -344,6 +346,7 @@ export function CampaignDetail({ id }: { id: string }) {
           <Stat label="Clicks" value={num(c.clicks)} note={c.ctr == null ? undefined : `CTR ${(c.ctr * 100).toFixed(2)}%`} />
           {c.refunded > 0 && <Stat label="Refunded" value={rupees(c.refunded)} />}
         </div>
+        <WindowReport id={id} />
         <h2>By day (IST)</h2>
         {c.byDay.length ? (<>
           <div className="table-wrap"><table><thead><tr><th scope="col">Day</th><th scope="col">Impressions</th><th scope="col">Clicks</th><th scope="col">Spend</th></tr></thead>
@@ -659,8 +662,23 @@ export function Support() {
           <li><b>What we never do:</b> show ads in Hush, chats or calls; target by messages, health or other sensitive traits; target teens; sell personal data; guarantee reach, leads or installs.</li>
         </ul>
       </div>
+      <Tickets />
     </section>
   );
 }
 
 export const isNoAccount = (e: unknown) => e instanceof ApiError && e.status === 404;
+
+/** R53 campaign analytics by time window (approved 2 Dec). Hidden on a server that doesn't return windows. */
+function WindowReport({ id }: { id: string }) {
+  const [w, setW] = useState<Win>('7d');
+  const q = useLoad(() => api<WinReport>(`/business/campaigns/${id}/report?window=${w}`).catch(() => null), [id, w]);
+  if (!q.loading && !hasWindows(q.data)) return null;
+  return (
+    <div className="card" aria-busy={q.loading}>
+      <div className="row" role="group" aria-label="Time window">{WINDOWS.map(([k, l]) => <button key={k} type="button" className={`btn${w === k ? ' btn--primary' : ''}`} aria-pressed={w === k} onClick={() => setW(k)}>{l}</button>)}</div>
+      {q.data && hasWindows(q.data) ? <div className="stats">{winTiles(q.data).map(t => <Stat key={t.label} label={t.label} value={t.value} note={t.note} />)}</div> : null}
+      <p className="muted small">Paid results only. Organic results of your posts are in the Glow app's creator analytics.</p>
+    </div>
+  );
+}
