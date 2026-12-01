@@ -40,12 +40,31 @@ DAY = 86_400_000
 HOUR = 3_600_000
 CATEGORIES = ("retail", "food", "education", "entertainment", "tech", "services", "travel", "beauty", "fitness", "local", "other")
 RESTRICTED = ("alcohol", "gambling", "dating", "finance_risky")  # always adults-only; staff decide case by case
-POLICY_DEFAULTS = {"maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000,
+POLICY_DEFAULTS = {"usePriceBook": False, "maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000,
                    "placements": ["feed", "explore"], "requireVerified": True, "personalization": False}   # R32: admin-only, OFF
 
 
-def policy(db: Session) -> dict:
+def _stored_policy(db: Session) -> dict:
     r = db.get(M.KV, ("ads", "policy")); return {**POLICY_DEFAULTS, **((r.value if r else None) or {})}
+
+# R26 Ads Manager pricing: with the admin switch usePriceBook ON (default OFF) and a published price book line live (active), it is the one source for that amount; the
+# ads policy value is then only a fallback. Lines are seeded OFF, so nothing changes until finance publishes them with a
+# second person (price_book publish). Placeholders stay admin-editable in the price book; the owner sets the real figures.
+PRICE_BOOK_KEYS = {"cpmRate": "ads.cpm_per_1000_valid_impressions", "minBudget": "ads.minimum_campaign_budget"}
+BID_MIN_CODES = {"cpc": "ads.cpc_per_valid_click", "cpv": "ads.cpv_per_qualified_view"}
+
+def _live_price(db: Session, code: str) -> int | None:
+    from . import price_book as PB
+    i = db.get(PB.PriceItem, code)
+    return int(i.price) if i is not None and i.active and i.price > 0 else None
+
+def policy(db: Session) -> dict:
+    p = _stored_policy(db); src = {}
+    for k, code in (PRICE_BOOK_KEYS.items() if p.get("usePriceBook") else ()):
+        v = _live_price(db, code)
+        if v is not None: p[k] = v; src[k] = code
+    p["fromPriceBook"] = src
+    return p
 
 def month_range(month: str | None) -> tuple[int, int, str]:
     if month:
@@ -405,6 +424,8 @@ def set_bid(cid: str, b: BidIn, u: M.User = Depends(current_user), db: Session =
     if c.pricing != "cpm": raise HTTPException(409, "Fixed-price campaigns don't bid")
     floor = AU.settings(policy(db))["floorCpm"]
     if b.bidType == "cpm" and b.maxBid < floor: raise HTTPException(400, f"CPM bid must be at least the floor ₹{floor / 100:g} per 1,000")
+    m = _live_price(db, BID_MIN_CODES[b.bidType]) if b.bidType in BID_MIN_CODES and policy(db).get("usePriceBook") else None
+    if m is not None and b.maxBid < m: raise HTTPException(400, f"{b.bidType.upper()} bid must be at least ₹{m / 100:g} (price book)")
     db.merge(AU.AdBid(campaign_id=c.id, bid_type=b.bidType, max_bid=b.maxBid, freq_cap_per_day=b.freqCapPerDay, pacing=b.pacing))
     audit(db, u.handle, "campaign.bid", f"{c.id} {b.bidType} {b.maxBid}"); db.commit()
     return {"campaignId": c.id, **b.model_dump()}
@@ -424,7 +445,9 @@ def get_policy(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return 
 
 @router.put("/admin/ads/policy")
 def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
-    p = policy(db)
+    p = _stored_policy(db); live = policy(db)["fromPriceBook"]
+    for k in b:
+        if k in live: raise HTTPException(409, f"{k} comes from the price book ({live[k]}) while that line is live; change it there")
     ranges = {"maxPerUserDay": (0, 50), "maxPerSession": (0, 20), "minSpacing": (3, 50), "cpmRate": (100, 10_000_000), "minBudget": (100, 100_000_000), "minTopup": (100, 100_000_000),
               "floorCpm": (100, 10_000_000), "priorWeight": (1, 100_000), "defaultFreqCapPerDay": (1, 50), "tokenTtlSec": (60, 86_400), "reportMinPeople": (2, 100_000)}
     for k in ("ctrPrior", "viewPrior"):
