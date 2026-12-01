@@ -1,4 +1,5 @@
 import { downloadPdf } from '../../lib/downloadPdf';
+import { keyChangedWarning } from '../keyPins';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CollapsibleSection, SectionsToolbar } from '../../components/Collapsible';
 import { HushSponsoredRow } from '../../components/Sponsored';
@@ -189,7 +190,7 @@ export function ChatRoom({ navigation, route }: any) {
   const sendText = async (text: string, meta: { replyTo?: string; sendAt?: number } = {}) => {
     if (!sealed) return chat.send(id, { text, ...meta });
     const r = await chat.sendEncrypted(id, c.members[0].id, text, meta);
-    if (r.keyChanged) show(`${c.members[0].name}’s security key changed — compare fingerprints in Hush settings`, true);
+    if (r.keyChanged) show(keyChangedWarning(c.members[0].name), true);
   };
   const send = () => run(async () => {
     if (slashOn && txt.trim().startsWith('/')) { const r = runSlash(txt, 'I'); if (!r) throw new Error('Unknown or incomplete command'); if (r.kind === 'poll') { await chat.send(id, { text: r.q, kind: 'poll', poll: { q: r.q, options: r.options } }); if (sealed) show('Poll sent · polls are not end-to-end encrypted'); } else await sendText(r.text, { sendAt: r.sendAt }); setTxt(''); return; }
