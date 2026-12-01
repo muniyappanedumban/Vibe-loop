@@ -1,3 +1,4 @@
+import { t as $t } from '../lib/config';
 import { chatbotOn } from '../lib/saathi';
 import { date } from '../lib/locale';
 import { CollapsibleSection } from '../components/Collapsible';
@@ -57,20 +58,20 @@ export function ContentHub({ navigation, route }: any) {
   const info = pages.filter(p => !['blog', 'news'].includes(p.kind) && (p.kind !== 'links' || f.appLinks !== false));
   return (
     <Screen>
-      <Header title="Help & Support" sub="Help Hub, rules, privacy, guides, support & updates" />
+      <Header title={$t("app.screens.Hub.help_support", "Help & Support")} sub={$t("app.screens.Hub.help_hub_rules_privacy_guides_support_up", "Help Hub, rules, privacy, guides, support & updates")} />
       <HelpCentreTop module={module} navigation={navigation} />
       {err ? <NotReady always feature="Content Hub" why={err} /> : null}
-      <Card style={{ marginBottom: 12 }} onPress={() => navigation.navigate('ServiceStatus')}><Row icon="bolt" title="Service status" sub="Is something down right now? Check here first" /></Card>
+      <Card style={{ marginBottom: 12 }} onPress={() => navigation.navigate('ServiceStatus')}><Row icon="bolt" title={$t("app.screens.Hub.service_status", "Service status")} sub={$t("app.screens.Hub.is_something_down_right_now_check_here_f", "Is something down right now? Check here first")} /></Card>
       <Card style={{ marginBottom: 12, borderColor: C.danger }} onPress={() => navigation.navigate('PageView', { slug: 'sos-lane' })}>
-        <Row icon="shield" tint={C.danger} title="SOS Lane" sub="In danger? Call 112 · Cyber crime 1930 · Women helpline 181" />
+        <Row icon="shield" tint={C.danger} title={$t("app.screens.Hub.sos_lane", "SOS Lane")} sub={$t("app.screens.Hub.in_danger_call_112_cyber_crime_1930_wome", "In danger? Call 112 · Cyber crime 1930 · Women helpline 181")} />
       </Card>
       <Card>{info.map(p => <Row key={p.slug} icon={ICON[p.slug] ?? 'book'} title={p.title} sub={p.summary} onPress={() => navigation.navigate('PageView', { slug: p.slug })} />)}</Card>
-      <CollapsibleSection screen="ContentHub" id="speak-up" index={0} title="Speak Up">
-        <Card><Row icon="flag" tint={C.danger} title="Report something" sub="Harassment, violations, scams, collab disputes" onPress={() => navigation.navigate('SpeakUp')} />
-          <Row icon="clock" title="My tickets" sub="Track what happened to your reports" onPress={() => navigation.navigate('SpeakUp', { tab: 'mine' })} /></Card>
+      <CollapsibleSection screen="ContentHub" id="speak-up" index={0} title={$t("app.screens.Hub.speak_up", "Speak Up")}>
+        <Card><Row icon="flag" tint={C.danger} title={$t("app.screens.Hub.report_something", "Report something")} sub={$t("app.screens.Hub.harassment_violations_scams_collab_dispu", "Harassment, violations, scams, collab disputes")} onPress={() => navigation.navigate('SpeakUp')} />
+          <Row icon="clock" title={$t("app.screens.Hub.my_tickets", "My tickets")} sub={$t("app.screens.Hub.track_what_happened_to_your_reports", "Track what happened to your reports")} onPress={() => navigation.navigate('SpeakUp', { tab: 'mine' })} /></Card>
       </CollapsibleSection>
       {f.blog !== false || f.news !== false ? <CollapsibleSection screen="ContentHub" id="news" index={1} title={module === 'glow' ? 'The Loopdown & Fresh Wire' : 'Hush Notes & Fresh Wire'}>
-        <Btn kind="ghost" icon="book" title="Read posts & news" onPress={() => navigation.navigate('Blog', { module })} />
+        <Btn kind="ghost" icon="book" title={$t("app.screens.Hub.read_posts_news", "Read posts & news")} onPress={() => navigation.navigate('Blog', { module })} />
       </CollapsibleSection> : null}
     </Screen>
   );
@@ -80,8 +81,8 @@ export function PageView({ navigation, route }: any) {
   const moFaq = useMotion('both.faq_expand');
   const slug = route?.params?.slug; const [p, setP] = useState<Page | null>(null); const [open, setOpen] = useState<number | null>(0); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { call<Page>('GET', `/pages/${slug}`).then(setP).catch(e => setErr(e.message)); }, [slug]);
-  if (err) return <Screen><Header title="Page" /><NotReady always feature="This page" why={err} /></Screen>;
-  if (!p) return <Screen><Header title="Loading…" /></Screen>;
+  if (err) return <Screen><Header title={$t("app.screens.Hub.page", "Page")} /><NotReady always feature="This page" why={err} /></Screen>;
+  if (!p) return <Screen><Header title={$t("app.screens.Hub.loading", "Loading…")} /></Screen>;
   return (
     <Screen>
       <Header title={p.title} sub={p.updatedAt ? `Updated ${date(p.updatedAt)}${p.version ? ` · v${p.version}` : ''}` : undefined} />
@@ -95,7 +96,7 @@ export function PageView({ navigation, route }: any) {
       {p.kind === 'links' && p.items ? p.items.map((l: any, i: number) => <Btn key={i} kind="ink" icon="download" title={l.label} style={{ marginTop: 8 }} onPress={() => Linking.openURL(l.url)} />) : null}
       {p.items && p.slug === 'hit-us-up' ? p.items.map((c: any, i: number) => <Row key={i} icon={c.type === 'email' ? 'send' : c.type === 'phone' ? 'chat' : 'link'} title={c.label} sub={c.value} onPress={() => Linking.openURL(c.type === 'email' ? `mailto:${c.value}` : c.type === 'phone' ? `tel:${c.value}` : c.value)} />) : null}
       {p.slug === 'sos-lane' ? <View style={{ gap: 8, marginTop: 12 }}>{[['Emergency', '112'], ['Cyber crime', '1930'], ['Women helpline', '181']].map(([l, n]) => <Btn key={n} kind="danger" icon="shield" title={`Call ${l} · ${n}`} onPress={() => Linking.openURL(`tel:${n}`)} />)}</View> : null}
-      {p.slug === 'hit-us-up' || p.slug === 'sos-lane' ? <Btn icon="flag" title="Open a Speak Up ticket" style={{ marginTop: 12 }} onPress={() => navigation.navigate('SpeakUp')} /> : null}
+      {p.slug === 'hit-us-up' || p.slug === 'sos-lane' ? <Btn icon="flag" title={$t("app.screens.Hub.open_a_speak_up_ticket", "Open a Speak Up ticket")} style={{ marginTop: 12 }} onPress={() => navigation.navigate('SpeakUp')} /> : null}
       {p.slug === 'help-hub' ? <GrievanceOfficerCard /> : null}
       {p.slug === 'help-hub' ? <MadeBy style={{ marginTop: 16 }} /> : null}
     </Screen>
@@ -108,9 +109,9 @@ export function Blog({ navigation, route }: any) {
   return (
     <Screen>
       <Header title={kind === 'blog' ? (module === 'hush' ? 'Hush Notes' : 'The Loopdown') : 'Fresh Wire'} sub={kind === 'blog' ? 'Notes from the VibeLoop team' : 'Product news & updates'} />
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}><Chip label={module === 'hush' ? 'Hush Notes' : 'The Loopdown'} active={kind === 'blog'} onPress={() => setKind('blog')} /><Chip label="Fresh Wire" active={kind === 'news'} onPress={() => setKind('news')} /></View>
+      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}><Chip label={module === 'hush' ? 'Hush Notes' : 'The Loopdown'} active={kind === 'blog'} onPress={() => setKind('blog')} /><Chip label={$t("app.screens.Hub.fresh_wire", "Fresh Wire")} active={kind === 'news'} onPress={() => setKind('news')} /></View>
       {items.map(p => <Card key={p.slug} style={{ marginBottom: 10 }} onPress={() => navigation.navigate('PageView', { slug: p.slug })}><Text style={T.h3}>{p.title}</Text>{p.summary ? <Text style={[T.small, { marginTop: 4 }]}>{p.summary}</Text> : null}{p.updatedAt ? <Text style={[T.small, { marginTop: 6, fontSize: 11 }]}>{date(p.updatedAt)}</Text> : null}</Card>)}
-      {!items.length ? <Text style={T.small}>Nothing here yet.</Text> : null}
+      {!items.length ? <Text style={T.small}>{$t("app.screens.Hub.nothing_here_yet", "Nothing here yet.")}</Text> : null}
     </Screen>
   );
 }
@@ -126,22 +127,22 @@ export function SpeakUp({ route, navigation }: any) {
   useEffect(() => { if (tab === 'mine') loadMine(); }, [tab]);
   return (
     <View style={{ flex: 1 }}><Screen>{sent ? <Fx on={moSent} kind="rise" trigger={sent} style={{ position: 'absolute', right: 24, top: 90, zIndex: 9 }}><Text style={{ fontSize: 30 }} accessibilityElementsHidden importantForAccessibility="no">✉️</Text></Fx> : null}
-      <Header title="Speak Up" sub="Reports are private. A person on our team reviews them." />
+      <Header title={$t("app.screens.Hub.speak_up", "Speak Up")} sub={$t("app.screens.Hub.reports_are_private_a_person_on_our_team", "Reports are private. A person on our team reviews them.")} />
       <AvailabilityBadge />
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}><Chip label="New report" active={tab === 'new'} onPress={() => setTab('new')} /><Chip label="My tickets" active={tab === 'mine'} onPress={() => setTab('mine')} /></View>
+      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}><Chip label={$t("app.screens.Hub.new_report", "New report")} active={tab === 'new'} onPress={() => setTab('new')} /><Chip label={$t("app.screens.Hub.my_tickets", "My tickets")} active={tab === 'mine'} onPress={() => setTab('mine')} /></View>
       {tab === 'new' ? (<>
-        <Text style={T.tiny}>WHAT'S HAPPENING</Text>
+        <Text style={T.tiny}>{$t("app.screens.Hub.what_s_happening", "WHAT'S HAPPENING")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{CATS.map(([k, l]) => <Chip key={k} label={l} active={cat === k} onPress={() => setCat(k)} />)}</View>
-        {cat === 'self_harm' ? <Card style={{ borderColor: C.danger, marginBottom: 10 }}><Text style={{ fontWeight: '700' }}>If someone is in immediate danger, call 112 now.</Text><Btn small kind="danger" title="Call 112" style={{ marginTop: 8 }} onPress={() => Linking.openURL('tel:112')} /></Card> : null}
-        {cat === 'child_safety' ? <Card style={{ borderColor: C.danger, marginBottom: 10 }}><Text style={{ fontWeight: '700' }}>If a child is in danger now, call 112. In India you can also call Childline on 1098.</Text><Text style={T.small}>Please don’t download, copy or send the images or videos. Tell us the @ID and where you saw it.</Text><Btn small kind="danger" title="Call 112" style={{ marginTop: 8 }} onPress={() => Linking.openURL('tel:112')} /></Card> : null}
+        {cat === 'self_harm' ? <Card style={{ borderColor: C.danger, marginBottom: 10 }}><Text style={{ fontWeight: '700' }}>{$t("app.screens.Hub.if_someone_is_in_immediate_danger_call_1", "If someone is in immediate danger, call 112 now.")}</Text><Btn small kind="danger" title={$t("app.screens.Hub.call_112", "Call 112")} style={{ marginTop: 8 }} onPress={() => Linking.openURL('tel:112')} /></Card> : null}
+        {cat === 'child_safety' ? <Card style={{ borderColor: C.danger, marginBottom: 10 }}><Text style={{ fontWeight: '700' }}>{$t("app.screens.Hub.if_a_child_is_in_danger_now_call_112_in_", "If a child is in danger now, call 112. In India you can also call Childline on 1098.")}</Text><Text style={T.small}>{$t("app.screens.Hub.please_don_t_download_copy_or_send_the_i", "Please don’t download, copy or send the images or videos. Tell us the @ID and where you saw it.")}</Text><Btn small kind="danger" title={$t("app.screens.Hub.call_112", "Call 112")} style={{ marginTop: 8 }} onPress={() => Linking.openURL('tel:112')} /></Card> : null}
         {target ? <Tag label={`ABOUT ${target.type.toUpperCase()}`} /> : null}
-        <View style={{ marginTop: 8 }}><Field label="Details" value={details} onChangeText={setDetails} multiline maxLength={2000} placeholder="What happened? Include @IDs, dates, anything that helps." /></View>
-        <Row icon="bolt" title="Mark as urgent" right={<Pressable onPress={() => setUrgent(!urgent)} accessibilityRole="switch" accessibilityState={{ checked: urgent }} aria-checked={urgent}><Tag label={urgent ? 'URGENT' : 'NORMAL'} color={urgent ? '#fff' : C.inkSoft} bg={urgent ? C.danger : C.line} /></Pressable>} />
-        <Btn title="Send report" icon="flag" onPress={() => { if (details.trim().length < 10) return show('Add a few more details', 'err'); call<any>('POST', '/speakup', { category: cat, targetType: target?.type ?? 'none', targetId: target?.id, details: details.trim(), urgent: urgent || cat === 'self_harm' || cat === 'child_safety' }).then(r => { show(`Ticket ${r.ticket} opened`); setSent(x => x + 1); setDetails(''); setTab('mine'); }).catch(e => show(e.message, 'err')); }} />
+        <View style={{ marginTop: 8 }}><Field label={$t("app.screens.Hub.details", "Details")} value={details} onChangeText={setDetails} multiline maxLength={2000} placeholder={$t("app.screens.Hub.what_happened_include_ids_dates_anything", "What happened? Include @IDs, dates, anything that helps.")} /></View>
+        <Row icon="bolt" title={$t("app.screens.Hub.mark_as_urgent", "Mark as urgent")} right={<Pressable onPress={() => setUrgent(!urgent)} accessibilityRole="switch" accessibilityState={{ checked: urgent }} aria-checked={urgent}><Tag label={urgent ? 'URGENT' : 'NORMAL'} color={urgent ? '#fff' : C.inkSoft} bg={urgent ? C.danger : C.line} /></Pressable>} />
+        <Btn title={$t("app.screens.Hub.send_report", "Send report")} icon="flag" onPress={() => { if (details.trim().length < 10) return show('Add a few more details', 'err'); call<any>('POST', '/speakup', { category: cat, targetType: target?.type ?? 'none', targetId: target?.id, details: details.trim(), urgent: urgent || cat === 'self_harm' || cat === 'child_safety' }).then(r => { show(`Ticket ${r.ticket} opened`); setSent(x => x + 1); setDetails(''); setTab('mine'); }).catch(e => show(e.message, 'err')); }} />
       </>) : (<>
-        {mine.map(t => <Card key={t.id} style={{ marginBottom: 8 }} onPress={['account', 'login', 'payment', 'ads_billing', 'technical', 'privacy_help', 'feature_request', 'feedback'].includes(t.category) ? () => navigation.navigate('SupportTicket', { id: t.id }) : undefined}><Row icon="flag" title={`${t.ticket} · ${t.category.replace('_', ' ')}`} sub={`${t.status}${t.sla?.resolveDueAt && !t.sla?.resolvedAt ? ` · we'll reply by ${new Date(t.sla.resolveDueAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}${t.sla.resolveOverdue ? ' (overdue)' : ''}` : ''}${t.note ? ' · ' + t.note : ''} · ${ago(t.at)}`} right={t.priority === 'urgent' ? <Tag label="URGENT" color="#fff" bg={C.danger} /> : undefined} />
-          {['actioned', 'closed'].includes(t.status) ? (t.rating ? <Text style={[T.small, { marginTop: 4 }]}>You rated this {'★'.repeat(t.rating.stars)}{'☆'.repeat(5 - t.rating.stars)}</Text>
-            : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 }}><Text style={T.small}>How did we do?</Text>
+        {mine.map(t => <Card key={t.id} style={{ marginBottom: 8 }} onPress={['account', 'login', 'payment', 'ads_billing', 'technical', 'privacy_help', 'feature_request', 'feedback'].includes(t.category) ? () => navigation.navigate('SupportTicket', { id: t.id }) : undefined}><Row icon="flag" title={`${t.ticket} · ${t.category.replace('_', ' ')}`} sub={`${t.status}${t.sla?.resolveDueAt && !t.sla?.resolvedAt ? ` · we'll reply by ${new Date(t.sla.resolveDueAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}${t.sla.resolveOverdue ? ' (overdue)' : ''}` : ''}${t.note ? ' · ' + t.note : ''} · ${ago(t.at)}`} right={t.priority === 'urgent' ? <Tag label={$t("app.screens.Hub.urgent", "URGENT")} color="#fff" bg={C.danger} /> : undefined} />
+          {['actioned', 'closed'].includes(t.status) ? (t.rating ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Hub.you_rated_this", "You rated this")} {'★'.repeat(t.rating.stars)}{'☆'.repeat(5 - t.rating.stars)}</Text>
+            : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 }}><Text style={T.small}>{$t("app.screens.Hub.how_did_we_do", "How did we do?")}</Text>
               {[1, 2, 3, 4, 5].map(n => <Pressable key={n} accessibilityRole="button" accessibilityLabel={`${n} star${n > 1 ? 's' : ''}`} hitSlop={6}
                 onPress={() => call<any>('POST', `/speakup/${t.id}/rate`, { stars: n }).then(r => setMine(m => m.map(x => (x.id === t.id ? r : x)))).catch(() => {})}><Text style={{ fontSize: 22, color: C.violet }}>☆</Text></Pressable>)}</View>) : null}
         </Card>)}
@@ -182,17 +183,17 @@ export function CreatorProfile({ navigation, route }: any) {
       <ProfileHero onMutuals={undefined} tag={srv?.user?.tagline ? String(srv.user.tagline).toUpperCase() : undefined} onStat={k => navigation.push('FollowList', { uid: srv?.user?.id ?? id, tab: k === 'following' ? 'following' : 'followers', name: shown.name })}
         user={{ name: shown.name, handle: `${c.handle}${c.city ? ` · ${c.city}` : ''}${face && face.face !== 'public' ? ` · ${face.face === 'close' ? 'Inner Circle face' : 'Work face'}` : ''}`, hue: c.hue, avatar: (c as any).avatar, cover: srv?.user?.cover,
           profileVideo: srv?.user?.profileVideo, pronouns: srv?.user?.pronouns, posts: srv?.user?.posts ?? posts.length, followers: srv?.user?.followers ?? 0, following: srv?.user?.following ?? 0, mutuals: srv?.user?.mutuals, mutualFriends: srv?.user?.mutualFriends }}
-        top={<View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between' }}><IconBtn dark name="back" label="Back" onPress={() => navigation.goBack()} /><IconBtn dark name="more" label="More options" onPress={() => setMore(m => !m)} /></View>} />
+        top={<View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between' }}><IconBtn dark name="back" label={$t("app.screens.Hub.back", "Back")} onPress={() => navigation.goBack()} /><IconBtn dark name="more" label={$t("app.screens.Hub.more_options", "More options")} onPress={() => setMore(m => !m)} /></View>} />
       <View style={{ paddingHorizontal: 20 }}>
       {more ? <Card style={{ marginTop: S.md }}>
         <Row icon="eye" title={restricted ? 'Unrestrict' : 'Restrict'} sub={restricted ? 'Their comments show to everyone again' : "Their comments only show to them; they aren't told"} onPress={() => call<any>('POST', `/edges/restrict/${id}`).then(r => { setRestricted(!!r.on); setMore(false); show(r.on ? 'Restricted' : 'Unrestricted'); }).catch(e => show(e.message, 'err'))} />
-        <Row icon="close" tint={C.danger} title={blockSure ? 'Tap again to block' : 'Block'} sub="They can't find you, follow you or message you" onPress={() => { if (!blockSure) return setBlockSure(true); call<any>('POST', `/edges/block/${id}`).then(() => { show('Blocked'); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err')); }} />
-        {require('../lib/config').feature('brandEnquiries') ? <Row icon="send" title="Work with me" sub="Send a brand enquiry (EM-13-112)" onPress={() => { setMore(false); navigation.navigate('WorkWithMe', { userId: id }); }} /> : null}
-        <Row icon="flag" tint={C.danger} title="Report" sub="Harassment, impersonation, spam" onPress={() => { setMore(false); navigation.navigate('SpeakUp', { target: { type: 'user', id } }); }} />
+        <Row icon="close" tint={C.danger} title={blockSure ? 'Tap again to block' : 'Block'} sub={$t("app.screens.Hub.they_can_t_find_you_follow_you_or_messag", "They can't find you, follow you or message you")} onPress={() => { if (!blockSure) return setBlockSure(true); call<any>('POST', `/edges/block/${id}`).then(() => { show('Blocked'); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err')); }} />
+        {require('../lib/config').feature('brandEnquiries') ? <Row icon="send" title={$t("app.screens.Hub.work_with_me", "Work with me")} sub={$t("app.screens.Hub.send_a_brand_enquiry_em_13_112", "Send a brand enquiry (EM-13-112)")} onPress={() => { setMore(false); navigation.navigate('WorkWithMe', { userId: id }); }} /> : null}
+        <Row icon="flag" tint={C.danger} title={$t("app.screens.Hub.report", "Report")} sub={$t("app.screens.Hub.harassment_impersonation_spam", "Harassment, impersonation, spam")} onPress={() => { setMore(false); navigation.navigate('SpeakUp', { target: { type: 'user', id } }); }} />
       </Card> : null}
       {shown.bio ? <Text style={{ lineHeight: 20, marginTop: S.md }}>{shown.bio}</Text> : null}
       {(srv?.user?.links ?? []).length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 6 }}>{(srv!.user.links as string[]).filter(l => /^https?:\/\//i.test(l)).map(l => <Text key={l} style={{ color: C.violet, fontWeight: '700' }} onPress={() => Linking.openURL(l).catch(() => {})} accessibilityRole="link" numberOfLines={1}>🔗 {l.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')}</Text>)}</View> : null}
-      {v.count ? <Text style={[T.small, { marginTop: 4 }]}>Vouched {Number(v.avg).toFixed(1)}★ by {v.count}</Text> : null}
+      {v.count ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Hub.vouched", "Vouched")} {Number(v.avg).toFixed(1)}★ by {v.count}</Text> : null}
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
         <Pop motionKey="glow.follow_button" trigger={fl} style={{ flex: 1 }}><Btn small title={following ? `✓ ${fl}` : fl} kind={following ? 'ghost' : 'prism'} onPress={() => so.follow(id)} /></Pop>
         {online() ? <Btn small kind="ink" title={dmGate === 'sent' ? 'Friend request sent' : dmGate === 'ask' ? 'Send friend request' : 'Message'} icon={dmGate ? 'user' : 'chat'} disabled={dmGate === 'sent'} style={{ flex: 1 }}
@@ -200,8 +201,8 @@ export function CreatorProfile({ navigation, route }: any) {
             : chat.newConv([id], undefined, 'glow').then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(e => { if (e.status === 403 && /friends/i.test(e.message ?? '')) { setDmGate('ask'); show(e.message); } else show(e.message, 'err'); })} /> : null}
       </View>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-        {f.money && f.tips ? <Btn small kind="ghost" title="Send Props" icon="star" style={{ flex: 1 }} onPress={() => navigation.navigate('Props', { to: id })} /> : null}
-        {f.money && f.store ? <Btn small kind="ghost" title="Their Kiosk" icon="shop" style={{ flex: 1 }} onPress={() => navigation.navigate('Stash', { creator: id })} /> : null}
+        {f.money && f.tips ? <Btn small kind="ghost" title={$t("app.screens.Hub.send_props", "Send Props")} icon="star" style={{ flex: 1 }} onPress={() => navigation.navigate('Props', { to: id })} /> : null}
+        {f.money && f.store ? <Btn small kind="ghost" title={$t("app.screens.Hub.their_kiosk", "Their Kiosk")} icon="shop" style={{ flex: 1 }} onPress={() => navigation.navigate('Stash', { creator: id })} /> : null}
       </View>
       {personasOn && work && online() ? <Pressable onPress={toggleWork} accessibilityRole="switch" accessibilityState={{ checked: inWork }} aria-checked={inWork} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
         <Icon name="shop" size={16} color={inWork ? C.violet : C.inkSoft} /><Text style={{ fontWeight: '700', color: inWork ? C.violet : C.inkSoft }}>{inWork ? 'They see your work face · tap to undo' : 'Show them my work face'}</Text></Pressable> : null}
@@ -214,19 +215,19 @@ export function CreatorProfile({ navigation, route }: any) {
         </Pressable>)}
       </ScrollView> : null}
       <CollapsibleSection screen="CreatorProfile" id="drops" index={0} title={`Drops · ${srv?.user?.posts ?? posts.length}`}>
-        {srv?.locked ? <Text style={T.small}>This profile is private — follow to see their Drops.</Text> : null}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{nv.viewer}{posts.map((p, gi) => <Rise motionKey="glow.grid_load" index={gi} key={p.id} style={{ width: '32%' }}>{p.pinned ? <Drop motionKey="glow.pinned_post" style={{ position: 'absolute', top: 4, left: 4, zIndex: 2 }}><Text accessibilityLabel="Pinned">📌</Text></Drop> : null}<Pressable style={{ width: '100%' }} onPress={() => openDrop(p)}><Media uri={p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={130} radius={12}>{p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <Icon name="play" size={18} color="#fff" /> : null}</Media></Pressable></Rise>)}</View>
+        {srv?.locked ? <Text style={T.small}>{$t("app.screens.Hub.this_profile_is_private_follow_to_see_th", "This profile is private — follow to see their Drops.")}</Text> : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{nv.viewer}{posts.map((p, gi) => <Rise motionKey="glow.grid_load" index={gi} key={p.id} style={{ width: '32%' }}>{p.pinned ? <Drop motionKey="glow.pinned_post" style={{ position: 'absolute', top: 4, left: 4, zIndex: 2 }}><Text accessibilityLabel={$t("app.screens.Hub.pinned", "Pinned")}>📌</Text></Drop> : null}<Pressable style={{ width: '100%' }} onPress={() => openDrop(p)}><Media uri={p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={130} radius={12}>{p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <Icon name="play" size={18} color="#fff" /> : null}</Media></Pressable></Rise>)}</View>
       </CollapsibleSection>
       <ShopShelf creatorId={id} navigation={navigation} />
       {online() && !srv?.locked ? <JoinTiers creatorId={id} show={show} /> : null}
       {online() && !srv?.locked ? <Support creatorId={id} name={shown.name} show={show} /> : null}
       {f.vouches !== false ? <CollapsibleSection screen="CreatorProfile" id="vouches" index={1} title={`Vouches · ${v.count}`}>
         {v.items.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={{ fontWeight: '700' }}>{'★'.repeat(x.rating)}{'☆'.repeat(5 - x.rating)} · {x.by?.handle ?? ''}</Text><Text style={{ marginTop: 4 }}>{x.text}</Text><Text style={[T.small, { marginTop: 4 }]}>{x.context === 'collab' ? 'Collab' : 'Creator'} · {ago(x.at)}</Text></Card>)}
-        {online() ? <Card><Text style={T.tiny}>VOUCH FOR {c.name.split(' ')[0].toUpperCase()}</Text>
+        {online() ? <Card><Text style={T.tiny}>{$t("app.screens.Hub.vouch_for", "VOUCH FOR")} {c.name.split(' ')[0].toUpperCase()}</Text>
           <View style={{ flexDirection: 'row', gap: 4, marginVertical: 8 }}>{[1, 2, 3, 4, 5].map(n => <Pressable accessibilityRole="button" key={n} onPress={() => setRating(n)} accessibilityLabel={`${n} stars`}><Text style={{ fontSize: 26, color: n <= rating ? C.violet : C.line }}>★</Text></Pressable>)}</View>
-          <Field value={txt} onChangeText={setTxt} placeholder="What was it like to collab / follow them?" maxLength={500} multiline />
-          <Btn small title="Post vouch" onPress={() => call('POST', '/vouches', { userId: id, rating, text: txt.trim(), context: 'collab' }).then(() => { setTxt(''); show('Vouch posted'); load(); }).catch(e => show(e.message, 'err'))} />
-          <Text style={[T.small, { marginTop: 6 }]}>Only people who've actually interacted with them can vouch.</Text></Card> : null}
+          <Field value={txt} onChangeText={setTxt} placeholder={$t("app.screens.Hub.what_was_it_like_to_collab_follow_them", "What was it like to collab / follow them?")} maxLength={500} multiline />
+          <Btn small title={$t("app.screens.Hub.post_vouch", "Post vouch")} onPress={() => call('POST', '/vouches', { userId: id, rating, text: txt.trim(), context: 'collab' }).then(() => { setTxt(''); show('Vouch posted'); load(); }).catch(e => show(e.message, 'err'))} />
+          <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Hub.only_people_who_ve_actually_interacted_w", "Only people who've actually interacted with them can vouch.")}</Text></Card> : null}
       </CollapsibleSection> : null}
       </View>
     </Screen>{toast}</View>
@@ -242,7 +243,7 @@ export function ProductView({ navigation, route }: any) {
   const loadProduct = () => { setPSt({ loading: true, err: null }); call<any[]>('GET', '/store').then(xs => { const hit = xs.find(x => x.id === id); setP(hit ?? null); setPSt({ loading: false, err: hit ? null : 'This product is no longer available.' }); }).catch((e: any) => setPSt({ loading: false, err: e?.message || 'Could not load this product' })); };
   const loadAll = () => { if (!p) loadProduct(); if (f.productReviews !== false) load(); };
   useEffect(() => { loadAll(); }, [id]);
-  if (!p) return <Screen><Header title="Product" /><LoadState loading={pSt.loading} err={pSt.err} onRetry={loadAll} /></Screen>;
+  if (!p) return <Screen><Header title={$t("app.screens.Hub.product", "Product")} /><LoadState loading={pSt.loading} err={pSt.err} onRetry={loadAll} /></Screen>;
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={p.title} sub={`by ${creator(p.creatorId).name}`} />
@@ -250,17 +251,17 @@ export function ProductView({ navigation, route }: any) {
       <Swing motionKey="glow.shop_item" style={{ alignSelf: 'flex-start', marginTop: 12 }}><Text style={T.h1}>{p.price.amount === 0 ? 'Free' : p.price.display}</Text></Swing>
       {p.compareAt && p.compareAt.display !== p.price.display ? <PriceChange motionKey="glow.price_change" oldText={p.compareAt.display} newText={p.price.display} style={T.body} /> : null}
       <Text style={{ marginTop: 6, lineHeight: 21 }}>{p.desc}</Text>
-      {p.owned ? <Drop motionKey="glow.file_download" style={{ marginTop: 12 }}><Btn title="Open your file" icon="download" onPress={() => openPurchase(p.id, show)} /></Drop>
+      {p.owned ? <Drop motionKey="glow.file_download" style={{ marginTop: 12 }}><Btn title={$t("app.screens.Hub.open_your_file", "Open your file")} icon="download" onPress={() => openPurchase(p.id, show)} /></Drop>
         : <>{p.price.amount > 0 ? <RefundRule creatorId={p.creatorId} /> : null}<Pop motionKey="glow.add_to_cart" trigger={buyTap} style={{ marginTop: 12 }}><Btn title={p.price.amount === 0 ? 'Get it' : 'Buy'} onPress={() => { setBuyTap(n => n + 1); checkout('/store/orders', { productId: p.id }, show); }} /></Pop></>}
       {p.locked ? <Text style={[T.small, { marginTop: 6 }]}>🔒 The file unlocks after your payment is confirmed.</Text> : null}
-      {p.owned ? <Stamp motionKey="glow.buy_unlock" style={{ marginTop: 6, alignSelf: 'flex-start' }}><Text style={T.small} accessibilityLabel="Unlocked">🔓 Unlocked — it's yours</Text></Stamp> : null}
+      {p.owned ? <Stamp motionKey="glow.buy_unlock" style={{ marginTop: 6, alignSelf: 'flex-start' }}><Text style={T.small} accessibilityLabel={$t("app.screens.Hub.unlocked", "Unlocked")}>🔓 Unlocked — it's yours</Text></Stamp> : null}
       {f.productReviews !== false ? <Section title={`Real Talk · ${r.count}${r.avg ? ` · ${Number(r.avg).toFixed(1)}★` : ''}`}>
         {revErr ? <LoadState err={revErr} onRetry={load} /> : null}
         {r.items.map((x: any) => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={{ fontWeight: '700' }}>{'★'.repeat(x.rating)}{'☆'.repeat(5 - x.rating)} {x.verifiedPurchase ? '· Verified buyer' : ''}</Text><Text style={{ marginTop: 4 }}>{x.text}</Text></Card>)}
         <Card><View style={{ flexDirection: 'row', gap: 4, marginBottom: 8 }}>{[1, 2, 3, 4, 5].map(n => <Pressable key={n} onPress={() => setRating(n)}><Text style={{ fontSize: 24, color: n <= rating ? C.violet : C.line }}>★</Text></Pressable>)}</View>
-          <Field value={txt} onChangeText={setTxt} placeholder="Honest thoughts after using it" maxLength={500} multiline />
-          <Btn small title="Post review" onPress={() => call('POST', `/store/products/${id}/reviews`, { rating, text: txt.trim() }).then(() => { setTxt(''); show('Review posted'); load(); }).catch(e => show(e.message, 'err'))} />
-          <Text style={[T.small, { marginTop: 6 }]}>Only verified buyers can post Real Talk.</Text></Card>
+          <Field value={txt} onChangeText={setTxt} placeholder={$t("app.screens.Hub.honest_thoughts_after_using_it", "Honest thoughts after using it")} maxLength={500} multiline />
+          <Btn small title={$t("app.screens.Hub.post_review", "Post review")} onPress={() => call('POST', `/store/products/${id}/reviews`, { rating, text: txt.trim() }).then(() => { setTxt(''); show('Review posted'); load(); }).catch(e => show(e.message, 'err'))} />
+          <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Hub.only_verified_buyers_can_post_real_talk", "Only verified buyers can post Real Talk.")}</Text></Card>
       </Section> : null}
     </Screen>{toast}</View>
   );
@@ -294,7 +295,7 @@ function SupportContacts({ module }: { module: 'glow' | 'hush' }) {
   useEffect(() => { call<any>('GET', `/support/contacts?module=${module}${state ? `&state=${encodeURIComponent(state)}` : ''}`).then(r => setCh(r.channels ?? {})).catch(() => setCh(null)); }, [module, state]);
   const keys = Object.keys(ch ?? {});
   if (!keys.length) return null;
-  return <CollapsibleSection screen="AvailabilityBadge" id="contact-us" index={0} title="Contact us"><Card>{keys.map(k => { const c = ch![k]; const open = c.email ? `mailto:${c.email}` : c.phone ? `tel:${c.phone.replace(/\s/g, '')}` : c.url;
+  return <CollapsibleSection screen="AvailabilityBadge" id="contact-us" index={0} title={$t("app.screens.Hub.contact_us", "Contact us")}><Card>{keys.map(k => { const c = ch![k]; const open = c.email ? `mailto:${c.email}` : c.phone ? `tel:${c.phone.replace(/\s/g, '')}` : c.url;
     return <Row key={k} icon="send" title={CH_LABEL[k] ?? k} sub={[c.email, c.phone, c.hours].filter(Boolean).join(' · ')} onPress={open ? () => Linking.openURL(open).catch(() => {}) : undefined} />; })}</Card></CollapsibleSection>;
 }
 
@@ -310,17 +311,17 @@ function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; naviga
   return (
     <View>
       {home.welcome ? <Text style={[T.small, { marginBottom: 8 }]}>{home.welcome}</Text> : null}
-      <Field value={q} onChangeText={setQ} placeholder="Search help (e.g. reset password, refund)" />
-      {q.trim().length >= 2 && !res ? <Fx on={moHelp} kind="nudge" style={{ alignSelf: 'flex-start', marginBottom: 8 }}><Text style={{ color: C.inkSoft, fontWeight: '900', letterSpacing: 2 }} accessibilityLabel="Searching">•••</Text></Fx> : null}
+      <Field value={q} onChangeText={setQ} placeholder={$t("app.screens.Hub.search_help_e_g_reset_password_refund", "Search help (e.g. reset password, refund)")} />
+      {q.trim().length >= 2 && !res ? <Fx on={moHelp} kind="nudge" style={{ alignSelf: 'flex-start', marginBottom: 8 }}><Text style={{ color: C.inkSoft, fontWeight: '900', letterSpacing: 2 }} accessibilityLabel={$t("app.screens.Hub.searching", "Searching")}>•••</Text></Fx> : null}
       {res ? <Card style={{ marginBottom: 12 }}>{res.items.length ? res.items.map(i => <Row key={i.slug} icon="book" title={i.title} sub={i.summary} onPress={() => go(i.slug)} />)
-        : <Text style={T.small}>No articles matched.</Text>}
-        {res.contactSupport ? <Btn small kind="ghost" icon="flag" title="Contact support" onPress={() => navigation.navigate('ContactSupport', { module })} style={{ marginTop: 8 }} /> : null}</Card> : null}
+        : <Text style={T.small}>{$t("app.screens.Hub.no_articles_matched", "No articles matched.")}</Text>}
+        {res.contactSupport ? <Btn small kind="ghost" icon="flag" title={$t("app.screens.Hub.contact_support", "Contact support")} onPress={() => navigation.navigate('ContactSupport', { module })} style={{ marginTop: 8 }} /> : null}</Card> : null}
       <AvailabilityBadge />
-      {botOn ? <Btn icon="chat" kind="ghost" title="Ask Saathi (automated helper)" style={{ marginBottom: 8 }} onPress={() => navigation.navigate('Saathi', { module })} /> : null}
-      <Btn icon="chat" title="Contact support" style={{ marginBottom: 12 }} onPress={() => navigation.navigate('ContactSupport', { module })} />
+      {botOn ? <Btn icon="chat" kind="ghost" title={$t("app.screens.Hub.ask_saathi_automated_helper", "Ask Saathi (automated helper)")} style={{ marginBottom: 8 }} onPress={() => navigation.navigate('Saathi', { module })} /> : null}
+      <Btn icon="chat" title={$t("app.screens.Hub.contact_support", "Contact support")} style={{ marginBottom: 12 }} onPress={() => navigation.navigate('ContactSupport', { module })} />
       <SupportContacts module={module} />
-      {home.popular?.length ? <CollapsibleSection screen="AvailabilityBadge" id="popular" index={1} title="Popular"><Card>{home.popular.slice(0, 6).map(i => <Row key={i.slug} icon="spark" title={i.title} sub={i.summary} onPress={() => go(i.slug)} />)}</Card></CollapsibleSection> : null}
-      {home.categories?.length ? <CollapsibleSection screen="AvailabilityBadge" id="topics" index={2} title="Topics"><Card>{home.categories.map(c => <View key={c.id}>
+      {home.popular?.length ? <CollapsibleSection screen="AvailabilityBadge" id="popular" index={1} title={$t("app.screens.Hub.popular", "Popular")}><Card>{home.popular.slice(0, 6).map(i => <Row key={i.slug} icon="spark" title={i.title} sub={i.summary} onPress={() => go(i.slug)} />)}</Card></CollapsibleSection> : null}
+      {home.categories?.length ? <CollapsibleSection screen="AvailabilityBadge" id="topics" index={2} title={$t("app.screens.Hub.topics", "Topics")}><Card>{home.categories.map(c => <View key={c.id}>
         <Row icon="book" title={c.name} sub={`${c.articles.length} article${c.articles.length === 1 ? '' : 's'}`} onPress={() => setOpen(open === c.id ? null : c.id)} />
         {open === c.id ? c.articles.map(a => <Row key={a.slug} title={`   ${a.title}`} onPress={() => go(a.slug)} />) : null}
       </View>)}</Card></CollapsibleSection> : null}
@@ -345,11 +346,11 @@ export function HelpArticle({ navigation, route }: any) {
         <Card style={{ marginBottom: 12 }}><ArticleBody body={a.body ?? a.summary ?? ''} media={a.media} />
           {(a.steps ?? []).map((st: any, i: number) => <Text key={i} style={[T.body, { marginTop: 6 }]}>{i + 1}. {typeof st === 'string' ? st : st.text}</Text>)}</Card>
         {(a.actions ?? []).length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>{a.actions.map((x: any) => <Btn key={x.route} small title={x.label} onPress={() => { try { navigation.navigate(x.route); } catch {} }} />)}</View> : null}
-        <Card style={{ marginBottom: 12 }}><Text style={T.h3}>Was this helpful?</Text>
+        <Card style={{ marginBottom: 12 }}><Text style={T.h3}>{$t("app.screens.Hub.was_this_helpful", "Was this helpful?")}</Text>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Chip label="👍 Yes" active={voted === true} onPress={() => vote(true)} /><Chip label="👎 No" active={voted === false} onPress={() => vote(false)} /></View>
-          {voted === false ? <Btn small kind="ghost" icon="flag" title="Contact support" style={{ marginTop: 8 }} onPress={() => navigation.navigate('ContactSupport')} /> : null}</Card>
-        {nextG ? <Card style={{ marginBottom: 12 }} onPress={() => navigation.replace('HelpArticle', { slug: nextG.slug, module: guideMod })}><Text style={T.tiny}>READ NEXT</Text><Text style={T.h3}>{nextG.title}</Text>{nextG.minutes ? <Text style={T.small}>{nextG.minutes} min</Text> : null}</Card> : null}
-        {(a.related ?? []).length ? <CollapsibleSection screen="HelpArticle" id="related" index={0} title="Related"><Card>{a.related.map((r: any) => <Row key={r.slug} icon="book" title={r.title} onPress={() => navigation.push('HelpArticle', { slug: r.slug })} />)}</Card></CollapsibleSection> : null}
+          {voted === false ? <Btn small kind="ghost" icon="flag" title={$t("app.screens.Hub.contact_support", "Contact support")} style={{ marginTop: 8 }} onPress={() => navigation.navigate('ContactSupport')} /> : null}</Card>
+        {nextG ? <Card style={{ marginBottom: 12 }} onPress={() => navigation.replace('HelpArticle', { slug: nextG.slug, module: guideMod })}><Text style={T.tiny}>{$t("app.screens.Hub.read_next", "READ NEXT")}</Text><Text style={T.h3}>{nextG.title}</Text>{nextG.minutes ? <Text style={T.small}>{nextG.minutes} {$t("app.screens.Hub.min", "min")}</Text> : null}</Card> : null}
+        {(a.related ?? []).length ? <CollapsibleSection screen="HelpArticle" id="related" index={0} title={$t("app.screens.Hub.related", "Related")}><Card>{a.related.map((r: any) => <Row key={r.slug} icon="book" title={r.title} onPress={() => navigation.push('HelpArticle', { slug: r.slug })} />)}</Card></CollapsibleSection> : null}
       </>}
     </Screen>{toast}</View>
   );
@@ -386,7 +387,7 @@ function ShopShelf({ creatorId, navigation }: { creatorId: string; navigation: a
           style={{ width: 150 }}><Card style={{ padding: 10 }}>
             <Text style={T.h3} numberOfLines={2}>{p.title}</Text>
             <Text style={[T.small, { marginTop: 4 }]}>{p.price}{p.stock === 0 ? ' · sold out' : ''}</Text>
-            {p.owned ? <Tag label="YOURS" /> : null}{p.demo ? <Tag label="DEMO" /> : null}
+            {p.owned ? <Tag label={$t("app.screens.Hub.yours", "YOURS")} /> : null}{p.demo ? <Tag label={$t("app.screens.Hub.demo", "DEMO")} /> : null}
           </Card></Pressable>)}
       </ScrollView>
     </CollapsibleSection>

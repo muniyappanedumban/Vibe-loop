@@ -1,3 +1,4 @@
+import { t as $t } from '../lib/config';
 import { lensOf } from '../lib/config';
 import { useLiveSync } from '../lib/sync';
 // Drift — discovery grid (Explore): search, trending tags, a 3-column grid of Drops & Flicks, Hoods to join.
@@ -32,10 +33,10 @@ export function Explore({ navigation }: any) {
   return (
     <Screen onRefresh={() => Promise.all([import('../lib/sync').then(m => m.pullSync()), online() ? loadTrends() : null])}>
       <Text style={[T.h1, { marginBottom: S.md }]}>{tr('nav.Explore', 'Drift')}</Text>
-      <Pressable onPress={() => navigation.navigate('Search')} style={s.search} accessibilityRole="search"><Icon name="search" size={18} color={C.inkSoft} /><Text style={{ color: C.inkSoft, fontWeight: '600' }}>Seek people, Drops, #tags, Hoods…</Text></Pressable>
+      <Pressable onPress={() => navigation.navigate('Search')} style={s.search} accessibilityRole="search"><Icon name="search" size={18} color={C.inkSoft} /><Text style={{ color: C.inkSoft, fontWeight: '600' }}>{$t("app.screens.Discover.seek_people_drops_tags_hoods", "Seek people, Drops, #tags, Hoods…")}</Text></Pressable>
       {hot.length ? <Text style={[T.tiny, { marginBottom: 6 }]}>{reg?.state ? `TRENDING IN ${(stateName(reg.state) ?? reg.state).toUpperCase()}` : 'TRENDING NEAR YOU'}</Text> : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginBottom: S.md }}>
-        <Chip label="All" active={!tag} onPress={() => setTag(null)} />{chips.map(t => <Pop motionKey="glow.interest_chips" trigger={tag === t} key={t}>{(() => { const ch = <Chip label={hot.includes(t) ? `🔥 ${t.slice(1)}` : t} icon={hot.includes(t) ? undefined : 'hash'} active={tag === t} onPress={() => setTag(t)} />; return hot.includes(t) ? <Shine motionKey="glow.trending_tag" loops={2}>{ch}</Shine> : ch; })()}</Pop>)}
+        <Chip label={$t("app.screens.Discover.all", "All")} active={!tag} onPress={() => setTag(null)} />{chips.map(t => <Pop motionKey="glow.interest_chips" trigger={tag === t} key={t}>{(() => { const ch = <Chip label={hot.includes(t) ? `🔥 ${t.slice(1)}` : t} icon={hot.includes(t) ? undefined : 'hash'} active={tag === t} onPress={() => setTag(t)} />; return hot.includes(t) ? <Shine motionKey="glow.trending_tag" loops={2}>{ch}</Shine> : ch; })()}</Pop>)}
       </ScrollView>
       <OutboxBanner onPress={() => navigation.navigate('Outbox')} />
       <PromoSlot placement="explore" />

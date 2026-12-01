@@ -1,4 +1,5 @@
 // Play/pause, a draggable bar and the time, for VideoClip's `seek` mode. All of its state lives here, so clips without it pay nothing.
+import { t as $t } from '../lib/config';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as K from '../lib/seek';
@@ -37,7 +38,7 @@ export function SeekBar({ player, t, trim, paused, onPaused, onSeek, bottom = 16
   return (
     <View style={[x.row, { bottom }]}>
       <Pressable onPress={() => onPaused(!paused)} accessibilityRole="button" accessibilityLabel={paused ? 'Play' : 'Pause'} style={x.play}><Text style={x.pt}>{paused ? '▶' : '❚❚'}</Text></Pressable>
-      <View {...pr.panHandlers} onLayout={e => { w.current = e.nativeEvent.layout.width; }} style={x.hit} accessible accessibilityRole="adjustable" accessibilityLabel="Position in the video" accessibilityValue={{ text: K.label(r, said.current ?? shownT) }}
+      <View {...pr.panHandlers} onLayout={e => { w.current = e.nativeEvent.layout.width; }} style={x.hit} accessible accessibilityRole="adjustable" accessibilityLabel={$t("app.components.SeekBar.position_in_the_video", "Position in the video")} accessibilityValue={{ text: K.label(r, said.current ?? shownT) }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={e => to(K.stepBy(r, shownT, e.nativeEvent.actionName === 'increment' ? 1 : -1))}>
         <View pointerEvents="none" style={x.track}><View style={[x.fill, { width: pct }]} /></View>
         <View pointerEvents="none" style={[x.knob, { left: pct }]} />

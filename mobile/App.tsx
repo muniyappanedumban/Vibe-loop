@@ -206,6 +206,7 @@ export default function App() {
   }, []);
   const mode = useSession(s => s.mode); const module = useSession(s => s.module); const modules = useConfig(s => s.cfg.modules);
   useEffect(() => { if (ready && !splashDone) { const t = setTimeout(() => setSplashDone(true), splashFor(module) ? 1200 : 0); return () => clearTimeout(t); } }, [ready]);
+  const uiLang = useConfig(s => s.cfg.resolvedFor?.lang ?? 'en');      // translated screens redraw when the language changes (extract-strings)
   if (!ready || !splashDone) return <LaunchSplash module={module} onDone={ready ? () => setSplashDone(true) : undefined} />;
   const q = qs(); const rawTarget = allowedWebTarget(q?.get('s'));   // anyone can send a web link: only listed screens, with checked params
   const target = rawTarget ? (allowedWebTab(tabAlias(rawTarget)) ?? rawTarget) : rawTarget;   // a config alias may only lead to another tab
@@ -226,7 +227,7 @@ export default function App() {
     <SafeAreaProvider>
       <StatusBar style={isDark() ? "light" : "dark"} />
       <AppErrorBoundary>
-      <NavigationContainer ref={navRef} onReady={() => { onReady(); trackRoute(); }} onStateChange={trackRoute} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
+      <NavigationContainer key={uiLang} ref={navRef} onReady={() => { onReady(); trackRoute(); }} onStateChange={trackRoute} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
         <Stack.Navigator initialRouteName={initial} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: reduceMotion() ? 'none' : 'slide_from_right' }}>
           <Stack.Screen name="Onboarding" component={Onboarding} />
           <Stack.Screen name="SignIn" component={SignIn} />

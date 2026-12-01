@@ -1,4 +1,5 @@
 // R44 #2: find and join public group chats (GET /groups/discover, POST /groups/{id}/join). No member lists are shown.
+import { t as $t } from '../../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { CScreen, CHeader, CCard, CBtn, CChip, CInput, useCToast, ct } from '../ui';
@@ -14,21 +15,21 @@ export function PublicGroups({ navigation }: any) {
   const load = (before?: string | null) => call<{ items: Item[]; next: string | null }>('GET', `/groups/discover?q=${encodeURIComponent(q.trim())}${cat ? `&category=${cat}` : ''}${before ? `&before=${encodeURIComponent(before)}` : ''}&limit=20`)
     .then(r => { setItems(x => (before && x ? [...x, ...r.items] : r.items)); setNext(r.next); }).catch(e => show(e?.message ?? 'Could not load', true));
   useEffect(() => { if (on) { const t = setTimeout(() => load(), 300); return () => clearTimeout(t); } }, [on, q, cat]);
-  if (!on) return <CScreen><CHeader title="Public group chats" /><Text style={ct.small}>Public group chats are turned off by VibeLoop.</Text></CScreen>;
+  if (!on) return <CScreen><CHeader title={$t("app.chat.screens.PublicGroups.public_group_chats", "Public group chats")} /><Text style={ct.small}>{$t("app.chat.screens.PublicGroups.public_group_chats_are_turned_off_by_vib", "Public group chats are turned off by VibeLoop.")}</Text></CScreen>;
   const join = (g: Item) => call<any>('POST', `/groups/${g.id}/join`).then(r => { const j = joinResult(r); if ('asked' in j) { setAsked(a => [...a, g.id]); show('Asked the admins to let you in'); } else { chat.loadAll?.(); navigation.navigate('ChatRoom', { id: j.open }); } }).catch(e => show(e?.message ?? 'Could not join', true));
   return <View style={{ flex: 1 }}><CScreen>
-    <CHeader title="Public group chats" sub={`Group chats anyone can find. Not the same as a ${LABEL_HOOD}.`} />
-    <CInput label="Search" value={q} onChangeText={setQ} placeholder="Name or what it's about" maxLength={60} />
+    <CHeader title={$t("app.chat.screens.PublicGroups.public_group_chats", "Public group chats")} sub={`Group chats anyone can find. Not the same as a ${LABEL_HOOD}.`} />
+    <CInput label={$t("app.chat.screens.PublicGroups.search", "Search")} value={q} onChangeText={setQ} placeholder={$t("app.chat.screens.PublicGroups.name_or_what_it_s_about", "Name or what it's about")} maxLength={60} />
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
-      <CChip label="All" active={!cat} onPress={() => setCat(null)} />{CATEGORIES.map(c => <CChip key={c} label={catLabel(c)} active={cat === c} onPress={() => setCat(c)} />)}
+      <CChip label={$t("app.chat.screens.PublicGroups.all", "All")} active={!cat} onPress={() => setCat(null)} />{CATEGORIES.map(c => <CChip key={c} label={catLabel(c)} active={cat === c} onPress={() => setCat(c)} />)}
     </View>
-    {items && !items.length ? <Text style={ct.small}>No public group chats found.</Text> : null}
+    {items && !items.length ? <Text style={ct.small}>{$t("app.chat.screens.PublicGroups.no_public_group_chats_found", "No public group chats found.")}</Text> : null}
     {(items ?? []).map(g => <CCard key={g.id} style={{ marginBottom: 8 }}>
-      <Text style={ct.tiny}>{LABEL_GROUP.toUpperCase()} · {catLabel(g.category)} · {g.size} members{g.approval ? ' · admins approve' : ''}</Text>
+      <Text style={ct.tiny}>{LABEL_GROUP.toUpperCase()} · {catLabel(g.category)} · {g.size} {$t("app.chat.screens.PublicGroups.members", "members")}{g.approval ? ' · admins approve' : ''}</Text>
       <Text style={ct.h3}>{g.title}</Text>{g.purpose ? <Text style={ct.small} numberOfLines={3}>{g.purpose}</Text> : null}
-      {g.member ? <CBtn small kind="ghost" title="Open" onPress={() => navigation.navigate('ChatRoom', { id: g.id })} /> : asked.includes(g.id) ? <Text style={ct.small}>Waiting for the admins</Text>
+      {g.member ? <CBtn small kind="ghost" title={$t("app.chat.screens.PublicGroups.open", "Open")} onPress={() => navigation.navigate('ChatRoom', { id: g.id })} /> : asked.includes(g.id) ? <Text style={ct.small}>{$t("app.chat.screens.PublicGroups.waiting_for_the_admins", "Waiting for the admins")}</Text>
         : <CBtn small title={g.approval ? 'Ask to join' : 'Join'} onPress={() => join(g)} />}
     </CCard>)}
-    {next ? <CBtn small kind="ghost" title="More" onPress={() => load(next)} /> : null}
+    {next ? <CBtn small kind="ghost" title={$t("app.chat.screens.PublicGroups.more", "More")} onPress={() => load(next)} /> : null}
   </CScreen>{toast}</View>;
 }

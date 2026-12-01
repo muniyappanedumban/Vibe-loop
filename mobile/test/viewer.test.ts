@@ -3,11 +3,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as G from '../src/lib/viewerGestures.ts';
 import { VIEWER_LAYOUT as LY, after, closeOnReturn, counter, gridSet, indexOf, postItems, postOf, shown, step, wants, fitted } from '../src/lib/viewerSet.ts';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 
 const W = 400, H = 800, V = (o = {}) => ({ ...G.HOME, ...o });
 const T = (x: number, y: number) => ({ pageX: x, pageY: y });
 const its = (...k: string[]) => k.map(key => ({ key, kind: 'image' as const, uri: 'u' + key }));
-const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
+const read = (p: string) => __RFS(new URL(p, import.meta.url), 'utf8');
 
 test('pinch scales between 1x and 4x and starts from where it was', () => {
   const s = { v: V({ k: 2 }), d: 100 }, l = { a: 0, r: 0 };
@@ -145,7 +148,7 @@ test('bar, captions and buttons share one set of sizes', () => {
   const s = read('../src/components/MediaViewer.tsx'); assert.doesNotMatch(s, /bottom \+ \d|top \+ 60/);
   assert.ok(LY.bar >= LY.buttons + 44 && LY.barHeight >= 44);
 });
-test('the viewer asks for the shared seek bar', () => assert.match(readFileSync(new URL('../src/components/MediaViewer.tsx', import.meta.url), 'utf8'), /sound seek seekBottom=\{/));
+test('the viewer asks for the shared seek bar', () => assert.match(__RFS(new URL('../src/components/MediaViewer.tsx', import.meta.url), 'utf8'), /sound seek seekBottom=\{/));
 test('what the card draws over the media is in the set: lens, place, text stickers, caption', () => {
   const abs = (u: string) => u, st = [{ kind: 'text', value: 'hi', x: 0.5, y: 0.1 }], cap = { text: 'c', color: '#fff', y: 0.2 };
   const one = (o: any) => postItems({ id: 'p', mediaUrl: '/1.jpg', ...o }, abs)[0];

@@ -1,5 +1,6 @@
 // Hush "smart messages": rich text, special cards carried as text tokens (so every client & old build can show them),
 // slash commands, smart replies, quick replies, and local chat prefs (archive / mark unread).
+import { t as $t } from '../lib/config';
 import { openLinkSafely } from '../lib/linkSafety';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking } from 'react-native';
@@ -16,7 +17,7 @@ export function RichText({ text, me, onMention, scale = 1 }: { text: string; me:
   const base = { fontSize: 15 * scale, fontWeight: '500' as const, color: me ? '#fff' : CC.ink, lineHeight: 21 * scale };
   return (
     <Text style={base}>{parts.map((p, i) => {
-      if (/^https?:\/\//i.test(p)) return <Text key={i} onPress={() => openLinkSafely(p)} accessibilityRole="link" accessibilityHint="Shows where the link goes before opening" style={{ color: me ? '#fff' : CC.teal, textDecorationLine: 'underline' }}>{p}</Text>;  // curated #016
+      if (/^https?:\/\//i.test(p)) return <Text key={i} onPress={() => openLinkSafely(p)} accessibilityRole="link" accessibilityHint={$t("app.chat.smart.shows_where_the_link_goes_before_opening", "Shows where the link goes before opening")} style={{ color: me ? '#fff' : CC.teal, textDecorationLine: 'underline' }}>{p}</Text>;  // curated #016
       if (/^\*[^*]+\*$/.test(p)) return <Text key={i} style={{ fontWeight: '700' }}>{p.slice(1, -1)}</Text>;
       if (/^_[^_]+_$/.test(p)) return <Text key={i} style={{ fontStyle: 'italic' }}>{p.slice(1, -1)}</Text>;
       if (/^~[^~]+~$/.test(p)) return <Text key={i} style={{ textDecorationLine: 'line-through' }}>{p.slice(1, -1)}</Text>;
@@ -49,15 +50,15 @@ function Countdown({ at }: { at: number }) {
 export function TokenCard({ tk, me, onOpenId }: { tk: Token; me: boolean; onOpenId?: (h: string) => void }) {
   const [open, setOpen] = useState(false); const fg = me ? '#fff' : CC.ink; const soft = me ? 'rgba(255,255,255,.8)' : CC.inkSoft;
   if (tk.t === 'mystery') return (
-    <Pressable onPress={() => setOpen(true)} style={{ minWidth: 200 }} accessibilityRole="button" accessibilityLabel="Reveal Mystery Drop">
-      <Text style={{ fontWeight: '700', color: fg }}>Mystery Drop</Text>
+    <Pressable onPress={() => setOpen(true)} style={{ minWidth: 200 }} accessibilityRole="button" accessibilityLabel={$t("app.chat.smart.reveal_mystery_drop", "Reveal Mystery Drop")}>
+      <Text style={{ fontWeight: '700', color: fg }}>{$t("app.chat.smart.mystery_drop", "Mystery Drop")}</Text>
       <Text style={{ color: open ? fg : soft, marginTop: 4, fontSize: 15 }}>{open ? tk.text : 'Tap to reveal'}</Text>
     </Pressable>);
-  if (tk.t === 'timer') return <View style={{ minWidth: 200 }}><Text style={{ fontWeight: '700', color: fg }}>Together Timer · {tk.label}</Text><View style={{ marginTop: 4 }}><Text style={{ color: fg }}><Countdown at={tk.at} /></Text></View><Text style={{ color: soft, fontSize: 11 }}>{new Date(tk.at).toLocaleString('en-IN')}</Text></View>;
+  if (tk.t === 'timer') return <View style={{ minWidth: 200 }}><Text style={{ fontWeight: '700', color: fg }}>{$t("app.chat.smart.together_timer", "Together Timer ·")} {tk.label}</Text><View style={{ marginTop: 4 }}><Text style={{ color: fg }}><Countdown at={tk.at} /></Text></View><Text style={{ color: soft, fontSize: 11 }}>{new Date(tk.at).toLocaleString('en-IN')}</Text></View>;
   if (tk.t === 'place') return (
     <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${tk.lat},${tk.lng}`)} style={{ minWidth: 200, flexDirection: 'row', gap: 10, alignItems: 'center' }} accessibilityRole="link">
       <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="globe" size={20} color={me ? '#fff' : CC.teal} /></View>
-      <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: fg }}>Place Drop</Text><Text style={{ color: soft }} numberOfLines={1}>{tk.name || `${tk.lat}, ${tk.lng}`}</Text><Text style={{ color: me ? CC.sun : CC.teal, fontWeight: '700', fontSize: 12 }}>Open in maps →</Text></View>
+      <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: fg }}>{$t("app.chat.smart.place_drop", "Place Drop")}</Text><Text style={{ color: soft }} numberOfLines={1}>{tk.name || `${tk.lat}, ${tk.lng}`}</Text><Text style={{ color: me ? CC.sun : CC.teal, fontWeight: '700', fontSize: 12 }}>{$t("app.chat.smart.open_in_maps", "Open in maps →")}</Text></View>
     </Pressable>);
   return (
     <Pressable onPress={() => onOpenId?.(tk.handle)} style={{ minWidth: 200, flexDirection: 'row', gap: 10, alignItems: 'center' }} accessibilityRole="button">

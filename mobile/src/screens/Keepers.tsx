@@ -1,4 +1,5 @@
 // Keepers — quick saved Drops (classic). Save Stack has collections. Admin-switchable.
+import { t as $t } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet, FlatList, useWindowDimensions, TextInput } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -25,16 +26,16 @@ export function Vault({ navigation, topSlot }: any) {
   const st = useSocial(); const saved = st.posts.filter(p => st.saved.includes(p.id));
   return (
     <Screen>
-      <Header title="Keepers" sub={`${saved.length} saved`} />
+      <Header title={$t("app.screens.Keepers.keepers", "Keepers")} sub={`${saved.length} saved`} />
       {topSlot}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {saved.map(p => (
-          <Pressable accessibilityRole="button" key={p.id} style={{ width: '48%' }} onPress={() => st.save(p.id)} accessibilityLabel="Remove from vault">
+          <Pressable accessibilityRole="button" key={p.id} style={{ width: '48%' }} onPress={() => st.save(p.id)} accessibilityLabel={$t("app.screens.Keepers.remove_from_vault", "Remove from vault")}>
             {p.kind === 'thought' ? <View style={[s.thought, { backgroundColor: p.bg, minHeight: 200, borderRadius: 20, padding: 16 }]}><Text style={[s.thoughtT, { fontSize: 15 }]} numberOfLines={6}>{p.text}</Text></View> : <Thumb hue={p.hue} w="100%" h={200} label={p.text} />}
           </Pressable>
         ))}
       </View>
-      {!saved.length ? <Text style={T.small}>Tap the bookmark on any post to save it here.</Text> : <Text style={[T.small, { marginTop: 12 }]}>Tap an item to remove it.</Text>}
+      {!saved.length ? <Text style={T.small}>{$t("app.screens.Keepers.tap_the_bookmark_on_any_post_to_save_it_", "Tap the bookmark on any post to save it here.")}</Text> : <Text style={[T.small, { marginTop: 12 }]}>{$t("app.screens.Keepers.tap_an_item_to_remove_it", "Tap an item to remove it.")}</Text>}
     </Screen>
   );
 }

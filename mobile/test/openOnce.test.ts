@@ -2,6 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { openOnce } from '../src/chat/openOnce.ts';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 
 const link = { mediaUrl: '/m/1?sig=x' };
 test('a Zap link survives a refresh that rejects or throws', async () => {
@@ -18,6 +21,6 @@ test('a failed open is reported and refreshes nothing', async () => {
   await new Promise(r => setTimeout(r, 0)); assert.equal(n, 0);
 });
 test('chat.openSnap goes through openOnce', () => {
-  const l = readFileSync(new URL('../src/chat/useChat.ts', import.meta.url), 'utf8').split('\n').find(x => x.includes('async openSnap('))!;
+  const l = __RFS(new URL('../src/chat/useChat.ts', import.meta.url), 'utf8').split('\n').find(x => x.includes('async openSnap('))!;
   assert.match(l, /openOnce\(/); assert.doesNotMatch(l, /await chat\.(refreshMsg|openConv)/);
 });

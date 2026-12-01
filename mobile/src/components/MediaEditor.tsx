@@ -1,5 +1,6 @@
 // Darkroom editor for picked (or already-posted) photos and videos: size presets, drag-to-position crop, zoom,
 // rotate, flip, 47 Vibe Lens filters (incl. India festival presets), my saved presets and light. Edit one item, or "Apply to all". Replace or delete from here too.
+import { t as $t } from '../lib/config';
 import { MoModal } from '../lib/motion';
 import React, { useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, Modal, ScrollView, StyleSheet, PanResponder, useWindowDimensions } from 'react-native';
@@ -58,13 +59,13 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
     <MoModal visible={visible} animationType="slide" onRequestClose={onClose} presentationStyle="fullScreen">
       <View style={[st.wrap, { paddingTop: ins.top + 8, paddingBottom: ins.bottom + 12 }]}>
         <View style={st.top}>
-          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Cancel editing" hitSlop={10}><Text style={st.topBtn}>Cancel</Text></Pressable>
+          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaEditor.cancel_editing", "Cancel editing")} hitSlop={10}><Text style={st.topBtn}>{$t("app.components.MediaEditor.cancel", "Cancel")}</Text></Pressable>
           <Text style={st.title}>{items.length > 1 ? `Edit ${items.indexOf(it) + 1} of ${items.length}` : 'Edit'}</Text>
-          <Pressable onPress={save} accessibilityRole="button" accessibilityLabel="Save edits" hitSlop={10} style={[st.done, { backgroundColor: brand }]}><Text style={st.doneT}>Done</Text></Pressable>
+          <Pressable onPress={save} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaEditor.save_edits", "Save edits")} hitSlop={10} style={[st.done, { backgroundColor: brand }]}><Text style={st.doneT}>{$t("app.components.MediaEditor.done", "Done")}</Text></Pressable>
         </View>
 
         <View style={st.stage}>
-          <View {...pan.panHandlers} accessibilityLabel="Drag to position the crop" style={{ width: frameW }}>
+          <View {...pan.panHandlers} accessibilityLabel={$t("app.components.MediaEditor.drag_to_position_the_crop", "Drag to position the crop")} style={{ width: frameW }}>
             <EditedMedia uri={it.file.uri} kind={it.file.kind} edit={api ?? { rotate: 0, flip: false, srcAr }} width={frameW} radius={18} play />
             <View pointerEvents="none" style={StyleSheet.absoluteFill}>{[1, 2].map(i => <View key={'v' + i} style={[st.grid, { left: `${(i * 100) / 3}%`, top: 0, bottom: 0, width: 1 }]} />)}{[1, 2].map(i => <View key={'h' + i} style={[st.grid, { top: `${(i * 100) / 3}%`, left: 0, right: 0, height: 1 }]} />)}</View>
           </View>
@@ -106,12 +107,12 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
                 </Pressable>))}
             </ScrollView>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, alignItems: 'center' }} style={{ marginTop: 10, flexGrow: 0 }}>
-              <Pressable onPress={() => (e.filter !== 'none' || e.light) && addPreset({ name: presetName(), filter: e.filter, light: e.light })} disabled={e.filter === 'none' && !e.light} accessibilityRole="button" accessibilityLabel="Save the current filter and light as my preset" style={[st.preset, { borderColor: brand, opacity: e.filter === 'none' && !e.light ? 0.4 : 1 }]}><Text style={[st.presetT, { color: brand }]}>+ Save preset</Text></Pressable>
+              <Pressable onPress={() => (e.filter !== 'none' || e.light) && addPreset({ name: presetName(), filter: e.filter, light: e.light })} disabled={e.filter === 'none' && !e.light} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaEditor.save_the_current_filter_and_light_as_my_", "Save the current filter and light as my preset")} style={[st.preset, { borderColor: brand, opacity: e.filter === 'none' && !e.light ? 0.4 : 1 }]}><Text style={[st.presetT, { color: brand }]}>+ Save preset</Text></Pressable>
               {adminPresets.filter(p => LENSES.some(l => l.key === p.filter) && (p.filter === 'none' || !allowedFilters || allowedFilters.includes(p.filter))).map(p => (
                 <Pressable key={p.id} onPress={() => set({ filter: p.filter, light: p.light })} accessibilityRole="button" accessibilityLabel={`VibeLoop preset ${p.name}`} style={[st.preset, e.filter === p.filter && e.light === p.light && { borderColor: brand }]}><Text style={st.presetT}>✦ {p.name}</Text></Pressable>))}
               {presets.filter(p => p.filter === 'none' || !allowedFilters || allowedFilters.includes(p.filter)).map(p => (
-                <Pressable key={p.id} onPress={() => set({ filter: p.filter, light: p.light })} onLongPress={() => removePreset(p.id)} accessibilityRole="button" accessibilityLabel={`My preset ${p.name}`} accessibilityHint="Long press to delete" style={[st.preset, e.filter === p.filter && e.light === p.light && { borderColor: brand }]}><Text style={st.presetT}>{p.name}</Text></Pressable>))}
-              {presets.length ? <Text style={st.presetHint}>Long-press to delete · up to {MAX_PRESETS}</Text> : null}
+                <Pressable key={p.id} onPress={() => set({ filter: p.filter, light: p.light })} onLongPress={() => removePreset(p.id)} accessibilityRole="button" accessibilityLabel={`My preset ${p.name}`} accessibilityHint={$t("app.components.MediaEditor.long_press_to_delete", "Long press to delete")} style={[st.preset, e.filter === p.filter && e.light === p.light && { borderColor: brand }]}><Text style={st.presetT}>{p.name}</Text></Pressable>))}
+              {presets.length ? <Text style={st.presetHint}>{$t("app.components.MediaEditor.long_press_to_delete_up_to", "Long-press to delete · up to")} {MAX_PRESETS}</Text> : null}
             </ScrollView>
           </>) : (
             <View style={st.lightRow}>
@@ -123,11 +124,11 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
             {items.length > 1 && onSaveAll ? (
               <Pressable onPress={() => setAll(a => !a)} accessibilityRole="switch" accessibilityState={{ checked: all }} aria-checked={all} style={st.allRow}>
                 <View style={[st.check, all && { backgroundColor: brand, borderColor: brand }]}>{all ? <Icon name="check" size={13} color="#fff" stroke={2.6} /> : null}</View>
-                <Text style={st.allT}>Apply to all {items.length}</Text>
+                <Text style={st.allT}>{$t("app.components.MediaEditor.apply_to_all", "Apply to all")} {items.length}</Text>
               </Pressable>) : <View style={{ flex: 1 }} />}
-            <Pressable onPress={() => set(NO_EDIT)} accessibilityRole="button" accessibilityLabel="Reset edits" hitSlop={8}><Text style={st.link}>Reset</Text></Pressable>
-            {onReplace ? <Pressable onPress={() => { onReplace(it.id); onClose(); }} accessibilityRole="button" accessibilityLabel="Replace this item" hitSlop={8}><Text style={st.link}>Replace</Text></Pressable> : null}
-            {onRemove ? <Pressable onPress={() => { onRemove(it.id); const rest = items.filter(x => x.id !== it.id); if (rest.length) setCur(rest[0].id); else onClose(); }} accessibilityRole="button" accessibilityLabel="Delete this item" hitSlop={8}><Text style={[st.link, { color: C.danger }]}>Delete</Text></Pressable> : null}
+            <Pressable onPress={() => set(NO_EDIT)} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaEditor.reset_edits", "Reset edits")} hitSlop={8}><Text style={st.link}>{$t("app.components.MediaEditor.reset", "Reset")}</Text></Pressable>
+            {onReplace ? <Pressable onPress={() => { onReplace(it.id); onClose(); }} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaEditor.replace_this_item", "Replace this item")} hitSlop={8}><Text style={st.link}>{$t("app.components.MediaEditor.replace", "Replace")}</Text></Pressable> : null}
+            {onRemove ? <Pressable onPress={() => { onRemove(it.id); const rest = items.filter(x => x.id !== it.id); if (rest.length) setCur(rest[0].id); else onClose(); }} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaEditor.delete_this_item", "Delete this item")} hitSlop={8}><Text style={[st.link, { color: C.danger }]}>{$t("app.components.MediaEditor.delete", "Delete")}</Text></Pressable> : null}
           </View>
         </View>
       </View>

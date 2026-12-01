@@ -1,5 +1,6 @@
 // List E (vibeloop2 0b13adbd): your planned (scheduled) messages sit apart from the chat in a strip. Before its time you can
 // edit (not marked edited) or cancel one; one the rules refused at its time (notSent) can only be deleted.
+import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { CCard, CBtn, CInput, ct } from './ui';
@@ -19,14 +20,14 @@ export function PlannedStrip({ convId }: { convId: string }) {
   const save = (m: Planned) => call('PATCH', `/messages/${m.id}`, { text: txt.trim() }).then(() => { setEdit(null); load(); }).catch(e => setErr(e?.message ?? 'Not changed'));
   const cancel = (m: Planned) => call('DELETE', `/messages/${m.id}`).then(load).catch(e => setErr(e?.message ?? 'Not cancelled'));
   return <CCard style={{ marginBottom: 8 }}><View testID="planned-strip">
-    <Text style={ct.tiny}>PLANNED · ONLY YOU SEE THESE</Text>
+    <Text style={ct.tiny}>{$t("app.chat.PlannedStrip.planned_only_you_see_these", "PLANNED · ONLY YOU SEE THESE")}</Text>
     {err ? <Text style={[ct.small, { color: '#C62828' }]}>{err}</Text> : null}
     {items.map(m => <View key={m.id} style={{ paddingVertical: 6 }}>
       <Text style={ct.small}>{m.notSent ? 'Not sent — the chat’s rules refused it at its time' : `Sends ${dateTime(m.sendAt)}`}{m.notSent ? ` (${fmtDate(m.sendAt)})` : ''}</Text>
-      {edit === m.id ? <><CInput label="Message" value={txt} onChangeText={setTxt} maxLength={4000} /><View style={{ flexDirection: 'row', gap: 6 }}><CBtn small title="Save" disabled={!txt.trim()} onPress={() => save(m)} /><CBtn small kind="ghost" title="Back" onPress={() => setEdit(null)} /></View></>
+      {edit === m.id ? <><CInput label={$t("app.chat.PlannedStrip.message", "Message")} value={txt} onChangeText={setTxt} maxLength={4000} /><View style={{ flexDirection: 'row', gap: 6 }}><CBtn small title={$t("app.chat.PlannedStrip.save", "Save")} disabled={!txt.trim()} onPress={() => save(m)} /><CBtn small kind="ghost" title={$t("app.chat.PlannedStrip.back", "Back")} onPress={() => setEdit(null)} /></View></>
         : <Text numberOfLines={2} style={{ color: CC.ink }}>{m.text ?? `(${m.kind ?? 'message'})`}</Text>}
       {edit !== m.id ? <View style={{ flexDirection: 'row', gap: 12, marginTop: 4 }}>
-        {!m.notSent && m.text != null ? <Pressable accessibilityRole="button" onPress={() => { setEdit(m.id); setTxt(m.text ?? ''); }}><Text style={{ color: CC.teal, fontWeight: '700' }}>Edit</Text></Pressable> : null}
+        {!m.notSent && m.text != null ? <Pressable accessibilityRole="button" onPress={() => { setEdit(m.id); setTxt(m.text ?? ''); }}><Text style={{ color: CC.teal, fontWeight: '700' }}>{$t("app.chat.PlannedStrip.edit", "Edit")}</Text></Pressable> : null}
         <Pressable accessibilityRole="button" onPress={() => cancel(m)}><Text style={{ color: '#C62828', fontWeight: '700' }}>{m.notSent ? 'Delete' : 'Cancel'}</Text></Pressable></View> : null}
     </View>)}
   </View></CCard>;

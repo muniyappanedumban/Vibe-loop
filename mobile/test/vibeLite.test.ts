@@ -1,6 +1,9 @@
 // LOST restored (task/214): Vibe Lite + Vibe Safe, each behind its own switch (OFF); Lite's saved settings are per account.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-const read = (p: string) => fs.readFileSync(new URL('../src/' + p, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const read = (p: string) => __RFS(new URL('../src/' + p, import.meta.url), 'utf8');
 test('Vibe Lite remembers per account and forgets on a switch', () => {
   const s = read('lib/vibeLite.ts');
   assert.match(s, /const keyFor = \(\) => `\$\{KEY0\}\.\$\{useSession\.getState\(\)\.activeId/); assert.match(s, /onLeave\(\(\) => useVibeLite\.setState\(\{ on: false \}\)\)/);

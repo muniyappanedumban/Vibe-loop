@@ -1,5 +1,6 @@
 // Create: add text, our drawings and a place to a photo or Blink (filters part 2). Off unless features.lookRecipes. Everything is a button, so
 // it works without dragging and with a screen reader.
+import { t as $t } from '../lib/config';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -18,25 +19,25 @@ export function LayerEditor({ list, onChange, max, teenPublic, onError }: { list
   const row = { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 } as const;
   return (
     <View style={{ marginTop: S.md }}>
-      <Text style={[T.tiny, { marginBottom: 6 }]}>TEXT AND STICKERS</Text>
-      <Field label="Text on the photo" value={text} onChangeText={setText} maxLength={MAX_TEXT} placeholder="Write a few words" />
-      <View style={row}><Btn small kind="ghost" icon="plus" title="Add text" onPress={() => add({ kind: 'text', value: text, x: 0.5, y: 0.5 })} />
-        {teenPublic ? null : <Btn small kind="ghost" icon="pin" title="Add as place" onPress={() => add({ kind: 'text', value: text, x: 0.5, y: 0.85, scale: 0.7, tag: 'place' })} />}</View>
-      <Text style={T.small}>A place is the town or district you write here. Your location isn’t read.</Text>
+      <Text style={[T.tiny, { marginBottom: 6 }]}>{$t("app.components.LayerEditor.text_and_stickers", "TEXT AND STICKERS")}</Text>
+      <Field label={$t("app.components.LayerEditor.text_on_the_photo", "Text on the photo")} value={text} onChangeText={setText} maxLength={MAX_TEXT} placeholder={$t("app.components.LayerEditor.write_a_few_words", "Write a few words")} />
+      <View style={row}><Btn small kind="ghost" icon="plus" title={$t("app.components.LayerEditor.add_text", "Add text")} onPress={() => add({ kind: 'text', value: text, x: 0.5, y: 0.5 })} />
+        {teenPublic ? null : <Btn small kind="ghost" icon="pin" title={$t("app.components.LayerEditor.add_as_place", "Add as place")} onPress={() => add({ kind: 'text', value: text, x: 0.5, y: 0.85, scale: 0.7, tag: 'place' })} />}</View>
+      <Text style={T.small}>{$t("app.components.LayerEditor.a_place_is_the_town_or_district_you_writ", "A place is the town or district you write here. Your location isn’t read.")}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 8 }}>
         {ARTS.map(a => <Pressable key={a} onPress={() => add({ kind: 'art', value: a, x: 0.5, y: 0.5 })} accessibilityRole="button" accessibilityLabel={`Add ${a}`} style={{ width: 56, height: 56, borderRadius: 14, backgroundColor: C.night, alignItems: 'center', justifyContent: 'center' }}><CanvasArt art={a} size={40} /></Pressable>)}
       </ScrollView>
-      <Text style={T.small}>Moving theme</Text>
-      <View style={row}><Chip label="None" active={!theme} onPress={() => pick(null)} />{THEMES.map(t => <Chip key={t} label={THEME_NAME[t]} active={theme === t} onPress={() => pick(t)} />)}</View>
+      <Text style={T.small}>{$t("app.components.LayerEditor.moving_theme", "Moving theme")}</Text>
+      <View style={row}><Chip label={$t("app.components.LayerEditor.none", "None")} active={!theme} onPress={() => pick(null)} />{THEMES.map(t => <Chip key={t} label={THEME_NAME[t]} active={theme === t} onPress={() => pick(t)} />)}</View>
       {list.some(x => x.kind !== 'theme') ? <View style={row}>{list.map((x, i) => x.kind === 'theme' ? null : <Chip key={i} label={x.value} active={i === at} onPress={() => setAt(i === at ? -1 : i)} />)}</View> : null}
       {l ? <View>
         <View style={row}>{SIZES.map(([n, s]) => <Chip key={n} label={n} active={(l.scale ?? 1) === s} onPress={() => set({ scale: s })} />)}</View>
         {l.kind === 'text' ? <>
           <View style={row}>{COLORS.map(c => <Pressable key={c} onPress={() => set({ color: c })} accessibilityRole="button" accessibilityLabel={`Colour ${c}`} accessibilityState={{ selected: (l.color ?? '#FFFFFF') === c }} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c, borderWidth: 3, borderColor: (l.color ?? '#FFFFFF') === c ? C.violet : C.line }} />)}</View>
-          <View style={row}>{([['left', 'Left'], [null, 'Centre'], ['right', 'Right']] as const).map(([a, n]) => <Chip key={n} label={n} active={(l.align ?? null) === a} onPress={() => set({ align: a })} />)}<Chip label="Outline" active={!!l.outline} onPress={() => set({ outline: l.outline ? null : true })} /></View></> : null}
-        <View style={row}><Chip label="Still" active={!l.anim} onPress={() => set({ anim: null })} />{ANIMS.filter(a => a !== 'type' || l.kind === 'text').map(a => <Chip key={a} label={ANIM_NAME[a]} active={l.anim === a} onPress={() => set({ anim: a })} />)}</View>
+          <View style={row}>{([['left', 'Left'], [null, 'Centre'], ['right', 'Right']] as const).map(([a, n]) => <Chip key={n} label={n} active={(l.align ?? null) === a} onPress={() => set({ align: a })} />)}<Chip label={$t("app.components.LayerEditor.outline", "Outline")} active={!!l.outline} onPress={() => set({ outline: l.outline ? null : true })} /></View></> : null}
+        <View style={row}><Chip label={$t("app.components.LayerEditor.still", "Still")} active={!l.anim} onPress={() => set({ anim: null })} />{ANIMS.filter(a => a !== 'type' || l.kind === 'text').map(a => <Chip key={a} label={ANIM_NAME[a]} active={l.anim === a} onPress={() => set({ anim: a })} />)}</View>
         <View style={[row, { width: 160 }]}>{SPOTS.map((p, i) => <Pressable key={i} onPress={() => set(p)} accessibilityRole="button" accessibilityLabel={`Place it ${SPOT_NAME[i]}`} accessibilityState={{ selected: l.x === p.x && l.y === p.y }} style={{ width: 44, height: 44, borderRadius: 10, backgroundColor: l.x === p.x && l.y === p.y ? C.violet : C.violetSoft }} />)}</View>
-        <Btn small kind="ghost" icon="trash" title="Remove" style={{ marginTop: 8 }} onPress={() => { onChange(list.filter((_, i) => i !== at)); setAt(-1); }} />
+        <Btn small kind="ghost" icon="trash" title={$t("app.components.LayerEditor.remove", "Remove")} style={{ marginTop: 8 }} onPress={() => { onChange(list.filter((_, i) => i !== at)); setAt(-1); }} />
       </View> : null}
     </View>
   );

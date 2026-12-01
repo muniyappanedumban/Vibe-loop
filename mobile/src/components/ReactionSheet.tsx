@@ -1,4 +1,5 @@
 // Full reaction library picker: 1000 VibeMoji (Glow) or 1000 BubbleMoji (Hush), searchable, lazily rendered small.
+import { t as $t } from '../lib/config';
 import { MoModal } from '../lib/motion';
 import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, FlatList, TextInput, Modal, StyleSheet } from 'react-native';
@@ -13,11 +14,11 @@ export function ReactionSheet({ kind, open, onClose, onPick }: { kind: 'vibe' | 
   const list = useMemo(() => (kind === 'vibe' ? VIBEMOJI : BUBBLEMOJI).filter(m => !q || (m.name + ' ' + m.category).toLowerCase().includes(q.toLowerCase())), [kind, q]);
   return (
     <MoModal visible={open} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable accessibilityRole="button" style={s.backdrop} onPress={onClose} accessibilityLabel="Close reactions" />
+      <Pressable accessibilityRole="button" style={s.backdrop} onPress={onClose} accessibilityLabel={$t("app.components.ReactionSheet.close_reactions", "Close reactions")} />
       <View style={s.sheet}>
         <View style={s.grab} />
         <Text style={s.title}>{kind === 'vibe' ? 'VibeMoji' : 'BubbleMoji'} · {list.length}</Text>
-        <TextInput value={q} onChangeText={setQ} placeholder="Search 1000 reactions" placeholderTextColor="#999" style={s.search} />
+        <TextInput value={q} onChangeText={setQ} placeholder={$t("app.components.ReactionSheet.search_1000_reactions", "Search 1000 reactions")} placeholderTextColor="#999" style={s.search} />
         <FlatList data={list} numColumns={7} keyExtractor={m => String(m.id)} initialNumToRender={70} windowSize={5} columnWrapperStyle={{ gap: 6 }} contentContainerStyle={{ gap: 6, paddingBottom: 30 }}
           renderItem={({ item }) => (
             <Pressable accessibilityRole="button" onPress={() => { onPick(item.id); onClose(); }} style={s.cell} accessibilityLabel={item.name}>

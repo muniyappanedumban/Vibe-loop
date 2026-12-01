@@ -1,3 +1,4 @@
+import { t as $t } from '../lib/config';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -21,7 +22,7 @@ export function CreateHub({ navigation }: any) {
   const screensOn = useConfig(c => c.cfg.screens) as Record<string, boolean>;  // demo-only screens (Editor/Copilot/Live) are off by default
   return (
     <Screen>
-      <Header title="Creator Tools" sub="Make in private. Prove it. Then go live." />
+      <Header title={$t("app.screens.Create.creator_tools", "Creator Tools")} sub={$t("app.screens.Create.make_in_private_prove_it_then_go_live", "Make in private. Prove it. Then go live.")} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
         {tools.filter(x => screensOn[x.route] !== false).map((x, i) => (
           <Pressable key={x.t} onPress={() => navigation.navigate(x.route)} style={{ width: '48%' }} accessibilityRole="button" accessibilityLabel={`${x.t}. ${x.d}`}>
@@ -34,7 +35,7 @@ export function CreateHub({ navigation }: any) {
           </Pressable>
         ))}
       </View>
-      <Section title="Recent drafts">
+      <Section title={$t("app.screens.Create.recent_drafts", "Recent drafts")}>
         {st.loops.slice(0, 4).map(l => (
           <Card key={l.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10, padding: 10 }} onPress={() => navigation.navigate('LoopDetail', { id: l.id })}>
             <Thumb hue={l.drafts[0].hue} w={52} h={70} radius={12} />
@@ -43,7 +44,7 @@ export function CreateHub({ navigation }: any) {
           </Card>
         ))}
       </Section>
-      <Section title="Style presets">
+      <Section title={$t("app.screens.Create.style_presets", "Style presets")}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {([['Cinema', 'Cinema'], ['Shorts', 'Shorts'], ['Comedy', 'Comedy short'], ['Educational', 'Educational'], ['Podcast', 'Podcast clip'], ['Series', 'Series episode']] as const).map(([p, tpl]) => <Chip key={p} label={p} icon="spark" onPress={() => navigation.navigate('NewLoop', { template: tpl })} />)}
         </ScrollView>
@@ -76,17 +77,17 @@ export function Copilot() {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Header title="Idea Engine" sub="One brief → a multi-format package" right={<Tag label="ON-DEVICE" color="#0D795C" bg={C.mintSoft} />} />
+        <Header title={$t("app.screens.Create.idea_engine", "Idea Engine")} sub={$t("app.screens.Create.one_brief_a_multi_format_package", "One brief → a multi-format package")} right={<Tag label={$t("app.screens.Create.on_device", "ON-DEVICE")} color="#0D795C" bg={C.mintSoft} />} />
         <View style={s.bubbleL}><LinearGradient colors={PRISM as any} style={s.botAv}><Icon name="spark" size={16} color="#fff" /></LinearGradient>
-          <Text style={{ flex: 1, lineHeight: 20, fontWeight: '500' }}>Tell me what you want to make. I'll build hooks, captions and formats from <Text style={{ fontWeight: '700' }}>your own winning Loops</Text> — and I'll flag any price or claim so you can confirm it.</Text></View>
+          <Text style={{ flex: 1, lineHeight: 20, fontWeight: '500' }}>{$t("app.screens.Create.tell_me_what_you_want_to_make_i_ll_build", "Tell me what you want to make. I'll build hooks, captions and formats from")} <Text style={{ fontWeight: '700' }}>{$t("app.screens.Create.your_own_winning_loops", "your own winning Loops")}</Text> — and I'll flag any price or claim so you can confirm it.</Text></View>
         {out ? <View style={s.bubbleR}><Text style={{ color: '#fff', fontWeight: '600', lineHeight: 20 }}>{brief}</Text></View> : null}
         {out ? (
           <View style={{ gap: 12, marginTop: 6 }}>
             {claims.length ? <NotReady always feature="Claim check" why={`Found ${claims.join(', ')}. VibeLoop never invents prices or offers — confirm these are yours before publishing.`} /> : null}
             <Card><Text style={T.tiny}>3 OPENING HOOKS</Text>{out.hooks.map((h, i) => <Row key={h} icon="play" title={h} sub={`Opening option ${i + 1}`} tint={C.violet} />)}</Card>
-            <Card><Text style={T.tiny}>CAPTIONS</Text>{out.captions.map(c => <Row key={c} icon="text" title={c} tint={C.pink} />)}</Card>
-            <Card><Text style={T.tiny}>FORMATS</Text>{out.formats.map(f => <Row key={f} icon="layers" title={f} tint={C.tangerine} />)}</Card>
-            <Text style={T.small}>Based on {out.basedOn.length} winning hook(s): {out.basedOn.join(' · ') || 'none yet'}. Rule-based, no AI model used.</Text>
+            <Card><Text style={T.tiny}>{$t("app.screens.Create.captions", "CAPTIONS")}</Text>{out.captions.map(c => <Row key={c} icon="text" title={c} tint={C.pink} />)}</Card>
+            <Card><Text style={T.tiny}>{$t("app.screens.Create.formats", "FORMATS")}</Text>{out.formats.map(f => <Row key={f} icon="layers" title={f} tint={C.tangerine} />)}</Card>
+            <Text style={T.small}>{$t("app.screens.Create.based_on", "Based on")} {out.basedOn.length} {$t("app.screens.Create.winning_hook_s", "winning hook(s):")} {out.basedOn.join(' · ') || 'none yet'}. Rule-based, no AI model used.</Text>
             <NotReady feature="Model-based generation" why="Server AI models aren't connected in this build." fallback="use these local suggestions or write your own." />
           </View>
         ) : (
@@ -94,8 +95,8 @@ export function Copilot() {
             {['Monsoon street food in Pune under ₹200', 'Explaining SIPs to my mom', 'Ep 5 of chai-break comedy'].map(x => <Chip key={x} label={x} onPress={() => setBrief(x)} />)}
           </View>
         )}
-        <View style={{ marginTop: S.xl }}><Field placeholder="Describe your idea…" value={brief} onChangeText={setBrief} multiline /></View>
-        <Btn title="Build package" icon="wand" onPress={run} />
+        <View style={{ marginTop: S.xl }}><Field placeholder={$t("app.screens.Create.describe_your_idea", "Describe your idea…")} value={brief} onChangeText={setBrief} multiline /></View>
+        <Btn title={$t("app.screens.Create.build_package", "Build package")} icon="wand" onPress={run} />
       </Screen>
       {toast}
     </View>
@@ -122,12 +123,12 @@ export function Editor() {
   const pw = fmt === '16:9' ? 320 : fmt === '1:1' ? 240 : 190;
   return (
     <Screen>
-      <Header title="Cut Room" sub="Non-destructive · originals never change" right={<View style={{ flexDirection: 'row', gap: 6 }}><IconBtn name="undo" label="Undo" onPress={st.undo} /><IconBtn name="redo" label="Redo" onPress={st.redo} /></View>} />
+      <Header title={$t("app.screens.Create.cut_room", "Cut Room")} sub={$t("app.screens.Create.non_destructive_originals_never_change", "Non-destructive · originals never change")} right={<View style={{ flexDirection: 'row', gap: 6 }}><IconBtn name="undo" label={$t("app.screens.Create.undo", "Undo")} onPress={st.undo} /><IconBtn name="redo" label={$t("app.screens.Create.redo", "Redo")} onPress={st.redo} /></View>} />
       <View style={{ alignItems: 'center' }}>
         <View style={{ width: pw, height: pw / FORMATS[fmt], borderRadius: 22, overflow: 'hidden' }}>
           <Thumb hue={cur?.hue ?? 260} w="100%" h={pw / FORMATS[fmt]} radius={22} label={cur?.label}>
             {st.clips.filter(c => c.track === 'text' && t >= c.start && t < c.start + c.len).map(c => <Text key={c.id} style={s.overlay}>{c.label}</Text>)}
-            {safe ? <View style={s.safe} pointerEvents="none"><Text style={s.safeT}>SAFE ZONE</Text></View> : null}
+            {safe ? <View style={s.safe} pointerEvents="none"><Text style={s.safeT}>{$t("app.screens.Create.safe_zone", "SAFE ZONE")}</Text></View> : null}
           </Thumb>
         </View>
       </View>
@@ -157,16 +158,16 @@ export function Editor() {
         </ScrollView>
       </Card>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
-        <Chip icon="scissors" label="Split at playhead" onPress={split} />
-        <Chip icon="clock" label="Trim −1s" onPress={() => op('trim', c => (c.len = Math.max(1, c.len - 1)))} />
-        <Chip icon="clock" label="Extend +1s" onPress={() => op('extend', c => (c.len += 1))} />
+        <Chip icon="scissors" label={$t("app.screens.Create.split_at_playhead", "Split at playhead")} onPress={split} />
+        <Chip icon="clock" label={$t("app.screens.Create.trim_1s", "Trim −1s")} onPress={() => op('trim', c => (c.len = Math.max(1, c.len - 1)))} />
+        <Chip icon="clock" label={$t("app.screens.Create.extend_1s", "Extend +1s")} onPress={() => op('extend', c => (c.len += 1))} />
         <Chip icon="spark" label={`Speed ${clip?.speed ?? 1}×`} onPress={() => op('speed', c => (c.speed = c.speed === 1 ? 2 : c.speed === 2 ? 0.5 : 1))} />
-        <Chip icon="trash" label="Delete" onPress={() => sel && (st.clipOp(cs => cs.filter(x => x.id !== sel), 'delete'), setSel(null))} />
-        <Chip icon="text" label="Add text" onPress={() => st.clipOp(cs => [...cs, { id: uid('c'), track: 'text', label: 'New caption', start: t, len: 3, hue: 50, speed: 1 }], 'add text')} />
+        <Chip icon="trash" label={$t("app.screens.Create.delete", "Delete")} onPress={() => sel && (st.clipOp(cs => cs.filter(x => x.id !== sel), 'delete'), setSel(null))} />
+        <Chip icon="text" label={$t("app.screens.Create.add_text", "Add text")} onPress={() => st.clipOp(cs => [...cs, { id: uid('c'), track: 'text', label: 'New caption', start: t, len: 3, hue: 50, speed: 1 }], 'add text')} />
       </View>
       <Card style={{ marginTop: 14 }}>
-        <Row icon="eye" title="Safe-zone overlay" sub="Keep text & logos clear of UI chrome" right={<Toggle value={safe} onChange={setSafe} label="Safe zone" />} />
-        <Row icon="undo" title="History" sub={`${st.history.length} undo · ${st.future.length} redo steps`} />
+        <Row icon="eye" title={$t("app.screens.Create.safe_zone_overlay", "Safe-zone overlay")} sub={$t("app.screens.Create.keep_text_logos_clear_of_ui_chrome", "Keep text & logos clear of UI chrome")} right={<Toggle value={safe} onChange={setSafe} label={$t("app.screens.Create.safe_zone_2", "Safe zone")} />} />
+        <Row icon="undo" title={$t("app.screens.Create.history", "History")} sub={`${st.history.length} undo · ${st.future.length} redo steps`} />
       </Card>
       <NotReady feature="Render & export" why="The FFmpeg render workers need the server, so export can't produce a validated file here." fallback="send the project to an external editor from Library." />
     </Screen>

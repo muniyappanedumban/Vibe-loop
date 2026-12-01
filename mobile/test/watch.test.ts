@@ -4,7 +4,10 @@ import { readFileSync } from 'node:fs';
 import * as W from '../src/lib/watchFeed.ts';
 import { feedList } from '../src/lib/postActions.ts';
 import { shown } from '../src/lib/viewerSet.ts';
-const abs = (u: string) => u, read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const abs = (u: string) => u, read = (p: string) => __RFS(new URL(p, import.meta.url), 'utf8');
 const v = (id: string, by = 'u', o: any = {}): any => ({ id, by, kind: 'motion', mediaKind: 'video', mediaUrl: `/${id}.mp4`, text: id, ...o });
 const none: W.Hidden = { posts: [], authors: [] }; const ids = (l: any[]) => l.map(p => p.id);
 

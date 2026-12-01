@@ -1,5 +1,6 @@
 // R77 first playable: Chess, full rules (lib/games16/chess), pass-the-phone. Board and pieces are our own drawings (react-native-svg).
 // Tap a piece to see its moves, tap a square to move. Switch: chatGames AND game_chess (OFF).
+import { t as $t } from '../../lib/config';
 import React, { useState } from 'react';
 import { View, Text, Pressable, useWindowDimensions } from 'react-native';
 import Svg, { Rect, G, Path, Circle, Text as SText } from 'react-native-svg';
@@ -32,7 +33,7 @@ export function GameChess() {
   const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const names = [(me as any)?.name || 'You', 'Friend'];
   const { width } = useWindowDimensions(); const size = Math.min(width - 32, 384); const u = size / 8;
   const [s, setS] = useState<Chess>(chessNew); const [sel, setSel] = useState<number | null>(null); const [party, setParty] = useState(false);
-  if (!on) return <Screen><Text style={T.small}>This game is turned off by VibeLoop.</Text></Screen>;
+  if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Chess.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
   const st = status(s); const over = st === 'checkmate' || st === 'stalemate' || st === 'draw50';
   const hints = sel != null ? targets(s, sel) : [];
   const tap = (i: number) => { if (over) return; const p = s.b[i]; const mine = !!p && (p === p.toUpperCase()) === s.white;
@@ -61,7 +62,7 @@ export function GameChess() {
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: S.sm }}>
       <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: '#FFFDF6', borderWidth: 2, borderColor: '#3A2E22' }} /><Text style={{ fontWeight: '700', color: C.ink, flex: 1 }} numberOfLines={1}>{names[0]} (white){s.white && !over ? ' · to move' : ''}</Text><Text style={T.small}>{taken(false).length ? `took ${taken(false).length}` : ''}</Text></View>
     <Text style={[T.body, { textAlign: 'center', marginTop: S.sm, fontWeight: '700' }]}>{st === 'checkmate' ? `Checkmate: ${names[s.white ? 1 : 0]} wins` : st === 'stalemate' ? 'Stalemate: a draw' : st === 'draw50' ? 'Draw: 50 moves without a capture or pawn move' : st === 'check' ? 'Check!' : `${legal(s).length} moves possible`}</Text>
-    {over || s.history.length ? <Btn kind="ghost" title="New game" onPress={() => { setS(chessNew()); setSel(null); setParty(false); }} style={{ marginTop: S.sm }} /> : null}
+    {over || s.history.length ? <Btn kind="ghost" title={$t("app.screens.games16.Chess.new_game", "New game")} onPress={() => { setS(chessNew()); setSel(null); setParty(false); }} style={{ marginTop: S.sm }} /> : null}
     <Celebrate show={party} emoji={['♛', '🏆', '✨']} onDone={() => setParty(false)} />
   </View></Screen>;
 }

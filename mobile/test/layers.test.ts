@@ -2,7 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as L from '../src/lib/layers.ts';
-const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const read = (p: string) => __RFS(new URL(p, import.meta.url), 'utf8');
 const t = (o: any = {}): any => ({ kind: 'text', value: 'hi', x: 0.5, y: 0.5, ...o });
 test('off: plain text and emoji as before, nothing newer', () => {
   const l = [t(), t({ kind: 'emoji', value: '😀' }), t({ kind: 'art', value: 'diya' }), t({ tag: 'place' }), t({ anim: 'pop', align: 'left', outline: true }), t({ kind: 'moji', value: '5' }), t({ photo: 1 })];

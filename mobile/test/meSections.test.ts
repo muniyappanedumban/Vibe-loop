@@ -3,7 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ROUTE_NEEDS, rowShown } from '../src/lib/meGate.ts';
-const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const read = (p: string) => __RFS(new URL(p, import.meta.url), 'utf8');
 
 test('every default Me row carries the switch of the screen it opens', () => {
   const gates = new Map([...read('../App.tsx').matchAll(/(\w+):\s*needs\('(\w+)'/g)].map(m => [m[1], m[2]]));

@@ -16,7 +16,10 @@ test('match: three strikes or out, then the other player; game over after both',
   m = record(m, hit(0.1, 0.5)); assert.ok(m.over);
 });
 import { readFileSync } from 'node:fs';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 test('Gilli-Danda screen: new id switch exactly true; old screen untouched; registered', () => {
-  const s = readFileSync(new URL('../src/screens/games16/GilliDanda.tsx', import.meta.url), 'utf8'); assert.match(s, /game_gillidanda2 === true/); assert.match(s, /if \(rm\) \{ const n = record\(m, h\)/);
-  const hub = readFileSync(new URL('../src/screens/GamesHub.tsx', import.meta.url), 'utf8'); assert.match(hub, /gillidanda: 'GameGilli'/); assert.ok(!hub.includes("gillidanda2: 'GameGilliDanda'"), 'R79: hidden');
+  const s = __RFS(new URL('../src/screens/games16/GilliDanda.tsx', import.meta.url), 'utf8'); assert.match(s, /game_gillidanda2 === true/); assert.match(s, /if \(rm\) \{ const n = record\(m, h\)/);
+  const hub = __RFS(new URL('../src/screens/GamesHub.tsx', import.meta.url), 'utf8'); assert.match(hub, /gillidanda: 'GameGilli'/); assert.ok(!hub.includes("gillidanda2: 'GameGilliDanda'"), 'R79: hidden');
 });

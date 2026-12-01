@@ -1,3 +1,4 @@
+import { t as $t } from '../lib/config';
 import { date } from '../lib/locale';
 // Admin-switchable money features. Each screen renders only when the server config enables it (money && feature).
 // Payments use the payment provider's hosted checkout (one checkout: the server picks the gateway) — no card data touches the app.
@@ -22,7 +23,7 @@ type Product = { id: string; creatorId: string; title: string; desc: string; pri
 type Plan = { id: string; name: string; perks: string[]; period: string; price: Price };
 
 function Off({ what }: { what: string }) {
-  return <Screen><Header title={what} /><Card style={{ alignItems: 'center', gap: 8, paddingVertical: 30 }}><Icon name="lock" size={40} color={C.inkSoft} /><Text style={T.h3}>Not switched on</Text><Text style={[T.small, { textAlign: 'center' }]}>VibeLoop hasn't enabled {what} in your region yet.</Text></Card></Screen>;
+  return <Screen><Header title={what} /><Card style={{ alignItems: 'center', gap: 8, paddingVertical: 30 }}><Icon name="lock" size={40} color={C.inkSoft} /><Text style={T.h3}>{$t("app.screens.Money2.not_switched_on", "Not switched on")}</Text><Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Money2.vibeloop_hasn_t_enabled", "VibeLoop hasn't enabled")} {what} {$t("app.screens.Money2.in_your_region_yet", "in your region yet.")}</Text></Card></Screen>;
 }
 export async function checkout(path: string, body: any, show: (m: string, k?: 'ok' | 'err') => void) {
   try {
@@ -54,14 +55,14 @@ export function Purchases({ navigation }: any) {
   useEffect(load, []);
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title="My purchases" sub="Files you bought or claimed in the Kiosk" />
-      {err ? <View><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} /></View>
+      <Header title={$t("app.screens.Money2.my_purchases", "My purchases")} sub={$t("app.screens.Money2.files_you_bought_or_claimed_in_the_kiosk", "Files you bought or claimed in the Kiosk")} />
+      {err ? <View><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Money2.try_again", "Try again")} onPress={load} /></View>
         : !xs ? <ActivityIndicator color={C.violet} style={{ marginTop: 24 }} />
-        : !xs.length ? <Text style={T.small}>Nothing yet. Items you buy in the Kiosk show up here.</Text>
+        : !xs.length ? <Text style={T.small}>{$t("app.screens.Money2.nothing_yet_items_you_buy_in_the_kiosk_s", "Nothing yet. Items you buy in the Kiosk show up here.")}</Text>
         : xs.map(p => <Card key={p.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{p.title}</Text><Text style={T.small}>{p.price.amount === 0 ? 'Free' : p.price.display}{p.paidAt ? ` · paid ${new Date(p.paidAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}` : ''}</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small kind="ghost" title="Open" onPress={() => openPurchase(p.id, show)} />
-              {(p as any).orderId ? <Btn small kind="ghost" title="Request a refund" onPress={() => navigation.navigate('RefundRequests', { orderId: (p as any).orderId, title: p.title })} /> : null}</View></Card>)}
-      <Btn kind="ghost" title="My refund requests" style={{ marginTop: 8 }} onPress={() => navigation.navigate('RefundRequests')} />
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small kind="ghost" title={$t("app.screens.Money2.open", "Open")} onPress={() => openPurchase(p.id, show)} />
+              {(p as any).orderId ? <Btn small kind="ghost" title={$t("app.screens.Money2.request_a_refund", "Request a refund")} onPress={() => navigation.navigate('RefundRequests', { orderId: (p as any).orderId, title: p.title })} /> : null}</View></Card>)}
+      <Btn kind="ghost" title={$t("app.screens.Money2.my_refund_requests", "My refund requests")} style={{ marginTop: 8 }} onPress={() => navigation.navigate('RefundRequests')} />
     </Screen>{toast}</View>
   );
 }
@@ -74,34 +75,34 @@ export function Stash({ navigation }: any) {
   if (!on) return <Off what={tr('name.store', 'Kiosk')} />;
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={tr('name.store', 'Kiosk')} sub="Creator drops: presets, zines, guides" right={<Pressable onPress={() => setAdding(!adding)} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{adding ? 'Close' : '+ Sell'}</Text></Pressable>} />
+      <Header title={tr('name.store', 'Kiosk')} sub={$t("app.screens.Money2.creator_drops_presets_zines_guides", "Creator drops: presets, zines, guides")} right={<Pressable onPress={() => setAdding(!adding)} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{adding ? 'Close' : '+ Sell'}</Text></Pressable>} />
       {adding ? (
         <Card style={{ marginBottom: 12 }}>
-          <Field label="Product name" value={title} onChangeText={setTitle} placeholder="Chai-core preset pack" />
-          <Field label="Price in ₹" value={price} onChangeText={t => setPrice(t.replace(/[^\d]/g, ''))} keyboardType="numeric" placeholder="149" />
-          <Field label="What's inside" value={desc} onChangeText={setDesc} multiline />
-          <Btn title="List it" icon="shop" onPress={() => call('POST', '/store/products', { title, desc, price: Number(price) * 100, currency: 'INR', kind: 'digital' }).then(() => { show('Listed in your Kiosk'); setAdding(false); setTitle(''); setPrice(''); setDesc(''); load(); }).catch(e => show(e.message, 'err'))} />
-          <Text style={[T.small, { marginTop: 6 }]}>Platform fee is shown to buyers before they pay.</Text>
+          <Field label={$t("app.screens.Money2.product_name", "Product name")} value={title} onChangeText={setTitle} placeholder={$t("app.screens.Money2.chai_core_preset_pack", "Chai-core preset pack")} />
+          <Field label={$t("app.screens.Money2.price_in", "Price in ₹")} value={price} onChangeText={t => setPrice(t.replace(/[^\d]/g, ''))} keyboardType="numeric" placeholder="149" />
+          <Field label={$t("app.screens.Money2.what_s_inside", "What's inside")} value={desc} onChangeText={setDesc} multiline />
+          <Btn title={$t("app.screens.Money2.list_it", "List it")} icon="shop" onPress={() => call('POST', '/store/products', { title, desc, price: Number(price) * 100, currency: 'INR', kind: 'digital' }).then(() => { show('Listed in your Kiosk'); setAdding(false); setTitle(''); setPrice(''); setDesc(''); load(); }).catch(e => show(e.message, 'err'))} />
+          <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Money2.platform_fee_is_shown_to_buyers_before_t", "Platform fee is shown to buyers before they pay.")}</Text>
         </Card>) : null}
-      <Btn small kind="ghost" title="My purchases" icon="download" style={{ alignSelf: 'flex-start', marginBottom: 8 }} onPress={() => navigation.navigate('Purchases')} />
-      <Text style={T.tiny}>PAY SECURELY</Text><PayMethods />
-      {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} /></View> : null}
+      <Btn small kind="ghost" title={$t("app.screens.Money2.my_purchases", "My purchases")} icon="download" style={{ alignSelf: 'flex-start', marginBottom: 8 }} onPress={() => navigation.navigate('Purchases')} />
+      <Text style={T.tiny}>{$t("app.screens.Money2.pay_securely", "PAY SECURELY")}</Text><PayMethods />
+      {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Money2.try_again", "Try again")} onPress={load} /></View> : null}
       {loading && !items.length ? <ActivityIndicator color={C.violet} style={{ marginTop: 24 }} /> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
         {items.filter(p => p.active).map(p => { const c = creator(p.creatorId); return (
           <Card key={p.id} style={{ width: '47.5%', padding: 0, overflow: 'hidden' }}>
             <Pressable onPress={() => navigation.navigate('ProductView', { id: p.id, product: p })} accessibilityRole="button" accessibilityLabel={`${p.title} by ${c.name}, ${p.price.amount === 0 ? 'free' : p.price.display}. Open details`}>
               <Media uri={mediaUri(p.mediaUrl)} hue={(p.title.length * 37) % 360} h={120} />
-              <View style={{ paddingHorizontal: 10, paddingTop: 10 }}><Text style={T.h3} numberOfLines={2}>{p.title}</Text><Text style={T.small} numberOfLines={1}>by {c.name}</Text></View>
+              <View style={{ paddingHorizontal: 10, paddingTop: 10 }}><Text style={T.h3} numberOfLines={2}>{p.title}</Text><Text style={T.small} numberOfLines={1}>{$t("app.screens.Money2.by", "by")} {c.name}</Text></View>
             </Pressable>
             <View style={{ paddingHorizontal: 10, paddingBottom: 10 }}>
               <Text style={{ fontWeight: '700', fontSize: 18, marginVertical: 6, color: C.ink }}>{p.price.amount === 0 ? 'Free' : p.price.display}</Text>
-              {p.owned ? <Btn small kind="ghost" title="Open" icon="download" onPress={() => openPurchase(p.id, show)} />
+              {p.owned ? <Btn small kind="ghost" title={$t("app.screens.Money2.open", "Open")} icon="download" onPress={() => openPurchase(p.id, show)} />
                 : <Btn small title={p.price.amount === 0 ? 'Get' : 'Buy'} onPress={() => checkout('/store/orders', { productId: p.id }, show)} />}
             </View>
           </Card>); })}
       </View>
-      {!items.length && !err && !loading ? <Text style={T.small}>Nothing in the Kiosk yet.</Text> : null}
+      {!items.length && !err && !loading ? <Text style={T.small}>{$t("app.screens.Money2.nothing_in_the_kiosk_yet", "Nothing in the Kiosk yet.")}</Text> : null}
     </Screen>{toast}</View>
   );
 }
@@ -113,7 +114,7 @@ function SubHistory() {
   const [rows, setRows] = useState<SubHist[] | null>(null); const [open, setOpen] = useState<string | null>(null);
   useEffect(() => { if (online()) call<SubHist[]>('GET', '/me/subscriptions/history').then(setRows).catch(() => setRows([])); }, []);
   if (!rows?.length) return null;
-  return <Card style={{ marginBottom: 12 }}><Text style={T.tiny}>YOUR SUBSCRIPTION HISTORY</Text>
+  return <Card style={{ marginBottom: 12 }}><Text style={T.tiny}>{$t("app.screens.Money2.your_subscription_history", "YOUR SUBSCRIPTION HISTORY")}</Text>
     {rows.map(r => <View key={r.id}><Row icon="clock" title={`${r.planName} · ${r.status.replace('_', ' ')}`} sub={`Started ${date(r.startedAt)}${r.renewsAt ? ` · ${r.status === 'active' ? 'renews' : 'ended'} ${date(r.renewsAt)}` : ''}`} onPress={() => setOpen(open === r.id ? null : r.id)} />
       {open === r.id ? r.events.map((e, i) => <Text key={i} style={[T.small, { marginLeft: 12 }]}>{date(e.at)} · {e.kind.replace('_', ' ')}{e.detail ? ` · ${e.detail}` : ''}</Text>) : null}</View>)}
   </Card>;
@@ -132,20 +133,20 @@ export function BackstagePass({ navigation }: any) {
   if (!on) return <Off what={tr('name.subscription', 'Backstage Pass')} />;
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={tr('name.subscription', 'Backstage Pass')} sub="Support creators, unlock extras" />
-      <Shine motionKey="both.subscription_badge" loops={2}><Card style={{ marginBottom: 12, borderColor: C.mint }}><Row icon="check" tint="#0D795C" title="My plan" sub="See, change or cancel it" onPress={() => navigation.navigate('Subscription')} /></Card></Shine><SubHistory />
-      <Text style={T.tiny}>PAY SECURELY</Text><PayMethods />
-      {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} /></View> : null}
+      <Header title={tr('name.subscription', 'Backstage Pass')} sub={$t("app.screens.Money2.support_creators_unlock_extras", "Support creators, unlock extras")} />
+      <Shine motionKey="both.subscription_badge" loops={2}><Card style={{ marginBottom: 12, borderColor: C.mint }}><Row icon="check" tint="#0D795C" title={$t("app.screens.Money2.my_plan", "My plan")} sub={$t("app.screens.Money2.see_change_or_cancel_it", "See, change or cancel it")} onPress={() => navigation.navigate('Subscription')} /></Card></Shine><SubHistory />
+      <Text style={T.tiny}>{$t("app.screens.Money2.pay_securely", "PAY SECURELY")}</Text><PayMethods />
+      {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Money2.try_again", "Try again")} onPress={load} /></View> : null}
       {loading && !plans.length ? <ActivityIndicator color={C.violet} style={{ marginVertical: 24 }} /> : null}
       {plans.map(p => (
         <LinearGradient key={p.id} colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.plan}>
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 22 }}>{p.name}</Text>
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 32, marginTop: 4 }}>{p.price.display}<Text style={{ fontSize: 14 }}> / {p.period}</Text></Text>
           {p.perks.map(x => <Text key={x} style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700', marginTop: 4 }}>• {x}</Text>)}
-          <Btn kind="lime" title="Get the pass" style={{ marginTop: 12 }} onPress={() => checkout('/money/subscribe', { planId: p.id }, show)} />
+          <Btn kind="lime" title={$t("app.screens.Money2.get_the_pass", "Get the pass")} style={{ marginTop: 12 }} onPress={() => checkout('/money/subscribe', { planId: p.id }, show)} />
         </LinearGradient>))}
-      {!plans.length && !err && !loading ? <Text style={T.small}>No plans available in your country yet.</Text> : null}
-      <Text style={[T.small, { marginTop: 10 }]}>Prices are set by VibeLoop per country and shown before you pay. Nothing renews by itself. See, change or cancel your plan under My plan.</Text>
+      {!plans.length && !err && !loading ? <Text style={T.small}>{$t("app.screens.Money2.no_plans_available_in_your_country_yet", "No plans available in your country yet.")}</Text> : null}
+      <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.Money2.prices_are_set_by_vibeloop_per_country_a", "Prices are set by VibeLoop per country and shown before you pay. Nothing renews by itself. See, change or cancel your plan under My plan.")}</Text>
     </Screen>{toast}</View>
   );
 }
@@ -155,10 +156,10 @@ export function Props({ route }: any) {
   if (!on) return <Off what={tr('name.tip', 'Props')} />;
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={`${tr('name.tip', 'Props')} for ${c.name.split(' ')[0]}`} sub="A small thank-you, straight to the creator" />
+      <Header title={`${tr('name.tip', 'Props')} for ${c.name.split(' ')[0]}`} sub={$t("app.screens.Money2.a_small_thank_you_straight_to_the_creato", "A small thank-you, straight to the creator")} />
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{[2000, 5000, 10000, 25000].map(a => <Chip key={a} label={`₹${a / 100}`} active={amt === a} onPress={() => setAmt(a)} />)}</View>
-      <View style={{ marginTop: S.lg }}><Field label="Note (optional)" value={note} onChangeText={setNote} maxLength={120} /></View>
-      <Text style={T.tiny}>PAY SECURELY</Text><PayMethods />
+      <View style={{ marginTop: S.lg }}><Field label={$t("app.screens.Money2.note_optional", "Note (optional)")} value={note} onChangeText={setNote} maxLength={120} /></View>
+      <Text style={T.tiny}>{$t("app.screens.Money2.pay_securely", "PAY SECURELY")}</Text><PayMethods />
       <RefundRule creatorId={to} />
       <Btn title={`Send ₹${amt / 100} Props`} icon="star" onPress={() => checkout('/money/tips', { to, amount: amt, note }, show)} />
     </Screen>{toast}</View>
@@ -172,17 +173,17 @@ export function CashFlow({ navigation }: any) {
   const inc = me?.income ?? {};
   return (
     <Screen>
-      <Header title="Cash Flow" sub="Your real income from paid orders only" />
+      <Header title={$t("app.screens.Money2.cash_flow", "Cash Flow")} sub={$t("app.screens.Money2.your_real_income_from_paid_orders_only", "Your real income from paid orders only")} />
       {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {[['Props', inc.tips], ['Kiosk', inc.store], ['Passes', inc.subs], ['Fees', inc.fees], ['Net', inc.net]].map(([l, v]) => <Card key={l as string} style={{ width: '48%' }}><Text style={T.small}>{l as string}</Text><Text style={T.h1}>₹{(((v as number) ?? 0) / 100).toFixed(0)}</Text></Card>)}
       </View>
       <Eligibility />
       <Card style={{ marginTop: 12 }}>
-        {f.store ? <Row icon="shop" title={tr('name.store', 'Kiosk')} sub="Sell presets, zines, guides" onPress={() => navigation.navigate('Stash')} /> : null}
-        {f.subscriptions ? <Row icon="star" title={tr('name.subscription', 'Backstage Pass')} sub="Plans & your subscription" onPress={() => navigation.navigate('BackstagePass')} /> : null}
-        {f.tips ? <Row icon="heart" title={tr('name.tip', 'Props')} sub="Tips you've sent & received" onPress={() => navigation.navigate('Props')} /> : null}
-        <Row icon="cash" title="My payments" sub="Status, receipts and retry for everything you paid" onPress={() => navigation.navigate('Payments')} />
+        {f.store ? <Row icon="shop" title={tr('name.store', 'Kiosk')} sub={$t("app.screens.Money2.sell_presets_zines_guides", "Sell presets, zines, guides")} onPress={() => navigation.navigate('Stash')} /> : null}
+        {f.subscriptions ? <Row icon="star" title={tr('name.subscription', 'Backstage Pass')} sub={$t("app.screens.Money2.plans_your_subscription", "Plans & your subscription")} onPress={() => navigation.navigate('BackstagePass')} /> : null}
+        {f.tips ? <Row icon="heart" title={tr('name.tip', 'Props')} sub={$t("app.screens.Money2.tips_you_ve_sent_received", "Tips you've sent & received")} onPress={() => navigation.navigate('Props')} /> : null}
+        <Row icon="cash" title={$t("app.screens.Money2.my_payments", "My payments")} sub={$t("app.screens.Money2.status_receipts_and_retry_for_everything", "Status, receipts and retry for everything you paid")} onPress={() => navigation.navigate('Payments')} />
       </Card>
     </Screen>
   );
@@ -205,17 +206,17 @@ export function RefundRequests({ route }: any) {
   const ask = async () => { setBusy(true); try { await call('POST', '/me/refund-requests', { orderId, reason, note: note.trim() }); show('Refund requested'); setNote(''); load(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title="Refunds" sub={orderId ? `For ${route?.params?.title ?? 'your order'}` : 'Your refund requests'} />
+      <Header title={$t("app.screens.Money2.refunds", "Refunds")} sub={orderId ? `For ${route?.params?.title ?? 'your order'}` : 'Your refund requests'} />
       {orderId && rows && !open ? <Card style={{ marginBottom: 12 }}>
-        <Text style={[T.h3, { marginBottom: 6 }]}>Why do you want a refund?</Text>
+        <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.Money2.why_do_you_want_a_refund", "Why do you want a refund?")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{REASONS.map(([k, l]) => <Chip key={k} label={l} active={reason === k} onPress={() => setReason(k)} />)}</View>
-        <Field label="Anything else? (optional)" value={note} onChangeText={setNote} maxLength={300} multiline />
+        <Field label={$t("app.screens.Money2.anything_else_optional", "Anything else? (optional)")} value={note} onChangeText={setNote} maxLength={300} multiline />
         <Btn title={busy ? 'Sending…' : 'Request refund'} disabled={busy} onPress={ask} />
-        <Text style={[T.small, { marginTop: 6 }]}>Requests are checked by our finance team. Eligible orders are refunded to the original payment method.</Text>
+        <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Money2.requests_are_checked_by_our_finance_team", "Requests are checked by our finance team. Eligible orders are refunded to the original payment method.")}</Text>
       </Card> : null}
-      {err ? <View><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} /></View>
+      {err ? <View><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Money2.try_again", "Try again")} onPress={load} /></View>
         : !rows ? <ActivityIndicator color={C.violet} style={{ marginTop: 24 }} />
-        : !rows.length ? <Text style={T.small}>No refund requests.</Text>
+        : !rows.length ? <Text style={T.small}>{$t("app.screens.Money2.no_refund_requests", "No refund requests.")}</Text>
         : rows.map(r => <Card key={r.id} style={{ marginBottom: 8 }}>
             <Text style={T.h3}>{r.ticket ?? 'Refund'} · ₹{((r.refund?.amount ?? r.orderAmount ?? 0) / 100).toLocaleString('en-IN')}</Text>
             {r.status === 'rejected' || r.status === 'failed' ? null : <Steps motionKey="both.refund_status" steps={['Requested', 'Approved', 'Refunded']} reached={({ requested: 0, approved: 1, refunded: 2 } as Record<string, number>)[r.status] ?? 0} style={{ marginVertical: 6 }} />}

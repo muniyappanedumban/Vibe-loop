@@ -1,5 +1,6 @@
 // R67: the person's own receipts (vibeloop5 73533dbe + e64467c9). Never called a "tax invoice" until the GST serial exists:
 // the server's own words ("Receipt" / "Receipt with tax details") are shown. Credit notes show their RFND- reference.
+import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { Screen, Header, Card, Row, Btn } from '../components/UI';
@@ -20,9 +21,9 @@ export function MyReceipts({ navigation }: any) {
   const load = (before?: string) => { if (!online()) { setErr('Sign in and connect to see your receipts.'); return; } setBusy(true);
     call<{ items: Receipt[]; next: string | null }>('GET', `/me/invoices${before ? `?before=${encodeURIComponent(before)}` : ''}`).then(r => { setRows(x => [...(before ? x ?? [] : []), ...(r.items ?? [])]); setNext(r.next ?? null); setErr(null); }).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
   useEffect(() => { load(); }, []);
-  return <Screen><Header title="My receipts" sub="Every payment that went through, newest first" />
+  return <Screen><Header title={$t("app.screens.MyReceipts.my_receipts", "My receipts")} sub={$t("app.screens.MyReceipts.every_payment_that_went_through_newest_f", "Every payment that went through, newest first")} />
     {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : rows === null ? <ActivityIndicator color={C.violet} style={{ marginTop: S.lg }} />
-      : !rows.length ? <Text style={T.body}>No receipts yet. They appear here once a payment goes through.</Text>
+      : !rows.length ? <Text style={T.body}>{$t("app.screens.MyReceipts.no_receipts_yet_they_appear_here_once_a_", "No receipts yet. They appear here once a payment goes through.")}</Text>
       : <Card>{rows.map(r => <Row key={r.id} icon="book" title={`${r.label} · ${money(r.amount, r.currency)}`} sub={`${(r as any).taxInvoice === true ? r.document : docName(r)} · ${date(r.paidAt)}${r.status === 'refunded' ? ' · refunded' : ''}${r.testMode ? ' · test' : ''}`} onPress={() => navigation.navigate('MyReceipt', { oid: r.orderId })} />)}</Card>}
     {next ? <Btn kind="ghost" title={busy ? 'Loading…' : 'Older receipts'} disabled={busy} onPress={() => load(next)} style={{ marginTop: S.sm }} /> : null}
   </Screen>;
@@ -35,11 +36,11 @@ export function MyReceipt({ route }: any) {
   return <Screen><Header title={r ? docName(r) : 'Receipt'} sub={r?.id ?? ''} />
     {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : !r ? <ActivityIndicator color={C.violet} /> : <>
       <Card style={{ marginBottom: S.sm }}>{line('For', r.label)}{line('Paid', money(r.amount, r.currency))}{line('Date', date(r.paidAt))}{line('Status', r.status)}{r.testMode ? line('Mode', 'Test (not a real payment)') : null}</Card>
-      {r.tax ? <Card style={{ marginBottom: S.sm }}><Text style={T.h3}>Tax details</Text>
+      {r.tax ? <Card style={{ marginBottom: S.sm }}><Text style={T.h3}>{$t("app.screens.MyReceipts.tax_details", "Tax details")}</Text>
         {line('Seller', r.tax.supplier.legalName)}{line('GSTIN', r.tax.supplier.gstin)}{line('Place of supply', r.tax.placeOfSupply)}{line('Taxable value', money(r.tax.taxable))}
         {r.tax.igst ? line('IGST', money(r.tax.igst)) : <>{line('CGST', money(r.tax.cgst))}{line('SGST', money(r.tax.sgst))}</>}{line('Total', money(r.tax.total))}
-        {isTaxInvoice(r as any) ? <Text style={[T.small, { marginTop: 6 }]}>Tax invoice number {(r.tax as any).number}</Text> : <Text style={[T.small, { marginTop: 6 }]}>This is a receipt with tax details, not a tax invoice.</Text>}</Card> : null}
-      {(r.creditNotes ?? []).length ? <Card><Text style={T.h3}>Refunds</Text>{r.creditNotes!.map(n => line(n.ref, `− ${money(n.amount, r.currency)}`))}</Card> : null}
+        {isTaxInvoice(r as any) ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.MyReceipts.tax_invoice_number", "Tax invoice number")} {(r.tax as any).number}</Text> : <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.MyReceipts.this_is_a_receipt_with_tax_details_not_a", "This is a receipt with tax details, not a tax invoice.")}</Text>}</Card> : null}
+      {(r.creditNotes ?? []).length ? <Card><Text style={T.h3}>{$t("app.screens.MyReceipts.refunds", "Refunds")}</Text>{r.creditNotes!.map(n => line(n.ref, `− ${money(n.amount, r.currency)}`))}</Card> : null}
     </>}
   </Screen>;
 }

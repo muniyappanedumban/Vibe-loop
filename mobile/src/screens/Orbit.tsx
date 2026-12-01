@@ -2,6 +2,7 @@
 // Approximate (~1 km) by default; precise only if you pick it. No history is kept. Your position is sent while this
 // screen is open (and once when you start), so friends see "updated N min ago" instead of silent tracking.
 // Server: /orbit/* (features.orbit, off until the admin enables it). Also exports <OrbitActivePill/> for module headers.
+import { t as $t } from '../lib/config';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -36,7 +37,7 @@ export function OrbitActivePill({ navigation }: { navigation: any }) {
   const end = Math.max(...s.shares.map(x => x.expiresAt));
   return <Pressable onPress={() => navigation.navigate('Orbit')} accessibilityRole="button" accessibilityLabel={`Sharing your location, ends in ${left(end)}. Open Orbit Map`}
     style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.mintSoft, borderRadius: R.pill, paddingHorizontal: 12, paddingVertical: 6 }}>
-    <Icon name="pin" size={14} color={C.ink} /><Text style={[T.tiny, { color: C.ink }]}>SHARING LOCATION · {left(end).toUpperCase()}</Text></Pressable>;
+    <Icon name="pin" size={14} color={C.ink} /><Text style={[T.tiny, { color: C.ink }]}>{$t("app.screens.Orbit.sharing_location", "SHARING LOCATION ·")} {left(end).toUpperCase()}</Text></Pressable>;
 }
 
 export function Orbit({ navigation }: any) {
@@ -83,56 +84,56 @@ export function Orbit({ navigation }: any) {
   const mine = st?.mine; const sharingWith = new Set(mine?.shares.map(s => s.viewer.id));
   return (
     <Screen>
-      <Header title="Orbit Map" sub="Share where you are with friends, for a little while" />
+      <Header title={$t("app.screens.Orbit.orbit_map", "Orbit Map")} sub={$t("app.screens.Orbit.share_where_you_are_with_friends_for_a_l", "Share where you are with friends, for a little while")} />
       {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : !st ? <ActivityIndicator color={C.violet} style={{ marginTop: S.xl }} /> : <>
         <Card>
           <View style={{ flexDirection: 'row', gap: S.md, alignItems: 'flex-start' }}>
             <Icon name="shield" size={20} color={C.violet} />
-            <Text style={[T.small, { flex: 1 }]}>Only friends you pick can see you, only until the timer ends. Approximate area (about 1 km) unless you choose precise. Your location is updated while this screen is open; nothing is kept after sharing stops. VibeLoop staff can't see where you are.</Text>
+            <Text style={[T.small, { flex: 1 }]}>{$t("app.screens.Orbit.only_friends_you_pick_can_see_you_only_u", "Only friends you pick can see you, only until the timer ends. Approximate area (about 1 km) unless you choose precise. Your location is updated while this screen is open; nothing is kept after sharing stops. VibeLoop staff can't see where you are.")}</Text>
           </View>
         </Card>
 
         {mine?.active ? (
           <Card style={{ marginTop: S.md, backgroundColor: C.mintSoft }}>
-            <Text style={T.h3}>You’re sharing your location</Text>
+            <Text style={T.h3}>{$t("app.screens.Orbit.you_re_sharing_your_location", "You’re sharing your location")}</Text>
             <Text style={[T.small, { marginTop: 2 }]}>{mine.lastUpdate ? `Last sent ${ago(mine.lastUpdate)}` : 'Waiting for your first position'}</Text>
             {mine.shares.map(s => (
               <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, marginTop: S.md }}>
                 <Avatar name={s.viewer.name} hue={s.viewer.hue} uri={s.viewer.avatar ?? undefined} size={34} />
                 <View style={{ flex: 1 }}><Text style={T.body}>{s.viewer.name}</Text><Text style={T.small}>{s.precision === 'precise' ? 'Precise' : 'Approximate'} · ends in {left(s.expiresAt)}</Text></View>
-                <Btn small kind="ghost" title="Stop" onPress={() => stop(s.id)} />
+                <Btn small kind="ghost" title={$t("app.screens.Orbit.stop", "Stop")} onPress={() => stop(s.id)} />
               </View>))}
-            <Btn kind="danger" title="Stop sharing with everyone" onPress={() => stop()} style={{ marginTop: S.md }} />
+            <Btn kind="danger" title={$t("app.screens.Orbit.stop_sharing_with_everyone", "Stop sharing with everyone")} onPress={() => stop()} style={{ marginTop: S.md }} />
           </Card>) : null}
 
         {st.enabled ? (
           <Card style={{ marginTop: S.md }}>
             <Text style={T.h3}>{mine?.active ? 'Add friends' : 'Share my location'}</Text>
-            {friendsErr && !friends.length ? <View style={{ marginTop: S.sm }}><Text style={[T.small, { color: C.danger }]}>{friendsErr}</Text><Btn small kind="ghost" title="Try again" onPress={load} style={{ marginTop: 6 }} /></View>
-              : !friends.length ? (friendsDone ? <Text style={[T.small, { marginTop: S.sm }]}>Orbit works with Hush friends. Add friends first.</Text> : <ActivityIndicator color={C.violet} style={{ marginTop: S.sm }} />) : (
+            {friendsErr && !friends.length ? <View style={{ marginTop: S.sm }}><Text style={[T.small, { color: C.danger }]}>{friendsErr}</Text><Btn small kind="ghost" title={$t("app.screens.Orbit.try_again", "Try again")} onPress={load} style={{ marginTop: 6 }} /></View>
+              : !friends.length ? (friendsDone ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.Orbit.orbit_works_with_hush_friends_add_friend", "Orbit works with Hush friends. Add friends first.")}</Text> : <ActivityIndicator color={C.violet} style={{ marginTop: S.sm }} />) : (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
                 {friends.map(f => { const on = pick.includes(f.id);
                   return <Chip key={f.id} label={f.name + (sharingWith.has(f.id) ? ' ·  sharing' : '')} active={on}
                     onPress={() => setPick(p => on ? p.filter(x => x !== f.id) : p.length >= st.maxViewers ? p : [...p, f.id])} />; })}
               </View>)}
-            <Text style={[T.tiny, { marginTop: S.md }]}>FOR HOW LONG</Text>
+            <Text style={[T.tiny, { marginTop: S.md }]}>{$t("app.screens.Orbit.for_how_long", "FOR HOW LONG")}</Text>
             <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.xs }}>{st.ttlOptionsMin.map(m => <Chip key={m} label={span(m)} active={ttl === m} onPress={() => setTtl(m)} />)}</View>
-            <View style={{ marginTop: S.md }}><Toggle label="Precise location (about 10 m) — off means approximate area" value={precise} onChange={setPrecise} /></View>
+            <View style={{ marginTop: S.md }}><Toggle label={$t("app.screens.Orbit.precise_location_about_10_m_off_means_ap", "Precise location (about 10 m) — off means approximate area")} value={precise} onChange={setPrecise} /></View>
             <Btn title={busy ? 'Starting…' : `Share with ${pick.length || 'friends'}`} icon="pin" disabled={busy || !pick.length || !ttl} onPress={start} style={{ marginTop: S.md }} />
           </Card>) : (
-          <Card style={{ marginTop: S.md }}><Text style={T.h3}>Orbit Map is off right now</Text><Text style={[T.small, { marginTop: 4 }]}>It will appear here when it’s available. Nothing is shared while it’s off.</Text></Card>)}
+          <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t("app.screens.Orbit.orbit_map_is_off_right_now", "Orbit Map is off right now")}</Text><Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Orbit.it_will_appear_here_when_it_s_available_", "It will appear here when it’s available. Nothing is shared while it’s off.")}</Text></Card>)}
 
-        <Text style={[T.tiny, { marginTop: S.xl, marginBottom: S.sm }]}>FRIENDS SHARING WITH YOU</Text>
-        {!st.withMe.length ? <Text style={T.small}>No one is sharing with you right now.</Text> : st.withMe.map(s => (
+        <Text style={[T.tiny, { marginTop: S.xl, marginBottom: S.sm }]}>{$t("app.screens.Orbit.friends_sharing_with_you", "FRIENDS SHARING WITH YOU")}</Text>
+        {!st.withMe.length ? <Text style={T.small}>{$t("app.screens.Orbit.no_one_is_sharing_with_you_right_now", "No one is sharing with you right now.")}</Text> : st.withMe.map(s => (
           <Card key={s.id} style={{ marginBottom: S.md }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, marginBottom: S.sm }}>
               <Avatar name={s.owner.name} hue={s.owner.hue} uri={s.owner.avatar ?? undefined} size={36} />
               <View style={{ flex: 1 }}><Text style={T.h3}>{s.owner.name}</Text>
                 <Text style={T.small}>{s.position ? `Updated ${ago(s.position.at)}` : st.enabled ? 'No position yet' : 'Paused'} · ends in {left(s.expiresAt)}</Text></View>
-              {s.position?.stale ? <Tag label="OLD" color={C.inkSoft} bg={C.line} /> : <Tag label={s.precision === 'precise' ? 'PRECISE' : 'APPROX'} />}
+              {s.position?.stale ? <Tag label={$t("app.screens.Orbit.old", "OLD")} color={C.inkSoft} bg={C.line} /> : <Tag label={s.precision === 'precise' ? 'PRECISE' : 'APPROX'} />}
             </View>
             {s.position ? <MapPreview lat={s.position.lat} lng={s.position.lng} name={`${s.owner.name} — ${s.precision === 'precise' ? 'here' : 'around here'}`} h={140} /> : null}
-            <Pressable onPress={() => stop(s.id)} accessibilityRole="button" style={{ marginTop: S.sm }}><Text style={[T.small, { color: C.violet }]}>Hide from my list</Text></Pressable>
+            <Pressable onPress={() => stop(s.id)} accessibilityRole="button" style={{ marginTop: S.sm }}><Text style={[T.small, { color: C.violet }]}>{$t("app.screens.Orbit.hide_from_my_list", "Hide from my list")}</Text></Pressable>
           </Card>))}
       </>}
       {toast}

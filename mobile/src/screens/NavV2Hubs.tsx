@@ -1,5 +1,6 @@
 // V2 §0.2 tab hubs (vlq #350, features.navV2). They only link to screens that exist in this build — entries whose screen
 // isn't registered (or is switched off by config) are left out, so nothing here points at an unfinished feature.
+import { t as $t } from '../lib/config';
 import React from 'react';
 import { View, Text } from 'react-native';
 import { Screen, Header, Card, Row } from '../components/UI';
@@ -26,9 +27,9 @@ const SPACES: (E & { icon: IconName })[] = [
 ];
 export function SpacesHub({ navigation }: any) {
   const xs = useAvailable(navigation, SPACES) as typeof SPACES;
-  return <Screen><Header title="Spaces" sub="Places to gather around what you like" />
+  return <Screen><Header title={$t("app.screens.NavV2Hubs.spaces", "Spaces")} sub={$t("app.screens.NavV2Hubs.places_to_gather_around_what_you_like", "Places to gather around what you like")} />
     {xs.length ? xs.map(x => <Card key={x.route} style={{ marginBottom: 8 }}><Row icon={x.icon} title={x.title} sub={x.sub} onPress={() => navigation.navigate(x.route)} /></Card>)
-      : <Text style={T.small}>Nothing here yet.</Text>}
+      : <Text style={T.small}>{$t("app.screens.NavV2Hubs.nothing_here_yet", "Nothing here yet.")}</Text>}
   </Screen>;
 }
 
@@ -40,8 +41,8 @@ const WORK: (E & { icon: ChatIconName })[] = [
 ];
 export function WorkHub({ navigation }: any) {
   const xs = useAvailable(navigation, WORK) as typeof WORK;
-  return <CScreen><CHeader title="Work" sub="Work chats stay separate from personal ones" />
+  return <CScreen><CHeader title={$t("app.screens.NavV2Hubs.work", "Work")} sub={$t("app.screens.NavV2Hubs.work_chats_stay_separate_from_personal_o", "Work chats stay separate from personal ones")} />
     {xs.length ? xs.map(x => <CCard key={x.route} style={{ marginBottom: 8 }}><CRow icon={x.icon} title={x.title} sub={x.sub} onPress={() => navigation.navigate(x.route)} /></CCard>)
-      : <View><Text style={{ color: CC.inkSoft }}>Work tools aren't switched on yet.</Text></View>}
+      : <View><Text style={{ color: CC.inkSoft }}>{$t("app.screens.NavV2Hubs.work_tools_aren_t_switched_on_yet", "Work tools aren't switched on yet.")}</Text></View>}
   </CScreen>;
 }

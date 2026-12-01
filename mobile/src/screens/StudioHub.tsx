@@ -1,5 +1,6 @@
 // Studio hub (STUDIO-029): one place for every creative tool, grouped like the owner's Studio map. Tools that don't exist
 // yet are shown as "coming soon" — never as working buttons.
+import { t as $t } from '../lib/config';
 import React from 'react';
 import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -7,7 +8,7 @@ import { Screen, Header, Card, Row, Tag, Section } from '../components/UI';
 import { useFeature, useConfig } from '../lib/config';
 
 type Tool = { title: string; sub: string; icon: any; route?: string; soon?: boolean; params?: any; chat?: boolean };
-const SOON = <Tag label="SOON" color={C.inkSoft} bg={C.track} />;
+const SOON = <Tag label={$t("app.screens.StudioHub.soon", "SOON")} color={C.inkSoft} bg={C.track} />;
 
 export function StudioHub({ navigation }: any) {
   const live = useConfig(c => (c.cfg.screens as any)?.Live !== false); const store = useFeature('store'); const ads = useFeature('ads');
@@ -39,14 +40,14 @@ export function StudioHub({ navigation }: any) {
   ];
   return (
     <Screen>
-      <Header title="Studio" sub="Everything you can make or start" />
+      <Header title={$t("app.screens.StudioHub.studio", "Studio")} sub={$t("app.screens.StudioHub.everything_you_can_make_or_start", "Everything you can make or start")} />
       {groups.map(([g, tools]) => (
         <Section key={g} title={g}>
           {tools.map(t => <Card key={t.title} style={{ marginBottom: 8 }} onPress={t.route && !t.soon ? () => navigation.navigate(t.route!, t.params) : undefined}>
             <Row icon={t.icon} title={t.title} sub={t.sub} right={t.soon ? SOON : undefined} />
           </Card>)}
         </Section>))}
-      <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>Everything here uses original VibeLoop assets — no celebrity, film or other-platform material.</Text>
+      <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.screens.StudioHub.everything_here_uses_original_vibeloop_a", "Everything here uses original VibeLoop assets — no celebrity, film or other-platform material.")}</Text>
     </Screen>
   );
 }

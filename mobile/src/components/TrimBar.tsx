@@ -1,5 +1,6 @@
 // vlq #378 trim slider: drag the two handles to pick the part of the video to keep. The window can't exceed `maxLen`
 // (the admin limit for Short or Full video) or go under `minLen`. No extra native module: PanResponder + layout width.
+import { t as $t } from '../lib/config';
 import React, { useRef, useState } from 'react';
 import { View, Text, PanResponder } from 'react-native';
 import { C } from '../theme/tokens';
@@ -30,6 +31,6 @@ export function TrimBar({ duration, start, end, maxLen, minLen = 1, onChange }: 
         accessibilityRole="adjustable" accessibilityLabel={k === 'start' ? 'Trim start' : 'Trim end'}
         style={{ position: 'absolute', left: x(t) - 12, width: 24, height: 36, borderRadius: 8, backgroundColor: '#fff', borderWidth: 3, borderColor: over ? C.danger : C.violet }} />)}
     </View>
-    <Text style={{ fontSize: 12, color: over ? C.danger : C.inkSoft, fontWeight: '600' }}>{start.toFixed(1)}s → {end.toFixed(1)}s · {len.toFixed(1)}s of {maxLen}s max</Text>
+    <Text style={{ fontSize: 12, color: over ? C.danger : C.inkSoft, fontWeight: '600' }}>{start.toFixed(1)}s → {end.toFixed(1)}s · {len.toFixed(1)}{$t("app.components.TrimBar.s_of", "s of")} {maxLen}{$t("app.components.TrimBar.s_max", "s max")}</Text>
   </View>;
 }

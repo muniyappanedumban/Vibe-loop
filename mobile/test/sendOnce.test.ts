@@ -2,6 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { KEEP_MS, TAP_MS, sendOnce, shown, unsure } from '../src/lib/sendOnce.ts';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 
 const err = (status: number) => Object.assign(new Error('e' + status), { status });
 /** A server that keeps one copy per id, like POST /conv/{id}/messages. */
@@ -21,7 +24,7 @@ test('unsure', () => { for (const x of [0, undefined, 500, 503, 408]) assert.ok(
 test('shown: a failing refresh is not a failure', async () => { assert.equal(await shown(Promise.reject(err(500))), undefined); });
 
 // ---- the chat store itself: after a write, no refresh may decide the result ----
-const src = readFileSync(new URL('../src/chat/useChat.ts', import.meta.url), 'utf8');
+const src = __RFS(new URL('../src/chat/useChat.ts', import.meta.url), 'utf8');
 test('every write in the chat store refreshes through shown()', () => {
   const bad = src.split('\n').filter(l => /call(<[^>]*>)?\('(POST|PATCH|DELETE|PUT)'/.test(l) && /await chat\.(refresh|open|load|town)|await Promise\.all\(\[chat\./.test(l) && !/^\s*\/\//.test(l)).map(l => l.trim().slice(0, 90));
   assert.deepEqual(bad, []);

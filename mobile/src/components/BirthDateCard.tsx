@@ -1,3 +1,4 @@
+import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { S, T } from '../theme/tokens';
@@ -15,8 +16,8 @@ export function BirthDateCard({ show }: { show: (m: string, k?: 'ok' | 'err') =>
     setBusy(true); try { setD(await call<any>('PUT', '/me/birth-date', { birthDate: toIsoBirth(v) })); show('Date of birth saved'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); setSure(false); }
   };
   return <Card style={{ marginTop: S.md }}>
-    <Text style={T.h3}>Date of birth</Text><Text style={T.small}>Going live, earning, ads and leads are for adults. Nobody else sees it. It can be set once.</Text>
-    <Field label="Date of birth (DD-MM-YYYY)" value={v} onChangeText={t => { setV(maskBirth(t)); setSure(false); }} placeholder="12-04-1998" keyboardType="numbers-and-punctuation" maxLength={10} />
+    <Text style={T.h3}>{$t("app.components.BirthDateCard.date_of_birth", "Date of birth")}</Text><Text style={T.small}>{$t("app.components.BirthDateCard.going_live_earning_ads_and_leads_are_for", "Going live, earning, ads and leads are for adults. Nobody else sees it. It can be set once.")}</Text>
+    <Field label={$t("app.components.BirthDateCard.date_of_birth_dd_mm_yyyy", "Date of birth (DD-MM-YYYY)")} value={v} onChangeText={t => { setV(maskBirth(t)); setSure(false); }} placeholder="12-04-1998" keyboardType="numbers-and-punctuation" maxLength={10} />
     <Btn small title={sure ? `Yes, ${v.trim()} is right` : 'Save date of birth'} disabled={busy || !v} onPress={save} />
   </Card>;
 }

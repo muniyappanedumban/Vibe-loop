@@ -1,3 +1,4 @@
+import { t as $t } from '../lib/config';
 import { birthProblem, toIsoBirth, maskBirth } from '../lib/birthDate';
 import { Fx, useMotion } from '../lib/motion';
 import React, { useEffect, useRef, useState } from 'react';
@@ -139,111 +140,111 @@ export default function SignIn({ navigation, route }: any) {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        {adding ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}><IconBtn name="back" label="Back" onPress={() => navigation.goBack()} /><Text style={T.h3}>Add account ({sess.accounts.length}/{maxAcc})</Text></View> : null}
+        {adding ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}><IconBtn name="back" label={$t("app.screens.SignIn.back", "Back")} onPress={() => navigation.goBack()} /><Text style={T.h3}>{$t("app.screens.SignIn.add_account", "Add account (")}{sess.accounts.length}/{maxAcc})</Text></View> : null}
         <LinearGradient colors={['#1B2F86', '#0B1F24']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
           <View style={{ flexDirection: 'row', gap: 4 }}><VibeMoji id={7} size={42} /><BubbleMoji id={17} size={42} /><VibeMoji id={311} size={42} /><BubbleMoji id={88} size={42} /></View>
           <Text style={s.h}>{step === 'mfa' ? 'One more step' : step === 'device' ? 'Use your other device' : step === 'verify2' ? 'Verify email & phone' : step === 'code' ? 'Check your code' : tab === 'in' ? 'Sign in with your @ID' : 'Claim your @ID'}</Text>
           <Text style={s.p}>{step === 'verify2' ? 'Two quick codes and you’re in.' : 'Sign in with your phone, email or @ID.'}</Text>
         </LinearGradient>
-        {full ? <Card style={{ marginTop: S.lg }}><Text style={T.h3}>{maxAcc} of {maxAcc} accounts used</Text><Text style={T.small}>Remove an account from Me → Accounts before adding another.</Text></Card> : step === 'mfa' ? (<>
-          <Text style={[T.body, { marginTop: S.lg }]}>Two-factor is on for <Text style={{ fontWeight: '700' }}>{identifier}</Text>. Enter the 6-digit code from your authenticator app, or one of your recovery codes.</Text>
-          <Field label="Authenticator or recovery code" value={mfaCode} onChangeText={t => setMfaCode(t.replace(/[^0-9a-fA-F-]/g, '').slice(0, 19))} autoCapitalize="none" keyboardType="default" placeholder="123456 or abcd-ef12-…" />
+        {full ? <Card style={{ marginTop: S.lg }}><Text style={T.h3}>{maxAcc} {$t("app.screens.SignIn.of", "of")} {maxAcc} {$t("app.screens.SignIn.accounts_used", "accounts used")}</Text><Text style={T.small}>{$t("app.screens.SignIn.remove_an_account_from_me_accounts_befor", "Remove an account from Me → Accounts before adding another.")}</Text></Card> : step === 'mfa' ? (<>
+          <Text style={[T.body, { marginTop: S.lg }]}>{$t("app.screens.SignIn.two_factor_is_on_for", "Two-factor is on for")} <Text style={{ fontWeight: '700' }}>{identifier}</Text>. Enter the 6-digit code from your authenticator app, or one of your recovery codes.</Text>
+          <Field label={$t("app.screens.SignIn.authenticator_or_recovery_code", "Authenticator or recovery code")} value={mfaCode} onChangeText={t => setMfaCode(t.replace(/[^0-9a-fA-F-]/g, '').slice(0, 19))} autoCapitalize="none" keyboardType="default" placeholder="123456 or abcd-ef12-…" />
           <Btn title={busy ? 'Checking…' : 'Verify & sign in'} icon="lock" disabled={busy} onPress={verify2} style={{ marginTop: S.md }} />
-          <Pressable onPress={() => setStep('id')} style={{ marginTop: 14, minHeight: 44, justifyContent: 'center' }} hitSlop={8} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>Start over</Text></Pressable>
-          <Text style={[T.small, { marginTop: 10 }]}>Lost your phone and your recovery codes? Contact support from the help page — staff can reset two-factor after checking it's you.</Text>
+          <Pressable onPress={() => setStep('id')} style={{ marginTop: 14, minHeight: 44, justifyContent: 'center' }} hitSlop={8} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.start_over", "Start over")}</Text></Pressable>
+          <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.SignIn.lost_your_phone_and_your_recovery_codes_", "Lost your phone and your recovery codes? Contact support from the help page — staff can reset two-factor after checking it's you.")}</Text>
         </>) : step === 'id' ? (<>
           <View style={{ flexDirection: 'row', gap: 8, marginVertical: S.lg }}>
             {(signupOpen ? (['in', 'up'] as const) : (['in'] as const)).map(m => <Pressable key={m} onPress={() => setTab(m)} style={[s.seg, tab === m && s.segOn]} accessibilityRole="tab" accessibilityState={{ selected: tab === m }} aria-selected={tab === m}><Text style={{ fontWeight: '700', color: tab === m ? '#fff' : C.ink }}>{m === 'in' ? 'Sign in' : 'Create account'}</Text></Pressable>)}
           </View>
           {tab === 'in' ? (
-            <Field label="Phone number, email or @ID" value={ident} onChangeText={setIdent} autoCapitalize="none" autoCorrect={false} placeholder="98765 43210 or you@example.com" autoComplete="username" />
+            <Field label={$t("app.screens.SignIn.phone_number_email_or_id", "Phone number, email or @ID")} value={ident} onChangeText={setIdent} autoCapitalize="none" autoCorrect={false} placeholder="98765 43210 or you@example.com" autoComplete="username" />
           ) : (<>
-            <Field label="Your @ID (public username)" value={handle} onChangeText={t => setHandle(t.replace(/\s/g, '').toLowerCase())} autoCapitalize="none" autoCorrect={false} placeholder="@yourname" />
+            <Field label={$t("app.screens.SignIn.your_id_public_username", "Your @ID (public username)")} value={handle} onChangeText={t => setHandle(t.replace(/\s/g, '').toLowerCase())} autoCapitalize="none" autoCorrect={false} placeholder="@yourname" />
             <Text style={[T.small, { marginTop: -6, marginBottom: 10, color: handle && (handleProblem(handle) || avail?.available === false) ? C.danger : C.inkSoft }]} accessibilityLiveRegion="polite">{handle ? handleProblem(handle) ?? (avail?.h === handle ? (avail.available ? `✓ @${handle.replace(/^@/, '')} is free` : avail.reason) : `dendo.one/@${handle.replace(/^@/, '')} — we'll confirm it's free when you sign up`) : 'Your @ID is public. Your sign-in stays private.'}</Text>
-            <Field label="Display name" value={name} onChangeText={setName} placeholder="Riya Kapoor" />
+            <Field label={$t("app.screens.SignIn.display_name", "Display name")} value={name} onChangeText={setName} placeholder={$t("app.screens.SignIn.riya_kapoor", "Riya Kapoor")} />
             <Field label={`Date of birth (DD-MM-YYYY) — you must be ${Math.max(18, safety?.minAge ?? 18)}+`} value={dob} onChangeText={t => setDob(maskBirth(t))} keyboardType="number-pad" placeholder="21-08-2004" />
-            <Field label="Email (for codes & recovery — never shown)" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="you@example.com" />
-            <PhoneField value={phone} onChange={setPhone} label="Mobile number (verified by SMS — never shown)" />
+            <Field label={$t("app.screens.SignIn.email_for_codes_recovery_never_shown", "Email (for codes & recovery — never shown)")} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder={$t("app.screens.SignIn.you_example_com", "you@example.com")} />
+            <PhoneField value={phone} onChange={setPhone} label={$t("app.screens.SignIn.mobile_number_verified_by_sms_never_show", "Mobile number (verified by SMS — never shown)")} />
           </>)}
           <Btn title={busy ? 'Sending…' : wait ? `Try again in ${wait}s` : tab === 'up' ? 'Send codes' : 'Send login code'} icon="send" disabled={busy || wait > 0} onPress={send} />
-          {tab === 'in' ? <Pressable onPress={() => { setDHandle(ident.trim().startsWith('@') ? ident.trim() : ''); setStep('device'); }} accessibilityRole="button" style={{ marginTop: 12, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>No SMS or email? Use my other device</Text></Pressable> : null}
-          <Text style={[T.small, { textAlign: 'center', marginTop: 10 }]}>{tab === 'up' ? 'We verify both your email and your phone. Neither is shown on your profile.' : 'We text or email you a 6-digit code — no password.'} Up to {maxAcc} accounts per email.</Text>
-          {tab === 'in' ? <Pressable onPress={() => { setPw(''); setStep('password'); }} accessibilityRole="button" style={{ marginTop: 4, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>Sign in with a password</Text></Pressable> : null}
+          {tab === 'in' ? <Pressable onPress={() => { setDHandle(ident.trim().startsWith('@') ? ident.trim() : ''); setStep('device'); }} accessibilityRole="button" style={{ marginTop: 12, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.no_sms_or_email_use_my_other_device", "No SMS or email? Use my other device")}</Text></Pressable> : null}
+          <Text style={[T.small, { textAlign: 'center', marginTop: 10 }]}>{tab === 'up' ? 'We verify both your email and your phone. Neither is shown on your profile.' : 'We text or email you a 6-digit code — no password.'} {$t("app.screens.SignIn.up_to", "Up to")} {maxAcc} {$t("app.screens.SignIn.accounts_per_email", "accounts per email.")}</Text>
+          {tab === 'in' ? <Pressable onPress={() => { setPw(''); setStep('password'); }} accessibilityRole="button" style={{ marginTop: 4, alignItems: 'center', minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.sign_in_with_a_password", "Sign in with a password")}</Text></Pressable> : null}
         </>) : step === 'password' ? (<>
-          <Text style={[T.small, { marginTop: S.lg, marginBottom: 8 }]}>Only for accounts that already have a password.</Text>
-          <Field label="Email or @ID" value={ident} onChangeText={setIdent} autoCapitalize="none" autoCorrect={false} autoComplete="username" />
-          <Field label="Password" value={pw} onChangeText={setPw} secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="current-password" />
+          <Text style={[T.small, { marginTop: S.lg, marginBottom: 8 }]}>{$t("app.screens.SignIn.only_for_accounts_that_already_have_a_pa", "Only for accounts that already have a password.")}</Text>
+          <Field label={$t("app.screens.SignIn.email_or_id", "Email or @ID")} value={ident} onChangeText={setIdent} autoCapitalize="none" autoCorrect={false} autoComplete="username" />
+          <Field label={$t("app.screens.SignIn.password", "Password")} value={pw} onChangeText={setPw} secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="current-password" />
           <Btn title={busy ? 'Checking…' : 'Sign in'} icon="lock" disabled={busy || ident.trim().length < 3 || !pw} onPress={withPassword} />
-          <Pressable onPress={() => { setPw(''); setStep('id'); }} accessibilityRole="button" style={{ marginTop: 14, minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>Use a code by SMS or email instead</Text></Pressable>
+          <Pressable onPress={() => { setPw(''); setStep('id'); }} accessibilityRole="button" style={{ marginTop: 14, minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.use_a_code_by_sms_or_email_instead", "Use a code by SMS or email instead")}</Text></Pressable>
         </>) : step === 'device' ? (<>
           <View style={{ flexDirection: 'row', gap: 8, marginVertical: S.lg }}>
             {(['code', 'approve'] as const).map(m => <Pressable key={m} onPress={() => { setDMode(m); setApprove(null); }} style={[s.seg, dMode === m && s.segOn]} accessibilityRole="tab" accessibilityState={{ selected: dMode === m }} aria-selected={dMode === m}><Text style={{ fontWeight: '700', color: dMode === m ? '#fff' : C.ink }}>{m === 'code' ? 'Enter a code' : 'Approve there'}</Text></Pressable>)}
           </View>
-          <Field label="Your @ID" value={dHandle} onChangeText={t => setDHandle(t.replace(/\s/g, '').toLowerCase())} autoCapitalize="none" autoCorrect={false} placeholder="@riya.makes" />
+          <Field label={$t("app.screens.SignIn.your_id", "Your @ID")} value={dHandle} onChangeText={t => setDHandle(t.replace(/\s/g, '').toLowerCase())} autoCapitalize="none" autoCorrect={false} placeholder="@riya.makes" />
           {dMode === 'code' ? (<>
-            <Text style={[T.small, { marginBottom: 8 }]}>On a phone where you're signed in: Security → Sign in another device. Type the 6-digit code shown there (it changes every minute).</Text>
-            <TextInput value={dCode} onChangeText={t => { const c = t.replace(/\D/g, '').slice(0, 6); setDCode(c); }} keyboardType="number-pad" maxLength={6} accessibilityLabel="Code from your other device" placeholder="••••••" placeholderTextColor={C.inkSoft}
+            <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.SignIn.on_a_phone_where_you_re_signed_in_securi", "On a phone where you're signed in: Security → Sign in another device. Type the 6-digit code shown there (it changes every minute).")}</Text>
+            <TextInput value={dCode} onChangeText={t => { const c = t.replace(/\D/g, '').slice(0, 6); setDCode(c); }} keyboardType="number-pad" maxLength={6} accessibilityLabel={$t("app.screens.SignIn.code_from_your_other_device", "Code from your other device")} placeholder="••••••" placeholderTextColor={C.inkSoft}
               style={{ height: 56, borderRadius: 16, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.surface, color: C.ink, fontSize: 24, letterSpacing: 10, textAlign: 'center' }} />
             <Btn title={busy ? 'Checking…' : 'Sign in'} icon="lock" disabled={busy || dCode.length !== 6 || dHandle.length < 2} onPress={deviceCode} style={{ marginTop: S.md }} />
           </>) : !approve ? (<>
-            <Text style={[T.small, { marginBottom: 8 }]}>We'll ask your signed-in phone to approve this sign-in. Keep this screen open.</Text>
+            <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.SignIn.we_ll_ask_your_signed_in_phone_to_approv", "We'll ask your signed-in phone to approve this sign-in. Keep this screen open.")}</Text>
             <Btn title={busy ? 'Sending…' : 'Send approval request'} icon="send" disabled={busy || dHandle.length < 2} onPress={startApprove} />
           </>) : (
             <Card style={{ marginTop: 4 }}>
               <Text style={T.h3}>{approve.state === 'pending' ? 'Waiting for approval…' : approve.state === 'denied' ? 'Denied on your other device' : approve.state === 'expired' ? 'Request expired' : 'Something went wrong'}</Text>
               <Text style={[T.small, { marginTop: 4 }]}>{approve.state === 'pending' ? `Open VibeLoop on your signed-in phone and tap Approve. ${Math.max(0, Math.round((approve.until - Date.now()) / 1000))}s left.` : 'You can send a new request.'}</Text>
-              {approve.state !== 'pending' ? <Btn small kind="ghost" title="Send a new request" style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={() => { setApprove(null); startApprove(); }} /> : null}
+              {approve.state !== 'pending' ? <Btn small kind="ghost" title={$t("app.screens.SignIn.send_a_new_request", "Send a new request")} style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={() => { setApprove(null); startApprove(); }} /> : null}
             </Card>)}
-          <Pressable onPress={() => { setStep('id'); setApprove(null); }} accessibilityRole="button" style={{ marginTop: 14 }}><Text style={{ color: C.violet, fontWeight: '700' }}>Use a code by SMS or email instead</Text></Pressable>
+          <Pressable onPress={() => { setStep('id'); setApprove(null); }} accessibilityRole="button" style={{ marginTop: 14 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.use_a_code_by_sms_or_email_instead", "Use a code by SMS or email instead")}</Text></Pressable>
         </>) : step === 'verify2' && two ? (<>
           {([['email', 'Email code', two.email, eCode, setECode, eWait] as const, ['sms', 'SMS code', two.phone, pCode, setPCode, pWait] as const]).map(([ch, label, t, val, set, w]) => {
             const ok = ch === 'email' ? done2.email : done2.phone;
             return (
               <Card key={ch} style={{ marginTop: S.md }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name={ch === 'email' ? 'send' : 'chat'} size={18} color={ok ? C.money : C.violet} /><Text style={[T.h3, { flex: 1 }]}>{label}</Text>{ok ? <Tag label="VERIFIED" color={C.money} bg={C.moneySoft} /> : null}</View>
-                <Text style={[T.small, { marginTop: 2 }]}>Sent to <Text style={{ fontWeight: '700' }}>{t?.to}</Text></Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Icon name={ch === 'email' ? 'send' : 'chat'} size={18} color={ok ? C.money : C.violet} /><Text style={[T.h3, { flex: 1 }]}>{label}</Text>{ok ? <Tag label={$t("app.screens.SignIn.verified", "VERIFIED")} color={C.money} bg={C.moneySoft} /> : null}</View>
+                <Text style={[T.small, { marginTop: 2 }]}>{$t("app.screens.SignIn.sent_to", "Sent to")} <Text style={{ fontWeight: '700' }}>{t?.to}</Text></Text>
                 {!ok ? (<>
-                  {t?.demoCode ? <Pressable onPress={() => { set(t.demoCode); verifyBoth(ch === 'email' ? t.demoCode : eCode, ch === 'sms' ? t.demoCode : pCode); }} accessibilityRole="button" style={[s.demo, { marginTop: 8 }]}><Icon name="flag" size={16} color={C.tangerine} /><Text style={[T.small, { flex: 1 }]}>Demo mode — code <Text style={{ fontWeight: '700', color: C.ink, letterSpacing: 2 }}>{t.demoCode}</Text> · tap to use</Text></Pressable> : null}
+                  {t?.demoCode ? <Pressable onPress={() => { set(t.demoCode); verifyBoth(ch === 'email' ? t.demoCode : eCode, ch === 'sms' ? t.demoCode : pCode); }} accessibilityRole="button" style={[s.demo, { marginTop: 8 }]}><Icon name="flag" size={16} color={C.tangerine} /><Text style={[T.small, { flex: 1 }]}>{$t("app.screens.SignIn.demo_mode_code", "Demo mode — code")} <Text style={{ fontWeight: '700', color: C.ink, letterSpacing: 2 }}>{t.demoCode}</Text> · tap to use</Text></Pressable> : null}
                   <TextInput value={val} onChangeText={x => { const c = x.replace(/\D/g, '').slice(0, 6); set(c); if (c.length === 6) verifyBoth(ch === 'email' ? c : eCode, ch === 'sms' ? c : pCode); }} keyboardType="number-pad" maxLength={6}
                     autoComplete={ch === 'sms' && Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'} textContentType="oneTimeCode" accessibilityLabel={label} placeholder="••••••" placeholderTextColor={C.inkSoft}
                     style={{ marginTop: 10, height: 52, borderRadius: 14, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.surface, color: C.ink, fontSize: 22, letterSpacing: 8, textAlign: 'center' }} />
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
-                    {ch === 'sms' && Platform.OS === 'android' ? <Text style={[T.small, { flex: 1 }]}>Android may fill this from the SMS.</Text> : <View style={{ flex: 1 }} />}
+                    {ch === 'sms' && Platform.OS === 'android' ? <Text style={[T.small, { flex: 1 }]}>{$t("app.screens.SignIn.android_may_fill_this_from_the_sms", "Android may fill this from the SMS.")}</Text> : <View style={{ flex: 1 }} />}
                     <Pressable disabled={w > 0} onPress={() => resend2(ch)} accessibilityRole="button" hitSlop={10}><Text style={{ color: w ? C.inkSoft : C.violet, fontWeight: '700' }}>{w ? `Resend in ${w}s` : 'Resend'}</Text></Pressable>
                   </View>
                 </>) : null}
               </Card>);
           })}
           <Btn title={busy ? 'Checking…' : 'Verify & create account'} icon="lock" disabled={busy || (!done2.email && eCode.length !== 6) || (!done2.phone && pCode.length !== 6)} onPress={() => verifyBoth()} style={{ marginTop: S.lg }} />
-          <Text style={[T.small, { marginTop: 10 }]}>Codes expire in 5 minutes and lock after 5 wrong tries. Your account turns on when both are verified.</Text>
-          <Pressable onPress={() => setStep('id')} accessibilityRole="button" style={{ marginTop: 12 }}><Text style={{ color: C.violet, fontWeight: '700' }}>Change details</Text></Pressable>
+          <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.SignIn.codes_expire_in_5_minutes_and_lock_after", "Codes expire in 5 minutes and lock after 5 wrong tries. Your account turns on when both are verified.")}</Text>
+          <Pressable onPress={() => setStep('id')} accessibilityRole="button" style={{ marginTop: 12 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.change_details", "Change details")}</Text></Pressable>
         </>) : (<>
-          <Text style={[T.body, { marginTop: S.lg }]}>Enter the 6-digit code sent to <Text style={{ fontWeight: '700' }}>{ticket?.to}</Text> for <Text style={{ fontWeight: '700' }}>{identifier}</Text>.</Text>
+          <Text style={[T.body, { marginTop: S.lg }]}>{$t("app.screens.SignIn.enter_the_6_digit_code_sent_to", "Enter the 6-digit code sent to")} <Text style={{ fontWeight: '700' }}>{ticket?.to}</Text> {$t("app.screens.SignIn.for", "for")} <Text style={{ fontWeight: '700' }}>{identifier}</Text>.</Text>
           {ticket?.demoCode ? (
-            <View style={s.demo}><Icon name="flag" size={18} color={C.tangerine} /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700' }}>Demo mode — {ticket.channel === 'sms' ? 'SMS' : 'email'} isn't connected</Text><Text style={T.small}>Your code is <Text style={{ fontWeight: '700', color: C.ink, letterSpacing: 2 }}>{ticket.demoCode}</Text></Text></View>
-              <Btn small kind="ink" title="Use" onPress={() => { setCode(ticket.demoCode!); verify(ticket.demoCode!); }} /></View>) : null}
-          <Pressable accessibilityRole="button" onPress={() => codeRef.current?.focus()} style={s.boxes} accessibilityLabel="One-time code">
+            <View style={s.demo}><Icon name="flag" size={18} color={C.tangerine} /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700' }}>{$t("app.screens.SignIn.demo_mode", "Demo mode —")} {ticket.channel === 'sms' ? 'SMS' : 'email'} {$t("app.screens.SignIn.isn_t_connected", "isn't connected")}</Text><Text style={T.small}>{$t("app.screens.SignIn.your_code_is", "Your code is")} <Text style={{ fontWeight: '700', color: C.ink, letterSpacing: 2 }}>{ticket.demoCode}</Text></Text></View>
+              <Btn small kind="ink" title={$t("app.screens.SignIn.use", "Use")} onPress={() => { setCode(ticket.demoCode!); verify(ticket.demoCode!); }} /></View>) : null}
+          <Pressable accessibilityRole="button" onPress={() => codeRef.current?.focus()} style={s.boxes} accessibilityLabel={$t("app.screens.SignIn.one_time_code", "One-time code")}>
             {Array.from({ length: 6 }).map((_, i) => <View key={i} style={[s.box, code.length === i && s.boxOn]}>{code[i] ? <Fx on={moBoxes} kind="pop" trigger={code[i]}><Text style={s.boxT}>{code[i]}</Text></Fx> : <Text style={s.boxT} />}</View>)}
           </Pressable>
-          <TextInput ref={codeRef} value={code} onChangeText={t => { const c = t.replace(/\D/g, '').slice(0, 6); setCode(c); if (c.length === 6) verify(c); }} keyboardType="number-pad" maxLength={6} style={s.hidden} accessibilityLabel="Code input" autoComplete="one-time-code" textContentType="oneTimeCode" placeholder="6-digit code" />
-          {unlocked ? <Fx on={moOk} kind="spin" style={{ alignItems: 'center', marginTop: S.md }}><Text style={{ fontSize: 34 }} accessibilityLabel="Verified">🔓</Text></Fx> : null}
+          <TextInput ref={codeRef} value={code} onChangeText={t => { const c = t.replace(/\D/g, '').slice(0, 6); setCode(c); if (c.length === 6) verify(c); }} keyboardType="number-pad" maxLength={6} style={s.hidden} accessibilityLabel={$t("app.screens.SignIn.code_input", "Code input")} autoComplete="one-time-code" textContentType="oneTimeCode" placeholder="6-digit code" />
+          {unlocked ? <Fx on={moOk} kind="spin" style={{ alignItems: 'center', marginTop: S.md }}><Text style={{ fontSize: 34 }} accessibilityLabel={$t("app.screens.SignIn.verified_2", "Verified")}>🔓</Text></Fx> : null}
           <Btn title={busy ? 'Checking…' : 'Verify & continue'} icon="lock" disabled={busy || code.length !== 6} onPress={() => verify()} style={{ marginTop: S.lg }} />
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 14 }}>
-            <Pressable onPress={() => setStep('id')} style={s.link} hitSlop={8} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>Change</Text></Pressable>
+            <Pressable onPress={() => setStep('id')} style={s.link} hitSlop={8} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.change", "Change")}</Text></Pressable>
             <Pressable disabled={wait > 0} onPress={send} style={s.link} hitSlop={8} accessibilityRole="button" accessibilityState={{ disabled: wait > 0 }}><Text style={{ color: wait ? C.inkSoft : C.violet, fontWeight: '700' }}>{wait ? `Resend in ${wait}s` : 'Resend code'}</Text></Pressable>
           </View>
-          <Text style={[T.small, { marginTop: 10 }]}>Codes expire in 5 minutes and lock after 5 wrong tries.</Text>
-          <Pressable onPress={() => navigation.navigate('AccountRecovery')} accessibilityRole="link" style={{ marginTop: 10 }}><Text style={{ color: C.violet, fontWeight: '700' }}>Lost access to your email?</Text></Pressable>
-          <Pressable onPress={() => navigation.navigate('ContentHub')} accessibilityRole="link" style={{ marginTop: 10 }}><Text style={{ color: C.violet, fontWeight: '700' }}>Need help? Help centre</Text></Pressable>
+          <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.SignIn.codes_expire_in_5_minutes_and_lock_after_2", "Codes expire in 5 minutes and lock after 5 wrong tries.")}</Text>
+          <Pressable onPress={() => navigation.navigate('AccountRecovery')} accessibilityRole="link" style={{ marginTop: 10 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.lost_access_to_your_email", "Lost access to your email?")}</Text></Pressable>
+          <Pressable onPress={() => navigation.navigate('ContentHub')} accessibilityRole="link" style={{ marginTop: 10 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.need_help_help_centre", "Need help? Help centre")}</Text></Pressable>
         </>)}
         {/* The API server is a developer setting: release builds always talk to the build-time server (no phishing via a swapped URL). */}
-        {__DEV__ ? <Pressable onPress={() => setShowUrl(!showUrl)} style={{ marginTop: 18, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 }} hitSlop={8} accessibilityRole="button" accessibilityState={{ expanded: showUrl }}><Icon name="globe" size={16} color={C.inkSoft} /><Text style={T.small}>Server: {url}</Text></Pressable> : null}
+        {__DEV__ ? <Pressable onPress={() => setShowUrl(!showUrl)} style={{ marginTop: 18, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 }} hitSlop={8} accessibilityRole="button" accessibilityState={{ expanded: showUrl }}><Icon name="globe" size={16} color={C.inkSoft} /><Text style={T.small}>{$t("app.screens.SignIn.server", "Server:")} {url}</Text></Pressable> : null}
         {__DEV__ && showUrl ? (
           <Card style={{ marginTop: 10 }}>
-            <Field label="API server URL" value={url} onChangeText={setUrl} autoCapitalize="none" />
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Btn small kind="ghost" title="Test connection" onPress={test} />{ping ? <Tag label={ping.toUpperCase()} color={ping === 'Connected' ? '#0D795C' : C.danger} bg={ping === 'Connected' ? C.mintSoft : C.dangerSoft} /> : null}</View>
+            <Field label={$t("app.screens.SignIn.api_server_url", "API server URL")} value={url} onChangeText={setUrl} autoCapitalize="none" />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Btn small kind="ghost" title={$t("app.screens.SignIn.test_connection", "Test connection")} onPress={test} />{ping ? <Tag label={ping.toUpperCase()} color={ping === 'Connected' ? '#0D795C' : C.danger} bg={ping === 'Connected' ? C.mintSoft : C.dangerSoft} /> : null}</View>
           </Card>) : null}
-      {!adding && useConfig.getState().cfg.features.demoMode !== false ? <Btn kind="ghost" title="Peek offline with demo data" icon="eye" style={{ marginTop: 20 }} onPress={() => { sess.setMode('demo'); sess.setModule('social'); useStore.getState().finishOnboarding('', ''); navigation.reset({ index: 0, routes: [{ name: 'Main' }] }); }} /> : null}
+      {!adding && useConfig.getState().cfg.features.demoMode !== false ? <Btn kind="ghost" title={$t("app.screens.SignIn.peek_offline_with_demo_data", "Peek offline with demo data")} icon="eye" style={{ marginTop: 20 }} onPress={() => { sess.setMode('demo'); sess.setModule('social'); useStore.getState().finishOnboarding('', ''); navigation.reset({ index: 0, routes: [{ name: 'Main' }] }); }} /> : null}
         <MadeBy style={{ marginTop: 8 }} />
       </Screen>
       {toast}

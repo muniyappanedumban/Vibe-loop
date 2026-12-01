@@ -1,3 +1,4 @@
+import { t as $t } from '../lib/config';
 import { Fx, useMotion } from '../lib/motion';
 import { AppIconPicker } from '../components/AppIconPicker';
 import { useLiveSync } from '../lib/sync';
@@ -42,8 +43,8 @@ export function Notifications({ navigation }: any) {
   const loadOlder = () => { const last = every[every.length - 1]; if (!last) return; call<any>('GET', `/notices?before=${last.at}&limit=30`).then(r => { setOlder(o => [...o, ...r.items]); setMore(!!r.nextBefore); }).catch(e => show(e.message, 'err')); };
   return (
     <Screen onRefresh={() => import('../lib/sync').then(m => m.pullSync())}>
-      <Header title="Pings" sub={`${unreadNotices(st.notices as any, vault)} unread`} right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}><Pressable onPress={() => { st.readAll(); setSweep(x => x + 1); }} accessibilityRole="button" accessibilityLabel="Mark all read" hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>Mark all read</Text></Pressable><Pressable onPress={clearRead} accessibilityRole="button" accessibilityLabel="Clear read pings" hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>Clear read</Text></Pressable></View>} />
-      {soc.privacy?.privateAccount ? <Row icon="user" title="Follow requests" sub="Accept or decline who wants to follow you" onPress={() => navigation.navigate('FollowRequests')} /> : null}
+      <Header title={$t("app.screens.System.pings", "Pings")} sub={`${unreadNotices(st.notices as any, vault)} unread`} right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}><Pressable onPress={() => { st.readAll(); setSweep(x => x + 1); }} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.mark_all_read", "Mark all read")} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.System.mark_all_read", "Mark all read")}</Text></Pressable><Pressable onPress={clearRead} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.clear_read_pings", "Clear read pings")} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>{$t("app.screens.System.clear_read", "Clear read")}</Text></Pressable></View>} />
+      {soc.privacy?.privateAccount ? <Row icon="user" title={$t("app.screens.System.follow_requests", "Follow requests")} sub={$t("app.screens.System.accept_or_decline_who_wants_to_follow_yo", "Accept or decline who wants to follow you")} onPress={() => navigation.navigate('FollowRequests')} /> : null}
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.lg }}>{['all', 'unread', 'reaction', 'approval', 'earning', 'system'].map(k => <Chip key={k} label={k[0].toUpperCase() + k.slice(1)} active={f === k} onPress={() => setF(k)} />)}</View>
       {done ? <Fx on={moDone} kind="stamp" trigger={done} style={{ alignSelf: 'center', marginBottom: 8 }}><Icon name="check" size={22} color={C.mint} /></Fx> : null}
       <Fx on={moSweep && sweep > 0} kind="shimmer" trigger={sweep}>
@@ -54,12 +55,12 @@ export function Notifications({ navigation }: any) {
         </Pressable></Fx>
       ) : g.map(n => (
         <Fx key={n.id} on={moNew && !n.read} kind="drop"><Card style={{ marginBottom: 10, padding: 6, paddingHorizontal: 12, borderColor: n.read ? C.line : C.violet }} onPress={() => { st.readNotice(n.id); const m = (n as any).module; if (m === 'chat') switchModule(navigation, 'chat', n.route ? { screen: n.route, params: n.params } : undefined); else if (n.route && !REMOVED.has(n.route)) { const r = n.route === 'Profile' && (n.params as any)?.id ? 'CreatorProfile' : ROUTE_ALIAS[n.route] ?? n.route; if (['Home', 'Explore', 'Create', 'Motion', 'Profile'].includes(r)) navigation.navigate('Main', { screen: r, params: n.params }); else navigation.navigate(r, n.params); } }}>
-          <Row icon={(KIND[n.kind] ?? KIND.system).icon} tint={(KIND[n.kind] ?? KIND.system).tint} title={n.title} sub={`${(n as any).module === 'chat' ? 'Chat · ' : ''}${n.body} · ${ago(n.at)}`} right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{n.kind === 'follow' && (n.params as any)?.id && !soc.following.includes((n.params as any).id) && !soc.requested.includes((n.params as any).id) ? <Pressable onPress={() => { soc.follow((n.params as any).id); st.readNotice(n.id); }} hitSlop={8} accessibilityRole="button" accessibilityLabel="Follow back" style={{ backgroundColor: C.violet, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>Follow back</Text></Pressable> : null}{!n.read ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.pink }} /> : null}<Pressable accessibilityRole="button" onPress={() => remove(n.id)} hitSlop={10} accessibilityLabel="Delete ping"><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View>} />
+          <Row icon={(KIND[n.kind] ?? KIND.system).icon} tint={(KIND[n.kind] ?? KIND.system).tint} title={n.title} sub={`${(n as any).module === 'chat' ? 'Chat · ' : ''}${n.body} · ${ago(n.at)}`} right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{n.kind === 'follow' && (n.params as any)?.id && !soc.following.includes((n.params as any).id) && !soc.requested.includes((n.params as any).id) ? <Pressable onPress={() => { soc.follow((n.params as any).id); st.readNotice(n.id); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.follow_back", "Follow back")} style={{ backgroundColor: C.violet, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{$t("app.screens.System.follow_back", "Follow back")}</Text></Pressable> : null}{!n.read ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.pink }} /> : null}<Pressable accessibilityRole="button" onPress={() => remove(n.id)} hitSlop={10} accessibilityLabel={$t("app.screens.System.delete_ping", "Delete ping")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View>} />
         </Card></Fx>
       )))}
       </Fx>
-      {more && online() ? <Btn small kind="ghost" title="Load older pings" onPress={loadOlder} /> : null}
-      {!list.length ? <Text style={T.small}>No pings here.</Text> : null}
+      {more && online() ? <Btn small kind="ghost" title={$t("app.screens.System.load_older_pings", "Load older pings")} onPress={loadOlder} /> : null}
+      {!list.length ? <Text style={T.small}>{$t("app.screens.System.no_pings_here", "No pings here.")}</Text> : null}
     {toast}</Screen>
   );
 }
@@ -74,9 +75,9 @@ export function PushPrefsCard() {
   const [p, setP] = useState<{ categories: Record<string, boolean>; devices: number } | null>(null); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { if (online()) call<any>('GET', '/me/push-prefs').then(setP).catch(e => setErr(e.status === 404 ? 'Push settings arrive with the next server update.' : e.message)); }, []);
   const set = (k: string, v: boolean) => { if (!p) return; setRing(k + v); setP({ ...p, categories: { ...p.categories, [k]: v } }); call<any>('PUT', '/me/push-prefs', { [k]: v }).then(setP).catch(() => setP(p)); };
-  if (!online()) return <Card><Text style={T.small}>Sign in to choose which push notifications you get.</Text></Card>;
+  if (!online()) return <Card><Text style={T.small}>{$t("app.screens.System.sign_in_to_choose_which_push_notificatio", "Sign in to choose which push notifications you get.")}</Text></Card>;
   if (err) return <Card><Text style={T.small}>{err}</Text></Card>;
-  if (!p) return <Card><Text style={T.small}>Loading…</Text></Card>;
+  if (!p) return <Card><Text style={T.small}>{$t("app.screens.System.loading", "Loading…")}</Text></Card>;
   return (
     <Card>
       {PUSH_CATS.map(([k, icon, t, sub]) => <Row key={k} icon={icon} title={t} sub={sub} right={<Fx on={moBell && !!ring?.startsWith(k)} kind="wobble" trigger={ring}><Toggle value={p.categories[k] !== false} onChange={v => set(k, v)} label={t} /></Fx>} />)}
@@ -93,9 +94,9 @@ function SeoCard() {
   const toggle = (v: boolean) => { setD({ ...d, indexProfile: v }); call<any>('PUT', '/me/seo', { indexProfile: v }).then(setD).catch(() => setD(d)); };
   return (
     <Card style={{ marginBottom: 12 }}>
-      <Row icon="globe" title="Show my profile in search engines" sub={d.canIndex ? (d.indexProfile ? 'Google and AI search can show your public profile' : 'Off — your profile stays out of search engines') : (d.why ?? 'Not available for this account')}
-        right={<Toggle value={d.indexProfile && d.canIndex} onChange={v => d.canIndex && toggle(v)} label="Show my profile in search engines" />} />
-      {handle ? <Row icon="link" title="View my public page" sub="What people see on the web" onPress={() => Linking.openURL(`${base}/_site/@${handle.replace(/^@/, '')}`).catch(() => {})} /> : null}
+      <Row icon="globe" title={$t("app.screens.System.show_my_profile_in_search_engines", "Show my profile in search engines")} sub={d.canIndex ? (d.indexProfile ? 'Google and AI search can show your public profile' : 'Off — your profile stays out of search engines') : (d.why ?? 'Not available for this account')}
+        right={<Toggle value={d.indexProfile && d.canIndex} onChange={v => d.canIndex && toggle(v)} label={$t("app.screens.System.show_my_profile_in_search_engines", "Show my profile in search engines")} />} />
+      {handle ? <Row icon="link" title={$t("app.screens.System.view_my_public_page", "View my public page")} sub={$t("app.screens.System.what_people_see_on_the_web", "What people see on the web")} onPress={() => Linking.openURL(`${base}/_site/@${handle.replace(/^@/, '')}`).catch(() => {})} /> : null}
     </Card>
   );
 }
@@ -119,57 +120,57 @@ export function Settings({ route, navigation }: any) {
       <Screen onRefresh={() => import('../lib/sync').then(m => m.pullSync())}>
         <Header title={sec ? ({ account: "Account & security", privacy: "Privacy & data", notifications: "Notifications", creation: "Creation & costs", monetisation: "Monetisation", audit: "Audit trail" } as any)[sec] : "Control Room"} sub={sec ? "Control Room" : undefined} />
         {!sec ? <SectionsToolbar screen="Settings" /> : null}
-        {show_('account') ? <Grp deep={!!sec} i={0} id="account-security" title="Account & security">
+        {show_('account') ? <Grp deep={!!sec} i={0} id="account-security" title={$t("app.screens.System.account_security", "Account & security")}>
           <Card>
             <Row icon="user" title={st.user.name} sub={st.user.handle} />
-            <Row icon="shield" title="Security centre" sub="Sign-ins, devices, alerts and a security checkup" onPress={() => navigation.navigate('SecurityCenter')} />
-            <Row icon="lock" title="Two-factor sign-in" sub="Authenticator app + recovery codes" onPress={() => navigation.navigate('TwoFactor')} />
-            <Row icon="layers" title="Your devices" sub="Where you're signed in" onPress={() => navigation.navigate('Devices')} />
-            <Row icon="clock" title="Account activity" sub="Sign-ins and security changes" onPress={() => navigation.navigate('AccountActivity')} />
-            <Row icon="flag" title="Account standing" sub="Removed content, limits, appeals" onPress={() => navigation.navigate('AccountStanding')} />
-            <Row icon="download" title="Download my data" onPress={() => navigation.navigate('MyData')} />
-            <Row icon="close" tint={C.danger} title="Delete account" onPress={() => navigation.navigate('DeleteAccount')} />
+            <Row icon="shield" title={$t("app.screens.System.security_centre", "Security centre")} sub={$t("app.screens.System.sign_ins_devices_alerts_and_a_security_c", "Sign-ins, devices, alerts and a security checkup")} onPress={() => navigation.navigate('SecurityCenter')} />
+            <Row icon="lock" title={$t("app.screens.System.two_factor_sign_in", "Two-factor sign-in")} sub={$t("app.screens.System.authenticator_app_recovery_codes", "Authenticator app + recovery codes")} onPress={() => navigation.navigate('TwoFactor')} />
+            <Row icon="layers" title={$t("app.screens.System.your_devices", "Your devices")} sub={$t("app.screens.System.where_you_re_signed_in", "Where you're signed in")} onPress={() => navigation.navigate('Devices')} />
+            <Row icon="clock" title={$t("app.screens.System.account_activity", "Account activity")} sub={$t("app.screens.System.sign_ins_and_security_changes", "Sign-ins and security changes")} onPress={() => navigation.navigate('AccountActivity')} />
+            <Row icon="flag" title={$t("app.screens.System.account_standing", "Account standing")} sub={$t("app.screens.System.removed_content_limits_appeals", "Removed content, limits, appeals")} onPress={() => navigation.navigate('AccountStanding')} />
+            <Row icon="download" title={$t("app.screens.System.download_my_data", "Download my data")} onPress={() => navigation.navigate('MyData')} />
+            <Row icon="close" tint={C.danger} title={$t("app.screens.System.delete_account", "Delete account")} onPress={() => navigation.navigate('DeleteAccount')} />
           </Card>
         </Grp> : null}
-        {show_('privacy') ? <Grp deep={!!sec} i={1} id="privacy-data" title="Privacy & data">
+        {show_('privacy') ? <Grp deep={!!sec} i={1} id="privacy-data" title={$t("app.screens.System.privacy_data", "Privacy & data")}>
           <SeoCard />
           <Card style={{ marginBottom: 12 }}>
-            <Row icon="shield" title="Guardian consent" sub="For accounts under 18" onPress={() => navigation.navigate('GuardianConsent')} />
-            <Row icon="user" title="Nominee" sub="Someone who can act on your data if you can't" onPress={() => navigation.navigate('Nominee')} />
+            <Row icon="shield" title={$t("app.screens.System.guardian_consent", "Guardian consent")} sub={$t("app.screens.System.for_accounts_under_18", "For accounts under 18")} onPress={() => navigation.navigate('GuardianConsent')} />
+            <Row icon="user" title={$t("app.screens.System.nominee", "Nominee")} sub={$t("app.screens.System.someone_who_can_act_on_your_data_if_you_", "Someone who can act on your data if you can't")} onPress={() => navigation.navigate('Nominee')} />
           </Card>
           <Card>
-            <Row icon="eye" title="Muted & blocked" sub="Accounts, words and posts you've muted, hidden, restricted or blocked" onPress={() => navigation.navigate('MutedAndBlocked')} />
-            <Row icon="download" title="Download my data" onPress={() => navigation.navigate('MyData')} />
-            <Row icon="check" title="Consent records" sub="What you agreed to, and when" onPress={() => navigation.navigate('Consents')} />
-            <Row icon="trash" title="Request account deletion" tint={C.danger} onPress={() => { setAsk(x => !x); setTyped(''); }} />
+            <Row icon="eye" title={$t("app.screens.System.muted_blocked", "Muted & blocked")} sub={$t("app.screens.System.accounts_words_and_posts_you_ve_muted_hi", "Accounts, words and posts you've muted, hidden, restricted or blocked")} onPress={() => navigation.navigate('MutedAndBlocked')} />
+            <Row icon="download" title={$t("app.screens.System.download_my_data", "Download my data")} onPress={() => navigation.navigate('MyData')} />
+            <Row icon="check" title={$t("app.screens.System.consent_records", "Consent records")} sub={$t("app.screens.System.what_you_agreed_to_and_when", "What you agreed to, and when")} onPress={() => navigation.navigate('Consents')} />
+            <Row icon="trash" title={$t("app.screens.System.request_account_deletion", "Request account deletion")} tint={C.danger} onPress={() => { setAsk(x => !x); setTyped(''); }} />
             {ask ? <>
-              <Text style={[T.small, { marginBottom: 8 }]}>The VibeLoop team deletes your account after checking the request. This can’t be undone by you.</Text>
+              <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.System.the_vibeloop_team_deletes_your_account_a", "The VibeLoop team deletes your account after checking the request. This can’t be undone by you.")}</Text>
               <Field label={`Type your @ID (${handle}) to confirm`} value={typed} onChangeText={setTyped} autoCapitalize="none" placeholder={handle} />
               <Btn small kind="danger" title={sending ? 'Sending…' : 'Send deletion request'} disabled={sending || !confirmsHandle(typed, handle)} onPress={requestDeletion} />
             </> : null}
           </Card>
         </Grp> : null}
-        {show_('notifications') ? <Grp deep={!!sec} i={2} id="push-notifications" title="Push notifications">
+        {show_('notifications') ? <Grp deep={!!sec} i={2} id="push-notifications" title={$t("app.screens.System.push_notifications", "Push notifications")}>
           <PushPrefsCard />
         </Grp> : null}
         {show_('account') ? <AppIconPicker /> : null}
-        {show_('creation') ? <Grp deep={!!sec} i={3} id="creation-costs" title="Creation & costs">
+        {show_('creation') ? <Grp deep={!!sec} i={3} id="creation-costs" title={$t("app.screens.System.creation_costs", "Creation & costs")}>
           <Card>
-            <Text style={T.tiny}>UPLOAD QUALITY</Text>
+            <Text style={T.tiny}>{$t("app.screens.System.upload_quality", "UPLOAD QUALITY")}</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10, flexWrap: 'wrap' }}>{UPLOAD_QUALITY.map(o => <Chip key={o.key} label={o.label} active={uq.q === o.key} onPress={() => uq.set(o.key)} />)}</View>
             <Text style={[T.small, { marginBottom: 10 }]}>{UPLOAD_QUALITY.find(o => o.key === uq.q)?.sub}. {QUALITY_NOTE}</Text>
           </Card>
         </Grp> : null}
-        {show_('monetisation') ? <Grp deep={!!sec} i={4} id="monetisation" title="Monetisation">
+        {show_('monetisation') ? <Grp deep={!!sec} i={4} id="monetisation" title={$t("app.screens.System.monetisation", "Monetisation")}>
           <KycStatusCard navigation={navigation} />
           <Card>
-            <Row icon="cash" title="Minimum payout" sub="Set by VibeLoop. You see it, and your balance, where you cash out." onPress={() => navigation.navigate('Payout')} />
+            <Row icon="cash" title={$t("app.screens.System.minimum_payout", "Minimum payout")} sub={$t("app.screens.System.set_by_vibeloop_you_see_it_and_your_bala", "Set by VibeLoop. You see it, and your balance, where you cash out.")} onPress={() => navigation.navigate('Payout')} />
           </Card>
         </Grp> : null}
-        {show_('audit') ? <Grp deep={!!sec} i={5} id="audit-trail-this-device" title="Audit trail (this device)">
-          <Card>{st.audit.slice(0, 5).map(a => <Row key={a.id} icon="shield" title={a.action} sub={`${a.detail} · ${ago(a.at)}`} />)}{!st.audit.length ? <Text style={T.small}>No actions yet.</Text> : null}</Card>
+        {show_('audit') ? <Grp deep={!!sec} i={5} id="audit-trail-this-device" title={$t("app.screens.System.audit_trail_this_device", "Audit trail (this device)")}>
+          <Card>{st.audit.slice(0, 5).map(a => <Row key={a.id} icon="shield" title={a.action} sub={`${a.detail} · ${ago(a.at)}`} />)}{!st.audit.length ? <Text style={T.small}>{$t("app.screens.System.no_actions_yet", "No actions yet.")}</Text> : null}</Card>
         </Grp> : null}
-        {!sec && demo ? <Btn kind="ghost" title="Reset demo data" icon="undo" style={{ marginTop: S.xl }} onPress={() => { st.reset(); show('Demo data reset'); }} /> : null}
+        {!sec && demo ? <Btn kind="ghost" title={$t("app.screens.System.reset_demo_data", "Reset demo data")} icon="undo" style={{ marginTop: S.xl }} onPress={() => { st.reset(); show('Demo data reset'); }} /> : null}
         {!sec ? <MadeBy style={{ marginTop: 8 }} /> : null}
       </Screen>
       {toast}

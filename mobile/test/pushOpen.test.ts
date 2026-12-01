@@ -2,6 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mark, opening, SAYS, tapped } from '../src/lib/pushOpen.ts';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 test('the mark is the server’s', () => { assert.equal(mark('ExponentPushToken[abcDEF123_-xyz]', 'usr_0123456789ab'), 'dGA24eqfnzugbheTrHPIix'); assert.equal(mark('ExponentPushToken[q]', 'usr_riya'), '1iafmHBgQan3fDFpVPnBQP'); });   // the same two are in backend/tests/test_security_push.py
 test('and for any token and id what node’s own sha256 gives', () => { for (let i = 0; i < 300; i++) { const t = `ExponentPushToken[${'x'.repeat(i % 70)}${i}]`, id = 'usr_' + i; assert.equal(mark(t, id), createHash('sha256').update(`${t}:${id}`).digest('base64url').slice(0, 22)); } });
 const T = 'ExponentPushToken[t]';
@@ -16,8 +19,8 @@ test('it is never opened as somebody else', async () => {
 test('at the start: whose phone it is, is asked after the list has been read', async () => { const { s, tap } = phone({ ready: false, on: null, here: [], tick: (n: number) => { if (n === 3) Object.assign(s, { ready: true, on: 'B', here: ['A', 'B'] }); } }); await tap('1', d('A')); assert.deepEqual(s.log, ['switch A', 'A opens X']); });
 test('while the account changes it waits, and asks again afterwards', async () => { let go: any; const { s, tap } = phone({ after: (f: () => void) => { go = f; } }); const p = tap('1', d('B')); await new Promise(r => setTimeout(r, 5)); assert.deepEqual(s.log, []); s.on = 'A'; s.after = (f: () => void) => f(); go(); await p; assert.deepEqual(s.log, ['switch B', 'B opens X']); });
 test('two taps one after the other, the same tap once, none without a route', async () => { const { s, tap } = phone(); tap('1', d('A')); tap('1', d('A')); tap('2', d('B')); await tap('3', {}); assert.deepEqual(s.log, ['switch A', 'A opens X', 'switch B', 'B opens X']); });
-test('a cold-start tap waits for the saved accounts to be read (vibeloop5)', async () => { const fs = await import('node:fs'); const p = fs.readFileSync(new URL('../src/lib/push.ts', import.meta.url), 'utf8'); assert.match(p, /persist\?\.hasHydrated\?\.\(\)\) return false/); });
+test('a cold-start tap waits for the saved accounts to be read (vibeloop5)', async () => { const fs = await import('node:fs'); const p = __RFS(new URL('../src/lib/push.ts', import.meta.url), 'utf8'); assert.match(p, /persist\?\.hasHydrated\?\.\(\)\) return false/); });
 test('the session store keeps its persist middleware, so a tap is never stuck waiting (vibeloop5)', async () => {
-  const fs = await import('node:fs'); const a = fs.readFileSync(new URL('../src/lib/api.ts', import.meta.url), 'utf8');
+  const fs = await import('node:fs'); const a = __RFS(new URL('../src/lib/api.ts', import.meta.url), 'utf8');
   assert.match(a, /export const useSession = create<Session>\(\)\(persist\(/);
 });

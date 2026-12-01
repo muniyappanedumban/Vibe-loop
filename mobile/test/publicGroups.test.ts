@@ -1,7 +1,10 @@
 // R44 #2 public group CHATS (decision B): OFF by default, labelled apart from Hoods, fixed categories, join or ask, bans for admins.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { CATEGORIES, publicGroupsOn, joinResult, LABEL_GROUP, LABEL_HOOD, catLabel } from '../src/lib/publicGroups.ts';
-const read = (p: string) => fs.readFileSync(new URL('../src/' + p, import.meta.url), 'utf8');
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
+const read = (p: string) => __RFS(new URL('../src/' + p, import.meta.url), 'utf8');
 test('OFF unless exactly true; the twelve server categories', () => {
   assert.equal(publicGroupsOn({}), false); assert.equal(publicGroupsOn({ publicGroups: true }), true);
   assert.deepEqual([...CATEGORIES], ['friends', 'study', 'work', 'neighbourhood', 'hobbies', 'sports', 'music', 'faith', 'parents', 'health', 'local_business', 'other']);

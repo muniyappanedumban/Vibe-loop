@@ -1,3 +1,4 @@
+import { t as $t } from './config';
 import { DUR, SPRING } from '../theme/motionTokens';
 // #103 Motion kit — one place for the app's movement. Built on React Native Animated with the native driver (60 fps,
 // no extra native module). Every helper respects the system "Reduce Motion" setting: when it is on, things appear
@@ -59,7 +60,7 @@ export function CountUp({ value, format = (n: number) => String(Math.round(n)), 
 export function Skeleton({ w = '100%', h = 16, r = 10, style }: { w?: number | `${number}%`; h?: number; r?: number; style?: StyleProp<ViewStyle> }) {
   const rm = useReduceMotion(); const v = useRef(new Animated.Value(0.55)).current;
   useEffect(() => { if (rm) return; const loop = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: DUR.gentle, useNativeDriver: ND }), Animated.timing(v, { toValue: 0.55, duration: DUR.gentle, useNativeDriver: ND })])); loop.start(); return () => loop.stop(); }, [rm]);
-  return <Animated.View accessibilityLabel="Loading" style={[{ width: w as any, height: h, borderRadius: r, backgroundColor: '#E3E7F0', opacity: v }, style]} />;
+  return <Animated.View accessibilityLabel={$t("app.lib.motion.loading", "Loading")} style={[{ width: w as any, height: h, borderRadius: r, backgroundColor: '#E3E7F0', opacity: v }, style]} />;
 }
 /** A card-shaped skeleton for feeds and lists. */
 export function SkeletonCard({ media = true }: { media?: boolean }) {

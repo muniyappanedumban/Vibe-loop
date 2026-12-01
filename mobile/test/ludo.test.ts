@@ -1,6 +1,9 @@
 // R77 Ludo rules + board geometry.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { ludoNew, ludoRoll, ludoMove, movable, ringOf, cellOf, ringCells, HOME, SAFE } from '../src/lib/games16/ludo.ts';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 test('ring has 52 distinct squares and each colour starts 13 apart', () => {
   const r = ringCells(); assert.equal(r.length, 52); assert.equal(new Set(r.map(x => x.join())).size, 52);
   assert.deepEqual(r[0], [1, 6]); assert.deepEqual(r[13], [8, 1]); assert.deepEqual(r[26], [13, 8]); assert.deepEqual(r[39], [6, 13]);
@@ -21,11 +24,11 @@ test('exact roll home; all four home wins', () => {
 });
 test('every position has a board cell', () => { for (let c = 0; c < 4; c++) for (let r = -1; r <= HOME; r++) { const [x, y] = cellOf(c, r, 0); assert.ok(x >= 0 && x <= 14 && y >= 0 && y <= 14, `${c}/${r}`); } });
 test('games16 list: app copy equals the shared copy', () => {
-  const a = readFileSync(new URL('../src/lib/games16.json', import.meta.url), 'utf8'); const list = JSON.parse(a); assert.equal(list.length >= 10, true);
+  const a = __RFS(new URL('../src/lib/games16.json', import.meta.url), 'utf8'); const list = JSON.parse(a); assert.equal(list.length >= 10, true);
   for (const g of list) { assert.ok(/^[a-z]+2?$/.test(g.id)); assert.ok(g.play === 'turn' || g.play === 'realtime'); }
 });
 test('Ludo screen: switch exactly true, registered, opens from the hub and the web', () => {
-  const s = readFileSync(new URL('../src/screens/games16/Ludo.tsx', import.meta.url), 'utf8'); assert.match(s, /game_ludo === true/); assert.match(s, /if \(rm\) return apply\(\)/);
-  assert.match(readFileSync(new URL('../src/screens/GamesHub.tsx', import.meta.url), 'utf8'), /ludo: 'GameLudo'/);
-  assert.match(readFileSync(new URL('../src/lib/webTarget.ts', import.meta.url), 'utf8'), /'GameLudo'/);
+  const s = __RFS(new URL('../src/screens/games16/Ludo.tsx', import.meta.url), 'utf8'); assert.match(s, /game_ludo === true/); assert.match(s, /if \(rm\) return apply\(\)/);
+  assert.match(__RFS(new URL('../src/screens/GamesHub.tsx', import.meta.url), 'utf8'), /ludo: 'GameLudo'/);
+  assert.match(__RFS(new URL('../src/lib/webTarget.ts', import.meta.url), 'utf8'), /'GameLudo'/);
 });

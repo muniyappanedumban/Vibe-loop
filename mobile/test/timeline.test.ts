@@ -3,6 +3,9 @@ import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { hNew, add, move, resize, setHidden, setLocked, duplicate, remove, restore, undo, redo, onTrack, forRender, MIN_LEN } from '../src/lib/timeline.ts';
 import { toSrt, toVtt, bilingual } from '../src/lib/subtitles.ts';
 import { parse, apply } from '../src/lib/editCommands.ts';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 test('elements: add, move (clamped), resize (min length), hide, lock, duplicate, soft delete + restore, undo/redo', () => {
   let h = hNew(20); h = add(h, { id: 'a', track: 'captions', start: 2, end: 5, label: 'Hook' });
   h = move(h, 'a', 100); assert.deepEqual([h.now.els[0].start, h.now.els[0].end], [17, 20]);
@@ -28,6 +31,6 @@ test('commands are rules, not guesses; only the asked thing changes; undo works'
   assert.equal(apply(h, parse('what is this')).h, h);
 });
 test('the timeline screen is OFF unless videoTimeline is exactly true, and Hush stays private', async () => {
-  const fs = await import('node:fs'); const s = fs.readFileSync(new URL('../src/screens/VideoTimeline.tsx', import.meta.url), 'utf8');
+  const fs = await import('node:fs'); const s = __RFS(new URL('../src/screens/VideoTimeline.tsx', import.meta.url), 'utf8');
   assert.match(s, /features\.videoTimeline === true/); assert.match(s, /Hush: private, your own media only/); assert.doesNotMatch(s, /'POST'|\bcall\(/);   // the screen sends nothing to the server
 });

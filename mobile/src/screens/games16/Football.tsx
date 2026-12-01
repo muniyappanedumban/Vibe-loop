@@ -1,6 +1,7 @@
 // R77/R79 first playable: Football penalty shoot-out, behind-the-shooter 2.5D view drawn in code (floodlit stadium, goal with net, the keeper,
 // the ball on the spot). Tap where to shoot, then stop the power meter. The keeper is the computer at the hardest setting; no difficulty UI.
 // Two players take turns against the keeper (5 each, then sudden death). Reduce Motion: the result shows at once. Switch: chatGames AND game_football (OFF).
+import { t as $t } from '../../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, useWindowDimensions } from 'react-native';
 import Svg, { Rect, Circle, G, Line, Path, Ellipse, Defs, LinearGradient, RadialGradient, Stop, Text as SText } from 'react-native-svg';
@@ -26,7 +27,7 @@ export function GameFootball() {
     const loop = () => { setT(Date.now() - t0.current); raf.current = requestAnimationFrame(loop); }; raf.current = requestAnimationFrame(loop);
     return () => { if (raf.current != null) cancelAnimationFrame(raf.current); }; }, [phase]);
   useEffect(() => { if (phase === 'fly' && t >= DUR.slow) setPhase('done'); if (phase === 'done' && t >= DUR.longer) { setPhase('aim'); setAim(null); } }, [t, phase]);
-  if (!on) return <Screen><Text style={T.small}>This game is turned off by VibeLoop.</Text></Screen>;
+  if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Football.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
 
   // Goal in perspective: posts at gx0..gx1, crossbar gy0, goal line gy1.
   const gx0 = W * 0.16, gx1 = W * 0.84, gy0 = H * 0.22, gy1 = H * 0.52; const gw = gx1 - gx0, gh = gy1 - gy0;
@@ -79,13 +80,13 @@ export function GameFootball() {
       {phase === 'aim' && s.winner == null ? <View style={{ position: 'absolute', left: 0, top: 0, width: W, height: H }} pointerEvents="box-none">{[0, 1, 2].flatMap(c => [0, 1, 2].map(r => { const z = { col: c, row: r } as Zone; const p = zc(z); const d = Math.min(gw, gh) / 3.5;
         return <Pressable key={`zp${c}${r}`} accessibilityRole="button" accessibilityLabel={`Shoot ${['top', 'middle', 'bottom'][r]} ${['left', 'centre', 'right'][c]}`} onPress={() => { setAim(z); setPhase('power'); }} style={{ position: 'absolute', left: p.x - d / 2, top: p.y - d / 2, width: d, height: d, borderRadius: d / 2 }} />; }))}</View> : null}
     </View>
-    {phase === 'power' ? <Pressable accessibilityRole="button" accessibilityLabel="Shoot" onPress={() => shoot(v)} style={{ marginTop: S.sm }}>
-      <Text style={T.small}>Power: tap to strike. Too much sends it over or off the post.</Text>
+    {phase === 'power' ? <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.games16.Football.shoot", "Shoot")} onPress={() => shoot(v)} style={{ marginTop: S.sm }}>
+      <Text style={T.small}>{$t("app.screens.games16.Football.power_tap_to_strike_too_much_sends_it_ov", "Power: tap to strike. Too much sends it over or off the post.")}</Text>
       <View style={{ height: 18, borderRadius: 9, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, overflow: 'hidden', marginTop: 4 }}>
         <View style={{ position: 'absolute', left: '70%', width: '22%', top: 0, bottom: 0, backgroundColor: '#E6F6EC' }} /><View style={{ width: `${Math.round(v * 100)}%`, height: '100%', backgroundColor: v > 0.92 ? '#E5484D' : v > 0.7 ? '#30A46C' : '#F5A524' }} /></View></Pressable> : null}
     <Text style={[T.body, { textAlign: 'center', marginTop: S.sm, fontWeight: '700' }]}>{s.winner != null ? `${names[s.winner]} wins the shoot-out!` : phase === 'aim' ? `${names[shooter]}: tap where to shoot` : phase === 'power' ? 'Now set the power' : ''}</Text>
-    {phase === 'power' ? <Btn title="Shoot!" onPress={() => shoot(v)} style={{ marginTop: S.sm }} /> : null}
-    {s.winner != null ? <Btn kind="ghost" title="New shoot-out" onPress={() => { setS(shootoutNew()); setLast(null); setAim(null); setPhase('aim'); setParty(false); }} style={{ marginTop: S.sm }} /> : null}
+    {phase === 'power' ? <Btn title={$t("app.screens.games16.Football.shoot_2", "Shoot!")} onPress={() => shoot(v)} style={{ marginTop: S.sm }} /> : null}
+    {s.winner != null ? <Btn kind="ghost" title={$t("app.screens.games16.Football.new_shoot_out", "New shoot-out")} onPress={() => { setS(shootoutNew()); setLast(null); setAim(null); setPhase('aim'); setParty(false); }} style={{ marginTop: S.sm }} /> : null}
     <Celebrate show={party} emoji={['⚽', '🏆', '🎉']} onDone={() => setParty(false)} />
   </View></Screen>;
 }

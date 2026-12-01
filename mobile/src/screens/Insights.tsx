@@ -1,3 +1,4 @@
+import { t as $t } from '../lib/config';
 import { CollapsibleSection } from '../components/Collapsible';
 // vibeloop3 feature screens: Wellbeing, Blink archive + highlights, Creator insights, Privacy dashboard, Copyright.
 // All talk to the server (signed in only); offline they show a short explanation instead of fake data.
@@ -39,20 +40,20 @@ export function Wellbeing() {
     try { prefs.setData(await call('PUT', '/me/wellbeing', patch)); st.reload(); show('Saved'); } catch (e: any) { show(e.message, 'err'); }
   };
   const p = prefs.data; const s = st.data;
-  if (prefs.err) return <Screen><Header title="Wellbeing" /><Empty text={prefs.err} /></Screen>;
-  if (!p || !s) return <Screen><Header title="Wellbeing" /><Empty text="Loading…" /></Screen>;
+  if (prefs.err) return <Screen><Header title={$t("app.screens.Insights.wellbeing", "Wellbeing")} /><Empty text={prefs.err} /></Screen>;
+  if (!p || !s) return <Screen><Header title={$t("app.screens.Insights.wellbeing", "Wellbeing")} /><Empty text="Loading…" /></Screen>;
   const max = Math.max(1, ...s.days.map((d: any) => d.minutes), p.dailyLimitMin || 0);
   return (
     <Screen>
-      <Header title="Wellbeing" sub="Your time, your rules. Only you can see this." />
+      <Header title={$t("app.screens.Insights.wellbeing", "Wellbeing")} sub={$t("app.screens.Insights.your_time_your_rules_only_you_can_see_th", "Your time, your rules. Only you can see this.")} />
       <Card>
-        <Text style={T.tiny}>TODAY</Text>
+        <Text style={T.tiny}>{$t("app.screens.Insights.today", "TODAY")}</Text>
         <Text style={[T.h1, { marginTop: 4 }]}>{fmtMin(s.minutesToday)}</Text>
         <Text style={T.small}>{p.dailyLimitMin ? `of your ${fmtMin(p.dailyLimitMin)} daily limit` : 'No daily limit set'} · 7-day average {fmtMin(s.averageMin)}</Text>
         {p.dailyLimitMin ? <View style={{ marginTop: 10 }}><Bar pct={Math.min(100, (100 * s.minutesToday) / p.dailyLimitMin)} color={s.limitReached ? C.danger : C.violet} /></View> : null}
         {s.nudges.map((n: string) => <Text key={n} style={[T.body, { marginTop: 8, color: s.limitReached ? C.danger : C.ink }]}>{n}</Text>)}
         <View style={[st2.chips, { marginTop: 10 }]}>{([7, 30] as const).map(n => <Chip key={n} label={`${n} days`} active={span === n} onPress={() => setSpan(n)} />)}</View>
-        {s.split && (s.split.glow || s.split.hush) ? <Text style={[T.small, { marginTop: 6 }]}>Last {span} days · Glow {fmtMin(s.split.glow)} · Hush {fmtMin(s.split.hush)}{s.busiestDay ? ` · busiest day ${s.busiestDay.slice(5)}` : ''}</Text> : null}
+        {s.split && (s.split.glow || s.split.hush) ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Insights.last", "Last")} {span} {$t("app.screens.Insights.days_glow", "days · Glow")} {fmtMin(s.split.glow)} · Hush {fmtMin(s.split.hush)}{s.busiestDay ? ` · busiest day ${s.busiestDay.slice(5)}` : ''}</Text> : null}
         <View style={st2.week}>
           {s.days.map((d: any) => (
             <View key={d.day} style={{ flex: 1, alignItems: 'center' }} accessibilityLabel={`${d.day}: ${fmtMin(d.minutes)}`}>
@@ -62,22 +63,22 @@ export function Wellbeing() {
           ))}
         </View>
       </Card>
-      <CollapsibleSection screen="Wellbeing" id="daily-limit" index={0} title="Daily limit">
+      <CollapsibleSection screen="Wellbeing" id="daily-limit" index={0} title={$t("app.screens.Insights.daily_limit", "Daily limit")}>
         <View style={st2.chips}>{LIMITS.map(m => <Chip key={m} label={m ? fmtMin(m) : 'Off'} active={p.dailyLimitMin === m} onPress={() => save({ dailyLimitMin: m })} />)}</View>
       </CollapsibleSection>
-      <CollapsibleSection screen="Wellbeing" id="take-a-break-reminder" index={1} title="Take-a-break reminder">
+      <CollapsibleSection screen="Wellbeing" id="take-a-break-reminder" index={1} title={$t("app.screens.Insights.take_a_break_reminder", "Take-a-break reminder")}>
         <View style={st2.chips}>{BREAKS.map(m => <Chip key={m} label={m ? `Every ${m}m` : 'Off'} active={p.breakReminderMin === m} onPress={() => save({ breakReminderMin: m })} />)}</View>
       </CollapsibleSection>
-      <CollapsibleSection screen="Wellbeing" id="bedtime" index={2} title="Bedtime">
+      <CollapsibleSection screen="Wellbeing" id="bedtime" index={2} title={$t("app.screens.Insights.bedtime", "Bedtime")}>
         <View style={st2.chips}>{BEDTIMES.map(b => {
           const active = b.v ? p.bedtime?.startMin === b.v.startMin && p.bedtime?.endMin === b.v.endMin : !p.bedtime;
           return <Chip key={b.label} label={b.label} active={active} onPress={() => save(b.v ? { bedtime: b.v } : { clearBedtime: true })} />;
         })}</View>
-        {p.bedtime ? <Text style={[T.small, { marginTop: 6 }]}>Quiet from {hhmm(p.bedtime.startMin)} to {hhmm(p.bedtime.endMin)}{s.bedtimeNow ? ' · on now' : ''}</Text> : null}
+        {p.bedtime ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Insights.quiet_from", "Quiet from")} {hhmm(p.bedtime.startMin)} {$t("app.screens.Insights.to", "to")} {hhmm(p.bedtime.endMin)}{s.bedtimeNow ? ' · on now' : ''}</Text> : null}
       </CollapsibleSection>
       <Card style={{ marginTop: S.md }}>
-        <Row title="Quiet mode" sub="Hold notifications until you turn this off" right={<Toggle label="Quiet mode" value={!!p.quietMode} onChange={v => save({ quietMode: v })} />} />
-        <Row title="Daily digest" sub="One summary a day instead of every ping" right={<Toggle label="Daily digest" value={p.digest === 'daily'} onChange={v => save({ digest: v ? 'daily' : 'off' })} />} />
+        <Row title={$t("app.screens.Insights.quiet_mode", "Quiet mode")} sub={$t("app.screens.Insights.hold_notifications_until_you_turn_this_o", "Hold notifications until you turn this off")} right={<Toggle label={$t("app.screens.Insights.quiet_mode", "Quiet mode")} value={!!p.quietMode} onChange={v => save({ quietMode: v })} />} />
+        <Row title={$t("app.screens.Insights.daily_digest", "Daily digest")} sub={$t("app.screens.Insights.one_summary_a_day_instead_of_every_ping", "One summary a day instead of every ping")} right={<Toggle label={$t("app.screens.Insights.daily_digest", "Daily digest")} value={p.digest === 'daily'} onChange={v => save({ digest: v ? 'daily' : 'off' })} />} />
       </Card>
       {toast}
     </Screen>
@@ -101,12 +102,12 @@ export function BlinkArchive({ navigation }: any) {
   };
   return (
     <Screen>
-      <Header title="Blink archive" sub="Every Blink you posted, even after it expired. Only you see this." right={<Btn small kind="ghost" title="Highlights" onPress={() => navigation.navigate('Highlights')} />} />
+      <Header title={$t("app.screens.Insights.blink_archive", "Blink archive")} sub={$t("app.screens.Insights.every_blink_you_posted_even_after_it_exp", "Every Blink you posted, even after it expired. Only you see this.")} right={<Btn small kind="ghost" title={$t("app.screens.Insights.highlights", "Highlights")} onPress={() => navigation.navigate('Highlights')} />} />
       {err ? <LoadState err={err} onRetry={online() ? () => load() : undefined} /> : null}
       {picked.length ? (
         <Card style={{ marginBottom: S.md }}>
-          <Field label={`New highlight · ${picked.length} selected`} value={title} onChangeText={setTitle} placeholder="Name it (e.g. Goa trip)" maxLength={40} />
-          <Btn title="Save highlight" icon="star" onPress={create} />
+          <Field label={`New highlight · ${picked.length} selected`} value={title} onChangeText={setTitle} placeholder={$t("app.screens.Insights.name_it_e_g_goa_trip", "Name it (e.g. Goa trip)")} maxLength={40} />
+          <Btn title={$t("app.screens.Insights.save_highlight", "Save highlight")} icon="star" onPress={create} />
         </Card>
       ) : null}
       <View style={st2.grid}>
@@ -119,8 +120,8 @@ export function BlinkArchive({ navigation }: any) {
         ))}
       </View>
       {loading && !items.length ? <LoadState loading /> : !items.length && !err ? <Empty text="No Blinks yet." /> : null}
-      {next ? <Btn kind="ghost" title="Load older" onPress={() => load(next)} style={{ marginTop: S.md }} /> : null}
-      <Text style={[T.small, { marginTop: S.md }]}>Tap Blinks to select them for a highlight. Long-press a live Blink to add stickers.</Text>
+      {next ? <Btn kind="ghost" title={$t("app.screens.Insights.load_older", "Load older")} onPress={() => load(next)} style={{ marginTop: S.md }} /> : null}
+      <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.Insights.tap_blinks_to_select_them_for_a_highligh", "Tap Blinks to select them for a highlight. Long-press a live Blink to add stickers.")}</Text>
       {toast}
     </Screen>
   );
@@ -134,21 +135,21 @@ export function Highlights({ navigation, route }: any) {
   const move = async (id: string, position: number) => { try { await call('PATCH', `/me/highlights/${id}`, { position: Math.max(0, position) }); h.reload(); } catch (e: any) { show(e.message, 'err'); } };
   return (
     <Screen>
-      <Header title="Highlights" sub={mine ? 'Collections of your Blinks shown on your profile' : 'Pinned Blinks'} right={mine ? <Btn small title="New" icon="plus" onPress={() => navigation.navigate('BlinkArchive')} /> : undefined} />
+      <Header title={$t("app.screens.Insights.highlights", "Highlights")} sub={mine ? 'Collections of your Blinks shown on your profile' : 'Pinned Blinks'} right={mine ? <Btn small title={$t("app.screens.Insights.new", "New")} icon="plus" onPress={() => navigation.navigate('BlinkArchive')} /> : undefined} />
       {h.err ? <Empty text={h.err} /> : null}
       {(h.data ?? []).map((x: any) => (
         <Card key={x.id} style={{ marginBottom: S.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <View style={[st2.cover, { backgroundColor: `hsl(${x.hue}, 70%, 60%)` }]}><Text style={st2.coverText} numberOfLines={2}>{x.cover?.text ?? x.title}</Text></View>
-            <View style={{ flex: 1 }}><Text style={T.h3}>{x.title}</Text><Text style={T.small}>{x.count} Blink{x.count === 1 ? '' : 's'}</Text></View>
+            <View style={{ flex: 1 }}><Text style={T.h3}>{x.title}</Text><Text style={T.small}>{x.count} {$t("app.screens.Insights.blink", "Blink")}{x.count === 1 ? '' : 's'}</Text></View>
           </View>
           <View style={{ flexDirection: 'row', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
             {x.items.slice(0, 8).map((b: any) => <View key={b.id} style={[st2.mini, { backgroundColor: `hsl(${b.hue}, 70%, 60%)` }]}><Text style={st2.miniText} numberOfLines={3}>{b.text}</Text></View>)}
           </View>
           {mine ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-            <Btn small kind="ghost" title="Move up" onPress={() => move(x.id, x.position - 1)} />
-            <Btn small kind="ghost" title="Move down" onPress={() => move(x.id, x.position + 1)} />
-            <Btn small kind="danger" title="Delete" onPress={() => remove(x.id)} />
+            <Btn small kind="ghost" title={$t("app.screens.Insights.move_up", "Move up")} onPress={() => move(x.id, x.position - 1)} />
+            <Btn small kind="ghost" title={$t("app.screens.Insights.move_down", "Move down")} onPress={() => move(x.id, x.position + 1)} />
+            <Btn small kind="danger" title={$t("app.screens.Insights.delete", "Delete")} onPress={() => remove(x.id)} />
           </View> : null}
         </Card>
       ))}
@@ -167,25 +168,25 @@ export function CreatorInsights() {
   const stat = (label: string, v: string | number) => <View style={st2.stat}><Text style={T.h3}>{v}</Text><Text style={T.tiny}>{label.toUpperCase()}</Text></View>;
   return (
     <Screen>
-      <Header title="Creator insights" sub="How your Glow posts are doing" />
+      <Header title={$t("app.screens.Insights.creator_insights", "Creator insights")} sub={$t("app.screens.Insights.how_your_glow_posts_are_doing", "How your Glow posts are doing")} />
       <View style={st2.chips}>{WINDOWS.map(w => <Chip key={w} label={`${w} days`} active={days === w} onPress={() => setDays(w)} />)}</View>
       {a.err ? <Empty text={a.err} /> : !d ? <Empty text="Loading…" /> : (<>
         <Card style={{ marginTop: S.md }}>
           <View style={st2.stats}>{stat('Posts', d.totals.posts)}{stat('Views', d.totals.views)}{d.totals.reach != null ? stat('Reach', d.totals.reach) : stat('Reactions', d.totals.reactions)}</View>
           <View style={st2.stats}>{d.totals.reach != null ? stat('Reactions', d.totals.reactions) : null}{stat('Comments', d.totals.comments)}{stat('Shares', d.totals.shares)}{stat('Saves', d.totals.saves)}</View>
-          {d.totals.reach != null ? <Text style={[T.small, { marginTop: 8 }]}>Reach = different people who opened your posts; views count every open.</Text> : null}
-          <Text style={[T.small, { marginTop: 8 }]}>Engagement rate {d.totals.engagementRate == null ? '—' : `${(d.totals.engagementRate * 100).toFixed(1)}%`}</Text>
+          {d.totals.reach != null ? <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.Insights.reach_different_people_who_opened_your_p", "Reach = different people who opened your posts; views count every open.")}</Text> : null}
+          <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.Insights.engagement_rate", "Engagement rate")} {d.totals.engagementRate == null ? '—' : `${(d.totals.engagementRate * 100).toFixed(1)}%`}</Text>
         </Card>
-        <CollapsibleSection screen="CreatorInsights" id="followers" index={0} title="Followers">
-          <Card><Text style={T.h3}>{d.followers.total} followers</Text><Text style={T.small}>+{d.followers.new} in the last {days} days</Text></Card>
+        <CollapsibleSection screen="CreatorInsights" id="followers" index={0} title={$t("app.screens.Insights.followers", "Followers")}>
+          <Card><Text style={T.h3}>{d.followers.total} {$t("app.screens.Insights.followers_2", "followers")}</Text><Text style={T.small}>+{d.followers.new} {$t("app.screens.Insights.in_the_last", "in the last")} {days} {$t("app.screens.Insights.days", "days")}</Text></Card>
         </CollapsibleSection>
-        <CollapsibleSection screen="CreatorInsights" id="earnings" index={1} title="Earnings">
+        <CollapsibleSection screen="CreatorInsights" id="earnings" index={1} title={$t("app.screens.Insights.earnings", "Earnings")}>
           <Card>
-            <Text style={T.h3}>{money(d.earnings.net, d.earnings.currency)} net</Text>
-            <Text style={T.small}>{money(d.earnings.gross)} gross · {money(d.earnings.fees)} fees · {d.earnings.orders} paid order{d.earnings.orders === 1 ? '' : 's'}</Text>
+            <Text style={T.h3}>{money(d.earnings.net, d.earnings.currency)} {$t("app.screens.Insights.net", "net")}</Text>
+            <Text style={T.small}>{money(d.earnings.gross)} {$t("app.screens.Insights.gross", "gross ·")} {money(d.earnings.fees)} {$t("app.screens.Insights.fees", "fees ·")} {d.earnings.orders} {$t("app.screens.Insights.paid_order", "paid order")}{d.earnings.orders === 1 ? '' : 's'}</Text>
           </Card>
         </CollapsibleSection>
-        <CollapsibleSection screen="CreatorInsights" id="top-posts" index={2} title="Top posts">
+        <CollapsibleSection screen="CreatorInsights" id="top-posts" index={2} title={$t("app.screens.Insights.top_posts", "Top posts")}>
           {(loadWeb(d.topPosts, web, setWeb), d.topPosts.length) ? d.topPosts.map((p: any) => <Row key={p.id} icon={p.kind === 'motion' ? 'film' : p.kind === 'thought' ? 'text' : 'image'} title={p.text || '(no caption)'} sub={`${p.views} views${webSplit(web[p.id])}${p.reach != null ? ` · ${p.reach} reached` : ''} · ${p.engagement} engagements · ${ago(p.at)}`} />) : <Empty text="No posts in this window." />}
         </CollapsibleSection>
         <Text style={[T.small, { marginTop: S.md }]}>{d.note}</Text>
@@ -200,31 +201,31 @@ export function PrivacyDashboard({ navigation }: any) {
   const d = useLoad<any>('/me/privacy/dashboard'); const x = d.data;
   return (
     <Screen>
-      <Header title="Privacy dashboard" sub="What we hold about you, and who can see what" />
+      <Header title={$t("app.screens.Insights.privacy_dashboard", "Privacy dashboard")} sub={$t("app.screens.Insights.what_we_hold_about_you_and_who_can_see_w", "What we hold about you, and who can see what")} />
       {d.err ? <Empty text={d.err} /> : !x ? <Empty text="Loading…" /> : (<>
-        <CollapsibleSection screen="PrivacyDashboard" id="your-data" index={0} title="Your data">
+        <CollapsibleSection screen="PrivacyDashboard" id="your-data" index={0} title={$t("app.screens.Insights.your_data", "Your data")}>
           <Card><View style={st2.dataGrid}>{Object.entries(x.data).map(([k, v]) => <View key={k} style={st2.dataCell}><Text style={T.h3}>{String(v)}</Text><Text style={T.tiny}>{(DATA_LABELS[k] ?? k).toUpperCase()}</Text></View>)}</View></Card>
         </CollapsibleSection>
-        <Card style={{ marginBottom: 12 }} onPress={() => navigation.navigate('Consents')}><Row icon="check" title="Consents" sub="Terms, Privacy and offers you agreed to — review or withdraw" /></Card>
-        <CollapsibleSection screen="PrivacyDashboard" id="your-privacy-settings" index={1} title="Your privacy settings">
+        <Card style={{ marginBottom: 12 }} onPress={() => navigation.navigate('Consents')}><Row icon="check" title={$t("app.screens.Insights.consents", "Consents")} sub={$t("app.screens.Insights.terms_privacy_and_offers_you_agreed_to_r", "Terms, Privacy and offers you agreed to — review or withdraw")} /></Card>
+        <CollapsibleSection screen="PrivacyDashboard" id="your-privacy-settings" index={1} title={$t("app.screens.Insights.your_privacy_settings", "Your privacy settings")}>
           <Card>{x.settings.map((s: any) => <Row key={s.key} title={s.label} right={<Tag label={String(s.value).toUpperCase()} />} />)}</Card>
-          <Btn kind="ghost" title="Change privacy settings" onPress={() => navigation.navigate('Settings', { section: 'privacy' })} style={{ marginTop: 8 }} />
+          <Btn kind="ghost" title={$t("app.screens.Insights.change_privacy_settings", "Change privacy settings")} onPress={() => navigation.navigate('Settings', { section: 'privacy' })} style={{ marginTop: 8 }} />
         </CollapsibleSection>
-        <CollapsibleSection screen="PrivacyDashboard" id="signed-in-devices" index={2} title="Signed-in devices">
+        <CollapsibleSection screen="PrivacyDashboard" id="signed-in-devices" index={2} title={$t("app.screens.Insights.signed_in_devices", "Signed-in devices")}>
           <Card>{x.sessions.map((s: any) => <Row key={s.id} icon="fingerprint" title={s.device} sub={`Last active ${ago(s.lastSeen)}`} />)}</Card>
-          <Btn kind="ghost" title="Manage devices" onPress={() => navigation.navigate('Devices')} style={{ marginTop: 8 }} />
+          <Btn kind="ghost" title={$t("app.screens.Insights.manage_devices", "Manage devices")} onPress={() => navigation.navigate('Devices')} style={{ marginTop: 8 }} />
         </CollapsibleSection>
-        {x.blinkViews.length ? <CollapsibleSection screen="PrivacyDashboard" id="who-saw-your-blinks-last-days" index={3} title="Who saw your Blinks (last 7 days)">
+        {x.blinkViews.length ? <CollapsibleSection screen="PrivacyDashboard" id="who-saw-your-blinks-last-days" index={3} title={$t("app.screens.Insights.who_saw_your_blinks_last_7_days", "Who saw your Blinks (last 7 days)")}>
           <Card>{x.blinkViews.map((b: any) => <Row key={b.id} icon="eye" title={b.text || 'Blink'} sub={`${b.viewers} viewer${b.viewers === 1 ? '' : 's'} · ${ago(b.at)}`} />)}</Card>
         </CollapsibleSection> : null}
-        {x.securityEvents.length ? <CollapsibleSection screen="PrivacyDashboard" id="recent-account-activity" index={4} title="Recent account activity">
+        {x.securityEvents.length ? <CollapsibleSection screen="PrivacyDashboard" id="recent-account-activity" index={4} title={$t("app.screens.Insights.recent_account_activity", "Recent account activity")}>
           <Card>{x.securityEvents.map((e: any, i: number) => <Row key={i} icon="shield" title={e.kind} sub={`${e.detail} · ${ago(e.at)}`} />)}</Card>
         </CollapsibleSection> : null}
-        <CollapsibleSection screen="PrivacyDashboard" id="your-controls" index={5} title="Your controls">
+        <CollapsibleSection screen="PrivacyDashboard" id="your-controls" index={5} title={$t("app.screens.Insights.your_controls", "Your controls")}>
           <Card>
-            <Row icon="download" title="Download my data" onPress={() => navigation.navigate('MyData')} />
-            <Row icon="trash" tint={C.danger} title="Delete my account" onPress={() => navigation.navigate('DeleteAccount')} />
-            <Row icon="clock" title="Wellbeing" sub="Daily limit, bedtime, quiet mode" onPress={() => navigation.navigate('Wellbeing')} />
+            <Row icon="download" title={$t("app.screens.Insights.download_my_data", "Download my data")} onPress={() => navigation.navigate('MyData')} />
+            <Row icon="trash" tint={C.danger} title={$t("app.screens.Insights.delete_my_account", "Delete my account")} onPress={() => navigation.navigate('DeleteAccount')} />
+            <Row icon="clock" title={$t("app.screens.Insights.wellbeing", "Wellbeing")} sub={$t("app.screens.Insights.daily_limit_bedtime_quiet_mode", "Daily limit, bedtime, quiet mode")} onPress={() => navigation.navigate('Wellbeing')} />
           </Card>
         </CollapsibleSection>
         {x.notes.map((n: string) => <Text key={n} style={[T.small, { marginTop: 8 }]}>{n}</Text>)}
@@ -245,26 +246,26 @@ export function Copyright({ navigation }: any) {
   const x = d.data;
   return (
     <Screen>
-      <Header title="Copyright" sub="Notices you filed and notices about your posts" right={<Btn small title="Report" icon="flag" onPress={() => navigation.navigate('CopyrightReport')} />} />
+      <Header title={$t("app.screens.Insights.copyright", "Copyright")} sub={$t("app.screens.Insights.notices_you_filed_and_notices_about_your", "Notices you filed and notices about your posts")} right={<Btn small title={$t("app.screens.Insights.report", "Report")} icon="flag" onPress={() => navigation.navigate('CopyrightReport')} />} />
       {d.err ? <Empty text={d.err} /> : !x ? <Empty text="Loading…" /> : (<>
-        <CollapsibleSection screen="Copyright" id="about-your-posts" index={0} title="About your posts">
+        <CollapsibleSection screen="Copyright" id="about-your-posts" index={0} title={$t("app.screens.Insights.about_your_posts", "About your posts")}>
           {x.againstMe.length ? x.againstMe.map((n: any) => (
             <Card key={n.id} style={{ marginBottom: S.sm }}>
               <Text style={T.h3}>{STATUS[n.status] ?? n.status}</Text>
-              <Text style={T.small}>Claim by {n.claimantName} · {ago(n.at)}</Text>
+              <Text style={T.small}>{$t("app.screens.Insights.claim_by", "Claim by")} {n.claimantName} · {ago(n.at)}</Text>
               <Text style={[T.body, { marginTop: 6 }]} numberOfLines={3}>{n.work}</Text>
-              {n.decisionNote ? <Text style={[T.small, { marginTop: 4 }]}>Note: {n.decisionNote}</Text> : null}
-              {n.status === 'taken_down' ? <Btn small kind="ghost" title="Send a counter-notice" onPress={() => setCounterFor(n.id)} style={{ marginTop: 8 }} /> : null}
+              {n.decisionNote ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Insights.note", "Note:")} {n.decisionNote}</Text> : null}
+              {n.status === 'taken_down' ? <Btn small kind="ghost" title={$t("app.screens.Insights.send_a_counter_notice", "Send a counter-notice")} onPress={() => setCounterFor(n.id)} style={{ marginTop: 8 }} /> : null}
               {counterFor === n.id ? <View style={{ marginTop: 10 }}>
-                <Field label="Why the removal was a mistake" value={stmt} onChangeText={setStmt} multiline maxLength={2000} placeholder="I made this myself / I have permission because…" />
-                <Field label="Your full name as signature" value={sig} onChangeText={setSig} maxLength={120} />
-                <Text style={[T.small, { marginBottom: 8 }]}>By sending, you state in good faith that the post was removed by mistake and agree to be contacted about this claim.</Text>
-                <Btn title="Send counter-notice" disabled={stmt.trim().length < 20 || sig.trim().length < 2} onPress={sendCounter} />
+                <Field label={$t("app.screens.Insights.why_the_removal_was_a_mistake", "Why the removal was a mistake")} value={stmt} onChangeText={setStmt} multiline maxLength={2000} placeholder={$t("app.screens.Insights.i_made_this_myself_i_have_permission_bec", "I made this myself / I have permission because…")} />
+                <Field label={$t("app.screens.Insights.your_full_name_as_signature", "Your full name as signature")} value={sig} onChangeText={setSig} maxLength={120} />
+                <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.Insights.by_sending_you_state_in_good_faith_that_", "By sending, you state in good faith that the post was removed by mistake and agree to be contacted about this claim.")}</Text>
+                <Btn title={$t("app.screens.Insights.send_counter_notice", "Send counter-notice")} disabled={stmt.trim().length < 20 || sig.trim().length < 2} onPress={sendCounter} />
               </View> : null}
             </Card>
           )) : <Empty text="No copyright notices about your posts." />}
         </CollapsibleSection>
-        <CollapsibleSection screen="Copyright" id="notices-you-filed" index={1} title="Notices you filed">
+        <CollapsibleSection screen="Copyright" id="notices-you-filed" index={1} title={$t("app.screens.Insights.notices_you_filed", "Notices you filed")}>
           {x.filed.length ? x.filed.map((n: any) => <Row key={n.id} icon="flag" title={STATUS[n.status] ?? n.status} sub={`${n.work.slice(0, 80)} · ${ago(n.at)}`} />) : <Empty text="You haven't filed any." />}
         </CollapsibleSection>
       </>)}
@@ -286,17 +287,17 @@ export function CopyrightReport({ navigation, route }: any) {
   };
   return (
     <Screen>
-      <Header title="Report copyright" sub="For your own original work only. False claims can be penalised." />
-      <Field label="Post ID" value={postId} onChangeText={setPostId} autoCapitalize="none" placeholder="From the post's ⋯ menu → Copy ID" />
-      <Field label="Your full name" value={name} onChangeText={setName} maxLength={120} />
-      <Field label="Contact email (seen by our team only)" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" maxLength={200} />
-      <Field label="Your original work" value={work} onChangeText={setWork} multiline maxLength={2000} placeholder="Describe it and link to where it was first published" />
+      <Header title={$t("app.screens.Insights.report_copyright", "Report copyright")} sub={$t("app.screens.Insights.for_your_own_original_work_only_false_cl", "For your own original work only. False claims can be penalised.")} />
+      <Field label={$t("app.screens.Insights.post_id", "Post ID")} value={postId} onChangeText={setPostId} autoCapitalize="none" placeholder={$t("app.screens.Insights.from_the_post_s_menu_copy_id", "From the post's ⋯ menu → Copy ID")} />
+      <Field label={$t("app.screens.Insights.your_full_name", "Your full name")} value={name} onChangeText={setName} maxLength={120} />
+      <Field label={$t("app.screens.Insights.contact_email_seen_by_our_team_only", "Contact email (seen by our team only)")} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" maxLength={200} />
+      <Field label={$t("app.screens.Insights.your_original_work", "Your original work")} value={work} onChangeText={setWork} multiline maxLength={2000} placeholder={$t("app.screens.Insights.describe_it_and_link_to_where_it_was_fir", "Describe it and link to where it was first published")} />
       <Card>
-        <Row title="I believe in good faith this use isn't authorised by me, my agent or the law" right={<Toggle label="Good faith" value={gf} onChange={setGf} />} />
-        <Row title="This notice is accurate, and I own (or may act for the owner of) the work" right={<Toggle label="Accurate" value={acc} onChange={setAcc} />} />
+        <Row title={$t("app.screens.Insights.i_believe_in_good_faith_this_use_isn_t_a", "I believe in good faith this use isn't authorised by me, my agent or the law")} right={<Toggle label={$t("app.screens.Insights.good_faith", "Good faith")} value={gf} onChange={setGf} />} />
+        <Row title={$t("app.screens.Insights.this_notice_is_accurate_and_i_own_or_may", "This notice is accurate, and I own (or may act for the owner of) the work")} right={<Toggle label={$t("app.screens.Insights.accurate", "Accurate")} value={acc} onChange={setAcc} />} />
       </Card>
-      <Field label="Signature (type your full name)" value={sig} onChangeText={setSig} maxLength={120} style={{ marginTop: S.md }} />
-      <Btn title="File notice" icon="flag" disabled={!ok} onPress={send} />
+      <Field label={$t("app.screens.Insights.signature_type_your_full_name", "Signature (type your full name)")} value={sig} onChangeText={setSig} maxLength={120} style={{ marginTop: S.md }} />
+      <Btn title={$t("app.screens.Insights.file_notice", "File notice")} icon="flag" disabled={!ok} onPress={send} />
       {toast}
     </Screen>
   );

@@ -1,6 +1,7 @@
 // R77 first playable: Gilli-Danda (new style, id gillidanda2), side view drawn in code: village ground at dusk, the batter with the danda,
 // three fielders, the gilli's flight. Two timing taps (pop, then strike). The meters ARE the game, so they run even with Reduce Motion;
 // the flight then lands at once. Switch: chatGames AND game_gillidanda2 (OFF). The old Gilli screen stays (OFF), untouched.
+import { t as $t } from '../../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, useWindowDimensions } from 'react-native';
 import Svg, { Rect, Circle, G, Line, Path, Ellipse, Defs, LinearGradient, Stop, Text as SText } from 'react-native-svg';
@@ -36,7 +37,7 @@ export function GameGilliDanda() {
     const loop = () => { setT(Date.now() - t0.current); raf.current = requestAnimationFrame(loop); }; raf.current = requestAnimationFrame(loop);
     return () => { if (raf.current != null) cancelAnimationFrame(raf.current); }; }, [phase]);
   useEffect(() => { if (phase === 'fly' && fly && t / 1000 >= fly.h.flight) { const n = record(m, fly.h); setM(n); setPhase('ready'); if (n.over) setParty(true); } }, [t, phase]);
-  if (!on) return <Screen><Text style={T.small}>This game is turned off by VibeLoop.</Text></Screen>;
+  if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.GilliDanda.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
   const v = meter(t);
   const tap = () => {
     if (m.over) return;
@@ -70,10 +71,10 @@ export function GameGilliDanda() {
           : <Line x1={gx(0) - 2} y1={ground - 3} x2={gx(0) + 10} y2={ground - 5} stroke="#B07A3F" strokeWidth={3} strokeLinecap="round" />}
       </Svg>
     </Pressable>
-    {phase === 'pop' ? <Bar v={v} label="Pop: tap when the bar is high" good={x => x > 0.7} /> : phase === 'swing' ? <Bar v={v} label="Strike: tap in the green middle" good={x => Math.abs(x - 0.5) < 0.1} /> : null}
+    {phase === 'pop' ? <Bar v={v} label={$t("app.screens.games16.GilliDanda.pop_tap_when_the_bar_is_high", "Pop: tap when the bar is high")} good={x => x > 0.7} /> : phase === 'swing' ? <Bar v={v} label={$t("app.screens.games16.GilliDanda.strike_tap_in_the_green_middle", "Strike: tap in the green middle")} good={x => Math.abs(x - 0.5) < 0.1} /> : null}
     <Text style={[T.body, { textAlign: 'center', marginTop: S.sm, fontWeight: '700' }]}>{m.over ? `${m.scores[0] === m.scores[1] ? 'A tie' : `${names[m.scores[0] > m.scores[1] ? 0 : 1]} wins`} · ${m.scores[0]} – ${m.scores[1]} m` : word}</Text>
     {!m.over ? <Btn title={phase === 'ready' ? `${names[m.turn]}: ready` : phase === 'pop' ? 'Pop!' : phase === 'swing' ? 'Strike!' : '…'} disabled={phase === 'fly'} onPress={tap} style={{ marginTop: S.sm }} />
-      : <Btn kind="ghost" title="Play again" onPress={() => { setM(matchNew()); setFly(null); setParty(false); }} style={{ marginTop: S.sm }} />}
+      : <Btn kind="ghost" title={$t("app.screens.games16.GilliDanda.play_again", "Play again")} onPress={() => { setM(matchNew()); setFly(null); setParty(false); }} style={{ marginTop: S.sm }} />}
     <Celebrate show={party} emoji={['🏏', '🎉', '✨']} onDone={() => setParty(false)} />
   </View></Screen>;
 }
