@@ -113,6 +113,7 @@ WRITE_LIMITS = {
     "comment":        (30, 300, 600),
     "game_tick":      (1200, 12000, 60),  # R77 real-time games: ~20 ticks a second per player, never stored
     "game_match":     (30, 300, 600),     # R77 matchmaking requests
+    "search_click":   (30, 300, 86400),   # R71 search clicks: 30 a day per person count at most
     "report":         (20, 200, 3600),
     "assistant":      (60, 600, 3600),
     "insights":       (120, 600, 3600),   # creator insights / growth / audience reads (R53)   # Saathi questions (R44 item 10): its own bucket, no longer the reports one   # /reports + /speakup (speakup also has a daily cap)

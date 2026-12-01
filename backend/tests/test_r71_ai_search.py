@@ -23,18 +23,27 @@ def test_reorder_never_crosses_a_level(monkeypatch):
     assert [i["id"] for i in out] == ["x", "z", "y"]
 
 
-def test_clicks_off_then_on_counted_once_a_day_without_ids(client, riya, monkeypatch):
+def test_clicks_need_a_shown_result_counted_once_without_ids_or_text(client, riya, monkeypatch):
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
-    body = {"q": "Kovai", "type": "people", "id": "usr_x", "pos": 3}
-    assert client.post("/search/click", headers=riya, json=body).json() == {"ok": False}
-    with SessionLocal() as db: assert db.get(M.KV, (S.NS, S.qkey("kovai"))) is None
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya"); u.created_at = M.now_ms() - 30 * 86_400_000; db.commit()
+        tok = S.token(u, "kovai", [{"type": "people", "id": "usr_x"}, {"type": "people", "id": "usr_y"}])
+    assert client.post("/search/click", headers=riya, json={"token": tok, "pos": 1}).json() == {"ok": False}   # OFF
     monkeypatch.setitem(BASE["features"], "ai_search", True)
-    for _ in range(3): assert client.post("/search/click", headers=riya, json=body).json() == {"ok": True}
+    assert client.post("/search/click", headers=riya, json={"token": tok[:-2] + "00", "pos": 1}).status_code == 400   # forged
+    assert client.post("/search/click", headers=riya, json={"token": tok, "pos": 5}).status_code == 400              # not shown there
+    for _ in range(3): assert client.post("/search/click", headers=riya, json={"token": tok, "pos": 1}).json() == {"ok": True}
     with SessionLocal() as db:
         v = db.get(M.KV, (S.NS, S.qkey("kovai"))).value
-        assert v["q"] == "kovai" and list(v["c"]) == ["people:usr_x"] and v["c"]["people:usr_x"] == round(__import__("math").log2(5), 3)
-        assert "usr_riya" not in str(v) and not any("usr_riya" in r.key for r in db.query(M.KV).filter(M.KV.ns == S.SEEN))
+        assert list(v["c"]) == ["people:usr_y"] and v["c"]["people:usr_y"] == round(__import__("math").log2(3), 3)   # once a day
+        assert "kovai" not in str(v) and "usr_riya" not in str(v)
         db.query(M.KV).filter(M.KV.ns.in_([S.NS, S.SEEN])).delete(synchronize_session=False); db.commit()
+    from tests.conftest import login
+    assert client.post("/search/click", headers=login(client, "u2@demo.vibeloop.app"), json={"token": tok, "pos": 1}).status_code == 400   # someone else's token
+
+
+def test_sweep_runs():
+    with SessionLocal() as db: assert S.sweep(db) >= 0
 
 
 def test_search_still_answers_with_the_switch_on(client, riya, monkeypatch):

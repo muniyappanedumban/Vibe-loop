@@ -1,9 +1,11 @@
 """R71 area 7 (vibeloop2): click-trained order for Glow search (/search/v3), our own model, OFF by default (features.ai_search).
 - It only re-orders results INSIDE one match level: an exact match always stays above a prefix, a prefix above a typo (search_v3's
   ladder is never broken), and nothing is added or removed: visibility rules stay search_v3's.
-- Signal: POST /search/click {q, type, id, pos} from Glow search, recorded only while the switch is ON. Stored as counts per
-  (normalised query, result) — no user id. One count per person per query+result per day, kept as a salted hash that expires.
-  Position bias is corrected (a click at place 5 counts more than at place 1).
+- Signal: POST /search/click {token, pos} from Glow search, recorded only while the switch is ON. The token is signed by /search/v3 and
+  lists what was SHOWN, at which place, to whom, for 10 minutes: only a shown result at its real place counts (vibeloop5 B3).
+  Stored as counts per HMAC(query) — no user id and no query text, not in the model either (B1). One count per person per
+  query+result per day (insert-ignore salted day mark, B4); accounts younger than 7 days don't count; 30 clicks a day per person
+  (bucket search_click); at most 20 000 query rows, idle ones (8 weeks) swept (B2). Position bias corrected (log2(2+place)).
 - Counts roll weekly: "c" = this week, "p" = before. The model learns from "p" and is tested on "c" (does this week's most-clicked
   result rank in the top 3 for its query?), so the gate never tests on what it learned from.
 - Hush: no mode. No message or chat content; Glow public results only."""
@@ -12,7 +14,7 @@ import hashlib, json, math
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M, ai
@@ -23,7 +25,34 @@ NAME, NS, SEEN, DAY, WEEK = "search", "sclick", "sclickd", 86_400_000, 7 * 86_40
 MAX_ITEMS, MAX_ROWS = 50, 20000
 
 
-def qkey(nq: str) -> str: return hashlib.sha256(nq.encode()).hexdigest()[:24]
+def qkey(nq: str) -> str:
+    """A keyed hash of the normalised query: the query text itself is never stored."""
+    import hmac
+    from .config import JWT_SECRET
+    return hmac.new(f"vl-search-q:{JWT_SECRET}".encode(), nq.encode(), hashlib.sha256).hexdigest()[:32]
+
+
+TOKEN_MS, MAX_QUERIES, MIN_AGE_MS = 600_000, 20_000, 7 * 86_400_000
+
+
+def token(u: M.User, nq: str, items: list[dict]) -> str:
+    """Signed by /search/v3: who searched, the query's key, and the results in the order shown."""
+    import base64, hmac
+    from .config import JWT_SECRET
+    body = json.dumps({"u": u.id, "k": qkey(nq), "i": [f'{x["type"]}:{x["id"]}' for x in items][:60], "e": M.now_ms() + TOKEN_MS}, separators=(",", ":"))
+    b = base64.urlsafe_b64encode(body.encode()).decode().rstrip("=")
+    return b + "." + hmac.new(f"vl-search-click:{JWT_SECRET}".encode(), b.encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def _read(tok: str, u: M.User) -> dict:
+    import base64, hmac
+    from .config import JWT_SECRET
+    b, _, sig = (tok or "").partition(".")
+    if not hmac.compare_digest(sig, hmac.new(f"vl-search-click:{JWT_SECRET}".encode(), b.encode(), hashlib.sha256).hexdigest()[:32]):
+        raise HTTPException(400, "Not a search result")
+    v = json.loads(base64.urlsafe_b64decode(b + "=" * (-len(b) % 4)))
+    if v.get("u") != u.id or int(v.get("e", 0)) < M.now_ms(): raise HTTPException(400, "Not a search result")
+    return v
 
 
 def rule(x: dict) -> dict: return {}          # no learned order: search_v3's own order stands
@@ -38,33 +67,42 @@ def _roll(v: dict, now: int) -> dict:
     return {**v, "p": p, "c": {}, "week": now}
 
 
-class ClickIn(BaseModel):
-    q: str = Field(min_length=1, max_length=60); type: Literal["people", "posts", "tags", "loops"]; id: str = Field(min_length=1, max_length=80)
-    pos: int = Field(ge=0, le=200)
+class ClickIn(BaseModel): token: str = Field(min_length=10, max_length=8000); pos: int = Field(ge=0, le=59)
 
 
 @router.post("/search/click")
 def click(b: ClickIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .ratelimit import enforce_write, client_ip
-    from .search_v3 import n3
     from .config import JWT_SECRET
-    enforce_write("search", u.id, client_ip(req))
+    from .search_v3 import _insert_ignore
+    enforce_write("search_click", u.id, client_ip(req))
     if not ai.on(db, u, NAME, "glow"): return {"ok": False}             # OFF: nothing is recorded
-    nq = n3(b.q); now = M.now_ms(); item = f"{b.type}:{b.id}"
-    seen = hashlib.sha256(f"{JWT_SECRET}|{u.id}|{nq}|{item}|{now // DAY}".encode()).hexdigest()[:32]   # no user id is kept
-    if db.get(M.KV, (SEEN, seen)): return {"ok": True}
-    db.merge(M.KV(ns=SEEN, key=seen, value={"at": now}))
-    k = qkey(nq); r = db.get(M.KV, (NS, k), with_for_update=True)
-    v = _roll(dict(r.value) if r and r.value else {"q": nq, "week": now, "c": {}, "p": {}}, now)
-    c = dict(v.get("c") or {}); c[item] = round(c.get(item, 0) + math.log2(2 + b.pos), 3)   # position-bias weight
-    v["c"] = dict(sorted(c.items(), key=lambda kv: -kv[1])[:MAX_ITEMS])
+    t = _read(b.token, u)
+    if b.pos >= len(t["i"]): raise HTTPException(400, "Not a search result")
+    item = t["i"][b.pos]; k = t["k"]; now = M.now_ms()
+    if now - int(u.created_at or now) < MIN_AGE_MS: return {"ok": True}  # new accounts don't steer the order
+    seen = hashlib.sha256(f"{JWT_SECRET}|{u.id}|{k}|{item}|{now // DAY}".encode()).hexdigest()[:32]   # no user id is kept
+    if not _insert_ignore(db, SEEN, seen, {"at": now}): db.commit(); return {"ok": True}           # counted already today
+    r = db.get(M.KV, (NS, k), with_for_update=True)
+    if not r and (db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == NS)) or 0) >= MAX_QUERIES:
+        db.commit(); return {"ok": True}                                                              # full: only known queries learn
+    v = _roll(dict(r.value) if r and r.value else {"week": now, "c": {}, "p": {}}, now)
+    c = dict(v.get("c") or {}); c[item] = round(c.get(item, 0) + math.log2(2 + b.pos), 3)
+    v["c"] = dict(sorted(c.items(), key=lambda kv: -kv[1])[:MAX_ITEMS]); v["seen"] = now
     db.merge(M.KV(ns=NS, key=k, value=v)); db.commit(); return {"ok": True}
 
 
+def _num(key: str):
+    from sqlalchemy import BigInteger, cast
+    return cast(M.KV.value[key].as_string(), BigInteger)   # milliseconds: BIGINT, never INTEGER
+
+
 def sweep(db: Session) -> int:
-    """Daily: the per-person day marks go after 2 days."""
+    """From the purge loop: day marks after 2 days; query rows nobody clicked for 8 weeks."""
     from sqlalchemy import delete
-    n = db.execute(delete(M.KV).where(M.KV.ns == SEEN, M.KV.value["at"].as_integer() < M.now_ms() - 2 * DAY)).rowcount or 0
+    now = M.now_ms()
+    n = db.execute(delete(M.KV).where(M.KV.ns == SEEN, _num("at") < now - 2 * DAY)).rowcount or 0
+    n += db.execute(delete(M.KV).where(M.KV.ns == NS, _num("seen") < now - 8 * WEEK)).rowcount or 0
     db.commit(); return n
 
 
@@ -72,8 +110,8 @@ def build(db: Session) -> tuple[list, list]:
     now = M.now_ms(); rows, held = [], []
     for r in db.scalars(select(M.KV).where(M.KV.ns == NS).limit(MAX_ROWS)):
         v = _roll(dict(r.value or {}), now) if now - int((r.value or {}).get("week", 0)) >= 2 * WEEK else dict(r.value or {})
-        if v.get("p"): rows.append({"source": "search_click", "module": "glow", "q": v["q"], "w": v["p"]})
-        if v.get("c"): held.append({"source": "search_click", "module": "glow", "q": v["q"], "best": max(v["c"], key=v["c"].get)})
+        if v.get("p"): rows.append({"source": "search_click", "module": "glow", "q": r.key, "w": v["p"]})
+        if v.get("c"): held.append({"source": "search_click", "module": "glow", "q": r.key, "best": max(v["c"], key=v["c"].get)})
     ai.no_hush(rows); ai.no_hush(held)
     return rows, held
 
@@ -88,7 +126,7 @@ def train(rows: list) -> bytes:
 
 
 def predict(blob: bytes, x: dict) -> dict:
-    """{"type:id": weight} for the query (empty when the model never saw it)."""
+    """{"type:id": weight} for the query key (qkey; empty when the model never saw it)."""
     return json.loads(blob)["q"].get(x.get("q") or "", {})
 
 
@@ -106,7 +144,7 @@ def reorder(db: Session, u: M.User, nq: str, items: list[dict], rank: dict, type
     """search_v3 calls this. OFF / unseen query / any error → the order it had."""
     try:
         if not ai.on(db, u, NAME, "glow"): return items
-        w = ai.answer(db, NAME, "glow", {"q": nq}, u) or {}
+        w = ai.answer(db, NAME, "glow", {"q": qkey(nq)}, u) or {}
         if not w: return items
         return sorted(items, key=lambda x: (rank[x["match"]], -w.get(f'{x["type"]}:{x["id"]}', 0), types.index(x["type"])))
     except Exception as e:

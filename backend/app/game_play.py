@@ -76,6 +76,19 @@ def snapshot(gid: str, b: SnapIn, u: M.User = Depends(current_user), db: Session
 class MatchIn(BaseModel): game: str = Field(min_length=2, max_length=30)
 
 
+def _at():
+    """value.at as a BIGINT (milliseconds don't fit Postgres' INTEGER)."""
+    from sqlalchemy import BigInteger, cast
+    return cast(M.KV.value["at"].as_string(), BigInteger)
+
+
+def sweep(db: Session) -> int:
+    """From the purge loop (not from requests): waits older than 2 minutes go; rows another request holds are skipped."""
+    keys = db.scalars(select(M.KV.key).where(M.KV.ns == QNS, _at() < M.now_ms() - WAIT_MS).with_for_update(skip_locked=True).limit(500)).all()
+    if keys: db.execute(delete(M.KV).where(M.KV.ns == QNS, M.KV.key.in_(keys)))
+    db.commit(); return len(keys)
+
+
 def _band(db: Session, u: M.User) -> str | None:
     """Strangers are matched within one band, decided now (not when they queued). Unknown age → no matching with strangers."""
     from .adult import is_minor, is_known_adult
@@ -102,7 +115,6 @@ def match(b: MatchIn, req: Request, u: M.User = Depends(current_user), db: Sessi
     band = _band(db, u)
     if band is None: raise HTTPException(403, "Add your date of birth to play with new people")
     need = max(2, G.min_players(b.game)); now = M.now_ms()
-    db.execute(delete(M.KV).where(M.KV.ns == QNS, M.KV.value["at"].as_integer() < now - WAIT_MS))     # the old waits go, everywhere
     _insert_ignore(db, QNS, u.id, {"game": b.game, "at": now})
     try: me = db.get(M.KV, (QNS, u.id), with_for_update={"nowait": True}, populate_existing=True)
     except OperationalError:
@@ -110,12 +122,13 @@ def match(b: MatchIn, req: Request, u: M.User = Depends(current_user), db: Sessi
     if not me: raise HTTPException(409, "Still matching your last request")
     if (me.value or {}).get("game") != b.game: me.value = {"game": b.game, "at": now}                 # one wait per person: the newest game
     rows = db.scalars(select(M.KV).where(M.KV.ns == QNS, M.KV.key != u.id, M.KV.value["game"].as_string() == b.game)
-                      .order_by(M.KV.value["at"].as_integer()).with_for_update(skip_locked=True).limit(50)).all()
+                      .order_by(_at()).with_for_update(skip_locked=True).limit(50)).all()
     mates: list[M.KV] = []
     for r in rows:
         other = r.key; o = db.get(M.User, other)
+        if now - int((r.value or {}).get("at", 0)) > WAIT_MS: continue                                   # stale: the sweep removes it
         if not o or o.suspended or _band(db, o) != band or blocked_between(db, u.id, other) or gone_for(u, o) or not G.game_open(db, o, b.game): continue
-        if any(blocked_between(db, other, x.key) for x in mates): continue
+        if any(blocked_between(db, other, x.key) or gone_for(o, db.get(M.User, x.key)) for x in mates): continue
         mates.append(r)
         if len(mates) + 1 >= need: break
     if len(mates) + 1 < need:

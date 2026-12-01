@@ -88,3 +88,7 @@ def test_no_age_no_strangers_and_one_wait_per_person(client, riya, monkeypatch):
     with SessionLocal() as db:
         rows = db.query(M.KV).filter(M.KV.ns == P.QNS).all(); assert [(r.key, r.value["game"]) for r in rows] == [("usr_riya", "chess")]
         db.query(M.KV).filter(M.KV.ns == P.QNS).delete(); db.commit()
+
+
+def test_match_sweep_runs():
+    with SessionLocal() as db: assert P.sweep(db) >= 0

@@ -263,7 +263,8 @@ def purge_loop(stop: threading.Event, every_sec: int = 3600):
             from .chat_privacy import sweep
             sweep(db)        # R44 item 4: chat messages past their removal time (held chats are skipped)
             from .chat_games import sweep as games_sweep; games_sweep(db)   # R44 item 8: open games past 24 h end
-            from .ai_search import sweep as search_sweep; search_sweep(db)  # R71: the per-person search-click day marks go after 2 days
+            from .game_play import sweep as match_sweep; match_sweep(db)    # R77: stale matchmaking waits
+            from .ai_search import sweep as search_sweep; search_sweep(db)  # R71: search-click day marks (2 days) and stale query rows
             from .routes_chat import purge_moods
             m = purge_moods(db)
             if m: log.info("purged %d expired Moods", m)
