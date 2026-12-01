@@ -263,17 +263,19 @@ ZONE_LEVELS = ("region", "zone", "city", "town", "local_area")
 def zone_for(country: str, zs: dict, state: str = "", district: str = "", pin: str = "") -> str:
     """EM-11: the most specific zone wins — PIN, then district (STATE:slug or name), then state, then country, then "*".
     Before this only the country was used, so a zone's states never applied to config."""
+    from .india_states import codes, hit   # Telangana TG/TS and Odisha OD/OR are one state (restacked 74188271)
     st, dist = (state or "").upper(), (district or "").lower()
+    keys = {f"{c.lower()}:{dist.split(':', 1)[-1]}" for c in codes(st)}
     if pin:
         for k, z in zs.items():
             if pin in (z.get("pins") or []): return k
     if dist:
         for k, z in zs.items():
-            if any(dist in (d.lower(), d.lower().split(":", 1)[-1]) or d.lower() == f"{st.lower()}:{dist}" for d in (z.get("districts") or [])): return k
+            if any(dist in (d.lower(), d.lower().split(":", 1)[-1]) or d.lower() in keys for d in (z.get("districts") or [])): return k
     if st:
         for k, z in zs.items():
             cs = z.get("countries") or []
-            if st in (z.get("states") or []) and (not cs or country in cs or "*" in cs): return k
+            if hit(st, z.get("states")) and (not cs or country in cs or "*" in cs): return k
     for k, z in zs.items():
         if country in z.get("countries", []): return k
     for k, z in zs.items():

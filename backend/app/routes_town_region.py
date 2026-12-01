@@ -6,13 +6,14 @@ so people can find communities near them. No migration: KV "town_region"/<town i
 Switch features.regionalCommunities, off by default."""
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, or_
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
 from .security import current_user, audit
 from .config_resolver import BASE
 from .kvutil import kv_put
+from .india_states import codes
 
 router = APIRouter()
 BASE["features"].setdefault("regionalCommunities", False)
@@ -45,6 +46,7 @@ def set_region(tid: str, b: RegionIn, u: M.User = Depends(current_user), db: Ses
     _on(db, u); _admin_town(db, tid, u)
     from .geo_india import ensure_seed, GeoState
     ensure_seed(db); code = b.state.upper()
+    code = next((c for c in sorted(codes(code)) if db.get(GeoState, c)), code)   # store the location list's own code
     if not db.get(GeoState, code): raise HTTPException(400, "Unknown state")
     v = {"state": code, "district": (b.district or "").strip() or None}
     kv_put(db, NS, tid, v); audit(db, u.handle, "town.region", f"{tid} {code}"); db.commit(); return v
@@ -62,14 +64,16 @@ def clear_region(tid: str, u: M.User = Depends(current_user), db: Session = Depe
 def regional(state: str | None = Query(None, max_length=3), district: str | None = Query(None, max_length=80),
              u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
-    code = (state or (u.profile or {}).get("state") or "").upper()
+    code = (state or u.state or "").upper()
     if not code: return {"state": None, "towns": []}
+    same = codes(code)   # TG/TS and OR/OD are one state
     ids = [r.key for r in db.scalars(select(M.KV).where(M.KV.ns == NS))
-           if (r.value or {}).get("state") == code and (not district or ((r.value or {}).get("district") or "").lower() == district.strip().lower())]
+           if (r.value or {}).get("state") in same and (not district or ((r.value or {}).get("district") or "").lower() == district.strip().lower())]
     if not ids: return {"state": code, "towns": []}
     mine = set(db.scalars(select(M.TownMember.town_id).where(M.TownMember.user_id == u.id, M.TownMember.town_id.in_(ids))))
     from .routes_chat import town_json
     out = []
-    for t in db.scalars(select(M.Town).where(M.Town.id.in_(ids), M.Town.suspended == False).order_by(M.Town.at).limit(100)):  # noqa: E712
-        if t.open or t.id in mine: out.append({**town_json(db, t, u), "region": region_of(db, t.id)})
+    for t in db.scalars(select(M.Town).where(M.Town.id.in_(ids), M.Town.suspended == False,  # noqa: E712
+                                              or_(M.Town.open == True, M.Town.id.in_(mine))).order_by(M.Town.at).limit(100)):  # noqa: E712
+        out.append({**town_json(db, t, u), "region": region_of(db, t.id)})
     return {"state": code, "towns": out}
