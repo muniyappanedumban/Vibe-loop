@@ -51,7 +51,9 @@ def pin(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
     if p.pinned_at: p.pinned_at = None
     else:
         n = db.scalar(select(func.count()).select_from(M.Post).where(M.Post.author_id == u.id, M.Post.pinned_at != None, M.Post.hidden == False))  # noqa: E711,E712
-        if n >= MAX_PINS: raise HTTPException(409, f"You can pin up to {MAX_PINS} posts — unpin one first")
+        from .user_app import setting
+        mx = setting(db, "limits.pinnedPostsMax", u); mx = MAX_PINS if mx is None else int(mx)   # R96
+        if n >= mx: raise HTTPException(409, f"You can pin up to {mx} posts — unpin one first")
         p.pinned_at = M.now_ms()
     db.commit(); return post_json(db, p, u)
 

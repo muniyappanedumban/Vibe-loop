@@ -28,3 +28,16 @@ def test_admin_value_wins_for_speakup_per_day(client, riya, monkeypatch):
     r = client.post("/speakup", headers=riya, json={"category": "other", "details": "another report here please"})
     assert r.status_code == 429, r.text
     with SessionLocal() as db: db.query(M.Ticket).filter(M.Ticket.reporter_id == "usr_riya").delete(); db.commit()
+
+
+def test_new_keys_registered_with_old_defaults():
+    d = {s["path"]: s["default"] for s in SETTINGS}
+    assert (d["limits.highlightsMax"], d["limits.pinnedPostsMax"], d["limits.blinkStickersMax"], d["limits.mentionsNotifyMax"], d["limits.messageTextMax"]) == (30, 3, 3, 10, 4000)
+
+
+def test_admin_value_wins_for_message_length_and_pins(client, riya, monkeypatch):
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
+    cid = client.post("/conv", headers=riya, json={"members": ["u2"]}).json()["id"]
+    assert client.post(f"/conv/{cid}/messages", headers=riya, json={"text": "x" * 300}).status_code == 200
+    monkeypatch.setitem(BASE["limits"], "messageTextMax", 200)
+    assert client.post(f"/conv/{cid}/messages", headers=riya, json={"text": "x" * 300}).status_code == 422
