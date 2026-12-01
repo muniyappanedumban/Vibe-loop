@@ -17,7 +17,7 @@ from . import routes_identity, routes_chat, routes_config
 from .ratelimit import client_ip, enforce, write_limit
 from fastapi import Request
 from .v2common import bare_handle
-from .serial import loop_json, post_json, posts_json, creator_json, chat_json, user_admin_json
+from .serial import loop_json, post_json, posts_json, creator_json, chat_json, user_admin_json, authors_for
 from .routes_feed import viewable_post, blocked_ids
 import json as _json
 
@@ -304,8 +304,11 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from . import spark_boost as SB
     sparks, boosted = SB.blink_tray(db, u, sparks, hide)  # Spark Boost: labelled boosted Blinks first (capped)
     vc = view_counts(db, [s.id for s in sparks if s.author_id == u.id])
+    _looks = look_recipe.blinks(db, u, sparks)
     others = db.scalars(select(M.User).where(M.User.id != u.id, M.User.role == "creator", M.User.suspended == False, M.User.id.not_in(set(hide) | _away)).order_by(M.User.created_at, M.User.id).limit(N)).all()  # noqa: E712
     fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([o.id for o in others])).group_by(M.Edge.target)).all()) if others else {}
+    from .v2common import photo_friends
+    _pf = photo_friends(db, others)  # friends-only Hush photos: one query for the whole list, none when not needed
     chats = db.scalars(select(M.Chat).where(M.has_member(M.Chat.members, u.id)).limit(N)).all()
     my_reacts = {r.post_id: r.key for r in db.scalars(select(M.PostReaction).where(M.PostReaction.user_id == u.id, M.PostReaction.post_id.in_([p.id for p in posts])))} if posts else {}
     pub = db.scalars(select(M.Publish).join(M.Loop).where(M.Loop.owner_id == u.id).order_by(M.Publish.at.desc()).limit(N)).all()
@@ -316,6 +319,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _rs = {}; from .leaving import leaving_ids as _lv; _left = _lv(db) if loops else set()
     if loops:
         for r in db.scalars(select(M.Reaction).where(M.Reaction.loop_id.in_([l.id for l in loops])).order_by(M.Reaction.at)): _rs.setdefault(r.loop_id, []).append(r)
+    _sa = authors_for(db, {s.author_id for s in sparks}, u)
     _cm = {}
     if chats:
         rn = func.row_number().over(partition_by=M.Message.chat_id, order_by=M.Message.at.desc()).label("rn")
@@ -326,17 +330,18 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         "loops": [loop_json(db, l, _rs.get(l.id, []), _left) for l in loops],
         "txns": [{"id": t.id, "kind": t.kind, "from": t.from_name, "gross": t.gross, "fee": t.fee, "at": t.at, "demo": t.demo} for t in db.scalars(select(M.Txn).where(M.Txn.creator_id == u.id).order_by(M.Txn.at.desc()).limit(N))],
         "payouts": [{"id": p.id, "amount": p.amount, "status": p.status, "at": p.at, "tokenId": p.token_id} for p in db.scalars(select(M.Payout).where(M.Payout.creator_id == u.id).order_by(M.Payout.at.desc()).limit(N))],
-        "notices": [{"id": n.id, "module": n.module or "social", "kind": n.kind, "title": n.title, "body": n.body, "at": n.at, "read": n.read, "route": n.route, "params": v2common.shown_params(n)} for n in db.scalars(select(M.Notice).where(M.Notice.user_id == u.id).order_by(M.Notice.at.desc()).limit(100))],
+        "notices": [{"id": n.id, "module": n.module or "social", "kind": n.kind, "title": n.title, "body": n.body, "at": n.at, "read": n.read, "route": n.route, "params": v2common.shown_params(n)} for n in db.scalars(select(M.Notice).where(M.Notice.user_id == u.id).order_by(M.Notice.at.desc(), M.Notice.id.desc()).limit(100))],
         "audit": [{"id": str(a.id), "at": a.at, "actor": a.actor, "action": a.action, "detail": a.detail} for a in db.scalars(select(M.Audit).where(M.Audit.actor == u.handle).order_by(M.Audit.id.desc()).limit(50))],
         "assets": [{"id": a.id, "title": a.title, "kind": a.kind, "hue": a.hue, "synthetic": a.synthetic, "coreIdentity": a.core_identity, "versions": a.versions} for a in db.scalars(select(M.Asset).where(M.Asset.owner_id == u.id).limit(N))],
         "insights": [{"id": i.id, "text": i.text, "source": i.source, "corrected": i.corrected, "note": i.note} for i in db.scalars(select(M.Insight).where(M.Insight.owner_id == u.id).limit(N))],
         "published": [{"loopId": p.loop_id, "at": p.at, "visibility": p.visibility, "approver": p.approver, "tokenId": p.token_id} for p in pub],
         "settings": public_settings(u.settings), "duetsAllowed": duets_allowed(u),   # as the server acts on it; settings.allowDuets is only what was chosen
         "social": {
-            "creators": [creator_json(o, fol.get(o.id, 0)) for o in others],
+            "creators": [creator_json(o, fol.get(o.id, 0), _pf) for o in others],
             "posts": posts_json(db, posts, u),
             "sparks": [{"id": s.id, "by": "me" if s.author_id == u.id else s.author_id, "hue": s.hue, "text": s.text, "poll": s.poll, "close": s.close, "at": s.at, "lens": s.lens, "mediaUrl": _blink_url(s), "place": _safe_place(s.place), "expiresAt": s.expires_at or s.at + 86_400_000, "chainId": s.chain_id, "chainOpen": bool(s.chain_open),
-                        **({"viewCount": vc.get(s.id, 0)} if s.author_id == u.id else {}), "view": {k: x for k in [s.media_url] if k and _blink_url(s) == k and (x := __import__("app.media_scope", fromlist=["viewer_links"]).viewer_links(db, k, u.id)) != k}, **(SB.label(boosted[s.id]) if s.id in boosted else {})} for s in sparks],
+                        "authors": {s.author_id: _sa[s.author_id]} if s.author_id != u.id and s.author_id in _sa else {},
+                        **({"viewCount": vc.get(s.id, 0)} if s.author_id == u.id else {}), "view": {k: x for k in [s.media_url] if k and _blink_url(s) == k and (x := __import__("app.media_scope", fromlist=["viewer_links"]).viewer_links(db, k, u.id)) != k}, **(SB.label(boosted[s.id]) if s.id in boosted else {}), **_looks.get(s.id, {})} for s in sparks],
             "chats": [chat_json(db, c, u, _cm.get(c.id, [])) for c in chats],
             "tribes": [{"id": t.id, "name": t.name, "kind": t.kind, "members": t.members, "hue": t.hue, "desc": t.desc} for t in db.scalars(select(M.Tribe).limit(N))],
             "lives": _lives_for(db, u, hide | _away, N),
@@ -542,6 +547,7 @@ def privacy_request(kind: str, u: M.User = Depends(current_user), db: Session = 
 from .v2common import LENS_KEYS
 class Caption(BaseModel):
     text: str = Field(min_length=1, max_length=80); align: Literal["left", "center", "right"] = "center"; at: float = Field(ge=0, le=180); style: Literal["pop", "clean", "neon"] = "clean"
+from . import look_recipe  # lens strength (features.lookRecipes)
 class VideoEdit(BaseModel):
     trimStart: float = Field(default=0, ge=0, le=180); trimEnd: float = Field(gt=0, le=180); speed: Literal[0.5, 1, 1.5, 2] = 1
     captions: list[Caption] = Field(default_factory=list, max_length=20)
@@ -554,7 +560,7 @@ class VideoEdit(BaseModel):
 class PostPoll(BaseModel):
     q: str = Field(min_length=1, max_length=140); options: list[str] = Field(min_length=2, max_length=4)
 class PostMediaIn(BaseModel): url: str = Field(max_length=120, pattern=r'^/media/[\w.-]+$')
-class PostIn(BaseModel): id: str | None = Field(default=None, pattern=r'^[\w-]{3,40}$'); kind: str = Field(max_length=20); text: str = Field(default="", max_length=2200); videoType: Literal["shorts", "story", "vlog", "promotion", "job", "other"] | None = None; hue: int = Field(default=200, ge=0, le=360); mood: str = Field(default="Happy", max_length=30); interest: str = Field(default="Life", max_length=30); place: str | None = Field(default=None, max_length=120); bg: str | None = Field(default=None, max_length=20); slides: int | None = Field(default=None, ge=0, le=20); mediaUrl: str | None = Field(default=None, max_length=120, pattern=r'^/media/[\w.-]+$'); lens: str | None = Field(default=None, max_length=20); lat: float | None = Field(default=None, ge=-90, le=90); lng: float | None = Field(default=None, ge=-180, le=180); tags: list[str] = Field(default_factory=list, max_length=20); collab: str | None = Field(default=None, max_length=40); sound: str | None = Field(default=None, max_length=80); audience: str = Field(default="public", max_length=12); edit: VideoEdit | None = None; aspect: Literal['16:9', '9:16', '1:1', '4:5'] | None = None; poll: PostPoll | None = None; media: list[PostMediaIn] | None = Field(default=None, max_length=20); publishAt: int | None = Field(default=None, ge=0); aiMade: bool | None = None; _content: bool = PrivateAttr(default=False)  # set by the server for kinds whose content isn't text or media (a link): never by a client
+class PostIn(BaseModel): id: str | None = Field(default=None, pattern=r'^[\w-]{3,40}$'); kind: str = Field(max_length=20); text: str = Field(default="", max_length=2200); videoType: Literal["shorts", "story", "vlog", "promotion", "job", "other"] | None = None; hue: int = Field(default=200, ge=0, le=360); mood: str = Field(default="Happy", max_length=30); interest: str = Field(default="Life", max_length=30); place: str | None = Field(default=None, max_length=120); bg: str | None = Field(default=None, max_length=20); slides: int | None = Field(default=None, ge=0, le=20); mediaUrl: str | None = Field(default=None, max_length=120, pattern=r'^/media/[\w.-]+$'); lens: str | None = Field(default=None, max_length=20); lat: float | None = Field(default=None, ge=-90, le=90); lng: float | None = Field(default=None, ge=-180, le=180); tags: list[str] = Field(default_factory=list, max_length=20); collab: str | None = Field(default=None, max_length=40); sound: str | None = Field(default=None, max_length=80); audience: str = Field(default="public", max_length=12); edit: VideoEdit | None = None; recipe: look_recipe.Recipe | None = None; aspect: Literal['16:9', '9:16', '1:1', '4:5'] | None = None; videoFormat: Literal['short', 'full'] | None = None; poll: PostPoll | None = None; media: list[PostMediaIn] | None = Field(default=None, max_length=20); publishAt: int | None = Field(default=None, ge=0); aiMade: bool | None = None; _content: bool = PrivateAttr(default=False)  # set by the server for kinds whose content isn't text or media (a link): never by a client
 @app.post("/posts")
 def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     from .review_account import names_nobody; names_nobody(db, u, b)
@@ -595,10 +601,16 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     data = b.model_dump(); aspect = data.pop('aspect', None); vtype = data.pop('videoType', None); data['media_url'] = data.pop('mediaUrl'); data['tags'] = [t.strip()[:40] for t in data['tags'] if t.strip()]; data['id'] = data['id'] or M.nid('p')
     data['media_kind'] = mf.kind if mf else None
     if not (data.get('place') or '').strip() or data.get('lat') is None or data.get('lng') is None: data['lat'] = data['lng'] = None      # a position is kept with a place only, and whole
+    data.pop('recipe', None)
+    if (rec := look_recipe.check(db, u, b.recipe, b.lens, bool(mf) and b.kind in ('photo', 'carousel', 'motion'))): data['edit'] = {**(data.get('edit') or {}), look_recipe.EDIT_KEY: rec}
     data['media'] = media; data['publish_at'] = publish_at; data.pop('publishAt', None); ai_made = data.pop('aiMade', None)
     if publish_at: data['at'] = publish_at
     from .routes_uploads import check_video_length
-    check_video_length(mf, vmax)
+    vfmt = data.pop('videoFormat', None)
+    if vfmt is None: check_video_length(mf, vmax)
+    else:   # vlq #378: a Short (Flick) or Full video, measured after trim and speed; only when the app says which
+        from .routes_uploads import check_post_video
+        check_post_video(mf, b.edit, vfmt, min(vmax, ua_get(ucfg, "limits.shortVideoMaxSec")), vmax, ua_get(ucfg, "limits.videoMinSec"))
     if b.videoType and not (mf and mf.kind == "video") and not any(x["kind"] == "video" for x in (media or [])): raise HTTPException(400, "A video type needs a video")
     if b.poll:
         if any(not o.strip() or len(o) > 60 for o in b.poll.options): raise HTTPException(400, 'Poll options are 1–60 characters')
@@ -609,6 +621,7 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     from .ai_label import set_by_author; set_by_author(db, u, p, ai_made)   # ONE LIST 1507 (features.aiLabels)
     if vtype: p.canvas = {**(p.canvas or {}), 'videoType': vtype}      # shown in post_json's canvas; the app lists by it
     if aspect: p.canvas = {**(p.canvas or {}), 'aspect': aspect}  # #366 crop preset for text (thought) posts; photos/video use Darkroom
+    if vfmt and mf and mf.kind == 'video': p.canvas = {**(p.canvas or {}), 'videoFormat': vfmt}  # vlq #378 Short (Flick) vs Full video
     if b.collab:  # EM-13-111: the partner is asked first; the co-author label shows once they accept
         from .routes_collab import ask
         ask(db, p, u)
@@ -668,6 +681,9 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
     if reply is not None and (not isinstance(reply, str) or len(reply) > 40): raise HTTPException(400, "Invalid replyTo")
     if reply and (not isinstance(reply, str) or not (rc := db.get(M.Comment, reply)) or rc.post_id != pid): raise HTTPException(400, "Reply target not on this post")
     from .private_account import DEMO
+    if reply:
+        from .routes_feed import comment_shown
+        comment_shown(db, rc, u)
     author = db.get(M.User, p.author_id); guard = ((author.social or {}).get("privacy") or {})
     held = bool(guard.get("commentGuard", True)) and any(w.lower() in text.lower() for w in guard.get("guardWords", DEMO["guardWords"]))   # the words the screen shows
     restricted = db.get(M.Edge, (p.author_id, "restrict", u.id)) is not None
@@ -982,6 +998,8 @@ from . import routes_copyright; app.include_router(routes_copyright.router)  # c
 from . import routes_blink_stickers; app.include_router(routes_blink_stickers.router)  # interactive Blink stickers
 from . import routes_ledger; app.include_router(routes_ledger.router)  # commission rules + creator ledger (VibeLoop Earn)
 from . import routes_places; app.include_router(routes_places.router)  # Places: Google Maps search/preview, nearby (features.places)
+from . import moments; app.include_router(moments.router)  # Moments/Sparks: names, show time, replays, shorter Moods (vlq #335)
+from . import magic_filters; app.include_router(magic_filters.router)  # magic filters baked by FFmpeg (vlq #329, features.magicFilters)
 from . import hls; app.include_router(hls.router)  # HLS renditions (EM-18-020, features.hlsRenditions)
 from . import follow_lists; app.include_router(follow_lists.router)  # followers / following lists (EM-17-086/087)
 from . import gif_library; app.include_router(gif_library.router)  # GIFs from uploads only, shared pack is moderated (EM-12-017, features.gifLibrary)

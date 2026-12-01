@@ -4,7 +4,7 @@ Owner request (2026-11-27): every section gets a unique, modern, single-word nam
 
 Kept unchanged: the brand and product pillars that are already unique single words (VibeLoop, Glow, Hush, Drops, Blinks, Flicks, Moods, Hoods, Squad, LifeReel, VibeMoji, BubbleMoji …), plain single words, and legal/safety screens where clarity matters more than branding: Archive, Blocked, Boost, BubbleMoji, Calls, Cashout, Challenge, Chats, Comments, Copyright, Delete account, Download my data, Drafts, Drop, Duel, Earn, Guardian consent, Hush, IconKit, Keepers, Kudos, Leads, LifeReel, Loading…, Lockdown, Loop not found, Make, Milestone, Nearby, Nominee, Not available here, Notes, Notifications, Outbox, Pacts, Page, Pet, Pings, Privacy, Product, Question, Recover your account, Relay, Report copyright, Scheduled, Security, Seek, Sign-in email, Switched off, Town, Two-factor sign-in, Vibe, VibeMoji, Wellbeing.
 
-Borrowed platform words replaced in copy: Snaps → Zaps, Snap → Zap, Highlights → Glints, Explore → Roam, Stories → Blinks, DM → Whisper, Shorts → Flicks, Feed → Stream, Followers → Fans, Likes → Glows, Like → Glow.
+Borrowed platform words replaced in copy: Snaps → Zaps, Snap → Zap (owner 29 Nov; briefly "Moments" on 28 Nov), Highlights → Glints, Explore → Roam, Stories → Blinks, DM → Whisper, Shorts → Flicks, Feed → Stream, Followers → Fans, Likes → Glows, Like → Glow.
 
 | Old title | New name |
 |---|---|

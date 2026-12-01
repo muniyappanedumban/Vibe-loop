@@ -146,7 +146,7 @@ def own_image(db: Session, url: str, u: M.User) -> str:
     mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
     if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the photo first")
     if mf.kind != "image": raise HTTPException(400, "Pick a photo, not a video or file")
-    if mf.view_once: raise HTTPException(400, "Snap media can't be reused")
+    if mf.view_once: raise HTTPException(400, "Zap media can't be reused")
     if mf.scan_status == "blocked": raise HTTPException(400, "This photo can't be shared")
     from ..routes_media import mark_public
     mark_public(db, url, u); return url

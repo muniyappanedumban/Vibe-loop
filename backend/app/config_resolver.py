@@ -80,9 +80,11 @@ BASE["features"]["settingsSearch"] = True  # settings search in Glow and Hush (o
 BASE["features"]["onboardingV2"] = True  # Onboarding v2 (own line so it never collides with the shared flags line)
 BASE["features"]["rtlLayout"] = False  # mirror the layout for ur/ks/sd (vibeloop2) — opt-in until every screen is checked RTL
 BASE["features"]["chatBubble"] = False  # V7-NAV: one way into Hush (the Glow⇄Hush switch); admins can turn the floating bubble back on
+BASE["features"]["mediaViewer"] = False  # one photo/video viewer: swipe through a set, zoom, rotate (design A). Off = today's viewer
 BASE["features"]["navV2"] = False  # V2 §0.2 tab sets (vlq #350): GLOW Today/Explore/Create/Spaces/Me, HUSH Inbox/Rooms/Work/Vault/Me
 BASE["features"]["hushToGlow"] = False  # #368: long-press your OWN photo/video in a Hush chat's media → post a public copy to Glow (explicit, confirm)
 BASE["features"]["trendcheck"] = False  # vlq #374: the "What's In" / Trendcheck feature-status page is for staff/testing; OFF hides it from Me
+BASE["features"]["blinkRichReplies"] = False  # vlq #372: reply to a Blink with photo/video/file/GIF, voice or a template (same checks as chat)
 BASE["features"]["appIcons"] = False  # EM-04-040: alternate app icons (needs a store build with expo-alternate-app-icons)
 BASE["features"]["brandDrops"] = False  # SOC-122: off until marketing turns it on (public rail + brand page drops)
 BASE["features"]["chatBackup"] = False  # EM-12-060: passphrase-locked backup file kept by the user (app side only; off until checked on devices)

@@ -1,0 +1,82 @@
+"""Magic filters (owner device test #10 / vlq #329, extends Vibe Lenses): looks applied to a photo by our own FFmpeg, so
+everyone sees the same result (lenses are only on-screen overlays). Works for Drops, Hush photos and Moments.
+
+  GET  /media/magic/filters             the filters admins left on
+  POST /media/magic {url, filter, strength?}  your own uploaded photo → a NEW unpublished photo with the look baked in (NOT access-controlled: until it is used, anyone with its exact URL can open it, like any fresh upload)
+                                              (the original is untouched; use the new url when you post or send)
+  PUT  /admin/magic/filters {off: [...]}      turn individual filters off (config permission)
+Switch: features.magicFilters (off by default). Photos only, ≤ 4096 px; the output keeps the sender as owner.
+"""
+import os, re, secrets, subprocess
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+from . import models as M, render
+from .config_resolver import BASE
+from .db import get_db
+from .perms import perm
+from .security import current_user, audit
+
+BASE["features"]["magicFilters"] = False
+router = APIRouter(tags=["media"])
+# name → (label, ffmpeg filter with {s} = strength 0.2–1.0)
+FILTERS = {
+    "noir":     ("Midnight Ink", "hue=s=0,eq=contrast={c}"),
+    "sepia":    ("Old Letter", "colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131"),
+    "vivid":    ("Rangoli", "eq=saturation={sat}:contrast={c}"),
+    "vintage":  ("Attic Light", "curves=preset=vintage,vignette=PI/5"),
+    "warm":     ("Sandhya", "colorbalance=rs={s}:gs=0.05:bs=-{s}"),
+    "cool":     ("First Rain", "colorbalance=rs=-{s}:gs=0:bs={s}"),
+    "dream":    ("Moonmilk", "split[a][b];[b]gblur=sigma=12[bb];[a][bb]blend=all_mode=screen:all_opacity={s}"),
+    "sketch":   ("Pencil Line", "edgedetect=mode=colormix:high=0.2,hue=s=0"),
+    "pop":      ("Mela", "eq=saturation=1.8:brightness=0.03,unsharp=5:5:0.8"),
+    "fade":     ("Washed Cotton", "curves=all='0/0.12 1/0.92',eq=saturation=0.75"),
+}
+
+def _on(db: Session, u: M.User):
+    from .realtime import feature
+    if not feature(db, u, "magicFilters"): raise HTTPException(404, "Not available")
+
+def disabled(db: Session) -> set[str]:
+    r = db.get(M.KV, ("magic_filters", "off")); return set((r.value or {}).get("off", [])) if r else set()
+
+@router.get("/media/magic/filters")
+def list_filters(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u); off = disabled(db)
+    return [{"id": k, "label": v[0]} for k, v in FILTERS.items() if k not in off]
+
+class OffIn(BaseModel): off: list[str] = Field(default_factory=list, max_length=len(FILTERS))
+@router.put("/admin/magic/filters")
+def set_off(b: OffIn, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
+    bad = [x for x in b.off if x not in FILTERS]
+    if bad: raise HTTPException(400, f"Unknown filter {bad[0]}")
+    db.merge(M.KV(ns="magic_filters", key="off", value={"off": sorted(set(b.off))})); audit(db, a.id, "magic.filters_off", ",".join(b.off)); db.commit()
+    return {"off": sorted(set(b.off))}
+
+def vf(name: str, strength: float) -> str:
+    s = max(0.2, min(1.0, strength))
+    return FILTERS[name][1].format(s=round(0.35 * s, 3), c=round(1 + 0.3 * s, 3), sat=round(1 + 0.8 * s, 3))
+
+class MagicIn(BaseModel):
+    url: str = Field(max_length=120, pattern=r"^/media/[\w.-]+$"); filter: str = Field(max_length=20); strength: float = Field(default=0.7, ge=0.2, le=1.0)
+
+@router.post("/media/magic")
+def apply(b: MagicIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u)
+    if b.filter not in FILTERS or b.filter in disabled(db): raise HTTPException(400, "That filter isn't available")
+    mf = db.get(M.MediaFile, b.url.split("/")[-1].split(".")[0])
+    if not mf or mf.owner_id != u.id: raise HTTPException(404, "Photo not found")
+    if mf.kind != "image" or mf.view_once: raise HTTPException(400, "Magic filters work on your own photos")
+    if not render.FFMPEG: raise HTTPException(503, "Photo tools aren't available on this server")
+    src = render.path_of(b.url)
+    if not src: raise HTTPException(404, "Photo not found")
+    tmp = os.path.join(render.media_dir(), f"magic-{secrets.token_hex(6)}.jpg")
+    filt = vf(b.filter, b.strength); graph = "-filter_complex" if "[" in filt else "-vf"
+    try: render.run([render.FFMPEG, "-y", "-v", "error", "-i", src, graph, f"scale='min(4096,iw)':-1,{filt}" if graph == "-vf" else f"[0:v]scale='min(4096,iw)':-1,{filt}", "-frames:v", "1", "-q:v", "3", tmp])
+    except RuntimeError as e: import logging; logging.getLogger("vibeloop.magic").warning("magic filter failed: %s", e); raise HTTPException(422, "Couldn't apply that filter to this photo")
+    finally: render.release(src)
+    out, url = render._new_media(db, u.id, tmp, "image", "image/jpeg", "jpg", mf)
+    out.public = False; db.commit()
+    from . import storage
+    storage.commit(os.path.join(render.media_dir(), url.split("/")[-1]), url.split("/")[-1], "image/jpeg")
+    return {"url": url, "filter": b.filter, "strength": b.strength}

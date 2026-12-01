@@ -200,8 +200,11 @@ def purge_user(db: Session, u: M.User, by: str):
     db.flush()   # what the caller has set on u (the deletion dates) must not be lost by reading it again
     db.refresh(u, with_for_update=True)   # the person's row first, as everything else takes it: deleting the rest first would be a circle with a block or a Safe Arrival
     from . import leaving as LV; LV.forget(db, uid)
+    from .look_recipe import forget
+    forget(db, list(db.scalars(select(M.Spark.id).where(M.Spark.author_id == uid)))); db.flush()   # words on Blinks (KV by Blink id)
     left = erase_steps(db, uid)   # every step that can fail on its own; what failed is tried again (purge_due)
     for pr in db.scalars(select(M.Product).where(M.Product.creator_id == uid)): pr.active = False
+
     names = []
     for mf in db.scalars(select(M.MediaFile).where(M.MediaFile.owner_id == uid)):
         names.append(media_name(mf)); mf.scan_status = "blocked"; mf.scan_note = "owner deleted"
@@ -320,7 +323,7 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
     return {"exportedAt": M.now_ms(), "format": "vibeloop-export/1",
             "account": {"id": u.id, "handle": u.handle, "name": u.name, "email": u.email, "role": u.role, "createdAt": u.created_at, "twoFactor": bool(u.totp_secret)},
             "profile": u.profile or {}, "social": getattr(u, "social", None) or {}, "settings": settings,
-            "posts": [{"id": p.id, "at": p.at, "kind": p.kind, "text": p.text, "media": p.media_url, "hidden": p.hidden} for p in posts],
+            "posts": [{"id": p.id, "at": p.at, "kind": p.kind, "text": p.text, "media": p.media_url, "hidden": p.hidden, **_on_photo(p)} for p in posts],
             "comments": [{"id": c.id, "post": c.post_id, "text": c.text, "at": c.at} for c in comments],
             "media": [{"id": m.id, "kind": m.kind, "mime": m.mime, "size": m.size, "at": m.at, "status": m.scan_status} for m in media],
             "chats": chats, "incomplete": incomplete, **({"chatsNote": no_chats} if no_chats else {}),
@@ -413,7 +416,7 @@ def admin_appeals(status: str = "open", a: M.User = Depends(STAFF), db: Session 
     out = []
     for ap, usr in db.execute(q).all():
         d = appeal_json(ap, usr)
-        if ap.kind == "post" and (p := db.get(M.Post, ap.target)): d["content"] = {"text": p.text, "media": p.media_url}
+        if ap.kind == "post" and (p := db.get(M.Post, ap.target)): d["content"] = {"text": p.text, "media": p.media_url, **_on_photo(p)}
         if ap.kind == "media" and (m := db.get(M.MediaFile, ap.target)): d["content"] = {"mediaId": m.id, "kind": m.kind, "status": m.scan_status, "note": m.scan_note}
         out.append(d)
     return out
@@ -715,6 +718,11 @@ def _gc_hash(uid: str, code: str) -> str:
     import hmac
     from .config import OTP_SECRET
     return hmac.new(OTP_SECRET, f"gc:{uid}:{code}".encode(), hashlib.sha256).hexdigest()
+
+def _on_photo(p: M.Post) -> dict:
+    from .layers import post_words
+    w = post_words(p.canvas); return {"textOnPhoto": w} if w else {}
+
 def is_teen(u: M.User) -> bool:
     from .adult import is_minor
     return is_minor(u)

@@ -2,13 +2,18 @@
 from typing import Any
 
 # A new field is not sent until it is listed here. Every VideoEdit field must be.
-EDIT_FIELDS = ("trimStart", "trimEnd", "speed", "captions", "coverAt", "rendered", "render", "poster", "duetOf", "duetLayout")
+EDIT_FIELDS = ("trimStart", "trimEnd", "speed", "captions", "coverAt", "rendered", "render", "poster", "duetOf", "duetLayout", "recipe")
 
 
-def edit_json(edit: Any, duet_src: str | None = None, trust_auto: bool = True) -> dict | None:
+def edit_json(edit: Any, duet_src: str | None = None, trust_auto: bool = True, lens: str | None = None, looks: bool = False) -> dict | None:
     """duet_src: the other clip as its post shows it now; sent only until the duet has its own file (apps play the two side by side)."""
     if not isinstance(edit, dict): return None
     out = {k: edit[k] for k in EDIT_FIELDS if k in edit}
+    if "recipe" in out:   # looks: features.lookRecipes for the viewer
+        from .look_recipe import clean
+        rec = clean(out.pop("recipe"), lens) if looks else out.pop("recipe") and None
+        if rec: out["recipe"] = rec
+        if not out: return None   # a photo's edit holds nothing else
     if out.get("captions"):
         from .caption_range import served
         out["captions"] = served(edit, trust_auto)
