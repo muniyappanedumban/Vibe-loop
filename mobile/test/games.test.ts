@@ -20,7 +20,7 @@ test('team quiz: teams alternate, right answers score', () => {
 test('every game: a route, a web screenshot entry, root and board testIDs; console entry in chat; plain views only', () => {
   const screens = read('screens/Games.tsx'); const routes = read('navigation/routes.ts');
   for (const g of GAMES) { assert.match(screens, new RegExp(`export function ${g.route}\\(`)); assert.match(routes, new RegExp(`name: '${g.route}'`)); assert.match(screens, new RegExp(`testID="game-${g.id}"`)); assert.match(screens, new RegExp(`testID="game-${g.id}-board"`)); }
-  assert.match(routes, /name: 'GameConsole'/); assert.match(read('chat/screens/Chats.tsx'), /gamesOnNow \? <CChip[^\n]*navigate\('GameConsole'/);
+  assert.match(routes, /name: 'GameConsole'/); assert.match(screens, /testID=\{`game-tile-\$\{g\.id\}`\}/);   // vibeloop6 clicks these for the in-page mount/unmount check assert.match(read('chat/screens/Chats.tsx'), /gamesOnNow \? <CChip[^\n]*navigate\('GameConsole'/);
   assert.doesNotMatch(screens, /canvas|WebGL|Canvas|three|Skia/);
   assert.match(screens, /nothing is sent to the chat/); assert.match(screens, /useEffect\(\(\) => stop, \[\]\)/); assert.match(screens, /onPress=\{\(\) => \{ stop\(\); setSeed/);
 });
