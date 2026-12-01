@@ -10,7 +10,7 @@ import { useConfig } from '../lib/config';
 import { useSession } from '../lib/api';
 import { gamesOn } from '../lib/games';
 import { slNew, slMove, JUMPS, type SL } from '../lib/games5/snakeLadder';
-import { cellXY, hopPath, snakePath, ladder } from '../lib/games5/mokshaGeo';
+import { cellXY, hopPath, snakePath, ladder, isDark } from '../lib/games5/mokshaGeo';
 import { useReduceMotion, Celebrate } from '../lib/motion';
 import { DUR, EASE } from '../theme/motionTokens';
 
@@ -68,7 +68,7 @@ export function GameSnakes() {
     </View>
     <View testID="game-snakeladder-board" style={{ alignSelf: 'center', borderRadius: 16, overflow: 'hidden', borderWidth: 3, borderColor: INDIGO }}>
       <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-        {Array.from({ length: 100 }, (_, i) => i + 1).map(n => { const { x, y } = cellXY(n, size); const dark = (Math.floor((n - 1) / 10) + ((n - 1) % 10)) % 2 === 0;   // a true checkerboard
+        {Array.from({ length: 100 }, (_, i) => i + 1).map(n => { const { x, y } = cellXY(n, size); const dark = isDark(n);   // a true checkerboard by row and column on screen
           return <G key={n}><Rect x={x - c / 2} y={y - c / 2} width={c} height={c} fill={n === 100 ? '#FCE4EC' : dark ? SAFFRON : CREAM} opacity={dark ? 0.55 : 1} />
             <SText fontFamily="sans-serif" x={x - c / 2 + 3} y={y - c / 2 + 10} fontSize={8} fill={INDIGO} opacity={0.7}>{n}</SText></G>; })}
         {jumps.filter(([a, b]) => b > a).map(([a, b]) => { const L = ladder(cellXY(a, size), cellXY(b, size), c * 0.42);

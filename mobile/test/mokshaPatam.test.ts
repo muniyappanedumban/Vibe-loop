@@ -12,3 +12,5 @@ test('screen: switch exactly true, real name, reduce motion, own drawn art', () 
   assert.ok(!/https?:\/\//.test(s), 'no downloaded art');
   assert.match(readFileSync(new URL('../src/screens/Games5.tsx', import.meta.url), 'utf8'), /export \{ GameSnakes \} from '\.\/MokshaPatam'/);
 });
+import { isDark } from '../src/lib/games5/mokshaGeo.ts';
+test('checkerboard: neighbours across and above differ', () => { for (let n = 1; n < 100; n++) { const { x, y } = cellXY(n, 100); for (let m = 1; m <= 100; m++) { const p = cellXY(m, 100); if (Math.abs(p.x - x) + Math.abs(p.y - y) === 10) assert.notEqual(isDark(n), isDark(m), `${n}/${m}`); } } });

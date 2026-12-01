@@ -19,3 +19,5 @@ export function ladder(a: { x: number; y: number }, b: { x: number; y: number },
   const n = Math.max(2, Math.round(len / (gap * 1.1))); const rungs = Array.from({ length: n - 1 }, (_, i) => { const t = (i + 1) / n; const cx = a.x + dx * t, cy = a.y + dy * t; return [cx + nx, cy + ny, cx - nx, cy - ny]; });
   return { rails, rungs };
 }
+/** Checkerboard colour by the square's row and on-screen column (rows run both ways, so the number alone isn't enough). */
+export const isDark = (n: number): boolean => { const k = n - 1; const row = Math.floor(k / 10); const col = row % 2 === 0 ? k % 10 : 9 - (k % 10); return (row + col) % 2 === 0; };
