@@ -57,13 +57,13 @@ def test_credits_points_only_and_never_below_zero(client, riya, admin):
     cfg(client, admin, credits=True)
     me = client.get("/me/credits", headers=riya).json(); assert me["isMoney"] is False and me["balance"] == 0
     uid = client.get("/me", headers=riya).json()["id"]
-    assert client.post("/admin/credits/grant", headers=riya, json={"userId": uid, "amount": 5, "reason": "thanks"}).status_code in (401, 403)
-    r = client.post("/admin/credits/grant", headers=admin, json={"userId": uid, "amount": 50, "reason": "welcome"}); assert r.status_code == 200, r.text
+    assert client.post("/admin/credits/grant", headers=riya, json={"userId": uid, "amount": 5, "reason": "thanks", "requestId": "req-riya-0001"}).status_code in (401, 403)
+    r = client.post("/admin/credits/grant", headers=admin, json={"userId": uid, "amount": 50, "reason": "welcome", "requestId": "req-welc-0001"}); assert r.status_code == 200, r.text
     assert r.json()["balance"] == 50
-    assert client.post("/admin/credits/grant", headers=admin, json={"userId": uid, "amount": -60, "reason": "fix"}).status_code == 409
+    assert client.post("/admin/credits/grant", headers=admin, json={"userId": uid, "amount": -60, "reason": "fix", "requestId": "req-fix-00001"}).status_code == 409
     assert client.get("/me/credits", headers=riya).json()["balance"] == 50
     cfg(client, admin, credits=False)
-    assert client.post("/admin/credits/grant", headers=admin, json={"userId": uid, "amount": 1, "reason": "while off"}).status_code == 404
+    assert client.post("/admin/credits/grant", headers=admin, json={"userId": uid, "amount": 1, "reason": "while off", "requestId": "req-off-00001"}).status_code == 404
 
 
 def test_two_jobs_one_applicant_keep_their_own_interview(client, riya, admin):
@@ -88,3 +88,14 @@ def test_moderator_hold_and_text_checks(client, riya, admin):
     assert client.post(f"/admin/jobs/{jid}/hold", headers=admin, json={"hold": True, "reason": "reported"}).json()["status"] == "held"
     assert client.get(f"/jobs/{jid}", headers=b).status_code == 404
     assert client.patch(f"/jobs/{jid}", headers=a, json={"status": "open"}).status_code == 409
+
+
+def test_credit_grants_no_self_and_once_per_click(client, admin, riya):
+    cfg(client, admin, credits=True)
+    me_admin = client.get("/me", headers=admin).json()["id"]; uid = client.get("/me", headers=riya).json()["id"]
+    assert client.post("/admin/credits/grant", headers=admin, json={"userId": me_admin, "amount": 5, "reason": "self", "requestId": "req-self-1"}).status_code == 403
+    body = {"userId": uid, "amount": 7, "reason": "thanks", "requestId": "req-dbl-0001"}
+    assert client.post("/admin/credits/grant", headers=admin, json=body).json()["balance"] == 7
+    again = client.post("/admin/credits/grant", headers=admin, json=body).json(); assert again["balance"] == 7 and again["repeat"]
+    r = client.put("/admin/config/base", headers=admin, json={"limits": {"creditsMaxBalance": 10}}); assert r.status_code == 200, r.text
+    assert client.post("/admin/credits/grant", headers=admin, json={**body, "requestId": "req-cap-0001", "amount": 5}).status_code == 409

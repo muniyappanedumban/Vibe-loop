@@ -43,3 +43,9 @@ def test_credits_are_non_monetary_and_only_the_gated_module_writes_them():
         assert "def need_credits" in src
         writes = [b for b in re.split(r"\n(?=def |@router)", src) if "CreditEntry(" in b]
         assert writes and all("need_credits(" in b for b in writes)
+
+
+def test_nobody_spends_credits_yet():
+    """vibeloop5: spend() has no caller. A use that lowers a price would make credits money (R67), so any new caller is a decision, not a drive-by."""
+    callers = sorted(p.relative_to(APP).as_posix() for p in APP.rglob("*.py") if p.name != "credits.py" and re.search(r"credits\.spend|from \.?credits import[^\n]*\bspend\b|from app\.credits import[^\n]*\bspend\b", p.read_text()))
+    assert callers == []

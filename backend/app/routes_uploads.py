@@ -95,7 +95,8 @@ def start(b: UploadIn, u: M.User = Depends(write_limit("upload_init")), db: Sess
     if b.size > BIG and db.scalar(select(func.count()).select_from(M.UploadSession).where(M.UploadSession.owner_id == u.id, M.UploadSession.done == False, M.UploadSession.size > BIG)) >= MAX_OPEN_BIG:  # noqa: E712
         raise HTTPException(429, "Finish one of your large uploads first", headers={"Retry-After": "3600"})
     from .user_app import setting as _ua
-    if open_n >= int(_ua(db, "limits.uploadOpenSessions", u) or MAX_OPEN_SESSIONS): raise HTTPException(429, "Too many unfinished uploads — finish or wait for them to expire", headers={"Retry-After": "3600"})
+    open_max = max(1, min(int(_ua(db, "limits.uploadOpenSessions", u) or MAX_OPEN_SESSIONS), 100))
+    if open_n >= open_max: raise HTTPException(429, "Too many unfinished uploads — finish or wait for them to expire", headers={"Retry-After": "3600"})
     ext = ext_of(b.filename)
     if ext not in ALLOWED: raise HTTPException(415, "This file type isn't allowed")
     kind, mime, _ = ALLOWED[ext]

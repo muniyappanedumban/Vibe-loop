@@ -40,8 +40,8 @@ def sniff_video(head: bytes):
 @router.post("/media")
 async def upload(file: UploadFile = File(...), videoType: str | None = Query(default=None, pattern="^(shorts|story|vlog|promotion|job|other)$"), u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
     from .user_app import setting
-    pmax = min(int(setting(db, "limits.photoUploadMaxMB", u) or 5), 50) * 1024 * 1024        # R96: admin keys, bounded (read into memory)
-    vmax = min(int(setting(db, "limits.videoUploadMaxMB", u) or 50), 200) * 1024 * 1024
+    pmax = max(1, min(int(setting(db, "limits.photoUploadMaxMB", u) or 5), 50)) * 1024 * 1024        # R96: admin keys, clamped both ends (read into memory)
+    vmax = max(1, min(int(setting(db, "limits.videoUploadMaxMB", u) or 50), 200)) * 1024 * 1024
     data = await file.read(max(pmax, vmax) + 1)
     if (t := sniff(data[:16])): kind = "image"
     elif (t := sniff_video(data[:16])): kind = "video"

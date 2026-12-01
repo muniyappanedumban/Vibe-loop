@@ -60,9 +60,12 @@ def upgrade() -> None:
         sa.Column("at", sa.BigInteger, nullable=False),
     )
     op.create_index("ix_credit_entries_user_at", "credit_entries", ["user_id", "at"])
+    op.create_index("uq_credit_entries_user_ref", "credit_entries", ["user_id", "ref"], unique=True,
+                    postgresql_where=sa.text("ref IS NOT NULL"), sqlite_where=sa.text("ref IS NOT NULL"))   # idempotent grants (vibeloop5)
 
 
 def downgrade() -> None:
+    op.drop_index("uq_credit_entries_user_ref", table_name="credit_entries")
     op.drop_index("ix_credit_entries_user_at", table_name="credit_entries")
     op.drop_table("credit_entries")
     op.drop_index("ix_job_applications_applicant_id", table_name="job_applications")

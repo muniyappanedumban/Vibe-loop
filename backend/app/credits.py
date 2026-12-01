@@ -33,6 +33,9 @@ def _add(db: Session, who: M.User, delta: int, reason: str, ref: str | None, by:
     db.get(M.User, who.id, with_for_update=True, populate_existing=True)
     now = balance(db, who.id)
     if now + delta < 0: raise HTTPException(409, "Not enough credits")
+    from .user_app import setting
+    cap = int(setting(db, "limits.creditsMaxBalance", who) or 100_000)
+    if delta > 0 and now + delta > cap: raise HTTPException(409, f"That would go over the most credits one person can hold ({cap})")
     db.add(M.CreditEntry(user_id=who.id, delta=delta, reason=reason[:40], ref=(ref or None) and ref[:60], by=by[:40]))
     return now + delta
 
@@ -53,14 +56,19 @@ def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 class GrantIn(BaseModel):
     userId: str = Field(min_length=1, max_length=40); amount: int = Field(ge=-10000, le=10000); reason: str = Field(min_length=3, max_length=40)
+    requestId: str = Field(min_length=8, max_length=60, pattern=r"^[A-Za-z0-9_-]+$")   # one grant per click: the same id again returns the first result
 
 
 @router.post("/admin/credits/grant")
 def grant(b: GrantIn, a: M.User = Depends(perm("ops")), db: Session = Depends(get_db)):
     if b.amount == 0: raise HTTPException(400, "Amount can't be 0")
+    if b.userId == a.id: raise HTTPException(403, "You can't grant credits to yourself")      # vibeloop5 MED
+    ref = f"grant:{b.requestId}"
+    if db.scalar(select(M.CreditEntry.id).where(M.CreditEntry.user_id == b.userId, M.CreditEntry.ref == ref)):
+        return {"userId": b.userId, "balance": balance(db, b.userId), "repeat": True}           # a double click credits once
     who = db.get(M.User, b.userId)
     if not who: raise HTTPException(404, "User not found")
     need_credits(db, who)
-    bal = _add(db, who, b.amount, b.reason, None, a.id)
+    bal = _add(db, who, b.amount, b.reason, ref, a.id)
     audit(db, a.handle, "credits.grant", f"{who.id} {b.amount:+d} {b.reason}"); db.commit()
     return {"userId": who.id, "balance": bal}

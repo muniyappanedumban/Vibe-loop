@@ -826,4 +826,5 @@ class CreditEntry(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     delta: Mapped[int] = mapped_column(Integer); reason: Mapped[str] = mapped_column(String(40)); ref: Mapped[str | None] = mapped_column(String(60), nullable=True)
     by: Mapped[str] = mapped_column(String(40), default="system", server_default="system"); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
-    __table_args__ = (Index("ix_credit_entries_user_at", "user_id", "at"),)
+    __table_args__ = (Index("ix_credit_entries_user_at", "user_id", "at"),
+                      Index("uq_credit_entries_user_ref", "user_id", "ref", unique=True, postgresql_where=text("ref IS NOT NULL"), sqlite_where=text("ref IS NOT NULL")))
