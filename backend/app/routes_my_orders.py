@@ -98,3 +98,46 @@ def retry(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     if d["status"] == "paid": raise HTTPException(409, "Already paid — nothing to retry")
     if not d["canRetry"]: raise HTTPException(409, "This payment can't be reopened. Start again from where you were buying.")
     return {"orderId": o.id, "payUrl": o.pay_url, "testMode": bool(o.test_mode)}
+
+
+# ---------------------------------------------------------------- R67 part 3: the payer's own receipts, tax invoices and credit notes (vibeloop5)
+# Built only from verified records: an order the provider confirmed (paid / refunded), its GST snapshot taken when the sale was booked
+# (journal._gst, ref "sale:<order>"), and the credit notes taken when a refund was COMPLETED (ref "refund:<refund>"). Nothing is
+# recomputed with today's rates, nothing is editable, and a test-mode order is never shown as a tax invoice.
+def _doc(db: Session, o: M.Order, full: bool, taxed: set | None = None) -> dict:
+    from .gst import TaxSnapshot, settings
+    from . import models_recon as RR
+    snap = db.scalar(select(TaxSnapshot).where(TaxSnapshot.ref == f"sale:{o.id}")) if taxed is None else None
+    tax_inv = (bool(snap) if taxed is None else f"sale:{o.id}" in taxed) and not o.test_mode
+    d = {"id": f"RCPT-{o.id.removeprefix('ord_').upper()}", "orderId": o.id, "kind": o.kind, "label": LABEL.get(o.kind, o.kind), "amount": o.amount,
+         "currency": o.currency, "paidAt": o.paid_at, "status": STATE.get(o.status, o.status), "taxInvoice": tax_inv, "testMode": bool(o.test_mode)}
+    if not full: return d
+    s = settings(db)
+    if tax_inv:
+        d["tax"] = {"supplier": {"legalName": s["legalName"], "gstin": s["gstin"], "stateCode": s["stateCode"], "address": s["address"]},
+                    "placeOfSupply": snap.place_of_supply, "taxable": snap.taxable, "rateBps": snap.rate_bps, "cgst": snap.cgst, "sgst": snap.sgst,
+                    "igst": snap.igst, "total": snap.gross, "number": f"INV-{o.id.removeprefix('ord_').upper()}"}
+    refunds = db.scalars(select(RR.Refund).where(RR.Refund.order_id == o.id, RR.Refund.status == "processed").order_by(RR.Refund.id)).all()
+    notes = {t.ref: t for t in db.scalars(select(TaxSnapshot).where(TaxSnapshot.ref.in_([f"refund:{r.id}" for r in refunds] or [""])))}
+    d["creditNotes"] = [{"number": f"CN-{r.id.upper()}", "refundId": r.id, "amount": r.amount,
+                         **({"taxable": -notes[f"refund:{r.id}"].taxable, "tax": -(notes[f"refund:{r.id}"].cgst + notes[f"refund:{r.id}"].sgst + notes[f"refund:{r.id}"].igst)}
+                            if f"refund:{r.id}" in notes else {})} for r in refunds]
+    return d
+
+
+@router.get("/me/invoices")
+def my_invoices(limit: int = Query(50, ge=1, le=100), before: int | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The person's receipts: every order of theirs the provider confirmed (paid or later refunded), newest first."""
+    q = select(M.Order).where(M.Order.user_id == u.id, M.Order.status.in_(("paid", "refunded")), M.Order.paid_at.isnot(None))
+    if before is not None: q = q.where(M.Order.paid_at < before)
+    rows = db.scalars(q.order_by(M.Order.paid_at.desc(), M.Order.id.desc()).limit(limit)).all()
+    from .gst import TaxSnapshot
+    taxed = set(db.scalars(select(TaxSnapshot.ref).where(TaxSnapshot.ref.in_([f"sale:{o.id}" for o in rows] or [""]))))   # one query, not one per order
+    return {"items": [_doc(db, o, False, taxed) for o in rows], "next": rows[-1].paid_at if len(rows) == limit else None}
+
+
+@router.get("/me/invoices/{oid}")
+def my_invoice(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    o = db.get(M.Order, oid)
+    if not o or o.user_id != u.id or o.status not in ("paid", "refunded") or not o.paid_at: raise HTTPException(404, "Receipt not found")
+    return _doc(db, o, True)
