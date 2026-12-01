@@ -4,6 +4,7 @@ small reach hidden and rounded so no person can be singled out."""
 import pytest
 from app.db import SessionLocal
 from app import models as M
+from tests.test_ad_creatives import fake_provider  # noqa: F401  autouse: the payment link is stubbed, so no test ever reaches a provider
 
 def base(client, admin, feats=None, defaults=None):
     from app.config_resolver import layers
@@ -39,7 +40,7 @@ def test_guides_need_the_master_and_the_mode(client, admin, riya):
 
 @pytest.mark.usefixtures("dated")
 def test_report_by_window_hides_small_reach(client, admin, riya):
-    from tests.test_ad_creatives import setup, fake_provider  # noqa: F401
+    from tests.test_ad_creatives import setup
     from app import models_ads as A
     a, cp = setup(client, admin, riya); cid = cp["id"]; now = M.now_ms()
     with SessionLocal() as db:
