@@ -80,6 +80,10 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "no person's name: price-item names (price book), a staff handle into the audit, the live's own fields without its host (FINAL B, vibeloop2)": [
+        "GET /badges/types", "GET /me/service-orders", "GET /me/service-orders/{oid}/receipt", "GET /media/{name}", "GET /pricing", "POST /auth/session/end",
+        "POST /live/scheduled", "POST /live/scheduled/{lid}/remind", "POST /live/scheduled/{lid}/start", "POST /me/badges/{t}/apply", "POST /pricing/quote", "POST /pricing/quotes/{qid}/confirm"],
+    "inside a chat: the members' own record (leaving.py: chats stay)": ["GET /conv/{cid}/export.pdf"],
     "asked by the helper that loads the thing (get_..., leaving's blocked_between), or the author's own change": [
         "DELETE /addons/b10/polls/{qid}/vote", "DELETE /addons/b5/moodboards/{bid}/pins/{pid}", "GET /addons/b12/fits/{fid}", "GET /addons/b12/pets/{pid}",
         "GET /addons/b13/guides/{gid}", "GET /addons/b13/needs/{vid}", "GET /addons/b4/meetups/{mid}", "GET /addons/b5/moodboards/{bid}", "PATCH /addons/b5/moodboards/{bid}",

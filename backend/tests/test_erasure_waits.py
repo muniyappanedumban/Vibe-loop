@@ -464,7 +464,7 @@ def a_members_boost_asks_the_wallets_owner(S):
         keep = sh.RA.wallet; sh.RA.wallet = lambda *a: 10**9
         live = lambda: q(S, lambda db: bool(SB.live(db, "post", ["p_" + OK])))
         try:
-            assert live()
+            assert not live()      # 9960b0a7: a paid boost spends only from its author's own business wallet (may_spend), so a member's boost from another's wallet never runs, whatever the owner's state
             for name, change in STATES.items():
                 with S() as db: u = get(db, U); u.suspended, u.settings = False, {}; change(u); db.commit()
                 assert not live(), name
