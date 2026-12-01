@@ -106,6 +106,7 @@ SETTINGS = {
     "safeSearch": B, "allowDuets": B, "recallClearedAt": N, "minPayout": N, "lang": S, "language": S,
     "restrictedUntil": N, "suspendedAt": N, "deleteAt": N, "deleteRequestedAt": N, "deletedAt": N, "deletedBy": S, "guardianConsent": ANY,
     "totpLastStep": N, "totpPending": S,
+    "privateChats": ANY, "trustedDevices": IDS,   # CAT10K M028 lock PIN/recovery/unlock hashes (server only) · M027 trusted device ids
 }
 # Unreadable = still in force; the stored value is kept as it is. suspendedAt: the appeal window counts as not yet over.
 RESTRICTIONS = {"restrictedUntil": FAR, "suspendedAt": FAR, "deleteAt": FAR, "deleteRequestedAt": FAR, "deletedAt": FAR, "deletedBy": "unknown",
@@ -122,9 +123,9 @@ SHAPES = {"settings": D(SETTINGS, closed={"allowDuets": False}), "social": D(SOC
 # The registry: every key server code reads or writes is in exactly one of these. Anything else a client sends is stored and echoed, and
 # no server code may use it (tests/test_user_json.py reads the source and fails otherwise).
 # SERVER: kept by the server. Clients can neither write nor see them ("totp…" and "_…" names are always server-only).
-SERVER = {"settings": {"restrictedUntil", "suspendedAt", "deleteAt", "deleteRequestedAt", "deletedAt", "deletedBy", "guardianConsent"}, "social": set()}
+SERVER = {"settings": {"restrictedUntil", "suspendedAt", "deleteAt", "deleteRequestedAt", "deletedAt", "deletedBy", "guardianConsent", "privateChats"}, "social": set()}
 # OWN_ROUTE: written only by their validated, audited routes; the free-form writers drop them (not refuse: older builds echo everything back).
-OWN_ROUTE = {"settings": {"nominee", "personalization", "pushPausedUntil", "chatLists", "starLabels"}, "social": {"adPrefs"}}
+OWN_ROUTE = {"settings": {"nominee", "personalization", "pushPausedUntil", "chatLists", "starLabels", "trustedDevices"}, "social": {"adPrefs"}}
 CLIENT = {"settings": {"hush", "quietHours", "push", "activity", "privacyRules", "notifRules", "focus", "storageTools", "safeSearch", "allowDuets", "recallClearedAt", "minPayout", "lang", "language"},
           "social": {"privacy", "reactionPack", "lessons", "reminders", "profileMood", "interests", "onboarding", "vibe", "vibeQuiz", "feedDial"}}
 

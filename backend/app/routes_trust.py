@@ -279,7 +279,7 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
             chats = _H.collect_chats(u, db, own_only); sp.commit()
             audit(db, by, "hush.export", str(len(chats)) if by == u.handle else f"user {u.id}: {len(chats)} chats, own messages only")
         except Exception as e: sp.rollback(); incomplete.append("chats"); log.warning("export: chats missing (%s)", type(e).__name__)
-    settings = {k: v for k, v in st(u).items() if not k.startswith("totp")}
+    settings = {k: v for k, v in st(u).items() if not k.startswith("totp") and k != "privateChats"}  # privateChats holds PIN/recovery/unlock-token hashes (CAT10K M028)
     if (gc := _gc(u, db)):  # export the consent record, not the one-time code material
         settings["guardianConsent"] = {k: v for k, v in gc.items() if k not in ("codeHash", "codeExp", "tries", "sends")}
     from sqlalchemy import text as _sql
