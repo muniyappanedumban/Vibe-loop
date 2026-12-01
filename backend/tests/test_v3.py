@@ -150,7 +150,7 @@ def test_store_product_permissions(client, riya, admin):
     money_on(client, admin)
     fan = login(client, "fan0@demo.vibeloop.app")
     assert client.post("/store/products", json={"title": "x", "price": 100}, headers=fan).status_code == 403
-    r = client.post("/store/products", json={"title": "Riya LUTs", "price": 19900, "mediaUrl": _file()}, headers=riya); assert r.status_code == 200, r.text
+    r = client.post("/store/products", json={"title": "Riya LUTs", "price": 19900, "mediaUrl": _file(), "rightsDeclared": True}, headers=riya); assert r.status_code == 200, r.text
     pid = r.json()["id"]; assert r.json()["price"]["display"] == "₹199"
     assert client.patch(f"/store/products/{pid}", json={"price": 9900}, headers=u(client, "u4")).status_code == 403
     assert client.patch(f"/store/products/{pid}", json={"price": 9900}, headers=riya).json()["price"]["amount"] == 9900

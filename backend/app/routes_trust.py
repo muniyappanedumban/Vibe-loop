@@ -123,7 +123,10 @@ PURGE_KEEP = {
     "approval_tokens": "security audit of signed approvals",
 }
 # Columns without a foreign key that still hold a user id (erased by name).
-PURGE_EXTRA = [("otp_requests", "user_id"), ("ad_events", "user_id"), ("ad_leads", "user_id")]
+PURGE_EXTRA = [("otp_requests", "user_id"), ("ad_events", "user_id"), ("ad_leads", "user_id"),
+               ("product_access", "user_id"), ("product_revocations", "user_id"),  # HGV2-23 paid files
+               ("marketplace_applications", "creator_id"),  # #180 pitches are personal; the payment order is kept
+               ]
 
 def _user_fk_columns() -> list[tuple[str, str]]:
     from .db import Base
@@ -140,15 +143,24 @@ EXPORT_SKIP_TABLES = {"posts", "comments", "media_files", "security_events", "au
 EXPORT_SECRET_COLS = ("hash", "_enc", "secret", "token", "password", "public_key", "sig", "otp")
 EXPORT_ROW_LIMIT = 1000
 
+# Rows that are the person's own but hold their id without a foreign key (export_tables covers foreign-key tables only):
+# table -> (user-id column, the columns they get). The other party's id/handle is never given.
+EXPORT_EXTRA = {"product_access": ("user_id", "product_id mode at"),            # HGV2-23 paid files: your opens / downloads
+                "product_revocations": ("user_id", "product_id reason at"),     # HGV2-23: access removed from you, and why
+                "marketplace_applications": ("creator_id", "brief_id pitch status post_id order_id at updated_at")}  # #180 your pitches
+
 def export_other_tables(db: Session, uid: str) -> tuple[dict, list]:
     """(rows by table, what is missing). export_tables says what each side of a row may have; a table it doesn't know is left out and named."""
     from sqlalchemy import select as _select
     from .db import Base
     from . import export_tables as X
     out: dict = {}; missing: list = []
-    for name, col in _user_fk_columns():
+    extra = [(n, c, cols.split()) for n, (c, cols) in EXPORT_EXTRA.items()]
+    for name, col, given in [*((n, c, None) for n, c in _user_fk_columns()), *extra]:
         if name in EXPORT_SKIP_TABLES or name == "users": continue
-        table = Base.metadata.tables[name]; cols = X.columns(table, col)
+        table = Base.metadata.tables.get(name)
+        if table is None: missing.append(name); continue
+        cols = X.columns(table, col) if given is None else [c for c in given if c in table.c]
         if cols is None: missing.append(name); continue
         if not cols: continue
         sp = db.begin_nested()
