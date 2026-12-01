@@ -14,7 +14,7 @@ def post(client, path, dev=ME, **b):
     if path == "/auth/signup": b.setdefault("birthDate", ADULT)
     return client.post(path, json=b, headers=dev)
 def signup(client, dev=ME, **b):
-    """/auth/signup, and then a date of birth written into the database: the route stores none yet (#389, V9, will), and without one nothing is finished (test_finish_age). For the cases
+    """/auth/signup (post() sends an adult date, which the route stores since V9), and the same date written into the database again with teen False, for the cases
     here that finish such an account, or need its refusal to have another reason. post() is the raw route."""
     r = post(client, "/auth/signup", dev, **b); assert r.status_code == 200, r.text
     with SessionLocal() as db: u = db.get(M.User, r.json()["user"]["id"]); u.profile = {**(u.profile or {}), "birthDate": "1995-01-01", "teen": False}; db.commit()
