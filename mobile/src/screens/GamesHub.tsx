@@ -13,7 +13,7 @@ import { GAMES30, GROUP_NAMES, MODE_NAMES, type GameDef, type Group } from '../l
 
 type Reg = GameDef & { open?: boolean; mine?: boolean; judged?: boolean };
 /** Which screen plays a game on this phone today (only the built ones). */
-export const LOCAL_ROUTE: Record<string, string> = { tictactoe: 'GameGrid', memory: 'GameMemory', schoolquiz: 'GameQuiz' };
+export const LOCAL_ROUTE: Record<string, string> = { tictactoe: 'GameGrid', memory: 'GameMemory', schoolquiz: 'GameQuiz', dotsboxes: 'GameDots', snakeladder: 'GameSnakes', reaction: 'GameReaction', colorsequence: 'GameColours', maze: 'GameMaze' };
 export function GamesHub({ navigation }: any) {
   const on = useConfig(x => gamesOn(x.cfg.features)); const [reg, setReg] = useState<Reg[] | null>(null); const [group, setGroup] = useState<Group | 'all'>('all');
   const [rules, setRules] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null);

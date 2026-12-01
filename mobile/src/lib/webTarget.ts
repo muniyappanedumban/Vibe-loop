@@ -8,7 +8,7 @@ export const WEB_TABS: readonly string[] = ['Home', 'Explore', 'Create', 'Motion
   'Today', 'Spaces', 'Me', 'Inbox', 'Rooms', 'Work', 'VaultTab', 'HushMe'];   // these: features.navV2 (#350)
 const FIRST: readonly string[] = ['Onboarding', 'SignIn'];
 const PLAIN: readonly string[] = ['Channels', 'MyLibrary', 'Notifications', 'Settings', 'Search', 'Payments',
-  'GamesHub', 'GameConsole', 'GameGrid', 'GameGuess', 'GameMemory', 'GameQuiz', 'Saathi'];   // R44: no params, each behind its own OFF switch
+  'GamesHub', 'GameDots', 'GameSnakes', 'GameReaction', 'GameColours', 'GameMaze', 'GameConsole', 'GameGrid', 'GameGuess', 'GameMemory', 'GameQuiz', 'Saathi'];   // R44: no params, each behind its own OFF switch
 const NEEDS: Record<string, Rules> = { ...OUTSIDE, PostDetail: { id: ID }, CreatorProfile: { id: ID }, ProductView: { id: ID }, PageView: { slug: ID } };   // every param is required
 const MAY: Record<string, Rules> = { Blog: { module: SIDE }, ContentHub: { module: SIDE } };   // a wrong value is dropped
 const own = <T,>(o: Record<string, T>, k: string): T | null => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null);
