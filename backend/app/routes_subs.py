@@ -173,6 +173,19 @@ def my_subscription(u: M.User = Depends(current_user), db: Session = Depends(get
     return {"subscription": out, "history": [{"kind": e.kind, "detail": e.detail, "at": e.at} for e in db.scalars(
         select(SubEvent).where(SubEvent.sub_id == s.id).order_by(SubEvent.at.desc()).limit(30))] if s else []}
 
+@router.get("/me/subscriptions/history")
+def my_history(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """R44 item 1: every subscription this person has had (newest first), each with its own events. Staff names stay staff-side ("by" is
+    left out); amounts are in the orders, not repeated here. Read-only: nothing is advanced or charged by looking."""
+    subs = db.scalars(select(M.Subscription).where(M.Subscription.user_id == u.id).order_by(M.Subscription.at.desc()).limit(50)).all()
+    ev: dict[str, list] = {}
+    if subs:
+        for e in db.scalars(select(SubEvent).where(SubEvent.sub_id.in_([x.id for x in subs])).order_by(SubEvent.at.desc())):
+            if len(ev.setdefault(e.sub_id, [])) < 100: ev[e.sub_id].append({"kind": e.kind, "detail": e.detail, "at": e.at})
+    plans = {p.id: p for p in db.scalars(select(M.Plan).where(M.Plan.id.in_({x.plan_id for x in subs} or {""})))}
+    return [{"id": x.id, "planId": x.plan_id, "planName": plans[x.plan_id].name if x.plan_id in plans else x.plan_id, "status": x.status,
+             "startedAt": x.at, "renewsAt": x.renews_at, "events": ev.get(x.id, [])} for x in subs]
+
 @router.get("/me/entitlements")
 def my_entitlements(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = current_sub(db, u.id)
