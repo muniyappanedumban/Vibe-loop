@@ -306,7 +306,7 @@ def keeping_the_account_closes_every_request(S):
         assert cancel()["scheduled"] is False and rows()[:2] == ["cancelled", "cancelled"]
     def get(role="creator", selfdel=True):
         with S() as db, open_doors(): T.ua = lambda db, k, *x: selfdel if k == "privacy.selfDelete" else 30; u = db.get(M.User, U); u.role = role; db.commit(); return T.my_deletion(u, db)
-    setup({}); g = get(); assert g == {"scheduled": False, "deleteAt": None, "requestedAt": None, "graceDays": 30, "allowed": True, "asked": None, "movedAt": None, "waits": ""}
+    setup({}); g = get(); assert g == {"scheduled": False, "deleteAt": None, "requestedAt": None, "graceDays": 30, "allowed": True, "asked": None, "movedAt": None, "waits": "", "erasureHeld": False}
     setup({}, ("deletion", "rejected"), ("deletion", "pending"), ("deletion", "cancelled"), ("access", "pending")); assert get()["asked"] == {"status": "pending", "at": 1}
     setup({}, ("deletion", "rejected"), ("deletion", "scheduled")); assert get()["asked"] == {"status": "rejected", "at": 0}
     assert get(role="support")["allowed"] is False and get(role="owner")["allowed"] is False and get(selfdel=False)["allowed"] is False and get()["allowed"] is True
@@ -417,7 +417,7 @@ def test_a_save_waits_for_the_erasure_and_writes_nothing(client):
         t.join(20)
     with S() as db: st = db.get(M.User, U).settings; assert out == [401] and set(st) == {"deletedAt", "deletedBy"}
 
-WITHOUT = {("new_accounts.py", "apply_defaults"): "a new account, not committed yet", ("privacy_act.py", "_start"): "called by act() under that lock", ("privacy_act.py", "_reject"): "called by act() under that lock", ("privacy_act.py", "after_suspension"): "called right after fresh_settings() by both", ("focus_modes.py", "save"): "called after fresh_settings()", ("focus_modes.py", "gate"): "a counter on a push worker: SKIP LOCKED, never waits", ("routes_trust.py", "purge_user"): "takes the row FOR UPDATE itself and replaces everything", ("routes_security.py", "mfa_setup"): "refreshes settings under FOR UPDATE itself", ("routes_security.py", "mfa_enable"): "the same"}
+WITHOUT = {("new_accounts.py", "apply_defaults"): "a new account, not committed yet", ("privacy_act.py", "_start"): "called by act() under that lock", ("privacy_act.py", "_reject"): "called by act() under that lock", ("privacy_act.py", "after_suspension"): "called right after fresh_settings() by both", ("focus_modes.py", "save"): "called after fresh_settings()", ("focus_modes.py", "gate"): "a counter on a push worker: SKIP LOCKED, never waits", ("routes_trust.py", "purge_user"): "takes the row FOR UPDATE itself and replaces everything", ("routes_security.py", "mfa_setup"): "refreshes settings under FOR UPDATE itself", ("routes_security.py", "mfa_enable"): "the same", ("routes_deactivate.py", "_any_other_change_ends_it"): "an attribute listener: runs inside whoever sets suspended, after that caller asked (it only drops the deactivation marker)"}
 READS = {"st", "data", "rules", "prefs", "personalization"}
 def faults(name, src):
     """Functions that write .settings without asking first, or that read what they write BEFORE they ask."""
@@ -493,7 +493,7 @@ def test_whoever_ends_a_suspension_gives_time():
             if not w or (p.name, f.name) in OTHER_THINGS: continue
             seen.add((p.name, f.name))
             if not any(isinstance(n, ast.Call) and getattr(n.func, "id", "") == "after_suspension" for n in ast.walk(f)): bad.append((p.name, f.name))
-    assert bad == [] and seen == {("main.py", "admin_user"), ("routes_trust.py", "decide_appeal")}, (bad, seen)
+    assert bad == [] and seen == {("main.py", "admin_user"), ("routes_trust.py", "decide_appeal"), ("routes_deactivate.py", "reactivate")}, (bad, seen)
 OTHER_THINGS = {("routes_channels.py", "admin_suspend"), ("routes_identity.py", "admin_town")}      # channels and Hoods, not people
 def test_the_hourly_purge_in_the_same_second(client):
     """The suspension's end is in the middle of its transaction: the purge waits, reads the new date, and erases nobody."""

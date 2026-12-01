@@ -238,6 +238,7 @@ def strip(db: Session, u: M.User, *, words: str = "out", tell: bool = False) -> 
     """Everything somebody could come back with, whoever set it: password, second step and its recovery codes, the phone (also a proved one), every code under way (sign-in, phone change,
     device sign-in), an address change under way, every session with its push messages and approved devices. The ONE list: for a first proof and for a recovery by staff. Caller commits."""
     from .session_end import end
+    from .private_account import fresh_settings; fresh_settings(db, u)   # the settings are written below: read anew under the row lock first (settings_lock)
     u.password_hash = "!otp-only"; u.totp_secret = None; u.mfa_required = False; u.token_version = (u.token_version or 0) + 1; u.phone, u.phone_verified = None, False
     st = {k: v for k, v in (u.settings or {}).items() if k not in ("totpPending", "totpLastStep")}
     if st != (u.settings or {}): u.settings = st

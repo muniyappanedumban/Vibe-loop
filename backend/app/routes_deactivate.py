@@ -40,11 +40,13 @@ def is_deactivated(u: M.User) -> bool:
 def reactivate(db: Session, u: M.User, how: str) -> bool:
     """Called on every successful sign-in. Returns True if the account was reactivated (caller commits)."""
     if not is_deactivated(u): return False
-    db.flush(); db.refresh(u, with_for_update=True)   # a staff suspension may have landed meanwhile
+    from .private_account import fresh_settings
+    db.flush(); db.refresh(u, with_for_update=True); fresh_settings(db, u)   # a staff suspension may have landed meanwhile; settings read anew under the lock
     if not is_deactivated(u):
         if u.suspended: raise HTTPException(403, "Account suspended")
         return False
     at = (u.settings or {}).get(KEY); u.suspended = False   # the listener drops the marker
+    from .privacy_act import after_suspension; after_suspension(db, u)   # a deletion whose date passed while they were away gets its days back (settings_lock)
     from .v2common import forget_pending_deletion; forget_pending_deletion(db)   # visible again
     from .routes_security import event as sec_event
     sec_event(db, u, "account_reactivated", how)
@@ -67,20 +69,20 @@ def deactivate(b: DeactivateIn, req: Request, authorization: str = Header(defaul
     ok = False
     if b.password and u.password_hash and not u.password_hash.startswith("!"): ok = verify_password(b.password, u.password_hash)
     elif b.totp and u.totp_secret:
-        from .crypto_store import decrypt
-        from .routes_security import totp_match
-        ok = totp_match(decrypt(u.totp_secret) or "", b.totp) is not None
+        from .routes_security import use_totp
+        ok = use_totp(db, u, b.totp)   # the one check, and the code is used up (second_factor_once)
     else:
         from .security import proved_within
         ok = proved_within(authorization, FRESH_SEC)   # the last real proof (password/code), carried by refreshes; not iat, which a refresh renews (vibeloop3 D2)
     if not ok: raise HTTPException(403, "Confirm it's you: enter your password or authenticator code (or sign in again first)")
     now = M.now_ms()
-    db.flush(); db.refresh(u, with_for_update=True)
+    from .private_account import fresh_settings
+    fresh_settings(db, u, whole=True)   # FOR UPDATE, settings read anew: nothing a save that began earlier wrote is lost
+    db.refresh(u, ["suspended"])   # under that lock: a staff suspension may have landed meanwhile
     if u.suspended: raise HTTPException(403, "Account suspended")
     u.suspended = True; u.settings = {**(u.settings or {}), KEY: now}   # this order: see the listener
-    for x in db.query(M.AuthSession).filter(M.AuthSession.user_id == u.id, M.AuthSession.revoked_at == None): x.revoked_at = now  # noqa: E711
     u.token_version = (u.token_version or 0) + 1
-    db.query(M.PushToken).filter(M.PushToken.user_id == u.id).delete()
+    from .session_end import end; end(db, u.id, tell=False)   # every session and its push tokens (push_session)
     from .routes_security import event as sec_event
     sec_event(db, u, "account_deactivated", (b.reason or "")[:120], client_ip(req))
     from .v2common import forget_pending_deletion; forget_pending_deletion(db)
