@@ -53,8 +53,10 @@ def value(c, table, n, now, ids, flip=False):
     if c.default is not None and t in (dict, list): return None
     if t in (dict, list): return [] if "list" in str(c.type).lower() else {}
     if t is str:
-        if name in ("day", "date"): return time.strftime("%Y-%m-%d", time.gmtime(now / 1000))
-        if name == "month": return time.strftime("%Y-%m", time.gmtime(now / 1000))
+        if name in ("day", "date"):   # the app's India day (activity.today), not UTC: from 00:00 to 05:30 IST the UTC date is yesterday's
+            from app.activity import today as india_day; return india_day(now)
+        if name == "month":
+            from app.activity import today as india_day; return india_day(now)[:7]   # India month, as the day above
         if "handle" in name or name == "owner": return None
         if c.nullable and name not in ("text", "title", "place", "category"): return None
         return f"swpword{n}"[: getattr(c.type, "length", 20) or 20]

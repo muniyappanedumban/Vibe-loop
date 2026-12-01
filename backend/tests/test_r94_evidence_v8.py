@@ -31,11 +31,14 @@ def test_row_88_staff_cannot_raise_their_own_role(client, admin):
 
 
 def _money_showing(client, admin, riya) -> int:
-    """What a person and the books show: riya's available earnings (minor units). The same measure is >0 after a demo seed (below)."""
-    return client.get("/me/earnings", headers=riya).json()["available"]
+    """What riya's earnings show (minor units). Money is switched on first, as on a live server, so the figure is there to read;
+    the same measure is >0 after a demo seed (test_row_15_the_check_can_fail)."""
+    client.put("/admin/money/settings", json={"money": True, "tips": True, "subscriptions": True, "platformFees": True, "holdDays": 0}, headers=admin)
+    r = client.get("/me/earnings", headers=riya); assert r.status_code == 200, r.text
+    return r.json()["available"]
 
 
-def test_row_15_no_demo_money_on_a_normal_start(client, admin, riya, dated):
+def test_row_15_no_demo_money_on_a_normal_start(client, admin, riya, dated):   # dated: earnings are an adult's
     """$15: with sandbox money off (production), the demo seed is refused and no money shows; the live books are empty."""
     assert client.post("/admin/demo/seed", headers=admin).status_code == 409
     assert _money_showing(client, admin, riya) == 0
@@ -52,7 +55,7 @@ def test_row_15_the_check_can_fail(client, admin, riya, monkeypatch, dated):
     assert _money_showing(client, admin, riya) == 0                 # green again
 
 
-def test_row_ad6_advertiser_admin_list_verify_and_rbac(client, admin, riya, monkeypatch):
+def test_row_ad6_advertiser_admin_list_verify_and_rbac(client, admin, riya, monkeypatch, dated):   # dated: a business account is for adults
     """AD6: staff list advertisers, verify one (the owner gets a notice), suspend pauses its campaigns; a normal user gets 403."""
     from app.providers import razorpay
     monkeypatch.setattr(razorpay, "create_link", lambda cfg, **k: {"ref": "pl_" + k["order_id"], "url": "https://rzp.example/x"})

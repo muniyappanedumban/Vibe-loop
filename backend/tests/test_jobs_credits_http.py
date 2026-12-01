@@ -97,5 +97,5 @@ def test_credit_grants_no_self_and_once_per_click(client, admin, riya):
     body = {"userId": uid, "amount": 7, "reason": "thanks", "requestId": "req-dbl-0001"}
     assert client.post("/admin/credits/grant", headers=admin, json=body).json()["balance"] == 7
     again = client.post("/admin/credits/grant", headers=admin, json=body).json(); assert again["balance"] == 7 and again["repeat"]
-    r = client.put("/admin/config/base", headers=admin, json={"limits": {"creditsMaxBalance": 10}}); assert r.status_code == 200, r.text
+    r = client.put("/admin/config/base", headers=admin, json={"features": {"credits": True}, "limits": {"creditsMaxBalance": 10}}); assert r.status_code == 200, r.text   # PUT replaces the base layer
     assert client.post("/admin/credits/grant", headers=admin, json={**body, "requestId": "req-cap-0001", "amount": 5}).status_code == 409

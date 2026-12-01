@@ -49,11 +49,11 @@ def test_big_uploads_need_chunk_hashes_and_count_server_disk(client, riya, admin
     """vibeloop2 MEDs: over 4 GB every chunk carries X-Chunk-SHA256 (no whole-file pass at completion); the disk check counts
     what other open big uploads will still write; at most 2 open big uploads per person."""
     setmax(client, admin, 20_000_000_000, quota_gb=100)
-    monkeypatch.setattr(TL.shutil, "disk_usage", lambda p: type("D", (), {"free": 14_000_000_000})())
+    monkeypatch.setattr(TL.shutil, "disk_usage", lambda p: type("D", (), {"free": 11_000_000_000})())   # first: 11 >= 5 + 2 headroom
     up = client.post("/uploads", headers=riya, json={"filename": "a.zip", "size": 5_000_000_000}); assert up.status_code == 200, up.text
     r = client.put(f"/uploads/{up.json()['uploadId']}/chunk?offset=0", headers={**riya, **OCT}, content=b"PK\x03\x04" + b"0" * 60)
     assert r.status_code == 400 and "X-Chunk-SHA256" in r.json()["detail"]
-    assert client.post("/uploads", headers=riya, json={"filename": "b.zip", "size": 5_000_000_000}).status_code == 507   # 14 GB free - 5 GB pending < 5 GB + headroom
+    assert client.post("/uploads", headers=riya, json={"filename": "b.zip", "size": 5_000_000_000}).status_code == 507   # 11 GB free - 5 GB still to come < 5 GB + 2 GB headroom
 
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
