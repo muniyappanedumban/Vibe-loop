@@ -1,3 +1,4 @@
+import { lensOf } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { call } from '../lib/api';
@@ -22,6 +23,8 @@ import { switchModule } from '../components/ModuleSwitch';
 import { useMoney } from './Money2';
 import { openLink } from '../lib/guard';
 import { useConfig, useFeature } from '../lib/config';
+import { useViewer, useViewerOn } from '../components/MediaViewer';
+import { gridSet, postOf } from '../lib/viewerSet';
 import { Media } from '../components/Lens';
 import { mediaUri } from './Studio';
 import { useChat } from '../chat/useChat';
@@ -60,6 +63,7 @@ export function Profile({ navigation }: any) {
   const mine = srv ? srv.items : local;
   const [tab, setTab] = useState<'all' | 'motion' | 'photo'>('all');
   const grid = tab === 'all' ? mine : mine.filter((p: any) => (tab === 'motion' ? p.kind === 'motion' || p.mediaKind === 'video' : p.kind === 'photo' || p.kind === 'carousel')); const dropCount = srv?.user?.posts ?? mine.length;
+  const nv = useViewer(); const nvOn = useViewerOn(); const openDrop = (p: any) => { const set = nvOn ? gridSet(grid, p.id, x => mediaUri(x)!) : null; if (!set) return navigation.navigate('PostDetail', { id: p.id }); nv.open({ ...set, actions: it => { nv.close(); navigation.navigate('PostDetail', { id: postOf(it.key) }); } }); };
   const acct = useSess(x => x.accounts.find(a => a.id === x.activeId));
   const [hl, setHl] = useState<any[]>([]);  // real highlights (saved Blinks); the old hard-coded "Forever Sparks" row is gone
   const [hlErr, setHlErr] = useState<string | null>(null);
@@ -93,8 +97,8 @@ export function Profile({ navigation }: any) {
         </Section> : hlErr ? <LoadState err={hlErr} onRetry={loadHl} /> : online() ? <Pressable onPress={() => navigation.navigate('Highlights')} style={{ marginTop: S.lg }} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>+ Save your Blinks as Glints</Text></Pressable> : null}
         <Segmented style={{ marginTop: S.lg }} options={[{ key: 'all', label: 'Drops' }, { key: 'motion', label: 'Flicks' }, { key: 'photo', label: 'Photos' }]} value={tab} onChange={setTab} />
         <Section title={`${tab === 'motion' ? 'Flicks' : tab === 'photo' ? 'Photos' : 'Drops'} · ${tab === 'all' ? dropCount : grid.length}`}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{grid.map(p => (
-            <Pressable key={p.id} style={{ width: PROFILE_W }} accessibilityRole="button" accessibilityLabel={`Open Drop ${p.text.slice(0, 20)}`} onPress={() => online() && navigation.navigate('PostDetail', { id: p.id })}>{p.kind === 'thought' ? <View style={[s.gridT, { backgroundColor: p.bg ?? C.violet }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }} numberOfLines={5}>{p.text}</Text></View> : <View><Media uri={(p as any).mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} h={150} radius={6} />{(p as any).mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <View style={s.play}><Icon name="play" size={12} color="#fff" /></View> : null}</View>}</Pressable>))}</View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{nv.viewer}{grid.map(p => (
+            <Pressable key={p.id} style={{ width: PROFILE_W }} accessibilityRole="button" accessibilityLabel={`Open Drop ${p.text.slice(0, 20)}`} onPress={() => online() && openDrop(p)}>{p.kind === 'thought' ? <View style={[s.gridT, { backgroundColor: p.bg ?? C.violet }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }} numberOfLines={5}>{p.text}</Text></View> : <View><Media uri={(p as any).mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={150} radius={6} />{(p as any).mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <View style={s.play}><Icon name="play" size={12} color="#fff" /></View> : null}</View>}</Pressable>))}</View>
           {postsErr ? <LoadState err={postsErr} onRetry={loadPosts} /> : !srv && postsLoading ? <LoadState loading /> : !mine.length ? <Text style={T.small}>Your Drops show up here. Tap + to make your first one.</Text> : null}
         </Section>
         {/* vlq #374: section cards (config menus.meSections) instead of one long list; Open Hush lives in the Glow⇄Hush switch */}

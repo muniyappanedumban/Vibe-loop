@@ -129,7 +129,7 @@ function StatusTile({ v, onPress }: { v: Status; onPress?: () => void }) {
   );
 }
 export function StatusCompose({ navigation }: any) {
-  const mediaOn = useFeature('moodMedia'); const statusH = useLimit('statusHours', 24);
+  const mediaOn = useFeature('moodMedia'); const statusH = useLimit('statusHours', 24); const [hours, setHours] = useState<number | null>(null);   // #335 end sooner
   // V7 media: pick several photos/videos at once — each becomes its own Mood, in tray order.
   const tray = useMediaTray(10); const file: PickedMedia | null = tray.items[0]?.file ?? null;
   const circleOn = useFeature('moodCircle'); const squad = useChat(s => s.friends); const [picker, setPicker] = useState<'only' | 'hide' | null>(null); useEffect(() => { if (picker && !squad.length && online()) chat.loadFriends().catch(() => {}); }, [picker]); const [pickedIds, setPickedIds] = useState<string[]>([]); const [hideIds, setHideIds] = useState<string[]>([]);
@@ -170,6 +170,7 @@ export function StatusCompose({ navigation }: any) {
           </Pressable>; }) : <Text style={ct.small}>Add friends to your Squad first.</Text>}
         <CBtn small kind="ghost" title="Done" style={{ marginTop: S.sm }} onPress={() => setPicker(null)} />
       </CCard> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: S.sm }}>{[1, 6, 12, 24, 48, 72].filter(h => h <= statusH).map(h => <CChip key={h} label={h === statusH ? `${h} h (default)` : `${h} h`} active={(hours ?? statusH) === h} onPress={() => setHours(h === statusH ? null : h)} />)}</View>
       <Fx on={moMood} kind="pop" changesOnly trigger={moodN}><CBtn title="Share Mood" icon="send" onPress={() => { if (kind === 'text' && !text.trim()) return show('Write something first', true); const media = kind === 'photo' || kind === 'video'; if (media && !file) return show('Pick a photo or video first', true); if (kind === 'voice' && !voiceClip) return show('Record your voice first', true); if (tray.isLocked()) return; const release = tray.hold(); const base = { text: text.trim(), moji: kind === 'mood' ? moji : undefined, bg, audience: aud, ...(aud === 'selected' ? { audienceIds: pickedIds } : {}), ...(hideIds.length ? { hideFrom: hideIds } : {}) }; (aud === 'selected' && !pickedIds.length ? Promise.reject(new Error('Pick at least one person')) : Promise.resolve()).then(async () => { if (kind === 'voice') return chat.postStatus({ kind: 'voice', ...base }, { uri: voiceClip!.uri, name: 'mood.m4a', mime: 'audio/mp4', size: 0 } as any); if (!media) return chat.postStatus({ kind: kind as any, ...base }); for (const it of tray.items) await chat.postStatus({ kind: it.file.kind === 'video' ? 'video' : 'photo', ...base }, { uri: it.file.uri, name: it.file.name, mime: it.file.mime, size: it.file.size }); }).then(() => { show(tray.items.length > 1 ? `${tray.items.length} Moods shared for ${statusH}h` : `Mood shared for ${statusH}h`); setMoodN(n => n + 1); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, true)).finally(release); }} /></Fx>
     </CScreen>{toast}</View>
   );

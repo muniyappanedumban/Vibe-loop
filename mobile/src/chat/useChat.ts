@@ -2,6 +2,7 @@
 // Real-time: WebSocket gateway (src/lib/realtime.ts) when the admin `realtime` flag is on; 5 s polling is the fallback.
 import { CANT_OPEN } from '../lib/encryptionWords';
 import { sendHelp } from '../lib/sendError';
+import { sendOnce, shown } from '../lib/sendOnce';
 import { AppState } from 'react-native';
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -15,6 +16,7 @@ import { lexText } from '../lib/lexicon';
 import { PAGE } from '../lib/msgPages';
 import { chatSync } from '../lib/chatSync';
 import { onLeave, same, scope, type Scope } from '../lib/accountScope';
+import { openOnce } from './openOnce';
 const lastRead: Record<string, string> = {};
 async function decryptAll(convId: string, ms: Msg[]) {
   const c = useChat.getState().convs.find(x => x.id === convId); const peer = c && !c.group ? c.members[0]?.id : null; if (!peer) return;
@@ -45,6 +47,10 @@ type S = {
   convs: Conv[]; msgs: Record<string, Msg[]>; older: Record<string, boolean>; statuses: Status[]; towns: Town[]; townMsgs: Record<string, TMsg[]>; pulse: { social: number; chat: number; detail?: { messages: number; requests: number; notices: number } };
 };
 const init: S = { convsOf: null, ready: false, error: null, profile: null, friends: [], incoming: [], outgoing: [], convs: [], msgs: {}, older: {}, statuses: [], towns: [], townMsgs: {}, pulse: { social: 0, chat: 0 } };
+const newMsgId = () => 'm_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+const once = sendOnce({ newId: newMsgId, now: Date.now, wait: ms => new Promise(r => setTimeout(r, ms)) });
+const sendKey = (convId: string, body: object) => JSON.stringify([useSession.getState().activeId, convId, body]);
+const afterSend = (convId: string) => Promise.all([chat.openConv(convId), chat.refreshConvs()]);
 export const useChat = create<S>()(() => init);
 const set = useChat.setState; const get = useChat.getState;
 // Server sends `by`/`from` as "me" | userId plus a `user` object; the UI wants "me" | User.
@@ -106,70 +112,71 @@ export const chat = {
   typing(id: string, on: boolean) { if (feature('typing')) rtSend({ type: 'typing', convId: id, on }); },
   /** End-to-end encrypted 1:1 text (NaCl box). Falls back to a clear error — never silently sends plaintext. */
   /** replyTo / sendAt stay outside the ciphertext (routing metadata). Returns keyChanged so the UI can warn. */
-  async sendEncrypted(convId: string, peerId: string, text: string, meta: { replyTo?: string; sendAt?: number } = {}) { const { enc, keyChanged } = await encryptFor(peerId, text); await wrap(call('POST', `/conv/${convId}/messages`, { id: 'm_' + Math.random().toString(36).slice(2, 12), kind: 'text', enc, ...meta })); await Promise.all([chat.openConv(convId), chat.refreshConvs()]); return { keyChanged }; },
-  async openSnap(convId: string, id: string) { const r = await wrap(call<any>('POST', `/messages/${id}/open`)); await chat.refreshMsg(convId, id); return r as { message: Msg; mediaUrl: string }; },
+  async sendEncrypted(convId: string, peerId: string, text: string, meta: { replyTo?: string; sendAt?: number } = {}) { const { enc, keyChanged } = await encryptFor(peerId, text); await wrap(once(sendKey(convId, { text, replyTo: meta.replyTo, sealed: 1 }), id => call('POST', `/conv/${convId}/messages`, { id, kind: 'text', enc, ...meta }), () => afterSend(convId))); return { keyChanged }; },
+  async openSnap(convId: string, id: string) { return openOnce(() => wrap(call<{ message: Msg; mediaUrl: string; showSec?: number; replaysLeft?: number }>('POST', `/messages/${id}/open`)), () => chat.refreshMsg(convId, id)); },
   /** Send now if possible; otherwise queue in the outbox (shows as pending, sends automatically later). */
   async send(convId: string, body: { text: string; kind?: string; replyTo?: string; poll?: { q: string; options: string[] }; viewOnce?: boolean; sendAt?: number; durationSec?: number; enc?: any }, file?: UploadFile) {
-    const id = 'm_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
-    const full = { ...body, id }; const mine = scope();   // the author is whoever was active when it was sent
+    let id = newMsgId(); const mine = scope();   // the author is whoever was active when it was sent
     if (!file) {
-      try { await call('POST', `/conv/${convId}/messages`, full); await Promise.all([chat.openConv(convId), chat.refreshConvs()]); return; }
-      catch (e: any) { if (!isNetworkError(e)) { if (same(mine)) set({ error: e.message }); throw e; } }
+      const { sendAt: _at, ...words } = body;
+      try { await once(sendKey(convId, words), mid => call('POST', `/conv/${convId}/messages`, { ...body, id: mid }), () => afterSend(convId)); return; }
+      catch (e: any) { if (!isNetworkError(e)) { if (same(mine)) set({ error: e.message }); throw e; } id = e.sendId ?? id; }   // queued under the id that may already have arrived
     }
+    const full = { ...body, id };
     enqueue({ id, kind: 'msg', path: `/conv/${convId}/messages`, body: { ...full, kind: body.kind ?? (file ? 'file' : 'text') }, file, fileField: file ? 'attachment' : undefined, label: file ? `${body.kind === 'voice' ? 'Voice note' : body.kind === 'snap' ? lexText('Snap') : file.mime.startsWith('image/') ? 'Photo' : file.mime.startsWith('video/') ? 'Video' : 'File'} · ${file.name}` : `Message · ${body.text.slice(0, 40)}` }, mine.account);
   },
   /** Pending (outbox) messages for a conversation, rendered after the synced ones. */
   pendingFor(convId: string): Msg[] {
     return useOutbox.getState().items.filter(i => i.account === useSession.getState().activeId && i.kind === 'msg' && i.path === `/conv/${convId}/messages`).map(i => ({ id: i.id, convId, from: 'me', kind: i.body.kind ?? 'text', text: i.body.text, replyTo: null, reactions: [], starred: false, pinned: false, edited: false, deleted: false, at: i.at, expiresAt: null, sendAt: null, poll: null, ref: null, opened: false, pending: true, progress: i.progress, failed: i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : undefined, attachment: i.file ? { url: i.file.uri, name: i.file.name, size: i.file.size, mime: i.file.mime, kind: i.file.mime.startsWith('image/') ? 'image' : i.file.mime.startsWith('video/') ? 'video' : 'file' } : null }));
   },
-  async msgAction(convId: string, id: string, action: 'react' | 'star' | 'pin' | 'vote' | 'open', body?: any) { const r = await wrap(call<any>('POST', `/messages/${id}/${action}`, body)); await chat.refreshMsg(convId, id); return r; },
-  async edit(convId: string, id: string, text: string) { await wrap(call('PATCH', `/messages/${id}`, { text })); await chat.refreshMsg(convId, id); },
-  async undo(convId: string, id: string) { await wrap(call('DELETE', `/messages/${id}`)); await chat.refreshMsg(convId, id); },
+  async msgAction(convId: string, id: string, action: 'react' | 'star' | 'pin' | 'vote' | 'open', body?: any) { const r = await wrap(call<any>('POST', `/messages/${id}/${action}`, body)); await shown(chat.refreshMsg(convId, id)); return r; },
+  async edit(convId: string, id: string, text: string) { await wrap(call('PATCH', `/messages/${id}`, { text })); await shown(chat.refreshMsg(convId, id)); },
+  async undo(convId: string, id: string) { await wrap(call('DELETE', `/messages/${id}`)); await shown(chat.refreshMsg(convId, id)); },
   /** V7: Delete for me — hidden on this account only; everyone else keeps it. */
   async hideForMe(convId: string, id: string) { await wrap(call('POST', `/messages/${id}/hide`)); set({ msgs: { ...get().msgs, [convId]: (get().msgs[convId] ?? []).filter(m => m.id !== id) } }); },
   /** V7: shared photos & videos / files / links of one chat (newest first). */
   async convMedia(convId: string, kind: 'media' | 'files' | 'links', before?: number | null) { return call<{ items: any[]; next: number | null }>('GET', `/conv/${convId}/media?kind=${kind}${before ? `&before=${before}` : ''}`); },
-  async forward(convId: string, id: string, to: string) { await wrap(call('POST', `/messages/${id}/forward`, { convId: to })); await chat.refreshConvs(); },
+  async forward(convId: string, id: string, to: string) { await wrap(call('POST', `/messages/${id}/forward`, { convId: to })); await shown(chat.refreshConvs()); },
   async patchConv(id: string, body: Partial<{ folder: string | null; muted: boolean; pinned: boolean; locked: boolean; theme: string; fadeSec: number | null; accept: boolean }>) {
     const c = await wrap(call<Conv>('PATCH', `/conv/${id}`, body)); set(s => ({ convs: s.convs.map(x => (x.id === id ? { ...x, ...c } : x)) })); return c;
   },
   /** Server-side archive (Hush Control Room); GET /conv carries `archived`. */
   async archive(id: string, archived: boolean) { await wrap(call('POST', `/conv/${id}/archive`, { archived })); set(s => ({ convs: s.convs.map(x => (x.id === id ? { ...x, archived } : x)) })); },
   /** R44 #5: one chat per pair whichever side starts it; `module` only labels where a NEW chat began (server 50b3e311). */
-  async newConv(members: string[], title?: string, module: 'hush' | 'glow' = 'hush') { const c = await wrap(call<Conv>('POST', '/conv', { members, title, module })); await chat.refreshConvs(); return c; },
+  async newConv(members: string[], title?: string, module: 'hush' | 'glow' = 'hush') { const c = await wrap(call<Conv>('POST', '/conv', { members, title, module })); await shown(chat.refreshConvs()); if (!get().convs.some(x => x.id === c.id)) set(s => ({ convs: [c, ...s.convs] })); return c; },
   async lookup(handle: string) { return wrap(call<CUser>('GET', `/users/lookup?handle=${encodeURIComponent(handle)}`)); },
-  async friendRequest(handle: string) { await wrap(call('POST', '/friends/request', { handle })); await chat.loadFriends(); },
-  async answer(id: string, ok: boolean) { await wrap(call('POST', `/friends/requests/${id}/${ok ? 'accept' : 'decline'}`)); await chat.loadFriends(); },
-  async unfriend(id: string) { await wrap(call('DELETE', `/friends/${id}`)); await chat.loadFriends(); },
-  async friendFlag(id: string, body: { close?: boolean; bestie?: boolean }) { await wrap(call('PATCH', `/friends/${id}`, body)); await chat.loadFriends(); },
+  async friendRequest(handle: string) { await wrap(call('POST', '/friends/request', { handle })); await shown(chat.loadFriends()); },
+  async answer(id: string, ok: boolean) { await wrap(call('POST', `/friends/requests/${id}/${ok ? 'accept' : 'decline'}`)); await shown(chat.loadFriends()); },
+  async unfriend(id: string) { await wrap(call('DELETE', `/friends/${id}`)); await shown(chat.loadFriends()); },
+  async friendFlag(id: string, body: { close?: boolean; bestie?: boolean }) { await wrap(call('PATCH', `/friends/${id}`, body)); await shown(chat.loadFriends()); },
   async loadFriends() { await take(call<any>('GET', '/friends'), fr => set({ friends: fr.friends, incoming: fr.incoming, outgoing: fr.outgoing })); },
   async ping(to: string, moji: number, kind: 'wave' | 'heart' | 'ping') { await wrap(call('POST', '/pings', { to, moji, kind })); },
   /** Photo/video Moods upload through the outbox (resumable, survives offline) and then POST /status with attachment {url}. */
-  async postStatus(body: { kind: 'text' | 'mood' | 'photo' | 'video' | 'voice'; text?: string; moji?: number; bg?: string; audience: string; audienceIds?: string[]; hideFrom?: string[] }, file?: UploadFile) {
+  async postStatus(body: { kind: 'text' | 'mood' | 'photo' | 'video' | 'voice'; text?: string; moji?: number; bg?: string; audience: string; audienceIds?: string[]; hideFrom?: string[]; hours?: number }, file?: UploadFile) {
     if (file) { const id = 'st_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); enqueue({ id, kind: 'post', path: '/status', body: { ...body, id }, file, fileField: 'attachment', label: `Mood · ${body.kind === 'video' ? 'Video' : body.kind === 'voice' ? 'Voice' : 'Photo'}` }); return; }
-    await wrap(call('POST', '/status', body)); await chat.loadStatuses();
+    await wrap(call('POST', '/status', body)); await shown(chat.loadStatuses());
   },
   async loadStatuses() { if (online()) await take(call<any[]>('GET', '/status'), r => set({ statuses: normS(r) })); },
   /** Photo/video Moods still uploading (outbox) — shown first in the Moods grid with progress. */
   pendingStatuses(): Status[] {
     return useOutbox.getState().items.filter(i => i.account === useSession.getState().activeId && i.path === '/status' && i.file).map(i => ({ id: i.id, by: 'me', kind: i.body.kind, text: i.body.text ?? '', moji: null, bg: i.body.bg ?? null, audience: i.body.audience, at: i.at, expiresAt: i.at + 86400_000, pending: true, progress: i.progress, failed: i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : undefined, media: { url: i.file!.uri, kind: i.file!.mime.startsWith('video/') ? 'video' : 'image' } }));
   },
-  async replyStatus(id: string, text: string) { await wrap(call('POST', `/status/${id}/reply`, { text })); await chat.refreshConvs(); },
-  async deleteStatus(id: string) { await wrap(call('DELETE', `/status/${id}`)); await chat.loadStatuses(); },
+  async replyStatus(id: string, text: string) { await wrap(call('POST', `/status/${id}/reply`, { text })); await shown(chat.refreshConvs()); },
+  async deleteStatus(id: string) { await wrap(call('DELETE', `/status/${id}`)); await shown(chat.loadStatuses()); },
   async loadTowns() { await take(call<Town[]>('GET', '/towns'), towns => set({ towns })); },
-  async createTown(name: string, open: boolean, about: string) { const t = await wrap(call<Town>('POST', '/towns', { name, open, about })); await chat.loadTowns(); return t; },
+  async createTown(name: string, open: boolean, about: string) { const t = await wrap(call<Town>('POST', '/towns', { name, open, about })); await shown(chat.loadTowns()); return t; },
   async town(id: string) { const t = await wrap(call<Town>('GET', `/towns/${id}`)); set(s => ({ towns: s.towns.some(x => x.id === id) ? s.towns.map(x => (x.id === id ? t : x)) : [...s.towns, t] })); return t; },
-  async joinTown(id: string, code?: string, acceptRules?: boolean) { const r = await wrap(call<any>('POST', `/towns/${id}/join`, { code, acceptRules })); await chat.loadTowns(); return r; },
-  async leaveTown(id: string) { await wrap(call('POST', `/towns/${id}/leave`)); await chat.loadTowns(); },
+  async joinTown(id: string, code?: string, acceptRules?: boolean) { const r = await wrap(call<any>('POST', `/towns/${id}/join`, { code, acceptRules })); await shown(chat.loadTowns()); return r; },
+  async leaveTown(id: string) { await wrap(call('POST', `/towns/${id}/leave`)); await shown(chat.loadTowns()); },
   async townMsgs(id: string, cid: string) { await take(call<any[]>('GET', `/towns/${id}/channels/${cid}/messages`), r => set(s => ({ townMsgs: { ...s.townMsgs, [`${id}/${cid}`]: normT(r) } }))); },
-  async townSend(id: string, cid: string, text: string) { await wrap(call('POST', `/towns/${id}/channels/${cid}/messages`, { text })); await chat.townMsgs(id, cid); },
-  async townBoard(id: string, text: string) { await wrap(call('POST', `/towns/${id}/board`, { text })); await chat.town(id); },
+  async townSend(id: string, cid: string, text: string) { await wrap(call('POST', `/towns/${id}/channels/${cid}/messages`, { text })); await shown(chat.townMsgs(id, cid)); },
+  async townBoard(id: string, text: string) { await wrap(call('POST', `/towns/${id}/board`, { text })); await shown(chat.town(id)); },
   async townInvite(id: string) { await wrap(call('POST', `/towns/${id}/invite`)); return chat.town(id); },
   async townChannel(id: string, name: string) { await wrap(call('POST', `/towns/${id}/channels`, { name })); return chat.town(id); },
-  async share(convId: string, type: 'post' | 'loop', id: string, note?: string) { await wrap(call('POST', '/bridge/share', { convId, type, id, note })); await chat.refreshConvs(); },
+  async share(convId: string, type: 'post' | 'loop', id: string, note?: string) { await wrap(call('POST', '/bridge/share', { convId, type, id, note })); await shown(chat.refreshConvs()); },
   async search(q: string) { return wrap(call<Msg[]>('GET', `/search/messages?q=${encodeURIComponent(q)}`)); },
   async saveProfile(p: Partial<Profile>) { const r = await wrap(call<Profile>('PATCH', '/me/profile', p)); set({ profile: r }); return r; },
-  async changeHandle(handle: string) { const r = await wrap(call<any>('POST', '/me/handle', { handle })); await chat.loadAll(); return r; },
+  async changeHandle(handle: string) { const r = await wrap(call<any>('POST', '/me/handle', { handle })); await shown(chat.loadAll()); return r; },
 };
 export const uname = (u: CUser | string | undefined, friends: CUser[] = []) => (typeof u === 'string' ? (u === 'me' ? 'You' : friends.find(f => f.id === u)?.name ?? '') : u?.name ?? '');
 export const memberOf = (c: Conv, id: string) => c.members.find(m => m.id === id);

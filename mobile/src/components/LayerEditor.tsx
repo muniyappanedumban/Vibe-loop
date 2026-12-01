@@ -1,0 +1,43 @@
+// Create: add text, our drawings and a place to a photo or Blink (filters part 2). Off unless features.lookRecipes. Everything is a button, so
+// it works without dragging and with a screen reader.
+import React, { useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { C, S, T } from '../theme/tokens';
+import { Btn, Chip, Field } from './UI';
+import { CanvasArt } from './CanvasArt';
+import { ANIMS, ARTS, COLORS, MAX_TEXT, SIZES, SPOTS, THEMES, problem, themeOf, withTheme, type Layer, type ThemeKey } from '../lib/layers';
+
+const ANIM_NAME: Record<string, string> = { fade: 'Fade in', rise: 'Rise', type: 'Typing', pop: 'Pop', wave: 'Wave' };
+const THEME_NAME: Record<ThemeKey, string> = { petals: 'Marigolds', rain: 'Rain', diyas: 'Diyas', confetti: 'Confetti', stars: 'Stars', grain: 'Film grain' };
+const SPOT_NAME = ['top left', 'top', 'top right', 'left', 'middle', 'right', 'bottom left', 'bottom', 'bottom right'];
+export function LayerEditor({ list, onChange, max, teenPublic, onError }: { list: Layer[]; onChange: (l: Layer[]) => void; max: number; teenPublic: boolean; onError: (m: string) => void }) {
+  const [text, setText] = useState(''); const [at, setAt] = useState(-1); const l = list[at] as Layer | undefined;
+  const add = (n: Layer) => { const no = problem(list, n, { max, teenPublic }); if (no) return onError(no); onChange([...list, n]); setAt(list.length); setText(''); };
+  const set = (p: Partial<Layer>) => onChange(list.map((x, i) => (i === at ? { ...x, ...p } : x)));
+  const theme = themeOf(list); const pick = (t: ThemeKey | null) => { if (t && !theme && list.length >= max) return onError(`Up to ${max} items`); onChange(withTheme(list, t)); setAt(-1); };
+  const row = { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 } as const;
+  return (
+    <View style={{ marginTop: S.md }}>
+      <Text style={[T.tiny, { marginBottom: 6 }]}>TEXT AND STICKERS</Text>
+      <Field label="Text on the photo" value={text} onChangeText={setText} maxLength={MAX_TEXT} placeholder="Write a few words" />
+      <View style={row}><Btn small kind="ghost" icon="plus" title="Add text" onPress={() => add({ kind: 'text', value: text, x: 0.5, y: 0.5 })} />
+        {teenPublic ? null : <Btn small kind="ghost" icon="pin" title="Add as place" onPress={() => add({ kind: 'text', value: text, x: 0.5, y: 0.85, scale: 0.7, tag: 'place' })} />}</View>
+      <Text style={T.small}>A place is the town or district you write here. Your location isn’t read.</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 8 }}>
+        {ARTS.map(a => <Pressable key={a} onPress={() => add({ kind: 'art', value: a, x: 0.5, y: 0.5 })} accessibilityRole="button" accessibilityLabel={`Add ${a}`} style={{ width: 56, height: 56, borderRadius: 14, backgroundColor: C.night, alignItems: 'center', justifyContent: 'center' }}><CanvasArt art={a} size={40} /></Pressable>)}
+      </ScrollView>
+      <Text style={T.small}>Moving theme</Text>
+      <View style={row}><Chip label="None" active={!theme} onPress={() => pick(null)} />{THEMES.map(t => <Chip key={t} label={THEME_NAME[t]} active={theme === t} onPress={() => pick(t)} />)}</View>
+      {list.some(x => x.kind !== 'theme') ? <View style={row}>{list.map((x, i) => x.kind === 'theme' ? null : <Chip key={i} label={x.value} active={i === at} onPress={() => setAt(i === at ? -1 : i)} />)}</View> : null}
+      {l ? <View>
+        <View style={row}>{SIZES.map(([n, s]) => <Chip key={n} label={n} active={(l.scale ?? 1) === s} onPress={() => set({ scale: s })} />)}</View>
+        {l.kind === 'text' ? <>
+          <View style={row}>{COLORS.map(c => <Pressable key={c} onPress={() => set({ color: c })} accessibilityRole="button" accessibilityLabel={`Colour ${c}`} accessibilityState={{ selected: (l.color ?? '#FFFFFF') === c }} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c, borderWidth: 3, borderColor: (l.color ?? '#FFFFFF') === c ? C.violet : C.line }} />)}</View>
+          <View style={row}>{([['left', 'Left'], [null, 'Centre'], ['right', 'Right']] as const).map(([a, n]) => <Chip key={n} label={n} active={(l.align ?? null) === a} onPress={() => set({ align: a })} />)}<Chip label="Outline" active={!!l.outline} onPress={() => set({ outline: l.outline ? null : true })} /></View></> : null}
+        <View style={row}><Chip label="Still" active={!l.anim} onPress={() => set({ anim: null })} />{ANIMS.filter(a => a !== 'type' || l.kind === 'text').map(a => <Chip key={a} label={ANIM_NAME[a]} active={l.anim === a} onPress={() => set({ anim: a })} />)}</View>
+        <View style={[row, { width: 160 }]}>{SPOTS.map((p, i) => <Pressable key={i} onPress={() => set(p)} accessibilityRole="button" accessibilityLabel={`Place it ${SPOT_NAME[i]}`} accessibilityState={{ selected: l.x === p.x && l.y === p.y }} style={{ width: 44, height: 44, borderRadius: 10, backgroundColor: l.x === p.x && l.y === p.y ? C.violet : C.violetSoft }} />)}</View>
+        <Btn small kind="ghost" icon="trash" title="Remove" style={{ marginTop: 8 }} onPress={() => { onChange(list.filter((_, i) => i !== at)); setAt(-1); }} />
+      </View> : null}
+    </View>
+  );
+}

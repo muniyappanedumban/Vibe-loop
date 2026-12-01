@@ -2,6 +2,8 @@ import { useScreenGuard } from '../lib/useScreenGuard';
 import { ListSkeleton } from '../lib/motion';
 import { captionMissing } from '../lib/captionRule';
 // Multi-photo carousel (post card + detail), Post detail, and the Scheduled posts screen.
+import { lensOf } from '../lib/config';
+import { useDropWatch } from './useWatch';
 import { StatusPanel } from '../components/SystemStates';
 import { DropExpiry, FromYourLoop } from '../components/LoopRelease';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -56,14 +58,16 @@ function PostDetailScreen({ navigation, route }: any) {
   useScreenGuard('glow', !!p && !!(p as any).audience && (p as any).audience !== 'public');   // R44 #3: private posts only, admin AND person on
   const load = useCallback(() => { setBusy(true); setErr(null); call<Post>('GET', `/posts/${encodeURIComponent(id)}`).then(setP).catch(e => { setErrStatus(e.status); setErr(e.message ?? 'Could not load this post'); }).finally(() => setBusy(false)); }, [id]);
   useEffect(load, [load]);
+  const w = useDropWatch(navigation, p);
   return (
     <Screen>
+      {w.view}
       <Header title="Drop" />
       {busy ? <SkeletonCard /> :
         err ? <Card><StatusPanel status={errStatus} message={err} onRetry={load} /></Card> :
         p ? (<>
           {p.scheduled ? <Card style={{ marginBottom: 12 }}><Text style={{ fontWeight: '700' }}>Scheduled for {fmt(p.publishAt!)}</Text><Text style={T.small}>Only you can see this until then.</Text></Card> : null}
-          <PostCard p={p} navigation={navigation} inDetail active={focused} />
+          <PostCard p={p} navigation={navigation} inDetail active={focused && !w.open} onWatch={w.onWatch} onHide={w.onHide} />
         </>) : null}
     </Screen>
   );
@@ -126,7 +130,8 @@ export function EditPost({ navigation, route }: any) {
       const body: any = { text: text.trim(), place: place || null, audience };
       if (hasMedia) { const urls = await tray.uploadAll(); body.media = urls.map(url => ({ url })); if (darkroomOn) body.photos = tray.apiEdits() ?? []; }
       const np = await call<Post>('PATCH', `/posts/${p!.id}`, body);
-      useSocial.setState(s => ({ posts: s.posts.map(x => (x.id === np.id ? { ...x, ...np, by: x.by } : x)) }));
+      // vlq #377: the feed shows this Drop from the server list too — keep the edited copy in the store so every list refreshes
+      useSocial.setState(s => ({ posts: s.posts.some(x => x.id === np.id) ? s.posts.map(x => (x.id === np.id ? { ...x, ...np, by: x.by } : x)) : [{ ...(np as any), by: 'me' }, ...s.posts] }));
       show('Post updated'); setTimeout(() => navigation.goBack(), 600);
     } catch (e: any) { show(e.message ?? 'Could not save', 'err'); } finally { release(); setBusy(false); }
   };
@@ -186,7 +191,7 @@ export function Scheduled({ navigation }: any) {
          <Btn small title="New Drop" icon="plus" onPress={() => navigation.navigate('NewPost')} style={{ marginTop: 12 }} /></Card> :
        items.map(p => (
         <Card key={p.id} style={{ marginBottom: S.md }}>
-          {p.media && p.media.length ? <View style={{ borderRadius: 16, overflow: 'hidden', marginBottom: 10 }}><Carousel items={p.media} h={180} lens={p.lens} hue={p.hue} photos={(p as any).canvas?.photos} /></View> : null}
+          {p.media && p.media.length ? <View style={{ borderRadius: 16, overflow: 'hidden', marginBottom: 10 }}><Carousel items={p.media} h={180} lens={lensOf(p)} hue={p.hue} photos={(p as any).canvas?.photos} /></View> : null}
           <Text style={{ fontWeight: '700' }} numberOfLines={2}>{p.text}</Text>
           <Text style={[T.small, { marginTop: 4 }]}>Goes live {fmt(p.publishAt!)}{p.media && p.media.length > 1 ? ` · ${p.media.length} photos` : ''}</Text>
           {editing === p.id ? (

@@ -8,6 +8,7 @@ import * as Location from 'expo-location';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag } from '../components/UI';
 import { PostCard } from './Social';
+import { useWatch } from './useWatch';
 import { call, online } from '../lib/api';
 
 const RADII = [1, 3, 5, 10, 25];
@@ -42,8 +43,10 @@ export function Nearby({ navigation }: any) {
   };
   const pickRadius = (r: number) => { if (r === radius) return; setRadius(r); setNext(null); if (pos) load(pos, r); };
 
+  const w = useWatch(navigation, { list: items ?? [], more: next != null && !!pos, loading: busy, failed: !!err, loadMore: () => { if (pos && next != null) load(pos, radius, next); } });
   return (
     <Screen>
+      {w.view}
       <Header title="Nearby" sub="Public posts tagged around you" />
       {!online() ? <Text style={T.small}>Sign in to see what’s nearby.</Text> : !pos ? (
         <Card>
@@ -60,7 +63,7 @@ export function Nearby({ navigation }: any) {
       {items?.map(p => (
         <View key={p.id} style={{ marginBottom: S.md }}>
           <View style={{ flexDirection: 'row', marginBottom: S.xs }}><Tag label={`≈ ${p.distanceKm} KM${p.place ? ' · ' + String(p.place).toUpperCase() : ''}`} /></View>
-          <PostCard p={p} navigation={navigation} />
+          <PostCard p={p} navigation={navigation} active={!w.open} onWatch={w.onWatch} onHide={w.onHide} />
         </View>))}
       {next != null && pos ? <Btn kind="ghost" title={busy ? 'Loading…' : 'Load more'} disabled={busy} onPress={() => load(pos, radius, next)} /> : null}
     </Screen>
