@@ -16,6 +16,7 @@ import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } fro
 import { go } from './router';
 import { ariaSort, counter, filterChips, filterRows, nextSort, sortRows, type Sort, type SortKey } from './tableSort';
 import { accepts, budgetProblem, bulkAllowed, canEditBudget, inRange, linePath, pacing, sumByDay, totals, withBudget, type Bulk, type Day, type Range } from './dashboard';
+import { refundSteps } from './refundSteps';
 import { afterAnswer, cleanIdentifier, isCode, type SignInAnswer, type SignInStep } from './signinFlow';
 
 const SUPPORT = 'support@dendo.store';
@@ -782,13 +783,13 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
  *  Hidden on servers without the endpoint. */
 const REASONS: [string, string][] = [['duplicate_charge', 'Charged twice'], ['accidental', 'Paid by mistake'], ['cancelled_service', 'Stopped advertising'], ['not_received', 'Money not added'], ['other', 'Something else']];
 function Refunds({ adv }: { adv: Advertiser }) {
-  const q = useLoad(() => api<unknown>('/me/refund-requests').then(r => (Array.isArray(r) ? r : (r as { requests?: unknown[] }).requests ?? []) as { id: string; ticket: string; orderId: string; orderAmount: number | null; reason: string; status: string; refund: { amount: number } | null }[]).catch(e => { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return null; throw e; }), []);
+  const q = useLoad(() => api<unknown>('/me/refund-requests').then(r => (Array.isArray(r) ? r : (r as { requests?: unknown[] }).requests ?? []) as { id: string; ticket: string; orderId: string; orderAmount: number | null; reason: string; status: string; refund: { amount: number } | null; message?: string | null }[]).catch(e => { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return null; throw e; }), []);
   const [order, setOrder] = useState(''); const [reason, setReason] = useState('duplicate_charge'); const [note, setNote] = useState(''); const a = useAction();
   if (q.data === null && !q.loading && !q.error) return null;  // older server
   const topups = (adv.walletHistory ?? []).filter(e => e.kind === 'topup' && e.orderId);
-  return (<>
+  return (<div data-mscreen="Refunds">
     <h2>Refunds</h2>
-    <form data-mscreen="Refunds" className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { await api('/me/refund-requests', { method: 'POST', body: { orderId: order, reason, note } }); setOrder(''); setNote(''); q.reload(); }); }}>
+    <form className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { await api('/me/refund-requests', { method: 'POST', body: { orderId: order, reason, note } }); setOrder(''); setNote(''); q.reload(); }); }}>
       <p className="muted small">Ask for a refund of a wallet top-up. Finance reviews each request (usually within 3 working days); budget already spent on delivered ads can’t be refunded. Requests are accepted for a limited time after payment.</p>
       <div className="grid2">
         <Field label="Top-up"><select value={order} onChange={e => setOrder(e.target.value)} required><option value="">Choose…</option>{topups.map(t => <option key={t.orderId!} value={t.orderId!}>{rupees(t.amount)} · {day(t.at)}</option>)}</select></Field>
@@ -797,9 +798,11 @@ function Refunds({ adv }: { adv: Advertiser }) {
       <Field label="Details (optional)"><textarea value={note} onChange={e => setNote(e.target.value)} maxLength={1000} rows={2} /></Field>
       <FormError err={a.err} /><button className="btn" disabled={a.busy || !order}>{a.busy ? 'Sending…' : 'Request refund'}</button>
     </form>
-    <Gate q={q}>{rs => rs && rs.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Ticket</th><th scope="col">Order</th><th scope="col">Reason</th><th scope="col">Status</th><th scope="col">Refunded</th></tr></thead>
-      <tbody>{rs.map(r => <tr key={r.id}><td>{r.ticket}</td><td className="small">{r.orderId.slice(0, 10)} · {rupees(r.orderAmount)}</td><td>{r.reason.replace(/_/g, ' ')}</td><td><Status s={r.status} /></td><td>{r.refund ? rupees(r.refund.amount) : '—'}</td></tr>)}</tbody></table></div> : null}</Gate>
-  </>);
+    <Gate q={q}>{rs => rs && rs.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Ticket</th><th scope="col">Order</th><th scope="col">Reason</th><th scope="col">Progress</th><th scope="col">Refunded</th></tr></thead>
+      <tbody>{rs.map(r => <tr key={r.id}><td>{r.ticket}</td><td className="small">{r.orderId.slice(0, 10)} · {rupees(r.orderAmount)}</td><td>{r.reason.replace(/_/g, ' ')}</td>
+        <td><ol className="timeline" aria-label={`Refund request ${r.ticket} progress`}>{refundSteps(r.status).map(st => <li key={st.key} className={`timeline__${st.state}`} aria-current={st.state === 'current' ? 'step' : undefined}>{st.label}</li>)}</ol>
+          {r.message && <p className="muted small">{r.message}</p>}</td><td>{r.refund ? rupees(r.refund.amount) : '—'}</td></tr>)}</tbody></table></div> : null}</Gate>
+  </div>);
 }
 
 /** Shown after returning from the provider. It never trusts the redirect: it re-reads the wallet from the server. */
@@ -839,11 +842,34 @@ export function Invoices() {
       <h1>Invoices</h1>
       <p className="muted">Monthly invoices for ad spend (tax invoices when GST applies, credit notes for refunds).</p>
       <Gate q={q}>{r => r.invoices.length ? (
-        <div className="table-wrap"><table><thead><tr><th scope="col">Number</th><th scope="col">Month</th><th scope="col">Type</th><th scope="col">Taxable</th><th scope="col">Tax</th><th scope="col">Total</th></tr></thead>
-          <tbody>{r.invoices.map(i => <tr key={i.id}><td><a href={`#/invoices/${i.id}`}>{i.number}</a></td><td>{i.month}</td><td>{i.kind.replace('_', ' ')}</td><td>{rupees(i.taxable)}</td><td>{rupees(i.tax)}</td><td>{rupees(i.gross)}</td></tr>)}</tbody></table></div>
+        <div className="table-wrap"><table><thead><tr><th scope="col">Number</th><th scope="col">Month</th><th scope="col">Type</th><th scope="col">Taxable</th><th scope="col">Tax</th><th scope="col">Total</th><th scope="col"><span className="sr">Details</span></th></tr></thead>
+          <tbody>{r.invoices.map(i => <InvoiceRow key={i.id} i={i} />)}</tbody></table></div>
       ) : <Empty title="No invoices yet">Invoices are issued after a month with ad spend.</Empty>}</Gate>
     </section>
   );
+}
+
+/** R113: an invoice row opens in place to its tax summary (from the list) and its lines (the invoice's own GET, read once on first open). */
+function InvoiceRow({ i }: { i: Invoice }) {
+  const [open, setOpen] = useState(false); const [lines, setLines] = useState<Invoice['lines'] | null>(null); const a = useAction();
+  const toggle = () => { setOpen(!open); if (!open && lines === null && !a.busy) a.run(async () => setLines((await api<Invoice>(`/business/invoices/${i.id}`)).lines ?? [])); };
+  const more = `inv-more-${i.id}`;
+  return (<>
+    <tr><td><a href={`#/invoices/${i.id}`}>{i.number}</a></td><td>{i.month}</td><td>{i.kind.replace('_', ' ')}</td><td>{rupees(i.taxable)}</td><td>{rupees(i.tax)}</td><td>{rupees(i.gross)}</td>
+      <td><button type="button" className="btn btn--link btn--sm" aria-expanded={open} aria-controls={more} onClick={toggle}>{open ? 'Hide' : 'Details'}<span className="sr"> for {i.number}</span></button></td></tr>
+    {open && <tr id={more} className="inv-more"><td colSpan={7}>
+      <dl className="dl">
+        <div><dt>Taxable</dt><dd>{rupees(i.taxable)}</dd></div>
+        {i.cgst > 0 && <div><dt>CGST</dt><dd>{rupees(i.cgst)}</dd></div>}{i.sgst > 0 && <div><dt>SGST</dt><dd>{rupees(i.sgst)}</dd></div>}{i.igst > 0 && <div><dt>IGST</dt><dd>{rupees(i.igst)}</dd></div>}
+        <div><dt>Total</dt><dd>{rupees(i.gross)}</dd></div>
+        <div><dt>Tax invoice</dt><dd>{i.taxInvoice ? `Yes${i.buyerGstin ? ` · GSTIN ${i.buyerGstin}` : ''}` : 'No'}</dd></div>
+        <div><dt>Place of supply</dt><dd>{i.placeOfSupply || '—'}</dd></div>
+        <div><dt>Issued (IST)</dt><dd>{day(i.at)}{i.dueAt ? ` · due ${day(i.dueAt)}` : ''}</dd></div>
+      </dl>
+      {a.busy ? <Loading rows={1} label="Loading invoice lines" /> : lines?.length ? <ul className="list small">{lines.map((l, k) => <li key={k}>{l.description}{l.rateBps ? ` (GST ${l.rateBps / 100}%)` : ''} · {rupees(l.taxable)}</li>)}</ul> : null}
+      <FormError err={a.err} />
+    </td></tr>}
+  </>);
 }
 
 export function InvoiceDetail({ id }: { id: string }) {
