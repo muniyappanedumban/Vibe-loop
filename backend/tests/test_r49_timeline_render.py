@@ -67,7 +67,7 @@ def test_worker_pass_off_by_default_then_mixes_shifted_and_cleans_up(client, riy
     def run(cmd): seen.append(cmd); open(cmd[-1], "wb").write(b"new")
     with SessionLocal() as db:
         p = types.SimpleNamespace(id="p-tl", author_id="usr_riya", edit={"trimStart": 2, "speed": 2})
-        db.merge(M.KV(ns="timeline", key="p-tl", value=doc)); db.commit()
+        db.merge(M.KV(ns="timeline", key="p-tl", value=doc)); db.merge(M.MediaFile(id="s", owner_id="usr_riya", mime="audio/mpeg", size=1, kind="audio")); db.commit()   # the author's own sound (the sweep's ownership check)
         args = (db, p, vid, True, run, lambda u: "/m/s.mp3" if u.startswith("/media/") else None, "ffmpeg", scratch)
         monkeypatch.setitem(BASE["features"], "videoTimeline", False)
         assert tr.apply(*args) is False and not seen
@@ -79,3 +79,21 @@ def test_worker_pass_off_by_default_then_mixes_shifted_and_cleans_up(client, riy
         assert "between(t,0.00,2.00)" in fc
         assert sorted(os.listdir(scratch)) == ["v.mp4"]                                  # caption text files and the temp output are gone
         db.query(M.KV).filter(M.KV.ns == "timeline", M.KV.key == "p-tl").delete(); db.commit()
+
+
+
+def test_another_persons_private_media_never_goes_into_a_public_video(client, riya, monkeypatch):
+    """Security sweep (vibeloop2): a music/SFX item naming someone else's private file (a chat or Hush voice note) is left out of the render."""
+    import os, tempfile, types
+    from app import config, models as M
+    from app.config_resolver import BASE
+    from app.db import SessionLocal
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "videoTimeline", True)
+    scratch = tempfile.mkdtemp(prefix="tl", dir=os.environ.get("TMPDIR") or None); vid = os.path.join(scratch, "v.mp4"); open(vid, "wb").write(b"old")
+    seen = []
+    with SessionLocal() as db:
+        db.merge(M.MediaFile(id="victimvoice", owner_id="usr_admin", mime="audio/m4a", size=1, kind="audio"))
+        db.merge(M.KV(ns="timeline", key="p-tl2", value={"tracks": [{"id": "m", "kind": "music", "items": [{"id": "a", "src": "/media/victimvoice.m4a", "at": 0, "until": 5}]}]}))
+        db.commit(); db.info.clear()
+        p = types.SimpleNamespace(id="p-tl2", author_id="usr_riya", edit={})
+        assert tr.apply(db, p, vid, True, lambda c: seen.append(c), lambda u: "/m/x.m4a", "ffmpeg", scratch) is False and not seen
