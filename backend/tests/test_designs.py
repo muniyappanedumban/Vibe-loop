@@ -12,19 +12,19 @@ def test_off_by_default_and_the_theme_is_unchanged():
 
 
 def test_every_combination_of_switches():
-    for st in (True, False):
-        for au in (True, False):
-            for df in D.NAMES:
-                for uc in (True, False):
-                    d = _theme({"designs": {"stage": st, "aura": au, "default": df, "userChoice": uc}})["theme"].get("designs")
-                    on = [n for n, x in (("stage", st), ("aura", au)) if x]
-                    if not on: assert d is None; continue
-                    assert list(d["looks"]) == on and d["default"] == (df if df in on else on[0]) and d["userChoice"] == (uc and len(on) == 2)
-
+    import itertools
+    for flags in itertools.product((True, False), repeat=3):
+        for df in (*D.NAMES, "current"):
+            for uc in (True, False):
+                d = _theme({"designs": {**dict(zip(D.NAMES, flags)), "default": df, "userChoice": uc}})["theme"].get("designs")
+                on = [n for n, x in zip(D.NAMES, flags) if x]
+                if not on: assert d is None; continue
+                assert list(d["looks"]) == on and d["default"] == (df if df in (*on, "current") else on[0])
+                assert d["userChoice"] == (uc and (len(on) > 1 or df == "current"))
 
 
 def test_a_stored_default_that_is_off_falls_back_to_the_one_on():   # vibeloop5 read
-    for on, off in (("stage", "aura"), ("aura", "stage")):
+    for on, off in (("stage", "aura"), ("aura", "tiles"), ("tiles", "stage")):
         d = _theme({"designs": {on: True, off: False, "default": off}})["theme"]["designs"]
         assert d["default"] == on and list(d["looks"]) == [on] and d["userChoice"] is False
 
@@ -49,7 +49,7 @@ def test_looks_are_valid_and_readable():
 
 
 def test_bad_values_are_refused():
-    for bad in ({"stage": 1}, {"default": "tiles"}, {"tiles": True}, {"userChoice": "yes"}): assert R.validate_layer("base", {"designs": bad}, {}), bad
+    for bad in ({"stage": 1}, {"default": "comic"}, {"comic": True}, {"tiles": "yes"}, {"userChoice": "yes"}): assert R.validate_layer("base", {"designs": bad}, {}), bad
     assert R.validate_layer("base", {"designs": []}, {}) and R.validate_layer("base", {"designs": {"stage": True}}, {}) is None
     assert R.validate_layer("lang:hi", {"designs": {"stage": True}}, {})
 
@@ -68,7 +68,7 @@ def test_shared_values_are_not_changed_by_resolving():
 
 def test_admin_saves_it_and_the_app_gets_it(client, admin):
     cur = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base") or {}
-    assert client.put("/admin/config/base", headers=admin, json={**cur, "designs": {"tiles": True}}).status_code == 400
+    assert client.put("/admin/config/base", headers=admin, json={**cur, "designs": {"comic": True}}).status_code == 400
     try:
         assert client.put("/admin/config/base", headers=admin, json={**cur, "designs": {"stage": True, "aura": True, "default": "aura"}}).status_code == 200
         d = client.get("/app-config").json()["theme"]["designs"]; assert d["default"] == "aura" and set(d["looks"]) == {"stage", "aura"}
@@ -81,7 +81,14 @@ def test_people_and_strangers_cannot_switch(client):
 
 
 def test_resolved_looks_never_share_dicts_with_LOOKS():   # vibeloop2 read
-    d = _theme({"designs": {"stage": True, "aura": True}})["theme"]["designs"]
+    d = _theme({"designs": {n: True for n in D.NAMES}})["theme"]["designs"]
     for n in D.NAMES:
         for m in ("social", "chat"):
             assert d["looks"][n][m] is not D.LOOKS[n][m] and d["looks"][n][m]["dark"] is not D.LOOKS[n][m]["dark"]
+
+
+def test_four_designs_tiles_and_current():   # owner 2 Dec: today's look + Stage, Tiles, Aura, each on/off
+    assert D.NAMES == ("stage", "tiles", "aura") and D.DEFAULT["tiles"] is False
+    d = _theme({"designs": {"tiles": True, "default": "current"}})["theme"]["designs"]
+    assert list(d["looks"]) == ["tiles"] and d["default"] == "current" and d["userChoice"] is True
+    assert D.validate({"default": "current"}) is None and D.validate({"default": "nope"})
