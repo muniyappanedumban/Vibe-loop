@@ -890,7 +890,9 @@ def admin_user(uid: str, b: dict, a: M.User = Depends(perm("users")), db: Sessio
     if "suspended" in b:
         from .private_account import fresh_settings; fresh_settings(db, u, staff=True)
         s = dict(u.settings or {}); was = u.suspended or "suspendedAt" in s; u.suspended = bool(b["suspended"])
-        if u.suspended: s["suspendedAt"] = M.now_ms()
+        if u.suspended:
+            s["suspendedAt"] = M.now_ms()
+            from .routes_orbit import end_for; end_for(db, u.id)
         else: s.pop("suspendedAt", None)
         u.settings = s
         if was and not u.suspended:

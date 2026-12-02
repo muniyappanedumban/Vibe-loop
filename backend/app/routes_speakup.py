@@ -254,6 +254,7 @@ def do_action(db: Session, a: M.User, t: M.Ticket, action: str) -> str:
     if u.role in STAFF_ROLES: raise HTTPException(400, "Staff accounts can't be suspended from Speak Up")
     u.suspended = True; u.token_version = (u.token_version or 0) + 1
     from .session_end import drop_tokens; drop_tokens(db, uid)
+    from .routes_orbit import end_for; end_for(db, uid)
     return f"suspended {u.handle}"
 
 @router.patch("/admin/speakup/{tid}")

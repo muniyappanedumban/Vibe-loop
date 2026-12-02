@@ -76,6 +76,7 @@ def request_delete(b: DeleteIn, req: Request, u: M.User = Depends(current_user_a
     db.add(M.PrivacyRequest(user_id=u.id, kind="deletion", status="scheduled"))
     from .erasure_hold import held
     if grace or held(): sec_event(db, u, "deletion_scheduled", f"in {grace} days" if grace else "waits: erasing is on hold", req)
+    from .routes_orbit import end_for; end_for(db, u.id)
     audit(db, u.handle, "privacy.self_delete", f"grace={grace}d")
     from . import leaving as LV
     db.flush()
@@ -269,6 +270,8 @@ def purge_loop(stop: threading.Event, every_sec: int = 3600):
             from .routes_chat import purge_moods
             m = purge_moods(db)
             if m: log.info("purged %d expired Moods", m)
+            from . import routes_orbit   # location shares that have to end although nobody calls
+            if (o := routes_orbit.sweep(db)): log.info("ended %d location shares", o)
         except Exception: log.exception("purge loop failed"); db.rollback()
         try: from .push import sweep_caps; sweep_caps(db)
         except Exception: log.exception("the sweep of phones' channels failed"); db.rollback()
@@ -537,7 +540,7 @@ def admin_spam_act(fid: int, b: SpamActIn, a: M.User = Depends(STAFF), db: Sessi
     if b.action == "clear": f.status = "cleared"; s.pop("restrictedUntil", None)
     elif b.action == "unrestrict": s.pop("restrictedUntil", None); f.status = "cleared"
     elif b.action == "restrict": s["restrictedUntil"] = M.now_ms() + 7 * DAY; f.status = "actioned"
-    else: u.suspended = True; s["suspendedAt"] = M.now_ms(); f.status = "actioned"; u.token_version = (u.token_version or 0) + 1; from .session_end import drop_tokens; drop_tokens(db, u.id)
+    else: u.suspended = True; s["suspendedAt"] = M.now_ms(); f.status = "actioned"; u.token_version = (u.token_version or 0) + 1; from .session_end import drop_tokens; drop_tokens(db, u.id); from .routes_orbit import end_for; end_for(db, u.id)
     u.settings = s; audit(db, a.handle, f"spam.{b.action}", f"{u.handle} flag={fid}"); db.commit()
     return {"ok": True, "status": f.status}
 

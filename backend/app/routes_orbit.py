@@ -4,6 +4,7 @@ Rules enforced here, not in the app:
 - Only the owner starts a share. There is no "request someone's location". Viewers must be current friends (mutual
   by construction) and not blocked either way. The share ends by itself when that stops being true.
 - Every share expires. TTL options come from admin limits.orbitTtl1Min/2Min/3Min (default 15 min, 1 h, 8 h; max 24 h).
+- Nobody under 18, and nobody whose age isn't known, shares a location or is shown one; a share that exists ends (reason "minor").
 - Precision is "approx" (~1.1 km) by default. "precise" (~11 m) only when the owner picks it, per share.
 - Only the last position is kept, only while a share is active, and it is deleted when sharing ends. There is no
   history. Ended shares keep metadata only (who, when, why ended) for 30 days.
@@ -69,6 +70,17 @@ def _enabled(db: Session, u: M.User) -> bool:
     return feature(db, u, "orbit")
 
 
+def _minor(u: M.User | None) -> bool:
+    """Under 18, or nobody knows: the rule of ads and places (known_adult). Safe Arrival and help don't ask it."""
+    from .adult import is_known_adult
+    return u is None or not is_known_adult(u)
+
+def _gone(u: M.User | None) -> bool:
+    s = (u.settings or {}) if u else {}
+    return u is None or u.suspended or bool(s.get("deleteAt") or s.get("deletedAt"))
+
+NO_MINORS = "Location sharing is for adults"
+
 def _end(s: OrbitShare, reason: str, at: int | None = None):
     s.ended_at = at or now_ms(); s.end_reason = reason
 
@@ -76,17 +88,37 @@ def _end(s: OrbitShare, reason: str, at: int | None = None):
 def _tidy(db: Session, uid: str):
     """End this user's shares that expired or whose friendship/block state changed; drop positions nobody may see."""
     t = now_ms(); owners = {uid}
-    for s in db.scalars(select(OrbitShare).where(OrbitShare.ended_at.is_(None), or_(OrbitShare.owner_id == uid, OrbitShare.viewer_id == uid))):
+    for s in db.scalars(select(OrbitShare).where(OrbitShare.ended_at.is_(None), or_(OrbitShare.owner_id == uid, OrbitShare.viewer_id == uid)).order_by(OrbitShare.id)):
         if s.expires_at <= t: _end(s, "expired", s.expires_at)
         elif blocked_between(db, s.owner_id, s.viewer_id): _end(s, "blocked", t)
         elif not are_friends(db, s.owner_id, s.viewer_id): _end(s, "unfriended", t)
+        elif _gone(db.get(M.User, s.owner_id)) or _gone(db.get(M.User, s.viewer_id)): _end(s, "account", t)      # suspended, leaving or erased: at once, not at the share's end
+        elif _minor(db.get(M.User, s.owner_id)) or _minor(db.get(M.User, s.viewer_id)): _end(s, "minor", t)      # also one that was started before
         else: continue
         owners.add(s.owner_id)
     db.flush()
-    for o in owners: _drop_unshared(db, o)
+    for o in sorted(owners): _drop_unshared(db, o)
     db.execute(delete(OrbitShare).where(OrbitShare.ended_at.is_not(None), OrbitShare.ended_at < t - RETAIN_MS,
                                         or_(OrbitShare.owner_id == uid, OrbitShare.viewer_id == uid)))
 
+
+def end_for(db: Session, uid: str):
+    """At a suspension and when somebody asks to leave: their shares, both ways, end in the same transaction, and the positions go. Their row is held by the caller."""
+    owners = {uid}; t = now_ms()
+    for s in db.scalars(select(OrbitShare).where(OrbitShare.ended_at.is_(None), or_(OrbitShare.owner_id == uid, OrbitShare.viewer_id == uid)).order_by(OrbitShare.id)):
+        _end(s, "account", t); owners.add(s.owner_id)
+    db.flush()
+    for o in sorted(owners): _drop_unshared(db, o)
+
+def sweep(db: Session) -> int:
+    """Hourly: a share that has to end ends also when none of its people calls, and its position goes with it. Each person in a transaction of their own; commits."""
+    ids = sorted({i for r in db.execute(select(OrbitShare.owner_id, OrbitShare.viewer_id).where(OrbitShare.ended_at.is_(None)).order_by(OrbitShare.id)) for i in r})
+    open_ = lambda: db.scalar(select(func.count()).select_from(OrbitShare).where(OrbitShare.ended_at.is_(None))) or 0
+    n = open_(); db.commit()
+    for uid in ids:
+        _tidy(db, uid); db.commit()
+    for owner in sorted(set(db.scalars(select(OrbitPosition.owner_id)))): _drop_unshared(db, owner)      # a position without a running share
+    db.commit(); return max(0, n - open_())
 
 def _active(db: Session, owner_id: str) -> list[OrbitShare]:
     return list(db.scalars(select(OrbitShare).where(OrbitShare.owner_id == owner_id, OrbitShare.ended_at.is_(None),
@@ -147,13 +179,15 @@ class ShareIn(BaseModel):
 def start(b: ShareIn, u: M.User = Depends(write_limit("orbit_share")), db: Session = Depends(get_db)):
     if not _enabled(db, u): raise HTTPException(403, "Orbit Map is switched off")
     from .leaving import leaving
-    if leaving(u): raise HTTPException(403, "Your account is set to be deleted, so your location isn't shared")
+    if leaving(u) or _gone(u): raise HTTPException(403, "Your account is set to be deleted, so your location isn't shared")
+    if _minor(u):
+        from .adult import need_adult; need_adult(u, NO_MINORS)      # without a birth date it says so, to the owner only
     ttl, mv = _limits(db, u)
     if b.ttlMin not in ttl: raise HTTPException(400, f"Choose one of: {', '.join(str(x) for x in ttl)} minutes")
     ids = list(dict.fromkeys(b.viewerIds))
     if len(ids) > mv: raise HTTPException(400, f"You can share with up to {mv} friends at a time")
     if u.id in ids: raise HTTPException(400, "That's you")
-    bad = [v for v in ids if not are_friends(db, u.id, v) or blocked_between(db, u.id, v)]
+    bad = [v for v in ids if not are_friends(db, u.id, v) or blocked_between(db, u.id, v) or _gone(db.get(M.User, v)) or _minor(db.get(M.User, v))]      # one answer: it tells nobody who is under 18
     if bad: raise HTTPException(400, "You can only share your location with friends")
     _tidy(db, u.id); t = now_ms(); exp = t + b.ttlMin * 60_000
     for s in _active(db, u.id):
@@ -180,7 +214,7 @@ def update_location(b: LocIn, u: M.User = Depends(current_user), db: Session = D
     if not _enabled(db, u): raise HTTPException(403, "Orbit Map is switched off")
     from .leaving import leaving
     if leaving(u): raise HTTPException(403, "Your account is set to be deleted, so your location isn't shared")
-    _tidy(db, u.id)
+    _tidy(db, u.id); db.commit()      # what ended stays ended, also when this is refused
     p, throttled = _store(db, u.id, b.lat, b.lng); db.commit()
     return {"ok": True, "at": p.at, "throttled": throttled}
 

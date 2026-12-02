@@ -2,6 +2,8 @@ from app.db import SessionLocal
 from app import models as M
 from app.models_orbit import OrbitShare, OrbitPosition
 from tests.conftest import login
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # only known adults share a location
 
 
 def u(c, id): return login(c, f"{id}@demo.vibeloop.app")

@@ -86,5 +86,6 @@ def deactivate(b: DeactivateIn, req: Request, authorization: str = Header(defaul
     from .routes_security import event as sec_event
     sec_event(db, u, "account_deactivated", (b.reason or "")[:120], client_ip(req))
     from .v2common import forget_pending_deletion; forget_pending_deletion(db)
+    from .routes_orbit import end_for; end_for(db, u.id)   # R114 orbit port: a deactivated account shares no location and is shown none
     audit(db, u.handle, "account.deactivate", (b.reason or "")[:120]); db.commit()
     return {"deactivated": True, "at": now, "howToReturn": "Sign in again with your password or a sign-in code to reactivate."}
