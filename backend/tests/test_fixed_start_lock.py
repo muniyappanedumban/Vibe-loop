@@ -58,10 +58,17 @@ def test_serving_many_due_campaigns_never_deadlocks_with_a_paid_view(client, adm
         try:
             held.wait(5)
             with SessionLocal() as db:
-                for cid in ("cmp_dl1", "cmp_dl3"): start_if_due(db, db.get(A.Campaign, cid), M.now_ms())
-                db.commit()
+                for cid in ("cmp_dl1", "cmp_dl3"): start_if_due(db, db.get(A.Campaign, cid), M.now_ms()); db.commit()   # as campaign_for_slot / auction_preview do
         except Exception as e: errs.append(e)
     ts = [threading.Thread(target=paid_view), threading.Thread(target=serve)]
     [t.start() for t in ts]; [t.join(30) for t in ts]
     assert not errs, errs                          # PostgreSQL would abort one with "deadlock detected"
     with SessionLocal() as db: assert {db.get(A.Campaign, f"cmp_dl{i}").status for i in (1, 3)} == {"active"}
+
+
+def test_serving_loops_commit_after_every_start():
+    """The deadlock rule lives in the callers now: each serving loop commits after every start_if_due."""
+    import inspect
+    from app import routes_advertisers as RA
+    for f in (RA.campaign_for_slot, RA.auction_preview):
+        assert "start_if_due(db, c, now); db.commit()" in inspect.getsource(f), f.__name__
