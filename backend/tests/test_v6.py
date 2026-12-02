@@ -115,6 +115,24 @@ def test_ghost_no_typing_no_presence(client, riya):
         rws.send_json({"type": "ping"})
         assert rws.receive_json()["type"] == "pong"  # nothing (no presence, no typing) arrived before the pong
 
+@pytest.mark.parametrize("ghost", [True, False])
+def test_ghost_no_typing_no_presence_up_to_a_canary(client, riya, ghost):
+    """R114 port (e245263a1), added beside test_ghost_no_typing_no_presence: events are sent by another thread, so a pong says nothing about them.
+    Not a ghost: the same steps do send both, so the test would see them."""
+    from app import realtime as RT
+    from tests.sock_tools import recv, until, up_to_canary
+    db = SessionLocal(); x = db.get(M.User, "u1"); x.profile = {**(x.profile or {}), "ghost_hours": ghost}; db.commit(); db.close()
+    a1 = u(client, "u1")
+    with client.websocket_connect(f"/ws?token={tok(riya)}") as rws:
+        assert recv(rws)["type"] == "hello"
+        with client.websocket_connect(f"/ws?token={tok(a1)}") as ws:
+            assert recv(ws)["type"] == "hello" and until(lambda: "u1" in RT.hub.said)      # "online" is over
+            ws.send_json({"type": "typing", "convId": "cv_u1", "on": True}); ws.send_json({"type": "ping"})
+            while recv(ws)["type"] != "pong": pass      # its typing frame is over
+        assert until(lambda: "u1" not in RT.hub.said and "u1" not in RT.hub.added)      # "offline" is over
+        got = [(e["type"], e.get("online", e.get("on"))) for e in up_to_canary(rws, "usr_riya") if e["type"] in ("typing", "presence")]
+        assert got == ([] if ghost else [("presence", True), ("typing", True), ("presence", False)])
+
 def test_presence_for_friends(client, riya):
     a1 = u(client, "u1")
     with client.websocket_connect(f"/ws?token={tok(riya)}") as rws:
