@@ -18,3 +18,6 @@ export function scheduleProblem(rows: Sched[], zones?: string[]): string | null 
   }
   return null;
 }
+
+/** "5, 10 ,20" → ["5","10","20"] (empty parts dropped). */
+export const parseList = (v: string) => v.split(',').map(x => x.trim()).filter(Boolean);

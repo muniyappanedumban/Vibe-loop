@@ -21,3 +21,8 @@ test('a zone that does not exist is caught (vibeloop3 LOW)', () => {
   assert.equal(scheduleProblem([ok], ['south', 'north']), null);
   assert.match(scheduleProblem([{ ...ok, zones: ['sout'] }], ['south'])!, /zone/);
 });
+
+test('comma lists (Glow discovery limits)', async () => {
+  const { parseList } = await import('../src/schedules.ts');
+  assert.deepEqual(parseList(' 5, 10 ,,20 '), ['5', '10', '20']); assert.deepEqual(parseList(''), []);
+});
