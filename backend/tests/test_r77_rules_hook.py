@@ -78,6 +78,8 @@ def test_a_second_start_resumes_the_open_computer_game(client, riya, monkeypatch
     a = client.post("/games/computer", headers=riya, json={"game": "chess"}); assert a.status_code == 200, a.text
     b = client.post("/games/computer", headers=riya, json={"game": "chess"}); assert b.status_code == 200, b.text
     assert b.json()["id"] == a.json()["id"] and set(b.json()) == set(a.json())
-    with SessionLocal() as db: g = db.get(M.GameSession, a.json()["id"]); g.status = "done"; db.commit()
+    with SessionLocal() as db: g = db.get(M.GameSession, a.json()["id"]); g.game = "othergame"; db.commit()
+    assert client.post("/games/computer", headers=riya, json={"game": "chess"}).status_code == 409      # an open game of another kind is never handed back as chess
+    with SessionLocal() as db: g = db.get(M.GameSession, a.json()["id"]); g.game = "chess"; g.status = "done"; db.commit()
     c = client.post("/games/computer", headers=riya, json={"game": "chess"}); assert c.status_code == 200 and c.json()["id"] != a.json()["id"]   # finished: a new one
     with SessionLocal() as db: db.query(M.GameSession).filter(M.GameSession.id.in_([a.json()["id"], c.json()["id"]])).delete(synchronize_session=False); db.commit()
