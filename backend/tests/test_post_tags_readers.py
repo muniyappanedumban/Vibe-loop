@@ -18,7 +18,8 @@ def test_visible_only(client):          # client builds the schema
         _post(db, "p_zq_hidden", hidden=True)
         _post(db, "p_zq_later", publish_at=M.now_ms() + 86_400_000)
         _post(db, "p_zq_circle", audience="circle")
-        db.add(M.Edge(user_id="usr_riya", kind="block", target="usr_u2")); _post(db, "p_zq_blocked", author="usr_u2")
+        db.merge(M.User(id="usr_zqblk", email="zqblk@test.example", handle="@zqblk", name="Zq", role="user", password_hash="!x"))     # a person of its own (fixture)
+        db.add(M.Edge(user_id="usr_riya", kind="block", target="usr_zqblk")); _post(db, "p_zq_blocked", author="usr_zqblk")
         db.commit()
         u = db.get(M.User, "usr_riya")
         got = tags(db, u, "zqtag", 10); assert got and got[0]["tag"] == "#zqtag" and got[0]["posts"] == 1, got      # only p_zq_ok counts
