@@ -95,7 +95,8 @@ def col_json(c: M.Collection, db: Session | None = None, u: M.User | None = None
             from .routes_feed import blocked_ids, can_see
             blocked = __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, u.id)
             _ps = {p.id: p for p in __import__("app.leaving", fromlist=["pre"]).pre(blocked, db.scalars(select(M.Post).where(M.Post.id.in_(list(c.items or []) or [""]))), "author_id")}
-            vis = [pid for pid in (c.items or []) if (p := _ps.get(pid)) and not p.hidden and p.author_id not in blocked and can_see(db, p, u)]
+            _hid = __import__("app.routes_v6", fromlist=["hidden_private"]).hidden_private(db, u).load(p.author_id for p in _ps.values())   # scale: one load for the collection, not one author per Drop
+            vis = [pid for pid in (c.items or []) if (p := _ps.get(pid)) and not p.hidden and p.author_id not in blocked and can_see(db, p, u, None, _hid)]
             out.update(items=vis, count=len(vis))
     return out
 
