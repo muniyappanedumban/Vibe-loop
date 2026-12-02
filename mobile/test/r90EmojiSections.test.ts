@@ -16,3 +16,9 @@ test('search works inside the chosen section', () => {
 test('sections are behind emojiSections === true and fall back to All when off', () => {
   assert.match(src, /emojiSections === true/); assert.match(src, /sectionsOn \? cat : 'All'/);
 });
+
+test('chips use theme tokens (readable in Dark/Black) and section names go through $t', () => {
+  const chip = src.slice(src.indexOf('  chip: {'), src.indexOf('  chipOn:'));
+  assert.doesNotMatch(chip, /#[0-9A-Fa-f]{3,6}/); assert.match(chip, /backgroundColor: C\.surface/);
+  assert.match(src, /catLabel\(c\)/); assert.match(src, /\$t\("app\.components\.ReactionSheet\.cat_joy", "Joy"\)/);
+});
