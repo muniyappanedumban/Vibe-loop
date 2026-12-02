@@ -173,17 +173,19 @@ def invite(b: MemberIn, u: M.User = Depends(current_user), db: Session = Depends
     if _kv(db, "org_invite", key): raise HTTPException(409, "Already invited")
     db.add(M.KV(ns="org_invite", key=key, value={"orgId": adv.id, "orgName": adv.business_name, "userId": t.id, "handle": t.handle, "role": b.role,
                                                   "department": b.department, "by": u.handle, "at": M.now_ms()}))
-    db.add(M.Notice(user_id=t.id, kind="system", title=f"{adv.business_name} invited you to its workspace", body=f"Role: {b.role}. Open Settings → Work to accept or decline.", route="OrgInvites"))
+    db.add(M.Notice(user_id=t.id, kind="system", title=f"{adv.business_name} invited you to its workspace", body=f"Role: {b.role}. Accept or decline it in the app.", route="OrgInvites"))
     audit(db, u.handle, "org.invite", f"{adv.id} {t.handle} {b.role}"); db.commit()
     return _view(db, adv, org, role)
 
 @router.get("/org/invites")
 def my_invites(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    return {"items": [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "org_invite", M.KV.key.like(f"%:{u.id}")))]}
+    return {"items": [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "org_invite", M.KV.key.endswith(f":{u.id}", autoescape=True)))]}
 
 @router.post("/org/invites/{oid}/{action}")
 def answer_invite(oid: str, action: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if action not in ("accept", "decline"): raise HTTPException(404, "Not found")
+    from .kvutil import kv_lock
+    kv_lock(db, "org_lock", oid)   # two answers at once: the member list is one value, neither may overwrite the other
     r = _kv(db, "org_invite", f"{oid}:{u.id}"); adv = db.get(A.Advertiser, oid)
     if not r or not adv: raise HTTPException(404, "Invitation not found")
     inv = dict(r.value); db.delete(r)
@@ -194,7 +196,7 @@ def answer_invite(oid: str, action: str, u: M.User = Depends(current_user), db: 
         org["members"][u.id] = {"role": inv["role"], "department": inv.get("department"), "addedAt": M.now_ms(), "invitedBy": inv["by"]}
         _save(db, oid, org); _seat(db, u.id, oid, org["verification"].get("status") == "verified")
     audit(db, u.handle, f"org.invite_{action}", oid); db.commit()
-    return {"orgId": oid, "status": action + "ed"}
+    return {"orgId": oid, "status": "accepted" if action == "accept" else "declined"}
 
 class MemberPatch(BaseModel):
     role: str | None = Field(default=None, pattern="^(admin|manager|member|viewer|campaign_manager|creative_editor|analyst|lead_operator|billing_manager|read_only)$"); department: str | None = Field(default=None, max_length=60)
