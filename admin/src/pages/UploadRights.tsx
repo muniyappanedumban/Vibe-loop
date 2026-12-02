@@ -13,7 +13,7 @@ export function UploadRights() {
   const q = useApi<{ counts: Record<string, number>; items: Decl[] }>(`/admin/rights/declarations?status=${status}`);
   const st = useApi<{ strikeLimit: number; users: { userId: string; strikes: number; repeatInfringer: boolean }[] }>('/admin/rights/strikes');
   const act = (d: Decl, a: string) => async () => {
-    try { await api(a === 'approve' ? `/admin/rights/declarations/${d.id}/approve` : a === 'reject' ? `/admin/rights/declarations/${d.id}/reject` : `/admin/rights/declarations/${d.id}/takedown`, { method: 'POST', body: { reason: reason[d.id] ?? '' } }); setMsg(`${d.soundTitle}: ${a}`); q.reload(); st.reload(); }
+    try { const body = { reason: reason[d.id] ?? '' }; await (a === 'approve' ? api(`/admin/rights/declarations/${d.id}/approve`, { method: 'POST', body }) : a === 'reject' ? api(`/admin/rights/declarations/${d.id}/reject`, { method: 'POST', body }) : api(`/admin/rights/declarations/${d.id}/takedown`, { method: 'POST', body })); setMsg(`${d.soundTitle}: ${a}`); q.reload(); st.reload(); }
     catch (e) { setMsg((e as Error).message); }
   };
   return (

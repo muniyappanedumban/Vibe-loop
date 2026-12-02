@@ -23,19 +23,19 @@ const ACTIONS: Record<string, string[]> = {
   draft: ['submit', 'archive'], changes_requested: ['submit', 'archive'], in_review: ['approve', 'request_changes', 'reject', 'stop'],
   approved: ['publish', 'hold', 'stop'], scheduled: ['pause', 'hold', 'stop'], live: ['pause', 'hold', 'stop'], paused: ['resume', 'hold', 'stop'],
   on_hold: ['release', 'stop'], completed: ['archive'], rejected: ['archive'], stopped: ['archive'], archived: [] };
-const PROMO_ACT: Record<string, (id: string) => string> = {
-  submit: id => `/admin/promotions/${id}/submit`,
-  archive: id => `/admin/promotions/${id}/archive`,
-  approve: id => `/admin/promotions/${id}/approve`,
-  request_changes: id => `/admin/promotions/${id}/request_changes`,
-  reject: id => `/admin/promotions/${id}/reject`,
-  stop: id => `/admin/promotions/${id}/stop`,
-  publish: id => `/admin/promotions/${id}/publish`,
-  hold: id => `/admin/promotions/${id}/hold`,
-  pause: id => `/admin/promotions/${id}/pause`,
-  resume: id => `/admin/promotions/${id}/resume`,
-  release: id => `/admin/promotions/${id}/release`,
-};   // literal per action (r236 api-map)
+const PROMO_ACT: Record<string, (id: string, body: unknown) => Promise<unknown>> = {
+  submit: (id, body) => api(`/admin/promotions/${id}/submit`, { method: 'POST', body }),
+  archive: (id, body) => api(`/admin/promotions/${id}/archive`, { method: 'POST', body }),
+  approve: (id, body) => api(`/admin/promotions/${id}/approve`, { method: 'POST', body }),
+  request_changes: (id, body) => api(`/admin/promotions/${id}/request_changes`, { method: 'POST', body }),
+  reject: (id, body) => api(`/admin/promotions/${id}/reject`, { method: 'POST', body }),
+  stop: (id, body) => api(`/admin/promotions/${id}/stop`, { method: 'POST', body }),
+  publish: (id, body) => api(`/admin/promotions/${id}/publish`, { method: 'POST', body }),
+  hold: (id, body) => api(`/admin/promotions/${id}/hold`, { method: 'POST', body }),
+  pause: (id, body) => api(`/admin/promotions/${id}/pause`, { method: 'POST', body }),
+  resume: (id, body) => api(`/admin/promotions/${id}/resume`, { method: 'POST', body }),
+  release: (id, body) => api(`/admin/promotions/${id}/release`, { method: 'POST', body }),
+};   // one literal api() per action (r236 api-map reads each)
 const NEEDS_REASON = ['request_changes', 'reject', 'hold', 'stop'];
 const REVIEW = ['approve', 'request_changes', 'reject'];
 const TONE: Record<string, string> = { live: 'mint', approved: 'mint', scheduled: 'blue', in_review: 'amber', changes_requested: 'amber', paused: 'gray', on_hold: 'amber',
@@ -126,8 +126,8 @@ function PromotionsTab({ go }: { go: Go }) {
   const act = (x: Promo, a: string) => {
     const reason = NEEDS_REASON.includes(a) ? prompt(`Reason to ${a.replace('_', ' ')} “${x.title}”`) : '';
     if (reason === null) return;
-    const path = PROMO_ACT[a]; if (!path) return;
-    go(() => api(path(x.id), { method: 'POST', body: { reason: reason || '' } }), `${a.replace('_', ' ')}: done`, p.reload);
+    const call = PROMO_ACT[a]; if (!call) return;
+    go(() => call(x.id, { reason: reason || '' }), `${a.replace('_', ' ')}: done`, p.reload);
   };
   const own = brands.data?.find(b => b.id === f.brandId)?.ownership === 'own';
   return <>
