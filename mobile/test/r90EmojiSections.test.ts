@@ -1,0 +1,18 @@
+// R90: emoji library sections in the reaction picker. OFF by default (features.emojiSections === true).
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+const src = readFileSync(new URL('../src/components/ReactionSheet.tsx', import.meta.url), 'utf8');
+// the pure filter, copied from the source so the test doesn't load react-native
+const body = src.slice(src.indexOf('export function inSection'), src.indexOf('const s = StyleSheet'));
+const inSection = new Function(body.replace(/^export function inSection<[^>]+>\(all: T\[\], cat: string, q: string\): T\[\]/, 'return function (all, cat, q)'))() as (a: any[], c: string, q: string) => any[];
+const all = [{ name: 'grin', category: 'Joy' }, { name: 'heart', category: 'Love' }, { name: 'beam', category: 'Joy' }];
+test('a section keeps only its own emoji; All keeps everything', () => {
+  assert.deepEqual(inSection(all, 'Joy', '').map(m => m.name), ['grin', 'beam']);
+  assert.equal(inSection(all, 'All', '').length, 3);
+});
+test('search works inside the chosen section', () => {
+  assert.deepEqual(inSection(all, 'Joy', 'be').map(m => m.name), ['beam']);
+  assert.deepEqual(inSection(all, 'Love', 'grin'), []);
+});
+test('sections are behind emojiSections === true and fall back to All when off', () => {
+  assert.match(src, /emojiSections === true/); assert.match(src, /sectionsOn \? cat : 'All'/);
+});

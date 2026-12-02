@@ -82,6 +82,7 @@ BASE["features"]["onboardingV2"] = True  # Onboarding v2 (own line so it never c
 BASE["features"]["rtlLayout"] = False  # mirror the layout for ur/ks/sd (vibeloop2) — opt-in until every screen is checked RTL
 BASE["features"]["chatBubble"] = False  # V7-NAV: one way into Hush (the Glow⇄Hush switch); admins can turn the floating bubble back on
 BASE["features"]["amoledTheme"] = False  # R90: the Black (AMOLED) appearance choice (vibeloop4), OFF until the admin turns it on
+BASE["features"]["emojiSections"] = False  # R90: section chips in the reaction picker (vibeloop4), OFF until the admin turns it on
 BASE["features"]["mediaViewer"] = False  # one photo/video viewer: swipe through a set, zoom, rotate (design A). Off = today's viewer
 BASE["features"]["navV2"] = False  # V2 §0.2 tab sets (vlq #350): GLOW Today/Explore/Create/Spaces/Me, HUSH Inbox/Rooms/Work/Vault/Me
 BASE["features"]["hushToGlow"] = False  # #368: long-press your OWN photo/video in a Hush chat's media → post a public copy to Glow (explicit, confirm)

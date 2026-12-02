@@ -1,17 +1,19 @@
 // Full reaction library picker: 1000 VibeMoji (Glow) or 1000 BubbleMoji (Hush), searchable, lazily rendered small.
-import { t as $t } from '../lib/config';
+import { t as $t, useConfig } from '../lib/config';
 import { MoModal } from '../lib/motion';
 import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, FlatList, TextInput, Modal, StyleSheet } from 'react-native';
-import { VIBEMOJI } from '../lib/vibemoji';
-import { BUBBLEMOJI } from '../chat/bubblemoji';
+import { VIBEMOJI, VIBEMOJI_CATEGORIES } from '../lib/vibemoji';
+import { BUBBLEMOJI, BUBBLE_CATEGORIES } from '../chat/bubblemoji';
 import { VibeMoji } from './VibeMoji';
 import { BubbleMoji } from '../chat/BubbleMojiView';
 import { C } from '../theme/tokens';
 
 export function ReactionSheet({ kind, open, onClose, onPick }: { kind: 'vibe' | 'bubble'; open: boolean; onClose: () => void; onPick: (id: number) => void }) {
-  const [q, setQ] = useState('');
-  const list = useMemo(() => (kind === 'vibe' ? VIBEMOJI : BUBBLEMOJI).filter(m => !q || (m.name + ' ' + m.category).toLowerCase().includes(q.toLowerCase())), [kind, q]);
+  const [q, setQ] = useState(''); const [cat, setCat] = useState('All');
+  const sectionsOn = useConfig(x => (x.cfg.features as any).emojiSections === true);   // R90 emoji library sections (OFF by default)
+  const cats = kind === 'vibe' ? VIBEMOJI_CATEGORIES : BUBBLE_CATEGORIES;
+  const list = useMemo(() => inSection<{ id: number; name: string; category: string }>(kind === 'vibe' ? VIBEMOJI : BUBBLEMOJI, sectionsOn ? cat : 'All', q), [kind, q, cat, sectionsOn]);
   return (
     <MoModal visible={open} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable accessibilityRole="button" style={s.backdrop} onPress={onClose} accessibilityLabel={$t("app.components.ReactionSheet.close_reactions", "Close reactions")} />
@@ -19,6 +21,8 @@ export function ReactionSheet({ kind, open, onClose, onPick }: { kind: 'vibe' | 
         <View style={s.grab} />
         <Text style={s.title}>{kind === 'vibe' ? 'VibeMoji' : 'BubbleMoji'} · {list.length}</Text>
         <TextInput value={q} onChangeText={setQ} placeholder={$t("app.components.ReactionSheet.search_1000_reactions", "Search 1000 reactions")} placeholderTextColor="#999" style={s.search} />
+        {sectionsOn ? <FlatList horizontal data={['All', ...cats]} keyExtractor={c => c} showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginBottom: 10 }} contentContainerStyle={{ gap: 6 }}
+          renderItem={({ item: c }) => <Pressable accessibilityRole="button" accessibilityState={{ selected: cat === c }} onPress={() => setCat(c)} style={[s.chip, cat === c && s.chipOn]}><Text style={{ fontWeight: '700', color: cat === c ? '#fff' : C.ink }}>{c === 'All' ? $t("app.components.ReactionSheet.all", "All") : c}</Text></Pressable>} /> : null}
         <FlatList data={list} numColumns={7} keyExtractor={m => String(m.id)} initialNumToRender={70} windowSize={5} columnWrapperStyle={{ gap: 6 }} contentContainerStyle={{ gap: 6, paddingBottom: 30 }}
           renderItem={({ item }) => (
             <Pressable accessibilityRole="button" onPress={() => { onPick(item.id); onClose(); }} style={s.cell} accessibilityLabel={item.name}>
@@ -28,7 +32,14 @@ export function ReactionSheet({ kind, open, onClose, onPick }: { kind: 'vibe' | 
     </MoModal>
   );
 }
+/** Section first, then search inside it (search still matches names and section words). Pure, tested. */
+export function inSection<T extends { name: string; category: string }>(all: T[], cat: string, q: string): T[] {
+  const n = q.trim().toLowerCase();
+  return all.filter(m => (cat === 'All' || m.category === cat) && (!n || (m.name + ' ' + m.category).toLowerCase().includes(n)));
+}
 const s = StyleSheet.create({
+  chip: { minHeight: 36, paddingHorizontal: 14, borderRadius: 18, justifyContent: 'center', backgroundColor: '#F2F1F7' },
+  chipOn: { backgroundColor: C.violet },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '62%', backgroundColor: C.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 16 },
   grab: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: '#DDD', marginBottom: 10 },
