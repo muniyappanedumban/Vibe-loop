@@ -43,6 +43,7 @@ def score(text: str) -> float:
 @router.post("/media/{mid}/thumbnails")
 def thumbnails(mid: str, u: M.User = Depends(write_limit("insights")), db: Session = Depends(get_db)):
     if not on(db, u): raise HTTPException(404, "Not found")
+    from .ai_stop import refuse; refuse(db)   # R114 ai_stop port: the emergency stop refuses a new video/AI job before anything is written
     mf = db.get(M.MediaFile, mid.split(".")[0][:40])
     if not mf or mf.owner_id != u.id or mf.kind != "video": raise HTTPException(404, "Video not found")
     key = f"{u.id}:{mf.id}"

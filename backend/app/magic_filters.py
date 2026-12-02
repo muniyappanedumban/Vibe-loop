@@ -63,6 +63,7 @@ class MagicIn(BaseModel):
 @router.post("/media/magic")
 def apply(b: MagicIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
+    from .ai_stop import refuse; refuse(db)   # R114 ai_stop port: the emergency stop refuses a new video/AI job before anything is written
     if b.filter not in FILTERS or b.filter in disabled(db): raise HTTPException(400, "That filter isn't available")
     mf = db.get(M.MediaFile, b.url.split("/")[-1].split(".")[0])
     if not mf or mf.owner_id != u.id: raise HTTPException(404, "Photo not found")

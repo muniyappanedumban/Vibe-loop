@@ -71,6 +71,8 @@ def _job(db: Session, pid: str) -> M.KV | None: return db.get(M.KV, (NS, pid))
 def request_auto(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
     if not feature(db, u, "autoCaptions"): raise HTTPException(403, "Auto captions are switched off")
+    from .ai_stop import refuse, refuse_own
+    refuse_own(u); refuse(db)
     p = _video_post(db, pid, u)
     j = _job(db, p.id)
     if j and (j.value or {}).get("status") in ("queued", "running"): return {"status": j.value["status"], "captions": (p.edit or {}).get("captions") or []}
@@ -142,6 +144,8 @@ def run_pending(limit: int = 2) -> int:
     for _ in range(limit):
         db = SessionLocal()
         try:
+            from .ai_stop import stopped
+            if stopped(db): db.rollback(); break     # waiting jobs keep their place
             q = select(M.KV).where(M.KV.ns == NS, M.KV.value["status"].as_string() == "queued").order_by(M.KV.key).limit(1).with_for_update(skip_locked=True)
             row = db.scalars(q).first()
             if not row: db.rollback(); break

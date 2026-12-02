@@ -1,0 +1,68 @@
+"""The emergency stop "AI generation" (owner, 29 Nov 2026: it stops AI AND render jobs) and a person's own "AI features" switch.
+
+stopped(db)     asked where a job starts and again by every worker before every job. A read that fails counts as stopped.
+refuse(db)      503 with one sentence, before anything is written
+hold(ns, key)   a worker meets the stop: the job stays queued and is marked; resume() starts it again when the stop is off. Nothing is lost or failed.
+own_off(u)      the person's switch: captions made by the server, and Saathi. Trimming, joining and effects are not AI and go on.
+A job that already runs is not broken off. The safety check of uploads, reading a file's length and removing its location data are never stopped."""
+import logging
+from fastapi import HTTPException
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from . import models as M
+
+log = logging.getLogger("vibeloop.aistop")
+KEY = "ai_generation"
+WORDS = "Video and AI tools are paused for now. Please try again later"
+OWN = "AI features are off in your settings"
+
+
+def stopped(db: Session) -> bool:
+    try: f = db.get(M.KV, ("kill", KEY), populate_existing=True); return f is not None and (f.value or {}).get("on") is not False
+    except Exception: log.exception("the AI stop could not be read: counts as on"); db.rollback(); return True
+
+def refuse(db: Session):
+    if stopped(db): raise HTTPException(503, WORDS)
+
+def now_stopped() -> bool:
+    """For a worker thread: its own short session."""
+    from .db import SessionLocal
+    db = SessionLocal()
+    try: return stopped(db)
+    except Exception: return True
+    finally: db.close()
+
+def own_off(u: M.User) -> bool: return (u.settings or {}).get("aiEnabled") is False
+
+def refuse_own(u: M.User):
+    if own_off(u): raise HTTPException(403, OWN)
+
+def hold(ns: str, key: str):
+    from .db import SessionLocal
+    db = SessionLocal()
+    try:
+        r = db.get(M.KV, (ns, key), with_for_update=True)
+        if r and (r.value or {}).get("status") == "queued": r.value = {**r.value, "held": True}; db.commit()
+    finally: db.close()
+
+def resume(starts: dict, limit: int = 4) -> int:
+    """Held jobs go on when the stop is off. One server takes each (skip locked); `starts`: ns → function(key, value)."""
+    from .db import SessionLocal
+    n = 0
+    for ns, start in starts.items():
+        db = SessionLocal(); todo = []
+        try:
+            if stopped(db): return n
+            q = select(M.KV).where(M.KV.ns == ns, M.KV.value["status"].as_string() == "queued", M.KV.value["held"].as_boolean() == True).order_by(M.KV.key).limit(limit).with_for_update(skip_locked=True)  # noqa: E712
+            for r in db.scalars(q):
+                v = {k: x for k, x in r.value.items() if k != "held"}; r.value = v; todo.append((r.key, v))
+            db.commit()
+        finally: db.close()
+        for key, v in todo: start(key, v); n += 1
+    return n
+
+def resume_all() -> int:
+    import threading
+    from . import cutroom, hls, studio_fx
+    go = lambda fn, *a: threading.Thread(target=fn, args=a, daemon=True).start()  # noqa: E731
+    return resume({cutroom.NS: lambda k, v: go(cutroom._run, k), studio_fx.NS: lambda k, v: go(studio_fx._run, k), hls.NS: lambda k, v: go(hls.build, k, v["url"]) if v.get("url") else None})

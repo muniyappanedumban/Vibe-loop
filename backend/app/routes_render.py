@@ -28,6 +28,8 @@ def admin_queue(status: str | None = Query(None, max_length=12), a: M.User = Dep
 
 @router.post("/admin/render/{pid}/retry")
 def admin_retry(pid: str, a: M.User = Depends(perm("ops")), db: Session = Depends(get_db)):
+    from .ai_stop import refuse
+    refuse(db)
     row = db.get(M.KV, (render.NS, pid[:40]))
     if not row: raise HTTPException(404, "No render job for this post")
     row.value = {**row.value, "status": "queued", "attempts": 0, "error": None, "at": M.now_ms()}
