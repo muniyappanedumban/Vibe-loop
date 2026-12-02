@@ -23,3 +23,20 @@ test('the screen starts a server game with no level, sends moves with the versio
   assert.match(src, /\/games\/\$\{cpu\.id\}\/move`, \{ version: cpu\.version, move \}/); assert.match(src, /sendCpu\(\{ uci: m \}\)/); assert.match(src, /sendCpu\(\{ resign: true \}\)/);
   assert.match(src, /pass_the_phone/); assert.match(src, /game_chess === true/);
 });
+
+// the pure helpers, copied out of the screen (it imports react-native)
+const fn = (name: string, end: string) => { const a = src.indexOf(name); return src.slice(a, src.indexOf(end, a)); };
+const forgetOn = new Function('return ' + fn('export const forgetOn = ', ';\n').replace('export const forgetOn = ', '').replace('(e: any)', '(e)'))();
+test('the stored game is forgotten only when the server says it is gone (vibeloop7 read: no lockout)', () => {
+  assert.equal(forgetOn({ status: 404 }), true); assert.equal(forgetOn({ status: 410 }), true);
+  for (const e of [{ status: 0 }, { status: 500 }, { status: 503 }, { status: 409 }, new Error('Network request failed'), undefined]) assert.equal(forgetOn(e), false);
+  assert.match(src, /catch\(e => \{ if \(forgetOn\(e\)\) AsyncStorage\.removeItem\(CPU_KEY\)/);
+});
+test('result words: "You win", a name "wins"', () => {
+  const body = fn('export function cpuResult', '\n}\n') + '\n}';
+  const cpuResult = new Function(body.replace(/export function cpuResult\([^)]*\): string \{/, 'return function (r, names) {').replace(/const who = /, 'const who = ').replace(/\}$/, '') + '}')();
+  assert.equal(cpuResult({ winner: 'u1', reason: 'checkmate' }, ['You', 'Computer']), 'You win (checkmate)');
+  assert.equal(cpuResult({ winner: 'computer', reason: 'checkmate' }, ['You', 'Computer']), 'Computer wins (checkmate)');
+  assert.equal(cpuResult({ winner: 'u1' }, ['Asha', 'Computer']), 'Asha wins');
+  assert.equal(cpuResult({ draw: true, reason: 'stalemate' }, ['You', 'Computer']), 'Draw: stalemate');
+});

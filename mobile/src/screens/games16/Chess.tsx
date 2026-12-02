@@ -32,11 +32,13 @@ function Piece({ p, x, y, u }: { p: string; x: number; y: number; u: number }) {
 
 const CPU_KEY = 'vl.chess.cpu';   // the open vs-computer game on this phone, so leaving the screen never strands it (the server allows one)
 /** The exact move to send: a pawn reaching the last rank becomes a queen (same as pass-the-phone). Null if not legal. Pure. */
+/** Forget the stored game id only when the server says the game is gone (404/410); a blip or a 5xx keeps it. Pure. */
+export const forgetOn = (e: any) => e?.status === 404 || e?.status === 410;
 export function cpuMove(s: Chess, m: string): string | null { const L = legal(s); return L.includes(m) ? m : L.includes(m + 'q') ? m + 'q' : null; }
 /** The server's result in words (chess.py: winner = a player id or null, plus a reason). Pure. */
 export function cpuResult(r: { winner?: string | null; draw?: boolean; reason?: string }, names: string[]): string {
   if (r.draw) return `Draw: ${r.reason ?? 'agreed'}`;
-  return `${r.winner === 'computer' ? names[1] : names[0]} wins${r.reason ? ` (${r.reason})` : ''}`;
+  const who = r.winner === 'computer' ? names[1] : names[0]; return `${who} ${who === 'You' ? 'win' : 'wins'}${r.reason ? ` (${r.reason})` : ''}`;
 }
 
 export function GameChess() {
@@ -45,7 +47,7 @@ export function GameChess() {
   const { width } = useWindowDimensions(); const size = Math.min(width - 32, 384); const u = size / 8;
   const [local, setLocal] = useState<Chess>(chessNew); const [sel, setSel] = useState<number | null>(null); const [party, setParty] = useState(false);
   const [cpu, setCpu] = useState<any | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
-  useEffect(() => { AsyncStorage.getItem(CPU_KEY).then(id => { if (id && online()) call<any>('GET', `/games/${encodeURIComponent(id)}`).then(g => { if (g?.status === 'open') setCpu(g); else AsyncStorage.removeItem(CPU_KEY); }).catch(() => AsyncStorage.removeItem(CPU_KEY)); }).catch(() => {}); }, []);
+  useEffect(() => { AsyncStorage.getItem(CPU_KEY).then(id => { if (id && online()) call<any>('GET', `/games/${encodeURIComponent(id)}`).then(g => { if (g?.status === 'open') setCpu(g); else AsyncStorage.removeItem(CPU_KEY); }).catch(e => { if (forgetOn(e)) AsyncStorage.removeItem(CPU_KEY); }); }).catch(() => {}); }, []);   // a network blip keeps the id; the server also hands the open game back on the next start
   const startCpu = () => { if (!online()) { setMsg('Playing the computer needs a connection.'); return; } setBusy(true); setMsg(null); setParty(false);
     call<any>('POST', '/games/computer', { game: 'chess' }).then(g => { setCpu(g); setSel(null); AsyncStorage.setItem(CPU_KEY, g.id).catch(() => {}); }).catch(e => setMsg(e?.message ?? 'Could not start')).finally(() => setBusy(false)); };
   const sendCpu = (move: object) => { if (!cpu || busy) return; setBusy(true); setMsg(null);
