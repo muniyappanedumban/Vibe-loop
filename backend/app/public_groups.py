@@ -81,7 +81,8 @@ def join(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
     c = db.get(M.Conv, cid)
     if not c or not c.group or c.visibility != "public" or banned(db, cid, u.id): raise HTTPException(404, "Group not found")
     g = settings(c)
-    if g.get("closedAt"): raise HTTPException(409, "This group has been wrapped up")
+    from .routes_groups import closed
+    if closed(c): raise HTTPException(409, "This group has been wrapped up")          # sweep 4: past its end time too
     if u.id in c.members: raise HTTPException(409, "Already a member")
     if any(blocked_between(db, u.id, m) for m in c.members): raise HTTPException(404, "Group not found")
     from .routes_groups import may_join
@@ -121,6 +122,9 @@ def unban(cid: str, uid: str, u: M.User = Depends(current_user), db: Session = D
     c = group(db, cid, u); need_admin(c, u)
     r = db.get(M.GroupBan, (cid, uid))
     if not r: raise HTTPException(404, "Not banned")
+    from .routes_groups import role
+    rank = {"member": 0, "admin": 1, "owner": 2}
+    if rank.get(role(c, r.by), 0) > rank.get(role(c, u.id), 0): raise HTTPException(403, "Only someone ranked at least as high as who banned them can lift it")   # sweep 4
     db.delete(r); db.commit(); return {"banned": False}
 
 
