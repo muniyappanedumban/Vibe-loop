@@ -133,6 +133,6 @@ def appeal_reverse(db: Session, kind: str, target: str, by: str):
     """Reversal sends it back to review with a note; staff approve it there like any other ad."""
     from .routes_ad_creatives import AdCreative
     if kind == "campaign" and (c := db.get(A.Campaign, target)) and c.status == "rejected":
-        c.status = "pending"; c.review_note = f"Back in review after an appeal ({by})"; record(db, c, "appeal", by)
+        c.status = "pending"; c.review_note = "Back in review after an appeal"; record(db, c, "appeal", by, staff=True)
     elif kind == "creative" and (cr := db.get(AdCreative, target)) and cr.status == "rejected":
-        cr.status, cr.review_note = "pending", f"Back in review after an appeal ({by})"
+        cr.status, cr.review_note = "pending", "Back in review after an appeal"   # staff handle stays internal (audit log)

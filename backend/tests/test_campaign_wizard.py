@@ -43,6 +43,8 @@ def test_versions_library_copy_and_appeal(client, admin, riya):
     ap = client.post("/appeals", headers=riya, json={"kind": "campaign", "target": c1["id"], "reason": "The claim is accurate, see our menu"})
     assert ap.status_code == 200, ap.text
     client.post(f"/admin/appeals/{ap.json()['id']}/decide", headers=admin, json={"decision": "reverse", "note": "ok"})
+    v = client.get(f"/business/campaigns/{c1['id']}/versions", headers=riya).json()
+    assert v[0]["action"] == "appeal" and v[0]["by"] == "VibeLoop review" and "admin" not in str(v).lower()
     r = client.get("/business/campaigns", headers=riya).json()
     assert next(x for x in r if x["id"] == c1["id"])["status"] == "pending"  # back to review, not approved
 
