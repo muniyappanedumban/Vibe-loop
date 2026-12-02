@@ -115,7 +115,7 @@ def overview(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
                                                          .group_by(AssessmentAttempt.area, AssessmentAttempt.level)).all()}
     return {"areas": [{"area": a, "levels": [{"level": l, "open": have.get((a, l), 0) >= q, "best": (best.get((a, l)) or (None,))[0],
                                               "nextAt": (best[(a, l)][1] + cool) if (a, l) in best and best[(a, l)][1] + cool > now else None}
-                                             for l in range(1, LEVELS + 1)]} for a in AREAS], "questions": q, "minutes": MINUTES}
+                                             for l in range(1, LEVELS + 1)]} for a in AREAS], "questions": q, "minutes": _limit(db, u, "limits.assessmentMinutes", MINUTES, 5, 180)}
 
 
 class StartIn(BaseModel): area: Literal[AREAS]; level: int = Field(ge=1, le=LEVELS)  # type: ignore[valid-type]
@@ -135,7 +135,7 @@ def start(b: StartIn, u: M.User = Depends(current_user), db: Session = Depends(g
     ids = list(db.scalars(select(AssessmentItem.id).where(AssessmentItem.area == b.area, AssessmentItem.level == b.level, AssessmentItem.active.is_(True)).limit(2000)))
     if len(ids) < n: raise HTTPException(409, "This test isn't ready yet")
     pick = secrets.SystemRandom().sample(ids, n)
-    a = AssessmentAttempt(user_id=u.id, area=b.area, level=b.level, items=[{"id": i, "pick": None} for i in pick], started_at=now, expires_at=now + MINUTES * 60_000)
+    a = AssessmentAttempt(user_id=u.id, area=b.area, level=b.level, items=[{"id": i, "pick": None} for i in pick], started_at=now, expires_at=now + _limit(db, u, "limits.assessmentMinutes", MINUTES, 5, 180) * 60_000)
     db.add(a); db.commit()
     rows = {x.id: x for x in db.scalars(select(AssessmentItem).where(AssessmentItem.id.in_(pick)))}
     return {**_result(a), "items": [{"id": i, "question": rows[i].body["question"], "options": rows[i].body["options"]} for i in pick]}
