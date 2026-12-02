@@ -98,7 +98,7 @@ def failed(db: Session, ident: str, ip: str, users: list[M.User]):
     if _add("s:" + ip, ident) >= STUFF_IDENTS and not _locked("ip:" + ip):
         _lock_set("ip:" + ip)
         import logging
-        logging.getLogger("vibeloop.security").warning("credential stuffing suspected: one network tried %s identifiers in 1 h", STUFF_IDENTS)
+        logging.getLogger("vibeloop.security").warning("sign-in stuffing suspected: one network tried %s identifiers in 1 h (no identifier, IP or secret is logged)", STUFF_IDENTS)
 
 def succeeded(db: Session, u: M.User, ident: str, req) -> None:
     """After a correct password: flag a new-device sign-in that follows recent failures."""
