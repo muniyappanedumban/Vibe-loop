@@ -84,9 +84,10 @@ def my_org(db: Session, u: M.User, write: bool = False) -> tuple[A.Advertiser, d
     if adv: return adv, _org(db, adv.id), "owner"
     seat = _kv(db, "org_seat", u.id)
     if seat and (oid := (seat.value or {}).get("orgId")) and (adv := db.get(A.Advertiser, oid)):
-        if write: lock(db, oid)
-        org = _org(db, oid)
-        if u.id in org["members"]: return adv, org, org["members"][u.id]["role"]
+        if u.id in _org(db, oid)["members"]:            # vibeloop2: confirm membership BEFORE taking the lock, so a stale seat can't hold it
+            if write: lock(db, oid)
+            org = _org(db, oid)                         # fresh read under the lock
+            if u.id in org["members"]: return adv, org, org["members"][u.id]["role"]
     raise HTTPException(404, "You're not part of an organisation workspace — create a business account first")
 
 def _need(role: str, allowed=MANAGE):
