@@ -1,5 +1,5 @@
 """Provision VibeLoop PRODUCTION, Option A (owner-approved 27 Nov 2026), in ap-south-1. Idempotent: re-running finds
-resources by the tag Project=vibeloop + Name and creates only what is missing. Never touches untagged (Dendo/Nxa) resources.
+resources by the tag Project=vibeloop + Name and creates only what is missing. Never touches untagged resources (the owner's other projects).
 
   EC2 t3.large (Ubuntu 24.04, 60 GB gp3, Elastic IP, instance role)  ->  Docker Compose stack in deploy/production
   RDS PostgreSQL 16 db.t4g.medium, single-AZ, 50 GB gp3 encrypted, 7-day automated backups, not public

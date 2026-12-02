@@ -1,6 +1,6 @@
-"""Post-deploy smoke test for dendo-80's areas — READ-ONLY, no transactions, no writes.
+"""Post-deploy smoke test for area 80's areas — READ-ONLY, no transactions, no writes.
 Usage:
-  python scripts/smoke_dendo80.py --api https://api.example --site https://example [--token USER_TOKEN] [--admin ADMIN_TOKEN]
+  python scripts/smoke_area80.py --api https://api.example --site https://example [--token USER_TOKEN] [--admin ADMIN_TOKEN]
 Tokens are optional (use a test account); without them only public checks run. Never pass a real customer's token.
 Checks (each: PASS / FAIL / SKIP / NOT-DEPLOYED when the route answers 404 because its PR isn't merged yet):
   public  : /health, /app-config, Ads Manager shell /ads/ (+ noindex), short link switch-off (/l/xxx → 404), live @ID check
