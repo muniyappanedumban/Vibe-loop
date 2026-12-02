@@ -86,11 +86,12 @@ class UploadIn(BaseModel):
     filename: str = Field(min_length=1, max_length=200); size: int = Field(gt=0); mime: str = Field(default="", max_length=100)
     sha256: str | None = Field(default=None, pattern=r"^[0-9a-fA-F]{64}$"); durationSec: float | None = Field(default=None, ge=0)
     videoType: Literal["shorts", "story", "vlog", "promotion", "job", "other"] | None = None      # asked before any byte comes: on, and not too long by the declared length
+    mode: Literal["hush", "glow"] | None = None      # R96: which section it is for; an admin may give each its own maximum (config mode layer)
 @router.post("/uploads")
 def start(b: UploadIn, u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
     from . import transfer_limits as TL
     db.execute(select(M.User.id).where(M.User.id == u.id).with_for_update())   # serialise this user's reservations (quota can't be overshot in parallel)
-    TL.check(db, u, b.size, PART_DIR)
+    TL.check(db, u, b.size, PART_DIR, b.mode)
     open_n = db.scalar(select(func.count()).select_from(M.UploadSession).where(M.UploadSession.owner_id == u.id, M.UploadSession.done == False))  # noqa: E712
     if b.size > BIG and db.scalar(select(func.count()).select_from(M.UploadSession).where(M.UploadSession.owner_id == u.id, M.UploadSession.done == False, M.UploadSession.size > BIG)) >= MAX_OPEN_BIG:  # noqa: E712
         raise HTTPException(429, "Finish one of your large uploads first", headers={"Retry-After": "3600"})
@@ -103,7 +104,9 @@ def start(b: UploadIn, u: M.User = Depends(write_limit("upload_init")), db: Sess
     if b.videoType: type_check(db, u, b.videoType, b.durationSec if kind == "video" else None)
     name = os.path.basename(b.filename.replace("\\", "/"))[:200]
     s = M.UploadSession(owner_id=u.id, filename=name, ext=ext, mime=mime, kind=kind, size=b.size, sha256=(b.sha256 or "").lower() or None, duration_sec=b.durationSec)
-    db.add(s); db.commit(); open(part_path(s.id), "wb").close()
+    db.add(s)
+    if b.mode: db.flush(); db.add(M.KV(ns="upload_mode", key=s.id, value={"mode": b.mode}))   # the same section's maximum is asked again at completion
+    db.commit(); open(part_path(s.id), "wb").close()
     return {"uploadId": s.id, "chunkSize": CHUNK, "received": 0}
 
 @router.put("/uploads/{sid}/chunk")
@@ -148,7 +151,8 @@ def complete(sid: str, u: M.User = Depends(current_user), db: Session = Depends(
     if not s: raise HTTPException(404, "Upload not found")
     if s.done and s.media_id: return media_out(db.get(M.MediaFile, s.media_id), s.ext)
     from . import transfer_limits as TL
-    if s.size > TL.caps(db, u)["fileCap"]:   # R96: an admin lowering the maximum applies to uploads not finished yet
+    _m = (db.get(M.KV, ("upload_mode", s.id)) or M.KV(value={})).value.get("mode")
+    if s.size > TL.upload_cap(db, u, _m):   # R96: an admin lowering the maximum applies to uploads not finished yet
         audit(db, u.handle, "upload.over_limit", f"{s.id} {s.size}B"); drop(db, s)
         raise HTTPException(413, "This file is now over the upload limit set by the admins")
     path = part_path(s.id)
@@ -162,7 +166,7 @@ def complete(sid: str, u: M.User = Depends(current_user), db: Session = Depends(
         if h.hexdigest() != s.sha256: drop(db, s); raise HTTPException(400, "Checksum mismatch — upload again")
     if ALLOWED[s.ext][2] == "zip":   # zip/docx/xlsx/pptx: traversal, bomb and nesting checks before anything else sees it
         from .archive_check import inspect
-        cap = TL.caps(db, u)["fileCap"]
+        cap = TL.upload_cap(db, u, _m)
         if (why := inspect(path, s.ext, max_total=max(2 * 1024 ** 3, min(2 * cap, 200 * 10 ** 9)))):
             audit(db, u.handle, "upload.archive_refused", f"{s.id} {s.filename} {why}"); drop(db, s)
             raise HTTPException(422, f"This archive can't be uploaded: {why}")

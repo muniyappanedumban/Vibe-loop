@@ -72,3 +72,48 @@ def test_open_sessions_and_transfer_files_are_admin_keys(client, riya, admin, mo
     assert client.post("/uploads", headers=riya, json={"filename": "b.txt", "size": 10}).status_code == 429
     files = [{"path": f"f{i}.txt", "size": 5} for i in range(3)]
     r = client.post("/transfers", headers=riya, json={"name": "x", "files": files}); assert r.status_code == 400 and "up to 2" in r.json()["detail"]
+
+
+def test_upload_max_follows_role_plan_and_mode_layers(client, admin, monkeypatch):
+    """R96 (vibeloop1's decision): base < … < role < plan < mode; nobody without a plan or mode value sees a change. A person's own layer
+    may only turn things off (config_resolver.validate_layer), so it cannot raise or set a limit."""
+    from app.db import SessionLocal
+    from app import models as M, transfer_limits as TL
+    from app.config_resolver import forget_plan
+    GB = 1024 ** 3
+    for key, val in (("base", 5), ("role:creator", 20), ("plan:pro_x", 30), ("mode:hush", 40)):
+        r = client.put(f"/admin/config/{key}", headers=admin, json={"limits": {"uploadMaxBytes": val * GB}}); assert r.status_code == 200, (key, r.text)
+    assert client.put("/admin/config/user:u3", headers=admin, json={"limits": {"uploadMaxBytes": 1}}).status_code == 400   # not a person's layer
+    with SessionLocal() as db:
+        db.merge(M.User(id="usr_r96c", email="r96c@t.example", handle="@r96c", name="c", role="creator", password_hash="!x"))
+        db.merge(M.User(id="usr_r96p", email="r96p@t.example", handle="@r96p", name="p", role="creator", password_hash="!x")); 
+        db.merge(M.User(id="usr_r96u", email="r96u@t.example", handle="@r96u", name="u", role="user", password_hash="!x")); db.flush()   # a plain member (the seed's u2 is a creator)
+        db.add(M.Subscription(user_id="usr_r96p", plan_id="pro_x", status="active", renews_at=M.now_ms() + 86_400_000, order_id="t_r96")); db.commit()
+        forget_plan("usr_r96p")
+        cap = lambda uid, mode=None: TL.caps(db, db.get(M.User, uid), mode)["fileCap"]
+        assert cap("usr_r96u") == 5 * GB, "base for everyone else"
+        assert cap("usr_r96c") == 20 * GB, "role layer"
+        assert cap("usr_r96p") == 30 * GB, "plan beats role"
+        assert cap("usr_r96p", "hush") == 40 * GB and cap("usr_r96u", "hush") == 40 * GB, "mode beats plan and role"
+        assert cap("usr_r96u", "glow") == 5 * GB, "a mode without its own layer changes nothing"
+        s = db.scalar(__import__("sqlalchemy").select(M.Subscription).where(M.Subscription.order_id == "t_r96")); s.status = "cancelled"; db.commit()
+        assert cap("usr_r96p") == 20 * GB, "a cancelled plan is gone at once (cache cleared on the write)"
+
+
+def test_a_claimed_mode_cannot_lift_the_cap(client, admin):
+    """vibeloop1 (security): the client's mode is only a claim. Unclaimed: the smaller cap. A file uploaded as "glow" (the bigger cap) and then
+    sent in a Hush chat is held to the Hush cap there; the same file still fits a Glow post."""
+    import pytest
+    from fastapi import HTTPException
+    from app.db import SessionLocal
+    from app import models as M, transfer_limits as TL
+    GB = 1024 ** 3
+    for key, val in (("base", 5), ("mode:hush", 6), ("mode:glow", 40)):
+        assert client.put(f"/admin/config/{key}", headers=admin, json={"limits": {"uploadMaxBytes": val * GB}}).status_code == 200
+    with SessionLocal() as db:
+        me = db.get(M.User, "u2")
+        assert TL.upload_cap(db, me, None) == 6 * GB and TL.upload_cap(db, me, "glow") == 40 * GB
+        big = M.MediaFile(id="mf_r96big", owner_id="u2", kind="file", size=10 * GB)
+        with pytest.raises(HTTPException) as e: TL.fits_section(db, me, big, "hush")
+        assert e.value.status_code == 413
+        TL.fits_section(db, me, big, "glow")          # fits where it really is allowed
