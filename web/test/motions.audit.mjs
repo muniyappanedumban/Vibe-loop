@@ -35,9 +35,10 @@ async function stub(p, motion) {
     if (path === '/org') return j({ orgId: 'o', name: 'Demo', businessStatus: 'verified', myRole: 'owner', seats: 5, seatsUsed: 1, members: [{ userId: 'u', handle: '@d', name: 'D', role: 'owner', department: null }], invites: [], verification: {} });
     if (path === '/me/sessions') return j({ items: [{ id: 's1', device: 'Chrome on Mac', ip: '10.0.0.1', createdAt: now, lastSeen: now, current: true }, { id: 's2', device: 'Glow app on Android', ip: '10.0.0.2', createdAt: now - 864e5, lastSeen: now - 36e5, current: false }] });   // R113: Settings' signed-in devices list
     if (path === '/places/search') return j({ items: [{ name: 'Dharmapuri bus stand', address: 'Dharmapuri, Tamil Nadu', lat: 12.1277, lng: 78.1579 }] });   // R113: a place to centre the radius on
+    if (path === '/business/campaigns/quote') return j({ ok: true, problems: [], pricing: 'cpm', budget: 50000, days: 7, perDay: 7143, rate: { cpm: 2000 }, estImpressions: { min: 18000, max: 30000 }, lines: [{ label: 'Budget', amount: 50000 }], notes: [] });   // R113: the reach estimate (.estimate)
     return j([]); });
 }
-const ROUTES = ['/', '/campaigns', '/campaigns/new', '/campaigns/c0', '/campaigns/c0/edit', '/campaigns/c2', '/campaigns/c0/duplicate', '/campaigns/c0/preview', '/library', '/leads', '/billing', '/billing/result?order=o1',
+const ROUTES = ['/', '/campaigns', '/campaigns/new', '/campaigns/c0', '/campaigns/c0/edit', '/campaigns/c2/edit', '/campaigns/c2', '/campaigns/c0/duplicate', '/campaigns/c0/preview', '/library', '/leads', '/billing', '/billing/result?order=o1',
   '/invoices', '/invoices/i1', '/profile', '/settings', '/support', '/support/t1', '/learn', '/learn/a1', '/create', '/audiences', '/forms', '/analytics', '/installs', '/compose', '/team'];
 const strip = s => s.replace(/:(hover|focus-within|focus-visible|focus|active|checked)\b/g, '').replace(/:not\(:disabled\)/g, '').replace(/^html\.mo-scrolled:has\([^)]*\]\)\s*/, '').replace(/\.copied\b/, '.copy').replace(/:is\(\.field, label, form\)/, ':is(.field, label, form)').trim();   // shadow → the header; Copied → the copy button it comes from
 const seen = {}, found = {}; let animOn = 0, animReduce = 0, animOff = 0;
@@ -55,8 +56,13 @@ for (const [label, motion, rm] of [['on', true, 'no-preference'], ['reduce', tru
       if (radiusPick) { const rp = p.locator('[data-mscreen="RadiusPicker"]'); await rp.getByPlaceholder(/search a place/i).fill('Dharmapuri').catch(() => {}); await rp.getByRole('button', { name: 'Search', exact: true }).click().catch(() => {});
       await rp.getByRole('button', { name: 'Use', exact: true }).first().click({ timeout: 2000 }).catch(() => {}); }
       await p.getByText('Type codes instead').click().catch(() => {}); await p.waitForTimeout(80); }
+    if (route.startsWith('/campaigns/new#')) { await p.goto('about:blank'); await p.goto(base + '/#/campaigns/new', { waitUntil: 'networkidle' }); await p.getByRole('button', { name: 'Next' }).click().catch(() => {});
+      await p.locator('.estimate').waitFor({ timeout: 3000 }).catch(() => {});
+      if (route.endsWith('#invalid')) { await p.getByLabel('Total budget (₹) *').fill('').catch(() => {}); await p.getByRole('button', { name: 'Next' }).click().catch(() => {}); await p.waitForTimeout(80); } }
     if (route === '/forms') { await p.getByRole('button', { name: /new form|create/i }).first().click().catch(() => {}); await p.getByRole('button', { name: 'Open' }).first().click().catch(() => {}); await p.waitForTimeout(80); }
-    if (route === '/campaigns/c2') { await p.getByRole('button', { name: /add creative|new creative/i }).first().click().catch(() => {}); await p.waitForTimeout(80); }
+    if (route === '/campaigns/c2') { await p.getByRole('button', { name: /add creative|new creative/i }).first().click().catch(() => {}); await p.getByLabel('Headline').fill('Fresh filter coffee').catch(() => {}); await p.waitForTimeout(80); }   // R113: a headline shows the live preview
+    if (route === '/campaigns') { await p.getByRole('tab', { name: 'paused' }).click().catch(() => {}); await p.waitForTimeout(80); }   // R113: a status filter shows its chip
+    if (route === '/campaigns/c2/edit') { await p.getByLabel('Campaign name').fill('Campaign 2 renamed').catch(() => {}); await p.waitForTimeout(80); }   // R113: an edit shows the unsaved-changes dot
     const n = await p.evaluate(() => document.getAnimations().length);
     if (label === 'on') { animOn += n; const r = await p.evaluate(([sel, strip]) => { const f = new Function('s', 'return (' + strip + ')(s)'); const out = {};
         for (const [k, s, q] of sel) { if (!document.querySelector(`[data-mscreen="${s}"]`)) continue; out[k] = out[k] || { seen: true, found: false }; try { if (q && q.split(', ').some(x => document.querySelector(f(x)))) out[k].found = true; } catch { } } return out; }, [sel, strip.toString()]);
@@ -65,6 +71,7 @@ for (const [label, motion, rm] of [['on', true, 'no-preference'], ['reduce', tru
   } catch (e) { console.log('VISIT FAIL', label, route, String(e).slice(0, 140)); } };
   for (const r of ROUTES) await visit(r);
   if (label === 'on') { onboard = true; await visit('/'); onboard = false; }
+  if (label === 'on') { await visit('/campaigns/new#budget'); await visit('/campaigns/new#invalid'); }   // R113: Quick setup's budget step — the reach estimate; then an empty budget marks the field invalid
   if (label === 'on') { radiusPick = true; await visit('/campaigns/new'); radiusPick = false; }   // R113: the radius slider
   if (label === 'on') { stepup = true; await visit('/billing'); stepup = false; }   // R113: the step-up sheet is reached too   // no business account yet: the Onboard screen
   if (errs.length) console.log('PAGE ERRORS', label, [...new Set(errs)].slice(0, 6));

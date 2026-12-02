@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type MouseEvent } from 'react';
 import { defaultName } from './optional';
 import { Tickets } from './support';
 import { feeText, quoteBody, shownRange, type Quote } from './quote';
@@ -14,6 +14,7 @@ import {
 import { CopyButton, Empty, Field, FormError, Gate, Stat, Status, useAction, useLoad } from './ui';
 import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
 import { go } from './router';
+import { ariaSort, counter, filterChips, filterRows, nextSort, sortRows, type Sort, type SortKey } from './tableSort';
 import { afterAnswer, cleanIdentifier, isCode, type SignInAnswer, type SignInStep } from './signinFlow';
 
 const SUPPORT = 'support@dendo.store';
@@ -169,10 +170,15 @@ export function Dashboard({ adv }: { adv: Advertiser }) {
 
 // ================= campaigns =================
 function CampaignTable({ cs }: { cs: Campaign[] }) {
+  // R113: sortable columns (click again to flip; a third click goes back to the server's order)
+  const [sort, setSort] = useState<Sort>(null);
+  const rows = sortRows(cs, sort);
+  const h = (k: SortKey, children: string) => <th scope="col" aria-sort={ariaSort(sort, k)}>
+    <button type="button" className="th-sort" onClick={() => setSort(nextSort(sort, k))}>{children}<span className="th-sort__arrow" aria-hidden="true">{sort?.key === k ? (sort.dir === 'asc' ? '▲' : '▼') : '↕'}</span></button></th>;
   return (
     <div data-mscreen="CampaignTable" className="table-wrap"><table>
-      <thead><tr><th scope="col">Campaign</th><th scope="col">Status</th><th scope="col">Budget</th><th scope="col">Spent</th><th scope="col">Impr.</th><th scope="col">CTR</th><th scope="col">Dates (IST)</th></tr></thead>
-      <tbody>{cs.map(c => (
+      <thead><tr>{h('name', 'Campaign')}{h('status', 'Status')}{h('budget', 'Budget')}{h('spent', 'Spent')}{h('impressions', 'Impr.')}<th scope="col">CTR</th>{h('startAt', 'Dates (IST)')}</tr></thead>
+      <tbody>{rows.map(c => (
         <tr key={c.id}><td><a href={`#/campaigns/${c.id}`}>{c.name}</a><div className="muted small">{c.objective.replace('_', ' ')} · {c.pricing.toUpperCase()}</div></td>
           <td><Status s={c.status} /></td><td>{rupees(c.budget)}</td><td>{rupees(c.spent)}</td><td>{num(c.impressions)}</td>
           <td>{c.ctr == null ? '—' : `${(c.ctr * 100).toFixed(2)}%`}</td><td className="small">{day(c.startAt)} – {day(c.endAt)}</td></tr>))}</tbody>
@@ -180,20 +186,27 @@ function CampaignTable({ cs }: { cs: Campaign[] }) {
   );
 }
 
+const tabLabel = (s: string) => s === 'pending' ? 'in review' : s;
 export function Campaigns() {
   const [filter, setFilter] = useState('all');
+  const [text, setText] = useState('');
   const q = useLoad(() => api<Campaign[]>(filter === 'archived' ? '/business/campaigns/archived' : '/business/campaigns'), [filter === 'archived']);
+  const chips = filterChips(filter, text, tabLabel);
   return (
     <section data-mscreen="Campaigns" className="page">
       <div className="page__head"><h1>Campaigns</h1><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></div>
       <div className="tabs" role="tablist" aria-label="Filter campaigns">
-        {['all', 'draft', 'pending', 'active', 'paused', 'completed', 'archived'].map(s => <button key={s} role="tab" aria-selected={filter === s} className={filter === s ? 'on' : ''} onClick={() => setFilter(s)}>{s === 'pending' ? 'in review' : s}</button>)}
+        {['all', 'draft', 'pending', 'active', 'paused', 'completed', 'archived'].map(s => <button key={s} role="tab" aria-selected={filter === s} className={filter === s ? 'on' : ''} onClick={() => setFilter(s)}>{tabLabel(s)}</button>)}
       </div>
+      <label className="field search"><span className="field__label">Search by name</span><input type="search" value={text} onChange={e => setText(e.target.value)} maxLength={120} /></label>
+      {chips.length ? <div className="chips" aria-label="Filters in use">{chips.map(c => <span key={c.kind} className="chip">{c.label}
+        <button type="button" aria-label={`Remove filter: ${c.label}`} onClick={() => c.kind === 'status' ? setFilter('all') : setText('')}>×</button></span>)}</div> : null}
       <Gate q={q}>{cs => {
-        const rows = filter === 'all' || filter === 'archived' ? cs : cs.filter(c => c.status === filter || (filter === 'active' && c.status === 'approved') || (filter === 'draft' && (c.status === 'changes' || c.status === 'rejected')));
-        return rows.length ? <CampaignTable cs={rows} /> : filter === 'all'
+        const rows = filterRows(cs, filter, text);
+        return rows.length ? <CampaignTable cs={rows} /> : filter === 'all' && !text.trim()
           ? <Empty title="No campaigns yet"><p>Start with a draft. Nothing is charged until it's approved and starts delivering.</p><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></Empty>
-          : filter === 'archived' ? <Empty title="No archived campaigns"><p>Archive a finished, cancelled or rejected campaign from its page to tidy this list. Its reports and invoices stay.</p></Empty>
+          : filter === 'archived' && !text.trim() ? <Empty title="No archived campaigns"><p>Archive a finished, cancelled or rejected campaign from its page to tidy this list. Its reports and invoices stay.</p></Empty>
+          : text.trim() ? <Empty title="No campaigns match"><button className="btn btn--link" onClick={() => { setFilter('all'); setText(''); }}>Clear filters</button></Empty>
           : <Empty title="No campaigns with this status"><button className="btn btn--link" onClick={() => setFilter('all')}>Show all campaigns</button></Empty>;
       }}</Gate>
       <Packages />
@@ -248,8 +261,31 @@ const toDraft = (c?: Campaign): Draft => {
 };
 const STEPS = ['Goal', 'Audience', 'Budget & schedule', 'Review'] as const;
 
+/** R113: on Next / Save, mark the fields the browser itself finds invalid (required, pattern, min…) and jump to the first one. */
+type Checkable = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+function jumpToInvalid(e: MouseEvent<HTMLButtonElement>) {
+  const f = e.currentTarget.form; if (!f) return;
+  const els = [...f.elements].filter((x): x is Checkable => x instanceof HTMLInputElement || x instanceof HTMLSelectElement || x instanceof HTMLTextAreaElement);
+  const bad = els.filter(x => !x.disabled && !x.validity.valid);
+  for (const x of els) { if (bad.includes(x)) x.setAttribute('aria-invalid', 'true'); else if (x.getAttribute('aria-invalid') === 'true') x.removeAttribute('aria-invalid'); }
+  if (!bad.length) return;
+  e.preventDefault();
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  bad[0].scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+  bad[0].focus({ preventScroll: true }); bad[0].reportValidity();   // the browser's own message says what's wrong
+}
+function clearInvalid(e: FormEvent<HTMLFormElement>) {
+  const t = e.target as Checkable;
+  if (t.getAttribute?.('aria-invalid') === 'true' && t.validity?.valid) t.removeAttribute('aria-invalid');
+}
+
 export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign; adv: Advertiser; copyOf?: Campaign }) {
   const [d, setD] = useState<Draft>(() => { const x = toDraft(existing ?? copyOf); return copyOf ? { ...x, name: `${copyOf.name} (copy)`.slice(0, 120) } : x; });
+  // R113: editing — a dot while the draft differs from the campaign as loaded, and the browser asks before leaving the page
+  const [loaded] = useState(() => JSON.stringify(d));
+  const dirty = !!existing && JSON.stringify(d) !== loaded;
+  useEffect(() => { if (!dirty) return; const h = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', h); return () => window.removeEventListener('beforeunload', h); }, [dirty]);
   const [step, setStep] = useState(0); const a = useAction();
   // Vibe Reach §06: Quick = objective → budget → review (audience defaults: India, 18+ off, feed); Advanced = every step
   const [mode, setMode] = useState<'quick' | 'advanced'>(existing || copyOf ? 'advanced' : 'quick');
@@ -278,10 +314,10 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
   const minBudget = adv.policy?.minBudget;
   return (
     <section data-mscreen="CampaignWizard" className="page narrow">
-      <h1>{existing ? `Edit “${existing.name}”` : 'New campaign'}</h1>
+      <h1>{existing ? `Edit “${existing.name}”` : 'New campaign'}{dirty && <> <span className="dirty-dot" role="img" aria-label="Unsaved changes" title="Unsaved changes" /></>}</h1>
       {!existing && <div className="tabs" role="tablist" aria-label="Setup mode">{(['quick', 'advanced'] as const).map(m => <button key={m} type="button" role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => { setMode(m); if (m === 'quick' && step === 1) setStep(2); }}>{m === 'quick' ? 'Quick setup' : 'Advanced'}</button>)}</div>}
       <ol className="steps" aria-label="Steps">{STEPS.map((s, i) => !order.includes(i) ? null : <li key={s} aria-current={i === step ? 'step' : undefined} className={i === step ? 'on' : i < step ? 'done' : ''}><button type="button" onClick={() => setStep(i)}>{i + 1}. {s}</button></li>)}</ol>
-      <form className="card" onSubmit={e => { e.preventDefault(); if (step < STEPS.length - 1) nextStep(); else save(); }}>
+      <form className="card" onSubmit={e => { e.preventDefault(); if (step < STEPS.length - 1) nextStep(); else save(); }} onInput={clearInvalid} onChange={clearInvalid}>
         {step === 0 && <>
           {!existing && tpl.data?.templates.length ? <div className="row" style={{ marginBottom: 12 }}>{tpl.data.templates.map(t => <button type="button" key={t.objective} className="btn" onClick={() => setD({ ...d, objective: t.objective, pricing: t.pricing, placements: t.placements })}>{t.name}</button>)}</div> : null}
           {brands.data?.length ? <Field label="Brand" hint="Shown as the advertiser on the ad. Leave as your business if unsure."><select value={d.brandId} onChange={e => set('brandId', e.target.value)}><option value="">{adv.businessName}</option>{brands.data.map(b => <option key={b.id} value={b.id}>{b.name}{b.verified ? ' ✓' : ''}</option>)}</select></Field> : null}
@@ -341,7 +377,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           {step > 0 && <button type="button" className="btn" onClick={() => setStep(order[Math.max(order.indexOf(step) - 1, 0)])}>Back</button>}
           <span className="grow" />
           <button type="button" className="btn btn--link" onClick={() => go(existing ? `/campaigns/${existing.id}` : '/campaigns')}>Cancel</button>
-          <button className="btn btn--primary" disabled={a.busy}>{step < STEPS.length - 1 ? 'Next' : a.busy ? 'Saving…' : existing ? 'Save changes' : 'Save draft'}</button>
+          <button className="btn btn--primary" disabled={a.busy} onClick={jumpToInvalid}>{step < STEPS.length - 1 ? 'Next' : a.busy ? 'Saving…' : existing ? 'Save changes' : 'Save draft'}</button>
         </div>
       </form>
     </section>
@@ -356,7 +392,7 @@ export function CampaignDuplicate({ id, adv }: { id: string; adv: Advertiser }) 
 
 export function CampaignEdit({ id, adv }: { id: string; adv: Advertiser }) {
   const q = useLoad(() => api<Report>(`/business/campaigns/${id}/report`), [id]);
-  return <Gate q={q}>{c => ['draft', 'changes', 'rejected'].includes(c.status) ? <CampaignWizard existing={c} adv={adv} />
+  return <Gate q={q}>{c => ['draft', 'changes', 'rejected'].includes(c.status) ? <div data-mscreen="CampaignEdit"><CampaignWizard existing={c} adv={adv} /></div>
     : <section data-mscreen="CampaignEdit" className="page"><Empty title="This campaign can’t be edited">Only drafts or campaigns sent back for changes can be edited. Pause it, or create a new one.</Empty></section>}</Gate>;
 }
 
@@ -483,6 +519,7 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
   const a = useAction();
   const up = useAction(); const many = f.format === 'carousel' || f.format === 'audio'; const isText = f.format === 'text'; const isAudio = f.format === 'audio';
   const needsUrl = ['image', 'video', 'carousel'].includes(f.format);
+  const headMax = isBanner ? 40 : 80, hc = counter(f.title.length, headMax);   // R113: headline counter
   return (
     <form data-mscreen="CreativeForm" className="card" onSubmit={e => { e.preventDefault(); if (problem) return; a.run(async () => {
       await api(`/business/campaigns/${cid}/creatives`, { method: 'POST', body: { format: f.format, title: f.title, body: f.body, cta: f.cta, url: f.url,
@@ -493,7 +530,8 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
       <div className="grid2">
         <Field label="Format"><select value={f.format} onChange={e => setF({ ...f, format: e.target.value, cta: ctaFor(e.target.value, f.cta) })}>{FORMATS.map(x => <option key={x} value={x}>{formatLabel(x)}{(NEW_FORMATS as readonly string[]).includes(x) && formats.data && !formatOn(formats.data, x) ? ' (not showing yet)' : ''}</option>)}</select></Field>
         <Field label="Button" hint={f.format === 'click_to_chat' ? 'Click-to-chat ads always use “Message us”.' : isGroup ? 'Group invites always use “Join group”.' : undefined}><select value={f.cta} disabled={f.format === 'click_to_chat' || isGroup} onChange={e => setF({ ...f, cta: e.target.value })}>{CTAS.filter(x => x === f.cta || (x !== 'Join group' && x !== 'Message us')).map(x => <option key={x}>{x}</option>)}</select></Field>
-        <Field label={isBanner ? 'Banner line *' : 'Headline'} hint={isBanner ? '2–40 characters' : undefined}><input value={f.title} onChange={e => setF({ ...f, title: e.target.value })} maxLength={isBanner ? 40 : 80} required={isBanner} /></Field>
+        <div><Field label={isBanner ? 'Banner line *' : 'Headline'} hint={isBanner ? '2–40 characters' : undefined}><input value={f.title} onChange={e => setF({ ...f, title: e.target.value })} maxLength={headMax} required={isBanner} aria-describedby="cf-head-count" /></Field>
+          <span id="cf-head-count" className={`counter${hc.near ? ' counter--near' : ''}`} aria-live="polite">{hc.text}</span></div>
         <Field label={needsUrl ? 'Landing page *' : 'Landing page'} hint="https:// only"><input type="url" required={needsUrl} value={f.url} onChange={e => setF({ ...f, url: e.target.value })} pattern="https://.*" /></Field>
       </div>
       <Field label="Text" hint={isBanner ? 'At most 90 characters on a banner' : undefined}><textarea value={f.body} onChange={e => setF({ ...f, body: e.target.value })} maxLength={isBanner ? 90 : 500} rows={isBanner ? 2 : 3} /></Field>
@@ -505,7 +543,9 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
       </div></fieldset>}
       {isGroup && <Field label="Group ID *" hint="The ID of a public group you own or admin. The ad stops if the group goes private or you stop running it."><input value={f.groupId} onChange={e => setF({ ...f, groupId: e.target.value })} maxLength={40} required /></Field>}
       {isText && <Field label="Text style" hint="A professional layout for a text-only ad"><div className="row">{TEXT_STYLES.map(x => <label key={x} className="check"><input type="radio" name="style" checked={f.style === x} onChange={() => setF({ ...f, style: x })} /> {x}</label>)}</div></Field>}
-      {isText && (f.title || f.body) && <div className={`textad textad--${f.style}`} aria-label="Preview"><b>{f.title}</b><p>{f.body}</p>{f.url && <span className="btn btn--primary">{f.cta}</span>}</div>}
+      {/* R113: one live preview for every format (text ads keep their style); plain text only — React escapes it */}
+      {(f.title || f.body) && <div className={`creative__preview${isText ? ` textad textad--${f.style}` : ' textad'}`} role="group" aria-label="Preview">{f.title && <b>{f.title}</b>}{f.body && <p>{f.body}</p>}
+        {(!isText || f.url) && <span key={f.cta} className="btn btn--primary">{f.cta}</span>}</div>}
       {!isText && <Field label={isAudio ? 'Sound (MP3/M4A/WAV, up to 60 s) * + optional cover photo' : many ? 'Images (2–10) *' : f.format === 'video' || f.format === 'flick' ? 'Video *' : isEvent || isGroup || isBanner || f.format === 'image' || f.format === 'lead_form' ? 'Photo *' : 'Image or video *'} hint={`${isEvent || isGroup || isBanner || f.format === 'image' || f.format === 'lead_form' ? 'JPEG, PNG, WebP or GIF up to 5 MB.' : 'JPEG, PNG, WebP, GIF up to 5 MB, or MP4/MOV/WebM up to 50 MB.'} Files are safety-scanned and location data is removed.`}>
         <input type="file" accept={isAudio ? 'audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/ogg,image/jpeg,image/png,image/webp' : isEvent || isGroup || isBanner || f.format === 'image' || f.format === 'lead_form' ? 'image/jpeg,image/png,image/webp,image/gif' : 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm'} multiple={many} disabled={up.busy}
           onChange={e => { const files = [...(e.target.files ?? [])]; e.target.value = ''; up.run(async () => {
@@ -779,7 +819,7 @@ function QuotePanel({ body }: { body: ReturnType<typeof quoteBody> }) {
         {x.slab ? <div><dt>Price tier</dt><dd>{x.slab.name}</dd></div> : null}
         {(x.fees ?? []).map((f, i) => <div key={`f${i}`}><dt>{f.name}</dt><dd>{feeText(f)}</dd></div>)}
         {x.perDay ? <div><dt>About per day</dt><dd>{rupees(x.perDay)}</dd></div> : null}
-        {shownRange(x) ? <div><dt>Times shown (estimate)</dt><dd>{shownRange(x)}</dd></div> : null}
+        {shownRange(x) ? <div><dt>Times shown (estimate)</dt><dd className="estimate">{shownRange(x)}</dd></div> : null}
       </dl>
       {x.notes.map((n, i) => <p key={i} className="muted small">{n}</p>)}
     </div>
