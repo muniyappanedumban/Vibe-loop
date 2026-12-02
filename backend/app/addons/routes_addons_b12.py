@@ -527,30 +527,26 @@ def detect(db: Session, uids: list[str]) -> int:
     if n: db.commit()
     return n
 
-def _visible_congrats(u: M.User):
-    """Congrats by people u may see (blocked either way, leaving, deactivated, pending deletion: away_sql == this file's blocked_ids), in SQL."""
-    from ..leaving import away_sql
-    return away_sql(B12Congrats.user_id, u.id)
-
-
 def ms_many(db: Session, ms: list, u: M.User) -> list[dict]:
     """The board's lists: counts and "did I" for every milestone in two grouped queries, never the congrats rows themselves (a viral one has many)."""
     ms = list(ms); ids = [m.id for m in ms] or [""]
-    n = dict(db.execute(select(B12Congrats.milestone_id, func.count()).where(B12Congrats.milestone_id.in_(ids), _visible_congrats(u)).group_by(B12Congrats.milestone_id)).all())
+    from ..leaving import away_sql      # the erasure wait and blocks, in the query (leaving_doors RULES)
+    n = dict(db.execute(select(B12Congrats.milestone_id, func.count()).where(B12Congrats.milestone_id.in_(ids), away_sql(B12Congrats.user_id, u.id)).group_by(B12Congrats.milestone_id)).all())
     mine = set(db.scalars(select(B12Congrats.milestone_id).where(B12Congrats.milestone_id.in_(ids), B12Congrats.user_id == u.id)))
     db.scalars(select(M.User).where(M.User.id.in_({m.user_id for m in ms} or {""}))).all()   # who() then reads the identity map: no query per milestone
-    return [_ms_out(db, m, u, n.get(m.id, 0), m.id in mine) for m in ms]
+    return [_ms_base_json(db, m, u, n.get(m.id, 0), m.id in mine) for m in ms]
 
-def _ms_out(db: Session, m: B12Milestone, u: M.User, n: int, did: bool) -> dict:
+def _ms_base_json(db: Session, m: B12Milestone, u: M.User, n: int, did: bool) -> dict:
     return {"id": m.id, "threshold": m.threshold, "label": f"{m.threshold:,} followers", "at": m.at, "user": who(db, m.user_id),
             "mine": m.user_id == u.id, "congrats": n, "congratulated": did}
 
 def ms_json(db: Session, m: B12Milestone, u: M.User, full: bool = False) -> dict:
-    n = db.scalar(select(func.count()).select_from(B12Congrats).where(B12Congrats.milestone_id == m.id, _visible_congrats(u))) or 0
+    from ..leaving import away_sql      # the erasure wait and blocks, in the query (leaving_doors RULES)
+    n = db.scalar(select(func.count()).select_from(B12Congrats).where(B12Congrats.milestone_id == m.id, away_sql(B12Congrats.user_id, u.id))) or 0
     did = db.scalar(select(B12Congrats.id).where(B12Congrats.milestone_id == m.id, B12Congrats.user_id == u.id).limit(1)) is not None
-    out = _ms_out(db, m, u, n, did)
+    out = _ms_base_json(db, m, u, n, did)
     if full:
-        cs = db.scalars(select(B12Congrats).where(B12Congrats.milestone_id == m.id, _visible_congrats(u)).order_by(B12Congrats.at.desc()).limit(100)).all()
+        cs = db.scalars(select(B12Congrats).where(B12Congrats.milestone_id == m.id, away_sql(B12Congrats.user_id, u.id)).order_by(B12Congrats.at.desc()).limit(100)).all()
         db.scalars(select(M.User).where(M.User.id.in_({c.user_id for c in cs} or {""}))).all()   # one query for the notes' people
         out["notes"] = [{"id": c.id, "user": who(db, c.user_id), "note": c.note, "at": c.at} for c in cs]
     return out
