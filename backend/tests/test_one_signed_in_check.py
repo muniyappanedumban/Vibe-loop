@@ -89,12 +89,16 @@ def test_the_live_socket_refuses_too(client, riya, how):
 
 
 def test_what_an_open_socket_does_when_its_device_is_signed_out(client, riya):
-    """Records today's behaviour, it doesn't approve it: the open socket is not closed and still gets events. Change this test when that is built."""
+    """It recorded the old behaviour ("not closed, still gets events") and said to change it when the re-check is built: R114 socket port built it.
+    Now: the next event is NOT delivered and the socket is closed with 4401."""
     from app import realtime as RT2
+    from starlette.websockets import WebSocketDisconnect
     t = _tok(riya)[7:]
     with client.websocket_connect(f"/ws?token={t}") as ws:
         assert ws.receive_json()["type"] == "hello"; _do("this device signed out", "usr_riya", "Bearer " + t)
-        RT2.hub.publish(["usr_riya"], {"type": "canary"}); assert ws.receive_json()["type"] == "canary"
+        RT2.hub.publish(["usr_riya"], {"type": "canary"})
+        with pytest.raises(WebSocketDisconnect) as e: ws.receive_json()
+        assert e.value.code == 4401
 
 
 @pytest.mark.parametrize("how", HOW)

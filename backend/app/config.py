@@ -74,7 +74,7 @@ def _dev_secret(name: str) -> str:
 JWT_SECRET = os.environ.get("JWT_SECRET") or _dev_secret("JWT_SECRET")
 APPROVAL_SECRET = os.environ.get("APPROVAL_SECRET") or _dev_secret("APPROVAL_SECRET")
 AI_HASH_KEY = os.environ.get("AI_HASH_KEY") or _dev_secret("AI_HASH_KEY")
-MEDIA_LINK_KEY = os.environ.get("MEDIA_LINK_KEY") or _dev_secret("MEDIA_LINK_KEY")
+MEDIA_LINK_KEY = os.environ.get("MEDIA_LINK_KEY") or _dev_secret("MEDIA_LINK_KEY")   # prod: required and its own (a sign-in key rotation leaves media links alone; a JWT leak mints none)
 HMAC_ROOT_KEY = os.environ.get("HMAC_ROOT_KEY") or _dev_secret("HMAC_ROOT_KEY")   # prod: required and its own (app/hmac_keys.py)
 OTP_SECRET = (os.environ.get("OTP_SECRET") or _dev_secret("OTP_SECRET")).encode()
 DEMO_OTP = os.environ.get("DEMO_OTP", "0" if IS_PROD else "1") == "1"
