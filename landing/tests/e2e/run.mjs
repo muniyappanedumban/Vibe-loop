@@ -185,6 +185,17 @@ await check('SEO: unique descriptions, robots.txt blocks crawling without a veri
   return 'robots.txt: ' + robots.split('\n')[0];
 });
 
+await check('R100 English only: every built page is lang en-IN, links no other-language version, shows no other script', async () => {
+  for (const r of ROUTES) {
+    const html = await (await page.request.get(base + r.path)).text();
+    assert(/<html lang="en-IN"/.test(html), `${r.path}: html lang is not en-IN`);
+    const alts = [...html.matchAll(/hreflang="([^"]+)"/g)].map(m => m[1]).filter(h => h !== 'en-IN' && h !== 'x-default');
+    assert(!alts.length, `${r.path}: hreflang ${alts.join(', ')}`);
+    assert(!/[\u0900-\u0DFF\u0600-\u06FF]/.test(html.replace(/<script[\s\S]*?<\/script>/g, '')), `${r.path}: text in an Indic or Urdu script`);
+  }
+  return `${ROUTES.length} routes`;
+});
+
 await check('No-JS: prerendered HTML contains real page content', async () => {
   const ctx = await browser.newContext({ javaScriptEnabled: false });
   const p = await ctx.newPage(); await p.goto(base + '/features/hoods');
