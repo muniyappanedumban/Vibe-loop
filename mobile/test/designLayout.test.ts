@@ -51,3 +51,36 @@ test('avatars: Saffron rounded squares with a saffron ring, Midnight circles wit
   const ui = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8');
   assert.match(ui, /const rad = al \? al\.radius : size \/ 2;/); assert.equal((ui.match(/borderRadius: al \? rad : size/g) ?? []).length, 2);
 });
+test('layoutFor: no design = today on every key screen; each layout design has its own variant', async () => {
+  const { layoutFor } = await import('../src/theme/designLook');
+  for (const d of [null, undefined] as any[]) assert.deepEqual(layoutFor(d), { feed: 'today', profile: 'today', chatList: 'today' });
+  assert.equal(layoutFor('stage').feed, 'stage'); assert.equal(layoutFor('tiles').chatList, 'tiles'); assert.equal(layoutFor('aura').profile, 'glass');
+});
+test('Stage feed: taller photo with a name/place veil; any other design or none keeps today\'s heights and no veil', async () => {
+  const { layoutFor } = await import('../src/theme/designLook');
+  for (const d of [null, 'tiles', 'aura', 'saffron', 'clean', 'midnight'] as any[]) assert.notEqual(layoutFor(d).feed, 'stage');
+  const s = readFileSync(new URL('../src/screens/Social.tsx', import.meta.url), 'utf8');
+  assert.match(s, /const stageFeed = layoutFor\(design\(\)\)\.feed === 'stage';/);
+  assert.match(s, /h=\{stageFeed \? \(p\.kind === 'motion' \? 500 : 440\) : p\.kind === 'motion' \? 420 : 340\}/);   // today: 420 / 340 unchanged
+  assert.match(s, /\{stageFeed \? <LinearGradient pointerEvents="none"/);
+});
+test('Tiles feed: a two-column grid of tiles that open the Drop; every other design and none keep today\'s list', async () => {
+  const { layoutFor } = await import('../src/theme/designLook');
+  for (const d of [null, 'stage', 'aura', 'saffron', 'clean', 'midnight'] as any[]) assert.notEqual(layoutFor(d).feed, 'tile');
+  const s = readFileSync(new URL('../src/screens/Social.tsx', import.meta.url), 'utf8');
+  assert.match(s, /const tileFeed = layoutFor\(design\(\)\)\.feed === 'tile';/); assert.match(s, /\{tileFeed \? <TileGrid posts=\{list\} navigation=\{navigation\} cuAt=\{cuAt\} catchUp=\{catchUpLine\} boxes=\{boxes\} \/> : list\.map\(\(p, i\) => <React\.Fragment key=\{p\.id\}>/);
+  assert.match(s, /onPress=\{\(\) => navigation\.navigate\('PostDetail', \{ id: p\.id \}\)\} accessibilityRole="button" accessibilityLabel=/);
+});
+test('Tiles grid keeps today\'s feed events: view pings, catch-up line, promo and ad slots (vibeloop6 read)', () => {
+  const s = readFileSync(new URL('../src/screens/Social.tsx', import.meta.url), 'utf8'); const g = s.slice(s.indexOf('function TileGrid('), s.indexOf('export function Home('));
+  assert.match(s, /<TileGrid posts=\{list\} navigation=\{navigation\} cuAt=\{cuAt\} catchUp=\{catchUpLine\} boxes=\{boxes\} \/>/);
+  assert.match(g, /boxes\.current\[id\] = \{ y: gy\.current \+ b\.y, h: b\.h \}/); assert.match(g, /\{i === cuAt \? <View style=\{\{ width: '100%' \}\}>\{catchUp\}<\/View> : null\}/);
+  assert.match(g, /\{i === 0 \? <View style=\{\{ width: '100%' \}\}><PromoSlot placement="feed" \/><\/View> : null\}\{i === 2 \? <View style=\{\{ width: '100%' \}\}><SponsoredCard place="feed" \/><\/View> : null\}/);
+  assert.match(s, /\{i === cuAt \? catchUpLine : null\}<View onLayout/);   // today's list still draws the same line
+});
+test('Aura feed: the photo has rounded corners inside the glass card; other designs and none keep today\'s square photo', async () => {
+  const { layoutFor } = await import('../src/theme/designLook');
+  for (const d of [null, 'stage', 'tiles', 'saffron', 'clean', 'midnight'] as any[]) assert.notEqual(layoutFor(d).feed, 'glass');
+  const s = readFileSync(new URL('../src/screens/Social.tsx', import.meta.url), 'utf8');
+  assert.match(s, /const glassFeed = layoutFor\(design\(\)\)\.feed === 'glass';/); assert.match(s, /radius=\{glassFeed \? R\.lg : undefined\}>/);   // undefined = Media's default 0 = today
+});

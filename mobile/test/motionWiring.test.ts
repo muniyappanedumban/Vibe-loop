@@ -24,7 +24,7 @@ test('MF1: changesOnly animates on a change after mount, never on mount', async 
   assert.equal(fxShouldRun(false, false, 0, 0), true, 'one-shot places still run on mount');
   const c = __RFS('src/chat/screens/Chats.tsx', 'utf8');
   for (const k of ['moReact', 'moStar', 'moRead']) assert.match(c, new RegExp(`<Fx on=\\{${k}\\} kind="pop" changesOnly`), k);
-  assert.match(src, /return useConfig\(s => motionAllowed\(s\.cfg, key, rm\)\);/);
+  assert.match(src, /return useConfig\(s => motionAllowed\(s\.cfg, key, rm, picks\)\);/);
 });
 test('batch 2 — Hush chat list: rows rise on first load (keyed), unread/pin/mute pop only on change', () => {
   const s = __RFS('src/chat/screens/Chats.tsx', 'utf8');

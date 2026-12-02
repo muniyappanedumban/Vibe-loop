@@ -1,3 +1,5 @@
+import { useMotionPick, useMyPicks } from '../lib/motionPick';
+import { MOTION_MODS, pickShown, type MotionPick } from '../lib/motionRules';
 import { t as $t } from '../lib/config';
 import { TabEditor } from '../components/TabEditor';
 import { visibleSections } from '../lib/creatorGrowth';
@@ -11,14 +13,16 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
 import { SettingsFinder, SettingsSearchToggle } from './SettingsFinder';
 import { useAppLock } from '../lib/appLock';
-import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput } from 'react-native';
+import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect, Path, Circle } from 'react-native-svg';
 import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, NotReady, useToast, Field, Bar, Segmented } from '../components/UI';
 import { QuickTapEditor } from '../components/QuickTaps';
 import { DesignPicker } from '../components/DesignPicker';
-import { a11yPrefs, setA11y, appearanceMode, setAppearance, AppearanceMode } from '../theme/appearance';
+import { a11yPrefs, setA11y, appearanceMode, setAppearance, AppearanceMode, appearanceModes, previewPalette, keyboardChoice, setKeyboardLook, resetAppearance } from '../theme/appearance';
+import { HomeWallpaperPicker } from '../chat/Wallpaper';
+import { ThemeStudio } from './ThemeStudio';
 import { useVibeLite, vibeLiteOn, loadVibeLite, restoreIfOff } from '../lib/vibeLite';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
@@ -182,15 +186,67 @@ function LiteCard() {  // EM-14-016 / EM-18-013/016
     </Card>
   );
 }
+/** R114 port: the person's own motion choice per Glow/Hush, shown only while admin lets people choose (cfg.motion.userControl).
+ *  The phone's own Reduce Motion always wins. Nothing shown = nothing changes. */
+function MotionCard() {
+  const cfg = useConfig(c => c.cfg); const picks = useMyPicks(); const set = useMotionPick(s => s.set); const mods = MOTION_MODS.filter(m => pickShown(cfg, m.key));
+  if (!mods.length) return null;
+  return (
+    <Card style={{ marginBottom: 12 }}>
+      <Text style={T.h3}>{$t("app.screens.Extras.motion", "Motion")}</Text>
+      <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>{$t("app.screens.Extras.motion_phone_wins", "If Reduce Motion is on in your phone, nothing moves, whatever you choose here.")}</Text>
+      {mods.map(m => (
+        <View key={m.key} style={{ marginBottom: 10 }}>
+          <Text style={[T.body, { marginBottom: 6 }]}>{m.key === 'chat' ? $t("app.screens.Extras.motion_hush", "Hush") : $t("app.screens.Extras.motion_glow", "Glow")}</Text>
+          <Segmented options={[{ key: 'on', label: $t("app.screens.Extras.motion_on", "On") }, { key: 'reduced', label: $t("app.screens.Extras.motion_reduced", "Reduced") }, { key: 'off', label: $t("app.screens.Extras.motion_off", "Off") }]} value={picks[m.key]} onChange={(v: string) => set(m.key, v as MotionPick)} />
+        </View>
+      ))}
+    </Card>
+  );
+}
 function AppearanceCard() {
   const [m, setM] = useState<AppearanceMode>(appearanceMode()); const moTheme = useMotion('both.theme_toggle');
   const blackOn = useConfig(x => (x.cfg.features as any).amoledTheme === true);   // R90 AMOLED (OFF by default)
+  // R114 port of APPEAR-2/3: everything new shows only when the admin turned it on (strict === true; missing = today's card).
+  const a = useConfig(x => x.cfg.appearance as any);
+  const allowed = (mod: 'social' | 'chat'): string[] => (Array.isArray(a?.modes?.[mod]) ? a.modes[mod] : ['light', 'dark', 'system']);
+  const sched = allowed('social').includes('schedule') && allowed('chat').includes('schedule');
+  const LBL = (k: string) => k === 'light' ? $t("app.screens.Extras.mode_light", "Light") : k === 'dark' ? $t("app.screens.Extras.mode_dark", "Dark") : k === 'system' ? $t("app.screens.Extras.mode_system", "System")
+    : k === 'black' ? $t("app.screens.Extras.black", "Black") : `${$t("app.screens.Extras.mode_night", "Night")} ${a?.schedule?.from ?? '19:00'}–${a?.schedule?.to ?? '07:00'}`;
+  const opts = (mod?: 'social' | 'chat') => [...(mod ? allowed(mod).filter(k => ['light', 'dark', 'system', 'schedule'].includes(k)) : ['light', 'dark', 'system', ...(sched ? ['schedule'] : [])]), ...(blackOn ? ['black'] : [])].map(k => ({ key: k, label: LBL(k) }));
+  const splitOn = a?.split === true;
+  const [both, setBoth] = useState(appearanceModes()); const [kb, setKb] = useState(keyboardChoice()); const [draft, setDraft] = useState<any>(null);
+  const shown = draft ?? both; const pick = (mod: 'social' | 'chat', v: string) => setDraft({ ...shown, [mod]: v });
+  const fix = (v: string) => (blackOn || v !== 'black' ? v : 'dark');
   return (
     <Card style={{ marginBottom: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Fx on={moTheme} kind="spin" trigger={m}><Text style={{ fontSize: 20 }} accessibilityElementsHidden importantForAccessibility="no">{m === 'dark' || m === 'black' ? '🌙' : m === 'light' ? '☀️' : '🌗'}</Text></Fx><Text style={T.h3}>{$t("app.screens.Extras.appearance", "Appearance")}</Text></View>
       <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>{$t("app.screens.Extras.light_dark_or_follow_your_phone_the_app_", "Light, Dark or follow your phone. The app restarts once to apply it.")}</Text>
-      <Segmented options={[{ key: 'light', label: 'Light' }, { key: 'dark', label: 'Dark' }, { key: 'system', label: 'System' }, ...(blackOn ? [{ key: 'black', label: $t("app.screens.Extras.black", "Black") }] : [])]} value={blackOn || m !== 'black' ? m : 'dark'}
-        onChange={(v: string) => { setM(v as AppearanceMode); setAppearance(v as AppearanceMode); }} />
+      <Segmented options={opts()} value={fix(m)} onChange={(v: string) => { setM(v as AppearanceMode); setAppearance(v as AppearanceMode); }} />
+      {splitOn ? <View style={{ marginTop: 12 }}>
+        <Text style={[T.small, { marginBottom: 6 }]}>{$t("app.screens.Extras.glow_and_hush_separately", "Glow and Hush separately")}</Text>
+        <Text style={[T.small, { marginBottom: 4 }]}>{$t("app.screens.Extras.motion_glow", "Glow")}</Text><Segmented options={opts('social')} value={fix(shown.social)} onChange={(v: string) => pick('social', v)} />
+        <Text style={[T.small, { marginTop: 8, marginBottom: 4 }]}>{$t("app.screens.Extras.motion_hush", "Hush")}</Text><Segmented options={opts('chat')} value={fix(shown.chat)} onChange={(v: string) => pick('chat', v)} />
+        {draft ? <View style={{ marginTop: 10 }}>
+          <View style={{ flexDirection: 'row', gap: 10 }}>{(['social', 'chat'] as const).map(mod => { const p = previewPalette(mod, draft[mod]); return (
+            <View key={mod} style={{ flex: 1, borderRadius: 14, padding: 10, backgroundColor: p.bg, borderWidth: 1, borderColor: C.line }} accessibilityLabel={mod === 'social' ? $t("app.screens.Extras.glow_preview", "Glow preview") : $t("app.screens.Extras.hush_preview", "Hush preview")}>
+              <Text style={{ color: p.ink, fontWeight: '700' }}>{mod === 'social' ? 'Glow' : 'Hush'}</Text>
+              <View style={{ backgroundColor: p.surface, borderRadius: 10, padding: 8, marginTop: 6 }}><Text style={{ color: p.ink, fontSize: 12 }}>{$t("app.screens.Extras.hello_there", "Hello there")}</Text></View>
+              <View style={{ backgroundColor: p.primary, borderRadius: 999, paddingVertical: 6, marginTop: 6, alignItems: 'center' }}><Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>{$t("app.screens.Extras.button", "Button")}</Text></View>
+            </View>); })}</View>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+            <Btn small title={$t("app.screens.Extras.apply_restarts_once", "Apply (restarts once)")} onPress={() => { setBoth(draft); setAppearance(draft); }} />
+            <Btn small kind="ghost" title={$t("app.screens.Extras.cancel", "Cancel")} onPress={() => setDraft(null)} />
+          </View>
+        </View> : null}
+      </View> : null}
+      {a?.keyboard?.enabled === true && Platform.OS === 'ios' ? <>
+        <Text style={[T.small, { marginTop: 12, marginBottom: 6 }]}>{$t("app.screens.Extras.keyboard", "Keyboard")}</Text>
+        <Segmented options={[{ key: 'auto', label: $t("app.screens.Extras.match_app", "Match app") }, { key: 'light', label: $t("app.screens.Extras.mode_light", "Light") }, { key: 'dark', label: $t("app.screens.Extras.mode_dark", "Dark") }]} value={kb} onChange={(v: string) => { setKb(v as any); setKeyboardLook(v as any); }} />
+      </> : null}
+      {a?.wallpapers?.enabled === true ? <><Text style={[T.small, { marginTop: 12 }]}>{$t("app.screens.Extras.glow_home_background", "Glow home background")}</Text><HomeWallpaperPicker /></> : null}
+      <ThemeStudio />
+      {splitOn || a?.keyboard?.enabled === true || a?.wallpapers?.enabled === true || a?.colorStudio?.enabled === true ? <Btn small kind="ghost" title={$t("app.screens.Extras.reset_looks_to_default", "Reset looks to default")} style={{ marginTop: 12 }} onPress={() => resetAppearance()} /> : null}
     </Card>
   );
 }
@@ -232,6 +288,7 @@ export function SettingsHub({ navigation }: any) {
       <CollapsibleSection screen="SettingsHub" id="look" index={1} title={$t("app.screens.Extras.look_accessibility", "Look & accessibility")}>
       <AppearanceCard />
       <DesignPicker />
+      <MotionCard />
       <Card><SettingsSearchToggle /></Card>
       <AccessibilityCard />
       <TabEditor />
