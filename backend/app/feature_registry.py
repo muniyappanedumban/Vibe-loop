@@ -71,6 +71,7 @@ META["membersPosts"] = ("core", "vibeloop2", "normal", [])
 META.update({"jobs": ("core", "vibeloop8", "normal", []), "credits": ("core", "vibeloop8", "normal", [])})
 META.update({"hoodPlus": ("core", "vibeloop8", "normal", [])})   # audit A: Hood rules re-accept, events, reputation
 META.update({"vibeLite": ("core", "vibeloop4", "normal", [])})   # Vibe Lite data saver: the app half is vibeloop4's, /me/media-prefs vibeloop8's
+META.update({"tabEditor": ("core", "vibeloop4", "normal", [])})   # audit 5C tab editor
 META.update({"languagePacks": ("core", "vibeloop4", "normal", [])})   # R100 English only until native review
 META.update({"amoledTheme": ("core", "vibeloop4", "normal", [])})   # R90 Black (AMOLED) appearance choice
 META.update({"emojiSections": ("core", "vibeloop4", "normal", [])})   # R90 reaction picker section chips

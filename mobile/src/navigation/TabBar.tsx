@@ -9,6 +9,8 @@ import { C, PRISM, VIVID } from '../theme/tokens';
 import { useConfig, useStrings } from '../lib/config';
 import { NAV } from '../theme/applyTheme';
 import { FloatDock } from '../components/FloatDock';
+import { arrange, tabEditorOn } from '../lib/tabOrder';
+import { useTabPrefs } from '../lib/tabPrefs';
 
 const ICONS: Record<string, { icon: IconName; label: string }> = {
   Home: { icon: 'home', label: 'Hub' }, Explore: { icon: 'compass', label: 'Drift' }, Create: { icon: 'plus', label: 'Make' },
@@ -18,9 +20,11 @@ const ICONS: Record<string, { icon: IconName; label: string }> = {
 
 export function TabBar({ state, navigation }: BottomTabBarProps) {
   const ins = useSafeAreaInsets(); const { width } = useWindowDimensions(); const compact = width < 380; const strings = useStrings(); const cfgNav = useConfig(s => s.cfg.nav.social);
+  const editOn = useConfig(s => tabEditorOn(s.cfg.features as any)); const prefs = useTabPrefs(); const shown = arrange(state.routes.map(r => r.name), prefs, editOn);   // audit 5C tab editor (OFF)
+  const routes = shown.map(n => state.routes.find(r => r.name === n)!).filter(Boolean);
   if (NAV.social === 'dock') return (
-    <FloatDock primary={C.lime} ink={C.ink} muted={C.inkSoft} canvas={C.bg} surface={C.surface} items={state.routes.map((r, i) => {
-      const focused = state.index === i; const base = ICONS[r.name] ?? { icon: 'home' as IconName, label: r.name };
+    <FloatDock primary={C.lime} ink={C.ink} muted={C.inkSoft} canvas={C.bg} surface={C.surface} items={routes.map(r => {
+      const focused = state.routes[state.index]?.key === r.key; const base = ICONS[r.name] ?? { icon: 'home' as IconName, label: r.name };
       const label = strings[`nav.${r.name}`] ?? cfgNav.find(x => x.key === r.name)?.label ?? base.label;
       const go = () => { const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!focused && !e.defaultPrevented) navigation.navigate(r.name); };
       return { key: r.key, label, focused, onPress: go, icon: (color: string, size: number) => r.name === 'Create' && !focused
@@ -31,8 +35,8 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
   return (
     <View pointerEvents="box-none" style={[s.wrap, compact && s.wrapC, { bottom: Math.max(ins.bottom, 14) }]}>
       <View style={s.bar} accessibilityRole="tablist" role="tablist">
-        {state.routes.map((r, i) => {
-          const focused = state.index === i; const base = ICONS[r.name] ?? { icon: 'home' as IconName, label: r.name }; const m = { icon: base.icon, label: strings[`nav.${r.name}`] ?? cfgNav.find(x => x.key === r.name)?.label ?? base.label };
+        {routes.map(r => {
+          const focused = state.routes[state.index]?.key === r.key; const base = ICONS[r.name] ?? { icon: 'home' as IconName, label: r.name }; const m = { icon: base.icon, label: strings[`nav.${r.name}`] ?? cfgNav.find(x => x.key === r.name)?.label ?? base.label };
           const go = () => { const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!focused && !e.defaultPrevented) navigation.navigate(r.name); };
           if (r.name === 'Create') return (
             <Pressable key={r.key} onPress={go} accessibilityRole="button" accessibilityLabel={$t("app.navigation.TabBar.create", "Create")} style={[s.orbWrap, compact && s.orbWrapC]}>
