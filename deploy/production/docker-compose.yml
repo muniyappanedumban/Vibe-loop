@@ -15,6 +15,7 @@ x-api-env: &api-env
   APPROVAL_SECRET: ${APPROVAL_SECRET:?set APPROVAL_SECRET}
   OTP_SECRET: ${OTP_SECRET:?set OTP_SECRET}
   MASTER_KEY: ${MASTER_KEY:?set MASTER_KEY}
+  AI_HASH_KEY: ${AI_HASH_KEY:?set AI_HASH_KEY}   # >=32 chars, distinct from every other secret; prod refuses to start otherwise
   CORS_ORIGINS: https://${ADMIN_HOST}
   PUBLIC_API_URL: https://${API_HOST}
   SITE_URL: https://${WEB_HOST}
