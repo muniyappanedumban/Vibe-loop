@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { bubbleLook } from '../../theme/designLook'; import { design } from '../../theme/designs'; import { isDark } from '../../theme/appearance';   // R110 bubbles
 import { PlannedStrip } from '../PlannedStrip';
 import { useScreenGuard } from '../../lib/useScreenGuard';
 import { gamesOn } from '../../lib/games';
@@ -475,8 +476,8 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
       <Mo motionKey="hush.r72_hush_messages_send_failed_retry_nudge" trigger={msg.failed}>
       <Fx on={moSend && me && !!msg.pending} kind="rise" trigger={msg.id}>
       <Pressable accessible={!ownControls} accessibilityRole={ownControls ? undefined : 'button'} onLongPress={onLong} onPress={ownControls ? undefined : onLong} delayLongPress={300} accessibilityHint={ownControls ? undefined : 'Opens message actions'} style={{ maxWidth: '82%' }}>
-        {me ? <LinearGradient colors={theme} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.bub, { borderBottomRightRadius: 6 }]}>{msg.replyTo ? <View style={[s.quote, { borderLeftColor: '#fff', backgroundColor: 'rgba(255,255,255,.15)' }]}><Text style={{ color: '#fff', fontSize: 12 }} numberOfLines={2}>{msg.replyTo.text}</Text></View> : null}{body}</LinearGradient>
-          : <View style={[s.bub, s.them]}>{msg.replyTo ? <View style={s.quote}><Text style={{ fontSize: 12, color: CC.inkSoft }} numberOfLines={2}>{msg.replyTo.text}</Text></View> : null}{body}</View>}
+        {me ? <LinearGradient colors={theme} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.bub, { borderBottomRightRadius: 6 }, bubbleLook(design(), true, isDark())]}>{msg.replyTo ? <View style={[s.quote, { borderLeftColor: '#fff', backgroundColor: 'rgba(255,255,255,.15)' }]}><Text style={{ color: '#fff', fontSize: 12 }} numberOfLines={2}>{msg.replyTo.text}</Text></View> : null}{body}</LinearGradient>
+          : <View style={[s.bub, s.them, bubbleLook(design(), false, isDark())]}>{msg.replyTo ? <View style={s.quote}><Text style={{ fontSize: 12, color: CC.inkSoft }} numberOfLines={2}>{msg.replyTo.text}</Text></View> : null}{body}</View>}
         {Object.keys(reacts).length ? <Fx on={moReact} kind="pop" changesOnly trigger={msg.reactions.length} style={[s.reacts, me ? { right: 8 } : { left: 8 }]}>{Object.entries(reacts).map(([k, n]) => <View key={k} style={{ flexDirection: 'row', alignItems: 'center' }}><BubbleMoji id={Number(k)} size={20} />{n > 1 ? <Text style={{ fontSize: 10, fontWeight: '700' }}>{n}</Text> : null}</View>)}</Fx> : null}
       </Pressable>
       </Fx>
