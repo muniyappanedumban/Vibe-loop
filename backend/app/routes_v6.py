@@ -24,11 +24,15 @@ class KeyIn(BaseModel):
 @router.put("/keys")
 def put_key(b: KeyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "e2ee")
+    from .ratelimit import enforce_write; enforce_write("ping", u.id, "", db, u)      # sweep: no key churn
     try: raw = base64.b64decode(b.publicKey, validate=True)
     except Exception: raise HTTPException(400, "publicKey must be base64")
     if len(raw) != 32: raise HTTPException(400, "publicKey must be 32 bytes (X25519)")
     k = db.get(M.DeviceKey, (u.id, b.deviceId))
-    if k: k.public_key, k.at = b.publicKey, M.now_ms()
+    if k:
+        if k.public_key != b.publicKey:                                    # sweep: a device's key replaced is written down (who, which device, when)
+            from .security import audit; audit(db, u.handle, "e2ee.key_replaced", b.deviceId)
+        k.public_key, k.at = b.publicKey, M.now_ms()
     else:
         from .user_app import setting
         mx = int(setting(db, "limits.maxDevices", u) or MAX_DEVICES)   # R96: admin value (default 5)
@@ -55,7 +59,11 @@ def get_keys(uid: str, u: M.User = Depends(current_user), db: Session = Depends(
 def admin_e2ee(a: M.User = Depends(perm("security")), db: Session = Depends(get_db)):
     users = db.scalar(select(func.count(func.distinct(M.DeviceKey.user_id)))) or 0
     keyed = set(db.scalars(select(M.DeviceKey.user_id).distinct()))
-    convs = sum(1 for c in db.scalars(select(M.Conv).where(M.Conv.group == False)) if len(c.members) == 2 and set(c.members) <= keyed)  # noqa: E712
+    if db.bind.dialect.name == "postgresql":      # scale: counted in SQL, never every 1:1 chat and every keyed id in Python
+        from sqlalchemy import text
+        convs = db.scalar(text("SELECT count(*) FROM convs c WHERE c.\"group\" = false AND jsonb_array_length(c.members::jsonb) = 2 AND NOT EXISTS "
+                               "(SELECT 1 FROM jsonb_array_elements_text(c.members::jsonb) m(uid) WHERE NOT EXISTS (SELECT 1 FROM device_keys k WHERE k.user_id = m.uid))")) or 0
+    else: convs = sum(1 for c in db.scalars(select(M.Conv).where(M.Conv.group == False)) if len(c.members) == 2 and set(c.members) <= keyed)  # noqa: E712
     return {"usersWithKeys": users, "devices": db.scalar(select(func.count()).select_from(M.DeviceKey)) or 0, "e2eeConvs": convs,
             "encryptedMessages": db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.enc.is_not(None))) or 0,
             "note": "Staff (and the database) see only ciphertext for encrypted messages (not for a whole chat): no text, no search, no moderation of content. Metadata — who talked to whom, when, sizes — is still visible. "
