@@ -10,6 +10,8 @@ import { View, Text, Pressable, Image, Linking, Platform, ScrollView, Modal } fr
 import { T, C, R } from '../theme/tokens';
 import { call, useSession } from '../lib/api';
 import { Icon, IconName } from './Icon';
+import { useNavigation } from '@react-navigation/native';
+import { useConfig } from '../lib/config';
 
 const PLATFORM = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web';
 const CTA: Record<string, string> = { play_store: 'Get it on Google Play', app_store: 'Download on the App Store', link: 'Open link' };
@@ -66,6 +68,14 @@ function Apps({ d, inSheet }: { d: Family; inSheet?: boolean }) {
     </Wrap>);
 }
 
+/** Missing is off here. The page itself stays reachable for one's own earlier orders. */
+function OneTapLink() {
+  const nav = useNavigation<any>(); const on = useConfig(s => s.cfg.features['glow.oneTapOrders'] === true);
+  if (!on) return null;
+  return <Pressable onPress={() => nav.navigate('OneTap')} accessibilityRole="button" accessibilityLabel="My orders and rides" style={{ minHeight: 44, justifyContent: 'center' }}>
+    <Text style={{ color: C.violet, fontWeight: '700' }}>My orders and rides</Text></Pressable>;
+}
+
 /** Section in the Home feed (placement home | both). */
 export function OurApps() {
   const d = useFamily();
@@ -75,6 +85,7 @@ export function OurApps() {
       <Text style={T.h3}>{d.title}</Text>
       {d.subtitle ? <Text style={T.small}>{d.subtitle}</Text> : null}
       <Apps d={d} />
+      <OneTapLink />
     </View>);
 }
 
