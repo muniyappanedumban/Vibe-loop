@@ -2,6 +2,7 @@
 // Every screen talks to /addons/b17/* — the server enforces each switch (addons.hush.*), membership, friendship and every rule.
 import { t as $t } from '../../lib/config';
 import React, { useCallback, useState } from 'react';
+import { withVault } from '../../components/VaultGate';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Screen, Header, Card, Btn, Field, Chip, Tag, Bar, Section, Row, useToast } from '../../components/UI';
@@ -100,7 +101,7 @@ export function SilentCheck() {
 
 // ---------------- Shared Notes Pad ----------------
 type Pad = { convId: string; text: string; version: number; editedBy: U; editedAt: number | null; maxChars: number };
-export function SharedNotesPad({ route }: any) {
+function SharedNotesPadScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [pad, setPad] = useState<Pad | null>(null); const [err, setErr] = useState<string | null>(null);
   const [draft, setDraft] = useState(''); const [dirty, setDirty] = useState(false); const [busy, setBusy] = useState(false); const [conflict, setConflict] = useState(false);
@@ -134,11 +135,12 @@ export function SharedNotesPad({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const SharedNotesPad = withVault('SharedNotesPad', SharedNotesPadScreen);
 
 // ---------------- Group Anniversary ----------------
 type Anniv = { convId: string; title: string; muted: boolean; createdAt: number; createdOn: string; years: number; days: number; isToday: boolean; next: string; nextYears: number; inDays: number;
   stats: { messages: number; messagesLastYear: number; members: number; topSenders: { user: U; messages: number }[] } };
-export function GroupAnniversary({ route }: any) {
+function GroupAnniversaryScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [d, err, reload] = useLoad<Anniv>(cid ? `/addons/b17/convs/${cid}/anniversary` : null, true); const { busy, act } = useAct(reload, show);
   return <View style={{ flex: 1 }}><Screen>
@@ -169,11 +171,12 @@ export function GroupAnniversary({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const GroupAnniversary = withVault('GroupAnniversary', GroupAnniversaryScreen);
 
 // ---------------- Poll of Plans ----------------
 type Slot = { i: number; startsAt: number; count: number; who: U[] };
 type Poll = { id: string; title: string; place: string; createdBy: U; mine: boolean; closed: boolean; finalSlot: number | null; best: number | null; responded: number; at: number; myTicks: number[]; slots: Slot[] };
-export function PollOfPlans({ route }: any) {
+function PollOfPlansScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [d, err, reload] = useLoad<Poll[]>(cid ? `/addons/b17/convs/${cid}/plan-polls` : null, true); const { busy, act } = useAct(reload, show);
   const [title, setTitle] = useState(''); const [place, setPlace] = useState(''); const [slots, setSlots] = useState(['', '']);
@@ -215,6 +218,7 @@ export function PollOfPlans({ route }: any) {
     {d && !d.length ? <Empty text="No polls yet. Suggest a few times above." /> : null}
   </Screen>{toast}</View>;
 }
+export const PollOfPlans = withVault('PollOfPlans', PollOfPlansScreen);
 
 export const SCREENS: Record<string, React.ComponentType<any>> = { SilentCheck, SharedNotesPad, GroupAnniversary, PollOfPlans };
 export const ENTRIES: AddonEntry[] = [

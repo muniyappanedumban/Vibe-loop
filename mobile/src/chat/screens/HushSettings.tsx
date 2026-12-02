@@ -24,6 +24,7 @@ import { fingerprint, myPublicKey, ensureKeys } from '../e2ee';
 import { SignInNeeded } from './Chats';
 
 import { useHushPrefs, HushPrefs } from '../hushPrefs';
+import { useShown } from '../vault';
 export type { HushPrefs };
 type Who = HushPrefs['whoCanCall'];
 type Quiet = { on: boolean; from: number; to: number; tzOffsetMin: number; weekend?: { on: boolean; from: number; to: number } };
@@ -292,6 +293,7 @@ export function HushChats({ navigation }: any) {
 }
 
 export function HushArchive({ navigation }: any) {
+  const shown = useShown();
   const [list, setList] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useCToast();
   const load = useCallback(() => { setErr(null); call<any[]>('GET', '/me/hush-archive').then(setList).catch(e => setErr(e.message)); }, []);
   useFocusEffect(load);
@@ -300,7 +302,7 @@ export function HushArchive({ navigation }: any) {
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.archive", "Archive")} sub={$t("app.chat.screens.HushSettings.out_of_sight_not_deleted", "Out of sight, not deleted")} />
       {err ? <LoadFail what="your archive" err={err} onRetry={load} /> : !list ? <Text style={ct.small}>{$t("app.chat.screens.HushSettings.loading", "Loading…")}</Text> : list.length === 0 ? <CCard><Text style={ct.small}>{$t("app.chat.screens.HushSettings.nothing_archived_yet", "Nothing archived yet.")}</Text></CCard> : (
-        <CCard>{list.map(c => <CRow key={c.id} icon="chats" title={c.title} sub={c.last?.text || (c.group ? 'Group' : 'Chat')} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} right={<CBtn small kind="ghost" title={$t("app.chat.screens.HushSettings.unarchive", "Unarchive")} onPress={() => unarchive(c)} />} />)}</CCard>
+        <CCard>{list.filter(c => shown(c.id)).map(c => <CRow key={c.id} icon="chats" title={c.title} sub={c.last?.text || (c.group ? 'Group' : 'Chat')} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} right={<CBtn small kind="ghost" title={$t("app.chat.screens.HushSettings.unarchive", "Unarchive")} onPress={() => unarchive(c)} />} />)}</CCard>
       )}
     </CScreen>{toast}</View>
   );
@@ -381,6 +383,7 @@ export function HushStorage({ navigation }: any) {
 
 /** Curated #078: where your sent files are, biggest first. Remove from inside the chat (delete for me / unsend). */
 function StorageBreakdown({ navigation }: any) {
+  const shown = useShown();   // vault: hidden chats' files are never listed here
   const [d, setD] = useState<{ byChat: { convId: string; title: string; files: number; bytes: number }[]; largest: { messageId: string; convId: string; name: string; bytes: number; at: number }[] } | null>(null);
   const [err, setErr] = useState<string | null>(null); const convs = useChat(x => x.convs);
   const load = () => call<any>('GET', '/me/storage').then(r => { setD(r); setErr(null); }).catch(e => setErr(e.message));
@@ -396,7 +399,7 @@ function StorageBreakdown({ navigation }: any) {
     </CCard>
     {d.largest.length ? <CCard style={{ marginTop: 12 }}>
       <Text style={ct.h3} accessibilityRole="header">{$t("app.chat.screens.HushSettings.biggest_files", "Biggest files")}</Text>
-      {d.largest.slice(0, 10).map(f => <CRow key={f.messageId} icon="clip" title={f.name} sub={`${mb(f.bytes)} · ${name(f.convId, 'Chat')}`} onPress={() => navigation.navigate('ChatRoom', { id: f.convId })} />)}
+      {d.largest.filter(f => shown(f.convId)).slice(0, 10).map(f => <CRow key={f.messageId} icon="clip" title={f.name} sub={`${mb(f.bytes)} · ${name(f.convId, 'Chat')}`} onPress={() => navigation.navigate('ChatRoom', { id: f.convId })} />)}
       <Text style={[ct.small, { marginTop: 6 }]}>{$t("app.chat.screens.HushSettings.open_the_chat_and_long_press_a_file_to_d", "Open the chat and long-press a file to delete it for you, or unsend it within the time limit.")}</Text>
     </CCard> : null}
   </>);

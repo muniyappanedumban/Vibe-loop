@@ -13,10 +13,12 @@ import { feature } from '../lib/config';
 import { onEvent, rtSend, useRealtime } from '../lib/realtime';
 import { encryptFor, decrypt, Enc } from './e2ee';
 import { lexText } from '../lib/lexicon';
+import { chatMayLoad } from '../lib/vaultState';
 import { PAGE } from '../lib/msgPages';
 import { chatSync } from '../lib/chatSync';
 import { onLeave, same, scope, type Scope } from '../lib/accountScope';
 import { openOnce } from './openOnce';
+import { gateSync } from '../lib/gateSync';
 const lastRead: Record<string, string> = {};
 async function decryptAll(convId: string, ms: Msg[]) {
   const c = useChat.getState().convs.find(x => x.id === convId); const peer = c && !c.group ? c.members[0]?.id : null;
@@ -64,11 +66,11 @@ const set = useChat.setState; const get = useChat.getState;
 // Server sends `by`/`from` as "me" | userId plus a `user` object; the UI wants "me" | User.
 const normS = (xs: any[]): Status[] => xs.map(x => ({ ...x, by: x.by === 'me' ? 'me' : x.user ?? x.by }));
 const normT = (xs: any[]): TMsg[] => xs.map(x => ({ ...x, from: x.from === 'me' ? 'me' : x.user ?? x.from }));
-const sync = chatSync<Msg>({
+const sync = gateSync(chatSync<Msg>({
   page: (id, c) => call<Msg[]>('GET', `/conv/${id}/messages?planned=apart&limit=${PAGE}${c ? `&before=${c.at}&beforeId=${encodeURIComponent(c.id)}` : ''}`),
   get: id => get().msgs[id] ?? [], older: id => get().older[id], account: () => useSession.getState().activeId,
   set: (id, rows, older) => { set(s => ({ msgs: { ...s.msgs, [id]: rows }, older: { ...s.older, [id]: older } })); decryptAll(id, rows); },
-});
+}), chatMayLoad);
 /** A read whose answer counts only for the account that asked. */
 const take = async <T,>(p: Promise<T>, use: (r: T) => void): Promise<void> => { const mine = scope(); const r = await p; if (same(mine)) use(r); };
 const wrap = async <T,>(p: Promise<T>) => { const mine = scope(); try { const r = await p; if (same(mine)) set({ error: null }); return r; } catch (e: any) { if (same(mine)) set({ error: e.message }); throw e; } };
@@ -116,7 +118,7 @@ export const chat = {
   /** After acting on a message: the newest page, plus the page around it when it is further up. */
   refreshMsg: (id: string, mid: string) => sync.refreshMsg(id, mid),
   /** Read receipts: tell the server everything up to the newest message from others is read (blue ticks for them). */
-  async markRead(id: string) { const last = [...(get().msgs[id] ?? [])].reverse().find(m => m.from !== 'me' && !m.pending); if (!last || !feature('readReceipts') || lastRead[id] === last.id) return; lastRead[id] = last.id; if (!rtSend({ type: 'read', convId: id, upTo: last.id })) call('POST', `/conv/${id}/read`, { upTo: last.id }).catch(() => {}); },
+  async markRead(id: string) { if (!chatMayLoad(id)) return; const last = [...(get().msgs[id] ?? [])].reverse().find(m => m.from !== 'me' && !m.pending); if (!last || !feature('readReceipts') || lastRead[id] === last.id) return; lastRead[id] = last.id; if (!rtSend({ type: 'read', convId: id, upTo: last.id })) call('POST', `/conv/${id}/read`, { upTo: last.id }).catch(() => {}); },
   typing(id: string, on: boolean) { if (feature('typing')) rtSend({ type: 'typing', convId: id, on }); },
   /** End-to-end encrypted 1:1 text (NaCl box). Falls back to a clear error — never silently sends plaintext. */
   /** replyTo / sendAt stay outside the ciphertext (routing metadata). Returns keyChanged so the UI can warn. */
@@ -209,7 +211,7 @@ onSent(it => { if (it.path === '/status') chat.loadStatuses().catch(() => {}); i
 
 // Live updates from the WebSocket gateway: refetch only what changed.
 const live = new Set<string>(); export const watchConv = (id: string | null, on: boolean) => { if (id) on ? live.add(id) : live.delete(id); };
-onEvent('message.new', ev => { if (live.has(ev.convId)) chat.openConv(ev.convId).then(() => chat.markRead(ev.convId)).catch(() => {}); else rtSend({ type: 'delivered', convId: ev.convId, upTo: ev.message?.id }); chat.refreshConvs().catch(() => {}); });
+onEvent('message.new', ev => { if (live.has(ev.convId) && chatMayLoad(ev.convId)) chat.openConv(ev.convId).then(() => chat.markRead(ev.convId)).catch(() => {}); else rtSend({ type: 'delivered', convId: ev.convId, upTo: ev.message?.id }); chat.refreshConvs().catch(() => {}); });
 onEvent('message.updated', ev => { if (ev.message?.id) sync.put(ev.convId, ev.message); if (live.has(ev.convId)) chat.openConv(ev.convId).catch(() => {}); });
 onEvent('receipt', ev => { if (live.has(ev.convId)) chat.openConv(ev.convId).catch(() => {}); });
 onEvent('conv.updated', () => { chat.refreshConvs().catch(() => {}); });

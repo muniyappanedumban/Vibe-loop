@@ -2,6 +2,7 @@
 // Every screen lives inside a chat (route.params.convId), talks to /addons/b16/* and respects addons.hush.* switches (server returns 403 when off).
 import { t as $t } from '../../lib/config';
 import React, { useCallback, useState } from 'react';
+import { withVault } from '../../components/VaultGate';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Screen, Header, Card, Btn, Field, Chip, Tag, Bar, useToast } from '../../components/UI';
@@ -34,7 +35,7 @@ const lines = (s: string) => s.split('\n').map(x => x.trim()).filter(Boolean);
 // ---------------- Recipe Swap Chat ----------------
 type Card16 = { id: string; title: string; minutes: number; servings: number; ingredients: string[]; steps: string[]; note: string; fromBox: boolean; by: U; mine: boolean; saves: number; saved: boolean; at: number };
 type BoxRecipe = { id: string; title: string; minutes: number; servings: number };
-export function RecipeSwap({ route }: any) {
+function RecipeSwapScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [d, err, reload] = useLoad<Card16[]>(cid ? `/addons/b16/convs/${cid}/recipes` : null); const { busy, act } = useAct(reload, show);
   const [mode, setMode] = useState<'chat' | 'box' | 'type' | 'shelf'>('chat'); const [open, setOpen] = useState<string | null>(null);
@@ -93,13 +94,14 @@ export function RecipeSwap({ route }: any) {
     {mode === 'chat' ? (!d ? <Wait err={err} retry={reload} /> : !d.length ? <Empty text="No recipes swapped here yet. Share the first one." /> : d.map(card)) : null}
   </Screen>{toast}</View>;
 }
+export const RecipeSwap = withVault('RecipeSwap', RecipeSwapScreen);
 
 // ---------------- Workout Log Pair ----------------
 type Side = { user: U; minutes: number; sessions: number; byKind: { kind: string; label: string; minutes: number }[]; perDay: number[] };
 type Pair = { week: string[]; me: Side; them: Side; leader: 'me' | 'them' | 'tie'; nudgesLeft: number; kinds: { kind: string; label: string }[];
   log: { id: string; kind: string; label: string; minutes: number; note: string; day: string; user: U; mine: boolean; at: number }[] };
 const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-export function WorkoutPair({ route }: any) {
+function WorkoutPairScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [d, err, reload] = useLoad<Pair>(cid ? `/addons/b16/convs/${cid}/workouts` : null); const { busy, act } = useAct(reload, show);
   const [kind, setKind] = useState('run'); const [mins, setMins] = useState(''); const [note, setNote] = useState('');
@@ -139,12 +141,13 @@ export function WorkoutPair({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const WorkoutPair = withVault('WorkoutPair', WorkoutPairScreen);
 
 // ---------------- Packing Kits ----------------
 type Kit = { id: string; name: string; items: string[]; uses: number; at: number };
 type PackItem = { id: string; text: string; done: boolean; byUser: U };
 type PackList = { id: string; title: string; createdBy: U; mine: boolean; items: PackItem[]; done: number; total: number; at: number };
-export function PackingKits({ route }: any) {
+function PackingKitsScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [lists, err, reload] = useLoad<PackList[]>(cid ? `/addons/b16/convs/${cid}/packing` : null);
   const [kits, kErr, reloadKits] = useLoad<Kit[]>('/addons/b16/packing/templates');
@@ -197,13 +200,14 @@ export function PackingKits({ route }: any) {
     </Card>
   </Screen>{toast}</View>;
 }
+export const PackingKits = withVault('PackingKits', PackingKitsScreen);
 
 // ---------------- Mood Weather ----------------
 const SKY_ICON: Record<string, string> = { sunny: '☀️', partly: '⛅', cloudy: '☁️', rainy: '🌧️', stormy: '⛈️' };
 const SKY_C: Record<string, string> = { sunny: '#F5A524', partly: '#C9A400', cloudy: '#8B8D98', rainy: '#3E63DD', stormy: '#6E56CF' };
 type Weather = { day: string; skies: { sky: string; label: string }[]; forecast: string | null; forecastLabel: string | null; counts: Record<string, number>; reported: number; members: number;
   mine: { sky: string; note: string } | null; people: { user: U; sky: string | null; note: string }[]; week: { day: string; forecast: string | null; reports: number }[] };
-export function MoodWeather({ route }: any) {
+function MoodWeatherScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [d, err, reload] = useLoad<Weather>(cid ? `/addons/b16/convs/${cid}/weather` : null); const { busy, act } = useAct(reload, show);
   const [note, setNote] = useState('');
@@ -241,12 +245,13 @@ export function MoodWeather({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const MoodWeather = withVault('MoodWeather', MoodWeatherScreen);
 
 // ---------------- Question of the Night ----------------
 type NightQ = { id: string; night: string; question: string; answered: boolean; theyAnswered: boolean; revealed: boolean; mine: string | null; theirs: string | null; them: U; at: number };
 type NightView = { open: boolean; opensAt: number; closesAt: number; localHour: number; tonight: NightQ | null; past: NightQ[] };
 const TZ = -new Date().getTimezoneOffset();
-export function NightQuestion({ route }: any) {
+function NightQuestionScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [d, err, reload] = useLoad<NightView>(cid ? `/addons/b16/convs/${cid}/night?tz=${TZ}` : null); const { busy, act } = useAct(reload, show);
   const [text, setText] = useState('');
@@ -280,10 +285,11 @@ export function NightQuestion({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const NightQuestion = withVault('NightQuestion', NightQuestionScreen);
 
 // ---------------- Lost & Found Board ----------------
 type Lost = { id: string; kind: 'lost' | 'found'; item: string; details: string; place: string; by: U; mine: boolean; seen: U[]; iSaw: boolean; resolved: boolean; resolution: string; resolvedAt: number | null; at: number };
-export function LostFoundBoard({ route }: any) {
+function LostFoundBoardScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [status, setStatus] = useState<'open' | 'resolved'>('open');
   const [d, err, reload] = useLoad<Lost[]>(cid ? `/addons/b16/convs/${cid}/lost?status=${status}` : null); const { busy, act } = useAct(reload, show);
   const [kind, setKind] = useState<'lost' | 'found'>('lost'); const [item, setItem] = useState(''); const [place, setPlace] = useState(''); const [details, setDetails] = useState('');
@@ -325,6 +331,7 @@ export function LostFoundBoard({ route }: any) {
     {d && !d.length ? <Empty text={status === 'open' ? 'Nothing lost or found right now.' : 'No resolved posts yet.'} /> : null}
   </Screen>{toast}</View>;
 }
+export const LostFoundBoard = withVault('LostFoundBoard', LostFoundBoardScreen);
 
 export const SCREENS: Record<string, React.ComponentType<any>> = { RecipeSwap, WorkoutPair, PackingKits, MoodWeather, NightQuestion, LostFoundBoard };
 export const ENTRIES: AddonEntry[] = [

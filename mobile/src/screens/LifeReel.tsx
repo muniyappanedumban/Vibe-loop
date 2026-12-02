@@ -13,6 +13,7 @@ import { CountUp, FadeInUp, useReduceMotion, SkeletonCard } from '../lib/motion'
 import { call, online, useSession } from '../lib/api';
 import { useChat, chat } from '../chat/useChat';
 import { useFeature } from '../lib/config';
+import { useShown } from '../chat/vault';
 
 type Period = 'all' | 'year' | 'month';
 type Reel = any;
@@ -109,7 +110,7 @@ export function LifeReel({ navigation, route }: any) {
   const [period, setPeriod] = useState<Period>('all'); const [d, setD] = useState<Reel | null>(null); const [err, setErr] = useState<string | null>(null);
   const [hush, setHush] = useState(false); const [sheet, setSheet] = useState(false); const [pick, setPick] = useState<string[]>(['glow', 'moods', 'places', 'friends']);
   const [aud, setAud] = useState<'friends' | 'link'>('friends'); const [shared, setShared] = useState<{ id: string; url: string } | null>(null); const [busy, setBusy] = useState(false);
-  const convs = useChat(s => s.convs);
+  const convs = useChat(s => s.convs); const shown = useShown();
   useEffect(() => { if (!online()) return; setD(null); setErr(null);
     call<any>('GET', sharedId ? `/lifereel/${sharedId}` : `/me/lifereel?period=${period}`).then(r => { setD(r); if (sharedId) setHush((r.sections ?? []).includes('hush')); }).catch(e => setErr(e.status === 403 ? 'LifeReel is switched off right now.' : e.message)); }, [period, sharedId]);
   useEffect(() => { if (sheet && !convs.length) chat.ensure?.(); }, [sheet]);
@@ -143,7 +144,7 @@ export function LifeReel({ navigation, route }: any) {
           {shared ? (<>
             <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.LifeReel.shared_for_90_days", "Shared for 90 days ·")} {aud === 'link' ? 'anyone signed in with the link can open it' : 'your friends can open it'}.</Text>
             <Text style={[T.tiny, { marginTop: 12, marginBottom: 4 }]}>{$t("app.screens.LifeReel.send_to_a_friend", "SEND TO A FRIEND")}</Text>
-            {convs.filter(c => !c.request).slice(0, 8).map(c => <Row key={c.id} icon="chat" title={c.title} onPress={() => send(c.id)} right={<Icon name="send" size={16} color={C.violet} />} />)}
+            {convs.filter(c => shown(c.id) && !c.request).slice(0, 8).map(c => <Row key={c.id} icon="chat" title={c.title} onPress={() => send(c.id)} right={<Icon name="send" size={16} color={C.violet} />} />)}
             {!convs.length ? <Text style={T.small}>{$t("app.screens.LifeReel.open_hush_once_to_load_your_chats", "Open Hush once to load your chats.")}</Text> : null}
           </>) : null}
         </Card> : null}

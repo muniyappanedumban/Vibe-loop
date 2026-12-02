@@ -8,6 +8,7 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { useSession } from '../lib/api';
 import { ChatIcon } from './ChatIcon';
 import { CC } from './theme';
+import { useCovered } from '../components/VaultGate';
 import { ensurePlaybackMode } from '../lib/sound';
 import { trimOf, correct, nextLook } from '../lib/trim';
 import { EditedMedia } from '../components/EditedMedia';
@@ -92,8 +93,9 @@ export function ZoomImage({ uri, edit }: { uri: string; edit?: any }) {
 }
 /** Fullscreen viewer for a photo or video (tap ✕ or back to close). */
 export function MediaViewer({ media, onClose }: { media: ViewMedia | null; onClose: () => void }) {
+  const covered = useCovered();
   return (
-    <MoModal visible={!!media} transparent={false} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <MoModal visible={!!media && !covered} transparent={false} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: '#000' }}>
         {media ? (media.kind === 'image' ? <ZoomImage uri={absUrl(media.uri)} edit={media.photoEdit} /> : <FullVideo uri={absUrl(media.uri)} edit={media.edit} />) : null}
         {media?.caption ? <View style={st.cap}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{media.caption}</Text></View> : null}

@@ -4,6 +4,7 @@
 import { t as $t } from '../../lib/config';
 import React, { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { withVault } from '../../components/VaultGate';
 import { View, Text, Share } from 'react-native';
 import { CScreen, CHeader, CCard, CBtn, CChip, CRow, CInput, CToggle, CAvatar, useCToast, ct } from '../ui';
 import { useConfig } from '../../lib/config';
@@ -18,7 +19,7 @@ type Member = { id: string; name: string; handle: string; avatar?: string | null
 type G = { id: string; title: string; members: Member[]; myRole: 'owner' | 'admin' | 'member'; roles: Record<string, string>; purpose: string; photo?: string | null;
   onlyAdminsPost: boolean; approval: boolean; slowModeSec?: number; openReports?: number; rules?: string; community: { id: string; name: string } | null; endsAt?: number | null; closed?: boolean ; visibility?: 'private' | 'public'; category?: string | null };
 
-export function GroupInfo({ navigation, route }: any) {
+function GroupInfoScreen({ navigation, route }: any) {
   const id = route?.params?.id; const { toast, show } = useCToast();
   const pubOn = useConfig(x => publicGroupsOn(x.cfg.features));   // R44 #2 (OFF)
   const [g, setG] = useState<G | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
@@ -112,6 +113,7 @@ export function GroupInfo({ navigation, route }: any) {
     </CScreen>{toast}</View>
   );
 }
+export const GroupInfo = withVault('GroupInfo', GroupInfoScreen);
 
 /** Six-digit admission codes (HGV2-05 scope "group_admission"): admins make one to read out or text. */
 export function AdmissionCodePanel({ cid }: { cid: string }) {

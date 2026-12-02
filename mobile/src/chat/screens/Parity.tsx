@@ -6,13 +6,16 @@ import { holdCall } from '../../lib/guard';
 import React, { useEffect, useRef, useState } from 'react';
 import { Mo } from '../../lib/motionKit';
 import { View, Text, Pressable, Platform, StyleSheet, Image, TextInput, ScrollView, useWindowDimensions } from 'react-native';
+import { withVault } from '../../components/VaultGate';
 import { CScreen, CHeader, CCard, CBtn, CChip, CRow, CAvatar, CNotReady, useCToast, ct, when } from '../ui';
+import { useVaultView } from '../vault';
+import { shownCalls } from '../../lib/vaultRules';
 import { CC } from '../theme';
 import { ChatIcon } from '../ChatIcon';
 import { call, useSession, online } from '../../lib/api';
 import { onEvent, rtSend, useRealtime, connectRealtime } from '../../lib/realtime';
 import { useFeature, feature } from '../../lib/config';
-import { chat } from '../useChat';
+import { chat, useChat } from '../useChat';
 import * as WebCam from '../webCamera';
 import { webCameraAvailable } from '../webCamera';
 import { snapOptions } from '../snapOptions';
@@ -181,8 +184,10 @@ const cs = StyleSheet.create({ btn: { width: 72, height: 72, borderRadius: 36, a
 
 /** Call log (GET /calls). */
 export function CallLog({ navigation }: any) {
-  const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
+  const vault = useVaultView(); const convs = useChat(s => s.convs); useEffect(() => { chat.ensure(); }, []);
+  const [all, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { if (!online()) { setErr('Offline'); return; } call<any[]>('GET', '/calls?limit=50').then(setRows).catch(e => setErr(e.message)); }, []);
+  const rows = all && shownCalls(vault, all, convs);
   return (
     <CScreen><CHeader title={$t("app.chat.screens.Parity.ring_log", "Ring Log")} sub={$t("app.chat.screens.Parity.voice_face_calls", "Voice & Face Calls")} />
       {err ? <CNotReady what="Ring Log unavailable" why={err} /> : null}
@@ -193,7 +198,7 @@ export function CallLog({ navigation }: any) {
 }
 
 // ---------- Live camera + lenses → Snap (Hush) or Drop (Glow) ----------
-export function LiveCamera({ navigation, route }: any) {
+function LiveCameraScreen({ navigation, route }: any) {
   const convId = route?.params?.convId as string | undefined; const { toast, show } = useCToast();
   const Cam = Platform.OS === 'web' ? (webCameraAvailable() ? WebCam : null) : (() => { try { return require('expo-camera'); } catch { return null; } })();  // web: browser camera (getUserMedia)
   const [perm, ask] = Cam ? Cam.useCameraPermissions() : [null, async () => null];
@@ -263,10 +268,11 @@ export function LiveCamera({ navigation, route }: any) {
     </View>
   );
 }
+export const LiveCamera = withVault('LiveCamera', LiveCameraScreen);
 const lc = StyleSheet.create({ round: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,.35)', alignItems: 'center', justifyContent: 'center' }, lens: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.5)' }, shutter: { width: 78, height: 78, borderRadius: 39, borderWidth: 6, borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' } });
 
 /** Opens a snap once: the signed URL lives 60 s, then the server stops serving it. */
-export function SnapView({ navigation, route }: any) {
+function SnapViewScreen({ navigation, route }: any) {
   // Moments (#335): show for the sender's chosen time (1–60 s); say how many replays are left
   const winH = useWindowDimensions().height;
   const { url, kind, msgId, showSec, replaysLeft } = route?.params ?? {}; const base = useSession(s => s.apiUrl); const [left, setLeft] = useState<number>(Math.max(1, Math.min(3600, Number(showSec) || 10)));
@@ -286,6 +292,7 @@ export function SnapView({ navigation, route }: any) {
     </Pressable>
   );
 }
+export const SnapView = withVault('SnapView', SnapViewScreen);
 
 /** Follow requests for private Glow profiles. */
 export function FollowRequests() {
