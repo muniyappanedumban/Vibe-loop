@@ -21,9 +21,14 @@ permissions:
 
 jobs:
   backend:
-    name: Backend tests
+    name: Backend tests (${{ matrix.shard }}/6)
     runs-on: ubuntu-latest
-    timeout-minutes: 120     # 39 min on 29 Nov (1,393 cases); ~80 min on 1 Dec (2,400+ cases after Wave Q) — still stops a hung job
+    # 579 test files after the Krishna35250 merge (2 Dec): one job went past 120 min. Six shards, each its own runner and Postgres,
+    # split by file (every 6th file), so each takes ~25 min. fail-fast off: every shard reports its own failures.
+    strategy:
+      fail-fast: false
+      matrix: { shard: [1, 2, 3, 4, 5, 6] }
+    timeout-minutes: 60
     services:
       postgres:
         image: postgres:16-alpine
@@ -76,7 +81,13 @@ jobs:
       - name: No placeholders in shipped code (EM-23-021)
         run: python ../scripts/check_placeholders.py ..
       - run: alembic upgrade head
-      - run: python -m pytest -q -n 4 -rs --durations=15 --timeout=120   # 4 parallel workers (own DB each); slowest 15; any test stuck >2 min fails
+      - name: pytest (this shard's files)
+        env: { SHARD: "${{ matrix.shard }}" }
+        run: |
+          mapfile -t files < <(find tests -name 'test_*.py' | LC_ALL=C sort | awk -v n=6 -v s="$SHARD" '(NR - 1) % n == s - 1')
+          echo "shard $SHARD/6: ${#files[@]} files"
+          # 4 parallel workers (own DB each); slowest 15; any test stuck >2 min fails
+          python -m pytest -q -n 4 -rs --durations=15 --timeout=120 "${files[@]}"
 
   admin:
     name: Admin build
