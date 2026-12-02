@@ -189,7 +189,8 @@ def sync(since: str = Query("", max_length=40), u: M.User = Depends(current_user
         db.execute(SealedToDevice.__table__.delete().where(SealedToDevice.user_id == u.id, SealedToDevice.device_id == dev, SealedToDevice.id <= since))
     rows = db.scalars(select(SealedToDevice).where(SealedToDevice.user_id == u.id, SealedToDevice.device_id == dev, SealedToDevice.id > since).order_by(SealedToDevice.id).limit(100)).all()
     peers = _peers(db, u)
-    chg = db.execute(select(SealedDeviceChange.id, SealedDeviceChange.user_id).where(SealedDeviceChange.user_id.in_(peers), SealedDeviceChange.id > dc_since)).all()
+    chg = db.execute(select(SealedDeviceChange.id, SealedDeviceChange.user_id).where(SealedDeviceChange.user_id.in_(peers), SealedDeviceChange.id > dc_since)
+                     .order_by(SealedDeviceChange.id).limit(500)).all()   # scale: at most 500 changes per poll; dc_next moves on from the last one
     changed = sorted({x for _, x in chg}); dc_next = max([i for i, _ in chg], default=dc_since)
     db.commit()
     return {"next": f"{rows[-1].id if rows else since}.{dc_next}",

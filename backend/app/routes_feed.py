@@ -1,7 +1,7 @@
 """v4 paged feed + comments (paged list, delete, like). /bootstrap stays as is."""
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlalchemy import select, func, case
+from sqlalchemy import select, func, case, update
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -167,7 +167,7 @@ def delete_comment(cid: str, u: M.User = Depends(current_user), db: Session = De
     p = db.get(M.Post, c.post_id) if c else None
     if not c or not p: raise HTTPException(404, "Comment not found")
     if u.id not in (c.by, p.author_id): raise HTTPException(403, "Only the author or the post owner can delete this")
-    for r in db.scalars(select(M.Comment).where(M.Comment.reply_to == c.id)): r.reply_to = None
+    db.execute(update(M.Comment).where(M.Comment.reply_to == c.id).values(reply_to=None))   # one statement, however many replies
     db.delete(c); db.commit(); return {"ok": True}
 
 @router.post("/comments/{cid}/like")
@@ -177,6 +177,7 @@ def like_comment(cid: str, u: M.User = Depends(current_user), db: Session = Depe
     if not c or (c.held and c.by != u.id): raise HTTPException(404, "Comment not found")
     p = viewable_post(db, c.post_id, u); comment_shown(db, c, u)
     from .interactions import need; need(db, u, "glowLikes", p)   # R44 items 6–7
+    db.refresh(c, with_for_update=True)          # one like at a time per comment: no lost likes
     lb = list(c.liked_by or [])
     liked = u.id not in lb
     c.liked_by = [x for x in lb if x != u.id] if u.id in lb else lb + [u.id]

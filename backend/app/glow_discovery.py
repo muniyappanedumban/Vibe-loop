@@ -181,13 +181,19 @@ def digest_today(u: M.User = Depends(current_user), db: Session = Depends(get_db
     ps = [p for p in db.scalars(q.order_by((M.Post.views + M.Post.shares * 5).desc()).limit(200)) if V.suggest(p)][: int(cfg["maxItems"])]
     return {"ready": True, "finite": True, "items": posts_json(db, ps, u)}
 
+DIGEST_PAGE = 2000
+
+
 @router.post("/admin/glow/digest/run")
-def digest_run(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def digest_run(after: str = Query("", max_length=40), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Scale: only people who turned the digest on (asked in SQL), in pages of DIGEST_PAGE by id; call again with ?after=<next> until next is null."""
     from .realtime import feature
     import datetime as dt
     from .private_account import fresh_settings
     h = _ist_hour(); today = (dt.datetime.utcnow() + dt.timedelta(hours=5, minutes=30)).strftime("%Y-%m-%d"); sent = 0
-    for u in db.scalars(select(M.User).where(M.User.suspended.is_(False))):
+    page = db.scalars(select(M.User).where(M.User.suspended.is_(False), M.User.settings["digest"]["on"].as_string().in_(("true", "1")), M.User.id > after)   # PG says "true"; SQLite 1
+                      .order_by(M.User.id).limit(DIGEST_PAGE)).all()
+    for u in page:
         pr = _digest_prefs(u)
         if not pr["on"] or int(pr["hour"]) != h or pr.get("lastSent") == today or not feature(db, u, "dailyDigest"): continue
         try: fresh_settings(db, u, staff=True)   # read anew under the lock; an account erased meanwhile is skipped
@@ -196,7 +202,8 @@ def digest_run(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
         if not pr["on"] or pr.get("lastSent") == today: continue
         db.add(M.Notice(user_id=u.id, module="social", kind="system", title="Your daily digest is ready", body="A short list picked for today", route="DailyDigest", params={}))
         u.settings = {**(u.settings or {}), "digest": {**pr, "lastSent": today}}; sent += 1
-    audit(db, a.handle, "digest.run", str(sent)); db.commit(); return {"sent": sent, "hourIST": h}
+    audit(db, a.handle, "digest.run", str(sent)); db.commit()
+    return {"sent": sent, "hourIST": h, "next": page[-1].id if len(page) == DIGEST_PAGE else None}
 
 @router.get("/discovery/options")
 def options(u: M.User = Depends(current_user), db: Session = Depends(get_db)):

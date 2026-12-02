@@ -617,6 +617,7 @@ class VoteIn(BaseModel): option: int = Field(ge=0, le=9)
 @router.post("/messages/{mid}/vote")
 def vote(mid: str, b: VoteIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     m, _ = get_msg(db, mid, u)
+    db.refresh(m, with_for_update=True)          # one vote at a time per poll: no lost votes, no double vote from parallel taps
     if m.kind != "poll" or not m.poll: raise HTTPException(400, "Not a poll")
     if b.option >= len(m.poll["options"]): raise HTTPException(400, "Unknown option")
     if u.id in m.poll.get("voters", {}): raise HTTPException(409, "You already voted")
