@@ -69,6 +69,7 @@ def start_loops(stop):
     from .pay_orders import loop as payorders_loop; jobs.start("payorders", payorders_loop, stop)  # orders whose gateway answer was lost, and expired links
     from .media_scope import scope_loop; jobs.start("mediascope", scope_loop, stop)  # piece two backstop: only widening can wait for it (10 min)
     from .chat_due import due_loop; jobs.start("chatdue", due_loop, stop)   # planned chat messages: the rules are asked again at their time
+    from .routes_onetap_orders import onetap_loop; jobs.start("onetap", onetap_loop, stop)  # old events, orders whose time is over
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
 
 @asynccontextmanager
@@ -1077,6 +1078,7 @@ from . import routes_sounds; app.include_router(routes_sounds.router)  # Soundbo
 from . import routes_recovery; app.include_router(routes_recovery.router)  # email change + staff-assisted account recovery
 from . import own_email; app.include_router(own_email.router)  # a phone-only account proves its own address
 from . import routes_channels; app.include_router(routes_channels.router)  # Hush broadcast channels (features.broadcastChannels)
+from . import models_onetap, routes_onetap_orders; app.include_router(routes_onetap_orders.router)  # OneTap orders (all switches off; nothing is connected)
 from . import routes_shoptags; app.include_router(routes_shoptags.router)  # shopping tags on Drops (features.shoppingTags)
 from . import routes_device_login; app.include_router(routes_device_login.router)  # sign in with a code / approval from a signed-in device
 from . import botcheck; app.include_router(botcheck.router)  # sign-up bot check: GET /auth/challenge

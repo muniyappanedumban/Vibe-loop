@@ -136,6 +136,7 @@ OWN = {t: cols.split() for t, cols in {
     "message_receipts": "message_id user_id delivered_at read_at",
     "notices": "id user_id kind route read at module",
     "orbit_positions": "owner_id lat lng at",
+    "onetap_orders": "id user_id app remote_ref state total_minor currency at updated_at",
     "orders": "id user_id kind ref_id creator_id amount currency provider provider_ref test_mode status fee note at paid_at",
     "pacts": "id conv_id created_by title due_at at",
     "payouts": "id creator_id amount status at",
@@ -175,6 +176,7 @@ DROP = {t: cols.split() for t, cols in {
     "competition_entries": "members",   # R78: the other team members' ids
     "job_applications": "contact_enc call_link_id",   # encrypted at rest; a call link is a join secret
     "orders": "pay_url",      # a payment page: never given out again in an export (#389)
+    "onetap_orders": "client_key asked_hash text_enc purge_at",   # keys of the connection; the text is shown and can be read in the app (GET /onetap/orders)
     "b16_recipe_cards": "title ingredients steps minutes servings source_id",   # a shared card can be a copy of someone else's recipe
     "advertisers": "review_note reviewed_by",
     "b10_countdowns": "subscribers",
