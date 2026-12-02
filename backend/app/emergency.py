@@ -151,7 +151,9 @@ def ask(b: AskIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
 @router.get("/admin/emergency/requests")
 def list_(status: str | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     _on(db, a)
-    rows = db.scalars(select(EmergencyRequest).order_by(EmergencyRequest.requested_at.desc()).limit(300)).all()
+    q = select(EmergencyRequest).order_by(EmergencyRequest.requested_at.desc()).limit(300)
+    if a.role not in ("super_admin", "owner"): q = q.where(EmergencyRequest.requester_id == a.id)      # vibeloop5 LOW: only the asker's own, unless a decider
+    rows = db.scalars(q).all()
     return {"items": [_rj(r, a, db) for r in rows if not status or _status(r) == status]}
 
 

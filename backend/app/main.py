@@ -76,7 +76,15 @@ def start_loops(stop):
             try:
                 with SessionLocal() as db: SJ.run_once(db)
             except Exception: import logging; logging.getLogger("vibeloop.studio").exception("studio loop")
-    jobs.start("studiojobs", _studio_loop, stop, leader=False)   # R132: jobs are claimed with SKIP LOCKED   # planned chat messages: the rules are asked again at their time
+    jobs.start("studiojobs", _studio_loop, stop, leader=False)
+    def _adloc_loop(stop):
+        from .db import SessionLocal
+        from .ad_location import sweep
+        while not stop.wait(3600):
+            try:
+                with SessionLocal() as db: sweep(db)
+            except Exception: import logging; logging.getLogger("vibeloop").exception("ad location sweep")
+    jobs.start("adlocation", _adloc_loop, stop)   # R144: old points go even for people who never come back   # R132: jobs are claimed with SKIP LOCKED   # planned chat messages: the rules are asked again at their time
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
 
 @asynccontextmanager

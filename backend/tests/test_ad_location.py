@@ -38,7 +38,8 @@ def test_consent_first_coarse_and_one_point(client, riya, monkeypatch):
     with SessionLocal() as db: v = db.get(M.KV, ("ad_loc", "usr_riya")).value; assert (v["lat"], v["lng"]) == (12.12, 78.16)
     point(client, riya, lat=13.0, trigger="switch")
     with SessionLocal() as db: assert db.query(M.KV).filter_by(ns="ad_loc", key="usr_riya").count() == 1 and db.get(M.KV, ("ad_loc", "usr_riya")).value["lat"] == 13.0
-    on(monkeypatch, "location_precise"); assert point(client, riya).json()["stored"] == "precise"
+    on(monkeypatch, "location_precise"); assert point(client, riya).json()["stored"] == "approx"                    # never a precise point (DPDP minimisation)
+    with SessionLocal() as db: assert db.get(M.KV, ("ad_loc", "usr_riya")).value["lat"] == 12.12
     assert client.put("/me/location-consent", headers=riya, json={"choice": "none", "noticeVersion": AL.NOTICE_VERSION}).status_code == 200
     with SessionLocal() as db: assert db.get(M.KV, ("ad_loc", "usr_riya")) is None                # withdrawn: cleared at once
     assert point(client, riya).status_code == 403
@@ -62,3 +63,10 @@ def test_ads_get_only_the_coarse_point_with_ad_consent(client, riya, monkeypatch
         monkeypatch.setattr(AA, "personalized", lambda u, db=None: True); assert AL.for_ads(db, u) == (12.12, 78.16)    # coarse even when precise is kept
         r = db.get(M.KV, ("ad_loc", "usr_riya")); r.value = {**r.value, "at": M.now_ms() - 31 * 86_400_000}; db.commit()
         assert AL.for_ads(db, u) is None
+
+
+def test_the_sweep_removes_old_points_of_inactive_people(client, riya, monkeypatch):
+    on(monkeypatch, "location_consent")
+    client.put("/me/location-consent", headers=riya, json={"choice": "approx", "noticeVersion": AL.NOTICE_VERSION}); point(client, riya)
+    with SessionLocal() as db: r = db.get(M.KV, ("ad_loc", "usr_riya")); r.value = {**r.value, "at": M.now_ms() - 31 * 86_400_000}; db.commit()
+    with SessionLocal() as db: assert AL.sweep(db) == 1 and db.get(M.KV, ("ad_loc", "usr_riya")) is None

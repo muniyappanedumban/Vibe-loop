@@ -3,8 +3,8 @@
 Rules (vibeloop5's DPDP read, row #32; vibeloop1):
 - A separate opt-in, never bundled with sign-in: PUT /me/location-consent {choice: none|approx|precise, noticeVersion}. The notice names
   "ads targeting"; the version and time are kept. null = never asked.
-- Coarse only (2 decimals, about 1 km). A precise point is kept only when the person chose "precise" AND the admin switch
-  features.location_precise is on (OFF); otherwise it is rounded before anything is written. Never a history: one row, overwritten.
+- Coarse only (2 decimals, about 1 km), rounded before anything is written, whatever was chosen (vibeloop5 MED: purpose limitation; "precise"
+  is recorded as the person's choice and features.location_precise stays a future switch that does nothing). One row, overwritten.
 - Advertisers never see it; ads use for_ads() (coarse only, and only with personalised-ads consent, R32a), and reach stays in buckets.
 - Under-18 / not a known adult: refused, nothing stored (personalised ads are always off for them).
 - Withdraw ("none") or account erasure: the point is deleted at once. It also ends by itself after limits.adLocationDays (default 30)."""
@@ -67,8 +67,8 @@ def post_point(b: PointIn, u: M.User = Depends(current_user), db: Session = Depe
     from .adult import is_known_adult
     c = consent(db, u.id)
     if c.get("choice") not in ("approx", "precise") or not is_known_adult(u): raise HTTPException(403, "Location for ads is off")
-    precise = c["choice"] == "precise" and _precise_allowed(db, u)
-    lat, lng = (round(b.lat, 5), round(b.lng, 5)) if precise else (round(b.lat, 2), round(b.lng, 2))      # rounded BEFORE anything is written
+    precise = False      # vibeloop5 MED (DPDP s.6 minimisation): nothing uses a precise point today, so none is kept; location_precise does nothing until a precise purpose and the owner's sign-off exist
+    lat, lng = round(b.lat, 2), round(b.lng, 2)      # rounded BEFORE anything is written
     db.merge(M.KV(ns=NS_POINT, key=u.id, value={"lat": lat, "lng": lng, "precise": precise, "trigger": b.trigger, "at": M.now_ms()}))   # one row, overwritten
     db.commit(); return {"stored": "precise" if precise else "approx"}
 
@@ -90,3 +90,13 @@ def for_ads(db: Session, u: M.User) -> tuple[float, float] | None:
 def erase(db: Session, uid: str):
     for ns in (NS_POINT, NS_CONSENT):
         if (r := db.get(M.KV, (ns, uid))): db.delete(r)
+
+
+def sweep(db: Session, batch: int = 500) -> int:
+    """Hourly: points older than limits.adLocationDays go, also for people who never come back (vibeloop5 LOW)."""
+    from sqlalchemy import select
+    from .user_app import setting
+    cut = M.now_ms() - int(setting(db, "limits.adLocationDays") or KEEP_DAYS) * 86_400_000
+    n = 0
+    for r in db.scalars(select(M.KV).where(M.KV.ns == NS_POINT, M.KV.value["at"].as_integer() < cut).limit(batch)): db.delete(r); n += 1
+    db.commit(); return n
