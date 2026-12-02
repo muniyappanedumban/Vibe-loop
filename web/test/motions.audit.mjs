@@ -9,7 +9,7 @@ const ALL = Object.fromEntries(cat.map(m => [m.cfgKey, true]));
 const now = Date.parse('2026-12-02T09:00:00+05:30');
 const camp = (i, status = 'active') => ({ id: 'c' + i, name: 'Campaign ' + i, type: 'post', objective: 'reach', status, pricing: 'cpm', budget: 200000, spent: 64000, remaining: 136000, impressions: 22800, reach: 12000, clicks: 412, ctr: 0.018, startAt: now, endAt: now + 864e6, targeting: { countries: ['IN'], interests: ['food'] }, placements: ['feed'], at: now, refunded: 0, metricsNote: '', creative: {}, byDay: [{ day: '2026-12-01', impressions: 10, clicks: 1, spend: 100 }], byPlacement: [], reviewNote: null });
 const acc = { id: 'a', businessName: 'Demo', status: 'verified', wallet: 250000, at: 0, walletHistory: [{ kind: 'topup', amount: 50000, at: now, orderId: 'o1' }], policy: { minBudget: 100, minTopup: 100, cpmRate: 1, placements: ['feed', 'explore'], radius: { enabled: true, minKm: 2, maxKm: 50 } } };
-let onboard = false;
+let onboard = false, stepup = false;   // stepup: the billing read asks to confirm it's you (StepUpSheet)
 async function stub(p, motion) {
   await p.route(/:8787\//, r => { const u = new URL(r.request().url()), path = u.pathname; const j = (x, s = 200) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(x) });
     if (path === '/app-config') return j({ motion: { places: motion ? ALL : {}, areas: {} }, features: { 'adworks.learn': true, 'adworks.ai': true } });
@@ -19,6 +19,7 @@ async function stub(p, motion) {
     if (/^\/business\/campaigns\/c\d\/report$/.test(path)) { const w = u.searchParams.get('window'); const c = camp(+path.split('/')[3].slice(1), path.includes('c2') ? 'draft' : 'active'); return j(w ? { ...c, window: w, reach: 12000, impressions: 22800, clicks: 412, videoViews: 10, frequency: 1.9, cpm: 13300, cpc: 780 } : c); }
     if (path === '/business/invoices') return j({ invoices: [{ id: 'i1', number: 'VL/2026-27/A/000001', kind: 'invoice', gross: 118000, at: now, month: '2026-11', taxInvoice: true }] });
     if (path === '/business/invoices/i1') return j({ id: 'i1', number: 'VL/2026-27/A/000001', kind: 'invoice', taxInvoice: true, seller: { legalName: 'VibeLoop' }, buyer: { name: 'Demo' }, lines: [{ description: 'Ad spend', taxable: 100000, rateBps: 1800 }], cgst: 9000, sgst: 9000, igst: 0, gross: 118000, at: now });
+    if (path === '/business/billing' && stepup) return j({ detail: { code: 'step_up_required', scope: 'money', methods: ['password'], message: 'Confirm it is you' } }, 401);
     if (path === '/business/billing') return j({ spendable: 250000, gstin: '', stateCode: 'TN', creditLimit: 0, topups: [] });
     if (path === '/speakup/mine') return j([{ id: 't1', ticket: 'VL-1', status: 'open', subject: 'Help', category: 'ads_billing', at: now, updatedAt: now }]);
     if (path === '/support/tickets/t1') return j({ id: 't1', ticket: 'VL-1', status: 'open', subject: 'Help', category: 'ads_billing', at: now, updatedAt: now, updates: [], conversation: [{ at: now, from: 'user', text: 'Hi there team' }] });
@@ -57,7 +58,8 @@ for (const [label, motion, rm] of [['on', true, 'no-preference'], ['reduce', tru
     else if (label === 'reduce') animReduce += n; else animOff += n;
   } catch (e) { console.log('VISIT FAIL', label, route, String(e).slice(0, 140)); } };
   for (const r of ROUTES) await visit(r);
-  if (label === 'on') { onboard = true; await visit('/'); onboard = false; }   // no business account yet: the Onboard screen
+  if (label === 'on') { onboard = true; await visit('/'); onboard = false; }
+  if (label === 'on') { stepup = true; await visit('/billing'); stepup = false; }   // R113: the step-up sheet is reached too   // no business account yet: the Onboard screen
   if (errs.length) console.log('PAGE ERRORS', label, [...new Set(errs)].slice(0, 6));
   await ctx.close();
 }

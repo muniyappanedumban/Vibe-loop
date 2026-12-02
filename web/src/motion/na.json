@@ -323,6 +323,10 @@
   "screen": "SignIn",
   "reason": "signed-out screen has no header bar"
  },
+ "ads.r72_ads_manager_web_step_up_sheet_copied_chip": {
+  "screen": "StepUpSheet",
+  "reason": "no Copy action on this screen"
+ },
  "ads.r72_ads_manager_web_support_copied_chip": {
   "screen": "Support",
   "reason": "no Copy action on this screen"
