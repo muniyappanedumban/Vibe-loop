@@ -5,7 +5,7 @@ import { api } from '../api';
 import { KIT } from '../App';
 
 type Item = { id: string; title: string; page?: string | null; published: boolean; version: number; questions: number; mandatory: boolean; status: 'todo' | 'done' | 'redo'; roles?: string[] };
-type List = { items: Item[]; editor: boolean; mandatoryLeft: number; mandatoryTotal: number };
+type List = { items: Item[]; editor: boolean; seesProgress?: boolean; mandatoryLeft: number; mandatoryTotal: number };
 type Q = { q: string; options: string[]; answer?: number };
 type Lesson = { id: string; title: string; body: string; page?: string | null; roles: string[]; questions: Q[]; published: boolean; version: number; status: Item['status'] };
 type Prog = { staff: { handle: string; role: string; mandatory: number; done: number; left: string[] }[] };
@@ -46,7 +46,7 @@ export function AcademyLessons() {
       <p className="muted small">JSON: title, body (plain text), page (admin page slug, optional), roles (staff roles it is required for), questions [{'{'}q, options, answer (0-based){'}'}], published.
         Changing the body or questions makes a new version; staff who passed must pass it again.</p>
       <EditBox ed={ed} setEd={setEd} busy={busy} save={(id, body) => run(async () => { await api(`/admin/academy/lessons/${encodeURIComponent(id)}`, { method: 'PUT', body }); setMsg(`Saved ${id}`); setEd(null); })} onError={setMsg} />
-      <button className="btn sm ghost mt" disabled={busy} onClick={() => run(async () => setProg(await api<Prog>('/admin/academy/progress')))}>Show staff progress</button>
+      {ls.seesProgress ? <button className="btn sm ghost mt" disabled={busy} onClick={() => run(async () => setProg(await api<Prog>('/admin/academy/progress')))}>Show staff progress</button> : null}
       {prog ? <table className="tbl mt"><thead><tr><th>Staff</th><th>Role</th><th>Required done</th><th>Left</th></tr></thead>
         <tbody>{prog.staff.filter(s => s.mandatory).map(s => <tr key={s.handle}><td>{s.handle}</td><td>{s.role}</td><td>{s.done}/{s.mandatory}</td><td>{s.left.join(', ') || '—'}</td></tr>)}</tbody></table> : null}
     </Card> : null}

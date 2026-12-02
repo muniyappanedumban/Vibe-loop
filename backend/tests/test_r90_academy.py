@@ -43,3 +43,5 @@ def test_write_publish_take_and_redo(client, admin, riya):
 def test_progress_is_not_for_every_staff_member(client, admin):
     m = mod(client)
     assert client.get("/admin/academy/progress", headers=m).status_code == 403
+    assert client.get("/admin/academy/lessons", headers=m).json()["seesProgress"] is False     # the page hides the button (vibeloop3 LOW)
+    assert client.get("/admin/academy/lessons", headers=admin).json()["seesProgress"] is True
