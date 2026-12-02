@@ -1,4 +1,5 @@
 import { useBusinessName } from '../lib/businessName';
+import { FeaturePrivacy } from '../components/FeaturePrivacy';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Crumbs } from '../components/ui';
@@ -117,6 +118,8 @@ export function Privacy() {
 
       <h2>11. This website</h2>
       <p>This website does not set cookies or load third-party trackers. If you use the contact form, your name, email and message are used only to reply to you. See the <Link to="/cookies">cookie policy</Link>.</p>
+
+      <FeaturePrivacy />
 
       <h2>12. Changes to this policy</h2>
       <p>If we make important changes, we'll let you know in the app or on this page before they take effect.</p>
