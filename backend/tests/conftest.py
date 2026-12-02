@@ -31,17 +31,77 @@ def client():
     from app import ato; ato.reset()   # ATO counters are process memory: one test's wrong passwords must not lock later sign-ins
     return TestClient(app)
 
+_ADS_MODULES: dict[str, bool] = {}
+
+@pytest.fixture(autouse=True)
+def _ads_manager_on(request, monkeypatch):
+    """R67: the Ads Manager master is OFF by default (test_r67_ads_master proves it and its 403s). Only the test modules that call the
+    Ads Manager's own routes (/business/…) run with it on; every other module, the switch and default scans included, sees the real
+    OFF default (vibeloop6's review)."""
+    f = getattr(request.module, "__file__", "") or ""
+    if f not in _ADS_MODULES:
+        _ADS_MODULES[f] = (not f.endswith("test_r67_ads_master.py")) and "/business/" in open(f, encoding="utf-8").read()
+    if _ADS_MODULES[f]:
+        from app.config_resolver import BASE
+        monkeypatch.setitem(BASE["features"], "adsManager", True)
+
+@pytest.fixture(autouse=True)
+def _no_expo(monkeypatch):
+    """Nothing goes to Expo from any test: its URL answers here (empty tickets), and sends run inline so none outlives this stub on push.POOL.
+    Any other URL goes to the real httpx.post (the outbound guard still refuses it). A test that looks at what was sent sets its own post over this one."""
+    from app import push
+    real = push.httpx.post
+    class R: status_code = 200; text = ""; json = staticmethod(lambda: {"data": []})
+    monkeypatch.setattr(push.httpx, "post", lambda url, *a, **k: R() if str(url).startswith("https://exp.host/") else real(url, *a, **k))
+    monkeypatch.setattr(push, "SYNC", True)
+
+def _short_aside():
+    """Safe Arrival's late Notices (safe_arrival.later_aside) wait up to two minutes on a daemon thread: here eight tries, on a thread with a name, so that it can be joined."""
+    import threading
+    from app import safe_arrival as SA
+    real = SA.later
+    SA.later = lambda db, items, tries=5, pause=0.2: real(db, items, min(tries, ASIDE_TRIES), pause)
+    SA._aside = lambda f: threading.Thread(target=f, daemon=True, name="sa_aside").start()
+
+ASIDE_TRIES = 8
+_short_aside()
+
 def _join_background_scans(timeout: float = 30.0):
     """FLAKE-1: an upload in the previous test may have started routes_trust._scan_async (daemon thread, sleeps 0.5 s
     then writes media_files/spam flags). If it is still running, its open transaction holds row locks and the next
     seed.run(reset=True) DROP TABLE waits until statement_timeout. Wait for those threads to finish first."""
     import threading
     for t in threading.enumerate():
-        if t is not threading.current_thread() and "_scan_async" in t.name: t.join(timeout)
+        if t is not threading.current_thread() and ("_scan_async" in t.name or t.name == "sa_aside"): t.join(timeout)
+    _drain_push_pool()
+
+def _drain_push_pool(timeout: float | None = None):
+    """A push the previous test queued (push.POOL, not SYNC) may still be writing push_sends or reading tokens: its transaction would race this test's
+    rows and hold locks against seed.run's DROP TABLE. Wait until every job queued before now has ended: one waiting job per worker, all of them must run
+    at once, which only happens when no earlier job is left (the queue is first in, first out). Nothing is cancelled and nothing is sent."""
+    import threading
+    from app import push
+    timeout = timeout or push.RECEIPT_DELAY_SEC + 40   # a receipts job sleeps that long, then Expo has 10 s; never fail while one is still in its wait
+    n = push.POOL._max_workers; gate = threading.Barrier(n + 1)
+    jobs = [push.POOL.submit(gate.wait, timeout) for _ in range(n)]
+    try: gate.wait(timeout)
+    except threading.BrokenBarrierError:
+        gate.abort(); pytest.fail(f"the push pool didn't come free within {timeout:g} s: a job of an earlier test is still running")
+    for j in jobs: j.result(timeout)
 
 def login(c, email):
     r = c.post("/auth/login", json={"email": email, "password": seed.DEMO_PASSWORD}); assert r.status_code == 200, r.text
     return {"Authorization": f"Bearer {r.json()['token']}"}
+SEED_ADULTS = ("usr_riya", "u1", "u2", "u3", "u4", "u5", "u6", "m1", "m2", "m3")
+@pytest.fixture()
+def dated(client):
+    """The demo people with a date of birth, for the files that name this fixture. The seed has none on purpose: nobody there is known to be an adult."""
+    from app import models as M
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        for i in SEED_ADULTS:
+            if u := db.get(M.User, i): u.profile = {**(u.profile or {}), "birthDate": "1995-01-01", "teen": False}
+        db.commit()
 @pytest.fixture()
 def riya(client): return login(client, "riya@vibeloop.app")
 @pytest.fixture()
@@ -53,4 +113,16 @@ def plans_on(c, admin):
     (pricing audit P-03). Tests that sell plans switch them on through the real admin endpoint."""
     ps = c.get("/admin/money/plans", headers=admin).json()
     r = c.put("/admin/money/plans", headers=admin, json=[{**{k: p[k] for k in ("id", "name", "perks", "period", "prices", "sort")}, "active": True} for p in ps])
-    assert r.status_code == 200, r.text
+    if r.status_code == 202: plan_approved(c, r)   # turning a plan on needs a second person
+    else: assert r.status_code == 200, r.text
+
+
+def plan_approved(c, r):
+    """Someone else approves the plan change `r` asked for; u5 is borrowed for it and gets their own role back."""
+    from app import models as M
+    from app.db import SessionLocal
+    from tests.test_price_book import second
+    with SessionLocal() as db: was = db.get(M.User, "u5").role
+    try: return second(c, r)
+    finally:
+        with SessionLocal() as db: db.get(M.User, "u5").role = was; db.commit()

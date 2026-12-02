@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { Icon } from '../icons';
+import { featureKeys, featureOn, type RegRow } from '../switchState';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type J = any;
@@ -114,17 +115,18 @@ const featMod = (k: string, desc = ''): Mod => HUSH_FEATS.has(k) || desc.startsW
 export function AllSwitchesPage() {
   const { useLayerEditor, LayerBar, Gate, Card, Pill, Toggle, Search, FEATURE_KEYS, FEATURE_DESC, SCREEN_KEYS, SCREEN_DESC } = KIT;
   const e = useLayerEditor();
+  const reg = useApi<RegRow[]>('/admin/features/registry');      // the server's defaults and every key it knows (J3 F1/F2)
   const [q, setQ] = useState('');
   const [mod, setMod] = useState<'all' | Mod>('all');
-  return <Gate rs={e.rs}>{() => {
+  return <Gate rs={[...e.rs, reg]}>{() => {
     const t = q.trim().toLowerCase();
     type Row = { sec: 'features' | 'screens'; k: string; desc: string; mod: Mod };
     const all: Row[] = [
-      ...(FEATURE_KEYS as readonly string[]).map(k => ({ sec: 'features' as const, k, desc: FEATURE_DESC[k] ?? '', mod: featMod(k, FEATURE_DESC[k]) })),
+      ...featureKeys(FEATURE_KEYS as readonly string[], reg.data).map(k => ({ sec: 'features' as const, k, desc: FEATURE_DESC[k] ?? '', mod: featMod(k, FEATURE_DESC[k]) })),
       ...(SCREEN_KEYS as readonly string[]).map(k => ({ sec: 'screens' as const, k, desc: SCREEN_DESC[k] ?? '', mod: (HUSH_SCREENS.has(k) ? 'hush' : 'glow') as Mod })),
     ];
     const rows = all.filter(r => (mod === 'all' || r.mod === mod) && `${r.sec}.${r.k} ${r.desc} ${r.mod}`.toLowerCase().includes(t));
-    const isOn = (r: Row) => e.eff[r.sec]?.[r.k] !== false;
+    const isOn = (r: Row) => r.sec === 'features' ? featureOn(e.eff.features?.[r.k], r.k, reg.data) : e.eff[r.sec]?.[r.k] !== false;   // unset feature = registry default (OFF), never shown ON
     const bulk = (on: boolean) => e.upd(d => { for (const r of rows) d[r.sec] = { ...(d[r.sec] ?? {}), [r.k]: on }; });
     const clear = () => e.upd(d => { for (const r of rows) if (d[r.sec]) { delete d[r.sec][r.k]; if (!Object.keys(d[r.sec]).length) delete d[r.sec]; } });
     const off = rows.filter(r => !isOn(r)).length;

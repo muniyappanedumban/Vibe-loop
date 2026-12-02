@@ -1,4 +1,10 @@
+import { t as $t } from '../lib/config';
+import { useScreenGuard } from '../lib/useScreenGuard';
+import { ListSkeleton } from '../lib/motion';
+import { captionMissing } from '../lib/captionRule';
 // Multi-photo carousel (post card + detail), Post detail, and the Scheduled posts screen.
+import { lensOf } from '../lib/config';
+import { useDropWatch } from './useWatch';
 import { StatusPanel } from '../components/SystemStates';
 import { DropExpiry, FromYourLoop } from '../components/LoopRelease';
 import { Translate, ReadAloud } from '../components/ReadTranslate';
@@ -14,7 +20,7 @@ import { Screen, Header, Card, Btn, Chip, Field, Row, Segmented, useToast } from
 import { MediaTray } from '../components/MediaTray';
 import { LocationPicker, PickedPlace } from '../components/LocationPicker';
 import { useMediaTray, fromApiEdit } from '../lib/media';
-import { useFeature, useLimit, useDefaults } from '../lib/config';
+import { useFeature, useLimit, useDefaults, useConfig } from '../lib/config';
 import { Media } from '../components/Lens';
 import { EditedMedia } from '../components/EditedMedia';
 import { VideoClip } from '../components/VideoClip';
@@ -52,16 +58,19 @@ export const PostDetail = withParams(PostDetailScreen, ['id'], 'Post');
 function PostDetailScreen({ navigation, route }: any) {
   const id: string = route?.params?.id ?? ''; const focused = useIsFocused();   // sound stops when another screen covers the post
   const [p, setP] = useState<Post | null>(null); const [err, setErr] = useState<string | null>(null); const [errStatus, setErrStatus] = useState<number | undefined>(); const [busy, setBusy] = useState(true);
+  useScreenGuard('glow', !!p && !!(p as any).audience && (p as any).audience !== 'public');   // R44 #3: private posts only, admin AND person on
   const load = useCallback(() => { setBusy(true); setErr(null); call<Post>('GET', `/posts/${encodeURIComponent(id)}`).then(setP).catch(e => { setErrStatus(e.status); setErr(e.message ?? 'Could not load this post'); }).finally(() => setBusy(false)); }, [id]);
   useEffect(load, [load]);
+  const w = useDropWatch(navigation, p);
   return (
     <Screen>
-      <Header title="Drop" />
+      {w.view}
+      <Header title={$t("app.screens.PostMedia.drop", "Drop")} />
       {busy ? <SkeletonCard /> :
         err ? <Card><StatusPanel status={errStatus} message={err} onRetry={load} /></Card> :
         p ? (<>
-          {p.scheduled ? <Card style={{ marginBottom: 12 }}><Text style={{ fontWeight: '700' }}>Scheduled for {fmt(p.publishAt!)}</Text><Text style={T.small}>Only you can see this until then.</Text></Card> : null}
-          <PostCard p={p} navigation={navigation} inDetail active={focused} />
+          {p.scheduled ? <Card style={{ marginBottom: 12 }}><Text style={{ fontWeight: '700' }}>{$t("app.screens.PostMedia.scheduled_for", "Scheduled for")} {fmt(p.publishAt!)}</Text><Text style={T.small}>{$t("app.screens.PostMedia.only_you_can_see_this_until_then", "Only you can see this until then.")}</Text></Card> : null}
+          <PostCard p={p} navigation={navigation} inDetail active={focused && !w.open} onWatch={w.onWatch} onHide={w.onHide} />
           {p.text ? <View style={{ paddingHorizontal: 4 }}><Translate text={p.text} /><ReadAloud text={p.text} /></View> : null}
         </>) : null}
     </Screen>
@@ -83,22 +92,38 @@ function CaptionsCard({ postId }: { postId: string }) {
   if (!d) return null;
   return (
     <Card style={{ marginTop: 4 }}>
-      <Text style={T.h3}>Captions</Text>
+      <Text style={T.h3}>{$t("app.screens.PostMedia.captions", "Captions")}</Text>
       <Text style={T.small}>{d.status === 'queued' || d.status === 'running' ? 'Listening to your video… this can take a minute.' : d.status === 'done' ? (d.error || 'Generated — check the words and timing below.') : d.status === 'unavailable' ? d.error : 'Words shown on your video at the times you set.'}</Text>
       {on ? <Btn small kind="ghost" icon="wand" title={d.status === 'queued' || d.status === 'running' ? 'Working…' : 'Auto captions from speech'} disabled={busy || ['queued', 'running'].includes(d.status)} style={{ marginTop: 8 }} onPress={auto} /> : null}
       {rows.map((r, i) => (
         <View key={i} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 8 }}>
-          <View style={{ width: 64 }}><Field label="At (s)" value={r.at} onChangeText={v => setRows(x => x.map((y, j) => (j === i ? { ...y, at: v.replace(/[^0-9.]/g, '') } : y)))} keyboardType="decimal-pad" /></View>
+          <View style={{ width: 64 }}><Field label={$t("app.screens.PostMedia.at_s", "At (s)")} value={r.at} onChangeText={v => setRows(x => x.map((y, j) => (j === i ? { ...y, at: v.replace(/[^0-9.]/g, '') } : y)))} keyboardType="decimal-pad" /></View>
           <View style={{ flex: 1 }}><Field label={`Line ${i + 1}`} value={r.text} onChangeText={v => setRows(x => x.map((y, j) => (j === i ? { ...y, text: v } : y)))} maxLength={80} /></View>
           <Btn small kind="ghost" title="✕" onPress={() => setRows(x => x.filter((_, j) => j !== i))} />
         </View>))}
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-        <Btn small kind="ghost" icon="plus" title="Add line" onPress={() => setRows(x => [...x, { text: '', at: x.length ? String(Number(x[x.length - 1].at) + 2) : '0' }])} />
+        <Btn small kind="ghost" icon="plus" title={$t("app.screens.PostMedia.add_line", "Add line")} onPress={() => setRows(x => [...x, { text: '', at: x.length ? String(Number(x[x.length - 1].at) + 2) : '0' }])} />
         <Btn small icon="check" title={busy ? 'Saving…' : 'Save captions'} disabled={busy} onPress={save} />
       </View>
       {toast}
     </Card>
   );
+}
+
+/** R71 area 12 (vibeloop2 e2fc1708 + 7637cccc): the server suggests up to 6 cover frames (best first); picking one swaps the poster. OFF unless features.mediaHelpers === true. */
+export const videoMediaId = (url: string) => (/\/media\/([0-9a-zA-Z_-]{6,64})\.(mp4|mov|webm|m4v)/.exec(url) || [])[1] ?? null;
+function CoverPicker({ postId, mediaUrl }: { postId: string; mediaUrl: string }) {
+  const on = useConfig(x => x.cfg.features.mediaHelpers === true); const mid = videoMediaId(mediaUrl);
+  const [c, setC] = useState<{ at: number; url: string; score: number }[] | null>(null); const [picked, setPicked] = useState<string | null>(null); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
+  const ask = () => { if (!mid) return; setBusy(true); call<any>('POST', `/media/${encodeURIComponent(mid)}/thumbnails`).then(r => setC(Array.isArray(r?.candidates) ? r.candidates.slice(0, 6) : [])).catch(e => show(e?.status === 404 ? 'Cover suggestions are not available' : e.message, 'err')).finally(() => setBusy(false)); };
+  const pick = (url: string) => { setBusy(true); call('PATCH', `/posts/${encodeURIComponent(postId)}`, { coverUrl: url }).then(() => { setPicked(url); show('Cover changed'); }).catch(e => show(e.message ?? 'Not changed', 'err')).finally(() => setBusy(false)); };
+  if (!on || !mid) return null;
+  return <Card style={{ marginTop: 12 }}><Text style={T.h3}>{$t("app.screens.PostMedia.cover", "Cover")}</Text><Text style={T.small}>{$t("app.screens.PostMedia.frames_our_server_picked_from_your_video", "Frames our server picked from your video: sharp, bright and not mid-cut. Best first.")}</Text>
+    {c === null ? <Btn small kind="ghost" title={busy ? 'Looking…' : 'Suggest covers'} disabled={busy} style={{ marginTop: 8 }} onPress={ask} />
+      : !c.length ? <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.PostMedia.no_suggestions_for_this_video", "No suggestions for this video.")}</Text>
+      : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>{c.map((x, i) => <View key={x.url} style={{ width: '30%' }}><Image source={{ uri: mediaUri(x.url)! }} style={{ width: '100%', aspectRatio: 9 / 16, borderRadius: 8, borderWidth: picked === x.url ? 3 : 0, borderColor: C.violet }} accessibilityLabel={`Cover option ${i + 1} at ${x.at.toFixed(1)} seconds`} />
+          <Btn small kind={picked === x.url ? 'ink' : 'ghost'} title={picked === x.url ? 'Chosen' : 'Use'} disabled={busy} onPress={() => pick(x.url)} style={{ marginTop: 4 }} /></View>)}</View>}
+    {toast}</Card>;
 }
 
 export function EditPost({ navigation, route }: any) {
@@ -117,7 +142,7 @@ export function EditPost({ navigation, route }: any) {
   }, [id]);
   const hasMedia = p && (p.kind === 'photo' || p.kind === 'carousel' || p.kind === 'motion');
   const save = async () => {
-    if (!text.trim()) return show('Write a caption first', 'err');
+    if (captionMissing(text, !!hasMedia)) return show('Write something or add a photo or video', 'err');
     if (hasMedia && !tray.items.length) return show('Keep at least one photo or video — or delete the post', 'err');
     if (tray.isLocked()) return;
     setBusy(true); const release = tray.hold();
@@ -125,29 +150,31 @@ export function EditPost({ navigation, route }: any) {
       const body: any = { text: text.trim(), place: place || null, audience };
       if (hasMedia) { const urls = await tray.uploadAll(); body.media = urls.map(url => ({ url })); if (darkroomOn) body.photos = tray.apiEdits() ?? []; }
       const np = await call<Post>('PATCH', `/posts/${p!.id}`, body);
-      useSocial.setState(s => ({ posts: s.posts.map(x => (x.id === np.id ? { ...x, ...np, by: x.by } : x)) }));
+      // vlq #377: the feed shows this Drop from the server list too — keep the edited copy in the store so every list refreshes
+      useSocial.setState(s => ({ posts: s.posts.some(x => x.id === np.id) ? s.posts.map(x => (x.id === np.id ? { ...x, ...np, by: x.by } : x)) : [{ ...(np as any), by: 'me' }, ...s.posts] }));
       show('Post updated'); setTimeout(() => navigation.goBack(), 600);
     } catch (e: any) { show(e.message ?? 'Could not save', 'err'); } finally { release(); setBusy(false); }
   };
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Header title="Edit post" sub="Changes show everywhere your Drop appears" />
+        <Header title={$t("app.screens.PostMedia.edit_post", "Edit post")} sub={$t("app.screens.PostMedia.changes_show_everywhere_your_drop_appear", "Changes show everywhere your Drop appears")} />
         {err ? <Card><Text style={T.body}>{err}</Text></Card> : !p ? <SkeletonCard /> : (<>
           {hasMedia ? <Card style={{ marginBottom: 12 }}>
-            <Text style={[T.h3, { marginBottom: 8 }]}>Photos & videos</Text>
+            <Text style={[T.h3, { marginBottom: 8 }]}>{$t("app.screens.PostMedia.photos_videos", "Photos & videos")}</Text>
             <MediaTray tray={tray} maxVideoSec={vidMax} onError={m => show(m, 'err')} editable={darkroomOn} allowedFilters={Array.isArray(glow?.lenses) ? glow!.lenses : null} />
-            {busy ? <Text style={[T.small, { marginTop: 6 }]}>Uploading {Math.round(tray.progress * 100)}%…</Text> : null}
+            {busy ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.PostMedia.uploading", "Uploading")} {Math.round(tray.progress * 100)}%…</Text> : null}
           </Card> : null}
-          <Field label="Caption" value={text} onChangeText={setText} multiline maxLength={2200} />
+          <Field label={$t("app.screens.PostMedia.caption", "Caption")} value={text} onChangeText={setText} multiline maxLength={2200} />
           {p.mediaKind === 'video' || p.kind === 'motion' ? <CaptionsCard postId={p.id} /> : null}
+          {p.mediaKind === 'video' && p.mediaUrl ? <CoverPicker postId={p.id} mediaUrl={p.mediaUrl} /> : null}
           <DropExpiry postId={p.id} initial={(p as any).expiresAt} />
           <FromYourLoop postId={p.id} />
           {(p.mediaKind === 'video' || p.kind === 'motion') && catalogOn(itemId(51, 2, 1), 'glow') ? <CoverCard postId={p.id} /> : null}
           <Card style={{ marginTop: 4 }}>
             <Row icon="pin" title={place || 'Add location'} sub={place ? 'Tap to change or remove' : 'Optional'} onPress={() => setLocOpen(true)} />
           </Card>
-          <Text style={[T.tiny, { marginTop: S.lg, marginBottom: 8 }]}>WHO CAN SEE IT</Text>
+          <Text style={[T.tiny, { marginTop: S.lg, marginBottom: 8 }]}>{$t("app.screens.PostMedia.who_can_see_it", "WHO CAN SEE IT")}</Text>
           <Segmented options={[{ key: 'public', label: 'Everyone' }, { key: 'circle', label: 'Circle' }, { key: 'quiet', label: 'Only me' }]} value={audience} onChange={setAudience} />
           <Btn title={busy ? 'Saving…' : 'Save changes'} icon="check" disabled={busy} onPress={save} style={{ marginTop: S.xl }} />
           <LocationPicker visible={locOpen} onClose={() => setLocOpen(false)} current={place ? { place, lat: null, lng: null, approximate: true } : null} onPick={(x: PickedPlace | null) => setPlace(x?.place ?? '')} />
@@ -179,25 +206,25 @@ export function Scheduled({ navigation }: any) {
   };
   return (
     <Screen>
-      <Header title="Scheduled" sub="Drops waiting for their publish time — only you can see them" />
-      {err ? <Card><Text style={T.body}>{err}</Text><Btn small title="Try again" onPress={load} style={{ marginTop: 12 }} /></Card> :
-       items == null ? <ActivityIndicator style={{ marginTop: 40 }} color={C.violet} /> :
-       items.length === 0 ? <Card><Text style={{ fontWeight: '700' }}>Nothing scheduled</Text><Text style={[T.small, { marginTop: 4 }]}>When you publish a Drop, pick "Schedule" to choose a later time.</Text>
-         <Btn small title="New Drop" icon="plus" onPress={() => navigation.navigate('NewPost')} style={{ marginTop: 12 }} /></Card> :
+      <Header title={$t("app.screens.PostMedia.scheduled", "Scheduled")} sub={$t("app.screens.PostMedia.drops_waiting_for_their_publish_time_onl", "Drops waiting for their publish time — only you can see them")} />
+      {err ? <Card><Text style={T.body}>{err}</Text><Btn small title={$t("app.screens.PostMedia.try_again", "Try again")} onPress={load} style={{ marginTop: 12 }} /></Card> :
+       items == null ? <ListSkeleton rows={3} label={$t("app.screens.PostMedia.loading_scheduled_drops", "Loading scheduled Drops")} /> :
+       items.length === 0 ? <Card><Text style={{ fontWeight: '700' }}>{$t("app.screens.PostMedia.nothing_scheduled", "Nothing scheduled")}</Text><Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.PostMedia.when_you_publish_a_drop_pick_schedule_to", "When you publish a Drop, pick \"Schedule\" to choose a later time.")}</Text>
+         <Btn small title={$t("app.screens.PostMedia.new_drop", "New Drop")} icon="plus" onPress={() => navigation.navigate('NewPost')} style={{ marginTop: 12 }} /></Card> :
        items.map(p => (
         <Card key={p.id} style={{ marginBottom: S.md }}>
-          {p.media && p.media.length ? <View style={{ borderRadius: 16, overflow: 'hidden', marginBottom: 10 }}><Carousel items={p.media} h={180} lens={p.lens} hue={p.hue} photos={(p as any).canvas?.photos} /></View> : null}
+          {p.media && p.media.length ? <View style={{ borderRadius: 16, overflow: 'hidden', marginBottom: 10 }}><Carousel items={p.media} h={180} lens={lensOf(p)} hue={p.hue} photos={(p as any).canvas?.photos} /></View> : null}
           <Text style={{ fontWeight: '700' }} numberOfLines={2}>{p.text}</Text>
-          <Text style={[T.small, { marginTop: 4 }]}>Goes live {fmt(p.publishAt!)}{p.media && p.media.length > 1 ? ` · ${p.media.length} photos` : ''}</Text>
+          <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.PostMedia.goes_live", "Goes live")} {fmt(p.publishAt!)}{p.media && p.media.length > 1 ? ` · ${p.media.length} photos` : ''}</Text>
           {editing === p.id ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
               {schedulePresets(maxDays).map(x => <Chip key={x.label} label={x.label} onPress={() => act(p.id, () => call('PATCH', `/posts/${p.id}/schedule`, { publishAt: x.at }), `Moved to ${fmt(x.at)}`)} />)}
-              <Chip label="Keep time" onPress={() => setEditing(null)} />
+              <Chip label={$t("app.screens.PostMedia.keep_time", "Keep time")} onPress={() => setEditing(null)} />
             </View>) : (
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-              <Btn small kind="ink" icon="clock" title="Change time" disabled={busy === p.id} onPress={() => setEditing(p.id)} style={{ flex: 1 }} />
-              <Btn small icon="send" title="Post now" disabled={busy === p.id} onPress={() => act(p.id, async () => { const r = await call<Post>('POST', `/posts/${p.id}/publish-now`); useSocial.setState(s => ({ posts: [r, ...s.posts.filter(x => x.id !== r.id)] })); }, 'Posted')} style={{ flex: 1 }} />
-              <Btn small kind="ghost" icon="close" title="Cancel" disabled={busy === p.id} onPress={() => act(p.id, () => call('DELETE', `/posts/${p.id}/schedule`), 'Scheduled Drop cancelled')} />
+              <Btn small kind="ink" icon="clock" title={$t("app.screens.PostMedia.change_time", "Change time")} disabled={busy === p.id} onPress={() => setEditing(p.id)} style={{ flex: 1 }} />
+              <Btn small icon="send" title={$t("app.screens.PostMedia.post_now", "Post now")} disabled={busy === p.id} onPress={() => act(p.id, async () => { const r = await call<Post>('POST', `/posts/${p.id}/publish-now`); useSocial.setState(s => ({ posts: [r, ...s.posts.filter(x => x.id !== r.id)] })); }, 'Posted')} style={{ flex: 1 }} />
+              <Btn small kind="ghost" icon="close" title={$t("app.screens.PostMedia.cancel", "Cancel")} disabled={busy === p.id} onPress={() => act(p.id, () => call('DELETE', `/posts/${p.id}/schedule`), 'Scheduled Drop cancelled')} />
             </View>)}
         </Card>))}
       {toast}

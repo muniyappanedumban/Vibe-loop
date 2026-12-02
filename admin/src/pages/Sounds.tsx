@@ -53,7 +53,7 @@ export function SoundsPage() {
             <td><b>{s.title}</b><div className="muted small">{s.artist || s.by?.handle}{s.genre ? ` · ${s.genre}` : ''}</div>
               <audio controls preload="none" src={src(s.url)} style={{ height: 28, maxWidth: 240, marginTop: 4 }} /></td>
             <td><Pill tone={s.source === 'library' ? 'violet' : 'gray'}>{s.source}</Pill></td>
-            <td>{s.durationSec}s</td><td>{s.uses.toLocaleString()}</td>
+            <td>{s.durationSec}s</td><td>{s.uses.toLocaleString('en-IN')}</td>
             <td><Pill tone={s.status === 'active' ? 'mint' : 'red'}>{s.status}</Pill></td>
             <td style={{ whiteSpace: 'nowrap' }}>
               <button className="btn sm ghost" disabled={busy === s.id} onClick={() => { const t = prompt('Title', s.title); if (t && t.trim()) patch(s, { title: t.trim() }); }}>Rename</button>{' '}

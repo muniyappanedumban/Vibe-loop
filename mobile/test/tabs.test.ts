@@ -4,9 +4,12 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { aliasOf, canonicalTab, isTab } from '../src/lib/tabNames.ts';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const read = (p: string) => readFileSync(join(root, p), 'utf8');
+const read = (p: string) => __RFS(join(root, p), 'utf8');
 test('old names map only when the server sends aliases', () => {
   assert.equal(aliasOf(undefined, 'Home'), 'Home');
   assert.equal(aliasOf({ Home: 'Today' }, 'Home'), 'Today');

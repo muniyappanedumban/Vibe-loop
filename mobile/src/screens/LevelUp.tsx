@@ -1,4 +1,5 @@
 // Level Up — short lessons with "Try it" buttons that open the real feature. Admin-switchable.
+import { t as $t } from '../lib/config';
 import React from 'react';
 import { LENSES } from '../components/Lens';
 import { View, Text, StyleSheet } from 'react-native';
@@ -25,9 +26,9 @@ export function Learn({ navigation }: any) {
   const st = useSocial(); const done = LESSONS.filter(l => st.lessons.includes(l.id)).length; const tracks = Array.from(new Set(LESSONS.map(l => l.track)));
   return (
     <Screen>
-      <Header title="Level Up" sub="Short lessons \u00b7 tap Try it to open the real feature" />
+      <Header title={$t("app.screens.LevelUp.level_up", "Level Up")} sub={$t("app.screens.LevelUp.short_lessons_u00b7_tap_try_it_to_open_t", "Short lessons \\u00b7 tap Try it to open the real feature")} />
       <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
-        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 22 }}>{done}/{LESSONS.length} lessons done</Text>
+        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 22 }}>{done}/{LESSONS.length} {$t("app.screens.LevelUp.lessons_done", "lessons done")}</Text>
         <View style={{ marginTop: 10 }}><Bar pct={(done / LESSONS.length) * 100} color={C.lime} bg="rgba(255,255,255,0.3)" /></View>
       </LinearGradient>
       {tracks.map(tr => (
@@ -36,7 +37,7 @@ export function Learn({ navigation }: any) {
             <Card key={l.id} style={{ marginBottom: 8, padding: 10 }}>
               <Row icon={l.icon as any} tint={on ? '#0D795C' : C.violet} title={l.t} sub={`${l.d} \u00b7 ${l.mins} min`} />
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                {l.route ? <Btn small title="Try it" icon="play" style={{ flex: 1 }} onPress={() => navigation.navigate(l.route!, l.params)} /> : null}
+                {l.route ? <Btn small title={$t("app.screens.LevelUp.try_it", "Try it")} icon="play" style={{ flex: 1 }} onPress={() => navigation.navigate(l.route!, l.params)} /> : null}
                 <Btn small kind={on ? 'lime' : 'ghost'} icon={on ? 'check' : undefined} title={on ? 'Done' : 'Mark done'} style={{ flex: 1 }} onPress={() => st.doneLesson(l.id)} />
               </View>
             </Card>); })}

@@ -76,6 +76,11 @@ def resolve(db: Session, c: Ctx, drafts: bool = False) -> list[dict]:
     if not drafts: q = q.where(M.Page.published.is_(True))
     if c.module: q = q.where(M.Page.module.in_((c.module, "both")))
     pages = list(db.scalars(q)); now = M.now_ms()
+    from .learn_centre import gated
+    off = gated(db, None) if not drafts else set()             # R62: a category whose switch is off hides its articles
+    if off:
+        cat = {r.key[5:]: (r.value or {}).get("category") for r in db.scalars(select(M.KV).where(M.KV.ns == "help", M.KV.key.like("meta:%")))}
+        pages = [p for p in pages if cat.get(p.slug) not in off]
     shown, replaced = [], set()
     for p in pages:
         r = rules_of(db, p.slug)
@@ -116,6 +121,8 @@ def help_one(slug: str, module: str | None = Q["module"], platform: str | None =
     c = _ctx(module, platform, mode, lang, state, district, appVersion); now = M.now_ms()
     p = db.get(M.Page, slug)
     if not p or not p.published or p.kind not in HELP_KINDS or (c.module and p.module not in (c.module, "both")): raise HTTPException(404, "Not found")
+    from .learn_centre import gated
+    if (_HC.article_meta(db, slug) or {}).get("category") in gated(db, None): raise HTTPException(404, "Not found")   # R62: its section is off
     r = rules_of(db, slug)
     if not r or matches(r, c, now):
         _HC.count_view(db, slug); db.commit()

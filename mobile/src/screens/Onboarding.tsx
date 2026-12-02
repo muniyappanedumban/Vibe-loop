@@ -1,4 +1,7 @@
+import { t as $t } from '../lib/config';
+import { DUR } from '../theme/motionTokens';
 // First-run: a branded loading screen, then 3 swipeable intro slides (Glow · Hush · A product of Dendo) → Sign in.
+import { useReduceMotion } from '../lib/motion';
 import { MotionArt } from '../components/MotionArt';
 import React, { useEffect, useRef, useState } from 'react';
 import { LENSES } from '../components/Lens';
@@ -17,16 +20,16 @@ function Logo({ size = 32 }: { size?: number }) {
 
 /** Branded loading screen: logo + name + spinner. */
 export function Splash() {
-  const fade = useRef(new Animated.Value(0)).current;
-  useEffect(() => { Animated.timing(fade, { toValue: 1, duration: 500, useNativeDriver: true }).start(); }, []);
+  const rm = useReduceMotion(); const fade = useRef(new Animated.Value(rm ? 1 : 0)).current;
+  useEffect(() => { if (rm) { fade.setValue(1); return; } Animated.timing(fade, { toValue: 1, duration: DUR.slow, useNativeDriver: true }).start(); }, [rm]);
   return (
     <View style={{ flex: 1, backgroundColor: C.night, alignItems: 'center', justifyContent: 'center' }}>
       <LinearGradient colors={['#24242E', '#0E1838']} style={StyleSheet.absoluteFill} />
       <Animated.View style={{ alignItems: 'center', opacity: fade, transform: [{ scale: fade.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) }] }}>
         <Logo size={84} />
-        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 38, letterSpacing: -1.4, marginTop: 18 }}>vibeloop</Text>
-        <Text style={{ color: 'rgba(255,255,255,0.6)', fontWeight: '700', marginTop: 6 }}>Glow · Hush</Text>
-        <ActivityIndicator color={C.lime} size="large" style={{ marginTop: 34 }} accessibilityLabel="Loading" />
+        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 38, letterSpacing: -1.4, marginTop: 18 }}>{$t("app.screens.Onboarding.vibeloop", "vibeloop")}</Text>
+        <Text style={{ color: 'rgba(255,255,255,0.6)', fontWeight: '700', marginTop: 6 }}>{$t("app.screens.Onboarding.glow_hush", "Glow · Hush")}</Text>
+        <ActivityIndicator color={C.lime} size="large" style={{ marginTop: 34 }} accessibilityLabel={$t("app.screens.Onboarding.loading", "Loading")} />
       </Animated.View>
       <MadeBy dark style={{ position: 'absolute', bottom: 36 }} />
     </View>
@@ -37,7 +40,7 @@ const SLIDES = [
   { key: 'glow', tag: 'GLOW', title: 'Share your world.', accent: 'Let it glow.', body: `Drops, Blinks and Flicks with ${LENSES.length} lenses, auto-edit and music — for your circle or the whole city.`,
     points: [['image', 'Photos & 1-minute videos'], ['spark', 'Lenses, captions & auto edit'], ['users', 'Follow creators, collab & vouch']] },
   { key: 'hush', tag: 'HUSH', title: 'Talk freely.', accent: 'Keep it hush.', body: 'Chats, voice notes, calls, Moods and Hoods — one @ID, no phone number needed.',
-    points: [['chat', 'Live chat with blue ticks & typing'], ['mic', 'Voice & face calls, voice notes'], ['shield', '1:1 end-to-end encryption']] },
+    points: [['chat', 'Live chat with blue ticks & typing'], ['mic', 'Voice & face calls, voice notes'], ['shield', 'Chat locks & privacy controls']] },
   { key: 'dendo', tag: 'DENDO', title: 'One app.', accent: 'Two vibes.', body: 'Switch between Glow and Hush with one tap. Built with care in India.',
     points: [['loops', 'Up to 5 accounts, one switch'], ['globe', 'Your language, your region'], ['star', 'A product of Dendo']] },
 ] as const;
@@ -45,25 +48,25 @@ const SLIDES = [
 function Art({ k }: { k: string }) {
   if (k === 'glow') return (
     <View style={s.collage}>
-      <View style={[s.tile, { transform: [{ rotate: '-8deg' }], left: 8, top: 30 }]}><Thumb hue={265} w={112} h={170} label="Golden hour" /></View>
-      <View style={[s.tile, { zIndex: 2, left: 104, top: 0 }]}><Thumb hue={330} w={128} h={196} label="New Drop" /></View>
-      <View style={[s.tile, { transform: [{ rotate: '8deg' }], left: 214, top: 34 }]}><Thumb hue={40} w={112} h={170} label="Chai run" /></View>
+      <View style={[s.tile, { transform: [{ rotate: '-8deg' }], left: 8, top: 30 }]}><Thumb hue={265} w={112} h={170} label={$t("app.screens.Onboarding.golden_hour", "Golden hour")} /></View>
+      <View style={[s.tile, { zIndex: 2, left: 104, top: 0 }]}><Thumb hue={330} w={128} h={196} label={$t("app.screens.Onboarding.new_drop", "New Drop")} /></View>
+      <View style={[s.tile, { transform: [{ rotate: '8deg' }], left: 214, top: 34 }]}><Thumb hue={40} w={112} h={170} label={$t("app.screens.Onboarding.chai_run", "Chai run")} /></View>
       <View style={[s.vibe, { left: 0, top: 196 }]}><Vibe kind="share" size={46} /></View>
       <View style={[s.vibe, { right: 6, top: 4 }]}><Vibe kind="work" size={38} /></View>
     </View>);
   if (k === 'hush') return (
     <View style={[s.collage, { justifyContent: 'center', gap: 10, paddingHorizontal: 6 }]}>
-      <View style={[s.bub, { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.12)' }]}><Text style={s.bubT}>Saturday 8am? ☕</Text></View>
-      <View style={[s.bub, { alignSelf: 'flex-end', backgroundColor: '#0D795C' }]}><Text style={s.bubT}>In. Bringing the camera</Text><Text style={{ color: '#9BE7FF', fontSize: 11, fontWeight: '700', alignSelf: 'flex-end' }}>✓✓</Text></View>
+      <View style={[s.bub, { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.12)' }]}><Text style={s.bubT}>{$t("app.screens.Onboarding.saturday_8am", "Saturday 8am? ☕")}</Text></View>
+      <View style={[s.bub, { alignSelf: 'flex-end', backgroundColor: '#0D795C' }]}><Text style={s.bubT}>{$t("app.screens.Onboarding.in_bringing_the_camera", "In. Bringing the camera")}</Text><Text style={{ color: '#9BE7FF', fontSize: 11, fontWeight: '700', alignSelf: 'flex-end' }}>✓✓</Text></View>
       <View style={[s.bub, { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.12)', flexDirection: 'row', alignItems: 'center', gap: 8 }]}><Icon name="mic" size={16} color="#fff" /><View style={{ width: 120, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.4)' }} /><Text style={s.bubT}>0:12</Text></View>
-      <Text style={{ color: 'rgba(255,255,255,0.55)', fontWeight: '700', marginLeft: 4 }}>typing…</Text>
+      <Text style={{ color: 'rgba(255,255,255,0.55)', fontWeight: '700', marginLeft: 4 }}>{$t("app.screens.Onboarding.typing", "typing…")}</Text>
     </View>);
   return (
     <View style={[s.collage, { alignItems: 'center', justifyContent: 'center' }]}>
       <Logo size={96} />
-      <Text style={{ color: '#fff', fontWeight: '700', fontSize: 30, letterSpacing: -1, marginTop: 16 }}>vibeloop</Text>
+      <Text style={{ color: '#fff', fontWeight: '700', fontSize: 30, letterSpacing: -1, marginTop: 16 }}>{$t("app.screens.Onboarding.vibeloop", "vibeloop")}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' }}>
-        <Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '700' }}>A product of</Text><Text style={{ color: C.lime, fontWeight: '700', letterSpacing: 1 }}>DENDO</Text>
+        <Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '700' }}>{$t("app.screens.Onboarding.a_product_of", "A product of")}</Text><Text style={{ color: C.lime, fontWeight: '700', letterSpacing: 1 }}>{$t("app.screens.Onboarding.dendo", "DENDO")}</Text>
       </View>
       <Text style={{ color: 'rgba(255,255,255,0.55)', fontWeight: '600', fontSize: 12, marginTop: 10 }}>{MADE_BY.crafted}</Text>
     </View>);
@@ -73,8 +76,9 @@ export default function Onboarding({ navigation }: any) {
   const ins = useSafeAreaInsets(); const { width } = useWindowDimensions();
   const [loading, setLoading] = useState(true); const [i, setI] = useState(0); const ref = useRef<any>(null);
   useEffect(() => { const t = setTimeout(() => setLoading(false), 1600); return () => clearTimeout(t); }, []);
+  const rm = useReduceMotion();      // every hook before the first return: the splash ends after 1.6 s and the next render must call the same hooks
   if (loading) return <Splash />;
-  const go = (n: number) => { ref.current?.scrollTo({ x: n * width, animated: true }); setI(n); };
+  const go = (n: number) => { ref.current?.scrollTo({ x: n * width, animated: !rm }); setI(n); };
   const last = i === SLIDES.length - 1;
   return (
     <View style={{ flex: 1, backgroundColor: C.night }}>
@@ -82,9 +86,9 @@ export default function Onboarding({ navigation }: any) {
       <View style={[s.blob, { backgroundColor: i === 1 ? '#0D795C' : C.pink, top: 60, right: -60 }]} />
       <View style={[s.blob, { backgroundColor: C.violet, top: 240, left: -80 }]} />
       <View style={{ paddingTop: ins.top + 16, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Logo /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18, letterSpacing: -0.5 }}>vibeloop</Text>
+        <Logo /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18, letterSpacing: -0.5 }}>{$t("app.screens.Onboarding.vibeloop", "vibeloop")}</Text>
         <View style={{ flex: 1 }} />
-        {!last ? <Pressable onPress={() => navigation.navigate('SignIn')} accessibilityRole="button"><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '700' }}>Skip</Text></Pressable> : null}
+        {!last ? <Pressable onPress={() => navigation.navigate('SignIn')} accessibilityRole="button"><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '700' }}>{$t("app.screens.Onboarding.skip", "Skip")}</Text></Pressable> : null}
       </View>
       <ScrollView ref={ref} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={e => setI(Math.round(e.nativeEvent.contentOffset.x / width))} style={{ flex: 1 }}>
         {SLIDES.map(sl => (

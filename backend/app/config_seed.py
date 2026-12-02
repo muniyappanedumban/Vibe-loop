@@ -35,7 +35,7 @@ assert len(KEYS) == len(HI) == len(TA) == len(TE)
 LAYERS = {
     "base": {},
     "zone:IN-SOUTH": {"banner": {"id": "try-tamil", "text": "VibeLoop is available in தமிழ் — switch language in Settings.", "tone": "suggest", "suggestLang": "ta"}},
-    "slab:pro": {"limits": {"maxGroupSize": 200}, "fees": {"platformFee": 0.06}, "theme": {"chat": {"preset": "midnight"}}},
+    "slab:pro": {"limits": {"maxGroupSize": 200}, "theme": {"chat": {"preset": "midnight"}}},
     "lang:hi": {"languages": {"strings": dict(zip(KEYS, HI))}},
     "lang:ta": {"languages": {"strings": dict(zip(KEYS, TA))}},
     "lang:te": {"languages": {"strings": dict(zip(KEYS, TE))}},

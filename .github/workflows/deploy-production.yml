@@ -1,7 +1,7 @@
 # CD for PRODUCTION (manual only). Branch flow:
 #   parthiban (laptop work) --PR--> develop --"deploy"--> staging --PR--> main --"deploy production"--> production
 # Only `main` can be deployed to production, and only when the owner runs this workflow and types DEPLOY PRODUCTION.
-# CI runs first; the deploy waits for the GitHub environment "production" (owner can add a required reviewer there).
+# CI and Quality run first; the deploy waits for the GitHub environment "production" (owner can add a required reviewer there).
 #
 # How it reaches the server: GitHub signs in to AWS with a short-lived OIDC token (no stored AWS keys) and asks
 # AWS Systems Manager (SSM) to run the deploy commands on the production host. No SSH port has to be open.
@@ -26,8 +26,12 @@ jobs:
     if: ${{ github.ref == 'refs/heads/main' && inputs.confirm == 'DEPLOY PRODUCTION' }}
     uses: ./.github/workflows/ci.yml
 
+  quality:
+    if: ${{ github.ref == 'refs/heads/main' && inputs.confirm == 'DEPLOY PRODUCTION' }}
+    uses: ./.github/workflows/quality.yml   # R43: code-quality checks must also pass before a deploy
+
   deploy:
-    needs: ci
+    needs: [ci, quality]
     if: ${{ github.ref == 'refs/heads/main' && inputs.confirm == 'DEPLOY PRODUCTION' }}
     runs-on: ubuntu-latest
     environment: production

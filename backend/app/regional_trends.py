@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
+from .india_states import codes, hit
 from . import models as M
 from .models_signals import PostView
 from .security import audit, current_user
@@ -32,17 +33,20 @@ def curation(db: Session) -> dict:
 
 def compute(db: Session, hours: int, state: str | None, country: str | None, limit: int = 20) -> dict:
     now = M.now_ms(); since = now - hours * 3_600_000
-    days = {dt.datetime.fromtimestamp((since + i * 86_400_000) / 1000, dt.timezone.utc).strftime("%Y-%m-%d") for i in range(hours // 24 + 2)}
+    # PostView.day is a UTC day here, and an India day once F-DAY (vibeloop5 be5ef8c9) lands: ask for both, last_at does the exact cut
+    ist = dt.timezone(dt.timedelta(hours=5, minutes=30))
+    days = {dt.datetime.fromtimestamp((since + i * 86_400_000) / 1000, tz).strftime("%Y-%m-%d") for i in range(hours // 24 + 2) for tz in (dt.timezone.utc, ist)}
     q = (select(PostView.post_id, PostView.viewer_id, M.User.state, M.User.profile)
          .join(M.User, M.User.id == PostView.viewer_id).where(PostView.day.in_(days), PostView.last_at >= since))
-    if state: q = q.where(M.User.state == state.upper())
+    if state: q = q.where(M.User.state.in_(codes(state)))
     viewers = defaultdict(set)
     for pid, vid, st, prof in db.execute(q).all():
         if country and ((prof or {}).get("country") or "").upper() != country.upper(): continue
         viewers[pid].add(vid)
     if not viewers: return {"viewers": 0, "tags": [], "sounds": [], "posts": []}
     from .private_account import private_ids
-    priv = private_ids(db)   # what a private person tags or plays is not for everybody
+    from .leaving import leaving_ids
+    priv = private_ids(db) | leaving_ids(db)   # what a private person tags or plays is not for everybody
     posts = {p.id: p for p in db.scalars(select(M.Post).where(M.Post.id.in_(list(viewers)), M.Post.hidden == False, M.Post.publish_at.is_(None),  # noqa: E712
                                                              M.Post.audience == "public")) if p.author_id not in priv}
     tag_v, sound_v = defaultdict(set), defaultdict(set)
@@ -60,13 +64,14 @@ def compute(db: Session, hours: int, state: str | None, country: str | None, lim
 def curated(db: Session, tags: list[dict], state: str | None) -> list[dict]:
     c = curation(db); now = M.now_ms(); blocked = {norm(x) for x in c["blocked"]}
     pins = [{"key": norm(p["tag"]), "viewers": None, "pinned": True} for p in c["pinned"]
-            if (not p.get("until") or p["until"] > now) and (not p.get("states") or (state or "").upper() in p["states"])]
+            if (not p.get("until") or p["until"] > now) and (not p.get("states") or hit(state, p["states"]))]
     seen = {p["key"] for p in pins}
     return [p for p in pins if p["key"] not in blocked] + [t for t in tags if t["key"] not in blocked and t["key"] not in seen]
 
 @router.get("/trends/regional")
 def public_trends(state: str | None = Query(None, pattern=r"^[A-Za-z]{2,4}$"), hours: int = Query(24, ge=1, le=168),
                   u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import section_on; section_on(db, u, "discover")      # search stays: it is its own route
     st = (state or u.state or "").upper() or None
     r = compute(db, hours, st, None, 20)
     out = {"state": st, "hours": hours, "tags": curated(db, r["tags"], st)[:20], "sounds": r["sounds"][:10]}
@@ -80,7 +85,7 @@ def admin_trends(state: str | None = Query(None, pattern=r"^[A-Za-z]{2,4}$"), co
     return {"state": state, "country": country, "hours": hours, **r, "curated": curated(db, r["tags"], state)[:50], "minViewers": MIN_VIEWERS}
 
 class Pin(BaseModel):
-    tag: str = Field(min_length=1, max_length=41); states: list[str] | None = Field(default=None, max_length=40); until: int | None = Field(default=None, ge=0)
+    tag: str = Field(min_length=1, max_length=41); states: list[__import__('app.india_types', fromlist=['INState']).INState] | None = Field(default=None, max_length=40); until: int | None = Field(default=None, ge=0)
 class CurationIn(BaseModel):
     pinned: list[Pin] = Field(default_factory=list, max_length=20); blocked: list[str] = Field(default_factory=list, max_length=500)
 

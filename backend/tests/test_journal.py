@@ -4,11 +4,12 @@ from app import models as M
 from app import journal as J
 from app.routes_money import mark_paid
 from tests.conftest import login
+pytestmark = pytest.mark.usefixtures("dated")   # who buys and sells here is an adult; the seed's people have no date
 
 
 def money(c, admin):
     verified_kyc()
-    c.put("/admin/money/settings", json={"money": True, "tips": True, "subscriptions": True, "ads": True, "platformFees": True, "holdDays": 0, "reason": "test setup"}, headers=admin)
+    c.put("/admin/money/settings", json={"money": True, "tips": True, "subscriptions": True, "ads": True, "platformFees": True, "feePercent": 8.0, "holdDays": 0, "reason": "test setup"}, headers=admin)
 
 def paid(kind="tip", creator="usr_riya", amount=10000, ref="x", test_mode=False):
     db = SessionLocal(); o = M.Order(id=M.nid("ord"), user_id="u4", kind=kind, ref_id=ref, creator_id=creator, amount=amount, provider="razorpay", test_mode=test_mode)

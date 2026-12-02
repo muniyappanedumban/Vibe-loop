@@ -6,6 +6,7 @@ from app.crypto_store import encrypt
 from app.db import SessionLocal
 from app import models as M
 from tests.conftest import login
+pytestmark = pytest.mark.usefixtures("dated")   # adults' features; the seed's people have no date
 
 SECRET = "JBSWY3DPEHPK3PXP"
 

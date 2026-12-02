@@ -224,6 +224,8 @@ def publish(lid: str, b: PublishIn, a: M.User = Depends(CFG), db: Session = Depe
     users = sorted(set(b.rolloutUsers) | (set(testers(db)) if b.testers else set()))
     x.rollout_pct, x.rollout_users, x.publish_at, x.published_by = b.rolloutPct, users, b.publishAt, a.id
     x.status = "scheduled" if b.publishAt else "published"
+    from .media_publish import files_in, goes_live
+    for f in files_in(x.spec): goes_live(db, f, x.created_by, "A picture in this layout")      # the maker's own files
     audit(db, a.handle, "blueprint.publish", f"{x.screen}/{x.platform} v{x.version} {x.status} pct={x.rollout_pct}"); db.commit(); return _json(x)
 
 @router.post("/admin/blueprint/{lid}/restore")

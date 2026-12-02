@@ -48,7 +48,7 @@ export function validateSignup(v: SignupInput): Errors<keyof SignupInput> {
   else if (!/^[a-z0-9._]{3,20}$/.test(h)) e.handle = 'Use 3–20 letters, numbers, dots or underscores.';
   if (!isEmail(v.email)) e.email = 'Enter an email address like name@example.com.';
   const p = passwordProblem(v.password); if (p) e.password = p;
-  if (!v.agree) e.agree = 'Please confirm you are at least 13 years old.';
+  if (!v.agree) e.agree = 'Please confirm you are at least 18 years old.';
   return e;
 }
 

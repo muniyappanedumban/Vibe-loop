@@ -1,0 +1,69 @@
+/* R26 · Ads Manager pricing: the ad lines of the ONE price book (section "ads") plus the switch that lets the Ads Manager use them.
+   Edits are price-book drafts, published by a second person (server maker-checker). The switch (ads policy usePriceBook) is OFF by
+   default; while it is OFF the Ads Manager keeps its own policy values (CPM rate, minimum budget) and no bid minimum applies.
+   The amounts are placeholders until the owner sets the real figures; the page says so. */
+import { useCallback, useEffect, useState } from 'react';
+import { api, ApiError, ApprovalPending } from '../api';
+import { KIT } from '../App';
+import type { PriceRow } from './WorkPricing';
+import { AdPlacePrices } from './OwnerPricing';
+
+type Book = { version: number; items: PriceRow[]; drafts: number };
+type Policy = { usePriceBook?: boolean; cpmRate: number; minBudget: number; fromPriceBook?: Record<string, string> };
+const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`;
+/** The lines the Ads Manager reads when the switch is ON (same codes as the server's PRICE_BOOK_KEYS / BID_MIN_CODES). */
+const USED: Record<string, string> = {
+  'ads.cpm_per_1000_valid_impressions': 'Campaign CPM rate', 'ads.minimum_campaign_budget': 'Minimum campaign budget',
+  'ads.cpc_per_valid_click': 'Lowest CPC bid', 'ads.cpv_per_qualified_view': 'Lowest CPV bid',
+};
+
+export function AdsPricing() {
+  const { Card, Pill } = KIT;
+  const [book, setBook] = useState<Book | null>(null); const [pol, setPol] = useState<Policy | null>(null);
+  const [err, setErr] = useState<string | null>(null); const [missing, setMissing] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const [edit, setEdit] = useState<Record<string, string>>({});
+  const load = useCallback(async () => {
+    try { setBook(await api<Book>('/admin/prices')); setPol(await api<Policy>('/admin/ads/policy')); setErr(null); }
+    catch (e) { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) setMissing(true); else setErr((e as Error).message); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  const run = async (f: () => Promise<unknown>, ok: string) => {
+    setBusy(true); setMsg(null);
+    try { await f(); setMsg(ok); await load(); }
+    catch (e) { setMsg((e as Error).message); if (e instanceof ApprovalPending) await load(); } finally { setBusy(false); }
+  };
+
+  if (missing) return <Card title="Ads pricing"><p className="muted">The price book isn't on this server yet, so there is nothing to edit.</p></Card>;
+  if (!book || !pol) return <Card title="Ads pricing"><p className="muted">{err ?? 'Loading…'}</p></Card>;
+  const rows = book.items.filter(i => i.section === 'ads');
+  const on = !!pol.usePriceBook;
+  return (
+    <div className="grid">
+      <Card title="Ads Manager uses the price book" extra={<Pill tone={on ? 'mint' : 'amber'}>{on ? 'ON' : 'OFF'}</Pill>}>
+        <p className="muted">OFF: the Ads Manager keeps its own CPM rate ({rs(pol.cpmRate)} per 1,000) and minimum budget ({rs(pol.minBudget)}), and no bid minimum applies.
+          ON: each live line marked "used" below replaces that value. These amounts are placeholders until the owner sets the real figures.</p>
+        <button className="btn sm prism" disabled={busy} onClick={() => run(() => api('/admin/ads/policy', { method: 'PUT', body: { usePriceBook: !on } }), on ? 'Switched OFF' : 'Switched ON')}>
+          Turn {on ? 'OFF' : 'ON'}</button>
+        {msg ? <p className="muted">{msg}</p> : null}
+      </Card>
+      <Card title={`Ad rate card · price book v${book.version}`}>
+        {rows.length === 0 ? <p className="muted">No ad lines in the price book.</p> : (
+          <table className="tbl"><thead><tr><th>Line</th><th>Price</th><th>Live</th><th>Used by Ads Manager</th><th>Draft</th></tr></thead>
+            <tbody>{rows.map(i => <tr key={i.code}>
+              <td>{i.name}</td><td>{rs(i.price)}</td>
+              <td>{i.active ? <Pill tone="mint">live</Pill> : <Pill tone="muted">off</Pill>}</td>
+              <td>{USED[i.code] ? (on && i.active ? USED[i.code] : <span className="muted">{USED[i.code]} (not in use)</span>) : '—'}</td>
+              <td>{i.draft ? <span className="muted">draft {i.draft.price != null ? rs(i.draft.price) : ''} awaiting publish</span> : (
+                <span className="row">
+                  <input aria-label={`New price for ${i.name} in rupees`} inputMode="decimal" style={{ width: 80 }} value={edit[i.code] ?? ''} onChange={e => setEdit({ ...edit, [i.code]: e.target.value })} />
+                  <button className="btn sm ghost" disabled={busy || !(Number(edit[i.code]) >= 0) || edit[i.code] == null || edit[i.code] === ''}
+                    onClick={() => run(() => api(`/admin/prices/${encodeURIComponent(i.code)}`, { method: 'PUT', body: { price: Math.round(Number(edit[i.code]) * 100) } }), 'Draft saved. Publish it on Work Pricing; a second person approves')}>Save draft</button>
+                </span>)}</td>
+            </tr>)}</tbody></table>)}
+        <p className="muted">Drafts go live only when published and approved by a second person. The server refuses amounts the owner hasn't approved.</p>
+      </Card>
+      <AdPlacePrices />
+    </div>
+  );
+}

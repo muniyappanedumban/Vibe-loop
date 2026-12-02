@@ -3,8 +3,10 @@
 Two switches promised "Only approved followers see your posts": Hush's (profile.social_private, which the server asks) and Glow's
 (social.privacy.privateAccount, which nobody asked). Both count. A stored privateAccount counts until that person turns "private" off themselves,
 which clears both; an app that only echoes its settings can make an account private, never public."""
+from fastapi import HTTPException
 from sqlalchemy import cast, func, or_, select
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.orm import Session
 from . import models as M
 
@@ -12,7 +14,11 @@ from . import models as M
 def is_private(u: M.User | None) -> bool:
     """Read through the column types, so a value that can't be read counts as private (user_json)."""
     if not u: return False
-    return bool((u.profile or {}).get("social_private")) or ((u.social or {}).get("privacy") or {}).get("privateAccount") is True
+    prof, soc = u.profile or {}, u.social or {}
+    if not isinstance(prof, dict) or not isinstance(soc, dict): return True          # unreadable: private
+    pv = soc.get("privacy") or {}
+    if not isinstance(pv, dict): return True
+    return bool(prof.get("social_private")) or pv.get("privateAccount") not in (None, False)   # anything but a plain "no" is private
 
 def private_rows():
     """The same question for many people in SQL. What user_json can't read there counts as private, as above."""
@@ -21,6 +27,32 @@ def private_rows():
                kind(pv).not_in(("object", "null")), kind(pv["privateAccount"]).not_in(("boolean", "null")))
 
 def private_ids(db: Session) -> set[str]: return set(db.scalars(select(M.User.id).where(private_rows())))
+
+def fresh(db: Session, u: M.User, staff: bool = False) -> M.User:
+    """First thing in a route that writes u.profile or u.social: those are one JSON each, written whole, so a save that read them before another one
+    wrote would put the old values back ("private" off again, after a mood). From here on the row is this transaction's and read anew.
+    What was changed on u before this call would be lost: call it first.
+    The account was erased while this one waited: 401, as fresh_settings; no name, bio or birthday is written into what is left of it."""
+    return _taken(db, u, {}, staff)
+
+def _taken(db: Session, u: M.User | None, what: dict, staff: bool, whole: bool = False) -> M.User:
+    """ONE way to take the row for a write: an account that was erased (or is gone) by the time the row is ours is refused, and nothing is written into what is left of it."""
+    gone = lambda: HTTPException(409 if staff else 401, "This account has been deleted")
+    if u is None: raise gone()
+    try: db.refresh(u, with_for_update=True if whole else {"key_share": True}, **what)
+    except InvalidRequestError: db.rollback(); raise gone()      # the row itself is gone
+    if erased(u): db.rollback(); raise gone()
+    return u
+
+def fresh_settings(db: Session, u: M.User, staff: bool = False, whole: bool = False) -> M.User:
+    """Before u.settings is read in order to be written: it is one JSON, written whole, and holds the deletion date, the restriction and every privacy choice. From here on the row is
+    this transaction's and the settings are read anew, so a save that began earlier can't put any of them back. What was set on u before is kept (only the settings are read again).
+    The account was erased while this one waited: 401, and nothing is written into what is left of it (staff: 409).
+    whole: FOR UPDATE at once, when an erasure may follow (raising the lock later would be a circle with whoever points at the person and wants the row)."""
+    if u is not None: db.flush()
+    return _taken(db, u, {"attribute_names": ["settings"]}, staff, whole)
+
+def erased(u: M.User) -> bool: return bool((u.settings or {}).get("deletedAt"))
 
 def set_private(u: M.User, on: bool):
     """The person's own decision, in words that say so: the profile switch or a privacy preset."""

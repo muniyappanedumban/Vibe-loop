@@ -5,6 +5,7 @@ from app import models_ads as A
 from app import ads_auction as AU
 from app.routes_money import mark_paid
 from tests.conftest import login
+pytestmark = pytest.mark.usefixtures("dated")   # who buys and sells here is an adult; the seed's people have no date
 
 DAY = 86_400_000
 
@@ -100,11 +101,13 @@ def test_personalization_off_for_teens_and_opt_out(client, admin, riya):
     advertiser(client, admin, riya, "Interest brand")
     cp = campaign(client, admin, riya, bid={"bidType": "cpm", "maxBid": 30000}, targeting={"interests": ["food"]})
     db = SessionLocal()
-    adult = db.get(M.User, "u5"); adult.social = {**(adult.social or {}), "interests": ["food"]}
+    adult = db.get(M.User, "u5"); adult.social = {**(adult.social or {}), "interests": ["food"]}; adult.profile = {**(adult.profile or {}), "birthDate": "1995-01-01", "teen": False}
     teen = db.get(M.User, "u6"); teen.social = {**(teen.social or {}), "interests": ["food"]}; teen.profile = {**(teen.profile or {}), "teen": True}
     db.commit(); db.close()
     a, t = login(client, "u5@demo.vibeloop.app"), login(client, "u6@demo.vibeloop.app")
-    assert client.get("/me/ad-preferences", headers=a).json()["personalized"] is True
+    assert client.get("/me/ad-preferences", headers=a).json()["personalized"] is False   # never chose: off
+    assert client.get("/ads/slot?place=feed", headers=a).json()["ad"] is None
+    assert client.put("/me/ad-preferences", json={"personalized": True}, headers=a).json()["personalized"] is True
     assert client.get("/ads/slot?place=feed", headers=a).json()["ad"]["campaignId"] == cp["id"]
     tp = client.get("/me/ad-preferences", headers=t).json()
     assert tp["personalized"] is False and tp["canPersonalize"] is False
@@ -115,3 +118,34 @@ def test_personalization_off_for_teens_and_opt_out(client, admin, riya):
     db = SessionLocal(); u = db.get(M.User, "u5")
     c = db.get(A.Campaign, cp["id"]); assert AU.quality(db, c, u, 0.01, AU.settings({})) == AU.quality(db, c, db.get(M.User, "u6"), 0.01, AU.settings({}))  # opted-out adult == teen: interests ignored
     db.close()
+
+
+def test_row1479_the_daily_cap_is_checked_again_when_the_event_is_charged(client, admin, riya):
+    """ONE LIST 1479: a slot served before the day's cap was reached can't charge past it."""
+    from app.routes_advertisers import day
+    setup(client, admin); advertiser(client, admin, riya, "Capped daily")
+    cp = campaign(client, admin, riya, bid={"bidType": "cpm", "maxBid": 50000}, dailyCap=100)
+    viewers = [login(client, f"u{i}@demo.vibeloop.app") for i in (5, 6)]
+    slots = [client.get("/ads/slot?place=feed", headers=v).json()["ad"] for v in viewers]   # both served while nothing was spent
+    assert all(s and s["campaignId"] == cp["id"] for s in slots)
+    def spent(cost):
+        with SessionLocal() as db:
+            db.add(A.AdEvent(campaign_id=cp["id"], user_id="usr_riya", kind="impression", dedupe=f"t:{cost}:{M.now_ms()}", cost=cost, day=day(M.now_ms()))); db.commit()
+    p = AU.unseal(slots[0]["token"], cp["id"], "u5", 3600, M.now_ms())["p"]
+    spent(100 - min(p, 100) // 2 if p > 1 else 99)                       # less than one full charge is left today
+    left = 100 - (100 - min(p, 100) // 2 if p > 1 else 99)
+    ev = client.post(f"/ads/campaigns/{cp['id']}/event", json={"type": "impression", "token": slots[0]["token"]}, headers=viewers[0]).json()
+    assert ev["counted"] and ev["cost"] == min(p, left)                    # charged only up to the cap
+    ev2 = client.post(f"/ads/campaigns/{cp['id']}/event", json={"type": "impression", "token": slots[1]["token"]}, headers=viewers[1]).json()
+    assert ev2 == {"counted": False, "reason": "daily cap reached"}       # the cap is full: nothing more today
+    with SessionLocal() as db:
+        from sqlalchemy import func, select
+        assert db.scalar(select(func.sum(A.AdEvent.cost)).where(A.AdEvent.campaign_id == cp["id"], A.AdEvent.day == day(M.now_ms()))) <= 100
+
+
+@pytest.fixture(autouse=True)
+def _admin_personalization_on(monkeypatch):
+    """R32 (1 Dec): personalised ads are the admin's switch, OFF by default (tests/test_personalized_admin_only.py).
+    These cases test the per-person rules that apply once the admin has it on."""
+    from app import ads_auction
+    monkeypatch.setattr(ads_auction, "admin_personalization_on", lambda db=None: True)

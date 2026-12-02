@@ -87,12 +87,13 @@ def get_captions(pid: str, u: M.User = Depends(current_user), db: Session = Depe
 class Cap(BaseModel):
     text: str = Field(min_length=1, max_length=MAX_TEXT); at: float = Field(ge=0, le=3600); until: float | None = Field(default=None, ge=0, le=3600)
     align: Literal["left", "center", "right"] = "center"; style: Literal["pop", "clean", "neon"] = "clean"
+    alt: str | None = Field(default=None, max_length=MAX_TEXT)   # R49: a second line (e.g. Tanglish under Tamil) for bilingual captions
 class CapsIn(BaseModel): captions: list[Cap] = Field(max_length=MAX_SEGMENTS)
 
 @router.put("/posts/{pid}/captions")
 def put_captions(pid: str, b: CapsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = _video_post(db, pid, u)
-    caps = sorted(({**c.model_dump(exclude_none=True), "text": c.text.strip()} for c in b.captions), key=lambda c: c["at"])
+    caps = sorted(({**c.model_dump(exclude_none=True), "text": c.text.strip(), **({"alt": c.alt.strip()} if c.alt and c.alt.strip() else {})} for c in b.captions), key=lambda c: c["at"])
     p.edit = {**(p.edit or {}), "captions": caps}; audit(db, u.handle, "captions.edit", f"{p.id} {len(caps)}"); db.commit()
     return {"captions": caps}
 

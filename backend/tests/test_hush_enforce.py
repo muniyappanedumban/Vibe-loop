@@ -83,3 +83,26 @@ def test_mood_media_private_to_audience(client, riya):
 def test_media_corp_cross_origin(client, riya):
     img = upload_png(client, riya)
     r = client.get(img, headers=riya); assert r.status_code == 200 and r.headers["cross-origin-resource-policy"] == "cross-origin"
+
+
+def test_row1475_unknown_callers_ring_silently_when_asked(client, riya, monkeypatch):
+    """ONE LIST 1475: "silence unknown callers": a caller who isn't a friend still gets through when allowed, but the invite says silent and no push is sent.
+    Friends always ring normally. Off by default."""
+    from app import calls
+    assert client.patch("/me/hush-settings", headers=riya, json={"silenceUnknown": True}).json()["settings"]["silenceUnknown"] is True
+    assert client.patch("/me/hush-settings", headers=riya, json={"silenceUnknown": "loud"}).status_code == 422
+    with SessionLocal() as db:
+        r, a = db.get(M.User, "usr_riya"), db.get(M.User, "u1")
+        set_hush("u1", silenceUnknown=False); db.expire_all(); assert calls.silenced(db, r, a) is False                 # off by default / switched off
+        set_hush("u1", silenceUnknown=True); db.expire_all(); assert calls.silenced(db, r, a) is False                  # a friend rings normally
+        monkeypatch.setattr(calls, "are_friends", lambda db, x, y: False); assert calls.silenced(db, r, a) is True      # anybody else: silent
+    monkeypatch.undo(); pushed = []
+    from app import push
+    monkeypatch.setattr(push, "queue", lambda *a, **k: pushed.append(a)); monkeypatch.setattr(calls, "silenced", lambda db, x, y: True)
+    a1 = u(client, "u1")
+    with client.websocket_connect(f"/ws?token={tok(a1)}") as cws, client.websocket_connect(f"/ws?token={tok(riya)}") as rws:
+        recv_until(cws, "hello"); recv_until(rws, "hello")
+        rws.send_json({"type": "call.invite", "callId": "call_s1", "to": "u1", "media": "audio", "sdp": "v=0"})
+        assert recv_until(rws, "call.ringing")["callId"] == "call_s1"
+        assert recv_until(cws, "call.invite")["silent"] is True
+    set_hush("u1", silenceUnknown=False)

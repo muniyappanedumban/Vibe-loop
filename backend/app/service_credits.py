@@ -11,7 +11,7 @@ Balance = append-only entries (idempotent by `idem`), split into available and r
   capture  −reserved             hold spent
   spend    −available            immediate spend (quote paid with credits)
   adjust   ±available            staff correction (finance.write; maker-checker "adjustment")
-Every movement takes a row lock on the person's credit_accounts row, so two requests can't spend the same credit.
+Every movement takes a row lock on the person's service_credit_accounts row, so two requests can't spend the same credit.
 Limits: balance cap (MAX_BALANCE) so this never works as a stored-value wallet; a frozen account can't spend or top up.
 
   GET  /me/credits                                   available, reserved, frozen, recent entries
@@ -36,13 +36,13 @@ KINDS = ("topup", "reserve", "release", "capture", "spend", "adjust")
 
 
 class CreditAccount(Base):
-    __tablename__ = "credit_accounts"
+    __tablename__ = "service_credit_accounts"
     user_id: Mapped[str] = mapped_column(String(40), primary_key=True)
     frozen: Mapped[bool] = mapped_column(Boolean, default=False); freeze_reason: Mapped[str] = mapped_column(String(200), default="")
     at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
 
 class CreditEntry(Base):
-    __tablename__ = "credit_entries"
+    __tablename__ = "service_credit_entries"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[str] = mapped_column(String(40), index=True); kind: Mapped[str] = mapped_column(String(8))
     available: Mapped[int] = mapped_column(Integer, default=0); reserved: Mapped[int] = mapped_column(Integer, default=0)  # deltas

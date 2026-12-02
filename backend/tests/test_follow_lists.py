@@ -13,4 +13,4 @@ def test_follow_lists(client, riya, admin):
     client.post(f"/edges/block/{ad}", headers=riya)
     assert client.get(f"/users/{me}/followers", headers=admin).status_code == 404
     assert ad not in [x["id"] for x in client.get(f"/users/{me}/followers", headers=riya).json()["items"]]
-    client.post(f"/edges/block/{ad}", headers=riya)   # toggle back
+    client.post(f"/edges/block/{ad}", headers=riya, json={"on": False})   # said in words: a bare repeat doesn't unblock

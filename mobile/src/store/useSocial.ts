@@ -1,12 +1,14 @@
+import { owned } from '../lib/ownedStore';
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { uid, HOUR, DAY } from '../lib/util';
 import { bg, replacePost, replaceChat } from '../lib/sync';
+import { resolveAuthor, type Author } from '../lib/authors';
 
 export type Creator = { id: string; name: string; handle: string; hue: number; city: string; badge?: boolean; bio: string; followers: number };
-export type Post = { id: string; by: string; kind: 'photo' | 'carousel' | 'thought' | 'motion' | 'audio'; text: string; hue: number; slides?: number; mood: string; interest: string; place?: string; at: number; reactions: Record<string, number>; comments: { by: string; text: string; mediaUrl?: string | null; moji?: number | null }[]; shares: number; views: number; mine?: boolean; bg?: string;
+export type Post = { authors?: Record<string, Author>; id: string; by: string; reactionsHidden?: boolean; likesOff?: boolean; commentsOff?: boolean; kind: 'photo' | 'carousel' | 'thought' | 'motion' | 'audio'; text: string; hue: number; slides?: number; mood: string; interest: string; place?: string; at: number; reactions: Record<string, number>; comments: { by: string; text: string; mediaUrl?: string | null; moji?: number | null }[]; shares: number; views: number; mine?: boolean; bg?: string;
   mediaUrl?: string | null; lens?: string | null; lat?: number | null; lng?: number | null; tags?: string[]; collab?: string | null; sound?: string | null; audience?: string;
   media?: { url: string; kind: 'image' | 'video' }[]; publishAt?: number | null; scheduled?: boolean; mediaKind?: string | null; edit?: any;
   canvas?: { audio?: { url: string; title?: string; durationSec?: number | null }; caption?: { text: string; color: string; y: number }; photos?: (any | null)[]; stickers?: any[]; drawing?: any[] } | null };
@@ -117,8 +119,9 @@ export const useSocial = create<S & A>()(persist(immer(set => ({
   doneLesson: id => { set(s => { s.lessons = s.lessons.includes(id) ? s.lessons.filter(x => x !== id) : [...s.lessons, id]; }); prefs(); },
   remind: id => { bg('POST', `/edges/remind/${id}`); set(s => { s.reminders = s.reminders.includes(id) ? s.reminders.filter(x => x !== id) : [...s.reminders, id]; }); },
   setMood: id => { set(s => { s.profileMood = id; }); prefs(); }, setBio: b => { set(s => { s.bio = b; }); prefs(); },
-})), { name: 'vibeloop-social-v1', storage: createJSONStorage(() => AsyncStorage) }));
-export const creator = (id: string) => useSocial.getState().creators.find(c => c.id === id) ?? CREATORS.find(c => c.id === id) ?? { id, name: id === 'me' ? 'You' : 'Unknown', handle: id === 'me' ? '@you' : '@unknown', hue: 280, city: '', bio: '', followers: 0 };
+})), { name: 'vibeloop-social-v1', storage: createJSONStorage(() => AsyncStorage), ...owned<any>(() => useSocial.setState(useSocial.getInitialState(), true)) }));
+/** `sent` = the authors map that came with the post/Blink (server); used when the account isn't in the creators list. */
+export const creator = (id: string, sent?: Record<string, Author> | null): any => resolveAuthor(id, useSocial.getState().creators, sent) ?? CREATORS.find(c => c.id === id) ?? { id, name: id === 'me' ? 'You' : 'Unknown', handle: id === 'me' ? '@you' : '@unknown', hue: 280, city: '', bio: '', followers: 0 };
 export const compact = (n: number) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : String(n));
 /** Follow button label honouring Follow Knocks (private accounts): Following / Requested / Follow. */
 export const followLabel = (s: { following: string[]; requested?: string[] }, id: string) => (s.following.includes(id) ? 'Following' : (s.requested ?? []).includes(id) ? 'Requested' : 'Follow');

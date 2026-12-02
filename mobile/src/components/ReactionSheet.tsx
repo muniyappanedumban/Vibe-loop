@@ -1,4 +1,6 @@
 // Full reaction library picker: 1000 VibeMoji (Glow) or 1000 BubbleMoji (Hush), searchable, lazily rendered small.
+import { t as $t } from '../lib/config';
+import { MoModal } from '../lib/motion';
 import React, { useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { catalogOn, itemId } from '../lib/catalog10k';
@@ -19,12 +21,12 @@ export function ReactionSheet({ kind, open, onClose, onPick }: { kind: 'vibe' | 
   const all = kind === 'vibe' ? VIBEMOJI : BUBBLEMOJI; const cats = useMemo(() => Array.from(new Set(all.map(m => m.category))), [all]);
   const list = useMemo(() => all.filter(m => (!muteOn || q || !muted.includes(m.category)) && (!q || (m.name + ' ' + m.category).toLowerCase().includes(q.toLowerCase()))), [kind, q, muted, muteOn]);
   return (
-    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable accessibilityRole="button" style={s.backdrop} onPress={onClose} accessibilityLabel="Close reactions" />
+    <MoModal visible={open} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable accessibilityRole="button" style={s.backdrop} onPress={onClose} accessibilityLabel={$t("app.components.ReactionSheet.close_reactions", "Close reactions")} />
       <View style={s.sheet}>
         <View style={s.grab} />
         <Text style={s.title}>{kind === 'vibe' ? 'VibeMoji' : 'BubbleMoji'} · {list.length}</Text>
-        <TextInput value={q} onChangeText={setQ} placeholder="Search 1000 reactions" placeholderTextColor="#999" style={s.search} />
+        <TextInput value={q} onChangeText={setQ} placeholder={$t("app.components.ReactionSheet.search_1000_reactions", "Search 1000 reactions")} placeholderTextColor="#999" style={s.search} />
         {muteOn ? <Pressable onPress={() => setPacks(!packs)} accessibilityRole="button" style={{ marginBottom: 8 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{packs ? 'Done' : `Choose packs${muted.length ? ` · ${muted.length} hidden` : ''}`}</Text></Pressable> : null}
         {packs ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>{cats.map(c => <Pressable key={c} onPress={() => toggle(c)} accessibilityRole="checkbox" accessibilityState={{ checked: !muted.includes(c) }}
           style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: muted.includes(c) ? '#EEE' : C.violetSoft }}><Text style={{ color: muted.includes(c) ? '#999' : C.ink, fontWeight: '600' }}>{muted.includes(c) ? `${c} (hidden)` : c}</Text></Pressable>)}</View> : null}
@@ -36,7 +38,7 @@ export function ReactionSheet({ kind, open, onClose, onPick }: { kind: 'vibe' | 
               {kind === 'vibe' ? <VibeMoji id={item.id} size={34} /> : <BubbleMoji id={item.id} size={34} />}
             </Pressable>)} />
       </View>
-    </Modal>
+    </MoModal>
   );
 }
 const s = StyleSheet.create({

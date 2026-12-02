@@ -6,19 +6,21 @@
 // ("undefined", "NaN", "[object Object]", a stack trace); or, in slow mode, shows nothing at all while it waits.
 // Build first: cd mobile && EXPO_PUBLIC_API_URL=<api> npx expo export --platform web --output-dir dist
 //   API_URL=http://127.0.0.1:8793 node scripts/states-audit.mjs [report.json]     (SCREENS=Home,Chats to limit)
+import { assertLocal, lockToLocal } from './local-only.mjs';
+import { onlyReachable } from './web-target.mjs';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); const dist = path.join(root, 'mobile/dist');
-const API = process.env.API_URL || 'http://127.0.0.1:8000';
+const API = process.env.API_URL || 'http://127.0.0.1:8000'; assertLocal(API);
 const { chromium } = createRequire(path.join(root, 'landing/package.json'))('playwright');
 const srv = http.createServer((q, r) => { let p = path.join(dist, q.url.split('?')[0]); if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(dist, 'index.html');
   r.writeHead(200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : p.endsWith('.html') ? 'text/html' : 'application/octet-stream' }); fs.createReadStream(p).pipe(r); }).listen(4191);
 const base = 'http://localhost:4191';
 const all = [...fs.readFileSync(path.join(root, 'mobile/src/navigation/routes.ts'), 'utf8').matchAll(/name: '([A-Za-z0-9]+)'(?:, folder: '[^']*')?(?:, query: '([^']*)')?/g)].map(m => ({ name: m[1], query: m[2] || '' }));
 const only = process.env.SCREENS ? new Set(process.env.SCREENS.split(',')) : null;
-const screens = all.filter(s => !only || only.has(s.name)).filter(s => !['Onboarding', 'SignIn'].includes(s.name));
+const screens = onlyReachable(all.filter(s => !only || only.has(s.name)).filter(s => !['Onboarding', 'SignIn'].includes(s.name)), s => s.name, s => s.query);
 const HUSH = /^(Chat|Chats|Friends|Vibes|Towns|Town|Hush|Call|Group|Channel|Status|MyCode|Starred|Lock)/;
 const JUNK = /\bundefined\b|\bNaN\b|\[object Object\]|Traceback|TypeError:|at [A-Za-z]+ \(/;
-const b = await chromium.launch({ channel: 'chrome' }); const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const pg = await ctx.newPage();
+const b = await chromium.launch({ channel: 'chrome' }); const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const lock = await lockToLocal(ctx); const pg = await ctx.newPage();
 let mode = 'pass'; let errs = [];
 pg.on('pageerror', e => errs.push(String(e.message).slice(0, 120)));
 await pg.route(`${API}/**`, async route => {
@@ -52,7 +54,7 @@ try {
     }
     mode = 'pass'; out[s.name] = r;
   }
-} finally { await b.close(); srv.close(); }
+} finally { if (!lock.check()) { await b.close(); process.exit(2); } await b.close(); srv.close(); }
 const n = Object.keys(out).length;
 console.log(`checked ${n} screens x 2 modes; ${fails.length} problems; ${Object.values(out).filter(r => r.error === 'ok' && r.slow === 'ok').length} screens fine in both`);
 for (const f of fails) console.log('  ' + f);

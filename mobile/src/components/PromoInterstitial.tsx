@@ -2,6 +2,8 @@
 // after Home is on screen. Skippable after skipAfterSec with a visible countdown; non-skippable only if the server
 // enables it (owner: ≤6 s, ≤2/day — server-enforced) and the app still caps it at 6 s. Never: in Hush, for teens,
 // over calls/sign-in/payments/security screens, or when the kill switch is on. Always labelled.
+import { t as $t } from '../lib/config';
+import { MoModal } from '../lib/motion';
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, View, Text, Pressable, Image } from 'react-native';
 import { Btn } from './UI';
@@ -51,16 +53,16 @@ export function PromoInterstitial() {
   const media = it.media?.url ? (it.media.url.startsWith('/') ? useSession.getState().apiUrl + it.media.url : it.media.url) : null;
   const label = it.labelText ?? it.label ?? 'Sponsored';
   return (
-    <Modal visible animationType="fade" onRequestClose={() => { if (it.skippable && left === 0) close('close'); }}>
+    <MoModal visible animationType="fade" onRequestClose={() => { if (it.skippable && left === 0) close('close'); }}>
       <View style={{ flex: 1, backgroundColor: '#000' }}>
         {media ? (it.media!.kind === 'video' ? <VideoClip uri={media} h={9999} sound active /> : <Image source={{ uri: media }} style={{ flex: 1 }} resizeMode="cover" />) : null}
         <View style={{ position: 'absolute', top: 52, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View style={{ backgroundColor: 'rgba(255,255,255,0.9)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 }}><Text style={{ fontSize: 11, fontWeight: '800', color: '#111' }}>{label.toUpperCase()}{it.brand?.name && !label.toLowerCase().includes(it.brand.name.toLowerCase()) ? ` · ${it.brand.name}` : ''}</Text></View>
           <View style={{ flex: 1 }} />
           {it.skippable ? (left > 0
-            ? <View accessibilityLiveRegion="polite" style={pill}><Text style={pillT}>Skip in {left}</Text></View>
-            : <Pressable onPress={() => close('skip')} accessibilityRole="button" accessibilityLabel="Skip ad" style={pill}><Text style={pillT}>Skip ›</Text></Pressable>)
-            : <View accessibilityLiveRegion="polite" style={pill}><Text style={pillT}>Ad · {left}s</Text></View>}
+            ? <View accessibilityLiveRegion="polite" style={pill}><Text style={pillT}>{$t("app.components.PromoInterstitial.skip_in", "Skip in")} {left}</Text></View>
+            : <Pressable onPress={() => close('skip')} accessibilityRole="button" accessibilityLabel={$t("app.components.PromoInterstitial.skip_ad", "Skip ad")} style={pill}><Text style={pillT}>{$t("app.components.PromoInterstitial.skip", "Skip ›")}</Text></Pressable>)
+            : <View accessibilityLiveRegion="polite" style={pill}><Text style={pillT}>{$t("app.components.PromoInterstitial.ad", "Ad ·")} {left}s</Text></View>}
         </View>
         <View style={{ position: 'absolute', left: 16, right: 16, bottom: 48 }}>
           {it.title ? <Text style={{ color: '#fff', fontSize: 24, fontWeight: '800' }}>{it.title}</Text> : null}
@@ -68,7 +70,7 @@ export function PromoInterstitial() {
           {it.cta ? <Btn title={it.cta.label} style={{ marginTop: 14 }} onPress={() => close('click')} /> : null}
         </View>
       </View>
-    </Modal>
+    </MoModal>
   );
 }
 const pill = { backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 } as const;

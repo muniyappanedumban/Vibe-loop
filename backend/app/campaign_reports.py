@@ -16,7 +16,7 @@ from . import models as M
 from . import models_ads as A
 
 from .routes_ad_measure import K_MIN  # same suppression rule as aggregate ad insights (groups under 20 people)
-INVALID_REASONS = ("token", "duplicate", "session_cap", "no_impression", "no_view", "inactive", "budget", "funds")
+INVALID_REASONS = ("token", "duplicate", "session_cap", "no_impression", "no_view", "inactive", "budget", "funds", "daily_cap")
 
 
 def record_invalid(db: Session, cid: str, uid: str, reason: str, now: int):
@@ -84,3 +84,23 @@ def to_csv(r: dict) -> str:
         w.writerow([]); w.writerow([dim, "viewers"])
         for x in rows: w.writerow([x["key"], x["viewers"]])
     return f.getvalue()
+
+
+# ---------------------------------------------------------------- R62 time-window report (vibeloop5; web: vibeloop3)
+WINDOWS = {"1h": 3600_000, "24h": 86_400_000, "7d": 7 * 86_400_000, "all": None}
+
+def window_report(db: Session, c: A.Campaign, window: str, now: int | None = None) -> dict:
+    """One campaign over the last hour / day / week / its whole life, from the delivery events (no new store).
+    reach = distinct people who saw it; it is hidden (null) under K_MIN and otherwise rounded DOWN to a multiple of 5, so neither a
+    small group nor the difference between two windows can single out a person. Money in paise: cpm per 1,000 impressions, cpc per click."""
+    now = now or M.now_ms(); span = WINDOWS[window]; since = None if span is None else now - span
+    w = [A.AdEvent.campaign_id == c.id] + ([A.AdEvent.at >= since] if since is not None else [])
+    kinds = dict(db.execute(select(A.AdEvent.kind, func.count()).where(*w).group_by(A.AdEvent.kind)).all())
+    spend = int(db.scalar(select(func.coalesce(func.sum(A.AdEvent.cost), 0)).where(*w, A.AdEvent.kind != "invalid")) or 0)
+    people = int(db.scalar(select(func.count(func.distinct(A.AdEvent.user_id))).where(*w, A.AdEvent.kind == "impression", A.AdEvent.user_id.isnot(None), A.AdEvent.user_id != "")) or 0)
+    imp, clicks, views = int(kinds.get("impression", 0)), int(kinds.get("click", 0)), int(kinds.get("view", 0))
+    reach = None if people < K_MIN else people - people % 5
+    return {"window": window, "from": since, "to": now, "reach": reach, "impressions": imp, "clicks": clicks, "videoViews": views,
+            "frequency": round(imp / reach, 2) if reach else None, "spend": spend,
+            "cpm": round(spend * 1000 / imp) if imp else None, "cpc": round(spend / clicks) if clicks else None,
+            "reachNote": f"Reach under {K_MIN} people is hidden, and reach is rounded down to a multiple of 5."}

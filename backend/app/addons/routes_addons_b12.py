@@ -8,16 +8,18 @@
   Creator Milestones   cards at 100 / 1k / 10k followers, computed from follow edges; fans congratulate once with a note.
 """
 from datetime import datetime, timezone
+from ..activity import today_date as _today_date  # one India-day helper (DUP-backend-1)
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, Text, JSON, ForeignKey, UniqueConstraint, select, func
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db
+from ..v2common import by_itself
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
 from ..routes_addons import on, need, push, who, DAY
-from ..v2common import blocked_between
+from ..leaving import blocked_between
 
 router = APIRouter()
 from ..perms import perm
@@ -123,14 +125,15 @@ class B12Congrats(Base):
 # =====================================================================
 # Shared helpers
 # =====================================================================
-def today() -> str: return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+def today() -> str: from ..activity import today as _t; return _t()      # one India-day helper for every daily key (DUP-backend-1, F-DAY)
 def gone(x, name: str):
     if not x: raise HTTPException(404, f"{name} not found")
     return x
 def blocked_ids(db: Session, uid: str) -> set[str]:
     """Everyone I blocked + everyone who blocked me — hidden both ways."""
-    a = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == uid, M.Edge.kind == "block")))
-    return a | set(db.scalars(select(M.Edge.user_id).where(M.Edge.target == uid, M.Edge.kind == "block")))
+    from ..leaving import away_ids
+    from ..v2common import pending_deletion_ids   # also covers deactivated accounts (deactivate branch)
+    return away_ids(db, uid) | (pending_deletion_ids(db) - {uid})
 def not_restricted(u: M.User):
     from ..routes_trust import assert_not_restricted
     assert_not_restricted(u)
@@ -143,7 +146,7 @@ def own_image(db: Session, url: str, u: M.User) -> str:
     mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
     if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the photo first")
     if mf.kind != "image": raise HTTPException(400, "Pick a photo, not a video or file")
-    if mf.view_once: raise HTTPException(400, "Snap media can't be reused")
+    if mf.view_once: raise HTTPException(400, "Zap media can't be reused")
     if mf.scan_status == "blocked": raise HTTPException(400, "This photo can't be shared")
     from ..routes_media import mark_public
     mark_public(db, url, u); return url
@@ -469,10 +472,14 @@ def doodle_json(db: Session, d: B12Doodle, u: M.User) -> dict:
 def doodle_day(day: str | None = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_DOO, "Daily Doodle Prompt"); d = day or today()
     if d > today(): raise HTTPException(400, "That day hasn't happened yet")
-    bl = blocked_ids(db, u.id)
+    from ..leaving import away_ids
+    bl = away_ids(db, u)   # blocked either way, or leaving (test_leaving_sweep)
     q = select(B12Doodle).where(B12Doodle.day == d).order_by(B12Doodle.at.desc()).limit(100)
     if bl: q = q.where(B12Doodle.user_id.not_in(bl))
     rows = db.scalars(q).all(); mine = db.scalar(select(B12Doodle).where(B12Doodle.day == d, B12Doodle.user_id == u.id))
+    from ..leaving import gone_for   # suspended and erased authors too (test_leaving_sweep slice 2)
+    people = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({x.user_id for x in rows} or {""})))}
+    rows = [x for x in rows if x.user_id == u.id or not gone_for(u, people.get(x.user_id))]
     return {"day": d, "today": d == today(), "word": word_for(db, d)[0], "mine": doodle_json(db, mine, u) if mine else None,
             "gallery": [doodle_json(db, x, u) for x in sorted(rows, key=lambda x: -len(x.likes or []))]}
 
@@ -506,6 +513,7 @@ F_MS = "addons.glow.creatorMilestones"
 THRESHOLDS = (100, 1_000, 10_000)
 class CongratsIn(BaseModel): note: str = Field(default="", max_length=140)
 
+@by_itself
 def detect(db: Session, uids: list[str]) -> int:
     """Record a card for every follower threshold each creator has crossed (computed from follow edges). Cards stay once earned."""
     if not uids: return 0
@@ -585,7 +593,7 @@ class WordIn(BaseModel): day: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$"); word:
 @router.get("/admin/addons/b12/doodle-words")
 def admin_words(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     from datetime import timedelta
-    base = datetime.now(timezone.utc).date(); days = [(base + timedelta(days=i)).isoformat() for i in range(-7, 15)]
+    base = _today_date(); days = [(base + timedelta(days=i)).isoformat() for i in range(-7, 15)]
     counts = dict(db.execute(select(B12Doodle.day, func.count()).where(B12Doodle.day.in_(days)).group_by(B12Doodle.day)).all())
     return [{"day": d, "word": word_for(db, d)[0], "custom": word_for(db, d)[1], "doodles": counts.get(d, 0)} for d in days]
 

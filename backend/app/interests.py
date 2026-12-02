@@ -122,6 +122,7 @@ class MineIn(BaseModel):
 
 @router.put("/me/interests")
 def put_mine(b: MineIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)   # writes u.social (mirror): take the row first, as every profile/social writer does
     ensure(db); s = settings(db)
     if len(b.interests) > s["maxPerUser"]: raise HTTPException(400, f"Pick at most {s['maxPerUser']}")
     allowed = {x["id"] for t in catalog(db, b.module, "en", u.state or None) for x in [t, *t["children"]]}
@@ -144,6 +145,7 @@ def put_mine(b: MineIn, u: M.User = Depends(current_user), db: Session = Depends
 
 @router.delete("/me/interests")
 def reset_mine(module: Literal["glow", "hush"] = Query(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     n = db.execute(delete(UserInterest).where(UserInterest.user_id == u.id, UserInterest.module == module)).rowcount
     if module == "glow": u.social = {**(u.social or {}), "interests": []}
     db.commit(); return {"deleted": n}

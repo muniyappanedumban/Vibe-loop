@@ -4,6 +4,8 @@ from app.db import SessionLocal
 from app import models as M
 from tests.conftest import login
 from tests.test_adworks import on, business, fund, post, campaign, fake_provider  # noqa: F401
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # who buys and sells here is an adult; the seed's people have no date
 
 
 def live(client, admin, riya):

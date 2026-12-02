@@ -91,3 +91,54 @@ def test_settlement_compare(client, admin):
     assert ("amount_mismatch", wrong) in kinds and ("unpaid_in_ledger", unpaid) in kinds and ("missing_in_ledger", "ord_ghost") in kinds
     assert ("duplicate_in_settlement", ok) in kinds and ("missing_in_settlement", missing) in kinds
     assert run["summary"]["matched"] == 1
+
+
+def test_a_refund_is_settled_once_when_two_settle_it_at_the_same_moment(client, admin):
+    """vibeloop5's sweep (LOW): staff settling by hand while the provider's webhook arrives. The second waits for the first's row lock, then finds it
+    settled: one 200 and one 409 (never a 500 from the ledger's unique key), one reversal in the ledger."""
+    import threading, time
+    import pytest
+    from app.db import engine
+    if engine.dialect.name != "postgresql": pytest.skip("row locks: Postgres only")
+    from app import routes_recon as RR
+    from app.ledger import LedgerEntry
+    oid = _order(amount=10000); rid = client.post("/admin/money/refunds", json={"orderId": oid, "reason": "late"}, headers=admin).json()["id"]
+    out = []
+    with SessionLocal() as hold:
+        RR.locked_refund(hold, rid)                         # the webhook's transaction (order, then refund), stopped while it holds them
+        t = threading.Thread(target=lambda: out.append(client.put(f"/admin/money/refunds/{rid}", json={"status": "processed", "providerRef": "rf_hand"}, headers=admin).status_code))
+        t.start(); time.sleep(0.6); assert not out, "the manual settle must wait for the refund's lock"
+        RR.on_refund_event(hold, "razorpay", {"refundId": rid, "status": "processed", "ref": "rf_hook"}); hold.commit()
+    t.join(20); assert out == [409], out
+    with SessionLocal() as db:
+        assert db.get(R.Refund, rid).provider_ref == "rf_hook" and db.get(R.Refund, rid).status == "processed"   # (this bare order has no sale entries, so the reversal may be empty)
+        assert len({e.idem for e in db.query(LedgerEntry).filter(LedgerEntry.idem.like(f"refund:{rid}:%"))}) == db.query(LedgerEntry).filter(LedgerEntry.idem.like(f"refund:{rid}:%")).count()
+
+
+def test_sync_holds_no_refund_lock_while_it_asks_the_provider(client, admin, monkeypatch):
+    """vibeloop2's MEDIUM on 3c7eaebe: while the sync waits on the provider's network call, no refund row may be locked,
+    or a webhook / manual settle for an earlier refund would wait behind seconds of network I/O."""
+    import pytest
+    from sqlalchemy import text
+    from app.db import engine
+    if engine.dialect.name != "postgresql": pytest.skip("row locks: Postgres only")
+    from app import routes_recon as RR, routes_integrations as RI
+    from app.providers import razorpay
+    rids = []
+    for _ in range(2):
+        oid = _order(amount=10000); rid = client.post("/admin/money/refunds", json={"orderId": oid, "reason": "late"}, headers=admin).json()["id"]
+        with SessionLocal() as db: x = db.get(R.Refund, rid); x.status, x.provider_ref = "processing", f"rfnd_{rid}"; db.commit()   # sent: the gateway's refund id is known, so the sync asks refund_status
+        rids.append(rid)
+    blocked = []
+    def status(cfg, ref):
+        with SessionLocal() as other:   # what a webhook would do right now: take each refund's lock without waiting
+            for rid in rids:
+                try: other.execute(text("SELECT id FROM refunds WHERE id = :i FOR UPDATE NOWAIT"), {"i": rid}).all()
+                except Exception: blocked.append(rid); other.rollback()
+            other.rollback()
+        return "processed"
+    monkeypatch.setattr(RI, "get_config", lambda db, p: {"keyId": "k", "keySecret": "s"})
+    monkeypatch.setattr(razorpay, "refund_status", status)
+    with SessionLocal() as db:
+        done = RR.sync_processing(db); db.commit()
+    assert done["settled"] >= 2 and blocked == [], (done, blocked)

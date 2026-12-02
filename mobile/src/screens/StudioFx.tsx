@@ -1,6 +1,7 @@
 // Studio effects (API backend/app/studio_fx.py; switch videoRender): waveform video from audio, image-to-motion,
 // freeze-frame with reaction zoom, lower-third title and animated counter. The server renders a real MP4 from your own
 // uploads; nothing is faked on the phone. Exports never upscale: higher sizes are offered only when your file has them.
+import { t as $t } from '../lib/config';
 import React, { useState } from 'react';
 import { View, Text } from 'react-native';
 import { T } from '../theme/tokens';
@@ -59,7 +60,7 @@ export function StudioFx({ navigation }: any) {
   };
   const post = () => call('POST', '/posts', { kind: 'photo', text: caption.trim() || 'New Flick', mediaUrl: out }).then(() => { show('Posted'); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err'));
   return (<View style={{ flex: 1 }}><Screen>
-    <Header title="Studio effects" sub="Rendered for real on the server" />
+    <Header title={$t("app.screens.StudioFx.studio_effects", "Studio effects")} sub={$t("app.screens.StudioFx.rendered_for_real_on_the_server", "Rendered for real on the server")} />
     <Card style={{ marginBottom: 10 }}>
       {OPS.map(([k, t, d]) => <Chip key={k} label={t} active={op === k} onPress={() => { setOp(k); setSrc(null); setOut(null); }} />)}
       <Text style={[T.small, { marginTop: 6 }]}>{OPS.find(o => o[0] === op)![2]}</Text>
@@ -69,19 +70,19 @@ export function StudioFx({ navigation }: any) {
       {src ? <Text style={[T.small, { marginTop: 4 }]}>{src.name}</Text> : null}
       {op === 'audiogram' ? <Btn small kind="ghost" title={img ? 'Change cover photo' : 'Add a cover photo (optional)'} onPress={pickCover} style={{ marginTop: 6 }} /> : null}
       {op === 'motion' ? <><View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>{(['zoom', 'pan', 'parallax'] as const).map(e => <Chip key={e} label={e} active={effect === e} onPress={() => setEffect(e)} />)}</View>
-        <Field value={secs} onChangeText={setSecs} placeholder="Seconds (3–15)" keyboardType="number-pad" maxLength={2} /></> : null}
+        <Field value={secs} onChangeText={setSecs} placeholder={$t("app.screens.StudioFx.seconds_3_15", "Seconds (3–15)")} keyboardType="number-pad" maxLength={2} /></> : null}
       {op === 'frame' ? <><View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>{(['polaroid', 'film', 'border', 'split2'] as const).map(k => <Chip key={k} label={k === 'split2' ? 'Side by side' : k} active={style === k} onPress={() => setStyle(k)} />)}</View>
         {style === 'split2' ? <Btn small kind="ghost" title={img ? 'Change second photo' : 'Pick the second photo'} onPress={pickCover} style={{ marginTop: 6 }} /> : null}</> : null}
-      {op === 'boomerang' ? <><Field value={at} onChangeText={setAt} placeholder="Start at second" keyboardType="decimal-pad" maxLength={5} /><Field value={secs} onChangeText={setSecs} placeholder="Length (1–6 s)" keyboardType="number-pad" maxLength={1} /></> : null}
-      {op === 'freeze' ? <><Field value={at} onChangeText={setAt} placeholder="Freeze at second" keyboardType="decimal-pad" maxLength={5} />
+      {op === 'boomerang' ? <><Field value={at} onChangeText={setAt} placeholder={$t("app.screens.StudioFx.start_at_second", "Start at second")} keyboardType="decimal-pad" maxLength={5} /><Field value={secs} onChangeText={setSecs} placeholder={$t("app.screens.StudioFx.length_1_6_s", "Length (1–6 s)")} keyboardType="number-pad" maxLength={1} /></> : null}
+      {op === 'freeze' ? <><Field value={at} onChangeText={setAt} placeholder={$t("app.screens.StudioFx.freeze_at_second", "Freeze at second")} keyboardType="decimal-pad" maxLength={5} />
         <Chip label={zoom ? 'Reaction zoom on' : 'Reaction zoom off'} active={zoom} onPress={() => setZoom(!zoom)} /></> : null}
-      {op === 'lowerthird' ? <><Field value={title} onChangeText={setTitle} placeholder="Name or title" maxLength={40} /><Field value={sub} onChangeText={setSub} placeholder="Second line (optional)" maxLength={50} /></> : null}
-      {op === 'counter' ? <><Field value={from} onChangeText={setFrom} placeholder="From" keyboardType="number-pad" /><Field value={to} onChangeText={setTo} placeholder="To" keyboardType="number-pad" /><Field value={label} onChangeText={setLabel} placeholder="Label, e.g. fans" maxLength={20} /></> : null}
+      {op === 'lowerthird' ? <><Field value={title} onChangeText={setTitle} placeholder={$t("app.screens.StudioFx.name_or_title", "Name or title")} maxLength={40} /><Field value={sub} onChangeText={setSub} placeholder={$t("app.screens.StudioFx.second_line_optional", "Second line (optional)")} maxLength={50} /></> : null}
+      {op === 'counter' ? <><Field value={from} onChangeText={setFrom} placeholder={$t("app.screens.StudioFx.from", "From")} keyboardType="number-pad" /><Field value={to} onChangeText={setTo} placeholder={$t("app.screens.StudioFx.to", "To")} keyboardType="number-pad" /><Field value={label} onChangeText={setLabel} placeholder={$t("app.screens.StudioFx.label_e_g_fans", "Label, e.g. fans")} maxLength={20} /></> : null}
       {heights.length > 1 ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>{heights.map(h => <Chip key={h} label={`${h}p`} active={height === h} onPress={() => setHeight(h)} />)}</View> : null}
       <Btn title={busy || 'Render'} disabled={!src || !!busy || (op === 'lowerthird' && !title.trim()) || (op === 'frame' && style === 'split2' && !img)} onPress={make} style={{ marginTop: 10 }} />
     </Card>
     <BeatFinder show={show} />
-    {out ? <Card><Text style={T.h3}>Ready</Text><Field value={caption} onChangeText={setCaption} placeholder="Caption" maxLength={300} /><Btn title="Post as a Flick" onPress={post} style={{ marginTop: 8 }} /></Card> : null}
+    {out ? <Card><Text style={T.h3}>{$t("app.screens.StudioFx.ready", "Ready")}</Text><Field value={caption} onChangeText={setCaption} placeholder={$t("app.screens.StudioFx.caption", "Caption")} maxLength={300} /><Btn title={$t("app.screens.StudioFx.post_as_a_flick", "Post as a Flick")} onPress={post} style={{ marginTop: 8 }} /></Card> : null}
   </Screen>{toast}</View>);
 }
 
@@ -96,8 +97,8 @@ function BeatFinder({ show }: { show: (m: string, k?: any) => void }) {
     } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
   return (<Card style={{ marginBottom: 10 }}>
-    <Text style={T.h3}>Beat sync</Text><Text style={[T.small, { marginVertical: 4 }]}>Find the beats in a song, then set clip ends in Join clips to these times.</Text>
+    <Text style={T.h3}>{$t("app.screens.StudioFx.beat_sync", "Beat sync")}</Text><Text style={[T.small, { marginVertical: 4 }]}>{$t("app.screens.StudioFx.find_the_beats_in_a_song_then_set_clip_e", "Find the beats in a song, then set clip ends in Join clips to these times.")}</Text>
     <Btn small kind="ghost" title={busy ? 'Listening…' : 'Pick a song'} disabled={busy} onPress={go} />
-    {r ? <Text style={[T.small, { marginTop: 6 }]}>{r.bpm ? `${r.bpm} BPM · ` : ''}{r.beats.length} beats{r.beats.length ? `: ${r.beats.slice(0, 16).map(b => b.toFixed(2)).join(', ')}${r.beats.length > 16 ? '…' : ''} s` : ''}</Text> : null}
+    {r ? <Text style={[T.small, { marginTop: 6 }]}>{r.bpm ? `${r.bpm} BPM · ` : ''}{r.beats.length} {$t("app.screens.StudioFx.beats", "beats")}{r.beats.length ? `: ${r.beats.slice(0, 16).map(b => b.toFixed(2)).join(', ')}${r.beats.length > 16 ? '…' : ''} s` : ''}</Text> : null}
   </Card>);
 }

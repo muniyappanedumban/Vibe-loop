@@ -17,7 +17,7 @@ const RAW: [string, string, IconName, string, string[]][] = [
   ['motion', 'Vibe Motion', 'film', '#FF8A3D', [
     'Motion Drops|Vertical short videos|film|Motion', 'Quick Cut|Fast video trimming and editing|scissors|Editor', 'Cinema Vibe|Cinematic editing presets|spark|Create',
     'Loop Magic|Seamless looping videos|loops|StudioFx', 'Duo Motion|Side-by-side reaction videos|layers|', 'Voice Drop|Voiceover-based videos|mic|Audio',
-    'Talk Text|Animated video captions|text|Audio', 'Beat Sync|Match cuts with music beats|wave|StudioFx', 'Motion Remix|Remix permitted creator videos|copy|', 'Hook First|Templates with strong opening hooks|bolt|Copilot']],
+    'Talk Text|Animated video captions|text|Audio', 'Beat Sync|Match cuts with music beats|wave|StudioFx', 'Motion Twist|Twist permitted creator videos|copy|', 'Hook First|Templates with strong opening hooks|bolt|Copilot']],
   ['sparks', 'Sparks', 'clock', '#C86BFF', [
     'Sparks|Temporary 24-hour stories|clock|Sparks', 'Close Circle|Private stories for selected followers|heart|Sparks', 'Spark Studio|Story editing with text, stickers and music|palette|',
     'Vote Spark|Interactive story polls|chart|Sparks', 'Ask Spark|Question-and-answer stickers|chat|', 'React Spark|VibeMoji reactions on stories|smile|Sparks',

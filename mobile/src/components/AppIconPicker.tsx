@@ -1,6 +1,7 @@
 // Alternate app icons (EM-04-040): Classic, Night and Sunrise — all the original VibeLoop mark. Needs a native build with
 // expo-alternate-app-icons (app.json plugin); in Expo Go, on web or on older builds the row explains instead of failing.
 // Server switch: features.appIcons (off by default).
+import { t as $t } from '../lib/config';
 import React, { useState } from 'react';
 import { View, Text, Image, Pressable } from 'react-native';
 import { C, T } from '../theme/tokens';
@@ -23,8 +24,8 @@ export function AppIconPicker() {
   const pick = async (n: string | null) => { setErr(null); try { await mod.setAlternateAppIcon(n); setCur(n); } catch (e: any) { setErr(e?.message ?? 'Could not change the icon'); } };
   return (
     <View style={{ marginVertical: 8 }}>
-      <Text style={[T.h3, { marginBottom: 6 }]}>App icon</Text>
-      {!supported ? <Text style={T.small}>Changing the icon needs the latest app from the store.</Text> :
+      <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.components.AppIconPicker.app_icon", "App icon")}</Text>
+      {!supported ? <Text style={T.small}>{$t("app.components.AppIconPicker.changing_the_icon_needs_the_latest_app_f", "Changing the icon needs the latest app from the store.")}</Text> :
         <View style={{ flexDirection: 'row', gap: 14 }}>{ICONS.map(i => <Pressable key={i.label} onPress={() => pick(i.name)} accessibilityRole="radio" accessibilityState={{ selected: cur === i.name }} accessibilityLabel={`${i.label} icon`} style={{ alignItems: 'center' }}>
           <Image source={i.img} style={{ width: 56, height: 56, borderRadius: 14, borderWidth: cur === i.name ? 3 : 0, borderColor: C.violet }} />
           <Text style={T.small}>{i.label}</Text></Pressable>)}</View>}

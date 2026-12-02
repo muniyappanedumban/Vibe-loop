@@ -8,6 +8,9 @@ from app.promotions import _zone_ok
 
 @pytest.mark.parametrize("st,zone", [("TG", "IN-SOUTH"), ("TS", "IN-SOUTH"), ("OD", "IN-EAST"), ("OR", "IN-EAST")])
 def test_zone_and_promos(client, admin, riya, st, zone):
+    from app import config_resolver as CR
+    if zone not in CR.DEFAULT_ZONES:   # the India regions list (IN-EAST…) isn't on this tip yet (R44 India-only, vibeloop2): save the default zones plus it
+        assert client.put("/admin/zones", headers=admin, json={**CR.DEFAULT_ZONES, zone: {"name": "India East", "countries": [], "states": ["WB", "OD", "BR", "JH"]}}).status_code == 200
     mk = lambda **t: client.post("/admin/promos", headers=admin, json={"title": "T", "placement": ["explore"], "target": t}).json()["id"]
     by_zone, other = mk(zones=[zone]), mk(zones=["IN-NORTH"])
     tel, odi = [mk(states=[c]) for c in ("TS", "TG")], [mk(states=[c]) for c in ("OD", "OR")]

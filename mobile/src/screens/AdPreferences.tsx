@@ -1,5 +1,6 @@
 // #74 Ad preferences (GET/PUT /me/ad-preferences). Under-18s can't turn personalised ads on: the toggle is disabled and
 // the server's explanation is shown. Hush never shows ads — said plainly here.
+import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { S, T } from '../theme/tokens';
@@ -16,17 +17,17 @@ export function AdPreferences() {
     call<Prefs>('PUT', '/me/ad-preferences', { personalized: v }).then(setP).catch(e => { setP(p); show(e.message, 'err'); }); };
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title="Ad preferences" sub="Sponsored posts in Glow" />
+      <Header title={$t("app.screens.AdPreferences.ad_preferences", "Ad preferences")} sub={$t("app.screens.AdPreferences.sponsored_posts_in_glow", "Sponsored posts in Glow")} />
       {err ? <LoadError msg={err} onRetry={load} /> : !p ? <SkeletonCard media={false} /> : (<>
         <Card>
-          <Row icon="bulb" title="Personalised ads" sub={p.canPersonalize ? (p.personalized ? 'On — matched to the interests you picked' : 'Off — ranked only by where they appear') : 'Always off for accounts under 18'}
-            right={<Toggle value={p.personalized && p.canPersonalize} onChange={set} label="Personalised ads" />} />
+          <Row icon="bulb" title={$t("app.screens.AdPreferences.personalised_ads", "Personalised ads")} sub={p.canPersonalize ? (p.personalized ? 'On — matched to the interests you picked' : 'Off — ranked only by where they appear') : 'Always off for accounts under 18'}
+            right={<Toggle value={p.personalized && p.canPersonalize} onChange={set} label={$t("app.screens.AdPreferences.personalised_ads", "Personalised ads")} />} />
           <Text style={[T.small, { marginTop: 8 }]}>{p.explain}</Text>
         </Card>
         <Card style={{ marginTop: S.md }}>
-          <Row icon="close" title="Hide an ad" sub="Tap ••• on any sponsored post → Hide this ad" />
-          <Row icon="flag" title="Report an ad" sub="Tap ••• → Report ad. Our team reviews every report." />
-          <Row icon="lock" title="Ads in Hush stay outside your chats" sub="Hush can show a few labelled ads in the chat list, between Moods and in Channels. Never inside a chat, a call, Hoods or your Vault, and never based on what you write or who you talk to." />
+          <Row icon="close" title={$t("app.screens.AdPreferences.hide_an_ad", "Hide an ad")} sub={$t("app.screens.AdPreferences.tap_on_any_sponsored_post_hide_this_ad", "Tap ••• on any sponsored post → Hide this ad")} />
+          <Row icon="flag" title={$t("app.screens.AdPreferences.report_an_ad", "Report an ad")} sub={$t("app.screens.AdPreferences.tap_report_ad_our_team_reviews_every_rep", "Tap ••• → Report ad. Our team reviews every report.")} />
+          <Row icon="lock" title={$t("app.screens.AdPreferences.ads_in_hush_stay_outside_your_chats", "Ads in Hush stay outside your chats")} sub={$t("app.screens.AdPreferences.hush_can_show_a_few_labelled_ads_in_the_", "Hush can show a few labelled ads in the chat list, between Moods and in Channels. Never inside a chat, a call, Hoods or your Vault, and never based on what you write or who you talk to.")} />
         </Card>
       </>)}
     </Screen>{toast}</View>

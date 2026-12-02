@@ -1,34 +1,62 @@
 import { useCallback, useEffect, useState } from 'react';
+import { shouldRefresh, singleFlight, mayRefresh, sameSignIn, refreshRefused } from './tokenRefresh';
 
 export const API_URL: string = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:8787';
 const KEY = 'vibeloop.admin.token';
 const UKEY = 'vibeloop.admin.user';
+const RKEY = 'vibeloop.admin.refresh';   // rotating refresh token (security O1); same tab-only storage as the access token
 
 export interface ApiUser { id: string; email: string; handle: string; name: string; role: string; suspended: boolean; mfaRequired: boolean; createdAt: number; avatar?: string | null; lastSeenAt?: number | null ; twoFactor?: boolean }
 export interface Overview { users: number; creators: number; loops: number; reactions: number; posts: number; openReports: number; pendingPayouts: number; pendingPrivacy: number; gross: number; fees: number }
 export interface Report { id: string; reporter: string; target: string; reason: string; reasonCode: string | null; status: string; at: number }
-export interface ApiPayout { id: string; creator: string; amount: number; status: string; at: number; reviewedBy: string | null }
+export interface ApiPayout { id: string; creator: string; amount: number; status: string; at: number; reviewedBy: string | null; hold?: { reason: string; by: string; at: number } | null }
 export interface AuditRow { id: number; at: number; actor: string; action: string; detail: string }
-export interface PrivacyReq { id: string; user: string; kind: string; status: string; at: number }
+export interface PrivacyReq { id: string; user: string; kind: string; status: string; at: number; overdue?: boolean; undated?: boolean; deleteAt?: number | null; held?: boolean; moneySince?: number; heldSince?: number; first?: { action: string; by: string; until: number; reason?: string | null } | null }
 export interface ApiAnnouncement { id: string; title: string; body: string; audience: string; by: string; at: number }
 export interface SearchResult { users: ApiUser[]; posts: { id: string; text: string }[]; loops: { id: string; title: string }[]; audit: { id: number; action: string; detail: string }[];
   promos?: { id: string; title: string; active: boolean; placement: string[] }[]; uploads?: { id: string; name: string | null; kind: string; mime: string; size: number }[] }
 export type KV<T = Record<string, unknown>> = Record<string, T>;
 
 export class ApiError extends Error {
-  status: number; retryAfter: number | null;
+  status: number; retryAfter: number | null; code = '';   // the server's own code in the body, when it sends one
   constructor(message: string, status: number, retryAfter: number | null = null) { super(message); this.status = status; this.retryAfter = retryAfter; }
 }
 
 export const getToken = () => { try { return sessionStorage.getItem(KEY); } catch { return null; } };
+const getRefresh = () => { try { return sessionStorage.getItem(RKEY); } catch { return null; } };
 export const getUser = (): ApiUser | null => { try { return JSON.parse(sessionStorage.getItem(UKEY) ?? 'null'); } catch { return null; } };
-export function setSession(token: string | null, user?: ApiUser) {
+export function setSession(token: string | null, user?: ApiUser, refreshToken?: string | null) {
   try {
-    if (token) { sessionStorage.setItem(KEY, token); if (user) sessionStorage.setItem(UKEY, JSON.stringify(user)); }
-    else { sessionStorage.removeItem(KEY); sessionStorage.removeItem(UKEY); }
+    if (token) { sessionStorage.setItem(KEY, token); if (user) sessionStorage.setItem(UKEY, JSON.stringify(user)); if (refreshToken) sessionStorage.setItem(RKEY, refreshToken); }
+    else { sessionStorage.removeItem(KEY); sessionStorage.removeItem(UKEY); sessionStorage.removeItem(RKEY); }
   } catch { /* storage unavailable */ }
+  rotated.clear();   // a new sign-in (or a sign-out) starts a new chain: no late call of the old one is retried as this one
   dispatchEvent(new Event('vl-auth'));
 }
+
+/** Staff idle limit (tokenRefresh.mayRefresh): only a person's own input counts as activity, never background polling. */
+let lastActivity = Date.now();
+if (typeof window !== 'undefined') for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, () => { lastActivity = Date.now(); }, { passive: true });
+
+/** One refresh for every request that found the token expired at the same time. Returns the new access token, or null
+ *  (no refresh token, idle too long, or refused: the caller then signs out). The refresh token is rotated each time. */
+const rotated = new Map<string, string>();   // old access token -> the token a silent refresh turned it into (this tab, this sign-in)
+const OFFLINE = 'offline' as const;   // the refresh couldn't reach the server: keep the session, report a network error
+const refreshOnce = singleFlight(async (): Promise<string | null | typeof OFFLINE> => {
+  const rt = getRefresh(); const was = getToken();
+  if (!rt || !mayRefresh(lastActivity, Date.now())) return null;
+  let res: Response;
+  try { res = await fetch(API_URL + '/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: rt }) }); }
+  catch { return OFFLINE; }
+  if (!res.ok) return refreshRefused(res.status) ? null : OFFLINE;   // 5xx/429: the server's trouble, not a reason to sign staff out
+  try {
+    const d = await res.json() as { token?: string; refreshToken?: string };
+    if (!d.token || !d.refreshToken || getToken() !== was) return null;   // signed out or in again meanwhile: don't bring this one back
+    try { sessionStorage.setItem(KEY, d.token); sessionStorage.setItem(RKEY, d.refreshToken); } catch { return null; }
+    if (was) rotated.set(was, d.token);
+    return d.token;
+  } catch { return null; }
+});
 
 /** Step-up (HGV2-05, #281): a sensitive admin route answers 401 {detail: {code: "step_up_required", scope, methods}}.
  *  The StepUp sheet registers a handler that asks the admin to confirm it's them and returns a short-lived token
@@ -37,7 +65,7 @@ export type StepUpNeed = { scope: string; methods: string[]; message?: string };
 let stepUpHandler: ((n: StepUpNeed) => Promise<string | null>) | null = null;
 export const setStepUpHandler = (h: typeof stepUpHandler) => { stepUpHandler = h; };
 
-export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}, stepUp?: string): Promise<T> {
+export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}, stepUp?: string, retried = false): Promise<T> {
   const headers: Record<string, string> = {};
   const tok = getToken();
   if (tok) headers.Authorization = `Bearer ${tok}`;
@@ -58,14 +86,26 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     if (need) {
       if (!stepUp && stepUpHandler) {
         const t = await stepUpHandler(need);
+        if (getToken() !== tok) throw new ApiError('You were signed out meanwhile. Nothing was sent.', 401);   // a waiting action belongs to the sign-in it was started in
         if (t) return api<T>(path, opts, t);
       }
       throw new ApiError(need.message ?? "Confirm it's you to continue", 401);  // not a sign-out
     }
     const msg = typeof d === 'string' ? d : Array.isArray(d) ? d.map((x: { msg?: string }) => x.msg ?? JSON.stringify(x)).join('; ') : `Request failed (${res.status})`;
-    if (res.status === 401 && tok) setSession(null);
+    const wrong = (data as { code?: string } | null)?.code === 'step_up_wrong';   // a wrong password in the sheet isn't a sign-out; an expired token is
+    if (shouldRefresh(res.status, !!tok, retried, (data as { code?: unknown } | null)?.code ?? (d as { code?: unknown } | null)?.code, path)) {
+      const cur = getToken();
+      if (cur !== tok) {   // the token changed while this call was out
+        if (sameSignIn(rotated, tok, cur)) return api<T>(path, opts, stepUp, true);   // a refresh of the SAME sign-in: use it, don't rotate again
+        throw new ApiError('You were signed out meanwhile. Nothing was sent.', 401);  // another person's sign-in now: never retried as them
+      }
+      const t = await refreshOnce();
+      if (t === OFFLINE) throw new ApiError(`The VibeLoop API at ${API_URL} is not answering right now. You are still signed in; try again.`, 0);
+      if (t) return api<T>(path, opts, stepUp, true);   // retried once with the new token; a second 401 is a real sign-out
+    }
+    if (res.status === 401 && tok && !wrong && getToken() === tok) setSession(null);   // a late answer to an earlier sign-in ends nobody else's
     const ra = Number(res.headers.get('Retry-After'));
-    throw new ApiError(msg, res.status, Number.isFinite(ra) && ra > 0 ? ra : null);
+    const err = new ApiError(msg, res.status, Number.isFinite(ra) && ra > 0 ? ra : null); err.code = String((data as { code?: unknown } | null)?.code ?? ""); throw err;
   }
   // Maker-checker: money actions above a threshold come back 202 {approvalRequired, request}. Surface it as a clear,
   // non-success outcome so no screen says "Done" for something that still needs a second approver.
@@ -82,10 +122,10 @@ export class ApprovalPending extends Error { requestId: string; constructor(msg:
 export const STAFF = ['owner', 'super_admin', 'ops_admin', 'moderator', 'security_admin', 'finance_admin', 'marketing_admin', 'analyst', 'support', 'admin'];
 /** Password sign-in. Returns { mfaTicket } when the account has two-factor on; finish with loginMfa. */
 export async function login(email: string, password: string): Promise<{ mfaTicket?: string }> {
-  const r = await api<{ token?: string; user?: ApiUser; mfaRequired?: boolean; mfaTicket?: string }>('/auth/login', { method: 'POST', body: { email, password } });
+  const r = await api<{ token?: string; refreshToken?: string; user?: ApiUser; mfaRequired?: boolean; mfaTicket?: string }>('/auth/login', { method: 'POST', body: { email, password } });
   if (r.mfaRequired && r.mfaTicket) return { mfaTicket: r.mfaTicket };
   if (!STAFF.includes(r.user!.role)) throw new ApiError('This account is not staff.', 403);
-  setSession(r.token!, r.user!);
+  setSession(r.token!, r.user!, r.refreshToken);
   return {};
 }
 /** #352: when password sign-in is paused (429, account under password guessing), staff sign in with an emailed code. */
@@ -93,16 +133,16 @@ export async function requestCode(email: string) {
   await api('/auth/otp/request', { method: 'POST', body: { identifier: email } });
 }
 export async function loginWithCode(email: string, code: string): Promise<{ mfaTicket?: string }> {
-  const r = await api<{ token?: string; user?: ApiUser; mfaRequired?: boolean; mfaTicket?: string }>('/auth/otp/verify', { method: 'POST', body: { identifier: email, code: code.trim() } });
+  const r = await api<{ token?: string; refreshToken?: string; user?: ApiUser; mfaRequired?: boolean; mfaTicket?: string }>('/auth/otp/verify', { method: 'POST', body: { identifier: email, code: code.trim() } });
   if (r.mfaRequired && r.mfaTicket) return { mfaTicket: r.mfaTicket };
   if (!STAFF.includes(r.user!.role)) throw new ApiError('This account is not staff.', 403);
-  setSession(r.token!, r.user!);
+  setSession(r.token!, r.user!, r.refreshToken);
   return {};
 }
 export async function loginMfa(ticket: string, code: string) {
-  const r = await api<{ token: string; user: ApiUser & { role: string } }>('/auth/mfa/verify', { method: 'POST', body: { ticket, code: code.trim() } });
+  const r = await api<{ token: string; refreshToken?: string; user: ApiUser & { role: string } }>('/auth/mfa/verify', { method: 'POST', body: { ticket, code: code.trim() } });
   if (!STAFF.includes(r.user.role)) throw new ApiError('This account is not staff.', 403);
-  setSession(r.token, r.user);
+  setSession(r.token, r.user, r.refreshToken);
 }
 
 /** Fetch a GET endpoint; `reload` refetches. `path` null skips fetching. */
@@ -125,8 +165,9 @@ export type Uploaded = { url: string; kind: string; mime: string; size: number; 
 /** Resumable upload through /uploads (5 MB chunks, resumes from the server's `received` on 409). */
 export async function uploadFile(file: File, onProgress?: (pct: number) => void): Promise<Uploaded> {
   const start = await api<{ uploadId: string; chunkSize: number }>('/uploads', { method: 'POST', body: { filename: file.name, size: file.size, mime: file.type } });
-  let off = 0;
+  let off = 0; const began = getToken();
   while (off < file.size) {
+    if (getToken() !== began) throw new ApiError('You were signed out meanwhile. The upload stopped.', 401);
     const res = await fetch(`${API_URL}/uploads/${start.uploadId}/chunk?offset=${off}`, { method: 'PUT', headers: { Authorization: `Bearer ${getToken()}`, 'Content-Type': 'application/octet-stream' }, body: file.slice(off, off + start.chunkSize) });
     const j = await res.json().catch(() => ({}));
     if (res.status === 409 && typeof j.received === 'number') { off = j.received; continue; }

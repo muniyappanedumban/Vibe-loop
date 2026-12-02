@@ -1,5 +1,5 @@
 # VibeLoop PRODUCTION — Option A (owner-approved 27 Nov 2026): one EC2 host (Docker Compose, like staging) +
-# Amazon RDS PostgreSQL 16 (single-AZ, automated backups) + S3/CloudFront for media + Secrets Manager.
+# Amazon RDS PostgreSQL 16 (single-AZ, automated backups) + S3 for media (private bucket, presigned URLs, no CloudFront) + Secrets Manager.
 #   Secrets come from AWS Secrets Manager into deploy/production/.env on the host (see deploy/production/README.md);
 #   .env is never committed. Upgrade path to Option B: put api/worker behind an ALB on 2+ hosts, RDS Multi-AZ,
 #   ElastiCache (Valkey) for REDIS_URL — no code change, only these env values and the host count.
@@ -24,11 +24,19 @@ x-api-env: &api-env
   GIT_SHA: ${GIT_SHA:-}
   SENTRY_DSN: ${SENTRY_DSN:-}
   METRICS_TOKEN: ${METRICS_TOKEN:?set METRICS_TOKEN}
-  MEDIA_BACKEND: s3                     # needs the S3 media backend (dendo-ea); staging stays local
+  MEDIA_BACKEND: ${MEDIA_BACKEND:-s3}   # rollback while MEDIA_KEEP_LOCAL=1: local
+  MEDIA_KEEP_LOCAL: ${MEDIA_KEEP_LOCAL:-1}   # 1: every file also stays on the host. 0 only after clean days and the owner's word
+  S3_VERSIONED: "0"                     # the media bucket has no versioning (checked 30 Nov 2026)
+  ERASURE_HOLD: ${ERASURE_HOLD:-1}      # 1: no account is erased. 0 only once the unsettled-money check (39) is live
+  FIRST_RELEASE: ${FIRST_RELEASE:-1}    # 1: the old password sign-up is closed, and a minor who has an account needs consent (18+ is always on; app/first_release.py)
+  NO_ADS: ${NO_ADS:-1}                  # 1: no ad, promotion, boost or "Our apps" is served. 0 only by the owner's word, and with Play's answers and the terms changed first
+  NO_PAYMENTS: ${NO_PAYMENTS:-1}        # 1: no order, payment page or payout, and the money switches count as off (Play Billing isn't checked yet)
+  NO_HEALTH: ${NO_HEALTH:-1}            # 1: Lifecard, Fitpair, Mood Weather, Check-in Circle and Habit Buddies are off (nothing is deleted)
+  NO_LIFEREEL: ${NO_LIFEREEL:-1}        # 1: LifeReel is off, shared ones too
   MEDIA_DIR: /var/lib/vibeloop/media    # scratch space for processing before upload
   S3_BUCKET: ${S3_BUCKET:?set S3_BUCKET}
   S3_REGION: ap-south-1
-  MEDIA_PUBLIC_BASE: ${MEDIA_PUBLIC_BASE:?set MEDIA_PUBLIC_BASE}   # CloudFront URL
+  MEDIA_PUBLIC_BASE: ""                 # no CloudFront: stays empty, whatever the host's .env says
   SITE_INDEX: "1"
 
 services:
@@ -53,9 +61,9 @@ services:
     environment:
       <<: *api-env
       WORKER_MODE: "off"                # background jobs run only in the worker service
-      WEB_CONCURRENCY: "4"
+      WEB_CONCURRENCY: "2"              # t3.small (2 GB) also runs the worker
     command: ["sh", "-c", "alembic upgrade head && exec gunicorn app.main:app -c gunicorn.conf.py"]
-    volumes: ["media-scratch:/var/lib/vibeloop/media"]
+    volumes: ["media:/var/lib/vibeloop/media"]
     depends_on: { redis: { condition: service_healthy } }
     restart: unless-stopped
 
@@ -63,7 +71,7 @@ services:
     build: { context: ../.., dockerfile: deploy/Dockerfile }
     environment: { <<: *api-env }
     command: ["python", "-m", "app.worker"]
-    volumes: ["media-scratch:/var/lib/vibeloop/media"]
+    volumes: ["media:/var/lib/vibeloop/media"]
     depends_on: { api: { condition: service_healthy } }
     restart: unless-stopped
 
@@ -97,4 +105,4 @@ services:
     healthcheck: { test: ["CMD", "valkey-cli", "ping"], interval: 5s, retries: 30 }
     restart: unless-stopped
 
-volumes: { caddy-data: {}, media-scratch: {}, web-data: {} }
+volumes: { caddy-data: {}, media: {}, web-data: {} }   # media: the volume the live version uses already

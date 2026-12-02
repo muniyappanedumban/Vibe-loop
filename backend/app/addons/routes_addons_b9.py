@@ -313,7 +313,7 @@ def budget_json(db, b: Budget) -> dict:
 
 class CatIn(BaseModel): name: str = Field(min_length=1, max_length=40); limit: int = Field(gt=0, le=100_000_000)
 class BudgetIn(BaseModel):
-    title: str = Field(min_length=1, max_length=80); currency: str = Field(default="INR", pattern=r"^[A-Z]{3}$"); categories: list[CatIn] = Field(min_length=1, max_length=20)
+    title: str = Field(min_length=1, max_length=80); currency: str = Field(default="INR", pattern=r"^INR$"); categories: list[CatIn] = Field(min_length=1, max_length=20)
 @router.post("/addons/b9/convs/{cid}/budgets")
 def budget_create(cid: str, b: BudgetIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, *SB); c = conv_for(db, cid, u)

@@ -83,7 +83,8 @@ def post_blocked(prefs: dict, p: M.Post) -> bool:
     if tags & (g("ni", "hashtag") | g("hide", "hashtag") | g("mute", "hashtag")): return True
     words = g("mute", "keyword")
     if words:
-        text = " ".join((p.text or "").lower().split())
+        from .layers import post_words
+        text = " ".join(f"{p.text or ''} {post_words(p.canvas)}".lower().split())   # also what is written on the photo
         if any(w in text for w in words): return True
     return False
 

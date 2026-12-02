@@ -1,6 +1,7 @@
 // Consent records (DPDP s.6, vibeloop3 #204): GET/POST /me/consents. Missing endpoint (older server) = nothing to ask.
 import { create } from 'zustand';
 import { call, online, useSession } from './api';
+import { onLeave, same, scope } from './accountScope';
 
 export type DocKey = 'terms' | 'privacy' | 'marketing' | 'voice';
 export type DocState = { current: string; acceptedVersion: string | null; accepted: boolean; needsConsent: boolean; at: number | null };
@@ -18,7 +19,7 @@ export const useConsents = create<{ c: Consents | null; load: () => Promise<Cons
   c: null,
   load: async () => {
     if (!online()) return null;
-    try { const c = await call<Consents>('GET', '/me/consents'); set({ c }); return c; } catch { set({ c: null }); return null; }  // 404 on older servers: don't block anything
+    const mine = scope(); try { const c = await call<Consents>('GET', '/me/consents'); if (same(mine)) set({ c }); return c; } catch { if (same(mine)) set({ c: null }); return null; }  // 404 on older servers: don't block anything
   },
   give: async (d, accepted) => {
     const cur = get().c?.documents?.[d]?.current ?? (await get().load())?.documents?.[d]?.current;
@@ -38,3 +39,4 @@ export async function openDoc(d: DocKey): Promise<boolean> {
   Linking.openURL(url).catch(() => {}); return true;
 }
 export const NOT_PUBLISHED = 'Being finalised — the full text will be published here shortly. The summary above is what it covers.';
+onLeave(() => useConsents.setState({ c: null }));

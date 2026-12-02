@@ -18,10 +18,10 @@ Who = Literal["everyone", "friends", "nobody"]
 FADES = (None, 3600, 86400, 604800)
 BUBBLES = ("aqua", "ink", "sunset", "night", "lime", "grape")
 HUSH_DEFAULTS = {
-    "typingVisible": True, "privateReactions": False, "allowUrgent": "nobody", "photoVisibility": "everyone", "whoCanCall": "friends", "callDataSaver": False,
+    "typingVisible": True, "privateReactions": False, "allowUrgent": "nobody", "photoVisibility": "everyone", "whoCanCall": "friends", "silenceUnknown": False, "callDataSaver": False,
     "notif": {"messages": True, "groups": True, "calls": True, "moods": True, "previews": True, "senders": True},
     "defaultFadeSec": None, "bubbleTheme": "aqua", "fontSize": "m", "enterToSend": False,
-    "autoDownload": {"wifi": True, "cellular": False}, "chatLock": False,
+    "autoDownload": {"wifi": True, "cellular": False}, "chatLock": False, "blinkUnseen": False,
 }
 QUIET_DEFAULT = {"on": False, "from": 22, "to": 7, "tzOffsetMin": 330}
 
@@ -54,10 +54,11 @@ class WeekendIn(BaseModel):
     model_config = {"populate_by_name": True}
 QuietIn.model_rebuild()
 class HushPatch(BaseModel):
-    typingVisible: bool | None = None; privateReactions: bool | None = None; allowUrgent: Literal["nobody", "friends"] | None = None; photoVisibility: Who | None = None; whoCanCall: Who | None = None; callDataSaver: bool | None = None
+    typingVisible: bool | None = None; privateReactions: bool | None = None; allowUrgent: Literal["nobody", "friends"] | None = None; photoVisibility: Who | None = None; whoCanCall: Who | None = None; silenceUnknown: bool | None = None; callDataSaver: bool | None = None
     notif: NotifIn | None = None; defaultFadeSec: int | None = None; bubbleTheme: str | None = None
     fontSize: Literal["s", "m", "l", "xl"] | None = None; enterToSend: bool | None = None; autoDownload: AutoDlIn | None = None
-    chatLock: bool | None = None; quietHours: QuietIn | None = None
+    chatLock: bool | None = None; blinkUnseen: bool | None = None; quietHours: QuietIn | None = None
+    blockScreenshots: bool | None = None   # R44 item 3: only while the admin offers it (screen_protect)
 
 @router.get("/me/hush-settings")
 def get_hush(u: M.User = Depends(current_user), db: Session = Depends(get_db)): return payload(db, u)
@@ -67,6 +68,10 @@ def patch_hush(b: HushPatch, u: M.User = Depends(current_user), db: Session = De
     d = b.model_dump(exclude_unset=True, by_alias=True)
     if "defaultFadeSec" in d and d["defaultFadeSec"] not in FADES: raise HTTPException(400, "defaultFadeSec must be null, 3600, 86400 or 604800")
     if d.get("bubbleTheme") is not None and d["bubbleTheme"] not in BUBBLES: raise HTTPException(400, "Unknown bubble theme")
+    if d.get("blockScreenshots"):
+        from .screen_protect import offered
+        if not offered(db, u, "hush"): raise HTTPException(403, "Screenshot protection isn't offered right now")
+    from .private_account import fresh_settings; fresh_settings(db, u)
     s = dict(u.settings or {})
     if "quietHours" in d:
         q = {k: v for k, v in (d.pop("quietHours") or {}).items() if v is not None}

@@ -65,9 +65,10 @@ def build(db: Session, u: M.User, period: str) -> dict:
     statuses = db.scalars(select(M.Status).where(M.Status.user_id == u.id, M.Status.at >= s)).all()
     followers = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == u.id, M.Edge.at >= s)) or 0
     following = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.user_id == u.id, M.Edge.at >= s)) or 0
-    friends = db.execute(select(M.Friend, M.User).join(M.User, M.User.id == M.Friend.friend_id).where(M.Friend.user_id == u.id, M.Friend.since >= s).order_by(M.Friend.since.desc())).all()
+    from .v2common import friends_of
+    friends = db.execute(select(M.Friend, M.User).join(M.User, M.User.id == M.Friend.friend_id).where(M.Friend.user_id == u.id, M.Friend.friend_id.in_(friends_of(db, u.id)), M.Friend.since >= s).order_by(M.Friend.since.desc())).all()
     flame = max((f.flame or 0 for f, _ in friends), default=0)
-    msgs = db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.sender == u.id, M.ChatMsg.at >= s)) or 0
+    msgs = db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.sender == u.id, M.ChatMsg.at >= s, M.ChatMsg.at <= M.now_ms())) or 0
     calls = db.scalars(select(M.Call).where(or_(M.Call.caller_id == u.id, M.Call.callee_id == u.id), M.Call.started_at >= s)).all()
     call_min = round(sum(((c.ended_at or c.answered_at or 0) - (c.answered_at or 0)) for c in calls if c.answered_at and c.ended_at) / 60000)
     days = max(1, (now - (u.created_at or now)) // 86_400_000)
@@ -254,12 +255,17 @@ def unshare(sid: str, u: M.User = Depends(current_user), db: Session = Depends(g
 
 
 def _viewable(db: Session, sid: str, u: M.User) -> dict:
+    from .first_release import no_lifereel
+    if no_lifereel(): raise HTTPException(404, "This LifeReel isn't available")
     from .v2common import are_friends, blocked_between
     k = _snap(db, sid)
     if not k: raise HTTPException(404, "This LifeReel isn't available")
     v = k.value; owner = v["owner"]
     if owner != u.id:
         if blocked_between(db, owner, u.id): raise HTTPException(404, "This LifeReel isn't available")
+        from .leaving import gone_for
+        o = db.get(M.User, owner)
+        if gone_for(None, o) and not (o and not o.suspended and are_friends(db, owner, u.id)): raise HTTPException(404, "This LifeReel isn't available")      # friends keep somebody who is leaving
         if v["audience"] == "friends" and not are_friends(db, owner, u.id): raise HTTPException(404, "This LifeReel isn't available")
     return v
 
@@ -282,6 +288,7 @@ class SendIn(BaseModel):
 @router.post("/me/lifereel/shares/{sid}/send")
 def send_to_chat(sid: str, b: SendIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_chat import get_conv, check_can_send, add_message, publish_msg, msg_json
+    _on(db, u)      # before anything is read: an older share isn't sent while LifeReel is off
     k = _snap(db, sid)
     if not k or k.value["owner"] != u.id: raise HTTPException(404, "Not found")
     c = get_conv(db, b.convId, u); check_can_send(db, c, u)

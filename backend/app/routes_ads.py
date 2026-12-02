@@ -26,14 +26,18 @@ def slot(place: Literal["feed", "explore", "flicks", "blinks", "chat_list", "hus
          lat: float | None = Query(None, ge=-90, le=90), lng: float | None = Query(None, ge=-180, le=180),
          x_app_version: str = Header(default=""), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     db.info["app_version"] = x_app_version[:20] or None  # EM-16-032 app-version targeting
-    if place == "chat_list": return {"ad": None, "slab": None}  # older app builds still ask; Hush never shows ads
+    if place == "chat_list": return {"ad": None, "slab": None}  # older app builds still ask: they never get one (new builds ask hush_inbox)
     from .promo_settings import live
     if not live(db): return {"ad": None, "slab": None}  # Promotion Centre kill switch / master off
     if not feature_on(db, u, "ads"): raise HTTPException(403, "Not enabled")
     from .routes_advertisers import campaign_for_slot
-    at = (round(lat, 2), round(lng, 2)) if lat is not None and lng is not None else None  # coarse ~1 km, used for this request only
+    from .ads_auction import personalized
+    # coarse ~1 km, used for this request only, never stored; and only for a person who agreed to personalised ads (an adult with consent on
+    # record, while the admin has them on: R32). Anyone else: the point is ignored, so radius / map-area ads are never shown (vibeloop3 MED)
+    at = (round(lat, 2), round(lng, 2)) if lat is not None and lng is not None and personalized(u, db) else None
+    # Hush: paid campaigns only, and only while the admin has that placement open (campaign_for_slot checks hush_on + known adult)
     if (c := campaign_for_slot(db, u, place, at)): return c  # paid business campaigns first (own frequency/pacing rules)
-    if place.startswith("hush_"): return {"ad": None, "slab": None}  # Hush: paid campaigns only (switches + adults checked above), no house ads
+    if place.startswith("hush_"): return {"ad": None, "slab": None}  # Hush: no house ads
     slab = R.slab_for(R.followers(db, u.id), R.slabs(db)); rule = ad_slabs(db).get(slab) or {}
     if not rule.get("enabled") or place not in rule.get("places", []): return {"ad": None, "slab": slab}
     ads = [a for a in db.scalars(select(M.Ad).where(M.Ad.active == True)) if place in (a.places or [])]  # noqa: E712
@@ -47,7 +51,8 @@ class AdIn(BaseModel):
     cta: str = Field(default="Learn more", min_length=1, max_length=30); url: str = Field(pattern=r"^https://[^\s]{3,290}$"); sponsor: str = Field(min_length=1, max_length=80)
     places: list[Literal["feed", "explore"]] = Field(default_factory=lambda: ["feed"]); active: bool = True
 def ad_json(a: M.Ad) -> dict:
-    return {"id": a.id, "title": a.title, "body": a.body, "cta": a.cta, "url": a.url, "sponsor": a.sponsor, "places": a.places, "active": a.active, "demo": a.demo, "impressions": a.impressions}
+    return {"id": a.id, "title": a.title, "body": a.body, "cta": a.cta, "url": a.url, "sponsor": a.sponsor, "places": a.places, "active": a.active, "demo": a.demo, "impressions": a.impressions,
+            "advertiserType": "house"}   # R26: admin house ads
 
 @router.get("/admin/ads")
 def admin_ads(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return [ad_json(x) for x in db.scalars(select(M.Ad).order_by(M.Ad.at))]

@@ -5,12 +5,35 @@ from . import models as M
 from .post_edit import edit_json, media_json
 from .score import loop_score
 
-def loop_json(db: Session, l: M.Loop, rs: list | None = None) -> dict:
+def reactor(r: M.Reaction) -> str:
+    """Who reacted, as far as it may be said: the member, or for an anonymous one a label that is the same for that person within this Loop (so people can be counted),
+    differs from Loop to Loop, isn't the label of anything they said with their name, and can't be worked out from the member list without the server's key."""
+    if not r.anonymous: return r.member_id
+    import hashlib, hmac
+    from .config import JWT_SECRET
+    return "anon_" + hmac.new(JWT_SECRET.encode(), f"loop-reaction:{r.loop_id}:{r.member_id}".encode(), hashlib.sha256).hexdigest()[:16]
+
+def said_at(l: M.Loop, r: M.Reaction) -> int:
+    """An anonymous one has no time of its own: only whether it fell into the counted window (the app's score asks that)."""
+    end = l.opened_at + l.window_hours * 3600_000
+    return r.at if not r.anonymous else l.opened_at if r.at <= end else end + 1
+
+def reactions_json(l: M.Loop, rs: list, viewer: str | None, away: set = frozenset()) -> list[dict]:
+    """Named ones in the order they came, then the anonymous ones in the order of their words: their place would tell when they came. mine: whether it is the viewer's
+    own, said to nobody else; without a viewer nothing is anybody's."""
+    d = [{"id": r.id, "memberId": reactor(r) if r.member_id not in away else "left", "version": r.version, "kind": r.kind, "text": r.text, "at": said_at(l, r), "anonymous": r.anonymous, "mine": viewer is not None and r.member_id == viewer} for r in rs]
+    return [x for x in d if not x["anonymous"]] + sorted((x for x in d if x["anonymous"]), key=lambda x: (x["version"], x["kind"], x["text"], x["id"]))
+
+def loop_json(db: Session, l: M.Loop, rs: list | None = None, away: set | None = None, viewer: str | None = None) -> dict:
+    """away: leaving_ids(db), asked once by a caller that shows many loops (PERF-2: /bootstrap stays flat)."""
+    from .leaving import leaving_ids
+    from .routes_loop_extras import live_members
+    away = leaving_ids(db) if away is None else away      # the copied name in Loop.members is filtered where it is shown; the row stays, so cancelling brings it back
     if rs is None: rs = db.scalars(select(M.Reaction).where(M.Reaction.loop_id == l.id).order_by(M.Reaction.at)).all()
     return {"id": l.id, "title": l.title, "template": l.template, "sizeLimit": l.size_limit, "minScore": l.min_score, "windowHours": l.window_hours,
-            "members": l.members, "drafts": l.drafts, "status": l.status, "openedAt": l.opened_at, "invite": l.invite, "notes": l.notes,
+            "members": [m for m in live_members(l) if m["id"] not in away], "drafts": l.drafts, "status": l.status, "openedAt": l.opened_at, "invite": l.invite, "notes": l.notes,
             "silent": l.silent, "paidOnly": l.paid_only, "dna": l.dna, "failReason": l.fail_reason, "demo": l.demo, "score": loop_score(l, rs),
-            "reactions": [{"id": r.id, "memberId": r.member_id, "version": r.version, "kind": r.kind, "text": r.text, "at": r.at, "anonymous": r.anonymous} for r in rs]}
+            "reactions": reactions_json(l, rs, viewer, away)}
 
 def me_id(uid: str, me: M.User) -> str: return "me" if uid == me.id else uid
 
@@ -25,40 +48,115 @@ def _paid_url(p, url):
 def _media_list(p) -> list:
     m = media_json(p.media) or ([{"url": p.media_url, "kind": p.media_kind or "image"}] if p.media_url else [])
     return m if p.audience != "members" else [{**x, "url": _paid_url(p, x.get("url"))} if isinstance(x, dict) else x for x in m]
+import re as _re
+COORDS = _re.compile(r"-?\d{1,3}\.\d+\s*,\s*-?\d{1,3}\.\d+")   # vibeloop4 #64: an exact position written as a place name
+
+def safe_place(v: str | None) -> str | None:
+    """A place name never carries coordinates out of the server (older rows stored "Near 12.97, 77.59")."""
+    return None if not v or COORDS.search(v) else v
+
+def no_coords(v: str | None) -> str | None:
+    """On write: a place that is really a position is refused, not stored."""
+    if v and COORDS.search(v):
+        from fastapi import HTTPException; raise HTTPException(400, "A place is a name, not coordinates")
+    return v
+
+def area(p: M.Post) -> tuple[float, float] | None:
+    """THE position of a Drop for anybody but its author: the area (two decimals, about 1 km), whatever a client once sent. None without a place (it may have been taken away)."""
+    if not (p.place or "").strip() or p.lat is None or p.lng is None: return None
+    return round(p.lat, 2), round(p.lng, 2)
+
+def position(p: M.Post, me: M.User) -> dict:
+    """In an answer: the author gets what is stored, everybody else area()."""
+    la, ln = (p.lat, p.lng) if me is not None and p.author_id == me.id else area(p) or (None, None)
+    return {"lat": la, "lng": ln}
+
+def _looks_on(db: Session, me: M.User) -> bool:
+    from .look_recipe import on
+    return on(db, me)   # resolved once per request (realtime.feature)
 
 def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> dict:
     """pre = output of preload_posts() for batch serialization (feed/bootstrap); None → per-post queries."""
-    if pre is None: pre = preload_posts(db, [p])
+    if pre is None: pre = preload_posts(db, [p], me)
     counts = dict(p.seed_reactions or {})
     for k, n in pre["reacts"].get(p.id, {}).items(): counts[k] = counts.get(k, 0) + n
-    cms = pre["comments"].get(p.id, [])
-    return {"id": p.id, "by": me_id(p.author_id, me), "kind": p.kind, "text": p.text, "hue": p.hue, "mood": p.mood, "interest": p.interest, "place": p.place,
+    cms = [c for c in pre["comments"].get(p.id, []) if c.by == me.id or c.by not in pre["away"]]
+    return {"id": p.id, "by": me_id(p.author_id, me), "kind": p.kind, "text": p.text, "hue": p.hue, "mood": p.mood, "interest": p.interest, "place": safe_place(p.place),
+            **__import__("app.ai_label", fromlist=["json_of"]).json_of(db, p, me),
             "bg": p.bg, "slides": p.slides, "at": p.at, "shares": p.shares, "views": p.views, "mine": p.author_id == me.id,
             "reactions": {**{k: counts.get(k, 0) for k in ["heart", "fire", "laugh", "touch", "clap", "boom"]}, **{k: n for k, n in counts.items() if k.startswith("m") and n >= 1}},
             "comments": [{"by": me_id(c.by, me), "text": c.text, **({"mediaUrl": c.media_url} if c.media_url else {}), **({"moji": c.moji} if c.moji is not None else {})} for c in cms],  # Rich Replies show in previews
-            "mediaUrl": _paid_url(p, p.media_url), "lens": p.lens, "lat": p.lat, "lng": p.lng, "tags": p.tags or [], "collab": p.collab, "sound": p.sound, "audience": p.audience,
-            "mediaKind": p.media_kind, "edit": edit_json(p.edit, (pre.get("duet") or {}).get((p.edit or {}).get("duetOf")), p.id not in (pre.get("autocap") or ())), "canvas": p.canvas, "media": _media_list(p),
+            "mediaUrl": _paid_url(p, p.media_url), "lens": p.lens, **position(p, me), "tags": p.tags or [], "collab": p.collab, "sound": p.sound, "audience": p.audience,
+            "mediaKind": p.media_kind, "edit": edit_json(p.edit, (pre.get("duet") or {}).get((p.edit or {}).get("duetOf")), p.id not in (pre.get("autocap") or ()), p.lens, isinstance(p.edit, dict) and "recipe" in p.edit and _looks_on(db, me)), "canvas": p.canvas, "media": _media_list(p),
             "publishAt": p.publish_at, "scheduled": p.publish_at is not None, "pinned": bool(p.pinned_at), "commentCount": pre["ccount"].get(p.id, 0),
             "poll": ({"q": p.poll["q"], "options": [{"text": o["text"], "votes": o["votes"]} for o in p.poll["options"]], "myVote": (p.poll.get("voters") or {}).get(me.id)} if p.poll else None)}
 
 # EM-13-111: collab label shows only once the partner accepts (kept outside the dict above so other PRs' edits to it don't collide)
 _post_json_base = post_json
 def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> dict:
-    if pre is None: pre = preload_posts(db, [p])
+    if pre is None: pre = preload_posts(db, [p], me)
     d = _post_json_base(db, p, me, pre)
+    from .media_scope import viewer_links      # piece two: files of a post not for everybody open only by this viewer's link (and the rule again at serve)
+    urls = {p.media_url, *((x or {}).get("url") for x in (p.media or []) if isinstance(x, dict))}
+    d["view"] = {u: s for u in urls if isinstance(u, str) and (s := viewer_links(db, u, me.id)) != u}
     st = (pre.get("collab") or {}).get(p.id, "accepted")
     if p.collab and st != "accepted" and p.author_id != me.id: d["collab"] = None
     d["collabStatus"] = st if p.collab else None
+    if p.author_id != me.id and p.author_id in pre.get("hide", ()):   # F14: no numbers leave the server; the app shows nothing in their place
+        d["reactions"] = {k: 0 for k in d["reactions"] if not k.startswith("m")}; d["reactionsHidden"] = True
+    # Who wrote it and the comments shown with it. /bootstrap's "creators" is only the first accounts with role "creator", so a post by
+    # anyone else (or by a later account) had no name in the app and showed "Unknown".
+    ids = {p.author_id, *(c.by for c in pre["comments"].get(p.id, []))}
+    d["authors"] = {i: pre["authors"][i] for i in ids if i != me.id and i in pre["authors"]}
+    from .interactions import allowed      # R44 items 6–7: one rule for the app; the server refuses the same
+    d["likesOff"], d["commentsOff"] = not allowed(db, me, "glowLikes", p), not allowed(db, me, "glowComments", p)
     return d
 
-def preload_posts(db: Session, posts: list) -> dict:
+def counts_hidden(social) -> bool:
+    """"Hide reaction counts" of this author. Not set = shown; something unreadable = hidden."""
+    if social is None: return False
+    p = social.get("privacy", False) if isinstance(social, dict) else 0
+    if p is None or p is False: return False
+    v = p.get("hideLikes") if isinstance(p, dict) else 0
+    return not (v is None or v is False)
+
+def author_json(u: M.User) -> dict:
+    """The public label next to content: no bio, city, last seen, links or persona faces. Only the Glow photo: avatar_for() falls back
+    to the Hush photo, which has its own photoVisibility and must not travel with public content."""
+    return {"id": u.id, "name": u.name, "handle": u.handle, "hue": u.hue, "badge": u.badge, "avatar": u.avatar_social}
+
+def block_exists(col, me: M.User):
+    """SQL: a block between `me` and the person in `col`, either way."""
+    return select(M.Edge.user_id).where(M.Edge.kind == "block", ((M.Edge.user_id == me.id) & (M.Edge.target == col)) | ((M.Edge.user_id == col) & (M.Edge.target == me.id))).exists()
+
+def comments_visible(post_ids: list, me: M.User):
+    """SQL condition on M.Comment (owner, 29 Nov 2026): comments by people blocked either way are hidden, with every reply under them,
+    so the conversation can't be read through the answers. Your own comments stay yours to see. Nothing is deleted or written:
+    unblocking brings everything back. No extra query: it runs inside the SELECT it is added to."""
+    from sqlalchemy.orm import aliased
+    root = aliased(M.Comment); h = select(root.id).where(root.post_id.in_(post_ids), block_exists(root.by, me)).cte("hidden_comments", recursive=True)
+    kid = aliased(M.Comment); h = h.union(select(kid.id).join(h, kid.reply_to == h.c.id))
+    return (M.Comment.by == me.id) | M.Comment.id.not_in(select(h.c.id))
+
+def authors_for(db: Session, ids: set, me: M.User, away: set | None = None) -> dict:
+    """Labels for these people as `me` may see them, in ONE query: nobody suspended (that includes self-deactivated), nobody blocked by
+    me or blocking me. Their ids already travel with posts and comments; their name and photo don't."""
+    from .leaving import leaving_ids
+    ids = set(ids) - (leaving_ids(db) if away is None else away)   # away: leaving_ids() already read by the caller; somebody leaving is gone for everyone else (integ: leaving/gone_for)
+    if not ids: return {}
+    return {u.id: author_json(u) for u in db.scalars(select(M.User).where(M.User.id.in_(ids), M.User.id != me.id, M.User.suspended == False, ~block_exists(M.User.id, me)))}  # noqa: E712
+
+def preload_posts(db: Session, posts: list, me: M.User | None = None) -> dict:
     """3 queries for any number of posts (reaction counts, inline comments via window function, comment totals) — no N+1."""
     ids = [p.id for p in posts]
-    out = {"reacts": {}, "comments": {}, "ccount": {}}
+    from .leaving import leaving_ids
+    out = {"reacts": {}, "comments": {}, "ccount": {}, "hide": set(), "authors": {}, "away": leaving_ids(db) if ids else set()}
     if not ids: return out
     for pid, k, n in db.execute(select(M.PostReaction.post_id, M.PostReaction.key, func.count()).where(M.PostReaction.post_id.in_(ids)).group_by(M.PostReaction.post_id, M.PostReaction.key)):
         out["reacts"].setdefault(pid, {})[k] = n
+    out["hide"] = {i for i, s in db.execute(select(M.User.id, M.User.social).where(M.User.id.in_({p.author_id for p in posts}))) if counts_hidden(s)}
     vis = (M.Comment.post_id.in_(ids), M.Comment.held == False)  # noqa: E712
+    if me is not None: vis = (*vis, comments_visible(ids, me))  # inline comments and the count agree with the comments screen
     rn = func.row_number().over(partition_by=M.Comment.post_id, order_by=(M.Comment.at, M.Comment.id)).label("rn")
     sub = select(M.Comment.id, rn).where(*vis).subquery()
     for c in db.scalars(select(M.Comment).join(sub, sub.c.id == M.Comment.id).where(sub.c.rn <= POST_COMMENTS_INLINE).order_by(M.Comment.post_id, M.Comment.at, M.Comment.id)):
@@ -81,15 +179,17 @@ def preload_posts(db: Session, posts: list) -> dict:
         src = {i: jobs.get(i, {}).get("src") or p.edit.get("source") for i, p in auto.items()}
         secs = dict(db.execute(select(M.MediaFile.id, M.MediaFile.duration_sec).where(M.MediaFile.id.in_({mid(x) for x in [*src.values(), *(p.media_url for p in auto.values())] if x}))).all())
         out["autocap"] = {i for i, p in auto.items() if not auto_from_shown(jobs.get(i), p.media_url, secs.get(mid(src[i])), secs.get(mid(p.media_url)))}
+    uids = {p.author_id for p in posts} | {c.by for cs in out["comments"].values() for c in cs}
+    if me is not None: out["authors"] = authors_for(db, uids, me, out["away"])
     return out
 
 def posts_json(db: Session, posts: list, me: M.User) -> list[dict]:
-    pre = preload_posts(db, posts); return [post_json(db, p, me, pre) for p in posts]
+    pre = preload_posts(db, posts, me); return [post_json(db, p, me, pre) for p in posts]
 
-def creator_json(u: M.User, followers: int) -> dict:
-    from .v2common import avatar_for, last_seen_for, mood_drop
+def creator_json(u: M.User, followers: int, friends: set | None = None) -> dict:
+    from .v2common import glow_photo, last_seen_for, mood_drop
     return {"id": u.id, "name": u.name, "handle": u.handle, "hue": u.hue, "city": u.city, "badge": u.badge, "bio": u.bio, "followers": followers,
-            "avatar": avatar_for(u, "social"), "lastSeen": last_seen_for(u), "moodDrop": mood_drop(u), "pronouns": u.pronouns or "", "cover": u.cover,
+            "avatar": glow_photo(u, friends), "lastSeen": last_seen_for(u), "moodDrop": mood_drop(u), "pronouns": u.pronouns or "", "cover": u.cover,
             "tagline": (u.profile or {}).get("tagline") or "", "links": u.links or []}
 
 def chat_json(db: Session, c: M.Chat, me: M.User, msgs: list | None = None) -> dict:
@@ -105,3 +205,11 @@ def _refused(u: M.User) -> bool:
 def user_admin_json(u: M.User) -> dict:
     return {"id": u.id, "email": u.email, "handle": u.handle, "name": u.name, "role": u.role, "suspended": _refused(u), "deactivated": u.suspended and not _refused(u), "mfaRequired": u.mfa_required, "twoFactor": bool(u.totp_secret), "createdAt": u.created_at,
             "avatar": u.avatar_social or u.avatar_chat, "lastSeenAt": u.last_seen_at}
+
+
+def post_label(p, n: int = 80) -> str:
+    """A post's words for a title or a list, or what it is when it has none (captions are optional)."""
+    t = (p.text or "").strip()
+    if t: return t[:n]
+    kind = p.media_kind or ("audio" if p.kind == "audio" else None)
+    return {"video": "A video Drop", "image": "A photo Drop", "audio": "A sound Drop"}.get(kind, "A Drop")

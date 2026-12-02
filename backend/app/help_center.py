@@ -30,6 +30,7 @@ from . import models as M
 from .security import audit, current_user
 from .perms import perm
 
+from .ratelimit import ip_limit as _ip_limit   # security O3
 router = APIRouter()
 STAFF = perm("content")
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
@@ -149,7 +150,7 @@ def _card(db: Session, a: dict) -> dict:
 C = dict(module=Query(None, pattern="^(glow|hush)$"), platform=Query(None, max_length=10), mode=Query(None, max_length=14), lang=Query(None, max_length=8),
          state=Query(None, max_length=4), district=Query(None, max_length=60), appVersion=Query(None, max_length=20))
 
-@router.get("/support/help/search")
+@router.get("/support/help/search", dependencies=[Depends(_ip_limit("help_search"))])
 def search(q: str = Query(..., min_length=2, max_length=80), module: str | None = C["module"], platform: str | None = C["platform"], mode: str | None = C["mode"],
            lang: str | None = C["lang"], state: str | None = C["state"], district: str | None = C["district"], appVersion: str | None = C["appVersion"], db: Session = Depends(get_db)):
     words = _norm(q).split()
@@ -201,6 +202,7 @@ def count_view(db: Session, slug: str): _bump(db, "helpStats", slug, "views")
 class Cat(BaseModel):
     id: str = Field(pattern=r"^[a-z0-9_-]{2,30}$"); name: str = Field(min_length=2, max_length=60)
     names: dict[str, str] = Field(default_factory=dict, max_length=13); icon: str = Field(default="", max_length=30)
+    feature: str | None = Field(default=None, max_length=40)   # R62: its articles show only while this switch is on (learn_centre.gated)
 
 @router.get("/admin/help/categories")
 def get_cats(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return _kv(db, "help", "categories", {"items": []})["items"]

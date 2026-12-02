@@ -10,7 +10,7 @@ Targeting is privacy-safe only: country, user-chosen interests, adults-only. Nev
 sensitive data. Teens never see adults-only campaigns. Every sponsored item is labelled "Sponsored"."""
 import datetime as dt
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, and_
 from sqlalchemy.orm import Session
@@ -21,6 +21,7 @@ from . import models_ads as A
 from . import ads_auction as _AU  # noqa: F401  registers the ad_bids table
 from . import routes_ad_creatives as CRV  # ADS-2 formats + creative review (router mounted below)
 from . import routes_ad_measure as MEAS  # ADS-3 conversions, attribution, A/B tests, Ad Library (router mounted below)
+from . import ads_notices as _AN  # R90 payment notices
 from . import routes_ad_billing as BILL  # ADS-4 billing: credit lines, spend limits, invoices, GST (router mounted below)
 from .security import current_user, audit
 from .perms import perm
@@ -45,20 +46,51 @@ MOD = perm("moderation")
 REVIEW = perm("adreview")   # India-only §14: campaign reviewers review, nothing else
 DAY = 86_400_000
 HOUR = 3_600_000
+from .config_resolver import BASE as _BASE
+_BASE["features"].setdefault("adsManager", False)   # R67: the Ads Manager master; flags_enforce refuses /business/* while OFF (billing records stay open)
 CATEGORIES = ("retail", "food", "education", "entertainment", "tech", "services", "travel", "beauty", "fitness", "local", "other")
 RESTRICTED = ("alcohol", "gambling", "dating", "finance_risky")  # always adults-only; staff decide case by case
-POLICY_DEFAULTS = {"maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000,
-                   "placements": ["feed", "explore"], "requireVerified": True,
+POLICY_DEFAULTS = {"usePriceBook": False, "maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000,
+                   "placements": ["feed", "explore"], "requireVerified": True, "personalization": False,   # R32: admin-only, OFF
                    "hushAds": False, "hushPlacements": {"hush_inbox": False, "hush_moods": False, "hush_channels": False, "hush_directory": False}}
 
 
 def hush_on(pol: dict, place: str) -> bool:
-    """A Hush placement serves only when the master switch AND that placement's switch are on (both off by default)."""
-    return bool(pol.get("hushAds")) and bool((pol.get("hushPlacements") or {}).get(place))
+    """Is this Hush placement open? Both admin controls stay OFF by default: the place is in the policy's placements (owner R26,
+    1 Dec), or the Hush master switch AND that placement's own switch are on (owner 28 Nov, OWNER_DECISION_HUSH_ADS)."""
+    return place in (pol.get("placements") or []) or (bool(pol.get("hushAds")) and bool((pol.get("hushPlacements") or {}).get(place)))
 
+
+def _stored_policy(db: Session) -> dict:
+    r = db.get(M.KV, ("ads", "policy")); return {**POLICY_DEFAULTS, **((r.value if r else None) or {})}
+
+# R26 Ads Manager pricing: with the admin switch usePriceBook ON (default OFF) and a published price book line live (active), it is the one source for that amount; the
+# ads policy value is then only a fallback. Lines are seeded OFF, so nothing changes until finance publishes them with a
+# second person (price_book publish). Placeholders stay admin-editable in the price book; the owner sets the real figures.
+PRICE_BOOK_KEYS = {"cpmRate": "ads.cpm_per_1000_valid_impressions", "minBudget": "ads.minimum_campaign_budget"}
+BID_MIN_CODES = {"cpc": "ads.cpc_per_valid_click", "cpv": "ads.cpv_per_qualified_view"}
+
+def _live_price(db: Session, code: str) -> int | None:
+    from . import price_book as PB
+    i = db.get(PB.PriceItem, code)
+    return int(i.price) if i is not None and i.active and i.price > 0 else None
+
+def bid_minimums(db: Session, pol: dict | None = None) -> dict:
+    """{bid type: paise} from live price book lines, only with usePriceBook ON."""
+    if not (pol or _stored_policy(db)).get("usePriceBook"): return {}
+    return {t: v for t, code in BID_MIN_CODES.items() if (v := _live_price(db, code)) is not None}
+
+def auction_cfg(db: Session, pol: dict | None = None) -> dict:
+    from . import ads_auction as AU
+    pol = pol or policy(db); return {**AU.settings(pol), "bidMin": bid_minimums(db, pol)}
 
 def policy(db: Session) -> dict:
-    r = db.get(M.KV, ("ads", "policy")); return {**POLICY_DEFAULTS, **((r.value if r else None) or {})}
+    p = _stored_policy(db); src = {}
+    for k, code in (PRICE_BOOK_KEYS.items() if p.get("usePriceBook") else ()):
+        v = _live_price(db, code)
+        if v is not None: p[k] = v; src[k] = code
+    p["fromPriceBook"] = src
+    return p
 
 def month_range(month: str | None) -> tuple[int, int, str]:
     if month:
@@ -69,7 +101,7 @@ def month_range(month: str | None) -> tuple[int, int, str]:
     nxt = dt.datetime(d.year + (d.month == 12), d.month % 12 + 1, 1, tzinfo=dt.timezone.utc)
     return int(d.timestamp() * 1000), int(nxt.timestamp() * 1000), d.strftime("%Y-%m")
 
-def day(ms: int | None = None) -> str: return dt.datetime.fromtimestamp((ms or M.now_ms()) / 1000, dt.timezone.utc).strftime("%Y-%m-%d")
+def day(ms: int | None = None) -> str: from .activity import today; return today(ms)      # an India day (was UTC: F-DAY)
 
 def wallet(db: Session, adv_id: str) -> int:
     return int(db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(A.AdWalletEntry.advertiser_id == adv_id)) or 0)
@@ -88,8 +120,17 @@ def book_revenue(db: Session, c: A.Campaign, amount: int, key: str):
     L._add(db, account="platform", creator_id=None, kind="campaign", gross=amount, commission=amount, net=amount, status="booked", idem=f"adspend:{key}", note=f"campaign {c.id}")
     from . import journal; journal.on_ad_spend(db, c.advertiser_id, amount, key, c.id)  # wallet liability → recognised ad revenue
 
+def advertiser_type(db: Session, a: A.Advertiser) -> str:
+    """Owner R26 advertiser types. 'professional' = the owner's account mode is professional/organisation; 'normal' = a regular
+    account that set up a business account. Admin house ads are not advertisers at all: staff create them (routes_ads, /admin/ads)
+    and they are labelled 'house'. Derived, never stored, so it follows the account mode. No type changes any rule yet: per-type
+    limits or prices are the owner's to decide (listed), not guessed here."""
+    u = db.get(M.User, a.owner_id)
+    from .routes_account_mode import account_mode
+    return "professional" if u and account_mode(db, u) in ("professional", "organisation") else "normal"
+
 def adv_json(a: A.Advertiser, db: Session) -> dict:
-    return {"id": a.id, "ownerId": a.owner_id, "businessName": a.business_name, "legalName": a.legal_name, "email": a.email, "phone": a.phone,
+    return {"id": a.id, "advertiserType": advertiser_type(db, a), "ownerId": a.owner_id, "businessName": a.business_name, "legalName": a.legal_name, "email": a.email, "phone": a.phone,
             "category": a.category, "website": a.website, "address": a.address, "taxId": a.tax_id, "representative": a.representative,
             "status": a.status, "reviewNote": a.review_note, "wallet": wallet(db, a.id), "at": a.at}
 
@@ -104,9 +145,26 @@ def cmp_json(c: A.Campaign) -> dict:
 class AdvIn(BaseModel):
     businessName: str = Field(min_length=2, max_length=120); legalName: str = Field(default="", max_length=160)
     email: str = Field(max_length=200, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$"); phone: str = Field(default="", max_length=30)
-    category: Literal[CATEGORIES]  # type: ignore[valid-type]
-    website: str = Field(default="", max_length=300); address: str = Field(default="", max_length=300)
+    category: Literal[CATEGORIES] = "other"  # type: ignore[valid-type]   # R61: optional (not legal identity)
+    website: str = Field(default="", max_length=300); address: __import__("app.india_types", fromlist=["INAddress"]).INAddress = ""
     taxId: str = Field(default="", max_length=40); representative: str = Field(default="", max_length=120)
+
+PAN_RE = r"^[A-Z]{5}[0-9]{4}[A-Z]$"
+
+def _india_only(b: "AdvIn") -> dict:
+    """R44 item 11: the business's phone is an Indian mobile (+91, 6–9 then 9 digits), its tax id a PAN or a GSTIN. Empty stays allowed."""
+    import re
+    from .auth_otp import normalize_phone
+    from . import gst
+    out = {}
+    if (raw := b.phone.strip()):
+        if not (p := normalize_phone(raw)): raise HTTPException(400, "Phone must be an Indian mobile number (+91, 10 digits starting 6–9)")
+        out["phone"] = p
+    else: out["phone"] = ""
+    t = b.taxId.strip().upper().replace(" ", "")
+    if t and not (re.match(PAN_RE, t) or gst.valid_gstin(t)): raise HTTPException(400, "Tax id must be a PAN (10 characters) or a GSTIN (15 characters)")
+    out["taxId"] = t
+    return out
 
 def my_adv(db: Session, u: M.User) -> A.Advertiser:
     """The business this person may act for: the owner, or a workspace member whose role allows this request
@@ -118,10 +176,11 @@ def my_adv(db: Session, u: M.User) -> A.Advertiser:
 def create_account(b: AdvIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_money import gate
     gate(db, u, "ads")
-    if (u.profile or {}).get("teen"): raise HTTPException(403, "Business accounts are for adults")
+    from .adult import need_adult; need_adult(u, "Business accounts are for adults")
     if db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == u.id)): raise HTTPException(409, "You already have a business account")
-    a = A.Advertiser(owner_id=u.id, business_name=b.businessName.strip(), legal_name=b.legalName.strip(), email=b.email.strip(), phone=b.phone.strip(),
-                     category=b.category, website=b.website.strip(), address=b.address.strip(), tax_id=b.taxId.strip(), representative=b.representative.strip())
+    ind = _india_only(b)
+    a = A.Advertiser(owner_id=u.id, business_name=b.businessName.strip(), legal_name=b.legalName.strip(), email=b.email.strip(), phone=ind["phone"],
+                     category=b.category, website=b.website.strip(), address=b.address.strip(), tax_id=ind["taxId"], representative=b.representative.strip())
     db.add(a); audit(db, u.handle, "business.create", a.business_name); db.commit(); return adv_json(a, db)
 
 @router.get("/business/account")
@@ -129,16 +188,16 @@ def get_account(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     a = my_adv(db, u)
     hist = db.scalars(select(A.AdWalletEntry).where(A.AdWalletEntry.advertiser_id == a.id).order_by(A.AdWalletEntry.at.desc()).limit(50))
     return {**adv_json(a, db), "walletHistory": [{"kind": e.kind, "amount": e.amount, "campaignId": e.campaign_id, "orderId": e.order_id, "note": e.note, "at": e.at} for e in hist],
-            "policy": {k: policy(db)[k] for k in ("minBudget", "minTopup", "cpmRate", "placements")}}
+            "policy": {**{k: policy(db)[k] for k in ("minBudget", "minTopup", "cpmRate", "placements")}, "radius": radius_policy(db)}}   # the web shows radius only when enabled
 
-class TopupIn(BaseModel): amount: int = Field(ge=100, le=100_000_000); provider: Literal["razorpay", "cashfree"] = "razorpay"
+class TopupIn(BaseModel): amount: int = Field(ge=100, le=100_000_000); provider: Literal["razorpay", "cashfree"] | None = None
 
 @router.post("/business/wallet/topup")
 def topup(b: TopupIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Creates a provider payment link (test mode on staging). The wallet is credited only by the verified webhook."""
     from .routes_money import create_order
     a = my_adv(db, u); pol = policy(db)
-    if a.status != "verified" and pol["requireVerified"]: raise HTTPException(403, "Your business needs verification before adding funds")
+    if a.status != "verified" and pol["requireVerified"] is not False: raise HTTPException(403, "Your business needs verification before adding funds")
     if b.amount < pol["minTopup"]: raise HTTPException(400, f"Minimum top-up is ₹{pol['minTopup'] / 100:g}")
     return create_order(db, u, kind="ad_topup", ref_id=a.id, creator_id=None, amount=b.amount, currency="INR", provider=b.provider, description=f"Ad wallet top-up · {a.business_name}")
 
@@ -147,14 +206,14 @@ def on_topup_paid(db: Session, o: M.Order) -> bool:
     if o.kind != "ad_topup": return False
     if wallet_add(db, o.ref_id, "topup", o.amount, idem=f"topup:{o.id}", order_id=o.id, note="test mode" if o.test_mode else ""):
         from . import journal; journal.on_ad_topup(db, o)  # prepaid wallet is a liability, not revenue
-    a = db.get(A.Advertiser, o.ref_id)
-    if a: db.add(M.Notice(user_id=a.owner_id, kind="business", title="Ad wallet topped up", body=f"₹{o.amount / 100:g} added", route="Business"))
+        a = db.get(A.Advertiser, o.ref_id)   # once per order: a repeated webhook tells nobody twice
+        if a: db.add(M.Notice(user_id=a.owner_id, kind="business", title="Ad wallet topped up", body=f"₹{o.amount / 100:g} added", route="Business"))
     return True
 
 class CampaignIn(BaseModel):
-    name: str = Field(min_length=2, max_length=120)
+    name: str = Field(default="", max_length=120)   # R61: optional; an empty name is given one (validate_campaign)
     type: Literal["sponsored_post", "profile_promotion"] = "sponsored_post"
-    objective: Literal["reach", "engagement", "profile_visits", "clicks", "app_installs"] = "reach"
+    objective: Literal["reach", "engagement", "profile_visits", "clicks", "video_views", "leads", "followers", "app_installs", "events"] = "reach"   # R90 goals (ads_goals)
     postId: str | None = Field(default=None, max_length=40)
     creative: dict = Field(default_factory=dict)
     pricing: Literal["cpm", "fixed"] = "cpm"
@@ -164,7 +223,7 @@ class CampaignIn(BaseModel):
     targeting: dict = Field(default_factory=dict)
     placements: list[Literal["feed", "explore", "flicks", "blinks", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"]] = Field(default_factory=lambda: ["feed"], min_length=1)
 
-RADIUS_DEFAULTS = {"enabled": True, "minKm": 1, "maxKm": 100}  # admin: PUT /admin/ads/policy {"radius": {...}}
+RADIUS_DEFAULTS = {"enabled": False, "minKm": 1, "maxKm": 100}  # OFF by default (owner 1 Dec: yes, admin-set limits); admin: PUT /admin/ads/policy {"radius": {...}}
 
 def radius_policy(db: Session) -> dict: return {**RADIUS_DEFAULTS, **(policy(db).get("radius") or {})}
 
@@ -187,6 +246,14 @@ def check_polygon(db: Session, g) -> dict:
     except Exception: raise HTTPException(400, "polygon.points must be [[lat, lng], …]")
     if not 3 <= len(pts) <= 50: raise HTTPException(400, "A map area needs 3–50 points")
     if any(not (6 <= la <= 37.5 and 68 <= lo <= 97.5) for la, lo in pts): raise HTTPException(400, "Map areas cover places in India only")
+    # no area so small it could single out a household (vibeloop3 MED): both sides of its box at least the admin's smallest radius
+    mn = radius_policy(db)["minKm"]; las, los = [a for a, _ in pts], [b for _, b in pts]; mid = (max(las) + min(las)) / 2
+    if km_between((min(las), min(los)), (max(las), min(los))) < mn or km_between((mid, min(los)), (mid, max(los))) < mn:
+        raise HTTPException(400, f"A map area must be at least {mn:g} km across each way")
+    import math   # …and its own area at least minKm² (a thin sliver can have a wide box): shoelace on the points projected to km (vibeloop3)
+    k = 111.32; xy = [(b * k * math.cos(math.radians(mid)), a * 110.57) for a, b in pts]
+    if abs(sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(xy, xy[1:] + xy[:1]))) / 2 < mn * mn:
+        raise HTTPException(400, f"A map area must cover at least {mn * mn:g} km²")
     return {"points": [[round(a, 4), round(b, 4)] for a, b in pts], "label": str(g.get("label") or "")[:80]}
 
 def in_polygon(pt: tuple[float, float], pts: list) -> bool:
@@ -203,17 +270,19 @@ def km_between(a: tuple[float, float], b: tuple[float, float]) -> float:
     return 6371 * 2 * math.asin(math.sqrt(h))
 
 def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
+    if not b.name.strip():   # R61: the name is optional; named after its start day in IST
+        import datetime as _dt; b.name = f"Campaign {_dt.datetime.fromtimestamp(b.startAt / 1000, _dt.timezone(_dt.timedelta(hours=5, minutes=30))):%d %b %Y}"
     pol = policy(db)
     if b.budget < pol["minBudget"]: raise HTTPException(400, f"Minimum budget is ₹{pol['minBudget'] / 100:g}")
     if b.endAt <= b.startAt: raise HTTPException(400, "End must be after start")
     if b.endAt - b.startAt > 90 * DAY: raise HTTPException(400, "Campaigns run at most 90 days")
     if b.dailyCap is not None and b.dailyCap > b.budget: raise HTTPException(400, "Daily cap can't exceed the budget")
     from .ads_auction import HUSH_PLACEMENTS as _HP
-    allowed = [*pol["placements"], *(x for x in _HP if hush_on(pol, x))]
+    allowed = list(dict.fromkeys([*pol["placements"], *(x for x in _HP if hush_on(pol, x))]))
     if any(p not in allowed for p in b.placements): raise HTTPException(400, f"Allowed placements: {', '.join(allowed)}")
     if b.type == "sponsored_post":
         p = db.get(M.Post, b.postId) if b.postId else None
-        if not p or p.author_id != a.owner_id or p.hidden: raise HTTPException(400, "Pick one of your own visible posts to sponsor")
+        if not sponsorable(p, a.owner_id): raise HTTPException(400, "Pick one of your own public, live posts to sponsor")
     cr = b.creative or {}
     if cr.get("url") and not str(cr["url"]).startswith("https://"): raise HTTPException(400, "Landing page must be https://")
     from .business_brands import check_campaign_brand; check_campaign_brand(db, a.id, cr)   # A01: one of this business's own brands
@@ -231,6 +300,7 @@ def validate_targeting(t: dict, db: Session) -> dict:
     if "radius" in t and "polygon" in t: raise HTTPException(400, "Use a radius or a map area, not both")
     t = ZN.clean(t)  # #177 ZoneLock: validated + cleaned (saved audiences keep the cleaned form; create/edit clean again)
     if not isinstance(t.get("countries", []), list) or not isinstance(t.get("interests", []), list): raise HTTPException(400, "countries/interests must be lists")
+    if any(str(c).upper() != "IN" for c in t.get("countries", [])): raise HTTPException(400, "Ads can target India only")   # R44 item 11
     if len(t.get("interests", [])) > 10: raise HTTPException(400, "At most 10 interests")
     return t
 
@@ -267,9 +337,11 @@ def business_action(cid: str, action: Literal["submit", "pause", "resume", "canc
         from .routes_money import gate
         gate(db, u, "ads")
     a, c = owned_campaign(db, u, cid)
+    if action in ("submit", "resume"):
+        from .money_settled import may_begin; may_begin(db, a.owner_id if a.owner_id == u.id else None, a.owner_id)   # pausing and cancelling always go
     if action == "submit":
         if c.status not in ("draft", "changes", "rejected"): raise HTTPException(409, f"Can't submit a {c.status} campaign")
-        if a.status != "verified" and policy(db)["requireVerified"]: raise HTTPException(403, "Your business needs verification first")
+        if a.status != "verified" and policy(db)["requireVerified"] is not False: raise HTTPException(403, "Your business needs verification first")
         need = c.budget if c.pricing == "fixed" else min(c.budget, c.daily_cap or c.budget)
         if BILL.spendable(db, a.id) < need: raise HTTPException(402, f"Add at least ₹{need / 100:g} to your ad wallet first")  # wallet + credit line
         c.status = "pending"
@@ -278,7 +350,7 @@ def business_action(cid: str, action: Literal["submit", "pause", "resume", "canc
         c.status = "paused"
     elif action == "resume":
         if c.status != "paused": raise HTTPException(409, "Only paused campaigns resume")
-        c.status = "approved"
+        c.status = "approved"; _AN.resumed(db, c)
     else:
         if c.status in ("completed", "cancelled"): raise HTTPException(409, f"Already {c.status}")
         c.status = "cancelled"
@@ -298,9 +370,16 @@ def delete_draft(cid: str, u: M.User = Depends(current_user), db: Session = Depe
     return {"ok": True}
 
 @router.get("/business/campaigns")
-def my_campaigns(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def my_campaigns(resp: Response, limit: int = Query(200, ge=1, le=200), before: str | None = Query(None, max_length=80),
+                 u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .paging import page
     a = my_adv(db, u)
-    return [cmp_json(c) for c in db.scalars(select(A.Campaign).where(A.Campaign.advertiser_id == a.id).order_by(A.Campaign.at.desc()))]
+    return [cmp_json(c) for c in page(db, select(A.Campaign).where(A.Campaign.advertiser_id == a.id, A.Campaign.status != "archived"), A.Campaign.at, A.Campaign.id, limit, before, resp)]   # R80 paging (vibeloop2) + archived kept out (vibeloop5 R90)
+
+@router.get("/business/campaigns/archived")
+def my_archived(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    a = my_adv(db, u)
+    return [cmp_json(c) for c in db.scalars(select(A.Campaign).where(A.Campaign.advertiser_id == a.id, A.Campaign.status == "archived").order_by(A.Campaign.at.desc()).limit(200))]
 
 def report(db: Session, c: A.Campaign) -> dict:
     reach = db.scalar(select(func.count(func.distinct(A.AdEvent.user_id))).where(A.AdEvent.campaign_id == c.id, A.AdEvent.kind == "impression")) or 0
@@ -318,8 +397,9 @@ def report(db: Session, c: A.Campaign) -> dict:
             "metricsNote": "Impressions count once per viewer per hour; clicks, views and completions once per viewer per day. Completions are never charged."}
 
 @router.get("/business/campaigns/{cid}/report")
-def my_report(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _, c = owned_campaign(db, u, cid); return report(db, c)
+def my_report(cid: str, window: Literal["1h", "24h", "7d", "all"] | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _, c = owned_campaign(db, u, cid); r = report(db, c)
+    return {**r, **CR.window_report(db, c, window)} if window else r   # R62: ?window adds the time-window figures (same shape plus window fields)
 
 @router.get("/business/campaigns/{cid}/report.csv")
 def my_report_csv(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -331,15 +411,21 @@ def _csv(r: dict):
 
 
 # ================= delivery =================
+def _no_sale(db: Session, c: A.Campaign) -> bool:
+    from .leaving import no_sale
+    adv = db.get(A.Advertiser, c.advertiser_id); return no_sale(db, adv.owner_id if adv else None)
+
 def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tuple[float, float] | None = None) -> bool:
     from .routes_money import country_of
     if place not in (c.placements or []): return False
+    if _no_sale(db, c): return False  # nothing more is sold for somebody whose account is being deleted
     if c.id in hidden_ads(u): return False  # HGV2-D5: "Hide this ad" is saved on the server and applies on every device
     if not CRV.servable(db, c, place, u): return False  # has creatives but none approved for this placement
     if not MEAS.allowed(db, c.id, u): return False  # running A/B test: this viewer belongs to another arm
     if not c.start_at <= now < c.end_at: return False
+    from .adult import is_known_adult
     t = c.targeting or {}; prof = u.profile or {}
-    if (t.get("adultsOnly") or t.get("category") in RESTRICTED) and (prof.get("teen") or not prof.get("birthDate")): return False
+    if (t.get("adultsOnly") or t.get("category") in RESTRICTED) and not is_known_adult(u): return False
     if prof.get("teen") and t.get("category") in RESTRICTED: return False
     if t.get("countries") and country_of(u) not in [x.upper() for x in t["countries"]]: return False
     if not ZN.allowed(u, t): return False  # #177 ZoneLock (fail closed for paid campaigns)
@@ -351,7 +437,7 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
     if not AT.allowed(u, t, now, db.info.get("app_version")): return False  # EM-16 language / city / version / hours
     if t.get("interests"):
         from .ads_auction import personalized
-        if not personalized(u): return False  # interest-targeted campaigns never reach teens or people who opted out
+        if not personalized(u, db): return False  # interest-targeted campaigns reach only known adults who switched personalized ads on
         mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])}
         if not mine & {str(x).lower() for x in t["interests"]}: return False
     if c.spent >= c.budget: return False
@@ -362,22 +448,27 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
 def start_if_due(db: Session, c: A.Campaign, now: int):
     """approved → active at start time (fixed price is charged in full then); active → completed at end / budget spent."""
     if c.status == "approved" and now >= c.start_at:
+        if _no_sale(db, c): return  # before the charge: it stays approved, and starts if the deletion is cancelled
         if c.pricing == "fixed":
-            if BILL.can_spend(db, c.advertiser_id, c.budget, now) < c.budget: c.status = "paused"; c.review_note = "Paused: not enough wallet balance (or spend limit) for the fixed price"; return
+            if BILL.can_spend(db, c.advertiser_id, c.budget, now) < c.budget: c.status = "paused"; c.review_note = "Paused: not enough wallet balance (or spend limit) for the fixed price"; _AN.paused_for_money(db, c); return
             if wallet_add(db, c.advertiser_id, "spend", -c.budget, idem=f"fixed:{c.id}", campaign_id=c.id, note="fixed price"):
                 c.spent = c.budget; book_revenue(db, c, c.budget, f"fixed:{c.id}")
         c.status = "active"
     if c.status == "active" and (now >= c.end_at or (c.pricing == "cpm" and c.spent >= c.budget)): c.status = "completed"
 
+def sponsorable(p, owner_id) -> bool:
+    """The one rule for a sponsored post, when the campaign is made AND every time it is shown: the owner's own, public, live and not removed."""
+    return bool(p and owner_id and p.author_id == owner_id and not p.hidden and p.audience == "public" and p.publish_at is None)
+
 def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float] | None = None) -> dict | None:
     """Runs the ADS-1 auction among eligible campaigns and returns the winner with a sealed price token."""
     from . import ads_auction as AU
     if place not in AU.PLACEMENTS: return None  # never chat threads, calls, Vault, payments, security, support, sign-in
-    now = M.now_ms(); pol = policy(db); cfg = AU.settings(pol)
+    now = M.now_ms(); pol = policy(db); cfg = auction_cfg(db, pol)
     if place in AU.HUSH_PLACEMENTS:
-        prof = u.profile or {}
+        from .adult import is_known_adult
         if not hush_on(pol, place): return None
-        if prof.get("teen") or not prof.get("birthDate"): return None  # Hush ads: known adults only
+        if not is_known_adult(u): return None  # Hush ads: known adults only
     seen_today = db.scalar(select(func.count()).select_from(A.AdEvent).where(A.AdEvent.user_id == u.id, A.AdEvent.day == day(now), A.AdEvent.kind == "impression")) or 0
     if seen_today >= pol["maxPerUserDay"]: return None
     cands = []
@@ -389,7 +480,7 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
     if not w: return None
     c = w["campaign"]
     post = None
-    if c.post_id and (p := db.get(M.Post, c.post_id)) and not p.hidden:
+    if c.post_id and sponsorable(p := db.get(M.Post, c.post_id), p.author_id if p else None):      # made narrower since: shown without it
         from .serial import post_json
         post = post_json(db, p, u)
     adv = db.get(A.Advertiser, c.advertiser_id)
@@ -411,7 +502,7 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
     """Report a sponsored item shown (impression), tapped (click) or watched ≥2 s (view). The server dedupes and charges
     the auction's cleared price for the campaign's billing unit; client counts and prices are never trusted."""
     from . import ads_auction as AU
-    now = M.now_ms(); pol = policy(db); cfg = AU.settings(pol)
+    now = M.now_ms(); pol = policy(db); cfg = auction_cfg(db, pol)
     # Security (audit #112-1/3): only an event backed by a sealed delivery token from /ads/slot for this campaign + this user
     # (issued after eligible(): teens, adults-only, country, placement) is counted or charged. No token → nothing.
     tok = AU.unseal(b.token, cid, u.id, cfg["tokenTtlSec"], now) if b.token else None
@@ -437,10 +528,10 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
     cost = 0
     if c.pricing == "cpm" and b.type == {"cpm": "impression", "cpc": "click", "cpv": "view"}[billing]:
         cost = tok["p"]
-        if c.daily_cap:  # A04: the daily cap is a hard ceiling under the campaign row lock (tokens issued earlier can't overshoot it)
-            today = db.scalar(select(func.coalesce(func.sum(A.AdEvent.cost), 0)).where(A.AdEvent.campaign_id == cid, A.AdEvent.day == day(now))) or 0
-            if today >= c.daily_cap: db.commit(); return {"counted": False, "reason": "daily cap reached"}
-            cost = min(cost, c.daily_cap - today)
+        if c.daily_cap:   # ONE LIST 1479: the daily cap is checked again when the event is charged, not only when the slot was served
+            spent_today = db.scalar(select(func.coalesce(func.sum(A.AdEvent.cost), 0)).where(A.AdEvent.campaign_id == cid, A.AdEvent.day == day(now))) or 0
+            if spent_today >= c.daily_cap: CR.record_invalid(db, cid, u.id, "daily_cap", now); db.commit(); return {"counted": False, "reason": "daily cap reached"}
+            cost = min(cost, c.daily_cap - spent_today)
         cost = BILL.can_spend(db, c.advertiser_id, min(cost, c.budget - c.spent), now)  # wallet + credit line, monthly spend limit
         if cost <= 0:
             if c.spent >= c.budget: c.status = "completed"; db.commit(); return {"counted": False, "reason": "budget spent"}
@@ -511,6 +602,8 @@ def set_bid(cid: str, b: BidIn, u: M.User = Depends(current_user), db: Session =
     if c.pricing != "cpm": raise HTTPException(409, "Fixed-price campaigns don't bid")
     floor = AU.settings(policy(db))["floorCpm"]
     if b.bidType == "cpm" and b.maxBid < floor: raise HTTPException(400, f"CPM bid must be at least the floor ₹{floor / 100:g} per 1,000")
+    m = bid_minimums(db).get(b.bidType)
+    if m is not None and b.maxBid < m: raise HTTPException(400, f"{b.bidType.upper()} bid must be at least ₹{m / 100:g} (price book)")
     db.merge(AU.AdBid(campaign_id=c.id, bid_type=b.bidType, max_bid=b.maxBid, freq_cap_per_day=b.freqCapPerDay, pacing=b.pacing))
     audit(db, u.handle, "campaign.bid", f"{c.id} {b.bidType} {b.maxBid}"); db.commit()
     return {"campaignId": c.id, **b.model_dump()}
@@ -530,10 +623,16 @@ def get_policy(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return 
 
 @router.put("/admin/ads/policy")
 def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
-    p = policy(db); b = dict(b); reason = str(b.pop("reason", "") or "").strip()[:300]; changes: dict = {}
+    p = _stored_policy(db); live = policy(db)["fromPriceBook"]
+    b = dict(b); reason = str(b.pop("reason", "") or "").strip()[:300]; changes: dict = {}
     if ({"hushAds", "hushPlacements"} & set(b)) and len(reason) < 5: raise HTTPException(400, "Changing Hush ad switches needs a reason (≥ 5 characters)")
+    if b.get("usePriceBook") is True and not p.get("usePriceBook"):   # it changes what advertisers pay: a second person; switching OFF never waits
+        from . import makerchecker as MC
+        if (g := MC.gate(db, a, "policy", "ads.policy", b, 0, "Ads Manager starts using price book rates", always=True)): return g
+    for k in b:
+        if k in live: raise HTTPException(409, f"{k} comes from the price book ({live[k]}) while that line is live; change it there")
     ranges = {"maxPerUserDay": (0, 50), "maxPerSession": (0, 20), "minSpacing": (3, 50), "cpmRate": (100, 10_000_000), "minBudget": (100, 100_000_000), "minTopup": (100, 100_000_000),
-              "floorCpm": (100, 10_000_000), "priorWeight": (1, 100_000), "defaultFreqCapPerDay": (1, 50), "tokenTtlSec": (60, 86_400)}
+              "floorCpm": (100, 10_000_000), "priorWeight": (1, 100_000), "defaultFreqCapPerDay": (1, 50), "tokenTtlSec": (60, 86_400), "reportMinPeople": (2, 100_000)}
     for k in ("ctrPrior", "viewPrior"):
         if k in b and (not isinstance(b[k], (int, float)) or not 0 < b[k] < 1): raise HTTPException(400, f"{k} must be between 0 and 1")
     for k, v in b.items():
@@ -541,15 +640,19 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
             lo, hi = ranges[k]
             if not isinstance(v, int) or not lo <= v <= hi: raise HTTPException(400, f"{k} must be {lo}–{hi}")
         elif k == "placements":
-            if not isinstance(v, list) or not v or any(x not in ("feed", "explore", "flicks", "blinks") for x in v): raise HTTPException(400, "placements: feed, explore, flicks, blinks only (never Hush, calls or Vault)")
+            if not isinstance(v, list) or not v or any(x not in _AU.PLACEMENTS for x in v): raise HTTPException(400, "placements: feed, explore, flicks, blinks, hush_inbox, hush_moods, hush_channels, hush_directory only (never chats, calls or Vault)")
         elif k in ("ctrPrior", "viewPrior"):
             pass
         elif k == "radius":  # {enabled, minKm, maxKm}: point + radius targeting (owner 28 Nov)
             if not isinstance(v, dict) or set(v) - {"enabled", "minKm", "maxKm"}: raise HTTPException(400, "radius: {enabled, minKm, maxKm}")
             v = {**radius_policy(db), **v}
             if not isinstance(v["enabled"], bool) or not (0.5 <= v["minKm"] <= v["maxKm"] <= 500): raise HTTPException(400, "radius km must be 0.5 ≤ min ≤ max ≤ 500")
-        elif k == "requireVerified":
-            if not isinstance(v, bool): raise HTTPException(400, "requireVerified must be true/false")
+        elif k == "packages":               # R90: admin-set packages (ads_goals)
+            from . import ads_goals as _AG; v = _AG.check_packages(v)
+        elif k in ("placeRates", "fees"):   # R82: place prices and platform fees (ad_pricing)
+            from . import ad_pricing as _AP; v = _AP.check(k, v)
+        elif k in ("requireVerified", "personalization", "usePriceBook", "allIndiaUsesHighest"):
+            if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
         elif k == "hushAds":
             if not isinstance(v, bool): raise HTTPException(400, "hushAds must be true/false")
         elif k == "hushPlacements":
@@ -562,9 +665,13 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
     audit(db, a.handle, "ads.policy", (f"{reason} · " if reason else "") + "; ".join(f"{k}: {o} → {n}" for k, (o, n) in changes.items())[:900]); db.commit(); return p
 
 @router.get("/admin/advertisers")
-def list_advertisers(status: str | None = None, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def list_advertisers(status: str | None = None, type: str | None = Query(default=None, pattern="^(normal|professional)$"), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     q = select(A.Advertiser).order_by(A.Advertiser.at.desc()).limit(500)
     if status: q = q.where(A.Advertiser.status == status)
+    if type:   # in SQL before the limit, so a long list never hides matches (vibeloop2)
+        from .routes_account_mode import NS as ACCT_NS
+        pro = select(M.KV.key).where(M.KV.ns == ACCT_NS, M.KV.value["mode"].as_string().in_(("professional", "organisation")))
+        q = q.where(A.Advertiser.owner_id.in_(pro) if type == "professional" else A.Advertiser.owner_id.not_in(pro))
     return [adv_json(x, db) for x in db.scalars(q)]
 
 class VerifyIn(BaseModel):
@@ -616,7 +723,9 @@ def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Dep
     from . import ad_review as AR
     if b.action == "approve" and (waiting := AR.second_approval(db, c, a)): return {**cmp_json(c), **waiting}   # two-person rule above the threshold
     c.status = {"approve": "approved", "reject": "rejected", "request_changes": "changes", "pause": "paused", "resume": "approved", "cancel": "cancelled"}[b.action]
-    if b.action == "approve": c.cpm_rate = policy(db)["cpmRate"]  # price locked at approval
+    if b.action == "resume": _AN.resumed(db, c)
+    if b.action == "approve":   # price locked at approval: the place rate for its states + platform fees (R82; same as the quote)
+        from . import ad_pricing as _AP; c.cpm_rate = _AP.price(policy(db), c.targeting)["cpm"]
     c.review_note, c.reviewed_by = b.note, a.handle
     adv = db.get(A.Advertiser, c.advertiser_id)
     if adv: db.add(M.Notice(user_id=adv.owner_id, kind="business", title=f"Campaign {c.status}: {c.name}", body=b.note, route="Business"))
@@ -637,6 +746,7 @@ def refund_campaign(cid: str, b: RefundIn, a: M.User = Depends(FIN), db: Session
     from . import ledger as L
     L._add(db, account="platform", creator_id=None, kind="refund", gross=-b.amount, commission=-b.amount, net=-b.amount, status="booked", idem=f"adrefund:{b.idempotencyKey}", note=f"campaign {cid}: {b.reason}")
     from . import journal; journal.on_ad_refund(db, c.advertiser_id, b.amount, b.idempotencyKey, cid, b.reason)
+    _AN.refunded(db, c, b.amount)
     audit(db, a.handle, "campaign.refund", f"{cid} {b.amount} {b.reason}"); db.commit()
     return {"refunded": b.amount, "wallet": wallet(db, c.advertiser_id)}
 
@@ -663,7 +773,7 @@ def auction_preview(userId: str, place: str = "feed", a: M.User = Depends(MOD), 
     from . import ads_auction as AU
     u = db.get(M.User, userId)
     if not u: raise HTTPException(404, "User not found")
-    now = M.now_ms(); cfg = AU.settings(policy(db))
+    now = M.now_ms(); cfg = auction_cfg(db)
     cands = []
     for c in db.scalars(select(A.Campaign).where(A.Campaign.status.in_(("approved", "active")))).all():
         start_if_due(db, c, now)
@@ -674,7 +784,7 @@ def auction_preview(userId: str, place: str = "feed", a: M.User = Depends(MOD), 
     for c in cands:
         bd = AU.bid_of(db, c); p_ctr, p_view = AU.rates(db, c.id, cfg); e = AU.ecpm(bd, p_ctr, p_view); q = AU.quality(db, c, u, p_ctr, cfg)
         rows.append({"campaignId": c.id, "name": c.name, "bidType": bd.bid_type, "maxBid": bd.max_bid, "ecpm": round(e), "quality": round(q, 2), "rank": round(e * q),
-                     "freqCapped": AU.freq_capped(db, c, bd, u, cfg, now), "pacedOut": AU.paced_out(db, c, bd, now), "belowFloor": e < cfg["floorCpm"]})
+                     "freqCapped": AU.freq_capped(db, c, bd, u, cfg, now), "pacedOut": AU.paced_out(db, c, bd, now), "belowFloor": e < cfg["floorCpm"], "belowMinimum": bd.max_bid < cfg["bidMin"].get(bd.bid_type, 0)})
     rows.sort(key=lambda r: -r["rank"])
     return {"placement": place, "floorCpm": cfg["floorCpm"], "candidates": rows,
             "winner": {"campaignId": w["campaign"].id, "price": w["price"], "billing": w["bid"].bid_type, "clearEcpm": w["clearEcpm"], "runnerUpRank": w["runnerUp"]} if w else None}
@@ -684,6 +794,7 @@ def hidden_ads(u: M.User) -> list[str]: return list(((u.social or {}).get("adPre
 
 @router.post("/ads/{cid}/hide")
 def hide_ad(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     if not db.get(A.Campaign, cid): raise HTTPException(404, "Ad not found")
     soc = dict(u.social or {}); ap = dict(soc.get("adPrefs") or {})
     ap["hidden"] = [x for x in (ap.get("hidden") or []) if x != cid][-499:] + [cid]; soc["adPrefs"] = ap; u.social = soc
@@ -697,6 +808,7 @@ def hide_ad(cid: str, u: M.User = Depends(current_user), db: Session = Depends(g
 
 @router.delete("/ads/{cid}/hide")
 def unhide_ad(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     soc = dict(u.social or {}); ap = dict(soc.get("adPrefs") or {})
     ap["hidden"] = [x for x in (ap.get("hidden") or []) if x != cid]; soc["adPrefs"] = ap; u.social = soc
     db.commit(); return {"ok": True, "hidden": len(ap["hidden"])}
@@ -705,17 +817,24 @@ class AdPrefsIn(BaseModel):
     personalized: bool
 
 @router.get("/me/ad-preferences")
-def get_ad_prefs(u: M.User = Depends(current_user)):
-    from .ads_auction import personalized
-    teen = bool((u.profile or {}).get("teen"))
-    return {"personalized": personalized(u), "canPersonalize": not teen, "hiddenAds": len(hidden_ads(u)),
+def get_ad_prefs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .ads_auction import known_adult, personalized
+    adult, teen = known_adult(u), bool((u.profile or {}).get("teen"))
+    return {"personalized": personalized(u, db), "canPersonalize": adult, "hiddenAds": len(hidden_ads(u)),
             "explain": "Personalized ads use only the interests you chose. Sponsored posts never use your messages, Moods, location history or "
-                       "anything private. Turn this off and you'll still see sponsored posts, ranked only by where they appear." +
-                       (" Personalized ads are always off for accounts under 18." if teen else "")}
+                       "anything private. They are off until you turn them on; off, you still see sponsored posts, ranked only by where they appear." +
+                       (" Personalized ads are always off for accounts under 18." if teen else "" if adult else " They need a date of birth that says you are 18 or more.")}
 
 @router.put("/me/ad-preferences")
 def put_ad_prefs(b: AdPrefsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
+    from .ads_auction import known_adult
     if b.personalized and (u.profile or {}).get("teen"): raise HTTPException(403, "Personalized ads are always off for accounts under 18")
+    if b.personalized and not known_adult(u): raise HTTPException(403, "Personalized ads need a date of birth that says you are 18 or more")
     soc = dict(u.social or {}); soc["adPrefs"] = {**(soc.get("adPrefs") or {}), "personalized": b.personalized}; u.social = soc
     audit(db, u.handle, "ads.prefs", f"personalized={b.personalized}"); db.commit()
-    return get_ad_prefs(u)
+    return get_ad_prefs(u, db)
+
+def _exec_policy(db, payload, approver): return put_policy(payload, approver, db)
+from . import makerchecker as _MC  # noqa: E402
+_MC.register("ads.policy")(_exec_policy)

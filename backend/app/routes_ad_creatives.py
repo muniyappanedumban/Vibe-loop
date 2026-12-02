@@ -21,7 +21,7 @@ can submit a given form once. Teens never see lead forms."""
 import json
 from typing import Literal
 from urllib.parse import urlparse
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, select, func, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, Session
@@ -38,8 +38,9 @@ REVIEW = perm("adreview")   # India-only §14: campaign reviewers review, nothin
 DAY = 86_400_000
 LEAD_DAYS = 90
 FORMATS = ("image", "video", "carousel", "blink", "flick", "click_to_chat", "lead_form", "audio", "text")
-FORMAT_PLACEMENTS = {"image": ("feed", "explore", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"), "video": ("feed", "explore", "flicks"), "carousel": ("feed", "explore"), "blink": ("blinks",),
-                     "flick": ("flicks",), "click_to_chat": ("feed", "explore"), "lead_form": ("feed", "explore"),
+_HUSH = ("hush_inbox", "hush_moods", "hush_channels", "hush_directory")   # a quiet card only: image or click-to-chat, never video in Hush
+FORMAT_PLACEMENTS = {"image": ("feed", "explore") + _HUSH, "video": ("feed", "explore", "flicks"), "carousel": ("feed", "explore"), "blink": ("blinks",),
+                     "flick": ("flicks",), "click_to_chat": ("feed", "explore") + _HUSH, "lead_form": ("feed", "explore"),
                      "audio": ("feed", "explore"), "text": ("feed", "explore")}
 # Owner 28 Nov: audio ads (one sound ≤60 s + optional cover photo) and text ads in professional templates (no media).
 TEXT_STYLES = ("classic", "bold", "spotlight", "minimal", "announcement", "offer", "hiring", "event")
@@ -129,6 +130,10 @@ def validate(db: Session, owner_id: str, fmt: str, media: list[dict], b) -> None
         if fmt == "flick" and d and not 5 <= d <= 60: raise HTTPException(400, "Flick ads are 5–60 seconds")
         if fmt == "blink" and mf.kind == "video" and d and d > 15: raise HTTPException(400, "Blink ads are at most 15 seconds")
         if m.get("url") and not str(m["url"]).startswith("https://"): raise HTTPException(400, "Card links must be https://")
+    from .system_voice import impersonates   # ONE LIST 1554: an ad never reads like a notice from VibeLoop (shared with promotions)
+    adv = db.scalar(select(A.Advertiser.business_name).where(A.Advertiser.owner_id == owner_id).limit(1))
+    if (w := impersonates(getattr(b, "title", ""), getattr(b, "body", ""), getattr(b, "cta", ""), adv, *[m.get("headline") for m in media])):
+        raise HTTPException(400, f"An ad can't read like a VibeLoop notice (found “{w}”)")
     if b.url and not b.url.startswith("https://"): raise HTTPException(400, "Landing page must be https://")
     if fmt == "audio" and sum(1 for m in media if (db.get(M.MediaFile, m.get("mediaId") or "") or M.MediaFile()).kind == "audio") != 1: raise HTTPException(400, "Audio ads need exactly one sound")
     if fmt == "text":
@@ -148,7 +153,7 @@ def cr_json(db: Session, cr: AdCreative, full: bool = True) -> dict:
     items = []
     for m in cr.media or []:
         mf = db.get(M.MediaFile, (m or {}).get("mediaId") or "")
-        if mf: items.append({"mediaId": mf.id, "url": media_url(mf), "kind": mf.kind, "durationSec": mf.duration_sec, "headline": m.get("headline"), "link": m.get("url")})
+        if mf: items.append({"mediaId": mf.id, "url": media_url(mf), "view": __import__("app.media_links", fromlist=["link"]).link(db, media_url(mf), mf.owner_id), "kind": mf.kind, "durationSec": mf.duration_sec, "headline": m.get("headline"), "link": m.get("url")})
     d = {"id": cr.id, "campaignId": cr.campaign_id, "format": cr.format, "title": cr.title, "body": cr.body, "cta": cr.cta, "url": cr.url, "media": items,
          "leadForm": {k: v for k, v in (cr.lead_form or {}).items() if k in ("fields", "privacyUrl", "thankYou")} or None,
          "placements": list(FORMAT_PLACEMENTS[cr.format]), "style": (cr.lead_form or {}).get("style") if cr.format == "text" else None}
@@ -163,7 +168,8 @@ def has_creatives(db: Session, cid: str) -> bool:
 def for_slot(db: Session, c: A.Campaign, place: str, u: M.User) -> AdCreative | None:
     """Approved creative of this campaign that fits the placement (rotates by viewer so each sees a stable one)."""
     from .promo_settings import format_on  # Promotion Centre format switches: a format that is off is never served
-    teen = bool((u.profile or {}).get("teen"))
+    from .ads_auction import known_adult
+    teen = not known_adult(u)   # or not known to be 18
     ok = [x for x in db.scalars(select(AdCreative).where(AdCreative.campaign_id == c.id, AdCreative.status == "approved").order_by(AdCreative.at)).all()
           if place in FORMAT_PLACEMENTS[x.format] and not (teen and x.format == "lead_form") and format_on(db, x.format)]
     return ok[sum(map(ord, u.id)) % len(ok)] if ok else None
@@ -246,19 +252,26 @@ def delete_creative(crid: str, u: M.User = Depends(current_user), db: Session = 
     return {"deleted": True}
 
 @router.get("/business/leads")
-def my_leads(campaignId: str | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def my_leads(resp: Response, campaignId: str | None = None, limit: int = Query(1000, ge=1, le=1000), before: str | None = Query(None, max_length=80),
+             u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_advertisers import my_adv
     from .crypto_store import decrypt
     a = my_adv(db, u); purge(db)
     q = select(AdLead).where(AdLead.advertiser_id == a.id)
     if campaignId: q = q.where(AdLead.campaign_id == campaignId)
-    rows = db.scalars(q.order_by(AdLead.at.desc()).limit(1000)).all()
+    from .paging import page
+    rows = page(db, q, AdLead.at, AdLead.id, limit, before, resp)
     audit(db, u.handle, "leads.view", f"{a.id} {len(rows)}"); db.commit()
     return {"leads": [{"id": x.id, "campaignId": x.campaign_id, "creativeId": x.creative_id, "fields": json.loads(decrypt(x.data) or "{}"), "at": x.at} for x in rows],
-            "retentionDays": LEAD_DAYS}
+            "retentionDays": lead_days(db)}
+
+def lead_days(db: Session) -> int:
+    from .user_app import setting as _st
+    return max(7, min(LEAD_DAYS, int(_st(db, "limits.adLeadRetentionDays") or LEAD_DAYS)))   # R96: admin may shorten, never past 90 (DPDP)
+
 
 def purge(db: Session) -> int:
-    n = db.query(AdLead).filter(AdLead.at < M.now_ms() - LEAD_DAYS * DAY).delete(synchronize_session=False)
+    n = db.query(AdLead).filter(AdLead.at < M.now_ms() - lead_days(db) * DAY).delete(synchronize_session=False)
     return n
 
 
@@ -275,7 +288,7 @@ def submit_lead(crid: str, b: LeadIn, u: M.User = Depends(current_user), db: Ses
     from .crypto_store import encrypt
     cr = db.get(AdCreative, crid)
     if not cr or cr.format != "lead_form" or cr.status != "approved": raise HTTPException(404, "Form not found")
-    if (u.profile or {}).get("teen"): raise HTTPException(403, "Lead forms are for adults")
+    from .adult import need_adult; need_adult(u, "Lead forms are for adults")
     if not b.consent: raise HTTPException(400, "Tick the box to share your details with this business")
     if not _shown(db, cr, u): raise HTTPException(404, "Form not found")
     want = (cr.lead_form or {}).get("fields") or []

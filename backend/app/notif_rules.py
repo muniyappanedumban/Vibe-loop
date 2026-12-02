@@ -48,10 +48,15 @@ def style(db, u, data) -> tuple[str, str]:
     vib = o.get("vibration", "default") if on(db, "vibration", p=3 if c is not None else 4) else "default"
     return snd, vib
 
+def digest_of(db, u) -> dict:
+    """The rule made here, or else "Daily digest" of Wellbeing: once a day."""
+    from .routes_wellbeing import daily_digest
+    d = rules(u)["digest"]; return d if d.get("on") or not daily_digest(db, u) else {"on": True, "everyMin": 1440}
+
 def hold_for_digest(db, u, kind, module, title) -> bool:
     """Glow social pushes go into the digest when it is on. True = held (do not send now)."""
     from .push import CATEGORY
-    d = rules(u)["digest"]
+    d = digest_of(db, u)
     if module != "social" or not d.get("on") or not on(db, "digest", "glow") or CATEGORY.get(kind) != "social": return False
     r = db.get(M.KV, ("notif_digest", u.id)); v = dict(r.value) if r else {"items": [], "since": int(time.time() * 1000)}
     v["items"] = (v["items"] + [title[:80]])[-50:]; db.merge(M.KV(ns="notif_digest", key=u.id, value=v)); db.commit(); return True
@@ -62,8 +67,10 @@ def digest_due(db: Session) -> int:
     for r in db.scalars(select(M.KV).where(M.KV.ns == "notif_digest")).all():
         u = db.get(M.User, r.key); v = r.value or {}
         if not u or not v.get("items"): continue
-        every = int(rules(u)["digest"].get("everyMin", 60)) * 60000
+        every = int(digest_of(db, u).get("everyMin", 60)) * 60000
         if t - int(v.get("since", t)) < every: continue
+        from .routes_wellbeing import quiet_now
+        if quiet_now(db, u): continue      # it goes out after the quiet time, nothing is lost
         items = v["items"]; body = "; ".join(items[:3]) + (f" and {len(items) - 3} more" if len(items) > 3 else "")
         push.queue(u.id, "digest", f"{len(items)} updates on Glow", body, {"route": "Notices", "kind": "digest"}, force=True)
         db.merge(M.KV(ns="notif_digest", key=u.id, value={"items": [], "since": t})); n += 1
@@ -76,6 +83,7 @@ def get_rules(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.put("/me/notif-rules")
 def put_rules(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh_settings; fresh_settings(db, u)
     r = rules(u)
     def ids(v, name, model):
         if not isinstance(v, list) or len(v) > 100 or not all(isinstance(x, str) for x in v): raise HTTPException(400, f"{name}: up to 100 ids")

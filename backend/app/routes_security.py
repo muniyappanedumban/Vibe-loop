@@ -17,7 +17,7 @@ from . import models as M
 from .config import APPROVAL_SECRET, OTP_SECRET
 from .crypto_store import encrypt, decrypt
 from .ratelimit import enforce, client_ip
-from .security import make_access, current_user, current_sid, require, audit
+from .security import auth_of, make_access, current_user, current_sid, require, audit
 from .v2common import mask_ip
 
 router = APIRouter()
@@ -104,10 +104,11 @@ def device_of(req: Request) -> tuple[str, str]:
     if not did: did = "ua-" + hashlib.sha256(name.encode()).hexdigest()[:24]
     return did, name
 
-def start_session(db: Session, u: M.User, req: Request, how: str) -> str:
-    """Create the session row, log the sign-in, alert on a new device. Returns the access token. Caller commits."""
+def start_session(db: Session, u: M.User, req: Request, how: str, proved: bool = False) -> str:
+    """Create the session row, log the sign-in, alert on a new device. Returns the access token. Caller commits.
+    proved: the person just proved who they are (password, code, Google, second step). Not: an e-mail change, a device that vouches."""
     from .routes_deactivate import reactivate
-    reactivate(db, u, how)   # a self-deactivated account becomes visible again on its next full sign-in
+    reactivate(db, u, how)   # a self-deactivated account becomes visible again on its next full sign-in (as the deactivate branch wrote and tested it)
     did, name = device_of(req); ip = client_ip(req)
     seen = db.scalar(select(func.count()).select_from(M.AuthSession).where(M.AuthSession.user_id == u.id, M.AuthSession.device_id == did))
     first_ever = not db.scalar(select(func.count()).select_from(M.AuthSession).where(M.AuthSession.user_id == u.id))
@@ -122,19 +123,22 @@ def start_session(db: Session, u: M.User, req: Request, how: str) -> str:
             from .session_end import after_commit
             after_commit(db, queue, u.id, "security", "New sign-in to your account", f"{name}. Not you? Open Settings → Devices and sign it out.", {"route": "Devices"}, force=True)
         except Exception: pass
-    return make_access(u, s.id)
+    return make_access(u, s.id, int(time.time()) if proved else None)
 
-def sign_in_or_challenge(db: Session, u: M.User, req: Request, how: str, extra: dict | None = None) -> dict:
-    """Shared by every sign-in path. With 2FA on, returns a short-lived ticket instead of a token."""
+def sign_in_or_challenge(db: Session, u: M.User, req: Request, how: str, extra: dict | None = None, proved: bool = False) -> dict:
+    """Shared by every sign-in path. With 2FA on, returns a short-lived ticket instead of a token. An unfinished account without a date of birth and 18 gets neither, a password doesn't help (staff: see may_sign_in)."""
+    from .review_account import sign_in as _review; _review(db, u, how)
+    from .signup_proof import may_sign_in
+    may_sign_in(db, u)
     if mfa_on(db, u):
         exp = int(time.time()) + MFA_TICKET_SEC
         ticket = jwt.encode({"sub": u.id, "act": "mfa", "how": how, "tv": u.token_version or 0, "exp": exp}, APPROVAL_SECRET, "HS256")
         db.commit()
         return {"mfaRequired": True, "mfaTicket": ticket, "expiresIn": MFA_TICKET_SEC}
-    tok = start_session(db, u, req, how)
-    from .refresh_tokens import issue, sid_of
-    rt = issue(db, u, sid_of(tok)); db.commit()
-    return {"token": tok, "refreshToken": rt, **(extra or {})}
+    tok = start_session(db, u, req, how, proved)
+    from .refresh_tokens import end_code, issue, sid_of
+    rt = issue(db, u, sid_of(tok), auth_of(tok)); db.commit()
+    return {"token": tok, "refreshToken": rt, "endCode": end_code(db, sid_of(tok)), **(extra or {})}
 
 # ---------- 2FA endpoints ----------
 class MfaIn(BaseModel): ticket: str = Field(min_length=10, max_length=2000); code: str = Field(min_length=6, max_length=24)
@@ -147,6 +151,11 @@ def mfa_verify(b: MfaIn, req: Request, db: Session = Depends(get_db)):
     from .routes_deactivate import refused
     if not u or refused(u) or data.get("tv", 0) != (u.token_version or 0): raise HTTPException(401, "Sign-in expired — start again")
     enforce("mfa_verify", u.id, client_ip(req))
+    from .review_account import sign_in as _review; _review(db, u, str(data.get("how") or ""), data.get("tv", 0))      # this door makes its own session; the ticket's version is compared after the wait
+    from . import signup_proof as SP
+    if not u.verified:
+        asked = u.email; SP.hold(db, asked, u.id)   # the accounts first, then the code rows; read again: a first proof may have ended what this ticket was made for
+        if (u.settings or {}).get("deletedAt") or u.suspended or u.email != asked or data.get("tv", 0) != (u.token_version or 0): raise HTTPException(401, "Sign-in expired — start again")
     how = check_second_factor(db, u, b.code)
     if not how:
         event(db, u, "mfa_failed", "", client_ip(req)); db.flush()
@@ -163,13 +172,15 @@ def mfa_verify(b: MfaIn, req: Request, db: Session = Depends(get_db)):
         db.commit()
         raise HTTPException(400, f"Wrong code. {ONCE}")
     if how == "recovery": event(db, u, "recovery_code_used", "", client_ip(req))
-    tok = start_session(db, u, req, f"{data.get('how', 'code')} + {how}"); audit(db, u.handle, "auth.mfa_login")
-    from .refresh_tokens import issue, sid_of
-    rt = issue(db, u, sid_of(tok)); db.commit()
+    SP.may_sign_in(db, u)      # also for a ticket from a password, which finishes nothing (or one given before this rule); refused, the code stays unused
+    SP.confirmed(db, u, str(data.get("how")))
+    tok = start_session(db, u, req, f"{data.get('how', 'code')} + {how}", proved=True); audit(db, u.handle, "auth.mfa_login")
+    from .refresh_tokens import end_code, issue, sid_of
+    rt = issue(db, u, sid_of(tok), auth_of(tok)); db.commit()
     from .v2common import user_json
-    accounts = db.scalars(select(M.User).where(M.User.email == u.email, M.User.verified == True).order_by(M.User.created_at)).all()  # noqa: E712
+    accounts = SP.theirs(db, u.email) if not SP.by_phone_only(u) and not SP.given_back(db, u) else [u]
     left = db.scalar(select(func.count()).select_from(M.RecoveryCode).where(M.RecoveryCode.user_id == u.id, M.RecoveryCode.used_at == None))  # noqa: E711
-    return {"token": tok, "refreshToken": rt, "user": {**user_json(u), "role": u.role}, "accounts": [user_json(a) for a in accounts], "recoveryCodesLeft": left}
+    return {"token": tok, "refreshToken": rt, "endCode": end_code(db, sid_of(tok)), "user": {**user_json(u), "role": u.role}, "accounts": [user_json(a) for a in accounts], "recoveryCodesLeft": left}
 
 @router.get("/me/2fa")
 def mfa_status(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -180,6 +191,7 @@ def mfa_status(u: M.User = Depends(current_user), db: Session = Depends(get_db))
 def mfa_setup(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not ua(db, "security.twoFactor"): raise HTTPException(403, "Two-factor sign-in is not available right now")
     db.refresh(u, attribute_names=["settings", "totp_secret"], with_for_update=True)
+    if (u.settings or {}).get("deletedAt"): db.rollback(); raise HTTPException(401, "This account has been deleted")   # erased while this waited
     if u.totp_secret: raise HTTPException(409, "Two-factor is already on")
     secret = new_secret(); st = dict(u.settings or {}); st["totpPending"] = encrypt(secret); u.settings = st; db.commit()
     label = quote(f"VibeLoop:{u.handle}")
@@ -190,6 +202,7 @@ class CodeIn(BaseModel): code: str = Field(min_length=6, max_length=24)
 def mfa_enable(b: CodeIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     enforce("mfa_verify", u.id, client_ip(req))
     db.refresh(u, attribute_names=["settings", "totp_secret"], with_for_update=True)      # settings are written whole below: from the newest copy, and nobody else meanwhile
+    if (u.settings or {}).get("deletedAt"): db.rollback(); raise HTTPException(401, "This account has been deleted")   # erased while this waited
     if u.totp_secret: raise HTTPException(409, "Two-factor is already on")      # a setup begun before must not replace a working secret
     st = dict(u.settings or {}); pending = decrypt(st.get("totpPending"))
     if not pending: raise HTTPException(400, "Start setup first")

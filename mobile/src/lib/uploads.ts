@@ -1,15 +1,25 @@
-// Resumable chunked uploads (up to 1 GB) to POST /uploads → PUT chunk → complete. Survives app restarts via the outbox.
+// Resumable chunked uploads (admin maximum: limits.uploadMaxBytes > uploadMaxMB > 1 GB; R96) to POST /uploads → PUT chunk → complete. Survives app restarts via the outbox.
 import { Platform } from 'react-native';
 import { call, useSession, ApiError, refreshAccess } from './api';
 import { within, putOnce } from './retryPolicy';
 import { realFile } from './fileKind';
-import { uploadLoop, UploadError } from './uploadLoop';
+import { uploadLoop, UploadError, uploadMax, DEFAULT_MAX_UPLOAD } from './uploadLoop';
+import { useConfig } from './config';
+import { sha256Hex } from './sha256Bytes';
 
 export type UploadFile = { uri: string; name: string; mime: string; size: number };
 export type UploadState = { uploadId?: string; received?: number };
 const PUT_MS = 180_000, COMPLETE_MS = 300_000;   // complete hashes, scans and strips the whole file on the server
 const CHUNK = 5 * 1024 * 1024;
-export const MAX_UPLOAD = 1024 * 1024 * 1024;
+export const MAX_UPLOAD = DEFAULT_MAX_UPLOAD;   // fallback only; the live maximum is uploadMax(cfg.limits) (R96)
+export const currentUploadMax = () => uploadMax(useConfig.getState().cfg.limits as any);
+// R96: hex SHA-256 of every chunk (WebCrypto where present, else pure JS). Required by the server for files over 4 GB.
+async function chunkSha(body: unknown): Promise<string | undefined> {
+  const buf = body instanceof Uint8Array ? body : body && typeof (body as any).arrayBuffer === 'function' ? new Uint8Array(await (body as Blob).arrayBuffer()) : null; if (!buf) return undefined;
+  const sub = (globalThis as any).crypto?.subtle;
+  if (sub) { const h = new Uint8Array(await sub.digest('SHA-256', buf)); return Array.from(h, b => b.toString(16).padStart(2, '0')).join(''); }
+  return sha256Hex(buf);   // native without WebCrypto: pure JS (the server requires it on every chunk above 4 GB)
+}
 
 // Web: the picked file's Blob is fetched once per uri and sliced per chunk (re-fetching it for every 5 MB chunk of a 1 GB file exhausts memory).
 const webBlobs = new Map<string, Promise<Blob>>();
@@ -44,13 +54,18 @@ async function uploadOnce(f: UploadFile, st: UploadState, onState: (s: UploadSta
       create: async n => {
         const h = await readChunk(f, 0, Math.min(64, n)); const head = h instanceof Uint8Array ? h : new Uint8Array(await h.arrayBuffer());
         const real = realFile(f.name, head); if ('error' in real) throw new UploadError(415, real.error);
-        mine(); return call<any>('POST', '/uploads', { filename: real.name, size: n, mime: real.mime }, 30_000);
+        mine(); return call<any>('POST', '/uploads', { filename: real.name, size: n, mime: real.mime }, 30_000).catch((e: any) => {
+          if (e?.status === 507) throw new UploadError(503, 'The server is short of space right now — the upload will try again later');   // R96: retry later
+          if (e?.status === 429 && n > 4_000_000_000) throw new UploadError(429, e?.message || 'You already have 2 unfinished uploads over 4 GB — finish or remove one first', e?.retryAfter);
+          throw e; });
       },
       status: id => (mine(), call<any>('GET', `/uploads/${id}`)),
-      put: async (id, offset, body) => {
+      hash: chunkSha,
+      put: async (id, offset, body, sha256) => {
+        if (paused?.()) throw new UploadPaused();   // curated #007: stop between chunks; the server keeps what it has
         const send = () => within(PUT_MS, async signal => { mine();
         const { apiUrl, token } = useSession.getState(); let r: Response;
-        try { r = await fetch(`${apiUrl}/uploads/${id}/chunk?offset=${offset}`, { method: 'PUT', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream' }, signal, body: body as any }); }
+        try { r = await fetch(`${apiUrl}/uploads/${id}/chunk?offset=${offset}`, { method: 'PUT', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/octet-stream', ...(sha256 ? { 'x-chunk-sha256': sha256 } : {}) }, signal, body: body as any }); }
         catch { throw new UploadError(0, 'Offline — upload will resume automatically'); }
         const j = await r.json().catch(() => ({})); const ra = parseInt(r.headers.get('retry-after') ?? '', 10);
         return { status: r.status, received: j.received as number | undefined, detail: typeof j.detail === 'string' ? j.detail : undefined, retryAfter: isFinite(ra) ? ra : undefined };
@@ -58,7 +73,7 @@ async function uploadOnce(f: UploadFile, st: UploadState, onState: (s: UploadSta
         return putOnce(send, refreshAccess);
       },
       complete: id => (mine(), call<any>('POST', `/uploads/${id}/complete`, undefined, COMPLETE_MS)),
-    }, st, onState, { chunk: CHUNK, max: MAX_UPLOAD, onProgress, beforeChunk: () => { if (paused?.()) throw new UploadPaused(); } });
+    }, st, onState, { chunk: CHUNK, max: currentUploadMax(), onProgress, beforeChunk: () => { if (paused?.()) throw new UploadPaused(); } });
   } catch (e) { throw e instanceof UploadError ? new ApiError(e.status, e.message, e.retryAfter) : e; }
 }
 

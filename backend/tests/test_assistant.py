@@ -2,6 +2,15 @@
 from app.db import SessionLocal
 from app import models as M
 from tests.conftest import login
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def chatbot_on(monkeypatch):
+    """R44 item 10: Saathi sits under the chatbot master switch (OFF by default); these cases are about Saathi itself."""
+    from app import config
+    from app.config_resolver import BASE
+    monkeypatch.setitem(BASE["features"], "chatbot", True); monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
 
 
 def conv(client, h, **kw): return client.post("/assistant/conversations", headers=h, json=kw).json()

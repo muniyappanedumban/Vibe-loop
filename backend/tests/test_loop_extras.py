@@ -17,7 +17,9 @@ def test_switch_off_by_default(client, riya):
 
 def test_loop_extras_flow(client, riya, monkeypatch):
     monkeypatch.setitem(BASE["features"], "loopExtras", True)
-    l = _loop(client, riya); lid = l["id"]; m0 = l["members"][0]["id"]
+    l = _loop(client, riya); lid = l["id"]; m0 = "m0"
+    from tests.test_api import join
+    join(lid, *(f"m{i}" for i in range(6)))
     fan = login(client, "fan0@demo.vibeloop.app"); fan1 = login(client, "fan1@demo.vibeloop.app")
     assert m0 == "m0"
     # Q&A: member asks, owner answers, other members see only answered ones and never the asker
@@ -64,6 +66,8 @@ def test_loop_extras_part2(client, riya, monkeypatch):
     from app.routes_loop_extras import script_lang
     assert script_lang("சூப்பர்!") == "ta" and script_lang("बहुत बढ़िया") == "hi" and script_lang("nice one") == "latin" and script_lang("🔥") == "none"
     l = _loop(client, riya); lid = l["id"]
+    from tests.test_api import join
+    join(lid, "m0", "m1", "m2")      # nobody is a member without joining
     fan = login(client, "fan0@demo.vibeloop.app"); fan1 = login(client, "fan1@demo.vibeloop.app")
     client.post(f"/loops/{lid}/reactions", headers=fan, json={"version": "A", "kind": "forme", "text": "சூப்பர் இது எனக்கு தான்"})
     client.post(f"/loops/{lid}/reactions", headers=fan1, json={"version": "A", "kind": "skip", "text": "too slow", "anonymous": True})
@@ -72,7 +76,7 @@ def test_loop_extras_part2(client, riya, monkeypatch):
     hl = client.get(f"/loops/{lid}/highlights", headers=riya).json()["items"]
     assert hl[0]["kind"] == "forme" and hl[1]["by"] is None  # anonymous stays anonymous
     ps = {p["memberId"]: p["persona"] for p in client.get(f"/loops/{lid}/personas", headers=riya).json()["items"]}
-    assert ps["m0"] == "Champion" and ps["m1"] == "Tough crowd" and ps["m2"] == "Quiet"
+    assert ps["m0"] == "Champion" and ps["m1"] == "Quiet" and ps["m2"] == "Quiet"      # m1 said it without a name: no card beside it
     rid = client.get(f"/loops/{lid}", headers=riya).json()["reactions"][0]["id"]
     assert client.post(f"/loops/{lid}/kudos", headers=riya, json={"reactionId": rid}).json()["points"] == 1
     assert client.post(f"/loops/{lid}/kudos", headers=riya, json={"reactionId": rid}).status_code == 409
@@ -92,7 +96,8 @@ def test_loop_gift_and_thumbnails(client, riya, monkeypatch):
     l = _loop(client, riya); lid = l["id"]
     g = login(client, "fan9@demo.vibeloop.app"); gh = client.get("/me", headers=g).json()["handle"]
     assert client.post(f"/loops/{lid}/gift", headers=riya, json={"handle": gh, "hours": 5}).status_code == 400
-    assert client.post(f"/loops/{lid}/gift", headers=riya, json={"handle": gh, "hours": 24}).json()["until"] > 0
+    assert client.post(f"/loops/{lid}/gift", headers=riya, json={"handle": gh, "hours": 24}).json()["offered"] is True
+    assert client.get(f"/loops/{lid}", headers=g).status_code == 404 and client.post(f"/loops/{lid}/gift/accept", headers=g).json()["joined"] is True   # an offer is no membership
     assert client.get(f"/loops/{lid}", headers=g).status_code == 200
     db = SessionLocal(); x = db.get(M.Loop, lid); x.members = [({**m, "giftUntil": 1} if m.get("giftUntil") else m) for m in x.members]; db.commit(); db.close()
     assert client.get(f"/loops/{lid}", headers=g).status_code == 404                                    # expired → gone
@@ -104,6 +109,8 @@ def test_loop_gift_and_thumbnails(client, riya, monkeypatch):
     t = client.post(f"/loops/{lid}/thumbnails", headers=riya, json={"urls": ["/media/tha.png", "/media/thb.png"]})
     assert t.status_code == 200, t.text
     if True:
+        from tests.test_api import join
+        join(lid, "m0")
         fan = login(client, "fan0@demo.vibeloop.app")
         assert client.post(f"/loops/{lid}/thumbnails/vote", headers=fan, json={"index": 1}).json() == {"ok": True}
         assert client.post(f"/loops/{lid}/thumbnails/vote", headers=fan, json={"index": 0}).status_code == 409

@@ -1,0 +1,51 @@
+// R77 Ludo rules (generic): 4 colours × 4 pieces, 52-square ring, 5-square home lane, centre = home.
+// A piece's position is counted from its own start: -1 = in the yard, 0..50 = on the ring, 51..55 = home lane, 56 = home.
+// A 6 brings a piece out and rolls again; landing on another colour's lone piece sends it to the yard, except on a safe square.
+// Pure, no imports (test/ludo.test.ts).
+export type Ludo = { players: number[]; pos: number[][]; turn: number; roll: number | null; winner: number | null; sixes: number };
+export const SAFE = new Set([0, 8, 13, 21, 26, 34, 39, 47]);   // the 4 start squares and the 4 stars (ring index)
+export const HOME = 56;
+export const ringOf = (colour: number, rel: number) => (rel < 0 || rel > 50 ? -1 : (rel + colour * 13) % 52);
+export const ludoNew = (players: number[] = [0, 2]): Ludo => ({ players, pos: [0, 1, 2, 3].map(() => [-1, -1, -1, -1]), turn: 0, roll: null, winner: null, sixes: 0 });
+const colourOf = (s: Ludo) => s.players[s.turn];
+/** Which of the current colour's pieces can move with this roll. */
+export function movable(s: Ludo, roll: number): number[] {
+  const c = colourOf(s); return s.pos[c].map((p, i) => ({ p, i })).filter(({ p }) => (p < 0 ? roll === 6 : p + roll <= HOME)).map(({ i }) => i);
+}
+const next = (s: Ludo, rolledSix: boolean): Pick<Ludo, 'turn' | 'sixes'> => (rolledSix && s.sixes < 2 ? { turn: s.turn, sixes: s.sixes + 1 } : { turn: (s.turn + 1) % s.players.length, sixes: 0 });
+/** Set the die. When nothing can move, the turn passes at once. */
+export function ludoRoll(s: Ludo, roll: number): Ludo {
+  if (s.winner != null || s.roll != null || roll < 1 || roll > 6 || !Number.isInteger(roll)) return s;
+  if (!movable(s, roll).length) return { ...s, ...next(s, false), roll: null };
+  return { ...s, roll };
+}
+export function ludoMove(s: Ludo, piece: number): Ludo {
+  const roll = s.roll; if (roll == null || s.winner != null || !movable(s, roll).includes(piece)) return s;
+  const c = colourOf(s); const pos = s.pos.map(r => [...r]); const from = pos[c][piece];
+  const to = from < 0 ? 0 : from + roll; pos[c][piece] = to;
+  let captured = false; const at = ringOf(c, to);
+  if (at >= 0 && !SAFE.has(at)) for (const o of s.players) if (o !== c) pos[o].forEach((p, i) => { if (ringOf(o, p) === at) { pos[o][i] = -1; captured = true; } });
+  const won = pos[c].every(p => p === HOME);
+  const again = roll === 6 || captured || to === HOME;   // a 6, a capture or reaching home earns another roll
+  return { ...s, pos, roll: null, winner: won ? c : null, ...(won ? { turn: s.turn, sixes: 0 } : next({ ...s }, again)) };
+}
+
+// Board drawing (15×15 grid). Ring square 0 is the left arm's start; the list walks clockwise.
+const RING: [number, number][] = (() => {
+  const r: [number, number][] = []; const push = (x: number, y: number) => r.push([x, y]);
+  for (let x = 1; x <= 5; x++) push(x, 6); for (let y = 5; y >= 0; y--) push(6, y); push(7, 0); for (let y = 0; y <= 5; y++) push(8, y);
+  for (let x = 9; x <= 14; x++) push(x, 6); push(14, 7); for (let x = 14; x >= 9; x--) push(x, 8); for (let y = 9; y <= 14; y++) push(8, y);
+  push(7, 14); for (let y = 14; y >= 9; y--) push(6, y); for (let x = 5; x >= 0; x--) push(x, 8); push(0, 7); push(0, 6);
+  return r;
+})();
+const LANE: [number, number][][] = [[1, 2, 3, 4, 5].map(x => [x, 7]), [1, 2, 3, 4, 5].map(y => [7, y]), [13, 12, 11, 10, 9].map(x => [x, 7]), [13, 12, 11, 10, 9].map(y => [7, y])] as any;
+const YARD: [number, number][] = [[2.5, 2.5], [11.5, 2.5], [11.5, 11.5], [2.5, 11.5]];
+/** Grid cell (column, row) of a piece; the yard spots sit in its colour's corner. */
+export function cellOf(colour: number, rel: number, piece: number): [number, number] {
+  if (rel < 0) { const [x, y] = YARD[colour]; return [x + (piece % 2 ? 1 : -1), y + (piece < 2 ? -1 : 1)]; }   // centred on the yard circles
+  if (rel === HOME) return [7 + [-0.6, 0, 0.6, 0][colour], 7 + [0, -0.6, 0, 0.6][colour]];
+  if (rel > 50) return LANE[colour][rel - 51];
+  return RING[ringOf(colour, rel)];
+}
+export const ringCells = () => RING;
+export const laneCells = (c: number) => LANE[c];

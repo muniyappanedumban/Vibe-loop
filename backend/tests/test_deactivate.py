@@ -101,6 +101,8 @@ def test_back_with_google(client, riya, admin, monkeypatch):
     from app import google_signin as G
     from tests import test_google_signin as TG
     monkeypatch.setattr(G, "_keys", lambda force=False: {"k1": TG.KEY.public_key()}); TG.on(client, admin)
+    with SessionLocal() as db:   # the seed's second account on this address (usr_riya_chat) is active, and Google picks an active one first
+        if x := db.get(M.User, "usr_riya_chat"): x.email = "riya.chat@example.com"; db.commit()
     uid = me(client, riya)["id"]; off(client, riya)
     staff("speakup or risk", "usr_riya_chat")   # the seed's second account on this email is active and Google would pick it first
     r = client.post("/auth/google", json={"idToken": TG.tok()}); assert r.status_code == 200, r.text
@@ -130,3 +132,31 @@ def test_a_suspension_landing_during_sign_in_is_not_lifted(client, riya):
         with pytest.raises(fastapi.HTTPException): D.reactivate(db, u, "password")
         db.rollback()
     with SessionLocal() as db: assert db.get(M.User, uid).suspended
+
+
+def test_deactivated_shares_the_pending_deletion_hiding(client, riya):     # vibeloop1, 30 Nov: one hiding for both
+    from app.v2common import blocked_between, pending_deletion_ids
+    u2 = login(client, "u2@demo.vibeloop.app"); handle = me(client, riya)["handle"]; uid = me(client, riya)["id"]
+    with SessionLocal() as db:
+        if not db.get(M.Edge, (uid, "follow", "u1")): db.add(M.Edge(user_id=uid, kind="follow", target="u1")); db.commit()
+    assert any(x["id"] == uid for x in client.get("/users/u1/followers", headers=u2).json()["items"])
+    client.post("/me/deactivate", headers=riya, json={"confirm": handle, "password": DEMO_PASSWORD})
+    with SessionLocal() as db: assert uid in pending_deletion_ids(db) and blocked_between(db, "u2", uid)
+    assert all(x["id"] != uid for x in client.get("/users/u1/followers", headers=u2).json()["items"])     # lists: only the shared hiding covers these
+    assert uid not in [x["id"] for x in client.get("/search", params={"q": "riya"}, headers=u2).json()["people"]]
+    assert client.post("/auth/login", json={"email": "riya@vibeloop.app", "password": DEMO_PASSWORD}).status_code == 200
+    with SessionLocal() as db: assert uid not in pending_deletion_ids(db) and not blocked_between(db, "u2", uid)
+    assert any(x["id"] == uid for x in client.get("/users/u1/followers", headers=u2).json()["items"])
+
+
+def test_a_renewed_token_is_not_a_fresh_sign_in(client, riya):     # vibeloop3 D2: a new iat from a refresh doesn't count as proof
+    import jwt, time
+    from app.config import JWT_SECRET
+    from app.security import decode_access
+    tok = client.post("/auth/login", json={"email": "riya@vibeloop.app", "password": DEMO_PASSWORD}).json()["token"]
+    c = decode_access(tok); c["iat"] = int(time.time()); c["auth"] = int(time.time()) - 3600     # made just now, proved an hour ago
+    h = {"Authorization": "Bearer " + jwt.encode(c, JWT_SECRET, "HS256")}
+    assert client.post("/me/deactivate", headers=h, json={"confirm": me(client, h)["handle"]}).status_code == 403
+    c["auth"] = int(time.time()) - 60
+    h = {"Authorization": "Bearer " + jwt.encode(c, JWT_SECRET, "HS256")}
+    assert client.post("/me/deactivate", headers=h, json={"confirm": me(client, h)["handle"]}).status_code == 200

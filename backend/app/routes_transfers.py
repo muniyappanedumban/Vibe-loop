@@ -20,7 +20,7 @@ from .security import current_user, audit
 
 router = APIRouter()
 NS = "transfer"
-MAX_FILES = 500
+MAX_FILES = 5000   # ceiling of the admin key limits.transferMaxFiles (default 500, R96)
 
 
 class FileIn(BaseModel):
@@ -48,6 +48,9 @@ def limits(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 def create(b: TransferIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from . import transfer_limits as TL
     from .routes_uploads import ALLOWED, ext_of, part_path, PART_DIR, CHUNK
+    from .user_app import setting
+    most = max(1, min(int(setting(db, "limits.transferMaxFiles", u) or 500), MAX_FILES))
+    if len(b.files) > most: raise HTTPException(400, f"A transfer can hold up to {most} files")
     paths, seen = [], set()
     for f in b.files:
         sp = safe_path(f.path)
@@ -83,7 +86,7 @@ def status(tid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
         st = {"path": f["path"], "size": f["size"], "uploadId": f["uploadId"], "received": s.received if s else 0, "done": bool(s and s.done)}
         if s and s.done and s.media_id:
             mf = db.get(M.MediaFile, s.media_id)
-            st.update(url=f"/media/{s.media_id}.{s.ext}", sha256=(mf.sha256 if mf else None)); done_n += 1
+            st.update(url=f"/media/{s.media_id}.{s.ext}", view=__import__("app.media_links", fromlist=["link"]).link(db, f"/media/{s.media_id}.{s.ext}", u.id), sha256=(mf.sha256 if mf else None)); done_n += 1
         elif not s: st["dropped"] = True
         out.append(st)
     complete = done_n == len(t["files"])

@@ -79,7 +79,7 @@ def create(b: JobIn, u: M.User = Depends(current_user), db: Session = Depends(ge
     for c in b.clips:
         mf = db.get(M.MediaFile, c.mediaUrl.split("/")[-1].split(".")[0])
         if not mf or mf.owner_id != u.id or mf.kind != "video": raise HTTPException(400, "Use your own uploaded video clips")
-        if mf.view_once: raise HTTPException(400, "Snap media can't be reused")
+        if mf.view_once: raise HTTPException(400, "Zap media can't be reused")
         dur = mf.duration_sec or 0
         end = min(c.end if c.end is not None else dur or 600, dur or 600)
         if end <= c.start: raise HTTPException(400, "Each clip's end must be after its start")
@@ -87,7 +87,9 @@ def create(b: JobIn, u: M.User = Depends(current_user), db: Session = Depends(ge
     if b.audio:
         af = db.get(M.MediaFile, b.audio.mediaUrl.split("/")[-1].split(".")[0])
         if not af or af.owner_id != u.id or not ((af.mime or "").startswith("audio/") or af.kind == "audio"): raise HTTPException(400, "Use your own uploaded audio for music or voice-over")
-    if total > MAX_TOTAL_SEC: raise HTTPException(400, f"Joined video would be {round(total)} s — keep it under {MAX_TOTAL_SEC} s")
+    from .user_app import setting
+    most = max(10, min(int(setting(db, "limits.cutroomMaxSec", u) or MAX_TOTAL_SEC), 600))   # R96: admin key, default 180
+    if total > most: raise HTTPException(400, f"Joined video would be {round(total)} s — keep it under {most} s")
     mix = None
     if b.music or b.voiceOver:
         if not feature(db, u, "cutroomMix"): raise HTTPException(403, "Music and voice-over mixing is switched off")
@@ -108,7 +110,7 @@ def status(jid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     r = _job(db, jid)
     if not r or (r.value or {}).get("owner") != u.id: raise HTTPException(404, "Job not found")
     v = r.value
-    return {"id": jid, "status": v["status"], **({"mediaUrl": v["mediaUrl"], "durationSec": v.get("durationSec")} if v.get("mediaUrl") else {}),
+    return {"id": jid, "status": v["status"], **({"mediaUrl": v["mediaUrl"], "view": __import__("app.media_links", fromlist=["view"]).view(db, v["mediaUrl"], v.get("owner")), "durationSec": v.get("durationSec")} if v.get("mediaUrl") else {}),
             **({"error": v["error"]} if v.get("error") else {})}
 
 

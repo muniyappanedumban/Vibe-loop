@@ -2,6 +2,8 @@
 from app.db import SessionLocal
 from app import models as M
 from tests.conftest import login
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # a business account is for known adults (as test_ad_creatives)
 from tests.test_ad_creatives import setup, go_live, upload, fake_provider  # noqa: F401  (fixture re-export)
 
 CBE = {"lat": 11.0168, "lng": 76.9558, "km": 10, "label": "Coimbatore"}
@@ -10,10 +12,22 @@ def audio(owner, dur):
     db = SessionLocal(); mid = M.nid("a").replace("_", ""); db.add(M.MediaFile(id=mid, owner_id=owner, mime="audio/mpeg", size=10, kind="audio", duration_sec=dur)); db.commit(); db.close()
     return mid
 
+def viewer(client, admin, agreed=True):
+    """The viewer's point counts only for a person who agreed to personalised ads, while the admin has them on (R32; vibeloop3 MED)."""
+    assert client.put("/admin/ads/policy", json={"personalization": True}, headers=admin).status_code in (200, 202)
+    with SessionLocal() as db:
+        u = db.get(M.User, "u5"); u.social = {**(u.social or {}), "adPrefs": {"personalized": agreed}}; db.commit()
+    return login(client, "u5@demo.vibeloop.app")
+
+def radius_on(client, admin):
+    assert client.put("/admin/ads/policy", json={"radius": {"enabled": True}}, headers=admin).status_code == 200
+
 def test_radius_validation_and_policy(client, admin, riya):
     a, cp = setup(client, admin, riya)
     put = lambda t: client.put(f"/business/campaigns/{cp['id']}", json={**{k: cp[k] for k in ("name", "type", "budget")}, "startAt": cp["startAt"], "endAt": cp["endAt"],
                                                                           "placements": ["feed"], "targeting": t}, headers=riya)
+    assert put({"radius": CBE}).status_code == 400 and "turned off" in put({"radius": CBE}).json()["detail"]   # OFF by default (owner 1 Dec)
+    radius_on(client, admin)
     assert put({"radius": {**CBE, "km": 500}}).status_code == 400                     # beyond 100 km default
     assert put({"radius": {"lat": 51.5, "lng": -0.1, "km": 5}}).status_code == 400    # outside India
     assert put({"radius": {"lat": 11}}).status_code == 400
@@ -23,10 +37,11 @@ def test_radius_validation_and_policy(client, admin, riya):
 
 def test_radius_serves_only_inside_the_circle(client, admin, riya):
     a, cp = setup(client, admin, riya)
+    radius_on(client, admin)
     body = {**{k: cp[k] for k in ("name", "type", "budget")}, "startAt": cp["startAt"], "endAt": cp["endAt"], "placements": ["feed"], "targeting": {"radius": CBE}}
     assert client.put(f"/business/campaigns/{cp['id']}", json=body, headers=riya).status_code == 200
     go_live(client, admin, riya, cp)
-    v = login(client, "u5@demo.vibeloop.app")
+    v = viewer(client, admin)
     assert client.get("/ads/slot?place=feed", headers=v).json()["ad"] is None                        # no location sent → not shown
     assert client.get("/ads/slot?place=feed&lat=13.08&lng=80.27", headers=v).json()["ad"] is None    # Chennai, ~400 km away
     assert client.get("/ads/slot?place=feed&lat=11.02&lng=76.96", headers=v).json()["ad"]["campaignId"] == cp["id"]
@@ -51,13 +66,13 @@ def _live(client, admin, riya, targeting):
     r = client.put(f"/business/campaigns/{cp['id']}", json=body, headers=riya); return cp, r
 
 def test_annulus_ring(client, admin, riya):
-    cp, r = _live(client, admin, riya, {"radius": {**CBE, "km": 50, "minKm": 20}}); assert r.status_code == 200, r.text
-    go_live(client, admin, riya, cp); v = login(client, "u5@demo.vibeloop.app")
+    radius_on(client, admin); cp, r = _live(client, admin, riya, {"radius": {**CBE, "km": 50, "minKm": 20}}); assert r.status_code == 200, r.text
+    go_live(client, admin, riya, cp); v = viewer(client, admin)
     assert client.get("/ads/slot?place=feed&lat=11.02&lng=76.96", headers=v).json()["ad"] is None              # centre: inside the hole
     assert client.get("/ads/slot?place=feed&lat=11.30&lng=76.96", headers=v).json()["ad"]["campaignId"] == cp["id"]  # ~31 km: in the ring
 
 def test_polygon_area(client, admin, riya):
-    a, cp = setup(client, admin, riya)
+    a, cp = setup(client, admin, riya); radius_on(client, admin)
     put = lambda t: client.put(f"/business/campaigns/{cp['id']}", json={**{k: cp[k] for k in ("name", "type", "budget")}, "startAt": cp["startAt"], "endAt": cp["endAt"],
                                                                           "placements": ["feed"], "targeting": t}, headers=riya)
     sq = [[10.9, 76.8], [10.9, 77.1], [11.2, 77.1], [11.2, 76.8]]
@@ -65,6 +80,25 @@ def test_polygon_area(client, admin, riya):
     assert put({"polygon": {"points": sq}, "radius": CBE}).status_code == 400
     assert put({"polygon": {"points": [[51, 0], [51, 1], [52, 1]]}}).status_code == 400
     r = put({"polygon": {"points": sq, "label": "CBE box"}}); assert r.status_code == 200, r.text
-    go_live(client, admin, riya, cp); v = login(client, "u5@demo.vibeloop.app")
+    go_live(client, admin, riya, cp); v = viewer(client, admin)
     assert client.get("/ads/slot?place=feed&lat=11.02&lng=76.96", headers=v).json()["ad"]["campaignId"] == cp["id"]
     assert client.get("/ads/slot?place=feed&lat=12.97&lng=77.59", headers=v).json()["ad"] is None              # Bengaluru, outside
+
+
+def test_no_consent_means_the_point_is_ignored(client, admin, riya):
+    a, cp = setup(client, admin, riya); radius_on(client, admin)
+    body = {**{k: cp[k] for k in ("name", "type", "budget")}, "startAt": cp["startAt"], "endAt": cp["endAt"], "placements": ["feed"], "targeting": {"radius": CBE}}
+    assert client.put(f"/business/campaigns/{cp['id']}", json=body, headers=riya).status_code == 200
+    go_live(client, admin, riya, cp); v = viewer(client, admin, agreed=False)
+    assert client.get("/ads/slot?place=feed&lat=11.02&lng=76.96", headers=v).json()["ad"] is None   # right there, but never agreed
+
+def test_a_map_area_is_never_tiny_and_the_point_is_not_logged(client, admin, riya):
+    a, cp = setup(client, admin, riya); radius_on(client, admin)
+    put = lambda t: client.put(f"/business/campaigns/{cp['id']}", json={**{k: cp[k] for k in ("name", "type", "budget")}, "startAt": cp["startAt"], "endAt": cp["endAt"], "placements": ["feed"], "targeting": t}, headers=riya)
+    house = [[11.0168, 76.9558], [11.0170, 76.9558], [11.0170, 76.9561]]   # a few metres: could single out one home
+    assert put({"polygon": {"points": house}}).status_code == 400
+    sliver = [[11.0, 76.9], [11.3, 77.2], [11.3001, 77.2001]]   # a wide box (~45 km) but almost no area
+    assert put({"polygon": {"points": sliver}}).status_code == 400 and "km²" in put({"polygon": {"points": sliver}}).json()["detail"]
+    from app.logsafe import redact
+    assert "11.02" not in redact("GET /ads/slot?place=feed&lat=11.02&lng=76.96 200") and "76.96" not in redact("lat=11.02&lng=76.96")
+    assert client.get(f"/business/account", headers=riya).json()["policy"]["radius"]["enabled"] is True

@@ -1,0 +1,130 @@
+"""An account whose deletion is running: hidden from others at once, erased only when the date is over AND its money is settled. Nothing is written into posts, so cancelling brings
+everything back. Chats stay for the other side. The person's own export, sign-in and cancelling work."""
+from sqlalchemy import delete, event, inspect, select, update
+from sqlalchemy.orm import Session
+from . import models as M
+
+NS, LIST, TELL_AGAIN = "purge_wait", "leaving", 30 * 86_400_000
+DEACT_KEY = "_deactivatedAt"   # routes_deactivate.KEY (a server-owned settings key), named here so the registry scan can read it
+DEACT = "deactivated"      # self-deactivated accounts, beside users like LIST: hidden lists read this, never a scan of users
+WORDS = {"payment": "a payment that isn't finished", "payout": "a payout that isn't finished", "refund": "a refund that isn't finished",
+         "refund_request": "a refund request that isn't answered", "dispute": "a dispute about a payment"}
+
+def leaving(u: M.User | None) -> bool:
+    s = (u.settings if u else None) or {}; at = s.get("deleteAt")
+    if s.get("deletedAt") or at is None: return False
+    return at > 0 if isinstance(at, int) and not isinstance(at, bool) else True      # unreadable is still in force, as user_json has it: hidden, never erased, and the person can cancel
+
+def hidden_from(me: M.User | None, t: M.User | None) -> bool: return leaving(t) and (me is None or t is None or me.id != t.id)
+
+def gone_for(me: M.User | None, t: M.User | None) -> bool:
+    """The ONE question before somebody is shown, named or written to outside a chat: not there, suspended, erased, or leaving (nobody is hidden from themselves)."""
+    return t is None or bool(t.suspended) or bool((t.settings or {}).get("deletedAt")) or hidden_from(me, t)
+
+def no_sale(db: Session, uid: str | None) -> bool:
+    """The money doors (start of a campaign, serving, boosts, lead forms): nothing is sold or charged for an owner who is missing, suspended, erased or leaving."""
+    return gone_for(None, db.get(M.User, uid) if uid else None)
+
+def wallet_owner(db: Session, advertiser_id: str | None) -> str | None:
+    from .models_ads import Advertiser
+    a = db.get(Advertiser, advertiser_id) if advertiser_id else None; return a.owner_id if a else None
+
+def leaving_ids(db: Session) -> set[str]:
+    """Everybody leaving, from the list beside users (the key of kv is (ns, key): an index range as long as the list, never a scan of users)."""
+    return set(db.scalars(select(M.KV.key).where(M.KV.ns == LIST)))
+
+def away_ids(db: Session, me) -> set[str]:
+    """For lists: blocked either way, or leaving. me: the person or their id. Never oneself."""
+    from .routes_feed import blocked_ids
+    from types import SimpleNamespace
+    uid = me if isinstance(me, str) else me.id
+    return blocked_ids(db, SimpleNamespace(id=uid)) | (leaving_ids(db) - {uid})
+
+def blocked_between(db: Session, me: str, other: str) -> bool:
+    """As v2common's, and `other` is missing, suspended, erased or leaving. For Glow's add-ons; chats ask v2common's own."""
+    from .v2common import blocked_between as blocked
+    return blocked(db, me, other) or (me != other and gone_for(None, db.get(M.User, other)))
+
+def _list(db: Session, u: M.User) -> None:
+    k = db.get(M.KV, (LIST, u.id))
+    if leaving(u) and not k: db.add(M.KV(ns=LIST, key=u.id, value={}))
+    elif k and not leaving(u): db.delete(k)
+
+def deactivated_ids(db: Session) -> set[str]:
+    return set(db.scalars(select(M.KV.key).where(M.KV.ns == DEACT)))
+
+def _deact(db: Session, u: M.User) -> None:
+    from .routes_deactivate import is_deactivated
+    k = db.get(M.KV, (DEACT, u.id))
+    if is_deactivated(u) and not k: db.add(M.KV(ns=DEACT, key=u.id, value={}))
+    elif k and not is_deactivated(u): db.delete(k)
+
+def end_sharing(db: Session, uid: str) -> None:
+    """The live position of somebody who is leaving: shares end for good (cancelling doesn't start them again) and the position goes. Never while the person is held FOR UPDATE: start() of Orbit
+    holds share rows and then wants the person. Until it has run the readers drop leaving owners."""
+    from .models_orbit import OrbitPosition, OrbitShare
+    db.execute(update(OrbitShare).where(OrbitShare.owner_id == uid, OrbitShare.ended_at.is_(None)).values(ended_at=M.now_ms(), end_reason="stopped").execution_options(synchronize_session=False))
+    db.execute(delete(OrbitPosition).where(OrbitPosition.owner_id == uid).execution_options(synchronize_session=False))
+
+@event.listens_for(Session, "before_flush")
+def _keep_list(db: Session, ctx, instances) -> None:
+    """The list is written in the same transaction as settings.deleteAt, whoever writes it (the person's row is theirs then), so nobody can forget it."""
+    for u in [x for x in (*db.new, *db.dirty) if isinstance(x, M.User)]:
+        if not u.id: continue
+        a = inspect(u).attrs
+        if a.settings.history.has_changes(): _list(db, u)
+        if a.settings.history.has_changes() or a.suspended.history.has_changes(): _deact(db, u)
+
+PAGE = 500
+def _dated(db: Session):
+    """Who has a deletion date at all, in pages: the database filters, so the work is as long as the list of leavers."""
+    last = ""
+    while rows := db.execute(select(M.User.id, M.User.settings).where(M.User.id > last, M.User.settings["deleteAt"].as_string().is_not(None)).order_by(M.User.id).limit(PAGE)).all():
+        yield from rows; last = rows[-1][0]
+
+def repair(db: Session) -> int:
+    """Hourly, and when the process starts (two processes at once do no harm: each person is asked again under their row): the list against what the accounts say (what was set before the list existed, or by hand in the database). Each under the person's row."""
+    say = {i for i, s in _dated(db) if leaving(M.User(settings=s))}; n = 0
+    for uid in say ^ leaving_ids(db):
+        u = db.get(M.User, uid, with_for_update={"key_share": True}, populate_existing=True)
+        if u: _list(db, u)
+        elif k := db.get(M.KV, (LIST, uid)): db.delete(k)
+        db.commit(); n += 1
+    from .models_orbit import OrbitPosition, OrbitShare
+    from .routes_deactivate import KEY, is_deactivated      # the deactivated list against the accounts, the same way
+    assert KEY == DEACT_KEY
+    say = {u.id for u in db.scalars(select(M.User).where(M.User.suspended == True, M.User.settings[DEACT_KEY].as_string().is_not(None))) if is_deactivated(u)}  # noqa: E712
+    for uid in say ^ deactivated_ids(db):
+        u = db.get(M.User, uid, with_for_update={"key_share": True}, populate_existing=True)
+        if u: _deact(db, u)
+        elif k := db.get(M.KV, (DEACT, uid)): db.delete(k)
+        db.commit(); n += 1
+    away = leaving_ids(db)
+    for uid in {*db.scalars(select(OrbitShare.owner_id).where(OrbitShare.ended_at.is_(None))), *db.scalars(select(OrbitPosition.owner_id))} & away: end_sharing(db, uid); db.commit()
+    return n
+
+def words(reasons: list[str]) -> str:
+    """Kinds only: no number of an order or a dispute in a notice."""
+    return " and ".join(sorted({WORDS.get(r.split(":", 1)[0], "money that isn't settled") for r in reasons}))
+
+def reasons(db: Session, uid: str) -> list[str]:
+    from .money_settled import unsettled
+    return unsettled(db, uid)
+
+def may_erase(db: Session, u: M.User) -> list[str]:
+    """The last question before the first step of an erasure: what still holds it (empty: nothing). The caller holds the person's row FOR UPDATE and has read nothing of money before
+    it, so a payment either began earlier and is seen here, or waits for the row and is refused. What holds it is written down, and the person told, at first and every 30 days."""
+    why, now = reasons(db, u.id), M.now_ms(); k = db.get(M.KV, (NS, u.id), populate_existing=True)
+    if not why:
+        if k: db.delete(k)
+        return why
+    v = dict(k.value) if k and isinstance(k.value, dict) else {}; told = v.get("told") if isinstance(v.get("told"), int) else 0
+    if tell := told < now - TELL_AGAIN:
+        db.add(M.Notice(user_id=u.id, kind="system", title="Your account can't be erased yet", body=f"There is {words(why)}. Your account stays hidden, and it is erased as soon as that is settled. You can still cancel in Privacy & Safety.", route="AccountStanding"))
+    new = {"since": v.get("since") if isinstance(v.get("since"), int) else now, "reasons": why[:50], "at": now, "told": now if tell else told}
+    if k: k.value = new
+    else: db.add(M.KV(ns=NS, key=u.id, value=new))
+    return why
+
+def forget(db: Session, uid: str) -> None:
+    if k := db.get(M.KV, (NS, uid)): db.delete(k)

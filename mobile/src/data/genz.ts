@@ -51,7 +51,7 @@ Hush|Smart Jump|Notifications open the right module|Notifications
 Hush|Focus Switch|Mute Glow, keep Hush|ChatMe
 Hush|Privacy Split|Separate privacy for Glow and Hush|ChatMe
 Hush|@ID Login|No phone number — @ID + one-time code|SignIn
-Hush|Five Faces|Up to 5 accounts, instant switch|Accounts
+Hush|Five Faces|Several accounts, instant switch|Accounts
 Hush|ID Card|Your QR @ID card|MyCode
 Hush|ID Finder|Find people by exact @ID only|NewChat
 Hush|Request Gate|Strangers land in requests|Chats
@@ -100,8 +100,8 @@ Glow|Finish My Blink|Friends add frames to your Blink|
 Glow|Voice Caption|Attach a voice note to a Drop|
 Glow|Reaction Selfie|React with a selfie|
 Glow|Watch Party|Watch Flicks together in sync|
-Glow|Duet Split|Side-by-side reply video|
-Glow|Remix Lane|Remix Flicks with permission|
+Glow|Pairclip Split|Side-by-side reply video|
+Glow|Twist Lane|Twist Flicks with permission|
 Glow|Beat Snap|Auto-cut to the beat|
 Glow|Talk-to-Text|Speech-to-captions|
 Glow|AR Lenses|Live face-tracking lenses|
@@ -152,7 +152,7 @@ Glow|Lowkey Drop|Post visible only after you tap Reveal|
 Glow|Era Tags|Group Drops into personal eras|
 Glow|Collab Radar|Find creators near you open to collabs|
 Glow|Hype Train|Friends boost a Drop together|
-Glow|Caption Remix|Swap captions with a friend for a day|
+Glow|Caption Twist|Swap captions with a friend for a day|
 Glow|Duo Blink|Two people, one story|
 Hush|Rizz Check|Private emoji poll for your Squad|
 Hush|Vibe Shift|Change chat colours by mood automatically|
@@ -165,7 +165,7 @@ Hush|Voice Vibe|Voice notes with mood tint|
 Hush|Inside Joke Stickers|Make stickers just for your Squad|
 Hush|Late Night Lane|Softer theme after 11pm|
 Both|IRL Meetups|Plan meetups from Hoods|
-Both|Streak Shield|Protect a Friend Flame once a month|
+Both|Flame Shield|Protect a Friend Flame once a month|
 Both|Glow Score|Private stats on how your circle engages|
 Hush|Slash Moves|Type / for poll, decide, mystery, timer, later, shrug, me|Chats
 Hush|Bold Moves|*bold* _italic_ ~strike~ and code style in messages|Chats
@@ -188,7 +188,7 @@ Hush|Reaction Wall|React with any of 1000 BubbleMoji|Chats
 Hush|Offline Drafts|Write and queue messages with no internet|Chats
 Hush|File Drop XL|1 GB files with resume|Chats
 Hush|Lockdown|Encryption status & sign out everywhere|ChatSecurity
-Hush|Squad Flame|Streaks with friends|Friends
+Hush|Squad Flame|Flames with friends|Friends
 Hush|Mood Rings|Moods with 24h timer|Vibes
 Hush|Hood Rooms|Topic rooms inside Hoods|Towns
 Hush|Hush Seek|Search all messages|ChatSearch

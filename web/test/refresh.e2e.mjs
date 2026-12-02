@@ -1,0 +1,27 @@
+// Usage: node web/test/refresh.e2e.mjs http://localhost:5394/ads   (needs the playwright package; exit 1 on a failure)
+// Silent refresh in the real Adworks build, API stubbed in the browser: an expired token is swapped once for every parallel call.
+import { chromium } from 'playwright';
+const base = process.argv[2]; let fail = 0; const ok = (c, m) => { console.log(c ? 'PASS' : 'FAIL', m); if (!c) fail++; };
+const b = await chromium.launch();
+async function run(refreshOk) {
+  const p = await b.newPage(); const seen = { refresh: 0, bodies: [], auths: [] };
+  await p.addInitScript(() => { sessionStorage.setItem('vibeloop.adworks.token', 'old'); sessionStorage.setItem('vibeloop.adworks.token.refresh', 'rt-1'); });
+  await p.route('**/auth/refresh', async r => { seen.refresh++; seen.bodies.push(r.request().postDataJSON()); await new Promise(x => setTimeout(x, 300));
+    r.fulfill(refreshOk ? { status: 200, contentType: 'application/json', body: '{"token":"new","refreshToken":"rt-2"}' } : { status: 401, contentType: 'application/json', body: '{"detail":"Session ended"}' }); });
+  await p.route(u => !/\/auth\//.test(u.pathname) && u.port === '8787', r => { const a = r.request().headers().authorization; seen.auths.push(a);
+    if (a !== 'Bearer new') return r.fulfill({ status: 401, contentType: 'application/json', body: '{"detail":"Token expired"}' });
+    const path = new URL(r.request().url()).pathname;
+    r.fulfill({ status: 200, contentType: 'application/json', body: path === '/me' ? '{"handle":"@d","name":"D"}' : path === '/business/account' ? '{"id":"a","businessName":"Demo","status":"verified","wallet":0,"at":0}' : '[]' }); });
+  await p.goto(base + '/#/'); await p.waitForTimeout(2500);
+  const st = await p.evaluate(() => [sessionStorage.getItem('vibeloop.adworks.token'), sessionStorage.getItem('vibeloop.adworks.token.refresh')]);
+  return { seen, st, signin: await p.locator('#auth-h').count() };
+}
+const a = await run(true);
+ok(a.seen.refresh === 1, `parallel 401s on load share one refresh (${a.seen.refresh} refresh calls, ${a.seen.auths.length} API calls)`);
+ok(a.seen.bodies[0]?.refreshToken === 'rt-1', 'the stored refresh token is sent');
+ok(a.st[0] === 'new' && a.st[1] === 'rt-2', 'the new pair is stored');
+ok(a.signin === 0, 'still signed in (the workspace shows, not the sign-in card)');
+const c = await run(false);
+ok(c.seen.refresh === 1, `a refused refresh is asked once (${c.seen.refresh})`);
+ok(c.st[0] === null && c.st[1] === null && c.signin === 1, 'a refused refresh signs out: both tokens gone, sign-in shown');
+await b.close(); console.log(fail ? `${fail} failed` : 'all passed'); process.exit(fail ? 1 : 0);

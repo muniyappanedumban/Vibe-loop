@@ -68,7 +68,7 @@ def test_memory_jar(client, riya, admin):
     assert client.get("/addons/b8/convs/cv_u1/jar", headers=riya).status_code == 403
 
 def test_kindness_streak(client, riya, admin):
-    db = SessionLocal(); y = datetime.fromtimestamp(time.time() - 86400, timezone.utc).strftime("%Y-%m-%d")
+    db = SessionLocal(); from app.activity import today; y = today(int(time.time() * 1000) - 86_400_000)      # yesterday as an India day (DUP-backend-1)
     db.add(KindNote(from_id="u1", to_id="usr_riya", day=y, text="You rock")); db.commit(); db.close()
     k = client.post("/addons/b8/kindness", headers=riya, json={"to": "u1", "text": "Thanks for the help today"}).json(); assert k["streak"] == 2
     assert client.post("/addons/b8/kindness", headers=riya, json={"to": "u1", "text": "Again!"}).status_code == 409

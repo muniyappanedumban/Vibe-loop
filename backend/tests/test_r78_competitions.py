@@ -1,0 +1,193 @@
+"""R78: competitions OFF by default; staff create/open/start with a reason; a solo bracket of 2 played with REAL chess rules ends with the
+signed result moving the bracket on and verified badges; byes advance; passport visibility; nobody grants themselves a badge."""
+from app import config, competitions as C
+from app.config_resolver import BASE
+from app.db import SessionLocal
+from app import models as M
+
+
+def _on(mp):
+    mp.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
+    for k in ("competitions", "gamingPassport", "chatGames", "game_chess"): mp.setitem(BASE["features"], k, True)
+    mp.setattr("app.adult.is_known_adult", lambda u: True); mp.setattr("app.adult.is_minor", lambda u: False)
+
+
+def test_off_by_default(client, riya):
+    assert client.get("/competitions", headers=riya).status_code == 404 and client.get("/me/passport", headers=riya).status_code == 404
+
+
+def test_a_bracket_played_with_real_chess(client, riya, admin, monkeypatch):
+    from tests.conftest import login
+    from app import chat_games as G
+    if "chess" not in G.RULES: return
+    _on(monkeypatch); two = login(client, "u2@demo.vibeloop.app")
+    assert client.post("/admin/competitions", headers=riya, json={"game": "chess", "title": "Cup", "reason": "weekly cup"}).status_code == 403
+    c = client.post("/admin/competitions", headers=admin, json={"game": "chess", "title": "Chennai Chess Cup", "entryMax": 8, "reason": "first weekly cup"}).json()
+    assert client.post(f"/competitions/{c['id']}/entries", headers=riya, json={}).status_code == 404          # still a draft
+    assert client.post(f"/admin/competitions/{c['id']}/open", headers=admin, json={"reason": "entries open"}).json()["status"] == "open"
+    assert client.post(f"/competitions/{c['id']}/entries", headers=riya, json={}).status_code == 200
+    assert client.post(f"/competitions/{c['id']}/entries", headers=riya, json={}).status_code == 409
+    assert client.post(f"/competitions/{c['id']}/entries", headers=two, json={}).status_code == 200
+    assert client.post(f"/admin/competitions/{c['id']}/start", headers=admin, json={"reason": "go"}).status_code == 422          # a reason is needed
+    assert client.post(f"/admin/competitions/{c['id']}/start", headers=admin, json={"reason": "cup starts now"}).json()["status"] == "running"
+    one = client.get(f"/competitions/{c['id']}", headers=riya).json(); m = one["matches"][0]; sid = m["sessionId"]; assert sid
+    g = client.get(f"/games/{sid}", headers=riya).json(); white = riya if g["players"][0] == "usr_riya" else two; black = two if white is riya else riya
+    v = g["version"]
+    for who, mv in ((white, "f2f3"), (black, "e7e5"), (white, "g2g4"), (black, "d8h4")):                 # fool's mate: black wins
+        r = client.post(f"/games/{sid}/move", headers=who, json={"version": v, "move": {"uci": mv}}); assert r.status_code == 200, r.text; v = r.json()["version"]
+    done = client.get(f"/competitions/{c['id']}", headers=riya).json()
+    assert done["status"] == "done" and done["matches"][0]["winner"]
+    loser_me = white is riya
+    p = client.get("/me/passport", headers=riya).json()
+    assert p["competitions"]["finished"] == 1 and p["competitions"]["won"] == (0 if loser_me else 1) and all(b["verified"] for b in p["badges"])
+    assert client.get("/users/usr_riya/passport", headers=two).status_code == 404                        # private by default
+    assert client.put("/me/passport", headers=riya, json={"visibility": "public"}).status_code == 200
+    assert client.get("/users/usr_riya/passport", headers=two).status_code == 200
+    with SessionLocal() as db:
+        for T in (C.Badge, C.CompetitionMatch, C.CompetitionEntry, C.Competition): db.query(T).delete()
+        db.query(M.GameSession).filter(M.GameSession.id == sid).delete(); db.commit()
+
+
+def test_three_entries_one_bye(client, admin, monkeypatch):
+    _on(monkeypatch)
+    with SessionLocal() as db:
+        c = C.Competition(game="chess", title="t", created_by="x", status="open"); db.add(c); db.flush()
+        for i, uid in enumerate(("usr_riya", "u2", "u3")): db.add(C.CompetitionEntry(competition_id=c.id, name=f"e{i}", captain_id=uid, members=[uid]))
+        db.commit(); cid = c.id
+    assert client.post(f"/admin/competitions/{cid}/start", headers=admin, json={"reason": "go now"}).status_code == 200
+    with SessionLocal() as db:
+        ms = db.query(C.CompetitionMatch).filter(C.CompetitionMatch.competition_id == cid).all()
+        assert len([m for m in ms if m.round == 1]) == 2 and sum(1 for m in ms if m.round == 1 and m.session_id) == 1    # one played, one bye
+        r2 = [m for m in ms if m.round == 2]; assert r2 and (r2[0].a_entry or r2[0].b_entry)                             # the bye went through
+        for T in (C.CompetitionMatch, C.CompetitionEntry, C.Competition): db.query(T).delete()
+        db.query(M.GameSession).filter(M.GameSession.conv_id.like("comp:%")).delete(synchronize_session=False); db.commit()
+
+
+# ---- vibeloop5's read: each case below was red on 9bd72f1e ----
+def _comp(db, n, kind="solo"):
+    c = C.Competition(game="chess", title="t", created_by="x", status="open", kind=kind); db.add(c); db.flush()
+    us = []
+    for i in range(n):
+        uid = f"usr_cp{i}"
+        if not db.get(M.User, uid): db.add(M.User(id=uid, email=f"{uid}@x.co", handle=f"@{uid}", name=uid, password_hash="!", role="creator", profile={}, settings={}))
+        us.append(uid)
+    db.flush()
+    for uid in us: db.add(C.CompetitionEntry(competition_id=c.id, name=uid, captain_id=uid, members=[uid]))
+    db.commit(); return c.id, us
+
+
+def _clean(db):
+    for T in (C.Badge, C.CompetitionMatch, C.CompetitionEntry, C.Competition): db.query(T).delete()
+    db.query(M.GameSession).filter(M.GameSession.conv_id.like("comp:%")).delete(synchronize_session=False)
+    db.query(M.Edge).filter(M.Edge.kind == "block", M.Edge.user_id.like("usr_cp%")).delete(synchronize_session=False); db.commit()
+
+
+def _finish(db, cid, winner_side="a"):
+    """Ends every playable match by the rules' own signed result (as chat_games does after a final move)."""
+    from app import chat_games as G
+    for _ in range(20):
+        m = db.query(C.CompetitionMatch).filter(C.CompetitionMatch.competition_id == cid, C.CompetitionMatch.session_id.isnot(None), C.CompetitionMatch.winner_entry.is_(None)).first()
+        if not m: return
+        g = db.get(M.GameSession, m.session_id); w = g.players[0 if winner_side == "a" else 1]
+        res = {"winner": w, "draw": False, "scores": {}}; g.version += 1
+        g.state = {**g.state, "result": {**res, "sig": G._GR.sign_result(g.id, g.version, res)}}; g.status = "done"
+        C.on_result(db, g); db.commit()
+
+
+def test_critical_a_bye_never_wins_before_anyone_plays(client, admin, monkeypatch):
+    _on(monkeypatch)
+    from app import chat_games as G
+    if "chess" not in G.RULES: return
+    with SessionLocal() as db: cid, us = _comp(db, 5)
+    assert client.post(f"/admin/competitions/{cid}/start", headers=admin, json={"reason": "go now"}).status_code == 200
+    with SessionLocal() as db:
+        c = db.get(C.Competition, cid); assert c.status == "running"                                    # not "done" after the draw
+        assert not db.query(C.Badge).filter(C.Badge.code == "comp_winner").count()
+        assert db.query(C.CompetitionMatch).filter(C.CompetitionMatch.competition_id == cid).count() == 7   # 4 + 2 + 1 created up front
+        _finish(db, cid)
+        c = db.get(C.Competition, cid); assert c.status == "done"
+        assert db.query(C.Badge).filter(C.Badge.code == "comp_winner").count() == 1
+        assert db.query(C.CompetitionMatch).filter(C.CompetitionMatch.competition_id == cid, C.CompetitionMatch.session_id.isnot(None)).count() == 4   # 5 players → 4 real games
+        _clean(db)
+
+
+def test_a_forged_result_moves_nothing(client, admin, monkeypatch):
+    _on(monkeypatch)
+    from app import chat_games as G
+    if "chess" not in G.RULES: return
+    with SessionLocal() as db: cid, us = _comp(db, 2)
+    client.post(f"/admin/competitions/{cid}/start", headers=admin, json={"reason": "go now"})
+    with SessionLocal() as db:
+        m = db.query(C.CompetitionMatch).filter(C.CompetitionMatch.competition_id == cid).first(); g = db.get(M.GameSession, m.session_id)
+        g.state = {**g.state, "result": {"winner": g.players[0], "draw": False, "sig": "0" * 64}}; g.status = "done"
+        C.on_result(db, g); db.commit(); assert db.get(C.CompetitionMatch, m.id).winner_entry is None
+        _clean(db)
+
+
+def test_leaving_the_game_is_a_forfeit_and_erasure_is_a_walkover(client, admin, monkeypatch):
+    _on(monkeypatch)
+    from app import chat_games as G
+    if "chess" not in G.RULES: return
+    with SessionLocal() as db: cid, us = _comp(db, 4)
+    client.post(f"/admin/competitions/{cid}/start", headers=admin, json={"reason": "go now"})
+    with SessionLocal() as db:
+        ms = db.query(C.CompetitionMatch).filter(C.CompetitionMatch.competition_id == cid, C.CompetitionMatch.round == 1).order_by(C.CompetitionMatch.slot).all()
+        g = db.get(M.GameSession, ms[0].session_id); C.forfeit(db, g, g.players[0]); db.commit()
+        assert db.get(C.CompetitionMatch, ms[0].id).result_sig == "forfeit"
+        g2 = db.get(M.GameSession, ms[1].session_id); gone = g2.players[1]
+        C.erase(db, gone); db.commit()
+        g2.version += 1; res = {"winner": None, "draw": True, "scores": {}}
+        g2.state = {**g2.state, "result": {**res, "sig": G._GR.sign_result(g2.id, g2.version, res)}}; g2.status = "done"
+        C.on_result(db, g2); db.commit()
+        assert db.get(C.CompetitionMatch, ms[1].id).result_sig == "walkover"                                # no crash, the other goes through
+        _clean(db)
+
+
+def test_blocked_people_are_kept_apart(client, admin, monkeypatch):
+    _on(monkeypatch)
+    from app import chat_games as G
+    if "chess" not in G.RULES: return
+    with SessionLocal() as db:
+        cid, us = _comp(db, 2); db.add(M.Edge(user_id=us[0], kind="block", target=us[1])); db.commit()
+    assert client.post(f"/admin/competitions/{cid}/start", headers=admin, json={"reason": "go now"}).status_code == 409      # no fair draw
+    with SessionLocal() as db:
+        cid2, us2 = None, None
+        _clean(db)
+    with SessionLocal() as db:
+        cid, us = _comp(db, 4); db.add(M.Edge(user_id=us[0], kind="block", target=us[1])); db.commit()
+    assert client.post(f"/admin/competitions/{cid}/start", headers=admin, json={"reason": "go now"}).status_code == 200
+    with SessionLocal() as db:
+        for m in db.query(C.CompetitionMatch).filter(C.CompetitionMatch.competition_id == cid, C.CompetitionMatch.round == 1):
+            assert {db.get(C.CompetitionEntry, m.a_entry).captain_id, db.get(C.CompetitionEntry, m.b_entry).captain_id} != {us[0], us[1]}
+        _clean(db)
+
+
+def test_no_entry_gets_two_byes_and_decide_only_on_stuck_full_matches(client, admin, monkeypatch):
+    _on(monkeypatch)
+    from app import chat_games as G
+    if "chess" not in G.RULES: return
+    for _ in range(5):
+        with SessionLocal() as db: cid, us = _comp(db, 5)
+        client.post(f"/admin/competitions/{cid}/start", headers=admin, json={"reason": "go now"})
+        with SessionLocal() as db:
+            r1 = db.query(C.CompetitionMatch).filter(C.CompetitionMatch.competition_id == cid, C.CompetitionMatch.round == 1).all()
+            assert sum(1 for m in r1 if bool(m.a_entry) != bool(m.b_entry)) == 3 and not any(not m.a_entry and not m.b_entry for m in r1)   # 3 byes, never 2 empties together
+            r2 = db.query(C.CompetitionMatch).filter(C.CompetitionMatch.competition_id == cid, C.CompetitionMatch.round == 2).all()
+            waiting = next(m for m in r2 if not m.session_id)
+            if waiting.a_entry:                                                   # one side known, the other still playing: no deciding now
+                r = client.post(f"/admin/competitions/{cid}/matches/{waiting.id}/decide", headers=admin, json={"winnerEntry": waiting.a_entry, "reason": "too early"})
+                assert r.status_code == 409
+            _clean(db)
+
+
+def test_erasing_a_captain_mid_game_is_a_walkover(client, admin, monkeypatch):
+    _on(monkeypatch)
+    from app import chat_games as G
+    if "chess" not in G.RULES: return
+    with SessionLocal() as db: cid, us = _comp(db, 2)
+    client.post(f"/admin/competitions/{cid}/start", headers=admin, json={"reason": "go now"})
+    with SessionLocal() as db:
+        m = db.query(C.CompetitionMatch).filter(C.CompetitionMatch.competition_id == cid).first(); g = db.get(M.GameSession, m.session_id)
+        C.erase(db, g.players[0]); db.commit()
+        assert db.get(C.CompetitionMatch, m.id).result_sig == "walkover" and db.get(C.Competition, cid).status == "done"
+        _clean(db)

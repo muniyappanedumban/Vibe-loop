@@ -3,6 +3,8 @@
 // requireAck items stay until "I understand"; others can be dismissed. Never shown over calls, sign-in or payments
 // (they wait), except "security" items which may show anywhere except during an active call.
 // Older servers (404) → nothing. The server applies audience, ZoneLock, once-per-account/device and the kill switch.
+import { t as $t } from '../lib/config';
+import { MoModal } from '../lib/motion';
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, View, Text, Pressable, Linking, ScrollView, Image } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -49,11 +51,11 @@ export function AnnouncementHost() {
       <View accessibilityRole="alert" style={{ backgroundColor: t.bg, borderRadius: 16, padding: 12, flexDirection: 'row', gap: 10, alignItems: 'flex-start', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 10 }}>
         <View style={{ flex: 1 }}><Text style={{ fontSize: 10, fontWeight: '800', color: t.fg, letterSpacing: 0.8 }}>{t.label}</Text><Text style={[T.h3, { color: '#111' }]}>{a.title}</Text><Text style={{ color: '#333', marginTop: 2 }} numberOfLines={3}>{a.body}</Text>
           {a.cta ? <Pressable onPress={() => send('cta')} accessibilityRole="link"><Text style={{ color: t.fg, fontWeight: '700', marginTop: 6 }}>{a.cta.label} →</Text></Pressable> : null}</View>
-        <Pressable onPress={() => send('dismiss')} accessibilityRole="button" accessibilityLabel="Dismiss" hitSlop={10}><Icon name="close" size={18} color="#333" /></Pressable>
+        <Pressable onPress={() => send('dismiss')} accessibilityRole="button" accessibilityLabel={$t("app.components.AnnouncementHost.dismiss", "Dismiss")} hitSlop={10}><Icon name="close" size={18} color="#333" /></Pressable>
       </View>
     </View>);
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={() => { if (!a.requireAck) send('dismiss'); }}>
+    <MoModal visible transparent animationType="fade" onRequestClose={() => { if (!a.requireAck) send('dismiss'); }}>
       <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', padding: 20 }}>
         <View accessibilityViewIsModal style={{ backgroundColor: C.surface ?? '#fff', borderRadius: 24, padding: 20, maxHeight: '85%' }}>
           <View style={{ alignSelf: 'flex-start', backgroundColor: t.bg, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 }}><Text style={{ fontSize: 10, fontWeight: '800', color: t.fg, letterSpacing: 0.8 }}>{t.label}</Text></View>
@@ -64,9 +66,9 @@ export function AnnouncementHost() {
           </ScrollView>
           {a.cta ? <Btn kind="ghost" title={a.cta.label} style={{ marginTop: S.md }} onPress={() => send('cta')} /> : null}
           <Btn title={busy ? 'Saving…' : a.requireAck ? 'I understand' : 'Close'} icon="check" disabled={busy} style={{ marginTop: 10 }} onPress={() => send(a.requireAck ? 'ack' : 'dismiss')} />
-          {queue.length > 1 ? <Text style={[T.small, { marginTop: 8, textAlign: 'center' }]}>{queue.length - 1} more</Text> : null}
+          {queue.length > 1 ? <Text style={[T.small, { marginTop: 8, textAlign: 'center' }]}>{queue.length - 1} {$t("app.components.AnnouncementHost.more", "more")}</Text> : null}
         </View>
       </View>
-    </Modal>
+    </MoModal>
   );
 }

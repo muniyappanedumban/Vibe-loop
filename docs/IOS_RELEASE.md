@@ -18,7 +18,7 @@ EAS Submit to App Store Connect). GitHub Actions is not used for iOS.
 2. Move the APNs key `AuthKey_B27MVSCSB5.p8` from Downloads into `~/Desktop/VibeLoop-Keys/apple/`. Then, for iOS push,
    add the iOS app in Firebase, upload that APNs key there, and save `GoogleService-Info.plist` into `mobile/` (it is
    git-ignored and picked up automatically).
-3. Export compliance: Hush uses end-to-end encryption (NaCl). App Store Connect asks about encryption on the first
+3. Export compliance: Hush has end-to-end encryption code (NaCl) for 1:1 text; on phones no key could be made as of 29 Nov 2026. App Store Connect asks about encryption on the first
    upload. Answering it, and setting `ITSAppUsesNonExemptEncryption`, is an owner/legal decision.
 4. Run `export EXPO_ASC_ISSUER_ID=<Issuer ID from the keys README>` then `deploy/ios/build-testflight.sh`.
 

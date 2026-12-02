@@ -13,5 +13,5 @@ SETTINGS: list[dict] = [
     _s("addons.hush.deadlinePollMaxDays", "hush", "Polls with Deadlines: furthest deadline (days)", "int", 14, True, min=1, max=60),
     _s("addons.hush.voiceNoteNotes", "hush", "Add-on: Voice Note Notes (written summary on your own voice notes)", "bool", True, True),
     _s("addons.hush.voiceNoteNoteMaxChars", "hush", "Voice Note Notes: longest summary (characters)", "int", 500, True, min=50, max=1000),
-    _s("addons.hush.chatStreak", "hush", "Add-on: Chat Streak (days in a row both people messaged)", "bool", True, True),
+    _s("addons.hush.chatStreak", "hush", "Add-on: Chat Flame (days in a row both people messaged)", "bool", True, True),
 ]

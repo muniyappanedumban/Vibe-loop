@@ -3,13 +3,17 @@ from app.db import SessionLocal
 from app import models as M
 from tests.conftest import login
 from tests.test_subs_lifecycle import setup, buy, fake_provider  # noqa: F401
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # adults' features; the seed's people have no date
 
 
 def test_meta_and_module_filter(client, admin, riya):
     setup(client, admin)
     assert client.put("/admin/money/plans/plan_backstage/meta", headers=riya, json={"module": "hush"}).status_code == 403
-    m = client.put("/admin/money/plans/plan_backstage/meta", headers=admin, json={"module": "glow", "type": "creator", "seats": 2, "trialDays": 7}).json()
-    assert m == {"module": "glow", "type": "creator", "seats": 2, "trialDays": 7}
+    m = client.put("/admin/money/plans/plan_backstage/meta", headers=admin, json={"module": "glow", "type": "creator", "seats": 2, "trialDays": 7})
+    from tests.conftest import plan_approved
+    m = plan_approved(client, m)
+    assert m == {"module": "glow", "type": "creator", "seats": 2, "trialDays": 7, "areas": [], "offer": None}   # R54 adds areas/offer (empty)
     assert client.put("/admin/money/plans/plan_backstage/meta", headers=admin, json={"trialDays": 90}).status_code == 422
     ids = lambda q: [p["id"] for p in client.get("/money/plans" + q, headers=riya).json()]  # noqa: E731
     assert "plan_backstage" in ids("?module=glow") and "plan_backstage" not in ids("?module=hush")
@@ -18,7 +22,8 @@ def test_meta_and_module_filter(client, admin, riya):
 def test_trial_only_when_enabled_and_once(client, admin, riya):
     setup(client, admin)
     assert client.post("/me/subscription/trial", headers=riya, json={"planId": "plan_backstage"}).status_code == 409  # off by default
-    client.put("/admin/money/plans/plan_backstage/meta", headers=admin, json={"trialDays": 7})
+    from tests.conftest import plan_approved
+    plan_approved(client, client.put("/admin/money/plans/plan_backstage/meta", headers=admin, json={"trialDays": 7}))
     t = client.post("/me/subscription/trial", headers=riya, json={"planId": "plan_backstage"}).json()
     assert t["trial"] and t["status"] == "active" and "Nothing is charged" in t["note"]
     assert client.get("/me/entitlements", headers=riya).json()["plan"] == "plan_backstage"

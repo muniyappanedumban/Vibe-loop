@@ -1,0 +1,6522 @@
+[
+ {
+  "key": "ads-manager-web.signInCardRise",
+  "area": "ads-manager-web",
+  "screen": "SignIn",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The sign-in card rises and fades in.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_sign_in_card_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.onboardStepDots",
+  "area": "ads-manager-web",
+  "screen": "Onboard",
+  "module": "ads",
+  "trigger": "tap",
+  "description": "Step dots stretch to show the current onboarding step.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_onboard_step_dots",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.businessTypeCardSelect",
+  "area": "ads-manager-web",
+  "screen": "Onboard",
+  "module": "ads",
+  "trigger": "tap",
+  "description": "The chosen business type card lifts with a border sweep.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_business_type_card_select",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.brandCardHoverLift",
+  "area": "ads-manager-web",
+  "screen": "Brands",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "Brand cards lift slightly on hover.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "scale",
+   "from": "transform:scale(.92)",
+   "to": "transform:scale(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_brand_card_hover_lift",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.logoUploadReveal",
+  "area": "ads-manager-web",
+  "screen": "Profile",
+  "module": "ads",
+  "trigger": "success",
+  "description": "The uploaded logo fades in from a circular mask.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_logo_upload_reveal",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.kpiDeltaArrow",
+  "area": "ads-manager-web",
+  "screen": "Dashboard",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The up/down arrow beside each KPI slides into place.",
+  "durationMs": 300,
+  "reduceMotionFallback": "static state shown",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_kpi_delta_arrow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.spendPacingBar",
+  "area": "ads-manager-web",
+  "screen": "Dashboard",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The spend pacing bar fills to today's spend.",
+  "durationMs": 700,
+  "reduceMotionFallback": "static state shown",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_spend_pacing_bar",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.dateRangeSwap",
+  "area": "ads-manager-web",
+  "screen": "Dashboard",
+  "module": "ads",
+  "trigger": "tap",
+  "description": "Charts cross-fade when the date range changes.",
+  "durationMs": 300,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_date_range_swap",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.chartLineDraw",
+  "area": "ads-manager-web",
+  "screen": "Dashboard",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Performance lines draw from left to right.",
+  "durationMs": 800,
+  "reduceMotionFallback": "static state shown",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "draw",
+   "from": "stroke-dashoffset:100",
+   "to": "stroke-dashoffset:0",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_chart_line_draw",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.chartTooltipFollow",
+  "area": "ads-manager-web",
+  "screen": "Dashboard",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "The chart tooltip glides between data points.",
+  "durationMs": 120,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_chart_tooltip_follow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.rowStatusToggle",
+  "area": "ads-manager-web",
+  "screen": "CampaignTable",
+  "module": "ads",
+  "trigger": "tap",
+  "description": "The status switch slides and the row tint updates.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "glow",
+   "from": "box-shadow:0 0 0 0 transparent",
+   "to": "box-shadow:0 0 0 4px var(--accent-soft)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_row_status_toggle",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.sortColumnArrow",
+  "area": "ads-manager-web",
+  "screen": "CampaignTable",
+  "module": "ads",
+  "trigger": "tap",
+  "description": "The sort arrow rotates to the new order and rows reorder.",
+  "durationMs": 300,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "flip",
+   "from": "transform:rotateY(90deg)",
+   "to": "transform:rotateY(0)",
+   "easing": "ease-in-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_sort_column_arrow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.bulkSelectBar",
+  "area": "ads-manager-web",
+  "screen": "CampaignTable",
+  "module": "ads",
+  "trigger": "tap",
+  "description": "A bulk action bar slides down above the table.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_bulk_select_bar",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.inlineBudgetEdit",
+  "area": "ads-manager-web",
+  "screen": "CampaignTable",
+  "module": "ads",
+  "trigger": "tap",
+  "description": "The budget cell expands into an input.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "scale",
+   "from": "transform:scale(.92)",
+   "to": "transform:scale(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_inline_budget_edit",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.filterChipAdd",
+  "area": "ads-manager-web",
+  "screen": "Campaigns",
+  "module": "ads",
+  "trigger": "tap",
+  "description": "Applied filter chips pop into the filter bar.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_filter_chip_add",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.searchNoMatchFade",
+  "area": "ads-manager-web",
+  "screen": "Campaigns",
+  "module": "ads",
+  "trigger": "type",
+  "description": "Rows fade out as the search narrows.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_search_no_match_fade",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.objectiveTileCheck",
+  "area": "ads-manager-web",
+  "screen": "CampaignWizard",
+  "module": "ads",
+  "trigger": "tap",
+  "description": "A check mark draws on the chosen objective tile.",
+  "durationMs": 300,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "draw",
+   "from": "stroke-dashoffset:100",
+   "to": "stroke-dashoffset:0",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_objective_tile_check",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.audienceSizeGauge",
+  "area": "ads-manager-web",
+  "screen": "CampaignWizard",
+  "module": "ads",
+  "trigger": "drag",
+  "description": "The audience size gauge needle moves as targeting changes.",
+  "durationMs": 400,
+  "reduceMotionFallback": "static state shown",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_audience_size_gauge",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.estimatedReachCount",
+  "area": "ads-manager-web",
+  "screen": "CampaignWizard",
+  "module": "ads",
+  "trigger": "drag",
+  "description": "Estimated reach numbers count to the new range.",
+  "durationMs": 400,
+  "reduceMotionFallback": "static state shown",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_estimated_reach_count",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.reviewSummaryStagger",
+  "area": "ads-manager-web",
+  "screen": "CampaignWizard",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Review summary sections appear in sequence.",
+  "durationMs": 500,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_review_summary_stagger",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.validationJumpScroll",
+  "area": "ads-manager-web",
+  "screen": "CampaignWizard",
+  "module": "ads",
+  "trigger": "error",
+  "description": "The page scrolls to the first field with an error and outlines it.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_validation_jump_scroll",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.duplicateCardOffset",
+  "area": "ads-manager-web",
+  "screen": "CampaignDuplicate",
+  "module": "ads",
+  "trigger": "success",
+  "description": "A copied campaign card offsets from the original.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_duplicate_card_offset",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.unsavedChangesDot",
+  "area": "ads-manager-web",
+  "screen": "CampaignEdit",
+  "module": "ads",
+  "trigger": "type",
+  "description": "A small dot appears beside the Save button.",
+  "durationMs": 200,
+  "reduceMotionFallback": "static state shown",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_unsaved_changes_dot",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.deliveryStatusDot",
+  "area": "ads-manager-web",
+  "screen": "CampaignDetail",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The delivery dot breathes slowly while a campaign is active.",
+  "durationMs": 1200,
+  "reduceMotionFallback": "static state shown",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "pulse",
+   "from": "transform:scale(1);opacity:.7",
+   "to": "transform:scale(1.04);opacity:1",
+   "easing": "ease-in-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_delivery_status_dot",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.breakdownTabSlide",
+  "area": "ads-manager-web",
+  "screen": "CampaignDetail",
+  "module": "ads",
+  "trigger": "tap",
+  "description": "The breakdown tab underline slides between Age, Place and Device.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_breakdown_tab_slide",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.versionDiffHighlight",
+  "area": "ads-manager-web",
+  "screen": "Versions",
+  "module": "ads",
+  "trigger": "tap",
+  "description": "Changed fields fade in a highlight between versions.",
+  "durationMs": 300,
+  "reduceMotionFallback": "static state shown",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "glow",
+   "from": "box-shadow:0 0 0 0 transparent",
+   "to": "box-shadow:0 0 0 4px var(--accent-soft)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_version_diff_highlight",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.restoreVersionSwap",
+  "area": "ads-manager-web",
+  "screen": "Versions",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Fields cross-fade back to the restored version.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_restore_version_swap",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.assetGridMasonry",
+  "area": "ads-manager-web",
+  "screen": "Library",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Library assets settle into a masonry grid.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_asset_grid_masonry",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.dragDropZoneGlow",
+  "area": "ads-manager-web",
+  "screen": "Creatives",
+  "module": "ads",
+  "trigger": "drag",
+  "description": "The drop zone border brightens while a file is dragged over it.",
+  "durationMs": 150,
+  "reduceMotionFallback": "static state shown",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "glow",
+   "from": "box-shadow:0 0 0 0 transparent",
+   "to": "box-shadow:0 0 0 4px var(--accent-soft)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_drag_drop_zone_glow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.creativeFormatSwitch",
+  "area": "ads-manager-web",
+  "screen": "Creatives",
+  "module": "ads",
+  "trigger": "tap",
+  "description": "The creative preview reshapes between feed, blink and flick formats.",
+  "durationMs": 350,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_creative_format_switch",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.headlineCharCounter",
+  "area": "ads-manager-web",
+  "screen": "CreativeForm",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The character counter colour shifts near the limit.",
+  "durationMs": 150,
+  "reduceMotionFallback": "static state shown",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_headline_char_counter",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.ctaButtonPreviewSwap",
+  "area": "ads-manager-web",
+  "screen": "CreativeForm",
+  "module": "ads",
+  "trigger": "tap",
+  "description": "The preview CTA button cross-fades to the chosen label.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_cta_button_preview_swap",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.newLeadRowFlash",
+  "area": "ads-manager-web",
+  "screen": "Leads",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "A new lead row tints once, then settles.",
+  "durationMs": 600,
+  "reduceMotionFallback": "static state shown",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "glow",
+   "from": "box-shadow:0 0 0 0 transparent",
+   "to": "box-shadow:0 0 0 4px var(--accent-soft)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_new_lead_row_flash",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.leadStageMove",
+  "area": "ads-manager-web",
+  "screen": "Leads",
+  "module": "ads",
+  "trigger": "tap",
+  "description": "A lead's stage pill slides to the next stage.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_lead_stage_move",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.leadExportProgress",
+  "area": "ads-manager-web",
+  "screen": "Leads",
+  "module": "ads",
+  "trigger": "success",
+  "description": "A progress bar fills while leads export.",
+  "durationMs": 800,
+  "reduceMotionFallback": "static state shown",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_lead_export_progress",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.balanceCountUpAds",
+  "area": "ads-manager-web",
+  "screen": "BillingPage",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Account balance counts up on load.",
+  "durationMs": 600,
+  "reduceMotionFallback": "static state shown",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_balance_count_up_ads",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.addFundsAmountChips",
+  "area": "ads-manager-web",
+  "screen": "BillingPage",
+  "module": "ads",
+  "trigger": "tap",
+  "description": "The chosen amount chip fills and the total updates.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_add_funds_amount_chips",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.refundTimelineSteps",
+  "area": "ads-manager-web",
+  "screen": "Refunds",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The refund timeline steps light up in order.",
+  "durationMs": 600,
+  "reduceMotionFallback": "static state shown",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_refund_timeline_steps",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.paymentResultTickDraw",
+  "area": "ads-manager-web",
+  "screen": "PaymentResult",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "A tick or cross draws in the result circle.",
+  "durationMs": 500,
+  "reduceMotionFallback": "static state shown",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "draw",
+   "from": "stroke-dashoffset:100",
+   "to": "stroke-dashoffset:0",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_payment_result_tick_draw",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.invoiceRowExpand",
+  "area": "ads-manager-web",
+  "screen": "Invoices",
+  "module": "ads",
+  "trigger": "tap",
+  "description": "An invoice row expands to show line items.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "scale",
+   "from": "transform:scale(.92)",
+   "to": "transform:scale(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_invoice_row_expand",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.downloadPdfArrow",
+  "area": "ads-manager-web",
+  "screen": "InvoiceDetail",
+  "module": "ads",
+  "trigger": "tap",
+  "description": "The download arrow drops into a tray.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "bounce",
+   "from": "transform:translateY(-16px)",
+   "to": "transform:translateY(0)",
+   "easing": "cubic-bezier(.34,1.56,.64,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_download_pdf_arrow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.teamMemberInviteRow",
+  "area": "ads-manager-web",
+  "screen": "Settings",
+  "module": "ads",
+  "trigger": "success",
+  "description": "An invited member row slides into the team list.",
+  "durationMs": 300,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_team_member_invite_row",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.ticketThreadReply",
+  "area": "ads-manager-web",
+  "screen": "Support",
+  "module": "ads",
+  "trigger": "success",
+  "description": "A support reply slides into the thread.",
+  "durationMs": 300,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_ticket_thread_reply",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.reportRangeShade",
+  "area": "ads-manager-web",
+  "screen": "WindowReport",
+  "module": "ads",
+  "trigger": "drag",
+  "description": "The selected report window shades the chart behind it.",
+  "durationMs": 200,
+  "reduceMotionFallback": "static state shown",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_report_range_shade",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.accountSwitchFlip",
+  "area": "ads-manager-web",
+  "screen": "AccountSwitcher",
+  "module": "ads",
+  "trigger": "tap",
+  "description": "The header cross-fades to the switched ad account.",
+  "durationMs": 300,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_account_switch_flip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.adCopyVariantsCarousel",
+  "area": "ads-manager-web",
+  "screen": "Compose",
+  "module": "ads",
+  "trigger": "swipe",
+  "description": "Ad copy variants slide like a carousel.",
+  "durationMs": 300,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_ad_copy_variants_carousel",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.interestTreeExpand",
+  "area": "ads-manager-web",
+  "screen": "TargetingExtra",
+  "module": "ads",
+  "trigger": "tap",
+  "description": "Interest groups expand into child interests.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "scale",
+   "from": "transform:scale(.92)",
+   "to": "transform:scale(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_interest_tree_expand",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.funnelStepsNarrow",
+  "area": "ads-manager-web",
+  "screen": "Analytics",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Funnel steps narrow downwards in sequence.",
+  "durationMs": 700,
+  "reduceMotionFallback": "static state shown",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_funnel_steps_narrow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.devicePreviewRotate",
+  "area": "ads-manager-web",
+  "screen": "Preview",
+  "module": "ads",
+  "trigger": "tap",
+  "description": "The device preview turns between phone sizes.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "flip",
+   "from": "transform:rotateY(90deg)",
+   "to": "transform:rotateY(0)",
+   "easing": "ease-in-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_device_preview_rotate",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.radiusCircleResize",
+  "area": "ads-manager-web",
+  "screen": "RadiusPicker",
+  "module": "ads",
+  "trigger": "drag",
+  "description": "The map radius circle grows or shrinks smoothly with the slider.",
+  "durationMs": 150,
+  "reduceMotionFallback": "static state shown",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_radius_circle_resize",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.signInPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "SignIn",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Sign In panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_sign_in_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.signInHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "SignIn",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Sign In header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_sign_in_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.signInHintBubble",
+  "area": "ads-manager-web",
+  "screen": "SignIn",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Sign In fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_sign_in_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.signInPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "SignIn",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Sign In button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_sign_in_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.signInCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "SignIn",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Sign In shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_sign_in_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.signInFocusRing",
+  "area": "ads-manager-web",
+  "screen": "SignIn",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Sign In moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_sign_in_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.onboardPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "Onboard",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Onboard panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_onboard_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.onboardHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "Onboard",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Onboard header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_onboard_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.onboardHintBubble",
+  "area": "ads-manager-web",
+  "screen": "Onboard",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Onboard fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_onboard_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.onboardPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "Onboard",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Onboard button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_onboard_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.onboardCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "Onboard",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Onboard shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_onboard_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.onboardFocusRing",
+  "area": "ads-manager-web",
+  "screen": "Onboard",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Onboard moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_onboard_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.brandsPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "Brands",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Brands panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_brands_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.brandsHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "Brands",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Brands header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_brands_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.brandsHintBubble",
+  "area": "ads-manager-web",
+  "screen": "Brands",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Brands fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_brands_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.brandsPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "Brands",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Brands button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_brands_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.brandsCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "Brands",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Brands shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_brands_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.brandsFocusRing",
+  "area": "ads-manager-web",
+  "screen": "Brands",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Brands moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_brands_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.profilePanelsRise",
+  "area": "ads-manager-web",
+  "screen": "Profile",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Profile panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_profile_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.profileHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "Profile",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Profile header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_profile_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.profileHintBubble",
+  "area": "ads-manager-web",
+  "screen": "Profile",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Profile fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_profile_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.profilePrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "Profile",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Profile button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_profile_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.profileCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "Profile",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Profile shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_profile_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.profileFocusRing",
+  "area": "ads-manager-web",
+  "screen": "Profile",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Profile moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_profile_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.dashboardPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "Dashboard",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Dashboard panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_dashboard_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.dashboardHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "Dashboard",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Dashboard header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_dashboard_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.dashboardHintBubble",
+  "area": "ads-manager-web",
+  "screen": "Dashboard",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Dashboard fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_dashboard_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.dashboardPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "Dashboard",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Dashboard button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_dashboard_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.dashboardCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "Dashboard",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Dashboard shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_dashboard_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.dashboardFocusRing",
+  "area": "ads-manager-web",
+  "screen": "Dashboard",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Dashboard moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_dashboard_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignTablePanelsRise",
+  "area": "ads-manager-web",
+  "screen": "CampaignTable",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Campaign Table panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_table_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignTableHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "CampaignTable",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Campaign Table header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_table_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignTableHintBubble",
+  "area": "ads-manager-web",
+  "screen": "CampaignTable",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Campaign Table fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_table_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignTablePrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "CampaignTable",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Campaign Table button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_table_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignTableCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "CampaignTable",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Campaign Table shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_table_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignTableFocusRing",
+  "area": "ads-manager-web",
+  "screen": "CampaignTable",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Campaign Table moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_table_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignsPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "Campaigns",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Campaigns panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaigns_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignsHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "Campaigns",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Campaigns header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaigns_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignsHintBubble",
+  "area": "ads-manager-web",
+  "screen": "Campaigns",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Campaigns fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaigns_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignsPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "Campaigns",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Campaigns button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaigns_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignsCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "Campaigns",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Campaigns shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaigns_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignsFocusRing",
+  "area": "ads-manager-web",
+  "screen": "Campaigns",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Campaigns moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaigns_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignWizardPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "CampaignWizard",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Campaign Wizard panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_wizard_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignWizardHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "CampaignWizard",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Campaign Wizard header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_wizard_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignWizardHintBubble",
+  "area": "ads-manager-web",
+  "screen": "CampaignWizard",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Campaign Wizard fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_wizard_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignWizardPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "CampaignWizard",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Campaign Wizard button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_wizard_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignWizardCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "CampaignWizard",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Campaign Wizard shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_wizard_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignWizardFocusRing",
+  "area": "ads-manager-web",
+  "screen": "CampaignWizard",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Campaign Wizard moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_wizard_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignDuplicatePanelsRise",
+  "area": "ads-manager-web",
+  "screen": "CampaignDuplicate",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Campaign Duplicate panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_duplicate_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignDuplicateHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "CampaignDuplicate",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Campaign Duplicate header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_duplicate_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignDuplicateHintBubble",
+  "area": "ads-manager-web",
+  "screen": "CampaignDuplicate",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Campaign Duplicate fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_duplicate_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignDuplicatePrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "CampaignDuplicate",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Campaign Duplicate button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_duplicate_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignDuplicateCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "CampaignDuplicate",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Campaign Duplicate shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_duplicate_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignDuplicateFocusRing",
+  "area": "ads-manager-web",
+  "screen": "CampaignDuplicate",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Campaign Duplicate moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_duplicate_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignEditPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "CampaignEdit",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Campaign Edit panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_edit_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignEditHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "CampaignEdit",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Campaign Edit header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_edit_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignEditHintBubble",
+  "area": "ads-manager-web",
+  "screen": "CampaignEdit",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Campaign Edit fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_edit_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignEditPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "CampaignEdit",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Campaign Edit button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_edit_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignEditCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "CampaignEdit",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Campaign Edit shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_edit_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignEditFocusRing",
+  "area": "ads-manager-web",
+  "screen": "CampaignEdit",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Campaign Edit moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_edit_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignDetailPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "CampaignDetail",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Campaign Detail panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_detail_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignDetailHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "CampaignDetail",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Campaign Detail header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_detail_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignDetailHintBubble",
+  "area": "ads-manager-web",
+  "screen": "CampaignDetail",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Campaign Detail fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_detail_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignDetailPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "CampaignDetail",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Campaign Detail button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_detail_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignDetailCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "CampaignDetail",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Campaign Detail shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_detail_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.campaignDetailFocusRing",
+  "area": "ads-manager-web",
+  "screen": "CampaignDetail",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Campaign Detail moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_campaign_detail_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.versionsPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "Versions",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Versions panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_versions_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.versionsHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "Versions",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Versions header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_versions_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.versionsHintBubble",
+  "area": "ads-manager-web",
+  "screen": "Versions",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Versions fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_versions_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.versionsPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "Versions",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Versions button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_versions_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.versionsCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "Versions",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Versions shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_versions_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.versionsFocusRing",
+  "area": "ads-manager-web",
+  "screen": "Versions",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Versions moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_versions_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.libraryPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "Library",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Library panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_library_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.libraryHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "Library",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Library header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_library_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.libraryHintBubble",
+  "area": "ads-manager-web",
+  "screen": "Library",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Library fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_library_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.libraryPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "Library",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Library button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_library_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.libraryCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "Library",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Library shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_library_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.libraryFocusRing",
+  "area": "ads-manager-web",
+  "screen": "Library",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Library moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_library_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.creativesPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "Creatives",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Creatives panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_creatives_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.creativesHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "Creatives",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Creatives header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_creatives_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.creativesHintBubble",
+  "area": "ads-manager-web",
+  "screen": "Creatives",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Creatives fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_creatives_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.creativesPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "Creatives",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Creatives button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_creatives_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.creativesCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "Creatives",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Creatives shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_creatives_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.creativesFocusRing",
+  "area": "ads-manager-web",
+  "screen": "Creatives",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Creatives moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_creatives_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.creativeFormPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "CreativeForm",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Creative Form panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_creative_form_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.creativeFormHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "CreativeForm",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Creative Form header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_creative_form_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.creativeFormHintBubble",
+  "area": "ads-manager-web",
+  "screen": "CreativeForm",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Creative Form fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_creative_form_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.creativeFormPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "CreativeForm",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Creative Form button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_creative_form_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.creativeFormCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "CreativeForm",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Creative Form shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_creative_form_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.creativeFormFocusRing",
+  "area": "ads-manager-web",
+  "screen": "CreativeForm",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Creative Form moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_creative_form_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.leadsPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "Leads",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Leads panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_leads_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.leadsHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "Leads",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Leads header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_leads_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.leadsHintBubble",
+  "area": "ads-manager-web",
+  "screen": "Leads",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Leads fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_leads_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.leadsPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "Leads",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Leads button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_leads_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.leadsCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "Leads",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Leads shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_leads_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.leadsFocusRing",
+  "area": "ads-manager-web",
+  "screen": "Leads",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Leads moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_leads_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.billingPagePanelsRise",
+  "area": "ads-manager-web",
+  "screen": "BillingPage",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Billing Page panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_billing_page_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.billingPageHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "BillingPage",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Billing Page header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_billing_page_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.billingPageHintBubble",
+  "area": "ads-manager-web",
+  "screen": "BillingPage",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Billing Page fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_billing_page_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.billingPagePrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "BillingPage",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Billing Page button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_billing_page_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.billingPageCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "BillingPage",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Billing Page shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_billing_page_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.billingPageFocusRing",
+  "area": "ads-manager-web",
+  "screen": "BillingPage",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Billing Page moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_billing_page_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.refundsPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "Refunds",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Refunds panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_refunds_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.refundsHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "Refunds",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Refunds header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_refunds_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.refundsHintBubble",
+  "area": "ads-manager-web",
+  "screen": "Refunds",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Refunds fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_refunds_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.refundsPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "Refunds",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Refunds button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_refunds_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.refundsCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "Refunds",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Refunds shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_refunds_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.refundsFocusRing",
+  "area": "ads-manager-web",
+  "screen": "Refunds",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Refunds moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_refunds_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.paymentResultPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "PaymentResult",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Payment Result panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_payment_result_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.paymentResultHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "PaymentResult",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Payment Result header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_payment_result_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.paymentResultHintBubble",
+  "area": "ads-manager-web",
+  "screen": "PaymentResult",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Payment Result fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_payment_result_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.paymentResultPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "PaymentResult",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Payment Result button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_payment_result_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.paymentResultCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "PaymentResult",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Payment Result shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_payment_result_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.paymentResultFocusRing",
+  "area": "ads-manager-web",
+  "screen": "PaymentResult",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Payment Result moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_payment_result_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.invoicesPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "Invoices",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Invoices panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_invoices_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.invoicesHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "Invoices",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Invoices header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_invoices_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.invoicesHintBubble",
+  "area": "ads-manager-web",
+  "screen": "Invoices",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Invoices fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_invoices_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.invoicesPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "Invoices",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Invoices button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_invoices_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.invoicesCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "Invoices",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Invoices shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_invoices_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.invoicesFocusRing",
+  "area": "ads-manager-web",
+  "screen": "Invoices",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Invoices moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_invoices_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.invoiceDetailPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "InvoiceDetail",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Invoice Detail panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_invoice_detail_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.invoiceDetailHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "InvoiceDetail",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Invoice Detail header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_invoice_detail_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.invoiceDetailHintBubble",
+  "area": "ads-manager-web",
+  "screen": "InvoiceDetail",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Invoice Detail fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_invoice_detail_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.invoiceDetailPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "InvoiceDetail",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Invoice Detail button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_invoice_detail_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.invoiceDetailCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "InvoiceDetail",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Invoice Detail shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_invoice_detail_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.invoiceDetailFocusRing",
+  "area": "ads-manager-web",
+  "screen": "InvoiceDetail",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Invoice Detail moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_invoice_detail_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.settingsPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "Settings",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Settings panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_settings_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.settingsHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "Settings",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Settings header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_settings_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.settingsHintBubble",
+  "area": "ads-manager-web",
+  "screen": "Settings",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Settings fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_settings_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.settingsPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "Settings",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Settings button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_settings_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.settingsCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "Settings",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Settings shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_settings_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.settingsFocusRing",
+  "area": "ads-manager-web",
+  "screen": "Settings",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Settings moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_settings_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.supportPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "Support",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Support panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_support_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.supportHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "Support",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Support header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_support_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.supportHintBubble",
+  "area": "ads-manager-web",
+  "screen": "Support",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Support fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_support_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.supportPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "Support",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Support button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_support_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.supportCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "Support",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Support shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_support_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.supportFocusRing",
+  "area": "ads-manager-web",
+  "screen": "Support",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Support moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_support_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.windowReportPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "WindowReport",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Window Report panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_window_report_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.windowReportHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "WindowReport",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Window Report header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_window_report_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.windowReportHintBubble",
+  "area": "ads-manager-web",
+  "screen": "WindowReport",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Window Report fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_window_report_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.windowReportPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "WindowReport",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Window Report button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_window_report_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.windowReportCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "WindowReport",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Window Report shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_window_report_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.windowReportFocusRing",
+  "area": "ads-manager-web",
+  "screen": "WindowReport",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Window Report moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_window_report_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.accountSwitcherPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "AccountSwitcher",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Account Switcher panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_account_switcher_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.accountSwitcherHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "AccountSwitcher",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Account Switcher header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_account_switcher_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.accountSwitcherHintBubble",
+  "area": "ads-manager-web",
+  "screen": "AccountSwitcher",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Account Switcher fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_account_switcher_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.accountSwitcherPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "AccountSwitcher",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Account Switcher button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_account_switcher_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.accountSwitcherCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "AccountSwitcher",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Account Switcher shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_account_switcher_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.accountSwitcherFocusRing",
+  "area": "ads-manager-web",
+  "screen": "AccountSwitcher",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Account Switcher moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_account_switcher_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.orgPagePanelsRise",
+  "area": "ads-manager-web",
+  "screen": "OrgPage",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Org Page panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_org_page_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.orgPageHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "OrgPage",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Org Page header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_org_page_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.orgPageHintBubble",
+  "area": "ads-manager-web",
+  "screen": "OrgPage",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Org Page fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_org_page_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.orgPagePrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "OrgPage",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Org Page button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_org_page_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.orgPageCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "OrgPage",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Org Page shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_org_page_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.orgPageFocusRing",
+  "area": "ads-manager-web",
+  "screen": "OrgPage",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Org Page moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_org_page_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.composePanelsRise",
+  "area": "ads-manager-web",
+  "screen": "Compose",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Compose panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_compose_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.composeHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "Compose",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Compose header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_compose_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.composeHintBubble",
+  "area": "ads-manager-web",
+  "screen": "Compose",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Compose fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_compose_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.composePrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "Compose",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Compose button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_compose_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.composeCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "Compose",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Compose shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_compose_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.composeFocusRing",
+  "area": "ads-manager-web",
+  "screen": "Compose",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Compose moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_compose_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.targetingExtraPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "TargetingExtra",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Targeting Extra panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_targeting_extra_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.targetingExtraHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "TargetingExtra",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Targeting Extra header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_targeting_extra_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.targetingExtraHintBubble",
+  "area": "ads-manager-web",
+  "screen": "TargetingExtra",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Targeting Extra fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_targeting_extra_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.targetingExtraPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "TargetingExtra",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Targeting Extra button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_targeting_extra_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.targetingExtraCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "TargetingExtra",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Targeting Extra shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_targeting_extra_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.targetingExtraFocusRing",
+  "area": "ads-manager-web",
+  "screen": "TargetingExtra",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Targeting Extra moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_targeting_extra_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.installsPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "Installs",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Installs panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_installs_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.installsHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "Installs",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Installs header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_installs_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.installsHintBubble",
+  "area": "ads-manager-web",
+  "screen": "Installs",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Installs fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_installs_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.installsPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "Installs",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Installs button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_installs_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.installsCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "Installs",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Installs shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_installs_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.installsFocusRing",
+  "area": "ads-manager-web",
+  "screen": "Installs",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Installs moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_installs_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.analyticsPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "Analytics",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Analytics panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_analytics_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.analyticsHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "Analytics",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Analytics header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_analytics_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.analyticsHintBubble",
+  "area": "ads-manager-web",
+  "screen": "Analytics",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Analytics fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_analytics_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.analyticsPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "Analytics",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Analytics button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_analytics_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.analyticsCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "Analytics",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Analytics shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_analytics_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.analyticsFocusRing",
+  "area": "ads-manager-web",
+  "screen": "Analytics",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Analytics moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_analytics_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.previewPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "Preview",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Preview panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_preview_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.previewHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "Preview",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Preview header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_preview_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.previewHintBubble",
+  "area": "ads-manager-web",
+  "screen": "Preview",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Preview fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_preview_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.previewPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "Preview",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Preview button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_preview_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.previewCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "Preview",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Preview shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_preview_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.previewFocusRing",
+  "area": "ads-manager-web",
+  "screen": "Preview",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Preview moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_preview_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.hushLandingPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "HushLanding",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Hush Landing panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_hush_landing_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.hushLandingHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "HushLanding",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Hush Landing header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_hush_landing_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.hushLandingHintBubble",
+  "area": "ads-manager-web",
+  "screen": "HushLanding",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Hush Landing fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_hush_landing_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.hushLandingPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "HushLanding",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Hush Landing button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_hush_landing_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.hushLandingCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "HushLanding",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Hush Landing shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_hush_landing_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.hushLandingFocusRing",
+  "area": "ads-manager-web",
+  "screen": "HushLanding",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Hush Landing moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_hush_landing_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.radiusPickerPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "RadiusPicker",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Radius Picker panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_radius_picker_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.radiusPickerHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "RadiusPicker",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Radius Picker header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_radius_picker_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.radiusPickerHintBubble",
+  "area": "ads-manager-web",
+  "screen": "RadiusPicker",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Radius Picker fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_radius_picker_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.radiusPickerPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "RadiusPicker",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Radius Picker button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_radius_picker_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.radiusPickerCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "RadiusPicker",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Radius Picker shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_radius_picker_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.radiusPickerFocusRing",
+  "area": "ads-manager-web",
+  "screen": "RadiusPicker",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Radius Picker moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_radius_picker_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.polygonPickerPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "PolygonPicker",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Polygon Picker panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_polygon_picker_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.polygonPickerHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "PolygonPicker",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Polygon Picker header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_polygon_picker_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.polygonPickerHintBubble",
+  "area": "ads-manager-web",
+  "screen": "PolygonPicker",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Polygon Picker fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_polygon_picker_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.polygonPickerPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "PolygonPicker",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Polygon Picker button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_polygon_picker_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.polygonPickerCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "PolygonPicker",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Polygon Picker shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_polygon_picker_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.polygonPickerFocusRing",
+  "area": "ads-manager-web",
+  "screen": "PolygonPicker",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Polygon Picker moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_polygon_picker_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.locationPanelPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "LocationPanel",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Location Panel panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_location_panel_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.locationPanelHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "LocationPanel",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Location Panel header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_location_panel_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.locationPanelHintBubble",
+  "area": "ads-manager-web",
+  "screen": "LocationPanel",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Location Panel fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_location_panel_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.locationPanelPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "LocationPanel",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Location Panel button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_location_panel_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.locationPanelCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "LocationPanel",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Location Panel shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_location_panel_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.locationPanelFocusRing",
+  "area": "ads-manager-web",
+  "screen": "LocationPanel",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Location Panel moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_location_panel_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.createHubPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "CreateHub",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Create Hub panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_create_hub_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.createHubHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "CreateHub",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Create Hub header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_create_hub_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.createHubHintBubble",
+  "area": "ads-manager-web",
+  "screen": "CreateHub",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Create Hub fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_create_hub_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.createHubPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "CreateHub",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Create Hub button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_create_hub_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.createHubCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "CreateHub",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Create Hub shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_create_hub_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.createHubFocusRing",
+  "area": "ads-manager-web",
+  "screen": "CreateHub",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Create Hub moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_create_hub_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.audiencesPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "Audiences",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Audiences panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_audiences_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.audiencesHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "Audiences",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Audiences header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_audiences_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.audiencesHintBubble",
+  "area": "ads-manager-web",
+  "screen": "Audiences",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Audiences fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_audiences_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.audiencesPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "Audiences",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Audiences button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_audiences_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.audiencesCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "Audiences",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Audiences shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_audiences_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.audiencesFocusRing",
+  "area": "ads-manager-web",
+  "screen": "Audiences",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Audiences moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_audiences_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.leadFormsPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "LeadForms",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Lead Forms panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_lead_forms_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.leadFormsHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "LeadForms",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Lead Forms header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_lead_forms_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.leadFormsHintBubble",
+  "area": "ads-manager-web",
+  "screen": "LeadForms",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Lead Forms fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_lead_forms_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.leadFormsPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "LeadForms",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Lead Forms button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_lead_forms_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.leadFormsCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "LeadForms",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Lead Forms shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_lead_forms_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.leadFormsFocusRing",
+  "area": "ads-manager-web",
+  "screen": "LeadForms",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Lead Forms moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_lead_forms_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.formBuilderPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "FormBuilder",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Form Builder panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_form_builder_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.formBuilderHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "FormBuilder",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Form Builder header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_form_builder_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.formBuilderHintBubble",
+  "area": "ads-manager-web",
+  "screen": "FormBuilder",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Form Builder fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_form_builder_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.formBuilderPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "FormBuilder",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Form Builder button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_form_builder_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.formBuilderCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "FormBuilder",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Form Builder shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_form_builder_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.formBuilderFocusRing",
+  "area": "ads-manager-web",
+  "screen": "FormBuilder",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Form Builder moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_form_builder_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.formInboxPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "FormInbox",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Form Inbox panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_form_inbox_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.formInboxHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "FormInbox",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Form Inbox header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_form_inbox_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.formInboxHintBubble",
+  "area": "ads-manager-web",
+  "screen": "FormInbox",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Form Inbox fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_form_inbox_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.formInboxPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "FormInbox",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Form Inbox button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_form_inbox_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.formInboxCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "FormInbox",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Form Inbox shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_form_inbox_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.formInboxFocusRing",
+  "area": "ads-manager-web",
+  "screen": "FormInbox",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Form Inbox moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_form_inbox_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.learnPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "Learn",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Learn panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_learn_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.learnHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "Learn",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Learn header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_learn_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.learnHintBubble",
+  "area": "ads-manager-web",
+  "screen": "Learn",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Learn fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_learn_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.learnPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "Learn",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Learn button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_learn_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.learnCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "Learn",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Learn shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_learn_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.learnFocusRing",
+  "area": "ads-manager-web",
+  "screen": "Learn",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Learn moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_learn_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.articlePanelsRise",
+  "area": "ads-manager-web",
+  "screen": "Article",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Article panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_article_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.articleHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "Article",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Article header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_article_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.articleHintBubble",
+  "area": "ads-manager-web",
+  "screen": "Article",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Article fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_article_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.articlePrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "Article",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Article button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_article_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.articleCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "Article",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Article shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_article_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.articleFocusRing",
+  "area": "ads-manager-web",
+  "screen": "Article",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Article moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_article_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.ticketsPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "Tickets",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Tickets panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_tickets_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.ticketsHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "Tickets",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Tickets header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_tickets_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.ticketsHintBubble",
+  "area": "ads-manager-web",
+  "screen": "Tickets",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Tickets fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_tickets_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.ticketsPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "Tickets",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Tickets button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_tickets_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.ticketsCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "Tickets",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Tickets shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_tickets_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.ticketsFocusRing",
+  "area": "ads-manager-web",
+  "screen": "Tickets",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Tickets moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_tickets_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.ticketViewPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "TicketView",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Ticket View panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_ticket_view_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.ticketViewHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "TicketView",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Ticket View header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_ticket_view_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.ticketViewHintBubble",
+  "area": "ads-manager-web",
+  "screen": "TicketView",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Ticket View fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_ticket_view_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.ticketViewPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "TicketView",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Ticket View button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_ticket_view_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.ticketViewCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "TicketView",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Ticket View shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_ticket_view_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.ticketViewFocusRing",
+  "area": "ads-manager-web",
+  "screen": "TicketView",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Ticket View moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_ticket_view_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.stepUpSheetPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "StepUpSheet",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Step Up Sheet panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_step_up_sheet_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.stepUpSheetHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "StepUpSheet",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Step Up Sheet header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_step_up_sheet_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.stepUpSheetHintBubble",
+  "area": "ads-manager-web",
+  "screen": "StepUpSheet",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Step Up Sheet fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_step_up_sheet_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.stepUpSheetPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "StepUpSheet",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Step Up Sheet button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_step_up_sheet_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.stepUpSheetCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "StepUpSheet",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Step Up Sheet shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_step_up_sheet_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.stepUpSheetFocusRing",
+  "area": "ads-manager-web",
+  "screen": "StepUpSheet",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Step Up Sheet moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_step_up_sheet_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.gatePanelsRise",
+  "area": "ads-manager-web",
+  "screen": "Gate",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Gate panels rise in a short stagger on first open.",
+  "durationMs": 400,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger",
+   "from": "opacity:0;transform:translateY(8px) (delay 40ms per item)",
+   "to": "opacity:1;transform:none",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_gate_panels_rise",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.gateHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "Gate",
+  "module": "ads",
+  "trigger": "scroll",
+  "description": "The Gate header fades in a soft shadow once the page scrolls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count",
+   "from": "--n:0",
+   "to": "--n:target",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_gate_header_shadow",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.gateHintBubble",
+  "area": "ads-manager-web",
+  "screen": "Gate",
+  "module": "ads",
+  "trigger": "hover",
+  "description": "A help hint bubble on Gate fades in beside the hovered field.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_gate_hint_bubble",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.gatePrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "Gate",
+  "module": "ads",
+  "trigger": "type",
+  "description": "The main Gate button fills with colour once required inputs are valid.",
+  "durationMs": 250,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress",
+   "from": "transform:scaleX(0)",
+   "to": "transform:scaleX(1)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_gate_primary_ready",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.gateCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "Gate",
+  "module": "ads",
+  "trigger": "success",
+  "description": "Copying an ID or link on Gate shows a small Copied chip that slides up and fades.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(12px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_gate_copied_chip",
+  "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.gateFocusRing",
+  "area": "ads-manager-web",
+  "screen": "Gate",
+  "module": "ads",
+  "trigger": "keyboard",
+  "description": "Keyboard focus on Gate moves with a ring that glides between controls.",
+  "durationMs": 150,
+  "reduceMotionFallback": "none",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring",
+   "from": "transform:scale(.8);opacity:0",
+   "to": "transform:scale(1);opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r72_ads_manager_web_gate_focus_ring",
+  "cfgArea": "r72-ads-manager-web"
+ }
+]

@@ -4,33 +4,45 @@ import { botFields } from './botcheck';
 import { useCallback } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { call, online, useSession, saveAccountToken, activateAccount, forgetAccount } from './api';
+import { onLeave, same, scope } from './accountScope';
 import { useStore } from '../store/useStore';
 import { useSocial } from '../store/useSocial';
-import './outbox';  // registers the outbox purge used by forgetAccount
+import './outbox';
+import { rememberTicket, forgetTicket, withTicket } from './signupTicket';  // registers the outbox purge used by forgetAccount
+import './sectionsOpenStore';  // registers its forget hook at start-up, before any sign-out or expired refresh (vibeloop5)
 
-let refreshing: Promise<void> | null = null;
+let refreshing: Promise<void> | null = null; let turn = 0;
+onLeave(() => { refreshing = null; turn++; useStore.getState().reset(); useSocial.setState(useSocial.getInitialState(), true); });
 export async function bootstrap() {
-  const d = await call<any>('GET', '/bootstrap');
+  const mine = scope(), t = ++turn;
+  const d = await call<any>('GET', '/bootstrap'); if (!same(mine) || t !== turn) return;   // another account's, or an older answer than one that started later
+  // An older server may leave out lists this app reads; missing or wrong-typed lists become empty so no screen crashes.
+  const L = (v: any) => (Array.isArray(v) ? v : []);
+  const O = (v: any) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  const u = O(d?.user);
   useStore.setState(s => ({
-    ...s, onboarded: true, user: { name: d.user.name, handle: d.user.handle, role: d.user.role }, loops: d.loops, txns: d.txns, payouts: d.payouts,
-    notices: d.notices, audit: d.audit, assets: d.assets, insights: d.insights, published: d.published, settings: { ...s.settings, ...d.settings },
+    ...s, onboarded: true, user: { name: u.name ?? '', handle: u.handle ?? '', role: u.role ?? 'fan' }, loops: L(d?.loops), txns: L(d?.txns), payouts: L(d?.payouts),
+    notices: L(d?.notices), audit: L(d?.audit), assets: L(d?.assets), insights: L(d?.insights), published: L(d?.published), settings: { ...s.settings, ...O(d?.settings) },
   }));
-  const so = d.social;
+  const so = O(d?.social);
   useSocial.setState(s => ({
-    ...s, creators: so.creators, posts: so.posts, sparks: so.sparks, chats: so.chats, tribes: so.tribes, lives: so.lives, following: so.following, saved: so.saved,
-    joined: so.joined, blocked: so.blocked, restricted: so.restricted, reminders: so.reminders, myReacts: so.myReacts,
+    ...s, creators: L(so.creators), posts: L(so.posts), sparks: L(so.sparks), chats: L(so.chats), tribes: L(so.tribes), lives: L(so.lives), following: L(so.following), saved: L(so.saved),
+    joined: L(so.joined), blocked: Array.isArray(so.blocked) ? so.blocked : s.blocked, restricted: Array.isArray(so.restricted) ? so.restricted : s.restricted, reminders: L(so.reminders), myReacts: O(so.myReacts),
     privacy: so.privacy ?? s.privacy, reactionPack: so.reactionPack ?? s.reactionPack, lessons: so.lessons ?? s.lessons, profileMood: so.profileMood ?? s.profileMood, bio: so.bio || s.bio,
   }));
   useSession.setState({ lastSync: Date.now(), error: null });
   // Pending follow requests I sent (private accounts) → "Requested" state on follow buttons. 403 = feature off.
-  call<any>('GET', '/follow/requests').then(r => useSocial.setState({ requested: (r.outgoing ?? []).map((x: any) => x.user?.id).filter(Boolean) })).catch(() => useSocial.setState({ requested: [] }));
+  call<any>('GET', '/follow/requests').then(r => same(mine) && useSocial.setState({ requested: (r.outgoing ?? []).map((x: any) => x.user?.id).filter(Boolean) })).catch(() => same(mine) && useSocial.setState({ requested: [] }));
 }
-export function refresh() { if (!online()) return Promise.resolve(); return (refreshing ??= bootstrap().catch(e => { useSession.setState({ error: e.message }); }).finally(() => { refreshing = null; })); }
+/** Pull to refresh: unlike refresh() it rejects on failure, so the screen can say so instead of looking refreshed. */
+export const pullSync = (): Promise<void> => (online() ? bootstrap() : Promise.resolve());
+export function refresh() { if (!online()) return Promise.resolve(); if (refreshing) return refreshing; const mine = scope(); const p: Promise<void> = bootstrap().catch(e => { if (same(mine)) useSession.setState({ error: e.message }); }).finally(() => { if (refreshing === p) refreshing = null; }); return (refreshing = p); }
 
 /** Fire-and-forget server write (no-op in offline demo mode). */
 export function bg<T = any>(method: string, path: string, body?: any, apply?: (r: T) => void) {
   if (!online()) return;
-  call<T>(method, path, body).then(r => apply?.(r)).catch(e => { useSession.setState({ error: e.message }); refresh(); });
+  const mine = scope();
+  call<T>(method, path, body).then(r => { if (same(mine)) apply?.(r); }).catch(e => { if (!same(mine)) return; useSession.setState({ error: e.message }); refresh(); });
 }
 /** Awaited server write for flows that must not be optimistic (publish, payout, reactions). */
 export async function must<T = any>(method: string, path: string, body?: any): Promise<T> { return call<T>(method, path, body); }
@@ -41,15 +53,16 @@ export const replaceChat = (c: any) => useSocial.setState(s => ({ chats: s.chats
 
 const toAccount = (u: any): import('./api').Account => ({ id: u.id, handle: u.handle, name: u.name, hue: u.hue ?? 280 });
 async function finishLogin(r: any) {
+  forgetTicket();   // signed in: the sign-up ticket has done its job
   useStore.getState().reset(); useSocial.setState(useSocial.getInitialState?.() ?? {});
   await saveAccountToken(toAccount(r.user), r.token, r.refreshToken); await bootstrap(); return r.user;
 }
 export type OtpTicket = { sent: boolean; channel: string; to: string; expiresIn: number; demoCode?: string; resendIn?: number };
 export const requestOtp = (identifier: string) => call<OtpTicket>('POST', '/auth/otp/request', { identifier: identifier.trim() });
-export const register = async (handle: string, name: string, email: string, birthDate?: string, phone?: string) => call<OtpTicket & { email?: OtpTicket; phone?: OtpTicket }>('POST', '/auth/register', { handle: handle.trim(), name: name.trim(), email: email.trim(), ...(birthDate ? { birthDate } : {}), ...(phone ? { phone } : {}), ...(await botFields()) });
+export const register = async (handle: string, name: string, email: string, birthDate?: string, phone?: string) => { forgetTicket(); const r = await call<OtpTicket & { email?: OtpTicket; phone?: OtpTicket }>('POST', '/auth/register', { handle: handle.trim(), name: name.trim(), email: email.trim(), ...(birthDate ? { birthDate } : {}), ...(phone ? { phone } : {}), ...(await botFields()) }); rememberTicket(r); return r; };
 /** #137 sign-up: verify the email code and/or the SMS code; when both are done the account is active and signed in. */
 export async function verifySignup(email: string, codes: { emailCode?: string; phoneCode?: string }): Promise<LoginStep | { done: false; emailVerified: boolean; phoneVerified: boolean }> {
-  const r = await call<any>('POST', '/auth/register/verify', { email: email.trim(), ...codes });
+  const r = await call<any>('POST', '/auth/register/verify', withTicket({ email: email.trim(), ...codes }));
   return r.done === false ? r : loginStep(r);
 }
 /** Device sign-in (dendo-ea server, stacked on #137): a code shown on a signed-in device, or approve-by-push. */
@@ -63,7 +76,7 @@ export const resendSignupCode = (email: string, channel: 'email' | 'sms') => cal
 /** Result of a sign-in step: signed in, or the account has two-factor on and needs a second code. */
 export type LoginStep = { user: any; mfaTicket?: undefined; needsPhone?: boolean; requirePhone?: boolean } | { user?: undefined; mfaTicket: string };
 async function loginStep(r: any): Promise<LoginStep> { return r.mfaRequired ? { mfaTicket: r.mfaTicket } : { user: await finishLogin(r), needsPhone: !!r.needsPhone, requirePhone: !!r.requirePhone }; }
-export async function verifyOtp(identifier: string, code: string) { return loginStep(await call<any>('POST', '/auth/otp/verify', { identifier: identifier.trim(), code })); }
+export async function verifyOtp(identifier: string, code: string) { return loginStep(await call<any>('POST', '/auth/otp/verify', withTicket({ identifier: identifier.trim(), code }))); }
 /** Second step for accounts with two-factor: authenticator code or a recovery code. */
 export async function verifyMfa(ticket: string, code: string) { return finishLogin(await call<any>('POST', '/auth/mfa/verify', { ticket, code: code.trim() })); }
 /** Password login (staff / seeded test users). */
@@ -74,7 +87,7 @@ export async function switchAccount(id: string) {
 /** Sign out of the active account only; other accounts on the device stay signed in. */
 export async function signOut() {
   await call('POST', '/auth/logout').catch(() => {});  // end this device's session on the server
-  const s = useSession.getState(); if (s.activeId) await forgetAccount(s.activeId);
+  const s = useSession.getState(); if (s.activeId) await forgetAccount(s.activeId);      // forgetAccount drops the account's local lists too
   // Wipe the signed-out account's chats, blocks and privacy settings (persisted as vibeloop-social-v1) along with useStore.
   useStore.getState().reset(); useSocial.setState(useSocial.getInitialState(), true); const next = useSession.getState().accounts[0]; if (next) await switchAccount(next.id).catch(() => {});
 }

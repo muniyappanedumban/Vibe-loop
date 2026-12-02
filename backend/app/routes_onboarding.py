@@ -70,7 +70,7 @@ PRESETS = {
                  "lastSeen": True, "hush": {"whoCanCall": "friends", "photoVisibility": "everyone"}},
     "ghost": {"label": "Ghost", "blurb": "Private profile, hidden from search, no last seen or read receipts",
               "profile": {"social_private": True, "who_can_message": "friends", "hidden": True, "chat_read_receipts": False},
-              "lastSeen": False, "hush": {"whoCanCall": "friends", "photoVisibility": "friends"}},
+              "lastSeen": False, "hush": {"whoCanCall": "friends", "photoVisibility": "friends"}, "unseen": True},
 }
 
 
@@ -109,6 +109,7 @@ class QuizIn(BaseModel):
 
 @router.post("/onboarding/quiz")
 def quiz(b: QuizIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     _need(db, u)
     picked = []
     for qid, oid in b.answers.items():
@@ -133,10 +134,14 @@ class PresetIn(BaseModel):
 
 @router.post("/me/privacy-preset")
 def privacy_preset(b: PresetIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     _need(db, u); p = PRESETS[b.preset]
-    from .private_account import set_private
+    from .adult import keep_teen_safe
+    keep_teen_safe(db, u, p["profile"])
+    from .private_account import fresh_settings, set_private
+    fresh_settings(db, u)
     u.profile = {**(u.profile or {}), **p["profile"]}; set_private(u, p["profile"]["social_private"]); u.last_seen_visible = p["lastSeen"]
-    st = u.settings or {}; u.settings = {**st, "hush": {**(st.get("hush") or {}), **p["hush"]}}
+    st = u.settings or {}; u.settings = {**st, "hush": {**(st.get("hush") or {}), **p["hush"], **({"blinkUnseen": True} if p.get("unseen") else {})}}
     db.commit(); return {"preset": b.preset, "private": p["profile"]["social_private"], "whoCanMessage": p["profile"]["who_can_message"],
                          "lastSeen": p["lastSeen"], "readReceipts": p["profile"]["chat_read_receipts"], **p["hush"]}
 
@@ -160,14 +165,29 @@ def suggestions(limit: int = Query(12, ge=1, le=30), u: M.User = Depends(current
     for a, v in pop:
         if a in skip: continue
         score[a] = score.get(a, 0) + min(v or 0, 500_000) / 50_000; why.setdefault(a, "Popular on Glow")
+    from . import ai_suggest as AS
+    smart = AS.on(db, u); fs = {}
+    if smart:   # R71: friend-of-a-friend + learned order (features.ai_suggest OFF → exactly the old list)
+        mut = AS.fof(db, u, following); top = max(score.values() or [1])
+        for a in set(score) | set(mut):
+            if a in skip: continue
+            fs[a] = AS.feats(mut.get(a, 0), why.get(a, "").startswith("Posts about"), score.get(a, 0) / top if top else 0)
+            if a not in why: why[a] = "Followed by people you follow"
+        w = AS.weights(db, u); score = {a: sum(w[k] * f[k] for k in w) for a, f in fs.items()}
     ids = sorted(score, key=lambda x: -score[x])[: limit * 2]
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(ids)))} if ids else {}
     out = []
+    from .adult import is_minor
+    me_minor = is_minor(u)
     for i in ids:
         x = users.get(i)
-        if not x or x.suspended or prof(x)["hidden"] or blocked_between(db, u.id, x.id): continue
+        from .leaving import leaving
+        if not x or x.suspended or leaving(x) or prof(x)["hidden"] or blocked_between(db, u.id, x.id): continue
+        if smart and is_minor(x) != me_minor: continue                     # never across the teen/adult line
         out.append({"user": user_json(x), "reason": why[i], "private": bool(prof(x)["social_private"])})
         if len(out) >= limit: break
+    if smart and out:
+        AS.log(db, u, [(o["user"]["id"], fs[o["user"]["id"]]) for o in out if o["user"]["id"] in fs])
     return out
 
 
@@ -197,6 +217,7 @@ class ProgressIn(BaseModel):
 
 @router.post("/onboarding/progress")
 def progress(b: ProgressIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     _need(db, u)
     if b.step is not None and b.step not in STEPS: raise HTTPException(400, "Unknown step")
     ob = dict((u.social or {}).get("onboarding") or {})
