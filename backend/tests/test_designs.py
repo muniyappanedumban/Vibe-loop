@@ -107,3 +107,12 @@ def test_every_design_has_light_and_dark_with_readable_text():   # owner 2 Dec: 
             t = look[m]; dk = t["dark"]
             assert R.contrast(t["ink"], t["bg"]) >= 7 and R.contrast(dk["ink"], dk["bg"]) >= 7, (n, m)
             assert dk["bg"] != t["bg"], (n, m)
+
+
+def test_buttons_and_primary_text_are_readable():   # vibeloop2 read: white text on primary, and primary used as text on the ground
+    for n, look in D.LOOKS.items():
+        for m in ("social", "chat"):
+            t = look[m]
+            assert R.contrast("#FFFFFF", t["primary"]) >= 4.5, (n, m, "button")
+            assert R.contrast(t["primary"], t["bg"]) >= 4.5, (n, m, "primary text, light")
+            assert R.contrast(t["primary"], t["surface"]) >= 4.5, (n, m, "primary text on cards, light")
