@@ -190,8 +190,9 @@ def add_echo(pid: str, b: EchoIn, u: M.User = Depends(current_user), db: Session
 @router.get("/posts/{pid}/echoes")
 def list_echoes(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_feed import viewable_post, blocked_ids
-    _on(db, u, "echoes"); p = viewable_post(db, pid, u); blocked = away_ids(db, u)
-    rows = [e for e in db.scalars(select(M.Echo).where(M.Echo.post_id == p.id).order_by(M.Echo.at.desc()).limit(100)) if e.by not in blocked]
+    _on(db, u, "echoes"); p = viewable_post(db, pid, u)
+    from .leaving import away_sql
+    rows = list(db.scalars(select(M.Echo).where(M.Echo.post_id == p.id, away_sql(M.Echo.by, u.id)).order_by(M.Echo.at.desc()).limit(100)))   # in the query: hidden echoes no longer use up the 100
     return [_echo_json(db, e, u) for e in rows]
 
 @router.delete("/echoes/{eid}")

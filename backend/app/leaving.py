@@ -69,6 +69,27 @@ def away_sql(col, uid: str):
                 col.not_in(_scheduled(uid)))     # vibeloop5: pending_deletion's scheduled part asked itself, so a row the list hook missed (raw SQL, old rows) is still hidden
 
 
+class Away:
+    """away_ids() asked about the people in hand: load(ids) is one query (those of ids that away_sql keeps), `x in away` on one not loaded
+    loads it alone. Membership only, like Leaving (bool/len/iter/set operators raise)."""
+    def __init__(self, db: Session, uid: str): self.db, self.uid, self.known = db, uid, {}
+
+    def load(self, ids) -> "Away":
+        ids = {i for i in ids if isinstance(i, str) and i and i not in self.known}
+        if ids:
+            from sqlalchemy import case
+            got = dict(self.db.execute(select(M.User.id, case((away_sql(M.User.id, self.uid), False), else_=True)).where(M.User.id.in_(ids))).all())
+            for i in ids: self.known[i] = i != self.uid and bool(got.get(i, False))   # an id with no account: not away, as away_ids() never listed it
+        return self
+
+    def __contains__(self, i) -> bool:
+        if i not in self.known: self.load({i})
+        return bool(self.known.get(i, False))
+
+    def _no(self, *a): raise TypeError("Away answers `id in away` only (it is not the whole set)")
+    __bool__ = __len__ = __iter__ = __or__ = __ror__ = __and__ = __rand__ = __sub__ = __rsub__ = _no
+
+
 def _scheduled(uid: str):
     """pending_deletion_ids()'s scheduled deletions, in SQL: a scheduled deletion request, a truthy deleteAt, no deletedAt; never uid.
     KEEP THE JOIN to users: it drops any request with a NULL user_id, and one NULL inside NOT IN would make the condition NULL and hide everybody.

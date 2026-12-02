@@ -76,3 +76,24 @@ def test_scheduled_deletion_hidden_even_without_a_list_row(world):
         assert db.get(M.KV, (LIST, "usr_awraw")) is None
         kept = set(db.scalars(select(M.User.id).where(away_sql(M.User.id, ME))))
         assert "usr_awraw" not in kept and "usr_awraw" in set(db.scalars(select(M.User.id).where(away_sql(M.User.id, "usr_awraw"))))
+
+
+def test_away_lazy_equals_away_ids(world):
+    from app.leaving import Away
+    with SessionLocal() as db:
+        every = list(db.scalars(select(M.User.id)))
+        for viewer in (ME, GONE, BLK):
+            old = away_ids(db, viewer); a = Away(db, viewer).load(every[: len(every) // 2])
+            assert {i for i in every if i in a} == old & set(every), viewer
+        assert "usr_nobody_at_all" not in Away(db, ME)                  # no account: not away, as away_ids() never listed it
+        with pytest.raises(TypeError): bool(Away(db, ME))
+
+
+TIER2 = ["job_board", "hood_plus", "routes_reviews", "routes_live_schedule", "routes_social2", "routes_feed"]
+
+
+@pytest.mark.parametrize("mod", TIER2)
+def test_tier2_never_reads_the_whole_away_set(mod):
+    import pathlib
+    src = pathlib.Path(__import__(f"app.{mod}", fromlist=["x"]).__file__).read_text()
+    assert "away_ids(" not in src, f"app/{mod}.py still calls away_ids()"

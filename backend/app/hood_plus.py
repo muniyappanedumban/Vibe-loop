@@ -111,9 +111,11 @@ def _event_json(db: Session, r: M.KV, u: M.User, away: set[str]) -> dict:
 @router.get("/towns/{tid}/events")
 def events(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t, _ = _town(db, tid, u, member=False)   # get_town: a closed Hood is 404 to non-members
-    from .leaving import away_ids
-    now, away = M.now_ms(), away_ids(db, u)
-    rows = [r for r in _events(db, t.id) if isinstance(r.value, dict) and _end(r.value) > now and r.value.get("by") not in away]
+    from .leaving import Away
+    now, away = M.now_ms(), Away(db, u.id)
+    evs = [r for r in _events(db, t.id) if isinstance(r.value, dict) and _end(r.value) > now]
+    away.load([r.value.get("by") for r in evs] + [k for r in evs for k in _rsvps(db, r.key.split(":", 1)[1])])
+    rows = [r for r in evs if r.value.get("by") not in away]
     return {"items": [_event_json(db, r, u, away) for r in sorted(rows, key=lambda r: r.value["at"])]}
 
 
@@ -168,7 +170,7 @@ def reputation(tid: str, uid: str, u: M.User = Depends(current_user), db: Sessio
     t, _ = _town(db, tid, u)
     from .leaving import away_ids, gone_for
     who = db.get(M.User, uid); mem = db.get(M.TownMember, (t.id, uid))
-    if not who or not mem or (uid != u.id and (uid in away_ids(db, u) or gone_for(u, who))): raise HTTPException(404, "Not a member")
+    if not who or not mem or (uid != u.id and (uid in __import__("app.leaving", fromlist=["Away"]).Away(db, u.id) or gone_for(u, who))): raise HTTPException(404, "Not a member")
     msgs = db.scalar(select(func.count()).select_from(M.TownMessage).join(M.TownChannel, M.TownChannel.id == M.TownMessage.channel_id)
                      .where(M.TownChannel.town_id == t.id, M.TownMessage.sender == uid)) or 0
     eids = {r.key.split(":", 1)[1] for r in _events(db, t.id)}   # at most the last 30 days of past events plus upcoming ones
