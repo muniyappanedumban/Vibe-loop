@@ -1,4 +1,5 @@
 // R67 part 2: support tickets inside the Ads Manager (the same desk the app uses; nothing new on the server).
+import { Grievance } from './grievance';
 import { Icon } from './icons';
 import { useState } from 'react';
 import { api, ApiError, when } from './api';
@@ -14,6 +15,7 @@ export function Tickets() {
   const mine = (q.data ?? []).filter(t => ['ads_billing', 'payment', 'technical', 'account', 'feedback'].includes(t.category));
   return (
     <>
+      <Grievance full />
       <form data-mscreen="Tickets" className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { const p = ticketProblem(f.subject, f.details); if (p) throw new Error(p);
         const t = await api<Ticket>('/support/tickets', { method: 'POST', body: { module: 'glow', category: f.category, subject: f.subject.trim(), details: f.details.trim() } }); go(`/support/${t.id}`); }); }}>
         <h2>Contact support</h2>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Grievance } from './grievance';
 import { Icon } from './icons';
 import { api, getToken, rupees, setToken, type Advertiser } from './api';
 import { useRoute } from './router';
@@ -102,7 +103,7 @@ function Workspace() {
         <span className="muted small" style={{ padding: '12px 12px 2px' }}>More</span>
         {MORE.map(([p, l]) => <a key={p} href={`#${p}`} className="small" aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
       </nav>
-      <main id="main" tabIndex={-1}>{body}</main>
+      <main id="main" tabIndex={-1}>{body}<Grievance /></main>
     </div>
   );
 }
