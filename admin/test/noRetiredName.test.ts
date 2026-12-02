@@ -18,3 +18,8 @@ test('no "dendo" in the admin (sources, page, public files and any built output)
   }
   assert.deepEqual(hits, []);
 });
+
+test('no file or folder in the admin is named after it (vibeloop3 LOW)', () => {
+  const named = [...files('src'), ...files('public'), ...files('dist')].filter(f => /dendo/i.test(f.replace(ALLOW, '')));
+  assert.deepEqual(named, []);
+});
