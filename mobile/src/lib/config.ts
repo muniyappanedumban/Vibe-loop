@@ -67,6 +67,10 @@ export const langPacksOn = (features: Record<string, unknown> | undefined | null
 export const offeredLangs = (cfg: Pick<AppConfig, 'features' | 'languages'>): string[] => (langPacksOn(cfg.features as any) ? cfg.languages.available : ['en']);
 export const shownLang = (cfg: Pick<AppConfig, 'features' | 'resolvedFor'>): string => (langPacksOn(cfg.features as any) ? cfg.resolvedFor?.lang ?? 'en' : 'en');
 const packText = (cfg: AppConfig, key: string): string | undefined => (langPacksOn(cfg.features as any) ? cfg.languages.strings[key] : undefined);
+const NO_STRINGS: Record<string, string> = {};
+/** The pack strings to use (empty while R100 English-only is on). The ONLY way screens may read pack text (test/r100EnglishOnly). */
+export const useStrings = (): Record<string, string> => useConfig(s => (langPacksOn(s.cfg.features as any) ? s.cfg.languages?.strings ?? NO_STRINGS : NO_STRINGS));
+export const useShownLang = (): string => useConfig(s => shownLang(s.cfg));
 /** Translate a UI string from the server-provided language pack, falling back to the English text. */
 export const t = (key: string, fallback: string) => packText(useConfig.getState().cfg, key) ?? fallback;
 export const useT = () => { const cfg = useConfig(s => s.cfg); return (key: string, fallback: string) => packText(cfg, key) ?? fallback; };

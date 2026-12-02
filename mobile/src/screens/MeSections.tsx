@@ -8,7 +8,7 @@ import { View, Text } from 'react-native';
 import { Screen, Header, Card, Row, Segmented } from '../components/UI';
 import type { IconName } from '../components/Icon';
 import { C, S, T } from '../theme/tokens';
-import { useConfig } from '../lib/config';
+import { useConfig, useStrings } from '../lib/config';
 import { sectionOn } from '../lib/sectionSwitches';
 import { rowShown } from '../lib/meGate';
 import { lexName } from '../lib/lexicon';
@@ -55,7 +55,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
 
 /** Sections for a module: admin config (menus.meSections) or the defaults; rows filtered by screen switches + features. */
 export function useMeSections(module: 'social' | 'chat', navigation: any): MeSectionDef[] {
-  const cfg = useConfig(s => s.cfg) as any; const feats = cfg.features ?? {}; const screens = cfg.screens ?? {}; const strings = cfg.languages?.strings ?? {};
+  const cfg = useConfig(s => s.cfg) as any; const feats = cfg.features ?? {}; const screens = cfg.screens ?? {}; const strings = useStrings();
   let names: string[] = []; try { names = navigation.getParent?.()?.getState?.()?.routeNames ?? navigation.getState?.()?.routeNames ?? []; } catch {}
   const list: MeSectionDef[] = (Array.isArray(cfg.menus?.meSections) && cfg.menus.meSections.length ? cfg.menus.meSections : DEFAULT_SECTIONS);
   const rowOk = (r: MeRow) => rowShown(r, feats, screens, names) && sectionOn(r.route, feats);

@@ -10,7 +10,7 @@ import { useStore, balanceOf } from '../store/useStore';
 import { loopScore, breakdown } from '../lib/score';
 import { ago, money } from '../lib/util';
 import { DSwitch, switchModule } from '../components/ModuleSwitch';
-import { useFeature, useT, useConfig, loadConfig, langPacksOn } from '../lib/config';
+import { useFeature, useT, useConfig, loadConfig, langPacksOn, useShownLang } from '../lib/config';
 import { Header } from '../components/UI';
 import { call, online } from '../lib/api';
 import { glowUnread } from '../lib/counts';
@@ -18,7 +18,7 @@ import { glowUnread } from '../lib/counts';
 /** Creator Studio dashboard (the original VibeLoop command centre). Every tile respects admin Screen Switches. */
 export default function CreatorHub({ navigation }: any) {
   const screensCfg = useConfig(s => s.cfg.screens); const on = (k: string) => screensCfg[k] !== false;
-  const st = useStore(); const showSwitch = useFeature('dswitch'); const tr = useT(); const banner = useConfig(s => s.cfg.banner); const lang = useConfig(s => s.cfg.resolvedFor.lang);
+  const st = useStore(); const showSwitch = useFeature('dswitch'); const tr = useT(); const banner = useConfig(s => s.cfg.banner); const lang = useShownLang();
   const unread = glowUnread(st.notices as any);
   const live = st.loops.filter(l => l.status === 'testing');
   const hero = live[0];
