@@ -30,6 +30,7 @@ import { useConfig, loadConfig, navItems } from './src/lib/config';
 import { chat } from './src/chat/useChat';
 import { gate } from './src/components/Gate';
 import { ConsentGate } from './src/components/ConsentGate';
+import { LocationConsentHost } from './src/components/LocationConsentHost';   // R144, strict OFF
 import { AnnouncementHost } from './src/components/AnnouncementHost';
 import { InAppHost } from './src/components/InAppHost';
 import { PromoInterstitial } from './src/components/PromoInterstitial';
@@ -245,6 +246,7 @@ export default function App() {
       </NavigationContainer>
       </AppErrorBoundary>
       <ConsentGate />
+      <LocationConsentHost />
       <WellbeingNudge />
       <AnnouncementHost />
       <InAppHost />

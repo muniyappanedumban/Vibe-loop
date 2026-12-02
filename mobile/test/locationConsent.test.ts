@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { shouldAsk, pointFor, LOCATION_NOTICE } from '../src/lib/locationConsent.ts';
 const day = 86_400_000, now = Date.UTC(2026, 11, 3);
 test('asks only when on, undecided, and not "Not now" in the last 30 days', () => {
@@ -19,3 +20,10 @@ test('nothing is sent without a yes; approximate is about 1 km; precise needs bo
   assert.equal(pointFor('approx', NaN, 1, 1, true), null); assert.equal(pointFor('approx', 91, 1, 1, true), null);
 });
 test('the notice says what, how exact, how to turn it off, and never in Hush', () => { for (const w of [/about 1 km/, /exact spot/, /turn it off/, /never use it in Hush/]) assert.match(LOCATION_NOTICE, w); });
+test('the host is strictly gated, asks with our words before the phone, and sends only after a yes', () => {
+  const s = readFileSync(new URL('../src/components/LocationConsentHost.tsx', import.meta.url), 'utf8');
+  assert.match(s, /location_consent === true/); assert.match(s, /LOCATION_NOTICE/);
+  const put = s.indexOf("'PUT', '/me/location-consent'"), req = s.indexOf('requestForegroundPermissionsAsync'); assert.ok(put > 0 && req > put, 'our choice is recorded before the phone prompt');
+  assert.match(s, /getForegroundPermissionsAsync\(\); if \(!perm\?\.granted\) return;/); assert.match(s, /Not now/); assert.match(s, /Don’t use my location/);
+  assert.match(readFileSync(new URL('../App.tsx', import.meta.url), 'utf8'), /<LocationConsentHost \/>/);
+});
