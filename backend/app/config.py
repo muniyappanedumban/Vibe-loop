@@ -1,3 +1,4 @@
+import logging
 """Process configuration — everything comes from the environment (see backend/.env.example).
 
 ENV=dev (default): convenient fallbacks (random per-process secrets, local Postgres, demo OTP codes, CORS *).
@@ -45,6 +46,7 @@ def production_problems(env) -> list[str]:
         try: ok = 0 <= float(lu) <= _t.time() + 31 * 86400
         except ValueError: ok = False
         if not ok: out.append("HMAC_LEGACY_UNTIL must be unix seconds at most 31 days from now (the old keys' rollover window)")
+        elif float(lu) < _t.time(): logging.getLogger("vibeloop").warning("HMAC_LEGACY_UNTIL is in the past: old keys are no longer accepted (the variable can be removed)")   # a stale value never stops a start
     if env.get("DEMO_OTP", "") != "0": out.append("DEMO_OTP must be 0 (demo codes would be returned in API responses)")
     if env.get("SANDBOX_MONEY", "") == "1": out.append("SANDBOX_MONEY must be 0 (the built-in payment sandbox would accept fake payments)")
     origins = [o.strip() for o in (env.get("CORS_ORIGINS") or "").split(",") if o.strip()]
