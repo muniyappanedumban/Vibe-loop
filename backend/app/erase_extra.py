@@ -23,7 +23,7 @@ BY_PERSON = {"notes": "private notes", "notes_in": "notes inbox", "planner": "pr
              "usage_split": "daily use", "helpVotes": "help votes", "leadinv": "invitations", "ctool": "private notes, research, outlines, requests", "loopx": "private loop notes", "cheer": "cheers inbox",
              "guardian": "guardian's name and email", "org_invite": "invitations", "totpUsed": "last 2-step code step", "recovered": "an address given by staff that isn't proved yet", "signup_from": "the phone an unfinished sign-up was begun on", "audienceReview": "their own request for a follower review (R54)",
              "thumbs": "cover suggestions of their videos (R71)", "thumbs_busy": "", "signupReview": "a staff review of their new account (R71)", "gmatchq": "waiting for a game partner (R77)", "feedlog": "a sample of feed items shown to them (R71, 7 days)", "suggestlog": "people suggested to them (R71, 14 days)",
-             "r78prof": "winner details (name, location, skills, address, contact)", "r78winner": "verified winner records", "r78grant": "rewards given"}
+             "r78prof": "winner details (name, location, skills, address, contact)", "r78winner": "verified winner records", "r78grant": "rewards given", "hoodrules": "which Hood rules they accepted", "hoodrsvp": "their answers to Hood events"}
 # KV rows of these namespaces go when one part of the key is the id of a post by this person.
 BY_POST = {"ctool": "captions, sources and marks of a post", "captions": "caption job", "render": "render job: names the input files", "collab": "collaboration of a post", "duet": "duet job", "duet_off": "", "timeline": "a video Drop's edit document (R49)", "timelineHist": "its kept versions (R49)", "vsuggest": "automatic edit suggestions of a Drop (R49)"}
 # KV rows of these namespaces go when value[field] is the person's id.
@@ -195,6 +195,7 @@ def run(db: Session, uid: str) -> list[str]:
     steps.append(("safety notices", lambda: _safety_notices(db, uid)))
     steps.append(("ad conversions", lambda: _conversions(db, uid)))
     steps.append(("glow ask votes", lambda: _ask_votes(db, uid)))
+    steps.append(("hood events", lambda: __import__("app.hood_plus", fromlist=["erase"]).erase(db, uid)))   # events they made go with EVERYONE's answers to them
     steps.append(("chat games", lambda: _games(db, uid)))        # R51: games they began go; in others their moves' words and their name go      # before TABLES deletes the rows: the counts go down with them
     for ns, f in BY_OWNER.items():
         steps.append((f"kv {ns}", lambda ns=ns, f=f: [db.delete(r) for r in db.scalars(select(M.KV).where(M.KV.ns == ns, M.KV.value[f].as_string() == uid))]))
