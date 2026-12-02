@@ -70,4 +70,5 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     client.put(f"/admin/prices/{code}", headers=admin, json={"price": 700}); r = client.post("/admin/prices/publish", headers=admin, json={"note": "gate calls"})
     assert client.post(f"/admin/prices/rule-requests/{r.json()['request']['id']}/approve", headers=two, json={}).json()["status"] == "executed"
     assert client.post("/admin/prices/rollback", headers=admin, json={"version": 1}).status_code == 202
+    assert client.put("/admin/legal", json={"businessName": "Gate Calls Pvt Ltd"}, headers=admin).status_code == 202   # R111a: the registered name always waits for a second person
     assert TARGETS - set(asked) == set()
