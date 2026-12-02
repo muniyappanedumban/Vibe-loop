@@ -23,6 +23,19 @@ const ACTIONS: Record<string, string[]> = {
   draft: ['submit', 'archive'], changes_requested: ['submit', 'archive'], in_review: ['approve', 'request_changes', 'reject', 'stop'],
   approved: ['publish', 'hold', 'stop'], scheduled: ['pause', 'hold', 'stop'], live: ['pause', 'hold', 'stop'], paused: ['resume', 'hold', 'stop'],
   on_hold: ['release', 'stop'], completed: ['archive'], rejected: ['archive'], stopped: ['archive'], archived: [] };
+const PROMO_ACT: Record<string, (id: string) => string> = {
+  submit: id => `/admin/promotions/${id}/submit`,
+  archive: id => `/admin/promotions/${id}/archive`,
+  approve: id => `/admin/promotions/${id}/approve`,
+  request_changes: id => `/admin/promotions/${id}/request_changes`,
+  reject: id => `/admin/promotions/${id}/reject`,
+  stop: id => `/admin/promotions/${id}/stop`,
+  publish: id => `/admin/promotions/${id}/publish`,
+  hold: id => `/admin/promotions/${id}/hold`,
+  pause: id => `/admin/promotions/${id}/pause`,
+  resume: id => `/admin/promotions/${id}/resume`,
+  release: id => `/admin/promotions/${id}/release`,
+};   // literal per action (r236 api-map)
 const NEEDS_REASON = ['request_changes', 'reject', 'hold', 'stop'];
 const REVIEW = ['approve', 'request_changes', 'reject'];
 const TONE: Record<string, string> = { live: 'mint', approved: 'mint', scheduled: 'blue', in_review: 'amber', changes_requested: 'amber', paused: 'gray', on_hold: 'amber',
@@ -113,7 +126,8 @@ function PromotionsTab({ go }: { go: Go }) {
   const act = (x: Promo, a: string) => {
     const reason = NEEDS_REASON.includes(a) ? prompt(`Reason to ${a.replace('_', ' ')} “${x.title}”`) : '';
     if (reason === null) return;
-    go(() => api(`/admin/promotions/${x.id}/${a}`, { method: 'POST', body: { reason: reason || '' } }), `${a.replace('_', ' ')}: done`, p.reload);
+    const path = PROMO_ACT[a]; if (!path) return;
+    go(() => api(path(x.id), { method: 'POST', body: { reason: reason || '' } }), `${a.replace('_', ' ')}: done`, p.reload);
   };
   const own = brands.data?.find(b => b.id === f.brandId)?.ownership === 'own';
   return <>

@@ -40,7 +40,7 @@ export function ConnectPage() {
     run('add', () => api('/admin/connect/providers', { method: 'POST', body: { name: f.name, label: f.label.trim() || f.name, capability: f.capability, baseUrl: f.baseUrl.trim(), apiKey: f.apiKey || undefined, costPerCallPaise: Math.round(Number(f.costPerCallPaise) || 0), reason } }),
       `${f.name} added — registered, not wired`).then(() => setF({ name: '', label: '', capability: '', baseUrl: '', apiKey: '', costPerCallPaise: '0' }));
   };
-  const remove = (name: string) => { const reason = ask(`removing ${name}`); if (reason) run(name, () => api(`/admin/connect/providers/${name}?reason=${encodeURIComponent(reason)}`, { method: 'DELETE' }), `${name} removed`); };
+  const remove = (name: string) => { const reason = ask(`removing ${name}`); if (reason) run(name, () => api(`/admin/connect/providers/${name}` + `?reason=${encodeURIComponent(reason)}`, { method: 'DELETE' }), `${name} removed`); };
 
   return <>
     {msg && <p className="note">{msg}</p>}

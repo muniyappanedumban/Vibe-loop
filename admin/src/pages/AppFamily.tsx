@@ -90,12 +90,12 @@ export function AppFamily() {
     const confirm = on ? '' : prompt(`With this off, one person can put an Our Apps change live alone. Changes already waiting still need a second person. Type ${confirmOff} to turn it off.`); if (confirm === null) return;
     const reason = prompt('Reason (kept in the audit trail)'); if (!reason) return;
     try { await api('/admin/app-family/second-person', { method: 'PUT', body: { on, reason, confirm } }); setMsg(on ? 'A second person must approve again' : 'Second person is off for Our Apps'); v.reload(); } catch (e) { setMsg((e as Error).message); } };
-  const decide = async (cid: string, d: 'approve' | 'reject' | 'withdraw') => { try { await api(`/admin/app-family/changes/${cid}/${d}`, { method: 'POST', body: { note: '' } }); setMsg(d === 'approve' ? 'Approved — live now' : d === 'withdraw' ? 'Withdrawn' : 'Rejected'); v.reload(); } catch (e) { setMsg((e as Error).message); } };
+  const decide = async (cid: string, d: 'approve' | 'reject' | 'withdraw') => { try { await api(d === 'approve' ? `/admin/app-family/changes/${cid}/approve` : d === 'reject' ? `/admin/app-family/changes/${cid}/reject` : `/admin/app-family/changes/${cid}/withdraw`, { method: 'POST', body: { note: '' } }); setMsg(d === 'approve' ? 'Approved — live now' : d === 'withdraw' ? 'Withdrawn' : 'Rejected'); v.reload(); } catch (e) { setMsg((e as Error).message); } };
   const cur = (): Section & { reason: string } => sec ?? { ...v.data!.live.section, reason: '' };
   const patch = (x: Partial<Section & { reason: string }>) => setSec({ ...cur(), ...x });
   const proposeSection = async (enabled: boolean) => { const s = cur();
     try { const { reason, ...rest } = s; await api('/admin/app-family/section', { method: 'PUT', body: { ...rest, enabled, reason: reason || (enabled ? 'show section' : 'hide section') } }); setMsg('Sent for approval'); setSec(null); v.reload(); } catch (e) { setMsg((e as Error).message); } };
-  const remove = async (id: string) => { const r = prompt(`Reason for removing ${id}?`); if (!r) return; try { await api(`/admin/app-family/apps/${id}?reason=${encodeURIComponent(r)}`, { method: 'DELETE' }); setMsg('Removal sent for approval'); v.reload(); } catch (e) { setMsg((e as Error).message); } };
+  const remove = async (id: string) => { const r = prompt(`Reason for removing ${id}?`); if (!r) return; try { await api(`/admin/app-family/apps/${id}` + `?reason=${encodeURIComponent(r)}`, { method: 'DELETE' }); setMsg('Removal sent for approval'); v.reload(); } catch (e) { setMsg((e as Error).message); } };
   const apps = Object.entries(live.apps).sort((a, b) => (a[1].order ?? 99) - (b[1].order ?? 99));
   return <div className="grid">
     {msg ? <p className="small">{msg}</p> : null}

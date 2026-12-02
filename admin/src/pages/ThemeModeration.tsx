@@ -15,7 +15,7 @@ export function ThemeModeration() {
   const load = useCallback(async () => { try { setRows(await api<Theme[]>(`/admin/themes?reported=${reported}`)); } catch (e) { setMsg((e as Error).message); } }, [reported]);
   useEffect(() => { load(); }, [load]);
   const act = async (t: Theme, action: 'hide' | 'unhide') => { setBusy(true); setMsg(null);
-    try { await api(`/admin/themes/${encodeURIComponent(t.code)}/${action}`, { method: 'POST' }); setMsg(`${t.name}: ${action === 'hide' ? 'hidden' : 'shown again'}`); await load(); }
+    try { await api(action === 'hide' ? `/admin/themes/${encodeURIComponent(t.code)}/hide` : `/admin/themes/${encodeURIComponent(t.code)}/unhide`, { method: 'POST' }); setMsg(`${t.name}: ${action === 'hide' ? 'hidden' : 'shown again'}`); await load(); }
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   if (!rows) return <Card title="Shared themes"><p className="muted">{msg ?? 'Loading…'}</p></Card>;
   return <Card title={`Shared themes · ${rows.length}`} extra={<label className="row small"><input type="checkbox" checked={reported} onChange={e => setReported(e.target.checked)} /> Reported only</label>}>
