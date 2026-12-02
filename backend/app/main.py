@@ -154,6 +154,7 @@ from . import ads_quote as _ads_quote; app.include_router(_ads_quote.router)  # 
 from . import smart_filters as _smart_filters; app.include_router(_smart_filters.router)  # R50 smart filters (OFF)
 from . import learn_centre as _learn_centre; app.include_router(_learn_centre.router)  # R62 sections + guides (OFF)
 from . import r78_rewards as _r78; app.include_router(_r78.router)  # R78 rewards engine + winner details (all OFF)
+from . import internships as _intern; app.include_router(_intern.router); app.include_router(_intern.staff)  # R78 internship programme (features.internships, OFF)
 from . import academy as _acad; app.include_router(_acad.router)  # R90 Admin Academy: lessons, checks, progress, mandatory per role
 from . import key_rotation as _key_rotation; app.include_router(_key_rotation.router)  # R97 master-key rotation: owner re-encrypt job
 from . import web_properties as _web_properties; app.include_router(_web_properties.router)  # §12 website switches (webapp / landing / ads portal)
