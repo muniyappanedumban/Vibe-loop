@@ -358,6 +358,12 @@ class SplitPart(BaseModel):
     userId: str = Field(max_length=40); bps: int = Field(ge=100, le=9000)  # 1 %–90 % of the creator's share
 
 
+def lock_split(db: Session, key: str):
+    """Leaves no row behind (its name has the person's id)."""
+    from sqlalchemy import text
+    if db.get_bind().dialect.name == "postgresql": db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": key})
+
+
 @router.put("/me/store/products/{pid}/split")
 def set_split(pid: str, parts: list[SplitPart], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Each collaborator must accept before their share applies; changes apply to future sales only (past ledger rows never move)."""
@@ -367,13 +373,14 @@ def set_split(pid: str, parts: list[SplitPart], u: M.User = Depends(current_user
     if sum(x.bps for x in parts) > 9000: raise HTTPException(400, "Collaborators can share at most 90 % — you keep at least 10 %")
     for x in parts:
         if x.userId == u.id or not (c := db.get(M.User, x.userId)) or c.suspended: raise HTTPException(400, f"{x.userId} can't be a collaborator")
-    old = {x["userId"]: x for x in (_get(db, f"split:{u.id}:{pid}") or [])}
+    key = f"split:{u.id}:{pid}"; lock_split(db, key)       # also while there is no row yet: two first saves, and an answer that comes between reading and writing
+    old = {x["userId"]: x for x in (_locked(db, key) or [])}
     new = [{"userId": x.userId, "bps": x.bps, "accepted": bool(old.get(x.userId, {}).get("accepted")) and old[x.userId]["bps"] == x.bps} for x in parts]
     for x in new:
         if not x["accepted"]:
             db.add(M.Notice(user_id=x["userId"], kind="system", title=f"{u.handle} wants to share {x['bps'] / 100:g} % of {p.title[:40]} sales with you",
                             body="Accept in Earnings to start receiving it.", route="Earnings", params={"product": pid, "split": True}))
-    _put(db, f"split:{u.id}:{pid}", new); audit(db, u.id, "split.set", f"{pid} {[(x['userId'], x['bps']) for x in new]}"[:300]); db.commit()
+    _put(db, key, new); audit(db, u.id, "split.set", f"{pid} {[(x['userId'], x['bps']) for x in new]}"[:300]); db.commit()
     return new
 
 
@@ -387,14 +394,20 @@ def get_split(pid: str, u: M.User = Depends(current_user), db: Session = Depends
             "creatorKeepsBps": 10000 - sum(x["bps"] for x in parts if x["accepted"]), "note": "Shares are of the creator's share, after the platform fee."}
 
 
+class AnswerIn(BaseModel):
+    bps: int | None = Field(default=None, ge=1, le=10_000)   # the share the person was shown: a yes is for that one. A no needs none
+
+
 @router.post("/store/products/{pid}/split/{action}")
-def answer_split(pid: str, action: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def answer_split(pid: str, action: str, b: AnswerIn | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if action not in ("accept", "decline"): raise HTTPException(404, "Unknown action")
     p = db.get(M.Product, pid)
-    r = db.get(M.KV, (NS, f"split:{p.creator_id}:{pid}"), with_for_update=True) if p else None
+    r = db.get(M.KV, (NS, f"split:{p.creator_id}:{pid}"), with_for_update=True, populate_existing=True) if p else None
     parts = [dict(x) for x in (r.value if r else [])]
     me = next((x for x in parts if x["userId"] == u.id), None)
     if not me: raise HTTPException(404, "No split for you on this product")
+    if action == "accept" and (b is None or b.bps is None): raise HTTPException(422, "Say which share you accept")
+    if action == "accept" and b.bps != me["bps"]: raise HTTPException(409, f"The share has changed since you saw it: it is {me['bps'] / 100:g} % now")
     if action == "accept": me["accepted"] = True
     else: parts = [x for x in parts if x["userId"] != u.id]
     r.value = parts; audit(db, u.id, f"split.{action}", pid); db.commit()
