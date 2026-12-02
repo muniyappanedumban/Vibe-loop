@@ -97,3 +97,22 @@ def test_upload_max_follows_role_plan_and_mode_layers(client, admin, monkeypatch
         assert cap("u2", "glow") == 5 * GB, "a mode without its own layer changes nothing"
         s = db.scalar(__import__("sqlalchemy").select(M.Subscription).where(M.Subscription.order_id == "t_r96")); s.status = "cancelled"; db.commit()
         assert cap("usr_r96p") == 20 * GB, "a cancelled plan is gone at once (cache cleared on the write)"
+
+
+def test_a_claimed_mode_cannot_lift_the_cap(client, admin):
+    """vibeloop1 (security): the client's mode is only a claim. Unclaimed: the smaller cap. A file uploaded as "glow" (the bigger cap) and then
+    sent in a Hush chat is held to the Hush cap there; the same file still fits a Glow post."""
+    import pytest
+    from fastapi import HTTPException
+    from app.db import SessionLocal
+    from app import models as M, transfer_limits as TL
+    GB = 1024 ** 3
+    for key, val in (("base", 5), ("mode:hush", 6), ("mode:glow", 40)):
+        assert client.put(f"/admin/config/{key}", headers=admin, json={"limits": {"uploadMaxBytes": val * GB}}).status_code == 200
+    with SessionLocal() as db:
+        me = db.get(M.User, "u2")
+        assert TL.upload_cap(db, me, None) == 6 * GB and TL.upload_cap(db, me, "glow") == 40 * GB
+        big = M.MediaFile(id="mf_r96big", owner_id="u2", kind="file", size=10 * GB)
+        with pytest.raises(HTTPException) as e: TL.fits_section(db, me, big, "hush")
+        assert e.value.status_code == 413
+        TL.fits_section(db, me, big, "glow")          # fits where it really is allowed

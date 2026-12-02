@@ -152,7 +152,7 @@ def complete(sid: str, u: M.User = Depends(current_user), db: Session = Depends(
     if s.done and s.media_id: return media_out(db.get(M.MediaFile, s.media_id), s.ext)
     from . import transfer_limits as TL
     _m = (db.get(M.KV, ("upload_mode", s.id)) or M.KV(value={})).value.get("mode")
-    if s.size > TL.caps(db, u, _m)["fileCap"]:   # R96: an admin lowering the maximum applies to uploads not finished yet
+    if s.size > TL.upload_cap(db, u, _m):   # R96: an admin lowering the maximum applies to uploads not finished yet
         audit(db, u.handle, "upload.over_limit", f"{s.id} {s.size}B"); drop(db, s)
         raise HTTPException(413, "This file is now over the upload limit set by the admins")
     path = part_path(s.id)
@@ -166,7 +166,7 @@ def complete(sid: str, u: M.User = Depends(current_user), db: Session = Depends(
         if h.hexdigest() != s.sha256: drop(db, s); raise HTTPException(400, "Checksum mismatch — upload again")
     if ALLOWED[s.ext][2] == "zip":   # zip/docx/xlsx/pptx: traversal, bomb and nesting checks before anything else sees it
         from .archive_check import inspect
-        cap = TL.caps(db, u, _m)["fileCap"]
+        cap = TL.upload_cap(db, u, _m)
         if (why := inspect(path, s.ext, max_total=max(2 * 1024 ** 3, min(2 * cap, 200 * 10 ** 9)))):
             audit(db, u.handle, "upload.archive_refused", f"{s.id} {s.filename} {why}"); drop(db, s)
             raise HTTPException(422, f"This archive can't be uploaded: {why}")

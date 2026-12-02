@@ -37,6 +37,7 @@ def check_media_list(db: Session, u: M.User, urls: list[str] | None, max_items: 
         if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the media first")
         if mf.kind not in ("image", "video"): raise HTTPException(400, "Posts can only hold photos and videos")
         if mf.scan_status == "blocked": raise HTTPException(400, "This file can't be posted")
+        from .transfer_limits import fits_section; fits_section(db, u, mf, "glow")   # R96: a post is Glow, whatever the upload claimed
         check_video_length(mf, video_max_sec)
         if publish: mark_public(db, url, u)
         else: may(db, url, u)

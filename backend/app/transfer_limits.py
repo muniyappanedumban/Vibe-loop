@@ -38,9 +38,23 @@ def caps(db: Session, u: M.User, mode: str | None = None) -> dict:
     return {"tier": "verified_professional" if pro else "general", "fileCap": file_cap, "quota": quota, "used": used, "reserved": reserved,
             "available": max(0, quota - used - reserved)}
 
+def upload_cap(db: Session, u: M.User, mode: str | None) -> int:
+    """The file cap for an upload whose section isn't proved yet (vibeloop1, security): the client's word is only a claim, so without it
+    the smaller of the Hush and Glow caps applies; with it, that section's cap — and the file is held to the section it is really used in
+    when it is attached (fits_section). Without mode layers all three are the same number: nothing changes."""
+    if mode in ("hush", "glow"): return caps(db, u, mode)["fileCap"]
+    return min(caps(db, u, "hush")["fileCap"], caps(db, u, "glow")["fileCap"])
+
+
+def fits_section(db: Session, u: M.User, mf, mode: str) -> None:
+    """Where a file is really used (a Hush chat, a Glow post), it must fit that section's cap, whatever the upload claimed."""
+    if mf is not None and mf.size and mf.size > caps(db, u, mode)["fileCap"]:
+        raise HTTPException(413, f"This file is larger than {'Hush' if mode == 'hush' else 'Glow'} allows")
+
+
 def check(db: Session, u: M.User, size: int, part_dir: str, mode: str | None = None) -> dict:
     """Raise 413/507 when this upload can't start; otherwise return the caps (call inside the transaction that reserves)."""
-    c = caps(db, u, mode)
+    c = {**caps(db, u, mode), "fileCap": upload_cap(db, u, mode)}
     if size > c["fileCap"]:
         from .user_app import setting
         pro_cap = min(HARD_MAX, int(setting(db, "limits.uploadMaxProMB", u) or 4000) * MB)   # R96: built from the key, not "4 GB"
