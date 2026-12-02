@@ -4,6 +4,7 @@ import { motionLevel, NO_PICKS, type MotionPicks } from './motionRules';
 export type Row = { key: string; area: string; default: boolean; upload?: boolean; heavy?: boolean };
 export function placeAllowed(r: Row | undefined, cfg: any, key: string, reduced: boolean, picks: MotionPicks = NO_PICKS): boolean {
   if (!r || reduced) return false;
+  if (cfg?.motion?.master === false) return false;   // R124 (vibeloop5 5fb0019c3): the app-wide kill switch, games included
   const mod = key.startsWith('hush.') ? 'chat' : 'social';
   if (cfg?.theme?.[mod]?.motion?.enabled === false) return false;
   // R114 port (motionRules): admin "reduced" and the person's own choice (only while admin lets people choose). A place moves only at

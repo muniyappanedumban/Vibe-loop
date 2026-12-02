@@ -19,3 +19,8 @@ test('the same catalogue moves without it (so the case above can fail), and admi
   assert.equal(motionAllowed(all, k, false, { ...on, [mod]: 'off' } as any), false);
   assert.equal(motionAllowed(all, 'no.such_key', false, on), false);   // unknown keys never animate
 });
+test('motion.master off stops every motion in the catalogue, whatever else is on (R124 kill switch)', () => {
+  const off = { ...all, motion: { ...all.motion, master: false } };
+  for (const r of CAT) assert.equal(motionAllowed(off, r.key, false, on), false, r.key);
+  assert.equal(motionAllowed({ ...all, motion: { ...all.motion, master: true } }, CAT[0].key, false, on), true);
+});
