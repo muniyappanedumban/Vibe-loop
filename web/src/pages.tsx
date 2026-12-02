@@ -14,6 +14,7 @@ import {
 } from './api';
 import { toXlsx, printPdf } from './exporters';
 import { dailyRows } from './csv';
+import { SizeGuide, CaptionChecks, readAsDataUrl, type SizeKey } from './creativeTools';
 import { CopyButton, Empty, Field, FormError, Gate, Loading, Stat, Status, useAction, useLoad } from './ui';
 import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
 import { go } from './router';
@@ -635,7 +636,7 @@ function Creatives({ campaign }: { campaign: Campaign }) {
 }
 
 function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
-  const [f, setF] = useState<{ format: string; title: string; body: string; cta: string; url: string; media: { id: string; url: string; name: string }[]; fields: string[]; privacyUrl: string; style: string; evName: string; evPlace: string; evStart: string; groupId: string }>({ format: 'click_to_chat', title: '', body: '', cta: 'Message us', url: '', media: [], fields: ['name', 'phone'], privacyUrl: '', style: 'classic', evName: '', evPlace: '', evStart: '', groupId: '' });
+  const [f, setF] = useState<{ format: string; title: string; body: string; cta: string; url: string; media: { id: string; url: string; name: string; local?: string }[]; fields: string[]; privacyUrl: string; style: string; evName: string; evPlace: string; evStart: string; groupId: string }>({ format: 'click_to_chat', title: '', body: '', cta: 'Message us', url: '', media: [], fields: ['name', 'phone'], privacyUrl: '', style: 'classic', evName: '', evPlace: '', evStart: '', groupId: '' });
   const formats = useLoad(() => api<{ promotions?: { formats?: Record<string, unknown> } }>('/app-config').then(c => c.promotions?.formats ?? {}).catch(() => null), []);
   const isEvent = f.format === 'event', isGroup = f.format === 'group_invite', isBanner = f.format === 'banner_ad';
   const ev = { name: f.evName, place: f.evPlace, startAt: f.evStart ? fromIstInput(f.evStart) : null };
@@ -647,8 +648,9 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
   // R113: the picker's types, shared by the drop zone (dropped files go through the same upload as picked ones)
   const accept = isAudio ? 'audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/ogg,image/jpeg,image/png,image/webp' : isEvent || isGroup || isBanner || f.format === 'image' || f.format === 'lead_form' ? 'image/jpeg,image/png,image/webp,image/gif' : 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm';
   const [over, setOver] = useState(false); const [dropErr, setDropErr] = useState<string | null>(null);
+  const [size, setSize] = useState<SizeKey>('1:1');   // R114: framing guide only (CreativeIn has no size field; nothing is sent)
   const add = (files: File[]) => up.run(async () => {
-    const done: typeof f.media = []; for (const fl of files) { const r = await uploadMedia(fl); done.push({ id: r.id, url: r.url, name: fl.name }); }
+    const done: typeof f.media = []; for (const fl of files) { const r = await uploadMedia(fl); done.push({ id: r.id, url: r.url, name: fl.name, ...(fl.type.startsWith('image/') ? { local: await readAsDataUrl(fl) } : {}) }); }
     setF(cur => ({ ...cur, media: many ? [...cur.media, ...done].slice(0, isAudio ? 2 : 10) : done.slice(0, 1) }));
   });
   return (
@@ -666,6 +668,7 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
         <Field label={needsUrl ? 'Landing page *' : 'Landing page'} hint="https:// only"><input type="url" required={needsUrl} value={f.url} onChange={e => setF({ ...f, url: e.target.value })} pattern="https://.*" /></Field>
       </div>
       <Field label="Text" hint={isBanner ? 'At most 90 characters on a banner' : undefined}><textarea value={f.body} onChange={e => setF({ ...f, body: e.target.value })} maxLength={isBanner ? 90 : 500} rows={isBanner ? 2 : 3} /></Field>
+      <CaptionChecks title={f.title} body={f.body} />
       {(NEW_FORMATS as readonly string[]).includes(f.format) && formats.data && !formatOn(formats.data, f.format) && <div className="notice">VibeLoop hasn't switched {formatLabel(f.format).toLowerCase()} ads on yet. You can prepare and submit this one; it only shows once they're on and it's approved.</div>}
       {isEvent && <fieldset className="field"><legend className="field__label">The event</legend><div className="grid2">
         <Field label="Event name *"><input value={f.evName} onChange={e => setF({ ...f, evName: e.target.value })} maxLength={80} required /></Field>
@@ -687,8 +690,9 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
             onChange={e => { const files = [...(e.target.files ?? [])]; e.target.value = ''; setDropErr(null); add(files); }} />
         </div>
       </Field>}
+      {!isText && !isAudio && <SizeGuide value={size} set={setSize} src={f.media.find(m => m.local)?.local} />}
       {up.busy && <p className="muted small" role="status">Uploading…</p>}<FormError err={up.err} /><FormError err={dropErr} />
-      {f.media.length > 0 && <ul className="thumbs">{f.media.map(m => <li key={m.id}><span>{m.name}</span><button type="button" className="btn btn--link" onClick={() => setF(cur => ({ ...cur, media: cur.media.filter(x => x.id !== m.id) }))}>Remove<span className="sr"> {m.name}</span></button></li>)}</ul>}
+      {f.media.length > 0 && <ul className="thumbs">{f.media.map(m => <li key={m.id}><span>{m.name}</span><button type="button" className="btn btn--link" onClick={() => { setF(cur => ({ ...cur, media: cur.media.filter(x => x.id !== m.id) })); }}>Remove<span className="sr"> {m.name}</span></button></li>)}</ul>}
       {f.format === 'lead_form' && <fieldset className="field"><legend className="field__label">Fields people are asked for (each person reviews and consents before sending)</legend>
         {['name', 'phone', 'email', 'city'].map(x => <label key={x} className="check"><input type="checkbox" checked={f.fields.includes(x)} onChange={e => setF({ ...f, fields: e.target.checked ? [...f.fields, x] : f.fields.filter(y => y !== x) })} /> {x}</label>)}
         <Field label="Your privacy policy URL *"><input type="url" value={f.privacyUrl} onChange={e => setF({ ...f, privacyUrl: e.target.value })} pattern="https://.*" required /></Field>
