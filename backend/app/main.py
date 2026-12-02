@@ -1059,6 +1059,7 @@ from . import reach_stop; app.include_router(reach_stop.router)  # Vibe Reach on
 from . import recon_exceptions; app.include_router(recon_exceptions.router)  # reconciliation exceptions inbox (assign / note / resolve)
 from . import loop_release; app.include_router(loop_release.router)  # PRD release: notes from reactions, public↔private link, Drop expiry (vlq #229)
 from . import disputes; app.include_router(disputes.router)  # chargebacks: dispute → payout hold → won / lost (ledger reversal)
+from . import trusted_devices; app.include_router(trusted_devices.router)  # R114 port: CAT10K M027 trusted devices (checkup = Vibe Shield)
 from . import geo_india_ready; app.include_router(geo_india_ready.router)  # R114 port: two staff declare the place list ready (location_gate asks it)
 from . import routes_analytics; app.include_router(routes_analytics.router)  # DAU/WAU/MAU, retention, funnel
 from . import routes_highlights; app.include_router(routes_highlights.router)  # Blink archive + profile highlights
