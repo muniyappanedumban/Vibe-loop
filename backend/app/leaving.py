@@ -83,7 +83,7 @@ class Away:
     loads it alone. Membership only, like Leaving (bool/len/iter/set operators raise). Blocked(db, uid) is the same for blocked_ids()."""
     COND = staticmethod(lambda col, uid: away_sql(col, uid))
 
-    def __init__(self, db: Session, uid: str): self.db, self.uid, self.known = db, uid, {}
+    def __init__(self, db: Session, uid): self.db, self.uid, self.known = db, (uid if isinstance(uid, str) else uid.id), {}   # a person or their id, as away_ids()
 
     def load(self, ids) -> "Away":
         ids = {i for i in ids if isinstance(i, str) and i and i not in self.known}

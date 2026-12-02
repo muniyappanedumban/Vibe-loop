@@ -122,9 +122,8 @@ def find_user(db: Session, ref: str) -> M.User:
     return u
 
 def blocked_ids(db: Session, me: str) -> set[str]:
-    from ..leaving import away_ids
-    from ..v2common import pending_deletion_ids   # also covers deactivated accounts (deactivate branch)
-    return away_ids(db, me) | (pending_deletion_ids(db) - {me})
+    from ..leaving import Away     # away_ids() ∪ pending deletions == away_ids() (it holds them): asked about the people in hand, no platform-wide set
+    return Away(db, me)
 
 def norm(s: str) -> str: return " ".join(s.lower().split())
 
@@ -151,7 +150,7 @@ def pulse_list(area: str | None = Query(None, max_length=60), cursor: int = Quer
     q = select(PulseNote).where(PulseNote.expires_at > now_ms(), PulseNote.hidden == False)  # noqa: E712
     if area: q = q.where(PulseNote.area_key == norm(area))
     bl = blocked_ids(db, u.id)
-    if bl: q = q.where(PulseNote.user_id.notin_(bl))
+    if True: q = q.where(__import__('app.leaving', fromlist=['away_sql']).away_sql(PulseNote.user_id, bl.uid))
     rows = db.scalars(q.order_by(PulseNote.at.desc()).offset(cursor).limit(30)).all()
     return {"items": [pulse_json(db, p, u) for p in rows], "nextCursor": cursor + 30 if len(rows) == 30 else None}
 
@@ -432,7 +431,7 @@ def goal_list(user: str | None = None, u: M.User = Depends(current_user), db: Se
     mine = db.scalars(select(Goal).where(Goal.user_id == u.id).order_by(Goal.at.desc()).limit(50)).all()
     from ..v2common import friends_of
     from ..leaving import leaving_ids
-    fr = [f for f in friends_of(db, u.id) if f not in leaving_ids(db)]
+    _f = friends_of(db, u.id); _lv = __import__("app.leaving", fromlist=["Leaving"]).Leaving(db).load(_f); fr = [f for f in _f if f not in _lv]
     friends = db.scalars(select(Goal).where(Goal.user_id.in_(fr)).order_by(Goal.at.desc()).limit(50)).all() if fr else []
     return {"goals": [goal_json(db, g, u) for g in mine], "friends": [goal_json(db, g, u) for g in friends]}
 

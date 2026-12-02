@@ -18,8 +18,8 @@ def can_see(db: Session, p: M.Post, me: M.User, circles: set | None = None, hidd
     if p.author_id == me.id: return True
     if p.audience == "quiet": return False      # "Only me" in the app: its author, nobody else by any read (staff only through a report or a case)
     if p.publish_at is not None: return False  # scheduled: only the author until it goes live
-    from .v2common import pending_deletion_ids
-    if p.author_id in pending_deletion_ids(db): return False  # the author's deletion is waiting: hidden, as if gone
+    from .v2common import pending
+    if p.author_id in pending(db): return False  # the author's deletion is waiting: hidden, as if gone
     if hidden is not None:
         if p.author_id in hidden: return False
     else:

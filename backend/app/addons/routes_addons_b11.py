@@ -111,8 +111,8 @@ def iso_week(ms: int) -> str:
     y, w, _ = datetime.fromtimestamp(ms / 1000, timezone.utc).isocalendar(); return f"{y}-W{w:02d}"
 
 def blocked_set(db: Session, me: M.User) -> set:
-    from ..leaving import away_ids
-    return away_ids(db, me)
+    from ..leaving import Away     # asked about the people in hand, no platform-wide set
+    return Away(db, me)
 
 def follows(db: Session, a: str, b: str) -> bool: return db.get(M.Edge, (a, "follow", b)) is not None
 
@@ -580,7 +580,7 @@ def run_pairing(db: Session, month: str) -> dict:
     uids = [uid for uid in db.scalars(select(B11SwapOptIn.user_id).where(B11SwapOptIn.month == month))
             if not gone_for(None, db.get(M.User, uid))]
     from ..v2common import pending_deletion_ids
-    gone = pending_deletion_ids(db); uids = [x for x in uids if x not in gone]   # a pending deletion or deactivation is not paired (one query)
+    gone = __import__("app.v2common", fromlist=["pending"]).pending(db).load(uids); uids = [x for x in uids if x not in gone]   # a pending deletion or deactivation is not paired (one query)
     random.SystemRandom().shuffle(uids)
     blocks = {(e.user_id, e.target) for e in db.scalars(select(M.Edge).where(M.Edge.kind == "block", or_(M.Edge.user_id.in_(uids), M.Edge.target.in_(uids))))}
     pool, pairs = list(uids), []

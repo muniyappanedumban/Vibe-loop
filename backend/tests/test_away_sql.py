@@ -155,3 +155,35 @@ def test_hot_modules_never_read_the_whole_blocked_set(mod):
     import pathlib
     src = pathlib.Path(__import__(f"app.{mod}", fromlist=["x"]).__file__).read_text()
     assert "blocked_ids(" not in src.replace("def blocked_ids(", ""), f"app/{mod}.py still calls blocked_ids()"   # routes_feed still defines it for the rest
+
+
+# ---------- pending deletions + the add-ons (vibeloop1: every platform-wide set off the request paths) ----------
+def test_pending_lazy_equals_pending_deletion_ids(world2):
+    from app.v2common import pending, pending_deletion_ids, forget_pending_deletion
+    with SessionLocal() as db:
+        every = list(db.scalars(select(M.User.id)))
+        forget_pending_deletion(db); old = set(pending_deletion_ids(db))
+        forget_pending_deletion(db); p = pending(db).load(every[: len(every) // 2])
+        assert {i for i in every if i in p} == old & set(every) and SCHED in old and DEAD in old
+        with pytest.raises(TypeError): bool(p)
+
+
+def test_blocked_between_and_with_still_see_pending(world2):
+    from app.v2common import blocked_between, blocked_with
+    with SessionLocal() as db:
+        assert blocked_between(db, ME, SCHED) and blocked_between(db, DEAD, ME) and not blocked_between(db, ME, OPEN)
+        assert blocked_with(db, ME, {SCHED, DEAD, OPEN, BLK}) == {SCHED, DEAD, BLK}
+        assert blocked_with(db, SCHED, {OPEN, ME}) == {OPEN, ME}            # a pending person is apart from everyone
+
+
+def test_no_request_path_reads_a_platform_wide_list():
+    """Guard: outside their own definitions (and leaving.repair, an hourly job), nothing calls the whole-list helpers any more."""
+    import pathlib, re
+    root = pathlib.Path(__import__("app").__file__).parent; bad = []
+    for p in root.rglob("*.py"):
+        for n, line in enumerate(p.read_text().splitlines(), 1):
+            code = line.split("#", 1)[0]       # comments may name them
+            if re.search(r"\b(away_ids|leaving_ids|pending_deletion_ids|private_ids|deactivated_ids)\(", code) and not re.search(r"^\s*def |\"\"\"|`", code):
+                bad.append(f"{p.relative_to(root)}:{n}")
+    allowed = {"leaving.py", "v2common.py", "routes_feed.py", "private_account.py"}       # the definitions and the hourly repair
+    assert not [b for b in bad if b.split(":")[0].split("/")[-1] not in allowed], [b for b in bad if b.split(":")[0].split("/")[-1] not in allowed]
