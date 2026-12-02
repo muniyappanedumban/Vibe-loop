@@ -64,3 +64,17 @@ def test_handle_check_exists_and_is_yes_no(client):
     r = client.get("/handles/check?h=riya.makes").json()
     assert set(r) == {"handle", "available", "reason"} and r["available"] is False
     assert client.get("/handles/check?h=zz_free_handle_9431").json()["available"] is True
+
+
+def test_quiet_summary_uses_the_normal_path_and_skips_the_gone(monkeypatch):
+    from app import push, notif_rules as NR
+    monkeypatch.setitem(BASE["features"], "quietHoldDeliver", True)
+    calls = []; monkeypatch.setattr(push, "queue", lambda uid, kind, title, body, data, **k: calls.append((uid, k)))
+    monkeypatch.setattr(push, "in_quiet_hours", lambda s, now=None: False)
+    with SessionLocal() as db:
+        db.merge(M.User(id="usr_qgone", email="qg@t.example", handle="@qgone", name="q", role="user", password_hash="!x", suspended=True)); db.commit()
+        db.add(M.KV(ns=NR.QUIET_NS, key="usr_qgone", value={"items": [{"kind": "like", "title": "t"}]}))
+        db.add(M.KV(ns=NR.QUIET_NS, key="usr_riya", value={"items": [{"kind": "like", "title": "t"}]})); db.commit()
+        NR.quiet_due(db)
+        assert db.get(M.KV, (NR.QUIET_NS, "usr_qgone")) is None
+    assert [c[0] for c in calls] == ["usr_riya"] and not calls[0][1].get("force")    # not force: pause / push off / focus still apply
