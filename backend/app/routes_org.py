@@ -17,7 +17,7 @@ always by invitation the person accepts — nobody is added silently. A member's
   GET  /admin/orgs?status= · POST /admin/orgs/{orgId}/verify {decision, note} · PUT /admin/orgs/{orgId}/seats {seats}
 State: kv ns "org" (key = advertiser id), "org_seat" (key = user id), "org_invite" (key = orgId:userId). No migration.
 """
-import re
+import copy, re
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -52,8 +52,13 @@ def gstin_ok(g: str) -> bool:
 def _kv(db: Session, ns: str, key: str): return db.get(M.KV, (ns, key))
 
 def _org(db: Session, oid: str) -> dict:
-    r = _kv(db, "org", oid)
-    return dict(r.value) if r else {"members": {}, "departments": [], "seats": DEFAULT_SEATS, "legal": {}, "verification": {"status": "none"}}
+    r = db.get(M.KV, ("org", oid), populate_existing=True)   # fresh from the database, and a deep copy: nested dicts are mutated before _save
+    return copy.deepcopy(r.value) if r else {"members": {}, "departments": [], "seats": DEFAULT_SEATS, "legal": {}, "verification": {"status": "none"}}
+
+def lock(db: Session, oid: str):
+    """Before a read that leads to a write: the workspace is one value (members, departments, seats, legal), two writers may not overwrite each other."""
+    from .kvutil import kv_lock
+    kv_lock(db, "org_lock", oid)
 
 def _save(db: Session, oid: str, val: dict):
     from .kvutil import kv_put
@@ -72,12 +77,14 @@ def _resync_seats(db: Session, oid: str, org: dict, owner_id: str):
     verified = org["verification"].get("status") == "verified"
     for uid in [owner_id, *org["members"]]: _seat(db, uid, oid, verified)
 
-def my_org(db: Session, u: M.User) -> tuple[A.Advertiser, dict, str]:
-    """(advertiser, org, my role) — as owner or accepted member — else 404."""
+def my_org(db: Session, u: M.User, write: bool = False) -> tuple[A.Advertiser, dict, str]:
+    """(advertiser, org, my role) — as owner or accepted member — else 404. write=True takes the workspace lock before the read."""
     adv = db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == u.id))
+    if adv and write: lock(db, adv.id)
     if adv: return adv, _org(db, adv.id), "owner"
     seat = _kv(db, "org_seat", u.id)
     if seat and (oid := (seat.value or {}).get("orgId")) and (adv := db.get(A.Advertiser, oid)):
+        if write: lock(db, oid)
         org = _org(db, oid)
         if u.id in org["members"]: return adv, org, org["members"][u.id]["role"]
     raise HTTPException(404, "You're not part of an organisation workspace — create a business account first")
@@ -107,7 +114,7 @@ class LegalIn(BaseModel):
 
 @router.put("/org/legal")
 def put_legal(b: LegalIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    adv, org, role = my_org(db, u); _need(role)
+    adv, org, role = my_org(db, u, write=True); _need(role)
     cin, udyam, gstin = (b.cin or "").strip().upper() or None, (b.udyam or "").strip().upper() or None, (b.gstin or "").strip().upper() or None
     if cin and not CIN_RE.match(cin): raise HTTPException(400, "CIN must look like U72900TN2020PTC123456")
     if udyam and not UDYAM_RE.match(udyam): raise HTTPException(400, "Udyam number must look like UDYAM-TN-01-0000001")
@@ -124,7 +131,7 @@ class DeptIn(BaseModel): departments: list[str] = Field(max_length=50)
 
 @router.put("/org/departments")
 def put_departments(b: DeptIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    adv, org, role = my_org(db, u); _need(role)
+    adv, org, role = my_org(db, u, write=True); _need(role)
     depts = []
     for d in b.departments:
         d = " ".join(d.split())[:60]
@@ -139,7 +146,7 @@ class VerifyIn(BaseModel):
 
 @router.post("/org/verify")
 def request_verify(b: VerifyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    adv, org, role = my_org(db, u); _need(role, ("owner",))
+    adv, org, role = my_org(db, u, write=True); _need(role, ("owner",))
     if not org["legal"]: raise HTTPException(400, "Add the legal details first")
     if org["verification"].get("status") == "pending": raise HTTPException(409, "Already being reviewed")
     from .routes_uploads import media_for
@@ -156,7 +163,7 @@ class MemberIn(BaseModel):
 
 @router.post("/org/members")
 def invite(b: MemberIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    adv, org, role = my_org(db, u); _need(role)
+    adv, org, role = my_org(db, u, write=True); _need(role)
     if b.role == "admin" and role != "owner": raise HTTPException(403, "Only the owner can add admins")
     from .v2common import find_by_handle
     t = find_by_handle(db, b.handle)
@@ -165,8 +172,6 @@ def invite(b: MemberIn, u: M.User = Depends(current_user), db: Session = Depends
     from .adult import is_known_adult
     if not is_known_adult(t): raise HTTPException(400, "Organisation seats are for adults (this account has no confirmed age of 18 or more)")
     if b.department and b.department not in org["departments"]: raise HTTPException(400, "Unknown department")
-    from .kvutil import kv_lock
-    kv_lock(db, "org_lock", adv.id)   # serialise invites per workspace so parallel invites can't overshoot the seat limit
     pending = db.scalars(select(M.KV).where(M.KV.ns == "org_invite", M.KV.key.like(f"{adv.id}:%"))).all()
     if 1 + len(org["members"]) + len(pending) >= org["seats"]: raise HTTPException(409, f"All {org['seats']} seats are used — remove someone or ask for more seats")
     key = f"{adv.id}:{t.id}"
@@ -184,12 +189,13 @@ def my_invites(u: M.User = Depends(current_user), db: Session = Depends(get_db))
 @router.post("/org/invites/{oid}/{action}")
 def answer_invite(oid: str, action: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if action not in ("accept", "decline"): raise HTTPException(404, "Not found")
-    from .kvutil import kv_lock
-    kv_lock(db, "org_lock", oid)   # two answers at once: the member list is one value, neither may overwrite the other
+    lock(db, oid)   # two answers at once: the member list is one value, neither may overwrite the other
     r = _kv(db, "org_invite", f"{oid}:{u.id}"); adv = db.get(A.Advertiser, oid)
     if not r or not adv: raise HTTPException(404, "Invitation not found")
     inv = dict(r.value); db.delete(r)
     if action == "accept":
+        from .adult import is_known_adult
+        if not is_known_adult(u): raise HTTPException(403, "Organisation seats are for adults. Add your date of birth first")
         seat = _kv(db, "org_seat", u.id)
         if seat and (seat.value or {}).get("orgId") not in (None, oid): raise HTTPException(409, "Leave your current organisation first")
         org = _org(db, oid)
@@ -203,7 +209,7 @@ class MemberPatch(BaseModel):
 
 @router.put("/org/members/{uid}")
 def patch_member(uid: str, b: MemberPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    adv, org, role = my_org(db, u); _need(role)
+    adv, org, role = my_org(db, u, write=True); _need(role)
     m = org["members"].get(uid)
     if not m: raise HTTPException(404, "Not a member")
     if (b.role == "admin" or m["role"] == "admin") and role != "owner": raise HTTPException(403, "Only the owner can change admins")
@@ -216,7 +222,7 @@ def patch_member(uid: str, b: MemberPatch, u: M.User = Depends(current_user), db
 
 @router.delete("/org/members/{uid}")
 def remove_member(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    adv, org, role = my_org(db, u)
+    adv, org, role = my_org(db, u, write=True)
     m = org["members"].get(uid)
     if not m: raise HTTPException(404, "Not a member")
     if uid != u.id:
@@ -249,7 +255,9 @@ class DecideIn(BaseModel):
 
 @router.post("/admin/orgs/{oid}/verify")
 def admin_verify(oid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    adv = db.get(A.Advertiser, oid); org = _org(db, oid)
+    adv = db.get(A.Advertiser, oid)
+    if adv: lock(db, oid)
+    org = _org(db, oid)
     if not adv or org["verification"].get("status") != "pending": raise HTTPException(404, "No pending request")
     if adv.owner_id == a.id or a.id in org["members"]: raise HTTPException(403, "You can't verify your own organisation")
     org["verification"] = {**org["verification"], "status": b.decision, "decidedAt": M.now_ms(), "decidedBy": a.handle, "note": b.note}
@@ -264,7 +272,7 @@ class SeatsIn(BaseModel): seats: int = Field(ge=1, le=10_000); reason: str = Fie
 def admin_seats(oid: str, b: SeatsIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     adv = db.get(A.Advertiser, oid)
     if not adv: raise HTTPException(404, "Organisation not found")
-    org = _org(db, oid)
+    lock(db, oid); org = _org(db, oid)
     if b.seats < 1 + len(org["members"]): raise HTTPException(409, "Fewer seats than current members — remove members first")
     org["seats"] = b.seats; _save(db, oid, org)
     audit(db, a.handle, "admin.org_seats", f"{oid} {b.seats} · {b.reason[:120]}"); db.commit()
