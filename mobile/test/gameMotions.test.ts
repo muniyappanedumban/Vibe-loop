@@ -15,3 +15,10 @@ test('Chess wires them on the status line only (not the board), with hooks befor
   assert.ok(s.indexOf("useMotion('glow.game_chess_piece_move')") < s.indexOf('if (!on) return <Screen>'));
   assert.match(s, /<Fx on=\{moMove\} kind="slide" changesOnly trigger=\{s\.history\.length\}>/);
 });
+const LUDO = ['glow.game_ludo_dice_roll', 'glow.game_ludo_token_step', 'glow.game_ludo_win'];
+test('Ludo: 3 keys on the status line (games area, OFF), hooks before the early return; the existing die spin is unchanged', () => {
+  for (const k of LUDO) { assert.equal(ROWS[k].area, 'games'); assert.equal(ROWS[k].default, false); }
+  const s = readFileSync(new URL('../src/screens/games16/Ludo.tsx', import.meta.url), 'utf8');
+  for (const k of LUDO) assert.ok(s.includes(`useMotion('${k}')`), k);
+  assert.ok(s.indexOf("useMotion('glow.game_ludo_dice_roll')") < s.indexOf('if (!on) return <Screen>'));
+});
