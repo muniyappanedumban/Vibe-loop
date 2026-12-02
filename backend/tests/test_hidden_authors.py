@@ -24,8 +24,9 @@ def world(client, riya):
     with SessionLocal() as db:
         p = db.get(M.User, "usr_hpriv"); p.profile = {**(p.profile or {}), "social_private": True}
         g = db.get(M.User, "usr_hgone"); g.settings = {**(g.settings or {}), "deleteAt": M.now_ms() + 86_400_000}
+        db.flush()
         from app.leaving import LIST
-        db.add(M.KV(ns=LIST, key="usr_hgone", value={}))
+        if not db.get(M.KV, (LIST, "usr_hgone")): db.add(M.KV(ns=LIST, key="usr_hgone", value={}))   # leaving.py adds it on flush; only if it didn't
         db.add(M.Edge(user_id="usr_hfan", kind="follow", target="usr_hpriv"))
         for uid in ("usr_hpriv", "usr_hgone", "usr_hopen"):
             db.add(M.Post(id=f"p_{uid}", author_id=uid, kind="thought", text=f"{WORD} from {uid} #{WORD}", tags=[WORD], audience="public"))
