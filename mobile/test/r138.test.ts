@@ -31,3 +31,7 @@ test('the ID chip is strictly gated and shows only a valid ID', () => {
   assert.match(s, /features as any\)\.short_id === true/); assert.match(s, /if \(!on \|\| !id \|\| !isShortId\(id\)\) return null;/);
   assert.match(readFileSync(new URL('../src/screens/Hub.tsx', import.meta.url), 'utf8'), /<ShortIdChip id=\{srv\?\.user\?\.shortId\}/);
 });
+test('search sends an ID as capitals without spaces, only when ID search is on', () => {
+  const s = readFileSync(new URL('../src/screens/Connect.tsx', import.meta.url), 'utf8');
+  assert.match(s, /short_id_search === true/); assert.match(s, /sidOn && isShortId\(k\) \? normSid\(k\) : k/);
+});

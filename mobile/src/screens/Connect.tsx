@@ -1,4 +1,5 @@
 import { shown } from '../lib/gone';
+import { isShortId, normSid } from '../lib/shortId';   // R138 search by VibeLoop ID
 import { t as $t } from '../lib/config';
 import { useConfig } from '../lib/config';
 import { normSearch, isSaved } from '../lib/savedSearches';
@@ -25,10 +26,10 @@ export function Search({ navigation, route }: any) {
   const moFocus = useMotion('both.search_bar_focus'); const [focused, setFocused] = useState(0);
   const [q, setQ] = useState(route?.params?.q ?? 'chai'); const [clearN, setClearN] = useState(0);
   const st = useSocial(); const loops = useStore(s => s.loops);
-  const k = q.trim().toLowerCase();
+  const k = q.trim().toLowerCase(); const sidOn = useConfig(c => (c.cfg.features as any).short_id_search === true);
   // Signed in: people & Drops come from the server (/search) so results aren't limited to the cached feed.
   const [srv, setSrv] = useState<{ q: string; people: any[]; posts: any[] } | null>(null);
-  useEffect(() => { if (!online() || !k) { setSrv(null); return; } const t = setTimeout(() => call<any>('GET', `/search?q=${encodeURIComponent(k)}`).then(setSrv).catch(() => setSrv(null)), 250); return () => clearTimeout(t); }, [k]);
+  useEffect(() => { if (!online() || !k) { setSrv(null); return; } const t = setTimeout(() => call<any>('GET', `/search?q=${encodeURIComponent(sidOn && isShortId(k) ? normSid(k) : k)}`).then(setSrv).catch(() => setSrv(null)), 250); return () => clearTimeout(t); }, [k, sidOn]);
   // Search v2 (server): hashtags, Hoods, Loops, typo-tolerant people; private history + type-ahead suggestions.
   const [v2, setV2] = useState<{ people?: any[]; tags?: any[]; hoods?: any[]; loops?: any[]; fuzzy?: boolean } | null>(null);
   const [hist, setHist] = useState<{ q: string }[]>([]); const [sugg, setSugg] = useState<any[]>([]);
