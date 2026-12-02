@@ -62,7 +62,9 @@ def create_product(b: ProductIn, u: M.User = Depends(require(*CREATORS)), db: Se
         from .routes_media import mark_public
         mark_public(db, b.mediaUrl, u)  # free items may be public; paid files stay private (signed links for buyers)
     p = M.Product(creator_id=u.id, title=b.title.strip(), desc=b.desc, price=b.price, media_url=b.mediaUrl, kind=b.kind, stock=b.stock)
-    db.add(p); db.flush(); audit(db, u.handle, "store.product_create", p.id); db.commit(); return product_json(p, owner_view=True)
+    db.add(p); db.flush()
+    from .routes_media import sync_paid; sync_paid(db, [p.media_url])  # R114 port: a paid file opens only for its owner or through a signed link
+    audit(db, u.handle, "store.product_create", p.id); db.commit(); return product_json(p, owner_view=True)
 
 @router.patch("/store/products/{pid}")
 def patch_product(pid: str, b: ProductPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -72,7 +74,7 @@ def patch_product(pid: str, b: ProductPatch, u: M.User = Depends(current_user), 
     if p.creator_id != u.id: raise HTTPException(403, "Only the creator can edit this product")
     d = b.model_dump(exclude_unset=True)
     if d.get("kind") == "physical": raise HTTPException(400, NO_PHYSICAL)
-    price = d.get("price", p.price)
+    price = d.get("price", p.price); old = p.media_url
     if "mediaUrl" in d:
         _own_file(db, d["mediaUrl"], u)
         if price == 0:
@@ -81,6 +83,7 @@ def patch_product(pid: str, b: ProductPatch, u: M.User = Depends(current_user), 
         p.media_url = d.pop("mediaUrl")
     if price > 0 and not p.media_url: raise HTTPException(400, "A paid item needs the file buyers get")
     for k, v in d.items(): setattr(p, k, v)
+    db.flush(); from .routes_media import sync_paid; sync_paid(db, [p.media_url, old])   # R114 port: the file sold now, and the one it replaced
     audit(db, u.handle, "store.product_patch", f"{pid} {','.join(b.model_fields_set)}"); db.commit(); return product_json(p, owner_view=True)
 
 def _own_file(db: Session, url: str | None, u: M.User):

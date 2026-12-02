@@ -169,6 +169,40 @@ def signed_ok(m: M.MediaFile, name: str, exp: int | None, sig: str | None, db: S
     from .media_rights import dl_sig  # §5 download links (own namespace, 5 min)
     return _eq(sig, dl_sig(name, exp))
 
+# R114 port (old fa9b47ed3): Kiosk paid files. A file that is sold (a product with a price) is private whatever else it is used
+# for: only its owner or a signed, expiring link (the buyer's) opens it, so a copied raw /media URL of a file that was once
+# public stops working. Marker: KV ("paidMedia", <media id>). Members-only post media are R105's "audience" files (media_scope).
+def _mid(url: str | None) -> str | None:
+    return url.split("/")[-1].split("?")[0].split(".")[0] if url and url.startswith("/media/") else None
+
+_PAID_READY = False
+
+def is_paid(db: Session, mid: str) -> bool:
+    """The first call in a process marks the files of paid products that existed before this rule (once, KV marker)."""
+    global _PAID_READY
+    if not _PAID_READY:
+        try:
+            with db.begin_nested(): backfill_paid(db)
+            db.commit(); _PAID_READY = True
+        except Exception as e:
+            __import__("logging").getLogger("vibeloop").warning("paid media backfill not done (%s)", type(e).__name__)
+    return db.get(M.KV, ("paidMedia", mid)) is not None
+
+def sync_paid(db: Session, urls: list[str | None]):
+    """Mark or unmark each file: paid while at least one product with a price sells it."""
+    for url in dict.fromkeys(u for u in urls if u):
+        if not (mid := _mid(url)): continue
+        sold = db.scalar(select(M.Product.id).where(M.Product.media_url == url, M.Product.price > 0).limit(1)) is not None
+        r = db.get(M.KV, ("paidMedia", mid))
+        if sold and not r: db.add(M.KV(ns="paidMedia", key=mid, value={"at": M.now_ms()}))
+        elif not sold and r: db.delete(r)
+    db.flush()
+
+def backfill_paid(db: Session):
+    if db.get(M.KV, ("paidMedia", "_backfilled")): return
+    sync_paid(db, list(db.scalars(select(M.Product.media_url).where(M.Product.price > 0, M.Product.media_url.isnot(None)))))
+    db.add(M.KV(ns="paidMedia", key="_backfilled", value={"at": M.now_ms()})); db.flush()
+
 def can_read_private(db: Session, m: M.MediaFile, name: str, authorization: str, exp: int | None, sig: str | None,
                      gc: str | None = None, gv: str | None = None, gsig: str | None = None) -> bool:
     if signed_ok(m, name, exp, sig, db) or group_link_ok(db, m, name, gc, gv, exp, gsig): return True
@@ -191,7 +225,7 @@ def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Qu
     path = os.path.join(MEDIA_DIR, f"{mid}.{ext}")
     on_disk = os.path.isfile(path)   # s3 mode: only files not yet copied to the bucket (or MEDIA_KEEP_LOCAL=1) are still here
     if not m or os.path.dirname(os.path.abspath(path)) != os.path.abspath(MEDIA_DIR) or not (on_disk or storage.is_s3()): raise HTTPException(404, "Not found")
-    private = m.view_once or not m.public   # whatever wasn't published: sent in a chat or not (a draft, a proof, evidence, a paid file)
+    private = m.view_once or not m.public or is_paid(db, m.id)   # R114 port: a sold file too. whatever wasn't published: sent in a chat or not (a draft, a proof, evidence, a paid file)
     narrow = False
     if not private:      # piece two: published, but for whom? Only `everyone` opens for anybody; else the content's own rule for this viewer, now
         from . import media_scope as MS
