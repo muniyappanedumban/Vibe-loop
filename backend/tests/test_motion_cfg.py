@@ -63,3 +63,11 @@ def test_reduced_and_user_control(client, admin, riya):
         assert c["reduced"] == {"social": False, "chat": True} and c["userControl"] == {"social": True, "chat": False}
         assert len(c["places"]) == len(__import__("app.motion_cfg", fromlist=["KEYS"]).KEYS)   # the whole catalogue (948 today)
     finally: put({"reduced": off, "userControl": off})
+
+
+def test_r124_master_kill_switch_and_games_area():
+    """R124: one app-wide master (games included) and a Games area switch, both validated like the rest."""
+    from app import motion_cfg as MC
+    assert MC.DEFAULT["master"] is True and MC.GAMES in MC.AREAS
+    assert MC.validate({"master": False, "areas": {"games": False}}) is None
+    assert MC.validate({"master": "no"}) is not None and MC.validate({"areas": {"nope": False}}) is not None
