@@ -7,7 +7,7 @@ a short-lived signed link from GET /store/products/{id}/access; GET /me/purchase
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -106,6 +106,22 @@ def purchases(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     prods = db.scalars(select(M.Product).where(M.Product.id.in_(ids or {""}))).all()
     return [{**product_json(p, owner_view=True), "orderId": paid[p.id].id if p.id in paid else None, "paidAt": paid[p.id].paid_at if p.id in paid else None} for p in prods]
 
+STOCK_HOLD_MS = 30 * 60_000   # an opened payment page keeps its item this long; the link itself lives a day
+
+def reserved(db: Session, p: M.Product, but_user: str) -> int:
+    """Items others are paying for now, or may have paid (their answer isn't known yet)."""
+    from .pay_orders import LINK_TTL_MS, UNRESOLVED
+    now = M.now_ms(); O = M.Order
+    return db.scalar(select(func.count(func.distinct(O.user_id))).where(O.kind == "product", O.ref_id == p.id, O.user_id != but_user, or_(
+        and_(O.status == "created", O.at > now - STOCK_HOLD_MS), and_(O.status.in_(UNRESOLVED), O.at > now - LINK_TTL_MS)))) or 0
+
+def keep_one(db: Session, u: M.User, pid: str):
+    """Called in the order's own transaction: under the product's lock, so two buyers of the last item take turns. The second gets no order."""
+    p = db.get(M.Product, pid, with_for_update=True, populate_existing=True)
+    if not p or not p.active: raise HTTPException(404, "Product not found")
+    if p.stock is not None and p.stock <= 0: raise HTTPException(409, "Sold out")
+    if p.stock is not None and p.stock <= reserved(db, p, u.id): raise HTTPException(409, "Someone is paying for the last one right now. Try again in half an hour")
+
 class StoreOrderIn(BaseModel): productId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] | None = None
 @router.post("/store/orders")
 def store_order(b: StoreOrderIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -120,7 +136,8 @@ def store_order(b: StoreOrderIn, u: M.User = Depends(current_user), db: Session 
         if not db.get(M.StoreClaim, (u.id, p.id)):
             db.add(M.StoreClaim(user_id=u.id, product_id=p.id, creator_id=p.creator_id)); audit(db, u.handle, "store.claim_free", p.id); db.commit()
         return {"orderId": None, "status": "free", "payUrl": None, "provider": None, "testMode": False, "message": "This one is free — no payment needed.", "mediaUrl": file_link(p)}
-    return create_order(db, u, kind="product", ref_id=p.id, creator_id=p.creator_id, amount=p.price, currency=p.currency, provider=b.provider, description=p.title)
+    return create_order(db, u, kind="product", ref_id=p.id, creator_id=p.creator_id, amount=p.price, currency=p.currency, provider=b.provider, description=p.title,
+                        on_created=lambda o: keep_one(db, u, p.id))
 
 # ---------- admin moderation ----------
 from .perms import perm

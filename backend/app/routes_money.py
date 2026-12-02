@@ -215,7 +215,9 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
         from .routes_subs import on_renewal_paid, period_ms
         if not on_renewal_paid(db, o):  # first purchase: new subscription for the plan's period
             db.add(M.Subscription(user_id=o.user_id, plan_id=o.ref_id, status="active", renews_at=o.paid_at + period_ms(db, o.ref_id), order_id=o.id))
-    if o.kind == "product" and (p := db.get(M.Product, o.ref_id, with_for_update=True, populate_existing=True)) and p.stock is not None: p.stock = max(0, p.stock - 1)
+    if o.kind == "product" and (p := db.get(M.Product, o.ref_id, with_for_update=True, populate_existing=True)) and p.stock is not None:
+        if p.stock <= 0: alert(db, o, "paid, but the item was sold out by then: decide about a refund. Nothing is refunded by itself")
+        p.stock = max(0, p.stock - 1)
     from .routes_advertisers import on_topup_paid
     if on_topup_paid(db, o):  # prepaid ad wallet: revenue is booked when spent, not at top-up
         audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} ad wallet"); return o
