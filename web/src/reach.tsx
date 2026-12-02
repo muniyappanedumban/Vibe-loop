@@ -5,9 +5,10 @@
 import { formName } from './optional';
 import { useState } from 'react';
 import { api, ApiError, download, rupees, when, type Advertiser } from './api';
-import { Empty, Field, FormError, Gate, Status, useAction, useLoad } from './ui';
+import { Empty, Field, FormError, Gate, useAction, useLoad } from './ui';
 import { go } from './router';
 
+import { formState } from './formState';
 const missing = (e: unknown) => e instanceof ApiError && (e.status === 404 || e.status === 405);
 
 export function CreateHub({ adv }: { adv: Advertiser }) {
@@ -46,7 +47,7 @@ export function Audiences() {
 }
 
 // ---------------- OneForm lead forms (#269) ----------------
-type Form = { id: string; name: string; purpose: string; template: string; version: number; fields: string[]; status: string; responses?: number; expiresAt?: number | null };
+type Form = { id: string; name: string; purpose: string; template: string; version: number; fields: string[]; status: string; responses?: number; expiresAt?: number | null; targetCount?: number | null; refused?: string | null };
 type Resp = { id: string; version: number; source?: { kind: string } | string | null; answers: Record<string, string>; status: string; at: number; billing?: { billed: boolean; amount: number; reason: string } };
 const TEMPLATES = ['custom', 'local_service', 'event_rsvp', 'community_interest', 'feedback', 'hiring', 'client_vendor', 'business_meeting', 'app_promotion'];
 const STD = ['name', 'phone', 'email', 'city', 'state', 'pin'];
@@ -62,7 +63,7 @@ export function LeadForms() {
       {creating && <FormBuilder done={() => { setCreating(false); q.reload(); }} />}
       {q.data === null && !q.loading ? <Empty title="Not available yet">Lead forms arrive with the next server update. Ad lead-form creatives still work (see Leads).</Empty> :
         <Gate q={q}>{forms => forms.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Form</th><th scope="col">Status</th><th scope="col">Responses</th><th scope="col" /></tr></thead>
-          <tbody>{forms.map(f => <tr key={f.id}><td><b>{f.name}</b><div className="muted small">{f.purpose} · v{f.version}</div></td><td><Status s={f.status} /></td><td>{f.responses ?? 0}</td>
+          <tbody>{forms.map(f => <tr key={f.id}><td><b>{f.name}</b><div className="muted small">{f.purpose} · v{f.version}</div></td><td>{(() => { const st = formState(f, Date.now()); return <><span className={`pill pill--${st.tone}`}>{st.label}</span>{st.why ? <div className="muted small">{st.why}</div> : null}</>; })()}</td><td>{f.responses ?? 0}</td>
             <td><button className="btn btn--link" onClick={() => setOpen(open === f.id ? null : f.id)}>{open === f.id ? 'Hide' : 'Open'}</button></td></tr>)}</tbody></table></div>
           : <Empty title="No forms yet">Create one to collect consented enquiries.</Empty>}</Gate>}
       {open && <FormInbox id={open} />}

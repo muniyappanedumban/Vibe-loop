@@ -23,13 +23,13 @@ const ONE = {
   filterChipAdd: '.chip', searchNoMatchFade: 'tbody tr', objectiveTileCheck: 'input[type=radio]:checked + *', audienceSizeGauge: '.gauge',
   estimatedReachCount: '.estimate', reviewSummaryStagger: '.dl > div', validationJumpScroll: '[aria-invalid="true"]',
   duplicateCardOffset: '.card', unsavedChangesDot: '.dirty-dot', deliveryStatusDot: '.pill--ok', breakdownTabSlide: '.tabs [aria-selected="true"]',
-  versionDiffHighlight: '.diff', restoreVersionSwap: '.dl', assetGridMasonry: '.thumbs > *', dragDropZoneGlow: '.drop:hover, input[type=file]:hover',
+  versionDiffHighlight: '.diff > li', restoreVersionSwap: 'tbody tr', assetGridMasonry: '.cards > *', dragDropZoneGlow: '.drop:hover, input[type=file]:hover',
   creativeFormatSwitch: '.creative__preview', headlineCharCounter: '.counter', ctaButtonPreviewSwap: '.creative__preview .btn',
-  newLeadRowFlash: 'tbody tr:first-child', leadStageMove: 'tbody .pill', leadExportProgress: '.progress > i', balanceCountUpAds: '.stat__value',
-  addFundsAmountChips: 'select:focus', refundTimelineSteps: 'ol.list > li', paymentResultTickDraw: 'h1', invoiceRowExpand: 'details[open] > *',
+  newLeadRowFlash: 'tbody tr:first-child', leadStageMove: 'tbody .pill.stage', leadExportProgress: '.progress > i', balanceCountUpAds: '.stat__value',
+  addFundsAmountChips: 'select:focus', refundTimelineSteps: '.timeline > li', paymentResultTickDraw: 'h1', invoiceRowExpand: '.inv-more > td > *',
   downloadPdfArrow: '.btn:active', teamMemberInviteRow: '.list > li:last-child', ticketThreadReply: 'ol.list > li:last-child',
   reportRangeShade: '.btn--primary[aria-pressed="true"]', accountSwitchFlip: '.switcher', adCopyVariantsCarousel: 'textarea:focus',
-  interestTreeExpand: 'details[open] > *:not(summary)', funnelStepsNarrow: '.stats > *', devicePreviewRotate: '.sponsored', radiusCircleResize: 'input[type=range]',
+  interestTreeExpand: 'details[open] > *:not(summary)', funnelStepsNarrow: '.stats > *', devicePreviewRotate: '.preview__label', radiusCircleResize: 'input[type=range]',
 };
 const KF = new Map();      // identical keyframes are written once
 const kf = (_name, from, to) => { const body = `from{${from}}to{${to}}`; if (KF.has(body)) return ''; KF.set(body, 'mk' + KF.size); return `@keyframes mk${KF.size - 1}{${body}}`; };
