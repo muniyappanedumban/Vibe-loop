@@ -103,6 +103,16 @@ def plant_r78_details():
     return "usr_riya"
 
 
+def plant_internship():
+    """R78 internships (vibeloop2): a programme plus an application, so the sweep opens /admin/internships/{pid}/applications with a real id."""
+    from app.db import SessionLocal
+    from app import models as M
+    with SessionLocal() as db:
+        db.merge(M.KV(ns="intprog", key="canary-intern", value={"title": "Sweep programme", "partner": "Sweep partner", "closesAt": 2**45, "open": True}))
+        db.merge(M.KV(ns="intapp", key="usr_riya:canary-intern", value={"status": "applied", "at": 1, "profile": {"name": "Riya"}, "history": []})); db.commit()
+    return "canary-intern"
+
+
 def plant_lesson():
     """R90 Admin Academy: a published lesson (KV, so no table gives the route an id). Its body is free staff text: the sweep opens it like any other page."""
     from app.db import SessionLocal
@@ -144,7 +154,7 @@ def test_no_admin_route_with_parameters_returns_private_messages(client, riya, a
     from app import catalog10k as C
     assert client.post("/chats/c1/messages", headers=riya, json={"text": SECRET}).status_code == 200
     assert client.post("/conv/cv_u1/messages", headers=riya, json={"text": SECRET}).status_code == 200
-    made = fill_empty_tables(); ids = real_ids(client, admin) + made + [plant_dispute(), plant_r78_details(), plant_lesson()] + ["00001", "00023", "M001", "M001.A01", "A01", "live"]; every = admin_param_gets(); assert len(every) >= 34, len(every)
+    made = fill_empty_tables(); ids = real_ids(client, admin) + made + [plant_dispute(), plant_r78_details(), plant_lesson(), plant_internship()] + ["00001", "00023", "M001", "M001.A01", "A01", "live"]; every = admin_param_gets(); assert len(every) >= 34, len(every)
     paths = part_of(every, part)
     client = type(client)(app, raise_server_exceptions=False); leaks, opened = [], set()
     for p in paths:

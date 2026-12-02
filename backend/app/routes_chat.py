@@ -75,6 +75,7 @@ def shared_posts(db: Session, msgs, me: M.User) -> set[str]:
 def ref_for(db: Session, m: M.ChatMsg, me: M.User, drops: set | None = None):
     """What a shared Drop says is asked anew for each reader: the words were kept when it was shared, and a chat has people (and times) that may not see the Drop. Old messages too."""
     r = m.ref
+    if isinstance(r, dict) and "silent" in r: r = {k: v for k, v in r.items() if k != "silent"} or None   # the flag is msg_json["silent"], not a reference
     if not isinstance(r, dict) or r.get("type") != "post": return r
     return r if str(r.get("id") or "") in (shared_posts(db, [m], me) if drops is None else drops) else {"type": "post", "id": r.get("id"), "title": NO_DROP, "hue": r.get("hue", 200)}
 
@@ -108,7 +109,7 @@ def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None, d
     return {"id": m.id, "convId": m.conv_id, "from": me_id(m.sender, me), "kind": m.kind, "text": text, "replyTo": rep,
             "reactions": [{"moji": r["moji"], "by": me_id(r["by"], me) if (r["by"] == me.id or not r.get("priv")) else "someone"} for r in (m.reactions or [])], "starred": me.id in (m.starred_by or []), "starLabel": (((me.settings or {}).get("starLabels") or {}).get(m.id)) if me.id in (m.starred_by or []) else None,
             "pinned": m.pinned, "edited": m.edited, "deleted": m.deleted, "at": shown_at(m), "expiresAt": m.expires_at, "sendAt": shown_send_at(m), **({"notSent": True} if not_sent(m) else {}),
-            "poll": poll, "ref": None if m.deleted else ref_for(db, m, me, drops), "opened": opened, "attachment": att,
+            "poll": poll, "ref": None if m.deleted else ref_for(db, m, me, drops), "silent": isinstance(m.ref, dict) and m.ref.get("silent") is True, "opened": opened, "attachment": att,
             "enc": None if m.deleted else m.enc, "status": (status or None) if mine else None,
             **({"viewsLeft": max(0, limit - seen), "viewUntil": until} if m.kind == "viewonce" and not mine else {}),
             **({"views": len(m.opened_by or [])} if m.kind == "viewonce" and mine else {})}
@@ -369,6 +370,7 @@ def fade_at(c: M.Conv, base: int, exp: int | None, db: Session | None = None, u:
 
 def announce(db: Session, c: M.Conv, u: M.User, m: M.ChatMsg, urgent: bool = False):
     """What a message that is delivered now sets off (at once, or at its planned time through chat_due.deliver)."""
+    quiet = isinstance(m.ref, dict) and m.ref.get("silent") is True     # audit-A H8: no notice, no push; the chat and its unread count still show it
     kind, text, enc = m.kind, m.text, m.enc
     if not c.group and kind not in ("system",):
         from .routes_micro import bump_flame
@@ -376,7 +378,7 @@ def announce(db: Session, c: M.Conv, u: M.User, m: M.ChatMsg, urgent: bool = Fal
             if t != u.id: bump_flame(db, u.id, t)
     if not c.group:
         for t in c.members:
-            if t != u.id and not is_muted(my_state(c, t)):
+            if t != u.id and not quiet and not is_muted(my_state(c, t)):
                 body = {"viewonce": "View-once message", "snap": "Sent you a Zap", "voice": "Voice note"}.get(kind) or ("Sent a file" if kind == "file" and not text else (text or "New message")[:80])
                 if enc: body = "New message"  # E2EE: never put content in notices / pushes
                 chat_notice(db, t, "message", f"{'Urgent · ' if urgent else ''}New message from {u.name}", body, "ChatRoom", {"id": c.id, **({"urgent": True} if urgent else {})})
@@ -385,7 +387,7 @@ def announce(db: Session, c: M.Conv, u: M.User, m: M.ChatMsg, urgent: bool = Fal
         handles = {"@" + h.lower() for h in _re.findall(r"@([a-z0-9._]{3,20})", text.lower())}
         if handles:
             for t in db.scalars(select(M.User).where(M.User.id.in_([i for i in c.members if i != u.id]), M.User.handle.in_(handles))):
-                if not is_muted(my_state(c, t.id)): chat_notice(db, t.id, "mention", f"{u.name} mentioned you in {c.title}", text[:80], "ChatRoom", {"id": c.id})
+                if not quiet and not is_muted(my_state(c, t.id)): chat_notice(db, t.id, "mention", f"{u.name} mentioned you in {c.title}", text[:80], "ChatRoom", {"id": c.id})
 
 class PollIn(BaseModel): q: str = Field(min_length=1, max_length=200); options: list[str] = Field(min_length=2, max_length=6)
 class AttachIn(BaseModel): url: str = Field(pattern=r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$")
@@ -421,6 +423,7 @@ class MsgIn(BaseModel):
     # Proposal P06: this one message (e.g. a sensitive file) disappears after a while. Doesn't recall copies already downloaded.
     expireAfterSec: Literal[3600, 86400, 604800] | None = None
     urgent: bool = False  # proposal P05 quiet escalation (1:1, friends, recipient opted in, ≤ 3 a day)
+    silent: bool = False  # audit-A H8: delivered and counted as unread, but no notice and no push (features.silentMessages, per section)
     showSec: int | None = Field(default=None, ge=1, le=3600); replay: Literal["once", "one", "many"] | None = None   # Moments (#335)
 @router.post("/conv/{cid}/messages")
 def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
@@ -505,6 +508,11 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
         day_ago = now - DAY; log = [x for x in (my_state(c, u.id).get("urgentLog") or []) if x > day_ago]
         if len(log) >= 3: raise HTTPException(429, "You can mark at most 3 messages a day as urgent to this person")
         set_state(c, u.id, urgentLog=log + [now]); extra_kw["urgent"] = True
+    if b.silent:
+        from .realtime import feature
+        if b.urgent: raise HTTPException(400, "A message can't be urgent and silent")
+        if not feature(db, u, "silentMessages", "hush" if (c.module or "hush") == "hush" else "glow"): raise HTTPException(403, "Silent messages aren't available")
+        extra_kw["ref"] = {**(extra_kw.get("ref") or ref or {}), "silent": True}
     if b.expireAfterSec and "expires_at" not in extra_kw: extra_kw["expires_at"] = (b.sendAt or now) + b.expireAfterSec * 1000
     if enc: text = "[encrypted]"
     if ref and "ref" not in extra_kw: extra_kw["ref"] = ref

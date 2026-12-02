@@ -74,7 +74,8 @@ def test_what_is_erased_is_written_down_twice():
                                 "helpVotes", "leadinv", "ctool", "loopx", "cheer", "guardian", "org_invite", "totpUsed", "signup_from", "recovered", "r78prof", "r78winner", "r78grant",
                                 "audienceReview", "thumbs", "thumbs_busy", "signupReview", "gmatchq", "feedlog", "suggestlog",   # R53/R71/R77 (vibeloop2)
                                 "hoodrules", "hoodrsvp",   # audit A Hood extras (vibeloop8)
-                                "acadone"}   # R90 Admin Academy passes (vibeloop5)
+                                "acadone",   # R90 Admin Academy passes (vibeloop5)
+                                "intapp"}   # R78 internship applications (vibeloop2)
 
 def test_empty_values_fit_the_columns():
     for c, v in E.POST_EMPTY.items(): assert v is not None or M.Post.__table__.columns[c].nullable, c

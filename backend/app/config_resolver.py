@@ -72,7 +72,7 @@ BASE = {
 
     "limits": {"maxAccounts": 5, "maxGroupSize": 50, "statusHours": 24, "editWindowMin": 15, "undoWindowMin": 60, "soundMaxSec": 300, "noticeGroupWindowMin": 360, "nearbyMaxKm": 25, "orbitTtl1Min": 15, "orbitTtl2Min": 60, "orbitTtl3Min": 480, "orbitMaxViewers": 20, "groupCallMax": 4, "postExpiryMinMin": 10, "postExpiryMaxDays": 365},  # + user_app.SETTINGS (merged below)
     "fees": {"platformFee": 0.0},  # §13: off until approved
-    "languages": {"default": "en", "available": ["en", "as", "bn", "brx", "doi", "gu", "hi", "kn", "ks", "kok", "mai", "ml", "mni", "mr", "ne", "or", "pa", "sa", "sat", "sd", "ta", "te", "ur"], "strings": EN_STRINGS},
+    "languages": {"default": "en", "available": ["en"], "strings": EN_STRINGS},   # R100: English only for the first release; the other codes are in ALL_LANGS for admins
     "banner": None,
     "moduleNames": {"social": "Glow", "chat": "Hush"},
     "rtc": {"iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]},  # v6: public STUN only; TURN creds via GET /rtc/ice
@@ -80,6 +80,8 @@ BASE = {
 BASE["features"]["settingsSearch"] = True  # settings search in Glow and Hush (owner, 30 Nov); each person can also hide it (settings.showSettingsSearch)
 BASE["features"]["onboardingV2"] = True  # Onboarding v2 (own line so it never collides with the shared flags line)
 BASE["features"]["rtlLayout"] = False  # mirror the layout for ur/ks/sd (vibeloop2) — opt-in until every screen is checked RTL
+BASE["features"].setdefault("silentMessages", False)  # audit-A H8: silent send (no notice, no push), per section
+BASE["features"].setdefault("languagePacks", False)  # R100: other languages only after a native-speaker review (admin turns it on)
 BASE["features"]["chatBubble"] = False  # V7-NAV: one way into Hush (the Glow⇄Hush switch); admins can turn the floating bubble back on
 BASE["features"]["languagePacks"] = False  # R100 (owner, 2 Dec): English only until a native reviewer signs off each language; ON = the 18 packs apply
 BASE["features"]["amoledTheme"] = False  # R90: the Black (AMOLED) appearance choice (vibeloop4), OFF until the admin turns it on
@@ -239,6 +241,7 @@ DEFAULT_ZONES = {"IN-SOUTH": {"name": "India South", "countries": ["IN"], "state
                  "GLOBAL": {"name": "Rest of world", "countries": ["*"]}}
 DEFAULT_SLABS = [{"key": "starter", "name": "Starter", "minFollowers": 0, "maxFollowers": 999}, {"key": "rising", "name": "Rising", "minFollowers": 1000, "maxFollowers": 9999},
                  {"key": "pro", "name": "Pro", "minFollowers": 10000}]
+ALL_LANGS = ["en", "as", "bn", "brx", "doi", "gu", "hi", "kn", "ks", "kok", "mai", "ml", "mni", "mr", "ne", "or", "pa", "sa", "sat", "sd", "ta", "te", "ur"]   # every code an admin may turn on (R100)
 DEFAULT_LANGS = {"available": ["en", "as", "bn", "brx", "doi", "gu", "hi", "kn", "ks", "kok", "mai", "ml", "mni", "mr", "ne", "or", "pa", "sa", "sat", "sd", "ta", "te", "ur"], "default": "en"}
 LAYER_RE = re.compile(r"^(base|country:[A-Z]{2}|zone:[A-Z0-9_-]{1,30}|slab:[a-z0-9_-]{1,30}|lang:[a-z]{2,3}"
                       r"|role:[a-z_]{2,30}|city:[a-z0-9-]{2,40}|device:(android|ios|web)|appver:\d{1,3}(\.\d{1,3}){0,2}|user:[A-Za-z0-9_]{2,40})$")
@@ -388,6 +391,17 @@ def invalidate(db: Session | None = None):
         event.listen(db, "after_commit", _after, once=True)
         event.listen(db, "after_rollback", lambda sess: sess.info.pop("cfg_dirty", None), once=True)
 
+def english_only(ls: dict) -> bool:
+    """R100 (owner, 2 Dec): English only until an admin turns features.languagePacks on in the base layer (after a native-speaker review)."""
+    return (_expand((ls or {}).get("base") or {}).get("features") or {}).get("languagePacks") is not True
+
+
+def english_only_now(db: Session) -> bool:
+    from .cache import cache
+    from .config import CONFIG_CACHE_TTL_SEC as ttl
+    return english_only(cache.get_or_set(META_KEY, 0 if db.info.get("cfg_dirty") else ttl, lambda: _meta(db))["layers"])
+
+
 def resolve(db: Session, user: M.User | None = None, country: str | None = None, lang: str | None = None, slab: str | None = None, narrow: bool = True,
             client: dict | None = None) -> dict:
     """Layered config for one viewer. Inputs (KV rows) and outputs are cached for CONFIG_CACHE_TTL_SEC (app.cache); config
@@ -399,6 +413,8 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     p = (user.profile or {}) if user else {}
     country = (country or p.get("country") or "IN").upper()[:2]
     lang = (lang or p.get("lang") or m["langs"].get("default", "en")).lower()[:3]
+    eng = english_only(m["layers"])
+    if eng: lang = "en"      # R100: no other language's strings while languagePacks is OFF, whatever the profile says
     slab = slab or slab_for(followers(db, user.id) if user else 0, m["slabs"])
     zone = zone_for(country, m["zones"], (user.state if user else "") or "", str(p.get("district") or ""), str(p.get("pin") or ""))
     camp = active_campaign(m.get("camps") or [], zone)
@@ -410,7 +426,7 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     device = plat if plat and any(k.startswith("device:") for k in ls) else ""
     appver = cver if cver and any(k.startswith("appver:") for k in ls) else ""
     cfg = cache.get_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}:{camp['key'] if camp else '-'}:{role}:{city}:{device}:{appver}", ttl,
-                           lambda: resolve_with(ls, country, zone, slab, lang, m["ver"], m["langs"], camp, role, city, device, appver))
+                           lambda: resolve_with(ls, country, zone, slab, lang, m["ver"], {"available": ["en"], "default": "en"} if eng else m["langs"], camp, role, city, device, appver))
     if user and (ul := user_layer(db, user.id)): cfg = user_overlay(cfg, ul)
     from .feature_schedule import apply as _sched  # EM-02-031: time-boxed feature switches (overlay, never cached)
     cfg = _sched(cfg, m.get("schedules") or [], zone)

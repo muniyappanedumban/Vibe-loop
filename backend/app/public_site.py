@@ -409,7 +409,7 @@ def llms(req: Request):
 
 > {DESC}
 
-VibeLoop is made by Dendo (Dharmapuri, Tamil Nadu, India). It is free. Platforms: Android (iOS planned). Languages: English first, Indian languages via the app.
+VibeLoop is made by Dendo (Dharmapuri, Tamil Nadu, India). It is free. Platforms: Android (iOS planned). Languages: English. Indian languages come later, each after a native-speaker review.
 
 ## Features
 {feats}

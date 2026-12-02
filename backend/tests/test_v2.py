@@ -327,7 +327,8 @@ def test_app_config_endpoint_and_admin(client, riya, admin):
     assert client.put("/admin/languages", headers=admin, json={"available": ["en"], "default": "hi"}).status_code == 400
 
 
-def test_config_language_does_not_leak_between_requests(client):
+def test_config_language_does_not_leak_between_requests(client, admin):
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"languagePacks": True}}).status_code == 200   # R100: other languages only once an admin turns languagePacks on (CE 2 Dec)
     ta = client.get("/app-config?lang=ta&country=IN").json()
     en = client.get("/app-config?lang=en&country=US").json()
     assert ta["nav"]["social"][0]["label"] != en["nav"]["social"][0]["label"]

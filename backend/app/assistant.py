@@ -110,6 +110,8 @@ def start(b: NewIn, u: M.User = Depends(current_user), db: Session = Depends(get
     if not settings(db)["enabled"]: raise HTTPException(403, "Saathi is switched off right now — use Help or Speak Up")
     purge(db)
     cid = "asc_" + uuid.uuid4().hex[:16]; lang = b.lang.lower() if b.lang.lower() in LABEL else "en"
+    from .config_resolver import english_only_now
+    if english_only_now(db): lang = "en"      # R100: English only while languagePacks is OFF
     v = {"user": u.id, "module": b.module, "lang": lang, "at": M.now_ms(), "messages": [{"from": "saathi", "text": _t("hello", lang), "at": M.now_ms()}]}
     db.add(M.KV(ns="assistantConv", key=cid, value=v)); db.commit()
     return {"id": cid, "label": LABEL[lang], "automated": True, **v}

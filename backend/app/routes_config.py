@@ -219,6 +219,7 @@ def effective(db: Session, u: M.User, path: str, client: dict | None = None) -> 
     ls = R.layers(db); m = R._meta(db)
     p = u.profile or {}
     country = (p.get("country") or "IN").upper()[:2]; lang = (p.get("lang") or m["langs"].get("default", "en")).lower()[:3]
+    if R.english_only(m["layers"]): lang = "en"      # R100: the inspector shows what is served (English while languagePacks is OFF)
     slab = R.slab_for(R.followers(db, u.id), m["slabs"]); zone = R.zone_for(country, m["zones"], u.state or "", str(p.get("district") or ""), str(p.get("pin") or ""))
     c = client or {}
     plat = c.get("platform") if c.get("platform") in ("android", "ios", "web") else ""
