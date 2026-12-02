@@ -30,6 +30,17 @@ _G16 = _os.path.join(_os.path.dirname(__file__), "data", "games16.json")
 if _os.path.exists(_G16):
     _old = {g["id"] for g in REGISTRY}
     REGISTRY = REGISTRY + [g for g in _json.load(open(_G16, encoding="utf-8")) if g["id"] not in _old]   # old ids stay as they were (vibeloop4 names new ones apart)
+def _modes(g: dict) -> list[str]:
+    """The R77 rows came without the "modes" list every other row has (the app maps over it: J1 crash). Worked out from min/max, as the 30 have it."""
+    lo, hi = int(g.get("min") or 1), int(g.get("max") or 1)
+    return [m for m, ok in (("solo", lo <= 1), ("duo", lo <= 2 <= hi), ("group", hi > 2)) if ok] or ["duo"]
+def _shape(g: dict) -> dict:
+    """What the app maps over: a list `modes` and a list of string `rules` on every row (the data files stay exactly as the app's copies)."""
+    out = dict(g)
+    if not isinstance(out.get("modes"), list): out["modes"] = _modes(out)
+    if not isinstance(out.get("rules"), list):
+        r = out.get("rules"); out["rulesDetail"] = r; out["rules"] = [str(x) for x in (r.values() if isinstance(r, dict) else [])]
+    return out
 REG = {g["id"]: g for g in REGISTRY}
 for _g in REGISTRY: BASE["features"].setdefault(f"game_{_g['id']}", False)     # each game OFF until the admin says exactly true
 ENGINE = {"tictactoe": "line3", "wordchain": "chain"}                          # registry games the server already judges; the rest are relayed
@@ -318,7 +329,7 @@ def leave(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get
 def registry(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """The 30 games as this person may see them: each with its rules version and whether it is open to them (admin switch AND theirs)."""
     off = set(((u.settings or {}).get("gamesOff") or []))
-    return [{**g, "rulesVersion": rules_version(g["id"]), "open": game_open(db, u, g["id"]), "mine": g["id"] not in off, "judged": engine(g["id"]) != "relay", "retired": g["id"] in RETIRED, "hidden": g["id"] in RETIRED} for g in REGISTRY]
+    return [{**_shape(g), "rulesVersion": rules_version(g["id"]), "open": game_open(db, u, g["id"]), "mine": g["id"] not in off, "judged": engine(g["id"]) != "relay", "retired": g["id"] in RETIRED, "hidden": g["id"] in RETIRED} for g in REGISTRY]
 
 
 @router.get("/games/{gid}")
