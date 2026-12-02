@@ -68,3 +68,10 @@ test('campaign page wiring: paths from the contract', () => {
   assert.match(src, /x\.status === 409/); assert.match(src, /initial=\{dups\.has\(e\.id\) \? dupReason\(e\.dedupKey\)/); assert.match(src, /canDispute\(e, now, days, dups\.has\(e\.id\)\)/); assert.match(src, /if \(!outcomeBillingOn\(cfg\.data\?\.features\)\) return null/);
   assert.match(readFileSync(new URL('../src/pages.tsx', import.meta.url), 'utf8'), /<OutcomeBilling c=\{c\} \/>/);
 });
+
+test('outcome bids say they are billed at the full bid, never "most you pay" (vibeloop8 4a7f5e0d8)', async () => {
+  const { FULL_BID_NOTE } = await import('../src/outcomeModel.ts');
+  assert.match(FULL_BID_NOTE, /exactly this amount/); assert.match(FULL_BID_NOTE, /isn't billed/);
+  const src = (await import('node:fs')).readFileSync(new URL('../src/outcomes.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /Most you pay per/); assert.match(src, /FULL_BID_NOTE/);
+});

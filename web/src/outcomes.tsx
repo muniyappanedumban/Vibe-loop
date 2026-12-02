@@ -1,6 +1,7 @@
 /* R135 §8: outcome billing on the campaign page: pay per lead / install / download bid, the billed outcomes list with disputes,
    and the report's outcome cards. Shown only while features.adsOutcomeBilling is on; the server answers 404 while it is off,
    which shows an honest "not available". Rules in outcomeModel.ts. */
+import { FULL_BID_NOTE } from './outcomeModel';
 import { useState } from 'react';
 import { api, ApiError, rupees, type Report } from './api';
 import { Empty, Field, FormError, Loading, Stat, useAction, useLoad } from './ui';
@@ -48,8 +49,8 @@ function OutcomeBid({ id, cfg }: { id: string; cfg: Cfg }) {
       <h2>How you pay</h2>
       <Field label="Pay for"><select value={t} onChange={e => { setType(e.target.value as BidType); setSaved(false); }}>
         {offeredBids(cfg?.features, b.bidType).map(x => <option key={x} value={x}>{BID_LABEL[x]}</option>)}</select></Field>
-      <Field label={isOutcomeBid(t) ? `Most you pay per ${t === 'cpl' ? 'lead' : t === 'cpi' ? 'install' : 'download'} (₹)` : 'Highest bid (₹)'}
-        hint={min != null ? `VibeLoop's minimum: ${rupees(min)}.` : undefined}>
+      <Field label={isOutcomeBid(t) ? `You pay per ${t === 'cpl' ? 'lead' : t === 'cpi' ? 'install' : 'download'} (₹)` : 'Highest bid (₹)'}
+        hint={[min != null ? `VibeLoop's minimum: ${rupees(min)}.` : '', isOutcomeBid(t) ? FULL_BID_NOTE : ''].filter(Boolean).join(' ') || undefined}>
         <input type="number" min={0} step="0.01" inputMode="decimal" value={price || String(b.maxBid / 100)} onChange={e => { setPrice(e.target.value); setSaved(false); }} aria-invalid={!ok} /></Field>
       {isOutcomeBid(t) && <p className="muted small">You are charged only for each counted {t === 'cpl' ? 'lead' : t === 'cpi' ? 'install' : 'download'}, once. You can dispute a charge from the list below.</p>}
       <FormError err={a.err} />{saved && <p className="muted small" role="status">Saved.</p>}

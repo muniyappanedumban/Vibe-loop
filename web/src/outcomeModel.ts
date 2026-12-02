@@ -14,6 +14,8 @@ export function offeredBids(f: Features, current?: string | null): BidType[] {
   const out = outcomeBillingOn(f) ? [...BASE_BIDS, ...OUTCOME_BIDS] : [...BASE_BIDS];
   return current && OUTCOME_BIDS.includes(current as BidType) && !out.includes(current as BidType) ? [...out, current as BidType] : out;
 }
+/** vibeloop8 4a7f5e0d8: an outcome is billed only at the full bid; if the wallet can't cover it, it isn't billed at all. */
+export const FULL_BID_NOTE = "Each outcome is billed at exactly this amount. If your wallet can't cover it, that outcome isn't billed.";
 export const isOutcomeBid = (t: string) => OUTCOME_BIDS.includes(t as BidType);
 /** Admin minimum (paise) for an outcome bid, only if a source exposes it: keys 'ads.bid_min.<type>' or '<type>'. Otherwise null (show no number). */
 export function bidMinimum(type: BidType, ...sources: unknown[]): number | null {
