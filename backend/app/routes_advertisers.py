@@ -34,6 +34,8 @@ router.include_router(ZN.router)
 router.include_router(CRV.router)
 router.include_router(BILL.router)
 router.include_router(MEAS.router)
+from . import app_installs as _AI  # noqa: E402  R114 port (#178): app-install campaigns, store links, install funnel
+router.include_router(_AI.router)
 from . import campaign_wizard as WZ  # noqa: E402  R114 port (560fa98e2): templates, audiences, creative library, versions, appeals
 router.include_router(WZ.router)
 from . import ad_targeting as AT  # noqa: E402  R114 port: language / city / app version / IST dayparting
@@ -273,6 +275,7 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     cr = b.creative or {}
     if cr.get("url") and not str(cr["url"]).startswith("https://"): raise HTTPException(400, "Landing page must be https://")
     from .business_brands import check_campaign_brand; check_campaign_brand(db, a.id, cr)   # A01: one of this business's own brands
+    _AI.validate(b.objective, cr)  # #178 store links
     validate_targeting(b.targeting or {}, db)
 
 
@@ -363,7 +366,8 @@ def report(db: Session, c: A.Campaign) -> dict:
         if f: x[f] += n
         x["spend"] += int(cost)
     refunded = int(db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(A.AdWalletEntry.campaign_id == c.id, A.AdWalletEntry.kind == "refund")) or 0)
-    return {**cmp_json(c), **CR.extended(db, c), "reach": reach, "reachNote": "Unique signed-in viewers (deduplicated).", "refunded": refunded, "byDay": list(days.values()),
+    extra = {"appInstalls": _AI.funnel(db, c)} if c.objective == "app_installs" else {}
+    return {**cmp_json(c), **CR.extended(db, c), **extra, "reach": reach, "reachNote": "Unique signed-in viewers (deduplicated).", "refunded": refunded, "byDay": list(days.values()),
             "metricsNote": "Impressions count once per viewer per hour; clicks, views and completions once per viewer per day. Completions are never charged."}
 
 @router.get("/business/campaigns/{cid}/report")
