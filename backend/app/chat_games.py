@@ -43,6 +43,7 @@ def _shape(g: dict) -> dict:
     if not isinstance(out.get("modes"), list): out["modes"] = _modes(out)
     if not isinstance(out.get("rules"), list):
         r = out.get("rules"); out["rulesDetail"] = r; out["rules"] = [str(x) for x in (r.values() if isinstance(r, dict) else [])]
+    if "built" not in out and out.get("group") == "r77": out["built"] = out["id"] not in RETIRED   # J1v2: the R77 games ship their app screens; retired ones never
     return out
 REG = {g["id"]: g for g in REGISTRY}
 for _g in REGISTRY: BASE["features"].setdefault(f"game_{_g['id']}", False)     # each game OFF until the admin says exactly true
