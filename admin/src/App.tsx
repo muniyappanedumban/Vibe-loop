@@ -3245,7 +3245,7 @@ type TicketRow = { id: string; ticket: string; category: string; targetType: str
   reporter: { id: string; handle: string; name: string } | null; target: { label: string; userId: string; [k: string]: unknown } | null;
   history: { at: number; by: string; status: string | null; note?: string | null; action?: string | null; result?: string | null; public?: string | null }[]; sla?: TicketSla };
 type TicketList = { items: TicketRow[]; counts: Record<string, number>; urgentOpen: number; overdue?: number };
-/** IT Rules 2021 grievance timers from the API (ack 24h; resolve 15d, removal 72h, intimate imagery 24h). */
+/** IT Rules 2021 grievance timers from the API (ack 24h; resolve 15d, removal 72h, intimate imagery 2h, legal orders 3h). */
 type TicketSla = { ackDueAt: number; ackAt: number | null; resolveDueAt: number; resolvedAt: number | null; ackOverdue: boolean; resolveOverdue: boolean; windowHours: number };
 const slaLate = (t: TicketRow) => !!t.sla && !['actioned', 'closed'].includes(t.status) && (t.sla.ackOverdue || t.sla.resolveOverdue);
 const SU_CATS = ['harassment', 'violation', 'complaint', 'collab_dispute', 'scam', 'impersonation', 'self_harm', 'grievance', 'intimate_imagery', 'child_safety', 'legal_order', 'account_recovery', 'other'];
@@ -3267,7 +3267,7 @@ function SpeakUpPage() {
         <select aria-label="status filter" value={st} onChange={e => setSt(e.target.value)}><option value="">Any status</option>{['open', 'reviewing', 'actioned', 'closed'].map(x => <option key={x} value={x}>{cap(x)}</option>)}</select>
         <label className="row"><input type="checkbox" checked={late} onChange={e => setLate(e.target.checked)} /> Overdue only{q.data?.overdue ? <Pill tone="red">{q.data.overdue}</Pill> : null}</label></div>
       <LegalOrderForm onDone={q.reload} />
-      <p className="note">Grievance timers (IT Rules 2021): acknowledge within 24 h · resolve within 15 days · content-removal requests within 72 h · intimate or morphed imagery within 24 h. The first staff update counts as the acknowledgement.</p>
+      <p className="note">Grievance timers (IT Rules 2021): acknowledge within 24 h · resolve within 15 days · content-removal requests within 72 h · intimate or morphed imagery within 2 h · court or government orders within 3 h (2026 amendment). The first staff update counts as the acknowledgement.</p>
     </Card>
     <Gate rs={[q]}>{() => <div className="grid sugrid">
       <Card title={`Queue · ${q.data!.items.length}`} className="suq">
@@ -3280,7 +3280,7 @@ function SpeakUpPage() {
     </div>}</Gate>
   </>;
 }
-/** Court / government takedown order → urgent ticket with a 36-hour clock (IT Rules 2021, Rule 3(1)(d)). */
+/** Court / government takedown order → urgent ticket with a 3-hour clock (IT Rules 2021 Rule 3(1)(d), amended 2026). */
 function LegalOrderForm({ onDone }: { onDone: () => void }) {
   const { run, busy } = useAct();
   const [open, setOpen] = useState(false);
@@ -3288,7 +3288,7 @@ function LegalOrderForm({ onDone }: { onDone: () => void }) {
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value });
   if (!open) return <div className="row mt"><button className="btn sm ghost" onClick={() => setOpen(true)}>Record a legal / government order</button></div>;
   const ok = v.authority.trim().length >= 3 && v.reference.trim().length >= 2 && /^\d{4}-\d{2}-\d{2}$/.test(v.orderDate) && v.targetId.trim();
-  return <div className="mt"><span className="lbl">Legal order (36-hour deadline)</span>
+  return <div className="mt"><span className="lbl">Legal order (3-hour deadline)</span>
     <div className="row"><input aria-label="issuing authority" placeholder="Authority (court, MeitY s69A, police cyber cell…)" value={v.authority} onChange={set('authority')} />
       <input aria-label="order reference" placeholder="Reference no." value={v.reference} onChange={set('reference')} />
       <input aria-label="order date" type="date" value={v.orderDate} onChange={set('orderDate')} /></div>

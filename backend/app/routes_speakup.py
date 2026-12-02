@@ -38,10 +38,10 @@ PRIORITY_RANK = {"urgent": 0, "high": 1, "normal": 2}
 DAILY_CAP = 20
 # India IT Rules 2021, Rule 3(2) (+ 2022 amendment): acknowledge every grievance within 24 hours; dispose of it within 15 days;
 # requests to remove unlawful content within 72 hours; content showing a person's private area / nudity / sexual act or
-# impersonation in morphed images ("intimate_imagery") must be removed within 24 hours of the complaint.
+# impersonation in morphed images ("intimate_imagery") must be removed within 2 hours of the complaint (2026 amendment).
 HOUR = 3_600_000
 ACK_MS = 24 * HOUR
-RESOLVE_MS = {"intimate_imagery": 24 * HOUR, "child_safety": 24 * HOUR, "legal_order": 36 * HOUR}  # Rule 3(1)(d): act on a court/government order within 36 hours
+RESOLVE_MS = {"intimate_imagery": 2 * HOUR, "child_safety": 24 * HOUR, "legal_order": 3 * HOUR}  # IT (Amendment) Rules 2026, in force 20 Feb 2026: a court/government order (Rule 3(1)(d)) within 3 hours (was 36); non-consensual intimate imagery within 2 hours (was 24). R125 row 9
 REMOVAL_MS = 72 * HOUR; DEFAULT_RESOLVE_MS = 15 * 24 * HOUR
 REMOVAL_CATS = {"harassment", "violation", "scam", "impersonation"}
 DONE = ("actioned", "closed")
@@ -209,7 +209,7 @@ class LegalOrderIn(BaseModel):
 
 @router.post("/admin/speakup/legal-order")
 def legal_order(b: LegalOrderIn, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
-    """Record a takedown order from a court or the government as an urgent ticket with a 36-hour clock (IT Rules 2021, Rule 3(1)(d)).
+    """Record a takedown order from a court or the government as an urgent ticket with a 3-hour clock (IT Rules 2021 Rule 3(1)(d) as amended in 2026).
     The staff member who files it is the 'reporter'; act on it with the normal ticket actions (remove content / suspend)."""
     import re
     if any(not re.match(r"^(/media/[\w.-]+|https://\S{1,290})$", e) for e in b.evidence): raise HTTPException(400, "Evidence must be uploaded media (/media/…) or https links")
