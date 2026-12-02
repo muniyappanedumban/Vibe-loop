@@ -83,3 +83,41 @@ def test_misuse_fails_loudly(client):
         h = hidden_private(db, db.get(M.User, "usr_riya"))
         for bad in (lambda: bool(h), lambda: len(h), lambda: list(h), lambda: {"x"} | h, lambda: h - {"x"}):
             with pytest.raises(TypeError): bad()
+
+
+def test_is_private_and_private_rows_agree(client):
+    """vibeloop2 NIT on b9b7bb32c: the per-person check and the SQL check give the same answer, so the two paths can't drift."""
+    from sqlalchemy import select
+    from app import models as M
+    from app.db import SessionLocal
+    from app.private_account import is_private, private_rows
+    cases = {"pr_pub": ({}, {}), "pr_priv": ({}, {"privacy": {"privateAccount": True}}), "pr_soc": ({"social_private": True}, {}),
+             "pr_off": ({}, {"privacy": {"privateAccount": False}}), "pr_badpv": ({}, {"privacy": "yes"}), "pr_badflag": ({}, {"privacy": {"privateAccount": "x"}}),
+             "pr_leave": ({"birthDate": "1990-01-01"}, {"privacy": {"privateAccount": True}})}
+    with SessionLocal() as db:
+        for i, (prof, soc) in cases.items():
+            u = db.get(M.User, i) or M.User(id=i, handle="@" + i, name=i, email=i + "@t.test", password_hash="x"); u.profile, u.social = prof, soc; db.merge(u)
+        db.commit()
+        sql = set(db.scalars(select(M.User.id).where(M.User.id.in_(cases), private_rows())))
+        py = {i for i in cases if is_private(db.get(M.User, i))}
+    assert sql == py, (sorted(sql), sorted(py))
+
+
+def test_hidden_authors_matches_the_one_by_one_rule(client):
+    """vibeloop6: HiddenAuthors.load (SQL) == the per-person rule (is_private and not followed, or leaving) for private, public, leaving, followed."""
+    from app import models as M
+    from app.db import SessionLocal
+    from app.leaving import LIST, leaving
+    from app.private_account import is_private
+    from app.routes_v6 import HiddenAuthors
+    me = "ha_me"; people = {"ha_pub": {}, "ha_priv": {"privacy": {"privateAccount": True}}, "ha_privf": {"privacy": {"privateAccount": True}}, "ha_leave": {}}
+    with SessionLocal() as db:
+        for i, soc in {me: {}, **people}.items():
+            u = db.get(M.User, i) or M.User(id=i, handle="@" + i, name=i, email=i + "@t.test", password_hash="x"); u.social, u.profile = soc, {}; db.merge(u)
+        db.flush()
+        if not db.get(M.Edge, (me, "follow", "ha_privf")): db.add(M.Edge(user_id=me, kind="follow", target="ha_privf"))
+        if not db.get(M.KV, (LIST, "ha_leave")): db.add(M.KV(ns=LIST, key="ha_leave", value={}))
+        db.commit()
+        h = HiddenAuthors(db, db.get(M.User, me)).load(people)
+        one = {i for i in people if leaving(db.get(M.User, i)) or i == "ha_leave" or (is_private(db.get(M.User, i)) and not db.get(M.Edge, (me, "follow", i)))}
+        assert {i for i in people if i in h} == one == {"ha_priv", "ha_leave"}
