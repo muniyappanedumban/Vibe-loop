@@ -160,6 +160,8 @@ from . import studio_jobs as _STJ  # R132 Studio tools: per-tool admin switches 
 BASE["studioTools"] = {k: dict(v) for k, v in _STJ.DEFAULT.items()}
 from . import remarks as _REM  # R114 Remarks: admin notes per screen / feature (features.remarks OFF)
 BASE["remarks"] = {k: dict(v) for k, v in _REM.DEFAULT.items()}
+BASE["features"]["location_consent"] = False  # R144: place at sign-in / switch for ads, opt-in (ad_location.py)
+BASE["features"]["location_precise"] = False  # R144: keep a precise point when the person chose precise
 BASE["features"]["short_id"] = False  # R138 A: 5-character public IDs (short_id.py)
 BASE["features"]["short_id_search"] = False  # R138 A: search by ID
 BASE["features"]["emergency_info"] = False  # R138 B: emergency info + break-glass (emergency.py)
