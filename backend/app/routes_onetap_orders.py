@@ -35,6 +35,21 @@ def on(db: Session, u: M.User, app: str) -> bool:
 def need(db: Session, u: M.User, app: str):
     if not on(db, u, app): raise HTTPException(404, "Not found")
 
+FINAL = ("delivered", "done", "cancelled", "refused")
+
+
+def _keep_days(db) -> int:
+    from .user_app import limit
+    return limit(db, "limits.onetapKeepDays", 90, 1, 3650)     # the owner may set the real number (NOT-DONE: retention to confirm)
+
+
+def partner_ref(app: str, uid: str) -> str:
+    """vibeloop5 LOW: the partner never gets our internal user id — a per-partner pseudonym, so partners can't correlate people across apps or with us."""
+    import hmac
+    from .config import JWT_SECRET
+    return hmac.new(f"onetap.{app}:{JWT_SECRET}".encode(), uid.encode(), hashlib.sha256).hexdigest()[:24]
+
+
 def may_move(old: str, new: str) -> bool: return new in RANK and RANK.get(old, 9) < 9 and RANK[new] > RANK[old]
 
 def out(o: O, text: bool = False) -> dict:
@@ -51,6 +66,7 @@ def take(db: Session, oid: str, a: Answer) -> O | None:
     o = db.get(O, oid, with_for_update=True, populate_existing=True)
     if not o: return None
     if may_move(o.state, a.state): o.state = a.state
+    if o.state in FINAL and o.purge_at is None: o.purge_at = M.now_ms() + _keep_days(db) * DAY   # vibeloop2 LOW-5: a finished order's text goes after the retention days
     here = u is not None and o.user_id == u.id and not (u.settings or {}).get("deletedAt")
     o.remote_ref = o.remote_ref or a.ref[:80]; o.total_minor, o.currency, o.updated_at = int(a.total_minor), a.currency[:3], M.now_ms()
     if here: o.text_enc = encrypt(a.text[:4000])
@@ -76,9 +92,9 @@ def place(app: App, b: PlaceIn, u: M.User = Depends(write_limit("post")), db: Se
         if o.asked_hash != h: raise HTTPException(409, "This was already sent with other contents. Nothing new was placed.")
         return out(o, True)
     audit(db, u.handle, "onetap.place", f"{app} {got}"); db.commit()      # it exists before the other server hears of it
-    try: a = c.place(key=b.key, user=uid, items=b.items, agreed_total=b.agreedTotal, currency=b.currency)
+    try: a = c.place(key=b.key, user=partner_ref(app, uid), items=b.items, agreed_total=b.agreedTotal, currency=b.currency)
     except (Refused, Changed) as e:
-        db.rollback(); db.execute(update(O).where(O.id == got, O.state == "unknown").values(state="refused", updated_at=M.now_ms())); db.commit()
+        db.rollback(); db.execute(update(O).where(O.id == got, O.state == "unknown").values(state="refused", updated_at=M.now_ms(), purge_at=M.now_ms() + _keep_days(db) * DAY)); db.commit()
         raise HTTPException(409, {"message": str(e), **({"total": e.total_minor, "currency": e.currency} if isinstance(e, Changed) else {})})
     except Exception as e:
         db.rollback(); log.error("onetap %s: no answer (%s)", app, type(e).__name__); o = db.get(O, got, populate_existing=True); return out(o) if o else {"id": got, "state": "gone"}      # unknown: asked by its key

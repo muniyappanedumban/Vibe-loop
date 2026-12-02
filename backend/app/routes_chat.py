@@ -297,7 +297,7 @@ def reset_chat_looks(u: M.User = Depends(current_user), db: Session = Depends(ge
     """CAT10K M002 theme reset: clear my wallpaper and bubble theme in every chat (only my view changes)."""
     from .catalog10k import require_on; require_on(db, "00191", "hush")   # M002 Hush appearance · Theme reset
     n = 0
-    for c in db.scalars(select(M.Conv).where(M.has_member(M.Conv.members, u.id))).all():
+    for c in db.scalars(select(M.Conv).where(M.has_member(M.Conv.members, u.id)).limit(5000)).all():   # vibeloop2 LOW-4: bounded
         st = (c.state or {}).get(u.id) or {}
         if st.get("wallpaper") or st.get("theme"): set_state(c, u.id, wallpaper=None, theme=None); n += 1
     db.commit(); return {"reset": n}

@@ -140,3 +140,13 @@ def test_orders_whose_time_is_over_lose_person_and_text(world):
     c, h, uid, f = world; i = c.post("/onetap/food/orders", headers=h, json=BODY).json()["id"]
     with SessionLocal() as s: s.get(O, i).purge_at = M.now_ms() - 1; s.commit(); R.purge(s)
     with SessionLocal() as s: o = s.get(O, i); assert (o.user_id, o.text_enc, o.purge_at) == (None, None, None)
+
+
+def test_partner_gets_a_pseudonym_not_our_id_and_finished_orders_get_a_purge_date(world):
+    """vibeloop5 LOW: a per-partner pseudonym goes to the partner. vibeloop2 LOW-5: a finished order gets purge_at."""
+    c, h, uid, f = world
+    f.answer = K.Answer("R1", "done", 13000, "INR", "t")
+    i = c.post("/onetap/food/orders", headers=h, json=BODY).json()["id"]
+    sent = f.calls[-1]["user"]
+    assert sent != uid and sent == R.partner_ref("food", uid) and R.partner_ref("ride", uid) != sent
+    with SessionLocal() as s: assert s.get(O, i).purge_at is not None

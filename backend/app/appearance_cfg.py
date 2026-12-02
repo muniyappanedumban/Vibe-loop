@@ -18,7 +18,7 @@ DEFAULT = {
     "modes": {"social": ["light", "dark", "system"], "chat": ["light", "dark", "system"]},   # "schedule" is offered only once an admin adds it
     "amoled": {"enabled": False},                     # pure-black dark variant; the switch people see is features.amoledTheme (R90 Black)
     "schedule": {"from": "19:00", "to": "07:00"},     # when "schedule" mode turns dark
-    "split": True,
+    "split": False,                                   # vibeloop7: separate Glow/Hush controls only once an admin turns split on (off = today)
     "defaults": {"social": "light", "chat": "system"},
     "wallpapers": {
         "enabled": False,                               # R114 port: OFF until an admin turns chat wallpapers on
