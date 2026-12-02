@@ -64,7 +64,7 @@ def test_loop_members_and_names(world):
 
 def test_live_questions_hide_the_leaving_but_not_from_themselves(world):
     from app.routes_live import _q_out
-    items = [{"id": "q1", "text": "a", "by": GONE, "up": []}, {"id": "q2", "text": "b", "by": OPEN, "up": []}]
+    items = [{"id": "q1", "text": "a", "by": GONE, "up": [], "answered": False, "at": 1}, {"id": "q2", "text": "b", "by": OPEN, "up": [], "answered": False, "at": 2}]
     with SessionLocal() as db:
         seen = {q["id"] for q in _q_out(items, OPEN, db)}; own = {q["id"] for q in _q_out(items, GONE, db)}
     assert seen == {"q2"} and "q1" in own
