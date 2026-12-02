@@ -6,7 +6,7 @@ look only where its text stays readable."""
 import copy
 
 NAMES = ("stage", "tiles", "aura")
-DEFAULT = {"stage": False, "tiles": False, "aura": False, "default": "stage", "userChoice": True}
+DEFAULT = {"stage": False, "tiles": False, "aura": False, "default": "current", "userChoice": True}   # owner: today's look stays the default
 
 
 def _t(primary, secondary, accent, bg, surface, ink, nav, border, dark, radius="round", type=None, **kw):

@@ -92,3 +92,10 @@ def test_four_designs_tiles_and_current():   # owner 2 Dec: today's look + Stage
     d = _theme({"designs": {"tiles": True, "default": "current"}})["theme"]["designs"]
     assert list(d["looks"]) == ["tiles"] and d["default"] == "current" and d["userChoice"] is True
     assert D.validate({"default": "current"}) is None and D.validate({"default": "nope"})
+
+
+def test_turning_one_design_on_keeps_todays_look_as_default():   # vibeloop4 read: owner rule
+    assert D.DEFAULT["default"] == "current"
+    for n in D.NAMES:
+        d = _theme({"designs": {n: True}})["theme"]["designs"]
+        assert d["default"] == "current" and d["userChoice"] is True and list(d["looks"]) == [n]
