@@ -254,7 +254,12 @@ def _scrub(t: str) -> str:
     return _PHONE.sub("•••", _EMAIL.sub("•••", t or ""))
 
 
-def minimise(module: str | None, kind: str, title: str, body: str, data: dict | None) -> tuple[str, str, dict]:
+GLOW_WORDS = {"like": "New like", "reaction": "New reaction", "comment": "New comment", "mention": "You were mentioned", "follow": "New follower",
+              "follow_request": "New follow request", "follow_accepted": "Follow request accepted", "friend": "New friend request", "blink": "New Blink",
+              "post": "New post", "live": "A live has started"}
+
+
+def minimise(module: str | None, kind: str, title: str, body: str, data: dict | None, preview: bool = False) -> tuple[str, str, dict]:
     """R125: the one place a push is shaped before it goes to Expo. Hush (every module but social): body 'New message' (or 'Incoming call'), never the
     words; the title only as the person's own settings show it (sender, or 'VibeLoop' when they hide senders); the app fetches the rest by id after it opens. Glow: the line shown, with any email or phone number taken out. data: only ids and app hints."""
     d = data if isinstance(data, dict) else {}
@@ -264,7 +269,8 @@ def minimise(module: str | None, kind: str, title: str, body: str, data: dict | 
     if keep: out["params"] = keep
     if module not in (None, "social") and kind not in ALWAYS:      # the title is what the person chose to show (hush_gate: sender or 'VibeLoop'), never the words
         return _scrub(title)[:100] or "Hush", ("Incoming call" if CATEGORY.get(kind) == "calls" else "New message"), out
-    return _scrub(title)[:100], _scrub(body)[:180], out
+    if kind in ALWAYS or preview: return _scrub(title)[:100], _scrub(body)[:180], out
+    return "VibeLoop", GLOW_WORDS.get(kind) or "Something new for you", out      # R125 (vibeloop5 MED): no name, no user-written text leaves India unless the owner turns previews on
 
 
 def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False, module: str | None = None, _retrying: bool = False, strict: bool = False, line: dict | None = None, by: str | None = None) -> str:
@@ -310,7 +316,8 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
                     if kind == "addon" or gate == "private": title = "VibeLoop"  # add-on titles carry chat content; "private" hides the sender/chat too
         from .vault_privacy import push_text   # R114 port: a chat in someone's Hidden Vault is never named in a push
         title, body, data = push_text(db, uid, title, body, data)
-        title, body, data = minimise(module, kind, title, body, data)   # R125: what leaves for Expo's servers abroad: no message text, nothing beyond the shown line
+        from .user_app import setting as _setting
+        title, body, data = minimise(module, kind, title, body, data, bool(_setting(db, "privacy.pushPreview")))   # R125: what leaves for Expo's servers abroad: no message text, nothing beyond the shown line
         expo = [t for t in toks if t.provider == "expo"]
         for t in toks:
             if t.provider != "expo": db.add(M.PushSend(user_id=uid, kind=kind, provider=t.provider, status="skipped", error="FCM sending not configured — use Expo tokens"))

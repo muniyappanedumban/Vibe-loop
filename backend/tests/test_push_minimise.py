@@ -12,7 +12,7 @@ def test_only_push_py_talks_to_expo_and_every_send_is_minimised():
     src = pathlib.Path(P.__file__).read_text()
     assert src.count("httpx.post(EXPO_URL") == 2      # _send (shaped by minimise) and _farewell (fixed words, empty data)
     send = src[src.index("def _send(uid: str"):src.index("def _receipts(")]
-    assert send.index("minimise(module, kind, title, body, data)") < send.index("msgs = [")
+    assert send.index("minimise(module, kind, title, body, data") < send.index("msgs = [")
 
 
 def test_hush_carries_no_text_and_no_name():
@@ -22,11 +22,23 @@ def test_hush_carries_no_text_and_no_name():
     assert P.minimise("hush", "call", "Riya", "calling", {})[1] in ("Incoming call", "New message")
 
 
-def test_glow_keeps_its_line_without_contact_details():
-    t, b, d = P.minimise("social", "like", "Riya liked your post", "write me at riya@example.com or +91 98765 43210", {"route": "PostDetail", "params": {"id": "p_1"}, "email": "x@y.z"})
+def test_glow_says_only_what_happened_unless_previews_are_on():
+    canary = "CANARY-7d1f question about my exam"
+    t, b, d = P.minimise("social", "comment", "Riya commented", canary, {"route": "PostDetail", "params": {"id": "p_1"}})
+    assert (t, b) == ("VibeLoop", "New comment") and canary not in str((t, b, d))
+    t, b, _ = P.minimise("social", "addon", "Riya asked you", canary, {}); assert "CANARY" not in t + b and "Riya" not in t + b
+
+
+def test_the_setting_is_off_and_owner_level():
+    from app.user_app import BY_PATH
+    s = BY_PATH["privacy.pushPreview"]; assert s["default"] is False and s["module"] == "global"
+
+
+def test_glow_keeps_its_line_without_contact_details_when_previews_are_on():
+    t, b, d = P.minimise("social", "like", "Riya liked your post", "write me at riya@example.com or +91 98765 43210", {"route": "PostDetail", "params": {"id": "p_1"}, "email": "x@y.z"}, preview=True)
     assert t == "Riya liked your post" and "@" not in b and not re.search(r"\d{6,}", b.replace(" ", "")) and d == {"route": "PostDetail", "params": {"id": "p_1"}}
 
 
 def test_data_keeps_only_ids():
-    _, _, d = P.minimise("social", "x", "t", "b", {"route": "A B <script>", "params": {"id": "ok_1", "userId": "u" * 80, "name": "Riya"}, "kind": "like", "huge": "x" * 500})
+    _, _, d = P.minimise("social", "x", "t", "b", preview=True, data={"route": "A B <script>", "params": {"id": "ok_1", "userId": "u" * 80, "name": "Riya"}, "kind": "like", "huge": "x" * 500})
     assert d == {"params": {"id": "ok_1"}, "kind": "like"}
