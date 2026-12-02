@@ -112,7 +112,8 @@ def change_start(b: StartIn, req: Request, u: M.User = Depends(current_user), db
     _send(db, u.email, u.name, c1); _send(db, new, u.name, c2)
     from .v2common import mask_email
     out = {"sent": True, "current": mask_email(u.email), "new": mask_email(new), "expiresIn": CODE_TTL // 1000, "needsTotp": bool(u.totp_secret)}
-    if DEMO_OTP: out["demoCodes"] = {"current": c1, "new": c2}
+    if DEMO_OTP:
+        from .demo_codes import shown; out["demoCodes"] = {"current": shown(db, u, c1), "new": shown(db, u, c2)}
     return out
 
 class ConfirmIn(BaseModel):

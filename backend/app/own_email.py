@@ -46,7 +46,8 @@ def start(req: Request, u: M.User = Depends(current_user), sid: str | None = Dep
     audit(db, u.handle, "account.own_email_start", u.email.split("@")[-1]); to, mail, name = u.phone, u.email, u.name; db.commit()
     deliver(db, "sms", to, name, p); deliver(db, "email", mail, name, e, kind="own_email")
     out = {"sent": True, "phone": mask_phone(to), "email": mask_email(mail), "expiresIn": TTL_MS // 1000, "needsTotp": bool(u.totp_secret)}
-    if DEMO_OTP: out["demoCodes"] = {"phone": p, "email": e}
+    if DEMO_OTP:
+        from .demo_codes import shown; out["demoCodes"] = {"phone": shown(db, u, p), "email": shown(db, u, e)}   # R114 port: never a staff account's real code
     return out
 
 class ConfirmIn(BaseModel):

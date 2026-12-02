@@ -62,7 +62,8 @@ def issue_otp(db: Session, u: M.User | None, identifier: str, ip: str) -> dict:
             to = f"{bare_handle(identifier)[:1] or 'x'}***@{FAKE_DOMAINS[hsh[0] % len(FAKE_DOMAINS)]}"
     db.commit()
     if u: deliver(db, u, code, mail)
-    return sent_shape(to, code)
+    from .demo_codes import shown
+    return sent_shape(to, shown(db, u, code))
 
 def deliver(db: Session, u: M.User, code: str, to: str | None = None):
     """Email the code via MSG91 when the admin configured + enabled it; otherwise the demo code path (DEMO_OTP) is all there is."""

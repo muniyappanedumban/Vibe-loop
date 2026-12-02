@@ -782,7 +782,8 @@ def request_guardian_consent(b: GuardianIn, u: M.User = Depends(current_user), d
         res = msg91.send_email_otp(cfg, to=b.email.lower(), name=b.name, code=code)
         if not res["ok"]: log.warning("guardian code delivery failed: %s", res["message"])
     out = {**gc_json(db, u), "expiresIn": GC_CODE_TTL // 1000}
-    if DEMO_OTP: out["demoCode"] = code
+    if DEMO_OTP:
+        from .demo_codes import shown; out["demoCode"] = shown(db, u, code)
     return out
 
 class CodeIn(BaseModel): code: str = Field(pattern=r"^\d{6}$")
