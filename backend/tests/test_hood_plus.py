@@ -118,3 +118,11 @@ def test_old_events_are_pruned_and_leavers_dont_count(client, admin):
     assert client.post(f"/towns/{tid}/events/{e['id']}/rsvp", headers=two, json={"answer": "yes"}).json()["going"] == 1
     assert client.post(f"/towns/{tid}/leave", headers=two).json()["ok"]
     assert client.get(f"/towns/{tid}/events", headers=owner).json()["items"][0]["going"] == 0
+
+
+import pytest
+@pytest.mark.parametrize("t,bad", [("ASP.NET developer", 0), ("Socket.io and Node.js", 0), ("socket.io and node.js", 0), ("5 years experience.In Chennai", 0), ("Call me.Me too", 0),
+                                   ("B.Com graduate", 0), ("Rs. 500 per day", 0), ("shop.in", 1), ("http://x", 1), ("HTTPS://x", 1), ("www.x", 1), ("WWW.x", 1), ("visit http://x.example", 1)])
+def test_link_rule(t, bad):
+    from app.job_board import has_link
+    assert has_link(t) is bool(bad), t

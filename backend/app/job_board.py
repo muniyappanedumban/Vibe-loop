@@ -43,7 +43,12 @@ def _on(db: Session, u: M.User):
     if not feature(db, u, "jobs"): raise HTTPException(404, "Not available")
 
 
-URL = __import__("re").compile(r"(?i)\b(?:https?://|www\.)\S|\b[a-z0-9-]{2,}\.(?:com|in|net|org|io|app|me|co|ly|link|xyz|info|biz|example)\b")   # any link, as the docstring says
+import re as _re
+URL = _re.compile(r"(?i:\b(?:https?://|www\.)\S)|\b[a-z0-9-]{2,}\.(?:com|in|net|org|io|app|me|co|ly|link|xyz|info|biz|example)\b")   # any link; endings only in lowercase (people type links that way), so "ASP.NET" or "experience.In Chennai" pass
+TECH = _re.compile(r"(?i)\b(?:asp\.net|socket\.io|node\.js|vue\.js|react\.js|next\.js|express\.js|d3\.js|three\.js|ado\.net|vb\.net)\b")   # skill names that look like domains
+
+
+def has_link(t: str) -> bool: return bool(URL.search(TECH.sub(" ", t)))
 
 
 def _clean(*texts: str | None):
@@ -53,7 +58,7 @@ def _clean(*texts: str | None):
     for t in texts:
         if not t or not t.strip(): continue
         r = spam({"text": t})
-        if URL.search(t) or r["score"] >= 0.8 or {"a phone number", "a chat or short link", "money-scam words"} & set(r["why"]):
+        if has_link(t) or r["score"] >= 0.8 or {"a phone number", "a chat or short link", "money-scam words"} & set(r["why"]):
             raise HTTPException(422, "Please don't put links, phone numbers or payment requests here; people contact each other through the app.")
         if abuse({"text": t}).get("score", 0) >= 0.8: raise HTTPException(422, "Please rephrase: this text looks abusive.")
 
