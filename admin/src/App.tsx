@@ -1256,7 +1256,7 @@ type ThemeMod = Record<string, string>;
 type Preset = ThemeMod & { key: string; default: boolean };
 const THEME_COLORS: Record<string, string[]> = { social: ['primary', 'secondary', 'tertiary', 'accent', 'bg', 'surface', 'ink'], chat: ['primary', 'secondary', 'accent', 'bg', 'surface', 'ink'] };
 /** Mirrors THEME_PRESETS defaults in backend/app/config_resolver.py (base theme). */
-CFG_DEFAULTS.designs = { stage: false, tiles: false, aura: false, default: 'current', userChoice: true };
+CFG_DEFAULTS.designs = { stage: false, tiles: false, aura: false, saffron: false, clean: false, midnight: false, default: 'current', userChoice: true };
 CFG_DEFAULTS.theme = {
   social: { preset: 'studio', primary: '#5B4CF5', secondary: '#7C6CFF', tertiary: '#A99BFF', accent: '#D4FF3F', bg: '#F5F5F7', surface: '#FFFFFF', ink: '#0A0A0F', navStyle: 'pill', radius: 'soft', density: 'comfy' },
   chat: { preset: 'mono', primary: '#0D9488', secondary: '#0EA5A0', accent: '#FF6B4A', bg: '#F3F6F6', surface: '#FFFFFF', ink: '#0B1416', navStyle: 'dock', radius: 'soft', density: 'comfy' },
@@ -1450,11 +1450,11 @@ function ThemesPage() {
   </>}</Gate>;
 }
 
-/** The four app designs (owner 2 Dec): today's look plus 1 Stage, 2 Tiles, 3 Aura (backend/app/designs.py). All off = today's look. */
+/** The seven app designs (owner 2 Dec): today's look plus 1 Stage, 2 Tiles, 3 Aura, 4 Saffron, 5 Clean light, 6 Midnight; each light and dark (backend/app/designs.py). All off = today's look. */
 function DesignsCard({ e }: { e: LE }) {
   const own: J = e.draft.designs ?? {}; const eff: J = { ...CFG_DEFAULTS.designs, ...(e.inherited.designs ?? {}), ...own }; const dis = e.isLang;
   const set = (k: string, v: boolean | string) => e.upd(d => { d.designs = { ...(d.designs ?? {}), [k]: v }; });
-  const NAMES = [['stage', '1 Stage'], ['tiles', '2 Tiles'], ['aura', '3 Aura']] as const; const on = NAMES.filter(([k]) => eff[k]);
+  const NAMES = [['stage', '1 Stage'], ['tiles', '2 Tiles'], ['aura', '3 Aura'], ['saffron', '4 Saffron'], ['clean', '5 Clean light'], ['midnight', '6 Midnight']] as const; const on = NAMES.filter(([k]) => eff[k]);
   return <Card title="App designs" extra={<Src set={!!e.draft.designs} />}>
     <p className="small">Today's look is always there. Switch each new design on or off.</p>
     {NAMES.map(([k, l]) => <label key={k} className="row"><input type="checkbox" checked={!!eff[k]} disabled={dis} onChange={x => set(k, x.target.checked)} /> {l}</label>)}

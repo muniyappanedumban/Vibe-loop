@@ -1,3 +1,5 @@
+import { motionStyle } from '../theme/designMotion';
+import { design } from '../theme/designs';
 import { t as $t } from './config';
 import { DUR, SPRING } from '../theme/motionTokens';
 // #103 Motion kit — one place for the app's movement. Built on React Native Animated with the native driver (60 fps,
@@ -162,12 +164,13 @@ import { fxShouldRun } from './fxRule';
 export function Fx({ on, kind, trigger, loop, changesOnly = false, children, style }: { on: boolean; kind: FxKind; trigger?: unknown; loop?: boolean; changesOnly?: boolean; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   const v = useRef(new Animated.Value(on && !changesOnly ? 0 : 1)).current; const seen = useRef<{ mounted: boolean; prev: unknown }>({ mounted: false, prev: trigger });
   const looping = loop ?? (kind === 'sway' || kind === 'float' || kind === 'nudge');
+  const ms = motionStyle(design());   // R110: how this design draws the motion (no design = today's)
   useEffect(() => {
     const run_ = fxShouldRun(changesOnly, seen.current.mounted, seen.current.prev, trigger); seen.current = { mounted: true, prev: trigger };
     if (!on || !run_) { v.setValue(1); return; }
     v.setValue(0);
-    const run = kind === 'pop' || kind === 'stamp' ? Animated.spring(v, { toValue: 1, useNativeDriver: ND, speed: 16, bounciness: kind === 'stamp' ? 6 : 12 })
-      : Animated.timing(v, { toValue: 1, duration: looping ? DUR.story : kind === 'wobble' ? DUR.wobble : DUR.base, easing: looping ? Easing.inOut(Easing.sin) : Easing.out(Easing.cubic), useNativeDriver: ND });
+    const run = kind === 'pop' || kind === 'stamp' ? Animated.spring(v, { toValue: 1, useNativeDriver: ND, speed: ms.speed, bounciness: kind === 'stamp' ? Math.min(6, ms.bounce) : ms.bounce })
+      : Animated.timing(v, { toValue: 1, duration: looping ? DUR.story : kind === 'wobble' ? DUR.wobble : ms.ms ?? DUR.base, easing: looping ? Easing.inOut(Easing.sin) : Easing.out(Easing.cubic), useNativeDriver: ND });
     if (looping) { const l = Animated.loop(Animated.sequence([run, Animated.timing(v, { toValue: 0, duration: DUR.story, easing: Easing.inOut(Easing.sin), useNativeDriver: ND })])); l.start(); return () => l.stop(); }
     run.start();
   }, [on, trigger]);
@@ -175,11 +178,11 @@ export function Fx({ on, kind, trigger, loop, changesOnly = false, children, sty
   if (!on) return <Animated.View style={style}>{children}</Animated.View>;
   const t: any[] = []; let opacity: any = 1;
   switch (kind) {
-    case 'pop': t.push({ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }); break;
+    case 'pop': t.push({ scale: v.interpolate({ inputRange: [0, 1], outputRange: [ms.popFrom, 1] }) }); break;
     case 'stamp': t.push({ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1.6, 1] }) }); opacity = v; break;
-    case 'rise': t.push({ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }); opacity = v; break;
+    case 'rise': t.push(ms.depth ? { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) } : { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [ms.rise, 0] }) }); opacity = v; break;
     case 'drop': t.push({ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-24, 0] }) }); opacity = v; break;
-    case 'slide': t.push({ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }); opacity = v; break;
+    case 'slide': t.push(ms.depth ? { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) } : { translateX: v.interpolate({ inputRange: [0, 1], outputRange: [ms.slide, 0] }) }); opacity = v; break;
     case 'wobble': t.push({ translateX: v.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, -6, 5, -3, 0] }) }); break;
     case 'sway': t.push({ rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['-8deg', '8deg'] }) }); break;
     case 'nudge': t.push({ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) }); break;

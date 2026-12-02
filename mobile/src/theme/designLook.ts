@@ -6,5 +6,16 @@ export function cardLook(d: DesignName | null | undefined, dark: boolean): ViewS
   if (d === 'stage') return { borderWidth: 0, borderRadius: 28, shadowColor: '#070A1A', shadowOpacity: dark ? 0.5 : 0.16, shadowRadius: 22, shadowOffset: { width: 0, height: 12 }, elevation: 6 };
   if (d === 'tiles') return { borderWidth: 0, borderRadius: 22, shadowOpacity: 0, elevation: 0 };
   if (d === 'aura') return { borderWidth: 1, borderRadius: 30, borderColor: dark ? 'rgba(255,255,255,0.17)' : 'rgba(255,255,255,0.85)', backgroundColor: dark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.62)', shadowColor: '#1B2A7A', shadowOpacity: dark ? 0 : 0.08, shadowRadius: 18, shadowOffset: { width: 0, height: 8 } };
+  if (d === 'saffron') return { borderWidth: 1.5, borderRadius: 8, borderColor: dark ? '#3A2A1C' : '#EADBC8', shadowOpacity: 0, elevation: 0 };
+  if (d === 'clean') return { borderWidth: 1, borderRadius: 16, borderColor: dark ? '#2A303A' : '#E5E7EB', shadowOpacity: 0, elevation: 0 };
+  if (d === 'midnight') return { borderWidth: 1, borderRadius: 24, borderColor: dark ? '#222A45' : '#D6DCEB', shadowColor: '#0E7490', shadowOpacity: dark ? 0.35 : 0.1, shadowRadius: 16, shadowOffset: { width: 0, height: 6 } };
   return null;
 }
+/** R110: the screen's backdrop: Stage glows from its photo colours, Aura is a soft wash; others (and today) keep the flat ground. */
+export function ambientFor(d: DesignName | null | undefined, dark: boolean): string[] | null {
+  if (d === 'stage') return dark ? ['#0A0E24', '#06070D', '#1A0F22'] : ['#EEF1FB', '#F4F5F9', '#F7EEF4'];
+  if (d === 'aura') return dark ? ['#13113A', '#0B0A1C', '#1E1032'] : ['#E4EAFF', '#EEF0FB', '#F1E8FF'];
+  return null;
+}
+/** Which Glow tab bar to draw: Stage, Tiles or Aura have their own; else null (today's bar, or a design with only tokens). */
+export const barFor = (d: DesignName | null | undefined): 'stage' | 'tiles' | 'aura' | null => (d === 'stage' || d === 'tiles' || d === 'aura' ? d : null);

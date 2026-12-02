@@ -13,7 +13,7 @@ def test_off_by_default_and_the_theme_is_unchanged():
 
 def test_every_combination_of_switches():
     import itertools
-    for flags in itertools.product((True, False), repeat=3):
+    for flags in itertools.product((True, False), repeat=len(D.NAMES)):
         for df in (*D.NAMES, "current"):
             for uc in (True, False):
                 d = _theme({"designs": {**dict(zip(D.NAMES, flags)), "default": df, "userChoice": uc}})["theme"].get("designs")
@@ -88,7 +88,7 @@ def test_resolved_looks_never_share_dicts_with_LOOKS():   # vibeloop2 read
 
 
 def test_four_designs_tiles_and_current():   # owner 2 Dec: today's look + Stage, Tiles, Aura, each on/off
-    assert D.NAMES == ("stage", "tiles", "aura") and D.DEFAULT["tiles"] is False
+    assert D.NAMES == ("stage", "tiles", "aura", "saffron", "clean", "midnight") and D.DEFAULT["tiles"] is False and D.DEFAULT["saffron"] is False
     d = _theme({"designs": {"tiles": True, "default": "current"}})["theme"]["designs"]
     assert list(d["looks"]) == ["tiles"] and d["default"] == "current" and d["userChoice"] is True
     assert D.validate({"default": "current"}) is None and D.validate({"default": "nope"})
@@ -99,3 +99,32 @@ def test_turning_one_design_on_keeps_todays_look_as_default():   # vibeloop4 rea
     for n in D.NAMES:
         d = _theme({"designs": {n: True}})["theme"]["designs"]
         assert d["default"] == "current" and d["userChoice"] is True and list(d["looks"]) == [n]
+
+
+def test_every_design_has_light_and_dark_with_readable_text():   # owner 2 Dec: each design light and dark
+    for n, look in D.LOOKS.items():
+        for m in ("social", "chat"):
+            t = look[m]; dk = t["dark"]
+            assert R.contrast(t["ink"], t["bg"]) >= 7 and R.contrast(dk["ink"], dk["bg"]) >= 7, (n, m)
+            assert dk["bg"] != t["bg"], (n, m)
+
+
+def test_buttons_and_primary_text_are_readable_in_light_mode():
+    """LIGHT mode only (vibeloop2 read). Dark mode primary-as-text is NOT checked here: it fails for every design, today's look
+    included, and needs a design decision (a lighter dark-mode text-primary token): bucket R110 item "dark-mode text-primary"."""
+    for n, look in D.LOOKS.items():
+        for m in ("social", "chat"):
+            t = look[m]
+            assert R.contrast("#FFFFFF", t["primary"]) >= 4.5, (n, m, "button")
+            assert R.contrast(t["primary"], t["bg"]) >= 4.5, (n, m, "primary text, light")
+            assert R.contrast(t["primary"], t["surface"]) >= 4.5, (n, m, "primary text on cards, light")
+
+
+import pytest
+
+
+@pytest.mark.xfail(strict=True, reason="R110 bucket: dark-mode text-primary token not built yet; primary-as-text on the dark ground is 1.6-3.8:1")
+def test_primary_text_in_dark_mode():
+    for n, look in D.LOOKS.items():
+        for m in ("social", "chat"):
+            t = look[m]; assert R.contrast(t["primary"], t["dark"]["bg"]) >= 4.5, (n, m)

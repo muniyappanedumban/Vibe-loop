@@ -3,8 +3,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ModTheme, Theme } from './applyTheme';
 
-export type DesignName = 'stage' | 'tiles' | 'aura';   // owner 2 Dec: four designs = today's look ('current') + these three
-export const DESIGN_NAMES: readonly DesignName[] = ['stage', 'tiles', 'aura'];
+export type DesignName = 'stage' | 'tiles' | 'aura' | 'saffron' | 'clean' | 'midnight';   // owner 2 Dec: four designs = today's look ('current') + these three
+export const DESIGN_NAMES: readonly DesignName[] = ['stage', 'tiles', 'aura', 'saffron', 'clean', 'midnight'];
 export type Designs = { default: DesignName | 'current'; userChoice: boolean; looks: Partial<Record<DesignName, { social: ModTheme; chat: ModTheme }>> };
 const KEY = 'vl.design';
 let choice: DesignName | 'current' | null = null; let current: DesignName | null = null;
