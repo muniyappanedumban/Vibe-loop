@@ -17,6 +17,8 @@ x-api-env: &api-env
   MASTER_KEY: ${MASTER_KEY:?set MASTER_KEY}
   AI_HASH_KEY: ${AI_HASH_KEY:?set AI_HASH_KEY}   # >=32 chars, distinct from every other secret; prod refuses to start otherwise
   MEDIA_LINK_KEY: ${MEDIA_LINK_KEY:?set MEDIA_LINK_KEY}   # >=32 chars, distinct from every other secret; signs media links
+  HMAC_ROOT_KEY: ${HMAC_ROOT_KEY:?set HMAC_ROOT_KEY}   # >=32 chars, distinct; root of per-purpose HMAC subkeys (HKDF)
+  HMAC_LEGACY_UNTIL: ${HMAC_LEGACY_UNTIL:-}   # unix time; set to deploy time + 7 days on the first deploy with HMAC_ROOT_KEY, then unset
   CORS_ORIGINS: https://${ADMIN_HOST}
   PUBLIC_API_URL: https://${API_HOST}
   SITE_URL: https://${WEB_HOST}
