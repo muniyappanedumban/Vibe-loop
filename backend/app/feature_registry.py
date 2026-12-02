@@ -70,6 +70,7 @@ META.update({"hoodPlus": ("core", "vibeloop8", "normal", [])})   # audit A: Hood
 META.update({"vibeLite": ("core", "vibeloop4", "normal", [])})   # Vibe Lite data saver: the app half is vibeloop4's, /me/media-prefs vibeloop8's
 META.update({"amoledTheme": ("core", "vibeloop4", "normal", [])})   # R90 Black (AMOLED) appearance choice
 META.update({"emojiSections": ("core", "vibeloop4", "normal", [])})   # R90 reaction picker section chips
+META.update({"smartFolders": ("hush", "vibeloop7", "normal", [])})   # audit-A H11 smart chat folders
 # Keys the app asks for and no server code does: ON today because nothing said OFF. Listed so that staff can switch them.
 APP_ONLY_ON = ("chatCopy", "emojiSuggest",   # chatExport left: OFF by default since R21 (config_resolver), until the font pack
                "hopBack", "outbox", "phrasebook", "quickPolish", "slashCommands", "smartChips")
