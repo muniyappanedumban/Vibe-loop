@@ -1,6 +1,7 @@
 import { authLook } from '../theme/authLook';
 import { design } from '../theme/designs';
 import { t as $t } from '../lib/config';
+import { profileLink } from '../lib/links';
 import { birthProblem, toIsoBirth, maskBirth } from '../lib/birthDate';
 import { Fx, useMotion } from '../lib/motion';
 import React, { useEffect, useRef, useState } from 'react';
@@ -162,7 +163,7 @@ export default function SignIn({ navigation, route }: any) {
             <Field label={$t("app.screens.SignIn.phone_number_email_or_id", "Phone number, email or @ID")} value={ident} onChangeText={setIdent} autoCapitalize="none" autoCorrect={false} placeholder="98765 43210 or you@example.com" autoComplete="username" />
           ) : (<>
             <Field label={$t("app.screens.SignIn.your_id_public_username", "Your @ID (public username)")} value={handle} onChangeText={t => setHandle(t.replace(/\s/g, '').toLowerCase())} autoCapitalize="none" autoCorrect={false} placeholder="@yourname" />
-            <Text style={[T.small, { marginTop: -6, marginBottom: 10, color: handle && (handleProblem(handle) || avail?.available === false) ? C.danger : C.inkSoft }]} accessibilityLiveRegion="polite">{handle ? handleProblem(handle) ?? (avail?.h === handle ? (avail.available ? `✓ @${handle.replace(/^@/, '')} is free` : avail.reason) : `dendo.one/@${handle.replace(/^@/, '')} — we'll confirm it's free when you sign up`) : 'Your @ID is public. Your sign-in stays private.'}</Text>
+            <Text style={[T.small, { marginTop: -6, marginBottom: 10, color: handle && (handleProblem(handle) || avail?.available === false) ? C.danger : C.inkSoft }]} accessibilityLiveRegion="polite">{handle ? handleProblem(handle) ?? (avail?.h === handle ? (avail.available ? `✓ @${handle.replace(/^@/, '')} is free` : avail.reason) : `${profileLink(handle).replace(/^https?:\/\//, '')} — we'll confirm it's free when you sign up`) : 'Your @ID is public. Your sign-in stays private.'}</Text>
             <Field label={$t("app.screens.SignIn.display_name", "Display name")} value={name} onChangeText={setName} placeholder={$t("app.screens.SignIn.riya_kapoor", "Riya Kapoor")} />
             <Field label={`Date of birth (DD-MM-YYYY) — you must be ${Math.max(18, safety?.minAge ?? 18)}+`} value={dob} onChangeText={t => setDob(maskBirth(t))} keyboardType="number-pad" placeholder="21-08-2004" />
             <Field label={$t("app.screens.SignIn.email_for_codes_recovery_never_shown", "Email (for codes & recovery — never shown)")} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder={$t("app.screens.SignIn.you_example_com", "you@example.com")} />

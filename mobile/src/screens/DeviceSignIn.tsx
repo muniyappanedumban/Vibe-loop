@@ -1,4 +1,4 @@
-// Sign in on another device without SMS or email (server: dendo-ea, device-login branch on top of #137).
+// Sign in on another device without SMS or email (server: server lane, device-login branch on top of #137).
 //  DeviceCode (Security → Sign in another device): a 6-digit code that changes every 60 s; type it on the new device
 //  together with your @ID. DeviceApprovals: requests from new devices ("Approve sign-in?") — approve or deny.
 import { t as $t } from '../lib/config';

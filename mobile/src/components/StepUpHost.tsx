@@ -1,4 +1,4 @@
-// Step-up prompt (dendo-01 #281): a sensitive request answered 401 {detail:{code:'step_up_required', scope, methods}}
+// Step-up prompt (server lane #281): a sensitive request answered 401 {detail:{code:'step_up_required', scope, methods}}
 // opens this sheet; the person confirms with password, authenticator code or an emailed code; lib/api retries once
 // with the X-Step-Up token. Cancel → the original request fails with the server's message.
 import { t as $t } from '../lib/config';

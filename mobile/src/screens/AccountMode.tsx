@@ -1,4 +1,4 @@
-// Account mode (dendo-01 #254, GET/PUT /me/account-mode): General / Professional / Organisation, which app you use
+// Account mode (server lane #254, GET/PUT /me/account-mode): General / Professional / Organisation, which app you use
 // (Hush, Glow or both — asked only until chosen), personal vs work context, and per-context notification scopes.
 // Raising privilege with an old sign-in returns 401 → ask for the password or authenticator code and resend.
 import { t as $t } from '../lib/config';

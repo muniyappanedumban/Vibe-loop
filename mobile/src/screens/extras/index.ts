@@ -26,7 +26,7 @@ Object.assign(ADDON_SCREENS, { DeviceCode, DeviceApprovals });
 import { FeedPrefs } from '../FeedPrefs';
 Object.assign(ADDON_SCREENS, { FeedPrefs });
 
-// Account mode (dendo-01 #254)
+// Account mode (server lane #254)
 import { AccountMode } from '../AccountMode';
 Object.assign(ADDON_SCREENS, { AccountMode });
 // Store: files you bought (#259)
@@ -105,7 +105,7 @@ Object.assign(ADDON_SCREENS, { MutedAndBlocked });
 import { SafeSearch } from '../SafeSearch';
 Object.assign(ADDON_SCREENS, { SafeSearch });
 ADDON_ENTRIES.push({ route: 'SafeSearch', title: 'Safe search', sub: 'Keep sensitive content out of search', icon: 'shield', module: 'glow', flag: 'glow.safeSearch' });
-// Duets (EM-13-052, API dendo-01 task/duet-dendo-01)
+// Duets (EM-13-052, API server lane the duet branch)
 import { Duet, DuetSettings } from '../Duet';
 Object.assign(ADDON_SCREENS, { Duet, DuetSettings });
 

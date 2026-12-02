@@ -65,7 +65,7 @@ export async function verifySignup(email: string, codes: { emailCode?: string; p
   const r = await call<any>('POST', '/auth/register/verify', withTicket({ email: email.trim(), ...codes }));
   return r.done === false ? r : loginStep(r);
 }
-/** Device sign-in (dendo-ea server, stacked on #137): a code shown on a signed-in device, or approve-by-push. */
+/** Device sign-in (server lane server, stacked on #137): a code shown on a signed-in device, or approve-by-push. */
 export async function deviceCodeLogin(handle: string, code: string) { return loginStep(await call<any>('POST', '/auth/device-code', { handle: handle.trim(), code })); }
 export const startDeviceApprove = (handle: string) => call<{ requestId: string; secret: string; expiresIn: number; pollAfter: number }>('POST', '/auth/device-approve', { handle: handle.trim() });
 export async function pollDeviceApprove(requestId: string, secret: string): Promise<{ status: 'pending' | 'denied' | 'expired' } | LoginStep> {
