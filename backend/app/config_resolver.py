@@ -151,6 +151,13 @@ THEME_DEFAULT = {"social": "studio", "chat": "mono"}
 BASE["theme"] = {m: {"preset": THEME_DEFAULT[m], **THEME_PRESETS[m][THEME_DEFAULT[m]]} for m in ("social", "chat")}
 from . import designs as _DES  # Stage / Aura, admin on/off
 BASE["designs"] = dict(_DES.DEFAULT)
+# R112 (owner, 4 Dec: "switch on what's ready"; list from vibeloop1): ON in the code defaults; staff can still turn each one OFF.
+# Left OFF on purpose: chatExport (a chat's messages, the other person's too, leave the platform as a file; also waits on the Indian-script font pack, R21).
+R112_ON = ("tabEditor", "amoledTheme", "emojiSections", "smartFolders", "catchUp", "commentThreads", "mentionSuggest", "shareProfileCard",
+           "silentMessages", "creatorHeart", "savedSearches", "topicFollow", "blinkRichReplies", "wellbeing", "adworks.ai", "adworks.learn", "gameRewards", "rewardBadge", "rewardSkin")
+R112_MOTION_ON = json.load(open(__import__("os").path.join(__import__("os").path.dirname(__file__), "data", "r112_motion_on.json")))   # vibeloop3's 199 proven web places
+BASE["motion"] = copy.deepcopy(BASE["motion"]); BASE["motion"]["places"].update(dict.fromkeys(R112_MOTION_ON, True))   # the other places keep their catalogue default
+BASE["designs"].update(dict.fromkeys(_DES.NAMES, True))   # R112: every look can be picked; default stays "current" and userChoice True, so nobody's look changes
 NAV_STYLES = {"social": {"pill", "dock"}, "chat": {"dock", "pill"}}
 THEME_ENUMS = {"radius": {"sharp", "soft", "round"}, "density": {"compact", "comfy"}}
 COLOR_KEYS = {"social": ["primary", "secondary", "tertiary", "accent", "bg", "surface", "ink"], "chat": ["primary", "secondary", "accent", "bg", "surface", "ink"]}
@@ -641,3 +648,5 @@ def user_overlay(cfg: dict, ul: dict) -> dict:
                 if v is False and k in cur: cur[k] = False
             out[part] = cur
     return out      # no limits: for some a lower value is looser (cooldowns, minimum ages), so a person's layer never touches them
+
+BASE["features"].update(dict.fromkeys(R112_ON, True))   # R112, last so no earlier default line puts them back OFF

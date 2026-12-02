@@ -22,7 +22,8 @@ def _heart(c, h, pid, cid):
     return next(x for x in c.get(f"/posts/{pid}/comments", headers=h).json()["items"] if x["id"] == cid)["creatorHeart"]
 
 
-def test_creator_heart_off_by_default(client, riya):
+def test_creator_heart_off_by_default(client, riya, monkeypatch):
+    import app.config_resolver as _CR; [monkeypatch.setitem(_CR.BASE["features"], _k, False) for _k in ("creatorHeart",)]   # R112 put these ON in BASE; this test checks the switch when OFF
     other = u(client, "u2"); pid, cid = _post_and_comment(client, riya, other)
     client.post(f"/comments/{cid}/like", headers=riya)
     assert _heart(client, other, pid, cid) is False

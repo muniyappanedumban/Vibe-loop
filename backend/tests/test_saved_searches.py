@@ -9,7 +9,8 @@ from tests.conftest import login
 def on(monkeypatch): monkeypatch.setitem(BASE["features"], "savedSearches", True)
 
 
-def test_off_by_default(client, riya):
+def test_off_by_default(client, riya, monkeypatch):
+    import app.config_resolver as _CR; [monkeypatch.setitem(_CR.BASE["features"], _k, False) for _k in ("savedSearches",)]   # R112 put these ON in BASE; this test checks the switch when OFF
     assert client.get("/me/saved-searches", headers=riya).status_code == 403
     assert client.post("/me/saved-searches", headers=riya, json={"q": "coffee"}).status_code == 403
 
