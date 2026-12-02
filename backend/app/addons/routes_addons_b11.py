@@ -175,7 +175,7 @@ def pin_feed(mood: str | None = Query(None, max_length=20), u: M.User = Depends(
     q = select(B11Pin).order_by(B11Pin.at.desc()).limit(120)
     if mood: q = q.where(B11Pin.mood == mood)
     bl = blocked_set(db, u)
-    rows = [p for p in db.scalars(q) if not hidden_from(db, u, p.user_id, bl)][:50]
+    rows = [p for p in __import__("app.leaving", fromlist=["pre"]).pre(bl, db.scalars(q)) if not hidden_from(db, u, p.user_id, bl)][:50]
     return {"moods": MOODS, "pins": [pin_json(db, p, u) for p in rows]}
 
 @router.get("/addons/b11/pins/top")
@@ -184,8 +184,9 @@ def pin_top(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.playlistPins", "Playlist Pins")
     rows = db.execute(select(B11PinSave.pin_id, func.count()).where(B11PinSave.at >= now_ms() - WEEK).group_by(B11PinSave.pin_id).order_by(func.count().desc()).limit(40)).all()
     bl = blocked_set(db, u); out = []
+    _pins = {p.id: p for p in db.scalars(select(B11Pin).where(B11Pin.id.in_([pid for pid, _ in rows] or [""])))}; bl.load(p.user_id for p in _pins.values())
     for pid, n in rows:
-        p = db.get(B11Pin, pid)
+        p = _pins.get(pid)
         if p and not hidden_from(db, u, p.user_id, bl): out.append({**pin_json(db, p, u), "weekSaves": n})
     return out[:10]
 
@@ -194,7 +195,7 @@ def pin_saved(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.playlistPins", "Playlist Pins")
     bl = blocked_set(db, u)
     rows = db.scalars(select(B11Pin).join(B11PinSave, B11PinSave.pin_id == B11Pin.id).where(B11PinSave.user_id == u.id).order_by(B11PinSave.at.desc()).limit(200)).all()
-    return [pin_json(db, p, u) for p in rows if not hidden_from(db, u, p.user_id, bl)]
+    rows = __import__("app.leaving", fromlist=["pre"]).pre(bl, rows); return [pin_json(db, p, u) for p in rows if not hidden_from(db, u, p.user_id, bl)]
 
 @router.post("/addons/b11/pins/{pid}/save")
 def pin_save(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -271,7 +272,7 @@ def game_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     following = set(followed_by(db, u.id))
     bl = blocked_set(db, u)
     rows = db.scalars(select(B11TruthGame).where(B11TruthGame.author_id.in_(following | {u.id})).order_by(B11TruthGame.at.desc()).limit(60)).all()
-    return [game_json(db, g, u) for g in rows if not hidden_from(db, u, g.author_id, bl)][:40]
+    rows = __import__("app.leaving", fromlist=["pre"]).pre(bl, rows, "author_id"); return [game_json(db, g, u) for g in rows if not hidden_from(db, u, g.author_id, bl)][:40]
 
 @router.get("/addons/b11/truths/{gid}")
 def game_get(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -351,7 +352,7 @@ def bucket_friends(u: M.User = Depends(current_user), db: Session = Depends(get_
     friends = set(friends_of(db, u.id))
     bl = blocked_set(db, u)
     rows = db.scalars(select(B11BucketItem).where(B11BucketItem.user_id.in_(friends)).order_by(B11BucketItem.at.desc()).limit(80)).all() if friends else []
-    return [bucket_json(db, i, u) for i in rows if not hidden_from(db, u, i.user_id, bl)][:50]
+    rows = __import__("app.leaving", fromlist=["pre"]).pre(bl, rows); return [bucket_json(db, i, u) for i in rows if not hidden_from(db, u, i.user_id, bl)][:50]
 
 class BucketIn(BaseModel): text: str = Field(min_length=3, max_length=120)
 @router.post("/addons/b11/bucket")
@@ -654,7 +655,8 @@ def so_matches(u: M.User = Depends(current_user), db: Session = Depends(get_db))
     q = select(M.User, func.coalesce(counts.c.n, 0)).outerjoin(counts, counts.c.uid == M.User.id).where(
         M.User.id != u.id, M.User.suspended == False, M.User.role == "creator", func.coalesce(counts.c.n, 0).between(lo, hi)).limit(80)  # noqa: E712
     bl = blocked_set(db, u); out = []
-    for t, n in db.execute(q).all():
+    _rows = db.execute(q).all(); bl.load(t.id for t, _ in _rows)
+    for t, n in _rows:
         if hidden_from(db, u, t.id, bl): continue
         out.append({"user": who(db, t.id), "followers": n})
     out.sort(key=lambda x: -x["followers"]); return out[:25]

@@ -105,6 +105,19 @@ class Away:
     __bool__ = __len__ = __iter__ = __or__ = __ror__ = __and__ = __rand__ = __sub__ = __rsub__ = _no
 
 
+def pre(lazy, rows, attr: str = "user_id") -> list:
+    """rows as a list, with lazy (Away/Blocked/Leaving/HiddenAuthors/Pending) loaded for their `attr` ids in one query first: a loop that then asks
+    `row.attr in lazy` costs no query per row. A plain set is left alone."""
+    rows = list(rows)
+    if hasattr(lazy, "load"): lazy.load(getattr(r, attr) for r in rows)
+    from .v2common import pending
+    pending(_db_of(lazy)).load(getattr(r, attr) for r in rows) if _db_of(lazy) is not None else None   # can_see asks pending() about the same people
+    return rows
+
+
+def _db_of(lazy): return getattr(lazy, "db", None)
+
+
 class Blocked(Away):
     """blocked_ids() asked about the people in hand (blocks either way, scheduled deletions, deactivated; never oneself)."""
     COND = staticmethod(lambda col, uid: blocked_sql(col, uid))

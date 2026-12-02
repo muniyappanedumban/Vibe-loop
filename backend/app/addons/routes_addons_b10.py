@@ -262,7 +262,7 @@ def relay_create(b: RelayIn, u: M.User = Depends(current_user), db: Session = De
 def relay_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_RELAY, "Twist Relay"); bl = blocked_ids(db, u.id); fl = following(db, u.id)
     rows = db.scalars(select(B10Relay).order_by(B10Relay.at.desc()).limit(60)).all()
-    js = [relay_json(db, r, u) for r in rows if can_view(db, r.owner_id, u, bl, fl)]
+    rows = __import__("app.leaving", fromlist=["pre"]).pre(bl, rows, "owner_id"); js = [relay_json(db, r, u) for r in rows if can_view(db, r.owner_id, u, bl, fl)]
     return {"open": [x for x in js if x["status"] == "open"], "closed": [x for x in js if x["status"] == "closed"][:20]}
 
 @router.get("/addons/b10/relays/{rid}")
@@ -454,7 +454,7 @@ def poll_home(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     feed = []
     if fl:
         rows = db.scalars(select(B10PollQuestion).where(B10PollQuestion.creator_id.in_(fl), B10PollQuestion.status == "open").order_by(B10PollQuestion.at.desc()).limit(40)).all()
-        feed = [poll_json(db, q, u) for q in rows if can_view(db, q.creator_id, u, bl, fl)]
+        rows = __import__("app.leaving", fromlist=["pre"]).pre(bl, rows, "creator_id"); feed = [poll_json(db, q, u) for q in rows if can_view(db, q.creator_id, u, bl, fl)]
     return {"mine": board(db, u.id, u), "following": feed, "maxPinned": on(db, u, "addons.glow.creatorPollsMaxPinned")}
 
 @router.get("/addons/b10/polls/u/{uid}")
@@ -631,7 +631,7 @@ def cd_home(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t = now_ms(); bl = blocked_ids(db, u.id); fl = (lambda f: f - bl.among(f))(following(db, u.id))
     mine = db.scalars(select(B10Countdown).where(B10Countdown.owner_id == u.id, B10Countdown.event_at > t - DAY).order_by(B10Countdown.event_at)).all()
     up = db.scalars(select(B10Countdown).where(B10Countdown.owner_id.in_(fl or {"-"}), B10Countdown.event_at > t).order_by(B10Countdown.event_at).limit(80)).all()
-    up = [c for c in up if can_view(db, c.owner_id, u, bl, fl)]
+    up = [c for c in __import__("app.leaving", fromlist=["pre"]).pre(bl, up, "owner_id") if can_view(db, c.owner_id, u, bl, fl)]
     return {"mine": [cd_json(db, c, u) for c in mine], "subscribed": [cd_json(db, c, u) for c in up if u.id in (c.subscribers or [])],
             "discover": [cd_json(db, c, u) for c in up if u.id not in (c.subscribers or [])],
             "max": on(db, u, "addons.glow.eventCountdownsMax")}

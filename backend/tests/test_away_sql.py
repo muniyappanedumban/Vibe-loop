@@ -187,3 +187,25 @@ def test_no_request_path_reads_a_platform_wide_list():
                 bad.append(f"{p.relative_to(root)}:{n}")
     allowed = {"leaving.py", "v2common.py", "routes_feed.py", "private_account.py"}       # the definitions and the hourly repair
     assert not [b for b in bad if b.split(":")[0].split("/")[-1] not in allowed], [b for b in bad if b.split(":")[0].split("/")[-1] not in allowed]
+
+
+def test_search_people_survive_the_preload(client, world2):
+    """vibeloop2's N+1 read found this too: users was a result read once by load(), so /search (Glow Seek) lost every person."""
+    from sqlalchemy import select as _s
+    r = client.get(f"/search?q={WORD}", headers=world2)
+    if r.status_code == 404: pytest.skip("no /search route at this SHA")
+    assert r.status_code == 200 and OPEN in r.text, r.text[:300]
+
+
+def test_pre_loads_once_and_keeps_rows(world2):
+    from app.leaving import Away, pre
+    from sqlalchemy import event
+    from app.db import engine
+    with SessionLocal() as db:
+        posts = list(db.scalars(select(M.Post).where(M.Post.id.in_([f"p_{x}" for x in (OPEN, DEAD, BLK, SCHED)]))))
+        a = Away(db, ME); got = pre(a, iter(posts), "author_id"); assert got == posts
+        n = [0]; hook = lambda *x: n.__setitem__(0, n[0] + 1)
+        event.listen(engine, "before_cursor_execute", hook)
+        try: hidden = [p.author_id for p in got if p.author_id in a]
+        finally: event.remove(engine, "before_cursor_execute", hook)
+        assert n[0] == 0 and set(hidden) == {DEAD, BLK, SCHED}, (n[0], hidden)

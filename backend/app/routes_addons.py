@@ -211,7 +211,7 @@ def kudos_board(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     mine = dict(db.execute(select(M.Kudos.kind, func.count()).where(M.Kudos.to_id == u.id).group_by(M.Kudos.kind)).all())
     used = db.scalar(select(func.count()).select_from(M.Kudos).where(M.Kudos.from_id == u.id, M.Kudos.at > M.now_ms() - DAY)) or 0
     from .leaving import away_ids
-    hide = __import__("app.leaving", fromlist=["Away"]).Away(db, u); board = [(i, n) for i, n in board if i not in hide]; got = [k for k in got if k.from_id not in hide]
+    hide = __import__("app.leaving", fromlist=["Away"]).Away(db, u).load([i for i, _ in board] + [k.from_id for k in got]); board = [(i, n) for i, n in board if i not in hide]; got = [k for k in got if k.from_id not in hide]
     return {"kinds": KUDOS, "left": max(0, on(db, u, "addons.glow.kudosPerDay") - used),
             "board": [{"user": who(db, uid), "count": n} for uid, n in board],
             "received": [{"id": k.id, "kind": k.kind, "label": KUDOS.get(k.kind, k.kind), "note": k.note, "at": k.at, "from": who(db, k.from_id)} for k in got],

@@ -529,7 +529,7 @@ def detect(db: Session, uids: list[str]) -> int:
 
 def ms_json(db: Session, m: B12Milestone, u: M.User, full: bool = False) -> dict:
     cs = db.scalars(select(B12Congrats).where(B12Congrats.milestone_id == m.id).order_by(B12Congrats.at.desc())).all()
-    bl = blocked_ids(db, u.id); cs = [c for c in cs if c.user_id not in bl]
+    bl = blocked_ids(db, u.id); cs = [c for c in __import__("app.leaving", fromlist=["pre"]).pre(bl, cs) if c.user_id not in bl]
     out = {"id": m.id, "threshold": m.threshold, "label": f"{m.threshold:,} followers", "at": m.at, "user": who(db, m.user_id),
            "mine": m.user_id == u.id, "congrats": len(cs), "congratulated": any(c.user_id == u.id for c in cs)}
     if full: out["notes"] = [{"id": c.id, "user": who(db, c.user_id), "note": c.note, "at": c.at} for c in cs[:100]]

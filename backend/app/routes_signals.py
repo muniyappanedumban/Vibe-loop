@@ -119,8 +119,9 @@ def recently_viewed(limit: int = Query(40, ge=1, le=100), u: M.User = Depends(cu
     rows = db.execute(select(PostView.post_id, func.max(PostView.last_at).label("t")).where(PostView.viewer_id == u.id, PostView.last_at > int((u.settings or {}).get("recallClearedAt") or 0))
                       .group_by(PostView.post_id).order_by(func.max(PostView.last_at).desc()).limit(limit * 2)).all()
     blocked = __import__("app.leaving", fromlist=["Away"]).Away(db, u); out = []
+    _ps = {p.id: p for p in __import__("app.leaving", fromlist=["pre"]).pre(blocked, db.scalars(select(M.Post).where(M.Post.id.in_([pid for pid, _ in rows] or [""]))), "author_id")}
     for pid, t in rows:
-        p = db.get(M.Post, pid)
+        p = _ps.get(pid)
         if p and not p.hidden and p.author_id not in blocked and can_see(db, p, u): out.append((p, t))
         if len(out) >= limit: break
     items = posts_json(db, [p for p, _ in out], u)

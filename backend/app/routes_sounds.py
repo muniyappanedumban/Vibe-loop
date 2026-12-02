@@ -131,7 +131,7 @@ def get_sound(sid: str, u: M.User = Depends(current_user), db: Session = Depends
     from .serial import posts_json
     blocked = __import__("app.leaving", fromlist=["Away"]).Away(db, u)
     pids = db.scalars(select(PostSound.post_id).where(PostSound.sound_id == s.id).order_by(PostSound.at.desc()).limit(90)).all()
-    posts = [p for p in db.scalars(select(M.Post).where(M.Post.id.in_(pids), M.Post.hidden == False, M.Post.publish_at.is_(None))).all()  # noqa: E712
+    posts = [p for p in __import__("app.leaving", fromlist=["pre"]).pre(blocked, db.scalars(select(M.Post).where(M.Post.id.in_(pids), M.Post.hidden == False, M.Post.publish_at.is_(None))), "author_id")  # noqa: E712
              if p.author_id not in blocked and can_see(db, p, u)][:PAGE]
     posts.sort(key=lambda p: -p.at)
     return {"sound": sound_json(s, db.get(M.User, s.created_by)), "posts": posts_json(db, posts, u)}
