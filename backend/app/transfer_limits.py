@@ -47,7 +47,10 @@ def upload_cap(db: Session, u: M.User, mode: str | None) -> int:
 
 
 def fits_section(db: Session, u: M.User, mf, mode: str) -> None:
-    """Where a file is really used (a Hush chat, a Glow post), it must fit that section's cap, whatever the upload claimed."""
+    """Where a file is really used (a Hush chat, a Glow post), it must fit that section's cap, whatever the upload claimed.
+    Re-checked today: Hush chat attachments (routes_chat) and Glow post media (check_media_list, also scheduled posts). NOT re-checked:
+    add-on boards, comments, Blinks, Cutroom, job applications, help tickets — there a file is held only to the cap it was uploaded under,
+    which is why a mode: layer may carry comfort limits only, never a security ceiling (vibeloop5 LOW); the hard caps apply everywhere."""
     if mf is not None and mf.size and mf.size > caps(db, u, mode)["fileCap"]:
         raise HTTPException(413, f"This file is larger than {'Hush' if mode == 'hush' else 'Glow'} allows")
 
