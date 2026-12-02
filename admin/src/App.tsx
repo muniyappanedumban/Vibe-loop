@@ -15,6 +15,7 @@ import { SmartFilters } from './pages/SmartFilters';
 import { SwitchDesk } from './pages/SwitchDesk';
 import { GameRewards } from './pages/GameRewards';
 import { AcademyLessons } from './pages/AcademyLessons';
+import { EarnSwitches } from './pages/EarnSwitches';
 import { PrivacyControls } from './pages/PrivacyControls';
 import { StepUpSheet } from './StepUp';
 import { PromotionCentre } from './pages/PromotionCentre';
@@ -1886,6 +1887,7 @@ function MoneyPage() {
     const dirty = JSON.stringify(d) !== JSON.stringify(st.data); const set = (p: Partial<MoneySettings>) => setD({ ...d, ...p });
     const payReady = plugs.data!.razorpay?.configured || plugs.data!.cashfree?.configured;
     return <>
+      <EarnSwitches />
       <Card title="Master switch" extra={<div className="row"><LivePill />{d.money ? <Pill tone="mint">Money ON</Pill> : <Pill tone="gray">Money OFF</Pill>}</div>}>
         <Field label="Money" hint="Off = the app hides all money UI and the API returns 403 for every money endpoint. Each module below also needs its own switch."><Toggle label="Money master switch" on={d.money} onClick={() => set({ money: !d.money })} /></Field>
         {!payReady && <NotReady>No payment Plug is connected — even with money on, checkout answers “Payments not configured by admin”. Connect <a className="link" href="#/plugs">Razorpay or Cashfree</a>.</NotReady>}

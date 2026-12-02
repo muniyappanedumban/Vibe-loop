@@ -21,7 +21,7 @@ router.include_router(_CD.router)
 FIN = perm("finance")
 DAY = 86_400_000
 PERIOD = 30 * DAY
-EARN_DEFAULTS = {"gifts": True, "memberships": True, "requireApproval": True, "maxGiftSpendPerDay": 500000, "maxTiersPerCreator": 3}
+EARN_DEFAULTS = {"gifts": True, "memberships": False, "requireApproval": True, "maxGiftSpendPerDay": 500000, "maxTiersPerCreator": 3}
 
 
 def earn_settings(db: Session) -> dict:
