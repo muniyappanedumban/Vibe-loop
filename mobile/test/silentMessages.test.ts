@@ -10,4 +10,4 @@ test('silent goes on the next message only, and never together with urgent (serv
   assert.match(s, /if \(!silentNext\) \{ setUrgentNext\(false\);/);
 });
 test('a silent message carries a quiet 🔕 mark', () => { assert.match(s, /msg\.silent \? <Text/); });
-test('any send of mine clears the choice, so it never jumps to a later text', () => { assert.match(s, /useEffect\(\(\) => \{ setSilentNext\(false\); \}, \[myCount\]\)/); });
+test('any send of mine clears the choice, so it never jumps to a later text', () => { assert.match(s, /useEffect\(\(\) => \{ setSilentNext\(false\); \}, \[myNewest\]\)/); });
