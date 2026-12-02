@@ -1,3 +1,4 @@
+# Branch flow: parthiban --PR--> develop --deploy--> STAGING --PR--> main --deploy production--> production (deploy-production.yml)
 # CD (manual only): owner runs it -> run CI -> if green, deploy to the staging server over SSH
 # and build a signed staging APK (download it from the run's Artifacts).
 name: Deploy staging
@@ -19,11 +20,12 @@ permissions:
 
 jobs:
   ci:
+    if: ${{ github.ref == 'refs/heads/develop' && inputs.confirm == 'DEPLOY' }}
     uses: ./.github/workflows/ci.yml
 
   deploy:
     needs: ci
-    if: ${{ inputs.confirm == 'DEPLOY' }}
+    if: ${{ github.ref == 'refs/heads/develop' && inputs.confirm == 'DEPLOY' }}   # staging = develop only
     runs-on: ubuntu-latest
     concurrency: { group: deploy-staging, cancel-in-progress: false }   # never two server deploys at once
     steps:
@@ -51,7 +53,7 @@ jobs:
   android:
     name: Staging APK
     needs: ci
-    if: ${{ inputs.confirm == 'DEPLOY' }}
+    if: ${{ github.ref == 'refs/heads/develop' && inputs.confirm == 'DEPLOY' }}   # staging = develop only
     runs-on: ubuntu-latest
     concurrency: { group: staging-apk, cancel-in-progress: true }       # a newer merge supersedes an older APK build
     timeout-minutes: 60
