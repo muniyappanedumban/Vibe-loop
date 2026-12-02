@@ -1256,7 +1256,7 @@ type ThemeMod = Record<string, string>;
 type Preset = ThemeMod & { key: string; default: boolean };
 const THEME_COLORS: Record<string, string[]> = { social: ['primary', 'secondary', 'tertiary', 'accent', 'bg', 'surface', 'ink'], chat: ['primary', 'secondary', 'accent', 'bg', 'surface', 'ink'] };
 /** Mirrors THEME_PRESETS defaults in backend/app/config_resolver.py (base theme). */
-CFG_DEFAULTS.designs = { stage: false, aura: false, default: 'stage', userChoice: true };
+CFG_DEFAULTS.designs = { stage: false, tiles: false, aura: false, default: 'current', userChoice: true };
 CFG_DEFAULTS.theme = {
   social: { preset: 'studio', primary: '#5B4CF5', secondary: '#7C6CFF', tertiary: '#A99BFF', accent: '#D4FF3F', bg: '#F5F5F7', surface: '#FFFFFF', ink: '#0A0A0F', navStyle: 'pill', radius: 'soft', density: 'comfy' },
   chat: { preset: 'mono', primary: '#0D9488', secondary: '#0EA5A0', accent: '#FF6B4A', bg: '#F3F6F6', surface: '#FFFFFF', ink: '#0B1416', navStyle: 'dock', radius: 'soft', density: 'comfy' },
@@ -1450,16 +1450,17 @@ function ThemesPage() {
   </>}</Gate>;
 }
 
-/** Stage and Aura (backend/app/designs.py). Both off = the presets below. */
+/** The four app designs (owner 2 Dec): today's look plus 1 Stage, 2 Tiles, 3 Aura (backend/app/designs.py). All off = today's look. */
 function DesignsCard({ e }: { e: LE }) {
   const own: J = e.draft.designs ?? {}; const eff: J = { ...CFG_DEFAULTS.designs, ...(e.inherited.designs ?? {}), ...own }; const dis = e.isLang;
   const set = (k: string, v: boolean | string) => e.upd(d => { d.designs = { ...(d.designs ?? {}), [k]: v }; });
-  const both = eff.stage && eff.aura;
+  const NAMES = [['stage', '1 Stage'], ['tiles', '2 Tiles'], ['aura', '3 Aura']] as const; const on = NAMES.filter(([k]) => eff[k]);
   return <Card title="App designs" extra={<Src set={!!e.draft.designs} />}>
-    {(['stage', 'aura'] as const).map(k => <label key={k} className="row"><input type="checkbox" checked={!!eff[k]} disabled={dis} onChange={x => set(k, x.target.checked)} /> {cap(k)}</label>)}
-    <label className="row"><input type="checkbox" checked={!!eff.userChoice} disabled={dis || !both} onChange={x => set('userChoice', x.target.checked)} /> People may choose between them</label>
-    <label className="row">Default <select value={eff.default} disabled={dis || !both} onChange={x => set('default', x.target.value)}><option value="stage">Stage</option><option value="aura">Aura</option></select></label>
-    <p className="small">{eff.stage || eff.aura ? 'A design replaces the preset colours below in the app.' : 'Both off: the app keeps the presets below.'}</p>
+    <p className="small">Today's look is always there. Switch each new design on or off.</p>
+    {NAMES.map(([k, l]) => <label key={k} className="row"><input type="checkbox" checked={!!eff[k]} disabled={dis} onChange={x => set(k, x.target.checked)} /> {l}</label>)}
+    <label className="row"><input type="checkbox" checked={!!eff.userChoice} disabled={dis || !on.length} onChange={x => set('userChoice', x.target.checked)} /> People may choose (today's look and the designs that are on)</label>
+    <label className="row">Default <select value={eff.default} disabled={dis || !on.length} onChange={x => set('default', x.target.value)}><option value="current">Today's look</option>{on.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+    <p className="small">{on.length ? 'A design replaces the preset colours below in the app.' : 'All off: the app keeps today\'s look and the presets below.'}</p>
   </Card>;
 }
 function ThemeModule({ e, mod, presets }: { e: LE; mod: typeof MODS[number]; presets: Preset[] }) {

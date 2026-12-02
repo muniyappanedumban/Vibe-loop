@@ -1,3 +1,6 @@
+import { cardLook } from '../theme/designLook';
+import { design } from '../theme/designs';
+import { isDark } from '../theme/appearance';
 import { t as $t } from '../lib/config';
 import { useScrollHost, ScrollHostCtx, BackToTop } from './ScrollHost';
 import React from 'react';
@@ -66,7 +69,7 @@ export function IconBtn({ name, onPress, label, dark, badge, size = 44 }: { name
 }
 
 export function Card({ children, style, dark, onPress }: { children: React.ReactNode; style?: ViewStyle | ViewStyle[]; dark?: boolean; onPress?: () => void }) {
-  const base = [st.card, dark && { backgroundColor: C.night, borderColor: C.ink }, style];
+  const base = [st.card, cardLook(design(), isDark()), dark && { backgroundColor: C.night, borderColor: C.ink }, style];   // R108: the design's card shape
   return onPress ? <PressScale onPress={onPress} scaleTo={0.98} style={base}>{children}</PressScale> : <View style={base}>{children}</View>;
 }
 
