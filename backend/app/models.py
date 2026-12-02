@@ -1,5 +1,5 @@
 import time, uuid
-from sqlalchemy import Index, String, Integer, Float, Boolean, JSON, ForeignKey, Text, UniqueConstraint, BigInteger, text
+from sqlalchemy import LargeBinary, Index, String, Integer, Float, Boolean, JSON, ForeignKey, Text, UniqueConstraint, BigInteger, text
 from sqlalchemy.orm import Mapped, mapped_column
 from .db import Base
 from .user_json import Clean
@@ -138,6 +138,9 @@ class Insight(Base):
 class Post(Base):
     __tablename__ = "posts"
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("p"))
+    synthetic: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))   # AI-made label (ai_label.py)
+    likes_off: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))   # R44: the author turned likes off
+    comments_off: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     author_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True); kind: Mapped[str] = mapped_column(String(20))
     __table_args__ = (Index("ix_posts_author_at", "author_id", "at"),)
     text: Mapped[str] = mapped_column(Text); hue: Mapped[int] = mapped_column(Integer, default=200); mood: Mapped[str] = mapped_column(String(30), default="Happy")
@@ -206,9 +209,13 @@ class Spark(Base):
     place: Mapped[str | None] = mapped_column(String(120), nullable=True); expires_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     chain_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)  # Blink Chains: root Blink id this frame belongs to
     chain_open: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")  # root only: friends may add frames
-    # EM-13-072 custom audience (blink_audience.py): everyone | close | custom; include = custom list; hide_from = never shown to
-    audience: Mapped[str] = mapped_column(String(8), default="everyone", server_default="everyone")
-    include_ids: Mapped[list] = mapped_column(JSON, default=list, server_default="[]"); hide_from: Mapped[list] = mapped_column(JSON, default=list, server_default="[]")
+    # Who the author chose (blink_rule.py): include_ids = only these people; hide_from = never these. NULL = no choice. none_as_null: a missing choice is SQL NULL, never a JSON null.
+    include_ids: Mapped[list | None] = mapped_column(JSON(none_as_null=True), nullable=True); hide_from: Mapped[list | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+
+    @property
+    def audience(self) -> str:
+        """Read-only, not a column: everyone | close | custom, worked out from close + include_ids (for older readers such as blink_audience.py)."""
+        return "custom" if self.include_ids is not None else "close" if self.close else "everyone"
 
 class MediaFile(Base):
     __tablename__ = "media_files"
@@ -223,6 +230,14 @@ class MediaFile(Base):
     scan_status: Mapped[str] = mapped_column(String(10), default="clean", server_default="clean", index=True)
     sha256: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     scan_note: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # Piece two: who a PUBLIC file is for, from where it is used (media_scope). everyone | audience | none; NULL counts as audience until computed (fails closed).
+    scope: Mapped[str | None] = mapped_column(String(10), nullable=True)
+
+class MediaUse(Base):
+    """Where a file is used live: (file, place, ref). audience: everyone | audience. Kept by media_scope's listeners in the same transaction as the content."""
+    __tablename__ = "media_uses"
+    media_id: Mapped[str] = mapped_column(String(40), primary_key=True); place: Mapped[str] = mapped_column(String(20), primary_key=True)
+    ref_id: Mapped[str] = mapped_column(String(40), primary_key=True); audience: Mapped[str] = mapped_column(String(10)); owner_id: Mapped[str] = mapped_column(String(40), index=True)
 
 class Tribe(Base):
     __tablename__ = "tribes"
@@ -247,6 +262,7 @@ class Report(Base):
 
 class PrivacyRequest(Base):
     __tablename__ = "privacy_requests"
+    __table_args__ = (Index("ix_privacy_requests_kind_status", "kind", "status"),)   # pending-deletion lookup (migration a1d3f5b7c9e2)
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("dsr"))
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True); kind: Mapped[str] = mapped_column(String(10))  # access|deletion
     status: Mapped[str] = mapped_column(String(20), default="pending"); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
@@ -311,6 +327,11 @@ class Conv(Base):
     state: Mapped[dict] = mapped_column(JSON, default=dict)  # {userId: {folder, muted, pinned, locked, theme, request, lastRead}}
     fade_sec: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_by: Mapped[str] = mapped_column(String(40), default=""); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+    module: Mapped[str] = mapped_column(String(8), default="hush", server_default="hush")          # R44: where it was started (badge)
+    pair_key: Mapped[str | None] = mapped_column(String(90), nullable=True)           # R44: the one 1:1 chat of two people
+    visibility: Mapped[str] = mapped_column(String(10), default="private", server_default="private")  # R44 public groups
+    category: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    __table_args__ = (Index("uq_convs_pair_key", "pair_key", unique=True), Index("ix_convs_public_groups", "visibility", "category"))
 
 class ChatMsg(Base):
     __tablename__ = "chat_messages"
@@ -746,3 +767,73 @@ class StaffRole(Base):
     role: Mapped[str] = mapped_column(String(20), primary_key=True)
     perms: Mapped[list] = mapped_column(JSON)
     updated_by: Mapped[str] = mapped_column(String(120)); updated_at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+
+
+class GroupBan(Base):
+    """R44 public groups: a person removed and kept out (no re-add, no join request) until an admin lifts it."""
+    __tablename__ = "group_bans"
+    conv_id: Mapped[str] = mapped_column(String(40), primary_key=True); user_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    by: Mapped[str] = mapped_column(String(40)); reason: Mapped[str] = mapped_column(String(200), default=""); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+
+
+class GameSession(Base):
+    """R44 free mini-games inside a chat (original games only): turns and a version for every move, expiry."""
+    __tablename__ = "game_sessions"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("gm"))
+    conv_id: Mapped[str] = mapped_column(String(40), index=True); game: Mapped[str] = mapped_column(String(30))
+    players: Mapped[list] = mapped_column(JSON, default=list); state: Mapped[dict] = mapped_column(JSON, default=dict)
+    turn: Mapped[str | None] = mapped_column(String(40), nullable=True); version: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(12), default="open"); created_by: Mapped[str] = mapped_column(String(40))
+    at: Mapped[int] = mapped_column(BigInteger, default=now_ms); expires_at: Mapped[int] = mapped_column(BigInteger, index=True)
+
+
+
+class AiModel(Base):
+    """R71 own small models (ai.py). One row per version; exactly one active per (name, mode)."""
+    __tablename__ = "ai_models"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("aim"))
+    name: Mapped[str] = mapped_column(String(40)); version: Mapped[int] = mapped_column(Integer); mode: Mapped[str] = mapped_column(String(6))
+    status: Mapped[str] = mapped_column(String(10), default="candidate", server_default="candidate")
+    blob: Mapped[bytes] = mapped_column(LargeBinary); sha256: Mapped[str] = mapped_column(String(64)); metrics: Mapped[dict] = mapped_column(JSON, default=dict)
+    trained_at: Mapped[int] = mapped_column(BigInteger, default=now_ms); trained_by: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    parent_version: Mapped[int | None] = mapped_column(Integer, nullable=True); note: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    __table_args__ = (UniqueConstraint("name", "version", name="uq_ai_models_name_version"), Index("ix_ai_models_name_status", "name", "status"),
+                      Index("uq_ai_models_one_active", "name", "mode", unique=True, postgresql_where=text("status = 'active'"), sqlite_where=text("status = 'active'")))
+
+
+# ---- R90 (vibeloop8): jobs marketplace, applications + interviews (call_links), credits wallet. All OFF by default.
+class JobPost(Base):
+    """A job someone offers. pay_text is free text: no money moves here."""
+    __tablename__ = "job_posts"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("jb"))
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    org_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    title: Mapped[str] = mapped_column(String(120)); body: Mapped[str] = mapped_column(Text, default="")
+    place: Mapped[str | None] = mapped_column(String(120), nullable=True); district: Mapped[str | None] = mapped_column(String(90), nullable=True)
+    pay_text: Mapped[str | None] = mapped_column(String(80), nullable=True); kind: Mapped[str] = mapped_column(String(16), default="full")
+    status: Mapped[str] = mapped_column(String(12), default="draft", server_default="draft")
+    created_at: Mapped[int] = mapped_column(BigInteger, default=now_ms); closed_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    __table_args__ = (Index("ix_job_posts_status_district", "status", "district"), Index("ix_job_posts_status_created", "status", "created_at"))
+
+class JobApplication(Base):
+    """One application. contact_enc is crypto_store-encrypted; only the applicant and the post's owner read it. Interviews reuse call_links."""
+    __tablename__ = "job_applications"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: nid("ja"))
+    job_id: Mapped[str] = mapped_column(ForeignKey("job_posts.id", ondelete="CASCADE"), index=True)
+    applicant_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    note: Mapped[str] = mapped_column(String(1000), default=""); contact_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
+    resume_media_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    status: Mapped[str] = mapped_column(String(12), default="sent", server_default="sent")
+    interview_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True); call_link_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+    __table_args__ = (UniqueConstraint("job_id", "applicant_id", name="uq_job_applications_job_applicant"),)
+
+class CreditEntry(Base):
+    """Credits wallet: earned or granted only, never bought, never cashed out, never in ledger/journal. Append-only; balance = SUM(delta) >= 0."""
+    __tablename__ = "credit_entries"
+    id: Mapped[int] = mapped_column(BigInteger().with_variant(Integer, "sqlite"), primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    delta: Mapped[int] = mapped_column(Integer); reason: Mapped[str] = mapped_column(String(40)); ref: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    by: Mapped[str] = mapped_column(String(40), default="system", server_default="system"); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+    __table_args__ = (Index("ix_credit_entries_user_at", "user_id", "at"),
+                      Index("uq_credit_entries_user_ref", "user_id", "ref", unique=True, postgresql_where=text("ref IS NOT NULL"), sqlite_where=text("ref IS NOT NULL")))

@@ -4,6 +4,7 @@ Stored in user.settings["focus"]; enforced in push._send via gate(). Each operat
 import copy
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Body
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M, catalog10k as CAT
@@ -61,6 +62,10 @@ def gate(db, u: M.User, module: str | None, data_: dict) -> bool:
     if cid and (cid in cfg["allowChats"] or cid in cfg["allowGroups"]): return True
     c = db.get(M.Conv, cid) if cid else None
     if c is not None and not c.group and set(c.members or []) & set(cfg["allowContacts"]): return True  # 1:1 chat with an allowed contact
+    # Only a counter, and this runs on a push worker: it never waits for a person (an erasure holds theirs while files are deleted). Held: not counted, still held back.
+    if not db.scalar(select(M.User.id).where(M.User.id == u.id).with_for_update(key_share=True, skip_locked=True)): return False
+    db.refresh(u, attribute_names=["settings"])
+    if (u.settings or {}).get("deletedAt"): return False
     f = data(u); f["stats"][m] = int(f["stats"].get(m, 0)) + 1; save(u, f)  # usage insight: pushes held back
     return False
 
@@ -73,6 +78,7 @@ def get_focus(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 @router.post("/me/focus/activate")
 def activate(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     mode = b.get("mode")
+    from .private_account import fresh_settings; fresh_settings(db, u)
     f = data(u)
     if mode is None: f["active"], f["until"] = None, None
     else:
@@ -86,6 +92,7 @@ def activate(b: dict = Body(...), u: M.User = Depends(current_user), db: Session
 @router.put("/me/focus/{mode}")
 def put_mode(mode: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if mode not in MODES: raise HTTPException(400, "unknown mode")
+    from .private_account import fresh_settings; fresh_settings(db, u)
     f = data(u); cfg = f["modes"][mode]
     if "mute" in b:
         guard(db, mode, "pref"); mu = b["mute"]
@@ -111,7 +118,9 @@ def put_mode(mode: str, b: dict = Body(...), u: M.User = Depends(current_user), 
 @router.delete("/me/focus/{mode}")
 def reset_mode(mode: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if mode not in MODES: raise HTTPException(400, "unknown mode")
-    guard(db, mode, "reset"); f = data(u); f["modes"][mode] = blank(mode); f["stats"].pop(mode, None)
+    guard(db, mode, "reset")
+    from .private_account import fresh_settings; fresh_settings(db, u)
+    f = data(u); f["modes"][mode] = blank(mode); f["stats"].pop(mode, None)
     if f["active"] == mode: f["active"], f["until"] = None, None
     save(u, f); db.commit(); return view(db, u)
 

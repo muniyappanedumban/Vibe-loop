@@ -4,7 +4,7 @@
 import { useRef, useState } from 'react';
 import { makeTray, type TraySnapshot } from './tray';
 import * as ImagePicker from 'expo-image-picker';
-import { MAX_UPLOAD, UploadFile, uploadMedia } from './uploads';
+import { currentUploadMax, UploadFile, uploadMedia } from './uploads';
 import { limit } from './config';
 import { pickerQuality } from './uploadQuality';
 
@@ -41,7 +41,7 @@ export async function pickMany(source: 'gallery' | 'camera', o: PickOpts = {}): 
   const mediaTypes: ImagePicker.MediaType[] = allow === 'all' ? ['images', 'videos'] : [allow];
   if (source === 'camera') { const p = await ImagePicker.requestCameraPermissionsAsync(); if (!p.granted) throw new Error('Camera permission is off — turn it on in Settings'); }
   else { const p = await ImagePicker.requestMediaLibraryPermissionsAsync(); if (!p.granted) throw new Error('Photo access is off — turn it on in Settings'); }
-  const maxVid = o.maxVideoSec ?? limit('chatVideoMaxSec', MAX_VIDEO_SEC); const maxBytes = Math.min(MAX_UPLOAD, limit('fileMaxMB', MAX_UPLOAD / 1048576) * 1048576);
+  const maxVid = o.maxVideoSec ?? limit('chatVideoMaxSec', MAX_VIDEO_SEC); const maxBytes = (() => { const m = currentUploadMax(); return limit('uploadMaxBytes', 0) > 0 ? m : Math.min(m, limit('fileMaxMB', m / 1048576) * 1048576); })();
   const crop = !!o.aspect && max === 1 && allow === 'images';
   const opts: ImagePicker.ImagePickerOptions = { mediaTypes, quality: 0.85, ...pickerQuality(), videoMaxDuration: maxVid, allowsMultipleSelection: max > 1, selectionLimit: max > 1 ? max : undefined, orderedSelection: max > 1, allowsEditing: crop, aspect: crop ? o.aspect : undefined };
   const r = source === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
@@ -101,6 +101,6 @@ export function useMediaTray(max = 10) {
   /** Per-item edits for the API (null where unedited); null when nothing is edited at all. */
   const apiEdits = (): (ApiEdit | null)[] | null => { const l = t.items.map(x => toApiEdit(x.edit, x.file.width, x.file.height)); return l.some(Boolean) ? l : null; };
   const progress = items.length ? items.reduce((a, x) => a + (x.status === 'done' ? 1 : x.progress), 0) / items.length : 0;
-  return { items, locked, hold: t.hold, isLocked: () => t.locked, add: t.add, addRemote: t.addRemote, remove: t.remove, replace: t.replace, move: t.move, clear: t.clear, setEdit: t.setEdit, editAll: t.editAll,
+  return { items, locked, hold: t.hold, isLocked: () => t.locked, add: t.add, addRemote: t.addRemote, remove: t.remove, replace: t.replace, swapRemote: t.swapRemote, current: () => t.items, move: t.move, clear: t.clear, setEdit: t.setEdit, editAll: t.editAll,
     apiEdits, uploadAll: t.uploadAll, retry: t.retry, progress, full: items.length >= max, max };
 }

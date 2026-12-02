@@ -9,12 +9,12 @@ from tests.conftest import login
 
 JUNK = ["x", "", 0, 1, -1, 1.5, 1e300, True, False, None, [], [1], [None], ["a", 1, None, {}], {}, {"a": 1}, {"x": {"y": "z"}}, [[]], "\x00", 10**18]
 KEYS = {"settings": ["hush", "quietHours", "push", "activity", "privacyRules", "notifRules", "focus", "storageTools", "personalization", "nominee", "safeSearch",
-                     "allowDuets", "recallClearedAt", "restrictedUntil", "suspendedAt", "deleteAt", "deletedAt", "deletedBy", "totpLastStep", "guardianConsent"],
-        "social": ["privacy", "reactionPack", "lessons", "interests", "feedDial", "adPrefs", "onboarding", "profileMood", "vibe", "vibeQuiz"]}
+                     "allowDuets", "recallClearedAt", "restrictedUntil", "suspendedAt", "deleteAt", "deleteMovedAt", "deletedAt", "deletedBy", "totpLastStep", "guardianConsent"],
+        "social": ["privacy", "reactionPack", "lessons", "interests", "feedDial", "adPrefs", "onboarding", "profileMood", "vibe", "vibeQuiz", "savedSearches"]}
 DEEP = {"settings": {"hush": ["photoVisibility", "whoCanCall", "notif", "typingVisible", "autoDownload"], "quietHours": ["on", "from", "to", "tzOffsetMin"], "push": ["messages"],
                      "privacyRules": ["hideOnlineFrom", "hideLastSeenFrom", "typingOffChats"], "notifRules": ["priority", "mentionOnly", "sounds", "digest"],
                      "focus": ["active", "until", "stats", "modes"], "storageTools": ["warnBytes", "overrides"], "personalization": ["activity", "at"], "activity": ["likes"]},
-        "social": {"privacy": ["commentGuard", "guardWords", "searchEngines"], "feedDial": ["friends", "boosts"], "adPrefs": ["personalized", "hidden"], "onboarding": ["step"]}}
+        "social": {"privacy": ["commentGuard", "guardWords", "searchEngines"], "feedDial": ["friends", "boosts"], "adPrefs": ["personalized", "hidden"], "onboarding": ["step"], "savedSearches": ["glow", "hush"]}}
 
 
 def rows():
@@ -167,11 +167,12 @@ def test_an_unreadable_restriction_is_still_in_force(v):
     u = load("settings", {"restrictedUntil": v}); assert RT.restricted(u) > M.now_ms()
     s = load("settings", {"suspendedAt": v, "deleteAt": v, "deletedAt": v, "totpLastStep": v}).settings
     assert s["suspendedAt"] and s["deletedAt"] and s["deleteAt"] > M.now_ms() and s["totpLastStep"] > M.now_ms()             # not lifted, not purged early, codes not replayable
+    for at in (5, 8_888_888_888_888): assert load("settings", {"deleteAt": at, "deleteMovedAt": v}).settings["deleteAt"] == at      # when it was moved brings no erasure nearer and puts none off
     assert M.now_ms() - s["suspendedAt"] < 0                                                                                  # and nobody loses their appeal
 
 
 @pytest.mark.parametrize("v", RAW)
-@pytest.mark.parametrize("k", ["restrictedUntil", "suspendedAt", "deleteAt", "deleteRequestedAt", "deletedAt", "deletedBy", "guardianConsent", "totpLastStep"])
+@pytest.mark.parametrize("k", ["restrictedUntil", "suspendedAt", "deleteAt", "deleteRequestedAt", "deleteMovedAt", "deletedAt", "deletedBy", "guardianConsent", "totpLastStep"])
 def test_read_change_write_keeps_it_exactly(k, v):
     from app.user_json import SETTINGS
     if SETTINGS[k].ok(v): return
@@ -193,12 +194,13 @@ def test_the_orm_really_writes_it_back():
 class FakeDB:
     """Enough of a Session for a writer to run. Everything it looks up exists."""
     def __init__(self, **have): self.have, self.info = have, {}
+    no_autoflush = __import__("contextlib").nullcontext()      # money_settled.unsettled reads without flushing
     def get(self, model, k, **kw): return self.have.get(model.__name__)
     def scalar(self, q): return 0
     def scalars(self, q):
         rows = self.have.get("rows", [])
         return type("R", (list,), {"all": lambda s: list(s), "one_or_none": lambda s: s[0] if s else None, "first": lambda s: s[0] if s else None})(rows)
-    def execute(self, q, **k): return type("X", (), {"one": lambda s: (0, 0), "all": lambda s: [], "rowcount": 0})()
+    def execute(self, q, **k): return type("X", (), {"one": lambda s: (0, 0), "all": lambda s: [], "rowcount": 0, "__iter__": lambda s: iter(())})()      # no rows (money_settled iterates)
     def add(self, *a, **k): pass
     add_all = commit = flush = merge = delete = refresh = rollback = add
 
@@ -382,7 +384,7 @@ def test_unit_everything_the_app_sends_is_accepted():
 def test_unit_wrong_types_are_refused_without_repeating_the_value():
     from fastapi import HTTPException
     from app.user_json import accept
-    for kind, k, v in [("settings", "hush", "s3cret"), ("settings", "quietHours", {"from": "22"}), ("settings", "privacyRules", {"hideOnlineFrom": "u1"}), ("settings", "notifRules", []), ("settings", "focus", {"modes": {"x": 1}}),
+    for kind, k, v in [("settings", "quietHours", "s3cret"), ("settings", "quietHours", {"from": "22"}), ("settings", "activity", "s3cret"),
                        ("settings", "quietHours", {"tzOffsetMin": 10**12}), ("social", "privacy", {"guardWords": [1]}), ("social", "interests", "x"), ("social", "feedDial", {"friends": float("inf")})]:
         with pytest.raises(HTTPException) as e: accept(kind, {k: v})
         assert e.value.status_code == 422 and "s3cret" not in str(e.value.detail) and k in e.value.detail
@@ -390,6 +392,7 @@ def test_unit_wrong_types_are_refused_without_repeating_the_value():
 
 def test_unit_keys_with_their_own_route_are_left_to_it():
     from app.user_json import accept
+    assert accept("settings", {"hush": "x", "push": {}, "privacyRules": {"hideOnlineFrom": "u1"}, "notifRules": [], "focus": {"modes": {"x": 1}}, "storageTools": 1, "safeSearch": False, "allowDuets": True, "recallClearedAt": 0, "a": 1}) == {"a": 1}
     assert accept("settings", {"nominee": {"name": "x"}, "personalization": {"crossModule": True}, "a": 1}) == {"a": 1}
     assert accept("social", {"adPrefs": {"personalized": True}, "interests": ["Food"]}) == {"interests": ["Food"]}
 
@@ -438,8 +441,9 @@ def test_a_bad_row_in_a_shared_group_hurts_nobody(client, riya, bad):
 
 
 def test_writes_refuse_wrong_types_and_keep_the_old_value(client, riya):
-    assert client.put("/settings", headers=riya, json={"hush": {"whoCanCall": "nobody"}}).status_code == 200
-    r = client.put("/settings", headers=riya, json={"hush": "x"}); assert r.status_code == 422
+    assert client.patch("/me/hush-settings", headers=riya, json={"whoCanCall": "nobody"}).status_code == 200
+    assert client.put("/settings", headers=riya, json={"hush": {"whoCanCall": "everyone"}}).status_code == 200 and client.put("/settings", headers=riya, json={"hush": "x"}).status_code == 200   # an old echo is dropped
+    r = client.put("/settings", headers=riya, json={"quietHours": "x"}); assert r.status_code == 422
     with SessionLocal() as db: assert db.get(M.User, "usr_riya").settings["hush"] == {"whoCanCall": "nobody"}
     assert client.put("/social-prefs", headers=riya, json={"privacy": []}).status_code == 422
 
@@ -456,3 +460,13 @@ def test_only_the_audited_routes_write_these(client, riya):
     assert client.put("/me/personalization", headers=riya, json={"crossModule": True}).json()["crossModule"] is True
     assert client.put("/settings", headers=riya, json={"personalization": {"crossModule": False}, "language": "en"}).status_code == 200   # an old echo changes nothing
     with SessionLocal() as db: assert db.get(M.User, "usr_riya").settings["personalization"]["crossModule"] is True
+
+
+def test_show_settings_search_is_a_kept_yes_no():
+    """The person's own switch for settings search: stored as a bool, read back the same, a wrong type is refused (vibeloop5 S2)."""
+    from fastapi import HTTPException
+    from app import user_json as UJ
+    assert UJ.accept("settings", {"showSettingsSearch": False}) == {"showSettingsSearch": False}
+    assert UJ.clean("settings", {"showSettingsSearch": False})["showSettingsSearch"] is False
+    with pytest.raises(HTTPException) as e: UJ.accept("settings", {"showSettingsSearch": "no"})
+    assert e.value.status_code == 422

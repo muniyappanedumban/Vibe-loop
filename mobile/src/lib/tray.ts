@@ -29,6 +29,9 @@ export function makeTray(d: TrayDeps) {
     add: (files: PickedMedia[]) => change(xs => [...xs, ...files.map(file => ({ id: nid(), file, status: 'ready' as const, progress: 0 }))].slice(0, d.max())),
     /** Already-uploaded media (editing a published post): kept as done, can still be edited, reordered, replaced or removed. */
     addRemote: (list: RemoteMedia[]) => change(() => list.map(m => ({ id: nid(), file: { uri: m.uri, name: m.url.split('/').pop() ?? 'media', mime: m.kind === 'video' ? 'video/mp4' : 'image/jpeg', size: 0, kind: m.kind, width: m.width, height: m.height } as PickedMedia, status: 'done' as const, progress: 1, url: m.url, edit: m.edit })).slice(0, d.max())),
+    /** Swap one item for an already-uploaded server photo (magic filters, #329): it posts as-is, no re-upload. False = the item
+     *  the result was made from was replaced, edited or removed since, or the list is held: the late result is dropped. */
+    swapRemote: (was: TrayItem, url: string, uri: string) => { let hit = false; return change(xs => xs.map(x => { if (!sameMedia(x, was) || x.edit !== was.edit) return x; hit = true; return { ...x, file: { ...x.file, uri, mime: 'image/jpeg', name: url.split('/').pop() ?? 'magic.jpg' }, status: 'done' as const, progress: 1, url, edit: undefined, error: undefined }; })) && hit; },
     remove: (id: string) => change(xs => xs.filter(x => x.id !== id)),
     replace: (id: string, file: PickedMedia) => change(xs => xs.map(x => (x.id === id ? { id: x.id, file, status: 'ready' as const, progress: 0, edit: x.edit } : x))),
     move: (id: string, dir: -1 | 1) => change(xs => { const i = xs.findIndex(x => x.id === id); const j = i + dir; if (i < 0 || j < 0 || j >= xs.length) return xs; const c = [...xs]; [c[i], c[j]] = [c[j], c[i]]; return c; }),

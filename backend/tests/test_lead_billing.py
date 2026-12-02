@@ -5,11 +5,14 @@ from app import models as M, models_ads as A
 from app.db import SessionLocal
 from app.routes_leadforms import LeadResponse
 from tests.test_lead_forms import FORM, person, setup
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # who buys and sells here is an adult; the seed's people have no date
 
 WHY = {"reason": "owner approved lead pricing test"}
 RIYA = "usr_riya"
 
 
+from tests.test_lead_forms import person
 def advertiser(balance: int, status="verified") -> str:
     with SessionLocal() as db:
         a = A.Advertiser(owner_id=RIYA, business_name="Riya's Chai", email="b@t.example", category="food", status=status); db.add(a); db.flush()
@@ -25,7 +28,7 @@ def billing(client, admin, on=True, price=500):
     return r.json()
 
 def answer(client, code, i, **kw):
-    return client.post(f"/f/{code}", json={"values": {"name": f"N{i}", "phone": f"98765{i:05d}", "guests": "4"}, "consent": True, **kw})
+    return client.post(f"/f/{code}", json={"values": {"name": f"N{i}", "phone": f"98765{i:05d}", "guests": "4"}, "consent": True, **kw}, headers=person(f"resp_b{i}"))
 
 
 def test_billing_off_by_default_no_charge(client, admin, riya):
@@ -76,7 +79,7 @@ def test_owner_notified_in_glow_and_hush_without_answers(client, admin, riya):
 
 
 def test_xlsx_and_pdf_exports(client, admin, riya):
-    f, code = setup(client, admin, riya); answer(client, code["web"], 1); client.post(f"/f/{code['web']}", json={"values": {"name": "=HYPERLINK(1)", "phone": "9000000001", "guests": "2"}, "consent": True})
+    f, code = setup(client, admin, riya); answer(client, code["web"], 1); client.post(f"/f/{code['web']}", json={"values": {"name": "=HYPERLINK(1)", "phone": "9000000001", "guests": "2"}, "consent": True}, headers=person("resp2"))
     x = client.get(f"/lead-forms/{f['id']}/export.xlsx", headers=riya); assert x.status_code == 200
     z = zipfile.ZipFile(io.BytesIO(x.content)); sheet = z.read("xl/worksheets/sheet1.xml").decode()
     assert "received_ist" in sheet and "N1" in sheet and "'=HYPERLINK(1)" in sheet             # formula guard kept
@@ -128,10 +131,10 @@ def test_concurrent_leads_never_overspend(client, admin, riya):
     from fastapi.testclient import TestClient
     from app.main import app
     aid = advertiser(500); f, code = setup(client, admin, riya); billing(client, admin)
-    out, go = [], threading.Barrier(4)
+    out, go = [], threading.Barrier(4); hs = [person(f"resp_c{i}") for i in range(4)]      # made before the threads: each answer is a signed-in adult's
     def fire(i):
         c = TestClient(app); go.wait()
-        out.append(c.post(f"/f/{code['web']}", json={"values": {"name": f"R{i}", "phone": f"97000{i:05d}", "guests": "1"}, "consent": True}).status_code)
+        out.append(c.post(f"/f/{code['web']}", json={"values": {"name": f"R{i}", "phone": f"97000{i:05d}", "guests": "1"}, "consent": True}, headers=hs[i]).status_code)
     ts = [threading.Thread(target=fire, args=(i,)) for i in range(4)]
     for t in ts: t.start()
     for t in ts: t.join()
@@ -157,8 +160,22 @@ def test_control_characters_dont_corrupt_exports(client, admin, riya):
     """Review L3: an answer with XML-illegal control characters still gives a valid xlsx and pdf."""
     import xml.dom.minidom
     f, code = setup(client, admin, riya)
-    client.post(f"/f/{code['web']}", json={"values": {"name": "Bad\x01\x08Name", "phone": "9666666666", "guests": "1"}, "consent": True})
+    client.post(f"/f/{code['web']}", json={"values": {"name": "Bad\x01\x08Name", "phone": "9666666666", "guests": "1"}, "consent": True}, headers=person("resp4"))
     x = client.get(f"/lead-forms/{f['id']}/export.xlsx", headers=riya)
     sheet = zipfile.ZipFile(io.BytesIO(x.content)).read("xl/worksheets/sheet1.xml").decode()
     xml.dom.minidom.parseString(sheet); assert "BadName" in sheet
     assert client.get(f"/lead-forms/{f['id']}/export.pdf", headers=riya).content[:5] == b"%PDF-"
+
+
+def test_each_lead_says_whether_it_was_billed_and_why(client, admin, riya):
+    """R67: {billed, amount, reason} per lead, read from the wallet (what was really paid)."""
+    aid = advertiser(1000); f, code = setup(client, admin, riya)
+    r0 = answer(client, code["web"], 1).json()["id"]                                              # billing off
+    billing(client, admin)
+    r1 = answer(client, code["web"], 2).json()["id"]; r2 = answer(client, code["web"], 3).json()["id"]
+    client.post(f"/lead-forms/{f['id']}/responses/{r2}/dispute", json={"reason": "fake number"}, headers=riya)
+    client.post(f"/admin/leads/responses/{r2}/resolve", headers=admin, json={"decision": "invalid", **WHY})
+    b = {x["id"]: x["billing"] for x in client.get(f"/lead-forms/{f['id']}/responses", headers=riya).json()}
+    assert b[r0] == {"billed": False, "amount": 0, "reason": "not charged"}
+    assert b[r1] == {"billed": True, "amount": 500, "reason": "valid lead"}
+    assert b[r2] == {"billed": False, "amount": 0, "reason": "refunded: staff found it invalid"}

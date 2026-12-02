@@ -7,7 +7,7 @@ from tests.conftest import login
 
 def money_on(c, admin, **x):
     verified_kyc()
-    assert c.put("/admin/money/settings", json={"money": True, "tips": True, "store": True, "platformFees": True, "holdDays": 0, **x}, headers=admin).status_code == 200
+    assert c.put("/admin/money/settings", json={"money": True, "tips": True, "store": True, "platformFees": True, "feePercent": 8.0, "holdDays": 0, **x}, headers=admin).status_code == 200
 
 def paid_order(amount, creator="usr_riya", kind="tip", provider="razorpay"):
     db = SessionLocal(); o = M.Order(id=M.nid("ord"), user_id="u4", kind=kind, ref_id="x", creator_id=creator, amount=amount, provider=provider, test_mode=False)

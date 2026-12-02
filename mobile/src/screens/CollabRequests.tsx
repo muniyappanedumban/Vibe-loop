@@ -1,4 +1,5 @@
 // Collab requests (EM-13-111): someone tagged you as a collaborator on their Drop. Your name shows on it only if you accept.
+import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { C, T } from '../theme/tokens';
@@ -13,15 +14,15 @@ export function CollabRequests({ navigation }: any) {
   const decide = (pid: string, accept: boolean) => call('POST', `/collab-requests/${pid}`, { accept }).then(() => { setRows(r => (r ?? []).filter(x => x.postId !== pid)); show(accept ? "You're a collaborator now" : 'Declined — your name is removed'); }).catch(e => show(e.message, 'err'));
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title="Collab requests" sub="Your name shows on a Drop only if you say yes" />
-      {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <Text style={T.small}>No requests right now.</Text> :
+      <Header title={$t("app.screens.CollabRequests.collab_requests", "Collab requests")} sub={$t("app.screens.CollabRequests.your_name_shows_on_a_drop_only_if_you_sa", "Your name shows on a Drop only if you say yes")} />
+      {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <Text style={T.small}>{$t("app.screens.CollabRequests.no_requests_right_now", "No requests right now.")}</Text> :
         rows.map(r => <Card key={r.postId} style={{ marginBottom: 8 }}>
           <Text style={T.h3}>{r.from.name} (@{String(r.from.handle).replace(/^@/, '')})</Text>
           <Text style={[T.small, { marginVertical: 6 }]} numberOfLines={3}>{r.text}</Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Btn small title="Accept" onPress={() => decide(r.postId, true)} />
-            <Btn small kind="ghost" title="Decline" onPress={() => decide(r.postId, false)} />
-            <Btn small kind="ghost" title="View" onPress={() => navigation.navigate('PostDetail', { id: r.postId })} />
+            <Btn small title={$t("app.screens.CollabRequests.accept", "Accept")} onPress={() => decide(r.postId, true)} />
+            <Btn small kind="ghost" title={$t("app.screens.CollabRequests.decline", "Decline")} onPress={() => decide(r.postId, false)} />
+            <Btn small kind="ghost" title={$t("app.screens.CollabRequests.view", "View")} onPress={() => navigation.navigate('PostDetail', { id: r.postId })} />
           </View>
         </Card>)}
     </Screen>{toast}</View>

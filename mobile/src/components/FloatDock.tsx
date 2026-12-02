@@ -1,7 +1,7 @@
 // Floating bottom tab bar shared by Glow and Hush: a white rounded bar that floats above the content, labels under
 // every icon; the active tab is a tinted pill inside the bar (vlq #374: no lifted circle over the bar's edge).
 import React from 'react';
-import { PopIn } from '../lib/motion';
+import { Fx, useMotion } from '../lib/motion';
 import { View, Text, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -9,6 +9,7 @@ export type DockItem = { key: string; label: string; focused: boolean; onPress: 
 export function FloatDock({ items, primary, ink, muted, canvas, surface = '#FFFFFF', badgeColor = '#E5484D' }:
   { items: DockItem[]; primary: string; ink: string; muted: string; canvas: string; surface?: string; badgeColor?: string }) {
   const ins = useSafeAreaInsets(); const { width } = useWindowDimensions(); const small = width < 360;
+  const mo = useMotion('both.bottom_tabs');
   return (
     <View pointerEvents="box-none" style={[st.wrap, { bottom: Math.max(ins.bottom, 10) }]}>
       <View style={[st.bar, { backgroundColor: surface }]} accessibilityRole="tablist" role="tablist">
@@ -16,9 +17,9 @@ export function FloatDock({ items, primary, ink, muted, canvas, surface = '#FFFF
           <Pressable key={it.key} onPress={it.onPress} accessibilityRole="tab" accessibilityState={{ selected: it.focused }} aria-selected={it.focused} accessibilityLabel={it.badge ? `${it.badge > 99 ? '99+' : it.badge} ${it.label}, new` : it.label} style={st.item}>
             {it.focused ? (
               // vlq #374 (owner screenshot): the active tab sits IN the bar like the others — a tinted pill, no floating circle
-              <PopIn style={[st.iconBox, { backgroundColor: primary + '1F', borderRadius: 14, paddingHorizontal: 12 }]}>
+              <Fx on={mo} kind="pop" style={[st.iconBox, { backgroundColor: primary + '1F', borderRadius: 14, paddingHorizontal: 12 }]}>
                 {it.icon(primary, small ? 21 : 23)}
-              </PopIn>
+              </Fx>
             ) : <View style={st.iconBox}>{it.icon(muted, small ? 21 : 23)}</View>}
             {it.badge ? <View style={[st.badge, { backgroundColor: badgeColor, top: 0 }]}><Text style={st.badgeT}>{it.badge > 99 ? '99+' : it.badge}</Text></View> : null}
             <Text numberOfLines={1} style={[st.lbl, { color: it.focused ? primary : muted, fontWeight: it.focused ? '700' : '500', marginTop: 4, fontSize: small ? 11 : 12 }]}>{it.badge ? ' ' : ''}{it.label}</Text>

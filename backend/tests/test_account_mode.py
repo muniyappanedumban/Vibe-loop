@@ -6,11 +6,13 @@ from app.db import SessionLocal
 from app.config import JWT_SECRET
 from app.routes_account_mode import account_mode, notify_allowed
 from tests.test_dpdp import make_teen
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # adults' features; the seed's people have no date
 
 
 def old_token(client, h):
     """Same user, token issued 20 minutes ago (not fresh enough to raise privilege)."""
-    c = jwt.decode(h["Authorization"][7:], JWT_SECRET, ["HS256"]); c["iat"] = int(time.time()) - 1200
+    c = jwt.decode(h["Authorization"][7:], JWT_SECRET, ["HS256"]); c["iat"] = c["auth"] = int(time.time()) - 1200
     return {"Authorization": "Bearer " + jwt.encode(c, JWT_SECRET, "HS256")}
 
 def uid(client, h): return client.get("/me", headers=h).json()["id"]

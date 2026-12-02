@@ -7,6 +7,7 @@ import { About, Help, Safety } from './pages/Company';
 import Contact from './pages/Contact';
 import { Cookies, Delivery, NotFound, Privacy, Refunds, Terms } from './pages/Legal';
 import { Login, SpaceLogin, Signup } from './pages/Auth';
+import { ChildSafety, DeleteAccount } from './pages/PlayPages';
 import { ProductDetail, ProductsIndex } from './pages/Products';
 
 export function AppRoutes() {
@@ -22,6 +23,8 @@ export function AppRoutes() {
         <Route path="business" element={<Business />} />
         <Route path="advertisers" element={<Advertisers />} />
         <Route path="safety" element={<Safety />} />
+        <Route path="delete-account" element={<DeleteAccount />} />
+        <Route path="child-safety" element={<ChildSafety />} />
         <Route path="about" element={<About />} />
         <Route path="help" element={<Help />} />
         <Route path="contact" element={<Contact />} />

@@ -23,7 +23,7 @@ def test_history_status_receipt_and_isolation(client, riya):
     assert by[pend]["status"] == "pending" and by[pend]["canRetry"]
     assert by[paid]["status"] == "paid" and not by[paid]["canRetry"]
     assert by[failed]["status"] == "failed" and by[failed]["restartRoute"] == "Money"
-    assert by[old]["status"] == "expired" and not by[old]["canRetry"]
+    assert by[old]["status"] == "pending" and not by[old]["canRetry"]
     assert [o["id"] for o in client.get("/me/orders?status=paid", headers=riya).json()["orders"]] == [paid]
     d = client.get(f"/me/orders/{paid}", headers=riya).json()
     assert d["receipt"]["paidTotal"] == 9900 and d["receipt"]["isTaxInvoice"] is False and d["support"] == "support@dendo.store"

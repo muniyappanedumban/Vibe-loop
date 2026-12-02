@@ -85,10 +85,15 @@ def member(cid: str, uid: str, b: dict = Body(...), u: M.User = Depends(current_
 @router.get("/conv/{cid}/group/files")
 def files(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = _g().group(db, cid, u); need(db, 29, G["files"])
+    from .routes_chat import live_filter
     from .routes_media import signed_attachment
-    rows = db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.deleted == False, M.ChatMsg.attachment.is_not(None))  # noqa: E712
+    # As the chat's own media list: nothing that is opened once (Zaps too), has faded, isn't sent yet, is encrypted, or was hidden by this person. Each of these links opens the file.
+    hidden = set(((c.state or {}).get(u.id) or {}).get("hidden") or [])
+    rows = db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.deleted == False, M.ChatMsg.attachment.is_not(None), M.ChatMsg.enc.is_(None),  # noqa: E712
+                                              M.ChatMsg.kind.not_in(("snap", "viewonce")), live_filter(now_ms()))
                       .order_by(M.ChatMsg.at.desc()).limit(200)).all()
-    return {"items": [{"messageId": m.id, "sender": m.sender, "at": m.at, "attachment": signed_attachment(m.attachment)} for m in rows if m.kind != "viewonce"]}
+    return {"items": [{"messageId": m.id, "sender": m.sender, "at": m.at, "attachment": signed_attachment(m.attachment)} for m in rows
+                      if m.id not in hidden and not (m.attachment or {}).get("viewOnce")]}
 
 @router.get("/conv/{cid}/group/modlog")
 def modlog(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

@@ -289,8 +289,8 @@ def test_through_the_app(client):
     assert client.put("/social-prefs", headers=who[O], json=BLOCK).status_code == 200 and seen() == MINE
     assert client.patch("/me/profile", headers=who[O], json={"social_private": False}).status_code == 200 and seen() == ALL
 
-@pytest.mark.parametrize("social,word,held", [({}, "buy fake followers here", False), ({}, "spam", True), ({}, "lovely", False), ({"privacy": {"guardWords": None}}, "spam", True), ({"privacy": {"guardWords": []}}, "spam", False), ({"privacy": DEMO}, "buy fake followers here", True)])
-def test_the_words_that_hold_a_comment_are_as_before(client, social, word, held):
+@pytest.mark.parametrize("social,word,held", [({}, "buy fake followers here", True), ({}, "spam", True), ({}, "lovely", False), ({"privacy": {"guardWords": None}}, "spam", True), ({"privacy": {"guardWords": ["x"]}}, "spam", False), ({"privacy": {"guardWords": []}}, "spam", False), ({"privacy": DEMO}, "buy fake followers here", True)])
+def test_the_words_the_screen_shows_hold_a_comment(client, social, word, held):
     from app.db import SessionLocal
     from tests.conftest import login
     people(SessionLocal, 0, {}, social); r = client.post("/posts/pa_post/comments", headers=login(client, f"{STRANGER}@example.com"), json={"text": word}); assert r.status_code == 200, r.text

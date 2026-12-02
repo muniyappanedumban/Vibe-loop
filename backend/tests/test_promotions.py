@@ -280,3 +280,21 @@ def test_rbac(client, admin, riya):
     assert client.get("/promos/slot?surface=home").status_code == 401
     assert client.get("/admin/promotions?status=draft", headers=admin).json()[0]["id"] == p["id"] and client.get("/admin/promotions?status=live", headers=admin).json() == []
     assert client.put("/admin/promotions/settings", json={"formats": {"card": False}}, headers=admin).status_code == 200  # /settings is not taken for a promotion id
+
+
+def test_row1554_a_paid_or_partner_promotion_never_reads_like_a_notice_from_vibeloop(client, admin):
+    """ONE LIST 1554: commercial/external promotions can't borrow our voice (title, text, button, brand name; look-alikes too); our own notices can."""
+    bid = brand(client, admin); partner = brand(client, admin, "Acme", "partner")
+    def code(body): return client.post("/admin/promotions", json=body, headers=admin).status_code
+    for t, x in (("VibeLoop: claim your reward", ""), ("Vibe-Loop deals", ""), ("V1be.L00p week", ""), ("Vib\u200beLoop", ""), ("VibeL\u043eop", ""), ("V\u00edbeL\u00f6op", ""),
+                 ("Security alert", "Tap now"), ("Sale", "Verify your account to keep it"), ("Your account is suspended", ""), ("Account locked", ""),
+                 ("Official notice", ""), ("Team Vibe says hi", ""), ("System update", "reset your password"), ("Your OTP", ""), ("Finish KYC", ""),
+                 ("Action required", ""), ("Payment failed", "try again"), ("Refund issued", ""), ("Log in to claim", ""), ("Hush team", ""), ("Glow", "")):
+        assert code(TOAST(partner, klass="commercial", title=t, text=x)) == 400, t
+        assert code(TOAST(partner, klass="external", title=t, text=x)) == 400, t
+    assert code(TOAST(partner, klass="commercial", title="Diwali drop", text="50% off shoes", cta={"label": "VibeLoop help", "url": "https://acme.example"})) == 400   # the button
+    fake = brand(client, admin, "VibeLoop Support", "partner")
+    assert code(TOAST(fake, klass="commercial", title="Diwali drop")) == 400                                                                  # the brand's own name
+    for ok in ("Diwali drop", "Official store: 50% off", "official merchandise", "Glow serum, solar system toys", "Hush puppies on sale"):
+        assert code(TOAST(partner, klass="commercial", title=ok, text="50% off shoes")) == 200, ok
+    assert code(TOAST(bid, title="VibeLoop: security alert", text="Check your account")) == 200          # our own notices keep their words

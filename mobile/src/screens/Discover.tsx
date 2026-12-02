@@ -1,12 +1,14 @@
+import { t as $t } from '../lib/config';
+import { lensOf } from '../lib/config';
 import { useLiveSync } from '../lib/sync';
 // Drift — discovery grid (Explore): search, trending tags, a 3-column grid of Drops & Flicks, Hoods to join.
-import { Pop, Rise, Shine } from '../lib/motionKit';
+import { Pop, Rise, Shine, Mo } from '../lib/motionKit';
 import React, { useEffect, useMemo, useState } from 'react';
 import { call, online } from '../lib/api';
 import { stateName } from '../lib/india';
 import { OutboxBanner } from './OutboxScreen';
 import { SponsoredCard } from '../components/Sponsored';
-import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Chip } from '../components/UI';
 import { Icon } from '../components/Icon';
@@ -14,6 +16,7 @@ import { Media } from '../components/Lens';
 import { mediaUri } from './Studio';
 import { useSocial } from '../store/useSocial';
 import { useT } from '../lib/config';
+import { loadExplorePage, exploreEmpty, type ExploreState } from '../lib/explorePages';
 import { PromoSlot } from '../components/PromoSlot';
 
 export function Explore({ navigation }: any) {
@@ -22,31 +25,49 @@ export function Explore({ navigation }: any) {
   // VibeReach T2: server-side trending tags for your state (GET /trends/regional, vibeloop3 #185). Falls back to the
   // tags counted from posts already on this phone when the server doesn't have it yet or you're offline.
   const [reg, setReg] = useState<{ state: string | null; tags: { key: string; pinned?: boolean }[] } | null>(null);
-  useEffect(() => { if (online()) call<any>('GET', '/trends/regional?hours=48').then(r => setReg({ state: r.state ?? null, tags: (r.tags ?? []).slice(0, 10) })).catch(() => setReg(null)); }, []);
+  const loadTrends = () => call<any>('GET', '/trends/regional?hours=48').then(r => setReg({ state: r.state ?? null, tags: (r.tags ?? []).slice(0, 10) })).catch(() => setReg(null));
+  useEffect(() => { if (online()) loadTrends(); }, []);
   const tags = useMemo(() => { const c: Record<string, number> = {}; so.posts.forEach(p => [...(p.tags ?? []), '#' + p.interest.toLowerCase()].forEach(t => t.startsWith('#') && (c[t] = (c[t] || 0) + 1))); return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 10).map(x => x[0]); }, [so.posts]);
   const hot = (reg?.tags ?? []).map(t => (t.key.startsWith('#') ? t.key : '#' + t.key).toLowerCase());
   const chips = hot.length ? [...hot, ...tags.filter(t => !hot.includes(t))].slice(0, 12) : tags;
-  const grid = so.posts.filter(p => !so.blocked.includes(p.by) && p.kind !== 'thought' && (!tag || (p.tags ?? []).includes(tag) || '#' + p.interest.toLowerCase() === tag));
+  // Paged from the server (GET /feed/v2 trending, cursor until next = null; admin pageSize). Offline: the posts on this phone.
+  const pkey = tag ?? ''; const [pg, setPg] = useState<ExploreState>(exploreEmpty(pkey)); const pgRef = React.useRef(pg); pgRef.current = pg;
+  const loadPage = (reset = false) => {
+    if (!online()) return; const base = reset || pgRef.current.key !== pkey ? exploreEmpty(pkey) : pgRef.current;
+    if (base.loading || (!reset && base.done)) return;
+    setPg({ ...base, loading: true });
+    loadExplorePage(p => call<any>('GET', p), base, tag).then(n => setPg(x => (x.key === pkey ? n : x))).catch(e => setPg(x => (x.key === pkey ? { ...x, loading: false, err: e?.message ?? 'Could not load' } : x)));
+  };
+  useEffect(() => { loadPage(true); }, [pkey]);
+  // A first page too short to scroll never reaches onEndReached: while the grid ends above the bottom of the screen, load the next page.
+  const { height: winH } = useWindowDimensions(); const [gridBottom, setGridBottom] = useState(0);   // measured: does the grid end above the screen's bottom?
+  const autoN = React.useRef({ key: '', n: 0 });   // at most 3 automatic pages per tag, so a server that repeats a cursor can't loop us
+  useEffect(() => { if (autoN.current.key !== pkey) autoN.current = { key: pkey, n: 0 };
+    if (pg.key === pkey && !pg.done && !pg.loading && !pg.err && pg.items.length > 0 && gridBottom > 0 && gridBottom < winH && autoN.current.n < 3) { autoN.current.n += 1; loadPage(); } }, [pg, gridBottom, winH]);
+  const paged = online() && pg.key === pkey && (pg.items.length > 0 || pg.done);
+  const exploreHasMore = paged ? !pg.done : false;   // "all caught up" only after the server's last page (never offline)
+  const grid = (paged ? pg.items as typeof so.posts : so.posts).filter(p => !so.blocked.includes(p.by) && p.kind !== 'thought' && (paged || !tag || (p.tags ?? []).includes(tag) || '#' + (p.interest ?? '').toLowerCase() === tag));
   return (
-    <Screen>
+    <Screen onEndReached={() => { if (exploreHasMore && !pg.err) loadPage(); }} onRefresh={() => Promise.all([import('../lib/sync').then(m => m.pullSync()), online() ? loadTrends() : null, loadPage(true)])}>
       <Text style={[T.h1, { marginBottom: S.md }]}>{tr('nav.Explore', 'Drift')}</Text>
-      <Pressable onPress={() => navigation.navigate('Search')} style={s.search} accessibilityRole="search"><Icon name="search" size={18} color={C.inkSoft} /><Text style={{ color: C.inkSoft, fontWeight: '600' }}>Seek people, Drops, #tags, Hoods…</Text></Pressable>
+      <Pressable onPress={() => navigation.navigate('Search')} style={s.search} accessibilityRole="search"><Icon name="search" size={18} color={C.inkSoft} /><Text style={{ color: C.inkSoft, fontWeight: '600' }}>{$t("app.screens.Discover.seek_people_drops_tags_hoods", "Seek people, Drops, #tags, Hoods…")}</Text></Pressable>
       {hot.length ? <Text style={[T.tiny, { marginBottom: 6 }]}>{reg?.state ? `TRENDING IN ${(stateName(reg.state) ?? reg.state).toUpperCase()}` : 'TRENDING NEAR YOU'}</Text> : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginBottom: S.md }}>
-        <Chip label="All" active={!tag} onPress={() => setTag(null)} />{chips.map(t => <Pop motionKey="glow.interest_chips" trigger={tag === t} key={t}>{(() => { const ch = <Chip label={hot.includes(t) ? `🔥 ${t.slice(1)}` : t} icon={hot.includes(t) ? undefined : 'hash'} active={tag === t} onPress={() => setTag(t)} />; return hot.includes(t) ? <Shine motionKey="glow.trending_tag" loops={2}>{ch}</Shine> : ch; })()}</Pop>)}
+        <Mo motionKey="glow.r72_glow_feed_feed_filter_chip_slide" trigger={tag}><Chip label={$t("app.screens.Discover.all", "All")} active={!tag} onPress={() => setTag(null)} /></Mo>{chips.map(t => <Pop motionKey="glow.interest_chips" trigger={tag === t} key={t}>{(() => { const ch = <Chip label={hot.includes(t) ? `🔥 ${t.slice(1)}` : t} icon={hot.includes(t) ? undefined : 'hash'} active={tag === t} onPress={() => setTag(t)} />; return hot.includes(t) ? <Shine motionKey="glow.trending_tag" loops={2}>{ch}</Shine> : ch; })()}</Pop>)}
       </ScrollView>
       <OutboxBanner onPress={() => navigation.navigate('Outbox')} />
       <PromoSlot placement="explore" />
       <SponsoredCard place="explore" />
-      <View style={s.grid}>
+      <View style={s.grid} onLayout={e => setGridBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
         {grid.map((p, i) => (
           <Rise motionKey="glow.explore_grid" index={i} key={p.id} style={[s.cell, i % 7 === 0 && s.big]}><Pressable accessibilityRole="button" onPress={() => navigation.navigate('Comments', { id: p.id })} accessibilityLabel={p.text}>
-            <Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={p.lens} h={i % 7 === 0 ? 250 : 124} radius={4}>
+            <Mo motionKey="glow.r72_glow_feed_image_blur_up"><Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={i % 7 === 0 ? 250 : 124} radius={4}>
               {(p as any).mediaKind === 'video' || p.kind === 'motion' ? <View style={s.badge}><Icon name="play" size={12} color="#fff" /></View> : null}
-            </Media>
+            </Media></Mo>
           </Pressable></Rise>))}
       </View>
-      {!grid.length ? <Text style={T.small}>{tag ? 'Nothing for this tag yet.' : 'Nothing to drift through yet. Check back soon.'}</Text> : null}
+      {paged && pg.err && grid.length ? <Pressable onPress={() => { setPg(x => ({ ...x, err: undefined })); setTimeout(() => loadPage(), 0); }} accessibilityRole="button" style={{ paddingVertical: S.md, alignItems: 'center' }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t("app.screens.Discover.couldn_t_load_more_retry", "Couldn't load more · Retry")}</Text></Pressable> : null}
+      {!grid.length ? <Text style={T.small}>{tag ? 'Nothing for this tag yet.' : 'Nothing to drift through yet. Check back soon.'}</Text> : paged && pg.done ? <Mo motionKey="glow.r72_glow_feed_seen_all_caught_up"><Text style={[T.small, { textAlign: 'center', marginTop: S.lg }]}>{$t("app.screens.Discover.you_re_all_caught_up", "You're all caught up")}</Text></Mo> : null}
     </Screen>
   );
 }

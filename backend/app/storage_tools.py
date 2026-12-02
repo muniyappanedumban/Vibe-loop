@@ -45,6 +45,7 @@ def dupes(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.put("/me/storage/prefs")
 def put_prefs(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh_settings; fresh_settings(db, u)
     p = prefs(u)
     if "warnBytes" in b:
         need(db, "warning", 2); w = b["warnBytes"]

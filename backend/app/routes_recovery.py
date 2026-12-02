@@ -26,7 +26,8 @@ from .db import get_db
 from . import models as M
 from .security import current_user, current_sid, audit, make_access
 from .ratelimit import enforce, client_ip
-from .perms import perm
+from .perms import STAFF_ROLES, perm
+from .v2common import mask_email
 
 router = APIRouter()
 CODE_TTL = 15 * 60_000
@@ -52,6 +53,29 @@ def _send(db: Session, to: str, name: str, code: str):
 def _event(db: Session, u: M.User, kind: str, detail: str, req: Request | None):
     from .routes_security import event
     event(db, u, kind, detail, client_ip(req) if req else "")
+
+from .config_resolver import BASE as _BASE  # noqa: E402
+_BASE["features"].setdefault("emailOldAddress", False)   # owner's 46: off until the owner switches it on and a mail server is set up
+def warn_old_address(db: Session, u: M.User, old: str) -> bool:
+    """The address that has just stopped being this account's sign-in is told, in fixed words: no new address, no name, no link. After the commit, by the push worker;
+    a mail that can't be sent changes nothing. True: handed over."""
+    try:      # the email is changed and every old sign-in is over: whatever fails here, the app must still get its new token
+        from .providers import smtp
+        from .realtime import feature
+        if not old or "@" not in old or old.strip().lower() == (u.email or "").strip().lower() or not feature(db, u, "emailOldAddress"): return False
+        cfg = smtp.config(db)
+        if not cfg: return False
+        from . import push
+        push._submit(_mail_old, cfg, old); return True
+    except Exception as e:
+        import logging
+        logging.getLogger("vibeloop").warning("old address not warned (%s)", type(e).__name__); db.rollback(); return False
+def _mail_old(cfg: dict, to: str) -> None:
+    import logging
+    from .providers import smtp
+    try: r = smtp.send_note(cfg, to=to, subject="Your VibeLoop sign-in email was changed", body="The sign-in email of your VibeLoop account was changed, and this address doesn't open it any more.\n\nIf this was you, there is nothing to do.\nIf it wasn't, open the VibeLoop app, choose \"I can't sign in\", and write to us. Payouts are paused for 72 hours.\n\nVibeLoop")
+    except Exception as e: r = {"ok": False, "message": type(e).__name__}
+    if not r.get("ok"): logging.getLogger("vibeloop").warning("old address not warned (%s)", r.get("message"))
 
 def start_cooldown(db: Session, uid: str, why: str):
     r = _kv(db, "recovery_cooldown", uid); v = {"until": M.now_ms() + COOLDOWN_MS, "why": why}
@@ -97,9 +121,16 @@ class ConfirmIn(BaseModel):
 @router.post("/me/email/change/confirm")
 def change_confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
     enforce("otp_verify", u.id, client_ip(req))
-    # locked first: of two confirms with the same codes the second finds the change already made
-    row = db.scalar(select(M.KV).where(M.KV.ns == "email_change", M.KV.key == u.id).with_for_update().execution_options(populate_existing=True)); st = dict(row.value) if row else {}
-    if not st.get("newEmail"): raise HTTPException(400, "Start an email change first")
+    # the new address and this person first (as strip, the sign-up and own_email do), then the row: of two confirms with the same codes the second finds the change already made
+    from .signup_proof import hold
+    first = _kv(db, "email_change", u.id); to = first.value.get("newEmail") if first and isinstance(first.value, dict) else None
+    if not to: raise HTTPException(400, "Start an email change first")
+    hold(db, to, u.id)
+    from .signup_proof import still_in
+    if u.suspended or (u.settings or {}).get("deletedAt"): raise HTTPException(403, "Account suspended")
+    if sid and not still_in(db, u, sid): raise HTTPException(401, "Session ended — sign in again")
+    row = db.scalar(select(M.KV).where(M.KV.ns == "email_change", M.KV.key == u.id).with_for_update().execution_options(populate_existing=True)); st = dict(row.value) if row and isinstance(row.value, dict) else {}
+    if st.get("newEmail") != to: raise HTTPException(400, "Start an email change first")   # another one was begun meanwhile
     if M.now_ms() > st.get("exp", 0) or st.get("tries", 0) >= MAX_TRIES: raise HTTPException(400, "These codes expired — start again")
     ok = hmac.compare_digest(st["cur"], _h(u.id, "cur", b.currentCode)) and hmac.compare_digest(st["new"], _h(u.id, "new", b.newCode))
     if ok and u.totp_secret:
@@ -110,7 +141,12 @@ def change_confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user)
         _event(db, u, "email_change_failed", f"try {st['tries']}", req); db.commit()
         from .routes_security import ONCE
         raise HTTPException(400, "Wrong code" + (f" or authenticator code. {ONCE}" if u.totp_secret else ""))
+    from .signup_proof import of_age
+    of_age(db, u)   # this finishes an unfinished one; refused, the codes and the authenticator code stay unused
     old = u.email; u.email = st["newEmail"]; u.verified = True; u.email_verified = True
+    from .signup_proof import joins
+    joins(db, u)   # behind whoever proved the new address before; a mark about the address it leaves goes
+    for r in db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.used_at.is_(None)).order_by(M.OtpRequest.id).with_for_update()): r.used_at = M.now_ms()   # a code mailed to the address it left opens nothing
     row.value = {"starts": st.get("starts", [])}
     from .session_end import phones_of, move_phones
     mine = phones_of(db, u.id, sid)   # this phone gets a new sign-in below and keeps its push messages
@@ -119,10 +155,12 @@ def change_confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user)
     db.add(M.Notice(user_id=u.id, kind="system", title="Your sign-in email changed", body="Every other device was signed out. Payouts pause for 72 hours as a safety check. If this wasn't you, open Speak Up → Account recovery now."))
     audit(db, u.handle, "account.email_changed", f"{old.split('@')[-1]} → {u.email.split('@')[-1]}"); db.flush()   # one commit, below: the change, the sign-outs and this phone's new sign-in belong together
     from .routes_security import start_session
-    from .refresh_tokens import issue, sid_of
+    from .refresh_tokens import end_code, issue, sid_of
     tok = start_session(db, u, req, "email change")              # a real session (listed in Devices) + refresh token, like every sign-in
     move_phones(db, mine, sid_of(tok)); rt = issue(db, u, sid_of(tok)); db.commit()
-    return {"email": u.email, "token": tok, "refreshToken": rt, "payoutsPausedUntil": payout_cooldown(db, u.id)}
+    out = {"email": u.email, "token": tok, "refreshToken": rt, "endCode": end_code(db, sid_of(tok)), "payoutsPausedUntil": payout_cooldown(db, u.id)}
+    warn_old_address(db, u, old)   # after the one commit; it never raises
+    return out
 
 
 class RecoveryIn(BaseModel):
@@ -151,19 +189,26 @@ class RecoverIn(BaseModel):
 
 @router.post("/admin/users/{uid}/recover")
 def staff_recover(uid: str, b: RecoverIn, req: Request, a: M.User = Depends(perm("security")), db: Session = Depends(get_db)):
-    u = db.get(M.User, uid); t = db.get(M.Ticket, b.ticketId)
-    if not u: raise HTTPException(404, "User not found")
+    from . import signup_proof as SP
+    SP.hold(db, b.newEmail, uid)   # this account and those of the new address, together and by id: two recoveries to one address wait for each other
+    u = db.get(M.User, uid, with_for_update={"key_share": True}, populate_existing=True); t = db.get(M.Ticket, b.ticketId, with_for_update=True, populate_existing=True)   # the person first
+    if not u or (u.settings or {}).get("deletedAt"): raise HTTPException(404, "User not found")
     if not t or t.category != "account_recovery" or t.target_id != uid: raise HTTPException(400, "Link an account_recovery ticket for this user")
-    if u.role in ("owner", "super_admin") and a.role != "owner": raise HTTPException(403, "Only the owner can recover an admin account")
+    if t.status not in ("open", "reviewing"): raise HTTPException(409, "That request has been decided already")   # one ticket, one recovery
+    if u.role in STAFF_ROLES and a.role != "owner": raise HTTPException(403, "Only the owner can recover an admin account")
+    if u.id == a.id: raise HTTPException(403, "Nobody recovers their own account here")
     new = b.newEmail.strip().lower()
-    if (db.scalar(select(func.count()).select_from(M.User).where(M.User.email == new)) or 0) >= 5: raise HTTPException(409, "That email already has 5 accounts")
-    old = u.email; u.email = new; u.verified = True
-    _signout_others(db, u, words="account_recovered")
+    if new != (u.email or "").lower(): SP.room(db, new)
+    SP.of_age(db, u)   # a recovery finishes an unfinished one; refused, the ticket stays open
+    old = u.email; u.email = new; u.verified = True; u.email_verified = False   # finished, but the new address is proved only when a code sent to it comes back
+    db.merge(M.KV(ns=SP.GIVEN_BACK, key=uid, value={"at": M.now_ms(), "by": a.id}))
+    SP.strip(db, u, words="account_recovered", tell=True)   # whoever held the account (that may be why it had to be recovered) keeps nothing to come back with
     start_cooldown(db, uid, f"staff recovery {t.code}")
     now = M.now_ms()
-    t.history = [*(t.history or []), {"at": now, "by": a.handle, "status": "actioned", "note": b.note, "public": "Your account was recovered. Sign in with your new email."}]
+    t.history = [*(t.history or []), {"at": now, "by": a.handle, "status": "actioned", "note": b.note, "public": f"Your account was recovered for {mask_email(new)}. Sign in with your @ID and the code sent there. Is that not your address? Answer here at once."}]
     t.status, t.updated_at = "actioned", now
     _event(db, u, "account_recovered", f"by staff · {t.code}", req)
-    db.add(M.Notice(user_id=uid, kind="system", title="Account recovered", body="Your sign-in email was changed by the VibeLoop team after identity checks. Payouts pause for 72 hours."))
+    db.add(M.Notice(user_id=uid, kind="system", title="Account recovered", body="Your sign-in email was changed by the VibeLoop team after identity checks. The old password, two-step sign-in, recovery codes and phone number were removed and every device was signed out: from now on you sign in with a code to the new email. Payouts pause for 72 hours."))
     audit(db, a.handle, "account.recovered", f"{u.handle} {old.split('@')[-1]} → {new.split('@')[-1]} {t.code} · {b.note[:120]}"); db.commit()
-    return {"userId": uid, "email": new, "ticket": t.code, "payoutsPausedUntil": payout_cooldown(db, uid)}
+    warn_old_address(db, u, old)
+    return {"userId": uid, "email": mask_email(new), "ticket": t.code, "payoutsPausedUntil": payout_cooldown(db, uid)}

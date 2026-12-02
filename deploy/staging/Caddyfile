@@ -1,4 +1,8 @@
+# Privacy: no access log here on purpose. If one is ever added, filter request>uri (ads send coarse lat/lng in the query).
 {$API_HOST} {
+	# #310: the website gate is for Caddy's own forward_auth call (api:8000 inside the network) only; never answered from outside
+	@gate path /web-properties/gate
+	respond @gate 404
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	encode zstd gzip   # PERF-1: JSON responses compressed (often 5-10x smaller)
 	reverse_proxy api:8000
@@ -14,6 +18,10 @@
 	# Glow Adworks advertiser portal (web/, PAY-WEB-1): https://ADMIN_HOST/ads/ — files from deploy/<env>/ads-portal
 	redir /ads /ads/
 	handle_path /ads/* {
+		# §12 website switch (#310): served only when an admin turned this site ON with this address, else 404
+		forward_auth api:8000 {
+			uri /web-properties/gate?prop=adsPortal
+		}
 		header X-Robots-Tag "noindex, nofollow"
 		@shell path / /index.html
 		header @shell Cache-Control "no-store"
@@ -23,6 +31,10 @@
 	}
 	redir /app /app/
 	handle_path /app/* {
+		# §12 website switch (#310): served only when an admin turned this site ON with this address, else 404
+		forward_auth api:8000 {
+			uri /web-properties/gate?prop=webapp
+		}
 		# signed-in area: never indexed; the HTML shell is never cached (hashed JS/CSS bundles still are)
 		header X-Robots-Tag "noindex, nofollow"
 		@shell path / /index.html
@@ -42,6 +54,11 @@
 
 # Public website (landing/). Staging stays out of search engines (robots + noindex from VITE_DEPLOY_ENV=staging).
 {$WEB_HOST:www-staging.vibeloop.dendoadd.in} {
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	encode zstd gzip
+	# §12 website switch (#310): served only when an admin turned this site ON with this address, else 404
+	forward_auth api:8000 {
+		uri /web-properties/gate?prop=landing
+	}
 	reverse_proxy web:8080
 }

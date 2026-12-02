@@ -10,7 +10,7 @@ def run(reset=False):
     if reset: Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     db = SessionLocal()
-    if db.get(M.User, "usr_riya"): print("already seeded"); return
+    if db.get(M.User, "usr_riya"): db.close(); print("already seeded"); return   # close: an open read would hold its locks for the life of the process
     t = int(time.time() * 1000); pw = hash_password(DEMO_PASSWORD)
     U = lambda id, email, handle, name, role, hue=280, **k: M.User(id=id, email=email, handle=handle, name=name, role=role, hue=hue, password_hash=pw, verified=True, **k)
     db.add_all([

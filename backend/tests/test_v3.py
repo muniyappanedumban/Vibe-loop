@@ -1,3 +1,4 @@
+import pytest
 import base64, hashlib, hmac, json
 from app.db import SessionLocal
 from app import models as M
@@ -11,7 +12,7 @@ def _file(owner="usr_riya"):
 
 def u(c, id): return login(c, f"{id}@demo.vibeloop.app")
 def money_on(c, admin, **flags):
-    body = {"money": True, "subscriptions": True, "store": True, "tips": True, "ads": True, "platformFees": True, "reason": "test setup", **flags}
+    body = {"money": True, "subscriptions": True, "store": True, "tips": True, "ads": True, "platformFees": True, "feePercent": 8.0, "reason": "test setup", **flags}
     r = c.put("/admin/money/settings", json=body, headers=admin); assert r.status_code == 200, r.text
     from tests.conftest import plans_on
     plans_on(c, admin); return r.json()
@@ -40,7 +41,9 @@ def test_plans_resolved_by_country(client, riya, admin):
     client.patch("/me/profile", json={"country": "US"}, headers=riya)
     db = SessionLocal(); usr = db.get(M.User, "usr_riya"); usr.profile = {**usr.profile, "country": "US"}; db.commit(); db.close()
     p = {x["id"]: x for x in client.get("/money/plans", headers=riya).json()}
-    assert p["plan_backstage"]["price"]["display"] == "₹99" and p["plan_creator_pro"]["price"]["currency"] == "INR"   # India-only: always ₹
+    assert p["plan_backstage"]["price"]["display"] == "₹99" and p["plan_creator_pro"]["price"]["currency"] == "INR"   # India-only (R90): always ₹, no USD
+    db = SessionLocal(); usr = db.get(M.User, "usr_riya"); usr.profile = {**usr.profile, "country": "GB"}; db.commit(); db.close()
+    assert {x["id"]: x for x in client.get("/money/plans", headers=riya).json()}["plan_backstage"]["price"]["currency"] == "INR"  # no GB price → INR
 
 def test_subscribe_409_when_not_configured(client, riya, admin):
     money_on(client, admin)
@@ -52,8 +55,15 @@ def test_subscribe_409_when_not_configured(client, riya, admin):
     assert client.post("/store/orders", json={"productId": "prd_guide"}, headers=riya).json()["status"] == "free"
     db = SessionLocal(); assert db.query(M.Order).count() == 0; db.close()  # v5 seed adds one labelled demo paid order
 
+@pytest.fixture(autouse=True)
+def _gateway_says_paid(monkeypatch):
+    """A signed webhook alone no longer marks an order paid (an order with no gateway reference used to slip through), so these orders
+    carry a reference and the gateway lookup answers "paid in full". What it answers otherwise: test_provider_recheck, test_pay_order_safety."""
+    from app.providers import razorpay, cashfree
+    for m in (razorpay, cashfree): monkeypatch.setattr(m, "link_paid", lambda cfg, ref: 10**9)
+
 def _order(kind="product", provider="razorpay", amount=49900, ref="prd_zine", creator="u4"):
-    db = SessionLocal(); o = M.Order(id=M.nid("ord"), user_id="usr_riya", kind=kind, ref_id=ref, creator_id=creator, amount=amount, provider=provider); db.add(o); db.commit(); db.close(); return o.id
+    db = SessionLocal(); o = M.Order(id=M.nid("ord"), user_id="usr_riya", kind=kind, ref_id=ref, creator_id=creator, amount=amount, provider=provider, provider_ref="plink_test"); db.add(o); db.commit(); db.close(); return o.id
 def _status(oid):
     db = SessionLocal(); o = db.get(M.Order, oid); db.close(); return o.status, o.fee
 
@@ -160,7 +170,10 @@ def test_store_product_permissions(client, riya, admin):
 
 def test_admin_plans_and_countries(client, admin, riya):
     assert client.put("/admin/money/plans", json=[{"name": "X", "prices": {"JP": 100}}], headers=admin).status_code == 400
-    r = client.put("/admin/money/plans", json=[{"id": "plan_backstage", "name": "Backstage Pass", "prices": {"IN": 4900}}], headers=admin).json()
+    assert client.put("/admin/money/plans", json=[{"id": "plan_backstage", "name": "Backstage Pass", "prices": {"IN": 4900, "GB": 99}}], headers=admin).status_code == 400   # R90: India only
+    r = client.put("/admin/money/plans", json=[{"id": "plan_backstage", "name": "Backstage Pass", "prices": {"IN": 4900}}], headers=admin)
+    from tests.conftest import plan_approved
+    plan_approved(client, r); r = client.get("/admin/money/plans", headers=admin).json()
     assert {p["id"]: p["active"] for p in r} == {"plan_backstage": True, "plan_creator_pro": False}
     assert client.put("/admin/money/country-pricing", json={"US": {"currency": "USD", "symbol": "$"}}, headers=admin).status_code == 400
     assert client.put("/admin/money/plans", json=[{"id": "plan_backstage", "name": "Backstage Pass", "prices": {"IN": 4900, "GB": 99}}], headers=admin).status_code == 400  # INR only

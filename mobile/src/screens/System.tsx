@@ -1,3 +1,5 @@
+import { t as $t } from '../lib/config';
+import { Fx, useMotion } from '../lib/motion';
 import { AppIconPicker } from '../components/AppIconPicker';
 import { FeedbackPrompt } from '../components/FeedbackPrompt';
 import { catalogOn, itemId } from '../lib/catalog10k';
@@ -6,40 +8,62 @@ import React, { useEffect, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
 import { View, Text, Pressable, Linking } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Chip, Row, Toggle, Section, Btn, useToast, Tag } from '../components/UI';
+import { Screen, Header, Card, Chip, Row, Toggle, Section, Btn, Field, useToast, Tag } from '../components/UI';
+import { CollapsibleSection, SectionsToolbar } from '../components/Collapsible';
 import { Icon } from '../components/Icon';
 import { useStore } from '../store/useStore';
-import { useUploadQuality, UPLOAD_QUALITY, QUALITY_NOTE } from '../lib/uploadQuality';
+import { KycStatusCard } from './PayoutDetails';
+import { confirmsHandle } from '../lib/confirmHandle';
+import { useUploadQuality, UPLOAD_QUALITY, qualitySub, qualityNote } from '../lib/uploadQuality';
+import { useConfig } from '../lib/config';
 import { ago } from '../lib/util';
 import { online, useSession, call } from '../lib/api';
-import { bg, signOut, refresh } from '../lib/sync';
+import { signOut, refresh } from '../lib/sync';
 import { useSocial } from '../store/useSocial';
 import { switchModule, ROUTE_ALIAS } from '../components/ModuleSwitch';
 import { unreadNotices, visibleNotices } from '../lib/counts';
 import { useVaultForCounts } from '../chat/vault';
 
 const REMOVED = new Set(['Tribes']);  // only routes that no longer exist; restored screens navigate normally
-const KIND: Record<string, { icon: any; tint: string }> = { comment: { icon: 'comment', tint: C.violet }, like: { icon: 'heart', tint: C.lime }, follow: { icon: 'users', tint: C.violet }, follow_request: { icon: 'users', tint: C.tangerine }, follow_accepted: { icon: 'check', tint: '#14B88D' }, mention: { icon: 'hash', tint: C.violet }, friend: { icon: 'users', tint: '#14B88D' }, ping: { icon: 'heart', tint: C.pink }, dm: { icon: 'chat', tint: '#14B88D' }, town: { icon: 'users', tint: C.tangerine }, reaction: { icon: 'smile', tint: C.lime }, approval: { icon: 'fingerprint', tint: C.pink }, earning: { icon: 'cash', tint: '#0D795C' }, system: { icon: 'flag', tint: C.tangerine }, loop: { icon: 'loops', tint: C.violet } };
+// A function, not a constant: C's colours change when the Dark appearance is applied after this module loads.
+const KIND_OF = (): Record<string, { icon: any; tint: string }> => ({ comment: { icon: 'comment', tint: C.violet }, like: { icon: 'heart', tint: C.lime }, follow: { icon: 'users', tint: C.violet }, follow_request: { icon: 'users', tint: C.tangerine }, follow_accepted: { icon: 'check', tint: '#14B88D' }, mention: { icon: 'hash', tint: C.violet }, friend: { icon: 'users', tint: '#14B88D' }, ping: { icon: 'heart', tint: C.pink }, dm: { icon: 'chat', tint: '#14B88D' }, town: { icon: 'users', tint: C.tangerine }, reaction: { icon: 'smile', tint: C.lime }, approval: { icon: 'fingerprint', tint: C.pink }, earning: { icon: 'cash', tint: '#0D795C' }, system: { icon: 'flag', tint: C.tangerine }, loop: { icon: 'loops', tint: C.violet } });
+const KIND = new Proxy({} as Record<string, { icon: any; tint: string }>, { get: (_, k: string) => KIND_OF()[k] });
 export function Notifications({ navigation }: any) {
   useLiveSync();
   const st = useStore(); const soc = useSocial();
+  const moNew = useMotion('both.new_notice'); const moSweep = useMotion('both.mark_all_read'); const moDone = useMotion('both.notice_action_done');
+  const [sweep, setSweep] = useState(0); const [done, setDone] = useState(0);
+  const tick = () => { setDone(x => x + 1); setTimeout(() => setDone(0), 1200); };
   const [f, setF] = useState('all'); const [older, setOlder] = useState<any[]>([]); const [more, setMore] = useState<boolean>(st.notices.length >= 100); const { toast, show } = useToast();
   const vault = useVaultForCounts(); const every = [...st.notices, ...older.filter(o => !st.notices.some(n => n.id === o.id))] as any[]; const all = visibleNotices(every, vault);
   const list = all.filter(n => f === 'all' || (f === 'unread' ? !n.read : n.kind === f));
-  const remove = (id: string) => { if (online()) call('DELETE', `/notices/${id}`).catch(() => {}); useStore.setState(s => ({ notices: s.notices.filter(n => n.id !== id) }) as any); setOlder(o => o.filter(n => n.id !== id)); };
-  const clearRead = () => { if (online()) call('DELETE', '/notices').then(() => show('Cleared read pings')).catch(e => show(e.message, 'err')); useStore.setState(s => ({ notices: s.notices.filter(n => !n.read) }) as any); setOlder(o => o.filter(n => !n.read)); };
+  // both.grouped_stack: 3+ pings of the same kind in a row collapse into one stack; tap to expand.
+  const moStack = useMotion('both.grouped_stack'); const [openG, setOpenG] = useState<Record<string, boolean>>({});
+  const groups: typeof list[] = []; for (const n of list) { const g = groups[groups.length - 1]; if (g && g[0].kind === n.kind && g[0].title === n.title) g.push(n); else groups.push([n]); }
+  const gone = (id: string) => { useStore.setState(s => ({ notices: s.notices.filter(n => n.id !== id) }) as any); setOlder(o => o.filter(n => n.id !== id)); };
+  const remove = (id: string) => { if (!online()) return gone(id); call('DELETE', `/notices/${id}`).then(() => gone(id)).catch(e => (e?.status === 404 ? gone(id) : show(`Not removed. ${e.message}`, 'err'))); };
+  const clearRead = () => { const clear = () => { useStore.setState(s => ({ notices: s.notices.filter(n => !n.read) }) as any); setOlder(o => o.filter(n => !n.read)); }; if (!online()) return clear(); call('DELETE', '/notices').then(() => { clear(); show('Cleared read pings'); tick(); }).catch(e => show(`Not cleared. ${e.message}`, 'err')); };
   const loadOlder = () => { const last = every[every.length - 1]; if (!last) return; call<any>('GET', `/notices?before=${last.at}&limit=30`).then(r => { setOlder(o => [...o, ...r.items]); setMore(!!r.nextBefore); }).catch(e => show(e.message, 'err')); };
   return (
-    <Screen>
-      <Header title="Pings" sub={`${unreadNotices(st.notices as any, vault)} unread`} right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}><Pressable onPress={st.readAll} accessibilityRole="button" accessibilityLabel="Mark all read" hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>Mark all read</Text></Pressable><Pressable onPress={clearRead} accessibilityRole="button" accessibilityLabel="Clear read pings" hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>Clear read</Text></Pressable></View>} />
+    <Screen onRefresh={() => import('../lib/sync').then(m => m.pullSync())}>
+      <Header title={$t("app.screens.System.pings", "Pings")} sub={`${unreadNotices(st.notices as any, vault)} unread`} right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}><Pressable onPress={() => { st.readAll(); setSweep(x => x + 1); }} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.mark_all_read", "Mark all read")} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.System.mark_all_read", "Mark all read")}</Text></Pressable><Pressable onPress={clearRead} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.clear_read_pings", "Clear read pings")} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>{$t("app.screens.System.clear_read", "Clear read")}</Text></Pressable></View>} />
+      {soc.privacy?.privateAccount ? <Row icon="user" title={$t("app.screens.System.follow_requests", "Follow requests")} sub={$t("app.screens.System.accept_or_decline_who_wants_to_follow_yo", "Accept or decline who wants to follow you")} onPress={() => navigation.navigate('FollowRequests')} /> : null}
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.lg }}>{['all', 'unread', 'reaction', 'approval', 'earning', 'system'].map(k => <Chip key={k} label={k[0].toUpperCase() + k.slice(1)} active={f === k} onPress={() => setF(k)} />)}</View>
-      {list.map(n => (
-        <Card key={n.id} style={{ marginBottom: 10, padding: 6, paddingHorizontal: 12, borderColor: n.read ? C.line : C.violet }} onPress={() => { st.readNotice(n.id); const m = (n as any).module; if (m === 'chat') switchModule(navigation, 'chat', n.route ? { screen: n.route, params: n.params } : undefined); else if (n.route && !REMOVED.has(n.route)) { const r = n.route === 'Profile' && (n.params as any)?.id ? 'CreatorProfile' : ROUTE_ALIAS[n.route] ?? n.route; if (['Home', 'Explore', 'Create', 'Motion', 'Profile'].includes(r)) navigation.navigate('Main', { screen: r, params: n.params }); else navigation.navigate(r, n.params); } }}>
-          <Row icon={(KIND[n.kind] ?? KIND.system).icon} tint={(KIND[n.kind] ?? KIND.system).tint} title={n.title} sub={`${(n as any).module === 'chat' ? 'Chat · ' : ''}${n.body} · ${ago(n.at)}`} right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{n.kind === 'follow' && (n.params as any)?.id && !soc.following.includes((n.params as any).id) && !soc.requested.includes((n.params as any).id) ? <Pressable onPress={() => { soc.follow((n.params as any).id); st.readNotice(n.id); }} hitSlop={8} accessibilityRole="button" accessibilityLabel="Follow back" style={{ backgroundColor: C.violet, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>Follow back</Text></Pressable> : null}{!n.read ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.pink }} /> : null}<Pressable accessibilityRole="button" onPress={() => remove(n.id)} hitSlop={10} accessibilityLabel="Delete ping"><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View>} />
-        </Card>
-      ))}
-      {more && online() ? <Btn small kind="ghost" title="Load older pings" onPress={loadOlder} /> : null}
-      {!list.length ? <Text style={T.small}>No pings here.</Text> : null}
+      {done ? <Fx on={moDone} kind="stamp" trigger={done} style={{ alignSelf: 'center', marginBottom: 8 }}><Icon name="check" size={22} color={C.mint} /></Fx> : null}
+      <Fx on={moSweep && sweep > 0} kind="shimmer" trigger={sweep}>
+      {groups.map(g => g.length >= 3 && !openG[g[0].id] ? (
+        <Fx key={'g' + g[0].id} on={moStack} kind="pop" trigger={g.length}><Pressable onPress={() => setOpenG(o => ({ ...o, [g[0].id]: true }))} accessibilityRole="button" accessibilityLabel={`${g.length} ${g[0].kind} pings, tap to expand`} style={{ marginBottom: 14 }}>
+          <View style={{ position: 'absolute', left: 12, right: 12, top: 8, height: '100%', borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, opacity: 0.6 }} />
+          <Card style={{ padding: 6, paddingHorizontal: 12, borderColor: g.some(n => !n.read) ? C.violet : C.line }}><Row icon={(KIND[g[0].kind] ?? KIND.system).icon} tint={(KIND[g[0].kind] ?? KIND.system).tint} title={`${g.length} ${g[0].kind === 'reaction' ? 'reactions' : 'pings'}`} sub={`${g[0].title} and ${g.length - 1} more · ${ago(g[0].at)}`} /></Card>
+        </Pressable></Fx>
+      ) : g.map(n => (
+        <Fx key={n.id} on={moNew && !n.read} kind="drop"><Card style={{ marginBottom: 10, padding: 6, paddingHorizontal: 12, borderColor: n.read ? C.line : C.violet }} onPress={() => { st.readNotice(n.id); const m = (n as any).module; if (m === 'chat') switchModule(navigation, 'chat', n.route ? { screen: n.route, params: n.params } : undefined); else if (n.route && !REMOVED.has(n.route)) { const r = n.route === 'Profile' && (n.params as any)?.id ? 'CreatorProfile' : ROUTE_ALIAS[n.route] ?? n.route; if (['Home', 'Explore', 'Create', 'Motion', 'Profile'].includes(r)) navigation.navigate('Main', { screen: r, params: n.params }); else navigation.navigate(r, n.params); } }}>
+          <Row icon={(KIND[n.kind] ?? KIND.system).icon} tint={(KIND[n.kind] ?? KIND.system).tint} title={n.title} sub={`${(n as any).module === 'chat' ? 'Chat · ' : ''}${n.body} · ${ago(n.at)}`} right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{n.kind === 'follow' && (n.params as any)?.id && !soc.following.includes((n.params as any).id) && !soc.requested.includes((n.params as any).id) ? <Pressable onPress={() => { soc.follow((n.params as any).id); st.readNotice(n.id); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.follow_back", "Follow back")} style={{ backgroundColor: C.violet, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{$t("app.screens.System.follow_back", "Follow back")}</Text></Pressable> : null}{!n.read ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.pink }} /> : null}<Pressable accessibilityRole="button" onPress={() => remove(n.id)} hitSlop={10} accessibilityLabel={$t("app.screens.System.delete_ping", "Delete ping")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View>} />
+        </Card></Fx>
+      )))}
+      </Fx>
+      {more && online() ? <Btn small kind="ghost" title={$t("app.screens.System.load_older_pings", "Load older pings")} onPress={loadOlder} /> : null}
+      {!list.length ? <Text style={T.small}>{$t("app.screens.System.no_pings_here", "No pings here.")}</Text> : null}
     {toast}</Screen>
   );
 }
@@ -50,19 +74,20 @@ const PUSH_CATS: [string, any, string, string][] = [
   ['social', 'heart', 'Glow activity', 'Glows, comments, reactions, follows, mentions'], ['money', 'cash', 'Money', 'Props, orders, payouts'],
   ['location', 'pin', 'Location', 'Safe arrival and place alerts'], ['account', 'shield', 'Account & security', 'Sign-ins, security and standing']];
 export function PushPrefsCard() {
+  const moBell = useMotion('both.notifications_toggle'); const [ring, setRing] = useState<string | null>(null);
   const [p, setP] = useState<{ categories: Record<string, boolean>; devices: number } | null>(null); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { if (online()) call<any>('GET', '/me/push-prefs').then(setP).catch(e => setErr(e.status === 404 ? 'Push settings arrive with the next server update.' : e.message)); }, []);
   // CAT10K M055.A08 change confirmation: say "Saved" or why it didn't save (it used to roll back silently)
   const [note, setNote] = useState<{ t: string; bad?: boolean } | null>(null);
   useEffect(() => { if (!note) return; const h = setTimeout(() => setNote(null), 2500); return () => clearTimeout(h); }, [note]);
-  const set = (k: string, v: boolean) => { if (!p) return; setP({ ...p, categories: { ...p.categories, [k]: v } });
+  const set = (k: string, v: boolean) => { if (!p) return; setRing(k + v); setP({ ...p, categories: { ...p.categories, [k]: v } });
     call<any>('PUT', '/me/push-prefs', { [k]: v }).then(r => { setP(r); setNote({ t: 'Saved' }); }).catch((e: any) => { setP(p); setNote({ t: `Not saved — ${e?.message ?? 'try again'}`, bad: true }); }); };
-  if (!online()) return <Card><Text style={T.small}>Sign in to choose which push notifications you get.</Text></Card>;
+  if (!online()) return <Card><Text style={T.small}>{$t("app.screens.System.sign_in_to_choose_which_push_notificatio", "Sign in to choose which push notifications you get.")}</Text></Card>;
   if (err) return <Card><Text style={T.small}>{err}</Text></Card>;
-  if (!p) return <Card><Text style={T.small}>Loading…</Text></Card>;
+  if (!p) return <Card><Text style={T.small}>{$t("app.screens.System.loading", "Loading…")}</Text></Card>;
   return (
     <Card>
-      {PUSH_CATS.map(([k, icon, t, sub]) => <Row key={k} icon={icon} title={t} sub={sub} right={<Toggle value={p.categories[k] !== false} onChange={v => set(k, v)} label={t} />} />)}
+      {PUSH_CATS.map(([k, icon, t, sub]) => <Row key={k} icon={icon} title={t} sub={sub} right={<Fx on={moBell && !!ring?.startsWith(k)} kind="wobble" trigger={ring}><Toggle value={p.categories[k] !== false} onChange={v => set(k, v)} label={t} /></Fx>} />)}
       {note ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 6, color: note.bad ? C.danger : C.ink, fontWeight: '700' }]}>{note.t}</Text> : null}
       <Text style={[T.small, { marginTop: 8 }]}>{p.devices ? `Sent to ${p.devices} device${p.devices === 1 ? '' : 's'} signed in to this account.` : 'No device has push turned on yet — allow notifications when the app asks.'}</Text>
     </Card>
@@ -77,98 +102,88 @@ function SeoCard() {
   const toggle = (v: boolean) => { setD({ ...d, indexProfile: v }); call<any>('PUT', '/me/seo', { indexProfile: v }).then(setD).catch(() => setD(d)); };
   return (
     <Card style={{ marginBottom: 12 }}>
-      <Row icon="globe" title="Show my profile in search engines" sub={d.canIndex ? (d.indexProfile ? 'Google and AI search can show your public profile' : 'Off — your profile stays out of search engines') : (d.why ?? 'Not available for this account')}
-        right={<Toggle value={d.indexProfile && d.canIndex} onChange={v => d.canIndex && toggle(v)} label="Show my profile in search engines" />} />
-      {handle ? <Row icon="link" title="View my public page" sub="What people see on the web" onPress={() => Linking.openURL(`${base}/_site/@${handle.replace(/^@/, '')}`).catch(() => {})} /> : null}
+      <Row icon="globe" title={$t("app.screens.System.show_my_profile_in_search_engines", "Show my profile in search engines")} sub={d.canIndex ? (d.indexProfile ? 'Google and AI search can show your public profile' : 'Off — your profile stays out of search engines') : (d.why ?? 'Not available for this account')}
+        right={<Toggle value={d.indexProfile && d.canIndex} onChange={v => d.canIndex && toggle(v)} label={$t("app.screens.System.show_my_profile_in_search_engines", "Show my profile in search engines")} />} />
+      {handle ? <Row icon="link" title={$t("app.screens.System.view_my_public_page", "View my public page")} sub={$t("app.screens.System.what_people_see_on_the_web", "What people see on the web")} onPress={() => Linking.openURL(`${base}/_site/@${handle.replace(/^@/, '')}`).catch(() => {})} /> : null}
     </Card>
   );
 }
+// Owner 30 Nov: long screens in collapsible groups; a deep link to one section (route.params.section) shows it open.
+function Grp({ deep, i, id, title, children }: { deep: boolean; i: number; id: string; title: string; children: React.ReactNode }) {
+  return deep ? <Section title={title}>{children}</Section> : <CollapsibleSection screen="Settings" id={id} index={i} title={title}>{children}</CollapsibleSection>;
+}
 export function Settings({ route, navigation }: any) {
   const sec: string | undefined = route?.params?.section; const show_ = (k: string) => !sec || sec === k;
-  const st = useStore(); const s = st.settings; const set = st.setSetting; const uq = useUploadQuality();
+  const st = useStore(); const s = st.settings; const set = st.setSetting; const uq = useUploadQuality(); const cfgLimits = useConfig(c => c.cfg.limits);
   const { toast, show } = useToast();
-  const exportData = () => {
-    const data = JSON.stringify(useStore.getState(), null, 2);
-    if (typeof document !== 'undefined') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = 'vibeloop-my-data.json'; a.click(); }
-    show('Your data export is ready');
+  const demo = useSession(x => x.mode === 'demo'); const handle = useSession(x => x.accounts.find(a => a.id === x.activeId)?.handle) ?? st.user.handle;
+  const [ask, setAsk] = useState(false); const [typed, setTyped] = useState(''); const [sending, setSending] = useState(false);
+  const requestDeletion = () => {
+    if (sending || !confirmsHandle(typed, handle)) return; st.log('privacy.deletion_request', st.user.handle);
+    if (!online()) return show('Offline demo: request logged on this device only');
+    setSending(true); call('POST', '/privacy/deletion').then(() => { show('Deletion request sent to the VibeLoop team'); setAsk(false); setTyped(''); }).catch(e => show(e.message, 'err')).finally(() => setSending(false));
   };
   return (
     <View style={{ flex: 1 }}>
-      <Screen>
+      <Screen onRefresh={() => import('../lib/sync').then(m => m.pullSync())}>
         <Header title={sec ? ({ account: "Account & security", privacy: "Privacy & data", notifications: "Notifications", creation: "Creation & costs", monetisation: "Monetisation", audit: "Audit trail" } as any)[sec] : "Control Room"} sub={sec ? "Control Room" : undefined} />
+        {!sec ? <SectionsToolbar screen="Settings" /> : null}
         {!sec ? <FeedbackPrompt app="glow" /> : null}
-        {show_('account') ? <Section title="Account & security">
+        {show_('account') ? <Grp deep={!!sec} i={0} id="account-security" title={$t("app.screens.System.account_security", "Account & security")}>
           <Card>
             <Row icon="user" title={st.user.name} sub={st.user.handle} />
-            <Row icon="shield" title="Security centre" sub="Sign-ins, devices, alerts and a security checkup" onPress={() => navigation.navigate('SecurityCenter')} />
+            <Row icon="shield" title={$t("app.screens.System.security_centre", "Security centre")} sub={$t("app.screens.System.sign_ins_devices_alerts_and_a_security_c", "Sign-ins, devices, alerts and a security checkup")} onPress={() => navigation.navigate('SecurityCenter')} />
             {catalogOn(itemId(43, 10, 1), 'glow') ? <Row icon="shield" title="Safety centre" sub="Blocking, reporting, tips and account recovery" onPress={() => navigation.navigate('SafetyCentre')} /> : null}
-            <Row icon="lock" title="Two-factor sign-in" sub="Authenticator app + recovery codes" onPress={() => navigation.navigate('TwoFactor')} />
+            <Row icon="lock" title={$t("app.screens.System.two_factor_sign_in", "Two-factor sign-in")} sub={$t("app.screens.System.authenticator_app_recovery_codes", "Authenticator app + recovery codes")} onPress={() => navigation.navigate('TwoFactor')} />
             {catalogOn(itemId(54, 2, 1), 'glow') ? <Row icon="compass" title="Quick tour" sub="Five cards on what VibeLoop can do" onPress={() => navigation.navigate('FeatureTour')} /> : null}
             {catalogOn(itemId(54, 4, 1), 'glow') ? <Row icon="spark" title="Replay getting started" sub="Walk through the first steps again" onPress={() => navigation.navigate('GetStarted')} /> : null}
-            <Row icon="fingerprint" title="Biometric for publish & payout" right={<Toggle value={s.biometric} onChange={v => set('biometric', v)} label="Biometric" />} />
-            <Row icon="layers" title="Your devices" sub="Where you're signed in" onPress={() => navigation.navigate('Devices')} />
-            <Row icon="clock" title="Account activity" sub="Sign-ins and security changes" onPress={() => navigation.navigate('AccountActivity')} />
-            <Row icon="flag" title="Account standing" sub="Removed content, limits, appeals" onPress={() => navigation.navigate('AccountStanding')} />
-            <Row icon="download" title="Download my data" onPress={() => navigation.navigate('MyData')} />
-            <Row icon="close" tint={C.danger} title="Delete account" onPress={() => navigation.navigate('DeleteAccount')} />
+            <Row icon="layers" title={$t("app.screens.System.your_devices", "Your devices")} sub={$t("app.screens.System.where_you_re_signed_in", "Where you're signed in")} onPress={() => navigation.navigate('Devices')} />
+            <Row icon="clock" title={$t("app.screens.System.account_activity", "Account activity")} sub={$t("app.screens.System.sign_ins_and_security_changes", "Sign-ins and security changes")} onPress={() => navigation.navigate('AccountActivity')} />
+            <Row icon="flag" title={$t("app.screens.System.account_standing", "Account standing")} sub={$t("app.screens.System.removed_content_limits_appeals", "Removed content, limits, appeals")} onPress={() => navigation.navigate('AccountStanding')} />
+            <Row icon="download" title={$t("app.screens.System.download_my_data", "Download my data")} onPress={() => navigation.navigate('MyData')} />
+            <Row icon="close" tint={C.danger} title={$t("app.screens.System.delete_account", "Delete account")} onPress={() => navigation.navigate('DeleteAccount')} />
           </Card>
-        </Section> : null}
-        {show_('privacy') ? <Section title="Privacy & data">
+        </Grp> : null}
+        {show_('privacy') ? <Grp deep={!!sec} i={1} id="privacy-data" title={$t("app.screens.System.privacy_data", "Privacy & data")}>
           <SeoCard />
           <Card style={{ marginBottom: 12 }}>
-            <Row icon="shield" title="Guardian consent" sub="For accounts under 18" onPress={() => navigation.navigate('GuardianConsent')} />
-            <Row icon="user" title="Nominee" sub="Someone who can act on your data if you can't" onPress={() => navigation.navigate('Nominee')} />
+            <Row icon="shield" title={$t("app.screens.System.guardian_consent", "Guardian consent")} sub={$t("app.screens.System.for_accounts_under_18", "For accounts under 18")} onPress={() => navigation.navigate('GuardianConsent')} />
+            <Row icon="user" title={$t("app.screens.System.nominee", "Nominee")} sub={$t("app.screens.System.someone_who_can_act_on_your_data_if_you_", "Someone who can act on your data if you can't")} onPress={() => navigation.navigate('Nominee')} />
           </Card>
           <Card>
-            <Row icon="eye" title="Muted & blocked" sub="Accounts, words and posts you've muted, hidden, restricted or blocked" onPress={() => navigation.navigate('MutedAndBlocked')} />
+            <Row icon="eye" title={$t("app.screens.System.muted_blocked", "Muted & blocked")} sub={$t("app.screens.System.accounts_words_and_posts_you_ve_muted_hi", "Accounts, words and posts you've muted, hidden, restricted or blocked")} onPress={() => navigation.navigate('MutedAndBlocked')} />
             {catalogOn(itemId(44, 8, 1), 'glow') ? <Row icon="clock" title="How long we keep things" sub="Read notifications, search history and more" onPress={() => navigation.navigate('RetentionView')} /> : null}
-            <Text style={[T.tiny, { marginTop: 4 }]}>WHO CAN JOIN LOOPS</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}>{(['invite', 'request', 'anyone'] as const).map(v => <Chip key={v} label={v === 'invite' ? 'Invite only' : v === 'request' ? 'Request' : 'Anyone'} active={s.whoCanJoin === v} onPress={() => set('whoCanJoin', v)} />)}</View>
-            <Text style={T.tiny}>DEFAULT VISIBILITY</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}>{(['public', 'unlisted', 'supporters'] as const).map(v => <Chip key={v} label={v} active={s.defaultVisibility === v} onPress={() => set('defaultVisibility', v)} />)}</View>
-            <Row icon="download" title="Download my data" onPress={exportData} />
-            <Row icon="check" title="Consent records" sub="Terms v1 · Loop reactions research: off" />
-            <Row icon="clock" title="Retention preference" sub="Keep deleted drafts 30 days" />
-            <Row icon="trash" title="Request account deletion" tint={C.danger} onPress={() => { st.log('privacy.deletion_request', st.user.handle); bg('POST', '/privacy/deletion'); show(online() ? 'Deletion request sent to the VibeLoop team' : 'Offline demo: request logged on this device only'); }} />
+            <Row icon="download" title={$t("app.screens.System.download_my_data", "Download my data")} onPress={() => navigation.navigate('MyData')} />
+            <Row icon="check" title={$t("app.screens.System.consent_records", "Consent records")} sub={$t("app.screens.System.what_you_agreed_to_and_when", "What you agreed to, and when")} onPress={() => navigation.navigate('Consents')} />
+            <Row icon="trash" title={$t("app.screens.System.request_account_deletion", "Request account deletion")} tint={C.danger} onPress={() => { setAsk(x => !x); setTyped(''); }} />
+            {ask ? <>
+              <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.System.the_vibeloop_team_deletes_your_account_a", "The VibeLoop team deletes your account after checking the request. This can’t be undone by you.")}</Text>
+              <Field label={`Type your @ID (${handle}) to confirm`} value={typed} onChangeText={setTyped} autoCapitalize="none" placeholder={handle} />
+              <Btn small kind="danger" title={sending ? 'Sending…' : 'Send deletion request'} disabled={sending || !confirmsHandle(typed, handle)} onPress={requestDeletion} />
+            </> : null}
           </Card>
-        </Section> : null}
-        {show_('notifications') ? <Section title="Push notifications">
+        </Grp> : null}
+        {show_('notifications') ? <Grp deep={!!sec} i={2} id="push-notifications" title={$t("app.screens.System.push_notifications", "Push notifications")}>
           <PushPrefsCard />
-        </Section> : null}
+        </Grp> : null}
         {show_('account') ? <AppIconPicker /> : null}
-        {show_('creation') ? <Section title="Creation & costs">
+        {show_('creation') ? <Grp deep={!!sec} i={3} id="creation-costs" title={$t("app.screens.System.creation_costs", "Creation & costs")}>
           <Card>
-            <Row icon="spark" title="AI features" sub={`Monthly cap ₹${s.aiMonthlyCap} · not enforced yet`} right={<Toggle value={s.aiEnabled} onChange={v => set('aiEnabled', v)} label="AI features" />} />
-            <View style={{ flexDirection: 'row', gap: 8, marginVertical: 8 }}>{[250, 500, 1000].map(v => <Chip key={v} label={`₹${v}`} active={s.aiMonthlyCap === v} onPress={() => set('aiMonthlyCap', v)} />)}</View>
-            <Text style={T.tiny}>RENDER QUALITY</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}>{(['720p', '1080p', '4K'] as const).map(v => <Chip key={v} label={v === '4K' ? '4K · not available yet' : v} active={s.renderQuality === v} onPress={() => set('renderQuality', v)} />)}</View>
-            {s.renderQuality === '4K' ? <Text style={[T.small, { marginBottom: 8 }]}>4K isn’t available yet — videos are rendered to at most 1280 px tall for now.</Text> : null}
-            <Text style={T.tiny}>UPLOAD QUALITY</Text>
+            <Text style={T.tiny}>{$t("app.screens.System.upload_quality", "UPLOAD QUALITY")}</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10, flexWrap: 'wrap' }}>{UPLOAD_QUALITY.map(o => <Chip key={o.key} label={o.label} active={uq.q === o.key} onPress={() => uq.set(o.key)} />)}</View>
-            <Text style={[T.small, { marginBottom: 10 }]}>{UPLOAD_QUALITY.find(o => o.key === uq.q)?.sub}. {QUALITY_NOTE}</Text>
-            <Text style={T.tiny}>LANGUAGE MODE</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10, flexWrap: 'wrap' }}>{['Hinglish', 'English', 'Tamil', 'Marathi', 'Bengali'].map(v => <Chip key={v} label={v} active={s.language === v} onPress={() => set('language', v)} />)}</View>
-            <Text style={T.tiny}>AUTO-SAVE INTERVAL</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}>{[5, 15, 60].map(v => <Chip key={v} label={`${v}s`} active={s.autosaveSec === v} onPress={() => set('autosaveSec', v)} />)}</View>
-            <Row icon="download" title="Export location" sub="Device · VibeLoop/Exports" />
+            <Text style={[T.small, { marginBottom: 10 }]}>{qualitySub(uq.q, cfgLimits)}. {qualityNote(cfgLimits)}</Text>
           </Card>
-        </Section> : null}
-        {show_('monetisation') ? <Section title="Monetisation">
+        </Grp> : null}
+        {show_('monetisation') ? <Grp deep={!!sec} i={4} id="monetisation" title={$t("app.screens.System.monetisation", "Monetisation")}>
+          <KycStatusCard navigation={navigation} />
           <Card>
-            <Text style={T.tiny}>MINIMUM PAYOUT</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}>{[500, 1000, 2500].map(v => <Chip key={v} label={`₹${v}`} active={s.minPayout === v} onPress={() => set('minPayout', v)} />)}</View>
-            <Text style={T.tiny}>CURRENCY</Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10 }}>{(['INR', 'USD', 'EUR'] as const).map(v => <Chip key={v} label={v} active={s.currency === v} onPress={() => set('currency', v)} />)}</View>
-            <Row icon="cash" title="Payout method" sub="Bank account ending 4021" />
-            <Row icon="star" title="Default tip jar" sub="Goal ₹5,000 · visible" />
-            <Row icon="user" title="Membership tiers" sub="Not set up" />
-            <Row icon="text" title="Tax information" sub="PAN not added (required for payouts in India)" />
+            <Row icon="cash" title={$t("app.screens.System.minimum_payout", "Minimum payout")} sub={$t("app.screens.System.set_by_vibeloop_you_see_it_and_your_bala", "Set by VibeLoop. You see it, and your balance, where you cash out.")} onPress={() => navigation.navigate('Payout')} />
           </Card>
-        </Section> : null}
-        {show_('audit') ? <Section title="Audit trail (this device)">
-          <Card>{st.audit.slice(0, 5).map(a => <Row key={a.id} icon="shield" title={a.action} sub={`${a.detail} · ${ago(a.at)}`} />)}{!st.audit.length ? <Text style={T.small}>No actions yet.</Text> : null}</Card>
-        </Section> : null}
-        {!sec ? <Btn kind="ghost" title="Reset demo data" icon="undo" style={{ marginTop: S.xl }} onPress={() => { st.reset(); show('Demo data reset'); }} /> : null}
+        </Grp> : null}
+        {show_('audit') ? <Grp deep={!!sec} i={5} id="audit-trail-this-device" title={$t("app.screens.System.audit_trail_this_device", "Audit trail (this device)")}>
+          <Card>{st.audit.slice(0, 5).map(a => <Row key={a.id} icon="shield" title={a.action} sub={`${a.detail} · ${ago(a.at)}`} />)}{!st.audit.length ? <Text style={T.small}>{$t("app.screens.System.no_actions_yet", "No actions yet.")}</Text> : null}</Card>
+        </Grp> : null}
+        {!sec && demo ? <Btn kind="ghost" title={$t("app.screens.System.reset_demo_data", "Reset demo data")} icon="undo" style={{ marginTop: S.xl }} onPress={() => { st.reset(); show('Demo data reset'); }} /> : null}
         {!sec ? <MadeBy style={{ marginTop: 8 }} /> : null}
       </Screen>
       {toast}

@@ -48,12 +48,23 @@ def prof(u: M.User) -> dict:
 
 # v4: per-request viewer context (set by RequestContextMiddleware) → module-appropriate avatar + reciprocal last-seen
 from contextvars import ContextVar
+METHOD: ContextVar[str] = ContextVar("vl_method", default="GET")  # of the request being answered
 VIEWER: ContextVar[dict | None] = ContextVar("vl_viewer", default=None)  # {"id", "lsv"} of the signed-in caller
 MODULE: ContextVar[str] = ContextVar("vl_module", default="social")
 
 def avatar_for(u: M.User, module: str | None = None) -> str | None:
     m = module or MODULE.get()
     return (u.avatar_chat or u.avatar_social) if m == "chat" else (u.avatar_social or u.avatar_chat)
+
+def by_itself(fn):
+    """What the clock does and not the person whose request happens to run it: the pushes inside aren't theirs (push.queue)."""
+    import functools
+    @functools.wraps(fn)
+    def run(*a, **k):
+        t = VIEWER.set(None)
+        try: return fn(*a, **k)
+        finally: VIEWER.reset(t)
+    return run
 
 def last_seen_for(u: M.User) -> int | None:
     """Null when that user hides it — and if the viewer hides theirs, they can't see anyone's (reciprocal)."""
@@ -66,16 +77,34 @@ def mood_drop(u: M.User) -> dict | None:
     md = (u.profile or {}).get("moodDrop")
     return md if md and md.get("at", 0) > M.now_ms() - DAY else None
 
-def photo_visible(u: M.User) -> bool:
-    """Hush photoVisibility: may the current viewer see u's chat photo?"""
+def photo_rule(u: M.User) -> str:
+    """everyone | nobody | friends. Any other stored value counts as friends, in single lookups and lists alike."""
     w = (((u.settings or {}).get("hush") or {}).get("photoVisibility")) or "everyone"
+    return w if w in ("everyone", "nobody") else "friends"
+
+def photo_visible(u: M.User, friends: set | None = None) -> bool:
+    """Hush photoVisibility: may the current viewer see u's chat photo? Lists pass `friends` (see photo_friends) to avoid a query each."""
+    w = photo_rule(u)
     if w == "everyone": return True
     v = VIEWER.get()
     if v and v["id"] == u.id: return True
     if w == "nobody" or not v: return False
+    if friends is not None: return u.id in friends
     from sqlalchemy.orm import object_session
     db = object_session(u)
     return bool(db) and are_friends(db, u.id, v["id"])
+
+def glow_photo(u: M.User, friends: set | None = None) -> str | None:
+    """Photo for Glow content: the Glow one, else the Hush one only for people its photoVisibility allows."""
+    if u.avatar_social: return u.avatar_social
+    return u.avatar_chat if u.avatar_chat and photo_visible(u, friends) else None
+
+def photo_friends(db: Session, users: list) -> set:
+    """Which of these "friends only" Hush photos the viewer may see: one query, and none when nobody on the list needs it."""
+    v = VIEWER.get()
+    ids = [x.id for x in users if not x.avatar_social and x.avatar_chat and photo_rule(x) == "friends"]
+    if not v or not ids: return set()
+    return set(db.scalars(select(M.Friend.user_id).where(M.Friend.user_id.in_(ids), M.Friend.friend_id == v["id"])))
 
 def user_json(u: M.User) -> dict:
     p = prof(u)
@@ -85,21 +114,83 @@ def user_json(u: M.User) -> dict:
     return {"id": u.id, "handle": u.handle, "name": u.name, "hue": u.hue, "bio": p["chat_bio"], "verified": bool(u.verified), "mood": p["mood"],
             "avatar": avatar_for(u), "lastSeen": last_seen_for(u), "moodDrop": mood_drop(u)}
 
-def are_friends(db: Session, a: str, b: str) -> bool: return db.get(M.Friend, (a, b)) is not None
+# Blocking someone leaves the friendship and the follows where they are, so whoever asks for them asks for the block too, here.
+def are_friends(db: Session, a: str, b: str) -> bool: return db.get(M.Friend, (a, b)) is not None and not blocked_between(db, a, b)
+def _not_blocked(col, uid: str):
+    return col.not_in(select(M.Edge.target).where(M.Edge.user_id == uid, M.Edge.kind == "block")) & col.not_in(select(M.Edge.user_id).where(M.Edge.target == uid, M.Edge.kind == "block"))
+def friends_of(db: Session, uid: str) -> list[str]:
+    """The friends of this person, without those blocked by either of them."""
+    return list(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == uid, _not_blocked(M.Friend.friend_id, uid))))
+def followed_by(db: Session, uid: str) -> list[str]:
+    """Whom this person follows, without those blocked by either of them."""
+    return list(db.scalars(select(M.Edge.target).where(M.Edge.user_id == uid, M.Edge.kind == "follow", _not_blocked(M.Edge.target, uid))))
+
+def pending_deletion_ids(db: Session) -> set:
+    """People whose account deletion is waiting (the grace days, or an erasure hold), and self-deactivated accounts: hidden from everyone, as if already gone,
+    until they cancel. One query per request (cached on the session); cancel and request clear the cache."""
+    k = "vl_pending_deletion"
+    if k not in db.info:
+        ids = set(db.scalars(select(M.PrivacyRequest.user_id).where(M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status == "scheduled")))
+        db.info[k] = {u.id for u in db.scalars(select(M.User).where(M.User.id.in_(ids)))
+                      if (u.settings or {}).get("deleteAt") and not (u.settings or {}).get("deletedAt")} if ids else set()
+        from .leaving import deactivated_ids   # a self-deactivated account is hidden the same way until it signs in again: from the list beside users (leaving.DEACT), never a scan
+        db.info[k] |= deactivated_ids(db)
+    return db.info[k]
+
+def forget_pending_deletion(db: Session): db.info.pop("vl_pending_deletion", None)
 
 def blocked_between(db: Session, a: str, b: str) -> bool:
+    if pending_deletion_ids(db) & {a, b}: return True   # a pending deletion hides the account both ways (vibeloop3, 30 Nov)
     return db.scalar(select(M.Edge).where(M.Edge.kind == "block", or_(and_(M.Edge.user_id == a, M.Edge.target == b), and_(M.Edge.user_id == b, M.Edge.target == a)))) is not None
+
+def blocked_with(db: Session, a: str, ids) -> set[str]:
+    """Of `ids`, the ones in a block with `a` (either way), in ONE query; the same rule as blocked_between."""
+    ids = {i for i in ids if i and i != a}
+    if not ids: return set()
+    if a in pending_deletion_ids(db): return ids
+    out = ids & pending_deletion_ids(db)
+    for x, y in db.execute(select(M.Edge.user_id, M.Edge.target).where(M.Edge.kind == "block", or_(and_(M.Edge.user_id == a, M.Edge.target.in_(ids)), and_(M.Edge.target == a, M.Edge.user_id.in_(ids))))):
+        out.add(y if x == a else x)
+    return out
+
+def blocked_pair(db: Session, c: M.Conv) -> bool:
+    """A chat of two who blocked each other, whichever of them: nothing new goes into it and nothing rings."""
+    m = list(dict.fromkeys(c.members or [])); return not c.group and len(m) == 2 and blocked_between(db, m[0], m[1])
 
 def can_message(db: Session, me: M.User, target: M.User):
     """Raise 403 if `me` may not start a conversation / friend request with `target`."""
-    if blocked_between(db, me.id, target.id): raise HTTPException(403, "You can't message this person")
+    from .leaving import gone_for
+    if blocked_between(db, me.id, target.id) or gone_for(me, target): raise HTTPException(403, "You can't message this person")      # new contact only: a chat that is there doesn't ask
     w = prof(target)["who_can_message"]
     if w == "nobody": raise HTTPException(403, "This person isn't accepting messages")
+
+def shown_params(n) -> dict | None:
+    """As it goes out: whose name stands in a safety notice ("by") is for the erasure only."""
+    return {k: v for k, v in n.params.items() if k != "by"} if n.kind == "safety" and isinstance(n.params, dict) else n.params
 
 def chat_notice(db: Session, user_id: str, kind: str, title: str, body: str = "", route: str | None = None, params: dict | None = None):
     db.add(M.Notice(user_id=user_id, kind=kind, title=title[:200], body=body[:500], route=route, params=params, module="chat"))
 
-def kill_on(db: Session, key: str) -> bool:
-    f = db.get(M.KV, ("kill", key)); return bool(f and (f.value or {}).get("on"))
+def stopped(v) -> bool:
+    """The value of an emergency stop that has a row. {"on": false}: running. Anything else, also what nobody can read: stopped, that is what it is there for."""
+    return not (isinstance(v, dict) and v.get("on") is False)
 
-LENS_KEYS = set("none,warm,cool,noir,neon,vintage,festival,city,mood,sparkle,chai,mint,dusk,blush,arctic,matcha,velvet,sunburst,citrus,ocean,lilac,ember,slate,peach,volt,cocoa,aurora,rosegold,midnight,polaroid,film,cinema,grid,vignette,glitch,heartframe,cinematic,portrait,natural,hushglow,lightleak,diwali,holi,pongal,onam,ugadi,eid".split(","))
+def stop_row(db: Session, key: str) -> bool:
+    """Read from the database, not from this session. The ROW is asked for: a stored null is a row nobody can read, not "no row"."""
+    r = db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == "kill", M.KV.key == key)).first()
+    return r is not None and stopped(r[1])
+
+def publishing_open(db: Session) -> None:
+    """The platform's emergency stop "all publishing": nothing new becomes visible to others. What is there stays; reading, editing a draft, deleting and private chats aren't touched."""
+    if (flag := db.get(M.KV, ("kill", "publishing"))) and stopped(flag.value): raise HTTPException(503, "Publishing is paused by the platform. Nothing was posted: please try again later.")
+
+PAYOUTS_STOPPED = "Payouts are stopped by the platform (kill switch). Nothing was sent or approved. What a provider already has is not affected."
+def payouts_stopped(db: Session):
+    """Call it once the payout's row is locked. Read from the database, not from this session: the switch may have been thrown while we waited."""
+    from .pay_orders import PayError
+    if stop_row(db, "payouts"): raise PayError(503, PAYOUTS_STOPPED, "payouts_stopped")
+
+def kill_on(db: Session, key: str) -> bool:
+    return stop_row(db, key)
+
+LENS_KEYS = set("none,warm,cool,noir,neon,vintage,festival,city,mood,sparkle,chai,mint,dusk,blush,arctic,matcha,velvet,sunburst,citrus,ocean,lilac,ember,slate,peach,volt,cocoa,aurora,rosegold,midnight,polaroid,film,cinema,grid,vignette,glitch,heartframe,cinematic,portrait,natural,hushglow,lightleak,diwali,holi,pongal,onam,ugadi,eid,movie,zoomin,softblur,portraitblur".split(","))

@@ -97,8 +97,9 @@ def _link(app: dict, platform: str) -> dict | None:
 # ---------- user side ----------
 @router.get("/apps/family")
 def family(platform: Literal["android", "ios", "web"] = "android", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .first_release import no_ads
     cfg = live(db)
-    if not cfg["section"].get("enabled"): return {"enabled": False, "items": []}
+    if no_ads() or not cfg["section"].get("enabled"): return {"enabled": False, "items": []}
     items = []
     for aid, a in sorted(cfg["apps"].items(), key=lambda kv: kv[1].get("order", 99)):
         if a.get("selfApp") or not a.get("enabled") or not _shown_here(a, u): continue

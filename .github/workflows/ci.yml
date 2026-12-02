@@ -3,9 +3,10 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]   # every merge is tested; deploying is a separate, manual workflow
+    branches: [main, develop, Krishna35250, parthiban]   # every merge is tested; Krishna35250 = the Mac's one working branch (R43), parthiban = the laptop's; deploying is a separate, manual workflow
   pull_request:
   workflow_call:          # lets the deploy workflows reuse these checks
+  workflow_dispatch:      # run on demand (e.g. the final tip, since commits carry [skip ci])
 
 # A newer push to the same pull request cancels the older run (saves Actions minutes; the old result is stale anyway).
 # Pushes to develop/main and runs called from the deploy workflows get their own group, so they are never cancelled.
@@ -71,7 +72,7 @@ jobs:
           cid=$(docker ps -q --filter "ancestor=postgres:16-alpine")
           docker exec "$cid" psql -U vibeloop -d vibeloop_test -c "ALTER SYSTEM SET max_locks_per_transaction = 512"
           docker restart "$cid"
-          for i in $(seq 1 30); do docker exec "$cid" pg_isready -U vibeloop && break; sleep 1; done
+          for _ in $(seq 1 30); do docker exec "$cid" pg_isready -U vibeloop && break; sleep 1; done
       - name: No placeholders in shipped code (EM-23-021)
         run: python ../scripts/check_placeholders.py ..
       - run: alembic upgrade head
@@ -86,6 +87,7 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm, cache-dependency-path: admin/package-lock.json }
       - run: npm ci
+      - run: npm run test:unit   # O1: silent refresh + staff idle sign-out (admin/test)
       - run: npm run build
 
   web:
@@ -97,6 +99,7 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
       - run: npm ci
+      - run: npm run test:unit   # O1: silent refresh (web/test)
       - run: npm run build
         env: { VITE_API_URL: "https://api-staging.vibeloop.dendoadd.in" }
 
@@ -146,6 +149,25 @@ jobs:
           docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.24.3 git /repo --config /repo/.gitleaks.toml \
             --log-opts=--all --redact --verbose --no-banner --exit-code 1
 
+  # Replaces Dependabot (removed by the owner's order, R33): a known-vulnerability check on every run, no update PRs.
+  deps-audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12" }
+      - name: pip-audit (locked backend requirements)
+        run: pipx run pip-audit -r backend/requirements.lock --require-hashes --disable-pip
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - name: npm audit (high and critical fail the job)
+        run: |
+          for d in admin web mobile landing; do
+            if [ -f "$d/package-lock.json" ]; then (cd "$d" && npm audit --audit-level=high --omit=dev); fi
+          done
+
   e2e:
     name: End-to-end (web build + API)
     runs-on: ubuntu-latest
@@ -170,7 +192,7 @@ jobs:
         run: |
           alembic upgrade head && python -c "from app import seed; seed.run()"
           ENV=dev DEMO_OTP=1 WORKER_MODE=off nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > ../api.log 2>&1 &
-          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/health && break; sleep 1; done
+          for _ in $(seq 1 30); do curl -sf http://127.0.0.1:8000/health && break; sleep 1; done
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm, cache-dependency-path: "mobile/package-lock.json" }
       - run: npm ci

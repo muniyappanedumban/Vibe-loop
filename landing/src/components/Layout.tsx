@@ -149,7 +149,7 @@ const FOOT = [
   { h: 'For you', links: [['/creators', 'Creators'], ['/business', 'Business'], ['/advertisers', 'Advertisers'], ['/safety', 'Safety & privacy'], ['/features/wellbeing', 'Wellbeing']] },
   { h: 'Dendo apps', links: [['/products/dendo', 'Dendo'], ['/products/nxa-ride', 'Nxa Ride'], ['/products/nxa-ride-partner', 'Nxa Ride Partner'], ['/products/dendo-restaurant-partner', 'Restaurant Partner'], ['/products/dendo-delivery-partner', 'Delivery Partner'], ['/products', 'All Dendo apps']] },
   { h: 'Company', links: [['/about', 'About Dendo'], ['/about#founder', 'Founder'], ['/help', 'Help'], ['/contact', 'Contact']] },
-  { h: 'Legal', links: [['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/refund', 'Refunds & cancellation'], ['/shipping', 'Shipping & delivery'], ['/cookies', 'Cookies'], ['/contact', 'Contact']] },
+  { h: 'Legal', links: [['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/refund', 'Refunds & cancellation'], ['/shipping', 'Shipping & delivery'], ['/cookies', 'Cookies'], ['/delete-account', 'Delete your account'], ['/child-safety', 'Child safety standards'], ['/contact', 'Contact']] },
 ];
 
 function Footer() {

@@ -29,7 +29,8 @@ def owns(db: Session, u: M.User | None, p: M.Product) -> bool:
 def file_link(p: M.Product) -> str | None:
     if not p.media_url: return None
     from .routes_media import signed_attachment
-    return signed_attachment({"url": p.media_url})["url"]
+    from .config import STORE_LINK_TTL_SEC
+    return signed_attachment({"url": p.media_url}, STORE_LINK_TTL_SEC)["url"]      # a refund or a block ends it within this time
 
 def product_json(p: M.Product, db: Session | None = None, u: M.User | None = None, owner_view: bool = False) -> dict:
     mine = owner_view or (db is not None and owns(db, u, p))
@@ -41,7 +42,8 @@ def product_json(p: M.Product, db: Session | None = None, u: M.User | None = Non
 def list_store(creator: str | None = Query(default=None, max_length=40), limit: int = Query(100, ge=1), offset: int = Query(0, ge=0),
                u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "store")
-    q = select(M.Product).where(M.Product.active == True).order_by(M.Product.at.desc(), M.Product.id).offset(offset).limit(min(limit, 100))  # noqa: E712
+    from .leaving import leaving_ids
+    q = select(M.Product).where(M.Product.creator_id.not_in(leaving_ids(db) - {u.id}), M.Product.active == True).order_by(M.Product.at.desc(), M.Product.id).offset(offset).limit(min(limit, 100))  # noqa: E712
     if creator: q = q.where(M.Product.creator_id == creator)
     return [product_json(p, db, u) for p in db.scalars(q)]
 
@@ -131,7 +133,7 @@ def purchases(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     prods = db.scalars(select(M.Product).where(M.Product.id.in_(ids or {""}))).all()
     return [{**product_json(p, owner_view=True), "orderId": paid[p.id].id if p.id in paid else None, "paidAt": paid[p.id].paid_at if p.id in paid else None} for p in prods]
 
-class StoreOrderIn(BaseModel): productId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] = "razorpay"
+class StoreOrderIn(BaseModel): productId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] | None = None
 @router.post("/store/orders")
 def store_order(b: StoreOrderIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "store")
@@ -155,7 +157,7 @@ def admin_store(limit: int = Query(100, ge=1), offset: int = Query(0, ge=0), a: 
     prods = db.scalars(select(M.Product).order_by(M.Product.at.desc(), M.Product.id).offset(offset).limit(min(limit, 100))).all()
     users = {u.id: u.handle for u in db.scalars(select(M.User).where(M.User.id.in_({p.creator_id for p in prods})))} if prods else {}
     return {"products": [{**product_json(p, owner_view=True), "creatorHandle": users.get(p.creator_id)} for p in prods],
-            "orders": [order_json(o) for o in db.scalars(select(M.Order).where(M.Order.kind == "product").order_by(M.Order.at.desc()).limit(100))]}
+            "orders": [order_json(o, staff=True) for o in db.scalars(select(M.Order).where(M.Order.kind == "product").order_by(M.Order.at.desc()).limit(100))]}
 
 class AdminProductPatch(BaseModel): active: bool
 @router.patch("/admin/store/products/{pid}")

@@ -7,6 +7,12 @@ OWN = {t: cols.split() for t, cols in {
     "advertisers": "id owner_id business_name legal_name email phone category website address tax_id representative status at",
     "assets": "id owner_id title kind hue synthetic core_identity versions",
     "b10_countdowns": "id owner_id title event_at reminded at",
+    "credit_entries": "id user_id delta reason ref at",
+    "badges": "id user_id code source ref at",                                   # R78
+    "assessment_attempts": "id user_id area level score shown started_at finished_at",   # R78: no item ids or picks (they point at the bank)
+    "competition_entries": "id competition_id name captain_id status at",        # R78: the person's own entry (as captain)
+    "job_posts": "id owner_id org_id title body place district pay_text kind status created_at closed_at",
+    "job_applications": "id job_id applicant_id note resume_media_id status interview_at at",
     "b10_nod_areas": "id user_id area area_key at",
     "b10_poll_questions": "id creator_id question options status outcome closed_at at",
     "b10_relay_links": "id relay_id user_id position line at",
@@ -134,7 +140,7 @@ OWN = {t: cols.split() for t, cols in {
     "message_receipts": "message_id user_id delivered_at read_at",
     "notices": "id user_id kind route read at module",
     "orbit_positions": "owner_id lat lng at",
-    "orders": "id user_id kind ref_id creator_id amount currency provider provider_ref pay_url test_mode status fee note at paid_at",
+    "orders": "id user_id kind ref_id creator_id amount currency provider provider_ref test_mode status fee note at paid_at",
     "pacts": "id conv_id created_by title due_at at",
     "payouts": "id creator_id amount status at",
     "post_reactions": "user_id post_id key at",
@@ -167,6 +173,12 @@ OWN = {t: cols.split() for t, cols in {
 
 # Columns of those rows that hold other people's words, ids or choices, a staff member's, or secrets.
 DROP = {t: cols.split() for t, cols in {
+    "credit_entries": "by",   # the staff member who granted it
+    "badges": "verified_by",  # R78: a staff handle or "server"
+    "assessment_attempts": "items expires_at",   # R78: ids of bank questions (staff content) and the picks on them; the deadline says nothing
+    "competition_entries": "members",   # R78: the other team members' ids
+    "job_applications": "contact_enc call_link_id",   # encrypted at rest; a call link is a join secret
+    "orders": "pay_url",      # a payment page: never given out again in an export (#389)
     "b16_recipe_cards": "title ingredients steps minutes servings source_id",   # a shared card can be a copy of someone else's recipe
     "advertisers": "review_note reviewed_by",
     "b10_countdowns": "subscribers",
@@ -225,7 +237,7 @@ DROP = {t: cols.split() for t, cols in {
     "sealed_devices": "keys fallback",
     "spam_flags": "detail",
     "spark_answers": "cheers",
-    "sparks": "poll audience include_ids hide_from",   # like statuses: who may see it names other people
+    "sparks": "poll include_ids hide_from",   # who the author chose, like statuses audience_ids/hide_ids
     "speakup_tickets": "evidence history",
     "statuses": "audience audience_ids hide_ids",
     "tabs": "split settled",

@@ -13,6 +13,13 @@ EMAIL = "riya@vibeloop.app"
 UID = "usr_riya"
 
 
+@pytest.fixture(autouse=True)
+def no_expo(monkeypatch):
+    """Nothing leaves the machine: Expo's sender answers here. A case that looks at what was sent sets its own post over this one."""
+    class R: status_code = 200; text = ""; json = staticmethod(lambda: {"data": []})
+    monkeypatch.setattr(push.httpx, "post", lambda *a, **k: R()); monkeypatch.setattr(push, "SYNC", True)   # inline: a send on the pool could outlive this stub (the farewell of _signout_others did)
+
+
 def reg(client, h, n): r = client.post("/push/token", headers=h, json={"token": T % n, "platform": "ios"}); assert r.status_code == 200, r.text
 def done(r): assert r.status_code == 200, r.text; return r   # a case proves nothing when the action it is about was refused
 def tokens(uid=UID):
@@ -357,7 +364,7 @@ def test_deletion_event_only_where_it_can_still_be_stopped(client, three, monkey
     with SessionLocal() as db: assert db.scalar(select(M.Audit).where(M.Audit.action == "privacy.self_delete", M.Audit.detail == f"grace={grace}d")), "the audit entry is written either way"
 
 def test_email_change_is_one_commit():
-    src = (APP / "routes_recovery.py").read_text(); i = src.index("_signout_others(db, u, sid)"); assert src[i:src.index("return {\"email\"", i)].count("db.commit()") == 1
+    src = (APP / "routes_recovery.py").read_text(); i = src.index("_signout_others(db, u, sid)"); assert src[i:src.index("out = {\"email\"", i)].count("db.commit()") == 1
 
 @pytest.mark.parametrize("where", ["start_session", "issue", "move_phones", None])
 def test_email_change_happens_whole_or_not_at_all(client, three, bye, monkeypatch, where):

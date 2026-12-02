@@ -16,7 +16,7 @@ def db_do(fn):
 def test_register_and_otp_happy_path(client):
     r = client.post("/auth/register", json={"birthDate": "2000-01-01", "handle": "@New.Person", "name": "New", "email": "np@example.com"}).json()
     assert r["sent"] and r["channel"] == "email" and r["to"] == "n***@example.com" and r["expiresIn"] == 300 and len(r["demoCode"]) == 6
-    v = client.post("/auth/otp/verify", json={"identifier": "@new.person", "code": r["demoCode"]})
+    v = client.post("/auth/otp/verify", json={"identifier": "@new.person", "code": r["demoCode"], "ticket": r["signupTicket"]})   # this phone's sign-up (V10)
     assert v.status_code == 200 and v.json()["user"]["handle"] == "@new.person" and v.json()["user"]["verified"]
     assert client.get("/me/profile", headers=auth(v.json()["token"])).json()["handle"] == "@new.person"
     # reuse fails
@@ -60,8 +60,9 @@ def test_rate_limit_429(client):
     assert client.post("/auth/login", json={"email": "riya@vibeloop.app", "password": "wrong"}).status_code == 429
 
 def test_email_cap(client):
-    for i in range(3):  # riya's email already has 2 accounts
-        assert client.post("/auth/register", json={"birthDate": "2000-01-01", "handle": f"riya.alt{i}", "name": "R", "email": "riya@vibeloop.app"}).status_code == 200
+    for i in range(3):  # riya's email already has 2 accounts; only finished ones count
+        x = client.post("/auth/register", json={"birthDate": "2000-01-01", "handle": f"riya.alt{i}", "name": "R", "email": "riya@vibeloop.app"}); assert x.status_code == 200
+        assert client.post("/auth/otp/verify", json={"identifier": f"@riya.alt{i}", "code": x.json()["demoCode"], "ticket": x.json()["signupTicket"]}).status_code == 200
     r = client.post("/auth/register", json={"birthDate": "2000-01-01", "handle": "riya.alt9", "name": "R", "email": "riya@vibeloop.app"})
     assert r.status_code == 409 and r.json()["detail"] == "This email already has 5 accounts"
     assert client.get("/me/accounts-for-email", headers=login(client, H["riya"])).json()["count"] == 5
@@ -309,7 +310,7 @@ def test_app_config_endpoint_and_admin(client, riya, admin):
     assert client.get("/app-config", headers={"X-Country": "US"}).json()["resolvedFor"]["country"] == "IN"
     assert len(client.get("/app-config?lang=te").json()["languages"]["strings"]) >= 40
     assert client.get("/app-config", headers=riya).json()["resolvedFor"]["slab"] == "starter"
-    assert client.get("/admin/config/preview?slab=pro", headers=admin).json()["fees"]["platformFee"] == 0.06
+    assert client.get("/admin/config/preview?slab=pro", headers=admin).json()["fees"]["platformFee"] == 0.0  # §13: % fees off until approved
     v0 = client.get("/app-config").json()["version"]
     bad = {"nav": {"social": [{"key": k, "enabled": False} for k in ["Home", "Explore", "Create", "Motion", "Profile"]]}}
     assert client.put("/admin/config/base", headers=admin, json=bad).status_code == 400
@@ -371,7 +372,7 @@ def test_media_upload_and_post_fields(client, riya):
     bad = client.post("/media", headers=riya, files={"file": ("x.png", b"<html>not an image</html>", "image/png")})
     assert bad.status_code == 415                                    # type from magic bytes, not the filename
     up = client.post("/media", headers=riya, files={"file": ("a.png", PNG, "image/png")}); assert up.status_code == 200
-    url = up.json()["url"]; assert client.get(url).status_code == 200
+    url = up.json()["url"]; assert client.get(url).status_code == 404 and client.get(url, headers=riya).status_code == 200      # not published yet: only its owner
     p = client.post("/posts", headers=riya, json={"kind": "photo", "text": "Lens test #chai @aanya.eats", "mediaUrl": url, "lens": "festival", "lat": 11.0, "lng": 76.9,
                                                   "place": "Coimbatore", "tags": ["chai", "@aanya.eats"], "collab": "@aanya.eats", "sound": "Chai Lofi", "audience": "circle"})
     assert p.status_code == 200, p.text; j = p.json(); assert j["lens"] == "festival" and j["mediaUrl"] == url and j["collab"] == "@aanya.eats"

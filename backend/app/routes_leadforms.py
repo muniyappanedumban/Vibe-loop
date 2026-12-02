@@ -11,7 +11,7 @@ per person per form, explicit consent naming the recipient and purpose, answers 
 Admin switch: features.leadForms (off by default). Inbox, statuses and export are HGV2-14."""
 import hashlib, json, secrets
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Header, Request
+from fastapi import APIRouter, Depends, HTTPException, Header, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Text, Integer, BigInteger, Boolean, ForeignKey, JSON, Index, UniqueConstraint, select, func, update
 from sqlalchemy.exc import IntegrityError
@@ -76,7 +76,7 @@ def _on(db: Session, u: M.User | None):
     if not feature(db, u, "leadForms"): raise HTTPException(403, "Lead forms are turned off")
 
 def _adult(u: M.User):
-    if (u.profile or {}).get("teen"): raise HTTPException(403, "Lead forms are for adults")
+    from .adult import need_adult; need_adult(u, "Lead forms are for adults")
 
 class Question(BaseModel):
     id: str = Field(pattern=r"^[a-z0-9_]{1,24}$"); label: str = Field(min_length=1, max_length=120)
@@ -169,6 +169,8 @@ def _by_code(db: Session, code: str) -> tuple[LeadPlacement, LeadForm]:
     f = db.get(LeadForm, x.form_id) if x else None
     if not x or not f: raise HTTPException(404, "Form not found")
     if f.status != "active" or (f.expires_at and f.expires_at <= now_ms()): raise HTTPException(410, "This form is closed")
+    from .leaving import no_sale
+    if no_sale(db, f.owner_id): raise HTTPException(410, "This form is closed")
     if f.target_count and db.scalar(select(func.count()).select_from(LeadResponse).where(LeadResponse.form_id == f.id)) >= f.target_count:
         raise HTTPException(410, "This form has all the responses it needs")
     return x, f
@@ -199,8 +201,10 @@ def submit(code: str, b: AnswerIn, req: Request, authorization: str = Header(def
     u = _viewer(db, authorization); _on(db, u)
     ip = client_ip(req)
     if (r := limiter.hit(f"w:leadform:{'u:' + u.id if u else 'ip:' + ip}", 20, 3600)): _deny(r)
+    # Answering shares name, phone and more with a business: only a signed-in person, so 18+ is always asked (vibeloop1, 1 Dec; was open to anybody)
+    if not u: raise HTTPException(401, "Sign in to VibeLoop to answer this form")
     x, f = _by_code(db, code)
-    if u: _adult(u)
+    _adult(u)
     if u and u.id == f.owner_id: raise HTTPException(400, "You can't answer your own form")
     if not b.consent: raise HTTPException(400, "Tick the box to share your answers with this recipient")
     ans: dict[str, str] = {}
@@ -242,17 +246,20 @@ def submit(code: str, b: AnswerIn, req: Request, authorization: str = Header(def
                         "marketingOptIn": b.marketingOptIn, **({"joined": joined} if joined else {})}}
 
 @router.get("/lead-forms/{fid}/responses")
-def responses(fid: str, status: str | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def responses(fid: str, resp: Response, status: str | None = None, limit: int = Query(500, ge=1, le=500), before: str | None = Query(None, max_length=80),
+              u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Owner view (decrypted, audited). Statuses, assignment and export arrive with the inbox (HGV2-14)."""
     from .crypto_store import decrypt
     _on(db, u); f = _own(db, fid, u)
     q = select(LeadResponse).where(LeadResponse.form_id == f.id, LeadResponse.purge_at > now_ms())
     if status: q = q.where(LeadResponse.status == status)
-    rows = db.scalars(q.order_by(LeadResponse.at.desc()).limit(500)).all()
+    from .paging import page
+    rows = page(db, q, LeadResponse.at, LeadResponse.id, limit, before, resp)
     places = {p.id: p.kind for p in db.scalars(select(LeadPlacement).where(LeadPlacement.form_id == f.id))}
     audit(db, u.handle, "leadform.read", f"{f.id} {len(rows)}"); db.commit()
+    from . import lead_billing as LB; bill = LB.billing_of(db, [r.id for r in rows])   # R67: billed / amount / reason per lead, from the wallet
     return [{"id": r.id, "version": r.form_version, "source": places.get(r.placement_id), "answers": json.loads(decrypt(r.answers) or "{}"),
-             "marketingOptIn": r.marketing_opt_in, "status": r.status, "assignee": r.assignee, "note": r.note, "at": r.at} for r in rows]
+             "marketingOptIn": r.marketing_opt_in, "status": r.status, "assignee": r.assignee, "note": r.note, "at": r.at, "billing": bill[r.id]} for r in rows]
 
 def purge_expired(db: Session) -> int:
     """Retention: delete responses past their purge date (called by the background loop)."""

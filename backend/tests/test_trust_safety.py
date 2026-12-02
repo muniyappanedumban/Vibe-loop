@@ -54,15 +54,16 @@ def test_age_gate_and_teen_defaults(client, admin):
     assert reg("nobday1", None).status_code == 400
     assert reg("kid12", "2020-01-01").status_code == 403
     assert reg("badday", "2999-01-01").status_code == 400
-    assert reg("teen16", "2010-06-01").status_code == 200
-    db = SessionLocal(); t = db.query(M.User).filter_by(handle="@teen16").one()
+    assert reg("teen16", "2010-06-01").status_code == 403      # 18+ (owner, 30 Nov)
+    from app.routes_trust import apply_age
+    db = SessionLocal(); t = db.get(M.User, "u1"); apply_age(db, t, "2010-06-01", 16)      # an account from before stays protected
     assert t.profile["teen"] and t.profile["social_private"] and t.profile["who_can_message"] == "friends"; db.close()
     assert reg("adult30", "1995-01-01").status_code == 200
     db = SessionLocal(); a = db.query(M.User).filter_by(handle="@adult30").one(); assert not a.profile["teen"] and "social_private" not in a.profile; db.close()
     cfg(client, admin, {"safety": {"minAge": 18}})
     assert reg("teen17", "2009-01-01").status_code == 403
-    cfg(client, admin, {"safety": {"ageGate": False, "minAge": 13}})
-    assert reg("nobday2", None).status_code == 200
+    cfg(client, admin, {"safety": {"ageGate": False, "minAge": 18}})
+    assert reg("nobday2", None).status_code == 400      # 18+ always asks (owner, 30 Nov)
 
 # ---------- 4 · appeals ----------
 def test_ban_appeal_reversed(client, admin):
@@ -110,8 +111,10 @@ def test_bulk_same_text_restricts(client, admin, riya):
 
 def test_new_account_chat_limit(client, admin):
     cfg(client, admin, {"spam": {"newAccountDmPerHour": 1}})
-    assert client.post("/auth/register", json={"handle": "freshie", "name": "F", "email": "fresh@ex.com", "birthDate": "1999-01-01"}).status_code == 200
-    tok = otp(client, "@freshie")["token"]
+    dev = {"x-device-id": "freshies-phone"}   # the same phone signs up and proves the address (signup_proof); from no known phone it asks own details
+    assert client.post("/auth/register", json={"handle": "freshie", "name": "F", "email": "fresh@ex.com", "birthDate": "1999-01-01"}, headers=dev).status_code == 200
+    t = client.post("/auth/otp/request", json={"identifier": "fresh@ex.com"}, headers=dev).json()
+    o = client.post("/auth/otp/verify", json={"identifier": "fresh@ex.com", "code": t["demoCode"]}, headers=dev).json(); assert "token" in o, o; tok = o["token"]
     sent = []
     for m in ("u1", "u3", "u4", "u5"):
         r = client.post("/conv", headers=H(tok), json={"members": [m]})
@@ -135,14 +138,14 @@ def test_scan_hold_and_review(client, admin, riya):
     q = client.get("/admin/scan-queue", headers=admin).json(); item = next(x for x in q if x["id"] == up["id"])
     assert item["status"] == "pending"
     assert client.post(f"/admin/media/{up['id']}/scan", headers=admin, json={"verdict": "clean"}).json()["status"] == "clean"
-    assert client.get(up["url"]).status_code == 200
+    assert client.get(up["url"], headers=riya).status_code == 200 and client.get(up["url"]).status_code == 404   # cleared; still nobody else's until published (media piece two: unpublished = private)
     up2 = client.post("/media", files={"file": ("j.png", PNG + b"y")}, headers=riya).json()
     client.post(f"/admin/media/{up2['id']}/scan", headers=admin, json={"verdict": "blocked", "addToBlocklist": True, "label": "rules"})
     assert client.get(up2["url"], headers=riya).status_code == 404   # blocked: gone even for the owner
     st = client.get("/me/standing", headers=riya).json(); assert any(m["id"] == up2["id"] for m in st["heldMedia"])
     a = client.post("/appeals", headers=riya, json={"kind": "media", "target": up2["id"], "reason": "It's my own drawing, nothing wrong."}).json()
     client.post(f"/admin/appeals/{a['id']}/decide", headers=admin, json={"decision": "reverse"})
-    assert client.get(up2["url"]).status_code == 200
+    assert client.get(up2["url"], headers=riya).status_code == 200 and client.get(up2["url"]).status_code == 404   # back for its owner; unpublished stays private
 
 # ---------- 7 · incidents ----------
 def test_incident_lifecycle(client, admin, riya):

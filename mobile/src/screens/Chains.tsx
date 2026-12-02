@@ -1,4 +1,7 @@
+import { t as $t } from '../lib/config';
+import { FixedFooter, FooterHost } from '../components/UI';
 // Signature screens: Blink Chain player, Watch-party, Personas editor.
+import { lensOf } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { withParams } from '../components/RouteGuard';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
@@ -8,6 +11,7 @@ import { Screen, Header, Card, Btn, Field, Row, Toggle, IconBtn, useToast } from
 import { Icon } from '../components/Icon';
 import { Media } from '../components/Lens';
 import { VideoClip } from '../components/VideoClip';
+import { CanvasText } from '../components/CanvasText';
 import { VibeMoji } from '../components/VibeMoji';
 import { MoodAvatar } from '../components/Signature';
 import { isVideoUrl } from '../lib/uploads';
@@ -26,11 +30,11 @@ function BlinkChainScreen({ navigation, route }: any) {
   useEffect(() => { setProg(0); }, [i]);
   useEffect(() => { if (!chain || held) return; const t = setInterval(() => setProg(p => p + 0.02), 100); return () => clearInterval(t); }, [chain, i, held]);
   useEffect(() => { if (prog >= 1 && chain) (i < chain.frames.length - 1 ? setI(i + 1) : setProg(1)); }, [prog]);
-  if (err || !chain) return <Screen><Header title="Blink Chain" /><Text style={T.small}>{err || 'Loading…'}</Text></Screen>;
+  if (err || !chain) return <Screen><Header title={$t("app.screens.Chains.blink_chain", "Blink Chain")} /><Text style={T.small}>{err || 'Loading…'}</Text></Screen>;
   const f = chain.frames[i]; const last = i === chain.frames.length - 1 && prog >= 1;
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <View style={StyleSheet.absoluteFill}>{isVideoUrl(f.mediaUrl) ? <VideoClip key={f.id} uri={mediaUri(f.mediaUrl)!} lens={f.lens} city={f.place} h={2000} /> : <Media uri={mediaUri(f.mediaUrl)} hue={f.hue} lens={f.lens} city={f.place} h={2000} />}</View>
+      <View style={StyleSheet.absoluteFill}>{isVideoUrl(f.mediaUrl) ? <VideoClip key={f.id} uri={mediaUri(f.mediaUrl)!} lens={lensOf(f)} city={f.place} h={2000} /> : <Media uri={mediaUri(f.mediaUrl)} hue={f.hue} lens={lensOf(f)} city={f.place} h={2000} />}<CanvasText stickers={f.layers} base={30} play={!held} /></View>
       <Pressable style={StyleSheet.absoluteFill} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} onLongPress={() => {}} delayLongPress={250}
         onPress={e => { const x = (e.nativeEvent as any).locationX ?? 300; x < 120 ? setI(Math.max(0, i - 1)) : i < chain.frames.length - 1 ? setI(i + 1) : navigation.goBack(); }} />
       <View style={{ position: 'absolute', top: ins.top + 8, left: 12, right: 12 }} pointerEvents="box-none">
@@ -38,8 +42,8 @@ function BlinkChainScreen({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
           <MoodAvatar userId={f.user?.id} name={f.user?.name ?? 'You'} hue={f.user?.hue} size={36} uri={f.user?.avatar} />
           <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700' }} numberOfLines={1}>{f.by === 'me' ? 'You' : f.user?.name}</Text>
-            <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12, fontWeight: '700' }}>Blink Chain · frame {i + 1} of {chain.frames.length} · {ago(f.at)}</Text></View>
-          <IconBtn dark name="close" label="Close" size={38} onPress={() => navigation.goBack()} />
+            <Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12, fontWeight: '700' }}>{$t("app.screens.Chains.blink_chain_frame", "Blink Chain · frame")} {i + 1} {$t("app.screens.Chains.of", "of")} {chain.frames.length} · {ago(f.at)}</Text></View>
+          <IconBtn dark name="close" label={$t("app.screens.Chains.close", "Close")} size={38} onPress={() => navigation.goBack()} />
         </View>
       </View>
       <View style={st.center} pointerEvents="none"><Text style={st.text}>{f.text}</Text></View>
@@ -70,16 +74,16 @@ function WatchPartyScreen({ navigation, route }: any) {
   }, [convId, on]);
   const burst = (moji: number) => { const k = Date.now() + Math.random(); setBursts(b => [...b.slice(-6), { k, moji }]); setTimeout(() => setBursts(b => b.filter(x => x.k !== k)), 1600); };
   const sync = (playing: boolean, pos: number) => rtSend({ type: 'party.sync', convId, playing, pos });
-  if (!on) return <Screen><Header title="Watch-party" /><Text style={T.small}>Watch-party is switched off.</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.Chains.watch_party", "Watch-party")} /><Text style={T.small}>{$t("app.screens.Chains.watch_party_is_switched_off", "Watch-party is switched off.")}</Text></Screen>;
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <View style={{ paddingTop: ins.top + 8, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <IconBtn dark name="back" label="Back" size={40} onPress={() => navigation.goBack()} />
-        <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 17 }}>Watch-party</Text><Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12 }} numberOfLines={1}>{state?.title ?? 'Starting…'}</Text></View>
-        {state ? <Btn small kind="danger" title="End" onPress={() => rtSend({ type: 'party.end', convId })} /> : null}
+        <IconBtn dark name="back" label={$t("app.screens.Chains.back", "Back")} size={40} onPress={() => navigation.goBack()} />
+        <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 17 }}>{$t("app.screens.Chains.watch_party", "Watch-party")}</Text><Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12 }} numberOfLines={1}>{state?.title ?? 'Starting…'}</Text></View>
+        {state ? <Btn small kind="danger" title={$t("app.screens.Chains.end", "End")} onPress={() => rtSend({ type: 'party.end', convId })} /> : null}
       </View>
       <View style={{ flex: 1, justifyContent: 'center' }}>
-        {state?.mediaUrl ? <SyncedVideo ref={playerRef} uri={mediaUri(state.mediaUrl)!} initial={state} onUser={sync} /> : <Text style={{ color: '#fff', textAlign: 'center' }}>Waiting for the host to pick a Flick…</Text>}
+        {state?.mediaUrl ? <SyncedVideo ref={playerRef} uri={mediaUri(state.mediaUrl)!} initial={state} onUser={sync} /> : <Text style={{ color: '#fff', textAlign: 'center' }}>{$t("app.screens.Chains.waiting_for_the_host_to_pick_a_flick", "Waiting for the host to pick a Flick…")}</Text>}
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>{bursts.map((b, n) => <View key={b.k} style={{ position: 'absolute', right: 24 + (n % 3) * 26, bottom: 60 + n * 40 }}><VibeMoji id={b.moji} size={44} /></View>)}</View>
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-around', paddingBottom: ins.bottom + 16, paddingTop: 12 }}>
@@ -108,9 +112,9 @@ const SyncedVideo = React.forwardRef(function SyncedVideo({ uri, initial, onUser
     <View>
       <VideoView player={player} style={{ width: '100%', aspectRatio: 9 / 16, maxHeight: 520 }} contentFit="contain" nativeControls={false} />
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 18, marginTop: 12 }}>
-        <IconBtn dark name="undo" label="Back 10 seconds" onPress={() => jump(-10)} />
-        <IconBtn dark name="play" label="Play or pause for everyone" size={56} onPress={toggle} />
-        <IconBtn dark name="redo" label="Forward 10 seconds" onPress={() => jump(10)} />
+        <IconBtn dark name="undo" label={$t("app.screens.Chains.back_10_seconds", "Back 10 seconds")} onPress={() => jump(-10)} />
+        <IconBtn dark name="play" label={$t("app.screens.Chains.play_or_pause_for_everyone", "Play or pause for everyone")} size={56} onPress={toggle} />
+        <IconBtn dark name="redo" label={$t("app.screens.Chains.forward_10_seconds", "Forward 10 seconds")} onPress={() => jump(10)} />
       </View>
     </View>
   );
@@ -121,27 +125,26 @@ export function Personas({ navigation }: any) {
   const on = useFeature('personas'); const [d, setD] = useState<any>(null); const { toast, show } = useToast();
   const [closeOn, setCloseOn] = useState(false); const [workOn, setWorkOn] = useState(false);
   useEffect(() => { if (on && online()) call<any>('GET', '/me/personas').then(r => { setD(r); setCloseOn(!!r.close); setWorkOn(!!r.work); }).catch(e => show(e.message, 'err')); }, [on]);
-  if (!on) return <Screen><Header title="Personas" /><Text style={T.small}>Personas are switched off.</Text></Screen>;
-  if (!d) return <Screen><Header title="Personas" /><Text style={T.small}>{online() ? 'Loading…' : 'Go online to edit your Personas.'}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.Chains.personas", "Personas")} /><Text style={T.small}>{$t("app.screens.Chains.personas_are_switched_off", "Personas are switched off.")}</Text></Screen>;
+  if (!d) return <Screen><Header title={$t("app.screens.Chains.personas", "Personas")} /><Text style={T.small}>{online() ? 'Loading…' : 'Go online to edit your Personas.'}</Text></Screen>;
   const face = (k: 'close' | 'work') => d[k] ?? { name: '', bio: '' };
   const set = (k: 'close' | 'work', patch: any) => setD({ ...d, [k]: { ...face(k), ...patch } });
   const save = () => call<any>('PUT', '/me/personas', { close: closeOn && face('close').name.trim() ? face('close') : null, work: workOn && face('work').name.trim() ? face('work') : null, workIds: d.workIds })
     .then(r => { setD(r); show('Personas saved'); }).catch(e => show(e.message, 'err'));
   return (
-    <View style={{ flex: 1 }}><Screen>
-      <Header title="Personas" sub="One account · the right face for each audience" />
-      <Card style={{ marginBottom: S.md }}><Row icon="globe" title="Public face" sub={`${d.public.name} · everyone else sees this (edit it in Edit profile)`} /></Card>
+    <FooterHost><Screen>
+      <Header title={$t("app.screens.Chains.personas", "Personas")} sub={$t("app.screens.Chains.one_account_the_right_face_for_each_audi", "One account · the right face for each audience")} />
+      <Card style={{ marginBottom: S.md }}><Row icon="globe" title={$t("app.screens.Chains.public_face", "Public face")} sub={`${d.public.name} · everyone else sees this (edit it in Edit profile)`} /></Card>
       {(['close', 'work'] as const).map(k => (
         <Card key={k} style={{ marginBottom: S.md }}>
           <Row icon={k === 'close' ? 'heart' : 'shop'} tint={k === 'close' ? C.pink : C.violet} title={k === 'close' ? 'Inner Circle face' : 'Work face'}
             sub={k === 'close' ? 'Only your Inner Circle sees this name and bio' : `People on your work list (${d.workIds.length}) see this`}
             right={<Toggle value={k === 'close' ? closeOn : workOn} onChange={v => (k === 'close' ? setCloseOn(v) : setWorkOn(v))} label={`${k} face`} />} />
-          {(k === 'close' ? closeOn : workOn) ? <><Field label="Name" value={face(k).name} onChangeText={v => set(k, { name: v })} maxLength={60} placeholder={k === 'close' ? 'e.g. Riyu' : 'e.g. Riya K. · Creator'} />
-            <Field label="Bio" value={face(k).bio} onChangeText={v => set(k, { bio: v })} maxLength={300} multiline /></> : null}
+          {(k === 'close' ? closeOn : workOn) ? <><Field label={$t("app.screens.Chains.name", "Name")} value={face(k).name} onChangeText={v => set(k, { name: v })} maxLength={60} placeholder={k === 'close' ? 'e.g. Riyu' : 'e.g. Riya K. · Creator'} />
+            <Field label={$t("app.screens.Chains.bio", "Bio")} value={face(k).bio} onChangeText={v => set(k, { bio: v })} maxLength={300} multiline /></> : null}
         </Card>))}
-      <Text style={[T.small, { marginBottom: S.md }]}>Add people to your work list from their profile (“Show my work face”).</Text>
-      <Btn title="Save Personas" icon="check" onPress={save} />
-    </Screen>{toast}</View>
+      <Text style={[T.small, { marginBottom: S.md }]}>{$t("app.screens.Chains.add_people_to_your_work_list_from_their_", "Add people to your work list from their profile (“Show my work face”).")}</Text>
+    </Screen><FixedFooter><Btn style={{ flex: 1 }} title={$t("app.screens.Chains.save_personas", "Save Personas")} icon="check" onPress={save} /></FixedFooter>{toast}</FooterHost>
   );
 }
 

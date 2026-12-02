@@ -44,7 +44,7 @@ def test_chunked_upload_resume_and_sha(client, riya):
         off = client.put(f"/uploads/{sid}/chunk?offset={off}", headers=oh, content=data[off:off + cs]).json()["received"]
     m = client.post(f"/uploads/{sid}/complete", headers=riya).json()
     assert m["kind"] == "file" and m["mime"] == "application/pdf" and m["size"] == len(data) and m["name"] == "deck.pdf" and m["url"].endswith(".pdf")
-    got = client.get(m["url"]); assert got.status_code == 200 and hashlib.sha256(got.content).hexdigest() == sha and "attachment" in got.headers["content-disposition"]
+    assert client.get(m["url"]).status_code == 404; got = client.get(m["url"], headers=riya); assert got.status_code == 200 and hashlib.sha256(got.content).hexdigest() == sha and "attachment" in got.headers["content-disposition"]
     assert client.get(f"/uploads/{sid}", headers=u(client, "u1")).status_code == 404  # someone else's session
 
 def test_sha_mismatch_and_limits(client, riya):

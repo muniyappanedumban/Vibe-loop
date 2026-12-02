@@ -9,10 +9,15 @@ Kept as one table so route owners don't each re-implement the check; adding a mo
 """
 import re
 from starlette.responses import JSONResponse
+from .route_path import route_path
 
 # (methods or None for all, regex on the path, flag)
 RULES: list[tuple[set[str] | None, re.Pattern, str]] = [(m, re.compile(p), f) for m, p, f in [
     (None, r"^/search/(v2|suggest)$", "searchV2"),
+    (None, r"^/discovery/timebox$", "timeBox"),
+    (None, r"^/discovery/moods?$", "moodDiscovery"),
+    (None, r"^/discovery/pulse$", "loopPulse"),
+    ({"POST"}, r"^/me/discovery/reset$", "discoveryReset"),
     (None, r"^/me/search-history$", "searchV2"),
     (None, r"^/me/blinks/archive$", "highlights"),
     (None, r"^/me/highlights(/[^/]+)?$", "highlights"),
@@ -33,19 +38,46 @@ RULES: list[tuple[set[str] | None, re.Pattern, str]] = [(m, re.compile(p), f) fo
     ({"PUT"}, r"^/orbit/me/location$", "orbit"),                   #   status + stop stay open so owners can end sharing
     (None, r"^/me/earnings(/ledger)?$", "money"),
     (None, r"^/me/mood-mutes(/[^/]+)?$", "moodCircle"),             # Mood Circle
+    # R67 part 4: the Ads Manager master (OFF by default). Its billing records stay open: invoices and reading the account (wallet balance,
+    # history), so switching it off never hides what someone was charged.
+    (None, r"^/business/(?!invoices(/[^/]+)?$)(?!account$).+$", "adsManager"),
+    ({"POST", "PUT", "PATCH", "DELETE"}, r"^/business/account$", "adsManager"),
     (None, r"^/me/drafts(/[^/]+)?$", "drafts"),                    # Draftbox
     ({"POST"}, r"^/posts/[^/]+/not-interested$", "notInterested"),  # HGV2-01: server-enforced, not only hidden in the app
     (None, r"^/me/not-interested(/.*)?$", "notInterested"),
+    # R6 section switches (owner, 30 Nov): off refuses NEW actions only; end/leave, status, stop-sharing and own results stay open
+    # live: already refused for all of /live/* by middleware.config_area (screens.Live + features.live); /live/{id}/end is let through there
+    (None, r"^/places/nearby$", "nearby"),                          # Nearby: no location queries when off
+    ({"POST"}, r"^/orbit/shares$", "nearby"),                       #   no new shares (DELETE /orbit/shares stays open)
+    ({"PUT"}, r"^/orbit/me/location$", "nearby"),                   #   no location updates
+    ({"POST"}, r"^/studio/fx$", "studioFx"),                        # Studio FX: no new render jobs; GET /studio/fx/{jid} stays open
+    # R90 (owner): the remaining app section switches with a server side. NEW actions only — leaving, withdrawing, deleting and
+    # reading what you already have stay open. Sections that are only app menus (createHub, addonsHub, iconKit, memeMaker, posterMaker,
+    # levelUp, recall, keepers → hiddenVault's own rule, feedPrefs → feedDial above) have no server endpoint to refuse.
+    ({"POST"}, r"^/loops$", "loops"),                                                     # Loops: no new Loops
+    ({"POST"}, r"^/loops/[^/]+/(clone|publish|invite|reactions|gift|kudos|questions|support|join-requests|thumbnails|thumbnails/vote)$", "loops"),
+    ({"PUT"}, r"^/loops/[^/]+/(join|public-post)$", "loops"),
+    ({"GET"}, r"^/posts/[^/]+/insights$", "insights"),                                    # Creator insights
+    ({"GET"}, r"^/me/(growth|audience/quality|audience-languages)$", "insights"),
+    ({"POST"}, r"^/me/audience/review-request$", "insights"),
+    ({"GET"}, r"^/catalog10k/public$", "catalog"),                                         # the Features catalogue section
 ]]
 NEW_FLAGS = ["searchV2", "highlights", "blinkStickers", "wellbeing", "copyrightFlow", "commentsV2",
              "notInterested", "watchEvents", "drafts", "audioPosts", "sounds", "moodCircle", "richReplies", "hoodWatch", "places"]  # all default ON (see config_resolver.BASE)
 
 
-def flag_for(method: str, path: str) -> str | None:
-    if path.startswith("/admin"): return None
+def flags_for(method: str, path: str) -> list[str]:
+    """Every flag whose rule matches, in table order: a path can sit under two switches (/places/nearby is places AND nearby)."""
+    if path.startswith("/admin"): return []
+    out: list[str] = []
     for methods, rx, flag in RULES:
-        if (methods is None or method in methods) and rx.match(path): return flag
-    return None
+        if (methods is None or method in methods) and rx.match(path) and flag not in out: out.append(flag)
+    return out
+
+
+def flag_for(method: str, path: str) -> str | None:
+    f = flags_for(method, path)
+    return f[0] if f else None
 
 
 def _state(flag: str, authorization: str, client: dict | None = None) -> tuple[bool, str]:
@@ -60,8 +92,8 @@ def _state(flag: str, authorization: str, client: dict | None = None) -> tuple[b
             try: u = db.get(M.User, decode_access(authorization[7:].strip()).get("sub"))
             except Exception: u = None  # bad token → route's own auth answers 401; we only judge the flag
         cfg = R.resolve(db, u, client=client)
-        dotted = "." in flag  # V2 keys fail closed when unknown; legacy keys keep their default-on behaviour
-        return bool(cfg["features"].get(flag, not dotted)), (cfg.get("featureModes") or {}).get(flag, "on")
+        from .feature_registry import asked
+        return asked(cfg["features"], flag), (cfg.get("featureModes") or {}).get(flag, "on")
     finally: db.close()
 
 def _enabled(flag: str, authorization: str) -> bool: return _state(flag, authorization)[0]
@@ -73,12 +105,13 @@ class FeatureGateMiddleware:
 
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http":
-            flag = flag_for(scope["method"], scope["path"])
-            if flag:
+            flags = flags_for(scope["method"], route_path(scope))
+            if flags:
                 from starlette.concurrency import run_in_threadpool
                 h = dict(scope.get("headers") or [])
                 auth = h.get(b"authorization", b"").decode("latin-1")
                 client = {"platform": h.get(b"x-platform", b"").decode("latin-1")[:10].lower() or None, "version": h.get(b"x-app-version", b"").decode("latin-1")[:12] or None}
+            for flag in flags:
                 on, mode = await run_in_threadpool(_state, flag, auth, client)
                 if not on:
                     await JSONResponse({"detail": "This feature is switched off", "feature": flag}, status_code=403)(scope, receive, send)

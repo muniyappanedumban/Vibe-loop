@@ -1,0 +1,21 @@
+// Silent access-token refresh rules (security O1: the access token may drop to 60 min). Pure, so node:test covers it.
+// - shouldRefresh: which 401s are an expired access token (not a step-up, not the sign-in endpoints, not an already-retried call).
+// - singleFlight: concurrent 401s share ONE refresh (each refresh token works once; a replay ends the session server-side).
+export function shouldRefresh(status: number, hasToken: boolean, retried: boolean, code: unknown, path: string): boolean {
+  return status === 401 && hasToken && !retried && code !== 'step_up_required' && !/^\/(auth|login|otp)/.test(path);
+}
+/** One call in flight at a time, per key (the account: B never waits on, or gets, A's renewal). No key = one for all. */
+export function singleFlight<T>(fn: () => Promise<T>, key: () => unknown = () => null): () => Promise<T> {
+  const live = new Map<unknown, Promise<T>>();
+  return () => { const k = key(); const cur = live.get(k); if (cur) return cur; const p = fn().finally(() => { if (live.get(k) === p) live.delete(k); }); live.set(k, p); return p; };
+}
+/** True when the person switched account after a request/refresh started: its late answer must change nothing for the new account. */
+export function switchedSince(startedAs: string | null | undefined, nowAs: string | null | undefined): boolean { return (startedAs ?? null) !== (nowAs ?? null); }
+export type RefreshOutcome = { token: string } | { why: 'none' | 'refused' | 'offline' | 'switched' };
+/** After a refresh that gave no token: show "signed out" only when this account really is signed out (refused, or no refresh
+ *  token) and the person hasn't switched to another account meanwhile. Offline or a late answer after a switch → no gate. */
+export function gateAfterRefresh(o: { why: string }, callerId: string | null | undefined, nowId: string | null | undefined): boolean {
+  if (o.why === 'offline' || o.why === 'switched') return false;
+  if (o.why === 'refused') return true;                      // that account was just forgotten (activeId is null now): say so
+  return !switchedSince(callerId, nowId);
+}

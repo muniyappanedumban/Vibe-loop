@@ -7,6 +7,7 @@ from app.routes_subs import SubEvent
 DAY = 86_400_000
 
 
+pytestmark = pytest.mark.usefixtures("dated")   # trials are for known adults: the seed has no date on purpose
 @pytest.fixture(autouse=True)
 def fake_provider(monkeypatch):
     from app.providers import razorpay
@@ -138,9 +139,10 @@ def test_durations_trials_and_no_auto_renew(client, riya, admin):
     setup(client, admin)
     ps = client.get("/admin/money/plans", headers=admin).json()
     base = [{**{k: p[k] for k in ("id", "name", "perks", "prices", "sort")}, "active": True} for p in ps]
+    from tests.conftest import plan_approved
     assert client.put("/admin/money/plans", headers=admin, json=[{**base[0], "period": "2000d"}]).status_code in (400, 422)
     r = client.put("/admin/money/plans", headers=admin, json=[{**base[0], "period": "15d", "trialDays": 7}, {**base[1], "period": "once"}])
-    assert r.status_code == 200, r.text
+    plan_approved(client, r)
     pub = {p["id"]: p for p in client.get("/money/plans", headers=riya).json()}
     assert pub["plan_backstage"]["period"] == "15d" and pub["plan_backstage"]["trialDays"] == 7 and pub["plan_backstage"]["autoRenew"] is False
     t = client.post("/me/subscription/trial", headers=riya, json={"planId": "plan_backstage"}); assert t.status_code == 200, t.text

@@ -42,6 +42,7 @@ def test_boosted_or_not_the_same_people_see_it(tray, how, seen):
         elif how == "blocked": db.add(M.Edge(kind="block", user_id="usr_riya", target="u5"))
         db.commit()
     got = {x for x, _ in tray()}; assert (a in got, b in got) == (seen, seen) and charged() == int(seen)
+@pytest.mark.usefixtures("dated")   # u5 opens a business account: a known adult
 def test_buying_a_boost_for_close_friends_is_refused(client, admin):
     on(client, admin); h, _ = creator_wallet(client, admin); a, b = blink(False, close=True), blink(False)
     r = lambda i: client.post("/boosts", json={"targetKind": "blink", "targetId": i, "budget": 10000}, headers=h).status_code  # noqa: E731
@@ -60,6 +61,7 @@ def test_a_private_accounts_blink_is_never_boosted(tray, follows, which):
         if follows: db.add(M.Edge(kind="follow", user_id="usr_riya", target="u5"))
         db.commit()
     t = tray(); assert ((i, False) in t) is follows and (i, True) not in t and charged() == 0
+@pytest.mark.usefixtures("dated")   # u5 opens a business account: a known adult
 @pytest.mark.parametrize("kind", ["post", "blink"])
 @pytest.mark.parametrize("which", SWITCHES)
 @pytest.mark.parametrize("is_private,code", [(True, 400), (False, 200)])
@@ -83,3 +85,9 @@ def test_boosted_posts_the_same(client, admin, riya, how, boosted, seen):
         db.commit()
     if how.startswith("private"): go_private("glow" if how.endswith("glow") else "hush")
     it = item(client, riya, pid); assert bool(it and it.get("boosted")) is boosted and charged() == int(boosted) and (seen is None or bool(it) is seen)
+def test_without_a_birth_date_there_is_no_account_and_no_boost(client, admin):
+    """The seed's people have no date of birth: nobody knows that they are adults."""
+    on(client, admin); h = login(client, "u5@demo.vibeloop.app"); i = blink(False)
+    for r in (client.post("/business/account", json={"businessName": "Creator Biz", "email": "c@b.co", "category": "other"}, headers=h), client.post("/boosts", json={"targetKind": "blink", "targetId": i, "budget": 10000}, headers=h)):
+        assert r.status_code == 403 and "date of birth" in r.text, r.text      # for that reason, not because something is switched off
+    with SessionLocal() as db: assert db.query(SB.SparkBoost).count() == 0

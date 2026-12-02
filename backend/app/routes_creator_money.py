@@ -26,15 +26,21 @@ def _get(db: Session, key: str, default=None):
     r = db.get(M.KV, (NS, key)); return r.value if r else default
 
 
+def _locked(db: Session, key: str):
+    """For whoever writes it back: the row's lock, read again."""
+    r = db.get(M.KV, (NS, key), with_for_update=True, populate_existing=True); return r.value if r else None
+
+
 def _put(db: Session, key: str, value) -> None:
     r = db.get(M.KV, (NS, key))
     if r: r.value = value
     else: db.add(M.KV(ns=NS, key=key, value=value))
 
 
-def _creator(db: Session, cid: str) -> M.User:
+def _creator(db: Session, cid: str, me: M.User | None = None) -> M.User:
+    from .leaving import gone_for
     c = db.get(M.User, cid)
-    if not c or c.suspended: raise HTTPException(404, "User not found")
+    if gone_for(me, c): raise HTTPException(404, "User not found")
     return c
 
 
@@ -79,7 +85,7 @@ def close_jar(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.get("/creators/{cid}/tip-jar")
 def get_jar(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _creator(db, cid)
+    _creator(db, cid, u)
     return {"jar": None if paused(db, cid) else _jar_json(db, cid, _get(db, f"jar:{cid}")), "paused": paused(db, cid),
             "refundPolicy": _get(db, f"refund:{cid}")}
 
@@ -186,7 +192,7 @@ def set_links(links: list[LinkIn], u: M.User = Depends(current_user), db: Sessio
 
 @router.get("/creators/{cid}/merch")
 def get_links(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _creator(db, cid); ls = _get(db, f"merch:{cid}") or []
+    _creator(db, cid, u); ls = _get(db, f"merch:{cid}") or []
     return [{"i": i, "title": l["title"], "url": l["url"], **({"clicks": l["clicks"]} if u.id == cid else {})} for i, l in enumerate(ls)]
 
 
@@ -205,7 +211,7 @@ class CreditIn(BaseModel):
 
 @router.put("/creators/{cid}/credits/me")
 def credit_optin(cid: str, b: CreditIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _creator(db, cid)
+    _creator(db, cid, u)
     if not db.scalar(select(func.count()).select_from(M.Order).where(M.Order.creator_id == cid, M.Order.user_id == u.id, M.Order.status.in_(PAID))):
         raise HTTPException(403, "Only supporters who have paid can be named in credits")
     names = _get(db, f"credits:{cid}") or {}
@@ -217,7 +223,7 @@ def credit_optin(cid: str, b: CreditIn, u: M.User = Depends(current_user), db: S
 
 @router.get("/creators/{cid}/credits")
 def credits(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _creator(db, cid); return {"names": sorted((_get(db, f"credits:{cid}") or {}).values(), key=str.lower)}
+    _creator(db, cid, u); return {"names": sorted((_get(db, f"credits:{cid}") or {}).values(), key=str.lower)}
 
 
 # ---------- part 3: exclusive Loop for top supporters (PRD-162) ----------
@@ -230,11 +236,13 @@ def invite_top(lid: str, b: TopIn, u: M.User = Depends(current_user), db: Sessio
     """Invite (never auto-add) the creator's top paying supporters. Each one joins only by accepting; invites last 7 days."""
     lp = db.get(M.Loop, lid)
     if not lp or lp.owner_id != u.id: raise HTTPException(404, "Loop not found")
-    room = max(0, lp.size_limit - len(lp.members or []))
+    from .routes_loop_extras import live_members, lock_loop, why_not_join
+    best = fans(u, db); lock_loop(db, lp, u.id, *(f["userId"] for f in best))
+    room = max(0, lp.size_limit - len(live_members(lp)))
     if not room: raise HTTPException(409, "This Loop is full")
-    inside = {m["id"] for m in lp.members or []}
-    inv = {k: v for k, v in (_get(db, f"loopinv:{lid}") or {}).items() if v > M.now_ms()}
-    top = [f for f in fans(u, db) if f["userId"] not in inside and f["userId"] not in inv][:min(b.top, room)]
+    inside = {m["id"] for m in live_members(lp)}
+    inv = {k: v for k, v in (_locked(db, f"loopinv:{lid}") or {}).items() if v > M.now_ms()}
+    top = [f for f in best if f["userId"] not in inside and f["userId"] not in inv and why_not_join(db, lp, db.get(M.User, f["userId"])) is None][:min(b.top, room)]
     until = M.now_ms() + 7 * 86_400_000
     for f in top:
         inv[f["userId"]] = until
@@ -246,14 +254,15 @@ def invite_top(lid: str, b: TopIn, u: M.User = Depends(current_user), db: Sessio
 
 @router.post("/loops/{lid}/accept-supporter-invite")
 def accept_invite(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    lp = db.get(M.Loop, lid, with_for_update=True)
-    inv = _get(db, f"loopinv:{lid}") or {}
-    if not lp or inv.get(u.id, 0) < M.now_ms(): raise HTTPException(404, "No open invite")
-    if u.id not in {m["id"] for m in lp.members or []}:
-        if len(lp.members or []) >= lp.size_limit: raise HTTPException(409, "This Loop is full")
-        lp.members = [*(lp.members or []), {"id": u.id, "name": u.name or u.handle, "hue": 200, "joinedAt": M.now_ms(), "via": "supporter"}]
+    from .routes_loop_extras import add_member, live_members, lock_loop, why_not_join
+    lp = db.get(M.Loop, lid)
+    if lp: lock_loop(db, lp, u.id, lp.owner_id)
+    inv = _locked(db, f"loopinv:{lid}") or {}; why = why_not_join(db, lp, u) if lp else "gone"
+    if not lp or inv.get(u.id, 0) < M.now_ms() or why not in (None, "member", "full"): db.rollback(); raise HTTPException(404, "No open invite")
+    if why == "full": raise HTTPException(409, "This Loop is full")
+    if why is None: add_member(lp, u, via="supporter")
     inv.pop(u.id, None); _put(db, f"loopinv:{lid}", inv); db.commit()
-    return {"joined": True, "members": len(lp.members)}
+    return {"joined": True, "members": len(live_members(lp))}
 
 
 # ---------- part 4: private coaching slot booking (PRD-150) ----------
@@ -269,7 +278,10 @@ def _slot_state(db: Session, s: dict) -> str:
     if not oid: return "open"
     o = db.get(M.Order, oid)
     if o and o.status == "paid": return "booked"
-    if o and o.status == "created" and s.get("heldAt", 0) + HOLD_MS > M.now_ms(): return "held"
+    if o and o.status in ("creating", "unknown") and o.at > M.now_ms() - 86_400_000: return "held"  # it may have been paid
+    from .user_app import setting as _st
+    hold = int(_st(db, "limits.bookingHoldMin") or HOLD_MS // 60_000) * 60_000   # R96: admin value
+    if o and o.status == "created" and s.get("heldAt", 0) + hold > M.now_ms(): return "held"
     return "open"
 
 
@@ -286,7 +298,7 @@ def add_slot(b: SlotIn, u: M.User = Depends(current_user), db: Session = Depends
 
 @router.get("/creators/{cid}/coaching")
 def list_slots(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _creator(db, cid); now = M.now_ms(); out = []
+    _creator(db, cid, u); now = M.now_ms(); out = []
     for s in _get(db, f"slots:{cid}") or []:
         if s["startAt"] < now: continue
         st = _slot_state(db, s)
@@ -303,23 +315,22 @@ class BookIn(BaseModel):
 @router.post("/creators/{cid}/coaching/{sid}/book")
 def book(cid: str, sid: str, b: BookIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_money import create_order, gate
-    gate(db, u, "tips"); c = _creator(db, cid)
+    gate(db, u, "tips"); c = _creator(db, cid, u)
     if c.id == u.id: raise HTTPException(400, "You can't book yourself")
     if paused(db, cid): raise HTTPException(409, "This creator has paused paid features")
     from . import monetize_eligibility as _ME  # EM-13-115: a coach must be allowed to earn (teen / suspended → never)
     if not _ME.eligible(db, c): raise HTTPException(409, "This creator can't take paid bookings yet")
-    r = db.get(M.KV, (NS, f"slots:{cid}"), with_for_update=True)
+    r = db.get(M.KV, (NS, f"slots:{cid}"), with_for_update=True, populate_existing=True)
     slots = list(r.value) if r else []
     s = next((x for x in slots if x["id"] == sid), None)
     if not s or s["startAt"] < M.now_ms(): raise HTTPException(404, "Slot not found")
+    from .pay_orders import replay
+    if (same := replay(db, u, "coaching", sid, cid, s["price"], "INR", s["title"][:200])): return same  # your own earlier tap holds the slot
     if _slot_state(db, s) != "open": raise HTTPException(409, "This slot is taken")
+    def hold(o):  # under the slot lock and in the order's own transaction: nobody else can take the slot in between
+        r.value = [{**x, "orderId": o.id, "heldAt": M.now_ms(), "by": u.id} if x["id"] == sid else x for x in slots]
     res = create_order(db, u, kind="coaching", ref_id=sid, creator_id=cid, amount=s["price"], currency="INR", provider=b.provider,
-                       description=f"{s['title']} with {c.handle}", note=s["title"])
-    r = db.get(M.KV, (NS, f"slots:{cid}"), with_for_update=True, populate_existing=True)  # create_order committed: re-check under lock
-    slots = [dict(x) for x in r.value]; s = next(x for x in slots if x["id"] == sid)
-    if _slot_state(db, s) != "open":
-        db.get(M.Order, res["orderId"]).status = "cancelled"; db.commit(); raise HTTPException(409, "This slot was just taken")
-    s.update(orderId=res["orderId"], heldAt=M.now_ms(), by=u.id); r.value = slots; db.commit()
+                       description=f"{s['title']} with {c.handle}", note=s["title"], on_created=hold)
     return res
 
 
@@ -336,9 +347,10 @@ def loop_support(lid: str, b: LoopTipIn, u: M.User = Depends(current_user), db: 
     from .routes_money import create_order, gate
     gate(db, u, "tips")
     lp = db.get(M.Loop, lid)
-    if not lp or u.id not in {m["id"] for m in lp.members or []}: raise HTTPException(404, "Loop not found")
+    from .routes_loop_extras import _members
+    if not lp or u.id not in _members(lp): raise HTTPException(404, "Loop not found")
     if paused(db, lp.owner_id): raise HTTPException(409, "This creator has paused tips")
-    c = _creator(db, lp.owner_id)
+    c = _creator(db, lp.owner_id, u)
     return create_order(db, u, kind="tip", ref_id=c.id, creator_id=c.id, amount=b.amount, currency="INR", provider=b.provider,
                         description=f"Support for {c.handle} · {lp.title[:60]}", note=f"loop:{lid} {b.note.strip()}"[:200])
 

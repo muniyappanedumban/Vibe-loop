@@ -1,0 +1,18 @@
+--- a/routes_trust.py
++++ b/routes_trust.py
+@@ -147,6 +147,7 @@
+ 
+ def purge_user(db: Session, u: M.User, by: str):
+     """Erase personal data now. Idempotent. Content that others may reference is hidden + detached rather than deleted."""
++    raise HTTPException(503, "Erasing accounts is paused. Nothing was erased.")   # rollback hold (#388)
+     from sqlalchemy import text
+     uid = u.id
+     for table, col in PURGE_DELETE:
+@@ -186,6 +187,7 @@
+     return MEDIA_DIR
+ 
+ def purge_due(db: Session) -> int:
++    return 0   # rollback hold (#388)
+     now = M.now_ms(); n = 0
+     for u in db.scalars(select(M.User).where(M.User.settings.isnot(None))):
+         at = (u.settings or {}).get("deleteAt")

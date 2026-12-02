@@ -1,6 +1,7 @@
 // "What uses your data" (proposals P04 + P20): the optional features in this app, whether they're on for you, and
 // where their data lives — only on this phone, or on VibeLoop's servers. Read-only facts with links to the real
 // switches; it adds no toggles of its own (roadmap rule: no fake controls).
+import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -34,7 +35,7 @@ export function DataUse({ navigation }: any) {
   ];
   return (
     <Screen>
-      <Header title="What uses your data" sub="Optional features and where their data lives" />
+      <Header title={$t("app.screens.DataUse.what_uses_your_data", "What uses your data")} sub={$t("app.screens.DataUse.optional_features_and_where_their_data_l", "Optional features and where their data lives")} />
       {(['device', 'server'] as const).map(w => (
         <Card key={w} style={{ marginBottom: 12 }}>
           <Text style={T.h3} accessibilityRole="header">{WHERE[w]}</Text>
@@ -43,7 +44,7 @@ export function DataUse({ navigation }: any) {
               right={i.on === null ? undefined : <Tag label={i.on ? 'On' : 'Off'} color={i.on ? C.violet : C.inkSoft} />} />
           </View>)}
         </Card>))}
-      <Text style={[T.small, { marginBottom: 20 }]}>Hush 1:1 messages are end-to-end encrypted when both of you have keys; groups, calls and media are protected in transit and stored on our servers. See Privacy dashboard for everything we hold about you.</Text>
+      <Text style={[T.small, { marginBottom: 20 }]}>{$t("app.screens.DataUse.hush_1_1_messages_are_end_to_end_encrypt", "Hush 1:1 messages are end-to-end encrypted when both of you have keys; groups, calls and media are protected in transit and stored on our servers. See Privacy dashboard for everything we hold about you.")}</Text>
     </Screen>
   );
 }

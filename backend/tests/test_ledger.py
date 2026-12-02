@@ -4,12 +4,14 @@ from app import models as M
 from app import ledger as L
 from app.routes_money import mark_paid
 from tests.conftest import login
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # adults' features; the seed's people have no date
 
 DAY = 86_400_000
 
 
 def money_on(c, admin, **extra):
-    r = c.put("/admin/money/settings", json={"money": True, "tips": True, "store": True, "subscriptions": True, "platformFees": True, **extra}, headers=admin)
+    r = c.put("/admin/money/settings", json={"money": True, "tips": True, "store": True, "subscriptions": True, "platformFees": True, "feePercent": 8.0, **extra}, headers=admin)
     assert r.status_code == 200, r.text
 
 def _order(kind="tip", amount=10000, creator="u4", test_mode=False):

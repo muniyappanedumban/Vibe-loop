@@ -4,6 +4,7 @@
 // (admin switched features.watchEvents off) or 404 (older server), sending stops for this app session.
 import { AppState } from 'react-native';
 import { call, online } from './api';
+import { onLeave } from './accountScope';
 
 export type ViewSource = 'feed' | 'flicks' | 'profile' | 'search' | 'share' | 'other';
 type Item = { postId: string; watchMs: number; completed: boolean; source: ViewSource };
@@ -55,3 +56,4 @@ AppState.addEventListener('change', s => { if (s !== 'active') { for (const id o
 
 /** Test/debug helper. */
 export const _viewsState = () => ({ open: open.size, pending: [...pending.values()], disabled });
+onLeave(() => { pending.clear(); open.clear(); disabled = false; });   // what one account watched is never sent as another's

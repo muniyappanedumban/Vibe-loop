@@ -27,7 +27,7 @@ export function TxMonitor() {
       <Card title="Transactions" extra={<span className="small muted">{list.data ? `${list.data.total} found` : ''}</span>}>
         <div className="row">
           <input placeholder="Order id, provider ref or user id" value={q} onChange={e => setQ(e.target.value)} />
-          <select value={status} onChange={e => setStatus(e.target.value)}>{['', 'created', 'paid', 'refunded', 'failed'].map(s => <option key={s} value={s}>{s || 'any status'}</option>)}</select>
+          <select value={status} onChange={e => setStatus(e.target.value)}>{['', 'creating', 'created', 'unknown', 'paid', 'refunded', 'failed', 'expired', 'cancelled', 'voided', 'chargeback'].map(s => <option key={s} value={s}>{s || 'any status'}</option>)}</select>
           <select value={provider} onChange={e => setProvider(e.target.value)}>{['', 'razorpay', 'cashfree'].map(s => <option key={s} value={s}>{s || 'any provider'}</option>)}</select>
         </div>
         {list.error ? <p className="muted">{list.error}</p> : !list.data ? <p className="muted">Loading…</p> : !list.data.orders.length ? <p className="muted">No matching orders.</p> : (
@@ -35,7 +35,7 @@ export function TxMonitor() {
             <tbody>{list.data.orders.map(o => (
               <tr key={o.id}><td><code>{o.id}</code><div className="small muted">{o.userId}{o.providerRef ? ` · ${o.providerRef}` : ''}</div></td><td>{o.kind}</td><td>{inr(o.amount)}</td>
                 <td>{o.provider}{o.sandbox ? <Pill tone="amber">sandbox</Pill> : o.testMode ? <Pill tone="amber">test</Pill> : null}</td>
-                <td><Pill tone={o.status === 'paid' ? 'green' : o.status === 'created' ? 'amber' : 'red'}>{o.status}</Pill></td><td className="small">{when(o.at)}</td></tr>))}</tbody></table>)}
+                <td><Pill tone={o.status === 'paid' ? 'green' : ['created', 'creating'].includes(o.status) ? 'amber' : 'red'}>{o.status}</Pill></td><td className="small">{when(o.at)}</td></tr>))}</tbody></table>)}
       </Card>
     </div>
   );

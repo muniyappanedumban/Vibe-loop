@@ -60,8 +60,7 @@ class AnnouncementAck(Base):
     action: Mapped[str] = mapped_column(String(10)); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
 
 
-Country = Annotated[str, Field(pattern=r"^[A-Za-z]{2}$")]
-State = Annotated[str, Field(pattern=r"^[A-Za-z]{2,4}$")]
+from .india_types import INCountry as Country, INState as State   # R44 India only
 class Seg(BaseModel):
     countries: list[Country] = Field(default_factory=list, max_length=50); states: list[State] = Field(default_factory=list, max_length=60); includeTeens: bool = True
     districts: list[Annotated[str, Field(min_length=2, max_length=90)]] = Field(default_factory=list, max_length=200)  # EM-11-014: "TN:coimbatore" or a name
@@ -92,12 +91,15 @@ def _check(db: Session, a: M.User, b: RulesIn, existing: AnnouncementRule | None
     if any(t not in TRIGGERS for t in b.triggers): raise HTTPException(400, f"triggers: {', '.join(TRIGGERS)}")
     if b.display == "banner" and b.requireAck: raise HTTPException(400, "A banner can't require acknowledgement — use the modal display")
 
-def _apply(r: AnnouncementRule, b: RulesIn, a: M.User):
+def _apply(db: Session, r: AnnouncementRule, b: RulesIn, a: M.User):
     r.version = (r.version or 0) + 1  # any edit = new version (acks of older versions don't hide it)
     r.active, r.priority, r.require_ack, r.display, r.once, r.triggers = b.active, b.priority, b.requireAck, b.display, b.once, sorted(set(b.triggers))
     r.segment = {"countries": sorted({c.upper() for c in b.segment.countries}), "states": sorted({s.upper() for s in b.segment.states}), "includeTeens": b.segment.includeTeens,
                  "districts": sorted({d.strip().lower() for d in b.segment.districts}), "pins": sorted(set(b.segment.pins))}
     r.strict_zone, r.media, r.cta, r.expires_at, r.by, r.at = b.strictZone, b.media, b.cta.model_dump() if b.cta else None, b.expiresAt, a.handle, M.now_ms()
+    if r.active:
+        from .media_publish import goes_live
+        goes_live(db, r.media, a.id, "The announcement's picture")
 
 @router.get("/admin/announcements/rules")
 def list_rules(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
@@ -117,7 +119,7 @@ def list_rules(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
 def create_gated(b: GatedIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     _check(db, a, b, None)
     an = M.Announcement(title=b.title.strip(), body=b.body.strip(), audience="rules", by=a.handle); db.add(an); db.flush()
-    r = AnnouncementRule(announcement_id=an.id, version=0); db.add(r); _apply(r, b, a)
+    r = AnnouncementRule(announcement_id=an.id, version=0); db.add(r); _apply(db, r, b, a)
     audit(db, a.handle, "announcement.gated", f"{an.id} {an.title} {b.priority} ack={b.requireAck} once={b.once}"[:300]); db.commit()
     return {"id": an.id, "title": an.title, "body": an.body, "rules": rj(r)}
 
@@ -131,7 +133,7 @@ def put_rules(aid: str, b: RulesEdit, a: M.User = Depends(STAFF), db: Session = 
     if not r: r = AnnouncementRule(announcement_id=aid, version=0); db.add(r)
     if b.title is not None: an.title = b.title.strip()
     if b.body is not None: an.body = b.body.strip()
-    _apply(r, b, a)
+    _apply(db, r, b, a)
     audit(db, a.handle, "announcement.rules", f"{aid} v{r.version} {b.priority} active={b.active} ack={b.requireAck} once={b.once}"); db.commit(); return rj(r)
 
 @router.get("/admin/announcements/{aid}/acks")

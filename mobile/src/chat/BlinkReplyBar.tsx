@@ -1,0 +1,46 @@
+// vlq #372 Blink rich replies (features.blinkRichReplies, OFF): photo/video, file, voice note, GIF/meme and quick templates
+// sent to the author's Hush DM via POST /sparks/{id}/reply — the server runs the same checks as any chat message
+// (owner, size, type, length, privacy/blocks). Reuses the chat pieces: pickMedia, DocumentPicker, the voice recorder, GifPicker.
+import React, { useState } from 'react';
+import { View, Text, Pressable, ScrollView, ActivityIndicator } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
+import { ChatIcon } from './ChatIcon';
+import { GifPicker } from './GifPicker';
+import { useVoiceRecorder } from './VoiceNote';
+import { call } from '../lib/api';
+import { pickMedia } from '../lib/media';
+import { uploadMedia } from '../lib/uploads';
+import { useFeature } from '../lib/config';
+import { unsealedSendBlock } from './sealed/policy';
+
+/** Same keys as backend routes_v6.TEMPLATES (the server owns the final text). */
+const TEMPLATES: [string, string][] = [['love_this', 'Love this! 😍'], ['where', 'Where is this? 📍'], ['same', 'Same here 🙌'], ['congrats', 'Congrats! 🎉'], ['lol', 'Haha 😂'], ['need_this', 'I need this 🔥']];
+
+export function BlinkReplyBar({ id, text, onSent, onBusy }: { id: string; text: string; onSent: (m: string) => void; onBusy?: (b: boolean) => void }) {
+  const gifsOn = useFeature('gifLibrary'); const sealedOn = useFeature('sealed'); const [busy, setBusy] = useState(false); const [gif, setGif] = useState(false); const [tpl, setTpl] = useState(false);
+  const send = async (body: any, label: string) => {
+    const block = unsealedSendBlock(sealedOn); if (block) { onSent(block); return; }   // Sealed on: never send a plain reply (same rule as Parity and chat)
+    setBusy(true); onBusy?.(true);
+    try { await call('POST', `/sparks/${id}/reply`, { text: text.trim(), ...body }); onSent(`${label} sent to Hush`); }
+    catch (e: any) { onSent(e?.message ?? 'Could not send'); } finally { setBusy(false); onBusy?.(false); }
+  };
+  const up = async (uri: string, mime: string, name: string) => (await uploadMedia(uri, mime, name)).url;
+  const media = async () => { const m = await pickMedia('gallery', 'all'); if (!m) return; send({ kind: 'file', attachment: { url: await up(m.uri, m.mime, m.name) } }, m.kind === 'video' ? 'Video' : 'Photo'); };
+  const file = async () => { const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true }); const a = r.assets?.[0]; if (r.canceled || !a) return;
+    send({ kind: 'file', attachment: { url: await up(a.uri, a.mimeType ?? 'application/octet-stream', a.name) } }, 'File'); };
+  const voice = useVoiceRecorder(async f => send({ kind: 'voice', durationSec: f.durationSec, attachment: { url: await up(f.uri, 'audio/m4a', `voice-${Date.now()}.m4a`) } }, 'Voice note'), m => onSent(m));
+  const btn = (icon: any, label: string, onPress: () => void, on = false) => <Pressable onPress={onPress} disabled={busy} accessibilityRole="button" accessibilityLabel={label}
+    style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? '#fff' : 'rgba(255,255,255,.18)' }}><ChatIcon name={icon} size={19} color={on ? '#0B1F24' : '#fff'} /></Pressable>;
+  return <View style={{ marginBottom: 8 }}>
+    {tpl ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: 8 }}>{TEMPLATES.map(([k, l]) =>
+      <Pressable key={k} onPress={() => { setTpl(false); send({ kind: 'text', template: k }, 'Reply'); }} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.2)' }}><Text style={{ color: '#fff', fontWeight: '700' }}>{l}</Text></Pressable>)}</ScrollView> : null}
+    <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+      {btn('camera', 'Photo or video', media)}{btn('clip', 'File', file)}
+      {btn('mic', voice.on ? 'Stop and send voice note' : 'Record a voice note', () => (voice.on ? voice.stop(true) : voice.start()), voice.on)}
+      {gifsOn ? btn('spark', 'GIF or meme', () => setGif(true)) : null}{btn('wave', 'Quick replies', () => setTpl(!tpl), tpl)}
+      {busy ? <ActivityIndicator color="#fff" /> : null}
+    </View>
+    {gif ? <View style={{ position: 'absolute', bottom: 48, left: 0, right: 0, maxHeight: 360, backgroundColor: '#fff', borderRadius: 16, overflow: 'hidden' }}>
+      <GifPicker onClose={() => setGif(false)} onPick={url => { setGif(false); send({ kind: 'file', attachment: { url } }, 'GIF'); }} /></View> : null}
+  </View>;
+}

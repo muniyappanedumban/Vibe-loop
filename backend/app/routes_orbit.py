@@ -55,6 +55,15 @@ def _limits(db: Session, u: M.User) -> tuple[list[int], int]:
     return ttl, mv
 
 
+from .config_resolver import BASE as _BASE
+_BASE["features"].setdefault("orbitPrecise", False)   # owner R32: precision is the admin's switch, not the person's; OFF = always approximate
+
+
+def _precision(db: Session, u: M.User, asked: str) -> str:
+    from .realtime import feature
+    return asked if asked == "approx" or feature(db, u, "orbitPrecise") else "approx"   # an older build asking "precise" gets approx
+
+
 def _enabled(db: Session, u: M.User) -> bool:
     from .realtime import feature
     return feature(db, u, "orbit")
@@ -109,8 +118,10 @@ def status(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     incoming = db.scalars(select(OrbitShare).where(OrbitShare.viewer_id == u.id, OrbitShare.ended_at.is_(None),
                                                    OrbitShare.expires_at > t).order_by(OrbitShare.started_at.desc())).all()
     owners = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([s.owner_id for s in incoming] or [""])))}
+    from .leaving import leaving
     with_me = []
     for s in incoming:
+        if leaving(owners[s.owner_id]): continue      # asked when it is read: a share can be older than the deletion, or made beside it
         pos = None
         if on and (p := db.get(OrbitPosition, s.owner_id)):
             d = DIGITS[s.precision]
@@ -135,6 +146,8 @@ class ShareIn(BaseModel):
 @router.post("/orbit/shares")
 def start(b: ShareIn, u: M.User = Depends(write_limit("orbit_share")), db: Session = Depends(get_db)):
     if not _enabled(db, u): raise HTTPException(403, "Orbit Map is switched off")
+    from .leaving import leaving
+    if leaving(u): raise HTTPException(403, "Your account is set to be deleted, so your location isn't shared")
     ttl, mv = _limits(db, u)
     if b.ttlMin not in ttl: raise HTTPException(400, f"Choose one of: {', '.join(str(x) for x in ttl)} minutes")
     ids = list(dict.fromkeys(b.viewerIds))
@@ -146,10 +159,11 @@ def start(b: ShareIn, u: M.User = Depends(write_limit("orbit_share")), db: Sessi
     for s in _active(db, u.id):
         if s.viewer_id in ids: _end(s, "stopped", t)            # re-sharing replaces the old window/precision
     db.flush()
+    prec = _precision(db, u, b.precision)
     for v in ids:
-        db.add(OrbitShare(owner_id=u.id, viewer_id=v, precision=b.precision, started_at=t, expires_at=exp))
+        db.add(OrbitShare(owner_id=u.id, viewer_id=v, precision=prec, started_at=t, expires_at=exp))
         span = f"{b.ttlMin} min" if b.ttlMin < 60 else f"{b.ttlMin // 60} h" + (f" {b.ttlMin % 60} min" if b.ttlMin % 60 else "")
-        chat_notice(db, v, "orbit", f"{u.name} is sharing their location with you", f"For {span}" + (" · approximate area" if b.precision == "approx" else ""), "Orbit")
+        chat_notice(db, v, "orbit", f"{u.name} is sharing their location with you", f"For {span}" + (" · approximate area" if prec == "approx" else ""), "Orbit")
     db.flush()
     if b.lat is not None and b.lng is not None: _store(db, u.id, b.lat, b.lng)
     db.commit()
@@ -164,6 +178,8 @@ class LocIn(BaseModel):
 @router.put("/orbit/me/location")
 def update_location(b: LocIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not _enabled(db, u): raise HTTPException(403, "Orbit Map is switched off")
+    from .leaving import leaving
+    if leaving(u): raise HTTPException(403, "Your account is set to be deleted, so your location isn't shared")
     _tidy(db, u.id)
     p, throttled = _store(db, u.id, b.lat, b.lng); db.commit()
     return {"ok": True, "at": p.at, "throttled": throttled}

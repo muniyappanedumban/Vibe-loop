@@ -5,6 +5,7 @@ from app import journal as J
 from app import spark_boost as SB
 from app.routes_money import mark_paid
 from tests.conftest import login
+pytestmark = pytest.mark.usefixtures("dated")   # who buys and sells here is an adult; the seed's people have no date
 
 H = 3_600_000
 

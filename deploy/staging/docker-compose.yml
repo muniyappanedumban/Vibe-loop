@@ -6,7 +6,7 @@ services:
   caddy:                      # front door: HTTPS + routes api-staging -> api, admin-staging -> admin site
     build: { context: ../.., dockerfile: deploy/staging/Dockerfile.admin, args: { VITE_API_URL: "https://${API_HOST}" } }
     ports: ["80:80", "443:443"]
-    environment: { API_HOST: "${API_HOST}", ADMIN_HOST: "${ADMIN_HOST}", WEB_HOST: "${WEB_HOST:-www-staging.vibeloop.dendoadd.in}" }
+    environment: { API_HOST: "${API_HOST:?set API_HOST}", ADMIN_HOST: "${ADMIN_HOST:?set ADMIN_HOST}", WEB_HOST: "${WEB_HOST:-www-staging.vibeloop.dendoadd.in}" }
     volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy-data:/data", "./web-app:/srv/app:ro", "./ads-portal:/srv/ads:ro"]   # web-app: user app web build (publish-web-app.sh)
     depends_on: { api: { condition: service_healthy } }
     restart: unless-stopped
@@ -34,10 +34,18 @@ services:
       PUBLIC_API_URL: https://${API_HOST}   # absolute links (sandbox checkout, media) never derived from request headers
       MARKETING_URL: ${MARKETING_URL:-}   # landing/ site (e.g. https://${WEB_HOST}); /_site marketing pages 301 there when set
       TRUST_PROXY: "1"
+      ACCESS_TTL_MIN: ${ACCESS_TTL_MIN:-720}   # Security O1: set 60 once testers run the APK with silent refresh (a707fd3a); old APKs would sign out hourly
       GIT_SHA: ${GIT_SHA:-}          # release tag for errors (deploy sets it from the checked-out commit)
       SENTRY_DSN: ${SENTRY_DSN:-}    # optional: forward errors to Sentry (unset = built-in error ring only)
       WEB_CONCURRENCY: "2"
       MEDIA_DIR: /var/lib/vibeloop/media
+      # #389 first-release switches: the same values as deploy/production, so staging behaves like the release. 18+ (MIN_AGE) is in code, not env.
+      ERASURE_HOLD: ${ERASURE_HOLD:-1}      # 1: no account is erased
+      FIRST_RELEASE: ${FIRST_RELEASE:-1}    # 1: old password sign-up closed; minors with an account need consent
+      NO_ADS: ${NO_ADS:-1}                  # 1: no ad, promotion, boost or "Our apps"
+      NO_PAYMENTS: ${NO_PAYMENTS:-1}        # 1: no order, payment page or payout
+      NO_HEALTH: ${NO_HEALTH:-1}            # 1: Lifecard, Fitpair, Mood Weather, Check-in Circle, Habit Buddies off
+      NO_LIFEREEL: ${NO_LIFEREEL:-1}        # 1: LifeReel off, shared ones too
     command: ["sh", "-c", "alembic upgrade head && exec gunicorn app.main:app -c gunicorn.conf.py"]
     volumes: ["media:/var/lib/vibeloop/media", "db-backups:/backups:ro"]   # backups read-only: Admin → Vitals shows the newest dump
     depends_on:

@@ -1,8 +1,10 @@
+import { t as $t } from './config';
+import { DUR, SPRING } from '../theme/motionTokens';
 // #103 Motion kit — one place for the app's movement. Built on React Native Animated with the native driver (60 fps,
 // no extra native module). Every helper respects the system "Reduce Motion" setting: when it is on, things appear
 // instantly and nothing bounces, pulses or shimmers.
 import React, { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Image, Pressable, PressableProps, Text, TextStyle, View, ViewStyle, StyleProp } from 'react-native';
+import { Modal, ModalProps, AccessibilityInfo, Animated, Easing, Image, Pressable, PressableProps, Text, TextStyle, View, ViewStyle, StyleProp } from 'react-native';
 import { C } from '../theme/tokens';
 
 let reduce = false; const subs = new Set<(v: boolean) => void>();
@@ -18,6 +20,8 @@ export function useReduceMotion() {
   useEffect(() => { subs.add(setV); return () => { subs.delete(setV); }; }, []);
   return v;
 }
+/** A page over the page: there at once when motion is off. */
+export function MoModal(p: ModalProps & { children?: React.ReactNode }) { const rm = useReduceMotion(); return <Modal {...p} animationType={rm ? 'none' : p.animationType ?? 'none'} />; }
 const ND = true;  // native driver for transform / opacity
 
 /** Tappable with a springy press (scale 0.96) — use for cards, tiles and big buttons. One element, so layout styles
@@ -25,7 +29,7 @@ const ND = true;  // native driver for transform / opacity
 const APressable = Animated.createAnimatedComponent(Pressable);
 export function PressScale({ children, style, scaleTo = 0.96, ...p }: Omit<PressableProps, 'style'> & { style?: StyleProp<ViewStyle>; scaleTo?: number; children?: React.ReactNode }) {
   const s = useRef(new Animated.Value(1)).current; const rm = useReduceMotion();
-  const to = (v: number) => { if (rm) return; Animated.spring(s, { toValue: v, useNativeDriver: ND, speed: 40, bounciness: v === 1 ? 8 : 0 }).start(); };
+  const to = (v: number) => { if (rm) return; Animated.spring(s, { toValue: v, useNativeDriver: ND, speed: SPRING.press.speed, bounciness: v === 1 ? SPRING.press.bounciness : 0 }).start(); };
   return (
     <APressable {...p} onPressIn={(e: any) => { to(scaleTo); p.onPressIn?.(e); }} onPressOut={(e: any) => { to(1); p.onPressOut?.(e); }} style={[style as any, { transform: [{ scale: s }] }]}>
       {children}
@@ -36,7 +40,7 @@ export function PressScale({ children, style, scaleTo = 0.96, ...p }: Omit<Press
 /** Mount animation: fade + rise. `index` staggers list items (capped so long lists don't wait). */
 export function FadeInUp({ children, index = 0, delay = 0, distance = 14, style }: { children: React.ReactNode; index?: number; delay?: number; distance?: number; style?: StyleProp<ViewStyle> }) {
   const rm = useReduceMotion(); const v = useRef(new Animated.Value(rm ? 1 : 0)).current;
-  useEffect(() => { if (rm) { v.setValue(1); return; } Animated.timing(v, { toValue: 1, duration: 320, delay: delay + Math.min(index, 8) * 45, easing: Easing.out(Easing.cubic), useNativeDriver: ND }).start(); }, []);
+  useEffect(() => { if (rm) { v.setValue(1); return; } Animated.timing(v, { toValue: 1, duration: DUR.base, delay: delay + Math.min(index, 8) * 45, easing: Easing.out(Easing.cubic), useNativeDriver: ND }).start(); }, []);
   return <Animated.View style={[style, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [distance, 0] }) }] }]}>{children}</Animated.View>;
 }
 
@@ -55,8 +59,8 @@ export function CountUp({ value, format = (n: number) => String(Math.round(n)), 
 /** Skeleton block with a soft pulse — use instead of spinners while content loads. */
 export function Skeleton({ w = '100%', h = 16, r = 10, style }: { w?: number | `${number}%`; h?: number; r?: number; style?: StyleProp<ViewStyle> }) {
   const rm = useReduceMotion(); const v = useRef(new Animated.Value(0.55)).current;
-  useEffect(() => { if (rm) return; const loop = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: 700, useNativeDriver: ND }), Animated.timing(v, { toValue: 0.55, duration: 700, useNativeDriver: ND })])); loop.start(); return () => loop.stop(); }, [rm]);
-  return <Animated.View accessibilityLabel="Loading" style={[{ width: w as any, height: h, borderRadius: r, backgroundColor: '#E3E7F0', opacity: v }, style]} />;
+  useEffect(() => { if (rm) return; const loop = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: DUR.gentle, useNativeDriver: ND }), Animated.timing(v, { toValue: 0.55, duration: DUR.gentle, useNativeDriver: ND })])); loop.start(); return () => loop.stop(); }, [rm]);
+  return <Animated.View accessibilityLabel={$t("app.lib.motion.loading", "Loading")} style={[{ width: w as any, height: h, borderRadius: r, backgroundColor: '#E3E7F0', opacity: v }, style]} />;
 }
 /** A card-shaped skeleton for feeds and lists. */
 export function SkeletonCard({ media = true }: { media?: boolean }) {
@@ -72,7 +76,7 @@ export function SkeletonCard({ media = true }: { media?: boolean }) {
 /** Gentle repeating pulse (e.g. an unseen story ring). */
 export function Pulse({ children, active = true, style }: { children: React.ReactNode; active?: boolean; style?: StyleProp<ViewStyle> }) {
   const rm = useReduceMotion(); const v = useRef(new Animated.Value(1)).current;
-  useEffect(() => { if (rm || !active) { v.setValue(1); return; } const loop = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1.05, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: ND }), Animated.timing(v, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: ND })])); loop.start(); return () => loop.stop(); }, [rm, active]);
+  useEffect(() => { if (rm || !active) { v.setValue(1); return; } const loop = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1.05, duration: DUR.long, easing: Easing.inOut(Easing.quad), useNativeDriver: ND }), Animated.timing(v, { toValue: 1, duration: DUR.long, easing: Easing.inOut(Easing.quad), useNativeDriver: ND })])); loop.start(); return () => loop.stop(); }, [rm, active]);
   return <Animated.View style={[style, { transform: [{ scale: v }] }]}>{children}</Animated.View>;
 }
 
@@ -90,7 +94,7 @@ export function Celebrate({ show, emoji = ['✨', '🎉', '🔥', '💫', '🥳'
     if (!show) return;
     if (rm) { const t = setTimeout(() => onDone?.(), 600); return () => clearTimeout(t); }
     parts.forEach(p => p.setValue(0));
-    Animated.stagger(40, parts.map(p => Animated.timing(p, { toValue: 1, duration: 1100, easing: Easing.out(Easing.quad), useNativeDriver: ND }))).start(() => onDone?.());
+    Animated.stagger(40, parts.map(p => Animated.timing(p, { toValue: 1, duration: DUR.longer, easing: Easing.out(Easing.quad), useNativeDriver: ND }))).start(() => onDone?.());
   }, [show]);
   if (!show) return null;
   return (
@@ -101,6 +105,14 @@ export function Celebrate({ show, emoji = ['✨', '🎉', '🔥', '💫', '🥳'
             transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, x * 1.6] }) }, { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [20, -160 - (i % 3) * 40] }) }, { scale: p.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0.4, 1.2, 0.9] }) }] }}>{shape ? <Image source={{ uri: artUri(shape.url) }} style={{ width: 28, height: 28 }} /> : emoji[i % emoji.length]}</Animated.Text>); })}
     </View>
   );
+}
+
+/** List loading placeholder (owner 1 Dec design pass): rows shaped like the list that is coming, instead of a spinner.
+ *  Announced once to screen readers; shimmer follows Reduce Motion through Skeleton. */
+export function ListSkeleton({ rows = 4, label = 'Loading' }: { rows?: number; label?: string }) {
+  return <View accessible accessibilityRole="progressbar" accessibilityLabel={label} style={{ marginTop: 8 }}>
+    {Array.from({ length: Math.min(8, rows) }).map((_, i) => <SkeletonCard key={i} media={false} />)}
+  </View>;
 }
 
 // ---------------- 266-place switches (owner approved 28 Nov 2026; .coord/MOTION_CATALOGUE_266.json) ----------------
@@ -121,8 +133,8 @@ export function motionAllowed(cfg: any, key: string, reduced: boolean): boolean 
   return typeof p === 'boolean' ? p : r.default;
 }
 export function useMotion(key: string): boolean {
-  const rm = useReduceMotion(); const cfg = useConfig(s => s.cfg);
-  return motionAllowed(cfg, key, rm);
+  const rm = useReduceMotion();
+  return useConfig(s => motionAllowed(s.cfg, key, rm));   // a boolean selector: a bubble re-renders only when ITS answer changes
 }
 /** Admin artwork for a slot (GET /motion/assets, cached for the session). null → use the built-in art. */
 let assets: Record<string, { url: string; alt: string }> | null = null; let loading: Promise<void> | null = null; const aSubs = new Set<() => void>();
@@ -137,6 +149,46 @@ export function useMotionArt(key: string): { url: string; alt: string } | null {
     return () => { aSubs.delete(f); };
   }, []);
   return assets?.[key] ?? null;
+}
+
+// ---------------- Place effects (vibeloop4 lane, vlq #360) ----------------
+// One small effect wrapper for one-shot / looping place motions. The caller passes `on` from a LITERAL
+// useMotion('<key>') so the key checker sees every key. `trigger` replays one-shot effects when it changes.
+export type FxKind = 'pop' | 'rise' | 'drop' | 'wobble' | 'sway' | 'nudge' | 'spin' | 'float' | 'stamp' | 'slide' | 'shimmer' | 'fan';
+/** changesOnly: animate when `trigger` changes after the first render, never on mount (a pop means "this just changed",
+ *  not "this exists": opening a chat or scrolling older messages in must not pop every reaction/star/tick). Pure, tested. */
+export { fxShouldRun } from './fxRule';
+import { fxShouldRun } from './fxRule';
+export function Fx({ on, kind, trigger, loop, changesOnly = false, children, style }: { on: boolean; kind: FxKind; trigger?: unknown; loop?: boolean; changesOnly?: boolean; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  const v = useRef(new Animated.Value(on && !changesOnly ? 0 : 1)).current; const seen = useRef<{ mounted: boolean; prev: unknown }>({ mounted: false, prev: trigger });
+  const looping = loop ?? (kind === 'sway' || kind === 'float' || kind === 'nudge');
+  useEffect(() => {
+    const run_ = fxShouldRun(changesOnly, seen.current.mounted, seen.current.prev, trigger); seen.current = { mounted: true, prev: trigger };
+    if (!on || !run_) { v.setValue(1); return; }
+    v.setValue(0);
+    const run = kind === 'pop' || kind === 'stamp' ? Animated.spring(v, { toValue: 1, useNativeDriver: ND, speed: 16, bounciness: kind === 'stamp' ? 6 : 12 })
+      : Animated.timing(v, { toValue: 1, duration: looping ? DUR.story : kind === 'wobble' ? DUR.wobble : DUR.base, easing: looping ? Easing.inOut(Easing.sin) : Easing.out(Easing.cubic), useNativeDriver: ND });
+    if (looping) { const l = Animated.loop(Animated.sequence([run, Animated.timing(v, { toValue: 0, duration: DUR.story, easing: Easing.inOut(Easing.sin), useNativeDriver: ND })])); l.start(); return () => l.stop(); }
+    run.start();
+  }, [on, trigger]);
+  // Same element type when off: switching View ↔ Animated.View would unmount the children (videos restart, inputs lose focus).
+  if (!on) return <Animated.View style={style}>{children}</Animated.View>;
+  const t: any[] = []; let opacity: any = 1;
+  switch (kind) {
+    case 'pop': t.push({ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }); break;
+    case 'stamp': t.push({ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1.6, 1] }) }); opacity = v; break;
+    case 'rise': t.push({ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }); opacity = v; break;
+    case 'drop': t.push({ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-24, 0] }) }); opacity = v; break;
+    case 'slide': t.push({ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }); opacity = v; break;
+    case 'wobble': t.push({ translateX: v.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, -6, 5, -3, 0] }) }); break;
+    case 'sway': t.push({ rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['-8deg', '8deg'] }) }); break;
+    case 'nudge': t.push({ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) }); break;
+    case 'float': t.push({ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -8] }) }); break;
+    case 'spin': t.push({ rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['-180deg', '0deg'] }) }); break;
+    case 'fan': t.push({ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-12, 0] }) }); opacity = v; break;
+    case 'shimmer': opacity = v.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.45, 1] }); break;
+  }
+  return <Animated.View style={[style, { opacity, transform: t }]}>{children}</Animated.View>;
 }
 
 export function artUri(url: string): string {

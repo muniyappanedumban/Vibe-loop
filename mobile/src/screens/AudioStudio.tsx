@@ -2,7 +2,9 @@
 //  Record → preview → save as your own sound (POST /sounds) and/or post it as an audio Drop (POST /posts kind "audio").
 //  Library → trending this week (GET /sounds/trending) + most used / search (GET /sounds) → preview → "Use this sound" (picked sound is attached to your next post).
 // Admin switches: features.sounds (library + saving), features.audioPosts (audio Drops), limits.soundMaxSec.
+import { t as $t } from '../lib/config';
 import { audio } from '../lib/sound';
+import { micHold } from '../lib/micHold';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import { useAudioRecorder, RecordingPresets, AudioModule, useAudioRecorderState } from 'expo-audio';
@@ -22,15 +24,15 @@ export function AudioStudio() {
   const [tab, setTab] = useState<'record' | 'library'>(feature('sounds') ? 'library' : 'record');
   const { toast, show } = useToast();
   if (!feature('sounds') && !feature('audioPosts')) {
-    return <Screen><Header title="Audio Studio" /><Card><Text style={{ color: C.inkSoft }}>Audio Studio is switched off right now.</Text></Card></Screen>;
+    return <Screen><Header title={$t("app.screens.AudioStudio.audio_studio", "Audio Studio")} /><Card><Text style={{ color: C.inkSoft }}>{$t("app.screens.AudioStudio.audio_studio_is_switched_off_right_now", "Audio Studio is switched off right now.")}</Text></Card></Screen>;
   }
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Header title="Audio Studio" sub="Record, browse sounds, post audio" />
+        <Header title={$t("app.screens.AudioStudio.audio_studio", "Audio Studio")} sub={$t("app.screens.AudioStudio.record_browse_sounds_post_audio", "Record, browse sounds, post audio")} />
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
-          {feature('sounds') ? <Chip label="Sound library" icon="search" active={tab === 'library'} onPress={() => setTab('library')} /> : null}
-          <Chip label="Record" icon="mic" active={tab === 'record'} onPress={() => setTab('record')} />
+          {feature('sounds') ? <Chip label={$t("app.screens.AudioStudio.sound_library", "Sound library")} icon="search" active={tab === 'library'} onPress={() => setTab('library')} /> : null}
+          <Chip label={$t("app.screens.AudioStudio.record", "Record")} icon="mic" active={tab === 'record'} onPress={() => setTab('record')} />
         </View>
         {tab === 'library' ? <Library show={show} /> : <Recorder show={show} />}
       </Screen>
@@ -72,15 +74,15 @@ function Library({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
   ); };
   return (
     <View>
-      <Field placeholder="Search sounds or artists" value={q} onChangeText={v => { setQ(v); clearTimeout(t.current); t.current = setTimeout(() => load(v), 350); }} />
+      <Field placeholder={$t("app.screens.AudioStudio.search_sounds_or_artists", "Search sounds or artists")} value={q} onChangeText={v => { setQ(v); clearTimeout(t.current); t.current = setTimeout(() => load(v), 350); }} />
       {pick.pick ? (
         <Card style={{ marginTop: 10, backgroundColor: C.violetSoft }}>
-          <Text style={{ fontWeight: '700', color: C.ink }}>Using “{pick.pick.title}” on your next post</Text>
-          <Btn small kind="ghost" title="Remove" onPress={() => pick.set(null)} style={{ marginTop: 8, alignSelf: 'flex-start' }} />
+          <Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.AudioStudio.using", "Using “")}{pick.pick.title}” on your next post</Text>
+          <Btn small kind="ghost" title={$t("app.screens.AudioStudio.remove", "Remove")} onPress={() => pick.set(null)} style={{ marginTop: 8, alignSelf: 'flex-start' }} />
         </Card>
       ) : null}
       {!q.trim() && hot.length ? (<>
-        <Text style={{ color: C.inkSoft, fontWeight: '700', marginTop: 14, marginBottom: 8, fontSize: 12 }}>TRENDING THIS WEEK</Text>
+        <Text style={{ color: C.inkSoft, fontWeight: '700', marginTop: 14, marginBottom: 8, fontSize: 12 }}>{$t("app.screens.AudioStudio.trending_this_week", "TRENDING THIS WEEK")}</Text>
         {hot.map(s => renderSound(s, `${s.usesInWindow ?? 0} ${s.usesInWindow === 1 ? 'post' : 'posts'} this week${s.trend ? ` · ${TREND[s.trend]}` : ''}`))}
       </>) : null}
       <Text style={{ color: C.inkSoft, fontWeight: '700', marginTop: 14, marginBottom: 8, fontSize: 12 }}>{q.trim() ? 'RESULTS' : 'MOST USED'}</Text>
@@ -94,15 +96,16 @@ function Library({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
 
 function Recorder({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
   const rec = useAudioRecorder(RecordingPresets.HIGH_QUALITY); const state = useAudioRecorderState(rec, 250);
-  const held = React.useRef(false); const release = () => { if (held.current) { held.current = false; audio.endRecording(); } }; React.useEffect(() => release, []);
+  const [mic] = useState(() => micHold({ begin: audio.beginRecording, end: audio.endRecording })); const release = mic.release; useEffect(() => { mic.enter(); return mic.leave; }, [mic]);
   const maxSec = useLimit('soundMaxSec' as LimitKey, 300);
   const [clip, setClip] = useState<{ uri: string; sec: number } | null>(null);
   const [title, setTitle] = useState(''); const [decl, setDecl] = useState<Decl>(NO_DECL); const [caption, setCaption] = useState(''); const [busy, setBusy] = useState<string | null>(null);
   const start = async () => {
     try {
-      const p = await AudioModule.requestRecordingPermissionsAsync(); if (!p.granted) return show('Microphone permission is off', 'err');
-      await audio.beginRecording(); held.current = true; await rec.prepareToRecordAsync(); rec.record(); setClip(null);
-    } catch (e: any) { release(); show(e?.message ?? 'Could not start recording', 'err'); }
+      const p = await AudioModule.requestRecordingPermissionsAsync(); if (mic.left()) return; if (!p.granted) return show('Microphone permission is off', 'err');
+      if (!(await mic.take())) return;
+      await rec.prepareToRecordAsync(); if (mic.left()) return; rec.record(); setClip(null);
+    } catch (e: any) { release(); if (!mic.left()) show(e?.message ?? 'Could not start recording', 'err'); }
   };
   const stop = async () => {
     try { await rec.stop(); release();
@@ -129,7 +132,7 @@ function Recorder({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
     catch (e: any) { show(e?.message ?? 'Could not save', 'err'); } finally { setBusy(null); }
   };
   const postAudio = async () => {
-    if (!caption.trim()) return show('Add a caption for your audio Drop', 'err');
+    if (!clip) return show('Record your audio first', 'err');
     setBusy('post');
     try { const url = await upload(); await call('POST', '/posts', { kind: 'audio', text: caption.trim(), mediaUrl: url }); setClip(null); setCaption(''); show('Audio Drop posted'); }
     catch (e: any) { show(e?.message ?? 'Could not post', 'err'); } finally { setBusy(null); }
@@ -147,23 +150,23 @@ function Recorder({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
       </Card>
       {clip ? (
         <View style={{ marginTop: 14, gap: 12 }}>
-          <Card><AudioPlayer url={clip.uri} title="Your recording" durationSec={clip.sec} /></Card>
+          <Card><AudioPlayer url={clip.uri} title={$t("app.screens.AudioStudio.your_recording", "Your recording")} durationSec={clip.sec} /></Card>
           {feature('sounds') ? (
             <Card>
-              <Text style={{ fontWeight: '700', color: C.ink, marginBottom: 8 }}>Save as a sound</Text>
-              <Field placeholder="Sound name" value={title} onChangeText={setTitle} maxLength={80} />
+              <Text style={{ fontWeight: '700', color: C.ink, marginBottom: 8 }}>{$t("app.screens.AudioStudio.save_as_a_sound", "Save as a sound")}</Text>
+              <Field placeholder={$t("app.screens.AudioStudio.sound_name", "Sound name")} value={title} onChangeText={setTitle} maxLength={80} />
               <RightsForm d={decl} set={setDecl} />
               <Btn title={busy === 'sound' ? 'Saving…' : 'Save to sound library'} icon="check" disabled={!!busy} onPress={saveSound} style={{ marginTop: 10 }} />
             </Card>
           ) : null}
           {feature('audioPosts') ? (
             <Card>
-              <Text style={{ fontWeight: '700', color: C.ink, marginBottom: 8 }}>Post as an audio Drop</Text>
-              <Field placeholder="Caption" value={caption} onChangeText={setCaption} maxLength={2200} />
+              <Text style={{ fontWeight: '700', color: C.ink, marginBottom: 8 }}>{$t("app.screens.AudioStudio.post_as_an_audio_drop", "Post as an audio Drop")}</Text>
+              <Field placeholder={$t("app.screens.AudioStudio.caption", "Caption")} value={caption} onChangeText={setCaption} maxLength={2200} />
               <Btn title={busy === 'post' ? 'Posting…' : 'Post audio'} icon="send" disabled={!!busy} onPress={postAudio} style={{ marginTop: 10 }} />
             </Card>
           ) : null}
-          <Btn kind="ghost" title="Discard and record again" onPress={() => setClip(null)} />
+          <Btn kind="ghost" title={$t("app.screens.AudioStudio.discard_and_record_again", "Discard and record again")} onPress={() => setClip(null)} />
         </View>
       ) : null}
     </View>
@@ -178,14 +181,14 @@ const KINDS: [Decl['kind'], string][] = [['own_work', 'I made it'], ['licensed',
 function RightsForm({ d, set }: { d: Decl; set: (d: Decl) => void }) {
   return (
     <View style={{ marginTop: 12 }}>
-      <Text style={{ fontWeight: '700', color: C.ink, marginBottom: 6 }}>Where does this sound come from?</Text>
+      <Text style={{ fontWeight: '700', color: C.ink, marginBottom: 6 }}>{$t("app.screens.AudioStudio.where_does_this_sound_come_from", "Where does this sound come from?")}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{KINDS.map(([k, l]) => <Chip key={k} label={l} active={d.kind === k} onPress={() => set({ ...d, kind: k })} />)}</View>
-      {d.kind === 'licensed' || d.kind === 'permission' ? <Field placeholder="Licence name (e.g. CC BY 4.0, or your licence)" value={d.licenseName} onChangeText={v => set({ ...d, licenseName: v })} maxLength={120} /> : null}
-      {d.kind === 'permission' ? <Field placeholder="Where the permission is recorded (link or reference)" value={d.evidenceRef} onChangeText={v => set({ ...d, evidenceRef: v })} maxLength={300} autoCapitalize="none" /> : null}
-      <Field placeholder="In a sentence: who made it and how you can use it" value={d.statement} onChangeText={v => set({ ...d, statement: v })} maxLength={2000} multiline />
+      {d.kind === 'licensed' || d.kind === 'permission' ? <Field placeholder={$t("app.screens.AudioStudio.licence_name_e_g_cc_by_4_0_or_your_licen", "Licence name (e.g. CC BY 4.0, or your licence)")} value={d.licenseName} onChangeText={v => set({ ...d, licenseName: v })} maxLength={120} /> : null}
+      {d.kind === 'permission' ? <Field placeholder={$t("app.screens.AudioStudio.where_the_permission_is_recorded_link_or", "Where the permission is recorded (link or reference)")} value={d.evidenceRef} onChangeText={v => set({ ...d, evidenceRef: v })} maxLength={300} autoCapitalize="none" /> : null}
+      <Field placeholder={$t("app.screens.AudioStudio.in_a_sentence_who_made_it_and_how_you_ca", "In a sentence: who made it and how you can use it")} value={d.statement} onChangeText={v => set({ ...d, statement: v })} maxLength={2000} multiline />
       <Pressable onPress={() => set({ ...d, agree: !d.agree })} accessibilityRole="checkbox" accessibilityState={{ checked: d.agree }} aria-checked={d.agree} style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginTop: 6 }}>
         <View style={{ width: 20, height: 20, borderRadius: 6, borderWidth: 2, borderColor: C.violet, backgroundColor: d.agree ? C.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{d.agree ? <Icon name="check" size={12} color="#fff" /> : null}</View>
-        <Text style={{ flex: 1, color: C.inkSoft, fontSize: 12 }}>This is true. Sounds are checked before others can use them; non-commercial or no-derivatives licences (CC BY-NC / BY-ND) aren't accepted.</Text>
+        <Text style={{ flex: 1, color: C.inkSoft, fontSize: 12 }}>{$t("app.screens.AudioStudio.this_is_true_sounds_are_checked_before_o", "This is true. Sounds are checked before others can use them; non-commercial or no-derivatives licences (CC BY-NC / BY-ND) aren't accepted.")}</Text>
       </Pressable>
     </View>
   );
@@ -199,20 +202,20 @@ export function SoundRights() {
   const [err, setErr] = useState<string | null>(null);
   const load = () => call<any>('GET', '/me/rights/declarations').then(r => { setD(r); setErr(null); }).catch((e: any) => { if (e?.status === 404) { setD(null); setErr(null); } else setErr(e?.message || 'Could not load your sound rights'); });
   useEffect(() => { load(); }, []);
-  if (err && !d) return <Card style={{ marginTop: 14 }}><Text style={{ fontWeight: '700', color: C.ink }}>Your sound rights</Text><Text style={{ color: C.danger, fontSize: 12, marginTop: 4 }}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} /></Card>;
+  if (err && !d) return <Card style={{ marginTop: 14 }}><Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.AudioStudio.your_sound_rights", "Your sound rights")}</Text><Text style={{ color: C.danger, fontSize: 12, marginTop: 4 }}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.AudioStudio.try_again", "Try again")} onPress={load} /></Card>;
   if (!d || !d.items?.length) return null;
   const send = async (id: string) => { try { await call('POST', `/me/rights/declarations/${id}/appeal`, { statement: (appeal[id] ?? '').trim() }); setMsg('Appeal sent'); load(); } catch (e: any) { setMsg(e.message); } };
   return (
     <Card style={{ marginTop: 14 }}>
-      <Text style={{ fontWeight: '700', color: C.ink }}>Your sound rights · strikes {d.strikes}/{d.strikeLimit}</Text>
+      <Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.AudioStudio.your_sound_rights_strikes", "Your sound rights · strikes")} {d.strikes}/{d.strikeLimit}</Text>
       {msg ? <Text style={{ color: C.inkSoft, fontSize: 12, marginTop: 4 }}>{msg}</Text> : null}
-      {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}><Text style={{ color: C.danger, fontSize: 12, flex: 1 }}>{err}</Text><Btn small kind="ghost" title="Try again" onPress={load} /></View> : null}
+      {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}><Text style={{ color: C.danger, fontSize: 12, flex: 1 }}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.AudioStudio.try_again", "Try again")} onPress={load} /></View> : null}
       {d.items.map(it => (
         <View key={it.id} style={{ marginTop: 10 }}>
           <Text style={{ color: C.ink }}>{it.soundTitle} · <Text style={{ fontWeight: '700' }}>{it.status === 'pending' ? 'Waiting for rights check' : it.status}</Text></Text>
           {it.reason ? <Text style={{ color: C.inkSoft, fontSize: 12 }}>{it.reason}</Text> : null}
-          {it.canAppeal ? <View style={{ marginTop: 6 }}><Field placeholder="Why this decision is wrong (one appeal)" value={appeal[it.id] ?? ''} onChangeText={v => setAppeal(a => ({ ...a, [it.id]: v }))} maxLength={2000} multiline />
-            <Btn small kind="ghost" title="Send appeal" disabled={(appeal[it.id] ?? '').trim().length < 10} onPress={() => send(it.id)} /></View> : null}
+          {it.canAppeal ? <View style={{ marginTop: 6 }}><Field placeholder={$t("app.screens.AudioStudio.why_this_decision_is_wrong_one_appeal", "Why this decision is wrong (one appeal)")} value={appeal[it.id] ?? ''} onChangeText={v => setAppeal(a => ({ ...a, [it.id]: v }))} maxLength={2000} multiline />
+            <Btn small kind="ghost" title={$t("app.screens.AudioStudio.send_appeal", "Send appeal")} disabled={(appeal[it.id] ?? '').trim().length < 10} onPress={() => send(it.id)} /></View> : null}
         </View>))}
     </Card>
   );

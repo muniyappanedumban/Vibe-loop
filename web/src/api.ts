@@ -1,6 +1,7 @@
 /** Adworks web — API client. Uses the shared VibeLoop identity (/auth/login, /auth/mfa/verify): no second credential system.
  *  The token lives in sessionStorage only (closing the tab signs out), never localStorage. The server authorises every call;
  *  nothing here decides prices, entitlements or whether a payment succeeded. */
+import { after401, makeRefresher, type RefreshDeps } from './tokenRefresh';
 export const API_URL: string = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:8787';
 export const WEB_APP_URL: string = (import.meta.env.VITE_WEB_APP_URL as string | undefined) || '/app/';
 const KEY = 'vibeloop.adworks.token';
@@ -11,15 +12,52 @@ export class ApiError extends Error {
 }
 
 export const getToken = () => { try { return sessionStorage.getItem(KEY); } catch { return null; } };
-export function setToken(t: string | null) {
-  try { if (t) sessionStorage.setItem(KEY, t); else sessionStorage.removeItem(KEY); } catch { /* storage blocked */ }
+const RT = KEY + '.refresh';      // the refresh token: same rule, sessionStorage only
+export const getRefresh = () => { try { return sessionStorage.getItem(RT); } catch { return null; } };
+/** Sign in as `t` (with its refresh token when the server gave one), or sign out with null (both are dropped). */
+export function setToken(t: string | null, refresh?: string | null) {
+  try {
+    if (t) sessionStorage.setItem(KEY, t); else sessionStorage.removeItem(KEY);
+    if (t && refresh) sessionStorage.setItem(RT, refresh); else if (!t || refresh === null) sessionStorage.removeItem(RT);
+  } catch { /* storage blocked */ }
   dispatchEvent(new Event('vl-auth'));
 }
 
-export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}): Promise<T> {
+/** Security O1: an expired access token is swapped once for a new pair (POST /auth/refresh) and the call is sent again.
+ *  Concurrent 401s share that one refresh; a refused refresh signs out once (web/src/tokenRefresh.ts, tested). */
+const refreshDeps: RefreshDeps = {
+  getToken, getRefresh,
+  post: async rt => {
+    const r = await fetch(API_URL + '/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: rt }), cache: 'no-store', credentials: 'omit' });
+    return { status: r.status, data: await r.json().catch(() => null) };
+  },
+  save: (t, rt, was) => { setToken(t, rt); dispatchEvent(new CustomEvent('vl-token-rotated', { detail: { was, now: t, refresh: rt } })); },
+  saveFor: (was, t, rt) => { dispatchEvent(new CustomEvent('vl-token-rotated', { detail: { was, now: t, refresh: rt } })); },
+  signOut: () => setToken(null),
+};
+const refresh = makeRefresher(refreshDeps);
+
+/** A sensitive route answers 401 {detail: {code: "step_up_required", scope, methods}}: the sheet (StepUp.tsx) asks, and the request
+ *  is sent once more with X-Step-Up. Cancelling, or a wrong password in the sheet, signs nobody out. */
+export type StepUpNeed = { scope: string; methods: string[]; message?: string };
+let ask: ((n: StepUpNeed) => Promise<string | null>) | null = null;
+export const setStepUpHandler = (h: typeof ask) => { ask = h; };
+function needOf(status: number, data: unknown): StepUpNeed | null {
+  const d = (data as { detail?: unknown } | null)?.detail;
+  return status === 401 && !!d && typeof d === 'object' && (d as { code?: string }).code === 'step_up_required' ? d as StepUpNeed : null;
+}
+async function confirmed(n: StepUpNeed, began: string | null): Promise<string> {
+  const t = ask ? await ask(n) : null;
+  if (getToken() !== began) throw new ApiError('You were signed out meanwhile. Nothing was sent.', 401);   // a waiting action belongs to the sign-in it was started in
+  if (!t) throw new ApiError(n.message ?? "Confirm it's you to continue", 401);
+  return t;
+}
+
+export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}, stepUp?: string, retried = false): Promise<T> {
   const headers: Record<string, string> = {};
   const tok = getToken();
   if (tok) headers.Authorization = `Bearer ${tok}`;
+  if (stepUp) headers['X-Step-Up'] = stepUp;
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   let res: Response;
   try {
@@ -31,20 +69,34 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   let data: unknown = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
   if (!res.ok) {
+    const need = needOf(res.status, data);
+    if (need) {
+      if (stepUp) throw new ApiError(need.message ?? "Confirm it's you to continue", 401);
+      return api<T>(path, opts, await confirmed(need, tok), retried);
+    }
     const d = (data as { detail?: unknown } | null)?.detail;
     const msg = typeof d === 'string' ? d
       : Array.isArray(d) ? d.map((x: { msg?: string }) => x.msg ?? JSON.stringify(x)).join('; ')
       : d && typeof d === 'object' && 'message' in d ? String((d as { message: unknown }).message)
       : `Request failed (${res.status})`;
-    if (res.status === 401 && tok) setToken(null);
+    const wrong = (data as { code?: string } | null)?.code === 'step_up_wrong';   // a wrong password in the sheet isn't a sign-out; an expired token is
+    if (res.status === 401 && !wrong) {      // refresh once and send again, or sign out once (a late answer to an earlier sign-in ends nobody else's)
+      const code = (d && typeof d === 'object' ? (d as { code?: unknown }).code : undefined);
+      const next = await after401(refreshDeps, refresh, tok, retried, code, path);
+      if ('retryWith' in next) return api<T>(path, opts, stepUp, true);
+      if ('offline' in next) throw new ApiError('Can’t reach VibeLoop. Check your connection and try again.', 0);   // still signed in
+    }
     throw new ApiError(msg, res.status);
   }
   return data as T;
 }
 
 /** Download an authenticated text/CSV endpoint without putting the token in a URL. */
-export async function download(path: string, filename: string) {
-  const res = await fetch(API_URL + path, { headers: { Authorization: `Bearer ${getToken() ?? ''}` }, cache: 'no-store' });
+export async function download(path: string, filename: string, stepUp?: string): Promise<void> {
+  const tok = getToken();
+  const res = await fetch(API_URL + path, { headers: { Authorization: `Bearer ${tok ?? ''}`, ...(stepUp ? { 'X-Step-Up': stepUp } : {}) }, cache: 'no-store' });
+  const need = res.ok ? null : needOf(res.status, await res.json().catch(() => null));
+  if (need && !stepUp) return download(path, filename, await confirmed(need, tok));
   if (!res.ok) throw new ApiError(`Download failed (${res.status})`, res.status);
   saveBlob(await res.blob(), filename);
 }
@@ -54,10 +106,10 @@ export function saveBlob(b: Blob, filename: string) {
 }
 
 // ---------- shapes (as returned by backend/app/routes_advertisers.py, routes_ad_billing.py, routes_ad_creatives.py) ----------
-export interface Advertiser { id: string; businessName: string; legalName: string; email: string; phone: string; category: string; website: string; address: string;
+export interface Advertiser { id: string; advertiserType?: 'normal' | 'professional'; businessName: string; legalName: string; email: string; phone: string; category: string; website: string; address: string;
   taxId: string; representative: string; status: string; reviewNote: string | null; wallet: number; at: number;
   walletHistory?: { kind: string; amount: number; campaignId: string | null; orderId: string | null; note: string; at: number }[];
-  policy?: { minBudget: number; minTopup: number; cpmRate: number; placements: string[] } }
+  policy?: { minBudget: number; minTopup: number; cpmRate: number; placements: string[]; radius?: { enabled?: boolean; minKm?: number; maxKm?: number } } }
 export interface Campaign { id: string; name: string; type: string; objective: string; postId: string | null; creative: Record<string, unknown>; pricing: string;
   budget: number; dailyCap: number | null; startAt: number; endAt: number; targeting: Record<string, unknown>; placements: string[]; status: string;
   reviewNote: string | null; spent: number; remaining: number; impressions: number; clicks: number; ctr: number | null; cpmRate: number | null; at: number }
@@ -75,7 +127,7 @@ export const FORMATS = ['image', 'video', 'carousel', 'blink', 'flick', 'click_t
 /** Text-ad templates (server TEXT_STYLES). */
 export const TEXT_STYLES = ['classic', 'bold', 'spotlight', 'minimal', 'announcement', 'offer', 'hiring', 'event'] as const;
 export const CTAS = ['Learn more', 'Shop now', 'Sign up', 'Book now', 'Contact us', 'Message us', 'Download', 'Get offer', 'Apply now', 'Watch more'] as const;
-export const OBJECTIVES = ['reach', 'engagement', 'profile_visits', 'clicks', 'app_installs'] as const;  // app_installs needs #311 on the server
+export { GOALS } from './goals';  // R90: the goals list lives in goals.ts (same as the server's ads_goals.OBJECTIVES)
 export const PLACEMENTS = ['feed', 'explore', 'flicks', 'blinks'] as const;  // Glow
 // Owner decision 28 Nov: Hush placements exist behind separate admin switches (default OFF); never in threads, calls or Vault.
 export const HUSH_PLACEMENTS = [['hush_inbox', 'Chat list row'], ['hush_moods', 'Between Moods'], ['hush_channels', 'Channels discovery'], ['hush_directory', 'Business directory']] as const;

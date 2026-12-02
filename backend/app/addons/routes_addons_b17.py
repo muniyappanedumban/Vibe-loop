@@ -6,16 +6,20 @@
   Poll of Plans     propose 2–4 time slots for a meetup; members tick the ones they can make; the best slot is highlighted; creator locks one in.
 """
 from datetime import datetime, timezone, date
+from ..activity import today_date as _today_date  # one India-day helper (DUP-backend-1)
 from fastapi import APIRouter, Depends, HTTPException, Header, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, Text, JSON, ForeignKey, UniqueConstraint, select, func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db
+from ..v2common import by_itself
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
-from ..routes_addons import on, need, push, who, conv_for, DAY
+from ..routes_addons import on, need, push, who, conv_for, DAY, push_always
+from ..safe_arrival import later_aside, notify
+
 
 router = APIRouter()
 from ..perms import perm
@@ -98,9 +102,26 @@ def helpers_of(db: Session, uid: str) -> list[str]:
     ok = set(friend_ids(db, uid))
     return [c for c in (row.contacts if row else []) if c in ok]
 
+ANSWER_PAUSE_MS, HELP_HOUR_MS, LOUD_PER_HOUR = 600_000, 3_600_000, 5
+def call_for_help(db: Session, u: M.User, c) -> tuple[list[int], list]:
+    """The duty to tell, written down with the answer: one letter and one notice each. Nothing is dropped: the first five in an hour from this person to this one go past every switch, later ones are
+    ordinary pushes. The note stays off the push: it may name a place, and this stands on a locked screen."""
+    from ..deadletter import DeadLetter
+    before = [x for a in db.scalars(select(B17SilentCheck.alerted).where(B17SilentCheck.target_id == u.id, B17SilentCheck.answer == "need_help", B17SilentCheck.answered_at >= now_ms() - HELP_HOUR_MS, B17SilentCheck.id != c.id)) for x in a or []]
+    title, body = f"{u.name[:60]} needs help", "They asked for help in Silent Check. Open it for their words, and reach out now."
+    rows = [DeadLetter(source="push", ref=f"help:{c.id}:{h}"[:80], next_at=now_ms(), payload={"uid": h, "by": u.id, "kind": "addon", "title": title, "body": body, "data": {"route": "SilentCheck", "params": {"help": c.id}}, "module": None, "force": before.count(h) < LOUD_PER_HOUR}) for h in c.alerted]
+    db.add_all(rows); db.flush()
+    return [r.id for r in rows], notify(db, [(h, title, body) for h in c.alerted], route="SilentCheck", by=u.id)
+
+def sent(db: Session, c) -> int | None:
+    """How many the push service has taken it for: SENT, never "reached" (a taken push says nothing about the phone). None: not a call for help, or an old one."""
+    if c.answer != "need_help" or (c.answered_at or 0) < now_ms() - DAY: return None
+    from ..deadletter import DeadLetter
+    return len(set(db.scalars(select(DeadLetter.ref).where(DeadLetter.ref.in_([f"help:{c.id}:{h}"[:80] for h in c.alerted or []]), DeadLetter.status == "done"))))
+
 def check_json(db: Session, c: B17SilentCheck, u: M.User) -> dict:
     return {"id": c.id, "asker": who(db, c.asker_id), "target": who(db, c.target_id), "answer": c.answer, "note": c.note,
-            "answeredAt": c.answered_at, "at": c.at, "mine": c.asker_id == u.id, "forMe": c.target_id == u.id, "alerted": len(c.alerted or [])}
+            "answeredAt": c.answered_at, "at": c.at, "mine": c.asker_id == u.id, "forMe": c.target_id == u.id, "alerted": len(c.alerted or []), **dict.fromkeys(("sent", "reached"), sent(db, c) if c.target_id == u.id else None)}      # "reached": the old name, for older apps
 
 @router.get("/addons/b17/silent")
 def silent_home(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -111,10 +132,14 @@ def silent_home(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     # help alerts: checks where *I* was one of the helpers alerted (JSON list membership checked in Python — small, recent set)
     recent_help = db.scalars(select(B17SilentCheck).where(B17SilentCheck.answer == "need_help", B17SilentCheck.answered_at >= now_ms() - 7 * DAY)
                              .order_by(B17SilentCheck.answered_at.desc()).limit(500)).all()
-    alerts = [check_json(db, c, u) for c in recent_help if u.id in (c.alerted or [])]
+    from ..v2common import blocked_between
+    cut = {c.id for c in incoming if blocked_between(db, u.id, c.asker_id)}
+    incoming = [c for c in incoming if c.id not in cut or (c.answer == "need_help" and (c.answered_at or 0) >= now_ms() - DAY)]      # one's own call for help stays, whoever was blocked since
+    sent = [c for c in sent if not blocked_between(db, u.id, c.target_id)]
+    alerts = [check_json(db, c, u) for c in recent_help if u.id in (c.alerted or []) and not blocked_between(db, u.id, c.target_id)]
     sent_today = db.scalar(select(func.count()).select_from(B17SilentCheck).where(B17SilentCheck.asker_id == u.id, B17SilentCheck.at >= now_ms() - DAY)) or 0
     return {"friends": [w for f in friend_ids(db, u.id) if (w := who(db, f))], "helpers": [w for h in helpers_of(db, u.id) if (w := who(db, h))],
-            "incoming": [check_json(db, c, u) for c in incoming], "sent": [check_json(db, c, u) for c in sent], "alerts": alerts,
+            "incoming": [{**check_json(db, c, u), **({"asker": {"id": "", "handle": "", "name": "Someone"}} if c.id in cut else {})} for c in incoming], "sent": [check_json(db, c, u) for c in sent], "alerts": alerts,
             "leftToday": max(0, on(db, u, "addons.hush.silentCheckPerDay") - sent_today), "maxHelpers": on(db, u, "addons.hush.silentCheckMaxHelpers")}
 
 class AskIn(BaseModel): to: str = Field(min_length=1, max_length=40)
@@ -138,25 +163,32 @@ class ReplyIn(BaseModel): answer: str = Field(pattern=r"^(ok|not_now|need_help)$
 @router.post("/addons/b17/silent/{chk}/reply")
 def silent_reply(chk: str, b: ReplyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_SC, "Silent Check")
-    c = db.get(B17SilentCheck, chk)
+    db.scalar(select(M.User.id).where(M.User.id == u.id).with_for_update(key_share=True))      # first the person (as an erasure does), then the check: two calls of theirs are counted one after the other
+    c = db.get(B17SilentCheck, chk, with_for_update=True, populate_existing=True)      # two taps at once ask for help once
     if not c or c.target_id != u.id: raise HTTPException(404, "Check not found")
-    if c.answer == "need_help": raise HTTPException(409, "You already asked for help — your helpers were alerted")
+    if c.answer == "need_help": raise HTTPException(409, "You already asked for help")
     if c.answer == b.answer: raise HTTPException(409, "You already sent that answer")
+    first = c.answered_at is None or c.answered_at < now_ms() - ANSWER_PAUSE_MS      # changing one's mind again and again isn't a push each time
     c.answer = b.answer; c.note = b.note.strip(); c.answered_at = now_ms()
     label = {"ok": "is ok", "not_now": "can't talk right now", "need_help": "needs help"}[b.answer]
     from ..v2common import blocked_between
-    if not blocked_between(db, u.id, c.asker_id):
-        push(c.asker_id, f"{u.name} {label}", c.note or "Tap to see their answer", "SilentCheck")
+    asker_ok = not blocked_between(db, u.id, c.asker_id); letters, held = [], []
     if b.answer == "need_help":
         hs = [h for h in helpers_of(db, u.id) if h != c.asker_id]
-        c.alerted = hs + ([c.asker_id] if not blocked_between(db, u.id, c.asker_id) else [])
-        for h in hs: push(h, f"{u.name} needs help", c.note or "They asked for help in Silent Check — reach out now", "SilentCheck")
-    db.commit(); return check_json(db, c, u)
+        c.alerted = hs + ([c.asker_id] if asker_ok else []); letters, held = call_for_help(db, u, c)
+    asker, title, body = c.asker_id, f"{u.name[:60]} {label}", c.note or "Tap to see their answer"
+    db.commit()
+    if letters:
+        from .. import deadletter, push as P
+        P._submit(deadletter.now, letters)      # at once; whatever happens to this process, the loop finishes it
+        later_aside(db, held)
+    if asker_ok and b.answer != "need_help" and first: push(asker, title, body, "SilentCheck")      # after the commit: whoever opens it finds it
+    return check_json(db, c, u)
 
 @router.delete("/addons/b17/silent/{chk}")
 def silent_cancel(chk: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_SC, "Silent Check")
-    c = db.get(B17SilentCheck, chk)
+    c = db.get(B17SilentCheck, chk, with_for_update=True, populate_existing=True)      # an answer that is on its way is waited for: what asks for help isn't taken away from under it
     if not c or c.asker_id != u.id: raise HTTPException(404, "Check not found")
     if c.answer: raise HTTPException(409, "They already answered")
     db.delete(c); db.commit(); return {"ok": True}
@@ -219,14 +251,14 @@ def anniv_on(created: date, year: int) -> date:
     except ValueError: return date(year, 2, 28)  # born on 29 Feb → 28 Feb in common years
 
 def anniv_info(db: Session, c: M.Conv) -> dict:
-    created = datetime.fromtimestamp(c.at / 1000, timezone.utc).date(); today_ = datetime.now(timezone.utc).date()
+    created = _today_date(c.at); today_ = _today_date()
     nxt = anniv_on(created, today_.year)
     if nxt < today_ or (nxt == today_ and today_.year == created.year): nxt = anniv_on(created, today_.year + 1)
     years = today_.year - created.year - (1 if anniv_on(created, today_.year) > today_ else 0)
-    q = select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.deleted == False)  # noqa: E712
+    q = select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.deleted == False, M.ChatMsg.at <= now_ms())  # noqa: E712
     total = db.scalar(q) or 0
     last_year = db.scalar(q.where(M.ChatMsg.at >= now_ms() - 365 * DAY)) or 0
-    top = db.execute(select(M.ChatMsg.sender, func.count()).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.deleted == False)  # noqa: E712
+    top = db.execute(select(M.ChatMsg.sender, func.count()).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.deleted == False, M.ChatMsg.at <= now_ms())  # noqa: E712
                      .group_by(M.ChatMsg.sender).order_by(func.count().desc()).limit(3)).all()
     return {"createdAt": c.at, "createdOn": created.isoformat(), "years": max(0, years), "days": (today_ - created).days,
             "isToday": anniv_on(created, today_.year) == today_ and today_.year > created.year,
@@ -234,6 +266,7 @@ def anniv_info(db: Session, c: M.Conv) -> dict:
             "stats": {"messages": total, "messagesLastYear": last_year, "members": len(c.members or []),
                       "topSenders": [{"user": who(db, s), "messages": n} for s, n in top if s in (c.members or [])]}}
 
+@by_itself
 def remind_one(db: Session, c: M.Conv) -> int:
     """Send this year's anniversary push once (idempotent via the (conv, year) unique row)."""
     info = anniv_info(db, c)
@@ -281,7 +314,7 @@ def anniv_upcoming(u: M.User = Depends(current_user), db: Session = Depends(get_
     rows = [c for c in db.scalars(select(M.Conv).where(M.Conv.group == True)) if u.id in (c.members or [])]  # noqa: E712
     out = []
     for c in rows:
-        created = datetime.fromtimestamp(c.at / 1000, timezone.utc).date(); today_ = datetime.now(timezone.utc).date()
+        created = _today_date(c.at); today_ = _today_date()
         nxt = anniv_on(created, today_.year)
         if nxt < today_ or today_.year == created.year and nxt <= today_: nxt = anniv_on(created, today_.year + 1)
         out.append({"convId": c.id, "title": c.title or "Group", "createdAt": c.at, "next": nxt.isoformat(), "inDays": (nxt - today_).days,
@@ -358,7 +391,7 @@ def poll_close(pid: str, b: CloseIn, u: M.User = Depends(current_user), db: Sess
     when = datetime.fromtimestamp(p.slots[slot] / 1000, timezone.utc).strftime("%a %d %b, %H:%M UTC")
     c = db.get(M.Conv, p.conv_id)
     for m in (c.members if c else []):
-        if m != u.id: push(m, f"{p.title}: it's set", when + (f" · {p.place}" if p.place else ""), "PollOfPlans", {"convId": p.conv_id})
+        if m != u.id: push_always(m, f"{p.title}: it's set", when + (f" · {p.place}" if p.place else ""), "PollOfPlans", {"convId": p.conv_id})
     return poll_json(db, p, u)
 
 @router.delete("/addons/b17/plan-polls/{pid}")
@@ -390,3 +423,6 @@ def admin_b17_silent(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
 @router.post("/admin/addons/b17/anniversaries/remind")
 def admin_b17_remind(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     n = remind_due(db); audit(db, a.handle, "addons.b17_anniv_remind", str(n)); db.commit(); return {"sent": n}
+
+
+reached = sent      # the old name, for older callers; the answer keeps "reached" for older apps, unshown

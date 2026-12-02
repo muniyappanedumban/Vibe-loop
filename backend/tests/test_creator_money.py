@@ -1,6 +1,8 @@
 """vlq #228 PRD monetisation extras: tip jar goal, pause, refund policy, fan LTV, forecast."""
 from tests.conftest import login
 from tests.test_earn import fake_provider, on, adult, pay  # noqa: F401  (fake_provider: autouse)
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # adults' features; the seed's people have no date
 
 
 def test_jar_pause_policy_fans_forecast(client, admin, riya):

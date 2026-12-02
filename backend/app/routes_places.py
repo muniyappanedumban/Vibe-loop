@@ -13,6 +13,7 @@ with a place), and never returns exact coordinates of other users' posts. Admin 
   GET /places/nearby?lat=&lng=&radiusKm=&cursor= → public posts tagged near you (approximate distance only)
 """
 import math
+import re
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import select, func, and_
@@ -31,6 +32,8 @@ TIMEOUT = 6
 _preview_cache: dict[tuple, bytes] = {}
 
 
+RADII = (1, 3, 5, 10, 25)   # km, as the app offers them (Nearby.tsx): Nearby answers no other question (a radius of 1.37 would measure a distance)
+
 def coarse(v: float | None) -> float | None:
     return None if v is None else round(v, 2)  # ~1.1 km — never store/show precise user location by default
 
@@ -46,12 +49,27 @@ def _key(db: Session) -> str | None:
     return cfg["key"] if cfg and cfg.get("provider", "google") == "google" else None
 
 
-def _known_places(db: Session, q: str, limit: int) -> list[dict]:
-    rows = db.execute(select(M.Post.place, func.avg(M.Post.lat), func.avg(M.Post.lng), func.count())
-                      .where(M.Post.place.isnot(None), M.Post.audience == "public", M.Post.hidden == False,  # noqa: E712
-                             func.lower(M.Post.place).like(f"%{q.lower()}%"))
-                      .group_by(M.Post.place).order_by(func.count().desc()).limit(limit)).all()
-    return [{"name": p, "address": "", "lat": coarse(la), "lng": coarse(ln), "placeId": None, "source": "vibeloop"} for p, la, ln, _ in rows]
+PEOPLE = 5   # a label is a place when so many different people used it in public; one person's word for where they are is theirs
+LABELS = 200   # no more are looked at for one question
+COORDS = re.compile(r"-?\d{1,3}\.\d+[\s,;]+-?\d{1,3}\.\d+")
+
+def _known_places(db: Session, u: M.User, q: str, limit: int) -> list[dict]:
+    """Labels that at least PEOPLE visible, public accounts used, counted by person without the asker and whoever is blocked either way; and the asker's own, with their own position.
+    A crowd's label is a name only. Any number made of their positions, an average or a middle, can be steered by somebody's own accounts until it tells where one person is."""
+    from .private_account import private_rows
+    from .routes_feed import blocked_ids
+    ok = [M.Post.place.isnot(None), M.Post.audience == "public", M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.place.icontains(q, autoescape=True)]  # noqa: E712
+    of = [M.Post.author_id.in_(select(M.User.id).where(M.User.suspended == False)), M.Post.author_id.not_in(select(M.User.id).where(private_rows()))]  # noqa: E712
+    n = func.count(func.distinct(M.Post.author_id))
+    labels = [p for p in db.scalars(select(M.Post.place).where(*ok, *of).group_by(M.Post.place).having(n >= PEOPLE).order_by(n.desc(), M.Post.place).limit(LABELS)) if not COORDS.search(p)]
+    used: dict = {}
+    for p, a in db.execute(select(M.Post.place, M.Post.author_id).where(*ok, *of, M.Post.place.in_(labels)).distinct()) if labels else (): used.setdefault(p, set()).add(a)
+    everyone = {a for x in used.values() for a in x}; hide = blocked_ids(db, u) | {u.id}
+    gone = {i for i, s in db.execute(select(M.User.id, M.User.settings).where(M.User.id.in_(everyone))) if (s or {}).get("deletedAt") or (s or {}).get("deleteAt")} if everyone else set()
+    own = {p: (la, ln) for p, la, ln in db.execute(select(M.Post.place, func.avg(M.Post.lat), func.avg(M.Post.lng)).where(*ok, M.Post.author_id == u.id).group_by(M.Post.place).order_by(M.Post.place).limit(LABELS)) if not COORDS.search(p)}
+    out = [(len(x - gone - hide), p, own.pop(p, (None, None))) for p, x in used.items() if len(x - gone - hide) >= PEOPLE]
+    out += [(1, p, at) for p, at in own.items()]
+    return [{"name": p, "address": "", "lat": coarse(la), "lng": coarse(ln), "placeId": None, "source": "vibeloop"} for _, p, (la, ln) in sorted(out, key=lambda o: (-o[0], o[1]))[:limit]]
 
 
 @router.get("/places/search")
@@ -59,15 +77,15 @@ def search(q: str = Query(..., min_length=2, max_length=80), lat: float | None =
            lng: float | None = Query(None, ge=-180, le=180), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     key = _key(db)
-    if not key: return {"items": _known_places(db, q, 10), "provider": "vibeloop"}
+    if not key: return {"items": _known_places(db, u, q, 10), "provider": "vibeloop"}
     params = {"query": q, "key": key, "language": "en", "region": "in"}
     if lat is not None and lng is not None: params |= {"location": f"{coarse(lat)},{coarse(lng)}", "radius": 20000}
     try:
         r = httpx.get(f"{GOOGLE}/place/textsearch/json", params=params, timeout=TIMEOUT); d = r.json()
     except (httpx.HTTPError, ValueError):
-        return {"items": _known_places(db, q, 10), "provider": "vibeloop", "degraded": True}
+        return {"items": _known_places(db, u, q, 10), "provider": "vibeloop", "degraded": True}
     if d.get("status") not in ("OK", "ZERO_RESULTS"):
-        return {"items": _known_places(db, q, 10), "provider": "vibeloop", "degraded": True}
+        return {"items": _known_places(db, u, q, 10), "provider": "vibeloop", "degraded": True}
     items = [{"name": x.get("name", "")[:120], "address": x.get("formatted_address", "")[:200],
               "lat": x["geometry"]["location"]["lat"], "lng": x["geometry"]["location"]["lng"],  # public place, exact is fine
               "placeId": x.get("place_id"), "source": "google"} for x in (d.get("results") or [])[:10]]
@@ -119,17 +137,18 @@ def nearby(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-1
     """Opt-in: public posts tagged with a place within radiusKm (Resonance Radius). Distances rounded to whole km."""
     _on(db, u)
     from .routes_feed import can_see, blocked_ids
-    from .serial import posts_json
+    from .serial import area, posts_json
     from .config_resolver import resolve
     try: cap = float((resolve(db, u).get("limits") or {}).get("nearbyMaxKm", 25) or 25)
     except (TypeError, ValueError): cap = 25.0
-    radiusKm = max(1.0, min(radiusKm, cap, 25.0))          # admin can lower the maximum (limits.nearbyMaxKm)
-    la, ln = coarse(lat), coarse(lng); d = radiusKm / 111.0
-    box = and_(M.Post.lat.between(la - d, la + d), M.Post.lng.between(ln - d * 1.5, ln + d * 1.5))
+    radiusKm = float(max([r for r in RADII if r <= min(radiusKm, cap)] or [1]))          # admin can lower the maximum (limits.nearbyMaxKm)
+    la, ln = coarse(lat), coarse(lng); cells = lambda mid, d: ((round(mid * 100) - math.ceil(d * 100)) / 100 - 0.005, (round(mid * 100) + math.ceil(d * 100)) / 100 + 0.005)      # whole areas: the stored number decides nothing at the edge
+    (la0, la1), (ln0, ln1) = cells(la, radiusKm / 111.0), cells(ln, radiusKm / 111.0 * 1.5)
+    box = and_(M.Post.lat.between(la0, la1), M.Post.lng.between(ln0, ln1))
     hide = blocked_ids(db, u)
-    rows = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", box,  # noqa: E712
+    rows = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", box, func.trim(func.coalesce(M.Post.place, "")) != "",  # noqa: E712  (no place: its stored position is nobody's to find)
                                            M.Post.author_id.not_in(hide or {""})).order_by(M.Post.at.desc()).offset(cursor).limit(60)).all()
-    out = [(p, _km(la, ln, p.lat, p.lng)) for p in rows if p.lat is not None and can_see(db, p, u)]
+    out = [(p, _km(la, ln, *at)) for p in rows if (at := area(p)) and can_see(db, p, u)]
     out = [(p, k) for p, k in out if k <= radiusKm][:30]
     items = posts_json(db, [p for p, _ in out], u)
     for it, (_, k) in zip(items, out):

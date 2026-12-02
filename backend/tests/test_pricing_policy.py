@@ -7,6 +7,7 @@ fees / ₹299 verification / Pro plans) must exist only as a DISABLED sandbox SK
 candidate fee ₹0. Skips where the price book (#278) isn't in the checkout."""
 import pytest
 from app.db import SessionLocal
+pytestmark = pytest.mark.usefixtures("dated")   # who buys and sells here is an adult; the seed's people have no date
 
 PACK_SECTIONS = {"credit_packs"}
 REVIEW = ("verification", 4900)
@@ -18,13 +19,20 @@ def _book():
     return PB
 
 
+def _owner_fixed() -> dict:
+    """Lines the owner approved at one exact amount (.coord/OWNER_DECISION_GLOW_AD_RATES_APPROVED_2026-11-28.md: "Glow ad rates
+    as proposed"). Only that amount may be live; any other amount on those lines still fails below."""
+    return dict(getattr(_book(), "OWNER_APPROVED", {}))
+
+
 def test_only_approved_prices_are_active(client):
     PB = _book()
     with SessionLocal() as db:
         PB.ensure(db); db.commit()
         bad = []
         for i in db.query(PB.PriceItem).filter(PB.PriceItem.active.is_(True)):
-            ok = (i.section in PACK_SECTIONS and 1000 <= i.price <= 100000) \
+            ok = (i.code in _owner_fixed() and i.price == _owner_fixed()[i.code]) \
+                 or (i.section in PACK_SECTIONS and 1000 <= i.price <= 100000) \
                  or (i.section == REVIEW[0] and i.price == REVIEW[1] and i.refundable) \
                  or (i.section not in PACK_SECTIONS and i.section != REVIEW[0] and 100 <= i.price <= 900)
             if not ok: bad.append(f"{i.code} ₹{i.price / 100:g} (active)")
@@ -35,7 +43,7 @@ def test_public_pricing_shows_only_approved(client):
     _book()
     items = client.get("/pricing").json()["items"]
     out = [f"{x['code']} ₹{x['price'] / 100:g}" for x in items
-           if not ((x["section"] in PACK_SECTIONS and 1000 <= x["price"] <= 100000) or (x["section"] == REVIEW[0] and x["price"] == REVIEW[1])
+           if not ((_owner_fixed().get(x["code"]) == x["price"]) or (x["section"] in PACK_SECTIONS and 1000 <= x["price"] <= 100000) or (x["section"] == REVIEW[0] and x["price"] == REVIEW[1])
                    or (x["section"] not in PACK_SECTIONS | {REVIEW[0]} and 100 <= x["price"] <= 900))]
     assert not out, "GET /pricing shows unapproved prices: " + ", ".join(out)
 

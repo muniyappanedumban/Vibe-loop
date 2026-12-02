@@ -34,13 +34,17 @@ class PaidIn(BaseModel):
     reference: str = Field(min_length=3, max_length=80)  # bank UTR / provider transfer id
 
 @router.post("/admin/payouts/{pid}/paid")
-def mark_paid(pid: str, b: PaidIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def mark_paid(pid: str, b: PaidIn, a: M.User = Depends(perm("payouts.approve")), db: Session = Depends(get_db)):
     """After an approved payout has actually been sent, record the transfer reference; the ledger row becomes paid."""
-    p = db.get(M.Payout, pid)
+    from .payouts import PayoutTransfer, locked
+    p = locked(db, pid)
     if not p: raise HTTPException(404, "Payout not found")
-    if p.status != "approved": raise HTTPException(409, f"Only approved payouts can be marked paid (status: {p.status})")
-    from . import makerchecker as MC
-    if (g := MC.gate(db, a, "payout_paid", "payout.paid", {"pid": pid, **b.model_dump()}, round(p.amount * 100), f"mark payout {pid} (₹{p.amount:g}) paid, ref {b.reference}")): return g
+    t = db.get(PayoutTransfer, pid, populate_existing=True); unclear = p.status == "processing" and not (t and t.ref)   # sent, answer lost, no webhook
+    if p.status != "approved" and not unclear: raise HTTPException(409, f"Only approved payouts can be marked paid (status: {p.status})")
+    if unclear and t and M.now_ms() - t.at < 300_000: raise HTTPException(409, "It may still be on its way to the provider. Try in five minutes")
+    from . import makerchecker as MC   # an unclear one always needs a second person, who looks in the provider's dashboard (owner decision 47)
+    if (g := MC.gate(db, a, "payout_paid", "payout.paid", {"pid": pid, **b.model_dump()}, round(p.amount * 100), ("UNCLEAR, look in the provider's dashboard first: " if unclear else "") + f"mark payout {pid} (₹{p.amount:g}) paid, ref {b.reference}", always=unclear)): return g
+    if unclear and t: t.ref, t.status, t.settled_at = b.reference.strip()[:80], "paid", M.now_ms()
     e = L.settle_payout(db, p.id, "paid", b.reference.strip())
     if not e: raise HTTPException(409, "This payout has no ledger reservation (created before the ledger) — settle it manually")
     p.status = "paid"
@@ -52,9 +56,10 @@ class FailedIn(BaseModel):
     reason: str = Field(min_length=3, max_length=150)
 
 @router.post("/admin/payouts/{pid}/failed")
-def mark_failed(pid: str, b: FailedIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def mark_failed(pid: str, b: FailedIn, a: M.User = Depends(perm("payouts")), db: Session = Depends(get_db)):
     """The transfer bounced: amount returns to the creator's available balance."""
-    p = db.get(M.Payout, pid)
+    from .payouts import locked
+    p = locked(db, pid)
     if not p: raise HTTPException(404, "Payout not found")
     if p.status not in ("approved", "paid"): raise HTTPException(409, f"Can't fail a payout that is {p.status}")
     if p.status == "paid":  # un-paying puts the money back in the creator's balance: same four-eyes rule as paying
@@ -75,7 +80,7 @@ def liability(limit: int = Query(100, ge=1, le=1000), format: Literal["json", "c
     users = {u.id: u for u in db.scalars(select(M.User).where(M.User.id.in_(ids or [""])))}
     rows = []
     for cid in ids:
-        b = L.balances(db, cid)
+        b = L.balances(db, cid, release=False)   # released above: no lock is kept from one creator to the next
         owed = b["available"] + b["pending"] + b["held"] + b["payoutRequested"]
         if owed:
             rows.append({"creatorId": cid, "handle": users[cid].handle if cid in users else "", "available": b["available"], "pending": b["pending"],

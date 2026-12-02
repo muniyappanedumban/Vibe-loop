@@ -1,62 +1,57 @@
-// Saathi help assistant (EM-09, vibeloop3's #367). Answers only from approved help articles — no AI provider behind
-// it — and every reply carries the server's label (e.g. "Automated help"). It can hand over to a person with consent
-// (creates a support ticket). Never asks for passwords or codes; anything typed that looks like one is masked by the server.
-import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, ScrollView } from 'react-native';
+// R44 #10: the Saathi helper chat (existing /assistant API). Labelled automated; never asks for passwords, OTPs or card numbers
+// (the server masks them); a person sees the conversation only after an explicit OK (handover → Speak Up ticket); deletable.
+// Also (EM-09): answer language EN/HI/TA, read-aloud of replies, voice typing (features.speechInput) and helpful/not-helpful feedback.
+import { t as $t } from '../lib/config';
+import React, { useEffect, useState } from 'react';
+import { View, Text } from 'react-native';
+import { Screen, Header, Card, Btn, Chip, Field, Row, useToast } from '../components/UI';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Field, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
+import { useConfig, feature } from '../lib/config';
 import { useVoiceRecorder } from '../chat/VoiceNote';
 import { uploadMedia } from '../lib/uploads';
-import { feature } from '../lib/config';
 import { ReadAloud } from '../components/ReadTranslate';
+import { chatbotOn, followable, type Line, type SaathiReply } from '../lib/saathi';
 
-type Msg = { from: 'me' | 'saathi'; text: string; label?: string; articles?: { slug: string; title: string }[]; actions?: { label: string; route: string }[]; offerHandover?: boolean };
 const LANGS: [string, string][] = [['en', 'English'], ['hi', 'हिन्दी'], ['ta', 'தமிழ்']];
 
 export function Saathi({ navigation, route }: any) {
-  const { toast, show } = useToast(); const module = route?.params?.module === 'hush' ? 'hush' : 'glow';
-  const [lang, setLang] = useState('en'); const [cid, setCid] = useState<string | null>(null); const [msgs, setMsgs] = useState<Msg[]>([]); const [txt, setTxt] = useState('');
-  const [busy, setBusy] = useState(false); const [off, setOff] = useState(false); const scroll = useRef<any>(null);
-  const start = (l = lang) => { if (!online()) return setOff(true); call<any>('POST', '/assistant/conversations', { module, lang: l }).then(c => { setCid(c.id); setMsgs((c.messages ?? []).map((m: any) => ({ from: m.from === 'user' ? 'me' : 'saathi', text: m.text, label: c.label }))); }).catch(e => { if (e.status === 403 || e.status === 404) setOff(true); else show(e.message, 'err'); }); };
-  useEffect(() => { start(); }, []);
-  const send = async () => {
-    const t = txt.trim(); if (!t || !cid) return; setTxt(''); setMsgs(m => [...m, { from: 'me', text: t }]); setBusy(true);
-    try { const r = await call<any>('POST', `/assistant/conversations/${cid}/messages`, { text: t }); setMsgs(m => [...m, { from: 'saathi', text: r.text, label: r.label, articles: r.articles, actions: r.actions, offerHandover: r.offerHandover }]); }
-    catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); setTimeout(() => scroll.current?.scrollToEnd?.(), 50); }
-  };
-  const handover = () => call<any>('POST', `/assistant/conversations/${cid}/handover`, { consent: true }).then(r => { show(`Ticket ${r.ticket?.ticket ?? r.ticket ?? ''} opened — our team will reply`); if (r.ticket?.id) navigation.navigate('SupportTicket', { id: r.ticket.id }); }).catch(e => show(e.message, 'err'));
+  const on = useConfig(x => chatbotOn(x.cfg.features)); const module = route?.params?.module === 'hush' ? 'hush' : 'glow';
+  const [cid, setCid] = useState<string | null>(null); const [lines, setLines] = useState<Line[]>([]); const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null); const [ticket, setTicket] = useState<string | null>(null);
+  const [sure, setSure] = useState(false); const [lang, setLang] = useState('en'); const { toast, show } = useToast();
+  // Nothing is stored until the first question: the conversation starts on the first Send.
+  const start = (): Promise<string> => cid ? Promise.resolve(cid) : call<any>('POST', '/assistant/conversations', { module, lang }).then(c => { setCid(c.id); return c.id as string; });
+  useEffect(() => { setLines([{ from: 'saathi', text: 'Hi, I’m Saathi, an automated helper. Ask me about your account, privacy, payments or support.' }]); }, [module]);
+  if (!on) return <Screen><Header title={$t("app.screens.Saathi.saathi", "Saathi")} /><Text style={T.small}>{$t("app.screens.Saathi.the_helper_is_turned_off_use_help_or_con", "The helper is turned off. Use Help or Contact support.")}</Text></Screen>;
+  const send = () => { const t = txt.trim(); if (!t || busy) return; setBusy(true); setTxt(''); setErr(null); const at = lines.length; setLines(l => [...l, { from: 'user', text: t }]);
+    start().then(cid => call<SaathiReply>('POST', `/assistant/conversations/${cid}/messages`, { text: t })).then(r => setLines(l => [...l, { from: 'saathi', text: r.text, articles: r.articles, actions: r.actions, offerHandover: r.offerHandover }]))
+      .catch(e => { setLines(l => l.map((x, i) => i === at ? { ...x, notSent: true } : x)); setErr(e?.message ?? 'Not sent. Please try again.'); }).finally(() => setBusy(false)); };
+  const handover = () => cid && call<any>('POST', `/assistant/conversations/${cid}/handover`, { consent: true }).then(r => setTicket(r.ticket)).catch(e => setErr(e?.message ?? 'Not passed on. Please try again.'));
   const feedback = (helpful: boolean) => cid && call('POST', `/assistant/conversations/${cid}/feedback`, { helpful, note: '' }).then(() => show('Thanks')).catch(() => {});
-  const clear = () => call('DELETE', '/assistant/conversations').then(() => { setMsgs([]); setCid(null); show('Saathi history deleted'); start(); }).catch(e => show(e.message, 'err'));
-  if (off) return (
-    <Screen><Header title="Saathi" sub="Help assistant" />
-      <Card><Text style={T.small}>Saathi isn't available right now. Try the help centre or contact our team.</Text>
-        <Btn small title="Help centre" style={{ marginTop: 8 }} onPress={() => navigation.navigate('ContentHub')} /><Btn small kind="ghost" title="Contact support" onPress={() => navigation.navigate('ContactSupport')} /></Card>
-    </Screen>);
-  return (
-    <View style={{ flex: 1 }}><Screen>
-      <Header title="Saathi" sub="Automated help from our help articles · a person is one tap away" />
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>{LANGS.map(([k, l]) => <Chip key={k} label={l} active={lang === k} onPress={() => { setLang(k); setMsgs([]); setCid(null); start(k); }} />)}</View>
-      <ScrollView ref={scroll} style={{ maxHeight: 460 }}>
-        {msgs.map((m, i) => <Card key={i} style={{ marginBottom: 6, alignSelf: m.from === 'me' ? 'flex-end' : 'flex-start', maxWidth: '88%', backgroundColor: m.from === 'me' ? C.violetSoft : C.surface }}>
-          {m.from === 'saathi' ? <Text style={[T.tiny, { marginBottom: 4 }]}>{(m.label ?? 'Automated help').toUpperCase()}</Text> : null}
-          <Text style={T.body}>{m.text}</Text>
-          {m.from === 'saathi' ? <ReadAloud text={m.text} lang={lang} /> : null}
-          {(m.articles ?? []).map(a => <Btn key={a.slug} small kind="ghost" title={a.title} onPress={() => navigation.navigate('HelpArticle', { slug: a.slug })} />)}
-          {(m.actions ?? []).map(a => <Btn key={a.route} small kind="ghost" title={a.label} onPress={() => { try { navigation.navigate(a.route); } catch {} }} />)}
-          {m.offerHandover ? <Btn small title="Talk to our team" style={{ marginTop: 6 }} onPress={handover} /> : null}
-        </Card>)}
-      </ScrollView>
-      <Field value={txt} onChangeText={setTxt} placeholder="Ask about your account, payments, privacy…" maxLength={500} onSubmitEditing={send} />
-      <VoiceAsk onText={t => setTxt(x => (x ? x + ' ' : '') + t)} />
-      <Btn title={busy ? 'Thinking…' : 'Ask'} disabled={busy || !txt.trim() || !cid} onPress={send} />
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: S.md, flexWrap: 'wrap' }}>
-        <Chip label="👍 Helpful" onPress={() => feedback(true)} /><Chip label="👎 Not helpful" onPress={() => feedback(false)} />
-        <Chip label="Talk to a person" onPress={handover} /><Chip label="Delete Saathi history" onPress={clear} />
-      </View>
-      <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>Saathi never asks for your password or OTP. Don't type them here.</Text>
-    </Screen>{toast}</View>
-  );
+  // A new language starts a fresh conversation (the server answers in the conversation's language).
+  const pickLang = (k: string) => { if (k === lang) return; setLang(k); setCid(null); setTicket(null); setSure(false); setLines(l => l.slice(0, 1)); };
+  const forget = () => cid && call('DELETE', `/assistant/conversations/${cid}`).then(() => navigation.goBack()).catch(e => setErr(e?.message ?? 'Not deleted.'));
+  return <View style={{ flex: 1 }}><Screen><View testID="saathi">
+    <Header title={$t("app.screens.Saathi.saathi", "Saathi")} sub={$t("app.screens.Saathi.automated_helper_answers_from_vibeloop_h", "Automated helper · answers from VibeLoop Help. Never share passwords, OTPs or card numbers.")} />
+    <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>{LANGS.map(([k, l]) => <Chip key={k} label={l} active={lang === k} onPress={() => pickLang(k)} />)}</View>
+    {err ? <Text style={[T.small, { color: C.danger, marginBottom: 8 }]}>{err}</Text> : null}
+    {lines.map((l, i) => <Card key={i} style={{ marginBottom: 8, alignSelf: l.from === 'user' ? 'flex-end' : 'flex-start', maxWidth: '88%', backgroundColor: l.from === 'user' ? C.surface : undefined }}>
+      <Text style={{ color: C.ink }}>{l.text}</Text>
+      {l.from === 'saathi' ? <ReadAloud text={l.text} lang={lang} /> : null}
+      {l.notSent ? <Text style={[T.tiny, { color: C.danger }]}>{$t("app.screens.Saathi.not_sent", "Not sent")}</Text> : null}
+      {(l.articles ?? []).map(a => <Row key={a.slug} icon="book" title={a.title} onPress={() => navigation.navigate('HelpArticle', { slug: a.slug })} />)}
+      {(l.actions ?? []).filter(followable).map(a => <Btn key={a.route} small kind="ghost" title={a.label} onPress={() => navigation.navigate(a.route, { module })} style={{ marginTop: 6 }} />)}
+      {l.offerHandover && !ticket ? <Btn small kind="ghost" title={sure ? 'Yes, share this chat with our team' : 'Talk to a person'} onPress={() => (sure ? handover() : setSure(true))} style={{ marginTop: 6 }} /> : null}
+    </Card>)}
+    {ticket ? <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.Saathi.passed_to_our_team_as", "Passed to our team as")} {ticket}. A person will reply in Speak Up.</Text> : null}
+    <Field value={txt} onChangeText={setTxt} placeholder={$t("app.screens.Saathi.ask_about_your_account_privacy_payments", "Ask about your account, privacy, payments…")} maxLength={1000} />
+    <VoiceAsk onText={v => setTxt(x => (x ? x + ' ' : '') + v)} />
+    <Btn title={busy ? 'Sending…' : 'Send'} disabled={busy || !txt.trim()} onPress={send} />
+    {cid ? <View style={{ flexDirection: 'row', gap: 8, marginTop: S.md, flexWrap: 'wrap' }}><Chip label="👍 Helpful" onPress={() => feedback(true)} /><Chip label="👎 Not helpful" onPress={() => feedback(false)} /></View> : null}
+    {sure && !ticket ? <Text style={[T.small, { marginBottom: 6 }]}>{$t("app.screens.Saathi.share_this_chat_with_our_team_a_person_w", "Share this chat with our team? A person will read it and reply in Speak Up.")}</Text> : null}
+    {cid ? <Btn small kind="ghost" title={$t("app.screens.Saathi.delete_this_conversation", "Delete this conversation")} onPress={forget} style={{ marginTop: 10 }} /> : null}
+  </View></Screen>{toast}</View>;
 }
 
 // Voice typing (EM-09-003): hold-free tap to record, tap again to stop; the server's own whisper turns it into text you

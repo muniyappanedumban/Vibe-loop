@@ -18,6 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from .leaving import gone_for
 from .db import get_db
 from . import models as M
 from .security import audit, current_user
@@ -45,9 +46,62 @@ def seat_sub(db: Session, uid: str) -> M.Subscription | None:
     return None
 
 
+class OfferIn(BaseModel):
+    percent: int = Field(ge=1, le=90); startAt: int = Field(ge=0); endAt: int = Field(ge=0)
+
+
 class MetaIn(BaseModel):
     module: Literal["glow", "hush", "both"] = "both"; type: Literal[TYPES] = "individual"  # type: ignore[valid-type]
     seats: int = Field(default=0, ge=0, le=500); trialDays: int = Field(default=0, ge=0, le=30)
+    # R54 area plans (features.areaPlans OFF): where the plan is offered — "IN" (all India), a state code, or a zone key. Empty = not offered
+    # while area plans are on. An offer is a time-boxed percentage off; codes are not built (owner).
+    areas: list[str] = Field(default_factory=list, max_length=60); offer: OfferIn | None = None
+
+
+BASE_FEATURES_SET = False
+def _register():
+    global BASE_FEATURES_SET
+    if not BASE_FEATURES_SET:
+        from .config_resolver import BASE
+        BASE["features"].setdefault("areaPlans", False); BASE_FEATURES_SET = True
+_register()
+
+
+def _where(db: Session, u: M.User) -> tuple[set, str] | None:
+    """Once per request: (the person's state codes, their zone), or None when area plans are off."""
+    k = ("area_where", u.id); w = db.info.get(k, False)
+    if w is False:
+        from .realtime import feature
+        if not feature(db, u, "areaPlans"): w = None
+        else:
+            from .india_states import codes
+            from . import config_resolver as R
+            st = (u.state or "").upper(); p = u.profile or {}
+            w = (codes(st), R.zone_for("IN", R.zones(db), st, str(p.get("district") or ""), str(p.get("pin") or "")).upper())
+        db.info[k] = w
+    return w
+
+
+def offered(db: Session, u: M.User, pid: str, m: dict | None = None) -> bool:
+    """R54: with area plans on, a plan is offered only where the admin activated it (all India, the person's state, or their zone)."""
+    w = _where(db, u)
+    if w is None: return True
+    areas = {a.upper() for a in ((m or meta(db, pid)).get("areas") or [])}
+    return bool(areas) and ("IN" in areas or bool(w[0] & areas) or w[1] in areas)
+
+
+def area_price(db: Session, u: M.User, pid: str, pr: dict | None, m: dict | None = None, renewal: bool = False) -> dict | None:
+    """The price this person pays: refused where not offered; a live offer applied (the same number on the list and at checkout).
+    A renewal of a plan someone already has is never refused for its area: they keep it at the base price (no offer) until it lapses."""
+    if not pr: return pr
+    m = m or meta(db, pid)
+    if not offered(db, u, pid, m):
+        if renewal: return pr
+        raise HTTPException(409, "This plan isn't offered in your area — pick another plan")
+    o = m.get("offer"); now = M.now_ms()
+    if o and o["startAt"] <= now < o["endAt"]:
+        return {**pr, "amount": max(100, pr["amount"] * (100 - int(o["percent"])) // 100), "was": pr["amount"], "offerEndsAt": o["endAt"]}
+    return pr
 
 @router.get("/admin/money/plans/{pid}/meta")
 def get_meta(pid: str, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
@@ -57,6 +111,17 @@ def get_meta(pid: str, a: M.User = Depends(perm("finance")), db: Session = Depen
 @router.put("/admin/money/plans/{pid}/meta")
 def put_meta(pid: str, b: MetaIn, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
     if not db.get(M.Plan, pid): raise HTTPException(404, "Plan not found")
+    from . import makerchecker as MC
+    from .routes_money import lock_plans
+    lock_plans(db); now = meta(db, pid)
+    if b.areas:
+        from .india_types import _codes
+        zs = {k.upper() for k in __import__("app.config_resolver", fromlist=["zones"]).zones(db)}
+        bad = [x for x in b.areas if x.upper() not in _codes() | zs | {"IN"}]
+        if bad: raise HTTPException(422, f"Unknown area: {', '.join(bad[:5])} (IN, an Indian state, or a zone)")
+    if b.offer and b.offer.endAt <= b.offer.startAt: raise HTTPException(422, "The offer must end after it starts")
+    if b.trialDays != now["trialDays"] or (b.offer or None) != (now.get("offer") and OfferIn(**now["offer"])) or sorted(b.areas) != sorted(now.get("areas") or []):   # money changes (who may pay, at what price): a second person   # a free trial changes what people pay: a second person, always
+        if (g := MC.gate(db, a, "policy", "plans.meta", {"pid": pid, "meta": b.model_dump(), "seen": now}, 0, f"{pid} trial {now['trialDays']} -> {b.trialDays} days, offer {b.offer.percent if b.offer else 0}%", always=True)): return g
     db.merge(M.KV(ns="plans", key=f"meta:{pid}", value=b.model_dump()))
     audit(db, a.handle, "plan.meta", f"{pid} {b.model_dump()}"); db.commit(); return meta(db, pid)
 
@@ -72,10 +137,11 @@ def start_trial(b: TrialIn, u: M.User = Depends(current_user), db: Session = Dep
     if not p or not p.active: raise HTTPException(404, "Plan not found")
     m = meta(db, p.id)
     if not m["trialDays"]: raise HTTPException(409, "This plan has no trial")
-    if (u.profile or {}).get("teen"): raise HTTPException(403, "Trials aren't available on teen accounts")
+    from .adult import need_adult; need_adult(u, "Trials aren't available on teen accounts")
     if current_sub(db, u.id): raise HTTPException(409, "You already have a subscription")
     key = ("plans", f"trialUsed:{u.id}:{p.id}")
     if db.get(M.KV, key): raise HTTPException(409, "You've already had a trial of this plan")
+    from .money_settled import may_begin; may_begin(db, u.id)
     now = M.now_ms()
     s = M.Subscription(user_id=u.id, plan_id=p.id, status="active", renews_at=now + m["trialDays"] * DAY, order_id=f"trial:{p.id}")
     db.add(s); db.flush(); db.merge(M.KV(ns=key[0], key=key[1], value={"at": now, "subId": s.id}))
@@ -104,7 +170,7 @@ def list_seats(u: M.User = Depends(current_user), db: Session = Depends(get_db))
 def add_seat(b: SeatIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s, m = _owner_sub(db, u); ids = seats_of(db, s.id)
     t = db.get(M.User, b.userId)
-    if not t or t.suspended: raise HTTPException(404, "User not found")
+    if gone_for(u, t): raise HTTPException(404, "User not found")
     if t.id == u.id: raise HTTPException(400, "You already have the plan")
     if t.id in ids: return list_seats(u, db)
     if len(ids) >= m["seats"]: raise HTTPException(409, f"All {m['seats']} seats are in use")
@@ -119,3 +185,16 @@ def remove_seat(uid: str, u: M.User = Depends(current_user), db: Session = Depen
     if uid not in ids: raise HTTPException(404, "Not on your plan")
     db.merge(M.KV(ns="plans", key=f"seats:{s.id}", value=[i for i in ids if i != uid]))
     audit(db, u.handle, "subscription.seat_remove", f"{s.id} {uid}"); db.commit(); return list_seats(u, db)
+
+
+def _register():
+    from . import makerchecker as MC
+    def do_meta(db, p, ap):
+        from .price_book import may_approve_prices
+        from .routes_money import lock_plans
+        may_approve_prices(db, ap); lock_plans(db)
+        r = db.get(M.KV, ("plans", f"meta:{p['pid']}"), populate_existing=True)
+        if {**DEFAULT, **((r.value if r else None) or {})} != p["seen"]: raise HTTPException(409, "The plan changed since the request. Ask again.")
+        return put_meta(p["pid"], MetaIn(**p["meta"]), ap, db)
+    MC.register("plans.meta")(do_meta)
+_register()

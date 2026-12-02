@@ -11,6 +11,7 @@ endpoint charges exactly the cleared price and clients can't change it.
 
 Placements: feed, explore, flicks (between short videos), blinks (between stories). Never Hush, calls or Vault."""
 import base64, hashlib, hmac, json, math
+from fastapi import HTTPException
 from sqlalchemy import String, Integer, BigInteger, select, func
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base
@@ -18,13 +19,13 @@ from . import models as M
 from .config import JWT_SECRET
 
 GLOW_PLACEMENTS = ("feed", "explore", "flicks", "blinks")
-# Owner decision 28 Nov (OWNER_DECISION_HUSH_ADS): Hush may carry sponsored items on these four surfaces only, each behind
-# its own admin switch plus a master switch, all OFF by default (policy hushAds / hushPlacements). Never chat threads,
-# calls, Vault, payments, security, support or sign-in — those surfaces have no placement key at all.
+# Owner decision 28 Nov (OWNER_DECISION_HUSH_ADS) / owner R26 (1 Dec; rows 418/793 cancelled): Hush may carry sponsored items on
+# these four surfaces only, each OFF by default and opened only by the admin in the ads policy. Never chat threads, calls, Vault,
+# payments, security, support or sign-in — those surfaces have no placement key at all. NO_ADS (first release) still closes every slot.
 HUSH_PLACEMENTS = ("hush_inbox", "hush_moods", "hush_channels", "hush_directory")
 PLACEMENTS = GLOW_PLACEMENTS + HUSH_PLACEMENTS
 BID_TYPES = ("cpm", "cpc", "cpv")
-AUCTION_DEFAULTS = {"floorCpm": 5000, "ctrPrior": 0.01, "viewPrior": 0.3, "priorWeight": 200, "defaultFreqCapPerDay": 3, "tokenTtlSec": 3600}
+AUCTION_DEFAULTS = {"floorCpm": 5000, "ctrPrior": 0.01, "viewPrior": 0.3, "priorWeight": 200, "defaultFreqCapPerDay": 3, "tokenTtlSec": 3600, "reportMinPeople": 5}
 
 
 class AdBid(Base):
@@ -51,18 +52,48 @@ def rates(db: Session, cid: str, cfg: dict) -> tuple[float, float]:
     p_view = (counts.get("view", 0) + w * cfg["viewPrior"]) / (imp + w)
     return p_ctr, p_view
 
-def personalized(u: M.User) -> bool:
-    """Personalized ads: off for teens (always) and for anyone who switched it off in Ad preferences. Then ranking is
-    contextual only — placement, bid, floor, engagement and reports — never the viewer's interests."""
-    if (u.profile or {}).get("teen"): return False
-    return bool(((u.social or {}).get("adPrefs") or {}).get("personalized", True))
+from .adult import is_known_adult as known_adult, need_adult as adults_only  # noqa: E402  one rule for money and for ads
+
+def admin_personalization_on(db: Session | None = None) -> bool:
+    """Owner R32: personalised ads are the admin's switch (ads policy `personalization`, OFF by default). Read per call, on the
+    request's own session when given (vibeloop2 L1), so a switch-off applies at once."""
+    if db is not None:
+        r = db.get(M.KV, ("ads", "policy")); return bool(((r.value if r else None) or {}).get("personalization") is True)
+    from .db import SessionLocal
+    with SessionLocal() as s: return admin_personalization_on(s)
+
+
+def personalized(u: M.User, db: Session | None = None) -> bool:
+    """Personalized ads: only while the ADMIN has them on (R32), only for a known adult, and — until the owner decides R32-consent —
+    only for a person whose consent is on record (an older build's opt-in). Everybody else: contextual ranking only (placement, bid,
+    floor, engagement, reports), never the viewer's interests."""
+    prefs = (u.social or {}).get("adPrefs")
+    if not (known_adult(u) and isinstance(prefs, dict) and prefs.get("personalized") is True): return False
+    return admin_personalization_on(db)
+
+def trackable(u: M.User | None, db: Session | None = None) -> bool:
+    """May what this person does be tied to this person for an advertiser? The same rule as personalized ads: a known adult who switched them on. Anyone else is only counted."""
+    return u is not None and personalized(u, db)
+
+def reporters(db: Session, c) -> int:
+    """How many different people reported this ad, ever: one person is one, whichever way it was sent (ad: or campaign:). Not counted: accounts that are suspended or deleted,
+    and those of the advertiser itself."""
+    from . import models_ads as A
+    adv = db.get(A.Advertiser, c.advertiser_id) if getattr(c, "advertiser_id", None) else None; own = {adv.owner_id} if adv else set()
+    if adv and (o := db.get(M.KV, ("org", adv.id))): own |= set(((o.value or {}).get("members") or {}))
+    return db.scalar(select(func.count(func.distinct(M.Report.reporter_id))).join(M.User, M.User.id == M.Report.reporter_id)
+                     .where(M.Report.target.in_((f"campaign:{c.id}", f"ad:{c.id}")), M.User.suspended == False, M.User.settings["deletedAt"].as_string().is_(None), M.Report.reporter_id.not_in(own or {""}))) or 0  # noqa: E712
+
+def report_min(cfg: dict) -> int:
+    """From how many people on reports count. A value nobody can read is the default, never an error in an ad slot."""
+    n = cfg.get("reportMinPeople"); return n if isinstance(n, int) and not isinstance(n, bool) and 2 <= n <= 100_000 else AUCTION_DEFAULTS["reportMinPeople"]
 
 def quality(db: Session, c, u: M.User, p_ctr: float, cfg: dict) -> float:
-    mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])} if personalized(u) else set()
+    mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])} if personalized(u, db) else set()
     wanted = {str(x).lower() for x in ((c.targeting or {}).get("interests") or [])}
-    relevance = (0.3 if mine & wanted else (0.15 if not wanted else 0.0)) if personalized(u) else 0.15  # contextual: same for everyone
+    relevance = (0.3 if mine & wanted else (0.15 if not wanted else 0.0)) if personalized(u, db) else 0.15  # contextual: same for everyone
     engagement = min(p_ctr / cfg["ctrPrior"], 3.0) / 3.0          # 0..1, prior-relative
-    reports = db.scalar(select(func.count()).select_from(M.Report).where(M.Report.target == f"campaign:{c.id}")) or 0
+    reports = reporters(db, c); reports = reports if reports >= report_min(cfg) else 0
     return max(0.2, min(2.0, 0.6 + relevance + 0.8 * engagement - 0.1 * reports))
 
 def ecpm(b: AdBid, p_ctr: float, p_view: float) -> float:
@@ -74,8 +105,12 @@ def paced_out(db: Session, c, b: AdBid, now: int) -> bool:
     from . import models_ads as A
     from .routes_advertisers import day
     spent = db.scalar(select(func.coalesce(func.sum(A.AdEvent.cost), 0)).where(A.AdEvent.campaign_id == c.id, A.AdEvent.day == day(now))) or 0
-    frac = (now % 86_400_000) / 86_400_000
-    return spent > c.daily_cap * frac * 1.1 + 50
+    return spent > c.daily_cap * day_fraction(now) * 1.1 + 50
+
+def day_fraction(now: int) -> float:
+    """How much of the India day (IST) is gone at epoch ms `now`; the spend day is an India day too (F-DAY)."""
+    from .activity import day_start_ms, today
+    return (now - day_start_ms(today(now))) / 86_400_000
 
 def freq_capped(db: Session, c, b: AdBid, u: M.User, cfg: dict, now: int) -> bool:
     from . import models_ads as A
@@ -91,6 +126,7 @@ def run(db: Session, u: M.User, candidates: list, cfg: dict, now: int) -> dict |
     for c in candidates:
         b = bid_of(db, c)
         if freq_capped(db, c, b, u, cfg, now) or paced_out(db, c, b, now): continue
+        if b.max_bid < cfg.get("bidMin", {}).get(b.bid_type, 0): continue   # R26: a bid saved under a newer price-book minimum sits out until raised
         p_ctr, p_view = rates(db, c.id, cfg)
         e = ecpm(b, p_ctr, p_view); qs = quality(db, c, u, p_ctr, cfg)
         if e < cfg["floorCpm"]: continue

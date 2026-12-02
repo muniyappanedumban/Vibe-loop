@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey, UniqueConstraint, select, func, delete
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db
+from ..v2common import by_itself
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
@@ -110,6 +111,7 @@ def owl_window(r: B14NightOwl, t: int | None = None) -> tuple[int, int, bool]:
 
 def owl_active(r: B14NightOwl | None, t: int | None = None) -> bool: return bool(r and r.enabled and owl_window(r, t)[2])
 
+@by_itself
 def owl_digest(db: Session, r: B14NightOwl, deliver: bool) -> dict | None:
     """Window over with held pushes → build the digest from the real messages that came in, reset the counter, push it once."""
     if not r.held or owl_active(r): return None
@@ -309,6 +311,7 @@ class DPollIn(BaseModel):
     question: str = Field(min_length=1, max_length=140); options: list[str] = Field(min_length=2, max_length=10); closesAt: int
 class DVote(BaseModel): option: int = Field(ge=0, le=9)
 
+@by_itself
 def close_poll(db: Session, p: B14Poll) -> None:
     counts = [sum(1 for v in (p.votes or {}).values() if v == i) for i in range(len(p.options))]
     total = sum(counts); top = max(counts) if counts else 0
@@ -319,7 +322,8 @@ def close_poll(db: Session, p: B14Poll) -> None:
     p.closed = True; p.result = {"counts": counts, "total": total, "winners": winners, "line": line, "closedAt": now_ms()}
     c = db.get(M.Conv, p.conv_id); author = db.get(M.User, p.created_by)
     msg = None
-    if c and author and author.id in c.members:
+    from ..v2common import blocked_between, blocked_pair
+    if c and author and author.id in c.members and not blocked_pair(db, c):   # in a chat of two who blocked each other it only closes
         from ..routes_chat import add_message
         msg = add_message(db, c, author, "text", f"Poll closed · {p.question} → {line}", ref={"type": "b14.poll", "id": p.id})
         p.summary_msg_id = msg.id
@@ -329,7 +333,7 @@ def close_poll(db: Session, p: B14Poll) -> None:
             from ..routes_chat import publish_msg
             publish_msg(db, c, msg)
         except Exception: pass
-        for m in others(c, p.created_by): push(m, "Poll closed", f"{p.question} → {line}", "HushDeadlinePolls", {"convId": c.id})
+        for m in [x for x in others(c, p.created_by) if not blocked_between(db, x, p.created_by)]: push(m, "Poll closed", f"{p.question} → {line}", "HushDeadlinePolls", {"convId": c.id})
 
 def sweep_polls(db: Session, conv_id: str | None = None) -> int:
     q = select(B14Poll).where(B14Poll.closed == False, B14Poll.closes_at <= now_ms())  # noqa: E712
@@ -372,7 +376,7 @@ def dpoll_vote(pid: str, b: DVote, u: M.User = Depends(current_user), db: Sessio
 
 @router.post("/addons/b14/polls/{pid}/close")
 def dpoll_close(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_DP, "Polls with Deadlines"); p = gone(db.get(B14Poll, pid), "Poll"); conv_for(db, p.conv_id, u)
+    need(db, u, F_DP, "Polls with Deadlines"); p = gone(db.get(B14Poll, pid), "Poll"); conv_for(db, p.conv_id, u, takes_away=True)
     if p.created_by != u.id: raise HTTPException(403, "Only whoever asked can close it early")
     if p.closed: raise HTTPException(409, "Already closed")
     close_poll(db, p); return dpoll_json(db, p, u)
@@ -401,7 +405,7 @@ def vnote_list(cid: str, u: M.User = Depends(current_user), db: Session = Depend
     need(db, u, F_VN, "Voice Note Notes"); c = conv_for(db, cid, u)
     from ..routes_chat import visible
     t = now_ms()
-    msgs = [m for m in db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.kind == "voice", M.ChatMsg.deleted == False)  # noqa: E712
+    msgs = [m for m in db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.kind == "voice", M.ChatMsg.deleted == False, M.ChatMsg.at <= now_ms())  # noqa: E712
                                  .order_by(M.ChatMsg.at.desc()).limit(60)) if visible(m, u, t)]
     notes = {n.msg_id: n for n in db.scalars(select(B14VoiceNote).where(B14VoiceNote.msg_id.in_([m.id for m in msgs] or ["-"])))}
     return [vnote_row(db, m, notes.get(m.id), u) for m in msgs]
@@ -467,13 +471,13 @@ def streak_for(db: Session, c: M.Conv, u: M.User, tz: int) -> dict:
 
 @router.get("/addons/b14/convs/{cid}/streak")
 def streak_get(cid: str, tz: int = Query(330, ge=-720, le=840), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_CS, "Chat Streak"); c = conv_for(db, cid, u)
-    if c.group or len(c.members) != 2: raise HTTPException(400, "Chat Streak is for one-to-one chats")
+    need(db, u, F_CS, "Chat Flame"); c = conv_for(db, cid, u)
+    if c.group or len(c.members) != 2: raise HTTPException(400, "Chat Flame is for one-to-one chats")
     return streak_for(db, c, u, tz)
 
 @router.get("/addons/b14/streaks")
 def streaks_all(tz: int = Query(330, ge=-720, le=840), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_CS, "Chat Streak")
+    need(db, u, F_CS, "Chat Flame")
     convs = db.scalars(select(M.Conv).where(M.Conv.group == False, M.has_member(M.Conv.members, u.id)).limit(60)).all()  # noqa: E712
     out = [s for s in (streak_for(db, c, u, tz) for c in convs if len(c.members) == 2) if s["current"] or s["best"]]
     out.sort(key=lambda s: (-s["current"], -s["best"]))
@@ -483,7 +487,7 @@ def streaks_all(tz: int = Query(330, ge=-720, le=840), u: M.User = Depends(curre
 # Admin
 # =====================================================================
 ITEMS = [("Night Owl Mode", "nightOwl", B14NightOwl), ("Group Roles", "groupRoles", B14GroupRole), ("Shared Shopping List", "shopList", B14ShopItem),
-         ("Polls with Deadlines", "deadlinePolls", B14Poll), ("Voice Note Notes", "voiceNoteNotes", B14VoiceNote), ("Chat Streak", "chatStreak", B14StreakBest)]
+         ("Polls with Deadlines", "deadlinePolls", B14Poll), ("Voice Note Notes", "voiceNoteNotes", B14VoiceNote), ("Chat Flame", "chatStreak", B14StreakBest)]
 
 @router.get("/admin/addons/b14")
 def admin_b14(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):

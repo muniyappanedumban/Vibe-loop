@@ -17,7 +17,15 @@ def need(db, k, p=1):
     if not on(db, k, p): raise HTTPException(403, f"Feature {CAT.item_id(28, A[k], p)} is turned off")
 def cfg(u): return {"pinHash": None, "recoveryHash": None, "timeoutMin": 5, "hideEntry": False, "privateNotif": True, "audit": [], "unlock": None,
                     "fails": 0, "lockedUntil": 0, **copy.deepcopy((u.settings or {}).get("privateChats") or {})}
-def save(u, c): u.settings = {**(u.settings or {}), "privateChats": c}
+def save(db, u, c):
+    """Writes privateChats over a fresh, locked row (settings are one JSON: the other keys stay as they are now)."""
+    from .private_account import fresh_settings; fresh_settings(db, u)
+    u.settings = {**(u.settings or {}), "privateChats": c}
+_DUMMY: list = []
+def _dummy() -> str:
+    """A real hash of nothing anyone knows, made once: checking against it costs what a wrong PIN costs."""
+    if not _DUMMY: _DUMMY.append(hash_password(secrets.token_hex(16)))
+    return _DUMMY[0]
 def _h(tok): return hashlib.sha256(tok.encode()).hexdigest()
 def _audit(db, c, action):
     if on(db, "audit"): c["audit"] = (c["audit"] + [{"at": now_ms(), "action": action}])[-100:]
@@ -44,7 +52,7 @@ def get_cfg(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.put("/me/private")
 def set_cfg(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, "lock"); c = cfg(u); out = {}
+    need(db, "lock"); from .private_account import fresh_settings; fresh_settings(db, u); c = cfg(u); out = {}
     if "pin" in b:
         if c["pinHash"] and not verify_password(str(b.get("currentPin", "")), c["pinHash"]): raise HTTPException(403, "Current PIN is wrong")
         c["pinHash"] = hash_password(_pin(b["pin"])); _audit(db, c, "pin_set")
@@ -57,26 +65,29 @@ def set_cfg(b: dict = Body(...), u: M.User = Depends(current_user), db: Session 
         c["timeoutMin"] = b["timeoutMin"]
     if "hideEntry" in b: need(db, "hidden"); c["hideEntry"] = bool(b["hideEntry"])
     if "privateNotif" in b: need(db, "notif"); c["privateNotif"] = bool(b["privateNotif"])
-    save(u, c); db.commit(); return {**get_cfg(u, db), **out}
+    save(db, u, c); db.commit(); return {**get_cfg(u, db), **out}
 
 @router.post("/me/private/unlock")
 def unlock(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, "lock"); c = cfg(u); t = now_ms()
-    if not c["pinHash"]: raise HTTPException(400, "No PIN set")
+    need(db, "lock"); from .private_account import fresh_settings; fresh_settings(db, u)   # read the counters on a locked row: two wrong PINs at once count as two
+    c = cfg(u); t = now_ms()
     if c["lockedUntil"] > t: raise HTTPException(429, "Too many tries — wait a few minutes")
-    ok = verify_password(str(b.get("pin", "")), c["pinHash"])
+    ok = bool(c["pinHash"]) and verify_password(str(b.get("pin", "")), c["pinHash"])
+    if not c["pinHash"]:
+        verify_password(str(b.get("pin", "")), _dummy())          # the same work and the same answer as a wrong PIN; the attempt counts below
     if not ok and b.get("recoveryCode") and c["recoveryHash"] and on(db, "recovery"):
         ok = verify_password(str(b["recoveryCode"]).upper(), c["recoveryHash"])
         if ok: c["pinHash"] = None; c["recoveryHash"] = None; _audit(db, c, "recovered")  # recovery clears the PIN; set a new one
     if not ok:
         c["fails"] += 1
         if c["fails"] >= 5: c["lockedUntil"], c["fails"] = t + 5 * 60000, 0
-        _audit(db, c, "unlock_failed"); save(u, c); db.commit(); raise HTTPException(403, "Wrong PIN")
+        _audit(db, c, "unlock_failed"); save(db, u, c); db.commit(); raise HTTPException(403, "Wrong PIN")
     tok = secrets.token_urlsafe(24); mins = c["timeoutMin"] if on(db, "timeout") else 5
     c["unlock"] = {"hash": _h(tok), "until": t + max(mins, 0) * 60000 + (30000 if mins == 0 else 0)}; c["fails"] = 0
-    _audit(db, c, "unlocked"); save(u, c); db.commit()
+    _audit(db, c, "unlocked"); save(db, u, c); db.commit()
     return {"token": tok, "until": c["unlock"]["until"], "pinCleared": c["pinHash"] is None}
 
 @router.post("/me/private/lock")
 def lock_now(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    c = cfg(u); c["unlock"] = None; _audit(db, c, "locked"); save(u, c); db.commit(); return {"ok": True}
+    from .private_account import fresh_settings; fresh_settings(db, u)   # read the counters on a locked row: two wrong PINs at once count as two
+    c = cfg(u); c["unlock"] = None; _audit(db, c, "locked"); save(db, u, c); db.commit(); return {"ok": True}

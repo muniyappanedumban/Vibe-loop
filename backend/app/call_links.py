@@ -46,6 +46,11 @@ def _put(db, key, value):
     db.flush()
 
 
+def _held(db, h):
+    """The link's row, held: its uses are counted one after the other, and a count never writes over a revoke."""
+    return db.get(M.KV, ("calllink", h), with_for_update=True, populate_existing=True)
+
+
 def _live(db, h):
     r = _get(db, h); v = r.value if r else None
     if not v or v.get("revoked") or v["expiresAt"] < M.now_ms() or v["used"] >= v["uses"]: return None
@@ -55,7 +60,8 @@ def _live(db, h):
 def link_allows(db: Session, caller: M.User, owner: M.User) -> bool:
     """True while `caller` holds an unexpired grant from redeeming one of `owner`'s links."""
     r = _get(db, f"grant:{owner.id}:{caller.id}")
-    return bool(r and r.value and r.value.get("until", 0) > M.now_ms())
+    now = M.now_ms()   # "from": a job interview grant opens shortly before its time (job_board)
+    return bool(r and r.value and r.value.get("until", 0) > now and r.value.get("from", 0) <= now)
 
 
 def _mine(db, uid): r = _get(db, f"mine:{uid}"); return list((r.value or {}).get("items", [])) if r else []
@@ -89,7 +95,7 @@ def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.delete("/calls/links/{lid}")
 def revoke(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _gate(db, u); r = _get(db, lid)
+    _gate(db, u); r = _held(db, lid)
     if not r or not r.value or r.value.get("owner") != u.id: raise HTTPException(404, "Link not found")
     r.value = {**r.value, "revoked": True}; audit(db, u.handle, "calllink.revoke", lid); db.commit(); return {"ok": True}
 
@@ -100,7 +106,8 @@ def _check(db, u, token):
     if not v: raise gone
     owner = db.get(M.User, v["owner"])
     from .v2common import blocked_between
-    if not owner or owner.id == u.id or owner.suspended or blocked_between(db, u.id, owner.id) or _teen(u) or _teen(owner): raise gone
+    from .leaving import gone_for
+    if gone_for(None, owner) or owner.id == u.id or blocked_between(db, u.id, owner.id) or _teen(u) or _teen(owner): raise gone
     return v, owner
 
 
@@ -112,7 +119,8 @@ def preview(token: str, u: M.User = Depends(current_user), db: Session = Depends
 
 @router.post("/calls/links/{token}/redeem")
 def redeem(token: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    r = _held(db, _h(token))      # before it is checked; kept, so that the check reads this row
     v, o = _check(db, u, token)
-    r = _get(db, _h(token)); r.value = {**r.value, "used": r.value["used"] + 1}
+    r.value = {**r.value, "used": r.value["used"] + 1}
     until = M.now_ms() + GRANT_MS; _put(db, f"grant:{o.id}:{u.id}", {"until": until})
     db.commit(); return {"calleeId": o.id, "media": v["media"], "grantUntil": until}

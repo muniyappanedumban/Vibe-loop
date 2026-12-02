@@ -1,4 +1,5 @@
 // VibeLoop's own brand promotions — targeted server-side (global / country / zone / state, time window, placement).
+import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking, Image, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -44,7 +45,7 @@ export function PromoSlot({ placement, dark }: { placement: 'home_banner' | 'fee
     <View style={s.wrap}>
       <LinearGradient colors={['#22389F', '#0E1838']} style={s.card}>
         {media && p.kind === 'video' ? <View style={{ height: 180, borderRadius: 14, overflow: 'hidden', marginBottom: 10 }}><VideoClip uri={media} h={180} /></View> : media ? <Image source={{ uri: media }} style={{ height: 150, borderRadius: 14, marginBottom: 10 }} /> : null}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={s.badge}><Text style={s.badgeT}>{badgeText(p.label, p.brand)}</Text></View><View style={{ flex: 1 }} /><Pressable onPress={hide} accessibilityRole="button" accessibilityLabel="Hide promo" hitSlop={10} style={s.hide}><Text style={{ color: 'rgba(255,255,255,.85)', fontWeight: '700' }}>Hide</Text></Pressable></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={s.badge}><Text style={s.badgeT}>{badgeText(p.label, p.brand)}</Text></View><View style={{ flex: 1 }} /><Pressable onPress={hide} accessibilityRole="button" accessibilityLabel={$t("app.components.PromoSlot.hide_promo", "Hide promo")} hitSlop={10} style={s.hide}><Text style={{ color: 'rgba(255,255,255,.85)', fontWeight: '700' }}>{$t("app.components.PromoSlot.hide", "Hide")}</Text></Pressable></View>
         <Text style={s.title}>{p.title}</Text>
         {p.body ? <Text style={s.body}>{p.body}</Text> : null}
         {p.url || p.deepLink ? <Pressable onPress={tap} style={s.cta} accessibilityRole="link"><Text style={{ fontWeight: '700', color: '#0E1838' }}>{p.cta || 'Open'}</Text></Pressable> : null}

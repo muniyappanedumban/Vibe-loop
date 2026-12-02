@@ -1,12 +1,13 @@
 """Social v2: comment edit/pin, Mood viewers + reactions, notification delete + paging, Hood (town) kick/ban."""
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select, delete, func
+from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.orm import Session
+from .leaving import away_ids
 from .db import get_db
 from . import models as M
 from .security import current_user, audit
-from .v2common import user_json
+from .v2common import shown_params, user_json
 
 router = APIRouter()
 
@@ -30,6 +31,12 @@ def pin_comment(cid: str, u: M.User = Depends(current_user), db: Session = Depen
     c = db.get(M.Comment, cid); p = db.get(M.Post, c.post_id) if c else None
     if not c or not p or c.held: raise HTTPException(404, "Comment not found")
     if p.author_id != u.id: raise HTTPException(403, "Only the post's author can pin comments")
+    from .routes_feed import comment_shown
+    try: comment_shown(db, c, u)
+    except HTTPException:
+        if not c.pinned: raise
+        c.pinned = False; db.commit()   # a pinned comment the author can't see any more can be taken down, unread
+        return {"id": c.id, "postId": c.post_id, "pinned": False, "text": "", "user": None, "hidden": True}
     was = bool(c.pinned)
     for other in db.scalars(select(M.Comment).where(M.Comment.post_id == p.id, M.Comment.pinned == True)): other.pinned = False  # noqa: E712
     c.pinned = not was; db.commit(); return comment_json(db, c, u)
@@ -67,18 +74,19 @@ def status_viewers(sid: str, u: M.User = Depends(current_user), db: Session = De
 
 # ---------- Notifications v2 ----------
 def _notice_json(n: M.Notice) -> dict:
-    return {"id": n.id, "module": n.module or "social", "kind": n.kind, "title": n.title, "body": n.body, "at": n.at, "read": n.read, "route": n.route, "params": n.params}
+    return {"id": n.id, "module": n.module or "social", "kind": n.kind, "title": n.title, "body": n.body, "at": n.at, "read": n.read, "route": n.route, "params": shown_params(n)}
 
 @router.get("/notices")
 def list_notices(before: int | None = Query(None, ge=0), kind: str | None = Query(None, max_length=20), limit: int = Query(30, ge=1, le=100),
-                 u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """Keyset paging: pass the last item's `at` as `before` to get the next page."""
+                 beforeId: str | None = Query(None, max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Keyset paging: pass the last item's `at` as `before` and its id as `beforeId` (several can share a millisecond)."""
     q = select(M.Notice).where(M.Notice.user_id == u.id)
     if kind == "unread": q = q.where(M.Notice.read == False)  # noqa: E712
     elif kind: q = q.where(M.Notice.kind == kind)
-    if before is not None: q = q.where(M.Notice.at < before)
-    rows = db.scalars(q.order_by(M.Notice.at.desc()).limit(limit + 1)).all()
-    return {"items": [_notice_json(n) for n in rows[:limit]], "nextBefore": rows[limit - 1].at if len(rows) > limit else None}
+    if before is not None: q = q.where(or_(M.Notice.at < before, and_(M.Notice.at == before, M.Notice.id < beforeId)) if beforeId else M.Notice.at < before)
+    rows = db.scalars(q.order_by(M.Notice.at.desc(), M.Notice.id.desc()).limit(limit + 1)).all()
+    from .duress import visible_notices; rows = visible_notices(db, u.id, rows)
+    return {"items": [_notice_json(n) for n in rows[:limit]], "nextBefore": rows[limit - 1].at if len(rows) > limit else None, "nextBeforeId": rows[limit - 1].id if len(rows) > limit else None}
 
 @router.delete("/notices/{nid}")
 def delete_notice(nid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -141,11 +149,12 @@ def list_members(tid: str, offset: int = Query(0, ge=0), limit: int = Query(50, 
     from .routes_chat import get_town
     t, mem = get_town(db, tid, u)
     if not mem: raise HTTPException(403, "Join this Hood to see its members")
+    from .leaving import hidden_from
     rank = case({"owner": 0, "admin": 1, "moderator": 2}, value=M.TownMember.role, else_=3)
     rows = db.scalars(select(M.TownMember).where(M.TownMember.town_id == t.id).order_by(rank, M.TownMember.at).offset(offset).limit(limit + 1)).all()
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({r.user_id for r in rows})))} if rows else {}
     total = db.scalar(select(func.count()).select_from(M.TownMember).where(M.TownMember.town_id == t.id))
-    return {"total": total, "items": [{"user": user_json(users[r.user_id]), "role": r.role, "at": r.at, "me": r.user_id == u.id} for r in rows[:limit] if r.user_id in users],
+    return {"total": total, "items": [{"user": user_json(users[r.user_id]), "role": r.role, "at": r.at, "me": r.user_id == u.id} for r in rows[:limit] if r.user_id in users and not hidden_from(u, users[r.user_id])],
             "nextOffset": offset + limit if len(rows) > limit else None}
 
 # ---------- Signature features (each behind an admin switch) ----------
@@ -170,7 +179,9 @@ def add_echo(pid: str, b: EchoIn, u: M.User = Depends(current_user), db: Session
     if not mf or mf.owner_id != u.id: raise HTTPException(400, "Upload the voice clip first")
     if mf.kind != "audio": raise HTTPException(400, "An Echo must be an audio clip")
     dur = mf.duration_sec or b.durationSec
-    if dur > ECHO_MAX_SEC + 0.5: raise HTTPException(400, f"Echoes are up to {ECHO_MAX_SEC} seconds")
+    from .user_app import setting
+    mx = int(setting(db, "limits.echoMaxSec", u) or ECHO_MAX_SEC)   # R96: admin value (default 10)
+    if dur > mx + 0.5: raise HTTPException(400, f"Echoes are up to {mx} seconds")
     if db.scalar(select(func.count()).select_from(M.Echo).where(M.Echo.post_id == p.id, M.Echo.by == u.id)) >= 3: raise HTTPException(429, "Up to 3 Echoes per post")
     e = M.Echo(post_id=p.id, by=u.id, url=b.url, duration_sec=int(round(dur))); db.add(e)
     if p.author_id != u.id: db.add(M.Notice(user_id=p.author_id, kind="reaction", title=f"{u.name} left an Echo on your Drop", body="10-second voice reaction", route="Comments", params={"id": p.id}))
@@ -179,7 +190,7 @@ def add_echo(pid: str, b: EchoIn, u: M.User = Depends(current_user), db: Session
 @router.get("/posts/{pid}/echoes")
 def list_echoes(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_feed import viewable_post, blocked_ids
-    _on(db, u, "echoes"); p = viewable_post(db, pid, u); blocked = blocked_ids(db, u)
+    _on(db, u, "echoes"); p = viewable_post(db, pid, u); blocked = away_ids(db, u)
     rows = [e for e in db.scalars(select(M.Echo).where(M.Echo.post_id == p.id).order_by(M.Echo.at.desc()).limit(100)) if e.by not in blocked]
     return [_echo_json(db, e, u) for e in rows]
 
@@ -214,6 +225,7 @@ def get_dial(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.put("/me/feed-dial")
 def put_dial(b: DialIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh; fresh(db, u)
     _on(db, u, "feedDial")
     old = (u.social or {}).get("feedDial") or {}
     boosts = old.get("boosts", True) if b.boosts is None else b.boosts

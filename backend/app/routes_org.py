@@ -1,3 +1,4 @@
+from typing import Annotated
 """Organisation workspace (HGV2-04, vlq #154; owner decision 11: built on the Advertiser business account).
 
 One business account (advertisers row) = one workspace. The workspace adds legal identity (CIN / Udyam / GSTIN, registered
@@ -21,6 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from .leaving import gone_for
 from .db import get_db
 from . import models as M
 from . import models_ads as A
@@ -100,7 +102,7 @@ def get_org(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 
 class LegalIn(BaseModel):
-    legalName: str = Field(min_length=2, max_length=160); address: str = Field(min_length=10, max_length=300)
+    legalName: str = Field(min_length=2, max_length=160); address: Annotated[__import__("app.india_types", fromlist=["INAddress"]).INAddress, Field(min_length=10)]
     cin: str | None = Field(default=None, max_length=21); udyam: str | None = Field(default=None, max_length=19); gstin: str | None = Field(default=None, max_length=15)
 
 @router.put("/org/legal")
@@ -150,18 +152,18 @@ def request_verify(b: VerifyIn, u: M.User = Depends(current_user), db: Session =
 
 
 class MemberIn(BaseModel):
-    handle: str = Field(min_length=2, max_length=60); role: str = Field(pattern="^(admin|manager|member|viewer|campaign_manager|creative_editor|analyst|lead_operator|billing_manager|read_only)$"); department: str | None = Field(default=None, max_length=60)
+    handle: str = Field(min_length=2, max_length=60); role: str = Field(default="member", pattern="^(admin|manager|member|viewer|campaign_manager|creative_editor|analyst|lead_operator|billing_manager|read_only)$"); department: str | None = Field(default=None, max_length=60)
 
 @router.post("/org/members")
 def invite(b: MemberIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     adv, org, role = my_org(db, u); _need(role)
     if b.role == "admin" and role != "owner": raise HTTPException(403, "Only the owner can add admins")
     from .v2common import find_by_handle
-    from .routes_trust import is_teen
     t = find_by_handle(db, b.handle)
-    if not t or t.suspended or (t.settings or {}).get("deletedAt"): raise HTTPException(404, "No such account")
+    if gone_for(u, t): raise HTTPException(404, "No such account")
     if t.id == adv.owner_id or t.id in org["members"]: raise HTTPException(409, "Already in this workspace")
-    if is_teen(t): raise HTTPException(400, "Organisation seats are for adults")
+    from .adult import is_known_adult
+    if not is_known_adult(t): raise HTTPException(400, "Organisation seats are for adults (this account has no confirmed age of 18 or more)")
     if b.department and b.department not in org["departments"]: raise HTTPException(400, "Unknown department")
     from .kvutil import kv_lock
     kv_lock(db, "org_lock", adv.id)   # serialise invites per workspace so parallel invites can't overshoot the seat limit

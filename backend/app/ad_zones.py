@@ -31,7 +31,7 @@ def clean(t: dict) -> dict:
     try: m = Zone(**{"strict": True, **z})
     except ValidationError as e: raise HTTPException(400, f"zone: {e.errors()[0]['msg']}")
     zd = {k: (sorted({s.upper() for s in v}) if k in ("states", "excludeStates") else sorted(set(v))) if isinstance(v, list) else v for k, v in m.model_dump().items()}
-    if not (zd["states"] or zd["pins"] or zd["excludeStates"] or zd["excludePins"]): return {k: v for k, v in t.items() if k != "zone"}
+    if not (zd["states"] or zd["pins"] or zd["excludeStates"] or zd["excludePins"] or zd.get("districts") or zd.get("excludeDistricts")): return {k: v for k, v in t.items() if k != "zone"}
     return {**t, "zone": zd}
 
 def where(u: M.User) -> tuple[str, str, str]:
@@ -43,7 +43,8 @@ def allowed(u: M.User, t: dict) -> bool:
     if not z: return True
     from .promotions import _zone_ok
     country, state, pin = where(u)
-    return _zone_ok(z, {c.upper() for c in t.get("countries") or []}, country, state, pin)
+    from .promotions import district_of
+    return _zone_ok(z, {c.upper() for c in t.get("countries") or []}, country, state, pin, district_of(u))
 
 def label(t: dict) -> dict | None:
     z = t.get("zone")
@@ -55,12 +56,14 @@ class EstimateIn(BaseModel): targeting: dict = {}
 
 @router.post("/business/campaigns/estimate")
 def estimate(b: EstimateIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .ads_auction import known_adult
     from .perms import STAFF_ROLES
     t = clean(dict(b.targeting or {}))
+    if not isinstance(t.get("countries", []), list) or any(str(c).upper() != "IN" for c in t.get("countries") or []): raise HTTPException(400, "Ads can target India only")   # R44 item 11, as validate_campaign
     n = 0
     for x in db.scalars(select(M.User).where(M.User.suspended.is_(False), M.User.role.not_in(STAFF_ROLES))):
         prof = x.profile or {}
-        if prof.get("teen"): continue  # estimates count adults only (teens never see adults-only ads; most ads are not shown to unknown ages)
+        if not known_adult(x): continue  # estimates count known adults only
         if t.get("countries") and (prof.get("country") or "").upper() not in {c.upper() for c in t["countries"]}: continue
         if allowed(x, t): n += 1
     shown = None if n < MIN_SHOWN else int(round(n, -2))

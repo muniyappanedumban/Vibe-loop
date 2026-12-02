@@ -1,3 +1,4 @@
+import { owned } from '../lib/ownedStore';
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { persist, createJSONStorage } from 'zustand/middleware';
@@ -7,13 +8,14 @@ import { SEED_LOOPS, SEED_TXNS, SEED_ASSETS, SEED_NOTICES, SEED_CLIPS, MEMBERS }
 import { uid, now, hash, HOUR, DAY } from '../lib/util';
 import { loopScore } from '../lib/score';
 import { bg, replaceLoop } from '../lib/sync';
+import { online } from '../lib/api';
 
 export const PLATFORM_FEE = 0.08; // shown before every transaction (PRD #163)
 
 type Settings = {
   pushLoops: boolean; pushReactions: boolean; pushEarnings: boolean; pushSystem: boolean; quietHours: boolean;
   biometric: boolean; mfa: boolean; whoCanJoin: 'invite' | 'request' | 'anyone'; defaultVisibility: 'public' | 'unlisted' | 'supporters';
-  aiEnabled: boolean; aiMonthlyCap: number; renderQuality: '720p' | '1080p' | '4K'; autosaveSec: number; language: string; minPayout: number; currency: 'INR' | 'USD' | 'EUR'; dark: boolean;
+  aiEnabled: boolean; aiMonthlyCap: number; renderQuality: '720p' | '1080p' | '4K'; autosaveSec: number; language: string; minPayout: number; currency: 'INR' | 'USD' | 'EUR'; dark: boolean; showSettingsSearch?: boolean;
 };
 type State = {
   onboarded: boolean; user: { name: string; handle: string; role: Role }; loops: Loop[]; txns: Txn[]; payouts: Payout[];
@@ -56,6 +58,7 @@ const initial = (): State => ({
   settings: { pushLoops: true, pushReactions: true, pushEarnings: true, pushSystem: true, quietHours: false, biometric: true, mfa: false, whoCanJoin: 'invite', defaultVisibility: 'unlisted', aiEnabled: true, aiMonthlyCap: 500, renderQuality: '1080p', autosaveSec: 15, language: 'Hinglish', minPayout: 500, currency: 'INR', dark: false },
 });
 
+const mine = owned<any>(() => useStore.getState().reset());
 export const useStore = create<State & Actions>()(persist(immer((set, get) => ({
   ...initial(),
   log: (action, detail) => set(s => { s.audit.unshift({ id: uid('au'), at: now(), actor: s.user.handle, action, detail }); }),
@@ -63,7 +66,7 @@ export const useStore = create<State & Actions>()(persist(immer((set, get) => ({
   createLoop: p => {
     const id = uid('loop');
     set(s => {
-      s.loops.unshift({ id, title: p.title, template: p.template, sizeLimit: Math.min(50, Math.max(8, p.sizeLimit)), minScore: p.minScore, windowHours: 24, members: MEMBERS.slice(0, 6), drafts: [p.draft], reactions: [], status: 'testing', openedAt: now(), notes: [], silent: false, paidOnly: !!p.paidOnly, dna: { mood: 'New', energy: 50, depth: 50, pace: 50 } });
+      s.loops.unshift({ id, title: p.title, template: p.template, sizeLimit: Math.min(50, Math.max(8, p.sizeLimit)), minScore: p.minScore, windowHours: 24, members: online() ? [] : MEMBERS.slice(0, 6), drafts: [p.draft], reactions: [], status: 'testing', openedAt: now(), notes: [], silent: false, paidOnly: !!p.paidOnly, dna: { mood: 'New', energy: 50, depth: 50, pace: 50 } });
       s.audit.unshift({ id: uid('au'), at: now(), actor: s.user.handle, action: 'loop.create', detail: p.title });
     });
     bg('POST', '/loops', { id, title: p.title, template: p.template, sizeLimit: p.sizeLimit, minScore: p.minScore, paidOnly: !!p.paidOnly, draft: p.draft }, replaceLoop);
@@ -131,6 +134,6 @@ export const useStore = create<State & Actions>()(persist(immer((set, get) => ({
   neverAgain: idea => set(s => { if (!s.neverIdeas.includes(idea)) s.neverIdeas.unshift(idea); }),
   saveBrief: (brief, out) => set(s => { s.briefs.unshift({ id: uid('b'), brief, at: now(), out }); s.audit.unshift({ id: uid('au'), at: now(), actor: s.user.handle, action: 'copilot.generate', detail: brief.slice(0, 40) }); }),
   reset: () => set(() => initial()),
-})), { name: 'vibeloop-v1', storage: createJSONStorage(() => AsyncStorage), partialize: s => ({ ...s, history: [], future: [] }) as any }));
+})), { name: 'vibeloop-v1', storage: createJSONStorage(() => AsyncStorage), ...mine, partialize: s => mine.partialize({ ...s, history: [], future: [] }) }));
 
 export const balanceOf = (s: State) => s.txns.reduce((a, t) => a + t.gross - t.fee, 0) - s.payouts.filter(p => p.status !== 'rejected').reduce((a, p) => a + p.amount, 0);

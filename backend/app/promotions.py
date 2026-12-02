@@ -90,9 +90,9 @@ class PromotionEvent(Base):
 
 
 # ---------------- input ----------------
-Country = Annotated[str, Field(pattern=r"^[A-Za-z]{2}$")]
-StateCode = Annotated[str, Field(pattern=r"^[A-Za-z]{2,4}$")]
+from .india_types import INCountry as Country, INState as StateCode   # R44 India only
 Pin = Annotated[str, Field(pattern=r"^[1-9][0-9]{5}$")]
+District = Annotated[str, Field(pattern=r"^[A-Z]{2}:[a-z0-9-]{1,80}$")]   # geo_india district id
 Screen = Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9]{0,39}$")]
 Hex = Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")]
 
@@ -109,6 +109,9 @@ class Seg(BaseModel):
 class Zone(BaseModel):
     strict: bool = False; states: list[StateCode] = Field(default_factory=list, max_length=60); pins: list[Pin] = Field(default_factory=list, max_length=2000)
     excludeStates: list[StateCode] = Field(default_factory=list, max_length=60); excludePins: list[Pin] = Field(default_factory=list, max_length=2000)
+    # R90: districts (geo_india ids "TN:coimbatore"), include and exclude; a viewer's district comes from their PIN (or profile.district)
+    districts: list[District] = Field(default_factory=list, max_length=800)
+    excludeDistricts: list[District] = Field(default_factory=list, max_length=800)
 class PromotionIn(BaseModel):
     brandId: str = Field(min_length=1, max_length=40); channel: str = Field(default="card", pattern="^(card|inapp)$")
     klass: str = Field(default="official", pattern="^(essential|official|internal|external|commercial)$"); priority: int = Field(default=0, ge=-100, le=1000)
@@ -134,6 +137,10 @@ def _validate(db: Session, b: PromotionIn) -> Brand:
     br = db.get(Brand, b.brandId)
     if not br or br.status != "active": _bad("Pick an active brand")
     if br.ownership == "own" and b.klass not in OWN_CLASSES: _bad("Own brands run as essential, official or internal — not as partner or sponsored")
+    if b.klass not in OWN_CLASSES:   # ONE LIST 1554: a paid or partner promotion never reads like a notice from us (title, text, button, brand name)
+        from .system_voice import impersonates
+        if (w := impersonates(b.title, b.text, b.cta.label if b.cta else None, br.name if br else None)):
+            _bad(f"A partner or sponsored promotion can't read like a VibeLoop notice (found “{w}”)")
     if br.ownership != "own" and b.klass in OWN_CLASSES: _bad("Partner and external brands run as external (labelled Partner) or commercial (labelled Sponsored), never as “From VibeLoop”")
     if b.cta and not (b.cta.deepLink or b.cta.url): _bad("The button needs a link: an in-app link (vibeloop://open/…) or an https address")
     if b.startAt and b.endAt and b.endAt <= b.startAt: _bad("endAt must be after startAt")
@@ -293,7 +300,12 @@ def act(pid: str, action: str, b: ActIn, a: M.User = Depends(MKT), db: Session =
     if action == "approve" and not b.publish: to = "approved"
     if action == "hold": p.held_from = "live" if cur in ("live", "scheduled") else cur
     if action == "release": to, p.held_from = (p.held_from if p.held_from in ("paused", "approved") else "live"), None
-    if to == "live" or action == "approve": _recheck(db, p)
+    if to == "live" or action == "approve":
+        _recheck(db, p)
+        if to in ("live", "scheduled") and isinstance(p.media, dict):
+            from .media_publish import goes_live
+            url = p.media.get("url"); mf = db.get(M.MediaFile, url[7:].split(".")[0]) if isinstance(url, str) and url.startswith("/media/") else None
+            goes_live(db, url, mf.owner_id if mf and mf.owner_id in (p.created_by, p.edited_by) else (p.edited_by or ""), "The promotion's media")      # the file of whoever made the content
     p.status, p.reason, p.updated_at = to, b.reason.strip()[:300], M.now_ms()
     _log(db, p, action, a, b.reason.strip()); db.commit(); return pj(p, a)
 
@@ -313,35 +325,54 @@ def reach(pid: str, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
 
 
 # ---------------- serving ----------------
-def _day(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc).strftime("%Y-%m-%d")
+def _day(ms: int) -> str: from .activity import today; return today(ms)      # an India day (was UTC: F-DAY)
 
 from .india_states import hit
 
-def _zone_ok(z: dict, countries: set, country: str, state: str, pin: str) -> bool:
+def district_of(u) -> str:
+    """The viewer's district id: profile.district if set, else looked up from their PIN (geo_india). "" when unknown."""
+    p = (getattr(u, "profile", None) or {})
+    if p.get("district"): return str(p["district"])
+    pin = str(p.get("pin") or "")
+    if not pin: return ""
+    from sqlalchemy.orm import object_session
+    db = object_session(u)
+    if db is None: return ""
+    k = ("geo_district", pin)
+    if k not in db.info:
+        from .geo_india import GeoPin
+        g = db.get(GeoPin, pin); db.info[k] = g.district_id if g else ""
+    return db.info[k]
+
+
+def _zone_ok(z: dict, countries: set, country: str, state: str, pin: str, district: str = "") -> bool:
     if hit(state, z.get("excludeStates")): return False
     if pin and pin in (z.get("excludePins") or []): return False
+    if district and district in (z.get("excludeDistricts") or []): return False
     strict = bool(z.get("strict"))
     if countries:
         if country:
             if country not in countries: return False
         elif strict: return False
-    inc_s, inc_p = z.get("states") or [], z.get("pins") or []
-    if inc_s or inc_p:
-        if state or pin:
-            if not (hit(state, inc_s) or (pin and pin in inc_p)): return False
+    inc_s, inc_p, inc_d = z.get("states") or [], z.get("pins") or [], z.get("districts") or []
+    if inc_s or inc_p or inc_d:
+        if state or pin or district:
+            if not (hit(state, inc_s) or (pin and pin in inc_p) or (district and district in inc_d)): return False
         elif strict: return False  # strict: nothing known to match → never served
     return True
 
 def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surface: str | None = None, screen: str | None = None, module: str = "glow") -> list[Promotion]:
     from .promo_settings import settings as promo_settings
     s = promo_settings(db)
-    if not s["enabled"] or s["killedAt"]: return []
+    from .first_release import no_ads
+    if no_ads() or not s["enabled"] or s["killedAt"]: return []
     now = M.now_ms(); day = _day(now)
     rows = [p for p in db.scalars(select(Promotion).where(Promotion.channel == channel, Promotion.status == "live")) if effective(p, now) == "live"]
     if channel == "card": rows = [p for p in rows if surface in (p.surfaces or [])]
     else: rows = [p for p in rows if module in (p.modules or []) and (not p.screens or screen in p.screens)]
     if not rows: return []  # the usual case stops here: two small reads
-    prof = u.profile or {}; teen = bool(prof.get("teen")); adult = bool(prof.get("birthDate")) and not teen
+    from .adult import is_known_adult
+    prof = u.profile or {}; teen = bool(prof.get("teen")); adult = is_known_adult(u)
     country = (prof.get("country") or "").upper()
     brands_ok = set(db.scalars(select(Brand.id).where(Brand.id.in_({p.brand_id for p in rows}), Brand.status == "active")))
     # cards: capped by how often the server showed it; in-app: by how often the app really drew it (it is offered on every screen change)
@@ -353,8 +384,9 @@ def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surfa
         if p.brand_id not in brands_ok or not s["formats"].get("toast" if p.format.startswith("toast") else p.format, True): continue
         seg = p.segment or {}
         if seg.get("adultsOnly") and not adult: continue  # needs a known adult, like business ads
-        if teen and (not seg.get("includeTeens", True) or p.format == "fullscreen"): continue
-        if not _zone_ok(p.zone or {}, set(seg.get("countries") or []), country, state, pin): continue
+        if teen and not seg.get("includeTeens", True): continue
+        if not adult and (p.format == "fullscreen" or not p.skippable): continue   # what fills the screen or can't be skipped needs a known adult
+        if not _zone_ok(p.zone or {}, set(seg.get("countries") or []), country, state, pin, district_of(u)): continue
         if counts.get(p.id, 0) >= p.per_user_daily: continue
         if not p.skippable:
             if not s["nonSkippable"] or p.max_sec > s["maxNonSkipSec"]: continue

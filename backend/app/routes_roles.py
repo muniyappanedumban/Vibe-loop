@@ -98,7 +98,8 @@ class AssignIn(BaseModel): name: str = Field(min_length=3, max_length=31)
 @router.post("/admin/users/{uid}/custom-role")
 def assign_custom_role(uid: str, b: AssignIn, u: M.User = Depends(owner_only), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change"))):
     t = db.get(M.User, uid)
-    if not t or t.role == "owner" or t.id == u.id: raise HTTPException(404, "User not found")
+    from .review_account import marked
+    if not t or t.role == "owner" or t.id == u.id or marked(db, t.id): raise HTTPException(404, "User not found")
     if not db.get(M.KV, (CUSTOM_NS, f"def:{b.name}")): raise HTTPException(404, "No such role")
     t.role = "custom"
     from .kvutil import kv_put

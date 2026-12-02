@@ -21,18 +21,30 @@ LABEL = {"subscription": "Backstage Pass", "membership": "Membership", "product"
          "ad_topup": "Ad wallet top-up", "coaching": "Coaching session", "service": "VibeLoop services"}
 # Where the person starts again after a failed / expired payment (app route names; the web portal maps ad_topup itself).
 RESTART = {"subscription": "Money", "membership": "Money", "product": "Money", "tip": "Money", "gift": "Money", "ad_topup": "BusinessBilling", "coaching": "Earnings", "service": "Money"}
-STATE = {"created": "pending", "paid": "paid", "failed": "failed", "refunded": "refunded", "voided": "cancelled"}
+STATE = {"created": "pending", "creating": "pending", "unknown": "pending", "paid": "paid", "failed": "failed", "refunded": "refunded", "voided": "cancelled"}
 PENDING_TTL_MS = 24 * 3_600_000  # hosted links are not re-offered after a day; start again instead
 
 
+def status_note(o: M.Order) -> str | None:
+    age = M.now_ms() - o.at; real = not (o.provider_ref or "").startswith("sbx_")
+    if o.status not in ("creating", "unknown") and not (o.status == "created" and real and age > PENDING_TTL_MS): return None
+    if o.status != "created" and age < 2 * PENDING_TTL_MS: return "We're still confirming this payment. If money left your account, don't pay again: check here first."
+    return (f"We couldn't confirm this payment automatically. Contact support@dendo.store with {o.id}. If money left your account, "
+            "our team will check it and either complete the order or have it returned.")
+
+
 def order_json(o: M.Order, full: bool = False) -> dict:
+    from .first_release import open_link
     state = STATE.get(o.status, o.status)
-    if state == "pending" and M.now_ms() - o.at > PENDING_TTL_MS: state = "expired"
+    sandbox = (o.provider_ref or "").startswith("sbx_")
+    # A real link is "expired" only once the gateway says so (pay_orders.sweep): until then it might still have been paid.
+    if o.status == "created" and sandbox and M.now_ms() - o.at > PENDING_TTL_MS: state = "expired"
     d = {"id": o.id, "kind": o.kind, "label": LABEL.get(o.kind, o.kind.replace("_", " ").title()), "amount": o.amount, "currency": o.currency,
          "status": state, "testMode": bool(o.test_mode), "at": o.at, "paidAt": o.paid_at,
-         "canRetry": state == "pending" and bool(o.pay_url), "restartRoute": RESTART.get(o.kind)}
+         "canRetry": state == "pending" and o.status == "created" and bool(open_link(o.pay_url)) and M.now_ms() - o.at <= PENDING_TTL_MS, "restartRoute": RESTART.get(o.kind)}
     if full:
-        d.update({"provider": o.provider, "providerRef": o.provider_ref, "note": o.note or "",
+        d.update({"statusNote": status_note(o), "providerRef": o.provider_ref,   # ONE LIST 684: no gateway name in the person's own view
+                  "note": o.note or "",
                   # What the payer paid; the creator/platform split is internal and not a tax invoice (GST invoices: ads → /business/invoices).
                   "receipt": {"number": f"RCPT-{o.id.removeprefix('ord_').upper()}", "paidTotal": o.amount if state in ("paid", "refunded") else 0,
                               "isTaxInvoice": False} if state in ("paid", "refunded") else None,
@@ -62,10 +74,79 @@ def my_order(oid: str, u: M.User = Depends(current_user), db: Session = Depends(
     return order_json(own(db, u, oid), full=True)
 
 
+CHECK_GAP_MS = 10_000
+
+@router.post("/me/orders/{oid}/check")
+def check_again(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """"Check again": asks the gateway (at most once every 10 s per order, and only where pay_orders.may_ask allows); otherwise the stored status."""
+    from . import pay_orders as PO
+    from .kvutil import kv_lock
+    o = own(db, u, oid)
+    if o.status in PO.OPEN and PO.may_ask(db, o):
+        k = kv_lock(db, "paycheck", o.id); now = M.now_ms()
+        if now - (k.value or {}).get("at", 0) >= CHECK_GAP_MS:
+            k.value = {"at": now}; db.commit(); o, _ = PO.check(db, oid, u.handle)
+    k = db.get(M.KV, ("paycheck", oid), populate_existing=True); at = k.value.get("at") if k else None
+    db.commit(); return {**order_json(own(db, u, oid), full=True), "checkedAt": at}
+
+
 @router.post("/me/orders/{oid}/retry")
 def retry(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Re-open the same order's checkout. Never creates a second order or charge."""
+    from .first_release import payments_closed; payments_closed()
     o = own(db, u, oid); d = order_json(o)
     if d["status"] == "paid": raise HTTPException(409, "Already paid — nothing to retry")
     if not d["canRetry"]: raise HTTPException(409, "This payment can't be reopened. Start again from where you were buying.")
     return {"orderId": o.id, "payUrl": o.pay_url, "testMode": bool(o.test_mode)}
+
+
+# ---------------------------------------------------------------- R67 part 3: the payer's own receipts, tax invoices and credit notes (vibeloop5)
+# Built only from verified records: an order the provider confirmed (paid / refunded), its GST snapshot taken when the sale was booked
+# (journal._gst, ref "sale:<order>"), and the credit notes taken when a refund was COMPLETED (ref "refund:<refund>"). Nothing is
+# recomputed with today's rates, nothing is editable, and a test-mode order is never shown as a tax invoice.
+def _doc(db: Session, o: M.Order, full: bool, taxed: set | None = None) -> dict:
+    from .gst import TaxSnapshot, settings
+    from . import models_recon as RR
+    snap = db.scalar(select(TaxSnapshot).where(TaxSnapshot.ref == f"sale:{o.id}")) if taxed is None else None
+    tax_inv = (bool(snap) if taxed is None else f"sale:{o.id}" in taxed) and not o.test_mode
+    d = {"id": f"RCPT-{o.id.removeprefix('ord_').upper()}", "orderId": o.id, "kind": o.kind, "label": LABEL.get(o.kind, o.kind), "amount": o.amount,
+         "currency": o.currency, "paidAt": o.paid_at, "status": STATE.get(o.status, o.status), "taxDetails": tax_inv,
+         # Not a GST tax invoice yet (vibeloop2 read): GST needs a consecutive per-financial-year serial taken when the sale is booked. Until
+         # that series exists (and the CA confirms it), this is a receipt with tax details, never called a tax invoice and never given an INV- number.
+         "taxInvoice": False, "document": "Receipt with tax details" if tax_inv else "Receipt", "testMode": bool(o.test_mode)}
+    from .gst_series import number_for
+    no = number_for(db, f"sale:{o.id}") if tax_inv else None
+    if no: d["taxInvoice"], d["document"] = True, "Tax invoice"       # R82: only with a number from the owner's series
+    if not full: return d
+    s = settings(db)
+    if tax_inv:
+        d["tax"] = {"supplier": {"legalName": s["legalName"], "gstin": s["gstin"], "stateCode": s["stateCode"], "address": s["address"]},
+                    "placeOfSupply": snap.place_of_supply, "taxable": snap.taxable, "rateBps": snap.rate_bps, "cgst": snap.cgst, "sgst": snap.sgst,
+                    "igst": snap.igst, "total": snap.gross, "number": no}   # R82 series number, or None while numbering is off
+    refunds = db.scalars(select(RR.Refund).where(RR.Refund.order_id == o.id, RR.Refund.status == "processed").order_by(RR.Refund.id)).all()
+    notes = {t.ref: t for t in db.scalars(select(TaxSnapshot).where(TaxSnapshot.ref.in_([f"refund:{r.id}" for r in refunds] or [""])))}
+    d["creditNotes"] = [{"number": number_for(db, f"refund:{r.id}"), "ref": f"RFND-{r.id.upper()}", "refundId": r.id, "amount": r.amount,
+                         **({"taxable": -notes[f"refund:{r.id}"].taxable, "tax": -(notes[f"refund:{r.id}"].cgst + notes[f"refund:{r.id}"].sgst + notes[f"refund:{r.id}"].igst)}
+                            if f"refund:{r.id}" in notes else {})} for r in refunds]
+    return d
+
+
+@router.get("/me/invoices")
+def my_invoices(limit: int = Query(50, ge=1, le=100), before: str | None = Query(None, max_length=80, pattern=r"^\d{1,15}:[\w-]{1,60}$"), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The person's receipts: every order of theirs the provider confirmed (paid or later refunded), newest first."""
+    q = select(M.Order).where(M.Order.user_id == u.id, M.Order.status.in_(("paid", "refunded")), M.Order.paid_at.isnot(None))
+    if before is not None:                                             # cursor "<paidAt>:<orderId>": ties on paidAt are never skipped
+        from sqlalchemy import and_, or_
+        t, bid = before.split(":", 1); t = int(t)
+        q = q.where(or_(M.Order.paid_at < t, and_(M.Order.paid_at == t, M.Order.id < bid)))
+    rows = db.scalars(q.order_by(M.Order.paid_at.desc(), M.Order.id.desc()).limit(limit)).all()
+    from .gst import TaxSnapshot
+    taxed = set(db.scalars(select(TaxSnapshot.ref).where(TaxSnapshot.ref.in_([f"sale:{o.id}" for o in rows] or [""]))))   # one query, not one per order
+    return {"items": [_doc(db, o, False, taxed) for o in rows], "next": f"{rows[-1].paid_at}:{rows[-1].id}" if len(rows) == limit else None}
+
+
+@router.get("/me/invoices/{oid}")
+def my_invoice(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    o = db.get(M.Order, oid)
+    if not o or o.user_id != u.id or o.status not in ("paid", "refunded") or not o.paid_at: raise HTTPException(404, "Receipt not found")
+    return _doc(db, o, True)

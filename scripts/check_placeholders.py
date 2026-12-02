@@ -22,6 +22,7 @@ RULES = [
 ALLOW = {
     ("backend/app/public_site.py", "coming-soon"): "honest store-link fallback when PLAY_URL is unset",
     ("backend/app/seed_v5.py", "coming-soon"): "seeded Get-the-Apps page: iPhone build not released",
+    ("mobile/src/screens/GamesHub.tsx", "coming-soon"): "games list marks a game that is not built yet (g.built false), from the Mac line",
     ("mobile/src/screens/Studio.tsx", "coming-soon"): "NotReady notice for AR lenses (no face detection in build)",
     ("mobile/src/screens/StudioHub.tsx", "coming-soon"): "comment describing the NotReady convention",
 }

@@ -1,5 +1,6 @@
 // Memeforge (VibeMeme, STUDIO-023): your own photo + top and bottom text, posted as a normal Drop whose text lines are
 // canvas stickers (PUT /posts/{id}/canvas). Original assets only — no celebrity, film or other-platform templates.
+import { t as $t } from '../lib/config';
 import React, { useState } from 'react';
 import { View, Text, Image } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -33,17 +34,17 @@ export function MemeMaker({ navigation }: any) {
   const w = 340; const h = photo ? Math.min(460, Math.max(240, (w * photo.h) / photo.w)) : 300;
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title="Meme Maker" sub="Your photo, your words" />
+      <Header title={$t("app.screens.MemeMaker.meme_maker", "Meme Maker")} sub={$t("app.screens.MemeMaker.your_photo_your_words", "Your photo, your words")} />
       <Card style={{ padding: 0, overflow: 'hidden', alignItems: 'center' }} onPress={photo ? undefined : pick}>
         {photo ? <View style={{ width: '100%', height: h }}><Image source={{ uri: photo.uri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" /><CanvasText stickers={stickers} /></View>
-          : <View style={{ height: h, alignItems: 'center', justifyContent: 'center' }}><Text style={T.h3}>Pick one of your photos</Text><Text style={T.small}>Tap here</Text></View>}
+          : <View style={{ height: h, alignItems: 'center', justifyContent: 'center' }}><Text style={T.h3}>{$t("app.screens.MemeMaker.pick_one_of_your_photos", "Pick one of your photos")}</Text><Text style={T.small}>{$t("app.screens.MemeMaker.tap_here", "Tap here")}</Text></View>}
       </Card>
-      {photo ? <Btn small kind="ghost" title="Change photo" icon="image" style={{ alignSelf: 'flex-end', marginTop: 6 }} onPress={pick} /> : null}
-      <Field label={`Top text (${top.length}/${MAX})`} value={top} onChangeText={v => setTop(v.slice(0, MAX))} placeholder="WHEN THE CHAI IS JUST RIGHT" />
-      <Field label={`Bottom text (${bottom.length}/${MAX})`} value={bottom} onChangeText={v => setBottom(v.slice(0, MAX))} placeholder="AND THE BISCUIT DOESN'T BREAK" />
+      {photo ? <Btn small kind="ghost" title={$t("app.screens.MemeMaker.change_photo", "Change photo")} icon="image" style={{ alignSelf: 'flex-end', marginTop: 6 }} onPress={pick} /> : null}
+      <Field label={`Top text (${top.length}/${MAX})`} value={top} onChangeText={v => setTop(v.slice(0, MAX))} placeholder={$t("app.screens.MemeMaker.when_the_chai_is_just_right", "WHEN THE CHAI IS JUST RIGHT")} />
+      <Field label={`Bottom text (${bottom.length}/${MAX})`} value={bottom} onChangeText={v => setBottom(v.slice(0, MAX))} placeholder={$t("app.screens.MemeMaker.and_the_biscuit_doesn_t_break", "AND THE BISCUIT DOESN'T BREAK")} />
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{COLORS.map(c => <Chip key={c} label={c === '#FFFFFF' ? 'White' : c === '#FFE14D' ? 'Yellow' : 'Mint'} active={color === c} onPress={() => setColor(c)} />)}</View>
       <Btn title={busy ? 'Posting…' : 'Post meme'} icon="send" disabled={busy || !photo || !online() || (!top.trim() && !bottom.trim())} onPress={post} />
-      <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>Use your own photos. Memes of real people need their consent; film stills and other apps' content aren't allowed.</Text>
+      <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.screens.MemeMaker.use_your_own_photos_memes_of_real_people", "Use your own photos. Memes of real people need their consent; film stills and other apps' content aren't allowed.")}</Text>
     </Screen>{toast}</View>
   );
 }

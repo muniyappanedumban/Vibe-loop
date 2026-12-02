@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { latestOnly, once } from './loadGuard';
 import { ApiError } from './api';
 
 /** Loads data with loading / error / retry states. `reload` re-runs the loader. */
@@ -8,15 +9,21 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   const [loading, setLoading] = useState(true);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const run = useCallback(fn, deps);
+  const guard = useRef(latestOnly()).current;
   const reload = useCallback(() => {
-    setLoading(true); setError(null);
-    run().then(d => setData(d)).catch(e => setError(e instanceof ApiError ? e : new ApiError(String(e), 0))).finally(() => setLoading(false));
-  }, [run]);
-  useEffect(() => { reload(); }, [reload]);
+    const n = guard.next(); setLoading(true); setError(null);
+    run().then(d => { if (guard.current(n)) setData(d); })
+      .catch(e => { if (guard.current(n)) setError(e instanceof ApiError ? e : new ApiError(String(e), 0)); })
+      .finally(() => { if (guard.current(n)) setLoading(false); });
+  }, [run, guard]);
+  // A new key (another campaign, another filter) never shows the previous key's data while it loads.
+  useEffect(() => { setData(null); reload(); }, [reload]);
+  useEffect(() => { guard.start(); return () => guard.stop(); }, [guard]);      // not a one-way stop: StrictMode remounts
   return { data, error, loading, reload, setData };
 }
 
-export function Loading({ label = 'Loading…' }: { label?: string }) {
+export function Loading({ label = 'Loading…', rows = 0 }: { label?: string; rows?: number }) {
+  if (rows > 0) return <div className="skel" role="status" aria-live="polite" aria-label={label}><span className="skel__row skel__row--wide" aria-hidden="true" />{Array.from({ length: rows }, (_, i) => <span key={i} className="skel__row" aria-hidden="true" />)}</div>;
   return <div className="state" role="status" aria-live="polite"><span className="spin" aria-hidden="true" />{label}</div>;
 }
 export function ErrorBox({ error, retry }: { error: ApiError | Error; retry?: () => void }) {
@@ -30,18 +37,22 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 /** Renders loading / error / content for a useLoad result. */
 export function Gate<T>({ q, children }: { q: { data: T | null; error: ApiError | null; loading: boolean; reload: () => void }; children: (d: T) => ReactNode }) {
   if (q.error) return <ErrorBox error={q.error} retry={q.reload} />;
-  if (q.loading && q.data == null) return <Loading />;
-  return q.data == null ? null : <>{children(q.data)}</>;
+  if (q.loading && q.data == null) return <Loading rows={5} />;      // the shape of the list or dashboard, not a lone spinner
+  return q.data == null ? null : <div data-mscreen="Gate" style={{ display: 'contents' }}>{children(q.data)}</div>;
 }
 
 /** Runs an action with busy + error state; returns true on success. */
 export function useAction() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const single = useRef(once()).current;      // a second press while the first runs is ignored, even before the button re-renders as disabled
   const run = useCallback(async (f: () => Promise<unknown>) => {
-    setBusy(true); setErr(null);
-    try { await f(); return true; } catch (e) { setErr(e instanceof Error ? e.message : String(e)); return false; } finally { setBusy(false); }
-  }, []);
+    const r = await single(async () => {
+      setBusy(true); setErr(null);
+      try { await f(); return true; } catch (e) { setErr(e instanceof Error ? e.message : String(e)); return false; } finally { setBusy(false); }
+    });
+    return r.ran ? r.value : false;
+  }, [single]);
   return { busy, err, run, setErr };
 }
 export const FormError = ({ err }: { err: string | null }) => err ? <p className="form-err" role="alert">{err}</p> : null;
@@ -51,10 +62,17 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 }
 
 const STATUS_TONE: Record<string, string> = { draft: 'muted', pending: 'warn', changes: 'warn', rejected: 'bad', approved: 'ok', active: 'ok', paused: 'warn',
-  completed: 'muted', cancelled: 'muted', verified: 'ok', unverified: 'warn', suspended: 'bad' };
+  completed: 'muted', cancelled: 'muted', archived: 'muted', verified: 'ok', unverified: 'warn', suspended: 'bad' };
 const STATUS_TEXT: Record<string, string> = { pending: 'In review', changes: 'Changes requested', approved: 'Approved · scheduled', active: 'Running' };
 export const Status = ({ s }: { s: string }) => <span className={`pill pill--${STATUS_TONE[s] ?? 'muted'}`}>{STATUS_TEXT[s] ?? s.replace(/_/g, ' ')}</span>;
 
 export function Stat({ label, value, note }: { label: string; value: ReactNode; note?: string }) {
   return <div className="stat"><span className="stat__label">{label}</span><span className="stat__value">{value}</span>{note && <span className="stat__note">{note}</span>}</div>;
+}
+
+/** Copy a reference (campaign ID, invoice or ticket number) for support. Shows "Copied" briefly (R72 CopiedChip motions move it). */
+export function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
+  const [done, setDone] = useState(false);
+  const copy = () => { navigator.clipboard?.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1500); }).catch(() => undefined); };
+  return <span className="copy"><button type="button" className="btn btn--link btn--sm" onClick={copy} aria-label={`${label}: ${text}`}>{label}</button>{done ? <span className="copied" role="status">Copied</span> : null}</span>;
 }
