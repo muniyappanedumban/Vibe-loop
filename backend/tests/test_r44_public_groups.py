@@ -74,6 +74,9 @@ ALLOW = {
     "routes_loop_extras.py:forget_member": "Loop members, taken OUT",
     "routes_loop_extras.py:leave": "Loop members, taken OUT",
     "seed.py:seed_v2": "demo data",
+    "competitions.py:join": "a competition team roster (R78), not a chat group: no chat, no ban list. Blocked pairs are kept apart by join's blocked_between over the team and by _seed's _blocked_pair",
+    "competitions.py:leave": "R78 team roster, taken OUT",
+    "competitions.py:erase": "R78 team roster, the erased person taken OUT",
 }
 
 
