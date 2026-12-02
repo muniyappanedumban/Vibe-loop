@@ -65,7 +65,17 @@ def away_sql(col, uid: str):
     from sqlalchemy import and_
     E = M.Edge
     return and_(col.not_in(select(E.target).where(E.user_id == uid, E.kind == "block")), col.not_in(select(E.user_id).where(E.target == uid, E.kind == "block")),
-                col.not_in(select(M.KV.key).where(M.KV.ns.in_((LIST, DEACT)), M.KV.key != uid)))
+                col.not_in(select(M.KV.key).where(M.KV.ns.in_((LIST, DEACT)), M.KV.key != uid)),
+                col.not_in(_scheduled(uid)))     # vibeloop5: pending_deletion's scheduled part asked itself, so a row the list hook missed (raw SQL, old rows) is still hidden
+
+
+def _scheduled(uid: str):
+    """pending_deletion_ids()'s scheduled deletions, in SQL: a scheduled deletion request, a truthy deleteAt, no deletedAt; never uid."""
+    from sqlalchemy import and_, or_
+    d = M.User.settings["deleteAt"].as_string(); gone = M.User.settings["deletedAt"].as_string()
+    return (select(M.PrivacyRequest.user_id).join(M.User, M.User.id == M.PrivacyRequest.user_id)
+            .where(M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status == "scheduled", M.PrivacyRequest.user_id != uid,
+                   d.is_not(None), d.not_in(("0", "false", "", "0.0")), or_(gone.is_(None), gone.in_(("0", "false", ""))) ))
 
 
 def away_ids(db: Session, me) -> set[str]:

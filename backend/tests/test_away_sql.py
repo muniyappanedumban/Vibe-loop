@@ -64,3 +64,15 @@ def test_tag_counts_leave_them_out(client, world):
 def test_bootstrap_creators_leave_them_out(client, world):
     t = client.get("/bootstrap", headers=world).text
     assert not [x for x in HIDDEN if f'"{x}"' in t and f"@{x}{WORD}" in t], "bootstrap lists a hidden creator"
+
+
+def test_scheduled_deletion_hidden_even_without_a_list_row(world):
+    """vibeloop5: a scheduled deletion that the list hook missed (raw SQL, old rows) is still hidden, as pending_deletion_ids() hid it."""
+    from sqlalchemy import text
+    with SessionLocal() as db:
+        db.merge(M.User(id="usr_awraw", email="awraw@t.example", handle="@awraw", name="raw", role="user", password_hash="!x")); db.flush()
+        db.add(M.PrivacyRequest(user_id="usr_awraw", kind="deletion", status="scheduled")); db.commit()
+        db.execute(text("UPDATE users SET settings = CAST(:s AS JSON) WHERE id = 'usr_awraw'"), {"s": '{"deleteAt": 99999999999999}'}); db.commit()   # behind the ORM's back
+        assert db.get(M.KV, (LIST, "usr_awraw")) is None
+        kept = set(db.scalars(select(M.User.id).where(away_sql(M.User.id, ME))))
+        assert "usr_awraw" not in kept and "usr_awraw" in set(db.scalars(select(M.User.id).where(away_sql(M.User.id, "usr_awraw"))))
