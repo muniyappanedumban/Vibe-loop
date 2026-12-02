@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { Icon, IconName } from '../components/Icon';
 import { C, PRISM, VIVID } from '../theme/tokens';
-import { useConfig } from '../lib/config';
+import { useConfig, useStrings } from '../lib/config';
 import { NAV } from '../theme/applyTheme';
 import { FloatDock } from '../components/FloatDock';
 
@@ -17,7 +17,7 @@ const ICONS: Record<string, { icon: IconName; label: string }> = {
 };
 
 export function TabBar({ state, navigation }: BottomTabBarProps) {
-  const ins = useSafeAreaInsets(); const { width } = useWindowDimensions(); const compact = width < 380; const strings = useConfig(s => s.cfg.languages.strings); const cfgNav = useConfig(s => s.cfg.nav.social);
+  const ins = useSafeAreaInsets(); const { width } = useWindowDimensions(); const compact = width < 380; const strings = useStrings(); const cfgNav = useConfig(s => s.cfg.nav.social);
   if (NAV.social === 'dock') return (
     <FloatDock primary={C.lime} ink={C.ink} muted={C.inkSoft} canvas={C.bg} surface={C.surface} items={state.routes.map((r, i) => {
       const focused = state.index === i; const base = ICONS[r.name] ?? { icon: 'home' as IconName, label: r.name };

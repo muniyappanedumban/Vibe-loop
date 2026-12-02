@@ -3,7 +3,7 @@ import { visibleSections } from '../lib/creatorGrowth';
 import { sectionOn } from '../lib/sectionSwitches';
 import { CollapsibleSection, SectionsToolbar } from '../components/Collapsible';
 import { Fx, useMotion } from '../lib/motion';
-import { useConfig, useLimit } from '../lib/config';
+import { useConfig, useLimit, useStrings } from '../lib/config';
 import { openLink } from '../lib/guard';
 import { switchModule } from '../components/ModuleSwitch';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -213,7 +213,7 @@ export function SettingsHub({ navigation }: any) {
   const safeOn = useConfig(x => x.cfg.features.vibeSafe === true);   // OFF by default
   const liteOn = useConfig(x => vibeLiteOn(x.cfg.features)); useEffect(() => { if (liteOn) loadVibeLite(); else restoreIfOff(false); }, [liteOn]);   // switch off by VibeLoop → the person's own settings come back   // OFF by default
   const feats = useConfig(c => c.cfg.features);
-  const menuCfg = useConfig(c => (c.cfg as any).menus?.settings) as any[] | undefined; const strings = useConfig(c => (c.cfg as any).languages?.strings) as Record<string, string> | undefined;
+  const menuCfg = useConfig(c => (c.cfg as any).menus?.settings) as any[] | undefined; const strings = useStrings();
   const cfgRoutes = new Set((menuCfg ?? []).filter((x: any) => x.route).map((x: any) => x.route)); const keep = (r: string) => !menuCfg?.length || !cfgRoutes.has(r);
   return (
     <Screen>
