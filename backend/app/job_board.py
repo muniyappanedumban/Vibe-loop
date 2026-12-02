@@ -72,9 +72,9 @@ def _adult_writer(u: M.User):
     assert_not_restricted(u)
 
 
-def _away(db: Session, u: M.User) -> set[str]:
-    from .leaving import away_ids
-    return away_ids(db, u)
+def _away(db: Session, u: M.User):
+    from .leaving import Away
+    return Away(db, u.id)
 
 
 def _visible_owner(db: Session, u: M.User, owner_id: str) -> bool:
@@ -130,8 +130,8 @@ def browse(district: str | None = Query(None, max_length=90), kind: str | None =
     if district: q = q.where(M.JobPost.district == district)
     if kind: q = q.where(M.JobPost.kind == kind)
     if cursor: q = q.where(M.JobPost.created_at < cursor)
-    away = _away(db, u)
-    if away: q = q.where(M.JobPost.owner_id.not_in(away))
+    from .leaving import away_sql
+    q = q.where(away_sql(M.JobPost.owner_id, u.id))
     got = db.scalars(q.order_by(M.JobPost.created_at.desc()).limit(PAGE)).all()
     from .leaving import gone_for
     owners = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({j.owner_id for j in got} or {""})))}   # one query for the page
@@ -232,6 +232,7 @@ def applications(jid: str, u: M.User = Depends(current_user), db: Session = Depe
     if not j or j.owner_id != u.id: raise HTTPException(404, "Job not found")
     away = _away(db, u)
     rows = db.scalars(select(M.JobApplication).where(M.JobApplication.job_id == jid, M.JobApplication.status != "withdrawn").order_by(M.JobApplication.at.desc()).limit(500)).all()
+    away.load(a.applicant_id for a in rows)
     return {"items": [_app_json(a, contact=True) for a in rows if a.applicant_id not in away]}
 
 

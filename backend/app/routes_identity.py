@@ -204,7 +204,7 @@ def lookup(handle: str, u: M.User = Depends(current_user), db: Session = Depends
     t = find_by_handle(db, handle)
     if not t or t.suspended or not (t.verified or t.id == u.id): raise HTTPException(404, "No one with that @ID")
     from .v2common import pending_deletion_ids
-    if t.id != u.id and t.id in pending_deletion_ids(db): raise HTTPException(404, "No one with that @ID")   # deletion waiting: as if gone
+    if t.id != u.id and t.id in __import__("app.v2common", fromlist=["pending"]).pending(db): raise HTTPException(404, "No one with that @ID")   # deletion waiting: as if gone
     friends = are_friends(db, u.id, t.id)
     from .leaving import hidden_from
     if hidden_from(u, t) and not friends: raise HTTPException(404, "No one with that @ID")

@@ -86,7 +86,7 @@ def spark_viewers(sid: str, u: M.User = Depends(current_user), db: Session = Dep
     if not s or s.author_id != u.id: raise HTTPException(404, "Blink not found")
     rows = db.execute(select(M.SparkView, M.User).join(M.User, M.User.id == M.SparkView.viewer_id).where(M.SparkView.spark_id == s.id).order_by(M.SparkView.at.desc()).limit(500)).all()
     from .leaving import away_ids
-    hide = away_ids(db, u)   # blocked since, by either: neither is shown to the other
+    hide = __import__("app.leaving", fromlist=["Away"]).Away(db, u).load(usr.id for _, usr in rows)   # blocked since, by either: neither is shown to the other
     return [{"user": user_json(usr), "viewedAt": v.at} for v, usr in rows if usr.id not in hide]
 
 def view_counts(db: Session, ids: list[str]) -> dict:
@@ -191,6 +191,8 @@ class HiddenAuthors:
         priv = set(db.scalars(select(M.User.id).where(M.User.id.in_(ids), private_rows()))) - {me.id}
         if priv: priv -= set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == me.id, M.Edge.kind == "follow", M.Edge.target.in_(priv))))
         for i in ids: self.known[i] = i in going or i in priv
+        from .v2common import pending
+        pending(db).load(ids)          # can_see asks pending(db) about the same authors next: warmed here, no query per post
         return self
 
     def __contains__(self, i) -> bool:

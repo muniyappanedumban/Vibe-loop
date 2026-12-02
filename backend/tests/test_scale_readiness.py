@@ -12,6 +12,9 @@ from app import models as M
 from app.db import SessionLocal, engine
 from app.security import make_access
 
+import os
+SERIAL = pytest.mark.skipif(int(os.environ.get("PYTEST_XDIST_WORKER_COUNT", "1") or 1) > 1,
+                            reason="query counts compare two measurements of a shared database: other xdist workers write between them; run this file with -n 0")
 N = 12          # rows added: an N+1 would add >= N queries
 SLACK = 2       # allowed wobble (a cache filled on one side, a lazy config read); far below N
 
@@ -56,6 +59,7 @@ HOT = ["/feed/v2", "/feed/v2?mode=trending", "/feed/v2?mode=circle", "/bootstrap
        "/search/v2?q=scale&type=all", "/notices"]
 
 
+@SERIAL
 def test_hot_reads_cost_the_same_queries_with_more_data(client, riya):
     def measure(path):
         client.get(path, headers=riya)                        # warm caches (config, ranking config, session)
@@ -72,6 +76,7 @@ def test_hot_reads_cost_the_same_queries_with_more_data(client, riya):
     assert cid, "/conv: could not open the group chat for the messages check"
 
 
+@SERIAL
 def test_chat_messages_cost_the_same_with_more_senders(client, riya):
     h1 = person("usr_scalem0")
     cid = client.post("/conv", headers=riya, json={"members": ["usr_scalem0"], "group": True, "name": "Scale msgs"}).json()["id"]
@@ -236,3 +241,41 @@ def test_admin_limit_keys_are_clamped():
         assert admin_limits(None, "comment") == WRITE_LIMITS["comment"][:2]   # R96 rate table: every bucket has keys now; unset → the code values
         assert admin_limits(None, "no_such_bucket") is None                  # an unknown bucket has no keys
     finally: UA.setting = real
+
+
+# ---------- (1b) hot WRITES cost the same with more data (vibeloop2: writes weren't measured) ----------
+@SERIAL
+def test_hot_writes_cost_the_same_with_more_followers_and_comments(client, riya):
+    """Posting, commenting, reacting and following must not do one query per follower / comment / reaction (fan-out goes to a job, not the request)."""
+    from app.ratelimit import limiter
+    h = person("usr_scalew"); fans = [f"usr_scalewf{i}" for i in range(N + 1)]
+    for f in fans: person(f)
+    with SessionLocal() as db:
+        db.add(M.Edge(user_id=fans[0], kind="follow", target="usr_scalew")); db.add(M.Post(id="p_scalew", author_id="usr_scalew", kind="thought", text="base"))
+        db.flush(); db.add(M.Comment(post_id="p_scalew", by=fans[0], text="c0")); db.commit()
+
+    def writes(tag):
+        out, codes = {}, {}
+        def go(name, fn):
+            r = {}
+            out[name] = count(lambda: r.setdefault("r", fn())); codes[name] = r["r"].status_code
+        go("POST /posts", lambda: client.post("/posts", headers=h, json={"kind": "thought", "text": f"write {tag}"}))
+        go("POST /posts/{pid}/comments", lambda: client.post("/posts/p_scalew/comments", headers=riya, json={"text": f"a kind note {tag} today"}))
+        go("POST /posts/{pid}/react", lambda: client.post("/posts/p_scalew/react", headers=riya, json={"key": {"w": "fire", "a": "heart", "b": "fire"}[tag]}))   # a change every time: fire→heart, then heart→fire
+        client.post("/edges/follow/usr_scalew", headers=riya, json={"on": False})        # outside the count: so each measured follow is a real follow
+        go("POST /edges/follow", lambda: client.post("/edges/follow/usr_scalew", headers=riya, json={"on": True}))
+        bad = {k: c for k, c in codes.items() if c not in (200, 201)}
+        assert not bad, f"writes refused, so their counts prove nothing: {bad}"
+        limiter.reset(); return out
+
+    writes("w")                                                   # warm caches
+    a = writes("a")
+    with SessionLocal() as db:
+        for i, f in enumerate(fans[1:]):
+            db.add(M.Edge(user_id=f, kind="follow", target="usr_scalew")); db.add(M.Comment(post_id="p_scalew", by=f, text=f"c{i}"))
+        db.commit()
+    for f in fans[1:]: client.post("/posts/p_scalew/react", headers={"Authorization": person(f)["Authorization"]}, json={"key": "clap"})
+    limiter.reset()
+    b = writes("b")
+    bad = {k: (a[k], b[k]) for k in a if b[k] > a[k] + SLACK}
+    assert not bad, f"writes grew with {N} more followers/comments/reactions (N+1 on the write path?): " + "; ".join(f"{k}: {x} -> {y}" for k, (x, y) in bad.items())

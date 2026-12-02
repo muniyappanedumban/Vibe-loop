@@ -61,7 +61,7 @@ def pin(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
 def pinned(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     uid = u.id if uid == "me" else uid
     from .routes_feed import can_see, blocked_ids
-    if uid != u.id and uid in away_ids(db, u): return []
+    if uid != u.id and uid in __import__("app.leaving", fromlist=["Away"]).Away(db, u): return []
     rows = db.scalars(select(M.Post).where(M.Post.author_id == uid, M.Post.pinned_at != None, M.Post.hidden == False, M.Post.publish_at.is_(None)).order_by(M.Post.pinned_at.desc()).limit(10)).all()  # noqa: E711,E712
     return posts_json(db, [p for p in rows if can_see(db, p, u)], u)
 
@@ -93,8 +93,9 @@ def col_json(c: M.Collection, db: Session | None = None, u: M.User | None = None
                    members=[{"id": x.id, "name": x.name, "handle": x.handle} for x in (db.get(M.User, i) for i in mem) if not gone_for(u, x)], shared=bool(mem))
         if c.owner_id != u.id:  # members only see posts they're allowed to see
             from .routes_feed import blocked_ids, can_see
-            blocked = blocked_ids(db, u)
-            vis = [pid for pid in (c.items or []) if (p := db.get(M.Post, pid)) and not p.hidden and p.author_id not in blocked and can_see(db, p, u)]
+            blocked = __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, u.id)
+            _ps = {p.id: p for p in __import__("app.leaving", fromlist=["pre"]).pre(blocked, db.scalars(select(M.Post).where(M.Post.id.in_(list(c.items or []) or [""]))), "author_id")}
+            vis = [pid for pid in (c.items or []) if (p := _ps.get(pid)) and not p.hidden and p.author_id not in blocked and can_see(db, p, u)]
             out.update(items=vis, count=len(vis))
     return out
 
@@ -158,10 +159,10 @@ def remove_item(cid: str, pid: str, u: M.User = Depends(current_user), db: Sessi
 def my_likes(cursor: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_feed import blocked_ids, can_see, my_circles
     from .routes_v6 import hidden_private
-    blocked, circles, hid = away_ids(db, u), my_circles(db, u), hidden_private(db, u)
+    blocked, circles, hid = __import__("app.leaving", fromlist=["Away"]).Away(db, u), my_circles(db, u), hidden_private(db, u)
     q = (select(M.PostReaction, M.Post).join(M.Post, M.Post.id == M.PostReaction.post_id)
          .where(M.PostReaction.user_id == u.id, M.Post.hidden == False).order_by(M.PostReaction.at.desc(), M.Post.at.desc(), M.Post.id))  # noqa: E712
-    if blocked: q = q.where(M.Post.author_id.not_in(blocked))
+    q = q.where(__import__("app.leaving", fromlist=["away_sql"]).away_sql(M.Post.author_id, u.id))
     page, off, more = [], cursor, False
     while True:  # skip posts I may not see, keep pages full; the cursor counts rows looked at
         rows = db.execute(q.offset(off).limit(41)).all(); hid.load(p.author_id for _, p in rows)

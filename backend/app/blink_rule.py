@@ -22,14 +22,15 @@ def for_some(s: M.Spark) -> bool: return bool(s.close) or s.include_ids is not N
 
 class Viewer:
     def __init__(self, db: Session, u: M.User):
-        from .routes_feed import blocked_ids, my_circles
-        self.db, self.u, self.blocked, self.close = db, u, blocked_ids(db, u), my_circles(db, u)
+        from .routes_feed import my_circles
+        from .leaving import Blocked
+        self.db, self.u, self.blocked, self.close = db, u, Blocked(db, u.id), my_circles(db, u)
         self.follows = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")))
         self.authors: dict[str, M.User | None] = {}
 
     def load(self, ids) -> None:
         """The authors of a list in one query."""
-        if ids := set(ids) - set(self.authors): self.authors.update(dict.fromkeys(ids) | {a.id: a for a in self.db.scalars(select(M.User).where(M.User.id.in_(ids)))})
+        if ids := set(ids) - set(self.authors): self.authors.update(dict.fromkeys(ids) | {a.id: a for a in self.db.scalars(select(M.User).where(M.User.id.in_(ids)))}); self.blocked.load(ids)
 
     def person(self, uid: str) -> bool:
         """Anything at all of this author: not removed, no block either way, not a private account I don't follow."""

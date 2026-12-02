@@ -164,9 +164,9 @@ def comments(lid: str, after: int = Query(0, ge=0), u: M.User = Depends(current_
     _on(db, u); v = _get(db, lid); _may_watch(db, v, u)
     rows = db.execute(select(LiveComment, M.User.handle).join(M.User, M.User.id == LiveComment.user_id)
                       .where(LiveComment.live_id == v.id, LiveComment.at > after).order_by(LiveComment.at).limit(200)).all()
-    from .leaving import leaving_ids
+    from .leaving import Leaving
     from .v2common import blocked_between
-    away = leaving_ids(db) - {u.id}
+    away = Leaving(db, but=u.id).load(c.user_id for c, _ in rows)
     return [{"id": c.id, "text": c.text, "by": h, "at": c.at, "mine": c.user_id == u.id} for c, h in rows if c.user_id not in away and not blocked_between(db, u.id, c.user_id)]
 
 def _finish(db: Session, v: M.LiveEvent, status: str) -> bool:
@@ -277,8 +277,8 @@ def _q_blocked(items: list, uid: str, db: Session) -> set:
 
 def _q_out(items: list, uid: str, db: Session | None = None, mod: bool = False) -> list:
     """No raw user ids go out: each question carries the asker's public handle/name (or nothing if they're gone)."""
-    from .leaving import leaving_ids
-    away = leaving_ids(db) - {uid} if db is not None else set()
+    from .leaving import Leaving
+    away = Leaving(db, but=uid).load(q.get("by") for q in items) if db is not None else set()
     shown = [q for q in items if not q.get("hidden") and q.get("by") not in away]
     off = _q_blocked(shown, uid, db) if db is not None else set()
     if not mod: shown = [q for q in shown if q["by"] not in off]   # the host and live moderators keep the text, to moderate it, but no name

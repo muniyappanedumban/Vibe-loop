@@ -61,6 +61,37 @@ def hold_for_digest(db, u, kind, module, title) -> bool:
     r = db.get(M.KV, ("notif_digest", u.id)); v = dict(r.value) if r else {"items": [], "since": int(time.time() * 1000)}
     v["items"] = (v["items"] + [title[:80]])[-50:]; db.merge(M.KV(ns="notif_digest", key=u.id, value=v)); db.commit(); return True
 
+# R72 (vibeloop8): pushes that quiet hours kept back are delivered after the window as one summary, not lost. features.quietHoldDeliver, OFF.
+_B = __import__("app.config_resolver", fromlist=["BASE"]).BASE["features"]; _B.setdefault("quietHoldDeliver", False); _B.setdefault("creatorHeart", False)   # R72, both OFF
+QUIET_NS, QUIET_MAX = "quiet_held", 30
+
+def hold_for_quiet(db, u, kind: str, title: str) -> None:
+    """Called when quiet hours stop a push. Safety alarms and security never get here (force). Titles only, at most 30 kept.
+    db is push._send's own session (it opens SessionLocal), never a caller's request transaction: committing here commits nothing of theirs."""
+    from .realtime import feature
+    if not feature(db, u, "quietHoldDeliver"): return
+    r = db.get(M.KV, (QUIET_NS, u.id), with_for_update=True); v = dict(r.value) if r and isinstance(r.value, dict) else {"items": [], "since": int(time.time() * 1000)}
+    v["items"] = (list(v.get("items") or []) + [{"kind": kind[:20], "title": title[:80]}])[-QUIET_MAX:]
+    if r: r.value = v
+    else: db.add(M.KV(ns=QUIET_NS, key=u.id, value=v))
+    db.commit()
+
+def quiet_due(db: Session) -> int:
+    """After a person's quiet hours: one push saying what came in. Runs with the digest (routes_schedule)."""
+    from . import push
+    n = 0
+    for r in db.scalars(select(M.KV).where(M.KV.ns == QUIET_NS).order_by(M.KV.key).limit(500)).all():   # 500 a run; the rest next minute
+        u = db.get(M.User, r.key); v = r.value if isinstance(r.value, dict) else {}
+        if not u or u.suspended or (u.settings or {}).get("deletedAt") or not v.get("items"):
+            db.delete(r); continue
+        if push.in_quiet_hours(u.settings or {}): continue           # still quiet: keep holding
+        items = v["items"]; titles = [i.get("title", "") for i in items if isinstance(i, dict)]
+        body = "; ".join(titles[:3]) + (f" and {len(titles) - 3} more" if len(titles) > 3 else "")
+        db.delete(r); db.commit()
+        # the normal path, not force (vibeloop2): a pause, push off, a muted category or a focus mode set since still stops it; only quiet hours are over
+        push.queue(u.id, "digest", f"{len(titles)} notifications during quiet hours", body, {"route": "Notifications", "kind": "quiet"}); n += 1
+    db.commit(); return n
+
 def digest_due(db: Session) -> int:
     from . import push
     t = int(time.time() * 1000); n = 0

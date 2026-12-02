@@ -87,12 +87,11 @@ INBOX_MAX, OTK_MAX, KEY_BYTES, SEND_USERS = 1000, 200, 2000, 100
 def _peers(db: Session, u: M.User) -> set[str]:
     """People whose keys this user may read: those they share a (recently active) Hush conversation with, never anyone blocked either way,
     leaving or deactivated (sweep: a blocked person could still read device lists, claim keys and queue messages)."""
-    from .routes_feed import blocked_ids
-    from .leaving import leaving_ids
     act = func.coalesce(M.Conv.last_at, M.Conv.at)
     rows = db.scalars(select(M.Conv.members).where(M.has_member(M.Conv.members, u.id)).order_by(act.desc()).limit(PEER_CONVS)).all()
-    away = set(blocked_ids(db, u)) | (leaving_ids(db) - {u.id})
-    return ({m for members in rows for m in (members or [])} - away) | {u.id}
+    peers = {m for members in rows for m in (members or [])}
+    from .leaving import Away
+    return (peers - Away(db, u).among(peers)) | {u.id}     # blocked either way, leaving, deactivated, pending deletion: asked about these peers only (scale)
 
 
 class UploadIn(BaseModel):
