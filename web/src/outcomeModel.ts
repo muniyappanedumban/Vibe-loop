@@ -30,32 +30,44 @@ export type BillingEvent = { id: string; kind: OutcomeKind; ref: string; amount:
 export const KIND_TEXT: Record<OutcomeKind, string> = { lead: 'Lead', install: 'App install', download: 'Download' };
 export const STATUS_PILL: Record<EventStatus, [string, 'ok' | 'warn' | 'muted' | 'bad']> = { billed: ['Billed', 'ok'], disputed: ['Disputed', 'warn'], refunded: ['Refunded', 'muted'], kept: ['Charge kept', 'bad'] };
 
-/** Never show or sum one outcome twice: first row per dedupKey wins (a row with the same id later replaces it, e.g. after a reload). */
-export function dedupEvents(rows: BillingEvent[]): BillingEvent[] {
-  const byKey = new Map<string, BillingEvent>();
-  for (const r of rows) { const k = r.dedupKey || `id:${r.id}`; const prev = byKey.get(k); if (!prev || prev.id === r.id) byKey.set(k, r); }
-  return [...byKey.values()];
-}
-/** Adds the next page and replaces updated rows (same id), still deduplicated. */
-export const mergeEvents = (have: BillingEvent[], page: BillingEvent[]) => {
+/** Every row the server returns is shown; pages merge by id only (a newer copy of the same id replaces the old one). */
+export function mergeEvents(have: BillingEvent[], page: BillingEvent[]): BillingEvent[] {
   const ids = new Map(page.map(r => [r.id, r]));
-  return dedupEvents([...have.map(r => ids.get(r.id) ?? r), ...page.filter(r => !have.some(h => h.id === r.id))]);
-};
-/** Billed money and refunds from the (deduplicated) rows. */
+  const seen = new Set<string>(); const out: BillingEvent[] = [];
+  for (const r of [...have.map(r => ids.get(r.id) ?? r), ...page]) if (!seen.has(r.id)) { seen.add(r.id); out.push(r); }
+  return out;
+}
+/** Rows that share a dedupKey with an earlier row: every row after the first is a possible duplicate charge. */
+export function possibleDuplicates(rows: BillingEvent[]): Set<string> {
+  const first = new Set<string>(); const dup = new Set<string>();
+  for (const r of rows) { if (!r.dedupKey) continue; if (first.has(r.dedupKey)) dup.add(r.id); else first.add(r.dedupKey); }
+  return dup;
+}
+export const DUP_TEXT = 'Possible duplicate charge';
+export const dupReason = (dedupKey: string) => `${DUP_TEXT} for ${dedupKey}`;
+export type Totals = { count: number; billed: number; refunded: number };
+/** Client sum over ALL rows (duplicates included): used only when the server sends no totals. */
 export function eventTotals(rows: BillingEvent[]) {
   const t = { count: 0, billed: 0, refunded: 0, lead: 0, install: 0, download: 0 };
-  for (const r of dedupEvents(rows)) {
-    t.count++; t[r.kind]++;
-    if (r.status === 'refunded') t.refunded += r.amount; else t.billed += r.amount;
-  }
+  for (const r of rows) { t.count++; t[r.kind]++; if (r.status === 'refunded') t.refunded += r.amount; else t.billed += r.amount; }
   return t;
+}
+const isN = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+/** Server totals win: billing-events totals {billed, refunded, count}, then the report's outcomes.billed/refunded; the client sum fills the rest. */
+export function shownTotals(rows: BillingEvent[], pageTotals?: unknown, outcomes?: { billed?: unknown; refunded?: unknown } | null): Totals & { fromServer: boolean } {
+  const c = eventTotals(rows); const t = pageTotals && typeof pageTotals === 'object' ? pageTotals as Record<string, unknown> : null;
+  if (t && isN(t.billed) && isN(t.refunded)) return { count: isN(t.count) ? t.count : c.count, billed: t.billed, refunded: t.refunded, fromServer: true };
+  if (outcomes && isN(outcomes.billed) && isN(outcomes.refunded)) return { count: c.count, billed: outcomes.billed, refunded: outcomes.refunded, fromServer: true };
+  return { count: c.count, billed: c.billed, refunded: c.refunded, fromServer: false };
 }
 
 export const DAY_MS = 86_400_000;
 export const DEFAULT_DISPUTE_DAYS = 7;
 export const disputeDays = (limits: unknown) => { const v = (limits as { outcomeDisputeDays?: unknown } | null)?.outcomeDisputeDays; return typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : DEFAULT_DISPUTE_DAYS; };
-/** Dispute button: only for a billed row, and only within the window counted from the event time. */
-export const canDispute = (e: Pick<BillingEvent, 'status' | 'at'>, now: number, days = DEFAULT_DISPUTE_DAYS) => e.status === 'billed' && now >= e.at && now - e.at <= days * DAY_MS;
+/** Dispute button: only for a billed row, within the window counted from the event time; a possible duplicate charge
+ *  can be disputed even after the window. */
+export const canDispute = (e: Pick<BillingEvent, 'status' | 'at'>, now: number, days = DEFAULT_DISPUTE_DAYS, duplicate = false) =>
+  e.status === 'billed' && (duplicate || (now >= e.at && now - e.at <= days * DAY_MS));
 /** Server rule: reason 10..300 characters (trimmed). Returns the problem, or null. */
 export function reasonProblem(reason: string): string | null {
   const n = reason.trim().length;

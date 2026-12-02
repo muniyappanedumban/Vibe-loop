@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { api, ApiError, rupees, type Report } from './api';
 import { Empty, Field, FormError, Loading, Stat, useAction, useLoad } from './ui';
-import { BID_LABEL, KIND_TEXT, STATUS_PILL, bidMinimum, canDispute, disputeDays, eventTotals, isOutcomeBid, mergeEvents, offeredBids, outcomeBillingOn, outcomesOf, reasonProblem,
+import { BID_LABEL, KIND_TEXT, STATUS_PILL, bidMinimum, DUP_TEXT, canDispute, disputeDays, dupReason, possibleDuplicates, shownTotals, isOutcomeBid, mergeEvents, offeredBids, outcomeBillingOn, outcomesOf, reasonProblem,
   type BidType, type BillingEvent } from './outcomeModel';
 
 type Cfg = { features?: Record<string, unknown>; limits?: Record<string, unknown>; prices?: Record<string, unknown> } | null;
@@ -19,7 +19,7 @@ export function OutcomeBilling({ c }: { c: Report }) {
   return (<div data-mscreen="OutcomeBilling">
     <OutcomeCards report={c} />
     {open && <OutcomeBid id={c.id} cfg={cfg.data} />}
-    <BilledOutcomes id={c.id} days={disputeDays(cfg.data?.limits)} />
+    <BilledOutcomes id={c.id} days={disputeDays(cfg.data?.limits)} outcomes={outcomesOf(c)} />
   </div>);
 }
 
@@ -58,29 +58,29 @@ function OutcomeBid({ id, cfg }: { id: string; cfg: Cfg }) {
   );
 }
 
-type Page = { items: BillingEvent[]; next: number | string | null };
+type Page = { items: BillingEvent[]; next: number | string | null; totals?: unknown };
 const eventsPage = (id: string, after: number | string | null) =>
   api<Page>(`/business/campaigns/${id}/billing-events?${after != null ? `after=${encodeURIComponent(String(after))}&` : ''}limit=200`)
     .catch(e => { if (notThere(e)) return null; throw e; });
 
-function BilledOutcomes({ id, days }: { id: string; days: number }) {
-  const q = useLoad<Page | null>(() => eventsPage(id, null).then(p => p && { items: mergeEvents([], p.items ?? []), next: p.next ?? null }), [id]);
+function BilledOutcomes({ id, days, outcomes }: { id: string; days: number; outcomes: { billed?: unknown; refunded?: unknown } | null }) {
+  const q = useLoad<Page | null>(() => eventsPage(id, null).then(p => p && { items: mergeEvents([], p.items ?? []), next: p.next ?? null, totals: p.totals }), [id]);
   const more = useAction(); const [msg, setMsg] = useState<string | null>(null); const [open, setOpen] = useState<string | null>(null);
-  const loadMore = (pg: Page) => more.run(async () => { const r = await eventsPage(id, pg.next); if (r) q.setData({ items: mergeEvents(pg.items, r.items ?? []), next: r.next !== pg.next ? r.next ?? null : null }); });
+  const loadMore = (pg: Page) => more.run(async () => { const r = await eventsPage(id, pg.next); if (r) q.setData({ items: mergeEvents(pg.items, r.items ?? []), next: r.next !== pg.next ? r.next ?? null : null, totals: r.totals ?? pg.totals }); });
   const now = Date.now();
   return (<>
     <h2>Billed outcomes</h2>
     {q.error ? <FormError err={q.error.message} /> : q.loading && !q.data ? <Loading rows={2} label="Loading billed outcomes" />
     : !q.data ? <p className="muted">Billed outcomes aren’t available on this server yet.</p>
     : !q.data.items.length ? <Empty title="No billed outcomes yet">Each lead, install or download you are charged for appears here once.</Empty> : (() => {
-      const t = eventTotals(q.data.items); const pg = q.data;
+      const pg = q.data; const t = shownTotals(pg.items, pg.totals, outcomes); const dups = possibleDuplicates(pg.items);
       return (<>
-        <p className="muted small">{num(t.count)} shown · billed {rupees(t.billed)}{t.refunded ? ` · refunded ${rupees(t.refunded)}` : ''}. You can dispute a charge within {days} days.</p>
+        <p className="muted small">{num(t.count)} shown · billed {rupees(t.billed)}{t.refunded ? ` · refunded ${rupees(t.refunded)}` : ''}{t.fromServer ? '' : ' (added up from the rows shown)'}{dups.size ? ` · ${dups.size} marked as possible duplicate charge` : ''}. You can dispute a charge within {days} days.</p>
         <div className="table-wrap"><table><thead><tr><th scope="col">When</th><th scope="col">Outcome</th><th scope="col">Reference</th><th scope="col">Amount</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
           <tbody>{pg.items.map(e => { const [txt, tone] = STATUS_PILL[e.status] ?? [e.status, 'muted'];
             return <tr key={e.id}><td>{new Date(e.at).toLocaleString('en-IN')}</td><td>{KIND_TEXT[e.kind] ?? e.kind}</td><td className="small">{e.ref}</td><td>{rupees(e.amount)}</td>
-              <td><span className={`pill pill--${tone}`}>{txt}</span></td>
-              <td>{canDispute(e, now, days) && (open === e.id ? <Dispute cid={id} e={e} done={m => { setOpen(null); setMsg(m); q.reload(); }} cancel={() => setOpen(null)} />
+              <td><span className={`pill pill--${tone}`}>{txt}</span>{dups.has(e.id) && <> <span className="pill pill--warn">{DUP_TEXT}</span></>}</td>
+              <td>{canDispute(e, now, days, dups.has(e.id)) && (open === e.id ? <Dispute cid={id} e={e} initial={dups.has(e.id) ? dupReason(e.dedupKey) : ''} done={m => { setOpen(null); setMsg(m); q.reload(); }} cancel={() => setOpen(null)} />
                 : <button className="btn btn--link" onClick={() => { setOpen(e.id); setMsg(null); }}>Dispute</button>)}</td></tr>; })}</tbody></table></div>
         {pg.next != null && <p><button className="btn" disabled={more.busy} aria-busy={more.busy} onClick={() => loadMore(pg)}>{more.busy ? 'Loading…' : 'Load more'}</button></p>}
         <FormError err={more.err} /></>);
@@ -89,8 +89,8 @@ function BilledOutcomes({ id, days }: { id: string; days: number }) {
   </>);
 }
 
-function Dispute({ cid, e, done, cancel }: { cid: string; e: BillingEvent; done: (msg: string) => void; cancel: () => void }) {
-  const [reason, setReason] = useState(''); const a = useAction();
+function Dispute({ cid, e, initial, done, cancel }: { cid: string; e: BillingEvent; initial: string; done: (msg: string) => void; cancel: () => void }) {
+  const [reason, setReason] = useState(initial); const a = useAction();
   const problem = reasonProblem(reason);
   return (
     <form onSubmit={ev => { ev.preventDefault(); if (problem) return;

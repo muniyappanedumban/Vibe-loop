@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { outcomeBillingOn, offeredBids, bidMinimum, dedupEvents, mergeEvents, eventTotals, canDispute, disputeDays, reasonProblem, outcomesOf, DAY_MS, type BillingEvent } from '../src/outcomeModel.ts';
+import { outcomeBillingOn, offeredBids, bidMinimum, possibleDuplicates, dupReason, shownTotals, mergeEvents, eventTotals, canDispute, disputeDays, reasonProblem, outcomesOf, DAY_MS, type BillingEvent } from '../src/outcomeModel.ts';
 import { WEB_HOOKS } from '../src/configHooks.ts';
 
 const ev = (id: string, dedupKey: string, o: Partial<BillingEvent> = {}): BillingEvent => ({ id, kind: 'lead', ref: 'r' + id, amount: 1000, status: 'billed', at: 0, dedupKey, ...o });
@@ -19,12 +19,28 @@ test('admin minimum only when exposed', () => {
   assert.equal(bidMinimum('cpl'), null); assert.equal(bidMinimum('cpl', {}, null), null); assert.equal(bidMinimum('cpl', { 'ads.bid_min.cpl': 0 }), null);
   assert.equal(bidMinimum('cpl', { 'ads.bid_min.cpl': 500 }), 500); assert.equal(bidMinimum('cpi', undefined, { cpi: 1200 }), 1200); assert.equal(bidMinimum('cpd', { cpl: 5 }), null);
 });
-test('dedup: one outcome is never shown or summed twice', () => {
-  const rows = [ev('1', 'k1'), ev('2', 'k1'), ev('3', 'k2', { kind: 'install', amount: 2500 }), ev('4', '', { amount: 300 })];
-  assert.deepEqual(dedupEvents(rows).map(r => r.id), ['1', '3', '4']);
-  const t = eventTotals(rows); assert.equal(t.count, 3); assert.equal(t.billed, 3800); assert.equal(t.lead, 2); assert.equal(t.install, 1);
+test('shared dedupKey: every row is shown, rows after the first are flagged, totals include all', () => {
+  const rows = [ev('1', 'k1'), ev('2', 'k1'), ev('3', 'k2', { kind: 'install', amount: 2500 }), ev('4', '', { amount: 300 }), ev('5', 'k1'), ev('6', '')];
+  const m = mergeEvents([], rows); assert.deepEqual(m.map(r => r.id), ['1', '2', '3', '4', '5', '6']);
+  assert.deepEqual([...possibleDuplicates(m)], ['2', '5']);
+  const t = eventTotals(m); assert.equal(t.count, 6); assert.equal(t.billed, 1000 * 4 + 2500 + 300); assert.equal(t.lead, 5); assert.equal(t.install, 1);
+  assert.equal(dupReason('k1'), 'Possible duplicate charge for k1'); assert.equal(reasonProblem(dupReason('k1')), null);
+});
+test('pages merge by id only: a newer copy replaces, nothing is dropped for its dedupKey', () => {
   const m = mergeEvents([ev('1', 'k1')], [ev('1', 'k1', { status: 'refunded' }), ev('5', 'k1'), ev('6', 'k3')]);
-  assert.deepEqual(m.map(r => [r.id, r.status]), [['1', 'refunded'], ['6', 'billed']]);
+  assert.deepEqual(m.map(r => [r.id, r.status]), [['1', 'refunded'], ['5', 'billed'], ['6', 'billed']]);
+});
+test('a possible duplicate billed row can be disputed even after the window; never if not billed', () => {
+  const at = 0, late = 30 * DAY_MS;
+  assert.equal(canDispute({ status: 'billed', at }, late, 7), false); assert.equal(canDispute({ status: 'billed', at }, late, 7, true), true);
+  assert.equal(canDispute({ status: 'refunded', at }, late, 7, true), false); assert.equal(canDispute({ status: 'disputed', at }, 1, 7, true), false);
+});
+test('server totals win; client sum is the fallback', () => {
+  const rows = [ev('1', 'a'), ev('2', 'a', { status: 'refunded', amount: 400 })];
+  assert.deepEqual(shownTotals(rows, { billed: 9000, refunded: 100, count: 12 }), { count: 12, billed: 9000, refunded: 100, fromServer: true });
+  assert.deepEqual(shownTotals(rows, null, { billed: 7000, refunded: 0 }), { count: 2, billed: 7000, refunded: 0, fromServer: true });
+  assert.deepEqual(shownTotals(rows, { billed: 'x' }, { billed: 5 }), { count: 2, billed: 1000, refunded: 400, fromServer: false });
+  assert.deepEqual(shownTotals(rows), { count: 2, billed: 1000, refunded: 400, fromServer: false });
 });
 test('totals split billed and refunded', () => {
   const t = eventTotals([ev('1', 'a'), ev('2', 'b', { status: 'refunded', amount: 400 }), ev('3', 'c', { status: 'disputed' }), ev('4', 'd', { status: 'kept', kind: 'download' })]);
@@ -49,6 +65,6 @@ test('report outcomes only when present', () => {
 test('campaign page wiring: paths from the contract', () => {
   const src = readFileSync(new URL('../src/outcomes.tsx', import.meta.url), 'utf8');
   assert.match(src, /billing-events\?\$\{after != null \? `after=/); assert.match(src, /limit=200/); assert.match(src, /billing-events\/\$\{e\.id\}\/dispute/);
-  assert.match(src, /x\.status === 409/); assert.match(src, /if \(!outcomeBillingOn\(cfg\.data\?\.features\)\) return null/);
+  assert.match(src, /x\.status === 409/); assert.match(src, /initial=\{dups\.has\(e\.id\) \? dupReason\(e\.dedupKey\)/); assert.match(src, /canDispute\(e, now, days, dups\.has\(e\.id\)\)/); assert.match(src, /if \(!outcomeBillingOn\(cfg\.data\?\.features\)\) return null/);
   assert.match(readFileSync(new URL('../src/pages.tsx', import.meta.url), 'utf8'), /<OutcomeBilling c=\{c\} \/>/);
 });
