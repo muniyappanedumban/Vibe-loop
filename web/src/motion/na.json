@@ -55,6 +55,10 @@
   "screen": "Brands",
   "reason": "no primary button on this screen"
  },
+ "ads.r72_ads_manager_web_breakdown_tab_slide": {
+  "screen": "CampaignDetail",
+  "reason": "no breakdown tabs on this screen; the time-window tabs are WindowReport's own (vibeloop1 decision)"
+ },
  "ads.r72_ads_manager_web_campaign_duplicate_copied_chip": {
   "screen": "CampaignDuplicate",
   "reason": "no Copy action on this screen"
@@ -63,21 +67,9 @@
   "screen": "CampaignEdit",
   "reason": "no Copy action on this screen"
  },
- "ads.r72_ads_manager_web_campaign_edit_hint_bubble": {
-  "screen": "CampaignEdit",
-  "reason": "no field with a hint or help line on this screen"
- },
- "ads.r72_ads_manager_web_campaign_edit_primary_ready": {
-  "screen": "CampaignEdit",
-  "reason": "no primary button on this screen"
- },
  "ads.r72_ads_manager_web_campaign_table_copied_chip": {
   "screen": "CampaignTable",
   "reason": "no Copy action on this screen"
- },
- "ads.r72_ads_manager_web_campaign_table_hint_bubble": {
-  "screen": "CampaignTable",
-  "reason": "no field with a hint or help line on this screen"
  },
  "ads.r72_ads_manager_web_campaign_table_primary_ready": {
   "screen": "CampaignTable",
@@ -90,10 +82,6 @@
  "ads.r72_ads_manager_web_campaigns_copied_chip": {
   "screen": "Campaigns",
   "reason": "no Copy action on this screen"
- },
- "ads.r72_ads_manager_web_campaigns_hint_bubble": {
-  "screen": "Campaigns",
-  "reason": "no field with a hint or help line on this screen"
  },
  "ads.r72_ads_manager_web_compose_copied_chip": {
   "screen": "Compose",
@@ -118,10 +106,6 @@
  "ads.r72_ads_manager_web_creatives_copied_chip": {
   "screen": "Creatives",
   "reason": "no Copy action on this screen"
- },
- "ads.r72_ads_manager_web_creatives_primary_ready": {
-  "screen": "Creatives",
-  "reason": "no primary button on this screen"
  },
  "ads.r72_ads_manager_web_dashboard_copied_chip": {
   "screen": "Dashboard",
@@ -195,10 +179,6 @@
   "screen": "Leads",
   "reason": "no Copy action on this screen"
  },
- "ads.r72_ads_manager_web_leads_hint_bubble": {
-  "screen": "Leads",
-  "reason": "no field with a hint or help line on this screen"
- },
  "ads.r72_ads_manager_web_leads_primary_ready": {
   "screen": "Leads",
   "reason": "no primary button on this screen"
@@ -219,10 +199,6 @@
   "screen": "Library",
   "reason": "no Copy action on this screen"
  },
- "ads.r72_ads_manager_web_library_hint_bubble": {
-  "screen": "Library",
-  "reason": "no field with a hint or help line on this screen"
- },
  "ads.r72_ads_manager_web_library_primary_ready": {
   "screen": "Library",
   "reason": "no primary button on this screen"
@@ -235,9 +211,21 @@
   "screen": "LocationPanel",
   "reason": "no primary button on this screen"
  },
+ "ads.r72_ads_manager_web_logo_upload_reveal": {
+  "screen": "Profile",
+  "reason": "no logo on the business profile page; brands carry their own (vibeloop1 decision)"
+ },
+ "ads.r72_ads_manager_web_objective_tile_check": {
+  "screen": "CampaignWizard",
+  "reason": "the goal is a labelled select, not tiles: nothing to tick"
+ },
  "ads.r72_ads_manager_web_onboard_copied_chip": {
   "screen": "Onboard",
   "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_onboard_step_dots": {
+  "screen": "Onboard",
+  "reason": "a one-page form: there are no steps to show (vibeloop1 decision)"
  },
  "ads.r72_ads_manager_web_org_page_copied_chip": {
   "screen": "OrgPage",
