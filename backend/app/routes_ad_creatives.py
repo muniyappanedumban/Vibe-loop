@@ -8,6 +8,9 @@ A campaign carries one or more creatives. Each creative has a format, and the fo
   flick          one video 5–60 s                   flicks (between short videos)
   click_to_chat  photo/video + "Message us"         feed, explore — opens a DM with the business owner (labelled)
   lead_form      photo + an instant form            feed, explore — name/phone/email/city with explicit consent
+  event          photo + an event (name, start, place)          feed, explore — R90; OFF until marketing turns it on
+  group_invite   photo + one public group the business runs     feed, explore — R90; "Join group" opens the group's public page; OFF until on
+  banner_ad      one wide photo + a short line, no long text    feed, explore — R90; OFF until on
 Never in Hush, calls or Vault.
 
 Every creative goes through staff review (draft → pending → approved / rejected). Before review an automatic
@@ -37,14 +40,15 @@ MOD = perm("moderation")
 REVIEW = perm("adreview")   # India-only §14: campaign reviewers review, nothing else
 DAY = 86_400_000
 LEAD_DAYS = 90
-FORMATS = ("image", "video", "carousel", "blink", "flick", "click_to_chat", "lead_form", "audio", "text")
+FORMATS = ("image", "video", "carousel", "blink", "flick", "click_to_chat", "lead_form", "audio", "text", "event", "group_invite", "banner_ad")
 _HUSH = ("hush_inbox", "hush_moods", "hush_channels", "hush_directory")   # a quiet card only: image or click-to-chat, never video in Hush
 FORMAT_PLACEMENTS = {"image": ("feed", "explore") + _HUSH, "video": ("feed", "explore", "flicks"), "carousel": ("feed", "explore"), "blink": ("blinks",),
                      "flick": ("flicks",), "click_to_chat": ("feed", "explore") + _HUSH, "lead_form": ("feed", "explore"),
-                     "audio": ("feed", "explore"), "text": ("feed", "explore")}
+                     "audio": ("feed", "explore"), "text": ("feed", "explore"),
+                     "event": ("feed", "explore"), "group_invite": ("feed", "explore"), "banner_ad": ("feed", "explore")}
 # Owner 28 Nov: audio ads (one sound ≤60 s + optional cover photo) and text ads in professional templates (no media).
 TEXT_STYLES = ("classic", "bold", "spotlight", "minimal", "announcement", "offer", "hiring", "event")
-CTAS = ("Learn more", "Shop now", "Sign up", "Book now", "Contact us", "Message us", "Download", "Get offer", "Apply now", "Watch more")
+CTAS = ("Learn more", "Shop now", "Sign up", "Book now", "Contact us", "Message us", "Download", "Get offer", "Apply now", "Watch more", "Join group")
 LEAD_FIELDS = ("name", "phone", "email", "city")
 SAFETY_DEFAULTS = {"blockedTerms": ["guaranteed returns", "miracle cure", "100% cure", "get rich quick", "fairness cream", "lose 10 kg in"],
                    "reviewTerms": ["free", "limited time", "only today", "cure", "investment", "loan"],
@@ -115,13 +119,14 @@ def media_url(mf: M.MediaFile) -> str: return f"/media/{mf.id}.{EXT.get(mf.mime,
 
 def validate(db: Session, owner_id: str, fmt: str, media: list[dict], b) -> None:
     n = len(media)
-    want = {"image": (1, 1), "video": (1, 1), "carousel": (2, 10), "blink": (1, 1), "flick": (1, 1), "click_to_chat": (1, 1), "lead_form": (1, 1), "audio": (1, 2), "text": (0, 0)}[fmt]
+    want = {"image": (1, 1), "video": (1, 1), "carousel": (2, 10), "blink": (1, 1), "flick": (1, 1), "click_to_chat": (1, 1), "lead_form": (1, 1), "audio": (1, 2), "text": (0, 0),
+            "event": (1, 1), "group_invite": (1, 1), "banner_ad": (1, 1)}[fmt]
     if not want[0] <= n <= want[1]: raise HTTPException(400, f"A {fmt.replace('_', ' ')} ad needs {want[0]}{'' if want[0] == want[1] else f'–{want[1]}'} media item(s)")
     for m in media:
         mf = db.get(M.MediaFile, m.get("mediaId") or "")
         if not mf or mf.owner_id != owner_id: raise HTTPException(400, "Use photos or videos you uploaded")
         if mf.scan_status == "blocked": raise HTTPException(400, "One of the files was blocked by the safety check")
-        if fmt in ("image", "lead_form") and mf.kind != "image": raise HTTPException(400, "This format needs a photo")
+        if fmt in ("image", "lead_form", "event", "group_invite", "banner_ad") and mf.kind != "image": raise HTTPException(400, "This format needs a photo")
         d = mf.duration_sec
         if fmt in ("video", "flick") and mf.kind != "video": raise HTTPException(400, "This format needs a video")
         if fmt == "audio" and mf.kind not in ("audio", "image"): raise HTTPException(400, "Audio ads take one sound and an optional cover photo")
@@ -140,6 +145,10 @@ def validate(db: Session, owner_id: str, fmt: str, media: list[dict], b) -> None
         if len(b.title.strip()) < 3 or len(b.body.strip()) < 10: raise HTTPException(400, "Text ads need a headline and at least a sentence")
         if (b.style or "classic") not in TEXT_STYLES: raise HTTPException(400, f"Text styles: {', '.join(TEXT_STYLES)}")
     if fmt == "click_to_chat" and b.cta != "Message us": raise HTTPException(400, "Click-to-chat ads use the 'Message us' button")
+    if b.cta == "Join group" and fmt != "group_invite": raise HTTPException(400, "'Join group' is for group-invite ads")
+    if fmt == "event": event_of(b)
+    if fmt == "group_invite": invite_group(db, owner_id, b)
+    if fmt == "banner_ad" and (len(b.title.strip()) < 2 or len(b.title) > 40 or len(b.body) > 90): raise HTTPException(400, "Banner ads: a line of 2–40 characters and at most 90 more")
     if fmt == "lead_form":
         lf = b.leadForm or {}
         fields = lf.get("fields") or []
@@ -149,6 +158,38 @@ def validate(db: Session, owner_id: str, fmt: str, media: list[dict], b) -> None
     elif fmt in ("image", "video", "carousel") and not b.url: raise HTTPException(400, "Add a landing page (https://)")  # Blink/Flick ads may be awareness-only
 
 
+def event_of(b) -> dict:
+    """An event ad's event: a name, a start in the future (within a year) and a place. Never a person's address: a venue line only."""
+    e = b.event if isinstance(b.event, dict) else {}
+    name, place, start = str(e.get("name") or "").strip(), str(e.get("place") or "").strip(), e.get("startAt")
+    if not 3 <= len(name) <= 80: raise HTTPException(400, "Event ads need the event's name (3–80 characters)")
+    if not 2 <= len(place) <= 120: raise HTTPException(400, "Event ads need where it happens (a venue or 'Online')")
+    if not isinstance(start, int) or isinstance(start, bool) or not M.now_ms() < start <= M.now_ms() + 365 * DAY: raise HTTPException(400, "The event must start in the next 12 months")
+    return {"name": name, "place": place, "startAt": start}
+
+
+def invite_group(db: Session, owner_id: str, b) -> M.Conv:
+    """A group-invite ad points at one PUBLIC group the business owner runs (owner or admin). A private group is never advertised."""
+    from .routes_groups import role
+    c = db.get(M.Conv, b.groupId or "")
+    if not c or not c.group or c.visibility != "public" or role(c, owner_id) not in ("owner", "admin"):
+        raise HTTPException(400, "Pick a public group you run (make it public first)")
+    return c
+
+
+def _group_card(db: Session, cr) -> dict | None:
+    c = db.get(M.Conv, (cr.lead_form or {}).get("groupId") or "")
+    return {"id": c.id, "title": c.title, "category": c.category} if c and c.group and c.visibility == "public" else None
+
+
+def _still_valid(db: Session, cr) -> bool:
+    """Served only while it still holds: an event that has started, or a group that went private, stops showing."""
+    lf = cr.lead_form or {}
+    if cr.format == "event": return int((lf.get("event") or {}).get("startAt") or 0) > M.now_ms()
+    if cr.format == "group_invite": return _group_card(db, cr) is not None
+    return True
+
+
 def cr_json(db: Session, cr: AdCreative, full: bool = True) -> dict:
     items = []
     for m in cr.media or []:
@@ -156,7 +197,8 @@ def cr_json(db: Session, cr: AdCreative, full: bool = True) -> dict:
         if mf: items.append({"mediaId": mf.id, "url": media_url(mf), "view": __import__("app.media_links", fromlist=["link"]).link(db, media_url(mf), mf.owner_id), "kind": mf.kind, "durationSec": mf.duration_sec, "headline": m.get("headline"), "link": m.get("url")})
     d = {"id": cr.id, "campaignId": cr.campaign_id, "format": cr.format, "title": cr.title, "body": cr.body, "cta": cr.cta, "url": cr.url, "media": items,
          "leadForm": {k: v for k, v in (cr.lead_form or {}).items() if k in ("fields", "privacyUrl", "thankYou")} or None,
-         "placements": list(FORMAT_PLACEMENTS[cr.format]), "style": (cr.lead_form or {}).get("style") if cr.format == "text" else None}
+         "placements": list(FORMAT_PLACEMENTS[cr.format]), "style": (cr.lead_form or {}).get("style") if cr.format == "text" else None,
+         "event": (cr.lead_form or {}).get("event") if cr.format == "event" else None, "group": _group_card(db, cr) if cr.format == "group_invite" else None}
     if full: d.update({"status": cr.status, "safety": cr.safety, "reviewNote": cr.review_note, "reviewedBy": cr.reviewed_by, "at": cr.at})
     return d
 
@@ -171,7 +213,7 @@ def for_slot(db: Session, c: A.Campaign, place: str, u: M.User) -> AdCreative | 
     from .ads_auction import known_adult
     teen = not known_adult(u)   # or not known to be 18
     ok = [x for x in db.scalars(select(AdCreative).where(AdCreative.campaign_id == c.id, AdCreative.status == "approved").order_by(AdCreative.at)).all()
-          if place in FORMAT_PLACEMENTS[x.format] and not (teen and x.format == "lead_form") and format_on(db, x.format)]
+          if place in FORMAT_PLACEMENTS[x.format] and not (teen and x.format == "lead_form") and format_on(db, x.format) and _still_valid(db, x)]
     return ok[sum(map(ord, u.id)) % len(ok)] if ok else None
 
 def servable(db: Session, c: A.Campaign, place: str, u: M.User) -> bool:
@@ -187,6 +229,8 @@ class CreativeIn(BaseModel):
     media: list[dict] = Field(default_factory=list, max_length=10)
     leadForm: dict | None = None
     style: str | None = Field(default=None, max_length=20)  # text ads: one of TEXT_STYLES
+    event: dict | None = None      # event ads: {name, startAt (ms), place}
+    groupId: str | None = Field(default=None, max_length=40)   # group-invite ads: a public group the business owner runs
 
 def _own(db: Session, u: M.User, cid: str):
     from .routes_advertisers import owned_campaign
@@ -204,7 +248,8 @@ def _apply(db: Session, a: A.Advertiser, c: A.Campaign, cr: AdCreative, b: Creat
     bad = [p for p in (c.placements or []) if p not in FORMAT_PLACEMENTS[b.format]]
     if len(bad) == len(c.placements or []): raise HTTPException(400, f"A {b.format.replace('_', ' ')} ad runs in {', '.join(FORMAT_PLACEMENTS[b.format])} — add one of those placements to the campaign")
     cr.format, cr.title, cr.body, cr.cta, cr.url, cr.media = b.format, b.title.strip(), b.body.strip(), b.cta, b.url.strip(), media
-    cr.lead_form = {k: v for k, v in (b.leadForm or {}).items() if k in ("fields", "privacyUrl", "thankYou")} if b.format == "lead_form" else ({"style": b.style or "classic"} if b.format == "text" else {})  # text ads keep their template here
+    cr.lead_form = {k: v for k, v in (b.leadForm or {}).items() if k in ("fields", "privacyUrl", "thankYou")} if b.format == "lead_form" else ({"style": b.style or "classic"} if b.format == "text" else
+                    {"event": event_of(b)} if b.format == "event" else {"groupId": b.groupId} if b.format == "group_invite" else {})  # text ads keep their template here
     cr.status, cr.review_note = "draft", ""
     cr.safety = {"flags": check(db, cr, c), "checkedAt": M.now_ms()}
 
