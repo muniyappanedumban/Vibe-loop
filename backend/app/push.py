@@ -30,6 +30,7 @@ CATEGORY = {"message": "messages", "mention": "social", "friend": "social", "pin
             "orbit": "location",
             "campaign": "social",  # ADMIN-7 marketing campaigns: off with the Social push switch
             "copyright": "account", "approval": "account", "test": "account",
+            "screenshot": "messages", "collection": "social",
             "reminder": "account", "digest": "social"}  # CAT10K planner task reminders + event alerts
 CATEGORIES = ("messages", "calls", "social", "money", "location", "account")
 PUSH_KINDS = set(CATEGORY)
@@ -77,6 +78,7 @@ def hush_gate(db, u: M.User, kind: str, data: dict):
         if c is not None and PCx.no_preview(db, u, c): return "nopreview"
         if not n["senders"]: return "private"  # curated #035: hide sender + chat name as well as the text
         return True if n["previews"] else "nopreview"
+    if kind == "screenshot" and not n["messages"]: return False
     if kind in ("call", "call_invite") and not n["calls"]: return False
     if kind == "mood" and not n["moods"]: return False
     return True

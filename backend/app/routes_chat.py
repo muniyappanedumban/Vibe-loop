@@ -743,10 +743,15 @@ def screenshot(mid: str, u: M.User = Depends(current_user), db: Session = Depend
     m, c = get_msg(db, mid, u)
     if m.kind not in ("viewonce", "snap"): raise HTTPException(400, "Only snaps and view-once messages")
     if m.sender == u.id: raise HTTPException(400, "You sent this one")
-    chat_notice(db, m.sender, "screenshot", f"{u.name} took a screenshot", "Of your Zap" if m.kind == "snap" else "Of your view-once message", "ChatRoom", {"id": c.id})
+    # Once per person per message (the call is client-reported and can be repeated), and never across a block.
+    import hashlib
+    from .search_v3 import _insert_ignore
+    first = _insert_ignore(db, "shot_notice", hashlib.sha256(f"{mid}:{u.id}".encode()).hexdigest(), {"at": M.now_ms()})
+    tell = first and not blocked_between(db, u.id, m.sender)
+    if tell: chat_notice(db, m.sender, "screenshot", f"{u.name} took a screenshot", "Of your Zap" if m.kind == "snap" else "Of your view-once message", "ChatRoom", {"id": c.id})
     db.commit()
     from .realtime import publish
-    publish([m.sender], {"type": "message.screenshot", "convId": c.id, "messageId": m.id, "userId": u.id})
+    if tell: publish([m.sender], {"type": "message.screenshot", "convId": c.id, "messageId": m.id, "userId": u.id})
     return {"ok": True}
 
 @router.get("/search/messages")

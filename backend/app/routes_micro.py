@@ -117,9 +117,10 @@ def add_member(cid: str, b: MemberIn, u: M.User = Depends(current_user), db: Ses
     if gone_for(u, t) or t.id == u.id or blocked_between(db, u.id, t.id) or not are_friends(db, u.id, t.id): raise HTTPException(400, "You can share collections with friends")
     mem = members_of(db, cid)
     if len(mem) >= 20: raise HTTPException(409, "A collection can be shared with up to 20 friends")
-    if t.id not in mem: _set_members(db, cid, [*mem, t.id])
     from .v2common import chat_notice
-    chat_notice(db, t.id, "collection", f"{u.name} shared a collection with you", c.name, "SaveStack", {})
+    if t.id not in mem:   # told once, when added: repeating the call must not push them again
+        _set_members(db, cid, [*mem, t.id])
+        chat_notice(db, t.id, "collection", f"{u.name} shared a collection with you", c.name, "SaveStack", {})
     db.commit(); return col_json(c, db, u)
 
 @router.delete("/collections/{cid}/members/{uid}")
