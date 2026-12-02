@@ -20,7 +20,7 @@ def dead_features(keys, blob: str) -> list[str]:
     for k in sorted(keys):
         if k.startswith("game_") and 'f"game_{' in blob: continue      # read through a built name (chat_games: f"game_{id}")
         e = re.escape(k)
-        if not re.search(r"""(["'`])%s\1|features[^\n]{0,24}\.%s\b|features\[["']%s["']\]""" % (e, e, e), blob): dead.append(k)
+        if not re.search(r"""(["'`])(?:(?:glow|hush)\.)?%s\1|features[^\n]{0,24}\.%s\b|features\[["']%s["']\]""" % (e, e, e), blob): dead.append(k)   # the per-section side ("glow.worthit") reads it too (vibeloop4)
     return dead
 
 
@@ -34,4 +34,4 @@ def test_dead_list_is_true_both_ways():
 
 
 def test_the_scan_finds_readers_and_non_readers():
-    assert dead_features({"zzRead", "zzDead", "zzProp"}, 'x = feature(db, u, "zzRead")\nconst on = cfg.features?.zzProp === true') == ["zzDead"]
+    assert dead_features({"zzRead", "zzDead", "zzProp", "zzSide"}, 'x = feature(db, u, "zzRead")\nconst on = cfg.features?.zzProp === true\nuseFeature("glow.zzSide")') == ["zzDead"]
