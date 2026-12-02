@@ -33,7 +33,7 @@ export function AddPhone({ navigation, route }: any) {
         <PhoneField value={phone} onChange={setPhone} label={cur?.phoneVerified ? 'New mobile number' : 'Mobile number'} autoFocus />
         <Btn title={busy ? 'Sending…' : wait ? `Try again in ${wait}s` : 'Send code by SMS'} icon="send" disabled={busy || wait > 0 || !validPhone(phone)} onPress={send} />
       </>) : (<>
-        <Text style={[T.body, { marginBottom: 10 }]}>{$t("app.screens.AddPhone.enter_the_6_digit_code_sent_to", "Enter the 6-digit code sent to")} <Text style={{ fontWeight: '700' }}>{ticket.to}</Text>.</Text>
+        <Text style={[T.body, { marginBottom: 10 }]}>{$t("app.screens.AddPhone.enter_the_6_digit_code_sent_to", "Enter the 6-digit code sent to")} <Text style={{ fontWeight: '700', color: C.ink }}>{ticket.to}</Text>.</Text>
         {ticket.demoCode ? <Card style={{ marginBottom: 10 }}><Text style={T.small}>{$t("app.screens.AddPhone.demo_mode_sms_isn_t_connected_your_code_", "Demo mode — SMS isn't connected. Your code is")} <Text style={{ fontWeight: '700', letterSpacing: 2, color: C.ink }}>{ticket.demoCode}</Text></Text><Btn small kind="ink" title={$t("app.screens.AddPhone.use", "Use")} style={{ marginTop: 6, alignSelf: 'flex-start' }} onPress={() => { setCode(ticket.demoCode); confirm(ticket.demoCode); }} /></Card> : null}
         <TextInput value={code} onChangeText={t => { const c = t.replace(/\D/g, '').slice(0, 6); setCode(c); if (c.length === 6) confirm(c); }} keyboardType="number-pad" maxLength={6}
           autoComplete={Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'} textContentType="oneTimeCode" accessibilityLabel={$t("app.screens.AddPhone.sms_code", "SMS code")} placeholder="••••••" placeholderTextColor={C.inkSoft}

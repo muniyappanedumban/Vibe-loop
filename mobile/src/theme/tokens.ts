@@ -46,3 +46,6 @@ export const T = {
   small: { fontSize: 13, fontWeight: '400' as const, color: C.inkSoft },
   tiny: { fontSize: 11, fontWeight: '600' as const, color: C.inkSoft, letterSpacing: 0.4 },
 };
+
+/** Text that sits on a surface that stays light in every theme (white sticker cards, light chips, lime): fixed dark ink, never themed. */
+export const INK_ON_LIGHT = '#0E1838';

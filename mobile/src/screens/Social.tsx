@@ -27,7 +27,7 @@ import { ProductTags } from '../components/ProductTags';
 import { viewStart, viewEnd, viewCompleted, flushViews } from '../lib/views';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { C, PRISM, R, S, T, VIVID } from '../theme/tokens';
+import { C, PRISM, R, S, T, VIVID, INK_ON_LIGHT } from '../theme/tokens';
 import { sendReport, reportWords, ReportState } from '../lib/report';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Thumb, Avatar, Section, Field, Row, IconBtn, useToast, hsl, StatStrip, shadow } from '../components/UI';
 import { Icon } from '../components/Icon';
@@ -175,7 +175,7 @@ export function PostCard({ p, navigation, inDetail = false, active = true, onWat
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: S.md }}>
         <Pressable onPress={openAuthor} accessibilityRole="button" accessibilityLabel={`Open ${c.name}'s profile`}><MoodAvatar userId={p.by === 'me' ? useSession.getState().activeId ?? undefined : p.by} name={c.name} hue={c.hue} size={40} /></Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontWeight: '700' }} onPress={openAuthor}>{c.name} {'badge' in c && c.badge ? <Icon name="shield" size={13} color={C.violet} /> : null}</Text>
+          <Text style={{ fontWeight: '700', color: C.ink }} onPress={openAuthor}>{c.name} {'badge' in c && c.badge ? <Icon name="shield" size={13} color={C.violet} /> : null}</Text>
           <Text style={T.small}>{p.place ? `${p.place} · ` : ''}{ago(p.at)} · {p.mood}</Text>
           {(p as any).boosted ? <View style={{ alignSelf: 'flex-start', marginTop: 2 }}><BoostedTag label={(p as any).boostLabel} /></View> : null}
         </View>
@@ -244,23 +244,23 @@ export function PostCard({ p, navigation, inDetail = false, active = true, onWat
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: tight ? 9 : 14, paddingHorizontal: tight ? 12 : 14, paddingTop: S.md }}>
         {canLike(p) ? <Pressable accessibilityRole="button" onPress={() => setPick(!pick)} onLongPress={() => setPick(true)} accessibilityLabel={$t("app.screens.Social.react", "React")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Fx on={mine ? moLike : moUnlike} kind={mine ? 'pop' : 'drop'} changesOnly trigger={mine ?? ''}>{mine ? <VibeMoji id={mine.startsWith('m') ? Number(mine.slice(1)) : REACTIONS.find(r => r.key === mine)!.id} size={26} /> : <Icon name="heart" size={24} />}</Fx>
-          <Text style={{ fontWeight: '700' }}>{reactionText(p, compact)}</Text>
+          <Text style={{ fontWeight: '700', color: C.ink }}>{reactionText(p, compact)}</Text>
         </Pressable> : null}
-        <Pressable accessibilityRole="button" onPress={() => online() ? navigation.navigate('Comments', { id: p.id }) : undefined} accessibilityLabel={$t("app.screens.Social.comments", "Comments")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="comment" size={23} /><Text style={{ fontWeight: '700' }}>{p.comments.length}</Text></Pressable>
-        <Pressable accessibilityRole="button" onPress={() => { st.share(p.id); setSharedTap(n => n + 1); shareOutside(p); }} accessibilityLabel={$t("app.screens.Social.share", "Share")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Fx on={moShare} kind="slide" changesOnly trigger={sharedTap}><Icon name="send" size={22} /></Fx><Text style={{ fontWeight: '700' }}>{p.shares}</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => online() ? navigation.navigate('Comments', { id: p.id }) : undefined} accessibilityLabel={$t("app.screens.Social.comments", "Comments")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="comment" size={23} /><Text style={{ fontWeight: '700', color: C.ink }}>{p.comments.length}</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => { st.share(p.id); setSharedTap(n => n + 1); shareOutside(p); }} accessibilityLabel={$t("app.screens.Social.share", "Share")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Fx on={moShare} kind="slide" changesOnly trigger={sharedTap}><Icon name="send" size={22} /></Fx><Text style={{ fontWeight: '700', color: C.ink }}>{p.shares}</Text></Pressable>
         <View style={{ flex: 1 }} />
         {p2c ? <Pressable accessibilityRole="button" onPress={() => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text })} onLongPress={() => { const last = [...chat.convsSorted()][0]; if (last) chat.share(last.id, 'post', p.id).then(() => setHop(`Sent to ${last.title}`)).catch(() => {}); }} accessibilityLabel={$t("app.screens.Social.send_to_chat_long_press_hop_share_to_you", "Send to chat (long-press: Hop Share to your latest chat)")} style={{ marginRight: tight ? 4 : 12 }}><Icon name="chat" size={23} color={C.violet} /></Pressable> : null}
         <Pressable accessibilityRole="button" onPress={() => st.save(p.id)} onLongPress={() => online() && navigation.navigate('SaveStack', { add: p.id })} accessibilityLabel={$t("app.screens.Social.save_long_press_for_save_stack", "Save (long-press for Save Stack)")}><Fx on={moSave} kind="pop" changesOnly trigger={st.saved.includes(p.id)}><Icon name="bookmark" size={23} color={st.saved.includes(p.id) ? C.violet : C.ink} /></Fx></Pressable>
       </View>
       <ReactionSheet kind="vibe" open={lib} onClose={() => setLib(false)} onPick={id => { st.react(p.id, `m${id}`); setPick(false); }} />
-      {reactionsShown(p) && Object.keys(p.reactions).some(k => k.startsWith('m') && p.reactions[k] > 0) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, paddingHorizontal: 14, paddingTop: S.sm }}>{Object.entries(p.reactions).filter(([k, n]) => k.startsWith('m') && n > 0).slice(0, 8).map(([k, n]) => <View key={k} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.bg, borderRadius: R.pill, paddingRight: 6 }}><VibeMoji id={Number(k.slice(1))} size={22} /><Text style={{ fontSize: 11, fontWeight: '700' }}>{n}</Text></View>)}</View> : null}
+      {reactionsShown(p) && Object.keys(p.reactions).some(k => k.startsWith('m') && p.reactions[k] > 0) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, paddingHorizontal: 14, paddingTop: S.sm }}>{Object.entries(p.reactions).filter(([k, n]) => k.startsWith('m') && n > 0).slice(0, 8).map(([k, n]) => <View key={k} style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.bg, borderRadius: R.pill, paddingRight: 6 }}><VibeMoji id={Number(k.slice(1))} size={22} /><Text style={{ fontSize: 11, fontWeight: '700', color: C.ink }}>{n}</Text></View>)}</View> : null}
       {(p as any).poll ? (
         <View style={{ marginHorizontal: 14, marginTop: 10, padding: 10, borderRadius: 14, backgroundColor: C.bg }}>
-          <Text style={{ fontWeight: '700', marginBottom: 6 }}>{(p as any).poll.q}</Text>
+          <Text style={{ fontWeight: '700', marginBottom: 6, color: C.ink }}>{(p as any).poll.q}</Text>
           {(p as any).poll.options.map((o: any, i: number) => { const tot = (p as any).poll.options.reduce((a: number, x: any) => a + (x.votes || 0), 0) || 1; return (
             <Pressable accessibilityRole="button" key={i} onPress={() => vote(i)} disabled={voting !== null} accessibilityState={{ busy: voting === i, disabled: voting !== null }} style={{ opacity: voting !== null && voting !== i ? 0.6 : 1, height: 38, borderRadius: R.sm, marginTop: 5, overflow: 'hidden', backgroundColor: C.surface, justifyContent: 'center', paddingHorizontal: 10 }} accessibilityLabel={`Vote ${o.text}`}>
               <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${((o.votes || 0) / tot) * 100}%`, backgroundColor: C.violetSoft }} />
-              <Fx on={moPoll} kind="pop" changesOnly trigger={(p as any).poll.myVote === i}><Text style={{ fontWeight: '700' }}>{voting === i ? '… ' : (p as any).poll.myVote === i ? '✓ ' : ''}{o.text} · {o.votes || 0}</Text></Fx>
+              <Fx on={moPoll} kind="pop" changesOnly trigger={(p as any).poll.myVote === i}><Text style={{ fontWeight: '700', color: C.ink }}>{voting === i ? '… ' : (p as any).poll.myVote === i ? '✓ ' : ''}{o.text} · {o.votes || 0}</Text></Fx>
             </Pressable>); })}
         </View>) : null}
       {pick ? (
@@ -272,7 +272,7 @@ export function PostCard({ p, navigation, inDetail = false, active = true, onWat
       ) : null}
       {hop ? <Text style={{ paddingHorizontal: 14, paddingTop: 6, color: '#0D795C', fontWeight: '700' }}>{$t("app.screens.Social.hop_share", "Hop Share ·")} {hop}</Text> : null}
       {oops ? <Text style={{ paddingHorizontal: 14, paddingTop: 6, color: C.danger, fontWeight: '700' }} accessibilityLiveRegion="polite">{oops}</Text> : null}
-      {p.kind !== 'thought' ? <Text style={{ paddingHorizontal: 14, paddingTop: S.sm, lineHeight: 20 }}><Text style={{ fontWeight: '700' }}>{c.handle}{p.collab ? ` × ${p.collab}` : ''} </Text>{p.text}</Text> : null}
+      {p.kind !== 'thought' ? <Text style={{ paddingHorizontal: 14, paddingTop: S.sm, lineHeight: 20 }}><Text style={{ fontWeight: '700', color: C.ink }}>{c.handle}{p.collab ? ` × ${p.collab}` : ''} </Text>{p.text}</Text> : null}
       {p.sound || (p.lat != null && p.lng != null) || p.audience === 'circle' ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 14, paddingTop: S.sm }}>
           {p.sound ? <Tag label={`SOUND · ${p.sound}`} color={C.pink} bg={C.pinkSoft} /> : null}
@@ -516,7 +516,7 @@ function SparksScreen({ navigation, route }: any) {
   if (adOn && blinkAd) return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <SponsoredPage ad={blinkAd} place="blinks" height={winH} onHide={() => { setAdOn(false); setI(x => x + 1); }} />
-      <Pressable onPress={() => { setAdOn(false); setI(x => x + 1); }} style={{ position: 'absolute', right: 16, bottom: 48, backgroundColor: 'rgba(255,255,255,.9)', borderRadius: 18, paddingHorizontal: S.lg, paddingVertical: 10 }} accessibilityRole="button"><Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.Social.continue", "Continue ›")}</Text></Pressable>
+      <Pressable onPress={() => { setAdOn(false); setI(x => x + 1); }} style={{ position: 'absolute', right: 16, bottom: 48, backgroundColor: 'rgba(255,255,255,.9)', borderRadius: 18, paddingHorizontal: S.lg, paddingVertical: 10 }} accessibilityRole="button"><Text style={{ fontWeight: '700', color: INK_ON_LIGHT }}>{$t("app.screens.Social.continue", "Continue ›")}</Text></Pressable>
     </View>);
   if (!sp || !c) return null;
   const vote = st.votes[sp.id];
@@ -537,12 +537,12 @@ function SparksScreen({ navigation, route }: any) {
         <Text style={s.sparkText}>{sp.text}</Text>
         {sp.poll ? (
           <View style={s.poll}>
-            <Text style={{ fontWeight: '700', fontSize: 16, textAlign: 'center', marginBottom: 10 }}>{sp.poll.q}</Text>
+            <Text style={{ fontWeight: '700', fontSize: 16, textAlign: 'center', marginBottom: 10, color: C.ink }}>{sp.poll.q}</Text>
             {(['a', 'b'] as const).map(k => { const n = k === 'a' ? sp.poll!.va : sp.poll!.vb; const tot = sp.poll!.va + sp.poll!.vb; return (
               <Pressable accessibilityRole="button" key={k} onPress={() => st.vote(sp.id, k)} style={s.pollOpt} accessibilityLabel={`Vote ${k === 'a' ? sp.poll!.a : sp.poll!.b}`}>
                 {vote ? <View style={[s.pollFill, { width: `${(n / tot) * 100}%`, backgroundColor: vote === k ? C.lime : C.violetSoft }]} /> : null}
-                <Text style={{ fontWeight: '700', flex: 1 }}>{k === 'a' ? sp.poll!.a : sp.poll!.b}</Text>
-                {vote ? <Text style={{ fontWeight: '700' }}>{Math.round((n / tot) * 100)}%</Text> : null}
+                <Text style={{ fontWeight: '700', flex: 1, color: C.ink }}>{k === 'a' ? sp.poll!.a : sp.poll!.b}</Text>
+                {vote ? <Text style={{ fontWeight: '700', color: C.ink }}>{Math.round((n / tot) * 100)}%</Text> : null}
               </Pressable>); })}
           </View>
         ) : null}
