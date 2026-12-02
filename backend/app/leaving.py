@@ -60,7 +60,8 @@ class Leaving:
 def away_sql(col, uid: str):
     """away_ids() as a condition inside the query (scale: no list of everybody leaving or deactivated per request). The same people:
     blocked either way, on the leaving list, on the deactivated list (pending_deletion's deactivated part; its scheduled deletions are all on the
-    leaving list, which _keep_list writes with deleteAt), never `uid` itself. Each NOT IN is over a non-null key: no NULL trap."""
+    leaving list, which _keep_list writes with deleteAt), never `uid` itself. Each NOT IN is over a non-null key: no NULL trap.
+    Known edge (vibeloop2): an int deleteAt <= 0 counted as pending in pending_deletion_ids but is not leaving(); only corrupt data has it."""
     from sqlalchemy import and_
     E = M.Edge
     return and_(col.not_in(select(E.target).where(E.user_id == uid, E.kind == "block")), col.not_in(select(E.user_id).where(E.target == uid, E.kind == "block")),
