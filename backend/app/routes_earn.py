@@ -192,7 +192,9 @@ def creator_tiers(cid: str, u: M.User = Depends(current_user), db: Session = Dep
     if gone_for(u, c) or not earn_settings(db)["memberships"] or not can_earn(db, c, "memberships"): return []
     mine = {m.tier_id for m in db.scalars(select(E.Membership).where(E.Membership.member_id == u.id, E.Membership.creator_id == cid, E.Membership.status.in_(("active", "cancelled")),
                                                                      E.Membership.renews_at > M.now_ms()))}
-    return [{**tier_json(t), "joined": t.id in mine} for t in db.scalars(select(E.MembershipTier).where(E.MembershipTier.creator_id == cid, E.MembershipTier.active == True).order_by(E.MembershipTier.price))]  # noqa: E712
+    from .members_posts import admin_on, member_posts
+    n = member_posts(db, cid) if admin_on(db, u) else 0          # R105: how many members-only Drops a membership opens ("Join to see")
+    return [{**tier_json(t), "joined": t.id in mine, "memberPosts": n} for t in db.scalars(select(E.MembershipTier).where(E.MembershipTier.creator_id == cid, E.MembershipTier.active == True).order_by(E.MembershipTier.price))]  # noqa: E712
 
 class JoinIn(BaseModel): tierId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] | None = None
 

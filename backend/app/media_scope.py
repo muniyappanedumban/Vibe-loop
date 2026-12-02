@@ -34,7 +34,7 @@ def _owner_open(u: M.User | None) -> bool:
 def _post_audience(db: Session, p: M.Post) -> str | None:
     """None: not live (hidden, scheduled). "quiet" is "Only me" in the app (vibeloop1): its author only, so audience, and may_view lets nobody else in."""
     if p.hidden or p.publish_at is not None: return None
-    if p.audience in ("circle", "quiet"): return AUDIENCE
+    if p.audience in ("circle", "quiet", "members"): return AUDIENCE      # R105: members-only files open by viewer link, asked per viewer
     return EVERYONE if _owner_open(db.get(M.User, p.author_id)) else AUDIENCE
 
 
