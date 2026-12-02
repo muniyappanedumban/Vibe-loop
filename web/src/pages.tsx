@@ -229,7 +229,7 @@ function GoalResult({ id }: { id: string }) {
   const q = useLoad(() => api<GoalResults>(`/business/campaigns/${id}/results`).catch(e => { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return null; throw e; }), [id]);
   if (!q.data) return null;
   const v = resultView(q.data, rupees);
-  return <div className="stats" aria-label="Goal result"><Stat label={`Goal: ${goalLabel(q.data.objective)} · ${v.title}`} value={v.value} note={v.note} /></div>;
+  return <div className="stats" aria-label="Goal result"><Stat label={goalLabel(q.data.objective) === v.title ? `Goal: ${v.title}` : `Goal: ${goalLabel(q.data.objective)} · ${v.title}`} value={v.value} note={v.note} /></div>;
 }
 
 type Draft = { name: string; type: string; objective: string; postId: string; url: string; pricing: string; budget: string; dailyCap: string; start: string; end: string;
@@ -244,7 +244,7 @@ const toDraft = (c?: Campaign): Draft => {
     adultsOnly: Boolean(c?.targeting?.adultsOnly), placements: c?.placements ?? ['feed'], extra: emptyExtra(c?.targeting),
     androidUrl: String(c?.creative?.androidUrl ?? ''), iosUrl: String(c?.creative?.iosUrl ?? ''), brandId: String(c?.creative?.brandId ?? '') };
 };
-const STEPS = ['Objective', 'Audience', 'Budget & schedule', 'Review'] as const;
+const STEPS = ['Goal', 'Audience', 'Budget & schedule', 'Review'] as const;
 
 export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign; adv: Advertiser; copyOf?: Campaign }) {
   const [d, setD] = useState<Draft>(() => { const x = toDraft(existing ?? copyOf); return copyOf ? { ...x, name: `${copyOf.name} (copy)`.slice(0, 120) } : x; });
@@ -327,7 +327,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           <h2>Review</h2>
           <dl className="dl">
             <div><dt>Name</dt><dd>{d.name || '—'}</dd></div><div><dt>Promoting</dt><dd>{d.type === 'sponsored_post' ? `Post ${d.postId}` : 'Your profile'}</dd></div>
-            <div><dt>Objective</dt><dd>{d.objective}</dd></div><div><dt>Placements</dt><dd>{d.placements.join(', ') || '—'}</dd></div>
+            <div><dt>Goal</dt><dd>{goalLabel(d.objective)}</dd></div><div><dt>Placements</dt><dd>{d.placements.join(', ') || '—'}</dd></div>
             <div><dt>Audience</dt><dd>India{d.interests && ` · ${d.interests}`}{d.adultsOnly && ' · 18+'}</dd></div>
             <div><dt>Budget</dt><dd>{rupees(budget)} {d.pricing.toUpperCase()}{cap ? ` · daily cap ${rupees(cap)}` : ''}</dd></div>
             <div><dt>Schedule</dt><dd>{d.start.replace('T', ' ')} → {d.end.replace('T', ' ')} IST</dd></div>
