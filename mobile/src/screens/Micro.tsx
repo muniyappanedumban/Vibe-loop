@@ -1,3 +1,4 @@
+import { mentionQuery, applyMention } from '../lib/mentions';
 import { threadFolded, countReplies } from '../lib/commentThreads';
 import { t as $t } from '../lib/config';
 import { Mo } from '../lib/motionKit';
@@ -43,6 +44,9 @@ export function Comments({ route }: any) {
   useEffect(() => { reload(); }, [pid]);
   const reset = () => { if (replyTo) setOpenT(o => ({ ...o, [replyTo.id]: true })); setTxt(''); setReplyTo(null); setEditing(null); };
   // Rich Replies (features.richReplies): a photo or a VibeMoji as the reply, with or without text.
+  // R95 @mention suggestions (features.mentionSuggest, OFF): people from /search/v2 while typing "@name".
+  const mentionOn = useFeature('mentionSuggest'); const mq = mentionOn ? mentionQuery(txt) : null; const [ment, setMent] = useState<any[]>([]);
+  useEffect(() => { if (!mentionOn || !mq || !online()) { setMent([]); return; } const t = setTimeout(() => call<any>('GET', `/search/v2?q=${encodeURIComponent(mq)}&type=people&limit=5`).then(r => setMent((r?.people ?? []).filter((p: any) => p?.handle).slice(0, 5))).catch(() => setMent([])), 250); return () => clearTimeout(t); }, [mq, mentionOn]);
   const foldOn = useFeature('commentThreads'); const [openT, setOpenT] = useState<Record<string, boolean>>({});
   const richOn = useFeature('richReplies'); const [mojiOpen, setMojiOpen] = useState(false); const [busyPhoto, setBusyPhoto] = useState(false);
   const sendRich = async (extra: { mediaUrl?: string; moji?: number }) => {
@@ -111,7 +115,7 @@ export function Comments({ route }: any) {
         <Chip icon="smile" label={$t("app.screens.Micro.vibemoji", "VibeMoji")} onPress={() => setMojiOpen(true)} />
       </View> : null}
       <ReactionSheet kind="vibe" open={mojiOpen} onClose={() => setMojiOpen(false)} onPick={m => { setMojiOpen(false); sendRich({ moji: m }); }} />
-      {commentsOff ? <Text style={T.small}>{COMMENTS_OFF}</Text> : <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field placeholder={replyTo ? 'Write a reply…' : 'Add a comment…'} value={txt} onChangeText={setTxt} maxLength={1000} /></View><Btn small title={editing ? 'Save' : 'Post'} onPress={() => send(txt)} style={{ marginTop: 6 }} /></View>}
+      {commentsOff ? <Text style={T.small}>{COMMENTS_OFF}</Text> : <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}>{mentionOn && mq && ment.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.xs }}>{ment.map((p: any) => <Chip key={p.id ?? p.handle} icon="user" label={`@${String(p.handle).replace(/^@/, '')}`} onPress={() => { setTxt(applyMention(txt, p.handle)); setMent([]); }} />)}</View> : null}<Field placeholder={replyTo ? 'Write a reply…' : 'Add a comment…'} value={txt} onChangeText={setTxt} maxLength={1000} /></View><Btn small title={editing ? 'Save' : 'Post'} onPress={() => send(txt)} style={{ marginTop: 6 }} /></View>}
     </Screen>{toast}</View>
   );
 }
