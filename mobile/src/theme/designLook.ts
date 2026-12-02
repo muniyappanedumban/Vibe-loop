@@ -11,3 +11,11 @@ export function cardLook(d: DesignName | null | undefined, dark: boolean): ViewS
   if (d === 'midnight') return { borderWidth: 1, borderRadius: 24, borderColor: dark ? '#222A45' : '#D6DCEB', shadowColor: '#0E7490', shadowOpacity: dark ? 0.35 : 0.1, shadowRadius: 16, shadowOffset: { width: 0, height: 6 } };
   return null;
 }
+/** R110: the screen's backdrop: Stage glows from its photo colours, Aura is a soft wash; others (and today) keep the flat ground. */
+export function ambientFor(d: DesignName | null | undefined, dark: boolean): string[] | null {
+  if (d === 'stage') return dark ? ['#0A0E24', '#06070D', '#1A0F22'] : ['#EEF1FB', '#F4F5F9', '#F7EEF4'];
+  if (d === 'aura') return dark ? ['#13113A', '#0B0A1C', '#1E1032'] : ['#E4EAFF', '#EEF0FB', '#F1E8FF'];
+  return null;
+}
+/** Which Glow tab bar to draw: Stage, Tiles or Aura have their own; else null (today's bar, or a design with only tokens). */
+export const barFor = (d: DesignName | null | undefined): 'stage' | 'tiles' | 'aura' | null => (d === 'stage' || d === 'tiles' || d === 'aura' ? d : null);

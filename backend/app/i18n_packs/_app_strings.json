@@ -942,6 +942,7 @@
  "app.lib.appLock.vibeloop_is_locked": "VibeLoop is locked",
  "app.lib.motion.loading": "Loading",
  "app.lib.motionKit.paying": "Paying",
+ "app.navigation.DesignTabBar.create": "Create",
  "app.navigation.TabBar.create": "Create",
  "app.r105.any_member": "Any member",
  "app.r105.join": "Join",
