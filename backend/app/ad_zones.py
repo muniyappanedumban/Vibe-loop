@@ -14,6 +14,7 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
+from .ratelimit import write_limit
 from . import models as M
 from .security import current_user
 
@@ -55,6 +56,14 @@ def label(t: dict) -> dict | None:
 
 class EstimateIn(BaseModel): targeting: dict = {}
 
+import threading as _th
+_locks: dict[str, "_th.Lock"] = {}; _guard = _th.Lock()
+
+
+def _flight(key: str):
+    with _guard: return _locks.setdefault(key, _th.Lock())
+
+
 def audience(n: int) -> dict:
     """Never an exact number (vibeloop1): under MIN_SHOWN nothing but "fewer than 1,000"; above it the bucket the count falls in."""
     if n < MIN_SHOWN: return {"bucket": f"fewer than {MIN_SHOWN:,}", "low": None, "high": MIN_SHOWN}
@@ -63,7 +72,7 @@ def audience(n: int) -> dict:
 
 
 @router.post("/business/campaigns/estimate")
-def estimate(b: EstimateIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def estimate(b: EstimateIn, u: M.User = Depends(write_limit("ad_estimate")), db: Session = Depends(get_db)):
     from .ads_auction import known_adult
     from .perms import STAFF_ROLES
     t = clean(dict(b.targeting or {}))
@@ -79,7 +88,8 @@ def estimate(b: EstimateIn, u: M.User = Depends(current_user), db: Session = Dep
             if t.get("countries") and (prof.get("country") or "").upper() not in {c.upper() for c in t["countries"]}: continue
             if allowed(x, t): n += 1
         return {"n": n}
-    n = cache.get_or_set(ck, 600, count)["n"]       # the same targeting is counted at most once in 10 minutes, whoever asks
+    with _flight(ck):                               # single-flight: the same targeting asked at once is counted once per server process
+        n = cache.get_or_set(ck, 600, count)["n"]       # the same targeting is counted at most once in 10 minutes, whoever asks
     a = audience(n)
     return {"estimate": a["low"], "atLeast": None if a["low"] else f"fewer than {MIN_SHOWN:,}", "audience": a, "zone": label(t),
             "note": "A rough count of accounts that match today; not a promise of reach."}
