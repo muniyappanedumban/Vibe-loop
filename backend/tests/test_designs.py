@@ -88,7 +88,7 @@ def test_resolved_looks_never_share_dicts_with_LOOKS():   # vibeloop2 read
 
 
 def test_four_designs_tiles_and_current():   # owner 2 Dec: today's look + Stage, Tiles, Aura, each on/off
-    assert D.NAMES == ("stage", "tiles", "aura", "saffron") and D.DEFAULT["tiles"] is False and D.DEFAULT["saffron"] is False
+    assert D.NAMES == ("stage", "tiles", "aura", "saffron", "clean", "midnight") and D.DEFAULT["tiles"] is False and D.DEFAULT["saffron"] is False
     d = _theme({"designs": {"tiles": True, "default": "current"}})["theme"]["designs"]
     assert list(d["looks"]) == ["tiles"] and d["default"] == "current" and d["userChoice"] is True
     assert D.validate({"default": "current"}) is None and D.validate({"default": "nope"})
@@ -99,3 +99,11 @@ def test_turning_one_design_on_keeps_todays_look_as_default():   # vibeloop4 rea
     for n in D.NAMES:
         d = _theme({"designs": {n: True}})["theme"]["designs"]
         assert d["default"] == "current" and d["userChoice"] is True and list(d["looks"]) == [n]
+
+
+def test_every_design_has_light_and_dark_with_readable_text():   # owner 2 Dec: each design light and dark
+    for n, look in D.LOOKS.items():
+        for m in ("social", "chat"):
+            t = look[m]; dk = t["dark"]
+            assert R.contrast(t["ink"], t["bg"]) >= 7 and R.contrast(dk["ink"], dk["bg"]) >= 7, (n, m)
+            assert dk["bg"] != t["bg"], (n, m)
