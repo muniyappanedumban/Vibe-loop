@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { KIT } from '../App';
+import { removeOption, lessonProblem, roleBoxes } from '../academyForm';
 
 type Item = { id: string; title: string; page?: string | null; published: boolean; version: number; questions: number; mandatory: boolean; status: 'todo' | 'done' | 'redo'; roles?: string[] };
 type List = { items: Item[]; editor: boolean; staffRoles?: string[]; seesProgress?: boolean; mandatoryLeft: number; mandatoryTotal: number };
@@ -61,21 +62,20 @@ function EditBox({ roles, ed, setEd, busy, save, onError }: { roles: string[]; e
   let d: Draft; try { d = JSON.parse(cur.json) as Draft; } catch { d = JSON.parse(BLANK) as Draft; }
   const put = (x: Partial<Draft>) => setEd({ ...cur, json: JSON.stringify({ ...d, ...x }) });
   const putQ = (i: number, x: Partial<Q>) => put({ questions: d.questions.map((q, k) => k === i ? { ...q, ...x } : q) });
-  const problem = d.title.trim().length < 3 ? 'Title: at least 3 characters' : d.body.trim().length < 10 ? 'Text: at least 10 characters'
-    : d.questions.some(q => q.q.trim().length < 3 || q.options.length < 2 || q.options.some(o => !o.trim()) || (q.answer ?? 0) >= q.options.length) ? 'Each question needs its text, 2–6 filled options and the right one picked' : null;
+  const problem = lessonProblem(d.title, d.body, d.questions);
   return <div className="stack">
     <input aria-label="Lesson id" placeholder="lesson id (a-z, 0-9, -)" value={cur.id} onChange={e => setEd({ ...cur, id: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') })} />
     <input aria-label="Title" placeholder="Title" maxLength={120} value={d.title} onChange={e => put({ title: e.target.value })} />
     <textarea aria-label="Lesson text" rows={8} maxLength={20000} placeholder="What staff should know and do (plain text)" value={d.body} onChange={e => put({ body: e.target.value })} />
     <input aria-label="Admin page" placeholder="Admin page it teaches (optional, e.g. reports)" maxLength={40} value={d.page ?? ''} onChange={e => put({ page: e.target.value.trim() || null })} />
-    <fieldset><legend className="small">Required for these roles</legend><div className="row wrap">{roles.map(r => <label key={r} className="row small">
+    <fieldset><legend className="small">Required for these roles</legend><div className="row wrap">{roleBoxes(roles, d.roles).map(r => <label key={r} className="row small">
       <input type="checkbox" checked={d.roles.includes(r)} onChange={e => put({ roles: e.target.checked ? [...d.roles, r] : d.roles.filter(x => x !== r) })} /> {r}</label>)}</div></fieldset>
     {d.questions.map((q, i) => <fieldset key={i}><legend className="small">Question {i + 1}</legend>
       <input aria-label={`Question ${i + 1}`} placeholder="Question" maxLength={300} value={q.q} onChange={e => putQ(i, { q: e.target.value })} />
       {q.options.map((o, j) => <div key={j} className="row">
         <input type="radio" aria-label={`Right answer for question ${i + 1}: option ${j + 1}`} name={`ans${i}`} checked={(q.answer ?? 0) === j} onChange={() => putQ(i, { answer: j })} />
         <input aria-label={`Question ${i + 1} option ${j + 1}`} placeholder={`Option ${j + 1}`} maxLength={200} value={o} onChange={e => putQ(i, { options: q.options.map((x, k) => k === j ? e.target.value : x) })} />
-        {q.options.length > 2 ? <button className="iconbtn sm" aria-label={`Remove option ${j + 1}`} onClick={() => putQ(i, { options: q.options.filter((_, k) => k !== j), answer: Math.min(q.answer ?? 0, q.options.length - 2) })}>×</button> : null}</div>)}
+        {q.options.length > 2 ? <button className="iconbtn sm" aria-label={`Remove option ${j + 1}`} onClick={() => put({ questions: d.questions.map((x, k) => k === i ? removeOption(x, j) : x) })}>×</button> : null}</div>)}
       <div className="row">{q.options.length < 6 ? <button className="btn sm ghost" onClick={() => putQ(i, { options: [...q.options, ''] })}>Add option</button> : null}
         <button className="btn sm ghost" onClick={() => put({ questions: d.questions.filter((_, k) => k !== i) })}>Remove question</button></div></fieldset>)}
     {d.questions.length < 20 ? <button className="btn sm ghost" onClick={() => put({ questions: [...d.questions, { q: '', options: ['', ''], answer: 0 }] })}>Add question</button> : null}
