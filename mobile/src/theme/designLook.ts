@@ -22,3 +22,12 @@ export function ambientFor(d: DesignName | null | undefined, dark: boolean): str
 /** R110 (vibeloop4 part): Saffron, Clean light and Midnight draw their own bar too. */
 export type BarKind = 'stage' | 'tiles' | 'aura' | 'saffron' | 'clean' | 'midnight';
 export const barFor = (d: DesignName | null | undefined): BarKind | null => (d === 'stage' || d === 'tiles' || d === 'aura' || d === 'saffron' || d === 'clean' || d === 'midnight' ? d : null);
+
+/** R110 (vibeloop4): the Hush chat bubble per design, for Saffron, Clean light and Midnight. Others and today: null = unchanged.
+ *  `me` = my bubble (the gradient one); the tail corner stays on the speaker's side. */
+export function bubbleLook(d: DesignName | null | undefined, me: boolean, dark: boolean): ViewStyle | null {
+  if (d === 'saffron') return me ? { borderRadius: 6, borderBottomRightRadius: 2 } : { borderRadius: 6, borderBottomLeftRadius: 2, borderWidth: 1.5, borderColor: dark ? '#3A2A1C' : '#EADBC8' };
+  if (d === 'clean') return me ? { borderRadius: 14, borderBottomRightRadius: 4 } : { borderRadius: 14, borderBottomLeftRadius: 4, borderWidth: 1, borderColor: dark ? '#2A303A' : '#E5E7EB' };
+  if (d === 'midnight') return me ? { borderRadius: 22, borderBottomRightRadius: 8 } : { borderRadius: 22, borderBottomLeftRadius: 8, borderWidth: 1, borderColor: dark ? 'rgba(34,211,238,0.35)' : 'rgba(14,116,144,0.35)' };
+  return null;
+}
