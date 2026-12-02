@@ -9,7 +9,7 @@ const ALL = Object.fromEntries(cat.map(m => [m.cfgKey, true]));
 const now = Date.parse('2026-12-02T09:00:00+05:30');
 const camp = (i, status = 'active') => ({ id: 'c' + i, name: 'Campaign ' + i, type: 'post', objective: 'reach', status, pricing: 'cpm', budget: 200000, spent: 64000, remaining: 136000, impressions: 22800, reach: 12000, clicks: 412, ctr: 0.018, startAt: now, endAt: now + 864e6, targeting: { countries: ['IN'], interests: ['food'] }, placements: ['feed'], at: now, refunded: 0, metricsNote: '', creative: {}, byDay: [{ day: '2026-12-01', impressions: 10, clicks: 1, spend: 100 }], byPlacement: [], reviewNote: null });
 const acc = { id: 'a', businessName: 'Demo', status: 'verified', wallet: 250000, at: 0, walletHistory: [{ kind: 'topup', amount: 50000, at: now, orderId: 'o1' }], policy: { minBudget: 100, minTopup: 100, cpmRate: 1, placements: ['feed', 'explore'], radius: { enabled: true, minKm: 2, maxKm: 50 } } };
-let onboard = false;
+let onboard = false, stepup = false, radiusPick = false;   // R113 radiusPick: a second /campaigns/new visit that picks a radius centre (a radius hides the polygon picker)   // stepup: the billing read asks to confirm it's you (StepUpSheet)
 async function stub(p, motion) {
   await p.route(/:8787\//, r => { const u = new URL(r.request().url()), path = u.pathname; const j = (x, s = 200) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(x) });
     if (path === '/app-config') return j({ motion: { places: motion ? ALL : {}, areas: {} }, features: { 'adworks.learn': true, 'adworks.ai': true } });
@@ -19,6 +19,7 @@ async function stub(p, motion) {
     if (/^\/business\/campaigns\/c\d\/report$/.test(path)) { const w = u.searchParams.get('window'); const c = camp(+path.split('/')[3].slice(1), path.includes('c2') ? 'draft' : 'active'); return j(w ? { ...c, window: w, reach: 12000, impressions: 22800, clicks: 412, videoViews: 10, frequency: 1.9, cpm: 13300, cpc: 780 } : c); }
     if (path === '/business/invoices') return j({ invoices: [{ id: 'i1', number: 'VL/2026-27/A/000001', kind: 'invoice', gross: 118000, at: now, month: '2026-11', taxInvoice: true }] });
     if (path === '/business/invoices/i1') return j({ id: 'i1', number: 'VL/2026-27/A/000001', kind: 'invoice', taxInvoice: true, seller: { legalName: 'VibeLoop' }, buyer: { name: 'Demo' }, lines: [{ description: 'Ad spend', taxable: 100000, rateBps: 1800 }], cgst: 9000, sgst: 9000, igst: 0, gross: 118000, at: now });
+    if (path === '/business/billing' && stepup) return j({ detail: { code: 'step_up_required', scope: 'money', methods: ['password'], message: 'Confirm it is you' } }, 401);
     if (path === '/business/billing') return j({ spendable: 250000, gstin: '', stateCode: 'TN', creditLimit: 0, topups: [] });
     if (path === '/speakup/mine') return j([{ id: 't1', ticket: 'VL-1', status: 'open', subject: 'Help', category: 'ads_billing', at: now, updatedAt: now }]);
     if (path === '/support/tickets/t1') return j({ id: 't1', ticket: 'VL-1', status: 'open', subject: 'Help', category: 'ads_billing', at: now, updatedAt: now, updates: [], conversation: [{ at: now, from: 'user', text: 'Hi there team' }] });
@@ -32,6 +33,8 @@ async function stub(p, motion) {
     if (path === '/business/leads') return j({ leads: [{ id: 'l1', campaignId: 'c0', creativeId: 'cr1', fields: { name: 'Asha', phone: '+919876543210' }, at: now }], retentionDays: 90 });
     if (path === '/geo/states') return j([{ code: 'TN', name: 'Tamil Nadu' }]);
     if (path === '/org') return j({ orgId: 'o', name: 'Demo', businessStatus: 'verified', myRole: 'owner', seats: 5, seatsUsed: 1, members: [{ userId: 'u', handle: '@d', name: 'D', role: 'owner', department: null }], invites: [], verification: {} });
+    if (path === '/me/sessions') return j({ items: [{ id: 's1', device: 'Chrome on Mac', ip: '10.0.0.1', createdAt: now, lastSeen: now, current: true }, { id: 's2', device: 'Glow app on Android', ip: '10.0.0.2', createdAt: now - 864e5, lastSeen: now - 36e5, current: false }] });   // R113: Settings' signed-in devices list
+    if (path === '/places/search') return j({ items: [{ name: 'Dharmapuri bus stand', address: 'Dharmapuri, Tamil Nadu', lat: 12.1277, lng: 78.1579 }] });   // R113: a place to centre the radius on
     return j([]); });
 }
 const ROUTES = ['/', '/campaigns', '/campaigns/new', '/campaigns/c0', '/campaigns/c0/edit', '/campaigns/c2', '/campaigns/c0/duplicate', '/campaigns/c0/preview', '/library', '/leads', '/billing', '/billing/result?order=o1',
@@ -47,7 +50,11 @@ for (const [label, motion, rm] of [['on', true, 'no-preference'], ['reduce', tru
   const visit = async route => { try {
     const before = errs.length; await p.goto('about:blank'); await p.goto(base + '/#' + route, { waitUntil: 'networkidle' }); await p.waitForTimeout(80);   // a fresh load per screen
     if (errs.length > before && label === 'on') console.log('PAGE ERROR on', route, errs[errs.length - 1]);
-    if (route === '/campaigns/new') { await p.getByRole('tab', { name: /advanced/i }).click().catch(() => {}); const x = p.locator('input').first(); if (await x.inputValue() === '') await x.fill('M'); await p.getByRole('button', { name: 'Next' }).click().catch(() => {}); await p.getByText('Location, language, app version and hours').click().catch(() => {}); await p.waitForTimeout(80); }
+    if (route === '/campaigns/new') { await p.getByRole('tab', { name: /advanced/i }).click().catch(() => {}); const x = p.locator('input').first(); if (await x.inputValue() === '') await x.fill('M'); await p.getByRole('button', { name: 'Next' }).click().catch(() => {}); await p.getByText('Location, language, app version and hours').click().catch(() => {});
+      // R113: open "Type codes instead" (a nested open <details>); on the radiusPick visit also pick a place for the radius (shows its range slider)
+      if (radiusPick) { const rp = p.locator('[data-mscreen="RadiusPicker"]'); await rp.getByPlaceholder(/search a place/i).fill('Dharmapuri').catch(() => {}); await rp.getByRole('button', { name: 'Search', exact: true }).click().catch(() => {});
+      await rp.getByRole('button', { name: 'Use', exact: true }).first().click({ timeout: 2000 }).catch(() => {}); }
+      await p.getByText('Type codes instead').click().catch(() => {}); await p.waitForTimeout(80); }
     if (route === '/forms') { await p.getByRole('button', { name: /new form|create/i }).first().click().catch(() => {}); await p.getByRole('button', { name: 'Open' }).first().click().catch(() => {}); await p.waitForTimeout(80); }
     if (route === '/campaigns/c2') { await p.getByRole('button', { name: /add creative|new creative/i }).first().click().catch(() => {}); await p.waitForTimeout(80); }
     const n = await p.evaluate(() => document.getAnimations().length);
@@ -57,7 +64,9 @@ for (const [label, motion, rm] of [['on', true, 'no-preference'], ['reduce', tru
     else if (label === 'reduce') animReduce += n; else animOff += n;
   } catch (e) { console.log('VISIT FAIL', label, route, String(e).slice(0, 140)); } };
   for (const r of ROUTES) await visit(r);
-  if (label === 'on') { onboard = true; await visit('/'); onboard = false; }   // no business account yet: the Onboard screen
+  if (label === 'on') { onboard = true; await visit('/'); onboard = false; }
+  if (label === 'on') { radiusPick = true; await visit('/campaigns/new'); radiusPick = false; }   // R113: the radius slider
+  if (label === 'on') { stepup = true; await visit('/billing'); stepup = false; }   // R113: the step-up sheet is reached too   // no business account yet: the Onboard screen
   if (errs.length) console.log('PAGE ERRORS', label, [...new Set(errs)].slice(0, 6));
   await ctx.close();
 }
