@@ -57,11 +57,11 @@ def label(t: dict) -> dict | None:
 class EstimateIn(BaseModel): targeting: dict = {}
 
 import threading as _th
-_locks: dict[str, "_th.Lock"] = {}; _guard = _th.Lock()
+_LOCKS = [_th.Lock() for _ in range(64)]   # striped: memory stays bounded however many targetings are asked (vibeloop2 LOW)
 
 
 def _flight(key: str):
-    with _guard: return _locks.setdefault(key, _th.Lock())
+    return _LOCKS[int(key[-4:], 16) % len(_LOCKS)]
 
 
 def audience(n: int) -> dict:
