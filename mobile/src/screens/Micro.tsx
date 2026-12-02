@@ -1,3 +1,4 @@
+import { threadFolded, countReplies } from '../lib/commentThreads';
 import { t as $t } from '../lib/config';
 import { Mo } from '../lib/motionKit';
 import { Folded } from '../components/Folded';
@@ -40,8 +41,9 @@ export function Comments({ route }: any) {
   const reload = (so: Sort = sort) => { if (!online()) { setPhase('offline'); return; } setPhase('loading'); load(false, so).then(() => setPhase('ok')).catch(e => { setLoadErr(e?.message || 'Could not load comments'); setPhase('err'); }); };
   const [sureDel, setSureDel] = useState<string | null>(null);
   useEffect(() => { reload(); }, [pid]);
-  const reset = () => { setTxt(''); setReplyTo(null); setEditing(null); };
+  const reset = () => { if (replyTo) setOpenT(o => ({ ...o, [replyTo.id]: true })); setTxt(''); setReplyTo(null); setEditing(null); };
   // Rich Replies (features.richReplies): a photo or a VibeMoji as the reply, with or without text.
+  const foldOn = useFeature('commentThreads'); const [openT, setOpenT] = useState<Record<string, boolean>>({});
   const richOn = useFeature('richReplies'); const [mojiOpen, setMojiOpen] = useState(false); const [busyPhoto, setBusyPhoto] = useState(false);
   const sendRich = async (extra: { mediaUrl?: string; moji?: number }) => {
     try { await call('POST', `/posts/${pid}/comments`, { id: 'cm_' + Date.now().toString(36), text: txt.trim() || undefined, replyTo: replyTo?.id, ...extra }); reset(); load(); }
@@ -66,7 +68,11 @@ export function Comments({ route }: any) {
   const repliesOf = (id: string) => items.filter(c => c.replyTo === id);
   const byId = (id?: string | null) => items.find(x => x.id === id);
   // Threads nest three levels deep; deeper replies line up under the third level with a "replying to" label.
-  const tree = (c: Cm, depth: number): React.ReactNode => <View key={c.id} style={{ marginLeft: depth === 0 ? 0 : 22 }}>{one(c, depth > 0)}{repliesOf(c.id).map(r => tree(r, Math.min(depth + 1, 2)))}</View>;
+  // R95 collapsible threads (features.commentThreads, OFF): replies fold under "View N replies"; your own reply opens its thread.
+  const tree = (c: Cm, depth: number): React.ReactNode => { const rs = repliesOf(c.id); const folded = foldOn && threadFolded(rs.length, !!openT[c.id]);
+    return <View key={c.id} style={{ marginLeft: depth === 0 ? 0 : 22 }}>{one(c, depth > 0)}
+      {folded ? <Pressable onPress={() => setOpenT(o => ({ ...o, [c.id]: true }))} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', marginLeft: 22 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{(n => n === 1 ? $t("app.screens.Micro.view_1_reply", "View 1 reply") : $t("app.screens.Micro.view_n_replies", "View {n} replies").replace('{n}', String(n)))(countReplies(items, c.id))}</Text></Pressable>
+        : <>{rs.map(r => tree(r, Math.min(depth + 1, 2)))}{foldOn && rs.length ? <Pressable onPress={() => setOpenT(o => ({ ...o, [c.id]: false }))} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', marginLeft: 22 }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>{$t("app.screens.Micro.hide_replies", "Hide replies")}</Text></Pressable> : null}</>}</View>; };
   const one = (c: Cm, child = false) => { const u = c.user ?? (typeof c.by === 'string' ? creator(c.by) : c.by); const stk = parseSticker(c.text); return (
     <View key={c.id} style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
       <Avatar name={u?.name ?? '?'} hue={u?.hue ?? 200} size={child ? 28 : 34} uri={u?.avatar} />
