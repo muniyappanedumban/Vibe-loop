@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
-import { parseList } from '../schedules';
+import { parseList, emojiTooLong } from '../schedules';
 
 type Mood = { key: string; label: string; emoji: string; category: string; weight: number; on: boolean };
 type Cfg = {
@@ -71,13 +71,13 @@ export function GlowDiscovery() {
       <table className="tbl"><thead><tr><th>Mood</th><th>Emoji</th><th>Category</th><th>Weight</th><th>On</th></tr></thead><tbody>
         {c.mood.moods.map((m, i) => { const up = (x: Partial<Mood>) => setC({ ...c, mood: { ...c.mood, moods: c.mood.moods.map((y, j) => j === i ? { ...y, ...x } : y) } });
           return <tr key={i}><td><input aria-label={`Mood ${i + 1}`} value={m.label} maxLength={30} onChange={e => up({ label: e.target.value })} /></td>
-            <td><input aria-label={`Mood ${i + 1} emoji`} value={m.emoji} maxLength={4} onChange={e => up({ emoji: e.target.value })} /></td>
+            <td><input aria-label={`Mood ${i + 1} emoji`} value={m.emoji} maxLength={24} onChange={e => up({ emoji: e.target.value })} />{emojiTooLong(m.emoji) ? <span className="small" role="status"> one emoji only</span> : null}</td>
             <td><input aria-label={`Mood ${i + 1} category`} value={m.category} maxLength={20} onChange={e => up({ category: e.target.value })} /></td>
             <td><input aria-label={`Mood ${i + 1} weight`} type="number" min={0} max={100} value={m.weight} onChange={e => up({ weight: +e.target.value })} /></td>
             <td><input type="checkbox" aria-label={`Mood ${i + 1} on`} checked={m.on} onChange={e => up({ on: e.target.checked })} /></td></tr>; })}
       </tbody></table>
       {num('Max posts per mood', c.mood.maxItems, 1, 200, n => setC({ ...c, mood: { ...c.mood, maxItems: n } }))}
     </Card>
-    <Card title="Save"><button className="btn sm" disabled={busy} onClick={save}>Save discovery limits</button>{msg ? <p className="small" role="status">{msg}</p> : null}</Card>
+    <Card title="Save"><button className="btn sm" disabled={busy || c.mood.moods.some(m => emojiTooLong(m.emoji))} onClick={save}>Save discovery limits</button>{msg ? <p className="small" role="status">{msg}</p> : null}</Card>
   </div>;
 }

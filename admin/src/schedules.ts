@@ -21,3 +21,6 @@ export function scheduleProblem(rows: Sched[], zones?: string[]): string | null 
 
 /** "5, 10 ,20" → ["5","10","20"] (empty parts dropped). */
 export const parseList = (v: string) => v.split(',').map(x => x.trim()).filter(Boolean);
+
+/** A mood emoji is one emoji, ZWJ sequences included: at most 10 code points (server EMOJI_MAX; counted in code points, not UTF-16). */
+export const emojiTooLong = (e: string) => [...(e ?? '')].length > 10;

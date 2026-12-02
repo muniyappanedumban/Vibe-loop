@@ -53,6 +53,13 @@ DEFAULTS = {"digest": {"hours": [7, 8, 9, 18, 20, 21], "maxItems": 10, "categori
             "timebox": {"durations": [5, 10, 20], "customMaxMin": 60, "maxItems": 30, "photoSec": 8},
             "reset": {"scopes": list(SCOPES)}}
 WINDOW_DAYS = 14
+EMOJI_MAX = 10   # code points: one emoji incl. ZWJ sequences (family, flags); refused above, never cut (vibeloop3 LOW)
+
+
+def _emoji(v) -> str:
+    e = str(v or "")
+    if len(e) > EMOJI_MAX: raise HTTPException(400, f"A mood's emoji is one emoji (at most {EMOJI_MAX} code points)")
+    return e
 
 
 def settings(db: Session) -> dict:
@@ -302,7 +309,7 @@ def admin_put(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Dep
             if x["key"].lower() in keys: raise HTTPException(400, f"Duplicate mood {x['key']}")
             keys.add(x["key"].lower())
         if not 1 <= int(mo["maxItems"]) <= 200: raise HTTPException(400, "maxItems 1–200")
-        cur["mood"] = {"maxItems": int(mo["maxItems"]), "moods": [{"key": x["key"].strip(), "label": str(x.get("label") or x["key"])[:30], "emoji": str(x.get("emoji") or "")[:4],
+        cur["mood"] = {"maxItems": int(mo["maxItems"]), "moods": [{"key": x["key"].strip(), "label": str(x.get("label") or x["key"])[:30], "emoji": _emoji(x.get("emoji")),
                                                               "category": str(x.get("category") or "")[:20], "weight": x.get("weight", 0), "on": bool(x.get("on", True))} for x in ms]}
     if "reset" in b:
         sc = (b["reset"] or {}).get("scopes", [])

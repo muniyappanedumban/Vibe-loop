@@ -26,3 +26,8 @@ test('comma lists (Glow discovery limits)', async () => {
   const { parseList } = await import('../src/schedules.ts');
   assert.deepEqual(parseList(' 5, 10 ,,20 '), ['5', '10', '20']); assert.deepEqual(parseList(''), []);
 });
+
+test('one emoji incl. ZWJ sequences fits; more is flagged (vibeloop3 LOW)', async () => {
+  const { emojiTooLong } = await import('../src/schedules.ts');
+  assert.equal(emojiTooLong('👨‍👩‍👧‍👦'), false); assert.equal(emojiTooLong('🙂'), false); assert.equal(emojiTooLong('🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂🙂'), true);
+});

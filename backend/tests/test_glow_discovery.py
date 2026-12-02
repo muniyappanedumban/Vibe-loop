@@ -103,3 +103,12 @@ def test_daily_digest(client, admin, riya, monkeypatch):
     assert client.post("/admin/glow/digest/run", headers=admin).json()["sent"] == 0      # once a day
     _cfg(client, admin, dailyDigest=False)
     assert client.get("/me/digest/today", headers=riya).json()["ready"] is False
+
+
+def test_mood_emoji_is_refused_not_cut(client, admin):
+    """vibeloop3 LOW: a ZWJ emoji is kept whole; more than one emoji is refused (never silently truncated)."""
+    fam = "\U0001F468‍\U0001F469‍\U0001F467‍\U0001F466"
+    r = client.put("/admin/glow/discovery", json={"mood": {"moods": [{"key": "Family", "emoji": fam, "weight": 50, "on": True}]}}, headers=admin)
+    assert r.status_code == 200, r.text and r.json()["mood"]["moods"][0]["emoji"] == fam
+    assert r.json()["mood"]["moods"][0]["emoji"] == fam
+    assert client.put("/admin/glow/discovery", json={"mood": {"moods": [{"key": "Many", "emoji": "\U0001F642" * 11, "weight": 1, "on": True}]}}, headers=admin).status_code == 400
