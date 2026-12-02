@@ -165,7 +165,7 @@ export function HabitBuddies() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{!fr ? <ActivityIndicator color={C.violet} /> : !fr.friends.length ? <Text style={T.small}>{$t("app.screens.extras.B7.add_friends_first", "Add friends first.")}</Text> : fr.friends.map(f => <Chip key={f.id} label={f.name} active={buddy === f.id} onPress={() => setBuddy(f.id)} />)}</View>
       <Btn title={$t("app.screens.extras.B7.invite_buddy", "Invite buddy")} icon="users" disabled={busy || !title.trim() || !buddy} onPress={add} /></Card>
     <CollapsibleSection screen="HabitBuddies" id="shared-habits" index={0} title={$t("app.screens.extras.B7.shared_habits", "Shared habits")}>{!d ? <Wait err={err} retry={reload} /> : !d.length ? <Empty text="No shared habits yet." /> : d.map(h => <Card key={h.id} style={{ marginBottom: S.sm }}>
-      <Row icon="flame" title={h.title} sub={`with ${h.buddy?.name ?? '—'}${h.status === 'pending' ? (h.invitedMe ? ' · invited you' : ' · waiting for them') : ''}`} right={<Tag label={`🔥 ${h.streak}`} />} />
+      <Row icon="flame" title={h.title} sub={`with ${h.buddy?.name ?? '—'}${h.status === 'pending' ? (h.invitedMe ? ' · invited you' : ' · waiting for them') : ''}`} right={<Tag label={`Streak ${h.streak}`} />} />
       {h.status === 'active' ? <>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginVertical: S.sm }}>{h.week.map(w => <View key={w.day} style={{ alignItems: 'center' }}>
           <Text style={T.tiny}>{w.day.slice(8)}</Text><View style={{ width: 22, height: 22, borderRadius: 11, marginTop: 2, backgroundColor: w.me && w.buddy ? C.violet : w.me || w.buddy ? C.violetSoft : C.track }} /></View>)}</View>

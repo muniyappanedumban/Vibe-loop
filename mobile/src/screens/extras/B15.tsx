@@ -168,7 +168,7 @@ function CountdownTogetherScreen({ route }: any) {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B15.countdown_together", "Countdown Together")} sub={$t("app.screens.extras.B15.count_down_as_a_chat_everyone_gets_a_pin", "Count down as a chat — everyone gets a ping at zero")} />
     <Card>
-      <Field label={$t("app.screens.extras.B15.counting_down_to", "Counting down to")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B15.goa_trip", "Goa trip 🌴")} />
+      <Field label={$t("app.screens.extras.B15.counting_down_to", "Counting down to")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B15.goa_trip", "Goa trip")} />
       <Field label={$t("app.screens.extras.B15.when_yyyy_mm_dd_hh_mm", "When (YYYY-MM-DD HH:MM)")} value={at} onChangeText={setAt} placeholder="2026-12-31 23:59" autoCapitalize="none" />
       <Btn title={$t("app.screens.extras.B15.start_countdown", "Start countdown")} icon="clock" disabled={busy || !title.trim() || !at.trim() || !cid} onPress={add} />
     </Card>
@@ -207,7 +207,7 @@ export function WakeUpBuddy() {
       </View>
       <Text style={[T.small, { marginTop: 2 }]}>{when(w.dueAt)}{w.note ? ` · “${w.note}”` : ''}{w.sentByMe && w.buddyStreak ? ` · their streak ${w.buddyStreak}` : ''}</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-        {w.canConfirm ? <Btn small title={$t("app.screens.extras.B15.i_m_up", "I'm up!")} icon="check" disabled={busy} onPress={() => act('POST', `/addons/b15/wake/${w.id}/awake`, undefined, 'Good morning ☀️')} /> : null}
+        {w.canConfirm ? <Btn small title={$t("app.screens.extras.B15.i_m_up", "I'm up!")} icon="check" disabled={busy} onPress={() => act('POST', `/addons/b15/wake/${w.id}/awake`, undefined, 'Good morning')} /> : null}
         {w.canCancel ? <Btn small kind="ghost" title={$t("app.screens.extras.B15.cancel", "Cancel")} disabled={busy} onPress={() => act('POST', `/addons/b15/wake/${w.id}/cancel`, undefined, 'Cancelled')} /> : null}
       </View>
     </Card>; };
@@ -215,7 +215,7 @@ export function WakeUpBuddy() {
     <Header title={$t("app.screens.extras.B15.wake_up_buddy", "Wake-up Buddy")} sub={$t("app.screens.extras.B15.wake_a_friend_up_they_confirm_streaks_gr", "Wake a friend up — they confirm, flames grow")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card>
-        <Text style={T.h2}>🔥 {d.me.streak} {$t("app.screens.extras.B15.on_time_wake", "on-time wake")}{d.me.streak === 1 ? '' : 's'}</Text>
+        <Text style={T.h2}>{d.me.streak} {$t("app.screens.extras.B15.on_time_wake", "on-time wake")}{d.me.streak === 1 ? '' : 's'}</Text>
         <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.extras.B15.best", "Best")} {d.me.best} · {d.me.onTime}/{d.me.total} {$t("app.screens.extras.B15.on_time_confirm_within", "on time · confirm within")} {d.graceMinutes} {$t("app.screens.extras.B15.min_to_count", "min to count")}</Text>
       </Card>
       <Card style={{ marginTop: S.md }}>

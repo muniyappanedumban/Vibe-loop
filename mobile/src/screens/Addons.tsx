@@ -8,6 +8,7 @@ import { withVault } from '../components/VaultGate';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
+import { Icon } from '../components/Icon';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, useToast, Tag } from '../components/UI';
 import { call } from '../lib/api';
 import { useConfig } from '../lib/config';
@@ -204,7 +205,7 @@ export function SafeArrival() {
       {d.mine.warning ? <Text accessibilityRole="alert" style={[T.body, { color: C.danger, fontWeight: '700', marginTop: 6 }]}>{d.mine.warning}. Start it again with someone else.</Text> : null}
       <Text style={T.small}>{d.mine.note || 'No note'} · watching: {d.mine.watchers.map(x => x?.name).join(', ')}</Text>
       <Btn title={$t("app.screens.Addons.i_ve_arrived_safely", "I’ve arrived safely")} icon="check" style={{ marginTop: S.md }} onPress={() => act('arrived')} />
-      {home ? <Fx on={moHome} kind="slide" trigger={home} style={{ alignSelf: 'center', marginTop: 8 }}><Text style={{ fontSize: 30 }} accessibilityLabel={$t("app.screens.Addons.arrived_home", "Arrived home")}>🏠</Text></Fx> : null}
+      {home ? <Fx on={moHome} kind="slide" trigger={home} style={{ alignSelf: 'center', marginTop: 8 }}><View accessible accessibilityLabel={$t("app.screens.Addons.arrived_home", "Arrived home")}><Icon name="home" size={30} color={C.violet} /></View></Fx> : null}
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small kind="ghost" title="+15 min" onPress={() => act('extend', 15)} style={{ flex: 1 }} /><Btn small kind="ghost" title="+1 hour" onPress={() => act('extend', 60)} style={{ flex: 1 }} /><Btn small kind="danger" title={$t("app.screens.Addons.cancel", "Cancel")} onPress={() => act('cancel')} style={{ flex: 1 }} /></View>
     </Card> : <Card>
       <Text style={T.tiny}>{$t("app.screens.Addons.i_should_be_there_in", "I SHOULD BE THERE IN")}</Text>

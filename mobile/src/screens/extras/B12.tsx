@@ -6,6 +6,7 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, ActivityIndicator, Pressable, Image } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
+import { Icon } from '../../components/Icon';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, Bar, useToast } from '../../components/UI';
 import { call } from '../../lib/api';
 import { ago } from '../../lib/util';
@@ -179,8 +180,8 @@ export function PetCorner({ navigation }: any) {
         {d.species.map(s => <Chip key={s} label={cap(s)} active={sp === s} onPress={() => setSp(s)} />)}
       </Chips>
       <Card>
-        {d.pets.map(p => <Row key={p.id} icon="smile" title={`${p.name}${p.mine ? ' (yours)' : ''}`} sub={`${cap(p.species)} · ${p.owner?.name ?? ''} · ♥ ${p.likes}`} onPress={() => open(p)}
-          right={p.mine ? undefined : <Toggle on={p.liked} label={`${p.liked ? '♥' : '♡'} ${p.likes}`} a11y={`Glow ${p.name}`} onPress={() => run(() => call('POST', `/addons/b12/pets/${p.id}/like`))} />} />)}
+        {d.pets.map(p => <Row key={p.id} icon="smile" title={`${p.name}${p.mine ? ' (yours)' : ''}`} sub={`${cap(p.species)} · ${p.owner?.name ?? ''} · ${p.likes} likes`} onPress={() => open(p)}
+          right={p.mine ? undefined : <Toggle on={p.liked} label={`${p.liked ? 'Liked' : 'Like'} ${p.likes}`} a11y={`Glow ${p.name}`} onPress={() => run(() => call('POST', `/addons/b12/pets/${p.id}/like`))} />} />)}
         {!d.pets.length ? <Empty text={fol ? 'You’re not following any pets yet.' : 'No pets here yet.'} /> : null}
       </Card>
     </>}
@@ -287,7 +288,7 @@ export function DailyDoodlePrompt() {
         {d.gallery.map(x => <Card key={x.id} style={{ marginBottom: S.sm }}>
           <Photo url={x.mediaUrl} label={x.caption || `Doodle of ${d.word}`} />
           <Row icon="user" title={`${x.user?.name ?? 'Someone'}${x.mine ? ' (you)' : ''}`} sub={[x.caption, ago(x.at)].filter(Boolean).join(' · ')}
-            right={x.mine ? <Tag label={`♥ ${x.likes}`} /> : <Toggle on={x.liked} label={`${x.liked ? '♥' : '♡'} ${x.likes}`} a11y="Glow doodle" onPress={() => run(() => call('POST', `/addons/b12/doodles/${x.id}/like`))} />} />
+            right={x.mine ? <Tag label={`${x.likes} likes`} /> : <Toggle on={x.liked} label={`${x.liked ? 'Liked' : 'Like'} ${x.likes}`} a11y="Glow doodle" onPress={() => run(() => call('POST', `/addons/b12/doodles/${x.id}/like`))} />} />
         </Card>)}
         {!d.gallery.length ? <Card><Empty text={d.today ? 'No doodles yet today — be the first.' : 'No doodles that day.'} /></Card> : null}
       </CollapsibleSection>
@@ -327,7 +328,7 @@ export function CreatorMilestone({ route }: any) {
     <Header title={$t("app.screens.extras.B12.milestone", "Milestone")} sub={d ? ago(d.at) : ''} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ alignItems: 'center', backgroundColor: C.violetSoft }}>
-        <Text style={{ fontSize: 48 }}>🏆</Text><Text style={T.h2}>{d.label}</Text><Text style={T.small}>{d.user?.name ?? 'Creator'} @{d.user?.handle ?? ''}</Text>
+        <Icon name="trophy" size={48} color={C.violet} /><Text style={T.h2}>{d.label}</Text><Text style={T.small}>{d.user?.name ?? 'Creator'} @{d.user?.handle ?? ''}</Text>
       </Card>
       {!d.mine ? <Card style={{ marginTop: S.md }}>
         <Field label={d.congratulated ? 'Change your note' : 'Say congrats'} value={note} onChangeText={setNote} maxLength={140} placeholder={$t("app.screens.extras.B12.well_deserved", "Well deserved!")} />

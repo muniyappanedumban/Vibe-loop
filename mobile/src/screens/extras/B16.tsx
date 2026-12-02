@@ -8,6 +8,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Screen, Header, Card, Btn, Field, Chip, Tag, Bar, useToast } from '../../components/UI';
 import { call } from '../../lib/api';
 import { C, S, T } from '../../theme/tokens';
+import { Icon } from '../../components/Icon';
 import { ago } from '../../lib/util';
 import type { AddonEntry } from './B2';
 
@@ -166,7 +167,7 @@ function PackingKitsScreen({ route }: any) {
       <Bar pct={p.total ? (100 * p.done) / p.total : 0} color={p.done === p.total && p.total ? GREEN : C.violet} />
       {p.items.map(i => <Pressable key={i.id} disabled={busy} accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} aria-checked={i.done}
         onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { toggle: i.id })} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8 }}>
-        <Text style={[T.body, { flex: 1, textDecorationLine: i.done ? 'line-through' : 'none', color: i.done ? C.inkSoft : C.ink }]}>{i.done ? '☑' : '☐'} {i.text}</Text>
+        <Text style={[T.body, { flex: 1, textDecorationLine: i.done ? 'line-through' : 'none', color: i.done ? C.inkSoft : C.ink }]}>{i.done ? '✓' : '☐'} {i.text}</Text>
         {i.done && i.byUser ? <Text style={T.tiny}>{i.byUser.name}</Text> : null}
         <Pressable accessibilityRole="button" hitSlop={8} accessibilityLabel={`Remove ${i.text}`} disabled={busy} onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { remove: i.id })}><Text style={[T.small, { marginLeft: 10 }]}>✕</Text></Pressable>
       </Pressable>)}
@@ -203,7 +204,7 @@ function PackingKitsScreen({ route }: any) {
 export const PackingKits = withVault('PackingKits', PackingKitsScreen);
 
 // ---------------- Mood Weather ----------------
-const SKY_ICON: Record<string, string> = { sunny: '☀️', partly: '⛅', cloudy: '☁️', rainy: '🌧️', stormy: '⛈️' };
+const SKY_ICON: Record<string, string> = { sunny: 'Sunny', partly: 'Partly cloudy', cloudy: 'Cloudy', rainy: 'Rainy', stormy: 'Stormy' };   // R135 §1: words
 const SKY_C: Record<string, string> = { sunny: '#F5A524', partly: '#C9A400', cloudy: '#8B8D98', rainy: '#3E63DD', stormy: '#6E56CF' };
 type Weather = { day: string; skies: { sky: string; label: string }[]; forecast: string | null; forecastLabel: string | null; counts: Record<string, number>; reported: number; members: number;
   mine: { sky: string; note: string } | null; people: { user: U; sky: string | null; note: string }[]; week: { day: string; forecast: string | null; reports: number }[] };
@@ -216,7 +217,7 @@ function MoodWeatherScreen({ route }: any) {
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ alignItems: 'center', backgroundColor: C.violetSoft }}>
         <Text style={T.tiny}>{$t("app.screens.extras.B16.group_forecast", "GROUP FORECAST")}</Text>
-        <Text style={{ fontSize: 56, marginTop: 4 }}>{d.forecast ? SKY_ICON[d.forecast] : '🌫️'}</Text>
+        <Text style={{ fontSize: 56, marginTop: 4 }}>{d.forecast ? SKY_ICON[d.forecast] : 'Unknown'}</Text>
         <Text style={T.h2}>{d.forecastLabel ?? 'No reports yet'}</Text>
         <Text style={T.small}>{d.reported} {$t("app.screens.extras.B16.of", "of")} {d.members} {$t("app.screens.extras.B16.reported_today", "reported today")}</Text>
       </Card>
@@ -260,7 +261,7 @@ function NightQuestionScreen({ route }: any) {
     <Header title={$t("app.screens.extras.B16.question_of_the_night", "Question of the Night")} sub={$t("app.screens.extras.B16.one_question_each_night_answers_unlock_w", "One question each night — answers unlock when you both reply")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       {!d.open || !t ? <Card style={{ alignItems: 'center' }}>
-        <Text style={{ fontSize: 44 }}>🌙</Text>
+        <Icon name="clock" size={44} color={C.violet} />
         <Text style={[T.h3, { marginTop: 6, textAlign: 'center' }]}>{$t("app.screens.extras.B16.tonight_s_question_opens_at", "Tonight’s question opens at")} {String(d.opensAt).padStart(2, '0')}:00</Text>
         <Text style={[T.small, { textAlign: 'center', marginTop: 4 }]}>{$t("app.screens.extras.B16.come_back_this_evening_it_stays_open_unt", "Come back this evening — it stays open until")} {String(d.closesAt).padStart(2, '0')}:00.</Text>
       </Card> : <Card style={{ backgroundColor: C.violetSoft }}>
