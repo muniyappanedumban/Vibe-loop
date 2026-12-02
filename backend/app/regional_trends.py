@@ -65,7 +65,8 @@ def compute(db: Session, hours: int, state: str | None, country: str | None, lim
     posts = db.execute(select(ok.c.pid, ok.c.author, n).join(v, v.c.pid == ok.c.pid).group_by(ok.c.pid, ok.c.author).having(n >= MIN_VIEWERS)
                        .order_by(n.desc(), C(ok.c.pid)).limit(limit)).all()
     e = select(ok.c.pid, func.jsonb_array_elements(func.coalesce(cast(ok.c.tags, JSONB), cast("[]", JSONB))).label("e")).cte("e")
-    raw = e.c.e.op("#>>")(cast("{}", String))
+    from sqlalchemy import literal_column
+    raw = e.c.e.op("#>>")(literal_column("'{}'::text[]"))     # the string itself (path = empty text[]; a VARCHAR bind has no #>> operator on PG 16)
     trimmed = func.regexp_replace(raw, f"^[{WS}]+|[{WS}]+$", "", "g")      # Python's str.strip(): every Unicode space, not only ' ' (vibeloop2)
     key = func.substr(func.lower(func.ltrim(trimmed, "#")), 1, 40)
     t = select(e.c.pid, key.label("k")).where(func.jsonb_typeof(e.c.e) == "string", ~trimmed.startswith("@"), key != "").distinct().cte("t")
