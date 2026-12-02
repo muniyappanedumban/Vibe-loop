@@ -119,3 +119,10 @@ def test_credit_grant_policy_adults_active_not_restricted(client, admin, riya):
     finally: db.close()
     for uid in ("u2", "u3", "u4", "u6"): assert grant(uid, f"req-pol-{uid}-x").status_code == 409, uid
     assert client.post("/admin/credits/grant", headers=admin, json={"userId": "u1", "amount": -5, "reason": "fix", "requestId": "req-pol-down1"}).status_code == 200   # a correction down still works
+
+
+def test_admin_hold_refuses_members_before_the_switch(client, riya, admin):
+    """FULL r213: a staff route answers a member 401/403 first, whether jobs is on or off; the OFF 404 is for member routes only."""
+    r = client.post("/admin/jobs/job_x/hold", headers=riya, json={"hold": True, "reason": "test hold"})
+    assert r.status_code in (401, 403), r.status_code
+    assert client.post("/admin/jobs/job_x/hold", headers=admin, json={"hold": True, "reason": "test hold"}).status_code == 404   # staff: no such job

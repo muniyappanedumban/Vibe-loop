@@ -105,4 +105,5 @@ def test_answers_are_encrypted_and_survive_a_jwt_secret_change(client, admin, da
 
 def test_attempts_go_with_the_account():
     from app import erase_extra as E
-    assert ("assessment_attempts", "user_id") in E.TABLES
+    from app.routes_trust import _user_fk_columns
+    assert ("assessment_attempts", "user_id") in _user_fk_columns() and ("assessment_attempts", "user_id") not in E.TABLES   # the users-FK sweep deletes them; listed twice it ran twice (FULL r213)

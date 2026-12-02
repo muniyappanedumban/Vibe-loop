@@ -33,6 +33,7 @@ def _gate(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 
 router = APIRouter(tags=["jobs"], dependencies=[Depends(_gate)])
+staff = APIRouter(tags=["jobs-admin"])   # staff routes: perm() refuses non-staff (401/403) first; the OFF 404 is only for members (FULL r213)
 KINDS = ("full", "part", "gig", "intern")
 PAGE = 30
 BEFORE, AFTER = 15 * 60_000, 2 * 3_600_000
@@ -290,7 +291,7 @@ def interview(aid: str, b: InterviewIn, u: M.User = Depends(current_user), db: S
 class HoldIn(BaseModel): hold: bool; reason: str = Field(min_length=3, max_length=200)
 
 
-@router.post("/admin/jobs/{jid}/hold")
+@staff.post("/admin/jobs/{jid}/hold")
 def hold(jid: str, b: HoldIn, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
     """Moderators hold a job (reports name it "job:<id>"): hidden from everyone but its owner, who can't reopen it; released back to closed."""
     j = db.get(M.JobPost, jid, with_for_update=True)

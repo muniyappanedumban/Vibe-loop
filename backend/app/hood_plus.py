@@ -134,7 +134,7 @@ def create_event(tid: str, b: EventIn, u: M.User = Depends(current_user), db: Se
     return _event_json(db, r, u, set())
 
 
-def _event(db: Session, t: M.Town, eid: str) -> M.KV:
+def _get_event(db: Session, t: M.Town, eid: str) -> M.KV:
     r = db.get(M.KV, ("hoodevent", f"{t.id}:{eid}"))
     if not r or not isinstance(r.value, dict): raise HTTPException(404, "Event not found")
     return r
@@ -142,7 +142,7 @@ def _event(db: Session, t: M.Town, eid: str) -> M.KV:
 
 @router.delete("/towns/{tid}/events/{eid}")
 def delete_event(tid: str, eid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    t, mem = _town(db, tid, u); r = _event(db, t, eid)
+    t, mem = _town(db, tid, u); r = _get_event(db, t, eid)
     if r.value.get("by") != u.id and RANK.get(mem.role, 0) < 1: raise HTTPException(403, "Only its maker or a Hood moderator can remove it")
     for k in db.scalars(select(M.KV).where(M.KV.ns == "hoodrsvp", M.KV.key.startswith(f"{eid}:", autoescape=True))): db.delete(k)
     db.delete(r); audit(db, u.handle, "town.event_delete", f"{t.id} {eid}"); db.commit(); return {"ok": True}
@@ -153,7 +153,7 @@ class RsvpIn(BaseModel): answer: Literal["yes", "maybe", "no", "clear"]
 
 @router.post("/towns/{tid}/events/{eid}/rsvp")
 def rsvp(tid: str, eid: str, b: RsvpIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    t, _ = _town(db, tid, u); r = _event(db, t, eid)
+    t, _ = _town(db, tid, u); r = _get_event(db, t, eid)
     if _end(r.value) <= M.now_ms(): raise HTTPException(409, "This event is over")
     k = db.get(M.KV, ("hoodrsvp", f"{eid}:{u.id}"), with_for_update=True)
     if b.answer == "clear":
