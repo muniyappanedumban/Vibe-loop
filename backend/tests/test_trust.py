@@ -1,0 +1,175 @@
+"""R123 Trust & Seals server (design .coord/R123_DESIGN_vibeloop8.md; readers vibeloop5 + vibeloop2)."""
+import ast, io, os, pathlib, struct
+import pytest
+from sqlalchemy import select
+from app import models as M, trust as T
+from app.db import SessionLocal
+from app.trust_models import TrustDoc, TrustConsent, TrustCheck, TrustSeal
+from tests.conftest import login
+
+pytestmark = pytest.mark.usefixtures("dated", "blob_dir")
+
+@pytest.fixture
+def blob_dir(tmp_path, monkeypatch): monkeypatch.setattr(T, "BLOB_DIR", str(tmp_path / "trust_blobs"))   # never inside the code tree (vibeloop5 HIGH)
+
+def test_no_id_blobs_in_git():
+    import subprocess
+    out = subprocess.run(["git", "ls-files", "trust_blobs", "backend/trust_blobs"], capture_output=True, text=True, cwd=pathlib.Path(T.__file__).parent.parent).stdout
+    assert out.strip() == ""
+STAFF_ID = "u2"   # made owner in `staff`: trust_docs is in no default role
+
+def on(c, admin, **more):
+    feats = {"trust": True, "trustVault": True, "realmark": True, "sealsGlow": True, "sealsHush": True, **more}
+    assert c.put("/admin/config/base", headers=admin, json={"features": feats}).status_code == 200
+
+@pytest.fixture
+def staff(client):
+    with SessionLocal() as db: u = db.get(M.User, STAFF_ID); keep = u.role; u.role = "owner"; db.commit()
+    yield login(client, "u2@demo.vibeloop.app")
+    with SessionLocal() as db: db.get(M.User, STAFF_ID).role = keep; db.commit()
+
+def jpeg_with_gps() -> bytes:
+    exif = b"Exif\x00\x00GPS-LAT-12.9716-LON-77.5946"
+    app1 = b"\xff\xe1" + struct.pack(">H", len(exif) + 2) + exif
+    return b"\xff\xd8" + app1 + b"\xff\xdb\x00\x04\x00\x00" + b"\xff\xda\x00\x02" + b"IMAGEDATA" + b"\xff\xd9"
+
+def upload(c, h, data=None, name="id.jpg"):
+    return c.post("/me/trust/files", headers=h, files={"file": (name, data or jpeg_with_gps(), "image/jpeg")})
+
+def notice(c): return c.get("/trust/seals/catalogue").json()["notice"]
+
+
+def test_off_by_default_and_adults_only(client, admin, riya):
+    assert client.get("/me/trust/docs", headers=riya).status_code == 404
+    assert client.get("/trust/seals/catalogue").status_code == 404
+    on(client, admin)
+    with SessionLocal() as db: u = db.get(M.User, "usr_riya"); keep = dict(u.profile or {}); u.profile = {}; db.commit()
+    try: assert client.get("/me/trust/docs", headers=riya).status_code == 403 and upload(client, riya).status_code == 403   # MED-2
+    finally:
+        with SessionLocal() as db: db.get(M.User, "usr_riya").profile = keep; db.commit()
+
+def test_aadhaar_is_last4_only_and_no_12_digits_anywhere(client, admin, riya):
+    on(client, admin)
+    assert client.post("/me/trust/docs", headers=riya, json={"kind": "aadhaar", "number": "123412341234"}).status_code == 422
+    assert client.post("/me/trust/docs", headers=riya, json={"kind": "aadhaar", "last4": "12345"}).status_code == 422
+    assert client.post("/me/trust/docs", headers=riya, json={"kind": "voter_id", "number": "123412341234"}).status_code in (400, 422)
+    assert client.post("/me/trust/docs", headers=riya, json={"kind": "aadhaar", "last4": "1234", "fields": {"name": "Riya 123412341234"}}).status_code == 422
+    d = client.post("/me/trust/docs", headers=riya, json={"kind": "aadhaar", "last4": "1234", "fields": {"name": "Riya"}}).json()
+    assert d["last4"] == "1234"
+    with SessionLocal() as db:
+        x = db.get(TrustDoc, d["id"]); assert x.number_enc is None and x.number_bidx is None
+        assert all("123412341234" not in str(getattr(x, c.name)) for c in TrustDoc.__table__.columns)
+
+def test_upload_strips_gps_encrypts_and_is_own_only(client, admin, riya):
+    on(client, admin)
+    assert upload(client, riya, b"GIF89a....", "x.gif").status_code == 400
+    assert upload(client, riya, b"\xff\xd8\xff" + b"0" * (10 * 1024 * 1024 + 1)).status_code == 413
+    f = upload(client, riya).json()["fileId"]
+    raw = open(T._blob_path(f), "rb").read()
+    assert b"IMAGEDATA" not in raw and b"GPS" not in raw                       # encrypted before the first write
+    clear = T.C.fernet().decrypt(raw); assert b"GPS" not in clear and b"IMAGEDATA" in clear   # EXIF gone, picture kept
+    other = login(client, "u3@demo.vibeloop.app")
+    assert client.post("/me/trust/docs", headers=other, json={"kind": "pan", "number": "ABCDE1234F", "files": [f]}).status_code == 404   # MED-3
+    d = client.post("/me/trust/docs", headers=riya, json={"kind": "pan", "number": "ABCDE1234F", "fields": {"name": "Riya"}, "files": [f]}).json()
+    assert d["last4"] == "234F" and d["files"] == 1
+    with SessionLocal() as db: assert db.get(TrustDoc, d["id"]).files_purge_at is not None   # MED-1: purged even if never used
+
+def test_check_consent_decide_seen_seal_and_no_staff_name(client, admin, riya, staff):
+    on(client, admin, realmark=True)
+    client.put("/admin/trust/rules", headers=staff, json={"seals": {"realmark": {"enabled": True}}})
+    from app.perms import DEFAULT_MATRIX
+    assert not any(p.startswith("trust_docs.") for ps in DEFAULT_MATRIX.values() for p in ps)   # in no default role: the owner names people
+    f = upload(client, riya).json()["fileId"]
+    d = client.post("/me/trust/docs", headers=riya, json={"kind": "passport", "number": "K1234567", "fields": {"name": "Riya"}, "files": [f]}).json()
+    assert client.post("/me/trust/checks", headers=riya, json={"kind": "realmark", "docs": [d["id"]], "consent": False, "noticeVersion": notice(client)}).status_code == 400
+    assert client.post("/me/trust/checks", headers=riya, json={"kind": "realmark", "docs": [d["id"]], "consent": True, "noticeVersion": "old"}).status_code == 409
+    k = client.post("/me/trust/checks", headers=riya, json={"kind": "realmark", "docs": [d["id"]], "consent": True, "noticeVersion": notice(client)}).json()
+    with SessionLocal() as db:
+        c = db.scalar(select(TrustConsent).where(TrustConsent.check_id == k["id"])); assert c.notice_version == notice(client) and c.subject_ref
+        assert db.get(TrustDoc, d["id"]).files_purge_at is None                  # held while the check is open
+    q = client.get("/admin/trust/queue", headers=staff).json(); seen = next(x["seen"] for x in q["items"] if x["id"] == k["id"])
+    assert client.post(f"/admin/trust/docs/{d['id']}/file/0", headers=staff, json={"reason": "short"}).status_code == 422
+    r = client.post(f"/admin/trust/docs/{d['id']}/file/0", headers=staff, json={"reason": "Comparing the name with the profile"})
+    assert r.status_code == 200 and b"IMAGEDATA" in r.content and r.headers["x-content-type-options"] == "nosniff" and "attachment" in r.headers["content-disposition"] and r.headers["cache-control"] == "no-store"
+    assert client.post(f"/admin/trust/checks/{k['id']}/decide", headers=staff, json={"action": "refuse", "seen": seen}).status_code == 400
+    assert client.post(f"/admin/trust/checks/{k['id']}/decide", headers=staff, json={"action": "approve", "seen": seen + 1}).status_code == 409
+    assert client.post(f"/admin/trust/checks/{k['id']}/decide", headers=staff, json={"action": "approve", "seen": seen}).json()["status"] == "approved"
+    mine = client.get("/me/trust/checks", headers=riya).json()
+    assert "u2" not in str(mine) and "@u2" not in str(client.get("/notices", headers=riya).json())
+    assert [s["type"] for s in client.get("/me/trust/seals", headers=riya).json()] == ["realmark"]
+    with SessionLocal() as db:
+        assert T.seals_for(db, ["usr_riya", "u3"], "glow") == {"usr_riya": [{"type": "realmark"}]}
+        assert db.get(TrustDoc, d["id"]).files_purge_at is not None
+        acts = set(db.scalars(select(M.Audit.action).where(M.Audit.detail.like(f"{d['id']}%"))))
+    assert {"trust.doc.view"} <= acts
+    client.put("/me/trust/seals/realmark", headers=riya, json={"showGlow": False})
+    with SessionLocal() as db: assert T.seals_for(db, ["usr_riya"], "glow") == {} and T.seals_for(db, ["usr_riya"], "hush") == {"usr_riya": [{"type": "realmark"}]}
+
+def test_nobody_decides_their_own(client, admin, staff):
+    on(client, admin)
+    me = staff
+    f = upload(client, me).json()["fileId"]
+    d = client.post("/me/trust/docs", headers=me, json={"kind": "pan", "number": "ZZZZZ9999Z", "files": [f]}).json()
+    assert client.post(f"/admin/trust/docs/{d['id']}/file/0", headers=me, json={"reason": "Looking at my own document"}).status_code == 403
+    assert client.post(f"/admin/trust/docs/{d['id']}/decide", headers=me, json={"action": "accept", "seen": 1}).status_code == 403
+
+def test_rules_guards_and_retention_needs_two_people(client, admin, staff):
+    on(client, admin)
+    put = lambda b: client.put("/admin/trust/rules", headers=staff, json=b)  # noqa: E731
+    assert put({"rules": {"just_me": {"pan": {"glow": "needed"}}}}).status_code == 400            # just me needs nothing
+    assert put({"rules": {"business": {"plan.spark": {"glow": "needed"}}}}).status_code == 400     # a paid plan is never needed
+    assert put({"rules": {"business": {"gstin": {"glow": "needed", "hush": "off"}}}}).status_code == 200
+    assert put({"docFileKeepDays": 91}).status_code == 400 and put({"consentKeepDays": 364}).status_code == 400
+    r = put({"docFileKeepDays": 60}); assert r.status_code == 202                                  # second person (makerchecker policy)
+    assert client.get("/admin/trust/rules", headers=staff).json()["docFileKeepDays"] == 30
+
+def test_require_is_the_only_rules_reader():
+    root = pathlib.Path(T.__file__).parent
+    for p in root.rglob("*.py"):
+        if p.name == "trust.py": continue
+        assert '["rules"]' not in p.read_text() or "trust" not in p.read_text().split('["rules"]')[0][-40:], p
+
+def test_seals_for_query_count_is_fixed(client, admin):
+    from sqlalchemy import event
+    on(client, admin)
+    with SessionLocal() as db:
+        n = []
+        ev = lambda *a: n.append(1)  # noqa: E731
+        event.listen(db.get_bind(), "before_cursor_execute", ev)
+        try:
+            T.seals_for(db, ["usr_riya"], "glow"); n.clear()   # warm the switch cache
+            T.seals_for(db, ["usr_riya"], "glow"); one = len(n); n.clear()
+            T.seals_for(db, [f"x{i}" for i in range(50)] + ["usr_riya"], "glow"); fifty = len(n)
+        finally: event.remove(db.get_bind(), "before_cursor_execute", ev)
+    assert one == fifty
+
+def test_withdraw_and_erasure_pseudonymise_consent(client, admin, riya):
+    on(client, admin)
+    d = client.post("/me/trust/docs", headers=riya, json={"kind": "pan", "number": "PQRST1234U"}).json()
+    k = client.post("/me/trust/checks", headers=riya, json={"kind": "maker", "docs": [d["id"]], "consent": True, "noticeVersion": notice(client)}).json()
+    assert client.post(f"/me/trust/checks/{k['id']}/withdraw", headers=riya).json()["status"] == "withdrawn"
+    with SessionLocal() as db:
+        T.erase(db, "usr_riya"); db.commit()
+        assert not db.scalars(select(TrustDoc).where(TrustDoc.user_id == "usr_riya")).all() and not db.get(M.KV, ("trust_subject", "usr_riya"))
+        c = db.scalar(select(TrustConsent).where(TrustConsent.check_id == k["id"]))
+        assert c and c.user_id is None and c.doc_id is None and c.keep_until and c.subject_ref and c.withdrawn_at
+
+def test_unmasked_aadhaar_is_refused_and_deleted_at_once(client, admin, riya, staff):
+    on(client, admin)
+    f = upload(client, riya).json()["fileId"]
+    d = client.post("/me/trust/docs", headers=riya, json={"kind": "aadhaar", "last4": "4321", "files": [f]}).json()
+    assert "MASKED" in client.get("/trust/seals/catalogue").json()["aadhaarNote"]
+    assert client.post(f"/admin/trust/docs/{d['id']}/decide", headers=staff, json={"action": "accept", "seen": 1, "code": "unmasked_aadhaar"}).status_code == 400
+    r = client.post(f"/admin/trust/docs/{d['id']}/decide", headers=staff, json={"action": "refuse", "seen": 1, "code": "unmasked_aadhaar"}).json()
+    assert r["status"] == "refused" and r["reason"].startswith("Unmasked Aadhaar") and r["files"] == 0
+    assert not os.path.exists(T._blob_path(f))
+
+def test_business_account_trust_fields_and_kind_and_badges_closed(client, admin, riya):
+    from tests.test_adworks import on as ads_on, business
+    ads_on(client, admin); business(client, admin, riya)
+    a = client.get("/business/account", headers=riya).json()
+    assert a["trustedBusiness"] is False and a["trustcheckSlab"] is None and a["advertiserKind"] is None and a["advertiserType"] in ("normal", "professional")
+    assert client.put("/business/account/kind", headers=riya, json={"kind": "spy"}).status_code == 422
+    assert client.put("/business/account/kind", headers=riya, json={"kind": "agency"}).json()["advertiserKind"] == "agency"
+    on(client, admin)
+    assert client.post("/me/badges/creator/apply", headers=riya, json={}).status_code == 409

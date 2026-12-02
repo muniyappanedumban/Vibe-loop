@@ -29,6 +29,7 @@ AREAS = {
     "analytics": "Dashboards and stats", "roles": "See the role matrix", "rights": "Media rights registry, licences, upload rights review",
     "languages": "Translations and language packs", "pricing": "Price book: draft prices and slabs (publish needs pricing.approve)",
     "refunds": "Refund requests (process needs refunds.approve)", "payouts": "Creator payouts (release needs payouts.approve)", "adreview": "Review ad campaigns and creatives (approve / reject / remove)",
+    "trust_docs": "Trust & Seals: open ID documents (with a reason) and decide checks. In no default role: the owner grants it per named person (R123)",
 }
 READ_ONLY = {"audit", "analytics", "roles"}
 PERMISSIONS = [f"{a}.{x}" for a in AREAS for x in (("read",) if a in READ_ONLY else ("read", "write"))]
@@ -52,7 +53,7 @@ OWNER_ONLY = "roles.manage"
 
 def _rw(*areas): return [f"{a}.{x}" for a in areas for x in (("read",) if a in READ_ONLY else ("read", "write"))]
 DEFAULT_MATRIX: dict[str, list[str]] = {
-    "super_admin": list(PERMISSIONS),
+    "super_admin": [p for p in PERMISSIONS if not p.startswith("trust_docs.")],   # R123: ID documents only for people the owner names
     "ops_admin": _rw("config", "ops", "content", "languages") + ["users.read", "moderation.read", "support.read", "analytics.read", "audit.read"],
     "moderator": _rw("moderation", "adreview") + ["users.read", "content.read", "support.read"],
     "security_admin": _rw("security", "privacy", "users") + ["moderation.read", "ops.read", "audit.read"],
@@ -61,7 +62,7 @@ DEFAULT_MATRIX: dict[str, list[str]] = {
     "analyst": ["analytics.read", "users.read", "finance.read", "moderation.read", "ops.read"],
     "support": _rw("support") + ["users.read", "moderation.read", "privacy.read", "content.read"],
     "rights_reviewer": _rw("rights") + ["content.read", "moderation.read", "users.read", "audit.read"],
-    "auditor": [p for p in PERMISSIONS if p.endswith(".read")],  # read-only auditor: sees everything, changes nothing
+    "auditor": [p for p in PERMISSIONS if p.endswith(".read") and not p.startswith("trust_docs.")],  # read-only auditor: sees everything, changes nothing
     # EM-19 roles (scope by module/zone is added per person in Staff security):
     "custom": [],   # EM-19-020: the person's named custom role (kv ns "custom_role") decides; nothing by default
     "hush_admin": _rw("moderation", "support", "ops") + ["users.read", "content.read", "analytics.read", "audit.read"],
@@ -86,7 +87,7 @@ DEFAULT_MATRIX: dict[str, list[str]] = {
     "refund_operator": _rw("refunds") + ["refunds.limited", "finance.read", "support.read", "users.read"],
     "payout_approver": _rw("payouts") + ["payouts.approve", "payouts.delete", "payouts.limited", "finance.read", "users.read"],
     "ads_operator": _rw("marketing") + ["marketing.limited", "adreview.read", "analytics.read"],   # runs campaigns; can't approve its own or touch money
-    "read_only": [p for p in PERMISSIONS if p.endswith(".read") and p.split(".")[0] not in ("audit", "security", "finance")],
+    "read_only": [p for p in PERMISSIONS if p.endswith(".read") and p.split(".")[0] not in ("audit", "security", "finance", "trust_docs")],
 }
 
 def granular_on(db: Session, u) -> bool:

@@ -35,3 +35,5 @@ landing/.env.local
 
 # iOS Firebase config (keys stay outside the repo)
 mobile/GoogleService-Info*.plist
+# R123 encrypted ID files (never in git)
+/backend/trust_blobs/

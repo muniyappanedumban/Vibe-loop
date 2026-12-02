@@ -110,6 +110,7 @@ WRITE_LIMITS = {
     "message":        (60, 600, 60),     # chat messages / town messages
     "conv_create":    (20, 200, 600),
     "post":           (30, 300, 600),
+    "trust_write":    (10, 100, 3600),   # R123 vault documents, files and checks (vibeloop2)
     "comment":        (30, 300, 600),
     "edge":           (300, 30000, 600),   # follow / like / save / block toggles (scale suite: were unlimited)
     "react":          (300, 30000, 600),   # post reactions, comment likes. Per IP high: a college/office NAT or mobile CGNAT is many people
@@ -183,7 +184,8 @@ def enforce_write(bucket: str, user_id: str, ip: str, db=None, u=None):
 
 # ---------- public reads: per client IP only (security O3, denial of service; generous because many people share one IP) ----------
 IP_LIMITS = {                     # (requests per IP, window seconds)
-    "theme_preview": (120, 60),     # GET /themes/{code}: a shared theme's preview; codes can't be guessed in bulk (vibeloop5)
+    "theme_preview": (120, 60),
+    "trust_catalogue": (120, 60),   # GET /trust/seals/catalogue (R123, public)     # GET /themes/{code}: a shared theme's preview; codes can't be guessed in bulk (vibeloop5)
     "help_search":  (300, 60),      # GET /support/help/search (300: a college or office NAT searching at once, vibeloop2)
     "geo":          (300, 60),      # GET /geo/pin/{pin}, /geo/zones-of (forms look up as people type)
     "measure":      (3000, 60),     # POST /measure/conversions, GET /measure/px.gif (an advertiser's server or many visitors behind one IP)

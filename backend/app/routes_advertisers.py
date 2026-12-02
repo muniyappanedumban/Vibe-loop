@@ -123,7 +123,29 @@ def advertiser_type(db: Session, a: A.Advertiser) -> str:
 def adv_json(a: A.Advertiser, db: Session) -> dict:
     return {"id": a.id, "advertiserType": advertiser_type(db, a), "ownerId": a.owner_id, "businessName": a.business_name, "legalName": a.legal_name, "email": a.email, "phone": a.phone,
             "category": a.category, "website": a.website, "address": a.address, "taxId": a.tax_id, "representative": a.representative,
-            "status": a.status, "reviewNote": a.review_note, "wallet": wallet(db, a.id), "at": a.at}
+            "status": a.status, "reviewNote": a.review_note, "wallet": wallet(db, a.id), "at": a.at, **_trust_fields(db, a)}
+
+ADV_KINDS = ("individual", "business", "agency", "org", "political", "regulated")   # R132 (vibeloop3 web); advertiserType stays R26's derived normal/professional
+
+def _trust_fields(db: Session, a: A.Advertiser) -> dict:
+    """R132: trustedBusiness = an approved Trustcheck (trusted_business) on the owner while trust is ON; advertiserKind as the business chose."""
+    from .realtime import feature
+    k = db.get(M.KV, ("adv_kind", a.id)); kind = (k.value or {}).get("kind") if k else None
+    slab = None
+    if feature(db, None, "trust"):
+        from .trust_models import TrustCheck
+        slab = db.scalar(select(TrustCheck.slab).where(TrustCheck.user_id == a.owner_id, TrustCheck.kind == "trusted_business", TrustCheck.status == "approved").order_by(TrustCheck.decided_at.desc()).limit(1))
+    return {"trustedBusiness": slab is not None, "trustcheckSlab": slab, "advertiserKind": kind}
+
+class KindIn(BaseModel): kind: Literal[ADV_KINDS]  # type: ignore[valid-type]
+
+@router.put("/business/account/kind")
+def set_kind(b: KindIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    a = my_adv(db, u)
+    if b.kind in ("political", "regulated"):
+        from .trust import require; require(db, u, "ads_manager", "regulated_ad")   # a no-op until the admin makes it Needed
+    db.merge(M.KV(ns="adv_kind", key=a.id, value={"kind": b.kind})); audit(db, u.handle, "advertiser.kind", f"{a.id} {b.kind}"); db.commit()
+    return adv_json(a, db)
 
 def cmp_json(c: A.Campaign) -> dict:
     return {"id": c.id, "advertiserId": c.advertiser_id, "name": c.name, "type": c.type, "objective": c.objective, "postId": c.post_id, "creative": c.creative,
