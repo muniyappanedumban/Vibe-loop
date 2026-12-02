@@ -12,7 +12,7 @@ def _post(db, pid, author="usr_admin", **kw):
     db.add(M.Post(id=pid, author_id=author, kind="thought", text="t", tags=["#Zqtag"], **kw)); db.flush()
 
 
-def test_visible_only():
+def test_visible_only(client):          # client builds the schema
     with SessionLocal() as db:
         _post(db, "p_zq_ok")
         _post(db, "p_zq_hidden", hidden=True)
