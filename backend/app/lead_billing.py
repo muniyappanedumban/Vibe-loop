@@ -84,10 +84,10 @@ def charge(db: Session, f, resp) -> int:
 def notify(db: Session, f, resp) -> None:
     if not settings(db)["notify"]: return
     for mod in ("social", "chat"):  # Glow and Hush inboxes; the notice never contains the respondent's answers
-        db.add(M.Notice(user_id=f.owner_id, module=mod, kind="business", title="New lead", body=f"{f.name[:80]}: read it in Adworks on the web, Forms"))
+        db.add(M.Notice(user_id=f.owner_id, module=mod, kind="business", title="New lead", body=f.name[:120], route="BusinessLeads", params={"formId": f.id}))   # vibeloop2: the app registers BusinessLeads
     try:
         from . import push
-        push.queue(f.owner_id, "business", "New lead", f.name[:80], {})
+        push.queue(f.owner_id, "business", "New lead", f.name[:80], {"route": "BusinessLeads", "formId": f.id})
     except Exception: pass  # push is best-effort; the in-app notices are the record
 
 
