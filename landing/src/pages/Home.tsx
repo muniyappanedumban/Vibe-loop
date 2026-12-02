@@ -2,7 +2,6 @@ import { Linked } from '../components/Linked';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { ArrowLink, CtaBand, CtaLink, Faq, FeatureCard, Visual } from '../components/ui';
-import { DendoFamily } from '../components/DendoFamily';
 import { ScreenTour } from '../components/ScreenTour';
 import { ECOSYSTEM, featureBySlug, type Feature } from '../content/features';
 import { HOME_FAQ } from '../content/faq';
@@ -53,7 +52,7 @@ export default function Home() {
         </svg>
         <div className="container hero__inner">
           <div>
-            <span className="pill"><span className="pill__dot" aria-hidden="true" /> A product of Dendo · crafted in Dharmapuri, Tamil Nadu</span>
+            <span className="pill"><span className="pill__dot" aria-hidden="true" /> Crafted in Dharmapuri, Tamil Nadu</span>
             <h1 id="hero-title"><span className="h1-line">Post loud.</span> <span className="h1-line">Talk quiet.</span> <span className="h1-line prism-text">Stay in the loop.</span></h1>
             <p className="lead">VibeLoop puts both sides of your social life in one app: Glow, where you show up for everyone, and Hush, where you talk to the few who matter. Loops, Blinks and Hoods fill in the rest — built India-first.</p>
             <div className="btn-row">
@@ -222,7 +221,6 @@ export default function Home() {
         </div>
       </section>
 
-      <DendoFamily />
 
       {/* P. FAQ */}
       <section className="section" aria-labelledby="faq-title">
