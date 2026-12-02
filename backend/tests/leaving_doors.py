@@ -159,10 +159,11 @@ KEPT = {
         "POST /measure/conversions", "POST /transfers",
     ],
     "not a person: a place, plan, gift, tier, campaign, form, file, brand or Hood has that name; or one's own business": [
-        "GET /business/brands", "GET /business/campaigns", "GET /business/campaigns/{cid}/report", "GET /business/campaigns/{cid}/report.csv", "GET /business/experiments",
+        "GET /business/brands", "GET /business/campaigns", "GET /business/campaigns/archived", "GET /business/campaigns/{cid}/report", "GET /business/campaigns/{cid}/report.csv", "GET /business/experiments",
         "GET /earn/gifts", "GET /geo/pin/{pin}", "GET /geo/states", "GET /geo/states/{code}/districts", "GET /health/ready", "GET /lead-forms", "GET /me/earn/tiers", "GET /me/gifts",
         "GET /me/memberships", "GET /me/storage/duplicates", "GET /me/storage/large", "GET /me/subscription", "GET /metrics", "GET /money/plans", "GET /promos/slot",
         "GET /qr/scan/{tok}", "POST /business/billing/recharge", "POST /business/brands", "POST /business/brands/{bid}/archive", "POST /business/campaigns",
+        "POST /business/campaigns/from-package", "POST /business/campaigns/{cid}/archive", "POST /business/campaigns/{cid}/unarchive",   # R90: one's own campaigns (from-package = create_campaign, the same door as POST /business/campaigns)
         "POST /business/campaigns/{cid}/{action}", "POST /business/experiments", "POST /business/experiments/{xid}/end", "POST /business/wallet/topup", "POST /lead-forms",
         "POST /lead-forms/{fid}/close", "POST /me/earn/tiers", "POST /me/subscription/cancel", "POST /me/subscription/change", "POST /me/subscription/renew",
         "POST /me/subscription/resume", "POST /me/subscription/trial", "POST /qr/scan/{tok}", "POST /uploads/{sid}/complete", "PUT /business/brands/{bid}",
@@ -181,6 +182,7 @@ KEPT = {
         "GET /me", "GET /me/pro-profile", "GET /me/profile", "GET /me/shield", "GET /me/standing", "PATCH /me/profile", "POST /appeals", "POST /auth/google", "POST /auth/login",
         "POST /auth/mfa/verify", "POST /auth/otp/request", "POST /auth/otp/verify", "POST /auth/register", "POST /auth/register/verify", "POST /auth/signup", "POST /collections",
         "POST /me/delete", "POST /me/guardian-consent", "POST /me/handle", "POST /me/pro-profile/verify", "POST /me/shield/dismiss", "PUT /me/personas", "PUT /me/pro-profile",
+        "PUT /me/r78/details",   # R78: one's own winner details (encrypted; erased with the account: r78prof)
     ],
     'the person themselves, signing in': [
         "GET /me/accounts-for-email",
