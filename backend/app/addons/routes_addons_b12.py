@@ -538,6 +538,7 @@ def ms_many(db: Session, ms: list, u: M.User) -> list[dict]:
     ms = list(ms); ids = [m.id for m in ms] or [""]
     n = dict(db.execute(select(B12Congrats.milestone_id, func.count()).where(B12Congrats.milestone_id.in_(ids), _visible_congrats(u)).group_by(B12Congrats.milestone_id)).all())
     mine = set(db.scalars(select(B12Congrats.milestone_id).where(B12Congrats.milestone_id.in_(ids), B12Congrats.user_id == u.id)))
+    db.scalars(select(M.User).where(M.User.id.in_({m.user_id for m in ms} or {""}))).all()   # who() then reads the identity map: no query per milestone
     return [_ms_out(db, m, u, n.get(m.id, 0), m.id in mine) for m in ms]
 
 def _ms_out(db: Session, m: B12Milestone, u: M.User, n: int, did: bool) -> dict:
@@ -550,6 +551,7 @@ def ms_json(db: Session, m: B12Milestone, u: M.User, full: bool = False) -> dict
     out = _ms_out(db, m, u, n, did)
     if full:
         cs = db.scalars(select(B12Congrats).where(B12Congrats.milestone_id == m.id, _visible_congrats(u)).order_by(B12Congrats.at.desc()).limit(100)).all()
+        db.scalars(select(M.User).where(M.User.id.in_({c.user_id for c in cs} or {""}))).all()   # one query for the notes' people
         out["notes"] = [{"id": c.id, "user": who(db, c.user_id), "note": c.note, "at": c.at} for c in cs]
     return out
 
