@@ -152,8 +152,11 @@ THEME_DEFAULT = {"social": "studio", "chat": "mono"}
 BASE["theme"] = {m: {"preset": THEME_DEFAULT[m], **THEME_PRESETS[m][THEME_DEFAULT[m]]} for m in ("social", "chat")}
 from . import designs as _DES  # Stage / Aura, admin on/off
 BASE["designs"] = dict(_DES.DEFAULT)
+from . import safety_rules as _SAF  # R132: locked safety rules (stricter only)
+BASE["contentRules"] = {k: (v if not isinstance(v, dict) else {c: dict(a) for c, a in v.items()}) for k, v in _SAF.DEFAULT.items()}
 from . import remarks as _REM  # R114 Remarks: admin notes per screen / feature (features.remarks OFF)
 BASE["remarks"] = {k: dict(v) for k, v in _REM.DEFAULT.items()}
+BASE["features"]["safetyRules"] = False  # R132 safety rules, alerts, actions (safety_rules.py); OFF until a detector and the staff screens exist
 BASE["features"]["sealedGroups"] = False  # R23: Sealed (Megolm) in GROUP chats, on top of features.sealed; OFF until the legal r.4(2) sign-off and the app half are proven
 BASE["features"]["messageInfo"] = False  # R114 port: message info (who got / read my message), OFF until an admin turns it on
 BASE["features"]["remarks"] = False  # R114 Remarks shown by the apps (vibeloop5 admin page, vibeloop4 Gate/NotReady); OFF until an admin turns it on
@@ -276,7 +279,7 @@ USER_NS = "config_user"   # a person's layer: its own namespace, read by key; sa
 
 def user_layer(db: Session, uid: str) -> dict | None:
     r = db.get(M.KV, (USER_NS, uid)); return r.value if r else None
-TOP_KEYS = {"remarks": dict, "designs": dict, "menus": dict, "motion": dict, "sections": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
+TOP_KEYS = {"contentRules": dict, "remarks": dict, "designs": dict, "menus": dict, "motion": dict, "sections": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
 
 def deep_merge(a, b):
     """b over a. dicts merge recursively; nav lists merge by item key; other values replace."""
@@ -536,6 +539,7 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
         if (err := _mv(override["motion"])): return err
     if err := _DES.validate(override.get("designs")): return err
     if err := _REM.validate(key, override, BASE["screens"], BASE["features"]): return err
+    if err := _SAF.validate(override): return err
     if err := validate_menus(override.get("menus")): return err
     if err := _sections.validate(override.get("sections")): return err
     if err := _UA.validate(override): return err

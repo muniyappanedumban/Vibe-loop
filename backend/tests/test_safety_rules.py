@@ -1,0 +1,73 @@
+"""R132 safety rules (screens 59-63): locked rules, stricter-only admin, the person told + warning n of 3, alerts with a reason to open, actions."""
+import pytest
+from app import models as M, safety_rules as SR
+from app.config_resolver import BASE
+from app.db import SessionLocal
+
+
+@pytest.fixture(autouse=True)
+def fresh(monkeypatch):
+    from app import config
+    from app.cache import cache
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear()
+    monkeypatch.setattr(SR, "DETECTORS", [lambda text, media: "terrorism" if "BANNED-X" in text else ("adult_sexual" if "ADULT-X" in text else None)])
+
+
+def on(monkeypatch):
+    from app.cache import cache
+    monkeypatch.setitem(BASE["features"], "safetyRules", True); cache.clear()
+
+
+def post(client, h, text): return client.post("/posts", headers=h, json={"kind": "thought", "text": text})
+
+
+def test_off_by_default_nothing_is_checked(client, riya):
+    assert BASE["features"]["safetyRules"] is False
+    r = post(client, riya, "BANNED-X"); assert r.status_code in (200, 201), r.text
+
+
+def test_a_match_is_refused_told_and_alerted(client, riya, admin, monkeypatch):
+    on(monkeypatch)
+    r = post(client, riya, "hello ADULT-X")
+    assert r.status_code == 403 and r.json()["detail"]["message"] == "This can't be posted" and r.json()["detail"]["warning"] == 1 and r.json()["detail"]["of"] == 3
+    assert "BANNED" not in r.text and "detector" not in r.text.lower()          # how the checks work is never said
+    assert post(client, riya, "a normal post").status_code in (200, 201)
+    al = client.get("/admin/safety/alerts", headers=admin).json()["items"]; assert al and al[0]["type"] == "adult_sexual" and al[0]["preview"] == "blurred"
+    assert client.post(f"/admin/safety/alerts/{al[0]['id']}/view", headers=admin, json={"reason": "short"}).status_code == 422
+    v = client.post(f"/admin/safety/alerts/{al[0]['id']}/view", headers=admin, json={"reason": "checking the match for action"}); assert v.status_code == 200
+    with SessionLocal() as db: assert db.query(M.Audit).filter_by(action="safety.alert_view").count() == 1
+
+
+def test_three_warnings_suspend(client, riya, monkeypatch):
+    on(monkeypatch)
+    for i in (1, 2): assert post(client, riya, "ADULT-X").json()["detail"]["warning"] == i
+    r = post(client, riya, "ADULT-X"); assert r.json()["detail"]["suspended"] is True
+    with SessionLocal() as db: u = db.get(M.User, "usr_riya"); assert u.suspended and (u.settings or {}).get("suspendedAt")
+
+
+def test_terrorism_is_urgent(client, riya, admin, monkeypatch):
+    on(monkeypatch)
+    assert post(client, riya, "BANNED-X").status_code == 403
+    assert client.get("/admin/safety/alerts", headers=admin).json()["items"][0]["urgent"] is True
+
+
+@pytest.mark.parametrize("bad", [{"rules": {"csam": {"glow": "block"}}}, {"rules": {"adult_sexual": {"glow": "off"}}}, {"rules": {"nope": {}}},
+                                 {"warningsBeforeSuspend": 5}, {"rules": {"gambling": {"moon": "block_urgent"}}}])
+def test_rules_only_ever_stricter(client, admin, bad):
+    cur = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base") or {}
+    assert client.put("/admin/config/base", headers=admin, json={**cur, "contentRules": bad}).status_code == 400
+
+
+def test_stricter_is_allowed(client, admin):
+    cur = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base") or {}
+    r = client.put("/admin/config/base", headers=admin, json={**cur, "contentRules": {"rules": {"gambling": {"glow": "block_suspend"}}, "warningsBeforeSuspend": 2}}); assert r.status_code == 200, r.text
+    r = client.get("/admin/safety/rules", headers=admin).json(); assert r["rules"]["gambling"]["glow"] == "block_suspend" and r["warningsBeforeSuspend"] == 2
+
+
+def test_actions_are_staff_only_and_told(client, riya, admin):
+    assert client.post("/admin/safety/accounts/u1/action", headers=riya, json={"action": "warn", "reason": "test reason"}).status_code in (401, 403)
+    assert client.post("/admin/safety/accounts/usr_admin/action", headers=admin, json={"action": "block", "reason": "own account"}).status_code == 403
+    assert client.post("/admin/safety/accounts/u1/action", headers=admin, json={"action": "block", "reason": "Posting terrorist content (rule 4.2)"}).json()["ok"]
+    with SessionLocal() as db:
+        u = db.get(M.User, "u1"); assert u.suspended and (u.settings or {}).get("blockedBySafety")
+        assert db.query(M.Notice).filter_by(user_id="u1", title="Your account is blocked").count() == 1
