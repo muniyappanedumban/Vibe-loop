@@ -24,10 +24,10 @@ from .db import get_db
 from .perms import perm
 from .security import audit, current_user
 
-PROG, APP = "intprog", "intapp"
+PROG, APP, CERT = "intprog", "intapp", "intcert"
 ID = re.compile(r"^[a-z0-9-]{3,40}$")
 CONSENT = "int-1"
-NOTE = "Applying never guarantees an internship or a job: people choose, after interviews."
+NOTE = "Applying never guarantees an internship or a job: people choose, after interviews. A copy of the details you applied with stays with your application until you withdraw or delete your account."
 NEXT = {"applied": {"screening", "declined"}, "screening": {"interview", "declined"}, "interview": {"selected", "declined"},
         "selected": {"completed", "declined"}, "declined": set(), "withdrawn": set(), "completed": set()}
 
@@ -61,8 +61,10 @@ def _prog_json(pid: str, v: dict) -> dict:
 def _open(v: dict, now: int) -> bool: return bool(v.get("open")) and (v.get("closesAt") or 0) > now
 
 
-def _app_json(pid: str, v: dict) -> dict:
-    return {"programme": pid, "status": v["status"], "at": v["at"], "history": v.get("history", []), "certificate": v.get("certificate"), "note": NOTE}
+def _app_json(pid: str, v: dict, staff: bool = False) -> dict:
+    """The member sees each step's status and time only; who took it and the staff note stay with staff (vibeloop5 MED-1)."""
+    hist = v.get("history", []) if staff else [{"status": h.get("status"), "at": h.get("at")} for h in v.get("history", [])]
+    return {"programme": pid, "status": v["status"], "at": v["at"], "history": hist, "certificate": v.get("certificate"), "note": NOTE}
 
 
 @router.get("/internships")
@@ -109,6 +111,31 @@ def withdraw(pid: str, u: M.User = Depends(current_user), db: Session = Depends(
     r.value = v; audit(db, u.handle, "internship.withdraw", pid); db.commit(); return _app_json(pid, v)
 
 
+def _certificate(db: Session, uid: str, pid: str) -> str:
+    """A unique, checkable number: 64 random bits, kept in ns "intcert" (erased with the person) so GET /certificates/{no} can verify it."""
+    from sqlalchemy.dialects.postgresql import insert
+    for _ in range(5):
+        no = f"VL-INT-{secrets.token_hex(8).upper()}"
+        if db.execute(insert(M.KV).values(ns=CERT, key=no, value={"uid": uid, "pid": pid, "at": M.now_ms()}).on_conflict_do_nothing(index_elements=["ns", "key"]).returning(M.KV.key)).first():
+            return no
+    raise HTTPException(503, "Try again")
+
+
+public = APIRouter(tags=["internships-public"])
+
+
+from .ratelimit import ip_limit
+
+
+@public.get("/certificates/{no}", dependencies=[Depends(ip_limit("cert_verify"))])
+def verify(no: str, db: Session = Depends(get_db)):
+    """Anyone may check a certificate number: programme, partner and date only (never the person's name or contact)."""
+    if not re.fullmatch(r"VL-INT-[0-9A-F]{16}", no or ""): raise HTTPException(404, "Not a VibeLoop certificate")
+    c = _kv(db, CERT, no); p = _kv(db, PROG, c.value["pid"]) if c else None
+    if not c: raise HTTPException(404, "Not a VibeLoop certificate")
+    return {"certificate": no, "valid": True, "programme": (p.value["title"] if p else None), "partner": (p.value["partner"] if p else None), "completedAt": c.value["at"]}
+
+
 # ---------- staff ----------
 class ProgIn(BaseModel):
     title: str = Field(min_length=3, max_length=120); partner: str = Field(min_length=2, max_length=120)
@@ -134,7 +161,7 @@ def applications(pid: str, a: M.User = Depends(perm("users")), db: Session = Dep
     if not _kv(db, PROG, pid): raise HTTPException(404, "Programme not found")
     out = []
     for r in db.scalars(select(M.KV).where(M.KV.ns == APP, M.KV.key.endswith(f":{pid}", autoescape=True)).limit(2000)):
-        if isinstance(r.value, dict): out.append({"userId": r.key.split(":", 1)[0], "profile": r.value.get("profile"), **_app_json(pid, r.value)})
+        if isinstance(r.value, dict): out.append({"userId": r.key.split(":", 1)[0], "profile": r.value.get("profile"), **_app_json(pid, r.value, staff=True)})
     return {"items": out}
 
 
@@ -147,8 +174,13 @@ def step(pid: str, uid: str, b: StepIn, a: M.User = Depends(perm("users.write"))
     if not r: raise HTTPException(404, "No such application")
     cur = r.value["status"]
     if b.status not in NEXT.get(cur, set()): raise HTTPException(409, f"From {cur} the next step can't be {b.status}")
+    p = _kv(db, PROG, pid, lock=True)                       # the programme row: selections are counted one at a time
+    if b.status == "selected" and p and p.value.get("seats"):
+        taken = sum(1 for x in db.scalars(select(M.KV).where(M.KV.ns == APP, M.KV.key.endswith(f":{pid}", autoescape=True)))
+                    if isinstance(x.value, dict) and x.value.get("status") in ("selected", "completed"))
+        if taken >= p.value["seats"]: raise HTTPException(409, "All seats of this programme are filled")
     now = M.now_ms(); v = {**r.value, "status": b.status, "history": [*r.value.get("history", []), {"status": b.status, "at": now, "by": a.handle, "note": b.note.strip()}]}
-    if b.status == "completed": v["certificate"] = f"VL-INT-{pid[:12].upper()}-{secrets.token_hex(4).upper()}"
+    if b.status == "completed": v["certificate"] = _certificate(db, uid, pid)
     r.value = v; audit(db, a.handle, "internship.step", f"{uid} {pid} {cur}->{b.status}: {b.note.strip()[:200]}")
     from .v2common import chat_notice
     chat_notice(db, uid, "internship", "Your internship application", f"Status: {b.status}", "Internships", {"id": pid}); db.commit()

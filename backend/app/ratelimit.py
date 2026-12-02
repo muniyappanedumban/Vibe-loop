@@ -185,7 +185,8 @@ IP_LIMITS = {                     # (requests per IP, window seconds)
     "help_search":  (300, 60),      # GET /support/help/search (300: a college or office NAT searching at once, vibeloop2)
     "geo":          (300, 60),      # GET /geo/pin/{pin}, /geo/zones-of (forms look up as people type)
     "measure":      (3000, 60),     # POST /measure/conversions, GET /measure/px.gif (an advertiser's server or many visitors behind one IP)
-    "sandbox_pay":  (30, 60),       # GET/POST /sandbox/pay/{oid} (staging test checkout)
+    "sandbox_pay":  (30, 60),
+    "cert_verify":  (60, 60),       # GET /certificates/{no}: no guessing numbers in bulk       # GET/POST /sandbox/pay/{oid} (staging test checkout)
 }
 
 def ip_limit(bucket: str):

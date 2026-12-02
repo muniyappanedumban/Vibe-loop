@@ -44,8 +44,11 @@ def test_only_verified_winners_apply_and_staff_steps_in_order(client, riya, admi
     assert step("selected").status_code == 409                                    # no skipping the interview
     for s in ("screening", "interview", "selected"): assert step(s).status_code == 200, s
     assert client.delete("/me/internships/intern-dev", headers=riya).status_code == 409   # decided
-    done = step("completed").json(); assert done["certificate"].startswith("VL-INT-") and [h["status"] for h in done["history"]] == ["applied", "screening", "interview", "selected", "completed"]
-    assert client.get("/me/internships", headers=riya).json()["items"][0]["certificate"] == done["certificate"]
+    done = step("completed").json(); assert len(done["certificate"]) == 23 and [h["status"] for h in done["history"]] == ["applied", "screening", "interview", "selected", "completed"]
+    mine = client.get("/me/internships", headers=riya).json()["items"][0]; assert mine["certificate"] == done["certificate"]
+    assert all(set(h) == {"status", "at"} for h in mine["history"]) and "reviewed by staff" not in str(mine)        # staff notes stay with staff
+    v = client.get(f"/certificates/{done['certificate']}"); assert v.status_code == 200 and v.json()["partner"] == "Partner Co (test)" and "Riya" not in v.text
+    assert client.get("/certificates/VL-INT-0000000000000000").status_code == 404
 
 
 def test_withdraw_and_reapply_and_closed_programmes(client, riya, admin, monkeypatch):
@@ -61,3 +64,13 @@ def test_withdraw_and_reapply_and_closed_programmes(client, riya, admin, monkeyp
 def test_erasure_removes_applications():
     from app import erase_extra as E
     assert "intapp" in E.BY_PERSON
+
+
+def test_seats_are_enforced(client, riya, admin, monkeypatch):
+    _on(monkeypatch); _winner()
+    assert client.put("/admin/internships/intern-one", headers=admin, json={"title": "One seat", "partner": "Partner", "closesAt": M.now_ms() + 86_400_000, "open": True, "seats": 1}).status_code == 200
+    client.put("/me/r78/details", headers=riya, json={"consent": True, "name": "Riya", "location": "C", "skills": [], "profession": "", "phone": "", "email": "", "address": ""})
+    client.post("/internships/intern-one/apply", headers=riya, json={"consent": True})
+    with SessionLocal() as db: db.merge(M.KV(ns="intapp", key="usr_other:intern-one", value={"status": "selected", "at": 1, "history": []})); db.commit()
+    for s in ("screening", "interview"): client.post("/admin/internships/intern-one/applications/usr_riya", headers=admin, json={"status": s, "note": "looks fine"})
+    assert client.post("/admin/internships/intern-one/applications/usr_riya", headers=admin, json={"status": "selected", "note": "looks fine"}).status_code == 409
