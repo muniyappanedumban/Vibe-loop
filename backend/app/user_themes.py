@@ -193,7 +193,7 @@ def unpublish(code: str, u: M.User = Depends(current_user), db: Session = Depend
 
 
 @router.get("/themes/{code}")
-def preview(code: str, u: M.User = Depends(current_user), db: Session = Depends(get_db), _ip=Depends(ip_limit("theme_preview"))):   # vibeloop5 LOW-b: no bulk code guessing
+def preview(code: str, _ip=Depends(ip_limit("theme_preview")), u: M.User = Depends(current_user), db: Session = Depends(get_db)):   # vibeloop5 LOW-b: no bulk code guessing; the IP limit runs before sign-in
     _gate(db, u, "sharedThemes")
     r = _kv(db, "themes", code.upper()[:16])
     if not r or r.value.get("hidden"): raise HTTPException(404, "Theme not found")
