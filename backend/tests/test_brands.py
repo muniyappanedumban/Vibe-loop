@@ -5,9 +5,9 @@ from tests.conftest import login
 
 def test_brand_directory(client, admin, riya):
     assert client.post("/admin/brands", json={"name": "Partner X", "ownership": "external"}, headers=admin).status_code == 400  # needs an advertiser
-    b = client.post("/admin/brands", json={"name": "Dendo Store", "ownership": "own", "website": "https://dendo.store", "links": {"instagram": "https://instagram.com/x"}, "verified": True}, headers=admin).json()
-    b2 = client.post("/admin/brands", json={"name": "Dendo Store", "ownership": "partner"}, headers=admin).json()
-    assert b["slug"] == "dendo-store" and b2["slug"] == "dendo-store-2"
+    b = client.post("/admin/brands", json={"name": "Shopkart Store", "ownership": "own", "website": "https://shopkart.store", "links": {"instagram": "https://instagram.com/x"}, "verified": True}, headers=admin).json()
+    b2 = client.post("/admin/brands", json={"name": "Shopkart Store", "ownership": "partner"}, headers=admin).json()
+    assert b["slug"] == "shopkart-store" and b2["slug"] == "shopkart-store-2"
     assert client.put(f"/admin/brands/{b['id']}/admins", json={"userIds": ["usr_riya"]}, headers=admin).status_code == 400  # not staff
     assert client.get(f"/brands/{b['id']}", headers=riya).json()["verified"] is True
     client.post(f"/admin/brands/{b2['id']}/archive", headers=admin)

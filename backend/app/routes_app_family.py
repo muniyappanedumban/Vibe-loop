@@ -1,4 +1,4 @@
-"""Our apps — the family of apps shown inside VibeLoop (owner request 28 Nov 2026: Dendo, NXA Ride, and more later).
+"""Our apps — the family of apps shown inside VibeLoop (owner request 28 Nov 2026: NXA Ride and more later; R111: the first listing is retired, kept OFF).
 
 A section on Glow Home lists the other apps; each card opens the right store for the phone (Google Play on Android, App
 Store on iPhone, a web link otherwise). Everything is admin-controlled and nothing goes live without a second person's
@@ -52,7 +52,7 @@ SEED = {"section": {"enabled": False, "title": "Our apps", "subtitle": "More fro
                          "android": {"url": "", "enabled": True, "latestVersion": "", "minVersion": ""},
                          "ios": {"url": "", "enabled": True, "latestVersion": "", "minVersion": ""}, "web": {"url": "", "enabled": False},
                          "updateMessage": "A new version of VibeLoop is available."},
-            "dendo": {"name": "Dendo", "tagline": "", "iconUrl": "", "enabled": False, "order": 1, "android": {"url": "", "enabled": True},
+            "retired1": {"name": "Retired listing", "tagline": "", "iconUrl": "", "enabled": False, "order": 1, "android": {"url": "", "enabled": True},
                       "ios": {"url": "", "enabled": True}, "web": {"url": "", "enabled": False}, "where": {"scope": "global", "states": [], "cities": []}},
             "nxaride": {"name": "NXA Ride", "tagline": "", "iconUrl": "", "enabled": False, "order": 2, "android": {"url": "", "enabled": True},
                         "ios": {"url": "", "enabled": True}, "web": {"url": "", "enabled": False}, "where": {"scope": "global", "states": [], "cities": []}}}}
@@ -136,7 +136,7 @@ def update_info(platform: Literal["android", "ios", "web"] = "android", version:
 # ---------- admin: maker-checker ----------
 class LinkIn(BaseModel):
     url: str = Field(default="", max_length=400); enabled: bool = True
-    appUrl: str = Field(default="", max_length=300)   # opens the app if installed, e.g. dendo://home or an Android intent:// link
+    appUrl: str = Field(default="", max_length=300)   # opens the app if installed, e.g. myapp://home or an Android intent:// link
     latestVersion: str = Field(default="", pattern=r"^(\d+(\.\d+){0,3})?$"); minVersion: str = Field(default="", pattern=r"^(\d+(\.\d+){0,3})?$")
 
 class WhereIn(BaseModel):

@@ -15,11 +15,11 @@ def gstin(body14: str) -> str:
     return body14 + _GST_CHARS[(36 - total % 36) % 36]
 
 GST = gstin("33ABCDE1234F1Z")
-LEGAL = {"legalName": "Dendo Private Limited", "address": "12 Main Road, Dharmapuri, Tamil Nadu 636701", "gstin": GST, "cin": "U72900TN2020PTC123456"}
+LEGAL = {"legalName": "Shopkart Private Limited", "address": "12 Main Road, Dharmapuri, Tamil Nadu 636701", "gstin": GST, "cin": "U72900TN2020PTC123456"}
 
 def biz(client, admin, h):
     client.put("/admin/money/settings", json={"money": True, "ads": True}, headers=admin)
-    assert client.post("/business/account", json={"businessName": "Dendo", "email": "a@b.co", "category": "tech"}, headers=h).status_code == 200
+    assert client.post("/business/account", json={"businessName": "Shopkart", "email": "a@b.co", "category": "tech"}, headers=h).status_code == 200
 
 def me(client, h): return client.get("/me", headers=h).json()
 
