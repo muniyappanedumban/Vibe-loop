@@ -59,7 +59,7 @@ export function FeedSearch() {
         <Card title="History">
           {!hist.data?.length ? <p className="muted small">No changes yet — defaults are in use.</p> : <table><thead><tr><th>Version</th><th>By</th><th>When</th><th>Note</th><th /></tr></thead><tbody>
             {hist.data.map(h => <tr key={h.version}><td>v{h.version} {c && h.version === c.version ? <Pill tone="green">current</Pill> : null}</td><td>{h.by}</td><td className="small">{when(h.at)}</td><td className="small">{h.note}</td>
-              <td>{c && h.version !== c.version ? <button className="btn sm ghost" onClick={() => go(() => api(`/admin/ranking/rollback/${h.version}` + `?module=${module}`, { method: 'POST' }), `Rolled back to v${h.version}`, () => { cfg.reload(); hist.reload(); })}>Roll back</button> : null}</td></tr>)}
+              <td>{c && h.version !== c.version ? <button className="btn sm ghost" onClick={() => go(() => api(`/admin/ranking/rollback/${h.version}?module=${module}`, { method: 'POST' }), `Rolled back to v${h.version}`, () => { cfg.reload(); hist.reload(); })}>Roll back</button> : null}</td></tr>)}
           </tbody></table>}
         </Card>
       </> : <>

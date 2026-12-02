@@ -95,7 +95,7 @@ export function AppFamily() {
   const patch = (x: Partial<Section & { reason: string }>) => setSec({ ...cur(), ...x });
   const proposeSection = async (enabled: boolean) => { const s = cur();
     try { const { reason, ...rest } = s; await api('/admin/app-family/section', { method: 'PUT', body: { ...rest, enabled, reason: reason || (enabled ? 'show section' : 'hide section') } }); setMsg('Sent for approval'); setSec(null); v.reload(); } catch (e) { setMsg((e as Error).message); } };
-  const remove = async (id: string) => { const r = prompt(`Reason for removing ${id}?`); if (!r) return; try { await api(`/admin/app-family/apps/${id}` + `?reason=${encodeURIComponent(r)}`, { method: 'DELETE' }); setMsg('Removal sent for approval'); v.reload(); } catch (e) { setMsg((e as Error).message); } };
+  const remove = async (id: string) => { const r = prompt(`Reason for removing ${id}?`); if (!r) return; try { await api(`/admin/app-family/apps/${id}?reason=${encodeURIComponent(r)}`, { method: 'DELETE' }); setMsg('Removal sent for approval'); v.reload(); } catch (e) { setMsg((e as Error).message); } };
   const apps = Object.entries(live.apps).sort((a, b) => (a[1].order ?? 99) - (b[1].order ?? 99));
   return <div className="grid">
     {msg ? <p className="small">{msg}</p> : null}
