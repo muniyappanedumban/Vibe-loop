@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { block, restrict } from '../lib/blocked';   // R114 port (hood-revoke): the wanted state is sent; shown only after the server's yes
 import { chatbotOn } from '../lib/saathi';
 import { date } from '../lib/locale';
 import { CollapsibleSection } from '../components/Collapsible';
@@ -186,8 +187,8 @@ export function CreatorProfile({ navigation, route }: any) {
         top={<View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between' }}><IconBtn dark name="back" label={$t("app.screens.Hub.back", "Back")} onPress={() => navigation.goBack()} /><IconBtn dark name="more" label={$t("app.screens.Hub.more_options", "More options")} onPress={() => setMore(m => !m)} /></View>} />
       <View style={{ paddingHorizontal: 20 }}>
       {more ? <Card style={{ marginTop: S.md }}>
-        <Row icon="eye" title={restricted ? 'Unrestrict' : 'Restrict'} sub={restricted ? 'Their comments show to everyone again' : "Their comments only show to them; they aren't told"} onPress={() => call<any>('POST', `/edges/restrict/${id}`).then(r => { setRestricted(!!r.on); setMore(false); show(r.on ? 'Restricted' : 'Unrestricted'); }).catch(e => show(e.message, 'err'))} />
-        <Row icon="close" tint={C.danger} title={blockSure ? 'Tap again to block' : 'Block'} sub={$t("app.screens.Hub.they_can_t_find_you_follow_you_or_messag", "They can't find you, follow you or message you")} onPress={() => { if (!blockSure) return setBlockSure(true); call<any>('POST', `/edges/block/${id}`).then(() => { show('Blocked'); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err')); }} />
+        <Row icon="eye" title={restricted ? 'Unrestrict' : 'Restrict'} sub={restricted ? 'Their comments show to everyone again' : "Their comments only show to them; they aren't told"} onPress={() => { const want = !restricted; restrict(id, want).then(() => { setRestricted(want); setMore(false); show(want ? 'Restricted' : 'Unrestricted'); }).catch(e => show(e.message, 'err')); }} />
+        <Row icon="close" tint={C.danger} title={blockSure ? 'Tap again to block' : 'Block'} sub={$t("app.screens.Hub.they_can_t_find_you_follow_you_or_messag", "They can't find you, follow you or message you")} onPress={() => { if (!blockSure) return setBlockSure(true); block(id, true).then(() => { show('Blocked'); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err')); }} />
         {require('../lib/config').feature('brandEnquiries') ? <Row icon="send" title={$t("app.screens.Hub.work_with_me", "Work with me")} sub={$t("app.screens.Hub.send_a_brand_enquiry_em_13_112", "Send a brand enquiry (EM-13-112)")} onPress={() => { setMore(false); navigation.navigate('WorkWithMe', { userId: id }); }} /> : null}
         <Row icon="flag" tint={C.danger} title={$t("app.screens.Hub.report", "Report")} sub={$t("app.screens.Hub.harassment_impersonation_spam", "Harassment, impersonation, spam")} onPress={() => { setMore(false); navigation.navigate('SpeakUp', { target: { type: 'user', id } }); }} />
       </Card> : null}

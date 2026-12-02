@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { block } from '../../lib/blocked';   // R114 port: unblock sends 'off', never a toggle that could block again
 import { Mo } from '../../lib/motionKit';
 import { CollapsibleSection, SectionsToolbar } from '../../components/Collapsible';
 // Hush Control Room — every Hush (chat) setting in one place, all persisted on the server.
@@ -176,7 +177,7 @@ export function HushBlocked() {
   const [list, setList] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useCToast();
   const load = useCallback(() => { setErr(null); call<any[]>('GET', '/me/blocked').then(setList).catch(e => setErr(e.message)); }, []);
   useFocusEffect(load);
-  const unblock = (x: any) => call<any>('POST', `/edges/block/${x.id}`).then(r => { if (r.on) return call('POST', `/edges/block/${x.id}`); }).then(() => { setList(l => (l ?? []).filter(y => y.id !== x.id)); show(`Unblocked ${x.handle}`); }).catch(e => show(e.message, true));
+  const unblock = (x: any) => block(x.id, false).then(() => { setList(l => (l ?? []).filter(y => y.id !== x.id)); show(`Unblocked ${x.handle}`); }).catch(e => show(e.message, true));
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.blocked", "Blocked")} sub={$t("app.chat.screens.HushSettings.they_can_t_message_call_or_find_you", "They can't message, call or find you")} />

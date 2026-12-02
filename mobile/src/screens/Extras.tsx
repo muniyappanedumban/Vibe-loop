@@ -1,6 +1,7 @@
 import { useMotionPick, useMyPicks } from '../lib/motionPick';
 import { MOTION_MODS, pickShown, type MotionPick } from '../lib/motionRules';
 import { t as $t } from '../lib/config';
+import { block, restrict } from '../lib/blocked';   // R114 port: wanted state, after the server's yes
 import { TabEditor } from '../components/TabEditor';
 import { visibleSections } from '../lib/creatorGrowth';
 import { sectionOn } from '../lib/sectionSwitches';
@@ -142,8 +143,8 @@ export function Trust({ navigation }: any) {
           {st.creators.slice(0, 4).map(c => (
             <Card key={c.id} style={{ marginBottom: 8, padding: 10 }}>
               <Row title={c.name} sub={c.handle} right={<View style={{ flexDirection: 'row', gap: 6 }}>
-                <Chip label={st.restricted.includes(c.id) ? 'Restricted' : 'Restrict'} active={st.restricted.includes(c.id)} onPress={() => st.restrict(c.id)} />
-                <Chip label={st.blocked.includes(c.id) ? 'Blocked' : 'Block'} active={st.blocked.includes(c.id)} onPress={() => st.block(c.id)} />
+                <Chip label={st.restricted.includes(c.id) ? 'Restricted' : 'Restrict'} active={st.restricted.includes(c.id)} onPress={() => restrict(c.id, !st.restricted.includes(c.id)).catch(e => show?.(e.message, 'err'))} />
+                <Chip label={st.blocked.includes(c.id) ? 'Blocked' : 'Block'} active={st.blocked.includes(c.id)} onPress={() => block(c.id, !st.blocked.includes(c.id)).catch(e => show?.(e.message, 'err'))} />
               </View>} />
             </Card>))}
         </CollapsibleSection>
