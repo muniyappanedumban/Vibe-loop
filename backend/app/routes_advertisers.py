@@ -50,7 +50,13 @@ CATEGORIES = ("retail", "food", "education", "entertainment", "tech", "services"
 RESTRICTED = ("alcohol", "gambling", "dating", "finance_risky")  # always adults-only; staff decide case by case
 # R125 row 19: the Promotion and Regulation of Online Gaming Act 2025 bans ads for online money games, directly or indirectly. Never accepted, never served
 # (also campaigns saved before this rule). Betting, casino and fantasy-for-money are money games too. Legal sign-off owed on edge cases; staff refuse those.
-PROHIBITED = ("gambling", "online_money_games")
+PROHIBITED = ("gambling", "betting", "casino", "online_money_games", "fantasy_money", "rummy", "poker", "lottery", "satta")
+def norm_cat(v) -> str:
+    """Free text as typed: ' Online-Money Games ' -> 'online_money_games' (vibeloop8/vibeloop6 MED: the rule must not be dodged by spelling)."""
+    import re as _re
+    return _re.sub(r"[\s\-]+", "_", str(v or "").strip().lower())
+def prohibited(v) -> bool:
+    c = norm_cat(v); return c in PROHIBITED or any(w in c for w in ("gambl", "betting", "casino", "money_game", "lottery"))
 POLICY_DEFAULTS = {"usePriceBook": False, "maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000,
                    "placements": ["feed", "explore"], "requireVerified": True, "personalization": False}   # R32: admin-only, OFF
 
@@ -291,7 +297,7 @@ def validate_targeting(t: dict, db: Session | None = None) -> dict:
     AT.clean(t)  # language / city / app version / dayparting
     if not isinstance(t.get("countries", []), list) or not isinstance(t.get("interests", []), list): raise HTTPException(400, "countries/interests must be lists")
     if any(str(c).upper() != "IN" for c in t.get("countries", [])): raise HTTPException(400, "Ads can target India only")   # R44 item 11
-    if t.get("category") in PROHIBITED: raise HTTPException(400, "Ads for online money games, betting or gambling aren't allowed in India (Online Gaming Act 2025)")
+    if prohibited(t.get("category")): raise HTTPException(400, "Ads for online money games, betting or gambling aren't allowed in India (Online Gaming Act 2025)")
     if len(t.get("interests", [])) > 10: raise HTTPException(400, "At most 10 interests")
     if "radius" in t and "polygon" in t: raise HTTPException(400, "Use a radius or a map area, not both")
     if db is not None:
@@ -403,7 +409,7 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
     if not c.start_at <= now < c.end_at: return False
     from .adult import is_known_adult
     t = c.targeting or {}; prof = u.profile or {}
-    if t.get("category") in PROHIBITED: return False   # R125: never served, whenever it was saved
+    if prohibited(t.get("category")): return False   # R125: never served, whenever it was saved
     if (t.get("adultsOnly") or t.get("category") in RESTRICTED) and not is_known_adult(u): return False
     if prof.get("teen") and t.get("category") in RESTRICTED: return False
     if t.get("countries") and country_of(u) not in [x.upper() for x in t["countries"]]: return False
