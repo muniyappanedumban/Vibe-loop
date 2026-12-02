@@ -24,11 +24,11 @@ def _seed():
         if not db.get(M.KV, (LIST, "usr_rtgone")): db.add(M.KV(ns=LIST, key="usr_rtgone", value={}))
         posts = [("p_rt1", "usr_rta", ["#Chai", "@usr_rtb", "rain"], "song-a"), ("p_rt2", "usr_rtb", ["chai", " Rain"], "song-a"),
                  ("p_rt3", "usr_rta", ["solo", 5], None), ("p_rt4", "usr_rtpriv", ["secret"], "song-p"), ("p_rt5", "usr_rtgone", ["leaver"], "song-g"),
-                 ("p_rt6", "usr_rtb", ["zz" * 30], "song-b")]
+                 ("p_rt6", "usr_rtb", ["zz" * 30, "\t#Diwali\n", "\u00a0@ravi", "\u3000Pongal "], "song-b"), ("p_rt7", "usr_rta", [" #diwali", "pongal"], None)]
         for pid, a, tags, snd in posts:
             db.add(M.Post(id=pid, author_id=a, kind="thought", text="t", audience="public", tags=tags, sound=snd))
         db.flush()
-        views = {"p_rt1": VIEW[:2], "p_rt2": VIEW[2:4], "p_rt3": VIEW[:5], "p_rt4": VIEW, "p_rt5": VIEW, "p_rt6": VIEW[:3]}
+        views = {"p_rt1": VIEW[:2], "p_rt2": VIEW[2:4], "p_rt3": VIEW[:5], "p_rt4": VIEW, "p_rt5": VIEW, "p_rt6": VIEW[:3], "p_rt7": VIEW[3:5]}
         for pid, vs in views.items():
             for v in vs: db.add(PostView(post_id=pid, viewer_id=v, day=day, last_at=M.now_ms()))
         db.commit()
@@ -42,7 +42,8 @@ def test_same_answer_as_before(client):
             assert new == old, (args, new, old)
         r = R.compute(db, 24, None, None, 50)
     keys = {t["key"] for t in r["tags"]}
-    assert "chai" in keys and "rain" in keys, r          # 2 + 2 viewers on two posts: counted together, as before
+    assert "chai" in keys and "rain" in keys, r
+    assert "diwali" in keys and "pongal" in keys and not any(k.startswith("@") or k != k.strip() for k in keys), r   # every Unicode space trimmed, '@' after it skipped          # 2 + 2 viewers on two posts: counted together, as before
     assert not keys & {"secret", "leaver"} and not {s["key"] for s in r["sounds"]} & {"song-p", "song-g"}, r
 
 

@@ -31,6 +31,9 @@ def curation(db: Session) -> dict:
     r = db.get(M.KV, ("trends", "curation")); v = (r.value if r else None) or {}
     return {"pinned": v.get("pinned") or [], "blocked": v.get("blocked") or []}
 
+WS = "".join(sorted({c for c in map(chr, range(0x3001)) if c.isspace()}))   # what str.strip() removes, as a regex class (no ']', '\\', '^' or '-' among them)
+
+
 def _window(hours: int) -> tuple[int, set]:
     now = M.now_ms(); since = now - hours * 3_600_000
     # PostView.day is a UTC day here, and an India day once F-DAY (vibeloop5 be5ef8c9) lands: ask for both, last_at does the exact cut
@@ -63,8 +66,9 @@ def compute(db: Session, hours: int, state: str | None, country: str | None, lim
                        .order_by(n.desc(), C(ok.c.pid)).limit(limit)).all()
     e = select(ok.c.pid, func.jsonb_array_elements(func.coalesce(cast(ok.c.tags, JSONB), cast("[]", JSONB))).label("e")).cte("e")
     raw = e.c.e.op("#>>")(cast("{}", String))
-    key = func.substr(func.lower(func.ltrim(func.btrim(raw), "#")), 1, 40)
-    t = select(e.c.pid, key.label("k")).where(func.jsonb_typeof(e.c.e) == "string", ~func.btrim(raw).startswith("@"), key != "").distinct().cte("t")
+    trimmed = func.regexp_replace(raw, f"^[{WS}]+|[{WS}]+$", "", "g")      # Python's str.strip(): every Unicode space, not only ' ' (vibeloop2)
+    key = func.substr(func.lower(func.ltrim(trimmed, "#")), 1, 40)
+    t = select(e.c.pid, key.label("k")).where(func.jsonb_typeof(e.c.e) == "string", ~trimmed.startswith("@"), key != "").distinct().cte("t")
     tags = db.execute(select(t.c.k, n).join(v, v.c.pid == t.c.pid).group_by(t.c.k).having(n >= MIN_VIEWERS).order_by(n.desc(), C(t.c.k)).limit(limit)).all()
     sounds = db.execute(select(ok.c.sound, n).join(v, v.c.pid == ok.c.pid).where(and_(ok.c.sound.is_not(None), ok.c.sound != "")).group_by(ok.c.sound)
                         .having(n >= MIN_VIEWERS).order_by(n.desc(), C(ok.c.sound)).limit(limit)).all()
