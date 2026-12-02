@@ -81,6 +81,7 @@ META["imageAlt"] = ("glow", "vibeloop2", "normal", [])
 META["silentMessages"] = ("core", "vibeloop2", "normal", [])
 META["membersPosts"] = ("core", "vibeloop2", "normal", [])
 META["piiEncrypted"] = ("core", "vibeloop5", "normal", [])   # R113 email/phone blind-index lookups (pii.py); OFF until the backfill is verified
+META["staff_scopes"] = ("core", "vibeloop5", "protected", [])   # R136 item 6, OFF
 META.update({k: ("glow", "vibeloop3", "normal", ["adsManager"]) for k in ("adworks.trustcheck", "adworks.advertiserType", "adworks.studioCreatives", "adworks.trustedSeal", "adworks.looks")})   # R132/R114 web, OFF
 META.update({"jobs": ("core", "vibeloop8", "normal", []), "credits": ("core", "vibeloop8", "normal", [])})
 META.update({"hoodPlus": ("core", "vibeloop8", "normal", [])})

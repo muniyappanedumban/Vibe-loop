@@ -35,9 +35,35 @@ def _setting(db: Session, key: str):
     from .user_app import setting
     return setting(db, key)
 
+SCOPE_EXTRA = {"campaignIds": [], "readOnly": False, "draftOnly": False, "canApprove": False, "moneyVisible": False, "export": False, "endsAt": None}
+
 def scope(db: Session, uid: str) -> dict:
+    """modules/zones (EM-19, always enforced) + R136 item 6 fields, enforced only while features.staff_scopes is ON (missing = today)."""
     r = db.get(M.KV, (SCOPE_NS, uid)); v = dict(r.value) if r else {}
-    return {"modules": v.get("modules") or [], "zones": v.get("zones") or []}
+    return {"modules": v.get("modules") or [], "zones": v.get("zones") or [], **{k: v.get(k, d) for k, d in SCOPE_EXTRA.items()}, "set": r is not None}
+
+def scopes_on(db: Session) -> bool:
+    from .realtime import feature
+    return feature(db, None, "staff_scopes") is True
+
+APPROVE_TAILS = ("/approve", "/publish", "/send", "/release", "/resume")
+EXPORT_MARKS = ("/export", ".csv", "/download")
+
+def enforce_scope(db: Session, u: M.User, request: Request, key: str | None) -> None:
+    """R136 item 6. Only staff with a saved scope and only while features.staff_scopes is ON; owner never limited."""
+    if u.role == "owner": return
+    sc = scope(db, u.id)
+    if not sc["set"] or not scopes_on(db): return      # most staff have no saved scope: one keyed read, no config resolve
+    from .route_path import route_path
+    path, write = route_path(request.scope), request.method not in ("GET", "HEAD")
+    if sc["endsAt"] and M.now_ms() >= int(sc["endsAt"]): raise HTTPException(403, "Your admin access has ended")
+    if sc["readOnly"] and write: raise HTTPException(403, "Your admin access is read-only")
+    if write and path.endswith(APPROVE_TAILS) and (sc["draftOnly"] or not sc["canApprove"]): raise HTTPException(403, "Your admin access can prepare but not approve or publish")
+    if any(m in path for m in EXPORT_MARKS) and not sc["export"]: raise HTTPException(403, "Your admin access can't export")
+    from .perms import MONEY_AREAS
+    if key and key.split(".")[0] in MONEY_AREAS and not sc["moneyVisible"]: raise HTTPException(403, "Your admin access doesn't include money")
+    cid = request.path_params.get("cid")
+    if sc["campaignIds"] and cid and "/campaigns/" in path and cid not in sc["campaignIds"]: raise HTTPException(403, "Your admin access doesn't cover this campaign")
 
 def staff_zones(db: Session, u: M.User) -> list[str] | None:
     """Zones a staff member is limited to, or None for all."""
@@ -89,10 +115,13 @@ def _owner_or_security(u: M.User):
 class ScopeIn(BaseModel):
     modules: list[str] = Field(default_factory=list, max_length=2); zones: list[str] = Field(default_factory=list, max_length=60)
     reason: str = Field(min_length=3, max_length=300)
+    # R136 item 6 (enforced while features.staff_scopes is ON)
+    campaignIds: list[str] = Field(default_factory=list, max_length=200); readOnly: bool = False; draftOnly: bool = False; canApprove: bool = False
+    moneyVisible: bool = False; export: bool = False; endsAt: int | None = Field(default=None, ge=0)
 
 @router.get("/admin/staff/{uid}/scope")
 def get_scope(uid: str, u: M.User = Depends(perm("security")), db: Session = Depends(get_db)):
-    _owner_or_security(u); return {"userId": uid, **scope(db, uid)}
+    _owner_or_security(u); s = scope(db, uid); s.pop("set", None); return {"userId": uid, **s, "enforced": scopes_on(db)}
 
 @router.put("/admin/staff/{uid}/scope")
 def put_scope(uid: str, b: ScopeIn, u: M.User = Depends(perm("security")), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change"))):
@@ -103,7 +132,11 @@ def put_scope(uid: str, b: ScopeIn, u: M.User = Depends(perm("security")), db: S
     if any(m not in ("hush", "glow") for m in b.modules): raise HTTPException(400, "modules: hush and/or glow")
     zones = sorted({z.strip().upper() for z in b.zones if z.strip()})
     if any(len(z) > 12 for z in zones): raise HTTPException(400, "Zone codes are short (e.g. TN, KA)")
-    before = scope(db, uid); val = {"modules": sorted(set(b.modules)), "zones": zones}
+    if b.endsAt is not None and b.endsAt <= M.now_ms(): raise HTTPException(400, "endsAt must be in the future")
+    if t.id == u.id: raise HTTPException(403, "Somebody else sets your own access")
+    before = scope(db, uid); before.pop("set", None)
+    val = {"modules": sorted(set(b.modules)), "zones": zones, "campaignIds": sorted({c.strip() for c in b.campaignIds if c.strip()})[:200], "readOnly": b.readOnly,
+           "draftOnly": b.draftOnly, "canApprove": b.canApprove and not b.draftOnly and not b.readOnly, "moneyVisible": b.moneyVisible, "export": b.export, "endsAt": b.endsAt}
     from .kvutil import kv_put
     kv_put(db, SCOPE_NS, uid, val)
     audit(db, u.handle, "staff.scope", f"{t.handle} {before} → {val} · {b.reason[:120]}"); db.commit()

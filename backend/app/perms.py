@@ -158,6 +158,8 @@ def perm(key: str | None = None):
             raise HTTPException(403, "Turn on two-factor sign-in (Settings → Login & security) to use the admin console")
         from .staff_security import enforce_staff
         enforce_staff(db, u, request)   # staff session lifetime, admin IP allow-list, module/zone scope (EM-19)
+        from .staff_security import enforce_scope
+        enforce_scope(db, u, request, key)   # R136 item 6: read-only / draft-only / approve / money / export / campaigns / end date (features.staff_scopes)
         if key and request.method not in ("GET", "HEAD") and key.split(".")[0] in MONEY_AREAS:
             money_step_up(db, u, request)   # India pricing/payments §9: every staff money change re-confirms identity (owner too)
         if u.role == "owner": return u

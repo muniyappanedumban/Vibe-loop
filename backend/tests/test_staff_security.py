@@ -41,7 +41,7 @@ def test_session_lifetime_and_ip_allowlist(client, admin):
 def test_module_and_zone_scope(client, admin):
     h, uid = staff(client, "u1@demo.vibeloop.app", "hush_admin")
     assert client.put(f"/admin/staff/{uid}/scope", headers=h, json={"modules": ["hush"], "reason": "self"}).status_code == 403
-    assert client.put(f"/admin/staff/{uid}/scope", headers=admin, json={"modules": ["hush"], "zones": ["tn"], "reason": "Hush team TN"}).json() == {"userId": uid, "modules": ["hush"], "zones": ["TN"]}
+    assert client.put(f"/admin/staff/{uid}/scope", headers=admin, json={"modules": ["hush"], "zones": ["tn"], "reason": "Hush team TN"}).json().items() >= {"userId": uid, "modules": ["hush"], "zones": ["TN"]}.items()   # R136 adds scope fields
     assert client.get("/admin/users?module=glow", headers=h).status_code == 403
     assert client.get("/admin/users?module=hush", headers=h).status_code == 200
     assert client.get("/admin/users?state=KA", headers=h).status_code == 403
@@ -61,3 +61,22 @@ def test_break_glass(client, admin):
     assert client.get("/admin/money/settings", headers=h).status_code == 403
     h2, _ = staff(client, "u2@demo.vibeloop.app", "support")
     assert client.post("/admin/break-glass", headers=h2, json={"reason": "I want everything please"}).status_code == 403
+
+
+def test_r136_scope_fields_apply_only_while_switched_on(client, admin):
+    """R136 item 6: read-only, prepare-not-approve, money, export, campaigns and an end date; nothing changes while features.staff_scopes is OFF."""
+    h, uid = staff(client, "u1@demo.vibeloop.app", "super_admin")
+    assert client.put(f"/admin/staff/{uid}/scope", headers=admin, json={"readOnly": True, "reason": "audit week", "campaignIds": ["c1"]}).status_code == 200
+    assert client.get("/admin/money/settings", headers=h).status_code == 200          # switch OFF: today's behaviour
+    b = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base", {})
+    cfg(client, admin, {**b, "features": {**(b.get("features") or {}), "staff_scopes": True}})
+    assert "money" in client.get("/admin/money/settings", headers=h).json()["detail"]                          # money not visible
+    assert "read-only" in client.put("/admin/config/base", headers=h, json=b).json()["detail"]                  # read-only
+    assert "export" in client.get("/admin/money/orders.csv", headers=h).json()["detail"]
+    client.put(f"/admin/staff/{uid}/scope", headers=admin, json={"reason": "prep only", "moneyVisible": True})
+    assert "approve" in client.post("/admin/approvals/requests/x/approve", headers=h, json={}).json()["detail"]   # can prepare, not approve
+    assert client.get("/admin/money/settings", headers=h).status_code == 200
+    with SessionLocal() as db:
+        r = db.get(M.KV, ("staff_scope", uid)); r.value = {**r.value, "endsAt": 1}; db.commit()
+    assert "ended" in client.get("/admin/users", headers=h).json()["detail"]
+    assert client.put(f"/admin/staff/{uid}/scope", headers=h, json={"reason": "self", "readOnly": False}).status_code == 403   # nobody sets their own
