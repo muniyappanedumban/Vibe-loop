@@ -31,7 +31,9 @@ def test_decoy_session_hides_locked_chats_and_says_nothing(client, admin):
     set_features(client, admin, duressPin=True); lock()
     real, _ = signin(client)
     assert client.put("/me/duress-pin", headers=real, json={"pin": "2468"}).json() == {"ok": True}
-    with SessionLocal() as db: v = db.get(M.KV, ("duress", "usr_riya")).value; assert "2468" not in str(v) and len(v["hash"]) == 64
+    # the random hex salt/hash can contain "2468" by chance (seen on CI 3 Dec), so look for the PIN in every other field
+    with SessionLocal() as db: v = db.get(M.KV, ("duress", "usr_riya")).value
+    assert "2468" not in str({k: x for k, x in v.items() if k not in ("salt", "hash")}) and len(v["hash"]) == 64 and v["hash"] != "2468"
     other, _ = signin(client)                                   # the phone being forced open
     assert "cv_u1" in ids(client, other)
     wrong = client.post("/me/duress", headers=other, json={"pin": "1111"}); right = client.post("/me/duress", headers=other, json={"pin": "2468"})
