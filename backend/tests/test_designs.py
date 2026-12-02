@@ -109,10 +109,22 @@ def test_every_design_has_light_and_dark_with_readable_text():   # owner 2 Dec: 
             assert dk["bg"] != t["bg"], (n, m)
 
 
-def test_buttons_and_primary_text_are_readable():   # vibeloop2 read: white text on primary, and primary used as text on the ground
+def test_buttons_and_primary_text_are_readable_in_light_mode():
+    """LIGHT mode only (vibeloop2 read). Dark mode primary-as-text is NOT checked here: it fails for every design, today's look
+    included, and needs a design decision (a lighter dark-mode text-primary token): bucket R110 item "dark-mode text-primary"."""
     for n, look in D.LOOKS.items():
         for m in ("social", "chat"):
             t = look[m]
             assert R.contrast("#FFFFFF", t["primary"]) >= 4.5, (n, m, "button")
             assert R.contrast(t["primary"], t["bg"]) >= 4.5, (n, m, "primary text, light")
             assert R.contrast(t["primary"], t["surface"]) >= 4.5, (n, m, "primary text on cards, light")
+
+
+import pytest
+
+
+@pytest.mark.xfail(strict=True, reason="R110 bucket: dark-mode text-primary token not built yet; primary-as-text on the dark ground is 1.6-3.8:1")
+def test_primary_text_in_dark_mode():
+    for n, look in D.LOOKS.items():
+        for m in ("social", "chat"):
+            t = look[m]; assert R.contrast(t["primary"], t["dark"]["bg"]) >= 4.5, (n, m)
