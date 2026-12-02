@@ -6,7 +6,7 @@ import { Crumbs } from '../components/ui';
 import { COMPANY, GRIEVANCE } from '../content/company';
 import { analyticsAvailable, getConsent, setConsent, type Consent } from '../lib/analytics';
 
-export const LEGAL_UPDATED = '30 November 2026';   // DRAFT of #389: the owner (with legal advice) approves the words; set the date of publishing
+export const LEGAL_UPDATED = '3 December 2026';   // covers the R138/R123 sections (VibeLoop ID, Emergency info, Verification documents)   // DRAFT of #389: the owner (with legal advice) approves the words; set the date of publishing
 
 function LegalShell({ title, crumb, intro, updated = LEGAL_UPDATED, children }: { title: string; crumb: string; intro: string; updated?: string; children: React.ReactNode }) {
   return (

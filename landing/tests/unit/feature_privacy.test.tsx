@@ -1,17 +1,19 @@
-// R138/R123: privacy sections show only while their feature is on (features.short_id / emergency_info / trust === true).
+// R138/R123 privacy sections: always present (DPDP s.5 notice must exist whenever processing can happen; vibeloop5), each marked
+// "Applies when this feature is available to you", never dependent on a config fetch.
 import { render } from '@testing-library/react';
 import { FeaturePrivacy } from '../../src/components/FeaturePrivacy';
-import { isOn } from '../../src/lib/publicFeatures';
+import { LEGAL_UPDATED } from '../../src/pages/Legal';
 
 describe('feature privacy sections', () => {
-  it('shows nothing while every feature is off or not exactly true', () => {
-    for (const f of [{}, { short_id: 'true', emergency_info: 1, trust: false }]) expect(render(<FeaturePrivacy features={f} />).container.innerHTML).toBe('');
+  it('always shows all three sections, each with the applies-when line, with no network at all', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+    const t = render(<FeaturePrivacy />).container.textContent || '';
+    for (const h of ['Your VibeLoop ID', 'Emergency info (optional)', 'Verification documents (optional seals)']) expect(t).toContain(h);
+    expect((t.match(/Applies when this feature is available to you:/g) || []).length).toBe(3);
+    expect(t).toMatch(/call 112/); expect(t).toMatch(/masked Aadhaar/); expect(t).toMatch(/tell you every time it is opened/);
+    expect(fetchSpy).not.toHaveBeenCalled(); fetchSpy.mockRestore();
   });
-  it('shows each section only for its own feature', () => {
-    const t = (f: Record<string, unknown>) => render(<FeaturePrivacy features={f} />).container.textContent || '';
-    expect(t({ short_id: true })).toMatch(/Your VibeLoop ID/); expect(t({ short_id: true })).not.toMatch(/Emergency info|Trust Vault/);
-    expect(t({ emergency_info: true })).toMatch(/call 112/); expect(t({ emergency_info: true })).toMatch(/tell you every time it is opened/);
-    expect(t({ trust: true })).toMatch(/masked Aadhaar/);
+  it('the policy date covers these sections', () => {
+    expect(LEGAL_UPDATED).toBe('3 December 2026');
   });
-  it('is strict about true', () => { expect(isOn({ a: true }, 'a')).toBe(true); expect(isOn({ a: 'true' }, 'a')).toBe(false); });
 });
