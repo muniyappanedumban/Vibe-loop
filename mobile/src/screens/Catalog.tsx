@@ -50,7 +50,7 @@ export function Features({ navigation, route }: any) {
           </Pressable>
           {isOpen ? fs.map(f => (
             <Pressable key={f.n} onPress={() => go(navigation, f.route)} style={s.feat}>
-              <View style={{ flex: 1 }}><Text style={{ fontWeight: '700' }}>{f.n}. {f.name}</Text>{f.route ? <Text style={T.small}>{f.route === 'Admin' ? 'Staff admin panel' : `Screen: ${f.route}`}</Text> : null}</View>
+              <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }}>{f.n}. {f.name}</Text>{f.route ? <Text style={T.small}>{f.route === 'Admin' ? 'Staff admin panel' : `Screen: ${f.route}`}</Text> : null}</View>
               {f.route === 'Admin' ? <Tag label={$t("app.screens.Catalog.admin", "ADMIN")} color={C.violet} bg={C.violetSoft} /> : f.route ? <Tag label={$t("app.screens.Catalog.preview", "PREVIEW")} color="#0D795C" bg={C.mintSoft} /> : <Tag label={$t("app.screens.Catalog.planned_2", "PLANNED")} color={C.inkSoft} bg="#ECE9F5" />}
             </Pressable>)) : null}
         </Card>); }) : null}
@@ -58,7 +58,7 @@ export function Features({ navigation, route }: any) {
         <Card key={m} style={{ marginBottom: 10, padding: 12 }}>
           <Text style={T.h3}>{m === 'Both' ? 'Glow × Hush' : m} · {fs.filter(f => f.route).length}/{fs.length} {$t("app.screens.Catalog.live", "live")}</Text>
           {fs.map(f => <Pressable key={f.n} onPress={() => go(navigation, f.route)} style={s.feat}>
-            <View style={{ flex: 1 }}><Text style={{ fontWeight: '700' }}>{f.name}</Text><Text style={T.small}>{f.desc}</Text></View>
+            <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }}>{f.name}</Text><Text style={T.small}>{f.desc}</Text></View>
             {f.route ? <Tag label={$t("app.screens.Catalog.live_2", "LIVE")} color="#0D795C" bg={C.mintSoft} /> : <Tag label={$t("app.screens.Catalog.planned_2", "PLANNED")} color={C.inkSoft} bg="#ECE9F5" />}
           </Pressable>)}
         </Card>); }) : null}
@@ -72,7 +72,7 @@ export function Features({ navigation, route }: any) {
           {isOpen ? fs.map(f => (
             <Pressable key={f.n} onPress={() => go(navigation, f.route)} style={s.feat}>
               <View style={[s.fIcon, { backgroundColor: sec.color + '1A' }]}><Icon name={f.icon} size={18} color={sec.color === '#0E1838' ? C.ink : sec.color} /></View>
-              <View style={{ flex: 1 }}><Text style={{ fontWeight: '700' }}>{f.n}. {f.name}</Text><Text style={T.small}>{f.desc}</Text></View>
+              <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }}>{f.n}. {f.name}</Text><Text style={T.small}>{f.desc}</Text></View>
               {f.same ? <Tag label={`SAME AS #${f.same}`} color={C.pink} bg={C.pinkSoft} /> : f.route ? <Tag label={$t("app.screens.Catalog.preview", "PREVIEW")} color="#0D795C" bg={C.mintSoft} /> : <Tag label={$t("app.screens.Catalog.planned_2", "PLANNED")} color={C.inkSoft} bg="#ECE9F5" />}
             </Pressable>)) : null}
         </Card>); }) : null}

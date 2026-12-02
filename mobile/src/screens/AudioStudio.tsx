@@ -212,7 +212,7 @@ export function SoundRights() {
       {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}><Text style={{ color: C.danger, fontSize: 12, flex: 1 }}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.AudioStudio.try_again", "Try again")} onPress={load} /></View> : null}
       {d.items.map(it => (
         <View key={it.id} style={{ marginTop: 10 }}>
-          <Text style={{ color: C.ink }}>{it.soundTitle} · <Text style={{ fontWeight: '700' }}>{it.status === 'pending' ? 'Waiting for rights check' : it.status}</Text></Text>
+          <Text style={{ color: C.ink }}>{it.soundTitle} · <Text style={{ fontWeight: '700', color: C.ink }}>{it.status === 'pending' ? 'Waiting for rights check' : it.status}</Text></Text>
           {it.reason ? <Text style={{ color: C.inkSoft, fontSize: 12 }}>{it.reason}</Text> : null}
           {it.canAppeal ? <View style={{ marginTop: 6 }}><Field placeholder={$t("app.screens.AudioStudio.why_this_decision_is_wrong_one_appeal", "Why this decision is wrong (one appeal)")} value={appeal[it.id] ?? ''} onChangeText={v => setAppeal(a => ({ ...a, [it.id]: v }))} maxLength={2000} multiline />
             <Btn small kind="ghost" title={$t("app.screens.AudioStudio.send_appeal", "Send appeal")} disabled={(appeal[it.id] ?? '').trim().length < 10} onPress={() => send(it.id)} /></View> : null}

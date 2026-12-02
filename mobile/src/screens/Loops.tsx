@@ -6,7 +6,7 @@ import { canReact, newestFirst } from '../lib/loopReact';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { C, R, S, T } from '../theme/tokens';
+import { C, R, S, T, INK_ON_LIGHT } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, ScoreRing, Thumb, Avatar, Section, Bar, Field, Toggle, Row, NotReady, useToast, IconBtn, LoadError } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { Vibe, VIBE_META, VibeKind } from '../components/Vibe';
@@ -44,7 +44,7 @@ export function LoopsScreen({ navigation }: any) {
                 <Text style={[T.small, { marginTop: 4 }]}>{l.template} · {l.members.length}/{l.sizeLimit} {$t("app.screens.Loops.members", "members ·")} {l.drafts.length > 1 ? 'A/B' : 'single'}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
                   <View style={{ flex: 1 }}><Bar pct={(b.total / Math.max(1, l.members.length * l.drafts.length)) * 100} /></View>
-                  <Text style={{ fontWeight: '700', fontSize: 12 }}>{b.total} {$t("app.screens.Loops.reactions", "reactions")}</Text>
+                  <Text style={{ fontWeight: '700', fontSize: 12, color: C.ink }}>{b.total} {$t("app.screens.Loops.reactions", "reactions")}</Text>
                 </View>
               </View>
               <ScoreRing score={sc} size={narrow ? 50 : 62} stroke={narrow ? 6 : 7} label="" />
@@ -75,7 +75,7 @@ export function NewLoop({ navigation, route }: any) {
   const Stepper = ({ v, set, lo, hi, step }: any) => (
     <View style={s.stepper}>
       <Pressable accessibilityRole="button" onPress={() => set(Math.max(lo, v - step))} style={s.stepBtn} accessibilityLabel={$t("app.screens.Loops.decrease", "Decrease")}><Text style={s.stepTxt}>–</Text></Pressable>
-      <Text style={{ fontWeight: '700', fontSize: 22, minWidth: 44, textAlign: 'center' }}>{v}</Text>
+      <Text style={{ fontWeight: '700', fontSize: 22, minWidth: 44, textAlign: 'center', color: C.ink }}>{v}</Text>
       <Pressable accessibilityRole="button" onPress={() => set(Math.min(hi, v + step))} style={s.stepBtn} accessibilityLabel={$t("app.screens.Loops.increase", "Increase")}><Text style={s.stepTxt}>+</Text></Pressable>
     </View>
   );
@@ -85,7 +85,7 @@ export function NewLoop({ navigation, route }: any) {
         <Header title={route?.params?.first ? 'Your first Loop' : 'New Loop'} sub={$t("app.screens.Loops.small_private_honest_feedback", "Small, private, honest feedback")} />
         <LinearGradient colors={['#EEE8FF', '#FFE6F2']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.tip}>
           <Vibe kind="share" size={36} />
-          <Text style={{ flex: 1, fontWeight: '600', color: C.ink, lineHeight: 19 }}>{$t("app.screens.Loops.members_react_with", "Members react with")} <Text style={{ fontWeight: '700' }}>{$t("app.screens.Loops.vibes", "Vibes")}</Text>. Only the first 24 hours count toward the Loop Score.</Text>
+          <Text style={{ flex: 1, fontWeight: '600', color: INK_ON_LIGHT, lineHeight: 19 }}>{$t("app.screens.Loops.members_react_with", "Members react with")} <Text style={{ fontWeight: '700', color: INK_ON_LIGHT }}>{$t("app.screens.Loops.vibes", "Vibes")}</Text>. Only the first 24 hours count toward the Loop Score.</Text>
         </LinearGradient>
         <Field label={$t("app.screens.Loops.loop_title", "Loop title")} placeholder={$t("app.screens.Loops.e_g_chai_break_comedy_ep_5", "e.g. Chai-break comedy · Ep 5")} value={title} onChangeText={setTitle} />
         <Field label={$t("app.screens.Loops.opening_hook_version_a", "Opening hook (Version A)")} placeholder={$t("app.screens.Loops.the_first_line_viewers_hear", "The first line viewers hear")} value={hook} onChangeText={setHook} />
@@ -148,7 +148,7 @@ export function LoopDetail({ navigation, route }: any) {
               return (
                 <Pressable key={d.version} onPress={() => setVer(on ? undefined : d.version)} style={{ flex: 1 }}>
                   <Thumb hue={d.hue} w="100%" h={150} label={`${d.version} · ${d.title}`}>
-                    <View style={[s.vScore, on && { backgroundColor: C.lime }]}><Text style={{ fontWeight: '700', color: C.ink }}>{v ?? '—'}</Text></View>
+                    <View style={[s.vScore, on && { backgroundColor: C.lime }]}><Text style={{ fontWeight: '700', color: on ? INK_ON_LIGHT : C.ink }}>{v ?? '—'}</Text></View>
                     {on ? <View style={s.sel} /> : null}
                   </Thumb>
                 </Pressable>
@@ -163,8 +163,8 @@ export function LoopDetail({ navigation, route }: any) {
           <Card>
             <Text style={T.small}>{$t("app.screens.Loops.on_device_keyword_summary_of", "On-device keyword summary of")} {counted(l).length} {$t("app.screens.Loops.counted_reactions", "counted reactions")}</Text>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-              <View style={[s.sent, { backgroundColor: C.mintSoft }]}><Text style={{ fontWeight: '700', fontSize: 20, color: '#0D795C' }}>{sen.pos}</Text><Text style={T.small}>{$t("app.screens.Loops.positive_cues", "positive cues")}</Text><Text style={{ fontWeight: '700', marginTop: 4 }}>{sen.posTop.join(', ') || '—'}</Text></View>
-              <View style={[s.sent, { backgroundColor: C.dangerSoft }]}><Text style={{ fontWeight: '700', fontSize: 20, color: C.danger }}>{sen.neg}</Text><Text style={T.small}>{$t("app.screens.Loops.concerns", "concerns")}</Text><Text style={{ fontWeight: '700', marginTop: 4 }}>{sen.negTop.join(', ') || '—'}</Text></View>
+              <View style={[s.sent, { backgroundColor: C.mintSoft }]}><Text style={{ fontWeight: '700', fontSize: 20, color: '#0D795C' }}>{sen.pos}</Text><Text style={T.small}>{$t("app.screens.Loops.positive_cues", "positive cues")}</Text><Text style={{ fontWeight: '700', marginTop: 4, color: C.ink }}>{sen.posTop.join(', ') || '—'}</Text></View>
+              <View style={[s.sent, { backgroundColor: C.dangerSoft }]}><Text style={{ fontWeight: '700', fontSize: 20, color: C.danger }}>{sen.neg}</Text><Text style={T.small}>{$t("app.screens.Loops.concerns", "concerns")}</Text><Text style={{ fontWeight: '700', marginTop: 4, color: C.ink }}>{sen.negTop.join(', ') || '—'}</Text></View>
             </View>
           </Card>
         </Section>
@@ -176,7 +176,7 @@ export function LoopDetail({ navigation, route }: any) {
               <View key={r.id} style={s.react}>
                 <Avatar name={r.anonymous ? '?' : memberName(r.memberId)} hue={r.anonymous ? 0 : m?.hue ?? 0} size={38} />
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontWeight: '700' }}>{r.anonymous ? 'Anonymous' : memberName(r.memberId)} <Text style={T.small}>· v{r.version}{r.anonymous ? '' : ` · ${ago(r.at)}`}</Text></Text>
+                  <Text style={{ fontWeight: '700', color: C.ink }}>{r.anonymous ? 'Anonymous' : memberName(r.memberId)} <Text style={T.small}>· v{r.version}{r.anonymous ? '' : ` · ${ago(r.at)}`}</Text></Text>
                   <Text style={{ color: C.ink, marginTop: 2 }}>{r.text || '—'}</Text>
                 </View>
                 <Vibe kind={r.kind} size={30} />
