@@ -74,6 +74,7 @@ META.update({"creatorHeart": ("core", "vibeloop8", "normal", [])})   # R72: the 
 META.update({"quietHoldDeliver": ("core", "vibeloop8", "normal", ["push"])})   # R72: quiet-hours pushes delivered after the window as one summary   # audit A: Hood rules re-accept, events, reputation
 META.update({"vibeLite": ("core", "vibeloop4", "normal", [])})   # Vibe Lite data saver: the app half is vibeloop4's, /me/media-prefs vibeloop8's
 META.update({"groupMediaLinks": ("hush", "vibeloop2", "normal", [])})   # R23 (c) member-bound group media links
+META.update({"short_id": ("core", "vibeloop2", "normal", []), "short_id_search": ("core", "vibeloop2", "normal", ["short_id"]), "emergency_info": ("hush", "vibeloop2", "normal", [])})   # R138
 META.update({"access_v2": ("core", "vibeloop2", "normal", []), "wallet": ("money", "vibeloop2", "normal", [])})   # R136
 META.update({"studioJobs": ("glow", "vibeloop2", "normal", []), "adworks.studioCreatives": ("reach", "vibeloop2", "normal", ["studioJobs"])})   # R132 Studio
 META.update({"safetyRules": ("core", "vibeloop2", "normal", [])})   # R132 safety rules

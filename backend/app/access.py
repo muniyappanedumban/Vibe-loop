@@ -51,7 +51,8 @@ def _subjects(db: Session, u: M.User) -> list[tuple[str, str]]:
         if db.scalar(select(A.Advertiser.id).where(A.Advertiser.owner_id == u.id).limit(1)): out.append(("advertiser", u.id))
     except Exception: pass
     if (u.state or ""): out.append(("zone", f"IN-{u.state}".upper()))
-    for g in ((u.settings or {}).get("groups") or [])[:20]: out.append(("group", str(g)[:60]))
+    gk = db.get(M.KV, ("access_groups", u.id))      # groups the admin put this person in (kv, not the person's own settings)
+    for g in (((gk.value if gk else None) or {}).get("groups") or [])[:20]: out.append(("group", str(g)[:60]))
     return out
 
 

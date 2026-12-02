@@ -140,9 +140,9 @@ def user_json(u: M.User) -> dict:
     p = prof(u)
     if u.avatar_chat and not photo_visible(u):
         return {"id": u.id, "handle": u.handle, "name": u.name, "hue": u.hue, "bio": p["chat_bio"], "verified": bool(u.verified), "mood": p["mood"],
-                "avatar": u.avatar_social if MODULE.get() != "chat" else None, "lastSeen": last_seen_for(u), "moodDrop": mood_drop(u)}
+                "avatar": u.avatar_social if MODULE.get() != "chat" else None, "lastSeen": last_seen_for(u), "moodDrop": mood_drop(u), "shortId": getattr(u, "short_id", None)}
     return {"id": u.id, "handle": u.handle, "name": u.name, "hue": u.hue, "bio": p["chat_bio"], "verified": bool(u.verified), "mood": p["mood"],
-            "avatar": avatar_for(u), "lastSeen": last_seen_for(u), "moodDrop": mood_drop(u)}
+            "avatar": avatar_for(u), "lastSeen": last_seen_for(u), "moodDrop": mood_drop(u), "shortId": getattr(u, "short_id", None)}   # R138: set only while features.short_id gave one
 
 # Blocking someone leaves the friendship and the follows where they are, so whoever asks for them asks for the block too, here.
 def are_friends(db: Session, a: str, b: str) -> bool: return db.get(M.Friend, (a, b)) is not None and not blocked_between(db, a, b)

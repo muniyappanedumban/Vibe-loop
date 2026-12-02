@@ -196,7 +196,7 @@ def _refused(u: M.User) -> bool:
     return refused(u)
 
 def user_admin_json(u: M.User) -> dict:
-    return {"id": u.id, "email": u.email, "handle": u.handle, "name": u.name, "role": u.role, "suspended": _refused(u), "deactivated": u.suspended and not _refused(u), "mfaRequired": u.mfa_required, "twoFactor": bool(u.totp_secret), "createdAt": u.created_at,
+    return {"shortId": getattr(u, "short_id", None), "id": u.id, "email": u.email, "handle": u.handle, "name": u.name, "role": u.role, "suspended": _refused(u), "deactivated": u.suspended and not _refused(u), "mfaRequired": u.mfa_required, "twoFactor": bool(u.totp_secret), "createdAt": u.created_at,
             "avatar": u.avatar_social or u.avatar_chat, "lastSeenAt": u.last_seen_at}
 
 

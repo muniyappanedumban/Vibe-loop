@@ -160,6 +160,9 @@ from . import studio_jobs as _STJ  # R132 Studio tools: per-tool admin switches 
 BASE["studioTools"] = {k: dict(v) for k, v in _STJ.DEFAULT.items()}
 from . import remarks as _REM  # R114 Remarks: admin notes per screen / feature (features.remarks OFF)
 BASE["remarks"] = {k: dict(v) for k, v in _REM.DEFAULT.items()}
+BASE["features"]["short_id"] = False  # R138 A: 5-character public IDs (short_id.py)
+BASE["features"]["short_id_search"] = False  # R138 A: search by ID
+BASE["features"]["emergency_info"] = False  # R138 B: emergency info + break-glass (emergency.py)
 BASE["features"]["access_v2"] = False  # R136: the 5-layer access resolver (access.py), OFF = today
 BASE["features"]["wallet"] = False  # R136: wallet credits, not cash (wallet.py), OFF
 BASE["wallet"] = {"eligible": []}  # R136: categories credits may pay for (empty = none)

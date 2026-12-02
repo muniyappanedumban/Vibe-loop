@@ -14,7 +14,9 @@ class User(Base):
     phone: Mapped[str | None] = mapped_column(String(16), nullable=True)
     phone_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     email_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
-    __table_args__ = (Index("uq_users_phone", "phone", unique=True, postgresql_where=text("phone IS NOT NULL")),)
+    short_id: Mapped[str | None] = mapped_column(String(5), nullable=True)   # R138 A: the 5-character public ID (short_id.py); NULL until features.short_id
+    __table_args__ = (Index("uq_users_phone", "phone", unique=True, postgresql_where=text("phone IS NOT NULL")),
+                      Index("uq_users_short_id", "short_id", unique=True, postgresql_where=text("short_id IS NOT NULL")))
     handle: Mapped[str] = mapped_column(String(60), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(120))
     password_hash: Mapped[str] = mapped_column(String(300))

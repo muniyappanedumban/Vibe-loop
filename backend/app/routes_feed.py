@@ -253,7 +253,13 @@ def search(q: str = Query(..., min_length=1, max_length=60), u: M.User = Depends
     users = db.scalars(select(M.User).where(M.User.suspended == False, M.User.id != u.id,  # noqa: E712
         func.lower(M.User.name).like(like, escape="\\") | func.lower(M.User.handle).like(like, escape="\\") | func.lower(func.coalesce(M.User.city, "")).like(like, escape="\\") | func.lower(func.coalesce(M.User.bio, "")).like(like, escape="\\")).limit(20)).all()
     from .leaving import leaving
-    users = list(users); hide.load(x.id for x in users); users = [x for x in users if x.id not in hide and not leaving(x)]   # list first: a result read once by load() would be empty after
+    users = list(users)
+    from . import short_id as SID      # R138 A: an exact 5-character ID (case and spaces ignored) comes first, with the same block/leaving rules
+    if SID.norm(q) and SID.search_on(db, u):
+        from .ratelimit import limiter
+        if (ra := limiter.hit(f"short_id_lookup:{u.id}", 30, 60)): raise HTTPException(429, {"message": "Too many ID searches", "retryAfter": ra})
+        if (x := SID.find(db, q)) and x.id != u.id and not x.suspended: users = [x] + [y for y in users if y.id != x.id]
+    hide.load(x.id for x in users); users = [x for x in users if x.id not in hide and not leaving(x)]   # list first: a result read once by load() would be empty after
     fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([x.id for x in users])).group_by(M.Edge.target)).all()) if users else {}
     posts = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), __import__("app.leaving", fromlist=["blocked_sql"]).blocked_sql(M.Post.author_id, u.id),  # noqa: E712
         func.lower(M.Post.text).like(like, escape="\\") | func.lower(M.Post.mood).like(like, escape="\\") | func.lower(M.Post.interest).like(like, escape="\\") | func.lower(func.coalesce(M.Post.place, "")).like(like, escape="\\")).order_by(M.Post.at.desc()).limit(40)).all()

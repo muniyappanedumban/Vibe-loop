@@ -80,5 +80,5 @@ def test_actions_are_staff_only_and_told(client, riya, admin):
     assert client.post("/admin/safety/accounts/usr_admin/action", headers=admin, json={"action": "block", "reason": "own account"}).status_code == 403
     assert client.post("/admin/safety/accounts/u1/action", headers=admin, json={"action": "block", "reason": "Posting terrorist content (rule 4.2)"}).json()["ok"]
     with SessionLocal() as db:
-        u = db.get(M.User, "u1"); assert u.suspended and (u.settings or {}).get("blockedBySafety")
+        u = db.get(M.User, "u1"); assert u.suspended and db.get(M.KV, ("safety_blocked", "u1"))
         assert db.query(M.Notice).filter_by(user_id="u1", title="Your account is blocked").count() == 1

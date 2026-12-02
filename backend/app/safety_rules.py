@@ -144,7 +144,7 @@ def act(uid: str, b: ActionIn, a: M.User = Depends(MOD), db: Session = Depends(g
         db.merge(M.KV(ns=NS_WARN, key=u.id, value={"n": n, "at": M.now_ms()}))
     elif b.action in ("suspend", "block"):
         _suspend(db, u, b.reason)
-        if b.action == "block": u.settings = {**(u.settings or {}), "blockedBySafety": True}
+        if b.action == "block": db.merge(M.KV(ns="safety_blocked", key=u.id, value={"at": M.now_ms(), "by": a.id}))   # a block has no appeal window
     if b.action != "dismiss":
         db.add(M.Notice(user_id=u.id, kind="system", title={"warn": "A warning on your account", "suspend": "Your account is suspended", "block": "Your account is blocked"}[b.action], body=b.reason))
     if b.alertId and (r := db.get(M.KV, (NS_ALERT, b.alertId[:40]), with_for_update=True)): r.value = {**r.value, "status": "dismissed" if b.action == "dismiss" else "actioned"}
@@ -159,4 +159,5 @@ def rules(a: M.User = Depends(MOD), db: Session = Depends(get_db)):
 
 
 def erase(db: Session, uid: str):
-    if (r := db.get(M.KV, (NS_WARN, uid))): db.delete(r)
+    for ns in (NS_WARN, "safety_blocked"):
+        if (r := db.get(M.KV, (ns, uid))): db.delete(r)
