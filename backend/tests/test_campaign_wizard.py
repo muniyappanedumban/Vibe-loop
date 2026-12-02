@@ -45,3 +45,32 @@ def test_versions_library_copy_and_appeal(client, admin, riya):
     client.post(f"/admin/appeals/{ap.json()['id']}/decide", headers=admin, json={"decision": "reverse", "note": "ok"})
     r = client.get("/business/campaigns", headers=riya).json()
     assert next(x for x in r if x["id"] == c1["id"])["status"] == "pending"  # back to review, not approved
+
+
+def test_creatives_page_on_a_shared_at_and_team_keeps_handles(client, admin, riya):
+    """vibeloop5 LOWs on bb793dc78: rows sharing one `at` are not skipped; a team member's edit keeps their handle, staff review does not."""
+    from app.db import SessionLocal
+    from app.routes_ad_creatives import AdCreative
+    from tests.test_biz_roles import team, me
+    from tests.test_ad_creatives import upload
+    ed, _ = team(client, admin, riya, "campaign_manager")   # makes the business; then verify it as business() would
+    on(client, admin, cpmRate=20000)
+    aid = client.get("/business/account", headers=riya).json()["id"]
+    client.post(f"/admin/advertisers/{aid}/verify", json={"status": "verified"}, headers=admin); fund(client, riya, 200000)
+    pid = post(client, riya); c1 = campaign(client, riya, pid); img = upload(client, riya)
+    ids = [client.post(f"/business/campaigns/{c1['id']}/creatives", headers=riya, json={"format": "image", "title": f"T{i}", "media": [{"mediaId": img}], "url": "https://chai.example"}).json()["id"] for i in range(3)]
+    with SessionLocal() as db:
+        for x in db.query(AdCreative).filter(AdCreative.id.in_(ids)): x.at = 1_700_000_000_000
+        db.commit()
+    p1 = client.get("/business/creatives?limit=2", headers=riya).json()
+    p2 = client.get(f"/business/creatives?limit=2&before={p1['next']}", headers=riya).json()
+    seen = [x["id"] for x in p1["items"] + p2["items"]]
+    assert sorted(seen) == sorted(ids) and len(set(seen)) == 3 and p2["next"] is None
+    assert client.get("/business/creatives?before=1;drop", headers=riya).status_code == 422
+    assert client.put(f"/business/campaigns/{c1['id']}", headers=ed, json={"name": "Renamed by member", "postId": pid, "budget": 100000, "startAt": c1["startAt"], "endAt": c1["endAt"]}).status_code == 200
+    client.post(f"/business/campaigns/{c1['id']}/submit", headers=riya)
+    client.post(f"/admin/campaigns/{c1['id']}/review", headers=admin, json={"action": "reject", "note": "Misleading claim"})
+    v = client.get(f"/business/campaigns/{c1['id']}/versions", headers=riya).json()
+    by = {x["action"]: x["by"] for x in v}
+    assert by["edit"] == me(client, ed)["handle"] and by["reject"] == "VibeLoop review" and by["create"] == me(client, riya)["handle"]
+    assert all("role" in x for x in v)

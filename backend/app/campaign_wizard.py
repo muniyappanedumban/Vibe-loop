@@ -12,7 +12,7 @@ review — an appeal never approves an ad by itself."""
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -78,15 +78,17 @@ def del_preset(pid: str, u: M.User = Depends(current_user), db: Session = Depend
 
 # ---------------- creative library ----------------
 @router.get("/business/creatives")
-def library(before: int | None = Query(None, ge=0), limit: int = Query(50, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """This business's own creatives, newest first, paged (vibeloop3's Ads Manager): pass the last item's `at` as `before`."""
+def library(before: str | None = Query(None, max_length=60, pattern=r"^\d{1,15}(:[A-Za-z0-9_-]{1,40})?$"), limit: int = Query(50, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """This business's own creatives, newest first, paged (vibeloop3's Ads Manager): pass `next` back as `before` (an "<at>:<id>" cursor, so rows sharing one `at` are never skipped)."""
     from .routes_advertisers import my_adv
     from .routes_ad_creatives import AdCreative, cr_json
     a = my_adv(db, u)
     q = select(AdCreative).where(AdCreative.advertiser_id == a.id)
-    if before is not None: q = q.where(AdCreative.at < before)
+    if before:
+        at, _, cid = before.partition(":"); at = int(at)
+        q = q.where(or_(AdCreative.at < at, and_(AdCreative.at == at, AdCreative.id < cid))) if cid else q.where(AdCreative.at < at)
     rows = db.scalars(q.order_by(AdCreative.at.desc(), AdCreative.id.desc()).limit(limit)).all()
-    return {"items": [cr_json(db, x, full=False) for x in rows], "next": rows[-1].at if len(rows) == limit else None}
+    return {"items": [cr_json(db, x, full=False) for x in rows], "next": f"{rows[-1].at}:{rows[-1].id}" if len(rows) == limit else None}
 
 class CopyIn(BaseModel): campaignId: str = Field(max_length=40)
 
@@ -100,19 +102,23 @@ def copy(crid: str, b: CopyIn, u: M.User = Depends(current_user), db: Session = 
     db.add(new); audit(db, u.handle, "creative.copy", f"{src.id} -> {new.id} in {c.id}"); db.commit(); return cr_json(db, new)
 
 # ---------------- versions ----------------
-def record(db: Session, c: A.Campaign, action: str, by: str, note: str = ""):
+REVIEW = {"approve", "reject", "request_changes"}   # legacy entries without "role": these were staff steps
+
+def record(db: Session, c: A.Campaign, action: str, by: str, note: str = "", staff: bool = False):
     from .routes_advertisers import cmp_json
     r = db.get(M.KV, ("adCampaignVersions", c.id)); cur = list((r.value if r else None) or [])
     snap = {k: v for k, v in cmp_json(c).items() if k in ("name", "objective", "pricing", "budget", "dailyCap", "startAt", "endAt", "targeting", "placements", "creative", "status")}
-    cur.append({"n": len(cur) + 1, "action": action, "by": by, "note": note[:300], "at": M.now_ms(), "snapshot": snap})
+    cur.append({"n": len(cur) + 1, "action": action, "by": by, "note": note[:300], "role": "staff" if staff else "team", "at": M.now_ms(), "snapshot": snap})
     db.merge(M.KV(ns="adCampaignVersions", key=c.id, value=cur[-MAX_VERSIONS:]))
 
 @router.get("/business/campaigns/{cid}/versions")
 def versions(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_advertisers import owned_campaign
     owned_campaign(db, u, cid); r = db.get(M.KV, ("adCampaignVersions", cid))
-    # staff names never go to the advertiser: a review step shows as "VibeLoop review" (R114 port)
-    return [{**v, "by": v.get("by") if v.get("by") == u.handle else "VibeLoop review"} for v in reversed((r.value if r else None) or [])]
+    # staff names never go to the advertiser: a review step shows as "VibeLoop review"; the business's own team keep their handles.
+    # Entries written before "role" existed: only the review actions were staff's.
+    def staff(v): return v.get("role") == "staff" if "role" in v else v.get("action") in REVIEW
+    return [{**v, "by": "VibeLoop review" if staff(v) else v.get("by")} for v in reversed((r.value if r else None) or [])]
 
 # ---------------- appeals (wired into routes_trust) ----------------
 def appeal_target_ok(db: Session, u: M.User, kind: str, target: str) -> bool:
