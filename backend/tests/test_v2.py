@@ -303,6 +303,7 @@ def test_app_config_endpoint_and_admin(client, riya, admin):
     c = client.get("/app-config").json()
     assert c["resolvedFor"]["country"] == "IN" and c["resolvedFor"]["zone"] == "IN-SOUTH" and c["banner"]["suggestLang"] == "ta"
     assert [n["key"] for n in c["nav"]["chat"]] == ["Chats", "Friends", "Vibes", "Towns", "ChatMe"]
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"languagePacks": True}}).status_code == 200   # R100: Hindi only once an admin turns languagePacks on (CE 2 Dec)
     us = client.get("/app-config?country=US&lang=hi").json()
     assert not us["features"]["payouts"] and not us["screens"]["Payout"] and us["nav"]["social"][0]["label"] == "हब"
     assert client.get("/app-config", headers={"X-Country": "US"}).json()["resolvedFor"]["country"] == "US"
