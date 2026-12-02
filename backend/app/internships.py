@@ -146,7 +146,9 @@ class ProgIn(BaseModel):
 @staff.put("/admin/internships/{pid}")
 def put_programme(pid: str, b: ProgIn, a: M.User = Depends(perm("users.write")), db: Session = Depends(get_db)):
     if not ID.match(pid): raise HTTPException(400, "Programme id: 3–40 of a-z, 0-9, -")
-    v = {"title": b.title.strip(), "partner": b.partner.strip(), "about": b.about, "seats": b.seats, "closesAt": b.closesAt, "open": b.open, "by": a.handle, "at": M.now_ms()}
+    old = _kv(db, PROG, pid, lock=True)
+    v = {"title": b.title.strip(), "partner": b.partner.strip(), "about": b.about, "seats": b.seats, "closesAt": b.closesAt, "open": b.open, "by": a.handle, "at": M.now_ms(),
+         "taken": int((old.value.get("taken") if old else 0) or 0)}   # an edit keeps the count of seats given
     db.merge(M.KV(ns=PROG, key=pid, value=v)); audit(db, a.handle, "internship.programme", f"{pid} partner={v['partner']} open={b.open}"); db.commit()
     return _prog_json(pid, v)
 
@@ -175,10 +177,10 @@ def step(pid: str, uid: str, b: StepIn, a: M.User = Depends(perm("users.write"))
     cur = r.value["status"]
     if b.status not in NEXT.get(cur, set()): raise HTTPException(409, f"From {cur} the next step can't be {b.status}")
     p = _kv(db, PROG, pid, lock=True)                       # the programme row: selections are counted one at a time
-    if b.status == "selected" and p and p.value.get("seats"):
-        taken = sum(1 for x in db.scalars(select(M.KV).where(M.KV.ns == APP, M.KV.key.endswith(f":{pid}", autoescape=True)))
-                    if isinstance(x.value, dict) and x.value.get("status") in ("selected", "completed"))
-        if taken >= p.value["seats"]: raise HTTPException(409, "All seats of this programme are filled")
+    taken = int((p.value.get("taken") if p else 0) or 0)        # a counter on the locked programme row (scale: never a scan of every application)
+    if b.status == "selected" and p and p.value.get("seats") and taken >= p.value["seats"]: raise HTTPException(409, "All seats of this programme are filled")
+    if p and b.status == "selected": p.value = {**p.value, "taken": taken + 1}
+    if p and b.status == "declined" and cur == "selected": p.value = {**p.value, "taken": max(0, taken - 1)}
     now = M.now_ms(); v = {**r.value, "status": b.status, "history": [*r.value.get("history", []), {"status": b.status, "at": now, "by": a.handle, "note": b.note.strip()}]}
     if b.status == "completed": v["certificate"] = _certificate(db, uid, pid)
     r.value = v; audit(db, a.handle, "internship.step", f"{uid} {pid} {cur}->{b.status}: {b.note.strip()[:200]}")

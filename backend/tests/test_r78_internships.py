@@ -71,6 +71,6 @@ def test_seats_are_enforced(client, riya, admin, monkeypatch):
     assert client.put("/admin/internships/intern-one", headers=admin, json={"title": "One seat", "partner": "Partner", "closesAt": M.now_ms() + 86_400_000, "open": True, "seats": 1}).status_code == 200
     client.put("/me/r78/details", headers=riya, json={"consent": True, "name": "Riya", "location": "C", "skills": [], "profession": "", "phone": "", "email": "", "address": ""})
     client.post("/internships/intern-one/apply", headers=riya, json={"consent": True})
-    with SessionLocal() as db: db.merge(M.KV(ns="intapp", key="usr_other:intern-one", value={"status": "selected", "at": 1, "history": []})); db.commit()
+    with SessionLocal() as db: r = db.get(M.KV, ("intprog", "intern-one")); r.value = {**r.value, "taken": 1}; db.commit()   # one seat already given
     for s in ("screening", "interview"): client.post("/admin/internships/intern-one/applications/usr_riya", headers=admin, json={"status": s, "note": "looks fine"})
     assert client.post("/admin/internships/intern-one/applications/usr_riya", headers=admin, json={"status": "selected", "note": "looks fine"}).status_code == 409
