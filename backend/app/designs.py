@@ -3,6 +3,8 @@
 Config key `designs` {stage, aura, default, userChoice} in the normal layers (preview, history and rollback come with them). The app gets
 theme.designs {default, userChoice, looks}: only designs that are on; layout and colours both follow the look. A live festival theme is laid over a
 look only where its text stays readable."""
+import copy
+
 NAMES = ("stage", "aura")
 DEFAULT = {"stage": False, "aura": False, "default": "stage", "userChoice": True}
 
@@ -31,12 +33,13 @@ def validate(v) -> str | None:
     return None
 
 
+# Looks are deep-copied, so a resolved cfg never shares nested dicts with the module-level LOOKS (vibeloop2 read).
 def resolve(cfg: dict, festival: dict | None, merge, unreadable) -> dict | None:
     """What the app may use, or None for today's look."""
     d = {**DEFAULT, **(cfg or {})}; on = [n for n in NAMES if d[n] is True]
     if not on: return None
     looks = {}
     for n in on:
-        look = merge(LOOKS[n], {}); dressed = merge(look, festival) if festival else look
+        look = merge(copy.deepcopy(LOOKS[n]), {}); dressed = merge(look, festival) if festival else look
         looks[n] = look if unreadable(dressed) else dressed
     return {"default": d["default"] if d["default"] in on else on[0], "userChoice": d["userChoice"] is True and len(on) > 1, "looks": looks}

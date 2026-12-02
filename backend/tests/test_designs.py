@@ -22,6 +22,12 @@ def test_every_combination_of_switches():
                     assert list(d["looks"]) == on and d["default"] == (df if df in on else on[0]) and d["userChoice"] == (uc and len(on) == 2)
 
 
+
+def test_a_stored_default_that_is_off_falls_back_to_the_one_on():   # vibeloop5 read
+    for on, off in (("stage", "aura"), ("aura", "stage")):
+        d = _theme({"designs": {on: True, off: False, "default": off}})["theme"]["designs"]
+        assert d["default"] == on and list(d["looks"]) == [on] and d["userChoice"] is False
+
 def test_switching_changes_the_hash_so_phones_apply_it():
     h = {_theme({"designs": x})["theme"]["hash"] for x in ({}, {"stage": True}, {"aura": True}, {"stage": True, "aura": True}, {"stage": True, "aura": True, "default": "aura"})}
     assert len(h) == 5
@@ -72,3 +78,10 @@ def test_admin_saves_it_and_the_app_gets_it(client, admin):
 
 def test_people_and_strangers_cannot_switch(client):
     assert client.put("/admin/config/base", json={"designs": {"stage": True}}).status_code in (401, 403)
+
+
+def test_resolved_looks_never_share_dicts_with_LOOKS():   # vibeloop2 read
+    d = _theme({"designs": {"stage": True, "aura": True}})["theme"]["designs"]
+    for n in D.NAMES:
+        for m in ("social", "chat"):
+            assert d["looks"][n][m] is not D.LOOKS[n][m] and d["looks"][n][m]["dark"] is not D.LOOKS[n][m]["dark"]
