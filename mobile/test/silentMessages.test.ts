@@ -2,7 +2,7 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 const s = readFileSync(new URL('../src/chat/screens/Chats.tsx', import.meta.url), 'utf8');
 test('the switch is read strictly and the chip shows only when it is on', () => {
-  assert.match(s, /\.silentMessages === true\)/); assert.match(s, /!sealed && silentOn \? <CChip icon="mute"/);
+  assert.match(s, /f\.silentMessages === true && f\[`\$\{sec\}\.silentMessages`\] === true/); assert.match(s, /!sealed && silentOn \? <CChip icon="mute"/);
 });
 test('silent goes on the next message only, and never together with urgent (server 400)', () => {
   assert.match(s, /const q = silentOn && silentNext && !u; setUrgentNext\(false\); setSilentNext\(false\);/);
