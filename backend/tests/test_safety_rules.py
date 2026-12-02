@@ -38,11 +38,22 @@ def test_a_match_is_refused_told_and_alerted(client, riya, admin, monkeypatch):
     with SessionLocal() as db: assert db.query(M.Audit).filter_by(action="safety.alert_view").count() == 1
 
 
-def test_three_warnings_suspend(client, riya, monkeypatch):
+def test_the_warning_limit_asks_a_person_and_only_csam_type_rules_suspend_at_once(client, riya, admin, monkeypatch):
     on(monkeypatch)
     for i in (1, 2): assert post(client, riya, "ADULT-X").json()["detail"]["warning"] == i
-    r = post(client, riya, "ADULT-X"); assert r.json()["detail"]["suspended"] is True
+    r = post(client, riya, "ADULT-X"); assert r.json()["detail"]["suspended"] is False                 # vibeloop5 LOW-2: a person decides
+    assert any(a["urgent"] for a in client.get("/admin/safety/alerts", headers=admin).json()["items"])
+    with SessionLocal() as db: assert not db.get(M.User, "usr_riya").suspended
+    monkeypatch.setattr(SR, "DETECTORS", [lambda t, m: "csam" if "C-X" in t else None])
+    r = post(client, riya, "C-X"); assert r.json()["detail"]["suspended"] is True
     with SessionLocal() as db: u = db.get(M.User, "usr_riya"); assert u.suspended and (u.settings or {}).get("suspendedAt")
+
+
+def test_a_refused_post_leaves_no_row(client, riya, monkeypatch):
+    on(monkeypatch)
+    with SessionLocal() as db: n = db.query(M.Post).count()
+    assert post(client, riya, "ADULT-X").status_code == 403
+    with SessionLocal() as db: assert db.query(M.Post).count() == n
 
 
 def test_terrorism_is_urgent(client, riya, admin, monkeypatch):

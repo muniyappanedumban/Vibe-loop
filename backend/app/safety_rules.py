@@ -76,15 +76,20 @@ def check(db: Session, u: M.User, app: str, text: str | None, media_ids: list | 
     if not on(db, u) or app not in APPS: return
     c = detect(text, media_ids)
     if not c: return
-    cfg = _cfg(db, u); act = cfg["rules"][c][app]
-    w = db.get(M.KV, (NS_WARN, u.id), with_for_update=True)
-    n = int(((w.value if w else None) or {}).get("n") or 0) + 1
-    db.merge(M.KV(ns=NS_WARN, key=u.id, value={"n": n, "at": M.now_ms()}))
-    limit = cfg["warningsBeforeSuspend"]
-    if act != "block": _alert(db, u, app, c, ref, urgent=act in ("block_urgent", "block_suspend"))
-    suspended = act == "block_suspend" or n >= limit
-    if suspended: _suspend(db, u, f"safety rule: {c}")
-    audit(db, "system", "safety.block", f"{u.id} {app} {c} {act} w{n}"); db.commit()
+    cfg = _cfg(db, u); act = cfg["rules"][c][app]; limit = cfg["warningsBeforeSuspend"]
+    # vibeloop5 LOW-1: written in a session of its own, so nothing the calling route had pending is committed with it
+    from .db import SessionLocal
+    with SessionLocal() as s2:
+        x = s2.get(M.User, u.id, with_for_update=True)
+        w = s2.get(M.KV, (NS_WARN, u.id)); n = int(((w.value if w else None) or {}).get("n") or 0) + 1
+        s2.merge(M.KV(ns=NS_WARN, key=u.id, value={"n": n, "at": M.now_ms()}))
+        # vibeloop5 LOW-2: an automated match suspends at once only for block_suspend rules (CSAM-type); reaching the warning limit raises an
+        # urgent alert for a person to decide, unless the owner chooses otherwise later
+        suspended = act == "block_suspend"
+        if act != "block" or n >= limit: _alert(s2, x, app, c, ref, urgent=act in ("block_urgent", "block_suspend") or n >= limit)
+        if suspended: _suspend(s2, x, f"safety rule: {c}")
+        audit(s2, "system", "safety.block", f"{u.id} {app} {c} {act} w{n}"); s2.commit()
+    db.rollback()
     raise HTTPException(403, {"code": "blocked_content", "message": "This can't be posted", "rule": WORDS[c],
                               "warning": min(n, limit), "of": limit, "suspended": suspended, "appeal": "/speakup"})
 
