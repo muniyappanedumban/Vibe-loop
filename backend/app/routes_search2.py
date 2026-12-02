@@ -56,14 +56,15 @@ def open_to(u: M.User):
 
 def people(db: Session, u: M.User, q: str, limit: int) -> list[M.User]:
     from .leaving import leaving
-    hide = away_ids(db, u) | {u.id}; like = f"%{q}%"
+    from .leaving import away_sql
+    hide = {u.id}; like = f"%{q}%"
     handle = func.lower(M.User.handle); name = func.lower(M.User.name)
     match = or_(handle.like(like), name.like(like))
     order = [M.User.handle]
     if has_trgm(db):
         sim = func.greatest(func.similarity(handle, q), func.similarity(name, q))
         match = or_(match, sim > SIM); order = [sim.desc(), M.User.handle]
-    rows = [x for x in db.scalars(select(M.User).where(M.User.suspended == False, M.User.id.in_(here(u)), match).order_by(*order).limit(limit * 3 + len(hide))).all() if x.id not in hide and not leaving(x)]  # noqa: E712
+    rows = [x for x in db.scalars(select(M.User).where(M.User.suspended == False, M.User.id.in_(here(u)), away_sql(M.User.id, u.id), match).order_by(*order).limit(limit * 3 + len(hide))).all() if x.id not in hide and not leaving(x)]  # noqa: E712
     return rank_people(db, u, q, rows)[:limit]
 
 
@@ -100,14 +101,14 @@ def tags(db: Session, u: M.User, q: str, limit: int) -> list[dict]:
     """Hashtags used on visible posts, by number of posts. Matches prefix, then substring."""
     t = tag_norm(q)
     if not t: return []
-    hide = away_ids(db, u)
+    from .leaving import away_sql
     elem = func.lower(func.ltrim(func.jsonb_array_elements_text(cast(M.Post.tags, JSONB)), "#")).label("tag")
     sub = select(elem, M.Post.author_id).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", M.Post.author_id.in_(open_to(u))).subquery()  # noqa: E712
     match = sub.c.tag.like(f"%{t}%")
     fuzzy = has_trgm(db)
     if fuzzy: match = or_(match, func.similarity(sub.c.tag, t) > SIM)  # "travle" → #travel
     cols = [sub.c.tag, func.count()] + ([func.max(func.similarity(sub.c.tag, t))] if fuzzy else [])
-    q2 = select(*cols).where(match, ~sub.c.tag.startswith("@"), sub.c.author_id.not_in(hide or {""})).group_by(sub.c.tag)
+    q2 = select(*cols).where(match, ~sub.c.tag.startswith("@"), away_sql(sub.c.author_id, u.id)).group_by(sub.c.tag)
     rows = db.execute(q2).all()
     # exact prefix first, then substring, then closest typo match; ties by popularity
     rows.sort(key=lambda r: (not r[0].startswith(t), t not in r[0], -(r[2] if fuzzy else 0), -r[1], r[0]))
@@ -127,8 +128,8 @@ def _seen(db: Session, u: M.User, posts=()) -> tuple:
 
 def tag_posts(db: Session, u: M.User, tag: str, limit: int) -> list[M.Post]:
     t = tag_norm(tag)
-    hide = away_ids(db, u)
-    cands = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.author_id.not_in(hide or {""}), M.Post.author_id.in_(open_to(u)),  # noqa: E712
+    from .leaving import away_sql
+    cands = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), away_sql(M.Post.author_id, u.id), M.Post.author_id.in_(open_to(u)),  # noqa: E712
                                             or_(func.lower(cast(M.Post.tags, Text)).like(f'%"{t}"%'), func.lower(cast(M.Post.tags, Text)).like(f'%"#{t}"%')))
                         .order_by(M.Post.at.desc()).limit(limit * 3)).all()
     from .content_prefs import active, post_blocked
@@ -139,12 +140,13 @@ def tag_posts(db: Session, u: M.User, tag: str, limit: int) -> list[M.Post]:
 
 def text_posts(db: Session, u: M.User, q: str, limit: int) -> list[M.Post]:
     """Posts whose caption matches q (substring, or trigram-close when pg_trgm is on). Visibility via can_see()."""
-    hide = away_ids(db, u); body = func.lower(M.Post.text)
+    from .leaving import away_sql
+    body = func.lower(M.Post.text)
     match = body.like(f"%{q}%"); order = [M.Post.at.desc()]
     if has_trgm(db) and len(q) >= 4:
         sim = func.word_similarity(q, body)  # best-matching word inside the caption, so typos in one word still hit
         match = or_(match, sim > 0.5); order = [sim.desc(), M.Post.at.desc()]
-    cands = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.author_id.not_in(hide or {""}), M.Post.author_id.in_(open_to(u)), match)  # noqa: E712
+    cands = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), away_sql(M.Post.author_id, u.id), M.Post.author_id.in_(open_to(u)), match)  # noqa: E712
                        .order_by(*order).limit(limit * 3)).all()
     from .content_prefs import active, post_blocked
     prefs = active(db, u, "glow")

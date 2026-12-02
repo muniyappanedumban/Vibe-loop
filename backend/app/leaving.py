@@ -57,6 +57,16 @@ class Leaving:
     __bool__ = __len__ = __iter__ = __or__ = __ror__ = __and__ = __rand__ = __sub__ = __rsub__ = _no
 
 
+def away_sql(col, uid: str):
+    """away_ids() as a condition inside the query (scale: no list of everybody leaving or deactivated per request). The same people:
+    blocked either way, on the leaving list, on the deactivated list (pending_deletion's deactivated part; its scheduled deletions are all on the
+    leaving list, which _keep_list writes with deleteAt), never `uid` itself. Each NOT IN is over a non-null key: no NULL trap."""
+    from sqlalchemy import and_
+    E = M.Edge
+    return and_(col.not_in(select(E.target).where(E.user_id == uid, E.kind == "block")), col.not_in(select(E.user_id).where(E.target == uid, E.kind == "block")),
+                col.not_in(select(M.KV.key).where(M.KV.ns.in_((LIST, DEACT)), M.KV.key != uid)))
+
+
 def away_ids(db: Session, me) -> set[str]:
     """For lists: blocked either way, or leaving. me: the person or their id. Never oneself."""
     from .routes_feed import blocked_ids

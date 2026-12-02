@@ -147,11 +147,9 @@ def _fold(db: Session, me: M.User, c: M.Comment):
 def list_comments(pid: str, cursor: int = Query(0, ge=0), sort: Literal["old", "new", "top"] = "old", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     viewable_post(db, pid, u)  # hidden / visibility / blocks in both directions
     q = select(M.Comment).where(M.Comment.post_id == pid, (M.Comment.held == False) | (M.Comment.by == u.id))  # noqa: E712
-    from .leaving import away_ids
-    blocked = away_ids(db, u)
+    from .leaving import away_sql
     from .serial import comments_visible
-    vis = comments_visible([pid], u)
-    if blocked: vis = vis & M.Comment.by.not_in(blocked)
+    vis = comments_visible([pid], u) & away_sql(M.Comment.by, u.id)
     q = q.where(vis)
     likes = func.coalesce(func.json_array_length(M.Comment.liked_by), 0)
     order = {"old": (M.Comment.at, M.Comment.id), "new": (M.Comment.at.desc(), M.Comment.id.desc()), "top": (likes.desc(), M.Comment.at)}[sort]
