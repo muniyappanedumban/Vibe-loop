@@ -1,3 +1,5 @@
+import { authLook } from '../theme/authLook';
+import { design } from '../theme/designs';
 import { t as $t } from '../lib/config';
 import { birthProblem, toIsoBirth, maskBirth } from '../lib/birthDate';
 import { Fx, useMotion } from '../lib/motion';
@@ -141,7 +143,7 @@ export default function SignIn({ navigation, route }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         {adding ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}><IconBtn name="back" label={$t("app.screens.SignIn.back", "Back")} onPress={() => navigation.goBack()} /><Text style={T.h3}>{$t("app.screens.SignIn.add_account", "Add account (")}{sess.accounts.length}/{maxAcc})</Text></View> : null}
-        <LinearGradient colors={['#1B2F86', '#0B1F24']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
+        <LinearGradient colors={authLook(design()).hero as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, { borderRadius: authLook(design()).heroRadius }]}>
           <View style={{ flexDirection: 'row', gap: 4 }}><VibeMoji id={7} size={42} /><BubbleMoji id={17} size={42} /><VibeMoji id={311} size={42} /><BubbleMoji id={88} size={42} /></View>
           <Text style={s.h}>{step === 'mfa' ? 'One more step' : step === 'device' ? 'Use your other device' : step === 'verify2' ? 'Verify email & phone' : step === 'code' ? 'Check your code' : tab === 'in' ? 'Sign in with your @ID' : 'Claim your @ID'}</Text>
           <Text style={s.p}>{step === 'verify2' ? 'Two quick codes and you’re in.' : 'Sign in with your phone, email or @ID.'}</Text>

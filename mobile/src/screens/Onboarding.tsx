@@ -1,3 +1,5 @@
+import { authLook } from '../theme/authLook';
+import { design } from '../theme/designs';
 import { t as $t } from '../lib/config';
 import { DUR } from '../theme/motionTokens';
 // First-run: a branded loading screen, then 3 swipeable intro slides (Glow · Hush · A product of Dendo) → Sign in.
@@ -24,7 +26,7 @@ export function Splash() {
   useEffect(() => { if (rm) { fade.setValue(1); return; } Animated.timing(fade, { toValue: 1, duration: DUR.slow, useNativeDriver: true }).start(); }, [rm]);
   return (
     <View style={{ flex: 1, backgroundColor: C.night, alignItems: 'center', justifyContent: 'center' }}>
-      <LinearGradient colors={['#24242E', '#0E1838']} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={authLook(design()).night} style={StyleSheet.absoluteFill} />
       <Animated.View style={{ alignItems: 'center', opacity: fade, transform: [{ scale: fade.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) }] }}>
         <Logo size={84} />
         <Text style={{ color: '#fff', fontWeight: '700', fontSize: 38, letterSpacing: -1.4, marginTop: 18 }}>{$t("app.screens.Onboarding.vibeloop", "vibeloop")}</Text>
@@ -82,9 +84,9 @@ export default function Onboarding({ navigation }: any) {
   const last = i === SLIDES.length - 1;
   return (
     <View style={{ flex: 1, backgroundColor: C.night }}>
-      <LinearGradient colors={['#24242E', '#0E1838']} style={StyleSheet.absoluteFill} />
-      <View style={[s.blob, { backgroundColor: i === 1 ? '#0D795C' : C.pink, top: 60, right: -60 }]} />
-      <View style={[s.blob, { backgroundColor: C.violet, top: 240, left: -80 }]} />
+      <LinearGradient colors={authLook(design()).night} style={StyleSheet.absoluteFill} />
+      <View style={[s.blob, { backgroundColor: authLook(design()).blobs?.[1] ?? (i === 1 ? '#0D795C' : C.pink), top: 60, right: -60 }]} />
+      <View style={[s.blob, { backgroundColor: authLook(design()).blobs?.[0] ?? C.violet, top: 240, left: -80 }]} />
       <View style={{ paddingTop: ins.top + 16, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Logo /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18, letterSpacing: -0.5 }}>{$t("app.screens.Onboarding.vibeloop", "vibeloop")}</Text>
         <View style={{ flex: 1 }} />
