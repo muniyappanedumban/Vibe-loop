@@ -115,6 +115,11 @@ export function LoadError({ msg, onRetry, style }: { msg: string; onRetry?: () =
   return <Card style={style}><Text style={T.small}>{msg}</Text>{onRetry ? <Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} icon="undo" onPress={onRetry} style={{ marginTop: 8, alignSelf: 'flex-start' }} /> : null}</Card>;
 }
 
+/** R114: the admin's remark for a feature switch, as plain text; nothing when remarks are off or no note is set. */
+export function Remark({ feature, style }: { feature: string; style?: any }) {
+  const r = useConfig(c => remarkFor(c.cfg.features as any, (c.cfg as any).remarks, { feature }));
+  return r ? <Text style={[T.small, { color: C.ink, marginTop: 6, textAlign: 'center' }, style]}>{r}</Text> : null;
+}
 /** "Not ready" notice for features that need servers not connected yet. Hidden from users unless the admin switch
  *  features.showNotReady is on (for testers). `always` keeps real warnings/errors visible. */
 export function NotReady({ feature, why, fallback, always, featureKey }: { feature: string; why: string; fallback?: string; always?: boolean; /** R114: the switch key whose admin remark to show */ featureKey?: string }) {

@@ -22,3 +22,8 @@ test('shown only as <Text> on the Gate screen and both not-ready notices (never 
   for (const s of [ui, cu]) assert.match(s, /remarkFor\(c\.cfg\.features as any, \(c\.cfg as any\)\.remarks, \{ feature: featureKey \}\)/);
   for (const s of [g, ui, cu]) assert.doesNotMatch(s, /Linking\.openURL\(remark/);
 });
+
+test('money surfaces show the money switch remark (vibeloop5 priority): Money2 off screens and the members join card', () => {
+  const m2 = readFileSync(new URL('../src/screens/Money2.tsx', import.meta.url), 'utf8'), ms = readFileSync(new URL('../src/screens/Memberships.tsx', import.meta.url), 'utf8');
+  assert.match(m2, /<Remark feature="money" \/><\/Card><\/Screen>/); assert.match(ms, /<Remark feature="money" style=/);
+});

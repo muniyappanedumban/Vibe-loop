@@ -4,7 +4,7 @@ import { joinToSee, membersPostsOn, type TierRow } from '../lib/membersPostsRule
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Btn, Card, Field, Header, LoadError, Screen, Section, Segmented, Tag, useToast } from '../components/UI';
+import { Btn, Card, Field, Header, LoadError, Screen, Section, Segmented, Tag, useToast, Remark } from '../components/UI';
 import { call } from '../lib/api';
 import { checkout, useMoney } from './Money2';
 import { RefundRule } from '../components/RefundRule';
@@ -70,6 +70,6 @@ export function MembersJoinCard({ creatorId, show }: { creatorId: string; show: 
     <Text style={[T.small, { marginBottom: 8 }]}>{`${j.count} ${j.count === 1 ? $t("app.r105.post", "post") : $t("app.r105.posts", "posts")} · ${j.upgrade ? $t("app.r105.upgrade_to_see", "upgrade to see them") : $t("app.r105.join_to_see", "join to see them")}`}</Text>
     {j.offer.map(t => <View key={t.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}><Text style={[T.body, { flex: 1 }]}>{t.name} · {rupees(t.price)}</Text>
       {money ? <><RefundRule creatorId={creatorId} /><Btn small title={j.upgrade ? $t("app.r105.upgrade", "Upgrade") : $t("app.r105.join", "Join")} onPress={() => checkout('/earn/memberships/join', { tierId: t.id }, show)} /></> : null}</View>)}
-    {!money ? <Text style={[T.small, { marginTop: 8 }]}>{$t("app.r105.joining_opens_later", "Joining opens once payments are switched on.")}</Text> : null}
+    {!money ? <><Text style={[T.small, { marginTop: 8 }]}>{$t("app.r105.joining_opens_later", "Joining opens once payments are switched on.")}</Text><Remark feature="money" style={{ textAlign: 'left' }} /></> : null}
   </Card>;
 }
