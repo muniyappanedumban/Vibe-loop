@@ -89,6 +89,19 @@ jobs:
           # 4 parallel workers (own DB each); slowest 15; any test stuck >2 min fails
           python -m pytest -q -n 4 -rs --durations=15 --timeout=120 "${files[@]}"
 
+  backend-all:
+    name: Backend tests   # main's branch protection requires this exact name: passes only if all 6 shards passed
+    needs: backend
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env: { RESULT: "${{ needs.backend.result }}" }
+        run: |
+          if [ "$RESULT" != success ]; then
+            echo "::error::a backend shard did not pass ($RESULT)"; exit 1
+          fi
+
   admin:
     name: Admin build
     runs-on: ubuntu-latest
