@@ -336,6 +336,8 @@ def enter(cid: str, b: EntryIn, u: M.User = Depends(current_user), db: Session =
     _on(db, u)
     from .routes_trust import assert_not_restricted
     assert_not_restricted(u)
+    from .leaving import leaving
+    if leaving(u): raise HTTPException(403, "Your account is being deleted: cancel that to enter competitions")   # leaving.py: nothing new starts while the deletion waits
     c = db.get(Competition, cid, with_for_update=True)
     if not c or c.status != "open" or not _band_ok(c, u): raise HTTPException(404, "Competition not found")
     if db.scalar(select(func.count()).select_from(CompetitionEntry).where(CompetitionEntry.competition_id == c.id, CompetitionEntry.status == "in")) >= c.entry_max:
@@ -356,6 +358,8 @@ def join(cid: str, eid: str, u: M.User = Depends(current_user), db: Session = De
     from .v2common import blocked_between
     from .routes_trust import assert_not_restricted
     assert_not_restricted(u)
+    from .leaving import leaving
+    if leaving(u): raise HTTPException(403, "Your account is being deleted: cancel that to enter competitions")
     c = db.get(Competition, cid, with_for_update=True); e = db.get(CompetitionEntry, eid, with_for_update=True)   # the competition row: one team per person
     if not c or c.status != "open" or c.kind != "team" or not e or e.competition_id != c.id or not _band_ok(c, u): raise HTTPException(404, "Team not found")
     if _member_of(db, c.id, u.id): raise HTTPException(409, "You're already in this competition")
