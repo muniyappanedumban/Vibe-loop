@@ -22,3 +22,11 @@ test('Ludo: 3 keys on the status line (games area, OFF), hooks before the early 
   for (const k of LUDO) assert.ok(s.includes(`useMotion('${k}')`), k);
   assert.ok(s.indexOf("useMotion('glow.game_ludo_dice_roll')") < s.indexOf('if (!on) return <Screen>'));
 });
+const SL = ['glow.game_snakes_ladders_dice_roll', 'glow.game_snakes_ladders_ladder_up', 'glow.game_snakes_ladders_snake_down', 'glow.game_snakes_ladders_reach_100'];
+test('Snakes & Ladders: 4 keys on the status line (games area, OFF); ladder only when the move went up, snake only when it went down', () => {
+  for (const k of SL) { assert.equal(ROWS[k].area, 'games'); assert.equal(ROWS[k].default, false); }
+  const s = readFileSync(new URL('../src/screens/MokshaPatam.tsx', import.meta.url), 'utf8');
+  for (const k of SL) assert.ok(s.includes(`useMotion('${k}')`), k);
+  assert.ok(s.indexOf("useMotion('glow.game_snakes_ladders_dice_roll')") < s.indexOf('if (!on) return <Screen>'));
+  assert.match(s, /moLadder && !!s\.last && s\.last\.to > s\.last\.from \+ s\.last\.roll/); assert.match(s, /moSnake && !!s\.last && s\.last\.to < s\.last\.from \+ s\.last\.roll/);
+});
