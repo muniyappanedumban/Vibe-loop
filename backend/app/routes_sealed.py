@@ -174,7 +174,7 @@ def send_to_device(evtype: str, txn: str, b: ToDeviceIn, u: M.User = Depends(wri
     _on(db, u); dev = _device(sid); allowed = _peers(db, u)
     if len(evtype) > 80 or len(txn) > 100: raise HTTPException(400, "Bad event type or transaction id")
     if len(json.dumps(b.messages)) > MAX_TO_DEVICE_BYTES: raise HTTPException(413, "Too much in one request")
-    n = 0
+    n = full = 0
     if len(b.messages) > SEND_USERS: raise HTTPException(400, f"At most {SEND_USERS} people in one request")
     for m, devs in b.messages.items():
         uid = un_mx(m)
@@ -183,11 +183,12 @@ def send_to_device(evtype: str, txn: str, b: ToDeviceIn, u: M.User = Depends(wri
         if "*" in devs: targets = [(d, devs["*"]) for d in db.scalars(select(SealedDevice.device_id).where(SealedDevice.user_id == uid))]
         for d, content in targets[:50]:
             if not _live(db, uid, d): continue
-            if (db.scalar(select(func.count()).select_from(SealedToDevice).where(SealedToDevice.user_id == uid, SealedToDevice.device_id == d)) or 0) >= INBOX_MAX: continue   # a full inbox takes no more (flooding)
+            if (db.scalar(select(func.count()).select_from(SealedToDevice).where(SealedToDevice.user_id == uid, SealedToDevice.device_id == d)) or 0) >= INBOX_MAX:
+                full += 1; continue        # a full inbox takes no more (flooding); the sender is told how many were not queued
             try:
                 with db.begin_nested(): db.add(SealedToDevice(user_id=uid, device_id=d, sender=u.id, type=evtype, content=content, txn=f"{dev}:{txn}")); db.flush(); n += 1
             except IntegrityError: pass       # same transaction id resent: already queued
-    db.commit(); return {"queued": n}
+    db.commit(); return {"queued": n, **({"inboxFull": full} if full else {})}
 
 @router.get("/sync")
 def sync(since: str = Query("", max_length=40), u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
