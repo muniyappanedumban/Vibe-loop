@@ -86,15 +86,16 @@ def test_upload_max_follows_role_plan_and_mode_layers(client, admin, monkeypatch
     assert client.put("/admin/config/user:u3", headers=admin, json={"limits": {"uploadMaxBytes": 1}}).status_code == 400   # not a person's layer
     with SessionLocal() as db:
         db.merge(M.User(id="usr_r96c", email="r96c@t.example", handle="@r96c", name="c", role="creator", password_hash="!x"))
-        db.merge(M.User(id="usr_r96p", email="r96p@t.example", handle="@r96p", name="p", role="creator", password_hash="!x")); db.flush()
+        db.merge(M.User(id="usr_r96p", email="r96p@t.example", handle="@r96p", name="p", role="creator", password_hash="!x")); 
+        db.merge(M.User(id="usr_r96u", email="r96u@t.example", handle="@r96u", name="u", role="user", password_hash="!x")); db.flush()   # a plain member (the seed's u2 is a creator)
         db.add(M.Subscription(user_id="usr_r96p", plan_id="pro_x", status="active", renews_at=M.now_ms() + 86_400_000, order_id="t_r96")); db.commit()
         forget_plan("usr_r96p")
         cap = lambda uid, mode=None: TL.caps(db, db.get(M.User, uid), mode)["fileCap"]
-        assert cap("u2") == 5 * GB, "base for everyone else"
+        assert cap("usr_r96u") == 5 * GB, "base for everyone else"
         assert cap("usr_r96c") == 20 * GB, "role layer"
         assert cap("usr_r96p") == 30 * GB, "plan beats role"
-        assert cap("usr_r96p", "hush") == 40 * GB and cap("u2", "hush") == 40 * GB, "mode beats plan and role"
-        assert cap("u2", "glow") == 5 * GB, "a mode without its own layer changes nothing"
+        assert cap("usr_r96p", "hush") == 40 * GB and cap("usr_r96u", "hush") == 40 * GB, "mode beats plan and role"
+        assert cap("usr_r96u", "glow") == 5 * GB, "a mode without its own layer changes nothing"
         s = db.scalar(__import__("sqlalchemy").select(M.Subscription).where(M.Subscription.order_id == "t_r96")); s.status = "cancelled"; db.commit()
         assert cap("usr_r96p") == 20 * GB, "a cancelled plan is gone at once (cache cleared on the write)"
 
