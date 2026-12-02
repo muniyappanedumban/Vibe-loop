@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { advertiserId } from './shortId';
 import { Grievance } from './grievance';
 import { Icon } from './icons';
 import { api, getToken, rupees, setToken, type Advertiser } from './api';
@@ -40,7 +41,7 @@ function Workspace() {
   const acc = useLoad(() => api<Advertiser>('/business/account'), []);
   const [menu, setMenu] = useState(false);
   const signOut = () => { forgetCurrent(); api('/auth/logout', { method: 'POST' }).catch(() => undefined).finally(() => setToken(null)); };
-  const me = useLoad(() => api<{ handle: string; name: string }>('/me').then(u => { rememberCurrent(u.handle, u.name); return u; }), []);
+  const me = useLoad(() => api<{ handle: string; name: string; shortId?: string }>('/me').then(u => { rememberCurrent(u.handle, u.name); return u; }), []);
   const seg = route.split('/').filter(Boolean);
   const cfg = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null), []);
   const learn = learnOn(cfg.data?.features);
@@ -77,7 +78,7 @@ function Workspace() {
     else if (seg[0] === 'billing') body = <BillingPage adv={adv} refresh={acc.reload} />;
     else if (seg[0] === 'invoices' && seg[1]) body = <InvoiceDetail id={seg[1]} />;
     else if (seg[0] === 'invoices') body = <Invoices />;
-    else if (seg[0] === 'profile') body = <Profile adv={adv} />;
+    else if (seg[0] === 'profile') body = <Profile adv={adv} advId={advertiserId(cfg.data?.features, me.data?.shortId)} />;
     else if (seg[0] === 'settings') body = <Settings signOut={signOut} looks={looks} />;
     else if (seg[0] === 'support' && seg[1]) body = <TicketView id={decodeURIComponent(seg[1])} />;
     else if (seg[0] === 'support') body = <Support />;
@@ -94,7 +95,7 @@ function Workspace() {
         <button className="btn btn--icon menu-btn" aria-expanded={menu} aria-controls="nav" onClick={() => setMenu(!menu)} aria-label="Menu"><Icon name="menu" size={20} /></button>
         <span className="brand">{looks && <Logo />}<span>Glow <b>Adworks</b></span></span>
         <span className="grow" />
-        {acc.data && <span className="muted small biz">{acc.data.businessName}{showSeal(cfg.data?.features, (acc.data as TrustAccount).trustedBusiness) && <> <TrustedSeal /></>}</span>}
+        {acc.data && <span className="muted small biz">{acc.data.businessName}{(() => { const id = advertiserId(cfg.data?.features, me.data?.shortId); return id ? <> · <span className="mono" aria-label={`Advertiser ID ${id.split('').join(' ')}`}>ID {id}</span></> : null; })()}{showSeal(cfg.data?.features, (acc.data as TrustAccount).trustedBusiness) && <> <TrustedSeal /></>}</span>}
         {me.data && <AccountSwitcher current={me.data.handle} />}
         <button className="btn btn--link" onClick={signOut}>Sign out</button>
       </header>

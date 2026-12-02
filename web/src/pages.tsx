@@ -150,12 +150,13 @@ function Brands() {
 
 // R26 (server 4408d346): the type follows the owner's account mode and is never chosen here; no rule differs by type yet.
 const ADV_TYPE = { normal: 'Regular account', professional: 'Professional account' } as const;
-export function Profile({ adv }: { adv: Advertiser }) {
+export function Profile({ adv, advId = null }: { adv: Advertiser; advId?: string | null }) {
   return (
     <section data-mscreen="Profile" className="page">
       <h1>Business profile</h1>
       <div className="card">
         <p><Status s={adv.status} /> {adv.reviewNote && <span className="muted">— {adv.reviewNote}</span>}</p>
+        {advId && <p className="row" data-advertiser-id><span>Advertiser ID <b className="mono">{advId}</b></span> <CopyButton text={advId} label="Copy Advertiser ID" /> <span className="muted small">Share it with VibeLoop support or your agency so they find your account.</span></p>}
         <dl className="dl">
           {([['Business', adv.businessName], ['Advertiser type', adv.advertiserType ? ADV_TYPE[adv.advertiserType] : ''], ['Legal name', adv.legalName], ['Email', adv.email], ['Phone', adv.phone], ['Category', adv.category], ['Website', adv.website],
             ['Address', adv.address], ['Tax ID', adv.taxId], ['Representative', adv.representative], ['Created', when(adv.at)]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || '—'}</dd></div>)}
