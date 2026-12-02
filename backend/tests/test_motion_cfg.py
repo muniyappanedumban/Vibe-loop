@@ -5,9 +5,9 @@ from app import models as M
 
 
 def test_catalogue_and_defaults(client):
-    assert len(MC.CATALOGUE) == 1158 and len(MC.KEYS) == 1158 and len(MC.SLOTS) >= 10
+    assert len(MC.CATALOGUE) == 1363 and len(MC.KEYS) == 1363 and len(MC.SLOTS) >= 10
     c = client.get("/app-config").json()["motion"]
-    assert len(c["places"]) == 1158 and c["places"]["admin.festival_header"] is False and c["places"]["glow.like"] is True
+    assert len(c["places"]) == 1363 and c["places"]["admin.festival_header"] is False and c["places"]["glow.like"] is True
 
 
 def test_validation(client, admin):

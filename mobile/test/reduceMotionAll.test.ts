@@ -8,9 +8,9 @@ const ROWS = Object.fromEntries(CAT.map(r => [r.key, r])); const motionAllowed =
 const on = cleanPicks({ social: 'on', chat: 'on' });
 const all = { theme: { social: { motion: { enabled: true } }, chat: { motion: { enabled: true } } }, motion: { areas: Object.fromEntries(CAT.map(r => [r.area, true])), places: Object.fromEntries(CAT.map(r => [r.key, true])), reduced: { social: false, chat: false }, userControl: { social: true, chat: true } } };
 test('the whole catalogue with the phone\'s Reduce Motion: nothing moves, for every config shape', () => {
-  assert.equal(CAT.length, 1158); let n = 0;
+  assert.equal(CAT.length, 1363); let n = 0;
   for (const r of CAT) for (const cfg of [all, {}, null, undefined, 'x', []] as any[]) { assert.equal(motionAllowed(cfg, r.key, true, on), false, r.key); n++; }
-  assert.equal(n, 1158 * 6);
+  assert.equal(n, 1363 * 6);
 });
 test('the same catalogue moves without it (so the case above can fail), and admin reduced / a person\'s off stop it', () => {
   for (const r of CAT) assert.equal(motionAllowed(all, r.key, false, on), true, r.key);
