@@ -104,3 +104,15 @@ def test_switch_takes_effect_only_after_the_owner_verifies_full_coverage(client,
     with SessionLocal() as db: assert pii.on(db) is True
     from app.seed import DEMO_PASSWORD
     assert client.post("/auth/login", json={"email": "riya@vibeloop.app", "password": DEMO_PASSWORD}).status_code == 200
+
+
+def test_coverage_reports_addresses_that_differ_only_in_case(client, admin):
+    """PII LOW-1: two accounts on Riya@x.in and riya@x.in share one index; the owner sees the count before verifying."""
+    from app.db import SessionLocal
+    from app import pii, models as M
+    with SessionLocal() as db:
+        base = pii.coverage(db)["emailCaseSplits"]
+        for i, e in enumerate(["Case.Split@Example.in", "case.split@example.in", "solo.case@example.in"]):
+            db.add(M.User(id=f"cs{i}", handle=f"casesplit{i}", name="c", email=e, password_hash="x"))
+        db.commit()
+        assert pii.coverage(db)["emailCaseSplits"] == base + 1
