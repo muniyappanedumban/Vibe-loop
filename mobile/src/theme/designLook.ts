@@ -15,7 +15,10 @@ export function cardLook(d: DesignName | null | undefined, dark: boolean): ViewS
 export function ambientFor(d: DesignName | null | undefined, dark: boolean): string[] | null {
   if (d === 'stage') return dark ? ['#0A0E24', '#06070D', '#1A0F22'] : ['#EEF1FB', '#F4F5F9', '#F7EEF4'];
   if (d === 'aura') return dark ? ['#13113A', '#0B0A1C', '#1E1032'] : ['#E4EAFF', '#EEF0FB', '#F1E8FF'];
+  if (d === 'midnight') return dark ? ['#05070F', '#0B1022', '#061A22'] : ['#EEF1FA', '#F3F5FB', '#EAF6F8'];   // Midnight: navy with a cyan edge low down
   return null;
 }
 /** Which Glow tab bar to draw: Stage, Tiles or Aura have their own; else null (today's bar, or a design with only tokens). */
-export const barFor = (d: DesignName | null | undefined): 'stage' | 'tiles' | 'aura' | null => (d === 'stage' || d === 'tiles' || d === 'aura' ? d : null);
+/** R110 (vibeloop4 part): Saffron, Clean light and Midnight draw their own bar too. */
+export type BarKind = 'stage' | 'tiles' | 'aura' | 'saffron' | 'clean' | 'midnight';
+export const barFor = (d: DesignName | null | undefined): BarKind | null => (d === 'stage' || d === 'tiles' || d === 'aura' || d === 'saffron' || d === 'clean' || d === 'midnight' ? d : null);

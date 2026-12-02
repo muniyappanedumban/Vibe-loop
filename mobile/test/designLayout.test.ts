@@ -3,9 +3,13 @@ import { test } from 'node:test'; import assert from 'node:assert/strict'; impor
 import { barFor, ambientFor, cardLook } from '../src/theme/designLook';
 import { motionStyle } from '../src/theme/designMotion';
 import { authLook } from '../src/theme/authLook';
-test('only Stage, Tiles and Aura have their own bar; no design = today\'s bar', () => {
-  assert.equal(barFor('stage'), 'stage'); assert.equal(barFor('tiles'), 'tiles'); assert.equal(barFor('aura'), 'aura');
-  for (const d of [null, undefined, 'saffron', 'clean', 'midnight'] as any[]) assert.equal(barFor(d), null);
+test('every design has its own bar (Saffron, Clean light, Midnight added by vibeloop4, R110); no design = today\'s bar', () => {
+  for (const d of ['stage', 'tiles', 'aura', 'saffron', 'clean', 'midnight'] as const) assert.equal(barFor(d), d);
+  for (const d of [null, undefined, 'current', 'other'] as any[]) assert.equal(barFor(d), null);
+  assert.ok(ambientFor('midnight', true)); assert.equal(ambientFor('saffron', true), null); assert.equal(ambientFor('clean', false), null);
+  const b = readFileSync(new URL('../src/navigation/DesignTabBar.tsx', import.meta.url), 'utf8');
+  assert.ok(b.indexOf("if (kind === 'saffron' || kind === 'clean')") > b.indexOf('const tab = '));   // helpers defined before use
+  assert.match(b, /accessibilityRole="tab" accessibilityState=\{\{ selected: it\.focused \}\}/);
 });
 test('design off = today exactly: no bar, no backdrop, no card shape, today\'s motion and first screens', () => {
   assert.equal(barFor(null), null); assert.equal(ambientFor(null, false), null); assert.equal(ambientFor(null, true), null); assert.equal(cardLook(null, true), null);
