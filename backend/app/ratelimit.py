@@ -186,6 +186,7 @@ IP_LIMITS = {                     # (requests per IP, window seconds)
     "geo":          (300, 60),      # GET /geo/pin/{pin}, /geo/zones-of (forms look up as people type)
     "measure":      (3000, 60),     # POST /measure/conversions, GET /measure/px.gif (an advertiser's server or many visitors behind one IP)
     "sandbox_pay":  (30, 60),
+    "public_legal": (60, 60),       # GET /public/legal: the registered business name, cached; a page load asks once (R111a)
     "cert_verify":  (60, 60),       # GET /certificates/{no}: no guessing numbers in bulk       # GET/POST /sandbox/pay/{oid} (staging test checkout)
 }
 
