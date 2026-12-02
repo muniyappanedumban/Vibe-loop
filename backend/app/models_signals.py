@@ -10,7 +10,7 @@ class PostView(Base):
     later pings only add watch time / completion. Authors viewing their own posts are not recorded."""
     __tablename__ = "post_views"
     __table_args__ = (UniqueConstraint("post_id", "viewer_id", "day", name="uq_post_views_post_viewer_day"),
-                      Index("ix_post_views_post_day", "post_id", "day"))
+                      Index("ix_post_views_post_day", "post_id", "day"), Index("ix_post_views_viewer_last", "viewer_id", "last_at"))   # R104: ranking's "seen lately"
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     post_id: Mapped[str] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"))
     viewer_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
