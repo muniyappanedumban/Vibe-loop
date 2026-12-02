@@ -126,6 +126,7 @@ def create_event(tid: str, b: EventIn, u: M.User = Depends(current_user), db: Se
     if b.endAt is not None and not b.at < b.endAt <= b.at + 7 * DAY: raise HTTPException(400, "The end must be after the start, within 7 days")
     from .job_board import _clean
     _clean(f"{b.title}\n{b.about}\n{b.place or ''}")
+    db.get(M.Town, t.id, with_for_update=True)   # one creator at a time per Hood: two moderators at once can't both pass the cap
     if sum(1 for r in _events(db, t.id) if isinstance(r.value, dict) and r.value.get("at", 0) > now) >= MAX_EVENTS: raise HTTPException(429, f"A Hood can have {MAX_EVENTS} upcoming events")
     eid = M.nid("hev")
     r = M.KV(ns="hoodevent", key=f"{t.id}:{eid}", value={"by": u.id, "title": b.title.strip(), "at": b.at, "endAt": b.endAt, "place": (b.place or "").strip() or None, "about": b.about.strip()})

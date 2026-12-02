@@ -45,7 +45,7 @@ def _on(db: Session, u: M.User):
 
 import re as _re
 URL = _re.compile(r"(?i:\b(?:https?://|www\.)\S)|\b[a-z0-9-]{2,}\.(?:com|in|net|org|io|app|me|co|ly|link|xyz|info|biz|example)\b")   # any link; endings only in lowercase (people type links that way), so "ASP.NET" or "experience.In Chennai" pass
-TECH = _re.compile(r"(?i)(?<![\w.])(?:asp\.net|socket\.io|node\.js|vue\.js|react\.js|next\.js|express\.js|d3\.js|three\.js|ado\.net|vb\.net)(?![\w/]|\.\w)")   # only standing alone: "scam.socket.io", "node.js.in", "asp.net/x" stay links; "I know socket.io." is fine   # skill names that look like domains
+TECH = _re.compile(r"(?i)(?<![\w.])(?:asp\.net|socket\.io|node\.js|vue\.js|react\.js|next\.js|express\.js|d3\.js|three\.js|ado\.net|vb\.net)(?![\w/]|\.\w)")   # only standing alone: "scam.socket.io", "node.js.in", "asp.net/x" stay links; "I know socket.io." is fine
 
 
 def has_link(t: str) -> bool: return bool(URL.search(TECH.sub(" ", t)))
