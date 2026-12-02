@@ -1,6 +1,6 @@
 """v4 paged feed + comments (paged list, delete, like). /bootstrap stays as is."""
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import select, func, case
 from sqlalchemy.orm import Session
 from .db import get_db
@@ -111,7 +111,7 @@ def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interes
     while True:  # skip posts the caller may not see, keep pages full
         if mode == "topics" and off - cursor >= SCAN_MAX:
             more = db.scalars(q.offset(off).limit(1)).first() is not None; break
-        rows = db.scalars(q.offset(off).limit(PAGE * 2)).all()
+        rows = db.scalars(q.offset(off).limit(PAGE * 2)).all(); hid.load(p.author_id for p in rows)
         for p in rows:
             if len(out) == PAGE: more = True; break
             off += 1
@@ -171,7 +171,8 @@ def delete_comment(cid: str, u: M.User = Depends(current_user), db: Session = De
     db.delete(c); db.commit(); return {"ok": True}
 
 @router.post("/comments/{cid}/like")
-def like_comment(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def like_comment(req: Request, cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .ratelimit import enforce_write, client_ip; enforce_write("react", u.id, client_ip(req), db, u)   # counted; guardian consent unchanged
     c = db.get(M.Comment, cid)
     if not c or (c.held and c.by != u.id): raise HTTPException(404, "Comment not found")
     p = viewable_post(db, c.post_id, u); comment_shown(db, c, u)

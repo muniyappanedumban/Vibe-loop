@@ -43,7 +43,7 @@ def _base(db: Session, u: M.User):
 
 def _visible(db: Session, u: M.User, posts: list[M.Post], ctx: dict | None = None) -> list[M.Post]:
     from .routes_v6 import hidden_private
-    circles, hid = my_circles(db, u), hidden_private(db, u)
+    circles, hid = my_circles(db, u), hidden_private(db, u).load(p.author_id for p in posts)
     ni = ctx["ni"] if ctx else {k: set() for k in RK.NI_KINDS.values()}
     from .content_prefs import active, post_blocked
     prefs = ctx["prefs"] if ctx and "prefs" in ctx else active(db, u, "glow")

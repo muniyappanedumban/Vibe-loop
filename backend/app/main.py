@@ -305,7 +305,8 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     circles = my_circles(db, u)
     from .routes_v6 import hidden_private, view_counts
     hid = hidden_private(db, u)
-    posts = [p for p in db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None)).order_by(M.Post.at.desc()).limit(N)).all() if p.author_id not in hide and can_see(db, p, u, circles, hid)]  # noqa: E712
+    _all = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None)).order_by(M.Post.at.desc()).limit(N)).all(); hid.load(p.author_id for p in _all)  # noqa: E712
+    posts = [p for p in _all if p.author_id not in hide and can_see(db, p, u, circles, hid)]
     sparks = [s for s in db.scalars(select(M.Spark).where(or_(and_(M.Spark.expires_at == None, M.Spark.at > M.now_ms() - 86_400_000), M.Spark.expires_at > M.now_ms()), M.Spark.author_id.not_in(hide or {""})).order_by(M.Spark.at.desc()).limit(N)) if (s.expires_at or s.at + 86_400_000) > M.now_ms()]  # noqa: E711
     from .content_prefs import active as _prefs, muted_author as _muted  # FSI-3: Blinks muted (stories/all) or hidden stay out
     _cp = _prefs(db, u, "glow"); _hid = _cp["hide"].get("story", set()) | _cp["ni"].get("story", set())
@@ -663,7 +664,8 @@ def delete_post(pid: str, u: M.User = Depends(current_user), db: Session = Depen
 STD_REACTIONS = ("heart", "fire", "laugh", "touch", "clap", "boom")
 VMOJI_RE = re.compile(r"^m([1-9]\d{0,2}|1000)$")  # any VibeMoji m1..m1000
 @app.post("/posts/{pid}/react")
-def react_post(pid: str, b: dict, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def react_post(req: Request, pid: str, b: dict, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .ratelimit import enforce_write; enforce_write("react", u.id, client_ip(req), db, u)   # counted; guardian consent unchanged (policy question raised separately)
     key = b.get("key")
     if not isinstance(key, str) or not (key in STD_REACTIONS or VMOJI_RE.match(key)): raise HTTPException(400, "Invalid")
     p = viewable_post(db, pid, u)
@@ -741,9 +743,11 @@ def end_ties(db: Session, a: str, b: str):
         db.execute(delete(M.Friend).where(M.Friend.user_id == x, M.Friend.friend_id == y)); db.execute(delete(M.Edge).where(M.Edge.user_id == x, M.Edge.kind == "follow", M.Edge.target == y))
         for R in (M.FriendRequest, M.FollowRequest): db.execute(delete(R).where(R.from_id == x, R.to_id == y, R.status == "pending"))
 @app.post("/edges/{kind}/{target}")
-def toggle_edge(kind: str, target: str, u: M.User = Depends(current_user), db: Session = Depends(get_db), b: dict | None = Body(default=None)):
+def toggle_edge(req: Request, kind: str, target: str, u: M.User = Depends(current_user), db: Session = Depends(get_db), b: dict | None = Body(default=None)):
     """{"on": true | false} says what is wanted: repeated, it changes nothing. Without it (older apps) it is a toggle, except that a block or a restriction
     is not taken off again within two minutes: that is a repeated "on" (lost answer, double tap, a second phone). The answer is always what is true now."""
+    if kind not in ("block", "restrict"):      # a block or restriction is never counted or held: people being harassed block in bursts
+        from .ratelimit import enforce_write; enforce_write("edge", u.id, client_ip(req), db, u)   # counted, never behind guardian consent
     if kind not in ("follow", "save", "block", "restrict", "join", "remind"): raise HTTPException(400, "Unknown")
     if not target or len(target) > 40 or target == u.id: raise HTTPException(400, "Invalid target")
     want = b.get("on") if isinstance(b, dict) else None
@@ -1131,3 +1135,4 @@ from . import glow_library; app.include_router(glow_library.router)  # V2 F021 L
 from . import job_board; app.include_router(job_board.router)  # R90 jobs marketplace + interviews (features.jobs, OFF; vibeloop8)
 from . import credits; app.include_router(credits.router)  # R90 credits wallet: points only, never money (features.credits, OFF; vibeloop8)
 from . import hood_plus; app.include_router(hood_plus.router)  # audit A HD2/HD4/HD5: Hood rules re-accept, events + RSVP, reputation (features.hoodPlus OFF; vibeloop8)
+from . import assessments; app.include_router(assessments.router); app.include_router(assessments.staff)  # R78 Assessment Centre (features.assessments OFF; 18+; vibeloop8)
