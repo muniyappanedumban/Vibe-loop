@@ -10,7 +10,7 @@ import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
 import { useSession } from '../../lib/api';
 import { gamesOn } from '../../lib/games';
-import { useReduceMotion, Celebrate } from '../../lib/motion';
+import { useReduceMotion, Celebrate, Fx, useMotion } from '../../lib/motion';
 import { DUR } from '../../theme/motionTokens';
 import { kick, take, shootoutNew, goals, type Zone, type Kick, type Shootout } from '../../lib/games16/football';
 
@@ -27,6 +27,7 @@ export function GameFootball() {
     const loop = () => { setT(Date.now() - t0.current); raf.current = requestAnimationFrame(loop); }; raf.current = requestAnimationFrame(loop);
     return () => { if (raf.current != null) cancelAnimationFrame(raf.current); }; }, [phase]);
   useEffect(() => { if (phase === 'fly' && t >= DUR.slow) setPhase('done'); if (phase === 'done' && t >= DUR.longer) { setPhase('aim'); setAim(null); } }, [t, phase]);
+  const moShot = useMotion('glow.game_football_shot'); const moGoal = useMotion('glow.game_football_goal'); const moSave = useMotion('glow.game_football_save'); const moWin = useMotion('glow.game_football_win');   // R124 game motions (games area, OFF), hooks before the early return
   if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Football.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
 
   // Goal in perspective: posts at gx0..gx1, crossbar gy0, goal line gy1.
@@ -84,7 +85,7 @@ export function GameFootball() {
       <Text style={T.small}>{$t("app.screens.games16.Football.power_tap_to_strike_too_much_sends_it_ov", "Power: tap to strike. Too much sends it over or off the post.")}</Text>
       <View style={{ height: 18, borderRadius: 9, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, overflow: 'hidden', marginTop: 4 }}>
         <View style={{ position: 'absolute', left: '70%', width: '22%', top: 0, bottom: 0, backgroundColor: '#E6F6EC' }} /><View style={{ width: `${Math.round(v * 100)}%`, height: '100%', backgroundColor: v > 0.92 ? '#E5484D' : v > 0.7 ? '#30A46C' : '#F5A524' }} /></View></Pressable> : null}
-    <Text style={[T.body, { textAlign: 'center', marginTop: S.sm, fontWeight: '700' }]}>{s.winner != null ? `${names[s.winner]} wins the shoot-out!` : phase === 'aim' ? `${names[shooter]}: tap where to shoot` : phase === 'power' ? 'Now set the power' : ''}</Text>
+    <Fx on={moShot} kind="nudge" changesOnly trigger={s.kicks[0].length + s.kicks[1].length}><Fx on={moGoal} kind="pop" changesOnly trigger={goals(s.kicks[0]) + goals(s.kicks[1])}><Fx on={moSave} kind="wobble" changesOnly trigger={s.kicks[0].concat(s.kicks[1]).filter(k => k.result === 'saved').length}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={[T.body, { textAlign: 'center', marginTop: S.sm, fontWeight: '700' }]}>{s.winner != null ? `${names[s.winner]} wins the shoot-out!` : phase === 'aim' ? `${names[shooter]}: tap where to shoot` : phase === 'power' ? 'Now set the power' : ''}</Text></Fx></Fx></Fx></Fx>
     {phase === 'power' ? <Btn title={$t("app.screens.games16.Football.shoot_2", "Shoot!")} onPress={() => shoot(v)} style={{ marginTop: S.sm }} /> : null}
     {s.winner != null ? <Btn kind="ghost" title={$t("app.screens.games16.Football.new_shoot_out", "New shoot-out")} onPress={() => { setS(shootoutNew()); setLast(null); setAim(null); setPhase('aim'); setParty(false); }} style={{ marginTop: S.sm }} /> : null}
     <Celebrate show={party} emoji={['⚽', '🏆', '🎉']} onDone={() => setParty(false)} />

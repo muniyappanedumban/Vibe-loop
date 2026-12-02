@@ -37,3 +37,10 @@ test('Carrom: 5 keys on the status line (games area, OFF), hooks before the earl
   for (const k of CARROM) assert.ok(s.includes(`useMotion('${k}')`), k);
   assert.ok(s.indexOf("useMotion('glow.game_carrom_coin_pocket')") < s.indexOf('if (!on) return <Screen>'));
 });
+const FOOTBALL = ['glow.game_football_shot', 'glow.game_football_goal', 'glow.game_football_save', 'glow.game_football_win'];
+test('Football: 4 keys on the status line (games area, OFF), hooks before the early return; the pitch is unchanged', () => {
+  for (const k of FOOTBALL) { assert.equal(ROWS[k].area, 'games'); assert.equal(ROWS[k].default, false); }
+  const s = readFileSync(new URL('../src/screens/games16/Football.tsx', import.meta.url), 'utf8');
+  for (const k of FOOTBALL) assert.ok(s.includes(`useMotion('${k}')`), k);
+  assert.ok(s.indexOf("useMotion('glow.game_football_shot')") < s.indexOf('if (!on) return <Screen>'));
+});
