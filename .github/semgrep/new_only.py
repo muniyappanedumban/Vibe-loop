@@ -34,8 +34,8 @@ def write(results, path, root="."):
     try: old = json.load(open(path)); old = old if isinstance(old, dict) else dict.fromkeys(old, "TODO: justify")
     except (OSError, ValueError): old = {}
     by_file = {}                                    # reasons written when keys ended "|requires login" carry over to the same rule + file
-    for k, why in old.items():
-        rule, p, *_ = k.split("|"); by_file.setdefault(f"{rule}|{p}", why)
+    for k, why in old.items():                     # only the one-time migration of "requires login" keys (vibeloop5 LOW): any other new key gets TODO
+        if k.endswith("|requires login"): rule, p, *_ = k.split("|"); by_file.setdefault(f"{rule}|{p}", why)
     new = {}
     for k, r in keys(results, root):
         new[k] = old.get(k) or by_file.get(f"{r['check_id']}|{r['path']}") or "TODO: justify"

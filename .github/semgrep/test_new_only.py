@@ -14,4 +14,6 @@ assert G.check(one, b, root) == [], "the baselined finding passes"
 assert len(G.check(two, b, root)) == 1, "a second identical finding in the same file must fail"
 other = [{**f(2), "path": "app/x.py"}]; open(os.path.join(root, "app/x.py"), "w").write("\ndb.execute(text(q))\n")
 assert len(G.check(other, b, root)) == 1, "the same line in another file is new"
+G.write(two, base, root); b2 = json.load(open(base))
+assert b2["avoid-sqlalchemy-text|app/gst.py|db.execute(text(q))#2"].startswith("TODO"), "a later --write never blesses a new finding"
 print("new_only self-test: ok")
