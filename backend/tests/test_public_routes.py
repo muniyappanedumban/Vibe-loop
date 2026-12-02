@@ -5,6 +5,11 @@ the public site, help, geo lookups, public config and the media/HLS readers (the
 from app.main import app
 
 PUBLIC = {
+    "GET /auth/google/config",      # develop: which Google sign-in client ids to show on the sign-in screen; ids are public by design, no secret (google_signin)
+    "GET /interests/catalog",      # develop: the interest list shown before sign-up, the same for everyone (interests)
+    "GET /l/{code}",      # develop: promotional short link redirect to a brand's allowed page, 404 while off (promo_links)
+    "GET /retention/policy",      # develop: how long data is kept, in plain words for anyone (routes_retention)
+    "GET /speech/capabilities",      # develop: which speech buttons this server supports, no personal data (local_ai)
     "GET /moments/config",      # Zaps/Sparks names and show-time limits only, the same for everyone (moments.public_config)
     "GET /badges/types", "GET /pricing", "GET /pricing/ranges",      # public price list and badge kinds: what anything costs is shown before sign-up (price book)
     "GET /motion/assets",      # admin artwork for motion slots: the same for everyone, no personal data (motion_cfg)

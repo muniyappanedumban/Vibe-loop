@@ -21,6 +21,7 @@ def trusted(u) -> list: return list(copy.deepcopy((u.settings or {}).get("truste
 def trust(ses_id: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, TRUSTED); s = db.get(M.AuthSession, ses_id)
     if not s or s.user_id != u.id or s.revoked_at or not s.device_id: raise HTTPException(404, "No such device")
+    from .private_account import fresh_settings; fresh_settings(db, u)   # settings are one JSON written whole: read them anew first
     t = [d for d in trusted(u) if d != s.device_id]; on_ = bool(b.get("trusted"))
     if on_: t = (t + [s.device_id])[-10:]
     u.settings = {**(u.settings or {}), "trustedDevices": t}

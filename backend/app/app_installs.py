@@ -62,7 +62,7 @@ def store(cid: str, platform: Literal["android", "ios"], u: M.User = Depends(cur
     if not db.scalar(select(A.AdEvent.id).where(A.AdEvent.dedupe == key)):
         db.add(A.AdEvent(campaign_id=cid, user_id=u.id, kind="store", session=platform, dedupe=key, cost=0, day=day(now))); db.commit()
     if platform == "android" and not (u.profile or {}).get("teen"):
-        url += "&referrer=" + quote("vlclid=" + click_id(u.id, cid, now), safe="")
+        url += "&referrer=" + quote("vlclid=" + click_id(u.id, cid, now, c.advertiser_id), safe="")
     return {"url": url, "platform": platform, "label": LABEL}
 
 def funnel(db: Session, c: A.Campaign) -> dict:

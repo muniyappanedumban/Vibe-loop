@@ -64,6 +64,7 @@ def get_prefs(u: M.User = Depends(current_user)): return prefs(u)
 
 @router.put("/me/search-prefs")
 def put_prefs(b: PrefsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh_settings; fresh_settings(db, u)   # settings are one JSON written whole: read them anew first
     p = {**prefs(u), **b.model_dump(exclude_none=True)}
     u.settings = {**(u.settings or {}), "search": p}; db.commit(); return p
 
@@ -81,6 +82,7 @@ def list_saved(module: Literal["glow", "hush"] = "glow", u: M.User = Depends(cur
 def add_saved(b: SavedIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     allowed = {"verified", "following", "state", "since", "kind", "category", "sort"}
     if set(b.filters) - allowed: raise HTTPException(400, f"filters: {', '.join(sorted(allowed))}")
+    from .private_account import fresh_settings; fresh_settings(db, u)   # settings are one JSON written whole: read them anew first
     cur = _saved(u)
     if sum(1 for s in cur if s["module"] == b.module) >= 20: raise HTTPException(400, "Up to 20 saved searches")
     item = {"id": M.nid("ss"), **b.model_dump(), "at": M.now_ms()}
@@ -88,6 +90,7 @@ def add_saved(b: SavedIn, u: M.User = Depends(current_user), db: Session = Depen
 
 @router.delete("/me/saved-searches/{sid}")
 def del_saved(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh_settings; fresh_settings(db, u)   # settings are one JSON written whole: read them anew first
     cur = _saved(u); new = [s for s in cur if s["id"] != sid]
     if len(new) == len(cur): raise HTTPException(404, "Not found")
     u.settings = {**(u.settings or {}), "savedSearches": new}; db.commit(); return {"ok": True}

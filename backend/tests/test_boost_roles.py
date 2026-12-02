@@ -105,4 +105,5 @@ def test_every_other_door_to_a_business_is_under_business():
         for x in paths(f):
             if calls(f) & (names - {"resolve"}) and not str(x).startswith("/business/"): seen[f.name] = str(x)
     assert seen == {"mine": "/boosts", "one": "/boosts/{bid}", "stop_mine": "/boosts/{bid}/stop", "buy": "/boosts",      # mine, one, stop: the role (_business, _theirs); buy: the owner only
-                    "export_csv": "/lead-forms/{fid}/export.csv", "export_file": "/lead-forms/{fid}/export.{fmt}"}, seen      # require_biz, with step-up
+                    "export_csv": "/lead-forms/{fid}/export.csv", "export_file": "/lead-forms/{fid}/export.{fmt}",
+                    "create": "/briefs"}, seen      # marketplace brief (develop #180): the owner only, like buy      # require_biz, with step-up

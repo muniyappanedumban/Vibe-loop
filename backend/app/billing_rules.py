@@ -16,7 +16,7 @@ from .security import audit
 
 router = APIRouter()
 FIN = perm("finance")
-ITEM_TYPES = ("subscription", "membership", "tip", "gift", "product", "coaching", "ad_topup", "service")   # service: VibeLoop's own services sold from the price book (/pricing/quotes)
+ITEM_TYPES = ("subscription", "membership", "tip", "gift", "product", "coaching", "ad_topup", "service", "brief")   # brief: paid brand partnership (marketplace.py). service: VibeLoop's own services sold from the price book (/pricing/quotes)
 DEFAULT = {"enabled": False, "rules": {k: None for k in ITEM_TYPES}}   # None = not decided by the owner yet (treated as direct)
 
 

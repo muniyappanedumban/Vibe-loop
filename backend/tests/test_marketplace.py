@@ -4,6 +4,8 @@ from app import models as M
 from app.routes_money import mark_paid
 from tests.conftest import login
 from tests.test_adworks import on, business, fake_provider  # noqa: F401
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # business, ads and hiring are for adults (Mac line); the seed's people have no date of birth
 
 
 def brief(client, h, **kw):

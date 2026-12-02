@@ -12,12 +12,15 @@ def person(S):
     with S() as db:
         if not db.get(M.User, U): db.add(M.User(id=U, email="pl_u@example.com", handle="@pl_u", name="n", role="creator", hue=1, password_hash=hash_password(seed.DEMO_PASSWORD), verified=True))
         db.flush(); u = db.get(M.User, U); u.profile = {"chat_bio": "old", "moodDrop": {"moji": 1, "text": "", "at": 1}}; u.social = {"lessons": ["old"]}; u.settings = {}; db.commit()
+from app import interests as IN
+def _first_interest(db):
+    IN.ensure(db); return IN.catalog(db, "glow", "en", None)[0]["id"]
 def region(u, db):
     return geo_india.set_region(geo_india.RegionIn(state="TN"), u, db)
 ROUTES = {   # every route of a person that writes one of the two; the last test finds one that isn't here
     "mood": lambda u, db: P.put_mood(P.MoodIn(moji=5), u, db), "no mood": lambda u, db: P.clear_mood(u, db), "profile": lambda u, db: I.patch_profile(I.ProfilePatch(chat_bio="new"), u, db),
     "profile, null": lambda u, db: I.patch_profile(I.ProfilePatch(social_private=None, mood=3), u, db), "prefs": lambda u, db: main.put_social({"lessons": ["new"]}, u, db), "prefs, echo": lambda u, db: main.put_social({"privacy": dict(private_account.DEMO)}, u, db),
-    "quiz": lambda u, db: N.quiz(N.QuizIn(answers={q["id"]: q["options"][0]["id"] for q in N.QUIZ}), u, db), "interests": lambda u, db: N.put_interests(N.InterestsIn(interests=[N.INTERESTS[0]]), u, db), "progress": lambda u, db: N.progress(N.ProgressIn(step="welcome"), u, db),
+    "quiz": lambda u, db: N.quiz(N.QuizIn(answers={q["id"]: q["options"][0]["id"] for q in N.QUIZ}), u, db), "interests": lambda u, db: IN.put_mine(IN.MineIn(interests=[_first_interest(db)]), u, db), "progress": lambda u, db: N.progress(N.ProgressIn(step="welcome"), u, db),
     "personas": lambda u, db: G.put_personas(G.PersonasIn(), u, db), "hide ad": lambda u, db: AD.hide_ad("pl_ad", u, db), "unhide ad": lambda u, db: AD.unhide_ad("pl_ad", u, db), "ad prefs": lambda u, db: AD.put_ad_prefs(AD.AdPrefsIn(personalized=False), u, db),
     "dial": lambda u, db: S2.put_dial(S2.DialIn(friends=0.2, hype=0.2), u, db), "search engines": lambda u, db: public_site.put_seo(public_site.SeoIn(indexProfile=False), u, db), "region": region,
 }
@@ -110,7 +113,7 @@ def test_two_connections_at_once(client, name):
     with S() as db: assert db.get(M.User, U).profile["social_private"] is True
 
 # Who writes u.profile / u.social without fresh(), and why that is right.
-WITHOUT = {"new_accounts.py": {"apply_defaults": "a new account, not committed yet"}, "routes_trust.py": {"apply_age": "a new account, not committed yet"}, "private_account.py": {"set_private": "called after fresh()"}, "routes_onboarding.py": {"_social": "called after fresh()"}, "seed.py": None}
+WITHOUT = {"interests.py": {"_mirror": "called after fresh() by put_mine and admin_merge"}, "new_accounts.py": {"apply_defaults": "a new account, not committed yet"}, "routes_trust.py": {"apply_age": "a new account, not committed yet"}, "private_account.py": {"set_private": "called after fresh()"}, "routes_onboarding.py": {"_social": "called after fresh()"}, "seed.py": None}
 def writers(tree):
     for f in ast.walk(tree):
         if not isinstance(f, ast.FunctionDef): continue

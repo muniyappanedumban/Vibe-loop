@@ -3,6 +3,7 @@ release, freeze, staff adjust, cap, no transfer or cash-out."""
 import pytest
 from app.db import SessionLocal
 from app import service_credits as SC
+pytestmark = pytest.mark.usefixtures("dated")   # quotes are for adults (price_book.adults_only, Mac line); the seed's people have no date of birth
 
 
 @pytest.fixture()
@@ -20,9 +21,9 @@ def buy_pack(client, h, code="credit_packs.basic_package", pay=True):
 
 def test_pack_credits_only_after_payment(client, riya, sandbox):
     buy_pack(client, riya, pay=False)
-    assert client.get("/me/credits", headers=riya).json()["available"] == 0
+    assert client.get("/me/service-credits", headers=riya).json()["available"] == 0
     buy_pack(client, riya)
-    c = client.get("/me/credits", headers=riya).json()
+    c = client.get("/me/service-credits", headers=riya).json()
     assert c["available"] == 2500 and c["reserved"] == 0 and c["entries"][0]["kind"] == "topup"
 
 
@@ -54,17 +55,17 @@ def test_reserve_capture_release(client, riya, sandbox):
 
 def test_freeze_and_admin(client, riya, admin, sandbox):
     buy_pack(client, riya)
-    assert client.post("/admin/credits/usr_riya/freeze", headers=riya, json={"reason": "abuse"}).status_code == 403
-    f = client.post("/admin/credits/usr_riya/freeze", headers=admin, json={"reason": "chargeback check"}).json()
+    assert client.post("/admin/service-credits/usr_riya/freeze", headers=riya, json={"reason": "abuse"}).status_code == 403
+    f = client.post("/admin/service-credits/usr_riya/freeze", headers=admin, json={"reason": "chargeback check"}).json()
     assert f["frozen"] and f["freezeReason"] == "chargeback check"
     q = client.post("/pricing/quote", headers=riya, json={"items": [{"code": "jobs.individual_job_posting"}]}).json()
     assert client.post(f"/pricing/quotes/{q['id']}/pay-credits", headers=riya).status_code == 423
-    client.post("/admin/credits/usr_riya/unfreeze", headers=admin, json={"reason": "cleared"})
+    client.post("/admin/service-credits/usr_riya/unfreeze", headers=admin, json={"reason": "cleared"})
     assert client.post(f"/pricing/quotes/{q['id']}/pay-credits", headers=riya).status_code == 200
-    a = client.post("/admin/credits/usr_riya/adjust", headers=admin, json={"amount": 300, "reason": "goodwill", "key": "t1"}).json()
+    a = client.post("/admin/service-credits/usr_riya/adjust", headers=admin, json={"amount": 300, "reason": "goodwill", "key": "t1"}).json()
     assert a["available"] == 2300
-    assert client.post("/admin/credits/usr_riya/adjust", headers=admin, json={"amount": 300, "reason": "goodwill", "key": "t1"}).status_code == 409
-    assert client.post("/admin/credits/usr_riya/adjust", headers=admin, json={"amount": -99999, "reason": "oops"}).status_code == 409
+    assert client.post("/admin/service-credits/usr_riya/adjust", headers=admin, json={"amount": 300, "reason": "goodwill", "key": "t1"}).status_code == 409
+    assert client.post("/admin/service-credits/usr_riya/adjust", headers=admin, json={"amount": -99999, "reason": "oops"}).status_code == 409
 
 
 def test_cap_and_no_transfer(client, riya, sandbox):

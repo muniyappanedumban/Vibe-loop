@@ -24,8 +24,9 @@ def _close_of(db: Session, u: M.User, authors: set) -> set:
 
 def tray_filter(db: Session, u: M.User, sparks: list, hidden_private: set) -> list:
     others = {s.author_id for s in sparks if s.author_id != u.id}
-    close_ok = _close_of(db, u, {s.author_id for s in sparks if s.close and s.author_id != u.id})
-    ok = [s for s in sparks if s.author_id == u.id or (s.author_id not in hidden_private and (not s.close or s.author_id in close_ok))]
+    # Who may see a Blink is decided once, by blink_rule.Viewer.in_tray, before this is called (bootstrap). A second close/private filter
+    # here disagreed with it: a close frame added to my chain is mine to see (Viewer.sees), but its author's close circle may not hold me.
+    ok = list(sparks)
     follows = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow", M.Edge.target.in_(others or {""}))))
     follows |= set(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id, M.Friend.friend_id.in_(others or {""}))))
     seen = set(db.scalars(select(M.SparkView.spark_id).where(M.SparkView.viewer_id == u.id, M.SparkView.spark_id.in_([s.id for s in ok] or [""]))))
@@ -41,6 +42,7 @@ def get_prefs(u: M.User = Depends(current_user)): return prefs(u)
 
 @router.put("/me/story-prefs")
 def put_prefs(b: PrefsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .private_account import fresh_settings; fresh_settings(db, u)   # settings are one JSON written whole: read them anew first
     u.settings = {**(u.settings or {}), "stories": {"suggestions": b.suggestions}}; db.commit(); return prefs(u)
 
 @router.get("/blinks/suggested")
@@ -53,10 +55,11 @@ def suggested(limit: int = Query(10, ge=1, le=30), u: M.User = Depends(current_u
     known = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow"))) | set(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id)))
     priv = hidden_private(db, u); cp = active(db, u, "glow")
     no = cp["hide"].get("story", set()) | cp["ni"].get("story", set())
-    rows = db.scalars(select(M.Spark).where(M.Spark.close == False, M.Spark.author_id.not_in(hide | known | priv or {""}),  # noqa: E712
+    rows = db.scalars(select(M.Spark).where(M.Spark.close == False, M.Spark.author_id.not_in(hide | known or {""}),  # noqa: E712
                                             or_(and_(M.Spark.expires_at == None, M.Spark.at > now - DAY), M.Spark.expires_at > now))  # noqa: E711
                       .order_by(M.Spark.at.desc()).limit(300)).all()
-    rows = [s for s in rows if s.id not in no and s.author_id not in cp["ni"].get("author", set()) and not muted_author(cp, s.author_id, "stories")]
+    priv.load({s.author_id for s in rows})   # HiddenAuthors answers per author (not a set): private/leaving authors are dropped here
+    rows = [s for s in rows if s.author_id not in priv and s.id not in no and s.author_id not in cp["ni"].get("author", set()) and not muted_author(cp, s.author_id, "stories")]
     authors = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({s.author_id for s in rows} or {""})))}
     if (u.profile or {}).get("teen"):  # teens: no suggestions from adults they don't know
         rows = [s for s in rows if (authors.get(s.author_id) and (authors[s.author_id].profile or {}).get("teen"))]

@@ -15,7 +15,7 @@ def biz(client, h, **kw):
     return client.post("/business/account", headers=h, json={"businessName": "Asha Sweets", "email": "asha@example.in", "category": "food", **kw})
 
 
-def ads_on(client, admin): client.put("/admin/money/settings", headers=admin, json={"money": True, "ads": True})
+def ads_on(client, admin): client.put("/admin/money/settings", headers=admin, json={"money": True, "ads": True, "reason": "test setup"})   # ads on/off needs a reason (develop A13)
 
 
 @pytest.mark.parametrize("field,value", [("phone", "+44 7700 900123"), ("phone", "12345"), ("taxId", "NOTAPAN"), ("taxId", "33ABCDE1234F1Z")])

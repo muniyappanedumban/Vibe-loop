@@ -14,11 +14,11 @@ Balance = append-only entries (idempotent by `idem`), split into available and r
 Every movement takes a row lock on the person's service_credit_accounts row, so two requests can't spend the same credit.
 Limits: balance cap (MAX_BALANCE) so this never works as a stored-value wallet; a frozen account can't spend or top up.
 
-  GET  /me/credits                                   available, reserved, frozen, recent entries
+  GET  /me/service-credits                           available, reserved, frozen, recent entries
   POST /pricing/quotes/{id}/pay-credits              pay a quote with credits → paid service order (provider "credits")
-  GET  /admin/credits/{userId}                       finance.read
-  POST /admin/credits/{userId}/freeze|unfreeze {reason}   finance.write, audited
-  POST /admin/credits/{userId}/adjust {amount, reason}    finance.write, audited, second person above the maker-checker limit
+  GET  /admin/service-credits/{userId}               finance.read
+  POST /admin/service-credits/{userId}/freeze|unfreeze {reason}   finance.write, audited
+  POST /admin/service-credits/{userId}/adjust {amount, reason}    finance.write, audited, second person above the maker-checker limit
 Internal: reserve(), capture(), release() for modules that hold credits while they set something up."""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -41,7 +41,7 @@ class CreditAccount(Base):
     frozen: Mapped[bool] = mapped_column(Boolean, default=False); freeze_reason: Mapped[str] = mapped_column(String(200), default="")
     at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
 
-class CreditEntry(Base):
+class ServiceCreditEntry(Base):
     __tablename__ = "service_credit_entries"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_id: Mapped[str] = mapped_column(String(40), index=True); kind: Mapped[str] = mapped_column(String(8))
@@ -61,13 +61,13 @@ def _lock(db: Session, uid: str) -> CreditAccount:
     return a
 
 def balance(db: Session, uid: str) -> dict:
-    av, rs = db.execute(select(func.coalesce(func.sum(CreditEntry.available), 0), func.coalesce(func.sum(CreditEntry.reserved), 0))
-                        .where(CreditEntry.user_id == uid)).one()
+    av, rs = db.execute(select(func.coalesce(func.sum(ServiceCreditEntry.available), 0), func.coalesce(func.sum(ServiceCreditEntry.reserved), 0))
+                        .where(ServiceCreditEntry.user_id == uid)).one()
     return {"available": int(av), "reserved": int(rs)}
 
-def _entry(db: Session, uid: str, kind: str, idem: str, *, available: int = 0, reserved: int = 0, ref: str = "", note: str = "", by: str = "") -> CreditEntry | None:
-    if db.scalar(select(CreditEntry.id).where(CreditEntry.idem == idem)): return None
-    e = CreditEntry(user_id=uid, kind=kind, available=available, reserved=reserved, ref=ref[:80], idem=idem[:120], note=note[:200], by=by[:120])
+def _entry(db: Session, uid: str, kind: str, idem: str, *, available: int = 0, reserved: int = 0, ref: str = "", note: str = "", by: str = "") -> ServiceCreditEntry | None:
+    if db.scalar(select(ServiceCreditEntry.id).where(ServiceCreditEntry.idem == idem)): return None
+    e = ServiceCreditEntry(user_id=uid, kind=kind, available=available, reserved=reserved, ref=ref[:80], idem=idem[:120], note=note[:200], by=by[:120])
     try:
         with db.begin_nested(): db.add(e); db.flush()
     except IntegrityError: return None
@@ -76,12 +76,12 @@ def _entry(db: Session, uid: str, kind: str, idem: str, *, available: int = 0, r
 def _usable(a: CreditAccount):
     if a.frozen: raise HTTPException(423, "Service credits on this account are frozen — contact support")
 
-def topup(db: Session, uid: str, amount: int, order_id: str, line: int) -> CreditEntry | None:
+def topup(db: Session, uid: str, amount: int, order_id: str, line: int) -> ServiceCreditEntry | None:
     """Pack paid (called from the verified-webhook path only). Frozen accounts still receive what they paid for."""
     _lock(db, uid)
     return _entry(db, uid, "topup", f"topup:{order_id}:{line}", available=amount, ref=order_id, note="credit pack")
 
-def spend(db: Session, uid: str, amount: int, ref: str, note: str = "") -> CreditEntry:
+def spend(db: Session, uid: str, amount: int, ref: str, note: str = "") -> ServiceCreditEntry:
     a = _lock(db, uid); _usable(a)
     if amount <= 0: raise HTTPException(400, "Nothing to pay")
     if balance(db, uid)["available"] < amount: raise HTTPException(402, "Not enough service credits — buy a credit pack")
@@ -89,7 +89,7 @@ def spend(db: Session, uid: str, amount: int, ref: str, note: str = "") -> Credi
     if not e: raise HTTPException(409, "Already paid")
     return e
 
-def reserve(db: Session, uid: str, amount: int, ref: str, note: str = "") -> CreditEntry:
+def reserve(db: Session, uid: str, amount: int, ref: str, note: str = "") -> ServiceCreditEntry:
     a = _lock(db, uid); _usable(a)
     if amount <= 0: raise HTTPException(400, "Nothing to reserve")
     if balance(db, uid)["available"] < amount: raise HTTPException(402, "Not enough service credits — buy a credit pack")
@@ -98,31 +98,31 @@ def reserve(db: Session, uid: str, amount: int, ref: str, note: str = "") -> Cre
     return e
 
 def _held(db: Session, uid: str, ref: str) -> int:
-    r = db.scalar(select(CreditEntry).where(CreditEntry.idem == f"reserve:{ref}", CreditEntry.user_id == uid))
-    done = db.scalar(select(CreditEntry.id).where(CreditEntry.idem.in_((f"capture:{ref}", f"release:{ref}"))))
+    r = db.scalar(select(ServiceCreditEntry).where(ServiceCreditEntry.idem == f"reserve:{ref}", ServiceCreditEntry.user_id == uid))
+    done = db.scalar(select(ServiceCreditEntry.id).where(ServiceCreditEntry.idem.in_((f"capture:{ref}", f"release:{ref}"))))
     return 0 if not r or done else r.reserved
 
-def capture(db: Session, uid: str, ref: str) -> CreditEntry | None:
+def capture(db: Session, uid: str, ref: str) -> ServiceCreditEntry | None:
     _lock(db, uid); n = _held(db, uid, ref)
     return _entry(db, uid, "capture", f"capture:{ref}", reserved=-n, ref=ref) if n else None
 
-def release(db: Session, uid: str, ref: str) -> CreditEntry | None:
+def release(db: Session, uid: str, ref: str) -> ServiceCreditEntry | None:
     _lock(db, uid); n = _held(db, uid, ref)
     return _entry(db, uid, "release", f"release:{ref}", available=n, reserved=-n, ref=ref) if n else None
 
-def ej(e: CreditEntry) -> dict:
+def ej(e: ServiceCreditEntry) -> dict:
     return {"id": e.id, "kind": e.kind, "available": e.available, "reserved": e.reserved, "ref": e.ref, "note": e.note, "at": e.at}
 
 def summary(db: Session, uid: str, admin: bool = False) -> dict:
     a = db.get(CreditAccount, uid)
-    rows = db.scalars(select(CreditEntry).where(CreditEntry.user_id == uid).order_by(CreditEntry.id.desc()).limit(100))
+    rows = db.scalars(select(ServiceCreditEntry).where(ServiceCreditEntry.user_id == uid).order_by(ServiceCreditEntry.id.desc()).limit(100))
     d = {**balance(db, uid), "frozen": bool(a and a.frozen), "max": MAX_BALANCE, "unit": "paise",
          "note": "Prepaid service credits: non-transferable, no cash-out.", "entries": [ej(e) for e in rows]}
     if admin: d["freezeReason"] = (a.freeze_reason or None) if a else None
     return d
 
 
-@router.get("/me/credits")
+@router.get("/me/service-credits")
 def my_credits(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     return summary(db, u.id)
 
@@ -135,6 +135,7 @@ def pay_with_credits(qid: str, u: M.User = Depends(current_user), db: Session = 
     if q.expires_at < M.now_ms(): raise HTTPException(409, "This quote has expired — get a new one")
     if q.book_version != PB.ensure(db): raise HTTPException(409, "Prices changed since this quote — get a new one")
     if any(x["code"].startswith("credit_packs.") for x in q.lines): raise HTTPException(400, "Credit packs are bought with a payment, not with credits")
+    from .money_settled import may_begin; may_begin(db, u.id)   # a paid order is begun: same check as every other way to pay
     spend(db, u.id, q.total, f"quote:{q.id}", note=", ".join(f"{x['name']}×{x['qty']}" for x in q.lines)[:200])
     o = M.Order(user_id=u.id, kind="service", ref_id=q.id, creator_id=None, amount=q.total, currency="INR", provider="credits",
                 test_mode=False, status="paid", paid_at=M.now_ms(), note="paid with service credits")
@@ -156,11 +157,11 @@ def _user(db: Session, uid: str) -> M.User:
     if not u: raise HTTPException(404, "User not found")
     return u
 
-@router.get("/admin/credits/{uid}")
+@router.get("/admin/service-credits/{uid}")
 def admin_get(uid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     _user(db, uid); return summary(db, uid, True)
 
-@router.post("/admin/credits/{uid}/adjust")
+@router.post("/admin/service-credits/{uid}/adjust")
 def admin_adjust(uid: str, b: AdjustIn, a: M.User = Depends(perm("finance.write")), db: Session = Depends(get_db)):
     _user(db, uid)
     if b.amount == 0: raise HTTPException(400, "Amount can't be zero")
@@ -168,7 +169,7 @@ def admin_adjust(uid: str, b: AdjustIn, a: M.User = Depends(perm("finance.write"
     if (g := MC.gate(db, a, "adjustment", "credits.adjust", {"uid": uid, **b.model_dump()}, abs(b.amount), f"credits {uid} {b.amount:+} {b.reason}"[:300])): return g
     return _adjust(db, a, uid, b)
 
-@router.post("/admin/credits/{uid}/{action}")
+@router.post("/admin/service-credits/{uid}/{action}")
 def admin_freeze(uid: str, action: str, b: ReasonIn, a: M.User = Depends(perm("finance.write")), db: Session = Depends(get_db)):
     if action not in ("freeze", "unfreeze"): raise HTTPException(404, "Unknown action")
     _user(db, uid); acc = _lock(db, uid)

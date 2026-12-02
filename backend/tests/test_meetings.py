@@ -4,6 +4,12 @@ from app import models as M, models_hiring as H
 from app.db import SessionLocal
 from app.routes_meetings import remind_meetings, prune_meetings, KEEP_MS
 from tests.conftest import login
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # business, hiring and meetings are for adults (Mac line); the seed's people have no date of birth
+@pytest.fixture(autouse=True)
+def _ads_manager(monkeypatch):
+    """verified_employer() opens a business account (POST /business/account), which the Ads Manager switch gates (R67, Mac line)."""
+    from app.config_resolver import BASE; monkeypatch.setitem(BASE["features"], "adsManager", True)
 from tests.test_hiring import verified_employer, live_job, candidate
 
 HOUR = 3_600_000

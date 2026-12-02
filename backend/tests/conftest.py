@@ -40,7 +40,10 @@ def _ads_manager_on(request, monkeypatch):
     OFF default (vibeloop6's review)."""
     f = getattr(request.module, "__file__", "") or ""
     if f not in _ADS_MODULES:
-        _ADS_MODULES[f] = (not f.endswith("test_r67_ads_master.py")) and "/business/" in open(f, encoding="utf-8").read()
+        src = open(f, encoding="utf-8").read()
+        # also modules that reach /business/ only through a helper of these files (develop's hiring/enquiry/buzz/marketplace tests, 2 Dec merge)
+        helpers = ("tests.test_hiring import", "tests.test_org import", "tests.test_adworks import", "tests.test_ad_zones import")
+        _ADS_MODULES[f] = (not f.endswith("test_r67_ads_master.py")) and ("/business/" in src or any(h in src for h in helpers))
     if _ADS_MODULES[f]:
         from app.config_resolver import BASE
         monkeypatch.setitem(BASE["features"], "adsManager", True)
