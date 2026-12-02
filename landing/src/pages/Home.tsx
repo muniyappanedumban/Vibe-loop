@@ -6,6 +6,7 @@ import { DendoFamily } from '../components/DendoFamily';
 import { ScreenTour } from '../components/ScreenTour';
 import { ECOSYSTEM, featureBySlug, type Feature } from '../content/features';
 import { HOME_FAQ } from '../content/faq';
+import { LIVE_LANGUAGES } from '../content/languages';
 
 const shot = (file: string, alt: string) => ({ src: `/screens/${file}.jpg`, alt });
 
@@ -203,18 +204,19 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Languages */}
+      {/* Languages (R100: English only until a language is native-reviewed) */}
       <section className="section" aria-labelledby="lang-title">
         <div className="container spot">
           <div className="spot__media" style={{ ['--spot-tint' as string]: 'rgb(15 95 110 / 0.25)' }}>
-            <Visual v={shot('languages', 'Region and language settings in VibeLoop: English, Hindi, Tamil, Telugu, Kannada, Malayalam, Marathi and Bengali')} />
+            <Visual v={shot('outbox', 'The VibeLoop Outbox: posts made offline wait here and send themselves when you are back online')} />
           </div>
           <div>
             <span className="eyebrow"><Icon name="globe" size={16} /> Your language</span>
-            <h2 id="lang-title" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginTop: 'var(--s-3)' }}>Made for India, in your language.</h2>
-            <p className="lead" style={{ marginTop: 'var(--s-4)' }}>Pick your app language in Lingo. VibeLoop is designed for Indian users and for everyday mobile networks — anything you create offline waits in your Outbox and sends itself when you're back online.</p>
+            <h2 id="lang-title" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginTop: 'var(--s-3)' }}>Made for India. English first.</h2>
+            <p className="lead" style={{ marginTop: 'var(--s-4)' }}>VibeLoop starts in English. Indian languages come one at a time, each switched on only after a native speaker has reviewed it — never machine translation alone. VibeLoop is designed for Indian users and for everyday mobile networks — anything you create offline waits in your Outbox and sends itself when you're back online.</p>
+            {/* R100 (owner, 2 Dec): English only for launch; a language is listed here only once it is reviewed by a native speaker and switched on. */}
             <ul className="lang-chips" aria-label="App languages">
-              {[['English', 'en'], ['हिन्दी', 'hi'], ['தமிழ்', 'ta'], ['తెలుగు', 'te'], ['ಕನ್ನಡ', 'kn'], ['മലയാളം', 'ml'], ['मराठी', 'mr'], ['বাংলা', 'bn']].map(([l, code]) => <li key={code} lang={code}>{l}</li>)}
+              {LIVE_LANGUAGES.map(([l, code]) => <li key={code} lang={code}>{l}</li>)}
             </ul>
           </div>
         </div>
