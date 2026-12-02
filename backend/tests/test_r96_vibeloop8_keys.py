@@ -27,3 +27,22 @@ def test_admin_value_wins_for_open_jobs(client, admin):
     assert client.post("/jobs", headers=h, json={"title": "Shop helper", "open": True}).status_code == 200
     r = client.post("/jobs", headers=h, json={"title": "Second helper", "open": True})
     assert r.status_code == 429 and "1 open" in r.text, r.text
+
+
+def test_call_sites_agree_with_the_declared_ranges():
+    """vibeloop2: a limit() / _limit() call whose default, min or max differ from SETTINGS would silently win; keep them in step."""
+    import ast, pathlib
+    decl = {s["path"]: (s["default"], s.get("min"), s.get("max")) for s in UA.SETTINGS}
+    bad, n = [], 0
+    for p in pathlib.Path(UA.__file__).parent.rglob("*.py"):
+        for c in ast.walk(ast.parse(p.read_text())):
+            if not isinstance(c, ast.Call): continue
+            name = getattr(c.func, "id", getattr(c.func, "attr", ""))
+            args = c.args[1:] if name == "limit" else c.args[2:] if name == "_limit" else None
+            if not args or len(args) < 4 or not all(isinstance(a, ast.Constant) for a in (args[0], args[2], args[3])): continue
+            path = args[0].value
+            if not isinstance(path, str) or path not in decl: continue
+            n += 1
+            d = args[1].value if isinstance(args[1], ast.Constant) else decl[path][0]
+            if (d, args[2].value, args[3].value) != decl[path]: bad.append((p.name, c.lineno, path, (d, args[2].value, args[3].value), decl[path]))
+    assert n >= 10 and not bad, bad
