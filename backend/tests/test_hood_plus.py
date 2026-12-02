@@ -72,3 +72,20 @@ def test_reputation_badges(client, admin):
 
 def test_erased_with_the_person():
     assert "hoodrules" in E.BY_PERSON and "hoodrsvp" in E.BY_PERSON and E.BY_OWNER.get("hoodevent") == "by"
+
+
+def test_old_events_are_pruned_and_leavers_dont_count(client, admin):
+    on(client, admin); owner, two = u(client, "u1"), u(client, "u2"); tid = _hood(client, owner, two)
+    db = SessionLocal()
+    try:
+        old = M.now_ms() - 40 * 86_400_000
+        db.add(M.KV(ns="hoodevent", key=f"{tid}:hev_old", value={"by": "u1", "title": "Long ago", "at": old, "endAt": old + HOUR}))
+        db.add(M.KV(ns="hoodrsvp", key="hev_old:u2", value={"a": "yes"})); db.commit()
+    finally: db.close()
+    e = client.post(f"/towns/{tid}/events", headers=owner, json={"title": "Next walk", "at": M.now_ms() + 86_400_000}).json()
+    db = SessionLocal()
+    try: assert db.get(M.KV, ("hoodevent", f"{tid}:hev_old")) is None and db.get(M.KV, ("hoodrsvp", "hev_old:u2")) is None
+    finally: db.close()
+    assert client.post(f"/towns/{tid}/events/{e['id']}/rsvp", headers=two, json={"answer": "yes"}).json()["going"] == 1
+    assert client.post(f"/towns/{tid}/leave", headers=two).json()["ok"]
+    assert client.get(f"/towns/{tid}/events", headers=owner).json()["items"][0]["going"] == 0

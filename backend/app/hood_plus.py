@@ -69,8 +69,26 @@ class EventIn(BaseModel):
     place: str | None = Field(default=None, max_length=120); about: str = Field(default="", max_length=1000)
 
 
+KEEP_PAST = 30 * DAY     # ended events stay this long (reputation counts them), then go with their RSVPs
+
+
+def _end(v: dict) -> int: return v.get("endAt") or v.get("at", 0) + 3 * 3_600_000
+
+
 def _events(db: Session, tid: str) -> list[M.KV]:
-    return list(db.scalars(select(M.KV).where(M.KV.ns == "hoodevent", M.KV.key.startswith(f"{tid}:", autoescape=True))))
+    """The Hood's events; those that ended over KEEP_PAST ago are removed here (with their RSVPs), so the rows never pile up."""
+    rows, now = list(db.scalars(select(M.KV).where(M.KV.ns == "hoodevent", M.KV.key.startswith(f"{tid}:", autoescape=True)))), M.now_ms()
+    old = [r for r in rows if not isinstance(r.value, dict) or _end(r.value) < now - KEEP_PAST]
+    for r in old:
+        eid = r.key.split(":", 1)[1]
+        for k in db.scalars(select(M.KV).where(M.KV.ns == "hoodrsvp", M.KV.key.startswith(f"{eid}:", autoescape=True))): db.delete(k)
+        db.delete(r)
+    if old: db.commit()
+    return [r for r in rows if r not in old]
+
+
+def _members(db: Session, tid: str) -> set[str]:
+    return set(db.scalars(select(M.TownMember.user_id).where(M.TownMember.town_id == tid)))
 
 
 def _rsvps(db: Session, eid: str) -> dict[str, str]:
@@ -78,8 +96,9 @@ def _rsvps(db: Session, eid: str) -> dict[str, str]:
 
 
 def _event_json(db: Session, r: M.KV, u: M.User, away: set[str]) -> dict:
-    v = r.value; eid = r.key.split(":", 1)[1]
-    rs = {k: a for k, a in _rsvps(db, eid).items() if k not in away}
+    v = r.value; eid = r.key.split(":", 1)[1]; tid = r.key.split(":", 1)[0]
+    here = _members(db, tid)                                     # people who left the Hood no longer count
+    rs = {k: a for k, a in _rsvps(db, eid).items() if k not in away and k in here}
     return {"id": eid, "title": v["title"], "at": v["at"], "endAt": v.get("endAt"), "place": v.get("place"), "about": v.get("about", ""),
             "mine": v.get("by") == u.id, "rsvp": rs.get(u.id), "going": sum(a == "yes" for a in rs.values()), "maybe": sum(a == "maybe" for a in rs.values())}
 
@@ -89,7 +108,7 @@ def events(tid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     t, _ = _town(db, tid, u, member=False)   # get_town: a closed Hood is 404 to non-members
     from .leaving import away_ids
     now, away = M.now_ms(), away_ids(db, u)
-    rows = [r for r in _events(db, t.id) if isinstance(r.value, dict) and (r.value.get("endAt") or r.value["at"] + 3 * 3_600_000) > now and r.value.get("by") not in away]
+    rows = [r for r in _events(db, t.id) if isinstance(r.value, dict) and _end(r.value) > now and r.value.get("by") not in away]
     return {"items": [_event_json(db, r, u, away) for r in sorted(rows, key=lambda r: r.value["at"])]}
 
 
@@ -129,7 +148,7 @@ class RsvpIn(BaseModel): answer: Literal["yes", "maybe", "no", "clear"]
 @router.post("/towns/{tid}/events/{eid}/rsvp")
 def rsvp(tid: str, eid: str, b: RsvpIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t, _ = _town(db, tid, u); r = _event(db, t, eid)
-    if (r.value.get("endAt") or r.value["at"] + 3 * 3_600_000) <= M.now_ms(): raise HTTPException(409, "This event is over")
+    if _end(r.value) <= M.now_ms(): raise HTTPException(409, "This event is over")
     k = db.get(M.KV, ("hoodrsvp", f"{eid}:{u.id}"), with_for_update=True)
     if b.answer == "clear":
         if k: db.delete(k)
@@ -146,8 +165,8 @@ def reputation(tid: str, uid: str, u: M.User = Depends(current_user), db: Sessio
     if not who or not mem or (uid != u.id and (uid in away_ids(db, u) or gone_for(u, who))): raise HTTPException(404, "Not a member")
     msgs = db.scalar(select(func.count()).select_from(M.TownMessage).join(M.TownChannel, M.TownChannel.id == M.TownMessage.channel_id)
                      .where(M.TownChannel.town_id == t.id, M.TownMessage.sender == uid)) or 0
-    eids = [r.key.split(":", 1)[1] for r in _events(db, t.id)]
-    went = sum(1 for e in eids if (db.get(M.KV, ("hoodrsvp", f"{e}:{uid}")) or M.KV(value={})).value.get("a") == "yes") if eids else 0
+    eids = {r.key.split(":", 1)[1] for r in _events(db, t.id)}   # at most the last 30 days of past events plus upcoming ones
+    went = sum(1 for k in db.scalars(select(M.KV).where(M.KV.ns == "hoodrsvp", M.KV.key.in_([f"{e}:{uid}" for e in eids]))) if (k.value or {}).get("a") == "yes") if eids else 0
     days = max(0, (M.now_ms() - mem.at) // DAY)
     badges = [b for b, ok in (("founder", mem.role == "owner"), ("moderator", mem.role in ("moderator", "admin")), ("regular", msgs >= REGULAR_MSGS),
                               ("oldTimer", days >= OLD_DAYS), ("eventGoer", went >= EVENTS_YES)) if ok]
