@@ -9,8 +9,8 @@ NAMES = ("stage", "tiles", "aura")
 DEFAULT = {"stage": False, "tiles": False, "aura": False, "default": "stage", "userChoice": True}
 
 
-def _t(primary, secondary, accent, bg, surface, ink, nav, border, dark, **kw):
-    return {"primary": primary, "secondary": secondary, "accent": accent, "bg": bg, "surface": surface, "ink": ink, "navStyle": nav, "radius": "round", "density": "comfy",
+def _t(primary, secondary, accent, bg, surface, ink, nav, border, dark, radius="round", type=None, **kw):
+    return {"primary": primary, "secondary": secondary, "accent": accent, "bg": bg, "surface": surface, "ink": ink, "navStyle": nav, "radius": radius, "density": "comfy", **({"type": type} if type else {}),
             "border": border, "dark": dark, **kw}
 
 
@@ -18,13 +18,13 @@ _D_STAGE = {"bg": "#06070D", "surface": "#14172A", "card": "#14172A", "ink": "#F
 _D_TILES = {"bg": "#0A0B10", "surface": "#181A24", "card": "#181A24", "ink": "#F4F5FA", "border": "#262B4A"}
 _D_AURA = {"bg": "#0B0A1C", "surface": "#1D1B36", "card": "#1D1B36", "ink": "#F6F5FF", "border": "#37345A"}
 LOOKS = {
-    "stage": {"social": _t("#2746E8", "#4A35C9", "#E5488A", "#F4F5F9", "#FFFFFF", "#0B0F22", "dock", "#D9DDEA", _D_STAGE, tertiary="#1B2A7A"),
-              "chat": _t("#173B66", "#0E7C86", "#19A79B", "#F4F5F9", "#FFFFFF", "#0B0F22", "dock", "#D9DDEA", _D_STAGE)},
+    "stage": {"social": _t("#2746E8", "#4A35C9", "#E5488A", "#F4F5F9", "#FFFFFF", "#0B0F22", "dock", "#D9DDEA", _D_STAGE, radius="round", type={"headingWeight": 800, "scale": 1.0}, tertiary="#1B2A7A"),
+              "chat": _t("#173B66", "#0E7C86", "#19A79B", "#F4F5F9", "#FFFFFF", "#0B0F22", "dock", "#D9DDEA", _D_STAGE, radius="round", type={"headingWeight": 800, "scale": 1.0})},
     # 2 Tiles (29 Nov picture): bold tiles in electric blue with a lime accent
-    "tiles": {"social": _t("#2442EC", "#12152A", "#5A7A00", "#ECEEF3", "#FFFFFF", "#10131F", "dock", "#DADDE6", _D_TILES, tertiary="#1B2A7A"),
-              "chat": _t("#1B3FD6", "#0A6B74", "#19A79B", "#ECEEF3", "#FFFFFF", "#10131F", "dock", "#DADDE6", _D_TILES)},
-    "aura": {"social": _t("#4A3FD0", "#7B3FC4", "#C2408F", "#EEF0FB", "#FAFAFF", "#14122B", "pill", "#D5D6EE", _D_AURA, tertiary="#2B4FC0"),
-             "chat": _t("#1F5F8B", "#0B7A78", "#19A79B", "#EAF4F8", "#FAFDFF", "#10202B", "pill", "#CFE0E8", {**_D_AURA, "bg": "#08141B", "surface": "#14252E", "card": "#14252E", "border": "#2C4450"})},
+    "tiles": {"social": _t("#2442EC", "#12152A", "#5A7A00", "#ECEEF3", "#FFFFFF", "#10131F", "dock", "#DADDE6", _D_TILES, radius="soft", type={"headingWeight": 900, "scale": 1.08}, tertiary="#1B2A7A"),
+              "chat": _t("#1B3FD6", "#0A6B74", "#19A79B", "#ECEEF3", "#FFFFFF", "#10131F", "dock", "#DADDE6", _D_TILES, radius="soft", type={"headingWeight": 900, "scale": 1.08})},
+    "aura": {"social": _t("#4A3FD0", "#7B3FC4", "#C2408F", "#EEF0FB", "#FAFAFF", "#14122B", "pill", "#D5D6EE", _D_AURA, radius="round", type={"headingWeight": 600, "bodyWeight": 400, "scale": 0.97}, tertiary="#2B4FC0"),
+             "chat": _t("#1F5F8B", "#0B7A78", "#19A79B", "#EAF4F8", "#FAFDFF", "#10202B", "pill", "#CFE0E8", {**_D_AURA, "bg": "#08141B", "surface": "#14252E", "card": "#14252E", "border": "#2C4450"}, radius="round", type={"headingWeight": 600, "bodyWeight": 400, "scale": 0.97})},
 }
 
 
