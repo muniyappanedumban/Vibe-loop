@@ -31,6 +31,7 @@ services:
       OTP_SECRET: ${OTP_SECRET:?set OTP_SECRET}
       MASTER_KEY: ${MASTER_KEY:?set MASTER_KEY}
       AI_HASH_KEY: ${AI_HASH_KEY:-}   # staging runs ENV=dev (dev fallback); set it to test prod-like behaviour
+      TRUST_BLOB_DIR: /var/lib/vibeloop/trust   # R123 ID files: own volume outside the code tree, not in the nightly backup (kept <= trust.docFileKeepDays)
       PII_INDEX_KEY: ${PII_INDEX_KEY:-}   # R113: same as above
       CORS_ORIGINS: https://${ADMIN_HOST}
       PUBLIC_API_URL: https://${API_HOST}   # absolute links (sandbox checkout, media) never derived from request headers
@@ -49,7 +50,7 @@ services:
       NO_HEALTH: ${NO_HEALTH:-1}            # 1: Lifecard, Fitpair, Mood Weather, Check-in Circle, Habit Buddies off
       NO_LIFEREEL: ${NO_LIFEREEL:-1}        # 1: LifeReel off, shared ones too
     command: ["sh", "-c", "alembic upgrade head && exec gunicorn app.main:app -c gunicorn.conf.py"]
-    volumes: ["media:/var/lib/vibeloop/media", "db-backups:/backups:ro"]   # backups read-only: Admin → Vitals shows the newest dump
+    volumes: ["trust-data:/var/lib/vibeloop/trust", "media:/var/lib/vibeloop/media", "db-backups:/backups:ro"]   # backups read-only: Admin → Vitals shows the newest dump
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -83,4 +84,4 @@ services:
     healthcheck: { test: ["CMD", "valkey-cli", "ping"], interval: 5s, retries: 30 }
     restart: unless-stopped
 
-volumes: { caddy-data: {}, media: {}, pg: {}, db-backups: {}, web-data: {} }
+volumes: { caddy-data: {}, media: {}, pg: {}, db-backups: {}, web-data: {}, trust-data: {} }
