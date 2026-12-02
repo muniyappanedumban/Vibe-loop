@@ -22,7 +22,6 @@ from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
 from .security import current_user, audit
-from .config import JWT_SECRET
 from . import watermark as WM
 
 router = APIRouter()
@@ -30,11 +29,17 @@ DL_TTL = 300
 KINDS = ("clean", "uhd", "repost")
 SKU = {"clean": "downloads.watermark_free_download", "uhd": "downloads.uhd_download", "repost": "downloads.watermark_free_repost"}
 
+
+def _mk() -> bytes:
+    """The media-link key, read at call time (R23 LOW-1: never JWT_SECRET)."""
+    from . import config as _c
+    return _c.MEDIA_LINK_KEY.encode()
+
 def _kv(db, ns, key, default):
     r = db.get(M.KV, (ns, key)); return dict(r.value) if r else default
 
 def dl_sig(name: str, exp: int) -> str:
-    return hmac.new(JWT_SECRET.encode(), f"dl:{name}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+    return hmac.new(_mk(), f"dl:{name}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
 
 def ent_key(uid: str, pid: str, item: int) -> str: return f"{uid}:{pid}:{item}"
 

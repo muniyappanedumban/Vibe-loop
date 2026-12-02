@@ -13,7 +13,7 @@ from .db import get_db
 from . import models as M
 from .security import current_user, audit
 from .ratelimit import write_limit
-from .config import JWT_SECRET, MEDIA_LINK_TTL_SEC, STORE_LINK_TTL_SEC
+from .config import MEDIA_LINK_TTL_SEC, STORE_LINK_TTL_SEC
 
 MEDIA_DIR = os.environ.get("MEDIA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "media"))
 os.makedirs(MEDIA_DIR, exist_ok=True)
@@ -23,6 +23,12 @@ MAX_BYTES = 5 * 1024 * 1024        # images
 MAX_VIDEO_BYTES = 50 * 1024 * 1024  # videos
 MAGIC = [(b"\xff\xd8\xff", "image/jpeg", "jpg"), (b"\x89PNG\r\n\x1a\n", "image/png", "png"), (b"GIF87a", "image/gif", "gif"), (b"GIF89a", "image/gif", "gif")]
 router = APIRouter()
+
+
+def _mk() -> bytes:
+    """The media-link key, read at call time (R23 LOW-1: never JWT_SECRET)."""
+    from . import config as _c
+    return _c.MEDIA_LINK_KEY.encode()
 
 def sniff(head: bytes):
     for sig, mime, ext in MAGIC:
@@ -75,18 +81,19 @@ def _eq(a: str | None, b: str) -> bool:
     return hmac.compare_digest((a or "").encode("utf-8", "replace"), b.encode())
 
 def _media_sig(name: str, exp: int) -> str:
-    return hmac.new(JWT_SECRET.encode(), f"media:{name}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+    return hmac.new(_mk(), f"media:{name}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
 
 def window_end(ttl: int) -> int:
     """The end of the current window: the same link for everybody in it (so a phone's cache can keep it). Lives at least ttl/4 and at most 1.25 × ttl."""
     ttl = max(60, int(ttl)); now = int(time.time()); end = (now // ttl + 1) * ttl
     return end + ttl if end - now < ttl // 4 else end      # less than a quarter left: the next window, so a link lives at least ttl/4 and at most 1.25 × ttl
 
-GROUP_LINK_TTL_SEC = 300   # R23 (c): a group file's link lives one 5-minute window, and is checked against the member list at every opening
+GROUP_LINK_TTL_SEC = 300   # R23 (c): a group file's link lives one 5-minute window, and is checked against the member list at every opening.
+#   Keep it a few minutes at most (vibeloop5 LOW-2): the link is bound to the member, not to the sign-in, so whoever they pass it to can open it until then.
 
 
 def _grp_sig(name: str, viewer: str, conv: str, exp: int) -> str:
-    return hmac.new(JWT_SECRET.encode(), f"grp:{name}:{viewer}:{conv}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+    return hmac.new(_mk(), f"grp:{name}:{viewer}:{conv}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
 
 
 def members_only(db: Session | None) -> bool:
@@ -126,7 +133,7 @@ def signed_attachment(att: dict | None, ttl: int | None = None, db: Session | No
 def _scan_sig(name: str, exp: int) -> str:
     """Scanner-only link (Admin → Plugs "scanner"): may read media that is still held for its safety check. A chat/snap
     signature never can — those keep the hold."""
-    return hmac.new(JWT_SECRET.encode(), f"scan:{name}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+    return hmac.new(_mk(), f"scan:{name}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
 
 def scan_link(name: str, ttl_sec: int = 600) -> str:
     exp = int(time.time()) + ttl_sec
@@ -134,7 +141,7 @@ def scan_link(name: str, ttl_sec: int = 600) -> str:
 
 SNAP_TTL_SEC = 60
 def _snap_sig(name: str, exp: int) -> str:
-    return hmac.new(JWT_SECRET.encode(), f"snap:{name}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+    return hmac.new(_mk(), f"snap:{name}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
 
 def own_snap_link(url: str) -> str | None:
     """The sender's own Zap, for showing it in their chat: a snap signature (the only kind view-once media takes), as long as an attachment's link lives."""

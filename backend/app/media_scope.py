@@ -15,6 +15,12 @@ VIEW_TTL_SEC = 300      # a viewer link: one window of 5 minutes
 EVERYONE, AUDIENCE, NONE = "everyone", "audience", "none"
 
 
+
+def _mk() -> bytes:
+    """The media-link key, read at call time (R23 LOW-1: never JWT_SECRET)."""
+    from . import config as _c
+    return _c.MEDIA_LINK_KEY.encode()
+
 def _mid(url) -> str | None:
     if not isinstance(url, str) or not url.startswith("/media/"): return None
     return url[7:].split("?")[0].split(".")[0] or None
@@ -129,8 +135,7 @@ def _narrow_now(db: Session, ctx, instances) -> None:
 
 # ---------- viewer-bound links ----------
 def _sig(name: str, viewer: str, exp: int) -> str:
-    from .config import JWT_SECRET
-    return hmac.new(JWT_SECRET.encode(), f"view:{name}:{viewer}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+    return hmac.new(_mk(), f"view:{name}:{viewer}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
 
 
 def viewer_links(db: Session, url, viewer_id: str | None):
