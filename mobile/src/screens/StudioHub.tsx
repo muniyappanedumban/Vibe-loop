@@ -1,6 +1,7 @@
 // Studio hub (STUDIO-029): one place for every creative tool, grouped like the owner's Studio map. Tools that don't exist
 // yet are shown as "coming soon" — never as working buttons.
 import { t as $t } from '../lib/config';
+import { remarkFor } from '../lib/remarks';
 import React from 'react';
 import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -11,7 +12,7 @@ type Tool = { title: string; sub: string; icon: any; route?: string; soon?: bool
 const SOON = <Tag label={$t("app.screens.StudioHub.soon", "SOON")} color={C.inkSoft} bg={C.track} />;
 
 export function StudioHub({ navigation }: any) {
-  const live = useConfig(c => (c.cfg.screens as any)?.Live !== false); const store = useFeature('store'); const ads = useFeature('ads');
+  const live = useConfig(c => (c.cfg.screens as any)?.Live !== false); const store = useFeature('store'); const ads = useFeature('ads'); const adsRemark = useConfig(c => remarkFor(c.cfg.features as any, (c.cfg as any).remarks, { feature: 'ads' }));   // R114
   const sounds = useFeature('sounds'); const captions = useFeature('autoCaptions'); const editorOn = useConfig(c => (c.cfg.screens as any)?.Editor !== false);
   const groups: [string, Tool[]][] = [
     // HGV2-15 Create hub: one place to start anything. Each entry opens the screen that already makes it (no second
@@ -23,7 +24,7 @@ export function StudioHub({ navigation }: any) {
       { title: 'Hood', sub: 'A community with rooms and rules', icon: 'users', route: 'CreateTown', chat: true },
       { title: 'Live', sub: 'Go live on Glow', icon: 'live', route: live ? 'Live' : undefined, soon: !live },
       { title: 'Kiosk item', sub: 'Sell a preset, zine or guide', icon: 'shop', route: store ? 'Stash' : undefined, soon: !store },
-      { title: 'Ad campaign', sub: 'Promote your business on Glow', icon: 'chart', route: ads ? 'BusinessCampaignNew' : undefined, soon: !ads },
+      { title: 'Ad campaign', sub: !ads && adsRemark ? adsRemark : 'Promote your business on Glow', icon: 'chart', route: ads ? 'BusinessCampaignNew' : undefined, soon: !ads },
       { title: 'Lead form', sub: 'Collect enquiries with consent', icon: 'comment', soon: true },
       { title: 'Job post', sub: 'Hiring on Hush and Glow', icon: 'trophy', soon: true },
       { title: 'Meeting', sub: 'Official meetings and interviews', icon: 'calendar', soon: true },

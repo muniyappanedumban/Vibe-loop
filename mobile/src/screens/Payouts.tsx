@@ -161,7 +161,7 @@ export function Payout({ navigation }: any) {
             if (r.ok) { show('Payout requested · pending admin review'); setTimeout(() => navigation.navigate('Earnings'), 900); } else show(r.reason!, 'err');
           }} />
         </View>
-        <NotReady feature="Bank transfer" why="The payment rail isn't connected, so approved payouts won't move money yet." />
+        <NotReady feature="Bank transfer" why="The payment rail isn't connected, so approved payouts won't move money yet." featureKey="payouts" />
       </Screen>
       {toast}
     </View>

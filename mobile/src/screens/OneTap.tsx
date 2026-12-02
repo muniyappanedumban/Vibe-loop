@@ -5,7 +5,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, LoadState } from '../components/UI';
+import { Screen, Header, Card, Btn, LoadState, Remark } from '../components/UI';
 import { call } from '../lib/api';
 import { addPage, mayAsk, mayForget, nameOf as nameOfRule, namesFrom, OneTapOrder, orderLine, stateWord, total } from '../lib/onetapRules';
 
@@ -44,7 +44,7 @@ export function OneTap() {
   return (
     <Screen>
       <Header title="OneTap" sub={$t("app.screens.OneTap.sub", "Orders from our partner apps")} />
-      {!d || !apps ? <LoadState loading={!err} err={err} onRetry={load} /> : <>
+      {!d || !apps ? <><LoadState loading={!err} err={err} onRetry={load} />{err ? <Remark feature="oneTapOrders" /> : null}</> : <>
         {err ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginBottom: 10 }]}>{`${err} What you see may be old.`}</Text> : null}
         {apps.map(a => (
           <Card key={a.app} style={{ marginBottom: 10 }}>

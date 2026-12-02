@@ -27,3 +27,9 @@ test('money surfaces show the money switch remark (vibeloop5 priority): Money2 o
   const m2 = readFileSync(new URL('../src/screens/Money2.tsx', import.meta.url), 'utf8'), ms = readFileSync(new URL('../src/screens/Memberships.tsx', import.meta.url), 'utf8');
   assert.match(m2, /<Remark feature="money" \/><\/Card><\/Screen>/); assert.match(ms, /<Remark feature="money" style=/);
 });
+
+test('payouts, OneTap and the ads tile carry their switch remark (vibeloop5 list)', () => {
+  const rd = (p: string) => readFileSync(new URL('../src/' + p, import.meta.url), 'utf8');
+  assert.match(rd('screens/Payouts.tsx'), /featureKey="payouts"/); assert.match(rd('screens/OneTap.tsx'), /<Remark feature="oneTapOrders" \/>/);
+  assert.match(rd('screens/StudioHub.tsx'), /sub: !ads && adsRemark \? adsRemark : 'Promote your business on Glow'/);
+});
