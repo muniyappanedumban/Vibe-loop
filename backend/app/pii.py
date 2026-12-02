@@ -46,10 +46,12 @@ def on(db: Session) -> bool:
     """Lookups use the blind index only when BOTH hold: features.piiEncrypted is on (read for the platform, i.e. the BASE layer: a country or
     zone layer setting it is ignored) AND the owner verified full coverage (POST /admin/security/pii/verify). So any staff turning the
     switch on early can't make people unfindable or let the per-email/phone caps pass on un-backfilled rows."""
-    from .config_resolver import resolve
     try:
-        if (resolve(db, None).get("features") or {}).get("piiEncrypted") is not True: return False
-        return db.get(M.KV, VERIFIED) is not None
+        if db.get(M.KV, VERIFIED) is None: return False      # first the owner's verify: one keyed read, no config resolve (cheap on every login)
+        from .config_resolver import BASE
+        base = db.get(M.KV, ("config", "base"))           # the base layer itself, read directly: a sign-in never fills the shared config cache
+        f = ((base.value if base and isinstance(base.value, dict) else {}).get("features") or {})
+        return (f["piiEncrypted"] if "piiEncrypted" in f else BASE["features"].get("piiEncrypted")) is True
     except Exception: return False
 
 
