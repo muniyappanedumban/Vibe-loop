@@ -621,6 +621,17 @@ from sqlalchemy.dialects.postgresql import JSONB
 Index("ix_convs_members_gin", cast(Conv.members, JSONB), postgresql_using="gin")
 Index("ix_chats_members_gin", cast(Chat.members, JSONB), postgresql_using="gin")
 
+# R104 scale (vibeloop2; migration d5e7a9c1b3f4): trigram + tag indexes for search. Expression indexes, so they are written as DDL here too
+# (create_all builds test databases); Alembic's compare skips expression indexes. Skipped quietly where pg_trgm is missing.
+from sqlalchemy import event, DDL
+def _trgm(table, name: str, expr: str):
+    event.listen(table, "after_create", DDL(
+        f"DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm') THEN CREATE INDEX IF NOT EXISTS {name} ON {table.name} USING gin ({expr} gin_trgm_ops); END IF; END $$;"
+    ).execute_if(dialect="postgresql"))
+_trgm(User.__table__, "ix_users_handle_trgm", "lower(handle)"); _trgm(User.__table__, "ix_users_name_trgm", "lower(name)")
+_trgm(Post.__table__, "ix_posts_text_trgm", "lower(text)"); _trgm(Town.__table__, "ix_towns_name_trgm", "lower(name)")
+event.listen(Post.__table__, "after_create", DDL("CREATE INDEX IF NOT EXISTS ix_posts_tags_gin ON posts USING gin ((tags::jsonb) jsonb_path_ops)").execute_if(dialect="postgresql"))
+
 def has_member(col, uid: str):
     """SQL filter: JSON member list contains uid (uses the GIN index above)."""
     return cast(col, JSONB).contains([uid])

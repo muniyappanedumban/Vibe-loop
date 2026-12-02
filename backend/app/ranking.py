@@ -135,7 +135,7 @@ def user_context(db: Session, u: M.User, cfg: dict | None = None) -> dict:
                                                                   SearchHistory.at >= max(since, now - 7 * 86_400_000)))}
     chosen = {str(x).lower() for x in ((u.social or {}).get("interests") or [])}
     ni = {k: set() for k in NI_KINDS.values()}
-    for kind, target in db.execute(select(M.Edge.kind, M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind.in_(list(NI_KINDS.values()))).limit(NI_MAX)).all():   # scale: bounded
+    for kind, target in db.execute(select(M.Edge.kind, M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind.in_(list(NI_KINDS.values()))).order_by(M.Edge.at.desc()).limit(NI_MAX)).all():   # scale: bounded
         ni[kind].add(target.lower() if kind == "ni_topic" else target)
     from .realtime import feature
     dial = ((u.social or {}).get("feedDial") or {}) if feature(db, u, "feedDial") else {}      # switched off: what was saved shapes nothing, as in /feed
