@@ -254,6 +254,8 @@ LAYER_RE = re.compile(r"^(base|country:[A-Z]{2}|zone:[A-Z0-9_-]{1,30}|slab:[a-z0
 # R67 scopes, most general first; a later layer wins: base → country → zone → slab → role → city → device → appver (every one at or below
 # the app's version, lowest first) → plan (the person's active subscription plan, R96) → mode (hush | glow: the surface asking, R96) → lang.
 # A user layer is applied last, per person, and can only turn things OFF (master OFF wins). Nobody without a plan/mode value sees any change.
+# mode comes from the client (vibeloop5 LOW-2): put only comfort limits in a mode: layer, never a security or abuse ceiling. Uploads are
+# held to the section a file is really used in anyway (transfer_limits.upload_cap / fits_section).
 SCOPED = ("role:", "city:", "device:", "appver:", "plan:", "mode:")
 APPVER_RE = re.compile(r"^\d{1,3}(\.\d{1,3}){0,2}$")
 USER_NS = "config_user"   # a person's layer: its own namespace, read by key; saving one never bumps the global version or flushes caches
@@ -476,13 +478,23 @@ def _plan_changes(db, ctx) -> None:
     """Any subscription written anywhere (paid, trial, cancelled, expired, refunded): that person's cached plan goes at once."""
     for x in (*db.new, *db.dirty, *db.deleted):
         if isinstance(x, M.Subscription) and x.user_id:
+            db.info.setdefault("vl_plan_forget", set()).add(x.user_id)
             try: forget_plan(x.user_id)
             except Exception: pass     # the cache is never a reason to fail a payment; the TTL ends it anyway
+
+
+def _plan_committed(db) -> None:
+    """Again after COMMIT (vibeloop5 LOW-1): a request that re-cached the old plan between the flush and the commit is cleared too."""
+    for uid in db.info.pop("vl_plan_forget", set()):
+        try: forget_plan(uid)
+        except Exception: pass
 
 
 from sqlalchemy import event as _sa_event
 from sqlalchemy.orm import Session as _SASession
 _sa_event.listen(_SASession, "after_flush", _plan_changes)
+_sa_event.listen(_SASession, "after_commit", _plan_committed)
+_sa_event.listen(_SASession, "after_rollback", lambda db: db.info.pop("vl_plan_forget", None))
 
 
 def validate_layer(key: str, override, existing: dict) -> str | None:
