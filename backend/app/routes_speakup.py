@@ -282,10 +282,17 @@ def do_action(db: Session, a: M.User, t: M.Ticket, action: str) -> str:
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "User not found")
     if u.role in STAFF_ROLES: raise HTTPException(400, "Staff accounts can't be suspended from Speak Up")
+    mark_suspended(db, u)
     u.suspended = True; u.token_version = (u.token_version or 0) + 1
     from .session_end import drop_tokens; drop_tokens(db, uid)
     from .routes_orbit import end_for; end_for(db, uid)
     return f"suspended {u.handle}"
+
+
+def mark_suspended(db: Session, u: M.User):
+    """R114 (41b78a9dc): every staff suspension sets settings.suspendedAt (the appeal window counts from it); settings read anew under lock first."""
+    from .private_account import fresh_settings; fresh_settings(db, u)
+    u.settings = {**(u.settings or {}), "suspendedAt": M.now_ms()}
 
 @router.patch("/admin/speakup/{tid}")
 def admin_patch(tid: str, b: TicketPatch, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):

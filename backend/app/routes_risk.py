@@ -249,6 +249,8 @@ def resolve(fid: str, b: ResolveIn, a: M.User = Depends(RISK), db: Session = Dep
     elif b.action == "suspend":
         u = db.get(M.User, uid)
         if not u: raise HTTPException(404, "Account not found")
+        from .private_account import fresh_settings; fresh_settings(db, u)
+        u.settings = {**(u.settings or {}), "suspendedAt": M.now_ms()}   # R114 (41b78a9dc): the appeal window counts from it
         u.suspended = True; u.token_version = (u.token_version or 0) + 1; from .session_end import drop_tokens; drop_tokens(db, uid); from .routes_orbit import end_for; end_for(db, uid); L.set_hold(db, uid, True, f"risk:{f.id} suspended", a.handle); f.status = "confirmed"
     elif b.action == "confirm":
         f.status = "confirmed"

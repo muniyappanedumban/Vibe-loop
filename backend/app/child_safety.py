@@ -126,7 +126,11 @@ def report(cid: str, b: Report, a: M.User = Depends(STAFF), _s=Depends(require_s
     st["reports"] = [*st.get("reports", []), {"agency": b.agency, "reference": b.reference.strip(), "by": a.handle, "at": M.now_ms()}]
     kv_put(db, "childsafety", f"case:{cid}", st)
     i.timeline = [*(i.timeline or []), {"at": M.now_ms(), "by": a.handle, "note": f"reported to {AGENCIES[b.agency]}"}]
-    if i.user_id and (u := db.get(M.User, i.user_id)): u.suspended = True   # a reported case suspends the account
+    if i.user_id and (u := db.get(M.User, i.user_id)):   # a reported case suspends the account
+        from .routes_speakup import mark_suspended; mark_suspended(db, u)
+        u.suspended = True; u.token_version = (u.token_version or 0) + 1
+        from .session_end import drop_tokens; drop_tokens(db, u.id)
+        from .routes_orbit import end_for; end_for(db, u.id)      # as every other suspension (test_orbit_minors)
     audit(db, a.handle, "childsafety.report", f"{cid} {b.agency} ref={b.reference.strip()} · {b.reason}"); db.commit(); return _case(db, i)
 
 
