@@ -10,7 +10,8 @@ from . import models as M
 from .security import current_user
 from .routes_chat import get_conv, get_msg, set_state
 
-router = APIRouter()
+from .routes_chat import _unlock
+router = APIRouter(dependencies=[Depends(_unlock)])   # the chat-lock token reaches get_msg (sweep 3)
 HIDE_MAX = 3000
 TIES = 200
 URL_SQL = r"https?://[^[:space:]<>\"']{4,}"   # URL_RE for Postgres

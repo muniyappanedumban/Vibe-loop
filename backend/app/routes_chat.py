@@ -12,7 +12,10 @@ from .ratelimit import write_limit
 from .chat_due import MAX_WAITING, hold, not_sent, shown_at, shown_send_at, waiting_count
 from .v2common import user_json, are_friends, blocked_between, can_message, chat_notice, prof, DAY
 
-router = APIRouter()
+from contextvars import ContextVar
+UNLOCK: ContextVar[str] = ContextVar("vl_chat_unlock", default="")
+async def _unlock(x_private_unlock: str = Header(default="")): UNLOCK.set(x_private_unlock)   # async: set in the request's own context (a sync dependency would set a thrown-away copy)   # get_msg asks the chat lock with it (security sweep 3)
+router = APIRouter(dependencies=[Depends(_unlock)])
 FOLDERS = ("friends", "family", "work", "groups")
 FADES = (None, 3600, 86400, 604800)
 
@@ -101,7 +104,8 @@ def ref_for(db: Session, m: M.ChatMsg, me: M.User, drops: set | None = None):
 def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None, drops: set | None = None) -> dict:
     rep = None
     if m.reply_to and (r := db.get(M.ChatMsg, m.reply_to)):
-        rep = {"id": r.id, "text": "" if r.deleted or r.kind == "viewonce" else r.text[:200], "from": me_id(r.sender, me)}
+        gone = r.deleted or r.kind == "viewonce" or not visible(r, me, M.now_ms())     # sweep 3: a faded or not-yet-sent message isn't quoted
+        rep = {"id": r.id, "text": "" if gone else r.text[:200], "from": me_id(r.sender, me)}
     poll = None
     if m.poll and not m.deleted:
         voters = m.poll.get("voters", {})
@@ -334,7 +338,9 @@ from .receipts import mark_delivered_ids, statuses
 
 class ReadIn(BaseModel): upTo: str = Field(min_length=1, max_length=40)
 @router.post("/conv/{cid}/read")
-def read_upto(cid: str, b: ReadIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def read_upto(cid: str, b: ReadIn, u: M.User = Depends(current_user), db: Session = Depends(get_db), x_private_unlock: str = Header(default="")):
+    c = get_conv(db, cid, u)                                               # sweep 3: a decoy session can't mark a locked chat read
+    from . import private_chats as PCx; PCx.guard(db, u, c, x_private_unlock)
     from .receipts import mark
     return {"ok": True, "at": mark(db, u, cid, b.upTo, "read")}
 
@@ -526,7 +532,7 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
         extra_kw["ref"] = {"type": "peek", "limit": b.viewLimit, "until": (b.sendAt or now) + b.viewForSec * 1000 if b.viewForSec else None}
     if b.replyTo:
         r = db.get(M.ChatMsg, b.replyTo)
-        if not r or r.conv_id != c.id: raise HTTPException(400, "Reply target not in this chat")
+        if not r or r.conv_id != c.id or not visible(r, u, now): raise HTTPException(400, "Reply target not in this chat")
     extra = {"id": b.id} if b.id else {}
     if b.urgent:
         other = next((i for i in c.members if i != u.id), None); t = db.get(M.User, other) if other and not c.group else None
@@ -558,11 +564,23 @@ def grant_media(db: Session, media_id: str, conv_id: str):
     """Chat attachments are private to the conversation: /media serves them only to members (or via a signed link)."""
     if not db.get(M.MediaGrant, (media_id, conv_id)): db.add(M.MediaGrant(media_id=media_id, conv_id=conv_id))
 
+def _may_touch(db: Session, c: M.Conv, u: M.User):
+    """Changing a message (edit, react, vote, pin) in a 1:1 is refused once either has blocked the other (sweep 3)."""
+    others = [i for i in c.members if i != u.id]
+    if c.group or not others: return
+    from .leaving import gone_for
+    if blocked_between(db, u.id, others[0]) or gone_for(u, db.get(M.User, others[0])): raise HTTPException(403, "You can't change messages with this person")   # not "who can message": a chat already open stays usable
+
+
 def get_msg(db: Session, mid: str, u: M.User) -> tuple[M.ChatMsg, M.Conv]:
     m = db.get(M.ChatMsg, mid)
     if not m: raise HTTPException(404, "Message not found")
     c = db.get(M.Conv, m.conv_id)
     if not c or u.id not in c.members or not visible(m, u, M.now_ms()): raise HTTPException(404, "Message not found")
+    if my_state(c, u.id).get("locked"):                                   # sweep 3: a message is no way round its chat's lock
+        from .duress import decoy
+        if decoy(db): raise HTTPException(404, "Message not found")      # a decoy session: the locked chat isn't there
+    from . import private_chats as PCx; PCx.guard(db, u, c, UNLOCK.get())
     return m, c
 
 class EditIn(BaseModel): text: str = Field(min_length=1, max_length=4000)
@@ -576,8 +594,11 @@ def planned_strip(cid: str, u: M.User = Depends(current_user), db: Session = Dep
 
 @router.patch("/messages/{mid}")
 def edit_msg(mid: str, b: EditIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    m, _ = get_msg(db, mid, u)
+    m, c = get_msg(db, mid, u)
     if m.sender != u.id: raise HTTPException(403, "You can only edit your own messages")
+    _may_touch(db, c, u)
+    from .routes_trust import check_message; check_message(db, u, c, b.text)            # sweep 3: an edit passes the same filters as a send
+    from . import group_tools; group_tools.check_send(db, c, u, b.text, False)
     if m.deleted or m.kind not in ("text",) or m.enc: raise HTTPException(409, "This message can't be edited")
     from .chat_due import waiting
     if not_sent(m): raise HTTPException(409, "This message wasn't sent; write it again")
@@ -605,7 +626,7 @@ def delete_msg(mid: str, u: M.User = Depends(current_user), db: Session = Depend
 class ReactIn(BaseModel): moji: int = Field(ge=0, le=10000)
 @router.post("/messages/{mid}/react")
 def react(mid: str, b: ReactIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    m, _ = get_msg(db, mid, u)
+    m, c = get_msg(db, mid, u); _may_touch(db, c, u)
     if m.deleted: raise HTTPException(409, "Message was unsent")
     rs = [r for r in (m.reactions or []) if r["by"] != u.id]
     if not any(r["by"] == u.id and r["moji"] == b.moji for r in (m.reactions or [])): rs.append({"moji": b.moji, "by": u.id, **({"priv": True} if (((u.settings or {}).get("hush") or {}).get("privateReactions")) else {})})
@@ -632,7 +653,10 @@ def star_label(mid: str, b: StarLabelIn, u: M.User = Depends(current_user), db: 
 
 @router.post("/messages/{mid}/pin")
 def pin(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    m, _ = get_msg(db, mid, u)
+    m, c = get_msg(db, mid, u); _may_touch(db, c, u)
+    if c.group:
+        from .routes_groups import can_post
+        if not can_post(c, u.id): raise HTTPException(403, "Only admins can pin in this group")
     if m.deleted: raise HTTPException(409, "Message was unsent")
     m.pinned = not m.pinned; db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
 
@@ -642,6 +666,8 @@ def forward(mid: str, b: ForwardIn, u: M.User = Depends(current_user), db: Sessi
     m, _ = get_msg(db, mid, u)
     if m.deleted or m.kind in ("viewonce", "ping", "system", "snap") or m.enc: raise HTTPException(409, "This message can't be forwarded")
     c = get_conv(db, b.convId, u); check_can_send(db, c, u)
+    from .routes_trust import check_message; check_message(db, u, c, m.text or "")     # sweep 3: a forward passes the target chat's filters
+    from . import group_tools; group_tools.check_send(db, c, u, m.text or "", False)
     if m.kind == "poll": n = add_message(db, c, u, "text", f"Poll: {m.poll['q']}")
     else:
         n = add_message(db, c, u, m.kind, m.text, ref=m.ref, attachment=m.attachment)
@@ -651,7 +677,7 @@ def forward(mid: str, b: ForwardIn, u: M.User = Depends(current_user), db: Sessi
 class VoteIn(BaseModel): option: int = Field(ge=0, le=9)
 @router.post("/messages/{mid}/vote")
 def vote(mid: str, b: VoteIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    m, _ = get_msg(db, mid, u)
+    m, c = get_msg(db, mid, u); _may_touch(db, c, u)
     db.refresh(m, with_for_update=True)          # one vote at a time per poll: no lost votes, no double vote from parallel taps
     if m.kind != "poll" or not m.poll: raise HTTPException(400, "Not a poll")
     if b.option >= len(m.poll["options"]): raise HTTPException(400, "Unknown option")
