@@ -1,0 +1,17 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { istToMs, msToIst, scheduleProblem } from '../src/schedules.ts';
+
+test('India time round trip', () => {
+  const ms = Date.UTC(2026, 11, 4, 14, 30); assert.equal(msToIst(ms), '2026-12-04T20:00'); assert.equal(istToMs('2026-12-04T20:00'), ms);
+  assert.equal(msToIst(null), ''); assert.equal(istToMs(''), null);
+});
+
+test('the same checks as the server, before saving', () => {
+  const ok = { key: 'night', feature: 'live', on: false, startAt: 1, endAt: 2 };
+  assert.equal(scheduleProblem([ok]), null);
+  assert.match(scheduleProblem([ok, { ...ok }])!, /unique/);
+  assert.match(scheduleProblem([{ ...ok, key: 'Bad Key' }])!, /unique/);
+  assert.match(scheduleProblem([{ ...ok, endAt: 1 }])!, /after/);
+  assert.equal(scheduleProblem([{ ...ok, endAt: null }]), null);
+});

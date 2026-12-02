@@ -1,0 +1,19 @@
+// Scheduled switches (FeatureSchedules page): pure helpers, mirroring the server's checks in feature_schedule.put_items (test/schedules.test.ts).
+export type Sched = { key: string; feature: string; on: boolean; startAt: number; endAt?: number | null; zones?: string[]; note?: string };
+const IST = 330 * 60_000;
+export const msToIst = (ms?: number | null) => (ms ? new Date(ms + IST).toISOString().slice(0, 16) : '');
+export const istToMs = (v: string): number | null => (v ? Date.parse(v + ':00Z') - IST : null);
+
+/** What the server would refuse, said before saving; null when fine. */
+export function scheduleProblem(rows: Sched[]): string | null {
+  if (rows.length > 100) return 'Up to 100 schedules';
+  const seen = new Set<string>();
+  for (const r of rows) {
+    if (!/^[a-z0-9_-]{2,30}$/.test(r.key) || seen.has(r.key)) return `Each schedule needs a unique name (a-z, 0-9, - _): "${r.key}"`;
+    seen.add(r.key);
+    if (!r.feature) return `${r.key}: pick a feature`;
+    if (r.endAt != null && r.endAt <= r.startAt) return `${r.key}: "until" must be after "from"`;
+    if ((r.note ?? '').length > 200) return `${r.key}: note up to 200 characters`;
+  }
+  return null;
+}
