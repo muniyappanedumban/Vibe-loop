@@ -383,13 +383,13 @@ export function ChatRoom({ navigation, route }: any) {
             </View></CollapsibleSection>
           </View>) : null}</Mo>
         <Text style={[ct.small, { textAlign: 'center', marginBottom: S.xs }]}>{chatWords(said)}</Text>
-        <Mo motionKey="hush.r72_hush_messages_composer_grow_smooth" trigger={txt.split('\n').length} style={s.composer}>
+        <View style={s.composer}>
           <Pressable accessibilityRole="button" onPress={() => setAttach(!attach)} style={s.round} accessibilityLabel={$t("app.chat.screens.Chats.attach", "Attach")}><ChatIcon name="plus" size={20} color={CC.ink} /></Pressable>
           {mode !== 'poll' ? <TextInput value={txt} onChangeText={onType} placeholder={voice.on ? 'Recording… release to send' : c.request && msgs.some(m => m.from === 'me') ? 'Waiting for them to accept…' : 'Message'} placeholderTextColor="#94A9AD" style={[s.input, { fontSize: 15 * fs }]} multiline={!hp.enterToSend} returnKeyType={hp.enterToSend ? 'send' : 'default'} blurOnSubmit={false} onSubmitEditing={hp.enterToSend ? () => { if (txt.trim()) send(); } : undefined} accessibilityLabel={$t("app.chat.screens.Chats.message", "Message")} /> : <View style={{ flex: 1 }} />}
           {copyOn && !txt ? <Pressable accessibilityRole="button" onPress={() => Clipboard.getStringAsync().then(t => t && setTxt(t.slice(0, 4000)))} style={s.round} accessibilityLabel={$t("app.chat.screens.Chats.paste", "Paste")}><ChatIcon name="clip" size={18} color={CC.ink} /></Pressable> : null}
           {polishOn && txt.trim().length > 3 ? <Pressable accessibilityRole="button" onPress={() => { const p = polish(txt); if (!p.changes) show('Looks good already'); else { setTxt(p.text); show(`Polished · ${p.changes} fix${p.changes > 1 ? 'es' : ''}`); } }} style={s.round} accessibilityLabel={$t("app.chat.screens.Chats.quick_polish", "Quick Polish")}><ChatIcon name="spark" size={18} color={CC.teal} /></Pressable> : null}
           <Pressable onPress={txt.trim() || mode === 'poll' || !voiceOn ? send : () => show('Hold to record a voice note')} onLongPress={!txt.trim() && mode !== 'poll' && voiceOn && Platform.OS !== 'web' ? voice.start : undefined} onPressOut={() => voice.on && voice.stop(true)} delayLongPress={250} accessibilityLabel={txt.trim() ? 'Send' : 'Send or hold for voice note'} accessibilityRole="button"><LinearGradient colors={voice.on ? ['#E5484D', '#E5484D'] as any : theme} style={s.send}><Mo motionKey="hush.r72_hush_messages_send_button_morph" trigger={!!txt.trim()}><ChatIcon name={txt.trim() || mode === 'poll' ? 'send' : 'mic'} size={20} color="#fff" fill="rgba(255,255,255,.3)" /></Mo></LinearGradient></Pressable>
-        </Mo>
+        </View>
       </View>
       {shield ? <Fx on={moBlock} kind="stamp" style={{ position: 'absolute', top: 110, alignSelf: 'center' }}><ChatIcon name="shield" size={34} color={CC.teal} /></Fx> : null}{keyTurn ? <Fx on={moKey} kind="spin" trigger={keyTurn} style={{ position: 'absolute', top: 110, alignSelf: 'center' }}><ChatIcon name="key" size={30} color={CC.coral} /></Fx> : null}{toast}{viewer.viewer}
     </KeyboardAvoidingView>
