@@ -6,7 +6,7 @@ listed; a name put into a variable and then into an f-string; calls through obje
 import ast
 import pathlib
 
-RULES = {"gone_for", "hidden_from", "leaving", "leaving_ids", "away_ids", "removed", "can_see", "viewable_post", "Viewer", "can_view", "profile_owner", "hidden_private", "no_sale"}
+RULES = {"gone_for", "hidden_from", "leaving", "leaving_ids", "away_ids", "removed", "can_see", "viewable_post", "Viewer", "can_view", "profile_owner", "hidden_private", "no_sale", "Leaving"}   # Leaving: leaving.Leaving, the list asked about the people in hand (vibeloop8, scale)
 IN_ADDONS = {"blocked_between", "blocked_ids", "blocked_set"}      # leaving's own there (the imports are looked at); in core files they know nothing of leaving and don't count
 
 SHOW = {"user_json", "creator_json", "who", "person_json"}

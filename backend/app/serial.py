@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 from . import models as M
 from .post_edit import edit_json, media_json
 from .score import loop_score
+from .leaving import Leaving
 
 def reactor(r: M.Reaction) -> str:
     """Who reacted, as far as it may be said: the member, or for an anonymous one a label that is the same for that person within this Loop (so people can be counted),
@@ -27,7 +28,7 @@ def reactions_json(l: M.Loop, rs: list, viewer: str | None, away: set = frozense
 def loop_json(db: Session, l: M.Loop, rs: list | None = None, away: set | None = None, viewer: str | None = None) -> dict:
     """away: a leaving.Leaving the caller shares across many loops (PERF-2: /bootstrap stays flat), or a set."""
     from .routes_loop_extras import live_members
-    if away is None: away = __import__("app.leaving", fromlist=["Leaving"]).Leaving(db)
+    if away is None: away = Leaving(db)
     if rs is None: rs = db.scalars(select(M.Reaction).where(M.Reaction.loop_id == l.id).order_by(M.Reaction.at)).all()
     if hasattr(away, "load"): away.load([m["id"] for m in live_members(l)] + [r.member_id for r in rs])   # the copied name in Loop.members is filtered where it is shown; the row stays, so cancelling brings it back
     return {"id": l.id, "title": l.title, "template": l.template, "sizeLimit": l.size_limit, "minScore": l.min_score, "windowHours": l.window_hours,
@@ -132,7 +133,7 @@ def comments_visible(post_ids: list, me: M.User):
 def authors_for(db: Session, ids: set, me: M.User, away: set | None = None) -> dict:
     """Labels for these people as `me` may see them, in ONE query: nobody suspended (that includes self-deactivated), nobody blocked by
     me or blocking me. Their ids already travel with posts and comments; their name and photo don't."""
-    if away is None: away = __import__("app.leaving", fromlist=["Leaving"]).Leaving(db)
+    if away is None: away = Leaving(db)
     if hasattr(away, "load"): away.load(ids)
     ids = {i for i in ids if i not in away}   # away: a Leaving (or set) from the caller; somebody leaving is gone for everyone else (integ: leaving/gone_for)
     if not ids: return {}
@@ -141,7 +142,7 @@ def authors_for(db: Session, ids: set, me: M.User, away: set | None = None) -> d
 def preload_posts(db: Session, posts: list, me: M.User | None = None) -> dict:
     """3 queries for any number of posts (reaction counts, inline comments via window function, comment totals) — no N+1."""
     ids = [p.id for p in posts]
-    out = {"reacts": {}, "comments": {}, "ccount": {}, "hide": set(), "authors": {}, "away": __import__("app.leaving", fromlist=["Leaving"]).Leaving(db)}
+    out = {"reacts": {}, "comments": {}, "ccount": {}, "hide": set(), "authors": {}, "away": Leaving(db)}
     if not ids: return out
     for pid, k, n in db.execute(select(M.PostReaction.post_id, M.PostReaction.key, func.count()).where(M.PostReaction.post_id.in_(ids)).group_by(M.PostReaction.post_id, M.PostReaction.key)):
         out["reacts"].setdefault(pid, {})[k] = n
