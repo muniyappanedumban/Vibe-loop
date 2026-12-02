@@ -20,6 +20,7 @@ import { MediaTray } from '../components/MediaTray';
 import { LocationPicker, PickedPlace } from '../components/LocationPicker';
 import { useMediaTray, fromApiEdit } from '../lib/media';
 import { useFeature, useLimit, useDefaults, useConfig } from '../lib/config';
+import { useMyLockTiers } from '../lib/membersPosts'; import { offerMembers, membersBody } from '../lib/membersPostsRules';
 import { Media } from '../components/Lens';
 import { EditedMedia } from '../components/EditedMedia';
 import { VideoClip } from '../components/VideoClip';
@@ -126,13 +127,13 @@ function CoverPicker({ postId, mediaUrl }: { postId: string; mediaUrl: string })
 
 export function EditPost({ navigation, route }: any) {
   const id: string = route?.params?.id ?? ''; const { toast, show } = useToast(); const [savedN, setSavedN] = useState(0);
-  const [p, setP] = useState<Post | null>(null); const [text, setText] = useState(''); const [place, setPlace] = useState(''); const [audience, setAudience] = useState<'public' | 'circle' | 'quiet'>('public');
+  const [p, setP] = useState<Post | null>(null); const [text, setText] = useState(''); const [place, setPlace] = useState(''); const [audience, setAudience] = useState<'public' | 'circle' | 'quiet' | 'members'>('public'); const [minTier, setMinTier] = useState<string | null>(null); const myTiers = useMyLockTiers(); const membersOk = useConfig(s => offerMembers(s.cfg.features as any, myTiers)); /* R105 (OFF) */
   const [locOpen, setLocOpen] = useState(false); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const maxPhotos = useLimit('maxPhotosPerPost', 10); const vidMax = useLimit('postVideoMaxSec', 60); const tray = useMediaTray(maxPhotos);
   const darkroomOn = useFeature('darkroom'); const glow = useDefaults()?.glow;
   useEffect(() => {
     call<Post>('GET', `/posts/${encodeURIComponent(id)}`).then(async x => {
-      setP(x); setText(x.text); setPlace(x.place ?? ''); setAudience((x.audience as any) ?? 'public');
+      setP(x); setText(x.text); setPlace(x.place ?? ''); setAudience((x.audience as any) ?? 'public'); setMinTier((x as any).minTier ?? null);
       const list = x.media?.length ? x.media : x.mediaUrl ? [{ url: x.mediaUrl, kind: (x.mediaKind === 'video' ? 'video' : 'image') as 'image' | 'video' }] : [];
       const sized = await Promise.all(list.map(m => new Promise<{ w?: number; h?: number }>(res => m.kind === 'image' ? Image.getSize(mediaUri(m.url)!, (w, h) => res({ w, h }), () => res({})) : res({}))));
       tray.addRemote(list.map((m, i) => ({ url: m.url, uri: mediaUri(m.url)!, kind: m.kind, width: sized[i].w, height: sized[i].h, edit: fromApiEdit(x.canvas?.photos?.[i]) })));
@@ -145,7 +146,7 @@ export function EditPost({ navigation, route }: any) {
     if (tray.isLocked()) return;
     setBusy(true); const release = tray.hold();
     try {
-      const body: any = { text: text.trim(), place: place || null, audience };
+      const body: any = { text: text.trim(), place: place || null, ...membersBody(audience === 'members' && !membersOk ? 'circle' : audience, minTier, myTiers) };   // R105: never keep 'members' once it's switched off
       if (hasMedia) { const urls = await tray.uploadAll(); body.media = urls.map(url => ({ url })); if (darkroomOn) body.photos = tray.apiEdits() ?? []; }
       const np = await call<Post>('PATCH', `/posts/${p!.id}`, body);
       // vlq #377: the feed shows this Drop from the server list too — keep the edited copy in the store so every list refreshes
@@ -172,7 +173,8 @@ export function EditPost({ navigation, route }: any) {
             <Row icon="pin" title={place || 'Add location'} sub={place ? 'Tap to change or remove' : 'Optional'} onPress={() => setLocOpen(true)} />
           </Card>
           <Text style={[T.tiny, { marginTop: S.lg, marginBottom: 8 }]}>{$t("app.screens.PostMedia.who_can_see_it", "WHO CAN SEE IT")}</Text>
-          <Segmented options={[{ key: 'public', label: 'Everyone' }, { key: 'circle', label: 'Circle' }, { key: 'quiet', label: 'Only me' }]} value={audience} onChange={setAudience} />
+          <Segmented options={[{ key: 'public', label: 'Everyone' }, { key: 'circle', label: 'Circle' }, { key: 'quiet', label: 'Only me' }, ...(membersOk ? [{ key: 'members', label: $t("app.r105.members", "Members") }] : [])]} value={audience === 'members' && !membersOk ? 'circle' : audience} onChange={(k: string) => setAudience(k as typeof audience)} />
+          {audience === 'members' && membersOk ? <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 8 }}><Chip label={$t("app.r105.any_member", "Any member")} active={!minTier} onPress={() => setMinTier(null)} />{myTiers.map(t => <Chip key={t.id} label={`${t.name}+`} active={minTier === t.id} onPress={() => setMinTier(t.id)} />)}</View> : null}
           <Mo motionKey="glow.r72_glow_feed_edit_saved_shimmer" trigger={savedN}><Btn title={busy ? 'Saving…' : 'Save changes'} icon="check" disabled={busy} onPress={save} style={{ marginTop: S.xl }} /></Mo>
           <LocationPicker visible={locOpen} onClose={() => setLocOpen(false)} current={place ? { place, lat: null, lng: null, approximate: true } : null} onPick={(x: PickedPlace | null) => setPlace(x?.place ?? '')} />
         </>)}
