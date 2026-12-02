@@ -114,6 +114,16 @@ def tags(db: Session, u: M.User, q: str, limit: int) -> list[dict]:
     return [{"tag": f"#{r[0]}", "posts": r[1]} for r in rows[:limit]]
 
 
+def _seen(db: Session, u: M.User) -> tuple[set, set]:
+    """can_see()'s two preloads, once per request (scale suite: one author and one follow lookup per candidate was an N+1)."""
+    ck = ("vl_search_seen", u.id)
+    if ck not in db.info:
+        from .routes_feed import my_circles
+        from .routes_v6 import hidden_private
+        db.info[ck] = (my_circles(db, u), hidden_private(db, u))
+    return db.info[ck]
+
+
 def tag_posts(db: Session, u: M.User, tag: str, limit: int) -> list[M.Post]:
     t = tag_norm(tag)
     hide = away_ids(db, u)
@@ -122,7 +132,8 @@ def tag_posts(db: Session, u: M.User, tag: str, limit: int) -> list[M.Post]:
                         .order_by(M.Post.at.desc()).limit(limit * 3)).all()
     from .content_prefs import active, post_blocked
     prefs = active(db, u, "glow")
-    return [p for p in cands if t in {tag_norm(x) for x in (p.tags or [])} and can_see(db, p, u) and not post_blocked(prefs, p)][:limit]
+    circles, hid = _seen(db, u)
+    return [p for p in cands if t in {tag_norm(x) for x in (p.tags or [])} and can_see(db, p, u, circles, hid) and not post_blocked(prefs, p)][:limit]
 
 
 def text_posts(db: Session, u: M.User, q: str, limit: int) -> list[M.Post]:
@@ -136,7 +147,8 @@ def text_posts(db: Session, u: M.User, q: str, limit: int) -> list[M.Post]:
                        .order_by(*order).limit(limit * 3)).all()
     from .content_prefs import active, post_blocked
     prefs = active(db, u, "glow")
-    return [p for p in cands if can_see(db, p, u) and not post_blocked(prefs, p)][:limit]
+    circles, hid = _seen(db, u)
+    return [p for p in cands if can_see(db, p, u, circles, hid) and not post_blocked(prefs, p)][:limit]
 
 
 def loops(db: Session, u: M.User, q: str, limit: int) -> list[M.Loop]:

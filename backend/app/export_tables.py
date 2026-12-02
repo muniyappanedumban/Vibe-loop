@@ -250,7 +250,7 @@ TWO = {t: {side: cols.split() for side, cols in v.items()} for t, v in {
     "follow_requests": {"from_id": "to_id status"}, "friend_requests": {"from_id": "to_id status"}, "friends": {"user_id": "friend_id close bestie since"},
     "kudos": {"from_id": "kind note"}, "mood_mutes": {"user_id": "muted_id"}, "orbit_shares": {"owner_id": "viewer_id precision started_at ended_at"}}.items()}
 
-STAFF = {"ui_layouts", "assessment_items"}   # made at work, not about the person
+STAFF = {"ui_layouts"}   # made at work, not about the person
 
 
 def classified() -> set: return set(OWN) | set(TWO) | STAFF
