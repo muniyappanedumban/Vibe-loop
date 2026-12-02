@@ -187,3 +187,7 @@ Object.assign(ADDON_SCREENS, { GameLudo, GameCarrom, GameChess, GameGilliDanda, 
 // R67: the person's own receipts (/me/invoices)
 import { MyReceipts, MyReceipt } from '../MyReceipts';
 Object.assign(ADDON_SCREENS, { MyReceipts, MyReceipt });
+// CAT10K M086 wellbeing extras: focus streak, weekly balance, mindful pause (R114 port)
+import { Balance } from '../Balance';
+Object.assign(ADDON_SCREENS, { Balance });
+ADDON_ENTRIES.push({ route: 'Balance', title: 'Balance', sub: 'Focus streak, weekly balance, mindful pause', icon: 'spark', module: 'glow' } as any);
