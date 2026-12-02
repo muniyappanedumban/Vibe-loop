@@ -34,7 +34,7 @@ Stored in KV glow/discovery — no migration.
 """
 from typing import Literal
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
@@ -115,7 +115,7 @@ def pulse(state: str | None = Query(None, pattern=r"^[A-Za-z]{2,3}$"), u: M.User
     return {"state": st, "windowHours": cfg["windowHours"], "finite": True, "items": items}
 
 class MomentIn(BaseModel):
-    startSec: float; endSec: float | None = None
+    startSec: float = Field(ge=0, le=86_400, allow_inf_nan=False); endSec: float | None = Field(default=None, ge=0, le=86_400, allow_inf_nan=False)   # sweep: NaN/inf were a 500
 
 @router.post("/posts/{pid}/moment")
 def moment(pid: str, b: MomentIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

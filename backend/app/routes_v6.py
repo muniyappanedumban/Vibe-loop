@@ -102,6 +102,7 @@ class SparkReplyIn(BaseModel):
     template: str | None = Field(default=None, max_length=40)
 @router.post("/sparks/{sid}/reply")
 def reply_spark(sid: str, b: SparkReplyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .ratelimit import enforce_write; enforce_write("message", u.id, "", db, u)   # sweep: replies are messages, limited like them (guardian consent unchanged)
     from .routes_chat import open_dm, check_can_send, add_message, msg_json, conv_json, publish_msg, make_snap
     need(db, u, "storyViewers"); s = live_spark(db, sid, u)
     if s.author_id == u.id: raise HTTPException(400, "That's your own Blink")
@@ -137,8 +138,11 @@ def follow_toggle(db: Session, u: M.User, target: str) -> dict | None:
     """Handles /edges/follow/{id} when the target is private. None → normal toggle. followRequests off: no new requests, and never a follow without one."""
     t = db.get(M.User, target)
     if not t or db.get(M.Edge, (u.id, "follow", target)) or not is_private(t): return None
+    from .ratelimit import enforce_write; enforce_write("friend_request", u.id, "", db, u)   # sweep: no request/cancel loop to spam a private account
     pend = db.scalar(select(M.FollowRequest).where(M.FollowRequest.from_id == u.id, M.FollowRequest.to_id == t.id, M.FollowRequest.status == "pending"))
-    if pend: db.delete(pend); db.commit(); return {"on": False, "state": "none"}
+    if pend:
+        db.execute(delete(M.Notice).where(M.Notice.user_id == t.id, M.Notice.kind == "follow_request", M.Notice.params["requestId"].as_string() == pend.id))   # the notice goes with it
+        db.delete(pend); db.commit(); return {"on": False, "state": "none"}
     if not feature(db, u, "followRequests"): raise HTTPException(403, "This account is private and isn't taking follow requests right now")
     if blocked_between(db, u.id, t.id): raise HTTPException(403, "You can't follow this person")
     r = M.FollowRequest(from_id=u.id, to_id=t.id); db.add(r); db.flush()

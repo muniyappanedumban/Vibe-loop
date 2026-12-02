@@ -81,10 +81,18 @@ def _live(db: Session, uid: str, dev: str) -> bool:
     if not ok and db.get(SealedDevice, (uid, dev)): forget_device(db, uid, dev)
     return ok
 
+PEER_CONVS = 1000          # sweep: the newest-active chats only, never every chat a person was ever in
+INBOX_MAX, OTK_MAX, KEY_BYTES, SEND_USERS = 1000, 200, 2000, 100
+
 def _peers(db: Session, u: M.User) -> set[str]:
-    """People whose keys this user may read: everyone they share a Hush conversation with."""
-    rows = db.scalars(select(M.Conv.members).where(M.has_member(M.Conv.members, u.id))).all()
-    return {m for members in rows for m in (members or [])} | {u.id}
+    """People whose keys this user may read: those they share a (recently active) Hush conversation with, never anyone blocked either way,
+    leaving or deactivated (sweep: a blocked person could still read device lists, claim keys and queue messages)."""
+    from .routes_feed import blocked_ids
+    from .leaving import leaving_ids
+    act = func.coalesce(M.Conv.last_at, M.Conv.at)
+    rows = db.scalars(select(M.Conv.members).where(M.has_member(M.Conv.members, u.id)).order_by(act.desc()).limit(PEER_CONVS)).all()
+    away = set(blocked_ids(db, u)) | (leaving_ids(db) - {u.id})
+    return ({m for members in rows for m in (members or [])} - away) | {u.id}
 
 
 class UploadIn(BaseModel):
@@ -107,6 +115,9 @@ def upload(b: UploadIn, u: M.User = Depends(write_limit("ping")), sid: str | Non
             if len(live) >= mx_: raise HTTPException(409, f"At most {mx_} devices — sign out of one first")
             d = SealedDevice(user_id=u.id, device_id=dev, keys=b.device_keys); db.add(d); db.add(SealedDeviceChange(user_id=u.id))
     if (b.one_time_keys or b.fallback_keys) and not d: raise HTTPException(400, "Upload device_keys first")
+    if any(len(json.dumps(k)) > KEY_BYTES for k in [*b.one_time_keys.values(), *b.fallback_keys.values()]): raise HTTPException(400, "A key is too large")
+    free = db.scalar(select(func.count()).select_from(SealedOneTimeKey).where(SealedOneTimeKey.user_id == u.id, SealedOneTimeKey.device_id == dev, SealedOneTimeKey.claimed == False)) or 0  # noqa: E712
+    if free + len(b.one_time_keys) > OTK_MAX: raise HTTPException(409, f"At most {OTK_MAX} unused one-time keys per device")
     for kid, key in b.one_time_keys.items():
         try:
             with db.begin_nested(): db.add(SealedOneTimeKey(user_id=u.id, device_id=dev, key_id=kid[:80], key=key if isinstance(key, dict) else {"key": key})); db.flush()
@@ -164,6 +175,7 @@ def send_to_device(evtype: str, txn: str, b: ToDeviceIn, u: M.User = Depends(wri
     if len(evtype) > 80 or len(txn) > 100: raise HTTPException(400, "Bad event type or transaction id")
     if len(json.dumps(b.messages)) > MAX_TO_DEVICE_BYTES: raise HTTPException(413, "Too much in one request")
     n = 0
+    if len(b.messages) > SEND_USERS: raise HTTPException(400, f"At most {SEND_USERS} people in one request")
     for m, devs in b.messages.items():
         uid = un_mx(m)
         if uid not in allowed: continue
@@ -171,6 +183,7 @@ def send_to_device(evtype: str, txn: str, b: ToDeviceIn, u: M.User = Depends(wri
         if "*" in devs: targets = [(d, devs["*"]) for d in db.scalars(select(SealedDevice.device_id).where(SealedDevice.user_id == uid))]
         for d, content in targets[:50]:
             if not _live(db, uid, d): continue
+            if (db.scalar(select(func.count()).select_from(SealedToDevice).where(SealedToDevice.user_id == uid, SealedToDevice.device_id == d)) or 0) >= INBOX_MAX: continue   # a full inbox takes no more (flooding)
             try:
                 with db.begin_nested(): db.add(SealedToDevice(user_id=uid, device_id=d, sender=u.id, type=evtype, content=content, txn=f"{dev}:{txn}")); db.flush(); n += 1
             except IntegrityError: pass       # same transaction id resent: already queued
@@ -184,6 +197,7 @@ def sync(since: str = Query("", max_length=40), u: M.User = Depends(current_user
     _on(db, u); dev = _device(sid)
     try:
         td, dc = (since.split(".", 1) + ["0"])[:2] if since else ("0", "0"); since, dc_since = int(td or 0), int(dc or 0)
+        if not (0 <= since < 2**62 and 0 <= dc_since < 2**62): raise ValueError
     except ValueError: raise HTTPException(400, "Bad sync cursor")
     if since:
         db.execute(SealedToDevice.__table__.delete().where(SealedToDevice.user_id == u.id, SealedToDevice.device_id == dev, SealedToDevice.id <= since))
