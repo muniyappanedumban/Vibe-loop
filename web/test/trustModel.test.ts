@@ -81,7 +81,8 @@ test('server needs can never make GSTIN or Udyam Needed', () => {
   assert.equal(docRows('national', null, n).length, 4);
 });
 test('catalogue prices feed the slabs; seva stays free', () => {
-  assert.deepEqual(mergeSlabs(slabPricesFromCatalogue({ 'trusted_business.local': 19900, trusted_business_national: 99900, 'trusted_business.seva': 100 })).map(s => s.price), [19900, 44900, 99900, 0]);
+  assert.deepEqual(mergeSlabs(slabPricesFromCatalogue({ 'trust.trustcheck.local': 19900, 'trust.trustcheck.national': 99900, 'trust.trustcheck.seva': 100 })).map(s => s.price), [19900, 44900, 99900, 0]);
+  assert.deepEqual(slabPricesFromCatalogue({ 'trusted_business.local': 19900, trusted_business_national: 1 }), {});   // old guessed codes are ignored
   assert.deepEqual(slabPricesFromCatalogue(null), {});
 });
 test('Trustcheck start body: kind trusted_business, slab, consent true and the notice version', () => {

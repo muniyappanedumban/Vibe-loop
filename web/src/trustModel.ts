@@ -125,10 +125,11 @@ export function needsFromServer(items: { item: string; level: string }[]): Parti
   for (const i of items) { const k = KIND_TO_DOC[i.item]; if (k && !ALWAYS_OPTIONAL.includes(k) && (i.level === 'needed' || i.level === 'optional')) out[k] = i.level; }
   return out;
 }
-/** Catalogue price codes → slab prices for mergeSlabs. Accepts trusted_business.<slab>, trusted_business_<slab> or trusted_business:<slab>. */
+/** Catalogue price codes → slab prices for mergeSlabs. Code is exactly trust.trustcheck.<slab> (vibeloop8 §12). */
+export const TRUSTCHECK_PRICE_PREFIX = 'trust.trustcheck.';
 export function slabPricesFromCatalogue(prices: unknown): Partial<Record<SlabKey, number>> {
   const p = prices && typeof prices === 'object' ? prices as Record<string, unknown> : {}; const out: Partial<Record<SlabKey, number>> = {};
-  for (const s of KEYS) for (const sep of ['.', '_', ':']) { const v = p[TRUSTCHECK_KIND + sep + s]; if (typeof v === 'number' && out[s] === undefined) out[s] = v; }
+  for (const s of KEYS) { const v = p[TRUSTCHECK_PRICE_PREFIX + s]; if (typeof v === 'number') out[s] = v; }
   return out;
 }
 /** The newest Trustcheck (trusted_business) check, or null. */
