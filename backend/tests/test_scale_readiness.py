@@ -232,5 +232,7 @@ def test_admin_limit_keys_are_clamped():
     try:
         UA.setting = lambda db, k, u=None: {"limits.reactRatePerUser10m": 1, "limits.reactRatePerIp10m": "x"}.get(k)
         assert admin_limits(None, "react") == (10, 30000)            # below the range → its floor; junk → the default
-        assert admin_limits(None, "comment") is None                 # a bucket without admin keys keeps WRITE_LIMITS
+        from app.ratelimit import WRITE_LIMITS
+        assert admin_limits(None, "comment") == WRITE_LIMITS["comment"][:2]   # R96 rate table: every bucket has keys now; unset → the code values
+        assert admin_limits(None, "no_such_bucket") is None                  # an unknown bucket has no keys
     finally: UA.setting = real
