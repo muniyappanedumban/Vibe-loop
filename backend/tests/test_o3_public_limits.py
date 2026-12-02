@@ -9,7 +9,8 @@ CALLS = [("help_search", "get", "/support/help/search?q=pay", None),
          ("measure", "post", "/measure/conversions", {"events": []}),
          ("measure", "get", "/measure/px.gif?p=x&e=view&eid=e1", None),
          ("sandbox_pay", "get", "/sandbox/pay/ord_x?t=bad", None),
-         ("sandbox_pay", "post", "/sandbox/pay/ord_x?t=bad", None)]
+         ("sandbox_pay", "post", "/sandbox/pay/ord_x?t=bad", None),
+         ("cert_verify", "get", "/certificates/VL-INT-0000000000000000", None)]      # R78 internship certificate check (vibeloop2)
 
 @pytest.mark.parametrize("bucket,method,url,body", CALLS, ids=[c[2].split("?")[0] for c in CALLS])
 def test_a_public_route_refuses_past_its_limit(client, monkeypatch, bucket, method, url, body):

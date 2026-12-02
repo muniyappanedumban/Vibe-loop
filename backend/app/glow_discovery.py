@@ -184,6 +184,13 @@ def digest_today(u: M.User = Depends(current_user), db: Session = Depends(get_db
 DIGEST_PAGE = 2000
 
 
+def _digest_page(db: Session, after: str) -> list:
+    """Who turned the digest on, one page by id, asked in SQL (PG says "true", SQLite 1). Each person's settings are read again under the
+    lock (fresh_settings) before anything is written."""
+    return db.scalars(select(M.User).where(M.User.suspended.is_(False), M.User.settings["digest"]["on"].as_string().in_(("true", "1")), M.User.id > after)
+                      .order_by(M.User.id).limit(DIGEST_PAGE)).all()
+
+
 @router.post("/admin/glow/digest/run")
 def digest_run(after: str = Query("", max_length=40), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     """Scale: only people who turned the digest on (asked in SQL), in pages of DIGEST_PAGE by id; call again with ?after=<next> until next is null."""
@@ -191,8 +198,7 @@ def digest_run(after: str = Query("", max_length=40), a: M.User = Depends(STAFF)
     import datetime as dt
     from .private_account import fresh_settings
     h = _ist_hour(); today = (dt.datetime.utcnow() + dt.timedelta(hours=5, minutes=30)).strftime("%Y-%m-%d"); sent = 0
-    page = db.scalars(select(M.User).where(M.User.suspended.is_(False), M.User.settings["digest"]["on"].as_string().in_(("true", "1")), M.User.id > after)   # PG says "true"; SQLite 1
-                      .order_by(M.User.id).limit(DIGEST_PAGE)).all()
+    page = _digest_page(db, after)
     for u in page:
         pr = _digest_prefs(u)
         if not pr["on"] or int(pr["hour"]) != h or pr.get("lastSent") == today or not feature(db, u, "dailyDigest"): continue
