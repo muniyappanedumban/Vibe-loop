@@ -56,3 +56,11 @@ test('layoutFor: no design = today on every key screen; each layout design has i
   for (const d of [null, undefined] as any[]) assert.deepEqual(layoutFor(d), { feed: 'today', profile: 'today', chatList: 'today' });
   assert.equal(layoutFor('stage').feed, 'stage'); assert.equal(layoutFor('tiles').chatList, 'tiles'); assert.equal(layoutFor('aura').profile, 'glass');
 });
+test('Stage feed: taller photo with a name/place veil; any other design or none keeps today\'s heights and no veil', async () => {
+  const { layoutFor } = await import('../src/theme/designLook');
+  for (const d of [null, 'tiles', 'aura', 'saffron', 'clean', 'midnight'] as any[]) assert.notEqual(layoutFor(d).feed, 'stage');
+  const s = readFileSync(new URL('../src/screens/Social.tsx', import.meta.url), 'utf8');
+  assert.match(s, /const stageFeed = layoutFor\(design\(\)\)\.feed === 'stage';/);
+  assert.match(s, /h=\{stageFeed \? \(p\.kind === 'motion' \? 500 : 440\) : p\.kind === 'motion' \? 420 : 340\}/);   // today: 420 / 340 unchanged
+  assert.match(s, /\{stageFeed \? <LinearGradient pointerEvents="none"/);
+});
