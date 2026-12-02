@@ -4,9 +4,10 @@ import React from 'react';
 import Svg, { Path, Circle, Polygon } from 'react-native-svg';
 import { sealSpec } from '../theme/sealSpec';
 import { t as $t } from '../lib/config';
+import { isDark } from '../theme/appearance';
 
 const SHAPES: Record<string, (f: string, e: string) => React.ReactNode> = {
-  shield: (f, e) => <Path d="M12 2l8 3v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5z" fill={f} stroke={e} strokeWidth={1.2} />,
+  shield: (f, e) => <Path d="M12 2l8 3v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5z" fill={f} stroke={e} strokeWidth={1.6} />,
   rosette: (f, e) => <Path d="M12 1.5l2.3 2 3-.6.9 2.9 2.9.9-.6 3 2 2.3-2 2.3.6 3-2.9.9-.9 2.9-3-.6-2.3 2-2.3-2-3 .6-.9-2.9-2.9-.9.6-3-2-2.3 2-2.3-.6-3 2.9-.9.9-2.9 3 .6z" fill={f} stroke={e} strokeWidth={1} />,
   ring: (f, e) => <Circle cx={12} cy={12} r={10} fill={f} stroke={e} strokeWidth={2.4} />,
   hex: (f, e) => <Polygon points="12,1.5 21,6.8 21,17.2 12,22.5 3,17.2 3,6.8" fill={f} stroke={e} strokeWidth={1.2} />,
@@ -26,6 +27,8 @@ export function Seal({ kind, tier, size = 18 }: { kind: string; tier?: string | 
   const s = sealSpec(kind, tier); if (!s) return null;
   const name = ({ realmark: $t("app.components.Seal.realmark", "Realmark"), maker: $t("app.components.Seal.maker", "Maker"), inner_circle: $t("app.components.Seal.inner_circle", "Inner Circle"),
     trusted_business: $t("app.components.Seal.trusted_business", "Trusted Business"), seva: $t("app.components.Seal.seva", "Seva"), pro: $t("app.components.Seal.pro", "Pro") } as Record<string, string>)[s.kind];
-  const label = s.kind === 'realmark' && tier ? `${name} ${s.label.split(' ').pop()}` : name;
-  return <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityRole="image" accessibilityLabel={label}>{SHAPES[s.shape](s.fill, s.edge)}{MARKS[s.mark](s.glyph)}</Svg>;
+  const TIERS: Record<string, string> = { spark: $t("app.components.Seal.tier_spark", "Spark"), flame: $t("app.components.Seal.tier_flame", "Flame"), blaze: $t("app.components.Seal.tier_blaze", "Blaze"), nova: $t("app.components.Seal.tier_nova", "Nova") };
+  const label = s.kind === 'realmark' && tier && TIERS[tier] ? `${name} ${TIERS[tier]}` : name;   // vibeloop4 read: tier word translated too
+  const d = isDark() && s.fill === '#0F172A' ? { fill: '#1E293B', edge: '#F2C94C' } : s;   // vibeloop4 read: Nova stays visible on Dark/Black grounds
+  return <Svg width={size} height={size} viewBox="0 0 24 24" accessibilityRole="image" accessibilityLabel={label}>{SHAPES[s.shape](d.fill, d.edge)}{MARKS[s.mark](s.glyph)}</Svg>;
 }
