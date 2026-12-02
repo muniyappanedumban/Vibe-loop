@@ -19,3 +19,8 @@ test('CSV defuses formula starts (=, +, -, @, tab, CR) and quotes line breaks', 
   assert.ok(out[1].startsWith(`"'=1+1","'\tx","'\rhi",plain,"x,y","a\r`));
   assert.equal(toCsv([{ n: -5 }]).split('\n')[1], `"'-5"`);
 });
+
+test('CSV also defuses a formula after leading spaces and full-width signs', () => {
+  for (const v of [' =1+1', '  +SUM(A1)', '＝1+1', '＋1', '－1', '＠x']) assert.match(toCsv([{ v }]).split('\n')[1], /^"'/, JSON.stringify(v));
+  assert.equal(toCsv([{ v: 'plain = text' }]).split('\n')[1], 'plain = text');
+});
