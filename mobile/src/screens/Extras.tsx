@@ -1,3 +1,5 @@
+import { useMotionPick, useMyPicks } from '../lib/motionPick';
+import { MOTION_MODS, pickShown, type MotionPick } from '../lib/motionRules';
 import { t as $t } from '../lib/config';
 import { TabEditor } from '../components/TabEditor';
 import { visibleSections } from '../lib/creatorGrowth';
@@ -182,6 +184,24 @@ function LiteCard() {  // EM-14-016 / EM-18-013/016
     </Card>
   );
 }
+/** R114 port: the person's own motion choice per Glow/Hush, shown only while admin lets people choose (cfg.motion.userControl).
+ *  The phone's own Reduce Motion always wins. Nothing shown = nothing changes. */
+function MotionCard() {
+  const cfg = useConfig(c => c.cfg); const picks = useMyPicks(); const set = useMotionPick(s => s.set); const mods = MOTION_MODS.filter(m => pickShown(cfg, m.key));
+  if (!mods.length) return null;
+  return (
+    <Card style={{ marginBottom: 12 }}>
+      <Text style={T.h3}>{$t("app.screens.Extras.motion", "Motion")}</Text>
+      <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>{$t("app.screens.Extras.motion_phone_wins", "If Reduce Motion is on in your phone, nothing moves, whatever you choose here.")}</Text>
+      {mods.map(m => (
+        <View key={m.key} style={{ marginBottom: 10 }}>
+          <Text style={[T.body, { marginBottom: 6 }]}>{m.key === 'chat' ? $t("app.screens.Extras.motion_hush", "Hush") : $t("app.screens.Extras.motion_glow", "Glow")}</Text>
+          <Segmented options={[{ key: 'on', label: $t("app.screens.Extras.motion_on", "On") }, { key: 'reduced', label: $t("app.screens.Extras.motion_reduced", "Reduced") }, { key: 'off', label: $t("app.screens.Extras.motion_off", "Off") }]} value={picks[m.key]} onChange={(v: string) => set(m.key, v as MotionPick)} />
+        </View>
+      ))}
+    </Card>
+  );
+}
 function AppearanceCard() {
   const [m, setM] = useState<AppearanceMode>(appearanceMode()); const moTheme = useMotion('both.theme_toggle');
   const blackOn = useConfig(x => (x.cfg.features as any).amoledTheme === true);   // R90 AMOLED (OFF by default)
@@ -232,6 +252,7 @@ export function SettingsHub({ navigation }: any) {
       <CollapsibleSection screen="SettingsHub" id="look" index={1} title={$t("app.screens.Extras.look_accessibility", "Look & accessibility")}>
       <AppearanceCard />
       <DesignPicker />
+      <MotionCard />
       <Card><SettingsSearchToggle /></Card>
       <AccessibilityCard />
       <TabEditor />
