@@ -14,7 +14,7 @@ import { t as $t } from '../lib/config';
 export type TabItem = { key: string; name: string; label: string; icon: IconName; focused: boolean; onPress: () => void };
 export { barFor } from '../theme/designLook';
 
-export function DesignTabBar({ kind, items }: { kind: 'stage' | 'tiles' | 'aura'; items: TabItem[] }) {
+export function DesignTabBar({ kind, items }: { kind: import('../theme/designLook').BarKind; items: TabItem[] }) {
   const ins = useSafeAreaInsets(); const dark = isDark();
   const orb = (it: TabItem, size: number) => (
     <Pressable key={it.key} onPress={it.onPress} accessibilityRole="button" accessibilityLabel={$t("app.navigation.DesignTabBar.create", "Create")} style={{ marginTop: kind === 'aura' ? -size / 2 : 0 }}>
@@ -28,6 +28,26 @@ export function DesignTabBar({ kind, items }: { kind: 'stage' | 'tiles' | 'aura'
       <Icon name={it.icon} size={21} color={it.focused ? (kind === 'tiles' ? '#12180A' : '#fff') : off} duo={false} stroke={it.focused ? 2.2 : 1.9} />
       {kind !== 'tiles' && it.focused ? <Text style={s.lbl} numberOfLines={1}>{it.label}</Text> : null}
     </Pressable>
+  );
+  // R110, vibeloop4's three. Saffron: a square edge-to-edge strip, labels always, a saffron bar over the chosen tab.
+  // Clean light: a plain flat bar, labels always, the chosen tab in deep blue. Midnight: a floating navy pill, the chosen tab ringed in cyan.
+  if (kind === 'saffron' || kind === 'clean') {
+    const acc = kind === 'saffron' ? '#C2410C' : '#1D4ED8'; const bg = dark ? (kind === 'saffron' ? '#1C130B' : '#14181F') : '#FFFFFF'; const line = dark ? (kind === 'saffron' ? '#3A2A1C' : '#2A303A') : (kind === 'saffron' ? '#EADBC8' : '#E5E7EB');
+    const off = dark ? 'rgba(244,245,250,0.62)' : '#5A6070';
+    return <View style={[s.strip, { backgroundColor: bg, borderTopColor: line, paddingBottom: Math.max(ins.bottom, 8) }]} accessibilityRole="tablist" role="tablist">
+      {items.map(it => it.name === 'Create' ? <View key={it.key} style={s.stripCell}>{orb(it, 44)}</View>
+        : <Pressable key={it.key} onPress={it.onPress} accessibilityRole="tab" accessibilityState={{ selected: it.focused }} aria-selected={it.focused} accessibilityLabel={it.label} style={s.stripCell}>
+          {kind === 'saffron' ? <View style={[s.mark, { backgroundColor: it.focused ? acc : 'transparent' }]} /> : null}
+          <Icon name={it.icon} size={21} color={it.focused ? acc : off} duo={false} stroke={it.focused ? 2.2 : 1.8} />
+          <Text style={[s.stripLbl, { color: it.focused ? acc : off }]} numberOfLines={1}>{it.label}</Text></Pressable>)}
+    </View>;
+  }
+  if (kind === 'midnight') return (
+    <View pointerEvents="box-none" style={[s.wrap, { bottom: Math.max(ins.bottom, 14) + 4 }]} accessibilityRole="tablist" role="tablist">
+      <View style={[s.float, { backgroundColor: dark ? 'rgba(14,19,36,0.94)' : 'rgba(14,19,36,0.92)', borderColor: 'rgba(14,116,144,0.55)' }]}>
+        {items.map(it => it.name === 'Create' ? orb(it, 50) : tab(it, 'rgba(14,116,144,0.35)', 'rgba(245,246,252,0.62)', it.focused ? { borderWidth: 1.5, borderColor: '#22D3EE' } : undefined))}
+      </View>
+    </View>
   );
   if (kind === 'tiles') return (
     <View pointerEvents="box-none" style={[s.side, { bottom: Math.max(ins.bottom, 18) + 6 }]} accessibilityRole="tablist" role="tablist">
@@ -47,6 +67,10 @@ export function DesignTabBar({ kind, items }: { kind: 'stage' | 'tiles' | 'aura'
 }
 const s = StyleSheet.create({
   wrap: { position: 'absolute', left: 16, right: 16, alignItems: 'center' },
+  strip: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'flex-end', borderTopWidth: 1, paddingTop: 6 },
+  stripCell: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  mark: { position: 'absolute', top: -6, width: 28, height: 3 },
+  stripLbl: { fontSize: 11, fontWeight: '700' },
   float: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 34, height: 68, paddingHorizontal: 10, width: '100%', maxWidth: 420, borderWidth: 1, shadowColor: '#070A1A', shadowOpacity: 0.22, shadowRadius: 34, shadowOffset: { width: 0, height: 12 }, elevation: 12 },
   dock: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', borderRadius: 28, height: 72, paddingHorizontal: 8, width: '100%', maxWidth: 440, borderWidth: 1, shadowColor: '#1B2A7A', shadowOpacity: 0.14, shadowRadius: 24, shadowOffset: { width: 0, height: 10 }, elevation: 10 },
   side: { position: 'absolute', right: 12 },
