@@ -76,3 +76,21 @@ def test_install_without_store_visit_rejected(client, admin, riya):
     clid = RM.click_id("u4", c["id"], M.now_ms() - 60_000, c["advertiserId"])
     r = client.post("/measure/conversions", headers={"X-VL-Key": k}, json={"events": [{"event": "app_install", "eventId": "x", "vlclid": clid}]}).json()["results"][0]
     assert r["reason"] == "no_store"
+
+
+def test_no_click_id_in_the_referrer_without_consent_or_known_age(client, admin, riya):
+    """vibeloop5 MED on 928f99810: the click id goes to the advertiser's app only for a known adult who opted in (ads_auction.trackable)."""
+    from app.db import SessionLocal
+    from app import models as M
+    c = live(client, admin, riya); v = viewer(client)
+    def store_url():
+        slot = client.get("/ads/slot?place=feed", headers=v).json()["ad"]
+        client.post(f"/ads/campaigns/{c['id']}/event", json={"type": "impression", "token": slot["token"]}, headers=v)
+        return client.get(f"/ads/campaigns/{c['id']}/store?platform=android", headers=v).json()["url"]
+    assert client.put("/me/ad-preferences", json={"personalized": False}, headers=v).status_code == 200
+    u = store_url(); assert u == PLAY and "referrer=" not in u                     # opted out: the plain store link
+    client.put("/me/ad-preferences", json={"personalized": True}, headers=v)
+    with SessionLocal() as db:
+        x = db.get(M.User, "u4"); x.profile = {k: w for k, w in (x.profile or {}).items() if k not in ("birthDate", "teen")}; db.commit()
+    r = client.get(f"/ads/campaigns/{c['id']}/store?platform=android", headers=v)
+    assert r.status_code != 200 or "referrer=" not in r.json()["url"]              # age unknown: never the click id

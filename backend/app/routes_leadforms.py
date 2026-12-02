@@ -98,9 +98,10 @@ def form_json(f: LeadForm, owner: M.User | None = None, counts: dict | None = No
             "expiresAt": f.expires_at, "targetCount": f.target_count, "status": f.status,
             "refused": (f.spec.get("review") or {}).get("reason") if f.status == "refused" else None, "join": f.spec.get("join"), **({"recipient": owner.name} if owner else {}), **(counts or {})}
 
-def _review_on(db: Session, u: M.User) -> bool:
-    from .realtime import feature
-    return bool(feature(db, u, "leadFormReview"))
+def _review_on(db: Session, u: M.User | None = None) -> bool:
+    """The platform-wide (base layer) switch only: no zone, plan or rollout layer can skip review for some businesses."""
+    from .config_resolver import BASE, layers
+    return bool(((layers(db).get("base") or {}).get("features") or {}).get("leadFormReview", BASE["features"].get("leadFormReview", False)))
 
 def _spec(b: FormIn) -> dict:
     ids = [q.id for q in b.questions]
@@ -358,11 +359,12 @@ def review_queue(after: int | None = Query(None, ge=0), limit: int = Query(50, g
     if after is not None: q = q.where(LeadForm.at > after)
     rows = db.scalars(q.order_by(LeadForm.at, LeadForm.id).limit(limit)).all()
     owners = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({f.owner_id for f in rows})))} if rows else {}
-    return {"items": [{**form_json(f), "owner": {"id": f.owner_id, "handle": getattr(owners.get(f.owner_id), "handle", None)}, "at": f.at} for f in rows],
+    return {"items": [{**form_json(f), "seen": f.version, "owner": {"id": f.owner_id, "handle": getattr(owners.get(f.owner_id), "handle", None)}, "at": f.at} for f in rows],
             "next": rows[-1].at if len(rows) == limit else None}
 
 class ReviewIn(BaseModel):
     action: Literal["approve", "refuse"]; reason: str = Field(default="", max_length=300)
+    seen: int = Field(ge=1)   # the version staff read in the queue; an edit since then → 409
 
 @router.post("/admin/lead-forms/{fid}/review")
 def review_form(fid: str, b: ReviewIn, a: M.User = Depends(REVIEWER), db: Session = Depends(get_db)):
@@ -370,6 +372,7 @@ def review_form(fid: str, b: ReviewIn, a: M.User = Depends(REVIEWER), db: Sessio
     if not f: raise HTTPException(404, "Form not found")
     if f.status != "held": raise HTTPException(409, f"Only a form waiting for review can be decided (this one is {f.status})")
     if b.action == "refuse" and not b.reason.strip(): raise HTTPException(400, "Tell the owner why")
+    if b.seen != f.version: raise HTTPException(409, "The form changed, reload")
     f.status = "active" if b.action == "approve" else "refused"
     f.spec = {**(f.spec or {}), "review": {"reason": b.reason.strip()[:300] if b.action == "refuse" else None, "at": now_ms()}}   # no staff name to the owner
     db.add(M.Notice(user_id=f.owner_id, kind="business", title=f"Lead form {'approved' if b.action == 'approve' else 'not approved'}: {f.name}",

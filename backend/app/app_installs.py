@@ -61,7 +61,8 @@ def store(cid: str, platform: Literal["android", "ios"], u: M.User = Depends(cur
     now = M.now_ms(); key = f"s:{cid}:{u.id}:{day(now)}"
     if not db.scalar(select(A.AdEvent.id).where(A.AdEvent.dedupe == key)):
         db.add(A.AdEvent(campaign_id=cid, user_id=u.id, kind="store", session=platform, dedupe=key, cost=0, day=day(now))); db.commit()
-    if platform == "android" and not (u.profile or {}).get("teen"):
+    from .ads_auction import trackable
+    if platform == "android" and trackable(u, db):   # known adult + stored personalised-ads consent; everyone else gets the plain store link
         url += "&referrer=" + quote("vlclid=" + click_id(u.id, cid, now, c.advertiser_id), safe="")
     return {"url": url, "platform": platform, "label": LABEL}
 
