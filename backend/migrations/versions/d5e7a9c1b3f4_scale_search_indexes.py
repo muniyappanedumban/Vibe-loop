@@ -1,5 +1,6 @@
 """Scale (R104, vibeloop2; approved by vibeloop1): search + feed indexes for 1M–10M. Indexes only, built CONCURRENTLY outside the
-transaction (no table lock), IF NOT EXISTS; Postgres only (SQLite test databases skip it).
+transaction (no table lock), IF NOT EXISTS; Postgres only (SQLite test databases skip it). An INVALID index from a cut-off build is
+dropped and built again. Downgrade drops these names even where create_all (models mirror them) made them: accepted.
 
 Revision ID: d5e7a9c1b3f4
 Revises: c9a4e2b6d8f1
@@ -23,7 +24,7 @@ INDEXES = [
 
 def upgrade() -> None:
     if op.get_bind().dialect.name != "postgresql": return
-    op.execute("DO $$ BEGIN CREATE EXTENSION IF NOT EXISTS pg_trgm; EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'pg_trgm not installed'; END $$;")
+    op.execute("DO $$ BEGIN CREATE EXTENSION IF NOT EXISTS pg_trgm; EXCEPTION WHEN OTHERS THEN RAISE NOTICE 'pg_trgm not installed: %', SQLERRM; END $$;")
     with op.get_context().autocommit_block():
         for name, what in INDEXES:
             if "gin_trgm_ops" in what and not op.get_bind().exec_driver_sql("SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm'").first(): continue
