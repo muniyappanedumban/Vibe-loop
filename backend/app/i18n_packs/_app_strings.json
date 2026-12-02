@@ -855,6 +855,7 @@
  "app.components.QuickTaps.quick_taps": "Quick taps",
  "app.components.QuickTaps.shortcuts_on_your_home_tap_to_add_or_rem": "shortcuts on your Home. Tap to add or remove; they show in the order you pick.",
  "app.components.QuickTaps.up_to": "Up to",
+ "app.components.ReactionSheet.all": "All",
  "app.components.ReactionSheet.close_reactions": "Close reactions",
  "app.components.ReactionSheet.search_1000_reactions": "Search 1000 reactions",
  "app.components.RouteGuard.go_back": "Go back",
