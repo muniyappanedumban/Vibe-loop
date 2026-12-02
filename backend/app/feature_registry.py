@@ -68,6 +68,7 @@ META.update({k: ("core", "vibeloop4" if k != "location" else "vibeloop2", "norma
 META.update({"jobs": ("core", "vibeloop8", "normal", []), "credits": ("core", "vibeloop8", "normal", [])})
 META.update({"hoodPlus": ("core", "vibeloop8", "normal", [])})   # audit A: Hood rules re-accept, events, reputation
 META.update({"vibeLite": ("core", "vibeloop4", "normal", [])})   # Vibe Lite data saver: the app half is vibeloop4's, /me/media-prefs vibeloop8's
+META.update({"emojiSections": ("core", "vibeloop4", "normal", [])})   # R90 reaction picker section chips
 # Keys the app asks for and no server code does: ON today because nothing said OFF. Listed so that staff can switch them.
 APP_ONLY_ON = ("chatCopy", "emojiSuggest",   # chatExport left: OFF by default since R21 (config_resolver), until the font pack
                "hopBack", "outbox", "phrasebook", "quickPolish", "slashCommands", "smartChips")
