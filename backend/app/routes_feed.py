@@ -136,7 +136,17 @@ def comment_json(db: Session, c: M.Comment, me: M.User) -> dict:
     by = db.get(M.User, c.by)
     return {"id": c.id, "postId": c.post_id, "by": me_id(c.by, me), "user": user_json(by) if by else None, "text": c.text, "at": c.at,
             "replyTo": c.reply_to, "likes": len(c.liked_by or []), "liked": me.id in (c.liked_by or []), "mine": c.by == me.id, "held": c.held,
-            "editedAt": c.edited_at, "pinned": bool(c.pinned), "mediaUrl": c.media_url, "moji": c.moji, "folded": _fold(db, me, c)}
+            "editedAt": c.edited_at, "pinned": bool(c.pinned), "mediaUrl": c.media_url, "moji": c.moji, "folded": _fold(db, me, c),
+            "creatorHeart": _creator_heart(db, c, me)}
+
+
+def _creator_heart(db: Session, c: M.Comment, me: M.User) -> bool:
+    """R72 (vibeloop8): the post's author liked this comment, shown to everybody as a heart. Only the author's own like counts, so only they
+    can give it; it goes when they unlike. features.creatorHeart OFF: always False. The post comes from the identity map (one per list)."""
+    from .realtime import feature
+    if not feature(db, me, "creatorHeart"): return False
+    p = db.get(M.Post, c.post_id)
+    return bool(p) and p.author_id != c.by and p.author_id in (c.liked_by or [])
 
 
 def _fold(db: Session, me: M.User, c: M.Comment):
