@@ -117,17 +117,22 @@ def test_multi_device_cap_two_sign_ins_at_once(client, admin):
     assert client.put("/admin/config/base", headers=admin, json={"features": {"sealed": True}, "limits": {"maxDevices": 2}}).status_code == 200
     first, h1, h2 = (login(client, "riya@vibeloop.app") for _ in range(3))
     assert client.post("/e2ee/keys/upload", json={"device_keys": keys("usr_riya", dev_id(first), 0)}, headers=first).status_code == 200
-    real, gate, codes = RS._live, threading.Barrier(2), []
+    real, gate, codes, errs = RS._live, threading.Barrier(2), [], []
     def slow(db, uid, dev): r = real(db, uid, dev); time.sleep(0.5); return r
     def go(h, tag):
         from fastapi import HTTPException
-        with SessionLocal() as db:
-            u = db.get(M.User, "usr_riya"); gate.wait()
+        try: db = SessionLocal(); u = db.get(M.User, "usr_riya")
+        except BaseException as e: errs.append("setup " + repr(e)); gate.abort(); return
+        with db:
+            try: gate.wait(10)
+            except BaseException as e: errs.append("barrier " + repr(e)); return
             try: RS.upload(RS.UploadIn(device_keys=keys("usr_riya", dev_id(h), tag)), u, dev_id(h), db); codes.append(200)
             except HTTPException as e: codes.append(e.status_code)
+            except BaseException as e: errs.append(repr(e)); db.rollback()
     RS._live = slow
     try:
         ts = [threading.Thread(target=go, args=(h, i)) for i, h in ((h1, 1), (h2, 2))]; [t.start() for t in ts]; [t.join(30) for t in ts]
     finally: RS._live = real
+    assert not errs, errs
     assert sorted(codes) == [200, 409], codes
     with SessionLocal() as db: assert db.query(RS.SealedDevice).filter_by(user_id="usr_riya").count() == 2
