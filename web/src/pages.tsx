@@ -4,6 +4,7 @@ import { Tickets } from './support';
 import { feeText, quoteBody, shownRange, type Quote } from './quote';
 import { WINDOWS, hasWindows, winTiles, type Win, type WinReport } from './windows';
 import { NEW_FORMATS, bannerProblem, ctaFor, eventProblem, formatLabel, formatOn } from './adFormats';
+import { leadRow } from './csv';
 import { BUCKETS, audienceText, bucketStep, type Audience } from './audience';
 import { deviceName, endsHere, sortSessions, type Ses } from './sessions';
 import { GOALS, isGoalResults, canArchive, goalHint, goalLabel, pkgSummary, resultView, type GoalResults, type Pkg } from './goals';
@@ -745,7 +746,7 @@ export function Leads() {
       all.push(...r.leads); n += 1; setGot(all.length); setPages(n); if (box.next && seen.has(box.next)) break; if (box.next) seen.add(box.next); cur = box.next;   // a repeated cursor would loop for ever (vibeloop5 LOW)
     } while (cur && n < 1000);
     const staged = hasStages(all);   // R113 batch 4: the stage column only when the server sends stages
-    const rows = all.map(l => ({ id: l.id, campaign: l.campaignId, received_ist: when(l.at), ...(staged ? { stage: stageOf(l) } : {}), ...l.fields }));
+    const rows = all.map(l => leadRow({ id: l.id, campaign: l.campaignId, received_ist: when(l.at), ...(staged ? { stage: stageOf(l) } : {}) }, l.fields ?? {}));
     if (kind === 'xlsx') saveBlob(toXlsx(rows, 'Leads'), 'leads.xlsx');   // R114 port: Excel and PDF beside CSV, same rows
     else if (kind === 'pdf') { if (!printPdf('Leads', rows, `${rows.length} leads`)) throw new Error('Allow pop-ups for this site to print or save as PDF.'); }
     else saveBlob(new Blob([toCsv(rows)], { type: 'text/csv' }), 'leads.csv');

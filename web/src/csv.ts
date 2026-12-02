@@ -12,3 +12,11 @@ export function toCsv(rows: Record<string, unknown>[]) {
 }
 /** Campaign "By day" export rows (CSV, Excel, PDF share them): spend in rupees with 2 decimals, the paise column left out. */
 export const dailyRows = (byDay: { spend: number }[]) => byDay.map(r => ({ ...r, spend_inr: (r.spend / 100).toFixed(2), spend: undefined }));
+
+/** One lead as an export row: our columns first; a form field whose name clashes with one of them (e.g. "id", "stage") is kept as
+ *  "form_<name>" instead of overwriting it (vibeloop5 NIT). Other field names are unchanged. */
+export function leadRow(fixed: Record<string, unknown>, fields: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...fixed };
+  for (const [k, v] of Object.entries(fields)) { let key = k in out ? `form_${k}` : k; while (key in out) key = `form_${key}`; out[key] = v; }
+  return out;
+}

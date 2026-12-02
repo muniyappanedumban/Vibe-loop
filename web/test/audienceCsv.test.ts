@@ -24,3 +24,8 @@ test('CSV also defuses a formula after leading spaces and full-width signs', () 
   for (const v of [' =1+1', '  +SUM(A1)', '＝1+1', '＋1', '－1', '＠x']) assert.match(toCsv([{ v }]).split('\n')[1], /^"'/, JSON.stringify(v));
   assert.equal(toCsv([{ v: 'plain = text' }]).split('\n')[1], 'plain = text');
 });
+
+test('a lead form field named like our columns is kept as form_<name>, never overwriting them', async () => {
+  const { leadRow } = await import('../src/csv.ts');
+  assert.deepEqual(leadRow({ id: 'l1', stage: 'won' }, { id: 'x', stage: 'hot', name: 'Asha' }), { id: 'l1', stage: 'won', form_id: 'x', form_stage: 'hot', name: 'Asha' });
+});
