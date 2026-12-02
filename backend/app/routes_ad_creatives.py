@@ -34,6 +34,7 @@ from . import models as M
 from . import models_ads as A
 from .security import current_user, audit
 from .perms import perm
+from .ratelimit import write_limit
 
 router = APIRouter()
 MOD = perm("moderation")
@@ -82,6 +83,7 @@ class AdLead(Base):
     data: Mapped[str] = mapped_column(String(2000))                  # crypto_store-encrypted JSON
     consent: Mapped[bool] = mapped_column(Boolean, default=True)
     at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms, index=True)
+    stage: Mapped[str | None] = mapped_column(String(10), nullable=True)   # R113: new (NULL) | contacted | won | lost — set by the business owner only
     __table_args__ = (UniqueConstraint("creative_id", "user_id", name="uq_ad_leads_creative_user"),)
 
 
@@ -311,8 +313,28 @@ def my_leads(resp: Response, campaignId: str | None = None, limit: int = Query(1
     from .paging import page
     rows = page(db, q, AdLead.at, AdLead.id, limit, before, resp)
     audit(db, u.handle, "leads.view", f"{a.id} {len(rows)}"); db.commit()
-    return {"leads": [{"id": x.id, "campaignId": x.campaign_id, "creativeId": x.creative_id, "fields": json.loads(decrypt(x.data) or "{}"), "at": x.at} for x in rows],
+    return {"leads": [{"id": x.id, "campaignId": x.campaign_id, "creativeId": x.creative_id, "fields": json.loads(decrypt(x.data) or "{}"), "at": x.at, "stage": x.stage or "new"} for x in rows],
             "retentionDays": lead_days(db)}
+
+LEAD_STAGES = ("new", "contacted", "won", "lost")
+
+
+class StageIn(BaseModel): stage: Literal[LEAD_STAGES]  # type: ignore[valid-type]
+
+
+@router.patch("/business/leads/{lid}")
+def set_stage(lid: str, b: StageIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
+    """R113 lead stage (vibeloop1: owner-only, audited). Only the business OWNER moves a lead; team members and other businesses get 404/403.
+    The lead's answers are not touched; nothing here is shown to the person who left the lead."""
+    from .routes_advertisers import my_adv
+    a = my_adv(db, u)
+    if a.owner_id != u.id: raise HTTPException(403, "Only the business owner can change a lead's stage")
+    x = db.get(AdLead, lid, with_for_update=True)
+    if not x or x.advertiser_id != a.id: raise HTTPException(404, "Lead not found")
+    before = x.stage or "new"; x.stage = None if b.stage == "new" else b.stage
+    audit(db, u.handle, "lead.stage", f"{lid} {before}->{b.stage}"); db.commit()
+    return {"id": x.id, "stage": x.stage or "new"}
+
 
 def lead_days(db: Session) -> int:
     from .user_app import setting as _st

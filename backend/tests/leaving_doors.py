@@ -167,7 +167,7 @@ KEPT = {
         "POST /business/campaigns/{cid}/{action}", "POST /business/experiments", "POST /business/experiments/{xid}/end", "POST /business/wallet/topup", "POST /lead-forms",
         "POST /lead-forms/{fid}/close", "POST /me/earn/tiers", "POST /me/subscription/cancel", "POST /me/subscription/change", "POST /me/subscription/renew",
         "POST /me/subscription/resume", "POST /me/subscription/trial", "POST /qr/scan/{tok}", "POST /uploads/{sid}/complete", "PUT /business/brands/{bid}",
-        "PUT /business/campaigns/{cid}", "PUT /lead-forms/{fid}", "PUT /me/earn/tiers/{tid}",
+        "PUT /business/campaigns/{cid}", "PATCH /business/leads/{lid}", "PUT /lead-forms/{fid}", "PUT /me/earn/tiers/{tid}",
     ],
     '_check asks gone_for': [
         "GET /calls/links/{token}/preview",
