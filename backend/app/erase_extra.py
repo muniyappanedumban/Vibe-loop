@@ -27,7 +27,7 @@ BY_PERSON = {"notes": "private notes", "notes_in": "notes inbox", "planner": "pr
 # KV rows of these namespaces go when one part of the key is the id of a post by this person.
 BY_POST = {"ctool": "captions, sources and marks of a post", "captions": "caption job", "render": "render job: names the input files", "collab": "collaboration of a post", "duet": "duet job", "duet_off": "", "timeline": "a video Drop's edit document (R49)", "timelineHist": "its kept versions (R49)", "vsuggest": "automatic edit suggestions of a Drop (R49)"}
 # KV rows of these namespaces go when value[field] is the person's id.
-BY_OWNER = {"sa_raise": "user", "sa_told": "user", "lifereel": "owner", "transfer": "owner", "gifs": "owner", "cutroom": "owner", "studiofx": "owner", "enq": "from", "assistantConv": "user", "hoodevent": "by"}
+BY_OWNER = {"sa_raise": "user", "sa_told": "user", "lifereel": "owner", "transfer": "owner", "gifs": "owner", "cutroom": "owner", "studiofx": "owner", "enq": "from", "assistantConv": "user"}
 # Tables that name a person without a foreign key: rows that are only about this person.
 TABLES = [("announcement_acks", "user_id"), ("promotion_events", "user_id"), ("push_sends", "user_id"), ("sealed_otks", "user_id"), ("sealed_to_device", "user_id"), ("sealed_to_device", "sender"), ("sticker_answers", "user_id"), ("media_uses", "owner_id"), ("group_bans", "user_id"), ("glow_asks", "author_id"), ("glow_asks", "creator_id"), ("glow_ask_votes", "user_id"), ("glow_trails", "owner_id"), ("glow_trail_progress", "user_id")]   # media_uses: where their files were used; the files themselves go
 KEPT = {
@@ -195,6 +195,7 @@ def run(db: Session, uid: str) -> list[str]:
     steps.append(("safety notices", lambda: _safety_notices(db, uid)))
     steps.append(("ad conversions", lambda: _conversions(db, uid)))
     steps.append(("glow ask votes", lambda: _ask_votes(db, uid)))
+    steps.append(("hood events", lambda: __import__("app.hood_plus", fromlist=["erase"]).erase(db, uid)))   # events they made go with EVERYONE's answers to them
     steps.append(("chat games", lambda: _games(db, uid)))        # R51: games they began go; in others their moves' words and their name go      # before TABLES deletes the rows: the counts go down with them
     for ns, f in BY_OWNER.items():
         steps.append((f"kv {ns}", lambda ns=ns, f=f: [db.delete(r) for r in db.scalars(select(M.KV).where(M.KV.ns == ns, M.KV.value[f].as_string() == uid))]))

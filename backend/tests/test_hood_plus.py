@@ -71,7 +71,36 @@ def test_reputation_badges(client, admin):
 
 
 def test_erased_with_the_person():
-    assert "hoodrules" in E.BY_PERSON and "hoodrsvp" in E.BY_PERSON and E.BY_OWNER.get("hoodevent") == "by"
+    assert "hoodrules" in E.BY_PERSON and "hoodrsvp" in E.BY_PERSON and "hoodevent" not in E.BY_OWNER   # hood_plus.erase takes the RSVPs too
+
+
+def _seed(db, tid, by):
+    db.add(M.KV(ns="hoodevent", key=f"{tid}:hev_x1", value={"by": by, "title": "Walk", "at": M.now_ms() + HOUR}))
+    db.add(M.KV(ns="hoodrsvp", key="hev_x1:u2", value={"a": "yes"})); db.add(M.KV(ns="hoodrsvp", key="hev_x1:u3", value={"a": "maybe"}))
+    db.add(M.KV(ns="hoodrules", key=f"{tid}:u2", value={"hash": "x"})); db.commit()
+
+
+def _left(db, tid):
+    return [(k.ns, k.key) for k in db.query(M.KV).filter(M.KV.ns.in_(["hoodevent", "hoodrsvp", "hoodrules"])) if k.key.startswith((f"{tid}:", "hev_x1:"))]
+
+
+def test_erasing_the_maker_takes_others_rsvps():
+    db = SessionLocal()
+    try:
+        _seed(db, "town_erase1", "usr_hoodgone"); E.run(db, "usr_hoodgone")   # an id with no account: no seeded person is erased; db.commit()
+        assert _left(db, "town_erase1") == [("hoodrules", "town_erase1:u2")]      # u2's own accept stays; the event and BOTH answers go
+    finally:
+        db.query(M.KV).filter(M.KV.ns.in_(["hoodevent", "hoodrsvp", "hoodrules"])).delete(); db.commit(); db.close()
+
+
+def test_forget_town_leaves_nothing():
+    from app.hood_plus import forget_town
+    db = SessionLocal()
+    try:
+        _seed(db, "town_gone1", "u1"); forget_town(db, "town_gone1"); db.commit()
+        assert _left(db, "town_gone1") == []
+    finally:
+        db.query(M.KV).filter(M.KV.ns.in_(["hoodevent", "hoodrsvp", "hoodrules"])).delete(); db.commit(); db.close()
 
 
 def test_old_events_are_pruned_and_leavers_dont_count(client, admin):

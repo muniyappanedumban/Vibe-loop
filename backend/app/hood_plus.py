@@ -10,7 +10,7 @@
                                              Old-timer, Event-goer. Members only, about members only; nobody who is gone or blocked.
 
 Storage is KV (no new table): hoodrules "<tid>:<uid>", hoodrsvp "<eid>:<uid>" (both erased with the person, erase_extra.BY_PERSON),
-hoodevent "<tid>:<eid>" with value.by (erased with its maker, BY_OWNER)."""
+hoodevent "<tid>:<eid>" with value.by: erase() removes a maker's events with everyone's RSVPs to them; forget_town() a Hood's."""
 import hashlib
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
@@ -171,3 +171,21 @@ def reputation(tid: str, uid: str, u: M.User = Depends(current_user), db: Sessio
     badges = [b for b, ok in (("founder", mem.role == "owner"), ("moderator", mem.role in ("moderator", "admin")), ("regular", msgs >= REGULAR_MSGS),
                               ("oldTimer", days >= OLD_DAYS), ("eventGoer", went >= EVENTS_YES)) if ok]
     return {"userId": uid, "role": mem.role, "memberDays": days, "messages": msgs, "eventsGoing": went, "badges": badges}
+
+
+def _drop(db: Session, rows) -> None:
+    for r in list(rows):
+        eid = r.key.split(":", 1)[1]
+        for k in db.scalars(select(M.KV).where(M.KV.ns == "hoodrsvp", M.KV.key.startswith(f"{eid}:", autoescape=True))): db.delete(k)
+        db.delete(r)
+
+
+def erase(db: Session, uid: str) -> None:
+    """Account erasure (erase_extra.run): the events this person made, and every RSVP to them (others' answers would point at nothing)."""
+    _drop(db, db.scalars(select(M.KV).where(M.KV.ns == "hoodevent", M.KV.value["by"].as_string() == uid)).all())
+
+
+def forget_town(db: Session, tid: str) -> None:
+    """Whatever removes a Hood must call this: its events, their RSVPs and the members' rule accepts. (No route deletes a Hood today: they are suspended.)"""
+    _drop(db, db.scalars(select(M.KV).where(M.KV.ns == "hoodevent", M.KV.key.startswith(f"{tid}:", autoescape=True))).all())
+    for k in db.scalars(select(M.KV).where(M.KV.ns == "hoodrules", M.KV.key.startswith(f"{tid}:", autoescape=True))): db.delete(k)
