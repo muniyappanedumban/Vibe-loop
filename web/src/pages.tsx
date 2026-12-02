@@ -13,6 +13,8 @@ import {
   type Advertiser, type Billing, type Campaign, type Creative, type Invoice, type Lead, type Report,
 } from './api';
 import { toXlsx, printPdf } from './exporters';
+import { withDiffs, type Version } from './versionDiff';
+import { STAGES, STAGE_LABEL, canSetStage, hasStages, stageError, stageOf, stagePill, type Stage } from './leadStage';
 import { dailyRows } from './csv';
 import { LookPicker } from './looks';
 import { SizeGuide, CaptionChecks, readAsDataUrl, type SizeKey } from './creativeTools';
@@ -575,33 +577,50 @@ export function CampaignDetail({ id }: { id: string }) {
   );
 }
 
-/** HGV2-25 (#313): what changed, when and by whom. Hidden on servers without it. */
+/** HGV2-25 (#313) + R113 batch 4: what changed, when and by whom (vibeloop8 GET /business/campaigns/{id}/versions, newest first, one full
+ *  snapshot per step). Each step lists the fields that changed against the step before it. "by" is shown exactly as the server gives it
+ *  (your own handle for your steps, "VibeLoop review" otherwise). Hidden on servers without it. */
 function Versions({ id }: { id: string }) {
-  const q = useLoad(() => api<{ n: number; action: string; by: string; note: string; at: number }[]>(`/business/campaigns/${id}/versions`).catch(() => []), [id]);
+  const q = useLoad(() => api<Version[]>(`/business/campaigns/${id}/versions`).then(r => Array.isArray(r) ? r : []).catch(() => [] as Version[]), [id]);
   if (!q.data?.length) return null;
   return (<>
     <h2>History</h2>
-    <div data-mscreen="Versions" className="table-wrap"><table><thead><tr><th scope="col">#</th><th scope="col">What</th><th scope="col">Who</th><th scope="col">When (IST)</th><th scope="col">Note</th></tr></thead>
-      <tbody>{q.data.map(v => <tr key={v.n}><td>{v.n}</td><td>{v.action}</td><td>{v.by}</td><td>{when(v.at)}</td><td className="small">{v.note || '—'}</td></tr>)}</tbody></table></div>
+    <div data-mscreen="Versions" className="table-wrap"><table><thead><tr><th scope="col">What</th><th scope="col">Who</th><th scope="col">When (IST)</th><th scope="col">Note</th><th scope="col">Changes</th></tr></thead>
+      <tbody>{withDiffs(q.data).map((v, i) => <tr key={`${v.at}-${i}`}><td>{v.action}</td><td>{v.by}</td><td>{when(v.at)}</td><td className="small">{v.note || '—'}</td>
+        <td className="small">{v.changes === null ? <span className="muted">First version</span> : !v.changes.length ? <span className="muted">No field changes</span>
+          : <ul className="diff">{v.changes.map(c => <li key={c.field} className={`diff__${c.kind}`}><b>{c.label}</b>{c.kind === 'added' ? <> added: {c.after}</> : c.kind === 'removed' ? <> removed (was {c.before})</>
+            : <> <del>{c.before}</del> <span aria-hidden="true">→</span><span className="sr"> changed to</span> <ins>{c.after}</ins></>}</li>)}</ul>}</td></tr>)}</tbody></table></div>
   </>);
 }
 
-/** HGV2-25 (#313) creative library: every creative across your campaigns; copy one into another campaign (it's reviewed again). */
+/** HGV2-25 (#313) creative library: every creative across your campaigns; copy one into another campaign (it's reviewed again).
+ *  R113 batch 4: GET /business/creatives?before=<at>&limit=… → {items, next}; "Load more" asks for the page before `next`. An older
+ *  server answering with a plain list is shown as one page; a server without the library (404/405) shows a short note only. */
+type CreativePage = { items: Creative[]; next: number | string | null } | null;
+const creativePage = (before: number | string | null) => api<Creative[] | { items: Creative[]; next: number | string | null }>(`/business/creatives?limit=60${before != null ? `&before=${encodeURIComponent(String(before))}` : ''}`)
+  .then(r => Array.isArray(r) ? { items: r, next: null } : { items: r.items ?? [], next: r.next ?? null })
+  .catch(e => { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return null; throw e; });
 export function Library() {
-  const q = useLoad(() => api<Creative[]>('/business/creatives').catch(e => { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return [] as Creative[]; throw e; }), []);
+  const q = useLoad<CreativePage>(() => creativePage(null), []);
   const cs = useLoad(() => api<Campaign[]>('/business/campaigns'), []);
-  const a = useAction(); const [msg, setMsg] = useState<string | null>(null);
+  const a = useAction(); const more = useAction(); const [msg, setMsg] = useState<string | null>(null);
+  const loadMore = (pg: { items: Creative[]; next: number | string | null }) => more.run(async () => { const r = await creativePage(pg.next);
+    if (r) { const seen = new Set(pg.items.map(x => x.id)); q.setData({ items: [...pg.items, ...r.items.filter(x => !seen.has(x.id))], next: r.next !== pg.next ? r.next : null }); } });   // a repeated cursor ends the list
   return (
     <section data-mscreen="Library" className="page">
       <h1>Creative library</h1>
-      <Gate q={q}>{list => !list.length ? <Empty title="No creatives yet">Creatives you add to campaigns appear here.</Empty> : (
-        <div className="cards">{list.map(cr => (
+      {q.error ? <Gate q={q}>{() => null}</Gate> : q.loading && !q.data ? <Loading rows={4} label="Loading your creatives" />
+      : !q.data ? <p className="muted">The creative library isn’t available on this server yet. Your creatives are still in each campaign.</p>
+      : !q.data.items.length ? <Empty title="No creatives yet">Creatives you add to campaigns appear here.</Empty> : (<>
+        <div className="cards">{q.data.items.map(cr => (
           <article key={cr.id} className="card creative">
             <div className="creative__preview"><span className="sponsored">Sponsored</span>{cr.media?.[0]?.url && <img src={mediaSrc(cr.media[0].url)} alt="" loading="lazy" />}<b>{cr.title || '(no headline)'}</b><p>{cr.body}</p></div>
             <p><Status s={cr.status} /> <span className="muted small">{cr.format.replace('_', ' ')}</span></p>
             <Field label="Use in campaign"><select defaultValue="" onChange={e => { const cid = e.target.value; if (cid) a.run(async () => { await api(`/business/creatives/${cr.id}/copy`, { method: 'POST', body: { campaignId: cid } }); setMsg('Copied as a draft — submit it for review in that campaign.'); }); }}>
               <option value="">Choose a campaign…</option>{(cs.data ?? []).filter(c => ['draft', 'changes', 'rejected', 'approved', 'active', 'paused'].includes(c.status)).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
-          </article>))}</div>)}</Gate>
+          </article>))}</div>
+        {q.data.next != null && <p><button className="btn" disabled={more.busy} aria-busy={more.busy} onClick={() => q.data && loadMore(q.data)}>{more.busy ? 'Loading…' : 'Load more'}</button></p>}
+        <FormError err={more.err} /></>)}
       {msg && <p className="notice" role="status">{msg}</p>}<FormError err={a.err} />
     </section>
   );
@@ -708,6 +727,13 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
 // ================= leads =================
 export function Leads() {
   const q = useLoad(() => api<{ leads: Lead[]; retentionDays: number }>('/business/leads'), []);
+  // R113 batch 4: stages. Owners change them (PATCH, owner only on the server too); team members see the pill read-only.
+  const org = useLoad(() => api<{ myRole?: string }>('/org').catch(e => { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return 'none' as const; return null; }), []);
+  const owner = canSetStage(org.data); const st = useAction(); const [stErr, setStErr] = useState<{ id: string; text: string } | null>(null);
+  const setStage = (l: Lead, stage: Stage) => st.run(async () => { setStErr(null);
+    try { const r = await api<{ id: string; stage: string }>(`/business/leads/${encodeURIComponent(l.id)}`, { method: 'PATCH', body: { stage } });
+      q.setData(cur => cur && { ...cur, leads: cur.leads.map(x => x.id === l.id ? { ...x, stage: r.stage } : x) }); }   // shown only once the server has saved it
+    catch (e) { setStErr({ id: l.id, text: e instanceof ApiError ? stageError(e.status) : stageError(0) }); } });
   // R113: the export reads every page from the server (X-Next-Cursor, 1,000 a page), not just the rows on screen. The total isn't known
   // up front, so the bar is indeterminate and the text counts what has arrived.
   const ex = useAction(); const [got, setGot] = useState(0); const [pages, setPages] = useState(0);
@@ -718,7 +744,8 @@ export function Leads() {
       const r: { leads: Lead[] } = await api<{ leads: Lead[] }>(`/business/leads?limit=1000${cur ? `&before=${encodeURIComponent(cur)}` : ''}`, { onHeaders: h => { box.next = h.get('X-Next-Cursor'); } });
       all.push(...r.leads); n += 1; setGot(all.length); setPages(n); if (box.next && seen.has(box.next)) break; if (box.next) seen.add(box.next); cur = box.next;   // a repeated cursor would loop for ever (vibeloop5 LOW)
     } while (cur && n < 1000);
-    const rows = all.map(l => ({ id: l.id, campaign: l.campaignId, received_ist: when(l.at), ...l.fields }));
+    const staged = hasStages(all);   // R113 batch 4: the stage column only when the server sends stages
+    const rows = all.map(l => ({ id: l.id, campaign: l.campaignId, received_ist: when(l.at), ...(staged ? { stage: stageOf(l) } : {}), ...l.fields }));
     if (kind === 'xlsx') saveBlob(toXlsx(rows, 'Leads'), 'leads.xlsx');   // R114 port: Excel and PDF beside CSV, same rows
     else if (kind === 'pdf') { if (!printPdf('Leads', rows, `${rows.length} leads`)) throw new Error('Allow pop-ups for this site to print or save as PDF.'); }
     else saveBlob(new Blob([toCsv(rows)], { type: 'text/csv' }), 'leads.csv');
@@ -734,9 +761,13 @@ export function Leads() {
         {ex.busy && <div className="export-progress" role="status"><div className="progress" role="progressbar" aria-label="Exporting leads" aria-busy="true" aria-valuetext={`${got} leads fetched`}><i /></div>
           <span className="small muted">{got} leads fetched{pages > 1 ? ` · page ${pages}` : ''}…</span></div>}
         <FormError err={ex.err} />
-        <div className="table-wrap"><table><thead><tr><th scope="col">Received (IST)</th><th scope="col">Campaign</th><th scope="col">Details</th></tr></thead>
-          <tbody>{r.leads.map(l => <tr key={l.id}><td>{when(l.at)}</td><td><a href={`#/campaigns/${l.campaignId}`}>{l.campaignId.slice(0, 8)}</a></td>
-            <td>{Object.entries(l.fields).map(([k, v]) => <div key={k}><span className="muted">{k}:</span> {v}</div>)}</td></tr>)}</tbody></table></div>
+        <div className="table-wrap"><table><thead><tr><th scope="col">Received (IST)</th><th scope="col">Campaign</th>{hasStages(r.leads) && <th scope="col">Stage</th>}<th scope="col">Details</th></tr></thead>
+          <tbody>{r.leads.map(l => { const s0 = stageOf(l); return <tr key={l.id}><td>{when(l.at)}</td><td><a href={`#/campaigns/${l.campaignId}`}>{l.campaignId.slice(0, 8)}</a></td>
+            {hasStages(r.leads) && <td><span key={s0} className={`pill stage ${stagePill(s0)}`}>{STAGE_LABEL[s0]}</span>
+              {owner && <label className="stage__set"><span className="sr">Change stage of lead received {when(l.at)}</span><select value={s0} disabled={st.busy} onChange={e => setStage(l, e.target.value as Stage)}>
+                {STAGES.map(x => <option key={x} value={x}>{STAGE_LABEL[x]}</option>)}</select></label>}
+              {stErr?.id === l.id && <p className="form-err small" role="alert">{stErr.text}</p>}</td>}
+            <td>{Object.entries(l.fields).map(([k, v]) => <div key={k}><span className="muted">{k}:</span> {v}</div>)}</td></tr>; })}</tbody></table></div>
       </>) : <Empty title="No leads yet">Add a lead-form creative to a campaign to collect consented enquiries.</Empty>}</Gate>
     </section>
   );

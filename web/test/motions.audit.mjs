@@ -27,12 +27,15 @@ async function stub(p, motion) {
     if (path === '/support/help/home') return j({ categories: [{ id: 'ads-learn', name: 'Learn', articles: [{ slug: 'a1', title: 'A guide' }] }] });
     if (path === '/support/help/a1') return j({ title: 'A guide', body: 'Text.\n\n- one\n- two' });
     if (path === '/business/campaigns/templates') return j({ templates: [] });
-    if (/\/versions$/.test(path)) return j([{ n: 1, action: 'created', by: '@d', note: '', at: now }]);
+    // R113: the real vibeloop8 (bb793dc78) shapes: versions newest first with full snapshots; creatives paged as {items, next}
+    if (/\/versions$/.test(path)) { const c = camp(0); return j([{ action: 'edited', note: 'Bigger budget', by: '@d', at: now + 2, snapshot: { ...c, budget: 250000, targeting: { countries: ['IN'], interests: ['food', 'travel'] } } },
+      { action: 'created', note: '', by: '@d', at: now, snapshot: c }]); }
+    if (path === '/business/creatives') return j({ items: [{ id: 'cr1', format: 'image', title: 'Filter coffee', body: 'Fresh every morning', cta: 'Learn more', url: 'https://example.com', status: 'approved', media: [] }], next: null });
     if (path === '/lead-forms') return j([{ id: 'f1', name: 'Home visits', purpose: 'Book a visit', template: 'local_service', version: 1, fields: ['name', 'phone'], status: 'active', at: now, responses: 1 }]);
     if (path === '/lead-forms/f1/responses') return j([{ id: 'r1', version: 1, at: now, status: 'new', answers: { name: 'Asha' }, billing: { billed: true, amount: 2500, reason: 'valid lead' } }]);
     if (path === '/business/account' && onboard) return j({ detail: 'No business account' }, 404);
     if (path === '/business/leads' && slowLeads) return new Promise(res => setTimeout(res, 1500)).then(() => j({ leads: [], retentionDays: 90 }));   // R113: the export's page read, held so its progress shows
-    if (path === '/business/leads') return j({ leads: [{ id: 'l1', campaignId: 'c0', creativeId: 'cr1', fields: { name: 'Asha', phone: '+919876543210' }, at: now }], retentionDays: 90 });
+    if (path === '/business/leads') return j({ leads: [{ id: 'l1', campaignId: 'c0', creativeId: 'cr1', fields: { name: 'Asha', phone: '+919876543210' }, at: now, stage: 'contacted' }], retentionDays: 90 });   // R113: stage (vibeloop5 23d605a16)
     if (path === '/geo/states') return j([{ code: 'TN', name: 'Tamil Nadu' }]);
     if (path === '/org') return j({ orgId: 'o', name: 'Demo', businessStatus: 'verified', myRole: 'owner', seats: 5, seatsUsed: 1, members: [{ userId: 'u', handle: '@d', name: 'D', role: 'owner', department: null }], invites: [], verification: {} });
     if (path === '/me/sessions') return j({ items: [{ id: 's1', device: 'Chrome on Mac', ip: '10.0.0.1', createdAt: now, lastSeen: now, current: true }, { id: 's2', device: 'Glow app on Android', ip: '10.0.0.2', createdAt: now - 864e5, lastSeen: now - 36e5, current: false }] });   // R113: Settings' signed-in devices list

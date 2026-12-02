@@ -169,3 +169,7 @@ th[aria-sort="ascending"] .th-sort__arrow,th[aria-sort="descending"] .th-sort__a
 .look__row{display:flex;flex-wrap:wrap;gap:6px 14px}.look__opt{display:flex;align-items:center;gap:6px;min-height:32px;cursor:pointer}.look__opt input{width:auto;min-height:0}
 .swatch,.tile{display:inline-block;width:22px;height:22px;border-radius:50%;border:1px solid var(--line)}.tile{border-radius:5px;width:28px}
 .brand{display:inline-flex;align-items:center;gap:8px}.logo{flex:none}
+/* R113 batch 4: lead stage pill + owner's stage picker; version history diff (changed fields only) */
+.stage__set{display:inline-block;margin-left:6px}.stage__set select{font-size:.8rem;padding:2px 4px}
+.diff{list-style:none;margin:0;padding:0;display:grid;gap:4px}.diff li{padding:2px 6px;border-radius:6px;background:color-mix(in srgb,var(--brand) 8%,transparent)}
+.diff del{color:var(--muted);text-decoration:line-through}.diff ins{text-decoration:none;font-weight:600}

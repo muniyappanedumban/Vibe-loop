@@ -842,7 +842,7 @@
  {
   "key": "ads-manager-web.ticketThreadReply",
   "area": "ads-manager-web",
-  "screen": "Support",
+  "screen": "TicketView",
   "module": "ads",
   "trigger": "success",
   "description": "A support reply slides into the thread.",
