@@ -402,13 +402,14 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
     if c.pricing == "cpm" and BILL.can_spend(db, c.advertiser_id, 1, now) < 1: return False  # no wallet + credit left, or monthly spend limit reached
     return True
 
-def start_if_due(db: Session, c: A.Campaign, now: int):
+def start_if_due(db: Session, c: A.Campaign, now: int) -> bool:
     """approved → active at start time (fixed price is charged in full then); active → completed at end / budget spent."""
     if c.status == "approved" and now >= c.start_at:
-        if _no_sale(db, c): return  # before the charge: it stays approved, and starts if the deletion is cancelled
-        if c.pricing == "fixed": return _start_fixed(db, c, now)
+        if _no_sale(db, c): return False  # before the charge: it stays approved, and starts if the deletion is cancelled
+        if c.pricing == "fixed": _start_fixed(db, c, now); return True      # rows locked: the caller commits now
         c.status = "active"
     if c.status == "active" and (now >= c.end_at or (c.pricing == "cpm" and c.spent >= c.budget)): c.status = "completed"
+    return False
 
 def _start_fixed(db: Session, c: A.Campaign, now: int) -> None:
     """A fixed-price start: the campaign and its advertiser are locked in ad_event's order (campaign, then advertiser), so two starts of one
@@ -439,7 +440,7 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
     if seen_today >= pol["maxPerUserDay"]: return None
     cands = []
     for c in db.scalars(select(A.Campaign).where(A.Campaign.status.in_(("approved", "active")))).all():
-        start_if_due(db, c, now); db.commit()      # one start, one transaction: no advertiser lock is held across the loop (deadlock)
+        if start_if_due(db, c, now): db.commit()      # a fixed start locked rows: commit at once, so no advertiser lock is held across the loop (deadlock); otherwise nothing is locked and one commit after the loop does
         if c.status == "active" and eligible(db, u, c, place, now, at): cands.append(c)
     db.commit()
     w = AU.run(db, u, cands, cfg, now)
@@ -695,7 +696,7 @@ def auction_preview(userId: str, place: str = "feed", a: M.User = Depends(MOD), 
     now = M.now_ms(); cfg = auction_cfg(db)
     cands = []
     for c in db.scalars(select(A.Campaign).where(A.Campaign.status.in_(("approved", "active")))).all():
-        start_if_due(db, c, now); db.commit()      # one start, one transaction: no advertiser lock is held across the loop (deadlock)
+        if start_if_due(db, c, now): db.commit()      # a fixed start locked rows: commit at once, so no advertiser lock is held across the loop (deadlock); otherwise nothing is locked and one commit after the loop does
         if c.status == "active" and eligible(db, u, c, place, now): cands.append(c)
     db.commit()
     w = AU.run(db, u, cands, cfg, now)
