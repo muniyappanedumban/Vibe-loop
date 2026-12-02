@@ -34,3 +34,7 @@ test('screen titles: Saffron (left, heavy, saffron rule), Clean (left, light), M
   const ui = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8');
   assert.match(ui, /const center = hl\?\.align \? hl\.align === 'center' : hv === 'centered' \|\| !\(back && nav\.canGoBack\(\)\);/);
 });
+test('dark mode takes the design\'s lighter brand tint (R110 bucket: dark-mode text-primary)', () => {
+  const s = readFileSync(new URL('../src/theme/appearance.ts', import.meta.url), 'utf8');
+  assert.match(s, /TOKENS\.social\?\.dark\?\.primary/); assert.match(s, /if \(H\.test\(sp \?\? ''\)\) C\.violet = sp/);
+});
