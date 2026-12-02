@@ -280,6 +280,8 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
                 if gate in ("nopreview", "private"):
                     body = "New message"
                     if kind == "addon" or gate == "private": title = "VibeLoop"  # add-on titles carry chat content; "private" hides the sender/chat too
+        from .vault_privacy import push_text   # R114 port: a chat in someone's Hidden Vault is never named in a push
+        title, body, data = push_text(db, uid, title, body, data)
         expo = [t for t in toks if t.provider == "expo"]
         for t in toks:
             if t.provider != "expo": db.add(M.PushSend(user_id=uid, kind=kind, provider=t.provider, status="skipped", error="FCM sending not configured — use Expo tokens"))

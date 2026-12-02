@@ -284,7 +284,7 @@ def del_list(lid: str, u: M.User = Depends(current_user), db: Session = Depends(
 class ConvPatch(BaseModel):
     folder: str | None = Field(default=None, max_length=24); muted: bool | None = None; pinned: bool | None = None
     muteForMin: int | None = Field(default=None, ge=1, le=7 * 24 * 60)  # curated #033: mute until now + N minutes (≤ 7 days)
-    locked: bool | None = None; theme: str | None = Field(default=None, max_length=30); fadeSec: int | None = None; accept: bool | None = None
+    locked: bool | None = None; theme: str | None = Field(default=None, max_length=30); fadeSec: int | None = None; accept: bool | None = None; vault: bool | None = None
 @router.patch("/conv/{cid}")
 def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_conv(db, cid, u); d = b.model_dump(exclude_unset=True)
@@ -300,6 +300,9 @@ def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Se
     elif d.get("muted") is not None: set_state(c, u.id, mutedUntil=None)  # explicit mute / unmute replaces a timed mute
     upd = {k: v for k, v in d.items() if k in ("folder", "theme") or v is not None}
     if upd: set_state(c, u.id, **upd)
+    if upd.get("vault"):
+        from .vault_privacy import moved_in
+        moved_in(db, u.id, c.id)
     db.commit()
     if "locked" in upd:
         from .duress import relock; relock(db, u.id)     # open decoy sockets get the new hidden set
