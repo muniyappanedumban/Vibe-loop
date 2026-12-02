@@ -247,7 +247,7 @@ _EMAIL = _re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
 _PHONE = _re.compile(r"(\+?\d[\d\s-]{8,}\d)")
 _ID = _re.compile(r"^[A-Za-z0-9_.:-]{1,60}$")
 DATA_KEEP = {"kind", "route", "params", "sound", "vibration", "noticeId", "category"}
-PARAMS_KEEP = {"id", "convId", "postId", "userId", "loopId", "sparkId", "townId", "ticketId", "callId", "commentId", "orderId", "tab", "urgent"}
+PARAMS_KEEP = {"id", "convId", "postId", "userId", "loopId", "sparkId", "townId", "ticketId", "callId", "commentId", "orderId", "formId", "tab", "urgent"}
 
 
 def _scrub(t: str) -> str:
