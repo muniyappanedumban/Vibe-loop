@@ -128,10 +128,10 @@ def test_multi_device_cap_two_sign_ins_at_once(client, admin):
             except BaseException as e: errs.append("barrier " + repr(e)); return
             try: RS.upload(RS.UploadIn(device_keys=keys("usr_riya", dev_id(h), tag)), u, dev_id(h), db); codes.append(200)
             except HTTPException as e: codes.append(e.status_code)
-            except BaseException as e: errs.append(repr(e)); db.rollback()
+            except BaseException: import traceback; errs.append(traceback.format_exc()); db.rollback()
     RS._live = slow
     try:
-        ts = [threading.Thread(target=go, args=(h, i)) for i, h in ((h1, 1), (h2, 2))]; [t.start() for t in ts]; [t.join(30) for t in ts]
+        ts = [threading.Thread(target=go, args=(h, i)) for h, i in ((h1, 1), (h2, 2))]; [t.start() for t in ts]; [t.join(30) for t in ts]
     finally: RS._live = real
     assert not errs, errs
     assert sorted(codes) == [200, 409], codes
