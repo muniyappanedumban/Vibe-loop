@@ -1,7 +1,7 @@
 """v2 chat module: conversations, messages, search, bridge, vibes (status), towns."""
 import hmac, re, secrets
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query, Header
+from fastapi import APIRouter, Depends, HTTPException, Query, Header, Response
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select, func, or_, and_
 from sqlalchemy.orm import Session
@@ -56,13 +56,32 @@ def unread_count(db: Session, c: M.Conv, me: M.User) -> int:
     return db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender != me.id, M.ChatMsg.at > lr,
                                                                        M.ChatMsg.deleted == False, live_filter(M.now_ms()))) or 0  # noqa: E712
 
+INBOX_MAX = 500   # R104: an inbox answer holds at most this many chats (newest activity first); pinned ones always come on the first page
+
 def my_convs_all(db: Session, u: M.User) -> list[M.Conv]:
-    """Only the caller's conversations, filtered in SQL (GIN index on members::jsonb) — never a full-table scan in Python."""
+    """Only the caller's conversations, filtered in SQL (GIN index on members::jsonb) — never a full-table scan in Python. Every chat."""
     return db.scalars(select(M.Conv).where(M.has_member(M.Conv.members, u.id))).all()
 
-def my_convs(db: Session, u: M.User) -> list[M.Conv]:
+def inbox_page(db: Session, u: M.User, limit: int, before: str | None) -> tuple[list[M.Conv], str | None]:
+    """One inbox page in SQL: newest activity first (last_at, else created), ties by id; cursor "<ms>.<id>" of the last SQL row (taken
+    before any session filter, so a page shortened by hidden chats still leads on). Pinned chats: on the first page only."""
+    me = M.has_member(M.Conv.members, u.id); act = func.coalesce(M.Conv.last_at, M.Conv.at)
+    pinned = M.Conv.state[u.id]["pinned"].as_string().in_(("true", "1"))
+    q = select(M.Conv).where(me)
+    if before:
+        try: ms, cid = before.split(".", 1); ms = int(ms)
+        except ValueError: raise HTTPException(400, "Bad cursor")
+        q = q.where(or_(act < ms, and_(act == ms, M.Conv.id < cid)), ~func.coalesce(pinned, False))
+    rows = db.scalars(q.order_by(act.desc(), M.Conv.id.desc()).limit(limit)).all()
+    nxt = f"{rows[-1].last_at or rows[-1].at}.{rows[-1].id}" if len(rows) == limit else None
+    if not before:
+        have = {c.id for c in rows}
+        rows = [*rows, *[c for c in db.scalars(select(M.Conv).where(me, pinned).limit(50)) if c.id not in have]]
+    return rows, nxt
+
+def my_convs(db: Session, u: M.User, cs: list | None = None) -> list[M.Conv]:
     """The caller's conversations as this session may see them: a decoy session (ONE LIST 192) doesn't see locked chats."""
-    cs = my_convs_all(db, u)
+    cs = my_convs_all(db, u) if cs is None else cs
     from .duress import decoy
     return [c for c in cs if not my_state(c, u.id).get("locked")] if decoy(db) else cs
 
@@ -193,8 +212,15 @@ class ConvIn(BaseModel):
     members: list[str] = Field(min_length=1, max_length=1024); title: str | None = Field(default=None, max_length=80)
     module: Literal["hush", "glow"] = "hush"   # R44 unified chat: where it was started; one list, a badge per chat
 @router.get("/conv")
-def list_convs(u: M.User = Depends(current_user), db: Session = Depends(get_db), x_private_unlock: str = Header(default="")):
-    convs = my_convs(db, u)
+def list_convs(resp: Response, limit: int | None = Query(None, ge=1, le=INBOX_MAX), before: str | None = Query(None, max_length=60),
+               u: M.User = Depends(current_user), db: Session = Depends(get_db), x_private_unlock: str = Header(default="")):
+    """No parameters: every chat, as today's app expects. With ?limit (≤ INBOX_MAX) or ?before: one page, newest activity first;
+    X-Next-Cursor ("<ms>.<id>") is the `before` of the next page."""
+    rows = None
+    if limit is not None or before is not None:
+        rows, nxt = inbox_page(db, u, limit or INBOX_MAX, before)
+        if nxt: resp.headers["X-Next-Cursor"] = nxt
+    convs = my_convs(db, u, rows)
     from . import private_chats as PCx  # CAT10K M028: hidden entry for locked chats
     if PCx.hide_entry(db, u, x_private_unlock): convs = [c for c in convs if not PCx.is_locked(db, u, c)]
     pre = prefetch_convs(db, convs, u)   # PERF-2: fixed number of queries for the whole list
@@ -371,6 +397,7 @@ def fade_at(c: M.Conv, base: int, exp: int | None, db: Session | None = None, u:
 def announce(db: Session, c: M.Conv, u: M.User, m: M.ChatMsg, urgent: bool = False):
     """What a message that is delivered now sets off (at once, or at its planned time through chat_due.deliver)."""
     quiet = isinstance(m.ref, dict) and m.ref.get("silent") is True     # audit-A H8: no notice, no push; the chat and its unread count still show it
+    c.last_at = max(c.last_at or 0, m.at or 0)      # R104: the inbox is ordered and paged by this in SQL
     kind, text, enc = m.kind, m.text, m.enc
     if not c.group and kind not in ("system",):
         from .routes_micro import bump_flame
