@@ -97,7 +97,7 @@ def main():
                                     VpcSecurityGroupIds=[db_sg], BackupRetentionPeriod=7, PreferredBackupWindow="20:30-21:00",   # 02:00 IST
                                     PreferredMaintenanceWindow="sun:21:30-sun:22:00", DeletionProtection=True, CopyTagsToSnapshot=True,
                                     AutoMinorVersionUpgrade=True, Tags=tag(db_id),
-                                    EnableCloudwatchLogsExports=["postgresql", "upgrade"])["DBInstance"]   # CERT-In (iv): DB logs to CloudWatch
+                                    EnableCloudwatchLogsExports=["postgresql", "upgrade"])["DBInstance"]   # CERT-In (iv): DB logs to CloudWatch. Keep the RDS defaults log_statement=none, log_min_duration_statement=-1: no query text or personal data in logs
 
     # ---- IAM role for the host: media bucket rw, backups write, read its secret, CloudWatch agent
     role = f"{NAME}-host"
@@ -134,7 +134,9 @@ def main():
                      "printf 'server samay1.nic.in iburst prefer\\nserver samay2.nic.in iburst\\nserver time.nplindia.org iburst\\nserver 169.254.169.123 iburst\\n' > /etc/chrony/sources.d/india.sources\n"
                      "sed -i 's/^pool /#pool /' /etc/chrony/chrony.conf\nsystemctl restart chrony\n"
                      # CERT-In (iv): host auth + system logs to CloudWatch group vibeloop-prod-host (ap-south-1, 180 days) via journald -> docker awslogs relay
-                     "docker run -d --name host-logs --restart unless-stopped -v /var/log/journal:/var/log/journal:ro -v /run/log/journal:/run/log/journal:ro --log-driver awslogs --log-opt awslogs-region=ap-south-1 --log-opt awslogs-group=vibeloop-prod-host debian:stable-slim sh -c 'apt-get update -qq && apt-get install -y -qq systemd >/dev/null && exec journalctl -f -D /var/log/journal -o short-iso'\n")
+                     "printf 'FROM debian:stable-slim\\nRUN apt-get update -qq && apt-get install -y -qq --no-install-recommends systemd && rm -rf /var/lib/apt/lists/*\\n' | docker build -q -t vibeloop/host-logs:1 -\n"
+                     # built once at provisioning; restarts reuse the local image (no package download on restart)
+                     "docker run -d --name host-logs --restart unless-stopped -v /var/log/journal:/var/log/journal:ro -v /run/log/journal:/run/log/journal:ro --log-driver awslogs --log-opt awslogs-region=ap-south-1 --log-opt awslogs-group=vibeloop-prod-host vibeloop/host-logs:1 journalctl -f -D /var/log/journal -o short-iso\n")
         inst = ec2.run_instances(ImageId=ami, InstanceType="t3.large", MinCount=1, MaxCount=1, SecurityGroupIds=[host_sg],
                                  IamInstanceProfile={"Name": role}, UserData=user_data, MetadataOptions={"HttpTokens": "required"},
                                  BlockDeviceMappings=[{"DeviceName": "/dev/sda1", "Ebs": {"VolumeSize": 60, "VolumeType": "gp3", "Encrypted": True}}],
