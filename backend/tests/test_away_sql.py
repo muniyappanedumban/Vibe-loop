@@ -210,3 +210,14 @@ def test_pre_loads_once_and_keeps_rows(world2):
         try: hidden = [p.author_id for p in got if p.author_id in a]
         finally: event.remove(engine, "before_cursor_execute", hook)
         assert n[0] == 0 and set(hidden) == {DEAD, BLK, SCHED}, (n[0], hidden)
+
+
+def test_inline_comments_leave_out_the_deactivated_and_pending(client, world2):
+    """vibeloop6 / owner's privacy rule: under a post (bootstrap, feeds) no comment text of a deactivated or pending-deletion account, nor of anyone blocked."""
+    with SessionLocal() as db:
+        db.add(M.Comment(post_id="p_awhost", by=SCHED, text="c usr_awsched")); db.commit()
+    from app.serial import preload_posts, post_json
+    with SessionLocal() as db:
+        me = db.get(M.User, ME); p = db.get(M.Post, "p_awhost")
+        texts = [c["text"] for c in post_json(db, p, me, preload_posts(db, [p], me))["comments"]]
+    assert not [t for t in texts if any(t == f"c {x}" for x in (DEAD, SCHED, BLK, BLKME, GONE))], texts

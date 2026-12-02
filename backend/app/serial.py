@@ -142,7 +142,7 @@ def authors_for(db: Session, ids: set, me: M.User, away: set | None = None) -> d
 def preload_posts(db: Session, posts: list, me: M.User | None = None) -> dict:
     """3 queries for any number of posts (reaction counts, inline comments via window function, comment totals) — no N+1."""
     ids = [p.id for p in posts]
-    out = {"reacts": {}, "comments": {}, "ccount": {}, "hide": set(), "authors": {}, "away": Leaving(db)}
+    out = {"reacts": {}, "comments": {}, "ccount": {}, "hide": set(), "authors": {}, "away": __import__("app.leaving", fromlist=["Away"]).Away(db, me) if me is not None else Leaving(db)}   # owner's rule: inline comments of anyone away (blocked, leaving, deactivated, pending deletion) are not shown
     if not ids: return out
     for pid, k, n in db.execute(select(M.PostReaction.post_id, M.PostReaction.key, func.count()).where(M.PostReaction.post_id.in_(ids)).group_by(M.PostReaction.post_id, M.PostReaction.key)):
         out["reacts"].setdefault(pid, {})[k] = n
