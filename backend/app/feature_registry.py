@@ -71,6 +71,7 @@ META["membersPosts"] = ("core", "vibeloop2", "normal", [])
 META["piiEncrypted"] = ("core", "vibeloop5", "normal", [])   # R113 email/phone blind-index lookups (pii.py); OFF until the backfill is verified
 META.update({"jobs": ("core", "vibeloop8", "normal", []), "credits": ("core", "vibeloop8", "normal", [])})
 META.update({"hoodPlus": ("core", "vibeloop8", "normal", [])})
+META["leadFormReview"] = ("core", "vibeloop8", "normal", ["leadForms"])   # R114: new/edited lead forms wait for staff review
 META.update({"creatorHeart": ("core", "vibeloop8", "normal", [])})   # R72: the post author's like on a comment shows as a heart to all
 META.update({"quietHoldDeliver": ("core", "vibeloop8", "normal", ["push"])})   # R72: quiet-hours pushes delivered after the window as one summary   # audit A: Hood rules re-accept, events, reputation
 META.update({"vibeLite": ("core", "vibeloop4", "normal", [])})   # Vibe Lite data saver: the app half is vibeloop4's, /me/media-prefs vibeloop8's

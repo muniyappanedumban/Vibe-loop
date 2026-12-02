@@ -70,3 +70,13 @@ def test_catalogue_switch_turns_appearance_features_off(client, admin, riya):
     finally:
         sw("00401", "glow", None); sw("M005", "global", None)
     assert client.put("/me/theme-colors", headers=riya, json={"module": "glow", "colors": OK}).status_code == 200
+
+
+def test_one_report_per_person_and_admin_list_in_sql(client, admin, riya):
+    """vibeloop2 MED-1 / vibeloop5 LOW-a: a person reports a theme once; the count is distinct reporters. LOW-3: /admin/themes filters in SQL."""
+    on(client, admin, limit=1)
+    code = client.post("/me/themes", headers=riya, json={"name": "Calm sea", "module": "hush", "colors": OK}).json()["code"]
+    other = login(client, "u3@demo.vibeloop.app")
+    assert client.post(f"/themes/{code}/report", headers=other, json={"details": "spam name"}).status_code == 200
+    assert client.post(f"/themes/{code}/report", headers=other, json={"details": "again"}).status_code == 409
+    assert [r["reports"] for r in client.get("/admin/themes?reported=true", headers=admin).json() if r["code"] == code] == [1]

@@ -5,8 +5,8 @@ from tests.test_v4 import upload, PNG
 def test_defaults_and_admin_layer(client, admin):
     a = client.get("/app-config").json()["appearance"]
     # R114 port (CHANGED_EXPECTATIONS): the extras start OFF — schedule mode, Black, chat wallpapers, keyboard look — until an admin turns them on
-    assert not a["amoled"]["enabled"] and not a["wallpapers"]["enabled"] and not a["keyboard"]["enabled"] and "schedule" not in a["modes"]["chat"]
-    assert client.put("/admin/config/base", headers=admin, json={"appearance": {"modes": {"social": ["light", "dark", "system", "schedule"], "chat": ["light", "dark", "system", "schedule"]}, "amoled": {"enabled": True}}}).status_code == 200
+    assert not a["split"] and not a["amoled"]["enabled"] and not a["wallpapers"]["enabled"] and not a["keyboard"]["enabled"] and "schedule" not in a["modes"]["chat"]
+    assert client.put("/admin/config/base", headers=admin, json={"appearance": {"modes": {"social": ["light", "dark", "system", "schedule"], "chat": ["light", "dark", "system", "schedule"]}, "amoled": {"enabled": True}, "split": True}}).status_code == 200
     a = client.get("/app-config").json()["appearance"]
     assert a["split"] and a["defaults"] == {"social": "light", "chat": "system"} and set(a["modes"]["chat"]) == {"light", "dark", "system", "schedule"} and a["amoled"]["enabled"] and a["schedule"] == {"from": "19:00", "to": "07:00"}
     bad = [{"appearance": {"modes": {"chat": ["sepia"]}}}, {"appearance": {"defaults": {"chat": "dark"}, "modes": {"chat": ["light"]}}},

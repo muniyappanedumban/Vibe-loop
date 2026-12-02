@@ -59,6 +59,7 @@ SETTINGS = [
     _s("limits.hoodRegularMessages", "global", "Hoods: messages for the Regular badge", "int", 50, True, "R96.", min=1, max=100000),
     _s("limits.hoodOldTimerDays", "global", "Hoods: days a member for the Old-timer badge", "int", 365, True, "R96.", min=1, max=3650),
     _s("limits.hoodEventGoerEvents", "global", "Hoods: events said yes to for the Event-goer badge", "int", 3, True, "R96.", min=1, max=1000),
+    _s("limits.onetapKeepDays", "global", "OneTap: days a finished order's text is kept", "int", 90, True, "R114 (vibeloop8): then the text and the person go from the row; the owner to confirm the number.", min=1, max=3650),
     _s("limits.assessmentMinutes", "global", "Assessment: minutes per test", "int", 30, True, "R96.", min=5, max=180),
     _s("limits.reactRatePerUser10m", "global", "Reactions + comment likes per person per 10 min", "int", 300, True, "Scale suite (vibeloop8): over this a person gets 429.", min=10, max=100_000),
     _s("limits.reactRatePerIp10m", "global", "Reactions + comment likes per IP per 10 min", "int", 30000, True, "Many people share one IP (college, office, mobile CGNAT): keep high.", min=100, max=10_000_000),

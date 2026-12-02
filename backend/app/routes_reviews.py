@@ -42,6 +42,7 @@ def review_on(db: Session, u: M.User | None, kind: str) -> bool:
     f = R.resolve(db, u)["features"]
     if f.get("reviews") is not True: return False
     if kind == "vouch": return f.get("vouches") is True
+    if kind == "posted": return f.get("worthit") is True and f.get("worthitReviews") is True      # routes_worthit; no shop is needed, missing is off
     return f.get("productReviews") is True and bool(f.get("money")) and bool(f.get("store"))  # Real Talk needs Stash on
 def gate(db, u, kind):
     if not review_on(db, u, kind): raise HTTPException(403, "Not enabled")

@@ -4,6 +4,7 @@ import pytest
 from app import ratelimit as RL
 
 CALLS = [("help_search", "get", "/support/help/search?q=pay", None),
+         ("theme_preview", "get", "/themes/ABCDEF", None),   # R114 Appearance (92bc8640f), CE 4 Dec
          ("geo", "get", "/geo/pin/636701", None),
          ("geo", "get", "/geo/zones-of?state=TN", None),
          ("measure", "post", "/measure/conversions", {"events": []}),
