@@ -15,6 +15,7 @@ def fresh(monkeypatch):
 
 def on(monkeypatch, *keys):
     from app.cache import cache
+    monkeypatch.setitem(BASE, "exports", {"hdPaid": False, "uhdPaid": False})      # R135 §5 paid HD is tested in test_entitlements
     for k in ("studioJobs",) + keys: monkeypatch.setitem(BASE["features"], k, True)
     cache.clear()
 

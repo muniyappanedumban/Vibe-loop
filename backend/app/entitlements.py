@@ -1,0 +1,154 @@
+"""R135 §6: the ONE entitlement check. It is a facade over what already exists, not a second engine:
+  platform plans      M.Plan + M.Subscription + kv plan_features (routes_subs.has_feature), team seats (plan_extras)
+  one-time purchases  kv ent:<uid> = {key: {until, order, source}}: grant()/revoke() here, idempotent per order, ended by a refund
+  creator access      creator memberships (routes_earn tiers; members_posts.may_see for posts): creator_member(db, u, creator_id, min_tier)
+Every server decision asks has(db, user, key): the admin's master switch for the key first, then "free for everyone" (admin), then a plan,
+a seat or a one-time grant. A user's own preference never widens it (callers ask has() first, then the preference).
+
+Keys: routes_subs.FEATURE_KEYS plus the R135 ones below. ADMIN_FREE: config entitlements.free = [keys] the admin makes free for all.
+Ledger: LEDGER_KINDS names the separate category of every kind of money (§9/§11); ledger.LedgerEntry.kind holds it (14 characters)."""
+from sqlalchemy.orm import Session
+from . import models as M
+
+R135_KEYS = ("studio_video", "studio_audio", "hd_export", "uhd_export", "watermark_free", "exclusive_access")
+LEDGER_KINDS = {      # category -> LedgerEntry.kind (<= 14 chars); one category per kind of money, never mixed
+    "subscription": "subscription", "studio_sub": "studio_sub", "hd_export": "hd_export", "exclusive": "exclusive",
+    "creator_membership": "membership", "creator_fee": "creator_fee", "user_badge": "badge_user", "creator_badge": "badge_creator",
+    "advertiser_badge": "badge_adv", "campaign_badge": "badge_campaign", "campaign_fee": "campaign", "lead_fee": "lead_fee",
+    "install_fee": "install_fee", "download_fee": "download_fee", "refund": "refund", "adjustment": "adjustment", "payout": "payout",
+    "tip": "tip", "gift": "gift", "digital": "digital",
+}
+NS = "ent"
+
+
+def keys() -> tuple:
+    from .routes_subs import FEATURE_KEYS
+    return tuple(dict.fromkeys((*FEATURE_KEYS, *R135_KEYS)))
+
+
+def _admin(db: Session, u) -> dict:
+    from .config_resolver import resolve
+    return resolve(db, u).get("entitlements") or {}
+
+
+def master_on(db: Session, u, key: str) -> bool:
+    """The admin's emergency switch per key: config entitlements.off = [keys] turns a key off for everybody, paid or not."""
+    return key not in set(_admin(db, u).get("off") or [])
+
+
+def has(db: Session, u: M.User | None, key: str) -> bool:
+    if not u or key not in keys() or u.suspended: return False
+    if not master_on(db, u, key): return False
+    if key in set(_admin(db, u).get("free") or []): return True
+    from .routes_subs import has_feature, FEATURE_KEYS
+    if key in FEATURE_KEYS and has_feature(db, u, key): return True
+    if key in FEATURE_KEYS:
+        from .plan_extras import seat_sub
+        from .routes_subs import entitled, plan_features
+        if (ss := seat_sub(db, u.id)) and entitled(ss) and key in plan_features(db, ss.plan_id): return True
+    g = ((db.get(M.KV, (NS, u.id)) or M.KV(value={})).value or {}).get(key) or {}
+    return bool(g) and (g.get("until") is None or g["until"] > M.now_ms())
+
+
+def grant(db: Session, uid: str, key: str, order_id: str, until: int | None, source: str) -> bool:
+    """A one-time purchase (or an admin grant): idempotent per order. Returns False when this order was already applied."""
+    if key not in keys(): raise ValueError(f"unknown entitlement {key}")
+    r = db.get(M.KV, (NS, uid), with_for_update=True)
+    v = dict((r.value if r else None) or {}); cur = dict(v.get(key) or {})
+    if order_id in (cur.get("orders") or []): return False
+    had = bool(cur.get("orders"))
+    new_until = None if until is None or (had and cur.get("until") is None) else max(until, cur.get("until") or 0)
+    cur = {"until": new_until,
+           "orders": [*(cur.get("orders") or []), order_id][-50:], "source": source}
+    v[key] = cur
+    if r: r.value = v
+    else: db.add(M.KV(ns=NS, key=uid, value=v)); db.flush()
+    return True
+
+
+def revoke(db: Session, uid: str, key: str, order_id: str | None = None):
+    """A refund of that order (or an admin revoke when order_id is None) ends the grant. Paid records are never deleted (the ledger keeps them)."""
+    r = db.get(M.KV, (NS, uid), with_for_update=True)
+    if not r or key not in (r.value or {}): return
+    v = dict(r.value); cur = dict(v[key])
+    if order_id is not None and order_id not in (cur.get("orders") or []): return
+    cur["orders"] = [o for o in (cur.get("orders") or []) if o != order_id] if order_id else []
+    if not cur["orders"]: v.pop(key)
+    else: v[key] = cur
+    r.value = v
+
+
+def creator_member(db: Session, u: M.User | None, creator_id: str, min_tier: str | None = None) -> bool:
+    """Creator-scoped access (exclusive content, creator subscriptions): a paid-up membership of that creator (active, or cancelled but paid
+    until renews_at), at least min_tier by price. The same rule as members_posts.may_see (R105)."""
+    if not u: return False
+    if u.id == creator_id: return True
+    return _tier_ok(db, u, creator_id, min_tier)
+
+
+def _tier_ok(db: Session, u: M.User, creator_id: str, min_tier: str | None) -> bool:
+    from sqlalchemy import select
+    from .routes_earn import E
+    rows = db.execute(select(E.Membership.tier_id).where(E.Membership.member_id == u.id, E.Membership.creator_id == creator_id,
+                                                         E.Membership.status.in_(("active", "cancelled")), E.Membership.renews_at > M.now_ms())).all()
+    if not rows: return False
+    need = db.get(E.MembershipTier, min_tier) if min_tier else None
+    if not need: return True
+    return any((t := db.get(E.MembershipTier, tid)) and (t.price or 0) >= (need.price or 0) for (tid,) in rows)
+
+
+def ledger_kind(category: str) -> str:
+    if category not in LEDGER_KINDS: raise ValueError(f"unknown money category {category}")
+    return LEDGER_KINDS[category]
+
+
+# ---------------- admin config (§4 watermark, §5 HD export, §6 free / emergency off) ----------------
+DEFAULT = {"free": [], "off": []}
+WATERMARK = {"enabled": True, "brand": True, "custom": False, "position": "bottom_right", "opacity": 0.6, "size": 0.12}
+EXPORTS = {"hdPaid": True, "uhdPaid": True}
+POSITIONS = ("top_left", "top_right", "bottom_left", "bottom_right", "center")
+
+
+def validate(override: dict) -> str | None:
+    e = override.get("entitlements")
+    if e is not None:
+        if not isinstance(e, dict) or set(e) - {"free", "off"}: return "entitlements has free and off"
+        for k in ("free", "off"):
+            v = e.get(k, [])
+            if not isinstance(v, list) or any(x not in keys() for x in v): return f"entitlements.{k}: a list of {', '.join(keys())}"
+    w = override.get("watermark")
+    if w is not None:
+        if not isinstance(w, dict) or set(w) - set(WATERMARK): return f"watermark has {', '.join(WATERMARK)}"
+        for k in ("enabled", "brand", "custom"):
+            if k in w and not isinstance(w[k], bool): return f"watermark.{k} must be true/false"
+        if "position" in w and w["position"] not in POSITIONS: return f"watermark.position: {', '.join(POSITIONS)}"
+        for k, lo, hi in (("opacity", 0.1, 1.0), ("size", 0.04, 0.3)):
+            if k in w and (not isinstance(w[k], (int, float)) or isinstance(w[k], bool) or not lo <= w[k] <= hi): return f"watermark.{k}: {lo}-{hi}"
+    x = override.get("exports")
+    if x is not None:
+        if not isinstance(x, dict) or set(x) - set(EXPORTS) or any(not isinstance(v, bool) for v in x.values()): return "exports has hdPaid and uhdPaid (true/false)"
+    return None
+
+
+def watermark_for(db: Session, u: M.User, asked: str | None) -> dict:
+    """What an export will carry; told to the person BEFORE the job is made (never removed silently).
+    asked: brand | custom | none. 'none' needs the watermark_free entitlement; 'custom' needs the admin to allow custom watermarks."""
+    from .config_resolver import resolve
+    w = {**WATERMARK, **(resolve(db, u).get("watermark") or {})}
+    if not w["enabled"]: return {"mark": "none", "why": "watermarks are off"}
+    if asked == "none":
+        if has(db, u, "watermark_free"): return {"mark": "none", "why": "your plan includes no watermark"}
+        raise PermissionError("Removing the watermark is part of a plan")
+    if asked == "custom":
+        if not w["custom"]: raise PermissionError("Custom watermarks are switched off")
+        return {"mark": "custom", "position": w["position"], "opacity": w["opacity"], "size": w["size"]}
+    return {"mark": "brand" if w["brand"] else "none", "position": w["position"], "opacity": w["opacity"], "size": w["size"]}
+
+
+def export_allowed(db: Session, u: M.User, quality: str) -> str | None:
+    """§5: HD (1080p) and above are paid when the admin says so; None = allowed, else the reason."""
+    from .config_resolver import resolve
+    x = {**EXPORTS, **(resolve(db, u).get("exports") or {})}
+    if quality in ("2k", "4k") and x["uhdPaid"] and not has(db, u, "uhd_export"): return "2K and 4K exports are part of a plan"
+    if quality == "1080p" and x["hdPaid"] and not (has(db, u, "hd_export") or has(db, u, "uhd_export")): return "HD exports are part of a plan"
+    return None

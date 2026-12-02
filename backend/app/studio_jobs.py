@@ -70,6 +70,7 @@ class JobIn(BaseModel):
     start: float | None = Field(default=None, ge=0, le=MAX_SEC); end: float | None = Field(default=None, ge=0, le=MAX_SEC)
     text: str | None = Field(default=None, max_length=5000); lang: str | None = Field(default=None, max_length=8)
     ownsRights: bool = False; forAds: bool = False; aiMade: bool = False
+    watermark: Literal["brand", "custom", "none"] | None = None; title: str | None = Field(default=None, max_length=120)
 
 
 def _check(db: Session, u: M.User, b: JobIn, c: dict) -> M.MediaFile | None:
@@ -83,6 +84,8 @@ def _check(db: Session, u: M.User, b: JobIn, c: dict) -> M.MediaFile | None:
     if b.type in ("export",):
         if b.quality not in QUALITIES or QUALITIES.index(b.quality) > QUALITIES.index(c["maxQuality"]): raise HTTPException(400, f"Quality up to {c['maxQuality']}")
         if b.format not in VIDEO_FORMATS: raise HTTPException(400, f"Format: {', '.join(VIDEO_FORMATS)}")
+        from .entitlements import export_allowed
+        if (why := export_allowed(db, u, b.quality)): raise HTTPException(402, why)      # R135 §5: paid HD, told before anything is made
     if b.type in ("convert_audio", "cut_audio", "tts"):
         if b.format and b.format not in AUDIO_FORMATS: raise HTTPException(400, f"Audio format: {', '.join(AUDIO_FORMATS)}")
         if b.bitrate and b.bitrate not in BITRATES: raise HTTPException(400, "Audio quality: 128, 192 or 320 kbps")
@@ -96,19 +99,24 @@ def _check(db: Session, u: M.User, b: JobIn, c: dict) -> M.MediaFile | None:
 @router.post("/studio/jobs")
 def create(b: JobIn, u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
     c = _tool(db, u, b.type, b.side); _check(db, u, b, c)
+    mark = None
+    if b.type in ("export", "cut_video"):
+        from .entitlements import watermark_for
+        try: mark = watermark_for(db, u, b.watermark)                       # R135 §4: what the file will carry, decided and shown now
+        except PermissionError as e: raise HTTPException(402, str(e))
     day = M.now_ms() - 86_400_000
     mine = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["owner"].as_string() == u.id, M.KV.value["at"].as_integer() > day).limit(1001))]
     if sum(1 for j in mine if j.get("type") == b.type) >= c["perDay"]: raise HTTPException(429, f"Up to {c['perDay']} a day for this tool")
     jid = "sj_" + secrets.token_hex(8)
     job = {"id": jid, "owner": u.id, "type": b.type, "src": b.src, "side": b.side, "status": "queued", "at": M.now_ms(), "tries": 0,
            "params": b.model_dump(exclude={"type", "src", "side", "ownsRights", "forAds", "aiMade"}, exclude_none=True),
-           "forAds": b.forAds, "ai": b.aiMade or b.type == "tts"}      # text → audio is AI-made: its label is locked on
+           "forAds": b.forAds, "ai": b.aiMade or b.type == "tts", "watermark": mark}      # text → audio is AI-made: its label is locked on
     db.add(M.KV(ns=NS, key=jid, value=job)); audit(db, u.handle, "studio.job", f"{jid} {b.type}"); db.commit()
     return _out(job)
 
 
 def _out(j: dict) -> dict:
-    return {k: j.get(k) for k in ("id", "type", "status", "at", "doneAt", "out", "size", "error", "reason")}
+    return {k: j.get(k) for k in ("id", "type", "status", "at", "doneAt", "out", "size", "error", "reason", "watermark")}
 
 
 @router.get("/studio/jobs")
