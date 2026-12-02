@@ -113,13 +113,22 @@ def main():
         {"Effect": "Allow", "Action": ["secretsmanager:GetSecretValue"], "Resource": f"arn:aws:secretsmanager:{REGION}:{ACCOUNT}:secret:{sec_name}*"},
         {"Effect": "Allow", "Action": ["cloudwatch:PutMetricData", "logs:CreateLogStream", "logs:PutLogEvents", "logs:CreateLogGroup"], "Resource": "*"}]}))
 
+    # ---- app logs: CloudWatch Logs in ap-south-1 (India), kept 180 days (CERT-In Directions 28 Apr 2022 (iv))
+    logs = s.client("logs")
+    if not logs.describe_log_groups(logGroupNamePrefix=f"{NAME}-app")["logGroups"]:
+        logs.create_log_group(logGroupName=f"{NAME}-app", tags={t["Key"]: t["Value"] for t in tag(f"{NAME}-app")})
+    logs.put_retention_policy(logGroupName=f"{NAME}-app", retentionInDays=180)
+
     # ---- EC2 host
     found = ec2.describe_instances(Filters=[{"Name": "tag:Name", "Values": [f"{NAME}-host"]}, {"Name": "tag:Project", "Values": ["vibeloop"]},
                                             {"Name": "instance-state-name", "Values": ["pending", "running", "stopped"]}])["Reservations"]
     if found: inst = found[0]["Instances"][0]["InstanceId"]
     else:
         ami = s.client("ssm").get_parameter(Name="/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id")["Parameter"]["Value"]
-        user_data = "#!/bin/bash\nset -e\napt-get update -y\napt-get install -y docker.io docker-compose-v2 git awscli\nusermod -aG docker ubuntu\n"
+        user_data = ("#!/bin/bash\nset -e\napt-get update -y\napt-get install -y docker.io docker-compose-v2 git awscli chrony\nusermod -aG docker ubuntu\n"
+                     # CERT-In Directions 28 Apr 2022 (i): sync clocks with NIC / NPL NTP; Amazon Time Sync only as the last fallback
+                     "printf 'server samay1.nic.in iburst prefer\\nserver samay2.nic.in iburst\\nserver time.nplindia.org iburst\\nserver 169.254.169.123 iburst\\n' > /etc/chrony/sources.d/india.sources\n"
+                     "sed -i 's/^pool /#pool /' /etc/chrony/chrony.conf\nsystemctl restart chrony\n")
         inst = ec2.run_instances(ImageId=ami, InstanceType="t3.large", MinCount=1, MaxCount=1, SecurityGroupIds=[host_sg],
                                  IamInstanceProfile={"Name": role}, UserData=user_data, MetadataOptions={"HttpTokens": "required"},
                                  BlockDeviceMappings=[{"DeviceName": "/dev/sda1", "Ebs": {"VolumeSize": 60, "VolumeType": "gp3", "Encrypted": True}}],
