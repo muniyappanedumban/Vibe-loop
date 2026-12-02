@@ -6,12 +6,7 @@ import json, pathlib, re, subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CAT = json.loads((ROOT / "backend/app/data/motion_catalogue.json").read_text())
-AUDIT_PENDING = frozenset([
-    'both.launch_logo',
-    'both.maintenance_screen',
-    'both.tab_change',
-    'both.update_required',
-])   # vibeloop7 dffceeed9: the never-referenced keys are OFF now (R124 static audit)
+AUDIT_PENDING = frozenset([])   # vibeloop7 dffceeed9: the never-referenced keys are OFF now (R124 static audit)
 
 
 def _used() -> set[str]:
