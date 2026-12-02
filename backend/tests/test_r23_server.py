@@ -74,3 +74,16 @@ def test_group_files_open_only_for_current_members(client, riya, monkeypatch):
     assert [x for x in client.get(f"/conv/{cid}/messages", headers=riya).json() if x["attachment"]][-1]["attachment"]["url"].count("gsig=") == 1   # members still get theirs
     from app.media_links import plain
     assert plain(mine) == img.split("?")[0]                                                  # sent back by an app: the plain link is kept
+
+
+def test_sealed_in_a_group_needs_its_own_switch(client, riya, monkeypatch):
+    """R23 (vibeloop4): features.sealedGroups (OFF) on top of features.sealed; a 1:1 sealed message needs only sealed."""
+    from app.config_resolver import BASE as B
+    assert B["features"]["sealedGroups"] is False
+    a, b = u(client, "u1"), u(client, "u2"); cid = _group(client, riya, a, b)
+    body = {"sealed": {"algorithm": "m.megolm.v1.aes-sha2", "ciphertext": "x" * 32, "session_id": "s" * 12}}
+    _on(monkeypatch, "sealed")
+    r = client.post(f"/conv/{cid}/messages", headers=riya, json=body); assert r.status_code == 403 and "groups" in r.text, r.text
+    assert client.post("/conv/cv_u1/messages", headers=riya, json=body).status_code == 200      # 1:1: sealed alone is enough
+    _on(monkeypatch, "sealedGroups")
+    assert client.post(f"/conv/{cid}/messages", headers=riya, json=body).status_code == 200

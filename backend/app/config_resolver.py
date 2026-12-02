@@ -154,6 +154,7 @@ from . import designs as _DES  # Stage / Aura, admin on/off
 BASE["designs"] = dict(_DES.DEFAULT)
 from . import remarks as _REM  # R114 Remarks: admin notes per screen / feature (features.remarks OFF)
 BASE["remarks"] = {k: dict(v) for k, v in _REM.DEFAULT.items()}
+BASE["features"]["sealedGroups"] = False  # R23: Sealed (Megolm) in GROUP chats, on top of features.sealed; OFF until the legal r.4(2) sign-off and the app half are proven
 BASE["features"]["messageInfo"] = False  # R114 port: message info (who got / read my message), OFF until an admin turns it on
 BASE["features"]["remarks"] = False  # R114 Remarks shown by the apps (vibeloop5 admin page, vibeloop4 Gate/NotReady); OFF until an admin turns it on
 # R112 (owner, 4 Dec: "switch on what's ready"; list from vibeloop1): ON in the code defaults; staff can still turn each one OFF.

@@ -74,6 +74,7 @@ META.update({"creatorHeart": ("core", "vibeloop8", "normal", [])})   # R72: the 
 META.update({"quietHoldDeliver": ("core", "vibeloop8", "normal", ["push"])})   # R72: quiet-hours pushes delivered after the window as one summary   # audit A: Hood rules re-accept, events, reputation
 META.update({"vibeLite": ("core", "vibeloop4", "normal", [])})   # Vibe Lite data saver: the app half is vibeloop4's, /me/media-prefs vibeloop8's
 META.update({"groupMediaLinks": ("hush", "vibeloop2", "normal", [])})   # R23 (c) member-bound group media links
+META.update({"sealedGroups": ("hush", "vibeloop2", "normal", ["sealed"])})   # R23: needs sealed ON too
 META.update({"messageInfo": ("hush", "vibeloop2", "normal", [])})   # R114 port: message info
 META.update({"remarks": ("core", "vibeloop2", "normal", [])})   # R114 Remarks in /app-config
 META.update({"tabEditor": ("core", "vibeloop4", "normal", [])})   # audit 5C tab editor
