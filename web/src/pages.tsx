@@ -5,6 +5,7 @@ import { feeText, quoteBody, shownRange, type Quote } from './quote';
 import { WINDOWS, hasWindows, winTiles, type Win, type WinReport } from './windows';
 import { NEW_FORMATS, bannerProblem, ctaFor, eventProblem, formatLabel, formatOn } from './adFormats';
 import { leadRow } from './csv';
+import { StudioCreatives } from './trust';
 import { MOTION_KEY, applyMotion } from './motion/runtime';
 import { BUCKETS, audienceText, bucketStep, type Audience } from './audience';
 import { deviceName, endsHere, sortSessions, type Ses } from './sessions';
@@ -602,7 +603,7 @@ type CreativePage = { items: Creative[]; next: number | string | null } | null;
 const creativePage = (before: number | string | null) => api<Creative[] | { items: Creative[]; next: number | string | null }>(`/business/creatives?limit=60${before != null ? `&before=${encodeURIComponent(String(before))}` : ''}`)
   .then(r => Array.isArray(r) ? { items: r, next: null } : { items: r.items ?? [], next: r.next ?? null })
   .catch(e => { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return null; throw e; });
-export function Library() {
+export function Library({ studio = false }: { studio?: boolean } = {}) {   // R132: Studio creatives only while adworks.studioCreatives is on
   const q = useLoad<CreativePage>(() => creativePage(null), []);
   const cs = useLoad(() => api<Campaign[]>('/business/campaigns'), []);
   const a = useAction(); const more = useAction(); const [msg, setMsg] = useState<string | null>(null);
@@ -611,6 +612,7 @@ export function Library() {
   return (
     <section data-mscreen="Library" className="page">
       <h1>Creative library</h1>
+      {studio && <StudioCreatives />}
       {q.error ? <Gate q={q}>{() => null}</Gate> : q.loading && !q.data ? <Loading rows={4} label="Loading your creatives" />
       : !q.data ? <p className="muted">The creative library isn’t available on this server yet. Your creatives are still in each campaign.</p>
       : !q.data.items.length ? <Empty title="No creatives yet">Creatives you add to campaigns appear here.</Empty> : (<>
