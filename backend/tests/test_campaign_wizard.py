@@ -32,9 +32,9 @@ def test_versions_library_copy_and_appeal(client, admin, riya):
     img = upload(client, riya)
     cr = client.post(f"/business/campaigns/{c1['id']}/creatives", headers=riya, json={"format": "image", "title": "Masala chai", "media": [{"mediaId": img}], "url": "https://chai.example"})
     assert cr.status_code == 200, cr.text
-    assert client.get("/business/creatives", headers=riya).json()[0]["id"] == cr.json()["id"]
+    assert client.get("/business/creatives", headers=riya).json()["items"][0]["id"] == cr.json()["id"]
     cp = client.post(f"/business/creatives/{cr.json()['id']}/copy", headers=riya, json={"campaignId": c2["id"]}).json()
-    assert cp["id"] != cr.json()["id"] and cp["status"] == "draft" and len(client.get("/business/creatives", headers=riya).json()) == 2
+    assert cp["id"] != cr.json()["id"] and cp["status"] == "draft" and len(client.get("/business/creatives", headers=riya).json()["items"]) == 2
     client.post(f"/business/campaigns/{c1['id']}/submit", headers=riya)
     client.post(f"/admin/campaigns/{c1['id']}/review", headers=admin, json={"action": "reject", "note": "Misleading claim"})
     v = client.get(f"/business/campaigns/{c1['id']}/versions", headers=riya).json()

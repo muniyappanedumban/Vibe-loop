@@ -10,7 +10,7 @@ Resubmit = edit a rejected / sent-back campaign, then submit (already in Adworks
 creative go through the one appeals queue (/appeals kind campaign | creative, routes_trust); reversing sends it back to
 review — an appeal never approves an ad by itself."""
 import uuid
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -78,11 +78,15 @@ def del_preset(pid: str, u: M.User = Depends(current_user), db: Session = Depend
 
 # ---------------- creative library ----------------
 @router.get("/business/creatives")
-def library(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def library(before: int | None = Query(None, ge=0), limit: int = Query(50, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """This business's own creatives, newest first, paged (vibeloop3's Ads Manager): pass the last item's `at` as `before`."""
     from .routes_advertisers import my_adv
     from .routes_ad_creatives import AdCreative, cr_json
     a = my_adv(db, u)
-    return [cr_json(db, x, full=False) for x in db.scalars(select(AdCreative).where(AdCreative.advertiser_id == a.id).order_by(AdCreative.at.desc()).limit(300))]
+    q = select(AdCreative).where(AdCreative.advertiser_id == a.id)
+    if before is not None: q = q.where(AdCreative.at < before)
+    rows = db.scalars(q.order_by(AdCreative.at.desc(), AdCreative.id.desc()).limit(limit)).all()
+    return {"items": [cr_json(db, x, full=False) for x in rows], "next": rows[-1].at if len(rows) == limit else None}
 
 class CopyIn(BaseModel): campaignId: str = Field(max_length=40)
 
@@ -107,7 +111,8 @@ def record(db: Session, c: A.Campaign, action: str, by: str, note: str = ""):
 def versions(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_advertisers import owned_campaign
     owned_campaign(db, u, cid); r = db.get(M.KV, ("adCampaignVersions", cid))
-    return list(reversed((r.value if r else None) or []))
+    # staff names never go to the advertiser: a review step shows as "VibeLoop review" (R114 port)
+    return [{**v, "by": v.get("by") if v.get("by") == u.handle else "VibeLoop review"} for v in reversed((r.value if r else None) or [])]
 
 # ---------------- appeals (wired into routes_trust) ----------------
 def appeal_target_ok(db: Session, u: M.User, kind: str, target: str) -> bool:
