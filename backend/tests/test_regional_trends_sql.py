@@ -50,6 +50,7 @@ def test_same_answer_as_before(client):
     assert not keys & {"secret", "leaver"} and not {s["key"] for s in r["sounds"]} & {"song-p", "song-g"}, r
 
 
+@__import__("pytest").mark.skipif(int(__import__("os").environ.get("PYTEST_XDIST_WORKER_COUNT", "1") or 1) > 1, reason="query counts of a shared database: run with -n 0")
 def test_query_count_does_not_grow_with_views(client):
     _seed()
     def count():

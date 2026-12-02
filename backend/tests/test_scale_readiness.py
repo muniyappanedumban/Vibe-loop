@@ -12,6 +12,9 @@ from app import models as M
 from app.db import SessionLocal, engine
 from app.security import make_access
 
+import os
+SERIAL = pytest.mark.skipif(int(os.environ.get("PYTEST_XDIST_WORKER_COUNT", "1") or 1) > 1,
+                            reason="query counts compare two measurements of a shared database: other xdist workers write between them; run this file with -n 0")
 N = 12          # rows added: an N+1 would add >= N queries
 SLACK = 2       # allowed wobble (a cache filled on one side, a lazy config read); far below N
 
@@ -56,6 +59,7 @@ HOT = ["/feed/v2", "/feed/v2?mode=trending", "/feed/v2?mode=circle", "/bootstrap
        "/search/v2?q=scale&type=all", "/notices"]
 
 
+@SERIAL
 def test_hot_reads_cost_the_same_queries_with_more_data(client, riya):
     def measure(path):
         client.get(path, headers=riya)                        # warm caches (config, ranking config, session)
@@ -72,6 +76,7 @@ def test_hot_reads_cost_the_same_queries_with_more_data(client, riya):
     assert cid, "/conv: could not open the group chat for the messages check"
 
 
+@SERIAL
 def test_chat_messages_cost_the_same_with_more_senders(client, riya):
     h1 = person("usr_scalem0")
     cid = client.post("/conv", headers=riya, json={"members": ["usr_scalem0"], "group": True, "name": "Scale msgs"}).json()["id"]
