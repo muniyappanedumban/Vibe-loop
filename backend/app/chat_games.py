@@ -177,17 +177,19 @@ class StartIn(BaseModel): game: str = Field(min_length=2, max_length=30)   # lin
 
 
 @router.post("/conv/{cid}/games")
-def start(cid: str, b: StartIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def start(cid: str, b: StartIn, u: M.User = Depends(current_user), db: Session = Depends(get_db), req: Request = None):
+    from .ratelimit import enforce_write, client_ip; enforce_write("game_match", u.id, client_ip(req) if req else "", db, u)   # sweep: starts/joins are limited per person (no game spam across many chats)
     _on(db, u); c = _conv(db, cid, u); _game_on(db, u, b.game)
     n = db.scalar(select(func.count()).select_from(M.GameSession).where(M.GameSession.conv_id == c.id, M.GameSession.status == "open", M.GameSession.expires_at > M.now_ms())) or 0
     if n >= 3: raise HTTPException(409, "Finish a game first (3 open at most)")
-    st = new_state(b.game, [u.id]) if judged(b.game) else {"line3": {"cells": [None] * 9}, "guess": {"secret": random.randint(1, 100), "tries": [], "hint": None}, "chain": {"words": []}, "relay": {"log": []}}[engine(b.game)]
+    st = new_state(b.game, [u.id]) if judged(b.game) else {"line3": {"cells": [None] * 9}, "guess": {"secret": (__import__('secrets').randbelow(100) + 1), "tries": [], "hint": None}, "chain": {"words": []}, "relay": {"log": []}}[engine(b.game)]
     g = M.GameSession(conv_id=c.id, game=b.game, players=[u.id], state=st, turn=u.id, created_by=u.id, expires_at=M.now_ms() + TTL_MS)
     db.add(g); db.commit(); _tell(db, g); return game_json(g, u)
 
 
 @router.post("/games/{gid}/join")
-def join(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def join(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db), req: Request = None):
+    from .ratelimit import enforce_write, client_ip; enforce_write("game_match", u.id, client_ip(req) if req else "", db, u)   # sweep: starts/joins are limited per person (no game spam across many chats)
     _on(db, u); g = _get(db, gid, u, lock=True); _game_on(db, u, g.game)
     if g.status != "open": raise HTTPException(409, "This game is over")
     if u.id in g.players: raise HTTPException(409, "You're already playing")
