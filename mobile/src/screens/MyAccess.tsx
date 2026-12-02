@@ -1,0 +1,59 @@
+// R136 app half (owner approved R137; contract .coord/R136_CONTRACT_vibeloop4.md; shapes from vibeloop2).
+// My access: what applies to my own account in Glow and in Hush, with the price before any paid step. Wallet: VibeLoop credits, never cash.
+// Both strictly OFF: features.access_v2 === true / features.wallet === true (the server also answers 404 while off).
+import React, { useEffect, useRef, useState } from 'react';
+import { Text, View } from 'react-native';
+import { C, S, T } from '../theme/tokens';
+import { Screen, Header, Card, Row, Btn, Toggle, Segmented, LoadState, useToast } from '../components/UI';
+import { call, online } from '../lib/api';
+import { useConfig } from '../lib/config';
+import { saver } from '../lib/saver';
+import { accessLine, isAccessItem, isWallet, labelOf, showsPref, walletLine, NOT_CASH, type AccessItem, type Mode, type Wallet as W } from '../lib/myAccess';
+
+const OFF_WORDS = 'This isn’t available yet.';
+
+export function MyAccess() {
+  const on = useConfig(x => (x.cfg.features as any).access_v2 === true);
+  const [mode, setMode] = useState<Mode>('glow'); const [items, setItems] = useState<AccessItem[] | null>(null); const [err, setErr] = useState<string | null>(null);
+  const { toast, show } = useToast(); const asked = useRef(0); const modeNow = useRef(mode); modeNow.current = mode;
+  const load = () => { if (!on) return; if (!online()) { setErr('Sign in and connect to see your access.'); return; } const n = ++asked.current; setErr(null);
+    call<any>('GET', `/me/access?mode=${mode}`).then(r => { if (n !== asked.current) return; const l = Array.isArray(r?.items) ? r.items : null; if (!l || !l.every(isAccessItem)) throw new Error('Your access couldn’t be read. Try again.'); setItems(l); })
+      .catch(e => { if (n === asked.current) setErr(e.message); }); };
+  useEffect(() => { setItems(null); load(); }, [mode, on]);
+  // The person's own switch moves only after the server's answer, and can never widen access (the server re-checks every layer).
+  const keep = useRef(saver<AccessItem[]>({ set: setItems, load: () => call<any>('GET', `/me/access?mode=${modeNow.current}`).then(r => r.items), fail: e => show(e.message, 'err') })).current;
+  const setPref = (i: AccessItem, v: boolean) => keep(() => call('PUT', `/me/access/${encodeURIComponent(i.feature)}`, { mode, on: v }).then(() => call<any>('GET', `/me/access?mode=${mode}`)).then(r => r.items));
+  if (!on) return <Screen><Header title="My access" /><Text style={T.small}>{OFF_WORDS}</Text></Screen>;
+  return <Screen><Header title="My access" sub="What your account can use, and what it costs, before you pay" />
+    <Segmented options={[{ key: 'glow', label: 'Glow' }, { key: 'hush', label: 'Hush' }]} value={mode} onChange={setMode} style={{ marginBottom: S.sm }} />
+    {!items ? <LoadState loading={!err} err={err} onRetry={load} /> : !items.length ? <Text style={T.body}>Nothing extra applies to your account here yet.</Text>
+      : <Card>{items.map(i => { const l = accessLine(i); return <Row key={i.feature} icon={l.state === 'on' ? 'check' : l.state === 'price' ? 'cash' : 'lock'} title={labelOf(i.feature)} sub={l.words}
+          right={showsPref(i) ? <Toggle value={i.pref !== false && i.allowed} onChange={v => setPref(i, v)} label={labelOf(i.feature)} /> : undefined} />; })}</Card>}
+    <Text style={[T.small, { marginTop: S.sm }]}>{mode === 'hush' ? 'Your Hush privacy settings are not changed by any plan.' : 'A paid plan never renews without your OK.'}</Text>
+    {toast}
+  </Screen>;
+}
+
+export function Wallet() {
+  const on = useConfig(x => (x.cfg.features as any).wallet === true);
+  const [w, setW] = useState<W | null>(null); const [err, setErr] = useState<string | null>(null); const [more, setMore] = useState(false); const [busy, setBusy] = useState(false);
+  const load = (before?: number) => { if (!on) return; if (!online()) { setErr('Sign in and connect to see your wallet.'); return; } setBusy(true);
+    call<any>('GET', `/me/wallet${before ? `?before=${before}` : ''}`).then(r => { if (!isWallet(r)) throw new Error('Your wallet couldn’t be read. Try again.');
+      setW(x => (before && x ? { ...r, history: [...x.history, ...r.history] } : r)); setMore(r.history.length >= 50); setErr(null); }).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
+  useEffect(() => { load(); }, [on]);
+  if (!on) return <Screen><Header title="Wallet" /><Text style={T.small}>{OFF_WORDS}</Text></Screen>;
+  return <Screen><Header title="Wallet" sub="VibeLoop credits" />
+    {!w ? <LoadState loading={!err} err={err} onRetry={() => load()} /> : <>
+      <Card style={{ marginBottom: S.sm }}>
+        <Text style={T.small}>Available</Text><Text style={{ fontSize: 28, fontWeight: '700', color: C.ink }}>{w.available} credits</Text>
+        {w.expired ? <Text style={T.small}>{w.expired} credits expired</Text> : null}
+        <Text style={[T.small, { marginTop: S.sm }]}>{NOT_CASH}</Text>
+        {w.eligible.length ? <Text style={[T.small, { marginTop: S.xs }]}>Can be used for: {w.eligible.join(', ')}</Text> : null}
+      </Card>
+      {!w.history.length ? <Text style={T.body}>No credits yet.</Text>
+        : <Card>{w.history.map(e => { const l = walletLine(e); return <Row key={e.id} icon={e.kind === 'credit' ? 'plus' : e.kind === 'expire' ? 'clock' : 'cash'} title={l.title} sub={l.sub} />; })}</Card>}
+      {more ? <Btn kind="ghost" title={busy ? 'Loading…' : 'Older'} disabled={busy} onPress={() => load(w.history[w.history.length - 1]?.at)} style={{ marginTop: S.sm }} /> : null}
+      {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
+    </>}
+  </Screen>;
+}
