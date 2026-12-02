@@ -15,6 +15,7 @@ from .db import Base
 from . import models as M
 
 DEFAULTS = {"enabled": False, "gstin": "", "stateCode": "33", "rateBps": 1800, "legalName": "VibeLoop", "address": ""}  # 33 = Tamil Nadu
+DEFAULTS["gstLegalName"] = "DENDO"   # gstLegalName (owner R111b): the GST-registered seller name on invoices; finance-only, maker-checker (PUT /admin/gst/settings)
 def _states() -> dict[str, str]:
     """GST state codes for all 28 states and 8 UTs, from the ONE list in geo_india.STATES (ONE LIST 1481; was 12 states here,
     a second partial copy). Keys: the app's two-letter code and the name in capitals; plus older short forms still in use."""
@@ -44,6 +45,40 @@ class TaxSnapshot(Base):
 def settings(db: Session) -> dict:
     r = db.get(M.KV, ("money", "gst")); return {**DEFAULTS, **((r.value if r else None) or {})}
 
+SELLER_NS = "gstseller"   # R111: who the seller was when a document was made, kept per document ref; never rewritten
+
+
+def seller_now(db: Session) -> dict:
+    """The seller as it is now: the GST-registered name (gstLegalName, owner R111b: it stays the registered name, separate from the brand
+    name on pages), GSTIN, state and address, all from the GST settings (finance-only, maker-checker)."""
+    s = settings(db); name = s.get("gstLegalName") or DEFAULTS["gstLegalName"]   # gstLegalName: the registered name, never the brand on pages
+    return {"legalName": str(name), "gstin": s["gstin"], "stateCode": s["stateCode"], "address": s["address"]}
+
+
+def keep_seller(db: Session, ref: str) -> None:
+    """Write down the seller for this document once (insert-ignore): later changes to the name never touch it."""
+    from sqlalchemy.dialects.postgresql import insert
+    db.execute(insert(M.KV).values(ns=SELLER_NS, key=ref[:80], value=seller_now(db)).on_conflict_do_nothing(index_elements=["ns", "key"]))
+
+
+def freeze_sellers(db: Session) -> int:
+    """Before the seller changes: every document that has no seller written down yet gets today's seller (insert-ignore, in batches), so the
+    change never reprints an older invoice, credit note or receipt (vibeloop2 MED). Two INSERT … SELECT statements. Returns how many were written."""
+    import json
+    from sqlalchemy import text
+    now = json.dumps(seller_now(db)); n = 0
+    for q in ("SELECT left(ref, 80) FROM tax_snapshots", "SELECT left('adinv:' || advertiser_id || ':' || month, 80) FROM ad_invoices"):   # in SQL: no ref list in Python (vibeloop2 LOW)
+        n += db.execute(text(f"INSERT INTO kv (ns, key, value) SELECT :ns, k.r, CAST(:v AS JSON) FROM ({q}) AS k(r) ON CONFLICT (ns, key) DO NOTHING"),
+                        {"ns": SELLER_NS, "v": now}).rowcount or 0
+    return n
+
+
+def seller_for(db: Session, ref: str) -> dict:
+    """The seller printed on this document: as written down when it was made; documents from before R111 show the current settings."""
+    r = db.get(M.KV, (SELLER_NS, ref[:80]))
+    return dict(r.value) if r and isinstance(r.value, dict) else seller_now(db)
+
+
 def on(db: Session) -> bool:
     s = settings(db); return bool(s["enabled"] and s["gstin"])
 
@@ -68,7 +103,7 @@ def snapshot(db: Session, source: str, ref: str, gross: int, party_id: str | Non
     else: cgst = sgst = 0; igst = tax
     t = TaxSnapshot(source=source, ref=ref[:80], party_id=party_id, buyer_gstin=buyer_gstin or None, place_of_supply=pos, gross=gross, taxable=taxable,
                     rate_bps=s["rateBps"], cgst=cgst, sgst=sgst, igst=igst, test_mode=test_mode)
-    db.add(t); db.flush()
+    db.add(t); db.flush(); keep_seller(db, t.ref)
     from .gst_series import assign; assign(db, t.ref, "inv", t.at or M.now_ms(), test_mode)   # R82: OFF until the owner turns numbering on
     return t
 
@@ -81,7 +116,7 @@ def credit_note(db: Session, orig_ref: str, ref: str, gross_back: int) -> TaxSna
     cgst, sgst, igst = part(o.cgst), part(o.sgst), part(o.igst)
     t = TaxSnapshot(source="refund", ref=ref[:80], party_id=o.party_id, buyer_gstin=o.buyer_gstin, place_of_supply=o.place_of_supply, gross=-gross_back,
                     taxable=-(gross_back - cgst - sgst - igst), rate_bps=o.rate_bps, cgst=-cgst, sgst=-sgst, igst=-igst, test_mode=o.test_mode)
-    db.add(t); db.flush()
+    db.add(t); db.flush(); keep_seller(db, t.ref)
     from .gst_series import assign; assign(db, t.ref, "cn", t.at or M.now_ms(), o.test_mode)
     return t
 

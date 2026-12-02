@@ -1,4 +1,4 @@
-/* vlq #322 · Work pricing (owner spec 28 Nov "India pricing", lane dendo-80): service fees, verification fee, meetings,
+/* vlq #322 · Work pricing (owner spec 28 Nov "India pricing", lane vibeloop5): service fees, verification fee, meetings,
    lead pricing — one admin view over the ONE canonical price book (#278: GET/PUT /admin/prices, publish, versions, rollback).
    No second price table: every edit is a price-book draft, published as a new book version (maker-checker on the server).
    Approved live amounts only (spec): professional service fee ₹1–₹9 · company review ₹49 (refundable) · prepaid packs ₹10–₹1,000.
