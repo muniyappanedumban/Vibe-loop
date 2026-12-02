@@ -14,7 +14,7 @@ h1{font-size:84px;line-height:1.02;letter-spacing:-3px;margin-top:56px;font-weig
 p{font-size:28px;color:#cdc9e6;margin-top:28px}
 .rings{position:absolute;right:70px;bottom:60px;width:300px;height:220px}
 </style></head><body><div class="g1"></div><div class="g2"></div><div class="dots"></div>
-<div class="wrap"><div class="brand">${mark}<div>Vibe<b>Loop</b><div class="by">A product of Dendo · Crafted in Dharmapuri, Tamil Nadu</div></div></div>
+<div class="wrap"><div class="brand">${mark}<div>Vibe<b>Loop</b><div class="by">Crafted in Dharmapuri, Tamil Nadu</div></div></div>
 <h1>Post loud. Talk quiet.<br><span>Stay in the loop.</span></h1><p>Glow · Hush · Loops · Blinks · Hoods</p></div>
 <svg class="rings" viewBox="0 0 300 220"><circle cx="110" cy="115" r="85" fill="none" stroke="rgba(124,108,255,.8)" stroke-width="10"/><circle cx="190" cy="115" r="85" fill="none" stroke="rgba(43,217,168,.7)" stroke-width="10"/><circle cx="262" cy="34" r="14" fill="#d4ff3f"/></svg>
 </body></html>`;

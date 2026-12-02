@@ -39,7 +39,7 @@ export default function Contact() {
     if (company) { setState({ kind: 'error', message: 'Your message could not be sent.' }); return; }
     if (Date.now() - lastSent.current < COOLDOWN_MS) { setState({ kind: 'error', message: 'Please wait a few seconds before sending another message.' }); return; }
     if (!connected) {
-      // No form backend: hand the message to the visitor's email app, addressed to Dendo support. Nothing is sent by us.
+      // No form backend: hand the message to the visitor's email app, addressed to VibeLoop support. Nothing is sent by us.
       const topic = TOPICS.find(t => t.value === v.topic)?.label ?? 'VibeLoop';
       const href = `mailto:${COMPANY.email}?subject=${encodeURIComponent(`VibeLoop: ${topic}`)}&body=${encodeURIComponent(`${v.message.trim()}\n\n— ${v.name.trim()} (${v.email.trim()})`)}`;
       setState({ kind: 'mailto', href });

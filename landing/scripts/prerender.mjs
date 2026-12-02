@@ -32,7 +32,7 @@ function page(route, { title, description, index }) {
     .replace(/(<meta property="og:description" content=")[^"]*/, `$1${esc(description)}`)
     .replace(/(<meta name="robots" content=")[^"]*/, `$1${indexable && index ? 'index,follow,max-image-preview:large,max-snippet:-1' : 'noindex,follow'}`)
     .replace('<!--canonical-->', url ? `<link rel="canonical" href="${url}" /><link rel="alternate" hreflang="en-IN" href="${url}" /><link rel="alternate" hreflang="x-default" href="${url}" />` : '')
-    .replace('<!--og:extra-->', `${url ? `<meta property="og:url" content="${url}" />` : ''}<meta property="og:image" content="${img}" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:alt" content="VibeLoop by Dendo — Post loud. Talk quiet. Stay in the loop." /><meta name="twitter:title" content="${esc(title)}" /><meta name="twitter:description" content="${esc(description)}" /><meta name="twitter:image" content="${img}" />${ld}`);
+    .replace('<!--og:extra-->', `${url ? `<meta property="og:url" content="${url}" />` : ''}<meta property="og:image" content="${img}" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:alt" content="VibeLoop — Post loud. Talk quiet. Stay in the loop." /><meta name="twitter:title" content="${esc(title)}" /><meta name="twitter:description" content="${esc(description)}" /><meta name="twitter:image" content="${img}" />${ld}`);
   return html.replace('<!--app-html-->', render(route || '/__not-found__'));
 }
 
@@ -63,7 +63,7 @@ writeFileSync('dist/robots.txt', indexable
 writeFileSync('dist/llms.txt', llmsTxt(SITE));
 writeFileSync('dist/llms-full.txt', llmsFullTxt(SITE));
 writeFileSync('dist/site.webmanifest', JSON.stringify({
-  name: 'VibeLoop by Dendo', short_name: 'VibeLoop', start_url: '/', display: 'standalone', background_color: '#0b0a14', theme_color: '#5b4cf5', lang: 'en-IN',
+  name: 'VibeLoop', short_name: 'VibeLoop', start_url: '/', display: 'standalone', background_color: '#0b0a14', theme_color: '#5b4cf5', lang: 'en-IN',
   icons: [{ src: '/vibeloop-icon.png', sizes: '512x512', type: 'image/png' }, { src: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }, { src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml' }],
 }, null, 2));
 

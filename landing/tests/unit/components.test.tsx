@@ -20,9 +20,9 @@ describe('site', () => {
     for (const f of FEATURES) expect(routes.some(r => r.path === `/features/${f.slug}`)).toBe(true);
   });
 
-  it('home explains the Dendo / VibeLoop relationship and links to signup', () => {
+  it('home says where VibeLoop is made and links to signup (R111: no parent-company line)', () => {
     at('/');
-    expect(screen.getByText(/A product of Dendo · crafted in Dharmapuri, Tamil Nadu/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Crafted in Dharmapuri, Tamil Nadu/).length).toBeGreaterThan(0);
     expect(screen.getAllByRole('link', { name: 'Join the loop' })[0]).toHaveAttribute('href', '/signup');
   });
 
@@ -84,9 +84,9 @@ describe('site', () => {
     }
   });
 
-  it('about page lists every Dendo app with official store links', () => {
+  it('about page lists our other apps with official store links (R111: the food-delivery apps are archived)', () => {
     at('/about');
-    for (const name of ['Dendo', 'Nxa Ride', 'Nxa Ride Partner', 'Dendo Restaurant Partner', 'Dendo Delivery Partner'])
+    for (const name of ['Nxa Ride', 'Nxa Ride Partner'])
       expect(screen.getAllByRole('heading', { name }).length).toBeGreaterThan(0);
     const hrefs = screen.getAllByRole('link', { name: /on (Google Play|App Store)/ }).map(a => a.getAttribute('href'));
     expect(hrefs.every(h => /^https:\/\/(play\.google\.com|apps\.apple\.com)\//.test(h!))).toBe(true);
@@ -94,7 +94,7 @@ describe('site', () => {
     expect(screen.getByRole('heading', { name: 'An engineer building everyday apps for India.' })).toBeInTheDocument();
     expect(screen.getByText('M.Tech, PES University', { exact: false })).toBeInTheDocument();
     expect(screen.getByText('B.Tech, Sri Krishna College of Technology', { exact: false })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'How we build at Dendo' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'How we build' })).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/33AAYFD4781B1ZA|8951|636813|Varagooran/);
   });
 
@@ -104,7 +104,7 @@ describe('site', () => {
     expect(screen.getByText(/VibeLoop does not take automatic payments/)).toBeInTheDocument();
     expect(screen.getByText(/normally within 7 working days/)).toBeInTheDocument();
     expect(r.container.querySelector('main a[href^="mailto:support@dendo.store"]')).not.toBeNull();
-    expect(r.container.querySelector('main')!.textContent).toMatch(/DENDO/);
+    expect(r.container.querySelector('main')!.textContent).toMatch(/VibeLoop is provided by/);
     r.unmount();
     const d = at('/shipping');
     expect(screen.getByRole('heading', { level: 1, name: 'Shipping and delivery' })).toBeInTheDocument();
@@ -117,7 +117,7 @@ describe('site', () => {
     const foot = [...container.querySelectorAll('footer a')].map(a => a.getAttribute('href'));
     for (const p of ['/privacy', '/terms', '/refund', '/shipping', '/contact']) expect(foot).toContain(p);
     const main = container.querySelector('main')!;
-    expect(main.textContent).toMatch(/Business name\s*DENDO/);
+    expect(main.textContent).toMatch(/Business name\s*VibeLoop/);   // R111a: OWNER TO CONFIRM the registered name shown here
     expect(main.querySelector('a[href="mailto:support@dendo.store"]')).not.toBeNull();
     expect(document.body.textContent).not.toMatch(/33AAYFD4781B1ZA|8951|636813|Varagooran/);
   });

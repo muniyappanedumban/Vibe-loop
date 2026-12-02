@@ -1,0 +1,236 @@
+[
+  {
+    "path": "/",
+    "title": "VibeLoop by Dendo — share, chat and create with your people",
+    "description": "VibeLoop is a social app from Dendo, crafted in Dharmapuri, Tamil Nadu: Glow for posts and discovery, Hush for private chats and calls, plus Loops, Blinks and Hoods.",
+    "index": true
+  },
+  {
+    "path": "/features",
+    "title": "Features — VibeLoop",
+    "description": "Everything you can do on VibeLoop: Glow, Hush, Blinks, Loops, Hoods, Moods, Vibeworks, Vault, Echo, Streamdial, Facets and wellbeing tools.",
+    "index": true
+  },
+  {
+    "path": "/features/glow",
+    "title": "Glow — posts, discovery and profiles | VibeLoop",
+    "description": "Glow is VibeLoop's social space: share Drops, browse the Roam discovery grid and choose who sees what.",
+    "index": true
+  },
+  {
+    "path": "/features/hush",
+    "title": "Hush — private messages and calls | VibeLoop",
+    "description": "Hush is VibeLoop's private side: one-to-one and group chats, message requests, voice notes and voice/video calls.",
+    "index": true
+  },
+  {
+    "path": "/features/blinks",
+    "title": "Blinks — moments that disappear | VibeLoop",
+    "description": "Blinks are short-lived photo, video and text moments in VibeLoop, shared with everyone or just your close circle.",
+    "index": true
+  },
+  {
+    "path": "/features/loops",
+    "title": "Loops — short video and test-before-you-post | VibeLoop",
+    "description": "Flicks for short video, and Loops for testing a draft with a small group before you publish it.",
+    "index": true
+  },
+  {
+    "path": "/features/hoods",
+    "title": "Hoods — communities | VibeLoop",
+    "description": "Hoods are VibeLoop communities with topic rooms, a notice board, roles and house rules.",
+    "index": true
+  },
+  {
+    "path": "/features/moods",
+    "title": "Moods — what you're up to, for your Squad | VibeLoop",
+    "description": "Moods are short status updates — a photo, video, text or mood — for your Squad that disappear after 24 hours.",
+    "index": true
+  },
+  {
+    "path": "/features/vibe-studio",
+    "title": "Vibeworks — create in VibeLoop",
+    "description": "Vibeworks is the VibeLoop creation studio: camera, Vibe Lenses, Cinema Looks for video, Festcraft posters, captions and drafts.",
+    "index": true
+  },
+  {
+    "path": "/features/festcraft",
+    "title": "Festcraft — festival posters and invitations | VibeLoop",
+    "description": "Festcraft turns your photo into a Diwali, Holi, Pongal, Onam, Ugadi, Eid, wedding or birthday poster or invitation in VibeLoop.",
+    "index": true
+  },
+  {
+    "path": "/features/vault",
+    "title": "Vault — your private keep | VibeLoop",
+    "description": "Hideaway: a PIN-locked space inside Hush for private chats, with its own 6-digit PIN and a decoy PIN.",
+    "index": true
+  },
+  {
+    "path": "/features/echo",
+    "title": "Echo — voice reactions | VibeLoop",
+    "description": "Echo lets you react to a Drop with a voice clip of up to 10 seconds.",
+    "index": true
+  },
+  {
+    "path": "/features/feed-dial",
+    "title": "Streamdial — tune your Stream | VibeLoop",
+    "description": "Streamdial lets you nudge what your Glow Stream shows you.",
+    "index": true
+  },
+  {
+    "path": "/features/personas",
+    "title": "Facets — the right face for each audience | VibeLoop",
+    "description": "Facets let you show a public face, an inner-circle face and a work face from one account.",
+    "index": true
+  },
+  {
+    "path": "/features/wellbeing",
+    "title": "Wellbeing — your time, your rules | VibeLoop",
+    "description": "Daily limits, take-a-break reminders, bedtime and quiet mode in VibeLoop.",
+    "index": true
+  },
+  {
+    "path": "/products",
+    "title": "Dendo apps — food delivery, rides, parcels and VibeLoop",
+    "description": "All apps from Dendo: Dendo food delivery, Dendo Restaurant Partner, Dendo Delivery Partner, Nxa Ride, Nxa Ride Partner and VibeLoop.",
+    "index": true
+  },
+  {
+    "path": "/products/dendo",
+    "title": "Dendo — food delivery from your favourite local restaurants | Dendo",
+    "description": "Dendo is Dendo's food delivery app: order from nearby restaurants, track your order live from kitchen to doorstep, and pay with UPI, cards, wallets or cash.",
+    "index": true
+  },
+  {
+    "path": "/products/dendo-restaurant-partner",
+    "title": "Dendo Restaurant Partner — run your kitchen on Dendo | Dendo",
+    "description": "Dendo Restaurant Partner helps restaurants, cafés, hotels, bakeries and cloud kitchens manage orders, menus, hours and performance in one app.",
+    "index": true
+  },
+  {
+    "path": "/products/dendo-delivery-partner",
+    "title": "Dendo Delivery Partner — deliver with Dendo | Dendo",
+    "description": "Deliver with Dendo full-time or part-time across Tamil Nadu and Karnataka. Zero joining fee, payouts twice a week, bonuses and 24/7 support.",
+    "index": true
+  },
+  {
+    "path": "/products/nxa-ride",
+    "title": "Nxa Ride — cabs, autos, bikes, EVs and parcels | Dendo",
+    "description": "Nxa Ride by Dendo: book cabs, autos, bikes and EV rides or send parcels, with upfront fares, OTP-verified starts, live tracking and in-app SOS.",
+    "index": true
+  },
+  {
+    "path": "/products/nxa-ride-partner",
+    "title": "Nxa Ride Partner — the app for drivers | Dendo",
+    "description": "Drive with Nxa: flexible hours, instant ride requests, built-in navigation, in-app chat, transparent earnings and fast bank payouts.",
+    "index": true
+  },
+  {
+    "path": "/creators",
+    "title": "For creators — VibeLoop",
+    "description": "VibeLoop for creators: Looplab, creator profiles, collaborations, vouches, Vibeworks and insights.",
+    "index": true
+  },
+  {
+    "path": "/business",
+    "title": "For businesses — VibeLoop",
+    "description": "How local shops, studios, venues and brands use VibeLoop to reach customers, build communities and work with creators.",
+    "index": true
+  },
+  {
+    "path": "/advertisers",
+    "title": "Advertising on VibeLoop",
+    "description": "Vibe Ads: advertising on VibeLoop with reviewed campaigns, no ads in private spaces and no targeting of minors or sensitive traits.",
+    "index": true
+  },
+  {
+    "path": "/safety",
+    "title": "Safety, privacy and wellbeing — VibeLoop",
+    "description": "The controls VibeLoop gives you: privacy settings, blocking, reporting, wellbeing tools, data download and account deletion.",
+    "index": true
+  },
+  {
+    "path": "/delete-account",
+    "title": "Delete your account — VibeLoop",
+    "description": "How to delete your VibeLoop account and data, in the app or by email without the app, and what can be kept.",
+    "index": true
+  },
+  {
+    "path": "/child-safety",
+    "title": "Child safety standards — VibeLoop",
+    "description": "VibeLoop's standards against child sexual abuse and exploitation, how to report it and who to contact.",
+    "index": true
+  },
+  {
+    "path": "/about",
+    "title": "About Dendo — VibeLoop",
+    "description": "VibeLoop is a product of Dendo, crafted in Dharmapuri, Tamil Nadu. Our mission, the Dendo story, founder Muniyappan Edumban, Nxa Ride and all Dendo apps.",
+    "index": true
+  },
+  {
+    "path": "/help",
+    "title": "Help — VibeLoop",
+    "description": "Answers to common questions about VibeLoop and how to reach us.",
+    "index": true
+  },
+  {
+    "path": "/contact",
+    "title": "Contact — VibeLoop",
+    "description": "Contact the VibeLoop team at DENDO by email or the contact form.",
+    "index": true
+  },
+  {
+    "path": "/privacy",
+    "title": "Privacy policy — VibeLoop",
+    "description": "VibeLoop privacy policy: what we collect, how we use it, who can see what, and your rights.",
+    "index": true
+  },
+  {
+    "path": "/terms",
+    "title": "Terms of service — VibeLoop",
+    "description": "VibeLoop terms of service from DENDO.",
+    "index": true
+  },
+  {
+    "path": "/cookies",
+    "title": "Cookie policy — VibeLoop",
+    "description": "VibeLoop cookie policy: this website sets no cookies and loads no third-party trackers.",
+    "index": true
+  },
+  {
+    "path": "/refund",
+    "title": "Refund and cancellation policy — VibeLoop",
+    "description": "How to cancel a paid VibeLoop feature, when DENDO refunds a payment and how refunds are paid back.",
+    "index": true
+  },
+  {
+    "path": "/shipping",
+    "title": "Shipping and delivery — VibeLoop",
+    "description": "VibeLoop sells only digital features: nothing is shipped, and paid features are switched on in your account after payment.",
+    "index": true
+  },
+  {
+    "path": "/login",
+    "title": "Log in — VibeLoop",
+    "description": "Log in to VibeLoop.",
+    "index": false
+  },
+  {
+    "path": "/login/hush",
+    "title": "Log in to Hush — VibeLoop",
+    "description": "Open Hush, VibeLoop's private side for chats, calls and Hoods, with your VibeLoop account.",
+    "index": false
+  },
+  {
+    "path": "/login/glow",
+    "title": "Log in to Glow — VibeLoop",
+    "description": "Open Glow, VibeLoop's public side for posts, Flicks and Blinks, with your VibeLoop account.",
+    "index": false
+  },
+  {
+    "path": "/signup",
+    "title": "Join the loop — VibeLoop",
+    "description": "Create a VibeLoop account.",
+    "index": false
+  }
+]

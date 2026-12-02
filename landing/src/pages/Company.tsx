@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { CtaBand, CtaLink, Crumbs, Faq, Notice, ShotGallery, Visual } from '../components/ui';
-import { DendoFamily, ProductCard } from '../components/DendoFamily';
-import { COMPANY, DENDO_APPS, FOUNDER, MISSION } from '../content/company';
+import { ProductCard } from '../components/ProductCard';
+import { COMPANY, OTHER_APPS, FOUNDER, MISSION } from '../content/company';
 import { Linked } from '../components/Linked';
 import { HELP_FAQ, HOME_FAQ } from '../content/faq';
 
@@ -91,8 +91,8 @@ export function About() {
       <section className="container page-hero page-hero--split">
         <div>
           <span className="eyebrow">About</span>
-          <h1>VibeLoop is a product of Dendo.</h1>
-          <p className="lead">Dendo is a technology company from {COMPANY.home}, founded in {COMPANY.founded}. We build everyday apps for South India — food delivery, rides, parcels — and now VibeLoop, a social app for both sides of your life.</p>
+          <h1>VibeLoop is crafted in Dharmapuri.</h1>
+          <p className="lead">We are a team from {COMPANY.home}, building since {COMPANY.founded}: everyday apps for South India — rides, parcels — and now VibeLoop, a social app for both sides of your life.</p>
         </div>
         <div style={{ display: 'grid', justifyItems: 'center' }}>
           <img src="/brands/proudly-from-dharmapuri.png" alt="Proudly from Dharmapuri" width={360} height={170} style={{ maxWidth: '100%', background: '#fff', borderRadius: 'var(--r-lg)', padding: 'var(--s-4)', border: '1px solid var(--line)' }} />
@@ -111,16 +111,15 @@ export function About() {
       <section className="section section--alt" aria-labelledby="story">
         <div className="container grid grid--2" style={{ alignItems: 'start' }}>
           <div className="stack">
-            <H2 id="story">The Dendo story</H2>
-            <p className="muted">Dendo started at home: Dharmapuri was the first town Dendo served. It began with food delivery from local restaurants — <a className="inline-link" href="#apps">a customer app, an app for restaurant partners and an app for delivery partners</a>, all working together.</p>
+            <H2 id="story">Our story</H2>
+            <p className="muted">It started at home, in Dharmapuri, with apps that bring a whole town's everyday services together — first food delivery, then rides.</p>
             <p className="muted">Next came <a className="inline-link" href="#nxa">Nxa Ride</a>, bringing cabs, autos, bikes and EV rides — plus parcel delivery — into one app, with its own partner app for drivers.</p>
-            <p className="muted">VibeLoop is the newest member of the family: a social app that helps people stay close to each other, keeping <Link className="inline-link" to="/features/glow">the public</Link> and <Link className="inline-link" to="/features/hush">the private</Link> apart.</p>
+            <p className="muted">VibeLoop is the newest: a social app that helps people stay close to each other, keeping <Link className="inline-link" to="/features/glow">the public</Link> and <Link className="inline-link" to="/features/hush">the private</Link> apart.</p>
           </div>
-          <ol className="timeline" aria-label="The Dendo family of apps">
-            <li><h3>Dendo — food delivery</h3><p>Local restaurants, delivered. Built first for Dharmapuri.</p></li>
-            <li><h3>Partner apps</h3><p>Dendo Restaurant Partner and Dendo Delivery Partner give restaurants and riders their own tools.</p></li>
+          <ol className="timeline" aria-label="Our apps, in order">
+            <li><h3>Food delivery</h3><p>Local restaurants, delivered. Built first for Dharmapuri.</p></li>
             <li><h3>Nxa Ride</h3><p>Cabs, autos, bikes, EVs and parcels, with Nxa Ride Partner for drivers.</p></li>
-            <li><h3>VibeLoop</h3><p>Glow, Hush, Loops and Hoods — Dendo's social app.</p></li>
+            <li><h3>VibeLoop</h3><p>Glow, Hush, Loops and Hoods — our social app.</p></li>
           </ol>
         </div>
       </section>
@@ -130,14 +129,13 @@ export function About() {
           <div className="stack">
             <span className="eyebrow">Nxa Ride</span>
             <H2 id="nxa">Getting around, made simple.</H2>
-            <p className="muted">Nxa Ride is Dendo's ride and parcel app. Riders book cabs, autos, bikes or electric vehicles and see an upfront fare estimate before they book. The same app sends parcels, packages and documents with real-time tracking.</p>
+            <p className="muted">Nxa Ride is our ride and parcel app. Riders book cabs, autos, bikes or electric vehicles and see an upfront fare estimate before they book. The same app sends parcels, packages and documents with real-time tracking.</p>
             <p className="muted">Drivers use Nxa Ride Partner: they choose their own hours, get ride requests in their city with one tap, and follow built-in navigation to every pickup and drop.</p>
           </div>
-          <div className="grid">{DENDO_APPS.filter(a => a.id.startsWith('nxa')).map(a => <ProductCard key={a.id} app={a} />)}</div>
+          <div className="grid">{OTHER_APPS.filter(a => a.id.startsWith('nxa')).map(a => <ProductCard key={a.id} app={a} />)}</div>
         </div>
       </section>
 
-      <DendoFamily headingId="apps" title="Dendo food delivery" intro="Three apps that work together: one for customers, one for restaurants and one for delivery partners. All published by Dendo on the official stores." only={a => a.id.startsWith('dendo')} />
 
       <section className="section" aria-labelledby="next">
         <div className="container">
@@ -147,7 +145,7 @@ export function About() {
           </div>
           <div className="grid grid--3">
             {[
-              ['One family of everyday apps', 'Food, rides, parcels and now social — built to work for the same people, in the same towns.'],
+              ['Everyday apps', 'Rides, parcels and now social — built to work for the same people, in the same towns.'],
               ['Built for more of India', 'Growing across metro, tier-2 and tier-3 cities in South India, starting from home.'],
               ['Cleaner journeys', 'Electric vehicles are already part of Nxa Ride, alongside cabs, autos and bikes.'],
               ['Your language, your network', 'Designing for Indian languages and for mobile networks that aren\'t always fast.'],
@@ -169,7 +167,7 @@ export function About() {
                 <p className="founder__name">{FOUNDER.name}</p>
                 <p className="founder__role">{FOUNDER.role}</p>
                 {FOUNDER.education.map(e => <p key={e} className="founder__edu"><Icon name="creator" size={15} /> {e}</p>)}
-                <p className="founder__edu"><Icon name="spark" size={15} /> Founded Dendo in {COMPANY.founded}</p>
+                <p className="founder__edu"><Icon name="spark" size={15} /> Building since {COMPANY.founded}</p>
                 <div className="founder__built">
                   <p className="founder__label">Products built</p>
                   <ul>{FOUNDER.built.map(([name, to]) => <li key={name}><Link to={to}>{name}</Link></li>)}</ul>
@@ -192,8 +190,8 @@ export function About() {
             <div className="container">
               <div className="section-head">
                 <span className="eyebrow">Philosophy</span>
-                <H2 id="philosophy">How we build at Dendo</H2>
-                <p>Six principles that run through every Dendo product, from the first food order in Dharmapuri to VibeLoop.</p>
+                <H2 id="philosophy">How we build</H2>
+                <p>Six principles that run through every product we make, from the first food order in Dharmapuri to VibeLoop.</p>
               </div>
               <ol className="principles">
                 {FOUNDER.philosophy.map(p => <li key={p.title}><h3>{p.title}</h3><p>{p.body}</p></li>)}
@@ -205,7 +203,7 @@ export function About() {
             <div className="container">
               <div className="section-head">
                 <span className="eyebrow">Innovations & features</span>
-                <H2 id="innovations">What Dendo has built</H2>
+                <H2 id="innovations">What we have built</H2>
                 <p>Ideas that started as engineering choices and became features people use.</p>
               </div>
               <div className="grid grid--4">
@@ -238,7 +236,7 @@ export function About() {
               <p className="org__label">Products</p>
               <ul>
                 <li><Link to="/" className="org__prod"><img src="/vibeloop-mark.svg" alt="" width={40} height={40} /><span><b>VibeLoop</b><small>Social</small></span></Link></li>
-                {DENDO_APPS.map(a => (
+                {OTHER_APPS.map(a => (
                   <li key={a.id}><Link to={`/products/${a.id}`} className="org__prod"><img src={a.logo} alt="" width={40} height={40} style={{ background: a.logoBg }} /><span><b>{a.name}</b><small>{a.kind}</small></span></Link></li>
                 ))}
               </ul>
@@ -279,7 +277,7 @@ export function Help() {
               ['/features/feed-dial', 'dial', 'Streamdial', 'Turn parts of your Glow Stream up or down.'],
               ['/safety#controls', 'lock', 'Account & security', 'Two-step sign-in, your devices, account activity and account standing.'],
               ['/privacy', 'download', 'Your data', 'Download your data, delete your account and how we handle information.'],
-              ['/products', 'store', 'Other Dendo apps', 'Help with Dendo food delivery, Nxa Ride and the partner apps.'],
+              ['/products', 'store', 'Our other apps', 'Help with Nxa Ride and Nxa Ride Partner.'],
             ].map(([to, icon, h, p]) => (
               <Link key={to} to={to} className="card"><span className="card__icon"><Icon name={icon} size={22} /></span><h3>{h}</h3><p>{p}</p><span className="card__more" aria-hidden="true">Open <Icon name="arrow" size={15} /></span></Link>
             ))}

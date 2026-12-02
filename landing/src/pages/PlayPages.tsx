@@ -11,7 +11,7 @@ function Shell({ title, crumb, intro, children }: { title: string; crumb: string
     <>
       <Crumbs trail={[{ label: crumb }]} />
       <section className="container page-hero" style={{ paddingBottom: 'var(--section-y)' }}>
-        <span className="eyebrow">VibeLoop by {COMPANY.legalName}</span>
+        <span className="eyebrow">VibeLoop</span>
         <h1>{title}</h1>
         <p className="lead">{intro}</p>
         <div className="prose" style={{ marginTop: 'var(--s-6)' }}>{children}</div>
