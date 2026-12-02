@@ -14,21 +14,21 @@ export const studioCreativesOn = on(STUDIO_CREATIVES_FLAG);
 export const trustedSealOn = on(TRUSTED_SEAL_FLAG);
 
 // ---------- Trustcheck slabs ----------
-export type SlabKey = 'local' | 'regional' | 'national' | 'charity';
+export type SlabKey = 'local' | 'regional' | 'national' | 'seva';
 export type Slab = { key: SlabKey; name: string; price: number; note: string };   // price in paise, incl. GST, one time
 /** Fallback prices (paise) used only when the server sends none. The server config is the source of truth. */
 export const FALLBACK_SLABS: Slab[] = [
   { key: 'local', name: 'Local', price: 17900, note: 'One city or PIN area' },
   { key: 'regional', name: 'Regional', price: 44900, note: 'Up to 3 states' },
   { key: 'national', name: 'National', price: 129900, note: 'All of India' },
-  { key: 'charity', name: 'Registered charity', price: 0, note: '12A/80G proof' },
+  { key: 'seva', name: 'Registered charity', price: 0, note: '12A/80G proof' },
 ];
 const KEYS = FALLBACK_SLABS.map(s => s.key);
 /** Server prices win slab by slab; a missing, negative or non-integer price keeps the fallback. Charity is always free. */
 export function mergeSlabs(server: unknown): Slab[] {
   const m = server && typeof server === 'object' ? server as Record<string, unknown> : {};
   return FALLBACK_SLABS.map(s => {
-    if (s.key === 'charity') return s;
+    if (s.key === 'seva') return s;
     const v = m[s.key];
     const price = typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : (v && typeof v === 'object' && Number.isInteger((v as { price?: unknown }).price) && (v as { price: number }).price >= 0 ? (v as { price: number }).price : s.price);
     return { ...s, price };
@@ -36,7 +36,7 @@ export function mergeSlabs(server: unknown): Slab[] {
 }
 /** Which slab fits: a registered charity is free; otherwise by how many states the ads reach (0/1 with one city → local). */
 export function pickSlab(p: { charity?: boolean; states?: number; wholeIndia?: boolean }): SlabKey {
-  if (p.charity) return 'charity';
+  if (p.charity) return 'seva';
   if (p.wholeIndia || (p.states ?? 1) > 3) return 'national';
   if ((p.states ?? 1) > 1) return 'regional';
   return 'local';
@@ -53,29 +53,28 @@ export const ALWAYS_OPTIONAL: readonly DocKey[] = ['gstin', 'udyam'];
 export function docNeed(doc: DocKey, slab: SlabKey, serverSays?: Need): Need {
   if (ALWAYS_OPTIONAL.includes(doc)) return 'optional';
   if (doc === 'pan' || doc === 'personId') return 'needed';
-  if (doc === 'charityProof') return slab === 'charity' ? 'needed' : 'optional';
-  return serverSays === 'needed' ? 'needed' : 'optional';
+  return slab === 'seva' || serverSays === 'needed' ? 'needed' : 'optional';   // charity proof
 }
 export type VaultDoc = { key: string; state?: string };
 const STATES: DocState[] = ['in_vault', 'added', 'not_added', 'realmark'];
 /** The documents table for a slab, with the vault state of each (unknown → not added; person ID → Realmark check). */
-export function docRows(slab: SlabKey, vault: VaultDoc[] | null): { key: DocKey; name: string; need: Need; state: DocState }[] {
-  const keys: DocKey[] = ['pan', 'gstin', 'udyam', 'personId', ...(slab === 'charity' ? ['charityProof' as const] : [])];
+export function docRows(slab: SlabKey, vault: VaultDoc[] | null, needs: Partial<Record<DocKey, Need>> = {}): { key: DocKey; name: string; need: Need; state: DocState }[] {
+  const keys: DocKey[] = ['pan', 'gstin', 'udyam', 'personId', ...(slab === 'seva' ? ['charityProof' as const] : [])];
   return keys.map(key => {
     const v = vault?.find(d => d.key === key)?.state;
     const state: DocState = STATES.includes(v as DocState) ? v as DocState : key === 'personId' ? 'realmark' : 'not_added';
-    return { key, name: DOC_NAMES[key], need: docNeed(key, slab), state };
+    return { key, name: DOC_NAMES[key], need: docNeed(key, slab, needs[key]), state };
   });
 }
 export const STATE_TEXT: Record<DocState, [string, 'ok' | 'muted' | 'warn']> = { in_vault: ['In vault', 'ok'], added: ['Added', 'ok'], not_added: ['Not added', 'muted'], realmark: ['Use Realmark check', 'warn'] };
 
 // ---------- advertiser type ----------
-export type AdvType = 'individual' | 'business' | 'agency' | 'organisation' | 'political' | 'regulated';
+export type AdvType = 'individual' | 'business' | 'agency' | 'org' | 'political' | 'regulated';
 export const ADV_TYPES: { key: AdvType; name: string; check: string; needs?: string }[] = [
   { key: 'individual', name: 'Individual', check: 'Realmark check' },
   { key: 'business', name: 'Business', check: 'Trustcheck slab' },
   { key: 'agency', name: 'Agency', check: 'Agency + client letters' },
-  { key: 'organisation', name: 'Organisation / NGO', check: 'Darpan / 12A' },
+  { key: 'org', name: 'Organisation / NGO', check: 'Darpan / 12A' },
   { key: 'political', name: 'Political', check: 'ECI pre-certificate, ad library', needs: 'Political ads in election periods need an ECI / Media Certification (MCMC) certificate and appear in the public ad library with spend.' },
   { key: 'regulated', name: 'Regulated', check: 'Licence by sector', needs: 'Regulated sectors (for example health, finance, education) need the sector licence before ads run.' },
 ];
@@ -97,3 +96,47 @@ export const STUDIO_TOOLS = [['Short video ad', '9:16 · 6–30 s'], ['Feed vide
 /** Shown only when the switch is on AND the server says this advertiser passed Trustcheck. */
 export const showSeal = (f: Features, trusted: unknown) => trustedSealOn(f) && trusted === true;
 export const SEAL_GREEN = '#1d8a4f';
+
+// ---------- mapping the server contract (R123 design §12, backend/app/trust.py) ----------
+export const TRUSTCHECK_KIND = 'trusted_business';
+export type ServerDoc = { id: string; kind: string; status: string };
+export type ServerCheck = { id: string; kind: string; slab?: string | null; status: string; reason?: string | null; at: number };
+export type ServerSeal = { type: string; status: string; until?: number | null };
+const KIND_TO_DOC: Record<string, DocKey> = { pan: 'pan', gstin: 'gstin', business_reg: 'udyam', charity_reg: 'charityProof',
+  aadhaar: 'personId', passport: 'personId', driving_licence: 'personId', voter_id: 'personId' };
+/** Documents a check can use: not refused, expired or withdrawn. */
+export const LIVE_DOC = ['added', 'in_review', 'accepted'];
+const RANK: Record<DocState, number> = { in_vault: 3, added: 2, realmark: 1, not_added: 0 };
+/** Server docs → the table's vault states (accepted → in vault; added / in review → added; anything else → not added). */
+export function vaultFromServer(docs: ServerDoc[]): VaultDoc[] {
+  const best = new Map<DocKey, DocState>();
+  for (const d of docs) {
+    const k = KIND_TO_DOC[d.kind]; if (!k) continue;
+    const st: DocState = d.status === 'accepted' ? 'in_vault' : d.status === 'added' || d.status === 'in_review' ? 'added' : 'not_added';
+    if (RANK[st] > RANK[best.get(k) ?? 'not_added'] || !best.has(k)) best.set(k, st);
+  }
+  return [...best].filter(([, st]) => st !== 'not_added').map(([key, state]) => ({ key, state }));
+}
+/** Ids of live documents to attach to a check (the server takes 1..6). */
+export const liveDocIds = (docs: ServerDoc[]) => docs.filter(d => LIVE_DOC.includes(d.status)).map(d => d.id).slice(0, 6);
+/** /trust/needs items → per-document level. GSTIN and Udyam stay optional (docNeed enforces it again). */
+export function needsFromServer(items: { item: string; level: string }[]): Partial<Record<DocKey, Need>> {
+  const out: Partial<Record<DocKey, Need>> = {};
+  for (const i of items) { const k = KIND_TO_DOC[i.item]; if (k && !ALWAYS_OPTIONAL.includes(k) && (i.level === 'needed' || i.level === 'optional')) out[k] = i.level; }
+  return out;
+}
+/** Catalogue price codes → slab prices for mergeSlabs. Accepts trusted_business.<slab>, trusted_business_<slab> or trusted_business:<slab>. */
+export function slabPricesFromCatalogue(prices: unknown): Partial<Record<SlabKey, number>> {
+  const p = prices && typeof prices === 'object' ? prices as Record<string, unknown> : {}; const out: Partial<Record<SlabKey, number>> = {};
+  for (const s of KEYS) for (const sep of ['.', '_', ':']) { const v = p[TRUSTCHECK_KIND + sep + s]; if (typeof v === 'number' && out[s] === undefined) out[s] = v; }
+  return out;
+}
+/** The newest Trustcheck (trusted_business) check, or null. */
+export const latestTrustcheck = (checks: ServerCheck[]) => checks.filter(c => c.kind === TRUSTCHECK_KIND).sort((a, b) => b.at - a.at)[0] ?? null;
+/** True only for a live trusted_business seal. */
+export const hasTrustedSeal = (seals: ServerSeal[]) => seals.some(s => s.type === TRUSTCHECK_KIND && s.status === 'active');
+export type CheckBody = { kind: string; slab?: SlabKey; scope: 'glow' | 'hush' | 'both'; docs: string[]; consent: true; noticeVersion: string; orderId?: string };
+/** Trustcheck = POST /me/trust/checks with kind trusted_business and a slab. Consent is always sent with the notice version read from
+ *  the catalogue (409 when the notice changed; 402 {message, sku} when the price is live and no paid order is given). */
+export const trustcheckBody = (slab: SlabKey, docs: string[], noticeVersion: string, orderId?: string): CheckBody =>
+  ({ kind: TRUSTCHECK_KIND, slab, scope: 'glow', docs, consent: true, noticeVersion, ...(orderId ? { orderId } : {}) });

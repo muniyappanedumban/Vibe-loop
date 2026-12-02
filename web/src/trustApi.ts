@@ -1,8 +1,9 @@
-// R132: every server call for Trustcheck, advertiser type, Trust Vault documents and Studio creatives, in one place.
-// The server side (vibeloop8) may not be live yet: a 404/405 means "not available on this server" and each call resolves to
-// { available: false } so the screens show an honest empty state instead of made-up data. Nothing here invents values.
+// R132: every server call for Trustcheck, Trust Vault documents, needs and seals, in one place. Paths and shapes follow the server
+// contract in .coord/R123_DESIGN_vibeloop8.md §12 (backend/app/trust.py, vibeloop8). The server answers 404 while features.trust
+// (or trustVault / realmark) is off; a 404/405/501 resolves to { available: false } so screens show an honest empty state.
+// Studio creatives have no server route in that contract yet: it answers { available: false } without a call.
 import { api, ApiError } from './api';
-import type { AdvType, SlabKey, StudioCreative, VaultDoc } from './trustModel';
+import { type AdvType, type CheckBody, type ServerCheck, type ServerDoc, type ServerSeal, type StudioCreative } from './trustModel';
 
 export type Maybe<T> = { available: true; data: T } | { available: false };
 const NA = { available: false } as const;
@@ -11,11 +12,16 @@ async function call<T>(path: string, opts?: Parameters<typeof api>[1]): Promise<
   catch (e) { if (e instanceof ApiError && (e.status === 404 || e.status === 405 || e.status === 501)) return NA; throw e; }
 }
 
-export type TrustcheckState = { slabs?: unknown; chosen?: SlabKey | null; status?: string; trusted?: boolean; advertiserType?: AdvType | null };
-export const getTrustcheck = () => call<TrustcheckState>('/business/trustcheck');
-export const startTrustcheck = (slab: SlabKey) => call<TrustcheckState>('/business/trustcheck', { method: 'POST', body: { slab } });
-export const getVaultDocs = () => call<VaultDoc[] | { items: VaultDoc[] }>('/business/trust-vault/docs')
-  .then(r => r.available ? { available: true as const, data: Array.isArray(r.data) ? r.data : r.data.items ?? [] } : r);
-export const setAdvertiserType = (type: AdvType) => call<{ advertiserType: AdvType }>('/business/advertiser-type', { method: 'PUT', body: { type } });
-export const getStudioCreatives = () => call<StudioCreative[] | { items: StudioCreative[] }>('/business/studio-creatives')
-  .then(r => r.available ? { available: true as const, data: Array.isArray(r.data) ? r.data : r.data.items ?? [] } : r);
+export type NeedsAnswer = { purpose: string; items: { item: string; level: 'needed' | 'optional' | 'off'; have: boolean }[] };
+export type Catalogue = { seals: { type: string; glow: boolean; hush: boolean }[]; lengths: number[]; prices: Record<string, number>; notice: string; noticeText: string };
+
+export const getVaultDocs = () => call<(ServerDoc & Record<string, unknown>)[]>('/me/trust/docs');
+export const getNeeds = () => call<NeedsAnswer>('/trust/needs?purpose=ads_manager&side=glow');
+export const getChecks = () => call<ServerCheck[]>('/me/trust/checks');
+export const getSeals = () => call<ServerSeal[]>('/me/trust/seals');
+export const getCatalogue = () => call<Catalogue>('/trust/seals/catalogue');
+export const startTrustcheck = (body: CheckBody) => call<ServerCheck>('/me/trust/checks', { method: 'POST', body });
+
+/** Advertiser type lives on the business account (read from GET /business/account: advertiserType, trustcheckSlab, trustedBusiness). */
+export const setAdvertiserType = (type: AdvType) => call<{ advertiserType: AdvType }>('/business/account/type', { method: 'PUT', body: { type } });
+export const getStudioCreatives = async (): Promise<Maybe<StudioCreative[]>> => NA;                         // no route in §12

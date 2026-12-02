@@ -11,7 +11,7 @@ import { looksOn } from './looksModel';
 import { useAppliedLook } from './looks';
 import { Logo } from './brand';
 import { advertiserTypeOn, showSeal, studioCreativesOn, trustcheckOn } from './trustModel';
-import { TrustcheckPage, TrustedSeal } from './trust';
+import { TrustcheckPage, TrustedSeal, type TrustAccount } from './trust';
 import { adsManagerOff, offAnswer } from './configHooks';
 import { Audiences, CreateHub, LeadForms } from './reach';
 import { ErrorBox, Loading, useLoad } from './ui';
@@ -79,7 +79,7 @@ function Workspace() {
     else if (seg[0] === 'settings') body = <Settings signOut={signOut} looks={looks} />;
     else if (seg[0] === 'support' && seg[1]) body = <TicketView id={decodeURIComponent(seg[1])} />;
     else if (seg[0] === 'support') body = <Support />;
-    else if (seg[0] === 'trustcheck' && (trust || advType)) body = <TrustcheckPage showType={advType} />;
+    else if (seg[0] === 'trustcheck' && (trust || advType)) body = <TrustcheckPage showType={advType} account={adv as TrustAccount} />;
     else if (seg[0] === 'ai' && ai) body = <AiInsights />;
     else if (seg[0] === 'learn' && learn) body = <Learn slug={seg[1] ? decodeURIComponent(seg[1]) : undefined} />;
     else body = <Dashboard adv={adv} />;
@@ -92,7 +92,7 @@ function Workspace() {
         <button className="btn btn--icon menu-btn" aria-expanded={menu} aria-controls="nav" onClick={() => setMenu(!menu)} aria-label="Menu">☰</button>
         <span className="brand">{looks && <Logo />}<span>Glow <b>Adworks</b></span></span>
         <span className="grow" />
-        {acc.data && <span className="muted small biz">{acc.data.businessName}{showSeal(cfg.data?.features, (acc.data as { trustedBusiness?: unknown }).trustedBusiness) && <> <TrustedSeal /></>}</span>}
+        {acc.data && <span className="muted small biz">{acc.data.businessName}{showSeal(cfg.data?.features, (acc.data as TrustAccount).trustedBusiness) && <> <TrustedSeal /></>}</span>}
         {me.data && <AccountSwitcher current={me.data.handle} />}
         <button className="btn btn--link" onClick={signOut}>Sign out</button>
       </header>
