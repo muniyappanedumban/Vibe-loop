@@ -22,7 +22,7 @@ export function ReactionSheet({ kind, open, onClose, onPick }: { kind: 'vibe' | 
         <Text style={s.title}>{kind === 'vibe' ? 'VibeMoji' : 'BubbleMoji'} · {list.length}</Text>
         <TextInput value={q} onChangeText={setQ} placeholder={$t("app.components.ReactionSheet.search_1000_reactions", "Search 1000 reactions")} placeholderTextColor="#999" style={s.search} />
         {sectionsOn ? <FlatList horizontal data={['All', ...cats]} keyExtractor={c => c} showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginBottom: 10 }} contentContainerStyle={{ gap: 6 }}
-          renderItem={({ item: c }) => <Pressable accessibilityRole="button" accessibilityState={{ selected: cat === c }} onPress={() => setCat(c)} style={[s.chip, cat === c && s.chipOn]}><Text style={{ fontWeight: '700', color: cat === c ? '#fff' : C.ink }}>{c === 'All' ? $t("app.components.ReactionSheet.all", "All") : c}</Text></Pressable>} /> : null}
+          renderItem={({ item: c }) => <Pressable accessibilityRole="button" accessibilityState={{ selected: cat === c }} onPress={() => setCat(c)} style={[s.chip, cat === c && s.chipOn]}><Text style={{ fontWeight: '700', color: cat === c ? C.white : C.ink }}>{c === 'All' ? $t("app.components.ReactionSheet.all", "All") : catLabel(c)}</Text></Pressable>} /> : null}
         <FlatList data={list} numColumns={7} keyExtractor={m => String(m.id)} initialNumToRender={70} windowSize={5} columnWrapperStyle={{ gap: 6 }} contentContainerStyle={{ gap: 6, paddingBottom: 30 }}
           renderItem={({ item }) => (
             <Pressable accessibilityRole="button" onPress={() => { onPick(item.id); onClose(); }} style={s.cell} accessibilityLabel={item.name}>
@@ -32,14 +32,16 @@ export function ReactionSheet({ kind, open, onClose, onPick }: { kind: 'vibe' | 
     </MoModal>
   );
 }
+/** Section names in the person's language (literal keys so the string sweep finds them). */
+const catLabel = (c: string): string => ({ Joy: $t("app.components.ReactionSheet.cat_joy", "Joy"), Love: $t("app.components.ReactionSheet.cat_love", "Love"), Chill: $t("app.components.ReactionSheet.cat_chill", "Chill"), Wow: $t("app.components.ReactionSheet.cat_wow", "Wow"), Feels: $t("app.components.ReactionSheet.cat_feels", "Feels"), Fierce: $t("app.components.ReactionSheet.cat_fierce", "Fierce"), Silly: $t("app.components.ReactionSheet.cat_silly", "Silly"), Hype: $t("app.components.ReactionSheet.cat_hype", "Hype"), Calm: $t("app.components.ReactionSheet.cat_calm", "Calm"), Party: $t("app.components.ReactionSheet.cat_party", "Party"), Chatty: $t("app.components.ReactionSheet.cat_chatty", "Chatty"), Cheer: $t("app.components.ReactionSheet.cat_cheer", "Cheer"), Curious: $t("app.components.ReactionSheet.cat_curious", "Curious"), Cozy: $t("app.components.ReactionSheet.cat_cozy", "Cozy"), Cheeky: $t("app.components.ReactionSheet.cat_cheeky", "Cheeky") } as Record<string, string>)[c] ?? c;
 /** Section first, then search inside it (search still matches names and section words). Pure, tested. */
 export function inSection<T extends { name: string; category: string }>(all: T[], cat: string, q: string): T[] {
   const n = q.trim().toLowerCase();
   return all.filter(m => (cat === 'All' || m.category === cat) && (!n || (m.name + ' ' + m.category).toLowerCase().includes(n)));
 }
 const s = StyleSheet.create({
-  chip: { minHeight: 36, paddingHorizontal: 14, borderRadius: 18, justifyContent: 'center', backgroundColor: '#F2F1F7' },
-  chipOn: { backgroundColor: C.violet },
+  chip: { minHeight: 36, paddingHorizontal: 14, borderRadius: 18, justifyContent: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },   // tokens, so Dark/Black stay readable
+  chipOn: { backgroundColor: C.violet, borderColor: C.violet },
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '62%', backgroundColor: C.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 16 },
   grab: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: '#DDD', marginBottom: 10 },
