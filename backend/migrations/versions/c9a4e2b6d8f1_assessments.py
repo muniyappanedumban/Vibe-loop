@@ -1,5 +1,5 @@
 """R78 Assessment Centre (vibeloop8; proposal .coord/MIGRATION_PROPOSAL_R78_ASSESSMENTS_vibeloop8.md, approved by vibeloop1):
-assessment_items (staff-written bank; answers only as a keyed hash) and assessment_attempts (one open per person). features.assessments OFF.
+assessment_items (staff-written bank; answers only encrypted) and assessment_attempts (one open per person). features.assessments OFF.
 
 Revision ID: c9a4e2b6d8f1
 Revises: b78c0e1d2f3a
@@ -22,7 +22,7 @@ def upgrade() -> None:
         sa.Column("level", sa.SmallInteger, nullable=False),
         sa.Column("lang", sa.String(8), nullable=False, server_default="en"),
         sa.Column("body", sa.JSON, nullable=False),
-        sa.Column("answer_hash", sa.String(64), nullable=False),
+        sa.Column("answer_enc", sa.Text, nullable=False),   # crypto_store "enc:" (MASTER_KEY; the R97 re-encrypt job rotates it)
         sa.Column("active", sa.Boolean, nullable=False, server_default=sa.false()),
         sa.Column("author", sa.String(40), nullable=False),
         sa.Column("at", sa.BigInteger, nullable=False),

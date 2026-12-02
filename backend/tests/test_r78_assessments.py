@@ -17,7 +17,7 @@ def bank(c, admin, n=4, area="logic", level=1):
     ids = []
     for i in range(n):
         x = c.post("/admin/assessments/items", headers=admin, json={"area": area, "level": level, "question": f"What is {i} + 1 ?", "options": [str(i), str(i + 1), str(i + 2)], "answer": 1})
-        assert x.status_code == 200, x.text; assert "answer" not in x.json() and "answer_hash" not in x.text
+        assert x.status_code == 200, x.text; assert "answer" not in x.json() and "enc:" not in x.text
         assert c.patch(f"/admin/assessments/items/{x.json()['id']}", headers=admin, json={"active": True}).json()["active"]; ids.append(x.json()["id"])
     return ids
 
@@ -88,3 +88,21 @@ def test_own_settings_never_raise_a_rate_limit(client, admin):
     with SessionLocal() as db:
         me = db.get(M.User, "usr_riya"); me.settings = {**(me.settings or {}), "limits": {"edgeRatePerUser10m": 100000, "reactRatePerUser10m": 100000}}; db.commit()
         assert admin_limits(db, "edge", me)[0] == 300 and admin_limits(db, "react", me)[0] == 300
+
+
+def test_answers_are_encrypted_and_survive_a_jwt_secret_change(client, admin, dated, monkeypatch):
+    """vibeloop2 M1: the key is MASTER_KEY (rotated with re-encryption by the R97 job), not JWT_SECRET (rotated after a token leak)."""
+    on(client, admin, {"assessmentQuestions": 3}); ids = bank(client, admin, 3, area="knowledge", level=3)
+    from app.assessments import AssessmentItem
+    from app.crypto_store import PREFIX
+    with SessionLocal() as db: assert all(db.get(AssessmentItem, i).answer_enc.startswith(PREFIX) for i in ids)
+    import app.config as C; monkeypatch.setattr(C, "JWT_SECRET", "rotated-after-a-leak-" + "x" * 40)
+    h = u(client, "u1"); t = client.post("/assessments/start", headers=h, json={"area": "knowledge", "level": 3}).json()
+    assert client.post(f"/assessments/{t['id']}/answer", headers=h, json={"itemId": t["items"][0]["id"], "pick": 5}).status_code == 422   # 3 options
+    for x in t["items"]: client.post(f"/assessments/{t['id']}/answer", headers=h, json={"itemId": x["id"], "pick": 1})
+    assert client.post(f"/assessments/{t['id']}/finish", headers=h).json()["score"] == 100
+
+
+def test_attempts_go_with_the_account():
+    from app import erase_extra as E
+    assert ("assessment_attempts", "user_id") in E.TABLES

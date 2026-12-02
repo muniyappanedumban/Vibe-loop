@@ -10,12 +10,12 @@ chooses (private by default). No "verified professional" label ever comes from a
   PUT  /me/assessments/{id}/shown {shown}   show one finished result on my Professional Passport (or hide it again)
   Staff (perm "content"): GET/POST /admin/assessments/items, PATCH /admin/assessments/items/{id} {active}
 Age: need_adult today (MIN_AGE 18); limits.assessmentsMinAge (default 18) follows the platform if the owner lowers it.
-Answers: stored only as HMAC(secret, item id | option index); never sent, never in an export."""
-import hashlib, hmac, secrets
+Answers: stored only encrypted (crypto_store "enc:", MASTER_KEY, rotated by the R97 job like every other secret); never sent, never in an export."""
+import secrets
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import String, BigInteger, SmallInteger, Boolean, JSON, ForeignKey, Index, select, func, text
+from sqlalchemy import String, Text, BigInteger, SmallInteger, Boolean, JSON, ForeignKey, Index, select, func, text
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as M
@@ -33,7 +33,7 @@ class AssessmentItem(Base):
     area: Mapped[str] = mapped_column(String(12)); level: Mapped[int] = mapped_column(SmallInteger)
     lang: Mapped[str] = mapped_column(String(8), default="en", server_default="en")
     body: Mapped[dict] = mapped_column(JSON)                       # {question, options}: never the answer
-    answer_hash: Mapped[str] = mapped_column(String(64))
+    answer_enc: Mapped[str] = mapped_column(Text)                  # crypto_store.encrypt(str(index))
     active: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     author: Mapped[str] = mapped_column(String(40)); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
     __table_args__ = (Index("ix_assessment_items_pick", "area", "level", "active"),)
@@ -53,9 +53,10 @@ class AssessmentAttempt(Base):
                       Index("uq_assessment_attempts_open", "user_id", unique=True, postgresql_where=text("finished_at IS NULL"), sqlite_where=text("finished_at IS NULL")))
 
 
-def _hash(item_id: str, pick: int) -> str:
-    from .config import JWT_SECRET
-    return hmac.new(f"vl-assess:{JWT_SECRET}".encode(), f"{item_id}|{pick}".encode(), hashlib.sha256).hexdigest()
+def _right(enc: str | None) -> int | None:
+    from .crypto_store import decrypt
+    v = decrypt(enc)
+    return int(v) if v is not None and v.isdigit() else None
 
 
 def _limit(db: Session, u: M.User | None, key: str, default: int, lo: int, hi: int) -> int:
@@ -86,8 +87,8 @@ staff = APIRouter(tags=["assessments-admin"])
 
 def _finish(db: Session, a: AssessmentAttempt, now: int) -> None:
     ids = [x["id"] for x in a.items]
-    hashes = dict(db.execute(select(AssessmentItem.id, AssessmentItem.answer_hash).where(AssessmentItem.id.in_(ids or [""]))).all())
-    right = sum(1 for x in a.items if x.get("pick") is not None and hmac.compare_digest(hashes.get(x["id"], ""), _hash(x["id"], int(x["pick"]))))
+    key = {i: _right(e) for i, e in db.execute(select(AssessmentItem.id, AssessmentItem.answer_enc).where(AssessmentItem.id.in_(ids or [""]))).all()}
+    right = sum(1 for x in a.items if x.get("pick") is not None and key.get(x["id"]) is not None and int(x["pick"]) == key[x["id"]])
     a.score = round(100 * right / max(1, len(a.items))); a.finished_at = min(now, a.expires_at)
 
 
@@ -155,6 +156,8 @@ def answer(aid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Session
     items = [dict(x) for x in a.items]
     hit = next((x for x in items if x["id"] == b.itemId), None)
     if not hit: raise HTTPException(404, "Not a question of this test")
+    q = db.get(AssessmentItem, b.itemId)
+    if q and b.pick >= len(q.body.get("options") or []): raise HTTPException(422, "Pick one of the options")
     hit["pick"] = b.pick; a.items = items; db.commit()
     return {"ok": True, "answered": sum(1 for x in items if x["pick"] is not None)}
 
@@ -213,8 +216,9 @@ def add_item(b: ItemIn, a: M.User = Depends(perm("content")), db: Session = Depe
     opts = [o.strip() for o in b.options]
     if any(not o or len(o) > 200 for o in opts) or len(set(o.lower() for o in opts)) != len(opts): raise HTTPException(422, "Options must be different, 1-200 characters")
     if b.answer >= len(opts): raise HTTPException(422, "The answer must be one of the options")
-    x = AssessmentItem(area=b.area, level=b.level, lang=b.lang, body={"question": b.question.strip(), "options": opts}, answer_hash="", author=a.id)
-    db.add(x); db.flush(); x.answer_hash = _hash(x.id, b.answer)
+    from .crypto_store import encrypt
+    x = AssessmentItem(area=b.area, level=b.level, lang=b.lang, body={"question": b.question.strip(), "options": opts}, answer_enc=encrypt(str(b.answer)), author=a.id)
+    db.add(x); db.flush()
     audit(db, a.handle, "assessments.item_add", f"{x.id} {b.area} L{b.level}"); db.commit(); return _item_json(x)
 
 
