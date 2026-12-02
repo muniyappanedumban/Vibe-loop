@@ -75,3 +75,11 @@ def test_hot_reads_never_read_every_private_account(client, world, monkeypatch):
     monkeypatch.setattr(PA, "private_ids", boom)
     for path in SURFACES:
         r = client.get(path, headers=world["stranger"]); assert r.status_code == 200, f"{path}: {r.status_code} {r.text[:300]}"
+
+
+def test_misuse_fails_loudly(client):
+    from app.routes_v6 import hidden_private
+    with SessionLocal() as db:
+        h = hidden_private(db, db.get(M.User, "usr_riya"))
+        for bad in (lambda: bool(h), lambda: len(h), lambda: list(h), lambda: {"x"} | h, lambda: h - {"x"}):
+            with pytest.raises(TypeError): bad()
