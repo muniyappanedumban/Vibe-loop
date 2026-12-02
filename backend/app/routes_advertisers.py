@@ -21,6 +21,7 @@ from . import models_ads as A
 from . import ads_auction as _AU  # noqa: F401  registers the ad_bids table
 from . import routes_ad_creatives as CRV  # ADS-2 formats + creative review (router mounted below)
 from . import routes_ad_measure as MEAS  # ADS-3 conversions, attribution, A/B tests, Ad Library (router mounted below)
+from . import ads_notices as _AN  # R90 payment notices
 from . import routes_ad_billing as BILL  # ADS-4 billing: credit lines, spend limits, invoices, GST (router mounted below)
 from .security import current_user, audit
 from .perms import perm
@@ -191,8 +192,9 @@ def on_topup_paid(db: Session, o: M.Order) -> bool:
     if o.kind != "ad_topup": return False
     if wallet_add(db, o.ref_id, "topup", o.amount, idem=f"topup:{o.id}", order_id=o.id, note="test mode" if o.test_mode else ""):
         from . import journal; journal.on_ad_topup(db, o)  # prepaid wallet is a liability, not revenue
-    a = db.get(A.Advertiser, o.ref_id)
-    if a: db.add(M.Notice(user_id=a.owner_id, kind="business", title="Ad wallet topped up", body=f"₹{o.amount / 100:g} added", route="Business"))
+        _AN.after_topup(db, o.ref_id)
+        a = db.get(A.Advertiser, o.ref_id)   # once per order: a repeated webhook tells nobody twice
+        if a: db.add(M.Notice(user_id=a.owner_id, kind="business", title="Ad wallet topped up", body=f"₹{o.amount / 100:g} added", route="Business"))
     return True
 
 class CampaignIn(BaseModel):
@@ -406,7 +408,7 @@ def start_if_due(db: Session, c: A.Campaign, now: int):
     if c.status == "approved" and now >= c.start_at:
         if _no_sale(db, c): return  # before the charge: it stays approved, and starts if the deletion is cancelled
         if c.pricing == "fixed":
-            if BILL.can_spend(db, c.advertiser_id, c.budget, now) < c.budget: c.status = "paused"; c.review_note = "Paused: not enough wallet balance (or spend limit) for the fixed price"; return
+            if BILL.can_spend(db, c.advertiser_id, c.budget, now) < c.budget: c.status = "paused"; c.review_note = "Paused: not enough wallet balance (or spend limit) for the fixed price"; _AN.paused_for_money(db, c); return
             if wallet_add(db, c.advertiser_id, "spend", -c.budget, idem=f"fixed:{c.id}", campaign_id=c.id, note="fixed price"):
                 c.spent = c.budget; book_revenue(db, c, c.budget, f"fixed:{c.id}")
         c.status = "active"
@@ -500,6 +502,7 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
         wallet_add(db, c.advertiser_id, "spend", -cost, idem=f"spend:{ev.id}", campaign_id=cid)
         book_revenue(db, c, cost, f"ev:{ev.id}")
         BILL.after_spend(db, c.advertiser_id)
+        _AN.after_spend(db, c.advertiser_id, int(policy(db).get("lowBalanceNotice") or 0))
         if c.spent >= c.budget: c.status = "completed"
     db.commit()
     return {"counted": True, "cost": cost, "billing": billing}
@@ -546,7 +549,8 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
     for k in b:
         if k in live: raise HTTPException(409, f"{k} comes from the price book ({live[k]}) while that line is live; change it there")
     ranges = {"maxPerUserDay": (0, 50), "maxPerSession": (0, 20), "minSpacing": (3, 50), "cpmRate": (100, 10_000_000), "minBudget": (100, 100_000_000), "minTopup": (100, 100_000_000),
-              "floorCpm": (100, 10_000_000), "priorWeight": (1, 100_000), "defaultFreqCapPerDay": (1, 50), "tokenTtlSec": (60, 86_400), "reportMinPeople": (2, 100_000)}
+              "floorCpm": (100, 10_000_000), "priorWeight": (1, 100_000), "defaultFreqCapPerDay": (1, 50), "tokenTtlSec": (60, 86_400), "reportMinPeople": (2, 100_000),
+              "lowBalanceNotice": (0, 100_000_000)}
     for k in ("ctrPrior", "viewPrior"):
         if k in b and (not isinstance(b[k], (int, float)) or not 0 < b[k] < 1): raise HTTPException(400, f"{k} must be between 0 and 1")
     for k, v in b.items():
@@ -650,6 +654,7 @@ def refund_campaign(cid: str, b: RefundIn, a: M.User = Depends(FIN), db: Session
     from . import ledger as L
     L._add(db, account="platform", creator_id=None, kind="refund", gross=-b.amount, commission=-b.amount, net=-b.amount, status="booked", idem=f"adrefund:{b.idempotencyKey}", note=f"campaign {cid}: {b.reason}")
     from . import journal; journal.on_ad_refund(db, c.advertiser_id, b.amount, b.idempotencyKey, cid, b.reason)
+    _AN.refunded(db, c, b.amount, b.reason)
     audit(db, a.handle, "campaign.refund", f"{cid} {b.amount} {b.reason}"); db.commit()
     return {"refunded": b.amount, "wallet": wallet(db, c.advertiser_id)}
 
