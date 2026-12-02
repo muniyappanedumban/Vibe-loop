@@ -105,7 +105,7 @@ function StickerCard({ s, mine, onAnswer }: { s: Sticker; mine: boolean; onAnswe
   }
   return (
     <Pressable style={[st.card, { alignItems: 'center' }]} onPress={() => { if (can) onAnswer({}); Linking.openURL(s.config.url).catch(() => {}); }} accessibilityRole="link">
-      <Text style={{ fontWeight: '700', color: C.violet }}>🔗 {s.config.label}</Text>
+      <Text style={{ fontWeight: '700', color: C.violet }}>{s.config.label}</Text>
     </Pressable>
   );
 }
