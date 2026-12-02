@@ -6518,5 +6518,799 @@
   },
   "cfgKey": "ads.r72_ads_manager_web_gate_focus_ring",
   "cfgArea": "r72-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.trustcheckPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "Trustcheck",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Blocks rise in one after another.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_trustcheck_panels_rise",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.trustcheckHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "Trustcheck",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The top bar gains a soft shadow on scroll.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_trustcheck_header_shadow",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.trustcheckHintBubble",
+  "area": "ads-manager-web",
+  "screen": "Trustcheck",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "A field hint fades in on focus.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_trustcheck_hint_bubble",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.trustcheckPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "Trustcheck",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The main button comes to full colour when ready.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_trustcheck_primary_ready",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.trustcheckCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "Trustcheck",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The copied chip slides in.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(6px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_trustcheck_copied_chip",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.trustcheckFocusRing",
+  "area": "ads-manager-web",
+  "screen": "Trustcheck",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The keyboard focus ring settles in.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_trustcheck_focus_ring",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.advertiserTypePanelsRise",
+  "area": "ads-manager-web",
+  "screen": "AdvertiserType",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Blocks rise in one after another.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_advertiser_type_panels_rise",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.advertiserTypeHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "AdvertiserType",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The top bar gains a soft shadow on scroll.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_advertiser_type_header_shadow",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.advertiserTypeHintBubble",
+  "area": "ads-manager-web",
+  "screen": "AdvertiserType",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "A field hint fades in on focus.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_advertiser_type_hint_bubble",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.advertiserTypePrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "AdvertiserType",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The main button comes to full colour when ready.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_advertiser_type_primary_ready",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.advertiserTypeCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "AdvertiserType",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The copied chip slides in.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(6px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_advertiser_type_copied_chip",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.advertiserTypeFocusRing",
+  "area": "ads-manager-web",
+  "screen": "AdvertiserType",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The keyboard focus ring settles in.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_advertiser_type_focus_ring",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.studioCreativesPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "StudioCreatives",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Blocks rise in one after another.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_studio_creatives_panels_rise",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.studioCreativesHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "StudioCreatives",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The top bar gains a soft shadow on scroll.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_studio_creatives_header_shadow",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.studioCreativesHintBubble",
+  "area": "ads-manager-web",
+  "screen": "StudioCreatives",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "A field hint fades in on focus.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_studio_creatives_hint_bubble",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.studioCreativesPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "StudioCreatives",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The main button comes to full colour when ready.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_studio_creatives_primary_ready",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.studioCreativesCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "StudioCreatives",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The copied chip slides in.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(6px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_studio_creatives_copied_chip",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.studioCreativesFocusRing",
+  "area": "ads-manager-web",
+  "screen": "StudioCreatives",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The keyboard focus ring settles in.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_studio_creatives_focus_ring",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.outcomeBillingPanelsRise",
+  "area": "ads-manager-web",
+  "screen": "OutcomeBilling",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Blocks rise in one after another.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_outcome_billing_panels_rise",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.outcomeBillingHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "OutcomeBilling",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The top bar gains a soft shadow on scroll.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_outcome_billing_header_shadow",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.outcomeBillingHintBubble",
+  "area": "ads-manager-web",
+  "screen": "OutcomeBilling",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "A field hint fades in on focus.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_outcome_billing_hint_bubble",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.outcomeBillingPrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "OutcomeBilling",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The main button comes to full colour when ready.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_outcome_billing_primary_ready",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.outcomeBillingCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "OutcomeBilling",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The copied chip slides in.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(6px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_outcome_billing_copied_chip",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.outcomeBillingFocusRing",
+  "area": "ads-manager-web",
+  "screen": "OutcomeBilling",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The keyboard focus ring settles in.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_outcome_billing_focus_ring",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.grievancePanelsRise",
+  "area": "ads-manager-web",
+  "screen": "Grievance",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Blocks rise in one after another.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_grievance_panels_rise",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.grievanceHeaderShadow",
+  "area": "ads-manager-web",
+  "screen": "Grievance",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The top bar gains a soft shadow on scroll.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_grievance_header_shadow",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.grievanceHintBubble",
+  "area": "ads-manager-web",
+  "screen": "Grievance",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "A field hint fades in on focus.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_grievance_hint_bubble",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.grievancePrimaryReady",
+  "area": "ads-manager-web",
+  "screen": "Grievance",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The main button comes to full colour when ready.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "progress"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_grievance_primary_ready",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.grievanceCopiedChip",
+  "area": "ads-manager-web",
+  "screen": "Grievance",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The copied chip slides in.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(6px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_grievance_copied_chip",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.grievanceFocusRing",
+  "area": "ads-manager-web",
+  "screen": "Grievance",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The keyboard focus ring settles in.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "ring"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_grievance_focus_ring",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.slabCardSelect",
+  "area": "ads-manager-web",
+  "screen": "Trustcheck",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The chosen Trustcheck slab card lifts.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(6px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_slab_card_select",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.vaultDocStateIn",
+  "area": "ads-manager-web",
+  "screen": "Trustcheck",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Each Trust Vault document state fades in.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_vault_doc_state_in",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.consentTickReady",
+  "area": "ads-manager-web",
+  "screen": "Trustcheck",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The consent tick brings the Start button in.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_consent_tick_ready",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.advertiserKindSelect",
+  "area": "ads-manager-web",
+  "screen": "AdvertiserType",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The chosen advertiser kind card lifts.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(6px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_advertiser_kind_select",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.certificateNoteReveal",
+  "area": "ads-manager-web",
+  "screen": "AdvertiserType",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The certificate note for political or regulated advertisers fades in.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_certificate_note_reveal",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.aiLabelPin",
+  "area": "ads-manager-web",
+  "screen": "StudioCreatives",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The \"Made with AI\" label settles on the creative row.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_ai_label_pin",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.studioToolCardsRise",
+  "area": "ads-manager-web",
+  "screen": "StudioCreatives",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The Studio tool cards rise in.",
+  "durationMs": 260,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "stagger"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_studio_tool_cards_rise",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.outcomeRowArrive",
+  "area": "ads-manager-web",
+  "screen": "OutcomeBilling",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "New billed-outcome rows fade in after Load more.",
+  "durationMs": 200,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_outcome_row_arrive",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.duplicateChargeFlag",
+  "area": "ads-manager-web",
+  "screen": "OutcomeBilling",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "A possible duplicate charge pill pulses once to draw attention.",
+  "durationMs": 600,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "glow",
+   "from": "box-shadow:0 0 0 0 rgb(183 121 31 / .5)",
+   "to": "box-shadow:0 0 0 6px rgb(183 121 31 / 0)",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_duplicate_charge_flag",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.disputeFormOpen",
+  "area": "ads-manager-web",
+  "screen": "OutcomeBilling",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The dispute form slides open.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(6px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_dispute_form_open",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.outcomeTotalsCount",
+  "area": "ads-manager-web",
+  "screen": "OutcomeBilling",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "Outcome totals fade up.",
+  "durationMs": 300,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "count"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_outcome_totals_count",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.grievanceBlockReveal",
+  "area": "ads-manager-web",
+  "screen": "Grievance",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The Grievance Officer block fades in.",
+  "durationMs": 240,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "fade",
+   "from": "opacity:0",
+   "to": "opacity:1",
+   "easing": "ease-out"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_grievance_block_reveal",
+  "cfgArea": "r132-ads-manager-web"
+ },
+ {
+  "key": "ads-manager-web.advertiserIdCopy",
+  "area": "ads-manager-web",
+  "screen": "Profile",
+  "module": "ads",
+  "trigger": "appear",
+  "description": "The Advertiser ID row slides in.",
+  "durationMs": 220,
+  "reduceMotionFallback": "instant fade",
+  "heavy": false,
+  "status": "NEW",
+  "demo": {
+   "type": "slide",
+   "from": "transform:translateY(6px);opacity:0",
+   "to": "transform:none;opacity:1",
+   "easing": "cubic-bezier(.2,.8,.2,1)"
+  },
+  "cfgKey": "ads.r132_ads_manager_web_advertiser_id_copy",
+  "cfgArea": "r132-ads-manager-web"
  }
 ]
