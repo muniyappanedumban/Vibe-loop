@@ -21,6 +21,7 @@ from . import models_ads as A
 from . import ads_auction as _AU  # noqa: F401  registers the ad_bids table
 from . import routes_ad_creatives as CRV  # ADS-2 formats + creative review (router mounted below)
 from . import routes_ad_measure as MEAS  # ADS-3 conversions, attribution, A/B tests, Ad Library (router mounted below)
+from . import ads_notices as _AN  # R90 payment notices
 from . import routes_ad_billing as BILL  # ADS-4 billing: credit lines, spend limits, invoices, GST (router mounted below)
 from .security import current_user, audit
 from .perms import perm
@@ -191,8 +192,8 @@ def on_topup_paid(db: Session, o: M.Order) -> bool:
     if o.kind != "ad_topup": return False
     if wallet_add(db, o.ref_id, "topup", o.amount, idem=f"topup:{o.id}", order_id=o.id, note="test mode" if o.test_mode else ""):
         from . import journal; journal.on_ad_topup(db, o)  # prepaid wallet is a liability, not revenue
-    a = db.get(A.Advertiser, o.ref_id)
-    if a: db.add(M.Notice(user_id=a.owner_id, kind="business", title="Ad wallet topped up", body=f"₹{o.amount / 100:g} added", route="Business"))
+        a = db.get(A.Advertiser, o.ref_id)   # once per order: a repeated webhook tells nobody twice
+        if a: db.add(M.Notice(user_id=a.owner_id, kind="business", title="Ad wallet topped up", body=f"₹{o.amount / 100:g} added", route="Business"))
     return True
 
 class CampaignIn(BaseModel):
@@ -321,7 +322,7 @@ def business_action(cid: str, action: Literal["submit", "pause", "resume", "canc
         c.status = "paused"
     elif action == "resume":
         if c.status != "paused": raise HTTPException(409, "Only paused campaigns resume")
-        c.status = "approved"
+        c.status = "approved"; _AN.resumed(db, c)
     else:
         if c.status in ("completed", "cancelled"): raise HTTPException(409, f"Already {c.status}")
         c.status = "cancelled"
@@ -406,7 +407,7 @@ def start_if_due(db: Session, c: A.Campaign, now: int):
     if c.status == "approved" and now >= c.start_at:
         if _no_sale(db, c): return  # before the charge: it stays approved, and starts if the deletion is cancelled
         if c.pricing == "fixed":
-            if BILL.can_spend(db, c.advertiser_id, c.budget, now) < c.budget: c.status = "paused"; c.review_note = "Paused: not enough wallet balance (or spend limit) for the fixed price"; return
+            if BILL.can_spend(db, c.advertiser_id, c.budget, now) < c.budget: c.status = "paused"; c.review_note = "Paused: not enough wallet balance (or spend limit) for the fixed price"; _AN.paused_for_money(db, c); return
             if wallet_add(db, c.advertiser_id, "spend", -c.budget, idem=f"fixed:{c.id}", campaign_id=c.id, note="fixed price"):
                 c.spent = c.budget; book_revenue(db, c, c.budget, f"fixed:{c.id}")
         c.status = "active"
@@ -628,6 +629,7 @@ def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Dep
     if c.status not in allowed: raise HTTPException(409, f"Can't {b.action} a {c.status} campaign")
     if b.action in ("reject", "request_changes") and not b.note.strip(): raise HTTPException(400, "Tell the business why")
     c.status = {"approve": "approved", "reject": "rejected", "request_changes": "changes", "pause": "paused", "resume": "approved", "cancel": "cancelled"}[b.action]
+    if b.action == "resume": _AN.resumed(db, c)
     if b.action == "approve":   # price locked at approval: the place rate for its states + platform fees (R82; same as the quote)
         from . import ad_pricing as _AP; c.cpm_rate = _AP.price(policy(db), c.targeting)["cpm"]
     c.review_note, c.reviewed_by = b.note, a.handle
@@ -650,6 +652,7 @@ def refund_campaign(cid: str, b: RefundIn, a: M.User = Depends(FIN), db: Session
     from . import ledger as L
     L._add(db, account="platform", creator_id=None, kind="refund", gross=-b.amount, commission=-b.amount, net=-b.amount, status="booked", idem=f"adrefund:{b.idempotencyKey}", note=f"campaign {cid}: {b.reason}")
     from . import journal; journal.on_ad_refund(db, c.advertiser_id, b.amount, b.idempotencyKey, cid, b.reason)
+    _AN.refunded(db, c, b.amount)
     audit(db, a.handle, "campaign.refund", f"{cid} {b.amount} {b.reason}"); db.commit()
     return {"refunded": b.amount, "wallet": wallet(db, c.advertiser_id)}
 
