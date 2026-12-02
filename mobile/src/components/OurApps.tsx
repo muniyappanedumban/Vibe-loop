@@ -70,7 +70,7 @@ function Apps({ d, inSheet }: { d: Family; inSheet?: boolean }) {
 
 /** Missing is off here. The page itself stays reachable for one's own earlier orders. */
 function OneTapLink() {
-  const nav = useNavigation<any>(); const on = useConfig(s => s.cfg.features['glow.oneTapOrders'] === true);
+  const nav = useNavigation<any>(); const on = useConfig(s => s.cfg.features.oneTapOrders === true && s.cfg.features['glow.oneTapOrders'] === true);   // master + Glow side, as the server
   if (!on) return null;
   return <Pressable onPress={() => nav.navigate('OneTap')} accessibilityRole="button" accessibilityLabel="My orders and rides" style={{ minHeight: 44, justifyContent: 'center' }}>
     <Text style={{ color: C.violet, fontWeight: '700' }}>My orders and rides</Text></Pressable>;

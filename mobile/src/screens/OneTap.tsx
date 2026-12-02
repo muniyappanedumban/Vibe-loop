@@ -7,7 +7,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, LoadState } from '../components/UI';
 import { call } from '../lib/api';
-import { addPage, mayAsk, mayForget, nameOf, OneTapOrder, orderLine, stateWord, total } from '../lib/onetapRules';
+import { addPage, mayAsk, mayForget, nameOf as nameOfRule, namesFrom, OneTapOrder, orderLine, stateWord, total } from '../lib/onetapRules';
 
 type Mine = { count: number; unknown: number; items: OneTapOrder[]; next: number | null };
 type App = { app: string; name: string; connected: boolean };
@@ -39,6 +39,7 @@ export function OneTap() {
     const t = turn.current; const n = await call<Mine>('GET', `/onetap/orders?before=${d!.next}`);
     if (t === turn.current) setD(x => (x ? { ...x, items: addPage(x.items, n.items), next: n.next } : n));
   });
+  const names = namesFrom(apps); const nameOf = (app: string) => nameOfRule(app, names[app]);   // the admin's partner name
   const linked = (app: string) => apps?.some(a => a.app === app && a.connected) === true;
   return (
     <Screen>
