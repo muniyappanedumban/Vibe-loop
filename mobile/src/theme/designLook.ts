@@ -41,3 +41,11 @@ export function headerLook(d: DesignName | null | undefined, dark: boolean): Hea
   if (d === 'midnight') return { align: 'center', title: { fontWeight: '800', letterSpacing: 0.2, color: dark ? '#E6F6FA' : undefined }, bar: null };
   return null;
 }
+
+/** R110 (vibeloop4): avatar corner per design. Saffron: rounded squares (radius = 28% of size); Clean and Midnight keep circles
+ *  (Midnight adds a thin cyan ring colour for ring avatars). Others and today: null = circles as before. */
+export function avatarLook(d: DesignName | null | undefined, size: number): { radius: number; ring: string | null } | null {
+  if (d === 'saffron') return { radius: Math.round(size * 0.28), ring: '#C2410C' };
+  if (d === 'midnight') return { radius: size / 2, ring: '#22D3EE' };
+  return null;
+}
