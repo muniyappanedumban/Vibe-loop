@@ -149,7 +149,7 @@ def admin_limits(db, bucket: str, u=None) -> tuple[int, int] | None:
     from .user_app import setting
     pu, pi, _ = WRITE_LIMITS[bucket]; ku, ki = ADMIN_KEYS[bucket]
     def get(k, d, lo, hi):
-        try: return max(lo, min(int(setting(db, k, u) or d), hi))
+        try: return max(lo, min(int(setting(db, k, None) or d), hi))   # base layer only: no per-person config resolve (a follower count) on every like, and no zone a person could move into
         except (TypeError, ValueError): return d
     return get(ku, pu, 10, 100_000), get(ki, pi, 100, 10_000_000)
 

@@ -1,0 +1,90 @@
+"""R78 Assessment Centre (vibeloop8): OFF, adults only, server-scored, answers never sent, one open attempt, results private unless shown."""
+from tests.conftest import login
+from app.db import SessionLocal
+from app import models as M
+
+
+def u(c, i): return login(c, f"{i}@demo.vibeloop.app")
+
+
+def on(c, admin, limits=None):
+    body = {"features": {"assessments": True}, "defaults": {"glow": {"r78": {"assessments": True}}}}
+    if limits: body["limits"] = limits
+    r = c.put("/admin/config/base", headers=admin, json=body); assert r.status_code == 200, r.text
+
+
+def bank(c, admin, n=4, area="logic", level=1):
+    ids = []
+    for i in range(n):
+        x = c.post("/admin/assessments/items", headers=admin, json={"area": area, "level": level, "question": f"What is {i} + 1 ?", "options": [str(i), str(i + 1), str(i + 2)], "answer": 1})
+        assert x.status_code == 200, x.text; assert "answer" not in x.json() and "answer_hash" not in x.text
+        assert c.patch(f"/admin/assessments/items/{x.json()['id']}", headers=admin, json={"active": True}).json()["active"]; ids.append(x.json()["id"])
+    return ids
+
+
+def test_off_by_default_404_before_the_body(client, admin, dated):
+    h = u(client, "u1")
+    assert client.get("/assessments", headers=h).status_code == 404
+    assert client.post("/assessments/start", headers=h, json={}).status_code == 404          # not a 422 showing the shape
+    assert client.get("/me/assessments", headers=h).status_code == 404
+
+
+def test_adults_only(client, admin):
+    on(client, admin, {"assessmentQuestions": 3}); bank(client, admin, 3)
+    h = u(client, "u1")                                    # no date of birth (no 'dated' fixture): not known to be an adult
+    assert client.post("/assessments/start", headers=h, json={"area": "logic", "level": 1}).status_code == 403
+
+
+def test_take_a_test_scored_by_the_server(client, admin, dated):
+    on(client, admin, {"assessmentQuestions": 3}); bank(client, admin, 4)
+    h = u(client, "u1")
+    s = client.post("/assessments/start", headers=h, json={"area": "logic", "level": 1}); assert s.status_code == 200, s.text
+    t = s.json(); assert len(t["items"]) == 3 and all("answer" not in x for x in t["items"]) and t["score"] is None
+    assert client.post("/assessments/start", headers=h, json={"area": "logic", "level": 1}).status_code == 409      # one open at a time
+    for k, x in enumerate(t["items"]): client.post(f"/assessments/{t['id']}/answer", headers=h, json={"itemId": x["id"], "pick": 1 if k < 2 else 0})
+    assert client.post(f"/assessments/{t['id']}/answer", headers=h, json={"itemId": "aq_nope", "pick": 1}).status_code == 404
+    r = client.post(f"/assessments/{t['id']}/finish", headers=h).json(); assert r["score"] == 67 and r["shown"] is False
+    assert "not a verification" in r["label"]
+    assert client.post(f"/assessments/{t['id']}/answer", headers=h, json={"itemId": t["items"][2]["id"], "pick": 1}).status_code == 409   # no changing after
+    assert client.post("/assessments/start", headers=h, json={"area": "logic", "level": 1}).status_code == 429      # retake later
+    other = u(client, "u3")
+    assert client.post(f"/assessments/{t['id']}/finish", headers=other).status_code in (403, 404)                      # someone else's test
+
+
+def test_private_until_shown(client, admin, dated):
+    on(client, admin, {"assessmentQuestions": 3}); bank(client, admin, 3)
+    h = u(client, "u1"); t = client.post("/assessments/start", headers=h, json={"area": "logic", "level": 1}).json()
+    from app.assessments import shown_results
+    assert client.put(f"/me/assessments/{t['id']}/shown", headers=h, json={"shown": True}).status_code == 409        # not finished
+    client.post(f"/assessments/{t['id']}/finish", headers=h)
+    with SessionLocal() as db: uid = db.scalar(__import__("sqlalchemy").select(M.User.id).where(M.User.email == "u1@demo.vibeloop.app"))
+    with SessionLocal() as db: assert shown_results(db, uid) == []
+    assert client.put(f"/me/assessments/{t['id']}/shown", headers=h, json={"shown": True}).json()["shown"]
+    with SessionLocal() as db: assert len(shown_results(db, uid)) == 1
+
+
+def test_not_ready_and_expired(client, admin, dated):
+    on(client, admin, {"assessmentQuestions": 3}); bank(client, admin, 2, area="job", level=2)
+    h = u(client, "u1")
+    assert client.post("/assessments/start", headers=h, json={"area": "job", "level": 2}).status_code == 409          # only 2 published
+    bank(client, admin, 3, area="language", level=1)
+    t = client.post("/assessments/start", headers=h, json={"area": "language", "level": 1}).json()
+    from app.assessments import AssessmentAttempt
+    with SessionLocal() as db: a = db.get(AssessmentAttempt, t["id"]); a.expires_at = M.now_ms() - 1; db.commit()
+    assert client.post(f"/assessments/{t['id']}/answer", headers=h, json={"itemId": t["items"][0]["id"], "pick": 1}).status_code == 409
+    assert client.get("/me/assessments", headers=h).json()["items"][0]["score"] == 0
+
+
+def test_staff_only_and_checked(client, admin, dated):
+    h = u(client, "u1")
+    assert client.post("/admin/assessments/items", headers=h, json={"area": "logic", "level": 1, "question": "Is this staff?", "options": ["a", "b"], "answer": 0}).status_code in (401, 403)
+    assert client.post("/admin/assessments/items", headers=admin, json={"area": "logic", "level": 1, "question": "Two same", "options": ["a", "A"], "answer": 0}).status_code == 422
+    assert client.post("/admin/assessments/items", headers=admin, json={"area": "logic", "level": 1, "question": "Out of range", "options": ["a", "b"], "answer": 3}).status_code == 422
+
+
+def test_own_settings_never_raise_a_rate_limit(client, admin):
+    """vibeloop2: limits come from the admin layers only; a person's own settings can't lift them."""
+    from app.ratelimit import admin_limits
+    with SessionLocal() as db:
+        me = db.get(M.User, "usr_riya"); me.settings = {**(me.settings or {}), "limits": {"edgeRatePerUser10m": 100000, "reactRatePerUser10m": 100000}}; db.commit()
+        assert admin_limits(db, "edge", me)[0] == 300 and admin_limits(db, "react", me)[0] == 300

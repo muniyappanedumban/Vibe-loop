@@ -9,6 +9,7 @@ OWN = {t: cols.split() for t, cols in {
     "b10_countdowns": "id owner_id title event_at reminded at",
     "credit_entries": "id user_id delta reason ref at",
     "badges": "id user_id code source ref at",                                   # R78
+    "assessment_attempts": "id user_id area level score shown started_at finished_at",   # R78: no item ids or picks (they point at the bank)
     "competition_entries": "id competition_id name captain_id status at",        # R78: the person's own entry (as captain)
     "job_posts": "id owner_id org_id title body place district pay_text kind status created_at closed_at",
     "job_applications": "id job_id applicant_id note resume_media_id status interview_at at",
@@ -170,6 +171,7 @@ OWN = {t: cols.split() for t, cols in {
 DROP = {t: cols.split() for t, cols in {
     "credit_entries": "by",   # the staff member who granted it
     "badges": "verified_by",  # R78: a staff handle or "server"
+    "assessment_attempts": "items expires_at",   # R78: ids of bank questions (staff content) and the picks on them; the deadline says nothing
     "competition_entries": "members",   # R78: the other team members' ids
     "job_applications": "contact_enc call_link_id",   # encrypted at rest; a call link is a join secret
     "orders": "pay_url",      # a payment page: never given out again in an export (#389)
@@ -248,7 +250,7 @@ TWO = {t: {side: cols.split() for side, cols in v.items()} for t, v in {
     "follow_requests": {"from_id": "to_id status"}, "friend_requests": {"from_id": "to_id status"}, "friends": {"user_id": "friend_id close bestie since"},
     "kudos": {"from_id": "kind note"}, "mood_mutes": {"user_id": "muted_id"}, "orbit_shares": {"owner_id": "viewer_id precision started_at ended_at"}}.items()}
 
-STAFF = {"ui_layouts"}   # made at work, not about the person
+STAFF = {"ui_layouts", "assessment_items"}   # made at work, not about the person
 
 
 def classified() -> set: return set(OWN) | set(TWO) | STAFF
