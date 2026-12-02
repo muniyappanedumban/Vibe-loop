@@ -165,7 +165,7 @@ def test_money_game_ads_are_refused_and_never_served(client, admin, riya):
     on(client, admin)
     business(client, admin, riya); fund(client, riya, 300000)
     pid = post(client, riya); now = M.now_ms()
-    for cat in ("gambling", "online_money_games"):
+    for cat in ("gambling", "online_money_games", "Gambling", " betting ", "Casino", "online-money games", "rummy", "Poker"):
         r = client.post("/business/campaigns", json={"name": "Win big", "postId": pid, "budget": 100000, "startAt": now - 1000, "endAt": now + DAY,
                                                      "targeting": {"countries": ["IN"], "category": cat}}, headers=riya)
         assert r.status_code == 400 and "Online Gaming Act" in r.text, r.text
