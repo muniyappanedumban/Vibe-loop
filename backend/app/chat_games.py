@@ -32,7 +32,10 @@ if _os.path.exists(_G16):
     REGISTRY = REGISTRY + [g for g in _json.load(open(_G16, encoding="utf-8")) if g["id"] not in _old]   # old ids stay as they were (vibeloop4 names new ones apart)
 def _modes(g: dict) -> list[str]:
     """The R77 rows came without the "modes" list every other row has (the app maps over it: J1 crash). Worked out from min/max, as the 30 have it."""
-    lo, hi = int(g.get("min") or 1), int(g.get("max") or 1)
+    def n(k):
+        try: return int(g.get(k) or 1)
+        except (TypeError, ValueError): return 1      # a bad number never takes the whole registry down (vibeloop5)
+    lo, hi = n("min"), n("max")
     return [m for m, ok in (("solo", lo <= 1), ("duo", lo <= 2 <= hi), ("group", hi > 2)) if ok] or ["duo"]
 def _shape(g: dict) -> dict:
     """What the app maps over: a list `modes` and a list of string `rules` on every row (the data files stay exactly as the app's copies)."""
