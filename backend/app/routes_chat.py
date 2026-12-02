@@ -14,7 +14,7 @@ from .v2common import user_json, are_friends, blocked_between, can_message, chat
 
 from contextvars import ContextVar
 UNLOCK: ContextVar[str] = ContextVar("vl_chat_unlock", default="")
-def _unlock(x_private_unlock: str = Header(default="")): UNLOCK.set(x_private_unlock)   # get_msg asks the chat lock with it (security sweep 3)
+async def _unlock(x_private_unlock: str = Header(default="")): UNLOCK.set(x_private_unlock)   # async: set in the request's own context (a sync dependency would set a thrown-away copy)   # get_msg asks the chat lock with it (security sweep 3)
 router = APIRouter(dependencies=[Depends(_unlock)])
 FOLDERS = ("friends", "family", "work", "groups")
 FADES = (None, 3600, 86400, 604800)

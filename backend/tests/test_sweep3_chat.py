@@ -25,3 +25,15 @@ def test_blocked_cannot_react_or_edit(client, riya):
     with SessionLocal() as db: db.add(M.Edge(user_id=me, kind="block", target=them)); db.commit()
     assert client.post(f"/messages/{mid}/react", headers=other, json={"moji": 2}).status_code in (403, 404)
     assert client.patch(f"/messages/{mid}", headers=other, json={"text": "changed after the block"}).status_code in (403, 404)
+
+
+def test_the_unlock_token_reaches_get_msg(client, riya, monkeypatch):
+    """vibeloop5: the header is carried to get_msg (ContextVar set in the request's own context): right token 200, none or wrong 423."""
+    from app import private_chats as PCx
+    mid = _msg(client, riya, "inside a locked chat")
+    with SessionLocal() as db:
+        c = db.get(M.Conv, "cv_u1"); st = {k: dict(v) for k, v in (c.state or {}).items()}; st.setdefault("usr_riya", {})["locked"] = True; c.state = st; db.commit()
+    monkeypatch.setattr(PCx, "active", lambda db, u: True); monkeypatch.setattr(PCx, "unlocked", lambda db, u, t: t == "good-token")
+    assert client.post(f"/messages/{mid}/star", headers=riya).status_code == 423
+    assert client.post(f"/messages/{mid}/star", headers={**riya, "X-Private-Unlock": "wrong"}).status_code == 423
+    assert client.post(f"/messages/{mid}/star", headers={**riya, "X-Private-Unlock": "good-token"}).status_code == 200
