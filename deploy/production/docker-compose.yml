@@ -41,8 +41,12 @@ x-api-env: &api-env
   MEDIA_PUBLIC_BASE: ""                 # no CloudFront: stays empty, whatever the host's .env says
   SITE_INDEX: "1"
 
+x-logging: &india-logs                  # CERT-In (iv): app logs go to CloudWatch Logs in ap-south-1, kept 180 days (provision_aws.py)
+  driver: awslogs
+  options: { awslogs-region: ap-south-1, awslogs-group: vibeloop-prod-app, awslogs-create-group: "false", mode: non-blocking, max-buffer-size: 4m }
 services:
   caddy:
+    logging: *india-logs
     build: { context: ../.., dockerfile: deploy/staging/Dockerfile.admin, args: { VITE_API_URL: "https://${API_HOST}" } }
     ports: ["80:80", "443:443"]
     environment: { API_HOST: "${API_HOST}", ADMIN_HOST: "${ADMIN_HOST}", WEB_HOST: "${WEB_HOST}" }
@@ -51,6 +55,7 @@ services:
     restart: unless-stopped
 
   web:
+    logging: *india-logs
     build:
       context: ../../landing
       args: { VITE_SITE_URL: "https://${WEB_HOST}", VITE_DEPLOY_ENV: production, VITE_API_BASE_URL: /api/vibeloop, VITE_WEB_APP_URL: "https://${ADMIN_HOST}/app" }
@@ -59,6 +64,7 @@ services:
     restart: unless-stopped
 
   api:
+    logging: *india-logs
     build: { context: ../.., dockerfile: deploy/Dockerfile }
     environment:
       <<: *api-env
@@ -70,6 +76,7 @@ services:
     restart: unless-stopped
 
   worker:                               # single job runner (leader lock + heartbeats, #203)
+    logging: *india-logs
     build: { context: ../.., dockerfile: deploy/Dockerfile }
     environment: { <<: *api-env }
     command: ["python", "-m", "app.worker"]
