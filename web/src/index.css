@@ -173,3 +173,11 @@ th[aria-sort="ascending"] .th-sort__arrow,th[aria-sort="descending"] .th-sort__a
 .stage__set{display:inline-block;margin-left:6px}.stage__set select{font-size:.8rem;padding:2px 4px}
 .diff{list-style:none;margin:0;padding:0;display:grid;gap:4px}.diff li{padding:2px 6px;border-radius:6px;background:color-mix(in srgb,var(--brand) 8%,transparent)}
 .diff del{color:var(--muted);text-decoration:line-through}.diff ins{text-decoration:none;font-weight:600}
+/* R132: Trustcheck / advertiser type choice cards, Trusted Business seal, Studio creatives */
+.choice__opt{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;font:inherit;color:inherit;cursor:pointer;margin:0}
+.choice__opt[aria-checked="true"]{border:2px solid var(--brand)}
+.choice__opt:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.choice__price{font-size:1.6rem;font-weight:700}
+.seal{display:inline-flex;vertical-align:middle}
+.ai-label{margin-left:6px}
+.studio{margin:8px 0 20px}
