@@ -170,10 +170,28 @@ def follow_decide(rid: str, action: str, u: M.User = Depends(current_user), db: 
         db.add(M.Notice(user_id=r.from_id, module="social", kind="follow_accepted", title=f"{u.name} accepted your follow request", body=u.handle, route="CreatorProfile", params={"id": u.id}))
     db.commit(); return {"ok": True, "status": r.status}
 
-def hidden_private(db: Session, me: M.User) -> set:
-    """Private authors whose Drops I may not see (not me, not followed). No feature switch opens a private account."""
-    from .private_account import private_ids
-    from .leaving import leaving_ids
-    priv, going = private_ids(db), leaving_ids(db) - {me.id}      # somebody leaving is hidden from followers too
-    if not priv: return going
-    return going | priv - set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == me.id, M.Edge.kind == "follow"))) - {me.id}
+class HiddenAuthors:
+    """Private authors whose Drops I may not see (not me, not followed), and anyone leaving. No feature switch opens a private account.
+    The same answer as the old whole-platform set, asked only about the authors in hand (scale: never every private or leaving account
+    on the platform per request). load(ids) answers a page of authors in three bounded queries; `in` on an author not loaded loads it alone
+    (correct, only slower), so a caller that forgets load() is never wrong."""
+    def __init__(self, db: Session, me: M.User): self.db, self.me, self.known = db, me, {}
+
+    def load(self, ids) -> "HiddenAuthors":
+        ids = {i for i in ids if i and i not in self.known}
+        if not ids: return self
+        from .private_account import private_rows
+        from .leaving import LIST
+        db, me = self.db, self.me
+        going = set(db.scalars(select(M.KV.key).where(M.KV.ns == LIST, M.KV.key.in_(ids)))) - {me.id}      # somebody leaving is hidden from followers too
+        priv = set(db.scalars(select(M.User.id).where(M.User.id.in_(ids), private_rows()))) - {me.id}
+        if priv: priv -= set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == me.id, M.Edge.kind == "follow", M.Edge.target.in_(priv))))
+        for i in ids: self.known[i] = i in going or i in priv
+        return self
+
+    def __contains__(self, i) -> bool:
+        if i not in self.known: self.load({i})
+        return self.known.get(i, False)
+
+
+def hidden_private(db: Session, me: M.User) -> HiddenAuthors: return HiddenAuthors(db, me)

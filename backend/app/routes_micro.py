@@ -164,7 +164,7 @@ def my_likes(cursor: int = Query(0, ge=0), u: M.User = Depends(current_user), db
     if blocked: q = q.where(M.Post.author_id.not_in(blocked))
     page, off, more = [], cursor, False
     while True:  # skip posts I may not see, keep pages full; the cursor counts rows looked at
-        rows = db.execute(q.offset(off).limit(41)).all()
+        rows = db.execute(q.offset(off).limit(41)).all(); hid.load(p.author_id for _, p in rows)
         for r, p in rows:
             if not can_see(db, p, u, circles, hid): off += 1; continue
             if len(page) == 20: more = True; break

@@ -111,7 +111,7 @@ def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interes
     while True:  # skip posts the caller may not see, keep pages full
         if mode == "topics" and off - cursor >= SCAN_MAX:
             more = db.scalars(q.offset(off).limit(1)).first() is not None; break
-        rows = db.scalars(q.offset(off).limit(PAGE * 2)).all()
+        rows = db.scalars(q.offset(off).limit(PAGE * 2)).all(); hid.load(p.author_id for p in rows)
         for p in rows:
             if len(out) == PAGE: more = True; break
             off += 1
