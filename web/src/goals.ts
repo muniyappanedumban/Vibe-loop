@@ -1,0 +1,31 @@
+// R90 Ads Manager goals (server backend/app/ads_goals.py, vibeloop5 0be298ee6). Pure, so node --test covers it (test/goals.test.ts).
+export const GOALS = [
+  ['reach', 'Reach', 'Show your ad to as many people as possible.'],
+  ['engagement', 'Engagement', 'Get taps on your ad.'],
+  ['profile_visits', 'Profile visits', 'Bring people to your Glow profile.'],
+  ['clicks', 'Clicks', 'Send people to your link.'],
+  ['video_views', 'Video views', 'Get your video watched.'],
+  ['leads', 'Leads', 'Collect contact details with a lead form.'],
+  ['followers', 'Followers', 'Grow your own account. Counts people who followed after seeing the ad.'],
+  ['app_installs', 'App installs', 'Needs your measurement key, so installs can be counted.'],
+  ['events', 'Event sign-ups', "VibeLoop can't count event sign-ups for ads yet. The campaign still runs; results show as not measured."],
+] as const;
+export type Goal = typeof GOALS[number][0];
+export const goalLabel = (g: string) => GOALS.find(x => x[0] === g)?.[1] ?? g.replace(/_/g, ' ');
+export const goalHint = (g: string) => GOALS.find(x => x[0] === g)?.[2] ?? '';
+
+export type GoalResults = { objective: string; label: string; measured: boolean; count: number | null; costPer: number | null; note: string | null };
+/** What the Results card says. A goal the server can't measure never shows a number (not even 0). */
+export function resultView(r: GoalResults, rupees: (paise: number) => string): { title: string; value: string; note: string } {
+  if (!r.measured || r.count == null) return { title: r.label, value: 'Not measured', note: r.note ?? "VibeLoop can't count this result for ads yet." };
+  return { title: r.label, value: r.count.toLocaleString('en-IN'), note: r.costPer == null ? 'No cost per result yet.' : `${rupees(r.costPer)} per result` };
+}
+
+/** Finished, cancelled or rejected campaigns can be archived (kept for reports and invoices); archived ones can be brought back. */
+export const ARCHIVABLE = ['completed', 'cancelled', 'rejected'];
+export const canArchive = (status: string) => ARCHIVABLE.includes(status);
+
+export type Pkg = { id: string; name: string; price: number; days: number; objective: string; impressions?: number };
+export function pkgSummary(p: Pkg, rupees: (paise: number) => string) {
+  return `${rupees(p.price)} · ${p.days} ${p.days === 1 ? 'day' : 'days'} · ${goalLabel(p.objective)}${p.impressions ? ` · about ${p.impressions.toLocaleString('en-IN')} impressions` : ''}`;
+}

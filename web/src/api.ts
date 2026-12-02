@@ -127,7 +127,7 @@ export const FORMATS = ['image', 'video', 'carousel', 'blink', 'flick', 'click_t
 /** Text-ad templates (server TEXT_STYLES). */
 export const TEXT_STYLES = ['classic', 'bold', 'spotlight', 'minimal', 'announcement', 'offer', 'hiring', 'event'] as const;
 export const CTAS = ['Learn more', 'Shop now', 'Sign up', 'Book now', 'Contact us', 'Message us', 'Download', 'Get offer', 'Apply now', 'Watch more'] as const;
-export const OBJECTIVES = ['reach', 'engagement', 'profile_visits', 'clicks', 'app_installs'] as const;  // app_installs needs #311 on the server
+export { GOALS } from './goals';  // R90: the goals list lives in goals.ts (same as the server's ads_goals.OBJECTIVES)
 export const PLACEMENTS = ['feed', 'explore', 'flicks', 'blinks'] as const;  // Glow
 // Owner decision 28 Nov: Hush placements exist behind separate admin switches (default OFF); never in threads, calls or Vault.
 export const HUSH_PLACEMENTS = [['hush_inbox', 'Chat list row'], ['hush_moods', 'Between Moods'], ['hush_channels', 'Channels discovery'], ['hush_directory', 'Business directory']] as const;

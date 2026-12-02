@@ -3,9 +3,10 @@ import { defaultName } from './optional';
 import { Tickets } from './support';
 import { feeText, quoteBody, shownRange, type Quote } from './quote';
 import { WINDOWS, hasWindows, winTiles, type Win, type WinReport } from './windows';
+import { GOALS, canArchive, goalHint, goalLabel, pkgSummary, resultView, type GoalResults, type Pkg } from './goals';
 import { addressProblem, countriesLabel, INDIA_ONLY, notOnlyIndia, indianMobile, isPin, joinAddress, taxIdProblem, type IndianAddress } from './india';
 import {
-  api, ApiError, download, CATEGORIES, CTAS, FORMATS, TEXT_STYLES, OBJECTIVES, PLACEMENTS, HUSH_PLACEMENTS, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
+  api, ApiError, download, CATEGORIES, CTAS, FORMATS, TEXT_STYLES, PLACEMENTS, HUSH_PLACEMENTS, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
   type Advertiser, type Billing, type Campaign, type Creative, type Invoice, type Lead, type Report,
 } from './api';
 import { CopyButton, Empty, Field, FormError, Gate, Stat, Status, useAction, useLoad } from './ui';
@@ -178,22 +179,56 @@ function CampaignTable({ cs }: { cs: Campaign[] }) {
 }
 
 export function Campaigns() {
-  const q = useLoad(() => api<Campaign[]>('/business/campaigns'), []);
   const [filter, setFilter] = useState('all');
+  const q = useLoad(() => api<Campaign[]>(filter === 'archived' ? '/business/campaigns/archived' : '/business/campaigns'), [filter === 'archived']);
   return (
     <section data-mscreen="Campaigns" className="page">
       <div className="page__head"><h1>Campaigns</h1><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></div>
       <div className="tabs" role="tablist" aria-label="Filter campaigns">
-        {['all', 'draft', 'pending', 'active', 'paused', 'completed'].map(s => <button key={s} role="tab" aria-selected={filter === s} className={filter === s ? 'on' : ''} onClick={() => setFilter(s)}>{s === 'pending' ? 'in review' : s}</button>)}
+        {['all', 'draft', 'pending', 'active', 'paused', 'completed', 'archived'].map(s => <button key={s} role="tab" aria-selected={filter === s} className={filter === s ? 'on' : ''} onClick={() => setFilter(s)}>{s === 'pending' ? 'in review' : s}</button>)}
       </div>
       <Gate q={q}>{cs => {
-        const rows = filter === 'all' ? cs : cs.filter(c => c.status === filter || (filter === 'active' && c.status === 'approved') || (filter === 'draft' && (c.status === 'changes' || c.status === 'rejected')));
+        const rows = filter === 'all' || filter === 'archived' ? cs : cs.filter(c => c.status === filter || (filter === 'active' && c.status === 'approved') || (filter === 'draft' && (c.status === 'changes' || c.status === 'rejected')));
         return rows.length ? <CampaignTable cs={rows} /> : filter === 'all'
           ? <Empty title="No campaigns yet"><p>Start with a draft. Nothing is charged until it's approved and starts delivering.</p><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></Empty>
+          : filter === 'archived' ? <Empty title="No archived campaigns"><p>Archive a finished, cancelled or rejected campaign from its page to tidy this list. Its reports and invoices stay.</p></Empty>
           : <Empty title="No campaigns with this status"><button className="btn btn--link" onClick={() => setFilter('all')}>Show all campaigns</button></Empty>;
       }}</Gate>
+      <Packages />
     </section>
   );
+}
+
+/** R90: ready-made packages the admin set (none are invented; with none set this shows nothing). Choosing one makes a fixed-price
+ *  draft; the usual review, wallet and approval rules apply. */
+function Packages() {
+  const q = useLoad(() => api<{ items: Pkg[] }>('/business/packages').then(r => r.items).catch(e => { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return [] as Pkg[]; throw e; }), []);
+  const [pick, setPick] = useState<Pkg | null>(null);
+  const [name, setName] = useState(''); const [start, setStart] = useState(toIstInput(Date.now() + 3600_000));
+  const a = useAction();
+  if (!q.data?.length) return null;
+  const make = (e: FormEvent) => { e.preventDefault(); if (!pick) return;
+    a.run(async () => { const c = await api<Campaign>('/business/campaigns/from-package', { method: 'POST', body: { packageId: pick.id, name: (name.trim().length >= 2 ? name.trim() : pick.name), startAt: fromIstInput(start) } }); go(`/campaigns/${c.id}`); }); };
+  return (<>
+    <h2>Ready-made packages</h2>
+    <p className="muted small">A fixed price for a set number of days. It starts as a draft: nothing is charged until it's reviewed, approved and starts showing.</p>
+    <div className="cards">{q.data.map(p => <div key={p.id} className="card"><h3>{p.name}</h3><p>{pkgSummary(p, rupees)}</p>
+      <button className="btn" aria-pressed={pick?.id === p.id} onClick={() => { setPick(p); setName(p.name); }}>Use this package</button></div>)}</div>
+    {pick && <form className="card stack" onSubmit={make} aria-label={`Start from ${pick.name}`}>
+      <Field label="Campaign name" hint="Optional; the package name is used if you leave it empty"><input value={name} onChange={e => setName(e.target.value)} maxLength={120} /></Field>
+      <Field label="Starts (IST)" hint={`Runs ${pick.days} ${pick.days === 1 ? 'day' : 'days'} from the start`}><input type="datetime-local" value={start} onChange={e => setStart(e.target.value)} required /></Field>
+      <FormError err={a.err} />
+      <div className="row"><button className="btn btn--primary" disabled={a.busy}>Create draft</button><button type="button" className="btn btn--link" onClick={() => setPick(null)}>Cancel</button></div>
+    </form>}
+  </>);
+}
+
+/** R90: the result for the campaign's goal, counted only from what VibeLoop measures. Hidden on servers without it. */
+function GoalResult({ id }: { id: string }) {
+  const q = useLoad(() => api<GoalResults>(`/business/campaigns/${id}/results`).catch(e => { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return null; throw e; }), [id]);
+  if (!q.data) return null;
+  const v = resultView(q.data, rupees);
+  return <div className="stats" aria-label="Goal result"><Stat label={`Goal: ${goalLabel(q.data.objective)} · ${v.title}`} value={v.value} note={v.note} /></div>;
 }
 
 type Draft = { name: string; type: string; objective: string; postId: string; url: string; pricing: string; budget: string; dailyCap: string; start: string; end: string;
@@ -250,7 +285,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           <Field label="Campaign name" hint="Optional. Left empty, it's named after the objective and start date."><input value={d.name} onChange={e => set('name', e.target.value)} maxLength={120} /></Field>
           <Field label="What are you promoting?"><select value={d.type} onChange={e => set('type', e.target.value)}><option value="profile_promotion">Your Glow profile</option><option value="sponsored_post">One of your Glow posts</option></select></Field>
           {d.type === 'sponsored_post' && <Field label="Post ID *" hint="Open the post in Glow → Share → Copy ID. It must be your own visible post."><input value={d.postId} onChange={e => set('postId', e.target.value)} required maxLength={40} /></Field>}
-          <Field label="Objective"><select value={d.objective} onChange={e => set('objective', e.target.value)}>{OBJECTIVES.map(o => <option key={o} value={o}>{o.replace('_', ' ')}</option>)}</select></Field>
+          <Field label="Goal" hint={goalHint(d.objective)}><select value={d.objective} onChange={e => set('objective', e.target.value)}>{GOALS.map(([g, label]) => <option key={g} value={g}>{label}</option>)}</select></Field>
           <Field label="Landing page (optional)" hint="https:// only; checked by review"><input type="url" value={d.url} onChange={e => set('url', e.target.value)} pattern="https://.*" /></Field>
           {d.objective === 'app_installs' && <div className="grid2">
             <Field label="Google Play link" hint="https://play.google.com/store/apps/details?id=…"><input type="url" value={d.androidUrl} onChange={e => set('androidUrl', e.target.value)} pattern="https://play\.google\.com/.*" /></Field>
@@ -336,7 +371,9 @@ export function CampaignDetail({ id }: { id: string }) {
             {['draft', 'changes', 'rejected'].includes(c.status) && <><button className="btn" onClick={() => go(`/campaigns/${id}/edit`)}>Edit</button><button className="btn btn--primary" disabled={a.busy} onClick={() => act('submit')}>Submit for review</button></>}
             {['approved', 'active'].includes(c.status) && <button className="btn" disabled={a.busy} onClick={() => act('pause')}>Pause</button>}
             {c.status === 'paused' && <button className="btn btn--primary" disabled={a.busy} onClick={() => act('resume')}>Resume</button>}
-            {!['completed', 'cancelled'].includes(c.status) && <button className="btn btn--danger" disabled={a.busy} onClick={() => { if (window.confirm('Stop this campaign for good? Unspent budget stays in your wallet.')) act('cancel'); }}>Stop</button>}
+            {canArchive(c.status) && <button className="btn" disabled={a.busy} onClick={() => act('archive')}>Archive</button>}
+            {c.status === 'archived' && <button className="btn" disabled={a.busy} onClick={() => act('unarchive')}>Bring back</button>}
+            {!['completed', 'cancelled', 'archived'].includes(c.status) && <button className="btn btn--danger" disabled={a.busy} onClick={() => { if (window.confirm('Stop this campaign for good? Unspent budget stays in your wallet.')) act('cancel'); }}>Stop</button>}
           </div>
         </div>
         <FormError err={a.err} />
@@ -348,6 +385,8 @@ export function CampaignDetail({ id }: { id: string }) {
           <Stat label="Clicks" value={num(c.clicks)} note={c.ctr == null ? undefined : `CTR ${(c.ctr * 100).toFixed(2)}%`} />
           {c.refunded > 0 && <Stat label="Refunded" value={rupees(c.refunded)} />}
         </div>
+        {c.status === 'archived' && <div className="notice">Archived: hidden from your campaign list, kept for reports and invoices.</div>}
+        <GoalResult id={id} />
         <WindowReport id={id} />
         {c.pricing === 'cpm' && !['completed', 'cancelled', 'rejected'].includes(c.status) ? <FreqCap id={id} /> : null}
         <h2>By day (IST)</h2>
