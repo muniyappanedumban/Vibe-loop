@@ -91,3 +91,17 @@ def test_review_fixes_cursor_claim_limit_dead_devices(client, admin):
     assert client.post("/e2ee/keys/query", json={"device_keys": {"@usr_riya:vibeloop": []}}, headers=b).json()["device_keys"]["@usr_riya:vibeloop"] == {}
     assert client.put("/e2ee/sendToDevice/m.x/r9", json={"messages": {"@usr_riya:vibeloop": {da: {"n": 9}}}}, headers=b).json()["queued"] == 0
     with SessionLocal() as db: db.get(M.User, "usr_riya").suspended = False; db.commit()
+
+
+def test_multi_device_cap_and_fan_out(client, admin):
+    """Multi-device: each sign-in is its own keyed device, up to limits.maxDevices; signing one out frees its place."""
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"sealed": True}, "limits": {"maxDevices": 2}}).status_code == 200
+    hs = [login(client, "riya@vibeloop.app") for _ in range(3)]
+    for i, h in enumerate(hs[:2]):
+        assert client.post("/e2ee/keys/upload", json={"device_keys": keys("usr_riya", dev_id(h), i)}, headers=h).status_code == 200
+    assert client.post("/e2ee/keys/upload", json={"device_keys": keys("usr_riya", dev_id(hs[2]), 2)}, headers=hs[2]).status_code == 409
+    b = login(client, "admin@vibeloop.app"); client.post("/conv", json={"members": ["usr_admin"], "group": False}, headers=hs[0])
+    q = client.post("/e2ee/keys/query", json={"device_keys": {"@usr_riya:vibeloop": []}}, headers=b).json()["device_keys"]["@usr_riya:vibeloop"]
+    assert set(q) == {dev_id(hs[0]), dev_id(hs[1])}                       # a sender sees every device to fan out to
+    assert client.delete(f"/me/sessions/{dev_id(hs[1])}", headers=hs[0]).status_code == 200
+    assert client.post("/e2ee/keys/upload", json={"device_keys": keys("usr_riya", dev_id(hs[2]), 2)}, headers=hs[2]).status_code == 200
