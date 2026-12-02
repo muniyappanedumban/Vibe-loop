@@ -5,6 +5,7 @@ import { feeText, quoteBody, shownRange, type Quote } from './quote';
 import { WINDOWS, hasWindows, winTiles, type Win, type WinReport } from './windows';
 import { NEW_FORMATS, bannerProblem, ctaFor, eventProblem, formatLabel, formatOn } from './adFormats';
 import { leadRow } from './csv';
+import { MOTION_KEY, applyMotion } from './motion/runtime';
 import { BUCKETS, audienceText, bucketStep, type Audience } from './audience';
 import { deviceName, endsHere, sortSessions, type Ses } from './sessions';
 import { GOALS, isGoalResults, canArchive, goalHint, goalLabel, pkgSummary, resultView, type GoalResults, type Pkg } from './goals';
@@ -961,8 +962,22 @@ export function Settings({ signOut, looks = false }: { signOut: () => void; look
         <FormError err={a.err} />
       </div>
       <Devices signOut={signOut} />
+      <MotionChoice />
       {looks && <LookPicker />}
     </section>
+  );
+}
+
+/** R124: the person's own animation switch for this browser (admin switches decide what exists; this only turns them off for me). */
+function MotionChoice() {
+  const [off, setOff] = useState(() => { try { return localStorage.getItem(MOTION_KEY) === 'off'; } catch { return false; } });
+  const flip = () => { const n = !off; try { localStorage.setItem(MOTION_KEY, n ? 'off' : 'on'); } catch { /* storage blocked */ } setOff(n);
+    api<Parameters<typeof applyMotion>[0]>('/app-config').then(c => applyMotion(c)).catch(() => undefined); };
+  return (
+    <div className="card"><h2>Animations</h2>
+      <p className="muted small">Small movements when things appear or change. They are also off automatically when your device asks for less motion, on data saver, on slow networks and on low-memory devices.</p>
+      <label className="check"><input type="checkbox" checked={!off} onChange={flip} /> Show animations in this browser</label>
+    </div>
   );
 }
 
