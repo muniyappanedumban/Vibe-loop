@@ -146,6 +146,15 @@ export async function sealMessage(convId: string, memberIds: string[], text: str
   return JSON.parse(await machine.encryptRoomEvent(roomOf(convId), 'm.room.message', JSON.stringify({ msgtype: 'm.text', body: text })));
 }
 
+/** Seal for a conversation using its CURRENT members as the server lists them (GET /conv), never a list the caller kept.
+ *  A removed member is gone from that list, so the engine starts a new group session for the next message (R23 step 2). */
+export async function sealToConv(convId: string, myId: string, text: string): Promise<Record<string, unknown>> {
+  const convs = await call<{ id: string; members: (string | { id: string })[] }[]>('GET', '/conv');
+  const c = (Array.isArray(convs) ? convs : []).find(x => x.id === convId); if (!c) throw new Error('This chat is no longer yours');
+  const ids = c.members.map(m => (typeof m === 'string' ? m : m?.id)).filter((m): m is string => !!m && m !== myId);
+  return sealMessage(convId, ids, text);
+}
+
 /** Decrypt a received v3 message. Returns null (shown as "Waiting for this message's key") when the key hasn't arrived yet. */
 /** Like openMessage, plus whether the sending device is one this user hasn't approved yet (review LOW): the chat shows
  *  an "unverified device" mark on those messages. */
