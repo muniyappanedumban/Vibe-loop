@@ -1,0 +1,41 @@
+# Security (R114): Semgrep OSS static analysis on every push and PR to Krishna35250, and on demand. Free; no deploy; read-only token.
+# Blocking only for NEW findings: today's accepted findings are listed in .github/semgrep/baseline.json (rule + file + source line), so
+# old code doesn't fail the build but anything new does. To accept a finding on purpose, regenerate the baseline in the same commit:
+#   semgrep scan --metrics=off --config p/python --config p/typescript --config p/react --config p/secrets --json ... > r.json
+#   python .github/semgrep/new_only.py r.json .github/semgrep/baseline.json --write
+# CodeQL is not used: it needs paid GitHub Advanced Security on a private repository.
+name: Security
+
+on:
+  push:
+    branches: [Krishna35250]
+  pull_request:
+    branches: [Krishna35250]
+  workflow_dispatch:
+
+concurrency:
+  group: security-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  semgrep:
+    name: Semgrep (new findings block)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12" }
+      - name: Install Semgrep (pinned)
+        run: pip install semgrep==1.187.0
+      - name: Scan
+        run: |
+          semgrep scan --metrics=off --config p/python --config p/typescript --config p/react --config p/secrets \
+            --json --quiet --exclude node_modules --exclude '*.lock' \
+            backend/app admin/src web/src mobile/src landing/src > semgrep.json || true
+          test -s semgrep.json
+      - name: Only new findings fail
+        run: python .github/semgrep/new_only.py semgrep.json .github/semgrep/baseline.json

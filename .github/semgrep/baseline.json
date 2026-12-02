@@ -1,0 +1,11 @@
+[
+ "python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args|backend/app/captions.py|requires login",
+ "python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args|backend/app/render.py|requires login",
+ "python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure|backend/app/ato.py|requires login",
+ "python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1|backend/app/config_resolver.py|requires login",
+ "python.lang.security.insecure-hash-algorithms.insecure-hash-algorithm-sha1|backend/app/sandbox.py|requires login",
+ "python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text|backend/app/gst.py|requires login",
+ "python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text|backend/app/ledger.py|requires login",
+ "python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text|backend/app/media_closing.py|requires login",
+ "python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text|backend/app/routes_vitals.py|requires login"
+]
