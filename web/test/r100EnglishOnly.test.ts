@@ -5,11 +5,13 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 
 const src = new URL('../src/', import.meta.url);
-const files = readdirSync(src).filter(f => /\.(tsx?|css)$/.test(f)).map(f => [f, readFileSync(new URL(f, src), 'utf8')] as const);
+const files = (readdirSync(src, { recursive: true }) as string[]).filter(f => /\.(tsx?|css)$/.test(f)).map(f => [f, readFileSync(new URL(f, src), 'utf8')] as const);   // every subfolder too (vibeloop2)
 
 test('the page is declared English', () => {
   assert.match(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), /<html lang="en-IN">/);
 });
+
+test('the scan reaches subfolders', () => { assert.ok(files.length > 10); });
 
 test('no language picker, no locale switching, no other-language text', () => {
   for (const [f, s] of files) {
