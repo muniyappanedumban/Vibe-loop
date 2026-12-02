@@ -13,7 +13,7 @@ test('a person\'s choice counts only while admin lets people choose; phone Reduc
   assert.equal(pickShown(on, 'social'), true); assert.equal(pickShown(on, 'chat'), false); assert.deepEqual(cleanPicks('junk'), { social: 'reduced', chat: 'reduced' });
 });
 test('useMotion goes through the same switch with the person\'s picks; Settings shows the choice only where allowed', () => {
-  const m = readFileSync(new URL('../src/lib/motion.tsx', import.meta.url), 'utf8');
+  const m = readFileSync(new URL('../src/lib/motionAllow.ts', import.meta.url), 'utf8') + readFileSync(new URL('../src/lib/motion.tsx', import.meta.url), 'utf8');
   assert.match(m, /if \(motionLevel\(cfg, mod, picks, reduced\) !== 'full'\) return false;/); assert.match(m, /motionAllowed\(s\.cfg, key, rm, picks\)/);
   const e = readFileSync(new URL('../src/screens/Extras.tsx', import.meta.url), 'utf8'); assert.match(e, /MOTION_MODS\.filter\(m => pickShown\(cfg, m\.key\)\)/);
 });

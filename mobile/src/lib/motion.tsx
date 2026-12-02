@@ -122,23 +122,12 @@ export function ListSkeleton({ rows = 4, label = 'Loading' }: { rows?: number; l
 // (Theme Studio → theme.<social|chat>.motion.enabled), the place's area or the place itself is switched off
 // (config `motion`), or the phone's Reduce Motion is on. Unknown keys are off (typos never animate).
 import CATALOGUE from './motionCatalogue.json';
-import { motionLevel, NO_PICKS, type MotionPicks } from './motionRules';
-import { useMyPicks } from './motionPick';
-import { useConfig } from './config';
-type Row = { key: string; area: string; default: boolean; upload: boolean; heavy: boolean };
+import { placeAllowed, type Row } from './motionAllow';
+import type { MotionPicks } from './motionRules';
 const ROWS: Record<string, Row> = Object.fromEntries((CATALOGUE as Row[]).map(r => [r.key, r]));
-export function motionAllowed(cfg: any, key: string, reduced: boolean, picks: MotionPicks = NO_PICKS): boolean {
-  const r = ROWS[key]; if (!r || reduced) return false;
-  const mod = key.startsWith('hush.') ? 'chat' : 'social';
-  if (cfg?.theme?.[mod]?.motion?.enabled === false) return false;
-  // R114 port (motionRules): admin "reduced" and the person's own choice (only while admin lets people choose). A place moves only at
-  // 'full'; with cfg.motion.reduced and userControl off (the default) this is exactly today's answer.
-  if (motionLevel(cfg, mod, picks, reduced) !== 'full') return false;
-  const m = cfg?.motion ?? {};
-  if (m.areas?.[r.area] === false) return false;
-  const p = m.places?.[key];
-  return typeof p === 'boolean' ? p : r.default;
-}
+export function motionAllowed(cfg: any, key: string, reduced: boolean, picks?: MotionPicks): boolean { return placeAllowed(ROWS[key], cfg, key, reduced, picks); }
+import { useConfig } from './config';
+import { useMyPicks } from './motionPick';
 export function useMotion(key: string): boolean {
   const rm = useReduceMotion(); const picks = useMyPicks();
   return useConfig(s => motionAllowed(s.cfg, key, rm, picks));   // a boolean selector: a bubble re-renders only when ITS answer changes
