@@ -2,14 +2,15 @@
 self_harm or urgent=true → priority "urgent" and the response carries SOS Lane info. Staff actions are audited and the reporter gets a notice."""
 import secrets
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
 from .security import current_user, require, audit
-from .ratelimit import write_limit
+from .ratelimit import client_ip, enforce_write
 from . import config_resolver as R
 
 router = APIRouter()
@@ -118,6 +119,22 @@ class SpeakUpIn(BaseModel):
     category: Literal[CATEGORIES]; targetType: str = Field(default="none", max_length=10)  # one of target_types()
     targetId: str | None = Field(default=None, max_length=60); details: str = Field(min_length=1, max_length=2000)
     evidence: list[str] = Field(default_factory=list, max_length=10); urgent: bool = False
+    id: str | None = Field(default=None, pattern=r"^su_[a-z0-9]{12,32}$")      # made by the app, once per report: sent again after a lost answer it is the same report
+
+ID_USED = "This report id was used before. Please send the report again"
+def same_report(t: M.Ticket, b: "SpeakUpIn", u: M.User) -> bool:
+    """Compared with what was SENT: staff may have changed the priority since. Marked urgent now, or another picture: another report."""
+    first = (t.history or [{}])[0] if isinstance(t.history, list) else {}
+    return (t.reporter_id, t.category, t.target_type, t.target_id, t.details) == (u.id, b.category, b.targetType, b.targetId if b.targetType != "none" else None, b.details.strip()) \
+        and isinstance(first, dict) and first.get("sent") == sent_of(b)
+def sent_of(b: "SpeakUpIn") -> dict: return {"urgent": b.urgent, "evidence": list(b.evidence)}
+
+def created_json(t: M.Ticket, b: "SpeakUpIn") -> dict:
+    urgent = b.urgent or b.category in ("self_harm", "intimate_imagery", "child_safety")
+    out = {"id": t.id, "ticket": t.code, "status": t.status, "priority": t.priority}
+    if urgent and b.category != "intimate_imagery" or b.urgent: out["sos"] = SOS
+    out["sla"] = sla(t, M.now_ms())
+    return out
 
 def own_attachments(db: Session, u: M.User, evidence: list[str]):
     """HGV2-06: an uploaded attachment must be the reporter's own file — a ticket can't pull someone else's private media
@@ -128,8 +145,14 @@ def own_attachments(db: Session, u: M.User, evidence: list[str]):
             if not mf or mf.owner_id != u.id: raise HTTPException(400, "Attach files you uploaded yourself")
 
 @router.post("/speakup")
-def speak_up(b: SpeakUpIn, u: M.User = Depends(write_limit("report")), db: Session = Depends(get_db)):
+def speak_up(b: SpeakUpIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u)
+    if b.id:
+        enforce_write("report_repeat", u.id, client_ip(req), db, u)
+        if ex := db.get(M.Ticket, b.id):
+            if same_report(ex, b, u): return created_json(ex, b)
+            raise HTTPException(409, ID_USED)      # the same words whoever it belongs to
+    enforce_write("report", u.id, client_ip(req), db, u)      # R96: the admin's value, as write_limit("report") did
     import re
     if any(not re.match(r"^(/media/[\w.-]+|https://\S{1,290})$", e) for e in b.evidence): raise HTTPException(400, "Evidence must be uploaded media (/media/…) or https links")
     own_attachments(db, u, b.evidence)
@@ -145,14 +168,21 @@ def speak_up(b: SpeakUpIn, u: M.User = Depends(write_limit("report")), db: Sessi
         raise HTTPException(429, "That's a lot of reports today — our team is on it. Try again tomorrow.")
     pr = "urgent" if urgent else "high" if b.category in HIGH else "normal"
     now = M.now_ms()
-    t = M.Ticket(code=new_code(db), reporter_id=u.id, category=b.category, target_type=b.targetType, target_id=b.targetId if b.targetType != "none" else None,
-                 details=b.details.strip(), evidence=b.evidence, priority=pr, status="open", at=now, updated_at=now,
-                 history=[{"at": now, "by": u.handle, "status": "open", "public": "We got it. Your ticket is in the queue."}])
-    db.add(t); db.flush(); audit(db, u.handle, "speakup.create", f"{t.code} {b.category} {pr} {b.targetType}:{b.targetId or '-'}"); db.commit()
-    out = {"id": t.id, "ticket": t.code, "status": t.status, "priority": pr}
-    if urgent and b.category != "intimate_imagery" or b.urgent: out["sos"] = SOS
-    out["sla"] = sla(t, now)
-    return out
+    for left in (2, 1, 0):      # a ticket code can be taken by somebody at the same moment
+        t = M.Ticket(**({"id": b.id} if b.id else {}), code=new_code(db), reporter_id=u.id, category=b.category, target_type=b.targetType, target_id=b.targetId if b.targetType != "none" else None,
+                     details=b.details.strip(), evidence=b.evidence, priority=pr, status="open", at=now, updated_at=now,
+                     history=[{"at": now, "by": u.handle, "status": "open", "public": "We got it. Your ticket is in the queue.", **({"sent": sent_of(b)} if b.id else {})}])
+        try:
+            with db.begin_nested(): db.add(t); db.flush()
+            break
+        except IntegrityError:
+            ex = db.get(M.Ticket, b.id, populate_existing=True) if b.id else None      # the other one of two at once was first
+            if ex is not None:
+                if same_report(ex, b, u): return created_json(ex, b)
+                raise HTTPException(409, ID_USED)
+            if not left: raise
+    audit(db, u.handle, "speakup.create", f"{t.code} {b.category} {pr} {b.targetType}:{b.targetId or '-'}"); db.commit()
+    return created_json(t, b)
 
 @router.get("/speakup/grievance-officer")
 def grievance_officer(db: Session = Depends(get_db)):

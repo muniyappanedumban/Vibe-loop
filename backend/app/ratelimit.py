@@ -117,6 +117,7 @@ WRITE_LIMITS = {
     "game_move":      (80, 800, 60),      # R77 turn moves (vs computer: each one costs a search)
     "game_match":     (30, 300, 600),     # R77 matchmaking requests
     "search_click":   (30, 300, 86400),   # R71 search clicks: 30 a day per person count at most
+    "report_repeat":  (120, 1200, 3600),  # the same report sent again (POST /speakup with an id): not a new one, still not an open door
     "report":         (20, 200, 3600),
     "assistant":      (60, 600, 3600),
     "insights":       (120, 600, 3600),   # creator insights / growth / audience reads (R53)   # Saathi questions (R44 item 10): its own bucket, no longer the reports one   # /reports + /speakup (speakup also has a daily cap)
@@ -160,7 +161,7 @@ def rate_range(bucket: str) -> tuple[tuple[int, int], tuple[int, int]]:
     per person d/10 .. d*10, per IP d/10 .. d*100 (shared IPs). Reports and game ticks never go below the default: reporting harm is never made harder, and live games need their tick rate."""
     if bucket == "react" or bucket == "edge": return (10, 100_000), (100, 10_000_000)      # as set when these keys were made (vibeloop8)
     pu, pi, _ = WRITE_LIMITS[bucket]
-    keep = bucket in ("report", "game_tick")      # never below the default: reporting harm; live games need ~20 ticks a second (vibeloop5)
+    keep = bucket in ("report", "report_repeat", "game_tick")      # never below the default: reporting harm; live games need ~20 ticks a second (vibeloop5)
     return ((pu if keep else max(1, pu // 10), pu * 10), (pi if keep else max(1, pi // 10), pi * 100))
 
 
