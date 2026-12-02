@@ -143,6 +143,14 @@ def preview(country: str = "IN", slab: str | None = None, lang: str = "en", a: M
 def theme_presets(a: M.User = Depends(STAFF)):
     return {m: [{"key": k, "default": k == R.THEME_DEFAULT[m], **v} for k, v in ps.items()] for m, ps in R.THEME_PRESETS.items()}
 
+@router.get("/admin/designs/looks")
+def design_looks(a: M.User = Depends(STAFF)):
+    """R110 (vibeloop1): what each app design looks like, light and dark, for the admin's read-only preview before switching it on.
+    Reads the built-in looks only; changes nothing for anyone."""
+    from . import designs as _D
+    return {n: _D.LOOKS[n] for n in _D.NAMES}
+
+
 from . import feature_schedule as _FS  # noqa: E402  EM-02-031 scheduled feature switches
 router.include_router(_FS.router)
 

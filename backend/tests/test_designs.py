@@ -129,3 +129,11 @@ def test_primary_text_in_dark_mode():   # R110 bucket item done: dark-mode text-
             dk = look[m]["dark"]; p = dk["primary"]
             assert R.contrast(p, dk["bg"]) >= 4.5 and R.contrast(p, dk["surface"]) >= 4.5, (n, m)
             assert R.contrast("#FFFFFF", p) >= 3, (n, m, "white button text, bold/large")
+
+
+def test_admin_can_preview_every_design_without_changing_anything(client, admin):   # R110 (vibeloop1): admin preview, read-only
+    before = client.get("/app-config").json()["theme"]
+    r = client.get("/admin/designs/looks", headers=admin); assert r.status_code == 200
+    d = r.json(); assert list(d) == list(D.NAMES) and all({"social", "chat"} <= set(d[n]) and d[n]["social"]["dark"]["bg"] for n in d)
+    assert client.get("/app-config").json()["theme"] == before   # nothing changed for people
+    assert client.get("/admin/designs/looks").status_code in (401, 403)   # signed out: no

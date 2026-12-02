@@ -1461,7 +1461,34 @@ function DesignsCard({ e }: { e: LE }) {
     <label className="row"><input type="checkbox" checked={!!eff.userChoice} disabled={dis || !on.length} onChange={x => set('userChoice', x.target.checked)} /> People may choose (today's look and the designs that are on)</label>
     <label className="row">Default <select value={eff.default} disabled={dis || !on.length} onChange={x => set('default', x.target.value)}><option value="current">Today's look</option>{on.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
     <p className="small">{on.length ? 'A design replaces the preset colours below in the app.' : 'All off: the app keeps today\'s look and the presets below.'}</p>
+    <DesignPreviews names={NAMES} />
   </Card>;
+}
+/** R110 (vibeloop1): see each design on a sample screen before switching it on. Read-only (GET /admin/designs/looks); changes nothing for anyone. */
+function DesignPreviews({ names }: { names: readonly (readonly [string, string])[] }) {
+  const looks = useApi<Record<string, Record<'social' | 'chat', J>>>('/admin/designs/looks'); const [dark, setDark] = useState(false); const [mod, setMod] = useState<'social' | 'chat'>('social');
+  if (looks.error) return <p className="small">Preview could not load: {looks.error}</p>;
+  if (!looks.data) return <p className="small">Loading previews…</p>;
+  return <div data-testid="design-previews" style={{ marginTop: 12 }}>
+    <div className="row" style={{ gap: 12 }}><b>Preview</b>
+      <label className="row"><input type="checkbox" checked={dark} onChange={x => setDark(x.target.checked)} /> Dark</label>
+      <select value={mod} onChange={x => setMod(x.target.value as 'social' | 'chat')}><option value="social">Glow</option><option value="chat">Hush</option></select>
+      <span className="small">Preview only: nothing changes in the app until you switch a design on and save.</span></div>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(150px,1fr))', gap: 12, marginTop: 8 }}>
+      {names.map(([k, label]) => { const t = looks.data![k]?.[mod]; if (!t) return null; const d = dark ? { ...t, ...(t.dark ?? {}), primary: t.dark?.primary ?? t.primary } : t;
+        const r = t.radius === 'sharp' ? 6 : t.radius === 'soft' ? 14 : 22;
+        return <div key={k} aria-label={`${label} preview`} style={{ background: d.bg, color: d.ink, borderRadius: 18, padding: 10, border: `1px solid ${d.border ?? '#ddd'}`, minHeight: 230, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ fontWeight: t.type?.headingWeight ?? 700, fontSize: 17 }}>{label}</div>
+          <div style={{ background: d.card ?? d.surface, borderRadius: r, padding: 10, border: `1px solid ${d.border ?? '#ddd'}` }}>
+            <div style={{ fontWeight: 700, fontSize: 13 }}>{mod === 'chat' ? 'Riya' : 'Aanya Rao'}</div>
+            <div style={{ fontSize: 12, opacity: 0.8 }}>{mod === 'chat' ? 'See you at 6?' : 'Golden hour in Pune'}</div>
+            <div style={{ color: d.primary, fontSize: 12, fontWeight: 700, marginTop: 4 }}>#chai</div></div>
+          <button type="button" tabIndex={-1} style={{ background: d.primary, color: '#fff', border: 0, borderRadius: r, padding: '8px 10px', fontWeight: 700, cursor: 'default' }}>{mod === 'chat' ? 'Send' : 'Follow'}</button>
+          <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-around', background: d.card ?? d.surface, borderRadius: 999, padding: 6, border: `1px solid ${d.border ?? '#ddd'}` }}>
+            {[0, 1, 2, 3].map(i => <span key={i} style={{ width: 18, height: 18, borderRadius: 6, background: i === 0 ? d.primary : d.border ?? '#ccc' }} />)}</div>
+        </div>; })}
+    </div>
+  </div>;
 }
 function ThemeModule({ e, mod, presets }: { e: LE; mod: typeof MODS[number]; presets: Preset[] }) {
   const own: ThemeMod | undefined = e.draft.theme?.[mod];
