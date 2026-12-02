@@ -39,10 +39,17 @@ def _enc(v) -> str | None:
     return encrypt(str(v))
 
 
+VERIFIED = ("pii", "verified")   # written only by the owner's verify (coverage 0 missing); without it the switch does nothing (vibeloop2 MED)
+
+
 def on(db: Session) -> bool:
-    """features.piiEncrypted (base layer, admin-controlled, default OFF): lookups use the blind index."""
+    """Lookups use the blind index only when BOTH hold: features.piiEncrypted is on (read for the platform, i.e. the BASE layer: a country or
+    zone layer setting it is ignored) AND the owner verified full coverage (POST /admin/security/pii/verify). So any staff turning the
+    switch on early can't make people unfindable or let the per-email/phone caps pass on un-backfilled rows."""
     from .config_resolver import resolve
-    try: return (resolve(db, None).get("features") or {}).get("piiEncrypted") is True
+    try:
+        if (resolve(db, None).get("features") or {}).get("piiEncrypted") is not True: return False
+        return db.get(M.KV, VERIFIED) is not None
     except Exception: return False
 
 
@@ -80,7 +87,8 @@ def coverage(db: Session) -> dict:
     total = db.scalar(select(func.count()).select_from(M.User)) or 0
     e_need = db.scalar(select(func.count()).select_from(M.User).where(M.User.email != "", M.User.email.is_not(None), M.User.email_bidx.is_(None))) or 0
     p_need = db.scalar(select(func.count()).select_from(M.User).where(M.User.phone.is_not(None), M.User.phone != "", M.User.phone_bidx.is_(None))) or 0
-    return {"users": total, "emailMissing": e_need, "phoneMissing": p_need, "lookupsUseIndex": on(db)}
+    return {"users": total, "emailMissing": e_need, "phoneMissing": p_need, "lookupsUseIndex": on(db), "verified": db.get(M.KV, VERIFIED) is not None,
+            "note": "the backfill job state is per server process; coverage counts are the truth"}
 
 
 def backfill(stats: dict | None = None) -> dict:
@@ -128,3 +136,26 @@ def pii_backfill(wait: bool = False, a: M.User = Depends(owner_only), db: Sessio
     if wait: _run(a.handle); return dict(_state)
     threading.Thread(target=_run, args=(a.handle,), daemon=True).start()
     return {"started": True}
+
+
+from pydantic import BaseModel  # noqa: E402
+
+
+class VerifyIn(BaseModel): on: bool
+
+
+@router.post("/admin/security/pii/verify")
+def pii_verify(b: VerifyIn, a: M.User = Depends(owner_only), db: Session = Depends(get_db)):
+    """Owner only. on=true: allowed only when every email and phone is encrypted and indexed (coverage 0 missing); then the switch can take
+    effect. on=false: lookups go back to the plain columns at once, whatever the switch says."""
+    from fastapi import HTTPException
+    from .security import audit
+    if b.on:
+        c = coverage(db)
+        if c["emailMissing"] or c["phoneMissing"]: raise HTTPException(409, f"Not every row is encrypted yet ({c['emailMissing']} emails, {c['phoneMissing']} phones missing): run the backfill first")
+        db.merge(M.KV(ns=VERIFIED[0], key=VERIFIED[1], value={"at": M.now_ms(), "by": a.handle}))
+    else:
+        r = db.get(M.KV, VERIFIED)
+        if r: db.delete(r)
+    audit(db, a.handle, "security.pii_verify", "on" if b.on else "off"); db.commit()
+    return {**coverage(db), "verified": b.on}

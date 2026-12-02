@@ -10,6 +10,7 @@ from tests.conftest import login
 def _base(client, admin, on: bool):
     b = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base") or {}
     assert client.put("/admin/config/base", headers=admin, json={**b, "features": {**(b.get("features") or {}), "piiEncrypted": on}}).status_code == 200
+    if on: assert client.post("/admin/security/pii/verify", headers=admin, json={"on": True}).status_code == 200
 
 
 def test_every_write_stores_ciphertext_and_index(client):
@@ -87,3 +88,19 @@ def test_one_phone_one_account_also_by_the_index(client, admin):
     with SessionLocal() as db:
         from app.auth_otp import phone_taken
         assert phone_taken(db, "+919800000001").id == "usr_riya"     # found through the index with the flag ON
+
+
+def test_switch_takes_effect_only_after_the_owner_verifies_full_coverage(client, admin):
+    """vibeloop2 MED: turning piiEncrypted on early must not make un-backfilled people unfindable."""
+    from sqlalchemy import update
+    with SessionLocal() as db: db.execute(update(M.User).where(M.User.id == "usr_riya").values(email_bidx=None, email_enc=None)); db.commit()
+    b = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base") or {}
+    client.put("/admin/config/base", headers=admin, json={**b, "features": {**(b.get("features") or {}), "piiEncrypted": True}})
+    with SessionLocal() as db: assert pii.on(db) is False                                    # switch on, not verified: plain lookups
+    assert client.post("/admin/security/pii/verify", headers=admin, json={"on": True}).status_code == 409   # one row missing
+    assert client.post("/admin/security/pii/verify", headers=login(client, "riya@vibeloop.app"), json={"on": True}).status_code == 403
+    client.post("/admin/security/pii?wait=true", headers=admin)
+    assert client.post("/admin/security/pii/verify", headers=admin, json={"on": True}).status_code == 200
+    with SessionLocal() as db: assert pii.on(db) is True
+    from app.seed import DEMO_PASSWORD
+    assert client.post("/auth/login", json={"email": "riya@vibeloop.app", "password": DEMO_PASSWORD}).status_code == 200
