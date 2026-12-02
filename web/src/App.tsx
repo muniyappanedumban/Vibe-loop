@@ -32,7 +32,7 @@ export default function App() {
   const route = useRoute();
   useEffect(() => { watchScroll(); api<Parameters<typeof applyMotion>[0]>('/app-config').then(applyMotion).catch(() => undefined); }, [tok]);   // R72: motions the admin switched on (all OFF by default)
   if (route.startsWith('/hush')) return <HushLanding />;   // separate Hush business landing (no ads)
-  return tok ? <Workspace key={tok} /> : <SignIn />;
+  return tok ? <Workspace key={tok} /> : <><SignIn /><div className="page narrow"><Grievance /></div></>;   // r.3(2): also for people with no account
 }
 
 function Workspace() {
