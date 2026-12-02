@@ -15,6 +15,9 @@ def test_prod_guard():
     assert any("HMAC_ROOT_KEY must be at least" in p for p in production_problems({**good, "HMAC_ROOT_KEY": "short"}))
     for same in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "AI_HASH_KEY", "MEDIA_LINK_KEY"):
         assert any("HMAC_ROOT_KEY must differ" in p for p in production_problems({**good, "HMAC_ROOT_KEY": good[same]})), same
+    assert production_problems({**good, "HMAC_LEGACY_UNTIL": str(int(time.time()) + 7 * 86400)}) == []
+    for bad in ("17999999999", "x", "-5", str(int(time.time()) + 40 * 86400)):
+        assert any("HMAC_LEGACY_UNTIL" in p for p in production_problems({**good, "HMAC_LEGACY_UNTIL": bad})), bad
 
 
 def test_subkeys_are_separate_and_follow_the_root(monkeypatch):

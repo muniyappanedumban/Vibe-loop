@@ -39,6 +39,12 @@ def production_problems(env) -> list[str]:
     if hr and len(hr) < MIN_SECRET_LEN: out.append(f"HMAC_ROOT_KEY must be at least {MIN_SECRET_LEN} characters")
     if hr and hr in {env.get(k) for k in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "AI_HASH_KEY", "MEDIA_LINK_KEY") if env.get(k)}:
         out.append("HMAC_ROOT_KEY must differ from JWT_SECRET, APPROVAL_SECRET, OTP_SECRET, MASTER_KEY, AI_HASH_KEY and MEDIA_LINK_KEY")
+    lu = env.get("HMAC_LEGACY_UNTIL") or ""   # the rollover window of app/hmac_keys.py: short, never open-ended (vibeloop5 LOW-1)
+    if lu:
+        import time as _t
+        try: ok = 0 <= float(lu) <= _t.time() + 31 * 86400
+        except ValueError: ok = False
+        if not ok: out.append("HMAC_LEGACY_UNTIL must be unix seconds at most 31 days from now (the old keys' rollover window)")
     if env.get("DEMO_OTP", "") != "0": out.append("DEMO_OTP must be 0 (demo codes would be returned in API responses)")
     if env.get("SANDBOX_MONEY", "") == "1": out.append("SANDBOX_MONEY must be 0 (the built-in payment sandbox would accept fake payments)")
     origins = [o.strip() for o in (env.get("CORS_ORIGINS") or "").split(",") if o.strip()]
@@ -69,7 +75,7 @@ JWT_SECRET = os.environ.get("JWT_SECRET") or _dev_secret("JWT_SECRET")
 APPROVAL_SECRET = os.environ.get("APPROVAL_SECRET") or _dev_secret("APPROVAL_SECRET")
 AI_HASH_KEY = os.environ.get("AI_HASH_KEY") or _dev_secret("AI_HASH_KEY")
 MEDIA_LINK_KEY = os.environ.get("MEDIA_LINK_KEY") or _dev_secret("MEDIA_LINK_KEY")
-HMAC_ROOT_KEY = os.environ.get("HMAC_ROOT_KEY") or _dev_secret("HMAC_ROOT_KEY")   # prod: required and its own (app/hmac_keys.py)   # prod: required and its own (a sign-in key rotation leaves media links alone; a JWT leak mints none)   # prod: required and its own; dev/test: one kept per checkout
+HMAC_ROOT_KEY = os.environ.get("HMAC_ROOT_KEY") or _dev_secret("HMAC_ROOT_KEY")   # prod: required and its own (app/hmac_keys.py)
 OTP_SECRET = (os.environ.get("OTP_SECRET") or _dev_secret("OTP_SECRET")).encode()
 DEMO_OTP = os.environ.get("DEMO_OTP", "0" if IS_PROD else "1") == "1"
 # Staging/dev money sandbox: with no provider keys configured, payments, refunds and payouts run through a built-in
