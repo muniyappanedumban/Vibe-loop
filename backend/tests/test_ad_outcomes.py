@@ -1,0 +1,78 @@
+"""R135 §8: pay per lead / install / download — billed once per outcome, ever; disputes; duplicate refunds once (money reader vibeloop5)."""
+import pytest
+from sqlalchemy import select
+from app import models as M, models_ads as A, ad_outcomes as AO
+from app.db import SessionLocal
+from tests.conftest import login
+from tests.test_ad_creatives import setup, go_live, upload
+
+pytestmark = pytest.mark.usefixtures("dated")
+
+def outcomes_on(c, admin):
+    assert c.put("/admin/config/base", headers=admin, json={"features": {"adsManager": True, "adsOutcomeBilling": True}}).status_code == 200
+    c.put("/admin/money/settings", json={"money": True, "ads": True}, headers=admin)   # the base PUT replaces the feature map: ads back on
+
+def lead_campaign(client, admin, riya, bid=10000):   # ₹100 a lead: 10000 × 0.01 × 0.1 × 1000 = floor
+    a, cp = setup(client, admin, riya); go_live(client, admin, riya, cp)
+    outcomes_on(client, admin)
+    assert client.put(f"/business/campaigns/{cp['id']}/bid", headers=riya, json={"bidType": "cpl", "maxBid": bid}).status_code == 200, "bid"
+    lf = client.post(f"/business/campaigns/{cp['id']}/creatives", json={"format": "lead_form", "title": "Quote", "cta": "Sign up", "media": [{"mediaId": upload(client, riya)}],
+                     "leadForm": {"fields": ["name", "phone"], "privacyUrl": "https://dosa.in/privacy"}}, headers=riya).json()
+    client.post(f"/business/creatives/{lf['id']}/submit", headers=riya); client.post(f"/admin/ads/creatives/{lf['id']}/review", json={"action": "approve"}, headers=admin)
+    return cp, lf
+
+def lead(client, cp, lf, who):
+    v = login(client, who); r = client.get("/ads/slot?place=feed", headers=v).json(); assert "ad" in r, r; s = r["ad"]
+    if not s: return None
+    client.post(f"/ads/campaigns/{cp['id']}/event", json={"type": "impression", "token": s["token"]}, headers=v)
+    return client.post(f"/ads/creatives/{lf['id']}/lead", json={"fields": {"name": "Asha", "phone": "9876543210"}, "consent": True}, headers=v).json()
+
+def spend(cid):
+    with SessionLocal() as db: return db.get(A.Campaign, cid).spent
+
+def test_off_means_404_and_no_outcome_bids(client, admin, riya):
+    a, cp = setup(client, admin, riya)
+    assert client.get(f"/business/campaigns/{cp['id']}/billing-events", headers=riya).status_code == 404
+    assert client.put(f"/business/campaigns/{cp['id']}/bid", headers=riya, json={"bidType": "cpl", "maxBid": 5000}).status_code == 400
+
+def test_a_lead_is_billed_once_ever_and_disputes(client, admin, riya):
+    cp, lf = lead_campaign(client, admin, riya)
+    before = spend(cp["id"])
+    assert lead(client, cp, lf, "u5@demo.vibeloop.app")["submitted"]
+    assert spend(cp["id"]) == before + 10000                                   # billed at the bid, not per impression
+    lead(client, cp, lf, "u5@demo.vibeloop.app")                              # same person again: duplicate lead, no second charge
+    assert spend(cp["id"]) == before + 10000
+    with SessionLocal() as db:   # a replay of the billing call for the same lead bills nothing
+        from app.routes_ad_creatives import AdLead
+        l = db.scalar(select(AdLead)); c = db.get(A.Campaign, cp["id"]); assert AO.bill(db, c, "lead", l.id) is None; db.commit()
+    items = client.get(f"/business/campaigns/{cp['id']}/billing-events", headers=riya).json()["items"]
+    assert len(items) == 1 and items[0]["kind"] == "lead" and items[0]["dedupKey"].startswith("lead:") and items[0]["amount"] == 10000
+    eid = items[0]["id"]
+    assert client.post(f"/business/campaigns/{cp['id']}/billing-events/{eid}/dispute", headers=riya, json={"reason": "short"}).status_code == 422
+    d = client.post(f"/business/campaigns/{cp['id']}/billing-events/{eid}/dispute", headers=riya, json={"reason": "This person was a test by our own staff"}).json()
+    assert d["status"] == "disputed"
+    assert client.post(f"/business/campaigns/{cp['id']}/billing-events/{eid}/dispute", headers=riya, json={"reason": "This person was a test by our own staff"}).status_code == 409
+    assert client.post(f"/admin/ads/billing-events/{eid}/decide", headers=riya, json={"action": "refund", "reason": "ok"}).status_code == 403
+    assert client.post(f"/admin/ads/billing-events/{eid}/decide", headers=admin, json={"action": "refund", "reason": "Own staff test"}).json()["status"] == "refunded"
+    assert spend(cp["id"]) == before
+    assert client.post(f"/admin/ads/billing-events/{eid}/decide", headers=admin, json={"action": "refund", "reason": "again"}).status_code == 409
+    r = client.get(f"/business/campaigns/{cp['id']}/report", headers=riya).json()["outcomes"]
+    assert r["leads"] == 1 and r["refunded"] == 10000 and r["billed"] == 0
+    assert "cpl" in client.get(f"/business/campaigns/{cp['id']}/bid", headers=riya).json()["bidType"]
+
+def test_no_duplicate_row_can_exist_and_a_refund_pays_once(client, admin, riya):
+    """The unique (advertiser, dedupKey) makes a second billed row impossible; a refund called twice credits the wallet once."""
+    from sqlalchemy.exc import IntegrityError
+    cp, lf = lead_campaign(client, admin, riya)
+    lead(client, cp, lf, "u5@demo.vibeloop.app")
+    with SessionLocal() as db:
+        e1 = db.scalar(select(AO.AdBillingEvent).where(AO.AdBillingEvent.campaign_id == cp["id"]))
+        db.add(AO.AdBillingEvent(advertiser_id=e1.advertiser_id, campaign_id=e1.campaign_id, kind="lead", ref=e1.ref, dedup_key=e1.dedup_key, amount=e1.amount))
+        with pytest.raises(IntegrityError): db.flush()
+    with SessionLocal() as db:
+        e1 = db.scalar(select(AO.AdBillingEvent).where(AO.AdBillingEvent.campaign_id == cp["id"]))
+        AO._refund(db, e1, "first", "t"); db.commit()
+        e1 = db.get(AO.AdBillingEvent, e1.id); e1.status = "billed"; db.commit()   # even if the row were reset, the wallet idem holds
+        AO._refund(db, e1, "second", "t"); db.commit()
+        n = db.scalar(select(__import__("sqlalchemy").func.count()).select_from(A.AdWalletEntry).where(A.AdWalletEntry.kind == "refund", A.AdWalletEntry.campaign_id == cp["id"]))
+    assert n == 1

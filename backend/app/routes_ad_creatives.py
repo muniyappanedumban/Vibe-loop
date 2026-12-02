@@ -373,6 +373,7 @@ def submit_lead(crid: str, b: LeadIn, u: M.User = Depends(current_user), db: Ses
         with db.begin_nested(): db.add(lead); db.flush()
     except IntegrityError:
         return {"submitted": True, "duplicate": True}
+    from .ad_outcomes import bill; bill(db, db.get(A.Campaign, cr.campaign_id), "lead", lead.id)   # R135 §8: once per lead, ever
     adv = db.get(A.Advertiser, cr.advertiser_id)
     if adv: db.add(M.Notice(user_id=adv.owner_id, kind="business", title="New lead", body="Someone filled in your form", route="BusinessLeads"))
     db.commit()
