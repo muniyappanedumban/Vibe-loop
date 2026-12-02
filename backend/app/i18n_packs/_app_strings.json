@@ -2772,6 +2772,7 @@
  "app.screens.System.pings": "Pings",
  "app.screens.System.privacy_data": "Privacy & data",
  "app.screens.System.push_notifications": "Push notifications",
+ "app.screens.System.quiet_hours": "Quiet hours",
  "app.screens.System.removed_content_limits_appeals": "Removed content, limits, appeals",
  "app.screens.System.request_account_deletion": "Request account deletion",
  "app.screens.System.reset_demo_data": "Reset demo data",
