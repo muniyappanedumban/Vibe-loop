@@ -108,7 +108,7 @@ def test_google_looks_again_after_it_waited(client, monkeypatch, what):
         else: db.merge(M.KV(ns=SP.LATE, key=first, value={}))
     r = wait_for(client, go, meanwhile)
     if what == "late": assert r.status_code == 200 and r.json()["user"]["id"] == second
-    else: assert r.status_code == 401 and "token" not in r.json()
+    else: assert r.status_code in (401, 403) and "token" not in r.json(), r.text   # refused either way; develop's Google sign-in answers 403 "Account suspended" for a suspended account
 
 # every function that gives an address to an account or calls it proved, and why it is right beside the lock
 KNOWN = {("auth_otp.py", "register_verify"): "holds", ("routes_identity.py", "otp_verify"): "holds", ("google_signin.py", "google_sign_in"): "holds", ("routes_security.py", "mfa_verify"): "holds",
