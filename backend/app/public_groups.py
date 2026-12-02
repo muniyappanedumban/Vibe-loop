@@ -52,16 +52,19 @@ def discover(q: str = Query("", max_length=60), category: Literal[CATEGORIES] | 
              limit: int = Query(30, ge=1, le=50), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     from .routes_feed import blocked_ids
-    from .leaving import leaving_ids
     from .routes_groups import settings
     s = select(M.Conv).where(M.Conv.group == True, M.Conv.visibility == "public", M.Conv.id.not_in(select(M.GroupBan.conv_id).where(M.GroupBan.user_id == u.id)))  # noqa: E712
     if category: s = s.where(M.Conv.category == category)
     if q.strip(): s = s.where(func.lower(M.Conv.title).like(f"%{q.strip().lower()}%"))
     if before is not None: s = s.where(M.Conv.at < before)
-    away = set(blocked_ids(db, u)) | leaving_ids(db); out = []
-    for c in db.scalars(s.order_by(M.Conv.at.desc()).limit(limit * 2)):
+    blocked = set(blocked_ids(db, u)); out = []
+    convs = list(db.scalars(s.order_by(M.Conv.at.desc()).limit(limit * 2)))
+    from .leaving import Leaving
+    lv = Leaving(db).load({settings(c)["owner"] for c in convs} | {m for c in convs for m in c.members})
+    away = lambda i: i in blocked or i in lv   # noqa: E731
+    for c in convs:
         g = settings(c)
-        if g.get("closedAt") or g["owner"] in away or any(m in away for m in c.members): continue
+        if g.get("closedAt") or away(g["owner"]) or any(away(m) for m in c.members): continue
         out.append({"id": c.id, "title": c.title, "purpose": g.get("purpose", ""), "category": c.category, "size": len(c.members),
                     "member": u.id in c.members, "approval": bool(g.get("approval")), "at": c.at})
         if len(out) >= limit: break

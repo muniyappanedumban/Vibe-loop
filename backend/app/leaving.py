@@ -33,6 +33,30 @@ def leaving_ids(db: Session) -> set[str]:
     """Everybody leaving, from the list beside users (the key of kv is (ns, key): an index range as long as the list, never a scan of users)."""
     return set(db.scalars(select(M.KV.key).where(M.KV.ns == LIST)))
 
+class Leaving:
+    """Who is leaving, asked only about the people in hand (scale: never the whole leaving list per request). load(ids) is one query on the
+    list's key (an index range); `x in lv` on someone not loaded loads them alone (slower, never wrong). `but` = the viewer, never hidden from
+    themselves. Membership only: bool/len/iter/set operators raise, so a wrong use fails in tests."""
+    def __init__(self, db: Session, but: str | None = None): self.db, self.but, self.known = db, but, {}
+
+    def load(self, ids) -> "Leaving":
+        ids = {i for i in ids if isinstance(i, str) and i and i not in self.known}
+        if ids:
+            got = set(self.db.scalars(select(M.KV.key).where(M.KV.ns == LIST, M.KV.key.in_(ids))))
+            for i in ids: self.known[i] = i in got and i != self.but
+        return self
+
+    def among(self, ids) -> set[str]:
+        ids = set(ids); self.load(ids); return {i for i in ids if self.known.get(i)}
+
+    def __contains__(self, i) -> bool:
+        if i not in self.known: self.load({i})
+        return bool(self.known.get(i, False))
+
+    def _no(self, *a): raise TypeError("Leaving answers `id in lv` only (it is not the whole list)")
+    __bool__ = __len__ = __iter__ = __or__ = __ror__ = __and__ = __rand__ = __sub__ = __rsub__ = _no
+
+
 def away_ids(db: Session, me) -> set[str]:
     """For lists: blocked either way, or leaving. me: the person or their id. Never oneself."""
     from .routes_feed import blocked_ids

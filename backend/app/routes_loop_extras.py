@@ -315,8 +315,8 @@ from .text_script import script_lang  # noqa: E402,F401  (shared with creator to
 
 
 def _names(db, l):
-    from .leaving import leaving_ids
-    away = leaving_ids(db); return {m["id"]: m.get("name") for m in live_members(l) if m["id"] not in away}
+    from .leaving import Leaving
+    ms = live_members(l); away = Leaving(db).load(m["id"] for m in ms); return {m["id"]: m.get("name") for m in ms if m["id"] not in away}
 
 
 # PRD-008 fan persona cards — from what members actually did in this Loop (rules shown, not a model)

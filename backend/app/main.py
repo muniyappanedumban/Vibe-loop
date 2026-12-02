@@ -332,7 +332,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_duet import duets_allowed
     soc = u.social or {}
     # PERF-2: reactions for all loops and the newest 100 messages of every chat, each in one query (was one per item)
-    _rs = {}; from .leaving import leaving_ids as _lv; _left = _lv(db) if loops else set()
+    _rs = {}; from .leaving import Leaving as _Lv; _left = _Lv(db)
     if loops:
         for r in db.scalars(select(M.Reaction).where(M.Reaction.loop_id.in_([l.id for l in loops])).order_by(M.Reaction.at)): _rs.setdefault(r.loop_id, []).append(r)
     _sa = authors_for(db, {s.author_id for s in sparks}, u)

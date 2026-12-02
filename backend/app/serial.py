@@ -25,11 +25,11 @@ def reactions_json(l: M.Loop, rs: list, viewer: str | None, away: set = frozense
     return [x for x in d if not x["anonymous"]] + sorted((x for x in d if x["anonymous"]), key=lambda x: (x["version"], x["kind"], x["text"], x["id"]))
 
 def loop_json(db: Session, l: M.Loop, rs: list | None = None, away: set | None = None, viewer: str | None = None) -> dict:
-    """away: leaving_ids(db), asked once by a caller that shows many loops (PERF-2: /bootstrap stays flat)."""
-    from .leaving import leaving_ids
+    """away: a leaving.Leaving the caller shares across many loops (PERF-2: /bootstrap stays flat), or a set."""
     from .routes_loop_extras import live_members
-    away = leaving_ids(db) if away is None else away      # the copied name in Loop.members is filtered where it is shown; the row stays, so cancelling brings it back
+    if away is None: away = __import__("app.leaving", fromlist=["Leaving"]).Leaving(db)
     if rs is None: rs = db.scalars(select(M.Reaction).where(M.Reaction.loop_id == l.id).order_by(M.Reaction.at)).all()
+    if hasattr(away, "load"): away.load([m["id"] for m in live_members(l)] + [r.member_id for r in rs])   # the copied name in Loop.members is filtered where it is shown; the row stays, so cancelling brings it back
     return {"id": l.id, "title": l.title, "template": l.template, "sizeLimit": l.size_limit, "minScore": l.min_score, "windowHours": l.window_hours,
             "members": [m for m in live_members(l) if m["id"] not in away], "drafts": l.drafts, "status": l.status, "openedAt": l.opened_at, "invite": l.invite, "notes": l.notes,
             "silent": l.silent, "paidOnly": l.paid_only, "dna": l.dna, "failReason": l.fail_reason, "demo": l.demo, "score": loop_score(l, rs),
@@ -132,16 +132,16 @@ def comments_visible(post_ids: list, me: M.User):
 def authors_for(db: Session, ids: set, me: M.User, away: set | None = None) -> dict:
     """Labels for these people as `me` may see them, in ONE query: nobody suspended (that includes self-deactivated), nobody blocked by
     me or blocking me. Their ids already travel with posts and comments; their name and photo don't."""
-    from .leaving import leaving_ids
-    ids = set(ids) - (leaving_ids(db) if away is None else away)   # away: leaving_ids() already read by the caller; somebody leaving is gone for everyone else (integ: leaving/gone_for)
+    if away is None: away = __import__("app.leaving", fromlist=["Leaving"]).Leaving(db)
+    if hasattr(away, "load"): away.load(ids)
+    ids = {i for i in ids if i not in away}   # away: a Leaving (or set) from the caller; somebody leaving is gone for everyone else (integ: leaving/gone_for)
     if not ids: return {}
     return {u.id: author_json(u) for u in db.scalars(select(M.User).where(M.User.id.in_(ids), M.User.id != me.id, M.User.suspended == False, ~block_exists(M.User.id, me)))}  # noqa: E712
 
 def preload_posts(db: Session, posts: list, me: M.User | None = None) -> dict:
     """3 queries for any number of posts (reaction counts, inline comments via window function, comment totals) — no N+1."""
     ids = [p.id for p in posts]
-    from .leaving import leaving_ids
-    out = {"reacts": {}, "comments": {}, "ccount": {}, "hide": set(), "authors": {}, "away": leaving_ids(db) if ids else set()}
+    out = {"reacts": {}, "comments": {}, "ccount": {}, "hide": set(), "authors": {}, "away": __import__("app.leaving", fromlist=["Leaving"]).Leaving(db)}
     if not ids: return out
     for pid, k, n in db.execute(select(M.PostReaction.post_id, M.PostReaction.key, func.count()).where(M.PostReaction.post_id.in_(ids)).group_by(M.PostReaction.post_id, M.PostReaction.key)):
         out["reacts"].setdefault(pid, {})[k] = n
@@ -171,6 +171,7 @@ def preload_posts(db: Session, posts: list, me: M.User | None = None) -> dict:
         secs = dict(db.execute(select(M.MediaFile.id, M.MediaFile.duration_sec).where(M.MediaFile.id.in_({mid(x) for x in [*src.values(), *(p.media_url for p in auto.values())] if x}))).all())
         out["autocap"] = {i for i, p in auto.items() if not auto_from_shown(jobs.get(i), p.media_url, secs.get(mid(src[i])), secs.get(mid(p.media_url)))}
     uids = {p.author_id for p in posts} | {c.by for cs in out["comments"].values() for c in cs}
+    out["away"].load(uids)
     if me is not None: out["authors"] = authors_for(db, uids, me, out["away"])
     return out
 

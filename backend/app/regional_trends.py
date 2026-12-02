@@ -44,11 +44,12 @@ def compute(db: Session, hours: int, state: str | None, country: str | None, lim
         if country and ((prof or {}).get("country") or "").upper() != country.upper(): continue
         viewers[pid].add(vid)
     if not viewers: return {"viewers": 0, "tags": [], "sounds": [], "posts": []}
-    from .private_account import private_ids
-    from .leaving import leaving_ids
-    priv = private_ids(db) | leaving_ids(db)   # what a private person tags or plays is not for everybody
-    posts = {p.id: p for p in db.scalars(select(M.Post).where(M.Post.id.in_(list(viewers)), M.Post.hidden == False, M.Post.publish_at.is_(None),  # noqa: E712
-                                                             M.Post.audience == "public")) if p.author_id not in priv}
+    from .private_account import private_rows
+    from .leaving import Leaving
+    cand = list(db.scalars(select(M.Post).where(M.Post.id.in_(list(viewers)), M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")))  # noqa: E712
+    authors = {p.author_id for p in cand}       # what a private or leaving person tags or plays is not for everybody: asked about these authors only
+    priv = set(db.scalars(select(M.User.id).where(M.User.id.in_(authors or {""}), private_rows()))) | Leaving(db).among(authors)
+    posts = {p.id: p for p in cand if p.author_id not in priv}
     tag_v, sound_v = defaultdict(set), defaultdict(set)
     for pid, vs in viewers.items():
         p = posts.get(pid)
