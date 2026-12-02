@@ -1,4 +1,4 @@
-import { cardLook, ambientFor } from '../theme/designLook';
+import { cardLook, ambientFor, headerLook } from '../theme/designLook';
 import { design } from '../theme/designs';
 import { isDark } from '../theme/appearance';
 import { t as $t } from '../lib/config';
@@ -47,12 +47,14 @@ export function Header({ title, sub, right, back = true }: { title: string; sub?
   const nav = useNavigation<any>(); const shown = useLexTitle(title);
   // EM-04 #360 header variant: plain (today), large (bigger title) or centered (title always centred)
   const hv = (() => { try { return require('../theme/applyTheme').TOKENS.social?.variants?.header ?? 'plain'; } catch { return 'plain'; } })();
-  const center = hv === 'centered' || !(back && nav.canGoBack());
+  const hl = headerLook(design(), isDark());   // R110 (vibeloop4): Saffron / Clean / Midnight titles; null = as before
+  const center = hl?.align ? hl.align === 'center' : hv === 'centered' || !(back && nav.canGoBack());
   return (
     <View style={st.header}>
       {back && nav.canGoBack() ? <IconBtn name="back" onPress={() => nav.goBack()} label={$t("app.components.UI.back", "Back")} /> : right ? <View style={{ width: 44 }} /> : null}
       <View style={{ flex: 1, alignItems: center ? 'center' : 'flex-start' }}>
-        <Text style={hv === 'large' ? T.h1 : T.h2} numberOfLines={1} accessibilityRole="header">{shown}</Text>
+        <Text style={[hv === 'large' ? T.h1 : T.h2, hl?.title]} numberOfLines={1} accessibilityRole="header">{shown}</Text>
+        {hl?.bar ? <View style={{ width: 28, height: 3, backgroundColor: hl.bar, marginTop: 4 }} /> : null}
         {sub ? <Text style={[T.small, { marginTop: 2, textAlign: center ? 'center' : 'left' }]}>{lexText(sub)}</Text> : null}
       </View>
       {right}

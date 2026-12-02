@@ -31,3 +31,13 @@ export function bubbleLook(d: DesignName | null | undefined, me: boolean, dark: 
   if (d === 'midnight') return me ? { borderRadius: 22, borderBottomRightRadius: 8 } : { borderRadius: 22, borderBottomLeftRadius: 8, borderWidth: 1, borderColor: dark ? 'rgba(34,211,238,0.35)' : 'rgba(14,116,144,0.35)' };
   return null;
 }
+
+/** R110 (vibeloop4): screen titles for Saffron, Clean light and Midnight. Others and today: null = the header exactly as before.
+ *  align: where the title sits; title: extra text style; bar: a short accent rule under the title (Saffron only). */
+export type HeaderLook = { align: 'left' | 'center' | null; title: import('react-native').TextStyle; bar: string | null };
+export function headerLook(d: DesignName | null | undefined, dark: boolean): HeaderLook | null {
+  if (d === 'saffron') return { align: 'left', title: { fontWeight: '900', letterSpacing: -0.4 }, bar: '#C2410C' };
+  if (d === 'clean') return { align: 'left', title: { fontWeight: '600', letterSpacing: -0.2 }, bar: null };
+  if (d === 'midnight') return { align: 'center', title: { fontWeight: '800', letterSpacing: 0.2, color: dark ? '#E6F6FA' : undefined }, bar: null };
+  return null;
+}
