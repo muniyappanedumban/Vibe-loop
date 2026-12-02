@@ -6,16 +6,16 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { C, T } from './tokens';
 import { CC } from '../chat/theme';
 
-export type AppearanceMode = 'light' | 'dark' | 'system';
+export type AppearanceMode = 'light' | 'dark' | 'system' | 'black';   // R90: 'black' = pure-black (AMOLED) dark, offered only when features.amoledTheme is on
 const KEY = 'vl.appearance';
 let current: AppearanceMode = 'light';
 
 export async function loadAppearance(): Promise<AppearanceMode> {
-  try { const v = await AsyncStorage.getItem(KEY); if (v === 'dark' || v === 'system' || v === 'light') current = v; } catch {}
+  try { const v = await AsyncStorage.getItem(KEY); if (v === 'dark' || v === 'system' || v === 'light' || v === 'black') current = v; } catch {}
   return current;
 }
 export const appearanceMode = () => current;
-export const isDark = (m: AppearanceMode = current) => m === 'dark' || (m === 'system' && Appearance.getColorScheme() === 'dark');
+export const isDark = (m: AppearanceMode = current) => m === 'dark' || m === 'black' || (m === 'system' && Appearance.getColorScheme() === 'dark');
 
 /** Swap the neutral tokens for dark ones and lift brand colours for contrast. */
 export function applyAppearance(m: AppearanceMode = current) {
@@ -34,7 +34,14 @@ export function applyAppearance(m: AppearanceMode = current) {
   for (const k of ['small', 'tiny'] as const) (T[k] as any).color = C.inkSoft;
   Object.assign(CC, { bg: '#0A1418', surface: '#13222A', ink: '#E8F1F3', ink2: '#D2E0E3', inkSoft: '#93A6AD', line: '#25363D', track: '#1E2E34',
     tealSoft: '#16283A', aquaSoft: '#0F2E31', coralSoft: '#3A2219', sunSoft: '#0F2F2C', moneySoft: '#113322', money: '#3CCB86', them: '#1B2C33', me: '#E8F1F3' });
+  // R90 AMOLED: true black behind everything (saves battery on OLED screens); cards stay a step lighter so edges still show.
+  if (m === 'black') { Object.assign(C, AMOLED.C); Object.assign(CC, AMOLED.CC); }
 }
+/** R90: Black is only allowed while the admin keeps features.amoledTheme on. Once the server config has loaded with it off,
+ *  someone who picked Black moves to Dark. Returns the mode to switch to, or null to leave it. Pure (test/r90Amoled.test.ts). */
+export const blackFallback = (m: AppearanceMode, features: Record<string, unknown> | null | undefined): AppearanceMode | null =>
+  m === 'black' && features && features.amoledTheme !== true ? 'dark' : null;
+export const AMOLED = { C: { bg: '#000000', surface: '#0E0E10', track: '#1A1A1E', line: '#2A2A30' }, CC: { bg: '#000000', surface: '#0E0E10', track: '#1A1A1E', line: '#2A2A30', them: '#16161A' } } as const;
 
 /** Save the choice and reload once so every screen is rebuilt with it. */
 export async function setAppearance(m: AppearanceMode) {

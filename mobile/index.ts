@@ -7,7 +7,11 @@ import { loadAppearance, applyAppearance, loadA11y, applyA11y } from './src/them
 // Boot: apply the last server theme to the design tokens BEFORE any screen module (and its StyleSheets) loads.
 function Boot() {
   const [App, setApp] = useState<React.ComponentType | null>(null);
-  useEffect(() => { Promise.all([loadAppliedTheme(), loadAppearance(), loadA11y()]).then(([t, m, a]) => { applyTheme(t); applyAppearance(m); applyA11y(a); setApp(() => require('./App').default); }); }, []);
+  useEffect(() => { Promise.all([loadAppliedTheme(), loadAppearance(), loadA11y()]).then(([t, m, a]) => { applyTheme(t); applyAppearance(m); applyA11y(a); setApp(() => require('./App').default);
+    // R90: Black needs features.amoledTheme; when the loaded server config has it off, fall back to Dark (reloads once).
+    const { useConfig } = require('./src/lib/config'); const { blackFallback, appearanceMode, setAppearance } = require('./src/theme/appearance');
+    const check = (st: any) => { const to = blackFallback(appearanceMode(), st.loadedAt ? st.cfg?.features : null); if (to) setAppearance(to); };
+    check(useConfig.getState()); useConfig.subscribe(check); }); }, []);
   return App ? React.createElement(App) : null;
 }
 registerRootComponent(Boot);
