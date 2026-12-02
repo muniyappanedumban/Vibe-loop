@@ -2,6 +2,7 @@ import { t as $t } from '../../lib/config';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 2 (Glow): Vibe Meter · Streak Garden · Micro Challenges · Spotlight Wall · Hot Take Duels · Gratitude Jar.
 // Every screen talks to /addons/b2/* — the server enforces each switch (addons.glow.*) and every rule.
+import { setEdge } from '../../lib/edge';
 import React, { useCallback, useState } from 'react';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -125,7 +126,7 @@ export function SpotlightWall() {
     {!d ? <Wait err={err} retry={reload} /> : <Card>
       {d.map(s => <Row key={s.id} icon="star" title={`${s.user?.name ?? 'Creator'} @${s.user?.handle ?? ''}`} sub={s.reason}
         right={s.me ? <Tag label={$t("app.screens.extras.B2.you", "YOU")} /> : <Btn small kind={s.following ? 'ghost' : 'prism'} title={s.following ? 'Following' : 'Follow'} disabled={busy}
-          onPress={() => s.user && run(() => call('POST', `/edges/follow/${s.user!.id}`), s.following ? 'Unfollowed' : 'Following')} />} />)}
+          onPress={() => s.user && run(() => setEdge((p, b) => call('POST', p, b), 'follow', s.user!.id, !s.following), s.following ? 'Unfollowed' : 'Following')} />} />)}
       {!d.length ? <Empty text="The wall is empty right now — new creators are added often." /> : null}
     </Card>}
   </Screen>{toast}</View>;
