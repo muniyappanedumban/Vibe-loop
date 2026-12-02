@@ -1,32 +1,32 @@
-// R90 drawing on posts (features.postDrawing, OFF): a freehand drawing is a layer of kind "draw" whose value is a compact path
-// on a 0..1000 grid: "M12,30L40,52…|M…" (up to 5 strokes, 1500 chars). Same rule as backend/app/layers.py. Pure (test/drawPath.test.ts).
+// R90 drawing on posts = the server's existing Darkroom drawing (vibeloop2, routes_signature.py; features.darkroom):
+// PUT /posts/{pid}/canvas {drawing: [{color: "#RRGGBB", width: 1–40, photo: 0..19, points: [x0,y0,x1,y1,…] in 0..1]}];
+// 4–1000 numbers per stroke, ≤40 strokes, ≤8000 points in all; returned as post.canvas.drawing. Pure (test/drawPath.test.ts).
 export type Pt = [number, number]; export type Stroke = Pt[];
-export const GRID = 1000, MAX_STROKES = 5, MAX_POINTS = 300, MAX_CHARS = 1500, MAX_DRAWS = 3;
-const ONE = /^M\d{1,4},\d{1,4}(L\d{1,4},\d{1,4}){0,300}$/;
-export const drawOk = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= MAX_CHARS
-  && v.split('|').length <= MAX_STROKES && v.split('|').every(s => ONE.test(s) && (s.match(/\d+/g) ?? []).every(n => Number(n) <= GRID));
-/** Drop points closer than `min` grid units to the last kept one, keep the ends, cap the count. */
-export function thin(st: Stroke, min = 6): Stroke {
+export type ServerStroke = { color: string; width: number; photo: number; points: number[] };
+export const MAX_STROKES = 40, MAX_NUMS = 1000, MAX_TOTAL = 8000;
+const HEX = /^#[0-9A-Fa-f]{6}$/; const c01 = (n: number) => Math.max(0, Math.min(1, n));
+/** Drop points closer than `min` (picture units) to the last kept one; keep the last; at most `cap` points. */
+export function thin(st: Stroke, min = 0.006, cap = MAX_NUMS / 2): Stroke {
   const out: Stroke = []; for (const p of st) { const q = out[out.length - 1]; if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) >= min) out.push(p); }
-  const last = st[st.length - 1]; if (last && out[out.length - 1] !== last && out.length > 0) out.push(last);
-  if (out.length <= MAX_POINTS) return out; const step = out.length / MAX_POINTS; return Array.from({ length: MAX_POINTS }, (_, i) => out[Math.floor(i * step)]);
+  const last = st[st.length - 1]; if (last && out.length && out[out.length - 1] !== last) out.push(last);
+  if (out.length <= cap) return out; const step = out.length / cap; return Array.from({ length: cap }, (_, i) => out[Math.floor(i * step)]);
 }
-const g = (n: number) => Math.max(0, Math.min(GRID, Math.round(n * GRID)));
-/** Strokes in 0..1 picture units → the stored value; strokes that don't fit are left out (the newest ones), never cut mid-way. */
-export function encode(strokes: Stroke[]): string {
-  const parts: string[] = [];
-  for (const st of strokes.slice(0, MAX_STROKES)) {
-    const pts = thin(st.map(([x, y]) => [g(x), g(y)] as Pt)); if (!pts.length) continue;
-    const s = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x},${y}`).join('');
-    if ([...parts, s].join('|').length > MAX_CHARS) break; parts.push(s);
+/** Finger strokes (0..1) → what the server stores; strokes past the limits are left out whole, never cut. */
+export function toServer(strokes: { pts: Stroke; color: string; width: number }[], photo = 0): ServerStroke[] {
+  const out: ServerStroke[] = []; let total = 0;
+  for (const s of strokes) {
+    if (out.length >= MAX_STROKES) break; const pts = thin(s.pts.map(([x, y]) => [c01(x), c01(y)] as Pt)); if (pts.length < 2 || total + pts.length > MAX_TOTAL) continue;
+    total += pts.length; out.push({ color: HEX.test(s.color) ? s.color : '#FFFFFF', width: Math.max(1, Math.min(40, Math.round(s.width))), photo, points: pts.flatMap(([x, y]) => [Number(x.toFixed(4)), Number(y.toFixed(4))]) });
   }
-  return parts.join('|');
+  return out;
 }
-/** The stored value → strokes in 0..1 units; anything malformed gives nothing (drawn as nothing, never a crash). */
-export function decode(v: unknown): Stroke[] {
-  if (!drawOk(v)) return [];
-  return v.split('|').map(s => (s.match(/\d+,\d+/g) ?? []).map(p => { const [x, y] = p.split(',').map(Number); return [x / GRID, y / GRID] as Pt; }));
+/** post.canvas.drawing → strokes to draw for one photo; anything malformed is skipped (never a crash). */
+export function fromServer(d: unknown, photo = 0): { pts: Stroke; color: string; width: number }[] {
+  if (!Array.isArray(d)) return [];
+  return d.filter((s: any) => s && (s.photo ?? 0) === photo && HEX.test(s.color) && Array.isArray(s.points) && s.points.length >= 4 && s.points.length % 2 === 0
+      && s.points.every((n: unknown) => typeof n === 'number' && n >= 0 && n <= 1))
+    .map((s: any) => ({ color: s.color, width: Math.max(1, Math.min(40, Number(s.width) || 4)), pts: Array.from({ length: s.points.length / 2 }, (_, i) => [s.points[2 * i], s.points[2 * i + 1]] as Pt) }));
 }
 /** An SVG path for a w×h box. */
 export const svgD = (strokes: Stroke[], w: number, h: number) => strokes.map(st => st.map(([x, y], i) => `${i ? 'L' : 'M'}${(x * w).toFixed(1)} ${(y * h).toFixed(1)}`).join(' ')).join(' ');
-export const drawingOn = (f: Record<string, unknown> | null | undefined) => f?.postDrawing === true;
+export const drawingOn = (f: Record<string, unknown> | null | undefined) => f?.darkroom === true;

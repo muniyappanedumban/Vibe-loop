@@ -1,25 +1,25 @@
-// R90 drawing on posts (features.postDrawing, OFF; contract agreed with vibeloop2, 2 Dec).
+// R90 drawing on posts = the server's existing Darkroom drawing (vibeloop2: PUT /posts/{pid}/canvas {drawing}, features.darkroom).
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { encode, decode, drawOk, thin, drawingOn, MAX_CHARS, MAX_STROKES } from '../src/lib/drawPath';
-import { shownLayers, shownDraws } from '../src/lib/layers';
+import { toServer, fromServer, thin, drawingOn, MAX_STROKES, MAX_NUMS, MAX_TOTAL } from '../src/lib/drawPath';
 const line = (n: number, y = 0.5): [number, number][] => Array.from({ length: n }, (_, i) => [i / n, y]);
-test('encode/decode round trip on the 0..1000 grid; output always passes the server rule', () => {
-  const v = encode([[[0, 0], [0.5, 0.5], [1, 1]]]); assert.equal(v, 'M0,0L500,500L1000,1000'); assert.ok(drawOk(v));
-  assert.deepEqual(decode(v), [[[0, 0], [0.5, 0.5], [1, 1]]]);
-  const big = encode(Array.from({ length: 9 }, (_, k) => line(2000, k / 9))); assert.ok(drawOk(big)); assert.ok(big.length <= MAX_CHARS); assert.ok(big.split('|').length <= MAX_STROKES);
+test('toServer gives exactly the server shape and stays inside every limit', () => {
+  const out = toServer([{ pts: [[0, 0], [0.5, 0.5], [1, 1]], color: '#FFD24A', width: 4 }]);
+  assert.deepEqual(out, [{ color: '#FFD24A', width: 4, photo: 0, points: [0, 0, 0.5, 0.5, 1, 1] }]);
+  const many = toServer(Array.from({ length: 60 }, (_, k) => ({ pts: line(3000, k / 60), color: '#FFFFFF', width: 99 })));
+  assert.ok(many.length <= MAX_STROKES); assert.ok(many.every(s => s.points.length <= MAX_NUMS && s.points.length >= 4 && s.width <= 40));
+  assert.ok(many.reduce((a, s) => a + s.points.length / 2, 0) <= MAX_TOTAL);
+  assert.deepEqual(toServer([{ pts: [[-1, 2], [3, -4]], color: 'red', width: 0 }]), [{ color: '#FFFFFF', width: 1, photo: 0, points: [0, 1, 1, 0] }]);
+  assert.deepEqual(toServer([{ pts: [[0.5, 0.5]], color: '#FFFFFF', width: 4 }]), []);   // a dot is not a stroke
 });
-test('thin drops near points and keeps the ends; out-of-range input is clamped', () => {
-  assert.deepEqual(thin([[0, 0], [1, 1], [2, 2], [100, 100]]), [[0, 0], [100, 100]]);
-  assert.equal(encode([[[-1, 2], [3, -4]]]), 'M0,1000L1000,0');
+test('thin keeps the ends and drops near points', () => { assert.deepEqual(thin([[0, 0], [0.001, 0.001], [0.5, 0.5]]), [[0, 0], [0.5, 0.5]]); });
+test('fromServer reads post.canvas.drawing for one photo and skips anything malformed', () => {
+  const d = [{ color: '#FFFFFF', width: 6, photo: 0, points: [0, 0, 1, 1] }, { color: '#FFFFFF', width: 6, photo: 1, points: [0, 0, 1, 1] },
+    { color: 'x', width: 6, points: [0, 0, 1, 1] }, { color: '#FFFFFF', points: [0, 0, 2, 1] }, { color: '#FFFFFF', points: [0, 0, 1] }, null];
+  assert.deepEqual(fromServer(d), [{ color: '#FFFFFF', width: 6, pts: [[0, 0], [1, 1]] }]); assert.deepEqual(fromServer('nope'), []);
 });
-test('malformed values are refused and draw nothing', () => {
-  for (const v of ['', 'M1,2|', 'M1,2L3', 'M1001,2', 'L1,2', 'M1,2;rm', 'x'.repeat(10), null, 5]) { assert.equal(drawOk(v), false); assert.deepEqual(decode(v), []); }
-});
-test('switch: postDrawing === true only; when off no drawing is shown, other layers unchanged', () => {
-  for (const f of [{}, null, { postDrawing: 'true' }, { postDrawing: 1 }]) assert.equal(drawingOn(f as any), false);
-  const list = [{ kind: 'text', value: 'hi', x: 0.5, y: 0.5 }, { kind: 'draw', value: 'M0,0L10,10', x: 0, y: 0 }, { kind: 'draw', value: 'bad', x: 0, y: 0 }];
-  assert.deepEqual(shownLayers(list, 0, true).map(l => l.kind), ['text']);         // plain layers never include drawings
-  assert.deepEqual(shownDraws(list, 0, false), []); assert.deepEqual(shownDraws(list, 0, true).map(l => l.value), ['M0,0L10,10']);
-  const ct = readFileSync(new URL('../src/components/CanvasText.tsx', import.meta.url), 'utf8'); assert.match(ct, /shownDraws\(stickers, photo, looksOn && drawOn\)/);   // lookRecipes AND postDrawing
-  const ed = readFileSync(new URL('../src/components/LayerEditor.tsx', import.meta.url), 'utf8'); assert.match(ed, /drawingOn\(c\.cfg\.features as any\)/); assert.match(ed, /\{drawOn \? </);
+test('switch: the existing features.darkroom === true; Studio saves drawing in the canvas PUT; the feed draws it', () => {
+  for (const f of [{}, null, { darkroom: 'true' }, { darkroom: 1 }]) assert.equal(drawingOn(f as any), false); assert.equal(drawingOn({ darkroom: true }), true);
+  const st = readFileSync(new URL('../src/screens/Studio.tsx', import.meta.url), 'utf8'), so = readFileSync(new URL('../src/screens/Social.tsx', import.meta.url), 'utf8');
+  assert.match(st, /\.\.\.\(drawn\.length \? \{ drawing: drawn \} : \{\}\)/); assert.match(so, /<CanvasDrawing drawing=\{\(p as any\)\.canvas\?\.drawing\} \/>/);
+  assert.doesNotMatch(readFileSync(new URL('../src/lib/layers.ts', import.meta.url), 'utf8'), /'draw'/);   // no duplicate sticker kind
 });
