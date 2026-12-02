@@ -21,8 +21,9 @@ def test_daily_cap_on_social_only(client, admin, riya, expo):
     me = uid(client, riya)
     for _ in range(4): push._send(me, "comment", "social-c", "b", {})
     for _ in range(3): push._send(me, "message", "msg-m", "b", {})
-    social_sent = [x for b in expo for x in b["json"] if x.get("title") == "social-c"]
-    msgs = [x for b in expo for x in b["json"] if x.get("title") == "msg-m"]
+    sent = [x for b in expo for x in b["json"]]      # R125: with previews OFF a Glow push carries a fixed line, not the title written here
+    social_sent = [x for x in sent if x.get("body") == "New comment"]
+    msgs = [x for x in sent if x.get("body") != "New comment"]
     assert len(social_sent) == 2 and len(msgs) == 3
     with SessionLocal() as db: assert db.query(M.PushSend).filter_by(user_id=me, status="capped").count() == 2
 
