@@ -254,6 +254,7 @@ def _scrub(t: str) -> str:
     return _PHONE.sub("•••", _EMAIL.sub("•••", t or ""))
 
 
+SYSTEM_WORDS = {"security", "digest", "reminder"}   # written by the server, not by another person
 GLOW_WORDS = {"like": "New like", "reaction": "New reaction", "comment": "New comment", "mention": "You were mentioned", "follow": "New follower",
               "follow_request": "New follow request", "follow_accepted": "Follow request accepted", "friend": "New friend request", "blink": "New Blink",
               "post": "New post", "live": "A live has started"}
@@ -317,7 +318,8 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
         from .vault_privacy import push_text   # R114 port: a chat in someone's Hidden Vault is never named in a push
         title, body, data = push_text(db, uid, title, body, data)
         from .user_app import setting as _setting
-        title, body, data = minimise(module, kind, title, body, data, bool(_setting(db, "privacy.pushPreview")))   # R125: what leaves for Expo's servers abroad: no message text, nothing beyond the shown line
+        system = force or kind in SYSTEM_WORDS      # the server's own words (alarms, digests, reminders, security): kept, scrubbed of contact details
+        title, body, data = minimise(module, kind, title, body, data, system or bool(_setting(db, "privacy.pushPreview")))   # R125: what leaves for Expo's servers abroad: no message text, nothing beyond the shown line
         expo = [t for t in toks if t.provider == "expo"]
         for t in toks:
             if t.provider != "expo": db.add(M.PushSend(user_id=uid, kind=kind, provider=t.provider, status="skipped", error="FCM sending not configured — use Expo tokens"))
