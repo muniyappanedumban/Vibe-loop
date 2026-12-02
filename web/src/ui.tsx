@@ -62,7 +62,7 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 }
 
 const STATUS_TONE: Record<string, string> = { draft: 'muted', pending: 'warn', changes: 'warn', rejected: 'bad', approved: 'ok', active: 'ok', paused: 'warn',
-  completed: 'muted', cancelled: 'muted', verified: 'ok', unverified: 'warn', suspended: 'bad' };
+  completed: 'muted', cancelled: 'muted', archived: 'muted', verified: 'ok', unverified: 'warn', suspended: 'bad' };
 const STATUS_TEXT: Record<string, string> = { pending: 'In review', changes: 'Changes requested', approved: 'Approved · scheduled', active: 'Running' };
 export const Status = ({ s }: { s: string }) => <span className={`pill pill--${STATUS_TONE[s] ?? 'muted'}`}>{STATUS_TEXT[s] ?? s.replace(/_/g, ' ')}</span>;
 

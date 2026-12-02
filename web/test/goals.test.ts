@@ -1,0 +1,31 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { GOALS, goalLabel, resultView, canArchive, pkgSummary } from '../src/goals.ts';
+
+const rs = (p: number) => `₹${(p / 100).toFixed(2)}`;
+
+test('the web offers exactly the server goals (ads_goals.OBJECTIVES)', () => {
+  const py = readFileSync(new URL('../../backend/app/ads_goals.py', import.meta.url), 'utf8');
+  const server = /OBJECTIVES = \(([^)]*)\)/.exec(py)![1].match(/"([a-z_]+)"/g)!.map(s => s.slice(1, -1));
+  assert.deepEqual(GOALS.map(g => g[0]), server);
+  assert.equal(goalLabel('events'), 'Event sign-ups'); assert.equal(goalLabel('odd_one'), 'odd one');
+});
+
+test('a goal the server cannot measure shows no number, not even 0', () => {
+  const v = resultView({ objective: 'events', label: 'Event sign-ups', measured: false, count: null, costPer: null, note: 'Not measured yet.' }, rs);
+  assert.equal(v.value, 'Not measured'); assert.equal(v.note, 'Not measured yet.');
+  const m = resultView({ objective: 'leads', label: 'Leads', measured: true, count: 1234, costPer: 5000, note: null }, rs);
+  assert.equal(m.value, '1,234'); assert.equal(m.note, '₹50.00 per result');
+  assert.equal(resultView({ objective: 'leads', label: 'Leads', measured: true, count: 0, costPer: null, note: null }, rs).value, '0');
+});
+
+test('only finished, cancelled or rejected campaigns can be archived', () => {
+  for (const s of ['completed', 'cancelled', 'rejected']) assert.equal(canArchive(s), true);
+  for (const s of ['draft', 'pending', 'active', 'approved', 'paused', 'archived']) assert.equal(canArchive(s), false);
+});
+
+test('a package says its price, length and goal', () => {
+  assert.equal(pkgSummary({ id: 'p1', name: 'Starter', price: 99900, days: 7, objective: 'reach', impressions: 20000 }, rs), '₹999.00 · 7 days · Reach · about 20,000 impressions');
+  assert.equal(pkgSummary({ id: 'p2', name: 'Day', price: 10000, days: 1, objective: 'followers' }, rs), '₹100.00 · 1 day · Followers');
+});
