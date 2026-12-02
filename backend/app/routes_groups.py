@@ -143,8 +143,10 @@ def add_members(cid: str, b: AddIn, u: M.User = Depends(current_user), db: Sessi
     users = [db.get(M.User, i) for i in ids]
     if any(x is None or x.suspended for x in users): raise HTTPException(404, "Unknown member")
     st = {k: dict(v) for k, v in (c.state or {}).items()}
+    from .v2common import blocked_between
     for t in users:
         can_message(db, u, t)
+        if any(blocked_between(db, t.id, m) for m in c.members): raise HTTPException(403, f"{t.handle} can't be added to this group")   # sweep 4: never into a chat with someone who blocked them, or whom they blocked
         if prof(t)["who_can_message"] == "friends" and not are_friends(db, u.id, t.id): raise HTTPException(403, f"{t.handle} only accepts messages from friends")
         st[t.id] = {"request": not are_friends(db, u.id, t.id)}
     c.state = st; c.members = [*c.members, *ids]
@@ -249,7 +251,7 @@ def _revoke_invites(db: Session, c: M.Conv):
         db.execute(_upd(QrToken).where(QrToken.target_kind == "group", QrToken.target_id == c.id, QrToken.revoked_at.is_(None)).values(revoked_at=M.now_ms()))
     except ImportError: pass
     from sqlalchemy import select as _sel
-    for r in db.scalars(_sel(M.KV).where(M.KV.ns == "scoped_code")):
+    for r in db.scalars(_sel(M.KV).where(M.KV.ns == "scoped_code", M.KV.value["target"].as_string() == c.id)):      # sweep 4: this group's codes only, never the whole namespace
         v = r.value or {}
         if v.get("scope") == "group_admission" and v.get("target") == c.id and not v.get("revoked"): r.value = {**v, "revoked": True}
 
@@ -286,6 +288,7 @@ def _admit(db: Session, u: M.User, cid: str) -> dict:
     c = db.get(M.Conv, cid)
     if not c or not c.group or not c.members: raise HTTPException(410, "This group is no longer available")
     if u.id in c.members: raise HTTPException(409, "Already a member")
+    if closed(c): raise HTTPException(409, "This group has been wrapped up")             # sweep 4: an ended group takes nobody in
     from .public_groups import banned
     if banned(db, c.id, u.id): raise HTTPException(403, "You can't join this group")      # R44 bans: an admission code doesn't undo a ban
     need_parent(db, c, u.id)
@@ -399,6 +402,9 @@ def decide_request(cid: str, uid: str, b: DecideIn, u: M.User = Depends(current_
     if b.approve and not may_join(db, c, uid): raise HTTPException(403, "Add them to the group first")
     from .public_groups import banned
     if b.approve and banned(db, c.id, uid): raise HTTPException(403, "That person was removed from this group by its admins")
+    if b.approve and closed(c): raise HTTPException(409, "This group has been wrapped up")
+    from .v2common import blocked_between
+    if b.approve and any(blocked_between(db, uid, m) for m in c.members): raise HTTPException(403, "They can't join this group")   # a block made after the request
     g["requests"] = [r for r in reqs if r.get("uid") != uid]; save(c, g)
     t = db.get(M.User, uid)
     from .leaving import gone_for

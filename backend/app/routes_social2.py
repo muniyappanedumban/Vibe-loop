@@ -116,7 +116,10 @@ def _moderate(db: Session, tid: str, uid: str, u: M.User):
 def kick(tid: str, uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t, target = _moderate(db, tid, uid, u)
     if not target: raise HTTPException(404, "Not a member")
-    db.delete(target); audit(db, u.handle, "town.kick", f"{t.id} {uid}"); db.commit(); return {"ok": True}
+    db.delete(target)
+    if t.invite_code:                                                     # sweep 4: a kicked member can't walk back in with the old code
+        from .routes_chat import new_code; t.invite_code = new_code()
+    audit(db, u.handle, "town.kick", f"{t.id} {uid}"); db.commit(); return {"ok": True}
 
 @router.post("/towns/{tid}/members/{uid}/ban")
 def ban(tid: str, uid: str, b: BanIn | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -131,6 +134,8 @@ def unban(tid: str, uid: str, u: M.User = Depends(current_user), db: Session = D
     t, _ = _moderate(db, tid, uid, u)
     row = db.get(M.TownBan, (t.id, uid))
     if not row: raise HTTPException(404, "Not banned")
+    me, by = db.get(M.TownMember, (t.id, u.id)), db.get(M.TownMember, (t.id, row.by))
+    if by and RANK.get(by.role, 0) > RANK.get(me.role if me else "member", 0): raise HTTPException(403, "Only someone ranked at least as high as who banned them can lift it")   # sweep 4
     db.delete(row); audit(db, u.handle, "town.unban", f"{t.id} {uid}"); db.commit(); return {"ok": True}
 
 @router.get("/towns/{tid}/bans")
