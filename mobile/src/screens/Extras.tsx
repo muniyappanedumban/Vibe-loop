@@ -117,6 +117,15 @@ export function Trust({ navigation }: any) {
   const live = online(); const account = useSession(x => x.activeId); const [priv, setPrivState] = useState<boolean | null | undefined>(); const asked = useRef(0);
   const load = () => { const n = ++asked.current; if (online()) readPrivate(privateDeps).then(v => { if (n === asked.current) setPrivState(v); }); };
   useEffect(() => { setPrivState(undefined); load(); }, [account, live]);
+  /** Moves only after the server's answer; a block asks twice (it takes them off every page). */
+  const going = useRef<string | null>(null); const [edging, setEdging] = useState<string | null>(null); const [sure, setSure] = useState<string | null>(null);
+  const edge = async (kind: 'block' | 'restrict', c: { id: string; name: string }) => {
+    const k = `${kind} ${c.id}`; if (going.current) return; const want = !(kind === 'block' ? st.blocked : st.restricted).includes(c.id);
+    if (kind === 'block' && want && sure !== c.id) return setSure(c.id);
+    going.current = k; setEdging(k); setSure(null);
+    try { await (kind === 'block' ? block : restrict)(c.id, want); show(kind === 'block' ? (want ? `${c.name} is blocked. Undo in Muted & blocked` : `${c.name} is unblocked`) : want ? `${c.name} is restricted` : `${c.name} isn’t restricted any more`); }
+    catch (e: any) { show(e?.message || 'That did not work. Nothing was changed as far as we know.', 'err'); } finally { going.current = null; setEdging(null); }
+  };
   const setPriv = (v: boolean) => {
     if (!online()) return st.setPrivacy('privateAccount', v);
     const n = ++asked.current; savePrivate(privateDeps, v).then(r => { if (n === asked.current && r !== null) setPrivState(r); }).catch(e => show(e.message));
@@ -143,8 +152,8 @@ export function Trust({ navigation }: any) {
           {st.creators.slice(0, 4).map(c => (
             <Card key={c.id} style={{ marginBottom: 8, padding: 10 }}>
               <Row title={c.name} sub={c.handle} right={<View style={{ flexDirection: 'row', gap: 6 }}>
-                <Chip label={st.restricted.includes(c.id) ? 'Restricted' : 'Restrict'} active={st.restricted.includes(c.id)} onPress={() => restrict(c.id, !st.restricted.includes(c.id)).catch(e => show?.(e.message, 'err'))} />
-                <Chip label={st.blocked.includes(c.id) ? 'Blocked' : 'Block'} active={st.blocked.includes(c.id)} onPress={() => block(c.id, !st.blocked.includes(c.id)).catch(e => show?.(e.message, 'err'))} />
+                <Chip label={st.restricted.includes(c.id) ? 'Restricted' : 'Restrict'} active={st.restricted.includes(c.id)} onPress={() => edge('restrict', c)} />
+                <Chip label={edging === `block ${c.id}` ? 'Blocking…' : sure === c.id ? 'Tap again to block' : st.blocked.includes(c.id) ? 'Blocked' : 'Block'} active={st.blocked.includes(c.id) || sure === c.id} onPress={() => edge('block', c)} />
               </View>} />
             </Card>))}
         </CollapsibleSection>

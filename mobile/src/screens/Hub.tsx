@@ -154,7 +154,11 @@ export function SpeakUp({ route, navigation }: any) {
 }
 
 /** Public creator profile — the missing "other people's profile" screen. Vouches, Props, Stash, follow, message. */
-export function CreatorProfile({ navigation, route }: any) {
+export function CreatorProfile(props: any) {
+  const gone = useSocial(s => s.blocked.includes(props.route?.params?.id));
+  return gone ? <Screen><Header title="Profile" /><Card><Text style={T.small}>You blocked this account. You can undo it in Muted &amp; blocked.</Text></Card></Screen> : <CreatorProfileShown {...props} />;
+}
+function CreatorProfileShown({ navigation, route }: any) {
   const id = route?.params?.id; const so = useSocial(); const c0 = creator(id); const f = useConfig(s => s.cfg.features);
   const [v, setV] = useState<any>({ avg: null, count: 0, items: [] }); const [rating, setRating] = useState(5); const [txt, setTxt] = useState(''); const { toast, show } = useToast();
   const load = () => call<any>('GET', `/users/${id}/vouches`).then(setV).catch((e: any) => show(e?.message || 'Could not load vouches', 'err'));
