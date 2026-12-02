@@ -1,5 +1,6 @@
 // Ads Manager Learning Centre (R54 §9 O, approved 2 Dec): articles come from the help centre (admin-written, per module/state/
 // platform rules), never from this app's code. Plain text only.
+import { Icon } from './icons';
 import type { ReactNode } from 'react';
 import { api } from './api';
 import { Empty, ErrorBox, Loading, useLoad } from './ui';
@@ -29,7 +30,7 @@ function Article({ slug }: { slug: string }) {
   const q = useLoad(() => api<{ title: string; summary?: string; body?: string; updatedAt?: number }>(`/support/help/${encodeURIComponent(slug)}?module=glow&platform=web`), [slug]);
   return (
     <section data-mscreen="Article" className="page narrow">
-      <p><a href="#/learn">← All guides</a></p>
+      <p><a href="#/learn" className="back-link"><Icon name="back" size={14} /> All guides</a></p>
       {q.error ? <ErrorBox error={q.error} retry={q.reload} /> : !q.data ? <Loading rows={6} label="Loading guide" /> : <article className="card">
         <h1>{q.data.title}</h1>
         {q.data.summary ? <p className="muted">{q.data.summary}</p> : null}

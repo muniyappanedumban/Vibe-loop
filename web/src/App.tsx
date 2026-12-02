@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Icon } from './icons';
 import { api, getToken, rupees, setToken, type Advertiser } from './api';
 import { useRoute } from './router';
 import { Learn } from './learn';
@@ -89,7 +90,7 @@ function Workspace() {
     <div className="shell">
       <a className="skip" href="#main">Skip to content</a>
       <header className="top">
-        <button className="btn btn--icon menu-btn" aria-expanded={menu} aria-controls="nav" onClick={() => setMenu(!menu)} aria-label="Menu">☰</button>
+        <button className="btn btn--icon menu-btn" aria-expanded={menu} aria-controls="nav" onClick={() => setMenu(!menu)} aria-label="Menu"><Icon name="menu" size={20} /></button>
         <span className="brand">{looks && <Logo />}<span>Glow <b>Adworks</b></span></span>
         <span className="grow" />
         {acc.data && <span className="muted small biz">{acc.data.businessName}{showSeal(cfg.data?.features, (acc.data as TrustAccount).trustedBusiness) && <> <TrustedSeal /></>}</span>}
