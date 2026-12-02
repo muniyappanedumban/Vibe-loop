@@ -1,5 +1,6 @@
 import { Fragment, createContext, useContext, useEffect, useMemo, useReducer, useState } from 'react';
 import { MADE_BY } from './madeBy';
+import { featureOn, registryDefaults, type RegRow } from './switchState';
 import { PendingPlans } from './pages/PriceParts';
 import { Blueprint } from './pages/Blueprint';
 import { KycDesk } from './pages/KycDesk';
@@ -1246,7 +1247,7 @@ const CFG_DEFAULTS: J = {
   // V2 §0.2 tab sets (vlq #350), used only while features.navV2 is on
   navV2: { social: navDef([['Today', 'Today', 'home'], ['Explore', 'Explore', 'compass'], ['Create', 'Create', 'plus'], ['Spaces', 'Nooks', 'town'], ['Me', 'Me', 'user']]),
     chat: navDef([['Inbox', 'Inbox', 'message'], ['Rooms', 'Rooms', 'town'], ['Work', 'Work', 'users'], ['VaultTab', 'Vault', 'sparkle'], ['HushMe', 'Me', 'user']]) },
-  screens: {}, features: Object.fromEntries(FEATURE_KEYS.map(k => [k, true])),
+  screens: {}, features: {},   // R94 J3v2: never seeded ON; useLayerEditor fills them from the server registry's defaults
   limits: { maxAccounts: 5, maxGroupSize: 50, statusHours: 24, editWindowMin: 15, undoWindowMin: 60 }, fees: { platformFee: 0.08 }, languages: { strings: {} }, moduleNames: { social: 'Glow', chat: 'Hush' },
 };
 type ThemeMod = Record<string, string>;
@@ -1303,13 +1304,15 @@ function useLayerEditor() {
   const zones = useApi<Record<string, Zone>>('/admin/zones');
   const slabs = useApi<Slab[]>('/admin/slabs');
   const langs = useApi<Langs>('/admin/languages');
+  const reg = useApi<RegRow[]>('/admin/features/registry');       // R94 J3v2: what an unset feature really is (its code default, mostly OFF)
+  const defaults = useMemo(() => ({ ...CFG_DEFAULTS, features: registryDefaults(reg.data) }), [reg.data]);
   const savedStr = JSON.stringify(lr.data?.layers[layer] ?? {});
   const [draft, setDraft] = useState<J>({});
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => { setDraft(JSON.parse(savedStr)); setErr(null); }, [savedStr, layer]);
   const exists = !!lr.data && layer in lr.data.layers;
   const isLang = layer.startsWith('lang:');
-  const inherited = layer === 'base' ? CFG_DEFAULTS : cfgMerge(CFG_DEFAULTS, lr.data?.layers.base ?? {});
+  const inherited = layer === 'base' ? defaults : cfgMerge(defaults, lr.data?.layers.base ?? {});
   const eff = withLabels(cfgMerge(inherited, draft));
   const upd = (f: (d: J) => void) => setDraft((d: J) => { const n = clone(d); f(n); return n; });
   const dirty = JSON.stringify(draft) !== savedStr;
@@ -1317,7 +1320,7 @@ function useLayerEditor() {
     undefined, r => { setErr(null); toast(`Saved layer ${layer} · config v${r.version}`); lr.reload(); });
   const remove = () => run(() => api<{ version: number }>(`/admin/config/${encodeURIComponent(layer)}`, { method: 'DELETE' }).catch(e => { setErr((e as Error).message); throw e; }),
     undefined, r => { toast(`Deleted layer ${layer} · config v${r.version}`); lr.reload(); });
-  return { layer, lr, zones, slabs, langs, draft, setDraft, upd, dirty, err, save, remove, discard: () => { setDraft(JSON.parse(savedStr)); setErr(null); }, exists, isLang, inherited, eff, busy, rs: [lr, zones, slabs, langs] as Res<unknown>[] };
+  return { layer, lr, zones, slabs, langs, draft, setDraft, upd, dirty, err, save, remove, discard: () => { setDraft(JSON.parse(savedStr)); setErr(null); }, exists, isLang, inherited, eff, busy, rs: [lr, zones, slabs, langs, reg] as Res<unknown>[] };
 }
 type LE = ReturnType<typeof useLayerEditor>;
 
@@ -1521,8 +1524,8 @@ function LimitsPage() {
   return <Gate rs={e.rs}>{() => <>
     <LayerBar e={e} note="Feature switches turn whole capabilities off (API enforces payouts, towns and statuses). Limits and fees are numbers the app and API read from the resolved config." />
     <div className="grid g2">
-      <Card title="Feature switches" extra={<Pill tone="red">{FEATURE_KEYS.filter(k => e.eff.features[k] === false).length} off</Pill>}>
-        {FEATURE_KEYS.map(k => { const on = e.eff.features[k] !== false; const set = e.draft.features && k in e.draft.features;
+      <Card title="Feature switches" extra={<Pill tone="red">{FEATURE_KEYS.filter(k => e.eff.features[k] !== true).length} off</Pill>}>
+        {FEATURE_KEYS.map(k => { const on = e.eff.features[k] === true; const set = e.draft.features && k in e.draft.features;
           return <div key={k} className="frow" data-feature={k}><div className="grow"><b>{FEATURE_DESC[k]}</b><code>features.{k}</code></div><Src set={!!set} />
             {set && <button className="iconbtn sm" aria-label={'Clear ' + k} onClick={() => e.upd(d => { delete d.features[k]; })}><Icon name="x" size={13} /></button>}
             <Toggle label={k} on={on} disabled={e.isLang} onClick={() => e.upd(d => { d.features = { ...(d.features ?? {}), [k]: !on }; })} /></div>; })}
@@ -3035,10 +3038,11 @@ function ItemsEditor({ kind, items, set }: { kind: string; items: PageItem[]; se
 function useFeatureSwitches() {
   const layers = useApi<LayersRes>('/admin/config/layers');
   const { run, busy } = useAct();
+  const reg = useApi<RegRow[]>('/admin/features/registry');
   const base = layers.data?.layers.base ?? {};
-  const on = (k: string) => base.features?.[k] !== false;
+  const on = (k: string) => featureOn(base.features?.[k], k, reg.data);     // unset = the registry default, never assumed ON (R94 J3v2)
   const flip = (k: string, label: string) => run(() => api('/admin/config/base', { method: 'PUT', body: { ...base, features: { ...(base.features ?? {}), [k]: !on(k) } } }), `${label} ${on(k) ? 'switched off' : 'switched on'} for everyone`, layers.reload);
-  const sw = (k: string, label: string) => <span className="row fsw"><span className="small muted">{label}</span><Toggle label={label} on={on(k)} onClick={() => flip(k, label)} disabled={busy || !layers.data} /></span>;
+  const sw = (k: string, label: string) => <span className="row fsw"><span className="small muted">{label}</span><Toggle label={label} on={on(k)} onClick={() => flip(k, label)} disabled={busy || !layers.data || !reg.data} /></span>;
   return { layers, on, sw, base };
 }
 

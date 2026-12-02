@@ -96,7 +96,7 @@ export function UserAppSettingsPage() {
         {!t && mod === 'global' && <DefaultLanguage />}
       </Card>
       {!t && related.length > 0 && <Card title={`Related ${MOD_LABEL[mod]} switches`} extra={<a href="#/switches" className="linkbtn">All switches →</a>}>
-        {related.map(k => { const on = eff.features?.[k] !== false; const set = e.draft.features && k in e.draft.features;
+        {related.map(k => { const on = eff.features?.[k] === true; const set = e.draft.features && k in e.draft.features;
           return <div key={k} className="frow" data-feature={k}><div className="grow"><b>{FEATURE_DESC[k] ?? k}</b> <code>features.{k}</code></div>
             {set ? <Pill tone="violet">this layer</Pill> : <Pill tone="gray">inherited</Pill>}
             <Toggle label={k} on={on} disabled={e.isLang} onClick={() => e.upd(d => { d.features = { ...(d.features ?? {}), [k]: !on }; })} /></div>; })}

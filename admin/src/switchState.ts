@@ -17,3 +17,9 @@ export function featureOn(v: unknown, k: string, reg: RegRow[] | null | undefine
   if (typeof v === 'boolean') return v;
   return reg?.find(r => r.key === k)?.default === true;
 }
+
+/** The features part of the admin's config defaults, from the server registry: every plain key at its code default. Unknown keys stay
+ *  unset (= OFF by featureOn). Was every FEATURE_KEYS key seeded true, which showed OFF switches as ON (R94 J3v2). */
+export function registryDefaults(reg: RegRow[] | null | undefined): Record<string, boolean> {
+  return Object.fromEntries((reg ?? []).filter(r => isPlainKey(r.key)).map(r => [r.key, r.default === true]));
+}

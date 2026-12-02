@@ -34,3 +34,22 @@ test('the page uses them (not eff !== false)', () => {
   assert.ok(page.includes("useApi<RegRow[]>('/admin/features/registry')") && page.includes('featureKeys(') && page.includes('featureOn('));
   assert.ok(!/isOn = \(r: Row\) => e\.eff\[r\.sec\]\?\.\[r\.k\] !== false;/.test(page));
 });
+
+// R94 J3v2 (vibeloop9): the helper was right but the page never reached it: App.tsx CFG_DEFAULTS seeded every feature true, and
+// useLayerEditor inherits from it, so eff.features.chatExport was true on a fresh DB. These read the real App.tsx.
+import { registryDefaults } from '../src/switchState.ts';
+test('J3v2: the admin config defaults never seed a feature ON; base inherits the registry defaults', () => {
+  const block = app.slice(app.indexOf('const CFG_DEFAULTS: J = {'), app.indexOf('};', app.indexOf('const CFG_DEFAULTS: J = {')));
+  assert.match(block, /features: \{\},/);
+  assert.ok(!/features: Object\.fromEntries\(FEATURE_KEYS\.map\(k => \[k, true\]\)\)/.test(app));
+  assert.ok(app.includes("features: registryDefaults(reg.data)") && app.includes("layer === 'base' ? defaults : cfgMerge(defaults,"));
+  const d = registryDefaults(reg);                          // a fresh DB: nothing saved, no draft
+  for (const k of J3_OFF) { assert.equal(d[k], false, k); assert.equal(featureOn(d[k], k, reg), false, k); }
+  assert.equal(d.someDefaultOn, true);
+});
+
+test('J3v2: no admin page reads an unset feature as ON', () => {
+  const page = readFileSync('src/pages/UserAppSettings.tsx', 'utf8');
+  for (const [name, src] of [['App.tsx', app], ['UserAppSettings.tsx', page]] as const)
+    assert.ok(!/features(\?\.)?\[[a-zA-Z.]+\] !== false/.test(src), `${name} still treats an unset feature as ON`);
+});
