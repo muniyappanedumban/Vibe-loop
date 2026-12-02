@@ -66,17 +66,28 @@ def test_break_glass(client, admin):
 def test_r136_scope_fields_apply_only_while_switched_on(client, admin):
     """R136 item 6: read-only, prepare-not-approve, money, export, campaigns and an end date; nothing changes while features.staff_scopes is OFF."""
     h, uid = staff(client, "u1@demo.vibeloop.app", "super_admin")
-    assert client.put(f"/admin/staff/{uid}/scope", headers=admin, json={"readOnly": True, "reason": "audit week", "campaignIds": ["c1"]}).status_code == 200
+    assert client.put(f"/admin/staff/{uid}/scope", headers=admin, json={"readOnly": True, "moneyVisible": False, "export": False, "reason": "audit week", "campaignIds": ["c1"]}).status_code == 200
     assert client.get("/admin/money/settings", headers=h).status_code == 200          # switch OFF: today's behaviour
     b = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base", {})
     cfg(client, admin, {**b, "features": {**(b.get("features") or {}), "staff_scopes": True}})
     assert "money" in client.get("/admin/money/settings", headers=h).json()["detail"]                          # money not visible
     assert "read-only" in client.put("/admin/config/base", headers=h, json=b).json()["detail"]                  # read-only
     assert "export" in client.get("/admin/money/orders.csv", headers=h).json()["detail"]
-    client.put(f"/admin/staff/{uid}/scope", headers=admin, json={"reason": "prep only", "moneyVisible": True})
+    client.put(f"/admin/staff/{uid}/scope", headers=admin, json={"reason": "prep only", "moneyVisible": True, "canApprove": False})
     assert "approve" in client.post("/admin/approvals/requests/x/approve", headers=h, json={}).json()["detail"]   # can prepare, not approve
+    assert "approve" in client.post("/admin/payouts/x/decide", headers=h, json={}).json().get("detail", "")         # /decide counts as approving (vibeloop2 MED-1)
     assert client.get("/admin/money/settings", headers=h).status_code == 200
     with SessionLocal() as db:
         r = db.get(M.KV, ("staff_scope", uid)); r.value = {**r.value, "endsAt": 1}; db.commit()
     assert "ended" in client.get("/admin/users", headers=h).json()["detail"]
     assert client.put(f"/admin/staff/{uid}/scope", headers=h, json={"reason": "self", "readOnly": False}).status_code == 403   # nobody sets their own
+
+
+def test_r136_old_zone_rows_keep_todays_rights_when_switched_on(client, admin):
+    """vibeloop2 MED-2: an EM-19 zones-only scope must not lose approve, money or export when staff_scopes goes ON."""
+    h, uid = staff(client, "u1@demo.vibeloop.app", "super_admin")
+    with SessionLocal() as db: db.merge(M.KV(ns="staff_scope", key=uid, value={"modules": [], "zones": ["TN"]})); db.commit()
+    b = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base", {})
+    cfg(client, admin, {**b, "features": {**(b.get("features") or {}), "staff_scopes": True}})
+    assert client.get("/admin/money/settings", headers=h).status_code == 200
+    assert client.get("/admin/money/orders.csv", headers=h).status_code != 403

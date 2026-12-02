@@ -35,7 +35,7 @@ def _setting(db: Session, key: str):
     from .user_app import setting
     return setting(db, key)
 
-SCOPE_EXTRA = {"campaignIds": [], "readOnly": False, "draftOnly": False, "canApprove": False, "moneyVisible": False, "export": False, "endsAt": None}
+SCOPE_EXTRA = {"campaignIds": [], "readOnly": None, "draftOnly": None, "canApprove": None, "moneyVisible": None, "export": None, "endsAt": None}   # None = as today (vibeloop2 MED-2)
 
 def scope(db: Session, uid: str) -> dict:
     """modules/zones (EM-19, always enforced) + R136 item 6 fields, enforced only while features.staff_scopes is ON (missing = today)."""
@@ -46,7 +46,7 @@ def scopes_on(db: Session) -> bool:
     from .realtime import feature
     return feature(db, None, "staff_scopes") is True
 
-APPROVE_TAILS = ("/approve", "/publish", "/send", "/release", "/resume")
+APPROVE_TAILS = ("/approve", "/publish", "/send", "/release", "/resume", "/decide", "/verify", "/review", "/action")   # plus perm keys .approve (vibeloop2 MED-1)
 EXPORT_MARKS = ("/export", ".csv", "/download")
 
 def enforce_scope(db: Session, u: M.User, request: Request, key: str | None) -> None:
@@ -57,12 +57,15 @@ def enforce_scope(db: Session, u: M.User, request: Request, key: str | None) -> 
     from .route_path import route_path
     path, write = route_path(request.scope), request.method not in ("GET", "HEAD")
     if sc["endsAt"] and M.now_ms() >= int(sc["endsAt"]): raise HTTPException(403, "Your admin access has ended")
-    if sc["readOnly"] and write: raise HTTPException(403, "Your admin access is read-only")
-    if write and path.endswith(APPROVE_TAILS) and (sc["draftOnly"] or not sc["canApprove"]): raise HTTPException(403, "Your admin access can prepare but not approve or publish")
-    if any(m in path for m in EXPORT_MARKS) and not sc["export"]: raise HTTPException(403, "Your admin access can't export")
+    # only an explicit setting limits; a missing one (older EM-19 zone/module rows) means as today
+    if sc["readOnly"] is True and write: raise HTTPException(403, "Your admin access is read-only")
+    approving = write and (path.endswith(APPROVE_TAILS) or (key or "").endswith((".approve", ".publish")))
+    if approving and (sc["draftOnly"] is True or sc["canApprove"] is False): raise HTTPException(403, "Your admin access can prepare but not approve or publish")
+    exporting = any(m in path for m in EXPORT_MARKS) or (key or "").endswith(".export")
+    if exporting and sc["export"] is False: raise HTTPException(403, "Your admin access can't export")
     from .perms import MONEY_AREAS
-    if key and key.split(".")[0] in MONEY_AREAS and not sc["moneyVisible"]: raise HTTPException(403, "Your admin access doesn't include money")
-    cid = request.path_params.get("cid")
+    if key and key.split(".")[0] in MONEY_AREAS and sc["moneyVisible"] is False: raise HTTPException(403, "Your admin access doesn't include money")
+    cid = next((str(v) for k, v in request.path_params.items() if k in ("cid", "campaign_id", "campaignId")), None)
     if sc["campaignIds"] and cid and "/campaigns/" in path and cid not in sc["campaignIds"]: raise HTTPException(403, "Your admin access doesn't cover this campaign")
 
 def staff_zones(db: Session, u: M.User) -> list[str] | None:
@@ -116,8 +119,8 @@ class ScopeIn(BaseModel):
     modules: list[str] = Field(default_factory=list, max_length=2); zones: list[str] = Field(default_factory=list, max_length=60)
     reason: str = Field(min_length=3, max_length=300)
     # R136 item 6 (enforced while features.staff_scopes is ON)
-    campaignIds: list[str] = Field(default_factory=list, max_length=200); readOnly: bool = False; draftOnly: bool = False; canApprove: bool = False
-    moneyVisible: bool = False; export: bool = False; endsAt: int | None = Field(default=None, ge=0)
+    campaignIds: list[str] = Field(default_factory=list, max_length=200); readOnly: bool | None = None; draftOnly: bool | None = None; canApprove: bool | None = None
+    moneyVisible: bool | None = None; export: bool | None = None; endsAt: int | None = Field(default=None, ge=0)   # None = as today
 
 @router.get("/admin/staff/{uid}/scope")
 def get_scope(uid: str, u: M.User = Depends(perm("security")), db: Session = Depends(get_db)):
@@ -136,7 +139,7 @@ def put_scope(uid: str, b: ScopeIn, u: M.User = Depends(perm("security")), db: S
     if t.id == u.id: raise HTTPException(403, "Somebody else sets your own access")
     before = scope(db, uid); before.pop("set", None)
     val = {"modules": sorted(set(b.modules)), "zones": zones, "campaignIds": sorted({c.strip() for c in b.campaignIds if c.strip()})[:200], "readOnly": b.readOnly,
-           "draftOnly": b.draftOnly, "canApprove": b.canApprove and not b.draftOnly and not b.readOnly, "moneyVisible": b.moneyVisible, "export": b.export, "endsAt": b.endsAt}
+           "draftOnly": b.draftOnly, "canApprove": False if (b.draftOnly or b.readOnly) else b.canApprove, "moneyVisible": b.moneyVisible, "export": b.export, "endsAt": b.endsAt}
     from .kvutil import kv_put
     kv_put(db, SCOPE_NS, uid, val)
     audit(db, u.handle, "staff.scope", f"{t.handle} {before} → {val} · {b.reason[:120]}"); db.commit()
