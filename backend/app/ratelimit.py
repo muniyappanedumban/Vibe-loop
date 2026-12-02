@@ -143,15 +143,28 @@ def client_ip(req: Request) -> str:
 ADMIN_KEYS = {"react": ("limits.reactRatePerUser10m", "limits.reactRatePerIp10m"), "edge": ("limits.edgeRatePerUser10m", "limits.edgeRatePerIp10m")}   # R96: admin keys win
 
 
+def rate_keys(bucket: str) -> tuple[str, str]:
+    """R96 write-rate table: every bucket's admin keys (edge/react keep their earlier names)."""
+    return ADMIN_KEYS.get(bucket) or (f"limits.rate.{bucket}.perUser", f"limits.rate.{bucket}.perIp")
+
+
+def rate_range(bucket: str) -> tuple[tuple[int, int], tuple[int, int]]:
+    """Security floor and ceiling around the code default, so an admin can tune but never switch a limit off or lock people out:
+    per person d/10 .. d*10, per IP d/10 .. d*100 (shared IPs). Reports never go below the default: reporting harm is never made harder."""
+    if bucket == "react" or bucket == "edge": return (10, 100_000), (100, 10_000_000)      # as set when these keys were made (vibeloop8)
+    pu, pi, _ = WRITE_LIMITS[bucket]
+    return ((pu if bucket == "report" else max(1, pu // 10), pu * 10), (pi if bucket == "report" else max(1, pi // 10), pi * 100))
+
+
 def admin_limits(db, bucket: str, u=None) -> tuple[int, int] | None:
-    """(per person, per IP) from the admin keys of this bucket, clamped to their ranges; None for a bucket without keys."""
-    if bucket not in ADMIN_KEYS: return None
+    """(per person, per IP) from the admin keys of this bucket, clamped to rate_range; the code value when unset or unreadable."""
+    if bucket not in WRITE_LIMITS: return None
     from .user_app import setting
-    pu, pi, _ = WRITE_LIMITS[bucket]; ku, ki = ADMIN_KEYS[bucket]
+    pu, pi, _ = WRITE_LIMITS[bucket]; ku, ki = rate_keys(bucket); (ul, uh), (il, ih) = rate_range(bucket)
     def get(k, d, lo, hi):
         try: return max(lo, min(int(setting(db, k, None) or d), hi))   # base layer only: no per-person config resolve (a follower count) on every like, and no zone a person could move into
         except (TypeError, ValueError): return d
-    return get(ku, pu, 10, 100_000), get(ki, pi, 100, 10_000_000)
+    return get(ku, pu, ul, uh), get(ki, pi, il, ih)
 
 
 def enforce_write(bucket: str, user_id: str, ip: str, db=None, u=None):
@@ -179,8 +192,10 @@ def ip_limit(bucket: str):
 def write_limit(bucket: str):
     """FastAPI dependency: authenticated write endpoint limited per user and per IP. Returns the current user."""
     from .security import current_user
-    def dep(req: Request, u=Depends(current_user)):
-        enforce_write(bucket, u.id, client_ip(req))
+    from .db import get_db
+    WRITE_LIMITS[bucket]   # an unknown bucket fails at import
+    def dep(req: Request, u=Depends(current_user), db=Depends(get_db)):
+        enforce_write(bucket, u.id, client_ip(req), db, u)   # R96: the admin's value for this bucket (clamped), else the code's
         if bucket != "report" and (u.profile or {}).get("teen"):  # DPDP s9: under-18 writes wait for guardian consent (switch on); reporting harm never waits
             from .db import SessionLocal
             from .routes_trust import consent_block

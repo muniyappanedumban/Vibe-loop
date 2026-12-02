@@ -179,6 +179,17 @@ for _n in range(2, 18):  # add-on batches contribute their own switches
     try: SETTINGS += _il.import_module(f".addons.addon_settings_b{_n}", __package__).SETTINGS
     except ModuleNotFoundError: pass
 # R50 Smart Filters, per mode (vibeloop5): a collection shows in Hush / Glow only where that mode has it on (all OFF by default).
+def _rate_settings():
+    """R96 write-rate table (vibeloop2): every write bucket's per-person and per-IP limit is an admin key, kept inside a security floor/ceiling."""
+    from .ratelimit import WRITE_LIMITS, ADMIN_KEYS, rate_keys, rate_range
+    out = []
+    for b, (pu, pi, win) in WRITE_LIMITS.items():
+        if b in ADMIN_KEYS: continue          # edge/react: listed above under their own names
+        ku, ki = rate_keys(b); (ul, uh), (il, ih) = rate_range(b); per = f"{win // 60} min" if win < 3600 else f"{win // 3600} h"
+        out += [_s(ku, "global", f"Rate: {b} per person per {per}", "int", pu, True, "R96 write-rate table: over this a person gets 429. Floor/ceiling keep it from being switched off.", min=ul, max=uh),
+                _s(ki, "global", f"Rate: {b} per IP per {per}", "int", pi, True, "Many people share one IP (college, office, mobile CGNAT): keep high.", min=il, max=ih)]
+    return out
+SETTINGS += _rate_settings()
 SETTINGS += [_s(f"defaults.{m}.smartFilters.{t}", m, f"Smart filters in {m.title()}: {t}", "bool", False, True,
                 "Shown in this mode only while the master and this collection are on too (Admin → Smart Filters).")
              for m in ("hush", "glow") for t in ("smartText", "time", "location", "mood", "weather", "date", "festival")]
