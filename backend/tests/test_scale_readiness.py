@@ -244,6 +244,7 @@ def test_admin_limit_keys_are_clamped():
 
 
 # ---------- (1b) hot WRITES cost the same with more data (vibeloop2: writes weren't measured) ----------
+@SERIAL
 def test_hot_writes_cost_the_same_with_more_followers_and_comments(client, riya):
     """Posting, commenting, reacting and following must not do one query per follower / comment / reaction (fan-out goes to a job, not the request)."""
     from app.ratelimit import limiter
