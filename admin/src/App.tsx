@@ -1238,7 +1238,7 @@ const FEATURE_DESC: Record<string, string> = {
   moodCircle: 'Hush · Mood Circle (choose who sees a Mood, hide from, mute, report)', richReplies: 'Glow · Photo + VibeMoji comments', hoodWatch: 'Hush · Hood Watch (rules, join approvals, mod deletes, ban list)',
   shoppingTags: 'Glow · Shopping tags on Drops (tag your Stash products; needs Stash on)', broadcastChannels: 'Hush · Broadcast channels (one-to-many updates, no ads)',
   searchV2: 'Search v2 (typo-tolerant people, suggestions, history)', highlights: 'Blink archive + Glints', gifLibrary: 'GIFs from uploads (shared pack reviewed first)', blinkStickers: 'Blink stickers (quiz/slider/question/countdown/link)', wellbeing: 'Wellbeing (daily limit, breaks, bedtime, quiet mode)', copyrightFlow: 'Copyright reports + counter-notices', commentsV2: 'Comment edit + pin', notInterested: 'Not interested (feed)', watchEvents: 'View + watch-time tracking', drafts: 'Draft sync', audioPosts: 'Audio posts', sounds: 'Sound library', places: 'Places: location search, map previews, Nearby', orbit: 'Orbit Map: friend location sharing (off until privacy sign-off)',
-  feedDial: 'Glow · Feed Dial (users tune For You: Friends↔Discover, Calm↔Hype)', moodRing: 'Mood Ring (live Mood colours avatar rings)', echoes: 'Glow · Echo (10-second voice reactions on Drops)',
+  feedDial: 'Glow · Feed Dial (users tune For You: Friends to Discover, Calm to Hype)', moodRing: 'Mood Ring (live Mood colours avatar rings)', echoes: 'Glow · Echo (10-second voice reactions on Drops)',
   hiddenVault: 'Hush · Hidden Vault (PIN-locked chats, decoy PIN)', blinkChains: 'Glow · Blink Chains (friends add frames to one group story)', canvasPosts: 'Glow · Canvas posts (audio + caption layers on a Drop)',
   watchParty: 'Hush · Watch-party (watch a Flick together in sync)', personas: 'Personas (public / Inner Circle / work faces)', videoRender: 'Glow · Video render worker (bake trim/speed, faststart, poster frames)', callsV2: 'Hush · Calls v2 (auto-reconnect on network drop, speaker/earpiece, in-call status)', darkroom: 'Glow · Darkroom (crop/rotate/flip, stickers, drawing on posts)', autoCaptions: 'Glow · Auto captions for video Drops (self-hosted whisper.cpp on the render worker; off until CPU is measured)', showNotReady: 'Show "not ready yet" notices (testers only)',
   dswitch: 'Social ⇄ Chat module switch', swipeWorlds: 'Swipe between Social and Chat', chatBubble: 'Floating chat bubble over Glow (off by default — the Glow ⇄ Hush switch is the chat entry)', post2chat: 'Share a post into a chat',
@@ -2115,7 +2115,7 @@ function PlugCard({ p, v: v0, reload }: { p: typeof PLUGS[number]; v?: Plug; rel
     <div className="row mt">
       <button className="btn sm prism" disabled={!dirty || busy} onClick={() => run(() => api('/admin/integrations', { method: 'PUT', body: { [p.k]: d } }), `${p.name} saved`, () => { setD({}); reload(); })}>Save</button>
       <button className="btn sm ghost" disabled={busy} onClick={() => run(() => api<{ ok: boolean; message: string }>(`/admin/integrations/${p.k}/test`, { method: 'POST' }), undefined, setRes)}>Test connection</button>
-      {res && <span className={'small ' + (res.ok ? '' : 'red')} data-test-result>{res.ok ? '✓ ' : '✕ '}{res.message}</span>}
+      {res && <span className={'small ' + (res.ok ? '' : 'red')} data-test-result><Icon name={res.ok ? 'check' : 'x'} size={14} /> {res.message}</span>}
     </div>
   </Card>;
 }
@@ -2341,7 +2341,7 @@ function MemberDrawer({ id, close }: { id: string; close: () => void }) {
   return <div className="drawer-wrap" onClick={close}><aside className="drawer" role="dialog" aria-label="Member details" onClick={e => e.stopPropagation()}>
     <header className="drawer-h"><b>Member</b><button className="iconbtn sm" aria-label="Close" onClick={close}><Icon name="x" size={14} /></button></header>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !m ? <p className="loading">Loading from API…</p> : <>
-      <div className="mhead"><MemberAvatar src={m.avatarSocial ?? m.avatarChat} name={m.name} hue={m.hue} /><div><h3>{m.name}</h3><small>{m.handle} · {m.email}{m.emailVerified ? ' ✓' : ''}{m.phone ? ` · ${m.phone}${m.phoneVerified ? ' ✓' : ' (unverified)'}` : ' · no phone'}</small>
+      <div className="mhead"><MemberAvatar src={m.avatarSocial ?? m.avatarChat} name={m.name} hue={m.hue} /><div><h3>{m.name}</h3><small>{m.handle} · {m.email}{m.emailVerified ? ' (verified)' : ''}{m.phone ? ` · ${m.phone}${m.phoneVerified ? ' (verified)' : ' (unverified)'}` : ' · no phone'}</small>
         <div className="row mt">{m.suspended ? <Pill tone="red">suspended</Pill> : <Pill tone="mint">active</Pill>}<Pill tone="gray">{m.role}</Pill>{m.verified && <Pill tone="violet">verified</Pill>}</div></div></div>
       <div className="mstats">{Object.entries(m.counts).map(([k, v]) => <div key={k}><strong>{v}</strong><span>{k}</span></div>)}</div>
       <h6 className="dsec">Presence</h6>
@@ -2498,7 +2498,7 @@ type AdminSticker = { id: string; kind: string; config: Record<string, any>; sta
 type StickerResp = { userId: string; handle: string; value: Record<string, any>; at: number };
 const STICKER_KINDS = ['', 'quiz', 'slider', 'question', 'countdown', 'link'];
 const stickerSummary = (s: AdminSticker) => { const c = s.config ?? {};
-  if (s.kind === 'quiz') return `${c.prompt || 'Quiz'} — ${(c.options ?? []).map((o: string, i: number) => (i === c.correct ? `✓ ${o}` : o)).join(' / ')}`;
+  if (s.kind === 'quiz') return `${c.prompt || 'Quiz'} — ${(c.options ?? []).map((o: string, i: number) => (i === c.correct ? `${o} (correct)` : o)).join(' / ')}`;
   if (s.kind === 'slider') return `${c.emoji ?? ''} ${c.prompt || 'Slider'}`;
   if (s.kind === 'link') return `${c.label || 'Link'} → ${c.url ?? ''}`;
   if (s.kind === 'countdown') return `${c.prompt || 'Countdown'}${c.endsAt ? ' · ends ' + when(c.endsAt) : ''}`;
@@ -2684,7 +2684,7 @@ function PushPage() {
       <form className="row" onSubmit={e => { e.preventDefault(); run(() => api<{ queued: boolean; tokens: number; message: string }>('/admin/push/test', { method: 'POST', body: { userId: uid.trim() } }), undefined, x => { setRes(x); r.reload(); }); }}>
         <input className="mono" aria-label="User id" value={uid} onChange={e => setUid(e.target.value)} placeholder="User id, e.g. usr_riya" />
         <button className="btn sm prism" disabled={busy || !uid.trim()}>Send test</button>
-        {res && <span className={'small ' + (res.queued ? '' : 'red')} data-test-result>{res.queued ? '✓ ' : '✕ '}{res.message} ({res.tokens} token{res.tokens === 1 ? '' : 's'})</span>}
+        {res && <span className={'small ' + (res.queued ? '' : 'red')} data-test-result><Icon name={res.queued ? 'check' : 'x'} size={14} /> {res.message} ({res.tokens} token{res.tokens === 1 ? '' : 's'})</span>}
       </form></Card>
   </>;
 }
@@ -2790,7 +2790,7 @@ function SideNav({ pages, slug, badge }: { pages: (readonly [string, string])[];
   const ql = f.trim().toLowerCase();
   const shown = pages.filter(([k, l]) => !ql || l.toLowerCase().includes(ql) || k.includes(ql) || (HELP[k] ?? '').toLowerCase().includes(ql));
   const link = ([k, l]: readonly [string, string]) => <span key={k} className="sidenavrow"><a href={'#/' + k} aria-current={k === slug ? 'page' : undefined} className={k === slug ? 'on' : ''}><Icon name={k} /><span>{l}</span>{!!badge[k] && <em>{badge[k]}</em>}</a>
-    <button className="star" onClick={() => toggle(k)} aria-label={(favs.includes(k) ? 'Unstar ' : 'Star ') + l} aria-pressed={favs.includes(k)}>{favs.includes(k) ? '★' : '☆'}</button></span>;
+    <button className="star" onClick={() => toggle(k)} aria-label={(favs.includes(k) ? 'Unstar ' : 'Star ') + l} aria-pressed={favs.includes(k)}><Icon name="star" size={14} filled={favs.includes(k)} /></button></span>;
   const fav = shown.filter(([k]) => favs.includes(k));
   return <nav>
     <input className="navfilter" aria-label="Filter admin pages" placeholder="Find a page…" value={f} onChange={e => setF(e.target.value)} />
