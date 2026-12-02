@@ -2,12 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { registerRootComponent } from 'expo';
 import './src/lib/crash';   // ENT-2: report uncaught errors to /client-errors
 import { loadAppliedTheme, applyTheme } from './src/theme/applyTheme';
+import { dressed, loadDesign } from './src/theme/designs';
 import { loadAppearance, applyAppearance, loadA11y, applyA11y } from './src/theme/appearance';
 
 // Boot: apply the last server theme to the design tokens BEFORE any screen module (and its StyleSheets) loads.
 function Boot() {
   const [App, setApp] = useState<React.ComponentType | null>(null);
-  useEffect(() => { Promise.all([loadAppliedTheme(), loadAppearance(), loadA11y()]).then(([t, m, a]) => { applyTheme(t); applyAppearance(m); applyA11y(a); setApp(() => require('./App').default);
+  useEffect(() => { Promise.all([loadAppliedTheme(), loadAppearance(), loadA11y(), loadDesign()]).then(([t, m, a]) => { applyTheme(dressed(t)); applyAppearance(m); applyA11y(a); setApp(() => require('./App').default);
     // R90: Black needs features.amoledTheme; when the loaded server config has it off, fall back to Dark (reloads once).
     const { useConfig } = require('./src/lib/config'); const { blackFallback, appearanceMode, setAppearance } = require('./src/theme/appearance');
     const check = (st: any) => { const to = blackFallback(appearanceMode(), st.loadedAt ? st.cfg?.features : null); if (to) setAppearance(to); };

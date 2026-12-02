@@ -1256,6 +1256,7 @@ type ThemeMod = Record<string, string>;
 type Preset = ThemeMod & { key: string; default: boolean };
 const THEME_COLORS: Record<string, string[]> = { social: ['primary', 'secondary', 'tertiary', 'accent', 'bg', 'surface', 'ink'], chat: ['primary', 'secondary', 'accent', 'bg', 'surface', 'ink'] };
 /** Mirrors THEME_PRESETS defaults in backend/app/config_resolver.py (base theme). */
+CFG_DEFAULTS.designs = { stage: false, aura: false, default: 'stage', userChoice: true };
 CFG_DEFAULTS.theme = {
   social: { preset: 'studio', primary: '#5B4CF5', secondary: '#7C6CFF', tertiary: '#A99BFF', accent: '#D4FF3F', bg: '#F5F5F7', surface: '#FFFFFF', ink: '#0A0A0F', navStyle: 'pill', radius: 'soft', density: 'comfy' },
   chat: { preset: 'mono', primary: '#0D9488', secondary: '#0EA5A0', accent: '#FF6B4A', bg: '#F3F6F6', surface: '#FFFFFF', ink: '#0B1416', navStyle: 'dock', radius: 'soft', density: 'comfy' },
@@ -1444,8 +1445,22 @@ function ThemesPage() {
   const pr = useApi<Record<string, Preset[]>>('/admin/theme/presets');
   return <Gate rs={[...e.rs, pr]}>{() => <>
     <LayerBar e={e} note={e.isLang ? 'Language layers cannot change the theme — pick base, a country, zone or slab.' : 'Picking a preset saves the preset name; colour and style edits are saved on top of it. Contrast (ink on bg) must be at least 4.5:1.'} />
+    <DesignsCard e={e} />
     <div className="grid g2">{MODS.map(m => <ThemeModule key={m} e={e} mod={m} presets={pr.data![m]} />)}</div>
   </>}</Gate>;
+}
+
+/** Stage and Aura (backend/app/designs.py). Both off = the presets below. */
+function DesignsCard({ e }: { e: LE }) {
+  const own: J = e.draft.designs ?? {}; const eff: J = { ...CFG_DEFAULTS.designs, ...(e.inherited.designs ?? {}), ...own }; const dis = e.isLang;
+  const set = (k: string, v: boolean | string) => e.upd(d => { d.designs = { ...(d.designs ?? {}), [k]: v }; });
+  const both = eff.stage && eff.aura;
+  return <Card title="App designs" extra={<Src set={!!e.draft.designs} />}>
+    {(['stage', 'aura'] as const).map(k => <label key={k} className="row"><input type="checkbox" checked={!!eff[k]} disabled={dis} onChange={x => set(k, x.target.checked)} /> {cap(k)}</label>)}
+    <label className="row"><input type="checkbox" checked={!!eff.userChoice} disabled={dis || !both} onChange={x => set('userChoice', x.target.checked)} /> People may choose between them</label>
+    <label className="row">Default <select value={eff.default} disabled={dis || !both} onChange={x => set('default', x.target.value)}><option value="stage">Stage</option><option value="aura">Aura</option></select></label>
+    <p className="small">{eff.stage || eff.aura ? 'A design replaces the preset colours below in the app.' : 'Both off: the app keeps the presets below.'}</p>
+  </Card>;
 }
 function ThemeModule({ e, mod, presets }: { e: LE; mod: typeof MODS[number]; presets: Preset[] }) {
   const own: ThemeMod | undefined = e.draft.theme?.[mod];

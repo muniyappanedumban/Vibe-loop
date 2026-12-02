@@ -34,6 +34,8 @@ export function applyAppearance(m: AppearanceMode = current) {
   for (const k of ['small', 'tiny'] as const) (T[k] as any).color = C.inkSoft;
   Object.assign(CC, { bg: '#0A1418', surface: '#13222A', ink: '#E8F1F3', ink2: '#D2E0E3', inkSoft: '#93A6AD', line: '#25363D', track: '#1E2E34',
     tealSoft: '#16283A', aquaSoft: '#0F2E31', coralSoft: '#3A2219', sunSoft: '#0F2F2C', moneySoft: '#113322', money: '#3CCB86', them: '#1B2C33', me: '#E8F1F3' });
+  try { const { TOKENS } = require('./applyTheme'); const d = TOKENS.chat?.dark ?? {}; const H = /^#[0-9a-fA-F]{6}$/;
+    for (const [k, v] of [['bg', d.bg], ['surface', d.card ?? d.surface], ['ink', d.ink], ['line', d.border]] as const) if (H.test(v ?? '')) (CC as any)[k] = v; } catch {}
   // R90 AMOLED: true black behind everything (saves battery on OLED screens); cards stay a step lighter so edges still show.
   if (m === 'black') { Object.assign(C, AMOLED.C); Object.assign(CC, AMOLED.CC); }
 }
