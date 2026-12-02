@@ -1,0 +1,185 @@
+"""R112 + R124 (vibeloop1, 4 Dec): a motion that is ON by default must be wired, i.e. its key is used somewhere in app, web, landing or
+admin code. A key that's ON but used nowhere can't play and can't be proven, so it goes OFF (the 14 "not wired" keys did, 4 Dec).
+AUDIT_PENDING: default-ON keys of today's running app that aren't referenced by their literal key yet. vibeloop1 kept them ON until
+vibeloop7's headless audit. The list may only shrink: each one gets wired or audited, or goes OFF. Nothing new may join it."""
+import json, pathlib, re, subprocess
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+CAT = json.loads((ROOT / "backend/app/data/motion_catalogue.json").read_text())
+AUDIT_PENDING = frozenset([
+    'admin.approval_queue',
+    'admin.card_frames',
+    'admin.dashboard_numbers',
+    'admin.error_field',
+    'admin.preview_frame',
+    'admin.publish',
+    'admin.rollback',
+    'admin.save',
+    'admin.splash_art',
+    'admin.upload_artwork',
+    'both.answer_reveal',
+    'both.appearance',
+    'both.apply_sent',
+    'both.checkout_open',
+    'both.credits_balance',
+    'both.data_saver',
+    'both.excel_pdf_export_done',
+    'both.hand_off_to_a_person',
+    'both.interview_booked',
+    'both.job_post_live',
+    'both.keyboard_look',
+    'both.launch_logo',
+    'both.lead_to_group',
+    'both.maintenance_screen',
+    'both.meeting_link',
+    'both.quote_expiry',
+    'both.storage_cleanup',
+    'both.tab_change',
+    'both.thinking',
+    'both.update_required',
+    'both.verified_company',
+    'both.wallpaper_pick',
+    'glow.add_blink',
+    'glow.blink_countdown',
+    'glow.blink_poll',
+    'glow.blink_posted',
+    'glow.blink_sticker',
+    'glow.camera_shutter',
+    'glow.caption_more',
+    'glow.captions',
+    'glow.carousel_dots',
+    'glow.carousel_swipe',
+    'glow.close_blink',
+    'glow.close_friends_tag',
+    'glow.create_menu',
+    'glow.creator_passport',
+    'glow.draft_saved',
+    'glow.drop_countdown',
+    'glow.drop_reveal',
+    'glow.duet_split',
+    'glow.end_of_live_summary',
+    'glow.experiment_result',
+    'glow.feed_cards',
+    'glow.filter_swipe',
+    'glow.follow_from_flick',
+    'glow.gift_sent',
+    'glow.go_live_countdown',
+    'glow.hashtag_tap',
+    'glow.host_joins_guest',
+    'glow.lens_pick',
+    'glow.lifereel_chapters',
+    'glow.lifereel_intro',
+    'glow.lifereel_share',
+    'glow.like_on_flick',
+    'glow.live_badge_glow',
+    'glow.live_comments',
+    'glow.loading_flick',
+    'glow.loop_progress',
+    'glow.make_button',
+    'glow.mention_tap',
+    'glow.mute_toggle',
+    'glow.new_posts_pill',
+    'glow.next_blink',
+    'glow.open_blink',
+    'glow.passport_qr',
+    'glow.pause',
+    'glow.pinned_comment',
+    'glow.poll_winner',
+    'glow.progress_bars',
+    'glow.promo_banner',
+    'glow.publish',
+    'glow.quick_reactions',
+    'glow.release_notes',
+    'glow.remix_button',
+    'glow.reply_bar',
+    'glow.schedule_post',
+    'glow.scrub',
+    'glow.seen_ring',
+    'glow.share_sheet',
+    'glow.sound_tag',
+    'glow.sticker_drop',
+    'glow.swipe_next',
+    'glow.text_tool',
+    'glow.trim_handles',
+    'glow.unseen_ring',
+    'glow.upload_progress',
+    'glow.viewer_count',
+    'glow.viewers_list',
+    'hush.archive',
+    'hush.call_ended',
+    'hush.call_log',
+    'hush.camera_flip',
+    'hush.capture',
+    'hush.chat_open',
+    'hush.connected',
+    'hush.contact_card',
+    'hush.decision_tap',
+    'hush.delete_for_all',
+    'hush.edit_message',
+    'hush.event_countdown',
+    'hush.event_reminder',
+    'hush.expiry',
+    'hush.file_upload',
+    'hush.folders_tabs',
+    'hush.forward',
+    'hush.friend_arrives',
+    'hush.gallery_picker',
+    'hush.group_slow_mode',
+    'hush.id_card',
+    'hush.incoming_call',
+    'hush.link_preview',
+    'hush.live_pin',
+    'hush.location_message',
+    'hush.long_press_menu',
+    'hush.magic_filter_swipe',
+    'hush.moment_opened',
+    'hush.moment_reply',
+    'hush.moment_sent',
+    'hush.mute_in_call',
+    'hush.mystery_drop',
+    'hush.photo_send',
+    'hush.quoted_reply',
+    'hush.raise_hand',
+    'hush.reply_swipe',
+    'hush.requests',
+    'hush.ringing_out',
+    'hush.rsvp',
+    'hush.scanner',
+    'hush.search_chats',
+    'hush.send_later',
+    'hush.share_timer',
+    'hush.stop_sharing',
+    'hush.swipe_actions',
+    'hush.together_timer',
+    'hush.view_once',
+    'hush.voice_playback',
+    'hush.voice_record',
+    'hush.vote_results',
+    'hush.zap_open'])
+
+
+def _used() -> set[str]:
+    out = subprocess.run(["git", "grep", "-h", "-I", "-o", "-E", r"[a-z]+\.[a-z0-9_]+", "--", "mobile/src", "web/src", "landing/src", "admin/src",
+                          ":!*atalogue*.json", ":!*na.json"], cwd=ROOT, capture_output=True, text=True).stdout
+    return set(out.split())
+
+
+def test_mirror_is_identical():
+    assert json.loads((ROOT / "mobile/src/lib/motionCatalogue.json").read_text()) == CAT
+
+
+def test_default_on_is_wired_or_audit_pending():
+    used = _used(); on = {r["key"] for r in CAT if r["default"]}
+    assert used, "git grep found no code: run from a checkout"
+    assert sorted(on - used - AUDIT_PENDING) == [], "default ON but used nowhere: wire it or set default false"
+
+
+def test_audit_pending_only_shrinks():
+    used = _used(); on = {r["key"] for r in CAT if r["default"]}
+    assert sorted(AUDIT_PENDING - on) == [], "now OFF: take it off AUDIT_PENDING"
+    assert sorted(AUDIT_PENDING & used) == [], "now wired: take it off AUDIT_PENDING"
+
+
+def test_the_14_not_wired_are_off():
+    off = {r["key"] for r in CAT if not r["default"]}
+    assert {'glow.sponsored_label', 'glow.ad_card_cta', 'glow.ads_manager_kpis', 'glow.budget_slider', 'glow.campaign_live', 'glow.lead_arrives', 'glow.wallet_top_up', 'glow.pay_with_upi', 'both.hero', 'both.campaign_wizard_steps', 'both.upi_qr', 'both.plan_cards', 'both.sign_in', 'both.help_search_public'} <= off
