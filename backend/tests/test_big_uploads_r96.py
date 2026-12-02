@@ -74,18 +74,26 @@ def test_open_sessions_and_transfer_files_are_admin_keys(client, riya, admin, mo
     r = client.post("/transfers", headers=riya, json={"name": "x", "files": files}); assert r.status_code == 400 and "up to 2" in r.json()["detail"]
 
 
-def test_upload_max_differs_by_role_and_person_through_the_layers(client, admin):
-    """R96 gap 2 (vibeloop1): the admin max follows the config layers — a role layer (e.g. creators) and a per-person layer —
-    while everyone else keeps the base value. Not covered here: a per-plan or per-Hush/Glow value (no such layer exists; see the report)."""
+def test_upload_max_follows_role_plan_and_mode_layers(client, admin, monkeypatch):
+    """R96 (vibeloop1's decision): base < … < role < plan < mode; nobody without a plan or mode value sees a change. A person's own layer
+    may only turn things off (config_resolver.validate_layer), so it cannot raise or set a limit."""
     from app.db import SessionLocal
     from app import models as M, transfer_limits as TL
+    from app.config_resolver import forget_plan
     GB = 1024 ** 3
-    assert client.put("/admin/config/base", headers=admin, json={"limits": {"uploadMaxBytes": 5 * GB}}).status_code == 200
-    r = client.put("/admin/config/role:creator", headers=admin, json={"limits": {"uploadMaxBytes": 20 * GB}}); assert r.status_code == 200, r.text
-    r = client.put("/admin/config/user:u3", headers=admin, json={"limits": {"uploadMaxBytes": 8 * GB}}); assert r.status_code == 200, r.text
+    for key, val in (("base", 5), ("role:creator", 20), ("plan:pro_x", 30), ("mode:hush", 40)):
+        r = client.put(f"/admin/config/{key}", headers=admin, json={"limits": {"uploadMaxBytes": val * GB}}); assert r.status_code == 200, (key, r.text)
+    assert client.put("/admin/config/user:u3", headers=admin, json={"limits": {"uploadMaxBytes": 1}}).status_code == 400   # not a person's layer
     with SessionLocal() as db:
-        db.merge(M.User(id="usr_r96creator", email="r96c@t.example", handle="@r96creator", name="c", role="creator", password_hash="!x")); db.commit()
-        caps = lambda uid: TL.caps(db, db.get(M.User, uid))["fileCap"]
-        assert caps("usr_r96creator") == 20 * GB, "role layer"
-        assert caps("u3") == 8 * GB, "person layer"
-        assert caps("u2") == 5 * GB, "base for everyone else"
+        db.merge(M.User(id="usr_r96c", email="r96c@t.example", handle="@r96c", name="c", role="creator", password_hash="!x"))
+        db.merge(M.User(id="usr_r96p", email="r96p@t.example", handle="@r96p", name="p", role="creator", password_hash="!x")); db.flush()
+        db.add(M.Subscription(user_id="usr_r96p", plan_id="pro_x", status="active", renews_at=M.now_ms() + 86_400_000, order_id="t_r96")); db.commit()
+        forget_plan("usr_r96p")
+        cap = lambda uid, mode=None: TL.caps(db, db.get(M.User, uid), mode)["fileCap"]
+        assert cap("u2") == 5 * GB, "base for everyone else"
+        assert cap("usr_r96c") == 20 * GB, "role layer"
+        assert cap("usr_r96p") == 30 * GB, "plan beats role"
+        assert cap("usr_r96p", "hush") == 40 * GB and cap("u2", "hush") == 40 * GB, "mode beats plan and role"
+        assert cap("u2", "glow") == 5 * GB, "a mode without its own layer changes nothing"
+        s = db.scalar(__import__("sqlalchemy").select(M.Subscription).where(M.Subscription.order_id == "t_r96")); s.status = "cancelled"; db.commit()
+        assert cap("usr_r96p") == 20 * GB, "a cancelled plan is gone at once (cache cleared on the write)"

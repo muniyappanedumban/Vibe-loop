@@ -26,10 +26,11 @@ def verified_pro(db: Session, u: M.User) -> bool:
     seat = db.get(M.KV, ("org_seat", u.id))
     return bool(seat and (seat.value or {}).get("active") and (seat.value or {}).get("verified"))
 
-def caps(db: Session, u: M.User) -> dict:
+def caps(db: Session, u: M.User, mode: str | None = None) -> dict:
+    """mode: "hush" | "glow" when the upload says where it is for (R96: an admin may set a different maximum per section)."""
     from .user_app import setting
     pro = verified_pro(db, u)
-    big = int(setting(db, "limits.uploadMaxBytes", u) or 0)
+    big = int(setting(db, "limits.uploadMaxBytes", u, mode) or 0)
     file_cap = big if big > 0 else min(HARD_MAX, int(setting(db, "limits.uploadMaxProMB" if pro else "limits.uploadMaxMB", u)) * MB)
     quota = int(setting(db, "limits.storageQuotaProGB" if pro else "limits.storageQuotaGB", u)) * GB
     used = int(db.scalar(select(func.coalesce(func.sum(M.MediaFile.size), 0)).where(M.MediaFile.owner_id == u.id, M.MediaFile.scan_status != "blocked")) or 0)
@@ -37,9 +38,9 @@ def caps(db: Session, u: M.User) -> dict:
     return {"tier": "verified_professional" if pro else "general", "fileCap": file_cap, "quota": quota, "used": used, "reserved": reserved,
             "available": max(0, quota - used - reserved)}
 
-def check(db: Session, u: M.User, size: int, part_dir: str) -> dict:
+def check(db: Session, u: M.User, size: int, part_dir: str, mode: str | None = None) -> dict:
     """Raise 413/507 when this upload can't start; otherwise return the caps (call inside the transaction that reserves)."""
-    c = caps(db, u)
+    c = caps(db, u, mode)
     if size > c["fileCap"]:
         from .user_app import setting
         pro_cap = min(HARD_MAX, int(setting(db, "limits.uploadMaxProMB", u) or 4000) * MB)   # R96: built from the key, not "4 GB"

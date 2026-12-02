@@ -290,10 +290,10 @@ def limit(db, path: str, default: int, lo: int, hi: int, user=None) -> int:
     except (TypeError, ValueError): return default
 
 
-def setting(db, path: str, user=None):
-    """Resolved value for this user (layers: base → country → zone → slab → lang)."""
+def setting(db, path: str, user=None, mode: str | None = None):
+    """Resolved value for this user (layers: see config_resolver.scope_keys). mode: "hush" | "glow" when the asking surface is known (R96 mode layer)."""
     from .config_resolver import resolve
-    return get(resolve(db, user), path)
+    return get(resolve(db, user, client={"mode": mode} if mode in ("hush", "glow") else None), path)
 
 def deny(code: int, msg: str): raise HTTPException(code, msg)
 
