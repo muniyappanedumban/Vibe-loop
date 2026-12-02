@@ -1,6 +1,6 @@
 """v4 paged feed + comments (paged list, delete, like). /bootstrap stays as is."""
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import select, func, case
 from sqlalchemy.orm import Session
 from .db import get_db
@@ -171,7 +171,8 @@ def delete_comment(cid: str, u: M.User = Depends(current_user), db: Session = De
     db.delete(c); db.commit(); return {"ok": True}
 
 @router.post("/comments/{cid}/like")
-def like_comment(cid: str, u: M.User = Depends(__import__("app.ratelimit", fromlist=["write_limit"]).write_limit("react")), db: Session = Depends(get_db)):
+def like_comment(req: Request, cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .ratelimit import enforce_write, client_ip; enforce_write("react", u.id, client_ip(req))   # counted; guardian consent unchanged
     c = db.get(M.Comment, cid)
     if not c or (c.held and c.by != u.id): raise HTTPException(404, "Comment not found")
     p = viewable_post(db, c.post_id, u); comment_shown(db, c, u)
