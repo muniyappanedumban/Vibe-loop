@@ -177,15 +177,19 @@ def explain(user: str = Query(max_length=40), feature: str = Query(max_length=60
 
 
 @router.get("/admin/access/lookup")
-def lookup(mobile: str = Query(min_length=8, max_length=16), a: M.User = Depends(ADM), db: Session = Depends(get_db)):
+def lookup(mobile: str = Query(min_length=8, max_length=16), a: M.User = Depends(perm("users.read")), db: Session = Depends(get_db)):
     """Finds the account a number belongs to, with what is verified. A mobile number is never an identity on its own."""
     _on(db, a)
+    from .ratelimit import limiter
+    if (ra := limiter.hit(f"access_lookup:{a.id}", 30, 3600)): raise HTTPException(429, {"message": "Too many lookups", "retryAfter": ra})   # vibeloop5 LOW: no enumeration
     try:
         from .pii import phone_is; cond = phone_is(db, mobile)
     except ImportError:
         cond = M.User.phone == "".join(mobile.split())
     u = db.scalar(select(M.User).where(cond).limit(1))
-    audit(db, a.handle, "access.lookup", "mobile"); db.commit()
+    try: from .pii import bidx; tag = (bidx("phone", mobile) or "")[:16]
+    except ImportError: import hashlib; tag = hashlib.sha256(("vl-lookup:" + "".join(mobile.split())).encode()).hexdigest()[:16]
+    audit(db, a.handle, "access.lookup", f"mobile #{tag}"); db.commit()      # traceable without keeping the number
     if not u: return {"found": False}
     return {"found": True, "userId": u.id, "handle": u.handle, "phoneVerified": bool(getattr(u, "phone_verified", False)),
             "note": "A mobile number is not proof of identity; check the account's own verification."}

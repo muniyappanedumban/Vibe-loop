@@ -33,7 +33,7 @@ class WalletEntry(Base):
     prev_balance: Mapped[int] = mapped_column(Integer); new_balance: Mapped[int] = mapped_column(Integer)
     expires_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True); category: Mapped[str | None] = mapped_column(String(40), nullable=True)
     at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
-    __table_args__ = (UniqueConstraint("idem_key", name="uq_wallet_idem"), Index("ix_wallet_user_at", "user_id", "at"))
+    __table_args__ = (UniqueConstraint("user_id", "idem_key", name="uq_wallet_idem"), Index("ix_wallet_user_at", "user_id", "at"))   # vibeloop5 MED-1: per person
 
 
 def balance(db: Session, uid: str) -> int:
@@ -47,7 +47,7 @@ def post(db: Session, uid: str, kind: str, amount: int, reason: str, by: str, id
     if kind not in ("credit", "debit", "expire", "correction"): raise ValueError("kind")
     if not isinstance(amount, int) or isinstance(amount, bool) or amount == 0 or abs(amount) > MAX_AMOUNT: raise HTTPException(400, "Amount must be a whole number of credits")
     if (kind == "credit" and amount < 0) or (kind in ("debit", "expire") and amount > 0): raise HTTPException(400, "Wrong sign for this kind")
-    if (ex := db.scalar(select(WalletEntry).where(WalletEntry.idem_key == idem_key))): return ex       # repeated: nothing new
+    if (ex := db.scalar(select(WalletEntry).where(WalletEntry.user_id == uid, WalletEntry.idem_key == idem_key[:80]))): return ex       # repeated for this person: nothing new
     db.get(M.User, uid, with_for_update=True)                                                         # one writer per person
     prev = balance(db, uid)
     if prev + amount < 0: raise HTTPException(409, "Not enough credits")
@@ -56,7 +56,7 @@ def post(db: Session, uid: str, kind: str, amount: int, reason: str, by: str, id
     try:
         with db.begin_nested(): db.add(e); db.flush()
     except IntegrityError:
-        return db.scalar(select(WalletEntry).where(WalletEntry.idem_key == idem_key))
+        return db.scalar(select(WalletEntry).where(WalletEntry.user_id == uid, WalletEntry.idem_key == idem_key[:80]))
     return e
 
 
@@ -126,9 +126,33 @@ def adjust(uid: str, b: AdjustIn, a: M.User = Depends(FIN), db: Session = Depend
     _on(db, a)
     if uid == a.id: raise HTTPException(403, "Somebody else has to change your own credits")
     if not db.get(M.User, uid): raise HTTPException(404, "Account not found")
-    e = post(db, uid, b.kind, b.amount if b.kind == "credit" else -b.amount, b.reason, a.id, f"adm:{b.idemKey}", expires_at=b.expiresAt, category=b.category)
-    audit(db, a.handle, f"wallet.{b.kind}", f"{uid} {b.amount} {b.reason[:120]}"); db.commit()
+    p = {"uid": uid, "kind": b.kind, "amount": b.amount if b.kind == "credit" else -b.amount, "reason": b.reason, "idem": f"adm:{b.idemKey}",
+         "expiresAt": b.expiresAt, "category": b.category, "by": a.id}
+    if b.amount > _single_max(db):      # vibeloop5 MED-2 / R136: above the limit a second finance person approves (makerchecker)
+        from . import makerchecker as MC
+        if (r := MC.gate(db, a, "adjustment", "wallet.adjust", p, b.amount, f"wallet {b.kind} {b.amount} for {uid}", always=True)): return r
+    e = _apply(db, p, a)
     return {**_ej(e), "balance": e.new_balance}
+
+
+def _single_max(db: Session) -> int:
+    from .user_app import setting
+    return int(setting(db, "limits.walletAdminSingleMax") or 500)
+
+
+def _apply(db: Session, p: dict, approver: M.User) -> WalletEntry:
+    if p["uid"] == approver.id: raise HTTPException(403, "Somebody else has to change your own credits")
+    e = post(db, p["uid"], p["kind"], int(p["amount"]), p["reason"], p["by"], p["idem"], ref=p.get("ref"), expires_at=p.get("expiresAt"), category=p.get("category"))
+    audit(db, approver.handle, f"wallet.{p['kind']}", f"{p['uid']} {p['amount']} {p['reason'][:120]}"); db.commit()
+    return e
+
+
+def _register():
+    from . import makerchecker as MC
+    MC.register("wallet.adjust")(lambda db, p, ap: _ej(_apply(db, p, ap)))
+
+
+_register()
 
 
 class CorrectIn(BaseModel): amount: int = Field(ge=-MAX_AMOUNT, le=MAX_AMOUNT); reason: str = Field(min_length=5, max_length=300); idemKey: str = Field(min_length=8, max_length=80)
@@ -140,8 +164,11 @@ def correct(eid: str, b: CorrectIn, a: M.User = Depends(FIN), db: Session = Depe
     old = db.get(WalletEntry, eid)
     if not old: raise HTTPException(404, "Entry not found")
     if old.user_id == a.id: raise HTTPException(403, "Somebody else has to correct your own credits")
-    e = post(db, old.user_id, "correction", b.amount, f"correction of {eid}: {b.reason}", a.id, f"cor:{b.idemKey}", ref=eid)
-    audit(db, a.handle, "wallet.correct", f"{eid} {b.amount} {b.reason[:120]}"); db.commit()
+    p = {"uid": old.user_id, "kind": "correction", "amount": b.amount, "reason": f"correction of {eid}: {b.reason}", "idem": f"cor:{b.idemKey}", "ref": eid, "by": a.id}
+    if abs(b.amount) > _single_max(db):
+        from . import makerchecker as MC
+        if (r := MC.gate(db, a, "adjustment", "wallet.adjust", p, abs(b.amount), f"wallet correction {b.amount} of {eid}", always=True)): return r
+    e = _apply(db, p, a)
     return {**_ej(e), "balance": e.new_balance}
 
 

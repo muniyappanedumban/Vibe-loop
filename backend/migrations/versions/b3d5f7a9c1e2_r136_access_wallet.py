@@ -26,7 +26,7 @@ def upgrade() -> None:
         sa.Column("amount", sa.Integer(), nullable=False), sa.Column("reason", sa.String(300), nullable=False), sa.Column("by", sa.String(40), nullable=False),
         sa.Column("ref", sa.String(80), nullable=True), sa.Column("idem_key", sa.String(80), nullable=False), sa.Column("prev_balance", sa.Integer(), nullable=False),
         sa.Column("new_balance", sa.Integer(), nullable=False), sa.Column("expires_at", sa.BigInteger(), nullable=True), sa.Column("category", sa.String(40), nullable=True),
-        sa.Column("at", sa.BigInteger(), nullable=False), sa.UniqueConstraint("idem_key", name="uq_wallet_idem"))
+        sa.Column("at", sa.BigInteger(), nullable=False), sa.UniqueConstraint("user_id", "idem_key", name="uq_wallet_idem"))
     op.create_index("ix_wallet_user_at", "wallet_entries", ["user_id", "at"])
 
 

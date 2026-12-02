@@ -102,3 +102,17 @@ def test_spend_only_for_eligible_categories(client, riya, admin, monkeypatch):
     assert client.put("/admin/config/base", headers=admin, json={**cur, "wallet": {"eligible": ["hd_export"]}}).status_code == 200
     from app.cache import cache; cache.clear()
     with SessionLocal() as db: W.spend(db, db.get(M.User, "usr_riya"), 5, "hd_export", "ord1", "s-2"); db.commit(); assert W.balance(db, "usr_riya") == 15
+
+
+def test_the_same_key_for_two_people_credits_both(client, admin, monkeypatch):
+    on(monkeypatch, "wallet")
+    adj = lambda uid: client.post(f"/admin/wallet/{uid}/adjust", headers=admin, json={"kind": "credit", "amount": 10, "reason": "goodwill credit", "idemKey": "refund-0001"})
+    assert adj("u1").json()["balance"] == 10 and adj("u2").json()["balance"] == 10       # vibeloop5 MED-1: per person
+
+
+def test_a_big_adjustment_needs_a_second_person(client, admin, monkeypatch):
+    on(monkeypatch, "wallet")
+    r = client.post("/admin/wallet/u1/adjust", headers=admin, json={"kind": "credit", "amount": 501, "reason": "big goodwill", "idemKey": "big-00001"})
+    assert r.status_code == 202 and r.json()["approvalRequired"]
+    with SessionLocal() as db: assert W.balance(db, "u1") == 0
+    assert client.post("/admin/wallet/u1/adjust", headers=admin, json={"kind": "credit", "amount": 500, "reason": "small goodwill", "idemKey": "small-0001"}).status_code == 200
