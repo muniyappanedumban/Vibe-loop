@@ -5,9 +5,9 @@ from app import models as M
 
 
 def test_catalogue_and_defaults(client):
-    assert len(MC.CATALOGUE) == 948 and len(MC.KEYS) == 948 and len(MC.SLOTS) >= 10
+    assert len(MC.CATALOGUE) == 1158 and len(MC.KEYS) == 1158 and len(MC.SLOTS) >= 10
     c = client.get("/app-config").json()["motion"]
-    assert len(c["places"]) == 948 and c["places"]["admin.festival_header"] is False and c["places"]["glow.like"] is True
+    assert len(c["places"]) == 1158 and c["places"]["admin.festival_header"] is False and c["places"]["glow.like"] is True
 
 
 def test_validation(client, admin):
@@ -71,3 +71,9 @@ def test_r124_master_kill_switch_and_games_area():
     assert MC.DEFAULT["master"] is True and MC.GAMES in MC.AREAS
     assert MC.validate({"master": False, "areas": {"games": False}}) is None
     assert MC.validate({"master": "no"}) is not None and MC.validate({"areas": {"nope": False}}) is not None
+
+
+def test_moments_family_210_keys_all_off():   # R114 port (vibeloop1): the 210 "drawings that move once" kept as catalogue keys, OFF
+    m = [r for r in MC.CATALOGUE if r["key"].startswith("both.moment_")]   # (an older "moments-magic-filters" area exists; these are keyed both.moment_*)
+    assert len(m) == 210 and all(r["default"] is False and r["key"].startswith("both.moment_") for r in m)
+    assert {r["area"] for r in m} == {"moments-onetap", "moments-worthit", "moments-adsloc"}
