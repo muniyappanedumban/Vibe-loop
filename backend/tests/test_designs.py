@@ -123,8 +123,9 @@ def test_buttons_and_primary_text_are_readable_in_light_mode():
 import pytest
 
 
-@pytest.mark.xfail(strict=True, reason="R110 bucket: dark-mode text-primary token not built yet; primary-as-text on the dark ground is 1.6-3.8:1")
-def test_primary_text_in_dark_mode():
+def test_primary_text_in_dark_mode():   # R110 bucket item done: dark-mode text-primary token
     for n, look in D.LOOKS.items():
         for m in ("social", "chat"):
-            t = look[m]; assert R.contrast(t["primary"], t["dark"]["bg"]) >= 4.5, (n, m)
+            dk = look[m]["dark"]; p = dk["primary"]
+            assert R.contrast(p, dk["bg"]) >= 4.5 and R.contrast(p, dk["surface"]) >= 4.5, (n, m)
+            assert R.contrast("#FFFFFF", p) >= 3, (n, m, "white button text, bold/large")

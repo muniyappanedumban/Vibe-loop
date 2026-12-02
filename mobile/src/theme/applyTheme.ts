@@ -13,7 +13,7 @@ export type Tokens = { border?: string; button?: string; buttonInk?: string; car
   type?: { scale?: number; bodySize?: number; headingWeight?: number; bodyWeight?: number };
   sizes?: { icon?: number; cardRadius?: number; buttonRadius?: number; spacing?: number; screenPadding?: number };
   motion?: { enabled?: boolean; durationMs?: number; transition?: string }; variants?: Record<string, string>;
-  dark?: { bg?: string; surface?: string; ink?: string; border?: string; card?: string }; logo?: string; splash?: { text?: string; image?: string; bg?: string } };
+  dark?: { bg?: string; surface?: string; ink?: string; border?: string; card?: string; primary?: string }; logo?: string; splash?: { text?: string; image?: string; bg?: string } };
 export type ModTheme = Tokens & { preset?: string; primary: string; secondary: string; tertiary?: string; accent: string; bg: string; surface: string; ink: string; navStyle: string; radius: 'sharp' | 'soft' | 'round'; density?: 'compact' | 'comfy' };
 export type Theme = { social: ModTheme; chat: ModTheme; hash?: string; campaign?: { key: string; name: string; endAt: number } | null; designs?: Designs | null };
 export const TOKENS: { social: Tokens; chat: Tokens } = { social: {}, chat: {} };  // read by components that use variants/motion/logo

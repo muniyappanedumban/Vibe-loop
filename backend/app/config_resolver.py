@@ -219,8 +219,8 @@ def validate_theme(theme) -> str | None:
                 if not isinstance(v, dict) or any(t2 not in VARIANTS or x not in VARIANTS[t2] for t2, x in v.items()):
                     return "theme." + m + ".variants: " + "; ".join(f"{a}: {'|'.join(sorted(b))}" for a, b in VARIANTS.items())
             elif k == "dark":
-                if not isinstance(v, dict) or set(v) - {"bg", "surface", "ink", "border", "card"} or any(not isinstance(x, str) or not HEX_RE.match(x) for x in v.values()):
-                    return f"theme.{m}.dark: bg, surface, ink, border, card as #RRGGBB"
+                if not isinstance(v, dict) or set(v) - {"bg", "surface", "ink", "border", "card", "primary"} or any(not isinstance(x, str) or not HEX_RE.match(x) for x in v.values()):
+                    return f"theme.{m}.dark: bg, surface, ink, border, card, primary as #RRGGBB"
             elif k == "logo":
                 if not isinstance(v, str) or not MEDIA_URL_RE.match(v): return f"theme.{m}.logo is an uploaded /media file or https URL"
             elif k == "splash":
@@ -239,6 +239,8 @@ def check_contrast(theme) -> str | None:
         d = t.get("dark") or {}
         if d.get("ink") and d.get("bg") and (r := contrast(d["ink"], d["bg"])) < 4.5:
             return f"theme.{m}.dark: text {d['ink']} on {d['bg']} is {r:.2f}:1 — must be at least 4.5:1"
+        if d.get("primary") and d.get("bg") and (r := contrast(d["primary"], d["bg"])) < 4.5:   # R110: the dark-mode text-primary
+            return f"theme.{m}.dark: primary {d['primary']} on {d['bg']} is {r:.2f}:1 — must be at least 4.5:1"
     return None
 DEFAULT_ZONES = {"IN-SOUTH": {"name": "India South", "countries": ["IN"], "states": ["TN", "KA", "KL", "AP", "TS"]},
                  "IN-NORTH": {"name": "India North", "countries": [], "states": ["DL", "UP", "PB", "HR", "RJ"]},

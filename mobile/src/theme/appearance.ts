@@ -36,6 +36,9 @@ export function applyAppearance(m: AppearanceMode = current) {
     tealSoft: '#16283A', aquaSoft: '#0F2E31', coralSoft: '#3A2219', sunSoft: '#0F2F2C', moneySoft: '#113322', money: '#3CCB86', them: '#1B2C33', me: '#E8F1F3' });
   try { const { TOKENS } = require('./applyTheme'); const d = TOKENS.chat?.dark ?? {}; const H = /^#[0-9a-fA-F]{6}$/;
     for (const [k, v] of [['bg', d.bg], ['surface', d.card ?? d.surface], ['ink', d.ink], ['line', d.border]] as const) if (H.test(v ?? '')) (CC as any)[k] = v; } catch {}
+  // R110: the design's dark-mode brand tint (lighter, readable on the dark ground); no dark.primary = nothing changes.
+  try { const { TOKENS } = require('./applyTheme'); const H = /^#[0-9a-fA-F]{6}$/; const sp = TOKENS.social?.dark?.primary, cp = TOKENS.chat?.dark?.primary;
+    if (H.test(sp ?? '')) C.violet = sp; if (H.test(cp ?? '')) CC.teal = cp; } catch {}
   // R90 AMOLED: true black behind everything (saves battery on OLED screens); cards stay a step lighter so edges still show.
   if (m === 'black') { Object.assign(C, AMOLED.C); Object.assign(CC, AMOLED.CC); }
 }

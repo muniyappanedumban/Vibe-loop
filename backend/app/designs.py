@@ -39,6 +39,12 @@ LOOKS = {
              "chat": _t("#1F5F8B", "#0B7A78", "#19A79B", "#EAF4F8", "#FAFDFF", "#10202B", "pill", "#CFE0E8", {**_D_AURA, "bg": "#08141B", "surface": "#14252E", "card": "#14252E", "border": "#2C4450"}, radius="round", type={"headingWeight": 600, "bodyWeight": 400, "scale": 0.97})},
 }
 
+# R110 bucket "dark-mode text-primary": in dark mode the brand colour is drawn a step lighter, so links and highlighted words read
+# at >= 4.5:1 on the dark ground and cards, and white button text stays >= 3:1 (bold/large). Computed per design and tested.
+_DARK_PRIMARY = {("stage", "social"): "#6077EE", ("stage", "chat"): "#3E82D3", ("tiles", "social"): "#6278F1", ("tiles", "chat"): "#5F7AEB",
+                 ("saffron", "social"): "#E64D0E", ("saffron", "chat"): "#129187", ("clean", "social"): "#577DE8", ("clean", "chat"): "#199647",
+                 ("midnight", "social"): "#6575E0", ("midnight", "chat"): "#5679DA", ("aura", "social"): "#8079DE", ("aura", "chat"): "#3190D1"}
+for (_n, _m), _c in _DARK_PRIMARY.items(): LOOKS[_n][_m]["dark"] = {**LOOKS[_n][_m]["dark"], "primary": _c}
 
 def validate(v) -> str | None:
     if v is None: return None
