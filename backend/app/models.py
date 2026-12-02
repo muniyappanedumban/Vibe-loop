@@ -322,6 +322,7 @@ class Conv(Base):
     state: Mapped[dict] = mapped_column(JSON, default=dict)  # {userId: {folder, muted, pinned, locked, theme, request, lastRead}}
     fade_sec: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_by: Mapped[str] = mapped_column(String(40), default=""); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+    last_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)   # R104: newest delivered message (inbox order and paging); None = never since
     module: Mapped[str] = mapped_column(String(8), default="hush", server_default="hush")          # R44: where it was started (badge)
     pair_key: Mapped[str | None] = mapped_column(String(90), nullable=True)           # R44: the one 1:1 chat of two people
     visibility: Mapped[str] = mapped_column(String(10), default="private", server_default="private")  # R44 public groups
