@@ -757,6 +757,7 @@
  "app.components.DesignPicker.aura": "Aura",
  "app.components.DesignPicker.current": "Today",
  "app.components.DesignPicker.design": "Design",
+ "app.components.DesignPicker.saffron": "Saffron",
  "app.components.DesignPicker.stage": "Stage",
  "app.components.DesignPicker.the_look_of_the_whole_app": "The look of the whole app. The app restarts once to apply it.",
  "app.components.DesignPicker.tiles": "Tiles",

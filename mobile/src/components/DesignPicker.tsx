@@ -5,7 +5,7 @@ import { Card, Segmented } from './UI';
 import { useConfig, t as $t } from '../lib/config';
 import { DESIGN_NAMES, design, pickDesign, setDesign, type DesignName } from '../theme/designs';
 
-const NAMES = (): Record<DesignName | 'current', string> => ({ current: $t("app.components.DesignPicker.current", "Today"), stage: $t("app.components.DesignPicker.stage", "Stage"), tiles: $t("app.components.DesignPicker.tiles", "Tiles"), aura: $t("app.components.DesignPicker.aura", "Aura") });
+const NAMES = (): Record<DesignName | 'current', string> => ({ current: $t("app.components.DesignPicker.current", "Today"), stage: $t("app.components.DesignPicker.stage", "Stage"), tiles: $t("app.components.DesignPicker.tiles", "Tiles"), aura: $t("app.components.DesignPicker.aura", "Aura"), saffron: $t("app.components.DesignPicker.saffron", "Saffron") });
 /** Settings → Appearance: shown only while the admin has both designs on and lets people choose. */
 export function DesignPicker() {
   const d = useConfig(s => s.cfg.theme?.designs); const have = DESIGN_NAMES.filter(n => d?.looks?.[n]);

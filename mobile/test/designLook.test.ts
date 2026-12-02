@@ -5,6 +5,6 @@ test('today\'s look adds nothing', () => { assert.equal(cardLook(null, false), n
 test('Stage floats, Tiles is flat, Aura is glass', () => {
   const s = cardLook('stage', false)!, t = cardLook('tiles', false)!, a = cardLook('aura', false)!;
   assert.ok((s.shadowOpacity as number) > 0 && s.borderWidth === 0); assert.equal(t.shadowOpacity, 0); assert.match(String(a.backgroundColor), /rgba/);
-  assert.notDeepEqual(s, t); assert.notDeepEqual(t, a);
+  assert.notDeepEqual(s, t); assert.notDeepEqual(t, a); const f = cardLook('saffron', false)!; assert.equal(f.borderRadius, 8); assert.notDeepEqual(f, t);
 });
 test('every Card follows the design', () => { assert.match(readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8'), /cardLook\(design\(\), isDark\(\)\)/); });
