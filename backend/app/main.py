@@ -1160,3 +1160,4 @@ from . import credits; app.include_router(credits.router)  # R90 credits wallet:
 from . import hood_plus; app.include_router(hood_plus.router)  # audit A HD2/HD4/HD5: Hood rules re-accept, events + RSVP, reputation (features.hoodPlus OFF; vibeloop8)
 from . import assessments; app.include_router(assessments.router); app.include_router(assessments.staff)  # R78 Assessment Centre (features.assessments OFF; 18+; vibeloop8)
 from . import legal_settings; app.include_router(legal_settings.router)  # R111a legal.businessName (one admin setting for the registered business name; vibeloop3)
+from . import child_safety; app.include_router(child_safety.router)  # vlq #355 child-safety launch gate + case workflow

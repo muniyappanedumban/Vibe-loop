@@ -207,8 +207,11 @@ def purge_user(db: Session, u: M.User, by: str):
     for pr in db.scalars(select(M.Product).where(M.Product.creator_id == uid)): pr.active = False
 
     names = []
+    from .child_safety import media_on_hold
     for mf in db.scalars(select(M.MediaFile).where(M.MediaFile.owner_id == uid)):
-        names.append(media_name(mf)); mf.scan_status = "blocked"; mf.scan_note = "owner deleted"
+        mf.scan_status = "blocked"; mf.scan_note = "owner deleted"
+        if media_on_hold(db, mf.id): mf.scan_note = "child-safety evidence hold"; continue   # kept for the authority (vlq #355)
+        names.append(media_name(mf))
     from . import storage
     storage.erase(names, db)   # local files, and in s3 mode the objects; an S3 delete that fails is queued and retried
     left += erase_extra.files_left(db, uid)
