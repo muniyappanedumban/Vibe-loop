@@ -12,6 +12,8 @@ import {
   api, ApiError, download, CATEGORIES, CTAS, FORMATS, TEXT_STYLES, PLACEMENTS, HUSH_PLACEMENTS, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
   type Advertiser, type Billing, type Campaign, type Creative, type Invoice, type Lead, type Report,
 } from './api';
+import { toXlsx, printPdf } from './exporters';
+import { dailyRows } from './csv';
 import { CopyButton, Empty, Field, FormError, Gate, Loading, Stat, Status, useAction, useLoad } from './ui';
 import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
 import { go } from './router';
@@ -552,7 +554,10 @@ export function CampaignDetail({ id }: { id: string }) {
           <div className="table-wrap"><table><thead><tr><th scope="col">Day</th><th scope="col">Impressions</th><th scope="col">Clicks</th><th scope="col">Spend</th></tr></thead>
             <tbody>{c.byDay.map(r => <tr key={r.day}><td>{r.day}</td><td>{num(r.impressions)}</td><td>{num(r.clicks)}</td><td>{rupees(r.spend)}</td></tr>)}</tbody></table></div>
           <button className="btn" onClick={() => download(`/business/campaigns/${c.id}/report.csv`, `campaign-${c.id}-report.csv`).catch(() => undefined)}>Full report CSV</button>
-          <button className="btn" onClick={() => saveBlob(new Blob([toCsv(c.byDay.map(r => ({ ...r, spend_inr: (r.spend / 100).toFixed(2), spend: undefined })))], { type: 'text/csv' }), `campaign-${c.id}-daily.csv`)}>Export CSV</button>
+          <button className="btn" onClick={() => saveBlob(new Blob([toCsv(dailyRows(c.byDay))], { type: 'text/csv' }), `campaign-${c.id}-daily.csv`)}>Export CSV</button>
+          {/* R114 port (owner 28 Nov): the same daily rows as Excel, and as a printable page for "Save as PDF" */}
+          <button className="btn" onClick={() => saveBlob(toXlsx(dailyRows(c.byDay).map(r => ({ ...r, spend_inr: Number(r.spend_inr) })), 'Daily'), `campaign-${c.id}-daily.xlsx`)}>Excel</button>
+          <button className="btn" onClick={() => printPdf(`Campaign report: ${c.name}`, dailyRows(c.byDay), 'By day (IST)')}>PDF</button>
         </>) : <Empty title="No delivery yet">Numbers appear once the campaign is approved and starts showing.</Empty>}
         <p className="muted small">{c.metricsNote}</p>
         <Creatives campaign={c} />
@@ -701,14 +706,17 @@ export function Leads() {
   // R113: the export reads every page from the server (X-Next-Cursor, 1,000 a page), not just the rows on screen. The total isn't known
   // up front, so the bar is indeterminate and the text counts what has arrived.
   const ex = useAction(); const [got, setGot] = useState(0); const [pages, setPages] = useState(0);
-  const exportAll = () => ex.run(async () => {
+  const exportAll = (kind: 'csv' | 'xlsx' | 'pdf' = 'csv') => ex.run(async () => {
     const all: Lead[] = []; let cur: string | null = null, n = 0; setGot(0); setPages(0);
     const seen = new Set<string>();
     do { const box: { next: string | null } = { next: null };
       const r: { leads: Lead[] } = await api<{ leads: Lead[] }>(`/business/leads?limit=1000${cur ? `&before=${encodeURIComponent(cur)}` : ''}`, { onHeaders: h => { box.next = h.get('X-Next-Cursor'); } });
       all.push(...r.leads); n += 1; setGot(all.length); setPages(n); if (box.next && seen.has(box.next)) break; if (box.next) seen.add(box.next); cur = box.next;   // a repeated cursor would loop for ever (vibeloop5 LOW)
     } while (cur && n < 1000);
-    saveBlob(new Blob([toCsv(all.map(l => ({ id: l.id, campaign: l.campaignId, received_ist: when(l.at), ...l.fields })))], { type: 'text/csv' }), 'leads.csv');
+    const rows = all.map(l => ({ id: l.id, campaign: l.campaignId, received_ist: when(l.at), ...l.fields }));
+    if (kind === 'xlsx') saveBlob(toXlsx(rows, 'Leads'), 'leads.xlsx');   // R114 port: Excel and PDF beside CSV, same rows
+    else if (kind === 'pdf') { if (!printPdf('Leads', rows, `${rows.length} leads`)) throw new Error('Allow pop-ups for this site to print or save as PDF.'); }
+    else saveBlob(new Blob([toCsv(rows)], { type: 'text/csv' }), 'leads.csv');
   });
   return (
     <section data-mscreen="Leads" className="page">
@@ -716,7 +724,8 @@ export function Leads() {
       <p className="muted">Only people who chose to send you their details through your own lead form. VibeLoop never sells or shares personal data. Every view and export is logged.</p>
       <Gate q={q}>{r => r.leads.length ? (<>
         <div className="row"><span className="muted small">{r.leads.length} leads · deleted automatically after {r.retentionDays} days</span><span className="grow" />
-          <button className="btn" disabled={ex.busy} aria-busy={ex.busy} onClick={exportAll}>{ex.busy ? 'Exporting…' : 'Export CSV'}</button></div>
+          <button className="btn" disabled={ex.busy} aria-busy={ex.busy} onClick={() => exportAll('csv')}>{ex.busy ? 'Exporting…' : 'Export CSV'}</button>
+          <button className="btn" disabled={ex.busy} onClick={() => exportAll('xlsx')}>Excel</button><button className="btn" disabled={ex.busy} onClick={() => exportAll('pdf')}>PDF</button></div>
         {ex.busy && <div className="export-progress" role="status"><div className="progress" role="progressbar" aria-label="Exporting leads" aria-busy="true" aria-valuetext={`${got} leads fetched`}><i /></div>
           <span className="small muted">{got} leads fetched{pages > 1 ? ` · page ${pages}` : ''}…</span></div>}
         <FormError err={ex.err} />
