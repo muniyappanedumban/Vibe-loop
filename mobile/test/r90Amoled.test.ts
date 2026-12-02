@@ -11,3 +11,18 @@ test('the Black option is behind amoledTheme === true and falls back to Dark whe
   const s = rd('src/screens/Extras.tsx');
   assert.match(s, /amoledTheme === true/); assert.match(s, /\.\.\.\(blackOn \? \[\{ key: 'black'/); assert.match(s, /blackOn \|\| m !== 'black' \? m : 'dark'/);
 });
+
+// blackFallback copied out of the source (appearance.ts imports react-native, which node can't load)
+const ap = rd('src/theme/appearance.ts'); const line = ap.slice(ap.indexOf('export const blackFallback'), ap.indexOf('export const AMOLED'));
+const blackFallback = new Function('return ' + line.replace(/^export const blackFallback = \(m: AppearanceMode, features: [^)]+\): AppearanceMode \| null =>/, '(m, features) =>').replace(/;\s*$/, ''))() as (m: string, f: any) => string | null;
+test('Black falls back to Dark once the server config has amoledTheme off; nothing else moves', () => {
+  assert.equal(blackFallback('black', { amoledTheme: false }), 'dark');
+  assert.equal(blackFallback('black', {}), 'dark');
+  assert.equal(blackFallback('black', { amoledTheme: true }), null);
+  assert.equal(blackFallback('black', null), null);            // config not loaded yet: wait, don't guess
+  assert.equal(blackFallback('dark', { amoledTheme: false }), null);
+  assert.equal(blackFallback('light', {}), null);
+});
+test('the fallback is wired at start-up and on every config change', () => {
+  const ix = rd('index.ts'); assert.match(ix, /blackFallback\(appearanceMode\(\), st\.loadedAt \? st\.cfg\?\.features : null\)/); assert.match(ix, /useConfig\.subscribe\(check\)/);
+});

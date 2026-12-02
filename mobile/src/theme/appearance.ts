@@ -37,6 +37,10 @@ export function applyAppearance(m: AppearanceMode = current) {
   // R90 AMOLED: true black behind everything (saves battery on OLED screens); cards stay a step lighter so edges still show.
   if (m === 'black') { Object.assign(C, AMOLED.C); Object.assign(CC, AMOLED.CC); }
 }
+/** R90: Black is only allowed while the admin keeps features.amoledTheme on. Once the server config has loaded with it off,
+ *  someone who picked Black moves to Dark. Returns the mode to switch to, or null to leave it. Pure (test/r90Amoled.test.ts). */
+export const blackFallback = (m: AppearanceMode, features: Record<string, unknown> | null | undefined): AppearanceMode | null =>
+  m === 'black' && features && features.amoledTheme !== true ? 'dark' : null;
 export const AMOLED = { C: { bg: '#000000', surface: '#0E0E10', track: '#1A1A1E', line: '#2A2A30' }, CC: { bg: '#000000', surface: '#0E0E10', track: '#1A1A1E', line: '#2A2A30', them: '#16161A' } } as const;
 
 /** Save the choice and reload once so every screen is rebuilt with it. */
