@@ -241,3 +241,34 @@ def test_admin_limit_keys_are_clamped():
         assert admin_limits(None, "comment") == WRITE_LIMITS["comment"][:2]   # R96 rate table: every bucket has keys now; unset → the code values
         assert admin_limits(None, "no_such_bucket") is None                  # an unknown bucket has no keys
     finally: UA.setting = real
+
+
+# ---------- (1b) hot WRITES cost the same with more data (vibeloop2: writes weren't measured) ----------
+def test_hot_writes_cost_the_same_with_more_followers_and_comments(client, riya):
+    """Posting, commenting, reacting and following must not do one query per follower / comment / reaction (fan-out goes to a job, not the request)."""
+    from app.ratelimit import limiter
+    h = person("usr_scalew"); fans = [f"usr_scalewf{i}" for i in range(N + 1)]
+    for f in fans: person(f)
+    with SessionLocal() as db:
+        db.add(M.Edge(user_id=fans[0], kind="follow", target="usr_scalew")); db.add(M.Post(id="p_scalew", author_id="usr_scalew", kind="thought", text="base"))
+        db.flush(); db.add(M.Comment(post_id="p_scalew", by=fans[0], text="c0")); db.commit()
+
+    def writes(tag):
+        out = {}
+        out["POST /posts"] = count(lambda: client.post("/posts", headers=h, json={"kind": "thought", "text": f"write {tag}"}))
+        out["POST /posts/{pid}/comments"] = count(lambda: client.post("/posts/p_scalew/comments", headers=riya, json={"text": f"a kind note {tag} today"}))
+        out["POST /posts/{pid}/react"] = count(lambda: client.post("/posts/p_scalew/react", headers=riya, json={"key": "heart" if tag == "a" else "fire"}))
+        out["POST /edges/follow"] = count(lambda: client.post(f"/edges/follow/usr_scalew", headers=riya, json={"on": tag == "a"}))
+        limiter.reset(); return out
+
+    writes("w")                                                   # warm caches
+    a = writes("a")
+    with SessionLocal() as db:
+        for i, f in enumerate(fans[1:]):
+            db.add(M.Edge(user_id=f, kind="follow", target="usr_scalew")); db.add(M.Comment(post_id="p_scalew", by=f, text=f"c{i}"))
+        db.commit()
+    for f in fans[1:]: client.post("/posts/p_scalew/react", headers={"Authorization": person(f)["Authorization"]}, json={"key": "clap"})
+    limiter.reset()
+    b = writes("b")
+    bad = {k: (a[k], b[k]) for k in a if b[k] > a[k] + SLACK}
+    assert not bad, f"writes grew with {N} more followers/comments/reactions (N+1 on the write path?): " + "; ".join(f"{k}: {x} -> {y}" for k, (x, y) in bad.items())
