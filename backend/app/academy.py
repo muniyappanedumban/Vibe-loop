@@ -71,7 +71,7 @@ def lessons(u: M.User = Depends(perm()), db: Session = Depends(get_db)):
                     "questions": len(v.get("questions") or []), "mandatory": u.role in (v.get("roles") or []), "status": _status(v, mine.get(lid)),
                     **({"roles": v.get("roles") or []} if ed else {})})
     must = [x for x in out if x["mandatory"] and x["published"]]
-    return {"items": out, "editor": ed, "seesProgress": u.role == "owner" or "roles.read" in user_perms(db, u), "mandatoryLeft": sum(1 for x in must if x["status"] != "done"), "mandatoryTotal": len(must)}
+    return {"items": out, "editor": ed, **({"staffRoles": list(STAFF_ROLES)} if ed else {}), "seesProgress": u.role == "owner" or "roles.read" in user_perms(db, u), "mandatoryLeft": sum(1 for x in must if x["status"] != "done"), "mandatoryTotal": len(must)}
 
 
 def _get(db: Session, lid: str, u: M.User) -> dict:
