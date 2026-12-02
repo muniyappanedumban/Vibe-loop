@@ -31,7 +31,7 @@ from . import crypto_store as C
 from .security import current_user, audit
 from .perms import perm
 from .ratelimit import write_limit, ip_limit
-from .trust_models import TrustDoc, TrustConsent, TrustCheck, TrustSeal, TrustSealOrder, DOC_KINDS, CHECK_KINDS, SEAL_TYPES
+from .trust_models import TrustDoc, TrustConsent, TrustCheck, TrustSeal, TrustSealOrder, DOC_KINDS, CHECK_KINDS, SEAL_TYPES, NEVER_NEEDED
 
 router = APIRouter()
 DAY = 86_400_000
@@ -51,6 +51,8 @@ DEFAULT = {
     "rules": {p: {} for p in PURPOSES},
     "seals": {t: {"enabled": False, "glow": True, "hush": True, "ads": False} for t in SEAL_TYPES},
     "lengths": {"1": True, "3": True, "6": True, "12": True},
+    # R129: certificates per profession — {id: {label, enabled, items: {doc or check kind: needed|optional|off}}}; shown only to that profession
+    "professions": {},
 }
 RANGES = {"consentKeepDays": (365, 2555), "docFileKeepDays": (1, 90), "sealGraceDays": (0, 30), "viewAlarmPerDay": (1, 1000)}
 RETENTION = ("consentKeepDays", "docFileKeepDays")
@@ -86,6 +88,7 @@ def validate_rules(db: Session, rules: dict) -> dict:
             if not isinstance(sides, dict) or set(sides) - {"glow", "hush"} or any(v not in LEVELS for v in sides.values()): raise HTTPException(400, "Use needed / optional / off for glow and hush")
             if "needed" in sides.values():
                 if p == "just_me": raise HTTPException(400, "Just me never needs anything")
+                if item in NEVER_NEEDED: raise HTTPException(400, "GST and Udyam are optional only (never Needed)")
                 if item.startswith("plan.") or priced(db, item): raise HTTPException(400, "A paid plan or paid check can never be Needed")
     return rules
 
@@ -169,10 +172,10 @@ class DocIn(BaseModel):
     files: list[str] = Field(default_factory=list, max_length=2)
     validUntil: int | None = Field(default=None, ge=0)
 
-FIELDS = {"pan": {"name"}, "gstin": {"legalName"}, "bank": {"name", "ifsc"}, "passport": {"name", "dob"}, "driving_licence": {"name", "dob"},
+FIELDS = {"pan": {"name"}, "gstin": {"legalName"}, "udyam": {"legalName"}, "bank": {"name", "ifsc"}, "passport": {"name", "dob"}, "driving_licence": {"name", "dob"},
           "voter_id": {"name"}, "aadhaar": {"name", "yob"}, "business_reg": {"legalName"}, "professional_licence": {"name", "council"},
           "charity_reg": {"legalName"}, "selfie": set()}
-NUMBER = {"pan": r"[A-Z]{5}\d{4}[A-Z]", "gstin": r"\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]", "bank": r"\d{9,18}", "passport": r"[A-Z][0-9]{7}",
+NUMBER = {"pan": r"[A-Z]{5}\d{4}[A-Z]", "udyam": r"UDYAM-[A-Z]{2}-\d{2}-\d{7}", "gstin": r"\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]", "bank": r"\d{9,18}", "passport": r"[A-Z][0-9]{7}",
           "driving_licence": r"[A-Z0-9-]{8,20}", "voter_id": r"[A-Z]{3}\d{7}", "business_reg": r"[A-Z0-9-]{5,30}", "professional_licence": r"[A-Z0-9/-]{3,30}",
           "charity_reg": r"[A-Z0-9/-]{3,30}"}
 
@@ -527,6 +530,7 @@ def put_rules(b: dict, a: M.User = Depends(perm("config")), db: Session = Depend
     if "seals" in b:
         if not isinstance(b["seals"], dict) or set(b["seals"]) - set(SEAL_TYPES): raise HTTPException(400, f"Seal types: {', '.join(SEAL_TYPES)}")
         new["seals"] = {**cur["seals"], **{t: {**cur["seals"][t], **{x: bool(v) for x, v in (w or {}).items() if x in ("enabled", "glow", "hush", "ads")}} for t, w in b["seals"].items()}}
+    if "professions" in b: new["professions"] = validate_professions(db, b["professions"])
     if "lengths" in b: new["lengths"] = {k: bool(b["lengths"].get(k, cur["lengths"].get(k))) for k in ("1", "3", "6", "12")}
     if "notices" in b or "notice" in b:
         notices = {**cur["notices"], **{str(k)[:20]: str(v)[:2000] for k, v in (b.get("notices") or {}).items() if k not in cur["notices"]}}   # versions are never rewritten
@@ -539,6 +543,58 @@ def put_rules(b: dict, a: M.User = Depends(perm("config")), db: Session = Depend
         if pending is not None: return pending
     stored = {k: v for k, v in new.items()}
     db.merge(M.KV(ns="trust", key="cfg", value=stored)); audit(db, a.handle, "trust.rules", ",".join(sorted(b))); db.commit(); return cfg(db)
+
+
+# ---------------------------------------------------------------- R129 professions (certificates per profession)
+def validate_professions(db: Session, v) -> dict:
+    if not isinstance(v, dict) or len(v) > 100: raise HTTPException(400, "professions: {id: {label, enabled, items}} (at most 100)")
+    known = set(DOC_KINDS) | set(CHECK_KINDS)
+    out = {}
+    for pid, p in v.items():
+        if not re.fullmatch(r"[a-z][a-z0-9_]{1,30}", str(pid)) or not isinstance(p, dict): raise HTTPException(400, f"Bad profession id: {pid}")
+        items = p.get("items") or {}
+        if not isinstance(items, dict) or set(items) - known or any(x not in LEVELS for x in items.values()): raise HTTPException(400, f"{pid}: items are document/check kinds → needed|optional|off")
+        if any(items.get(k) == "needed" for k in NEVER_NEEDED): raise HTTPException(400, "GST and Udyam are optional only (never Needed)")
+        if any(items.get(k) == "needed" and priced(db, k) for k in items): raise HTTPException(400, "A paid check can never be Needed")
+        out[pid] = {"label": str(p.get("label") or pid)[:60], "enabled": bool(p.get("enabled")), "items": items}
+    return out
+
+def my_profession(db: Session, uid: str) -> str | None:
+    r = db.get(M.KV, ("trust_profession", uid)); return (r.value or {}).get("id") if r else None
+
+def require_profession(db: Session, u: M.User, item: str) -> None:
+    """For routes of a profession (e.g. a doctor's consult): needed only when this person's chosen profession says so."""
+    from .realtime import feature
+    pid = my_profession(db, u.id); p = (cfg(db)["professions"] or {}).get(pid or "") or {}
+    if not feature(db, u, "trust") or not p.get("enabled") or (p.get("items") or {}).get(item) != "needed": return
+    ok = db.scalar(select(TrustDoc.id).where(TrustDoc.user_id == u.id, TrustDoc.kind == item, TrustDoc.status == "accepted").limit(1)) if item in DOC_KINDS else \
+         db.scalar(select(TrustCheck.id).where(TrustCheck.user_id == u.id, TrustCheck.kind == item, TrustCheck.status == "approved").limit(1))
+    if not ok: raise HTTPException(403, {"code": "trust_needed", "profession": pid, "item": item, "message": "Your profession needs this certificate first"})
+
+@router.get("/trust/professions")
+def professions(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u); return [{"id": k, "label": v["label"]} for k, v in (cfg(db)["professions"] or {}).items() if v.get("enabled")]
+
+class ProfIn(BaseModel): id: str | None = Field(default=None, max_length=32)
+
+@router.put("/me/trust/profession")
+def set_profession(b: ProfIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u); _adult(u)
+    if b.id is None:
+        if (r := db.get(M.KV, ("trust_profession", u.id))): db.delete(r)
+    else:
+        if not (cfg(db)["professions"].get(b.id) or {}).get("enabled"): raise HTTPException(404, "Unknown profession")
+        db.merge(M.KV(ns="trust_profession", key=u.id, value={"id": b.id}))
+    db.commit(); return {"profession": b.id}
+
+@router.get("/me/trust/profession")
+def get_profession(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """My profession and ONLY its certificates (R128/R129: profession documents are shown only to that profession)."""
+    _on(db, u); _adult(u)
+    pid = my_profession(db, u.id); p = (cfg(db)["professions"] or {}).get(pid or "") or {}
+    if not p.get("enabled"): return {"profession": None, "items": []}
+    have = set(db.scalars(select(TrustDoc.kind).where(TrustDoc.user_id == u.id, TrustDoc.status == "accepted"))) | set(db.scalars(select(TrustCheck.kind).where(TrustCheck.user_id == u.id, TrustCheck.status == "approved")))
+    return {"profession": {"id": pid, "label": p["label"]}, "items": [{"item": k, "level": v, "have": k in have} for k, v in sorted(p["items"].items()) if v != "off"]}
 
 
 # ---------------------------------------------------------------- hourly sweep (batched 500)
@@ -576,6 +632,7 @@ def erase(db: Session, uid: str) -> None:
             try: os.remove(_blob_path(r.key))
             except FileNotFoundError: pass
             db.delete(r)
+    if (r := db.get(M.KV, ("trust_profession", uid))): db.delete(r)
     db.execute(update(TrustConsent).where(TrustConsent.user_id == uid).values(user_id=None, doc_id=None, keep_until=func.coalesce(TrustConsent.keep_until, now + keep)))
     for T in (TrustCheck, TrustSeal, TrustSealOrder): db.execute(T.__table__.delete().where(T.user_id == uid))
     if (r := db.get(M.KV, ("trust_subject", uid))): db.delete(r)

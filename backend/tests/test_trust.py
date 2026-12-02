@@ -118,7 +118,7 @@ def test_rules_guards_and_retention_needs_two_people(client, admin, staff):
     put = lambda b: client.put("/admin/trust/rules", headers=staff, json=b)  # noqa: E731
     assert put({"rules": {"just_me": {"pan": {"glow": "needed"}}}}).status_code == 400            # just me needs nothing
     assert put({"rules": {"business": {"plan.spark": {"glow": "needed"}}}}).status_code == 400     # a paid plan is never needed
-    assert put({"rules": {"business": {"gstin": {"glow": "needed", "hush": "off"}}}}).status_code == 200
+    assert put({"rules": {"business": {"pan": {"glow": "needed", "hush": "off"}}}}).status_code == 200
     assert put({"docFileKeepDays": 91}).status_code == 400 and put({"consentKeepDays": 364}).status_code == 400
     r = put({"docFileKeepDays": 60}); assert r.status_code == 202                                  # second person (makerchecker policy)
     assert client.get("/admin/trust/rules", headers=staff).json()["docFileKeepDays"] == 30
@@ -173,3 +173,24 @@ def test_business_account_trust_fields_and_kind_and_badges_closed(client, admin,
     assert client.put("/business/account/kind", headers=riya, json={"kind": "agency"}).json()["advertiserKind"] == "agency"
     on(client, admin)
     assert client.post("/me/badges/creator/apply", headers=riya, json={}).status_code == 409
+
+def test_professions_and_gst_udyam_never_needed(client, admin, riya, staff):
+    on(client, admin)
+    put = lambda b: client.put("/admin/trust/rules", headers=staff, json=b)  # noqa: E731
+    assert put({"rules": {"business": {"gstin": {"glow": "needed"}}}}).status_code == 400
+    assert put({"rules": {"business": {"udyam": {"glow": "needed"}}}}).status_code == 400
+    assert put({"professions": {"doctor": {"label": "Doctor", "enabled": True, "items": {"udyam": "needed"}}}}).status_code == 400
+    assert put({"professions": {"doctor": {"label": "Doctor", "enabled": True, "items": {"professional_licence": "needed", "gstin": "optional"}},
+                                "lawyer": {"label": "Lawyer", "enabled": True, "items": {"charity_reg": "off"}}}}).status_code == 200
+    assert {p["id"] for p in client.get("/trust/professions", headers=riya).json()} == {"doctor", "lawyer"}
+    assert client.put("/me/trust/profession", headers=riya, json={"id": "pilot"}).status_code == 404
+    client.put("/me/trust/profession", headers=riya, json={"id": "lawyer"})
+    assert client.get("/me/trust/profession", headers=riya).json()["items"] == []          # a doctor's certificates are never shown to a lawyer
+    client.put("/me/trust/profession", headers=riya, json={"id": "doctor"})
+    items = {i["item"]: i["level"] for i in client.get("/me/trust/profession", headers=riya).json()["items"]}
+    assert items == {"professional_licence": "needed", "gstin": "optional"}
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya")
+        with pytest.raises(Exception): T.require_profession(db, u, "professional_licence")
+        T.require_profession(db, u, "gstin")   # optional: never blocks
+    d = client.post("/me/trust/docs", headers=riya, json={"kind": "udyam", "number": "UDYAM-TN-01-1234567"}).json(); assert d["last4"] == "4567"
