@@ -13,6 +13,7 @@ import { GamesDesk } from './pages/GamesDesk';
 import { SmartFilters } from './pages/SmartFilters';
 import { SwitchDesk } from './pages/SwitchDesk';
 import { GameRewards } from './pages/GameRewards';
+import { AcademyLessons } from './pages/AcademyLessons';
 import { PrivacyControls } from './pages/PrivacyControls';
 import { StepUpSheet } from './StepUp';
 import { PromotionCentre } from './pages/PromotionCentre';
@@ -2744,6 +2745,7 @@ function LearnPage() {
     <p className="small muted">Safe steps: read the page first, and write a clear reason where one is asked for. Zone, tier and language layers can override base values; use Preview Room to check what a user sees.</p>
     <div className="row mt" style={{ gap: 8 }}><a className="btn sm prism" href={'#/' + sub}>Open {label(sub)} →</a><a className="btn sm ghost" href="#/learn">All guides</a></div></Card>;
   return <>
+    <AcademyLessons />
     <Card title="Search the guides"><form onSubmit={e => { e.preventDefault(); location.hash = '#/learn?q=' + encodeURIComponent(qq.trim()); }}><input aria-label="Search guides" value={qq} onChange={e => setQq(e.target.value)} placeholder="e.g. refunds, zones, push" /></form>
       {qq.trim() ? hits.length ? <ul className="small mt">{hits.map(([k, t]) => <li key={k}><a href={'#/learn/' + k}><b>{label(k)}</b></a> · {groupOf(k)} — {t}</li>)}</ul> : <p className="muted mt">No guide matches.</p> : null}</Card>
     <div className="grid g2">{[...NAV_GROUPS, 'Other' as const].map(g => { const ks = PAGES.filter(p => groupOf(p[0]) === g); return ks.length ? <Card key={g} title={g}><ul className="small">{ks.map(([k, l]) => <li key={k}><a href={'#/learn/' + k}>{l}</a> — {HELP[k] ?? ''}</li>)}</ul></Card> : null; })}</div>

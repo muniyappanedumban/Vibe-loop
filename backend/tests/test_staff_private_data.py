@@ -119,7 +119,10 @@ def plant_dispute():
 NOT_OPENED = {          # routes no id opens in this test: the canary says nothing about them. A new one fails the test.
     # 6a274fcc: each streams ONE uploaded file (MediaFile bytes) that stands in that case's own evidence list; never message text. Opening them
     # needs a planted upload inside a ticket/org/person case, which this sweep doesn't make. Access rules: test_media_unpublished.
-    "/admin/case-files/ticket/{cid}/{name}", "/admin/case-files/org/{cid}/{name}", "/admin/case-files/person/{cid}/{name}"}
+    "/admin/case-files/ticket/{cid}/{name}", "/admin/case-files/org/{cid}/{name}", "/admin/case-files/person/{cid}/{name}",
+    # R90 Admin Academy (vibeloop5): a lesson id names a staff-written lesson (title, text, questions) in KV "academy", never a member's data;
+    # no person id opens it. Access: test_r90_academy (drafts editors-only, answers never sent to learners, members 403).
+    "/admin/academy/lessons/{lid}"}
 PARTS = 18      # about 20 s each alone: far from the time limit, also on a loaded machine
 def part_of(every, part): return [p for n, p in enumerate(every) if n % PARTS == part]
 
