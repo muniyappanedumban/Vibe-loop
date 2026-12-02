@@ -1068,6 +1068,7 @@ from . import reach_stop; app.include_router(reach_stop.router)  # Vibe Reach on
 from . import recon_exceptions; app.include_router(recon_exceptions.router)  # reconciliation exceptions inbox (assign / note / resolve)
 from . import loop_release; app.include_router(loop_release.router)  # PRD release: notes from reactions, public↔private link, Drop expiry (vlq #229)
 from . import disputes; app.include_router(disputes.router)  # chargebacks: dispute → payout hold → won / lost (ledger reversal)
+from . import access, wallet; app.include_router(access.router); app.include_router(wallet.router)  # R136 access resolver + wallet credits (OFF)
 from . import studio_jobs; app.include_router(studio_jobs.router)  # R132 Studio job queue (features.studioJobs, OFF)
 from . import safety_rules; app.include_router(safety_rules.router)  # R132 safety rules, alerts, actions (features.safetyRules, OFF)
 from . import message_info; app.include_router(message_info.router)  # R114 port: message info (features.messageInfo, OFF)

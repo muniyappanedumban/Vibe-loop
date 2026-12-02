@@ -160,6 +160,9 @@ from . import studio_jobs as _STJ  # R132 Studio tools: per-tool admin switches 
 BASE["studioTools"] = {k: dict(v) for k, v in _STJ.DEFAULT.items()}
 from . import remarks as _REM  # R114 Remarks: admin notes per screen / feature (features.remarks OFF)
 BASE["remarks"] = {k: dict(v) for k, v in _REM.DEFAULT.items()}
+BASE["features"]["access_v2"] = False  # R136: the 5-layer access resolver (access.py), OFF = today
+BASE["features"]["wallet"] = False  # R136: wallet credits, not cash (wallet.py), OFF
+BASE["wallet"] = {"eligible": []}  # R136: categories credits may pay for (empty = none)
 BASE["features"]["studioJobs"] = False  # R132 Studio job queue: exports up to 4K, converters, cutters, import (studio_jobs.py); engines are downloads (owner yes)
 BASE["features"].setdefault("adworks.studioCreatives", False)  # R132: Studio-made creatives in the Ads Manager library (vibeloop3 web)
 BASE["features"]["safetyRules"] = False  # R132 safety rules, alerts, actions (safety_rules.py); OFF until a detector and the staff screens exist
@@ -285,7 +288,7 @@ USER_NS = "config_user"   # a person's layer: its own namespace, read by key; sa
 
 def user_layer(db: Session, uid: str) -> dict | None:
     r = db.get(M.KV, (USER_NS, uid)); return r.value if r else None
-TOP_KEYS = {"entitlements": dict, "watermark": dict, "exports": dict, "studioTools": dict, "contentRules": dict, "remarks": dict, "designs": dict, "menus": dict, "motion": dict, "sections": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
+TOP_KEYS = {"wallet": dict, "entitlements": dict, "watermark": dict, "exports": dict, "studioTools": dict, "contentRules": dict, "remarks": dict, "designs": dict, "menus": dict, "motion": dict, "sections": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
 
 def deep_merge(a, b):
     """b over a. dicts merge recursively; nav lists merge by item key; other values replace."""
@@ -548,6 +551,9 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
     if err := _SAF.validate(override): return err
     if err := _STJ.validate(override): return err
     if err := _ENT.validate(override): return err
+    wv = override.get("wallet")
+    if wv is not None and (not isinstance(wv, dict) or set(wv) - {"eligible"} or not isinstance(wv.get("eligible", []), list) or any(not isinstance(x, str) or len(x) > 40 for x in wv.get("eligible", []))):
+        return "wallet has eligible (a list of price-book categories)"
     if err := validate_menus(override.get("menus")): return err
     if err := _sections.validate(override.get("sections")): return err
     if err := _UA.validate(override): return err

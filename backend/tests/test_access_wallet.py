@@ -1,0 +1,104 @@
+"""R136 items 1 and 2: the 5-layer access resolver (inside the §6 entitlement system) and wallet credits (append-only, never negative,
+idempotent, not cash)."""
+import pytest
+from app import models as M, access as AC, wallet as W, entitlements as EN
+from app.config_resolver import BASE
+from app.db import SessionLocal
+
+
+@pytest.fixture(autouse=True)
+def fresh(monkeypatch):
+    from app import config
+    from app.cache import cache
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear()
+
+
+def on(monkeypatch, *keys):
+    from app.cache import cache
+    for k in keys: monkeypatch.setitem(BASE["features"], k, True)
+    cache.clear()
+
+
+def grant(client, admin, **b):
+    r = client.post("/admin/access/grants", headers=admin, json={"reason": "test grant reason", **b}); assert r.status_code == 200, r.text; return r.json()
+
+
+def test_off_by_default(client, riya):
+    assert BASE["features"]["access_v2"] is False and BASE["features"]["wallet"] is False
+    assert client.get("/me/access", headers=riya).status_code == 404 and client.get("/me/wallet", headers=riya).status_code == 404
+
+
+def test_the_five_layers_in_order(client, riya, admin, monkeypatch):
+    on(monkeypatch, "access_v2")
+    with SessionLocal() as db: u = db.get(M.User, "usr_riya"); assert AC.access(db, u, "hd_export")["why"] == "not_entitled"
+    g = grant(client, admin, subject="user", subjectId="usr_riya", feature="hd_export", model="free")
+    with SessionLocal() as db: r = AC.access(db, db.get(M.User, "usr_riya"), "hd_export"); assert (r["allowed"], r["layer"], r["why"]) == (True, 3, "granted")
+    grant(client, admin, subject="zone", subjectId="IN-TN", feature="hd_export", model="denied")         # less specific: the user grant still wins
+    with SessionLocal() as db: u = db.get(M.User, "usr_riya"); u.state = "TN"; db.commit(); assert AC.access(db, u, "hd_export")["allowed"]
+    grant(client, admin, subject="user", subjectId="usr_riya", feature="hd_export", model="denied")       # same level: deny beats allow
+    with SessionLocal() as db: r = AC.access(db, db.get(M.User, "usr_riya"), "hd_export"); assert (r["allowed"], r["layer"]) == (False, 3)
+    cur = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base") or {}
+    client.put("/admin/config/base", headers=admin, json={**cur, "entitlements": {"off": ["hd_export"]}})
+    from app.cache import cache; cache.clear()
+    with SessionLocal() as db: assert AC.access(db, db.get(M.User, "usr_riya"), "hd_export")["layer"] == 2          # the global switch comes first
+    with SessionLocal() as db: u = db.get(M.User, "usr_riya"); u.suspended = True; db.commit(); assert AC.access(db, u, "hd_export")["layer"] == 1
+
+
+def test_a_preference_only_narrows(client, riya, admin, monkeypatch):
+    on(monkeypatch, "access_v2")
+    assert client.put("/me/access/hd_export", headers=riya, json={"mode": "glow", "on": True}).json()["allowed"] is False   # can't widen
+    grant(client, admin, subject="user", subjectId="usr_riya", feature="hd_export", model="free")
+    r = client.put("/me/access/hd_export", headers=riya, json={"mode": "glow", "on": False}).json(); assert (r["allowed"], r["layer"], r["why"]) == (False, 5, "pref_off")
+    items = {i["feature"]: i for i in client.get("/me/access?mode=glow", headers=riya).json()["items"]}; assert items["hd_export"]["pref"] is False
+
+
+def test_admin_rules(client, riya, admin, monkeypatch):
+    on(monkeypatch, "access_v2")
+    bad = lambda **b: client.post("/admin/access/grants", headers=admin, json={"reason": "test grant reason", "subject": "user", "subjectId": "u1", "feature": "hd_export", **b}).status_code
+    assert bad(model="partial") == 400 and bad(model="paid") == 400 and bad(model="free", startAt=10, endAt=5) == 400
+    assert bad(model="free", subjectId="usr_admin") == 403 and bad(model="free", reason="x") == 422
+    assert client.post("/admin/access/grants", headers=riya, json={}).status_code in (401, 403, 422)
+    g = grant(client, admin, subject="user", subjectId="u1", feature="hd_export", model="free")
+    assert client.delete(f"/admin/access/grants/{g['id']}?reason=no%20longer%20needed", headers=admin).json()["revokedAt"]
+    ex = client.get("/admin/access/explain?user=u1&feature=hd_export", headers=admin).json(); assert ex["allowed"] is False and len(ex["order"]) == 5
+    assert client.get("/admin/access/lookup?mobile=0000000000", headers=admin).json() == {"found": False}
+
+
+def test_wallet_append_only_never_negative_idempotent(client, riya, admin, monkeypatch):
+    on(monkeypatch, "wallet")
+    adj = lambda **b: client.post("/admin/wallet/usr_riya/adjust", headers=admin, json={"reason": "welcome credits", **b})
+    assert adj(kind="credit", amount=100, idemKey="k-credit-1").json()["balance"] == 100
+    assert adj(kind="credit", amount=100, idemKey="k-credit-1").json()["balance"] == 100        # same key: nothing new
+    assert adj(kind="debit", amount=500, idemKey="k-debit-1").status_code == 409                # never negative
+    assert adj(kind="debit", amount=30, idemKey="k-debit-2").json()["balance"] == 70
+    assert client.post("/admin/wallet/usr_admin/adjust", headers=admin, json={"kind": "credit", "amount": 5, "reason": "own credit", "idemKey": "k-own-0001"}).status_code == 403
+    me = client.get("/me/wallet", headers=riya).json(); assert me["balance"] == 70 and me["notCash"] and len(me["history"]) == 2
+    eid = me["history"][0]["id"]
+    assert client.post(f"/admin/wallet/entries/{eid}/correct", headers=admin, json={"amount": -10, "reason": "typed too much", "idemKey": "k-cor-0001"}).json()["balance"] == 60
+    with SessionLocal() as db:
+        from sqlalchemy import func, select
+        assert W.balance(db, "usr_riya") == db.scalar(select(func.sum(W.WalletEntry.amount)).where(W.WalletEntry.user_id == "usr_riya")) == 60
+    paths = {getattr(r, "path", "") for r in __import__("app.main", fromlist=["app"]).app.routes}
+    assert not [p for p in paths if "wallet" in p and any(w in p for w in ("withdraw", "transfer", "send", "cashout", "payout"))]
+
+
+def test_expiry_takes_only_the_unspent_part(client, riya, monkeypatch):
+    on(monkeypatch, "wallet")
+    with SessionLocal() as db:
+        W.post(db, "usr_riya", "credit", 100, "promo", "system", "e-1", expires_at=M.now_ms() - 1)
+        W.post(db, "usr_riya", "credit", 50, "gift", "system", "e-2")
+        W.post(db, "usr_riya", "debit", -70, "used", "usr_riya", "e-3"); db.commit()
+        assert W.expire_due(db, "usr_riya") == 30; db.commit(); assert W.balance(db, "usr_riya") == 50       # the oldest credit was used first
+        assert W.expire_due(db, "usr_riya") == 0
+
+
+def test_spend_only_for_eligible_categories(client, riya, admin, monkeypatch):
+    on(monkeypatch, "wallet")
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya"); W.post(db, u.id, "credit", 20, "promo", "system", "s-1"); db.commit()
+        from fastapi import HTTPException
+        with pytest.raises(HTTPException): W.spend(db, u, 5, "hd_export", "ord1", "s-2")
+    cur = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base") or {}
+    assert client.put("/admin/config/base", headers=admin, json={**cur, "wallet": {"eligible": ["hd_export"]}}).status_code == 200
+    from app.cache import cache; cache.clear()
+    with SessionLocal() as db: W.spend(db, db.get(M.User, "usr_riya"), 5, "hd_export", "ord1", "s-2"); db.commit(); assert W.balance(db, "usr_riya") == 15
