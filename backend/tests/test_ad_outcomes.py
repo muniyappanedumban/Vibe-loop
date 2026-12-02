@@ -54,7 +54,13 @@ def test_a_lead_is_billed_once_ever_and_disputes(client, admin, riya):
     assert client.post(f"/business/campaigns/{cp['id']}/billing-events/{eid}/dispute", headers=riya, json={"reason": "This person was a test by our own staff"}).status_code == 409
     assert client.post(f"/admin/ads/billing-events/{eid}/decide", headers=riya, json={"action": "refund", "reason": "ok"}).status_code == 403
     assert client.post(f"/admin/ads/billing-events/{eid}/decide", headers=admin, json={"action": "refund", "reason": "Own staff test"}).json()["status"] == "refunded"
-    assert spend(cp["id"]) == before
+    assert spend(cp["id"]) == before + 10000                                  # spent stays; the refund counts via the wallet (one rule with the admin refund)
+    with SessionLocal() as db:
+        from app import ledger as L, journal
+        net = db.scalar(select(__import__("sqlalchemy").func.coalesce(__import__("sqlalchemy").func.sum(L.LedgerEntry.net), 0)).where(L.LedgerEntry.idem.in_([f"adspend:outcome:{items[0]['dedupKey']}", f"refund:{eid}"])))
+        tb = journal.trial_balance(db)
+    assert net == 0, net                                                       # revenue booked and taken back
+    assert tb.get("balanced", True) is True or abs(tb.get("debit", 0) - tb.get("credit", 0)) == 0, tb
     assert client.post(f"/admin/ads/billing-events/{eid}/decide", headers=admin, json={"action": "refund", "reason": "again"}).status_code == 409
     r = client.get(f"/business/campaigns/{cp['id']}/report", headers=riya).json()["outcomes"]
     assert r["leads"] == 1 and r["refunded"] == 10000 and r["billed"] == 0
@@ -76,3 +82,14 @@ def test_no_duplicate_row_can_exist_and_a_refund_pays_once(client, admin, riya):
         AO._refund(db, e1, "second", "t"); db.commit()
         n = db.scalar(select(__import__("sqlalchemy").func.count()).select_from(A.AdWalletEntry).where(A.AdWalletEntry.kind == "refund", A.AdWalletEntry.campaign_id == cp["id"]))
     assert n == 1
+
+
+def test_two_outcomes_cannot_overspend_the_budget(client, admin, riya):
+    cp, lf = lead_campaign(client, admin, riya)
+    with SessionLocal() as db: c = db.get(A.Campaign, cp["id"]); c.budget = c.spent + 10000; db.commit()   # room for exactly one bid
+    with SessionLocal() as db:
+        c = db.get(A.Campaign, cp["id"])
+        stale = AO.AdBillingEvent  # noqa: F841
+        a = AO.bill(db, c, "lead", "lead_a"); db.commit()
+        b = AO.bill(db, c, "lead", "lead_b"); db.commit()   # same stale object: the lock re-reads spent
+    assert a is not None and b is None

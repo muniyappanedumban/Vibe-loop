@@ -60,6 +60,7 @@ def bill(db: Session, c: A.Campaign | None, kind: str, ref: str) -> AdBillingEve
     from . import routes_ad_billing as BILL
     key = f"{kind}:{ref}"
     db.get(A.Advertiser, c.advertiser_id, with_for_update=True)            # the wallet's lock, as ad_event takes it
+    c = db.get(A.Campaign, c.id, with_for_update=True, populate_existing=True)   # vibeloop5 MED-2: budget/spent read under the lock
     if db.scalar(select(AdBillingEvent.id).where(AdBillingEvent.advertiser_id == c.advertiser_id, AdBillingEvent.dedup_key == key)): return None
     amount = BILL.can_spend(db, c.advertiser_id, min(b.max_bid, max(0, c.budget - c.spent)), M.now_ms())
     if amount < b.max_bid: return None                                         # not enough money: the outcome is free, never part-billed
@@ -95,8 +96,10 @@ def _refund(db: Session, e: AdBillingEvent, why: str, by: str) -> None:
     from .routes_advertisers import wallet_add
     if e.status == "refunded": return
     if wallet_add(db, e.advertiser_id, "refund", e.amount, idem=f"refund:{e.id}", campaign_id=e.campaign_id, note=f"{e.kind} {e.ref}: {why[:80]}"):   # once, whatever the row says
-        c = db.get(A.Campaign, e.campaign_id, with_for_update=True)
-        if c: c.spent = max(0, c.spent - e.amount)
+        # vibeloop5 MED-1: the books follow the money, as the admin campaign refund does; c.spent is left alone (refunds count via wallet entries)
+        from . import ledger as L, journal
+        L._add(db, account="platform", creator_id=None, kind="refund", gross=-e.amount, commission=-e.amount, net=-e.amount, status="booked", idem=f"refund:{e.id}", note=f"campaign {e.campaign_id}: {e.kind} {e.ref}")
+        journal.on_ad_refund(db, e.advertiser_id, e.amount, f"refund:{e.id}", e.campaign_id, why[:120])
     e.status, e.reason, e.decided_by, e.decided_at = "refunded", why[:300], by, M.now_ms()
 
 @router.post("/business/campaigns/{cid}/billing-events/{eid}/dispute")
