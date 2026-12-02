@@ -68,6 +68,13 @@ test('Tiles feed: a two-column grid of tiles that open the Drop; every other des
   const { layoutFor } = await import('../src/theme/designLook');
   for (const d of [null, 'stage', 'aura', 'saffron', 'clean', 'midnight'] as any[]) assert.notEqual(layoutFor(d).feed, 'tile');
   const s = readFileSync(new URL('../src/screens/Social.tsx', import.meta.url), 'utf8');
-  assert.match(s, /const tileFeed = layoutFor\(design\(\)\)\.feed === 'tile';/); assert.match(s, /\{tileFeed \? <TileGrid posts=\{list\} navigation=\{navigation\} \/> : list\.map\(\(p, i\) => <React\.Fragment key=\{p\.id\}>/);
+  assert.match(s, /const tileFeed = layoutFor\(design\(\)\)\.feed === 'tile';/); assert.match(s, /\{tileFeed \? <TileGrid posts=\{list\} navigation=\{navigation\} cuAt=\{cuAt\} catchUp=\{catchUpLine\} boxes=\{boxes\} \/> : list\.map\(\(p, i\) => <React\.Fragment key=\{p\.id\}>/);
   assert.match(s, /onPress=\{\(\) => navigation\.navigate\('PostDetail', \{ id: p\.id \}\)\} accessibilityRole="button" accessibilityLabel=/);
+});
+test('Tiles grid keeps today\'s feed events: view pings, catch-up line, promo and ad slots (vibeloop6 read)', () => {
+  const s = readFileSync(new URL('../src/screens/Social.tsx', import.meta.url), 'utf8'); const g = s.slice(s.indexOf('function TileGrid('), s.indexOf('export function Home('));
+  assert.match(s, /<TileGrid posts=\{list\} navigation=\{navigation\} cuAt=\{cuAt\} catchUp=\{catchUpLine\} boxes=\{boxes\} \/>/);
+  assert.match(g, /boxes\.current\[id\] = \{ y: gy\.current \+ b\.y, h: b\.h \}/); assert.match(g, /\{i === cuAt \? <View style=\{\{ width: '100%' \}\}>\{catchUp\}<\/View> : null\}/);
+  assert.match(g, /\{i === 0 \? <View style=\{\{ width: '100%' \}\}><PromoSlot placement="feed" \/><\/View> : null\}\{i === 2 \? <View style=\{\{ width: '100%' \}\}><SponsoredCard place="feed" \/><\/View> : null\}/);
+  assert.match(s, /\{i === cuAt \? catchUpLine : null\}<View onLayout/);   // today's list still draws the same line
 });
