@@ -10,7 +10,7 @@ from app.post_tags import PostTag
 def tags_of(db, pid): return sorted(db.scalars(select(PostTag.tag).where(PostTag.post_id == pid)))
 
 
-def test_create_change_empty_delete():
+def test_create_change_empty_delete(client):          # client builds the schema (no assertion change)
     with SessionLocal() as db:
         p = M.Post(author_id="usr_riya", kind="thought", text="t", tags=["#Diwali", "diwali", " Travel ", "@ravi", ""]); db.add(p); db.commit(); pid = p.id
         assert tags_of(db, pid) == ["diwali", "travel"]
@@ -38,7 +38,7 @@ def test_nothing_writes_tags_around_the_hook():
     assert not bad, bad
 
 
-def test_odd_tag_values_never_break_the_sync():
+def test_odd_tag_values_never_break_the_sync(client):
     with SessionLocal() as db:
         p = M.Post(author_id="usr_riya", kind="thought", text="t", tags=None); db.add(p); db.commit(); assert tags_of(db, p.id) == []
         p.tags = ["ok", 5, None, {"x": 1}]; db.commit(); assert tags_of(db, p.id) == ["ok"]
