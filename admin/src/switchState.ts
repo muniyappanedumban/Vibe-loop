@@ -23,3 +23,8 @@ export function featureOn(v: unknown, k: string, reg: RegRow[] | null | undefine
 export function registryDefaults(reg: RegRow[] | null | undefined): Record<string, boolean> {
   return Object.fromEntries((reg ?? []).filter(r => isPlainKey(r.key)).map(r => [r.key, r.default === true]));
 }
+
+import { DEAD_FEATURES } from './deadSwitches';
+/** R114 / Question 61: features no code reads (kept true by backend/tests/test_dead_switches.py). Shown NOT CONNECTED and can't be switched. */
+export const DEAD: ReadonlySet<string> = new Set(DEAD_FEATURES);
+export const DEAD_NOTE = 'NOT CONNECTED: nothing in the server, app or web reads this switch, so changing it would do nothing.';

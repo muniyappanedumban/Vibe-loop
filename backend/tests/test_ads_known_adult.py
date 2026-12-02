@@ -91,16 +91,19 @@ def nothing_is_kept_of_who_is_not_known(S):
     for y, band in ((20, "18-24"), (25, "25-34"), (40, "35-44"), (50, "45-54"), (60, "55+")): assert ME.age_band(who({"birthDate": born(y, -40)})) == band
 def forms_estimates_and_notices(S):
     from app import routes_ad_creatives as C, promo_settings as PS, ad_zones as Z
-    x = N(id="x", format="lead_form"); y = N(id="y", format=next(f for f in C.FORMATS if f != "lead_form" and "feed" in C.FORMAT_PLACEMENTS[f])); db = N(scalars=lambda q: N(all=lambda: rows)); keep, PS.format_on = PS.format_on, lambda *a: True
+    x = N(id="x", format="lead_form", lead_form=None); y = N(id="y", format=next(f for f in C.FORMATS if f != "lead_form" and "feed" in C.FORMAT_PLACEMENTS[f]), lead_form=None); db = N(scalars=lambda q: N(all=lambda: rows)); keep, PS.format_on = PS.format_on, lambda *a: True
     try:
         place = C.FORMAT_PLACEMENTS["lead_form"]; place = sorted(place)[0]; rows = [x]
         assert C.for_slot(db, N(id="c"), place, who(ADULT)) is x and not any(C.for_slot(db, N(id="c"), place, who(p)) for p in MINORS); rows = [y]; assert C.for_slot(db, N(id="c"), "feed", who({})) is y
     finally: PS.format_on = keep
-    n, real = [], Z.MIN_SHOWN; Z.MIN_SHOWN = 0; Z.round = lambda v, k=0: n.append(v) or v
+    # the raw count reaches audience() (buckets, never exact; 277413ea3); the 10-minute count cache is bypassed so each profile is counted
+    from app.cache import cache
+    n, aud, gos = [], Z.audience, cache.get_or_set
+    Z.audience = lambda v: n.append(v) or aud(v); cache.get_or_set = lambda k, ttl, fn: fn()
     try:
         for p in [ADULT] + MINORS:
             with S() as db: db.get(M.User, "u5").profile = dict(p); db.commit(); Z.estimate(Z.EstimateIn(), db.get(M.User, "u6"), db)
-    finally: Z.MIN_SHOWN = real; del Z.round
+    finally: Z.audience, cache.get_or_set = aud, gos
     assert len(set(n[1:])) == 1 and n[0] == n[1] + 1, n
 def whoever_switched_it_off_is_not_tracked(S):
     """Only a stored True. Off, never chose, or what nobody can read: counted, not tracked."""
