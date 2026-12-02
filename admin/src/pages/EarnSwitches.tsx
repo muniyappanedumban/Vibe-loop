@@ -1,5 +1,5 @@
 /* R105 (owner): creator memberships and gifts each have an admin switch, audited by the server (earn.settings), memberships OFF by default.
-   Members-only posts are not a feature yet (posts are public, circle or quiet only), so there is no switch to show for them. */
+   Members-only posts are being built (features.membersPosts, vibeloop2 server / vibeloop4 app); their switch joins this card when that lands. */
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { KIT } from '../App';
@@ -22,7 +22,7 @@ export function EarnSwitches() {
     {!s ? <p className="muted">{msg ?? 'Loading…'}</p> : <>
       {ROWS.map(([k, label, help]) => <div key={k} className="frow" data-switch={`earn.${k}`}><div className="grow"><b>{label}</b><div className="small muted">{help}</div></div>
         <Toggle label={label} on={!!s[k]} disabled={busy} onClick={() => flip(k)} /></div>)}
-      <p className="small muted">Members-only posts aren’t built yet, so there is nothing to switch for them.</p>
+      <p className="small muted">Members-only posts: coming next; their switch will appear here (off until turned on).</p>
       {msg ? <p className="small" role="status">{msg}</p> : null}
     </>}
   </Card>;
