@@ -78,3 +78,9 @@ test('Tiles grid keeps today\'s feed events: view pings, catch-up line, promo an
   assert.match(g, /\{i === 0 \? <View style=\{\{ width: '100%' \}\}><PromoSlot placement="feed" \/><\/View> : null\}\{i === 2 \? <View style=\{\{ width: '100%' \}\}><SponsoredCard place="feed" \/><\/View> : null\}/);
   assert.match(s, /\{i === cuAt \? catchUpLine : null\}<View onLayout/);   // today's list still draws the same line
 });
+test('Aura feed: the photo has rounded corners inside the glass card; other designs and none keep today\'s square photo', async () => {
+  const { layoutFor } = await import('../src/theme/designLook');
+  for (const d of [null, 'stage', 'tiles', 'saffron', 'clean', 'midnight'] as any[]) assert.notEqual(layoutFor(d).feed, 'glass');
+  const s = readFileSync(new URL('../src/screens/Social.tsx', import.meta.url), 'utf8');
+  assert.match(s, /const glassFeed = layoutFor\(design\(\)\)\.feed === 'glass';/); assert.match(s, /radius=\{glassFeed \? R\.lg : undefined\}>/);   // undefined = Media's default 0 = today
+});

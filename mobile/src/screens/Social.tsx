@@ -144,7 +144,8 @@ export function PostCard({ p, navigation, inDetail = false, active = true, onWat
     .catch(() => { flash('Create a business account to advertise (we verify every advertiser)', 'err'); navigation.navigate('Business'); });
   const p2c = useFeature('post2chat') && online();
   const ctlOn = useConfig(x => controlsOn(x.cfg.features));
-  const stageFeed = layoutFor(design()).feed === 'stage';   // R110 layouts: Stage = one big photo with a veil (design off = today)
+  const stageFeed = layoutFor(design()).feed === 'stage';
+  const glassFeed = layoutFor(design()).feed === 'glass';   // R110 layouts: Aura = the photo floats inside the glass card, inset with rounded corners   // R110 layouts: Stage = one big photo with a veil (design off = today)
   const dlOn = useConfig(x => x.cfg.features.mediaDownloads === true) && !!(p.mediaUrl || p.media?.length);   // R90/§5: download with or without the label (server media_rights; OFF)
   const download = (clean: boolean) => { setMenu(false); apiCall<any>('GET', `/posts/${encodeURIComponent(p.id)}/download?item=0&quality=standard&clean=${clean ? 1 : 0}`)
     .then(r => { const u = mediaUri(r.url); if (u) Linking.openURL(u); }).catch((e: any) => flash(e?.status === 402 ? 'Saving without the VibeLoop label is a separate unlock for this post.' : e?.message ?? 'Not available. Try again later', 'err')); };   // a toast also shows on web (Alert doesn't)
@@ -234,7 +235,7 @@ export function PostCard({ p, navigation, inDetail = false, active = true, onWat
           (p as any).edit?.duetOf && !(p as any).edit?.rendered && (p as any).edit?.duetMediaUrl ? <DuetPlayer post={p} h={440} /> :
           (p as any).mediaKind === 'video' && p.mediaUrl ? <VideoClip uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={lensOf(p)} city={p.place} h={440} sound={inDetail} localSound={!inDetail} active={playHere} /> :
           p.mediaUrl && (p as any).canvas?.photos?.[0] ? <EditedMedia uri={mediaUri(p.mediaUrl)!} edit={(p as any).canvas.photos[0]} minAr={0.8}><CanvasText stickers={(p as any).canvas?.stickers} play={playHere} /><CanvasDrawing drawing={(p as any).canvas?.drawing} />{burst ? <View style={s.burstSmall}><Fx on={moTap} kind="pop"><VibeMoji id={7} size={96} /></Fx></View> : null}</EditedMedia> :
-          <Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} city={p.place?.split(',').pop()?.trim()} h={stageFeed ? (p.kind === 'motion' ? 500 : 440) : p.kind === 'motion' ? 420 : 340}>
+          <Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} city={p.place?.split(',').pop()?.trim()} h={stageFeed ? (p.kind === 'motion' ? 500 : 440) : p.kind === 'motion' ? 420 : 340} radius={glassFeed ? R.lg : undefined}>
             <CanvasText stickers={(p as any).canvas?.stickers} play={playHere} /><CanvasDrawing drawing={(p as any).canvas?.drawing} />
             {burst ? <View style={s.burstSmall}><Fx on={moTap} kind="pop"><VibeMoji id={7} size={96} /></Fx></View> : null}
             {p.kind === 'motion' ? <View style={s.playBadge}><Icon name="play" size={16} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{compact(p.views)}</Text></View> : null}
