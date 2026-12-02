@@ -45,6 +45,9 @@ def test_progress_is_not_for_every_staff_member(client, admin):
     assert client.get("/admin/academy/progress", headers=m).status_code == 403
     assert client.get("/admin/academy/lessons", headers=m).json()["seesProgress"] is False     # the page hides the button (vibeloop3 LOW)
     assert client.get("/admin/academy/lessons", headers=admin).json()["seesProgress"] is True
+    from app.perms import STAFF_ROLES
+    assert client.get("/admin/academy/lessons", headers=admin).json()["staffRoles"] == list(STAFF_ROLES)    # the editor's role boxes
+    assert "staffRoles" not in client.get("/admin/academy/lessons", headers=m).json()
 
 
 def test_tries_are_limited(client, admin):
