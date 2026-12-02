@@ -15,3 +15,12 @@ def test_retired_games_stay_hidden_and_closed(client, riya):
     rows = {r["id"]: r for r in client.get("/games/registry", headers=riya).json()}
     for gid in RETIRED:
         if gid in rows: assert rows[gid]["hidden"] is True and rows[gid]["open"] is False, gid
+
+
+def test_every_open_r77_game_is_built(client, riya):
+    """J1v2: the app shows "Play here" only for built games; every R77 game that isn't retired is built (its screen ships)."""
+    import json, pathlib
+    ids = {g["id"] for g in json.loads((pathlib.Path(__file__).parents[1] / "app/data/games16.json").read_text(encoding="utf-8"))}
+    rows = {r["id"]: r for r in client.get("/games/registry", headers=riya).json()}
+    assert not [i for i in ids - RETIRED if rows[i].get("built") is not True], "R77 games not built"
+    assert all(rows[i].get("built") is not True for i in ids & RETIRED)

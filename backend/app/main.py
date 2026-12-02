@@ -721,7 +721,7 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
     held = bool(guard.get("commentGuard", True)) and any(w.lower() in text.lower() for w in guard.get("guardWords", DEMO["guardWords"]))   # the words the screen shows
     restricted = db.get(M.Edge, (p.author_id, "restrict", u.id)) is not None
     if not held and not restricted and u.id != p.author_id:
-        from . import ai_spam; held = ai_spam.hold(db, author, text)   # R71: spam/scam → the same hold the author reviews (features.ai_spam OFF)
+        from . import ai_spam; held = ai_spam.should_hold(db, author, text)   # R71: spam/scam → the same hold the author reviews (features.ai_spam OFF)
     if media_url:
         from .routes_media import mark_public
         mark_public(db, media_url, u)
