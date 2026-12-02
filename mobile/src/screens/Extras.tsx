@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { TabEditor } from '../components/TabEditor';
 import { visibleSections } from '../lib/creatorGrowth';
 import { sectionOn } from '../lib/sectionSwitches';
 import { CollapsibleSection, SectionsToolbar } from '../components/Collapsible';
@@ -231,6 +232,7 @@ export function SettingsHub({ navigation }: any) {
       <AppearanceCard />
       <Card><SettingsSearchToggle /></Card>
       <AccessibilityCard />
+      <TabEditor />
       </CollapsibleSection>
       {menuCfg?.length ? <CollapsibleSection screen="SettingsHub" id="from-vibeloop" index={2} title={$t("app.screens.Extras.from_vibeloop", "From VibeLoop")}><Card>
         {/* EM-05 #354: the admin's settings menu; rows the admin hasn't listed (e.g. newer screens) still show below */}
