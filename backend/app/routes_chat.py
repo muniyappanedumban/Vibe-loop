@@ -141,6 +141,12 @@ def peek_rules(m: M.ChatMsg) -> tuple[int, int | None]:
     r = m.ref if isinstance(m.ref, dict) and m.ref.get("type") == "peek" else {}
     return (int(r.get("limit") or 1), r.get("until"))
 
+def _wall_url(w: str | None) -> str | None:
+    """Personal wallpaper photos stay private: the owner gets a short-lived signed link (APPEAR-2)."""
+    if not w or not w.startswith("personal:"): return None
+    from .routes_media import signed_attachment
+    return (signed_attachment({"url": w.split(":", 1)[1]}) or {}).get("url")
+
 def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> dict:
     """`pre` (from prefetch_convs) carries members, last messages, unread counts and key holders for a whole list,
     so the chat list costs a fixed number of queries instead of several per conversation (PERF-2)."""
@@ -153,7 +159,7 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
     title = c.title if c.group else (others[0].name if others else c.title)
     unread = pre["unread"].get(c.id, 0) if pre is not None else unread_count(db, c, me)
     e2ee = (not c.group and len(c.members) == 2 and all(m in pre["keys"] for m in c.members)) if pre is not None else conv_e2ee(db, c)
-    return {"id": c.id, "title": title, "group": c.group, "members": [user_json(x) for x in others], "folder": st.get("folder"),
+    return {"id": c.id, "title": title, "group": c.group, "members": [user_json(x) for x in others], "folder": st.get("folder"), "wallpaper": st.get("wallpaper"), "wallpaperUrl": _wall_url(st.get("wallpaper")),
             "muted": is_muted(st), "mutedUntil": st.get("mutedUntil") if is_muted(st) and not st.get("muted") else None, "pinned": bool(st.get("pinned")), "locked": bool(st.get("locked")), "theme": st.get("theme"),
             "module": getattr(c, "module", None) or "hush", "fadeSec": c.fade_sec, "privacy": __import__("app.chat_privacy", fromlist=["status"]).status(db, c, me), "request": bool(st.get("request")), "awaitingAccept": any((s or {}).get("request") for k, s in (c.state or {}).items() if k != me.id),
             "unread": unread, "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived"))}
@@ -285,6 +291,17 @@ class ConvPatch(BaseModel):
     folder: str | None = Field(default=None, max_length=24); muted: bool | None = None; pinned: bool | None = None
     muteForMin: int | None = Field(default=None, ge=1, le=7 * 24 * 60)  # curated #033: mute until now + N minutes (≤ 7 days)
     locked: bool | None = None; theme: str | None = Field(default=None, max_length=30); fadeSec: int | None = None; accept: bool | None = None
+    wallpaper: str | None = Field(default=None, max_length=120)  # APPEAR-2: none | preset:<id> | color:#RRGGBB | personal:/media/… (only you see it)
+@router.post("/me/appearance/reset")
+def reset_chat_looks(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """CAT10K M002 theme reset: clear my wallpaper and bubble theme in every chat (only my view changes)."""
+    from .catalog10k import require_on; require_on(db, "00191", "hush")   # M002 Hush appearance · Theme reset
+    n = 0
+    for c in db.scalars(select(M.Conv).where(M.has_member(M.Conv.members, u.id))).all():
+        st = (c.state or {}).get(u.id) or {}
+        if st.get("wallpaper") or st.get("theme"): set_state(c, u.id, wallpaper=None, theme=None); n += 1
+    db.commit(); return {"reset": n}
+
 @router.patch("/conv/{cid}")
 def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_conv(db, cid, u); d = b.model_dump(exclude_unset=True)
@@ -298,7 +315,16 @@ def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Se
         raise HTTPException(400, "Pick one of your chat lists")
     if (mins := d.pop("muteForMin", None)) is not None: set_state(c, u.id, muted=False, mutedUntil=M.now_ms() + mins * 60_000)
     elif d.get("muted") is not None: set_state(c, u.id, mutedUntil=None)  # explicit mute / unmute replaces a timed mute
-    upd = {k: v for k, v in d.items() if k in ("folder", "theme") or v is not None}
+    if "wallpaper" in d:
+        from . import appearance_cfg as AP, config_resolver as R
+        w = d["wallpaper"]; own = False
+        from .catalog10k import require_on; require_on(db, "00511", "hush")   # CAT10K M006 Wallpaper studio · Chat wallpaper
+        if w and w.startswith("personal:"):
+            f = db.get(M.MediaFile, w.split("/")[-1].split(".")[0])
+            own = bool(f and f.owner_id == u.id and f.kind == "image" and f.scan_status == "clean")
+        if err := AP.wallpaper_ok(R.resolve(db, u), w, own): raise HTTPException(400, err)
+        if w == "none": d["wallpaper"] = None
+    upd = {k: v for k, v in d.items() if k in ("folder", "theme", "wallpaper") or v is not None}
     if upd: set_state(c, u.id, **upd)
     db.commit()
     if "locked" in upd:

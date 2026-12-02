@@ -1050,6 +1050,7 @@ from . import reach_stop; app.include_router(reach_stop.router)  # Vibe Reach on
 from . import recon_exceptions; app.include_router(recon_exceptions.router)  # reconciliation exceptions inbox (assign / note / resolve)
 from . import loop_release; app.include_router(loop_release.router)  # PRD release: notes from reactions, public↔private link, Drop expiry (vlq #229)
 from . import disputes; app.include_router(disputes.router)  # chargebacks: dispute → payout hold → won / lost (ledger reversal)
+from . import user_themes; app.include_router(user_themes.router)  # APPEAR-3: personal colour studio (WCAG AA) + shareable themes
 from . import routes_analytics; app.include_router(routes_analytics.router)  # DAU/WAU/MAU, retention, funnel
 from . import routes_highlights; app.include_router(routes_highlights.router)  # Blink archive + profile highlights
 from . import post_tags as _post_tags  # noqa: F401  R104: post_tags table + its flush hook (kept with posts.tags)

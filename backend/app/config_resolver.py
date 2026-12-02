@@ -129,6 +129,8 @@ BASE["features"]["topicFollow"] = False  # ONE LIST 1149 Topic Follow — off un
 from . import user_app as _UA  # User App Settings: limits/defaults/access defaults come from one schema
 
 for _k, _v in _UA.base_values().items(): BASE[_k] = {**BASE.get(_k, {}), **_v}
+from . import appearance_cfg as _AP  # APPEAR-2: per-module light/dark/system, chat wallpapers, keyboard look (admin-controlled)
+BASE["appearance"] = copy.deepcopy(_AP.DEFAULT)
 def _p(primary, secondary, accent, bg, ink, nav, tertiary=None, surface="#FFFFFF", radius=None, density="comfy", mod="social"):
     d = {"primary": primary, "secondary": secondary, "accent": accent, "bg": bg, "surface": surface, "ink": ink, "navStyle": nav,
          "radius": radius or ("round" if mod == "social" else "soft"), "density": density}
@@ -264,6 +266,7 @@ USER_NS = "config_user"   # a person's layer: its own namespace, read by key; sa
 def user_layer(db: Session, uid: str) -> dict | None:
     r = db.get(M.KV, (USER_NS, uid)); return r.value if r else None
 TOP_KEYS = {"designs": dict, "menus": dict, "motion": dict, "sections": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
+TOP_KEYS["appearance"] = dict  # APPEAR-2
 
 def deep_merge(a, b):
     """b over a. dicts merge recursively; nav lists merge by item key; other values replace."""
@@ -525,6 +528,8 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
     if err := validate_menus(override.get("menus")): return err
     if err := _sections.validate(override.get("sections")): return err
     if err := _UA.validate(override): return err
+    if key.startswith("lang:") and "appearance" in override: return "A language layer may not change appearance"
+    if err := _AP.validate(override): return err
     mn = override.get("moduleNames", {})
     if set(mn) - {"social", "chat"}: return "moduleNames has social and chat only"
     for v in mn.values():
