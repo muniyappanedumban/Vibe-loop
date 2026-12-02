@@ -10,6 +10,7 @@ import { call, online } from '../lib/api';
 import { useConfig } from '../lib/config';
 import { gamesOn } from '../lib/games';
 import { tabAlias } from '../lib/tabs';
+import { regModes, regRules } from '../lib/gameRegShape';
 import { GAMES30, GROUP_NAMES, MODE_NAMES, type GameDef, type Group } from '../lib/gameCatalog';
 
 type Reg = GameDef & { open?: boolean; mine?: boolean; judged?: boolean };
@@ -35,7 +36,7 @@ export function GamesHub({ navigation }: any) {
     {list.map(g => <Card key={g.id} style={{ marginBottom: S.sm }}><View testID={`games-hub-${g.id}`}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
         <View style={{ flex: 1 }}><Text style={T.h3}>{g.name}</Text>
-          <Text style={T.small}>{g.modes.map(m => MODE_NAMES[m]).join(' · ')} · {g.min === g.max ? `${g.min}` : `${g.min}–${g.max}`} {$t("app.screens.GamesHub.player", "player")}{g.max === 1 ? '' : 's'} · about {g.minutes} {$t("app.screens.GamesHub.min", "min")}{g.built ? '' : ' · coming soon'}</Text></View>
+          <Text style={T.small}>{[...regModes(g).map(m => (MODE_NAMES as Record<string, string>)[m]).filter(Boolean), ''].join(' · ')}{g.min === g.max ? `${g.min}` : `${g.min}–${g.max}`} {$t("app.screens.GamesHub.player", "player")}{g.max === 1 ? '' : 's'} · about {g.minutes} {$t("app.screens.GamesHub.min", "min")}{g.built ? '' : ' · coming soon'}</Text></View>
         <Toggle label={`Show ${g.name}`} value={g.mine !== false} onChange={v => toggle(g, v)} />
       </View>
       <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm, flexWrap: 'wrap' }}>
@@ -43,7 +44,7 @@ export function GamesHub({ navigation }: any) {
         {g.built && g.open && LOCAL_ROUTE[g.id] ? <Btn small title={$t("app.screens.GamesHub.play_here", "Play here")} onPress={() => navigation.navigate(LOCAL_ROUTE[g.id])} /> : null}
         {g.built && g.open && g.max > 1 ? <Btn small kind="ghost" title={$t("app.screens.GamesHub.play_in_a_chat", "Play in a chat")} onPress={() => navigation.navigate(tabAlias('Chats'))} /> : null}
       </View>
-      {rules === g.id ? <View style={{ marginTop: S.sm }}>{g.rules.map((r, i) => <Text key={i} style={T.small}>{i + 1}. {r}</Text>)}{g.note ? <Text style={[T.small, { marginTop: 4 }]}>{g.note}</Text> : null}</View> : null}
+      {rules === g.id ? <View style={{ marginTop: S.sm }}>{regRules(g).map((r, i) => <Text key={i} style={T.small}>{i + 1}. {r}</Text>)}{g.note ? <Text style={[T.small, { marginTop: 4 }]}>{g.note}</Text> : null}</View> : null}
     </View></Card>)}
   </View></Screen>;
 }
