@@ -1,6 +1,6 @@
 // R110 key layouts: Stage, Tiles and Aura draw their own Glow tab bar and backdrop; switching a design off restores today exactly.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { barFor, ambientFor, cardLook, bubbleLook } from '../src/theme/designLook';
+import { barFor, ambientFor, cardLook, bubbleLook, headerLook } from '../src/theme/designLook';
 import { motionStyle } from '../src/theme/designMotion';
 import { authLook } from '../src/theme/authLook';
 test('every design has its own bar (Saffron, Clean light, Midnight added by vibeloop4, R110); no design = today\'s bar', () => {
@@ -25,4 +25,12 @@ test('Hush bubbles: Saffron, Clean light and Midnight shape them; today and the 
   assert.equal(bubbleLook('saffron', true, false)!.borderBottomRightRadius, 2); assert.equal(bubbleLook('saffron', false, false)!.borderBottomLeftRadius, 2);
   assert.equal(bubbleLook('midnight', false, true)!.borderWidth, 1); assert.equal(bubbleLook('clean', true, true)!.borderRadius, 14);
   const c = readFileSync(new URL('../src/chat/screens/Chats.tsx', import.meta.url), 'utf8'); assert.match(c, /bubbleLook\(design\(\), true, isDark\(\)\)/); assert.match(c, /bubbleLook\(design\(\), false, isDark\(\)\)/);
+});
+
+test('screen titles: Saffron (left, heavy, saffron rule), Clean (left, light), Midnight (centred); today and others unchanged', () => {
+  for (const d of [null, undefined, 'stage', 'tiles', 'aura'] as any[]) assert.equal(headerLook(d, false), null);
+  assert.deepEqual([headerLook('saffron', false)!.align, headerLook('saffron', false)!.bar], ['left', '#C2410C']);
+  assert.equal(headerLook('clean', true)!.bar, null); assert.equal(headerLook('midnight', true)!.align, 'center');
+  const ui = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8');
+  assert.match(ui, /const center = hl\?\.align \? hl\.align === 'center' : hv === 'centered' \|\| !\(back && nav\.canGoBack\(\)\);/);
 });
