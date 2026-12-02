@@ -12,6 +12,8 @@ import { MotionArt } from '../components/MotionArt';
 import { lensOf } from '../lib/config';
 import { tabAlias } from '../lib/tabs';
 import { useLiveSync } from '../lib/sync';
+import { Wallpaper } from '../chat/Wallpaper';
+import { useHomeWallpaper } from '../theme/homeWallpaper';
 import { SparkExtras } from '../chat/screens/Parity';
 import { OfflinePill } from '../components/OfflinePill';
 import { withParams } from '../components/RouteGuard';
@@ -299,6 +301,10 @@ export function PostCard({ p, navigation, inDetail = false, active = true, onWat
 const FEEDS = ['For You', 'Circle', 'Trending', 'Fresh', 'Mood', 'Interests', 'Topics'] as const;
 const MOODS = ['Funny', 'Inspiring', 'Relaxing', 'Emotional', 'Happy'];
 const greeting = () => { const h = new Date().getHours(); return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
+function HomeBg() {
+  const v = useHomeWallpaper(x => x.value);
+  return v.startsWith('personal:') ? <Wallpaper value={v} url={v.slice(9)} /> : <Wallpaper value={v} />;
+}
 export function Home({ navigation }: any) {
   const narrow = useWindowDimensions().width < 350;
   useLiveSync();
@@ -374,7 +380,7 @@ export function Home({ navigation }: any) {
   const [week, setWeek] = useState<any>(null);  // real numbers only: /me/creator/analytics (hidden when offline or unavailable)
   useEffect(() => { if (online()) apiCall<any>('GET', '/me/creator/analytics?days=7').then(setWeek).catch(() => setWeek(null)); }, []);
   return (
-    <View style={{ flex: 1 }}><Screen onEndReached={endReached} onScrollY={onScrollY} onRefresh={online() ? () => fetchTab(null) : undefined}>
+    <View style={{ flex: 1 }}><Screen onEndReached={endReached} onScrollY={onScrollY} background={<HomeBg />} onRefresh={online() ? () => fetchTab(null) : undefined}>
       <MotionArt slot="admin.festival_header" motionKey="admin.festival_header" kind="float" style={{ width: '100%', height: 64, marginBottom: 6 }} />
       {/* v7 Glow home: one floating top card (Me · Glow⇄Hush · Search · Pings) — Hush is reached through the switch only */}
       <View style={[s.topCard, shadow, narrow && { gap: 3, paddingHorizontal: 5 }]}>

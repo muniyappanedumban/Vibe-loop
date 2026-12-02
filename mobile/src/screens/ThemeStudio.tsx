@@ -1,0 +1,90 @@
+// APPEAR-3: personal colour studio (Glow and Hush separately, WCAG AA checked on the server) + shareable themes
+// (publish → code, import by code with a preview first, report). Both only show when the admin has switched them on.
+import React, { useState } from 'react';
+import { View, Text, TextInput, Pressable } from 'react-native';
+import { C, T } from '../theme/tokens';
+import { Btn, Segmented, Toggle, useToast } from '../components/UI';
+import { useConfig } from '../lib/config';
+import { call } from '../lib/api';
+import { myColors, restartToApply } from '../theme/appearance';
+
+type Pal = { bg: string; surface: string; ink: string; primary: string; accent: string };
+const KEYS: (keyof Pal)[] = ['bg', 'surface', 'ink', 'primary', 'accent'];
+const LABEL: Record<keyof Pal, string> = { bg: 'Background', surface: 'Cards', ink: 'Text', primary: 'Buttons', accent: 'Highlights' };
+const START: Record<'glow' | 'hush', Pal> = {
+  glow: { bg: '#FFFFFF', surface: '#F4F6FA', ink: '#111827', primary: '#5B3FD9', accent: '#C2187A' },
+  hush: { bg: '#F2FAFA', surface: '#FFFFFF', ink: '#0B1416', primary: '#1E4C80', accent: '#0E7C86' },
+};
+const hex = (v: string) => /^#[0-9A-Fa-f]{6}$/.test(v);
+
+function Swatches({ p }: { p: Pal }) {
+  return <View style={{ flexDirection: 'row', gap: 6, marginVertical: 6 }} accessibilityLabel="Theme colours">
+    {KEYS.map(k => <View key={k} style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: p[k], borderWidth: 1, borderColor: C.line }} />)}
+  </View>;
+}
+
+export function ThemeStudio() {
+  const a = useConfig(s => s.cfg.appearance);
+  const { show: toastShow, toast: node } = useToast();
+  const show = (m: string, err?: boolean) => toastShow(m, err ? 'err' : 'ok');
+  const [mod, setMod] = useState<'glow' | 'hush'>('hush');
+  const saved = (myColors() as any)[mod] as Pal | undefined;
+  const [pal, setPal] = useState<Pal>(saved ?? START[mod]);
+  const [adjust, setAdjust] = useState(true);
+  const [name, setName] = useState(''); const [code, setCode] = useState(''); const [pv, setPv] = useState<any>(null);
+  if (a?.colorStudio?.enabled !== true && a?.sharedThemes?.enabled !== true) return null;   // R114 port: strict, missing = OFF
+  const pick = (m: 'glow' | 'hush') => { setMod(m); setPal(((myColors() as any)[m] as Pal) ?? START[m]); };
+  const save = async (p: Pal, m = mod) => {
+    try { const r = await call<any>('PUT', '/me/theme-colors', { module: m, colors: p, adjust });
+      setPal(r.colors); show(r.adjusted?.length ? `Saved — ${r.adjusted.join('; ')}. Restarting…` : 'Saved — restarting to apply');
+      const { syncMyColors } = require('../theme/appearance'); await syncMyColors(true); setTimeout(restartToApply, 1200);
+    } catch (e: any) { show(e.message, true); }
+  };
+  const publish = async () => {
+    try { const r = await call<any>('POST', '/me/themes', { name, module: mod, colors: pal }); show(`Shared — code ${r.code}`); setName(''); }
+    catch (e: any) { show(e.message, true); }
+  };
+  const load = async () => { try { setPv(await call<any>('GET', `/themes/${encodeURIComponent(code.trim())}`)); } catch (e: any) { setPv(null); show(e.message, true); } };
+  const report = async () => { try { const r = await call<any>('POST', `/themes/${pv.code}/report`, { details: 'Reported from the theme preview' }); show(`Reported — ticket ${r.ticket}`); setPv(null); } catch (e: any) { show(e.message, true); } };
+  const field = { borderWidth: 1, borderColor: C.line, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, color: C.ink, minWidth: 96 } as const;
+  return (
+    <View style={{ marginTop: 14 }}>
+      {node}
+      <Text style={T.h3}>My colours</Text>
+      <Segmented options={[{ key: 'hush', label: 'Hush' }, { key: 'glow', label: 'Glow' }]} value={mod} onChange={(v: string) => pick(v as any)} />
+      {a?.colorStudio?.enabled === true ? <>
+        {KEYS.map(k => (
+          <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8 }}>
+            <View style={{ width: 24, height: 24, borderRadius: 6, backgroundColor: hex(pal[k]) ? pal[k] : 'transparent', borderWidth: 1, borderColor: C.line }} />
+            <Text style={[T.small, { flex: 1 }]}>{LABEL[k]}</Text>
+            <TextInput value={pal[k]} onChangeText={v => setPal({ ...pal, [k]: v.trim() })} autoCapitalize="characters" maxLength={7} style={field} accessibilityLabel={`${LABEL[k]} colour hex`} />
+          </View>))}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
+          <Text style={[T.small, { flex: 1 }]}>Fix unreadable colours for me</Text><Toggle value={adjust} onChange={setAdjust} label="Fix unreadable colours" />
+        </View>
+        <Text style={[T.tiny, { marginTop: 4 }]}>Text must stay readable (WCAG AA, 4.5:1). Glow and Hush are saved separately.</Text>
+        <Btn small title={`Save ${mod === 'hush' ? 'Hush' : 'Glow'} colours`} style={{ marginTop: 8 }} disabled={!KEYS.every(k => hex(pal[k]))} onPress={() => save(pal)} />
+      </> : null}
+      {a?.sharedThemes?.enabled === true ? <>
+        <Text style={[T.h3, { marginTop: 16 }]}>Share a theme</Text>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+          <TextInput value={name} onChangeText={setName} placeholder="Theme name (2–40)" maxLength={40} style={[field, { flex: 1 }]} accessibilityLabel="Theme name" />
+          <Btn small title="Share" disabled={name.trim().length < 2 || !KEYS.every(k => hex(pal[k]))} onPress={publish} />
+        </View>
+        <Text style={[T.h3, { marginTop: 16 }]}>Use a theme code</Text>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+          <TextInput value={code} onChangeText={setCode} placeholder="e.g. 3F9A12BC" autoCapitalize="characters" maxLength={16} style={[field, { flex: 1 }]} accessibilityLabel="Theme code" />
+          <Btn small kind="ghost" title="Preview" disabled={code.trim().length < 4} onPress={load} />
+        </View>
+        {pv ? <View style={{ marginTop: 8 }}>
+          <Text style={T.small}>{pv.name} · {pv.module === 'hush' ? 'Hush' : 'Glow'} · font {pv.font}</Text>
+          <Swatches p={pv.colors} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {a?.colorStudio?.enabled === true ? <Btn small title="Apply" onPress={() => save(pv.colors, pv.module)} /> : null}
+            <Pressable onPress={report} accessibilityRole="button" accessibilityLabel="Report this theme"><Text style={[T.small, { color: C.danger, paddingVertical: 8 }]}>Report</Text></Pressable>
+          </View>
+        </View> : null}
+      </> : null}
+    </View>
+  );
+}

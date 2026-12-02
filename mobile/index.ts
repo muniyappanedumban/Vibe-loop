@@ -11,7 +11,7 @@ function Boot() {
   useEffect(() => { Promise.all([loadAppliedTheme(), loadAppearance(), loadA11y(), loadDesign()]).then(([t, m, a]) => { applyTheme(dressed(t)); applyAppearance(m); applyA11y(a); setApp(() => require('./App').default);
     // R90: Black needs features.amoledTheme; when the loaded server config has it off, fall back to Dark (reloads once).
     const { useConfig } = require('./src/lib/config'); const { blackFallback, appearanceMode, setAppearance } = require('./src/theme/appearance');
-    const check = (st: any) => { const to = blackFallback(appearanceMode(), st.loadedAt ? st.cfg?.features : null); if (to) setAppearance(to); };
+    const check = (st: any) => { const f = st.loadedAt ? st.cfg?.features : null; const so = blackFallback(appearanceMode('social'), f), ch = blackFallback(appearanceMode('chat'), f); if (so || ch) setAppearance({ ...(so ? { social: so } : {}), ...(ch ? { chat: ch } : {}) }); };   // per module (APPEAR-2)
     check(useConfig.getState()); useConfig.subscribe(check); }); }, []);
   return App ? React.createElement(App) : null;
 }
