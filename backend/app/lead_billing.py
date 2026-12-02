@@ -84,10 +84,10 @@ def charge(db: Session, f, resp) -> int:
 def notify(db: Session, f, resp) -> None:
     if not settings(db)["notify"]: return
     for mod in ("social", "chat"):  # Glow and Hush inboxes; the notice never contains the respondent's answers
-        db.add(M.Notice(user_id=f.owner_id, module=mod, kind="business", title="New lead", body=f.name[:120], route="LeadInbox", params={"formId": f.id}))
+        db.add(M.Notice(user_id=f.owner_id, module=mod, kind="business", title="New lead", body=f"{f.name[:80]}: read it in Adworks on the web, Forms"))
     try:
         from . import push
-        push.queue(f.owner_id, "business", "New lead", f.name[:80], {"route": "LeadInbox", "formId": f.id})
+        push.queue(f.owner_id, "business", "New lead", f.name[:80], {})
     except Exception: pass  # push is best-effort; the in-app notices are the record
 
 

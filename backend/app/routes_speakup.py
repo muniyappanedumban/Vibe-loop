@@ -236,7 +236,7 @@ def do_action(db: Session, a: M.User, t: M.Ticket, action: str) -> str:
     uid = info["userId"]
     if action == "warn":
         db.add(M.Notice(user_id=uid, kind="system", title="A heads-up from the VibeLoop team",
-                        body="Something you shared was reported and goes against House Rules. Please give them a read — repeat issues can lead to a suspension.", route="Page", params={"slug": "house-rules"}))
+                        body="Something you shared was reported and goes against House Rules. Please give them a read — repeat issues can lead to a suspension.", route="PageView", params={"slug": "house-rules"}))
         return f"warned {uid}"
     if action == "remove_content":
         ty, tid = t.target_type, t.target_id

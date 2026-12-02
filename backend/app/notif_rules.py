@@ -103,7 +103,7 @@ def digest_due(db: Session) -> int:
         from .routes_wellbeing import quiet_now
         if quiet_now(db, u): continue      # it goes out after the quiet time, nothing is lost
         items = v["items"]; body = "; ".join(items[:3]) + (f" and {len(items) - 3} more" if len(items) > 3 else "")
-        push.queue(u.id, "digest", f"{len(items)} updates on Glow", body, {"route": "Notices", "kind": "digest"}, force=True)
+        push.queue(u.id, "digest", f"{len(items)} updates on Glow", body, {"route": "Notifications", "kind": "digest"}, force=True)
         db.merge(M.KV(ns="notif_digest", key=u.id, value={"items": [], "since": t})); n += 1
     if n: db.commit()
     return n

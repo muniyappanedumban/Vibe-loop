@@ -191,7 +191,7 @@ def emergency_stop(lid: str, b: StopIn, a: M.User = Depends(MOD), db: Session = 
     v = _get(db, lid)
     if v.status != "live": raise HTTPException(409, "This live isn't running")
     closed = _finish(db, v, "stopped")
-    db.add(M.Notice(user_id=v.author_id, kind="safety", title="Your live was stopped", body=b.reason.strip(), route="Account"))
+    db.add(M.Notice(user_id=v.author_id, kind="safety", title="Your live was stopped", body=b.reason.strip(), route="AccountStanding"))
     audit(db, a.handle, "live.stop", f"{v.id} {b.reason[:120]}"); db.commit()
     return {**_live_json(v), "roomClosed": closed}
 

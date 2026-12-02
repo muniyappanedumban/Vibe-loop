@@ -148,7 +148,7 @@ def answer(stid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Sessio
     else: v = {"tap": True}
     db.add(StickerAnswer(sticker_id=st.id, user_id=u.id, value=v))
     if st.kind in ("question", "quiz"):
-        db.add(M.Notice(user_id=s.author_id, kind="blink", title="New answer on your Blink", body=(v.get("text") or "")[:120], route="Blink", params={"id": s.id}))
+        db.add(M.Notice(user_id=s.author_id, kind="blink", title="New answer on your Blink", body=(v.get("text") or "")[:120], route="BlinkStickersEdit", params={"id": s.id}))
     db.commit()
     return sticker_json(db, st, u, False)
 
