@@ -33,6 +33,13 @@ import { afterAnswer, cleanIdentifier, isCode, type SignInAnswer, type SignInSte
 const SUPPORT = 'support@dendo.store';
 
 // ================= sign in (shared VibeLoop identity) =================
+/** One literal path per campaign action, so the r236 API map can read every call site (vibeloop4). */
+const CAMPAIGN_ACTION_PATH = {
+  pause: (id: string) => `/business/campaigns/${id}/pause`, resume: (id: string) => `/business/campaigns/${id}/resume`,
+  archive: (id: string) => `/business/campaigns/${id}/archive`, unarchive: (id: string) => `/business/campaigns/${id}/unarchive`,
+  cancel: (id: string) => `/business/campaigns/${id}/cancel`, submit: (id: string) => `/business/campaigns/${id}/submit`,
+} as const;
+type CampaignAction = keyof typeof CAMPAIGN_ACTION_PATH;
 export function SignIn() {
   const [step, setStep] = useState<SignInStep>({ kind: 'ask', method: 'code' });
   const [ident, setIdent] = useState(''); const [password, setPassword] = useState(''); const [code, setCode] = useState('');
@@ -265,7 +272,7 @@ function CampaignTable({ cs, minBudget, onChanged }: { cs: Campaign[]; minBudget
     const ok = picked.filter(c => bulkAllowed(action, c.status, canArchive)), skip = picked.length - ok.length;
     if (!ok.length || !window.confirm(`${verb} ${ok.length} ${ok.length === 1 ? 'campaign' : 'campaigns'}?${skip ? ` ${skip} selected can’t be ${verb.toLowerCase()}d in their status and are left as they are.` : ''}`)) return;
     setBusy(true); const out: RowResult[] = [];
-    for (const c of ok) { try { await api(`/business/campaigns/${c.id}/${action}`, { method: 'POST' }); out.push({ name: c.name, ok: true, msg: `${verb}d` }); }
+    for (const c of ok) { try { await api(CAMPAIGN_ACTION_PATH[action](c.id), { method: 'POST' }); out.push({ name: c.name, ok: true, msg: `${verb}d` }); }
       catch (e) { out.push({ name: c.name, ok: false, msg: e instanceof Error ? e.message : String(e) }); } }
     setBusy(false); setResults(out); setSel([]); onChanged?.();
   };
@@ -528,7 +535,7 @@ export function CampaignEdit({ id, adv }: { id: string; adv: Advertiser }) {
 export function CampaignDetail({ id }: { id: string }) {
   const q = useLoad(() => api<Report>(`/business/campaigns/${id}/report`), [id]);
   const a = useAction();
-  const act = (action: string) => a.run(async () => { await api(`/business/campaigns/${id}/${action}`, { method: 'POST' }); q.reload(); });
+  const act = (action: CampaignAction) => a.run(async () => { await api(CAMPAIGN_ACTION_PATH[action](id), { method: 'POST' }); q.reload(); });
   return (
     <Gate q={q}>{c => (
       <section data-mscreen="CampaignDetail" className="page">
