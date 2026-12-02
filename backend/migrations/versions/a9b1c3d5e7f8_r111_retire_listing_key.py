@@ -30,6 +30,7 @@ def _move(a: str, b: str, bind=None) -> None:
             if isinstance(d, dict) and isinstance(d.get("apps"), dict) and a in d["apps"]:
                 old_v = d["apps"].pop(a)
                 if b not in d["apps"]: d["apps"][b] = old_v          # never overwrite an existing new id (vibeloop5)
+                else: d["apps"].setdefault(b + "_old", old_v)        # ...and never lose the old entry either: kept beside it
                 changed = True
             if isinstance(d, dict) and key.startswith("change:") and d.get("target") == a:
                 d["target"] = b; changed = True                       # a pending change names the new id, so approving it can't revive the old one

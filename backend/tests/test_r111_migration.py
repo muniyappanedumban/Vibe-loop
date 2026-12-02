@@ -42,4 +42,6 @@ def test_an_existing_new_id_is_not_overwritten(client):
     with SessionLocal() as db:
         db.merge(M.KV(ns="app_family", key="live", value={"apps": {NAME: {"name": "old"}, "retired1": {"name": "already here"}}})); db.commit()
     _run(m, NAME, "retired1")
-    with SessionLocal() as db: assert db.get(M.KV, ("app_family", "live")).value["apps"]["retired1"]["name"] == "already here"
+    with SessionLocal() as db:
+        apps = db.get(M.KV, ("app_family", "live")).value["apps"]
+        assert apps["retired1"]["name"] == "already here" and apps["retired1_old"]["name"] == "old"     # nothing lost
