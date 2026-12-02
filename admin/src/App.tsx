@@ -19,6 +19,7 @@ import { EarnSwitches } from './pages/EarnSwitches';
 import { FeatureSchedules } from './pages/FeatureSchedules';
 import { GlowDiscovery } from './pages/GlowDiscovery';
 import { WorkDesk } from './pages/WorkDesk';
+import { StaffAccess } from './pages/StaffAccess';
 import { OneTapDesk } from './pages/OneTapDesk';
 import { ThemeModeration } from './pages/ThemeModeration';
 import { PrivacyControls } from './pages/PrivacyControls';
@@ -111,6 +112,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['announcements', 'Megaphone'],
   ['campaigns', 'Campaigns'],
   ['roles', 'Role Matrix'],
+  ['staffaccess', 'Staff Access Limits'],
   ['navigation', 'Nav Builder'],
   ['blueprint', 'Blueprint'],
   ['themes', 'Theme Studio'],
@@ -231,6 +233,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   promocentre: 'marketing.read',
   campaigns: 'marketing.read',
   roles: 'roles.read',
+  staffaccess: 'security.read',
   blueprint: 'config.read',
   navigation: 'config.read',
   themes: 'config.read',
@@ -2950,6 +2953,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   schedules: FeatureSchedules,
   discovery: GlowDiscovery,
   workdesk: WorkDesk,
+  staffaccess: StaffAccess,
   onetap: OneTapDesk,
   themesmod: ThemeModeration,
   privacyctl: PrivacyControls,
