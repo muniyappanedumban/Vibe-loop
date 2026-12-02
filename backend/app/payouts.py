@@ -152,7 +152,10 @@ def settle(db: Session, payout_id: str, status: str, ref: str | None, by: str, r
     The books follow the provider: a transfer that bounces after "paid" comes back, one paid out after "failed" is booked, and finance is told."""
     from . import ledger as L, journal as J
     p = locked(db, payout_id)
-    if not p or p.status not in ("processing", "approved", "paid", "failed"): return p
+    if not p or p.status not in ("processing", "approved", "paid", "failed"):
+        if p and by.startswith("webhook:") and status == "paid":      # R114 port (69deda1d1): a provider says paid for what was never sent: not booked, but somebody must look
+            _alert(db, p, f"{by} reported it as paid, but it is {p.status} here and was never sent; nothing was booked")
+        return p
     t = db.get(PayoutTransfer, payout_id, populate_existing=True); hook = by.startswith("webhook:")
     if hook and (not t or t.provider != by.split(":", 1)[1]):
         _alert(db, p, f"{by} reported {status}, but this payout was not sent there")

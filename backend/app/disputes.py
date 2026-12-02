@@ -231,7 +231,12 @@ class OpenIn(BaseModel):
 def open_manual(b: OpenIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     o = db.get(M.Order, b.orderId)
     if not o or o.status not in ("paid", "refunded"): raise HTTPException(404, "Paid order not found")
-    d = open_dispute(db, o.provider, b.providerRef, o.id, b.amount, b.reason, a.handle); db.commit(); return _json(d)
+    if b.amount > o.amount: raise HTTPException(400, f"More than the order ({o.amount} paise)")      # R114 port (69deda1d1): never made smaller without a word
+    d = open_dispute(db, o.provider, b.providerRef, o.id, b.amount, b.reason, a.handle)
+    dj = _json(d) if not isinstance(d, dict) else d
+    if dj.get("orderId") != o.id:      # this provider number is another order's dispute, or one not linked yet: nothing is changed
+        db.rollback(); raise HTTPException(409, f"This number already belongs to a dispute {'of another order' if dj.get('orderId') else 'that has no order yet: link it there'} ({dj.get('id')}). Nothing was changed")
+    db.commit(); return _json(d)
 
 
 def _entered(d: dict, amount: int | None, o: M.Order | None, by: str):
