@@ -143,6 +143,9 @@ def client_ip(req: Request) -> str:
 ADMIN_KEYS = {"react": ("limits.reactRatePerUser10m", "limits.reactRatePerIp10m"), "edge": ("limits.edgeRatePerUser10m", "limits.edgeRatePerIp10m")}   # R96: admin keys win
 
 
+_REGISTERED = dict(WRITE_LIMITS)   # the values the admin keys were registered with (user_app.SETTINGS defaults), taken once at import
+
+
 def rate_keys(bucket: str) -> tuple[str, str]:
     """R96 write-rate table: every bucket's admin keys (edge/react keep their earlier names)."""
     return ADMIN_KEYS.get(bucket) or (f"limits.rate.{bucket}.perUser", f"limits.rate.{bucket}.perIp")
@@ -161,11 +164,14 @@ def admin_limits(db, bucket: str, u=None) -> tuple[int, int] | None:
     """(per person, per IP) from the admin keys of this bucket, clamped to rate_range; the code value when unset or unreadable."""
     if bucket not in WRITE_LIMITS: return None
     from .user_app import setting
-    pu, pi, _ = WRITE_LIMITS[bucket]; ku, ki = rate_keys(bucket); (ul, uh), (il, ih) = rate_range(bucket)
-    def get(k, d, lo, hi):
-        try: return max(lo, min(int(setting(db, k, None) or d), hi))   # base layer only: no per-person config resolve (a follower count) on every like, and no zone a person could move into
+    pu, pi, _ = WRITE_LIMITS[bucket]; ku, ki = rate_keys(bucket); (ul, uh), (il, ih) = rate_range(bucket); ru, ri, _ = _REGISTERED.get(bucket, (None, None, None))
+    def get(k, d, reg, lo, hi):
+        try:
+            v = setting(db, k, None)   # base layer only: no per-person config resolve (a follower count) on every like, and no zone a person could move into
+            if v is None or v == reg: return d   # nothing set by an admin (the registered default): the code's WRITE_LIMITS, read live (one source)
+            return max(lo, min(int(v) or d, hi))
         except (TypeError, ValueError): return d
-    return get(ku, pu, ul, uh), get(ki, pi, il, ih)
+    return get(ku, pu, ru, ul, uh), get(ki, pi, ri, il, ih)
 
 
 def enforce_write(bucket: str, user_id: str, ip: str, db=None, u=None):
