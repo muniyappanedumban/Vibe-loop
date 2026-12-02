@@ -211,3 +211,26 @@ def test_comment_bucket_answers_429(client):
     assert codes[-1] == 429, f"POST /posts/{{pid}}/comments: comment {per_user + 1} got {codes[-1]}, not 429 (codes {sorted(set(codes))})"
     assert all(c in (200, 201) for c in codes[:per_user]), f"POST /posts/{{pid}}/comments: not all of the first {per_user} were accepted ({sorted(set(codes[:per_user]))})"
     assert per_user < WRITE_LIMITS["comment"][1], "comment bucket: per-IP limit must be above per-person, or this test measures the IP bucket"
+
+
+def test_react_limit_admin_key_wins(client, admin):
+    """R96: limits.reactRatePerUser10m (default 300) is the admin's; set to 10, the 11th reaction is refused."""
+    from app.ratelimit import limiter
+    r = client.put("/admin/config/base", headers=admin, json={"limits": {"reactRatePerUser10m": 10}}); assert r.status_code == 200, r.text
+    h = person("usr_scalerx")
+    with SessionLocal() as db: db.add(M.Post(id="p_scalerx", author_id="usr_scalerx", kind="thought", text="react to me")); db.commit()
+    keys = ["heart", "fire", "laugh", "touch", "clap", "boom"]
+    try: codes = [client.post("/posts/p_scalerx/react", headers=h, json={"key": keys[i % 6]}).status_code for i in range(11)]
+    finally: limiter.reset()
+    assert all(c == 200 for c in codes[:10]) and codes[10] == 429, f"POST /posts/{{pid}}/react with limits.reactRatePerUser10m=10: {codes}"
+
+
+def test_admin_limit_keys_are_clamped():
+    from app.ratelimit import admin_limits
+    import app.user_app as UA
+    real = UA.setting
+    try:
+        UA.setting = lambda db, k, u=None: {"limits.reactRatePerUser10m": 1, "limits.reactRatePerIp10m": "x"}.get(k)
+        assert admin_limits(None, "react") == (10, 30000)            # below the range → its floor; junk → the default
+        assert admin_limits(None, "comment") is None                 # a bucket without admin keys keeps WRITE_LIMITS
+    finally: UA.setting = real

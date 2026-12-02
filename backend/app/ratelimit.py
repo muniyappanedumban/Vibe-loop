@@ -140,8 +140,23 @@ def client_ip(req: Request) -> str:
         if xff: return xff.split(",")[0].strip()[:64]
     return req.client.host if req.client else ""
 
-def enforce_write(bucket: str, user_id: str, ip: str):
+ADMIN_KEYS = {"react": ("limits.reactRatePerUser10m", "limits.reactRatePerIp10m"), "edge": ("limits.edgeRatePerUser10m", "limits.edgeRatePerIp10m")}   # R96: admin keys win
+
+
+def admin_limits(db, bucket: str, u=None) -> tuple[int, int] | None:
+    """(per person, per IP) from the admin keys of this bucket, clamped to their ranges; None for a bucket without keys."""
+    if bucket not in ADMIN_KEYS: return None
+    from .user_app import setting
+    pu, pi, _ = WRITE_LIMITS[bucket]; ku, ki = ADMIN_KEYS[bucket]
+    def get(k, d, lo, hi):
+        try: return max(lo, min(int(setting(db, k, u) or d), hi))
+        except (TypeError, ValueError): return d
+    return get(ku, pu, 10, 100_000), get(ki, pi, 100, 10_000_000)
+
+
+def enforce_write(bucket: str, user_id: str, ip: str, db=None, u=None):
     per_user, per_ip, window = WRITE_LIMITS[bucket]
+    if db is not None and (a := admin_limits(db, bucket, u)): per_user, per_ip = a
     if user_id and (retry := limiter.hit(f"w:{bucket}:u:{user_id}", per_user, window)): _deny(retry)
     if ip and (retry := limiter.hit(f"w:{bucket}:ip:{ip}", per_ip, window)): _deny(retry)
 
