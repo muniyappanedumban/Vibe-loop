@@ -9,11 +9,11 @@ export const ALL_KEYS: string[] = CAT.map(m => m.cfgKey);
 /** R113 (vibeloop1 decision): places whose element doesn't exist on their screen (audit). Kept in the catalogue, never applied, even if switched on. */
 export const NOT_APPLICABLE: Readonly<Record<string, { screen: string; reason: string }>> = na;
 export const cls = (k: string) => 'mo-' + k.replace(/[^a-zA-Z0-9]+/g, '-');
-type Cfg = { motion?: { areas?: Record<string, unknown>; places?: Record<string, unknown> }; theme?: { social?: { motion?: { enabled?: unknown } } } } | null | undefined;
+type Cfg = { motion?: { master?: unknown; areas?: Record<string, unknown>; places?: Record<string, unknown> }; theme?: { social?: { motion?: { enabled?: unknown } } } } | null | undefined;
 /** A motion is on only when its place is exactly true, its area isn't switched off, and the Theme Studio motion master isn't off
  *  (the existing motion config in /app-config). Reduced motion is handled by the stylesheet itself. */
 export function enabledKeys(cfg: Cfg, env: Env = {}): string[] {
-  if (cfg?.theme?.social?.motion?.enabled === false || motionHeldBack(env)) return [];
+  if (cfg?.motion?.master === false || cfg?.theme?.social?.motion?.enabled === false || motionHeldBack(env)) return [];   // master: the admin's one switch for all motion (vibeloop5 5fb0019c3)
   const places = cfg?.motion?.places ?? {}, areas = cfg?.motion?.areas ?? {};
   return CAT.filter(m => places[m.cfgKey] === true && areas[m.cfgArea] !== false && !(m.cfgKey in NOT_APPLICABLE)).map(m => m.cfgKey);
 }
