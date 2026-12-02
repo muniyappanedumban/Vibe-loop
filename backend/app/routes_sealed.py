@@ -102,6 +102,7 @@ def upload(b: UploadIn, u: M.User = Depends(write_limit("ping")), sid: str | Non
         if not d:
             from .user_app import setting       # multi-device: at most limits.maxDevices live keyed devices (R96 admin key, default 5)
             mx_ = int(setting(db, "limits.maxDevices", u) or 5)
+            db.execute(select(M.User.id).where(M.User.id == u.id).with_for_update())   # one new device at a time per person (review: cap race)
             live = [x for x in db.scalars(select(SealedDevice.device_id).where(SealedDevice.user_id == u.id)).all() if _live(db, u.id, x)]   # dead ones are forgotten here
             if len(live) >= mx_: raise HTTPException(409, f"At most {mx_} devices — sign out of one first")
             d = SealedDevice(user_id=u.id, device_id=dev, keys=b.device_keys); db.add(d); db.add(SealedDeviceChange(user_id=u.id))
