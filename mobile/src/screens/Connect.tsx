@@ -4,7 +4,7 @@ import { normSearch, isSaved } from '../lib/savedSearches';
 import { Fx, useMotion } from '../lib/motion';
 import { tabAlias } from '../lib/tabs';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Rise, Shake } from '../lib/motionKit';
+import { Rise, Shake, Mo } from '../lib/motionKit';
 import { call, online, useSession } from '../lib/api';
 import { View, Text, Pressable, StyleSheet, TextInput, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -21,7 +21,7 @@ import { ago } from '../lib/util';
 
 export function Search({ navigation, route }: any) {
   const moFocus = useMotion('both.search_bar_focus'); const [focused, setFocused] = useState(0);
-  const [q, setQ] = useState(route?.params?.q ?? 'chai');
+  const [q, setQ] = useState(route?.params?.q ?? 'chai'); const [clearN, setClearN] = useState(0);
   const st = useSocial(); const loops = useStore(s => s.loops);
   const k = q.trim().toLowerCase();
   // Signed in: people & Drops come from the server (/search) so results aren't limited to the cached feed.
@@ -50,7 +50,7 @@ export function Search({ navigation, route }: any) {
     return () => clearTimeout(t);
   }, [k]);
   // FSI-5 Search v3: one ranked list with how each result matched, a type filter, and "Related" kept separate.
-  const [ty, setTy] = useState<'all' | 'people' | 'posts' | 'tags' | 'loops'>('all');
+  const [ty, setTy] = useState<'all' | 'people' | 'posts' | 'tags' | 'loops'>('all'); const [tabHits, setTabHits] = useState<Record<string, number>>({});
   const [v3, setV3] = useState<{ results: any[]; related: any[]; expandedWith?: string[]; restricted?: boolean; clickToken?: string } | null>(null);
   useEffect(() => {
     if (!online() || !k) { setV3(null); return; }
@@ -74,8 +74,8 @@ export function Search({ navigation, route }: any) {
   return (
     <Screen>
       <Header title={$t("app.screens.Connect.seek", "Seek")} sub={k ? `${count} results for “${q}”` : 'People, Drops, Hoods, messages, VibeMoji'} />
-      <Fx on={moFocus} kind="pop" trigger={focused} style={s.searchBox}><Icon name="search" size={18} color={C.inkSoft} /><TextInput onFocus={() => setFocused(f => f + 1)} autoFocus value={q} onChangeText={setQ} onSubmitEditing={saveQ} returnKeyType="search" placeholder={$t("app.screens.Connect.search_vibeloop", "Search VibeLoop")} placeholderTextColor="#A6A2BC" style={{ flex: 1, fontSize: 16, fontWeight: '600', color: C.ink }} />{q ? <Pressable onPress={() => setQ('')}><Icon name="close" size={18} color={C.inkSoft} /></Pressable> : null}</Fx>
-      {!k ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>{['chai', 'food', 'Mumbai', 'money', 'cricket', 'Sunny', 'Live'].map(x => <Chip key={x} label={x} icon="search" onPress={() => setQ(x)} />)}</View> : null}
+      <Fx on={moFocus} kind="pop" trigger={focused} style={s.searchBox}><Icon name="search" size={18} color={C.inkSoft} /><TextInput onFocus={() => setFocused(f => f + 1)} autoFocus value={q} onChangeText={setQ} onSubmitEditing={saveQ} returnKeyType="search" placeholder={$t("app.screens.Connect.search_vibeloop", "Search VibeLoop")} placeholderTextColor="#A6A2BC" style={{ flex: 1, fontSize: 16, fontWeight: '600', color: C.ink }} />{q ? <Pressable onPress={() => { setQ(''); setClearN(n => n + 1); }}><Icon name="close" size={18} color={C.inkSoft} /></Pressable> : null}</Fx>
+      {!k ? <Mo motionKey="glow.r72_discover_search_clear_query_collapse" trigger={clearN}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>{['chai', 'food', 'Mumbai', 'money', 'cricket', 'Sunny', 'Live'].map(x => <Chip key={x} label={x} icon="search" onPress={() => setQ(x)} />)}</View></Mo> : null}
       {savedOn && k ? <Pressable onPress={toggleSaved} disabled={savingQ} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginTop: 4 }}>
         <Text style={{ color: C.violet, fontWeight: '700' }}>{isSaved(saved, q) ? '★ Saved — tap to remove' : '☆ Save this search'}</Text></Pressable> : null}
       {savedOn && k && savedErr ? <Text style={[T.small, { color: C.danger }]}>{savedErr}</Text> : null}
@@ -85,8 +85,8 @@ export function Search({ navigation, route }: any) {
       {!k && hist.length ? <Section title={$t("app.screens.Connect.recent_searches", "Recent searches")} action="Clear all" onAction={() => clearHist()}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{hist.map((h, hi) => <Rise motionKey="glow.recent_searches" index={hi} key={h.q}><Chip label={h.q} icon="clock" onPress={() => setQ(h.q)} /></Rise>)}</View>
       </Section> : null}
-      {k && sugg.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{sugg.map((x: any) => <Chip key={x.kind + x.text} label={x.text} icon={x.kind === 'history' ? 'clock' : x.kind === 'tag' ? 'hash' : x.kind === 'hood' ? 'users' : 'user'} onPress={() => setQ(x.text)} />)}</View> : null}
-      {k && v3 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{(['all', 'people', 'posts', 'tags', 'loops'] as const).map(t => <Chip key={t} label={{ all: 'All', people: 'People', posts: 'Drops', tags: 'Hashtags', loops: 'Loops' }[t]} active={ty === t} onPress={() => setTy(t)} />)}</View> : null}
+      {k && sugg.length ? <Mo motionKey="glow.r72_discover_search_typeahead_row_stagger" trigger={k}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{sugg.map((x: any) => <Chip key={x.kind + x.text} label={x.text} icon={x.kind === 'history' ? 'clock' : x.kind === 'tag' ? 'hash' : x.kind === 'hood' ? 'users' : 'user'} onPress={() => setQ(x.text)} />)}</View></Mo> : null}
+      {k && v3 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{(['all', 'people', 'posts', 'tags', 'loops'] as const).map(t => <Mo key={t} motionKey="glow.r72_discover_search_search_tabs_underline" trigger={tabHits[t] ?? 0}><Chip label={{ all: 'All', people: 'People', posts: 'Drops', tags: 'Hashtags', loops: 'Loops' }[t]} active={ty === t} onPress={() => { setTy(t); setTabHits(h => ({ ...h, [t]: (h[t] ?? 0) + 1 })); }} /></Mo>)}</View> : null}
       {k && v3?.restricted ? <Shake motionKey="glow.no_results" trigger={k}><Card style={{ marginTop: 10 }}><Text style={T.small}>🔍 No results for this search.</Text></Card></Shake> : null}
       {k && v3?.results?.length ? <Section title={$t("app.screens.Connect.best_matches", "Best matches")}>{v3.results.map((x: any, ri: number) => <Rise motionKey="glow.search_results" index={ri} key={x.type + x.id}><Row icon={ICON[x.type] ?? 'search'} title={x.type === 'tags' ? `#${String(x.title).replace(/^#/, '')}` : x.title} sub={[MATCH[x.match] ?? x.match, x.sub].filter(Boolean).join(' · ')} onPress={() => { if (v3.clickToken) call('POST', '/search/click', { token: v3.clickToken, pos: ri }).catch(() => {}); openV3(x); }} /></Rise>)}</Section> : null}
       {k && v3?.expandedWith?.length ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Connect.also_searched", "Also searched:")} {v3.expandedWith.join(', ')}</Text> : null}
