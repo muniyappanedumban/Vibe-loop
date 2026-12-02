@@ -111,6 +111,14 @@ export async function checkTrust(memberIds: string[]): Promise<PendingDevice[]> 
   return pending;
 }
 
+/** R23 step 4: each member's current device ids (for keyPins.groupDeviceLines). Fresh UserIds per call (wasm-bindgen moves them). */
+export async function deviceSnapshot(memberIds: string[]): Promise<Record<string, string[]>> {
+  if (!machine || !sdk) return {};
+  const out: Record<string, string[]> = {};
+  for (const id of memberIds) out[id] = ((await machine.getUserDevices(new sdk.UserId(MX(id)))).devices() as any[]).map(d => d.deviceId.toString()).sort();
+  return out;
+}
+
 /** The user looked at the warning and approves (true) or blocks (false) a new device. */
 export async function decideDevice(userId: string, deviceId: string, approve: boolean): Promise<void> {
   if (!machine || !sdk) return;
