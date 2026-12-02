@@ -186,7 +186,7 @@ def may_view(db: Session, f: M.MediaFile, viewer_id: str) -> bool:
     me = db.get(M.User, viewer_id)
     if me is None or me.suspended or (me.settings or {}).get("deletedAt"): return False
     from .routes_feed import blocked_ids, can_see
-    if f.owner_id in blocked_ids(db, me): return False
+    if f.owner_id in __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, me.id): return False
     for place, ref in db.execute(select(M.MediaUse.place, M.MediaUse.ref_id).where(M.MediaUse.media_id == f.id).limit(50)):      # a file reused in many places: the first 50 decide
         if place == "post":
             p = db.get(M.Post, ref)

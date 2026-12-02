@@ -47,8 +47,8 @@ def _original(db: Session, pid: str, u: M.User) -> tuple[M.Post, M.User]:
     p = db.get(M.Post, pid); nf = HTTPException(404, "Video not found")
     if not p or p.hidden or p.publish_at or p.media_kind != "video" or not p.media_url: raise nf
     a = db.get(M.User, p.author_id)
-    if gone_for(u, a) or a.id in blocked_ids(db, u) or not can_see(db, p, u): raise nf
-    if a.id != u.id and u.id in blocked_ids(db, a): raise nf
+    if gone_for(u, a) or a.id in __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, u.id) or not can_see(db, p, u): raise nf
+    if a.id != u.id and u.id in __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, a.id): raise nf
     if p.audience != "public": raise HTTPException(403, "Only public videos can be dueted")
     return p, a
 

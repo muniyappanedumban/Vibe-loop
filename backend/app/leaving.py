@@ -69,16 +69,27 @@ def away_sql(col, uid: str):
                 col.not_in(_scheduled(uid)))     # vibeloop5: pending_deletion's scheduled part asked itself, so a row the list hook missed (raw SQL, old rows) is still hidden
 
 
+def blocked_sql(col, uid: str):
+    """routes_feed.blocked_ids() as a condition inside the query: blocked either way, a scheduled deletion (pending_deletion_ids' first part),
+    a deactivated account (its second part); never uid. No platform-wide list in Python per request."""
+    from sqlalchemy import and_
+    E = M.Edge
+    return and_(col.not_in(select(E.target).where(E.user_id == uid, E.kind == "block")), col.not_in(select(E.user_id).where(E.target == uid, E.kind == "block")),
+                col.not_in(_scheduled(uid)), col.not_in(select(M.KV.key).where(M.KV.ns == DEACT, M.KV.key != uid)))
+
+
 class Away:
     """away_ids() asked about the people in hand: load(ids) is one query (those of ids that away_sql keeps), `x in away` on one not loaded
-    loads it alone. Membership only, like Leaving (bool/len/iter/set operators raise)."""
+    loads it alone. Membership only, like Leaving (bool/len/iter/set operators raise). Blocked(db, uid) is the same for blocked_ids()."""
+    COND = staticmethod(lambda col, uid: away_sql(col, uid))
+
     def __init__(self, db: Session, uid: str): self.db, self.uid, self.known = db, uid, {}
 
     def load(self, ids) -> "Away":
         ids = {i for i in ids if isinstance(i, str) and i and i not in self.known}
         if ids:
             from sqlalchemy import case
-            got = dict(self.db.execute(select(M.User.id, case((away_sql(M.User.id, self.uid), False), else_=True)).where(M.User.id.in_(ids))).all())
+            got = dict(self.db.execute(select(M.User.id, case((self.COND(M.User.id, self.uid), False), else_=True)).where(M.User.id.in_(ids))).all())
             for i in ids: self.known[i] = i != self.uid and bool(got.get(i, False))   # an id with no account: not away, as away_ids() never listed it
         return self
 
@@ -88,6 +99,11 @@ class Away:
 
     def _no(self, *a): raise TypeError("Away answers `id in away` only (it is not the whole set)")
     __bool__ = __len__ = __iter__ = __or__ = __ror__ = __and__ = __rand__ = __sub__ = __rsub__ = _no
+
+
+class Blocked(Away):
+    """blocked_ids() asked about the people in hand (blocks either way, scheduled deletions, deactivated; never oneself)."""
+    COND = staticmethod(lambda col, uid: blocked_sql(col, uid))
 
 
 def _scheduled(uid: str):

@@ -97,3 +97,60 @@ def test_tier2_never_reads_the_whole_away_set(mod):
     import pathlib
     src = pathlib.Path(__import__(f"app.{mod}", fromlist=["x"]).__file__).read_text()
     assert "away_ids(" not in src, f"app/{mod}.py still calls away_ids()"
+
+
+# ---------- blocked_ids() moved (vibeloop1: it sits on almost every read) ----------
+SCHED = "usr_awsched"
+
+
+@pytest.fixture()
+def world2(world):
+    """+ a scheduled deletion (request + deleteAt) on top of world's deactivated, blocked and blocking people."""
+    with SessionLocal() as db:
+        db.merge(M.User(id=SCHED, email=f"{SCHED}@t.example", handle=f"@{SCHED}{WORD}", name=f"{WORD} {SCHED}", role="creator", password_hash="!x")); db.flush()
+        s = db.get(M.User, SCHED); s.settings = {"deleteAt": M.now_ms() + 86_400_000}; db.flush()
+        db.add(M.PrivacyRequest(user_id=SCHED, kind="deletion", status="scheduled"))
+        db.add(M.Post(id=f"p_{SCHED}", author_id=SCHED, kind="thought", text=f"{WORD} by {SCHED}", tags=[WORD], audience="public")); db.commit()
+    return world
+
+
+def test_blocked_lazy_equals_blocked_ids(world2):
+    from app.leaving import Blocked, blocked_sql
+    from app.routes_feed import blocked_ids
+    from app.v2common import forget_pending_deletion
+    with SessionLocal() as db:
+        every = list(db.scalars(select(M.User.id)))
+        for viewer in (ME, DEAD, SCHED, OPEN):
+            forget_pending_deletion(db)
+            old = blocked_ids(db, M.User(id=viewer))
+            lazy = Blocked(db, viewer).load(every[: len(every) // 2])
+            kept = set(db.scalars(select(M.User.id).where(blocked_sql(M.User.id, viewer))))
+            assert {i for i in every if i in lazy} == old & set(every) == set(every) - kept, viewer
+        assert SCHED not in Blocked(db, SCHED) and DEAD not in Blocked(db, DEAD)        # never hidden from themselves
+
+
+B_HIDDEN = (DEAD, BLK, BLKME, SCHED)
+
+
+@pytest.mark.parametrize("path", ["/feed", "/feed/v2?mode=fresh", "/bootstrap"])
+def test_feeds_hide_blocked_deactivated_and_scheduled(client, world2, path):
+    t = client.get(path, headers=world2); assert t.status_code == 200, f"{path}: {t.status_code}"
+    shown = [x for x in B_HIDDEN if f"p_{x}" in t.text]
+    assert not shown, f"{path}: shows posts of {shown}"
+
+
+@pytest.mark.parametrize("who", B_HIDDEN)
+def test_single_post_and_profile_are_404(client, world2, who):
+    assert client.get(f"/posts/p_{who}/comments", headers=world2).status_code == 404, f"post of {who}"
+    assert client.get(f"/users/{who}/posts", headers=world2).status_code == 404, f"profile of {who}"
+    assert client.get(f"/posts/p_{OPEN}/comments", headers=world2).status_code == 200
+
+
+HOT_BLOCKED = ["routes_ranking", "glow_visible", "blink_rule", "media_scope", "routes_duet", "routes_pro_profile"]
+
+
+@pytest.mark.parametrize("mod", HOT_BLOCKED)
+def test_hot_modules_never_read_the_whole_blocked_set(mod):
+    import pathlib
+    src = pathlib.Path(__import__(f"app.{mod}", fromlist=["x"]).__file__).read_text()
+    assert "blocked_ids(" not in src, f"app/{mod}.py still calls blocked_ids()"

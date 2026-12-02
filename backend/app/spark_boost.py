@@ -177,7 +177,7 @@ def blink_tray(db: Session, u: M.User, sparks: list, hide: set) -> tuple[list, d
     if not delivering(db, s): return sparks, {}
     now = M.now_ms()
     cand = db.scalars(select(SparkBoost).where(SparkBoost.target_kind == "blink", SparkBoost.status == "active", SparkBoost.author_id != u.id,
-                                               SparkBoost.author_id.not_in(hide or {""}))).all()
+                                               (__import__("app.leaving", fromlist=["blocked_sql"]).blocked_sql(SparkBoost.author_id, u.id) if hasattr(hide, "load") else SparkBoost.author_id.not_in(hide or {""})))).all()
     from .blink_rule import for_some
     may = {x.id: x for x in sparks if not for_some(x)}   # a Blink for some is never boosted, also one boosted before that was refused
     bs = live(db, "blink", [b.target_id for b in cand if b.target_id in may], now)

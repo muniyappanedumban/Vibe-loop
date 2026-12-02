@@ -285,7 +285,8 @@ def _lives_for(db: Session, u: M.User, hide: set, n: int) -> list[dict]:
     follows = select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")
     q = select(M.LiveEvent).where(M.LiveEvent.status.in_(("scheduled", "live")), (M.LiveEvent.status == "live") | (M.LiveEvent.at > soon),
                                   (M.LiveEvent.audience != "followers") | (M.LiveEvent.author_id == u.id) | M.LiveEvent.author_id.in_(follows))   # in SQL, so the list is never short
-    if hide: q = q.where(M.LiveEvent.author_id.not_in(hide))
+    from .leaving import blocked_sql
+    q = q.where(blocked_sql(M.LiveEvent.author_id, u.id)) if hasattr(hide, "load") else (q.where(M.LiveEvent.author_id.not_in(hide)) if hide else q)
     from .leaving import away_sql
     q = q.where(away_sql(M.LiveEvent.author_id, u.id))        # leaving and deactivated hosts too, inside the query
     q = q.where(M.LiveEvent.author_id.not_in(select(M.User.id).where(M.User.suspended == True)))   # noqa: E712  a suspended person's live isn't listed (39)
@@ -304,14 +305,15 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         if len(lst) < 1000: lst.append(target)
     E = lambda kind: list(_ek.get(kind, []))
     from .leaving import away_sql
-    blocked = set(E("block")); hide = blocked_ids(db, u)
+    from .leaving import Blocked, blocked_sql
+    blocked = set(E("block")); hide = Blocked(db, u.id)     # blocked_ids() asked about the people in hand (scale: no platform-wide set)
     from .routes_feed import can_see, my_circles
     circles = my_circles(db, u)
     from .routes_v6 import hidden_private, view_counts
     hid = hidden_private(db, u)
-    _all = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None)).order_by(M.Post.at.desc()).limit(N)).all(); hid.load(p.author_id for p in _all)  # noqa: E712
+    _all = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None)).order_by(M.Post.at.desc()).limit(N)).all(); hid.load(p.author_id for p in _all); hide.load(p.author_id for p in _all)  # noqa: E712
     posts = [p for p in _all if p.author_id not in hide and can_see(db, p, u, circles, hid)]
-    sparks = [s for s in db.scalars(select(M.Spark).where(or_(and_(M.Spark.expires_at == None, M.Spark.at > M.now_ms() - 86_400_000), M.Spark.expires_at > M.now_ms()), M.Spark.author_id.not_in(hide or {""})).order_by(M.Spark.at.desc()).limit(N)) if (s.expires_at or s.at + 86_400_000) > M.now_ms()]  # noqa: E711
+    sparks = [s for s in db.scalars(select(M.Spark).where(or_(and_(M.Spark.expires_at == None, M.Spark.at > M.now_ms() - 86_400_000), M.Spark.expires_at > M.now_ms()), blocked_sql(M.Spark.author_id, u.id)).order_by(M.Spark.at.desc()).limit(N)) if (s.expires_at or s.at + 86_400_000) > M.now_ms()]  # noqa: E711
     from .content_prefs import active as _prefs, muted_author as _muted  # FSI-3: Blinks muted (stories/all) or hidden stay out
     _cp = _prefs(db, u, "glow"); _hid = _cp["hide"].get("story", set()) | _cp["ni"].get("story", set())
     posts = [p for p in posts if not __import__("app.content_prefs", fromlist=["post_blocked"]).post_blocked(_cp, p)]
@@ -323,7 +325,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     sparks, boosted = SB.blink_tray(db, u, sparks, hide)  # Spark Boost: labelled boosted Blinks first (capped)
     vc = view_counts(db, [s.id for s in sparks if s.author_id == u.id])
     _looks = look_recipe.blinks(db, u, sparks)
-    others = db.scalars(select(M.User).where(M.User.id != u.id, M.User.role == "creator", M.User.suspended == False, M.User.id.not_in(set(hide) | {""}), away_sql(M.User.id, u.id)).order_by(M.User.created_at, M.User.id).limit(N)).all()  # noqa: E712
+    others = db.scalars(select(M.User).where(M.User.id != u.id, M.User.role == "creator", M.User.suspended == False, blocked_sql(M.User.id, u.id), away_sql(M.User.id, u.id)).order_by(M.User.created_at, M.User.id).limit(N)).all()  # noqa: E712
     fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([o.id for o in others])).group_by(M.Edge.target)).all()) if others else {}
     from .v2common import photo_friends
     _pf = photo_friends(db, others)  # friends-only Hush photos: one query for the whole list, none when not needed

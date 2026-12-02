@@ -49,7 +49,7 @@ def blocked_ids(db: Session, me: M.User) -> set:
 def viewable_post(db: Session, pid: str, me: M.User) -> M.Post:
     """IDOR guard for every post interaction: exists, not removed, audience allows me, no block either way."""
     p = db.get(M.Post, pid)
-    if not p or p.hidden or not can_see(db, p, me) or (p.author_id != me.id and p.author_id in blocked_ids(db, me)): raise HTTPException(404, "Post not found")
+    if not p or p.hidden or not can_see(db, p, me) or (p.author_id != me.id and p.author_id in __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, me.id)): raise HTTPException(404, "Post not found")
     return p
 
 def viewable_posts(db: Session, ids, me: M.User) -> set[str]:
@@ -59,7 +59,7 @@ def viewable_posts(db: Session, ids, me: M.User) -> set[str]:
     from .private_account import is_private
     by = {p.author_id for p in posts}; authors = list(db.scalars(select(M.User).where(M.User.id.in_(by))))
     followed = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == me.id, M.Edge.kind == "follow", M.Edge.target.in_(by))))
-    closed = (by - {a.id for a in authors}) | {a.id for a in authors if is_private(a) and a.id not in followed}; circles, blocked = my_circles(db, me), blocked_ids(db, me)
+    closed = (by - {a.id for a in authors}) | {a.id for a in authors if is_private(a) and a.id not in followed}; circles, blocked = my_circles(db, me), __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, me.id).load(by)
     return {p.id for p in posts if not p.hidden and can_see(db, p, me, circles, closed) and (p.author_id == me.id or p.author_id not in blocked)}
 
 @router.get("/feed")
@@ -74,14 +74,14 @@ def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interes
         from .routes_topics import _on, my_topics
         _on(db, u); topics = set(my_topics(db, u))
         if not topics: return {"mode": mode, "items": [], "nextCursor": None}
-    blocked = blocked_ids(db, u)
+    from .leaving import blocked_sql
     circles = my_circles(db, u)
     from .routes_v6 import hidden_private
     hid = hidden_private(db, u)
     from .routes_schedule import publish_due
     publish_due(db)
     q = select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None))  # noqa: E712
-    if blocked: q = q.where(M.Post.author_id.not_in(blocked))
+    q = q.where(blocked_sql(M.Post.author_id, u.id))      # blocks, scheduled deletions, deactivated: inside the query
     if mode == "circle":
         from .v2common import followed_by, friends_of
         mine = set(followed_by(db, u.id)) | set(friends_of(db, u.id))
@@ -217,7 +217,7 @@ def user_posts(uid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(curre
     """A person's Drops grid (own profile with uid=me, or a creator profile). Private/blocked rules as in /feed."""
     from .serial import creator_json
     t = u if uid == "me" else db.get(M.User, uid[:40])
-    if not t or t.suspended or (t.id != u.id and t.id in blocked_ids(db, u)): raise HTTPException(404, "User not found")
+    if not t or t.suspended or (t.id != u.id and t.id in __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, u.id)): raise HTTPException(404, "User not found")
     from .leaving import hidden_from
     if hidden_from(u, t): raise HTTPException(404, "User not found")
     followers = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == t.id)) or 0
