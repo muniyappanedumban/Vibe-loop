@@ -110,8 +110,11 @@ def tags(db: Session, u: M.User, q: str, limit: int) -> list[dict]:
     t = tag_norm(q)
     if not t: return []
     from .leaving import away_sql
-    elem = func.lower(func.ltrim(func.jsonb_array_elements_text(cast(M.Post.tags, JSONB)), "#")).label("tag")
-    sub = select(elem, M.Post.author_id).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", M.Post.author_id.in_(open_to(u))).subquery()  # noqa: E712
+    from .post_tags import PostTag, MAX_TAG
+    t = t[:MAX_TAG]
+    # R104: post_tags (indexed), never the tags of every public post unnested; the same visibility as before, through the join to posts
+    sub = (select(PostTag.tag.label("tag"), M.Post.author_id).join(M.Post, M.Post.id == PostTag.post_id)
+           .where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", M.Post.author_id.in_(open_to(u)))).subquery()  # noqa: E712
     match = sub.c.tag.like(lk(t), escape="\\")
     fuzzy = has_trgm(db)
     if fuzzy: match = or_(match, func.similarity(sub.c.tag, t) > SIM)  # "travle" → #travel
@@ -135,15 +138,17 @@ def _seen(db: Session, u: M.User, posts=()) -> tuple:
 
 
 def tag_posts(db: Session, u: M.User, tag: str, limit: int) -> list[M.Post]:
-    t = tag_norm(tag)
+    from .post_tags import PostTag, MAX_TAG
+    t = tag_norm(tag)[:MAX_TAG]
     from .leaving import away_sql
-    cands = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), away_sql(M.Post.author_id, u.id), M.Post.author_id.in_(open_to(u)),  # noqa: E712
-                                            or_(func.lower(cast(M.Post.tags, Text)).like(f'%"{esc(t)}"%', escape="\\"), func.lower(cast(M.Post.tags, Text)).like(f'%"#{esc(t)}"%', escape="\\")))
-                        .order_by(M.Post.at.desc()).limit(limit * 3)).all()
+    # R104: the tag's rows in post_tags (index tag, at), newest first; every visibility rule stays on the joined post
+    cands = db.scalars(select(M.Post).join(PostTag, PostTag.post_id == M.Post.id).where(PostTag.tag == t, M.Post.hidden == False, M.Post.publish_at.is_(None),  # noqa: E712
+                                            away_sql(M.Post.author_id, u.id), M.Post.author_id.in_(open_to(u)))
+                        .order_by(PostTag.at.desc()).limit(limit * 3)).all()
     from .content_prefs import active, post_blocked
     prefs = active(db, u, "glow")
     circles, hid = _seen(db, u, cands)
-    return [p for p in cands if t in {tag_norm(x) for x in (p.tags or [])} and can_see(db, p, u, circles, hid) and not post_blocked(prefs, p)][:limit]
+    return [p for p in cands if t in {tag_norm(x)[:MAX_TAG] for x in (p.tags or [])} and can_see(db, p, u, circles, hid) and not post_blocked(prefs, p)][:limit]
 
 
 def text_posts(db: Session, u: M.User, q: str, limit: int) -> list[M.Post]:
