@@ -53,5 +53,16 @@ def test_fail_closed_and_exclusions(client, admin, riya):
 
 def test_estimate_hides_small_counts(client, riya):
     r = client.post("/business/campaigns/estimate", headers=riya, json={"targeting": {"zone": {"states": ["TN"]}}}).json()
-    assert r["estimate"] is None and r["atLeast"] == "fewer than 100" and r["zone"]["strict"]
+    assert r["estimate"] is None and r["atLeast"] == "fewer than 1,000" and r["zone"]["strict"]   # R113 (CE): floor 1,000, buckets above it
     assert client.post("/business/campaigns/estimate", json={"targeting": {}}).status_code == 401
+
+
+
+def test_audience_is_never_exact(client, riya):
+    """vibeloop1/R113: a tiny audience (the 3 seeded people of one state) never comes back as a number, and big ones only as buckets."""
+    r = client.post("/business/campaigns/estimate", headers=riya, json={"targeting": {"zone": {"states": ["TN"]}}}).json()
+    assert r["estimate"] is None and r["audience"] == {"bucket": "fewer than 1,000", "low": None, "high": 1000}
+    from app.ad_zones import audience
+    assert audience(3)["low"] is None and audience(999)["low"] is None
+    assert audience(1_049) == {"bucket": "1,000–5,000", "low": 1000, "high": 5000} == audience(4_999)   # one person more or less changes nothing
+    assert audience(7_000_000) == {"bucket": "over 5,000,000", "low": 5_000_000, "high": None}

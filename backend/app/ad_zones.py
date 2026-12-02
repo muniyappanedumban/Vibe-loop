@@ -19,7 +19,8 @@ from .security import current_user
 
 router = APIRouter()
 EVIDENCE = "Location = the viewer's account state / PIN (self-declared), not GPS"
-MIN_SHOWN = 100
+MIN_SHOWN = 1000   # vibeloop1/R113: below this no count at all, and above it only a bucket (no narrowing an audience to single people)
+BUCKETS = (1_000, 5_000, 10_000, 50_000, 100_000, 500_000, 1_000_000, 5_000_000)
 
 
 def clean(t: dict) -> dict:
@@ -54,18 +55,31 @@ def label(t: dict) -> dict | None:
 
 class EstimateIn(BaseModel): targeting: dict = {}
 
+def audience(n: int) -> dict:
+    """Never an exact number (vibeloop1): under MIN_SHOWN nothing but "fewer than 1,000"; above it the bucket the count falls in."""
+    if n < MIN_SHOWN: return {"bucket": f"fewer than {MIN_SHOWN:,}", "low": None, "high": MIN_SHOWN}
+    lows = [b for b in BUCKETS if b <= n]; lo = lows[-1]; hi = next((b for b in BUCKETS if b > n), None)
+    return {"bucket": f"{lo:,}–{hi:,}" if hi else f"over {lo:,}", "low": lo, "high": hi}
+
+
 @router.post("/business/campaigns/estimate")
 def estimate(b: EstimateIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .ads_auction import known_adult
     from .perms import STAFF_ROLES
     t = clean(dict(b.targeting or {}))
     if not isinstance(t.get("countries", []), list) or any(str(c).upper() != "IN" for c in t.get("countries") or []): raise HTTPException(400, "Ads can target India only")   # R44 item 11, as validate_campaign
-    n = 0
-    for x in db.scalars(select(M.User).where(M.User.suspended.is_(False), M.User.role.not_in(STAFF_ROLES))):
-        prof = x.profile or {}
-        if not known_adult(x): continue  # estimates count known adults only
-        if t.get("countries") and (prof.get("country") or "").upper() not in {c.upper() for c in t["countries"]}: continue
-        if allowed(x, t): n += 1
-    shown = None if n < MIN_SHOWN else int(round(n, -2))
-    return {"estimate": shown, "atLeast": None if shown else f"fewer than {MIN_SHOWN}", "zone": label(t),
+    from .cache import cache
+    import json as _json, hashlib as _h
+    ck = "adest:" + _h.sha256(_json.dumps(t, sort_keys=True, default=str).encode()).hexdigest()[:24]
+    def count() -> dict:
+        n = 0
+        for x in db.scalars(select(M.User).where(M.User.suspended.is_(False), M.User.role.not_in(STAFF_ROLES)).execution_options(yield_per=2000)):
+            prof = x.profile or {}
+            if not known_adult(x): continue  # estimates count known adults only
+            if t.get("countries") and (prof.get("country") or "").upper() not in {c.upper() for c in t["countries"]}: continue
+            if allowed(x, t): n += 1
+        return {"n": n}
+    n = cache.get_or_set(ck, 600, count)["n"]       # the same targeting is counted at most once in 10 minutes, whoever asks
+    a = audience(n)
+    return {"estimate": a["low"], "atLeast": None if a["low"] else f"fewer than {MIN_SHOWN:,}", "audience": a, "zone": label(t),
             "note": "A rough count of accounts that match today; not a promise of reach."}
