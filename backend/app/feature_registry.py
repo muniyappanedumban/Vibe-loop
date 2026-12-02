@@ -71,6 +71,7 @@ META.update({"vibeLite": ("core", "vibeloop4", "normal", [])})   # Vibe Lite dat
 META.update({"amoledTheme": ("core", "vibeloop4", "normal", [])})   # R90 Black (AMOLED) appearance choice
 META.update({"emojiSections": ("core", "vibeloop4", "normal", [])})   # R90 reaction picker section chips
 META.update({"smartFolders": ("hush", "vibeloop7", "normal", [])})   # audit-A H11 smart chat folders
+META.update({"catchUp": ("glow", "vibeloop7", "normal", [])})   # audit-A G9 catch-up line in Circle
 # Keys the app asks for and no server code does: ON today because nothing said OFF. Listed so that staff can switch them.
 APP_ONLY_ON = ("chatCopy", "emojiSuggest",   # chatExport left: OFF by default since R21 (config_resolver), until the font pack
                "hopBack", "outbox", "phrasebook", "quickPolish", "slashCommands", "smartChips")
