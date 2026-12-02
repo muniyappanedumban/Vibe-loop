@@ -53,7 +53,7 @@ async function confirmed(n: StepUpNeed, began: string | null): Promise<string> {
   return t;
 }
 
-export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown } = {}, stepUp?: string, retried = false): Promise<T> {
+export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown; onHeaders?: (h: Headers) => void } = {}, stepUp?: string, retried = false): Promise<T> {
   const headers: Record<string, string> = {};
   const tok = getToken();
   if (tok) headers.Authorization = `Bearer ${tok}`;
@@ -88,6 +88,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     }
     throw new ApiError(msg, res.status);
   }
+  opts.onHeaders?.(res.headers);   // R113: paged lists carry the next cursor in X-Next-Cursor
   return data as T;
 }
 

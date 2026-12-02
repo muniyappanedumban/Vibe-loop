@@ -131,3 +131,18 @@ th[aria-sort="ascending"] .th-sort__arrow,th[aria-sort="descending"] .th-sort__a
 .counter{display:block;text-align:right;font-size:12px;color:var(--muted);margin-top:-6px}.counter--near{color:var(--warn);font-weight:600}
 .dirty-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--warn);vertical-align:middle;margin-left:4px}
 .creative__preview{margin:12px 0}
+/* R113 batch 2: spend pacing, daily chart + range, bulk bar, inline budget, creative drop zone, leads export progress */
+.pacing{list-style:none;padding:0;margin:0 0 12px;display:grid;gap:12px}.pacing p{margin:4px 0 0}
+.bar{position:relative;height:10px;border-radius:99px;background:color-mix(in srgb,var(--line) 70%,var(--surface));overflow:hidden;margin-top:6px}
+.bar>i{position:absolute;inset:0 auto 0 0;background:var(--brand);border-radius:99px}.bar__time{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--text)}
+.pace--ahead{color:var(--warn);font-weight:600}.pace--behind{color:var(--muted)}.pace--on{color:var(--ok)}
+.chart{margin:12px 0}.chart__plot{position:relative;padding-top:44px}.chart svg{display:block;width:100%;height:160px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);cursor:crosshair}
+.chart svg:focus-visible{outline:2px solid var(--focus);outline-offset:2px}.chart__cursor{stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
+.chart-tip{position:absolute;top:0;transform:translateX(-50%);max-width:min(320px,90%);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;padding:4px 8px;border-radius:8px;background:var(--text);color:var(--surface);pointer-events:none}
+.chart__legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px}.chart__legend i{display:inline-block;width:10px;height:3px;margin-right:4px;vertical-align:middle;border-radius:2px}
+.bulk-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;margin:8px 0;border:1px solid var(--brand);border-radius:var(--radius);background:color-mix(in srgb,var(--brand) 8%,var(--surface))}
+.bulk-results{margin:0;padding-left:18px}.bulk-results .bad{color:var(--bad)}
+.budget-in{width:110px}
+.drop{border:2px dashed var(--line);border-radius:var(--radius);padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.drop--over,.drop:hover{border-color:var(--brand);background:color-mix(in srgb,var(--brand) 6%,var(--surface))}
+.export-progress{display:flex;gap:10px;align-items:center;margin:8px 0}.progress{position:relative;width:180px;height:6px;border-radius:99px;background:var(--line);overflow:hidden}
+.progress>i{position:absolute;top:0;bottom:0;left:0;width:35%;background:var(--brand);border-radius:99px}

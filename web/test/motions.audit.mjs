@@ -9,7 +9,7 @@ const ALL = Object.fromEntries(cat.map(m => [m.cfgKey, true]));
 const now = Date.parse('2026-12-02T09:00:00+05:30');
 const camp = (i, status = 'active') => ({ id: 'c' + i, name: 'Campaign ' + i, type: 'post', objective: 'reach', status, pricing: 'cpm', budget: 200000, spent: 64000, remaining: 136000, impressions: 22800, reach: 12000, clicks: 412, ctr: 0.018, startAt: now, endAt: now + 864e6, targeting: { countries: ['IN'], interests: ['food'] }, placements: ['feed'], at: now, refunded: 0, metricsNote: '', creative: {}, byDay: [{ day: '2026-12-01', impressions: 10, clicks: 1, spend: 100 }], byPlacement: [], reviewNote: null });
 const acc = { id: 'a', businessName: 'Demo', status: 'verified', wallet: 250000, at: 0, walletHistory: [{ kind: 'topup', amount: 50000, at: now, orderId: 'o1' }], policy: { minBudget: 100, minTopup: 100, cpmRate: 1, placements: ['feed', 'explore'], radius: { enabled: true, minKm: 2, maxKm: 50 } } };
-let onboard = false, stepup = false, radiusPick = false;   // R113 radiusPick: a second /campaigns/new visit that picks a radius centre (a radius hides the polygon picker)   // stepup: the billing read asks to confirm it's you (StepUpSheet)
+let slowLeads = false, onboard = false, stepup = false, radiusPick = false;   // R113 radiusPick: a second /campaigns/new visit that picks a radius centre (a radius hides the polygon picker)   // stepup: the billing read asks to confirm it's you (StepUpSheet)
 async function stub(p, motion) {
   await p.route(/:8787\//, r => { const u = new URL(r.request().url()), path = u.pathname; const j = (x, s = 200) => r.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(x) });
     if (path === '/app-config') return j({ motion: { places: motion ? ALL : {}, areas: {} }, features: { 'adworks.learn': true, 'adworks.ai': true } });
@@ -30,6 +30,7 @@ async function stub(p, motion) {
     if (path === '/lead-forms') return j([{ id: 'f1', name: 'Home visits', purpose: 'Book a visit', template: 'local_service', version: 1, fields: ['name', 'phone'], status: 'active', at: now, responses: 1 }]);
     if (path === '/lead-forms/f1/responses') return j([{ id: 'r1', version: 1, at: now, status: 'new', answers: { name: 'Asha' }, billing: { billed: true, amount: 2500, reason: 'valid lead' } }]);
     if (path === '/business/account' && onboard) return j({ detail: 'No business account' }, 404);
+    if (path === '/business/leads' && slowLeads) return new Promise(res => setTimeout(res, 1500)).then(() => j({ leads: [], retentionDays: 90 }));   // R113: the export's page read, held so its progress shows
     if (path === '/business/leads') return j({ leads: [{ id: 'l1', campaignId: 'c0', creativeId: 'cr1', fields: { name: 'Asha', phone: '+919876543210' }, at: now }], retentionDays: 90 });
     if (path === '/geo/states') return j([{ code: 'TN', name: 'Tamil Nadu' }]);
     if (path === '/org') return j({ orgId: 'o', name: 'Demo', businessStatus: 'verified', myRole: 'owner', seats: 5, seatsUsed: 1, members: [{ userId: 'u', handle: '@d', name: 'D', role: 'owner', department: null }], invites: [], verification: {} });
@@ -59,11 +60,12 @@ for (const [label, motion, rm] of [['on', true, 'no-preference'], ['reduce', tru
     if (route.startsWith('/campaigns/new#')) { await p.goto('about:blank'); await p.goto(base + '/#/campaigns/new', { waitUntil: 'networkidle' }); await p.getByRole('button', { name: 'Next' }).click().catch(() => {});
       await p.locator('.estimate').waitFor({ timeout: 3000 }).catch(() => {});
       if (route.endsWith('#invalid')) { await p.getByLabel('Total budget (₹) *').fill('').catch(() => {}); await p.getByRole('button', { name: 'Next' }).click().catch(() => {}); await p.waitForTimeout(80); } }
+    if (route === '/leads') { slowLeads = true; await p.getByRole('button', { name: 'Export CSV' }).click().catch(() => {}); await p.locator('.progress').waitFor({ timeout: 1000 }).catch(() => {}); }   // R113: export progress
     if (route === '/forms') { await p.getByRole('button', { name: /new form|create/i }).first().click().catch(() => {}); await p.getByRole('button', { name: 'Open' }).first().click().catch(() => {}); await p.waitForTimeout(80); }
     if (route === '/campaigns/c2') { await p.getByRole('button', { name: /add creative|new creative/i }).first().click().catch(() => {}); await p.getByLabel('Headline').fill('Fresh filter coffee').catch(() => {}); await p.waitForTimeout(80); }   // R113: a headline shows the live preview
-    if (route === '/campaigns') { await p.getByRole('tab', { name: 'paused' }).click().catch(() => {}); await p.waitForTimeout(80); }   // R113: a status filter shows its chip
+    if (route === '/campaigns') { await p.getByRole('tab', { name: 'paused' }).click().catch(() => {}); await p.getByLabel('Select all campaigns').check().catch(() => {}); await p.waitForTimeout(80); }   // R113: a selection shows the bulk bar   // R113: a status filter shows its chip
     if (route === '/campaigns/c2/edit') { await p.getByLabel('Campaign name').fill('Campaign 2 renamed').catch(() => {}); await p.waitForTimeout(80); }   // R113: an edit shows the unsaved-changes dot
-    const n = await p.evaluate(() => document.getAnimations().length);
+    const n = await p.evaluate(() => document.getAnimations().length); slowLeads = false;
     if (label === 'on') { animOn += n; const r = await p.evaluate(([sel, strip]) => { const f = new Function('s', 'return (' + strip + ')(s)'); const out = {};
         for (const [k, s, q] of sel) { if (!document.querySelector(`[data-mscreen="${s}"]`)) continue; out[k] = out[k] || { seen: true, found: false }; try { if (q && q.split(', ').some(x => document.querySelector(f(x)))) out[k].found = true; } catch { } } return out; }, [sel, strip.toString()]);
       for (const [k, v] of Object.entries(r)) { seen[k] = true; if (v.found) found[k] = true; } }

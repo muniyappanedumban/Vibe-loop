@@ -61,7 +61,7 @@ function Workspace() {
     else if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'edit') body = <CampaignEdit id={seg[1]} adv={adv} />;
     else if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'duplicate') body = <CampaignDuplicate id={seg[1]} adv={adv} />;
     else if (seg[0] === 'campaigns' && seg[1]) body = <CampaignDetail id={seg[1]} />;
-    else if (seg[0] === 'campaigns') body = <Campaigns />;
+    else if (seg[0] === 'campaigns') body = <Campaigns adv={adv} />;
     else if (seg[0] === 'leads') body = <Leads />;
     else if (seg[0] === 'library') body = <Library />;
     else if (seg[0] === 'billing' && seg[1] === 'result') body = <PaymentResult adv={adv} refresh={acc.reload} />;

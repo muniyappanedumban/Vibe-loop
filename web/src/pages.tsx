@@ -11,10 +11,11 @@ import {
   api, ApiError, download, CATEGORIES, CTAS, FORMATS, TEXT_STYLES, PLACEMENTS, HUSH_PLACEMENTS, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
   type Advertiser, type Billing, type Campaign, type Creative, type Invoice, type Lead, type Report,
 } from './api';
-import { CopyButton, Empty, Field, FormError, Gate, Stat, Status, useAction, useLoad } from './ui';
+import { CopyButton, Empty, Field, FormError, Gate, Loading, Stat, Status, useAction, useLoad } from './ui';
 import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
 import { go } from './router';
 import { ariaSort, counter, filterChips, filterRows, nextSort, sortRows, type Sort, type SortKey } from './tableSort';
+import { accepts, budgetProblem, bulkAllowed, canEditBudget, inRange, linePath, pacing, sumByDay, totals, withBudget, type Bulk, type Day, type Range } from './dashboard';
 import { afterAnswer, cleanIdentifier, isCode, type SignInAnswer, type SignInStep } from './signinFlow';
 
 const SUPPORT = 'support@dendo.store';
@@ -160,34 +161,147 @@ export function Dashboard({ adv }: { adv: Advertiser }) {
             <Stat label="Total spend" value={rupees(spent)} />
             <Stat label="Impressions" value={num(imp)} note={`Clicks ${num(clk)}${imp ? ` · CTR ${(clk / imp * 100).toFixed(2)}%` : ''}`} />
           </div>
+          {live.length ? <Pacing cs={live} /> : null}
+          <DailyTrend cs={cs} />
           <h2>Recent campaigns</h2>
-          {cs.length ? <CampaignTable cs={cs.slice(0, 5)} /> : <Empty title="No campaigns yet"><p>Start with a draft. Nothing is charged until it's approved and starts delivering.</p><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></Empty>}
+          {cs.length ? <CampaignTable cs={cs.slice(0, 5)} minBudget={adv.policy?.minBudget} onChanged={q.reload} /> : <Empty title="No campaigns yet"><p>Start with a draft. Nothing is charged until it's approved and starts delivering.</p><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></Empty>}
         </>);
       }}</Gate>
     </section>
   );
 }
 
-// ================= campaigns =================
-function CampaignTable({ cs }: { cs: Campaign[] }) {
-  // R113: sortable columns (click again to flip; a third click goes back to the server's order)
-  const [sort, setSort] = useState<Sort>(null);
-  const rows = sortRows(cs, sort);
-  const h = (k: SortKey, children: string) => <th scope="col" aria-sort={ariaSort(sort, k)}>
-    <button type="button" className="th-sort" onClick={() => setSort(nextSort(sort, k))}>{children}<span className="th-sort__arrow" aria-hidden="true">{sort?.key === k ? (sort.dir === 'asc' ? '▲' : '▼') : '↕'}</span></button></th>;
+/** R113: spend against budget for each running campaign, beside how much of its schedule has passed (the campaign's own fields). */
+function Pacing({ cs }: { cs: Campaign[] }) {
+  const now = Date.now();
+  return (<>
+    <h2>Spend pacing</h2>
+    <ul className="pacing">{cs.map(c => { const p = pacing(c, now); const text = `Spent ${rupees(c.spent)} of ${rupees(c.budget)} (${p.spentPct}%) · ${p.timePct}% of the schedule passed${c.dailyCap ? ` · daily cap ${rupees(c.dailyCap)}` : ''}`;
+      return <li key={c.id}><div className="row"><a href={`#/campaigns/${c.id}`}>{c.name}</a><span className="grow" /><span className={`small pace--${p.state}`}>{p.state === 'ahead' ? 'Spending ahead of schedule' : p.state === 'behind' ? 'Spending behind schedule' : 'On pace'}</span></div>
+        <div className="bar" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={p.spentPct} aria-valuetext={text} aria-label={`${c.name} spend`}>
+          <i style={{ width: `${p.spentPct}%` }} /><b className="bar__time" style={{ left: `${p.timePct}%` }} aria-hidden="true" /></div>
+        <p className="muted small">{text}</p></li>; })}</ul>
+  </>);
+}
+
+const RANGES: [Range, string][] = [['7', 'Last 7 days'], ['30', 'Last 30 days'], ['all', 'Lifetime']];
+/** R113: daily impressions, clicks and spend, added up from each delivering campaign's own report (/business/campaigns/{id}/report;
+ *  the server has no account-wide daily endpoint). At most 20 campaigns are read, and the page says so. */
+function DailyTrend({ cs }: { cs: Campaign[] }) {
+  const withDelivery = cs.filter(c => c.impressions > 0 || c.spent > 0 || c.clicks > 0), read = withDelivery.slice(0, 20);
+  const ids = read.map(c => c.id).join(',');
+  const q = useLoad(() => Promise.all(read.map(c => api<Report>(`/business/campaigns/${c.id}/report`).then(r => r.byDay ?? []).catch(() => null))), [ids]);
+  const [range, setRange] = useState<Range>('30');
+  if (!read.length) return null;
+  const lists = q.data ?? [], failed = lists.filter(x => x == null).length;
+  const days = inRange(sumByDay(lists.filter((x): x is Day[] => x != null)), range, Date.now()), t = totals(days);
+  return (<>
+    <h2>Daily delivery</h2>
+    <div className="tabs" role="tablist" aria-label="Date range">{RANGES.map(([k, label]) => <button key={k} type="button" role="tab" id={`rng-${k}`} aria-selected={range === k} aria-controls="rng-panel" className={range === k ? 'on' : ''} onClick={() => setRange(k)}>{label}</button>)}</div>
+    <div id="rng-panel" role="tabpanel" aria-labelledby={`rng-${range}`} key={range} aria-busy={q.loading}>
+      {q.loading && !q.data ? <Loading rows={2} /> : <>
+        <div className="stats">
+          <Stat label="Impressions" value={num(t.impressions)} />
+          <Stat label="Clicks" value={num(t.clicks)} note={t.impressions ? `CTR ${(t.clicks / t.impressions * 100).toFixed(2)}%` : undefined} />
+          <Stat label="Spend" value={rupees(t.spend)} />
+        </div>
+        {days.length ? <LineChart days={days} /> : <Empty title="No delivery in this range" />}
+        <p className="muted small">IST days, from the daily reports of {read.length} {read.length === 1 ? 'campaign' : 'campaigns'} with delivery{withDelivery.length > read.length ? ` (the first ${read.length} of ${withDelivery.length})` : ''}.{failed ? ` ${failed} couldn’t be read and are left out.` : ''}</p>
+      </>}
+    </div>
+  </>);
+}
+
+const SERIES = [['impressions', 'Impressions', 'var(--brand)'], ['clicks', 'Clicks', 'var(--ok)'], ['spend', 'Spend', 'var(--warn)']] as const;
+/** Three lines, each scaled to its own peak (the tip and the table give the real values). Pointer or arrow keys move the tip. */
+function LineChart({ days }: { days: Day[] }) {
+  const W = 600, H = 160;
+  const [at, setAt] = useState(days.length - 1); const i = Math.min(at, days.length - 1);
+  const lines = SERIES.map(([k, label, color]) => ({ k, label, color, ...linePath(days.map(d => d[k]), W, H) }));
+  const x = lines[0].pts[i]?.x ?? 0, d = days[i];
+  const pick = (e: { clientX: number; currentTarget: SVGSVGElement }) => { const r = e.currentTarget.getBoundingClientRect(); if (!r.width) return;
+    const px = (e.clientX - r.left) / r.width * W; let best = 0; lines[0].pts.forEach((p, j) => { if (Math.abs(p.x - px) < Math.abs(lines[0].pts[best].x - px)) best = j; }); setAt(best); };
   return (
-    <div data-mscreen="CampaignTable" className="table-wrap"><table>
-      <thead><tr>{h('name', 'Campaign')}{h('status', 'Status')}{h('budget', 'Budget')}{h('spent', 'Spent')}{h('impressions', 'Impr.')}<th scope="col">CTR</th>{h('startAt', 'Dates (IST)')}</tr></thead>
-      <tbody>{rows.map(c => (
-        <tr key={c.id}><td><a href={`#/campaigns/${c.id}`}>{c.name}</a><div className="muted small">{c.objective.replace('_', ' ')} · {c.pricing.toUpperCase()}</div></td>
-          <td><Status s={c.status} /></td><td>{rupees(c.budget)}</td><td>{rupees(c.spent)}</td><td>{num(c.impressions)}</td>
-          <td>{c.ctr == null ? '—' : `${(c.ctr * 100).toFixed(2)}%`}</td><td className="small">{day(c.startAt)} – {day(c.endAt)}</td></tr>))}</tbody>
-    </table></div>
+    <figure className="chart">
+      <div className="chart__plot">
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" tabIndex={0} role="img" aria-label={`Daily impressions, clicks and spend, ${days[0].day} to ${days[days.length - 1].day}. Arrow keys move between days.`}
+          onPointerMove={pick} onKeyDown={e => { if (e.key === 'ArrowLeft') { e.preventDefault(); setAt(Math.max(0, i - 1)); } else if (e.key === 'ArrowRight') { e.preventDefault(); setAt(Math.min(days.length - 1, i + 1)); } else if (e.key === 'Home') setAt(0); else if (e.key === 'End') setAt(days.length - 1); }}>
+          <line x1={x} x2={x} y1={0} y2={H} className="chart__cursor" />
+          {lines.map(l => <path key={l.k} d={l.d} fill="none" stroke={l.color} strokeWidth={2} vectorEffect="non-scaling-stroke" />)}
+        </svg>
+        <div className="chart-tip" role="status" aria-live="polite" style={{ left: `${x / W * 100}%`, transform: `translateX(${x / W < 0.25 ? 0 : x / W > 0.75 ? -100 : -50}%)` }}><b>{d.day}</b> {num(d.impressions)} impressions · {num(d.clicks)} clicks · {rupees(d.spend)}</div>
+      </div>
+      <figcaption className="chart__legend small">{lines.map(l => <span key={l.k}><i style={{ background: l.color }} aria-hidden="true" />{l.label}</span>)}<span className="muted">Each line is scaled to its own peak.</span></figcaption>
+      <details><summary className="small">Daily numbers as a table</summary>
+        <div className="table-wrap"><table><thead><tr><th scope="col">Day (IST)</th><th scope="col">Impressions</th><th scope="col">Clicks</th><th scope="col">Spend</th></tr></thead>
+          <tbody>{days.map(r => <tr key={r.day}><td>{r.day}</td><td>{num(r.impressions)}</td><td>{num(r.clicks)}</td><td>{rupees(r.spend)}</td></tr>)}</tbody></table></div></details>
+    </figure>
   );
 }
 
+// ================= campaigns =================
+type RowResult = { name: string; ok: boolean; msg: string };
+function CampaignTable({ cs, minBudget, onChanged }: { cs: Campaign[]; minBudget?: number; onChanged?: () => void }) {
+  // R113: sortable columns (click again to flip; a third click goes back to the server's order)
+  const [sort, setSort] = useState<Sort>(null);
+  const rows = sortRows(cs, sort);
+  // R113: bulk actions, one campaign at a time, only those the server allows for each status; and an inline budget on drafts
+  const [sel, setSel] = useState<string[]>([]); const [busy, setBusy] = useState(false); const [results, setResults] = useState<RowResult[] | null>(null);
+  const picked = rows.filter(c => sel.includes(c.id));
+  const all = rows.length > 0 && picked.length === rows.length;
+  const bulk = async (action: Bulk, verb: string) => {
+    const ok = picked.filter(c => bulkAllowed(action, c.status, canArchive)), skip = picked.length - ok.length;
+    if (!ok.length || !window.confirm(`${verb} ${ok.length} ${ok.length === 1 ? 'campaign' : 'campaigns'}?${skip ? ` ${skip} selected can’t be ${verb.toLowerCase()}d in their status and are left as they are.` : ''}`)) return;
+    setBusy(true); const out: RowResult[] = [];
+    for (const c of ok) { try { await api(`/business/campaigns/${c.id}/${action}`, { method: 'POST' }); out.push({ name: c.name, ok: true, msg: `${verb}d` }); }
+      catch (e) { out.push({ name: c.name, ok: false, msg: e instanceof Error ? e.message : String(e) }); } }
+    setBusy(false); setResults(out); setSel([]); onChanged?.();
+  };
+  const h = (k: SortKey, children: string) => <th scope="col" aria-sort={ariaSort(sort, k)}>
+    <button type="button" className="th-sort" onClick={() => setSort(nextSort(sort, k))}>{children}<span className="th-sort__arrow" aria-hidden="true">{sort?.key === k ? (sort.dir === 'asc' ? '▲' : '▼') : '↕'}</span></button></th>;
+  const n = (a: Bulk) => picked.filter(c => bulkAllowed(a, c.status, canArchive)).length;
+  return (
+    <div data-mscreen="CampaignTable">
+      {picked.length ? <div className="bulk-bar" role="region" aria-label="Selected campaigns"><b>{picked.length} selected</b>
+        {([['pause', 'Pause'], ['resume', 'Resume'], ['archive', 'Archive']] as [Bulk, string][]).map(([a, verb]) => <button key={a} type="button" className="btn" disabled={busy || !n(a)} onClick={() => bulk(a, verb)}>{verb} ({n(a)})</button>)}
+        <button type="button" className="btn btn--link" disabled={busy} onClick={() => setSel([])}>Clear selection</button>{busy && <span className="muted small" role="status">Working…</span>}</div> : null}
+      {results && <div className="notice" role="status"><ul className="bulk-results">{results.map((r, i) => <li key={i} className={r.ok ? '' : 'bad'}>{r.name}: {r.ok ? r.msg : `not changed — ${r.msg}`}</li>)}</ul>
+        <button type="button" className="btn btn--link" onClick={() => setResults(null)}>Dismiss</button></div>}
+      <div className="table-wrap"><table>
+      <thead><tr><th scope="col"><input type="checkbox" aria-label="Select all campaigns" checked={all} ref={el => { if (el) el.indeterminate = picked.length > 0 && !all; }} onChange={() => setSel(all ? [] : rows.map(c => c.id))} /></th>
+        {h('name', 'Campaign')}{h('status', 'Status')}{h('budget', 'Budget')}{h('spent', 'Spent')}{h('impressions', 'Impr.')}<th scope="col">CTR</th>{h('startAt', 'Dates (IST)')}</tr></thead>
+      <tbody>{rows.map(c => (
+        <tr key={c.id}><td><input type="checkbox" aria-label={`Select ${c.name}`} checked={sel.includes(c.id)} onChange={e => setSel(e.target.checked ? [...sel, c.id] : sel.filter(x => x !== c.id))} /></td>
+          <td><a href={`#/campaigns/${c.id}`}>{c.name}</a><div className="muted small">{c.objective.replace('_', ' ')} · {c.pricing.toUpperCase()}</div></td>
+          <td><Status s={c.status} /></td><td>{canEditBudget(c.status) ? <BudgetCell c={c} minBudget={minBudget} onSaved={() => onChanged?.()} /> : rupees(c.budget)}</td><td>{rupees(c.spent)}</td><td>{num(c.impressions)}</td>
+          <td>{c.ctr == null ? '—' : `${(c.ctr * 100).toFixed(2)}%`}</td><td className="small">{day(c.startAt)} – {day(c.endAt)}</td></tr>))}</tbody>
+      </table></div>
+    </div>
+  );
+}
+
+/** R113: a draft's budget, edited in place (PUT /business/campaigns/{id} with everything else unchanged). Enter saves, Esc puts it back. */
+function BudgetCell({ c, minBudget, onSaved }: { c: Campaign; minBudget?: number; onSaved: () => void }) {
+  const start = String(c.budget / 100);
+  const [v, setV] = useState(start); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const id = `bud-${c.id}`;
+  const save = async () => {
+    if (v === start) return;
+    const p = budgetProblem(v, minBudget, c.dailyCap); if (p) { setErr(p); return; }
+    if (c.status !== 'draft' && !window.confirm(`Change the budget to ${rupees(Math.round(Number(v) * 100))}? The campaign goes back to draft and needs submitting again.`)) return;
+    setBusy(true); setErr(null);
+    try { await api(`/business/campaigns/${c.id}`, { method: 'PUT', body: withBudget(c, Math.round(Number(v) * 100)) }); onSaved(); }
+    catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+  };
+  return (<>
+    <input className="budget-in" type="number" min={minBudget ? minBudget / 100 : 1} step="0.01" inputMode="decimal" value={v} disabled={busy} aria-label={`Budget for ${c.name} (₹)`} aria-invalid={err ? true : undefined} aria-describedby={err ? `${id}-err` : `${id}-hint`}
+      onChange={e => { setV(e.target.value); setErr(null); }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); save(); } else if (e.key === 'Escape') { setV(start); setErr(null); } }} />
+    {err ? <div id={`${id}-err`} className="form-err small" role="alert">{err}</div> : <div id={`${id}-hint`} className="sr">Enter saves, Escape cancels</div>}
+  </>);
+}
+
 const tabLabel = (s: string) => s === 'pending' ? 'in review' : s;
-export function Campaigns() {
+export function Campaigns({ adv }: { adv?: Advertiser } = {}) {
   const [filter, setFilter] = useState('all');
   const [text, setText] = useState('');
   const q = useLoad(() => api<Campaign[]>(filter === 'archived' ? '/business/campaigns/archived' : '/business/campaigns'), [filter === 'archived']);
@@ -203,7 +317,7 @@ export function Campaigns() {
         <button type="button" aria-label={`Remove filter: ${c.label}`} onClick={() => c.kind === 'status' ? setFilter('all') : setText('')}>×</button></span>)}</div> : null}
       <Gate q={q}>{cs => {
         const rows = filterRows(cs, filter, text);
-        return rows.length ? <CampaignTable cs={rows} /> : filter === 'all' && !text.trim()
+        return rows.length ? <CampaignTable cs={rows} minBudget={adv?.policy?.minBudget} onChanged={q.reload} /> : filter === 'all' && !text.trim()
           ? <Empty title="No campaigns yet"><p>Start with a draft. Nothing is charged until it's approved and starts delivering.</p><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></Empty>
           : filter === 'archived' && !text.trim() ? <Empty title="No archived campaigns"><p>Archive a finished, cancelled or rejected campaign from its page to tidy this list. Its reports and invoices stay.</p></Empty>
           : text.trim() ? <Empty title="No campaigns match"><button className="btn btn--link" onClick={() => { setFilter('all'); setText(''); }}>Clear filters</button></Empty>
@@ -487,8 +601,8 @@ function Creatives({ campaign }: { campaign: Campaign }) {
   const [open, setOpen] = useState(false);
   const a = useAction();
   const editable = !['completed', 'cancelled'].includes(campaign.status);
-  return (<>
-    <div data-mscreen="Creatives" className="page__head"><h2>Creatives</h2>{editable && <button className="btn" onClick={() => setOpen(!open)}>{open ? 'Close' : 'Add creative'}</button>}</div>
+  return (<div data-mscreen="Creatives">
+    <div className="page__head"><h2>Creatives</h2>{editable && <button className="btn" onClick={() => setOpen(!open)}>{open ? 'Close' : 'Add creative'}</button>}</div>
     {open && <CreativeForm cid={campaign.id} done={() => { setOpen(false); q.reload(); }} />}
     <FormError err={a.err} />
     <Gate q={q}>{list => list.length ? (
@@ -507,7 +621,7 @@ function Creatives({ campaign }: { campaign: Campaign }) {
           </div>
         </article>))}</div>
     ) : <Empty title="No creatives">Without creatives the campaign shows your post or profile as-is.</Empty>}</Gate>
-  </>);
+  </div>);
 }
 
 function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
@@ -520,6 +634,13 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
   const up = useAction(); const many = f.format === 'carousel' || f.format === 'audio'; const isText = f.format === 'text'; const isAudio = f.format === 'audio';
   const needsUrl = ['image', 'video', 'carousel'].includes(f.format);
   const headMax = isBanner ? 40 : 80, hc = counter(f.title.length, headMax);   // R113: headline counter
+  // R113: the picker's types, shared by the drop zone (dropped files go through the same upload as picked ones)
+  const accept = isAudio ? 'audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/ogg,image/jpeg,image/png,image/webp' : isEvent || isGroup || isBanner || f.format === 'image' || f.format === 'lead_form' ? 'image/jpeg,image/png,image/webp,image/gif' : 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm';
+  const [over, setOver] = useState(false); const [dropErr, setDropErr] = useState<string | null>(null);
+  const add = (files: File[]) => up.run(async () => {
+    const done: typeof f.media = []; for (const fl of files) { const r = await uploadMedia(fl); done.push({ id: r.id, url: r.url, name: fl.name }); }
+    setF(cur => ({ ...cur, media: many ? [...cur.media, ...done].slice(0, isAudio ? 2 : 10) : done.slice(0, 1) }));
+  });
   return (
     <form data-mscreen="CreativeForm" className="card" onSubmit={e => { e.preventDefault(); if (problem) return; a.run(async () => {
       await api(`/business/campaigns/${cid}/creatives`, { method: 'POST', body: { format: f.format, title: f.title, body: f.body, cta: f.cta, url: f.url,
@@ -547,13 +668,16 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
       {(f.title || f.body) && <div className={`creative__preview${isText ? ` textad textad--${f.style}` : ' textad'}`} role="group" aria-label="Preview">{f.title && <b>{f.title}</b>}{f.body && <p>{f.body}</p>}
         {(!isText || f.url) && <span key={f.cta} className="btn btn--primary">{f.cta}</span>}</div>}
       {!isText && <Field label={isAudio ? 'Sound (MP3/M4A/WAV, up to 60 s) * + optional cover photo' : many ? 'Images (2–10) *' : f.format === 'video' || f.format === 'flick' ? 'Video *' : isEvent || isGroup || isBanner || f.format === 'image' || f.format === 'lead_form' ? 'Photo *' : 'Image or video *'} hint={`${isEvent || isGroup || isBanner || f.format === 'image' || f.format === 'lead_form' ? 'JPEG, PNG, WebP or GIF up to 5 MB.' : 'JPEG, PNG, WebP, GIF up to 5 MB, or MP4/MOV/WebM up to 50 MB.'} Files are safety-scanned and location data is removed.`}>
-        <input type="file" accept={isAudio ? 'audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/ogg,image/jpeg,image/png,image/webp' : isEvent || isGroup || isBanner || f.format === 'image' || f.format === 'lead_form' ? 'image/jpeg,image/png,image/webp,image/gif' : 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,video/webm'} multiple={many} disabled={up.busy}
-          onChange={e => { const files = [...(e.target.files ?? [])]; e.target.value = ''; up.run(async () => {
-            const done: typeof f.media = []; for (const fl of files) { const r = await uploadMedia(fl); done.push({ id: r.id, url: r.url, name: fl.name }); }
-            setF(cur => ({ ...cur, media: many ? [...cur.media, ...done].slice(0, isAudio ? 2 : 10) : done.slice(0, 1) }));
-          }); }} />
+        <div className={`drop${over ? ' drop--over' : ''}`} onDragOver={e => { if (up.busy) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(true); }} onDragLeave={() => setOver(false)}
+          onDrop={e => { e.preventDefault(); setOver(false); if (up.busy) return; const fs = [...e.dataTransfer.files]; const ok = fs.filter(x => accepts(accept, x));
+            if (!ok.length) { setDropErr(fs.length ? 'That file type isn’t accepted here. Use one of the types listed for this field.' : null); return; }
+            setDropErr(ok.length < fs.length ? `${fs.length - ok.length} file(s) of a type that isn’t accepted were left out.` : null); add(many ? ok : ok.slice(0, 1)); }}>
+          <span className="drop__hint muted small" aria-hidden="true">Drop {many ? 'files' : 'a file'} here, or</span>
+          <input type="file" accept={accept} multiple={many} disabled={up.busy}
+            onChange={e => { const files = [...(e.target.files ?? [])]; e.target.value = ''; setDropErr(null); add(files); }} />
+        </div>
       </Field>}
-      {up.busy && <p className="muted small" role="status">Uploading…</p>}<FormError err={up.err} />
+      {up.busy && <p className="muted small" role="status">Uploading…</p>}<FormError err={up.err} /><FormError err={dropErr} />
       {f.media.length > 0 && <ul className="thumbs">{f.media.map(m => <li key={m.id}><span>{m.name}</span><button type="button" className="btn btn--link" onClick={() => setF(cur => ({ ...cur, media: cur.media.filter(x => x.id !== m.id) }))}>Remove<span className="sr"> {m.name}</span></button></li>)}</ul>}
       {f.format === 'lead_form' && <fieldset className="field"><legend className="field__label">Fields people are asked for (each person reviews and consents before sending)</legend>
         {['name', 'phone', 'email', 'city'].map(x => <label key={x} className="check"><input type="checkbox" checked={f.fields.includes(x)} onChange={e => setF({ ...f, fields: e.target.checked ? [...f.fields, x] : f.fields.filter(y => y !== x) })} /> {x}</label>)}
@@ -569,13 +693,27 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
 // ================= leads =================
 export function Leads() {
   const q = useLoad(() => api<{ leads: Lead[]; retentionDays: number }>('/business/leads'), []);
+  // R113: the export reads every page from the server (X-Next-Cursor, 1,000 a page), not just the rows on screen. The total isn't known
+  // up front, so the bar is indeterminate and the text counts what has arrived.
+  const ex = useAction(); const [got, setGot] = useState(0); const [pages, setPages] = useState(0);
+  const exportAll = () => ex.run(async () => {
+    const all: Lead[] = []; let cur: string | null = null, n = 0; setGot(0); setPages(0);
+    do { const box: { next: string | null } = { next: null };
+      const r: { leads: Lead[] } = await api<{ leads: Lead[] }>(`/business/leads?limit=1000${cur ? `&before=${encodeURIComponent(cur)}` : ''}`, { onHeaders: h => { box.next = h.get('X-Next-Cursor'); } });
+      all.push(...r.leads); n += 1; setGot(all.length); setPages(n); cur = box.next;
+    } while (cur && n < 1000);
+    saveBlob(new Blob([toCsv(all.map(l => ({ id: l.id, campaign: l.campaignId, received_ist: when(l.at), ...l.fields })))], { type: 'text/csv' }), 'leads.csv');
+  });
   return (
     <section data-mscreen="Leads" className="page">
       <h1>Leads</h1>
       <p className="muted">Only people who chose to send you their details through your own lead form. VibeLoop never sells or shares personal data. Every view and export is logged.</p>
       <Gate q={q}>{r => r.leads.length ? (<>
         <div className="row"><span className="muted small">{r.leads.length} leads · deleted automatically after {r.retentionDays} days</span><span className="grow" />
-          <button className="btn" onClick={() => saveBlob(new Blob([toCsv(r.leads.map(l => ({ id: l.id, campaign: l.campaignId, received_ist: when(l.at), ...l.fields })))], { type: 'text/csv' }), 'leads.csv')}>Export CSV</button></div>
+          <button className="btn" disabled={ex.busy} aria-busy={ex.busy} onClick={exportAll}>{ex.busy ? 'Exporting…' : 'Export CSV'}</button></div>
+        {ex.busy && <div className="export-progress" role="status"><div className="progress" role="progressbar" aria-label="Exporting leads" aria-busy="true" aria-valuetext={`${got} leads fetched`}><i /></div>
+          <span className="small muted">{got} leads fetched{pages > 1 ? ` · page ${pages}` : ''}…</span></div>}
+        <FormError err={ex.err} />
         <div className="table-wrap"><table><thead><tr><th scope="col">Received (IST)</th><th scope="col">Campaign</th><th scope="col">Details</th></tr></thead>
           <tbody>{r.leads.map(l => <tr key={l.id}><td>{when(l.at)}</td><td><a href={`#/campaigns/${l.campaignId}`}>{l.campaignId.slice(0, 8)}</a></td>
             <td>{Object.entries(l.fields).map(([k, v]) => <div key={k}><span className="muted">{k}:</span> {v}</div>)}</td></tr>)}</tbody></table></div>
