@@ -320,7 +320,7 @@ function HoodRequests({ tid, show }: { tid: string; show: (m: string, err?: bool
   const [rows, setRows] = useState<any[] | null>(null);
   const load = () => call<any[]>('GET', `/towns/${tid}/requests`).then(setRows).catch(e => show(e.message, true));
   useEffect(() => { load(); }, [tid]);
-  const decide = (uid: string, d: 'approve' | 'reject') => call('POST', `/towns/${tid}/requests/${uid}/${d}`).then(() => { show(d === 'approve' ? 'Approved — welcome message sent' : 'Request declined'); load(); chat.town(tid).catch(() => {}); }).catch(e => show(e.message, true));
+  const decide = (uid: string, d: 'approve' | 'reject') => (d === 'approve' ? call('POST', `/towns/${tid}/requests/${uid}/approve`) : call('POST', `/towns/${tid}/requests/${uid}/reject`)).then(() => { show(d === 'approve' ? 'Approved — welcome message sent' : 'Request declined'); load(); chat.town(tid).catch(() => {}); }).catch(e => show(e.message, true));
   if (!rows?.length) return null;
   return (<CCard style={{ marginTop: 14 }}>
     <Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.screens.People.join_requests", "Join requests ·")} {rows.length}</Text>

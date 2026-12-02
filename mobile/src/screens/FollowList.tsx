@@ -13,7 +13,7 @@ export function FollowList({ navigation, route }: any) {
   const uid: string = route?.params?.uid; const [tab, setTab] = useState<'followers' | 'following'>(followTab(route?.params?.tab));
   const [q, setQ] = useState(''); const [items, setItems] = useState<P[] | null>(null); const [next, setNext] = useState<number | null>(null);
   const [total, setTotal] = useState(0); const [err, setErr] = useState<string | null>(null);
-  const load = (cursor = 0) => { setErr(null); call<any>('GET', `/users/${encodeURIComponent(uid)}/${tab}?cursor=${cursor}&q=${encodeURIComponent(q.trim())}`)
+  const load = (cursor = 0) => { setErr(null); (tab === 'following' ? call<any>('GET', `/users/${encodeURIComponent(uid)}/following?cursor=${cursor}&q=${encodeURIComponent(q.trim())}`) : call<any>('GET', `/users/${encodeURIComponent(uid)}/followers?cursor=${cursor}&q=${encodeURIComponent(q.trim())}`))
     .then(r => { setItems(x => (cursor ? [...(x ?? []), ...r.items] : r.items)); setNext(r.next); setTotal(r.total); }).catch(e => { setErr(e.message); setItems([]); }); };
   useEffect(() => { setItems(null); const t = setTimeout(() => load(0), 250); return () => clearTimeout(t); }, [tab, q, uid]);
   return (
