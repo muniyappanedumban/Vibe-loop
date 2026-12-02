@@ -1,6 +1,6 @@
 // R105 (owner, 2 Dec): members-only posts at two levels. One test per state: admin OFF hides everything; admin ON + creator ON shows it.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { membersPostsOn, lockTiers, offerMembers, membersBody, joinToSee } from '../src/lib/membersPostsRules';
+import { membersPostsOn, lockTiers, offerMembers, membersBody, joinToSee, editAudienceBody, membersLocked } from '../src/lib/membersPostsRules';
 const ON = { membersPosts: true, 'glow.membersPosts': true };
 const tiers = [{ id: 't2', name: 'Gold', price: 29900, active: true, memberPosts: 4 }, { id: 't1', name: 'Fan', price: 9900, active: true, memberPosts: 4 }, { id: 'tx', name: 'Old', price: 5000, active: false }];
 test('admin OFF (default, missing, or only one of the two keys, or truthy non-true): nothing shows anywhere', () => {
@@ -27,6 +27,21 @@ test('Join to see: non-member gets every tier, a lower-tier member gets Upgrade 
 });
 test('screens use the rules and read the admin switch from config', () => {
   const st = readFileSync(new URL('../src/screens/Studio.tsx', import.meta.url), 'utf8'), pm = readFileSync(new URL('../src/screens/PostMedia.tsx', import.meta.url), 'utf8'), hub = readFileSync(new URL('../src/screens/Hub.tsx', import.meta.url), 'utf8');
-  for (const s of [st, pm]) { assert.match(s, /offerMembers\(/); assert.match(s, /membersBody\(/); }
+  assert.match(st, /offerMembers\(/); assert.match(st, /membersBody\(/); assert.match(pm, /offerMembers\(/); assert.match(pm, /editAudienceBody\(/);
   assert.match(hub, /<MembersJoinCard /); assert.doesNotMatch(st + pm + hub, /useFeature\('membersPosts'\)/);
+});
+
+test('Edit Post never widens a members post (vibeloop7 read of 4b19e908c)', () => {
+  // HIGH: a caption-only edit of a Gold+ post sends no audience/minTier (the server keeps the tier; it never returns minTier to us)
+  assert.deepEqual(editAudienceBody('members', 'members', null, false, true, tiers), {});
+  // MED: memberships off -> a members post is left exactly as it is, never turned into Circle, and shown locked
+  assert.deepEqual(editAudienceBody('members', 'members', null, true, false, tiers), {}); assert.deepEqual(editAudienceBody('members', 'circle', null, true, false, tiers), {});
+  assert.equal(membersLocked('members', false), true); assert.equal(membersLocked('members', true), false); assert.equal(membersLocked('circle', false), false);
+  // a real change is sent: picking a tier, or moving to another audience
+  assert.deepEqual(editAudienceBody('members', 'members', 't2', true, true, tiers), { audience: 'members', minTier: 't2' });
+  assert.deepEqual(editAudienceBody('members', 'public', null, true, true, tiers), { audience: 'public' });
+  assert.deepEqual(editAudienceBody('public', 'circle', null, true, false, tiers), { audience: 'circle' });
+  assert.deepEqual(editAudienceBody('public', 'members', null, true, false, tiers), {});   // can't newly lock while off
+  const pm = readFileSync(new URL('../src/screens/PostMedia.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(pm, /setMinTier\(\(x as any\)\.minTier/); assert.doesNotMatch(pm, /\? 'circle' : audience/);
 });
