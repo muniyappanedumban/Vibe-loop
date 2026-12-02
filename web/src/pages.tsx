@@ -204,11 +204,11 @@ export function Campaigns() {
 function Packages() {
   const q = useLoad(() => api<{ items: Pkg[] }>('/business/packages').then(r => r.items).catch(e => { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return [] as Pkg[]; throw e; }), []);
   const [pick, setPick] = useState<Pkg | null>(null);
-  const [name, setName] = useState(''); const [start, setStart] = useState(toIstInput(Date.now() + 3600_000));
+  const [name, setName] = useState(''); const [postId, setPostId] = useState(''); const [start, setStart] = useState(toIstInput(Date.now() + 3600_000));
   const a = useAction();
   if (!q.data?.length) return null;
   const make = (e: FormEvent) => { e.preventDefault(); if (!pick) return;
-    a.run(async () => { const c = await api<Campaign>('/business/campaigns/from-package', { method: 'POST', body: { packageId: pick.id, name: (name.trim().length >= 2 ? name.trim() : pick.name), startAt: fromIstInput(start) } }); go(`/campaigns/${c.id}`); }); };
+    a.run(async () => { const c = await api<Campaign>('/business/campaigns/from-package', { method: 'POST', body: { packageId: pick.id, postId: postId.trim(), name: (name.trim().length >= 2 ? name.trim() : pick.name), startAt: fromIstInput(start) } }); go(`/campaigns/${c.id}`); }); };
   return (<>
     <h2>Ready-made packages</h2>
     <p className="muted small">A fixed price for a set number of days. It starts as a draft: nothing is charged until it's reviewed, approved and starts showing.</p>
@@ -216,9 +216,10 @@ function Packages() {
       <button className="btn" aria-pressed={pick?.id === p.id} onClick={() => { setPick(p); setName(p.name); }}>Use this package</button></div>)}</div>
     {pick && <form className="card stack" onSubmit={make} aria-label={`Start from ${pick.name}`}>
       <Field label="Campaign name" hint="Optional; the package name is used if you leave it empty"><input value={name} onChange={e => setName(e.target.value)} maxLength={120} /></Field>
+      <Field label="Post ID *" hint="A package sponsors one of your own live Glow posts. Open the post in Glow → Share → Copy ID."><input value={postId} onChange={e => setPostId(e.target.value)} required maxLength={40} /></Field>
       <Field label="Starts (IST)" hint={`Runs ${pick.days} ${pick.days === 1 ? 'day' : 'days'} from the start`}><input type="datetime-local" value={start} onChange={e => setStart(e.target.value)} required /></Field>
       <FormError err={a.err} />
-      <div className="row"><button className="btn btn--primary" disabled={a.busy}>Create draft</button><button type="button" className="btn btn--link" onClick={() => setPick(null)}>Cancel</button></div>
+      <div className="row"><button className="btn btn--primary" disabled={a.busy || !postId.trim()}>Create draft</button><button type="button" className="btn btn--link" onClick={() => setPick(null)}>Cancel</button></div>
     </form>}
   </>);
 }
