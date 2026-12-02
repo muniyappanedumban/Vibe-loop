@@ -192,7 +192,6 @@ def on_topup_paid(db: Session, o: M.Order) -> bool:
     if o.kind != "ad_topup": return False
     if wallet_add(db, o.ref_id, "topup", o.amount, idem=f"topup:{o.id}", order_id=o.id, note="test mode" if o.test_mode else ""):
         from . import journal; journal.on_ad_topup(db, o)  # prepaid wallet is a liability, not revenue
-        _AN.after_topup(db, o.ref_id)
         a = db.get(A.Advertiser, o.ref_id)   # once per order: a repeated webhook tells nobody twice
         if a: db.add(M.Notice(user_id=a.owner_id, kind="business", title="Ad wallet topped up", body=f"₹{o.amount / 100:g} added", route="Business"))
     return True
@@ -323,7 +322,7 @@ def business_action(cid: str, action: Literal["submit", "pause", "resume", "canc
         c.status = "paused"
     elif action == "resume":
         if c.status != "paused": raise HTTPException(409, "Only paused campaigns resume")
-        c.status = "approved"
+        c.status = "approved"; _AN.resumed(db, c)
     else:
         if c.status in ("completed", "cancelled"): raise HTTPException(409, f"Already {c.status}")
         c.status = "cancelled"
@@ -502,7 +501,6 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
         wallet_add(db, c.advertiser_id, "spend", -cost, idem=f"spend:{ev.id}", campaign_id=cid)
         book_revenue(db, c, cost, f"ev:{ev.id}")
         BILL.after_spend(db, c.advertiser_id)
-        _AN.after_spend(db, c.advertiser_id, int(policy(db).get("lowBalanceNotice") or 0))
         if c.spent >= c.budget: c.status = "completed"
     db.commit()
     return {"counted": True, "cost": cost, "billing": billing}
@@ -549,8 +547,7 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
     for k in b:
         if k in live: raise HTTPException(409, f"{k} comes from the price book ({live[k]}) while that line is live; change it there")
     ranges = {"maxPerUserDay": (0, 50), "maxPerSession": (0, 20), "minSpacing": (3, 50), "cpmRate": (100, 10_000_000), "minBudget": (100, 100_000_000), "minTopup": (100, 100_000_000),
-              "floorCpm": (100, 10_000_000), "priorWeight": (1, 100_000), "defaultFreqCapPerDay": (1, 50), "tokenTtlSec": (60, 86_400), "reportMinPeople": (2, 100_000),
-              "lowBalanceNotice": (0, 100_000_000)}
+              "floorCpm": (100, 10_000_000), "priorWeight": (1, 100_000), "defaultFreqCapPerDay": (1, 50), "tokenTtlSec": (60, 86_400), "reportMinPeople": (2, 100_000)}
     for k in ("ctrPrior", "viewPrior"):
         if k in b and (not isinstance(b[k], (int, float)) or not 0 < b[k] < 1): raise HTTPException(400, f"{k} must be between 0 and 1")
     for k, v in b.items():
@@ -632,6 +629,7 @@ def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Dep
     if c.status not in allowed: raise HTTPException(409, f"Can't {b.action} a {c.status} campaign")
     if b.action in ("reject", "request_changes") and not b.note.strip(): raise HTTPException(400, "Tell the business why")
     c.status = {"approve": "approved", "reject": "rejected", "request_changes": "changes", "pause": "paused", "resume": "approved", "cancel": "cancelled"}[b.action]
+    if b.action == "resume": _AN.resumed(db, c)
     if b.action == "approve":   # price locked at approval: the place rate for its states + platform fees (R82; same as the quote)
         from . import ad_pricing as _AP; c.cpm_rate = _AP.price(policy(db), c.targeting)["cpm"]
     c.review_note, c.reviewed_by = b.note, a.handle
@@ -654,7 +652,7 @@ def refund_campaign(cid: str, b: RefundIn, a: M.User = Depends(FIN), db: Session
     from . import ledger as L
     L._add(db, account="platform", creator_id=None, kind="refund", gross=-b.amount, commission=-b.amount, net=-b.amount, status="booked", idem=f"adrefund:{b.idempotencyKey}", note=f"campaign {cid}: {b.reason}")
     from . import journal; journal.on_ad_refund(db, c.advertiser_id, b.amount, b.idempotencyKey, cid, b.reason)
-    _AN.refunded(db, c, b.amount, b.reason)
+    _AN.refunded(db, c, b.amount)
     audit(db, a.handle, "campaign.refund", f"{cid} {b.amount} {b.reason}"); db.commit()
     return {"refunded": b.amount, "wallet": wallet(db, c.advertiser_id)}
 
