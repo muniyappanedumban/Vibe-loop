@@ -96,11 +96,14 @@ def forms_estimates_and_notices(S):
         place = C.FORMAT_PLACEMENTS["lead_form"]; place = sorted(place)[0]; rows = [x]
         assert C.for_slot(db, N(id="c"), place, who(ADULT)) is x and not any(C.for_slot(db, N(id="c"), place, who(p)) for p in MINORS); rows = [y]; assert C.for_slot(db, N(id="c"), "feed", who({})) is y
     finally: PS.format_on = keep
-    n, real = [], Z.MIN_SHOWN; Z.MIN_SHOWN = 0; Z.round = lambda v, k=0: n.append(v) or v
+    # the raw count reaches audience() (buckets, never exact; 277413ea3); the 10-minute count cache is bypassed so each profile is counted
+    from app.cache import cache
+    n, aud, gos = [], Z.audience, cache.get_or_set
+    Z.audience = lambda v: n.append(v) or aud(v); cache.get_or_set = lambda k, ttl, fn: fn()
     try:
         for p in [ADULT] + MINORS:
             with S() as db: db.get(M.User, "u5").profile = dict(p); db.commit(); Z.estimate(Z.EstimateIn(), db.get(M.User, "u6"), db)
-    finally: Z.MIN_SHOWN = real; del Z.round
+    finally: Z.audience, cache.get_or_set = aud, gos
     assert len(set(n[1:])) == 1 and n[0] == n[1] + 1, n
 def whoever_switched_it_off_is_not_tracked(S):
     """Only a stored True. Off, never chose, or what nobody can read: counted, not tracked."""
