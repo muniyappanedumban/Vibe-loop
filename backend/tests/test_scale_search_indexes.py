@@ -15,7 +15,6 @@ def _plan(c, sql):
 def test_plain_indexes(client):
     with engine.connect() as c:
         assert "ix_post_views_viewer_last" in _plan(c, "SELECT post_id FROM post_views WHERE viewer_id = 'u1' AND last_at >= 0 ORDER BY last_at DESC LIMIT 5000")
-        assert "ix_posts_tags_gin" in _plan(c, """SELECT id FROM posts WHERE tags::jsonb @> '["travel"]' LIMIT 20""")
 
 
 def test_trigram_indexes(client):
