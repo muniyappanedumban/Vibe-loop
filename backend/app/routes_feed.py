@@ -28,6 +28,9 @@ def can_see(db: Session, p: M.Post, me: M.User, circles: set | None = None, hidd
         from .leaving import leaving
         if leaving(a): return False
         if is_private(a) and not db.get(M.Edge, (me.id, "follow", a.id)): return False
+    if p.audience == "members":      # R105: paying members only, while admin and creator both have it on (members_posts)
+        from .members_posts import may_see
+        return may_see(db, p, me)
     if p.audience != "circle": return True
     if circles is not None: return p.author_id in circles
     from .v2common import blocked_between
