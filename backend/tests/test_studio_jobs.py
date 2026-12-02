@@ -1,0 +1,90 @@
+"""R132 Studio job queue (screens 66-70, 72-74): own media only, up to 2 h, quality/format limits, admin per-tool switches, a stub engine
+that never fails a job, retries, health, and Studio creatives for the Ads library."""
+import pytest
+from app import models as M, studio_jobs as SJ
+from app.config_resolver import BASE
+from app.db import SessionLocal
+
+
+@pytest.fixture(autouse=True)
+def fresh(monkeypatch):
+    from app import config
+    from app.cache import cache
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear()
+
+
+def on(monkeypatch, *keys):
+    from app.cache import cache
+    for k in ("studioJobs",) + keys: monkeypatch.setitem(BASE["features"], k, True)
+    cache.clear()
+
+
+def media(owner="usr_riya", sec=60, kind="video", ext="mp4"):
+    mid = M.nid("m")[:20].replace("_", "")
+    with SessionLocal() as db: db.add(M.MediaFile(id=mid, owner_id=owner, mime=f"{kind}/{ext}", size=5, kind=kind, duration_sec=sec, public=False)); db.commit()
+    return f"/media/{mid}.{ext}"
+
+
+def test_off_by_default(client, riya):
+    assert BASE["features"]["studioJobs"] is False
+    assert client.post("/studio/jobs", headers=riya, json={"type": "export", "src": media(), "quality": "720p", "format": "mp4"}).status_code == 404
+
+
+def test_rules(client, riya, monkeypatch):
+    on(monkeypatch); mine, other, long_ = media(), media(owner="u1"), media(sec=2 * 3600 + 5)
+    ok = lambda **b: client.post("/studio/jobs", headers=riya, json=b)
+    assert ok(type="export", src=other, quality="720p", format="mp4").status_code == 404           # never somebody else's
+    assert ok(type="export", src=long_, quality="720p", format="mp4").status_code == 400           # up to 2 hours
+    assert ok(type="export", src=mine, quality="8k", format="mp4").status_code == 400
+    assert ok(type="export", src=mine, quality="4k", format="avi").status_code == 400
+    assert ok(type="cut_video", src=mine, start=30, end=10).status_code == 400
+    assert ok(type="cut_video", src=mine, start=10, end=90).status_code == 400                      # past the end
+    assert ok(type="import", src=mine).status_code == 400                                           # rights must be said
+    assert ok(type="tts", text="").status_code == 400
+    r = ok(type="export", src=mine, quality="4k", format="mp4"); assert r.status_code == 200 and r.json()["status"] == "queued"
+    assert ok(type="export", src=mine, quality="4k", format="mp4", side="hush").status_code == 403   # Hush tools are off by default
+
+
+def test_admin_switches_and_limits(client, riya, admin, monkeypatch):
+    on(monkeypatch)
+    cur = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base") or {}
+    assert client.put("/admin/config/base", headers=admin, json={**cur, "studioTools": {"export": {"maxQuality": "nope"}}}).status_code == 400
+    assert client.put("/admin/config/base", headers=admin, json={**cur, "studioTools": {"export": {"maxQuality": "1080p", "perDay": 1}, "cut_audio": {"on": False}}}).status_code == 200
+    src = media()
+    assert client.post("/studio/jobs", headers=riya, json={"type": "export", "src": src, "quality": "4k", "format": "mp4"}).status_code == 400
+    assert client.post("/studio/jobs", headers=riya, json={"type": "export", "src": src, "quality": "1080p", "format": "mp4"}).status_code == 200
+    assert client.post("/studio/jobs", headers=riya, json={"type": "export", "src": src, "quality": "720p", "format": "mp4"}).status_code == 429
+    assert client.post("/studio/jobs", headers=riya, json={"type": "cut_audio", "src": media(kind="audio", ext="mp3"), "start": 1, "end": 5}).status_code == 403
+
+
+def test_stub_engine_never_fails_and_a_real_one_finishes_or_retries(client, riya, admin, monkeypatch):
+    on(monkeypatch)
+    jid = client.post("/studio/jobs", headers=riya, json={"type": "convert_audio", "src": media(), "format": "mp3", "bitrate": 192}).json()["id"]
+    with SessionLocal() as db: assert SJ.run_once(db) == 0
+    j = client.get(f"/studio/jobs/{jid}", headers=riya).json(); assert j["status"] == "queued" and j["reason"] == "engine_waiting"
+    assert client.get(f"/studio/jobs/{jid}", headers=admin).status_code == 404                   # only the owner
+    calls = []
+    def boom(job): calls.append(1); raise RuntimeError("x")
+    monkeypatch.setitem(SJ.ENGINE, "fn", boom)
+    for _ in range(SJ.MAX_TRIES):
+        with SessionLocal() as db: SJ.run_once(db)
+    assert client.get(f"/studio/jobs/{jid}", headers=riya).json()["status"] == "failed" and len(calls) == SJ.MAX_TRIES
+    with SessionLocal() as db: assert db.query(M.Notice).filter_by(user_id="usr_riya", title="Your Studio job didn't finish").count() == 1
+    monkeypatch.setitem(SJ.ENGINE, "fn", lambda job: {"out": "/media/out1.mp4", "size": 42}); monkeypatch.setitem(SJ.ENGINE, "name", "fake")
+    j2 = client.post("/studio/jobs", headers=riya, json={"type": "export", "src": media(), "quality": "1080p", "format": "mp4", "forAds": True, "aiMade": True}).json()["id"]
+    with SessionLocal() as db: assert SJ.run_once(db) == 1
+    assert client.get(f"/studio/jobs/{j2}", headers=riya).json()["out"] == "/media/out1.mp4"
+    h = client.get("/admin/studio/health", headers=admin).json(); assert h["engine"] == "fake" and h["last24h"].get("done") == 1
+    assert client.get("/business/studio-creatives", headers=riya).status_code in (403, 404)        # Ads Manager / adworks.studioCreatives OFF
+    on(monkeypatch, "adsManager")
+    assert client.get("/business/studio-creatives", headers=riya).status_code == 404               # adworks.studioCreatives still OFF
+    on(monkeypatch, "adworks.studioCreatives")
+    items = client.get("/business/studio-creatives", headers=riya).json()["items"]
+    assert [(i["id"], i["ai"], i["madeWith"]) for i in items] == [(j2, True, "Studio")]
+
+
+def test_the_ai_stop_holds_the_queue(client, riya, monkeypatch):
+    on(monkeypatch); client.post("/studio/jobs", headers=riya, json={"type": "export", "src": media(), "quality": "720p", "format": "mp4"})
+    monkeypatch.setitem(SJ.ENGINE, "fn", lambda job: {"out": "/media/o.mp4"})
+    with SessionLocal() as db: db.merge(M.KV(ns="kill", key="ai_generation", value={"on": True})); db.commit()
+    with SessionLocal() as db: assert SJ.run_once(db) == 0

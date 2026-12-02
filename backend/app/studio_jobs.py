@@ -1,0 +1,169 @@
+"""R132 Studio job queue (prototype screens 66-70, 72-74): exports in a chosen format and quality (up to 4K, rendered on the server when the
+phone can't), converters (video → audio, text → audio), video and audio cutters for media up to 2 hours, and imports. features.studioJobs is OFF.
+
+One queue, KV ns "studiojob" (key = job id): {id, owner, type, src, params, status, at, startedAt, doneAt, out, error, tries, forAds, ai}.
+Status: queued → running → done | failed (a failed job is retried up to MAX_TRIES, and the person is told when it finally fails).
+The work is done by an ENGINE. FFmpeg, Whisper and TTS binaries are downloads that need the owner's yes, so the only engine shipped is
+"stub": it accepts nothing and leaves jobs queued with reason "engine_waiting". Tests install a fake engine. An engine is
+`fn(job: dict) -> {"out": "/media/..", "size": n}` or raises.
+Only the owner's own media can be a source (MediaFile.owner_id); an import is a new upload that the person says they own or have rights to.
+Admin (screen 72): BASE["studioTools"][tool] = {"on", "glow", "hush", "maxQuality", "perDay"}. Screen 73: GET /admin/studio/health.
+Ads (screen 74): a finished export marked forAds shows in the advertiser's creative library (GET /business/studio-creatives, adworks.studioCreatives OFF)."""
+import secrets
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from . import models as M
+from .db import get_db
+from .perms import perm
+from .ratelimit import write_limit
+from .security import audit, current_user
+
+router = APIRouter(tags=["studio"])
+NS = "studiojob"
+MAX_SEC, MAX_TRIES = 2 * 3600, 3
+QUALITIES = ("480p", "720p", "1080p", "2k", "4k")
+VIDEO_FORMATS, AUDIO_FORMATS, BITRATES = ("mp4", "webm", "mov"), ("mp3", "aac", "wav", "ogg"), (128, 192, 320)
+TOOLS = ("export", "convert_audio", "tts", "cut_video", "cut_audio", "import")
+DEFAULT = {t: {"on": True, "glow": True, "hush": False, "maxQuality": "4k", "perDay": 20} for t in TOOLS}
+
+
+def _stub(job: dict) -> dict:
+    raise EngineWaiting()
+
+
+class EngineWaiting(Exception): pass
+
+
+ENGINE = {"fn": _stub, "name": "stub"}
+
+
+def validate(override: dict) -> str | None:
+    s = override.get("studioTools")
+    if s is None: return None
+    if not isinstance(s, dict) or set(s) - set(TOOLS): return f"studioTools has {', '.join(TOOLS)}"
+    for t, v in s.items():
+        if not isinstance(v, dict) or set(v) - {"on", "glow", "hush", "maxQuality", "perDay"}: return f"studioTools.{t}: on, glow, hush, maxQuality, perDay"
+        for k in ("on", "glow", "hush"):
+            if k in v and not isinstance(v[k], bool): return f"studioTools.{t}.{k} must be true/false"
+        if "maxQuality" in v and v["maxQuality"] not in QUALITIES: return f"studioTools.{t}.maxQuality: one of {', '.join(QUALITIES)}"
+        if "perDay" in v and (not isinstance(v["perDay"], int) or isinstance(v["perDay"], bool) or not 0 <= v["perDay"] <= 1000): return f"studioTools.{t}.perDay: 0-1000"
+    return None
+
+
+def _tool(db: Session, u: M.User, tool: str, side: str) -> dict:
+    from .config_resolver import resolve
+    from .realtime import feature
+    if not feature(db, u, "studioJobs"): raise HTTPException(404, "Not available")
+    c = {**DEFAULT[tool], **(((resolve(db, u).get("studioTools") or {}).get(tool)) or {})}
+    if not c["on"] or not c.get(side): raise HTTPException(403, "This tool is switched off")
+    return c
+
+
+class JobIn(BaseModel):
+    type: Literal["export", "convert_audio", "tts", "cut_video", "cut_audio", "import"]
+    src: str | None = Field(default=None, pattern=r"^/media/[A-Za-z0-9]{1,40}\.[a-z0-9]{1,5}$")
+    side: Literal["glow", "hush"] = "glow"
+    quality: str | None = None; format: str | None = None; bitrate: int | None = None; fps: int | None = Field(default=None, ge=12, le=60)
+    start: float | None = Field(default=None, ge=0, le=MAX_SEC); end: float | None = Field(default=None, ge=0, le=MAX_SEC)
+    text: str | None = Field(default=None, max_length=5000); lang: str | None = Field(default=None, max_length=8)
+    ownsRights: bool = False; forAds: bool = False; aiMade: bool = False
+
+
+def _check(db: Session, u: M.User, b: JobIn, c: dict) -> M.MediaFile | None:
+    mf = None
+    if b.type != "tts":
+        if not b.src: raise HTTPException(400, "Choose a video or audio of yours")
+        mf = db.get(M.MediaFile, b.src[7:].split(".")[0])
+        if not mf or mf.owner_id != u.id: raise HTTPException(404, "Only your own videos and audio can be used")      # never somebody else's
+        if (mf.duration_sec or 0) > MAX_SEC: raise HTTPException(400, "Videos and audio up to 2 hours")
+    if b.type == "import" and not b.ownsRights: raise HTTPException(400, "You must own the video or have the right to use it")
+    if b.type in ("export",):
+        if b.quality not in QUALITIES or QUALITIES.index(b.quality) > QUALITIES.index(c["maxQuality"]): raise HTTPException(400, f"Quality up to {c['maxQuality']}")
+        if b.format not in VIDEO_FORMATS: raise HTTPException(400, f"Format: {', '.join(VIDEO_FORMATS)}")
+    if b.type in ("convert_audio", "cut_audio", "tts"):
+        if b.format and b.format not in AUDIO_FORMATS: raise HTTPException(400, f"Audio format: {', '.join(AUDIO_FORMATS)}")
+        if b.bitrate and b.bitrate not in BITRATES: raise HTTPException(400, "Audio quality: 128, 192 or 320 kbps")
+    if b.type in ("cut_video", "cut_audio"):
+        if b.start is None or b.end is None or b.end <= b.start: raise HTTPException(400, "Choose a start before the end")
+        if mf and mf.duration_sec and b.end > mf.duration_sec + 0.5: raise HTTPException(400, "The end is after the video ends")
+    if b.type == "tts" and not (b.text or "").strip(): raise HTTPException(400, "Write the text to read out")
+    return mf
+
+
+@router.post("/studio/jobs")
+def create(b: JobIn, u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
+    c = _tool(db, u, b.type, b.side); _check(db, u, b, c)
+    day = M.now_ms() - 86_400_000
+    mine = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["owner"].as_string() == u.id, M.KV.value["at"].as_integer() > day).limit(1001))]
+    if sum(1 for j in mine if j.get("type") == b.type) >= c["perDay"]: raise HTTPException(429, f"Up to {c['perDay']} a day for this tool")
+    jid = "sj_" + secrets.token_hex(8)
+    job = {"id": jid, "owner": u.id, "type": b.type, "src": b.src, "side": b.side, "status": "queued", "at": M.now_ms(), "tries": 0,
+           "params": b.model_dump(exclude={"type", "src", "side", "ownsRights", "forAds", "aiMade"}, exclude_none=True),
+           "forAds": b.forAds, "ai": b.aiMade or b.type == "tts"}      # text → audio is AI-made: its label is locked on
+    db.add(M.KV(ns=NS, key=jid, value=job)); audit(db, u.handle, "studio.job", f"{jid} {b.type}"); db.commit()
+    return _out(job)
+
+
+def _out(j: dict) -> dict:
+    return {k: j.get(k) for k in ("id", "type", "status", "at", "doneAt", "out", "size", "error", "reason")}
+
+
+@router.get("/studio/jobs")
+def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["owner"].as_string() == u.id).order_by(M.KV.key.desc()).limit(100))]
+    return {"items": [_out(j) for j in sorted(rows, key=lambda j: -int(j.get("at") or 0))]}
+
+
+@router.get("/studio/jobs/{jid}")
+def one(jid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    r = db.get(M.KV, (NS, jid[:40]))
+    if not r or r.value.get("owner") != u.id: raise HTTPException(404, "Not found")
+    return _out(r.value)
+
+
+def run_once(db: Session, limit: int = 4) -> int:
+    """Take up to `limit` queued jobs (one server each: SKIP LOCKED) and hand them to the engine. Never holds a lock while the engine works."""
+    from .ai_stop import stopped
+    if stopped(db): return 0
+    rows = db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["status"].as_string() == "queued").order_by(M.KV.key).limit(limit).with_for_update(skip_locked=True)).all()
+    todo = []
+    for r in rows: r.value = {**r.value, "status": "running", "startedAt": M.now_ms()}; todo.append(dict(r.value))
+    db.commit(); n = 0
+    for j in todo:
+        try: res = ENGINE["fn"](j); upd = {"status": "done", "doneAt": M.now_ms(), "out": res.get("out"), "size": res.get("size")}
+        except EngineWaiting: upd = {"status": "queued", "reason": "engine_waiting"}      # nothing to run it with yet: it waits, never fails
+        except Exception as e:
+            t = int(j.get("tries") or 0) + 1
+            upd = {"status": "queued" if t < MAX_TRIES else "failed", "tries": t, "error": None if t < MAX_TRIES else "It couldn't be made. Please try again."}
+            if t >= MAX_TRIES: db.add(M.Notice(user_id=j["owner"], kind="system", title="Your Studio job didn't finish", body="Please try again."))
+            import logging; logging.getLogger("vibeloop.studio").warning("studio job %s failed (%s)", j["id"], type(e).__name__)
+        r = db.get(M.KV, (NS, j["id"]), with_for_update=True)
+        if r: r.value = {**r.value, **upd}; n += upd["status"] == "done"
+        db.commit()
+    return n
+
+
+@router.get("/admin/studio/health")
+def health(a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
+    """Screen 73: rendering health over the last 24 h, and which engine runs (stub = none installed: downloads wait for the owner)."""
+    since = M.now_ms() - 86_400_000; by: dict = {}
+    for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["at"].as_integer() > since).limit(20000)):
+        by[r.value.get("status")] = by.get(r.value.get("status"), 0) + 1
+    return {"engine": ENGINE["name"], "last24h": by, "maxSec": MAX_SEC, "qualities": QUALITIES}
+
+
+@router.get("/business/studio-creatives")
+def creatives(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Screen 74 / vibeloop3's Creative library: the advertiser's own finished Studio exports marked for ads. ai=true: the label is locked on."""
+    from .realtime import feature
+    if not feature(db, u, "adworks.studioCreatives"): raise HTTPException(404, "Not found")
+    rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["owner"].as_string() == u.id).order_by(M.KV.key.desc()).limit(500))]
+    return {"items": [{"id": j["id"], "title": (j.get("params") or {}).get("title") or j["type"], "madeWith": "Studio", "size": j.get("size"), "status": j["status"], "ai": bool(j.get("ai"))}
+                      for j in rows if j.get("forAds") and j.get("status") == "done"]}
+
+
+def erase(db: Session, uid: str):
+    for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["owner"].as_string() == uid)): db.delete(r)
