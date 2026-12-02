@@ -289,8 +289,10 @@ def decide(cid: str, mid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Sess
 def erase(db: Session, uid: str):
     """Account erasure: the person leaves every team (a team without members is gone: its matches become walkovers)."""
     from sqlalchemy import Text, cast, or_
-    mine = db.scalars(select(CompetitionEntry).where(CompetitionEntry.status.in_(("in", "out", "won")),
-                                                     or_(CompetitionEntry.captain_id == uid, cast(CompetitionEntry.members, Text).like(f'%"{uid}"%'))).with_for_update()).all()
+    who = (CompetitionEntry.status.in_(("in", "out", "won")), or_(CompetitionEntry.captain_id == uid, cast(CompetitionEntry.members, Text).like(f'%"{uid}"%')))
+    # Same lock order as every other path (competition row first, then entries/matches), so erasure never deadlocks with them
+    for cid in sorted(set(db.scalars(select(CompetitionEntry.competition_id).where(*who)))): db.get(Competition, cid, with_for_update=True)
+    mine = db.scalars(select(CompetitionEntry).where(*who).order_by(CompetitionEntry.id).with_for_update()).all()
     for e in mine:
         if uid not in (e.members or []) and e.captain_id != uid: continue
         was_captain = e.captain_id == uid
