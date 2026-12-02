@@ -14,6 +14,7 @@ import {
 } from './api';
 import { toXlsx, printPdf } from './exporters';
 import { dailyRows } from './csv';
+import { LookPicker } from './looks';
 import { SizeGuide, CaptionChecks, readAsDataUrl, type SizeKey } from './creativeTools';
 import { CopyButton, Empty, Field, FormError, Gate, Loading, Stat, Status, useAction, useLoad } from './ui';
 import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
@@ -916,7 +917,7 @@ export function InvoiceDetail({ id }: { id: string }) {
 }
 
 // ================= settings & support =================
-export function Settings({ signOut }: { signOut: () => void }) {
+export function Settings({ signOut, looks = false }: { signOut: () => void; looks?: boolean }) {
   const a = useAction();
   return (
     <section data-mscreen="Settings" className="page narrow">
@@ -928,6 +929,7 @@ export function Settings({ signOut }: { signOut: () => void }) {
         <FormError err={a.err} />
       </div>
       <Devices signOut={signOut} />
+      {looks && <LookPicker />}
     </section>
   );
 }

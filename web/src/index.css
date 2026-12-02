@@ -161,3 +161,11 @@ th[aria-sort="ascending"] .th-sort__arrow,th[aria-sort="descending"] .th-sort__a
 .frame__box{position:absolute;border:2px solid var(--brand);border-radius:4px;box-shadow:0 0 0 9999px rgb(0 0 0/.35);transition:all var(--dur-2) var(--ease)}.frame{overflow:hidden;border-radius:8px}
 @media (prefers-reduced-motion:reduce){.frame__box{transition:none}}
 .warn-text{color:var(--warn);margin:-6px 0 12px}
+/* R114 port: Looks (admin switch adworks.looks, off by default). Only a chosen non-standard look sets data-look on <html>. */
+:root[data-look]{--brand:var(--look-l)}
+@media (prefers-color-scheme:dark){:root[data-look]{--brand:var(--look-d)}}
+:root[data-look] body{background:var(--look-pat-l),var(--bg)}
+@media (prefers-color-scheme:dark){:root[data-look] body{background:var(--look-pat-d),var(--bg)}}
+.look__row{display:flex;flex-wrap:wrap;gap:6px 14px}.look__opt{display:flex;align-items:center;gap:6px;min-height:32px;cursor:pointer}.look__opt input{width:auto;min-height:0}
+.swatch,.tile{display:inline-block;width:22px;height:22px;border-radius:50%;border:1px solid var(--line)}.tile{border-radius:5px;width:28px}
+.brand{display:inline-flex;align-items:center;gap:8px}.logo{flex:none}

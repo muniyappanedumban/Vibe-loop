@@ -7,6 +7,9 @@ import { AiInsights } from './ai';
 import { aiOn } from './aiModel';
 import { applyMotion, watchScroll } from './motion/runtime';
 import { learnOn } from './learnModel';
+import { looksOn } from './looksModel';
+import { useAppliedLook } from './looks';
+import { Logo } from './brand';
 import { adsManagerOff, offAnswer } from './configHooks';
 import { Audiences, CreateHub, LeadForms } from './reach';
 import { ErrorBox, Loading, useLoad } from './ui';
@@ -37,6 +40,7 @@ function Workspace() {
   const seg = route.split('/').filter(Boolean);
   const cfg = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null), []);
   const learn = learnOn(cfg.data?.features);
+  const looks = looksOn(cfg.data?.features); useAppliedLook(looks);   // R114: off by default; the standard look is untouched
   const ai = aiOn(cfg.data?.features);   // R71: the AI section is shown only while the admin has it on   // R54 O: shown only while the admin has switched it on
 
   let body;
@@ -69,7 +73,7 @@ function Workspace() {
     else if (seg[0] === 'invoices' && seg[1]) body = <InvoiceDetail id={seg[1]} />;
     else if (seg[0] === 'invoices') body = <Invoices />;
     else if (seg[0] === 'profile') body = <Profile adv={adv} />;
-    else if (seg[0] === 'settings') body = <Settings signOut={signOut} />;
+    else if (seg[0] === 'settings') body = <Settings signOut={signOut} looks={looks} />;
     else if (seg[0] === 'support' && seg[1]) body = <TicketView id={decodeURIComponent(seg[1])} />;
     else if (seg[0] === 'support') body = <Support />;
     else if (seg[0] === 'ai' && ai) body = <AiInsights />;
@@ -82,7 +86,7 @@ function Workspace() {
       <a className="skip" href="#main">Skip to content</a>
       <header className="top">
         <button className="btn btn--icon menu-btn" aria-expanded={menu} aria-controls="nav" onClick={() => setMenu(!menu)} aria-label="Menu">☰</button>
-        <span className="brand">Glow <b>Adworks</b></span>
+        <span className="brand">{looks && <Logo />}<span>Glow <b>Adworks</b></span></span>
         <span className="grow" />
         {acc.data && <span className="muted small biz">{acc.data.businessName}</span>}
         {me.data && <AccountSwitcher current={me.data.handle} />}
