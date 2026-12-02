@@ -87,7 +87,7 @@ def notify(db: Session, f, resp) -> None:
         db.add(M.Notice(user_id=f.owner_id, module=mod, kind="business", title="New lead", body=f.name[:120], route="BusinessLeads", params={"formId": f.id}))   # vibeloop2: the app registers BusinessLeads
     try:
         from . import push
-        push.queue(f.owner_id, "business", "New lead", f.name[:80], {"route": "BusinessLeads", "formId": f.id})
+        push.queue(f.owner_id, "business", "New lead", f.name[:80], {"route": "BusinessLeads", "params": {"formId": f.id}})
     except Exception: pass  # push is best-effort; the in-app notices are the record
 
 
