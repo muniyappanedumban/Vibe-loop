@@ -10,6 +10,8 @@ from tests.test_v6 import u
 def _admin(mp, on=True):
     mp.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
     for k in ("membersPosts", "glow.membersPosts", "earn"): mp.setitem(BASE["features"], k, on)
+    from app import routes_earn as RE
+    mp.setitem(RE.EARN_DEFAULTS, "memberships", on)      # the Earn "memberships" admin setting (OFF by default since vibeloop5's 25c40ce2b)
 
 
 def _creator(db, active=True):
