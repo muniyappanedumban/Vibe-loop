@@ -169,5 +169,8 @@ def test_module_names_layers(client, admin):
     # a lang layer override wins over moduleNames; lang layers may not set moduleNames
     assert client.put("/admin/config/lang:ta", json={"moduleNames": {"chat": "X"}}, headers=admin).status_code == 400
     assert client.put("/admin/config/lang:ta", json={"languages": {"strings": {"module.chat": "Ragasiyam"}}}, headers=admin).status_code == 200
-    assert client.get("/app-config?country=US&lang=ta").json()["languages"]["strings"]["module.chat"] == "Ragasiyam"
+    assert client.get("/app-config?country=US&lang=ta").json()["languages"]["strings"]["module.chat"] == "Whisper"     # R100: other languages OFF → English stays (CE 3 Dec)
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"languagePacks": True}}).status_code == 200
+    assert client.get("/app-config?country=US&lang=ta").json()["languages"]["strings"]["module.chat"] == "Ragasiyam"   # languages ON: the lang layer wins, as before
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"languagePacks": False}}).status_code == 200   # back to the default
     client.delete("/admin/config/lang:ta", headers=admin); client.delete("/admin/config/country:US", headers=admin)
