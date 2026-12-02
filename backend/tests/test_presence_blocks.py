@@ -53,6 +53,9 @@ def test_control_last_seen_is_in_the_list(client, events): assert seen(client, H
 @BOTH
 def test_last_seen_hidden_in_lists_both_ways(client, events, a, b):
     block(a, b); assert seen(client, HER, ME) is None and seen(client, ME, HER) is None
+    for viewer, whose in ((HER, ME), (ME, HER)):   # exactly: on the tip the block ended the friendship, so they are not listed at all (vibeloop8)
+        h = login(client, "riya@vibeloop.app" if viewer == ME else "u1@demo.vibeloop.app")
+        assert whose not in {f["id"] for f in client.get("/friends", headers=h).json()["friends"]}
 
 
 def test_someone_elses_block_changes_nothing(client, events):
