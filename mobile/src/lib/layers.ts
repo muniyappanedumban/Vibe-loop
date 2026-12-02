@@ -1,4 +1,5 @@
 // Text and drawings over a photo or Blink (filters part 2, features.lookRecipes): what Create may send and what is drawn. Pure.
+import { drawOk } from './drawPath';
 // Stored in the same list as the plain stickers (Drops: canvas.stickers; Blinks: layers), checked by backend/app/layers.py.
 export const ARTS = ['marigold', 'diya', 'kolam', 'lotus', 'kite', 'chai', 'rain', 'star'] as const;
 export type ArtKey = (typeof ARTS)[number];
@@ -6,7 +7,7 @@ export const THEMES = ['petals', 'rain', 'diyas', 'confetti', 'stars', 'grain'] 
 export type ThemeKey = (typeof THEMES)[number];
 export const ANIMS = ['fade', 'rise', 'type', 'pop', 'wave'] as const;
 export type Anim = (typeof ANIMS)[number];
-export type Layer = { kind: 'emoji' | 'moji' | 'text' | 'art' | 'theme'; value: string; x: number; y: number; scale?: number; rot?: number; color?: string; photo?: number; anim?: Anim | null; align?: 'left' | 'right' | null; outline?: true | null; tag?: 'place' | null };
+export type Layer = { kind: 'emoji' | 'moji' | 'text' | 'art' | 'theme' | 'draw'; value: string; x: number; y: number; scale?: number; rot?: number; color?: string; photo?: number; anim?: Anim | null; align?: 'left' | 'right' | null; outline?: true | null; tag?: 'place' | null };
 export const MAX_TEXT = 40, MAX_DROP = 20, MAX_BLINK = 10;
 export const COLORS = ['#FFFFFF', '#0E1838', '#FFD24A', '#F08A00', '#E4572E', '#EE7FA8', '#1FA2A6', '#2FB67C'] as const;
 export const SIZES: [string, number][] = [['S', 0.7], ['M', 1], ['L', 1.5], ['XL', 2.2]];
@@ -15,6 +16,8 @@ export const SPOTS = [0.15, 0.5, 0.85].flatMap(y => [0.2, 0.5, 0.8].map(x => ({ 
 /** A town or district: letters of any script, no digits (so no PIN code, house number or coordinates). Same rule as the server. */
 export const placeOk = (v: string) => /\p{L}/u.test(v) && /^[\p{L}\p{M} .,\-'’\u200c\u200d]+$/u.test(v);
 /** What is drawn. Off: the plain text and emoji stickers exactly as before, nothing newer. */
+/** R90 drawings on this photo: only with lookRecipes AND postDrawing on, and only well-formed paths. */
+export const shownDraws = (list: unknown, photo: number, on: boolean): Layer[] => (on && Array.isArray(list) ? list.filter((s: any) => s && s.kind === 'draw' && (s.photo ?? 0) === photo && drawOk(s.value)) : []);
 export function shownLayers(list: unknown, photo: number, on: boolean): Layer[] {
   if (!Array.isArray(list)) return [];
   return list.filter((s: any) => s && typeof s.value === 'string' && (s.photo ?? 0) === photo && (s.kind === 'text' || s.kind === 'emoji' || (on && s.kind === 'art' && ARTS.includes(s.value)) || (on && s.kind === 'theme' && THEMES.includes(s.value))) && (on || s.tag == null))
@@ -36,7 +39,7 @@ export const withTheme = (list: Layer[], t: ThemeKey | null): Layer[] => [...lis
 export const PIECES = 16;
 export const pieces = (t: ThemeKey): { x: number; at: number; size: number; n: number }[] => Array.from({ length: t === 'grain' ? 40 : t === 'diyas' ? 6 : PIECES }, (_, n) => ({ n, x: t === 'diyas' ? (n + 0.5) / 6 : (n * 0.618034 + 0.11) % 1, at: (n * 0.381966 + 0.07) % 1, size: 0.6 + ((n * 7) % 5) / 10 }));
 /** Exactly the fields the server knows; nothing empty. */
-export const layerBody = (l: Layer): Layer => ({ kind: l.kind, value: l.value.trim(), x: l.x, y: l.y, scale: l.scale ?? 1, rot: l.rot ?? 0, color: l.color ?? '#FFFFFF', photo: 0,
+export const layerBody = (l: Layer): Layer => ({ kind: l.kind, value: l.kind === 'draw' ? l.value : l.value.trim(), x: l.x, y: l.y, scale: l.scale ?? 1, rot: l.rot ?? 0, color: l.color ?? '#FFFFFF', photo: 0,
   ...(l.anim ? { anim: l.anim } : {}), ...(l.align ? { align: l.align } : {}), ...(l.outline ? { outline: true as const } : {}), ...(l.tag ? { tag: l.tag } : {}) });
 /** How many letters of the typing animation are visible after `ms`; whole characters, so Indian scripts never break apart. */
 export const typed = (v: string, ms: number): string => { const seg = typeof (Intl as any).Segmenter === 'function' ? Array.from(new (Intl as any).Segmenter(undefined, { granularity: 'grapheme' }).segment(v), (x: any) => x.segment) : null; return seg ? seg.slice(0, Math.max(0, Math.floor(ms / 60))).join('') : v; };

@@ -6,12 +6,16 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Chip, Field } from './UI';
 import { CanvasArt } from './CanvasArt';
+import { DrawPad } from './DrawPad';
+import { useConfig } from '../lib/config';
+import { drawingOn, MAX_DRAWS } from '../lib/drawPath';
 import { ANIMS, ARTS, COLORS, MAX_TEXT, SIZES, SPOTS, THEMES, problem, themeOf, withTheme, type Layer, type ThemeKey } from '../lib/layers';
 
 const ANIM_NAME: Record<string, string> = { fade: 'Fade in', rise: 'Rise', type: 'Typing', pop: 'Pop', wave: 'Wave' };
 const THEME_NAME: Record<ThemeKey, string> = { petals: 'Marigolds', rain: 'Rain', diyas: 'Diyas', confetti: 'Confetti', stars: 'Stars', grain: 'Film grain' };
 const SPOT_NAME = ['top left', 'top', 'top right', 'left', 'middle', 'right', 'bottom left', 'bottom', 'bottom right'];
 export function LayerEditor({ list, onChange, max, teenPublic, onError }: { list: Layer[]; onChange: (l: Layer[]) => void; max: number; teenPublic: boolean; onError: (m: string) => void }) {
+  const drawOn = useConfig(c => drawingOn(c.cfg.features as any));   // R90 drawing (OFF)
   const [text, setText] = useState(''); const [at, setAt] = useState(-1); const l = list[at] as Layer | undefined;
   const add = (n: Layer) => { const no = problem(list, n, { max, teenPublic }); if (no) return onError(no); onChange([...list, n]); setAt(list.length); setText(''); };
   const set = (p: Partial<Layer>) => onChange(list.map((x, i) => (i === at ? { ...x, ...p } : x)));
@@ -27,16 +31,19 @@ export function LayerEditor({ list, onChange, max, teenPublic, onError }: { list
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 8 }}>
         {ARTS.map(a => <Pressable key={a} onPress={() => add({ kind: 'art', value: a, x: 0.5, y: 0.5 })} accessibilityRole="button" accessibilityLabel={`Add ${a}`} style={{ width: 56, height: 56, borderRadius: 14, backgroundColor: C.night, alignItems: 'center', justifyContent: 'center' }}><CanvasArt art={a} size={40} /></Pressable>)}
       </ScrollView>
+      {drawOn ? <><Text style={[T.tiny, { marginTop: 6 }]}>{$t("app.components.LayerEditor.drawing", "DRAWING")}</Text>
+        {list.filter(x => x.kind === 'draw').length >= MAX_DRAWS ? <Text style={T.small}>{$t("app.components.LayerEditor.three_drawings", "Up to 3 drawings on a picture.")}</Text>
+          : <DrawPad onAdd={(value, color, scale) => { if (list.length >= max) return onError(`Up to ${max} items`); onChange([...list, { kind: 'draw', value, color, scale, x: 0, y: 0 }]); setAt(-1); }} />}</> : null}
       <Text style={T.small}>{$t("app.components.LayerEditor.moving_theme", "Moving theme")}</Text>
       <View style={row}><Chip label={$t("app.components.LayerEditor.none", "None")} active={!theme} onPress={() => pick(null)} />{THEMES.map(t => <Chip key={t} label={THEME_NAME[t]} active={theme === t} onPress={() => pick(t)} />)}</View>
-      {list.some(x => x.kind !== 'theme') ? <View style={row}>{list.map((x, i) => x.kind === 'theme' ? null : <Chip key={i} label={x.value} active={i === at} onPress={() => setAt(i === at ? -1 : i)} />)}</View> : null}
+      {list.some(x => x.kind !== 'theme') ? <View style={row}>{list.map((x, i) => x.kind === 'theme' ? null : <Chip key={i} label={x.kind === 'draw' ? $t("app.components.LayerEditor.a_drawing", "Drawing") : x.value} active={i === at} onPress={() => setAt(i === at ? -1 : i)} />)}</View> : null}
       {l ? <View>
         <View style={row}>{SIZES.map(([n, s]) => <Chip key={n} label={n} active={(l.scale ?? 1) === s} onPress={() => set({ scale: s })} />)}</View>
         {l.kind === 'text' ? <>
           <View style={row}>{COLORS.map(c => <Pressable key={c} onPress={() => set({ color: c })} accessibilityRole="button" accessibilityLabel={`Colour ${c}`} accessibilityState={{ selected: (l.color ?? '#FFFFFF') === c }} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c, borderWidth: 3, borderColor: (l.color ?? '#FFFFFF') === c ? C.violet : C.line }} />)}</View>
           <View style={row}>{([['left', 'Left'], [null, 'Centre'], ['right', 'Right']] as const).map(([a, n]) => <Chip key={n} label={n} active={(l.align ?? null) === a} onPress={() => set({ align: a })} />)}<Chip label={$t("app.components.LayerEditor.outline", "Outline")} active={!!l.outline} onPress={() => set({ outline: l.outline ? null : true })} /></View></> : null}
-        <View style={row}><Chip label={$t("app.components.LayerEditor.still", "Still")} active={!l.anim} onPress={() => set({ anim: null })} />{ANIMS.filter(a => a !== 'type' || l.kind === 'text').map(a => <Chip key={a} label={ANIM_NAME[a]} active={l.anim === a} onPress={() => set({ anim: a })} />)}</View>
-        <View style={[row, { width: 160 }]}>{SPOTS.map((p, i) => <Pressable key={i} onPress={() => set(p)} accessibilityRole="button" accessibilityLabel={`Place it ${SPOT_NAME[i]}`} accessibilityState={{ selected: l.x === p.x && l.y === p.y }} style={{ width: 44, height: 44, borderRadius: 10, backgroundColor: l.x === p.x && l.y === p.y ? C.violet : C.violetSoft }} />)}</View>
+        {l.kind !== 'draw' ? <View style={row}><Chip label={$t("app.components.LayerEditor.still", "Still")} active={!l.anim} onPress={() => set({ anim: null })} />{ANIMS.filter(a => a !== 'type' || l.kind === 'text').map(a => <Chip key={a} label={ANIM_NAME[a]} active={l.anim === a} onPress={() => set({ anim: a })} />)}</View> : null}
+        {l.kind !== 'draw' ? <View style={[row, { width: 160 }]}>{SPOTS.map((p, i) => <Pressable key={i} onPress={() => set(p)} accessibilityRole="button" accessibilityLabel={`Place it ${SPOT_NAME[i]}`} accessibilityState={{ selected: l.x === p.x && l.y === p.y }} style={{ width: 44, height: 44, borderRadius: 10, backgroundColor: l.x === p.x && l.y === p.y ? C.violet : C.violetSoft }} />)}</View> : null}
         <Btn small kind="ghost" icon="trash" title={$t("app.components.LayerEditor.remove", "Remove")} style={{ marginTop: 8 }} onPress={() => { onChange(list.filter((_, i) => i !== at)); setAt(-1); }} />
       </View> : null}
     </View>

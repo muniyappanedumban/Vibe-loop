@@ -2,9 +2,11 @@
 // anim, align, outline, art, place) on a post's first photo or a Blink. Meme top/bottom text (Memeforge) uses this too.
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, View, Text, StyleSheet } from 'react-native';
-import { useLooksOn } from '../lib/config';
+import { useLooksOn, useConfig } from '../lib/config';
+import Svg, { Path } from 'react-native-svg';
+import { decode, svgD, drawingOn } from '../lib/drawPath';
 import { useReduceMotion } from '../lib/motion';
-import { shownLayers, themeOf, typed, type Layer } from '../lib/layers';
+import { shownLayers, shownDraws, themeOf, typed, type Layer } from '../lib/layers';
 import { CanvasArt } from './CanvasArt';
 import { Theme } from './Theme';
 
@@ -30,11 +32,13 @@ function Typed({ l, style, lines }: { l: Layer; style: any; lines: number }) {
 }
 
 export function CanvasText({ stickers, photo = 0, base = 26, play = true }: { stickers?: CanvasSticker[] | null; photo?: number; base?: number; play?: boolean }) {
-  const all = shownLayers(stickers, photo, useLooksOn()); const theme = themeOf(all); const list = all.filter(l => l.kind !== 'theme');
-  if (!all.length) return null;
+  const drawOn = useConfig(c => drawingOn(c.cfg.features as any)); const [box, setBox] = useState({ w: 0, h: 0 });   // R90 drawing (OFF)
+  const looksOn = useLooksOn(); const all = shownLayers(stickers, photo, useLooksOn()); const theme = themeOf(all); const list = all.filter(l => l.kind !== 'theme'); const draws = shownDraws(stickers, photo, looksOn && drawOn);
+  if (!all.length && !draws.length) return null;
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={e => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
       {theme ? <Theme theme={theme} play={play} /> : null}
+      {draws.length && box.w ? <Svg width={box.w} height={box.h} style={StyleSheet.absoluteFill} accessibilityLabel="Drawing">{draws.map((d, i) => <Path key={`d${i}`} d={svgD(decode(d.value), box.w, box.h)} stroke={d.color ?? '#FFFFFF'} strokeWidth={4 * (d.scale ?? 1)} strokeLinecap="round" strokeLinejoin="round" fill="none" />)}</Svg> : null}
       {list.map((s, i) => (
         // lines in the lower half grow upwards from their anchor, so a two-line bottom caption never runs off the photo
         <View key={i} style={[{ position: 'absolute', left: 0, right: 0, alignItems: 'center', transform: [{ rotate: `${s.rot ?? 0}deg` }] },
