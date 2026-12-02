@@ -5,7 +5,7 @@ export const msToIst = (ms?: number | null) => (ms ? new Date(ms + IST).toISOStr
 export const istToMs = (v: string): number | null => (v ? Date.parse(v + ':00Z') - IST : null);
 
 /** What the server would refuse, said before saving; null when fine. */
-export function scheduleProblem(rows: Sched[]): string | null {
+export function scheduleProblem(rows: Sched[], zones?: string[]): string | null {
   if (rows.length > 100) return 'Up to 100 schedules';
   const seen = new Set<string>();
   for (const r of rows) {
@@ -14,6 +14,7 @@ export function scheduleProblem(rows: Sched[]): string | null {
     if (!r.feature) return `${r.key}: pick a feature`;
     if (r.endAt != null && r.endAt <= r.startAt) return `${r.key}: "until" must be after "from"`;
     if ((r.note ?? '').length > 200) return `${r.key}: note up to 200 characters`;
+    if (zones && (r.zones ?? []).some(z => !zones.includes(z))) return `${r.key}: a zone that doesn't exist (it would never match)`;
   }
   return null;
 }

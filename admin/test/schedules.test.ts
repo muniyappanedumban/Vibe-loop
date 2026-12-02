@@ -15,3 +15,9 @@ test('the same checks as the server, before saving', () => {
   assert.match(scheduleProblem([{ ...ok, endAt: 1 }])!, /after/);
   assert.equal(scheduleProblem([{ ...ok, endAt: null }]), null);
 });
+
+test('a zone that does not exist is caught (vibeloop3 LOW)', () => {
+  const ok = { key: 'night', feature: 'live', on: false, startAt: 1, endAt: 2, zones: ['south'] };
+  assert.equal(scheduleProblem([ok], ['south', 'north']), null);
+  assert.match(scheduleProblem([{ ...ok, zones: ['sout'] }], ['south'])!, /zone/);
+});

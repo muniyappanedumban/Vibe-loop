@@ -11,18 +11,19 @@ type Reg = { key: string; default: boolean; sensitivity?: string };
 
 export function FeatureSchedules() {
   const { Card, Pill } = KIT;
-  const [rows, setRows] = useState<Sched[] | null>(null); const [feats, setFeats] = useState<string[]>([]);
+  const [rows, setRows] = useState<Sched[] | null>(null); const [feats, setFeats] = useState<string[]>([]); const [zones, setZones] = useState<string[]>([]);
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     try {
       setRows(await api<Sched[]>('/admin/feature-schedules'));
-      setFeats((await api<Reg[]>('/admin/features/registry')).map(r => r.key).filter(k => !k.includes('.')).sort());
+      setFeats((await api<Reg[]>('/admin/features/registry')).filter(r => !r.key.includes('.') && r.sensitivity !== 'protected').map(r => r.key).sort());   // protected ones can't be scheduled (server refuses)
+      setZones(Object.keys(await api<Record<string, unknown>>('/admin/zones')).sort());
     } catch (e) { setMsg((e as Error).message); }
   }, []);
   useEffect(() => { load(); }, [load]);
   if (!rows) return <Card title="Scheduled switches"><p className="muted">{msg ?? 'Loading…'}</p></Card>;
   const up = (i: number, x: Partial<Sched>) => setRows(rows.map((y, j) => j === i ? { ...y, ...x } : y));
-  const problem = scheduleProblem(rows);
+  const problem = scheduleProblem(rows, zones.length ? zones : undefined);
   const save = async () => { setBusy(true); setMsg(null);
     try { setRows(await api<Sched[]>('/admin/feature-schedules', { method: 'PUT', body: rows })); setMsg('Saved and audited: live at the set times.'); }
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
@@ -38,7 +39,8 @@ export function FeatureSchedules() {
           <td><select aria-label={`Schedule ${i + 1} value`} value={r.on ? 'on' : 'off'} onChange={e => up(i, { on: e.target.value === 'on' })}><option value="on">ON</option><option value="off">OFF</option></select></td>
           <td><input aria-label={`Schedule ${i + 1} from`} type="datetime-local" value={msToIst(r.startAt)} onChange={e => up(i, { startAt: istToMs(e.target.value) ?? r.startAt })} /></td>
           <td><input aria-label={`Schedule ${i + 1} until`} type="datetime-local" value={msToIst(r.endAt)} onChange={e => up(i, { endAt: istToMs(e.target.value) })} /></td>
-          <td><input aria-label={`Schedule ${i + 1} zones`} value={(r.zones ?? []).join(', ')} placeholder="all" onChange={e => up(i, { zones: e.target.value.split(',').map(z => z.trim()).filter(Boolean) })} /></td>
+          <td><select multiple aria-label={`Schedule ${i + 1} zones (none = everyone)`} value={r.zones ?? []} onChange={e => up(i, { zones: Array.from(e.target.selectedOptions, o => o.value) })}>
+            {[...new Set([...zones, ...(r.zones ?? [])])].map(z => <option key={z} value={z}>{zones.includes(z) ? z : `${z} (no such zone)`}</option>)}</select></td>
           <td><input aria-label={`Schedule ${i + 1} note`} value={r.note ?? ''} maxLength={200} onChange={e => up(i, { note: e.target.value })} /></td>
           <td><button className="btn sm ghost" disabled={busy} onClick={() => setRows(rows.filter((_, j) => j !== i))}>Remove</button></td></tr>; })}
       {!rows.length ? <tr><td colSpan={8} className="muted small">No scheduled switches.</td></tr> : null}
