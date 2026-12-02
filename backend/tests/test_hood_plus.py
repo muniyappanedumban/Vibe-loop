@@ -122,7 +122,8 @@ def test_old_events_are_pruned_and_leavers_dont_count(client, admin):
 
 import pytest
 @pytest.mark.parametrize("t,bad", [("ASP.NET developer", 0), ("Socket.io and Node.js", 0), ("socket.io and node.js", 0), ("5 years experience.In Chennai", 0), ("Call me.Me too", 0),
-                                   ("B.Com graduate", 0), ("Rs. 500 per day", 0), ("shop.in", 1), ("http://x", 1), ("HTTPS://x", 1), ("www.x", 1), ("WWW.x", 1), ("visit http://x.example", 1)])
+                                   ("B.Com graduate", 0), ("Rs. 500 per day", 0), ("shop.in", 1), ("http://x", 1), ("HTTPS://x", 1), ("www.x", 1), ("WWW.x", 1), ("visit http://x.example", 1),
+                                   ("scam.socket.io", 1), ("node.js.in", 1), ("asp.net/x", 1), ("I know socket.io.", 0)])
 def test_link_rule(t, bad):
     from app.job_board import has_link
     assert has_link(t) is bool(bad), t
