@@ -3,7 +3,7 @@ name: CI
 
 on:
   push:
-    branches: [main, develop, Krishna35250, parthiban]   # every merge is tested; Krishna35250 = the Mac's one working branch (R43), parthiban = the laptop's; deploying is a separate, manual workflow
+    branches: [main, develop, Krishna35250]   # every merge is tested; Krishna35250 = the Mac's one working branch (R43); parthiban is tested by its pull request (no second push run); deploying is a separate, manual workflow
   pull_request:
   workflow_call:          # lets the deploy workflows reuse these checks
   workflow_dispatch:      # run on demand (e.g. the final tip, since commits carry [skip ci])
