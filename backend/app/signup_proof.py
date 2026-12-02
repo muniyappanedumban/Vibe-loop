@@ -64,7 +64,7 @@ def one_at_a_time(db: Session, email: str) -> None:
 def hold(db: Session, email: str, also: str = "") -> None:
     """The accounts of this address, before anything else is held: two finishes at once, and an erasure, wait for each other instead of passing the limit or standing in a circle."""
     one_at_a_time(db, email)
-    db.scalars(select(M.User).where((M.User.email == email.strip().lower()) | (M.User.id == also)).order_by(M.User.id).with_for_update(key_share=True).execution_options(populate_existing=True)).all()
+    db.scalars(select(M.User).where(__import__("app.pii", fromlist=["email_is"]).email_is(db, email) | (M.User.id == also)).order_by(M.User.id).with_for_update(key_share=True).execution_options(populate_existing=True)).all()
 
 ADULT = 18      # at the merge with #389: first_release.MIN_AGE, one number
 NO_DATE = "This sign-up has no date of birth, so it can't be finished. Please start a new one with another @ID and add it."
@@ -149,7 +149,7 @@ def done(db: Session, u: M.User) -> None:
     if k := db.get(M.KV, (NS, u.id)): db.delete(k)
 
 def accounts(db: Session, email: str) -> list[M.User]:
-    return [a for a in db.scalars(select(M.User).where(M.User.email == email.strip().lower()).order_by(M.User.created_at, M.User.id)) if not (a.settings or {}).get("deletedAt")]
+    return [a for a in db.scalars(select(M.User).where(__import__("app.pii", fromlist=["email_is"]).email_is(db, email)).order_by(M.User.created_at, M.User.id)) if not (a.settings or {}).get("deletedAt")]
 
 def by_phone_only(u: M.User) -> bool:
     """Finished with a phone code while nobody had proved the address (possible before this rule). It keeps its phone, its password and its SMS sign-in, but it isn't the address's: it takes

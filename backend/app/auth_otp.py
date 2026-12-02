@@ -56,7 +56,8 @@ def mask_any(kind: str, value: str) -> str:
     return mask_phone(value) if kind == "phone" else mask_email(value) if kind == "email" else value[:2] + "•••"
 
 def phone_taken(db: Session, phone: str, except_uid: str | None = None) -> M.User | None:
-    u = db.scalar(select(M.User).where(M.User.phone == phone))
+    from .pii import phone_is
+    u = db.scalar(select(M.User).where(phone_is(db, phone)))
     return u if u and u.id != except_uid else None
 
 STALE_MS = 7 * 86_400_000      # vibeloop1: an unfinished sign-up keeps a number it proved for 7 days at most

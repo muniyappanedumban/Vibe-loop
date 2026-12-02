@@ -112,7 +112,7 @@ def create(db: Session, email: str) -> M.User:
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email): raise ValueError("That isn't an email address")
     _one_at_a_time(db)
     if db.scalar(select(M.KV.key).where(M.KV.ns == NS).limit(1)): raise ValueError("There is a review account already")
-    if db.scalar(select(M.User.id).where(M.User.email == email).limit(1)): raise ValueError("There is an account with this address. Use a mailbox that has none")
+    if db.scalar(select(M.User.id).where(__import__("app.pii", fromlist=["email_is"]).email_is(db, email)).limit(1)): raise ValueError("There is an account with this address. Use a mailbox that has none")
     out = []; tag = secrets.token_hex(5)
     for h, name, mail in ((f"@rv{tag}a", "Review account", email), (f"@rv{tag}b", "Test friend 1", f"rv{tag}b@invalid"), (f"@rv{tag}c", "Test friend 2", f"rv{tag}c@invalid")):
         u = M.User(email=mail, handle=h, name=name, role="creator", password_hash="!off", verified=True, settings={},

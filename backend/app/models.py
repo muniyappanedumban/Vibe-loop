@@ -14,7 +14,12 @@ class User(Base):
     phone: Mapped[str | None] = mapped_column(String(16), nullable=True)
     phone_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     email_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
-    __table_args__ = (Index("uq_users_phone", "phone", unique=True, postgresql_where=text("phone IS NOT NULL")),)
+    # R113 (pii.py): email/phone encrypted at rest + a keyed blind index for exact lookups. Written with every change of email/phone (dual
+    # write); read only while security.piiEncrypted is on. The plain columns stay until the owner says otherwise (never dropped by code).
+    email_enc: Mapped[str | None] = mapped_column(Text, nullable=True); email_bidx: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    phone_enc: Mapped[str | None] = mapped_column(Text, nullable=True); phone_bidx: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    __table_args__ = (Index("uq_users_phone", "phone", unique=True, postgresql_where=text("phone IS NOT NULL")),
+                      Index("uq_users_phone_bidx", "phone_bidx", unique=True, postgresql_where=text("phone_bidx IS NOT NULL")))
     handle: Mapped[str] = mapped_column(String(60), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(120))
     password_hash: Mapped[str] = mapped_column(String(300))
