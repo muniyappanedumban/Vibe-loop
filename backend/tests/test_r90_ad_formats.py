@@ -56,6 +56,13 @@ def test_group_invite_only_for_a_public_group_the_business_runs(client, admin, r
     v = login(client, "u5@demo.vibeloop.app")
     s = client.get("/ads/slot?place=feed", headers=v).json()["ad"]
     assert s and s["creative"]["group"] == {"id": gid, "title": "Dosa lovers", "category": "food"}
+    from app.routes_ad_creatives import AdCreative, _group_card
+    from sqlalchemy import select
+    db = SessionLocal(); cr = db.scalars(select(AdCreative).where(AdCreative.format == "group_invite")).first(); c = db.get(M.Conv, gid)
+    assert _group_card(db, cr) is not None
+    c.state = {**(c.state or {}), "_g": {**((c.state or {}).get("_g") or {}), "owner": "u2", "admins": []}}; db.flush()
+    assert _group_card(db, cr) is None                                   # handed the group over: her ad stops (rolled back)
+    db.rollback(); db.close()
     db = SessionLocal(); c = db.get(M.Conv, gid); c.visibility = "private"; db.commit(); db.close()
     assert client.get("/ads/slot?place=feed", headers=login(client, "u6@demo.vibeloop.app")).json()["ad"] is None   # went private: stops
 

@@ -172,14 +172,18 @@ def invite_group(db: Session, owner_id: str, b) -> M.Conv:
     """A group-invite ad points at one PUBLIC group the business owner runs (owner or admin). A private group is never advertised."""
     from .routes_groups import role
     c = db.get(M.Conv, b.groupId or "")
-    if not c or not c.group or c.visibility != "public" or role(c, owner_id) not in ("owner", "admin"):
+    from .routes_groups import closed
+    if not c or not c.group or c.visibility != "public" or closed(c) or role(c, owner_id) not in ("owner", "admin"):
         raise HTTPException(400, "Pick a public group you run (make it public first)")
     return c
 
 
 def _group_card(db: Session, cr) -> dict | None:
-    c = db.get(M.Conv, (cr.lead_form or {}).get("groupId") or "")
-    return {"id": c.id, "title": c.title, "category": c.category} if c and c.group and c.visibility == "public" else None
+    """The group while it still holds: public, not closed, and the business owner still runs it (a demoted or removed owner's ad stops)."""
+    from .routes_groups import role, closed
+    c = db.get(M.Conv, (cr.lead_form or {}).get("groupId") or ""); a = db.get(A.Advertiser, cr.advertiser_id)
+    if not (c and a and c.group and c.visibility == "public" and not closed(c) and role(c, a.owner_id) in ("owner", "admin")): return None
+    return {"id": c.id, "title": c.title, "category": c.category}
 
 
 def _still_valid(db: Session, cr) -> bool:
@@ -213,7 +217,7 @@ def for_slot(db: Session, c: A.Campaign, place: str, u: M.User) -> AdCreative | 
     from .ads_auction import known_adult
     teen = not known_adult(u)   # or not known to be 18
     ok = [x for x in db.scalars(select(AdCreative).where(AdCreative.campaign_id == c.id, AdCreative.status == "approved").order_by(AdCreative.at)).all()
-          if place in FORMAT_PLACEMENTS[x.format] and not (teen and x.format == "lead_form") and format_on(db, x.format) and _still_valid(db, x)]
+          if place in FORMAT_PLACEMENTS[x.format] and not (teen and x.format in ("lead_form", "group_invite")) and format_on(db, x.format) and _still_valid(db, x)]
     return ok[sum(map(ord, u.id)) % len(ok)] if ok else None
 
 def servable(db: Session, c: A.Campaign, place: str, u: M.User) -> bool:
