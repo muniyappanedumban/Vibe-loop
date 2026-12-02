@@ -61,6 +61,19 @@ def keep_seller(db: Session, ref: str) -> None:
     db.execute(insert(M.KV).values(ns=SELLER_NS, key=ref[:80], value=seller_now(db)).on_conflict_do_nothing(index_elements=["ns", "key"]))
 
 
+def freeze_sellers(db: Session) -> int:
+    """Before the seller changes: every document that has no seller written down yet gets today's seller (insert-ignore, in batches), so the
+    change never reprints an older invoice, credit note or receipt (vibeloop2 MED). Returns how many were written."""
+    from sqlalchemy.dialects.postgresql import insert
+    from .routes_ad_billing import AdInvoice
+    now = seller_now(db); n = 0
+    refs = [r for (r,) in db.execute(select(TaxSnapshot.ref))] + [f"adinv:{a}:{m}" for a, m in db.execute(select(AdInvoice.advertiser_id, AdInvoice.month))]
+    for i in range(0, len(refs), 1000):
+        rows = [{"ns": SELLER_NS, "key": r[:80], "value": now} for r in refs[i:i + 1000]]
+        if rows: n += db.execute(insert(M.KV).values(rows).on_conflict_do_nothing(index_elements=["ns", "key"])).rowcount or 0
+    return n
+
+
 def seller_for(db: Session, ref: str) -> dict:
     """The seller printed on this document: as written down when it was made; documents from before R111 show the current settings."""
     r = db.get(M.KV, (SELLER_NS, ref[:80]))

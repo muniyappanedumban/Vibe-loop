@@ -276,7 +276,7 @@ class GstIn(BaseModel):
     stateCode: str = Field(default="33", pattern=r"^[0-9]{2}$")
     rateBps: int = Field(default=1800, ge=0, le=2800)
     legalName: str = Field(default="VibeLoop", max_length=160)
-    gstLegalName: str = Field(default="DENDO", min_length=2, max_length=160)   # owner R111b: the GST-registered seller name printed on invoices
+    gstLegalName: str | None = Field(default=None, min_length=2, max_length=160)   # owner R111b: the GST-registered seller name printed on invoices; left out = kept
     address: __import__("app.india_types", fromlist=["INAddress"]).INAddress = ""
 
 @router.get("/admin/gst/settings")
@@ -289,11 +289,14 @@ def put_gst(b: GstIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     if b.enabled and not gst.valid_gstin(g): raise HTTPException(400, "Turning GST on needs a valid platform GSTIN")
     if g and g[:2] != b.stateCode: raise HTTPException(400, "GSTIN's first two digits must match the state code")
     if (r := MC.gate(db, a, "tax", "gst.settings", b.model_dump(), 0, f"GST {'on' if b.enabled else 'off'} {g or '-'} {b.rateBps / 100:g}%")): return r
-    kv = db.get(M.KV, ("money", "gst"))
-    val = {**b.model_dump(), "gstin": g, "gstLegalName": b.gstLegalName.strip()}
+    kv = db.get(M.KV, ("money", "gst")); cur = gst.settings(db)
+    name = b.gstLegalName.strip() if b.gstLegalName else cur.get("gstLegalName") or gst.DEFAULTS["gstLegalName"]   # gstLegalName left out: the stored one stays
+    val = {**b.model_dump(), "gstin": g, "gstLegalName": name}
+    if (name, g, b.stateCode, b.address) != (cur.get("gstLegalName"), cur.get("gstin"), cur.get("stateCode"), cur.get("address")):
+        gst.freeze_sellers(db)      # older documents keep the seller they were made with
     if kv: kv.value = val
     else: db.add(M.KV(ns="money", key="gst", value=val))
-    audit(db, a.handle, "gst.settings", f"enabled={b.enabled} gstin={g or '-'} rate={b.rateBps} gstLegalName={b.gstLegalName.strip()}"); db.commit()
+    audit(db, a.handle, "gst.settings", f"enabled={b.enabled} gstin={g or '-'} rate={b.rateBps} gstLegalName={name}"); db.commit()
     return {**gst.settings(db), "on": gst.on(db)}
 
 def _period(frm: str, to: str) -> tuple[int, int]:
