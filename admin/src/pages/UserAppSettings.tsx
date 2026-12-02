@@ -141,7 +141,7 @@ export function AllSwitchesPage() {
         <label className="small"><input type="checkbox" checked={onlyDiff} onChange={ev => setOnlyDiff(ev.target.checked)} /> Only where a scope differs from base</label>
         <Search v={q} set={setQ} ph="Search switches…" /></div>}>
         <p className="small muted">What each scope itself sets: on, off, or blank (inherits). "Base" is everyone's default. Per-person choices live with each person and are not shown. To change a cell, open the list view with that layer picked.</p>
-        <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Switch</th><th>Everyone gets</th>{cols.map(c => <th key={c}><a href={`#/switches?layer=${encodeURIComponent(c)}`}>{c}</a></th>)}</tr></thead><tbody>
+        <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Switch</th><th>Everyone gets</th>{cols.map(c => <th key={c}><a href={`#/switches?layer=${encodeURIComponent(c)}`} onClick={() => setView('list')}>{c}</a></th>)}</tr></thead><tbody>
           {shown.map(r => <tr key={r.sec + r.key}><td><code>{r.sec}.{r.key}</code></td><td>{r.effective ? 'on' : 'off'}</td>
             {r.cells.map((c, i) => <td key={i} className={c === 'off' ? 'red' : ''}>{c}</td>)}</tr>)}
         </tbody></table></div>
