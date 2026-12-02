@@ -3,14 +3,14 @@ change only, instant) and the two indexes built CONCURRENTLY outside the transac
 leaves an INVALID index: it is found through pg_index.indisvalid, dropped CONCURRENTLY and built again. The plain columns are untouched.
 
 Revision ID: b7c9e1f3a5d2
-Revises: a9b1c3d5e7f8   (vibeloop1 places it on the single head)
+Revises: a1c3e5f7b9d2   (vibeloop1 places it on the single head)
 """
 from typing import Sequence, Union
 import sqlalchemy as sa
 from alembic import op
 
 revision: str = 'b7c9e1f3a5d2'
-down_revision: Union[str, Sequence[str], None] = 'a9b1c3d5e7f8'
+down_revision: Union[str, Sequence[str], None] = 'a1c3e5f7b9d2'
 branch_labels = None
 depends_on = None
 
