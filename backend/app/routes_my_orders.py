@@ -120,7 +120,8 @@ def _doc(db: Session, o: M.Order, full: bool, taxed: set | None = None) -> dict:
     if not full: return d
     s = settings(db)
     if tax_inv:
-        d["tax"] = {"supplier": {"legalName": s["legalName"], "gstin": s["gstin"], "stateCode": s["stateCode"], "address": s["address"]},
+        from .gst import seller_for
+        d["tax"] = {"supplier": seller_for(db, snap.ref),      # R111: as when the sale was taxed
                     "placeOfSupply": snap.place_of_supply, "taxable": snap.taxable, "rateBps": snap.rate_bps, "cgst": snap.cgst, "sgst": snap.sgst,
                     "igst": snap.igst, "total": snap.gross, "number": no}   # R82 series number, or None while numbering is off
     refunds = db.scalars(select(RR.Refund).where(RR.Refund.order_id == o.id, RR.Refund.status == "processed").order_by(RR.Refund.id)).all()

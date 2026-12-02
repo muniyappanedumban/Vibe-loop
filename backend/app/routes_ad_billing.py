@@ -159,7 +159,7 @@ def inv_json(i: AdInvoice, db: Session, full: bool = False) -> dict:
          "dueAt": i.due_at, "at": i.at, "advertiserId": i.advertiser_id}
     if full:
         s = gst.settings(db); adv = db.get(A.Advertiser, i.advertiser_id)
-        d["seller"] = {"legalName": s["legalName"], "gstin": s["gstin"], "stateCode": s["stateCode"], "address": s["address"]}
+        d["seller"] = gst.seller_for(db, f"adinv:{i.advertiser_id}:{i.month}")      # R111: as when the invoice was made
         d["buyer"] = {"name": (adv.legal_name or adv.business_name) if adv else "", "address": adv.address if adv else "", "gstin": i.buyer_gstin}
         d["sac"] = "998365"  # SAC: sale of internet advertising space
         d["lines"] = [{"description": f"Online advertising services, {i.month}", "taxable": i.taxable, "rateBps": int(s["rateBps"]) if i.tax_invoice else 0}]
@@ -235,6 +235,7 @@ def issue(db: Session, adv: A.Advertiser, month: str, by: str) -> AdInvoice | No
                         due_at=(M.now_ms() + bp.credit_terms_days * DAY) if bp.credit_limit else None)
         try:
             with db.begin_nested(): db.add(inv); db.flush()
+            gst.keep_seller(db, f"adinv:{adv.id}:{month}")      # R111: the seller as of issue, also for invoices without GST
         except IntegrityError:
             if db.scalar(select(AdInvoice.id).where(AdInvoice.advertiser_id == adv.id, AdInvoice.month == month)): return None
             continue
@@ -275,6 +276,7 @@ class GstIn(BaseModel):
     stateCode: str = Field(default="33", pattern=r"^[0-9]{2}$")
     rateBps: int = Field(default=1800, ge=0, le=2800)
     legalName: str = Field(default="VibeLoop", max_length=160)
+    gstLegalName: str = Field(default="DENDO", min_length=2, max_length=160)   # owner R111b: the GST-registered seller name printed on invoices
     address: __import__("app.india_types", fromlist=["INAddress"]).INAddress = ""
 
 @router.get("/admin/gst/settings")
@@ -288,10 +290,10 @@ def put_gst(b: GstIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     if g and g[:2] != b.stateCode: raise HTTPException(400, "GSTIN's first two digits must match the state code")
     if (r := MC.gate(db, a, "tax", "gst.settings", b.model_dump(), 0, f"GST {'on' if b.enabled else 'off'} {g or '-'} {b.rateBps / 100:g}%")): return r
     kv = db.get(M.KV, ("money", "gst"))
-    val = {**b.model_dump(), "gstin": g}
+    val = {**b.model_dump(), "gstin": g, "gstLegalName": b.gstLegalName.strip()}
     if kv: kv.value = val
     else: db.add(M.KV(ns="money", key="gst", value=val))
-    audit(db, a.handle, "gst.settings", f"enabled={b.enabled} gstin={g or '-'} rate={b.rateBps}"); db.commit()
+    audit(db, a.handle, "gst.settings", f"enabled={b.enabled} gstin={g or '-'} rate={b.rateBps} gstLegalName={b.gstLegalName.strip()}"); db.commit()
     return {**gst.settings(db), "on": gst.on(db)}
 
 def _period(frm: str, to: str) -> tuple[int, int]:

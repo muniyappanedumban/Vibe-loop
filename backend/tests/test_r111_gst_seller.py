@@ -1,0 +1,23 @@
+"""R111b (owner): GST documents name the seller by its GST-registered name, a finance setting (gstLegalName, default the registered name),
+separate from the brand on pages; each document keeps the seller it was made with (never rewritten)."""
+from app.db import SessionLocal
+from app import models as M, gst
+
+
+def test_seller_is_the_gst_name_and_kept_per_document(client, admin):
+    with SessionLocal() as db:
+        assert gst.seller_now(db)["legalName"] == gst.DEFAULTS["gstLegalName"]
+        db.merge(M.KV(ns="money", key="gst", value={"enabled": True, "gstin": "33ABCDE1234F1Z5", "gstLegalName": "First Reg Name"})); db.commit()
+        t = gst.snapshot(db, "sale", "sale:r111a", 11800, "usr_riya"); db.commit()
+        assert t and gst.seller_for(db, t.ref)["legalName"] == "First Reg Name"
+    r = client.put("/admin/gst/settings", headers=admin, json={"enabled": True, "gstin": "33ABCDE1234F1Z5", "stateCode": "33", "gstLegalName": "Second Reg Name"})
+    assert r.status_code == 200, r.text
+    with SessionLocal() as db:
+        assert gst.seller_for(db, "sale:r111a")["legalName"] == "First Reg Name"     # the old document keeps its seller
+        assert gst.seller_now(db)["legalName"] == "Second Reg Name"
+        gst.keep_seller(db, "sale:r111a"); db.commit()                                # writing again never overwrites
+        assert gst.seller_for(db, "sale:r111a")["legalName"] == "First Reg Name"
+
+
+def test_gst_name_is_finance_only(client, riya):
+    assert client.put("/admin/gst/settings", headers=riya, json={"enabled": False, "gstLegalName": "X Co"}).status_code in (401, 403)
