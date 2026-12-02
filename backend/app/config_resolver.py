@@ -152,6 +152,9 @@ THEME_DEFAULT = {"social": "studio", "chat": "mono"}
 BASE["theme"] = {m: {"preset": THEME_DEFAULT[m], **THEME_PRESETS[m][THEME_DEFAULT[m]]} for m in ("social", "chat")}
 from . import designs as _DES  # Stage / Aura, admin on/off
 BASE["designs"] = dict(_DES.DEFAULT)
+from . import remarks as _REM  # R114 Remarks: admin notes per screen / feature (features.remarks OFF)
+BASE["remarks"] = {k: dict(v) for k, v in _REM.DEFAULT.items()}
+BASE["features"]["remarks"] = False  # R114 Remarks shown by the apps (vibeloop5 admin page, vibeloop4 Gate/NotReady); OFF until an admin turns it on
 # R112 (owner, 4 Dec: "switch on what's ready"; list from vibeloop1): ON in the code defaults; staff can still turn each one OFF.
 # Left OFF on purpose: chatExport (a chat's messages, the other person's too, leave the platform as a file; also waits on the Indian-script font pack, R21).
 R112_ON = ("tabEditor", "amoledTheme", "emojiSections", "smartFolders", "catchUp", "commentThreads", "mentionSuggest", "shareProfileCard",
@@ -271,7 +274,7 @@ USER_NS = "config_user"   # a person's layer: its own namespace, read by key; sa
 
 def user_layer(db: Session, uid: str) -> dict | None:
     r = db.get(M.KV, (USER_NS, uid)); return r.value if r else None
-TOP_KEYS = {"designs": dict, "menus": dict, "motion": dict, "sections": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
+TOP_KEYS = {"remarks": dict, "designs": dict, "menus": dict, "motion": dict, "sections": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
 
 def deep_merge(a, b):
     """b over a. dicts merge recursively; nav lists merge by item key; other values replace."""
@@ -461,7 +464,7 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     feats, _ = FR.apply(cfg["features"], m.get("rollouts") or {}, m.get("holds") or {}, user.id if user else None,
                         m.get("modes") or {}, cfg.get("modules") or {}, client)
     cfg = overlay({**cfg, "features": feats})
-    return nav_tabs({**cfg, "featureModes": FR.modes_out(m.get("modes") or {}, cfg["features"])})
+    return nav_tabs(_REM.served({**cfg, "featureModes": FR.modes_out(m.get("modes") or {}, cfg["features"])}))
 
 PLAN_TTL = 60   # seconds a person's plan is cached (a new or ended subscription shows within a minute; forget_plan() clears it at once)
 
@@ -530,6 +533,7 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
         from .motion_cfg import validate as _mv
         if (err := _mv(override["motion"])): return err
     if err := _DES.validate(override.get("designs")): return err
+    if err := _REM.validate(key, override, BASE["screens"], BASE["features"]): return err
     if err := validate_menus(override.get("menus")): return err
     if err := _sections.validate(override.get("sections")): return err
     if err := _UA.validate(override): return err
