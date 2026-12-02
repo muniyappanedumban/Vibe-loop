@@ -4,6 +4,7 @@ names included; the retired app-family listing is "retired1" (migration a9b1c3d5
 import pathlib, re
 
 ALLOWED = re.compile(r"support@dendo\.store|dendoadd\.in", re.I)      # R111a: only the support address and the domains stay (owner)
+GST = re.compile(r"gstLegalName|gst_legal_name", re.I)                    # R111b (owner): the GST invoice seller's legal name stays "DENDO" (legal.gstLegalName)
 
 
 def test_no_dendo_in_server_text():
@@ -11,6 +12,7 @@ def test_no_dendo_in_server_text():
     for p in sorted([*pathlib.Path("app").rglob("*.py"), *pathlib.Path("tests").rglob("*.py"), *pathlib.Path("migrations").rglob("*.py")]):
         if p.name in ("test_r111_no_dendo.py", "a9b1c3d5e7f8_r111_retire_listing_key.py"): continue      # they name it to remove it
         for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+            if GST.search(line): continue                                   # a GST legal-name line: allowed by R111b
             if re.search("dendo", ALLOWED.sub("", line), re.I): bad.append(f"{p}:{i}: {line.strip()[:120]}")
     assert not bad, bad
 
