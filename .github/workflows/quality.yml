@@ -3,7 +3,7 @@ name: Quality
 
 on:
   push:
-    branches: [main, develop, Krishna35250, parthiban]
+    branches: [main, develop, Krishna35250]
   pull_request:
   workflow_call:
   workflow_dispatch:
