@@ -111,10 +111,10 @@ function Reports() {
     <Card title="Overview" extra={<select value={days} onChange={e => setDays(+e.target.value)}>{[7, 30, 90].map(d => <option key={d} value={d}>Last {d} days</option>)}</select>}>
       <div className="kpis"><Kpi label="Tickets" value={String(x.tickets)} /><Kpi label="Satisfaction" value={x.csat.average == null ? '—' : `${x.csat.average}/5`} sub={`${x.csat.ratings} ratings`} />
         {Object.entries(x.pendingByDepartment).map(([k, n]) => <Kpi key={k} label={`Pending · ${k}`} value={String(n)} />)}</div>
-      <p className="small muted">Ratings: {Object.entries(x.csat.distribution).map(([s, n]) => `${s}★ ${n}`).join(' · ')}</p></Card>
+      <p className="small muted">Ratings: {Object.entries(x.csat.distribution).map(([s, n]) => `${s} stars: ${n}`).join(' · ')}</p></Card>
     <Card title="Agents"><table className="tbl"><thead><tr><th>Agent</th><th>Tickets</th><th>Resolved</th><th>First response</th><th>Resolution</th><th>Rating</th></tr></thead><tbody>
       {x.agents.map(g => <tr key={g.agent}><td>{g.agent}</td><td>{g.tickets}</td><td>{g.resolved}</td><td>{hrs(g.avgFirstResponseMs)}</td><td>{hrs(g.avgResolutionMs)}</td><td>{g.avgRating ?? '—'}</td></tr>)}
     </tbody></table></Card>
-    <Card title="Low ratings (1–2★)">{x.lowRatings.length === 0 ? <p className="muted">None.</p> : <ul>{x.lowRatings.map(l => <li key={l.id}>{l.ticket} · {l.stars}★ · {l.subject}{l.note ? ` — “${l.note}”` : ''}</li>)}</ul>}</Card>
+    <Card title="Low ratings (1–2 stars)">{x.lowRatings.length === 0 ? <p className="muted">None.</p> : <ul>{x.lowRatings.map(l => <li key={l.id}>{l.ticket} · {l.stars} stars · {l.subject}{l.note ? ` — “${l.note}”` : ''}</li>)}</ul>}</Card>
   </>; }}</Gate>;
 }

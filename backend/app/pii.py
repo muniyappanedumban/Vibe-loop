@@ -89,7 +89,11 @@ def coverage(db: Session) -> dict:
     total = db.scalar(select(func.count()).select_from(M.User)) or 0
     e_need = db.scalar(select(func.count()).select_from(M.User).where(M.User.email != "", M.User.email.is_not(None), M.User.email_bidx.is_(None))) or 0
     p_need = db.scalar(select(func.count()).select_from(M.User).where(M.User.phone.is_not(None), M.User.phone != "", M.User.phone_bidx.is_(None))) or 0
-    return {"users": total, "emailMissing": e_need, "phoneMissing": p_need, "lookupsUseIndex": on(db), "verified": db.get(M.KV, VERIFIED) is not None,
+    # Addresses that differ only in case/spaces share one index; before the switch a lookup found one of them, after it finds all.
+    # Not a blocker by itself (signup already caps accounts per address), but the owner sees it before verifying.
+    splits = db.scalar(select(func.count()).select_from(select(M.User.email_bidx).where(M.User.email_bidx.is_not(None))
+                       .group_by(M.User.email_bidx).having(func.count(func.distinct(M.User.email)) > 1).subquery())) or 0
+    return {"users": total, "emailMissing": e_need, "phoneMissing": p_need, "emailCaseSplits": splits, "lookupsUseIndex": on(db), "verified": db.get(M.KV, VERIFIED) is not None,
             "note": "the backfill job state is per server process; coverage counts are the truth"}
 
 

@@ -158,7 +158,7 @@ export const HELP: Record<string, string> = {  // one page per line
   switches: 'Every on/off switch in one list.',
   onetap: 'OneTap orders and rides through partner apps: partner status, counts, masked orders; reading an order needs a reason and is audited.',
   themesmod: 'Shared themes people published: hide or show one (audited). A theme is only colours, a preset wallpaper and a font.',
-  workdesk: 'Review queues: organisations (verify, seats) and professional profiles (verify the badge). Every decision needs a note, is audited and tells the person; nobody decides their own.',
+  workdesk: 'Review queues: organisations (verify, seats) professional profiles (verify the badge) and held lead forms (approve or refuse, while Lead form review is ON). Every decision needs a note, is audited and tells the person; nobody decides their own.',
   discovery: 'Limits for Glow discovery: TimeBox, Discovery Reset, Daily Digest, Moment Cards, Loop Pulse, Focus Viewing and Mood Discovery. Their on/off switches are on All Switches.',
   schedules: 'Turn a feature on or off between two times (India time), for everyone or some zones; it returns to normal when the time ends.',
   gamesdesk: 'The 30 chat games: master, one switch and a mode per game, rules, players and minutes.',

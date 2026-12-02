@@ -7,6 +7,7 @@ import { KIT } from '../App';
 import { api, useApi } from '../api';
 
 type Place = { key: string; area: string; default: boolean; upload: boolean; heavy: boolean };
+type Motion = { master?: boolean; areas: Record<string, boolean>; places: Record<string, boolean>; [k: string]: unknown };
 type Cat = { areas: string[]; places: Place[] };
 type Slot = { key: string; area: string; asset: { mediaUrl: string; alt: string; startAt?: number | null; endAt?: number | null } | null };
 const nice = (s: string) => s.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
@@ -19,15 +20,15 @@ const MODS = { all: 'All modules', glow: 'Glow', hush: 'Hush', both: 'Both', ads
 export function MotionGraphics() {
   const { Card, ApiErr } = KIT;
   const cat = useApi<Cat>('/admin/motion/catalogue'); const layers = useApi<any>('/admin/config/layers'); const slots = useApi<Slot[]>('/admin/motion/assets');
-  const [layer, setLayer] = useState('base'); const [draft, setDraft] = useState<{ areas: Record<string, boolean>; places: Record<string, boolean> } | null>(null);
+  const [layer, setLayer] = useState('base'); const [draft, setDraft] = useState<Motion | null>(null);
   const [q, setQ] = useState(''); const [set, setSet] = useState<keyof typeof SETS>('all'); const [mod, setMod] = useState<keyof typeof MODS>('all'); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  const cur = useMemo(() => draft ?? (layers.data?.layers?.[layer]?.motion ?? { areas: {}, places: {} }), [draft, layers.data, layer]);
+  const cur = useMemo<Motion>(() => draft ?? (layers.data?.layers?.[layer]?.motion ?? { areas: {}, places: {} }), [draft, layers.data, layer]);
   if (!cat.data || !layers.data) return (cat.error || layers.error) ? <ApiErr msg={(cat.error || layers.error)!} retry={() => { cat.reload(); layers.reload(); }} /> : <Card title="Motion & Graphics"><p className="muted">Loading…</p></Card>;
-  const eff = (p: Place) => cur.areas?.[p.area] === false ? false : (cur.places?.[p.key] ?? p.default);
-  const setArea = (a: string, v: boolean) => setDraft({ areas: { ...(cur.areas ?? {}), [a]: v }, places: { ...(cur.places ?? {}) } });
-  const setMany = (ps: Place[], v: boolean) => setDraft({ areas: { ...(cur.areas ?? {}) }, places: { ...(cur.places ?? {}), ...Object.fromEntries(ps.map(p => [p.key, v])) } });
+  const eff = (p: Place) => cur.master === false ? false : cur.areas?.[p.area] === false ? false : (cur.places?.[p.key] ?? p.default);
+  const setArea = (a: string, v: boolean) => setDraft({ ...cur, areas: { ...(cur.areas ?? {}), [a]: v }, places: { ...(cur.places ?? {}) } });
+  const setMany = (ps: Place[], v: boolean) => setDraft({ ...cur, areas: { ...(cur.areas ?? {}) }, places: { ...(cur.places ?? {}), ...Object.fromEntries(ps.map(p => [p.key, v])) } });
   const keep = (p: Place) => (set === 'all' || (set === 'r72') === isNew(p)) && (mod === 'all' || p.key.startsWith(`${mod}.`));
-  const setPlace = (k: string, v: boolean) => setDraft({ areas: { ...(cur.areas ?? {}) }, places: { ...(cur.places ?? {}), [k]: v } });
+  const setPlace = (k: string, v: boolean) => setDraft({ ...cur, areas: { ...(cur.areas ?? {}) }, places: { ...(cur.places ?? {}), [k]: v } });
   const save = async () => { if (!draft || busy) return; setBusy(true); setMsg(null);
     try { const full = { ...(layers.data.layers?.[layer] ?? {}), motion: draft }; await api(`/admin/config/${encodeURIComponent(layer)}`, { method: 'PUT', body: full }); setDraft(null); layers.reload(); setMsg(`Saved to ${layer} — the apps pick it up on their next config refresh`); }
     catch (e: any) { setMsg(e?.message ?? String(e)); } finally { setBusy(false); } };
@@ -35,7 +36,11 @@ export function MotionGraphics() {
   return (
     <div className="grid">
       <Card title={`Motion & Graphics · ${on} of ${cat.data.places.length} on`}>
-        <p className="small muted">The master switch and animation speed are in Theme Studio (Motion). The phone's Reduce Motion setting always turns everything off.</p>
+        <p className="small muted">Animation speed and the per-module switch are in Theme Studio (Motion). The phone's Reduce Motion setting always turns everything off.</p>
+        <div className="row small">
+          <label><input type="checkbox" checked={cur.master !== false} onChange={e => setDraft({ ...cur, master: e.target.checked })} /> <b>All motion on</b> (master: off stops every animation everywhere, games included)</label>
+          <label><input type="checkbox" checked={cur.areas?.games !== false} disabled={cur.master === false} onChange={e => setArea('games', e.target.checked)} /> Games area on</label>
+        </div>
         {msg ? <p className="small" role="status">{msg}</p> : null}
         <div className="row">
           <label className="small">Layer <select value={layer} onChange={e => { setLayer(e.target.value); setDraft(null); }}>{Object.keys(layers.data.layers ?? { base: {} }).map(k => <option key={k}>{k}</option>)}</select></label>
