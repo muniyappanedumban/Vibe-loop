@@ -47,3 +47,19 @@ def test_r72_new_motions_are_off_until_switched_on():
     assert len(new) == 626 and all(r["default"] is False and r["area"].startswith("r72-") for r in new)
     root = pathlib.Path(__file__).resolve().parents[2]
     assert json.loads((root / "mobile/src/lib/motionCatalogue.json").read_text()) == MC.CATALOGUE
+
+
+def test_reduced_and_user_control(client, admin, riya):
+    put = lambda body, h=admin: client.put("/admin/config/base", headers=h, json={"motion": body})
+    off = {"social": False, "chat": False}
+    c = client.get("/app-config").json()["motion"]
+    assert c["reduced"] == off and c["userControl"] == off
+    assert put({"reduced": {"social": "yes"}}).status_code == 400
+    assert put({"userControl": {"glow": True}}).status_code == 400
+    assert put({"userControl": {"chat": True}}, riya).status_code == 403
+    try:
+        assert put({"reduced": {"chat": True}, "userControl": {"social": True}}).status_code in (200, 201)
+        c = client.get("/app-config").json()["motion"]
+        assert c["reduced"] == {"social": False, "chat": True} and c["userControl"] == {"social": True, "chat": False}
+        assert len(c["places"]) == len(__import__("app.motion_cfg", fromlist=["KEYS"]).KEYS)   # the whole catalogue (948 today)
+    finally: put({"reduced": off, "userControl": off})
