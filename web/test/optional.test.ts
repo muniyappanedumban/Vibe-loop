@@ -15,5 +15,6 @@ test('an empty lead form is named after its purpose', () => {
 test('R61: only legally needed Ads Manager fields stay required', () => {
   const pages = readFileSync(new URL('../src/pages.tsx', import.meta.url), 'utf8'), reach = readFileSync(new URL('../src/reach.tsx', import.meta.url), 'utf8');
   const starred = [...new Set([...(pages + reach).matchAll(/label="([^"]+) \*"/g)].map(m => m[1]))].sort();   // the same field on two forms (Post ID: wizard + package) counts once
-  assert.deepEqual(starred, ['Business email', 'Business name', 'Consent text', 'Post ID', 'Total budget (₹)', "Why you're asking (shown to people)", 'Your privacy policy URL']);   // a lead form's privacy link is a legal notice (DPDP)
+  assert.deepEqual(starred, ['Business email', 'Business name', 'Consent text', 'Event name', 'Event starts (IST)', 'Group ID', 'Post ID', 'Total budget (₹)', 'Where', "Why you're asking (shown to people)", 'Your privacy policy URL']);   // a lead form's privacy link is a legal notice (DPDP)
+  // R90 (vibeloop3): Event name / Event starts / Where (event ads) and Group ID (group-invite ads) are the creative itself, which R61 keeps required; the server refuses those ads without them (routes_ad_creatives event_of, invite_group).
 });
