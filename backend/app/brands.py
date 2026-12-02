@@ -1,5 +1,5 @@
 """Promotion Centre · Brand directory (owner spec §03, gap map #213). Unlimited brands; each promotion will carry a
-brand_id. Ownership: own (VibeLoop / Dendo brands) · partner · external (linked to an Adworks advertiser — reused, not
+brand_id. Ownership: own (VibeLoop brands) · partner · external (linked to an Adworks advertiser — reused, not
 duplicated). When a brand has assigned admins, only they (and the owner) create or change its promotions (promotions.py). Marketing perm; every change audited.
   GET  /admin/brands?q&status            list (+ per-brand promotion counts once promotions carry brand_id)
   POST /admin/brands                     create

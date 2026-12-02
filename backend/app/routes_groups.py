@@ -273,7 +273,7 @@ def reopen(cid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     if role(c, u.id) != "owner": raise HTTPException(403, "Only the owner can reopen the group")
     g = {**((c.state or {}).get(G) or {}), **settings(c), "closedAt": None, "endsAt": None}; save(c, g)
     changed(db, c, u, f"{u.name} reopened the group"); return out(db, c, u)
-# HGV2-05 scoped six-digit codes (dendo-01's stepup.py): "group_admission" — an admin reads a code out (or texts it);
+# HGV2-05 scoped six-digit codes (task 01's stepup.py): "group_admission" — an admin reads a code out (or texts it);
 # the person enters it with the group id from the invite. Redeeming adds them, under the same rules as a QR join.
 def _can_issue_admission(db: Session, u: M.User, cid: str) -> bool:
     c = db.get(M.Conv, cid)

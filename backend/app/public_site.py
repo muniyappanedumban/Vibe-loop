@@ -34,9 +34,9 @@ router = APIRouter(prefix="/_site", include_in_schema=False)
 me_router = APIRouter()
 E = lambda s: html.escape(str(s if s is not None else ""), quote=True)
 NAVY, GLOW, TEAL, GREEN, BG = "#1B2A7A", "#C13CA8", "#0E8C8C", "#0E7A4F", "#F3F4F8"
-CREDIT = "A product of Dendo · Crafted in Dharmapuri, Tamil Nadu"
+CREDIT = "Crafted in Dharmapuri, Tamil Nadu"   # R111: no company name
 DESC = ("VibeLoop is an Indian social app with two sides: Glow to share photos, short videos (Flicks), stories (Blinks) and "
-        "moods with your circle, and Hush for private chats, groups and voice/video calls. Free on Android. Made by Dendo in "
+        "moods with your circle, and Hush for private chats, groups and voice/video calls. Free on Android. Made in "
         "Dharmapuri, Tamil Nadu.")
 SEARCH_BOTS = ["Googlebot", "Bingbot", "OAI-SearchBot", "ChatGPT-User", "PerplexityBot", "Applebot", "DuckDuckBot", "YandexBot"]
 TRAINING_BOTS = ["GPTBot", "Google-Extended", "CCBot", "anthropic-ai", "ClaudeBot", "Bytespider", "Applebot-Extended", "meta-externalagent"]
@@ -56,7 +56,7 @@ FEATURES = [  # only what exists in the app today
 FAQ = [
     ("What is VibeLoop?", DESC),
     ("Is VibeLoop free?", "Yes. VibeLoop is free to download and use. Creators can optionally earn from gifts and memberships."),
-    ("Who makes VibeLoop?", "VibeLoop is a product of Dendo, crafted in Dharmapuri, Tamil Nadu, India."),
+    ("Who makes VibeLoop?", "VibeLoop is crafted in Dharmapuri, Tamil Nadu, India."),
     ("What is the difference between Glow and Hush?", "Glow is for sharing with followers and discovering creators. Hush is for private conversations with friends: chats, groups and calls. One account, one tap to switch."),
     ("Does VibeLoop need my phone number?", "No. You sign in with a VibeLoop @ID and a one-time code sent to your email."),
     ("Are Hush messages encrypted?", "All messages are protected on the way (HTTPS). Don't count on end-to-end encryption unless the message itself shows a lock: it covers only 1:1 text, and only when both people's devices have keys. Group chats, media and calls are not end-to-end encrypted, and no independent security review has been done yet."),
@@ -88,7 +88,7 @@ def _ld(obj) -> str: return f'<script type="application/ld+json">{json.dumps(obj
 def page(req: Request, title: str, desc: str, body: str, path: str = "/", index: bool = True, ld: list | None = None, og_image: str | None = None, status: int = 200) -> HTMLResponse:
     c = cfg(req); url = c["base"] + path; idx = c["index"] and index
     img = og_image or (c["base"] + "/og.png")
-    org = {"@context": "https://schema.org", "@type": "Organization", "@id": c["base"] + "/#dendo", "name": "Dendo", "brand": "VibeLoop", "url": c["base"] + "/",
+    org = {"@context": "https://schema.org", "@type": "Organization", "@id": c["base"] + "/#org", "name": "VibeLoop", "brand": "VibeLoop", "url": c["base"] + "/",
            "logo": c["base"] + "/og.png", "address": {"@type": "PostalAddress", "addressLocality": "Dharmapuri", "addressRegion": "Tamil Nadu", "addressCountry": "IN"}}
     head = f"""<!doctype html><html lang="en-IN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -157,10 +157,10 @@ def home(req: Request):
 <h2>Everything in one app</h2><div class="grid">{cards}</div><h2 id="faq">Questions</h2>{faq}
 <p class="muted">Last updated {datetime.now(timezone.utc).strftime('%d %B %Y')}.</p>"""
     ld = [{"@context": "https://schema.org", "@type": "WebSite", "name": "VibeLoop", "url": c["base"] + "/", "inLanguage": "en-IN",
-           "publisher": {"@id": c["base"] + "/#dendo"},
+           "publisher": {"@id": c["base"] + "/#org"},
            "potentialAction": {"@type": "SearchAction", "target": c["base"] + "/search?q={search_term_string}", "query-input": "required name=search_term_string"}},
           {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "VibeLoop", "operatingSystem": "Android", "applicationCategory": "SocialNetworkingApplication",
-           "offers": {"@type": "Offer", "price": "0", "priceCurrency": "INR"}, "description": DESC, "publisher": {"@id": c["base"] + "/#dendo"}, **({"downloadUrl": c["play"]} if c["play"] else {})},
+           "offers": {"@type": "Offer", "price": "0", "priceCurrency": "INR"}, "description": DESC, "publisher": {"@id": c["base"] + "/#org"}, **({"downloadUrl": c["play"]} if c["play"] else {})},
           {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ]}]
     return page(req, "VibeLoop: share your world with Glow, talk in private with Hush", DESC, body, "/", ld=ld)
 
@@ -233,7 +233,7 @@ def about(req: Request):
     if (r := marketing("/about")): return r
     body = f"""<section class="hero"><h1>About VibeLoop</h1><p>{E(CREDIT)}.</p></section><div class="card"><p>{E(DESC)}</p>
 <p>VibeLoop is built in India for people who want one app for public sharing and private conversation, with clear controls instead of hidden algorithms.</p></div>"""
-    return page(req, "About VibeLoop · a product of Dendo, Dharmapuri", CREDIT, body, "/about")
+    return page(req, "About VibeLoop · crafted in Dharmapuri", CREDIT, body, "/about")
 
 
 def _pages(db: Session, kinds: tuple) -> list:
@@ -264,7 +264,7 @@ def _one(req: Request, db: Session, slug: str, kinds: tuple, base: str):
     c = cfg(req); faq = ""
     ld = [{"@context": "https://schema.org", "@type": "Article" if p.kind in ("blog", "news", "guide") else "WebPage", "headline": p.title, "description": p.summary,
            "dateModified": datetime.fromtimestamp(p.updated_at / 1000, timezone.utc).isoformat(), "datePublished": datetime.fromtimestamp(p.created_at / 1000, timezone.utc).isoformat(),
-           "publisher": {"@id": c["base"] + "/#dendo"}, "inLanguage": "en-IN", **({"image": p.cover_url} if p.cover_url else {})}]
+           "publisher": {"@id": c["base"] + "/#org"}, "inLanguage": "en-IN", **({"image": p.cover_url} if p.cover_url else {})}]
     if p.items_kind == "faq" and p.items:
         faq = "".join(f"<details open><summary>{E(i.get('q'))}</summary><p>{E(i.get('a'))}</p></details>" for i in p.items)
         ld.append({"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": i.get("q"), "acceptedAnswer": {"@type": "Answer", "text": i.get("a")}} for i in p.items]})
@@ -409,7 +409,7 @@ def llms(req: Request):
 
 > {DESC}
 
-VibeLoop is made by Dendo (Dharmapuri, Tamil Nadu, India). It is free. Platforms: Android (iOS planned). Languages: English. Indian languages come later, each after a native-speaker review.
+VibeLoop is made in Dharmapuri, Tamil Nadu, India. It is free. Platforms: Android (iOS planned). Languages: English. Indian languages come later, each after a native-speaker review.
 
 ## Features
 {feats}

@@ -1,4 +1,4 @@
-"""Sign in on a new device using a device that is already signed in (owner request via vibeloop1; server side dendo-ea).
+"""Sign in on a new device using a device that is already signed in (owner request via vibeloop1; server side task EA).
 
 A. Device code (works with no SMS/email provider):
    POST /me/device-code                  signed-in device → {code, expiresIn: 60}. Shown in Settings → Security; tap again for a new one.

@@ -12,7 +12,7 @@ def staff(client, uid, role="marketing_admin"):
     db = SessionLocal(); u = db.get(M.User, uid); u.role = role; db.commit(); email = u.email; db.close()
     return login(client, email)
 
-def brand(client, h, name="Dendo Store", ownership="own", **k):
+def brand(client, h, name="Shopkart Store", ownership="own", **k):
     r = client.post("/admin/brands", json={"name": name, "ownership": ownership, "verified": True, **k}, headers=h); assert r.status_code == 200, r.text
     return r.json()["id"]
 
