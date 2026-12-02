@@ -15,6 +15,7 @@ import { ChatIcon } from './ChatIcon';
 import { CScreen, CHeader, CCard, CBtn, ct } from './ui';
 import { useChat } from './useChat';
 import { useFeature } from '../lib/config';
+import { call, online } from '../lib/api';
 
 const KEY = 'vibeloop.vault.v1';
 type Saved = { salt: string; pin: string; decoy?: string; ids: string[] };
@@ -27,17 +28,26 @@ const hash = (salt: string, pin: string) => encodeBase64(nacl.hash(decodeUTF8(`$
 type Vault = { ready: boolean; saved: Saved | null; open: 'real' | 'decoy' | null;
   load: () => Promise<void>; setPins: (pin: string, decoy?: string) => Promise<void>; unlock: (pin: string) => boolean; lock: () => void;
   hide: (id: string) => Promise<void>; unhide: (id: string) => Promise<void>; reset: () => Promise<void> };
+/** Tell the server to leave this chat's name and text out of notifications. Never blocks the vault itself; retried at the next load. */
+const marked = new Set<string>(), busy = new Set<string>();
+function mark(id: string, on: boolean) {
+  if (!online() || busy.has(id)) return; busy.add(id);
+  call('PATCH', `/conv/${id}`, { vault: on }).then(() => { on ? marked.add(id) : marked.delete(id); })
+    .catch(e => { if (e?.status === 404 || e?.status === 403) marked.add(id); })   // not a chat of this account: don't ask again
+    .finally(() => { busy.delete(id); const now = useVault.getState().saved?.ids.includes(id) ?? false; if (now !== on) mark(id, now); });   // moved again meanwhile
+}
+
 export const useVault = create<Vault>((set, get) => ({
   ready: false, saved: null, open: null,
-  load: async () => { if (get().ready) return; set({ saved: await store.get().catch(() => null), ready: true }); },
+  load: async () => { if (!get().ready) set({ saved: await store.get().catch(() => null), ready: true }); for (const id of get().saved?.ids ?? []) if (!marked.has(id)) mark(id, true); },
   setPins: async (pin, decoy) => { const salt = encodeBase64(nacl.randomBytes(16)); const ids = get().saved?.ids ?? [];
     const v: Saved = { salt, pin: hash(salt, pin), decoy: decoy ? hash(salt, decoy) : undefined, ids }; await store.set(v); set({ saved: v, open: 'real' }); },
   unlock: pin => { const s = get().saved; if (!s) return false; const h = hash(s.salt, pin);
     if (h === s.pin) { set({ open: 'real' }); return true; } if (s.decoy && h === s.decoy) { set({ open: 'decoy' }); return true; } return false; },
   lock: () => set({ open: null }),
-  hide: async id => { const s = get().saved; if (!s) throw new Error('Set a Vault PIN first'); const v = { ...s, ids: [...new Set([...s.ids, id])] }; await store.set(v); set({ saved: v }); },
-  reset: async () => { if (Platform.OS === 'web') (globalThis as any).localStorage?.removeItem(KEY); else await SecureStore.deleteItemAsync(KEY); set({ saved: null, open: null }); },
-  unhide: async id => { const s = get().saved; if (!s) return; const v = { ...s, ids: s.ids.filter(x => x !== id) }; await store.set(v); set({ saved: v }); },
+  hide: async id => { const s = get().saved; if (!s) throw new Error('Set a Vault PIN first'); const v = { ...s, ids: [...new Set([...s.ids, id])] }; await store.set(v); set({ saved: v }); mark(id, true); },
+  reset: async () => { const was = get().saved?.ids ?? []; if (Platform.OS === 'web') (globalThis as any).localStorage?.removeItem(KEY); else await SecureStore.deleteItemAsync(KEY); set({ saved: null, open: null }); was.forEach(id => mark(id, false)); },
+  unhide: async id => { const s = get().saved; if (!s) return; const v = { ...s, ids: s.ids.filter(x => x !== id) }; await store.set(v); set({ saved: v }); mark(id, false); },
 }));
 AppState.addEventListener('change', st => { if (st !== 'active') useVault.getState().lock(); });  // panic-safe: leaving the app locks the vault
 
