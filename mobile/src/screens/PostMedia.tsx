@@ -1,3 +1,4 @@
+import { Mo } from '../lib/motionKit';
 import { t as $t } from '../lib/config';
 import { useScreenGuard } from '../lib/useScreenGuard';
 import { ListSkeleton } from '../lib/motion';
@@ -124,7 +125,7 @@ function CoverPicker({ postId, mediaUrl }: { postId: string; mediaUrl: string })
 }
 
 export function EditPost({ navigation, route }: any) {
-  const id: string = route?.params?.id ?? ''; const { toast, show } = useToast();
+  const id: string = route?.params?.id ?? ''; const { toast, show } = useToast(); const [savedN, setSavedN] = useState(0);
   const [p, setP] = useState<Post | null>(null); const [text, setText] = useState(''); const [place, setPlace] = useState(''); const [audience, setAudience] = useState<'public' | 'circle' | 'quiet'>('public');
   const [locOpen, setLocOpen] = useState(false); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const maxPhotos = useLimit('maxPhotosPerPost', 10); const vidMax = useLimit('postVideoMaxSec', 60); const tray = useMediaTray(maxPhotos);
@@ -149,7 +150,7 @@ export function EditPost({ navigation, route }: any) {
       const np = await call<Post>('PATCH', `/posts/${p!.id}`, body);
       // vlq #377: the feed shows this Drop from the server list too — keep the edited copy in the store so every list refreshes
       useSocial.setState(s => ({ posts: s.posts.some(x => x.id === np.id) ? s.posts.map(x => (x.id === np.id ? { ...x, ...np, by: x.by } : x)) : [{ ...(np as any), by: 'me' }, ...s.posts] }));
-      show('Post updated'); setTimeout(() => navigation.goBack(), 600);
+      show('Post updated'); setSavedN(n => n + 1); setTimeout(() => navigation.goBack(), 600);
     } catch (e: any) { show(e.message ?? 'Could not save', 'err'); } finally { release(); setBusy(false); }
   };
   return (
@@ -172,7 +173,7 @@ export function EditPost({ navigation, route }: any) {
           </Card>
           <Text style={[T.tiny, { marginTop: S.lg, marginBottom: 8 }]}>{$t("app.screens.PostMedia.who_can_see_it", "WHO CAN SEE IT")}</Text>
           <Segmented options={[{ key: 'public', label: 'Everyone' }, { key: 'circle', label: 'Circle' }, { key: 'quiet', label: 'Only me' }]} value={audience} onChange={setAudience} />
-          <Btn title={busy ? 'Saving…' : 'Save changes'} icon="check" disabled={busy} onPress={save} style={{ marginTop: S.xl }} />
+          <Mo motionKey="glow.r72_glow_feed_edit_saved_shimmer" trigger={savedN}><Btn title={busy ? 'Saving…' : 'Save changes'} icon="check" disabled={busy} onPress={save} style={{ marginTop: S.xl }} /></Mo>
           <LocationPicker visible={locOpen} onClose={() => setLocOpen(false)} current={place ? { place, lat: null, lng: null, approximate: true } : null} onPick={(x: PickedPlace | null) => setPlace(x?.place ?? '')} />
         </>)}
       </Screen>
