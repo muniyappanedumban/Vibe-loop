@@ -94,9 +94,9 @@ test('latest Trustcheck and seal come only from trusted_business entries', () =>
   assert.equal(latestTrustcheck([]), null);
   assert.equal(hasTrustedSeal([{ type: 'trusted_business', status: 'active' }]), true); assert.equal(hasTrustedSeal([{ type: 'trusted_business', status: 'revoked' }, { type: 'realmark', status: 'active' }]), false);
 });
-test('advertiser type "org" matches PUT /business/account/type', () => {
+test('advertiser kind "org" matches PUT /business/account/kind (not the older R26 advertiserType)', () => {
   assert.ok(ADV_TYPES.some(t => t.key === 'org' && t.name === 'Organisation / NGO'));
   const api = readFileSync(new URL('../src/trustApi.ts', import.meta.url), 'utf8');
-  assert.match(api, /'\/business\/account\/type', \{ method: 'PUT', body: \{ type \} \}/); assert.match(api, /'\/me\/trust\/checks', \{ method: 'POST', body \}/);
+  assert.match(api, /'\/business\/account\/kind', \{ method: 'PUT', body: \{ kind \} \}/); assert.doesNotMatch(api, /account\/type/); assert.match(api, /'\/me\/trust\/checks', \{ method: 'POST', body \}/);
   assert.match(api, /e\.status === 404 \|\| e\.status === 405 \|\| e\.status === 501/);
 });

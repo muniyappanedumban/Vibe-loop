@@ -22,8 +22,9 @@ export const getSeals = () => call<ServerSeal[]>('/me/trust/seals');
 export const getCatalogue = () => call<Catalogue>('/trust/seals/catalogue');
 export const startTrustcheck = (body: CheckBody) => call<ServerCheck>('/me/trust/checks', { method: 'POST', body });
 
-/** Advertiser type lives on the business account (read from GET /business/account: advertiserType, trustcheckSlab, trustedBusiness). */
-export const setAdvertiserType = (type: AdvType) => call<{ advertiserType: AdvType }>('/business/account/type', { method: 'PUT', body: { type } });
+/** The business's own advertiser kind lives on the business account (GET /business/account: advertiserKind, trustcheckSlab, trustedBusiness; vibeloop8 fd33e0eb3).
+ *  advertiserType on the account is a different, older field (R26: normal/professional) and is never written here. */
+export const setAdvertiserType = (kind: AdvType) => call<{ advertiserKind: AdvType }>('/business/account/kind', { method: 'PUT', body: { kind } });
 export const getStudioCreatives = async (): Promise<Maybe<StudioCreative[]>> => {
   const r = await call<{ items?: StudioCreative[] } | StudioCreative[]>('/business/studio-creatives');
   if (!r.available) return r;

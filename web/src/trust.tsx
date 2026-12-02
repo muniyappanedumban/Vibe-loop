@@ -19,7 +19,7 @@ export function TrustedSeal({ size = 18 }: { size?: number }) {
 }
 
 /** What the business account says (GET /business/account, vibeloop8): read here, never invented. */
-export type TrustAccount = { trustedBusiness?: unknown; trustcheckSlab?: unknown; advertiserType?: unknown };
+export type TrustAccount = { trustedBusiness?: unknown; trustcheckSlab?: unknown; advertiserKind?: unknown };
 export function TrustcheckPage({ showType, account }: { showType: boolean; account: TrustAccount }) {
   const cat = useLoad(getCatalogue, []);
   const vault = useLoad(getVaultDocs, []);
@@ -46,7 +46,7 @@ export function TrustcheckPage({ showType, account }: { showType: boolean; accou
     setMsg(r.available ? 'Trustcheck started. We will tell you when it is done.' : 'Trustcheck isn’t available on this server yet.');
     checks.reload();
   });
-  const advType = typeof account.advertiserType === 'string' && ADV_TYPES.some(x => x.key === account.advertiserType) ? account.advertiserType as AdvType : null;
+  const advType = typeof account.advertiserKind === 'string' && ADV_TYPES.some(x => x.key === account.advertiserKind) ? account.advertiserKind as AdvType : null;
   return (
     <section data-mscreen="Trustcheck" className="page">
       {showType && <AdvertiserTypeChooser current={advType} />}
