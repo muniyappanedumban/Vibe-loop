@@ -211,7 +211,10 @@ def report(code: str, b: ReportIn, u: M.User = Depends(write_limit("report")), d
     if not r: raise HTTPException(404, "Theme not found")
     mark = f"{r.key}:{u.id}"                         # vibeloop2 MED-1 / vibeloop5 LOW-a: one report per person per theme; the count is distinct reporters
     if _kv(db, "themereport", mark): raise HTTPException(409, "You already reported this theme")
-    db.add(M.KV(ns="themereport", key=mark, value={"at": M.now_ms()}))
+    from sqlalchemy.exc import IntegrityError
+    try:
+        with db.begin_nested(): db.add(M.KV(ns="themereport", key=mark, value={"at": M.now_ms()}))
+    except IntegrityError: raise HTTPException(409, "You already reported this theme")   # vibeloop2 LOW-b: two at once, the second is a 409, not a 500
     from .routes_speakup import new_code
     now = M.now_ms()
     t = M.Ticket(code=new_code(db), reporter_id=u.id, category="violation", target_type="theme", target_id=r.key, details=b.details.strip(),
