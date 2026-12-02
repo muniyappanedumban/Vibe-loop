@@ -17,7 +17,7 @@ KEY = ("geo", "declared")
 # Other places that count people by place and don't use small_groups yet. ready() stays False while one stands here.
 # R114 port (vibeloop2): on the old branch these moved to small_groups (7739831b9); that port hasn't landed on Krishna35250 yet, so they stand here
 # and ready() stays False (honest: the gate can't open while they count small groups of people by place).
-ELSEWHERE: tuple = ("pulse", "campaign_reports", "ad_zones.estimate")
+ELSEWHERE: tuple = ("campaign_reports", "ad_zones.estimate")      # pulse uses small_groups since the R114 port; the two ads places wait for vibeloop8's ads port
 
 def declared(db: Session) -> dict | None:
     r = db.get(M.KV, KEY, populate_existing=True); v = r.value if r and isinstance(r.value, dict) else {}
