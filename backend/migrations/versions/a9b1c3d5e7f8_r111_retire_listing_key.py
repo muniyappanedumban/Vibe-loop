@@ -16,8 +16,9 @@ depends_on = None
 OLD, NEW = "dendo", "retired1"
 
 
-def _move(a: str, b: str) -> None:
-    bind = op.get_bind()
+def _move(a: str, b: str, bind=None) -> None:
+    bind = bind if bind is not None else op.get_bind()
+    J = "CAST(:v AS JSON)" if bind.dialect.name == "postgresql" else ":v"      # SQLite (tests) stores JSON as text
     rows = bind.execute(sa.text("SELECT key, value FROM kv WHERE ns = 'app_family'")).fetchall()
     for key, value in rows:
         v = json.loads(value) if isinstance(value, str) else value
@@ -40,12 +41,12 @@ def _move(a: str, b: str) -> None:
             if have:                                                  # a counter already under the new key: add, don't collide (vibeloop5)
                 hv = json.loads(have[0]) if isinstance(have[0], str) else (have[0] or {})
                 if isinstance(hv, dict) and isinstance(v, dict) and isinstance(hv.get("n"), int) and isinstance(v.get("n"), int): hv["n"] += v["n"]
-                bind.execute(sa.text("UPDATE kv SET value = CAST(:v AS JSON) WHERE ns = 'app_family' AND key = :k"), {"k": new_key, "v": json.dumps(hv)})
+                bind.execute(sa.text(f"UPDATE kv SET value = {J} WHERE ns = 'app_family' AND key = :k"), {"k": new_key, "v": json.dumps(hv)})
             else:
-                bind.execute(sa.text("INSERT INTO kv (ns, key, value) VALUES ('app_family', :k, CAST(:v AS JSON))"), {"k": new_key, "v": json.dumps(v)})
+                bind.execute(sa.text(f"INSERT INTO kv (ns, key, value) VALUES ('app_family', :k, {J})"), {"k": new_key, "v": json.dumps(v)})
             bind.execute(sa.text("DELETE FROM kv WHERE ns = 'app_family' AND key = :k"), {"k": key})
         elif changed:
-            bind.execute(sa.text("UPDATE kv SET value = CAST(:v AS JSON) WHERE ns = 'app_family' AND key = :k"), {"k": key, "v": json.dumps(v)})
+            bind.execute(sa.text(f"UPDATE kv SET value = {J} WHERE ns = 'app_family' AND key = :k"), {"k": key, "v": json.dumps(v)})
 
 
 def upgrade() -> None: _move(OLD, NEW)
