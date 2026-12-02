@@ -64,3 +64,10 @@ test('Stage feed: taller photo with a name/place veil; any other design or none 
   assert.match(s, /h=\{stageFeed \? \(p\.kind === 'motion' \? 500 : 440\) : p\.kind === 'motion' \? 420 : 340\}/);   // today: 420 / 340 unchanged
   assert.match(s, /\{stageFeed \? <LinearGradient pointerEvents="none"/);
 });
+test('Tiles feed: a two-column grid of tiles that open the Drop; every other design and none keep today\'s list', async () => {
+  const { layoutFor } = await import('../src/theme/designLook');
+  for (const d of [null, 'stage', 'aura', 'saffron', 'clean', 'midnight'] as any[]) assert.notEqual(layoutFor(d).feed, 'tile');
+  const s = readFileSync(new URL('../src/screens/Social.tsx', import.meta.url), 'utf8');
+  assert.match(s, /const tileFeed = layoutFor\(design\(\)\)\.feed === 'tile';/); assert.match(s, /\{tileFeed \? <TileGrid posts=\{list\} navigation=\{navigation\} \/> : list\.map\(\(p, i\) => <React\.Fragment key=\{p\.id\}>/);
+  assert.match(s, /onPress=\{\(\) => navigation\.navigate\('PostDetail', \{ id: p\.id \}\)\} accessibilityRole="button" accessibilityLabel=/);
+});
