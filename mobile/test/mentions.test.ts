@@ -10,5 +10,5 @@ test('replaces the trailing @word with the handle', () => {
 });
 test('Comments asks the server only behind the switch', () => {
   const s = readFileSync(new URL('../src/screens/Micro.tsx', import.meta.url), 'utf8');
-  assert.match(s, /useFeature\('mentionSuggest'\)/); assert.match(s, /mentionOn && mq/);
+  assert.match(s, /features as any\)\.mentionSuggest === true\)/); assert.match(s, /mentionOn && mq/);
 });

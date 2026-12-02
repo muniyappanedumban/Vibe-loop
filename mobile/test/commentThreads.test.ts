@@ -10,5 +10,5 @@ test('counts replies at every depth and survives a loop', () => {
 });
 test('Comments folds only behind the switch and opens the thread you reply in', () => {
   const s = readFileSync(new URL('../src/screens/Micro.tsx', import.meta.url), 'utf8');
-  assert.match(s, /useFeature\('commentThreads'\)/); assert.match(s, /foldOn && threadFolded\(/); assert.match(s, /if \(replyTo\) setOpenT/);
+  assert.match(s, /features as any\)\.commentThreads === true\)/); assert.match(s, /foldOn && threadFolded\(/); assert.match(s, /if \(replyTo\) setOpenT/);
 });
