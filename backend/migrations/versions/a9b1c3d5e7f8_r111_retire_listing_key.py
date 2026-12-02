@@ -27,12 +27,22 @@ def _move(a: str, b: str) -> None:
         def fix(d):
             nonlocal changed
             if isinstance(d, dict) and isinstance(d.get("apps"), dict) and a in d["apps"]:
-                d["apps"][b] = d["apps"].pop(a); changed = True
+                old_v = d["apps"].pop(a)
+                if b not in d["apps"]: d["apps"][b] = old_v          # never overwrite an existing new id (vibeloop5)
+                changed = True
+            if isinstance(d, dict) and key.startswith("change:") and d.get("target") == a:
+                d["target"] = b; changed = True                       # a pending change names the new id, so approving it can't revive the old one
             if isinstance(d, dict):
                 for x in d.values(): fix(x)
         fix(v)
         if new_key != key:
-            bind.execute(sa.text("INSERT INTO kv (ns, key, value) VALUES ('app_family', :k, CAST(:v AS JSON))"), {"k": new_key, "v": json.dumps(v)})
+            have = bind.execute(sa.text("SELECT value FROM kv WHERE ns = 'app_family' AND key = :k"), {"k": new_key}).first()
+            if have:                                                  # a counter already under the new key: add, don't collide (vibeloop5)
+                hv = json.loads(have[0]) if isinstance(have[0], str) else (have[0] or {})
+                if isinstance(hv, dict) and isinstance(v, dict) and isinstance(hv.get("n"), int) and isinstance(v.get("n"), int): hv["n"] += v["n"]
+                bind.execute(sa.text("UPDATE kv SET value = CAST(:v AS JSON) WHERE ns = 'app_family' AND key = :k"), {"k": new_key, "v": json.dumps(hv)})
+            else:
+                bind.execute(sa.text("INSERT INTO kv (ns, key, value) VALUES ('app_family', :k, CAST(:v AS JSON))"), {"k": new_key, "v": json.dumps(v)})
             bind.execute(sa.text("DELETE FROM kv WHERE ns = 'app_family' AND key = :k"), {"k": key})
         elif changed:
             bind.execute(sa.text("UPDATE kv SET value = CAST(:v AS JSON) WHERE ns = 'app_family' AND key = :k"), {"k": key, "v": json.dumps(v)})
