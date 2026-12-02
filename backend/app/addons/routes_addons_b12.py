@@ -527,9 +527,18 @@ def detect(db: Session, uids: list[str]) -> int:
     if n: db.commit()
     return n
 
-def ms_json(db: Session, m: B12Milestone, u: M.User, full: bool = False) -> dict:
-    cs = db.scalars(select(B12Congrats).where(B12Congrats.milestone_id == m.id).order_by(B12Congrats.at.desc())).all()
-    bl = blocked_ids(db, u.id); cs = [c for c in __import__("app.leaving", fromlist=["pre"]).pre(bl, cs) if c.user_id not in bl]
+def ms_many(db: Session, ms: list, u: M.User) -> list[dict]:
+    """The board's lists: every milestone's congrats in ONE query, the people asked about once (vibeloop2 LOW: was one query per milestone)."""
+    ms = list(ms); by: dict = {}
+    for c in db.scalars(select(B12Congrats).where(B12Congrats.milestone_id.in_([m.id for m in ms] or [""])).order_by(B12Congrats.at.desc())):
+        by.setdefault(c.milestone_id, []).append(c)
+    bl = blocked_ids(db, u.id); bl.load(c.user_id for cs in by.values() for c in cs)
+    return [ms_json(db, m, u, cs=by.get(m.id, []), bl=bl) for m in ms]
+
+def ms_json(db: Session, m: B12Milestone, u: M.User, full: bool = False, cs: list | None = None, bl=None) -> dict:
+    if cs is None: cs = db.scalars(select(B12Congrats).where(B12Congrats.milestone_id == m.id).order_by(B12Congrats.at.desc())).all()
+    if bl is None: bl = blocked_ids(db, u.id)
+    cs = [c for c in __import__("app.leaving", fromlist=["pre"]).pre(bl, cs) if c.user_id not in bl]
     out = {"id": m.id, "threshold": m.threshold, "label": f"{m.threshold:,} followers", "at": m.at, "user": who(db, m.user_id),
            "mine": m.user_id == u.id, "congrats": len(cs), "congratulated": any(c.user_id == u.id for c in cs)}
     if full: out["notes"] = [{"id": c.id, "user": who(db, c.user_id), "note": c.note, "at": c.at} for c in cs[:100]]
@@ -552,7 +561,7 @@ def ms_feed(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     detect(db, followed + [u.id])
     rows = db.scalars(select(B12Milestone).where(B12Milestone.user_id.in_(followed)).order_by(B12Milestone.at.desc()).limit(50)).all()
     mine = db.scalars(select(B12Milestone).where(B12Milestone.user_id == u.id).order_by(B12Milestone.threshold)).all()
-    return {"progress": progress(db, u.id), "thresholds": list(THRESHOLDS), "mine": [ms_json(db, m, u) for m in mine], "feed": [ms_json(db, m, u) for m in rows]}
+    return {"progress": progress(db, u.id), "thresholds": list(THRESHOLDS), "mine": ms_many(db, mine, u), "feed": ms_many(db, rows, u)}
 
 @router.get("/addons/b12/milestones/{mid}")
 def ms_get(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
