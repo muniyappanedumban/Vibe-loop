@@ -91,7 +91,7 @@ def nothing_is_kept_of_who_is_not_known(S):
     for y, band in ((20, "18-24"), (25, "25-34"), (40, "35-44"), (50, "45-54"), (60, "55+")): assert ME.age_band(who({"birthDate": born(y, -40)})) == band
 def forms_estimates_and_notices(S):
     from app import routes_ad_creatives as C, promo_settings as PS, ad_zones as Z
-    x = N(id="x", format="lead_form"); y = N(id="y", format=next(f for f in C.FORMATS if f != "lead_form" and "feed" in C.FORMAT_PLACEMENTS[f])); db = N(scalars=lambda q: N(all=lambda: rows)); keep, PS.format_on = PS.format_on, lambda *a: True
+    x = N(id="x", format="lead_form", lead_form=None); y = N(id="y", format=next(f for f in C.FORMATS if f != "lead_form" and "feed" in C.FORMAT_PLACEMENTS[f]), lead_form=None); db = N(scalars=lambda q: N(all=lambda: rows)); keep, PS.format_on = PS.format_on, lambda *a: True
     try:
         place = C.FORMAT_PLACEMENTS["lead_form"]; place = sorted(place)[0]; rows = [x]
         assert C.for_slot(db, N(id="c"), place, who(ADULT)) is x and not any(C.for_slot(db, N(id="c"), place, who(p)) for p in MINORS); rows = [y]; assert C.for_slot(db, N(id="c"), "feed", who({})) is y
