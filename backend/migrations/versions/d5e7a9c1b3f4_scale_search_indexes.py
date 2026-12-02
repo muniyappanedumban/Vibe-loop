@@ -17,7 +17,6 @@ INDEXES = [
     ("ix_users_name_trgm", "users USING gin (lower(name) gin_trgm_ops)"),
     ("ix_posts_text_trgm", "posts USING gin (lower(text) gin_trgm_ops)"),            # caption search (LIKE and word_similarity)
     ("ix_towns_name_trgm", "towns USING gin (lower(name) gin_trgm_ops)"),            # Hood search
-    ("ix_posts_tags_gin", "posts USING gin ((tags::jsonb) jsonb_path_ops)"),          # tag containment
     ("ix_post_views_viewer_last", "post_views (viewer_id, last_at)"),           # ranking: what this person has seen lately
 ]
 
@@ -28,6 +27,8 @@ def upgrade() -> None:
     with op.get_context().autocommit_block():
         for name, what in INDEXES:
             if "gin_trgm_ops" in what and not op.get_bind().exec_driver_sql("SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm'").first(): continue
+            bad = op.get_bind().exec_driver_sql("SELECT 1 FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid WHERE c.relname = %s AND NOT i.indisvalid", (name,)).first()
+            if bad: op.execute(f"DROP INDEX CONCURRENTLY IF EXISTS {name}")   # a build cut off midway leaves an INVALID index: built again, never kept (vibeloop5)
             op.execute(f"CREATE INDEX CONCURRENTLY IF NOT EXISTS {name} ON {what}")
 
 
