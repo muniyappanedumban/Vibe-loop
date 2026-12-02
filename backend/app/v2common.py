@@ -71,7 +71,37 @@ def last_seen_for(u: M.User) -> int | None:
     v = VIEWER.get()
     if not v: return None
     if v["id"] == u.id: return u.last_seen_at
-    return u.last_seen_at if (u.last_seen_visible is not False and v.get("lsv", True)) else None
+    if u.last_seen_visible is False or not v.get("lsv", True): return None
+    if u.id in _viewer_blocks(u, v) or _hides_seen_from(u, v): return None   # R114 port (351c3ae45, f5bfbfa82)
+    return u.last_seen_at
+
+
+def _hides_seen_from(u: M.User, v: dict) -> bool:
+    """CAT10K M026 hideLastSeenFrom in lists too (it applied only to the live event)."""
+    if v["id"] not in (((u.settings or {}).get("privacyRules") or {}).get("hideLastSeenFrom") or []): return False
+    if "seen_rule_on" not in v:
+        from sqlalchemy.orm import object_session
+        from . import privacy_rules as PR
+        db = object_session(u)
+        if db is None: return True
+        with db.no_autoflush: v["seen_rule_on"] = PR.on(db, "lastseen", 4)
+    return v["seen_rule_on"]
+
+
+def _viewer_blocks(u: M.User, v: dict) -> set[str]:
+    """Blocks either way of the request's viewer, loaded once per request (v is that request's viewer dict): a list costs one query."""
+    if "blocks" not in v:
+        from sqlalchemy.orm import object_session
+        db = object_session(u)
+        if db is None: return {u.id}   # can't check: show nothing
+        with db.no_autoflush: v["blocks"] = blocked_ids(db, v["id"])
+    return v["blocks"]
+
+
+def blocked_ids(db, uid) -> set[str]:
+    """Both directions, one query: people uid blocked and people who blocked uid."""
+    uid = uid if isinstance(uid, str) else uid.id
+    return {t if a == uid else a for a, t in db.execute(select(M.Edge.user_id, M.Edge.target).where(M.Edge.kind == "block", or_(M.Edge.user_id == uid, M.Edge.target == uid)))}
 
 def mood_drop(u: M.User) -> dict | None:
     md = (u.profile or {}).get("moodDrop")

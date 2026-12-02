@@ -287,10 +287,27 @@ def _presence(uid: str, online: bool):
         from . import privacy_rules as PR  # CAT10K M026: per-contact exceptions for online / last seen
         no_online, no_seen = PR.hidden_presence(db, u)
         seen = u.last_seen_at if u.last_seen_visible is not False else None
+        from .v2common import blocked_ids
+        blocked = blocked_ids(db, uid)   # R114 port (722cb000d): blocks from before end_ties kept their friendship rows; presence stops across them both ways
         for t in presence_targets(uid):
-            if t in no_online: continue
+            if t in no_online or t in blocked: continue
             hub.publish([t], {"type": "presence", "userId": uid, "online": online, "lastSeen": None if t in no_seen else seen})
     finally: db.close()
+
+def presence_shown(db, uid: str, other: str) -> bool:
+    """Was `other` being shown uid's online state just now? (friends, uid online, not a ghost, not hidden from them). Asked BEFORE a block ends the friendship."""
+    u = db.get(M.User, uid)
+    if not u or not db.get(M.Friend, (uid, other)) or not hub.online(uid): return False
+    from .v2common import prof
+    from . import privacy_rules as PR
+    return not (prof(u)["ghost_hours"] or other in PR.hidden_presence(db, u)[0])
+
+
+def hide_presence_from(uid: str, other: str):
+    """After a block (R114 port of 722cb000d): the other side's open sockets get an ordinary "offline", the same event as anyone going offline with last
+    seen hidden, so it says nothing about a block. The caller asks presence_shown first."""
+    hub.publish([other], {"type": "presence", "userId": uid, "online": False, "lastSeen": None})
+
 
 def _went_offline(uid: str, ghost: bool):
     hub.mark(uid, False)
@@ -380,7 +397,9 @@ def handle(uid: str, msg: dict) -> dict | None:
             if (((u.settings or {}).get("hush") or {}).get("typingVisible")) is False: return None  # Hush: typing hidden
             from . import privacy_rules as PR
             if PR.typing_off(db, u, c.id): return None  # CAT10K M026: typing hidden in this chat
-            hub.publish([m for m in c.members if m != uid], {"type": "typing", "convId": c.id, "userId": uid, "on": bool(msg.get("on"))}); return None
+            from .v2common import blocked_ids
+            blocked = blocked_ids(db, uid)   # R114 port (57e88ad39): typing never reaches someone blocked either way
+            hub.publish([m for m in c.members if m != uid and m not in blocked], {"type": "typing", "convId": c.id, "userId": uid, "on": bool(msg.get("on"))}); return None
         if t in ("read", "delivered"):
             from . import receipts
             from fastapi import HTTPException

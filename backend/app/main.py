@@ -788,9 +788,16 @@ def toggle_edge(kind: str, target: str, u: M.User = Depends(current_user), db: S
                 from .social_notify import follow as _notify_follow; _notify_follow(db, u, target)
         if kind == "join": db.execute(update(M.Tribe).where(M.Tribe.id == target).values(members=M.Tribe.members + (1 if want else -1)))
         if kind in ("block", "restrict"): audit(db, u.handle, f"{kind}.{'on' if want else 'off'}", target)
-        if kind == "block" and want: end_ties(db, u.id, target)
+        if kind == "block" and want:
+            from . import realtime as _rt
+            shown = _rt.presence_shown(db, u.id, target)   # asked before end_ties removes the friendship
+            end_ties(db, u.id, target)
         db.commit()
         if kind == "block" and want:
+            if shown:
+                try: _rt.hide_presence_from(u.id, target)   # R114 port (351c3ae45): an ordinary "offline" to the other side
+                except Exception:   # the block itself is saved
+                    import logging as _lg; _lg.getLogger("vibeloop").exception("presence after a block failed")
             from .calls import end_between   # a live 1:1 call between the two ends for both (restacked 776390f8)
             try: end_between(db, u.id, target)
             except Exception:   # the block itself stands
