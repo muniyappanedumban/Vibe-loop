@@ -4,6 +4,7 @@ import { Tickets } from './support';
 import { feeText, quoteBody, shownRange, type Quote } from './quote';
 import { WINDOWS, hasWindows, winTiles, type Win, type WinReport } from './windows';
 import { NEW_FORMATS, bannerProblem, ctaFor, eventProblem, formatLabel, formatOn } from './adFormats';
+import { deviceName, endsHere, sortSessions, type Ses } from './sessions';
 import { GOALS, canArchive, goalHint, goalLabel, pkgSummary, resultView, type GoalResults, type Pkg } from './goals';
 import { addressProblem, countriesLabel, INDIA_ONLY, notOnlyIndia, indianMobile, isPin, joinAddress, taxIdProblem, type IndianAddress } from './india';
 import {
@@ -704,7 +705,29 @@ export function Settings({ signOut }: { signOut: () => void }) {
           <button className="btn btn--danger" disabled={a.busy} onClick={() => a.run(async () => { await api('/auth/logout-all', { method: 'POST' }).catch(() => undefined); signOut(); })}>Sign out everywhere</button></div>
         <FormError err={a.err} />
       </div>
+      <Devices signOut={signOut} />
     </section>
+  );
+}
+
+/** Signed-in devices (audit B7): see where this VibeLoop account is signed in and end any of them. Hidden where the admin turned the list off. */
+function Devices({ signOut }: { signOut: () => void }) {
+  const q = useLoad(() => api<{ items: Ses[] }>('/me/sessions').then(r => sortSessions(r.items)).catch(e => { if (e instanceof ApiError && [403, 404, 405].includes(e.status)) return null; throw e; }), []);
+  const a = useAction();
+  if (q.data === null && !q.loading && !q.error) return null;
+  const end = (x: Ses) => { if (!window.confirm(x.current ? 'Sign out this browser?' : `Sign out ${deviceName(x)}?`)) return;
+    a.run(async () => { const r = await api<{ signedOutSelf?: boolean }>(`/me/sessions/${encodeURIComponent(x.id)}`, { method: 'DELETE' }); if (endsHere(r, x)) signOut(); else q.reload(); }); };
+  return (
+    <div className="card" aria-labelledby="devices-title"><h2 id="devices-title">Signed-in devices</h2>
+      <p className="muted small">Everywhere your VibeLoop account is signed in: the app and the web. Don't recognise one? Sign it out, then change your password in account settings.</p>
+      <Gate q={q}>{xs => xs && xs.length ? <>
+        <ul className="list">{xs.map(x => <li key={x.id} className="row"><div className="grow"><b>{deviceName(x)}</b>{x.current ? <> <span className="pill pill--ok">This browser</span></> : null}
+          <div className="muted small">Last used {when(x.lastSeen ?? x.createdAt)}{x.ip ? ` · ${x.ip}` : ''}</div></div>
+          <button className="btn" disabled={a.busy} onClick={() => end(x)}>Sign out</button></li>)}</ul>
+        {xs.length > 1 && <button className="btn" disabled={a.busy} onClick={() => { if (window.confirm('Sign out every other device? This browser stays signed in.')) a.run(async () => { await api('/me/sessions/revoke-others', { method: 'POST' }); q.reload(); }); }}>Sign out all other devices</button>}
+      </> : <Empty title="No other devices">Only this browser is signed in.</Empty>}</Gate>
+      <FormError err={a.err} />
+    </div>
   );
 }
 
