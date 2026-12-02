@@ -254,11 +254,17 @@ def test_hot_writes_cost_the_same_with_more_followers_and_comments(client, riya)
         db.flush(); db.add(M.Comment(post_id="p_scalew", by=fans[0], text="c0")); db.commit()
 
     def writes(tag):
-        out = {}
-        out["POST /posts"] = count(lambda: client.post("/posts", headers=h, json={"kind": "thought", "text": f"write {tag}"}))
-        out["POST /posts/{pid}/comments"] = count(lambda: client.post("/posts/p_scalew/comments", headers=riya, json={"text": f"a kind note {tag} today"}))
-        out["POST /posts/{pid}/react"] = count(lambda: client.post("/posts/p_scalew/react", headers=riya, json={"key": "heart" if tag == "a" else "fire"}))
-        out["POST /edges/follow"] = count(lambda: client.post(f"/edges/follow/usr_scalew", headers=riya, json={"on": tag == "a"}))
+        out, codes = {}, {}
+        def go(name, fn):
+            r = {}
+            out[name] = count(lambda: r.setdefault("r", fn())); codes[name] = r["r"].status_code
+        go("POST /posts", lambda: client.post("/posts", headers=h, json={"kind": "thought", "text": f"write {tag}"}))
+        go("POST /posts/{pid}/comments", lambda: client.post("/posts/p_scalew/comments", headers=riya, json={"text": f"a kind note {tag} today"}))
+        go("POST /posts/{pid}/react", lambda: client.post("/posts/p_scalew/react", headers=riya, json={"key": "heart" if tag != "b" else "fire"}))   # a change every time
+        client.post("/edges/follow/usr_scalew", headers=riya, json={"on": False})        # outside the count: so each measured follow is a real follow
+        go("POST /edges/follow", lambda: client.post("/edges/follow/usr_scalew", headers=riya, json={"on": True}))
+        bad = {k: c for k, c in codes.items() if c not in (200, 201)}
+        assert not bad, f"writes refused, so their counts prove nothing: {bad}"
         limiter.reset(); return out
 
     writes("w")                                                   # warm caches
