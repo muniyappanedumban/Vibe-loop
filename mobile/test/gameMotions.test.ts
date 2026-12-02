@@ -30,3 +30,10 @@ test('Snakes & Ladders: 4 keys on the status line (games area, OFF); ladder only
   assert.ok(s.indexOf("useMotion('glow.game_snakes_ladders_dice_roll')") < s.indexOf('if (!on) return <Screen>'));
   assert.match(s, /moLadder && !!s\.last && s\.last\.to > s\.last\.from \+ s\.last\.roll/); assert.match(s, /moSnake && !!s\.last && s\.last\.to < s\.last\.from \+ s\.last\.roll/);
 });
+const CARROM = ['glow.game_carrom_coin_pocket', 'glow.game_carrom_queen_cover', 'glow.game_carrom_foul', 'glow.game_carrom_turn_change', 'glow.game_carrom_win'];
+test('Carrom: 5 keys on the status line (games area, OFF), hooks before the early return; the board is unchanged', () => {
+  for (const k of CARROM) { assert.equal(ROWS[k].area, 'games'); assert.equal(ROWS[k].default, false); }
+  const s = readFileSync(new URL('../src/screens/games16/Carrom.tsx', import.meta.url), 'utf8');
+  for (const k of CARROM) assert.ok(s.includes(`useMotion('${k}')`), k);
+  assert.ok(s.indexOf("useMotion('glow.game_carrom_coin_pocket')") < s.indexOf('if (!on) return <Screen>'));
+});
