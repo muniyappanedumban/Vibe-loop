@@ -130,6 +130,10 @@ WRITE_LIMITS = {
     "promo_event":    (300, 30000, 3600),
     "fee_quote":      (60, 600, 3600),     # GET /money/fee-quote: rates may be per creator; no bulk reading of every creator's rate  # POST /promos/events batches + announcement acks (automatic while browsing; many people share one IP)
     "link_preview":   (30, 300, 60),       # GET /link-preview: each miss fetches a page (cached a day after)
+    "sealed_keys":    (20, 200, 3600),     # R23 (b): POST /keys/upload (device keys, one-time keys): a phone tops up a few times an hour
+    "sealed_query":   (120, 1200, 600),    # R23 (b): POST /keys/query (device lists of people one shares a chat with)
+    "sealed_claim":   (120, 1200, 3600),   # R23 (b): POST /keys/claim (plus the per-device 5 an hour inside)
+    "sealed_send":    (120, 1200, 60),     # R23 (b): PUT /sendToDevice (key shares to group members' devices)
     "chat_export":    (3, 30, 3600),     # R21 chat PDF export: 3 per person per hour  # POST /promos/events batches + announcement acks (automatic while browsing; many people share one IP)
 }
 

@@ -82,11 +82,45 @@ def window_end(ttl: int) -> int:
     ttl = max(60, int(ttl)); now = int(time.time()); end = (now // ttl + 1) * ttl
     return end + ttl if end - now < ttl // 4 else end      # less than a quarter left: the next window, so a link lives at least ttl/4 and at most 1.25 × ttl
 
-def signed_attachment(att: dict | None, ttl: int | None = None) -> dict | None:
+GROUP_LINK_TTL_SEC = 300   # R23 (c): a group file's link lives one 5-minute window, and is checked against the member list at every opening
+
+
+def _grp_sig(name: str, viewer: str, conv: str, exp: int) -> str:
+    return hmac.new(JWT_SECRET.encode(), f"grp:{name}:{viewer}:{conv}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def members_only(db: Session | None) -> bool:
+    """R23 (c), features.groupMediaLinks (OFF by default): a group's files open only for its CURRENT members, by a link bound to that member."""
+    if db is None: return False
+    from .realtime import feature
+    return feature(db, None, "groupMediaLinks")
+
+
+def _group_only(db: Session, mid: str) -> bool:
+    """Every conversation this file was sent into is a group (then a link that names no member never opens it)."""
+    convs = db.scalars(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == mid).limit(50)).all()
+    return bool(convs) and not db.scalar(select(M.Conv.id).where(M.Conv.id.in_(convs), M.Conv.group == False).limit(1))  # noqa: E712
+
+
+def group_link_ok(db: Session, m: M.MediaFile, name: str, gc: str | None, gv: str | None, exp: int | None, gsig: str | None) -> bool:
+    """A member link: signed for this member and group, not ended, AND the member is still in the group, not suspended, and the file was sent there."""
+    if not (gc and gv and exp and gsig and exp >= time.time()) or m.view_once: return False
+    if not _eq(gsig, _grp_sig(name, gv, gc, exp)): return False
+    c = db.get(M.Conv, gc); who = db.get(M.User, gv)
+    if not c or not c.group or gv not in (c.members or []) or not who or who.suspended: return False
+    return db.get(M.MediaGrant, (m.id, gc)) is not None
+
+
+def signed_attachment(att: dict | None, ttl: int | None = None, db: Session | None = None, viewer: str | None = None, conv: "M.Conv | None" = None) -> dict | None:
     """Chat attachment as returned to conv members: url carries an expiring signature so it opens outside the app
-    (system browser / share sheet) without the bearer header. Expiry is bucketed to the TTL so URLs stay cacheable."""
+    (system browser / share sheet) without the bearer header. Expiry is bucketed to the TTL so URLs stay cacheable.
+    R23 (c): in a group, with features.groupMediaLinks ON, the link names the member and the group (5 minutes; re-checked at every opening)."""
     if not att or not str(att.get("url", "")).startswith("/media/"): return att
-    name = att["url"].split("/")[-1]; exp = window_end(MEDIA_LINK_TTL_SEC if ttl is None else ttl)      # access that ends: a link given before stops within one window
+    name = att["url"].split("/")[-1].split("?")[0]
+    if viewer and conv is not None and conv.group and members_only(db):
+        exp = window_end(GROUP_LINK_TTL_SEC)
+        return {**att, "url": f"/media/{name}?exp={exp}&gc={conv.id}&gv={viewer}&gsig={_grp_sig(name, viewer, conv.id, exp)}"}
+    exp = window_end(MEDIA_LINK_TTL_SEC if ttl is None else ttl)      # access that ends: a link given before stops within one window
     return {**att, "url": f"/media/{name}?exp={exp}&sig={_media_sig(name, exp)}"}
 
 def _scan_sig(name: str, exp: int) -> str:
@@ -119,16 +153,18 @@ def _viewer_id(db: Session, authorization: str) -> str | None:
     u = optional_user(db, authorization) if authorization else None
     return u.id if u else None
 
-def signed_ok(m: M.MediaFile, name: str, exp: int | None, sig: str | None) -> bool:
-    """A live attachment signature. View-once media: only a live snap signature (made when the Zap is opened, 60 s), never an attachment's, whoever made one."""
+def signed_ok(m: M.MediaFile, name: str, exp: int | None, sig: str | None, db: Session | None = None) -> bool:
+    """A live attachment signature. View-once media: only a live snap signature (made when the Zap is opened, 60 s), never an attachment's, whoever made one.
+    R23 (c): a file sent only into groups takes no member-less link while features.groupMediaLinks is ON (a removed member's old link stops)."""
     if not (exp and sig and exp >= time.time()): return False
     if m.view_once: return _eq(sig, _snap_sig(name, exp))      # view-once: only its own short link (next round), never a download link
-    if _eq(sig, _media_sig(name, exp)): return True
+    if _eq(sig, _media_sig(name, exp)): return not (members_only(db) and _group_only(db, m.id))
     from .media_rights import dl_sig  # §5 download links (own namespace, 5 min)
     return _eq(sig, dl_sig(name, exp))
 
-def can_read_private(db: Session, m: M.MediaFile, name: str, authorization: str, exp: int | None, sig: str | None) -> bool:
-    if signed_ok(m, name, exp, sig): return True
+def can_read_private(db: Session, m: M.MediaFile, name: str, authorization: str, exp: int | None, sig: str | None,
+                     gc: str | None = None, gv: str | None = None, gsig: str | None = None) -> bool:
+    if signed_ok(m, name, exp, sig, db) or group_link_ok(db, m, name, gc, gv, exp, gsig): return True
     uid = _viewer_id(db, authorization)
     if not uid: return False
     if uid == m.owner_id: return True
@@ -139,6 +175,7 @@ def can_read_private(db: Session, m: M.MediaFile, name: str, authorization: str,
 @router.get("/media/{name}")
 def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Query(default=None, max_length=64),
           v: str | None = Query(default=None, max_length=40), vsig: str | None = Query(default=None, max_length=64),
+          gc: str | None = Query(default=None, max_length=40), gv: str | None = Query(default=None, max_length=40), gsig: str | None = Query(default=None, max_length=64),
           authorization: str = Header(default=""), db: Session = Depends(get_db)):
     mt = NAME_RE.match(name)
     if not mt: raise HTTPException(404, "Not found")
@@ -156,7 +193,7 @@ def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Qu
             if not who or not MS.may_view(db, m, who): raise HTTPException(404, "Not found")
             narrow = True
     scanner = bool(exp and sig and exp >= time.time() and _eq(sig, _scan_sig(name, exp)))   # the Scanner plug's own link
-    if private and not scanner and not can_read_private(db, m, name, authorization, exp, sig):
+    if private and not scanner and not can_read_private(db, m, name, authorization, exp, sig, gc, gv, gsig):
         # Still held for its check or blocked, and never sent to anybody: staff look at it (can_view_held, below). A clean one isn't opened by a staff role: the case's own answer has a signed link.
         # A case file (evidence, proof) never: staff open it through its case (media_cases). Others: only who decides about held files (moderation.write), audited, never cached.
         review = m.scan_status != "clean" and not m.view_once and db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == m.id).limit(1)) is None
@@ -179,7 +216,7 @@ def serve(name: str, exp: int | None = Query(default=None), sig: str | None = Qu
         hdr["Content-Disposition"] = f'attachment; filename="{safe}"'
     if not storage.is_s3(): return FileResponse(path, media_type=m.mime, headers=hdr)   # local mode: exactly as before
     # ---- s3 mode: every check above has passed; the file is on disk (not copied yet / kept) or already in the bucket ----
-    mime, view_once, signed = m.mime, m.view_once, signed_ok(m, name, exp, sig)
+    mime, view_once, signed = m.mime, m.view_once, signed_ok(m, name, exp, sig, db)
     via_api = scanner or m.scan_status != "clean" or (private and not signed)
     def from_bucket():
         if via_api:

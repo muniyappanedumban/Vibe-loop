@@ -9,7 +9,7 @@ PRIVATE_TTL_SEC = 300      # 5 minutes: enough for a phone to load a screen; a l
 
 def plain(url):
     """What a client sends back: our own signature taken off exactly (?exp=<n>&sig=<hex>), nothing else changed. Anything else with a query stays as it is (and is refused where only /media/<name> fits)."""
-    if isinstance(url, str) and (m := re.fullmatch(r"(/media/[A-Za-z0-9]{1,40}\.[a-z0-9]{1,5})\?exp=\d{1,12}&sig=[0-9a-f]{1,64}", url)): return m.group(1)
+    if isinstance(url, str) and (m := re.fullmatch(r"(/media/[A-Za-z0-9]{1,40}\.[a-z0-9]{1,5})\?exp=\d{1,12}&(?:sig=[0-9a-f]{1,64}|gc=[A-Za-z0-9_]{1,40}&gv=[A-Za-z0-9_]{1,40}&gsig=[0-9a-f]{1,64})", url)): return m.group(1)
     return url
 
 

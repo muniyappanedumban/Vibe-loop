@@ -83,6 +83,7 @@ BASE["features"]["rtlLayout"] = False  # mirror the layout for ur/ks/sd (vibeloo
 BASE["features"].setdefault("silentMessages", False)  # audit-A H8: silent send (no notice, no push), per section
 BASE["features"].setdefault("languagePacks", False)  # R100: other languages only after a native-speaker review (admin turns it on)
 BASE["features"]["chatBubble"] = False  # V7-NAV: one way into Hush (the Glow⇄Hush switch); admins can turn the floating bubble back on
+BASE["features"]["groupMediaLinks"] = False  # R23 (c): group files open only for current members, by a 5-minute member link (vibeloop2); OFF until proven on devices
 BASE["features"]["tabEditor"] = False  # audit 5C: people reorder / hide optional Glow tabs (vibeloop4); OFF until the admin turns it on
 BASE["features"].setdefault("membersPosts", False)  # R105: members-only posts (with Earn memberships and the creator's own tiers)
 BASE["features"]["languagePacks"] = False  # R100 (owner, 2 Dec): English only until a native reviewer signs off each language; ON = the 18 packs apply
