@@ -13,12 +13,16 @@ pytestmark = pytest.mark.skipif(engine.dialect.name != "postgresql", reason="EXP
 HOT = [
     # (what the app does, SQL shape, index that must serve it)
     ("feed: a creator's newest posts", "SELECT id FROM posts WHERE author_id = 'u1' ORDER BY at DESC LIMIT 20", "ix_posts_author_at"),
+    ("home feed: people I follow (author_id IN)", "SELECT id FROM posts WHERE author_id IN ('u1','u2','u3') AND hidden = false ORDER BY at DESC LIMIT 20",
+     ("ix_posts_author_at", "ix_posts_at", "ix_posts_author_id")),   # with IN, Postgres may pick either; never a Seq Scan
     ("feed: newest posts overall", "SELECT id FROM posts ORDER BY at DESC LIMIT 20", "ix_posts_at"),
     ("post page: its comments, newest first", "SELECT id FROM comments WHERE post_id = 'p1' ORDER BY at DESC LIMIT 50", "ix_comments_post_at"),
-    ("chat room: latest messages", "SELECT id FROM chat_messages WHERE conv_id = 'c1' ORDER BY at DESC LIMIT 50", "ix_chat_messages_conv_at"),
+    ("chat room: latest messages (GET /conv/{cid}/messages, keyset page)",
+     "SELECT id FROM chat_messages WHERE conv_id = 'c1' AND (expires_at IS NULL OR expires_at > 0) AND (send_at IS NULL OR send_at <= 0 OR sender = 'u1')"
+     " AND (at < 9 OR (at = 9 AND id < 'm9')) ORDER BY at DESC, id DESC LIMIT 100", "ix_chat_messages_conv_at"),
     ("profile: who follows this person", "SELECT user_id FROM edges WHERE kind = 'follow' AND target = 'u1' LIMIT 50", "ix_edges_kind_target"),
     ("bell: my newest notices", "SELECT id FROM notices WHERE user_id = 'u1' ORDER BY at DESC LIMIT 30", "ix_notices_user_at"),
-    ("bell: my unread count", "SELECT count(*) FROM notices WHERE user_id = 'u1' AND read = false", ("ix_notices_user_read", "ix_notices_user_id")),   # either serves it; on small tables Postgres may pick the narrower one
+    ("bell: my unread count", "SELECT count(*) FROM notices WHERE user_id = 'u1' AND read = false", ("ix_notices_user_read", "ix_notices_user_id", "ix_notices_user_at")),   # any user_id-leading index serves it; Postgres picks between them on small tables
     ("likes: what I reacted to, newest first", "SELECT post_id FROM post_reactions WHERE user_id = 'u1' ORDER BY at DESC LIMIT 50", "ix_post_reactions_user_at"),
 ]
 
@@ -30,6 +34,14 @@ def test_hot_query_uses_its_index(client, what, sql, index):
         plan = "\n".join(r[0] for r in c.execute(text("EXPLAIN " + sql)))
     ok = (index,) if isinstance(index, str) else index
     assert any(i in plan for i in ok), f"{what}: expected one of {ok} in the plan, got:\n{plan}"
+
+
+def test_no_hot_query_reads_the_whole_table(client):
+    for what, sql, _ in HOT:
+        with engine.connect() as c:
+            c.execute(text("SET LOCAL enable_seqscan = off"))
+            plan = "\n".join(r[0] for r in c.execute(text("EXPLAIN " + sql)))
+        assert "Seq Scan" not in plan, f"{what}: whole-table read:\n{plan}"
 
 
 def test_the_check_can_fail(client):
