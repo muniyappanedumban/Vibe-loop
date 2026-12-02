@@ -69,6 +69,7 @@ def start_loops(stop):
     from .pay_orders import loop as payorders_loop; jobs.start("payorders", payorders_loop, stop)  # orders whose gateway answer was lost, and expired links
     from .media_scope import scope_loop; jobs.start("mediascope", scope_loop, stop)  # piece two backstop: only widening can wait for it (10 min)
     from .chat_due import due_loop; jobs.start("chatdue", due_loop, stop)   # planned chat messages: the rules are asked again at their time
+    from .routes_onetap_orders import onetap_loop; jobs.start("onetap", onetap_loop, stop)  # old events, orders whose time is over
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
 
 @asynccontextmanager
@@ -157,6 +158,7 @@ from . import r78_rewards as _r78; app.include_router(_r78.router)  # R78 reward
 from . import internships as _intern; app.include_router(_intern.router); app.include_router(_intern.staff); app.include_router(_intern.public)  # R78 internship programme (features.internships, OFF)
 from . import academy as _acad; app.include_router(_acad.router)  # R90 Admin Academy: lessons, checks, progress, mandatory per role
 from . import key_rotation as _key_rotation; app.include_router(_key_rotation.router)  # R97 master-key rotation: owner re-encrypt job
+from . import pii as _pii; app.include_router(_pii.router)  # R113 email/phone encrypted at rest + blind index (features.piiEncrypted OFF)
 from . import web_properties as _web_properties; app.include_router(_web_properties.router)  # §12 website switches (webapp / landing / ads portal)
 from . import routes_catalog10k; app.include_router(routes_catalog10k.router)  # CAT10K: 10,000-entry catalogue switches
 from . import focus_modes; app.include_router(focus_modes.router)  # CAT10K M025 focus modes
@@ -261,7 +263,7 @@ def login(b: SignIn, req: Request, db: Session = Depends(get_db)):
     ip = client_ip(req)
     if (why := ato.blocked(db, ident, ip)):   # EM-20-018: paused after distributed guessing / stuffing — same answer either way
         raise HTTPException(429, "Too many sign-in attempts — use a sign-in code instead, or try again later", headers={"Retry-After": str(ato.LOCK_MIN * 60)})
-    q = select(M.User).where(M.User.handle == "@" + bare_handle(ident)) if ident.startswith("@") else select(M.User).where(M.User.email == ident).order_by(M.User.created_at)
+    q = select(M.User).where(M.User.handle == "@" + bare_handle(ident)) if ident.startswith("@") else select(M.User).where(__import__("app.pii", fromlist=["email_is"]).email_is(db, ident)).order_by(M.User.created_at)
     cands = db.scalars(q).all()
     u = next((x for x in cands if verify_password(b.password, x.password_hash)), None)  # email may hold up to 5 accounts
     if not u:
@@ -862,7 +864,7 @@ def admin_overview(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
 @app.get("/admin/users")
 def admin_users(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("users")), db: Session = Depends(get_db)):
     s = select(M.User).order_by(M.User.created_at, M.User.id).offset(offset).limit(page(limit))
-    if q: s = s.where(or_(M.User.email.ilike(f"%{q}%"), M.User.handle.ilike(f"%{q}%"), M.User.name.ilike(f"%{q}%")))
+    if q: s = s.where(__import__("app.pii", fromlist=["admin_match"]).admin_match(db, q, f"%{q}%"))   # R113: email exact once encrypted
     return [user_admin_json(u) for u in db.scalars(s)]
 from . import stepup as _stepup  # noqa: E402  HGV2-05 step-up + scoped codes
 app.include_router(_stepup.router)
@@ -1018,7 +1020,7 @@ def ann_create(b: dict, a: M.User = Depends(perm("content")), db: Session = Depe
 @app.get("/admin/search")
 def admin_search(q: str = Query(min_length=1, max_length=100), a: M.User = Depends(perm("users.read")), db: Session = Depends(get_db)):
     like = f"%{q}%"
-    return {"users": [user_admin_json(u) for u in db.scalars(select(M.User).where(or_(M.User.handle.ilike(like), M.User.name.ilike(like), M.User.email.ilike(like))).limit(20))],
+    return {"users": [user_admin_json(u) for u in db.scalars(select(M.User).where(__import__("app.pii", fromlist=["admin_match"]).admin_match(db, q, like)).limit(20))],
             "posts": [{"id": p.id, "text": p.text} for p in db.scalars(select(M.Post).where(M.Post.text.ilike(like)).limit(20))],
             "loops": [{"id": l.id, "title": l.title} for l in db.scalars(select(M.Loop).where(M.Loop.title.ilike(like)).limit(20))],
             "audit": [{"id": x.id, "action": x.action, "detail": x.detail} for x in db.scalars(select(M.Audit).where(or_(M.Audit.action.ilike(like), M.Audit.detail.ilike(like))).limit(20))],
@@ -1050,6 +1052,7 @@ from . import reach_stop; app.include_router(reach_stop.router)  # Vibe Reach on
 from . import recon_exceptions; app.include_router(recon_exceptions.router)  # reconciliation exceptions inbox (assign / note / resolve)
 from . import loop_release; app.include_router(loop_release.router)  # PRD release: notes from reactions, public↔private link, Drop expiry (vlq #229)
 from . import disputes; app.include_router(disputes.router)  # chargebacks: dispute → payout hold → won / lost (ledger reversal)
+from . import user_themes; app.include_router(user_themes.router)  # APPEAR-3: personal colour studio (WCAG AA) + shareable themes
 from . import routes_analytics; app.include_router(routes_analytics.router)  # DAU/WAU/MAU, retention, funnel
 from . import routes_highlights; app.include_router(routes_highlights.router)  # Blink archive + profile highlights
 from . import post_tags as _post_tags  # noqa: F401  R104: post_tags table + its flush hook (kept with posts.tags)
@@ -1076,6 +1079,7 @@ from . import routes_sounds; app.include_router(routes_sounds.router)  # Soundbo
 from . import routes_recovery; app.include_router(routes_recovery.router)  # email change + staff-assisted account recovery
 from . import own_email; app.include_router(own_email.router)  # a phone-only account proves its own address
 from . import routes_channels; app.include_router(routes_channels.router)  # Hush broadcast channels (features.broadcastChannels)
+from . import models_onetap, routes_onetap_orders; app.include_router(routes_onetap_orders.router)  # OneTap orders (all switches off; nothing is connected)
 from . import routes_shoptags; app.include_router(routes_shoptags.router)  # shopping tags on Drops (features.shoppingTags)
 from . import routes_device_login; app.include_router(routes_device_login.router)  # sign in with a code / approval from a signed-in device
 from . import botcheck; app.include_router(botcheck.router)  # sign-up bot check: GET /auth/challenge

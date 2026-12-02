@@ -68,6 +68,7 @@ META.update({k: ("core", "vibeloop4" if k != "location" else "vibeloop2", "norma
 # R90 (vibeloop8): jobs marketplace + interviews, credits wallet (points only, never bought or cashed out: R78). OFF.
 META["silentMessages"] = ("core", "vibeloop2", "normal", [])
 META["membersPosts"] = ("core", "vibeloop2", "normal", [])
+META["piiEncrypted"] = ("core", "vibeloop5", "normal", [])   # R113 email/phone blind-index lookups (pii.py); OFF until the backfill is verified
 META.update({"jobs": ("core", "vibeloop8", "normal", []), "credits": ("core", "vibeloop8", "normal", [])})
 META.update({"hoodPlus": ("core", "vibeloop8", "normal", [])})
 META.update({"creatorHeart": ("core", "vibeloop8", "normal", [])})   # R72: the post author's like on a comment shows as a heart to all

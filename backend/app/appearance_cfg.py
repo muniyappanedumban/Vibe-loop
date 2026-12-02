@@ -1,0 +1,108 @@
+"""APPEAR-2 (owner 28 Nov): admin-controlled appearance, served in /app-config → appearance.
+
+- modes: which modes users may pick per module ("light" | "dark" | "system"); split = Glow and Hush may differ
+  (e.g. Glow light + Hush dark); defaults per module for people who never chose.
+- wallpapers: chat backgrounds in Hush — kinds plain / colour / gradient / photo (admin presets) / personal (own photo) /
+  dark / filter (photo + tint overlay); presets curated by admin.
+- keyboard: whether people may pick the keyboard look (follow app / light / dark; iOS honours it, Android follows the system).
+Every layer (base / country / zone / slab) may override; a language layer may not (checked in config_resolver).
+"""
+import re
+
+MODES = ("light", "dark", "system", "schedule")  # schedule = dark between schedule.from and schedule.to (phone time)
+KINDS = ("plain", "color", "gradient", "photo", "personal", "dark", "filter")
+HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
+MEDIA = re.compile(r"^/media/[A-Za-z0-9_-]{4,40}\.[a-z0-9]{2,5}$")
+
+DEFAULT = {
+    "modes": {"social": ["light", "dark", "system"], "chat": ["light", "dark", "system"]},   # "schedule" is offered only once an admin adds it
+    "amoled": {"enabled": False},                     # pure-black dark variant; the switch people see is features.amoledTheme (R90 Black)
+    "schedule": {"from": "19:00", "to": "07:00"},     # when "schedule" mode turns dark
+    "split": True,
+    "defaults": {"social": "light", "chat": "system"},
+    "wallpapers": {
+        "enabled": False,                               # R114 port: OFF until an admin turns chat wallpapers on
+        "kinds": {k: True for k in KINDS},
+        "presets": [
+            {"id": "plain", "name": "Plain", "kind": "plain"},
+            {"id": "mist", "name": "Mist", "kind": "color", "color": "#EAF4F4"},
+            {"id": "lagoon", "name": "Lagoon", "kind": "gradient", "colors": ["#0E7C86", "#1E4C80"]},
+            {"id": "dusk", "name": "Dusk", "kind": "gradient", "colors": ["#FF8A5B", "#7B5CFF"]},
+            {"id": "midnight", "name": "Midnight", "kind": "dark", "color": "#05090B"},
+        ],
+    },
+    "keyboard": {"enabled": False},                   # R114 port: OFF until an admin turns it on
+    "colorStudio": {"enabled": False},                          # APPEAR-3: people pick their own colours (WCAG AA enforced)
+    "sharedThemes": {"enabled": False, "maxPublished": 10},     # APPEAR-3: share / import themes by code, report → staff hide
+}
+
+
+def _preset_err(p) -> str | None:
+    if not isinstance(p, dict) or not re.fullmatch(r"[a-z0-9-]{2,20}", str(p.get("id", ""))): return "Each wallpaper preset needs an id (a–z, 0–9, -, 2–20)"
+    if p.get("kind") not in KINDS or p["kind"] == "personal": return f"Preset {p['id']}: kind is one of {', '.join(k for k in KINDS if k != 'personal')}"
+    if not isinstance(p.get("name"), str) or not 1 <= len(p["name"]) <= 24: return f"Preset {p['id']}: name is 1–24 characters"
+    allowed = {"id", "name", "kind", "color", "colors", "image", "tint", "tintOpacity"}
+    if set(p) - allowed: return f"Preset {p['id']}: unknown fields {sorted(set(p) - allowed)}"
+    k = p["kind"]
+    if k in ("color", "dark") and not HEX.match(str(p.get("color", ""))): return f"Preset {p['id']}: color must be #RRGGBB"
+    if k == "gradient" and not (isinstance(p.get("colors"), list) and 2 <= len(p["colors"]) <= 3 and all(HEX.match(str(c)) for c in p["colors"])): return f"Preset {p['id']}: gradient needs 2–3 #RRGGBB colours"
+    if k in ("photo", "filter") and not MEDIA.match(str(p.get("image", ""))): return f"Preset {p['id']}: image must be an uploaded /media/… file"
+    if k == "filter" and not (HEX.match(str(p.get("tint", ""))) and isinstance(p.get("tintOpacity"), (int, float)) and 0.05 <= p["tintOpacity"] <= 0.8):
+        return f"Preset {p['id']}: filter needs tint #RRGGBB and tintOpacity 0.05–0.8"
+    return None
+
+
+def validate(override: dict) -> str | None:
+    a = override.get("appearance")
+    if a is None: return None
+    if set(a) - {"modes", "split", "defaults", "wallpapers", "keyboard", "amoled", "schedule", "colorStudio", "sharedThemes"}: return "appearance has modes, split, defaults, wallpapers, keyboard, amoled, schedule, colorStudio, sharedThemes"
+    cs = a.get("colorStudio", {})
+    if set(cs) - {"enabled"} or any(not isinstance(v, bool) for v in cs.values()): return "appearance.colorStudio has enabled (true/false)"
+    sh = a.get("sharedThemes", {})
+    if set(sh) - {"enabled", "maxPublished"} or ("enabled" in sh and not isinstance(sh["enabled"], bool)) or ("maxPublished" in sh and not (isinstance(sh["maxPublished"], int) and not isinstance(sh["maxPublished"], bool) and 0 <= sh["maxPublished"] <= 100)):
+        return "appearance.sharedThemes has enabled (true/false) and maxPublished (0–100)"
+    am = a.get("amoled", {})
+    if set(am) - {"enabled"} or any(not isinstance(v, bool) for v in am.values()): return "appearance.amoled has enabled (true/false)"
+    sc = a.get("schedule", {})
+    if set(sc) - {"from", "to"} or any(not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(v)) for v in sc.values()): return "appearance.schedule has from/to as HH:MM"
+    if sc.get("from") and sc.get("from") == sc.get("to"): return "appearance.schedule from and to must differ"
+    modes = a.get("modes", {})
+    if set(modes) - {"social", "chat"}: return "appearance.modes has social and chat"
+    for m, v in modes.items():
+        if not isinstance(v, list) or not v or any(x not in MODES for x in v) or len(set(v)) != len(v): return f"appearance.modes.{m}: a non-empty list of light / dark / system / schedule"
+    if "split" in a and not isinstance(a["split"], bool): return "appearance.split must be true/false"
+    d = a.get("defaults", {})
+    if set(d) - {"social", "chat"} or any(v not in MODES for v in d.values()): return "appearance.defaults: social/chat → light / dark / system / schedule"
+    for m, v in d.items():
+        if m in modes and v not in modes[m]: return f"appearance.defaults.{m} must be one of the allowed modes"
+    w = a.get("wallpapers", {})
+    if set(w) - {"enabled", "kinds", "presets"}: return "appearance.wallpapers has enabled, kinds, presets"
+    if "enabled" in w and not isinstance(w["enabled"], bool): return "appearance.wallpapers.enabled must be true/false"
+    if set(w.get("kinds", {})) - set(KINDS) or any(not isinstance(x, bool) for x in w.get("kinds", {}).values()): return f"appearance.wallpapers.kinds: {', '.join(KINDS)} → true/false"
+    ps = w.get("presets")
+    if ps is not None:
+        if not isinstance(ps, list) or len(ps) > 40: return "appearance.wallpapers.presets: up to 40"
+        if len({p.get("id") for p in ps if isinstance(p, dict)}) != len(ps): return "Wallpaper preset ids must be unique"
+        for p in ps:
+            if err := _preset_err(p): return err
+    kb = a.get("keyboard", {})
+    if set(kb) - {"enabled"} or any(not isinstance(v, bool) for v in kb.values()): return "appearance.keyboard has enabled (true/false)"
+    return None
+
+
+def wallpaper_ok(cfg: dict, value: str | None, owner_media: bool) -> str | None:
+    """Check a per-chat wallpaper choice against the resolved config. value: none | preset:<id> | color:#RRGGBB | personal:/media/… """
+    if value in (None, "none"): return None
+    w = (cfg.get("appearance") or DEFAULT).get("wallpapers", {})
+    if not w.get("enabled", True): return "Chat wallpapers are turned off"
+    kinds = w.get("kinds", {})
+    kind, _, arg = value.partition(":")
+    if kind == "preset":
+        p = next((p for p in w.get("presets", []) if p["id"] == arg), None)
+        if not p: return "Unknown wallpaper"
+        return None if kinds.get(p["kind"], True) else "That wallpaper style is turned off"
+    if kind == "color": return None if HEX.match(arg) and kinds.get("color", True) else "Colour wallpapers need #RRGGBB (or are turned off)"
+    if kind == "personal":
+        if not kinds.get("personal", True): return "Personal photo wallpapers are turned off"
+        return None if MEDIA.match(arg) and owner_media else "Use a photo you uploaded"
+    return "wallpaper is none | preset:<id> | color:#RRGGBB | personal:/media/…"

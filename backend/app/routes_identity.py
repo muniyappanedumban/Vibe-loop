@@ -32,7 +32,8 @@ def resolve(db: Session, identifier: str) -> M.User | None:
     try: kind, norm = detect(ident)
     except HTTPException: return None
     if kind == "phone":  # #137: phone login only reaches an account whose phone was verified
-        u = db.scalar(select(M.User).where(M.User.phone == norm, M.User.phone_verified == True))  # noqa: E712
+        from .pii import phone_is
+        u = db.scalar(select(M.User).where(phone_is(db, norm), M.User.phone_verified == True))  # noqa: E712
         return u if u and not (u.settings or {}).get("deletedAt") else None
     if "@" in ident[1:]:
         # suspended accounts can still sign in — every endpoint except appeals / standing / export / delete answers 403
@@ -383,7 +384,9 @@ def admin_otp(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
 
 @router.get("/admin/identity")
 def admin_identity(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    per = db.execute(select(M.User.email, func.count()).group_by(M.User.email).order_by(func.count().desc()).limit(100)).all()
+    from .pii import on as _pii_on
+    key = M.User.email_bidx if _pii_on(db) else M.User.email     # R113: grouped by the blind index once encrypted
+    per = db.execute(select(func.min(M.User.email), func.count()).group_by(key).order_by(func.count().desc()).limit(100)).all()
     hc = db.scalars(select(M.HandleChange).order_by(M.HandleChange.at.desc()).limit(100)).all()
     return {"accountsPerEmail": [{"email": mask_email(e), "count": n} for e, n in per],
             "handleChanges": [{"id": h.id, "userId": h.user_id, "old": h.old, "new": h.new, "at": h.at} for h in hc],

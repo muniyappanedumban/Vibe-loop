@@ -29,12 +29,14 @@ AREAS = sorted({r["area"] for r in CATALOGUE})
 SLOTS = [r["key"] for r in CATALOGUE if r["upload"]]
 IMAGE_MIMES = {"image/png", "image/webp", "image/gif", "image/jpeg"}   # no SVG: it can carry script when opened from the media origin
 
-DEFAULT = {"areas": {}, "places": {r["key"]: r["default"] for r in CATALOGUE}}
+DEFAULT = {"areas": {}, "places": {r["key"]: r["default"] for r in CATALOGUE},
+           "reduced": {"social": False, "chat": False}, "userControl": {"social": False, "chat": False}}
 
 def validate(v: dict) -> str | None:
-    bad = set(v) - {"areas", "places"}
+    bad = set(v) - {"areas", "places", "reduced", "userControl"}
     if bad: return f"motion: unknown keys {sorted(bad)} (master switch and speed are Theme Studio motion tokens)"
-    for name, allowed in (("areas", set(AREAS)), ("places", set(KEYS))):
+    for name, allowed in (("areas", set(AREAS)), ("places", set(KEYS)),
+                          ("reduced", {"social", "chat"}), ("userControl", {"social", "chat"})):
         m = v.get(name, {})
         if not isinstance(m, dict): return f"motion.{name} must be an object"
         unk = set(m) - allowed
