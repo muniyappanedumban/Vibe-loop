@@ -257,7 +257,6 @@ KEPT = {
         "GET /hiring/jobs",
         "GET /hiring/jobs/local",
         "GET /hiring/jobs/{jid}",
-        "GET /hiring/jobs/{jid}/applications",
         "GET /hiring/me/applications",
         "GET /me/applications",
         "GET /org/enquiries",

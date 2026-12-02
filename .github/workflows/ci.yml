@@ -21,14 +21,14 @@ permissions:
 
 jobs:
   backend:
-    name: Backend tests (${{ matrix.shard }}/6)
+    name: Backend tests (${{ matrix.shard }}/10)
     runs-on: ubuntu-latest
-    # 579 test files after the Krishna35250 merge (2 Dec): one job went past 120 min. Six shards, each its own runner and Postgres,
-    # split by file (every 6th file), so each takes ~25 min. fail-fast off: every shard reports its own failures.
+    # 579 test files after the Krishna35250 merge (2 Dec): one job went past 120 min; 6 shards still hit 60 min (leaving sweep). Ten shards, each its own runner and Postgres,
+    # split by file (every 10th file), ~15-25 min each. fail-fast off: every shard reports its own failures.
     strategy:
       fail-fast: false
-      matrix: { shard: [1, 2, 3, 4, 5, 6] }
-    timeout-minutes: 60
+      matrix: { shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }
+    timeout-minutes: 75
     services:
       postgres:
         image: postgres:16-alpine
@@ -84,13 +84,13 @@ jobs:
       - name: pytest (this shard's files)
         env: { SHARD: "${{ matrix.shard }}" }
         run: |
-          mapfile -t files < <(find tests -name 'test_*.py' | LC_ALL=C sort | awk -v n=6 -v s="$SHARD" '(NR - 1) % n == s - 1')
-          echo "shard $SHARD/6: ${#files[@]} files"
+          mapfile -t files < <(find tests -name 'test_*.py' | LC_ALL=C sort | awk -v n=10 -v s="$SHARD" '(NR - 1) % n == s - 1')
+          echo "shard $SHARD/10: ${#files[@]} files"
           # 4 parallel workers (own DB each); slowest 15; any test stuck >2 min fails
           python -m pytest -q -n 4 -rs --durations=15 --timeout=120 "${files[@]}"
 
   backend-all:
-    name: Backend tests   # main's branch protection requires this exact name: passes only if all 6 shards passed
+    name: Backend tests   # main's branch protection requires this exact name: passes only if every shard passed
     needs: backend
     if: always()
     runs-on: ubuntu-latest

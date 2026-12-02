@@ -60,7 +60,9 @@ def test_hot_reads_cost_the_same_queries_with_more_data(client, riya):
     def measure(path):
         client.get(path, headers=riya)                        # warm caches (config, ranking config, session)
         r = client.get(path, headers=riya); assert r.status_code == 200, f"{path}: {r.status_code} {r.text[:200]}"
-        return count(lambda: client.get(path, headers=riya))
+        # min of 3: the hook counts every query on the engine, also those of a background thread a test before this one left running
+        # (seen on CI: /bootstrap 58 -> 68, +10 with 12 rows, flat locally even with every feature on). Noise only adds; an N+1 adds every time.
+        return min(count(lambda: client.get(path, headers=riya)) for _ in range(3))
     grow(client, riya, 0, 1)                                 # one of everything first: every hydration branch already runs in the baseline
     first = {p: measure(p) for p in HOT}
     cid = grow(client, riya, 1, N + 1)

@@ -56,10 +56,14 @@ def _mine(db: Session, u: M.User, mid: str, host: bool = False, lock: bool = Fal
 
 def meeting_json(db: Session, m: H.Meeting, me: H.MeetingParticipant) -> dict:
     parts = _parts(db, m.id); users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([p.user_id for p in parts])))}
+    consent = m.recording and all(p.recording_consent for p in parts)   # asked of everyone, before anyone is hidden
+    from .leaving import gone_for
+    viewer = users.get(me.user_id)   # somebody leaving (or gone) is not shown to the others in the meeting; nobody is hidden from themselves
+    parts = [p for p in parts if p.user_id == me.user_id or not gone_for(viewer, users.get(p.user_id))]
     host_side = me.role == "host"
     out = {"id": m.id, "code": m.code, "kind": m.kind, "title": m.title, "agenda": m.agenda, "startsAt": m.starts_at, "durationMin": m.duration_min,
            "endsAt": m.starts_at + m.duration_min * 60_000, "mode": m.mode, "place": m.place, "status": m.status, "myRole": me.role, "myResponse": me.response,
-           "recording": m.recording, "recordingAllowed": m.recording and all(p.recording_consent for p in parts),
+           "recording": m.recording, "recordingAllowed": consent,
            "minutes": m.minutes, "actionItems": m.action_items, "applicationId": m.application_id if host_side else None,
            "participants": [{"userId": p.user_id, "handle": users[p.user_id].handle if p.user_id in users else None, "name": users[p.user_id].name if p.user_id in users else None,
                              "role": p.role, "response": p.response, "proposedAt": p.proposed_at, "attended": p.attended, "recordingConsent": p.recording_consent,
