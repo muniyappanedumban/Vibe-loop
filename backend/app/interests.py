@@ -225,5 +225,7 @@ def admin_merge(iid: str, b: MergeIn, a: M.User = Depends(ADMIN), db: Session = 
     src.merged_into, src.active, src.updated_by, src.updated_at = dst.id, False, a.handle, M.now_ms()
     db.flush()
     for uid in {r for r in db.scalars(select(UserInterest.user_id).where(UserInterest.interest_id == dst.id, UserInterest.module == "glow"))}:
-        if (u := db.get(M.User, uid)): _mirror(db, u)
+        if (u := db.get(M.User, uid)):
+            from .private_account import fresh; fresh(db, u)   # u.social is one JSON written whole: take the row first
+            _mirror(db, u)
     audit(db, a.handle, "interest.merge", f"{iid} -> {dst.id}"); db.commit(); return aj(src)

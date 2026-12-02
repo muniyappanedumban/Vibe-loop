@@ -125,7 +125,7 @@ def kinds_in_code():
     import ast, pathlib
     out, odd = set(), set()
     for p in pathlib.Path(M.__file__).parent.rglob("*.py"):
-        if p.name in ("rights.py", "routes_subs.py", "plan_extras.py"): continue      # their event() is another table
+        if p.name in ("rights.py", "routes_subs.py", "plan_extras.py", "hood_plus.py"): continue      # their event()/_event() is another table (hood_plus: a town's event)
         for n in ast.walk(ast.parse(p.read_text())):
             if isinstance(n, ast.Call) and len(n.args) >= 3 and (n.func.id if isinstance(n.func, ast.Name) else "") in ("event", "sec_event", "_event"):
                 vals = [x.value for x in ast.walk(n.args[2]) if isinstance(x, ast.Constant) and isinstance(x.value, str)]

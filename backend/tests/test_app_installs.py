@@ -1,11 +1,27 @@
 """HGV2-27: app-install campaigns — store links, store visits, Play referrer, install / first-open funnel, fraud checks."""
+import pytest
 from urllib.parse import unquote
+
+pytestmark = pytest.mark.usefixtures("dated")   # business accounts are for adults (Mac line); the seed's people have no date of birth
 from app.db import SessionLocal
 from app import models as M
 from tests.conftest import login
 from tests.test_adworks import on, business, fund, post, campaign, fake_provider  # noqa: F401
 
 PLAY = "https://play.google.com/store/apps/details?id=com.chai.app"
+
+
+@pytest.fixture(autouse=True)
+def _admin_personalization_on(monkeypatch):
+    """Mac line (R32): an install is tied to a person only while the admin has personalised ads on and that adult opted in (trackable)."""
+    from app import ads_auction
+    monkeypatch.setattr(ads_auction, "admin_personalization_on", lambda db=None: True)
+
+
+def viewer(client):
+    v = login(client, "u4@demo.vibeloop.app")
+    assert client.put("/me/ad-preferences", json={"personalized": True}, headers=v).status_code == 200   # opted in: installs may be tied to u4
+    return v
 
 
 def live(client, admin, riya):
@@ -30,7 +46,7 @@ def test_validation(client, admin, riya):
 
 def test_store_visit_referrer_funnel_and_fraud(client, admin, riya):
     c = live(client, admin, riya); k = key(client, riya)
-    v = login(client, "u4@demo.vibeloop.app")
+    v = viewer(client)
     slot = client.get("/ads/slot?place=feed", headers=v).json()["ad"]  # (also starts the approved campaign)
     assert client.get(f"/ads/campaigns/{c['id']}/store?platform=android", headers=v).status_code == 409  # needs a counted impression first
     client.post(f"/ads/campaigns/{c['id']}/event", json={"type": "impression", "token": slot["token"]}, headers=v)
@@ -40,10 +56,10 @@ def test_store_visit_referrer_funnel_and_fraud(client, admin, riya):
     client.get(f"/ads/campaigns/{c['id']}/store?platform=android", headers=v)  # once per day
     # click-injection: install 2 s after the click → rejected
     import app.routes_ad_measure as RM
-    uid, cid, at = RM.parse_click(clid)
+    uid, cid, at = RM.parse_click(clid, c["advertiserId"])   # click ids are sealed per advertiser (Mac line, v2.)
     send = lambda ev, eid, t: client.post("/measure/conversions", headers={"X-VL-Key": k}, json={"events": [{"event": ev, "eventId": eid, "vlclid": clid, "at": t}]}).json()["results"][0]  # noqa: E731
     assert send("app_install", "i-1", at + 2000) == {"eventId": "i-1", "status": "rejected", "reason": "too_fast"}
-    ok = send("app_install", "i-2", at + 60_000); assert ok["status"] == "accepted" and ok["campaignId"] == c["id"]
+    ok = send("app_install", "i-2", at + 60_000); assert ok["status"] == "accepted" and "campaignId" not in ok   # Mac line: the advertiser hears only taken or not (told); the campaign shows in the report below
     assert send("app_install", "i-3", at + 120_000)["reason"] == "repeat"
     assert send("first_open", "o-1", at + 130_000)["status"] == "accepted"
     r = client.get(f"/business/campaigns/{c['id']}/report", headers=riya).json()["appInstalls"]
@@ -53,10 +69,10 @@ def test_store_visit_referrer_funnel_and_fraud(client, admin, riya):
 
 def test_install_without_store_visit_rejected(client, admin, riya):
     c = live(client, admin, riya); k = key(client, riya)
-    v = login(client, "u4@demo.vibeloop.app")
+    v = viewer(client)
     slot = client.get("/ads/slot?place=feed", headers=v).json()["ad"]
     client.post(f"/ads/campaigns/{c['id']}/event", json={"type": "impression", "token": slot["token"]}, headers=v)
     import app.routes_ad_measure as RM
-    clid = RM.click_id("u4", c["id"], M.now_ms() - 60_000)
+    clid = RM.click_id("u4", c["id"], M.now_ms() - 60_000, c["advertiserId"])
     r = client.post("/measure/conversions", headers={"X-VL-Key": k}, json={"events": [{"event": "app_install", "eventId": "x", "vlclid": clid}]}).json()["results"][0]
     assert r["reason"] == "no_store"

@@ -3,6 +3,8 @@ from app.db import SessionLocal
 from app import models as M, models_ads as A
 from tests.conftest import login
 from tests.test_adworks import on, business, fund, post, campaign, fake_provider  # noqa: F401
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # business accounts are for adults (Mac line); the seed's people have no date of birth
 
 
 def pending(client, admin, riya, budget=100000):
@@ -60,10 +62,8 @@ def test_two_person_approval_above_threshold(client, admin, riya):
     assert r["awaitingSecondApproval"] and r["status"] == "pending"
     assert client.post(f"/admin/campaigns/{cid}/review", headers=admin, json={"action": "approve"}).status_code == 409   # same admin twice
     # a second, different moderator approves → goes live
-    with SessionLocal() as db:
-        db.merge(M.User(id="usr_mod2", email="mod2@vibeloop.app", handle="@mod2", name="Mod Two", role="moderator", password_hash="!x")); db.commit()
-        from app.security import make_access; tok = make_access(db.get(M.User, "usr_mod2"))
-    m2 = {"Authorization": f"Bearer {tok}"}
+    m2 = login(client, "u3@demo.vibeloop.app")      # a real sign-in (staff tokens carry a session since the Mac line), then made a moderator
+    with SessionLocal() as db: db.get(M.User, "u3").role = "moderator"; db.commit()
     assert client.post(f"/admin/campaigns/{cid}/review", headers=m2, json={"action": "approve"}).json()["status"] == "approved"
     small = campaign(client, riya, post(client, riya), budget=100000)
     client.post(f"/business/campaigns/{small['id']}/submit", headers=riya)

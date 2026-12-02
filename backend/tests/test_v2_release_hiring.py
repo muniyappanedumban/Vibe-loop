@@ -3,6 +3,8 @@ import concurrent.futures as cf
 from app import models as M, models_hiring as H
 from app.db import SessionLocal
 from tests.conftest import login
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # business, ads and hiring are for adults (Mac line); the seed's people have no date of birth
 from tests.test_hiring import verified_employer, live_job, candidate, JOB
 from tests.test_org import LEGAL, PNG
 from tests.test_v4 import upload

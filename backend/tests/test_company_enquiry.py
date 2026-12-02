@@ -4,6 +4,8 @@ from app.db import SessionLocal
 from app.routes_company_enquiry import prune, KEEP_MS, NS
 from tests.conftest import login
 from tests.test_hiring import verified_employer
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # business, ads and hiring are for adults (Mac line); the seed's people have no date of birth
 
 E = {"subject": "Bulk order", "message": "We'd like 200 units next month.", "topic": "sales"}
 

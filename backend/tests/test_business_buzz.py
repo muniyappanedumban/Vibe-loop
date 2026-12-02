@@ -5,6 +5,8 @@ from app.db import SessionLocal
 from tests.conftest import login
 from tests.test_hiring import verified_employer
 from tests.test_v5 import set_features
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # business, ads and hiring are for adults (Mac line); the seed's people have no date of birth
 
 def test_buzz(client, admin, riya):
     oid = verified_employer(client, admin, riya)                                    # GSTIN 33… → TN

@@ -7,6 +7,8 @@ from app.routes_advertisers import ad_event, EventIn
 from tests.conftest import login
 from tests.test_ad_zones import live
 from tests.test_adworks import fake_provider  # noqa: F401  (autouse: stub payment links)
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # business, ads and hiring are for adults (Mac line); the seed's people have no date of birth
 
 
 def _users(n):

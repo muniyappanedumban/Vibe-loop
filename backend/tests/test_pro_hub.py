@@ -1,6 +1,8 @@
 """EM-15-001 professional hub: real counts and only eligible next steps."""
 from tests.test_hiring import verified_employer, live_job, candidate
 from tests.test_dpdp import make_teen
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # business, ads and hiring are for adults (Mac line); the seed's people have no date of birth
 
 
 def test_hub_for_candidate_and_employer(client, admin, riya):

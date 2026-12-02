@@ -7,15 +7,13 @@ import json, pathlib, re
 from app.main import app
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-SKIP_MAX = 40      # calls whose last piece is chosen at run time: the blind spot may not grow quietly (vibeloop5); 37 on bc6cc51e,
+SKIP_MAX = 45      # calls whose last piece is chosen at run time: the blind spot may not grow quietly (vibeloop5); 37 on bc6cc51e,  45 after the develop merge (2 Dec): develop's screens add 5 run-time calls
                    # +2 on purpose (vibeloop4 7e85ed1c): PUT and DELETE /conv/{cid}/bans/{uid} (app GroupInfo.tsx, public groups;
                    # server route on vibeloop2 d3c20a46; two ids end the path)
                    # +1 on purpose: DELETE /admin/prices/{code}/rules/{rid} (admin PriceParts.tsx; the route exists, two ids end the path)
 PENDING = {
     "GET /posts/X/web-views": "site341 web/app view split (mobile Insights.tsx, failure is silent)",
-    **{k: "Vibe Reach ads portal (web/src), server half on the ads lane; NO_ADS in the first release" for k in (
-        "GET /business/audiences", "POST /business/audiences", "DELETE /business/audiences/X", "GET /business/campaigns/templates",
-        "GET /business/campaigns/X/versions", "GET /business/creatives", "POST /business/creatives/X/copy")},
+    # the Vibe Reach ads-portal calls (audiences, templates, versions, creatives) got their server half with the develop merge (2 Dec)
 }
 
 

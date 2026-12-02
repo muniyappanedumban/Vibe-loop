@@ -70,4 +70,5 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     client.put(f"/admin/prices/{code}", headers=admin, json={"price": 700}); r = client.post("/admin/prices/publish", headers=admin, json={"note": "gate calls"})
     assert client.post(f"/admin/prices/rule-requests/{r.json()['request']['id']}/approve", headers=two, json={}).json()["status"] == "executed"
     assert client.post("/admin/prices/rollback", headers=admin, json={"version": 1}).status_code == 202
+    client.post("/admin/service-credits/usr_riya/adjust", headers=admin, json={"amount": 100, "reason": "gate calls", "key": "gc1"})   # develop's service credits (HGV2-22)
     assert TARGETS - set(asked) == set()

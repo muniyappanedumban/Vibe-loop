@@ -6,6 +6,8 @@ from app import models as M
 from tests.conftest import login
 from tests.test_ad_zones import live
 from tests.test_adworks import fake_provider  # noqa: F401  (autouse: stub payment links)
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # business, ads and hiring are for adults (Mac line); the seed's people have no date of birth
 
 
 def ms(h, m=0, day=1): return int(dt.datetime(2026, 12, day, h, m, tzinfo=AT.IST).timestamp() * 1000)  # 1 Dec 2026 = Tuesday

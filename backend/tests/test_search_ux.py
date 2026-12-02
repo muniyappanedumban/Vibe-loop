@@ -28,10 +28,8 @@ def test_private_mode_paused_history_and_saved(client, riya):
     client.put("/me/search-prefs", json={"historyPaused": False}, headers=riya)
     client.get("/search/v3?q=chai&save=1", headers=riya)
     assert [h["q"] for h in client.get("/me/search-history", headers=riya).json()] == ["chai"]
-    s = client.post("/me/saved-searches", json={"q": "dosa", "type": "posts", "filters": {"since": 7}}, headers=riya).json()
-    assert client.post("/me/saved-searches", json={"q": "x", "filters": {"bogus": 1}}, headers=riya).status_code == 400
-    assert [x["q"] for x in client.get("/me/saved-searches", headers=riya).json()] == ["dosa"] and client.get("/me/saved-searches?module=hush", headers=riya).json() == []
-    assert client.delete(f"/me/saved-searches/{s['id']}", headers=riya).json()["ok"]
+    # /me/saved-searches: since the 2 Dec merge the app's API is routes_saved_search (Mac line, behind features.savedSearches, its own tests);
+    # it is registered first, so the older search_ux saved-search routes no longer answer here.
     db = SessionLocal(); from app.search_ux import SearchLog
     assert db.query(SearchLog).filter_by(q="secretthing").count() == 0; db.close()  # private searches are never logged
 

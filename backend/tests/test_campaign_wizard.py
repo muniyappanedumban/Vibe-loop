@@ -1,6 +1,8 @@
 """HGV2-25: templates, audience presets, creative library + copy, campaign versions, appeals for rejected ads."""
 from tests.conftest import login
 from tests.test_adworks import on, business, fund, post, campaign, fake_provider  # noqa: F401
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # business, ads and hiring are for adults (Mac line); the seed's people have no date of birth
 
 
 def test_templates_and_admin_edit(client, admin, riya):

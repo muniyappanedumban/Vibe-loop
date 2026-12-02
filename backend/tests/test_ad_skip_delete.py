@@ -1,5 +1,7 @@
 """EM-16-014 skip event (never charged, needs an impression, once a day) + EM-16-043 delete a draft that never ran."""
 from tests.conftest import login
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # business, ads and hiring are for adults (Mac line); the seed's people have no date of birth
 from tests.test_campaign_reports import live, ev
 from tests.test_adworks import campaign, post, fake_provider  # noqa: F401
 

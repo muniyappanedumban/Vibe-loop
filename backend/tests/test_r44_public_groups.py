@@ -74,6 +74,9 @@ ALLOW = {
     "routes_loop_extras.py:forget_member": "Loop members, taken OUT",
     "routes_loop_extras.py:leave": "Loop members, taken OUT",
     "seed.py:seed_v2": "demo data",
+    "competitions.py:join": "a competition team (Mac line), not a group chat; blocks are asked (blocked_between)",
+    "competitions.py:leave": "a competition team, taken OUT",
+    "competitions.py:erase": "account erasure takes the person OUT of every team",
 }
 
 

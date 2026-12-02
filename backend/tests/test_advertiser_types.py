@@ -7,7 +7,7 @@ pytestmark = pytest.mark.usefixtures("dated")
 
 
 def biz(client, h, name="Dosa Corner"):
-    client.put("/admin/money/settings", json={"money": True, "ads": True}, headers=client.admin)
+    client.put("/admin/money/settings", json={"money": True, "ads": True, "reason": "test setup"}, headers=client.admin)   # the ads money switch needs a reason (develop)
     r = client.post("/business/account", json={"businessName": name, "email": "a@b.co", "category": "food"}, headers=h); assert r.status_code == 200, r.text
     return r.json()
 

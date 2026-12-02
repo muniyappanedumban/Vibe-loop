@@ -3,6 +3,7 @@ GET only: what a POST answers is the static list's (tests/leaving_doors.py), not
 import pytest
 from tests import leaving_sweep as L
 
+@pytest.mark.timeout(300)   # each slice also harvests every GET once; with the merged app (2 Dec) a slice takes ~110-130 s, past the global 120 s
 @pytest.mark.parametrize("n", range(L.SLICES))
 def test_slice(client, n):
     from app.db import SessionLocal

@@ -159,7 +159,7 @@ def fill(db, uid, other):
     def row(t, why):
         v = {c.name: value(c, why) for c in t.columns if c.name in why or c.primary_key or not c.nullable}; db.execute(t.insert().values(**v)); return v
     made = set()
-    for t, c in steps():
+    for t, c in dict.fromkeys(steps()):   # a table listed twice (assessment_attempts: a user FK and erase_extra.TABLES) gets one row
         if t == "users": continue
         r = row(md[t], {c: uid}); made.add((t, c))
         for ch in md.values():
