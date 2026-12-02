@@ -34,7 +34,7 @@ import { enqueue, isNetworkError } from '../lib/outbox';
 import { uploadMedia } from '../lib/uploads';
 import { ApiError } from '../lib/api';
 import { useLimit, useDefaults, useFeature, useConfig } from '../lib/config';
-import { DrawPad, type DrawStroke } from '../components/DrawPad'; import { CanvasDrawing } from '../components/CanvasDrawing'; import { toServer } from '../lib/drawPath';
+import { DrawPad, type DrawStroke } from '../components/DrawPad'; import { CanvasDrawing } from '../components/CanvasDrawing'; import { toServer, drawingOn } from '../lib/drawPath';
 import { useMyLockTiers } from '../lib/membersPosts'; import { offerMembers, membersBody } from '../lib/membersPostsRules';
 import { enabledVideoTypes, videoMaxSec, tooLong, fmtDur, type VideoType } from '../lib/videoTypes';
 import * as DocumentPicker from 'expo-document-picker';
@@ -118,7 +118,7 @@ export function NewPost({ navigation, route }: any) {
 
   // Text and stickers: on a Blink, or on a Drop with one photo (where its card draws them)
   const textOk = looks && (mode === 'story' ? true : mode === 'post' && darkroomOn && tray.items.length === 1 && local?.kind === 'image');
-  const [drawing, setDrawing] = useState<DrawStroke[]>([]); const drawOk = mode === 'post' && darkroomOn && tray.items.length === 1 && local?.kind === 'image';   // R90 drawing = server Darkroom canvas.drawing
+  const [drawing, setDrawing] = useState<DrawStroke[]>([]); const drawFeat = useConfig(c => drawingOn(c.cfg.features as any)); const drawOk = mode === 'post' && drawFeat && tray.items.length === 1 && local?.kind === 'image';   // R90 drawing = server Darkroom canvas.drawing
   const blinkLayers = mode === 'story' && textOk && layers.length ? { layers: layers.map(layerBody) } : {};
   // Darkroom: per-item edits are saved on the Drop after it exists (a failure never loses the Drop).
   const applyEdits = async (p: any) => {

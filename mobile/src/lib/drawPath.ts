@@ -1,6 +1,6 @@
 // R90 drawing on posts = the server's existing Darkroom drawing (vibeloop2, routes_signature.py; features.darkroom):
 // PUT /posts/{pid}/canvas {drawing: [{color: "#RRGGBB", width: 1–40, photo: 0..19, points: [x0,y0,x1,y1,…] in 0..1]}];
-// 4–1000 numbers per stroke, ≤40 strokes, ≤8000 points in all; returned as post.canvas.drawing. Pure (test/drawPath.test.ts).
+// 4–1000 numbers per stroke, ≤40 strokes, ≤8000 numbers in all; returned as post.canvas.drawing. Pure (test/drawPath.test.ts).
 export type Pt = [number, number]; export type Stroke = Pt[];
 export type ServerStroke = { color: string; width: number; photo: number; points: number[] };
 export const MAX_STROKES = 40, MAX_NUMS = 1000, MAX_TOTAL = 8000;
@@ -15,8 +15,8 @@ export function thin(st: Stroke, min = 0.006, cap = MAX_NUMS / 2): Stroke {
 export function toServer(strokes: { pts: Stroke; color: string; width: number }[], photo = 0): ServerStroke[] {
   const out: ServerStroke[] = []; let total = 0;
   for (const s of strokes) {
-    if (out.length >= MAX_STROKES) break; const pts = thin(s.pts.map(([x, y]) => [c01(x), c01(y)] as Pt)); if (pts.length < 2 || total + pts.length > MAX_TOTAL) continue;
-    total += pts.length; out.push({ color: HEX.test(s.color) ? s.color : '#FFFFFF', width: Math.max(1, Math.min(40, Math.round(s.width))), photo, points: pts.flatMap(([x, y]) => [Number(x.toFixed(4)), Number(y.toFixed(4))]) });
+    if (out.length >= MAX_STROKES) break; const pts = thin(s.pts.map(([x, y]) => [c01(x), c01(y)] as Pt)); if (pts.length < 2 || total + pts.length * 2 > MAX_TOTAL) continue;   // the server counts NUMBERS (x and y), ≤8000 in all
+    total += pts.length * 2; out.push({ color: HEX.test(s.color) ? s.color : '#FFFFFF', width: Math.max(1, Math.min(40, Math.round(s.width))), photo, points: pts.flatMap(([x, y]) => [Number(x.toFixed(4)), Number(y.toFixed(4))]) });
   }
   return out;
 }
@@ -29,4 +29,4 @@ export function fromServer(d: unknown, photo = 0): { pts: Stroke; color: string;
 }
 /** An SVG path for a w×h box. */
 export const svgD = (strokes: Stroke[], w: number, h: number) => strokes.map(st => st.map(([x, y], i) => `${i ? 'L' : 'M'}${(x * w).toFixed(1)} ${(y * h).toFixed(1)}`).join(' ')).join(' ');
-export const drawingOn = (f: Record<string, unknown> | null | undefined) => f?.darkroom === true;
+export const drawingOn = (f: Record<string, unknown> | null | undefined) => f?.darkroom === true && f?.canvasPosts === true;   // PUT /canvas needs canvasPosts too
