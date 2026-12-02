@@ -89,7 +89,7 @@ def quiet_due(db: Session) -> int:
         body = "; ".join(titles[:3]) + (f" and {len(titles) - 3} more" if len(titles) > 3 else "")
         db.delete(r); db.commit()
         # the normal path, not force (vibeloop2): a pause, push off, a muted category or a focus mode set since still stops it; only quiet hours are over
-        push.queue(u.id, "digest", f"{len(titles)} notifications during quiet hours", body, {"route": "Notices", "kind": "quiet"}); n += 1
+        push.queue(u.id, "digest", f"{len(titles)} notifications during quiet hours", body, {"route": "Notifications", "kind": "quiet"}); n += 1
     db.commit(); return n
 
 def digest_due(db: Session) -> int:
