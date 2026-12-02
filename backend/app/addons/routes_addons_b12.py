@@ -527,21 +527,30 @@ def detect(db: Session, uids: list[str]) -> int:
     if n: db.commit()
     return n
 
-def ms_many(db: Session, ms: list, u: M.User) -> list[dict]:
-    """The board's lists: every milestone's congrats in ONE query, the people asked about once (vibeloop2 LOW: was one query per milestone)."""
-    ms = list(ms); by: dict = {}
-    for c in db.scalars(select(B12Congrats).where(B12Congrats.milestone_id.in_([m.id for m in ms] or [""])).order_by(B12Congrats.at.desc())):
-        by.setdefault(c.milestone_id, []).append(c)
-    bl = blocked_ids(db, u.id); bl.load(c.user_id for cs in by.values() for c in cs)
-    return [ms_json(db, m, u, cs=by.get(m.id, []), bl=bl) for m in ms]
+def _visible_congrats(u: M.User):
+    """Congrats by people u may see (blocked either way, leaving, deactivated, pending deletion: away_sql == this file's blocked_ids), in SQL."""
+    from ..leaving import away_sql
+    return away_sql(B12Congrats.user_id, u.id)
 
-def ms_json(db: Session, m: B12Milestone, u: M.User, full: bool = False, cs: list | None = None, bl=None) -> dict:
-    if cs is None: cs = db.scalars(select(B12Congrats).where(B12Congrats.milestone_id == m.id).order_by(B12Congrats.at.desc())).all()
-    if bl is None: bl = blocked_ids(db, u.id)
-    cs = [c for c in __import__("app.leaving", fromlist=["pre"]).pre(bl, cs) if c.user_id not in bl]
-    out = {"id": m.id, "threshold": m.threshold, "label": f"{m.threshold:,} followers", "at": m.at, "user": who(db, m.user_id),
-           "mine": m.user_id == u.id, "congrats": len(cs), "congratulated": any(c.user_id == u.id for c in cs)}
-    if full: out["notes"] = [{"id": c.id, "user": who(db, c.user_id), "note": c.note, "at": c.at} for c in cs[:100]]
+
+def ms_many(db: Session, ms: list, u: M.User) -> list[dict]:
+    """The board's lists: counts and "did I" for every milestone in two grouped queries, never the congrats rows themselves (a viral one has many)."""
+    ms = list(ms); ids = [m.id for m in ms] or [""]
+    n = dict(db.execute(select(B12Congrats.milestone_id, func.count()).where(B12Congrats.milestone_id.in_(ids), _visible_congrats(u)).group_by(B12Congrats.milestone_id)).all())
+    mine = set(db.scalars(select(B12Congrats.milestone_id).where(B12Congrats.milestone_id.in_(ids), B12Congrats.user_id == u.id)))
+    return [_ms_out(db, m, u, n.get(m.id, 0), m.id in mine) for m in ms]
+
+def _ms_out(db: Session, m: B12Milestone, u: M.User, n: int, did: bool) -> dict:
+    return {"id": m.id, "threshold": m.threshold, "label": f"{m.threshold:,} followers", "at": m.at, "user": who(db, m.user_id),
+            "mine": m.user_id == u.id, "congrats": n, "congratulated": did}
+
+def ms_json(db: Session, m: B12Milestone, u: M.User, full: bool = False) -> dict:
+    n = db.scalar(select(func.count()).select_from(B12Congrats).where(B12Congrats.milestone_id == m.id, _visible_congrats(u))) or 0
+    did = db.scalar(select(B12Congrats.id).where(B12Congrats.milestone_id == m.id, B12Congrats.user_id == u.id).limit(1)) is not None
+    out = _ms_out(db, m, u, n, did)
+    if full:
+        cs = db.scalars(select(B12Congrats).where(B12Congrats.milestone_id == m.id, _visible_congrats(u)).order_by(B12Congrats.at.desc()).limit(100)).all()
+        out["notes"] = [{"id": c.id, "user": who(db, c.user_id), "note": c.note, "at": c.at} for c in cs]
     return out
 
 def progress(db: Session, uid: str) -> dict:
