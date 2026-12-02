@@ -186,7 +186,7 @@ def _rate_settings():
     for b, (pu, pi, win) in WRITE_LIMITS.items():
         if b in ADMIN_KEYS: continue          # edge/react: listed above under their own names
         ku, ki = rate_keys(b); (ul, uh), (il, ih) = rate_range(b); per = f"{win // 60} min" if win < 3600 else f"{win // 3600} h"
-        out += [_s(ku, "global", f"Rate: {b} per person per {per}", "int", pu, True, "R96 write-rate table: over this a person gets 429. Floor/ceiling keep it from being switched off.", min=ul, max=uh),
+        out += [_s(ku, "global", f"Rate: {b} per person per {per}", "int", pu, True, "R96 write-rate table: over this a person gets 429. Floor/ceiling keep it from being switched off. Left at the default, it follows the code's value in later releases.", min=ul, max=uh),
                 _s(ki, "global", f"Rate: {b} per IP per {per}", "int", pi, True, "Many people share one IP (college, office, mobile CGNAT): keep high.", min=il, max=ih)]
     return out
 SETTINGS += _rate_settings()
