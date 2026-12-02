@@ -22,3 +22,8 @@ test('chips use theme tokens (readable in Dark/Black) and section names go throu
   assert.doesNotMatch(chip, /#[0-9A-Fa-f]{3,6}/); assert.match(chip, /backgroundColor: C\.surface/);
   assert.match(src, /catLabel\(c\)/); assert.match(src, /\$t\("app\.components\.ReactionSheet\.cat_joy", "Joy"\)/);
 });
+
+test('the whole reaction sheet uses theme tokens: no hex colour left (Dark/Black readable)', () => {
+  assert.doesNotMatch(src, /#[0-9A-Fa-f]{3,8}\b['"]/);   // the backdrop scrim stays rgba black, which reads on both themes
+  assert.match(src, /placeholderTextColor=\{C\.inkSoft\}/); assert.match(src, /backgroundColor: C\.track, color: C\.ink/);
+});
