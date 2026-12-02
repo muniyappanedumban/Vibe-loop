@@ -4,6 +4,7 @@ import { Tickets } from './support';
 import { feeText, quoteBody, shownRange, type Quote } from './quote';
 import { WINDOWS, hasWindows, winTiles, type Win, type WinReport } from './windows';
 import { NEW_FORMATS, bannerProblem, ctaFor, eventProblem, formatLabel, formatOn } from './adFormats';
+import { BUCKETS, audienceText, bucketStep, type Audience } from './audience';
 import { deviceName, endsHere, sortSessions, type Ses } from './sessions';
 import { GOALS, isGoalResults, canArchive, goalHint, goalLabel, pkgSummary, resultView, type GoalResults, type Pkg } from './goals';
 import { addressProblem, countriesLabel, INDIA_ONLY, notOnlyIndia, indianMobile, isPin, joinAddress, taxIdProblem, type IndianAddress } from './india';
@@ -410,7 +411,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
   const tpl = useLoad(() => api<{ templates: { objective: string; name: string; pricing: string; placements: string[]; targeting: Record<string, unknown> }[] }>('/business/campaigns/templates').catch(() => ({ templates: [] })), []);
   const aud = useLoad(() => api<{ id: string; name: string; targeting: Record<string, unknown> }[]>('/business/audiences').catch(() => []), []);
   const brands = useLoad(() => api<Brand[]>('/business/brands').then(r => r.filter(b => b.status !== 'archived')).catch(() => [] as Brand[]), []);  // Vibe Reach A01 (#490)
-  const [est, setEst] = useState<{ estimate: number | null; atLeast: string | null; note: string } | null>(null);
+  const [est, setEst] = useState<{ estimate: number | null; atLeast: string | null; note: string; audience?: Audience } | null>(null);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD({ ...d, [k]: v });
   const list = (s: string) => s.split(',').map(x => x.trim()).filter(Boolean);
   const budget = Math.round(Number(d.budget) * 100), cap = d.dailyCap ? Math.round(Number(d.dailyCap) * 100) : null;
@@ -464,7 +465,10 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
             <button type="button" className="btn" onClick={() => api<typeof est>('/business/campaigns/estimate', { method: 'POST', body: { targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(setEst).catch(() => setEst({ estimate: null, atLeast: null, note: 'Estimates are not available on this server yet.' }))}>Estimate audience</button>
             <button type="button" className="btn btn--link" onClick={() => { const name = window.prompt('Name this audience'); if (name && name.trim().length >= 2) api('/business/audiences', { method: 'POST', body: { name: name.trim(), targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(aud.reload).catch(() => undefined); }}>Save as audience</button>
           </div>
-          {est ? <p className="small" role="status">{est.estimate != null ? `About ${num(est.estimate)} accounts match today.` : est.atLeast ? `Fewer than ${est.atLeast.replace(/^fewer than /, '')} accounts match — too few to show.` : ''} <span className="muted">{est.note}</span></p> : null}
+          {est ? <div role="status">
+            {est.audience && bucketStep(est.audience) ? <div className="gauge" role="meter" aria-label="Audience size" aria-valuemin={1} aria-valuemax={BUCKETS.length} aria-valuenow={bucketStep(est.audience)!} aria-valuetext={est.audience.bucket}>
+              {BUCKETS.map((b, i) => <i key={b} className={i < bucketStep(est.audience!)! ? 'on' : ''} />)}</div> : null}
+            <p className="small">{audienceText(est.audience) ?? (est.atLeast ? `Fewer than ${est.atLeast.replace(/^fewer than /, '')} accounts match: too few to show.` : est.estimate != null ? `At least ${num(est.estimate)} accounts match today.` : '')} <span className="muted">{est.note}</span></p></div> : null}
         </>}
         {step === 2 && <>
           <Field label="Pricing"><select value={d.pricing} onChange={e => set('pricing', e.target.value)}><option value="cpm">Pay per 1,000 impressions (CPM)</option><option value="fixed">Fixed budget</option></select></Field>

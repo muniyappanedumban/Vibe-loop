@@ -152,3 +152,5 @@ th[aria-sort="ascending"] .th-sort__arrow,th[aria-sort="descending"] .th-sort__a
 .timeline__done{color:var(--text)}.timeline__done::before{background:var(--ok);border-color:var(--ok)!important}.timeline__current{font-weight:600}.timeline__current::before{border-color:var(--brand)!important}
 .timeline__todo{color:var(--muted)}.timeline__stopped{color:var(--bad)}.timeline__stopped::before{background:var(--bad);border-color:var(--bad)!important}
 .inv-more > td{background:color-mix(in srgb,var(--brand) 4%,var(--surface))}
+/* R113 audience gauge: the server's band on its own 9-step scale (never an exact count) */
+.gauge{display:grid;grid-template-columns:repeat(9,1fr);gap:3px;max-width:320px;margin:6px 0}.gauge i{height:8px;border-radius:3px;background:var(--line)}.gauge i.on{background:var(--brand)}

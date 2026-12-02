@@ -145,11 +145,7 @@ export const num = (n: number | null | undefined) => n == null ? '—' : n.toLoc
 /** "2026-12-01T09:00" local input in IST → epoch ms, and back. */
 export const fromIstInput = (v: string) => Date.parse(`${v}:00+05:30`);
 export const toIstInput = (ms: number) => new Date(ms + 5.5 * 3600_000).toISOString().slice(0, 16);
-export function toCsv(rows: Record<string, unknown>[]) {
-  const cols = [...new Set(rows.flatMap(r => Object.keys(r)))];
-  const esc = (v: unknown) => { const s = v == null ? '' : String(v); return /[",\n\r]/.test(s) || /^[=+\-@\t\r]/.test(s) ? `"${s.replace(/^([=+\-@\t\r])/, "'$1").replace(/"/g, '""')}"` : s; };
-  return [cols.join(','), ...rows.map(r => cols.map(c => esc(r[c])).join(','))].join('\n');
-}
+export { toCsv } from './csv';   // moved to a pure module (vibeloop5 follow-up), tested in test/csv.test.ts
 
 /** Upload one image/video through the shared media pipeline (/media: type sniffing, size limits, safety scan, EXIF/GPS strip). */
 export async function uploadMedia(file: File): Promise<{ id: string; url: string; kind: string }> {
