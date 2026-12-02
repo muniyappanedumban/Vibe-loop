@@ -1,6 +1,6 @@
 // R110 key layouts: Stage, Tiles and Aura draw their own Glow tab bar and backdrop; switching a design off restores today exactly.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { barFor, ambientFor, cardLook, bubbleLook, headerLook } from '../src/theme/designLook';
+import { barFor, ambientFor, cardLook, bubbleLook, headerLook, avatarLook } from '../src/theme/designLook';
 import { motionStyle } from '../src/theme/designMotion';
 import { authLook } from '../src/theme/authLook';
 test('every design has its own bar (Saffron, Clean light, Midnight added by vibeloop4, R110); no design = today\'s bar', () => {
@@ -43,4 +43,11 @@ test('Hush tab bar follows the same design key (vibeloop1 R110); no design = tod
   assert.match(s, /const bar = barFor\(design\(\)\);\n  if \(bar\) return <DesignTabBar kind=\{bar\} accent=\{CC\.teal\}/);
   assert.match(s, /iconEl: \(color: string, size: number\) => <ChatIcon/); assert.match(s, /badge: \(r\.name === 'Chats'/);
   assert.match(s, /focused: on/); assert.match(s, /const on = state\.routes\[state\.index\]\?\.key === r\.key/);
+});
+
+test('avatars: Saffron rounded squares with a saffron ring, Midnight circles with a cyan ring; today and the others unchanged', () => {
+  for (const d of [null, undefined, 'stage', 'tiles', 'aura', 'clean'] as any[]) assert.equal(avatarLook(d, 40), null);
+  assert.deepEqual(avatarLook('saffron', 40), { radius: 11, ring: '#C2410C' }); assert.deepEqual(avatarLook('midnight', 40), { radius: 20, ring: '#22D3EE' });
+  const ui = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8');
+  assert.match(ui, /const rad = al \? al\.radius : size \/ 2;/); assert.equal((ui.match(/borderRadius: al \? rad : size/g) ?? []).length, 2);
 });
