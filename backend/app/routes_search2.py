@@ -37,6 +37,14 @@ def has_trgm(db: Session) -> bool:
         _trgm[key] = bool(db.execute(text("select 1 from pg_extension where extname = 'pg_trgm'")).first())
     return _trgm[key]
 
+def esc(s: str) -> str:
+    """For LIKE: the user's % _ and \\ are plain characters, not wildcards (use with escape="\\")."""
+    return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def lk(s: str) -> str: return f"%{esc(s)}%"
+
+
 def norm(q: str) -> str: return " ".join(q.strip().lower().split())[:60]
 def tag_norm(t: str) -> str: return t.strip().lstrip("#").lower()
 
@@ -57,9 +65,9 @@ def open_to(u: M.User):
 def people(db: Session, u: M.User, q: str, limit: int) -> list[M.User]:
     from .leaving import leaving
     from .leaving import away_sql
-    hide = {u.id}; like = f"%{q}%"
+    hide = {u.id}; like = lk(q)
     handle = func.lower(M.User.handle); name = func.lower(M.User.name)
-    match = or_(handle.like(like), name.like(like))
+    match = or_(handle.like(like, escape="\\"), name.like(like, escape="\\"))
     order = [M.User.handle]
     if has_trgm(db):
         sim = func.greatest(func.similarity(handle, q), func.similarity(name, q))
@@ -104,7 +112,7 @@ def tags(db: Session, u: M.User, q: str, limit: int) -> list[dict]:
     from .leaving import away_sql
     elem = func.lower(func.ltrim(func.jsonb_array_elements_text(cast(M.Post.tags, JSONB)), "#")).label("tag")
     sub = select(elem, M.Post.author_id).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", M.Post.author_id.in_(open_to(u))).subquery()  # noqa: E712
-    match = sub.c.tag.like(f"%{t}%")
+    match = sub.c.tag.like(lk(t), escape="\\")
     fuzzy = has_trgm(db)
     if fuzzy: match = or_(match, func.similarity(sub.c.tag, t) > SIM)  # "travle" → #travel
     cols = [sub.c.tag, func.count()] + ([func.max(func.similarity(sub.c.tag, t))] if fuzzy else [])
@@ -130,7 +138,7 @@ def tag_posts(db: Session, u: M.User, tag: str, limit: int) -> list[M.Post]:
     t = tag_norm(tag)
     from .leaving import away_sql
     cands = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), away_sql(M.Post.author_id, u.id), M.Post.author_id.in_(open_to(u)),  # noqa: E712
-                                            or_(func.lower(cast(M.Post.tags, Text)).like(f'%"{t}"%'), func.lower(cast(M.Post.tags, Text)).like(f'%"#{t}"%')))
+                                            or_(func.lower(cast(M.Post.tags, Text)).like(f'%"{esc(t)}"%', escape="\\"), func.lower(cast(M.Post.tags, Text)).like(f'%"#{esc(t)}"%', escape="\\")))
                         .order_by(M.Post.at.desc()).limit(limit * 3)).all()
     from .content_prefs import active, post_blocked
     prefs = active(db, u, "glow")
@@ -142,7 +150,7 @@ def text_posts(db: Session, u: M.User, q: str, limit: int) -> list[M.Post]:
     """Posts whose caption matches q (substring, or trigram-close when pg_trgm is on). Visibility via can_see()."""
     from .leaving import away_sql
     body = func.lower(M.Post.text)
-    match = body.like(f"%{q}%"); order = [M.Post.at.desc()]
+    match = body.like(lk(q), escape="\\"); order = [M.Post.at.desc()]
     if has_trgm(db) and len(q) >= 4:
         sim = func.word_similarity(q, body)  # best-matching word inside the caption, so typos in one word still hit
         match = or_(match, sim > 0.5); order = [sim.desc(), M.Post.at.desc()]
@@ -156,16 +164,16 @@ def text_posts(db: Session, u: M.User, q: str, limit: int) -> list[M.Post]:
 
 def loops(db: Session, u: M.User, q: str, limit: int) -> list[M.Loop]:
     """A released Loop: its title, template and owner. Nothing of the drafts."""
-    like = f"%{q}%"; title = func.lower(M.Loop.title)
-    match = title.like(like)
+    like = lk(q); title = func.lower(M.Loop.title)
+    match = title.like(like, escape="\\")
     if has_trgm(db): match = or_(match, func.similarity(title, q) > SIM)
     return db.scalars(select(M.Loop).where(M.Loop.status == "released", M.Loop.owner_id.in_(open_to(u)), match).order_by(M.Loop.opened_at.desc()).limit(limit)).all()
 
 
 def hoods(db: Session, q: str, limit: int, uid: str) -> list[M.Town]:
     """A closed Hood is found by its members only; with the invite code one joins it without searching."""
-    like = f"%{q}%"; name = func.lower(M.Town.name)
-    match = or_(name.like(like), func.lower(M.Town.about).like(like))
+    like = lk(q); name = func.lower(M.Town.name)
+    match = or_(name.like(like, escape="\\"), func.lower(M.Town.about).like(like, escape="\\"))
     if has_trgm(db): match = or_(match, func.similarity(name, q) > SIM)
     return db.scalars(select(M.Town).where(M.Town.suspended == False, or_(M.Town.open == True, M.Town.id.in_(select(M.TownMember.town_id).where(M.TownMember.user_id == uid))), match).order_by(M.Town.open.desc(), M.Town.name).limit(limit)).all()  # noqa: E712
 
