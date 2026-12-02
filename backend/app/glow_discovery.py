@@ -231,7 +231,7 @@ def discovery_reset(b: ResetIn, u: M.User = Depends(current_user), db: Session =
     _on(feature(db, u, "discoveryReset")); allowed = settings(db)["reset"]["scopes"]
     want = [s for s in SCOPES if s in allowed] if b.scope == "all" else [b.scope]
     if not want or any(s not in allowed for s in want): raise HTTPException(400, f"Allowed: {', '.join(allowed) or 'none'}")
-    from .private_account import fresh; fresh(db, u)   # the whole row (settings AND social) read anew under the lock before either is rewritten (profile_lock)
+    from .private_account import fresh, fresh_settings; fresh_settings(db, u); fresh(db, u)   # settings lock first (settings_lock), then the whole row (social too) read anew under it (profile_lock)
     done = []
     if "history" in want:
         from . import ranking as RK
