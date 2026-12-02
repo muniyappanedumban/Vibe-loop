@@ -20,5 +20,5 @@ test('move swaps neighbours and stops at the ends', () => {
 test('the tab bar uses the rules in both looks and keeps the focused tab by key', () => {
   const s = readFileSync(new URL('../src/navigation/TabBar.tsx', import.meta.url), 'utf8');
   assert.match(s, /arrange\(state\.routes\.map\(r => r\.name\), prefs, editOn\)/); assert.doesNotMatch(s, /state\.routes\.map\(\(r, i\)/);
-  assert.equal((s.match(/state\.routes\[state\.index\]\?\.key === r\.key/g) ?? []).length, 2);
+  assert.equal((s.match(/state\.routes\[state\.index\]\?\.key === r\.key/g) ?? []).length, 3);   // today's two bars + the design bar (R110, CHANGED_EXPECTATIONS)
 });

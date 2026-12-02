@@ -13,5 +13,5 @@ test('design off = today exactly: no bar, no backdrop, no card shape, today\'s m
 });
 test('the tab bar and the screen read the design', () => {
   assert.match(readFileSync(new URL('../src/navigation/TabBar.tsx', import.meta.url), 'utf8'), /const bar = barFor\(design\(\)\)/);
-  const ui = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8'); assert.match(ui, /ambientFor\(dsg, isDark\(\)\)/); assert.match(ui, /dsg === 'tiles' && pad/);
+  const ui = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8'); assert.match(ui, /ambientFor\(dsg, isDark\(\)\)/); assert.match(ui, /dsg === 'tiles' && \{ paddingRight: \(pad \? S\.lg \+ 4 : 0\) \+ 64 \}/);
 });
