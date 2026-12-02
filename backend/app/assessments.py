@@ -88,6 +88,8 @@ staff = APIRouter(tags=["assessments-admin"])
 def _finish(db: Session, a: AssessmentAttempt, now: int) -> None:
     ids = [x["id"] for x in a.items]
     key = {i: _right(e) for i, e in db.execute(select(AssessmentItem.id, AssessmentItem.answer_enc).where(AssessmentItem.id.in_(ids or [""]))).all()}
+    if lost := [i for i, k in key.items() if k is None]:
+        import logging; logging.getLogger("vibeloop.assess").error("assessment answers unreadable (MASTER_KEY rotation?): %d items, e.g. %s", len(lost), lost[0])
     right = sum(1 for x in a.items if x.get("pick") is not None and key.get(x["id"]) is not None and int(x["pick"]) == key[x["id"]])
     a.score = round(100 * right / max(1, len(a.items))); a.finished_at = min(now, a.expires_at)
 
