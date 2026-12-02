@@ -14,7 +14,7 @@ const label = (w: Who) => ({ everyone: 'Everyone', friends: 'Friends', nobody: '
 export function PrivacyCheckup({ navigation }: any) {
   const { toast, show } = useCToast(); const [s, setS] = useState<any>(null); const [mfa, setMfa] = useState<any>(null); const [sess, setSess] = useState<number | null>(null);
   const [blocked, setBlocked] = useState<number | null>(null); const [err, setErr] = useState<string | null>(null);
-  // EM-14-006 Vibe Shield (dendo-01's GET /me/shield): when the server has it, show its scored checks for Glow + Hush
+  // EM-14-006 Vibe Shield (the server's GET /me/shield): when the server has it, show its scored checks for Glow + Hush
   // (same screen, no second checkup); the six local checks below stay as the fallback for older servers.
   const [shield, setShield] = useState<{ score: number; items: { id: string; status: 'ok' | 'warn' | 'risk'; title: string; why: string; action?: { route: string }; dismissed?: boolean }[] } | null>(null);
   useEffect(() => { if (online()) call<any>('GET', '/me/shield').then(setShield).catch(() => setShield(null)); }, []);

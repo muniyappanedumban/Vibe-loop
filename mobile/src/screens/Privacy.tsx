@@ -61,7 +61,7 @@ export function DeleteAccount({ navigation }: any) {
   );
 }
 
-/** EM-17-044 Take a break: temporary deactivation (dendo-01's POST /me/deactivate). Signing in again brings it back. */
+/** EM-17-044 Take a break: temporary deactivation (the server's POST /me/deactivate). Signing in again brings it back. */
 export function DeactivateAccount({ navigation }: any) {
   const canDeactivate = useConfig(c => canServer(c.cfg, 'deactivate'));
   const { toast, show } = useToast(); const [confirm, setConfirm] = useState(''); const [secret, setSecret] = useState(''); const [need, setNeed] = useState(false); const [busy, setBusy] = useState(false);

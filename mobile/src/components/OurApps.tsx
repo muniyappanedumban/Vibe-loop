@@ -1,4 +1,4 @@
-// "Our apps" (Dendo, NXA Ride, …) — server-driven: GET /apps/family?platform=… decides whether anything shows, where
+// "Our apps" (sister apps) — server-driven: GET /apps/family?platform=… decides whether anything shows, where
 // (home section, a top-bar icon that opens a sheet, or both), the style (cards or an icon grid), labels, logos and links.
 // Tapping an app tries its app link first (myapp:// or intent://) so an installed app opens directly; if that fails the
 // store opens (Google Play on Android, App Store on iPhone) or the web link. Nothing renders when the server says off.

@@ -50,7 +50,7 @@ test('the vault tab counts as the vault screen it shows', () => {
   assert.match(app, /VaultTab: gate\('HushVault', HushVault\)/);   // and Screen Switches for HushVault cover the tab too
   assert.match(app.match(/^const trackRoute.*$/m)![0], /canonicalTab\(/);
 });
-// lib/quietRules.ts comes with fix/web-url-allowlist-dendo-80; until it is merged this is shown as skipped, not passed.
+// lib/quietRules.ts comes with the web-url-allowlist fix; until it is merged this is shown as skipped, not passed.
 const quiet = join(root, 'src/lib/quietRules.ts');
 test('nothing may cover the vault tab: its name is one the quiet rules know', { skip: !existsSync(quiet) && 'lib/quietRules.ts not merged yet' }, async () => {
   const { SENSITIVE } = await import(pathToFileURL(quiet).href);

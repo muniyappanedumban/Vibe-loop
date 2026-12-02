@@ -1,4 +1,4 @@
-// Sign-up bot check (dendo-01 #257, admin setting security.signupBotCheck, off by default).
+// Sign-up bot check (server lane #257, admin setting security.signupBotCheck, off by default).
 // GET /auth/challenge → {required, id, salt, bits, exp, sig}; when required, find an integer nonce so that
 // sha256(salt + ":" + nonce) has at least `bits` leading zero bits, and send it as `bot` with the sign-up.
 // Pure-JS SHA-256 (no native module); yields to the UI every few thousand tries.

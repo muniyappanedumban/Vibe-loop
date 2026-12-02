@@ -2,7 +2,7 @@ import { authLook } from '../theme/authLook';
 import { design } from '../theme/designs';
 import { t as $t } from '../lib/config';
 import { DUR } from '../theme/motionTokens';
-// First-run: a branded loading screen, then 3 swipeable intro slides (Glow · Hush · A product of Dendo) → Sign in.
+// First-run: a branded loading screen, then 3 swipeable intro slides (Glow · Hush · Made in India) → Sign in.
 import { useReduceMotion } from '../lib/motion';
 import { MotionArt } from '../components/MotionArt';
 import React, { useEffect, useRef, useState } from 'react';
@@ -43,8 +43,8 @@ const SLIDES = [
     points: [['image', 'Photos & 1-minute videos'], ['spark', 'Lenses, captions & auto edit'], ['users', 'Follow creators, collab & vouch']] },
   { key: 'hush', tag: 'HUSH', title: 'Talk freely.', accent: 'Keep it hush.', body: 'Chats, voice notes, calls, Moods and Hoods — one @ID, no phone number needed.',
     points: [['chat', 'Live chat with blue ticks & typing'], ['mic', 'Voice & face calls, voice notes'], ['shield', 'Chat locks & privacy controls']] },
-  { key: 'dendo', tag: 'DENDO', title: 'One app.', accent: 'Two vibes.', body: 'Switch between Glow and Hush with one tap. Built with care in India.',
-    points: [['loops', 'Up to 5 accounts, one switch'], ['globe', 'Your language, your region'], ['star', 'A product of Dendo']] },
+  { key: 'india', tag: 'VIBELOOP', title: 'One app.', accent: 'Two vibes.', body: 'Switch between Glow and Hush with one tap. Built with care in India.',
+    points: [['loops', 'Up to 5 accounts, one switch'], ['globe', 'Your language, your region'], ['star', 'Made in India']] },
 ] as const;
 
 function Art({ k }: { k: string }) {
@@ -68,7 +68,7 @@ function Art({ k }: { k: string }) {
       <Logo size={96} />
       <Text style={{ color: '#fff', fontWeight: '700', fontSize: 30, letterSpacing: -1, marginTop: 16 }}>{$t("app.screens.Onboarding.vibeloop", "vibeloop")}</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)' }}>
-        <Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '700' }}>{$t("app.screens.Onboarding.a_product_of", "A product of")}</Text><Text style={{ color: C.lime, fontWeight: '700', letterSpacing: 1 }}>{$t("app.screens.Onboarding.dendo", "DENDO")}</Text>
+        <Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '700' }}>{$t("app.screens.Onboarding.made_in", "Made in")}</Text><Text style={{ color: C.lime, fontWeight: '700', letterSpacing: 1 }}>{$t("app.screens.Onboarding.india", "INDIA")}</Text>
       </View>
       <Text style={{ color: 'rgba(255,255,255,0.55)', fontWeight: '600', fontSize: 12, marginTop: 10 }}>{MADE_BY.crafted}</Text>
     </View>);
