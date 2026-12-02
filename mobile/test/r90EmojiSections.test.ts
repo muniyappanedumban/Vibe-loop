@@ -27,3 +27,7 @@ test('the whole reaction sheet uses theme tokens: no hex colour left (Dark/Black
   assert.doesNotMatch(src, /#[0-9A-Fa-f]{3,8}\b['"]/);   // the backdrop scrim stays rgba black, which reads on both themes
   assert.match(src, /placeholderTextColor=\{C\.inkSoft\}/); assert.match(src, /backgroundColor: C\.track, color: C\.ink/);
 });
+
+test('the search box and section chips keep their height above the long list (R94 shot 2 Dec: both were squashed)', () => {
+  assert.match(src, /flexGrow: 0, flexShrink: 0, minHeight: 36/); assert.match(src, /search: \{ height: 44, flexShrink: 0,/);
+});

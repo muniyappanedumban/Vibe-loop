@@ -21,7 +21,7 @@ export function ReactionSheet({ kind, open, onClose, onPick }: { kind: 'vibe' | 
         <View style={s.grab} />
         <Text style={s.title}>{kind === 'vibe' ? 'VibeMoji' : 'BubbleMoji'} · {list.length}</Text>
         <TextInput value={q} onChangeText={setQ} placeholder={$t("app.components.ReactionSheet.search_1000_reactions", "Search 1000 reactions")} placeholderTextColor={C.inkSoft} style={s.search} />
-        {sectionsOn ? <FlatList horizontal data={['All', ...cats]} keyExtractor={c => c} showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginBottom: 10 }} contentContainerStyle={{ gap: 6 }}
+        {sectionsOn ? <FlatList horizontal data={['All', ...cats]} keyExtractor={c => c} showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0, minHeight: 36, marginBottom: 10 }} contentContainerStyle={{ gap: 6 }}
           renderItem={({ item: c }) => <Pressable accessibilityRole="button" accessibilityState={{ selected: cat === c }} onPress={() => setCat(c)} style={[s.chip, cat === c && s.chipOn]}><Text style={{ fontWeight: '700', color: cat === c ? C.white : C.ink }}>{c === 'All' ? $t("app.components.ReactionSheet.all", "All") : catLabel(c)}</Text></Pressable>} /> : null}
         <FlatList data={list} numColumns={7} keyExtractor={m => String(m.id)} initialNumToRender={70} windowSize={5} columnWrapperStyle={{ gap: 6 }} contentContainerStyle={{ gap: 6, paddingBottom: 30 }}
           renderItem={({ item }) => (
@@ -46,6 +46,6 @@ const s = StyleSheet.create({
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '62%', backgroundColor: C.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 16 },
   grab: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: C.line, marginBottom: 10 },
   title: { fontWeight: '700', fontSize: 17, marginBottom: 8, color: C.ink },
-  search: { height: 44, borderRadius: 14, backgroundColor: C.track, color: C.ink, paddingHorizontal: 14, marginBottom: 10, fontWeight: '600' },
+  search: { height: 44, flexShrink: 0, borderRadius: 14, backgroundColor: C.track, color: C.ink, paddingHorizontal: 14, marginBottom: 10, fontWeight: '600' },
   cell: { flex: 1, maxWidth: '14.28%', aspectRatio: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 12, backgroundColor: C.bg },
 });
