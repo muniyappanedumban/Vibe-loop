@@ -105,3 +105,29 @@ def test_multi_device_cap_and_fan_out(client, admin):
     assert set(q) == {dev_id(hs[0]), dev_id(hs[1])}                       # a sender sees every device to fan out to
     assert client.delete(f"/me/sessions/{dev_id(hs[1])}", headers=hs[0]).status_code == 200
     assert client.post("/e2ee/keys/upload", json={"device_keys": keys("usr_riya", dev_id(hs[2]), 2)}, headers=hs[2]).status_code == 200
+
+
+def test_multi_device_cap_two_sign_ins_at_once(client, admin):
+    """PG only (row locks): one keyed device, cap 2, two new sign-ins upload at the same moment -> exactly one gets the place.
+    Each is held inside the count (a slowed _live) so that without the user-row lock both would see 1 device and both insert."""
+    import threading, time, pytest
+    from app import routes_sealed as RS
+    from app.db import engine
+    if engine.dialect.name != "postgresql": pytest.skip("row locks need Postgres")
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"sealed": True}, "limits": {"maxDevices": 2}}).status_code == 200
+    first, h1, h2 = (login(client, "riya@vibeloop.app") for _ in range(3))
+    assert client.post("/e2ee/keys/upload", json={"device_keys": keys("usr_riya", dev_id(first), 0)}, headers=first).status_code == 200
+    real, gate, codes = RS._live, threading.Barrier(2), []
+    def slow(db, uid, dev): r = real(db, uid, dev); time.sleep(0.5); return r
+    def go(h, tag):
+        from fastapi import HTTPException
+        with SessionLocal() as db:
+            u = db.get(M.User, "usr_riya"); gate.wait()
+            try: RS.upload(RS.UploadIn(device_keys=keys("usr_riya", dev_id(h), tag)), u, dev_id(h), db); codes.append(200)
+            except HTTPException as e: codes.append(e.status_code)
+    RS._live = slow
+    try:
+        ts = [threading.Thread(target=go, args=(h, i)) for i, h in ((h1, 1), (h2, 2))]; [t.start() for t in ts]; [t.join(30) for t in ts]
+    finally: RS._live = real
+    assert sorted(codes) == [200, 409], codes
+    with SessionLocal() as db: assert db.query(RS.SealedDevice).filter_by(user_id="usr_riya").count() == 2
