@@ -46,6 +46,9 @@ import * as Speech from 'expo-speech';
 import * as Clipboard from 'expo-clipboard';
 import { polish, phrasebook } from '../textTools';
 import { useFeature as useFlag } from '../../lib/config';
+import { sealedSupported, sealedReadyFor, startSealed, decideDevice, NewDeviceError, type PendingDevice } from '../sealed/machine';
+import { unverifiedSenderNote } from '../keyPins';
+import { INK_ON_LIGHT } from '../../theme/tokens';
 import { suggest as hinglish, apply as applyHinglish } from '../../lib/hinglish';
 import * as Location from 'expo-location';
 import { Share } from 'react-native';
@@ -215,15 +218,24 @@ export function ChatRoom({ navigation, route }: any) {
   const onScroll = (e: any) => { const n = e.nativeEvent; pos.y = n.contentOffset.y; pos.view = n.layoutMeasurement.height; pos.atEnd = n.contentSize.height - pos.y - pos.view < 120; const far = n.contentSize.height - pos.y - pos.view > pos.view; setJump(j => (j === far ? j : far)); if (pos.drag && pos.y < 80) { pos.drag = false; loadOlder(); } };
   const onSize = (_: number, h: number) => { if (pos.hold != null) { const y = keepPlace(pos.y, pos.hold, h); pos.hold = null; scroll.current?.scrollTo({ y, animated: false }); } else if (pos.atEnd) scroll.current?.scrollToEnd({ animated: false }); pos.h = h; };
   const myKey = useMyKey(!!e2eeOn);
+  // R23 Sealed v3 (Megolm, audited engine): admin `sealed` (+ `sealedGroups` for groups), a sealed conversation, and an engine that runs here.
+  const sealedOn = useConfig(x => x.cfg.features.sealed === true); const sealedGroupsOn = useConfig(x => (x.cfg.features as any).sealedGroups === true);
+  const v3 = !!(sealedOn && c?.e2ee && (!c?.group || sealedGroupsOn) && sealedSupported());
+  const [v3Ready, setV3Ready] = useState(false); const [newDevs, setNewDevs] = useState<PendingDevice[]>([]);
+  useEffect(() => { if (!v3) return; const me = useSession.getState().activeId ?? '', tok = useSession.getState().token ?? '';
+    (sealedReadyFor(me) ? Promise.resolve(true) : startSealed(me, tok)).then(ok => setV3Ready(!!ok)).catch(() => setV3Ready(false)); }, [v3]);
   if (!c) return <CScreen><CHeader title={$t("app.chat.screens.Chats.hush", "Hush")} /><Text style={ct.small}>{$t("app.chat.screens.Chats.loading", "Loading…")}</Text></CScreen>;
   if (c.locked && lockOn && !unlocked) return <LockGate onOpen={() => setUnlocked(true)} title={c.title} />;
   const theme = BUBBLE_THEMES[c.theme ?? hp.bubbleTheme] ?? BUBBLE_THEMES.aqua;
   const run = async (fn: () => Promise<any>, ok?: string) => { try { await fn(); if (ok) show(ok); } catch (e: any) { show(e.message, true); } };
   // Sealed chat: every plain text send (replies, scheduled, slash results) goes through E2EE — never silently as plaintext.
-  const sealed = !!(e2eeOn && c.e2ee && !c.group);
+  const sealed = !!(e2eeOn && c.e2ee && !c.group) || v3;
   const said = { on: !!e2eeOn, group: !!c.group, server: c.e2ee === true, key: myKey };   // words only; never decides how a message is sent
   const sendText = async (text: string, meta: { replyTo?: string; sendAt?: number } = {}) => {
     if (!sealed) { const u = urgentNext; const q = silentOn && silentNext && !u; setUrgentNext(false); setSilentNext(false); return chat.send(id, { text, ...meta, ...(expSec ? { expireAfterSec: expSec } : {}), ...(u ? { urgent: true } : {}), ...(q ? { silent: true } : {}) }); }
+    if (v3) { if (!v3Ready) throw new Error('Secure chat is still starting on this device — try again in a moment');
+      try { await chat.sendSealed(id, text, meta); setNewDevs([]); } catch (e) { if (e instanceof NewDeviceError) { setNewDevs(e.devices); throw new Error(e.message); } throw e; }
+      return; }
     const r = await chat.sendEncrypted(id, c.members[0].id, text, meta);
     if (r.keyChanged) show(keyChangedWarning(c.members[0].name), true);
     if (r.keyChanged) setKeyTurn(x => x + 1);   // motion: the key icon turns
@@ -392,6 +404,13 @@ export function ChatRoom({ navigation, route }: any) {
             </View></CollapsibleSection>
           </View>) : null}</Mo>
         <Text style={[ct.small, { textAlign: 'center', marginBottom: S.xs }]}>{chatWords(said)}</Text>
+        {v3 && newDevs.length ? <View style={{ backgroundColor: CC.sunSoft, borderRadius: 12, padding: 10, marginBottom: 6 }} accessibilityRole="alert">
+          <Text style={{ fontWeight: '700', color: INK_ON_LIGHT }}>{$t("app.chat.screens.Chats.new_device_check", "Someone in this chat has a new device. Check it before sending.")}</Text>
+          {newDevs.map(d => <View key={d.userId + d.deviceId} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginTop: 6 }}>
+            <Text style={{ flex: 1, color: INK_ON_LIGHT }} numberOfLines={2}>{`${d.name || d.deviceId} · ${(d.key ?? '').replace(/[^A-Za-z0-9]/g, '').slice(0, 24).match(/.{1,4}/g)?.join(' ') ?? ''}`}</Text>
+            <Pressable accessibilityRole="button" onPress={() => decideDevice(d.userId, d.deviceId, true).then(() => setNewDevs(x => x.filter(y => y !== d)))} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: S.sm }}><Text style={{ color: CC.teal, fontWeight: '700' }}>{$t("app.chat.screens.Chats.approve", "Approve")}</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={() => decideDevice(d.userId, d.deviceId, false).then(() => setNewDevs(x => x.filter(y => y !== d)))} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: S.sm }}><Text style={{ color: CC.coral, fontWeight: '700' }}>{$t("app.chat.screens.Chats.block", "Block")}</Text></Pressable>
+          </View>)}</View> : null}
         <View style={s.composer}>
           <Pressable accessibilityRole="button" onPress={() => setAttach(!attach)} style={s.round} accessibilityLabel={$t("app.chat.screens.Chats.attach", "Attach")}><ChatIcon name="plus" size={20} color={CC.ink} /></Pressable>
           {mode !== 'poll' ? <TextInput value={txt} onChangeText={onType} keyboardAppearance={keyboardLook('chat')} placeholder={voice.on ? 'Recording… release to send' : c.request && msgs.some(m => m.from === 'me') ? 'Waiting for them to accept…' : 'Message'} placeholderTextColor="#94A9AD" style={[s.input, { fontSize: 15 * fs }]} multiline={!hp.enterToSend} returnKeyType={hp.enterToSend ? 'send' : 'default'} blurOnSubmit={false} onSubmitEditing={hp.enterToSend ? () => { if (txt.trim()) send(); } : undefined} accessibilityLabel={$t("app.chat.screens.Chats.message", "Message")} /> : <View style={{ flex: 1 }} />}
@@ -487,6 +506,7 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
       </Mo>
       <View style={{ flexDirection: 'row', gap: S.xs, marginTop: 2, alignItems: 'center' }}>
         {msg.starred ? <Fx on={moStar} kind="pop" changesOnly trigger={msg.starred}><ChatIcon name="star" size={11} color={CC.sun} /></Fx> : null}{msg.pinned ? <ChatIcon name="pin" size={11} color={CC.teal} /> : null}{msg.expiresAt ? <ChatIcon name="fade" size={11} color={CC.aqua} /> : null}
+        {msg.unverified ? <Text style={[ct.small, { fontSize: 10, color: CC.coral }]}>{unverifiedSenderNote(name || 'this person')}</Text> : null}
         {(() => { const t = <Text style={[ct.small, { fontSize: 10 }]}>{msg.pending ? 'Pending · sends when online' : msg.sendAt && msg.sendAt > Date.now() ? `Scheduled ${when(msg.sendAt)}` : when(msg.at)}</Text>; return msg.pending ? <Mo motionKey="hush.r72_hush_messages_pending_clock_tick">{t}</Mo> : t; })()}<Mo motionKey="hush.r72_hush_messages_edited_label_fade" trigger={msg.edited}>{msg.edited ? <Text style={[ct.small, { fontSize: 10 }]}> · edited</Text> : null}</Mo>{msg.silent ? <Text style={[ct.small, { fontSize: 10 }]} accessibilityLabel={$t("app.chat.screens.Chats.sent_silently", "Sent silently")}> · 🔕</Text> : null}{me && msg.status ? <Fx on={moRead} kind="pop" changesOnly trigger={msg.status}><Text accessibilityLabel={`Message ${msg.status}`} style={{ fontSize: 11, fontWeight: '700', color: msg.status === 'read' ? '#2B8CFF' : CC.inkSoft }}>{msg.status === 'sent' ? '✓' : '✓✓'}</Text></Fx> : null}
       </View>
     </View>

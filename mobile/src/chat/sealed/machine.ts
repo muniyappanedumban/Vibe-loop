@@ -63,6 +63,9 @@ export async function syncSealed(): Promise<void> {
   await pump();
 }
 
+/** Started for this account? (the chat screen starts it once per account) */
+export const sealedReadyFor = (userId: string) => !!machine && machine.userId?.toString?.() === MX(userId);
+
 export function stopSealed() { machine?.close?.(); machine = null; since = ''; }
 
 const MX = (uid: string) => `@${uid}:vibeloop`;
