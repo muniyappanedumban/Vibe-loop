@@ -198,7 +198,7 @@ def _relation(db: Session, u: M.User, t: M.User) -> dict:
     from .serial import creator_json
     from .v2common import followed_by, friends_of
     mine = followed_by(db, u.id)
-    ids = db.scalars(select(M.Edge.user_id).where(M.Edge.kind == "follow", M.Edge.target == t.id, M.Edge.user_id.in_(mine), M.Edge.user_id.not_in(blocked_ids(db, u)))).all()
+    ids = db.scalars(select(M.Edge.user_id).where(M.Edge.kind == "follow", M.Edge.target == t.id, M.Edge.user_id.in_(mine), __import__("app.leaving", fromlist=["blocked_sql"]).blocked_sql(M.Edge.user_id, u.id))).all()
     from .leaving import away_ids, leaving
     sample = [x for x in db.scalars(select(M.User).where(M.User.id.in_(ids[:20]), M.User.suspended == False)) if not leaving(x)][:3] if ids else []  # noqa: E712
     from .v2common import photo_friends
@@ -239,13 +239,13 @@ def user_posts(uid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(curre
 def search(q: str = Query(..., min_length=1, max_length=60), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Glow Seek: people (name/handle/city/bio) and Drops (caption/mood/interest/place/tags) the caller may see."""
     from .serial import creator_json
-    like = f"%{q.strip().lower()}%"; hide = blocked_ids(db, u)
+    like = f"%{q.strip().lower()}%"; hide = __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, u.id)
     users = db.scalars(select(M.User).where(M.User.suspended == False, M.User.id != u.id,  # noqa: E712
         func.lower(M.User.name).like(like) | func.lower(M.User.handle).like(like) | func.lower(func.coalesce(M.User.city, "")).like(like) | func.lower(func.coalesce(M.User.bio, "")).like(like)).limit(20)).all()
     from .leaving import leaving
-    users = [x for x in users if x.id not in hide and not leaving(x)]
+    hide.load(x.id for x in users); users = [x for x in users if x.id not in hide and not leaving(x)]
     fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([x.id for x in users])).group_by(M.Edge.target)).all()) if users else {}
-    posts = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.author_id.not_in(hide or {""}),  # noqa: E712
+    posts = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), __import__("app.leaving", fromlist=["blocked_sql"]).blocked_sql(M.Post.author_id, u.id),  # noqa: E712
         func.lower(M.Post.text).like(like) | func.lower(M.Post.mood).like(like) | func.lower(M.Post.interest).like(like) | func.lower(func.coalesce(M.Post.place, "")).like(like)).order_by(M.Post.at.desc()).limit(40)).all()
     posts = [p for p in posts if can_see(db, p, u)][:20]
     from .v2common import photo_friends

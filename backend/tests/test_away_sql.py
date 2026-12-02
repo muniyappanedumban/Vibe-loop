@@ -146,11 +146,12 @@ def test_single_post_and_profile_are_404(client, world2, who):
     assert client.get(f"/posts/p_{OPEN}/comments", headers=world2).status_code == 200
 
 
-HOT_BLOCKED = ["routes_ranking", "glow_visible", "blink_rule", "media_scope", "routes_duet", "routes_pro_profile"]
+HOT_BLOCKED = ["routes_ranking", "glow_visible", "blink_rule", "media_scope", "routes_duet", "routes_pro_profile", "routes_soc_originals", "routes_micro", "routes_feed",
+               "routes_live_schedule", "routes_channels", "routes_places", "post_insights", "routes_blink_stickers", "public_groups"]
 
 
 @pytest.mark.parametrize("mod", HOT_BLOCKED)
 def test_hot_modules_never_read_the_whole_blocked_set(mod):
     import pathlib
     src = pathlib.Path(__import__(f"app.{mod}", fromlist=["x"]).__file__).read_text()
-    assert "blocked_ids(" not in src, f"app/{mod}.py still calls blocked_ids()"
+    assert "blocked_ids(" not in src.replace("def blocked_ids(", ""), f"app/{mod}.py still calls blocked_ids()"   # routes_feed still defines it for the rest

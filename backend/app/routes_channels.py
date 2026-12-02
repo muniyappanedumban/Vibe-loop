@@ -85,8 +85,7 @@ def discover(q: str | None = Query(None, max_length=60), cursor: int = Query(0, 
     from .routes_feed import blocked_ids
     qy = select(HushChannel).where(HushChannel.public == True, HushChannel.suspended == False)  # noqa: E712
     if q and q.strip(): qy = qy.where(or_(HushChannel.name.ilike(f"%{q.strip()}%"), HushChannel.about.ilike(f"%{q.strip()}%")))
-    bl = blocked_ids(db, u)
-    if bl: qy = qy.where(HushChannel.owner_id.notin_(bl))
+    qy = qy.where(__import__("app.leaving", fromlist=["blocked_sql"]).blocked_sql(HushChannel.owner_id, u.id))
     rows = db.scalars(qy.order_by(HushChannel.subscribers.desc(), HushChannel.at.desc()).offset(cursor).limit(PAGE + 1)).all()
     subs = {s.channel_id: s for s in db.scalars(select(ChannelSub).where(ChannelSub.user_id == u.id, ChannelSub.channel_id.in_([c.id for c in rows] or [""])))}
     return {"items": [channel_json(db, c, u, subs.get(c.id)) for c in rows[:PAGE]], "nextCursor": cursor + PAGE if len(rows) > PAGE else None}

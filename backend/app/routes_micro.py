@@ -93,7 +93,7 @@ def col_json(c: M.Collection, db: Session | None = None, u: M.User | None = None
                    members=[{"id": x.id, "name": x.name, "handle": x.handle} for x in (db.get(M.User, i) for i in mem) if not gone_for(u, x)], shared=bool(mem))
         if c.owner_id != u.id:  # members only see posts they're allowed to see
             from .routes_feed import blocked_ids, can_see
-            blocked = blocked_ids(db, u)
+            blocked = __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, u.id)
             vis = [pid for pid in (c.items or []) if (p := db.get(M.Post, pid)) and not p.hidden and p.author_id not in blocked and can_see(db, p, u)]
             out.update(items=vis, count=len(vis))
     return out

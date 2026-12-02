@@ -57,10 +57,11 @@ def discover(q: str = Query("", max_length=60), category: Literal[CATEGORIES] | 
     if category: s = s.where(M.Conv.category == category)
     if q.strip(): s = s.where(func.lower(M.Conv.title).like(f"%{q.strip().lower()}%"))
     if before is not None: s = s.where(M.Conv.at < before)
-    blocked = set(blocked_ids(db, u)); out = []
+    out = []
     convs = list(db.scalars(s.order_by(M.Conv.at.desc()).limit(limit * 2)))
-    from .leaving import Leaving
-    lv = Leaving(db).load({settings(c)["owner"] for c in convs} | {m for c in convs for m in c.members})
+    from .leaving import Leaving, Blocked
+    people = {settings(c)["owner"] for c in convs} | {m for c in convs for m in c.members}
+    lv, blocked = Leaving(db).load(people), Blocked(db, u.id).load(people)
     away = lambda i: i in blocked or i in lv   # noqa: E731
     for c in convs:
         g = settings(c)

@@ -86,8 +86,9 @@ def start_scheduled(lid: str, mode: Literal["video", "audio"] = "video", u: M.Us
     v.status = "live"; v.started_at = now_ms(); v.room = f"{L.AUDIO_PREFIX if mode == 'audio' else 'live_'}{v.id}"
     # SL1: everyone who asked to be reminded gets a notice (and a push, by their own notification settings) — not blocked people
     from .routes_feed import blocked_ids
-    hide = blocked_ids(db, u)
-    for uid in db.scalars(select(M.Edge.user_id).where(M.Edge.kind == "remind", M.Edge.target == v.id)):
+    _rem = list(db.scalars(select(M.Edge.user_id).where(M.Edge.kind == "remind", M.Edge.target == v.id)))
+    hide = __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, u.id).load(_rem)
+    for uid in _rem:
         if uid in hide or uid == u.id: continue
         db.add(M.Notice(user_id=uid, kind="live", title=f"{u.name} is live now", body=v.title[:200], route="LiveRoom", params={"id": v.id}))
     audit(db, u.handle, "live.start", v.id); db.commit()

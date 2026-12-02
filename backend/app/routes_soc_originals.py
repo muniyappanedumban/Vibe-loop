@@ -108,13 +108,13 @@ def first100(uid: str, u: M.User = Depends(current_user), db: Session = Depends(
     _gate(db, u)
     from .routes_feed import blocked_ids
     from .routes_v6 import hidden_private
-    hide, hid = blocked_ids(db, u), hidden_private(db, u)
+    hide, hid = __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, u.id), hidden_private(db, u)
     t = db.get(M.User, uid)
     from .leaving import hidden_from
     if not t or uid in hide or t.suspended or (t.settings or {}).get("deletedAt") or hidden_from(u, t): raise HTTPException(404, "User not found")
     rows = db.execute(select(M.Edge.user_id).where(M.Edge.kind == "follow", M.Edge.target == uid).order_by(M.Edge.at, M.Edge.user_id).limit(100)).scalars().all()
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(rows)))} if rows else {}
-    fans = [i for i in rows if i in users and not _teen(users[i])]; hid.load([uid, *fans])
+    fans = [i for i in rows if i in users and not _teen(users[i])]; hid.load([uid, *fans]); hide.load([uid, *fans])
     shown = [] if uid in hid else [{"handle": users[i].handle, "name": users[i].name} for i in fans
              if i not in hide and i not in hid and not users[i].suspended and not (users[i].settings or {}).get("deletedAt")]   # a number names nobody; names only as the viewer may see them
     return {"count": len(fans), "members": shown, "youreIn": u.id in rows}
@@ -133,7 +133,7 @@ def colorday(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     posts = db.scalars(select(M.Post).where(M.Post.at >= since, M.Post.hidden == False, M.Post.audience == "public").order_by(M.Post.at.desc()).limit(300)).all()
     from .routes_feed import blocked_ids, can_see
     from .routes_v6 import hidden_private
-    hide, hid = blocked_ids(db, u), hidden_private(db, u).load(p.author_id for p in posts)
+    hide, hid = __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, u.id).load(p.author_id for p in posts), hidden_private(db, u).load(p.author_id for p in posts)
     ids = [p.id for p in posts if p.author_id not in hide and can_see(db, p, u, hidden=hid) and "colorday" in [str(t).lower().lstrip("#") for t in (p.tags or [])]][:30]
     return {"day": day, "color": color_of(db, day), "tag": "#colorday", "posts": ids}
 

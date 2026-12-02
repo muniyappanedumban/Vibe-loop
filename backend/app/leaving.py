@@ -97,6 +97,10 @@ class Away:
         if i not in self.known: self.load({i})
         return bool(self.known.get(i, False))
 
+    def among(self, ids) -> set[str]:
+        """Those of ids that are away (or blocked): a real, bounded set, for code that does set arithmetic."""
+        ids = set(ids); self.load(ids); return {i for i in ids if self.known.get(i)}
+
     def _no(self, *a): raise TypeError("Away answers `id in away` only (it is not the whole set)")
     __bool__ = __len__ = __iter__ = __or__ = __ror__ = __and__ = __rand__ = __sub__ = __rsub__ = _no
 
