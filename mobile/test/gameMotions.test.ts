@@ -1,0 +1,17 @@
+// R124 game motions (area "games", every key OFF until the admin turns it on; master + Reduce Motion stop them; never on the board/loop).
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import { placeAllowed } from '../src/lib/motionAllow';
+const CAT: any[] = JSON.parse(readFileSync(new URL('../src/lib/motionCatalogue.json', import.meta.url), 'utf8')); const ROWS = Object.fromEntries(CAT.map(r => [r.key, r]));
+const CHESS = ['glow.game_chess_piece_move', 'glow.game_chess_capture', 'glow.game_chess_check', 'glow.game_chess_mate'];
+test('chess keys are in the games area and OFF by default; the games area switch and master stop them', () => {
+  for (const k of CHESS) { assert.equal(ROWS[k].area, 'games'); assert.equal(ROWS[k].default, false); assert.equal(placeAllowed(ROWS[k], {}, k, false), false); }
+  const on = { motion: { places: Object.fromEntries(CHESS.map(k => [k, true])) } };
+  for (const k of CHESS) { assert.equal(placeAllowed(ROWS[k], on, k, false), true); assert.equal(placeAllowed(ROWS[k], { motion: { ...on.motion, areas: { games: false } } }, k, false), false);
+    assert.equal(placeAllowed(ROWS[k], { motion: { ...on.motion, master: false } }, k, false), false); assert.equal(placeAllowed(ROWS[k], on, k, true), false); }
+});
+test('Chess wires them on the status line only (not the board), with hooks before the early return', () => {
+  const s = readFileSync(new URL('../src/screens/games16/Chess.tsx', import.meta.url), 'utf8');
+  for (const k of CHESS) assert.ok(s.includes(`useMotion('${k}')`), k);
+  assert.ok(s.indexOf("useMotion('glow.game_chess_piece_move')") < s.indexOf('if (!on) return <Screen>'));
+  assert.match(s, /<Fx on=\{moMove\} kind="slide" changesOnly trigger=\{s\.history\.length\}>/);
+});
