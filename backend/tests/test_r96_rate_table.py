@@ -15,6 +15,7 @@ def test_every_bucket_is_a_key_with_the_code_default_and_its_range():
         if b not in ADMIN_KEYS: assert (d[ku]["min"], d[ku]["max"], d[ki]["min"], d[ki]["max"]) == (ul, uh, il, ih), b
         assert ul >= 1 and il >= 1 and uh > pu and ih > pi, b       # never off (0), never only lowerable
     assert rate_range("report")[0][0] == WRITE_LIMITS["report"][0]   # reporting harm is never made harder
+    assert rate_range("game_tick")[0][0] == WRITE_LIMITS["game_tick"][0]   # live games keep their tick rate
 
 
 def _set(monkeypatch, bucket, v):

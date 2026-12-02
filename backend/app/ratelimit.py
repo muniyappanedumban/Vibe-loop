@@ -150,10 +150,11 @@ def rate_keys(bucket: str) -> tuple[str, str]:
 
 def rate_range(bucket: str) -> tuple[tuple[int, int], tuple[int, int]]:
     """Security floor and ceiling around the code default, so an admin can tune but never switch a limit off or lock people out:
-    per person d/10 .. d*10, per IP d/10 .. d*100 (shared IPs). Reports never go below the default: reporting harm is never made harder."""
+    per person d/10 .. d*10, per IP d/10 .. d*100 (shared IPs). Reports and game ticks never go below the default: reporting harm is never made harder, and live games need their tick rate."""
     if bucket == "react" or bucket == "edge": return (10, 100_000), (100, 10_000_000)      # as set when these keys were made (vibeloop8)
     pu, pi, _ = WRITE_LIMITS[bucket]
-    return ((pu if bucket == "report" else max(1, pu // 10), pu * 10), (pi if bucket == "report" else max(1, pi // 10), pi * 100))
+    keep = bucket in ("report", "game_tick")      # never below the default: reporting harm; live games need ~20 ticks a second (vibeloop5)
+    return ((pu if keep else max(1, pu // 10), pu * 10), (pi if keep else max(1, pi // 10), pi * 100))
 
 
 def admin_limits(db, bucket: str, u=None) -> tuple[int, int] | None:
