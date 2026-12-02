@@ -9,8 +9,9 @@ def test_helper():
 
 
 def _person(uid, name):
+    """The handle has no % or _ of its own (the id does): otherwise a literal match on the handle would be right, and the test would prove nothing."""
     with SessionLocal() as db:
-        db.merge(M.User(id=uid, email=f"{uid}@t.example", handle=f"@{uid}", name=name, role="user", password_hash="!x")); db.commit()
+        db.merge(M.User(id=uid, email=f"{uid}@t.example", handle="@" + uid.replace("_", ""), name=name, role="user", password_hash="!x")); db.commit()
 
 
 def test_percent_and_underscore_are_literal(client, riya):
