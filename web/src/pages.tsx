@@ -698,9 +698,10 @@ export function Leads() {
   const ex = useAction(); const [got, setGot] = useState(0); const [pages, setPages] = useState(0);
   const exportAll = () => ex.run(async () => {
     const all: Lead[] = []; let cur: string | null = null, n = 0; setGot(0); setPages(0);
+    const seen = new Set<string>();
     do { const box: { next: string | null } = { next: null };
       const r: { leads: Lead[] } = await api<{ leads: Lead[] }>(`/business/leads?limit=1000${cur ? `&before=${encodeURIComponent(cur)}` : ''}`, { onHeaders: h => { box.next = h.get('X-Next-Cursor'); } });
-      all.push(...r.leads); n += 1; setGot(all.length); setPages(n); cur = box.next;
+      all.push(...r.leads); n += 1; setGot(all.length); setPages(n); if (box.next && seen.has(box.next)) break; if (box.next) seen.add(box.next); cur = box.next;   // a repeated cursor would loop for ever (vibeloop5 LOW)
     } while (cur && n < 1000);
     saveBlob(new Blob([toCsv(all.map(l => ({ id: l.id, campaign: l.campaignId, received_ist: when(l.at), ...l.fields })))], { type: 'text/csv' }), 'leads.csv');
   });

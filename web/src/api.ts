@@ -147,7 +147,7 @@ export const fromIstInput = (v: string) => Date.parse(`${v}:00+05:30`);
 export const toIstInput = (ms: number) => new Date(ms + 5.5 * 3600_000).toISOString().slice(0, 16);
 export function toCsv(rows: Record<string, unknown>[]) {
   const cols = [...new Set(rows.flatMap(r => Object.keys(r)))];
-  const esc = (v: unknown) => { const s = v == null ? '' : String(v); return /[",\n]/.test(s) || /^[=+\-@]/.test(s) ? `"${s.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : s; };
+  const esc = (v: unknown) => { const s = v == null ? '' : String(v); return /[",\n\r]/.test(s) || /^[=+\-@\t\r]/.test(s) ? `"${s.replace(/^([=+\-@\t\r])/, "'$1").replace(/"/g, '""')}"` : s; };
   return [cols.join(','), ...rows.map(r => cols.map(c => esc(r[c])).join(','))].join('\n');
 }
 
