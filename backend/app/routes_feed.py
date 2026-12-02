@@ -171,7 +171,7 @@ def delete_comment(cid: str, u: M.User = Depends(current_user), db: Session = De
     db.delete(c); db.commit(); return {"ok": True}
 
 @router.post("/comments/{cid}/like")
-def like_comment(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def like_comment(cid: str, u: M.User = Depends(__import__("app.ratelimit", fromlist=["write_limit"]).write_limit("react")), db: Session = Depends(get_db)):
     c = db.get(M.Comment, cid)
     if not c or (c.held and c.by != u.id): raise HTTPException(404, "Comment not found")
     p = viewable_post(db, c.post_id, u); comment_shown(db, c, u)

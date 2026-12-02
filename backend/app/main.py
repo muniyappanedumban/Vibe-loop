@@ -663,7 +663,7 @@ def delete_post(pid: str, u: M.User = Depends(current_user), db: Session = Depen
 STD_REACTIONS = ("heart", "fire", "laugh", "touch", "clap", "boom")
 VMOJI_RE = re.compile(r"^m([1-9]\d{0,2}|1000)$")  # any VibeMoji m1..m1000
 @app.post("/posts/{pid}/react")
-def react_post(pid: str, b: dict, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def react_post(pid: str, b: dict, u: M.User = Depends(write_limit("react")), db: Session = Depends(get_db)):
     key = b.get("key")
     if not isinstance(key, str) or not (key in STD_REACTIONS or VMOJI_RE.match(key)): raise HTTPException(400, "Invalid")
     p = viewable_post(db, pid, u)
@@ -741,9 +741,10 @@ def end_ties(db: Session, a: str, b: str):
         db.execute(delete(M.Friend).where(M.Friend.user_id == x, M.Friend.friend_id == y)); db.execute(delete(M.Edge).where(M.Edge.user_id == x, M.Edge.kind == "follow", M.Edge.target == y))
         for R in (M.FriendRequest, M.FollowRequest): db.execute(delete(R).where(R.from_id == x, R.to_id == y, R.status == "pending"))
 @app.post("/edges/{kind}/{target}")
-def toggle_edge(kind: str, target: str, u: M.User = Depends(current_user), db: Session = Depends(get_db), b: dict | None = Body(default=None)):
+def toggle_edge(req: Request, kind: str, target: str, u: M.User = Depends(current_user), db: Session = Depends(get_db), b: dict | None = Body(default=None)):
     """{"on": true | false} says what is wanted: repeated, it changes nothing. Without it (older apps) it is a toggle, except that a block or a restriction
     is not taken off again within two minutes: that is a repeated "on" (lost answer, double tap, a second phone). The answer is always what is true now."""
+    from .ratelimit import enforce_write; enforce_write("edge", u.id, client_ip(req))   # counted, but never behind guardian consent: a block must always work
     if kind not in ("follow", "save", "block", "restrict", "join", "remind"): raise HTTPException(400, "Unknown")
     if not target or len(target) > 40 or target == u.id: raise HTTPException(400, "Invalid target")
     want = b.get("on") if isinstance(b, dict) else None

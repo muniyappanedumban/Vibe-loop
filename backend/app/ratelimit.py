@@ -111,6 +111,8 @@ WRITE_LIMITS = {
     "conv_create":    (20, 200, 600),
     "post":           (30, 300, 600),
     "comment":        (30, 300, 600),
+    "edge":           (300, 3000, 600),   # follow / like / save / block toggles (scale suite: were unlimited)
+    "react":          (300, 3000, 600),   # post reactions, comment likes
     "game_tick":      (1200, 12000, 60),  # R77 real-time games: ~20 ticks a second per player, never stored
     "game_move":      (80, 800, 60),      # R77 turn moves (vs computer: each one costs a search)
     "game_match":     (30, 300, 600),     # R77 matchmaking requests
