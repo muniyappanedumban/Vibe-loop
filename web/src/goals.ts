@@ -11,7 +11,9 @@ export const GOALS = [
   ['events', 'Event sign-ups', "VibeLoop can't count event sign-ups for ads yet. The campaign still runs; results show as not measured."],
 ] as const;
 export type Goal = typeof GOALS[number][0];
-export const goalLabel = (g: string) => GOALS.find(x => x[0] === g)?.[1] ?? g.replace(/_/g, ' ');
+export const goalLabel = (g: string) => GOALS.find(x => x[0] === g)?.[1] ?? String(g ?? '').replace(/_/g, ' ');
+/** A /results answer we can show; anything else (an older or stubbed server) shows nothing rather than breaking the page. */
+export const isGoalResults = (r: unknown): r is GoalResults => !!r && typeof r === 'object' && !Array.isArray(r) && typeof (r as GoalResults).objective === 'string' && typeof (r as GoalResults).label === 'string' && typeof (r as GoalResults).measured === 'boolean';
 export const goalHint = (g: string) => GOALS.find(x => x[0] === g)?.[2] ?? '';
 
 export type GoalResults = { objective: string; label: string; measured: boolean; count: number | null; costPer: number | null; note: string | null };
