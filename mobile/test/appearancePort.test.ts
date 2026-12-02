@@ -18,3 +18,6 @@ test('the design dark tint and Black still apply per module', () => {
   const c = rd('src/theme/appearance.ts'); assert.match(c, /TOKENS\.social\?\.dark\?\.primary/); assert.match(c, /TOKENS\.chat\?\.dark\?\.primary/);
   assert.match(c, /applyHushDark\(cur\.chat === 'black'\)/); assert.match(c, /if \(black\) Object\.assign\(CC, AMOLED\.CC\)/);
 });
+test('theme code look-up handles the per-IP limit (429) and a second report (409) in plain words (vibeloop8 read)', () => {
+  const t = rd('src/screens/ThemeStudio.tsx'); assert.match(t, /e\?\.status === 429 \?/); assert.match(t, /e\?\.status === 409 \? \$t\("app\.screens\.ThemeStudio\.already_reported", "You already reported this theme"\)/);
+});

@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { View, Text, TextInput, Pressable } from 'react-native';
 import { C, T } from '../theme/tokens';
 import { Btn, Segmented, Toggle, useToast } from '../components/UI';
-import { useConfig } from '../lib/config';
+import { useConfig, t as $t } from '../lib/config';
 import { call } from '../lib/api';
 import { myColors, restartToApply } from '../theme/appearance';
 
@@ -44,8 +44,8 @@ export function ThemeStudio() {
     try { const r = await call<any>('POST', '/me/themes', { name, module: mod, colors: pal }); show(`Shared — code ${r.code}`); setName(''); }
     catch (e: any) { show(e.message, true); }
   };
-  const load = async () => { try { setPv(await call<any>('GET', `/themes/${encodeURIComponent(code.trim())}`)); } catch (e: any) { setPv(null); show(e.message, true); } };
-  const report = async () => { try { const r = await call<any>('POST', `/themes/${pv.code}/report`, { details: 'Reported from the theme preview' }); show(`Reported — ticket ${r.ticket}`); setPv(null); } catch (e: any) { show(e.message, true); } };
+  const load = async () => { try { setPv(await call<any>('GET', `/themes/${encodeURIComponent(code.trim())}`)); } catch (e: any) { setPv(null); show(e?.status === 429 ? $t("app.screens.ThemeStudio.too_many_tries", "Too many tries. Please wait a minute and try again.") : e.message, true); } };   // vibeloop8: GET /themes/{code} is limited per IP
+  const report = async () => { try { const r = await call<any>('POST', `/themes/${pv.code}/report`, { details: 'Reported from the theme preview' }); show(`Reported — ticket ${r.ticket}`); setPv(null); } catch (e: any) { show(e?.status === 409 ? $t("app.screens.ThemeStudio.already_reported", "You already reported this theme") : e.message, true); if (e?.status === 409) setPv(null); } };   // vibeloop8: a second report is 409
   const field = { borderWidth: 1, borderColor: C.line, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, color: C.ink, minWidth: 96 } as const;
   return (
     <View style={{ marginTop: 14 }}>
