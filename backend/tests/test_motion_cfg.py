@@ -17,7 +17,7 @@ def test_validation(client, admin):
     assert put({"enabled": False}).status_code == 400   # master switch lives in theme.*.motion.enabled
     assert put({"areas": {"glow-feed": False}, "places": {"glow.like": False}}).status_code in (200, 201)
     c = client.get("/app-config").json()["motion"]
-    assert c["areas"]["glow-feed"] is False and c["places"]["glow.like"] is False and c["places"]["hush.typing"] is True
+    assert c["areas"]["glow-feed"] is False and c["places"]["glow.like"] is False and c["places"]["hush.chats_list"] is True   # untouched ON key (hush.typing went OFF in the R124 interaction pass)
     put({"areas": {"glow-feed": True}, "places": {"glow.like": True}})
 
 
