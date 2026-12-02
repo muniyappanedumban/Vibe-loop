@@ -13,7 +13,8 @@ def u(c, i): return login(c, f"{i}@demo.vibeloop.app")
 
 def _post_and_comment(c, author, commenter):
     pid = c.post("/posts", headers=author, json={"kind": "thought", "text": "heart me"}).json()["id"]
-    cid = c.post(f"/posts/{pid}/comments", headers=commenter, json={"text": "a lovely little note"}).json()["id"]
+    r = c.post(f"/posts/{pid}/comments", headers=commenter, json={"text": "a lovely little note"}); assert r.status_code == 200, r.text
+    cid = r.json()["comment"]["id"]          # the answer is {post, held, comment: {id}}
     return pid, cid
 
 

@@ -24,6 +24,7 @@ def world(client):
         db.flush()
         g = db.get(M.User, GONE); g.settings = {"deleteAt": M.now_ms() + 86_400_000}; db.flush()
         if not db.get(M.KV, (LIST, GONE)): db.add(M.KV(ns=LIST, key=GONE, value={}))
+        d = db.get(M.User, DEAD); d.suspended = True; d.settings = {**(d.settings or {}), "_deactivatedAt": M.now_ms()}; db.flush()   # as routes_deactivate leaves it
         if not db.get(M.KV, (DEACT, DEAD)): db.add(M.KV(ns=DEACT, key=DEAD, value={}))
         db.add(M.Edge(user_id=ME, kind="block", target=BLK)); db.add(M.Edge(user_id=BLKME, kind="block", target=ME))
         for uid in (GONE, DEAD, BLK, BLKME, OPEN):
