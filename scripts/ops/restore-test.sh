@@ -7,7 +7,8 @@ set -euo pipefail
 BACKUP_DIR="${BACKUP_DIR:-./backups}"
 DUMP="${1:-$(ls -1t "$BACKUP_DIR"/vibeloop-*.dump | head -1)}"
 [[ -f "$DUMP" ]] || { echo "no dump found"; exit 2; }
-if [[ -f "$DUMP.sha256" ]]; then [[ "$(shasum -a 256 "$DUMP" | awk '{print $1}')" == "$(cat "$DUMP.sha256")" ]] || { echo "CHECKSUM MISMATCH: $DUMP"; exit 3; }; fi
+sha256_of() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | awk '{print $1}'; fi; }   # postgres image has sha256sum, macOS has shasum
+if [[ -f "$DUMP.sha256" ]]; then [[ "$(sha256_of "$DUMP")" == "$(tr -d '[:space:]' < "$DUMP.sha256")" ]] || { echo "CHECKSUM MISMATCH: $DUMP"; exit 3; }; fi
 DB="vibeloop_restore_test_$$"; BASE="${ADMIN_URL%/*}"
 psql "$ADMIN_URL" -qc "CREATE DATABASE $DB" >/dev/null
 trap 'psql "$ADMIN_URL" -qc "DROP DATABASE IF EXISTS $DB" >/dev/null' EXIT
