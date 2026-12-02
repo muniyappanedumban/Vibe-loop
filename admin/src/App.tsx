@@ -424,7 +424,7 @@ function Login() {
       {viaCode && !ticket && <><label className="lbl" htmlFor="otp">Code from your email</label><input id="otp" autoFocus inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={e => setOtp(e.target.value)} placeholder="123456" /></>}
       <button className="btn prism" disabled={busy || !email || (viaCode ? otp.trim().length < 6 : !pw) || (!!ticket && code.trim().length < 6)}>{busy ? 'Signing in…' : ticket || viaCode ? 'Verify' : 'Sign in'}</button>
       <p className="note">API: <code>{API_URL}</code> · session token is kept in this tab only.</p>
-    </form><p className="madeby">{MADE_BY.product} · {MADE_BY.crafted}</p></div>
+    </form><p className="madeby">{MADE_BY.crafted}</p></div>
   </div>;
 }
 
@@ -2968,7 +2968,7 @@ function Console() {
         <div className="brand"><Logo /><div><b>VibeLoop</b><small>Admin</small></div></div>
         <SideNav pages={pages} slug={slug} badge={badge} />
         <div className="me"><span className="av sm">{(me?.name ?? 'A')[0]}</span><div><b>{me?.email ?? 'staff'}</b><small>{me?.handle ?? ''} · {cap((me?.role ?? 'owner').replace('_', ' '))}</small></div></div>
-        <p className="madeby side-madeby">{MADE_BY.product}<br />{MADE_BY.crafted}</p>
+        <p className="madeby side-madeby">{MADE_BY.crafted}</p>
       </aside>
       <main id="main-content" tabIndex={-1}>
         <header className="top">
