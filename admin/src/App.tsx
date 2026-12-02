@@ -32,6 +32,7 @@ import { GeoIndia } from './pages/GeoIndia';
 import { PayMethods } from './pages/PayMethods';
 import { BadgeDesk } from './pages/BadgeDesk';
 import { MotionGraphics } from './pages/MotionGraphics';
+import { DisputeReview, LinePicker, type MediaLine } from './pages/MoneyReview';
 import { Translations } from './pages/Translations';
 import { RegionalTrends } from './pages/RegionalTrends';
 import { FeedSearch } from './pages/FeedSearch';
@@ -2398,16 +2399,21 @@ function RefundsPage() {
   const { run, busy } = useAct();
   const [orderId, setOrderId] = useState(''); const [amount, setAmount] = useState(''); const [reason, setReason] = useState('');
   const [refs, setRefs] = useState<Record<string, string>>({});
-  const create = () => run(() => api<Refund & { message: string }>('/admin/money/refunds', { method: 'POST', body: { orderId: orderId.trim(), amount: amount ? Math.round(Number(amount) * 100) : undefined, reason } }),
-    'Refund recorded — now return the money in the provider dashboard', () => { setOrderId(''); setAmount(''); setReason(''); r.reload(); });
+  const [lines, setLines] = useState<MediaLine[]>([]); const [line, setLine] = useState('');
+  const order = (v: string) => { setOrderId(v); setLines([]); setLine(''); };
+  const findLines = async () => { try { setLines(await api<MediaLine[]>(`/admin/money/orders/${encodeURIComponent(orderId.trim())}/media-lines`)); } catch { setLines([]); } };
+  const create = () => run(() => api<Refund & { message: string }>('/admin/money/refunds', { method: 'POST', body: { orderId: orderId.trim(), amount: amount ? Math.round(Number(amount) * 100) : undefined, reason, line: line || undefined } }),
+    'Refund recorded — now return the money in the provider dashboard', () => { setLines([]); setLine(''); setOrderId(''); setAmount(''); setReason(''); r.reload(); });
   const mark = (id: string, st: 'processed' | 'failed') => run(() => api(`/admin/money/refunds/${id}`, { method: 'PUT', body: { status: st, providerRef: refs[id] ?? '' } }), st === 'processed' ? 'Marked processed' : 'Marked failed', r.reload);
   return <>
     <div className="banner">Recording a refund doesn't move money. Refund in the Razorpay/Cashfree dashboard first, then mark it processed with the provider's refund id.</div>
+    <DisputeReview />
     <Card title="New refund">
-      <div className="row" style={{ flexWrap: 'wrap' }}><input placeholder="Order id" value={orderId} onChange={e => setOrderId(e.target.value)} />
+      <div className="row" style={{ flexWrap: 'wrap' }}><input placeholder="Order id" value={orderId} onChange={e => order(e.target.value)} onBlur={() => { if (orderId.trim()) findLines(); }} />
         <input placeholder="Amount ₹ (blank = full remaining)" value={amount} onChange={e => setAmount(e.target.value.replace(/[^\d.]/g, ''))} />
         <input className="grow" placeholder="Reason (shown in audit)" value={reason} maxLength={200} onChange={e => setReason(e.target.value)} />
-        <button className="btn prism" disabled={busy || !orderId.trim()} onClick={create}>Record refund</button></div>
+        {lines.length && amount ? <LinePicker lines={lines} value={line} onChange={setLine} /> : null}
+        <button className="btn prism" disabled={busy || !orderId.trim() || (!!lines.length && !!amount && !line)} onClick={create}>Record refund</button></div>
     </Card>
     <Gate rs={[r]}>{() => <Card title={`${r.data!.length} refunds`} extra={<div className="row"><select value={status} onChange={e => setStatus(e.target.value)}>{['', 'requested', 'processed', 'failed'].map(x => <option key={x} value={x}>{x || 'All'}</option>)}</select><LivePill /></div>}>
       {r.data!.length ? <table><thead><tr><th>Refund</th><th>Order</th><th className="num">Amount</th><th>Status</th><th>Reason</th><th>By</th><th>When</th><th /></tr></thead><tbody>

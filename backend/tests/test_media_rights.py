@@ -37,13 +37,13 @@ def test_off_by_default_and_author_opt_in(client, admin, riya):
         _switch(client, admin, False)
 
 
-def test_entitlement_granted_once_per_order():
-    pid = _post([{"url": "/media/x1.jpg", "uhd": "/media/x1u.jpg"}])
+def test_entitlement_granted_once_per_order(client):
     db = SessionLocal()
-    MR.grant(db, "usr_admin", f"{pid}:0", "uhd", "ord_1"); MR.grant(db, "usr_admin", f"{pid}:0", "uhd", "ord_1"); db.commit()
-    v = db.get(M.KV, ("mediaent", f"usr_admin:{pid}:0")).value
-    assert v["uhd"] and v["orders"] == ["ord_1"] and not v.get("clean")
-    db.close()
+    try:
+        for _ in range(2): MR.grant(db, "usr_admin", "x1", "p1:0", "uhd", "ord_1")
+        v = db.get(M.KV, ("mediaent", "usr_admin:x1")).value
+        assert v["grants"] == {"uhd": {"ord_1": []}} and v["ref"] == "p1:0"
+    finally: db.rollback(); db.close()
 
 
 def test_download_skus_proposed_off_and_need_ref(client, admin, riya):

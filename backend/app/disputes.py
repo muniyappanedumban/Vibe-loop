@@ -101,14 +101,14 @@ def open_dispute(db: Session, provider: str, ref: str, order_id: str | None, amo
     d = {"id": did, "provider": provider, "providerRef": ref, "orderId": o.id if o else None, "amount": min(amount, o.amount) if o else amount,
          "status": "open" if o else "unmatched", "reason": reason[:200], "at": M.now_ms(), "history": []}
     _log(d, by, "opened" if o else "opened — no matching order")
-    if o: _hold(db, d, by)
+    if o: _hold(db, d, by); _unlocks(db, d); _tell(db, d)   # R114 port: that order's media unlocks pause while it is disputed
     if o and o.status not in SOLD:
         from .pay_orders import alert
         alert(db, o, f"a dispute ({did}) was opened on an order that is {o.status} here: check whether it was paid. Nothing is booked for it")
     db.add(M.KV(ns=NS, key=did, value=dict(d))); db.flush(); audit(db, by, "dispute.open", f"{did} order {d['orderId']} {d['amount']}"); return d
 
 
-def resolve(db: Session, d: dict, outcome: str, by: str, note: str = "") -> dict:
+def resolve(db: Session, d: dict, outcome: str, by: str, note: str = "", lines: list[str] | None = None) -> dict:
     if d["status"] in ("won", "lost"): return d
     if d["status"] == "unmatched": raise HTTPException(409, "Link the dispute to an order first")
     if outcome == "lost" and not d["amount"]: raise HTTPException(409, "The gateway gave no amount: enter what the bank took")
@@ -124,9 +124,13 @@ def resolve(db: Session, d: dict, outcome: str, by: str, note: str = "") -> dict
         elif o.status == "refunded": alert(db, o, f"dispute {d['id']} was lost on an order that was already refunded")
         d["takenBack"] = max(0, min(d["amount"], o.amount - back)); ledger.record_refund(db, o, f"cb_{d['id']}"[:60], d["amount"])  # reverse creator + platform shares like a refund
         o.status = "chargeback"
-        db.add(M.Notice(user_id=o.user_id, kind="payment", title="Payment dispute closed", body="Your bank's chargeback was accepted.", route="Payments"))
-    d.pop("outcome", None); _release(db, d); d["status"] = outcome; _log(d, by, f"{outcome}{' — ' + note if note else ''}")
+        db.add(M.Notice(user_id=o.user_id, kind="payment", title="Payment dispute closed", body="Your bank's chargeback was accepted." + (" Other purchases in this order are under review, not refused." if d["amount"] < o.amount and lines is None else ""), route="Payments"))
+    d.pop("outcome", None); _release(db, d); d["status"] = outcome; _unlocks(db, d, lines if outcome == "lost" else None); _log(d, by, f"{outcome}{' — ' + note if note else ''}")
     audit(db, by, f"dispute.{outcome}", f"{d['id']} order {d['orderId']} {d['amount']}"); return d
+
+
+def _unlocks(db: Session, d: dict, lines: list[str] | None = None):
+    from . import price_book as PB; PB.on_dispute(db, d, lines)
 
 
 def _save(db: Session, d: dict):
@@ -205,10 +209,25 @@ def _booked(db: Session, d: dict, amount: int, by: str):
     _log(d, by, f"amount {was} → {d['amount']}")
 
 
+def _review(db: Session, d: dict) -> dict:
+    """Finance queue: unlocks still paused, since when and how long; "needsLines" rows come first until finance names them."""
+    from . import price_book as PB
+    p = PB.paused_lines(db, d); since = next((h["at"] for h in reversed(d.get("history") or []) if h["what"].startswith("lost")), d["at"])
+    return {"pausedLines": p, "pausedSince": since if p else None, "pausedHours": (M.now_ms() - since) // 3_600_000 if p else None,
+            "needsLines": bool(p) and d["status"] == "lost"}
+
+
+def _tell(db: Session, d: dict):
+    from . import price_book as PB
+    o = db.get(M.Order, d["orderId"]) if d.get("orderId") else None
+    if o and PB.paused_lines(db, d):
+        db.add(M.Notice(user_id=o.user_id, kind="payment", title="Payment under review", body="A payment dispute is being looked at. Your media unlocks from this order are paused, not refused. We'll tell you when it's decided.", route="Payments"))
+
+
 @router.get("/admin/money/disputes")
 def list_disputes(status: Literal["open", "unmatched", "won", "lost", "all"] = "all", a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS))]
-    return sorted((_json(x) for x in rows if status == "all" or x["status"] == status), key=lambda x: -x["at"])[:500]
+    return sorted(({**_json(x), **_review(db, x)} for x in rows if status == "all" or x["status"] == status), key=lambda x: (not x["needsLines"], -x["at"]))[:500]
 
 
 @router.get("/admin/money/disputes/{did}")
@@ -264,7 +283,7 @@ def link(did: str, b: LinkIn, a: M.User = Depends(FIN), db: Session = Depends(ge
     if "seenOutcome" in b.model_fields_set and b.seenOutcome != d.get("outcome"): raise HTTPException(409, "The bank decided meanwhile. Look at the dispute again")
     over = (d["amount"] or 0) > o.amount
     _entered(d, b.amount, o, a.handle)
-    d.update(orderId=o.id, amount=min(d["amount"], o.amount), status="open"); _log(d, a.handle, f"linked to {o.id}"); _hold(db, d, a.handle)
+    d.update(orderId=o.id, amount=min(d["amount"], o.amount), status="open"); _log(d, a.handle, f"linked to {o.id}"); _hold(db, d, a.handle); _unlocks(db, d); _tell(db, d)
     r.value = dict(d); db.flush(); audit(db, a.handle, "dispute.link", f"{did} → {o.id}")
     if d.get("outcome"):   # decided before the order was known
         if over: PO.alert(db, o, f"linked dispute {did} was {d['outcome']} for more than the order; booked {d['amount']}")
@@ -276,6 +295,27 @@ def link(did: str, b: LinkIn, a: M.User = Depends(FIN), db: Session = Depends(ge
 
 class ResolveIn(BaseModel):
     outcome: Literal["won", "lost"]; note: str = Field(min_length=3, max_length=200); bankSaidLost: bool = False; amount: int | None = Field(default=None, ge=1)   # only where the gateway gave none
+    lines: list[str] | None = Field(default=None, max_length=20)  # lost part of an order: which media lines were charged back
+
+
+def _check_lines(db: Session, d: dict, lines: list[str] | None):
+    from . import price_book as PB
+    o = db.get(M.Order, d["orderId"]) if d.get("orderId") else None
+    if lines is not None and (not o or set(lines) - {PB.line_id(x) for x in PB.media_lines(db, o)}): raise HTTPException(400, "Those lines aren't on this order")
+
+
+class LinesIn(BaseModel): lines: list[str] = Field(max_length=20)
+
+
+@router.post("/admin/money/disputes/{did}/lines")
+def set_lines(did: str, b: LinesIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """After a lost dispute closed by webhook: name the lines it charged back; the order's other unlocks come back."""
+    r = _get(db, did)
+    if not r or r.value["status"] != "lost": raise HTTPException(409, "Only a lost dispute")
+    from .pay_orders import locked
+    locked(db, r.value["orderId"]); r = _locked(db, did)   # order, then the dispute's row: as resolve does
+    d = dict(r.value); _check_lines(db, d, b.lines); _unlocks(db, d, b.lines); _log(d, a.handle, f"lines {b.lines}")
+    r.value = d; audit(db, a.handle, "dispute.lines", f"{did} {b.lines}"[:300]); db.commit(); return _json(d)
 
 
 @router.post("/admin/money/disputes/{did}/resolve")
@@ -290,4 +330,5 @@ def resolve_manual(did: str, b: ResolveIn, a: M.User = Depends(FIN), db: Session
         if not b.bankSaidLost: raise HTTPException(409, "The bank decided this one as lost. Closing it as won needs your explicit confirmation of that")
         _log(d, a.handle, "closed as won although the bank said lost"); audit(db, a.handle, "dispute.won_against_bank", did)
     if d["status"] == "open" and b.outcome == "lost": _entered(d, b.amount, o, a.handle)
-    d = resolve(db, d, b.outcome, a.handle, b.note); r.value = dict(d); db.commit(); return _json(d)
+    _check_lines(db, d, b.lines)
+    d = resolve(db, d, b.outcome, a.handle, b.note, b.lines); r.value = dict(d); db.commit(); return _json(d)

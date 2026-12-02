@@ -41,18 +41,57 @@ def _kv(db, ns, key, default):
 def dl_sig(name: str, exp: int) -> str:
     return hmac.new(_mk(), f"dl:{name}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
 
-def ent_key(uid: str, pid: str, item: int) -> str: return f"{uid}:{pid}:{item}"
+# Entitlements (KV "mediaent", key "<user>:<media id>") belong to the FILE that was sold, not to a position in a post:
+# {"v": 2, "ref": "<postId>:<item>" (display only), "grants": {kind: {orderId: [blockers]}}}. An unlock works while at least
+# one order's blocker list is empty, so a refund of one order never touches another order's unlock of the same file.
+# Anything not in this shape (an old position key) grants nothing.
+def media_id(m: dict | None) -> str | None:
+    u = str((m or {}).get("orig") or (m or {}).get("url") or "")
+    return u.split("/")[-1].split("?")[0].split(".")[0] if u.startswith("/media/") else None
+
+def ent_key(uid: str, mid: str) -> str: return f"{uid}:{mid}"
+
+def _grants(db: Session, uid: str, mid: str | None) -> dict:
+    r = db.get(M.KV, ("mediaent", ent_key(uid, mid))) if mid else None
+    return r.value["grants"] if r and isinstance(r.value, dict) and r.value.get("v") == 2 and isinstance(r.value.get("grants"), dict) else {}
+
+def _live(orders: dict | None) -> bool: return any(b == [] for b in (orders or {}).values())
 
 def has(db: Session, u: M.User, p: M.Post, item: int, kind: str) -> bool:
-    return p.author_id == u.id or bool(_kv(db, "mediaent", ent_key(u.id, p.id, item), {}).get(kind))
+    its = _items(p)
+    return p.author_id == u.id or (item < len(its) and _live(_grants(db, u.id, media_id(its[item])).get(kind)))
 
-def grant(db: Session, uid: str, ref: str, kind: str, order_id: str):
-    """ref = "<postId>:<item>". Called from price_book.on_paid only (verified webhook). Idempotent per order."""
-    pid, _, item = ref.partition(":")
-    k = ent_key(uid, pid, int(item or 0)); cur = _kv(db, "mediaent", k, {})
-    if order_id in cur.get("orders", []): return
-    cur[kind] = True; cur["orders"] = [*cur.get("orders", []), order_id][-20:]
-    db.merge(M.KV(ns="mediaent", key=k, value=cur)); db.flush()
+def under_review(db: Session, u: M.User, p: M.Post, item: int, kind: str) -> bool:
+    """Paid for, and held only by a dispute that isn't settled: say "under review", never "refused"."""
+    its = _items(p); o = _grants(db, u.id, media_id(its[item])).get(kind) if item < len(its) else None
+    return not _live(o) and any(b and all(x.startswith("dispute:") for x in b) for b in (o or {}).values())
+
+def granted(db: Session, uid: str, mid: str, kind: str, order_id: str) -> bool:
+    return order_id in (_grants(db, uid, mid).get(kind) or {})
+
+def _write(db: Session, uid: str, mid: str, ref: str | None, change):
+    """Copy, change, replace under a row lock: JSON edited in place would not be saved."""
+    import copy
+    r = db.get(M.KV, ("mediaent", ent_key(uid, mid)), with_for_update=True, populate_existing=True)
+    ok = r and isinstance(r.value, dict) and r.value.get("v") == 2
+    v = copy.deepcopy(r.value) if ok else {"v": 2, "ref": ref, "grants": {}}
+    change(v["grants"])
+    if r: r.value = v
+    else: db.add(M.KV(ns="mediaent", key=ent_key(uid, mid), value=v))
+    db.flush()
+
+def grant(db: Session, uid: str, mid: str, ref: str, kind: str, order_id: str):
+    """Called from price_book.on_paid only (verified webhook). Idempotent per order and kind; never lifts a blocker."""
+    if granted(db, uid, mid, kind, order_id): return
+    _write(db, uid, mid, ref, lambda g: g.setdefault(kind, {}).setdefault(order_id, []))
+
+def block(db: Session, uid: str, mid: str, kind: str, order_id: str, why: str):
+    if granted(db, uid, mid, kind, order_id):
+        _write(db, uid, mid, None, lambda g: g[kind].update({order_id: sorted({*g[kind][order_id], why})}))
+
+def unblock(db: Session, uid: str, mid: str, kind: str, order_id: str, why: str):
+    if granted(db, uid, mid, kind, order_id):
+        _write(db, uid, mid, None, lambda g: g[kind].update({order_id: [x for x in g[kind][order_id] if x != why]}))
 
 def _items(p: M.Post) -> list[dict]:
     if p.media: return [m for m in p.media if isinstance(m, dict)]
@@ -66,6 +105,30 @@ def ref_ok(db: Session, u: M.User, ref: str) -> bool:
     if not p or p.hidden or p.author_id == u.id or not can_see(db, p, u): return False
     if not _kv(db, "mediadl", pid, {}).get("downloads"): return False
     return int(item or 0) < len(_items(p))
+
+def _item(db: Session, ref: str) -> dict | None:
+    pid, _, n = ref.partition(":"); p = db.get(M.Post, pid); its = _items(p) if p else []
+    return its[int(n)] if n.isascii() and n.isdigit() and int(n) < len(its) else None
+
+def ident(db: Session, ref: str) -> str | None:
+    """Media id a "<postId>:<item>" ref means, frozen into the quote. Survives rendering (the source moves to "orig")."""
+    return media_id(_item(db, ref))
+
+def _file_ok(db: Session, url: str | None) -> bool:
+    from . import storage
+    if not url or not str(url).startswith("/media/"): return False
+    name = url.split("/")[-1].split("?")[0]; mf = db.get(M.MediaFile, name.split(".")[0])
+    if not mf or mf.scan_status != "clean": return False
+    from .routes_media import MEDIA_DIR
+    import os
+    return storage.is_s3() or os.path.isfile(os.path.join(MEDIA_DIR, name))
+
+def deliverable(db: Session, u: M.User, ref: str, kind: str, media: str | None) -> bool:
+    """Payment-time check: the very item that was quoted can still be handed over. Anything else is refunded."""
+    m = _item(db, ref)
+    if not m or not media or media_id(m) != media or not ref_ok(db, u, ref): return False
+    need = [m.get("uhd")] if kind == "uhd" else [m.get("url"), m.get("wm")]   # clean / repost need the watermarked copy to exist
+    return all(_file_ok(db, x) for x in need)
 
 def _on(db, u):
     from .realtime import feature
@@ -86,6 +149,7 @@ def download(pid: str, item: int = Query(0, ge=0, le=20), quality: str = Query("
     if not url or not str(url).startswith("/media/"): raise HTTPException(409, "This media can't be downloaded")
     for need, kind in ((clean, "clean"), (quality == "uhd", "uhd")):
         if need and not has(db, u, p, item, kind):
+            if under_review(db, u, p, item, kind): raise HTTPException(409, "Your payment for this is under review. Your unlock is paused, not refused; we'll tell you when it's decided. You don't need to pay again.")
             raise HTTPException(402, {"message": "Unlock needed", "kind": kind, "sku": SKU[kind], "ref": f"{pid}:{item}"})
     name = url.split("/")[-1].split("?")[0]; exp = int(time.time()) + DL_TTL
     a = db.get(M.User, p.author_id)
@@ -107,4 +171,5 @@ def settings(pid: str, b: DlSettings, u: M.User = Depends(current_user), db: Ses
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from sqlalchemy import select
     rows = db.scalars(select(M.KV).where(M.KV.ns == "mediaent", M.KV.key.like(f"{u.id}:%"))).all()
-    return [{"ref": r.key.split(":", 1)[1], **{k: bool(r.value.get(k)) for k in KINDS}} for r in rows]
+    return [{"ref": r.value.get("ref"), **{k: _live(r.value["grants"].get(k)) for k in KINDS}} for r in rows
+            if isinstance(r.value, dict) and r.value.get("v") == 2]

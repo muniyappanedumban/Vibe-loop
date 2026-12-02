@@ -562,7 +562,7 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
         if ln.ref:
             from . import media_rights as MR
             if not MR.ref_ok(db, u, ln.ref): raise HTTPException(400, "That media can't be unlocked")
-        x = lines.setdefault(f"{i.code}|{ln.ref or ''}", {"code": i.code, "name": i.name, "unitPrice": i.price, "qty": 0, "refundable": i.refundable, **({"ref": ln.ref} if ln.ref else {})})
+        x = lines.setdefault(f"{i.code}|{ln.ref or ''}", {"code": i.code, "name": i.name, "unitPrice": i.price, "qty": 0, "refundable": i.refundable, **({"ref": ln.ref, "media": MR.ident(db, ln.ref)} if ln.ref else {})})
         x["qty"] = 1 if ln.ref else min(MAX_QTY, x["qty"] + ln.qty)  # one unlock per media item
     from .slabs import compute, SlabError
     where = _where(db, u)
@@ -591,6 +591,9 @@ def confirm(qid: str, b: ConfirmIn, u: M.User = Depends(current_user), db: Sessi
     if q.order_id: raise HTTPException(409, "This quote already has an order")
     if q.expires_at < M.now_ms(): raise HTTPException(409, "This quote has expired — get a new one")
     if q.book_version != ensure(db): raise HTTPException(409, "Prices changed since this quote — get a new one")
+    from . import media_rights as MR
+    for x in q.lines:
+        if x.get("ref") and (not MR.ref_ok(db, u, x["ref"]) or MR.ident(db, x["ref"]) != x.get("media")): raise HTTPException(409, "That media is no longer available — get a new quote")
     if q.total < MIN_DIRECT: raise HTTPException(409, "Amounts under ₹10 are paid with service credits — buy a credit pack (from ₹10)")
     from .routes_money import create_order
     names = ", ".join(f"{x['name']}×{x['qty']}" for x in q.lines)[:180]
@@ -624,14 +627,76 @@ def refund_unreviewed(db: Session, order_id: str, reason: str) -> dict | None:
     audit(db, "system:price_book", "refund.request", f"{r.id} order {o.id} amount {r.amount} unreviewed")
     return {"refundId": r.id, "amount": r.amount}
 
+def line_id(x: dict) -> str: return f"{x['code']} {x['ref']}"
+
+def media_lines(db: Session, o: M.Order) -> list[dict]:
+    from . import media_rights as MR
+    q = db.scalar(select(ServiceQuote).where(ServiceQuote.order_id == o.id)) if o.kind == "service" else None
+    kinds = {v: k for k, v in MR.SKU.items()}
+    return [{**x, "kind": kinds[x["code"]]} for x in (q.lines if q else []) if x.get("ref") and x["code"] in kinds]
+
 def on_paid(db: Session, o: M.Order):
     """Called from routes_money.mark_paid (verified provider webhook only)."""
     for ln in db.scalars(select(OrderLine).where(OrderLine.order_id == o.id, OrderLine.status == "pending")): ln.status = "paid"
-    q = db.scalar(select(ServiceQuote).where(ServiceQuote.order_id == o.id))
+    lines = media_lines(db, o)
+    if not lines: return
     from . import media_rights as MR
-    kinds = {v: k for k, v in MR.SKU.items()}
-    for x in (q.lines if q else []):
-        if x.get("ref") and x["code"] in kinds: MR.grant(db, o.user_id, x["ref"], kinds[x["code"]], o.id)
+    db.execute(select(M.Order.id).where(M.Order.id == o.id).with_for_update())   # two webhooks at once: one at a time
+    u = db.get(M.User, o.user_id)
+    for x in lines:
+        mid = x.get("media")
+        if _undelivered(db, o, x) or (mid and MR.granted(db, o.user_id, mid, x["kind"], o.id)): continue   # already settled either way
+        if u and MR.deliverable(db, u, x["ref"], x["kind"], mid): MR.grant(db, o.user_id, mid, x["ref"], x["kind"], o.id)
+        else: _refund_line(db, o, x)
+
+UNDELIVERED = "media not deliverable"
+def _reason(x: dict) -> str: return f"{UNDELIVERED}: {line_id(x)}"[:200]
+
+def _undelivered(db: Session, o: M.Order, x: dict):
+    from . import models_recon as RR
+    return db.scalar(select(RR.Refund.id).where(RR.Refund.order_id == o.id, RR.Refund.reason == _reason(x)))
+
+def _refund_line(db: Session, o: M.Order, x: dict):
+    """The item was deleted, removed or lost between quote and payment: request a refund of this line only."""
+    from . import models_recon as RR
+    from .routes_recon import refunded_sum, LIVE
+    amount = min(x["amount"], o.amount - refunded_sum(db, o.id, LIVE))
+    if amount <= 0: return
+    r = RR.Refund(order_id=o.id, amount=amount, reason=_reason(x), requested_by="system:price_book"); db.add(r); db.flush()
+    db.add(M.Notice(user_id=o.user_id, kind="payment", title="Refund requested", body=f"{x['name']}: this media is no longer available. A refund of ₹{amount / 100:g} has been requested.", route="Payments"))
+    audit(db, "system:price_book", "refund.request", f"{r.id} order {o.id} amount {amount} {_reason(x)}"[:300])
+
+# A refund or chargeback takes back exactly the unlocks it paid back. Lines are named by staff, never guessed from an amount.
+def refund_line(db: Session, r) -> str | None:
+    k = db.get(M.KV, ("refundline", r.id)); return k.value.get("line") if k else None
+
+def on_refunded(db: Session, o: M.Order, r, full: bool):
+    """routes_recon.finalize, refund processed: the named line, or every media line once the whole order is refunded."""
+    from . import media_rights as MR
+    named = refund_line(db, r)
+    for x in media_lines(db, o):
+        if x.get("media") and (full or named == line_id(x)): MR.block(db, o.user_id, x["media"], x["kind"], o.id, "refund")
+
+def on_dispute(db: Session, d: dict, lines: list[str] | None = None):
+    """open → that order's unlocks pause · won → only this dispute's pause is lifted · lost → stays (lines = the ones charged
+    back when staff know; the others are released). A lost PARTIAL dispute stays paused until staff name its lines."""
+    from . import media_rights as MR
+    o = db.get(M.Order, d["orderId"]) if d.get("orderId") else None
+    if not o: return
+    final = d["status"] == "lost" and (lines is not None or d.get("amount", 0) >= o.amount)
+    for x in media_lines(db, o):
+        if not x.get("media"): continue
+        a = (db, o.user_id, x["media"], x["kind"], o.id); hold, gone = f"dispute:{d['id']}", f"chargeback:{d['id']}"
+        if d["status"] == "won" or (final and lines is not None and line_id(x) not in lines): MR.unblock(*a, hold); MR.unblock(*a, gone)
+        elif final: MR.block(*a, gone); MR.unblock(*a, hold)     # block first: never a moment with no blocker
+        else: MR.block(*a, hold)                                 # under review
+
+def paused_lines(db: Session, d: dict) -> list[str]:
+    """Media lines this dispute still holds "under review" (a lost part dispute whose lines finance has not named, or open)."""
+    from . import media_rights as MR
+    o = db.get(M.Order, d["orderId"]) if d.get("orderId") else None
+    return [line_id(x) for x in (media_lines(db, o) if o else []) if x.get("media")
+            and f"dispute:{d['id']}" in ((MR._grants(db, o.user_id, x["media"]).get(x["kind"]) or {}).get(o.id) or [])]
 
 def _lines(db: Session, oid: str) -> list[dict]:
     return [{"code": x.code, "name": x.name, "unitPrice": x.unit_price, "qty": x.qty, "amount": x.amount, "refundable": x.refundable, "status": x.status}

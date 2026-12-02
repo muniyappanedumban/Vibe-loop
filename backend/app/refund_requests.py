@@ -85,14 +85,14 @@ def _case(db: Session, tid: str) -> M.Ticket:
     if t.status != "open": raise HTTPException(409, "Already decided")
     return t
 
-class ApproveIn(BaseModel): amount: int | None = Field(default=None, gt=0)
+class ApproveIn(BaseModel): amount: int | None = Field(default=None, gt=0); line: str | None = Field(default=None, max_length=120)
 
 @router.post("/admin/money/refund-requests/{tid}/approve")
 def approve(tid: str, b: ApproveIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     from fastapi.responses import JSONResponse
     from .routes_recon import create_refund, RefundIn
     t = _case(db, tid); reason = (t.details or "").split("\n", 1)[0]
-    res = create_refund(RefundIn(orderId=t.target_id, amount=b.amount, reason=f"user request {t.code}: {reason}"[:200]), a, db)
+    res = create_refund(RefundIn(orderId=t.target_id, amount=b.amount, line=b.line, reason=f"user request {t.code}: {reason}"[:200]), a, db)
     if isinstance(res, JSONResponse): return res  # needs a second finance admin (maker-checker); the case stays open
     t = db.get(M.Ticket, tid); now = M.now_ms()
     t.status, t.updated_at = "actioned", now
