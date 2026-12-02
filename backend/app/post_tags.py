@@ -3,7 +3,7 @@ unnesting the tags of every public post. Kept in step with posts.tags by ONE pat
 erasure's emptying, seed, any later edit) is covered without being called; nothing may write posts.tags outside the ORM (test_post_tags).
 Rows carry no visibility: readers still join posts and apply every rule (hidden, scheduled, audience, private, blocked, leaving)."""
 from sqlalchemy import String, BigInteger, ForeignKey, Index, event, delete
-from sqlalchemy.orm import Mapped, mapped_column, Session
+from sqlalchemy.orm import Mapped, mapped_column, Session, relationship
 from .db import Base
 from . import models as M
 
@@ -16,6 +16,7 @@ class PostTag(Base):
     post_id: Mapped[str] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"), primary_key=True)
     author_id: Mapped[str] = mapped_column(String(40))
     at: Mapped[int] = mapped_column(BigInteger)
+    post = relationship(M.Post, passive_deletes=True, viewonly=False)   # an explicit dependency: the post row is written before its tag rows
     __table_args__ = (Index("ix_post_tags_tag_at", "tag", "at"), Index("ix_post_tags_post", "post_id"))
 
 
@@ -26,7 +27,7 @@ def norm(t) -> str | None:
 
 
 def rows_for(p: M.Post) -> list[PostTag]:
-    seen = dict.fromkeys(x for x in (norm(t) for t in (p.tags or [])) if x)
+    seen = dict.fromkeys(x for x in (norm(t) for t in (p.tags if isinstance(p.tags, list) else []) if isinstance(t, str)) if x)
     return [PostTag(tag=t, post_id=p.id, author_id=p.author_id, at=p.at or M.now_ms()) for t in seen]
 
 

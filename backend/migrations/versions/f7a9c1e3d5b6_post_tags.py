@@ -40,7 +40,9 @@ def upgrade() -> None:
             if not rows: break
             out = []
             for pid, author, at, tags in rows:
-                tags = json.loads(tags) if isinstance(tags, str) else (tags or [])
+                try: tags = json.loads(tags) if isinstance(tags, str) else tags
+                except ValueError: tags = []
+                tags = tags if isinstance(tags, list) else []          # null, a dict or a bare string is no list of tags (vibeloop5)
                 for t in dict.fromkeys(x for x in (_norm(y) for y in tags if isinstance(y, str)) if x):
                     out.append({"tag": t, "post_id": pid, "author_id": author, "at": at or 0})
             if out: bind.execute(sa.text(ins), out)

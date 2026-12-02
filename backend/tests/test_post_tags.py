@@ -36,3 +36,9 @@ def test_nothing_writes_tags_around_the_hook():
         for n in ast.walk(ast.parse(src)):
             if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "values" and any(k.arg == "tags" for k in n.keywords) and "Post" in ast.unparse(n.func): bad.append(f"{p}:{n.lineno}")
     assert not bad, bad
+
+
+def test_odd_tag_values_never_break_the_sync():
+    with SessionLocal() as db:
+        p = M.Post(author_id="usr_riya", kind="thought", text="t", tags=None); db.add(p); db.commit(); assert tags_of(db, p.id) == []
+        p.tags = ["ok", 5, None, {"x": 1}]; db.commit(); assert tags_of(db, p.id) == ["ok"]
