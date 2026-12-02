@@ -138,7 +138,7 @@ th[aria-sort="ascending"] .th-sort__arrow,th[aria-sort="descending"] .th-sort__a
 .pace--ahead{color:var(--warn);font-weight:600}.pace--behind{color:var(--muted)}.pace--on{color:var(--ok)}
 .chart{margin:12px 0}.chart__plot{position:relative;padding-top:44px}.chart svg{display:block;width:100%;height:160px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);cursor:crosshair}
 .chart svg:focus-visible{outline:2px solid var(--focus);outline-offset:2px}.chart__cursor{stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
-.chart-tip{position:absolute;top:0;transform:translateX(-50%);max-width:min(320px,90%);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;padding:4px 8px;border-radius:8px;background:var(--text);color:var(--surface);pointer-events:none}
+.chart-tip{position:absolute;top:0;transform:translateX(-50%);max-width:min(420px,90%);white-space:normal;font-size:12px;padding:4px 8px;border-radius:8px;background:var(--text);color:var(--surface);pointer-events:none}
 .chart__legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:6px}.chart__legend i{display:inline-block;width:10px;height:3px;margin-right:4px;vertical-align:middle;border-radius:2px}
 .bulk-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;margin:8px 0;border:1px solid var(--brand);border-radius:var(--radius);background:color-mix(in srgb,var(--brand) 8%,var(--surface))}
 .bulk-results{margin:0;padding-left:18px}.bulk-results .bad{color:var(--bad)}
