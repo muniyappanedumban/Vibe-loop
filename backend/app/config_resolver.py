@@ -81,6 +81,7 @@ BASE["features"]["settingsSearch"] = True  # settings search in Glow and Hush (o
 BASE["features"]["onboardingV2"] = True  # Onboarding v2 (own line so it never collides with the shared flags line)
 BASE["features"]["rtlLayout"] = False  # mirror the layout for ur/ks/sd (vibeloop2) — opt-in until every screen is checked RTL
 BASE["features"]["chatBubble"] = False  # V7-NAV: one way into Hush (the Glow⇄Hush switch); admins can turn the floating bubble back on
+BASE["features"]["languagePacks"] = False  # R100 (owner, 2 Dec): English only until a native reviewer signs off each language; ON = the 18 packs apply
 BASE["features"]["amoledTheme"] = False  # R90: the Black (AMOLED) appearance choice (vibeloop4), OFF until the admin turns it on
 BASE["features"]["emojiSections"] = False  # R90: section chips in the reaction picker (vibeloop4), OFF until the admin turns it on
 BASE["features"]["mediaViewer"] = False  # one photo/video viewer: swipe through a set, zoom, rotate (design A). Off = today's viewer

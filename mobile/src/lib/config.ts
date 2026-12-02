@@ -58,12 +58,18 @@ export async function loadConfig() {
     // Signed in: the profile's language is the source of truth (Region & Lingo PATCHes it), so don't send the cached
     // one — a ?lang= query overrides the profile on the server, which kept a newly picked language from ever applying.
     const signedIn = (() => { try { return require('./api').online(); } catch { return false; } })();
-    const cfg = await call<AppConfig>('GET', signedIn ? '/app-config' : `/app-config?lang=${lang}`); useConfig.setState({ cfg: { ...DEFAULT_CONFIG, ...cfg }, loadedAt: Date.now(), error: null }); require('./rtl').syncRtl(cfg.resolvedFor?.lang ?? 'en', (cfg.features as any)?.rtlLayout === true).catch(() => {}); await syncTheme(cfg.theme); }
+    const cfg = await call<AppConfig>('GET', signedIn ? '/app-config' : `/app-config?lang=${lang}`); useConfig.setState({ cfg: { ...DEFAULT_CONFIG, ...cfg }, loadedAt: Date.now(), error: null }); require('./rtl').syncRtl(shownLang({ ...DEFAULT_CONFIG, ...cfg }), (cfg.features as any)?.rtlLayout === true).catch(() => {}); await syncTheme(cfg.theme); }
   catch (e: any) { useConfig.setState({ error: e.message }); }
 }
+/** R100 (owner, 2 Dec): English only until a native reviewer signs off each language. Packs apply only with features.languagePacks === true
+ *  (OFF by default); until then the picker offers English alone and no pack text is shown, even to someone whose profile says another language. */
+export const langPacksOn = (features: Record<string, unknown> | undefined | null) => features?.languagePacks === true;
+export const offeredLangs = (cfg: Pick<AppConfig, 'features' | 'languages'>): string[] => (langPacksOn(cfg.features as any) ? cfg.languages.available : ['en']);
+export const shownLang = (cfg: Pick<AppConfig, 'features' | 'resolvedFor'>): string => (langPacksOn(cfg.features as any) ? cfg.resolvedFor?.lang ?? 'en' : 'en');
+const packText = (cfg: AppConfig, key: string): string | undefined => (langPacksOn(cfg.features as any) ? cfg.languages.strings[key] : undefined);
 /** Translate a UI string from the server-provided language pack, falling back to the English text. */
-export const t = (key: string, fallback: string) => useConfig.getState().cfg.languages.strings[key] ?? fallback;
-export const useT = () => { const strings = useConfig(s => s.cfg.languages.strings); return (key: string, fallback: string) => strings[key] ?? fallback; };
+export const t = (key: string, fallback: string) => packText(useConfig.getState().cfg, key) ?? fallback;
+export const useT = () => { const cfg = useConfig(s => s.cfg); return (key: string, fallback: string) => packText(cfg, key) ?? fallback; };
 /** Feature flag: unknown keys default ON (base config), admin can switch them off per region / slab. */
 export const useFeature = (key: string) => useConfig(s => s.cfg.features[key] !== false);
 export const feature = (key: string) => useConfig.getState().cfg.features[key] !== false;

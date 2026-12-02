@@ -10,7 +10,7 @@ import { useStore, balanceOf } from '../store/useStore';
 import { loopScore, breakdown } from '../lib/score';
 import { ago, money } from '../lib/util';
 import { DSwitch, switchModule } from '../components/ModuleSwitch';
-import { useFeature, useT, useConfig, loadConfig } from '../lib/config';
+import { useFeature, useT, useConfig, loadConfig, langPacksOn } from '../lib/config';
 import { Header } from '../components/UI';
 import { call, online } from '../lib/api';
 import { glowUnread } from '../lib/counts';
@@ -47,7 +47,7 @@ export default function CreatorHub({ navigation }: any) {
       {banner && typeof banner !== 'string' && banner.suggestLang !== lang ? (
         <Card style={{ marginBottom: 14, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.violetSoft, borderColor: C.violetSoft }}>
           <Icon name="globe" color={C.violet} /><Text style={[T.body, { flex: 1 }]}>{banner.text}</Text>
-          {banner.suggestLang && online() ? <Pressable onPress={() => call('PATCH', '/me/profile', { lang: banner.suggestLang }).then(loadConfig)} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.CreatorHub.switch", "Switch")}</Text></Pressable> : null}
+          {banner.suggestLang && online() && langPacksOn(useConfig.getState().cfg.features as any) ? <Pressable onPress={() => call('PATCH', '/me/profile', { lang: banner.suggestLang }).then(loadConfig)} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.CreatorHub.switch", "Switch")}</Text></Pressable> : null}
         </Card>) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Avatar name={st.user.name} hue={280} size={46} ring />
