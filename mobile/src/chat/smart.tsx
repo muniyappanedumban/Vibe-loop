@@ -98,9 +98,9 @@ const RULES: [RegExp, string[]][] = [
 export const smartReplies = (last?: string) => { if (!last) return []; for (const [re, rs] of RULES) if (re.test(last)) return rs; return []; };
 
 // ---------- local prefs: quick replies, archived & unread chats ----------
-type Prefs = { quick: string[]; archived: string[]; unread: string[]; addQuick: (t: string) => void; removeQuick: (t: string) => void; toggleArchive: (id: string) => void; toggleUnread: (id: string, on?: boolean) => void };
+type Prefs = { quick: string[]; archived: string[]; unread: string[]; smartFolders?: boolean; setSmartFolders: (on: boolean) => void; addQuick: (t: string) => void; removeQuick: (t: string) => void; toggleArchive: (id: string) => void; toggleUnread: (id: string, on?: boolean) => void };
 export const useChatPrefs = create<Prefs>()(persist((set) => ({
-  quick: ['On my way', 'Call you in 5', 'Can we talk later?', 'Love this'], archived: [], unread: [],
+  quick: ['On my way', 'Call you in 5', 'Can we talk later?', 'Love this'], archived: [], unread: [], smartFolders: true, setSmartFolders: on => set({ smartFolders: on }),
   addQuick: t => set(s => ({ quick: Array.from(new Set([t, ...s.quick])).slice(0, 12) })), removeQuick: t => set(s => ({ quick: s.quick.filter(x => x !== t) })),
   toggleArchive: id => set(s => ({ archived: s.archived.includes(id) ? s.archived.filter(x => x !== id) : [...s.archived, id] })),
   toggleUnread: (id, on) => set(s => { const has = s.unread.includes(id); const want = on ?? !has; return { unread: want ? Array.from(new Set([...s.unread, id])) : s.unread.filter(x => x !== id) }; }),
