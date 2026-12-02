@@ -1,3 +1,4 @@
+import { useBusinessName } from '../lib/businessName';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
@@ -16,6 +17,7 @@ export function FieldError({ id, msg }: { id: string; msg?: string }) {
 }
 
 export default function Contact() {
+  const COMPANY_LEGAL = useBusinessName();
   const [params] = useSearchParams();
   const initialTopic = params.get('topic') ?? '';
   const [v, setV] = useState<ContactInput>({ name: '', email: '', topic: '', message: '' });
@@ -70,7 +72,7 @@ export default function Contact() {
           <p className="lead">Questions, feedback, partnership ideas or a safety concern — send us a message.</p>
           <dl className="kv">
             <div><dt>Email</dt><dd><a href={`mailto:${config.supportEmail || COMPANY.email}`}>{config.supportEmail || COMPANY.email}</a></dd></div>
-            <div><dt>Business name</dt><dd>{COMPANY.legalName}</dd></div>
+            <div><dt>Business name</dt><dd>{COMPANY_LEGAL}</dd></div>
           </dl>
           <Notice tone="error" title="In danger right now?">Call <a href="tel:112">112</a>. For cyber crime, call <a href="tel:1930">1930</a>.</Notice>
         </div>

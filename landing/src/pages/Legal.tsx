@@ -1,3 +1,4 @@
+import { useBusinessName } from '../lib/businessName';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Crumbs } from '../components/ui';
@@ -22,10 +23,11 @@ function LegalShell({ title, crumb, intro, updated = LEGAL_UPDATED, children }: 
 }
 
 function GrievanceBlock() {
+  const COMPANY_LEGAL = useBusinessName();
   return (
     <address style={{ fontStyle: 'normal' }}>
       <strong>Grievance Officer:</strong> {GRIEVANCE.name}, {GRIEVANCE.title}<br />
-      {COMPANY.name}<br />
+      {COMPANY_LEGAL}<br />
       Email: <a href={`mailto:${COMPANY.email}?subject=${encodeURIComponent('Grievance — VibeLoop')}`}>{COMPANY.email}</a> (subject line "Grievance — VibeLoop")<br />
       We acknowledge complaints within 24 hours and resolve them within 15 days of receipt.
     </address>
@@ -33,9 +35,10 @@ function GrievanceBlock() {
 }
 
 function ContactBlock() {
+  const COMPANY_LEGAL = useBusinessName();
   return (
     <address style={{ fontStyle: 'normal' }}>
-      {COMPANY.legalName}<br />
+      {COMPANY_LEGAL}<br />
       Email: <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>
     </address>
   );
@@ -226,9 +229,10 @@ export function Cookies() {
 export const MONEY_UPDATED = '27 November 2026';
 
 export function Refunds() {
+  const COMPANY_LEGAL = useBusinessName();
   const mail = `mailto:${COMPANY.email}?subject=${encodeURIComponent('Refund request: VibeLoop')}`;
   return (
-    <LegalShell title="Refund and cancellation policy" crumb="Refunds" updated={MONEY_UPDATED} intro={`This page explains how paid VibeLoop features are cancelled and when you get money back. VibeLoop is provided by ${COMPANY.legalName} ("we", "us").`}>
+    <LegalShell title="Refund and cancellation policy" crumb="Refunds" updated={MONEY_UPDATED} intro={`This page explains how paid VibeLoop features are cancelled and when you get money back. VibeLoop is provided by ${COMPANY_LEGAL} ("we", "us").`}>
       <h2>1. What you can pay for</h2>
       <p>Most of VibeLoop is free. Paid features are optional, and every one of them is digital. Depending on what is available to your account, you can pay for:</p>
       <ul>
@@ -291,8 +295,9 @@ export function Refunds() {
 }
 
 export function Delivery() {
+  const COMPANY_LEGAL = useBusinessName();
   return (
-    <LegalShell title="Shipping and delivery" crumb="Delivery" updated={MONEY_UPDATED} intro={`Everything sold on VibeLoop is digital. ${COMPANY.legalName} does not ship physical goods for VibeLoop, so there are no shipping charges, no delivery addresses and no courier.`}>
+    <LegalShell title="Shipping and delivery" crumb="Delivery" updated={MONEY_UPDATED} intro={`Everything sold on VibeLoop is digital. ${COMPANY_LEGAL} does not ship physical goods for VibeLoop, so there are no shipping charges, no delivery addresses and no courier.`}>
       <h2>How paid features are delivered</h2>
       <ul>
         <li>Plans, memberships and store items are added to your VibeLoop account when our payment provider confirms your payment. This normally takes a few minutes.</li>
