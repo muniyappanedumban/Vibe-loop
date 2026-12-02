@@ -33,7 +33,7 @@ import { afterAnswer, cleanIdentifier, isCode, type SignInAnswer, type SignInSte
 const SUPPORT = 'support@dendo.store';
 
 // ================= sign in (shared VibeLoop identity) =================
-/** One whole api(`/literal…`) call per campaign action, so the r236 API map names every route (vibeloop4). */
+/** One whole literal server call per campaign action (path written out in full), so the r236 API map names every route (vibeloop4). */
 const CAMPAIGN_ACTION = {
   pause: (id: string) => api(`/business/campaigns/${id}/pause`, { method: 'POST' }),
   resume: (id: string) => api(`/business/campaigns/${id}/resume`, { method: 'POST' }),
