@@ -4,7 +4,8 @@
    Every decision needs a note, is audited and tells the person. The hiring-jobs list of the old page has no server today, so it isn't here. */
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
-import { api } from '../api';
+import { api, ApiError } from '../api';
+import { decisionBody, decisionProblem, isStale, questionLines, REASON_MAX, type HeldForm } from '../leadReview';
 
 type Org = { orgId: string; name: string; businessStatus: string; seats?: number; members: number; verification: { status?: string; at?: number; note?: string } };
 type Pro = { userId: string; handle: string; name: string; headline?: string; skills: string[]; status?: string; at?: number; note?: string };
@@ -25,12 +26,17 @@ export function WorkDesk() {
   const [os, setOs] = useState<string>('pending'); const [ps, setPs] = useState<string>('pending');
   const [orgs, setOrgs] = useState<Org[] | null>(null); const [pros, setPros] = useState<Pro[] | null>(null);
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [seat, setSeat] = useState<Record<string, string>>({});
+  const [forms, setForms] = useState<HeldForm[] | null>(null); const [why, setWhy] = useState<Record<string, string>>({});
   const load = useCallback(async () => {
+    try { setForms((await api<{ items: HeldForm[] }>('/admin/lead-forms/review?limit=100')).items); } catch (e) { setForms([]); setMsg((e as Error).message); }
     try { setOrgs((await api<{ items: Org[] }>(`/admin/orgs?status=${os}`)).items); } catch (e) { setOrgs([]); setMsg((e as Error).message); }
     try { setPros((await api<{ items: Pro[] }>(`/admin/pro-verifications?status=${ps}`)).items); } catch (e) { setPros([]); setMsg((e as Error).message); }
   }, [os, ps]);
   useEffect(() => { load(); }, [load]);
-  const run = async (f: () => Promise<unknown>, ok: string) => { setBusy(true); setMsg(null); try { await f(); setMsg(ok); await load(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const run = async (f: () => Promise<unknown>, ok: string) => { setBusy(true); setMsg(null); try { await f(); setMsg(ok); await load(); }
+    catch (e) { setMsg(e instanceof ApiError && isStale(e.status) ? 'The form changed while you were reading it. The list is reloaded: read it again.' : (e as Error).message); if (e instanceof ApiError && isStale(e.status)) await load(); }
+    finally { setBusy(false); } };
+  const decide = (f: HeldForm, action: 'approve' | 'refuse') => run(() => api(`/admin/lead-forms/${encodeURIComponent(f.id)}/review`, { method: 'POST', body: decisionBody(f, action, why[f.id] ?? '') }), `${f.name}: ${action === 'approve' ? 'approved' : 'refused'}`);
   const tabs = (v: string, set: (s: string) => void) => <div className="tabs">{STATUSES.map(s => <button key={s} className={v === s ? 'on' : ''} onClick={() => set(s)}>{s}</button>)}</div>;
   return <div className="grid">
     {msg ? <p className="small" role="status">{msg}</p> : null}
@@ -51,6 +57,18 @@ export function WorkDesk() {
           <td><Pill tone={p.status === 'verified' ? 'mint' : p.status === 'rejected' ? 'coral' : 'amber'}>{p.status ?? '—'}</Pill></td>
           <td>{p.status === 'pending' ? <Decide busy={busy} onDecide={(d, note) => run(() => api(`/admin/pro-verifications/${encodeURIComponent(p.userId)}`, { method: 'POST', body: { decision: d, note } }), `${p.handle}: ${d}`)} /> : (p.note ?? '')}</td></tr>)}
         {pros && !pros.length ? <tr><td colSpan={6} className="muted small">Nothing here.</td></tr> : null}
+      </tbody></table>
+    </Card>
+    <Card title={`Lead forms waiting for review · ${forms?.length ?? '…'}`}>
+      <p className="muted small">Only while Lead form review is ON: a new or edited form is held until approved. A refusal needs a reason, which the owner sees; your name is never shown to them.
+        If the owner edits the form while you read it, the decision is refused and the list reloads.</p>
+      <table className="tbl"><thead><tr><th>Form</th><th>Owner</th><th>Questions</th><th>Asked</th><th>Decide</th></tr></thead><tbody>
+        {(forms ?? []).map(f => { const r = why[f.id] ?? ''; return <tr key={`${f.id}:${f.seen}`}><td>{f.name} <span className="muted small">v{f.seen}{f.purpose ? ` · ${f.purpose}` : ''}</span></td>
+          <td>{f.owner.handle ?? f.owner.id}</td><td><ul className="small">{questionLines(f).map((l, i) => <li key={i}>{l}</li>)}</ul></td><td>{day(f.at)}</td>
+          <td><span className="row"><input aria-label={`Reason for ${f.name} (shown to the owner)`} placeholder="Reason (needed to refuse)" maxLength={REASON_MAX} value={r} onChange={e => setWhy({ ...why, [f.id]: e.target.value })} />
+            <button className="btn sm" disabled={busy || !!decisionProblem('approve', r)} onClick={() => decide(f, 'approve')}>Approve</button>
+            <button className="btn sm ghost" disabled={busy || !!decisionProblem('refuse', r)} onClick={() => decide(f, 'refuse')}>Refuse</button></span></td></tr>; })}
+        {forms && !forms.length ? <tr><td colSpan={5} className="muted small">Nothing waiting.</td></tr> : null}
       </tbody></table>
     </Card>
   </div>;
