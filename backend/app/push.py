@@ -241,6 +241,32 @@ def _drop(db: Session, token: str):
 def _send_notice(uid: str, n: dict):
     _send(uid, n["kind"], n["title"], n.get("body") or "", {"route": n.get("route"), "params": n.get("params"), "kind": n["kind"], "noticeId": n.get("id")}, False, n.get("module"), **({"by": n["by"]} if n.get("by") else {}))
 
+# ---------------- R125 data minimisation (Expo's servers are abroad) ----------------
+import re as _re
+_EMAIL = _re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
+_PHONE = _re.compile(r"(\+?\d[\d\s-]{8,}\d)")
+_ID = _re.compile(r"^[A-Za-z0-9_.:-]{1,60}$")
+DATA_KEEP = {"kind", "route", "params", "sound", "vibration", "noticeId", "category"}
+PARAMS_KEEP = {"id", "convId", "postId", "userId", "loopId", "sparkId", "townId", "ticketId", "callId", "commentId", "orderId", "tab", "urgent"}
+
+
+def _scrub(t: str) -> str:
+    return _PHONE.sub("•••", _EMAIL.sub("•••", t or ""))
+
+
+def minimise(module: str | None, kind: str, title: str, body: str, data: dict | None) -> tuple[str, str, dict]:
+    """R125: the one place a push is shaped before it goes to Expo. Hush (every module but social): body 'New message' (or 'Incoming call'), never the
+    words; the title only as the person's own settings show it (sender, or 'VibeLoop' when they hide senders); the app fetches the rest by id after it opens. Glow: the line shown, with any email or phone number taken out. data: only ids and app hints."""
+    d = data if isinstance(data, dict) else {}
+    out = {k: v for k, v in d.items() if k in DATA_KEEP and k != "params" and (isinstance(v, (bool, int)) or (isinstance(v, str) and _ID.match(v)))}
+    p = d.get("params") if isinstance(d.get("params"), dict) else {}
+    keep = {k: v for k, v in p.items() if k in PARAMS_KEEP and (isinstance(v, (bool, int)) or (isinstance(v, str) and _ID.match(v)))}
+    if keep: out["params"] = keep
+    if module not in (None, "social") and kind not in ALWAYS:      # the title is what the person chose to show (hush_gate: sender or 'VibeLoop'), never the words
+        return _scrub(title)[:100] or "Hush", ("Incoming call" if CATEGORY.get(kind) == "calls" else "New message"), out
+    return _scrub(title)[:100], _scrub(body)[:180], out
+
+
 def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False, module: str | None = None, _retrying: bool = False, strict: bool = False, line: dict | None = None, by: str | None = None) -> str:
     """"sent": Expo took it for at least one phone. "stored": a dead letter will try again. "none": nothing went out (no phone, switched off ...).
     strict: a database error is raised, not only logged (Safe Arrival must know). line: shared by several sends; once Expo didn't answer, the next ones are stored at once."""
@@ -284,6 +310,7 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
                     if kind == "addon" or gate == "private": title = "VibeLoop"  # add-on titles carry chat content; "private" hides the sender/chat too
         from .vault_privacy import push_text   # R114 port: a chat in someone's Hidden Vault is never named in a push
         title, body, data = push_text(db, uid, title, body, data)
+        title, body, data = minimise(module, kind, title, body, data)   # R125: what leaves for Expo's servers abroad: no message text, nothing beyond the shown line
         expo = [t for t in toks if t.provider == "expo"]
         for t in toks:
             if t.provider != "expo": db.add(M.PushSend(user_id=uid, kind=kind, provider=t.provider, status="skipped", error="FCM sending not configured — use Expo tokens"))

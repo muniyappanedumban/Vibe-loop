@@ -1,0 +1,32 @@
+"""R125 data minimisation (vibeloop1): Expo's servers are abroad, so a push carries no message text, no name beyond what Glow's line shows, and no
+email or phone. Hush shows only 'New message' (or 'Incoming call'); the app fetches the rest by id after it opens."""
+import pathlib, re
+from app import push as P
+
+
+def test_only_push_py_talks_to_expo_and_every_send_is_minimised():
+    app = pathlib.Path(P.__file__).parent
+    talkers = {p.name for p in app.rglob("*.py") if "exp.host" in p.read_text() or "EXPO_URL" in p.read_text()}
+    assert talkers == {"push.py", "routes_integrations.py"}, talkers      # routes_integrations: the admin's reachability check, a fixed fake token and the word "test"
+    ri = (app / "routes_integrations.py").read_text(); assert ri.count("httpx.post(EXPO_URL") == 1 and "ExponentPushToken[vibeloop-reachability-check]" in ri
+    src = pathlib.Path(P.__file__).read_text()
+    assert src.count("httpx.post(EXPO_URL") == 2      # _send (shaped by minimise) and _farewell (fixed words, empty data)
+    send = src[src.index("def _send(uid: str"):src.index("def _receipts(")]
+    assert send.index("minimise(module, kind, title, body, data)") < send.index("msgs = [")
+
+
+def test_hush_carries_no_text_and_no_name():
+    t, b, d = P.minimise("chat", "message", "Riya Kapoor", "see you at 7, my number is 9876543210",
+                         {"route": "ChatThread", "params": {"id": "cv_1", "text": "secret"}, "preview": "secret", "from": "Riya Kapoor"})
+    assert b == "New message" and "7" not in t + b and d == {"route": "ChatThread", "params": {"id": "cv_1"}}      # title: what the person's settings show (hush_gate)
+    assert P.minimise("hush", "call", "Riya", "calling", {})[1] in ("Incoming call", "New message")
+
+
+def test_glow_keeps_its_line_without_contact_details():
+    t, b, d = P.minimise("social", "like", "Riya liked your post", "write me at riya@example.com or +91 98765 43210", {"route": "PostDetail", "params": {"id": "p_1"}, "email": "x@y.z"})
+    assert t == "Riya liked your post" and "@" not in b and not re.search(r"\d{6,}", b.replace(" ", "")) and d == {"route": "PostDetail", "params": {"id": "p_1"}}
+
+
+def test_data_keeps_only_ids():
+    _, _, d = P.minimise("social", "x", "t", "b", {"route": "A B <script>", "params": {"id": "ok_1", "userId": "u" * 80, "name": "Riya"}, "kind": "like", "huge": "x" * 500})
+    assert d == {"params": {"id": "ok_1"}, "kind": "like"}
