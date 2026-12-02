@@ -34,8 +34,12 @@ CODE_NS = "scoped_code"
 
 
 def _key() -> bytes:
-    from .config import JWT_SECRET
-    return hashlib.sha256(b"step-up:" + JWT_SECRET.encode()).digest()
+    from .hmac_keys import subkey
+    return subkey("stepup")
+
+def _legacy_key() -> bytes:
+    from .hmac_keys import legacy_secret
+    return hashlib.sha256(b"step-up:" + legacy_secret()).digest()
 
 def _token(uid: str, tv: int, scope: str, exp: int) -> str:
     body = f"{uid}.{tv}.{scope}.{exp}"
@@ -45,7 +49,10 @@ def _token_ok(tok: str, u: M.User, scope: str) -> bool:
     try: uid, tv, sc, exp, sig = tok.split(".")
     except ValueError: return False
     body = f"{uid}.{tv}.{sc}.{exp}"
-    return (hmac.compare_digest(sig, hmac.new(_key(), body.encode(), hashlib.sha256).hexdigest()[:40]) and uid == u.id
+    from .hmac_keys import legacy_ok
+    good = hmac.compare_digest(sig, hmac.new(_key(), body.encode(), hashlib.sha256).hexdigest()[:40]) or (
+        legacy_ok() and hmac.compare_digest(sig, hmac.new(_legacy_key(), body.encode(), hashlib.sha256).hexdigest()[:40]))
+    return (good and uid == u.id
             and int(tv) == (u.token_version or 0) and sc == scope and int(exp) >= time.time())
 
 def _on(db: Session) -> bool:

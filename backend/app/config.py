@@ -16,7 +16,7 @@ def api_docs_settings(is_prod: bool, override: str | None = None) -> dict:
         return {"docs_url": None, "redoc_url": None, "openapi_url": None}
     return {}
 
-PROD_REQUIRED = ("DATABASE_URL", "JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "CORS_ORIGINS", "AI_HASH_KEY", "MEDIA_LINK_KEY")
+PROD_REQUIRED = ("DATABASE_URL", "JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "CORS_ORIGINS", "AI_HASH_KEY", "MEDIA_LINK_KEY", "HMAC_ROOT_KEY")
 MIN_SECRET_LEN = 32
 
 def production_problems(env) -> list[str]:
@@ -35,6 +35,10 @@ def production_problems(env) -> list[str]:
     if ml and len(ml) < MIN_SECRET_LEN: out.append(f"MEDIA_LINK_KEY must be at least {MIN_SECRET_LEN} characters")
     if ml and ml in {env.get(k) for k in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "AI_HASH_KEY") if env.get(k)}:
         out.append("MEDIA_LINK_KEY must differ from JWT_SECRET, APPROVAL_SECRET, OTP_SECRET, MASTER_KEY and AI_HASH_KEY")
+    hr = env.get("HMAC_ROOT_KEY") or ""   # vibeloop1 4 Dec: the root of the server's own MACs (app/hmac_keys.py); JWT_SECRET signs sign-ins only
+    if hr and len(hr) < MIN_SECRET_LEN: out.append(f"HMAC_ROOT_KEY must be at least {MIN_SECRET_LEN} characters")
+    if hr and hr in {env.get(k) for k in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "AI_HASH_KEY", "MEDIA_LINK_KEY") if env.get(k)}:
+        out.append("HMAC_ROOT_KEY must differ from JWT_SECRET, APPROVAL_SECRET, OTP_SECRET, MASTER_KEY, AI_HASH_KEY and MEDIA_LINK_KEY")
     if env.get("DEMO_OTP", "") != "0": out.append("DEMO_OTP must be 0 (demo codes would be returned in API responses)")
     if env.get("SANDBOX_MONEY", "") == "1": out.append("SANDBOX_MONEY must be 0 (the built-in payment sandbox would accept fake payments)")
     origins = [o.strip() for o in (env.get("CORS_ORIGINS") or "").split(",") if o.strip()]
@@ -64,7 +68,8 @@ def _dev_secret(name: str) -> str:
 JWT_SECRET = os.environ.get("JWT_SECRET") or _dev_secret("JWT_SECRET")
 APPROVAL_SECRET = os.environ.get("APPROVAL_SECRET") or _dev_secret("APPROVAL_SECRET")
 AI_HASH_KEY = os.environ.get("AI_HASH_KEY") or _dev_secret("AI_HASH_KEY")
-MEDIA_LINK_KEY = os.environ.get("MEDIA_LINK_KEY") or _dev_secret("MEDIA_LINK_KEY")   # prod: required and its own (a sign-in key rotation leaves media links alone; a JWT leak mints none)   # prod: required and its own; dev/test: one kept per checkout
+MEDIA_LINK_KEY = os.environ.get("MEDIA_LINK_KEY") or _dev_secret("MEDIA_LINK_KEY")
+HMAC_ROOT_KEY = os.environ.get("HMAC_ROOT_KEY") or _dev_secret("HMAC_ROOT_KEY")   # prod: required and its own (app/hmac_keys.py)   # prod: required and its own (a sign-in key rotation leaves media links alone; a JWT leak mints none)   # prod: required and its own; dev/test: one kept per checkout
 OTP_SECRET = (os.environ.get("OTP_SECRET") or _dev_secret("OTP_SECRET")).encode()
 DEMO_OTP = os.environ.get("DEMO_OTP", "0" if IS_PROD else "1") == "1"
 # Staging/dev money sandbox: with no provider keys configured, payments, refunds and payouts run through a built-in

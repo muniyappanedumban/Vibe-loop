@@ -16,7 +16,6 @@ from sqlalchemy import String, Integer, BigInteger, select, func
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base
 from . import models as M
-from .config import JWT_SECRET
 
 HUSH_PLACEMENTS = ("hush_inbox", "hush_moods", "hush_channels", "hush_directory")   # owner R26 (1 Dec; rows 418/793 cancelled): Hush ads,
 # each open only when the admin puts it in the ads policy's placements (OFF by default). Never inside a chat, a call, Vault, payments,
@@ -141,13 +140,17 @@ def run(db: Session, u: M.User, candidates: list, cfg: dict, now: int) -> dict |
 # ---------------- sealed delivery token ----------------
 def seal(cid: str, uid: str, bid_type: str, price: int, now: int) -> str:
     body = json.dumps({"c": cid, "u": uid, "t": bid_type, "p": price, "at": now}, separators=(",", ":")).encode()
-    mac = hmac.new(JWT_SECRET.encode(), b"adtok:" + body, hashlib.sha256).digest()[:16]
+    from .hmac_keys import mac as _mac
+    mac = _mac("ads.token", b"adtok:" + body, 16, hexed=False)
     return base64.urlsafe_b64encode(body + mac).decode().rstrip("=")
 
 def unseal(tok: str, cid: str, uid: str, ttl_sec: int, now: int) -> dict | None:
     try:
         raw = base64.urlsafe_b64decode(tok + "=" * (-len(tok) % 4)); body, mac = raw[:-16], raw[-16:]
-        if not hmac.compare_digest(mac, hmac.new(JWT_SECRET.encode(), b"adtok:" + body, hashlib.sha256).digest()[:16]): return None
+        from .hmac_keys import mac as _mac, legacy_ok, legacy_secret
+        good = hmac.compare_digest(mac, _mac("ads.token", b"adtok:" + body, 16, hexed=False)) or (
+            legacy_ok() and hmac.compare_digest(mac, hmac.new(legacy_secret(), b"adtok:" + body, hashlib.sha256).digest()[:16]))
+        if not good: return None
         d = json.loads(body)
     except Exception:  # noqa: BLE001
         return None

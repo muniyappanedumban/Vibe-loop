@@ -131,9 +131,9 @@ def test_jwt_rules(client, riya):
 def test_production_config_guard():
     from app.config import production_problems
     good = {"DATABASE_URL": "postgresql+psycopg://db/vl", "JWT_SECRET": "j" * 40, "APPROVAL_SECRET": "a" * 40, "OTP_SECRET": "o" * 40,
-            "MASTER_KEY": "m" * 44, "CORS_ORIGINS": "https://app.example.com", "DEMO_OTP": "0", "AI_HASH_KEY": "h" * 40, "MEDIA_LINK_KEY": "k" * 40}   # + AI_HASH_KEY (R104, CE), + MEDIA_LINK_KEY (R23 LOW-1, CE)
+            "MASTER_KEY": "m" * 44, "CORS_ORIGINS": "https://app.example.com", "DEMO_OTP": "0", "AI_HASH_KEY": "h" * 40, "MEDIA_LINK_KEY": "k" * 40, "HMAC_ROOT_KEY": "r" * 40}   # + AI_HASH_KEY (R104, CE), + MEDIA_LINK_KEY (R23 LOW-1, CE), + HMAC_ROOT_KEY (4 Dec, CE)
     assert production_problems(good) == []
-    for k in ("DATABASE_URL", "JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "CORS_ORIGINS", "AI_HASH_KEY", "MEDIA_LINK_KEY"):
+    for k in ("DATABASE_URL", "JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "CORS_ORIGINS", "AI_HASH_KEY", "MEDIA_LINK_KEY", "HMAC_ROOT_KEY"):
         assert any(k in p for p in production_problems({**good, k: ""})), k
     assert any("DEMO_OTP" in p for p in production_problems({**good, "DEMO_OTP": "1"}))
     assert any("DEMO_OTP" in p for p in production_problems({k: v for k, v in good.items() if k != "DEMO_OTP"}))

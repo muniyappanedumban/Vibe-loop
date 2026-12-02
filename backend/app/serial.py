@@ -11,8 +11,8 @@ def reactor(r: M.Reaction) -> str:
     differs from Loop to Loop, isn't the label of anything they said with their name, and can't be worked out from the member list without the server's key."""
     if not r.anonymous: return r.member_id
     import hashlib, hmac
-    from .config import JWT_SECRET
-    return "anon_" + hmac.new(JWT_SECRET.encode(), f"loop-reaction:{r.loop_id}:{r.member_id}".encode(), hashlib.sha256).hexdigest()[:16]
+    from .hmac_keys import mac
+    return "anon_" + mac("serial.anon", f"loop-reaction:{r.loop_id}:{r.member_id}".encode(), 16)
 
 def said_at(l: M.Loop, r: M.Reaction) -> int:
     """An anonymous one has no time of its own: only whether it fell into the counted window (the app's score asks that)."""
