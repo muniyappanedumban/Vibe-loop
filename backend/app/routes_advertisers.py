@@ -407,6 +407,11 @@ def start_if_due(db: Session, c: A.Campaign, now: int):
     if c.status == "approved" and now >= c.start_at:
         if _no_sale(db, c): return  # before the charge: it stays approved, and starts if the deletion is cancelled
         if c.pricing == "fixed":
+            # same lock order as ad_event (campaign, then advertiser): two campaigns of one advertiser starting at once, or a start beside paid
+            # views, can't both pass the balance check and take the wallet below zero (HANDOVER_vibeloop3 LOW)
+            db.refresh(c, with_for_update=True)
+            if c.status != "approved": return      # another request started (or paused) it meanwhile
+            db.get(A.Advertiser, c.advertiser_id, with_for_update=True)
             if BILL.can_spend(db, c.advertiser_id, c.budget, now) < c.budget: c.status = "paused"; c.review_note = "Paused: not enough wallet balance (or spend limit) for the fixed price"; _AN.paused_for_money(db, c); return
             if wallet_add(db, c.advertiser_id, "spend", -c.budget, idem=f"fixed:{c.id}", campaign_id=c.id, note="fixed price"):
                 c.spent = c.budget; book_revenue(db, c, c.budget, f"fixed:{c.id}")
