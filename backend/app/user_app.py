@@ -50,6 +50,16 @@ SETTINGS = [
     _s("limits.assessmentsMinAge", "global", "Assessment Centre: youngest age", "int", 18, True, "R78: follows the platform's minimum age; at 18 or more it needs a confirmed adult.", min=13, max=99),
     _s("limits.assessmentQuestions", "global", "Assessment: questions per test", "int", 10, True, "R78.", min=3, max=50),
     _s("limits.assessmentRetakeHours", "global", "Assessment: hours before the same test again", "int", 24, True, "R78.", min=0, max=720),
+    _s("limits.jobsOpenPerPerson", "global", "Jobs: open posts one person may have", "int", 20, True, "R96 (vibeloop8).", min=1, max=500),
+    _s("limits.jobsInterviewDaysAhead", "global", "Jobs: how far ahead an interview may be set (days)", "int", 90, True, "R96.", min=1, max=365),
+    _s("limits.jobsInterviewCallBeforeMin", "global", "Jobs: the applicant may call this many minutes before the interview", "int", 15, True, "R96.", min=0, max=240),
+    _s("limits.jobsInterviewCallAfterMin", "global", "Jobs: ... and this many minutes after it", "int", 120, True, "R96.", min=15, max=1440),
+    _s("limits.hoodEventsUpcoming", "global", "Hoods: upcoming events per Hood", "int", 50, True, "R96.", min=1, max=1000),
+    _s("limits.hoodEventsKeepDays", "global", "Hoods: days an ended event is kept", "int", 30, True, "R96: reputation counts kept events.", min=1, max=365),
+    _s("limits.hoodRegularMessages", "global", "Hoods: messages for the Regular badge", "int", 50, True, "R96.", min=1, max=100000),
+    _s("limits.hoodOldTimerDays", "global", "Hoods: days a member for the Old-timer badge", "int", 365, True, "R96.", min=1, max=3650),
+    _s("limits.hoodEventGoerEvents", "global", "Hoods: events said yes to for the Event-goer badge", "int", 3, True, "R96.", min=1, max=1000),
+    _s("limits.assessmentMinutes", "global", "Assessment: minutes per test", "int", 30, True, "R96.", min=5, max=180),
     _s("limits.reactRatePerUser10m", "global", "Reactions + comment likes per person per 10 min", "int", 300, True, "Scale suite (vibeloop8): over this a person gets 429.", min=10, max=100_000),
     _s("limits.reactRatePerIp10m", "global", "Reactions + comment likes per IP per 10 min", "int", 30000, True, "Many people share one IP (college, office, mobile CGNAT): keep high.", min=100, max=10_000_000),
     _s("limits.edgeRatePerUser10m", "global", "Follows / likes / saves per person per 10 min", "int", 300, True, "Block and restrict are never counted.", min=10, max=100_000),
@@ -272,6 +282,13 @@ def unreadable(path: str):
     if path == "security.adminIpAllow": return "unreadable"   # no network matches it; the owner is never held to the list (staff_security)
     return safe_side(path) if BY_PATH[path]["type"] == "bool" else copy.deepcopy(BY_PATH[path]["default"])
 def safe_side(path: str) -> bool: return BY_PATH[path]["default"] if path in KEEP_DEFAULT else path in PROTECT_ON
+
+def limit(db, path: str, default: int, lo: int, hi: int, user=None) -> int:
+    """An admin number key, clamped to its range; the code default when unset or unreadable (R96: no hard-coded user-facing limit)."""
+    v = setting(db, path, user)
+    try: return max(lo, min(int(v if v is not None else default), hi))
+    except (TypeError, ValueError): return default
+
 
 def setting(db, path: str, user=None):
     """Resolved value for this user (layers: base → country → zone → slab → lang)."""

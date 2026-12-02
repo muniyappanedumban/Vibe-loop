@@ -114,8 +114,10 @@ class JobPatch(BaseModel):
 @router.post("/jobs")
 def create(b: JobIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); _adult_writer(u); _clean(b.title, b.body, b.place, b.pay)
-    if db.scalar(select(func.count()).select_from(M.JobPost).where(M.JobPost.owner_id == u.id, M.JobPost.status == "open")) >= 20:
-        raise HTTPException(429, "You can have 20 open jobs")
+    from .user_app import limit
+    most = limit(db, "limits.jobsOpenPerPerson", 20, 1, 500)          # R96: admin key
+    if db.scalar(select(func.count()).select_from(M.JobPost).where(M.JobPost.owner_id == u.id, M.JobPost.status == "open")) >= most:
+        raise HTTPException(429, f"You can have {most} open jobs")
     j = M.JobPost(owner_id=u.id, title=" ".join(b.title.split()), body=b.body.strip(), place=b.place, district=b.district, pay_text=b.pay,
                   kind=b.kind, status="open" if b.open else "draft")
     db.add(j); db.flush(); audit(db, u.handle, "jobs.create", j.id); db.commit()
@@ -268,7 +270,9 @@ def interview(aid: str, b: InterviewIn, u: M.User = Depends(current_user), db: S
     _on(db, u); a, j = _application(db, aid)
     if j.owner_id != u.id or a.status in ("withdrawn", "rejected"): raise HTTPException(404, "Application not found")
     now = M.now_ms()
-    if not now < b.at < now + 90 * 86_400_000: raise HTTPException(400, "Pick a time in the next 90 days")
+    from .user_app import limit
+    days = limit(db, "limits.jobsInterviewDaysAhead", 90, 1, 365)
+    if not now < b.at < now + days * 86_400_000: raise HTTPException(400, f"Pick a time in the next {days} days")
     from .v2common import blocked_between
     if blocked_between(db, u.id, a.applicant_id): raise HTTPException(404, "Application not found")
     key = _grant_key(j, a)
@@ -277,7 +281,7 @@ def interview(aid: str, b: InterviewIn, u: M.User = Depends(current_user), db: S
     if other and other != a.id and (r.value or {}).get("until", 0) > now:
         raise HTTPException(409, "There's already an interview with this person; finish or cancel that one first")
     _end_interview(db, a, j)
-    r = db.get(M.KV, ("calllink", key)); v = {"until": b.at + AFTER, "from": b.at - BEFORE, "job": a.id}
+    r = db.get(M.KV, ("calllink", key)); v = {"until": b.at + limit(db, "limits.jobsInterviewCallAfterMin", 120, 15, 1440) * 60_000, "from": b.at - limit(db, "limits.jobsInterviewCallBeforeMin", 15, 0, 240) * 60_000, "job": a.id}
     if r: r.value = v
     else: db.add(M.KV(ns="calllink", key=key, value=v))
     a.interview_at, a.call_link_id, a.status = b.at, key, "interview"
