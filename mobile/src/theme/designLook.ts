@@ -49,3 +49,14 @@ export function avatarLook(d: DesignName | null | undefined, size: number): { ra
   if (d === 'midnight') return { radius: size / 2, ring: '#22D3EE' };
   return null;
 }
+/** R110 layouts (plan: .coord/R110_LAYOUT_PLAN_vibeloop7.md): which variant each key screen draws. No design = 'today' everywhere,
+ *  and every screen must draw exactly today's layout for 'today'. Pure; screens read only this. */
+export type ScreenLayout = { feed: 'today' | 'stage' | 'tile' | 'glass' | 'flat'; profile: 'today' | 'cover' | 'tiles' | 'glass'; chatList: 'today' | 'large' | 'tiles' | 'glass' };
+const TODAY_LAYOUT: ScreenLayout = { feed: 'today', profile: 'today', chatList: 'today' };
+export function layoutFor(d: DesignName | null | undefined): ScreenLayout {
+  if (d === 'stage') return { feed: 'stage', profile: 'cover', chatList: 'large' };
+  if (d === 'tiles') return { feed: 'tile', profile: 'tiles', chatList: 'tiles' };
+  if (d === 'aura') return { feed: 'glass', profile: 'glass', chatList: 'glass' };
+  if (d === 'saffron' || d === 'clean' || d === 'midnight') return { feed: 'flat', profile: 'today', chatList: 'today' };   // vibeloop4's lane may refine
+  return TODAY_LAYOUT;
+}

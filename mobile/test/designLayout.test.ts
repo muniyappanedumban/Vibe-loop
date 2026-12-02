@@ -51,3 +51,8 @@ test('avatars: Saffron rounded squares with a saffron ring, Midnight circles wit
   const ui = readFileSync(new URL('../src/components/UI.tsx', import.meta.url), 'utf8');
   assert.match(ui, /const rad = al \? al\.radius : size \/ 2;/); assert.equal((ui.match(/borderRadius: al \? rad : size/g) ?? []).length, 2);
 });
+test('layoutFor: no design = today on every key screen; each layout design has its own variant', async () => {
+  const { layoutFor } = await import('../src/theme/designLook');
+  for (const d of [null, undefined] as any[]) assert.deepEqual(layoutFor(d), { feed: 'today', profile: 'today', chatList: 'today' });
+  assert.equal(layoutFor('stage').feed, 'stage'); assert.equal(layoutFor('tiles').chatList, 'tiles'); assert.equal(layoutFor('aura').profile, 'glass');
+});
