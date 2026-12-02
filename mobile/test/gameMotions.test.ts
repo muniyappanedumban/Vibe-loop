@@ -44,3 +44,24 @@ test('Football: 4 keys on the status line (games area, OFF), hooks before the ea
   for (const k of FOOTBALL) assert.ok(s.includes(`useMotion('${k}')`), k);
   assert.ok(s.indexOf("useMotion('glow.game_football_shot')") < s.indexOf('if (!on) return <Screen>'));
 });
+const VOLLEYBALL = ['glow.game_volleyball_serve', 'glow.game_volleyball_spike', 'glow.game_volleyball_point', 'glow.game_volleyball_win'];
+test('Volleyball: 4 keys on the status line (games area, OFF), hooks before the early return; the court is unchanged', () => {
+  for (const k of VOLLEYBALL) { assert.equal(ROWS[k].area, 'games'); assert.equal(ROWS[k].default, false); }
+  const s = readFileSync(new URL('../src/screens/games16/Volleyball.tsx', import.meta.url), 'utf8');
+  for (const k of VOLLEYBALL) assert.ok(s.includes(`useMotion('${k}')`), k);
+  assert.ok(s.indexOf("useMotion('glow.game_volleyball_serve')") < s.indexOf('if (!on) return <Screen>'));
+});
+const BADMINTON = ['glow.game_badminton_smash', 'glow.game_badminton_point', 'glow.game_badminton_win'];
+test('Badminton: 3 keys on the status line (games area, OFF), hooks before the early return; the court is unchanged', () => {
+  for (const k of BADMINTON) { assert.equal(ROWS[k].area, 'games'); assert.equal(ROWS[k].default, false); }
+  const s = readFileSync(new URL('../src/screens/games16/Badminton.tsx', import.meta.url), 'utf8');
+  for (const k of BADMINTON) assert.ok(s.includes(`useMotion('${k}')`), k);
+  assert.ok(s.indexOf("useMotion('glow.game_badminton_smash')") < s.indexOf('if (!on) return <Screen>'));
+});
+const CRICKET = ['glow.game_cricket_bowl', 'glow.game_cricket_hit', 'glow.game_cricket_four_six', 'glow.game_cricket_wicket', 'glow.game_cricket_over_done', 'glow.game_cricket_win'];
+test('Cricket: 6 keys on the status line (games area, OFF), hooks before the early return; the court is unchanged', () => {
+  for (const k of CRICKET) { assert.equal(ROWS[k].area, 'games'); assert.equal(ROWS[k].default, false); }
+  const s = readFileSync(new URL('../src/screens/games16/Cricket.tsx', import.meta.url), 'utf8');
+  for (const k of CRICKET) assert.ok(s.includes(`useMotion('${k}')`), k);
+  assert.ok(s.indexOf("useMotion('glow.game_cricket_bowl')") < s.indexOf('if (!on) return <Screen>'));
+});
