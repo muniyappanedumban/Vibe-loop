@@ -11,10 +11,13 @@ import { isDark } from '../theme/appearance';
 import type { DesignName } from '../theme/designs';
 import { t as $t } from '../lib/config';
 
-export type TabItem = { key: string; name: string; label: string; icon: IconName; focused: boolean; onPress: () => void };
+export type TabItem = { key: string; name: string; label: string; icon: IconName; focused: boolean; onPress: () => void;
+  /** Hush passes its own icon set and unread badge; Glow leaves both out. */ iconEl?: (color: string, size: number) => React.ReactNode; badge?: number };
+/** Draw the tab's icon: the module's own icon if given (Hush), else Glow's Icon; plus an unread badge. */
+const ico = (it: TabItem, color: string, stroke: number) => <View>{it.iconEl ? it.iconEl(color, 21) : <Icon name={it.icon} size={21} color={color} duo={false} stroke={stroke} />}{it.badge ? <View style={{ position: 'absolute', top: -5, right: -8, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: '#E5484D', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}><Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{it.badge > 99 ? '99+' : it.badge}</Text></View> : null}</View>;
 export { barFor } from '../theme/designLook';
 
-export function DesignTabBar({ kind, items }: { kind: import('../theme/designLook').BarKind; items: TabItem[] }) {
+export function DesignTabBar({ kind, items, accent }: { kind: import('../theme/designLook').BarKind; items: TabItem[]; /** Hush: its own brand colour */ accent?: string }) {
   const ins = useSafeAreaInsets(); const dark = isDark();
   const orb = (it: TabItem, size: number) => (
     <Pressable key={it.key} onPress={it.onPress} accessibilityRole="button" accessibilityLabel={$t("app.navigation.DesignTabBar.create", "Create")} style={{ marginTop: kind === 'aura' ? -size / 2 : 0 }}>
@@ -25,20 +28,20 @@ export function DesignTabBar({ kind, items }: { kind: import('../theme/designLoo
   );
   const tab = (it: TabItem, on: string, off: string, extra?: object) => (
     <Pressable key={it.key} onPress={it.onPress} accessibilityRole="tab" accessibilityState={{ selected: it.focused }} aria-selected={it.focused} accessibilityLabel={it.label} style={[s.tab, extra, it.focused && { backgroundColor: on }]}>
-      <Icon name={it.icon} size={21} color={it.focused ? (kind === 'tiles' ? '#12180A' : '#fff') : off} duo={false} stroke={it.focused ? 2.2 : 1.9} />
+      {ico(it, it.focused ? (kind === 'tiles' ? '#12180A' : '#fff') : off, it.focused ? 2.2 : 1.9)}
       {kind !== 'tiles' && it.focused ? <Text style={s.lbl} numberOfLines={1}>{it.label}</Text> : null}
     </Pressable>
   );
   // R110, vibeloop4's three. Saffron: a square edge-to-edge strip, labels always, a saffron bar over the chosen tab.
   // Clean light: a plain flat bar, labels always, the chosen tab in deep blue. Midnight: a floating navy pill, the chosen tab ringed in cyan.
   if (kind === 'saffron' || kind === 'clean') {
-    const acc = kind === 'saffron' ? '#C2410C' : '#1D4ED8'; const bg = dark ? (kind === 'saffron' ? '#1C130B' : '#14181F') : '#FFFFFF'; const line = dark ? (kind === 'saffron' ? '#3A2A1C' : '#2A303A') : (kind === 'saffron' ? '#EADBC8' : '#E5E7EB');
+    const acc = accent ?? (kind === 'saffron' ? '#C2410C' : '#1D4ED8'); const bg = dark ? (kind === 'saffron' ? '#1C130B' : '#14181F') : '#FFFFFF'; const line = dark ? (kind === 'saffron' ? '#3A2A1C' : '#2A303A') : (kind === 'saffron' ? '#EADBC8' : '#E5E7EB');
     const off = dark ? 'rgba(244,245,250,0.62)' : '#5A6070';
     return <View style={[s.strip, { backgroundColor: bg, borderTopColor: line, paddingBottom: Math.max(ins.bottom, 8) }]} accessibilityRole="tablist" role="tablist">
       {items.map(it => it.name === 'Create' ? <View key={it.key} style={s.stripCell}>{orb(it, 44)}</View>
         : <Pressable key={it.key} onPress={it.onPress} accessibilityRole="tab" accessibilityState={{ selected: it.focused }} aria-selected={it.focused} accessibilityLabel={it.label} style={s.stripCell}>
           {kind === 'saffron' ? <View style={[s.mark, { backgroundColor: it.focused ? acc : 'transparent' }]} /> : null}
-          <Icon name={it.icon} size={21} color={it.focused ? acc : off} duo={false} stroke={it.focused ? 2.2 : 1.8} />
+          {ico(it, it.focused ? acc : off, it.focused ? 2.2 : 1.8)}
           <Text style={[s.stripLbl, { color: it.focused ? acc : off }]} numberOfLines={1}>{it.label}</Text></Pressable>)}
     </View>;
   }
@@ -60,7 +63,7 @@ export function DesignTabBar({ kind, items }: { kind: import('../theme/designLoo
   return (
     <View pointerEvents="box-none" style={[s.wrap, { bottom: Math.max(ins.bottom, 14) + (kind === 'stage' ? 8 : 0) }]} accessibilityRole="tablist" role="tablist">
       <View style={[kind === 'aura' ? s.dock : s.float, { backgroundColor: glass, borderColor: dark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.9)' }]}>
-        {items.map(it => it.name === 'Create' ? orb(it, kind === 'aura' ? 58 : 52) : tab(it, C.violet, dark ? 'rgba(245,246,252,0.62)' : C.inkSoft))}
+        {items.map(it => it.name === 'Create' ? orb(it, kind === 'aura' ? 58 : 52) : tab(it, accent ?? C.violet, dark ? 'rgba(245,246,252,0.62)' : C.inkSoft))}
       </View>
     </View>
   );

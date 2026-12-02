@@ -38,3 +38,9 @@ test('dark mode takes the design\'s lighter brand tint (R110 bucket: dark-mode t
   const s = readFileSync(new URL('../src/theme/appearance.ts', import.meta.url), 'utf8');
   assert.match(s, /TOKENS\.social\?\.dark\?\.primary/); assert.match(s, /if \(H\.test\(sp \?\? ''\)\) C\.violet = sp/);
 });
+test('Hush tab bar follows the same design key (vibeloop1 R110); no design = today\'s Hush bar', () => {
+  const s = readFileSync(new URL('../src/chat/ChatTabBar.tsx', import.meta.url), 'utf8');
+  assert.match(s, /const bar = barFor\(design\(\)\);\n  if \(bar\) return <DesignTabBar kind=\{bar\} accent=\{CC\.teal\}/);
+  assert.match(s, /iconEl: \(color: string, size: number\) => <ChatIcon/); assert.match(s, /badge: \(r\.name === 'Chats'/);
+  assert.match(s, /focused: on/); assert.match(s, /const on = state\.routes\[state\.index\]\?\.key === r\.key/);
+});
