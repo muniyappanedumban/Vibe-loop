@@ -62,7 +62,11 @@ def _engine():
         url = os.environ.get("DATABASE_DIRECT_URL", "").strip()
         if url:
             from sqlalchemy import create_engine
-            _lock_engine = create_engine(url, pool_size=2, max_overflow=10, pool_pre_ping=True)
+            # every leader loop keeps ONE connection for as long as it runs (the session lock lives on it), so this pool must
+            # hold all loops at once: 2 + 10 starved the 13th loop onward on production (payorders, chatdue, postexpiry,
+            # hiring, mediascope retried forever with QueuePool TimeoutError, 2 Dec)
+            _lock_engine = create_engine(url, pool_size=2, max_overflow=int(os.environ.get("LOCK_POOL_MAX_OVERFLOW", "48")),
+                                         pool_pre_ping=True)
         else:
             from .db import engine as _lock_engine  # noqa: F811
     return _lock_engine
