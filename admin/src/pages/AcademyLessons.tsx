@@ -36,8 +36,8 @@ export function AcademyLessons() {
       <p style={{ whiteSpace: 'pre-wrap' }}>{open.body}</p>
       {open.page ? <a className="btn sm ghost" href={'#/' + open.page}>Open the page →</a> : null}
       {open.questions.length ? <form className="stack mt" onSubmit={e => { e.preventDefault(); run(async () => {
-        const r = await api<{ score: number; of: number; passed: boolean; wrong: number[] }>(`/admin/academy/lessons/${encodeURIComponent(open.id)}/check`, { method: 'POST', body: { answers: ans } });
-        setMsg(r.passed ? `Passed: ${r.score}/${r.of}` : `${r.score}/${r.of}. Look again at question ${r.wrong.map(x => x + 1).join(', ')}.`); setOpen({ ...open, status: r.passed ? 'done' : open.status }); }); }}>
+        const r = await api<{ score: number; of: number; passed: boolean }>(`/admin/academy/lessons/${encodeURIComponent(open.id)}/check`, { method: 'POST', body: { answers: ans } });
+        setMsg(r.passed ? `Passed: ${r.score}/${r.of}` : `${r.score}/${r.of} right. Read the lesson again and retry (5 tries an hour).`); setOpen({ ...open, status: r.passed ? 'done' : open.status }); }); }}>
         {open.questions.map((q, i) => <fieldset key={i}><legend>{i + 1}. {q.q}</legend>{q.options.map((o, j) => <label key={j} className="row small">
           <input type="radio" name={`q${i}`} checked={ans[i] === j} onChange={() => setAns(ans.map((x, k) => k === i ? j : x))} /> {o}</label>)}</fieldset>)}
         <button className="btn sm" disabled={busy || ans.some(x => x < 0) || !open.published}>Check my answers</button></form> : null}

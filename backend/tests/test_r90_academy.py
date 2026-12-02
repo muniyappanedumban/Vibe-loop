@@ -28,7 +28,7 @@ def test_write_publish_take_and_redo(client, admin, riya):
     assert one["status"] == "todo" and all("answer" not in q for q in one["questions"])                          # answers never shown to the learner
     ls = client.get("/admin/academy/lessons", headers=m).json(); assert ls["mandatoryLeft"] == 1 and ls["items"][0]["mandatory"]
     assert client.post("/admin/academy/lessons/reports-101/check", json={"answers": [0]}, headers=m).status_code == 400
-    r = client.post("/admin/academy/lessons/reports-101/check", json={"answers": [1, 0]}, headers=m).json(); assert not r["passed"] and r["wrong"] == [0]
+    r = client.post("/admin/academy/lessons/reports-101/check", json={"answers": [1, 0]}, headers=m).json(); assert not r["passed"] and r["score"] == 1 and "wrong" not in r
     assert client.post("/admin/academy/lessons/reports-101/check", json={"answers": [0, 0]}, headers=m).json()["passed"]
     assert client.get("/admin/academy/lessons", headers=m).json()["mandatoryLeft"] == 0
     p = {x["handle"]: x for x in client.get("/admin/academy/progress", headers=admin).json()["staff"]}
@@ -45,3 +45,10 @@ def test_progress_is_not_for_every_staff_member(client, admin):
     assert client.get("/admin/academy/progress", headers=m).status_code == 403
     assert client.get("/admin/academy/lessons", headers=m).json()["seesProgress"] is False     # the page hides the button (vibeloop3 LOW)
     assert client.get("/admin/academy/lessons", headers=admin).json()["seesProgress"] is True
+
+
+def test_tries_are_limited(client, admin):
+    m = mod(client)
+    client.put("/admin/academy/lessons/tries-1", json={**LESSON, "published": True}, headers=admin)
+    codes = [client.post("/admin/academy/lessons/tries-1/check", json={"answers": [1, 1]}, headers=m).status_code for _ in range(6)]
+    assert codes[:5] == [200] * 5 and codes[5] == 429

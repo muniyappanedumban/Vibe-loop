@@ -5,7 +5,7 @@ No new tables (KV):
 Routes:
   GET  /admin/academy/lessons                any staff: published lessons (editors also see drafts), with my status + what my role must do
   GET  /admin/academy/lessons/{lid}          any staff: one lesson, questions WITHOUT answers (editors get answers)
-  POST /admin/academy/lessons/{lid}/check    any staff: {answers: [int]} → {score, passed}; all right = passed for this version
+  POST /admin/academy/lessons/{lid}/check    any staff: {answers: [int]} → {score, of, passed}; all right = passed; never which were wrong; 5 tries an hour
   PUT  /admin/academy/lessons/{lid}          content.write: create / edit (any change to body or questions = new version: earlier passes need redoing)
   GET  /admin/academy/progress               roles.read: per staff member, mandatory lessons done / not done (no answers, no scores of others' attempts)
 Rules-based, no AI. Plain text body (shown as text, never as HTML)."""
@@ -22,6 +22,7 @@ from .security import audit
 router = APIRouter(tags=["academy"])
 NS, DONE = "academy", "acadone"
 ID = re.compile(r"^[a-z0-9-]{3,40}$")
+TRIES = 5      # checks per lesson per person per hour
 
 
 class Question(BaseModel):
@@ -47,7 +48,7 @@ def _all(db: Session) -> dict[str, dict]:
 
 
 def _done(db: Session, uid: str) -> dict[str, dict]:
-    return {r.key.split(":", 1)[1]: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == DONE, M.KV.key.like(f"{uid}:%"))) if isinstance(r.value, dict)}
+    return {r.key.split(":", 1)[1]: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == DONE, M.KV.key.startswith(f"{uid}:", autoescape=True))) if isinstance(r.value, dict)}
 
 
 def _status(lesson: dict, done: dict | None) -> str:
@@ -92,13 +93,15 @@ def check(lid: str, b: CheckIn, u: M.User = Depends(perm()), db: Session = Depen
     v = _get(db, lid, u)
     if not v.get("published"): raise HTTPException(409, "Publish the lesson before taking its check")
     qs = v.get("questions") or []
+    from .ratelimit import limiter, _deny
+    if (retry := limiter.hit(f"acad:{u.id}:{lid}", TRIES, 3600)): _deny(retry)      # a few tries an hour: answers can't be found by trying (vibeloop2 M1)
     if len(b.answers) != len(qs): raise HTTPException(400, f"Answer all {len(qs)} questions")
     right = sum(1 for q, a in zip(qs, b.answers) if q["answer"] == a); passed = right == len(qs)
     if passed:
         db.merge(M.KV(ns=DONE, key=f"{u.id}:{lid}", value={"version": v.get("version", 1), "at": M.now_ms(), "score": right}))
         audit(db, u.handle, "academy.pass", f"{lid} v{v.get('version', 1)}")
     db.commit()
-    return {"score": right, "of": len(qs), "passed": passed, "wrong": [i for i, (q, a) in enumerate(zip(qs, b.answers)) if q["answer"] != a]}
+    return {"score": right, "of": len(qs), "passed": passed}      # never which ones were wrong
 
 
 @router.put("/admin/academy/lessons/{lid}")
