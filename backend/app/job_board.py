@@ -26,7 +26,13 @@ BASE["features"].setdefault("jobs", False)   # OFF until an admin turns it on
 from .security import current_user, audit
 from .perms import perm
 
-router = APIRouter(tags=["jobs"])
+def _gate(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Runs before the body is read: while OFF every route is a plain 404, never a 422 that shows its shape."""
+    from .realtime import feature
+    if not feature(db, u, "jobs"): raise HTTPException(404, "Not available")
+
+
+router = APIRouter(tags=["jobs"], dependencies=[Depends(_gate)])
 KINDS = ("full", "part", "gig", "intern")
 PAGE = 30
 BEFORE, AFTER = 15 * 60_000, 2 * 3_600_000
@@ -37,6 +43,9 @@ def _on(db: Session, u: M.User):
     if not feature(db, u, "jobs"): raise HTTPException(404, "Not available")
 
 
+URL = __import__("re").compile(r"(?i)\b(?:https?://|www\.)\S|\b[a-z0-9-]{2,}\.(?:com|in|net|org|io|app|me|co|ly|link|xyz|info|biz|example)\b")   # any link, as the docstring says
+
+
 def _clean(*texts: str | None):
     """Spam/abuse rules (pure, no switch): links, phone numbers, money-scam words, abuse. Contact goes in the encrypted contact field."""
     from .ai_spam import rule as spam
@@ -44,7 +53,7 @@ def _clean(*texts: str | None):
     for t in texts:
         if not t or not t.strip(): continue
         r = spam({"text": t})
-        if r["score"] >= 0.8 or {"a phone number", "a chat or short link", "money-scam words"} & set(r["why"]):
+        if URL.search(t) or r["score"] >= 0.8 or {"a phone number", "a chat or short link", "money-scam words"} & set(r["why"]):
             raise HTTPException(422, "Please don't put links, phone numbers or payment requests here; people contact each other through the app.")
         if abuse({"text": t}).get("score", 0) >= 0.8: raise HTTPException(422, "Please rephrase: this text looks abusive.")
 

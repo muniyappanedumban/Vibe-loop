@@ -23,7 +23,12 @@ from .config_resolver import BASE
 from .security import current_user, audit
 
 BASE["features"].setdefault("hoodPlus", False)
-router = APIRouter(tags=["hood-plus"])
+def _gate(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Runs before the body is read: while OFF every route is a plain 404, never a 422 that shows its shape."""
+    _on(db, u)
+
+
+router = APIRouter(tags=["hood-plus"], dependencies=[Depends(_gate)])
 RANK = {"member": 0, "moderator": 1, "admin": 2, "owner": 3}
 DAY = 86_400_000
 MAX_EVENTS = 50          # upcoming per Hood
