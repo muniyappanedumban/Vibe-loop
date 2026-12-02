@@ -15,3 +15,9 @@ test('receiving: v3 messages open through the engine (1:1 and groups); unopened 
   assert.match(uc, /if \(\(m\.enc as any\)\?\.v === 3\)/); assert.match(uc, /S\.sealedReadyFor\(me\) \? await S\.openMessageInfo\(/); assert.match(uc, /out\[m\.id\] = r\?\.text \?\? CANT_OPEN; if \(r\?\.unverified\) unv\[m\.id\] = true;/);
   assert.match(chats, /msg\.unverified \? <Text[^>]*>\{unverifiedSenderNote\(/);
 });
+
+test('groups: device changes since last look are shown as lines (stored per account + chat), only for sealed groups', () => {
+  assert.match(chats, /if \(!v3 \|\| !v3Ready \|\| !c\?\.group\) \{ setDevLines\(\[\]\); return; \}/);
+  assert.match(chats, /const key = `vl-sealed-devs-\$\{me\}-\$\{id\}`;/); assert.match(chats, /groupDeviceLines\(before, now,/);
+  assert.match(chats, /devLines\.map\(\(l, k\) => <Text key=\{`dl\$\{k\}`\} accessibilityRole="alert"/);
+});
