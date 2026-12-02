@@ -18,7 +18,7 @@ def test_visible_only(client):          # client builds the schema
         _post(db, "p_zq_hidden", hidden=True)
         _post(db, "p_zq_later", publish_at=M.now_ms() + 86_400_000)
         _post(db, "p_zq_circle", audience="circle")
-        db.merge(M.User(id="usr_zqblk", email="zqblk@test.example", handle="@zqblk", name="Zq", role="user", password_hash="!x"))     # a person of its own (fixture)
+        db.merge(M.User(id="usr_zqblk", email="zqblk@test.example", handle="@zqblk", name="Zq", role="user", password_hash="!x")); db.commit()     # a person of its own, committed before any post names it (fixture)
         db.add(M.Edge(user_id="usr_riya", kind="block", target="usr_zqblk")); _post(db, "p_zq_blocked", author="usr_zqblk")
         db.commit()
         u = db.get(M.User, "usr_riya")
