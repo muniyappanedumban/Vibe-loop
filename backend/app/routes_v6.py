@@ -193,5 +193,8 @@ class HiddenAuthors:
         if i not in self.known: self.load({i})
         return self.known.get(i, False)
 
+    def _no(self, *a): raise TypeError("HiddenAuthors answers `author in hid` only (it is not the whole set)")
+    __bool__ = __len__ = __iter__ = __or__ = __ror__ = __and__ = __rand__ = __sub__ = __rsub__ = _no
+
 
 def hidden_private(db: Session, me: M.User) -> HiddenAuthors: return HiddenAuthors(db, me)
