@@ -6,6 +6,7 @@ import { C, T } from '../theme/tokens';
 import { Btn, Segmented, Toggle, useToast } from '../components/UI';
 import { useConfig, t as $t } from '../lib/config';
 import { call, useSession } from '../lib/api';
+import { same, scope } from '../lib/accountScope';
 import { keepPal, phonePals } from '../lib/phoneColors';
 import { myColors, restartToApply } from '../theme/appearance';
 import { checks } from '../lib/contrast';
@@ -57,9 +58,10 @@ export function ThemeStudio() {
   if (a?.colorStudio?.enabled !== true && a?.sharedThemes?.enabled !== true) return null;   // R114 port: strict, missing = OFF
   const pick = (m: 'glow' | 'hush') => { setMod(m); setPal(((myColors() as any)[m] as Pal) ?? START[m]); };
   const save = async (p: Pal, m = mod) => {
-    try { const local = phoneOn && !!me && (onPhone[m] ?? !!(await phonePals(me))[m]);
+    const at = scope();
+    try { const local = phoneOn && !!me && (onPhone[m] ?? !!(await phonePals(me))[m]); if (!same(at)) return;   // another account came in: its saved colours are not touched
       const r = await call<any>('PUT', '/me/theme-colors', { module: m, colors: p, adjust, ...(local ? { keep: false } : {}) });
-      if (me && phoneOn) await keepPal(me, m, local ? r.colors : null);
+      if (me) await keepPal(me, m, local ? r.colors : null);   // for the account that saved; also with the switch off, or an old copy would win later
       setPal(r.colors); show(r.adjusted?.length ? `Saved — ${r.adjusted.join('; ')}. Restarting…` : 'Saved — restarting to apply');
       const { syncMyColors } = require('../theme/appearance'); await syncMyColors(true); setTimeout(restartToApply, 1200);
     } catch (e: any) { show(e.message, true); }
