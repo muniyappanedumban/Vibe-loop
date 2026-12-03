@@ -70,6 +70,10 @@ def life(db: Session, s: M.Subscription) -> SubLifecycle:
     if not lc: lc = SubLifecycle(sub_id=s.id); db.add(lc); db.flush()
     return lc
 
+def life_read(db: Session, s: M.Subscription) -> SubLifecycle:
+    """life() for a read: a missing row isn't written. Writing it takes a lock on the subscription, so the read would wait for a payment that holds it."""
+    return db.get(SubLifecycle, s.id) or SubLifecycle(sub_id=s.id, cancel_at_period_end=False, failed_renewals=0)
+
 def event(db: Session, s: M.Subscription, kind: str, detail: str = "", by: str = "system"):
     db.add(SubEvent(sub_id=s.id, kind=kind, detail=detail[:300], by=by))
 
@@ -164,7 +168,7 @@ def held(db: Session, uid: str, wait: bool = False) -> M.Subscription | None:
 
 def due(db: Session, s: M.Subscription) -> bool:
     """Would advance() write something now? Asked first, so a plain read (has_feature inside other work) holds no row."""
-    now = M.now_ms(); lc = life(db, s)
+    now = M.now_ms(); lc = life_read(db, s)
     if s.status == "past_due": return bool(lc.grace_until and now >= lc.grace_until)
     return now >= s.renews_at or (not lc.cancel_at_period_end and not lc.notified_at and now >= s.renews_at - sub_settings(db)["renewalNoticeDays"] * DAY)
 
@@ -178,7 +182,7 @@ def entitled(s: M.Subscription | None) -> bool:
 
 def sub_json(db: Session, s: M.Subscription | None) -> dict | None:
     if not s: return None
-    lc = life(db, s); p = db.get(M.Plan, s.plan_id); pend = db.get(M.Plan, lc.pending_plan_id) if lc.pending_plan_id else None
+    lc = life_read(db, s); p = db.get(M.Plan, s.plan_id); pend = db.get(M.Plan, lc.pending_plan_id) if lc.pending_plan_id else None
     return {"id": s.id, "planId": s.plan_id, "planName": p.name if p else s.plan_id, "period": p.period if p else "month", "status": s.status,
             "renewsAt": s.renews_at, "cancelAtPeriodEnd": lc.cancel_at_period_end, "graceUntil": lc.grace_until,
             "pendingPlan": {"id": pend.id, "name": pend.name} if pend else None, "failedRenewals": lc.failed_renewals,
@@ -189,7 +193,7 @@ def sub_json(db: Session, s: M.Subscription | None) -> dict | None:
 def renewal(db: Session, s: M.Subscription, u: M.User) -> dict | None:
     """What the next period costs THIS person, and from when it can be paid: shown before anything is opened. A link that is open already keeps the price it was made with. None: can't be renewed."""
     from .routes_money import country_of, inr, price_for
-    lc = life(db, s); cur = db.get(M.Plan, s.plan_id); p = db.get(M.Plan, lc.pending_plan_id or s.plan_id)
+    lc = life_read(db, s); cur = db.get(M.Plan, s.plan_id); p = db.get(M.Plan, lc.pending_plan_id or s.plan_id)
     if lc.cancel_at_period_end or (cur and cur.period == "once" and not lc.pending_plan_id) or not p or not p.active: return None
     o = db.get(M.Order, lc.renewal_order_id) if lc.renewal_order_id else None; open_ = bool(o and o.status == "created" and o.pay_url)
     if open_: pr = {"amount": o.amount, "currency": o.currency}
