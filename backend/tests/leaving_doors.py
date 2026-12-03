@@ -181,6 +181,11 @@ KEPT = {
     'applications() leaves out whoever is away (Away)': [
         "GET /jobs/{jid}/applications",
     ],
+    "meetings: _hidden asks gone_for and blocked_between for everybody shown, told or invited": [
+        "GET /meetings", "GET /meetings/{mid}", "POST /meetings", "POST /meetings/{mid}/attendance", "POST /meetings/{mid}/cancel",
+        "POST /meetings/{mid}/complete", "POST /meetings/{mid}/feedback", "POST /meetings/{mid}/join", "POST /meetings/{mid}/minutes", "POST /meetings/{mid}/reschedule",
+        "POST /meetings/{mid}/respond",
+    ],
     '_check asks gone_for': [
         "GET /calls/links/{token}/preview",
     ],

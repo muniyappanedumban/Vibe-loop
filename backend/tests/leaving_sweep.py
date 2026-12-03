@@ -265,7 +265,7 @@ MUST_SHOW = frozenset({
     '/addons/kudos', '/addons/safe-arrival', '/addons/spark', '/bootstrap', '/calls', '/channels', '/channels/{cid}', '/collections', '/conv/{cid}/group', '/feed',
     '/feed/v2', '/follow/requests', '/friends', '/lifereel/{sid}', '/live', '/loops-open', '/loops/{lid}/highlights', '/loops/{lid}/join-requests',
     '/loops/{lid}/personas', '/loops/{loop_id}', '/me/audience-languages', '/me/collab-requests', '/me/earn/members', '/me/enquiries', '/me/gifts', '/me/hush-export',
-    '/me/lifereel', '/me/likes', '/me/mood-mutes', '/me/removal-requests', '/me/top-fans', '/money/me', '/moods/rings', '/onboarding/suggestions', '/orbit/status',
+    '/me/lifereel', '/me/likes', '/me/mood-mutes', '/me/removal-requests', '/me/top-fans', '/meetings', '/meetings/{mid}', '/money/me', '/moods/rings', '/onboarding/suggestions', '/orbit/status',
     '/places/nearby', '/posts/{pid}', '/posts/{pid}/comments', '/posts/{pid}/echoes', '/search', '/series/{sid}', '/sounds', '/sounds/{sid}', '/sparks/{sid}/viewers',
     '/status', '/status/{sid}/viewers', '/stickers/{stid}/responses', '/towns/{tid}/members', '/users/lookup', '/users/{uid}/enquiry-form', '/users/{uid}/face',
     '/users/{uid}/first100', '/users/{uid}/followers', '/users/{uid}/following', '/users/{uid}/pinned', '/users/{uid}/posts',

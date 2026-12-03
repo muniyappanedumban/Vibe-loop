@@ -9,6 +9,8 @@ OWN = {t: cols.split() for t, cols in {
     "assets": "id owner_id title kind hue synthetic core_identity versions",
     "b10_countdowns": "id owner_id title event_at reminded at",
     "credit_entries": "id user_id delta reason ref at",
+    "meetings": "id code host_id kind title agenda starts_at duration_min mode place status recording minutes action_items at updated_at",   # audit B-33
+    "meeting_participants": "meeting_id user_id role response proposed_at recording_consent attended joined_at",
     "access_requests": "id user_id feature mode note status reason sent_at decided_at",   # R136
     "badges": "id user_id code source ref at",                                   # R78
     "assessment_attempts": "id user_id area level score shown started_at finished_at",   # R78: no item ids or picks (they point at the bank)
@@ -178,6 +180,8 @@ OWN = {t: cols.split() for t, cols in {
 # Columns of those rows that hold other people's words, ids or choices, a staff member's, or secrets.
 DROP = {t: cols.split() for t, cols in {
     "credit_entries": "by",   # the staff member who granted it
+    "meetings": "application_id reminded pruned",
+    "meeting_participants": "feedback",   # the host's notes about a candidate
     "access_requests": "decided_by",   # R136: the staff member who decided
     "badges": "verified_by",  # R78: a staff handle or "server"
     "assessment_attempts": "items expires_at",   # R78: ids of bank questions (staff content) and the picks on them; the deadline says nothing
