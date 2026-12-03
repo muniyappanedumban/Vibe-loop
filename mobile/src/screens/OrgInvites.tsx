@@ -5,22 +5,25 @@ import { View, Text } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Row, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
-import { call } from '../lib/api';
+import { call, useSession } from '../lib/api';
+import { scope, same } from '../lib/accountScope';
 
 type Invite = { orgId: string; orgName: string; role: string; department?: string | null; by: string };
 const words = (role: string) => role.replace(/_/g, ' ');
 
 export function OrgInvites() {
   const [items, setItems] = useState<Invite[] | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState<string | null>(null); const { toast, show } = useToast();
-  const load = () => call<{ items: Invite[] }>('GET', '/org/invites').then(r => { setItems(r.items ?? []); setErr(null); }).catch(e => setErr(e.message));
-  useEffect(() => { load(); }, []);
+  const me = useSession(s => s.activeId);
+  const load = () => { const who = scope(); call<{ items: Invite[] }>('GET', '/org/invites').then(r => { if (same(who)) { setItems(r.items ?? []); setErr(null); } }).catch(e => { if (same(who)) setErr(e.message); }); };
+  useEffect(() => { setItems(null); setErr(null); setBusy(null); load(); }, [me]);   // another account: its own invitations, never the last one's
   const answer = async (i: Invite, accept: boolean) => {
     if (busy) return;
-    setBusy(i.orgId);
+    const who = scope(); setBusy(i.orgId);
     try {
       await (accept ? call('POST', `/org/invites/${i.orgId}/accept`) : call('POST', `/org/invites/${i.orgId}/decline`));
+      if (!same(who)) return;
       setItems(x => (x ?? []).filter(y => y.orgId !== i.orgId)); show(accept ? $t("app.screens.OrgInvites.joined", "You joined the workspace") : $t("app.screens.OrgInvites.declined", "Invitation declined"));
-    } catch (e: any) { show(e.message, 'err'); load(); } finally { setBusy(null); }
+    } catch (e: any) { if (same(who)) { show(e.message, 'err'); load(); } } finally { if (same(who)) setBusy(null); }
   };
   return (
     <View style={{ flex: 1 }}><Screen>
