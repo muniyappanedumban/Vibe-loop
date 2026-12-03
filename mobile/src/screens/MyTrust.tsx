@@ -31,7 +31,7 @@ export function MyTrust({ navigation }: any) {
     {!d ? <LoadState loading={!err} err={err} onRetry={load} /> : <>
       {seals ? <Card style={{ marginBottom: S.sm }}><Text style={T.h3}>My seals</Text>
         {!d.seals.length ? <Text style={T.small}>None yet.</Text> : d.seals.map(s => <View key={s.type} style={{ marginTop: S.sm }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}><Seal kind={s.type} tier={s.plan} size={28} /><Text style={T.small}>{s.status}</Text></View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}><Ev motionKey="glow.r132_seals_seal_appear" kind="pop"><Ev motionKey="glow.r132_seals_seal_tier_switch" kind="stamp" trigger={s.plan}><Seal kind={s.type} tier={s.plan} size={28} /></Ev></Ev><Text style={T.small}>{s.status}</Text></View>
           <Row icon="eye" title="Show in Glow" right={<Toggle value={s.showGlow} onChange={v => side(s, 'showGlow', v)} label="Show in Glow" />} />
           <Row icon="eye" title="Show in Hush" right={<Toggle value={s.showHush} onChange={v => side(s, 'showHush', v)} label="Show in Hush" />} /></View>)}
       </Card> : null}

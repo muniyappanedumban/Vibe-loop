@@ -33,6 +33,8 @@ const PLAYS: [string, string, string][] = [
   ['chat/screens/Me', 'both.r132_screen_language_enter', 'kind="rise"'],
   ['screens/Studio', 'glow.draft_saved', 'when={savedOnce.current} trigger={savedOnce.current}'],
   ['chat/VoiceNote', 'hush.voice_speed', 'trigger={rate}'],
+  ['screens/MyTrust', 'glow.r132_seals_seal_appear', 'kind="pop"'],
+  ['screens/MyTrust', 'glow.r132_seals_seal_tier_switch', 'trigger={s.plan}'],
   ['chat/screens/ChatBackup', 'hush.backup_done', 'when={made > 0} trigger={made}'],
   ['chat/screens/Parity', 'hush.magic_filter_swipe', 'when={lens === l.key} trigger={lens}'],
   ['chat/screens/QrJoin', 'hush.scanner', 'kind="pop"'],
