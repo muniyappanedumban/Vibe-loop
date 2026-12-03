@@ -1,8 +1,8 @@
-/* R132 screen 40: subscriptions, over the existing routes_subs.py. Cancelling needs a reason the person sees. No totals: the server has no count route. */
+/* R132 screen 40: subscriptions, over the existing routes_subs.py. Cancelling needs a reason the person sees. Totals: /admin/subscriptions/summary. */
 import { ask } from '../Ask';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
-import { api } from '../api';
+import { api, useApi } from '../api';
 import { SealPrices } from './SealPrices';
 
 type Sub = { id: string; planName: string; status: string; renewsAt: number; cancelAtPeriodEnd: boolean; graceUntil: number | null; failedRenewals: number; userId: string; handle: string };
@@ -12,7 +12,7 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { timeZone: '
 const PAGE = 100;
 
 export function SubscriptionsDesk() {
-  const { Card, Pill, Toggle } = KIT;
+  const { Card, Kpi, Pill, Toggle } = KIT; const sum = useApi<{ active: number; renewing7d: number; late: number; cancelled30d: number }>('/admin/subscriptions/summary');
   const [status, setStatus] = useState('active'); const [from, setFrom] = useState(0); const [rows, setRows] = useState<Sub[] | null>(null);
   const [r, setR] = useState<Rules | null>(null); const [days, setDays] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
@@ -35,6 +35,7 @@ export function SubscriptionsDesk() {
       <button className="btn sm" disabled={busy || !ok || Number(v) === r?.[k]} onClick={() => put({ [k]: Number(v) })}>Save</button></div>; };
   return <div className="grid">
     {msg ? <p className="small" role="status">{msg}</p> : null}
+    {sum.data ? <div className="kpis"><Kpi label="Active" value={sum.data.active.toLocaleString('en-IN')} /><Kpi label="Renewing in 7 days" value={sum.data.renewing7d.toLocaleString('en-IN')} /><Kpi label="Payment late" value={sum.data.late.toLocaleString('en-IN')} /><Kpi label="Cancelled in 30 days" value={sum.data.cancelled30d.toLocaleString('en-IN')} /></div> : null}
     <Card title="Renewal rules">{r ? <>
       {num('renewalNoticeDays', 'Remind people this many days before renewal (0 to 30)')}{num('graceDays', 'Days to pay after a missed renewal (0 to 30)')}
       <div className="frow"><div className="grow">People can change plan</div><Toggle label="People can change plan" on={r.allowPlanChange} disabled={busy} onClick={() => put({ allowPlanChange: !r.allowPlanChange })} /></div>

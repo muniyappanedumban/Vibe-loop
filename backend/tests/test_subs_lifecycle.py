@@ -106,6 +106,9 @@ def test_plan_change_applies_at_renewal(client, riya, admin):
 def test_admin_list_actions_events_and_rbac(client, riya, admin):
     setup(client, admin); sid = buy()
     assert client.get("/admin/subscriptions", headers=riya).status_code == 403
+    from app.cache import cache; cache.clear()
+    t = client.get("/admin/subscriptions/summary", headers=admin).json(); assert t["active"] >= 1 and t.keys() == {"active", "renewing7d", "late", "cancelled30d"}
+    assert client.get("/admin/subscriptions/summary", headers=riya).status_code == 403
     rows = client.get("/admin/subscriptions?status=active", headers=admin).json()
     assert any(r["id"] == sid and r["handle"] for r in rows)
     e = client.post(f"/admin/subscriptions/{sid}/action", json={"action": "extend", "days": 10, "reason": "goodwill"}, headers=admin).json()

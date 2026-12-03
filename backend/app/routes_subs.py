@@ -11,7 +11,7 @@ import datetime as dt, logging, threading
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Integer, BigInteger, Boolean, ForeignKey, select, text
+from sqlalchemy import String, Integer, BigInteger, Boolean, ForeignKey, func, select, text
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db, SessionLocal
 from . import models as M
@@ -350,6 +350,17 @@ def admin_list(status: Literal["active", "past_due", "expired", "cancelled"] | N
     rows = db.scalars(q).all(); users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([s.user_id for s in rows] or [""])))}
     out = [{**sub_json(db, s), "userId": s.user_id, "handle": users[s.user_id].handle if s.user_id in users else ""} for s in rows]
     db.commit(); return out
+
+@router.get("/admin/subscriptions/summary")
+def admin_totals(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """R132 screen 40: totals only. One read of the table each; a page that refreshes doesn't ask again within the minute."""
+    from .cache import cache
+    def count():
+        S, now = M.Subscription, M.now_ms(); n = lambda *w: func.count().filter(*w)  # noqa: E731
+        active, renewing, late = db.execute(select(n(S.status == "active"), n(S.status == "active", S.renews_at >= now, S.renews_at < now + 7 * DAY), n(S.status == "past_due")).select_from(S)).one()
+        gone = db.scalar(select(func.count()).select_from(SubLifecycle).where(SubLifecycle.cancel_at_period_end == True, SubLifecycle.cancelled_at >= now - 30 * DAY)) or 0  # noqa: E712
+        return {"active": active, "renewing7d": renewing, "late": late, "cancelled30d": gone}
+    return cache.get_or_set("subs:totals", 60, count)
 
 @router.get("/admin/subscriptions/{sid}/events")
 def admin_events(sid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
