@@ -65,6 +65,24 @@ def test_renewals_pause_on_their_own(client, admin):
     from app import money_pauses as P
     with SessionLocal() as db:
         db.merge(M.KV(ns="money", key="pauses", value={"renewals": {}})); db.flush()
-        P.check_order(db, ""); P.check_order(db, None)
-        with pytest.raises(HTTPException): P.check_order(db, "renewal:sub_1")
+        P.check_order(db, "subscription", ""); P.check_order(db, "tip", "renewal:x")
+        with pytest.raises(HTTPException): P.check_order(db, "subscription", "renewal:sub_1")
         db.rollback()
+
+
+def test_a_request_is_paid_back_once(client, admin):
+    from tests.test_makerchecker import finance_staff, on as two_people
+    fan = login(client, "u4@demo.vibeloop.app"); oid = paid_tip(client, admin, fan); two_people(client, admin, refundAbove=1000); fin = finance_staff(client)
+    rid = client.post("/me/refund-requests", headers=fan, json={"orderId": oid, "reason": "accidental"}).json()["id"]; url = f"/admin/money/refund-requests/{rid}/approve"
+    ask = client.post(url, headers=admin, json={"amount": 2000}); assert ask.status_code == 202
+    assert client.get("/admin/money/refund-requests", headers=admin).json()[0]["waiting"] is True
+    assert client.post(url, headers=admin, json={"amount": 2000}).status_code == 409                      # one at a time
+    done = client.post(f"/admin/approvals/requests/{ask.json()['request']['id']}/approve", headers=fin, json={"note": "checked"}).json(); assert done["status"] == "executed", done
+    assert client.get("/me/refund-requests", headers=fan).json()[0]["status"] == "approved"                # closed with the refund
+    assert client.post(url, headers=admin, json={"amount": 2000}).status_code == 409 and len(client.get(f"/admin/money/refunds?orderId={oid}", headers=admin).json()) == 1
+
+def test_refunded_by_hand_closes_the_request(client, admin):
+    fan = login(client, "u4@demo.vibeloop.app"); oid = paid_tip(client, admin, fan)
+    client.post("/me/refund-requests", headers=fan, json={"orderId": oid, "reason": "accidental"})
+    assert client.post("/admin/money/refunds", headers=admin, json={"orderId": oid, "reason": "by hand"}).status_code == 200
+    assert client.get("/me/refund-requests", headers=fan).json()[0]["status"] == "approved"

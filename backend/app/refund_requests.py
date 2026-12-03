@@ -80,13 +80,36 @@ def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 def queue(status: Literal["open", "actioned", "closed", "all"] = "open", a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     q = select(M.Ticket).where(M.Ticket.category == "refund").order_by(M.Ticket.at.asc() if status == "open" else M.Ticket.at.desc()).limit(500)
     if status != "all": q = q.where(M.Ticket.status == status)
-    return [rj(db, t, True) for t in db.scalars(q)]
+    w = waiting(db); return [{**rj(db, t, True), "waiting": t.status == "open" and t.id in w} for t in db.scalars(q)]
 
 def _case(db: Session, tid: str) -> M.Ticket:
-    t = db.get(M.Ticket, tid, with_for_update=True)
+    t = db.get(M.Ticket, tid, with_for_update=True, populate_existing=True)
     if not t or t.category != "refund": raise HTTPException(404, "Request not found")
     if t.status != "open": raise HTTPException(409, "Already decided")
     return t
+
+def waiting(db: Session) -> set[str]:
+    """Requests whose refund waits for a second person."""
+    from . import makerchecker as MC
+    MC.expire_old(db)
+    return {p.get("ticket") for p in db.scalars(select(MC.ApprovalRequest.payload).where(MC.ApprovalRequest.target == "refund.create", MC.ApprovalRequest.status == "pending"))} - {None}
+
+def case_for(db: Session, o: M.Order, tid: str) -> M.Ticket:
+    """Called by create_refund with the order locked (order first, then the request: the same order everywhere)."""
+    t = _case(db, tid)
+    if t.target_id != o.id: raise HTTPException(400, "That request is about another order")
+    if tid in waiting(db): raise HTTPException(409, "A refund for this request is already waiting for a second person")
+    return t
+
+def open_case(db: Session, o: M.Order) -> M.Ticket | None:
+    return db.scalar(select(M.Ticket).where(M.Ticket.category == "refund", M.Ticket.target_id == o.id, M.Ticket.status == "open").with_for_update())
+
+def close(db: Session, t: M.Ticket, r: R.Refund, a: M.User):
+    """In the same commit as the refund itself."""
+    now = M.now_ms(); t.status, t.updated_at = "actioned", now
+    t.history = [*(t.history or []), {"at": now, "by": a.handle, "status": "actioned", "refundId": r.id, "public": f"Approved: ₹{r.amount / 100:g} will be returned to your original payment method."}]
+    db.add(M.Notice(user_id=t.reporter_id, kind="payment", title="Refund approved", body=f"₹{r.amount / 100:g} will be returned to you.", route="Payments"))
+    audit(db, a.handle, "refund_request.approve", f"{t.code} refund {r.id}")
 
 class ApproveIn(BaseModel): amount: int | None = Field(default=None, gt=0); line: str | None = Field(default=None, max_length=120)
 
@@ -94,14 +117,13 @@ class ApproveIn(BaseModel): amount: int | None = Field(default=None, gt=0); line
 def approve(tid: str, b: ApproveIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     from fastapi.responses import JSONResponse
     from .routes_recon import create_refund, RefundIn
-    t = _case(db, tid); reason = (t.details or "").split("\n", 1)[0]
-    res = create_refund(RefundIn(orderId=t.target_id, amount=b.amount, line=b.line, reason=f"user request {t.code}: {reason}"[:200]), a, db)
-    if isinstance(res, JSONResponse): return res  # needs a second finance admin (maker-checker); the case stays open
-    t = db.get(M.Ticket, tid); now = M.now_ms()
-    t.status, t.updated_at = "actioned", now
-    t.history = [*(t.history or []), {"at": now, "by": a.handle, "status": "actioned", "refundId": res["id"], "public": f"Approved: ₹{res['amount'] / 100:g} will be returned to your original payment method."}]
-    db.add(M.Notice(user_id=t.reporter_id, kind="payment", title="Refund approved", body=f"₹{res['amount'] / 100:g} will be returned to you.", route="Payments"))
-    audit(db, a.handle, "refund_request.approve", f"{t.code} refund {res['id']}"); db.commit(); return rj(db, t, True)
+    t = db.get(M.Ticket, tid)
+    if not t or t.category != "refund": raise HTTPException(404, "Request not found")
+    if t.status != "open": raise HTTPException(409, "Already decided")
+    reason = (t.details or "").split("\n", 1)[0]
+    res = create_refund(RefundIn(orderId=t.target_id, amount=b.amount, line=b.line, reason=f"user request {t.code}: {reason}"[:200], ticket=tid), a, db)
+    if isinstance(res, JSONResponse): return res  # needs a second finance admin (maker-checker); their yes makes the refund and closes the request
+    return rj(db, db.get(M.Ticket, tid, populate_existing=True), True)
 
 class RejectIn(BaseModel): reason: str = Field(min_length=5, max_length=300)
 

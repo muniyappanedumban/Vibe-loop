@@ -96,7 +96,7 @@ def retry(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     from .first_release import payments_closed; payments_closed()
     o = own(db, u, oid); d = order_json(o)
     if d["status"] == "paid": raise HTTPException(409, "Already paid — nothing to retry")
-    from . import money_pauses; money_pauses.check_order(db, o.note)
+    from . import money_pauses; money_pauses.check_order(db, o.kind, o.note)
     if not d["canRetry"]: raise HTTPException(409, "This payment can't be reopened. Start again from where you were buying.")
     return {"orderId": o.id, "payUrl": o.pay_url, "testMode": bool(o.test_mode)}
 

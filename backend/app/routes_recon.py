@@ -48,6 +48,7 @@ class RefundIn(BaseModel):
     amount: int | None = Field(default=None, gt=0)  # None = full remaining amount
     reason: str = Field(default="", max_length=200)
     line: str | None = Field(default=None, max_length=120)  # "<sku code> <postId>:<item>": which media unlock this pays back
+    ticket: str | None = Field(default=None, max_length=40)  # the person's refund request this answers; closed together with the refund
 
 @router.get("/admin/money/orders/{oid}/media-lines")
 def order_media_lines(oid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
@@ -63,6 +64,7 @@ def create_refund(b: RefundIn, a: M.User = Depends(perm("refunds")), db: Session
     o = locked(db, b.orderId)   # two requests at once: the second counts the first one's amount
     if not o: raise HTTPException(404, "Order not found")
     if o.status != "paid": raise HTTPException(409, f"Only paid orders can be refunded (status: {o.status})")
+    case = _RR.case_for(db, o, b.ticket) if b.ticket else None   # under the order's lock: one request is answered once
     remaining = o.amount - refunded_sum(db, o.id, LIVE)
     amount = b.amount or remaining
     if remaining <= 0: raise HTTPException(409, "Order is already fully refunded or has refunds pending")
@@ -77,6 +79,8 @@ def create_refund(b: RefundIn, a: M.User = Depends(perm("refunds")), db: Session
     r = R.Refund(order_id=o.id, amount=amount, reason=b.reason.strip(), requested_by=a.handle)
     db.add(r); db.flush()
     if b.line in ids: db.add(M.KV(ns="refundline", key=r.id, value={"line": b.line}))
+    case = case or (_RR.open_case(db, o) if amount == remaining else None)   # all of it paid back without opening the request: nothing is left to decide
+    if case: _RR.close(db, case, r, a)
     audit(db, a.handle, "refund.request", f"{r.id} order {o.id} amount {amount}"); db.commit()
     return {**refund_json(r), "remaining": remaining - amount,
             "message": "Recorded. Return the money in the provider dashboard, then mark this refund processed with the provider refund id."}

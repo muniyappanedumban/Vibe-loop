@@ -114,7 +114,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     """Saves the order, THEN asks the gateway for a hosted link. 409 when the admin hasn't configured the provider.
     on_created(order) runs in the same transaction as the insert, so whatever points at the order survives a lost answer."""
     from .first_release import payments_closed; payments_closed()   # every order comes through here: before anything is written or a payment page is asked for
-    from . import money_pauses; money_pauses.check_order(db, note)
+    from . import money_pauses; money_pauses.check_order(db, kind, note)
     if (currency or "").upper() != "INR":  # India-only (V2 §0.7 / spec §02): every new order is INR, integer paise
         raise HTTPException(400, "VibeLoop takes payments in Indian Rupees (INR) only")
     if type(amount) is not int or amount <= 0: raise HTTPException(400, "Amount must be whole paise above zero")      # not a bool either (vibeloop5)
@@ -274,6 +274,7 @@ def subscribe(b: SubscribeIn, req: Request, u: M.User = Depends(current_user), d
         from .first_release import payments_closed
         from .ratelimit import client_ip, enforce_write
         CP.on(db, u); enforce_write("coupon", u.id, client_ip(req)); payments_closed()
+        from . import money_pauses; money_pauses.check(db, "purchases")      # before an earlier payment page is given out again
         if connect.global_state(db).get("emergencyOff"): raise HTTPException(503, "Payments are paused right now. Nothing was charged. Please try again later.")
         if (same := PO.replay(db, u, "subscription", p.id, None, pr["amount"], pr["currency"], CP.note(b.coupon.strip().upper()))): return same      # a retry gets its order, also when it has been paid
         if (o := CP.begun(db, u, b.coupon, p.id)): return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "amount": o.amount, "currency": o.currency, "testMode": o.test_mode, "reused": True, "message": "Continue the payment you already started."}

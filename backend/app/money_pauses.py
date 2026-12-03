@@ -1,11 +1,11 @@
 """Four small stops for money (R67 "micro switches"), next to the big ones (payments, plans, coupons, gateways). Nothing is paused until finance says so.
 
-  purchases       nothing new can be ordered (renewals go on)
+  purchases       nothing new can be ordered, ad wallet top-ups included (renewals go on)
   renewals        a plan can't be renewed now
   refundRequests  no new refund requests in the app; what was asked is still decided, and finance can always refund
   receipts        receipts and invoices can't be opened; the list stays
 
-A payment page somebody already has open is at the gateway and can still be paid. 409, not 503: released apps take a 503 for maintenance.
+A payment that was already started can still be finished: its page is at the gateway. 409, not 503: released apps take a 503 for maintenance.
 
   GET /admin/money/pauses · PUT /admin/money/pauses {what, paused, reason}"""
 from typing import Literal
@@ -31,7 +31,9 @@ def paused(db: Session) -> dict:
 def check(db: Session, what: str):
     if what in paused(db): raise HTTPException(409, SAYS[what])
 
-def check_order(db: Session, note: str | None): check(db, "renewals" if (note or "").startswith("renewal:") else "purchases")
+def check_order(db: Session, kind: str, note: str | None):
+    """The kind as well: the note of a tip is typed by the person."""
+    check(db, "renewals" if kind == "subscription" and (note or "").startswith("renewal:") else "purchases")
 
 
 class PauseIn(BaseModel):
