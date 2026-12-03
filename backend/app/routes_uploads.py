@@ -1,7 +1,7 @@
 """v4 resumable uploads (≤ 1 GB): images, video, audio, pdf, zip, office docs, txt.
 Type = extension allowlist AND magic bytes of the first chunk must agree; executables/scripts are rejected (415).
 Chunks must arrive in order (offset == received) — anything else is 409 with the current `received` so clients resume."""
-import codecs, hashlib, json, logging, os, secrets, shutil, subprocess
+import codecs, hashlib, json, logging, os, secrets, shutil, subprocess, threading
 from .perms import perm
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -194,15 +194,29 @@ def complete(sid: str, u: M.User = Depends(current_user), db: Session = Depends(
     # One finisher at a time: a client that timed out retries while the first call is still hashing. A row with a time, not a lock: joining, checking and
     # reading a big file takes minutes, and nothing is held meanwhile. 429, not 503: apps read 503 as maintenance.
     from .kvutil import kv_lock
-    k = kv_lock(db, FIN, sid, {}); now = M.now_ms()
+    k = kv_lock(db, FIN, sid, {})
     if finishing(k): db.rollback(); raise HTTPException(429, "Still finishing this upload, try again in a moment", headers={"Retry-After": "5"})
-    k.value = {"at": now}; db.commit()
+    token, stop = secrets.token_hex(8), threading.Event(); k.value = {"at": M.now_ms(), "token": token}; db.commit()
+    threading.Thread(target=_still, args=(sid, token, stop), daemon=True).start()
     try: return _complete(db, sid, u)
-    finally:
-        db.rollback(); db.execute(delete(M.KV).where(M.KV.ns == FIN, M.KV.key == sid).execution_options(synchronize_session=False)); db.commit()
+    finally: stop.set(); db.rollback(); _mark(db, sid, token, over=True)
 
+# kv ns "upload_fin", key = the session: {"at", "token", "over"}. Marked over, not deleted: a retry may be waiting for the row. The hourly clean-up deletes it.
 FIN, FIN_MS = "upload_fin", 10 * 60_000      # a finisher that died: the next one may begin after this
-def finishing(k: M.KV | None) -> bool: return bool(k and (k.value or {}).get("at", 0) > M.now_ms() - FIN_MS)
+def finishing(k: M.KV | None) -> bool: v = (k.value if k else None) or {}; return not v.get("over") and v.get("at", 0) > M.now_ms() - FIN_MS
+
+def _mark(db: Session, sid: str, token: str, over: bool = False) -> bool:
+    k = db.get(M.KV, (FIN, sid), with_for_update=True, populate_existing=True); ours = bool(k and k.value.get("token") == token)
+    if ours: k.value = {"at": M.now_ms(), "token": token, "over": over}
+    db.commit(); return ours
+
+def _still(sid: str, token: str, stop: threading.Event):
+    """While the finisher works its time is renewed, also during one long step."""
+    while not stop.wait(FIN_MS / 4000):
+        try:
+            with SessionLocal() as db:
+                if stop.is_set() or not _mark(db, sid, token): return
+        except Exception as e: log.warning("upload finisher not renewed (%s)", type(e).__name__)
 
 def _complete(db: Session, sid: str, u: M.User):
     s = db.get(M.UploadSession, sid, populate_existing=True)   # it may have finished between the read above and our turn
@@ -308,15 +322,15 @@ def media_for(db: Session, url: str | None) -> M.MediaFile | None:
 
 def cleanup_abandoned(max_age_ms: int = 24 * 3600_000) -> int:
     """At startup and every hour: drop unfinished upload sessions older than 24 h and their partial files; and chunks in the bucket whose session is done or gone (an erased account)."""
+    from .kvutil import kv_lock, kv_ms
     db = SessionLocal(); n = 0
     try:
         now = M.now_ms(); busy = {k for k, v in db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == LAST)) if (v or {}).get("at", 0) > now - max_age_ms}
         for sid, owner, at in db.execute(select(M.UploadSession.id, M.UploadSession.owner_id, M.UploadSession.at).where(M.UploadSession.done == False, M.UploadSession.at < now - max_age_ms)).all():  # noqa: E712
             if owner in busy and at > now - 7 * 24 * 3600_000: continue      # a big transfer begins all its files at once: while chunks still come, the waiting ones stay (a week at most)
-            s = db.get(M.UploadSession, sid, populate_existing=True) if not finishing(db.get(M.KV, (FIN, sid), populate_existing=True)) and db.scalar(select(func.pg_try_advisory_xact_lock(func.hashtextextended(f"upload:{sid}", 0)))) else None
-            if s and not s.done: drop(db, s); n += 1      # not while complete() is joining it
-            else: db.commit()
-        from .kvutil import kv_ms
+            k = kv_lock(db, FIN, sid, {}); s = None if finishing(k) else db.get(M.UploadSession, sid, populate_existing=True)      # not while complete() is joining it; complete() waits for this row
+            if s and not s.done: k.value = {"at": now, "over": True}; drop(db, s); n += 1
+            else: db.rollback()
         db.execute(delete(M.KV).where(M.KV.ns.in_((LAST, FIN)), kv_ms("at") < now - max_age_ms).execution_options(synchronize_session=False)); db.commit()
         for key in db.scalars(select(M.KV.key).outerjoin(M.UploadSession, M.UploadSession.id == M.KV.key).where(M.KV.ns == PARTS, (M.UploadSession.id == None) | (M.UploadSession.done == True))).all():  # noqa: E711, E712
             _erase_shared(db, key); db.commit()
