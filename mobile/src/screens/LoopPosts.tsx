@@ -6,6 +6,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, Row, Screen, Segmented, useToast } from '../components/UI';
 import { pickMedia } from '../chat/media';
+import { chat as store } from '../chat/useChat';
 import { call } from '../lib/api';
 import { confirm } from '../lib/dialog';
 import { onEvent } from '../lib/realtime';
@@ -126,7 +127,7 @@ export function LoopPost({ navigation, route }: any) {
   useEffect(() => { const off = onEvent('loop.post', (e: any) => { if (e?.id === id) load(); }); return () => { off(); }; }, [id, load]);
   const { toast, busy, run } = useRun(load); const post = (path: string, body: object = {}) => call<any>('POST', `/loop-posts/${encodeURIComponent(id)}/${path}`, body);
   const sure = async (title: string, f: () => Promise<unknown>, said: string) => { if (await confirm({ title, ok: $t(K + 'yes', 'Yes'), cancel: $t(K + 'no', 'No'), destructive: true })) run(f, said); };
-  const chat = (uid: string) => run(async () => { const c = await call<{ id: string }>('POST', '/convs', { members: [uid] }); navigation.navigate('ChatRoom', { id: c.id }); });
+  const chat = (uid: string) => run(async () => { const c = await store.newConv([uid], undefined, p!.side); navigation.navigate('ChatRoom', { id: c.id }); });
   if (!p) return <Screen><Header title="" />{err ? <Failed err={err} retry={load} /> : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />}</Screen>;
   const active = p.status === 'open' || p.status === 'agreed'; const replied = p.my && p.my.status !== 'shared';
   const vouch = p.isOwner ? p.replies?.find(r => r.status === 'chosen' && r.confirmed)?.user : p.my?.status === 'chosen' && p.my.confirmed ? p.owner : undefined;      // both said it's done
@@ -161,7 +162,8 @@ export function LoopPost({ navigation, route }: any) {
       <Text style={T.body}>{r.user.name} ({r.user.handle}){r.amount ? ` · ${inr(r.amount)}` : ''}</Text><Text style={T.small}>{r.text}</Text>
       {r.status === 'chosen' && r.confirmed ? <Text style={T.small}>{$t(K + 'says_done', 'Says it’s done')}</Text> : null}
       {p.talks ? <Btn small title={$t(K + 'chat', 'Open chat')} icon="comment" disabled={busy} onPress={() => chat(r.user.id)} style={{ marginTop: 6 }} /> : p.status === 'open' && r.status === 'sent' ? <Btn small title={$t(K + 'choose', 'Choose')} disabled={busy} onPress={() => run(() => post('choose', { userId: r.user.id }))} style={{ marginTop: 6 }} />
-        : r.status === 'chosen' && p.status === 'agreed' ? <Btn small title={$t(K + 'chat', 'Open chat')} icon="comment" disabled={busy} onPress={() => chat(r.user.id)} style={{ marginTop: 6 }} /> : null}</View>)}</Card> : null}
+        : r.status === 'chosen' && p.status === 'agreed' ? <Btn small title={$t(K + 'chat', 'Open chat')} icon="comment" disabled={busy} onPress={() => chat(r.user.id)} style={{ marginTop: 6 }} /> : null}
+      {r.text ? <Btn small kind="ghost" title={$t(K + 'report', 'Report')} icon="flag" onPress={() => navigation.navigate('SpeakUp', { target: { type: 'loop_reply', id: `${p.id}:${r.user.id}` } })} style={{ marginTop: 6 }} /> : null}</View>)}</Card> : null}
     {p.matches?.length ? <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'matches', 'These could match')}</Text>{p.matches.map(m => <Row key={m.id} icon="bulb" title={m.title} sub={line(m)} onPress={() => navigation.push('LoopPost', { id: m.id })} />)}</Card> : null}
     {!p.isOwner ? <Btn small kind="ghost" title={$t(K + 'report', 'Report')} icon="flag" onPress={() => navigation.navigate('SpeakUp', { target: { type: 'loop_post', id: p.id } })} style={{ marginTop: S.md }} /> : null}
   </Screen>{toast}</View>;
