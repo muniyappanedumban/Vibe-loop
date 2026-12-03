@@ -662,14 +662,19 @@ def so_matches(u: M.User = Depends(current_user), db: Session = Depends(get_db))
     """Creators whose follower count sits in your range."""
     need(db, u, "addons.glow.shoutoutSwap", "Shoutout Swap")
     lo, hi = band(db, u, followers(db, u.id))
-    counts = select(M.Edge.target.label("uid"), func.count().label("n")).where(M.Edge.kind == "follow").group_by(M.Edge.target).subquery()
-    q = select(M.User, func.coalesce(counts.c.n, 0)).outerjoin(counts, counts.c.uid == M.User.id).where(
-        M.User.id != u.id, M.User.suspended == False, M.User.role == "creator", func.coalesce(counts.c.n, 0).between(lo, hi)).limit(80)  # noqa: E712
-    bl = blocked_set(db, u); out = []
-    _rows = db.execute(q).all(); bl.load(t.id for t, _ in _rows)
-    for t, n in _rows:
-        if hidden_from(db, u, t.id, bl): continue
-        out.append({"user": who(db, t.id), "followers": n})
+    # Never a count of every follow on the platform: creators in order of id, from mine on and round again, 500 at a time and at most 2000,
+    # and nobody's followers are counted further than one past the range (ix_edges_kind_target)
+    some = select(M.Edge.user_id).where(M.Edge.kind == "follow", M.Edge.target == M.User.id).correlate(M.User).limit(hi + 1).subquery()
+    n_ = select(func.count()).select_from(some).scalar_subquery()
+    bl = blocked_set(db, u); out = []; after, wrapped = u.id, False
+    for _ in range(4):
+        q = select(M.User, n_).where(M.User.id > after, M.User.suspended == False, M.User.role == "creator")  # noqa: E712
+        if wrapped: q = q.where(M.User.id < u.id)
+        rows = db.execute(q.order_by(M.User.id).limit(500)).all()
+        near = [(t, n) for t, n in rows if lo <= n <= hi]; bl.load(t.id for t, _ in near)
+        out += [{"user": who(db, t.id), "followers": n} for t, n in near if not hidden_from(db, u, t.id, bl)]
+        if len(out) >= 25 or (wrapped and len(rows) < 500): break
+        after, wrapped = (rows[-1][0].id, wrapped) if len(rows) == 500 else ("", True)
     out.sort(key=lambda x: -x["followers"]); return out[:25]
 
 class SoIn(BaseModel): to: str = Field(min_length=1, max_length=60); note: str = Field(default="", max_length=200)
