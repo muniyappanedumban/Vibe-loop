@@ -94,3 +94,9 @@ test('the clip and the bar use them (read from the source)', () => {
   assert.match(bar, /onSeek\?\.\(c\); try \{ player\.currentTime = c/); assert.match(bar, /\['sourceLoad', 'statusChange'\]/); assert.match(bar, /if \(Number\.isFinite\(d\) && d > 0\) known\.current = d/); assert.match(bar, /if \(!r\) setHold\(null\)/);
   assert.match(bar, /bottom = 16/);   // captions are drawn from 70
 });
+test('start again and volume: behind an OFF switch, only where the seek bar is', () => {
+  assert.deepEqual([1, 0.6, 0.3, 0.5].map(K.nextLevel), [0.6, 0.3, 1, 1]);
+  const c = read('../src/components/VideoClip.tsx');
+  assert.match(c, /videoControls === true\) && seek && !once/); assert.match(c, /const at = tr\?\.a \?\? 0; seekBy\(at\)/);   // never before the author's trim
+  assert.match(read('../../backend/app/config_resolver.py'), /BASE\["features"\]\["videoControls"\] = False/);
+});

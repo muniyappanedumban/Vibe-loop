@@ -14,6 +14,8 @@ import { SeekBar } from './SeekBar';
 import { PlaySample, SeekLink } from '../lib/seek';
 import { trimOf, correct, nextLook, ownEdit, pastEnd } from '../lib/trim';
 import { useStream, useQuality } from '../lib/stream';
+import { useConfig } from '../lib/config';
+import { ClipControls } from './ClipControls';
 
 export type Caption = { text: string; align: 'left' | 'center' | 'right'; at: number; style: 'pop' | 'clean' | 'neon' };
 export type VideoEdit = { trimStart: number; trimEnd: number; speed: number; captions: Caption[]; coverAt?: number; own?: { trimStart: number; trimEnd: number }; denoise?: boolean; loudness?: 'off' | 'auto' };  // denoise/loudness: R71 area 12 (server applies only while features.mediaHelpers is ON)  // coverAt: #366 cover frame (source s)
@@ -68,6 +70,7 @@ export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, mut
   useEffect(() => { if (!seek) return; let sub: any; try { sub = player.addListener('statusChange', (ev: any) => { if (ev?.status !== 'readyToPlay') return; const at = link.current.ready(player.duration, player.currentTime, Date.now(), speedNow.current); if (at !== null) try { player.currentTime = at; } catch {} }); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player, seek]);
   const cb = React.useRef({ onReady, onError, ready: false }); cb.current.onReady = onReady; cb.current.onError = onError;
   useEffect(() => { cb.current.ready = false; if (!cb.current.onError) return; let sub: any; try { sub = player.addListener('statusChange', (ev: any) => { if (ev?.status === 'error') cb.current.onError?.(ev.error?.message ?? 'Could not play this video'); }); if (player.status === 'error') cb.current.onError('Could not play this video'); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player]);
+  const extra = useConfig(c => (c.cfg.features as any).videoControls === true) && seek && !once;   // start again and volume, OFF until the admin turns it on
   const [t, setT] = useState(e.trimStart || 0);
   // Web: expo-video's play() inside the setup runs before the <video> element mounts (no-op) → start it after mount.
   // Also the single place that applies mute changes and pauses on scroll-away / app background (no audio overlap or leak).
@@ -104,6 +107,7 @@ export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, mut
       <SlowZoom on={!!lensFx(lens).zoom}><VideoView player={player} style={frame ?? StyleSheet.absoluteFill} surfaceType={frame ? 'textureView' : 'surfaceView'} contentFit={fit} nativeControls={false} onFirstFrameRender={() => { if (!cb.current.ready) { cb.current.ready = true; cb.current.onReady?.(); } }} /></SlowZoom>
       <LensOverlay lens={lens} city={city} />
       {seek && !once ? <SeekBar key={uri} player={player} t={t} trim={tr} paused={paused} onPaused={pauseBy} onSeek={seekBy} bottom={seekBottom} /> : null}
+      {extra ? <ClipControls player={player} muted={muted} top={(ctlTop ?? 64) + (stream.renditions.length ? 88 : 44)} onReplay={() => { const at = tr?.a ?? 0; seekBy(at); try { player.currentTime = at; } catch {} pauseBy(false); }} /> : null}
       {cap ? <CaptionView c={cap} /> : null}
       {sound && stream.renditions.length ? <Pressable onPress={() => { const opts = ['auto', ...stream.renditions]; setQuality(opts[(opts.indexOf(quality) + 1) % opts.length]); }} hitSlop={12} accessibilityRole="button"
         accessibilityLabel={`Video quality: ${quality === 'auto' ? 'automatic' : quality}. Tap to change`} style={[s.snd, { top: ctlTop == null ? 108 : ctlTop + 44, width: undefined, paddingHorizontal: 10 }]}>
