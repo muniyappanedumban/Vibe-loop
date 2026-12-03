@@ -1518,9 +1518,9 @@ function DesignPreviews({ names }: { names: readonly (readonly [string, string])
         return <div key={k} aria-label={`${label} preview`} style={{ background: d.bg, color: d.ink, borderRadius: 18, padding: 10, border: `1px solid ${d.border ?? '#ddd'}`, minHeight: 230, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ fontWeight: t.type?.headingWeight ?? 700, fontSize: 17 }}>{label}</div>
           <div style={{ background: d.card ?? d.surface, borderRadius: r, padding: 10, border: `1px solid ${d.border ?? '#ddd'}` }}>
-            <div style={{ fontWeight: 700, fontSize: 13 }}>{mod === 'chat' ? 'Riya' : 'Aanya Rao'}</div>
-            <div style={{ fontSize: 12, opacity: 0.8 }}>{mod === 'chat' ? 'See you at 6?' : 'Golden hour in Pune'}</div>
-            <div style={{ color: d.primary, fontSize: 12, fontWeight: 700, marginTop: 4 }}>#chai</div></div>
+            <div style={{ fontWeight: 700, fontSize: 13 }}>Name</div>
+            <div style={{ fontSize: 12, opacity: 0.8 }}>{mod === 'chat' ? 'A message' : 'A Drop'}</div>
+            <div style={{ color: d.primary, fontSize: 12, fontWeight: 700, marginTop: 4 }}>#topic</div></div>
           <button type="button" tabIndex={-1} style={{ background: d.primary, color: '#fff', border: 0, borderRadius: r, padding: '8px 10px', fontWeight: 700, cursor: 'default' }}>{mod === 'chat' ? 'Send' : 'Follow'}</button>
           <div style={{ marginTop: 'auto', display: 'flex', justifyContent: 'space-around', background: d.card ?? d.surface, borderRadius: 999, padding: 6, border: `1px solid ${d.border ?? '#ddd'}` }}>
             {[0, 1, 2, 3].map(i => <span key={i} style={{ width: 18, height: 18, borderRadius: 6, background: i === 0 ? d.primary : d.border ?? '#ccc' }} />)}</div>
@@ -1570,7 +1570,7 @@ function ThemePhone({ t, mod, nav }: { t: ThemeMod; mod: string; nav: J[] }) {
     <div className="tp-head"><b>{mod === 'social' ? 'VibeLoop' : 'Chats'}</b><i style={{ background: ok('accent', '#888888') }} /></div>
     {[0, 1].map(i => <div key={i} className="tp-card" style={{ background: ok('surface', '#ffffff'), borderRadius: r, padding: gap }}>
       <span className="av" style={{ background: i ? ok(mod === 'social' ? 'tertiary' : 'accent', '#888888') : grad }} />
-      <div><b>{mod === 'social' ? ['Riya’s new Loop', 'Weekend vibes'][i] : ['Design crew', 'Amma'][i]}</b><small style={{ opacity: .65 }}>{mod === 'social' ? '2.4k reactions' : ['See you at 6!', 'Call me back'][i]}</small></div></div>)}
+      <div><b>{mod === 'social' ? ['A Loop', 'A Drop'][i] : ['A group', 'Name'][i]}</b><small style={{ opacity: .65 }}>{mod === 'social' ? 'Reactions' : 'A message'}</small></div></div>)}
     <button className="tp-btn" style={{ background: grad, borderRadius: r }}>{mod === 'social' ? 'Create' : 'New chat'}</button>
     <div className={'tp-nav ' + t.navStyle} style={{ background: t.navStyle === 'pill' ? ok('ink', '#000000') : ok('surface', '#ffffff'), borderRadius: t.navStyle === 'pill' ? 999 : 0 }}>
       {items.map((it, i) => <span key={it.key} className={i === 0 ? 'on' : ''} style={i === 0 ? (t.navStyle === 'pill' ? { background: grad, color: '#fff' } : { color: ok('primary', '#000000') }) : { color: t.navStyle === 'pill' ? 'rgba(255,255,255,.6)' : ok('ink', '#000000'), opacity: t.navStyle === 'pill' ? 1 : .55 }}>

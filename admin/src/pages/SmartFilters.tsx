@@ -23,7 +23,7 @@ function set(o: Layer, path: string, v: unknown): Layer {
   const [k, ...rest] = path.split('.'); const cur = (o[k] && typeof o[k] === 'object' ? o[k] : {}) as Layer;
   return { ...o, [k]: rest.length ? set(cur, rest.join('.'), v) : v };
 }
-const SAMPLE: Record<string, string> = { city: 'Madurai', district: 'Madurai', state: 'Tamil Nadu', time: '06:30 AM', date: '01 Dec', weekday: 'Monday', month: 'December', year: '2026', weather: 'Rainy', name: 'Riya' };
+const SAMPLE: Record<string, string> = { city: 'Madurai', district: 'Madurai', state: 'Tamil Nadu', time: '06:30 AM', date: '01 Dec', weekday: 'Monday', month: 'December', year: '2026', weather: 'Rainy', name: 'Name' };
 const fill = (s: string) => s.replace(/\{([a-z]+)\}/gi, (_, k: string) => SAMPLE[k] ?? `{${k}}`);
 
 export function SmartFilters() {
