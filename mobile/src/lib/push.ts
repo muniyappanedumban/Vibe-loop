@@ -1,5 +1,6 @@
 // Push notifications: registers this device with the server when the admin turns `push` on.
 // Android standalone builds need Firebase (FCM) credentials in the app config; without them we say so instead of failing silently.
+import { notify } from './dialog';
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { call } from './api';
@@ -43,12 +44,11 @@ export function startPushAuto(nav: { navigate: (r: string, p?: any) => void; isR
   setTimeout(tryReg, 4000);
   // Tap on a notification → open the screen it points to (data.route / data.params from the server).
   // …but only as the account it was sent to (data.for = the server's mark for this phone's token + that account).
-  const { Alert } = require('react-native');
   const tap = tapped({ token: ownToken, ready: () => { if (!(useSession as any).persist?.hasHydrated?.()) return false;   // cold start: the saved accounts aren't read yet (vibeloop5)
       const s = useSession.getState(); return !s.activeId || s.mode !== 'online' || !!s.token; },
     active: () => useSession.getState().activeId, here: () => useSession.getState().accounts.map((a: { id: string }) => a.id),
     switchTo: id => require('./sync').switchAccount(id), go: (r, p) => nav.navigate(r, p), nav: () => nav.isReady(), after: f => setTimeout(f, 0),
-    say: m => Alert.alert('VibeLoop', m), wait: ms => new Promise(res => setTimeout(res, ms)) });
+    say: m => { notify(m); }, wait: ms => new Promise(res => setTimeout(res, ms)) });
   const open = (resp: any) => { tap(resp?.notification?.request?.identifier, resp?.notification?.request?.content?.data ?? {}); };
   Notifications.addNotificationResponseReceivedListener(open);
   Notifications.getLastNotificationResponseAsync().then(r => r && open(r)).catch(() => {});

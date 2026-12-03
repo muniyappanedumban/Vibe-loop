@@ -1,8 +1,9 @@
 // Small per-message helpers for Hush bubbles (curated 046/074, 087, 077). Each one is opt-in per tap and says plainly
 // what leaves the phone.
 import React, { useState } from 'react';
-import { Text, Pressable, Alert, Linking, View, Platform } from 'react-native';
+import { Text, Pressable, Linking, View } from 'react-native';
 import { CC } from './theme';
+import { confirm } from '../lib/dialog';
 import { call, useSession } from '../lib/api';
 import { useConfig, useShownLang } from '../lib/config';
 
@@ -29,8 +30,7 @@ export function MsgTranslate({ text, e2ee }: { text: string; e2ee?: boolean }) {
     if (out) return setShow(!show);
     const run = () => { setBusy(true); setErr(null); call<any>('POST', '/translate', { text, target: /^(en|hi|ta|te|kn|ml|mr|bn|gu|pa|ur|or)$/.test(lang) ? lang : 'en' })
       .then(r => { setOut(r.text); setShow(true); }).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
-    if (e2ee && Platform.OS === 'web') { if ((globalThis as any).confirm?.('This message is end-to-end encrypted. Translating sends its text to VibeLoop\'s own server, which doesn\'t keep it. Continue?')) run(); return; }
-    if (e2ee) Alert.alert('Translate this message?', 'This message is end-to-end encrypted. To translate it, its text is sent to VibeLoop\'s own server, which doesn\'t keep it. Only this message is sent.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Translate', onPress: run }]);
+    if (e2ee) confirm({ title: 'Translate this message?', message: 'This message is end-to-end encrypted. To translate it, its text is sent to VibeLoop\'s own server, which doesn\'t keep it. Only this message is sent.', ok: 'Translate' }).then(yes => { if (yes) run(); });
     else run();
   };
   return <View>
@@ -49,6 +49,5 @@ export function openChatFile(att: { url: string; name?: string; size?: number; m
   if (!fromMe && RISKY.test(name)) lines.push('\nThis kind of file can install apps or run code. Only open it if you trust the sender and expected it. VibeLoop will never ask you to install an app from a chat.');
   else if (!fromMe && ARCHIVE.test(name)) lines.push('\nThis is a compressed folder. Files inside it were not checked by VibeLoop.');
   if (mb > 50) lines.push(`\nThis is a large download (${mb.toFixed(0)} MB). Use Wi-Fi if you can.`);
-  if (Platform.OS === 'web') { if ((globalThis as any).confirm?.(lines.join('\n'))) Linking.openURL(url).catch(() => {}); return; }
-  Alert.alert(RISKY.test(name) && !fromMe ? 'Check before opening' : 'Open file?', lines.join('\n'), [{ text: 'Cancel', style: 'cancel' }, { text: 'Open', onPress: () => { Linking.openURL(url).catch(() => {}); } }]);
+  confirm({ title: RISKY.test(name) && !fromMe ? 'Check before opening' : 'Open file?', message: lines.join('\n'), ok: 'Open' }).then(yes => { if (yes) Linking.openURL(url).catch(() => {}); });
 }

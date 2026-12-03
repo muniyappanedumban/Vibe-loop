@@ -1,3 +1,4 @@
+import { DialogHost } from './src/components/Dialog';
 import { LeaveDialog } from './src/components/LeaveDialog';
 import { tabAlias, canonicalTab, isTab } from './src/lib/tabs';
 import { LaunchSplash, splashFor } from './src/components/LaunchSplash';
@@ -243,7 +244,7 @@ export default function App() {
   };
   return (
     <SafeAreaProvider>
-      <StatusBar style={isDark() ? "light" : "dark"} />
+      <StatusBar style={isDark(chatRoot ? "chat" : "social") ? "light" : "dark"} />
       <AppErrorBoundary>
       <NavigationContainer key={uiLang} ref={navRef} onReady={() => { onReady(); trackRoute(); }} onStateChange={trackRoute} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
         <Stack.Navigator initialRouteName={initial} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: reduceMotion() ? 'none' : 'slide_from_right' }}>
@@ -265,6 +266,7 @@ export default function App() {
       <InAppHost />
       <FlashHost />
       <LeaveDialog />
+      <DialogHost hush={chatRoot} />
       <PromoInterstitial />
       <StepUpHost />
       <MenuHost navigate={r0 => { try { const r = tabAlias(r0); (navRef as any).navigate(...(isTab(SOCIAL_TABS, r) ? ['Main', { screen: r }] : isTab(CHAT_TABS, r) ? ['ChatMain', { screen: r }] : [r])); } catch {} }} />

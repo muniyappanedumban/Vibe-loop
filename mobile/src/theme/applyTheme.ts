@@ -77,7 +77,8 @@ export async function syncTheme(t: Theme | undefined) {
   const cur = await loadAppliedTheme();
   if (cur?.hash === t.hash) return false;
   await AsyncStorage.setItem(KEY, JSON.stringify(t));
-  if (!cur) { applyTheme(dressed(t)); return false; } // first run: tokens not yet used heavily; next launch is fully themed
+  // first run: the screens' styles already exist; put dark mode back on top, or a dark phone gets light pages with dark cards
+  if (!cur) { applyTheme(dressed(t)); require('./appearance').applyAppearance(); return false; }
   reloading = true;
   if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return true; }
   try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch { reloading = false; } }

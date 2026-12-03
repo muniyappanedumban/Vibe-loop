@@ -1,7 +1,8 @@
 // Safe links (curated #016 + P13): before a link from a chat opens, show where it really goes and why it might be risky.
 // Runs entirely on this device — links from private chats are never sent to VibeLoop. Signals are explainable and never
 // claim a link is "safe". Staff can add known-bad domains (GET /safety/link-blocklist, cached for the session).
-import { Alert, Linking, Platform } from 'react-native';
+import { confirm, notify } from './dialog';
+import { Linking } from 'react-native';
 import { call, online } from './api';
 
 let blocked: Set<string> | null = null; let loading: Promise<void> | null = null;
@@ -54,6 +55,6 @@ export async function openLinkSafely(raw: string) {
   const title = c.level === 'danger' ? 'This link may be harmful' : c.level === 'caution' ? 'Check this link' : 'Open link?';
   const msg = [`Goes to: ${c.site || c.url}${c.host && c.host !== c.site ? `\n(${c.host})` : ''}`, ...c.reasons, c.level !== 'info' ? 'Never enter passwords, OTPs or UPI PINs on a site you reached from a message.' : ''].filter(Boolean).join('\n\n');
   const open = () => { if (c.host) Linking.openURL(c.url).catch(() => {}); };
-  if (Platform.OS === 'web') { if ((globalThis as any).confirm?.(`${title}\n\n${msg}`)) open(); return; }
-  Alert.alert(title, msg, [{ text: 'Cancel', style: 'cancel' }, ...(c.host ? [{ text: c.level === 'danger' ? 'Open anyway' : 'Open', style: c.level === 'danger' ? 'destructive' as const : 'default' as const, onPress: open }] : [])]);
+  if (!c.host) { notify(title, msg); return; }
+  if (await confirm({ title, message: msg, ok: c.level === 'danger' ? 'Open anyway' : 'Open', destructive: c.level === 'danger' })) open();
 }

@@ -1,3 +1,4 @@
+import { confirm } from '../lib/dialog';
 import { t as $t } from '../lib/config';
 import { Ev } from '../lib/motionEvent';
 import { FixedFooter, FooterHost } from '../components/UI';
@@ -11,7 +12,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Mo } from '../lib/motionKit';
 import { TrimBar } from '../components/TrimBar';
 import { Celebrate } from '../lib/motion';
-import { View, Text, Pressable, ScrollView, StyleSheet, Platform, Alert } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet, Platform } from 'react-native';
 let webAck = false;  // #368: the Glow + website notice is confirmed once per app session
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Toggle, NotReady, useToast, Tag } from '../components/UI';
@@ -191,8 +192,7 @@ export function NewPost({ navigation, route }: any) {
     if (audience !== 'public' || mode === 'story' || (webAck && !fromHush)) return publish();
     const msg = fromHush ? 'A public copy of your Hush photo/video will appear in Glow and on the VibeLoop website. The chat stays private.' : 'Public Drops appear in Glow and on the VibeLoop website (vibeloop public pages). Use Circle or Quiet share to keep it in the app.';
     const ok = () => { webAck = true; publish(); };
-    if (Platform.OS === 'web') { if ((globalThis as any).confirm?.(msg)) ok(); return; }
-    Alert.alert('Post to Glow + website?', msg, [{ text: 'Cancel', style: 'cancel' }, { text: 'Post', onPress: ok }]);
+    confirm({ title: 'Post to Glow + website?', message: msg, ok: 'Post' }).then(yes => { if (yes) ok(); });
   };
   const publish = async () => {
     if (mode === 'story' && heldChoice) return show(`${BLINK_NOT_YET} Choose who sees it again.`, 'err');

@@ -1,3 +1,4 @@
+import { inkOn } from '../lib/contrast';
 import React from 'react';
 import { View, Pressable, Text, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -40,8 +41,8 @@ export function ChatTabBar({ state, navigation }: BottomTabBarProps) {
         const badge = (r.name === 'Chats' || r.name === 'Inbox') ? chatBadge : r.name === 'Friends' ? reqs : 0;
         return (
           <Pressable key={r.key} onPress={() => { const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!on && !e.defaultPrevented) navigation.navigate(r.name); }} style={s.item} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={badge ? `${badge} ${label}, new` : label}>
-            <View style={[s.iconWrap, on && { backgroundColor: NAV.chat === 'pill' ? CC.teal : CC.ink }]}><ChatIcon name={(({ Chats: 'chats', Friends: 'friends', Vibes: 'vibes', Towns: 'towns', ChatMe: 'me', Inbox: 'chats', Rooms: 'hash', Work: 'board', VaultTab: 'lock', HushMe: 'me' } as Record<string, ChatIconName>)[r.name] ?? 'chats')} size={22} color={on ? '#fff' : NAV.chat === 'pill' ? 'rgba(255,255,255,.7)' : CC.inkSoft} fill={on ? (NAV.chat === 'pill' ? 'rgba(255,255,255,.3)' : CC.teal) : undefined} />
-              {badge ? <View style={s.badge}><Text maxFontSizeMultiplier={1.3} style={s.badgeT}>{badge}</Text></View> : null}</View>
+            <View style={[s.iconWrap, on && { backgroundColor: NAV.chat === 'pill' ? CC.teal : CC.ink }]}><ChatIcon name={(({ Chats: 'chats', Friends: 'friends', Vibes: 'vibes', Towns: 'towns', ChatMe: 'me', Inbox: 'chats', Rooms: 'hash', Work: 'board', VaultTab: 'lock', HushMe: 'me' } as Record<string, ChatIconName>)[r.name] ?? 'chats')} size={22} color={on ? inkOn(NAV.chat === 'pill' ? CC.teal : CC.ink) : NAV.chat === 'pill' ? 'rgba(255,255,255,.7)' : CC.inkSoft} fill={on ? (NAV.chat === 'pill' ? 'rgba(255,255,255,.3)' : CC.teal) : undefined} />
+              {badge ? <View style={s.badge}><Text maxFontSizeMultiplier={1.3} style={[s.badgeT, { color: inkOn(CC.coral) }]}>{badge}</Text></View> : null}</View>
             <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[s.lbl, NAV.chat === 'pill' && { color: 'rgba(255,255,255,.7)' }, on && { color: NAV.chat === 'pill' ? '#fff' : CC.ink }]}>{badge ? ' ' : ''}{label}</Text>
           </Pressable>
         );
