@@ -5,32 +5,34 @@ import { useViewerOn } from '../components/MediaViewer';
 import { WatchFeed } from '../components/WatchFeed';
 import { rememberBoosts } from '../lib/boostSeen';
 import { call, online } from '../lib/api';
+import { uid } from '../lib/util';
 import { mediaUri } from './Studio';
 import { feedList } from '../lib/postActions';
 import { useRemoved } from '../lib/flash';
 import { hide, watchList, type Hidden } from '../lib/watchFeed';
 
-export function useWatch(navigation: any, o: { list: Post[]; more: boolean; loading: boolean; failed: boolean; loadMore: () => void; keep?: string }) {
+export function useWatch(navigation: any, o: { list: Post[]; more: boolean; loading: boolean; failed: boolean; loadMore: () => void; keep?: string; name?: string }) {
   const on = useViewerOn(); const blocked = useSocial(s => s.blocked); const posts = useSocial(s => s.posts); const removed = useRemoved(x => x.map);
   const [at, setAt] = useState<{ id: string; index: number } | null>(null); const [hidden, setHidden] = useState<Hidden>({ posts: [], authors: [] });
   useEffect(() => navigation?.addListener?.('blur', () => setAt(null)), [navigation]);   // never above another screen
   const stream = at ? watchList(feedList(o.list, posts, removed, blocked), hidden, x => mediaUri(x)!) : [];
   return {
     open: !!at, onWatch: on ? (p: Post, index: number) => setAt({ id: p.id, index }) : undefined, onHide: (p: Post, r: string | null) => setHidden(h => hide(h, p, r)),
-    view: at && on ? <WatchFeed posts={stream} start={at} more={o.more} loading={o.loading} failed={o.failed} loadMore={o.loadMore} abs={x => mediaUri(x)!}
+    view: at && on ? <WatchFeed list={o.name ?? 'other'} posts={stream} start={at} more={o.more} loading={o.loading} failed={o.failed} loadMore={o.loadMore} abs={x => mediaUri(x)!}
       who={p => ({ name: creator(p.by, p.authors).name, tag: (p as any).boosted ? (p as any).boostLabel ?? 'Boosted' : undefined })} onClose={() => setAt(null)} onOpen={id => { setAt(null); if (id !== o.keep) navigation.navigate('PostDetail', { id }); }} /> : null,
   };
 }
 /** The Drop page's stream: this Drop first, then the Flicks feed as the server ranks and filters it. Nothing is asked for until it is opened. */
 export function useDropWatch(navigation: any, p: Post | null) {
   const [f, setF] = useState<{ items: Post[]; next: string | null; loading: boolean; failed: boolean; started: boolean }>({ items: [], next: null, loading: false, failed: false, started: false });
-  const gen = useRef(0); useEffect(() => { gen.current++; setF({ items: [], next: null, loading: false, failed: false, started: false }); }, [p?.id]);
+  const mine = useRef(uid('drop')).current;   // each Drop page is its own list for boosts
+  const gen = useRef(0); useEffect(() => { gen.current++; rememberBoosts(mine, [], true); setF({ items: [], next: null, loading: false, failed: false, started: false }); }, [p?.id]);
   const load = () => {
     if (!online()) return; const g = gen.current, cursor = f.next; setF(x => ({ ...x, loading: true, failed: false, started: true }));
     call<any>('GET', `/feed/v2?mode=foryou&kind=video${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`)
-      .then(r => { rememberBoosts(r.items); if (g === gen.current) setF(x => ({ ...x, items: [...x.items, ...r.items.filter((q: any) => !x.items.some(y => y.id === q.id))], next: r.next ?? null, loading: false })); })
+      .then(r => { if (g === gen.current) { rememberBoosts(mine, r.items.filter((q: any) => q.id !== p?.id), !cursor); setF(x => ({ ...x, items: [...x.items, ...r.items.filter((q: any) => !x.items.some(y => y.id === q.id))], next: r.next ?? null, loading: false })); } })
       .catch(() => { if (g === gen.current) setF(x => ({ ...x, loading: false, failed: true })); });
   };
   const alone = !p || p.scheduled || p.audience !== 'public';   // a scheduled, Circle or Quiet Drop opens by itself
-  return useWatch(navigation, { list: p ? (alone ? [p] : [p, ...f.items.filter(q => q.id !== p.id)]) : [], more: !alone && (!f.started || f.next !== null), loading: f.loading, failed: f.failed, loadMore: load, keep: p?.id });
+  return useWatch(navigation, { list: p ? (alone ? [p] : [p, ...f.items.filter(q => q.id !== p.id)]) : [], more: !alone && (!f.started || f.next !== null), loading: f.loading, failed: f.failed, loadMore: load, keep: p?.id, name: mine });
 }

@@ -6,7 +6,8 @@ import { at, type WPost, neighbour, wantsPage, watchItems } from '../lib/watchFe
 import { indexOf, keyOf, postOf } from '../lib/viewerSet';
 import { flushViews, viewEnd, viewStart } from '../lib/views';
 
-export function WatchFeed<T extends WPost>({ posts, start, more, loading, failed, loadMore, abs, who, onOpen, onClose }: {
+export function WatchFeed<T extends WPost>({ posts, start, more, loading, failed, loadMore, abs, who, onOpen, onClose, list }: {
+  /** the list these posts come from (boostRules.ts) */ list: string;
   posts: T[]; start: { id: string; index: number }; more: boolean; loading: boolean; failed: boolean; loadMore: () => void; abs: (u: string) => string;
   who: (p: T) => { name: string; tag?: string }; onOpen: (id: string) => void; onClose: () => void;
 }) {
@@ -16,7 +17,7 @@ export function WatchFeed<T extends WPost>({ posts, start, more, loading, failed
   if (posts.length !== size.current) { size.current = posts.length; empty.current = 0; }
   const ask = wantsPage(posts, id, { more, loading, failed, empty: empty.current });
   useEffect(() => { if (was.current && !loading) empty.current++; was.current = loading; if (wantsPage(posts, id, { more, loading, failed, empty: empty.current })) loadMore(); }, [id, posts.length, loading, ask]);
-  useEffect(() => { if (!p) return; viewStart(id, 'feed'); return () => viewEnd(id); }, [id, !p]);
+  useEffect(() => { if (!p) return; viewStart(id, 'feed', list); return () => viewEnd(id); }, [id, !p]);
   useEffect(() => () => { flushViews(); }, []);
   const move = (to: string | null) => { if (!to) return AccessibilityInfo.announceForAccessibility?.('That’s all for now'); empty.current = 0; setId(to); };
   const items = watchItems(p, id, abs); const first = id === start.id ? keyOf(id, start.index) : keyOf(id, 0);

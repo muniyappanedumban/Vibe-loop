@@ -20,16 +20,16 @@ function add(postId: string, source: ViewSource, ms: number, completed = false) 
   cur.watchMs = Math.min(3_600_000, cur.watchMs + Math.max(0, Math.round(ms))); cur.completed = cur.completed || completed; pending.set(k, cur);
 }
 
-/** Call when a post becomes visible. Safe to call repeatedly. */
-export function viewStart(postId: string, source: ViewSource) {
-  boostStart(postId);
+/** Call when a post becomes visible. Safe to call repeatedly. `list` = the list it is shown in, when that isn't `source` (boostRules.ts). */
+export function viewStart(postId: string, source: ViewSource, list: string = source) {
+  boostStart(postId, list);
   if (disabled || !online()) return;
   if (!open.has(postId)) open.set(postId, { since: Date.now(), source });
   ensureTimer();
 }
 /** Call when a post leaves the screen (completed = a video played to the end). */
-export function viewEnd(postId: string, completed = false) {
-  boostEnd(postId);
+export function viewEnd(postId: string, completed = false) { boostEnd(postId); close(postId, completed); }
+function close(postId: string, completed = false) {
   const o = open.get(postId); if (!o) { if (completed) add(postId, 'other', 0, true); return; }
   open.delete(postId); add(postId, o.source, Date.now() - o.since, completed);
 }
@@ -55,7 +55,7 @@ export async function flushViews() {
 
 function ensureTimer() { if (!timer) timer = setInterval(() => { flushViews(); if (!open.size && !pending.size) stopTimer(); }, 10_000); }
 function stopTimer() { if (timer) { clearInterval(timer); timer = null; } }
-AppState.addEventListener('change', s => { if (s !== 'active') { for (const id of [...open.keys()]) viewEnd(id); flushViews(); } });
+AppState.addEventListener('change', s => { if (s !== 'active') { for (const id of [...open.keys()]) close(id); flushViews(); } });
 
 /** Test/debug helper. */
 export const _viewsState = () => ({ open: open.size, pending: [...pending.values()], disabled });
