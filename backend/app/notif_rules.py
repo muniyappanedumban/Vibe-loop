@@ -99,11 +99,14 @@ def bundle_ready(d: dict, waiting: int, waited_ms: int) -> bool:
 
 def digest_due(db: Session) -> int:
     from . import push
+    from .realtime import feature
     t = int(time.time() * 1000); n = 0
     for r in db.scalars(select(M.KV).where(M.KV.ns == "notif_digest")).all():
         u = db.get(M.User, r.key); v = r.value or {}
         if not u or not v.get("items"): continue
-        if not bundle_ready(digest_of(db, u), len(v["items"]), t - int(v.get("since", t))): continue
+        d = digest_of(db, u)
+        if d.get("atCount") and not feature(db, u, "pushBundles"): d = {**d, "atCount": 0}      # switched off since: by time only
+        if not bundle_ready(d, len(v["items"]), t - int(v.get("since", t))): continue
         from .routes_wellbeing import quiet_now
         if quiet_now(db, u): continue      # it goes out after the quiet time, nothing is lost
         items = v["items"]; body = "; ".join(items[:3]) + (f" and {len(items) - 3} more" if len(items) > 3 else "")

@@ -56,6 +56,7 @@ import { behindLock, starBox } from '../starRules';
 import { RichText, TokenCard, parseToken, tok, SLASH, runSlash, smartReplies, suggestOn, useChatPrefs } from '../smart';
 import { CatchUpRow } from './HushCatchUp';
 import { SMART, isSmart, inSmart, smartOn } from '../smartFolders';
+import { autoFolders } from '../autoFolders';
 import * as Speech from 'expo-speech';
 import * as Clipboard from 'expo-clipboard';
 import { polish, phrasebook } from '../textTools';
@@ -115,7 +116,8 @@ export function ChatList({ navigation }: any) {
   if (!online()) return <SignInNeeded navigation={navigation} />;
   const archived = st.convs.filter(c => c.archived && shown(c.id));
   const smart = smartOn(useConfig(c => c.cfg.features) as any, prefs.smartFolders);   // audit-A H11 (OFF by default)
-  const list = st.convs.filter(c => shown(c.id)).filter(c => (showArch ? !!c.archived : !c.archived) && (f === 'requests' ? c.request : !c.request) && (showArch || f === 'all' || f === 'requests' || (isSmart(f) ? inSmart(c, f, prefs.unread.includes(c.id)) : c.folder === f) || (f === 'groups' && c.group)))
+  const auto = smart ? autoFolders(st.convs.filter(c => shown(c.id)), prefs.noSort) : {};
+  const list = st.convs.filter(c => shown(c.id)).filter(c => (showArch ? !!c.archived : !c.archived) && (f === 'requests' ? c.request : !c.request) && (showArch || f === 'all' || f === 'requests' || (isSmart(f) ? inSmart(c, f, prefs.unread.includes(c.id)) : c.folder === f || auto[c.id] === f) || (f === 'groups' && c.group)))
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || (b.last?.at ?? 0) - (a.last?.at ?? 0));
   const reqs = st.convs.filter(c => c.request).length; const look = chatRowLook(design(), isDark('chat'));   // R110: how rows are drawn; the list above decides which
   return (
@@ -574,6 +576,8 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
 const fadeLabel = (v: number | null) => v == null ? 'Off' : v % 86400 === 0 ? `${v / 86400} day${v === 86400 ? '' : 's'}` : v % 3600 === 0 ? `${v / 3600} hour${v === 3600 ? '' : 's'}` : `${Math.round(v / 60)} min`;
 function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: (m: string, e?: boolean) => void }) {
   const safetyOn = useChatSafety();   // P11
+  const convs = useChat(x => x.convs); const shown = useShown(); const sortPrefs = useChatPrefs(); const noSort = !!sortPrefs.noSort?.includes(c.id);
+  const sorts = smartOn(useConfig(x => x.cfg.features) as any, sortPrefs.smartFolders); const fell = sorts && !c.folder ? autoFolders(convs.filter(x => shown(x.id)), sortPrefs.noSort)[c.id] : undefined;
   const patch = (b: any, ok?: string) => chat.patchConv(c.id, b).then(() => ok && show(ok)).catch(e => show(e.message, true));
   const nav = useNavigation<any>(); const addons = useConfig(x => (x.cfg as any).addons?.hush); const fadeOn = useFlag('fadeChat');   // admin control (R44 #4)
   const fadeOffered = c.privacy ? c.privacy.offered : fadeOn; const fadeOptions = c.privacy?.options?.length ? c.privacy.options : [3600, 86400, 604800];   // server decides (4e811732); older server: the flag
@@ -605,7 +609,9 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
       </CollapsibleSection>
       <CollapsibleSection hush screen="ChatInfo" id="organise" index={2} title={$t("app.chat.screens.Chats.folder_look", "Folder & look")}>
       <Text style={ct.tiny}>{$t("app.chat.screens.Chats.folder", "FOLDER")}</Text>
-      <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginVertical: S.sm }}>{[[null, 'None'], ['friends', 'Friends'], ['family', 'Family'], ['work', 'Work'], ...useChatLists.getState().lists.map(x => [x.id, x.name])].map(([v, l]) => <CChip key={String(v)} label={l as string} icon="folder" active={c.folder === v} onPress={() => patch({ folder: v })} />)}</View>
+      <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginVertical: S.sm }}>{[[null, 'None'], ['friends', 'Friends'], ['family', 'Family'], ['work', 'Work'], ...useChatLists.getState().lists.map(x => [x.id, x.name])].map(([v, l]) => <CChip key={String(v)} label={l as string} icon="folder" active={c.folder === v} onPress={() => { if (sorts) sortPrefs.setSort(c.id, v !== null); patch({ folder: v }); }} />)}</View>
+      {fell ? <Text style={[ct.small, { marginBottom: S.sm }]}>{fell === 'family' ? $t("app.chat.screens.Chats.sorted_family", "Shown in Family automatically. Choose None to stop this.") : $t("app.chat.screens.Chats.sorted_work", "Shown in Work automatically. Choose None to stop this.")}</Text> : null}
+      {sorts && noSort && !c.folder ? <View style={{ flexDirection: 'row', marginBottom: S.sm }}><CChip icon="folder" label={$t("app.chat.screens.Chats.sort_again", "Sort this chat automatically")} onPress={() => sortPrefs.setSort(c.id, true)} /></View> : null}
       <Text style={ct.tiny}>{$t("app.chat.screens.Chats.chat_canvas_bubble_theme", "CHAT CANVAS (BUBBLE THEME)")}</Text>
       <View style={{ flexDirection: 'row', gap: S.sm, marginVertical: S.sm }}>{Object.entries(BUBBLE_THEMES).map(([k, g]) => <Pressable accessibilityRole="button" key={k} onPress={() => patch({ theme: k })} accessibilityLabel={`Theme ${k}`}><LinearGradient colors={g} style={{ width: 40, height: 40, borderRadius: 12, borderWidth: (c.theme ?? 'aqua') === k ? 3 : 0, borderColor: CC.sun }} /></Pressable>)}</View>
       <WallpaperPicker c={c} patch={patch} show={show} />

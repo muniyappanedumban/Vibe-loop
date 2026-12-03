@@ -38,3 +38,18 @@ def test_routes(client, riya, monkeypatch):
     assert client.put("/me/notif-rules", headers=riya, json=bundle).json()["digest"]["atCount"] == 5
     assert client.put("/me/notif-rules", headers=riya, json={"digest": {"atCount": 7}}).status_code == 400
     assert "atCount" not in client.put("/me/notif-rules", headers=riya, json={"digest": {"atCount": 0}}).json()["digest"]
+
+def test_a_count_saved_before_the_switch_went_off_is_not_used(monkeypatch):
+    import time
+    from types import SimpleNamespace as N
+    from app import notif_rules as NR, push, realtime, routes_wellbeing
+    on = {"v": False}; sent = []; user = N(id="u", settings={})
+    class Db:      # no database: two updates wait, for a bundle of two, long before its time
+        def scalars(self, *_): return N(all=lambda: [N(key="u", value={"items": ["a", "b"], "since": int(time.time() * 1000)})])
+        def get(self, *_): return user
+        def merge(self, *_): pass
+        def commit(self): pass
+    monkeypatch.setattr(realtime, "feature", lambda db, u, k: on["v"]); monkeypatch.setattr(routes_wellbeing, "quiet_now", lambda db, u: False)
+    monkeypatch.setattr(NR, "digest_of", lambda db, u: {"on": True, "everyMin": 60, "atCount": 2}); monkeypatch.setattr(push, "queue", lambda *a, **k: sent.append(a))
+    assert NR.digest_due(Db()) == 0 and not sent
+    on["v"] = True; assert NR.digest_due(Db()) == 1 and len(sent) == 1
