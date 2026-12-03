@@ -57,3 +57,25 @@ def test_nothing_is_deleted_until_admin_sets_a_number_of_days(client, riya, admi
         db.query(B16Weather).update({"at": 1}); db.commit(); assert sweep(db) == 0
         assert client.put("/admin/config/base", headers=admin, json={"addons": {"keepMoodDays": 30}}).status_code == 200
         assert sweep(db) == 1
+
+def test_staff_in_the_group_never_learn_who_wrote_a_confession(client, riya, admin):
+    me = client.get("/me", headers=admin).json()["id"]; u1 = login(client, "u1@demo.vibeloop.app"); cid = group(client, riya, "u1", me)
+    b = client.post(f"/addons/b9/convs/{cid}/confession-boxes", headers=riya, json={"title": "Box"}).json()
+    n = client.post(f"/addons/b9/confession-boxes/{b['id']}/notes", headers=u1, json={"text": "about the boss"}).json()
+    t = report(client, riya, "confession", n["id"]).json()["id"]
+    for _ in range(2):      # also after leaving the group
+        assert client.get("/admin/addons/b9/confessions", headers=admin).json() == []
+        assert client.get("/admin/addons/b9/confessions", headers=admin).json() == [] or _ == 1
+        x = client.get(f"/admin/speakup/{t}", headers=admin); assert x.json()["target"]["userId"] is None and '"u1"' not in x.text and "about the boss" not in x.text
+        assert client.patch(f"/admin/speakup/{t}", headers=admin, json={"action": "warn"}).status_code == 403
+        with SessionLocal() as db: c = db.get(M.Conv, cid); c.members = ["usr_riya", "u1"]; db.commit()
+
+def test_a_reported_note_stays_readable_for_staff_after_its_writer_deletes_it(client, riya, admin):
+    u1 = login(client, "u1@demo.vibeloop.app"); cid = group(client, riya, "u1"); long = "x" * 480 + " the end"
+    b = client.post(f"/addons/b9/convs/{cid}/confession-boxes", headers=riya, json={"title": "Box"}).json()
+    n = client.post(f"/addons/b9/confession-boxes/{b['id']}/notes", headers=u1, json={"text": long}).json()
+    t = report(client, riya, "confession", n["id"]).json()["id"]
+    assert client.delete(f"/addons/b9/confessions/{n['id']}", headers=u1).status_code == 200
+    x = client.get(f"/admin/speakup/{t}", headers=admin).json(); assert x["target"]["gone"] and x["target"]["userId"] == "u1" and x["target"]["label"].endswith("the end")
+    assert all("saw" not in h for h in x["history"]) and "u1" not in client.get("/speakup/mine", headers=riya).text
+    assert client.patch(f"/admin/speakup/{t}", headers=admin, json={"action": "warn"}).status_code == 200

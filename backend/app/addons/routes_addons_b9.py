@@ -169,6 +169,9 @@ def box_close(bid: str, u: M.User = Depends(current_user), db: Session = Depends
 def admin_confessions(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     """Only notes somebody reported: the rest of a private group's notes, and who wrote them, are none of our business."""
     rows = db.scalars(select(Confession).where(Confession.id.in_(select(M.Ticket.target_id).where(M.Ticket.target_type == "confession"))).order_by(Confession.at.desc()).limit(100)).all()
+    from ..routes_speakup import sealed_for
+    hide = {t.target_id for t in db.scalars(select(M.Ticket).where(M.Ticket.target_type == "confession", M.Ticket.target_id.in_([f.id for f in rows]))) if sealed_for(db, t, a)}
+    rows = [f for f in rows if f.id not in hide]      # staff in the group, or who reported it, never learn who wrote it
     audit(db, a.handle, "addons.b9.confessions_read", f"{len(rows)} reported notes"); db.commit()
     return [{"id": f.id, "boxId": f.box_id, "text": f.text, "at": f.at, "sender": who(db, f.user_id)} for f in rows]
 

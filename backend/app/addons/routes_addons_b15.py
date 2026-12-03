@@ -148,7 +148,10 @@ def card_edit(card_id: str, b: CardPatch, u: M.User = Depends(current_user), db:
     need(db, u, F_CARD, "Expense Cards"); restricted(u); c = my_card(db, card_id, u)
     if b.name is not None: c.name = b.name.strip()
     was = c.upi
-    if b.upi is not None: c.upi = b.upi.strip().lower()
+    if b.upi is not None and b.upi.strip().lower() != was:      # every change tells the whole chat
+        from ..ratelimit import limiter
+        if limiter.hit(f"cardupi:{u.id}", 5, 86_400): db.rollback(); raise HTTPException(429, "You can change a UPI ID 5 times a day")
+        c.upi = b.upi.strip().lower()
     if b.note is not None: c.note = b.note.strip()
     chats = db.scalars(select(B15CardShare.conv_id).where(B15CardShare.card_id == c.id)).all() if c.upi != was else []
     db.commit()

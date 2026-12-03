@@ -25,24 +25,28 @@ def _drop(model, what: str):
         db.delete(x); return f"removed {what}:{i}"
     return remove
 
-def _in_chat(kind: str, model, label, owner, conv=lambda db, x: x.conv_id, removable: bool = True):      # not removable: a whole group's list, not one person's words
-    def info(db: Session, i: str): x = db.get(model, i); return {"label": label(x)[:120], "userId": owner(x)} if x else None
-    register_target(kind, info=info, visible=lambda db, u, i: bool(x := db.get(model, i)) and _member(db, u, conv(db, x)), remove=_drop(model, kind) if removable else None, others_only=True)
+def _in_chat(kind: str, model, label, owner, conv=lambda db, x: x.conv_id, removable: bool = True, insiders=None):      # not removable: a whole group's list, not one person's words
+    def info(db: Session, i: str): x = db.get(model, i); return {"label": label(x)[:700], "userId": owner(x)} if x else None
+    register_target(kind, info=info, visible=lambda db, u, i: bool(x := db.get(model, i)) and _member(db, u, conv(db, x)), remove=_drop(model, kind) if removable else None, others_only=True, keep=True, insiders=insiders)
 
-_in_chat("confession", Confession, lambda x: f"Confession Box note: {x.text}", lambda x: x.user_id, lambda db, x: getattr(db.get(ConfessionBox, x.box_id), "conv_id", None))
+def _box_conv(db: Session, x): return getattr(db.get(ConfessionBox, x.box_id), "conv_id", None)
+def confession_insiders(db: Session, i: str) -> set[str]:
+    x = db.get(Confession, i); c = db.get(M.Conv, _box_conv(db, x) or "") if x else None
+    return set(c.members or []) if c else set()
+_in_chat("confession", Confession, lambda x: f"Confession Box note: {x.text}", lambda x: x.user_id, _box_conv, insiders=confession_insiders)
 _in_chat("giftpool", B6Gift, lambda x: f"Gift Pool for {x.for_name}: {x.idea}", lambda x: x.organiser_id, removable=False)
 _in_chat("budget", Budget, lambda x: f"Shared Budget: {x.title}", lambda x: x.created_by, removable=False)
 _in_chat("spend", BudgetSpend, lambda x: f"Shared Budget entry: {x.note}", lambda x: x.user_id, lambda db, x: getattr(db.get(Budget, x.budget_id), "conv_id", None))
 _in_chat("mood", B16Weather, lambda x: f"Mood Weather note: {x.note}", lambda x: x.user_id)
 _in_chat("checkin", B6CheckIn, lambda x: f"Check-in note: {x.note}", lambda x: x.user_id)
 
-def _card_info(db: Session, i: str): c = db.get(B15PayCard, i); return {"label": f"Payee card: {c.name}, {c.upi}"[:120], "userId": c.owner_id} if c else None
+def _card_info(db: Session, i: str): c = db.get(B15PayCard, i); return {"label": f"Payee card: {c.name}, {c.upi}"[:700], "userId": c.owner_id} if c else None
 def _card_seen(db: Session, u: M.User, i: str) -> bool:
     from sqlalchemy import select
     return any(_member(db, u, s.conv_id) for s in db.scalars(select(B15CardShare).where(B15CardShare.card_id == i)))
-register_target("paycard", info=_card_info, visible=_card_seen, remove=_drop(B15PayCard, "paycard"), others_only=True)
+register_target("paycard", info=_card_info, visible=_card_seen, remove=_drop(B15PayCard, "paycard"), others_only=True, keep=True)
 
-def _deal_info(db: Session, i: str): d = db.get(B12Deal, i); return {"label": f"Local deal: {d.shop}, {d.text}"[:120], "userId": d.user_id, "hidden": d.hidden} if d else None
+def _deal_info(db: Session, i: str): d = db.get(B12Deal, i); return {"label": f"Local deal: {d.shop}, {d.text}"[:700], "userId": d.user_id, "hidden": d.hidden} if d else None
 def _deal_seen(db: Session, u: M.User, i: str) -> bool:
     from fastapi import HTTPException
     try: get_deal(db, i, u); return True
@@ -51,7 +55,7 @@ def _deal_hide(db: Session, i: str) -> str | None:
     d = db.get(B12Deal, i)
     if not d: return None
     d.hidden = True; return f"hidden deal:{i}"
-register_target("deal", info=_deal_info, visible=_deal_seen, remove=_deal_hide, others_only=True)
+register_target("deal", info=_deal_info, visible=_deal_seen, remove=_deal_hide, others_only=True, keep=True)
 
 KEEP = (("addons.keepMoodDays", (B16Weather, B6CheckIn)), ("addons.keepConfessionDays", (Confession,)), ("addons.keepNodDays", (B10Nod, B10NodArea)))
 def sweep(db: Session) -> int:
