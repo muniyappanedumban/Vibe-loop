@@ -10,7 +10,7 @@ Stats: targeted, opened (notices read)."""
 import logging, re, time
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, bindparam, delete, select, func, literal_column
+from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, bindparam, delete, select, func, literal_column, text
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, SessionLocal, get_db
 from .kvutil import kv_lock
@@ -22,6 +22,7 @@ router = APIRouter()
 MKT = perm("marketing")
 DAY = 86_400_000
 MAX_AUDIENCE = 200_000
+TRIES = 10               # for a batch that fails
 PAGE = 2000              # accounts looked at in one batch
 PLACE = "campaignPlace"  # kv: how far a campaign being sent has come
 log = logging.getLogger("vibeloop.campaigns")
@@ -102,6 +103,7 @@ class Audience(list):
 
 def send(db: Session, c: Campaign) -> int:
     """One batch, saved together with its place in the list: after a restart it goes on there and nobody gets it twice. The caller holds the campaign's row and commits."""
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtext('campaigns'))"))      # one batch at a time, whichever campaign: the next one sees who has just got one today
     now = M.now_ms(); place = kv_lock(db, PLACE, c.id, {"after": ""}); cap = most(db)
     ids, after = some(db, c.segment or {}, now, place.value["after"]); ids = ids[:max(0, cap - (c.targeted or 0))]
     for uid in ids: db.add(M.Notice(user_id=uid, kind="campaign", title=c.title, body=c.body, route=c.route, params={"campaign": c.id, "push": bool(c.push)}))      # the notice itself becomes the ONE push, after commit and only with params.push (push.queue_notice)
@@ -114,6 +116,14 @@ def send(db: Session, c: Campaign) -> int:
 
 def _due(): return (Campaign.status == "sending") | ((Campaign.status == "scheduled") & ((Campaign.send_at == None) | (Campaign.send_at <= M.now_ms())))  # noqa: E711
 
+def _failed(db: Session, cid: str) -> None:
+    """Tried again, TRIES times; then it ends, with the reason where staff see it."""
+    c = db.get(Campaign, cid, with_for_update=True, populate_existing=True); place = kv_lock(db, PLACE, cid, {"after": ""}); n = place.value.get("tries", 0) + 1
+    if c.status not in ("scheduled", "sending"): db.rollback(); return      # cancelled meanwhile
+    if n < TRIES: place.value = {**place.value, "tries": n}
+    else: c.status, c.note = "cancelled", f"Stopped: sending failed {n} times. {c.targeted or 0} people had it by then."; db.delete(place); audit(db, "system", "campaign.failed", cid)
+    db.commit()
+
 def send_due(db: Session) -> int:
     """One batch of each campaign that is due. How many there were."""
     from .reach_stop import stopped
@@ -123,7 +133,7 @@ def send_due(db: Session) -> int:
         c = db.scalar(select(Campaign).where(Campaign.id == cid, _due()).with_for_update(skip_locked=True).execution_options(populate_existing=True))
         if not c: db.rollback(); continue
         try: send(db, c); db.commit(); n += 1
-        except Exception: db.rollback(); log.exception("campaign %s: a batch failed, it is tried again", cid)      # the others go on
+        except Exception: db.rollback(); log.exception("campaign %s: a batch failed", cid); _failed(db, cid)      # the others go on
     return n
 
 def loop(stop, every_sec: int = 20):

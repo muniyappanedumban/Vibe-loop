@@ -108,3 +108,14 @@ def test_a_large_campaign_goes_out_in_batches(client, admin, monkeypatch):
         db.query(M.Notice).filter_by(kind="campaign").delete(); cut.status = "scheduled"; db.commit(); C.send_due(db)
         assert client.post("/admin/campaigns/cmp_cut/cancel", headers=admin).json()["status"] == "cancelled" and C.send_due(db) == 0
         assert db.scalar(select(func.count()).select_from(M.Notice).where(M.Notice.kind == "campaign")) <= 2
+
+
+def test_a_batch_that_always_fails_ends_the_campaign(client, monkeypatch):
+    from app import campaigns as C
+    def broken(*a): raise RuntimeError("no")
+    monkeypatch.setattr(C, "some", broken); monkeypatch.setattr(C, "TRIES", 3)
+    with SessionLocal() as db:
+        db.add(C.Campaign(id="cmp_bad", title="t", body="b", segment={}, status="scheduled", created_by="x", created_handle="@x")); db.commit()
+        for want in ("scheduled", "scheduled", "cancelled"):
+            assert C.send_due(db) == 0; db.expire_all(); assert db.get(C.Campaign, "cmp_bad").status == want
+        assert "failed 3 times" in db.get(C.Campaign, "cmp_bad").note and not db.get(M.KV, (C.PLACE, "cmp_bad"))
