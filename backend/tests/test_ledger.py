@@ -113,3 +113,16 @@ def test_platform_sales_and_summary(client, admin):
     assert s["creatorLiabilities"]["available"] == 9200  # the test-mode order is excluded
     page = client.get("/admin/ledger?account=platform&limit=1", headers=admin).json()
     assert len(page["items"]) == 1 and page["next"]
+
+def test_cancelling_a_planned_rate_leaves_no_gap(client, admin):
+    from app import ledger as L, models as M
+    from app.db import SessionLocal
+    money_on(client, admin); T = M.now_ms() + 86_400_000
+    put = lambda pct, **k: client.post("/admin/commission/rules", headers=admin, json={"scope": "creator", "subjectId": "u6", "product": "tip", "creatorSharePct": pct, **k}).json()  # noqa: E731
+    def share(at):
+        with SessionLocal() as db: return L.split(db, 10000, "tip", "u6", None, at)["creatorShareBps"] / 100
+    now, later, last = put(91), put(80, effectiveFrom=T), put(70, effectiveFrom=2 * T - M.now_ms())
+    assert now["id"] and share(T + 5) == 80
+    end = lambda r: client.post(f"/admin/commission/rules/{r['id']}/end", headers=admin).status_code  # noqa: E731
+    assert end(later) == 200 and share(T + 5) == 91      # the first rate goes on until the next planned one
+    assert end(last) == 200 and share(T + 30 * 86_400_000) == 91

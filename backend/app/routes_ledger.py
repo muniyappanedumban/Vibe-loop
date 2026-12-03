@@ -72,6 +72,10 @@ def end_rule(rid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     if not r: raise HTTPException(404, "Rule not found")
     now = M.now_ms()
     if r.effective_to is not None and r.effective_to <= now: raise HTTPException(409, "Rule already ended")
+    if r.effective_from > now and r.supersedes:      # a planned change is cancelled: the rule it would have replaced goes on, so no day is without a rule
+        old = db.get(L.CommissionRule, r.supersedes)
+        if old and old.effective_to == r.effective_from: old.effective_to = r.effective_to
+        for later in db.scalars(select(L.CommissionRule).where(L.CommissionRule.supersedes == r.id)): later.supersedes = r.supersedes
     r.effective_to = max(now, r.effective_from); audit(db, a.handle, "commission.end", rid); db.commit()
     return rule_json(r)
 
