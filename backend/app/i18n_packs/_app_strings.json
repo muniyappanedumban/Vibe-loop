@@ -4330,6 +4330,8 @@
  "app.screens.games16.Badminton.move_right": "Move right",
  "app.screens.games16.Badminton.move_to_the_net": "Move to the net",
  "app.screens.games16.Badminton.play_again": "Play again",
+ "app.screens.games16.Badminton.singles": "Singles",
+ "app.screens.games16.Badminton.doubles": "Doubles",
  "app.screens.games16.Badminton.the_computer_can_mis_aim_slightly_like_a": "The computer can mis-aim slightly, like a person.",
  "app.screens.games16.Badminton.this_game_is_turned_off_by_vibeloop": "This game is turned off by VibeLoop.",
  "app.screens.games16.Carrom.aim": "Aim ↻",

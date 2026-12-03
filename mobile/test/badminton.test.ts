@@ -1,6 +1,6 @@
 // R77 Badminton rules + flight (vibeloop6).
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { badNew, hit, step, shuttle, reach, simulate, NET_Y, POINTS, CAP, type Bad } from '../src/lib/games16/badminton.ts';
+import { badDoubles, myServe, openX, badNew, hit, step, shuttle, reach, simulate, NET_Y, POINTS, CAP, type Bad } from '../src/lib/games16/badminton.ts';
 
 test('serve flies over the net into the far court and lands; the shuttle has a real arc', () => {
   let s = hit(badNew(), 'clear', 0.5); assert.ok(s.sh); const zs: number[] = [];
@@ -38,4 +38,41 @@ test('a perfect tracker that always returns wins some points but the match still
     return { move, fwd, shot: reach(s, 0) ? (p.z > 1.3 ? 'smash' : 'clear') : null, aim: s.cpu.x < 0.5 ? 0.93 : 0.07 };
   }, 5, 3600);
   assert.notEqual(pro.winner, null); assert.ok(Math.max(...pro.score) <= CAP);
+});
+
+// ---- doubles
+const tracker = (s: Bad) => {
+  if (!s.sh) return { move: 0, fwd: 0, shot: myServe(s) ? 'drop' as const : null, aim: 0.5 };
+  if (s.sh.by === 0 || s.sh.to !== 0) return { move: 0, fwd: 0, shot: null, aim: 0.5 };
+  const go = (d: number) => (Math.abs(d) > 0.01 ? Math.sign(d) : 0); const p = shuttle(s)!;
+  return { move: go(s.sh.tx - s.me.x), fwd: go(Math.max(NET_Y + 0.07, s.sh.ty) - s.me.y), shot: reach(s, 0) ? (p.z > 1.3 ? 'smash' as const : 'clear' as const) : null, aim: openX(s, 0) };
+};
+/** The point goes to `to`: their opponents' shuttle lands out. */
+const give = (s: Bad, to: 0 | 1) => step({ ...s, sh: { x0: 0.5, y0: 0.3, tx: 2, ty: to ? 0.2 : 0.8, t0: s.t, T: 0.01, h: 1, z0: 1, by: (1 - to) as 0 | 1, kind: 'drive', cleared: true } }, 0.02);
+
+test('doubles: the serve order and courts follow the real rules', () => {
+  let s = badDoubles(); assert.equal(s.pair!.srv, 0); assert.ok(s.me.x > 0.5, 'you start in the right-hand court');
+  s = give(s, 0); assert.equal(s.pair!.srv, 0, 'the winner keeps serving'); assert.ok(s.me.x < 0.5, 'from the other court');
+  s = give(s, 1); assert.deepEqual([s.server, s.pair!.srv], [1, 3], 'on 1 the left-hand player serves'); assert.ok(s.me.x < 0.5, 'a side that lost its serve stays put');
+  s = give(s, 0); assert.deepEqual([s.score, s.pair!.srv], [[2, 1], 1], 'on 2 the right-hand player serves: your partner'); assert.equal(myServe(s), false);
+  assert.equal(hit(s, 'drop').sh, null, 'you cannot serve for your partner');
+});
+
+test('doubles: a serve goes to the diagonal court and only that player may return it', () => {
+  for (const aim of [0, 0.5, 1]) for (const k of ['drop', 'clear'] as const) {
+    const s = hit(badDoubles(), k, aim); assert.equal(s.sh!.to, 2); assert.ok(s.sh!.tx > 0 && s.sh!.tx < 0.5 && s.sh!.ty >= 0.06 && s.sh!.ty < 0.35);
+  }
+  let s: Bad = { ...give(badDoubles(), 1) }; while (!s.sh) s = step(s, 1 / 60);
+  assert.equal(s.sh!.by, 1); const to = s.sh!.to!, t = { ...s, t: s.sh!.t0 + s.sh!.T * 0.9 }; const p = shuttle(t)!;
+  assert.equal(reach({ ...t, me: { x: p.x, y: p.y } }, 0), to === 0);
+});
+
+test('doubles: matches end, effort pays, and old states are not changed', () => {
+  const s0 = badDoubles(); const before = JSON.stringify(s0); step(hit(s0, 'drop'), 0.1); assert.equal(JSON.stringify(s0), before);
+  let mine = 0, lazy = 0;
+  for (let seed = 1; seed <= 6; seed++) {
+    const a = simulate(tracker, seed, 7200, badDoubles(seed)), b = simulate(() => ({ move: 0, fwd: 0, shot: null, aim: 0.5 }), seed, 7200, badDoubles(seed));
+    assert.notEqual(a.winner, null); assert.notEqual(b.winner, null); mine += a.score[0] - a.score[1]; lazy += b.score[0] - b.score[1];
+  }
+  console.log('doubles margins', mine, lazy); assert.ok(mine > lazy);
 });
