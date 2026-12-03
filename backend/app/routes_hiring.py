@@ -141,11 +141,15 @@ def edit_job(jid: str, b: JobIn, u: M.User = Depends(current_user), db: Session 
     audit(db, u.handle, "hiring.job_edit", j.id); db.commit()
     return job_json(j, db, True)
 
+def waits(j: H.Job) -> bool:
+    """Paused by people's reports, not by its employer: staff decide."""
+    return j.status == "paused" and not j.reviewed_by and len({r["by"] for r in j.reports or []}) >= REPORTS_TO_PAUSE
+
 def job_action(jid: str, action: str, u: M.User, db: Session):
     j = _my_job(db, u, jid, lock=True)
     allowed = {"pause": ("open",), "resume": ("paused",), "close": ("open", "paused", "pending_review")}[action]
     if j.status not in allowed: raise HTTPException(409, f"Can't {action} a job that is {j.status}")
-    if action == "resume" and (j.reports or []) and len({r["by"] for r in j.reports}) >= REPORTS_TO_PAUSE and not j.reviewed_by: raise HTTPException(409, "Paused after reports — waiting for review")
+    if action == "resume" and waits(j): raise HTTPException(409, "Paused after reports — waiting for review")
     j.status = {"pause": "paused", "resume": "open", "close": "closed"}[action]; j.updated_at = M.now_ms()
     if action == "close": j.closed_at = M.now_ms()
     audit(db, u.handle, f"hiring.job_{action}", j.id); db.commit()
@@ -342,7 +346,7 @@ def admin_jobs(status: str = "pending_review", a: M.User = Depends(ADMIN), db: S
     s = select(H.Job).order_by(H.Job.at).limit(500)
     if status == "reported": s = s.where(func.json_array_length(H.Job.reports) > 0)
     elif status != "all": s = s.where(H.Job.status == status)
-    return {"items": [{**job_json(j, db, True), "reportList": j.reports} for j in db.scalars(s)]}
+    return {"items": [{**job_json(j, db, True), "reportList": j.reports, "waits": waits(j)} for j in db.scalars(s)]}
 
 class ReviewIn(BaseModel): decision: str = Field(pattern="^(approve|reject|remove)$"); note: str = Field(min_length=3, max_length=300)
 
@@ -351,10 +355,12 @@ def admin_review(jid: str, b: ReviewIn, a: M.User = Depends(ADMIN), db: Session 
     j = db.get(H.Job, jid, with_for_update=True)
     if not j: raise HTTPException(404, "Job not found")
     if j.poster_id == a.id: raise HTTPException(403, "You can't review your own job")
+    if b.decision == "approve" and not waits(j) and j.status not in ("pending_review", "rejected", "removed", "open"): raise HTTPException(409, f"This job is {j.status}. Only its employer can open it again")
     j.status = {"approve": "open", "reject": "rejected", "remove": "removed"}[b.decision]
     j.review_note, j.reviewed_by, j.updated_at = b.note, a.handle, M.now_ms()
     if b.decision == "approve": j.reports = []
-    db.add(M.Notice(user_id=j.poster_id, kind="hiring", title=f"'{j.title}' {'is live' if b.decision == 'approve' else b.decision + 'ed'}", body=b.note))
+    said = {"approve": "is live", "reject": "was rejected", "remove": "was removed"}[b.decision]
+    db.add(M.Notice(user_id=j.poster_id, kind="hiring", title=f"'{j.title}' {said}", body=b.note))
     if b.decision == "remove":
         for ap in db.scalars(select(H.Application).where(H.Application.job_id == j.id, H.Application.status.in_(("applied", "shortlisted", "interview", "offer")))):
             db.add(M.Notice(user_id=ap.applicant_id, kind="hiring", title=f"'{j.title}' was removed", body="This job broke our rules and was taken down. Never pay anyone to get a job."))

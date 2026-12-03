@@ -76,6 +76,14 @@ def test_reports_pause_and_admin_remove(client, admin, riya):
     assert client.get("/admin/hiring/jobs?status=reported", headers=admin).json()["items"][0]["id"] == j["id"]
     assert client.post(f"/admin/hiring/jobs/{j['id']}/review", headers=admin, json={"decision": "remove", "note": "asked candidates for fees"}).json()["status"] == "removed"
 
+def test_staff_never_reopen_what_the_employer_stopped(client, admin, riya):
+    verified_employer(client, admin, riya); j = live_job(client, admin, riya); url = f"/admin/hiring/jobs/{j['id']}/review"; ok = {"decision": "approve", "note": "fine now"}
+    for i in (1, 2, 3): client.post(f"/hiring/jobs/{j['id']}/report", headers=login(client, f"u{i}@demo.vibeloop.app"), json={"reason": "other"})
+    assert client.post(url, headers=admin, json=ok).json()["status"] == "open"          # paused by reports: staff put it back
+    for step in ("pause", "close"):
+        assert client.post(f"/hiring/jobs/{j['id']}/{step}", headers=riya).status_code == 200
+        assert client.post(url, headers=admin, json=ok).status_code == 409
+
 def test_resume_retention_180_days(client, admin, riya):
     verified_employer(client, admin, riya); j = live_job(client, admin, riya)
     u1 = candidate(client); cv = upload(client, u1, "cv.png", PNG)["url"]
