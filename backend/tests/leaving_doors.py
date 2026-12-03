@@ -174,6 +174,9 @@ KEPT = {
     "find_by_handle only compares the post's collaborator with the writer (no own review of one's own product); the answer is the writer's own review": [
         "POST /posts/{pid}/worthit/reviews",   # R114 WorthIt port; the post itself passes visible() first
     ],
+    'applications() leaves out whoever is away (Away)': [
+        "GET /jobs/{jid}/applications",
+    ],
     '_check asks gone_for': [
         "GET /calls/links/{token}/preview",
     ],
