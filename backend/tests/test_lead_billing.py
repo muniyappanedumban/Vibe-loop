@@ -64,6 +64,10 @@ def test_dispute_invalid_refunds_valid_restores(client, admin, riya):
     aid = advertiser(1000); f, code = setup(client, admin, riya); billing(client, admin)
     r1 = answer(client, code["web"], 1).json()["id"]; r2 = answer(client, code["web"], 2).json()["id"]; assert wallet(aid) == 0
     for rid in (r1, r2): client.post(f"/lead-forms/{f['id']}/responses/{rid}/dispute", json={"reason": "fake number"}, headers=riya)
+    with SessionLocal() as db: r = db.get(LeadResponse, r1); r.note = "my own note\n" + r.note + "\nprivate line"; x = db.get(LeadResponse, r2); x.dispute = None; x.note += "\nprivate line"; db.commit()   # r2: disputed before the reason had its own place
+    rows = {x["id"]: x for x in client.get("/admin/leads/disputes", headers=admin).json()["items"]}
+    assert set(rows) >= {r1, r2} and rows[r1]["why"] == rows[r2]["why"] == "fake number" and rows[r1]["amount"] == 500 and "98765" not in str(rows) and "private" not in str(rows)   # never the answers or the business's own notes
+    assert client.get("/admin/leads/disputes", headers=riya).status_code == 403
     x = client.post(f"/admin/leads/responses/{r1}/resolve", headers=admin, json={"decision": "invalid", **WHY}).json()
     assert x["status"] == "invalid" and x["refundedPaise"] == 500 and wallet(aid) == 500
     assert client.post(f"/admin/leads/responses/{r1}/resolve", headers=admin, json={"decision": "invalid", **WHY}).status_code == 404  # not twice

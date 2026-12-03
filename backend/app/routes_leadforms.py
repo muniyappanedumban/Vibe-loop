@@ -13,7 +13,7 @@ import hashlib, json, secrets
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Header, Query, Request, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Text, Integer, BigInteger, Boolean, ForeignKey, JSON, Index, UniqueConstraint, select, func, update
+from sqlalchemy import String, Text, Integer, BigInteger, Boolean, ForeignKey, JSON, Index, UniqueConstraint, select, func, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
@@ -66,10 +66,12 @@ class LeadResponse(Base):
     marketing_opt_in: Mapped[bool] = mapped_column(Boolean, default=False)
     status: Mapped[str] = mapped_column(String(12), default="new")   # new | contacted | qualified | converted | invalid | disputed
     assignee: Mapped[str | None] = mapped_column(String(40), nullable=True)
-    note: Mapped[str] = mapped_column(Text, default="")
+    note: Mapped[str] = mapped_column(Text, default="")              # the business's own; staff never see it
+    dispute: Mapped[str | None] = mapped_column(Text, nullable=True)  # why the business disputed the lead: staff see this
     purge_at: Mapped[int] = mapped_column(BigInteger)
     at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
-    __table_args__ = (UniqueConstraint("form_id", "dedupe_key", name="uq_lead_responses_form_dedupe"), Index("ix_lead_responses_form_at", "form_id", "at"))
+    __table_args__ = (UniqueConstraint("form_id", "dedupe_key", name="uq_lead_responses_form_dedupe"), Index("ix_lead_responses_form_at", "form_id", "at"),
+                      Index("ix_lead_responses_disputed", "at", "id", postgresql_where=text("status = 'disputed'")))
 
 
 def _on(db: Session, u: M.User | None):
@@ -352,7 +354,7 @@ class DisputeIn(BaseModel): reason: str = Field(min_length=5, max_length=500)
 @router.post("/lead-forms/{fid}/responses/{rid}/dispute")
 def dispute(fid: str, rid: str, b: DisputeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Owner flags an invalid or duplicate response for staff review (matters once paid lead allowances exist)."""
-    _on(db, u); f, r = _resp(db, fid, rid, u); r.status = "disputed"; r.note = (r.note + f"\n[dispute] {b.reason.strip()}").strip()
+    _on(db, u); f, r = _resp(db, fid, rid, u); r.status = "disputed"; r.dispute = b.reason.strip(); r.note = (r.note + f"\n[dispute] {b.reason.strip()}").strip()
     audit(db, u.handle, "leadform.dispute", f"{r.id} {b.reason[:80]}"); db.commit(); return {"id": r.id, "status": r.status}
 
 

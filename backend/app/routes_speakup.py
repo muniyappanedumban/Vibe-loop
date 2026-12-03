@@ -18,6 +18,8 @@ from . import grievance_desk as _GD  # noqa: E402  ADMIN-8 (mounted first so /qu
 router.include_router(_GD.router)
 from . import support_desk as _SD  # noqa: E402  EM-07 Vibe Desk (support tickets, conversation, routing, merge, CSAT)
 router.include_router(_SD.router)
+from . import support_problems as _SP  # noqa: E402  R67: repeated support problems become an article or a task
+router.include_router(_SP.router)
 from .perms import perm, STAFF_ROLES
 STAFF = perm("support")
 CATEGORIES = ("harassment", "violation", "complaint", "collab_dispute", "scam", "impersonation", "self_harm", "grievance", "intimate_imagery", "child_safety", "other")

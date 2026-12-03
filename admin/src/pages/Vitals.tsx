@@ -2,6 +2,7 @@
    loads (or on Refresh). A probe that fails shows its error instead of a number; nothing is sampled or invented. */
 import { KIT } from '../App';
 import { useApi } from '../api';
+import { AlertDelivery } from './AlertDelivery';
 
 type Probe = { ok: boolean | null; ms?: number; error?: string; status?: string };
 type V = {
@@ -58,6 +59,7 @@ export function VitalsPage() {
       <p className="note">Last hour: {o.data.lastHour.requests.toLocaleString('en-IN')} requests · {o.data.lastHour.e5} server errors · {o.data.lastHour.e4} client errors · p95 ≈ {o.data.lastHour.p95ms ?? '—'} ms.
         Error tracking: {o.data.sentry ? <Pill tone="mint">Sentry on</Pill> : <Pill tone="gray">built-in only (set SENTRY_DSN to forward)</Pill>}{o.data.release ? ` · release ${o.data.release.slice(0, 7)}` : ''}</p>
     </Card>}
+    <AlertDelivery />
     {o.data && <Card title={`Recent errors (${o.data.errors.length})`}>
       {!o.data.errors.length ? <p className="muted">No errors recorded.</p> : <table><thead><tr><th>When</th><th>Where</th><th>Message</th></tr></thead><tbody>
         {o.data.errors.slice(0, 30).map((e, i) => <tr key={i}><td className="small">{new Date(e.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td>

@@ -62,9 +62,16 @@ def permission_groups(u: M.User = Depends(perm("roles.read"))):
 def custom_roles(u: M.User = Depends(perm("roles.read")), db: Session = Depends(get_db)):
     from sqlalchemy import select
     defs = {r.key[4:]: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == CUSTOM_NS, M.KV.key.like("def:%")))}
-    holders = {}
-    for r in db.scalars(select(M.KV).where(M.KV.ns == CUSTOM_NS, M.KV.key.like("user:%"))): holders.setdefault((r.value or {}).get("name"), []).append(r.key[5:])
-    return {"roles": {n: {**v, "holders": holders.get(n, [])} for n, v in defs.items()}}
+    held = _holders(db)
+    return {"roles": {n: {**v, "holders": sorted(held.get(n, {})), "handles": held.get(n, {})} for n, v in defs.items()}}
+
+def _holders(db: Session) -> dict[str, dict[str, str]]:
+    """Role name -> {person id: handle}. Someone since moved to another role no longer holds it (their old entry stays behind)."""
+    from sqlalchemy import select
+    named = {r.key[5:]: (r.value or {}).get("name") for r in db.scalars(select(M.KV).where(M.KV.ns == CUSTOM_NS, M.KV.key.like("user:%")))}
+    out: dict[str, dict[str, str]] = {}
+    for uid, handle in db.execute(select(M.User.id, M.User.handle).where(M.User.role == "custom", M.User.id.in_(named))): out.setdefault(named[uid], {})[uid] = handle
+    return out
 
 class CustomRoleIn(BaseModel):
     label: str = Field(min_length=2, max_length=60); groups: list[str] = Field(default_factory=list, max_length=20)
@@ -85,8 +92,7 @@ def put_custom_role(name: str, b: CustomRoleIn, u: M.User = Depends(owner_only),
 
 @router.delete("/admin/custom-roles/{name}")
 def delete_custom_role(name: str, u: M.User = Depends(owner_only), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change"))):
-    from sqlalchemy import select
-    if any((r.value or {}).get("name") == name for r in db.scalars(select(M.KV).where(M.KV.ns == CUSTOM_NS, M.KV.key.like("user:%")))):
+    if _holders(db).get(name):
         raise HTTPException(409, "Someone still holds this role — reassign them first")
     row = db.get(M.KV, (CUSTOM_NS, f"def:{name}"))
     if not row: raise HTTPException(404, "No such role")

@@ -23,6 +23,8 @@ import { GlowDiscovery } from './pages/GlowDiscovery';
 import { Moods } from './pages/Moods';
 import { WorkDesk } from './pages/WorkDesk';
 import { StaffAccess } from './pages/StaffAccess';
+import { OwnRoles } from './pages/OwnRoles';
+import { LeadsDesk } from './pages/LeadsDesk';
 import { TrustDesk } from './pages/TrustDesk';
 import { EmergencyDesk } from './pages/EmergencyDesk';
 import { SafetyDesk } from './pages/SafetyDesk';
@@ -148,6 +150,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['discovery', 'Glow Discovery Limits'],
   ['moods', 'Moods'],
   ['workdesk', 'Work Desk'],
+  ['leads', 'Leads'],
   ['trustdesk', 'Trust & Seals'],
   ['emergency', 'Emergency Info Access'],
   ['safetydesk', 'Safety Alerts & Rules'],
@@ -294,6 +297,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   compare: 'marketing.read',
   mktplans: 'marketing.read',
   workdesk: 'moderation.read',
+  leads: 'finance.read',
   trustdesk: 'trust_docs.read',
   safetydesk: 'moderation.read',
   professioncerts: 'trust_docs.read',
@@ -574,7 +578,7 @@ function Users() {
       {r.data.map(u => <tr key={u.id} className={u.suspended ? 'dim' : ''}>
         <td>{can(u) ? <input type="checkbox" aria-label={`Select ${u.handle}`} checked={sel.includes(u.id)} onChange={e => setSel(s => e.target.checked ? [...s, u.id] : s.filter(x => x !== u.id))} /> : null}</td>
         <td><button className="who linkrow" data-member={u.id} onClick={() => setHp('open', u.id)}><MemberAvatar src={u.avatar ?? null} name={u.name} size={32} /><div><b>{u.name}</b><small>{u.handle} · {u.email}</small></div></button></td>
-        <td><select value={u.role} disabled={busy || u.id === me?.id} onChange={e => patch(u, { role: e.target.value }, `${u.handle} → ${cap(e.target.value)}`)}>{ROLES.filter(x => x !== 'Analyst').map(x => <option key={x} value={x.toLowerCase()}>{x}</option>)}<optgroup label="Staff (owner only)">{STAFF.filter(x => x !== 'owner' && x !== 'admin').map(x => <option key={x} value={x}>{cap(x.replace('_', ' '))}</option>)}</optgroup></select></td>
+        <td><select value={u.role} disabled={busy || u.id === me?.id} onChange={e => patch(u, { role: e.target.value }, `${u.handle} → ${cap(e.target.value)}`)}>{ROLES.filter(x => x !== 'Analyst').map(x => <option key={x} value={x.toLowerCase()}>{x}</option>)}<optgroup label="Staff (owner only)">{STAFF.filter(x => x !== 'owner' && x !== 'admin').map(x => <option key={x} value={x} disabled={x === 'custom'}>{cap(x.replace('_', ' '))}</option>)}</optgroup></select></td>
         <td>{u.twoFactor ? <Pill tone="mint">on</Pill> : <Pill tone="gray">off</Pill>}</td>
         <td>{u.suspended ? <Pill tone="red">suspended</Pill> : <Pill tone="mint">active</Pill>}</td>
         <td className="muted small">{ago(u.lastSeenAt ?? null)}</td>
@@ -2958,6 +2962,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   discovery: GlowDiscovery,
   moods: Moods,
   workdesk: WorkDesk,
+  leads: LeadsDesk,
   staffaccess: StaffAccess,
   trustdesk: TrustDesk,
   emergency: EmergencyDesk,
@@ -2981,7 +2986,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   revenue: Revenue,
   reviews: ReviewsPage,
   rights: RightsRegistry,
-  roles: Roles,
+  roles: () => <><Roles /><OwnRoles /></>,
   scan: ScanQueue,
   screens: ScreensPage,
   search: GlobalSearch,
