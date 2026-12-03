@@ -11,3 +11,8 @@ export const takeCall = (id: string) => { now = id; return () => { if (now === i
 export const inOneCall = () => now !== null;
 /** An offer while mine is still open (both came back at the same moment, or my offer was lost): one side's counts, and the other starts afresh. */
 export const onOffer = (signaling: string, iGoFirst: boolean): 'take' | 'mine' | 'fresh' => (signaling !== 'have-local-offer' ? 'take' : iGoFirst ? 'mine' : 'fresh');
+/** An offer from a new connection on their side (they dropped the old one): mine can't go on with it. The session number in the o= line stays the same for one connection. */
+const session = (sdp?: string | null) => /^o=\S+ (\S+)/m.exec(sdp ?? '')?.[1];
+export const otherConnection = (had?: string | null, got?: string | null): boolean => { const a = session(had), b = session(got); return !!a && !!b && a !== b; };
+/** Not in the server's list: after a restart it lists only who came back. Whoever is still heard stays; whoever really left fails by itself. */
+export const notHeard = (listed: boolean, conn: string): boolean => !listed && conn !== 'connected';

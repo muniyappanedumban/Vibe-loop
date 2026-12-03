@@ -6,7 +6,7 @@ import { t as $t } from '../../lib/config';
 import { audio } from '../../lib/sound';
 import { Ev } from '../../lib/motionEvent';
 import { holdCall } from '../../lib/guard';
-import { inOneCall, onOffer, takeCall } from '../../lib/callRules';
+import { inOneCall, notHeard, onOffer, otherConnection, takeCall } from '../../lib/callRules';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Platform, StyleSheet, ScrollView, TextInput } from 'react-native';
 import { CAvatar } from '../ui';
@@ -80,11 +80,11 @@ function GroupRoom({ navigation, route }: any) {
     p = { pc, stream: null, ice: [], conn: 'new' }; peers.current.set(id, p);
     pc.onicecandidate = (e: any) => e.candidate && rtSend({ type: 'call.group.signal', callId: callId.current, to: id, kind: 'ice', candidate: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate });
     pc.ontrack = (e: any) => { p!.stream = e.streams?.[0] ?? null; redraw(); };
-    pc.onconnectionstatechange = () => { p!.conn = pc.connectionState; redraw(); if (pc.connectionState === 'failed' && peers.current.get(id) === p) { again(); if (String(me) < id) offer(id, true); } };   // one of the two tries again; whoever really left disappears
+    pc.onconnectionstatechange = () => { p!.conn = pc.connectionState; redraw(); if (pc.connectionState === 'failed' && peers.current.get(id) === p) { drop(id); again(); } };   // a fresh connection to whoever is still listed; whoever really left disappears
     return p;
   };
-  const offer = async (id: string, restart = false) => {
-    try { const p = peerFor(id); const o = await p.pc.createOffer(restart ? { iceRestart: true } : {}); await p.pc.setLocalDescription(o);
+  const offer = async (id: string) => {
+    try { const p = peerFor(id); const o = await p.pc.createOffer({}); await p.pc.setLocalDescription(o);
       rtSend({ type: 'call.group.signal', callId: callId.current, to: id, kind: 'offer', sdp: { type: o.type, sdp: o.sdp } }); } catch { /* one person's connection must not end the call */ }
   };
   /** Who is in the call now? Asked after a lost connection: what happened meanwhile was never told. */
@@ -112,7 +112,7 @@ function GroupRoom({ navigation, route }: any) {
       onEvent('call.group.state', async ev => {
         if (callId.current && ev.callId !== callId.current) return;
         const first = !callId.current || phaseRef.current !== 'in'; callId.current = ev.callId; setPeople(ev.participants); setPhase('in');
-        const ids = (ev.participants as P[]).map(x => x.id); if (!first) [...peers.current.keys()].filter(id => !ids.includes(id)).forEach(drop);
+        const ids = (ev.participants as P[]).map(x => x.id); if (!first) [...peers.current].filter(([id, x]) => notHeard(ids.includes(id), x.pc.connectionState)).forEach(([id]) => drop(id));
         if (sfu.current) return;
         for (const id of ids) if (id !== me && !peers.current.has(id)) await offer(id);      // I joined (or came back): I offer to everyone already here
       }),
@@ -125,7 +125,7 @@ function GroupRoom({ navigation, route }: any) {
         if (!mine(ev)) return;
         const was = peers.current.get(ev.from); const do_ = ev.kind === 'offer' && was ? onOffer(was.pc.signalingState, String(me) < ev.from) : 'take';
         if (do_ === 'mine') { const d = was!.pc.localDescription; if (d) rtSend({ type: 'call.group.signal', callId: callId.current, to: ev.from, kind: 'offer', sdp: { type: d.type, sdp: d.sdp } }); return; }
-        if (do_ === 'fresh') drop(ev.from);
+        if (do_ === 'fresh' || (ev.kind === 'offer' && do_ === 'take' && otherConnection(was?.pc.remoteDescription?.sdp, ev.sdp?.sdp ?? ev.sdp))) drop(ev.from);
         const p = peerFor(ev.from);
         try {
           if (ev.kind === 'offer') { await p.pc.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); await flush(p); const a = await p.pc.createAnswer(); await p.pc.setLocalDescription(a);

@@ -99,6 +99,7 @@ def _mod(db: Session, lid: str) -> dict:
 
 
 HOST_GONE_MS = 3 * 60_000      # the host's app says every 15 s that it is there
+HOST_SILENT_MS = 6 * 3600_000      # an older phone app never says it
 
 def one_live(db: Session, u: M.User) -> None:
     from sqlalchemy import text
@@ -108,9 +109,10 @@ def one_live(db: Session, u: M.User) -> None:
 def sweep(db: Session) -> int:
     """The host's phone died or lost the network: without this the live stayed "live" for ever, and the host could not start another."""
     n, now = 0, now_ms()
-    for lid in db.scalars(select(M.LiveEvent.id).where(M.LiveEvent.status == "live", M.LiveEvent.room.is_not(None), M.LiveEvent.started_at < now - HOST_GONE_MS).order_by(M.LiveEvent.started_at).limit(200)).all():
+    for lid in db.scalars(select(M.LiveEvent.id).where(M.LiveEvent.status == "live", M.LiveEvent.room.is_not(None), M.LiveEvent.started_at < now - HOST_GONE_MS).order_by(M.LiveEvent.started_at).limit(2000)).all():
         b = db.get(M.KV, ("live_beat", lid))
         if b and int((b.value or {}).get("at") or 0) >= now - HOST_GONE_MS: continue
+        if not b and db.get(M.LiveEvent, lid).started_at > now - HOST_SILENT_MS: continue
         v = _get(db, lid, lock=True)
         if v.status == "live":
             _finish(db, v, "ended"); n += 1; audit(db, "system", "live.host_gone", lid)

@@ -2322,6 +2322,7 @@
  "app.screens.LiveRoom.no_questions_yet": "No questions yet.",
  "app.screens.LiveRoom.no_vote_running": "No vote running.",
  "app.screens.LiveRoom.nobody_is_live_right_now": "Nobody is live right now.",
+ "app.screens.LiveRoom.open_elsewhere": "This live is open on another device or tab. It goes on there.",
  "app.screens.LiveRoom.post_a_replay": "Post a replay?",
  "app.screens.LiveRoom.questions": "Questions",
  "app.screens.LiveRoom.remove_guest": "Remove guest",
