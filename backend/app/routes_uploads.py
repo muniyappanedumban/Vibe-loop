@@ -206,7 +206,7 @@ FIN, FIN_MS = "upload_fin", 10 * 60_000      # a finisher that died: the next on
 def finishing(k: M.KV | None) -> bool: v = (k.value if k else None) or {}; return not v.get("over") and v.get("at", 0) > M.now_ms() - FIN_MS
 
 def _mark(db: Session, sid: str, token: str, over: bool = False) -> bool:
-    k = db.get(M.KV, (FIN, sid), with_for_update=True, populate_existing=True); ours = bool(k and k.value.get("token") == token)
+    k = db.get(M.KV, (FIN, sid), with_for_update=True, populate_existing=True); ours = bool(k and k.value.get("token") == token and not k.value.get("over"))
     if ours: k.value = {"at": M.now_ms(), "token": token, "over": over}
     db.commit(); return ours
 
