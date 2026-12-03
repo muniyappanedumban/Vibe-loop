@@ -40,7 +40,8 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
     days = _dates(b.startAt, b.endAt) if b.endAt > b.startAt else 0
     # R82: the same price() the approval locks in (place rate for the targeted states + platform fees), so quote == charge.
     from .ad_pricing import price
-    pr = price(pol, b.targeting, db)
+    from .ad_zones import clean
+    pr = price(pol, clean(b.targeting), db)
     out = {"pricing": b.pricing, "budget": b.budget, "days": days, "gst": _gst(db, b.budget), "slab": pr["slab"], "fees": pr["fees"] if b.pricing == "cpm" else [],
            "notes": [], "lines": []}
     cpm = pr["cpm"]
