@@ -126,6 +126,9 @@ def test_click_to_chat_opens_dm_with_business(client, admin, riya):
     s = client.get("/ads/slot?place=feed", headers=v).json()["ad"]
     assert (s["title"], s["cta"], s["creative"]["cta"]) == ("Order on chat", "Learn more", "Message us") and not s["url"]      # `cta` only names what a link can do
     client.post(f"/ads/campaigns/{cp['id']}/event", json={"type": "impression", "token": s["token"]}, headers=v)
+    db = SessionLocal(); t = db.get(M.User, "u6"); t.profile = {**(t.profile or {}), "birthDate": "2012-01-01", "teen": True}; db.commit(); db.close()
+    teen = login(client, "u6@demo.vibeloop.app"); assert client.get("/ads/slot?place=feed", headers=teen).json()["ad"] is None      # a business never gets a chat with a minor from an ad
+    assert client.post(f"/ads/creatives/{cr['id']}/chat", headers=teen).status_code == 404
     r = client.post(f"/ads/creatives/{cr['id']}/chat", headers=v)
     assert r.status_code in (200, 403), r.text  # 403 only if the business owner accepts friends-only messages
     if r.status_code == 200:
