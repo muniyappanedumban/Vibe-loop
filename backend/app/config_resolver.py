@@ -122,6 +122,7 @@ BASE["features"]["homeDistrict"] = False  # choosing one's own district in the p
 BASE["features"]["watchHistory"] = False  # the Drops one watched, beside the saved ones; OFF until the admin turns it on
 BASE["features"]["notifTypes"] = False  # choosing single notifications in the app; OFF until the admin turns it on
 BASE["features"]["adCards"] = False  # a carousel ad shows all its cards, an event ad its time and place; OFF until the admin turns it on
+for _k in ("adEnquiries", "adArea"): BASE["features"].setdefault(_k, False)   # R153: in the app, a campaign that asks for messages or a form, and the choice of where it runs
 BASE["features"]["adLeadForm"] = False  # a lead-form ad opens its short form inside the app, OFF until the admin turns it on
 BASE["features"]["hapticControls"] = False  # curated 049: vibration on taps, off/light/strong (Android), OFF until the admin turns it on
 BASE["features"]["importantDigest"] = False  # curated 034: daily reminder about unread Hush messages that may need an answer (on the phone only), OFF until the admin turns it on

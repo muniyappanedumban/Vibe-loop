@@ -174,6 +174,7 @@ META.update({"homeDistrict": ("core", "vibeloop5", "normal", [])})   # one's own
 META.update({"watchHistory": ("core", "vibeloop5", "normal", ["library"])})   # the Drops one watched
 META.update({"notifTypes": ("core", "vibeloop5", "normal", [])})   # single notifications, one by one
 META.update({"adCards": ("glow", "vibeloop5", "normal", ["ads"])})   # carousel and event ads in the app
+META.update({k: ("glow", "vibeloop7", "normal", ["adsManager"]) for k in ("adEnquiries", "adArea")})     # R153
 META.update({"adLeadForm": ("glow", "vibeloop5", "normal", ["ads"])})   # lead-form ads: the form in the app
 META.update({"importantDigest": ("hush", "vibeloop6", "normal", [])})   # curated 034
 META.update({"savedHub": ("core", "vibeloop6", "normal", [])})   # curated 009
