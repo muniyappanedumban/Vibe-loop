@@ -49,7 +49,7 @@ HOUR = 3_600_000
 from .config_resolver import BASE as _BASE
 _BASE["features"].setdefault("adsManager", False)   # R67: the Ads Manager master; flags_enforce refuses /business/* while OFF (billing records stay open)
 CATEGORIES = ("retail", "food", "education", "entertainment", "tech", "services", "travel", "beauty", "fitness", "local", "other")
-RESTRICTED = ("alcohol", "gambling", "dating", "finance_risky")  # always adults-only; staff decide case by case
+RESTRICTED = ("alcohol", "dating", "finance_risky")  # always adults-only; staff decide case by case
 # R125 row 19: the Promotion and Regulation of Online Gaming Act 2025 bans ads for online money games, directly or indirectly. Never accepted, never served
 # (also campaigns saved before this rule). Betting, casino and fantasy-for-money are money games too. Legal sign-off owed on edge cases; staff refuse those.
 PROHIBITED = ("gambling", "betting", "casino", "online_money_games", "fantasy_money", "rummy", "poker", "lottery", "satta")
@@ -58,7 +58,11 @@ def norm_cat(v) -> str:
     import re as _re
     return _re.sub(r"[\s\-]+", "_", str(v or "").strip().lower())
 def prohibited(v) -> bool:
-    c = norm_cat(v); return c in PROHIBITED or any(w in c for w in ("gambl", "betting", "casino", "money_game", "lottery"))
+    c = norm_cat(v); return c in PROHIBITED or any(w in c for w in ("gambl", "betting", "casino", "money_game", "lottery", "rummy", "poker", "satta", "matka", "teen_patti", "wager"))
+NO_GAMBLING = "Ads for online money games, betting or gambling aren't allowed in India (Online Gaming Act 2025)"
+def never_gambling(c) -> None:
+    """R127 (owner): never allowed and no staff override. Asked at every step, so a campaign saved before the rule stops there too."""
+    if prohibited((c.targeting or {}).get("category")): raise HTTPException(400, NO_GAMBLING)
 POLICY_DEFAULTS = {"usePriceBook": False, "maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000,
                    "placements": ["feed", "explore"], "requireVerified": True, "personalization": False}   # R32: admin-only, OFF
 
@@ -322,7 +326,8 @@ def validate_targeting(t: dict, db: Session | None = None) -> dict:
     AT.clean(t)  # language / city / app version / dayparting
     if not isinstance(t.get("countries", []), list) or not isinstance(t.get("interests", []), list): raise HTTPException(400, "countries/interests must be lists")
     if any(str(c).upper() != "IN" for c in t.get("countries", [])): raise HTTPException(400, "Ads can target India only")   # R44 item 11
-    if prohibited(t.get("category")): raise HTTPException(400, "Ads for online money games, betting or gambling aren't allowed in India (Online Gaming Act 2025)")
+    if prohibited(t.get("category")): raise HTTPException(400, NO_GAMBLING)
+    if t.get("category") and norm_cat(t["category"]) not in (*CATEGORIES, "jobs", *RESTRICTED): raise HTTPException(400, "Pick one of the listed ad categories")   # a known one only: a misspelt name can't slip past the rules
     if len(t.get("interests", [])) > 10: raise HTTPException(400, "At most 10 interests")
     if "radius" in t and "polygon" in t: raise HTTPException(400, "Use a radius or a map area, not both")
     if db is not None:
@@ -340,7 +345,7 @@ def owned_campaign(db: Session, u: M.User, cid: str) -> tuple[A.Advertiser, A.Ca
 def create_campaign(b: CampaignIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     a = my_adv(db, u); validate_campaign(db, a, b)
     t = ZN.clean(dict(b.targeting or {}))
-    if t.get("category") in RESTRICTED: t["adultsOnly"] = True
+    if norm_cat(t.get("category")) in RESTRICTED: t["adultsOnly"] = True
     c = A.Campaign(advertiser_id=a.id, name=b.name.strip(), type=b.type, objective=b.objective, post_id=b.postId, creative=b.creative or {}, pricing=b.pricing,
                    budget=b.budget, daily_cap=b.dailyCap, start_at=b.startAt, end_at=b.endAt, targeting=t, placements=list(dict.fromkeys(b.placements)))
     db.add(c); db.flush(); WZ.record(db, c, "create", u.handle); audit(db, u.handle, "campaign.create", f"{c.name} {b.budget}"); db.commit(); return cmp_json(c)
@@ -351,7 +356,7 @@ def edit_campaign(cid: str, b: CampaignIn, u: M.User = Depends(current_user), db
     if c.status not in ("draft", "changes", "rejected"): raise HTTPException(409, "Only drafts or campaigns sent back for changes can be edited")
     validate_campaign(db, a, b)
     t = ZN.clean(dict(b.targeting or {}))
-    if t.get("category") in RESTRICTED: t["adultsOnly"] = True
+    if norm_cat(t.get("category")) in RESTRICTED: t["adultsOnly"] = True
     c.name, c.type, c.objective, c.post_id, c.creative, c.pricing = b.name.strip(), b.type, b.objective, b.postId, b.creative or {}, b.pricing
     c.budget, c.daily_cap, c.start_at, c.end_at, c.targeting, c.placements = b.budget, b.dailyCap, b.startAt, b.endAt, t, list(dict.fromkeys(b.placements))
     c.status = "draft"; WZ.record(db, c, "edit", u.handle); db.commit(); return cmp_json(c)
@@ -366,13 +371,13 @@ def business_action(cid: str, action: Literal["submit", "pause", "resume", "canc
         if a.status != "verified" and policy(db)["requireVerified"] is not False: raise HTTPException(403, "Your business needs verification first")
         need = c.budget if c.pricing == "fixed" else min(c.budget, c.daily_cap or c.budget)
         if BILL.spendable(db, a.id) < need: raise HTTPException(402, f"Add at least ₹{need / 100:g} to your ad wallet first")  # wallet + credit line
-        c.status = "pending"
+        never_gambling(c); c.status = "pending"
     elif action == "pause":
         if c.status not in ("approved", "active"): raise HTTPException(409, f"Can't pause a {c.status} campaign")
         c.status = "paused"
     elif action == "resume":
         if c.status != "paused": raise HTTPException(409, "Only paused campaigns resume")
-        c.status = "approved"; _AN.resumed(db, c)
+        never_gambling(c); c.status = "approved"; _AN.resumed(db, c)
     else:
         if c.status in ("completed", "cancelled"): raise HTTPException(409, f"Already {c.status}")
         c.status = "cancelled"
@@ -437,8 +442,8 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
     from .adult import is_known_adult
     t = c.targeting or {}; prof = u.profile or {}
     if prohibited(t.get("category")): return False   # R125: never served, whenever it was saved
-    if (t.get("adultsOnly") or t.get("category") in RESTRICTED) and not is_known_adult(u): return False
-    if prof.get("teen") and t.get("category") in RESTRICTED: return False
+    if (t.get("adultsOnly") or norm_cat(t.get("category")) in RESTRICTED) and not is_known_adult(u): return False
+    if prof.get("teen") and norm_cat(t.get("category")) in RESTRICTED: return False
     if t.get("countries") and country_of(u) not in [x.upper() for x in t["countries"]]: return False
     if not ZN.allowed(u, t): return False  # #177 ZoneLock (fail closed for paid campaigns)
     if not AT.allowed(u, t, now, db.info.get("app_version")): return False  # language / city / version / hours
@@ -459,6 +464,8 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
 
 def start_if_due(db: Session, c: A.Campaign, now: int) -> bool:
     """approved → active at start time (fixed price is charged in full then); active → completed at end / budget spent."""
+    if c.status in ("approved", "active") and prohibited((c.targeting or {}).get("category")):      # before any charge (a fixed price is taken at the start)
+        c.status, c.review_note = "rejected", NO_GAMBLING; return True
     if c.status == "approved" and now >= c.start_at:
         if _no_sale(db, c): return False  # before the charge: it stays approved, and starts if the deletion is cancelled
         if c.pricing == "fixed": _start_fixed(db, c, now); return True      # rows locked: the caller commits now
@@ -700,6 +707,7 @@ def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Dep
                "resume": ("paused",), "cancel": ("draft", "pending", "changes", "approved", "active", "paused")}[b.action]
     if c.status not in allowed: raise HTTPException(409, f"Can't {b.action} a {c.status} campaign")
     if b.action in ("reject", "request_changes") and not b.note.strip(): raise HTTPException(400, "Tell the business why")
+    if b.action in ("approve", "resume"): never_gambling(c)
     c.status = {"approve": "approved", "reject": "rejected", "request_changes": "changes", "pause": "paused", "resume": "approved", "cancel": "cancelled"}[b.action]
     if b.action == "resume": _AN.resumed(db, c)
     if b.action == "approve":   # price locked at approval: the place rate for its states + platform fees (R82; same as the quote)

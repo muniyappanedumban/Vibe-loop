@@ -177,3 +177,19 @@ def test_money_game_ads_are_refused_and_never_served(client, admin, riya):
     assert client.get("/ads/slot?place=feed", headers=viewer).json()["ad"]["campaignId"] == c["id"]   # a lawful ad serves
     db = SessionLocal(); x = db.get(A.Campaign, c["id"]); x.targeting = {**(x.targeting or {}), "category": "gambling"}; db.commit(); db.close()   # as saved before the rule
     assert (client.get("/ads/slot?place=feed", headers=viewer).json()["ad"] or {}).get("campaignId") != c["id"]
+
+
+def test_gambling_has_no_staff_override_and_is_never_charged(client, admin, riya):
+    """R127: one saved before the rule can't be sent in, approved or resumed, and a fixed price isn't taken for an ad that can't be shown."""
+    on(client, admin); business(client, admin, riya); fund(client, riya, 300000); pid = post(client, riya)
+    def put(cid, status, cat="Teen Patti"):
+        with SessionLocal() as db: x = db.get(A.Campaign, cid); x.targeting = {**(x.targeting or {}), "category": cat}; x.status = status; db.commit()
+    c = campaign(client, riya, pid, pricing="fixed")["id"]; before = client.get("/business/account", headers=riya).json()["wallet"]
+    for status, url, who, body in (("draft", f"/business/campaigns/{c}/submit", riya, None), ("pending", f"/admin/campaigns/{c}/review", admin, {"action": "approve"}),
+                                   ("paused", f"/business/campaigns/{c}/resume", riya, None), ("paused", f"/admin/campaigns/{c}/review", admin, {"action": "resume"})):
+        put(c, status); assert client.post(url, headers=who, json=body).status_code == 400, (status, url)
+    put(c, "approved"); client.get("/ads/slot?place=feed", headers=login(client, "u4@demo.vibeloop.app"))
+    with SessionLocal() as db: assert db.get(A.Campaign, c).status == "rejected"
+    assert client.get("/business/account", headers=riya).json()["wallet"] == before
+    r = client.post("/business/campaigns", headers=riya, json={"name": "x", "postId": pid, "budget": 100000, "startAt": M.now_ms(), "endAt": M.now_ms() + DAY, "targeting": {"category": "gamblng"}})
+    assert r.status_code == 400      # a misspelt category isn't a known one
