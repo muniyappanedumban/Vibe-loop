@@ -117,7 +117,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   // non-success outcome so no screen says "Done" for something that still needs a second approver.
   if (res.status === 202 && (data as { approvalRequired?: boolean } | null)?.approvalRequired) {
     const r = (data as { request?: { id?: string; summary?: string } }).request;
-    throw new ApprovalPending(`Sent for approval — a second finance admin must approve it in Approvals${r?.summary ? ` (${r.summary})` : ''}.`, r?.id ?? '');
+    throw new ApprovalPending(`Sent for approval — a second staff member must approve it in Approvals${r?.summary ? ` (${r.summary})` : ''}.`, r?.id ?? '');
   }
   keepTags(path, data);
   return data as T;

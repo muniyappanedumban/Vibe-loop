@@ -10,6 +10,7 @@ import { AppFamily } from './pages/AppFamily';
 import { WorkDesk } from './pages/WorkDesk';
 import { Approvals } from './pages/Approvals';
 import { ContentApprovals } from './pages/ContentApprovals';
+import { SettingsApprovals } from './pages/SettingsApprovals';
 import { TxMonitor } from './pages/TxMonitor';
 import { Retention } from './pages/Retention';
 import { WorkPricing } from './pages/WorkPricing';
@@ -249,6 +250,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['monetization', 'Earning eligibility'],
   ['promocentre', 'Promotion Centre'],
   ['approvals', 'Approvals'],
+  ['settingsapprovals', 'Settings Approvals'],
   ['txmon', 'Tx Monitor'],
   ['taxdesk', 'GST & invoices'],
   ['kyc', 'KYC Desk'],
@@ -317,6 +319,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   gamesdesk: 'config.read',
   smartfilters: 'config.read',
   switchdesk: 'config.read',
+  settingsapprovals: 'config.read',
   gamerewards: 'finance.read',
   competitions: 'config.read',
   internships: 'users.read',
@@ -2948,6 +2951,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   announcements: Announcements,
   appeals: Appeals,
   approvals: Approvals,
+  settingsapprovals: SettingsApprovals,
   audit: Audit,
   bi: BiPage,
   blog: BlogPage,
