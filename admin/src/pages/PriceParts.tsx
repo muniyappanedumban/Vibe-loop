@@ -200,10 +200,11 @@ type Was = { price: number; active: boolean; name: string; slab?: Slab } | null;
 type Change = { version: number; at: number; from: Was; to: Was; why: string; askedBy: string | null; approvedBy: string };
 const shown = (x: Was) => x ? `${rupee(x.price)} ${x.active ? 'on' : 'off'}${x.slab ? `, ${slabText(x.slab)}` : ''}` : '—';
 /** Everything about one price line: its tiers (saved as a draft by the host), its place and time rules, and each change so far. */
-export function PriceLine({ code, name, slab, busy, saveDraft, onChanged }: { code: string; name: string; slab?: Slab; busy: boolean; saveDraft: (body: object) => void; onChanged: () => void }) {
-  const past = useApi<Change[]>(`/admin/prices/${code}/history`); const [s, setS] = useState<Slab | null>(slab ?? null);
+export function PriceLine({ code, name, slab, draft, busy, saveDraft, onChanged }: { code: string; name: string; slab?: Slab; /** saved, not live yet; null: the tiers are to go */ draft?: Slab | null; busy: boolean; saveDraft: (body: object) => void; onChanged: () => void }) {
+  const past = useApi<Change[]>(`/admin/prices/${code}/history`); const [s, setS] = useState<Slab | null>(draft === undefined ? slab ?? null : draft);
   return <div>
     <h4>Tiers for {name}</h4>
+    {draft !== undefined ? <p className="small">{draft ? 'This is the saved draft.' : 'A draft removes the tiers.'} Live now: {slabText(slab)}.</p> : null}
     {s ? <><SlabEditor value={s} onChange={setS} /><SlabSimulator slab={s} /></> : <p className="muted small">No tiers: everyone pays the base price.</p>}
     <div className="row mt">{s ? <button className="btn sm" disabled={busy} onClick={() => saveDraft({ slab: s })}>Save tiers as a draft</button> : <button className="btn sm ghost" onClick={() => setS(blankSlab('per_unit'))}>Add tiers</button>}
       {slab ? <button className="btn sm ghost" disabled={busy} onClick={() => saveDraft({ clearSlab: true })}>Draft: remove tiers</button> : null}</div>

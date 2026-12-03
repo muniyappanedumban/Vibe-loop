@@ -10,7 +10,7 @@ import { KIT } from '../App';
 import { PendingPublish, PriceLine, type Slab } from './PriceParts';
 
 export type PriceRow = { code: string; section: string; audience: string; name: string; price: number; refundable: boolean; note?: string | null;
-  slab?: Slab; active: boolean; draft: { price?: number; active?: boolean; name?: string } | null; draftBy?: string | null };
+  slab?: Slab; active: boolean; draft: { price?: number; active?: boolean; name?: string; slab?: Slab | null } | null; draftBy?: string | null };
 type Book = { version: number; sections: string[]; items: PriceRow[]; drafts: number };
 type Ver = { version: number; note: string; by: string; at: number; items: number };
 
@@ -89,7 +89,7 @@ export function WorkPricing() {
                     : <button className="btn sm ghost" disabled={busy || !!why} title={why ?? ''} onClick={() => draft(i.code, { active: true })}>Enable</button>}
                   {i.draft ? <button className="btn sm ghost" disabled={busy} onClick={() => run(() => api(`/admin/prices/${encodeURIComponent(i.code)}/draft`, { method: 'DELETE' }), 'Draft dropped')}>Drop draft</button> : null}
                   <button className="btn sm ghost" aria-expanded={open === i.code} onClick={() => setOpen(open === i.code ? null : i.code)}>Tiers, rules, history</button>
-                </td></tr>{open === i.code ? <tr><td colSpan={6}><PriceLine key={book.version} code={i.code} name={i.name} slab={i.slab} busy={busy} saveDraft={b => draft(i.code, b)} onChanged={load} /></td></tr> : null}</Fragment>; })}
+                </td></tr>{open === i.code ? <tr><td colSpan={6}><PriceLine key={`${book.version} ${JSON.stringify(i.draft?.slab)}`} code={i.code} name={i.name} slab={i.slab} draft={i.draft?.slab} busy={busy} saveDraft={b => draft(i.code, b)} onChanged={load} /></td></tr> : null}</Fragment>; })}
           </tbody></table></Card>;
       })}
       <Card title="Not in the price book">
