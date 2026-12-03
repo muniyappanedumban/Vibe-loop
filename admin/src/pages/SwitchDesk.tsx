@@ -14,7 +14,7 @@ type Reg = { key: string; module?: string; default?: boolean; sensitivity?: stri
 type Mode = { mode: string; platforms?: string[]; minAppVersion?: string; reason?: string; by?: string; at?: number };
 type Hist = { kind: 'mode' | 'hold' | 'userToggle'; before: unknown; after: unknown; by: string; byHandle?: string; at: number; reason: string };
 type View = {
-  key: string; registry: Reg; default: boolean; protected: boolean; clientLimitAllowed: boolean; sides: Record<string, string>;
+  key: string; needsOff?: string[]; stopsWithIt?: string[]; registry: Reg; default: boolean; protected: boolean; clientLimitAllowed: boolean; sides: Record<string, string>;
   mode: Mode; sideModes: Record<string, Mode>; hold: { kind: string; reason: string } | null; rollout: { state?: string; pct?: number } | null;
   userToggle: boolean; history: Hist[];
 };
@@ -83,6 +83,8 @@ export function SwitchDesk() {
           {v.protected ? <Pill tone="gray">protected</Pill> : null}</span>}>
           <p className="muted">Default (base layer): <b>{v.default ? 'ON' : 'OFF'}</b>. Change the default per layer on All Switches; this page narrows it.
             {v.registry.dependsOn?.length ? ` Needs: ${v.registry.dependsOn.join(', ')}.` : ''}{v.rollout?.state ? ` Rollout: ${v.rollout.state} ${v.rollout.pct ?? ''}%.` : ''}</p>
+          {v.needsOff?.length ? <p className="small" role="status"><b>Doesn’t work now:</b> it needs {v.needsOff.join(', ')}, and that is off.</p> : null}
+          {v.stopsWithIt?.length ? <p className="small"><b>Turning it off also stops:</b> {v.stopsWithIt.join(', ')}.</p> : null}
           {OFF_NOTE[v.key] ? <p className="small"><b>When off:</b> {OFF_NOTE[v.key]}</p> : null}
           {Object.keys(v.sides).length ? <p className="muted">Sides: {Object.entries(v.sides).map(([s, k]) => <button key={k} className="btn sm ghost" onClick={() => setKey(k)}>{s === 'hush' ? 'Hush' : 'Glow'}: {(v.sideModes[s]?.mode ?? 'on').replace('_', ' ')}</button>)}</p> : null}
           <label className="small">Reason for any change (5–300 characters, kept in the audit and the history)
