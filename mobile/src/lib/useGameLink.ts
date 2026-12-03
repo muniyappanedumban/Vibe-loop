@@ -15,7 +15,7 @@ export function useGameLink(id: string | undefined, on: boolean, from: MutableRe
   const seq = useRef(0), heard = useRef<Record<string, number>>({}); const [here, setHere] = useState(true);
   const cb = useRef({ got, at, refused, accepted }); cb.current = { got, at, refused, accepted }; const match = useRef(id); match.current = id;
   const post = useCallback((m: object) => { if (id) call('POST', `/games/${encodeURIComponent(id)}/tick`, { seq: ++seq.current, m }).catch(e => {
-    if (e?.status === 422 && from.current.held && (m as Live).n === from.current.n) cb.current.refused?.(from.current.held);   // a competition's referee: that can't have happened
+    if (e?.status === 422 && from.current.held && (m as Live).n === from.current.n) cb.current.refused?.(from.current.held, []);   // a competition's referee: that can't have happened
     if (e?.status === 409 && from.current.held && (m as Live).n === from.current.n) from.current = { n: from.current.n - 1, held: null };   // the other phone was first: its event comes again
   }); }, [id]);
   const busy = useRef(false); const pump = useCallback(async () => {
