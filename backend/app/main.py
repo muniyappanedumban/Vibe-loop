@@ -553,7 +553,9 @@ def read_notices(ids: list[str] | None = None, u: M.User = Depends(current_user)
     if ids is not None and len(ids) > 500: raise HTTPException(400, "At most 500 ids")
     q = update(M.Notice).where(M.Notice.user_id == u.id, M.Notice.read == False)  # noqa: E712  — one UPDATE, scoped to the caller
     if ids is not None: q = q.where(M.Notice.id.in_([str(i)[:40] for i in ids]))
-    db.execute(q.values(read=True)); db.commit(); return {"ok": True}
+    db.execute(q.values(read=True))
+    from .notif_rules import noted; noted(db, u)
+    db.commit(); return {"ok": True}
 # SEC-1: keys the SERVER keeps in users.settings (restrictions, suspension/appeal window, deletion state, 2FA
 # enrolment/replay guard, guardian consent). Clients may never write them through PUT /settings, and they are not
 # echoed back to clients.
