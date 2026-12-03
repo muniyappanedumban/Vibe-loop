@@ -7,11 +7,11 @@ import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
-import { useFeature } from '../lib/config';
+import { useConfig, useFeature } from '../lib/config';
 import { pickMany } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
-
-type Clip = { uri: string; mime: string; name: string; dur: number; start: string; end: string; url?: string };
+import { StudioProjects } from '../components/StudioProjects';
+import type { Clip, Edit } from '../lib/studioProject';
 
 export function JoinClips({ navigation }: any) {
   const { toast, show } = useToast(); const [clips, setClips] = useState<Clip[]>([]); const [speed, setSpeed] = useState(1); const [phase, setPhase] = useState<'pick' | 'working' | 'done'>('pick');
@@ -35,6 +35,16 @@ export function JoinClips({ navigation }: any) {
     setJobId(null); if (r.state === 'failed') { setPhase('pick'); return show(r.say, 'err'); }
     setOut({ mediaUrl: r.job.mediaUrl, durationSec: r.job.durationSec }); setPhase('done');
   };
+  // R135 §3: saved projects (OFF). The clips and the voice go up once; joining them afterwards sends nothing again.
+  const draftsOn = useFeature('drafts'); const projects = useConfig(x => (x.cfg.features as any).studioJobs === true) && draftsOn; const [saving, setSaving] = useState(false);
+  const edit: Edit = { clips, speed, keepOrig, voice: vo?.url ?? vo?.uri ?? null, music };
+  const uploadAll = async (): Promise<Edit> => {
+    const ups: Clip[] = []; for (const c of clips) ups.push(c.url ? c : { ...c, url: (await uploadMedia(c.uri, c.mime, c.name)).url });
+    const voice = vo ? vo.url ?? (await uploadMedia(vo.uri, 'audio/mp4', 'voiceover.m4a')).url : null;
+    if (here.current) { setClips(now => now.map(c => (c.url ? c : { ...c, url: ups.find(u => u.uri === c.uri)?.url }))); if (vo && voice) setVo(v => (v && v.uri === vo.uri ? { ...v, url: voice } : v)); }
+    return { clips: ups, speed, keepOrig, voice, music };
+  };
+  const openProject = (e: Edit) => { setClips(e.clips); setSpeed(e.speed); setKeepOrig(e.keepOrig); setMusic(e.music); setVo(e.voice ? { uri: '', url: e.voice } : null); };
   const join = async () => {
     if (!online()) return show('Joining clips needs a connection', 'err');
     setPhase('working'); setNote('Uploading clips…');
@@ -63,6 +73,7 @@ export function JoinClips({ navigation }: any) {
         <Field label={$t("app.screens.JoinClips.caption", "Caption")} value={caption} onChangeText={setCaption} maxLength={2200} />
         <Btn title={$t("app.screens.JoinClips.post_as_a_drop", "Post as a Drop")} icon="check" onPress={post} />
       </Card> : <>
+        {projects ? <StudioProjects edit={edit} upload={uploadAll} onOpen={openProject} busy={saving || phase === 'working'} setBusy={setSaving} /> : null}
         {clips.map((c, i) => <Card key={i} style={{ marginBottom: 8 }}>
           <Text style={T.h3}>{$t("app.screens.JoinClips.clip", "Clip")} {i + 1}{c.dur ? ` · ${c.dur} s` : ''}</Text>
           <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field label={$t("app.screens.JoinClips.from_s", "From (s)")} value={c.start} onChangeText={v => setClips(x => x.map((y, k) => (k === i ? { ...y, start: v.replace(/[^0-9.]/g, '') } : y)))} keyboardType="decimal-pad" /></View>
@@ -87,7 +98,7 @@ export function JoinClips({ navigation }: any) {
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{sounds.slice(0, 20).map(x => <Chip key={x.id} label={x.title} onPress={() => setMusic({ id: x.id, title: x.title })} />)}{!sounds.length ? <Text style={T.small}>{$t("app.screens.JoinClips.no_sounds_yet", "No sounds yet.")}</Text> : null}</View>}
         </Card> : null}
         {waits && jobId ? <><Text style={[T.small, { marginTop: 8 }]}>{waits}</Text><View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small title="Check again" onPress={() => follow(jobId)} /><Btn small kind="ghost" title="Start over" onPress={() => { setJobId(null); setWaits(''); setPhase('pick'); }} /></View></> : null}
-        <Btn title={phase === 'working' ? note : `Join ${clips.length} clips`} icon="film" disabled={phase === 'working' || clips.length < 2} onPress={join} />
+        <Btn title={phase === 'working' ? note : `Join ${clips.length} clips`} icon="film" disabled={phase === 'working' || saving || clips.length < 2} onPress={join} />
         <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.screens.JoinClips.up_to_10_clips_and_3_minutes_in_total_cl", "Up to 10 clips and 3 minutes in total. Clips are fitted to a 9:16 frame; clips without sound get silence.")}</Text>
       </>}
     </Screen>{toast}</View>

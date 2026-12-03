@@ -71,4 +71,5 @@ def make_clip(b: ClipIn, u: M.User = Depends(current_user), db: Session = Depend
     from .routes_trust import on_new_media
     on_new_media(db, out, dest, u)      # checked like any upload
     audit(db, u.handle, "sound.clip", f"{mf.id} {b.start:.1f}-{b.end:.1f}s video={mf.kind == 'video'}"); db.commit()
-    return {"mediaUrl": f"/media/{mid}.m4a", "durationSec": out.duration_sec, "fromVideo": mf.kind == "video"}
+    from .media_links import link
+    url = f"/media/{mid}.m4a"; return {"mediaUrl": url, "view": link(db, url, u.id), "durationSec": out.duration_sec, "fromVideo": mf.kind == "video"}
