@@ -17,11 +17,9 @@ def winner(client, admin, uid="usr_riya"):
     assert r.status_code == 200, r.text; return f"{uid}:{r.json()['id']}"
 
 
-def test_everything_off_by_default(client, admin, riya, monkeypatch):
-    import app.config_resolver as _CR; [monkeypatch.setitem(_CR.BASE["features"], _k, False) for _k in ("gameRewards", "rewardBadge", "rewardSkin")]   # R112 put these ON in BASE; this test checks the switch when OFF
+def test_everything_off_by_default(client, admin, riya):
     o = client.get("/admin/r78/overview", headers=admin).json()
-    R112 = {"gameRewards", "rewardBadge", "rewardSkin"}   # their per-mode switches are ON by default (R112); the masters are OFF here, so they stay shut
-    assert o["keys"] and all(not k["master"] for k in o["keys"]) and all(not (k["hush"] or k["glow"]) for k in o["keys"] if k["key"] not in R112) and o["cashLegal"]["cashConfirmed"] is False
+    assert o["keys"] and all(not k["master"] for k in o["keys"]) and all(not (k["hush"] or k["glow"]) for k in o["keys"]) and o["cashLegal"]["cashConfirmed"] is False
     assert client.put("/me/r78/details", json={"consent": True, "name": "Riya"}, headers=riya).status_code == 403
     assert client.get("/me/r78/rewards", headers=riya).json()["enabled"] is False
     client.put("/admin/r78/rewards/gold-badge", json={"id": "gold-badge", "type": "badge", "name": "Gold"}, headers=admin)
@@ -38,6 +36,10 @@ def test_grant_once_to_a_verified_winner_and_audited(client, admin, riya):
     assert a == b and a["status"] == "granted"
     mine = client.get("/me/r78/rewards", headers=riya).json()
     assert [i["rewardId"] for i in mine["items"]] == ["gold-badge"] and "never guaranteed" in mine["note"]
+    b = client.get("/admin/config/layers", headers=admin).json()["layers"]["base"]   # switched OFF again: what somebody already has stays theirs
+    assert client.put("/admin/config/base", json={**b, "features": {**b["features"], "gameRewards": False, "rewardBadge": False}}, headers=admin).status_code == 200
+    kept = client.get("/me/r78/rewards", headers=riya).json()
+    assert kept["enabled"] is False and [i["rewardId"] for i in kept["items"]] == ["gold-badge"]
     assert client.post("/admin/r78/winners", json={"uid": "usr_riya", "competition": "x1", "rank": 1, "evidence": "xxxxx"}, headers=riya).status_code == 403
     with SessionLocal() as db: assert db.query(M.Audit).filter(M.Audit.action == "r78.grant").count() == 1
 
