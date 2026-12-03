@@ -40,12 +40,13 @@ def transcribe(b: SpeechIn, u: M.User = Depends(current_user), db: Session = Dep
     from .realtime import feature
     from .render import FFMPEG, path_of, media_dir
     if not feature(db, u, "speechInput"): raise HTTPException(404, "Not available")
-    from .ai_stop import refuse; refuse(db)      # the emergency stop
     mid = b.url.split("/")[-1].split("?")[0].split(".")[0]
     m = db.get(M.MediaFile, mid) if mid.isalnum() else None
     if not m or m.owner_id != u.id or m.kind not in ("audio", "video"): raise HTTPException(404, "Voice clip not found")
     if m.duration_sec and m.duration_sec > MAX_SEC: raise HTTPException(400, f"Keep it under {MAX_SEC} seconds")
-    if not (FFMPEG and captions.capable()): raise HTTPException(503, "Voice typing isn't available on this server yet — please type instead.")
+    from .ai_stop import WORDS, stopped
+    if why := WORDS if stopped(db) else None if FFMPEG and captions.capable() else "Voice typing isn't available on this server yet — please type instead.":
+        _drop(db, m, None); raise HTTPException(503, why)      # what somebody said isn't kept because we couldn't read it
     src = path_of(b.url); base = os.path.join(media_dir(), f"stt-{secrets.token_hex(6)}"); wav = base + ".wav"
     try:
         if not src: raise HTTPException(404, "Voice clip not found")

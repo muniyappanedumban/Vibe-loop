@@ -135,9 +135,13 @@ def test_speech_and_translation_stop_too(client, riya, monkeypatch):
     from app.config_resolver import BASE
     for f in ("speechOutput", "speechInput", "translation", "voiceTranscripts"): monkeypatch.setitem(BASE["features"], f, True)
     stop(True)
-    for path, b in (("/speech/say", {"text": "hello"}), ("/translate", {"text": "hello", "target": "hi"}), ("/speech/transcribe", {"url": "/media/x.m4a"})):
+    for path, b in (("/speech/say", {"text": "hello"}), ("/translate", {"text": "hello", "target": "hi"})):
         r = client.post(path, headers=riya, json=b); assert r.status_code == 503 and A.WORDS in r.text, path
-    stop(False); r = client.post("/speech/transcribe", headers=riya, json={"url": "/media/x.m4a"}); assert r.status_code == 404
+    for on, words in ((True, A.WORDS), (False, "type instead")):      # a spoken clip that can't be read is deleted too
+        stop(on); url = upload("audio", "audio/mp4", "m4a"); monkeypatch.setattr(captions, "capable", lambda: False)
+        r = client.post("/speech/transcribe", headers=riya, json={"url": url}); assert r.status_code == 503 and words in r.text
+        assert not os.path.exists(os.path.join(render.media_dir(), url.split("/")[-1]))
+        with SessionLocal() as db: assert db.get(M.MediaFile, url.split("/")[-1].split(".")[0]) is None
 
 # ---- complete: whoever starts a program or an outside AI call has a row ----
 KNOWN = {"captions.py": "asks", "cutroom.py": "asks", "studio_fx.py": "asks", "hls.py": "asks", "render.py": "asks",
