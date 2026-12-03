@@ -55,7 +55,7 @@ def order_media_lines(oid: str, a: M.User = Depends(FIN), db: Session = Depends(
     from . import price_book as PB
     o = db.get(M.Order, oid)
     if not o: raise HTTPException(404, "Order not found")
-    return [{"line": PB.line_id(x), "name": x["name"], "amount": x["amount"]} for x in PB.media_lines(db, o)]
+    return PB.named_lines(db, o)
 
 @router.post("/admin/money/refunds")
 def create_refund(b: RefundIn, a: M.User = Depends(perm("refunds")), db: Session = Depends(get_db)):
@@ -68,14 +68,17 @@ def create_refund(b: RefundIn, a: M.User = Depends(perm("refunds")), db: Session
     if remaining <= 0: raise HTTPException(409, "Order is already fully refunded or has refunds pending")
     if amount > remaining: raise HTTPException(400, f"Refund exceeds refundable amount ({remaining})")
     from . import price_book as PB
-    ids = [PB.line_id(x) for x in PB.media_lines(db, o)]
+    ids = [x["line"] for x in PB.named_lines(db, o)]
     if b.line and b.line != "other" and b.line not in ids: raise HTTPException(400, "That line isn't on this order")
     if ids and not b.line and amount < remaining:   # a part refund never guesses which unlock it pays back
         raise HTTPException(400, {"message": "Say which line this refund pays back", "lines": [*ids, "other"]})
+    from . import service_credits as SC
     from . import makerchecker as MC  # threshold is on the order's total refunded incl. this one, so splitting a refund doesn't dodge it
     if (g := MC.gate(db, a, "refund", "refund.create", {**b.model_dump(), "amount": amount}, o.amount - remaining + amount, f"refund {amount} on order {o.id} — {b.reason}")): return g
     r = R.Refund(order_id=o.id, amount=amount, reason=b.reason.strip(), requested_by=a.handle)
     db.add(r); db.flush()
+    packs = [x["line"] for x in PB.pack_lines(db, o)]
+    if packs and (not b.line or b.line in packs): SC.take_back(db, o.user_id, o.id, r.id, PB.credits_in(db, o, amount, b.line, remaining))      # a refused one leaves no refund either
     if b.line in ids: db.add(M.KV(ns="refundline", key=r.id, value={"line": b.line}))
     audit(db, a.handle, "refund.request", f"{r.id} order {o.id} amount {amount}"); db.commit()
     return {**refund_json(r), "remaining": remaining - amount,
@@ -96,6 +99,8 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
     r.status, r.processed_by, r.processed_at = status, by, M.now_ms()
     if ref: r.provider_ref = ref[:80]
     db.flush()
+    if o and o.kind == "service":
+        from . import service_credits as SC; SC.refund_settled(db, o, r.id, status)
     if status == "processed" and o:
         from . import ledger; ledger.record_refund(db, o, r.id, r.amount)  # reverse creator + platform shares proportionally
         db.add(M.Notice(user_id=o.user_id, kind="payment", title="Refund processed", body=f"₹{r.amount / 100:g} is on its way back to you.", route="Payments"))
