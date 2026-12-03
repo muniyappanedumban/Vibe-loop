@@ -82,7 +82,7 @@ function useAdEvents(ad: Ad | null, page?: boolean) {
     const look = () => { if (page) return take(true); const b = box.current; if (!b) return take(false); b.measureInWindow((_x, y, _w, h) => take(onScreen(y, h, height))); };
     look(); const t = setInterval(look, 500); return () => { alive = false; clearInterval(t); };
   }, [ad, focused, page, height]);
-  return { box, on, end: () => now.current(seen.current.end()), leave: () => now.current(seen.current.leave()), click: () => { seen.current.clicked(); if (ad) event(ad, 'click'); } };
+  return { box, on, end: () => now.current(seen.current.end()), leave: () => now.current(seen.current.leave()), click: () => now.current(seen.current.clicked()) };
 }
 
 function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad; place: Place; onHide: () => void; dark?: boolean; pal?: { ink: string; inkSoft: string; line: string; bg: string }; part?: 'both' | 'trigger' | 'panel'; state?: [('menu' | 'why' | null), (v: any) => void] }) {
