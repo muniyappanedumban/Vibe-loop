@@ -38,8 +38,9 @@ def seats_of(db: Session, sub_id: str) -> list[str]:
 
 def seat_rows(uid: str):
     """Asked on nearly every paid feature: the index ix_kv_plans_seats answers, never a read of all plans."""
-    from sqlalchemy import literal_column
-    return select(M.KV.key).where(M.KV.ns == literal_column("'plans'"), M.has_member(M.KV.value, uid), M.KV.key.startswith("seats:"))
+    from sqlalchemy import bindparam, literal_column
+    from sqlalchemy.dialects.postgresql import JSONB
+    return select(M.KV.key).where(M.KV.ns == literal_column("'plans'"), literal_column(M.KV_SEATS, JSONB).contains(bindparam("seat", [uid], JSONB, unique=True)))
 
 def seat_sub(db: Session, uid: str) -> M.Subscription | None:
     """A subscription this person holds a seat on, if it is entitled now."""

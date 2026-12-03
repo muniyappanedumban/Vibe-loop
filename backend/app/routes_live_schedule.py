@@ -2,6 +2,7 @@
 "remind"); at the time the host starts it from the same row. Uses the existing live_events row (status "scheduled",
 room None — the model already allows it), no new table. Admin switch features.scheduledLive (default OFF); the screens.Live
 switch of routes_live still applies. Same rules as going live now: adults only, not restricted, Glow only."""
+import logging
 from typing import Literal
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -100,8 +101,10 @@ def tell_due(db: Session) -> None:
     """Every half minute (routes_schedule): lives that began, with people not told yet."""
     asked = select(M.Edge.user_id).where(M.Edge.kind == "remind", M.Edge.target == M.LiveEvent.id).exists()
     for lid in db.scalars(select(M.LiveEvent.id).where(M.LiveEvent.status == "live", M.LiveEvent.started_at > now_ms() - 1800_000, asked).limit(50)).all():
-        for _ in range(50):
-            if not tell_some(db, lid): break
+        try:
+            for _ in range(50):
+                if not tell_some(db, lid): break
+        except Exception: db.rollback(); logging.getLogger(__name__).exception("reminders of live %s", lid)      # the other lives go on
 
 @router.post("/live/scheduled/{lid}/start")
 def start_scheduled(lid: str, later: BackgroundTasks, mode: Literal["video", "audio"] = "video", u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):

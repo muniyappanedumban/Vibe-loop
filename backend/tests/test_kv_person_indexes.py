@@ -29,9 +29,15 @@ def test_by_time(client, ns, field):
     n, at = kv_ms_col(ns, field); assert f"ix_kv_{ns.lower()}_{field.lower()}" in plan(select(M.KV).where(n, at < 5))
 
 
-def test_the_migration_builds_the_same_indexes_as_the_models():
+def test_the_migration_builds_the_same_indexes_as_the_models(client):
     s = importlib.util.spec_from_file_location("mig", MIG); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
-    assert tuple(m.BY) == M.KV_BY and tuple(m.MS) == M.KV_MS
+    assert tuple(m.BY) == M.KV_BY and tuple(m.MS) == M.KV_MS and m.PREFIX == M.KV_PREFIX
+    with engine.connect() as c: have = dict(c.exec_driver_sql("SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'kv'").all())
+    with engine.connect() as c:      # the same text, not only the same names
+        for name, what in m.INDEXES:
+            c.exec_driver_sql(f"CREATE INDEX zz_same ON {what}"); d = c.exec_driver_sql("SELECT indexdef FROM pg_indexes WHERE indexname = 'zz_same'").scalar(); c.exec_driver_sql("DROP INDEX zz_same")
+            assert d.replace("zz_same", name) == have[name]
+        c.rollback()
 
 
 def test_only_mine_comes_back(client, riya):
@@ -66,3 +72,31 @@ def test_a_seat_on_a_plan(client):
             assert "ix_kv_plans_seats" in "\n".join(r[0] for r in c.exec_driver_sql("EXPLAIN " + q.string, vals))
     finally:
         with SessionLocal() as db: db.query(M.KV).filter(M.KV.key.in_(("seats:kvt_a", "seats:kvt_b", "kvt_other"))).delete(); db.commit()
+
+
+def test_bad_old_values_fail_neither_the_upgrade_nor_the_saving(client):
+    """A date text or 1.5 as a time, characters a Postgres text can't hold, values of another shape."""
+    import sqlalchemy as sa
+    m = importlib.util.module_from_spec(s := importlib.util.spec_from_file_location("mig2", MIG)); s.loader.exec_module(m)
+    bad = [{"user": "kvbad", "at": a, "m": t} for a in ("2026-01-01", 1.5, -3, None, "9" * 30, 7) for t in ("a\x00b", "\ud800", "\\u0000 typed", "\\\\\x00", "é")] + [[1], "x", 5]
+    rows = [(ns, f"kvbad{i}", v) for ns in ("assistantConv", "plans", "enq", "premiere") for i, v in enumerate(bad)] + [("plans", "seats:kvbad", ["kvbad", "a\x00b"])]
+    try:
+        with SessionLocal() as db: db.add_all([M.KV(ns=n, key=k, value=v) for n, k, v in rows]); db.commit()      # saving with the indexes there
+        with engine.connect() as c:                                                                              # building them on those rows
+            for i, (_, what) in enumerate(m.INDEXES): c.exec_driver_sql(f"CREATE INDEX zz_bad{i} ON {what}")
+            c.rollback()
+        with SessionLocal() as db:
+            assert len(db.scalars(select(M.KV).where(*kv_by("assistantConv", "user", "kvbad"))).all()) == 30        # none falls out of somebody's list
+            ns, at = kv_ms_col("assistantConv", "at"); assert len(db.scalars(select(M.KV).where(ns, at < 8, M.KV.key.like("kvbad%"))).all()) == 5
+            from app.plan_extras import seat_rows
+            assert list(db.scalars(seat_rows("kvbad"))) == ["seats:kvbad"]
+    finally:
+        with SessionLocal() as db: db.execute(sa.delete(M.KV).where(M.KV.key.like("%kvbad%"))); db.commit()
+
+
+@pytest.mark.parametrize("ns", M.KV_PREFIX)
+def test_prefix_lists_use_their_small_index(client, ns):
+    from sqlalchemy import text
+    q = str(select(M.KV).where(M.KV.ns == ns, M.KV.key.startswith("usr_riya:", autoescape=True)).compile(dialect=engine.dialect, compile_kwargs={"literal_binds": True})).replace("%%", "%")
+    with engine.connect() as c:
+        c.exec_driver_sql("SET LOCAL enable_seqscan = off"); assert "ix_kv_key_prefix" in "\n".join(r[0] for r in c.execute(text("EXPLAIN " + q.replace(":", "\\:"))))

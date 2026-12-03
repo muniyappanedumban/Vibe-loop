@@ -652,10 +652,17 @@ for _f in ("owner", "status"):   # Studio jobs (migration d6f8b0c2e4a5)
 KV_BY = (("assistantConv", "user"), ("enq", "from"), ("enq", "to"), ("collab", "partner"), ("duet", "of"), ("scoped_code", "issuer"), ("gifs", "owner"), ("gifs", "media"),
          ("gifs", "shared"), ("ctool", "author"), ("ctool", "from"), ("adMeasure", "keySha"), ("leadinv", "form"), ("org_invite", "userId"))
 KV_MS = (("assistantConv", "at"), ("enq", "at"), ("premiere", "startAt"))
-event.listen(KV.__table__, "after_create", DDL("CREATE INDEX IF NOT EXISTS ix_kv_ns_key_prefix ON kv (ns, key varchar_pattern_ops)").execute_if(dialect="postgresql"))   # "everything of this person": key starts with their id
-event.listen(KV.__table__, "after_create", DDL("CREATE INDEX IF NOT EXISTS ix_kv_plans_seats ON kv USING gin ((CAST(value AS JSONB))) WHERE ns = 'plans'").execute_if(dialect="postgresql"))   # who has a seat on a plan
-for _n, _f in KV_BY: event.listen(KV.__table__, "after_create", DDL(f"CREATE INDEX IF NOT EXISTS ix_kv_{_n.lower()}_{_f.lower()} ON kv ((value ->> '{_f}')) WHERE ns = '{_n}'").execute_if(dialect="postgresql"))
-for _n, _f in KV_MS: event.listen(KV.__table__, "after_create", DDL(f"CREATE INDEX IF NOT EXISTS ix_kv_{_n.lower()}_{_f.lower()} ON kv ((CAST(value ->> '{_f}' AS BIGINT))) WHERE ns = '{_n}'").execute_if(dialect="postgresql"))
+KV_PREFIX = ("acadone", "badgeReq", "config_hist", "hoodevent", "hoodrsvp", "hoodrules", "intapp", "leadinv", "mediaent", "org_invite", "r78grant", "r78winner")      # "everything of this person": the key starts with their id
+# A u0000 escape (or half an emoji) anywhere in a value makes ->> and JSONB fail, and with an index the saving too: every backslash-u becomes /u first, which is always valid JSON.
+KV_SAFE = r"CAST(replace(CAST(value AS TEXT), '\u', '/u') AS JSON)"
+def kv_text(f: str) -> str: return f"({KV_SAFE} ->> '{f}')"
+def kv_ms(f: str) -> str: return f"(CASE WHEN {kv_text(f)} ~ '^[0-9]{{1,18}}$' THEN CAST({kv_text(f)} AS BIGINT) END)"      # an old date text or 1.5 is simply not in it
+KV_SEATS = f"(CASE WHEN left(key, 6) = 'seats:' THEN CAST({KV_SAFE} AS JSONB) END)"
+def _kv_index(name: str, what: str): event.listen(KV.__table__, "after_create", DDL(f"CREATE INDEX IF NOT EXISTS {name} ON kv {what}").execute_if(dialect="postgresql"))
+_kv_index("ix_kv_key_prefix", f"(ns, key varchar_pattern_ops) WHERE ns IN {KV_PREFIX}")
+_kv_index("ix_kv_plans_seats", f"USING gin ({KV_SEATS}) WHERE ns = 'plans'")      # who has a seat on a plan
+for _n, _f in KV_BY: _kv_index(f"ix_kv_{_n.lower()}_{_f.lower()}", f"({kv_text(_f)}) WHERE ns = '{_n}'")
+for _n, _f in KV_MS: _kv_index(f"ix_kv_{_n.lower()}_{_f.lower()}", f"({kv_ms(_f)}) WHERE ns = '{_n}'")
 
 def has_member(col, uid: str):
     """SQL filter: JSON member list contains uid (uses the GIN index above)."""
